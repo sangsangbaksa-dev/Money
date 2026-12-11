@@ -1,0 +1,732 @@
+1
+00:00:00,000 --> 00:00:06,234
+According to the picture of the universe that many astronomers held for about two
+
+2
+00:00:06,284 --> 00:00:12,053
+hundred years, the night sky should be as bright as the surface of the Sun.
+
+3
+00:00:12,103 --> 00:00:13,527
+In every direction.
+
+4
+00:00:13,577 --> 00:00:14,691
+All night long.
+
+5
+00:00:14,741 --> 00:00:17,639
+Step outside tonight, and it is black.
+
+6
+00:00:17,689 --> 00:00:17,949
+Why?
+
+7
+00:00:18,000 --> 00:00:25,165
+The fact that it is dark turns out to be one of the biggest clues we have about
+
+8
+00:00:25,215 --> 00:00:27,814
+where the universe came from.
+
+9
+00:00:27,864 --> 00:00:29,550
+Let's work out why.
+
+10
+00:00:29,600 --> 00:00:35,639
+It sounds like a question a five-year-old would ask, and the obvious answer is: the
+
+11
+00:00:35,689 --> 00:00:36,960
+Sun has gone down.
+
+12
+00:00:37,010 --> 00:00:39,822
+But think about what is still up there.
+
+13
+00:00:39,872 --> 00:00:45,471
+Our galaxy alone holds an enormous number of stars, and the universe holds an
+
+14
+00:00:45,521 --> 00:00:47,526
+enormous number of galaxies.
+
+15
+00:00:47,576 --> 00:00:53,689
+One estimate puts the stars in the observable universe at around two hundred billion
+
+16
+00:00:53,739 --> 00:00:54,350
+trillion.
+
+17
+00:00:54,400 --> 00:01:01,495
+So the real question is not "why is it dark when the Sun is gone?" It is "with that
+
+18
+00:01:01,545 --> 00:01:08,469
+many suns out there, why does so little of their light reach us?" That version of
+
+19
+00:01:08,519 --> 00:01:11,999
+the question has a name: Olbers' paradox.
+
+20
+00:01:12,049 --> 00:01:18,800
+And to see why it is a paradox, we need to build the argument that says the sky
+
+21
+00:01:18,850 --> 00:01:20,350
+should be blazing.
+
+22
+00:01:20,400 --> 00:01:22,018
+Start with a picture.
+
+23
+00:01:22,068 --> 00:01:26,466
+Imagine you are standing in the middle of a huge forest.
+
+24
+00:01:26,516 --> 00:01:30,120
+Near you, you can see gaps between the trunks.
+
+25
+00:01:30,170 --> 00:01:36,474
+But if the forest goes on far enough, every single line you could draw from your
+
+26
+00:01:36,524 --> 00:01:40,208
+eyes, in any direction, eventually hits a tree.
+
+27
+00:01:40,258 --> 00:01:42,750
+Look anywhere, and you see bark.
+
+28
+00:01:42,800 --> 00:01:49,008
+Now swap the trees for stars, and assume four things that, for a long time, sounded
+
+29
+00:01:49,058 --> 00:01:50,591
+perfectly reasonable.
+
+30
+00:01:50,641 --> 00:01:52,627
+One: space goes on forever.
+
+31
+00:01:52,677 --> 00:01:56,548
+Two: it is sprinkled with stars more or less evenly.
+
+32
+00:01:56,598 --> 00:02:00,695
+Three: it has always been like this, with no beginning.
+
+33
+00:02:00,745 --> 00:02:06,350
+Four: nothing is moving in a big, organized way, so the universe is static.
+
+34
+00:02:06,400 --> 00:02:13,701
+If all four are true, every line of sight out of your eye eventually lands on the
+
+35
+00:02:13,751 --> 00:02:15,334
+surface of a star.
+
+36
+00:02:15,384 --> 00:02:17,150
+Just like the trees.
+
+37
+00:02:17,200 --> 00:02:22,041
+"But wait," you might say, "distant stars are faint." True.
+
+38
+00:02:22,091 --> 00:02:24,280
+And here is the clever bit.
+
+39
+00:02:24,330 --> 00:02:30,913
+If you move a star twice as far away, the light reaching you drops to a quarter.
+
+40
+00:02:30,963 --> 00:02:35,225
+But the star also looks a quarter as big in the sky.
+
+41
+00:02:35,275 --> 00:02:41,941
+So the brightness per patch of sky, how bright its surface looks, stays the same.
+
+42
+00:02:41,991 --> 00:02:46,750
+A distant star is a smaller dot, but not a dimmer surface.
+
+43
+00:02:46,800 --> 00:02:49,246
+There is another way to see it.
+
+44
+00:02:49,296 --> 00:02:55,848
+Picture the stars arranged in thin shells around you, like the layers of an onion.
+
+45
+00:02:55,898 --> 00:03:02,531
+A shell twice as far away has each star four times dimmer, but it has room for four
+
+46
+00:03:02,581 --> 00:03:04,142
+times as many stars.
+
+47
+00:03:04,192 --> 00:03:05,511
+Those cancel out.
+
+48
+00:03:05,561 --> 00:03:12,033
+So every shell sends you about the same amount of light, and if there are endless
+
+49
+00:03:12,083 --> 00:03:18,555
+shells, the light adds up without limit, until stars block the stars behind them.
+
+50
+00:03:18,605 --> 00:03:23,950
+At that point, every patch of sky looks like the surface of a star.
+
+51
+00:03:24,000 --> 00:03:25,591
+That is the paradox.
+
+52
+00:03:25,641 --> 00:03:32,237
+A few reasonable assumptions, simple geometry, and you get a sky as bright as the
+
+53
+00:03:32,287 --> 00:03:34,616
+Sun's surface, day and night.
+
+54
+00:03:34,666 --> 00:03:36,257
+You would be cooked.
+
+55
+00:03:36,307 --> 00:03:39,949
+And yet, here we are, looking at a black sky.
+
+56
+00:03:40,000 --> 00:03:46,750
+The puzzle carries Olbers' name, but he was far from the first to notice it.
+
+57
+00:03:46,800 --> 00:03:52,753
+In 1610, Galileo published the first telescope observations of the sky, and reported
+
+58
+00:03:52,803 --> 00:03:56,755
+that the Milky Way was really a mass of countless stars.
+
+59
+00:03:56,805 --> 00:04:02,687
+That same year, Johannes Kepler raised the dark sky as an argument against the idea
+
+60
+00:04:02,737 --> 00:04:06,189
+of an endless universe filled with endless stars.
+
+61
+00:04:06,239 --> 00:04:11,550
+For Kepler, the darkness suggested the universe of stars had to be limited.
+
+62
+00:04:11,600 --> 00:04:17,634
+Around 1720, Edmond Halley, the astronomer famous for his comet, worked on the same
+
+63
+00:04:17,684 --> 00:04:18,221
+problem.
+
+64
+00:04:18,271 --> 00:04:24,086
+In 1744, a young Swiss astronomer named Jean-Philippe Loys de Chéseaux put it in
+
+65
+00:04:24,136 --> 00:04:28,485
+something close to its modern form, in a book about a comet.
+
+66
+00:04:28,535 --> 00:04:34,350
+He was in his mid-twenties, and he died only seven years later, at thirty-three.
+
+67
+00:04:34,400 --> 00:04:40,282
+Then in 1823, the German astronomer Heinrich Olbers wrote a short paper whose title
+
+68
+00:04:40,332 --> 00:04:46,215
+translates as "On the transparency of space." Olbers was well known already: he had
+
+69
+00:04:46,265 --> 00:04:51,004
+discovered two of the first asteroids ever found, Pallas and Vesta.
+
+70
+00:04:51,054 --> 00:04:55,150
+His paper laid out the same reasoning, and the name stuck.
+
+71
+00:04:55,200 --> 00:04:57,534
+Olbers' own answer was intuitive.
+
+72
+00:04:57,584 --> 00:05:00,712
+Space, he suggested, is not perfectly clear.
+
+73
+00:05:00,762 --> 00:05:06,420
+There is dust or other material floating between the stars, and it soaks up the
+
+74
+00:05:06,470 --> 00:05:07,865
+light from far away.
+
+75
+00:05:07,915 --> 00:05:11,550
+Like fog swallowing the headlights of distant cars.
+
+76
+00:05:11,600 --> 00:05:12,881
+It sounds right.
+
+77
+00:05:12,931 --> 00:05:18,206
+There really is dust in space, and it really does dim starlight.
+
+78
+00:05:18,256 --> 00:05:20,951
+But it cannot solve this problem.
+
+79
+00:05:21,001 --> 00:05:21,950
+Here is why.
+
+80
+00:05:22,000 --> 00:05:25,268
+Dust that absorbs light also absorbs energy.
+
+81
+00:05:25,318 --> 00:05:26,173
+It warms up.
+
+82
+00:05:26,223 --> 00:05:32,434
+In the paradox's universe, which has existed forever, that dust has been soaking up
+
+83
+00:05:32,484 --> 00:05:33,792
+starlight forever.
+
+84
+00:05:33,842 --> 00:05:39,901
+Eventually, it gets as hot as the light falling on it, and then it starts to glow
+
+85
+00:05:39,951 --> 00:05:43,145
+just as brightly as the stars it is hiding.
+
+86
+00:05:43,195 --> 00:05:48,350
+You haven't removed the light; you've just moved where it comes from.
+
+87
+00:05:48,399 --> 00:05:54,211
+The English astronomer John Herschel made essentially this argument in 1848.
+
+88
+00:05:54,261 --> 00:06:00,612
+Dust can delay the problem, but in an eternal universe it cannot make the sky dark.
+
+89
+00:06:00,662 --> 00:06:07,091
+And there is a second issue: enough dust to block that much light would also dim our
+
+90
+00:06:07,141 --> 00:06:11,949
+view of the Sun and nearby stars far more than we actually see.
+
+91
+00:06:12,000 --> 00:06:17,149
+So something more basic in those four assumptions has to give.
+
+92
+00:06:17,199 --> 00:06:23,149
+Before we get to the answer scientists settled on, here is a twist.
+
+93
+00:06:23,199 --> 00:06:29,228
+In February 1848, the writer Edgar Allan Poe, better known for "The Raven" and his
+
+94
+00:06:29,278 --> 00:06:35,232
+horror stories, gave a public lecture in New York to an audience of roughly sixty
+
+95
+00:06:35,282 --> 00:06:35,751
+people.
+
+96
+00:06:35,801 --> 00:06:41,459
+Later that year he published it as a long, strange essay called "Eureka," his
+
+97
+00:06:41,509 --> 00:06:44,349
+attempt to describe the whole universe.
+
+98
+00:06:44,399 --> 00:06:47,453
+Buried in it is a remarkable passage.
+
+99
+00:06:47,503 --> 00:06:54,081
+Poe reasons that if the stars went on without end, the sky behind them would be
+
+100
+00:06:54,131 --> 00:06:59,366
+evenly bright, the way the Milky Way looks like a glowing band.
+
+101
+00:06:59,416 --> 00:07:05,742
+Since we see dark gaps, he suggests the only way to explain them is that the
+
+102
+00:07:05,792 --> 00:07:11,949
+background is so far away that its light has not yet had time to reach us.
+
+103
+00:07:12,000 --> 00:07:16,106
+Poe was careful to say he had no evidence for this.
+
+104
+00:07:16,156 --> 00:07:21,812
+He was speculating, and much of the rest of "Eureka" does not hold up.
+
+105
+00:07:21,862 --> 00:07:28,496
+But on this point, a poet with no telescope landed close to a key part of the real
+
+106
+00:07:28,546 --> 00:07:33,550
+answer, years before it appeared in the scientific literature.
+
+107
+00:07:33,600 --> 00:07:40,332
+If you are enjoying the slow unraveling of this one, stick around, because the real
+
+108
+00:07:40,382 --> 00:07:45,317
+answer has a final twist: the night sky is not actually dark.
+
+109
+00:07:45,367 --> 00:07:48,750
+We just cannot see its glow with our eyes.
+
+110
+00:07:48,800 --> 00:07:52,037
+Let's go back to those four assumptions.
+
+111
+00:07:52,087 --> 00:07:54,750
+The one that breaks is "eternal."
+
+112
+00:07:54,800 --> 00:07:57,176
+Light does not arrive instantly.
+
+113
+00:07:57,226 --> 00:08:02,106
+It travels at about three hundred thousand kilometers per second.
+
+114
+00:08:02,156 --> 00:08:08,476
+That is fast, but space is so big that light from distant galaxies takes millions or
+
+115
+00:08:08,526 --> 00:08:10,751
+billions of years to get here.
+
+116
+00:08:10,801 --> 00:08:15,150
+When you look far away, you are also looking back in time.
+
+117
+00:08:15,199 --> 00:08:18,951
+Now add one fact: the universe has a finite age.
+
+118
+00:08:19,001 --> 00:08:23,703
+NASA's WMAP mission measured it at about 13.8 billion years.
+
+119
+00:08:23,753 --> 00:08:28,137
+That means there is a limit to how far back we can look.
+
+120
+00:08:28,187 --> 00:08:33,760
+Light from regions beyond that limit has simply not had time to arrive.
+
+121
+00:08:33,810 --> 00:08:38,750
+Poe's guess, it turns out, was pointing in the right direction.
+
+122
+00:08:38,799 --> 00:08:43,888
+And within that reachable region, there just are not enough stars.
+
+123
+00:08:43,938 --> 00:08:45,601
+Go back to the forest.
+
+124
+00:08:45,651 --> 00:08:51,908
+If the forest only extends a limited distance, plenty of your lines of sight slip
+
+125
+00:08:51,958 --> 00:08:55,101
+between the trees and out the other side.
+
+126
+00:08:55,151 --> 00:08:59,149
+Most directions end not on a star, but on emptiness.
+
+127
+00:08:59,199 --> 00:09:04,102
+The idea was published by the astronomer Johann von Mädler in 1858.
+
+128
+00:09:04,152 --> 00:09:08,536
+In 1901, Lord Kelvin worked through the math more carefully.
+
+129
+00:09:08,586 --> 00:09:14,449
+And in 1964, the cosmologist Edward Harrison showed that the limited lifetime of
+
+130
+00:09:14,499 --> 00:09:19,549
+stars, and of the universe, is the main reason the night sky is dark.
+
+131
+00:09:19,599 --> 00:09:22,731
+Stars themselves also do not last forever.
+
+132
+00:09:22,781 --> 00:09:26,898
+A star like the Sun shines for about ten billion years.
+
+133
+00:09:26,948 --> 00:09:32,807
+Even if the universe were older, stars could not keep filling space with light
+
+134
+00:09:32,857 --> 00:09:33,792
+indefinitely.
+
+135
+00:09:33,842 --> 00:09:39,549
+There is not enough time, and not enough fuel, to light every line of sight.
+
+136
+00:09:39,599 --> 00:09:44,750
+There is one more piece, and it is the most beautiful.
+
+137
+00:09:44,799 --> 00:09:46,582
+The universe is not static.
+
+138
+00:09:46,632 --> 00:09:52,080
+It is expanding, and as space stretches, it stretches the light traveling through
+
+139
+00:09:52,130 --> 00:09:52,284
+it.
+
+140
+00:09:52,334 --> 00:09:57,986
+Light from very distant galaxies arrives with its wavelengths pulled longer, shifted
+
+141
+00:09:58,036 --> 00:09:59,751
+toward the red and beyond.
+
+142
+00:09:59,801 --> 00:10:05,181
+That is redshift, and it drains energy from the most distant light, making those
+
+143
+00:10:05,231 --> 00:10:07,150
+far-off sources even fainter.
+
+144
+00:10:07,199 --> 00:10:11,011
+Now go back far enough, and something strange happens.
+
+145
+00:10:11,061 --> 00:10:16,874
+Early on, the universe was hot and dense, and so thick that light could not travel
+
+146
+00:10:16,924 --> 00:10:17,374
+freely.
+
+147
+00:10:17,424 --> 00:10:23,023
+About 380,000 years after the Big Bang, it cooled enough for atoms to form, and
+
+148
+00:10:23,073 --> 00:10:26,026
+suddenly light could stream through space.
+
+149
+00:10:26,076 --> 00:10:31,174
+At that moment the whole universe glowed at about three thousand kelvin.
+
+150
+00:10:31,224 --> 00:10:34,749
+Every direction you looked would have been bright.
+
+151
+00:10:34,799 --> 00:10:38,361
+In other words, the paradox was right, in a way.
+
+152
+00:10:38,411 --> 00:10:42,273
+There is a direction-filling glow behind everything.
+
+153
+00:10:42,323 --> 00:10:48,141
+But in the roughly 13.8 billion years since, the expansion of the universe has
+
+154
+00:10:48,191 --> 00:10:53,934
+stretched that light so much that it now sits at about 2.7 kelvin, just above
+
+155
+00:10:53,984 --> 00:10:57,019
+absolute zero, in the form of microwaves.
+
+156
+00:10:57,069 --> 00:10:58,750
+Our eyes cannot see it.
+
+157
+00:10:58,799 --> 00:11:00,549
+We found it by accident.
+
+158
+00:11:00,599 --> 00:11:06,549
+In 1964 and 1965, Arno Penzias and Robert Wilson at Bell Labs in New Jersey were
+
+159
+00:11:06,599 --> 00:11:12,849
+using a large horn antenna and kept picking up a faint microwave hiss that came from
+
+160
+00:11:12,899 --> 00:11:14,049
+every direction.
+
+161
+00:11:14,099 --> 00:11:18,024
+They even cleaned out pigeons nesting in the antenna.
+
+162
+00:11:18,074 --> 00:11:19,225
+The hiss stayed.
+
+163
+00:11:19,274 --> 00:11:25,450
+It was the afterglow of the early universe, the cosmic microwave background, and it
+
+164
+00:11:25,500 --> 00:11:28,750
+earned them the 1978 Nobel Prize in Physics.
+
+165
+00:11:28,799 --> 00:11:35,463
+A small part of the static on old analog TV sets came from that same glow.
+
+166
+00:11:35,513 --> 00:11:39,908
+So, in a sense, the night sky is not dark at all.
+
+167
+00:11:39,958 --> 00:11:42,902
+It is glowing in every direction.
+
+168
+00:11:42,952 --> 00:11:46,349
+We just need different eyes to see it.
+
+169
+00:11:46,399 --> 00:11:48,823
+So, why is the night sky dark?
+
+170
+00:11:48,873 --> 00:11:55,750
+Not because of dust, and not because there are too few stars in some absolute sense.
+
+171
+00:11:55,800 --> 00:11:59,543
+It is dark because the universe has a history.
+
+172
+00:11:59,593 --> 00:12:06,388
+It began a finite time ago, light has had a limited time to travel, stars burn out,
+
+173
+00:12:06,438 --> 00:12:13,149
+and space itself has stretched the oldest light out of the range our eyes can see.
+
+174
+00:12:13,199 --> 00:12:19,661
+Next time you step outside and see that black sky between the stars, you are looking
+
+175
+00:12:19,711 --> 00:12:23,227
+at evidence that the universe had a beginning.
+
+176
+00:12:23,277 --> 00:12:29,351
+Kepler, Halley, de Chéseaux, Olbers, and even Poe were all staring at that same
+
+177
+00:12:29,401 --> 00:12:30,049
+darkness.
+
+178
+00:12:30,099 --> 00:12:33,149
+It just took a few centuries to read it.
+
+179
+00:12:33,199 --> 00:12:39,112
+If you like questions that sound simple and turn out to be deep, consider
+
+180
+00:12:39,162 --> 00:12:40,092
+subscribing.
+
+181
+00:12:40,142 --> 00:12:46,871
+We take one of them apart in each video, and we check our sources so you don't have
+
+182
+00:12:46,921 --> 00:12:47,116
+to.
+
+183
+00:12:47,166 --> 00:12:48,750
+Thanks for watching.
+
