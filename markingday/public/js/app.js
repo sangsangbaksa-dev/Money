@@ -3,6 +3,7 @@ let SYSK = 'y28'; // 수능 체제 (y28 = 2028~ 통합형, y27 = ~2027 선택과
 const setSys = k => (SYSK = SYSTEMS[k] ? k : 'y28'), SUBJ = () => SYSTEMS[SYSK].SUBJECTS, DAY = () => SYSTEMS[SYSK].DAY;
 const nzStart = lv => { startNoise(lv); setMaster(stepGain(lv.step)); };
 import { renderCutEditor, gradeOf, renderReportCard, renderTagPicker, renderTagStats, renderHeatmap, renderExamCalendar, renderNextExam, exportStats, importStats, cleanTags } from './stats.js';
+import * as acct from './account.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
 
 // ───────── 기본 도구 ─────────
@@ -12,8 +13,18 @@ const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
-  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch { mem[k] = v; } },
+  set: (k, v) => {
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch { mem[k] = v; }
+    if (k === 'records' || acct.SYNC_KEYS.includes(k)) {
+      if (k !== 'records') { try { const st = JSON.parse(localStorage.getItem('md.kvStamp')) || {}; st[k] = Date.now(); localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
+      syncSoon();
+    }
+  },
 };
+// 로그인 + Pro일 때만 잠시 뒤 클라우드와 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
+let syncT = null, syncing = false;
+function syncSoon() { if (!acct.configured || !acct.currentUser() || !acct.isPro() || syncing) return; clearTimeout(syncT); syncT = setTimeout(runSync, 1500); }
+async function runSync() { syncing = true; try { await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch (e) { console.warn('sync', e); } finally { syncing = false; } }
 const mem = {};
 const pad = n => String(n).padStart(2, '0');
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
@@ -63,7 +74,7 @@ let run = null, tick = null, sTick = null;
 
 // ───────── 라우터와 탭 ─────────
 const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['records', '분석', 'stats']];
-const views = { home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams };
+const views = { home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
 function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 function render(v = (location.hash.slice(1) || 'home'), arg) {
   if (!views[v] || (v === 'exam' && !run)) v = 'home';
@@ -73,7 +84,7 @@ function render(v = (location.hash.slice(1) || 'home'), arg) {
   if (v !== 'exam') document.body.classList.remove('locked');
   closeDlg();
   document.body.dataset.view = v;
-  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', score: 'setup', cards: 'study' }[v] || v;
+  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', score: 'setup', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
   try { window.scrollTo(0, 0); } catch {}
@@ -197,6 +208,7 @@ function home() {
     <button class="qa" data-mode="naesin">${icon('exam')}<b>내신 시험 연습</b><span>문항 수·시간을 학교에 맞게</span></button>
     <button class="qa" data-go="noise">${icon('sound')}<b>시험장 소리</b><span>공부할 때 배경으로</span></button>
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
+    <button class="qa" data-go="account">${icon('home')}<b>계정·동기화</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
   </section>
   <p class="foot">마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
@@ -1071,7 +1083,7 @@ function records() {
   $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 배포한 웹사이트에서 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
-  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); records(); } });
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); records(); } });
   $('#aidx').onclick = async e => {
     const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max} (${fmt(r.used)})`), target: tgt || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
     if (j?.text) { const o = $('#dxout'); o.hidden = false; o.innerHTML = rich(j.text); }
@@ -1172,6 +1184,86 @@ function print() {
   });
 }
 
+// ───────── 계정 · 동기화 ─────────
+function account() {
+  const u = acct.currentUser(), pro = acct.isPro();
+  let body;
+  if (!acct.configured) {
+    body = `<div class="card"><h3>이 기기에 저장 중</h3><p class="muted">계정 서버가 아직 연결되지 않아서 모든 기능이 그대로 열려 있고, 기록은 이 브라우저에만 저장돼요. 다른 기기로 옮길 때는 분석 화면의 백업을 써 주세요.</p><button class="btn" data-go="records">백업하러 가기</button></div>`;
+  } else if (!u) {
+    body = `<form class="card form" id="auth">
+      <h3>로그인</h3>
+      <label>이메일 <input name="email" type="email" autocomplete="email" required></label>
+      <label>비밀번호 <input name="pw" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button class="btn pri big" type="submit" data-m="in">로그인</button>
+      <div class="row"><button class="btn" type="submit" data-m="up">새로 가입</button><button class="btn" type="button" id="reset">비밀번호 찾기</button></div>
+      <p class="muted">가입은 무료예요. 이 기기에 쌓인 기록은 그대로 남아요.</p></form>`;
+  } else {
+    const until = acct.proUntil(), last = store.get('lastSync', 0);
+    body = `<div class="card"><p class="muted">로그인 계정</p><h3>${esc(u.email || '')}</h3>
+      <p>${pro ? `Pro 이용 중${until ? ` · 다음 갱신 ${esc(String(until).slice(0, 10))}` : ''}` : '무료 계정'}</p>
+      ${pro ? `<button class="btn" id="syncnow">지금 동기화</button><p class="muted" id="synced">${last ? `마지막 동기화 ${esc(new Date(last).toLocaleString('ko-KR'))}` : ''}</p>` : `<p class="muted">클라우드 동기화는 Pro 계정에서 켜져요. 그 밖의 기능은 모두 그대로 쓸 수 있어요.</p>`}
+      ${pro && acct.portalUrl() ? `<a class="btn" href="${esc(acct.portalUrl())}" target="_blank" rel="noopener">구독 관리</a>` : ''}
+      <button class="btn" id="logout">로그아웃</button></div>`;
+  }
+  app.innerHTML = head('계정·동기화') + body + `<p class="foot"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  const f = $('#auth');
+  if (f) {
+    let m = 'in';
+    $$('[data-m]', f).forEach(b => b.onclick = () => (m = b.dataset.m));
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const email = f.elements.email.value.trim(), pw = f.elements.pw.value, btn = $(`[data-m="${m}"]`, f); btn.disabled = true;
+      try { if (m === 'up') { if (await acct.signUp(email, pw)) toast('인증 메일을 보냈어요. 메일의 링크를 누르면 가입이 끝나요'); } else await acct.signIn(email, pw); }
+      catch (err) { toast(authMsg(err)); } finally { btn.disabled = false; }
+    };
+    $('#reset').onclick = async () => { const email = f.elements.email.value.trim(); if (!email) return f.elements.email.focus(); try { await acct.resetPassword(email); toast('비밀번호 재설정 메일을 보냈어요'); } catch (err) { toast(authMsg(err)); } };
+  }
+  const lo = $('#logout'); if (lo) lo.onclick = async () => { if (await ask('로그아웃할까요? 이 기기의 기록은 그대로 남아요.', '로그아웃')) await acct.signOut(); };
+  const sn = $('#syncnow'); if (sn) sn.onclick = async () => { sn.disabled = true; await runSync(); account(); };
+}
+function authMsg(err) {
+  const m = String(err?.message || err);
+  if (/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요';
+  if (/already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요';
+  if (/Email not confirmed/i.test(m)) return '메일 인증이 아직이에요. 받은편지함을 확인해 주세요';
+  if (/Password should/i.test(m)) return '비밀번호는 8자 이상으로 해 주세요';
+  return '로그인 중에 문제가 생겼어요. 잠시 뒤 다시 해 주세요';
+}
+
+// 예전 마킹데이(같은 주소의 이전 버전)에 쌓인 기록을 이 버전 형식으로 한 번만 옮겨요. 원래 값은 지우지 않아요.
+function migrateOld() {
+  if (store.get('mig', 0) >= 1) return;
+  try {
+    const dd = store.get('dday', null), g = store.get('goals', null);
+    if (isObj(dd) && isDay(dd.date) && !(isObj(g) && isObj(g.dday) && g.dday.date)) {
+      store.set('goals', { dday: { label: String(dd.name || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
+    }
+    const nt = store.get('notes', {});
+    if (isObj(nt)) {
+      const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '실수': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음' };
+      let ch = false;
+      for (const v of Object.values(nt)) {
+        if (!isObj(v) || v.status) continue;
+        if (!('stage' in v || 'next' in v || 'done' in v || 'cause' in v)) continue;
+        v.status = v.done ? 'done' : 'open';
+        if (isDay(v.next)) v.due = v.next;
+        const c = typeof v.cause === 'string' ? Object.entries(CAUSE).find(([k]) => v.cause.includes(k)) : null;
+        if (c && !Array.isArray(v.tags)) v.tags = [c[1]];
+        v.tries = Math.max(0, Math.round(+v.stage || 0)); ch = true;
+      }
+      if (ch) store.set('notes', nt);
+    }
+    const R = store.get('records', []);
+    if (Array.isArray(R)) { let ch = false; for (const r of R) if (isObj(r) && isObj(r.conf) && !Array.isArray(r.flag)) { r.flag = Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite); ch = true; } if (ch) store.set('records', R); }
+    const c = store.get('cfg', null);
+    if (isObj(c) && c.noise && c.noise !== 'off' && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
+  } catch {}
+  store.set('mig', 1);
+}
+migrateOld();
+acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
+if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;

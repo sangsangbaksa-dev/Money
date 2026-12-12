@@ -5,8 +5,8 @@
 // · 페이지 이동: 새 버전 먼저, 안 되면 저장본. 앱 화면(./, index.html)일 때만 저장본을 바꿔요.
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v5', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
-const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'markingday-v6', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
+const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const abs = f => new URL(f, location).href;
 const CORE_URLS = new Set(FILES.map(abs)), SHELL = abs('index.html'), ROOT = new URL('./', location).pathname;
 const fresh = f => new Request(abs(f), { cache: 'reload' });
