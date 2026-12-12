@@ -460,3 +460,4 @@ body[data-view=setup] .form:not(.scope-one) .one{display:none}
 :root[data-theme=dark] .form input[type=file]::file-selector-button{background:var(--acc);color:#1a0f08}
 .wrong{display:flex;flex-wrap:wrap;gap:6px}
 .wrong span{font-size:.84rem;padding:5px 10px;border-radius:999px}
+#sharecfg{display:block;width:auto;margin:8px 18px 0;font-size:14px}
