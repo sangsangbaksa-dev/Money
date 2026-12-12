@@ -1,4 +1,4 @@
-import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, naesinSpec } from './data.js';
+import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, START_AT, naesinSpec } from './data.js';
 import * as acct from './account.js';
 import { CONFIG } from './config.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
@@ -68,6 +68,7 @@ applyTheme();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
 
 let run = null;      // 진행 중인 시험 묶음
+let listenUrl = null, listenName = '', listenEl = null; // 영어 듣기 음원 (메모리에만)
 let tick = null;
 
 // ───────── 라우터 ─────────
@@ -85,6 +86,17 @@ function render(v = (location.hash.slice(1) || 'home'), arg) {
   document.body.dataset.view = v;
   (views[v] || home)(arg);
   try { window.scrollTo(0, 0); } catch {}
+  countUp();
+}
+// 점수·통계 숫자가 0에서 올라가는 연출 (표시만 바꾸고, 모션 줄이기 설정이면 건너뜀)
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.scorebig strong, .quad b').forEach(el => {
+    const to = parseFloat(el.textContent); if (!isFinite(to) || to === 0) return;
+    const dec = String(el.textContent).includes('.') ? 1 : 0, t0 = performance.now(), dur = 900;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); else el.textContent = String(to); };
+    el.textContent = dec ? '0.0' : '0'; requestAnimationFrame(step);
+  });
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
 
@@ -189,7 +201,7 @@ function editDday() {
 // ───────── 시험 설정 ─────────
 function setup() {
   const mode = store.get('lastMode', 'suneung');
-  const cfg = store.get('cfg', { scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, nq: 25, nmin: 50, nsub: '수학' });
+  const cfg = { ...{ scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, nq: 25, nmin: 50, nsub: '수학', clock: 'remain', nlv: '100', coach: 'off', events: 'off', full: 'off' }, ...store.get('cfg', {}) };
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = top(mode === 'suneung' ? '수능 실전 설정' : '내신 시험 설정') + `
   <form class="card form" id="f">
@@ -210,19 +222,42 @@ function setup() {
       <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="paper">종이에 풀기 (타이머만, 끝나고 답 입력)</option></select></label>
     <label>시험장 소음
       <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
+    <label>소음 세기
+      <select name="nlv"><option value="60">약하게</option><option value="100">기본</option><option value="150">강하게 (모래주머니 훈련)</option><option value="200">아주 강하게</option></select></label>
+    <label>시계
+      <select name="clock"><option value="remain">남은 시간 (디지털)</option><option value="analog">시험장 시계 (아날로그 · 실제 수능 시각)</option></select></label>
+    <label>진도 코치
+      <select name="coach"><option value="off">끄기 (실전처럼)</option><option value="5">켜기 · 검토 5분 남기기</option><option value="10">켜기 · 검토 10분 남기기</option><option value="15">켜기 · 검토 15분 남기기</option></select></label>
+    <label>돌발 상황
+      <select name="events"><option value="off">끄기</option><option value="on">켜기 (감독관 확인·옆자리 소음이 갑자기)</option></select></label>
     <label>시작 전 예비령
-      <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option></select></label>
+      <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option>${mode === 'suneung' ? '<option value="real">실제 수능 시각에 본령 (국어 8:40 등, 그때까지 대기)</option>' : ''}</select></label>
+    ${mode === 'suneung' ? `<label>영어 듣기 음원 (선택)
+      <input type="file" name="listen" accept="audio/*"><small class="hint">갖고 있는 듣기 mp3를 넣으면 영어 본령에 맞춰 자동 재생해요. 재생 중엔 소음이 멈춰요. 파일은 이 기기에서만 쓰고 저장하지 않아요.</small></label>` : ''}
+    <label>화면
+      <select name="full"><option value="off">보통</option><option value="on">시험 중 전체 화면 (다른 창 안 보이게)</option></select></label>
     <button class="big primary" type="submit"><b>시험 시작</b></button>
+    <button class="ghost wide" type="button" id="sharecfg">이 설정을 친구에게 보내기 · 같은 조건으로 대결</button>
     <p class="hint">소리를 켜려면 화면을 한 번 눌러야 해서, 시작 버튼을 누르면 바로 준비돼요.</p>
   </form>`;
   const f = $('#f');
   for (const [k, v] of Object.entries(cfg)) if (f.elements[k]) f.elements[k].value = v;
   if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
+  $('#sharecfg').onclick = () => {
+    const d = Object.fromEntries(new FormData(f)); delete d.listen;
+    if (d.tam0) { d.tam = [d.tam0, d.tam1]; delete d.tam0; delete d.tam1; }
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify({ m: mode, c: d })))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    const url = `${location.origin}${location.pathname}?cfg=${code}#setup`;
+    const what = mode === 'suneung' ? (d.scope === 'day' ? '수능 하루 전체' : `수능 ${SUBJECTS[d.subject]?.name || ''}`) : `내신 ${d.nsub || ''}`;
+    shareText(`[마킹데이] ${what} 같은 조건으로 시험 쳐 보고 점수 비교하자!\n${url}`, url);
+  };
   const sync = () => f.classList.toggle('scope-one', f.elements.scope?.value === 'one');
   f.elements.scope?.addEventListener('change', sync); sync();
   f.onsubmit = e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
+    const lf = d.listen; delete d.listen;
+    if (lf && lf.size) { if (listenUrl) URL.revokeObjectURL(listenUrl); listenUrl = URL.createObjectURL(lf); listenName = lf.name; }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('cfg', c);
     if (mode === 'suneung' && c.scope === 'day' && !acct.isPro()) { needPro('수능 하루 전체 모드'); return; }
@@ -248,8 +283,9 @@ function startRun(mode, c) {
   } else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = SUNEUNG_DAY.map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
   run = { mode, cfg: c, queue, i: 0, done: [] };
-  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; run.noise = lv; }
+  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; const m = (+c.nlv || 100) / 100; for (const k in lv) lv[k] = Math.min(1, lv[k] * m); run.noise = lv; }
   bell('ready'); // 사용자 탭 안에서 오디오 잠금 해제
+  if (c.full === 'on') document.documentElement.requestFullscreen?.().catch(() => {});
   go('exam');
 }
 
@@ -258,43 +294,82 @@ function exam() {
   const item = run.queue[run.i];
   if (!item) { stopNoise(); return go('score'); }
   if (item.brk) return breakView(item);
-  const sess = item, spec = sess.spec, prep = +run.cfg.prep;
+  const sess = item, spec = sess.spec;
+  const firstExam = run.queue.findIndex(x => !x.brk) === run.i;
+  // '실제 수능 시각': 첫 교시는 오늘(지났으면 내일) 그 시각에 본령. 다음 교시는 쉬는 시간 뒤라 이미 맞음
+  let prep = run.cfg.prep === 'real' ? (firstExam && START_AT[sess.key] ? untilClock(START_AT[sess.key]) : 0) : +run.cfg.prep;
   const total = spec.min * 60;
   sess.t0 = Date.now() + prep * 1000;
   const digital = run.cfg.omr === 'digital';
+  const analog = run.cfg.clock === 'analog';
+  // 아날로그 모드: 수능이면 실제 그 교시 시작 시각, 내신이면 지금 시각 기준으로 시계가 돈다
+  const hm = s => { const [h, m] = s.split(':'); return h * 3600 + m * 60; };
+  const now0 = new Date(), realSec = now0.getHours() * 3600 + now0.getMinutes() * 60 + now0.getSeconds();
+  const base = run.mode === 'suneung' && START_AT[sess.key] ? hm(START_AT[sess.key]) : realSec + prep;
+  const hhmm = s => `${Math.floor(s / 3600) % 24}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
+  sess.laps = []; sess.away = { n: 0, sec: 0 }; sess.events = 0;
+  const lapGoal = store.get('lapGoals', {})[sess.title];
+  const reserve = run.cfg.coach !== 'off' && digital ? +run.cfg.coach : 0;
+  sess.reserve = reserve || null;
+  // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로
+  const evAt = run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => total * (.1 + Math.random() * .75)).sort((a, b) => a - b) : [];
   app.innerHTML = `
   <div class="examtop">
     <div><small>${run.mode === 'suneung' ? `${spec.period}교시` : '내신'}</small><b>${esc(sess.title)}</b>${sess.choice && !spec.tamgu ? `<small>${esc(sess.choice)}</small>` : ''}</div>
-    <div class="clock"><span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now"></small></div>
-    <div class="examctl"><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
+    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now">${analog ? `종료 ${hhmm(base + total)}` : ''}</small>${reserve ? '<small id="pace" class="pace"></small>' : ''}${lapGoal ? '<small id="lapgoal" class="pace"></small>' : ''}</div>
+    <div class="examctl"><button class="ghost" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록">⏱ 랩</button><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
   </div>
   <div id="banner" class="banner" hidden></div>
-  <div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
+  ${run.mode === 'suneung' && prep >= 300 ? CHECKLIST : ''}<div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}</p>` : ''}
   ${digital ? `<div id="omr"></div>` : `<div class="paper"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
   <div class="submitrow"><button class="big primary" id="submit"><b>${digital ? '답안지 제출' : '시험 끝내기'}</b></button></div>`;
   if (digital) renderOMR($('#omr'), sess, run.mode);
   if (run.noise && !run.muted) startNoise(run.noise);
-  $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); go('home'); } };
+  $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && !listenEl && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); keepAwake(false); stopListening(); exitFull(); go('home'); } };
   $('#submit').onclick = async () => { if (digital && !(await checkSheet(sess))) return; finishSession(); };
   startNow = () => { sess.t0 = Date.now(); document.body.classList.remove('locked'); $('#lockmsg').hidden = true; };
   $('#nowstart').onclick = () => startNow();
+  $('#lap').onclick = () => {
+    const el = (Date.now() - sess.t0) / 1000; if (el < 0) return toast('본령 뒤에 눌러 주세요');
+    sess.laps.push({ t: Math.round(el), q: sess.lastQ || null });
+    $('#lap').textContent = `⏱ 랩 ${sess.laps.length}`;
+    try { navigator.vibrate?.(15); } catch {}
+  };
+  keepAwake(true);
   const said = {};
   const banner = (t, k) => { const b = $('#banner'); b.textContent = t; b.hidden = false; b.dataset.k = k; bell(k); setTimeout(() => (b.hidden = true), 6000); };
   if (!prep) said.start = 1;
   if (tick) clearInterval(tick);
   tick = setInterval(() => {
     const now = Date.now(), el = (now - sess.t0) / 1000;
-    $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    if (el < 0) { $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return; }
+    if (analog) setHands(base + (now - sess.t0) / 1000);
+    else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    if (el < 0) {
+      $('#phase').textContent = '본령까지'; $('#remain').textContent = -el >= 3600 ? `${Math.floor(-el / 3600)}:${fmt(-el % 3600)}` : fmt(-el);
+      document.body.classList.add('locked'); $('#lockmsg').hidden = false;
+      if (-el <= 300 && prep > 300 && !said.ready) { said.ready = 1; banner('예비령: 5분 뒤 시험이 시작돼요. 답안지에 이름과 수험번호를 적으세요', 'ready'); }
+      return;
+    }
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
-    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); }
+    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); if (sess.key === 'eng' && listenUrl) playListening(); }
     const left = total - el;
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
     if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner('종료 10분 전입니다', 'warn'); }
-    if (left <= 300 && !said.w5) { said.w5 = 1; banner('종료 5분 전입니다', 'warn'); }
+    if (left <= 300 && !said.w5) { said.w5 = 1; banner(run.mode === 'suneung' ? '종료 5분 전입니다. 가채점표는 종료령 전까지만 적을 수 있어요' : '종료 5분 전입니다', 'warn'); }
+    if (reserve) {
+      const done = Object.keys(sess.tq || {}).length, q = spec.q;
+      const goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60)));
+      const p = $('#pace'); p.textContent = `진도 ${done}/${q} · 목표 ${goal}`; p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
+    }
+    if (lapGoal) {
+      const k = sess.laps.length, g = $('#lapgoal');
+      if (k >= lapGoal.length) g.hidden = true;
+      else { const due = lapGoal.slice(0, k + 1).reduce((a, b) => a + b, 0) - el; g.textContent = due >= 0 ? `랩 ${k + 1} 목표까지 ${fmt(due)}` : `랩 ${k + 1} 목표 +${fmt(-due)} 초과`; g.className = 'pace ' + (due >= 60 ? 'ahead' : due >= 0 ? 'near' : 'behind'); }
+    }
+    if (evAt.length && el >= evAt[0]) { evAt.shift(); suddenEvent(sess); }
     if (left <= 0) { bell('end'); finishSession(); }
   }, 250);
 }
@@ -323,11 +398,11 @@ function breakView(item) {
 }
 
 function finishSession() {
-  clearInterval(tick); tick = null; stopNoise();
+  clearInterval(tick); tick = null; stopNoise(); keepAwake(false); stopListening();
   const sess = run.queue[run.i];
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   run.done.push(sess); run.i++;
-  if (run.queue.slice(run.i).some(x => !x.brk)) exam(); else go('score');
+  if (run.queue.slice(run.i).some(x => !x.brk)) exam(); else { exitFull(); go('score'); }
 }
 
 // ───────── OMR ─────────
@@ -351,6 +426,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown' || e.key === 'Enter') step(1);
   else if (e.key === 'ArrowUp') step(-1);
   else if (e.key === '?' || e.key === '/') { $(`[data-cf="${cur}"]`)?.click(); }
+  else if (e.key === 'l' || e.key === 'L') { $('#lap')?.click(); }
   else return;
   e.preventDefault(); markCur();
 });
@@ -383,7 +459,7 @@ export function renderOMR(el, sess, mode) {
   let shortH = '';
   if (short.length) shortH = `<h3 class="sh">단답형 (백·십·일의 자리)</h3><div class="shorts">${short.map(q => `
     <div class="sq"><span class="n">${q}</span><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output></div>`).join('')}</div>`;
-  el.innerHTML = `<div class="omr ${mode}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지 · 연습용' : '내신 답안지 · 연습용'} <b>${esc(sess.title)}</b></div>${head}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="cfhint">헷갈리면 <b>문항 번호</b>를 누르세요: 한 번 △ 애매, 두 번 ✕ 찍음. 채점할 때 '운으로 맞은 점수'를 따로 알려 드려요.</p><p class="kbd">노트북: 숫자 1~5로 마킹, ↑↓로 문항 이동, ? 키로 확신도 표시</p></div>`;
+  el.innerHTML = `<div class="omr ${mode}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지 · 연습용' : '내신 답안지 · 연습용'} <b>${esc(sess.title)}</b></div>${head}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="cfhint">헷갈리면 <b>문항 번호</b>를 누르세요: 한 번 △ 애매, 두 번 ✕ 찍음. 채점할 때 '운으로 맞은 점수'를 따로 알려 드려요.</p><p class="kbd">노트북: 숫자 1~5로 마킹, ↑↓로 문항 이동, ? 키로 확신도 표시, L 키로 랩</p></div>`;
   setTimeout(markCur);
   $('#nm', el).onchange = e => store.set('name', e.target.value);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
@@ -396,7 +472,7 @@ export function renderOMR(el, sess, mode) {
     const i = m.indexOf(v);
     if (i >= 0) { m.splice(i, 1); sess.edits++; } else m.push(v);
     const tq = q.split('_')[0];
-    if (sess.t0 && /^\d+$/.test(tq)) { const t = sess.tq || (sess.tq = {}); if (t[tq] == null) t[tq] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); if (i < 0) (sess.tl || (sess.tl = {}))[tq] = Math.round((Date.now() - sess.t0) / 1000); }
+    if (sess.t0 && /^\d+$/.test(tq)) { const t = sess.tq || (sess.tq = {}); if (t[tq] == null) t[tq] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); if (i < 0) { (sess.tl || (sess.tl = {}))[tq] = Math.round((Date.now() - sess.t0) / 1000); sess.lastQ = +tq; } }
     b.classList.toggle('on', i < 0);
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0]; const o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
@@ -451,6 +527,9 @@ function score() {
     <p class="sum" id="sum"></p>
     <label>시험 이름 <input id="ttl" value="${esc(today())} ${esc(sess.title)}" maxlength="30"></label>
     <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9"></label>
+    <label>오늘 컨디션 (선택)
+      <select id="cond"><option value="">고르지 않음</option><option value="5">5 · 아주 좋음</option><option value="4">4 · 좋음</option><option value="3">3 · 보통</option><option value="2">2 · 피곤함</option><option value="1">1 · 아주 나쁨</option></select></label>
+    <label>한 줄 회고 (선택) <input id="memo" maxlength="80" placeholder="예: 18번에서 시간 너무 씀, 다음엔 넘기기"></label>
     <button class="big primary" id="grade-btn"><b>채점하고 저장</b></button>
   </div>`;
   const kt = $('#kt');
@@ -482,8 +561,8 @@ function score() {
     }
     const rec = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), date: today(), type: run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
-      grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits,
-      conf: sess.conf || {}, tq: sess.tq || {}, tl: sess.tl || {}, pts: { ...pts }, ok: okList, limit: spec.min * 60 };
+      grade: +$('#grade').value || null, cond: +$('#cond').value || null, memo: $('#memo').value.trim() || null, used: Math.round(sess.used || 0), edits: sess.edits,
+      conf: sess.conf || {}, tq: sess.tq || {}, tl: sess.tl || {}, pts: { ...pts }, ok: okList, limit: spec.min * 60, laps: sess.laps || [], away: sess.away?.n ? sess.away : null, events: sess.events || 0, reserve: sess.reserve };
     const recs = store.get('records', []); recs.push(rec); store.set('records', recs);
     sess.saved = true;
     resultView(rec);
@@ -502,14 +581,115 @@ function resultView(rec) {
     <button class="big" id="share"><b>결과 공유하기</b><small>친구와 점수 비교</small></button>
     <button class="big primary" id="next"><b>${more ? '다음 과목 채점' : '성적 기록 보기'}</b></button>
   </div>`;
+  countUp();
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
   $('#share').onclick = () => shareText(`[마킹데이] ${rec.subject} ${rec.score}/${rec.max}점 (${rec.right}/${rec.total}문항, ${fmt(rec.used)})\n진짜 시험장처럼 미리 치러 보는 모의고사 연습`);
 }
 
-async function shareText(text) {
-  const url = location.href.split('#')[0];
+async function shareText(text, link) {
+  const url = link || location.href.split('#')[0];
+  if (link) text = text.replace('\n' + link, '');
   try { if (navigator.share) return await navigator.share({ title: '마킹데이', text, url }); } catch (e) { if (e?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text + '\n' + url); say('결과를 복사했어요. 메신저에 붙여 넣으세요.'); } catch { say(text); }
+}
+
+// ───────── 아날로그 시험장 시계 · 화면 꺼짐 방지 ─────────
+function anaClock() {
+  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 44 : 40;
+    return `<line x1="${50 + r1 * Math.sin(a)}" y1="${50 - r1 * Math.cos(a)}" x2="${50 + 47 * Math.sin(a)}" y2="${50 - 47 * Math.cos(a)}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
+  const nums = [...Array(12)].map((_, i) => { const a = (i + 1) * 30 * Math.PI / 180; return `<text x="${50 + 33 * Math.sin(a)}" y="${50 - 33 * Math.cos(a) + 3.5}">${i + 1}</text>`; }).join('');
+  return `<svg class="ana" viewBox="0 0 100 100" aria-label="시험장 시계"><circle cx="50" cy="50" r="48"/>${ticks}${nums}
+    <line id="hh" x1="50" y1="50" x2="50" y2="27" stroke-width="3.2"/><line id="mh" x1="50" y1="50" x2="50" y2="14" stroke-width="2"/><line id="sh" class="sec" x1="50" y1="56" x2="50" y2="10" stroke-width=".8"/><circle cx="50" cy="50" r="2" class="pin"/></svg>`;
+}
+function setHands(sec) {
+  const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${deg} 50 50)`); };
+  set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
+}
+function untilClock(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number), d = new Date(), t = new Date(d);
+  t.setHours(h, m, 0, 0); if (t <= d) t.setDate(t.getDate() + 1);
+  return Math.round((t - d) / 1000);
+}
+function playListening() {
+  stopListening(); stopNoise();
+  listenEl = new Audio(listenUrl);
+  listenEl.onended = () => { listenEl = null; if (run?.noise && !run.muted && tick) startNoise(run.noise); toast('듣기가 끝났어요. 18번부터 풀어요'); };
+  listenEl.play().catch(() => toast('듣기 음원을 재생하지 못했어요. 화면을 한 번 누른 뒤 다시 시도해 주세요'));
+  toast(`듣기 재생 중: ${listenName}`);
+}
+function stopListening() { if (listenEl) { listenEl.onended = null; listenEl.pause(); listenEl = null; } }
+// 수능 준비물 (2027학년도 유의사항 기준. 해마다 바뀜)
+const CHECKLIST = `<details class="card checklist" open><summary><b>시험 전 체크</b> <small>2027학년도 수능 기준</small></summary>
+  ${['수험표·신분증', '순수 아날로그 시계 (통신·결제 기능, LCD·LED 화면 없는 것)', '개인 필기구는 흑색 연필만 (컴퓨터용 사인펜 등은 시험장에서 나눠 줌)', '휴대전화·스마트워치·스마트안경·이어폰 등 전자기기는 두고 오거나 1교시 전에 제출', '시험실 입실 08:10까지', '가채점표(수험표 뒷면)는 종료령 전까지만 작성']
+    .map(t => `<label class="ck"><input type="checkbox"> ${t}</label>`).join('')}
+  <p class="hint">규정은 해마다 바뀌어요. 시험 전 교육부·평가원 수험생 유의사항을 꼭 확인하세요.</p></details>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lapgoal]'); if (!b) return;
+  const rec = store.get('records', []).find(r => r.id === b.dataset.lapgoal); if (!rec?.laps?.length) return;
+  const segs = [...rec.laps, { t: rec.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)).filter((d, i, a) => d > 0 || i < a.length - 1);
+  const g = store.get('lapGoals', {}); g[rec.subject] = segs; store.set('lapGoals', g);
+  b.textContent = '목표로 저장했어요. 다음 시험 중에 랩마다 남은 시간을 보여 드려요'; b.disabled = true;
+});
+function exitFull() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); }
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  const s = run && tick && run.queue[run.i]; if (!s || s.brk || !s.away) return;
+  if (document.visibilityState === 'hidden') { if (Date.now() > s.t0) s.awayAt = Date.now(); }
+  else { keepAwake(true); if (s.awayAt) { s.away.n++; s.away.sec += Math.round((Date.now() - s.awayAt) / 1000); s.awayAt = null; toast('시험 중에 화면을 벗어났어요. 실제 시험장에선 휴대폰을 볼 수 없어요'); } }
+});
+const EVENTS = [
+  { msg: '감독관이 본인 확인을 하고 있어요. 그대로 계속 푸세요', snd: ['steps'] },
+  { msg: '옆자리에서 기침이 이어져요', snd: ['cough', 'cough', 'cough'] },
+  { msg: '뒷자리에서 의자 끄는 소리가 나요', snd: ['chair', 'chair'] },
+  { msg: '앞자리에서 시험지를 크게 넘겨요', snd: ['paper', 'paper', 'paper'] },
+  { msg: '감독관이 복도 쪽으로 지나가요', snd: ['steps'] },
+];
+function suddenEvent(sess) {
+  const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+  sess.events++;
+  if (!run.muted) ev.snd.forEach((n, i) => setTimeout(() => previewSound(n), i * 900));
+  const b = $('#banner'); if (!b) return;
+  b.textContent = ev.msg; b.hidden = false; b.dataset.k = 'event'; setTimeout(() => (b.hidden = true), 5000);
+}
+
+// 집중·시간 관리: 앱 이탈, 돌발 상황, 검토 시간 확보
+function focusReport(rec) {
+  const out = [];
+  if (rec.away) out.push(`시험 중 화면을 <b>${rec.away.n}번</b> 벗어났어요 (모두 ${fmt(rec.away.sec)}). 실제 시험장에선 휴대폰을 볼 수 없으니 끝까지 한 번에 풀어 보세요.`);
+  else if (rec.used > 300) out.push('시험 중 한 번도 화면을 벗어나지 않았어요. 실전처럼 집중했어요.');
+  if (rec.events) out.push(`돌발 상황 ${rec.events}번 속에서 풀었어요.`);
+  if (rec.reserve && rec.tq) {
+    const last = Math.max(...Object.values(rec.tq)), spare = rec.limit - last, miss = rec.total - Object.keys(rec.tq).length;
+    if (miss > 0) out.push(`${miss}문항을 마킹하지 못하고 끝났어요. 검토 ${rec.reserve}분을 남기려면 진도 코치의 목표 번호를 따라가 보세요.`);
+    else out.push(spare >= rec.reserve * 60 ? `마지막 문항까지 ${fmt(last)}에 풀어 검토 시간 <b>${fmt(spare)}</b>를 남겼어요. 목표 ${rec.reserve}분 달성.`
+      : `마지막 문항을 ${fmt(last)}에 풀어 검토 시간이 ${fmt(Math.max(0, spare))}뿐이었어요. 목표 ${rec.reserve}분까지 ${fmt(rec.reserve * 60 - spare)} 모자라요.`);
+  }
+  return out.length ? `<h4>집중·시간 관리</h4>${out.map(s => `<p class="hint">${s}</p>`).join('')}` : '';
+}
+
+// 랩타임: 시험 중 ⏱ 버튼을 누른 구간별 시간
+function lapReport(rec) {
+  const laps = rec.laps || []; if (!laps.length) return '';
+  const pts = [...laps, { t: rec.used, q: null, end: true }].filter((l, i, a) => !l.end || l.t > (a[i - 1]?.t ?? 0));
+  const segs = pts.map((l, i) => ({ d: l.t - (i ? pts[i - 1].t : 0), to: l.t, q: l.q, end: l.end }));
+  const max = Math.max(1, ...segs.map(s => s.d)), long = segs.reduce((a, s) => (s.d > a.d ? s : a), segs[0]);
+  // 같은 과목의 바로 앞 랩 기록과 구간별 비교
+  const all = store.get('records', []), at = all.findIndex(r => r.id === rec.id);
+  const goal = store.get('lapGoals', {})[rec.subject];
+  const prevRec = (at < 0 ? all : all.slice(0, at)).filter(r => r.subject === rec.subject && r.id !== rec.id && r.laps?.length).pop();
+  const prev = goal ? { date: '목표' } : prevRec;
+  const pd = goal ? goal : prevRec ? [...prevRec.laps, { t: prevRec.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)) : [];
+  const diff = (d, i) => { if (!prev || pd[i] == null || segs.length !== pd.length) return ''; const x = d - pd[i]; return x ? `<em class="${x > 0 ? 'up' : 'dn'}">${x > 0 ? '+' : '−'}${fmt(Math.abs(x))}</em>` : ''; };
+  return `<h4>랩타임${goal ? ' <small>목표와 비교</small>' : prev ? ` <small>지난번(${esc(prev.date)})과 비교</small>` : ''}</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}${diff(s.d, i)}</b></div>`).join('')}</div>
+    ${prev && segs.length !== pd.length ? `<p class="hint">지난번은 랩 ${pd.length - 1}번, 이번엔 ${segs.length - 1}번이라 구간 비교는 같은 개수로 눌렀을 때 보여 드려요.</p>` : ''}
+    <button class="ghost wide" data-lapgoal="${esc(rec.id)}">이번 랩을 ${esc(rec.subject)} 목표로 저장</button>
+    <p class="hint">가장 오래 걸린 구간: <b>${long.end ? '마지막 구간' : `랩 ${segs.indexOf(long) + 1}`}</b> (${fmt(long.d)}, 시작 후 ${fmt(long.to)}까지). 다음 시험에서 이 구간의 목표 시간을 정해 보세요.</p>`;
 }
 
 // ───────── 시험 리포트: 확신도 × 정답, 시간 배분 ─────────
@@ -530,7 +710,7 @@ function analyze(rec) {
 }
 
 function report(rec) {
-  if (!rec.conf && !rec.tq) return '';
+  if (!rec.conf && !rec.tq && !rec.laps?.length) return lapReport(rec) + focusReport(rec);
   const { g, luckPts, spent, timed, lateN } = analyze(rec);
   const used = Object.keys(rec.conf || {}).length;
   const real = Math.round((rec.score - luckPts) * 10) / 10;
@@ -558,7 +738,7 @@ function report(rec) {
         <p class="hint">풀이 시간은 처음 마킹한 순서로 추정한 값이에요.</p>`;
     }
   }
-  return h + `</div>`;
+  return h + lapReport(rec) + focusReport(rec) + `</div>`;
 }
 
 // ───────── 성적 기록 ─────────
@@ -575,9 +755,10 @@ function records() {
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}</b><strong>${r.score}<small>/${r.max}</small></strong></summary>
     <p>${r.right}/${r.total} 맞음 · ${fmt(r.used)}${r.grade ? ` · ${r.grade}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${r.wrong.length ? `<p class="wl">틀린 번호: ${r.wrong.map(w => w.q).join(', ')}</p>` : ''}
+    ${r.cond || r.memo ? `<p class="wl">${r.cond ? `컨디션 ${r.cond}/5` : ''}${r.cond && r.memo ? ' · ' : ''}${r.memo ? esc(r.memo) : ''}</p>` : ''}
     <button class="ghost danger" data-del="${r.id}">기록 지우기</button></details>`).join('')}</div>` :
     `<div class="card empty"><p>아직 기록이 없어요.<br>모의고사를 한 번 치르면 여기에 쌓여요.</p><button class="big primary" data-go="home"><b>시험 보러 가기</b></button></div>`) + `
-  <div class="card tools"><button class="ghost" id="exp">백업 파일 저장</button><button class="ghost" id="cp">백업 복사</button><label class="ghost file">백업 불러오기<input type="file" id="imp" accept=".json" hidden></label></div>`;
+  <div class="card tools"><button class="ghost" id="exp">백업 파일 저장</button><button class="ghost" id="cp">백업 복사</button><button class="ghost" id="csv">엑셀(CSV)로 저장</button><label class="ghost file">백업 불러오기<input type="file" id="imp" accept=".json" hidden></label></div>`;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
   const gb = $('#goal'); if (gb) gb.onclick = async () => {
     if (!(await needPro('목표 점수'))) return;
@@ -590,6 +771,12 @@ function records() {
   const un = $('#unlock'); if (un) un.onclick = () => needPro('심화 통계');
   app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 기록을 지울까요?', '지우기')) { store.set('deleted', [...store.get('deleted', []), b.dataset.del]); store.set('records', recs.filter(r => r.id !== b.dataset.del)); records(); } });
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(recs)], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); };
+  $('#csv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['날짜', '유형', '시험 이름', '과목', '선택과목', '점수', '만점', '맞은 문항', '문항 수', '등급', '걸린 시간(분)', '틀린 번호']]
+      .concat(recs.map(r => [r.date, r.type === 'naesin' ? '내신' : '수능', r.title, r.subject, r.choice, r.score, r.max, r.right, r.total, r.grade, Math.round((r.used || 0) / 6) / 10, (r.wrong || []).map(w => w.q).join(' ')]));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = `markingday-${today()}.csv`; a.click();
+  };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(recs)); say('기록을 복사했어요. 메모장 등에 붙여 넣어 보관하세요.'); } catch { say('복사가 막혀 있어요. 백업 파일 저장을 써 주세요.'); } };
   $('#imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d)) throw 0; const ids = new Set(recs.map(r => r.id)); store.set('records', recs.concat(d.filter(r => r && r.id && !ids.has(r.id)))); records(); } catch { say('백업 파일을 읽지 못했어요.'); } };
 }
@@ -604,8 +791,11 @@ function stats(rs, subj) {
   const often = Object.entries(cnt).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 10);
   const last = sc[sc.length - 1];
   const head = `<div class="stats"><span><small>평균</small><b>${avg}</b></span><span><small>최고</small><b>${Math.max(...sc)}</b></span><span><small>지난번 대비</small><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff === null ? '-' : (diff > 0 ? '+' : '') + diff}</b></span></div>`;
-  if (!acct.isPro()) return head + `<button class="ghost wide lockrow" id="unlock">${proBadge()} 자주 틀린 번호 · 목표 점수 보기</button>`;
-  return head +
+  const cg = [['좋을 때', r => r.cond >= 4], ['보통', r => r.cond === 3], ['피곤할 때', r => r.cond && r.cond <= 2]]
+    .map(([l, f]) => { const x = rs.filter(f); return x.length ? [l, Math.round(x.reduce((a, r) => a + r.score, 0) / x.length * 10) / 10, x.length] : null; }).filter(Boolean);
+  const condH = cg.length >= 2 ? `<p class="hint">컨디션별 평균 점수</p><div class="often">${cg.map(([l, v, n]) => `<span><b>${l}</b> ${v}점 (${n}회)</span>`).join('')}</div>` : '';
+  if (!acct.isPro()) return head + condH + `<button class="ghost wide lockrow" id="unlock">${proBadge()} 자주 틀린 번호 · 목표 점수 보기</button>`;
+  return head + condH +
     `<button class="ghost wide goalrow" id="goal">${goal != null ? `목표 <b>${goal}</b>점 · ${last >= goal ? '달성! 🎉' : `${Math.round((goal - last) * 10) / 10}점 남음`}` : '＋ 목표 점수 정하기'}</button>` +
     (often.length ? `<p class="hint">자주 틀린 번호 (${rs.length}회 중)</p><div class="often">${often.map(([q, c]) => `<span><b>${q}번</b> ${c}회</span>`).join('')}</div>` : '');
 }
@@ -618,7 +808,7 @@ function chart(rs, goal) {
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 추이">
     ${[0, .5, 1].map(f => `<line x1="${P}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="2" y="${y(max * f) + 4}">${max * f}</text>`).join('')}
     ${goal != null && acct.isPro() ? `<line x1="${P}" x2="${W - 6}" y1="${y(goal)}" y2="${y(goal)}" class="goal"/><text x="${P + 4}" y="${y(goal) + 12}" class="gl">목표 ${goal}</text>` : ''}
-    <polyline points="${pts}" class="line"/>
+    <polyline points="${pts}" class="line" pathLength="1"/>
     ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="4" class="dot"/><text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${r.score}</text>`).join('')}
   </svg>`;
 }
@@ -798,6 +988,20 @@ function print() {
   });
 }
 
+// 친구가 보낸 설정 링크 (?cfg=...)
+try {
+  const m = location.search.match(/[?&]cfg=([A-Za-z0-9+/_-]+)/);
+  if (m) {
+    const { m: mode, c } = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    if ((mode === 'suneung' || mode === 'naesin') && c && typeof c === 'object') {
+      const keep = ['scope', 'subject', 'korC', 'mathC', 'tam', 'omr', 'noise', 'nlv', 'clock', 'coach', 'events', 'prep', 'nq', 'nmin', 'nsub', 'full'];
+      const clean = Object.fromEntries(Object.entries(c).filter(([k]) => keep.includes(k)));
+      store.set('cfg', { ...store.get('cfg', {}), ...clean }); store.set('lastMode', mode);
+      history.replaceState(null, '', location.pathname + '#setup');
+      setTimeout(() => toast('친구가 보낸 시험 설정을 불러왔어요. 시작을 누르면 같은 조건으로 시작해요'), 300);
+    }
+  }
+} catch {}
 render();
 acct.onAuth(() => { const v = document.body.dataset.view; if (v === 'home' || v === 'account' || v === 'records' || v === 'notes') render(v); syncSoon(); });
 if (/[?&]paid=1/.test(location.search)) setTimeout(() => acct.refreshProfile().then(ok => { if (ok) toast('Pro가 켜졌어요! 고마워요.'); render(document.body.dataset.view); }), 2500);
