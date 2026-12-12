@@ -1,4 +1,6 @@
 import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, naesinSpec } from './data.js';
+import * as acct from './account.js';
+import { CONFIG } from './config.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -6,8 +8,41 @@ const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch {} },
+  set: (k, v) => {
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch {}
+    if (SYNCED.includes(k)) { const st = store.get('kvStamp', {}); st[k] = Date.now(); try { localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
+    if (k === 'records' || SYNCED.includes(k)) syncSoon();
+  },
 };
+const SYNCED = ['notes', 'goals', 'dday', 'noiseLv'];
+// 기록이 바뀌면 잠시 뒤 클라우드와 맞춘다 (Pro + 로그인일 때만)
+let syncT = null, syncing = false;
+function syncSoon() {
+  if (!acct.currentUser() || !acct.isPro() || syncing) return;
+  clearTimeout(syncT); syncT = setTimeout(runSync, 1500);
+}
+async function runSync() {
+  syncing = true;
+  try { await acct.sync(store); store_meta('lastSync', Date.now()); } catch (e) { console.warn('sync', e); }
+  finally { syncing = false; }
+}
+const store_meta = (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch {} };
+
+// ───────── Pro ─────────
+const PRO_FEATURES = [
+  ['수능 하루 전체 모드', '국어부터 탐구까지 실제 시간표 그대로, 쉬는 시간·점심까지'],
+  ['오답노트', '틀린 문항을 모아 메모하고 다시 풀었는지 체크'],
+  ['심화 통계', '자주 틀리는 번호, 과목별 목표 점수와 남은 차이'],
+  ['클라우드 동기화', '휴대폰과 노트북에서 같은 기록'],
+  ['나만의 소음 믹스 저장', '내가 예민한 소리만 골라 키워서 연습'],
+];
+async function needPro(what) {
+  if (acct.isPro()) return true;
+  const go2 = await ask(`「${what}」은 Pro 기능이에요.\n\nPro는 ${CONFIG.PRICE_LABEL}이고 언제든 해지할 수 있어요.`, 'Pro 알아보기', '닫기');
+  if (go2) go('account');
+  return false;
+}
+const proBadge = () => `<span class="pro">PRO</span>`;
 const CIRCLED = ['', '①', '②', '③', '④', '⑤'];
 const fmt = s => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -26,11 +61,16 @@ function ask(msg, ok = '확인', cancel = '취소') {
 }
 const say = msg => ask(msg, '확인', null);
 
+// 화면 테마: auto(기기 설정) / light / dark
+function applyTheme() { const t = store.get('theme', 'auto'); document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t; }
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
+
 let run = null;      // 진행 중인 시험 묶음
 let tick = null;
 
 // ───────── 라우터 ─────────
-const views = { home, setup, exam, score, records, noise, print };
+const views = { home, setup, exam, score, records, noise, print, notes, account };
 function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 // 화면에 오류를 보여 줘서 '눌러도 안 되는' 상황을 숨기지 않기
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 5000); }
@@ -59,12 +99,14 @@ function home() {
   const recs = store.get('records', []);
   const last = recs[recs.length - 1];
   app.innerHTML = `
+  <header class="hometop"><a href="./" class="brand"><img src="icons/logo.svg" alt="">마킹데이</a>${userChip()}</header>
   <section class="hero">
     <img src="icons/logo.svg" alt="" class="logo">
     <h1>마킹데이</h1>
     <p>진짜 시험장처럼, 미리 한 번 치러 보기</p>
   </section>
   ${ddayCard()}
+  ${streakCard(recs)}
   <nav class="menu">
     <button class="big primary" data-mode="suneung"><b>수능 실전 모의고사</b><small>실제 시간표 · 수능형 OMR · 시험장 소음</small></button>
     <button class="big" data-mode="naesin"><b>내신 시험 연습</b><small>문항 수와 시간을 내 학교에 맞게</small></button>
@@ -72,12 +114,56 @@ function home() {
       <button class="mid" data-go="noise"><b>소음만 켜기</b><small>공부할 때 배경으로</small></button>
       <button class="mid" data-go="records"><b>성적 기록</b><small>${recs.length ? `${recs.length}회 기록` : '아직 기록 없음'}</small></button>
     </div>
-    <button class="mid wide" data-go="print"><b>인쇄용 OMR 답안지 (PDF)</b><small>종이로 풀고 앱으로 채점</small></button>
+    <div class="row2">
+      <button class="mid" data-go="notes"><b>오답노트 ${acct.isPro() ? '' : proBadge()}</b><small>${wrongCount(recs)}</small></button>
+      <button class="mid" data-go="print"><b>인쇄용 OMR</b><small>종이로 풀고 앱으로 채점</small></button>
+    </div>
   </nav>
   ${last ? `<p class="last">최근: ${esc(last.subject)} ${last.score}/${last.max}점 · ${esc(last.date)}</p>` : ''}
   <p class="foot">연습용 앱입니다. 실제 시험 기관과 관련이 없습니다.</p>`;
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const dd = $('#dd-edit'); if (dd) dd.onclick = editDday;
+}
+
+function userChip() {
+  if (!acct.configured) return `<button class="ghost chip2" data-go="account" aria-label="설정">⚙︎</button>`;
+  const u = acct.currentUser();
+  if (!u) return `<button class="ghost chip2" data-go="account">로그인</button>`;
+  return `<button class="ghost chip2" data-go="account">${acct.isPro() ? proBadge() : ''}${esc(u.email.split('@')[0])}</button>`;
+}
+
+function wrongCount(recs) {
+  const notes = store.get('notes', {});
+  const n = recs.reduce((a, r) => a + r.wrong.filter(w => !notes[`${r.id}:${w.q}`]?.done).length, 0);
+  return n ? `다시 볼 문항 ${n}개` : '틀린 문항 모아 보기';
+}
+
+// 연속 공부일: 시험을 친 날 기준. 오늘이나 어제까지 이어져 있어야 살아 있다.
+function streakOf(recs) {
+  const days = new Set(recs.map(r => r.date));
+  const d = new Date(today() + 'T00:00');
+  if (!days.has(today())) d.setDate(d.getDate() - 1);
+  let n = 0;
+  const key = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  while (days.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function streakCard(recs) {
+  if (!recs.length) return '';
+  const n = streakOf(recs), week = recs.filter(r => dday(r.date) >= -6).length;
+  return `<div class="streak"><span>🔥 <b>${n}</b>일 연속</span><span>이번 주 <b>${week}</b>회</span><span>누적 <b>${recs.length}</b>회</span></div>`;
+}
+
+// 최근 12주 히트맵 (하루에 친 시험 수)
+function heatmap(recs) {
+  const cnt = {}; recs.forEach(r => { cnt[r.date] = (cnt[r.date] || 0) + 1; });
+  const end = new Date(today() + 'T00:00'), start = new Date(end); start.setDate(end.getDate() - 7 * 12 + 1 - end.getDay());
+  const cells = [];
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, c = cnt[k] || 0;
+    cells.push(`<i class="h${Math.min(3, c)}" title="${k} · ${c}회"></i>`);
+  }
+  return `<div class="card"><h3>공부 기록</h3><div class="heat">${cells.join('')}</div><p class="hint">최근 12주 · 진할수록 시험을 많이 친 날</p></div>`;
 }
 
 function ddayCard() {
@@ -113,7 +199,7 @@ function setup() {
   <form class="card form" id="f">
     ${mode === 'suneung' ? `
     <label>범위
-      <select name="scope"><option value="day">하루 전체 (국어→수학→영어→한국사→탐구)</option><option value="one">한 교시만</option></select></label>
+      <select name="scope"><option value="day">하루 전체 (국어→수학→영어→한국사→탐구)${acct.isPro() ? '' : ' · PRO'}</option><option value="one">한 교시만</option></select></label>
     <label class="one">과목
       <select name="subject">${Object.entries(SUBJECTS).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name} (${s.min}분)</option>`).join('')}</select></label>
     <label>국어 선택과목 <select name="korC">${SUBJECTS.kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
@@ -143,6 +229,7 @@ function setup() {
     const d = Object.fromEntries(new FormData(f));
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('cfg', c);
+    if (mode === 'suneung' && c.scope === 'day' && !acct.isPro()) { needPro('수능 하루 전체 모드'); return; }
     startRun(mode, c);
   };
 }
@@ -420,7 +507,8 @@ function records() {
   if (!subs.includes(pick)) pick = subs[0] || '';
   app.innerHTML = top('성적 기록') + (recs.length ? `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-  <div class="card"><h3>${esc(pick)} 점수 추이</h3>${chart(recs.filter(r => r.subject === pick))}${stats(recs.filter(r => r.subject === pick))}</div>
+  <div class="card"><h3>${esc(pick)} 점수 추이</h3>${chart(recs.filter(r => r.subject === pick), store.get('goals', {})[pick])}${stats(recs.filter(r => r.subject === pick), pick)}</div>
+  ${heatmap(recs)}
   <div class="list">${recs.slice().reverse().filter(r => r.subject === pick).map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}</b><strong>${r.score}<small>/${r.max}</small></strong></summary>
     <p>${r.right}/${r.total} 맞음 · ${fmt(r.used)}${r.grade ? ` · ${r.grade}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
@@ -429,33 +517,158 @@ function records() {
     `<div class="card empty"><p>아직 기록이 없어요.<br>모의고사를 한 번 치르면 여기에 쌓여요.</p><button class="big primary" data-go="home"><b>시험 보러 가기</b></button></div>`) + `
   <div class="card tools"><button class="ghost" id="exp">백업 파일 저장</button><button class="ghost" id="cp">백업 복사</button><label class="ghost file">백업 불러오기<input type="file" id="imp" accept=".json" hidden></label></div>`;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
-  app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 기록을 지울까요?', '지우기')) { store.set('records', recs.filter(r => r.id !== b.dataset.del)); records(); } });
+  const gb = $('#goal'); if (gb) gb.onclick = async () => {
+    if (!(await needPro('목표 점수'))) return;
+    const g = store.get('goals', {}), max = recs.find(r => r.subject === pick)?.max || 100;
+    const v = await askNum(`${pick} 목표 점수 (만점 ${max})`, g[pick] ?? '', max);
+    if (v === null) return;
+    if (v === '') delete g[pick]; else g[pick] = v;
+    store.set('goals', g); records();
+  };
+  const un = $('#unlock'); if (un) un.onclick = () => needPro('심화 통계');
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 기록을 지울까요?', '지우기')) { store.set('deleted', [...store.get('deleted', []), b.dataset.del]); store.set('records', recs.filter(r => r.id !== b.dataset.del)); records(); } });
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(recs)], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(recs)); say('기록을 복사했어요. 메모장 등에 붙여 넣어 보관하세요.'); } catch { say('복사가 막혀 있어요. 백업 파일 저장을 써 주세요.'); } };
   $('#imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d)) throw 0; const ids = new Set(recs.map(r => r.id)); store.set('records', recs.concat(d.filter(r => r && r.id && !ids.has(r.id)))); records(); } catch { say('백업 파일을 읽지 못했어요.'); } };
 }
 
 // 평균·최고·최근 변화, 그리고 여러 번 틀린 번호 (오답 패턴)
-function stats(rs) {
+function stats(rs, subj) {
   if (!rs.length) return '';
+  const goal = store.get('goals', {})[subj];
   const sc = rs.map(r => r.score), avg = Math.round(sc.reduce((a, b) => a + b, 0) / sc.length * 10) / 10;
   const diff = rs.length > 1 ? Math.round((sc[sc.length - 1] - sc[sc.length - 2]) * 10) / 10 : null;
   const cnt = {}; rs.forEach(r => r.wrong.forEach(w => { cnt[w.q] = (cnt[w.q] || 0) + 1; }));
   const often = Object.entries(cnt).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 10);
-  return `<div class="stats"><span><small>평균</small><b>${avg}</b></span><span><small>최고</small><b>${Math.max(...sc)}</b></span><span><small>지난번 대비</small><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff === null ? '-' : (diff > 0 ? '+' : '') + diff}</b></span></div>` +
+  const last = sc[sc.length - 1];
+  const head = `<div class="stats"><span><small>평균</small><b>${avg}</b></span><span><small>최고</small><b>${Math.max(...sc)}</b></span><span><small>지난번 대비</small><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff === null ? '-' : (diff > 0 ? '+' : '') + diff}</b></span></div>`;
+  if (!acct.isPro()) return head + `<button class="ghost wide lockrow" id="unlock">${proBadge()} 자주 틀린 번호 · 목표 점수 보기</button>`;
+  return head +
+    `<button class="ghost wide goalrow" id="goal">${goal != null ? `목표 <b>${goal}</b>점 · ${last >= goal ? '달성! 🎉' : `${Math.round((goal - last) * 10) / 10}점 남음`}` : '＋ 목표 점수 정하기'}</button>` +
     (often.length ? `<p class="hint">자주 틀린 번호 (${rs.length}회 중)</p><div class="often">${often.map(([q, c]) => `<span><b>${q}번</b> ${c}회</span>`).join('')}</div>` : '');
 }
 
-function chart(rs) {
+function chart(rs, goal) {
   if (rs.length < 2) return `<p class="hint">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
   const W = 320, H = 150, P = 26, max = rs[0].max;
   const x = i => P + (i * (W - P * 1.5)) / (rs.length - 1), y = v => H - P - (v / max) * (H - P * 1.6);
   const pts = rs.map((r, i) => `${x(i)},${y(r.score)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 추이">
     ${[0, .5, 1].map(f => `<line x1="${P}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="2" y="${y(max * f) + 4}">${max * f}</text>`).join('')}
+    ${goal != null && acct.isPro() ? `<line x1="${P}" x2="${W - 6}" y1="${y(goal)}" y2="${y(goal)}" class="goal"/><text x="${P + 4}" y="${y(goal) + 12}" class="gl">목표 ${goal}</text>` : ''}
     <polyline points="${pts}" class="line"/>
     ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="4" class="dot"/><text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${r.score}</text>`).join('')}
   </svg>`;
+}
+
+// 숫자 입력 대화상자. 취소면 null, 비우면 ''
+function askNum(label, val, max) {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlgbox form" role="dialog" aria-modal="true"><label>${esc(label)} <input id="nv" type="number" inputmode="decimal" min="0" max="${max}" value="${esc(val)}"></label><div><button class="ghost" data-a="0">취소</button><button class="ghost primary" data-a="1">저장</button></div></div>`;
+    d.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; const v = $('#nv', d).value.trim(); d.remove(); res(a === '1' ? (v === '' ? '' : Math.min(max, Math.max(0, +v))) : null); };
+    document.body.append(d); $('#nv', d).focus();
+  });
+}
+
+// ───────── 오답노트 (Pro) ─────────
+function notes() {
+  const recs = store.get('records', []).slice().reverse().filter(r => r.wrong.length);
+  const nt = store.get('notes', {});
+  const filter = store.get('noteFilter', 'todo');
+  if (!acct.isPro()) {
+    app.innerHTML = top('오답노트') + `<div class="card upsell">
+      <div class="blur">${[3, 17, 28].map(q => `<div class="note"><b>${q}번</b><span>내 답 2 → 정답 4</span><p>조건 하나를 빼먹었다. 다음엔 밑줄 먼저.</p></div>`).join('')}</div>
+      <h3>${proBadge()} 틀린 문항을 한곳에</h3>
+      <p class="hint">채점할 때 틀린 문항이 자동으로 모여요. 왜 틀렸는지 적어 두고, 다시 풀면 체크하세요. 시험 전날 이 목록만 보면 돼요.</p>
+      <button class="big primary" data-go="account"><b>Pro 시작하기</b><small>${esc(CONFIG.PRICE_LABEL)} · 언제든 해지</small></button></div>`;
+    return;
+  }
+  let total = 0, left = 0;
+  const blocks = recs.map(r => {
+    const items = r.wrong.map(w => ({ w, k: `${r.id}:${w.q}`, n: nt[`${r.id}:${w.q}`] || {} }));
+    total += items.length; left += items.filter(i => !i.n.done).length;
+    const show = filter === 'all' ? items : items.filter(i => !i.n.done);
+    if (!show.length) return '';
+    return `<div class="card"><h3>${esc(r.title)} <small class="hint">${esc(r.date)}</small></h3>${show.map(({ w, k, n }) => `
+      <div class="note ${n.done ? 'done' : ''}"><label class="chk"><input type="checkbox" data-done="${esc(k)}" ${n.done ? 'checked' : ''}> <b>${w.q}번</b></label>
+        <span>내 답 ${esc(w.a)} → 정답 ${esc(w.k)}</span>
+        <textarea data-memo="${esc(k)}" rows="2" placeholder="왜 틀렸는지 한 줄 메모">${esc(n.memo || '')}</textarea></div>`).join('')}</div>`;
+  }).join('');
+  app.innerHTML = top('오답노트') + `
+  <div class="chips"><button class="chipb ${filter === 'todo' ? 'on' : ''}" data-f="todo">다시 볼 것 ${left}</button><button class="chipb ${filter === 'all' ? 'on' : ''}" data-f="all">전체 ${total}</button></div>
+  ${blocks || `<div class="card empty"><p>${total ? '전부 다시 풀었어요. 잘했어요!' : '아직 틀린 문항이 없어요.<br>채점하면 여기로 모여요.'}</p></div>`}`;
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { store.set('noteFilter', b.dataset.f); notes(); });
+  app.onchange = e => {
+    const t = e.target, k = t.dataset.done || t.dataset.memo; if (!k) return;
+    const all = store.get('notes', {}), n = all[k] || (all[k] = {});
+    if (t.dataset.done) n.done = t.checked; else n.memo = t.value.slice(0, 300);
+    store.set('notes', all);
+    if (t.dataset.done) setTimeout(notes, 250);
+  };
+}
+
+// ───────── 계정 · 설정 ─────────
+function account() {
+  const u = acct.currentUser(), pro = acct.isPro(), theme = store.get('theme', 'auto');
+  const settings = `<div class="card form"><h3>화면</h3>
+    <label>테마 <select id="theme"><option value="auto">기기 설정 따라가기</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label></div>`;
+  const features = `<ul class="feat">${PRO_FEATURES.map(([a, b]) => `<li><b>${a}</b><small>${b}</small></li>`).join('')}</ul>`;
+  let body;
+  if (!acct.configured) {
+    body = `<div class="card"><h3>로컬 모드</h3><p class="hint">이 앱은 계정 서버 없이 돌고 있어서 모든 기능이 열려 있어요. 기록은 이 기기 브라우저에만 저장돼요. 성적 기록 화면의 백업 기능으로 옮길 수 있어요.</p></div>`;
+  } else if (!u) {
+    body = `<form class="card form" id="auth">
+      <h3>로그인</h3>
+      <label>이메일 <input name="email" type="email" autocomplete="email" required></label>
+      <label>비밀번호 <input name="pw" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button class="big primary" type="submit" data-m="in"><b>로그인</b></button>
+      <div class="row2"><button class="ghost" type="submit" data-m="up">새로 가입</button><button class="ghost" type="button" id="reset">비밀번호 찾기</button></div>
+      <p class="hint">가입은 무료예요. 지금까지 이 기기에 쌓인 기록은 그대로 있어요.</p></form>
+      <div class="card"><h3>${proBadge()} 마킹데이 Pro · ${esc(CONFIG.PRICE_LABEL)}</h3>${features}</div>`;
+  } else {
+    const until = acct.proUntil();
+    const buy = acct.checkoutUrl(), portal = acct.portalUrl();
+    body = `<div class="card"><p class="hint">로그인 계정</p><h3>${esc(u.email)}</h3>
+      <p>${pro ? `${proBadge()} Pro 이용 중${until ? ` · 다음 갱신 ${esc(until.slice(0, 10))}` : ''}` : '무료 플랜'}</p>
+      ${pro ? `<button class="ghost wide" id="syncnow">지금 동기화</button><p class="hint" id="synced">${store.get('lastSync', 0) ? `마지막 동기화 ${new Date(store.get('lastSync', 0)).toLocaleString('ko-KR')}` : ''}</p>${portal ? `<a class="ghost wide" href="${esc(portal)}" target="_blank" rel="noopener">구독 관리 · 해지</a>` : ''}` : ''}
+      <button class="ghost wide" id="logout">로그아웃</button></div>
+      ${pro ? '' : `<div class="card"><h3>${proBadge()} Pro로 업그레이드</h3>${features}
+        ${buy ? `<a class="big primary" href="${esc(buy)}" id="buy"><b>${esc(CONFIG.PRICE_LABEL)}로 시작하기</b><small>카드 결제 · 언제든 해지</small></a>` : `<p class="hint">결제가 아직 준비 중이에요.</p>`}
+        <button class="ghost wide" id="recheck">결제했는데 그대로예요</button></div>`}`;
+  }
+  app.innerHTML = top('계정 · 설정') + body + settings + `<p class="foot"><a href="./">마킹데이 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  $('#theme').value = theme;
+  $('#theme').onchange = e => { store.set('theme', e.target.value); applyTheme(); };
+  const f = $('#auth');
+  if (f) {
+    let m = 'in';
+    f.querySelectorAll('[data-m]').forEach(b => b.onclick = () => (m = b.dataset.m));
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const email = f.elements.email.value.trim(), pw = f.elements.pw.value;
+      const btn = f.querySelector(`[data-m="${m}"]`); btn.disabled = true;
+      try {
+        if (m === 'up') { const verify = await acct.signUp(email, pw); if (verify) say('인증 메일을 보냈어요. 메일의 링크를 누르면 가입이 끝나요.'); }
+        else await acct.signIn(email, pw);
+      } catch (err) { say(authMsg(err)); } finally { btn.disabled = false; }
+    };
+    $('#reset').onclick = async () => {
+      const email = f.elements.email.value.trim(); if (!email) return f.elements.email.focus();
+      try { await acct.resetPassword(email); say('비밀번호 재설정 메일을 보냈어요.'); } catch (err) { say(authMsg(err)); }
+    };
+  }
+  const lo = $('#logout'); if (lo) lo.onclick = async () => { if (await ask('로그아웃할까요? 이 기기의 기록은 남아 있어요.', '로그아웃')) acct.signOut(); };
+  const sn = $('#syncnow'); if (sn) sn.onclick = async () => { sn.disabled = true; await runSync(); sn.disabled = false; account(); };
+  const rc = $('#recheck'); if (rc) rc.onclick = async () => { const ok = await acct.refreshProfile(); if (ok) { toast('Pro가 켜졌어요!'); syncSoon(); } else say('아직 결제 확인이 안 됐어요. 1~2분 뒤 다시 눌러 주세요. 계속 안 되면 결제 영수증 메일에 답장으로 알려 주세요.'); account(); };
+}
+function authMsg(err) {
+  const m = String(err?.message || err);
+  if (/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요.';
+  if (/already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
+  if (/Email not confirmed/i.test(m)) return '메일 인증이 아직이에요. 받은편지함을 확인해 주세요.';
+  if (/Password should/i.test(m)) return '비밀번호는 8자 이상으로 해 주세요.';
+  return '문제가 생겼어요: ' + m;
 }
 
 // ───────── 소음 믹서 ─────────
@@ -473,7 +686,7 @@ function noise() {
   </div>`;
   const tog = $('#tog');
   tog.onclick = () => { on = !on; on ? startNoise(lv) : stopNoise(); tog.innerHTML = `<b>${on ? '소음 끄기' : '소음 켜기'}</b>`; };
-  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); store.set('noiseLv', lv); } if (e.target.id === 'mv') setMaster(+e.target.value); };
+  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); if (acct.isPro()) store.set('noiseLv', lv); else if (!noise.warned) { noise.warned = 1; toast('Pro에서는 내 소음 믹스가 저장돼요'); } } if (e.target.id === 'mv') setMaster(+e.target.value); };
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => previewSound(b.dataset.t));
   app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); noise(); });
 }
@@ -495,4 +708,7 @@ function print() {
 }
 
 render();
+acct.onAuth(() => { const v = document.body.dataset.view; if (v === 'home' || v === 'account' || v === 'records' || v === 'notes') render(v); syncSoon(); });
+if (/[?&]paid=1/.test(location.search)) setTimeout(() => acct.refreshProfile().then(ok => { if (ok) toast('Pro가 켜졌어요! 고마워요.'); render(document.body.dataset.view); }), 2500);
+acct.init().then(u => { if (u) { const v = document.body.dataset.view; if (v === 'home' || v === 'account') render(v); syncSoon(); } }).catch(e => console.warn('auth', e));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
