@@ -215,3 +215,37 @@ a.big{text-decoration:none}
 .feat li::before{content:'✓';position:absolute;left:0;color:var(--acc);font-weight:800}
 .feat small{color:var(--ink2)}
 .foot a{color:inherit}
+/* ── 확신도 표시 ── */
+.r .n{border:0;background:none;padding:0;cursor:pointer;border-radius:6px;height:26px}
+.n.cf1{background:#ffe9a8}
+.n.cf1::after{content:'△';font-size:9px;margin-left:1px;color:#b07b00}
+.n.cf2{background:#ffd0c2}
+.n.cf2::after{content:'✕';font-size:9px;margin-left:1px;color:#c2410c}
+.cfhint{font-size:12px;color:#4a5878;text-align:center;margin:8px 0 0}
+@media print{.cfhint{display:none}}
+/* ── 시험 리포트 ── */
+.report{text-align:left;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.report h4{margin:14px 0 6px;font-size:14px}
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.quad div{border-radius:12px;padding:10px;display:grid;background:var(--bg)}
+.quad b{font-size:22px}.quad small{color:var(--ink2);font-size:12px}
+.quad i{font-style:normal;font-size:11px;color:var(--ink2);margin-top:2px}
+.quad .q2{background:#fde2e2}.quad .q3{background:#fff1c9}
+:root[data-theme=dark] .quad .q2{background:#40232a}:root[data-theme=dark] .quad .q3{background:#3b3220}
+.bars{display:grid;gap:6px}
+.bars div{display:grid;grid-template-columns:70px 1fr 48px;align-items:center;gap:8px;font-size:13px}
+.bars i{height:10px;border-radius:5px;background:var(--acc);min-width:3px}
+.bars b{text-align:right;font-variant-numeric:tabular-nums}
+.bars em{font-style:normal;color:#b4233a;font-size:11px}
+/* ── 오답노트 복습 ── */
+.nh{display:flex;gap:10px;align-items:baseline}
+.tagl{background:#fff1c9;color:#8a5a00 !important;border-radius:6px;padding:1px 7px;font-size:12px !important}
+.causes{display:flex;gap:5px;flex-wrap:wrap}
+.chipb.sm{padding:4px 10px;font-size:12px}
+.nr{display:flex;justify-content:space-between;align-items:center}
+.nr small{color:var(--ink2)}
+.nr .ghost{font-size:13px;padding:6px 10px}
+.nr .ghost:disabled{opacity:.4}
+/* ── 쉬는 시간 코치 ── */
+.coach{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:14px auto;max-width:420px;font-size:14px}
+.coach ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}

@@ -31,7 +31,8 @@ const store_meta = (k, v) => { try { localStorage.setItem('md.' + k, JSON.string
 // ───────── Pro ─────────
 const PRO_FEATURES = [
   ['수능 하루 전체 모드', '국어부터 탐구까지 실제 시간표 그대로, 쉬는 시간·점심까지'],
-  ['오답노트', '틀린 문항을 모아 메모하고 다시 풀었는지 체크'],
+  ['간격 복습 오답노트', '틀린·헷갈린 문항을 1·3·7·14일 뒤 다시, 틀린 이유 패턴까지'],
+  ['문항별 풀이 시간', '어느 문항·구간에서 시간을 썼는지, 몰아 마킹 습관까지'],
   ['심화 통계', '자주 틀리는 번호, 과목별 목표 점수와 남은 차이'],
   ['클라우드 동기화', '휴대폰과 노트북에서 같은 기록'],
   ['나만의 소음 믹스 저장', '내가 예민한 소리만 골라 키워서 연습'],
@@ -132,11 +133,6 @@ function userChip() {
   return `<button class="ghost chip2" data-go="account">${acct.isPro() ? proBadge() : ''}${esc(u.email.split('@')[0])}</button>`;
 }
 
-function wrongCount(recs) {
-  const notes = store.get('notes', {});
-  const n = recs.reduce((a, r) => a + r.wrong.filter(w => !notes[`${r.id}:${w.q}`]?.done).length, 0);
-  return n ? `다시 볼 문항 ${n}개` : '틀린 문항 모아 보기';
-}
 
 // 연속 공부일: 시험을 친 날 기준. 오늘이나 어제까지 이어져 있어야 살아 있다.
 function streakOf(recs) {
@@ -303,12 +299,22 @@ function exam() {
   }, 250);
 }
 
+// 쉬는 시간에 다음 교시를 준비하는 짧은 루틴
+const BREAK_TIPS = {
+  math: ['지난 교시 답은 맞춰 보지 않기. 끝난 시험은 잊어요', '물 마시고 화장실 다녀오기', '자주 쓰는 공식 3개만 눈으로 훑기', '쉬운 문항부터, 막히면 표시하고 넘어가기로 다짐'],
+  eng: ['점심은 평소 먹던 양의 70%만', '10분 정도 눈 감고 쉬기', '듣기 시작 전에 1~17번 선지를 미리 훑을 준비', '시험 시작 전 화장실 꼭 다녀오기'],
+  hist: ['한국사는 30분이라 시간이 짧아요. 빠르게 풀고 검토까지', '시대 순서 흐름만 한 번 떠올리기'],
+  tam1: ['탐구는 과목당 30분. 시작하자마자 바로 풀기', '두 과목 사이 답안지 회수가 있으니 마킹을 미리 끝내기'],
+  tam2: ['제1선택 결과는 잊고 새로 시작', '마지막 5분은 마킹 확인에만 쓰기'],
+};
+
 function breakView(item) {
   stopNoise();
   const end = Date.now() + item.min * 60000;
   const next = run.queue.slice(run.i + 1).find(x => !x.brk);
   app.innerHTML = `<div class="breakv"><p>${esc(item.brk)}</p><strong id="br">${fmt(item.min * 60)}</strong>
     <p>다음: ${next ? `${next.spec.period}교시 ${esc(next.title)}` : '끝'}</p>
+    ${next ? `<div class="coach"><b>쉬는 시간 루틴</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
     <button class="big primary" id="skip"><b>바로 다음 교시</b></button><button class="ghost" id="stop">그만하기</button></div>`;
   $('#skip').onclick = () => { run.i++; exam(); };
   $('#stop').onclick = () => { run.i = run.queue.length; go('score'); };
@@ -344,6 +350,7 @@ document.addEventListener('keydown', e => {
   if (/^[1-5]$/.test(e.key) && !short.includes(cur)) { $(`.b[data-q="${cur}"][data-v="${e.key}"]`)?.click(); step(1); }
   else if (e.key === 'ArrowDown' || e.key === 'Enter') step(1);
   else if (e.key === 'ArrowUp') step(-1);
+  else if (e.key === '?' || e.key === '/') { $(`[data-cf="${cur}"]`)?.click(); }
   else return;
   e.preventDefault(); markCur();
 });
@@ -369,23 +376,27 @@ export function renderOMR(el, sess, mode) {
   let cols = '', rows = '';
   for (let q = 1; q <= spec.q; q++) {
     if (short.includes(q)) continue;
-    rows += `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${bubbles(q, 5, sess)}</div>`;
+    rows += `<div class="r ${q % 5 === 0 ? 'five' : ''}"><button type="button" class="n cf${(sess.conf || {})[q] || 0}" data-cf="${q}" aria-label="${q}번 확신도">${q}</button>${bubbles(q, 5, sess)}</div>`;
     if ((q % 10 === 0) || q === spec.q) { cols += `<div class="col"><div class="ch"><span>번호</span><span>답 란</span></div>${rows}</div>`; rows = ''; }
   }
   if (rows) cols += `<div class="col">${rows}</div>`;
   let shortH = '';
   if (short.length) shortH = `<h3 class="sh">단답형 (백·십·일의 자리)</h3><div class="shorts">${short.map(q => `
     <div class="sq"><span class="n">${q}</span><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output></div>`).join('')}</div>`;
-  el.innerHTML = `<div class="omr ${mode}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지 · 연습용' : '내신 답안지 · 연습용'} <b>${esc(sess.title)}</b></div>${head}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="kbd">노트북: 숫자 1~5로 마킹, ↑↓로 문항 이동</p></div>`;
+  el.innerHTML = `<div class="omr ${mode}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지 · 연습용' : '내신 답안지 · 연습용'} <b>${esc(sess.title)}</b></div>${head}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="cfhint">헷갈리면 <b>문항 번호</b>를 누르세요: 한 번 △ 애매, 두 번 ✕ 찍음. 채점할 때 '운으로 맞은 점수'를 따로 알려 드려요.</p><p class="kbd">노트북: 숫자 1~5로 마킹, ↑↓로 문항 이동, ? 키로 확신도 표시</p></div>`;
   setTimeout(markCur);
   $('#nm', el).onchange = e => store.set('name', e.target.value);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
   el.onclick = e => {
+    const cf = e.target.closest('[data-cf]');
+    if (cf) { const q = +cf.dataset.cf, c = sess.conf || (sess.conf = {}); c[q] = ((c[q] || 0) + 1) % 3; if (!c[q]) delete c[q]; cf.className = `n cf${c[q] || 0}`; return; }
     const b = e.target.closest('.b'); if (!b) return;
     if (document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이라 바로 시작했어요'); }
     const q = b.dataset.q, v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
     const i = m.indexOf(v);
     if (i >= 0) { m.splice(i, 1); sess.edits++; } else m.push(v);
+    const tq = q.split('_')[0];
+    if (sess.t0 && /^\d+$/.test(tq)) { const t = sess.tq || (sess.tq = {}); if (t[tq] == null) t[tq] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); if (i < 0) (sess.tl || (sess.tl = {}))[tq] = Math.round((Date.now() - sess.t0) / 1000); }
     b.classList.toggle('on', i < 0);
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0]; const o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
@@ -464,14 +475,15 @@ function score() {
   $('#grade-btn').onclick = async () => {
     if (Object.values(key).filter(Boolean).length < spec.q && !(await ask('정답이 비어 있는 문항이 있어요. 빈 문항은 틀린 것으로 칠까요?', '그대로 채점'))) return;
     store.set(keyId, { key, pts });
-    let got = 0, right = 0; const wrong = [];
+    let got = 0, right = 0; const wrong = [], okList = [];
     for (let q = 1; q <= spec.q; q++) {
       const a = String(mine[q] ?? '').trim(), k = String(key[q] ?? '').trim();
-      if (a && k && String(+a) === String(+k)) { got += +pts[q] || 0; right++; } else wrong.push({ q, a: a || '-', k: k || '?' });
+      if (a && k && String(+a) === String(+k)) { got += +pts[q] || 0; right++; okList.push(q); } else wrong.push({ q, a: a || '-', k: k || '?' });
     }
     const rec = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), date: today(), type: run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
-      grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits };
+      grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits,
+      conf: sess.conf || {}, tq: sess.tq || {}, tl: sess.tl || {}, pts: { ...pts }, ok: okList, limit: spec.min * 60 };
     const recs = store.get('records', []); recs.push(rec); store.set('records', recs);
     sess.saved = true;
     resultView(rec);
@@ -485,6 +497,7 @@ function resultView(rec) {
     <p>${esc(rec.title)}</p>
     <div class="scorebig"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
     <p>${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.grade ? ` · ${rec.grade}등급` : ''}</p>
+    ${report(rec)}
     ${rec.wrong.length ? `<h3>틀린 문항</h3><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b> 내 답 ${esc(w.a)} → 정답 ${esc(w.k)}</span>`).join('')}</div>` : '<p class="perfect">만점이에요!</p>'}
     <button class="big" id="share"><b>결과 공유하기</b><small>친구와 점수 비교</small></button>
     <button class="big primary" id="next"><b>${more ? '다음 과목 채점' : '성적 기록 보기'}</b></button>
@@ -497,6 +510,55 @@ async function shareText(text) {
   const url = location.href.split('#')[0];
   try { if (navigator.share) return await navigator.share({ title: '마킹데이', text, url }); } catch (e) { if (e?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text + '\n' + url); say('결과를 복사했어요. 메신저에 붙여 넣으세요.'); } catch { say(text); }
+}
+
+// ───────── 시험 리포트: 확신도 × 정답, 시간 배분 ─────────
+// 확신도 0 확실 / 1 애매 / 2 찍음
+function analyze(rec) {
+  const conf = rec.conf || {}, ok = new Set(rec.ok || []), pts = rec.pts || {};
+  const g = { sure_ok: [], sure_ng: [], luck: [], weak: [] };
+  for (let q = 1; q <= rec.total; q++) {
+    const c = conf[q] || 0, o = ok.has(q);
+    (c ? (o ? g.luck : g.weak) : (o ? g.sure_ok : g.sure_ng)).push(q);
+  }
+  const luckPts = Math.round(g.luck.reduce((a, q) => a + (+pts[q] || 0), 0) * 10) / 10;
+  // 풀이 시간 추정: 처음 마킹한 순서대로 앞 문항과의 간격
+  const tq = rec.tq || {}, order = Object.entries(tq).map(([q, t]) => [+q, t]).sort((a, b) => a[1] - b[1]);
+  const spent = {}; order.forEach(([q, t], i) => { spent[q] = t - (i ? order[i - 1][1] : 0); });
+  const lateN = rec.limit ? Object.values(rec.tl || {}).filter(t => t >= rec.limit - 300).length : 0;
+  return { g, luckPts, spent, timed: order.length > 3, lateN };
+}
+
+function report(rec) {
+  if (!rec.conf && !rec.tq) return '';
+  const { g, luckPts, spent, timed, lateN } = analyze(rec);
+  const used = Object.keys(rec.conf || {}).length;
+  const real = Math.round((rec.score - luckPts) * 10) / 10;
+  let h = `<div class="report"><h3>시험 리포트</h3>`;
+  if (used) h += `<div class="stats"><span><small>실력 점수</small><b>${real}</b></span><span><small>운으로 맞은 점수</small><b class="${luckPts ? 'down' : ''}">${luckPts}</b></span><span><small>표시한 문항</small><b>${used}</b></span></div>
+    <div class="quad">
+      <div class="q1"><b>${g.sure_ok.length}</b><small>확실 · 맞음</small></div>
+      <div class="q2"><b>${g.sure_ng.length}</b><small>확실 · 틀림</small><i>개념을 잘못 알고 있을 수 있어요</i></div>
+      <div class="q3"><b>${g.luck.length}</b><small>헷갈림 · 맞음</small><i>맞았지만 다시 봐야 해요</i></div>
+      <div class="q4"><b>${g.weak.length}</b><small>헷갈림 · 틀림</small></div>
+    </div>
+    ${g.sure_ng.length ? `<p class="hint">가장 먼저 볼 문항: <b>${g.sure_ng.join(', ')}번</b> (확실하다고 생각했는데 틀림)</p>` : ''}
+    ${g.luck.length ? `<p class="hint">맞았지만 오답노트에 넣어 둔 문항: <b>${g.luck.join(', ')}번</b></p>` : ''}`;
+  else h += `<p class="hint">다음 시험에서 헷갈리는 문항의 번호를 눌러 표시해 보세요. 실력 점수와 운으로 맞은 점수를 나눠 보여 드려요.</p>`;
+  if (timed) {
+    if (!acct.isPro()) h += `<button class="ghost wide lockrow" data-go="account">${proBadge()} 문항별 풀이 시간 분석 보기</button>`;
+    else {
+      const top = Object.entries(spent).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const max = top[0]?.[1] || 1, ng = new Set(rec.wrong.map(w => w.q));
+      const blocks = []; for (let s = 1; s <= rec.total; s += 10) { let t = 0; for (let q = s; q < s + 10; q++) t += spent[q] || 0; blocks.push([`${s}~${Math.min(rec.total, s + 9)}`, t]); }
+      const bmax = Math.max(1, ...blocks.map(b => b[1]));
+      h += `<h4>시간을 가장 많이 쓴 문항</h4><div class="bars">${top.map(([q, t]) => `<div><span>${q}번${ng.has(+q) ? ' <em>틀림</em>' : ''}</span><i style="width:${Math.round(t / max * 100)}%"></i><b>${fmt(t)}</b></div>`).join('')}</div>
+        <h4>구간별 시간</h4><div class="bars">${blocks.map(([l, t]) => `<div><span>${l}</span><i style="width:${Math.round(t / bmax * 100)}%"></i><b>${fmt(t)}</b></div>`).join('')}</div>
+        ${lateN ? `<p class="hint">마지막 5분에 마킹한 문항이 ${lateN}개예요. 다음엔 종료 10분 전 안내에 맞춰 마킹을 끝내 보세요.</p>` : ''}
+        <p class="hint">풀이 시간은 처음 마킹한 순서로 추정한 값이에요.</p>`;
+    }
+  }
+  return h + `</div>`;
 }
 
 // ───────── 성적 기록 ─────────
@@ -572,40 +634,69 @@ function askNum(label, val, max) {
 }
 
 // ───────── 오답노트 (Pro) ─────────
+// 틀린 문항 + 헷갈렸는데 맞은 문항을 모아, 1·3·7·14일 간격으로 다시 보게 한다.
+const GAPS = [1, 3, 7, 14];
+const CAUSES = ['개념', '실수', '시간', '해석'];
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function noteItems(recs, nt) {
+  const out = [];
+  for (const r of recs) {
+    const items = r.wrong.map(w => ({ q: w.q, a: w.a, k: w.k, luck: false }));
+    const conf = r.conf || {};
+    for (const q of r.ok || []) if (conf[q]) items.push({ q, a: '', k: '', luck: true });
+    for (const it of items) {
+      const k = `${r.id}:${it.q}`, n = nt[k] || {};
+      const stage = n.done ? GAPS.length : n.stage || 0;
+      out.push({ ...it, r, key: k, n, stage, due: stage >= GAPS.length ? null : (n.next || addDays(r.date, GAPS[0])) });
+    }
+  }
+  return out;
+}
+function wrongCount(recs) {
+  const due = noteItems(recs, store.get('notes', {})).filter(i => i.due && i.due <= today()).length;
+  return due ? `오늘 복습 ${due}문항` : '틀린 문항 모아 보기';
+}
+
 function notes() {
-  const recs = store.get('records', []).slice().reverse().filter(r => r.wrong.length);
+  const recs = store.get('records', []).slice().reverse();
   const nt = store.get('notes', {});
-  const filter = store.get('noteFilter', 'todo');
   if (!acct.isPro()) {
     app.innerHTML = top('오답노트') + `<div class="card upsell">
-      <div class="blur">${[3, 17, 28].map(q => `<div class="note"><b>${q}번</b><span>내 답 2 → 정답 4</span><p>조건 하나를 빼먹었다. 다음엔 밑줄 먼저.</p></div>`).join('')}</div>
-      <h3>${proBadge()} 틀린 문항을 한곳에</h3>
-      <p class="hint">채점할 때 틀린 문항이 자동으로 모여요. 왜 틀렸는지 적어 두고, 다시 풀면 체크하세요. 시험 전날 이 목록만 보면 돼요.</p>
+      <div class="blur">${[3, 17, 28].map(q => `<div class="note"><b>${q}번</b><span>내 답 2 → 정답 4 · 개념</span><p>조건 하나를 빼먹었다. 다음엔 밑줄 먼저.</p></div>`).join('')}</div>
+      <h3>${proBadge()} 틀린 문항을 잊어버릴 때쯤 다시</h3>
+      <p class="hint">틀린 문항과 '헷갈렸는데 맞은' 문항이 자동으로 모여요. 왜 틀렸는지 원인을 고르고, 1일·3일·7일·14일 뒤에 다시 풀라고 알려 드려요. 시험 전날엔 이 목록만 보면 돼요.</p>
       <button class="big primary" data-go="account"><b>Pro 시작하기</b><small>${esc(CONFIG.PRICE_LABEL)} · 언제든 해지</small></button></div>`;
     return;
   }
-  let total = 0, left = 0;
-  const blocks = recs.map(r => {
-    const items = r.wrong.map(w => ({ w, k: `${r.id}:${w.q}`, n: nt[`${r.id}:${w.q}`] || {} }));
-    total += items.length; left += items.filter(i => !i.n.done).length;
-    const show = filter === 'all' ? items : items.filter(i => !i.n.done);
-    if (!show.length) return '';
-    return `<div class="card"><h3>${esc(r.title)} <small class="hint">${esc(r.date)}</small></h3>${show.map(({ w, k, n }) => `
-      <div class="note ${n.done ? 'done' : ''}"><label class="chk"><input type="checkbox" data-done="${esc(k)}" ${n.done ? 'checked' : ''}> <b>${w.q}번</b></label>
-        <span>내 답 ${esc(w.a)} → 정답 ${esc(w.k)}</span>
-        <textarea data-memo="${esc(k)}" rows="2" placeholder="왜 틀렸는지 한 줄 메모">${esc(n.memo || '')}</textarea></div>`).join('')}</div>`;
-  }).join('');
+  const all = noteItems(recs, nt), filter = store.get('noteFilter', 'due');
+  const dueN = all.filter(i => i.due && i.due <= today()).length;
+  const show = filter === 'all' ? all : filter === 'luck' ? all.filter(i => i.luck) : all.filter(i => i.due && i.due <= today());
+  const cause = {}; all.forEach(i => { if (i.n.cause) cause[i.n.cause] = (cause[i.n.cause] || 0) + 1; });
+  const cTotal = Object.values(cause).reduce((x, y) => x + y, 0);
+  const groups = new Map(); show.forEach(i => { if (!groups.has(i.r.id)) groups.set(i.r.id, []); groups.get(i.r.id).push(i); });
   app.innerHTML = top('오답노트') + `
-  <div class="chips"><button class="chipb ${filter === 'todo' ? 'on' : ''}" data-f="todo">다시 볼 것 ${left}</button><button class="chipb ${filter === 'all' ? 'on' : ''}" data-f="all">전체 ${total}</button></div>
-  ${blocks || `<div class="card empty"><p>${total ? '전부 다시 풀었어요. 잘했어요!' : '아직 틀린 문항이 없어요.<br>채점하면 여기로 모여요.'}</p></div>`}`;
+  <div class="chips"><button class="chipb ${filter === 'due' ? 'on' : ''}" data-f="due">오늘 복습 ${dueN}</button><button class="chipb ${filter === 'luck' ? 'on' : ''}" data-f="luck">운으로 맞음 ${all.filter(i => i.luck).length}</button><button class="chipb ${filter === 'all' ? 'on' : ''}" data-f="all">전체 ${all.length}</button></div>
+  ${cTotal ? `<div class="card"><h3>내가 틀리는 이유</h3><div class="bars">${CAUSES.filter(c => cause[c]).map(c => `<div><span>${c}</span><i style="width:${Math.round(cause[c] / cTotal * 100)}%"></i><b>${Math.round(cause[c] / cTotal * 100)}%</b></div>`).join('')}</div>${causeTip(cause)}</div>` : ''}
+  ${[...groups.values()].map(items => `<div class="card"><h3>${esc(items[0].r.title)} <small class="hint">${esc(items[0].r.date)}</small></h3>${items.map(i => `
+    <div class="note ${i.stage >= GAPS.length ? 'done' : ''}">
+      <div class="nh"><b>${i.q}번</b>${i.luck ? '<span class="tagl">헷갈렸는데 맞음</span>' : `<span>내 답 ${esc(i.a)} → 정답 ${esc(i.k)}</span>`}</div>
+      <div class="causes">${CAUSES.map(c => `<button type="button" class="chipb sm ${i.n.cause === c ? 'on' : ''}" data-cause="${esc(i.key)}" data-c="${c}">${c}</button>`).join('')}</div>
+      <textarea data-memo="${esc(i.key)}" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 할지 한 줄">${esc(i.n.memo || '')}</textarea>
+      <div class="nr">${i.stage >= GAPS.length ? '<small>복습 끝 ✓</small>' : `<small>복습 ${i.stage + 1}/${GAPS.length}회째 · ${i.due <= today() ? '오늘' : esc(i.due.slice(5).replace('-', '/'))}</small><button class="ghost" data-rev="${esc(i.key)}" ${i.due > today() ? 'disabled' : ''}>다시 풀었어요</button>`}</div>
+    </div>`).join('')}</div>`).join('') || `<div class="card empty"><p>${filter === 'due' ? (all.length ? '오늘 복습할 문항은 다 했어요. 👍' : '아직 모인 문항이 없어요.<br>채점하면 여기로 모여요.') : '해당하는 문항이 없어요.'}</p></div>`}`;
+  const save = fn => { const x = store.get('notes', {}); fn(x); store.set('notes', x); };
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { store.set('noteFilter', b.dataset.f); notes(); });
-  app.onchange = e => {
-    const t = e.target, k = t.dataset.done || t.dataset.memo; if (!k) return;
-    const all = store.get('notes', {}), n = all[k] || (all[k] = {});
-    if (t.dataset.done) n.done = t.checked; else n.memo = t.value.slice(0, 300);
-    store.set('notes', all);
-    if (t.dataset.done) setTimeout(notes, 250);
-  };
+  app.querySelectorAll('[data-cause]').forEach(b => b.onclick = () => { save(x => { const n = x[b.dataset.cause] || (x[b.dataset.cause] = {}); n.cause = n.cause === b.dataset.c ? null : b.dataset.c; }); notes(); });
+  app.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => {
+    save(x => { const n = x[b.dataset.rev] || (x[b.dataset.rev] = {}); n.stage = (n.stage || 0) + 1; if (n.stage < GAPS.length) n.next = addDays(today(), GAPS[n.stage]); else n.done = true; });
+    toast('좋아요. 다음 복습 날짜에 다시 알려 드릴게요'); notes();
+  });
+  app.onchange = e => { const k = e.target.dataset.memo; if (k) save(x => { (x[k] || (x[k] = {})).memo = e.target.value.slice(0, 300); }); };
+}
+function causeTip(c) {
+  const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const tip = { 개념: '개념 문제가 가장 많아요. 틀린 문항의 개념을 교과서에서 찾아 한 줄로 정리해 보세요.', 실수: '실수가 가장 많아요. 검토 시간 5분을 미리 남기고, 계산·부호·조건을 다시 보는 순서를 정해 두세요.', 시간: '시간 부족이 가장 많아요. 리포트의 구간별 시간을 보고, 오래 붙잡는 문항은 표시하고 넘어가 보세요.', 해석: '문제를 잘못 읽은 경우가 많아요. 묻는 것(옳은 것/옳지 않은 것)에 동그라미 치는 습관을 들여 보세요.' }[top];
+  return tip ? `<p class="hint">${tip}</p>` : '';
 }
 
 // ───────── 계정 · 설정 ─────────
