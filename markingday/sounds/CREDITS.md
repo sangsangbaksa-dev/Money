@@ -11,10 +11,9 @@
 | pencil5 | 같은 팩: Pen Writing 2 | Ben Burnes | CC0 |
 | page1~3 | 같은 팩: Page Turn 1·2·3 | Ben Burnes | CC0 |
 | knock1~2 | 같은 팩: Hardcover Tap 1, Softcover Taps 1 | Ben Burnes | CC0 |
-| chair1~2 | "Micro Pack - Chairmat": Chair Roll 1·2 | Ben Burnes | CC0 |
-| cough4~6 | "80 CC0 creature SFX": cough_01~03 | rubberduck (OpenGameArt) | CC0 |
+| chair1 | "Micro Pack - Chairmat": Chair Roll 1 | Ben Burnes | CC0 |
 | step5~8 | "100 CC0 SFX #2": footstep_wood_01~04 | rubberduck (OpenGameArt) | CC0 |
-| page4~5, cough1~3, sniff1, step1~4, clock1 | "Sound Effects Pack": pageturn1·2, cough1~3, sniff, hard-footstep1~4, loopable-ticking-clock | Owlish (OpenGameArt) | CC0 |
+| page4, cough1~3, sniff1, step1~4, clock1 | "Sound Effects Pack": pageturn1, cough1~3, sniff, hard-footstep1~4, loopable-ticking-clock | Owlish (OpenGameArt) | CC0 |
 
 가져온 곳
 - Ben Burnes, rubberduck, Freesound 파일: https://github.com/Robj1925/free-sfx-library (파일별 라이선스 확인 기록이 `LICENSE-NOTES.md`에 있음)

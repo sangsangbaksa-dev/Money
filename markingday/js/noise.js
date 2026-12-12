@@ -14,10 +14,10 @@ const FILES = {
   room: ['room1', 'room2'],
   pencil: ['pencil1', 'pencil2', 'pencil3', 'pencil4', 'pencil5'],
   click: ['click1', 'click2'],
-  paper: ['page1', 'page2', 'page3', 'page4', 'page5'],
-  cough: ['cough1', 'cough2', 'cough3', 'cough4', 'cough5', 'cough6'],
+  paper: ['page1', 'page2', 'page3', 'page4'],
+  cough: ['cough1', 'cough2', 'cough3'],
   sniff: ['sniff1'],
-  chair: ['chair1', 'chair2'],
+  chair: ['chair1'],
   knock: ['knock1', 'knock2'],
   step: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7', 'step8'],
   clock: ['clock1'],
@@ -111,11 +111,11 @@ function chair(v, seat) {
 // 감독관: 걸음 녹음을 이어 붙여 교실을 가로지르게
 function steps(v) {
   const set = Math.random() < .5 ? ['step1', 'step2', 'step3', 'step4'] : ['step5', 'step6', 'step7', 'step8'];
-  const n = Math.floor(rnd(7, 12)), gap = rnd(.52, .62), x0 = rnd(-1, 1), x1 = -x0 + rnd(-.3, .3), z = rnd(-3, 3);
+  const n = Math.floor(rnd(7, 12)), gap = rnd(.62, .74), x0 = rnd(-1, 1), x1 = -x0 + rnd(-.3, .3), z = rnd(-3, 3);
   for (let i = 0; i < n; i++) {
     const p = i / (n - 1), x = x0 + (x1 - x0) * p;
     const seat = { pan: Math.max(-.9, Math.min(.9, x)), dist: Math.max(.9, Math.hypot(x * 2.5, z)) };
-    play(bufs[pick(set)] || get('step'), { seat, gain: v * .9 * (i % 2 ? .85 : 1), at: i * gap + rnd(-.02, .02), rate: rnd(.96, 1.04) });
+    play(bufs[pick(set)] || get('step'), { seat, gain: v * .65 * (i % 2 ? .85 : 1), at: i * gap + rnd(-.02, .02), rate: rnd(.96, 1.04) });
   }
 }
 const SOUNDS = { pencil, paper, cough, chair, steps };
@@ -142,7 +142,7 @@ function stopBeds() {
 }
 
 // ───────── 스케줄 ─────────
-const RATE = { paper: [5, 16], cough: [35, 110], chair: [18, 60], steps: [40, 100] };
+const RATE = { paper: [5, 16], cough: [50, 140], chair: [18, 60], steps: [40, 100] };
 function schedule(name) {
   const [a, b] = RATE[name];
   timers.push(setTimeout(() => { if (!running) return; if (levels[name] > 0) SOUNDS[name](levels[name]); schedule(name); }, rnd(a, b) * 1000 * (1.35 - (levels[name] || 0))));
