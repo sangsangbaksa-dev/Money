@@ -1,0 +1,4 @@
+Invoice,Client,Project,Amount,Issued,Due,Status,Paid on,Method
+INV-001,Sample Client A,Homepage redesign,900,2027-01-10,2027-01-24,Paid,2027-01-20,Bank transfer
+INV-002,Sample Client A,Homepage redesign,900,2027-02-14,2027-02-28,Draft,,
+INV-003,Sample Client B,Blog copy - 4 posts,200,2027-01-15,2027-01-29,Sent,,PayPal
