@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://markingday.vercel.app/sitemap.xml
