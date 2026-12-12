@@ -258,3 +258,7 @@ a.big{text-decoration:none}
 .ana .pin{fill:#1b2540;stroke:none}
 .ana text{font:600 8px system-ui,sans-serif;text-anchor:middle;fill:#1b2540}
 @media (min-width:900px){body[data-view=exam] .clock.analog .ana{width:190px;height:190px}}
+/* 진도 코치 */
+.pace{display:block;margin-top:4px;font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px}
+.pace.ahead{background:#1f6f43;color:#fff}.pace.near{background:#8a6d1a;color:#fff}.pace.behind{background:#9b2c2c;color:#fff}
+.banner[data-k=event]{background:#5b4a8a}
