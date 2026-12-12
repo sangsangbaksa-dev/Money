@@ -461,3 +461,53 @@ body[data-view=setup] .form:not(.scope-one) .one{display:none}
 .wrong{display:flex;flex-wrap:wrap;gap:6px}
 .wrong span{font-size:.84rem;padding:5px 10px;border-radius:999px}
 #sharecfg{display:block;width:auto;margin:8px 18px 0;font-size:14px}
+
+/* ── 공통: 슬라이더·체크박스 색 ── */
+:root{accent-color:var(--acc)}
+/* ── 홈: 다시 온 사람에겐 작은 머리말 ── */
+.hero.mini{display:flex;align-items:center;gap:12px;padding:18px 0 4px}
+.hero.mini .logo{width:40px;height:40px;margin:0;border-radius:12px}
+.hero.mini h1{font-size:1.6rem;margin:0}
+.hero.mini p{display:none}
+.mid .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);margin-bottom:6px}
+.mid .ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* ── 집중 타이머 ── */
+.focus{display:grid;justify-items:center;gap:14px;text-align:center}
+.ring{position:relative;width:min(240px,70vw);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7}
+.ring .track{stroke:var(--line)}
+.ring .prog{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.ring>div{position:absolute;inset:0;display:grid;place-content:center;gap:2px}
+.ring strong{font:800 clamp(2.4rem,11vw,3.2rem)/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ring small{color:var(--ink2);font-size:.85rem}
+.meter{display:flex;gap:3px;height:16px;align-items:flex-end}
+.meter i{width:5px;height:4px;border-radius:2px;background:var(--line);transition:height .12s,background .12s}
+.meter i.on{height:16px;background:var(--acc)}
+.meter i.on:nth-child(odd){height:11px}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{padding:7px 14px;border-radius:999px;font-size:.92rem;color:var(--ink2)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:var(--sh)}
+.seg.dis{opacity:.45;pointer-events:none}
+.switch{display:flex;gap:10px;align-items:flex-start;text-align:left;max-width:420px;cursor:pointer}
+.switch input{width:20px;height:20px;margin-top:2px;flex:none}
+.switch span{display:grid;gap:2px}.switch small{color:var(--ink2);font-size:.82rem;line-height:1.45}
+.focus .big{width:100%;align-items:center;border-radius:999px}
+.focus .big.stop{background:var(--card);color:var(--ink);border-color:var(--line)}
+.sect{font-size:.95rem;margin:22px 4px 10px;color:var(--ink2);font-weight:700}
+.presets{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -14px;padding-left:14px;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.preset{flex:none;scroll-snap-align:start;padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);font-size:.92rem;white-space:nowrap}
+.preset:active{transform:scale(.97)}
+.mixer{display:grid;gap:4px}
+.mixrow{display:grid;grid-template-columns:minmax(110px,1fr) 1.3fr 40px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.mixrow:last-of-type{border-bottom:0}
+.mixrow>div{display:grid}.mixrow b{font-size:.95rem}.mixrow small{color:var(--ink2);font-size:.78rem}
+.mixrow input{padding:0}
+.play{width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:.8rem}
+.presets{margin:0;padding:2px 2px 8px}
+.mixrow{grid-template-columns:1fr 40px;grid-template-areas:"lab play" "rng play";row-gap:6px}
+.mixrow>div{grid-area:lab;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.mixrow input{grid-area:rng}
+.mixrow .play,.mixrow>span{grid-area:play}
+.mid:has(.ic){justify-content:flex-start}

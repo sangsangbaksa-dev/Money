@@ -1,7 +1,7 @@
 import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, START_AT, naesinSpec } from './data.js';
 import * as acct from './account.js';
 import { CONFIG } from './config.js';
-import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
+import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell, meterLevel } from './noise.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
@@ -81,7 +81,7 @@ window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요
 function render(v = (location.hash.slice(1) || 'home'), arg) {
   if (v === 'exam' && !run) v = 'home';
   if (v !== 'exam' && v !== 'score' && tick) { clearInterval(tick); tick = null; }
-  if (v !== 'exam' && v !== 'noise') stopNoise();
+  if (v !== 'exam' && v !== 'noise') { if (focus) endFocus(false, true); stopNoise(); }
   if (v !== 'exam') document.body.classList.remove('locked');
   document.body.dataset.view = v;
   (views[v] || home)(arg);
@@ -113,7 +113,7 @@ function home() {
   const last = recs[recs.length - 1];
   app.innerHTML = `
   <header class="hometop"><a href="./" class="brand"><img src="icons/logo.svg" alt="">마킹데이</a>${userChip()}</header>
-  <section class="hero">
+  <section class="hero ${recs.length || focusToday() ? 'mini' : ''}">
     <img src="icons/logo.svg" alt="" class="logo">
     <h1>마킹데이</h1>
     <p>진짜 시험장처럼, 미리 한 번 치러 보기</p>
@@ -124,12 +124,12 @@ function home() {
     <button class="big primary" data-mode="suneung"><b>수능 실전 모의고사</b><small>실제 시간표 · 수능형 OMR · 시험장 소음</small></button>
     <button class="big" data-mode="naesin"><b>내신 시험 연습</b><small>문항 수와 시간을 내 학교에 맞게</small></button>
     <div class="row2">
-      <button class="mid" data-go="noise"><b>소음만 켜기</b><small>공부할 때 배경으로</small></button>
-      <button class="mid" data-go="records"><b>성적 기록</b><small>${recs.length ? `${recs.length}회 기록` : '아직 기록 없음'}</small></button>
+      <button class="mid" data-go="noise"><i class="ic"><svg viewBox="0 0 24 24"><path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/></svg></i><b>집중 타이머</b><small>시험장 소음 + 공부 시간 기록</small></button>
+      <button class="mid" data-go="records"><i class="ic"><svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg></i><b>성적 기록</b><small>${recs.length ? `${recs.length}회 기록` : '아직 기록 없음'}</small></button>
     </div>
     <div class="row2">
-      <button class="mid" data-go="notes"><b>오답노트 ${acct.isPro() ? '' : proBadge()}</b><small>${wrongCount(recs)}</small></button>
-      <button class="mid" data-go="print"><b>인쇄용 OMR</b><small>종이로 풀고 앱으로 채점</small></button>
+      <button class="mid" data-go="notes"><i class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h3"/></svg></i><b>오답노트 ${acct.isPro() ? '' : proBadge()}</b><small>${wrongCount(recs)}</small></button>
+      <button class="mid" data-go="print"><i class="ic"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg></i><b>인쇄용 OMR</b><small>종이로 풀고 앱으로 채점</small></button>
     </div>
   </nav>
   ${last ? `<p class="last">최근: ${esc(last.subject)} ${last.score}/${last.max}점 · ${esc(last.date)}</p>` : ''}
@@ -148,7 +148,7 @@ function userChip() {
 
 // 연속 공부일: 시험을 친 날 기준. 오늘이나 어제까지 이어져 있어야 살아 있다.
 function streakOf(recs) {
-  const days = new Set(recs.map(r => r.date));
+  const days = new Set([...recs.map(r => r.date), ...store.get('focus', []).map(f => f.date)]);
   const d = new Date(today() + 'T00:00');
   if (!days.has(today())) d.setDate(d.getDate() - 1);
   let n = 0;
@@ -156,10 +156,12 @@ function streakOf(recs) {
   while (days.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
+const focusToday = () => store.get('focus', []).filter(f => f.date === today()).reduce((a, f) => a + f.min, 0);
 function streakCard(recs) {
-  if (!recs.length) return '';
+  const ft = focusToday();
+  if (!recs.length && !ft) return '';
   const n = streakOf(recs), week = recs.filter(r => dday(r.date) >= -6).length;
-  return `<div class="streak"><span>🔥 <b>${n}</b>일 연속</span><span>이번 주 <b>${week}</b>회</span><span>누적 <b>${recs.length}</b>회</span></div>`;
+  return `<div class="streak"><span>🔥 <b>${n}</b>일 연속</span><span>오늘 집중 <b>${ft}</b>분</span><span>이번 주 시험 <b>${week}</b>회</span></div>`;
 }
 
 // 최근 12주 히트맵 (하루에 친 시험 수)
@@ -953,23 +955,73 @@ function authMsg(err) {
 }
 
 // ───────── 소음 믹서 ─────────
+// 소리 이름 옆 아이콘 대신 쓰는 짧은 설명
+const NOISE_DESC = { hum: '에어컨·환기 바람, 형광등', paper: '앞뒤에서 시험지 넘김', pencil: '여러 명이 동시에 사각사각', cough: '기침·훌쩍임', chair: '삐걱, 끄는 소리', steps: '교실을 가로지르는 감독관', clock: '앞벽 시계 똑딱' };
+let focus = null;   // 진행 중인 집중 타이머 { end, min, ramp, lv }
 function noise() {
   const lv = store.get('noiseLv', { ...NOISE_PRESETS.normal });
   delete lv.name;
-  let on = false;
-  app.innerHTML = top('시험장 소음') + `
-  <div class="card">
-    <div class="chips">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="chipb" data-p="${k}">${p.name}</button>`).join('')}</div>
-    ${Object.entries(NOISE_LABELS).map(([k, l]) => `<label class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}"><button class="ghost" data-t="${k}" aria-label="${l} 들어보기">▶</button></label>`).join('')}
-    <label class="slider"><span>전체 볼륨</span><input type="range" min="0" max="1.5" step=".05" id="mv" value=".8"><span></span></label>
-    <button class="big primary" id="tog"><b>소음 켜기</b></button>
-    <p class="hint">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요.</p>
+  const fcfg = store.get('focusCfg', { min: 50, ramp: false });
+  const on = () => !!focus;
+  app.innerHTML = top('집중 타이머') + `
+  <div class="card focus">
+    <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="prog" id="prog"/></svg>
+      <div><strong id="ftime">${fmt(fcfg.min * 60)}</strong><small id="fstate">준비</small></div></div>
+    <div class="meter" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
+    <div class="seg" id="fmin">${[25, 50, 80, 100].map(m => `<button class="${fcfg.min === m ? 'on' : ''}" data-m="${m}">${m}분</button>`).join('')}</div>
+    <label class="switch"><input type="checkbox" id="ramp" ${fcfg.ramp ? 'checked' : ''}><span><b>점점 시끄럽게</b><small>소음을 30%에서 시작해 끝날 때 100%까지 올려요. 예민한 소리에 조금씩 익숙해지는 연습</small></span></label>
+    <button class="big primary" id="tog"><b>시작</b></button>
+    <p class="hint">오늘 집중한 시간 <b>${focusToday()}분</b> · 시간이 끝나면 종료령이 울리고 기록돼요.</p>
+  </div>
+  <h3 class="sect">고사실 고르기</h3>
+  <div class="presets">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="preset" data-p="${k}"><b>${p.name}</b></button>`).join('')}</div>
+  <h3 class="sect">소리 하나씩 조절</h3>
+  <div class="card mixer">
+    ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="mixrow"><div><b>${l}</b><small>${NOISE_DESC[k] || ''}</small></div><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}" aria-label="${l} 크기"><button class="ghost play" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
+    <div class="mixrow"><div><b>전체 볼륨</b></div><input type="range" min="0" max="1.5" step=".05" id="mv" value="${store.get('masterVol', .8)}" aria-label="전체 볼륨"><span></span></div>
+    <p class="hint">모든 소리는 실제 녹음(CC0 공개 음원)이에요. 가상의 교실에 24자리를 두고, 소리마다 자리와 거리, 교실 울림을 계산해요. 이어폰으로 들으면 방향까지 느껴져요.</p>
   </div>`;
-  const tog = $('#tog');
-  tog.onclick = () => { on = !on; on ? startNoise(lv) : stopNoise(); tog.innerHTML = `<b>${on ? '소음 끄기' : '소음 켜기'}</b>`; };
-  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); if (acct.isPro()) store.set('noiseLv', lv); else if (!noise.warned) { noise.warned = 1; toast('Pro에서는 내 소음 믹스가 저장돼요'); } } if (e.target.id === 'mv') setMaster(+e.target.value); };
+  setMaster(store.get('masterVol', .8));
+  const tog = $('#tog'), ring = $('#prog'), C = 2 * Math.PI * 52;
+  ring.style.strokeDasharray = C;
+  const cur = () => (focus ? focus.lv : lv);
+  const draw = () => {
+    if (!document.body.contains(tog)) { cancelAnimationFrame(draw.raf); return; }
+    const total = (focus?.min || fcfg.min) * 60, left = focus ? Math.max(0, (focus.end - Date.now()) / 1000) : total;
+    $('#ftime').textContent = fmt(left); ring.style.strokeDashoffset = C * (1 - left / total);
+    $('#fstate').textContent = focus ? (focus.ramp ? `소음 ${Math.round(rampAt(focus) * 100)}%` : '집중 중') : '준비';
+    const m = focus ? meterLevel() : 0;
+    app.querySelectorAll('.meter i').forEach((el, i) => el.classList.toggle('on', i / 16 < m * (0.7 + Math.random() * .3)));
+    if (focus && left <= 0) endFocus(true);
+    draw.raf = requestAnimationFrame(draw);
+  };
+  const ui = () => { tog.innerHTML = `<b>${on() ? '그만하기' : '시작'}</b>`; tog.classList.toggle('stop', on()); $('#fmin').classList.toggle('dis', on()); };
+  tog.onclick = () => { if (on()) endFocus(false); else startFocus(fcfg.min, fcfg.ramp, { ...lv }); ui(); };
+  $('#fmin').onclick = e => { const b = e.target.closest('[data-m]'); if (!b || on()) return; fcfg.min = +b.dataset.m; store.set('focusCfg', fcfg); noise(); };
+  $('#ramp').onchange = e => { fcfg.ramp = e.target.checked; store.set('focusCfg', fcfg); };
+  app.oninput = e => {
+    const n = e.target.dataset.n;
+    if (n) { lv[n] = +e.target.value; if (focus) focus.lv[n] = lv[n]; setLevel(n, focus?.ramp ? lv[n] * rampAt(focus) : lv[n]); if (acct.isPro()) store.set('noiseLv', lv); else if (!noise.warned) { noise.warned = 1; toast('Pro에서는 내 소음 믹스가 저장돼요'); } }
+    if (e.target.id === 'mv') { setMaster(+e.target.value); store.set('masterVol', +e.target.value); }
+  };
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => previewSound(b.dataset.t));
-  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); noise(); });
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); if (focus) { focus.lv = p; Object.entries(p).forEach(([k, v]) => setLevel(k, focus.ramp ? v * rampAt(focus) : v)); } noise(); toast(`${NOISE_PRESETS[b.dataset.p].name}로 바꿨어요`); });
+  ui(); draw();
+}
+const rampAt = f => Math.min(1, .3 + .7 * (1 - (f.end - Date.now()) / (f.min * 60000)));
+function startFocus(min, ramp, lv) {
+  focus = { end: Date.now() + min * 60000, start: Date.now(), min, ramp, lv };
+  const scaled = Object.fromEntries(Object.entries(lv).map(([k, v]) => [k, ramp ? v * .3 : v]));
+  startNoise(scaled); bell('start'); keepAwake(true);
+  if (ramp) focus.rampT = setInterval(() => { if (!focus) return; const r = rampAt(focus); Object.entries(focus.lv).forEach(([k, v]) => setLevel(k, v * r)); }, 15000);
+}
+function endFocus(done, silent) {
+  if (!focus) return;
+  const mins = Math.round((Date.now() - focus.start) / 60000);
+  clearInterval(focus.rampT); focus = null; stopNoise(); keepAwake(false);
+  if (done) bell('end');
+  if (mins >= 1) { const f = store.get('focus', []); f.push({ date: today(), min: mins }); store.set('focus', f.slice(-500)); }
+  if (!silent && document.body.dataset.view === 'noise') { noise(); if (mins >= 1) toast(done ? `${mins}분 집중 끝! 수고했어요` : `${mins}분 기록했어요`); }
 }
 
 // ───────── 인쇄용 OMR ─────────

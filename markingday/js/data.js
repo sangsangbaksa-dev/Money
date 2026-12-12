@@ -47,5 +47,7 @@ export const NOISE_PRESETS = {
   quiet: { name: '조용한 고사실', hum: .25, paper: .15, pencil: .2, cough: .05, chair: .05, steps: .1, clock: .3 },
   normal: { name: '보통 고사실', hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
   loud: { name: '예민해지는 고사실', hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
+  suneung: { name: '수능 당일 (28명 고사실)', hum: .45, paper: .5, pencil: .7, cough: .35, chair: .3, steps: .5, clock: .15 },
+  winter: { name: '겨울 감기철', hum: .5, paper: .35, pencil: .45, cough: .85, chair: .2, steps: .25, clock: .2 },
 };
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
