@@ -1,0 +1,451 @@
+import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, naesinSpec } from './data.js';
+import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch {} },
+};
+const CIRCLED = ['', '①', '②', '③', '④', '⑤'];
+const fmt = s => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const today = () => new Date().toISOString().slice(0, 10);
+
+// 앱 안 대화상자 (브라우저 confirm/alert 대신)
+function ask(msg, ok = '확인', cancel = '취소') {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><p></p><div>${cancel ? `<button class="ghost" data-a="0">${cancel}</button>` : ''}<button class="ghost primary" data-a="1">${ok}</button></div></div>`;
+    d.querySelector('p').textContent = msg;
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); } };
+    document.body.append(d); d.querySelector('[data-a="1"]').focus();
+  });
+}
+const say = msg => ask(msg, '확인', null);
+
+let run = null;      // 진행 중인 시험 묶음
+let tick = null;
+
+// ───────── 라우터 ─────────
+const views = { home, setup, exam, score, records, noise, print };
+function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
+// 화면에 오류를 보여 줘서 '눌러도 안 되는' 상황을 숨기지 않기
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 5000); }
+window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
+window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
+function render(v = (location.hash.slice(1) || 'home'), arg) {
+  if (v === 'exam' && !run) v = 'home';
+  if (v !== 'exam' && v !== 'score' && tick) { clearInterval(tick); tick = null; }
+  if (v !== 'exam' && v !== 'noise') stopNoise();
+  if (v !== 'exam') document.body.classList.remove('locked');
+  document.body.dataset.view = v;
+  (views[v] || home)(arg);
+  try { window.scrollTo(0, 0); } catch {}
+}
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
+
+function top(title, back = 'home') {
+  return `<header class="bar"><button class="ghost" data-go="${back}" aria-label="뒤로">‹</button><h1>${title}</h1><span></span></header>`;
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); }
+});
+
+// ───────── 홈 ─────────
+function home() {
+  const recs = store.get('records', []);
+  const last = recs[recs.length - 1];
+  app.innerHTML = `
+  <section class="hero">
+    <img src="icons/logo.svg" alt="" class="logo">
+    <h1>마킹데이</h1>
+    <p>진짜 시험장처럼, 미리 한 번 치러 보기</p>
+  </section>
+  <nav class="menu">
+    <button class="big primary" data-mode="suneung"><b>수능 실전 모의고사</b><small>실제 시간표 · 수능형 OMR · 시험장 소음</small></button>
+    <button class="big" data-mode="naesin"><b>내신 시험 연습</b><small>문항 수와 시간을 내 학교에 맞게</small></button>
+    <div class="row2">
+      <button class="mid" data-go="noise"><b>소음만 켜기</b><small>공부할 때 배경으로</small></button>
+      <button class="mid" data-go="records"><b>성적 기록</b><small>${recs.length ? `${recs.length}회 기록` : '아직 기록 없음'}</small></button>
+    </div>
+    <button class="mid wide" data-go="print"><b>인쇄용 OMR 답안지 (PDF)</b><small>종이로 풀고 앱으로 채점</small></button>
+  </nav>
+  ${last ? `<p class="last">최근: ${esc(last.subject)} ${last.score}/${last.max}점 · ${esc(last.date)}</p>` : ''}
+  <p class="foot">연습용 앱입니다. 실제 시험 기관과 관련이 없습니다.</p>`;
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
+}
+
+// ───────── 시험 설정 ─────────
+function setup() {
+  const mode = store.get('lastMode', 'suneung');
+  const cfg = store.get('cfg', { scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, nq: 25, nmin: 50, nsub: '수학' });
+  const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
+  app.innerHTML = top(mode === 'suneung' ? '수능 실전 설정' : '내신 시험 설정') + `
+  <form class="card form" id="f">
+    ${mode === 'suneung' ? `
+    <label>범위
+      <select name="scope"><option value="day">하루 전체 (국어→수학→영어→한국사→탐구)</option><option value="one">한 교시만</option></select></label>
+    <label class="one">과목
+      <select name="subject">${Object.entries(SUBJECTS).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name} (${s.min}분)</option>`).join('')}</select></label>
+    <label>국어 선택과목 <select name="korC">${SUBJECTS.kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
+    <label>수학 선택과목 <select name="mathC">${SUBJECTS.math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
+    <label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label>
+    <label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label>
+    ` : `
+    <label>과목 이름 <input name="nsub" maxlength="20"></label>
+    <label>객관식 문항 수 <input name="nq" type="number" min="5" max="40"></label>
+    <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150"></label>`}
+    <label>답안지
+      <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="paper">종이에 풀기 (타이머만, 끝나고 답 입력)</option></select></label>
+    <label>시험장 소음
+      <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
+    <label>시작 전 예비령
+      <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option></select></label>
+    <button class="big primary" type="submit"><b>시험 시작</b></button>
+    <p class="hint">소리를 켜려면 화면을 한 번 눌러야 해서, 시작 버튼을 누르면 바로 준비돼요.</p>
+  </form>`;
+  const f = $('#f');
+  for (const [k, v] of Object.entries(cfg)) if (f.elements[k]) f.elements[k].value = v;
+  if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
+  const sync = () => f.classList.toggle('scope-one', f.elements.scope?.value === 'one');
+  f.elements.scope?.addEventListener('change', sync); sync();
+  f.onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
+    store.set('cfg', c);
+    startRun(mode, c);
+  };
+}
+
+function makeSession(key, c) {
+  const spec = SUBJECTS[key];
+  let choice = null;
+  if (key === 'kor') choice = spec.choices[c.korC];
+  if (key === 'math') choice = spec.choices[c.mathC];
+  if (key === 'tam1') choice = c.tam[0];
+  if (key === 'tam2') choice = c.tam[1];
+  return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
+}
+
+function startRun(mode, c) {
+  let queue;
+  if (mode === 'naesin') {
+    const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub });
+    queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }];
+  } else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
+  else queue = SUNEUNG_DAY.map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  run = { mode, cfg: c, queue, i: 0, done: [] };
+  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; run.noise = lv; }
+  bell('ready'); // 사용자 탭 안에서 오디오 잠금 해제
+  go('exam');
+}
+
+// ───────── 시험 진행 ─────────
+function exam() {
+  const item = run.queue[run.i];
+  if (!item) { stopNoise(); return go('score'); }
+  if (item.brk) return breakView(item);
+  const sess = item, spec = sess.spec, prep = +run.cfg.prep;
+  const total = spec.min * 60;
+  sess.t0 = Date.now() + prep * 1000;
+  const digital = run.cfg.omr === 'digital';
+  app.innerHTML = `
+  <div class="examtop">
+    <div><small>${run.mode === 'suneung' ? `${spec.period}교시` : '내신'}</small><b>${esc(sess.title)}</b>${sess.choice && !spec.tamgu ? `<small>${esc(sess.choice)}</small>` : ''}</div>
+    <div class="clock"><span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now"></small></div>
+    <div class="examctl"><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
+  </div>
+  <div id="banner" class="banner" hidden></div>
+  <div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
+  ${spec.note ? `<p class="note">${spec.note}</p>` : ''}
+  ${digital ? `<div id="omr"></div>` : `<div class="paper"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
+  <div class="submitrow"><button class="big primary" id="submit"><b>${digital ? '답안지 제출' : '시험 끝내기'}</b></button></div>`;
+  if (digital) renderOMR($('#omr'), sess, run.mode);
+  if (run.noise && !run.muted) startNoise(run.noise);
+  $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); go('home'); } };
+  $('#submit').onclick = async () => { if (digital && !(await checkSheet(sess))) return; finishSession(); };
+  startNow = () => { sess.t0 = Date.now(); document.body.classList.remove('locked'); $('#lockmsg').hidden = true; };
+  $('#nowstart').onclick = () => startNow();
+  const said = {};
+  const banner = (t, k) => { const b = $('#banner'); b.textContent = t; b.hidden = false; b.dataset.k = k; bell(k); setTimeout(() => (b.hidden = true), 6000); };
+  if (!prep) said.start = 1;
+  if (tick) clearInterval(tick);
+  tick = setInterval(() => {
+    const now = Date.now(), el = (now - sess.t0) / 1000;
+    $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    if (el < 0) { $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return; }
+    document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
+    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); }
+    const left = total - el;
+    $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
+    $('#remain').classList.toggle('hot', left <= 600);
+    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner('종료 10분 전입니다', 'warn'); }
+    if (left <= 300 && !said.w5) { said.w5 = 1; banner('종료 5분 전입니다', 'warn'); }
+    if (left <= 0) { bell('end'); finishSession(); }
+  }, 250);
+}
+
+function breakView(item) {
+  stopNoise();
+  const end = Date.now() + item.min * 60000;
+  const next = run.queue.slice(run.i + 1).find(x => !x.brk);
+  app.innerHTML = `<div class="breakv"><p>${esc(item.brk)}</p><strong id="br">${fmt(item.min * 60)}</strong>
+    <p>다음: ${next ? `${next.spec.period}교시 ${esc(next.title)}` : '끝'}</p>
+    <button class="big primary" id="skip"><b>바로 다음 교시</b></button><button class="ghost" id="stop">그만하기</button></div>`;
+  $('#skip').onclick = () => { run.i++; exam(); };
+  $('#stop').onclick = () => { run.i = run.queue.length; go('score'); };
+  if (tick) clearInterval(tick);
+  tick = setInterval(() => { const l = (end - Date.now()) / 1000; $('#br').textContent = fmt(l); if (l <= 0) { run.i++; exam(); } }, 500);
+}
+
+function finishSession() {
+  clearInterval(tick); tick = null; stopNoise();
+  const sess = run.queue[run.i];
+  sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
+  run.done.push(sess); run.i++;
+  if (run.queue.slice(run.i).some(x => !x.brk)) exam(); else go('score');
+}
+
+// ───────── OMR ─────────
+function bubbles(q, n, sess, cls = '') {
+  const m = sess.marks[q] || [];
+  let h = '';
+  for (let v = 1; v <= n; v++) h += `<button type="button" class="b ${cls} ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 ${v}">${v}</button>`;
+  return h;
+}
+function digitCol(q, sess, label) {
+  const m = sess.marks[q] || [];
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}">${d}</button>`).join('')}</div>`;
+}
+
+const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
+let cur = 1, curSess = null, startNow = () => {};
+document.addEventListener('keydown', e => {
+  if (document.body.dataset.view !== 'exam' || !curSess || e.target.matches('input,select,textarea')) return;
+  const short = curSess.spec.short || [], step = d => { do { cur = Math.min(curSess.spec.q, Math.max(1, cur + d)); } while (short.includes(cur) && cur > 1 && cur < curSess.spec.q); };
+  if (/^[1-5]$/.test(e.key) && !short.includes(cur)) { $(`.b[data-q="${cur}"][data-v="${e.key}"]`)?.click(); step(1); }
+  else if (e.key === 'ArrowDown' || e.key === 'Enter') step(1);
+  else if (e.key === 'ArrowUp') step(-1);
+  else return;
+  e.preventDefault(); markCur();
+});
+function markCur() {
+  document.querySelectorAll('.r.cur').forEach(r => r.classList.remove('cur'));
+  const r = $(`.b[data-q="${cur}"]`)?.closest('.r'); if (r) { r.classList.add('cur'); r.scrollIntoView?.({ block: 'nearest' }); }
+}
+
+export function renderOMR(el, sess, mode) {
+  if (el.id === 'omr') { curSess = sess; cur = 1; }
+  const spec = sess.spec, short = spec.short || [];
+  let head = `<div class="omrhead"><div class="namebox"><i>성명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}"></div>`;
+  if (mode === 'suneung') {
+    head += `<div class="idbox"><i>수험번호</i><div class="digits">${[...Array(8)].map((_, k) => digitCol(`id${k}`, sess, '')).join('')}</div></div>`;
+    if (!spec.tamgu) head += `<div class="formbox"><i>문형</i>${['홀수형', '짝수형'].map((t, k) => `<label class="chip"><button type="button" class="b ${(sess.marks.form || []).includes(k + 1) ? 'on' : ''}" data-q="form" data-v="${k + 1}"></button>${t}</label>`).join('')}</div>`;
+    if (spec.choices) head += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => `<label class="chip"><button type="button" class="b ${(sess.marks.choice || []).includes(k + 1) ? 'on' : ''}" data-q="choice" data-v="${k + 1}"></button>${t}</label>`).join('')}</div>`;
+    if (spec.tamgu) head += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
+    head += `<div class="hwbox"><i>필적확인란</i><small>문제지 표지의 문구를 그대로 적으세요</small><b class="hwq">${HANDWRITE}</b><input id="hw" maxlength="30" aria-label="필적확인 문구" value="${esc(sess.hw || '')}"></div>`;
+  } else {
+    head += `<div class="idbox"><i>학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div></div>`;
+  }
+  head += `</div>`;
+  let cols = '', rows = '';
+  for (let q = 1; q <= spec.q; q++) {
+    if (short.includes(q)) continue;
+    rows += `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${bubbles(q, 5, sess)}</div>`;
+    if ((q % 10 === 0) || q === spec.q) { cols += `<div class="col"><div class="ch"><span>번호</span><span>답 란</span></div>${rows}</div>`; rows = ''; }
+  }
+  if (rows) cols += `<div class="col">${rows}</div>`;
+  let shortH = '';
+  if (short.length) shortH = `<h3 class="sh">단답형 (백·십·일의 자리)</h3><div class="shorts">${short.map(q => `
+    <div class="sq"><span class="n">${q}</span><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output></div>`).join('')}</div>`;
+  el.innerHTML = `<div class="omr ${mode}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지 · 연습용' : '내신 답안지 · 연습용'} <b>${esc(sess.title)}</b></div>${head}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="kbd">노트북: 숫자 1~5로 마킹, ↑↓로 문항 이동</p></div>`;
+  setTimeout(markCur);
+  $('#nm', el).onchange = e => store.set('name', e.target.value);
+  const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
+  el.onclick = e => {
+    const b = e.target.closest('.b'); if (!b) return;
+    if (document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이라 바로 시작했어요'); }
+    const q = b.dataset.q, v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
+    const i = m.indexOf(v);
+    if (i >= 0) { m.splice(i, 1); sess.edits++; } else m.push(v);
+    b.classList.toggle('on', i < 0);
+    try { navigator.vibrate?.(8); } catch {}
+    const sq = q.split('_')[0]; const o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
+    const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
+  };
+}
+
+function shortVal(sess, q) {
+  let s = '';
+  for (let k = 0; k < 3; k++) { const m = sess.marks[`${q}_${k}`] || []; if (m.length > 1) return '중복'; if (m.length) s += m[0]; else if (s) return '오류'; }
+  return s === '' ? null : String(+s);
+}
+
+function checkSheet(sess) {
+  const w = [];
+  if (run.mode === 'suneung') {
+    if ([...Array(8)].some((_, k) => (sess.marks[`id${k}`] || []).length !== 1)) w.push('수험번호 8자리를 모두 마킹하지 않았어요');
+    if (!sess.spec.tamgu && (sess.marks.form || []).length !== 1) w.push('문형(홀수형/짝수형)을 마킹하지 않았어요');
+    if (sess.spec.choices && (sess.marks.choice || []).length !== 1) w.push('선택과목을 마킹하지 않았어요');
+    if (!(sess.hw || '').trim()) w.push('필적확인란을 적지 않았어요');
+  }
+  let empty = 0, dup = 0;
+  for (let q = 1; q <= sess.spec.q; q++) {
+    if ((sess.spec.short || []).includes(q)) { const v = shortVal(sess, q); if (v == null) empty++; else if (isNaN(v)) dup++; continue; }
+    const m = sess.marks[q] || []; if (!m.length) empty++; if (m.length > 1) dup++;
+  }
+  if (empty) w.push(`빈 문항 ${empty}개`);
+  if (dup) w.push(`두 개 이상 마킹한 문항 ${dup}개 (실제 시험에서는 오답 처리)`);
+  return !w.length || ask('답안지 점검\n\n· ' + w.join('\n· ') + '\n\n그래도 제출할까요?', '제출');
+}
+
+// ───────── 채점 ─────────
+function myAnswer(sess, q) {
+  if ((sess.spec.short || []).includes(q)) return shortVal(sess, q);
+  const m = sess.marks[q] || []; return m.length === 1 ? String(m[0]) : m.length ? '중복' : null;
+}
+
+function score() {
+  if (!run || !run.done.length) return go('records');
+  const sess = run.done.find(s => !s.saved);
+  if (!sess) { run = null; return go('records'); }
+  const spec = sess.spec, short = spec.short || [];
+  const keyId = `key.${sess.key}.${sess.choice || ''}`;
+  const saved = store.get(keyId, null);
+  const paper = run.cfg.omr === 'paper';
+  app.innerHTML = top(`채점 · ${esc(sess.title)}`) + `
+  <div class="card">
+    <p class="hint">정답을 한 번에 붙여 넣거나(예: 13524… / 단답은 쉼표로 구분), 아래 표에서 직접 고르세요. ${paper ? '내 답도 같은 방식으로 입력해요.' : ''}</p>
+    <label>정답 한 번에 입력 <input id="paste" placeholder="${short.length ? '3,1,5,... 처럼 쉼표로' : '1352412345…'}"></label>
+    ${paper ? `<label>내 답 한 번에 입력 <input id="mine" placeholder="같은 형식"></label>` : ''}
+    <div class="keytbl" id="kt"></div>
+    <p class="sum" id="sum"></p>
+    <label>시험 이름 <input id="ttl" value="${esc(today())} ${esc(sess.title)}" maxlength="30"></label>
+    <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9"></label>
+    <button class="big primary" id="grade-btn"><b>채점하고 저장</b></button>
+  </div>`;
+  const kt = $('#kt');
+  const key = {}, pts = {}, mine = {};
+  for (let q = 1; q <= spec.q; q++) { key[q] = saved?.key?.[q] ?? ''; pts[q] = saved?.pts?.[q] ?? spec.defaultPts(q); mine[q] = paper ? '' : myAnswer(sess, q) ?? ''; }
+  const draw = () => {
+    kt.innerHTML = `<div class="kh"><span>번호</span><span>정답</span><span>배점</span>${paper ? '<span>내 답</span>' : '<span>내 답</span>'}</div>` +
+      [...Array(spec.q)].map((_, k) => { const q = k + 1, isS = short.includes(q);
+        return `<div class="kr"><span>${q}</span>${isS ? `<input data-k="${q}" value="${esc(key[q])}" inputmode="numeric" class="ki">` :
+          `<span class="kb">${[1,2,3,4,5].map(v => `<button type="button" class="b s ${+key[q] === v ? 'on' : ''}" data-k="${q}" data-v="${v}">${v}</button>`).join('')}</span>`}
+          <input data-p="${q}" value="${pts[q]}" inputmode="decimal" class="kp">
+          ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki">` : `<span class="mine">${esc(mine[q]) || '·'}</span>`}</div>`; }).join('');
+    sum();
+  };
+  const sum = () => { const t = Object.values(pts).reduce((a, b) => a + (+b || 0), 0); $('#sum').textContent = `배점 합계 ${Math.round(t * 10) / 10}점 (만점 ${spec.max}점)`; $('#sum').classList.toggle('bad', Math.abs(t - spec.max) > .5); };
+  kt.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; key[b.dataset.k] = b.dataset.v; draw(); };
+  kt.oninput = e => { const t = e.target; if (t.dataset.k) key[t.dataset.k] = t.value.trim(); if (t.dataset.p) { pts[t.dataset.p] = t.value; sum(); } if (t.dataset.m) mine[t.dataset.m] = t.value.trim(); };
+  const parse = s => (/[,\s]/.test(s.trim()) ? s.trim().split(/[,\s]+/) : [...s.trim()]);
+  $('#paste').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (key[k + 1] = v)); draw(); };
+  if (paper) $('#mine').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (mine[k + 1] = v)); draw(); };
+  draw();
+  $('#grade-btn').onclick = async () => {
+    if (Object.values(key).filter(Boolean).length < spec.q && !(await ask('정답이 비어 있는 문항이 있어요. 빈 문항은 틀린 것으로 칠까요?', '그대로 채점'))) return;
+    store.set(keyId, { key, pts });
+    let got = 0, right = 0; const wrong = [];
+    for (let q = 1; q <= spec.q; q++) {
+      const a = String(mine[q] ?? '').trim(), k = String(key[q] ?? '').trim();
+      if (a && k && String(+a) === String(+k)) { got += +pts[q] || 0; right++; } else wrong.push({ q, a: a || '-', k: k || '?' });
+    }
+    const rec = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), date: today(), type: run.mode, title: $('#ttl').value.trim() || sess.title,
+      subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
+      grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits };
+    const recs = store.get('records', []); recs.push(rec); store.set('records', recs);
+    sess.saved = true;
+    resultView(rec);
+  };
+}
+
+function resultView(rec) {
+  const more = run && run.done.some(s => !s.saved);
+  app.innerHTML = top('채점 결과', 'records') + `
+  <div class="card result">
+    <p>${esc(rec.title)}</p>
+    <div class="scorebig"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
+    <p>${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.grade ? ` · ${rec.grade}등급` : ''}</p>
+    ${rec.wrong.length ? `<h3>틀린 문항</h3><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b> 내 답 ${esc(w.a)} → 정답 ${esc(w.k)}</span>`).join('')}</div>` : '<p class="perfect">만점이에요!</p>'}
+    <button class="big primary" id="next"><b>${more ? '다음 과목 채점' : '성적 기록 보기'}</b></button>
+  </div>`;
+  $('#next').onclick = () => (more ? score() : (run = null, go('records')));
+}
+
+// ───────── 성적 기록 ─────────
+function records() {
+  const recs = store.get('records', []);
+  const subs = [...new Set(recs.map(r => r.subject))];
+  let pick = store.get('recPick', subs[0] || '');
+  if (!subs.includes(pick)) pick = subs[0] || '';
+  app.innerHTML = top('성적 기록') + (recs.length ? `
+  <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <div class="card"><h3>${esc(pick)} 점수 추이</h3>${chart(recs.filter(r => r.subject === pick))}</div>
+  <div class="list">${recs.slice().reverse().filter(r => r.subject === pick).map(r => `
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}</b><strong>${r.score}<small>/${r.max}</small></strong></summary>
+    <p>${r.right}/${r.total} 맞음 · ${fmt(r.used)}${r.grade ? ` · ${r.grade}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
+    ${r.wrong.length ? `<p class="wl">틀린 번호: ${r.wrong.map(w => w.q).join(', ')}</p>` : ''}
+    <button class="ghost danger" data-del="${r.id}">기록 지우기</button></details>`).join('')}</div>` :
+    `<div class="card empty"><p>아직 기록이 없어요.<br>모의고사를 한 번 치르면 여기에 쌓여요.</p><button class="big primary" data-go="home"><b>시험 보러 가기</b></button></div>`) + `
+  <div class="card tools"><button class="ghost" id="exp">백업 파일 저장</button><button class="ghost" id="cp">백업 복사</button><label class="ghost file">백업 불러오기<input type="file" id="imp" accept=".json" hidden></label></div>`;
+  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 기록을 지울까요?', '지우기')) { store.set('records', recs.filter(r => r.id !== b.dataset.del)); records(); } });
+  $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(recs)], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); };
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(recs)); say('기록을 복사했어요. 메모장 등에 붙여 넣어 보관하세요.'); } catch { say('복사가 막혀 있어요. 백업 파일 저장을 써 주세요.'); } };
+  $('#imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d)) throw 0; const ids = new Set(recs.map(r => r.id)); store.set('records', recs.concat(d.filter(r => r && r.id && !ids.has(r.id)))); records(); } catch { say('백업 파일을 읽지 못했어요.'); } };
+}
+
+function chart(rs) {
+  if (rs.length < 2) return `<p class="hint">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
+  const W = 320, H = 150, P = 26, max = rs[0].max;
+  const x = i => P + (i * (W - P * 1.5)) / (rs.length - 1), y = v => H - P - (v / max) * (H - P * 1.6);
+  const pts = rs.map((r, i) => `${x(i)},${y(r.score)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 추이">
+    ${[0, .5, 1].map(f => `<line x1="${P}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="2" y="${y(max * f) + 4}">${max * f}</text>`).join('')}
+    <polyline points="${pts}" class="line"/>
+    ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="4" class="dot"/><text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${r.score}</text>`).join('')}
+  </svg>`;
+}
+
+// ───────── 소음 믹서 ─────────
+function noise() {
+  const lv = store.get('noiseLv', { ...NOISE_PRESETS.normal });
+  delete lv.name;
+  let on = false;
+  app.innerHTML = top('시험장 소음') + `
+  <div class="card">
+    <div class="chips">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="chipb" data-p="${k}">${p.name}</button>`).join('')}</div>
+    ${Object.entries(NOISE_LABELS).map(([k, l]) => `<label class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}"><button class="ghost" data-t="${k}" aria-label="${l} 들어보기">▶</button></label>`).join('')}
+    <label class="slider"><span>전체 볼륨</span><input type="range" min="0" max="1.5" step=".05" id="mv" value=".8"><span></span></label>
+    <button class="big primary" id="tog"><b>소음 켜기</b></button>
+    <p class="hint">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요.</p>
+  </div>`;
+  const tog = $('#tog');
+  tog.onclick = () => { on = !on; on ? startNoise(lv) : stopNoise(); tog.innerHTML = `<b>${on ? '소음 끄기' : '소음 켜기'}</b>`; };
+  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); store.set('noiseLv', lv); } if (e.target.id === 'mv') setMaster(+e.target.value); };
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => previewSound(b.dataset.t));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); noise(); });
+}
+
+// ───────── 인쇄용 OMR ─────────
+function print() {
+  const items = [['kor', '국어'], ['math', '수학 (단답형 포함)'], ['eng', '영어'], ['hist', '한국사'], ['tam1', '탐구 (1과목)'], ['n25', '내신 25문항'], ['n30', '내신 30문항']];
+  app.innerHTML = top('인쇄용 OMR 답안지') + `<div class="card"><p class="hint">고르면 빈 답안지가 열리고 인쇄 창이 떠요. 인쇄 창에서 "PDF로 저장"을 고르면 파일로 받을 수 있어요. 종이로 푼 뒤 "답안지: 종이에 풀기"로 시험을 치르면 앱에서 채점돼요.</p>
+  <div class="list">${items.map(([k, n]) => `<button class="mid pdf" data-pk="${k}"><b>${n}</b><small>인쇄 / PDF</small></button>`).join('')}</div></div><div id="printsheet"></div>`;
+  app.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => {
+    const k = b.dataset.pk, nq = k[0] === 'n' ? +k.slice(1) : 0;
+    const spec = nq ? naesinSpec({ q: nq, subject: '내신' }) : SUBJECTS[k];
+    const sess = { spec, marks: {}, edits: 0, title: k === 'tam1' ? '탐구' : spec.name, choice: k === 'tam1' ? '' : null };
+    renderOMR($('#printsheet'), sess, nq ? 'naesin' : 'suneung');
+    document.body.classList.add('printing');
+    try { window.print(); } catch {}
+    setTimeout(() => { if (!matchMedia('print').matches) document.body.classList.remove('printing'); }, 1500);
+  });
+}
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
