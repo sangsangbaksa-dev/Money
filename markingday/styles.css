@@ -264,3 +264,5 @@ a.big{text-decoration:none}
 .banner[data-k=event]{background:#5b4a8a}
 .bars b em{font-style:normal;font-size:11px;margin-left:6px}
 .bars b em.up{color:#c0392b}.bars b em.dn{color:#1f8a4c}
+.checklist summary{cursor:pointer}.checklist .ck{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:15px}
+.checklist .ck input{margin-top:3px;width:18px;height:18px}

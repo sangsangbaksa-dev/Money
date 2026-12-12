@@ -285,6 +285,7 @@ function exam() {
   const base = run.mode === 'suneung' && START_AT[sess.key] ? hm(START_AT[sess.key]) : realSec + prep;
   const hhmm = s => `${Math.floor(s / 3600) % 24}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
   sess.laps = []; sess.away = { n: 0, sec: 0 }; sess.events = 0;
+  const lapGoal = store.get('lapGoals', {})[sess.title];
   const reserve = run.cfg.coach !== 'off' && digital ? +run.cfg.coach : 0;
   sess.reserve = reserve || null;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로
@@ -292,11 +293,11 @@ function exam() {
   app.innerHTML = `
   <div class="examtop">
     <div><small>${run.mode === 'suneung' ? `${spec.period}교시` : '내신'}</small><b>${esc(sess.title)}</b>${sess.choice && !spec.tamgu ? `<small>${esc(sess.choice)}</small>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now">${analog ? `종료 ${hhmm(base + total)}` : ''}</small>${reserve ? '<small id="pace" class="pace"></small>' : ''}</div>
+    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now">${analog ? `종료 ${hhmm(base + total)}` : ''}</small>${reserve ? '<small id="pace" class="pace"></small>' : ''}${lapGoal ? '<small id="lapgoal" class="pace"></small>' : ''}</div>
     <div class="examctl"><button class="ghost" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록">⏱ 랩</button><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
   </div>
   <div id="banner" class="banner" hidden></div>
-  <div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
+  ${run.mode === 'suneung' && prep >= 300 ? CHECKLIST : ''}<div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}</p>` : ''}
   ${digital ? `<div id="omr"></div>` : `<div class="paper"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
   <div class="submitrow"><button class="big primary" id="submit"><b>${digital ? '답안지 제출' : '시험 끝내기'}</b></button></div>`;
@@ -334,11 +335,16 @@ function exam() {
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
     if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner('종료 10분 전입니다', 'warn'); }
-    if (left <= 300 && !said.w5) { said.w5 = 1; banner('종료 5분 전입니다', 'warn'); }
+    if (left <= 300 && !said.w5) { said.w5 = 1; banner(run.mode === 'suneung' ? '종료 5분 전입니다. 가채점표는 종료령 전까지만 적을 수 있어요' : '종료 5분 전입니다', 'warn'); }
     if (reserve) {
       const done = Object.keys(sess.tq || {}).length, q = spec.q;
       const goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60)));
       const p = $('#pace'); p.textContent = `진도 ${done}/${q} · 목표 ${goal}`; p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
+    }
+    if (lapGoal) {
+      const k = sess.laps.length, g = $('#lapgoal');
+      if (k >= lapGoal.length) g.hidden = true;
+      else { const due = lapGoal.slice(0, k + 1).reduce((a, b) => a + b, 0) - el; g.textContent = due >= 0 ? `랩 ${k + 1} 목표까지 ${fmt(due)}` : `랩 ${k + 1} 목표 +${fmt(-due)} 초과`; g.className = 'pace ' + (due >= 60 ? 'ahead' : due >= 0 ? 'near' : 'behind'); }
     }
     if (evAt.length && el >= evAt[0]) { evAt.shift(); suddenEvent(sess); }
     if (left <= 0) { bell('end'); finishSession(); }
@@ -584,6 +590,18 @@ function playListening() {
   toast(`듣기 재생 중: ${listenName}`);
 }
 function stopListening() { if (listenEl) { listenEl.onended = null; listenEl.pause(); listenEl = null; } }
+// 수능 준비물 (2027학년도 유의사항 기준. 해마다 바뀜)
+const CHECKLIST = `<details class="card checklist" open><summary><b>시험 전 체크</b> <small>2027학년도 수능 기준</small></summary>
+  ${['수험표·신분증', '순수 아날로그 시계 (통신·결제 기능, LCD·LED 화면 없는 것)', '개인 필기구는 흑색 연필만 (컴퓨터용 사인펜 등은 시험장에서 나눠 줌)', '휴대전화·스마트워치·스마트안경·이어폰 등 전자기기는 두고 오거나 1교시 전에 제출', '시험실 입실 08:10까지', '가채점표(수험표 뒷면)는 종료령 전까지만 작성']
+    .map(t => `<label class="ck"><input type="checkbox"> ${t}</label>`).join('')}
+  <p class="hint">규정은 해마다 바뀌어요. 시험 전 교육부·평가원 수험생 유의사항을 꼭 확인하세요.</p></details>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lapgoal]'); if (!b) return;
+  const rec = store.get('records', []).find(r => r.id === b.dataset.lapgoal); if (!rec?.laps?.length) return;
+  const segs = [...rec.laps, { t: rec.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)).filter((d, i, a) => d > 0 || i < a.length - 1);
+  const g = store.get('lapGoals', {}); g[rec.subject] = segs; store.set('lapGoals', g);
+  b.textContent = '목표로 저장했어요. 다음 시험 중에 랩마다 남은 시간을 보여 드려요'; b.disabled = true;
+});
 let wakeLock = null;
 async function keepAwake(on) {
   try {
@@ -634,11 +652,14 @@ function lapReport(rec) {
   const max = Math.max(1, ...segs.map(s => s.d)), long = segs.reduce((a, s) => (s.d > a.d ? s : a), segs[0]);
   // 같은 과목의 바로 앞 랩 기록과 구간별 비교
   const all = store.get('records', []), at = all.findIndex(r => r.id === rec.id);
-  const prev = (at < 0 ? all : all.slice(0, at)).filter(r => r.subject === rec.subject && r.id !== rec.id && r.laps?.length).pop();
-  const pd = prev ? [...prev.laps, { t: prev.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)) : [];
+  const goal = store.get('lapGoals', {})[rec.subject];
+  const prevRec = (at < 0 ? all : all.slice(0, at)).filter(r => r.subject === rec.subject && r.id !== rec.id && r.laps?.length).pop();
+  const prev = goal ? { date: '목표' } : prevRec;
+  const pd = goal ? goal : prevRec ? [...prevRec.laps, { t: prevRec.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)) : [];
   const diff = (d, i) => { if (!prev || pd[i] == null || segs.length !== pd.length) return ''; const x = d - pd[i]; return x ? `<em class="${x > 0 ? 'up' : 'dn'}">${x > 0 ? '+' : '−'}${fmt(Math.abs(x))}</em>` : ''; };
-  return `<h4>랩타임${prev ? ` <small>지난번(${esc(prev.date)})과 비교</small>` : ''}</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}${diff(s.d, i)}</b></div>`).join('')}</div>
+  return `<h4>랩타임${goal ? ' <small>목표와 비교</small>' : prev ? ` <small>지난번(${esc(prev.date)})과 비교</small>` : ''}</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}${diff(s.d, i)}</b></div>`).join('')}</div>
     ${prev && segs.length !== pd.length ? `<p class="hint">지난번은 랩 ${pd.length - 1}번, 이번엔 ${segs.length - 1}번이라 구간 비교는 같은 개수로 눌렀을 때 보여 드려요.</p>` : ''}
+    <button class="ghost wide" data-lapgoal="${esc(rec.id)}">이번 랩을 ${esc(rec.subject)} 목표로 저장</button>
     <p class="hint">가장 오래 걸린 구간: <b>${long.end ? '마지막 구간' : `랩 ${segs.indexOf(long) + 1}`}</b> (${fmt(long.d)}, 시작 후 ${fmt(long.to)}까지). 다음 시험에서 이 구간의 목표 시간을 정해 보세요.</p>`;
 }
 
