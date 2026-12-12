@@ -68,6 +68,7 @@ applyTheme();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
 
 let run = null;      // 진행 중인 시험 묶음
+let listenUrl = null, listenName = '', listenEl = null; // 영어 듣기 음원 (메모리에만)
 let tick = null;
 
 // ───────── 라우터 ─────────
@@ -219,7 +220,9 @@ function setup() {
     <label>돌발 상황
       <select name="events"><option value="off">끄기</option><option value="on">켜기 (감독관 확인·옆자리 소음이 갑자기)</option></select></label>
     <label>시작 전 예비령
-      <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option></select></label>
+      <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option>${mode === 'suneung' ? '<option value="real">실제 수능 시각에 본령 (국어 8:40 등, 그때까지 대기)</option>' : ''}</select></label>
+    ${mode === 'suneung' ? `<label>영어 듣기 음원 (선택)
+      <input type="file" name="listen" accept="audio/*"><small class="hint">갖고 있는 듣기 mp3를 넣으면 영어 본령에 맞춰 자동 재생해요. 재생 중엔 소음이 멈춰요. 파일은 이 기기에서만 쓰고 저장하지 않아요.</small></label>` : ''}
     <button class="big primary" type="submit"><b>시험 시작</b></button>
     <p class="hint">소리를 켜려면 화면을 한 번 눌러야 해서, 시작 버튼을 누르면 바로 준비돼요.</p>
   </form>`;
@@ -231,6 +234,8 @@ function setup() {
   f.onsubmit = e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
+    const lf = d.listen; delete d.listen;
+    if (lf && lf.size) { if (listenUrl) URL.revokeObjectURL(listenUrl); listenUrl = URL.createObjectURL(lf); listenName = lf.name; }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('cfg', c);
     if (mode === 'suneung' && c.scope === 'day' && !acct.isPro()) { needPro('수능 하루 전체 모드'); return; }
@@ -266,7 +271,10 @@ function exam() {
   const item = run.queue[run.i];
   if (!item) { stopNoise(); return go('score'); }
   if (item.brk) return breakView(item);
-  const sess = item, spec = sess.spec, prep = +run.cfg.prep;
+  const sess = item, spec = sess.spec;
+  const firstExam = run.queue.findIndex(x => !x.brk) === run.i;
+  // '실제 수능 시각': 첫 교시는 오늘(지났으면 내일) 그 시각에 본령. 다음 교시는 쉬는 시간 뒤라 이미 맞음
+  let prep = run.cfg.prep === 'real' ? (firstExam && START_AT[sess.key] ? untilClock(START_AT[sess.key]) : 0) : +run.cfg.prep;
   const total = spec.min * 60;
   sess.t0 = Date.now() + prep * 1000;
   const digital = run.cfg.omr === 'digital';
@@ -294,8 +302,8 @@ function exam() {
   <div class="submitrow"><button class="big primary" id="submit"><b>${digital ? '답안지 제출' : '시험 끝내기'}</b></button></div>`;
   if (digital) renderOMR($('#omr'), sess, run.mode);
   if (run.noise && !run.muted) startNoise(run.noise);
-  $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); keepAwake(false); go('home'); } };
+  $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && !listenEl && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); keepAwake(false); stopListening(); go('home'); } };
   $('#submit').onclick = async () => { if (digital && !(await checkSheet(sess))) return; finishSession(); };
   startNow = () => { sess.t0 = Date.now(); document.body.classList.remove('locked'); $('#lockmsg').hidden = true; };
   $('#nowstart').onclick = () => startNow();
@@ -314,9 +322,14 @@ function exam() {
     const now = Date.now(), el = (now - sess.t0) / 1000;
     if (analog) setHands(base + (now - sess.t0) / 1000);
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    if (el < 0) { $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return; }
+    if (el < 0) {
+      $('#phase').textContent = '본령까지'; $('#remain').textContent = -el >= 3600 ? `${Math.floor(-el / 3600)}:${fmt(-el % 3600)}` : fmt(-el);
+      document.body.classList.add('locked'); $('#lockmsg').hidden = false;
+      if (-el <= 300 && prep > 300 && !said.ready) { said.ready = 1; banner('예비령: 5분 뒤 시험이 시작돼요. 답안지에 이름과 수험번호를 적으세요', 'ready'); }
+      return;
+    }
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
-    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); }
+    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); if (sess.key === 'eng' && listenUrl) playListening(); }
     const left = total - el;
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
@@ -356,7 +369,7 @@ function breakView(item) {
 }
 
 function finishSession() {
-  clearInterval(tick); tick = null; stopNoise(); keepAwake(false);
+  clearInterval(tick); tick = null; stopNoise(); keepAwake(false); stopListening();
   const sess = run.queue[run.i];
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   run.done.push(sess); run.i++;
@@ -558,6 +571,19 @@ function setHands(sec) {
   const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${deg} 50 50)`); };
   set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
 }
+function untilClock(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number), d = new Date(), t = new Date(d);
+  t.setHours(h, m, 0, 0); if (t <= d) t.setDate(t.getDate() + 1);
+  return Math.round((t - d) / 1000);
+}
+function playListening() {
+  stopListening(); stopNoise();
+  listenEl = new Audio(listenUrl);
+  listenEl.onended = () => { listenEl = null; if (run?.noise && !run.muted && tick) startNoise(run.noise); toast('듣기가 끝났어요. 18번부터 풀어요'); };
+  listenEl.play().catch(() => toast('듣기 음원을 재생하지 못했어요. 화면을 한 번 누른 뒤 다시 시도해 주세요'));
+  toast(`듣기 재생 중: ${listenName}`);
+}
+function stopListening() { if (listenEl) { listenEl.onended = null; listenEl.pause(); listenEl = null; } }
 let wakeLock = null;
 async function keepAwake(on) {
   try {
@@ -606,7 +632,13 @@ function lapReport(rec) {
   const pts = [...laps, { t: rec.used, q: null, end: true }].filter((l, i, a) => !l.end || l.t > (a[i - 1]?.t ?? 0));
   const segs = pts.map((l, i) => ({ d: l.t - (i ? pts[i - 1].t : 0), to: l.t, q: l.q, end: l.end }));
   const max = Math.max(1, ...segs.map(s => s.d)), long = segs.reduce((a, s) => (s.d > a.d ? s : a), segs[0]);
-  return `<h4>랩타임</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}</b></div>`).join('')}</div>
+  // 같은 과목의 바로 앞 랩 기록과 구간별 비교
+  const all = store.get('records', []), at = all.findIndex(r => r.id === rec.id);
+  const prev = (at < 0 ? all : all.slice(0, at)).filter(r => r.subject === rec.subject && r.id !== rec.id && r.laps?.length).pop();
+  const pd = prev ? [...prev.laps, { t: prev.used }].map((l, i, a) => l.t - (i ? a[i - 1].t : 0)) : [];
+  const diff = (d, i) => { if (!prev || pd[i] == null || segs.length !== pd.length) return ''; const x = d - pd[i]; return x ? `<em class="${x > 0 ? 'up' : 'dn'}">${x > 0 ? '+' : '−'}${fmt(Math.abs(x))}</em>` : ''; };
+  return `<h4>랩타임${prev ? ` <small>지난번(${esc(prev.date)})과 비교</small>` : ''}</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}${diff(s.d, i)}</b></div>`).join('')}</div>
+    ${prev && segs.length !== pd.length ? `<p class="hint">지난번은 랩 ${pd.length - 1}번, 이번엔 ${segs.length - 1}번이라 구간 비교는 같은 개수로 눌렀을 때 보여 드려요.</p>` : ''}
     <p class="hint">가장 오래 걸린 구간: <b>${long.end ? '마지막 구간' : `랩 ${segs.indexOf(long) + 1}`}</b> (${fmt(long.d)}, 시작 후 ${fmt(long.to)}까지). 다음 시험에서 이 구간의 목표 시간을 정해 보세요.</p>`;
 }
 

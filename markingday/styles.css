@@ -262,3 +262,5 @@ a.big{text-decoration:none}
 .pace{display:block;margin-top:4px;font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px}
 .pace.ahead{background:#1f6f43;color:#fff}.pace.near{background:#8a6d1a;color:#fff}.pace.behind{background:#9b2c2c;color:#fff}
 .banner[data-k=event]{background:#5b4a8a}
+.bars b em{font-style:normal;font-size:11px;margin-left:6px}
+.bars b em.up{color:#c0392b}.bars b em.dn{color:#1f8a4c}
