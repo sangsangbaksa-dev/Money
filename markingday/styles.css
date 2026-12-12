@@ -105,7 +105,8 @@ body.locked .omr{opacity:.6}
 .rec summary strong{font-size:20px}.rec summary small{font-size:12px;color:var(--ink2)}
 .wl{font-size:13px;color:#b4233a}
 .empty{text-align:center}
-.tools{display:flex;gap:8px;justify-content:center}
+.tools{display:flex;gap:6px;justify-content:center}
+.tools .ghost{flex:1;font-size:14px;padding:8px 6px;word-break:keep-all;text-align:center}
 .file{cursor:pointer}
 .slider{display:grid!important;grid-template-columns:120px 1fr 40px;align-items:center;gap:8px;margin:8px 0;font-size:14px}
 .slider input{padding:0}
@@ -161,3 +162,15 @@ body.locked .omr{opacity:.6}
 .hwq{font-size:12px;color:var(--ink);padding:0 6px}
 .hwbox input{margin:0 6px;border:0;border-bottom:1px solid #f1c1c9;border-radius:0;font-size:14px;padding:4px 2px;color:var(--ink)}
 .wr{display:block;width:18px;height:18px;border:1px solid var(--omr);font:700 12px/16px ui-monospace,monospace;text-align:center;color:var(--ink);margin-bottom:2px;background:#fff}
+/* D-day */
+.dday{display:flex;align-items:baseline;justify-content:center;gap:10px;width:100%;margin-top:14px;padding:12px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.dday strong{font-size:26px;color:var(--acc);letter-spacing:-.5px}
+.dday small,.dday span{color:var(--ink2);font-size:13px}
+.ddset{display:block;width:100%;margin-top:14px;color:var(--ink2);border-style:dashed}
+/* 기록 통계 */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center}
+.stats span{background:var(--bg);border-radius:10px;padding:8px 4px;display:grid}
+.stats small{color:var(--ink2);font-size:12px}.stats b{font-size:18px}
+.stats .up{color:var(--ok)}.stats .down{color:#b4233a}
+.often{display:flex;flex-wrap:wrap;gap:6px}
+.often span{background:#fbefe9;border-radius:8px;padding:4px 9px;font-size:13px}

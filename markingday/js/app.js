@@ -10,7 +10,9 @@ const store = {
 };
 const CIRCLED = ['', '①', '②', '③', '④', '⑤'];
 const fmt = s => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// D-day: 목표일까지 남은 날 수 (오늘이면 0)
+const dday = iso => Math.round((new Date(iso + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
 
 // 앱 안 대화상자 (브라우저 confirm/alert 대신)
 function ask(msg, ok = '확인', cancel = '취소') {
@@ -62,6 +64,7 @@ function home() {
     <h1>마킹데이</h1>
     <p>진짜 시험장처럼, 미리 한 번 치러 보기</p>
   </section>
+  ${ddayCard()}
   <nav class="menu">
     <button class="big primary" data-mode="suneung"><b>수능 실전 모의고사</b><small>실제 시간표 · 수능형 OMR · 시험장 소음</small></button>
     <button class="big" data-mode="naesin"><b>내신 시험 연습</b><small>문항 수와 시간을 내 학교에 맞게</small></button>
@@ -74,6 +77,31 @@ function home() {
   ${last ? `<p class="last">최근: ${esc(last.subject)} ${last.score}/${last.max}점 · ${esc(last.date)}</p>` : ''}
   <p class="foot">연습용 앱입니다. 실제 시험 기관과 관련이 없습니다.</p>`;
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
+  const dd = $('#dd-edit'); if (dd) dd.onclick = editDday;
+}
+
+function ddayCard() {
+  const t = store.get('dday', null);
+  if (!t) return `<button class="ghost ddset" id="dd-edit">＋ 시험일 등록하고 D-day 보기</button>`;
+  const n = dday(t.date);
+  const label = n > 0 ? `D-${n}` : n === 0 ? 'D-DAY' : `D+${-n}`;
+  return `<button class="dday" id="dd-edit" aria-label="시험일 바꾸기"><span>${esc(t.name)}</span><strong>${label}</strong><small>${esc(t.date)}</small></button>`;
+}
+
+function editDday() {
+  const t = store.get('dday', { name: '수능', date: '' });
+  const d = document.createElement('div'); d.className = 'dlg';
+  d.innerHTML = `<div class="dlgbox form" role="dialog" aria-modal="true"><h3>시험일 등록</h3>
+    <label>시험 이름 <input id="dn" maxlength="14" value="${esc(t.name)}"></label>
+    <label>날짜 <input id="dt" type="date" value="${esc(t.date)}"></label>
+    <div>${store.get('dday', null) ? '<button class="ghost danger" data-a="del">지우기</button>' : ''}<button class="ghost" data-a="0">취소</button><button class="ghost primary" data-a="1">저장</button></div></div>`;
+  d.onclick = e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === '1') { const date = $('#dt', d).value; if (!date) return $('#dt', d).focus(); store.set('dday', { name: $('#dn', d).value.trim() || '시험', date }); }
+    if (a === 'del') store.set('dday', null);
+    d.remove(); home();
+  };
+  document.body.append(d); $('#dn', d).focus();
 }
 
 // ───────── 시험 설정 ─────────
@@ -371,9 +399,17 @@ function resultView(rec) {
     <div class="scorebig"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
     <p>${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.grade ? ` · ${rec.grade}등급` : ''}</p>
     ${rec.wrong.length ? `<h3>틀린 문항</h3><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b> 내 답 ${esc(w.a)} → 정답 ${esc(w.k)}</span>`).join('')}</div>` : '<p class="perfect">만점이에요!</p>'}
+    <button class="big" id="share"><b>결과 공유하기</b><small>친구와 점수 비교</small></button>
     <button class="big primary" id="next"><b>${more ? '다음 과목 채점' : '성적 기록 보기'}</b></button>
   </div>`;
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
+  $('#share').onclick = () => shareText(`[마킹데이] ${rec.subject} ${rec.score}/${rec.max}점 (${rec.right}/${rec.total}문항, ${fmt(rec.used)})\n진짜 시험장처럼 미리 치러 보는 모의고사 연습`);
+}
+
+async function shareText(text) {
+  const url = location.href.split('#')[0];
+  try { if (navigator.share) return await navigator.share({ title: '마킹데이', text, url }); } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); say('결과를 복사했어요. 메신저에 붙여 넣으세요.'); } catch { say(text); }
 }
 
 // ───────── 성적 기록 ─────────
@@ -384,7 +420,7 @@ function records() {
   if (!subs.includes(pick)) pick = subs[0] || '';
   app.innerHTML = top('성적 기록') + (recs.length ? `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-  <div class="card"><h3>${esc(pick)} 점수 추이</h3>${chart(recs.filter(r => r.subject === pick))}</div>
+  <div class="card"><h3>${esc(pick)} 점수 추이</h3>${chart(recs.filter(r => r.subject === pick))}${stats(recs.filter(r => r.subject === pick))}</div>
   <div class="list">${recs.slice().reverse().filter(r => r.subject === pick).map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}</b><strong>${r.score}<small>/${r.max}</small></strong></summary>
     <p>${r.right}/${r.total} 맞음 · ${fmt(r.used)}${r.grade ? ` · ${r.grade}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
@@ -397,6 +433,17 @@ function records() {
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(recs)], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(recs)); say('기록을 복사했어요. 메모장 등에 붙여 넣어 보관하세요.'); } catch { say('복사가 막혀 있어요. 백업 파일 저장을 써 주세요.'); } };
   $('#imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d)) throw 0; const ids = new Set(recs.map(r => r.id)); store.set('records', recs.concat(d.filter(r => r && r.id && !ids.has(r.id)))); records(); } catch { say('백업 파일을 읽지 못했어요.'); } };
+}
+
+// 평균·최고·최근 변화, 그리고 여러 번 틀린 번호 (오답 패턴)
+function stats(rs) {
+  if (!rs.length) return '';
+  const sc = rs.map(r => r.score), avg = Math.round(sc.reduce((a, b) => a + b, 0) / sc.length * 10) / 10;
+  const diff = rs.length > 1 ? Math.round((sc[sc.length - 1] - sc[sc.length - 2]) * 10) / 10 : null;
+  const cnt = {}; rs.forEach(r => r.wrong.forEach(w => { cnt[w.q] = (cnt[w.q] || 0) + 1; }));
+  const often = Object.entries(cnt).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 10);
+  return `<div class="stats"><span><small>평균</small><b>${avg}</b></span><span><small>최고</small><b>${Math.max(...sc)}</b></span><span><small>지난번 대비</small><b class="${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff === null ? '-' : (diff > 0 ? '+' : '') + diff}</b></span></div>` +
+    (often.length ? `<p class="hint">자주 틀린 번호 (${rs.length}회 중)</p><div class="often">${often.map(([q, c]) => `<span><b>${q}번</b> ${c}회</span>`).join('')}</div>` : '');
 }
 
 function chart(rs) {
