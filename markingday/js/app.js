@@ -86,6 +86,17 @@ function render(v = (location.hash.slice(1) || 'home'), arg) {
   document.body.dataset.view = v;
   (views[v] || home)(arg);
   try { window.scrollTo(0, 0); } catch {}
+  countUp();
+}
+// 점수·통계 숫자가 0에서 올라가는 연출 (표시만 바꾸고, 모션 줄이기 설정이면 건너뜀)
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.scorebig strong, .quad b').forEach(el => {
+    const to = parseFloat(el.textContent); if (!isFinite(to) || to === 0) return;
+    const dec = String(el.textContent).includes('.') ? 1 : 0, t0 = performance.now(), dur = 900;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); else el.textContent = String(to); };
+    el.textContent = dec ? '0.0' : '0'; requestAnimationFrame(step);
+  });
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
 
@@ -555,6 +566,7 @@ function resultView(rec) {
     <button class="big" id="share"><b>결과 공유하기</b><small>친구와 점수 비교</small></button>
     <button class="big primary" id="next"><b>${more ? '다음 과목 채점' : '성적 기록 보기'}</b></button>
   </div>`;
+  countUp();
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
   $('#share').onclick = () => shareText(`[마킹데이] ${rec.subject} ${rec.score}/${rec.max}점 (${rec.right}/${rec.total}문항, ${fmt(rec.used)})\n진짜 시험장처럼 미리 치러 보는 모의고사 연습`);
 }
@@ -775,7 +787,7 @@ function chart(rs, goal) {
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 추이">
     ${[0, .5, 1].map(f => `<line x1="${P}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="2" y="${y(max * f) + 4}">${max * f}</text>`).join('')}
     ${goal != null && acct.isPro() ? `<line x1="${P}" x2="${W - 6}" y1="${y(goal)}" y2="${y(goal)}" class="goal"/><text x="${P + 4}" y="${y(goal) + 12}" class="gl">목표 ${goal}</text>` : ''}
-    <polyline points="${pts}" class="line"/>
+    <polyline points="${pts}" class="line" pathLength="1"/>
     ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="4" class="dot"/><text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${r.score}</text>`).join('')}
   </svg>`;
 }
