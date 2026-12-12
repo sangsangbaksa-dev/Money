@@ -1,4 +1,4 @@
-import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, naesinSpec } from './data.js';
+import { SUBJECTS, SUNEUNG_DAY, TAMGU, NOISE_PRESETS, NOISE_LABELS, START_AT, naesinSpec } from './data.js';
 import * as acct from './account.js';
 import { CONFIG } from './config.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
@@ -189,7 +189,7 @@ function editDday() {
 // ───────── 시험 설정 ─────────
 function setup() {
   const mode = store.get('lastMode', 'suneung');
-  const cfg = store.get('cfg', { scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, nq: 25, nmin: 50, nsub: '수학' });
+  const cfg = store.get('cfg', { scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, nq: 25, nmin: 50, nsub: '수학', clock: 'remain', nlv: '100' });
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = top(mode === 'suneung' ? '수능 실전 설정' : '내신 시험 설정') + `
   <form class="card form" id="f">
@@ -210,6 +210,10 @@ function setup() {
       <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="paper">종이에 풀기 (타이머만, 끝나고 답 입력)</option></select></label>
     <label>시험장 소음
       <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
+    <label>소음 세기
+      <select name="nlv"><option value="60">약하게</option><option value="100">기본</option><option value="150">강하게 (모래주머니 훈련)</option><option value="200">아주 강하게</option></select></label>
+    <label>시계
+      <select name="clock"><option value="remain">남은 시간 (디지털)</option><option value="analog">시험장 시계 (아날로그 · 실제 수능 시각)</option></select></label>
     <label>시작 전 예비령
       <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 (실제와 같게)</option></select></label>
     <button class="big primary" type="submit"><b>시험 시작</b></button>
@@ -248,7 +252,7 @@ function startRun(mode, c) {
   } else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = SUNEUNG_DAY.map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
   run = { mode, cfg: c, queue, i: 0, done: [] };
-  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; run.noise = lv; }
+  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; const m = (+c.nlv || 100) / 100; for (const k in lv) lv[k] = Math.min(1, lv[k] * m); run.noise = lv; }
   bell('ready'); // 사용자 탭 안에서 오디오 잠금 해제
   go('exam');
 }
@@ -262,11 +266,18 @@ function exam() {
   const total = spec.min * 60;
   sess.t0 = Date.now() + prep * 1000;
   const digital = run.cfg.omr === 'digital';
+  const analog = run.cfg.clock === 'analog';
+  // 아날로그 모드: 수능이면 실제 그 교시 시작 시각, 내신이면 지금 시각 기준으로 시계가 돈다
+  const hm = s => { const [h, m] = s.split(':'); return h * 3600 + m * 60; };
+  const now0 = new Date(), realSec = now0.getHours() * 3600 + now0.getMinutes() * 60 + now0.getSeconds();
+  const base = run.mode === 'suneung' && START_AT[sess.key] ? hm(START_AT[sess.key]) : realSec + prep;
+  const hhmm = s => `${Math.floor(s / 3600) % 24}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
+  sess.laps = [];
   app.innerHTML = `
   <div class="examtop">
     <div><small>${run.mode === 'suneung' ? `${spec.period}교시` : '내신'}</small><b>${esc(sess.title)}</b>${sess.choice && !spec.tamgu ? `<small>${esc(sess.choice)}</small>` : ''}</div>
-    <div class="clock"><span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now"></small></div>
-    <div class="examctl"><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
+    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">예비령</span><strong id="remain">${fmt(total)}</strong><small id="now">${analog ? `종료 ${hhmm(base + total)}` : ''}</small></div>
+    <div class="examctl"><button class="ghost" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록">⏱ 랩</button><button class="ghost" id="mute" title="소음 켜고 끄기">${run.noise ? '🔊' : '🔇'}</button><button class="ghost" id="stop">종료</button></div>
   </div>
   <div id="banner" class="banner" hidden></div>
   <div id="lockmsg" class="lockmsg" hidden><span>예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.</span><button class="ghost" id="nowstart">지금 시작</button></div>
@@ -276,17 +287,25 @@ function exam() {
   if (digital) renderOMR($('#omr'), sess, run.mode);
   if (run.noise && !run.muted) startNoise(run.noise);
   $('#mute').onclick = () => { run.muted = !run.muted; run.muted ? stopNoise() : run.noise && startNoise(run.noise); $('#mute').textContent = run.muted || !run.noise ? '🔇' : '🔊'; };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); go('home'); } };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 처음 화면으로 갈까요? 기록은 저장되지 않아요.', '그만두기')) { run = null; stopNoise(); keepAwake(false); go('home'); } };
   $('#submit').onclick = async () => { if (digital && !(await checkSheet(sess))) return; finishSession(); };
   startNow = () => { sess.t0 = Date.now(); document.body.classList.remove('locked'); $('#lockmsg').hidden = true; };
   $('#nowstart').onclick = () => startNow();
+  $('#lap').onclick = () => {
+    const el = (Date.now() - sess.t0) / 1000; if (el < 0) return toast('본령 뒤에 눌러 주세요');
+    sess.laps.push({ t: Math.round(el), q: sess.lastQ || null });
+    $('#lap').textContent = `⏱ 랩 ${sess.laps.length}`;
+    try { navigator.vibrate?.(15); } catch {}
+  };
+  keepAwake(true);
   const said = {};
   const banner = (t, k) => { const b = $('#banner'); b.textContent = t; b.hidden = false; b.dataset.k = k; bell(k); setTimeout(() => (b.hidden = true), 6000); };
   if (!prep) said.start = 1;
   if (tick) clearInterval(tick);
   tick = setInterval(() => {
     const now = Date.now(), el = (now - sess.t0) / 1000;
-    $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    if (analog) setHands(base + (now - sess.t0) / 1000);
+    else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
     if (el < 0) { $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return; }
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
     if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); }
@@ -323,7 +342,7 @@ function breakView(item) {
 }
 
 function finishSession() {
-  clearInterval(tick); tick = null; stopNoise();
+  clearInterval(tick); tick = null; stopNoise(); keepAwake(false);
   const sess = run.queue[run.i];
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   run.done.push(sess); run.i++;
@@ -396,7 +415,7 @@ export function renderOMR(el, sess, mode) {
     const i = m.indexOf(v);
     if (i >= 0) { m.splice(i, 1); sess.edits++; } else m.push(v);
     const tq = q.split('_')[0];
-    if (sess.t0 && /^\d+$/.test(tq)) { const t = sess.tq || (sess.tq = {}); if (t[tq] == null) t[tq] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); if (i < 0) (sess.tl || (sess.tl = {}))[tq] = Math.round((Date.now() - sess.t0) / 1000); }
+    if (sess.t0 && /^\d+$/.test(tq)) { const t = sess.tq || (sess.tq = {}); if (t[tq] == null) t[tq] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); if (i < 0) { (sess.tl || (sess.tl = {}))[tq] = Math.round((Date.now() - sess.t0) / 1000); sess.lastQ = +tq; } }
     b.classList.toggle('on', i < 0);
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0]; const o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
@@ -483,7 +502,7 @@ function score() {
     const rec = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), date: today(), type: run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
       grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits,
-      conf: sess.conf || {}, tq: sess.tq || {}, tl: sess.tl || {}, pts: { ...pts }, ok: okList, limit: spec.min * 60 };
+      conf: sess.conf || {}, tq: sess.tq || {}, tl: sess.tl || {}, pts: { ...pts }, ok: okList, limit: spec.min * 60, laps: sess.laps || [] };
     const recs = store.get('records', []); recs.push(rec); store.set('records', recs);
     sess.saved = true;
     resultView(rec);
@@ -512,6 +531,37 @@ async function shareText(text) {
   try { await navigator.clipboard.writeText(text + '\n' + url); say('결과를 복사했어요. 메신저에 붙여 넣으세요.'); } catch { say(text); }
 }
 
+// ───────── 아날로그 시험장 시계 · 화면 꺼짐 방지 ─────────
+function anaClock() {
+  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 44 : 40;
+    return `<line x1="${50 + r1 * Math.sin(a)}" y1="${50 - r1 * Math.cos(a)}" x2="${50 + 47 * Math.sin(a)}" y2="${50 - 47 * Math.cos(a)}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
+  const nums = [...Array(12)].map((_, i) => { const a = (i + 1) * 30 * Math.PI / 180; return `<text x="${50 + 33 * Math.sin(a)}" y="${50 - 33 * Math.cos(a) + 3.5}">${i + 1}</text>`; }).join('');
+  return `<svg class="ana" viewBox="0 0 100 100" aria-label="시험장 시계"><circle cx="50" cy="50" r="48"/>${ticks}${nums}
+    <line id="hh" x1="50" y1="50" x2="50" y2="27" stroke-width="3.2"/><line id="mh" x1="50" y1="50" x2="50" y2="14" stroke-width="2"/><line id="sh" class="sec" x1="50" y1="56" x2="50" y2="10" stroke-width=".8"/><circle cx="50" cy="50" r="2" class="pin"/></svg>`;
+}
+function setHands(sec) {
+  const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${deg} 50 50)`); };
+  set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
+}
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); }
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run && tick) keepAwake(true); });
+
+// 랩타임: 시험 중 ⏱ 버튼을 누른 구간별 시간
+function lapReport(rec) {
+  const laps = rec.laps || []; if (!laps.length) return '';
+  const pts = [...laps, { t: rec.used, q: null, end: true }].filter((l, i, a) => !l.end || l.t > (a[i - 1]?.t ?? 0));
+  const segs = pts.map((l, i) => ({ d: l.t - (i ? pts[i - 1].t : 0), to: l.t, q: l.q, end: l.end }));
+  const max = Math.max(1, ...segs.map(s => s.d)), long = segs.reduce((a, s) => (s.d > a.d ? s : a), segs[0]);
+  return `<h4>랩타임</h4><div class="bars">${segs.map((s, i) => `<div><span>${s.end ? '마지막' : `랩 ${i + 1}`}${s.q ? ` · ~${s.q}번` : ''}</span><i style="width:${Math.round(s.d / max * 100)}%"></i><b>${fmt(s.d)}</b></div>`).join('')}</div>
+    <p class="hint">가장 오래 걸린 구간: <b>${long.end ? '마지막 구간' : `랩 ${segs.indexOf(long) + 1}`}</b> (${fmt(long.d)}, 시작 후 ${fmt(long.to)}까지). 다음 시험에서 이 구간의 목표 시간을 정해 보세요.</p>`;
+}
+
 // ───────── 시험 리포트: 확신도 × 정답, 시간 배분 ─────────
 // 확신도 0 확실 / 1 애매 / 2 찍음
 function analyze(rec) {
@@ -530,7 +580,7 @@ function analyze(rec) {
 }
 
 function report(rec) {
-  if (!rec.conf && !rec.tq) return '';
+  if (!rec.conf && !rec.tq && !rec.laps?.length) return lapReport(rec);
   const { g, luckPts, spent, timed, lateN } = analyze(rec);
   const used = Object.keys(rec.conf || {}).length;
   const real = Math.round((rec.score - luckPts) * 10) / 10;
@@ -558,7 +608,7 @@ function report(rec) {
         <p class="hint">풀이 시간은 처음 마킹한 순서로 추정한 값이에요.</p>`;
     }
   }
-  return h + `</div>`;
+  return h + lapReport(rec) + `</div>`;
 }
 
 // ───────── 성적 기록 ─────────

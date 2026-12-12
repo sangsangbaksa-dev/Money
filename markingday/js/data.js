@@ -34,6 +34,9 @@ export const SUNEUNG_DAY = [
   { key: 'tam2', start: '16:07', end: '16:37' },
 ];
 
+// 과목별 수능 시작 시각 (아날로그 시험장 시계용). 제2외국어/한문은 5교시
+export const START_AT = { ...Object.fromEntries(SUNEUNG_DAY.filter(s => s.key).map(s => [s.key, s.start])), lang2: '17:05' };
+
 export function naesinSpec(cfg) {
   const q = Math.min(40, Math.max(5, +cfg.q || 25));
   return { name: cfg.subject || '내신', q, min: +cfg.min || 50, max: 100, naesin: true,

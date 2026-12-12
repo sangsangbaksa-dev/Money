@@ -1,5 +1,5 @@
 // 오프라인 캐시. 파일을 바꾸면 VER를 올려야 새 버전이 받아진다.
-const VER = 'md-v3';
+const VER = 'md-v4';
 const FILES = ['./', 'index.html', 'app.html', 'landing.css', 'js/config.js', 'js/account.js', 'privacy.html', 'terms.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
