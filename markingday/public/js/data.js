@@ -1,0 +1,83 @@
+// 시험 구조 정의 (수능형 / 내신형). 모든 문구·디자인은 마킹데이 자체 제작.
+export const TAMGU = {
+  '사회탐구': ['생활과 윤리', '윤리와 사상', '한국지리', '세계지리', '동아시아사', '세계사', '경제', '정치와 법', '사회·문화'],
+  '과학탐구': ['물리학Ⅰ', '화학Ⅰ', '생명과학Ⅰ', '지구과학Ⅰ', '물리학Ⅱ', '화학Ⅱ', '생명과학Ⅱ', '지구과학Ⅱ'],
+};
+
+// q: 문항 수, short: 주관식(단답형) 문항 번호, max: 만점, min: 시험 시간(분)
+export const SUBJECTS = {
+  kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, choices: ['화법과 작문', '언어와 매체'], choiceFrom: 35,
+         defaultPts: n => (n % 9 === 0 || n % 9 === 5 ? 3 : 2) },
+  math: { name: '수학', period: 2, q: 30, min: 100, max: 100, choices: ['확률과 통계', '미적분', '기하'], choiceFrom: 23,
+          short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
+          defaultPts: n => (n <= 2 || n === 23 || n === 24 ? 2 : [3,4,5,6,7,8,16,17,18,19,25,26].includes(n) ? 3 : 4) },
+  eng: { name: '영어', period: 3, q: 45, min: 70, max: 100, note: '1~17번 듣기 (음원은 따로 재생)',
+         defaultPts: n => ([5, 9, 13, 21, 29, 32, 33, 34, 37, 39].includes(n) ? 3 : 2) },
+  hist: { name: '한국사', period: 4, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
+  tam1: { name: '탐구 제1선택', period: 4, q: 20, min: 30, max: 50, tamgu: true, defaultPts: n => (n % 2 ? 2 : 3) },
+  tam2: { name: '탐구 제2선택', period: 4, q: 20, min: 30, max: 50, tamgu: true, defaultPts: n => (n % 2 ? 2 : 3) },
+  lang2: { name: '제2외국어/한문', period: 5, q: 30, min: 40, max: 50, defaultPts: n => (n <= 10 ? 1 : 2) },
+};
+
+// 실제 수능 하루 시간표 (break = 쉬는 시간, 분)
+export const SUNEUNG_DAY = [
+  { key: 'kor', start: '08:40', end: '10:00' },
+  { brk: '쉬는 시간', min: 30 },
+  { key: 'math', start: '10:30', end: '12:10' },
+  { brk: '점심 시간', min: 60 },
+  { key: 'eng', start: '13:10', end: '14:20' },
+  { brk: '쉬는 시간', min: 30 },
+  { key: 'hist', start: '14:50', end: '15:20' },
+  { brk: '탐구 준비', min: 15 },
+  { key: 'tam1', start: '15:35', end: '16:05' },
+  { brk: '답안지 회수', min: 2 },
+  { key: 'tam2', start: '16:07', end: '16:37' },
+];
+
+export function naesinSpec(cfg) {
+  const q = Math.min(40, Math.max(5, Math.round(+cfg.q) || 25));
+  const min = Math.min(300, Math.max(5, Math.round(+cfg.min) || 50));
+  // 0.1점 단위로 나눠 합계가 꼭 100이 되게: 앞쪽 r문항만 0.1점 더 (예: 30문항 → 3.4점 10개 + 3.3점 20개)
+  const base = Math.floor(1000 / q), r = 1000 - base * q;
+  return { name: cfg.subject || '내신', q, min, max: 100, naesin: true,
+           defaultPts: n => (base + (n <= r ? 1 : 0)) / 10 };
+}
+
+// step: 전체 세기 1~5단계 (5 = 가장 큰 소리). 실제 볼륨은 stepGain(step)
+export const NOISE_PRESETS = {
+  quiet: { name: '약하게', step: 3, hum: .25, paper: .15, pencil: .2, cough: .05, chair: .05, steps: .1, clock: .3 },
+  normal: { name: '보통', step: 4, hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
+  loud: { name: '모래주머니', step: 5, hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
+};
+export const stepGain = s => .16 * Math.min(5, Math.max(1, Math.round(+s) || 4));
+export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
+
+// 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.
+// 단답형 번호와 문항별 배점 위치, 교시 시각은 공식 발표 전이라 추정이에요.
+export const SUBJECTS28 = {
+  kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, defaultPts: SUBJECTS.kor.defaultPts },
+  math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
+          defaultPts: n => (n <= 3 ? 2 : [4,5,6,7,8,9,16,17,18,19,23,24,25,26].includes(n) ? 3 : 4) },
+  eng: SUBJECTS.eng,
+  hist: SUBJECTS.hist,
+  tam1: { name: '통합사회', period: 4, q: 25, min: 40, max: 50, defaultPts: n => (n % 5 === 1 ? 1.5 : n % 5 === 0 ? 2.5 : 2) },
+  tam2: { name: '통합과학', period: 4, q: 25, min: 40, max: 50, defaultPts: n => (n % 5 === 1 ? 1.5 : n % 5 === 0 ? 2.5 : 2) },
+  lang2: { name: '제2외국어/한문', period: 5, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
+};
+export const SUNEUNG_DAY28 = [
+  { key: 'kor', start: '08:40', end: '10:00' },
+  { brk: '쉬는 시간', min: 30 },
+  { key: 'math', start: '10:30', end: '12:10' },
+  { brk: '점심 시간', min: 60 },
+  { key: 'eng', start: '13:10', end: '14:20' },
+  { brk: '쉬는 시간', min: 30 },
+  { key: 'hist', start: '14:50', end: '15:20' },
+  { brk: '탐구 준비', min: 15 },
+  { key: 'tam1', start: '15:35', end: '16:15' },
+  { brk: '답안지 회수·배부', min: 15 },
+  { key: 'tam2', start: '16:30', end: '17:10' },
+];
+export const SYSTEMS = {
+  y28: { label: '2028 수능부터 · 2022 개정 통합형', short: '2028~', SUBJECTS: SUBJECTS28, DAY: SUNEUNG_DAY28 },
+  y27: { label: '2027 수능까지 · 2015 개정 선택과목', short: '~2027', SUBJECTS, DAY: SUNEUNG_DAY },
+};
