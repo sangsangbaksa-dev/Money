@@ -210,3 +210,11 @@
 }
 @media (prefers-reduced-motion:reduce){.hc,.secbar i,.nextcard,.nextcard .link svg{transition:none;transform:none}}
 @media print{.rcwrap{border:0}}
+
+/* 홈 히어로: 인사 · 큰 D-day · 하나의 주 행동 */
+.dday .greet{margin:0 0 4px;font-size:15px;font-weight:700;color:#fff;letter-spacing:-.01em;opacity:.95}
+.hero b{font-size:clamp(22px,5.6vw,28px);letter-spacing:-.03em}
+.hero .go{transition:transform .25s var(--ease)}
+@media (hover:hover){.hero:hover .go{transform:translate(4px,-50%)}}
+@media (min-width:720px){.hello{grid-template-columns:1.1fr 1fr}.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}.quick:not(.fcentry){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.hero .go,.hero:hover .go{transition:none;transform:translateY(-50%)}}

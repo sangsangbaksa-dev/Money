@@ -11,7 +11,7 @@ let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, sea
 let timers = new Set(), levels = {}, running = false;
 let bufs = {}, beds = [], tickTimer = null;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
-export const DEFAULT_MASTER = .83;  // 5단계 = data.js NOISE_MASTER (녹음 음량 정리 뒤 옛 사이트와 같은 크기가 되게 .8→.83)
+export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -189,16 +189,18 @@ function loopSrc(b, pan, gain, kind) {
   src.start(ctx.currentTime, rnd(0, dur / 2));
   return { src, g, nodes, kind };
 }
+// 바탕음은 아주 낮게(공조 .9→.45 ≈ -6dB, 시계 .35→.25 ≈ -3dB): 실제 고사실은 거의 조용하고 소리가 가끔 들려요.
+const BED = { hum: .45, clock: .25 };
 function startBeds() {
   stopBeds();
   const h = lvl(levels.hum), ck = lvl(levels.clock);
   if (bufs.room1 || bufs.room2) {
-    if (bufs.room1) beds.push(loopSrc(bufs.room1, -.55, h * .9, 'hum'));
-    if (bufs.room2) beds.push(loopSrc(bufs.room2, .55, h * .9, 'hum'));
-  } else beds.push(loopSrc(synthHum(), 0, h * .9, 'hum'));
-  if (bufs.clock1) beds.push(loopSrc(bufs.clock1, .35, ck * .35, 'clock'));
+    if (bufs.room1) beds.push(loopSrc(bufs.room1, -.55, h * BED.hum, 'hum'));
+    if (bufs.room2) beds.push(loopSrc(bufs.room2, .55, h * BED.hum, 'hum'));
+  } else beds.push(loopSrc(synthHum(), 0, h * BED.hum, 'hum'));
+  if (bufs.clock1) beds.push(loopSrc(bufs.clock1, .35, ck * BED.clock, 'clock'));
   else {
-    const tick = () => { if (!running) return; if (levels.clock > 0) play(synthTick(), { seat: { pan: .35, dist: 3 }, gain: lvl(levels.clock) * .35 }); tickTimer = later(tick, 1000); };
+    const tick = () => { if (!running) return; if (levels.clock > 0) play(synthTick(), { seat: { pan: .35, dist: 3 }, gain: lvl(levels.clock) * BED.clock }); tickTimer = later(tick, 1000); };
     tickTimer = later(tick, 1000);
   }
 }
@@ -209,7 +211,8 @@ function stopBeds() {
 }
 
 // ───────── 스케줄 ─────────
-const RATE = { paper: [5, 16], cough: [50, 140], chair: [18, 60], steps: [40, 100] };
+// 등장 간격(초). 이슈 #8 피드백으로 약 2배 넓힘: 시험지 넘김 10~30초, 기침 2~5분, 의자 45~120초, 감독관 발소리 1.5~3.5분.
+const RATE = { paper: [10, 30], cough: [120, 300], chair: [45, 120], steps: [90, 210] };
 function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
@@ -223,7 +226,7 @@ function writer() {
   const loop = () => {
     if (!running) return;
     if (levels.pencil > 0) { try { pencil(lvl(levels.pencil) * rnd(.6, 1), seat); } catch {} }
-    later(loop, rnd(3, 9) * 1000 * (Math.random() < .25 ? 2.5 : 1));
+    later(loop, rnd(6, 16) * 1000 * (Math.random() < .25 ? 2.5 : 1));   // 필기 간격 3~9초 → 6~16초
   };
   later(loop, rnd(0, 4000));
 }
@@ -234,13 +237,13 @@ export function startNoise(lv) {
   for (const k of NAMES) if (lv && k in lv) levels[k] = lvl(lv[k]);
   running = true;
   Object.keys(RATE).forEach(schedule);
-  for (let i = 0; i < Math.round(2 + (levels.pencil || 0) * 4); i++) writer();
+  for (let i = 0; i < Math.round(1 + (levels.pencil || 0) * 3); i++) writer();   // 동시에 쓰는 사람 2~6명 → 1~4명
   load().then(() => { if (running && levels === me) { try { startBeds(); } catch {} } }).catch(() => {});
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;
   levels[name] = v = lvl(v);
-  beds.forEach(n => { if (n.kind === name) n.g.gain.value = v * (name === 'hum' ? .9 : .35); });
+  beds.forEach(n => { if (n.kind === name) n.g.gain.value = v * BED[name]; });
 }
 export function setMaster(v) { if (!ac() || !Number.isFinite(+v)) return; master.gain.value = Math.max(0, Math.min(1.5, +v)); }
 export function stopNoise() {
