@@ -158,3 +158,55 @@
 .rcard.empty{min-height:140px}
 .rctr .spark{vertical-align:middle}
 @media (max-width:400px){.heat{gap:3px}}
+
+/* ───────── 다듬기: 같은 반경 · 맞춘 기준선 · 흐린 라벨 ───────── */
+.rchead{align-items:baseline;font-weight:700;letter-spacing:-.02em}
+.rchead span{font-weight:500;color:var(--ink3);font-variant-numeric:tabular-nums}
+.rcwrap{border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
+.rctbl th,.rctbl td{vertical-align:middle;border-bottom-color:color-mix(in srgb,var(--line) 75%,transparent)}
+.rctbl thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);font-weight:600;background:var(--card)}
+.rctbl tbody tr:last-child>*{border-bottom:0}
+.rctbl tfoot th:first-child,.rctbl tfoot td:last-child{border-radius:0}
+.rctbl tfoot th,.rctbl tfoot td{background:color-mix(in srgb,var(--soft) 80%,var(--card))}
+.rcd{font-size:13px}
+.spark{vertical-align:-2px}
+.spark polyline{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.rctr small{color:var(--ink3);font-variant-numeric:tabular-nums}
+
+/* 오답 지도 */
+.heat{gap:4px}
+.hc{border-radius:6px;font-size:11.5px;color:var(--ink3);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 60%,transparent);transition:transform .15s var(--ease,ease)}
+.hc.l1,.hc.l2,.hc.l3,.hc.l4,.hc.l5{box-shadow:none}
+.hc.l1{color:var(--ink2)}
+@media (hover:hover){.hc:hover{transform:scale(1.08)}}
+.heatleg{gap:3px;color:var(--ink3)}
+.heatleg i{width:14px;height:14px;border-radius:4px}
+.heattop li{align-items:baseline;border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.heattop li:last-child{border-bottom:0}
+.secbar i{border-radius:4px 4px 2px 2px;transition:height .4s var(--ease,ease)}
+.secbar b{font-weight:700}
+
+/* 오답 유형 막대 · 팁 */
+.tagst .goalrow{align-items:center}
+.tagst .goalrow>span{color:var(--ink2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tagst .goalrow b{font-variant-numeric:tabular-nums;text-align:right}
+.tagtips li{border-radius:var(--r2);background:color-mix(in srgb,var(--soft) 75%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 50%,transparent);padding:10px 12px}
+.tagtips li span{font-size:13px}
+
+/* 다음 시험 카드 */
+.nextcard{border-radius:var(--r);transition:transform .12s var(--ease,ease),border-color .15s,box-shadow .2s}
+@media (hover:hover){.nextcard:hover{box-shadow:var(--sh)}}
+.nextcard .link{font-weight:600}
+.nextcard .link svg{transition:transform .15s var(--ease,ease)}
+@media (hover:hover){.nextcard:hover .link svg{transform:translateX(2px)}}
+.exdd{font-size:13px;letter-spacing:-.01em;padding:4px 0}
+.exi{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+
+/* 다크 모드: 라벨은 한 단계 밝게, 칸 테두리는 더 옅게 */
+@media (prefers-color-scheme:dark){
+  .rcwrap{border-color:var(--line)}
+  .hc{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 80%,transparent)}
+  .tagtips li{background:var(--soft)}
+}
+@media (prefers-reduced-motion:reduce){.hc,.secbar i,.nextcard,.nextcard .link svg{transition:none;transform:none}}
+@media print{.rcwrap{border:0}}

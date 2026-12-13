@@ -5,7 +5,7 @@
 // · 페이지 이동: 새 버전 먼저, 안 되면 저장본. 앱 화면(./, index.html)일 때만 저장본을 바꿔요.
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v15', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
+const V = 'markingday-v16', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
 const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'sounds/chair1.mp3', 'sounds/click1.mp3', 'sounds/click2.mp3', 'sounds/clock1.mp3', 'sounds/cough1.mp3', 'sounds/cough2.mp3', 'sounds/cough3.mp3', 'sounds/knock1.mp3', 'sounds/knock2.mp3', 'sounds/page1.mp3', 'sounds/page2.mp3', 'sounds/page3.mp3', 'sounds/page4.mp3', 'sounds/pencil1.mp3', 'sounds/pencil2.mp3', 'sounds/pencil3.mp3', 'sounds/pencil4.mp3', 'sounds/pencil5.mp3', 'sounds/room1.mp3', 'sounds/room2.mp3', 'sounds/sniff1.mp3', 'sounds/step1.mp3', 'sounds/step2.mp3', 'sounds/step3.mp3', 'sounds/step4.mp3', 'sounds/step5.mp3', 'sounds/step6.mp3', 'sounds/step7.mp3', 'sounds/step8.mp3'];
 const abs = f => new URL(f, location).href;

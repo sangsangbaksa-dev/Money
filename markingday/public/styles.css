@@ -597,3 +597,96 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
   .dday strong{font-size:56px}
   .tile{min-height:96px}.tile b{font-size:28px}
 }
+
+/* ───────── 디자인 다듬기 레이어: 토큰·타이포·표면·움직임 ───────── */
+:root{
+  --bg:#f3f4f8;--card:#fff;--raised:#fbfbfd;--line:#e3e6ee;--line2:#eceef4;--soft:#eef0f5;
+  --ink:#0f1626;--ink2:#566075;
+  --acc:#ff6a3d;--accsoft:#fff1eb;--accring:color-mix(in srgb,var(--acc) 38%,transparent);
+  --ease:cubic-bezier(.2,.8,.2,1);--ease-out:cubic-bezier(.16,1,.3,1);
+  --sh:0 0 0 1px rgba(15,22,38,.02),0 1px 2px rgba(15,22,38,.04),0 6px 20px -6px rgba(15,22,38,.08);
+  --sh2:0 1px 2px rgba(15,22,38,.05),0 12px 32px -10px rgba(15,22,38,.16);
+  --hl:inset 0 1px 0 rgba(255,255,255,.7);
+  --fs-display:clamp(36px,4.2vw + 18px,60px);--fs-h1:clamp(24px,1.2vw + 19px,32px);--fs-h2:clamp(19px,.6vw + 16px,22px);
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0a0d15;--card:#121827;--raised:#182033;--line:#232c41;--line2:#1c2436;--soft:#1a2234;
+  --ink:#eef1f8;--ink2:#a3abbe;--ink3:#8790a5;
+  --accsoft:color-mix(in srgb,var(--acc) 14%,var(--card));
+  --sh:0 0 0 1px rgba(255,255,255,.02),0 1px 2px rgba(0,0,0,.4),0 10px 28px -10px rgba(0,0,0,.55);
+  --sh2:0 1px 2px rgba(0,0,0,.5),0 18px 44px -12px rgba(0,0,0,.7);
+  --hl:inset 0 1px 0 rgba(255,255,255,.045);
+}}
+
+/* 타이포 */
+body{line-height:1.55;font-feature-settings:"ss06" 1;text-rendering:optimizeLegibility;background:var(--bg)}
+@media (prefers-color-scheme:dark){body{background:radial-gradient(1200px 600px at 70% -10%,color-mix(in srgb,var(--acc) 6%,transparent),transparent 60%),var(--bg);background-attachment:fixed}}
+h1,h2,h3,h4{line-height:1.28;letter-spacing:-.022em}
+.ptitle h1{font-size:var(--fs-h1);letter-spacing:-.03em;line-height:1.2}
+.ptitle p,.muted{line-height:1.6}
+.head h1{letter-spacing:-.02em}
+.dday strong,.scorebig strong{font-size:var(--fs-display);letter-spacing:-.04em;line-height:1.02}
+.hero b{font-size:var(--fs-h2);letter-spacing:-.025em}
+.tile b,.goalrow b,.rec summary strong,.scorebig strong,.dday strong,.n,.clock strong,.ring strong,.breakv strong,.pill,.due{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.tile span,.form label,.kh{letter-spacing:-.005em}
+
+/* 표면: 배경 → 카드 → 띄운 면 */
+.card,.tile,.qa{background:var(--card);border:1px solid var(--line2);box-shadow:var(--sh),var(--hl)}
+.card{border-radius:var(--r);padding:20px}
+.seg{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg button.on{background:var(--raised);box-shadow:var(--sh2),var(--hl)}
+@media (prefers-color-scheme:dark){.seg button.on{background:var(--raised)}.chipb{background:var(--raised)}}
+.dlgbox{background:var(--raised);border:1px solid var(--line2);box-shadow:var(--sh2),var(--hl)}
+.dlg{background:rgba(8,11,20,.46);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+input,select,textarea{background:var(--raised);border-color:var(--line)}
+.omr input,.namebox input,.hwbox input{background:#fff}
+.wrong,.pace{box-shadow:inset 0 0 0 1px var(--line2)}
+.qa .ic{background:var(--accsoft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 16%,transparent)}
+.dday{box-shadow:0 18px 40px -18px rgba(22,33,62,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+.hero{box-shadow:0 18px 36px -16px rgba(209,69,22,.7),inset 0 1px 0 rgba(255,255,255,.18)}
+
+/* 움직임 */
+@media (hover:hover){
+  button.tile:hover,.qa:hover,.chipb:hover{border-color:color-mix(in srgb,var(--acc) 30%,var(--line))}
+  button.tile:hover,.qa:hover{transform:translateY(-1px);box-shadow:var(--sh2),var(--hl)}
+  .hero:hover{transform:translateY(-1px)}
+  .btn:not(:disabled):hover{filter:brightness(1.04)}
+}
+.btn,.chipb,.iconbtn,.tile,.qa,.hero,.seg button,#tabs a{transition:transform .14s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease),box-shadow .2s var(--ease),color .16s var(--ease),filter .16s var(--ease)}
+.btn:not(:disabled):active,.iconbtn:active{transform:scale(.965)}
+.chipb:not(:disabled):active,button.tile:active,.qa:active{transform:scale(.975)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn:focus-visible,.chipb:focus-visible,.iconbtn:focus-visible,.tile:focus-visible,.qa:focus-visible,.seg button:focus-visible,#tabs a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accring)}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 16%,transparent)}
+@keyframes viewin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body:not([data-view=exam]) #app>*{animation:viewin .2s var(--ease-out) both}
+body:not([data-view=exam]) #app>:nth-child(2){animation-delay:20ms}
+body:not([data-view=exam]) #app>:nth-child(3){animation-delay:40ms}
+body:not([data-view=exam]) #app>:nth-child(4){animation-delay:60ms}
+body:not([data-view=exam]) #app>:nth-child(n+5){animation-delay:80ms}
+.dlgbox{animation:dlgin .18s var(--ease-out)}
+@keyframes dlgin{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.toast{animation:toastin .2s var(--ease-out)}
+.meter i,.prog i{transition:width .4s var(--ease-out)}
+@media (prefers-reduced-motion:reduce){body:not([data-view=exam]) #app>*,.dlgbox{animation:none!important}button.tile:hover,.qa:hover,.hero:hover{transform:none}}
+
+/* 탭 막대·사이드바: 유리 질감 (지원 안 하면 불투명 면) */
+#tabs{background:var(--card);box-shadow:0 -1px 0 var(--line2),0 -8px 24px -12px rgba(15,22,38,.12)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #tabs{background:color-mix(in srgb,var(--card) 74%,transparent);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px)}
+}
+#tabs{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+#tabs a{border-radius:var(--r2);position:relative}
+#tabs a.on{background:var(--accsoft)}
+#app{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+@media (min-width:1000px){
+  #tabs{border-right:1px solid var(--line2);box-shadow:1px 0 0 rgba(255,255,255,.02),8px 0 32px -20px rgba(15,22,38,.18);padding:28px 14px}
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#tabs{background:color-mix(in srgb,var(--card) 70%,transparent)}}
+  #tabs .brand{letter-spacing:-.03em;font-weight:800}
+  #tabs a{font-weight:600}
+  #tabs a.on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 18%,transparent)}
+  #tabs a.on::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)}
+  #app{max-width:1040px;padding:40px 48px 72px}
+  .card{padding:24px}
+}

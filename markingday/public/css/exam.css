@@ -145,3 +145,74 @@
 .keysheet dt, .keysheet dd { margin: 0; }
 .keysheet kbd { display: inline-block; min-width: 1.8em; padding: 2px 7px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: 600 13px/1.4 ui-monospace, monospace; text-align: center; white-space: nowrap; opacity: .85; }
 @media (hover: none) and (pointer: coarse) { .examctl .keysbtn { display: none; } }
+
+/* ───────── 다듬기: 아이콘 · 시험 상단 · OMR · 결과 ───────── */
+.ic{stroke-width:1.75}
+
+/* 시험 상단: 차분한 남색 띠, 큰 고정폭 숫자, 묶인 버튼 */
+.examtop{background:linear-gradient(180deg,var(--navy2),var(--navy));box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 24px -18px rgba(0,0,0,.6)}
+.et-sub small{letter-spacing:.02em;font-weight:600}
+.et-sub b{font-weight:700;letter-spacing:-.02em}
+.clock span{font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.62)}
+.clock strong{font-family:var(--font);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1,"lnum" 1;transition:color .3s}
+.clock small{color:rgba(255,255,255,.58);font-variant-numeric:tabular-nums}
+.examctl{align-items:center;gap:2px;padding:3px;border-radius:14px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.examctl .btn.darkbtn,.examctl .iconbtn.dark{border-radius:11px;background:transparent;box-shadow:none;transition:background .15s}
+@media (hover:hover){.examctl .btn.darkbtn:hover,.examctl .iconbtn.dark:hover{background:rgba(255,255,255,.1)}}
+.examctl #stop{background:rgba(255,255,255,.12)}
+.prog{height:3px;background:rgba(255,255,255,.1)}
+.prog i{background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:inherit;transition:width .6s var(--ease,ease)}
+.banner{border-radius:var(--r2);font-size:16px;letter-spacing:-.01em;box-shadow:0 8px 20px -14px rgba(0,0,0,.5)}
+
+/* OMR: 인쇄된 답안지처럼 또렷하게 */
+.omr{border-width:1.5px;border-radius:8px;box-shadow:0 1px 0 rgba(0,0,0,.02),0 12px 28px -22px rgba(18,26,46,.35)}
+.omrtitle{letter-spacing:.08em;border-bottom-width:1.5px}
+.col{border-width:1px;border-radius:2px;overflow:hidden}
+.colh{letter-spacing:.08em;padding:3px 0}
+.r{border-bottom-color:color-mix(in srgb,var(--omrline) 55%,#fff);transition:background-color .18s var(--ease,ease)}
+.r.five{border-bottom-width:1.5px}
+.r.cur{background:color-mix(in srgb,#ffd65a 30%,#fff);box-shadow:inset 3px 0 0 var(--omr)}
+.r:has(.fl.on){background:color-mix(in srgb,var(--acc) 8%,#fff)}
+.r.cur:has(.fl.on){background:color-mix(in srgb,#ffd65a 26%,color-mix(in srgb,var(--acc) 8%,#fff))}
+.r:has(.fl.on) .n{color:var(--acctx)}
+.n{letter-spacing:-.02em}
+.b{border-width:1.25px;font-weight:600;font-variant-numeric:tabular-nums;transition:background-color .12s var(--ease,ease),border-color .12s,color .12s,transform .12s var(--ease,ease),box-shadow .12s}
+@media (hover:hover){.b:not(.on):hover{background:color-mix(in srgb,var(--omr) 9%,#fff)}}
+.b:active{transform:scale(.9)}
+.b.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 0 .5px var(--mark);animation:mark .16s var(--ease,ease)}
+@keyframes mark{from{transform:scale(.78);opacity:.4}}
+.b.s.on{animation:none}
+.fl{transition:color .15s,transform .18s var(--ease,ease)}
+.fl.on{transform:scale(1.18)}
+.sq{border-radius:2px}
+.omrfoot{letter-spacing:.04em;opacity:.85}
+
+/* 결과: 절제된 축하 */
+.result{position:relative;overflow:hidden;gap:12px}
+.result::before{content:"";position:absolute;left:50%;top:-120px;width:420px;height:260px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 16%,transparent),transparent);pointer-events:none}
+.result>*{position:relative}
+.result>.muted:first-child{margin:2px 0 0;font-size:13px;font-weight:600;letter-spacing:.01em}
+.scorebig{display:flex;align-items:baseline;justify-content:center;gap:2px;line-height:1;padding:6px 0 2px;animation:rise .5s var(--ease,ease) both}
+.scorebig strong{font-size:76px;line-height:.95;letter-spacing:-.05em;font-feature-settings:"tnum" 1;background:linear-gradient(180deg,var(--ink) 30%,color-mix(in srgb,var(--ink) 70%,var(--acc)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.scorebig span{font-size:17px;font-weight:600;color:var(--ink3)}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.result .pills{gap:6px;animation:rise .5s .08s var(--ease,ease) both}
+.result .pill{font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 14%,transparent)}
+.perfect{letter-spacing:-.02em;animation:rise .5s .12s var(--ease,ease) both}
+.result .wrong{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-variant-numeric:tabular-nums;gap:2px}
+.result .wrong span{padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.result .wrong span:last-child{border-bottom:0}
+.rfold{transition:border-color .15s,box-shadow .2s}
+.rfold[open]{border-color:var(--line);box-shadow:var(--sh)}
+.rfold>summary b{font-weight:700;color:var(--ink)}
+.rfold>summary::after{content:"";width:8px;height:8px;align-self:center;border:solid var(--ink3);border-width:0 1.75px 1.75px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s var(--ease,ease)}
+.rfold[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+@media (hover:hover){.rfold:not([open]):hover{border-color:var(--line)}}
+.whyres{border-color:color-mix(in srgb,var(--line) 70%,transparent);border-radius:var(--r2)}
+.xbox{border-radius:var(--r2)}
+
+@media (prefers-reduced-motion:reduce){
+  .b,.b:active,.fl,.fl.on,.r,.prog i{transition:none;transform:none}
+  .b.on,.scorebig,.result .pills,.perfect{animation:none}
+}
+@media print{.result::before{display:none}.scorebig strong{background:none;color:#000}}
