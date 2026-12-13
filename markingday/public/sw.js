@@ -34,10 +34,12 @@ async function same(a, b) {
 let updating = null;
 function refreshAll() {
   if (!updating) updating = Promise.all(FILES.map(f => fetch(fresh(f))))
-    .then(rs => (rs.every(good) ? caches.open(CORE).then(c => Promise.all(rs.map((r, i) => c.put(abs(FILES[i]), r)))) : 0))
+    .then(rs => (rs.every(good) ? caches.open(CORE).then(c => Promise.all(rs.map((r, i) => c.put(abs(FILES[i]), r)))).then(notify) : 0))
     .catch(() => {}).finally(() => { updating = null; });
   return updating;
 }
+// 새 버전을 다 받으면 열린 화면에 알려서 바로 새로고침하게 해요(시험 중이면 시험이 끝난 뒤).
+const notify = () => self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => c.postMessage({ type: 'md-updated' }))).catch(() => {});
 // 리다이렉트를 거친 저장본은 페이지 이동 응답으로 쓰면 브라우저가 거부해서 새 응답으로 감싸요.
 const plain = r => (r && r.redirected && typeof Response === 'function' ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 
