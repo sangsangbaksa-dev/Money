@@ -10,7 +10,7 @@ const V = 'markingday-v20', CORE = V + '-core', RUN = V + '-run', FONT = 'markin
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
-const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'js/broadcast.js', 'js/paper.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 // 있으면 같이 저장할 아이콘(#7에서 추가). 아직 없는 파일이어도 설치가 실패하지 않게 하나씩 받고 실패는 무시해요.
 const OPTIONAL = ['icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.ico'];
 const abs = f => new URL(f, location).href;
