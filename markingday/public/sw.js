@@ -4,8 +4,11 @@
 //   (app.js만 새것이고 data.js는 옛것인 식으로 섞이면 화면이 통째로 멈출 수 있어서).
 // · 페이지 이동: 새 버전 먼저, 안 되면 저장본. 앱 화면(./, index.html)일 때만 저장본을 바꿔요.
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
+// · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
+//   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v17', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
+const V = 'markingday-v19', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
+const PDFJS_PRE = ['pdf.min.mjs', 'pdf.worker.min.mjs', 'cmaps/UniKS-UCS2-H.bcmap', 'cmaps/UniKS-UTF16-H.bcmap', 'cmaps/KSCms-UHC-H.bcmap', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'cmaps/Adobe-Korea1-2.bcmap'].map(f => 'vendor/pdfjs/' + f);
 const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'js/broadcast.js', 'js/paper.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'sounds/chair1.mp3', 'sounds/click1.mp3', 'sounds/click2.mp3', 'sounds/clock1.mp3', 'sounds/cough1.mp3', 'sounds/cough2.mp3', 'sounds/cough3.mp3', 'sounds/knock1.mp3', 'sounds/knock2.mp3', 'sounds/page1.mp3', 'sounds/page2.mp3', 'sounds/page3.mp3', 'sounds/page4.mp3', 'sounds/pencil1.mp3', 'sounds/pencil2.mp3', 'sounds/pencil3.mp3', 'sounds/pencil4.mp3', 'sounds/pencil5.mp3', 'sounds/room1.mp3', 'sounds/room2.mp3', 'sounds/sniff1.mp3', 'sounds/step1.mp3', 'sounds/step2.mp3', 'sounds/step3.mp3', 'sounds/step4.mp3', 'sounds/step5.mp3', 'sounds/step6.mp3', 'sounds/step7.mp3', 'sounds/step8.mp3'];
 const abs = f => new URL(f, location).href;
@@ -38,8 +41,9 @@ const notify = () => self.clients.matchAll({ type: 'window' }).then(cs => cs.for
 // 리다이렉트를 거친 저장본은 페이지 이동 응답으로 쓰면 브라우저가 거부해서 새 응답으로 감싸요.
 const plain = r => (r && r.redirected && typeof Response === 'function' ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 
-self.addEventListener('install', e => e.waitUntil(caches.open(CORE).then(c => c.addAll(FILES.map(fresh))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+const prePdf = () => caches.open(PDFJS).then(c => Promise.all(PDFJS_PRE.map(f => c.match(abs(f)).then(hit => hit || fetch(abs(f)).then(r => good(r) && c.put(abs(f), r)))))).catch(() => {});
+self.addEventListener('install', e => e.waitUntil(Promise.all([caches.open(CORE).then(c => c.addAll(FILES.map(fresh))), prePdf()]).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT, PDFJS].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
@@ -52,6 +56,10 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  if (u.pathname.includes('/vendor/pdfjs/')) {
+    e.respondWith(caches.match(req, { cacheName: PDFJS }).then(hit => hit || fetch(req).then(res => { if (good(res)) e.waitUntil(save(PDFJS, req, res)); return res; })));
+    return;
+  }
   // 페이지 이동: 새 버전 먼저. pdf 같은 다른 문서로 이동해도 index.html 저장본을 덮어쓰지 않아요.
   if (req.mode === 'navigate') {
     const shell = u.pathname === ROOT || u.href.split(/[?#]/)[0] === SHELL;
