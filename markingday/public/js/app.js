@@ -5,6 +5,7 @@ const nzStart = lv => { startNoise(lv); setMaster(stepGain(lv.step)); };
 import { renderCutEditor, gradeOf, renderReportCard, renderTagPicker, renderTagStats, renderHeatmap, renderExamCalendar, renderNextExam, exportStats, importStats, cleanTags } from './stats.js';
 import * as acct from './account.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
+import { scriptFor, offsetOf, speak, hush, CHIME_MS } from './broadcast.js';
 
 // ───────── 기본 도구 ─────────
 const $ = (s, el = document) => el.querySelector(s);
@@ -248,7 +249,7 @@ function goals() {
 // ───────── 시험 설정 ─────────
 function setup() {
   const mode = store.get('lastMode', 'suneung');
-  let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', nq: 25, nmin: 50, nsub: '수학' });
+  let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' });
   setSys(cfg.sys);
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
@@ -275,6 +276,7 @@ function setup() {
     <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">켜기 · 감독관 확인, 옆자리 소음</option></select></label></div>
+    <label>안내방송 음성 <select name="voice"><option value="on">켜기 · 예비령·준비령·종료 안내를 읽어 줘요</option><option value="off">끄기 · 화면 글로만</option></select></label>
     ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>
@@ -416,7 +418,7 @@ function exam() {
   if (tr) $('#tstart').onclick = () => { startTransfer(); toast('시험지 답을 보면서 OMR에 직접 마킹하세요'); };
   // 소리: 듣기 평가 중과 실제 시간표 대기(본령 5분 전까지)에는 꺼 둬요
   const listening = () => eng && Date.now() >= sess.t0 && Date.now() - sess.t0 < LISTEN * 1000;
-  const quiet = () => listening() || (!!sess.at && Date.now() < sess.t0 - 300000);
+  const quiet = () => listening() || !!run?.speaking || (!!sess.at && Date.now() < sess.t0 - 300000);
   let nzOn = false;
   const syncNoise = () => {
     const want = !!run?.noise && !run.muted && !quiet();
@@ -426,7 +428,7 @@ function exam() {
   syncNoise();
   $('#keys').onclick = showKeys;
   $('#mute').onclick = () => { if (!run.noise) return toast('시험 설정에서 소리를 고르면 켤 수 있어요'); run.muted = !run.muted; syncNoise(); if (!run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 나요'); };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === run?.queue[run.i]) { run = null; stopNoise(); go('home'); } };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === run?.queue[run.i]) { run = null; hush(); stopNoise(); go('home'); } };
   let busy = false;
   $('#submit').onclick = async () => {
     if (busy) return; busy = true;
@@ -445,7 +447,17 @@ function exam() {
   };
   keepAwake(true);
   const said = { start: (!prep && !sess.at) || (!fresh && Date.now() >= sess.t0), pre: Date.now() >= sess.t0 - 300000 };
-  const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; bell(k); setTimeout(() => (b.hidden = true), 6000); };
+  const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; if (k) bell(k); setTimeout(() => (b.hidden = true), 6000); };
+  // 안내방송 (js/broadcast.js): 차임 → 화면 글 → 음성. 음성 중에는 시험장 소리를 잠깐 꺼요
+  const voice = run.cfg.voice !== 'off', script = scriptFor(run.mode === 'suneung' ? sess.key : 'naesin');
+  const ent = id => script.find(x => x.id === id);
+  const say = (x, shown) => {
+    banner(shown ?? x.text, x.bell);
+    if (voice) speak(x.text, { delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (run) { run.speaking = true; syncNoise(); } }, onend: () => { if (run) { run.speaking = false; syncNoise(); } } });
+  };
+  const el0 = (Date.now() - sess.t0) / 1000;
+  sess.bc ??= {}; // 이미 지난 방송은 건너뛰어요 (다시 들어와도 반복 안 함)
+  for (const x of script) if (x.id !== 'start' && offsetOf(x, total) < Math.min(0, total) && offsetOf(x, total) < el0 - 1) sess.bc[x.id] = 1;
   const txAt = total > 900 ? 600 : total / 4; // 옮겨 적기가 저절로 열리는 남은 시간
   if (tick) clearInterval(tick);
   const step = () => {
@@ -455,11 +467,11 @@ function exam() {
     if (analog) { setHands(daySec(el)); $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`; }
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
-      if (sess.at && el >= -300 && !said.pre) { said.pre = 1; banner('예비령 · 5분 뒤 시험이 시작돼요', 'ready'); }
+      for (const x of script) { const o = offsetOf(x, total); if (o < 0 && !sess.bc[x.id] && el >= o) { sess.bc[x.id] = 1; if (el - o < 5) say(x); } }
       $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
     }
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
-    if (!said.start) { said.start = 1; banner('시험을 시작하세요', 'start'); }
+    if (!said.start) { said.start = 1; say(ent('start') || { text: '시험을 시작하세요', bell: 'start' }); }
     const left = total - el;
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
@@ -474,16 +486,17 @@ function exam() {
       c.ok = reached(sess) >= c.q;
       c.ok ? toast(`구간 목표 통과 · ${c.q}번까지 ${c.min}분`) : banner(`목표보다 늦어요: ${c.q}번까지 ${c.min}분`, 'warn');
     }
-    if (tr && !sess.tx && left <= txAt) { said.w10 = 1; startTransfer(); banner(`종료 ${Math.round(txAt / 60)}분 전입니다 · 지금 OMR에 옮겨 적으세요`, 'warn'); }
-    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner(digital ? '종료 10분 전입니다' : '종료 10분 전입니다 · 지금 답안지에 마킹을 시작하세요', 'warn'); }
-    if (left <= 300 && !said.w5) { said.w5 = 1; banner('종료 5분 전입니다', 'warn'); }
+    const w10 = ent('w10'), w5 = ent('w5');
+    if (tr && !sess.tx && left <= txAt) { said.w10 = 1; startTransfer(); const t = `종료 ${Math.round(txAt / 60)}분 전입니다 · 지금 OMR에 옮겨 적으세요`; total > 900 && w10 ? say(w10, t) : say({ text: t, bell: 'warn' }); }
+    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; say(w10, digital ? w10.text : `${w10.text} · 지금 답안지에 마킹을 시작하세요`); }
+    if (left <= 300 && !said.w5) { said.w5 = 1; say(w5); }
     if (reserve) { // 검토 시간을 남기려면 지금쯤 몇 번까지 풀었어야 하는지
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
       p.hidden = false; p.textContent = goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`;
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
     }
     if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
-    if (left <= 0) { bell('end'); finishSession(); }
+    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end }); finishSession(); }
   };
   tick = setInterval(step, 250); step();
 }
