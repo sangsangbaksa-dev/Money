@@ -356,7 +356,7 @@ function stripHTML(sess) {
 function bindStrip(el, sess) {
   const set = (q, v) => {
     sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
-    if (sess.t0) (sess.tm || (sess.tm = {}))[q] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000));
+    if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= t; }
     const h = $(`#h${q}`); if (h) h.innerHTML = circ(v ?? '');
   };
   el.onclick = e => {
@@ -641,7 +641,7 @@ export function renderOMR(el, sess, mode) {
     else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
     $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
-    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0) (sess.tm || (sess.tm = {}))[q.split('_')[0]] = Math.max(0, Math.round((Date.now() - sess.t0) / 1000));
+    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= t; }
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
@@ -660,15 +660,34 @@ function checkSheet(sess) {
     if (sess.spec.choices && (sess.marks.choice || []).length !== 1) w.push('선택과목을 마킹하지 않았어요');
     if (!(sess.hw || '').trim()) w.push('필적확인란을 적지 않았어요');
   }
-  let empty = 0, dup = 0, gap = 0;
+  const empty = [], dup = [], gap = [];
   for (let q = 1; q <= sess.spec.q; q++) {
-    if ((sess.spec.short || []).includes(q)) { const v = shortVal(sess, q); if (v == null) empty++; else if (v === '오류') gap++; else if (isNaN(v)) dup++; continue; }
-    const m = sess.marks[q] || []; if (!m.length) empty++; if (m.length > 1) dup++;
+    if ((sess.spec.short || []).includes(q)) { const v = shortVal(sess, q); if (v == null) empty.push(q); else if (v === '오류') gap.push(q); else if (isNaN(v)) dup.push(q); continue; }
+    const m = sess.marks[q] || []; if (!m.length) empty.push(q); if (m.length > 1) dup.push(q);
   }
-  if (empty) w.push(`빈 문항 ${empty}개`);
-  if (gap) w.push(`단답형 ${gap}문항이 자리를 건너뛰어 마킹됐어요 · 백·십·일 자리를 확인하세요`);
-  if (dup) w.push(`두 개 이상 마킹한 문항 ${dup}개 · 실제 시험에서는 오답 처리`);
-  return !w.length || ask('답안지 점검\n\n· ' + w.join('\n· ') + '\n\n그래도 제출할까요?', '제출');
+  const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= sess.spec.q).sort((a, b) => a - b);
+  if (gap.length) w.push(`단답형 ${gap.length}문항이 자리를 건너뛰어 마킹됐어요 · 백·십·일 자리를 확인하세요`);
+  if (!w.length && !empty.length && !dup.length && !flag.length) return true;
+  // 제출 전 점검: 빈 문항 · 중복 마킹 · ☆ 체크 문항을 번호로 보여 주고, 누르면 그 문항으로 가요
+  const qs = (t, list, c) => (list.length ? `<div class="pre ${c}"><p>${t} <b>${list.length}</b></p><div class="prej">${list.map(q => `<button type="button" class="prejb" data-j="${q}">${q}</button>`).join('')}</div></div>` : '');
+  const sum = [...w, ...(empty.length ? [`빈 문항 ${empty.length}개`] : []), ...(dup.length ? [`두 개 이상 마킹한 문항 ${dup.length}개 · 실제 시험에서는 오답 처리`] : []), ...(flag.length ? [`☆ 체크한 문항 ${flag.length}개 · 한 번 더 보고 내요`] : [])];
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3><p class="prew">${sum.map(esc).join('<br>')}</p>${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('☆ 헷갈림 체크', flag, 'flag')}<small class="muted">번호를 누르면 그 문항으로 가요</small><div class="dlgact"><button class="btn" data-a="0">계속 풀기</button><button class="btn pri" data-a="1">그대로 제출</button></div></div>`;
+    d.onclick = e => {
+      const j = e.target.closest('[data-j]');
+      if (j) { d.remove(); res(false); jumpTo(+j.dataset.j); return; }
+      const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); }
+    };
+    d.cancel = () => res(false);
+    document.body.append(d); $('[data-a="1"]', d).focus();
+  });
+}
+function jumpTo(q) {
+  const r = $(`#omr .b[data-q="${q}"]`)?.closest('.r') || $(`#omr .b[data-q="${q}_0"]`)?.closest('.sq'); if (!r) return;
+  if (!(curSess?.spec.short || []).includes(q)) { cur = q; markCur(); }
+  $$('.jumped').forEach(x => x.classList.remove('jumped')); r.classList.add('jumped'); setTimeout(() => r.classList.remove('jumped'), 2400);
+  try { r.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); } catch {}
 }
 
 // ───────── 채점 ─────────
@@ -732,6 +751,8 @@ function score() {
     if (sess.laps?.length) rec.laps = sess.laps.map(({ t, q }) => ({ t, q }));
     if (sess.away?.n) rec.away = { n: sess.away.n, sec: sess.away.sec };
     if (sess.events) rec.events = sess.events;
+    const slow = slowest(sess.tf, new Set(wrong.map(w => w.q)));
+    if (slow) rec.slow = slow;
     if (sess.reserve) { rec.reserve = sess.reserve; rec.limit = spec.min * 60; }
     if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
       rec.transfer = sess.transfer ?? null; rec.mis = [];
@@ -753,6 +774,12 @@ function pace(tm, total) {
   }
   return out;
 }
+// 문항마다 처음 마킹한 시각의 간격 = 그 문항에 쓴 시간 (어림) · 가장 오래 걸린 5문항
+function slowest(tf, wq) {
+  const ts = Object.entries(tf || {}).map(([q, t]) => [+q, +t]).filter(([q, t]) => q >= 1 && Number.isFinite(t)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  if (ts.length < 5) return null;
+  return ts.map(([q, t], i) => ({ q, sec: Math.max(0, t - (i ? ts[i - 1][1] : 0)), ok: !wq.has(q) })).sort((a, b) => b.sec - a.sec || a.q - b.q).slice(0, 5);
+}
 // 헷갈림 체크 · OMR 옮겨 적기 · 구간 목표 결과
 function examExtras(rec) {
   let h = '';
@@ -764,6 +791,10 @@ function examExtras(rec) {
   if (Array.isArray(rec.mis)) {
     const lost = Math.round(rec.mis.reduce((a, m) => a + (+m.lost || 0), 0) * 10) / 10;
     h += `<div class="xbox transres"><p class="xh">OMR 옮겨 적기 ${rec.transfer ? fmt(rec.transfer) : '하지 않음'}</p>${rec.mis.length ? `<p class="xwarn">옮겨 적다 틀린 문항 ${rec.mis.length}개${lost ? ` · 놓친 점수 ${lost}점` : ''}</p><div class="wrong">${rec.mis.map(m => `<span><b>${m.q}</b>번 · 시험지 ${circ(m.s)} → OMR ${m.o === '-' ? '빈칸' : circ(m.o)}</span>`).join('')}</div>` : '<p>시험지 답을 OMR에 모두 그대로 옮겼어요</p>'}</div>`;
+  }
+  if (Array.isArray(rec.slow) && rec.slow.length) {
+    const sl = rec.slow.filter(x => isObj(x) && Number.isFinite(+x.q)), mx = Math.max(1, ...sl.map(x => num(x.sec))), bad = sl.filter(x => !x.ok).length;
+    h += `<div class="xbox slowres"><p class="xh">오래 걸린 문항 ${sl.length}개${bad ? ` · 그중 ${bad}개 틀림` : ''}</p>${sl.map(x => `<div class="goalrow${x.ok ? '' : ' miss'}"><span><b>${x.q}</b>번${x.ok ? '' : ' <small>틀림</small>'}</span><div class="meter"><i style="width:${Math.round((num(x.sec) / mx) * 100)}%"></i></div><b>${fmt(num(x.sec))}</b></div>`).join('')}<small>직전 마킹부터 이 문항을 처음 마킹할 때까지 어림한 시간이에요. 오래 붙잡은 문항은 넘기는 연습을 해 보세요</small></div>`;
   }
   if (Array.isArray(rec.laps) && rec.laps.length) {
     const used = num(rec.used), pts = [...rec.laps, ...(used > (rec.laps.at(-1)?.t || 0) ? [{ t: used, end: 1 }] : [])];
@@ -791,11 +822,13 @@ function resultView(rec) {
     ${examExtras(rec)}
     <div id="cutbox"></div>
     ${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}
-    ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았어요.</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 ${circ(w.a)} → 정답 ${circ(w.k)}</span>`).join('')}</div>` : '<p class="perfect">만점이에요</p>'}
+    ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았어요.</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 ${circ(w.a)} → 정답 ${circ(w.k)}</span>`).join('')}</div>
+    <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유 바로 고르기 <small>기억날 때 한 번씩 눌러 두면 오답노트에 남아요</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div data-why="${esc(`${rec.id}:${w.q}`)}"></div></div>`).join('')}</details>` : '<p class="perfect">만점이에요</p>'}
     <div class="airow center">${aiBtn('aireview', 'AI 시험 총평')}</div><div class="aiout" id="revout" hidden></div>
     <div class="row">${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
+  $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); });
   $('#aireview').onclick = async e => {
     const limit = (run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;

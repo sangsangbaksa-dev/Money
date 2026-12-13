@@ -412,3 +412,127 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
   .ch>.link,.rec .link,.exdel .link{min-height:40px;display:inline-flex;align-items:center}
 }
 @media (max-width:359px){.grid4{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:12px}.tile b{font-size:19px}}
+
+/* ── 다듬기: 간격·그림자·글자·상태 일관성 ── */
+:root{
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --sh-1:0 1px 2px rgba(18,26,46,.05);
+  --sh-hover:0 2px 4px rgba(18,26,46,.05),0 12px 28px rgba(18,26,46,.09);
+  --ring:0 0 0 3px color-mix(in srgb,var(--acc) 32%,transparent);
+  --tap:44px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --sh-1:0 1px 2px rgba(0,0,0,.35);
+  --sh-hover:0 2px 4px rgba(0,0,0,.35),0 12px 28px rgba(0,0,0,.35);
+  --line:#2a3247;
+}}
+body{text-rendering:optimizeLegibility}
+h1,h2,h3,h4{line-height:1.3;text-wrap:balance}
+p{text-wrap:pretty}
+img,svg{max-width:100%}
+
+/* 숫자는 폭이 고정된 숫자 글꼴로 (시계·점수가 흔들리지 않게) */
+.dday strong,.clock strong,.clock small,.breakv strong,.ring strong,.scorebig,.tile b,.goalrow b,.pill,.due,.kr,.kh,.loglist,.slider,.rec summary strong,.chart text,.qn,.n,.sq output,.wr,.fcbtns small,.barc span,.et-sub small{font-variant-numeric:tabular-nums}
+.ptitle h1{letter-spacing:-.025em}
+.ptitle p,.muted{line-height:1.55}
+.tile span,.kh,.form label,article.note label,.memo{letter-spacing:0}
+
+/* 카드·타일: 같은 둥글기, 같은 그림자 단계 */
+.tile,.qa{border-radius:var(--r);transition:transform .12s var(--ease),border-color .15s,box-shadow .2s var(--ease)}
+.card,.tile,.qa{box-shadow:var(--sh)}
+.dlgbox{border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.ch h3,.ch h2{line-height:1.35}
+
+/* 버튼 상태: hover·active·focus·disabled */
+.btn,.iconbtn,.chipb,.seg button,.link,.hero,.tile,.qa,.fcface,.todo .x,.todo .ck{-webkit-user-select:none;user-select:none}
+.btn{transition:transform .1s var(--ease),background .15s,box-shadow .2s var(--ease),filter .15s,opacity .15s}
+.btn:focus-visible,.iconbtn:focus-visible,.chipb:focus-visible,.seg button:focus-visible,button.tile:focus-visible,.qa:focus-visible,.fcface:focus-visible{outline:2px solid var(--acctx);outline-offset:2px;box-shadow:var(--ring)}
+.btn.pri:focus-visible{box-shadow:var(--ring),0 6px 16px -6px color-mix(in srgb,var(--acc) 70%,transparent)}
+.btn.pri:not(:disabled):active{background:color-mix(in srgb,var(--accbtn) 84%,#000)}
+.btn:disabled,.iconbtn:disabled,.chipb:disabled,.seg button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;filter:saturate(.6)}
+.btn.pri:disabled{box-shadow:none}
+.iconbtn{transition:background .15s,transform .1s var(--ease),box-shadow .2s}
+.chipb.on{box-shadow:0 4px 10px -6px color-mix(in srgb,var(--navy) 80%,transparent)}
+.seg button{min-height:40px}
+.link:focus-visible{outline-offset:3px}
+#tabs a:focus-visible{outline-offset:-2px}
+#tabs a .ic{transition:transform .12s var(--ease)}
+
+/* 입력칸 */
+input:hover:not(:focus):not(:disabled),select:hover:not(:focus):not(:disabled),textarea:hover:not(:focus):not(:disabled){border-color:color-mix(in srgb,var(--ink3) 45%,var(--line))}
+input:disabled,select:disabled,textarea:disabled{opacity:.6;cursor:not-allowed;background:var(--soft)}
+input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
+.omr input:hover,.namebox input:hover,.hwbox input:hover{border-color:var(--omrline)}
+
+/* 카드 hover (마우스 기기) */
+@media (hover:hover){
+  button.tile:hover,.qa:hover{box-shadow:var(--sh-hover);transform:translateY(-1px)}
+  button.tile:active,.qa:active{transform:scale(.98)}
+  .btn.pri:not(:disabled):hover{box-shadow:0 8px 20px -8px color-mix(in srgb,var(--acc) 80%,transparent)}
+  #tabs a:not(.on):hover{color:var(--ink)}
+  .btn:not(.pri,.ai,.ghostw,.darkbtn):not(.fcbtns>*):disabled:hover,.iconbtn:not(.dark):disabled:hover{background:var(--soft)}
+  .btn.pri:disabled:hover{background:var(--accbtn)}
+}
+
+/* 다크 모드 대비 */
+@media (prefers-color-scheme:dark){
+  .card,.tile,.qa{border-color:var(--line)}
+  .toast{border:1px solid rgba(255,255,255,.12)}
+  .seg button.on{background:color-mix(in srgb,var(--card) 70%,#fff 8%)}
+  .dlg{background:rgba(0,0,0,.6)}
+  .btn.pri{box-shadow:0 6px 16px -8px rgba(0,0,0,.6)}
+  .pill,.due{background:color-mix(in srgb,var(--soft) 80%,#fff 4%)}
+}
+
+/* 휴대폰·태블릿 손가락 터치: 누르는 영역 44px */
+@media (pointer:coarse){
+  .iconbtn,.iconbtn.sm{width:var(--tap);height:var(--tap)}
+  .head{grid-template-columns:var(--tap) minmax(0,1fr) var(--tap)}
+  .chipb{min-height:var(--tap)}
+  .seg button{min-height:var(--tap)}
+  .btn.ai,.btn.darkbtn,.lockmsg .btn,.airow .file{min-height:var(--tap)}
+  .ch>.link,.rec .link,.exdel .link{min-height:var(--tap)}
+  .todo .x{width:var(--tap);height:var(--tap)}
+  .todo li{grid-template-columns:28px minmax(0,1fr) var(--tap);min-height:52px}
+  .slider{grid-template-columns:minmax(64px,130px) minmax(60px,1fr) var(--tap)}
+  .slider input{min-height:var(--tap)}
+  .fcpick{min-height:var(--tap);align-items:center}
+  .fcpick input{margin-top:0}
+  details.sol summary,.rec summary{min-height:var(--tap)}
+  details.sol summary{display:flex;align-items:center}
+  #tabs a{min-height:52px;justify-content:center}
+}
+/* 좁은 시험 상단 바: 시계·버튼이 넘치지 않게 */
+@media (pointer:coarse) and (max-width:420px){
+  .examctl .iconbtn{width:40px}
+  .examctl{gap:4px}
+}
+
+/* 태블릿 폭(768px 근처) 여유 */
+@media (min-width:640px) and (max-width:999px){
+  #app{padding:24px 24px calc(100px + env(safe-area-inset-bottom))}
+  .examtop{margin:-24px -24px 14px;padding:14px 24px 16px}
+  .ptitle h1{font-size:28px}
+  .card{padding:20px}
+}
+
+/* 노트북 넓은 폭: 카드가 답답하지 않게 */
+@media (min-width:1000px){
+  .two{gap:var(--gap)}
+  .grid4,.quick,.plist,.hello{gap:var(--gap)}
+  .tile{padding:16px 18px}
+  .qa{padding:16px 18px}
+  .ptitle h1{font-size:28px}
+  .dday,.hero{padding:26px}
+  .hero{padding-right:64px}
+}
+@media (min-width:1280px){
+  #app{padding-left:48px;padding-right:48px}
+  .card{padding:24px}
+}
+
+/* 움직임 줄이기 설정 존중 */
+@media (prefers-reduced-motion:reduce){
+  button.tile:hover,.qa:hover{transform:none}
+  .btn:not(:disabled):active,.iconbtn:active,.chipb:not(:disabled):active,.hero:active,.fcface:active,#tabs a:active .ic{transform:none}
+}

@@ -86,3 +86,36 @@
 .focusc .big{width:100%;max-width:360px}
 .focusc .muted{margin:0}
 .focusc button[disabled]{opacity:.55;cursor:default}
+
+/* 제출 전 점검: 빈 문항 · 중복 · ☆ 번호를 누르면 그 문항으로 */
+.precheck h3{margin:0 0 10px;font-size:17px}
+.precheck .prew{margin:0 0 12px}
+.pre{margin:0 0 12px}
+.pre p{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--ink2)}
+.pre p b{color:var(--ink)}
+.prej{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+.prejb{min-width:40px;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px/1 ui-monospace,monospace;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
+.pre.empty .prejb{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.pre.dup .prejb{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
+.pre.flag .prejb::before{content:"★";margin-right:3px;color:var(--acc);font-size:11px}
+@media (hover:hover){.prejb:hover{background:color-mix(in srgb,var(--acc) 10%,var(--card))}}
+.precheck>small{display:block;margin:-2px 0 14px;font-size:12px}
+.r.jumped,.sq.jumped{animation:jumped 2.4s ease-out;border-radius:6px}
+@keyframes jumped{0%,40%{background:color-mix(in srgb,var(--acc) 26%,transparent);box-shadow:0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.r.jumped,.sq.jumped{animation:none;box-shadow:0 0 0 2px var(--acc)}}
+
+/* 결과: 오래 걸린 문항 */
+.slowres .goalrow.miss>span{color:var(--bad)}
+.slowres .goalrow.miss .meter i{background:var(--bad)}
+.slowres .goalrow span small{font-size:11px;font-weight:700}
+.slowres>small{display:block;margin-top:6px;font-size:12px;color:var(--ink3)}
+
+/* 결과: 틀린 이유 바로 고르기 */
+.whyres{margin:10px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;text-align:left}
+.whyres summary{cursor:pointer;font-weight:700}
+.whyres summary small{display:block;font-weight:500;font-size:12px;color:var(--ink3);margin-top:2px}
+.whyrow{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:start;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.whyrow:first-of-type{margin-top:10px}
+.whyrow>b{padding-top:8px;font-variant-numeric:tabular-nums}
+.whyrow .tagp{gap:6px}
+.whyrow .tagb{min-height:32px;padding:5px 11px;font-size:13px}
