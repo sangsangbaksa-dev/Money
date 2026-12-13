@@ -85,10 +85,18 @@ export async function sync(store) {
   const remote = new Map(rows.map(r => [r.id, r]));
   const gone = new Set([...deleted, ...rows.filter(r => r.deleted).map(r => r.id)]);
   const merged = new Map();
-  for (const r of rows) if (!r.deleted) merged.set(r.id, r.data);
+  // 기록은 바뀌지 않지만 시험 메모는 나중에 고쳐요: memoAt이 더 최근인 쪽 메모를 쓰고, 이 기기가 이기면 서버에도 올려요
+  const loc = new Map(local.filter(r => r && r.id != null).map(r => [r.id, r])), memoUp = [];
+  for (const r of rows) if (!r.deleted) {
+    const l = loc.get(r.id), d = r.data || {};
+    const lt = +l?.memoAt || 0, rt = +d.memoAt || 0;
+    if (l && (l.memo || '') !== (d.memo || '') && (lt > rt || (lt === rt && l.memo && !d.memo))) {
+      const m = { ...d, memo: l.memo || undefined, memoAt: lt || undefined }; merged.set(r.id, m); memoUp.push(m);
+    } else merged.set(r.id, r.data);
+  }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
-  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).map(r => ({ id: r.id, user_id: user.id, data: r }));
+  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(memoUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
   const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: user.id, data: {}, deleted: true }));
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
   store.set('records', out); store.set('deleted', []);
