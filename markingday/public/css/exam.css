@@ -119,3 +119,14 @@
 .whyrow>b{padding-top:8px;font-variant-numeric:tabular-nums}
 .whyrow .tagp{gap:6px}
 .whyrow .tagb{min-height:32px;padding:5px 11px;font-size:13px}
+/* 결과 화면 · 핵심 먼저, 나머지는 접어 두기 */
+.result .rsum{margin:0;font-size:14px;font-weight:600;color:var(--ink2)}
+.rfold{text-align:left;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:var(--r2);background:var(--card)}
+.rfold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:12px 14px;min-height:44px;box-sizing:border-box;font-size:14px}
+.rfold>summary::-webkit-details-marker{display:none}
+.rfold>summary::after{content:"▾";margin-left:auto;color:var(--ink2);transition:transform .15s}
+.rfold[open]>summary::after{transform:rotate(180deg)}
+.rfold>summary small{color:var(--ink2);font-size:12px;font-weight:400}
+.rfold>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r2)}
+.rfoldb{display:grid;gap:10px;padding:0 12px 12px}
+@media (prefers-reduced-motion:reduce){.rfold>summary::after{transition:none}}
