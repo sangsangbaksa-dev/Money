@@ -195,7 +195,7 @@ export function heatData(records, subject) {
 }
 const level = rate => (rate <= 0 ? 0 : Math.min(5, Math.ceil(rate * 5)));
 // 10문항씩 묶은 구간별 오답률: 어느 구간(후반 고난도 등)에서 자주 무너지는지
-const SEC_TIP = ['앞 번호 쉬운 문항부터 실수 없이 확실히 가져가요.', '중반 문항은 풀이 시간을 재며 연습해 보세요.', '후반 고난도 구간에 시간을 남기도록 앞을 빠르게 풀어요.'];
+const SEC_TIP = ['앞 번호 쉬운 문항부터 실수 없이 확실히 가져가세요.', '중반 문항은 풀이 시간을 재며 연습해 보세요.', '후반 고난도 구간에 시간을 남기도록 앞을 빠르게 풀어 보세요.'];
 function secHtml(cells) {
   const secs = [];
   for (let i = 0; i < cells.length; i += 10) {
@@ -241,7 +241,7 @@ export function renderNextExam(container) {
   const x = nextExam();
   if (!x) { container.innerHTML = ''; return; }
   const w = weakest(), soon = x.dday <= 7;
-  const tip = w ? `약한 과목 <b>${esc(w.s)}</b>(최근 평균 ${w.p}%)부터 오답노트로 복습해요` : soon ? '시험 시간에 맞춰 실전 연습을 한 번 더 해 보세요' : '';
+  const tip = w ? `약한 과목 <b>${esc(w.s)}</b>(최근 평균 ${w.p}%)부터 오답노트로 복습해 보세요` : soon ? '시험 시간에 맞춰 실전 연습을 한 번 더 해 보세요' : '';
   container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${x.dday > 0 ? `${x.dday}일 남았어요 · ` : '오늘이에요 · '}${tip}</small>` : ''}`;
 }
 export function renderExamCalendar(container) {

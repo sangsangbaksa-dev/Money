@@ -1245,7 +1245,7 @@ function records() {
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
   renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
-  $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 배포한 웹사이트에서 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); records(); } });
@@ -1259,7 +1259,7 @@ const backupCard = () => `<div class="card tools"><span class="muted">기록은 
 function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
   $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있어요. 백업 복사를 써 주세요'); } };
-  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했어요. 메모 앱에 붙여 넣어 두세요'); } catch { toast('복사가 막혀 있어요'); } };
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했어요. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있어요'); } };
   $('#imp').onchange = async e => {
     try {
       const d = JSON.parse(await e.target.files[0].text()), inR = Array.isArray(d) ? d : d?.records;
@@ -1445,7 +1445,7 @@ function authMsg(err) {
   const m = String(err?.message || err);
   if (/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요';
   if (/already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요';
-  if (/Email not confirmed/i.test(m)) return '메일 인증이 아직이에요. 받은편지함을 확인해 주세요';
+  if (/Email not confirmed/i.test(m)) return '아직 메일 인증을 하지 않았어요. 받은편지함을 확인해 주세요';
   if (/Password should/i.test(m)) return '비밀번호는 8자 이상으로 해 주세요';
   return '로그인 중에 문제가 생겼어요. 잠시 뒤 다시 해 주세요';
 }
