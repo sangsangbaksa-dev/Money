@@ -351,7 +351,7 @@ function stripHTML(sess) {
   const short = sess.spec.short || [], s = sess.strip || {};
   return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시해요 · 채점은 OMR에 옮겨 적은 답으로만 해요</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
     return `<div class="sr" data-r="${q}">${flagBtn(q, sess)}<span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
-      : [1, 2, 3, 4, 5].map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 ${v}">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
+      : [1, 2, 3, 4, 5].map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 function bindStrip(el, sess) {
   const set = (q, v) => {
@@ -393,7 +393,7 @@ function exam() {
   <div class="examtop">
     <div class="et-sub"><small>${run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
     <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">남은 시간</span><strong id="remain">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
-    <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록해요 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
+    <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록해요 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
   </div>
   <div id="banner" class="banner" hidden></div>
@@ -420,6 +420,7 @@ function exam() {
     $('#mute')?.classList.toggle('off', !nzOn);
   };
   syncNoise();
+  $('#keys').onclick = showKeys;
   $('#mute').onclick = () => { if (!run.noise) return toast('시험 설정에서 소리를 고르면 켤 수 있어요'); run.muted = !run.muted; syncNoise(); if (!run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 나요'); };
   $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === run?.queue[run.i]) { run = null; stopNoise(); go('home'); } };
   let busy = false;
@@ -544,7 +545,17 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('keydown', e => {
   if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.dlg')) return;
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
+  else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
+const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+function showKeys() {
+  if (document.querySelector('.dlg')) return;
+  const d = document.createElement('div'); d.className = 'dlg';
+  d.innerHTML = `<div class="dlgbox keysheet" role="dialog" aria-modal="true" aria-labelledby="keysh"><h3 id="keysh">시험 중 단축키</h3><dl class="keys">${EXAM_KEYS.map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><small class="muted">입력 칸에 글을 쓰는 중에는 단축키가 동작하지 않아요</small><div class="dlgact"><button class="btn pri" data-a="1">닫기</button></div></div>`;
+  d.onclick = e => { if (e.target.closest('[data-a]') || e.target === d) d.remove(); };
+  d.onkeydown = e => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); d.remove(); } };
+  document.body.append(d); $('[data-a="1"]', d).focus();
+}
 const EVENTS = [
   { msg: '감독관이 본인 확인을 하고 있어요. 그대로 계속 푸세요', snd: ['steps'] },
   { msg: '옆자리에서 기침이 이어져요', snd: ['cough'] },
@@ -577,7 +588,7 @@ function finishSession() {
 const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
 function bubbles(q, sess) {
   const m = sess.marks[q] || []; let h = '';
-  for (let v = 1; v <= 5; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 ${v}">${v}</button>`;
+  for (let v = 1; v <= 5; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${v}</button>`;
   return h;
 }
 function digitCol(q, sess, label) {
