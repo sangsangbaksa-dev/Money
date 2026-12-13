@@ -76,7 +76,7 @@ let paperView = null, printUrls = [];
 let run = null, tick = null, sTick = null, fTick = null;
 
 // ───────── 라우터와 탭 ─────────
-const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', 'AI', 'spark'], ['records', '분석', 'stats']];
+const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
 const views = { ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
 function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 function render(v = (location.hash.slice(1) || 'home'), arg) {
@@ -142,24 +142,37 @@ function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d ==
 // 같은 질문은 저장해 둔 답을 바로 보여 줘요 (7일, 최근 40개). 하루 횟수도 쓰지 않아요.
 const hash = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 const aiKey = (kind, payload) => kind + ':' + hash(JSON.stringify(payload)) + ':' + String(payload.image?.length || 0);
+// 마킹쌤은 답하기 전에 2.5초쯤 생각하는 모습을 보여 줘요. 실제 답이 더 늦으면 그만큼만 기다려요(더 붙이지 않아요)
+const THINK_MS = () => (Number.isFinite(globalThis.MK_THINK_MS) ? globalThis.MK_THINK_MS : 2500);
+const MK = (pose, size = 256) => `img/mascot/${pose}-${size}.webp`;
+function thinkStart() {
+  const t0 = Date.now(), d = document.createElement('div');
+  d.className = 'mkthink'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = `<img src="${MK('think', 128)}" alt="" width="52" height="52"><p><b>마킹쌤이 생각 중</b><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>`;
+  document.body.append(d);
+  return async () => { const left = THINK_MS() - (Date.now() - t0); if (left > 0) await new Promise(r => setTimeout(r, left)); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
+}
 async function askAI(kind, payload, btn) {
   const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
-  if (hit && Date.now() - hit.at < 7 * 864e5) return hit.j;
-  if (!aiLeft()) { toast(`오늘 AI는 ${AI_LIMIT}번까지예요. 내일 다시 쓸 수 있어요`); return null; }
-  const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 생각하는 중'; }
+  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { toast(`오늘 마킹쌤은 ${AI_LIMIT}번까지예요. 내일 다시 쓸 수 있어요`); return null; }
+  const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 마킹쌤이 생각 중'; }
+  const thought = thinkStart();
+  if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }
+  let ok = false;
   try {
     const r = await fetch('api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, payload, uid: uid() }) });
     const j = await r.json().catch(() => null);
     if (!j) throw new Error('off');
-    if (!r.ok) throw Object.assign(new Error(j.error || 'AI가 답하지 못했어요'), { http: 1 });
+    if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답하지 못했어요'), { http: 1 });
     const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
     cache[ck] = { at: Date.now(), j }; const ks = Object.keys(cache).sort((a, b) => cache[a].at - cache[b].at); while (ks.length > 40) delete cache[ks.shift()];
     store.set('aiCache', cache);
+    ok = true; await thought();
     return j;
   } catch (e) {
-    toast(e.http ? e.message : 'AI 기능은 배포한 웹사이트 버전에서 쓸 수 있어요');
+    toast(e.http ? e.message : '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요');
     return null;
-  } finally { if (btn) { btn.disabled = false; btn.innerHTML = label; } }
+  } finally { if (!ok) thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } }
 }
 // 문제 사진은 긴 변 1024px 이하 JPEG(품질 0.7)로 줄여 보내요. 서버는 JPG·PNG 1.5MB까지만 받아요
 async function shrinkImage(file) {
@@ -215,7 +228,7 @@ function home() {
   </section>
   <section class="quick">
     <button class="qa" data-mode="naesin">${icon('exam')}<b>내신 시험 연습</b><span>문항 수·시간을 학교에 맞게</span></button>
-    <button class="qa" data-go="omrscan">${icon('spark')}<b>시험지로 OMR 만들기 (AI)</b><span>시험지·정답을 올리면 OMR과 자동 채점</span></button>
+    <button class="qa" data-go="omrscan">${icon('spark')}<b>시험지로 OMR 만들기 (마킹쌤)</b><span>시험지·정답을 올리면 OMR과 자동 채점</span></button>
     <button class="qa" data-go="noise">${icon('sound')}<b>시험장 소리</b><span>공부할 때 배경으로</span></button>
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
     <button class="qa" data-go="account">${icon('home')}<b>계정·동기화</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
@@ -259,7 +272,7 @@ function setup() {
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
   <div class="seg" role="tablist"><button data-m="suneung" class="${mode === 'suneung' ? 'on' : ''}">수능 실전</button><button data-m="naesin" class="${mode === 'naesin' ? 'on' : ''}">내신</button></div>
-  <button class="card scanentry" data-go="omrscan">${icon('spark')}<span><b>시험지로 OMR 만들기 (AI)</b><small>내 시험지와 정답을 올리면 AI가 읽어 OMR·자동 채점을 만들어요</small></span>${icon('arrow')}</button>
+  <button class="card scanentry" data-go="omrscan">${icon('spark')}<span><b>시험지로 OMR 만들기 (마킹쌤)</b><small>내 시험지와 정답을 올리면 마킹쌤이 읽어 OMR·자동 채점을 만들어요</small></span>${icon('arrow')}</button>
   <form class="card form" id="f">
     <p class="fsec">시험 범위<small>어떤 시험을 볼지 골라요</small></p>
     ${mode === 'suneung' ? `
@@ -345,14 +358,14 @@ async function packScan(files) {
 let scanDraft = null; // 확인 전 검토 중인 결과 (메모리에만)
 function omrscan() {
   const list = customExams();
-  app.innerHTML = head('시험지로 OMR 만들기 (AI)', 'setup') + `
+  app.innerHTML = head('시험지로 OMR 만들기 (마킹쌤)', 'setup') + `
   <div class="card form scanup" id="scanup">
-    <p class="muted">내 시험지와 정답을 올리면 AI가 번호·유형·배점·정답을 읽어 OMR을 만들어요. 저장 전에 꼭 확인해 주세요.</p>
+    <p class="muted">내 시험지와 정답을 올리면 마킹쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어요. 저장 전에 꼭 확인해 주세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
-    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않아요. AI로 읽을 때만 보내고, 시험지는 화면에서 풀고 인쇄할 수 있게 이 기기에만 보관해요.</p>
-    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}AI로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">AI 없이 직접 만들기</button></div>
+    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않아요. 마킹쌤으로 읽을 때만 보내고, 시험지는 화면에서 풀고 인쇄할 수 있게 이 기기에만 보관해요.</p>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}마킹쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">마킹쌤 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
   ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
@@ -390,8 +403,8 @@ function drawReview() {
   const d = scanDraft, el = $('#scanrev'); if (!el) return;
   const unsure = d.rows.filter(r => r.unsure).length;
   el.innerHTML = `<div class="card form scanrev">
-    <h3>AI가 읽은 결과 확인</h3>
-    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 AI가 확실히 읽지 못했어요. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가해 주세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워요.</p>
+    <h3>마킹쌤이 읽은 결과 확인</h3>
+    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 마킹쌤이 확실히 읽지 못했어요. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가해 주세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워요.</p>
     <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
     <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
     ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">
@@ -1036,7 +1049,7 @@ function resultView(rec) {
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
-    <div class="airow center">${aiBtn('aireview', 'AI 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', 'AI 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
+    <div class="airow center">${aiBtn('aireview', '마킹쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '마킹쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
     <div class="row">${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
@@ -1156,7 +1169,7 @@ function noteCard(w) {
     <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
     <div class="tagbox" data-tags="${esc(w.id)}"></div>
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
-    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" capture="environment" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}AI 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
+    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" capture="environment" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}마킹쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
     <div class="aiout" ${w.ai ? '' : 'hidden'}>${richQ(w.ai)}</div>
     <div class="aiout simout" ${w.sim ? '' : 'hidden'}>${richQ(w.sim)}</div>
     <button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button>
@@ -1167,7 +1180,7 @@ function noteCard(w) {
 const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
 function askCardHTML() {
   return `<section class="card askcard">
-    <div class="ch"><h3>AI에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">마킹쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" maxlength="600" placeholder="예: 조건부확률이랑 독립사건이 헷갈려요. 사진을 붙이면 그 문제를 풀어 드려요."></textarea>
     <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
@@ -1212,7 +1225,7 @@ function study() {
       <label class="switch"><input type="checkbox" id="snz" ${store.get('studyNoise', false) ? 'checked' : ''}> 공부하는 동안 시험장 소리 켜기</label>
     </div>
     <div class="card">
-      <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', 'AI 계획')}</div>
+      <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div>
       <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="완료 표시"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="지우기">×</button></li>`).join('')}</ul>
       <form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
@@ -1309,7 +1322,7 @@ function cards() {
     if (!fc.q) { fc.q = due.map(c => c.id); fc.i = 0; fc.show = false; }
     while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i])) fc.q.splice(fc.i, 1);
     const cur = d.cards.find(c => c.id === fc.q[fc.i]);
-    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없어요.' : '암기 카드가 아직 없어요. 외울 것을 카드로 만들면 잊어버릴 때쯤 다시 보여 드려요.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', 'AI로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
+    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없어요.' : '암기 카드가 아직 없어요. 외울 것을 카드로 만들면 잊어버릴 때쯤 다시 보여 드려요.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '마킹쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
     else if (!cur) {
       const next = inDeck.map(c => c.due).filter(x => x > today()).sort()[0];
       body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 끝! ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드가 없어요</h3>'}<p class="muted">${next ? `다음 복습은 ${esc(next.slice(5).replace('-', '/'))} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}</div>`;
@@ -1341,7 +1354,7 @@ function cards() {
     </section>`;
   } else {
     body = `<section class="card">
-      <div class="ch"><h3>AI 카드 만들기</h3><span class="muted">오늘 AI ${aiLeft()}번 남음</span></div>
+      <div class="ch"><h3>마킹쌤 카드 만들기</h3><span class="muted">오늘 마킹쌤 ${aiLeft()}번 남음</span></div>
       <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿔 드려요. 한 번에 15장까지, 같은 글은 저장해 둔 결과를 다시 써요.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
       <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(store.get('fcDraft', ''))}</textarea>
@@ -1353,7 +1366,7 @@ function cards() {
   }
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
-  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">AI 만들기</button></div>
+  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">마킹쌤 만들기</button></div>
   ${body}`;
   const reset = () => { fc.q = null; fc.edit = ''; cards(); };
   $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });
@@ -1421,7 +1434,7 @@ function cards() {
       if (text.length < 10) return toast('카드로 만들 내용을 조금 더 붙여 넣어 주세요');
       const j = await askAI('cards', { subject, text }, e.currentTarget);
       if (j?.cards?.length) { fc.ai = j.cards.slice(0, 15).map(c => ({ front: String(c.front || '').slice(0, 200), back: String(c.back || '').slice(0, 400) })).filter(c => c.front && c.back); cards(); }
-      else if (j) toast('AI가 카드를 만들지 못했어요');
+      else if (j) toast('마킹쌤이 카드를 만들지 못했어요');
     };
     if (fc.ai) {
       $('#fcall').onclick = () => { const bs = $$('[data-pk]'), on = bs.some(b => !b.checked); bs.forEach(b => (b.checked = on)); };
@@ -1429,7 +1442,7 @@ function cards() {
       $('#fcput').onclick = () => {
         const pick = $$('[data-pk]').filter(b => b.checked).map(b => fc.ai[+b.dataset.pk]);
         if (!pick.length) return toast('추가할 카드를 골라 주세요');
-        const n = fcAdd(pick, $('#fcaideck').value); fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); toast(`AI 카드 ${n}장을 추가했어요`);
+        const n = fcAdd(pick, $('#fcaideck').value); fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); toast(`마킹쌤 카드 ${n}장을 추가했어요`);
       };
     }
   }
@@ -1466,8 +1479,8 @@ function records() {
     <div class="tile"><span>최고</span><b>${best}</b></div>
     <div class="tile"><span>평균 소요</span><b>${fmt(avgUsed)}</b></div>
   </section>
-  <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', 'AI 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
-  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', 'AI 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드려요 · 오늘 AI ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+  <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
+  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드려요 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   <section class="two">
     <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${chart(rs, tgt)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
@@ -1475,7 +1488,7 @@ function records() {
   </section>
   <section class="two">
     <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>
-    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', 'AI 오답 원인')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
+    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '마킹쌤 오답 원인')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
   </section>
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
@@ -1483,7 +1496,7 @@ function records() {
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
-    ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}AI 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
+    ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
   renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
@@ -1701,19 +1714,20 @@ async function printSheets(ce, { paper = false, omr = false, ink = null } = {}) 
 function aiHub() {
   const R = recs(), open = wrongItems().filter(w => w.status === 'open').length;
   const tile = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
-  app.innerHTML = pageTitle('AI', `시험지 변환부터 오답 분석, 공부 계획까지 한곳에서 · 오늘 AI ${aiLeft()}번 남음`) + `
+  app.innerHTML = pageTitle('마킹쌤', `시험지 변환부터 오답 분석, 공부 계획까지 한곳에서 · 오늘 ${aiLeft()}번 남음`) + `
+  <section class="card mkhero"><img src="${MK('cheer')}" alt="마킹쌤" width="120" height="120"><div><b>안녕하세요, 마킹쌤이에요</b><p>시험지를 OMR로 바꾸고, 틀린 이유를 찾고, 오늘 할 공부를 같이 짜요. 사진만 올려도 풀이를 알려 드려요.</p></div></section>
   <section class="quick aitiles">
     ${tile('omrscan', 'spark', '시험지로 OMR 만들기', '시험지·정답을 올리면 OMR과 자동 채점')}
     ${tile('omrscan', 'exam', 'PDF 시험지로 풀기 · 인쇄', 'PDF를 올리면 화면에서 필기하며 풀고, 시험지와 OMR을 인쇄해요')}
     ${tile('notes', 'camera', '문제 사진 해설', '오답노트에서 사진을 올리면 단계별 풀이와 비슷한 문제')}
-    ${tile('records', 'stats', '성적 진단 · 시험 복기', '분석에서 약점 진단, 시험마다 AI 복기 질문')}
-    ${tile('cards', 'cards', '암기 카드 만들기', '적어 둔 내용을 AI가 카드로 바꿔 줘요')}
+    ${tile('records', 'stats', '성적 진단 · 시험 복기', '분석에서 약점 진단, 시험마다 마킹쌤 복기 질문')}
+    ${tile('cards', 'cards', '암기 카드 만들기', '적어 둔 내용을 마킹쌤이 카드로 바꿔 줘요')}
   </section>
   <section class="two">
     <div class="card"><div class="ch"><h3>오답 원인 분석</h3>${aiBtn('aimis', '분석하기')}</div><p class="muted">${R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾아요` : '시험을 한 번 보고 나면 쓸 수 있어요'}</p><div class="aiout" id="misout" hidden></div></div>
     <div class="card"><div class="ch"><h3>약점 보완 전략</h3>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">과목별 점수 흐름으로 약한 곳 순위와 시험까지 날짜별 계획을 짜요</p><div class="aiout" id="wpout" hidden></div></div>
   </section>
-  <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', 'AI 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣어요</p><p class="aiout" id="plannote" hidden></p></section>
+  <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣어요</p><p class="aiout" id="plannote" hidden></p></section>
   ${askCardHTML()}`;
   const need = () => { if (R.length) return true; toast('시험 기록이 아직 없어요. 시험을 한 번 보고 나면 쓸 수 있어요'); return false; };
   $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); o.hidden = false; o.innerHTML = rich(j.text); } };
