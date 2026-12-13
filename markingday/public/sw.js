@@ -6,12 +6,14 @@
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
 // · 소음 녹음(sounds/*.mp3): 처음 재생할 때 받아 SND에 저장, 그 뒤로는 저장본만 (오프라인에서도 재생).
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v20', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
+const V = 'markingday-v21', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
 const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'js/broadcast.js', 'js/paper.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 // 있으면 같이 저장할 아이콘(#7에서 추가). 아직 없는 파일이어도 설치가 실패하지 않게 하나씩 받고 실패는 무시해요.
+// 안내방송 음성(#9): 시험 중 처음 나올 때 오프라인일 수 있어 설치 때 SND에 미리 받아 둬요(실패해도 설치는 계속).
+const BCAST = ['sounds/broadcast/common-end.mp3', 'sounds/broadcast/common-pre.mp3', 'sounds/broadcast/common-ready.mp3', 'sounds/broadcast/common-start.mp3', 'sounds/broadcast/common-w10.mp3', 'sounds/broadcast/common-w5.mp3', 'sounds/broadcast/eng-lis.mp3', 'sounds/broadcast/eng-start.mp3', 'sounds/broadcast/hist-end.mp3', 'sounds/broadcast/hist-pre.mp3', 'sounds/broadcast/hist-ready.mp3', 'sounds/broadcast/kor-in.mp3', 'sounds/broadcast/naesin-ready.mp3', 'sounds/broadcast/tam1-end.mp3', 'sounds/broadcast/tam1-pre.mp3', 'sounds/broadcast/tam1-ready.mp3', 'sounds/broadcast/tam1-start.mp3', 'sounds/broadcast/tam2-ready.mp3', 'sounds/broadcast/tam2-start.mp3'];
 const OPTIONAL = ['icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.ico'];
 const abs = f => new URL(f, location).href;
 const CORE_URLS = new Set(FILES.map(abs)), SHELL = abs('index.html'), ROOT = new URL('./', location).pathname;
@@ -44,7 +46,8 @@ const notify = () => self.clients.matchAll({ type: 'window' }).then(cs => cs.for
 const plain = r => (r && r.redirected && typeof Response === 'function' ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CORE).then(c => c.addAll(FILES.map(fresh))
-  .then(() => Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(r => (good(r) ? c.put(abs(f), r) : 0)).catch(() => {}))))).then(() => self.skipWaiting())));
+  .then(() => Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(r => (good(r) ? c.put(abs(f), r) : 0)).catch(() => {}))))
+  .then(() => caches.open(SND)).then(sc => Promise.all(BCAST.map(f => sc.match(abs(f)).then(hit => hit || fetch(abs(f)).then(r => (good(r) ? sc.put(abs(f), r) : 0))).catch(() => {}))))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT, SND].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
