@@ -9,9 +9,9 @@
 // 녹음을 못 받으면(첫 실행이 오프라인 등) 공조음·초침만 짧은 합성음으로 대신하고 나머지는 조용히 넘어가요.
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
 let timers = new Set(), levels = {}, running = false;
-let bufs = {}, loading = null, beds = [], tickTimer = null;
+let bufs = {}, beds = [], tickTimer = null;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
-export const DEFAULT_MASTER = .8;   // 옛 사이트 기본 전체 볼륨 = 5단계 (data.js stepGain 기준)
+export const DEFAULT_MASTER = .83;  // 5단계 = data.js NOISE_MASTER (녹음 음량 정리 뒤 옛 사이트와 같은 크기가 되게 .8→.83)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -78,21 +78,23 @@ function decode(a) {
     try { const p = ctx.decodeAudioData(a, ok, no); p?.then?.(ok, no); } catch (e) { no(e); }
   });
 }
-function load() {
+// kinds: 받을 종류(FILES의 키). 없으면 전부. 파일마다 따로 받아서, 들어보기는 그 소리만 받아요.
+// (서비스 워커가 처음 받은 녹음을 저장해 두어 다음부터는 오프라인에서도 나요.)
+const pending = {};
+function load(kinds) {
   if (!ac()) return Promise.resolve();
-  if (loading) return loading;
-  if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return (loading = Promise.resolve());
+  if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return Promise.resolve();
   let base;
   try { base = new URL('../sounds/', import.meta.url); } catch { return Promise.resolve(); }
-  const names = Object.values(FILES).flat();
-  loading = Promise.all(names.map(n => {
+  const names = (kinds || Object.keys(FILES)).flatMap(k => FILES[k] || []);
+  return Promise.all(names.map(n => {
     if (bufs[n]) return null;
+    if (pending[n]) return pending[n];
     let p;
     try { p = fetch(new URL(n + '.mp3', base)); } catch { return null; }
-    return Promise.resolve(p).then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); })
-      .then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {});
-  })).then(() => { if (!names.every(n => bufs[n])) loading = null; }).catch(() => { loading = null; });
-  return loading;
+    return (pending[n] = Promise.resolve(p).then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); })
+      .then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {}).finally(() => { delete pending[n]; }));
+  })).catch(() => {});
 }
 const get = kind => { const have = FILES[kind].filter(n => bufs[n]); return have.length ? bufs[pick(have)] : null; };
 const lenOf = b => (Number.isFinite(b?.duration) ? b.duration : (b?.length || 0) / (ctx.sampleRate || 44100));
@@ -247,9 +249,10 @@ export function stopNoise() {
   try { stopBeds(); } catch {}
 }
 // 들어보기: 가까운 자리에서 한 번
+const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };
 export function previewSound(name) {
   if (!ac()) return;
-  load().then(() => {
+  load(NEED[name] || ['pencil', 'click']).then(() => {
     const near = { pan: rnd(-.5, .5), dist: 1.3 };
     if (name === 'hum' || name === 'clock') {
       if (running) return;

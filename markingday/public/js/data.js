@@ -49,8 +49,10 @@ export const NOISE_PRESETS = {
   normal: { name: '보통', step: 4, hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
   loud: { name: '모래주머니', step: 5, hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
 };
-// 5단계 = 옛 사이트(녹음 엔진 기본 전체 볼륨 .8, 소리 100%)와 같은 크기. 단계마다 1/5씩 줄어요 (4단계 .64, 3단계 .48).
-export const NOISE_MASTER = .8;
+// 5단계 = 옛 사이트(녹음 엔진 기본 전체 볼륨 .8, 소리 100%)와 같은 크기. 단계마다 1/5씩 줄어요 (4단계 .664, 3단계 .498).
+// 녹음 음량을 종류별로 고르게 맞춘 뒤(이슈 #8) 같은 시드·모래주머니 프리셋 60초 출력이 옛 사이트보다 평균 0.3 LU 작아서
+// .8 → .83 (+0.32dB)로 보정: 옛 -27.2/-27.2/-26.4 LUFS, 보정 전 -27.5/-27.4/-26.7 LUFS.
+export const NOISE_MASTER = .83;
 export const stepGain = s => NOISE_MASTER * Math.min(5, Math.max(1, Math.round(+s) || 4)) / 5;
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
