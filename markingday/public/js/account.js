@@ -77,7 +77,7 @@ export const portalUrl = () => CONFIG.PORTAL_URL || null;
 // ── 동기화: 기록은 id 단위로 합치고, 설정류(오답 메모·목표·D-day)는 최신 것이 이긴다.
 // 서버 쪽은 Pro만 쓰고 읽을 수 있게 RLS로 막혀 있다.
 export async function sync(store) {
-  if (!user || !isPro()) return { skipped: true };
+  if (!user) return { skipped: true }; // 출시 기간: 로그인하면 누구나 동기화
   const local = store.get('records', []);
   const deleted = store.get('deleted', []);
   const { data: rows, error } = await sb.from('records').select('id, data, deleted');
@@ -115,3 +115,5 @@ export async function sync(store) {
   store.set('kvStamp', stamp);
   return { count: out.length };
 }
+
+export const checkoutReady = () => !!CONFIG.CHECKOUT_URL;

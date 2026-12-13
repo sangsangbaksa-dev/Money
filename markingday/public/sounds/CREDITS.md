@@ -23,3 +23,7 @@
 가져온 곳
 - Ben Burnes, rubberduck, Freesound 파일: https://github.com/Robj1925/free-sfx-library (파일별 라이선스 확인 기록이 `LICENSE-NOTES.md`에 있음)
 - Owlish 파일: https://github.com/EternityForest/Free-SFX (저장소 전체 CC0), 원 배포처 https://opengameart.org/content/sound-effects-pack
+
+## 안내방송·듣기평가 음원 (2026-12-13)
+- 실제 수능 방송·듣기평가 녹음은 재배포 허락(공공누리 등)이 명시된 공개본을 확인하지 못해 앱에 넣지 않았어요.
+- 대신 "시험장 소리" 화면의 "내 안내방송 음원"에서 학생이 가진 파일을 올리면 그 기기(IndexedDB)에만 저장해 재생해요. 서버로 보내지 않아요.

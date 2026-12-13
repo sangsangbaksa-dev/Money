@@ -470,3 +470,21 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 @keyframes mkout{to{opacity:0;transform:translate(-50%,6px)}}
 @media (min-width:1000px){.mkthink{bottom:28px}}
 @media (prefers-reduced-motion:reduce){.mkhero img,.mkthink img,.mkthink .dots i{animation:none}}
+
+/* 성명 칸 마킹 */
+.sheet .ngh{position:relative}
+.sheet .ngj i{cursor:pointer;touch-action:manipulation}
+.sheet .ngj i.on{background:var(--mark);border-color:var(--mark);color:var(--mark)}
+.sheet .ngw{display:grid;place-items:center;font:700 calc(9 * var(--u))/1 'Pretendard',system-ui,sans-serif;color:#1a1f2b}
+.sheet .ngauto{position:absolute;right:calc(3 * var(--u));top:calc(2 * var(--u));font-size:calc(5.4 * var(--u));padding:calc(1.5 * var(--u)) calc(3 * var(--u));border:1px solid var(--omr);border-radius:calc(3 * var(--u));background:#fff;color:var(--omr);cursor:pointer;line-height:1.1}
+@media print{.sheet .ngauto,.omrzoom{display:none!important}}
+/* 준비령: 인적 사항 칸은 또렷하게, 문항 칸만 흐리게 */
+body.locked .omr{opacity:1}
+body.locked .omr .col,body.locked .omr .sq{opacity:.5}
+/* 답안지 크기: 맞춤(화면 너비) / 크게(가로로 밀어서 보기) */
+.omrzoom{display:flex;gap:6px;justify-content:flex-end;margin:0 0 6px}
+.omrzoom button{font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);min-height:36px}
+.omrzoom button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.omrscroll.fit .omr.sheet{width:100%}
+.omrscroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.omr.sheet .b,.sheet .ngj i{touch-action:manipulation}

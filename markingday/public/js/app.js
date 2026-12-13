@@ -5,7 +5,7 @@ const nzStart = lv => { startNoise(lv); setMaster(stepGain(lv.step)); };
 import { renderCutEditor, gradeOf, renderReportCard, renderTagPicker, renderTagStats, renderHeatmap, renderExamCalendar, renderNextExam, exportStats, importStats, cleanTags, tagCounts, nextExam } from './stats.js';
 import * as acct from './account.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
-import { scriptFor, offsetOf, speak, hush, CHIME_MS } from './broadcast.js';
+import { scriptFor, offsetOf, speak, hush, CHIME_MS, setUserClip, hasUserClip } from './broadcast.js';
 import { savePaper, loadPaper, delPaper, prunePapers, readPaperFiles, mountPaper, paperImages } from './paper.js';
 
 // ───────── 기본 도구 ─────────
@@ -23,9 +23,9 @@ const store = {
     }
   },
 };
-// 로그인 + Pro일 때만 잠시 뒤 클라우드와 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
+// 로그인하면 잠시 뒤 클라우드와 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
 let syncT = null, syncing = false;
-function syncSoon() { if (!acct.configured || !acct.currentUser() || !acct.isPro() || syncing) return; clearTimeout(syncT); syncT = setTimeout(runSync, 1500); }
+function syncSoon() { if (!acct.configured || !acct.currentUser() || syncing) return; clearTimeout(syncT); syncT = setTimeout(runSync, 1500); }
 async function runSync() { syncing = true; try { await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch (e) { console.warn('sync', e); } finally { syncing = false; } }
 const mem = {};
 const pad = n => String(n).padStart(2, '0');
@@ -139,7 +139,7 @@ function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys 
 const AI_LIMIT = 10, PLUS_AI = 40;
 // 마킹데이 플러스: 결제 계정이 연결되면 그 구독 상태를, 아직이면(지금) 7일 무료 체험만 써요. 가격·결제는 출시 때 정해요
 function plusState() {
-  if (acct.configured) return acct.isPro() ? 'pro' : 'free';
+  if (acct.configured && acct.checkoutReady()) return acct.isPro() ? 'pro' : 'free'; // 결제 링크가 생기면 구독 상태를 따라요
   const t = num(store.get('plusTrial', 0));
   return t && Date.now() < t ? 'trial' : 'free';
 }
@@ -632,7 +632,7 @@ function exam() {
   const ent = id => script.find(x => x.id === id);
   const say = (x, shown) => {
     banner(shown ?? x.text, x.bell);
-    if (voice) speak(x.text, { delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (run) { run.speaking = true; syncNoise(); } }, onend: () => { if (run) { run.speaking = false; syncNoise(); } } });
+    if (voice) speak(x.text, { kind: x.id, delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (run) { run.speaking = true; syncNoise(); } }, onend: () => { if (run) { run.speaking = false; syncNoise(); } } });
   };
   const el0 = (Date.now() - sess.t0) / 1000;
   sess.bc ??= {}; // 이미 지난 방송은 건너뛰어요 (다시 들어와도 반복 안 함)
@@ -676,7 +676,7 @@ function exam() {
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
     }
     if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
-    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end }); finishSession(); }
+    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { kind: 'end', delay: CHIME_MS.end }); finishSession(); }
   };
   tick = setInterval(step, 250); step();
 }
@@ -834,8 +834,16 @@ function omrSub(sess) {
 }
 // 성명 칸: 글자마다 초성·중성·종성 동그라미 (꾸밈용, 채점과 상관없어요)
 const JAMO = ['ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', 'ㄱㄲㄴㄷㄹㅁㅂㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
-let nameGridH = '';
-const nameGrid = () => (nameGridH ||= `<div class="ngrid" aria-hidden="true"><div class="ngh"><b>성&emsp;&emsp;명</b><small>(빈칸 없이 왼쪽부터 붙여 적기)</small></div><div class="ngc">${[0, 1, 2, 3].map(() => `<div class="ngch"><div class="ngw"></div><div class="ngj">${JAMO.map(s => `<span>${[...s].map(j => `<i>${j}</i>`).join('')}</span>`).join('')}</div></div>`).join('')}</div></div>`);
+// 이름 글자를 초성·중성·종성 번호로 나눠요 (한글 음절만)
+function nameJamo(name) {
+  return [...String(name || '').replace(/\s/g, '')].slice(0, 4).map(ch => {
+    const c = ch.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return null;
+    const cho = Math.floor(c / 588), jung = Math.floor((c % 588) / 28), jong = c % 28;
+    const L = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[cho], V = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'[jung], T = jong ? ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'[jong] : '';
+    return { ch, r: [JAMO[0].indexOf(L), JAMO[1].indexOf(V), T ? JAMO[2].indexOf(T) : -1] };
+  });
+}
+const nameGrid = sess => { const nm = sess.nameMarks || {}; return `<div class="ngrid"><div class="ngh"><b>성&emsp;&emsp;명</b><small>(빈칸 없이 왼쪽부터 붙여 적기)</small><button type="button" class="ngauto" id="ngauto">이름대로 채우기</button></div><div class="ngc">${[0, 1, 2, 3].map(c => `<div class="ngch"><div class="ngw" id="ngw${c}">${esc(sess.nameChars?.[c] || '')}</div><div class="ngj">${JAMO.map((row, r) => `<span>${[...row].map((j, k) => `<i role="button" tabindex="-1" aria-label="${c + 1}번째 글자 ${j}" aria-pressed="${nm[`${c}_${r}`] === k}" class="${nm[`${c}_${r}`] === k ? 'on' : ''}" data-nc="${c}" data-nr="${r}" data-nk="${k}">${j}</i>`).join('')}</span>`).join('')}</div></div>`).join('')}</div></div>`; };
 export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') { curSess = sess; cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
@@ -888,19 +896,37 @@ export function renderOMR(el, sess, mode) {
   if (sun && !spec.tamgu) F += `<div class="formbox"><i>문형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`;
   if (sun && spec.choices) F += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => chipMark('choice', k + 1, t, sess)).join('')}</div>`;
   if (sun && spec.tamgu) F += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
-  const nm = showName ? at(...lay.name, 'ngwrap', nameGrid()) : '';
+  const nm = showName ? at(...lay.name, 'ngwrap', nameGrid(sess)) : '';
   const fm = F ? at(...(showName ? lay.forms : [28, 486, 169]), null, 'forms', F) : '';
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
-  el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
+  const zoomFit = store.get('omrZoom', (globalThis.innerWidth || 1200) >= 1000 ? 'fit' : 'big') === 'fit';
+  el.innerHTML = `<div class="omrzoom" role="group" aria-label="답안지 크기"><button type="button" data-zoom="fit" aria-pressed="${zoomFit}">화면 맞춤</button><button type="button" data-zoom="big" aria-pressed="${!zoomFit}">크게</button></div><div class="omrscroll${zoomFit ? ' fit' : ''}"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 쓰지 않아요. 고칠 때는 수정테이프를 써요.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
   if (el.id === 'omr') setTimeout(markCur);
-  $('#nm', el).onchange = e => store.set('name', e.target.value);
+  $('#nm', el).onchange = e => { store.set('name', e.target.value); if (!Object.keys(sess.nameMarks || {}).length) fillName(); };
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
+  const fillName = () => {
+    const parts = nameJamo(store.get('name', '')); sess.nameMarks = {}; sess.nameChars = [];
+    parts.forEach((p, c) => { if (!p) return; sess.nameChars[c] = p.ch; p.r.forEach((k, r) => { if (k >= 0) sess.nameMarks[`${c}_${r}`] = k; }); });
+    $$('.ngj i', el).forEach(i => { const on = sess.nameMarks[`${i.dataset.nc}_${i.dataset.nr}`] === +i.dataset.nk; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
+    [0, 1, 2, 3].forEach(c => { const w = $(`#ngw${c}`, el); if (w) w.textContent = sess.nameChars[c] || ''; });
+  };
   el.onclick = e => {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
+    const zb = e.target.closest('[data-zoom]'); if (zb) { store.set('omrZoom', zb.dataset.zoom); $('.omrscroll', el).classList.toggle('fit', zb.dataset.zoom === 'fit'); $$('[data-zoom]', el).forEach(x => x.setAttribute('aria-pressed', x === zb)); return; }
+    if (e.target.closest('#ngauto')) { if (!store.get('name', '')) { toast('왼쪽 성명 칸에 이름을 먼저 적어 주세요'); $('#nm', el)?.focus(); return; } fillName(); return; }
+    const ni = e.target.closest('.ngj i');
+    if (ni) {
+      const key = `${ni.dataset.nc}_${ni.dataset.nr}`, k = +ni.dataset.nk, m = sess.nameMarks || (sess.nameMarks = {});
+      if (m[key] === k) delete m[key]; else m[key] = k;
+      $$(`.ngj i[data-nc="${ni.dataset.nc}"][data-nr="${ni.dataset.nr}"]`, el).forEach(x => { const on = m[key] === +x.dataset.nk; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      try { navigator.vibrate?.(8); } catch {}
+      return;
+    }
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
-    if (document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이라 바로 시작했어요'); }
+    const pre = /^(id\d|g|c\d|n\d|form|choice)$/.test(b.dataset.q);
+    if (!pre && document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이라 바로 시작했어요'); }
     const q = b.dataset.q, v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
     const i = m.indexOf(v);
     if (i >= 0) { m.splice(i, 1); sess.edits++; }
@@ -1663,6 +1689,23 @@ function endFocus(done) {
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
 function focusCheck() { const f = focusRun(); if (f && Date.now() >= f.end) endFocus(true); }
+const MY_CLIPS = [['pre', '예비령'], ['ready', '준비령'], ['start', '본령 · 시험 시작'], ['lis', '듣기평가 시작 안내·음악'], ['w10', '종료 10분 전'], ['end', '종료령']];
+async function loadMyClips() { for (const [k] of MY_CLIPS) { try { const r = await loadPaper('clip:' + k); if (r?.blob) setUserClip(k, URL.createObjectURL(r.blob)); } catch {} } }
+loadMyClips();
+function myClipsCard() {
+  return `<div class="card myclips"><h3>내 안내방송 음원</h3>
+    <p class="muted">학교나 시험 기관이 나눠 준 실제 방송 파일이 있으면 여기 올려 두세요. 이 기기에만 저장되고, 시험 때 해당 안내 대신 그 파일이 나와요. 마킹데이는 공식 방송 녹음을 앱에 싣지 않아요(저작권).</p>
+    ${MY_CLIPS.map(([k, t]) => `<div class="mcrow"><span>${t}</span><b class="${hasUserClip(k) ? 'ok' : ''}">${hasUserClip(k) ? '내 파일' : '기본 음성'}</b><label class="btn sm">파일 고르기<input type="file" accept="audio/*" data-clip="${k}" hidden></label>${hasUserClip(k) ? `<button class="btn sm" data-clipdel="${k}">지우기</button>` : ''}</div>`).join('')}</div>`;
+}
+function bindMyClips(redraw) {
+  $$('[data-clip]').forEach(i => i.onchange = async () => {
+    const f = i.files?.[0]; if (!f) return;
+    if (!/^audio\//.test(f.type)) return toast('소리 파일만 올릴 수 있어요');
+    if (f.size > 30 * 1024 * 1024) return toast('30MB보다 작은 파일만 올릴 수 있어요');
+    await savePaper('clip:' + i.dataset.clip, { blob: f, name: f.name }); setUserClip(i.dataset.clip, URL.createObjectURL(f)); toast('저장했어요'); redraw();
+  });
+  $$('[data-clipdel]').forEach(b => b.onclick = async () => { await delPaper('clip:' + b.dataset.clipdel); setUserClip(b.dataset.clipdel, null); redraw(); });
+}
 function noise() {
   const lv = store.get('noiseLv', { ...NOISE_PRESETS.normal }); delete lv.name;
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };
@@ -1684,8 +1727,9 @@ function noise() {
     ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}" aria-label="${l}"><button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
     <div class="slider"><span>전체 세기 <b id="mvb">${lv.step || 4}단계</b></span><input type="range" min="1" max="5" step="1" id="mv" value="${lv.step || 4}" aria-label="전체 세기 1~5단계"><span></span></div>
     <button class="btn big" id="tog">${on ? '소리 끄기' : '소리 켜기'}</button>
-    <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
-  </div>`;
+    <p class="muted center">고사실 소리는 실제로 녹음한 소음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
+  </div>` + myClipsCard();
+  bindMyClips(() => noise());
   const tog = $('#tog');
   const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); const r = on && focusRun(); if (r?.ramp) setMaster(stepGain(rampStep(r))); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
   tog.onclick = () => setOn(!on);
@@ -1770,7 +1814,7 @@ function plus() {
       ${row('시험장 소리 · 안내방송 · 인쇄 OMR', '모두', '모두')}
       ${row('마킹쌤 (해설·진단·계획)', `하루 ${AI_LIMIT}번`, `하루 ${PLUS_AI}번`)}
       ${row('종합 성적 리포트 PDF', '미리보기', '인쇄 · 저장')}
-      ${row('기기 간 기록 동기화', '-', '계정 출시 후')}
+      ${row('계정 · 기기 간 기록 동기화', '로그인하면 무료', '로그인하면 무료')}
       ${row('광고', '홈·결과 화면 아래 1개', '없음')}
     </tbody></table>
     <div class="planact">
@@ -1922,7 +1966,7 @@ function account() {
     const until = acct.proUntil(), last = store.get('lastSync', 0);
     body = `<div class="card"><p class="muted">로그인 계정</p><h3>${esc(u.email || '')}</h3>
       <p>${pro ? `Pro 이용 중${until ? ` · 다음 갱신 ${esc(String(until).slice(0, 10))}` : ''}` : '무료 계정'}</p>
-      ${pro ? `<button class="btn" id="syncnow">지금 동기화</button><p class="muted" id="synced">${last ? `마지막 동기화 ${esc(new Date(last).toLocaleString('ko-KR'))}` : ''}</p>` : `<p class="muted">클라우드 동기화는 Pro 계정에서 켜져요. 그 밖의 기능은 모두 그대로 쓸 수 있어요.</p>`}
+      ${`<button class="btn" id="syncnow">지금 동기화</button><p class="muted" id="synced">${last ? `마지막 동기화 ${esc(new Date(last).toLocaleString('ko-KR'))}` : ''}</p><p class="muted">로그인하면 시험 기록·오답노트·목표가 폰·패드·노트북에서 같이 보여요.</p>`}
       ${pro && acct.portalUrl() ? `<a class="btn" href="${esc(acct.portalUrl())}" target="_blank" rel="noopener">구독 관리</a>` : ''}
       <button class="btn" id="logout">로그아웃</button></div>`;
   }

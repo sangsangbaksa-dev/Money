@@ -161,10 +161,14 @@ function speakTTS(text, { delay = 0, onstart, onend } = {}, my = seq) {
 
 // 안내방송 한 줄 읽기. 녹음 파일이 있으면 그것을, 없거나 못 받으면(오프라인·차단·재생 거부) 브라우저 음성으로.
 // onstart/onend는 실제로 소리가 나기 시작할 때와 끝날 때 한 번씩 불러요 (그동안 시험장 소리를 줄여요).
-export function speak(text, { delay = 0, onstart, onend } = {}) {
+// 내가 올린 음원: 학생이 가진 실제 방송 파일(학교 배포본 등)을 기기에만 두고 재생해요. 앱은 공식 녹음을 싣지 않아요
+const userClips = new Map();
+export const setUserClip = (kind, url) => { const o = userClips.get(kind); if (o && o !== url) try { URL.revokeObjectURL(o); } catch {} url ? userClips.set(kind, url) : userClips.delete(kind); };
+export const hasUserClip = kind => userClips.has(kind);
+export function speak(text, { delay = 0, onstart, onend, kind } = {}) {
   if (!text) return false;
   hush();
-  const my = seq, url = clipUrl(text), p = url && getPlayer();
+  const my = seq, url = (kind && userClips.get(kind)) || clipUrl(text), p = url && getPlayer();
   if (!p || (bad.get(url) || 0) > Date.now()) return speakTTS(text, { delay, onstart, onend }, my);
   const t0 = Date.now();
   let started = false, ended = false, guard = 0, wait = 0;
