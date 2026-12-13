@@ -144,3 +144,17 @@
 .nextrev b{color:var(--acctx)}
 .pill.soon{background:var(--accsoft);color:var(--acctx)}
 @media print{.spark{color:#000}}
+
+/* 분석 카드 정렬 · 읽기 쉬운 라벨 */
+.heatw{display:grid;gap:10px}
+.heatw>.muted{margin:0;font-size:13px;line-height:1.55}
+.heatw .heatleg{margin-top:0}
+.heatw h3.mt{margin:6px 0 0;font-size:15px}
+.heat{gap:5px}
+.secbar span{font-size:11px;color:var(--ink3)}
+.tagst{display:grid;gap:8px}
+.tagst>.muted{margin:0;font-size:13px;line-height:1.55}
+.tagst .goalrow{margin:4px 0}
+.rcard.empty{min-height:140px}
+.rctr .spark{vertical-align:middle}
+@media (max-width:400px){.heat{gap:3px}}

@@ -470,7 +470,7 @@ function exam() {
       c.ok ? toast(`구간 목표 통과 · ${c.q}번까지 ${c.min}분`) : banner(`목표보다 늦어요: ${c.q}번까지 ${c.min}분`, 'warn');
     }
     if (tr && !sess.tx && left <= txAt) { said.w10 = 1; startTransfer(); banner(`종료 ${Math.round(txAt / 60)}분 전입니다 · 지금 OMR에 옮겨 적으세요`, 'warn'); }
-    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner('종료 10분 전입니다', 'warn'); }
+    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; banner(digital ? '종료 10분 전입니다' : '종료 10분 전입니다 · 지금 답안지에 마킹을 시작하세요', 'warn'); }
     if (left <= 300 && !said.w5) { said.w5 = 1; banner('종료 5분 전입니다', 'warn'); }
     if (reserve) { // 검토 시간을 남기려면 지금쯤 몇 번까지 풀었어야 하는지
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
@@ -826,10 +826,13 @@ function resultView(rec) {
     ${fold('rf-time', '시간 분석', [rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
+    <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
     <div class="airow center">${aiBtn('aireview', 'AI 시험 총평')}</div><div class="aiout" id="revout" hidden></div>
     <div class="row">${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
   $('#next').onclick = () => (more ? score() : (run = null, go('records')));
+  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
+    m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
   $('#aireview').onclick = async e => {
@@ -839,6 +842,8 @@ function resultView(rec) {
   };
 }
 
+// 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
+function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; store.set('records', R); } }
 function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; store.set('records', R); } }
 
 // ───────── 오답노트 ─────────
@@ -1222,8 +1227,9 @@ function records() {
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
+    ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
@@ -1254,6 +1260,7 @@ function bindBackup() {
         id: S(r.id, 40), date: isDay(r.date) ? r.date : today(), type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
         score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
         wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
+        ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120) } : {}),
         pace: Array.isArray(r.pace) ? r.pace.filter(isObj).slice(0, 20).map(p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null }));
       store.set('records', recs().concat(inRecs));
       if (isObj(d.notes)) {

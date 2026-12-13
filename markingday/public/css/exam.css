@@ -130,3 +130,10 @@
 .rfold>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r2)}
 .rfoldb{display:grid;gap:10px;padding:0 12px 12px}
 @media (prefers-reduced-motion:reduce){.rfold>summary::after{transition:none}}
+
+/* 시험 기록 메모 */
+.rmemo{display:grid;gap:4px;margin:12px 0 4px;text-align:left;font-size:13px;font-weight:600}
+.rmemo input{font-weight:400}
+.rmemo small{font-weight:400;font-size:12px}
+.rmemo-v{margin:4px 0;padding:6px 10px;border-left:3px solid var(--acc);background:var(--accsoft);color:var(--acctx);border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+.memodot{display:inline-block;width:6px;height:6px;margin-left:4px;border-radius:50%;background:var(--acc);vertical-align:middle}

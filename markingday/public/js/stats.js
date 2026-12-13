@@ -217,7 +217,7 @@ export function renderHeatmap(container, records, subject) {
     ${secHtml(cells)}
     <div class="heatleg" aria-hidden="true"><span>안 틀림</span>${[0, 1, 2, 3, 4, 5].map(l => `<i class="hc l${l}"></i>`).join('')}<span>매번 틀림</span></div>
     <h3 class="mt">가장 자주 틀리는 번호</h3>
-    ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없어요.</p>'}
+    ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없어요. 지금처럼만 가요!</p>'}
   </div>`;
 }
 

@@ -539,3 +539,61 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
   button.tile:hover,.qa:hover{transform:none}
   .btn:not(:disabled):active,.iconbtn:active,.chipb:not(:disabled):active,.hero:active,.fcface:active,#tabs a:active .ic{transform:none}
 }
+
+/* ───────── 홈·분석 화면 다듬기: 큰 숫자 하나, 흐린 라벨, 고른 카드 격자 ───────── */
+/* 히어로 두 장(D-day · 실전 모드)은 높이를 맞추고 가운데 정렬 */
+.hello{align-items:stretch}
+.dday,.hero{min-height:136px;align-content:center}
+.dday .lab{font-weight:600;letter-spacing:0}
+.dday strong{font-size:48px;margin:2px 0}
+.hero .tag{margin-bottom:4px}
+.hero span:not(.tag){opacity:.92}
+
+/* 요약 타일: 위에 작은 라벨, 아래 큰 숫자 */
+.grid4{gap:10px}
+.tile{gap:6px;align-content:space-between;min-height:84px}
+.tile span{font-size:12px;font-weight:600;color:var(--ink3)}
+.tile b{font-size:24px;line-height:1.15;color:var(--ink)}
+.tile small{font-size:13px;color:var(--ink3);font-weight:600}
+
+/* 다음 시험 카드: 히어로와 이어지는 강조 카드 */
+.nextcard{position:relative;overflow:hidden;padding-left:22px;min-height:68px;background:color-mix(in srgb,var(--accsoft) 55%,var(--card));border-color:color-mix(in srgb,var(--acc) 22%,var(--line))}
+.nextcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
+.nextcard .nextex{gap:10px}
+.nextcard .nextex .muted{font-size:12px;font-weight:600;white-space:nowrap}
+.nextcard .nextex b{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.nextcard .link{color:var(--acctx);font-weight:700}
+
+/* 카드 제목: 같은 크기·같은 간격 */
+.two>.card{display:flex;flex-direction:column}
+.two>.card>h3:first-child,.ch h3{font-size:16px;font-weight:700;margin:0 0 12px}
+.ch h3{margin:0}
+.two>.card .muted{font-size:13px;line-height:1.55}
+.bars{margin-top:auto}
+
+/* 바로 가기: 아이콘 격자 (2칸 → 4칸) */
+.quick:not(.fcentry){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:var(--gap)}
+.quick:not(.fcentry) .qa{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;row-gap:4px;align-items:start;align-content:start;min-height:128px}
+.quick:not(.fcentry) .qa .ic{grid-row:auto;width:40px;height:40px;margin-bottom:6px}
+.quick:not(.fcentry) .qa b{font-size:15px;line-height:1.3}
+.quick:not(.fcentry) .qa span{font-size:12px;line-height:1.45;color:var(--ink3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+@media (min-width:640px){.quick:not(.fcentry){grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* 분석 화면: 과목 칩과 진단 카드 */
+.insight{border-left:4px solid var(--acc)}
+.insight .ch b{font-size:15px}
+.insight p{line-height:1.6;color:var(--ink2)}
+.empty{min-height:180px;align-content:center}
+.empty p{line-height:1.6}
+
+@media (max-width:420px){
+  .dday,.hero{min-height:120px}
+  .dday strong{font-size:40px}
+  .tile{min-height:76px}.tile b{font-size:21px}
+  .quick:not(.fcentry) .qa{min-height:118px;padding:14px}
+}
+@media (min-width:1000px){
+  .dday,.hero{min-height:168px}
+  .dday strong{font-size:56px}
+  .tile{min-height:96px}.tile b{font-size:28px}
+}
