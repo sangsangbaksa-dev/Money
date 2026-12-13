@@ -294,5 +294,4 @@ export function bell(kind) {
     const seq = { ready: [659, 784], start: [523, 659, 784, 1047], warn: [880, 880], end: [1047, 784, 659, 523] }[kind] || [880];
     seq.forEach((f, i) => tone(f, t + i * .45, 1.3, .22));
   } catch {}
-  load();   // 사용자가 누른 순간에 미리 받아 두기
 }

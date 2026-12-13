@@ -447,7 +447,7 @@ function exam() {
     if (!$('#remain')) return;
     const el = (Date.now() - sess.t0) / 1000;
     syncNoise();
-    if (analog) { setHands(daySec(el)); $('#now').textContent = `종료 ${hm3(daySec(total))}`; }
+    if (analog) { setHands(daySec(el)); $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`; }
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
       if (sess.at && el >= -300 && !said.pre) { said.pre = 1; banner('예비령 · 5분 뒤 시험이 시작돼요', 'ready'); }
@@ -525,7 +525,7 @@ let wakeLock = null, wantAwake = false;
 async function keepAwake(on) {
   wantAwake = on;
   try {
-    if (on && !wakeLock && navigator.wakeLock && document.visibilityState !== 'hidden') { const l = await navigator.wakeLock.request('screen'); if (!wantAwake) { l.release?.(); return; } wakeLock = l; l.addEventListener?.('release', () => { if (wakeLock === l) wakeLock = null; }); }
+    if (on && !wakeLock && navigator.wakeLock && document.visibilityState !== 'hidden') { const l = await navigator.wakeLock.request('screen'); if (!wantAwake || wakeLock) { l.release?.(); return; } wakeLock = l; l.addEventListener?.('release', () => { if (wakeLock === l) wakeLock = null; }); }
     else if (!on && wakeLock) { const l = wakeLock; wakeLock = null; await l.release?.(); }
   } catch {}
 }
@@ -543,7 +543,7 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('keydown', e => {
   if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^[lLㅣ]$/.test(e.key)) { e.preventDefault(); $('#lap')?.click(); }
+  if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
 });
 const EVENTS = [
   { msg: '감독관이 본인 확인을 하고 있어요. 그대로 계속 푸세요', snd: ['steps'] },
@@ -560,7 +560,7 @@ function suddenEvent(sess, loud) {
   if (!loud || !run?.noise) return;
   const lv = run.noise; // 잠깐 크게 냈다가 4초 뒤 원래 세기로
   ev.snd.forEach(n => setLevel(n, Math.min(1, (+lv[n] || 0) * 2 + .35)));
-  setTimeout(() => { if (run?.noise === lv && !run.muted) ev.snd.forEach(n => setLevel(n, +lv[n] || 0)); }, 4000);
+  setTimeout(() => { if (run?.noise === lv && !run.muted && run.queue[run.i] === sess && document.body.dataset.view === 'exam') ev.snd.forEach(n => setLevel(n, +lv[n] || 0)); }, 4000);
 }
 
 function finishSession() {
@@ -923,7 +923,7 @@ function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { store.set('studyRun', { subject: subj, start: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
     $('#pause').onclick = () => { const x = store.get('studyRun'); if (x.paused) { x.paused = false; x.start = Date.now(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; } store.set('studyRun', x); study(); };
@@ -1303,17 +1303,18 @@ function noise() {
     <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
   </div>`;
   const tog = $('#tog');
-  const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
+  const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); const r = on && focusRun(); if (r?.ramp) setMaster(stepGain(rampStep(r))); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
   tog.onclick = () => setOn(!on);
   app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); store.set('noiseLv', lv); } if (e.target.id === 'mv') { lv.step = +e.target.value; $('#mvb').textContent = lv.step + '단계'; const r = focusRun(); if (!r?.ramp) setMaster(stepGain(lv.step)); store.set('noiseLv', lv); } };
   $$('[data-t]').forEach(b => b.onclick = () => previewSound(b.dataset.t));
   $$('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); app.oninput = null; stopNoise(); noise(); });
   // 집중 타이머
-  $$('[data-fm]').forEach(b => b.onclick = () => { fc.min = +b.dataset.fm; store.set('focusCfg', fc); noise(); });
+  $$('[data-fm]').forEach(b => b.onclick = () => { fc.min = +b.dataset.fm; store.set('focusCfg', fc); $$('[data-fm]').forEach(x => x.classList.toggle('on', x === b)); $('#ftime').textContent = fmt(fc.min * 60); });
   $$('[data-fs]').forEach(b => b.onclick = () => { fc.sub = b.dataset.fs; store.set('focusCfg', fc); $$('[data-fs]').forEach(x => x.classList.toggle('on', x === b)); });
   $('#framp').onchange = e => { fc.ramp = e.target.checked; store.set('focusCfg', fc); };
   $('#ftog').onclick = () => {
     if (focusRun()) { endFocus(false); return noise(); }
+    if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 돌고 있어요 · 먼저 저장해 주세요');
     store.set('focus', { start: Date.now(), end: Date.now() + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
     bell('start'); noise();
   };
