@@ -718,3 +718,71 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 @keyframes dlgfade{from{opacity:0}}
 .dlg{animation:dlgfade .14s ease-out}
 @media (prefers-reduced-motion:reduce){body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n),.dlg{animation:none!important}}
+
+/* 차분한 톤: 그라데이션·광택·번짐을 걷어 내고 단색·얇은 선·여백으로 */
+.btn.ai{background:var(--navy);color:#fff}
+.aiout{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--navy)}
+.dday{background:var(--navy)}
+.dday::after{display:none}
+.hero{background:var(--acc);box-shadow:none}
+.barc i{background:var(--acc)}
+.mkhero{background:var(--card)}
+.examtop{background:var(--navy);box-shadow:none}
+.prog i{background:var(--acc)}
+.result::before{display:none}
+.scorebig strong{background:none;-webkit-text-fill-color:currentColor;color:var(--ink)}
+@media (prefers-color-scheme:dark){body{background:var(--bg)}}
+.card{box-shadow:none}
+/* 플러스 */
+.plusbar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:4px 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.plusbar span{font-size:13.5px;color:var(--ink2)}.plusbar b{color:var(--ink);margin-right:6px}
+.plusbar em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--acctx,var(--acc));white-space:nowrap}
+.plan{display:grid;gap:12px}
+.planst{margin:0;font-weight:700}
+.ptable{width:100%;border-collapse:collapse;font-size:14px}
+.ptable th,.ptable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.ptable thead th{font-size:12.5px;color:var(--ink2);font-weight:600}
+.ptable td:last-child{font-weight:600}
+.ptable tbody th{font-weight:500}
+.planact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.small{font-size:12.5px}
+.rlink{display:grid;gap:3px;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;margin-bottom:12px}
+.rlink span{font-size:13px;color:var(--ink2)}
+/* 리포트 */
+.rprint{display:grid;gap:12px}
+.rp h3{margin:0 0 8px;font-size:15px}
+.rptable td,.rptable th{text-align:right}.rptable th:first-child,.rptable tbody th{text-align:left}
+.rptable .up{color:#1d8a4e}.rptable .dn{color:#c8385a}
+.rplist{margin:0;padding-left:20px;display:grid;gap:6px}
+.rplist li b{font-weight:600;margin-right:6px}.rplist li span{color:var(--ink2)}
+.rplock{position:relative;display:grid;gap:12px;max-height:220px;overflow:hidden;filter:blur(3px);pointer-events:none;user-select:none}
+.rpgate{display:grid;gap:10px;justify-items:start}
+.rpgate p{margin:0;line-height:1.6}
+.rpfoot{margin:0}
+@media print{
+  body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs{display:none!important}
+  body.printing-rp .rprint{display:grid;gap:8px}
+  body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
+}
+/* 소개 페이지 */
+.lp-hero{display:grid;gap:18px;align-items:center;padding:12px 0 8px}
+@media (min-width:760px){.lp-hero{grid-template-columns:1.2fr .8fr;padding:28px 0 18px}}
+.lp-eyebrow{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--acctx,var(--acc));letter-spacing:.02em}
+.lp-copy h1{margin:0;font-size:clamp(28px,5.4vw,44px);line-height:1.18;letter-spacing:-.03em;color:var(--ink)}
+.lp-lead{margin:14px 0 18px;font-size:16px;line-height:1.7;color:var(--ink2);max-width:34em}
+.lp-cta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.btn.big{min-height:48px;padding:0 20px;font-size:15.5px}
+.lp-art{margin:0;justify-self:center;text-align:center}
+.lp-art img{width:min(300px,70vw);height:auto;display:block}
+.lp-art figcaption{font-size:12px;color:var(--ink3,var(--ink2));margin-top:4px}
+.lp-sec{padding:22px 0 6px;border-top:1px solid var(--line);margin-top:14px}
+.lp-sec h2{margin:0 0 12px;font-size:20px;letter-spacing:-.02em}
+.lp-grid{list-style:none;margin:0;padding:0;display:grid;gap:14px 24px}
+@media (min-width:640px){.lp-grid{grid-template-columns:1fr 1fr}}
+.lp-grid b{font-size:15px}.lp-grid p{margin:4px 0 0;color:var(--ink2);line-height:1.6;font-size:14px}
+.lp-plans{display:grid;gap:12px}
+@media (min-width:640px){.lp-plans{grid-template-columns:1fr 1fr}}
+.lp-plans .card{display:grid;gap:6px;align-content:start}
+.lp-plans .card.on{border-color:var(--ink)}
+.lp-plans h3{margin:0;font-size:15px}.lp-p{margin:0;font-size:22px;font-weight:800}
+body[data-view=welcome] #tabs{display:none}

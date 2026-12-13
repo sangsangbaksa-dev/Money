@@ -77,9 +77,9 @@ let run = null, tick = null, sTick = null, fTick = null;
 
 // ───────── 라우터와 탭 ─────────
 const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
-const views = { ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
+const views = { plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
 function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
-function render(v = (location.hash.slice(1) || 'home'), arg) {
+function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
   if (!views[v] || (v === 'exam' && !run)) v = 'home';
   if (v !== 'exam' && tick) { clearInterval(tick); tick = null; }
   if (v !== 'study' && sTick) { clearInterval(sTick); sTick = null; }
@@ -90,7 +90,7 @@ function render(v = (location.hash.slice(1) || 'home'), arg) {
   focusCheck();
   closeDlg();
   document.body.dataset.view = v;
-  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
   try { window.scrollTo(0, 0); } catch {}
@@ -136,9 +136,21 @@ const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ?
 function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
 
 // ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
-const AI_LIMIT = 10;
+const AI_LIMIT = 10, PLUS_AI = 40;
+// 마킹데이 플러스: 결제 계정이 연결되면 그 구독 상태를, 아직이면(지금) 7일 무료 체험만 써요. 가격·결제는 출시 때 정해요
+function plusState() {
+  if (acct.configured) return acct.isPro() ? 'pro' : 'free';
+  const t = num(store.get('plusTrial', 0));
+  return t && Date.now() < t ? 'trial' : 'free';
+}
+const isPlus = () => plusState() !== 'free';
+const aiCap = () => (isPlus() ? PLUS_AI : AI_LIMIT);
+const trialDays = () => Math.max(0, Math.ceil((num(store.get('plusTrial', 0)) - Date.now()) / 864e5));
+async function paywall(why) {
+  if (await ask(`${why} 마킹데이 플러스에서 쓸 수 있어요. 7일 동안 무료로 써 볼 수 있어요.`, '플러스 보기', '닫기')) go('plus');
+}
 const uid = () => { let u = store.get('uid', ''); if (!u) { u = Math.random().toString(36).slice(2, 12); store.set('uid', u); } return u; };
-function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? Math.max(0, AI_LIMIT - u.n) : AI_LIMIT; }
+function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? Math.max(0, aiCap() - u.n) : aiCap(); }
 // 같은 질문은 저장해 둔 답을 바로 보여 줘요 (7일, 최근 40개). 하루 횟수도 쓰지 않아요.
 const hash = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 const aiKey = (kind, payload) => kind + ':' + hash(JSON.stringify(payload)) + ':' + String(payload.image?.length || 0);
@@ -154,7 +166,7 @@ function thinkStart() {
 }
 async function askAI(kind, payload, btn) {
   const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
-  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { toast(`오늘 마킹쌤은 ${AI_LIMIT}번까지예요. 내일 다시 쓸 수 있어요`); return null; }
+  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { isPlus() ? toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`) : paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 하루 ${PLUS_AI}번까지는`); return null; }
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 마킹쌤이 생각 중'; }
   const thought = thinkStart();
   if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }
@@ -233,7 +245,8 @@ function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
     <button class="qa" data-go="account">${icon('home')}<b>계정·동기화</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
   </section>
-  <p class="foot">마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
+  ${isPlus() ? '' : `<button class="plusbar" data-go="plus"><span><b>마킹데이 플러스</b> 마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음</span><em>7일 무료</em></button>`}
+  <p class="foot"><a href="#welcome" data-go="welcome">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>모의고사·내신 일정을 넣어 두세요</b></div>';
 }
@@ -1523,6 +1536,7 @@ function records() {
     <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>
     <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '마킹쌤 오답 원인')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
   </section>
+  <button class="card rlink" data-go="report"><b>종합 성적 리포트</b><span>과목별 흐름, 자주 틀리는 구간, 옮겨 적기 손실, 다음 시험 할 일을 A4 한 장으로${isPlus() ? '' : ' · 플러스'}</span></button>
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().map(r => `
@@ -1744,6 +1758,112 @@ async function printSheets(ce, { paper = false, omr = false, ink = null } = {}) 
 }
 
 // ───────── AI 모아 보기 ─────────
+// ── 마킹데이 플러스 ──
+function plus() {
+  const st = plusState(), used = !!store.get('plusTrialUsed', false), wait = store.get('plusWait', '');
+  const row = (t, f, p) => `<tr><th>${t}</th><td>${f}</td><td>${p}</td></tr>`;
+  app.innerHTML = pageTitle('마킹데이 플러스', '실전 연습은 무료 그대로, 분석과 마킹쌤을 더 많이') + `
+  <section class="card plan">
+    <p class="planst">${st === 'pro' ? '플러스 이용 중' : st === 'trial' ? `무료 체험 중 · ${trialDays()}일 남음` : '지금은 무료로 쓰고 있어요'}</p>
+    <table class="ptable"><thead><tr><th></th><th>무료</th><th>플러스</th></tr></thead><tbody>
+      ${row('OMR 실전 연습 · 채점 · 오답노트', '모두', '모두')}
+      ${row('시험장 소리 · 안내방송 · 인쇄 OMR', '모두', '모두')}
+      ${row('마킹쌤 (해설·진단·계획)', `하루 ${AI_LIMIT}번`, `하루 ${PLUS_AI}번`)}
+      ${row('종합 성적 리포트 PDF', '미리보기', '인쇄 · 저장')}
+      ${row('기기 간 기록 동기화', '-', '계정 출시 후')}
+      ${row('광고', '홈·결과 화면 아래 1개', '없음')}
+    </tbody></table>
+    <div class="planact">
+      ${st === 'free' && !used ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
+      ${st === 'free' && used ? '<p class="muted">무료 체험을 이미 썼어요. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있어요.</p>' : ''}
+      ${st !== 'pro' ? `<button class="btn" id="pwait">${wait ? '출시 알림 신청됨' : '유료 출시 알림 받기'}</button>` : ''}
+    </div>
+    <p class="muted small">가격은 출시 때 이 화면에 먼저 알려 드려요. 체험이 끝나도 기록과 오답노트는 그대로 남아요.</p>
+  </section>
+  <section class="card plan">
+    <h3>학원·학교용</h3>
+    <p class="muted">선생님이 시험 정답·배점을 코드로 나눠 주면 학생은 코드만 넣고 바로 채점해요. 반별 점수 분포를 볼 수 있어요. 도입 문의는 준비 중이에요.</p>
+  </section>`;
+  $('#trial')?.addEventListener('click', () => { store.set('plusTrial', Date.now() + 7 * 864e5); store.set('plusTrialUsed', true); toast('7일 무료 체험을 시작했어요'); plus(); });
+  $('#pwait')?.addEventListener('click', () => { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); plus(); });
+}
+
+// ── 종합 성적 리포트 (A4 한 장) ──
+function report() {
+  const R = recs(), on = isPlus();
+  if (!R.length) { app.innerHTML = pageTitle('종합 성적 리포트') + `<div class="card empty"><p>시험을 한 번 치르고 채점하면 리포트를 만들어 드려요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`; return; }
+  const subs = [...new Set(R.map(r => r.subject))], tg = goalsData().targets, W = wrongItems();
+  const pct = r => Math.round((r.score / (r.max || 100)) * 100);
+  const rows = subs.map(sb => {
+    const rs = R.filter(r => r.subject === sb), last = rs[rs.length - 1], first = rs[0];
+    const avg = Math.round(rs.reduce((a, r) => a + r.score, 0) / rs.length), best = Math.max(...rs.map(r => r.score));
+    const d = rs.length > 1 ? last.score - first.score : 0;
+    return `<tr><th>${esc(sb)}</th><td>${rs.length}</td><td>${avg}</td><td>${best}</td><td>${last.score}${tg[sb] ? ` / 목표 ${esc(String(tg[sb]))}` : ''}</td><td class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${rs.length > 1 ? (d > 0 ? '+' : '') + d : '-'}</td></tr>`;
+  }).join('');
+  // 자주 틀리는 구간 (과목별 5문항 단위)
+  const zone = {};
+  for (const w of W) { const k = `${w.rec.subject} ${Math.floor((w.q - 1) / 5) * 5 + 1}~${Math.floor((w.q - 1) / 5) * 5 + 5}번`; zone[k] = (zone[k] || 0) + 1; }
+  const zones = Object.entries(zone).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const lost = R.reduce((a, r) => a + (r.mis || []).reduce((b, m) => b + num(m.lost), 0), 0);
+  const over = R.filter(r => r.limit && r.used > r.limit * 0.97).length;
+  const open = W.filter(w => w.status === 'open').length;
+  const todo = [
+    zones[0] && `${zones[0][0]} 구간 오답 다시 풀기 (${zones[0][1]}문항)`,
+    open && `오답노트에 남은 ${open}문항 정리하기`,
+    lost && `옮겨 적기에서 놓친 ${lost}점: 시험 끝 10분 전에 마킹 마치기`,
+    over && `시간이 빠듯했던 시험 ${over}번: 검토 시간 코치 켜고 풀기`,
+  ].filter(Boolean);
+  app.innerHTML = pageTitle('종합 성적 리포트', `시험 ${R.length}번 · ${esc(R[0].date)} ~ ${esc(R[R.length - 1].date)}`, `<button class="btn${on ? ' pri' : ''}" id="rpprint">${icon('print')}${on ? 'PDF로 저장·인쇄' : '인쇄 (플러스)'}</button>`) + `
+  <div class="rprint">
+  <section class="card rp"><h3>과목별 점수</h3><table class="ptable rptable"><thead><tr><th>과목</th><th>횟수</th><th>평균</th><th>최고</th><th>최근</th><th>처음 대비</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small">평균 ${Math.round(R.reduce((a, r) => a + pct(r), 0) / R.length)}% · 만점 대비 백분율 기준</p></section>
+  <div class="${on ? '' : 'rplock'}">
+  <section class="card rp"><h3>자주 틀리는 구간</h3>${zones.length ? `<ol class="rplist">${zones.map(([k, n]) => `<li><b>${esc(k)}</b><span>${n}문항</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 문항이 없어요.</p>'}</section>
+  <section class="card rp"><h3>실수로 잃은 점수</h3><p>옮겨 적기 손실 <b>${lost}점</b> · 시간이 빠듯했던 시험 <b>${over}번</b> · 정리 안 한 오답 <b>${open}문항</b></p></section>
+  <section class="card rp"><h3>다음 시험까지 할 일</h3>${todo.length ? `<ol class="rplist">${todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">지금 흐름을 그대로 이어 가면 돼요.</p>'}</section>
+  </div>
+  ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보여요.</b> 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있어요.</p><button class="btn pri" data-go="plus">7일 무료로 보기</button></div>`}
+  <p class="muted small rpfoot">마킹데이 종합 성적 리포트 · ${today()} 기준 · 이 기기에 저장된 기록으로 만들었어요</p>
+  </div>`;
+  $('#rpprint').onclick = () => {
+    if (!on) return paywall('종합 성적 리포트 저장·인쇄는');
+    document.body.classList.add('printing-rp'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-rp'), 500);
+  };
+}
+
+// ── 소개(랜딩) ──
+function welcome() {
+  store.set('seenWelcome', true);
+  const f = (t, d) => `<li><b>${t}</b><p>${d}</p></li>`;
+  app.innerHTML = `
+  <section class="lp-hero">
+    <div class="lp-copy">
+      <p class="lp-eyebrow">수능·내신 실전 연습</p>
+      <h1>문제는 풀었는데,<br>마킹에서 점수를 잃지 않게.</h1>
+      <p class="lp-lead">실제 답안지와 같은 배치의 OMR, 시험장 소리와 안내방송, 교시별 시간표로 시험 날을 그대로 연습해요. 채점과 오답 정리는 끝나자마자 바로.</p>
+      <div class="lp-cta"><button class="btn pri big" data-go="setup">무료로 시험 시작</button><button class="btn big" data-go="home">둘러보기</button></div>
+      <p class="muted small">가입 없이 바로 써요 · 기록은 이 기기에 저장</p>
+    </div>
+    <figure class="lp-art"><img src="img/mascot/cheer-512.webp" width="360" height="360" alt="마킹데이 캐릭터 마킹쌤"><figcaption>마킹쌤</figcaption></figure>
+  </section>
+  <section class="lp-sec"><h2>시험 날과 같은 조건</h2><ul class="lp-grid">
+    ${f('실제와 같은 답안지', '과목별 색과 칸 위치까지 맞춘 OMR. 홀짝형, 선택과목, 단답형 백·십·일 마킹까지.')}
+    ${f('시험장 소리 · 안내방송', '녹음한 고사실 소음 3단계와 교시별 안내방송, 종소리를 시간표대로 들려줘요.')}
+    ${f('옮겨 적기 점검', '시험지에 고른 답과 OMR 답이 다른 문항, 그래서 잃은 점수를 따로 보여 줘요.')}
+    ${f('시험지 PDF 그대로', '받은 시험지를 올리면 화면에서 필기하며 풀고, A4로 인쇄도 돼요.')}
+  </ul></section>
+  <section class="lp-sec"><h2>끝나면 바로 분석</h2><ul class="lp-grid">
+    ${f('자동 채점 · 오답노트', '틀린 문항이 오답노트로 모이고, 날짜에 맞춰 다시 풀게 알려 줘요.')}
+    ${f('시간 운영 기록', '문항별 걸린 시간, 오래 붙잡은 문항, 검토 시간이 남았는지까지.')}
+    ${f('마킹쌤', '시험지 사진 해설, 약점 진단, 시험까지 날짜별 공부 계획을 짜 줘요.')}
+    ${f('성적표 · 리포트', '모의고사 날짜별 성적표와 과목 흐름을 한눈에.')}
+  </ul></section>
+  <section class="lp-sec lp-price"><h2>요금</h2><div class="lp-plans">
+    <div class="card"><h3>무료</h3><p class="lp-p">0원</p><p class="muted">실전 연습, 채점, 오답노트, 시험장 소리, 인쇄 OMR 전부. 마킹쌤 하루 ${AI_LIMIT}번.</p></div>
+    <div class="card on"><h3>플러스</h3><p class="lp-p">출시 예정</p><p class="muted">마킹쌤 하루 ${PLUS_AI}번, 종합 성적 리포트 PDF, 광고 없음. 7일 무료 체험.</p><button class="btn pri" data-go="plus">플러스 자세히</button></div>
+  </div></section>
+  <p class="foot">마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+}
 function aiHub() {
   const R = recs(), open = wrongItems().filter(w => w.status === 'open').length;
   const tile = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
