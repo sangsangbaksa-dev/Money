@@ -49,8 +49,8 @@ export const NOISE_PRESETS = {
   normal: { name: '보통', step: 4, hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
   loud: { name: '모래주머니', step: 5, hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
 };
-// 5단계 = 옛 사이트(녹음 엔진 기본 전체 볼륨 .8, 소리 100%)와 같은 크기. 단계마다 1/5씩 줄어요 (4단계 .64, 3단계 .48).
-export const NOISE_MASTER = .8;
+// 2026-12-13 Waldo: 실제 시험장보다 너무 크다는 피드백으로 전체를 크게 낮춤(.8 → .3, 약 -8.5dB). 단계 비율은 그대로: 3단계 .18, 4단계 .24, 5단계 .3.
+export const NOISE_MASTER = .3;
 export const stepGain = s => NOISE_MASTER * Math.min(5, Math.max(1, Math.round(+s) || 4)) / 5;
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
