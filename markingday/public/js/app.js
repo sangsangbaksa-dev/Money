@@ -282,7 +282,7 @@ function setup() {
     <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">켜기 · 감독관 확인, 옆자리 소음</option></select></label></div>
-    <label>안내방송 음성 <select name="voice"><option value="on">켜기 · 예비령·준비령·종료 안내를 읽어 줘요</option><option value="off">끄기 · 화면 글로만</option></select></label>
+    <label>안내방송 음성 <select name="voice"><option value="on">켜기 · AI 합성 음성으로 예비령·준비령·종료 안내를 읽어 줘요 (실제 방송 아님)</option><option value="off">끄기 · 화면 글로만</option></select></label>
     ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>

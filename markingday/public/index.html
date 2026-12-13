@@ -10,13 +10,27 @@
 <meta name="theme-color" content="#0a0d15" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="마킹데이">
+<meta property="og:title" content="마킹데이 · 수능 실전 연습">
+<meta property="og:description" content="실제 수능 시간표, 수능형 OMR 답안지, 시험장 소리, 채점과 오답노트까지. 시험 날을 미리 한 번 살아 보기.">
+<meta property="og:url" content="https://markingday.vercel.app/">
+<meta property="og:image" content="https://markingday.vercel.app/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="마킹데이: 남은 시간 타이머와 수능형 OMR 답안지">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/favicon.ico" sizes="48x48">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="css/exam.css">
-  <link rel="stylesheet" href="css/stats.css">
+<link rel="stylesheet" href="css/exam.css">
+<link rel="stylesheet" href="css/stats.css">
+<!-- 웹 글꼴은 첫 화면을 막지 않게 늦게 붙여요 (그동안은 시스템 글꼴) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
 </head>
 <body>
 <nav id="tabs" class="tabs" aria-label="메뉴"></nav>

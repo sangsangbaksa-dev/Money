@@ -4,7 +4,7 @@
   --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
   --omr:#c63852;--omrbg:#fff8f9;--omrline:#f3c7cf;--mark:#151515;
   --r:18px;--r2:12px;--r3:22px;--gap:12px;--sh:0 1px 2px rgba(18,26,46,.04),0 8px 24px rgba(18,26,46,.06);
-  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","NanumBarunGothic","NanumGothic",Roboto,"Segoe UI",system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -517,7 +517,7 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 
 /* 태블릿 폭(768px 근처) 여유 */
 @media (min-width:640px) and (max-width:999px){
-  #app{padding:24px 24px calc(100px + env(safe-area-inset-bottom))}
+  #app{max-width:808px;padding:24px 24px calc(100px + env(safe-area-inset-bottom))}
   .examtop{margin:-24px -24px 14px;padding:14px 24px 16px}
   .ptitle h1{font-size:28px}
   .card{padding:20px}
@@ -683,7 +683,13 @@ body:not([data-view=exam]) #app>:nth-child(n+5){animation-delay:80ms}
 #tabs{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
 #tabs a{border-radius:var(--r2);position:relative}
 #tabs a.on{background:var(--accsoft)}
-#app{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+/* 좌우 여백 한 곳에서: 시험 상단 바가 여백만큼만 밖으로 나가 가로 넘침이 없게 */
+@media (max-width:999px){
+  #app{--px:16px;padding-left:max(var(--px),env(safe-area-inset-left));padding-right:max(var(--px),env(safe-area-inset-right))}
+  .examtop{margin-left:calc(-1 * max(var(--px),env(safe-area-inset-left)));margin-right:calc(-1 * max(var(--px),env(safe-area-inset-right)))}
+}
+@media (max-width:420px){#app{--px:12px}}
+@media (min-width:640px) and (max-width:999px){#app{--px:24px}}
 @media (min-width:1000px){
   #tabs{border-right:1px solid var(--line2);box-shadow:1px 0 0 rgba(255,255,255,.02),8px 0 32px -20px rgba(15,22,38,.18);padding:28px 14px}
   @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#tabs{background:color-mix(in srgb,var(--card) 70%,transparent)}}
@@ -694,3 +700,21 @@ body:not([data-view=exam]) #app>:nth-child(n+5){animation-delay:80ms}
   #app{max-width:1040px;padding:40px 48px 72px}
   .card{padding:24px}
 }
+
+/* ───── #7 검수 마감 (실제 브라우저 360/768/1280 × 라이트/다크) ───── */
+/* OMR 안내 문구: 흐린 빨강(대비 3.9:1) → 답안지 빨강 그대로(4.9:1) */
+.omr .omrfoot{opacity:1}
+/* 단축키 안내는 다크 모드에서도 밝은 답안지 위에 있어요 */
+.omr .kbd{color:#5b6478}
+/* 오답노트 '다시 풀어 보기' 버블이 넓은 화면에서 양 끝으로 흩어지지 않게 */
+.retry .b{margin:0}
+/* 채점 결과의 틀린 문항: 안쪽 스크롤 대신(키보드로 못 내리고 중간이 잘려 보임) 여러 칸으로 펼쳐요 */
+.result .wrong{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));column-gap:14px;font-size:13px}
+/* 화면 전환 모션: 같은 화면 안에서 칩·필터만 눌러도 전체가 다시 그려져 카드들이 6px씩 계단처럼 튀어 보였어요.
+   위치 이동과 시차는 빼고, 짧은 옅은 페이드만 남겨요 */
+@keyframes viewfade{from{opacity:.55}to{opacity:1}}
+body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){animation:viewfade .14s var(--ease-out) both;animation-delay:0ms}
+/* 대화상자: 배경막까지 커졌다 작아지던 것을 페이드만, 상자만 살짝 떠오르게 */
+@keyframes dlgfade{from{opacity:0}}
+.dlg{animation:dlgfade .14s ease-out}
+@media (prefers-reduced-motion:reduce){body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n),.dlg{animation:none!important}}
