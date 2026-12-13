@@ -786,30 +786,54 @@ function markCur() {
   $$('.r.cur,.sr.cur').forEach(r => r.classList.remove('cur'));
   const r = curSess?.tr && !curSess.tx ? $(`#strip .sr[data-r="${cur}"]`) : $(`#omr .b[data-q="${cur}"]`)?.closest('.r'); if (r) { r.classList.add('cur'); try { r.scrollIntoView?.({ block: 'nearest' }); } catch {} }
 }
+// 과목마다 답안지 색이 달라요 (국어 초록, 수학 빨강, 영어 파랑, 한국사 보라, 사회탐구 회색, 과학탐구 주황)
+const OMR_T = { kor: '국어 영역', math: '수학 영역', eng: '영어 영역', hist: '한국사 영역', soc: '사회탐구 영역', sci: '과학탐구 영역', tam: '탐구 영역', lang: '제2외국어/한문 영역' };
+function omrSub(sess) {
+  const k = sess.key;
+  if (['kor', 'math', 'eng', 'hist'].includes(k)) return k;
+  if (k === 'tam1' || k === 'tam2') { const t = sess.choice || sess.spec?.name || ''; return TAMGU['과학탐구'].includes(t) || /과학/.test(t) ? 'sci' : TAMGU['사회탐구'].includes(t) || /사회/.test(t) ? 'soc' : 'tam'; }
+  return k === 'lang2' ? 'lang' : 'etc';
+}
+// 성명 칸: 글자마다 초성·중성·종성 동그라미 (꾸밈용, 채점과 상관없어요)
+const JAMO = ['ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', 'ㄱㄲㄴㄷㄹㅁㅂㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+let nameGridH = '';
+const nameGrid = () => (nameGridH ||= `<div class="ngrid" aria-hidden="true"><div class="ngh"><b>성&emsp;&emsp;명</b><small>(빈칸 없이 왼쪽부터 붙여 적기)</small></div><div class="ngc">${[0, 1, 2, 3].map(() => `<div class="ngch"><div class="ngw"></div><div class="ngj">${JAMO.map(s => `<span>${[...s].map(j => `<i>${j}</i>`).join('')}</span>`).join('')}</div></div>`).join('')}</div></div>`);
 export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') { curSess = sess; cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
   const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${circ(v ?? '')}</em>` : '');
-  let h = `<div class="omrhead"><div class="namebox"><i>성명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}" aria-label="성명"></div>`;
-  if (mode === 'suneung') {
-    h += `<div class="idbox"><i>수험번호</i><div class="digits">${[...Array(8)].map((_, k) => digitCol(`id${k}`, sess, '')).join('')}</div></div>`;
-    if (!spec.tamgu) h += `<div class="formbox"><i>문형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`;
-    if (spec.choices) h += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => chipMark('choice', k + 1, t, sess)).join('')}</div>`;
-    if (spec.tamgu) h += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
-    h += `<div class="hwbox"><i>필적확인란</i><small>문제지 표지의 문구를 그대로 적으세요</small><b class="hwq">${HANDWRITE}</b><input id="hw" maxlength="30" aria-label="필적확인 문구" value="${esc(sess.hw || '')}"></div>`;
-  } else h += `<div class="idbox"><i>학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div></div>`;
-  h += `</div>`;
+  // 답안지 모양: 모의평가 답안지 배치를 참고해 코드로 새로 그린 마킹데이 양식 (기관 이름·공식 문구는 쓰지 않아요)
+  const sub = omrSub(sess), period = spec.period && !spec.naesin ? spec.period : 0;
+  const ttl = OMR_T[sub] || esc(sess.title), wide = ttl.length <= 6;
+  let L = `<header class="sh1"><small>마킹데이 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${wide ? ' sp' : ''}">${ttl}</strong></div></header>
+    <div class="namebox"><div class="nr"><i>학교(학원)</i><span></span></div><div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}" aria-label="성명"></div></div>`;
+  if (mode === 'suneung') L += `<p class="snote">※ 문제지 표지에 있는 필적 확인 문구를 아래 '필적 확인란'에 또박또박 옮겨 적어요.</p>
+    <div class="hwbox"><i>필&ensp;적<br>확인란</i><div class="hwin"><b class="hwq">${HANDWRITE}</b><input id="hw" maxlength="30" aria-label="필적확인 문구" value="${esc(sess.hw || '')}"></div></div>
+    <div class="idbox"><i class="bh">수&ensp;험&ensp;번&ensp;호</i><div class="digits">${[...Array(8)].map((_, k) => digitCol(`id${k}`, sess, '') + (k === 3 ? '<span class="dash">-</span>' : '')).join('')}</div></div>`;
+  else L += `<div class="idbox"><i class="bh">학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div></div>`;
+  if (mode === 'suneung' && !spec.tamgu) L += `<div class="formbox"><i>문형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`;
+  if (mode === 'suneung' && spec.choices) L += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => chipMark('choice', k + 1, t, sess)).join('')}</div>`;
+  if (mode === 'suneung' && spec.tamgu) L += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
+  L += `<div class="sign"><i>감독관<br>확&ensp;인</i><span>서명<br>또는<br>날인</span><p>수험번호·성명 표기가 맞는지 확인한 뒤 서명해요</p></div>`;
   let cols = '', rows = '', n = 0, prev = 0;
-  const flush = () => { if (rows) cols += `<div class="col"><div class="colh"><span>번호</span><span>답 란</span></div>${rows}</div>`; rows = ''; n = 0; };
+  const per = sub === 'math' ? 9 : 20; // 수학은 한 칸에 9문항, 나머지는 20문항씩
+  const flush = () => { if (rows) cols += `<div class="col"><div class="colh"><span>문번</span><span>답&emsp;란</span></div>${rows}</div>`; rows = ''; n = 0; };
   for (let q = 1; q <= spec.q; q++) {
     if (short.includes(q)) continue;
-    if (n === 10 || (prev && q !== prev + 1)) flush();
+    if (n === per || (prev && q !== prev + 1)) flush();
     rows += `<div class="r ${q % 5 === 0 ? 'five' : ''}">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span>${bubbles(q, sess)}${hintH(q, sess.strip?.[q])}</div>`; n++; prev = q;
   }
   flush();
-  const shortH = short.length ? `<h4 class="sh">단답형 · 백·십·일의 자리에 맞춰 마킹</h4><div class="shorts">${short.map(q => `
-    <div class="sq"><div class="sqh">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output></div>`).join('')}</div>` : '';
-  el.innerHTML = `<div class="omr${live ? ' flg' : ''}${hint ? ' tr' : ''}"><div class="omrtitle">${mode === 'suneung' ? '수능형 답안지' : '내신 답안지'} <em>연습용</em> <b>${esc(sess.title)}</b></div>${h}<div class="cols">${cols}</div>${shortH}<p class="omrfoot">검은색 컴퓨터용 사인펜만 사용 · 고칠 때는 흰색 수정테이프 · 답란 외에는 표시하지 말 것</p><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p></div>`;
+  if (short.length) cols += `<div class="sbox showto"><b>단답형 답란<br>마킹 방법</b><p>· 백·십·일의 자리에 맞춰 마킹해요.</p><p>· 한 자리 답은 일의 자리에만 마킹하거나, 십의 자리 0과 일의 자리를 함께 마킹해요.</p></div>`;
+  else if (sub === 'hist') cols += `<div class="sbox blank" aria-hidden="true"></div>`;
+  else if (spec.tamgu || sub === 'soc' || sub === 'sci') cols += `<div class="sbox tnote"><p>${spec.tamgu ? '※ 탐구는 고른 과목마다 답안지를 한 장씩 써요. 두 과목을 모두 풀어야 끝나요.' : '※ 통합사회와 통합과학은 두 영역을 모두 풀어야 해요.'}</p></div>`;
+  const shortH = short.length ? `<div class="shorts">${short.map(q => `
+    <div class="sq"><div class="sqh">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span><span class="bn">번</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output></div>`).join('')}</div>` : '';
+  const tm = k => `<span>${'<i></i>'.repeat(k)}</span>`;
+  el.innerHTML = `<div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}"><div class="tmt" aria-hidden="true">${tm(15)}${tm(6)}${tm(6)}${tm(6)}</div>
+    <div class="sbody"><section class="sl">${L}</section><section class="sm">${nameGrid()}</section>
+    <section class="sa"><p class="snote">※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 쓰지 않아요. 고칠 때는 수정테이프를 써요.</p><div class="cols">${cols}</div>${shortH}<p class="sfoot">* 마킹데이 연습용 답안지</p></section></div>
+    <div class="tms" aria-hidden="true">${'<i></i>'.repeat(5)}</div><i class="tmb" aria-hidden="true"></i></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
   if (el.id === 'omr') setTimeout(markCur);
   $('#nm', el).onchange = e => store.set('name', e.target.value);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
