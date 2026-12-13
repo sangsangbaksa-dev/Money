@@ -6,6 +6,7 @@ import { renderCutEditor, gradeOf, renderReportCard, renderTagPicker, renderTagS
 import * as acct from './account.js';
 import { startNoise, stopNoise, setLevel, setMaster, previewSound, bell } from './noise.js';
 import { scriptFor, offsetOf, speak, hush, CHIME_MS } from './broadcast.js';
+import { savePaper, loadPaper, delPaper, prunePapers, readPaperFiles, mountPaper, paperImages } from './paper.js';
 
 // ───────── 기본 도구 ─────────
 const $ = (s, el = document) => el.querySelector(s);
@@ -71,24 +72,25 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
 window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
 
+let paperView = null, printUrls = [];
 let run = null, tick = null, sTick = null, fTick = null;
 
 // ───────── 라우터와 탭 ─────────
-const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['records', '분석', 'stats']];
-const views = { omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
+const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', 'AI', 'spark'], ['records', '분석', 'stats']];
+const views = { ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account };
 function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 function render(v = (location.hash.slice(1) || 'home'), arg) {
   if (!views[v] || (v === 'exam' && !run)) v = 'home';
   if (v !== 'exam' && tick) { clearInterval(tick); tick = null; }
   if (v !== 'study' && sTick) { clearInterval(sTick); sTick = null; }
   if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
-  if (v !== 'exam') document.body.classList.remove('locked');
+  if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); paperView?.destroy(); paperView = null; }
   if (v !== 'noise' && fTick) { clearInterval(fTick); fTick = null; }
   if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false);
   focusCheck();
   closeDlg();
   document.body.dataset.view = v;
-  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', score: 'setup', omrscan: 'setup', cards: 'study' }[v] || v;
+  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
   try { window.scrollTo(0, 0); } catch {}
@@ -349,26 +351,39 @@ function omrscan() {
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
-    <p class="scanpriv">${icon('spark')}파일은 저장하지 않고, 이번 분석에만 AI로 보낸 뒤 버려요.</p>
-    <button class="btn ai pri" id="scango">${icon('spark')}AI로 읽기</button>
+    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않아요. AI로 읽을 때만 보내고, 시험지는 화면에서 풀고 인쇄할 수 있게 이 기기에만 보관해요.</p>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}AI로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">AI 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
-  ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button></div>`).join('')}</div></div>` : ''}`;
+  ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
+    <div class="cetools"><label class="link">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
+  <div id="printsheet"></div>`;
   if (scanDraft) drawReview();
   $('#scango').onclick = async e => {
-    const files = [...$('#scanq').files, ...$('#scank').files], keyText = $('#scant').value.trim();
+    const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
     if (!$('#scanq').files.length) return toast('시험지 파일을 골라 주세요');
     let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
     const j = await askAI('omrscan', { files: parts, keyText, keyFiles: $('#scank').files.length > 0 }, e.currentTarget);
     parts = null; $('#scanq').value = ''; $('#scank').value = '';
     if (!j || !Array.isArray(j.questions)) return;
-    scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })) };
+    scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
     drawReview();
+  };
+  $('#scanman').onclick = () => {
+    const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];
+    scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
+    $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
   };
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
     const st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
     if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
-    if (dl && await ask('이 OMR을 지울까요? 지난 시험 기록은 남아요', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} omrscan(); }
+    if (dl && await ask('이 OMR을 지울까요? 이 기기에 보관한 시험지도 함께 지워져요. 지난 시험 기록은 남아요', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
+    const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
+  };
+  if (cl) cl.onchange = async e => {
+    const inp = e.target.closest('[data-cpaper]'); if (!inp || !inp.files.length) return;
+    const id = inp.dataset.cpaper, files = [...inp.files]; inp.value = '';
+    const ok = await attachPaper(id, files); if (ok) { toast('시험지를 연결했어요 · 시작하면 화면에서 풀 수 있어요'); omrscan(); }
   };
 }
 function drawReview() {
@@ -423,8 +438,12 @@ function drawReview() {
       ce.pts[r.n] = r.points !== '' ? Math.round(+r.points * 10) / 10 : share;
       ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+r.answer);
     }
-    store.set('customExams', [...customExams(), ce].slice(-30));
-    scanDraft = null; toast(`"${ce.name}" OMR을 저장했어요 · 시작을 누르면 바로 시험을 봐요`); omrscan();
+    const list = [...customExams(), ce].slice(-30);
+    store.set('customExams', list);
+    const pf = d.paperFiles; scanDraft = null;
+    const withPaper = pf?.length ? await attachPaper(ce.id, pf) : false;
+    prunePapers(list.map(x => x.id)).catch(() => {});
+    toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`); omrscan();
   };
 }
 function makeSession(key, c) {
@@ -504,7 +523,7 @@ function exam() {
   sess.t0 ??= sess.at ?? Date.now() + prep * 1000;
   sess.tr ??= run.cfg.omr === 'transfer';
   sess.cps ??= parseCP(store.get('cp', {})[sess.key], spec);
-  const tr = sess.tr, eng = run.mode === 'suneung' && sess.key === 'eng';
+  const tr = sess.tr, eng = run.mode === 'suneung' && sess.key === 'eng', paperOn = !!sess.ce?.paper;
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
   sess.evAt ??= run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
@@ -525,10 +544,24 @@ function exam() {
   <div id="banner" class="banner" hidden></div>
   <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `실제 시간표대로 ${hhmm(sess.at)}에 시작해요. 지금 시작을 누르면 바로 시작해요.` : '예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}${eng ? ' · 듣기 음원은 따로 틀어 주세요' : ''}</p>` : ''}
+  ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
+  <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열려요</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
   ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>OMR 답안지는 마지막에 옮겨 적어요. 위 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 10분 전이 되면 저절로 열려요.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
   if (digital && (!tr || sess.tx)) renderOMR($('#omr'), sess, run.mode);
+  paperView?.destroy(); paperView = null; document.body.classList.toggle('haspaper', paperOn);
+  if (paperOn) {
+    const setPane = v => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); };
+    setPane(sess.pane || 'paper');
+    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); };
+    const pv = $('#pv');
+    loadPaper(sess.ce.id).then(rec => {
+      if (!pv.isConnected) return;
+      if (!rec) { pv.innerHTML = `<p class="muted pvload">${NOPAPER}</p>`; return; }
+      return mountPaper(pv, rec, sess.ink ||= {}).then(v => { if (pv.isConnected) paperView = v; else v.destroy(); });
+    }).catch(() => { if (pv.isConnected) pv.innerHTML = '<p class="muted pvload">시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 열어 주세요. 답안지는 그대로 쓸 수 있어요</p>'; });
+  } else delete app.dataset.pane;
   if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { curSess = sess; cur = 1; setTimeout(markCur); } }
   const startTransfer = () => {
     const o = $('#omr'); if (sess.tx || !o) return;
@@ -1107,6 +1140,35 @@ function noteCard(w) {
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
 const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
+function askCardHTML() {
+  return `<section class="card askcard">
+    <div class="ch"><h3>AI에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <textarea id="askq" rows="2" maxlength="600" placeholder="예: 조건부확률이랑 독립사건이 헷갈려요. 사진을 붙이면 그 문제를 풀어 드려요."></textarea>
+    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
+    <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
+  </section>`;
+}
+async function runPlan(btn) {
+    const g = goalsData(), R = recs(), latest = {}; R.forEach(x => (latest[x.subject] = `${x.score}/${x.max}`));
+    const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
+    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => (wkBy[x.subject] = Math.round(((wkBy[x.subject] || 0) + x.sec / 60))));
+    const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
+    if (!j?.items?.length) return 0;
+    const items = j.items.slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
+    setTodayTodos([...todayTodos(), ...items]);
+    const p = $('#plannote'); if (p && j.note) { p.hidden = false; p.innerHTML = rich(j.note); }
+    return items.length;
+}
+function bindAsk() {
+  $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진을 골랐어요' : ''; };
+  $('#aiask').onclick = async e => {
+    const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
+    if (!question && !f) return toast('궁금한 것을 적거나 문제 사진을 골라 주세요');
+    let image = null; if (f) { try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } }
+    const j = await askAI('ask', { subject, question, ...IMG(image) }, e.currentTarget);
+    if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); o.hidden = false; o.innerHTML = rich(j.text); }
+  };
+}
 function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
   const subj = r?.subject || store.get('studySub', '수학');
@@ -1132,12 +1194,7 @@ function study() {
     </div>
   </section>
   <section class="quick fcentry"><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button></section>
-  <section class="card askcard">
-    <div class="ch"><h3>AI에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <textarea id="askq" rows="2" maxlength="600" placeholder="예: 조건부확률이랑 독립사건이 헷갈려요. 사진을 붙이면 그 문제를 풀어 드려요."></textarea>
-    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
-    <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
-  </section>
+  ${askCardHTML()}
   <section class="two">
     <div class="card">
       <div class="ch"><h3>오늘 순공 ${hm(studyToday())}</h3><button class="link" id="add">직접 추가</button></div>
@@ -1162,24 +1219,8 @@ function study() {
     setTodayTodos(list); study();
   };
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
-  $('#aiplan').onclick = async e => {
-    const g = goalsData(), R = recs(), latest = {}; R.forEach(x => (latest[x.subject] = `${x.score}/${x.max}`));
-    const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
-    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => (wkBy[x.subject] = Math.round(((wkBy[x.subject] || 0) + x.sec / 60))));
-    const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, e.currentTarget);
-    if (j?.items?.length) {
-      setTodayTodos([...todayTodos(), ...j.items.slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t)]);
-      study(); if (j.note) { const p = $('#plannote'); p.hidden = false; p.innerHTML = rich(j.note); }
-    }
-  };
-  $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진을 골랐어요' : ''; };
-  $('#aiask').onclick = async e => {
-    const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
-    if (!question && !f) return toast('궁금한 것을 적거나 문제 사진을 골라 주세요');
-    let image = null; if (f) { try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } }
-    const j = await askAI('ask', { subject, question, ...IMG(image) }, e.currentTarget);
-    if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); o.hidden = false; o.innerHTML = rich(j.text); }
-  };
+  $('#aiplan').onclick = async e => { if (await runPlan(e.currentTarget)) { const p0 = $('#plannote'), note = p0.innerHTML, hid = p0.hidden; study(); const p = $('#plannote'); p.hidden = hid; p.innerHTML = note; } };
+  bindAsk();
   $('#add').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
     d.innerHTML = `<form class="dlgbox form"><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="720" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
@@ -1591,6 +1632,60 @@ function noise() {
   };
   if (fTick) clearInterval(fTick);
   fTick = f ? setInterval(upd, 500) : null; upd();
+}
+
+// ───────── 시험지 파일 (기기에만 보관) ─────────
+async function attachPaper(id, files) {
+  try {
+    const rec = await readPaperFiles(files);
+    await savePaper(id, rec);
+    store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
+    return true;
+  } catch (err) { toast(/pdf|import|module|fetch/i.test(err?.message || '') ? '시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요' : (err?.message || '시험지를 열지 못했어요')); return false; }
+}
+const NOPAPER = '이 기기에는 시험지 파일이 없어요. 내가 만든 OMR에서 시험지를 다시 연결해 주세요';
+async function printSheets(ce, { paper = false, omr = false, ink = null } = {}) {
+  let ps = $('#printsheet'); if (!ps) { ps = document.createElement('div'); ps.id = 'printsheet'; app.append(ps); }
+  printUrls.forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u)); printUrls = [];
+  ps.innerHTML = `${paper ? '<div class="ppwrap"></div>' : ''}${omr ? '<div class="pomr"></div>' : ''}`;
+  if (paper) {
+    const rec = await loadPaper(ce.id).catch(() => null); if (!rec) { ps.innerHTML = ''; return toast(NOPAPER); }
+    toast('시험지를 인쇄용으로 준비하고 있어요');
+    try { printUrls = await paperImages(rec, ink); } catch { ps.innerHTML = ''; return toast('시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요'); }
+    $('.ppwrap', ps).innerHTML = printUrls.map((u, i) => `<img class="ppg" src="${esc(u)}" alt="시험지 ${i + 1}쪽">`).join('');
+    await Promise.all($$('img', ps).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
+  }
+  if (omr) { const spec = customSpec(ce); renderOMR($('.pomr', ps), { key: 'custom', cid: ce.id, ce, spec, marks: {}, edits: 0, title: spec.name, choice: null }, 'naesin'); }
+  document.body.classList.add('printing');
+  const done = () => document.body.classList.remove('printing');
+  window.addEventListener?.('afterprint', done, { once: true });
+  try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); }
+  setTimeout(done, 4000);
+}
+
+// ───────── AI 모아 보기 ─────────
+function aiHub() {
+  const R = recs(), open = wrongItems().filter(w => w.status === 'open').length;
+  const tile = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
+  app.innerHTML = pageTitle('AI', `시험지 변환부터 오답 분석, 공부 계획까지 한곳에서 · 오늘 AI ${aiLeft()}번 남음`) + `
+  <section class="quick aitiles">
+    ${tile('omrscan', 'spark', '시험지로 OMR 만들기', '시험지·정답을 올리면 OMR과 자동 채점')}
+    ${tile('omrscan', 'exam', 'PDF 시험지로 풀기 · 인쇄', 'PDF를 올리면 화면에서 필기하며 풀고, 시험지와 OMR을 인쇄해요')}
+    ${tile('notes', 'camera', '문제 사진 해설', '오답노트에서 사진을 올리면 단계별 풀이와 비슷한 문제')}
+    ${tile('records', 'stats', '성적 진단 · 시험 복기', '분석에서 약점 진단, 시험마다 AI 복기 질문')}
+    ${tile('cards', 'cards', '암기 카드 만들기', '적어 둔 내용을 AI가 카드로 바꿔 줘요')}
+  </section>
+  <section class="two">
+    <div class="card"><div class="ch"><h3>오답 원인 분석</h3>${aiBtn('aimis', '분석하기')}</div><p class="muted">${R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾아요` : '시험을 한 번 보고 나면 쓸 수 있어요'}</p><div class="aiout" id="misout" hidden></div></div>
+    <div class="card"><div class="ch"><h3>약점 보완 전략</h3>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">과목별 점수 흐름으로 약한 곳 순위와 시험까지 날짜별 계획을 짜요</p><div class="aiout" id="wpout" hidden></div></div>
+  </section>
+  <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', 'AI 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣어요</p><p class="aiout" id="plannote" hidden></p></section>
+  ${askCardHTML()}`;
+  const need = () => { if (R.length) return true; toast('시험 기록이 아직 없어요. 시험을 한 번 보고 나면 쓸 수 있어요'); return false; };
+  $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); o.hidden = false; o.innerHTML = rich(j.text); } };
+  $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); o.hidden = false; o.innerHTML = rich(j.text); } };
+  $('#aiplan').onclick = async e => { const n = await runPlan(e.currentTarget); if (n) toast(`오늘 할 일에 ${n}개를 넣었어요 · 공부 탭에서 볼 수 있어요`); };
+  bindAsk();
 }
 
 // ───────── 인쇄용 OMR ─────────
