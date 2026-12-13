@@ -325,7 +325,11 @@ article.note label{font-size:13px;font-weight:600;color:var(--ink2);display:grid
   body.printing #app>*:not(#printsheet),body.printing #tabs{display:none!important}
   body.printing #app{margin:0;padding:0;max-width:none}
   body.printing #printsheet{display:block}
-  #printsheet .omr{border-radius:0}
+  /* 화면 등장 애니메이션(viewin, opacity 0부터)이 인쇄 순간 첫 장면에 멈춰 빈 종이가 나오지 않게, 알림(toast)도 빼요 */
+  body.printing #printsheet,body.printing #printsheet *{animation:none!important}
+  body.printing .toast{display:none!important}
+  #printsheet .omr{border-radius:0;zoom:.9} /* 100% 배율에서 A4 가로 한 쪽(194mm)을 넘어 아래 안내 줄이 둘째 쪽으로 넘어가던 것 */
+  #printsheet .omr .cols,#printsheet .omr .shorts{break-inside:avoid}#printsheet .omr .sh{break-after:avoid}
   #printsheet .kbd{display:none}
   #printsheet .b.on{background:#fff}
 }
