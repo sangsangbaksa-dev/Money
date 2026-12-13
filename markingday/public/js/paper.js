@@ -31,8 +31,9 @@ async function op(mode, fn) {
     t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓰지 못했어요'));
   });
 }
-export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec));
-export const loadPaper = id => op('readonly', s => s ? s.get(id) : { result: mem.get(id) });
+// 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요
+export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(() => void mem.delete(id), () => void mem.set(id, rec));
+export const loadPaper = id => op('readonly', s => s ? s.get(id) : { result: mem.get(id) }).then(r => r ?? mem.get(id), () => mem.get(id));
 export const delPaper = id => op('readwrite', s => s ? s.delete(id) : void mem.delete(id));
 export async function prunePapers(keep) {
   const ids = await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
@@ -70,10 +71,12 @@ export async function pager(rec) {
       async size(i) { const v = (await page(i)).getViewport({ scale: 1 }); return { w: v.width, h: v.height }; },
       async draw(i, cv, cssW, dpr = 1) {
         const p = await page(i), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: cssW * dpr / v1.width });
+        cv._task?.cancel(); // 같은 캔버스에 겹쳐 그리면 pdf.js가 오류를 내요(확대를 빠르게 누를 때)
         cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
         const ctx = cv.getContext('2d'); if (!ctx) return;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-        await p.render({ canvas: cv, canvasContext: ctx, viewport: vp }).promise;
+        const t = cv._task = p.render({ canvas: cv, canvasContext: ctx, viewport: vp });
+        try { await t.promise; } finally { if (cv._task === t) cv._task = null; }
       },
       destroy() { try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {} }
     };
@@ -110,7 +113,8 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   </div><div class="pvpages">${[...Array(pg.n)].map((_, i) => `<div class="pp" data-p="${i}"><canvas class="pgc"></canvas><canvas class="ink"></canvas><span class="ppn">${i + 1}</span></div>`).join('')}</div>`;
   const box = el.querySelector('.pvpages'), pages = [...el.querySelectorAll('.pp')];
   const done = {};
-  const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
+  // 캔버스 한 장 픽셀 한도: iOS Safari는 한 장 약 1,670만 픽셀·전체 수백 MB를 넘으면 빈 화면이 돼요
+  const MAXPX = 8e6, dpr = (w = widthOf(), h = w * 1.414) => Math.min(2, globalThis.devicePixelRatio || 1, Math.sqrt(MAXPX / Math.max(1, w * h)));
   const widthOf = () => Math.max(240, (box.clientWidth || 700) - 16) * zoom;
   async function layout() {
     const w = widthOf();
@@ -118,13 +122,15 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   }
   async function paint(i) {
     if (!alive) return;
-    const d = pages[i], w = widthOf(), key = `${w}|${dpr()}`;
+    const d = pages[i], w = widthOf(), r = dpr(w, parseFloat(d.style.height)), key = `${w}|${r}`;
     if (done[i] === key) return; done[i] = key;
-    try { await pg.draw(i, d.querySelector('.pgc'), w, dpr()); } catch { d.classList.add('err'); }
-    redraw(i);
+    try { await pg.draw(i, d.querySelector('.pgc'), w, r); d.classList.remove('err'); } catch { if (done[i] === key) d.classList.add('err'); }
+    if (done[i] === key) redraw(i);
   }
+  // 멀리 벗어난 쪽은 캔버스를 비워 메모리를 돌려줘요(30쪽 넘는 시험지). 다시 보이면 새로 그려요
+  function drop(i) { if (done[i] == null) return; done[i] = null; for (const cv of pages[i].querySelectorAll('canvas')) { cv._task?.cancel(); cv.width = cv.height = 0; } }
   function redraw(i) {
-    const d = pages[i], cv = d.querySelector('.ink'), w = parseFloat(d.style.width) || widthOf(), h = parseFloat(d.style.height) || w * 1.414, r = dpr();
+    const d = pages[i], cv = d.querySelector('.ink'), w = parseFloat(d.style.width) || widthOf(), h = parseFloat(d.style.height) || w * 1.414, r = dpr(w, h);
     cv.width = Math.round(w * r); cv.height = Math.round(h * r);
     const ctx = cv.getContext('2d'); if (!ctx) return;
     ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h); ctx.lineCap = ctx.lineJoin = 'round';
@@ -137,9 +143,17 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     if (s.p.length === 2) ctx.lineTo(s.p[0] * w + .1, s.p[1] * w);
     ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
   }
-  const io = globalThis.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => e.isIntersecting && paint(+e.target.dataset.p)), { root: null, rootMargin: '600px 0px' }) : null;
+  // 넓은 화면에서는 시험지 칸(.paperv)이 스크롤되므로 그 칸을 기준으로 미리 그려요
+  let io = null;
+  const watch = () => {
+    if (!globalThis.IntersectionObserver) return;
+    io?.disconnect();
+    const root = /auto|scroll/.test(globalThis.getComputedStyle?.(el)?.overflowY || '') ? el : null;
+    io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? paint : drop)(+e.target.dataset.p)), { root, rootMargin: '1200px 0px' });
+    pages.forEach(p => io.observe(p));
+  };
   await layout();
-  if (io) pages.forEach(p => io.observe(p)); else for (let i = 0; i < pg.n; i++) await paint(i);
+  if (globalThis.IntersectionObserver) watch(); else for (let i = 0; i < pg.n; i++) await paint(i);
   // 필기: 펜(스타일러스)을 한 번이라도 쓰면 손가락은 넘기기로만 써요
   let cur = null;
   const pos = (e, d) => { const r = d.getBoundingClientRect(), w = r.width || 1; return [(e.clientX - r.left) / w, (e.clientY - r.top) / w]; };
@@ -149,12 +163,13 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     const d = e.target.closest?.('.pp'); if (!d || !drawing(e)) return;
     const i = +d.dataset.p, [x, y] = pos(e, d);
     e.preventDefault(); try { e.target.setPointerCapture?.(e.pointerId); } catch {}
-    if (tool === 'er') { cur = { er: true, i, d }; erase(i, x, y); return; }
+    if (cur) return; // 펜으로 쓰는 중 손바닥·다른 손가락은 무시
+    if (tool === 'er') { cur = { er: true, i, d, id: e.pointerId }; erase(i, x, y); return; }
     const s = { t: tool, c: tool === 'hl' ? PENS.hl[0] : color, w: tool === 'hl' ? .022 : .0028, p: [x, y] };
-    (ink[i] ||= []).push(s); hist.push({ add: [i, s] }); cur = { s, i, d };
+    (ink[i] ||= []).push(s); hist.push({ add: [i, s] }); cur = { s, i, d, id: e.pointerId };
   });
   box.addEventListener('pointermove', e => {
-    if (!cur) return; const [x, y] = pos(e, cur.d);
+    if (!cur || e.pointerId !== cur.id) return; const [x, y] = pos(e, cur.d);
     if (cur.er) return erase(cur.i, x, y);
     const p = cur.s.p, lx = p[p.length - 2], ly = p[p.length - 1];
     if (Math.hypot(x - lx, y - ly) < .0015) return;
@@ -164,7 +179,9 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     ctx.strokeStyle = cur.s.c; ctx.lineWidth = cur.s.w * w; ctx.lineCap = 'round'; ctx.globalCompositeOperation = cur.s.t === 'hl' ? 'multiply' : 'source-over';
     ctx.beginPath(); ctx.moveTo(lx * w, ly * w); ctx.lineTo(x * w, y * w); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
   });
-  const end = () => { if (cur) { if (cur.s?.t === 'hl') redraw(cur.i); cur = null; onInk?.(ink); } };
+  const end = e => { if (cur && e.pointerId === cur.id) { if (cur.s?.t === 'hl') redraw(cur.i); cur = null; onInk?.(ink); } };
+  // 펜을 쓴 뒤 쪽은 손가락 넘기기(touch-action: pan)라, 펜으로 쓰는 동안에는 화면이 같이 밀리지 않게 막아요(iPad Pencil·S펜)
+  box.addEventListener('touchmove', e => { if (cur) e.preventDefault(); }, { passive: false });
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end); box.addEventListener('pointerleave', end);
   function erase(i, x, y) {
     const l = ink[i] || [], r = .012, before = l.length;
@@ -176,11 +193,13 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     if (b.dataset.t) setTool(b.dataset.t);
     if (b.dataset.c) { color = b.dataset.c; el.querySelectorAll('.pvc').forEach(x => x.classList.toggle('on', x === b)); setTool('pen'); }
     if (b.dataset.a === 'undo') { const h = hist.pop(); if (!h) return; if (h.add) { const [i, s] = h.add; ink[i] = (ink[i] || []).filter(x => x !== s); redraw(i); } else { const [i, s] = h.del; (ink[i] ||= []).push(s); redraw(i); } onInk?.(ink); }
-    if (b.dataset.a === 'in' || b.dataset.a === 'out') { zoom = Math.min(2.5, Math.max(.6, zoom + (b.dataset.a === 'in' ? .2 : -.2))); layout().then(() => pages.forEach((_, i) => { done[i] = null; redraw(i); if (!io) paint(i); else { const r = pages[i].getBoundingClientRect(); if (r.bottom > -600 && r.top < (innerHeight || 800) + 600) paint(i); } })); }
+    if (b.dataset.a === 'in' || b.dataset.a === 'out') { zoom = Math.min(2.5, Math.max(.6, zoom + (b.dataset.a === 'in' ? .2 : -.2))); refresh(); }
   });
   function setTool(t) { tool = t; el.dataset.tool = t; el.querySelectorAll('[data-t]').forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-pressed', x.dataset.t === t); }); }
   setTool(tool);
-  let rt = null; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (!alive) return; layout().then(() => pages.forEach((_, i) => { done[i] = null; redraw(i); })); if (!io) pages.forEach((_, i) => paint(i)); else pages.forEach(p => { io.unobserve(p); io.observe(p); }); }, 200); };
+  // 확대·화면 크기 바뀜: 그려 둔 쪽만 다시 그리고, 나머지는 보일 때 그려요
+  function refresh() { layout().then(() => { if (!alive) return; pages.forEach((_, i) => { if (done[i] != null) { done[i] = ''; redraw(i); paint(i); } }); if (io) watch(); else pages.forEach((_, i) => paint(i)); }); }
+  let rt = null; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && refresh(), 200); };
   globalThis.addEventListener?.('resize', onResize);
   return { n: pg.n, destroy() { alive = false; io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); pg.destroy(); } };
 }

@@ -277,7 +277,7 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 
 /* ───── 화면 시험지 (PDF·사진) + 필기 ───── */
 .expaper{position:relative;margin-bottom:12px}
-.paperv{background:var(--soft);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.paperv{background:var(--soft);border-radius:18px;border:1px solid var(--line);overflow:hidden;overflow:clip} /* clip: hidden이면 도구막대 sticky가 안 붙어요 */
 .pvbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .pvbar button{min-height:36px;min-width:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:13px}
 .pvbar button.on{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -302,6 +302,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   .pvtoggle button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
   body.haspaper #app[data-pane=paper]>*:not(.examtop):not(.expaper):not(.pvtoggle):not(.banner):not(.lockmsg):not(.dlg){display:none}
   body.haspaper #app[data-pane=ans] .expaper{display:none}
+  body.haspaper .pvbar{top:calc(var(--extop,84px) + 48px)}
 }
 @media (min-width:1000px){
   body.haspaper[data-view=exam] #app{max-width:1680px;grid-template-columns:220px minmax(0,1.45fr) minmax(340px,1fr)}
@@ -309,6 +310,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   body.haspaper[data-view=exam] #app>.expaper{grid-column:2;grid-row:1/span 12;position:sticky;top:24px;margin:0}
   body.haspaper[data-view=exam] .expaper .paperv{height:calc(100vh - 48px);overflow:auto}
   body.haspaper[data-view=exam] .examtop .clock strong{font-size:44px}
+  body.haspaper[data-view=exam] .examctl{flex-wrap:wrap;justify-content:center}
 }
 /* 내가 만든 OMR: 시험지 도구 */
 .cerow{flex-wrap:wrap}
