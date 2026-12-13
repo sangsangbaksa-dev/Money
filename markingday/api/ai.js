@@ -44,7 +44,69 @@ function badImage(p) {
   return '';
 }
 
+// 시험지 → OMR: JPG·PNG 사진 최대 6장 또는 PDF 1개(3MB 미만), 합계 base64 약 3.5MB까지.
+// 파일은 이번 요청에만 Gemini로 보내고 서버에는 남기지 않아요 (캐시 키에는 해시만).
+const SCAN_MAX = 3_500_000, SCAN_PDF = 4_000_000, SCAN_IMGS = 6;
+const SCAN_BIG = '파일이 너무 커요. 페이지나 사진 수를 줄여서 다시 올려 주세요';
+const MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo', 'application/pdf': 'JVBER' };
+function badScan(p) {
+  const f = p.files;
+  if (!Array.isArray(f) || !f.length) return '시험지 파일을 올려 주세요';
+  let imgs = 0, pdfs = 0, total = 0;
+  for (const x of f) {
+    if (!x || typeof x !== 'object' || !MAGIC[x.mime]) return 'JPG·PNG 사진이나 PDF만 올릴 수 있어요';
+    if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없어요';
+    if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진이나 PDF만 올릴 수 있어요';
+    if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF) return SCAN_BIG; } else imgs++;
+    total += x.data.length;
+  }
+  if (imgs > SCAN_IMGS || pdfs > 1 || total > SCAN_MAX) return SCAN_BIG;
+  return '';
+}
+const SCAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    subject: { type: 'STRING' }, minutes: { type: 'INTEGER', nullable: true },
+    questions: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      n: { type: 'INTEGER' }, type: { type: 'STRING', enum: ['mc', 'short'] }, choices: { type: 'INTEGER', nullable: true },
+      points: { type: 'NUMBER', nullable: true }, answer: { type: 'STRING' }, unsure: { type: 'BOOLEAN' } }, required: ['n', 'type', 'answer'] } },
+  },
+  required: ['questions'],
+};
+// AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~10점
+export function cleanScan(o) {
+  const qs = new Map();
+  for (const x of (Array.isArray(o?.questions) ? o.questions : []).slice(0, 300)) {
+    const n = Math.round(+x?.n);
+    if (!Number.isFinite(n) || n < 1 || n > 100 || qs.has(n)) continue;
+    const type = x?.type === 'short' ? 'short' : 'mc';
+    const choices = type === 'mc' ? (+x?.choices === 4 ? 4 : 5) : null;
+    let unsure = !!x?.unsure, answer = String(x?.answer ?? '').trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
+    if (type === 'mc') { if (!/^[1-5]$/.test(answer) || +answer > choices) { answer = ''; unsure = true; } }
+    else if (!/^\d{1,3}$/.test(answer)) { answer = ''; unsure = true; } else answer = String(+answer);
+    const pt = x?.points == null || x.points === '' ? null : +x.points;
+    const points = Number.isFinite(pt) ? Math.round(Math.min(10, Math.max(0, pt)) * 10) / 10 : null;
+    if (points == null && x?.points != null && x.points !== '') unsure = true;
+    qs.set(n, { n, type, choices, points, answer, unsure });
+  }
+  const questions = [...qs.values()].sort((a, b) => a.n - b.n);
+  const m = Math.round(+o?.minutes);
+  return { subject: clip(o?.subject, 20).trim(), minutes: Number.isFinite(m) && m >= 5 && m <= 300 ? m : null, questions };
+}
+
 function build(kind, p) {
+  if (kind === 'omrscan') {
+    const parts = p.files.map(x => ({ inline_data: { mime_type: x.mime, data: x.data } }));
+    const kt = clip(p.keyText, 3000).trim();
+    parts.push({ text: `첨부한 파일은 학생이 직접 올린 시험지${p.keyFiles ? '와 정답지' : ''}예요.${kt ? `\n학생이 적은 정답:\n${kt}` : ''}
+이 시험의 답안지(OMR)를 만들 수 있게 구조만 읽어 주세요. 문제를 풀지 말고, 정답은 정답지나 학생이 적은 정답에서만 가져오세요.
+- subject: 과목 이름 추정(20자 이내)
+- minutes: 시험지에 시험 시간이 적혀 있으면 분, 없으면 null
+- questions: 문항마다 n(번호), type('mc' 객관식 또는 'short' 단답형·서답형 숫자), choices(객관식 선지 수 4 또는 5), points(문항 옆 배점이 인쇄돼 있으면 그 숫자, 없으면 null), answer(객관식은 1~5 숫자 하나, 단답형은 0~999 정수; 모르면 빈 문자열), unsure(번호·유형·정답을 확실히 읽지 못했으면 true)
+최대 100문항. 지어내지 말고, 읽을 수 없는 것은 비우고 unsure를 true로 하세요.
+JSON으로만 답하세요: {"subject":"","minutes":null,"questions":[{"n":1,"type":"mc","choices":5,"points":null,"answer":"3","unsure":false}]}` });
+    return { parts, max: 8000, json: true, schema: SCAN_SCHEMA, temp: 0.1 };
+  }
   if (kind === 'explain') {
     const t = `${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''} ${+p.q || '?'}번 문항을 틀렸어요.
 내 답: ${clip(p.mine, 10)} / 정답: ${clip(p.answer, 10)}${p.unit ? ` / 단원: ${clip(p.unit, 30)}` : ''}${p.memo ? `\n내 메모: ${clip(p.memo, 400)}` : ''}
@@ -121,21 +183,24 @@ export default async function handler(req, res) {
   if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽지 못했어요' });
   const { kind, uid = '' } = body;
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
-  const bad = badImage(payload);
-  if (bad) return res.status(400).json({ error: bad });
+  const bad = kind === 'omrscan' ? badScan(payload) : badImage(payload);
+  if (bad) return res.status(bad === SCAN_BIG ? 413 : 400).json({ error: bad });
   const job = build(kind, payload);
   if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없어요' : '모르는 요청이에요' });
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
-  const keyPayload = payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload;
+  // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
+  const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles } : null;
+  const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
   const ck = createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   if (!allow(`${clip(uid, 20)}|${ip}`)) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요' });
 
-  const generationConfig = { maxOutputTokens: job.max, temperature: 0.5 };
+  const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';
+  if (job.schema) generationConfig.responseSchema = job.schema;
   const mkBody = m => {
     const gc = { ...generationConfig };
     if (/2\.5/.test(m)) gc.thinkingConfig = { thinkingBudget: 0 };
@@ -165,6 +230,12 @@ export default async function handler(req, res) {
     if (job.json) {
       try {
         const o = JSON.parse(text.replace(/^```(?:json)?|```$/g, ''));
+        if (kind === 'omrscan') {
+          const out = cleanScan(o);
+          if (!out.questions.length) return res.status(502).json({ error: 'AI가 문항을 찾지 못했어요. 더 선명한 사진으로 다시 올려 주세요' });
+          memoSet(ck, out);
+          return res.status(200).json(out);
+        }
         if (kind === 'reflect') {
           const questions = (Array.isArray(o.questions) ? o.questions : []).slice(0, 3).map(x => ({ q: Math.max(0, Math.round(+x?.q || 0)), ask: clip(x?.ask, 160).trim() })).filter(x => x.ask);
           if (!questions.length) return res.status(502).json({ error: 'AI가 복기 질문을 만들지 못했어요. 다시 눌러 주세요' });
@@ -180,7 +251,7 @@ export default async function handler(req, res) {
         const items = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x.t, 60), min: Math.max(0, Math.min(240, +x.min || 0)) })).filter(x => x.t);
         const out = { items, note: clip(o.note, 300) }; memoSet(ck, out);
         return res.status(200).json(out);
-      } catch { return res.status(502).json({ error: kind === 'cards' ? 'AI 카드를 읽지 못했어요. 다시 눌러 주세요' : kind === 'reflect' ? 'AI 복기 질문을 읽지 못했어요. 다시 눌러 주세요' : 'AI 계획을 읽지 못했어요. 다시 눌러 주세요' }); }
+      } catch { return res.status(502).json({ error: kind === 'omrscan' ? 'AI가 읽은 결과를 이해하지 못했어요. 다시 눌러 주세요' : kind === 'cards' ? 'AI 카드를 읽지 못했어요. 다시 눌러 주세요' : kind === 'reflect' ? 'AI 복기 질문을 읽지 못했어요. 다시 눌러 주세요' : 'AI 계획을 읽지 못했어요. 다시 눌러 주세요' }); }
     }
     const out = { text: clip(text, 2000) }; memoSet(ck, out);
     return res.status(200).json(out);
