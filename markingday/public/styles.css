@@ -690,3 +690,46 @@ body:not([data-view=exam]) #app>:nth-child(n+5){animation-delay:80ms}
   #app{max-width:1040px;padding:40px 48px 72px}
   .card{padding:24px}
 }
+
+/* ───────── 실제 브라우저 검수 마감 (360·768·1280px × 라이트·다크) ───────── */
+/* 앱 바깥 여백과 시험 상단 바의 음수 여백을 폭마다 같은 값으로: 768px의 가로 넘침, 360px의 양옆 틈 해결 */
+@media (max-width:420px){
+  #app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  body[data-view=exam] .examtop{margin-left:calc(-1 * max(12px,env(safe-area-inset-left)));margin-right:calc(-1 * max(12px,env(safe-area-inset-right)))}
+}
+@media (min-width:640px) and (max-width:999px){
+  #app{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
+  body[data-view=exam] .examtop{margin-left:calc(-1 * max(24px,env(safe-area-inset-left)));margin-right:calc(-1 * max(24px,env(safe-area-inset-right)))}
+}
+
+/* 좁은 시험 상단 바: "1교시"가 두 줄로 쪼개지지 않게, 휴대폰 폭에선 단축키 버튼을 숨겨 과목 이름 자리를 확보 */
+.et-sub small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){.examctl .keysbtn{display:none}}
+
+/* 다음 시험 카드: 둥근 모서리에 잘리던 왼쪽 띠를 안쪽 둥근 막대로 */
+.nextcard{padding-left:26px}
+.nextcard::before{left:10px;top:14px;bottom:14px;width:4px;border-radius:4px}
+
+/* 채점 표: 360px에서도 '내 답' 칸까지 가로 스크롤 없이 */
+@media (max-width:420px){
+  .keytbl{padding:4px 6px}
+  .kh,.kr{grid-template-columns:22px minmax(0,1fr) 42px 28px;gap:4px}
+  .kb{gap:3px;min-width:0}
+  .kb .b.s{width:auto;height:auto;flex:1 1 0;min-width:0;max-width:30px;aspect-ratio:1}
+  .kp,.ki{padding:6px 2px}
+}
+
+/* 오답노트 카드 머리: 날짜 중간에서 줄이 끊기지 않게 한 줄로 */
+.nh small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 집중 타이머·쉬는 시간 숫자: 기기마다 다른 고정폭 글꼴 대신 앱 글꼴의 같은 폭 숫자 */
+.breakv strong,.ring strong{font-family:var(--font);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.clock strong{font-family:var(--font)}
+
+/* 집중 타이머 체크 줄: 체크 상자와 설명을 붙여 왼쪽 정렬 */
+body .focusc .switch{justify-content:center;text-align:left;max-width:340px;margin-left:auto;margin-right:auto}
+.switch input{flex:none;width:18px;height:18px;margin:0;padding:0;accent-color:var(--accbtn)}
+
+/* 바닥 글 링크: 다크 모드에서 기본 보라색으로 뜨던 것 정리 */
+.foot a{color:var(--ink2);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ink2) 45%,transparent);text-underline-offset:3px}
+.foot a:hover{color:var(--acctx);text-decoration-color:currentColor}
