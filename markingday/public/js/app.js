@@ -356,7 +356,7 @@ function stripHTML(sess) {
 function bindStrip(el, sess) {
   const set = (q, v) => {
     sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
-    if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= t; }
+    if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= Math.max(0, t - (sess.away?.sec || 0)); }
     const h = $(`#h${q}`); if (h) h.innerHTML = circ(v ?? '');
   };
   el.onclick = e => {
@@ -542,7 +542,7 @@ document.addEventListener('visibilitychange', () => {
   awayBack(s);
 });
 document.addEventListener('keydown', e => {
-  if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.dlg')) return;
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
 });
 const EVENTS = [
@@ -589,7 +589,7 @@ const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(
 
 let cur = 1, curSess = null;
 document.addEventListener('keydown', e => {
-  if (document.body.dataset.view !== 'exam' || !curSess || e.target.matches('input,select,textarea')) return;
+  if (document.body.dataset.view !== 'exam' || !curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return; // 확인 창이 떠 있으면 뒤의 답안지를 건드리지 않아요
   const short = curSess.spec.short || [];
   const step = d => { do { cur = Math.min(curSess.spec.q, Math.max(1, cur + d)); } while (short.includes(cur) && cur > 1 && cur < curSess.spec.q); };
   const onStrip = curSess.tr && !curSess.tx;
@@ -641,7 +641,7 @@ export function renderOMR(el, sess, mode) {
     else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
     $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
-    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= t; }
+    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
