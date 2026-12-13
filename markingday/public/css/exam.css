@@ -237,3 +237,19 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 .empty .emoji{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--accsoft);color:var(--acctx)}
 .empty .emoji .ic,.empty .emoji svg{width:28px;height:28px}
 @media (prefers-reduced-motion:reduce){article.note{transition:none}}
+
+/* AI 오답 원인 · 취약 단원 전략 카드 */
+.aiwp .muted{margin:.35rem 0 0;font-size:.85rem}
+#misout,#wpout{margin-top:.6rem}
+
+/* AI 복기 질문 */
+.aiout.reflect{display:grid;gap:10px;text-align:left}
+.rfq{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line,#e3e3e3);border-radius:10px;background:var(--accsoft)}
+.rfq b{font-size:13px;color:var(--acctx)}
+.rfq p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.rfq textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;resize:vertical;min-height:52px}
+.rfqr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn.ai.sm{margin:6px 0;padding:6px 10px;font-size:13px}
+/* AI 해설 속 연습 문제 정답 접기 */
+.aiout details.sol{margin-top:8px}
+.aiout details.sol summary{cursor:pointer;font-weight:600;color:var(--acctx)}
