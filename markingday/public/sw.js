@@ -6,7 +6,7 @@
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
 // · 소음 녹음(sounds/*.mp3): 처음 재생할 때 받아 SND에 저장, 그 뒤로는 저장본만 (오프라인에서도 재생).
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v17', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
+const V = 'markingday-v20', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
