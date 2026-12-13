@@ -5,11 +5,12 @@
 // · 페이지 이동: 새 버전 먼저, 안 되면 저장본. 앱 화면(./, index.html)일 때만 저장본을 바꿔요.
 // · 그 밖의 같은 사이트 파일(pdf 등): 저장본 먼저, 뒤에서 새로 받기. 최근 40개만 보관.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v16', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1';
-const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  'sounds/chair1.mp3', 'sounds/click1.mp3', 'sounds/click2.mp3', 'sounds/clock1.mp3', 'sounds/cough1.mp3', 'sounds/cough2.mp3', 'sounds/cough3.mp3', 'sounds/knock1.mp3', 'sounds/knock2.mp3', 'sounds/page1.mp3', 'sounds/page2.mp3', 'sounds/page3.mp3', 'sounds/page4.mp3', 'sounds/pencil1.mp3', 'sounds/pencil2.mp3', 'sounds/pencil3.mp3', 'sounds/pencil4.mp3', 'sounds/pencil5.mp3', 'sounds/room1.mp3', 'sounds/room2.mp3', 'sounds/sniff1.mp3', 'sounds/step1.mp3', 'sounds/step2.mp3', 'sounds/step3.mp3', 'sounds/step4.mp3', 'sounds/step5.mp3', 'sounds/step6.mp3', 'sounds/step7.mp3', 'sounds/step8.mp3'];
+// · 소음 녹음(sounds/*.mp3): 설치 때 받지 않아요. 처음 소리를 켤 때 받아 따로(SND) 저장하고, 그다음부터는 저장본만 써요.
+//   앱 버전이 바뀌어도 지우지 않아요. 녹음 파일을 바꾸면 SND 이름의 숫자를 올려 주세요.
+const V = 'markingday-v17', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', SND = 'markingday-sound-1';
+const FILES = ['index.html', 'styles.css', 'js/app.js', 'js/data.js', 'js/noise.js', 'js/stats.js', 'js/account.js', 'js/config.js', 'css/exam.css', 'css/stats.css', 'manifest.webmanifest', 'icons/logo.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const abs = f => new URL(f, location).href;
-const CORE_URLS = new Set(FILES.map(abs)), SHELL = abs('index.html'), ROOT = new URL('./', location).pathname;
+const CORE_URLS = new Set(FILES.map(abs)), SHELL = abs('index.html'), ROOT = new URL('./', location).pathname, SOUNDS = new URL('sounds/', location).pathname;
 const fresh = f => new Request(abs(f), { cache: 'reload' });
 // 200만 저장: 오류·불투명(opaque)·부분(206) 응답은 저장하면 굳어 버리거나 put이 실패해요.
 const good = r => !!r && r.status === 200 && r.type !== 'opaque';
@@ -37,7 +38,7 @@ function refreshAll() {
 const plain = r => (r && r.redirected && typeof Response === 'function' ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CORE).then(c => c.addAll(FILES.map(fresh))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT, SND].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
@@ -50,6 +51,13 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  // 소음 녹음: 저장본 먼저, 없으면 받아서 저장(200만). 범위 요청(206)은 그대로 넘겨요.
+  if (u.pathname.startsWith(SOUNDS) && u.pathname.endsWith('.mp3')) {
+    if (req.headers.has('range')) return;
+    const key = u.origin + u.pathname;
+    e.respondWith(caches.open(SND).then(c => c.match(key).then(hit => hit || fetch(req).then(res => { if (good(res)) e.waitUntil(c.put(key, res.clone()).catch(() => {})); return res; }))));
+    return;
+  }
   // 페이지 이동: 새 버전 먼저. pdf 같은 다른 문서로 이동해도 index.html 저장본을 덮어쓰지 않아요.
   if (req.mode === 'navigate') {
     const shell = u.pathname === ROOT || u.href.split(/[?#]/)[0] === SHELL;
