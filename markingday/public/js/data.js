@@ -51,6 +51,7 @@ export const NOISE_PRESETS = {
 };
 // 2026-12-13 Waldo: 실제 시험장보다 너무 크다는 피드백으로 전체를 크게 낮춤(.8 → .3, 약 -8.5dB). 단계 비율은 그대로: 3단계 .18, 4단계 .24, 5단계 .3.
 export const NOISE_MASTER = .3;
+// 이슈 #8: 녹음 음량을 종류별로 고르게 맞춘 뒤에도 .3 유지. 대신 noise.js에서 바탕음(공조·시계)을 낮추고 소리 빈도를 줄여 '조용한 바탕 위에 가끔 들리는' 고사실에 맞춤.
 export const stepGain = s => NOISE_MASTER * Math.min(5, Math.max(1, Math.round(+s) || 4)) / 5;
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 

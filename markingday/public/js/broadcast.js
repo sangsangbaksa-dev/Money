@@ -1,85 +1,94 @@
-// 시험장 안내방송 대본 (교시별) + 음성 읽기
+// 시험장 안내방송 대본 (교시별) + 방송 음성 재생
 //
-// 출처 메모
-// [S1] 경기도교육청 「2026학년도 대학수학능력시험 수험생 유의사항」 붙임1 시험시간표
+// 출처 (2026-12 다시 확인)
+// [S1] 경기도교육청 게시 「2026학년도 대학수학능력시험 수험생 유의사항」(평가원 안내 재게시) 붙임1 시험시간표·매 교시 유의사항
 //      https://www.goe.go.kr/resource/goe/na/bbs_2675/2025/10/12bd5d19-8b4c-4630-993a-28565e60c30a.pdf
-//      → 교시별 입실 완료·감독관 입실·예비령·준비령·본령·종료령 시각, 3교시 "타종 없이 듣기평가 안내방송에 의해 시작",
-//        듣기 안내방송 13:07~13:10, 4교시 한국사 종료 후 문제지·답안지 회수, 탐구 선택과목별 2분 회수, 종료 10분 전 확인 사항
-// [S2] 전자신문 2025-11-12 대성학원 수능 유의사항 https://www.etnews.com/20251112000349
-//      → "매 교시 예비령, 준비령, 본령, 종료령 순으로 타종", 종료령이 울리면 즉시 필기구를 내려놓을 것
+//      → 예비령 "답안지 배부 및 작성 시 유의사항 설명", 준비령 "문제지 배부", 3교시 본령 "타종 없이 듣기평가 안내방송에 의해 시작",
+//        "시험 종료 10분 전에는 답안지에 성명과 수험번호 등을 정확히 기재 및 표기하였는지를 다시 한 번 확인",
+//        "종료령이 울리면 필기도구를 놓고 답안지는 오른쪽에, 문제지는 왼쪽에", 4교시 "한국사 영역 문·답지 회수",
+//        탐구 "시험 본 과목의 문제지 회수 시간은 2분", 교시별 입실 완료·예비령·준비령·본령·종료령 시각
+// [S2] 전자신문 2025-11-12 https://www.etnews.com/20251112000349
+//      → "매 교시 예비령, 준비령, 본령, 종료령 순으로 타종"
+// [S3] 뉴시스 2024-11-13 https://www.newsis.com/view/NISX20241113_0002957896
+//      → 감독관 유의사항은 교육부·평가원이 대외비로 관리. 듣기평가 방송 장애 시 처리
+// [S4] 내일신문 「평가원 2026학년도 수능 수험생 유의사항 가이드」 https://www.localnaeil.com/News/View/653650/1
+//      → 예비령: 답안지 배부, 해당 교시 답안지인지 확인, 유의사항 듣고 성명·수험번호 기재 /
+//        준비령: 문형(홀수형/짝수형)·면수·인쇄 상태 확인, 이상 있으면 손 들어 교체 요청 /
+//        탐구: 제1선택 문제지 위에 답안지를 올려 두고 본령까지 조용히 대기
 //
-// 공식 방송 원문(대본)은 공개된 것을 찾지 못했어요. 그래서 시각(off)은 출처로 확인된 것만 '확인됨'이고,
-// 방송 문구(text)는 모두 유의사항 내용을 바탕으로 만든 '추정' 문구예요. 실제 방송 녹음은 쓰지 않아요.
-// status: 시각과 절차가 출처로 확인됐는지 (문구는 늘 추정)
+// 확인 범위
+// · status(시각·절차): 그 시각에 그 절차가 있다는 것이 출처로 확인되면 '확인됨', 아니면 '추정'.
+// · wording(방송 문구): 실제 방송 원고는 대외비[S3]라 공개본이 없어요. 그래서 문구는 모두 '추정'이고,
+//   유의사항 원문 문장을 거의 그대로 옮긴 줄은 줄 끝 주석에 "원문 문장"이라고 적었어요.
+// · 실제 수능 방송 녹음은 쓰지 않아요. 음성은 sounds/broadcast/의 합성 음성(출처는 그 폴더 CREDITS.md),
+//   파일이 없거나 못 받으면 브라우저 음성 읽기(ko-KR)로 대신해요.
 //
 // off: 본령(시험 시작) 기준 초. 음수는 본령 전, 'end'는 종료령, 'end-600'은 종료 10분 전.
 // bell: noise.js bell() 종류. null이면 타종 없이 방송만 (3교시 본령).
 
 const S1 = 'https://www.goe.go.kr/resource/goe/na/bbs_2675/2025/10/12bd5d19-8b4c-4630-993a-28565e60c30a.pdf';
 const S2 = 'https://www.etnews.com/20251112000349';
+const S4 = 'https://www.localnaeil.com/News/View/653650/1';
 const OK = '확인됨', GUESS = '추정';
 
-const e = (id, off, bell, text, status = OK, source = S1) => ({ id, off, bell, text, status, source });
-// 공통 순서: 예비령(본령 10분 전) → 준비령(5분 전) → 본령 → 종료 10분 전 → 종료령
-const W10 = e('w10', 'end-600', 'warn', '시험 종료 10분 전입니다. 답안지에 성명과 수험번호, 문형을 정확히 기재하고 표기했는지 다시 한 번 확인하십시오.');
-const W5 = e('w5', 'end-300', 'warn', '시험 종료 5분 전입니다.', GUESS, ''); // S1에 5분 전 안내는 없어요 · 연습용으로 남겨 둠
-const END = (t = '시험이 끝났습니다. 필기구를 내려놓고 감독관의 지시에 따르십시오.') => e('end', 'end', 'end', t, OK, S2);
-const PRE = (off, t) => e('pre', off, 'ready', t);
-const READY = t => e('ready', -300, 'ready', t);
-const START = (t = '시험을 시작하세요. 지금부터 문제지를 넘겨 풀어도 됩니다.') => e('start', 0, 'start', t);
+// wording은 늘 추정 (원고 비공개 [S3])
+const e = (id, off, bell, text, status = OK, source = S1) => ({ id, off, bell, text, status, wording: GUESS, source });
+// 공통 순서: 예비령 → 준비령(본령 5분 전) → 본령 → 종료 10분 전 → 종료령
+const W10 = e('w10', 'end-600', 'warn', '시험 종료 10분 전입니다. 답안지에 성명과 수험번호, 문형을 정확히 기재하고 표기했는지 다시 한 번 확인하십시오.'); // 확인됨 [S1] 원문 문장
+const W5 = e('w5', 'end-300', 'warn', '시험 종료 5분 전입니다.', GUESS, ''); // 추정 · 출처 없음 (S1에 5분 전 안내 없음, 연습용)
+const END = (t = '시험이 끝났습니다. 필기구를 내려놓고, 답안지는 오른쪽에, 문제지는 왼쪽에 놓은 뒤 감독관의 지시에 따르십시오.') => e('end', 'end', 'end', t, OK, S1); // 확인됨 [S1][S2] 원문 문장
+const PRE = (off, t = '예비령입니다. 답안지를 배부합니다. 해당 교시의 답안지인지 확인하고, 답안지 작성 시 유의사항을 들은 뒤 컴퓨터용 사인펜으로 성명과 수험번호를 기재하십시오.') => e('pre', off, 'ready', t, OK, S1); // 확인됨 [S1][S4]
+const READY = (t = '준비령입니다. 문제지를 배부합니다. 안내에 따라 문제지의 문형과 면수, 인쇄 상태를 꼼꼼히 확인하십시오. 이상이 있으면 손을 들어 감독관에게 알리십시오. 본령이 울릴 때까지 문제지를 넘기지 마십시오.') => e('ready', -300, 'ready', t, OK, S1); // 확인됨 [S1][S4]
+const START = (t = '본령입니다. 시험을 시작하십시오. 지금부터 문제지를 넘겨 풀어도 됩니다.') => e('start', 0, 'start', t, OK, S2); // 확인됨 [S1][S2]
 
 export const SCRIPT = {
-  // 1교시 국어: 08:10 입실 완료·감독관 입실, 08:25 예비령(답안지 배부), 08:35 준비령(문제지 배부), 08:40 본령, 10:00 종료령 [S1]
+  // 1교시 국어: 08:10 입실 완료·감독관 입실, 08:25 예비령, 08:35 준비령, 08:40 본령, 10:00 종료령 [S1]
   kor: [
-    e('in', -1800, null, '수험생은 시험실에 입실을 완료해 주십시오. 감독관이 입실합니다. 휴대전화 등 반입 금지 물품은 지금 제출하십시오.'),
-    PRE(-900, '예비령입니다. 답안지를 배부합니다. 답안지에 성명과 수험번호를 기재하십시오.'),
-    READY('준비령입니다. 문제지를 배부합니다. 문형과 쪽수를 확인하고 필적 확인란을 작성하십시오. 본령 전까지 문제지를 넘기지 마십시오.'),
-    START(), W10, W5, END(),
+    e('in', -1800, null, '수험생은 시험실 입실을 완료해 주십시오. 곧 감독관이 입실합니다. 휴대전화와 스마트기기 등 반입 금지 물품은 지금 감독관에게 제출하십시오.'), // 확인됨 [S1] 08:10 입실 완료
+    PRE(-900),     // 확인됨 [S1] 08:25
+    READY(),       // 확인됨 [S1][S4] 08:35
+    START(),       // 확인됨 [S1] 08:40
+    W10, W5,       // 확인됨 [S1] / 추정
+    END(),         // 확인됨 [S1] 10:00
   ],
   // 2교시 수학: 10:20 예비령, 10:25 준비령, 10:30 본령, 12:10 종료령 [S1]
-  math: [
-    PRE(-600, '예비령입니다. 수험생은 자리에 앉아 답안지를 받으십시오.'),
-    READY('준비령입니다. 문제지를 배부합니다. 문형과 쪽수를 확인하십시오. 본령 전까지 문제지를 넘기지 마십시오.'),
-    START(), W10, W5, END(),
-  ],
+  math: [PRE(-600), READY(), START(), W10, W5, END()], // 확인됨 [S1] (W5만 추정)
   // 3교시 영어: 13:00 예비령, 13:05 준비령, 13:07~13:10 듣기 안내방송, 13:10 타종 없이 듣기평가 방송으로 시작, 14:20 종료령 [S1]
   eng: [
-    PRE(-600, '예비령입니다. 감독관이 본인 확인과 시계 점검을 합니다.'),
-    READY('준비령입니다. 문제지를 배부합니다. 문형과 쪽수를 확인하고 필적 확인란을 작성하십시오.'),
-    e('lis', -180, null, '지금부터 듣기 평가 안내방송을 시작합니다. 소리가 잘 들리는지 확인하십시오.'),
-    e('start', 0, null, '지금부터 영어 듣기 평가를 시작합니다. 시험을 시작하세요. 1번부터 17번까지는 듣고 답하는 문제입니다.'),
+    PRE(-600),     // 확인됨 [S1] 13:00
+    READY(),       // 확인됨 [S1][S4] 13:05
+    e('lis', -180, null, '지금부터 영어 영역 듣기 평가 안내방송을 시작합니다. 방송 소리가 잘 들리지 않는 수험생은 손을 들어 감독관에게 알리십시오.'), // 확인됨 [S1] 13:07
+    e('start', 0, null, '지금부터 영어 영역 듣기 평가를 시작합니다. 1번부터 17번까지는 듣고 답하는 문제입니다. 방송을 잘 듣고 답을 고르십시오.'), // 확인됨 [S1] 13:10 타종 없음
     W10, W5, END(),
   ],
-  // 4교시 한국사: 14:40 입실 완료(예비령), 14:45 준비령, 14:50 본령, 15:20 종료령 → 한국사 문제지·답안지 회수 [S1]
+  // 4교시 한국사: 14:40 입실 완료, 14:45 준비령, 14:50 본령, 15:20 종료령 → 한국사 문·답지 회수 [S1]
   hist: [
-    PRE(-600, '예비령입니다. 4교시 수험생은 모두 입실을 완료해 주십시오.'),
-    READY('준비령입니다. 한국사 문제지를 배부합니다. 문형을 확인하십시오.'),
+    PRE(-600, '예비령입니다. 4교시 수험생은 모두 시험실 입실을 완료하십시오. 답안지를 배부합니다. 성명과 수험번호를 기재하십시오.'), // 확인됨 [S1] 14:40
+    READY('준비령입니다. 한국사 영역 문제지를 배부합니다. 문형과 면수, 인쇄 상태를 확인하십시오.'), // 확인됨 [S1][S4] 14:45
     START(), W10, W5,
-    END('한국사 시험이 끝났습니다. 필기구를 내려놓으십시오. 한국사 문제지와 답안지를 회수합니다.'),
+    END('한국사 영역 시험이 끝났습니다. 필기구를 내려놓으십시오. 한국사 영역 문제지와 답안지를 회수합니다.'), // 확인됨 [S1] 15:20 문·답지 회수
   ],
   // 4교시 탐구 제1선택: 15:25 예비령, 15:30 준비령, 15:35 본령, 16:05 종료 → 문제지 회수 2분 [S1]
   tam1: [
-    PRE(-600, '예비령입니다. 탐구 영역 답안지를 배부합니다.'),
-    READY('준비령입니다. 탐구 문제지를 배부합니다. 제1선택 과목 문제지만 책상 위에 두고, 나머지는 문제지 보관용 봉투에 넣어 바닥에 내려놓으십시오.'),
-    START('제1선택 과목 시험을 시작하세요.'), W10, W5,
-    END('제1선택 과목 시험이 끝났습니다. 필기구를 내려놓으십시오. 제1선택 과목 문제지를 회수합니다.'),
+    PRE(-600, '예비령입니다. 탐구 영역 답안지를 배부합니다. 해당 교시의 답안지인지 확인하고, 성명과 수험번호를 기재하십시오.'), // 확인됨 [S1][S4] 15:25
+    READY('준비령입니다. 탐구 영역 문제지를 배부합니다. 제1선택 과목 문제지 위에 답안지를 올려 두고, 나머지 문제지는 개인 문제지 보관용 봉투에 넣으십시오. 본령이 울릴 때까지 조용히 기다리십시오.'), // 확인됨 [S1][S4] 15:30
+    START('본령입니다. 제1선택 과목 시험을 시작하십시오.'), // 확인됨 [S1] 15:35
+    W10, W5,
+    END('제1선택 과목 시험이 끝났습니다. 필기구를 내려놓으십시오. 제1선택 과목 문제지를 회수합니다. 회수 시간은 2분입니다.'), // 확인됨 [S1] 16:05 회수 2분
   ],
-  // 4교시 탐구 제2선택: 회수 2분 뒤 16:07 시작, 16:37 종료령 [S1] (16:07에 타종하는지는 확인 못 함 → 추정)
+  // 4교시 탐구 제2선택: 회수 2분 뒤 16:07 시작, 16:37 종료령 [S1]
   tam2: [
-    e('ready', -120, 'ready', '제2선택 과목 문제지를 꺼내 책상 위에 올려놓으십시오. 제1선택 과목 답안은 고칠 수 없습니다.', GUESS),
-    e('start', 0, 'start', '제2선택 과목 시험을 시작하세요.', GUESS),
+    // -60(16:06): 16:05 제1선택 종료 방송(회수 2분)과 겹치지 않게 회수 1분 뒤에. -120이면 종료 방송을 끊어 버려요.
+    e('ready', -60, 'ready', '제2선택 과목 문제지를 봉투에서 꺼내 책상 위에 올려놓으십시오. 지금부터 제1선택 과목의 답안은 고칠 수 없습니다.', GUESS), // 추정 [S1] (회수 2분은 확인, 이때 타종·방송 여부와 시각은 미확인)
+    e('start', 0, 'start', '제2선택 과목 시험을 시작하십시오.', GUESS), // 추정 [S1] (16:07 시작은 확인, 타종 여부 미확인)
     W10, W5, END(),
   ],
   // 5교시 제2외국어/한문: 16:55 예비령, 17:00 준비령, 17:05 본령, 17:45 종료령 [S1]
-  lang2: [
-    PRE(-600, '예비령입니다. 5교시 수험생은 자리에 앉아 답안지를 받으십시오.'),
-    READY('준비령입니다. 문제지를 배부합니다. 문형과 쪽수를 확인하십시오.'),
-    START(), W10, W5, END(),
-  ],
+  lang2: [PRE(-600), READY(), START(), W10, W5, END()], // 확인됨 [S1] (W5만 추정)
 };
 // 내신·그 밖의 과목: 실제 방송이 없어서 기본 흐름만
 export const DEFAULT_SCRIPT = [
-  e('ready', -300, 'ready', '5분 뒤 시험이 시작됩니다. 답안지에 이름과 번호를 적으십시오.', GUESS, ''),
+  e('ready', -300, 'ready', '5분 뒤 시험이 시작됩니다. 답안지에 이름과 번호를 적으십시오.', GUESS, ''), // 추정 · 출처 없음
   START(), W10, W5, END(),
 ];
 
@@ -90,13 +99,51 @@ export const offsetOf = (ent, total) => typeof ent.off === 'number' ? ent.off : 
 // 차임(bell) 길이: 차임이 끝난 뒤에 말하도록
 export const CHIME_MS = { ready: 1700, start: 2700, warn: 1700, end: 2700 };
 
-const synth = () => { try { return typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch { return null; } };
-export const canSpeak = () => !!synth();
+// ───────── 방송 음성 파일 ─────────
+// 문구 → 파일 이름. 여러 교시가 같이 쓰는 문구는 common-<id>, 나머지는 <교시>-<id> (naesin = 기본 대본).
+// 파일 만들기: 이 목록을 그대로 읽어 합성해요 (sounds/broadcast/CREDITS.md).
+export const CLIPS = (() => {
+  const all = [...Object.entries(SCRIPT), ['naesin', DEFAULT_SCRIPT]], n = new Map(), m = new Map();
+  for (const [, l] of all) for (const x of l) n.set(x.text, (n.get(x.text) || 0) + 1);
+  for (const [k, l] of all) for (const x of l) if (!m.has(x.text)) m.set(x.text, `${n.get(x.text) > 1 ? 'common' : k}-${x.id}`);
+  return m;
+})();
+let DIR = 'sounds/broadcast/';
+try { DIR = new URL('../sounds/broadcast/', import.meta.url).href; } catch {}
+export const clipUrl = text => (CLIPS.has(String(text)) ? `${DIR}${CLIPS.get(String(text))}.mp3` : null);
 
-// 안내방송 한 줄 읽기 (차분한 속도). speechSynthesis가 없으면 아무것도 안 하고 false.
-export function speak(text, { delay = 0, onstart, onend } = {}) {
-  const s = synth(); if (!s || !text) return false;
+const synth = () => { try { return typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch { return null; } };
+const hasAudio = () => { try { return typeof window !== 'undefined' && typeof window.Audio === 'function'; } catch { return false; } };
+export const canSpeak = () => !!synth() || hasAudio();
+
+// 휴대폰(특히 iOS)은 손을 대기 전에는 소리를 못 내요. 첫 터치·클릭 때 재생기 하나를 미리 열어 두고 계속 같은 것을 써요.
+let player = null, seq = 0, bad = new Map(), last = null;
+function getPlayer() {
+  if (!player && hasAudio()) { try { player = new window.Audio(); player.preload = 'auto'; } catch { player = null; } }
+  return player;
+}
+function silentWav() { // 0.05초 무음 (재생기 열기용)
+  const n = 400, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+if (typeof document !== 'undefined' && hasAudio()) {
+  const ev = ['pointerdown', 'touchend', 'keydown'];
+  const unlock = () => {
+    ev.forEach(t => document.removeEventListener(t, unlock, true));
+    const p = getPlayer(); if (!p || p.src) return;
+    try { p.muted = true; p.src = silentWav(); const r = p.play(); r?.then?.(() => { p.pause(); p.muted = false; }, () => { p.muted = false; }); } catch { p.muted = false; }
+  };
+  ev.forEach(t => document.addEventListener(t, unlock, { capture: true, passive: true }));
+}
+
+// 브라우저 음성 읽기 (파일이 없을 때 대신)
+function speakTTS(text, { delay = 0, onstart, onend } = {}, my = seq) {
+  const s = synth(); if (!s || !text) { try { onend?.(); } catch {} return false; }
   const go = () => {
+    if (my !== seq) return;
     try {
       const u = new window.SpeechSynthesisUtterance(String(text));
       u.lang = 'ko-KR'; u.rate = .9; u.pitch = 1; u.volume = 1;
@@ -111,4 +158,45 @@ export function speak(text, { delay = 0, onstart, onend } = {}) {
   try { delay > 0 ? setTimeout(go, delay) : go(); } catch { return false; }
   return true;
 }
-export function hush() { try { synth()?.cancel(); } catch {} }
+
+// 안내방송 한 줄 읽기. 녹음 파일이 있으면 그것을, 없거나 못 받으면(오프라인·차단·재생 거부) 브라우저 음성으로.
+// onstart/onend는 실제로 소리가 나기 시작할 때와 끝날 때 한 번씩 불러요 (그동안 시험장 소리를 줄여요).
+export function speak(text, { delay = 0, onstart, onend } = {}) {
+  if (!text) return false;
+  hush();
+  const my = seq, url = clipUrl(text), p = url && getPlayer();
+  if (!p || (bad.get(url) || 0) > Date.now()) return speakTTS(text, { delay, onstart, onend }, my);
+  const t0 = Date.now();
+  let started = false, ended = false, guard = 0, wait = 0;
+  const off = () => { clearTimeout(guard); clearTimeout(wait); p.onplaying = p.onended = p.onerror = p.onloadedmetadata = null; };
+  const fin = () => { if (ended) return; ended = true; off(); if (last === fin) last = null; try { onend?.(); } catch {} };
+  const fallback = broken => {
+    if (my !== seq || started || ended) return;
+    off(); ended = true; if (last === fin) last = null;
+    if (broken) bad.set(url, Date.now() + 5 * 60000); // 5분 동안은 바로 음성으로
+    try { p.pause(); } catch {}
+    speakTTS(text, { delay: Math.max(0, delay - (Date.now() - t0)), onstart, onend }, my);
+  };
+  last = fin;
+  try {
+    p.onplaying = () => { if (my !== seq || started) return; started = true; clearTimeout(wait); try { onstart?.(); } catch {} };
+    p.onended = () => { if (my === seq) fin(); };
+    p.onerror = () => fallback(true);
+    p.onloadedmetadata = () => { if (Number.isFinite(p.duration)) { clearTimeout(guard); guard = setTimeout(fin, delay + p.duration * 1000 + 3000); } };
+    p.muted = false; p.src = url; p.load?.(); // 차임이 울리는 동안 미리 받아 둬요
+  } catch { return speakTTS(text, { delay, onstart, onend }, my); }
+  guard = setTimeout(fin, delay + 60000);
+  const go = () => {
+    if (my !== seq || ended) return;
+    wait = setTimeout(() => fallback(false), 3000); // 3초 안에 소리가 안 나면 음성으로
+    try { const r = p.play(); r?.catch?.(() => fallback(false)); } catch { fallback(false); }
+  };
+  try { delay > 0 ? setTimeout(go, delay) : go(); } catch { fallback(false); }
+  return true;
+}
+export function hush() {
+  seq++;
+  try { synth()?.cancel(); } catch {}
+  if (player) { try { player.pause(); } catch {} }
+  const f = last; last = null; if (f) f();
+}
