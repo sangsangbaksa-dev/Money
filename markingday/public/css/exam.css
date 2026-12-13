@@ -55,3 +55,34 @@
 .xh{font-weight:700;color:var(--ink);font-size:15px}
 .xwarn{color:var(--acctx);font-weight:600}
 @media print{.fl,.hint{display:none}}
+
+/* 시험장 시계 (아날로그) · 검토 시간 코치 · 랩 */
+.clock.analog strong,.clock.analog #phase{display:none}
+.ana{display:block;width:76px;height:76px;margin:0 auto 2px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+.ana circle{fill:#fbfaf6;stroke:#1b2540;stroke-width:1.5}
+.ana line{stroke:#1b2540;stroke-linecap:round}
+.ana .sec{stroke:#d9483b}
+.ana .pin{fill:#1b2540;stroke:none}
+.ana text{font:600 8px system-ui,sans-serif;text-anchor:middle;fill:#1b2540}
+@media (min-width:900px){body[data-view=exam] .clock.analog .ana{width:180px;height:180px}}
+.clock .pace{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;transition:background-color .6s}
+.clock .pace[hidden]{display:none}
+.pace.ahead{background:#1f6f43}.pace.near{background:#8a6d1a}.pace.behind{background:#9b2c2c}
+#lap{font-variant-numeric:tabular-nums;min-width:52px}
+.banner.event{background:#3a4560}
+
+/* 쉬는 시간 루틴 */
+.coach{text-align:left;background:color-mix(in srgb,var(--soft) 70%,var(--card));border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:var(--r2);padding:12px 16px;margin:0 auto;max-width:420px;width:100%;font-size:14px;line-height:1.55}
+.coach ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;color:var(--ink2)}
+
+/* 결과: 랩 · 집중 */
+.lapres .goalrow small{color:var(--ink3);font-size:11px;margin-left:2px}
+.focusres .pill{margin-left:4px;font-size:12px}
+
+/* 시험장 소리: 집중 타이머 */
+.focusc{display:grid;justify-items:center;gap:14px;text-align:center;margin-bottom:14px}
+.focusc .seg{width:100%;max-width:360px;margin:0}
+.focusc .switch{justify-content:center}
+.focusc .big{width:100%;max-width:360px}
+.focusc .muted{margin:0}
+.focusc button[disabled]{opacity:.55;cursor:default}

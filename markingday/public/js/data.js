@@ -49,7 +49,9 @@ export const NOISE_PRESETS = {
   normal: { name: '보통', step: 4, hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
   loud: { name: '모래주머니', step: 5, hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
 };
-export const stepGain = s => .16 * Math.min(5, Math.max(1, Math.round(+s) || 4));
+// 5단계 = 옛 사이트(녹음 엔진 기본 전체 볼륨 .8, 소리 100%)와 같은 크기. 단계마다 1/5씩 줄어요 (4단계 .64, 3단계 .48).
+export const NOISE_MASTER = .8;
+export const stepGain = s => NOISE_MASTER * Math.min(5, Math.max(1, Math.round(+s) || 4)) / 5;
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
 // 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.
