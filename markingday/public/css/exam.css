@@ -274,3 +274,60 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 .cerow{display:flex;align-items:center;gap:8px}
 .cerow span{flex:1;display:grid;gap:2px;min-width:0}
 .cerow small{font-size:12px}
+
+/* ───── 화면 시험지 (PDF·사진) + 필기 ───── */
+.expaper{position:relative;margin-bottom:12px}
+.paperv{background:var(--soft);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.pvbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.pvbar button{min-height:36px;min-width:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:13px}
+.pvbar button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pvbar .pvc{padding:0;width:28px;min-width:28px;min-height:28px;border-radius:50%;background:var(--c);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.pvbar .pvc.on{box-shadow:0 0 0 2px var(--acc)}
+.pvbar .pvsp{flex:1}
+.pvpages{display:grid;justify-items:center;gap:12px;padding:12px 8px 20px;overflow-x:auto}
+.pp{position:relative;background:#fff;box-shadow:0 2px 14px -6px rgba(0,0,0,.35);border-radius:4px;touch-action:none}
+.paperv[data-tool=hand] .pp,.paperv.penseen .pp{touch-action:pan-x pan-y pinch-zoom}
+.pp canvas{position:absolute;inset:0;width:100%;height:100%}
+.pp .ink{cursor:crosshair}.paperv[data-tool=hand] .ink{cursor:grab}.paperv[data-tool=er] .ink{cursor:cell}
+.pp .ppn{position:absolute;right:8px;bottom:6px;font-size:11px;color:#8a90a0;pointer-events:none}
+.pp.err::after{content:"이 쪽을 그리지 못했어요";position:absolute;inset:0;display:grid;place-items:center;color:var(--bad);font-weight:600}
+.pvload{padding:28px 16px;text-align:center}
+.pvlock{display:none;position:absolute;inset:0;z-index:4;margin:0;place-items:center;text-align:center;font-weight:700;color:var(--ink2);background:var(--soft);border-radius:18px;min-height:180px}
+body.locked .expaper .pvlock{display:grid}
+body.locked .expaper .paperv{visibility:hidden;max-height:200px}
+.pvtoggle{display:none}
+@media (max-width:999px){
+  body.haspaper .pvtoggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:var(--soft);border-radius:14px;position:sticky;top:var(--extop,84px);z-index:4}
+  .pvtoggle button{min-height:40px;border-radius:10px;font-weight:700;color:var(--ink2);background:transparent;border:0}
+  .pvtoggle button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+  body.haspaper #app[data-pane=paper]>*:not(.examtop):not(.expaper):not(.pvtoggle):not(.banner):not(.lockmsg):not(.dlg){display:none}
+  body.haspaper #app[data-pane=ans] .expaper{display:none}
+}
+@media (min-width:1000px){
+  body.haspaper[data-view=exam] #app{max-width:1680px;grid-template-columns:220px minmax(0,1.45fr) minmax(340px,1fr)}
+  body.haspaper[data-view=exam] #app>*:not(.examtop){grid-column:3}
+  body.haspaper[data-view=exam] #app>.expaper{grid-column:2;grid-row:1/span 12;position:sticky;top:24px;margin:0}
+  body.haspaper[data-view=exam] .expaper .paperv{height:calc(100vh - 48px);overflow:auto}
+  body.haspaper[data-view=exam] .examtop .clock strong{font-size:44px}
+}
+/* 내가 만든 OMR: 시험지 도구 */
+.cerow{flex-wrap:wrap}
+.cetools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:2px}
+.cetools .link{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px}
+.cetools .ic{width:16px;height:16px}
+.scanbtns{align-items:center;flex-wrap:wrap}
+.scanor{color:var(--ink3);font-size:13px}
+.scanman{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+.scanman input{width:72px}
+/* AI 탭 */
+.aitiles .qa .ic{color:var(--acctx)}
+#tabs a[data-go=ai] .ic{color:var(--acc)}
+#tabs a[data-go=ai].on{color:var(--acctx)}
+/* 인쇄: 시험지는 A4 세로, OMR은 기존처럼 A4 가로 */
+@media print{
+  @page paper{size:A4 portrait;margin:6mm}
+  #printsheet .ppwrap{page:paper}
+  #printsheet .ppg{display:block;width:100%;height:auto;max-height:100vh;object-fit:contain;margin:0 auto;break-after:page;break-inside:avoid}
+  #printsheet .ppwrap .ppg:last-child{break-after:auto}
+  #printsheet .ppwrap+.pomr{break-before:page}
+}
