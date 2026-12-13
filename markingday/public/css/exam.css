@@ -216,3 +216,24 @@
   .b.on,.scorebig,.result .pills,.perfect{animation:none}
 }
 @media print{.result::before{display:none}.scorebig strong{background:none;color:#000}}
+
+/* 설정: 구역 제목 · 아래 고정 시작 버튼 */
+.fsec{margin:8px 0 -4px;padding-top:12px;border-top:1px solid var(--line2);font-size:15px;font-weight:800;color:var(--ink);letter-spacing:-.01em;display:grid;gap:2px}
+.form>.fsec:first-child{margin-top:0;padding-top:0;border-top:0}
+.fsec small{font-size:12px;font-weight:500;color:var(--ink3)}
+.fstart{margin-top:4px}
+@media (max-width:719px){
+  body[data-view=setup] .fstart{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:5;margin:4px -16px -16px;padding:12px 16px 16px;background:linear-gradient(to top,var(--card) 70%,color-mix(in srgb,var(--card) 0%,transparent));border-radius:0 0 var(--r) var(--r)}
+}
+
+/* 오답노트: 상태 테두리 · 과목 점 · 해결 칩 · 빈 상태 */
+article.note{position:relative;border-left:3px solid var(--line);transition:border-color .2s var(--ease),opacity .3s var(--ease)}
+article.note.is-due{border-left-color:var(--acc)}
+article.note.is-open{border-left-color:var(--navy)}
+article.note.is-done{border-left-color:var(--ok)}
+article.note .nh b{display:inline-flex;align-items:center;gap:6px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sc,var(--acc));flex:none}
+.due.ok{background:var(--oksoft);color:var(--ok)}
+.empty .emoji{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--accsoft);color:var(--acctx)}
+.empty .emoji .ic,.empty .emoji svg{width:28px;height:28px}
+@media (prefers-reduced-motion:reduce){article.note{transition:none}}

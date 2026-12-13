@@ -178,12 +178,13 @@ function home() {
   app.innerHTML = `
   <section class="hello">
     <div class="dday">
+      <p class="greet">${(h => h < 6 ? '늦은 밤에도 수고 많아요' : h < 12 ? '좋은 아침이에요' : h < 18 ? '오늘도 한 걸음씩' : '오늘 하루도 수고했어요')(new Date().getHours())}</p>
       ${dd === null ? `<p class="lab">목표일을 정하면 남은 날을 세어 드려요</p><button class="btn ghostw" data-go="goals">${icon('target')} 목표와 D-day 정하기</button>`
       : `<p class="lab">${esc(g.dday.label || '목표일')}까지</p><strong>${dd > 0 ? `D-${dd}` : dd === 0 ? 'D-DAY' : `D+${-dd}`}</strong><p class="lab">${esc(g.dday.date)} · <button class="link light" data-go="goals">바꾸기</button></p>`}
     </div>
     <button class="hero" data-mode="suneung">
       <span class="tag">실전 모드</span>
-      <b>수능 실전 모의고사</b>
+      <b>실전 모의고사 시작</b>
       <span>실제 시간표 · 수능형 OMR · 시험장 소리</span>
       ${icon('arrow', 'go')}
     </button>
@@ -253,6 +254,7 @@ function setup() {
   app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
   <div class="seg" role="tablist"><button data-m="suneung" class="${mode === 'suneung' ? 'on' : ''}">수능 실전</button><button data-m="naesin" class="${mode === 'naesin' ? 'on' : ''}">내신</button></div>
   <form class="card form" id="f">
+    <p class="fsec">시험 범위<small>어떤 시험을 볼지 골라요</small></p>
     ${mode === 'suneung' ? `
     <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}</select></label>
     <label>범위 <select name="scope"><option value="day">하루 전체 · 국어부터 탐구까지</option><option value="one">한 교시만</option></select></label>
@@ -264,18 +266,20 @@ function setup() {
     <label>과목 이름 <input name="nsub" maxlength="20"></label>
     <div class="row"><label>객관식 문항 수 <input name="nq" type="number" min="5" max="40" inputmode="numeric"></label>
     <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150" inputmode="numeric"></label></div>`}
+    <p class="fsec">시험장 환경<small>답안지·소리·시계를 실제와 비슷하게</small></p>
     <label>답안지 <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="transfer">시험지에 풀고 마지막에 OMR로 옮겨 적기</option><option value="paper">종이에 풀기 · 끝나고 답 입력</option></select></label>
     <div class="row"><label>시험장 소리 <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
     <label>소리 세기 <select name="nstep"><option value="">프리셋대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <div class="row"><label>예비령 <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 · 실제와 같게</option></select></label>
     <label>시계 <select name="clock"><option value="remain">남은 시간 · 디지털</option><option value="analog">시험장 시계 · 아날로그</option></select></label></div>
+    <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">켜기 · 감독관 확인, 옆자리 소음</option></select></label></div>
     ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>
     ${mode === 'suneung' ? `<p class="note enote">영어 1~17번은 듣기 평가예요. 시작 후 25분 동안 시험장 소리를 끄고 "듣기 평가 중"을 띄워요. 듣기 음원은 따로 틀어 주세요.</p>` : ''}
-    <button class="btn pri big" type="submit">시험 시작</button>
+    <div class="fstart"><button class="btn pri big" type="submit">시험 시작</button></div>
   </form>`;
   $$('.seg button').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.m); setup(); });
   const f = $('#f');
@@ -876,7 +880,7 @@ function notes() {
   <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') : `<div class="card empty"><p>${f.st === 'due' ? (openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`
-  : `<div class="card empty"><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
+  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; store.set('noteF', f); notes(); });
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
@@ -915,8 +919,8 @@ function notes() {
 }
 function noteCard(w) {
   const isNum = w.short || !/^[1-5]$/.test(String(w.k)), dd = dayDiff(w.due);
-  return `<article class="card note" data-id="${esc(w.id)}">
-    <div class="nh"><span class="qn">${esc(w.q)}</span><div><b>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : ''}</div>
+  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}" style="--sc:${['var(--acc)', 'var(--navy)', 'var(--ok)', 'var(--warn)', 'var(--bad)'][[...String(w.rec.subject)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]}">
+    <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res"></p>`
       : `<p class="res ok">정답 ${circ(w.k)} · 처음 낸 답 ${circ(w.a)}</p>`}
