@@ -1796,8 +1796,23 @@ if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) toast('새 버전을 받았어요. 앱을 다시 열면 적용돼요'); });
+  // 새 버전: 받자마자 새로고침해요. 시험 중이면 시험이 끝나고 다른 화면으로 갈 때. 30초 안에 두 번은 안 해요(무한 새로고침 방지).
+  let pending = false;
+  const reloadNow = () => {
+    let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
+    if (Date.now() - last < 30000) return;
+    try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
+    location.reload();
+  };
+  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았어요. 시험이 끝나면 적용돼요'); pending = true; } else reloadNow(); };
+  window.addEventListener('hashchange', () => { if (pending && document.body.dataset.view !== 'exam') reloadNow(); });
+  try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 바꿨어요'), 300); } } catch {}
+  navigator.serviceWorker.register('sw.js').then(r => {
+    const check = () => r.update?.().catch(() => {});
+    check(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) apply(); });
+  navigator.serviceWorker.addEventListener?.('message', e => { if (e.data?.type === 'md-updated') apply(); });
 }
 const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
 window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷이 끊겼어요. 시험·공부·오답노트는 그대로 쓸 수 있어요'); }); net();
