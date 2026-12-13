@@ -1,0 +1,644 @@
+[
+ {
+  "w": 360,
+  "t": "light",
+  "name": "01-home",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "02-setup",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "07-records",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "08-notes",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "09-noise",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "10-account",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "03-exam",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "05-break",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "06a-score",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "light",
+  "name": "06b-result",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "01-home",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "02-setup",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "07-records",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "08-notes",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "09-noise",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "10-account",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "03-exam",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "05-break",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "06a-score",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 360,
+  "t": "dark",
+  "name": "06b-result",
+  "over": false,
+  "sw": 360,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "01-home",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "02-setup",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "07-records",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "08-notes",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "09-noise",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "10-account",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "03-exam",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "05-break",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "06a-score",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "light",
+  "name": "06b-result",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "01-home",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "02-setup",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "07-records",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "08-notes",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "09-noise",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "10-account",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "03-exam",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "05-break",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "06a-score",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 768,
+  "t": "dark",
+  "name": "06b-result",
+  "over": false,
+  "sw": 768,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "01-home",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "02-setup",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "07-records",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "08-notes",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "09-noise",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "10-account",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "03-exam",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "05-break",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "06a-score",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "light",
+  "name": "06b-result",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "01-home",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "02-setup",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": [
+   {
+    "id": "aria-required-children",
+    "n": 1,
+    "ex": [
+     ".seg | Element has children which are not allowed: button"
+    ]
+   }
+  ]
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "07-records",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "08-notes",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "09-noise",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "10-account",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "03-exam",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "04-precheck",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "05-break",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "06a-score",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ },
+ {
+  "w": 1280,
+  "t": "dark",
+  "name": "06b-result",
+  "over": false,
+  "sw": 1280,
+  "bad": [],
+  "ax": []
+ }
+]
