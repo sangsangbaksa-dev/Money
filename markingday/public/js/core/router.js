@@ -11,6 +11,9 @@ export const registerViews = o => Object.assign(views, o);
 // 화면을 옮길 때마다 부르는 정리 함수 (화면 모듈이 등록). 라우터가 화면 모듈을 import하지 않게 해요
 const leaveHooks = [];
 export const onNavigate = f => leaveHooks.push(f);
+// 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
+export const tabOf = {};
+export const hasView = v => !!views[v];
 export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
 export function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
@@ -23,7 +26,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   leaveHooks.forEach(f => f(v));
   closeDlg();
   document.body.dataset.view = v;
-  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  const tab = tabOf[v] || { noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
   try { window.scrollTo(0, 0); } catch {}

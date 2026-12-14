@@ -1,0 +1,74 @@
+// 마킹 연습 (답 옮겨 적기): 시험지에 표시한 답을 OMR로 옮기는 속도·정확도 연습
+import { onNavigate } from '../core/router.js';
+import { store } from '../core/store.js';
+import { head, icon, toast } from '../core/ui.js';
+import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
+import { isObj, num } from '../domain/model.js';
+
+// 시험 끝 5분, 시험지에 표시한 답을 OMR로 옮기는 연습. 위 "시험지 답"을 보고 아래 답안지에 마킹해요.
+// 기록: store 'drill' = { best: { [문항 수]: 초 }, log: [{ d, n, sec, miss }] } (최근 30개)
+let drillT = null;
+const drillData = () => { const x = store.get('drill', {}); return { best: isObj(x?.best) ? x.best : {}, log: Array.isArray(x?.log) ? x.log.filter(isObj).slice(-30) : [] }; };
+const sec1 = s => `${(Math.round(s * 10) / 10).toFixed(1)}초`;
+const stopDrill = () => { clearInterval(drillT); drillT = null; };
+export function drill(arg) {
+  stopDrill();
+  const D = drillData(), sizes = [[20, '20문항', '탐구·한국사 한 과목'], [30, '30문항', '수학·내신 한 과목'], [45, '45문항', '국어·영어 한 과목']];
+  const last = D.log[D.log.length - 1];
+  app.innerHTML = head('마킹 연습') + `
+  <div class="card drillintro">
+    <p class="dlead">시험 끝나기 5분 전, 답 옮기다 손이 떨린 적 있다면.</p>
+    <p class="muted">위에 뜨는 <b>시험지 답</b>을 아래 OMR에 그대로 옮겨요. 다 칠하면 걸린 시간과 실수를 바로 알려 드려요. 한 문항에 2초 안쪽이면 실전에서 넉넉해요.</p>
+    <div class="dsizes">${sizes.map(([n, t, s]) => `<button class="dsz" data-dn="${n}"><b>${t}</b><span>${s}</span><em>${D.best[n] ? `최고 ${sec1(D.best[n])}` : '첫 기록 남기기'}</em></button>`).join('')}</div>
+    ${last ? `<p class="dlast">지난 기록 · ${esc(last.n)}문항 ${sec1(num(last.sec))}${last.miss ? ` · 실수 ${esc(last.miss)}개` : ' · 실수 없음'}</p>` : ''}
+  </div>`;
+  $$('[data-dn]').forEach(b => b.onclick = () => drillRun(+b.dataset.dn));
+}
+function drillRun(n) {
+  stopDrill();
+  const key = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 5)), marks = {};
+  let t0 = 0, done = false;
+  const perCol = n <= 20 ? 10 : 15, cols = Math.ceil(n / perCol);
+  const keyRows = Array.from({ length: Math.ceil(n / 5) }, (_, i) => `<span><i>${i * 5 + 1}</i>${key.slice(i * 5, i * 5 + 5).map(v => CIRCLED[v]).join('')}</span>`).join('');
+  const row = q => `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${[1, 2, 3, 4, 5].map(v => `<button type="button" class="b" data-q="${q}" data-v="${v}" aria-label="${q}번 ${CIRCLED[v]}">${v}</button>`).join('')}</div>`;
+  const col = c => `<div class="col"><div class="colh"><span>문번</span><span>답 란</span></div>${Array.from({ length: Math.min(perCol, n - c * perCol) }, (_, j) => row(c * perCol + j + 1)).join('')}</div>`;
+  app.innerHTML = head('마킹 연습', 'drill', `<span class="dclock" id="dclock">0.0초</span>`) + `
+  <div class="dkey"><small>시험지 답</small><div>${keyRows}</div></div>
+  <div class="omr drillomr"><div class="omrtitle">답안 옮겨 적기 <em>${n}문항</em></div>
+    <div class="cols">${Array.from({ length: cols }, (_, c) => col(c)).join('')}</div>
+    <p class="omrfoot">첫 칸을 칠하면 시간이 가요 · 다 칠하면 자동으로 끝나요 · 잘못 칠한 줄은 다른 칸을 누르면 고쳐져요</p></div>
+  <div class="drillctl"><button class="btn ghost" id="dquit">그만하기</button></div>`;
+  const clock = $('#dclock');
+  $('#dquit').onclick = () => drill();
+  $('.drillomr').addEventListener('click', e => {
+    const b = e.target.closest('.b'); if (!b || done) return;
+    if (!t0) {
+      t0 = performance.now();
+      drillT = setInterval(() => { if (!clock.isConnected) return stopDrill(); clock.textContent = sec1((performance.now() - t0) / 1000); }, 100);
+    }
+    const q = +b.dataset.q, v = +b.dataset.v, off = marks[q] === v;
+    $$(`.drillomr .b[data-q="${q}"]`).forEach(x => x.classList.toggle('on', !off && x === b));
+    if (off) delete marks[q]; else marks[q] = v;
+    if (Object.keys(marks).length === n) { done = true; stopDrill(); drillDone(n, key, marks, (performance.now() - t0) / 1000); }
+  });
+}
+function drillDone(n, key, marks, sec) {
+  const miss = key.map((k, i) => (marks[i + 1] === k ? 0 : i + 1)).filter(Boolean), D = drillData();
+  const prev = num(D.best[n]), best = !miss.length && (!prev || sec < prev);
+  if (best) D.best[n] = Math.round(sec * 10) / 10;
+  D.log.push({ d: today(), n, sec: Math.round(sec * 10) / 10, miss: miss.length });
+  store.set('drill', { best: D.best, log: D.log.slice(-30) });
+  const per = sec / n, verdict = miss.length ? '빠른 것보다 정확한 게 먼저예요. 다섯 문항씩 끊어 확인하면서 옮겨 보세요.'
+    : per <= 1.2 ? '아주 빨라요. 이 속도면 실전에서 마킹 걱정은 없어요.' : per <= 2 ? '실전에 충분한 속도예요.' : '조금만 더 빨라지면 돼요. 다섯 문항씩 눈에 담고 한 번에 옮겨 보세요.';
+  app.innerHTML = head('마킹 연습 결과', 'drill') + `
+  <div class="card drillres">
+    <p class="muted">${n}문항 옮겨 적기</p>
+    <strong class="dbig">${sec1(sec)}</strong>
+    <p class="dper">한 문항에 ${per.toFixed(2)}초 · ${miss.length ? `<span class="dbad">실수 ${miss.length}개</span>` : '<span class="dgood">실수 없음</span>'}${best ? ' · <span class="dgood">최고 기록</span>' : prev ? ` · 최고 ${sec1(prev)}` : ''}</p>
+    ${miss.length ? `<p class="dmiss">${miss.map(q => `<span>${q}번 <s>${marks[q] ? CIRCLED[marks[q]] : '-'}</s> → ${CIRCLED[key[q - 1]]}</span>`).join('')}</p>` : ''}
+    <p class="dverdict">${verdict}</p>
+    <div class="drillctl"><button class="btn" id="dagain">한 번 더</button><button class="btn ghost" data-go="drill">문항 수 바꾸기</button></div>
+  </div>`;
+  $('#dagain').onclick = () => drillRun(n);
+}
+onNavigate(v => { if (v !== 'drill') stopDrill(); });

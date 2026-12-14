@@ -7,7 +7,8 @@
 
 ```
 main.js          진입점: 화면 등록(registerViews), 예전 기록 이전, 계정, 서비스 워커
-views/  화면      home goals notes study cards noise records report plus welcome ai-hub print account
+views/  화면      home goals notes study cards noise records report plus welcome ai-hub print account drill tools
+views/feat/ 기능 모듈 study exam life ai: import 없이 register(api) 하나만 내보냄. api는 main.js가 만듦. 키 접두사 st. ex. lf. ai2.
 exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기)
                   scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄)
 widgets/ 그림 조각 stats.js (성적표·히트맵·태그 등, 상태 없음)
@@ -50,8 +51,8 @@ UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다�
 
 레인(파일 소유권). 한 파일은 한 builder만 만진다.
 - **A 시험**: `exam/*`, `css/exam.css`
-- **B 학습**: `views/{notes,study,cards,noise,goals}.js`
-- **C 분석·수익**: `views/{home,records,report,plus,welcome,ai-hub,print,account}.js`, `widgets/stats.js`, `css/stats.css`
+- **B 학습**: `views/{notes,study,cards,noise,goals,drill}.js`, `views/feat/{study,life}.js`, `css/feat-{study,life}.css`
+- **C 분석·수익**: `views/{home,records,report,plus,welcome,ai-hub,print,account,tools}.js`, `views/feat/{exam,ai}.js`, `css/feat-{exam,ai}.css`, `widgets/stats.js`, `css/stats.css`
 - **D 플랫폼**: `lib/*`, `services/*`, `api/ai.js`, `supabase/*`
 - **공용(직렬, 메인만)**: `core/*`, `domain/*`, `main.js`, `index.html`, `styles.css`, `sw.js`
 

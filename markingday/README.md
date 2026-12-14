@@ -12,7 +12,8 @@
 
 ```
 main.js   진입점 (화면 등록, 옛 기록 이전, 계정, 서비스 워커)
-views/    화면: 홈·오답노트·공부·암기카드·소음·분석·리포트·플러스·소개 등
+views/    화면: 홈·오답노트·공부·암기카드·소음·분석·리포트·플러스·소개·마킹 연습·도구 모음 등
+views/feat/ 기능 모듈 24개(공부·실전·마음·마킹쌤 AI). import 없이 register(api)만 내보내고, main.js가 api를 넘겨요
 exam/     시험 흐름: setup → session ↔ guard → omr → score → reflect, scan·paperfiles
 widgets/  성적표·히트맵 그림 조각 (상태 없음)
 services/ ai(마킹쌤·플러스 잠금) · sound · device(화면 꺼짐 방지)

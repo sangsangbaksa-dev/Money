@@ -1,7 +1,12 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
-import { registerViews, render } from './core/router.js';
-import { syncSoon } from './core/store.js';
-import { toast } from './core/ui.js';
+import { go, hasView, registerViews, render, tabOf } from './core/router.js';
+import { SUBJ } from './core/state.js';
+import { store, syncSoon } from './core/store.js';
+import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
+import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
+import { goalsData, isDay, isObj, num, recs, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
+import { aiBtn, askAI, isPlus, MK, uid } from './services/ai.js';
+import { gradeOf } from './widgets/stats.js';
 import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
@@ -12,6 +17,11 @@ import { account } from './views/account.js';
 import { aiHub } from './views/ai-hub.js';
 import { openCards } from './views/cards.js';
 import { goals } from './views/goals.js';
+import { drill } from './views/drill.js';
+import * as F_ai from './views/feat/ai.js';
+import * as F_exam from './views/feat/exam.js';
+import * as F_life from './views/feat/life.js';
+import * as F_study from './views/feat/study.js';
 import { exams, home } from './views/home.js';
 import { noise } from './views/noise.js';
 import { notes } from './views/notes.js';
@@ -20,13 +30,24 @@ import { print } from './views/print.js';
 import { records } from './views/records.js';
 import { report } from './views/report.js';
 import { study } from './views/study.js';
+import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
 
 window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
 window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
 // 해시(#home 등) → 화면 함수
-registerViews({ plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account });
+registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account });
 migrateOld();
+// 기능 모듈(views/feat/*.js)은 아무것도 import하지 않고 register(api) 하나만 내보내요. 필요한 건 전부 이 api로 받아요.
+const API = {
+  store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
+  recs, wrongItems, studyLog, studyToday, goalsData, todayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  subjects: () => SUBJ(), isPlus, gradeOf, MK, uid,
+  addView(name, fn, tab = 'home') { if (hasView(name)) throw new Error('view exists: ' + name); registerViews({ [name]: fn }); tabOf[name] = tab; },
+  addTool,
+  addIcon(name, paths) { if (!I[name]) I[name] = paths; },
+};
+[F_study, F_exam, F_life, F_ai].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
 if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();

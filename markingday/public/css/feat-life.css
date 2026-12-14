@@ -1,0 +1,160 @@
+/* 마킹데이 기능 모듈: life (마음·생활) — 모든 선택자는 lf- 접두어 */
+
+/* 공통 */
+.lf-form{display:grid;gap:14px}
+.lf-form>.ch{margin-bottom:0}
+.lf-field{display:grid;gap:6px;min-width:0}
+.lf-field>span:first-child{font-size:13px;font-weight:700;color:var(--ink2)}
+.lf-row2,.lf-row3{display:grid;gap:12px;grid-template-columns:1fr}
+.lf-unit{position:relative;display:block}
+.lf-unit input{padding-right:52px}
+.lf-unit em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;color:var(--ink3);pointer-events:none}
+.lf-date{width:auto;min-height:40px;padding:6px 10px;font-size:14px}
+.lf-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.lf-actions.lf-start{justify-content:flex-start}
+.lf-actions.lf-center{justify-content:center;align-items:center}
+.lf-small{font-size:13px}
+.lf-centertx{text-align:center}
+.lf-dim{color:var(--ink3);font-weight:600}
+.lf-count{font-size:13px;font-weight:600;color:var(--ink3);margin-left:4px}
+.lf-empty{padding:24px 12px}
+.lf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lf-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.lf-check input{width:20px;height:20px;flex:none;accent-color:var(--accbtn);margin:0}
+.lf-inline{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink2)}
+.lf-inline select{width:auto;min-height:44px}
+.lf-tiles{margin-bottom:var(--gap);grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.lf-tiles .tile small{display:block;margin:0}
+.lf-breath .seg button,.lf-form .seg button{min-height:44px}
+
+/* 1~5 고르기 */
+.lf-scale{border:0;margin:0;padding:0;min-width:0}
+.lf-scale legend{font-size:13px;font-weight:700;color:var(--ink2);padding:0;margin-bottom:6px}
+.lf-scalebtns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.lf-scalebtns button{min-height:56px;border-radius:var(--r2);background:var(--soft);display:grid;place-content:center;gap:1px;padding:6px 2px;color:var(--ink2);transition:background .15s,color .15s,box-shadow .15s}
+.lf-scalebtns b{font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.lf-scalebtns span{font-size:11px;line-height:1.2;font-weight:600}
+.lf-scalebtns button.on{background:var(--accsoft);color:var(--acctx);box-shadow:inset 0 0 0 2px var(--acctx)}
+.lf-scalebtns button.on b{color:var(--acctx)}
+
+/* 그래프 */
+.lf-chart{width:100%;height:auto;display:block}
+.lf-chart text{font-size:11px;fill:var(--ink3)}
+.lf-chart .lf-grid{stroke:var(--line);stroke-width:1}
+.lf-ln{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.lf-ln.lf-s1{stroke:var(--acc)}
+.lf-ln.lf-s2{stroke:var(--ok);stroke-dasharray:6 4}
+.lf-pt{fill:var(--card);stroke-width:2}
+.lf-pt.lf-s1{stroke:var(--acc)}
+.lf-pt.lf-s2{stroke:var(--ok)}
+.lf-bar{fill:color-mix(in srgb,var(--ink3) 35%,transparent)}
+.lf-legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);font-weight:600;flex-wrap:wrap}
+.lf-legend i:not(.lf-dot){display:inline-block;width:14px;height:3px;border-radius:2px;margin-left:6px}
+.lf-legend i:not(.lf-dot):first-child{margin-left:0}
+.lf-k1{background:var(--acc)}
+.lf-k2{background:repeating-linear-gradient(90deg,var(--ok) 0 5px,transparent 5px 8px)}
+.lf-k3{height:10px!important;width:10px!important;background:color-mix(in srgb,var(--ink3) 35%,transparent)}
+
+/* 표 */
+.lf-tablewrap{overflow-x:auto}
+.lf-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.lf-table th,.lf-table td{padding:10px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.lf-table thead th{font-size:12px;color:var(--ink2);font-weight:700}
+.lf-table thead small{display:block;font-weight:600;color:var(--ink3)}
+.lf-table tbody th{text-align:left;font-weight:600;color:var(--ink2)}
+.lf-table td{font-weight:700}
+.lf-table tr:last-child>*{border-bottom:0}
+
+/* 목록 */
+.lf-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.lf-li{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r2);min-height:44px;transition:background .15s}
+.lf-li b{font-size:14px;font-weight:700}
+.lf-li span{font-size:14px;color:var(--ink2)}
+.lf-li small{font-size:13px;color:var(--ink3)}
+.lf-li mark{background:var(--warnsoft);color:inherit;border-radius:3px;padding:0 1px}
+.lf-back{display:grid;gap:8px}
+.lf-back .lf-li{background:var(--soft)}
+.lf-dlist{margin-top:10px}
+.lf-more{width:100%;margin-top:8px}
+@media (hover:hover){.lf-li:hover{background:var(--soft)}.lf-back .lf-li:hover{background:color-mix(in srgb,var(--soft) 85%,var(--ink) 6%)}}
+
+/* 생활 리듬 */
+.lf-stamp{display:grid;gap:6px;padding:14px;border-radius:var(--r2);background:var(--soft);min-width:0}
+.lf-stamp>span{font-size:13px;font-weight:700;color:var(--ink2)}
+.lf-stamp>b{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.lf-stamp>b.lf-dim{font-size:16px}
+.lf-stampbtns{display:flex;gap:8px;flex-wrap:wrap}
+.lf-stampbtns>*{flex:1 1 140px}
+.lf-stampbtns input{min-height:44px;background:var(--card)}
+.lf-verdict{margin:12px 0 0;padding:10px 12px;border-radius:var(--r2);font-size:14px;font-weight:600}
+.lf-verdict.ok{background:var(--oksoft);color:var(--ok)}
+.lf-verdict.miss{background:var(--warnsoft);color:var(--warn)}
+.lf-days{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:8px 4px}
+.lf-days li{display:grid;justify-items:center;gap:4px;position:relative}
+.lf-days span{font-size:12px;color:var(--ink3);font-weight:600}
+.lf-days i{width:22px;height:22px;border-radius:50%;background:var(--soft);border:2px solid var(--line)}
+.lf-days li.ok i{background:var(--ok);border-color:var(--ok)}
+.lf-days li.miss i{background:var(--card);border-color:var(--bad)}
+.lf-days small{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.lf-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px;border:2px solid var(--line);background:var(--soft)}
+.lf-dot:first-child{margin-left:0}
+.lf-dot.ok{background:var(--ok);border-color:var(--ok)}
+.lf-dot.miss{background:var(--card);border-color:var(--bad)}
+
+/* 호흡 */
+.lf-breath .muted{margin:0 0 6px}
+.lf-stage{position:relative;height:260px;display:grid;place-items:center;margin:8px 0}
+.lf-orb{position:absolute;width:120px;height:120px;border-radius:50%;background:var(--accsoft);border:2px solid color-mix(in srgb,var(--acc) 45%,transparent);transform:scale(1);transition:transform 4s ease-in-out}
+.lf-orb.big{transform:scale(1.9)}
+.lf-cue{position:relative;display:grid;justify-items:center;gap:2px;text-align:center}
+.lf-cue b{font-size:20px;font-weight:800}
+.lf-cue span{font-size:40px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--acctx);min-height:44px}
+.lf-cue small{font-size:13px;color:var(--ink2);font-weight:600}
+.lf-still{height:180px;background:var(--soft);border-radius:var(--r)}
+.lf-still .lf-cue span{font-size:56px}
+.lf-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end}
+.lf-week>div{display:grid;justify-items:center;gap:4px;height:110px;grid-template-rows:1fr auto auto}
+.lf-week i{align-self:end;width:60%;max-width:28px;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--acc)}
+.lf-week span{font-size:12px;color:var(--ink2);font-weight:600}
+.lf-week small{font-size:11px;color:var(--ink3)}
+
+/* 성장 카드 */
+.lf-sharegrid{display:grid;gap:var(--gap);margin-bottom:var(--gap)}
+.lf-sharegrid>.card{margin:0}
+.lf-sharewrap{padding:12px;display:grid;place-items:center}
+.lf-canvas{width:100%;max-width:460px;height:auto;aspect-ratio:1;border-radius:14px;border:1px solid var(--line);display:block}
+.lf-form input[hidden]{display:none}
+
+/* 데이터 관리 */
+.lf-two{display:grid;gap:var(--gap);margin-bottom:var(--gap)}
+.lf-two>.card{margin:0}
+.lf-warnbox{background:var(--warnsoft);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}
+.lf-warnbox p{margin:0;font-size:14px;color:var(--ink)}
+.lf-warnbox b{color:var(--warn)}
+.lf-err{margin:10px 0 0;padding:10px 12px;border-radius:var(--r2);background:var(--badsoft);color:var(--bad);font-size:14px;font-weight:600}
+.lf-sizes{list-style:none;margin:10px 0 0;padding:0;display:grid}
+.lf-sizes li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lf-sizes li:last-child{border-bottom:0}
+.lf-sizes span{color:var(--ink2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lf-sizes b{font-variant-numeric:tabular-nums;font-weight:700}
+.lf-actions .btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* 키보드 포커스 */
+.lf-scalebtns button:focus-visible,.lf-li:focus-visible,.lf-check input:focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
+
+/* 넓은 화면 */
+@media (min-width:600px){
+  .lf-row2{grid-template-columns:1fr 1fr}
+  .lf-row3{grid-template-columns:1fr 1fr 1fr}
+  .lf-scalebtns span{font-size:12px}
+}
+@media (min-width:900px){
+  .lf-sharegrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+  .lf-two{grid-template-columns:1fr 1fr}
+  .lf-stage{height:300px}
+}
+@media (max-width:380px){
+  .lf-scalebtns span{display:none}
+  .lf-scalebtns button{min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){.lf-orb{transition:none}}
