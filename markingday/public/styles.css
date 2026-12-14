@@ -786,3 +786,34 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .lp-plans .card.on{border-color:var(--ink)}
 .lp-plans h3{margin:0;font-size:15px}.lp-p{margin:0;font-size:22px;font-weight:800}
 body[data-view=welcome] #tabs{display:none}
+/* 마킹 연습 */
+.drillintro{display:grid;gap:10px}
+.dlead{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.drillintro .muted{margin:0;line-height:1.65}
+.dsizes{display:grid;gap:8px;margin-top:6px}
+@media (min-width:640px){.dsizes{grid-template-columns:repeat(3,1fr)}}
+.dsz{display:grid;gap:2px;text-align:left;font:inherit;color:var(--ink);background:var(--raised,var(--card));border:1px solid var(--line);border-radius:var(--r2);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s var(--ease,ease)}
+.dsz:hover{border-color:var(--ink2)}
+.dsz:active{transform:scale(.985)}
+.dsz:focus-visible{outline:none;box-shadow:var(--ring)}
+.dsz b{font-size:16px}.dsz span{font-size:13px;color:var(--ink2)}
+.dsz em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--acctx,var(--acc));margin-top:6px;font-variant-numeric:tabular-nums}
+.dlast{margin:2px 0 0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.dclock{font:700 17px/1 var(--font);font-variant-numeric:tabular-nums;color:var(--ink);min-width:72px;text-align:right;display:inline-block}
+.dkey{position:sticky;top:0;z-index:3;display:grid;gap:6px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:10px 0 12px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.dkey small{font-size:12px;font-weight:700;color:var(--ink2);letter-spacing:.02em}
+.dkey div{display:flex;flex-wrap:wrap;gap:6px 14px}
+.dkey span{display:inline-flex;align-items:baseline;gap:6px;font-size:18px;letter-spacing:1px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dkey i{font-style:normal;font-size:11px;font-weight:600;color:var(--ink2);letter-spacing:0;min-width:16px;text-align:right}
+.drillomr .cols{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.drillctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.drillres{display:grid;gap:8px;text-align:center;justify-items:center;padding-top:26px;padding-bottom:22px}
+.drillres p{margin:0}
+.dbig{font-size:clamp(40px,10vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink)}
+.dper{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.dgood{color:var(--ok);font-weight:600}.dbad{color:var(--bad);font-weight:600}
+.dmiss{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:520px}
+.dmiss span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--badsoft);color:var(--ink)}
+.dmiss s{color:var(--bad)}
+.dverdict{max-width:30em;line-height:1.6;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.dsz{transition:none}}
