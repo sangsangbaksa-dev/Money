@@ -31,6 +31,7 @@ lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(
 - 옛 데이터가 깨지지 않게: 읽을 때 기본값 채우기(`recs()` 방식). 형식 바꾸면 `domain/migrate.js`에 이전 코드.
 
 ## 3. 검증 (완료라고 말하기 전에 둘 다 통과)
+커밋 직전 훅(`.claude/hooks/markingday-precommit.mjs`)이 check 실패와 sw V 미증가를 자동으로 막는다. smoke는 훅에 없으니 직접 돌린다.
 ```
 node markingday/scripts/check.mjs     # 레이어·sw 목록·진입점
 node markingday/scripts/smoke.mjs     # 전 화면 열기 + 시험 1회 채점, 콘솔 오류·404 잡음

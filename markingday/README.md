@@ -30,6 +30,7 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 - `node scripts/check.mjs`: 층 규칙, 빠진 import, sw.js 캐시 목록 검사. `--fix`를 붙이면 캐시 목록을 자동으로 맞춘다.
 - `node scripts/smoke.mjs`: 전 화면 열기 + 시험 1회 채점. 콘솔 오류와 404를 잡는다.
 - `node scripts/map.mjs`: `docs/ARCHITECTURE.md`의 모듈 지도를 다시 만든다.
+- 커밋 전 훅(`.claude/settings.json` → `.claude/hooks/markingday-precommit.mjs`): Claude Code가 `git commit`을 실행하기 직전에 markingday 변경이 있으면 `check.mjs`를 돌리고, 앱 파일(`public/js`·`css`·`index.html`)이 바뀌었는데 `sw.js`의 V가 그대로면 커밋을 막는다. smoke는 느려서 훅에 넣지 않았다.
 
 ## Claude Code로 작업할 때
 서브에이전트(`.claude/agents/`)
