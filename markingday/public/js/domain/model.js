@@ -1,0 +1,37 @@
+import { store } from '../core/store.js';
+import { addDays, today, ymd } from '../core/util.js';
+
+// ───────── 데이터 도우미 ─────────
+export const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
+export const num = v => (v !== '' && v != null && Number.isFinite(+v) ? +v : 0);
+export const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+// 옛 기록·불러온 백업에 빠진 칸이 있어도 화면이 깨지지 않게 기본값을 채워요
+export const recs = () => { const R = store.get('records', []); return (Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(isObj) : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))) })); };
+export const goalsData = () => {
+  const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
+  return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && v != null && Number.isFinite(+v)).map(([k, v]) => [k, +v])) };
+};
+export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec })); };
+export function wrongItems() {
+  const st = store.get('notes', {}), out = [];
+  for (const r of recs()) for (const w of r.wrong) {
+    const id = `${r.id}:${w.q}`, s = isObj(st[id]) ? st[id] : {};
+    const short = w.s ?? (r.subject === '수학' && [16, 17, 18, 19, 20, 21, 22, 29, 30].includes(w.q));
+    out.push({ id, rec: r, q: w.q, a: w.a, k: w.k, short, status: s.status || 'open', unit: s.unit || '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', due: isDay(s.due) ? s.due : addDays(r.date, 1) });
+  }
+  return out;
+}
+export function setNote(id, patch) { const st = store.get('notes', {}); st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
+export function runningSec() { const r = store.get('studyRun', null); return !r ? 0 : r.paused ? r.acc : r.acc + (Date.now() - r.start) / 1000; }
+export function studyToday() { const t = today(); return studyLog().filter(x => x.date === t).reduce((a, x) => a + x.sec, 0) + runningSec(); }
+export function week() {
+  const log = studyLog(), out = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); out.push({ k, d, sec: log.filter(x => x.date === k).reduce((a, x) => a + x.sec, 0) + (i === 0 ? runningSec() : 0) }); }
+  return out;
+}
+export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
+export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };
+export function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
+// 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
+export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
+export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; store.set('records', R); } }

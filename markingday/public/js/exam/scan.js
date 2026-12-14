@@ -1,0 +1,142 @@
+import { store } from '../core/store.js';
+import { ask, head, icon, toast } from '../core/ui.js';
+import { $, app, esc } from '../core/util.js';
+import { isObj } from '../domain/model.js';
+import { delPaper, prunePapers } from '../lib/paper.js';
+import { askAI } from '../services/ai.js';
+import { attachPaper, printSheets } from './paperfiles.js';
+import { normAns } from './score.js';
+import { startRun } from './session.js';
+
+// ───────── 시험지로 OMR 만들기 (AI) ─────────
+// 저장 형식 store 'customExams' = [{ id, name, min, q, short:[번호], nch:{번호:4}, pts:{번호:점}, key:{번호:'답'}, at }]
+export const customExams = () => { const l = store.get('customExams', []); return Array.isArray(l) ? l.filter(x => isObj(x) && x.id && +x.q > 0) : []; };
+export function customSpec(ce) {
+  const pts = ce.pts || {}, max = Math.round(Object.values(pts).reduce((a, b) => a + (+b || 0), 0) * 10) / 10;
+  return { name: ce.name || '내 시험지', q: +ce.q, min: Math.min(300, Math.max(5, +ce.min || 50)), max: max || 100, naesin: true, custom: true,
+           short: (ce.short || []).map(Number), nch: { ...(ce.nch || {}) }, defaultPts: n => +pts[n] || 0 };
+}
+export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 커요. 페이지나 사진 수를 줄여서 다시 올려 주세요';
+// 시험지 사진은 긴 변 1600px 이하 JPEG(품질 0.75)로 줄여요. 서버(Vercel) 요청 한도가 약 4.5MB예요
+export async function shrinkScan(file) {
+  const img = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .75).split(',')[1];
+}
+export const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+// 파일은 이 기기에서만 줄이고, 이번 AI 요청에만 실어 보내요. 앱에도 서버에도 저장하지 않아요
+export async function packScan(files) {
+  const imgs = files.filter(f => /^image\//.test(f.type)), pdfs = files.filter(f => f.type === 'application/pdf');
+  if (imgs.length + pdfs.length < files.length) throw new Error('JPG·PNG 사진이나 PDF만 올릴 수 있어요');
+  if (imgs.length > 6 || pdfs.length > 1 || pdfs.some(f => f.size >= 3 * 1024 * 1024)) throw new Error(SCAN_BIG);
+  const out = [];
+  for (const f of pdfs) out.push({ mime: 'application/pdf', data: await fileB64(f) });
+  for (const f of imgs) out.push({ mime: 'image/jpeg', data: await shrinkScan(f) });
+  if (out.reduce((a, x) => a + x.data.length, 0) > SCAN_MAX) throw new Error(SCAN_BIG);
+  return out;
+}
+export let scanDraft = null; // 확인 전 검토 중인 결과 (메모리에만)
+export function omrscan() {
+  const list = customExams();
+  app.innerHTML = head('시험지로 OMR 만들기 (마킹쌤)', 'setup') + `
+  <div class="card form scanup" id="scanup">
+    <p class="muted">내 시험지와 정답을 올리면 마킹쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어요. 저장 전에 꼭 확인해 주세요.</p>
+    <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
+    <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
+    <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
+    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않아요. 마킹쌤으로 읽을 때만 보내고, 시험지는 화면에서 풀고 인쇄할 수 있게 이 기기에만 보관해요.</p>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}마킹쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">마킹쌤 없이 직접 만들기</button></div>
+  </div>
+  <div id="scanrev"></div>
+  ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
+    <div class="cetools"><label class="link">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
+  <div id="printsheet"></div>`;
+  if (scanDraft) drawReview();
+  $('#scango').onclick = async e => {
+    const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
+    if (!$('#scanq').files.length) return toast('시험지 파일을 골라 주세요');
+    let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
+    const j = await askAI('omrscan', { files: parts, keyText, keyFiles: $('#scank').files.length > 0 }, e.currentTarget);
+    parts = null; $('#scanq').value = ''; $('#scank').value = '';
+    if (!j || !Array.isArray(j.questions)) return;
+    scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
+    drawReview();
+  };
+  $('#scanman').onclick = () => {
+    const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];
+    scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
+    $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
+  };
+  const cl = $('.celist'); if (cl) cl.onclick = async e => {
+    const st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
+    if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
+    if (dl && await ask('이 OMR을 지울까요? 이 기기에 보관한 시험지도 함께 지워져요. 지난 시험 기록은 남아요', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
+    const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
+  };
+  if (cl) cl.onchange = async e => {
+    const inp = e.target.closest('[data-cpaper]'); if (!inp || !inp.files.length) return;
+    const id = inp.dataset.cpaper, files = [...inp.files]; inp.value = '';
+    const ok = await attachPaper(id, files); if (ok) { toast('시험지를 연결했어요 · 시작하면 화면에서 풀 수 있어요'); omrscan(); }
+  };
+}
+export function drawReview() {
+  const d = scanDraft, el = $('#scanrev'); if (!el) return;
+  const unsure = d.rows.filter(r => r.unsure).length;
+  el.innerHTML = `<div class="card form scanrev">
+    <h3>마킹쌤이 읽은 결과 확인</h3>
+    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 마킹쌤이 확실히 읽지 못했어요. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가해 주세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워요.</p>
+    <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
+    <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
+    ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">
+      <input data-f="n" value="${esc(r.n)}" inputmode="numeric" aria-label="번호">
+      <select data-f="type" aria-label="유형"><option value="mc"${r.type === 'mc' ? ' selected' : ''}>객관식</option><option value="short"${r.type === 'short' ? ' selected' : ''}>단답형</option></select>
+      <select data-f="choices" aria-label="선지 수"${r.type === 'short' ? ' disabled' : ''}><option value="5"${r.choices !== 4 ? ' selected' : ''}>5지</option><option value="4"${r.choices === 4 ? ' selected' : ''}>4지</option></select>
+      <input data-f="points" value="${esc(r.points)}" inputmode="decimal" placeholder="자동" aria-label="배점">
+      <input data-f="answer" value="${esc(r.answer)}" inputmode="numeric" aria-label="정답">
+      <button type="button" class="iconbtn scdel" data-rm="${i}" aria-label="${esc(r.n)}번 행 삭제">×</button></div>`).join('')}</div>
+    <div class="row"><button class="btn" id="scadd">문항 추가</button><button class="btn" id="sccancel">다시 올리기</button><button class="btn pri" id="scok">확인</button></div>
+  </div>`;
+  const keep = () => { d.name = $('#scname').value; d.min = $('#scmin').value; };
+  $('#sctbl').oninput = $('#sctbl').onchange = e => {
+    const t = e.target, row = t.closest('.scr'); if (!row || !t.dataset.f) return;
+    const r = d.rows[+row.dataset.i], f = t.dataset.f;
+    r[f] = f === 'choices' ? +t.value : f === 'type' ? t.value : t.value.trim(); r.unsure = false; row.classList.remove('unsure');
+    if (f === 'type') { r.choices = r.type === 'mc' ? r.choices || 5 : null; $('[data-f="choices"]', row).disabled = r.type === 'short'; }
+  };
+  $('#sctbl').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { keep(); d.rows.splice(+b.dataset.rm, 1); drawReview(); } };
+  $('#scadd').onclick = () => { keep(); const n = Math.max(0, ...d.rows.map(r => +r.n || 0)) + 1; if (n > 100) return toast('100문항까지 만들 수 있어요'); d.rows.push({ n, type: 'mc', choices: 5, points: '', answer: '', unsure: false }); drawReview(); };
+  $('#sccancel').onclick = () => { scanDraft = null; el.innerHTML = ''; };
+  $('#scok').onclick = async () => {
+    keep();
+    const rows = d.rows.map(r => ({ ...r, n: Math.round(+r.n) })).sort((a, b) => a.n - b.n);
+    if (!rows.length) return toast('문항이 하나도 없어요');
+    if (rows.some(r => !Number.isFinite(r.n) || r.n < 1 || r.n > 100)) return toast('번호는 1~100 사이로 적어 주세요');
+    const dup = rows.filter((r, i) => i && r.n === rows[i - 1].n).map(r => r.n);
+    if (dup.length) return toast(`같은 번호가 두 번 있어요: ${dup.join(', ')}`);
+    const q = rows[rows.length - 1].n, miss = []; for (let n = 1; n <= q; n++) if (!rows.some(r => r.n === n)) miss.push(n);
+    if (miss.length) return toast(`빠진 번호가 있어요: ${miss.slice(0, 8).join(', ')} · 문항을 추가하거나 번호를 고쳐 주세요`);
+    const badA = rows.filter(r => r.answer !== '' && (r.type === 'mc' ? !new RegExp(`^[1-${r.choices === 4 ? 4 : 5}]$`).test(normAns(r.answer)) : !/^\d{1,3}$/.test(r.answer))).map(r => r.n);
+    if (badA.length) return toast(`정답을 확인해 주세요: ${badA.join(', ')}번 · 객관식은 선지 번호, 단답형은 0~999`);
+    const badP = rows.filter(r => r.points !== '' && !(+r.points >= 0 && +r.points <= 10)).map(r => r.n);
+    if (badP.length) return toast(`배점은 0~10점으로 적어 주세요: ${badP.join(', ')}번`);
+    const noKey = rows.filter(r => r.answer === '').map(r => r.n);
+    if (noKey.length && !(await ask(`정답이 빈 문항이 있어요(${noKey.slice(0, 8).join(', ')}번). 빈 문항은 채점할 때 틀린 것으로 쳐요. 그대로 저장할까요?`, '그대로 저장'))) return;
+    const min = Math.min(300, Math.max(5, Math.round(+d.min) || 50));
+    // 빈 배점: 적힌 배점이 있으면 그 평균, 하나도 없으면 100점을 똑같이 나눠요
+    const known = rows.filter(r => r.points !== '');
+    const share = known.length ? Math.round((known.reduce((a, r) => a + +r.points, 0) / known.length) * 10) / 10 : Math.floor(1000 / rows.length) / 10;
+    const ce = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: (d.name || '').trim() || '내 시험지', min, q, short: [], nch: {}, pts: {}, key: {}, at: Date.now() };
+    for (const r of rows) {
+      if (r.type === 'short') ce.short.push(r.n); else if (r.choices === 4) ce.nch[r.n] = 4;
+      ce.pts[r.n] = r.points !== '' ? Math.round(+r.points * 10) / 10 : share;
+      ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+r.answer);
+    }
+    const list = [...customExams(), ce].slice(-30);
+    store.set('customExams', list);
+    const pf = d.paperFiles; scanDraft = null;
+    const withPaper = pf?.length ? await attachPaper(ce.id, pf) : false;
+    prunePapers(list.map(x => x.id)).catch(() => {});
+    toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`); omrscan();
+  };
+}

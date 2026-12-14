@@ -1,0 +1,56 @@
+// 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
+import { registerViews, render } from './core/router.js';
+import { syncSoon } from './core/store.js';
+import { toast } from './core/ui.js';
+import { migrateOld } from './domain/migrate.js';
+import * as acct from './lib/account.js';
+import { omrscan } from './exam/scan.js';
+import { score } from './exam/score.js';
+import { exam } from './exam/session.js';
+import { setup } from './exam/setup.js';
+import { account } from './views/account.js';
+import { aiHub } from './views/ai-hub.js';
+import { openCards } from './views/cards.js';
+import { goals } from './views/goals.js';
+import { exams, home } from './views/home.js';
+import { noise } from './views/noise.js';
+import { notes } from './views/notes.js';
+import { plus } from './views/plus.js';
+import { print } from './views/print.js';
+import { records } from './views/records.js';
+import { report } from './views/report.js';
+import { study } from './views/study.js';
+import { welcome } from './views/welcome.js';
+
+window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
+window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
+// 해시(#home 등) → 화면 함수
+registerViews({ plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account });
+migrateOld();
+acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
+if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
+render();
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  // 새 버전: 받자마자 새로고침해요. 시험 중이면 시험이 끝나고 다른 화면으로 갈 때. 30초 안에 두 번은 안 해요(무한 새로고침 방지).
+  let pending = false;
+  const reloadNow = () => {
+    let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
+    if (Date.now() - last < 30000) return;
+    try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
+    location.reload();
+  };
+  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았어요. 시험이 끝나면 적용돼요'); pending = true; } else reloadNow(); };
+  window.addEventListener('hashchange', () => { if (pending && document.body.dataset.view !== 'exam') reloadNow(); });
+  try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 바꿨어요'), 300); } } catch {}
+  navigator.serviceWorker.register('sw.js').then(r => {
+    const check = () => r.update?.().catch(() => {});
+    check(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) apply(); });
+  navigator.serviceWorker.addEventListener?.('message', e => { if (e.data?.type === 'md-updated') apply(); });
+}
+const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
+window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷이 끊겼어요. 시험·공부·오답노트는 그대로 쓸 수 있어요'); }); net();
+
+

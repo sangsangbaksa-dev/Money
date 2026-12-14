@@ -1,6 +1,6 @@
 // 시험지 파일(PDF·사진): 서버에 올리지 않고 이 기기 안에서만 보관(IndexedDB)하고, pdf.js로 그려서
 // 화면에서 풀기(필기)와 인쇄에 써요. pdf.js는 vendor/pdfjs 에 함께 넣어 두어 오프라인에서도 돼요.
-const BASE = new URL('../vendor/pdfjs/', import.meta.url).href;
+const BASE = new URL('../../vendor/pdfjs/', import.meta.url).href;
 export const PAPER_MAX = 60 * 1024 * 1024; // 기기에 보관할 시험지 파일 크기 한도
 let libP = null;
 export function pdfLib() {

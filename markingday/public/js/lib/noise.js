@@ -85,7 +85,7 @@ function load(kinds) {
   if (!ac()) return Promise.resolve();
   if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return Promise.resolve();
   let base;
-  try { base = new URL('../sounds/', import.meta.url); } catch { return Promise.resolve(); }
+  try { base = new URL('../../sounds/', import.meta.url); } catch { return Promise.resolve(); }
   const names = (kinds || Object.keys(FILES)).flatMap(k => FILES[k] || []);
   return Promise.all(names.map(n => {
     if (bufs[n]) return null;

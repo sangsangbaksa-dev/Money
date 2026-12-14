@@ -1,0 +1,32 @@
+import { $, $$ } from './util.js';
+
+export const I = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  exam: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5" fill="currentColor"/><circle cx="9" cy="15" r="1.5" fill="currentColor"/><circle cx="15" cy="15" r="1.5"/>',
+  notes: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  study: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M10 2h4"/>',
+  stats: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-5M12.5 17V8M17 17v-3"/>',
+  sound: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+  print: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  arrow: '<path d="m9 18 6-6-6-6"/>',
+  spark: '<path d="M10 3.5 11.8 8.2 16.5 10l-4.7 1.8L10 16.5l-1.8-4.7L3.5 10l4.7-1.8z"/><path d="M18.5 14v5M16 16.5h5"/>',
+  cards: '<rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/><path d="M7 14h5"/>',
+  camera: '<path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13" r="3.5"/>',
+};
+export const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+export function ask(msg, ok = '확인', cancel = '취소') {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><p></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
+    $('p', d).textContent = msg;
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); } };
+    d.cancel = () => res(false);
+    document.body.append(d); $('[data-a="1"]', d).focus();
+  });
+}
+export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
+export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
+export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
+export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;

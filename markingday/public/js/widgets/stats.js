@@ -1,6 +1,6 @@
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 오답 유형 태그 · 문항 번호별 오답 지도 · 시험 일정
-// app.js에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
-import { TAMGU } from './data.js';
+// 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
+import { TAMGU } from '../domain/data.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};

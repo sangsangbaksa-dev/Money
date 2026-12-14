@@ -1,0 +1,67 @@
+import { go } from '../core/router.js';
+import { store } from '../core/store.js';
+import { ask, icon, toast } from '../core/ui.js';
+import { today } from '../core/util.js';
+import { num } from '../domain/model.js';
+import * as acct from '../lib/account.js';
+
+// ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
+export const AI_LIMIT = 10, PLUS_AI = 40;
+// 마킹데이 플러스: 결제 계정이 연결되면 그 구독 상태를, 아직이면(지금) 7일 무료 체험만 써요. 가격·결제는 출시 때 정해요
+export function plusState() {
+  if (acct.configured) return acct.isPro() ? 'pro' : 'free';
+  const t = num(store.get('plusTrial', 0));
+  return t && Date.now() < t ? 'trial' : 'free';
+}
+export const isPlus = () => plusState() !== 'free';
+export const aiCap = () => (isPlus() ? PLUS_AI : AI_LIMIT);
+export const trialDays = () => Math.max(0, Math.ceil((num(store.get('plusTrial', 0)) - Date.now()) / 864e5));
+export async function paywall(why) {
+  if (await ask(`${why} 마킹데이 플러스에서 쓸 수 있어요. 7일 동안 무료로 써 볼 수 있어요.`, '플러스 보기', '닫기')) go('plus');
+}
+export const uid = () => { let u = store.get('uid', ''); if (!u) { u = Math.random().toString(36).slice(2, 12); store.set('uid', u); } return u; };
+export function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? Math.max(0, aiCap() - u.n) : aiCap(); }
+// 같은 질문은 저장해 둔 답을 바로 보여 줘요 (7일, 최근 40개). 하루 횟수도 쓰지 않아요.
+export const hash = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+export const aiKey = (kind, payload) => kind + ':' + hash(JSON.stringify(payload)) + ':' + String(payload.image?.length || 0);
+// 마킹쌤은 답하기 전에 2.5초쯤 생각하는 모습을 보여 줘요. 실제 답이 더 늦으면 그만큼만 기다려요(더 붙이지 않아요)
+export const THINK_MS = () => (Number.isFinite(globalThis.MK_THINK_MS) ? globalThis.MK_THINK_MS : 2500);
+export const MK = (pose, size = 256) => `img/mascot/${pose}-${size}.webp`;
+export function thinkStart() {
+  const t0 = Date.now(), d = document.createElement('div');
+  d.className = 'mkthink'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = `<img src="${MK('think', 128)}" alt="" width="52" height="52"><p><b>마킹쌤이 생각 중</b><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>`;
+  document.body.append(d);
+  return async () => { const left = THINK_MS() - (Date.now() - t0); if (left > 0) await new Promise(r => setTimeout(r, left)); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
+}
+export async function askAI(kind, payload, btn) {
+  const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
+  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { isPlus() ? toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`) : paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 하루 ${PLUS_AI}번까지는`); return null; }
+  const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 마킹쌤이 생각 중'; }
+  const thought = thinkStart();
+  if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }
+  let ok = false;
+  try {
+    const r = await fetch('api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, payload, uid: uid() }) });
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error('off');
+    if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답하지 못했어요'), { http: 1 });
+    const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
+    cache[ck] = { at: Date.now(), j }; const ks = Object.keys(cache).sort((a, b) => cache[a].at - cache[b].at); while (ks.length > 40) delete cache[ks.shift()];
+    store.set('aiCache', cache);
+    ok = true; await thought();
+    return j;
+  } catch (e) {
+    toast(e.http ? e.message : '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요');
+    return null;
+  } finally { if (!ok) thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } }
+}
+// 문제 사진은 긴 변 1024px 이하 JPEG(품질 0.7)로 줄여 보내요. 서버는 JPG·PNG 1.5MB까지만 받아요
+export async function shrinkImage(file) {
+  const img = await createImageBitmap(file), s = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .7).split(',')[1];
+}
+export const IMG = image => (image ? { image, mime: 'image/jpeg' } : {});
+export const aiBtn = (id, text) => `<button class="btn ai" id="${id}">${icon('spark')}${text}</button>`;

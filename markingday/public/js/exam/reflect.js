@@ -1,0 +1,39 @@
+import { store } from '../core/store.js';
+import { toast } from '../core/ui.js';
+import { $, $$, esc } from '../core/util.js';
+import { isObj, setNote } from '../domain/model.js';
+import { askAI } from '../services/ai.js';
+
+// ───────── AI 복기 질문: 틀린 문항마다 스스로 되돌아보게 묻고, 답은 오답노트 메모에 남겨요 ─────────
+export function reflectPayload(rec) {
+  const st = store.get('notes', {});
+  return { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max,
+    wrong: rec.wrong.slice(0, 20).map(w => { const n = isObj(st[`${rec.id}:${w.q}`]) ? st[`${rec.id}:${w.q}`] : {}; return { q: w.q, mine: String(w.a ?? ''), answer: String(w.k ?? ''), why: (Array.isArray(n.tags) ? n.tags : []).join(', ') }; }) };
+}
+export function saveReflect(rec, q, ask, ans) {
+  const id = `${rec.id}:${q}`, st = store.get('notes', {}), cur = String((isObj(st[id]) && st[id].memo) || '');
+  const line = `[복기] ${ask} → ${ans}`.slice(0, 400);
+  const rest = cur.split('\n').filter(l => !(l.startsWith('[복기] ' + ask.slice(0, 20)))).join('\n').trim();
+  const all = (rest ? rest + '\n' : '') + line;
+  setNote(id, { memo: all.length > 400 ? all.slice(-400) : all });
+}
+export function bindReflect(btn, out, rec) {
+  if (!btn || !out) return;
+  btn.onclick = async e => {
+    const j = await askAI('reflect', reflectPayload(rec), e.currentTarget);
+    const qs = (j?.questions || []).filter(x => x && x.ask);
+    if (!qs.length) return;
+    const wq = new Set(rec.wrong.map(w => +w.q)), used = new Set();
+    out.hidden = false;
+    out.innerHTML = `<p class="muted">정답을 찾기보다 그때 내 생각을 떠올려 적어 보세요. 적은 답은 그 문항의 오답노트 메모에 저장돼요.</p>` + qs.map((x, i) => {
+      const q = wq.has(+x.q) ? +x.q : +(rec.wrong.find(w => !used.has(+w.q)) || rec.wrong[0]).q; used.add(q);
+      return `<div class="rfq" data-q="${q}" data-ask="${esc(x.ask)}"><b>${q}번</b><p>${esc(x.ask)}</p><textarea rows="2" maxlength="200" placeholder="내 생각을 짧게" aria-label="${q}번 복기 답"></textarea><div class="rfqr"><button class="btn" data-rsave="1">메모에 저장</button><small class="muted" aria-live="polite"></small></div></div>`;
+    }).join('');
+    $$('[data-rsave]', out).forEach(b => b.onclick = () => {
+      const box = b.closest('.rfq'), v = $('textarea', box).value.trim();
+      if (!v) return toast('생각을 한 줄이라도 적어 주세요');
+      saveReflect(rec, +box.dataset.q, box.dataset.ask, v);
+      $('small', box).textContent = '오답노트 메모에 저장했어요';
+    });
+  };
+}

@@ -1,0 +1,246 @@
+import { go } from '../core/router.js';
+import { DAY, S, SUBJ, setSys } from '../core/state.js';
+import { store } from '../core/store.js';
+import { ask, icon, toast } from '../core/ui.js';
+import { $, $$, CIRCLED, app, circ, esc, fmt, pad } from '../core/util.js';
+import { NOISE_PRESETS, naesinSpec } from '../domain/data.js';
+import { CHIME_MS, hush, offsetOf, scriptFor, speak } from '../lib/broadcast.js';
+import { bell, stopNoise } from '../lib/noise.js';
+import { loadPaper, mountPaper } from '../lib/paper.js';
+import { keepAwake } from '../services/device.js';
+import { nzStart } from '../services/sound.js';
+import { anaClock, answered, finishSession, setHands, showKeys, suddenEvent } from './guard.js';
+import { checkSheet, markCur, renderOMR } from './omr.js';
+import { NOPAPER } from './paperfiles.js';
+import { customSpec } from './scan.js';
+
+export function makeSession(key, c) {
+  const spec = SUBJ()[key];
+  let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
+  if (choice === undefined) choice = null;
+  return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
+}
+export function startRun(mode, c) {
+  setSys(c.sys); let queue;
+  if (mode === 'naesin' && c.ce) { const spec = customSpec(c.ce); queue = [{ key: 'custom', cid: c.ce.id, ce: c.ce, spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
+  else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
+  else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
+  else queue = DAY().map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  S.run = { mode, cfg: c, queue, i: 0, done: [] };
+  if (mode === 'suneung' && c.scope !== 'one' && c.real === '1') {
+    const at = k => clockAt(DAY().find(s => s.key === k)?.start || REAL[k]), first = queue.find(x => !x.brk);
+    if (at(first.key) <= Date.now()) toast(`오늘 1교시 시작(${hhmm(at(first.key))})이 지나서 실제 시간표 대신 바로 시작해요`);
+    else { queue.forEach(x => { if (!x.brk) x.at = at(x.key); }); S.run.real = true; }
+  }
+  if (c.noise !== 'off') { const lv = { ...NOISE_PRESETS[c.noise] }; delete lv.name; if (+c.nstep) lv.step = +c.nstep; S.run.noise = lv; }
+  bell('ready');
+  go('exam');
+}
+// ───────── 시험 진행 ─────────
+export let startNow = () => {};
+// 실제 수능 시간표 (data.js에 시각이 없는 과목만 여기 값을 써요)
+export const REAL = { kor: '08:40', math: '10:30', eng: '13:10', hist: '14:50', tam1: '15:35', tam2: '16:07', lang2: '17:05' };
+export const LISTEN = 25 * 60; // 영어 듣기 평가 (1~17번) 어림 시간
+export const clockAt = hm2 => { const [h, m] = String(hm2).split(':').map(Number), d = new Date(Date.now()); d.setHours(h, m, 0, 0); return d.getTime(); };
+export const hhmm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+// "15번 30분, 30번까지 60분" 또는 "15:30,30:60" → [{ q: 15, min: 30 }, …]
+export function parseCP(t, spec) {
+  const out = [];
+  for (const m of String(t || '').matchAll(/(\d+)\s*(?:번(?:까지)?|:)\s*(\d+)/g)) { const q = +m[1], min = +m[2]; if (q >= 1 && q <= spec.q && min >= 1 && min < spec.min) out.push({ q, min }); }
+  return out.sort((a, b) => a.min - b.min);
+}
+// 지금까지 답을 고른 가장 뒤 문항 번호 (OMR과 시험지 띠 모두)
+export const reached = sess => Math.max(0, ...Object.entries(sess.marks).filter(([k, v]) => /^\d/.test(k) && v.length).map(([k]) => parseInt(k)),
+  ...Object.entries(sess.strip || {}).filter(([, v]) => v !== '' && v != null).map(([k]) => +k));
+export const flagBtn = (q, sess) => { const on = !!sess.flag?.[q]; return `<button type="button" class="fl ${on ? 'on' : ''}" data-f="${q}" aria-pressed="${on}" aria-label="${q}번 헷갈림 체크">${on ? '★' : '☆'}</button>`; };
+export function toggleFlag(sess, q) {
+  sess.flag ||= {}; const on = !sess.flag[q];
+  if (on) sess.flag[q] = true; else delete sess.flag[q];
+  $$(`.fl[data-f="${q}"]`).forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★' : '☆'; });
+}
+// 옮겨 적기 모드의 시험지 답 띠 (채점에는 안 써요)
+export function stripHTML(sess) {
+  const short = sess.spec.short || [], s = sess.strip || {};
+  return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시해요 · 채점은 OMR에 옮겨 적은 답으로만 해요</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
+    return `<div class="sr" data-r="${q}">${flagBtn(q, sess)}<span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
+      : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
+}
+export function bindStrip(el, sess) {
+  const set = (q, v) => {
+    sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
+    if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= Math.max(0, t - (sess.away?.sec || 0)); }
+    const h = $(`#h${q}`); if (h) h.innerHTML = circ(v ?? '');
+  };
+  el.onclick = e => {
+    const f = e.target.closest('.fl'); if (f) return toggleFlag(sess, f.dataset.f);
+    const b = e.target.closest('.sb'); if (!b) return;
+    if (document.body.classList.contains('locked')) { startNow(); toast('본령 전이라 바로 시작했어요'); }
+    const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
+    $$(`.sb[data-q="${q}"]`, el).forEach(x => x.classList.toggle('on', !on && x === b));
+    set(q, on ? '' : v);
+  };
+  el.oninput = e => { const t = e.target; if (t.matches('.si')) set(t.dataset.q, t.value.trim()); };
+}
+export function exam() {
+  const sess = S.run.queue[S.run.i];
+  if (!sess) { stopNoise(); return go('score'); }
+  if (sess.brk) return breakView(sess);
+  const spec = sess.spec, prep = +S.run.cfg.prep || 0, total = spec.min * 60, digital = S.run.cfg.omr !== 'paper';
+  const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
+  sess.t0 ??= sess.at ?? Date.now() + prep * 1000;
+  sess.tr ??= S.run.cfg.omr === 'transfer';
+  sess.cps ??= parseCP(store.get('cp', {})[sess.key], spec);
+  const tr = sess.tr, eng = S.run.mode === 'suneung' && sess.key === 'eng', paperOn = !!sess.ce?.paper;
+  sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
+  // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
+  sess.evAt ??= S.run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
+  const reserve = S.run.cfg.coach && S.run.cfg.coach !== 'off' && digital ? +S.run.cfg.coach || 0 : 0;
+  sess.reserve = reserve || null;
+  // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
+  const analog = S.run.cfg.clock === 'analog';
+  const st = S.run.mode === 'suneung' && !sess.at ? (DAY().find(x => x.key === sess.key)?.start || REAL[sess.key]) : null;
+  const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
+  const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
+  app.innerHTML = `
+  <div class="examtop">
+    <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
+    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">남은 시간</span><strong id="remain">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록해요 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
+    <div class="prog"><i id="pbar"></i></div>
+  </div>
+  <div id="banner" class="banner" hidden></div>
+  <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `실제 시간표대로 ${hhmm(sess.at)}에 시작해요. 지금 시작을 누르면 바로 시작해요.` : '예비령 중이에요. 답안지를 누르거나 지금 시작을 누르면 바로 시작해요.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
+  ${spec.note ? `<p class="note">${spec.note}${eng ? ' · 듣기 음원은 따로 틀어 주세요' : ''}</p>` : ''}
+  ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
+  <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열려요</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
+  ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>OMR 답안지는 마지막에 옮겨 적어요. 위 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 10분 전이 되면 저절로 열려요.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
+  ${digital ? `<div id="omr"${tr && !sess.tx ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
+  <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  if (digital && (!tr || sess.tx)) renderOMR($('#omr'), sess, S.run.mode);
+  S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
+  if (paperOn) {
+    const setPane = v => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); };
+    setPane(sess.pane || 'paper');
+    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); };
+    const pv = $('#pv');
+    loadPaper(sess.ce.id).then(rec => {
+      if (!pv.isConnected) return;
+      if (!rec) { pv.innerHTML = `<p class="muted pvload">${NOPAPER}</p>`; return; }
+      return mountPaper(pv, rec, sess.ink ||= {}).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
+    }).catch(() => { if (pv.isConnected) pv.innerHTML = '<p class="muted pvload">시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 열어 주세요. 답안지는 그대로 쓸 수 있어요</p>'; });
+  } else delete app.dataset.pane;
+  if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(markCur); } }
+  const startTransfer = () => {
+    const o = $('#omr'); if (sess.tx || !o) return;
+    sess.tx = Date.now(); $('#omrlock').hidden = true; o.hidden = false; renderOMR(o, sess, S.run.mode);
+    try { o.scrollIntoView?.({ block: 'start' }); } catch {}
+  };
+  if (tr) $('#tstart').onclick = () => { startTransfer(); toast('시험지 답을 보면서 OMR에 직접 마킹하세요'); };
+  // 소리: 듣기 평가 중과 실제 시간표 대기(본령 5분 전까지)에는 꺼 둬요
+  const listening = () => eng && Date.now() >= sess.t0 && Date.now() - sess.t0 < LISTEN * 1000;
+  const quiet = () => listening() || !!S.run?.speaking || (!!sess.at && Date.now() < sess.t0 - 300000);
+  let nzOn = false;
+  const syncNoise = () => {
+    const want = !!S.run?.noise && !S.run.muted && !quiet();
+    if (want !== nzOn) { nzOn = want; want ? nzStart(S.run.noise) : stopNoise(); }
+    $('#mute')?.classList.toggle('off', !nzOn);
+  };
+  syncNoise();
+  $('#keys').onclick = showKeys;
+  $('#mute').onclick = () => { if (!S.run.noise) return toast('시험 설정에서 소리를 고르면 켤 수 있어요'); S.run.muted = !S.run.muted; syncNoise(); if (!S.run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 나요'); };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === S.run?.queue[S.run.i]) { S.run = null; hush(); stopNoise(); go('home'); } };
+  let busy = false;
+  $('#submit').onclick = async () => {
+    if (busy) return; busy = true;
+    try {
+      if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았어요. 실제 시험에서는 OMR에 적은 답만 채점돼요. 지금 옮겨 적기를 시작할까요?', '옮겨 적기 시작') && sess === S.run?.queue[S.run.i]) startTransfer(); return; }
+      if (digital && !(await checkSheet(sess))) return; if (sess !== S.run?.queue[S.run.i]) return; finishSession();
+    } finally { busy = false; }
+  };
+  startNow = () => { sess.t0 = Date.now(); document.body.classList.remove('locked'); const l = $('#lockmsg'); if (l) l.hidden = true; syncNoise(); };
+  $('#nowstart').onclick = () => startNow();
+  $('#lap').onclick = () => {
+    const el = (Date.now() - sess.t0) / 1000; if (el < 0) return toast('본령 뒤에 눌러 주세요');
+    sess.laps.push({ t: Math.round(el), q: reached(sess) || null });
+    $('#lap').textContent = `랩 ${sess.laps.length}`; toast(`랩 ${sess.laps.length} · ${fmt(el - (sess.laps.at(-2)?.t || 0))}`);
+    try { navigator.vibrate?.(15); } catch {}
+  };
+  keepAwake(true);
+  const said = { start: (!prep && !sess.at) || (!fresh && Date.now() >= sess.t0), pre: Date.now() >= sess.t0 - 300000 };
+  const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; if (k) bell(k); setTimeout(() => (b.hidden = true), 6000); };
+  // 안내방송 (js/broadcast.js): 차임 → 화면 글 → 음성. 음성 중에는 시험장 소리를 잠깐 꺼요
+  const voice = S.run.cfg.voice !== 'off', script = scriptFor(S.run.mode === 'suneung' ? sess.key : 'naesin');
+  const ent = id => script.find(x => x.id === id);
+  const say = (x, shown) => {
+    banner(shown ?? x.text, x.bell);
+    if (voice) speak(x.text, { delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (S.run) { S.run.speaking = true; syncNoise(); } }, onend: () => { if (S.run) { S.run.speaking = false; syncNoise(); } } });
+  };
+  const el0 = (Date.now() - sess.t0) / 1000;
+  sess.bc ??= {}; // 이미 지난 방송은 건너뛰어요 (다시 들어와도 반복 안 함)
+  for (const x of script) if (x.id !== 'start' && offsetOf(x, total) < Math.min(0, total) && offsetOf(x, total) < el0 - 1) sess.bc[x.id] = 1;
+  const txAt = total > 900 ? 600 : total / 4; // 옮겨 적기가 저절로 열리는 남은 시간
+  if (S.tick) clearInterval(S.tick);
+  const step = () => {
+    if (!$('#remain')) return;
+    if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
+    const el = (Date.now() - sess.t0) / 1000;
+    syncNoise();
+    if (analog) { setHands(daySec(el)); $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`; }
+    else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+    if (el < 0) {
+      for (const x of script) { const o = offsetOf(x, total); if (o < 0 && !sess.bc[x.id] && el >= o) { sess.bc[x.id] = 1; if (el - o < 5) say(x); } }
+      $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
+    }
+    document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
+    if (!said.start) { said.start = 1; say(ent('start') || { text: '시험을 시작하세요', bell: 'start' }); }
+    const left = total - el;
+    $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
+    $('#remain').classList.toggle('hot', left <= 600);
+    $('#pbar').style.width = `${Math.min(100, (el / total) * 100)}%`;
+    if (eng) {
+      const lis = listening(); $('#lchip').hidden = !lis;
+      if (lis) said.lis = 1; else if (said.lis && !said.lisEnd) { said.lisEnd = 1; banner('듣기 평가가 끝났어요 · 18번부터 이어서 풀어요', 'ready'); }
+    }
+    for (const c of sess.cps) if (!c.done && el >= c.min * 60) {
+      c.done = 1;
+      if (!digital) { toast(`${c.min}분 · 목표는 ${c.q}번까지예요`); continue; }
+      c.ok = reached(sess) >= c.q;
+      c.ok ? toast(`구간 목표 통과 · ${c.q}번까지 ${c.min}분`) : banner(`목표보다 늦어요: ${c.q}번까지 ${c.min}분`, 'warn');
+    }
+    const w10 = ent('w10'), w5 = ent('w5');
+    if (tr && !sess.tx && left <= txAt) { said.w10 = 1; startTransfer(); const t = `종료 ${Math.round(txAt / 60)}분 전입니다 · 지금 OMR에 옮겨 적으세요`; total > 900 && w10 ? say(w10, t) : say({ text: t, bell: 'warn' }); }
+    if (left <= 600 && !said.w10 && total > 900) { said.w10 = 1; say(w10, digital ? w10.text : `${w10.text} · 지금 답안지에 마킹을 시작하세요`); }
+    if (left <= 300 && !said.w5) { said.w5 = 1; say(w5); }
+    if (reserve) { // 검토 시간을 남기려면 지금쯤 몇 번까지 풀었어야 하는지
+      const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
+      p.hidden = false; p.textContent = goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`;
+      p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
+    }
+    if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
+    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end }); finishSession(); }
+  };
+  S.tick = setInterval(step, 250); step();
+}
+export function breakView(item) {
+  stopNoise();
+  const next = S.run.queue.slice(S.run.i + 1).find(x => !x.brk);
+  // 실제 시간표면 다음 교시 예비령(본령 5분 전)까지 쉬어요
+  const end = (item.end ??= next?.at ? Math.max(Date.now(), next.at - 300000) : Date.now() + item.min * 60000);
+  app.innerHTML = `<div class="breakv card"><p class="lab">${esc(item.brk)}</p><strong id="br">${fmt((end - Date.now()) / 1000)}</strong>
+    <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}</p>
+    ${next ? `<div class="coach"><b>쉬는 시간 루틴</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
+    <div class="row"><button class="btn" id="stop">그만하고 채점</button><button class="btn pri" id="skip">바로 다음 교시</button></div></div>`;
+  $('#skip').onclick = () => { S.run.i++; exam(); };
+  $('#stop').onclick = () => { S.run.i = S.run.queue.length; go('score'); };
+  if (S.tick) clearInterval(S.tick);
+  S.tick = setInterval(() => { const l = (end - Date.now()) / 1000; if ($('#br')) $('#br').textContent = fmt(l); if (l <= 0) { S.run.i++; exam(); } }, 500);
+}
+// 쉬는 시간에 다음 교시를 준비하는 짧은 루틴
+export const BREAK_TIPS = {
+  math: ['지난 교시 답은 맞춰 보지 않기. 끝난 시험은 잊어요', '물 마시고 화장실 다녀오기', '자주 쓰는 공식 3개만 눈으로 훑기', '막히면 표시하고 넘어가기로 다짐하기'],
+  eng: ['점심은 평소 먹던 양의 70%만', '10분쯤 눈 감고 쉬기', '듣기 시작 전에 1~17번 선지를 훑을 준비', '시험 전에 화장실 꼭 다녀오기'],
+  hist: ['한국사는 30분이라 짧아요. 빠르게 풀고 검토까지', '시대 순서 흐름만 한 번 떠올리기'],
+  tam1: ['시작하자마자 바로 풀기. 쉬운 문항부터', '마킹은 미리미리. 마지막에 몰아서 하지 않기'],
+  tam2: ['앞 과목 결과는 잊고 새로 시작', '마지막 5분은 마킹 확인에만 쓰기'],
+  lang2: ['오늘의 마지막 교시예요. 끝까지 집중', '물 한 모금 마시고 어깨 풀기'],
+};

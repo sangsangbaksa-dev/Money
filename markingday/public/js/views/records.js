@@ -1,0 +1,155 @@
+import { store } from '../core/store.js';
+import { ask, icon, pageTitle, toast } from '../core/ui.js';
+import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
+import { goalsData, isDay, isObj, num, recs, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
+import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
+import { cleanTags, exportStats, gradeOf, importStats, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, tagCounts } from '../widgets/stats.js';
+import { bindReflect } from '../exam/reflect.js';
+
+// ───────── 분석 ─────────
+export function records() {
+  const R = recs(), subs = [...new Set(R.map(r => r.subject))];
+  let pick = store.get('recPick', subs[0] || '');
+  if (!subs.includes(pick)) pick = subs[0] || '';
+  if (!R.length) {
+    app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수 흐름과 약한 구간을 분석해 드려요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + backupCard();
+    return bindBackup();
+  }
+  const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
+  const avg = Math.round((rs.reduce((a, r) => a + r.score, 0) / rs.length) * 10) / 10, best = Math.max(...rs.map(r => r.score));
+  const total = rs[rs.length - 1].total, bins = [];
+  for (let s = 1; s <= total; s += 10) { const e = Math.min(total, s + 9); let wrong = 0; rs.forEach(r => r.wrong.forEach(w => w.q >= s && w.q <= e && wrong++)); bins.push({ s, e, rate: wrong / ((e - s + 1) * rs.length) }); }
+  const worst = bins.slice().sort((a, b) => b.rate - a.rate)[0];
+  const unitCount = {}; wrongItems().filter(w => w.rec.subject === pick && w.unit).forEach(w => (unitCount[w.unit] = (unitCount[w.unit] || 0) + 1));
+  const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const avgUsed = Math.round(rs.reduce((a, r) => a + (r.used || 0), 0) / rs.length);
+  const tip = [worst && worst.rate > 0 ? `${worst.s}~${worst.e}번 구간에서 가장 많이 틀려요 (오답률 ${Math.round(worst.rate * 100)}%).` : '', units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"예요.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드려요.'].filter(Boolean).join(' ');
+  app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
+  <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <section class="grid4">
+    <div class="tile"><span>응시</span><b>${rs.length}<small>회</small></b></div>
+    <div class="tile"><span>평균</span><b>${avg}</b></div>
+    <div class="tile"><span>최고</span><b>${best}</b></div>
+    <div class="tile"><span>평균 소요</span><b>${fmt(avgUsed)}</b></div>
+  </section>
+  <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
+  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드려요 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+  <section class="two">
+    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${chart(rs, tgt)}</div>
+    <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
+      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모여요.</p>'}</div>
+  </section>
+  <section class="two">
+    <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>
+    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '마킹쌤 오답 원인')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
+  </section>
+  <button class="card rlink" data-go="report"><b>종합 성적 리포트</b><span>과목별 흐름, 자주 틀리는 구간, 옮겨 적기 손실, 다음 시험 할 일을 A4 한 장으로${isPlus() ? '' : ' · 플러스'}</span></button>
+  <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
+  <h3 class="mt">시험 기록</h3>
+  <div class="nlist">${rs.slice().reverse().map(r => `
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
+    <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
+    ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
+    ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
+    <div data-cut="${esc(r.id)}"></div>
+    <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
+  renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
+  $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
+  $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
+  $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); records(); } });
+  $('#aidx').onclick = async e => {
+    const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max} (${fmt(r.used)})`), target: tgt || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
+    if (j?.text) { const o = $('#dxout'); o.hidden = false; o.innerHTML = rich(j.text); }
+  };
+  $('#aimis').onclick = async e => {
+    const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget);
+    if (j?.text) { const o = $('#misout'); o.hidden = false; o.innerHTML = rich(j.text); }
+  };
+  $('#aiwp').onclick = async e => {
+    const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget);
+    if (j?.text) { const o = $('#wpout'); o.hidden = false; o.innerHTML = rich(j.text); }
+  };
+  bindBackup();
+}
+// AI 오답 원인 분석 · 취약 단원 전략에 보낼 기록 (이름·학교 같은 개인 정보는 넣지 않아요)
+export const pct = r => Math.round(Math.min(100, (r.score / (r.max || 100)) * 100));
+export const bySubject = R => { const m = {}; R.forEach(r => (m[r.subject] ||= []).push(r)); return m; };
+export function mistakesPayload(R) {
+  const { counts } = tagCounts('전체', R), m = bySubject(R);
+  return {
+    tags: Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0)),
+    wrong: Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => [s, l.slice(-3).map(r => `${r.date}: ${r.wrong.map(w => w.q).slice(0, 30).join(',') || '없음'}`)])),
+    scores: R.slice(-10).map(r => `${r.date} ${r.subject} ${r.score}/${r.max}`),
+  };
+}
+export function weakplanPayload(R) {
+  const m = bySubject(R), g = goalsData(), nx = nextExam();
+  const subjects = Object.entries(m).slice(0, 8).map(([s, l]) => { const last = l.slice(-5).map(pct); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(g.targets[s] ? { 목표: g.targets[s] } : {}) }; });
+  const bins = Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => { const rs = l.slice(-10), total = Math.max(...rs.map(r => r.total)), out = [];
+    for (let a = 1; a <= total; a += 10) { const b = Math.min(total, a + 9); let w = 0, n = 0; rs.forEach(r => { if (r.total >= a) { n += Math.min(b, r.total) - a + 1; r.wrong.forEach(x => x.q >= a && x.q <= b && w++); } }); out.push(`${a}~${b}번 ${n ? Math.round((w / n) * 100) : 0}%`); }
+    return [s, out]; }));
+  const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
+  return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
+}
+export const backupCard = () => `<div class="card tools"><span class="muted">기록은 이 기기에만 있어요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+export function bindBackup() {
+  const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
+  $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있어요. 백업 복사를 써 주세요'); } };
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했어요. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있어요'); } };
+  $('#imp').onchange = async e => {
+    try {
+      const d = JSON.parse(await e.target.files[0].text()), inR = Array.isArray(d) ? d : d?.records;
+      if (!Array.isArray(inR)) throw 0;
+      // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
+      const S = (v, n = 60) => String(v ?? '').slice(0, n), key = v => (typeof v === 'string' || typeof v === 'number') && String(v) !== '';
+      const ids = new Set(recs().map(r => String(r.id)));
+      const inRecs = inR.filter(r => isObj(r) && key(r.id) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(r => ({
+        id: S(r.id, 40), date: isDay(r.date) ? r.date : today(), type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
+        score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
+        wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
+        ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120), ...(num(r.memoAt) > 0 ? { memoAt: num(r.memoAt) } : {}) } : {}),
+        pace: Array.isArray(r.pace) ? r.pace.filter(isObj).slice(0, 20).map(p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null }));
+      store.set('records', recs().concat(inRecs));
+      if (isObj(d.notes)) {
+        const add = {}, cur = store.get('notes', {});
+        for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };
+        store.set('notes', { ...add, ...(isObj(cur) ? cur : {}) });
+      }
+      if (Array.isArray(d.study)) {
+        const sid = new Set(studyLog().map(x => String(x.id)));
+        const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))) })).filter(x => !sid.has(x.id) && sid.add(x.id));
+        store.set('study', studyLog().concat(add).slice(-2000));
+      }
+      if (isObj(d.goals) && !goalsData().dday.date) {
+        const dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
+        store.set('goals', { dday: { label: S(dd.label ?? '수능', 16), date: isDay(dd.date) ? dd.date : '' }, targets: Object.fromEntries(Object.entries(tg).filter(([k, v]) => k.length <= 30 && key(v) && Number.isFinite(+v)).map(([k, v]) => [k, Math.min(1000, Math.max(0, +v))])) });
+      }
+      if (isObj(d.todos)) {
+        const t = todos();
+        for (const [k, l] of Object.entries(d.todos)) {
+          if (!isDay(k) || !Array.isArray(l) || (Array.isArray(t[k]) && t[k].length)) continue;
+          const v = l.filter(x => isObj(x) && String(x.t ?? '').trim()).slice(0, 50).map(x => ({ t: S(x.t).trim(), done: !!x.done, ...(num(x.min) > 0 ? { min: Math.min(600, Math.round(num(x.min))) } : {}) }));
+          if (v.length) t[k] = v;
+        }
+        const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t);
+      }
+      try { importStats(d); } catch {}
+      toast('불러왔어요'); records();
+    } catch { toast('백업 파일을 읽지 못했어요'); }
+  };
+}
+export function chart(rs, tgt) {
+  if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
+  const W = 340, H = 170, L = 30, T = 18, B = 24, max = rs[0].max, n = rs.length;
+  const x = i => L + (i * (W - L - 14)) / (n - 1), y = v => T + (1 - v / max) * (H - T - B);
+  const pts = rs.map((r, i) => `${x(i)},${y(r.score)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 흐름">
+    ${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end">${max * f}</text>`).join('')}
+    ${tgt ? `<line x1="${L}" x2="${W - 6}" y1="${y(tgt)}" y2="${y(tgt)}" class="tgt"/>` : ''}
+    <polygon points="${L},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="area"/>
+    <polyline points="${pts}" class="line"/>
+    ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="3.5" class="dot"/>${n <= 8 || i === n - 1 ? `<text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${esc(r.score)}</text>` : ''}`).join('')}
+  </svg>`;
+}

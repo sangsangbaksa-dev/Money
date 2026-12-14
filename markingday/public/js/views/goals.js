@@ -1,0 +1,27 @@
+import { go } from '../core/router.js';
+import { store } from '../core/store.js';
+import { head, toast } from '../core/ui.js';
+import { $, app, esc } from '../core/util.js';
+import { goalsData, recs } from '../domain/model.js';
+
+// ───────── 목표와 D-day ─────────
+export function goals() {
+  const g = goalsData();
+  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject)])];
+  app.innerHTML = head('목표와 D-day') + `
+  <form class="card form" id="gf">
+    <h3>D-day</h3>
+    <div class="row"><label>이름 <input name="label" value="${esc(g.dday.label)}" maxlength="16" placeholder="수능"></label>
+    <label>날짜 <input name="date" type="date" value="${esc(g.dday.date)}"></label></div>
+    <p class="muted">시험 날짜는 공식 발표를 확인해서 넣어 주세요.</p>
+    <h3>과목별 목표 점수</h3>
+    <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="100" inputmode="numeric" value="${esc(g.targets[s])}" placeholder="-"></label>`).join('')}</div>
+    <button class="btn pri big" type="submit">저장</button>
+  </form>`;
+  $('#gf').onsubmit = e => {
+    e.preventDefault(); const fd = new FormData(e.target), t = {};
+    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') t[k.slice(2)] = +v;
+    store.set('goals', { dday: { label: fd.get('label') || '목표일', date: fd.get('date') || '' }, targets: t });
+    toast('저장했어요'); go('home');
+  };
+}

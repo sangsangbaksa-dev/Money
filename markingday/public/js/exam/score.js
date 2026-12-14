@@ -1,0 +1,165 @@
+import { go } from '../core/router.js';
+import { S } from '../core/state.js';
+import { store } from '../core/store.js';
+import { ask, head } from '../core/ui.js';
+import { $, $$, app, circ, esc, fmt, rich, today } from '../core/util.js';
+import { goalsData, isObj, num, recs, setGrade, setMemo } from '../domain/model.js';
+import { aiBtn, askAI } from '../services/ai.js';
+import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
+import { shortVal } from './omr.js';
+import { bindReflect } from './reflect.js';
+
+// ───────── 채점 ─────────
+// ①~⑤는 1~5로 바꾸고, 둘 다 숫자일 때만 같은 답으로 봐요 (빈 정답 '?'는 늘 틀림)
+export const normAns = v => String(v ?? '').trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
+export const sameAns = (a, k) => { a = normAns(a); k = normAns(k); return a !== '' && k !== '' && Number.isFinite(+a) && Number.isFinite(+k) && +a === +k; };
+export function myAnswer(sess, q) {
+  if ((sess.spec.short || []).includes(q)) return shortVal(sess, q);
+  const m = sess.marks[q] || []; return m.length === 1 ? String(m[0]) : m.length ? '중복' : null;
+}
+export function score() {
+  if (!S.run || !S.run.done.length) return go('records');
+  const sess = S.run.done.find(s => !s.saved);
+  if (!sess) { S.run = null; return go('records'); }
+  const spec = sess.spec, short = spec.short || [], keyId = sess.cid ? `key.custom.${sess.cid}` : `key.${sess.key}.${sess.choice || (sess.key === 'naesin' ? sess.title : '')}`, saved = sess.ce ? { key: sess.ce.key, pts: sess.ce.pts } : store.get(keyId, null), paper = S.run.cfg.omr === 'paper';
+  app.innerHTML = head(`채점 · ${esc(sess.title)}`, 'home') + `
+  <div class="card form">
+    <p class="muted">정답을 한 줄로 붙여 넣거나(예: 13524… · 단답형이 있으면 쉼표로 구분) 아래 표에서 고르세요.${paper ? ' 내 답도 같은 방식으로 입력해요.' : ''}</p>
+    <label>정답 한 번에 입력 <input id="paste" placeholder="${short.length ? '3,1,5,…' : '1352412345…'}"></label>
+    ${paper ? `<label>내 답 한 번에 입력 <input id="mine" placeholder="같은 형식"></label>` : ''}
+    <div class="keytbl" id="kt"></div>
+    <p class="sum" id="sum"></p>
+    <div class="row"><label>시험 이름 <input id="ttl" value="${esc(today())} ${esc(sess.title)}" maxlength="30"></label>
+    <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label></div>
+    <button class="btn pri big" id="grade-btn">채점하고 저장</button>
+  </div>`;
+  const kt = $('#kt'), key = {}, pts = {}, mine = {};
+  for (let q = 1; q <= spec.q; q++) { key[q] = saved?.key?.[q] ?? ''; pts[q] = saved?.pts?.[q] ?? spec.defaultPts(q); mine[q] = paper ? '' : myAnswer(sess, q) ?? ''; }
+  const sum = () => { const t = Object.values(pts).reduce((a, b) => a + (+b || 0), 0); $('#sum').textContent = `배점 합계 ${Math.round(t * 10) / 10}점 · 만점 ${spec.max}점`; $('#sum').classList.toggle('bad', Math.abs(t - spec.max) > .5); };
+  const draw = () => {
+    kt.innerHTML = `<div class="kh"><span>번호</span><span>정답</span><span>배점</span><span>내 답</span></div>` +
+      [...Array(spec.q)].map((_, k) => { const q = k + 1, isS = short.includes(q);
+        return `<div class="kr"><span class="n">${q}</span>${isS ? `<input data-k="${q}" value="${esc(key[q])}" inputmode="numeric" class="ki" aria-label="${q}번 정답">` :
+          `<span class="kb">${(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).map(v => `<button type="button" class="b s ${+key[q] === v ? 'on' : ''}" data-k="${q}" data-v="${v}">${v}</button>`).join('')}</span>`}
+          <input data-p="${q}" value="${pts[q]}" inputmode="decimal" class="kp" aria-label="${q}번 배점">
+          ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki" aria-label="${q}번 내 답">` : `<span class="mine">${circ(mine[q]) || '·'}</span>`}</div>`; }).join('');
+    sum();
+  };
+  kt.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; key[b.dataset.k] = b.dataset.v; draw(); };
+  kt.oninput = e => { const t = e.target; if (t.dataset.k) key[t.dataset.k] = t.value.trim(); if (t.dataset.p) { pts[t.dataset.p] = t.value; sum(); } if (t.dataset.m) mine[t.dataset.m] = t.value.trim(); };
+  // 단답형이 없으면 한 글자에 한 문항 ("13524 12345"처럼 띄어 써도 돼요)
+  const parse = s => { s = normAns(s); return short.length && /[,\s]/.test(s) ? s.split(/[,\s]+/) : [...s.replace(/[,\s]/g, '')]; };
+  $('#paste').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (key[k + 1] = v)); draw(); };
+  if (paper) $('#mine').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (mine[k + 1] = v)); draw(); };
+  draw();
+  $('#grade-btn').onclick = async () => {
+    if (Object.values(key).filter(Boolean).length < spec.q && !(await ask('정답이 비어 있는 문항이 있어요. 빈 문항은 틀린 것으로 칠까요?', '그대로 채점'))) return;
+    store.set(keyId, { key, pts });
+    let got = 0, right = 0; const wrong = [];
+    for (let q = 1; q <= spec.q; q++) {
+      const a = normAns(mine[q]), k = normAns(key[q]);
+      if (sameAns(a, k)) { got += +pts[q] || 0; right++; } else wrong.push({ q, a: a || '-', k: k || '?', s: short.includes(q) });
+    }
+    const rec = { id: Date.now() + Math.random().toString(36).slice(2, 6), date: today(), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
+      subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
+      grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
+    const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= spec.q).sort((a, b) => a - b);
+    if (flag.length) rec.flag = flag;
+    const cp = (sess.cps || []).filter(c => 'ok' in c).map(({ q, min, ok }) => ({ q, min, ok }));
+    if (cp.length) rec.cp = cp;
+    if (sess.laps?.length) rec.laps = sess.laps.map(({ t, q }) => ({ t, q }));
+    if (sess.away?.n) rec.away = { n: sess.away.n, sec: sess.away.sec };
+    if (sess.events) rec.events = sess.events;
+    const slow = slowest(sess.tf, new Set(wrong.map(w => w.q)));
+    if (slow) rec.slow = slow;
+    if (sess.reserve) { rec.reserve = sess.reserve; rec.limit = spec.min * 60; }
+    if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
+      rec.transfer = sess.transfer ?? null; rec.mis = [];
+      for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
+        if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? +pts[q] || 0 : 0 }); }
+    }
+    const R = recs(); R.push(rec); store.set('records', R);
+    sess.saved = true; resultView(rec);
+  };
+  // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
+  if (sess.ce && !paper) $('#grade-btn').click();
+}
+// 10문항씩 마지막 마킹 시각으로 구간별 걸린 시간을 어림해요
+export function pace(tm, total) {
+  if (!tm || Object.keys(tm).length < 3) return null;
+  const out = []; let prev = 0;
+  for (let s = 1; s <= total; s += 10) {
+    const e = Math.min(total, s + 9), ts = Object.entries(tm).filter(([q]) => +q >= s && +q <= e).map(([, t]) => t);
+    if (!ts.length) { out.push({ s, e, sec: null }); continue; }
+    const end = Math.max(...ts); out.push({ s, e, sec: Math.max(0, end - prev) }); prev = Math.max(prev, end);
+  }
+  return out;
+}
+// 문항마다 처음 마킹한 시각의 간격 = 그 문항에 쓴 시간 (어림) · 가장 오래 걸린 5문항
+export function slowest(tf, wq) {
+  const ts = Object.entries(tf || {}).map(([q, t]) => [+q, +t]).filter(([q, t]) => q >= 1 && Number.isFinite(t)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  if (ts.length < 5) return null;
+  return ts.map(([q, t], i) => ({ q, sec: Math.max(0, t - (i ? ts[i - 1][1] : 0)), ok: !wq.has(q) })).sort((a, b) => b.sec - a.sec || a.q - b.q).slice(0, 5);
+}
+// 헷갈림 체크 · OMR 옮겨 적기 · 구간 목표 결과
+export function examExtras(rec, part) {
+  let h = '', t = '';
+  const wq = new Set(rec.wrong.map(w => w.q)), L = a => a.map(q => `<b>${q}</b>번`).join(' · ');
+  if (Array.isArray(rec.flag) && rec.flag.length) {
+    const bad = rec.flag.filter(q => wq.has(q)), good = rec.flag.filter(q => !wq.has(q));
+    h += `<div class="xbox flagres"><p class="xh">☆ 체크한 문항 ${rec.flag.length}개 중 ${good.length}개 맞음</p>${bad.length ? `<p>헷갈려서 틀린 문항 · ${L(bad)}</p>` : ''}${good.length ? `<p>찍어서 맞은 문항 · ${L(good)}<small>맞았어도 풀이를 다시 확인해 두세요</small></p>` : ''}</div>`;
+  }
+  if (Array.isArray(rec.mis)) {
+    const lost = Math.round(rec.mis.reduce((a, m) => a + (+m.lost || 0), 0) * 10) / 10;
+    h += `<div class="xbox transres"><p class="xh">OMR 옮겨 적기 ${rec.transfer ? fmt(rec.transfer) : '하지 않음'}</p>${rec.mis.length ? `<p class="xwarn">옮겨 적다 틀린 문항 ${rec.mis.length}개${lost ? ` · 놓친 점수 ${lost}점` : ''}</p><div class="wrong">${rec.mis.map(m => `<span><b>${m.q}</b>번 · 시험지 ${circ(m.s)} → OMR ${m.o === '-' ? '빈칸' : circ(m.o)}</span>`).join('')}</div>` : '<p>시험지 답을 OMR에 모두 그대로 옮겼어요</p>'}</div>`;
+  }
+  if (Array.isArray(rec.slow) && rec.slow.length) {
+    const sl = rec.slow.filter(x => isObj(x) && Number.isFinite(+x.q)), mx = Math.max(1, ...sl.map(x => num(x.sec))), bad = sl.filter(x => !x.ok).length;
+    t += `<div class="xbox slowres"><p class="xh">오래 걸린 문항 ${sl.length}개${bad ? ` · 그중 ${bad}개 틀림` : ''}</p>${sl.map(x => `<div class="goalrow${x.ok ? '' : ' miss'}"><span><b>${x.q}</b>번${x.ok ? '' : ' <small>틀림</small>'}</span><div class="meter"><i style="width:${Math.round((num(x.sec) / mx) * 100)}%"></i></div><b>${fmt(num(x.sec))}</b></div>`).join('')}<small>직전 마킹부터 이 문항을 처음 마킹할 때까지 어림한 시간이에요. 오래 붙잡은 문항은 넘기는 연습을 해 보세요</small></div>`;
+  }
+  if (Array.isArray(rec.laps) && rec.laps.length) {
+    const used = num(rec.used), pts = [...rec.laps, ...(used > (rec.laps.at(-1)?.t || 0) ? [{ t: used, end: 1 }] : [])];
+    const segs = pts.map((l, i) => ({ d: Math.max(0, num(l.t) - num(pts[i - 1]?.t)), q: l.q, end: l.end })), mx = Math.max(1, ...segs.map(x => x.d));
+    t += `<div class="xbox lapres"><p class="xh">랩 ${rec.laps.length}개</p>${segs.map((x, i) => `<div class="goalrow"><span>${x.end ? '마지막' : `랩 ${i + 1}`}${x.q ? ` <small>~${esc(x.q)}번</small>` : ''}</span><div class="meter"><i style="width:${Math.round((x.d / mx) * 100)}%"></i></div><b>${fmt(x.d)}</b></div>`).join('')}</div>`;
+  }
+  const fx = [];
+  if (isObj(rec.away) && rec.away.n) fx.push(`<p class="xwarn">화면 이탈 ${rec.away.n}번 · 모두 ${fmt(rec.away.sec)}</p><small>실제 시험장에선 휴대폰을 볼 수 없어요. 다음엔 끝까지 화면을 지켜 보세요</small>`);
+  if (rec.events) fx.push(`<p>돌발 상황 ${rec.events}번 속에서 끝까지 풀었어요</p>`);
+  if (rec.reserve) { const left = Math.max(0, num(rec.limit) - num(rec.used)); fx.push(`<p>검토 ${rec.reserve}분 목표 · 남긴 시간 ${fmt(left)} ${left >= rec.reserve * 60 ? '<span class="pill up">지킴</span>' : '<span class="pill down">부족</span>'}</p>`); }
+  if (fx.length) t += `<div class="xbox focusres"><p class="xh">집중 · 시간 관리</p>${fx.join('')}</div>`;
+  if (Array.isArray(rec.cp) && rec.cp.length) t += `<div class="xbox cpres"><p class="xh">구간 목표 ${rec.cp.length}개 중 ${rec.cp.filter(c => c.ok).length}개 지킴</p><div class="pills">${rec.cp.map(c => `<span class="pill ${c.ok ? 'up' : 'down'}">${c.q}번 ${c.min}분 ${c.ok ? '통과' : '늦음'}</span>`).join('')}</div></div>`;
+  return part === 'mark' ? h : part === 'time' ? t : h + t;
+}
+// 결과 화면의 접는 묶음 · 내용이 없으면 그리지 않아요
+export const fold = (cls, title, note, body, open) => body ? `<details class="rfold ${cls}"${open ? ' open' : ''}><summary><b>${title}</b>${note ? `<small>${note}</small>` : ''}</summary><div class="rfoldb">${body}</div></details>` : '';
+export function resultView(rec) {
+  const more = S.run && S.run.done.some(s => !s.saved), tgt = goalsData().targets[rec.subject];
+  const prev = recs().filter(r => r.subject === rec.subject && r.id !== rec.id).pop();
+  const diff = prev ? Math.round((rec.score - prev.score) * 10) / 10 : null;
+  app.innerHTML = head('채점 결과', 'records') + `
+  <div class="card result">
+    <p class="muted">${esc(rec.title)}</p>
+    <div class="scorebig"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
+    <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 10) / 10}점`}</span>` : ''}${gradeOf(rec) ? `<span class="pill">${gradeOf(rec)}등급</span>` : ''}</div>
+    <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
+    ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았어요.</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 ${circ(w.a)} → 정답 ${circ(w.k)}</span>`).join('')}</div>
+    <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유 바로 고르기 <small>기억날 때 한 번씩 눌러 두면 오답노트에 남아요</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div data-why="${esc(`${rec.id}:${w.q}`)}"></div></div>`).join('')}</details>` : '<p class="perfect">만점이에요</p>'}
+    ${fold('rf-time', '시간 분석', [rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
+    ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
+    <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
+    <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
+    <div class="airow center">${aiBtn('aireview', '마킹쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '마킹쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
+    <div class="row">${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
+  </div>`;
+  $('#next').onclick = () => (more ? score() : (S.run = null, go('records')));
+  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
+    m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
+  $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
+  renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
+  bindReflect($('#aireflect'), $('#rflout'), rec);
+  $('#aireview').onclick = async e => {
+    const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
+    const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => `${w.q}번(내 답 ${w.a}, 정답 ${w.k})`), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
+    if (j?.text) { const o = $('#revout'); o.hidden = false; o.innerHTML = rich(j.text); }
+  };
+}

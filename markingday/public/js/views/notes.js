@@ -1,0 +1,80 @@
+import { store } from '../core/store.js';
+import { icon, pageTitle, toast } from '../core/ui.js';
+import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
+import { setNote, wrongItems } from '../domain/model.js';
+import { IMG, askAI, shrinkImage } from '../services/ai.js';
+import { renderTagPicker } from '../widgets/stats.js';
+import { sameAns } from '../exam/score.js';
+
+// ───────── 오답노트 ─────────
+export function notes() {
+  const all = wrongItems();
+  const subs = [...new Set(all.map(w => w.rec.subject))];
+  const f = store.get('noteF', { s: '전체', st: 'due' }), td = today();
+  if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
+  const inSub = w => f.s === '전체' || w.rec.subject === f.s;
+  const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
+    : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
+    : all.filter(w => inSub(w) && w.status === 'done').reverse();
+  const dueAll = all.filter(w => w.status === 'open' && w.due <= td).length;
+  const units = [...new Set(all.map(w => w.unit).filter(Boolean))];
+  const openN = all.filter(w => w.status === 'open').length, doneN = all.length - openN;
+  app.innerHTML = pageTitle('오답노트', '틀린 문항을 다시 풀고, 단원을 적어 두면 약한 곳이 보여요') +
+  (all.length ? `
+  <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}">해결 ${doneN}</button></div>
+  <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
+  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') : `<div class="card empty"><p>${f.st === 'due' ? (openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`
+  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
+  $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
+  $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; store.set('noteF', f); notes(); });
+  $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
+  $$('.note').forEach(card => {
+    const id = card.dataset.id, it = all.find(w => w.id === id);
+    card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
+    const photo = $('input[type=file]', card);
+    photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진을 골랐어요' : ''; };
+    card.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.try || b.dataset.chk !== undefined) {
+        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (!v) return;
+        const ok = sameAns(v, it.k);
+        const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
+        setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
+        const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
+        res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 정답은 ${circ(it.k)}예요. 풀이를 메모해 두면 ${gap}일 뒤에 다시 보여 드릴게요.`;
+        if (ok) { card.classList.add('solved'); setTimeout(() => document.body.dataset.view === 'notes' && notes(), 1200); }
+      }
+      if (b.dataset.toggle) { setNote(id, { status: it.status === 'open' ? 'done' : 'open' }); notes(); }
+      if (b.dataset.ai) {
+        let image = null;
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽지 못했어요'); } }
+        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit: it.unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
+        if (j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+      }
+      if (b.dataset.sim) {
+        let image = null;
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽지 못했어요'); } }
+        if (!image && !it.unit) return toast('문제 사진을 고르거나 단원을 적어 주면 비슷한 문제를 만들어 드려요');
+        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit: it.unit, short: !!it.short, ...IMG(image) }, b);
+        if (j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+      }
+    };
+  });
+}
+export function noteCard(w) {
+  const isNum = w.short || !/^[1-5]$/.test(String(w.k)), dd = dayDiff(w.due);
+  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}" style="--sc:${['var(--acc)', 'var(--navy)', 'var(--ok)', 'var(--warn)', 'var(--bad)'][[...String(w.rec.subject)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]}">
+    <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
+    ${w.status === 'open' ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
+      : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res"></p>`
+      : `<p class="res ok">정답 ${circ(w.k)} · 처음 낸 답 ${circ(w.a)}</p>`}
+    <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
+    <div class="tagbox" data-tags="${esc(w.id)}"></div>
+    <label class="memo">메모 <textarea name="memo" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
+    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" capture="environment" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}마킹쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
+    <div class="aiout" ${w.ai ? '' : 'hidden'}>${richQ(w.ai)}</div>
+    <div class="aiout simout" ${w.sim ? '' : 'hidden'}>${richQ(w.sim)}</div>
+    <button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button>
+  </article>`;
+}

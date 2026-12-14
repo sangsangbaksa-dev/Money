@@ -1,5 +1,5 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
-import { CONFIG } from './config.js';
+import { CONFIG } from '../config.js';
 
 // 클라우드에 함께 올리는 설정·노트 (서버 user_data.key 허용 목록과 같아야 해요: migrations/002)
 export const SYNC_KEYS = ['notes', 'goals', 'noiseLv', 'study', 'todos', 'cards', 'exams', 'cuts', 'cp'];

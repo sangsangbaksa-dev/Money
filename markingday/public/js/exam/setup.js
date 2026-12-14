@@ -1,0 +1,70 @@
+import { SUBJ, setSys } from '../core/state.js';
+import { store } from '../core/store.js';
+import { icon, pageTitle, toast } from '../core/ui.js';
+import { $, $$, app } from '../core/util.js';
+import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
+import { parseCP, startRun } from './session.js';
+
+// ───────── 시험 설정 ─────────
+export function setup() {
+  const mode = store.get('lastMode', 'suneung');
+  let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' });
+  setSys(cfg.sys);
+  const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
+  app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
+  <div class="seg" role="tablist"><button data-m="suneung" class="${mode === 'suneung' ? 'on' : ''}">수능 실전</button><button data-m="naesin" class="${mode === 'naesin' ? 'on' : ''}">내신</button></div>
+  <button class="card scanentry" data-go="omrscan">${icon('spark')}<span><b>시험지로 OMR 만들기 (마킹쌤)</b><small>내 시험지와 정답을 올리면 마킹쌤이 읽어 OMR·자동 채점을 만들어요</small></span>${icon('arrow')}</button>
+  <form class="card form" id="f">
+    <p class="fsec">시험 범위<small>어떤 시험을 볼지 골라요</small></p>
+    ${mode === 'suneung' ? `
+    <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}</select></label>
+    <label>범위 <select name="scope"><option value="day">하루 전체 · 국어부터 탐구까지</option><option value="one">한 교시만</option></select></label>
+    <label class="one">과목 <select name="subject">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name} · ${s.min}분</option>`).join('')}</select></label>
+    ${SUBJ().kor.choices ? `<div class="row"><label>국어 선택 <select name="korC">${SUBJ().kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
+    <label>수학 선택 <select name="mathC">${SUBJ().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
+    <div class="row"><label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label><label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label></div>` : `<p class="note">국어·수학 선택과목 없이 모두 공통, 탐구는 통합사회·통합과학 둘 다 봐요. 교시 시각과 문항별 배점 위치는 공식 발표 전이라 어림값이에요.</p>`}
+    ` : `
+    <label>과목 이름 <input name="nsub" maxlength="20"></label>
+    <div class="row"><label>객관식 문항 수 <input name="nq" type="number" min="5" max="40" inputmode="numeric"></label>
+    <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150" inputmode="numeric"></label></div>`}
+    <p class="fsec">시험장 환경<small>답안지·소리·시계를 실제와 비슷하게</small></p>
+    <label>답안지 <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="transfer">시험지에 풀고 마지막에 OMR로 옮겨 적기</option><option value="paper">종이에 풀기 · 끝나고 답 입력</option></select></label>
+    <div class="row"><label>시험장 소리 <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
+    <label>소리 세기 <select name="nstep"><option value="">프리셋대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
+    <div class="row"><label>예비령 <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 · 실제와 같게</option></select></label>
+    <label>시계 <select name="clock"><option value="remain">남은 시간 · 디지털</option><option value="analog">시험장 시계 · 아날로그</option></select></label></div>
+    <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>
+    <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
+    <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">켜기 · 감독관 확인, 옆자리 소음</option></select></label></div>
+    <label>안내방송 음성 <select name="voice"><option value="on">켜기 · AI 합성 음성으로 예비령·준비령·종료 안내를 읽어 줘요 (실제 방송 아님)</option><option value="off">끄기 · 화면 글로만</option></select></label>
+    ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
+    <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
+    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>
+    ${mode === 'suneung' ? `<p class="note enote">영어 1~17번은 듣기 평가예요. 시작 후 25분 동안 시험장 소리를 끄고 "듣기 평가 중"을 띄워요. 듣기 음원은 따로 틀어 주세요.</p>` : ''}
+    <div class="fstart"><button class="btn pri big" type="submit">시험 시작</button></div>
+  </form>`;
+  $$('.seg button').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.m); setup(); });
+  const f = $('#f');
+  f.elements.sys?.addEventListener('change', () => { const d = Object.fromEntries(new FormData(f)); store.set('cfg', { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam }); setup(); });
+  for (const [k, v] of Object.entries(cfg)) if (f.elements[k] && typeof v !== 'object') f.elements[k].value = v;
+  if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
+  const sync = () => {
+    const one = f.elements.scope?.value === 'one'; f.classList.toggle('scope-one', one);
+    $$('.day', f).forEach(x => (x.style.display = one ? 'none' : ''));
+    const en = $('.enote', f); if (en) en.hidden = one && f.elements.subject.value !== 'eng';
+  };
+  f.elements.scope?.addEventListener('change', sync); sync();
+  // 구간 목표는 과목마다 따로 저장해요 (store 'cp' = { kor: '15번 30분, …' })
+  const cpKey = () => f.elements.cpk?.value || 'naesin';
+  let ck = cpKey(); f.elements.cpt.value = store.get('cp', {})[ck] || '';
+  const saveCp = () => { const t = f.elements.cpt.value.trim(), all = store.get('cp', {}); if (t) all[ck] = t; else delete all[ck]; store.set('cp', all); };
+  f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = store.get('cp', {})[ck] || ''; });
+  f.elements.subject?.addEventListener('change', () => { sync(); if (f.elements.cpk.value !== f.elements.subject.value) { f.elements.cpk.value = f.elements.subject.value; f.elements.cpk.dispatchEvent(new Event('change')); } });
+  f.onsubmit = e => {
+    e.preventDefault(); saveCp();
+    if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽지 못했어요 · 예: 15번 30분, 30번 60분');
+    const d = Object.fromEntries(new FormData(f));
+    const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
+    store.set('cfg', c); startRun(mode, c);
+  };
+}

@@ -1,0 +1,179 @@
+import { S } from '../core/state.js';
+import { store } from '../core/store.js';
+import { toast } from '../core/ui.js';
+import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
+import { TAMGU } from '../domain/data.js';
+import { flagBtn, startNow, toggleFlag } from './session.js';
+
+// ───────── OMR ─────────
+export const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
+export function bubbles(q, sess) {
+  const m = sess.marks[q] || []; let h = '';
+  const nc = sess.spec?.nch?.[q] === 4 ? 4 : 5; // 시험지로 만든 OMR은 문항마다 4지·5지가 달라요
+  for (let v = 1; v <= nc; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${v}</button>`;
+  return h;
+}
+export function digitCol(q, sess, label) {
+  const m = sess.marks[q] || [];
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}">${d}</button>`).join('')}</div>`;
+}
+// 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
+export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };
+document.addEventListener('keydown', e => {
+  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return; // 확인 창이 떠 있으면 뒤의 답안지를 건드리지 않아요
+  const short = S.curSess.spec.short || [];
+  const step = d => { do { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); } while (short.includes(S.cur) && S.cur > 1 && S.cur < S.curSess.spec.q); };
+  const onStrip = S.curSess.tr && !S.curSess.tx;
+  if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) { $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`)?.click(); step(1); }
+  else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }
+  else if (e.key === 'ArrowDown' || e.key === 'Enter') step(1);
+  else if (e.key === 'ArrowUp') step(-1);
+  else return;
+  e.preventDefault(); markCur();
+});
+export function markCur() {
+  $$('.r.cur,.sr.cur').forEach(r => r.classList.remove('cur'));
+  const r = S.curSess?.tr && !S.curSess.tx ? $(`#strip .sr[data-r="${S.cur}"]`) : $(`#omr .b[data-q="${S.cur}"]`)?.closest('.r'); if (r) { r.classList.add('cur'); try { r.scrollIntoView?.({ block: 'nearest' }); } catch {} }
+}
+// 과목마다 답안지 색이 달라요 (국어 초록, 수학 빨강, 영어 파랑, 한국사 보라, 사회탐구 회색, 과학탐구 주황)
+export const OMR_T = { kor: '국어 영역', math: '수학 영역', eng: '영어 영역', hist: '한국사 영역', soc: '사회탐구 영역', sci: '과학탐구 영역', tam: '탐구 영역', lang: '제2외국어/한문 영역' };
+// 사진 좌표(가로 737 단위). slots: [x, y, 너비, 줄 수], shorts: [x, y, 너비, 높이], name·box: [x, y, 너비, 높이], forms·note: [x, y, 너비], tm: [x, 개수]
+export const OMR_LAY = {
+  std: { name: [208, 101, 159, 306], forms: [208, 418, 159], note: [383, 56, 320], slots: [[383, 80, 101, 20], [494, 80, 102, 20], [604, 80, 96, 20]], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] },
+  math: { h: 576, rh: 21, name: [235, 281, 162, 275], forms: [446, 210, 98], note: [380, 44, 335], box: [446, 152, 98, 52],
+    slots: [[235, 65, 98, 9], [340, 65, 98, 9], [446, 65, 98, 3]],
+    shorts: [[566, 65, 46, 238], [614, 65, 46, 238], [662, 65, 46, 238], [407, 316, 47, 240], [461, 316, 47, 240], [515, 316, 47, 240], [566, 316, 47, 240], [617, 316, 47, 240], [663, 316, 47, 240]],
+    tm: [[240, 8], [400, 4], [520, 4], [640, 4]] },
+  hist: { name: [222, 101, 152, 300], forms: [222, 412, 152], note: [370, 56, 330], slots: [[424, 76, 95, 20]], box: [563, 76, 93, 464], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] },
+  soc: { name: [227, 99, 159, 297], forms: [227, 410, 159], note: [380, 56, 330], slots: [[435, 77, 97, 20], [566, 77, 99, 5]], box: [566, 227, 99, 312], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] }
+};
+OMR_LAY.sci = OMR_LAY.tam = OMR_LAY.soc;
+export function omrSub(sess) {
+  const k = sess.key;
+  if (['kor', 'math', 'eng', 'hist'].includes(k)) return k;
+  if (k === 'tam1' || k === 'tam2') { const t = sess.choice || sess.spec?.name || ''; return TAMGU['과학탐구'].includes(t) || /과학/.test(t) ? 'sci' : TAMGU['사회탐구'].includes(t) || /사회/.test(t) ? 'soc' : 'tam'; }
+  return k === 'lang2' ? 'lang' : 'etc';
+}
+// 성명 칸: 글자마다 초성·중성·종성 동그라미 (꾸밈용, 채점과 상관없어요)
+export const JAMO = ['ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', 'ㄱㄲㄴㄷㄹㅁㅂㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+export let nameGridH = '';
+export const nameGrid = () => (nameGridH ||= `<div class="ngrid" aria-hidden="true"><div class="ngh"><b>성&emsp;&emsp;명</b><small>(빈칸 없이 왼쪽부터 붙여 적기)</small></div><div class="ngc">${[0, 1, 2, 3].map(() => `<div class="ngch"><div class="ngw"></div><div class="ngj">${JAMO.map(s => `<span>${[...s].map(j => `<i>${j}</i>`).join('')}</span>`).join('')}</div></div>`).join('')}</div></div>`);
+export function renderOMR(el, sess, mode) {
+  if (el.id === 'omr') { S.curSess = sess; S.cur = 1; }
+  const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
+  const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${circ(v ?? '')}</em>` : '');
+  // 답안지 모양: 보내 준 모의평가 답안지 사진의 비율(가로 737 : 세로 576)과 칸 위치를 그대로 따라 코드로 새로 그렸어요.
+  // 좌표 단위 u = 답안지 너비의 1/737. 기관 이름·공식 문구는 쓰지 않고 마킹데이 문구로 바꿨어요
+  const sub = omrSub(sess), period = spec.period && !spec.naesin ? spec.period : 0, sun = mode === 'suneung';
+  const ttl = OMR_T[sub] || esc(sess.title), lay = OMR_LAY[sub] || OMR_LAY.std;
+  const at = (x, y, w, h, cls, inner, extra = '') => `<div class="sx ${cls}" style="--x:${x};--y:${y};--w:${w};${h != null ? `--h:${h};` : ''}"${extra}>${inner}</div>`;
+  const RH = 22.3, HDR = 22; // 답란 한 줄 높이, 머리 칸 높이
+  const mc = [], runs = [];
+  for (let q = 1; q <= spec.q; q++) if (!short.includes(q)) mc.push(q);
+  // 이어지는 번호끼리 묶고, 한 칸(열)에는 per문항까지
+  const per = sub === 'math' ? 9 : 20;
+  for (const q of mc) { const r = runs.at(-1); if (r && r.at(-1) === q - 1 && r.length < per) r.push(q); else runs.push([q]); }
+  const colH = n => HDR + n * (lay.rh || RH);
+  const colHTML = qs => `<div class="colh"><span>문번</span><span>답&emsp;란</span></div>${qs.map(q => `<div class="r ${q % 5 === 0 ? 'five' : ''}">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span>${bubbles(q, sess)}${hintH(q, sess.strip?.[q])}</div>`).join('')}`;
+  const sqHTML = q => `<div class="sqh">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span><span class="bn">번</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output>`;
+  let body = '', H = lay.h || 576, showName = true;
+  // 답란 자리: 과목별로 사진과 같은 자리에 놓고, 맞지 않으면(맞춤 시험지 등) 오른쪽부터 차례로 채워요
+  const cap = (lay.slots || []).reduce((a, sl) => a + sl[3], 0);
+  const fixed = mc.length <= cap && short.length <= (lay.shorts?.length || 0);
+  if (fixed) {
+    let k = 0;
+    lay.slots.forEach(([x, y, w, n]) => { const qs = mc.slice(k, k + n); k += n; if (qs.length) body += at(x, y, w, colH(qs.length), 'col', colHTML(qs)); });
+    short.forEach((q, i) => { const [x, y, w, h] = lay.shorts[i]; body += at(x, y, w, h, 'sq', sqHTML(q)); });
+  } else {
+    let x0 = 383; const xMax = 712, need = runs.length * 110 + short.length * 55;
+    if (need > xMax - x0 + 10) { x0 = 208; showName = false; }
+    let x = x0, y = 80, rowH = 0;
+    const place = (w, h, cls, inner) => { if (x + w > xMax + 2 && x > x0) { x = x0; y += rowH + 14; rowH = 0; } body += at(x, y, w, h, cls, inner); x += w + 9; rowH = Math.max(rowH, h); };
+    runs.forEach(r => place(101, colH(r.length), 'col', colHTML(r)));
+    short.forEach(q => place(47, 213, 'sq', sqHTML(q)));
+    H = Math.max(lay.h || 576, Math.ceil(y + rowH + 40));
+  }
+  if (fixed && lay.box) { const [x, y, w, h] = lay.box; body += at(x, y, w, h, 'sbox ' + (short.length ? 'showto' : sub === 'hist' ? 'blank' : 'tnote'),
+    short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹해요. 한 자리 답은 일의 자리에만 마킹해요.</p>`
+    : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '탐구는 고른 과목마다 답안지를 한 장씩 써요. 두 과목을 모두 풀어야 끝나요.' : '사회·과학 두 영역을 모두 풀어야 해요.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
+  // 왼쪽 칸: 제목, 학교·성명, 필적 확인란, 수험번호, 감독관 확인
+  let L = at(30, 34, 330, 62, 'sh1', `<small>마킹데이 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
+  L += at(28, 101, 169, 41, 'namebox', `<div class="nr"><i>학교(학원)</i><span></span></div><div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}" aria-label="성명"></div>`);
+  if (sun) {
+    L += at(28, 146, 176, 24, 'snote', `※ 문제지 표지에 있는 필적 확인 문구를 아래 '필적 확인란'에 또박또박 옮겨 적어요.`);
+    L += at(28, 172, 169, 38, 'hwbox', `<i>필&ensp;적<br>확인란</i><div class="hwin"><b class="hwq">${HANDWRITE}</b><input id="hw" maxlength="30" aria-label="필적확인 문구" value="${esc(sess.hw || '')}"></div>`);
+    L += at(28, 215, 138, 267, 'idbox', `<i class="bh">수&ensp;험&ensp;번&ensp;호</i><div class="digits">${[...Array(8)].map((_, k) => digitCol(`id${k}`, sess, '') + (k === 3 ? '<span class="dash">-</span>' : '')).join('')}</div>`);
+  } else L += at(28, 172, 138, 310, 'idbox', `<i class="bh">학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div>`);
+  L += at(28, 508, 169, 43, 'sign', `<i>감독관<br>확&ensp;인</i><span>서명<br>또는<br>날인</span><p>수험번호·성명 표기가 맞는지 확인한 뒤 서명해요</p>`);
+  // 문형·선택과목은 사진의 빈자리(가운데 아래)에 둬요
+  let F = '';
+  if (sun && !spec.tamgu) F += `<div class="formbox"><i>문형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`;
+  if (sun && spec.choices) F += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => chipMark('choice', k + 1, t, sess)).join('')}</div>`;
+  if (sun && spec.tamgu) F += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
+  const nm = showName ? at(...lay.name, 'ngwrap', nameGrid()) : '';
+  const fm = F ? at(...(showName ? lay.forms : [28, 486, 169]), null, 'forms', F) : '';
+  const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
+  el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
+    ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 쓰지 않아요. 고칠 때는 수정테이프를 써요.')}${body}
+    ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
+  if (el.id === 'omr') setTimeout(markCur);
+  $('#nm', el).onchange = e => store.set('name', e.target.value);
+  const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
+  el.onclick = e => {
+    const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
+    const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
+    if (document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이라 바로 시작했어요'); }
+    const q = b.dataset.q, v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
+    const i = m.indexOf(v);
+    if (i >= 0) { m.splice(i, 1); sess.edits++; }
+    else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
+    b.classList.toggle('on', i < 0);
+    $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
+    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
+    try { navigator.vibrate?.(8); } catch {}
+    const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
+    const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
+  };
+}
+export function shortVal(sess, q) {
+  let s = '';
+  for (let k = 0; k < 3; k++) { const m = sess.marks[`${q}_${k}`] || []; if (m.length > 1) return '중복'; if (m.length) s += m[0]; else if (s) return '오류'; }
+  return s === '' ? null : String(+s);
+}
+export function checkSheet(sess) {
+  const w = [];
+  if (S.run.mode === 'suneung') {
+    if ([...Array(8)].some((_, k) => (sess.marks[`id${k}`] || []).length !== 1)) w.push('수험번호 8자리를 모두 마킹하지 않았어요');
+    if (!sess.spec.tamgu && (sess.marks.form || []).length !== 1) w.push('문형(홀수형/짝수형)을 마킹하지 않았어요');
+    if (sess.spec.choices && (sess.marks.choice || []).length !== 1) w.push('선택과목을 마킹하지 않았어요');
+    if (!(sess.hw || '').trim()) w.push('필적확인란을 적지 않았어요');
+  }
+  const empty = [], dup = [], gap = [];
+  for (let q = 1; q <= sess.spec.q; q++) {
+    if ((sess.spec.short || []).includes(q)) { const v = shortVal(sess, q); if (v == null) empty.push(q); else if (v === '오류') gap.push(q); else if (isNaN(v)) dup.push(q); continue; }
+    const m = sess.marks[q] || []; if (!m.length) empty.push(q); if (m.length > 1) dup.push(q);
+  }
+  const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= sess.spec.q).sort((a, b) => a - b);
+  if (gap.length) w.push(`단답형 ${gap.length}문항이 자리를 건너뛰어 마킹됐어요 · 백·십·일 자리를 확인하세요`);
+  if (!w.length && !empty.length && !dup.length && !flag.length) return true;
+  // 제출 전 점검: 빈 문항 · 중복 마킹 · ☆ 체크 문항을 번호로 보여 주고, 누르면 그 문항으로 가요
+  const qs = (t, list, c) => (list.length ? `<div class="pre ${c}"><p>${t} <b>${list.length}</b></p><div class="prej">${list.map(q => `<button type="button" class="prejb" data-j="${q}">${q}</button>`).join('')}</div></div>` : '');
+  const sum = [...w, ...(empty.length ? [`빈 문항 ${empty.length}개`] : []), ...(dup.length ? [`두 개 이상 마킹한 문항 ${dup.length}개 · 실제 시험에서는 오답 처리`] : []), ...(flag.length ? [`☆ 체크한 문항 ${flag.length}개 · 한 번 더 보고 내요`] : [])];
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3><p class="prew">${sum.map(esc).join('<br>')}</p>${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('☆ 헷갈림 체크', flag, 'flag')}<small class="muted">번호를 누르면 그 문항으로 가요</small><div class="dlgact"><button class="btn" data-a="0">계속 풀기</button><button class="btn pri" data-a="1">그대로 제출</button></div></div>`;
+    d.onclick = e => {
+      const j = e.target.closest('[data-j]');
+      if (j) { d.remove(); res(false); jumpTo(+j.dataset.j); return; }
+      const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); }
+    };
+    d.cancel = () => res(false);
+    document.body.append(d); $('[data-a="1"]', d).focus();
+  });
+}
+export function jumpTo(q) {
+  const r = $(`#omr .b[data-q="${q}"]`)?.closest('.r') || $(`#omr .b[data-q="${q}_0"]`)?.closest('.sq'); if (!r) return;
+  if (!(S.curSess?.spec.short || []).includes(q)) { S.cur = q; markCur(); }
+  $$('.jumped').forEach(x => x.classList.remove('jumped')); r.classList.add('jumped'); setTimeout(() => r.classList.remove('jumped'), 2400);
+  try { r.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); } catch {}
+}

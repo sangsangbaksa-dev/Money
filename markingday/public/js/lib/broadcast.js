@@ -109,7 +109,7 @@ export const CLIPS = (() => {
   return m;
 })();
 let DIR = 'sounds/broadcast/';
-try { DIR = new URL('../sounds/broadcast/', import.meta.url).href; } catch {}
+try { DIR = new URL('../../sounds/broadcast/', import.meta.url).href; } catch {}
 export const clipUrl = text => (CLIPS.has(String(text)) ? `${DIR}${CLIPS.get(String(text))}.mp3` : null);
 
 const synth = () => { try { return typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch { return null; } };

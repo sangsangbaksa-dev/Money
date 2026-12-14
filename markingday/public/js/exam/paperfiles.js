@@ -1,0 +1,45 @@
+import { S } from '../core/state.js';
+import { store } from '../core/store.js';
+import { toast } from '../core/ui.js';
+import { $, $$, app, esc } from '../core/util.js';
+import { loadPaper, paperImages, readPaperFiles, savePaper } from '../lib/paper.js';
+import { renderOMR } from './omr.js';
+import { customExams, customSpec } from './scan.js';
+
+// ───────── 시험지 파일 (기기에만 보관) ─────────
+export async function attachPaper(id, files) {
+  try {
+    const rec = await readPaperFiles(files);
+    await savePaper(id, rec);
+    store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
+    return true;
+  } catch (err) { toast(/pdf|import|module|fetch/i.test(err?.message || '') ? '시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요' : (err?.message || '시험지를 열지 못했어요')); return false; }
+}
+export const NOPAPER = '이 기기에는 시험지 파일이 없어요. 내가 만든 OMR에서 시험지를 다시 연결해 주세요';
+export async function printSheets(ce, { paper = false, omr = false, ink = null } = {}) {
+  let ps = $('#printsheet'); if (!ps) { ps = document.createElement('div'); ps.id = 'printsheet'; app.append(ps); }
+  S.printUrls.forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u)); S.printUrls = [];
+  ps.innerHTML = `${paper ? '<div class="ppwrap"></div>' : ''}${omr ? '<div class="pomr"></div>' : ''}`;
+  if (paper) {
+    const rec = await loadPaper(ce.id).catch(() => null); if (!rec) { ps.innerHTML = ''; return toast(NOPAPER); }
+    toast('시험지를 인쇄용으로 준비하고 있어요');
+    try { S.printUrls = await paperImages(rec, ink); } catch { ps.innerHTML = ''; return toast('시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요'); }
+    $('.ppwrap', ps).innerHTML = S.printUrls.map((u, i) => `<img class="ppg" src="${esc(u)}" alt="시험지 ${i + 1}쪽">`).join('');
+    await Promise.all($$('img', ps).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
+  }
+  if (omr) { const spec = customSpec(ce); renderOMR($('.pomr', ps), { key: 'custom', cid: ce.id, ce, spec, marks: {}, edits: 0, title: spec.name, choice: null }, 'naesin'); }
+  // 이름 붙은 쪽(@page paper)을 모르는 브라우저(Safari·iOS 등): 시험지만이면 기본 쪽을 세로로, 함께면 가로 한 쪽에 다 들어가게 줄여요
+  let pgfix = null;
+  if (paper && !globalThis.CSS?.supports?.('page', 'paper')) {
+    pgfix = document.createElement('style');
+    pgfix.textContent = omr ? '@media print{#printsheet .ppg{max-height:190mm}}' : '@media print{@page{size:A4 portrait;margin:6mm}#printsheet .ppg{max-height:283mm}}';
+    document.head.append(pgfix);
+    if (omr) toast('이 브라우저는 시험지를 가로 쪽에 작게 인쇄해요. 시험지만 따로 인쇄하면 크게 나와요');
+  }
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); pgfix?.remove(); pgfix = null; };
+  window.addEventListener?.('afterprint', done, { once: true });
+  try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); }
+  // iOS Safari는 print()가 바로 돌아와서, 시간으로 지우면 인쇄 미리보기가 앱 화면으로 바뀔 수 있어요. afterprint가 있으면 그것만 기다려요
+  if (!('onafterprint' in window)) setTimeout(done, 4000);
+}

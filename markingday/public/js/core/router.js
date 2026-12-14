@@ -1,0 +1,34 @@
+import { S } from './state.js';
+import { store } from './store.js';
+import { closeDlg, icon } from './ui.js';
+import { $, $$ } from './util.js';
+import { stopNoise } from '../lib/noise.js';
+
+// ───────── 라우터와 탭 ─────────
+// 화면 목록은 main.js가 registerViews로 채워요 (라우터가 화면 모듈을 직접 import하면 순환이 커져서)
+const views = {};
+export const registerViews = o => Object.assign(views, o);
+// 화면을 옮길 때마다 부르는 정리 함수 (화면 모듈이 등록). 라우터가 화면 모듈을 import하지 않게 해요
+const leaveHooks = [];
+export const onNavigate = f => leaveHooks.push(f);
+export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
+export function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
+export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
+  if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
+  if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
+  if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
+  if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
+  if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); S.paperView?.destroy(); S.paperView = null; }
+  if (v !== 'noise' && S.fTick) { clearInterval(S.fTick); S.fTick = null; }
+  leaveHooks.forEach(f => f(v));
+  closeDlg();
+  document.body.dataset.view = v;
+  const tab = { noise: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  views[v](arg);
+  try { window.scrollTo(0, 0); } catch {}
+}
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
+$('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg" alt=""><b>마킹데이</b></div>` +
+  TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');
