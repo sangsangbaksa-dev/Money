@@ -72,6 +72,8 @@ export function score() {
     if (sess.events) rec.events = sess.events;
     const slow = slowest(sess.tf, new Set(wrong.map(w => w.q)));
     if (slow) rec.slow = slow;
+    const qt = qtimes(sess.tf).filter(([q]) => q <= spec.q);
+    if (qt.length) rec.qt = Object.fromEntries(qt.map(([q, s]) => [q, Math.round(s)]));
     if (sess.reserve) { rec.reserve = sess.reserve; rec.limit = spec.min * 60; }
     if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
       rec.transfer = sess.transfer ?? null; rec.mis = [];
@@ -96,10 +98,25 @@ export function pace(tm, total) {
   return out;
 }
 // 문항마다 처음 마킹한 시각의 간격 = 그 문항에 쓴 시간 (어림) · 가장 오래 걸린 5문항
-export function slowest(tf, wq) {
+export function qtimes(tf) {
   const ts = Object.entries(tf || {}).map(([q, t]) => [+q, +t]).filter(([q, t]) => q >= 1 && Number.isFinite(t)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return ts.map(([q, t], i) => [q, Math.max(0, t - (i ? ts[i - 1][1] : 0))]);
+}
+export function slowest(tf, wq) {
+  const ts = qtimes(tf);
   if (ts.length < 5) return null;
-  return ts.map(([q, t], i) => ({ q, sec: Math.max(0, t - (i ? ts[i - 1][1] : 0)), ok: !wq.has(q) })).sort((a, b) => b.sec - a.sec || a.q - b.q).slice(0, 5);
+  return ts.map(([q, sec]) => ({ q, sec, ok: !wq.has(q) })).sort((a, b) => b.sec - a.sec || a.q - b.q).slice(0, 5);
+}
+const mmss = s => { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`; };
+// 문항별 시간 띠(칸이 진할수록 오래 걸림)와 시간 함정(오래 붙잡고 틀린 문항) · 옛 기록엔 그리지 않아요
+export function qtView(rec) {
+  const e = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, v]) => [+q, num(v)]).filter(([q]) => q >= 1).sort((a, b) => a[0] - b[0]) : [];
+  if (!e.length) return '';
+  const wq = new Set(rec.wrong.map(w => w.q)), sv = e.map(x => x[1]).sort((a, b) => a - b), n = sv.length;
+  const med = n % 2 ? sv[(n - 1) / 2] : (sv[n / 2 - 1] + sv[n / 2]) / 2, mx = Math.max(1, ...sv);
+  const trap = e.filter(([q, s]) => wq.has(q) && med > 0 && s >= med * 1.5).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
+  return `<div class="xbox qtres"><p class="xh">문항별 시간</p><div class="qtgrid">${e.map(([q, s]) => `<span class="qtcell${wq.has(q) ? ' miss' : ''}" style="--a:${(s / mx).toFixed(2)}" title="${q}번 · ${mmss(s)}">${q}</span>`).join('')}</div><small>진한 칸일수록 오래 걸렸고, 빨간 테두리는 틀린 문항이에요</small></div>
+  <div class="xbox qttrap"><p class="xh">시간 함정</p>${trap.length ? trap.map(([q, s]) => `<p><b>${q}</b>번 · ${mmss(s)} <small>(평균의 ${(s / med).toFixed(1)}배)</small></p>`).join('') + '<small>오래 붙잡고도 틀린 문항이에요. 다음엔 표시해 두고 넘어가 보세요</small>' : '<p>오래 붙잡고 틀린 문항은 없어요. 시간 관리가 좋았어요</p>'}</div>`;
 }
 // 헷갈림 체크 · OMR 옮겨 적기 · 구간 목표 결과
 export function examExtras(rec, part) {
@@ -144,7 +161,7 @@ export function resultView(rec) {
     <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았어요.</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 ${circ(w.a)} → 정답 ${circ(w.k)}</span>`).join('')}</div>
     <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유 바로 고르기 <small>기억날 때 한 번씩 눌러 두면 오답노트에 남아요</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div data-why="${esc(`${rec.id}:${w.q}`)}"></div></div>`).join('')}</details>` : '<p class="perfect">만점이에요</p>'}
-    ${fold('rf-time', '시간 분석', [rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
+    ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
