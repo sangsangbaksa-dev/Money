@@ -13,7 +13,7 @@ export const goalsData = () => {
 };
 export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec })); };
 export function wrongItems() {
-  const st = store.get('notes', {}), out = [];
+  const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, out = [];
   for (const r of recs()) for (const w of r.wrong) {
     const id = `${r.id}:${w.q}`, s = isObj(st[id]) ? st[id] : {};
     const short = w.s ?? (r.subject === '수학' && [16, 17, 18, 19, 20, 21, 22, 29, 30].includes(w.q));
@@ -21,8 +21,8 @@ export function wrongItems() {
   }
   return out;
 }
-export function setNote(id, patch) { const st = store.get('notes', {}); st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
-export function runningSec() { const r = store.get('studyRun', null); return !r ? 0 : r.paused ? r.acc : r.acc + (Date.now() - r.start) / 1000; }
+export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
+export function runningSec() { const r = store.get('studyRun', null); if (!isObj(r)) return 0; const acc = num(r.acc), st = +r.start; return r.paused || !Number.isFinite(st) ? acc : acc + Math.max(0, (Date.now() - st) / 1000); }
 export function studyToday() { const t = today(); return studyLog().filter(x => x.date === t).reduce((a, x) => a + x.sec, 0) + runningSec(); }
 export function week() {
   const log = studyLog(), out = [];

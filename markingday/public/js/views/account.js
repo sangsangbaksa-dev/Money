@@ -19,7 +19,7 @@ export function account() {
       <div class="row"><button class="btn" type="submit" data-m="up">새로 가입</button><button class="btn" type="button" id="reset">비밀번호 찾기</button></div>
       <p class="muted">가입은 무료예요. 이 기기에 쌓인 기록은 그대로 남아요.</p></form>`;
   } else {
-    const until = acct.proUntil(), last = store.get('lastSync', 0);
+    const until = acct.proUntil(), last = +store.get('lastSync', 0) || 0;
     body = `<div class="card"><p class="muted">로그인 계정</p><h3>${esc(u.email || '')}</h3>
       <p>${pro ? `Pro 이용 중${until ? ` · 다음 갱신 ${esc(String(until).slice(0, 10))}` : ''}` : '무료 계정'}</p>
       ${pro ? `<button class="btn" id="syncnow">지금 동기화</button><p class="muted" id="synced">${last ? `마지막 동기화 ${esc(new Date(last).toLocaleString('ko-KR'))}` : ''}</p>` : `<p class="muted">클라우드 동기화는 Pro 계정에서 켜져요. 그 밖의 기능은 모두 그대로 쓸 수 있어요.</p>`}

@@ -7,7 +7,7 @@ import { goalsData, recs } from '../domain/model.js';
 // ───────── 목표와 D-day ─────────
 export function goals() {
   const g = goalsData();
-  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject)])];
+  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
   app.innerHTML = head('목표와 D-day') + `
   <form class="card form" id="gf">
     <h3>D-day</h3>

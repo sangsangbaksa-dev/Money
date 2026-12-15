@@ -1,0 +1,22 @@
+/* 주간 공부 리포트 (views/feat/weekly.js) — 색은 모두 테마 변수 */
+.wk-sum p{margin:0;line-height:1.7;color:var(--ink)}
+.wk-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.wk-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.wk-t th,.wk-t td{padding:10px 8px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
+.wk-t thead th{border-top:0;font-size:12px;font-weight:600;color:var(--ink3)}
+.wk-t tbody th{font-weight:600;color:var(--ink2)}
+.wk-up{color:var(--ok)}
+.wk-down{color:var(--bad)}
+.wk-eq{color:var(--ink3)}
+.wk-note{font-size:12px;margin:8px 0 0}
+.wk-ph{filter:blur(5px);color:var(--ink3);user-select:none;-webkit-user-select:none;pointer-events:none}
+.wk-sg{list-style:none;margin:0;padding:0;counter-reset:wk}
+.wk-sg li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);counter-increment:wk}
+.wk-sg li:first-child{border-top:0;padding-top:4px}
+.wk-sg li>div{min-width:0}
+.wk-sg b{display:block}
+.wk-sg b::before{content:counter(wk) ". ";color:var(--acctx)}
+.wk-sg p{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--ink2);overflow-wrap:anywhere}
+.wk-sg .btn{flex:none}
+.wk-lock b{color:var(--ink3)}
+.wk-why{margin:12px 0 10px;font-size:14px}

@@ -1,18 +1,24 @@
 import { store } from '../core/store.js';
 import { ask, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, dayDiff, esc, rich, today } from '../core/util.js';
+import { isDay, isObj, num } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { STUDY_SUBS } from './study.js';
 
 // ───────── 암기 카드: 간격 반복 ─────────
 export const FC_MAX = 2000, FC_GR = ['다시', '어려움', '보통', '쉬움'];
-export const fcData = () => { const d = store.get('cards', null) || {}; return { decks: d.decks || [], cards: d.cards || [] }; };
+export const fcData = () => {
+  const d = store.get('cards', null), arr = v => (Array.isArray(v) ? v.filter(isObj) : []);
+  const decks = arr(d?.decks).filter(x => x.id != null).map(x => ({ ...x, id: String(x.id), name: String(x.name ?? '') }));
+  const cards = arr(d?.cards).map((c, i) => ({ ...c, id: c.id != null && c.id !== '' ? String(c.id) : `i${i}`, deck: c.deck == null ? '' : String(c.deck), front: String(c.front ?? ''), back: String(c.back ?? ''), due: isDay(c.due) ? c.due : today() }));
+  return { decks, cards };
+};
 export const fcSave = d => store.set('cards', d);
 export let fcN = 0;
 export const fcId = () => Date.now().toString(36) + (fcN++).toString(36) + Math.random().toString(36).slice(2, 5);
 export const fcDue = (deck = '') => fcData().cards.filter(c => c.due <= today() && (!deck || c.deck === deck));
 export function fcGrade(c, g) { // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움 (SM-2를 단순하게)
-  let { ivl = 0, ease = 2.5, reps = 0, lapses = 0 } = c;
+  let ivl = Math.max(0, num(c.ivl)), ease = num(c.ease) || 2.5, reps = Math.max(0, num(c.reps)), lapses = Math.max(0, num(c.lapses));
   if (g === 0) { ivl = 0; reps = 0; lapses++; ease -= .2; }
   else if (g === 1) { ivl = Math.max(1, Math.round(ivl * 1.2)); ease -= .15; reps++; }
   else if (g === 2) { ivl = !reps ? 1 : reps === 1 ? Math.max(3, ivl + 1) : Math.max(ivl + 1, Math.round(ivl * ease)); reps++; }
@@ -35,7 +41,7 @@ export function cards() {
   const d = fcData(); if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
   const deck = fc.deck, dn = id => d.decks.find(x => x.id === id)?.name || '기본';
   const inDeck = d.cards.filter(c => !deck || c.deck === deck), due = inDeck.filter(c => c.due <= today());
-  const deckOpts = sel => `<option value="">기본</option>${d.decks.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
+  const deckOpts = sel => `<option value="">기본</option>${d.decks.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
   let body = '';
   if (fc.tab === 'study') {
     if (!fc.q) { fc.q = due.map(c => c.id); fc.i = 0; fc.show = false; }
@@ -46,7 +52,7 @@ export function cards() {
       const next = inDeck.map(c => c.due).filter(x => x > today()).sort()[0];
       body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 끝! ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드가 없어요</h3>'}<p class="muted">${next ? `다음 복습은 ${esc(next.slice(5).replace('-', '/'))} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}</div>`;
     } else body = `<div class="card fccard">
-      <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${cur.lapses}번` : ''}</span></div>
+      <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
       <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">눌러서 답 보기 · Space</span>'}</button>
       ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center">키보드 1~4로도 고를 수 있어요</p>` : ''}
@@ -67,24 +73,25 @@ export function cards() {
     <section class="card"><div class="ch"><h3>카드 ${inDeck.length}장</h3>${deck ? '<button class="link danger" id="fcdeldeck">이 덱 지우기</button>' : ''}</div>
       ${inDeck.length > 8 ? `<input type="search" id="fcfind" placeholder="카드 찾기" value="${esc(fc.find)}" aria-label="카드 찾기">` : ''}
       <ul class="fclist">${list.slice(0, 200).map(c => fc.edit === c.id
-        ? `<li class="fcedit"><form class="form" data-sv="${c.id}"><textarea name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
-        : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · 다음 ${c.due <= today() ? '오늘' : esc(c.due.slice(5))}${c.reps ? ` · ${c.ivl}일 간격` : ''}</small></div><button class="link" data-ed="${c.id}">고치기</button><button class="link danger" data-del="${c.id}">지우기</button></li>`).join('')}</ul>
+        ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><textarea name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
+        : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · 다음 ${c.due <= today() ? '오늘' : esc(c.due.slice(5))}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`).join('')}</ul>
       ${list.length > 200 ? `<p class="muted">최근 200장만 보여요. 찾기로 좁혀 보세요.</p>` : !inDeck.length ? '<p class="muted">아직 카드가 없어요.</p>' : ''}
     </section>`;
   } else {
+    const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
     body = `<section class="card">
       <div class="ch"><h3>마킹쌤 카드 만들기</h3><span class="muted">오늘 마킹쌤 ${aiLeft()}번 남음</span></div>
       <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿔 드려요. 한 번에 15장까지, 같은 글은 저장해 둔 결과를 다시 써요.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
-      <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(store.get('fcDraft', ''))}</textarea>
-      <div class="airow"><span class="muted" id="fclen">${store.get('fcDraft', '').length}/1500</span>${aiBtn('fcai', '카드 만들기')}</div>
+      <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(draft)}</textarea>
+      <div class="airow"><span class="muted" id="fclen">${draft.length}/1500</span>${aiBtn('fcai', '카드 만들기')}</div>
       ${fc.ai ? `<div class="aiout fcprev"><div class="ch"><h3>미리 보기 ${fc.ai.length}장</h3><button class="link" id="fcall">모두 선택/해제</button></div>
         <ul class="fclist">${fc.ai.map((c, i) => `<li><label class="fcpick"><input type="checkbox" data-pk="${i}" checked><span><b>${esc(c.front)}</b><span>${esc(c.back)}</span></span></label></li>`).join('')}</ul>
         <div class="row"><button class="btn" id="fcdrop">버리기</button><button class="btn pri" id="fcput">고른 카드 추가</button></div></div>` : ''}
     </section>`;
   }
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
-  <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${x.id}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
+  <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">마킹쌤 만들기</button></div>
   ${body}`;
   const reset = () => { fc.q = null; fc.edit = ''; cards(); };
@@ -152,7 +159,8 @@ export function cards() {
       const text = ta.value.trim().slice(0, 1500), subject = $('#fcsub').value; store.set('fcSub', subject);
       if (text.length < 10) return toast('카드로 만들 내용을 조금 더 붙여 넣어 주세요');
       const j = await askAI('cards', { subject, text }, e.currentTarget);
-      if (j?.cards?.length) { fc.ai = j.cards.slice(0, 15).map(c => ({ front: String(c.front || '').slice(0, 200), back: String(c.back || '').slice(0, 400) })).filter(c => c.front && c.back); cards(); }
+      const got = Array.isArray(j?.cards) ? j.cards.filter(isObj).slice(0, 15).map(c => ({ front: String(c.front || '').slice(0, 200), back: String(c.back || '').slice(0, 400) })).filter(c => c.front && c.back) : [];
+      if (got.length) { fc.ai = got; cards(); }
       else if (j) toast('마킹쌤이 카드를 만들지 못했어요');
     };
     if (fc.ai) {

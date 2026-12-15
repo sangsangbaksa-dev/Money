@@ -95,7 +95,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .empty{text-align:center;padding:40px 20px;display:grid;gap:14px;justify-items:center;color:var(--ink2)}
 .empty p{margin:0;max-width:32ch}
 .foot{color:var(--ink3);font-size:12px;text-align:center;margin:24px 0 0}
-.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+.spin{width:14px;height:14px;border:2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* 홈 */
@@ -625,7 +625,6 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 
 /* 타이포 */
 body{line-height:1.55;font-feature-settings:"ss06" 1;text-rendering:optimizeLegibility;background:var(--bg)}
-@media (prefers-color-scheme:dark){body{background:radial-gradient(1200px 600px at 70% -10%,color-mix(in srgb,var(--acc) 6%,transparent),transparent 60%),var(--bg);background-attachment:fixed}}
 h1,h2,h3,h4{line-height:1.28;letter-spacing:-.022em}
 .ptitle h1{font-size:var(--fs-h1);letter-spacing:-.03em;line-height:1.2}
 .ptitle p,.muted{line-height:1.6}
@@ -660,9 +659,9 @@ input,select,textarea{background:var(--raised);border-color:var(--line)}
 .btn,.chipb,.iconbtn,.tile,.qa,.hero,.seg button,#tabs a{transition:transform .14s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease),box-shadow .2s var(--ease),color .16s var(--ease),filter .16s var(--ease)}
 .btn:not(:disabled):active,.iconbtn:active{transform:scale(.965)}
 .chipb:not(:disabled):active,button.tile:active,.qa:active{transform:scale(.975)}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.btn:focus-visible,.chipb:focus-visible,.iconbtn:focus-visible,.tile:focus-visible,.qa:focus-visible,.seg button:focus-visible,#tabs a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accring)}
-input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 16%,transparent)}
+:focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
+.btn:focus-visible,.chipb:focus-visible,.iconbtn:focus-visible,.tile:focus-visible,.qa:focus-visible,.seg button:focus-visible,#tabs a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acctx)}
+input:focus,select:focus,textarea:focus{border-color:var(--acctx);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 16%,transparent)}
 @keyframes viewin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 body:not([data-view=exam]) #app>*{animation:viewin .2s var(--ease-out) both}
 body:not([data-view=exam]) #app>:nth-child(2){animation-delay:20ms}
@@ -724,7 +723,7 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .aiout{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--navy)}
 .dday{background:var(--navy)}
 .dday::after{display:none}
-.hero{background:var(--acc);box-shadow:none}
+.hero{background:var(--accbtn);box-shadow:none}
 .barc i{background:var(--acc)}
 .mkhero{background:var(--card)}
 .examtop{background:var(--navy);box-shadow:none}
@@ -763,7 +762,12 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .rprint{display:grid;gap:12px}
 .rp h3{margin:0 0 8px;font-size:15px}
 .rptable td,.rptable th{text-align:right}.rptable th:first-child,.rptable tbody th{text-align:left}
-.rptable .up{color:#1d8a4e}.rptable .dn{color:#c8385a}
+.rptable th:first-child{width:auto}
+.rptable td:last-child,.rptable thead th:last-child{background:none}
+.rptable thead th:last-child{color:var(--ink2)}
+.rptable td.up{color:var(--ok)}.rptable td.dn{color:var(--bad)}
+.rp:has(.rptable){overflow-x:auto}
+@media (max-width:420px){.rptable th,.rptable td{padding:8px 4px}}
 .rplist{margin:0;padding-left:20px;display:grid;gap:6px}
 .rplist li b{font-weight:600;margin-right:6px}.rplist li span{color:var(--ink2)}
 .rplock{position:relative;display:grid;gap:12px;max-height:220px;overflow:hidden;filter:blur(3px);pointer-events:none;user-select:none}
@@ -866,4 +870,13 @@ body[data-view=welcome] #tabs{display:none}
   .homequick .qa:last-child:nth-child(odd){grid-column:auto}
   .homequick .qa:last-child:nth-child(4n+3){grid-column:span 2}
   .homequick .qa:last-child:nth-child(4n+2){grid-column:span 3}
+}
+/* 디자인 점검: 다크 모드 대비·포커스·빠진 규칙 */
+.btn.ghost{background:transparent}
+.btn.ghost:not(:focus-visible){box-shadow:inset 0 0 0 1px var(--line)}
+@media (hover:hover){.hero:hover{box-shadow:none}}
+.seg button.on:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acctx)}
+@media (prefers-color-scheme:dark){
+  .btn.ai{background:var(--navy2)}
+  .aiout{border-left-color:var(--ink3)}
 }

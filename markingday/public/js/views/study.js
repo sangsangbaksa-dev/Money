@@ -26,7 +26,7 @@ export async function runPlan(btn) {
     const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => (wkBy[x.subject] = Math.round(((wkBy[x.subject] || 0) + x.sec / 60))));
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
-    const items = j.items.slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
+    const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
     setTodayTodos([...todayTodos(), ...items]);
     const p = $('#plannote'); if (p && j.note) { p.hidden = false; p.innerHTML = rich(j.note); }
     return items.length;
@@ -72,7 +72,7 @@ export function study() {
     <div class="card">
       <div class="ch"><h3>오늘 순공 ${hm(studyToday())}</h3><button class="link" id="add">직접 추가</button></div>
       ${Object.keys(todayBy).length ? Object.entries(todayBy).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${(v / Math.max(...Object.values(todayBy))) * 100}%"></i></div><b>${hm(v)}</b></div>`).join('') : '<p class="muted">오늘 기록이 아직 없어요.</p>'}
-      ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.slice(-5).reverse().map(x => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id)}">지우기</button></div>`).join('')}</div>` : ''}
+      ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
     <div class="card"><h3>최근 7일</h3>
       <div class="bars">${wk.map(x => `<div class="barc" title="${hm(x.sec)}"><i style="height:${Math.round((x.sec / wmax) * 100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')}</div>
@@ -82,13 +82,13 @@ export function study() {
   const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun'); if (x.paused) { x.paused = false; x.start = Date.now(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; } store.set('studyRun', x); study(); };
+    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; } store.set('studyRun', x); study(); };
     $('#save').onclick = () => saveStudy();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
   $('#todo').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const list = todayTodos();
-    if (b.dataset.i) list[b.dataset.i].done = !list[b.dataset.i].done; else if (b.dataset.del) list.splice(+b.dataset.del, 1);
+    if (b.dataset.i) { const x = list[+b.dataset.i]; if (x) x.done = !x.done; } else if (b.dataset.del) list.splice(+b.dataset.del, 1);
     setTodayTodos(list); study();
   };
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
@@ -101,11 +101,11 @@ export function study() {
     $('[data-x]', d).onclick = () => d.remove();
     $('form', d).onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); addStudy(fd.get('s'), (+fd.get('m') || 0) * 60); d.remove(); study(); };
   };
-  $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 지울까요?', '지우기')) { store.set('study', studyLog().filter(x => String(x.id) !== b.dataset.dl)); study(); } });
+  $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 지울까요?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
-    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { bell('end'); saveStudy(true); } }
+    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if (left > -3) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
   };
   if (S.sTick) clearInterval(S.sTick);

@@ -246,7 +246,7 @@ export function renderNextExam(container) {
 }
 export function renderExamCalendar(container) {
   const t = ymd(), all = examList(), up = all.filter(e => e.date >= t), past = all.filter(e => e.date < t).reverse();
-  const item = e => { const d = dayDiff(e.date); return `<li class="exi ${d < 0 ? 'past' : ''}" data-id="${esc(e.id)}">
+  const item = e => { const d = dayDiff(e.date); return `<li class="exi ${d < 0 ? 'past' : ''}" data-id="${esc(e.id ?? '')}" data-k="${esc(e.date + '|' + e.name)}">
       <span class="exdd ${d >= 0 && d <= 7 ? 'soon' : ''}">${ddLabel(d)}</span>
       <div class="exbody"><b>${esc(e.name)}</b><small>${esc(e.date)}${e.memo ? ` · ${esc(e.memo)}` : ''}</small></div>
       <span class="exdel"><button type="button" class="link danger" data-ask="1">지우기</button><span class="exconf" hidden><span>지울까요?</span><button type="button" class="link danger" data-del="1">지우기</button><button type="button" class="link" data-no="1">취소</button></span></span></li>`; };
@@ -280,7 +280,7 @@ export function renderExamCalendar(container) {
     const conf = li.querySelector('.exconf'), ask = li.querySelector('[data-ask]');
     if (b.dataset.ask) { conf.hidden = false; ask.hidden = true; }
     if (b.dataset.no) { conf.hidden = true; ask.hidden = false; }
-    if (b.dataset.del) { store.set('exams', (store.get('exams', []) || []).filter(x => !isObj(x) || String(x.id) !== li.dataset.id)); renderExamCalendar(container); }
+    if (b.dataset.del) { const l = store.get('exams', []), id = li.dataset.id, k = li.dataset.k; store.set('exams', (Array.isArray(l) ? l : []).filter(x => !isObj(x) || (id ? String(x.id ?? '') !== id : x.id != null || `${x.date}|${x.name}` !== k))); renderExamCalendar(container); }
   });
 }
 

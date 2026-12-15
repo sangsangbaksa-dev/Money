@@ -150,7 +150,7 @@
 .ic{stroke-width:1.75}
 
 /* 시험 상단: 차분한 남색 띠, 큰 고정폭 숫자, 묶인 버튼 */
-.examtop{background:linear-gradient(180deg,var(--navy2),var(--navy));box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 24px -18px rgba(0,0,0,.6)}
+.examtop{background:var(--navy);box-shadow:none}
 .et-sub small{letter-spacing:.02em;font-weight:600}
 .et-sub b{font-weight:700;letter-spacing:-.02em}
 .clock span{font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.62)}
@@ -160,8 +160,9 @@
 .examctl .btn.darkbtn,.examctl .iconbtn.dark{border-radius:11px;background:transparent;box-shadow:none;transition:background .15s}
 @media (hover:hover){.examctl .btn.darkbtn:hover,.examctl .iconbtn.dark:hover{background:rgba(255,255,255,.1)}}
 .examctl #stop{background:rgba(255,255,255,.12)}
+.examctl .btn:focus-visible,.examctl .iconbtn:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
 .prog{height:3px;background:rgba(255,255,255,.1)}
-.prog i{background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:inherit;transition:width .6s var(--ease,ease)}
+.prog i{background:var(--acc);border-radius:inherit;transition:width .6s var(--ease,ease)}
 .banner{border-radius:var(--r2);font-size:16px;letter-spacing:-.01em;box-shadow:0 8px 20px -14px rgba(0,0,0,.5)}
 
 /* OMR: 인쇄된 답안지처럼 또렷하게 */
@@ -193,7 +194,7 @@
 .result>*{position:relative}
 .result>.muted:first-child{margin:2px 0 0;font-size:13px;font-weight:600;letter-spacing:.01em}
 .scorebig{display:flex;align-items:baseline;justify-content:center;gap:2px;line-height:1;padding:6px 0 2px;animation:rise .5s var(--ease,ease) both}
-.scorebig strong{font-size:76px;line-height:.95;letter-spacing:-.05em;font-feature-settings:"tnum" 1;background:linear-gradient(180deg,var(--ink) 30%,color-mix(in srgb,var(--ink) 70%,var(--acc)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.scorebig strong{font-size:76px;line-height:.95;letter-spacing:-.05em;font-feature-settings:"tnum" 1;background:none;-webkit-text-fill-color:currentColor;color:var(--ink)}
 .scorebig span{font-size:17px;font-weight:600;color:var(--ink3)}
 @keyframes rise{from{opacity:0;transform:translateY(8px) scale(.98)}}
 .result .pills{gap:6px;animation:rise .5s .08s var(--ease,ease) both}
@@ -230,6 +231,7 @@
 article.note{position:relative;border-left:3px solid var(--line);transition:border-color .2s var(--ease),opacity .3s var(--ease)}
 article.note.is-due{border-left-color:var(--acc)}
 article.note.is-open{border-left-color:var(--navy)}
+@media (prefers-color-scheme:dark){article.note.is-open{border-left-color:var(--ink3)}}
 article.note.is-done{border-left-color:var(--ok)}
 article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 .sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sc,var(--acc));flex:none}
@@ -281,6 +283,7 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 .pvbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .pvbar button{min-height:36px;min-width:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:13px}
 .pvbar button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme:dark){.pvbar button.on{background:var(--accbtn);border-color:var(--accbtn)}}
 .pvbar .pvc{padding:0;width:28px;min-width:28px;min-height:28px;border-radius:50%;background:var(--c);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
 .pvbar .pvc.on{box-shadow:0 0 0 2px var(--acc)}
 .pvbar .pvsp{flex:1}
@@ -486,7 +489,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
 /* 마킹쌤 */
-.mkhero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card) 70%)}
+.mkhero{display:flex;align-items:center;gap:14px;background:var(--card)}
 .mkhero img{width:104px;height:104px;flex:none;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(18,26,46,.18));animation:mkbob 3.2s ease-in-out infinite}
 .mkhero b{display:block;font-size:17px;letter-spacing:-.02em}.mkhero p{margin:4px 0 0;color:var(--ink2);font-size:14px}
 .mkh{display:flex;align-items:center;gap:6px}.mkh img{width:34px;height:34px;object-fit:contain;margin:-6px 0}

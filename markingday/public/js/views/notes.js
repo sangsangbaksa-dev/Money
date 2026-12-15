@@ -1,7 +1,7 @@
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
-import { setNote, wrongItems } from '../domain/model.js';
+import { isObj, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
@@ -10,7 +10,8 @@ import { sameAns } from '../exam/score.js';
 export function notes() {
   const all = wrongItems();
   const subs = [...new Set(all.map(w => w.rec.subject))];
-  const f = store.get('noteF', { s: '전체', st: 'due' }), td = today();
+  const f0 = store.get('noteF', null), f = { s: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
+  if (!['due', 'open', 'done'].includes(f.st)) f.st = 'due';
   if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
   const inSub = w => f.s === '전체' || w.rec.subject === f.s;
   const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
