@@ -1,0 +1,140 @@
+/* 마킹데이 테마: 소개 페이지와 같은 결 (종이·잉크·OMR 빨강·세리프 숫자)
+   다른 css 뒤에 불러서 색과 공통 부품만 덮어써요. 화면 구조는 그대로. */
+:root{
+  --bg:#f2eee6;--card:#fffdf9;--ink:#0b0d12;--ink2:#4a5165;--ink3:#626a7d;--line:#e2dacb;--soft:#ebe5d8;
+  --navy:#0b0d12;--navy2:#1a1e2a;--acc:#e0304a;--acc2:#ff4a5e;--accsoft:#fbe5e8;--acctx:#b51d33;--accbtn:#d7263d;
+  --r:22px;--r2:14px;--r3:26px;--gap:14px;
+  --sh:0 1px 2px rgba(11,13,18,.04),0 14px 34px -18px rgba(11,13,18,.22);
+  --sh2:0 2px 4px rgba(11,13,18,.05),0 26px 50px -22px rgba(11,13,18,.34);
+  --serif:"Instrument Serif","Times New Roman",serif;
+  --ease:cubic-bezier(.2,.7,.1,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b0d12;--card:#14171f;--ink:#eef0f5;--ink2:#a6adbd;--ink3:#8a91a3;--line:#252a36;--soft:#1c2029;
+  --navy:#05060a;--navy2:#151925;--accsoft:#3a1820;--acctx:#ff7385;--accbtn:#d7263d;
+  --sh:0 1px 2px rgba(0,0,0,.3),0 14px 34px -18px rgba(0,0,0,.6);--sh2:0 2px 4px rgba(0,0,0,.35),0 26px 50px -22px rgba(0,0,0,.8)}}
+
+/* 종이 질감 */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;opacity:.05;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){body::after{mix-blend-mode:screen;opacity:.035}}
+body[data-view=exam]::after,body.printing::after{display:none}
+
+/* 화면 들어올 때 카드가 차례로 올라와요 */
+@keyframes mdRise{from{opacity:0;transform:translateY(18px)}}
+#app.enter>*{animation:mdRise .7s var(--ease) both}
+#app.enter>*:nth-child(2){animation-delay:.05s}#app.enter>*:nth-child(3){animation-delay:.1s}#app.enter>*:nth-child(4){animation-delay:.15s}
+#app.enter>*:nth-child(5){animation-delay:.2s}#app.enter>*:nth-child(6){animation-delay:.25s}#app.enter>*:nth-child(n+7){animation-delay:.3s}
+body[data-view=exam] #app.enter>*{animation:none}
+
+/* 제목: 크고 단단하게 */
+.ptitle{margin:6px 0 26px}
+.ptitle h1{font-size:34px;font-weight:900;letter-spacing:-.055em;line-height:1.1}
+.ptitle p{font-size:15px;margin-top:8px}
+.head h1{font-weight:800;letter-spacing:-.03em}
+h2,h3{letter-spacing:-.035em}
+.card h3{font-size:17px;font-weight:800}
+
+/* 카드 */
+.card,.tile,.qa{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.card{border-radius:var(--r);padding:22px}
+.tile,.qa{border-radius:20px}
+.qa,button.tile,a.card,button.card{transition:transform .5s var(--ease),box-shadow .5s var(--ease),border-color .3s}
+@media (hover:hover){
+  .qa:hover,button.tile:hover,a.card:hover,button.card:hover{transform:translateY(-4px);box-shadow:var(--sh2);border-color:color-mix(in srgb,var(--ink) 18%,var(--line))}
+  .qa:hover .ic{background:var(--accbtn);color:#fff;transform:rotate(-6deg) scale(1.06)}
+}
+.qa .ic{background:var(--soft);color:var(--ink);border-radius:14px;transition:background .3s,color .3s,transform .5s var(--ease)}
+.qa b{font-weight:800;letter-spacing:-.03em}
+
+/* 큰 숫자는 세리프로 */
+.tile b,.dday strong,.scorebig strong,.ln-stats .card strong,.st-big,.ai2-score,.lf-stamp>b,.breakv strong{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+.tile b{font-size:38px;line-height:1.05;margin-top:4px}
+.tile small{font-family:var(--font)}
+.tile span{letter-spacing:0}
+
+/* 버튼 */
+.btn{border-radius:999px;font-weight:700;letter-spacing:-.02em;transition:transform .4s var(--ease),background .2s,box-shadow .3s,filter .2s}
+.btn.big{border-radius:999px;min-height:58px;font-size:17px}
+.btn.pri{background:var(--accbtn);box-shadow:0 14px 30px -14px rgba(215,38,61,.85)}
+.btn.ai{background:var(--ink);color:var(--bg)}
+@media (hover:hover){.btn.pri:not(:disabled):hover{background:#c41f35;transform:translateY(-1px)}.btn:not(.pri):not(:disabled):hover{filter:brightness(.97)}}
+.iconbtn{border-radius:999px}
+.link{color:var(--acctx)}
+
+/* 탭 고르기·칩 */
+.seg{background:var(--soft);border-radius:999px;padding:5px}
+.seg button{border-radius:999px;transition:background .3s var(--ease),color .3s}
+.seg button.on{background:var(--ink);color:var(--bg);box-shadow:0 8px 18px -10px rgba(11,13,18,.6)}
+.chipb{border-radius:999px}
+.chipb.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (prefers-color-scheme:dark){.chipb.on{background:var(--ink);border-color:var(--ink);color:#0b0d12}}
+
+/* 입력칸 */
+input,select,textarea{border-radius:14px;background:var(--card);border-color:var(--line)}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--ink) 10%,transparent)}
+:focus-visible{outline-color:var(--accbtn)}
+
+/* 아래 탭(휴대폰) */
+#tabs{background:color-mix(in srgb,var(--bg) 82%,transparent);border-top-color:var(--line)}
+#tabs a{color:var(--ink3);position:relative}
+#tabs a.on{color:var(--ink)}
+#tabs a.on::before{content:"";position:absolute;top:0;left:50%;width:18px;height:3px;margin-left:-9px;border-radius:0 0 3px 3px;background:var(--accbtn)}
+
+/* 왼쪽 사이드바(노트북): 잉크색 */
+@media (min-width:1000px){
+  #tabs{background:#0b0d12;border-right:0;padding:28px 14px}
+  #tabs .brand{color:#fff;font-weight:900;letter-spacing:-.04em;padding-bottom:30px}
+  #tabs a{color:#8f97aa;border-radius:14px;transition:background .25s,color .25s}
+  #tabs a:hover{background:rgba(255,255,255,.06);color:#fff}
+  #tabs a.on{background:rgba(255,255,255,.09);color:#fff}
+  #tabs a.on::before{top:50%;left:0;width:3px;height:18px;margin:-9px 0 0;border-radius:0 3px 3px 0}
+  #tabs a.on .ic{color:var(--acc2)}
+  .ptitle h1{font-size:46px}
+}
+@media (min-width:1000px) and (prefers-color-scheme:dark){#tabs{background:#07080c;border-right:1px solid var(--line)}}
+
+/* 홈: D-day 카드 (잉크 + 빛) */
+.dday{background:#0b0d12;border-radius:var(--r3);padding:26px 26px 24px;isolation:isolate;box-shadow:var(--sh2)}
+.dday::after{right:-60px;top:-80px;width:280px;height:280px;background:radial-gradient(circle,rgba(255,74,94,.42),transparent 65%);transition:transform 1.2s var(--ease)}
+.dday::before{content:"";position:absolute;inset:0;z-index:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:28px 28px;-webkit-mask-image:linear-gradient(110deg,transparent 30%,#000);mask-image:linear-gradient(110deg,transparent 30%,#000)}
+.dday strong{font-size:76px;line-height:.95;margin:6px 0 4px}
+.dday .lab{color:#9aa3b5}
+@media (hover:hover){.dday:hover::after{transform:translate(-30px,30px) scale(1.15)}}
+@media (prefers-color-scheme:dark){.dday{background:#14171f;border:1px solid var(--line)}}
+
+/* 홈: 실전 시작 카드 (빨강 + 3D 답안지 조각) */
+.hero{background:var(--accbtn);border-radius:var(--r3);overflow:hidden;isolation:isolate;padding:26px 150px 26px 26px;box-shadow:0 24px 44px -22px rgba(215,38,61,.9);transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
+.hero::before{content:"";position:absolute;z-index:-1;right:-26px;top:50%;width:170px;height:210px;margin-top:-105px;border-radius:14px;background:#fffaf7;
+  background-image:radial-gradient(circle at 55px 13px,#0b0d12 5px,transparent 5.8px),radial-gradient(circle at 11px 39px,#0b0d12 5px,transparent 5.8px),radial-gradient(circle at 77px 65px,#0b0d12 5px,transparent 5.8px),radial-gradient(circle at 33px 91px,#0b0d12 5px,transparent 5.8px),radial-gradient(circle at 11px 13px,transparent 4.6px,rgba(215,38,61,.6) 5.1px,transparent 6.1px);
+  background-size:110px 104px,110px 104px,110px 104px,110px 104px,22px 26px;background-position:9px 8px;
+  transform:perspective(700px) rotateY(-28deg) rotateX(14deg) rotateZ(8deg);box-shadow:-20px 30px 40px -20px rgba(0,0,0,.45);transition:transform .8s var(--ease)}
+.hero::after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,var(--accbtn) 45%,transparent 75%)}
+.hero b{font-size:26px;font-weight:900;letter-spacing:-.045em}
+.hero .tag{background:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+.hero .go{right:auto;left:26px;top:auto;bottom:22px;transform:none;display:none}
+@media (max-width:640px){.hero{padding-right:110px}.hero::before{width:130px;height:170px;margin-top:-85px;right:-44px}}
+@media (hover:hover){.hero:hover{transform:translateY(-3px)}.hero:hover::before{transform:perspective(700px) rotateY(-14deg) rotateX(6deg) rotateZ(4deg) translateX(-10px)}}
+
+/* 홈: 이번 주 막대 */
+.barc i{background:var(--ink);border-radius:8px 8px 3px 3px;opacity:.85}
+.barc:last-child i{background:var(--accbtn);opacity:1}
+.meter{height:6px}.meter i{background:var(--ink)}
+@media (prefers-color-scheme:dark){.meter i{background:var(--ink)}}
+
+/* 시험: 위쪽 시계 */
+.examtop{background:#0b0d12}
+.clock strong{font-family:var(--serif);font-weight:400;font-size:38px;letter-spacing:0}
+.clock strong.hot{color:var(--acc2)}
+.prog i{background:var(--acc2)}
+@media (min-width:1000px){
+  body[data-view=exam] .examtop{border-radius:26px;box-shadow:var(--sh2)}
+  body[data-view=exam] .clock strong{font-size:80px;line-height:.95}
+  body.haspaper[data-view=exam] .examtop .clock strong{font-size:56px}
+}
+.scorebig strong{font-size:96px;line-height:.9}
+
+/* 대화 상자 */
+.dlgbox{border-radius:26px!important;box-shadow:0 40px 80px -30px rgba(11,13,18,.55)!important}
+
+@media (prefers-reduced-motion:reduce){#app.enter>*{animation:none}.hero::before,.dday::after{transition:none}}

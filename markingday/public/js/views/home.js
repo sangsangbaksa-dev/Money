@@ -60,7 +60,7 @@ export function home() {
     <button class="qa" data-go="account">${icon('user')}<b>계정·설정</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
   </section>
   ${plusBar()}
-  <p class="foot"><a href="#welcome" data-go="welcome">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
+  <p class="foot"><a href="intro.html">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>모의고사·내신 일정을 넣어 두세요</b></div>';

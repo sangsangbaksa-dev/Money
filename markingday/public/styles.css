@@ -61,7 +61,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .btn:not(:disabled):active{transform:scale(.97)}
 .btn.pri{background:var(--accbtn);color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--acc) 70%,transparent)}
 .btn.big{width:100%;min-height:54px;font-size:16px;border-radius:14px}
-.btn.ai{background:linear-gradient(135deg,#6d5dfc,#9a4fe6);color:#fff;min-height:40px;padding:0 13px;font-size:14px}
+.btn.ai{background:var(--navy);color:#fff;min-height:40px;padding:0 13px;font-size:14px}
 .btn.ai .ic{width:18px;height:18px}
 .btn.ghostw{background:rgba(255,255,255,.12);color:#fff}
 .btn.darkbtn{background:rgba(255,255,255,.1);color:#fff;min-height:40px}
@@ -254,7 +254,7 @@ article.note.solved{opacity:.5}
 article.note label{font-size:13px;font-weight:600;color:var(--ink2);display:grid;gap:6px}
 .airow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .airow .file{min-height:38px;font-size:14px}
-.aiout{background:linear-gradient(135deg,color-mix(in srgb,#6d5dfc 10%,var(--card)),color-mix(in srgb,#b45cf0 8%,var(--card)));border:1px solid color-mix(in srgb,#6d5dfc 25%,transparent);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.65;margin:0}
+.aiout{background:linear-gradient(135deg,color-mix(in srgb,var(--navy) 8%,var(--card)),color-mix(in srgb,var(--acc) 6%,var(--card)));border:1px solid color-mix(in srgb,#6d5dfc 25%,transparent);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.65;margin:0}
 .aiout[hidden]{display:none}
 .file{cursor:pointer}
 
