@@ -25,6 +25,8 @@
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- 처음 온 사람은 소개 페이지부터 (설치한 앱·기록 있는 사람은 바로 앱) -->
+<script>try{if(!location.hash&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('md.seenWelcome')&&!localStorage.getItem('md.records'))location.replace('intro.html')}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="css/exam.css">
 <link rel="stylesheet" href="css/stats.css">
