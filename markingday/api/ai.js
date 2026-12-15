@@ -318,6 +318,19 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     const show = days == null ? 7 : Math.max(1, Math.min(7, days));
     return { parts: [{ text: `과목별 최근 점수와 흐름: ${j(p.subjects)}\n10문항 구간별 오답률: ${j(p.bins)}\n다음 시험까지: ${days == null ? '날짜 없음(7일 계획으로)' : `${days}일`}${p.exam ? ` (${clip(p.exam, 30)})` : ''}\n\n1) 가장 약한 과목·구간을 약한 순서로 3개까지 순위를 매기고 근거를 한 줄씩 써 주세요.\n2) 다음 시험까지 날짜별 계획을 최대 ${show}일치만 써 주세요(1일차, 2일차…). 날마다 약한 곳 먼저, 시험 전날은 가볍게 정리. 400자 안팎.` }], max: 1000 };
   }
+  if (kind === 'coach') {
+    const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
+    const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
+    const sum = {
+      subject: clip(p.subject, 20), score: n(p.score, 1000), max: n(p.max, 1000) || 100, grade: n(p.grade, 9) || null, usedSec: n(p.used, 36000), limitSec: n(p.limit, 36000), medianSecPerQ: n(p.median, 3600),
+      wrong: arr(p.wrong, 40).map(q => n(q, 200)).filter(Boolean),
+      timeTraps: arr(p.trap, 5).map(x => ({ q: n(x?.q, 200), sec: n(x?.sec, 3600) })).filter(x => x.q),
+      slow: arr(p.slow, 5).map(x => ({ q: n(x?.q, 200), sec: n(x?.sec, 3600), correct: !!x?.ok })).filter(x => x.q),
+      pace: arr(p.pace, 12).map(x => ({ from: n(x?.s, 200), to: n(x?.e, 200), sec: x?.sec == null ? null : n(x.sec, 36000) })),
+      mistakeTypes: arr(p.tags, 20).map(t => clip(t, 12)),
+    };
+    return { parts: [{ text: `방금 본 시험 요약이에요 (개인 정보 없음).\n${JSON.stringify(sum)}\n\n이 숫자만 근거로 다음 세 가지를 써 주세요. 1) 이번 시험 한 줄 진단 2) 다음 시험 시간 전략 3가지(몇 분, 몇 번 문항처럼 구체적으로) 3) 복습 우선순위 3개. 쉬운 해요체 한국어로, 마크다운 기호 없이 번호만 쓰고, 400자 안팎으로 짧게. 없는 사실은 지어내지 마세요.` }], max: 700 };
+  }
   return null;
 }
 

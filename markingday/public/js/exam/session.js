@@ -104,7 +104,7 @@ export function exam() {
   app.innerHTML = `
   <div class="examtop">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${analog ? anaClock() : ''}<span id="phase">남은 시간</span><strong id="remain">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="clock${analog ? ' analog' : ''}">${anaClock()}<span id="phase">남은 시간</span><strong id="remain">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록해요 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
   </div>
@@ -185,7 +185,7 @@ export function exam() {
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
     syncNoise();
-    if (analog) { setHands(daySec(el)); $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`; }
+    setHands(daySec(el)); if (analog) $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`;
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
       for (const x of script) { const o = offsetOf(x, total); if (o < 0 && !sess.bc[x.id] && el >= o) { sess.bc[x.id] = 1; if (el - o < 5) say(x); } }

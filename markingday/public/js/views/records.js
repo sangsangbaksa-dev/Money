@@ -110,6 +110,8 @@ export function bindBackup() {
         score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
         wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
         ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120), ...(num(r.memoAt) > 0 ? { memoAt: num(r.memoAt) } : {}) } : {}),
+        ...(isObj(r.qt) ? (qt => Object.keys(qt).length ? { qt } : {})(Object.fromEntries(Object.entries(r.qt).filter(([k, v]) => /^\d+$/.test(k) && +k >= 1 && +k <= 200 && Number.isFinite(+v)).slice(0, 200).map(([k, v]) => [k, Math.min(36000, Math.max(0, Math.round(+v)))]))) : {}),
+        ...(typeof r.coach === 'string' && r.coach.trim() ? { coach: S(r.coach, 2000) } : {}),
         pace: Array.isArray(r.pace) ? r.pace.filter(isObj).slice(0, 20).map(p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null }));
       store.set('records', recs().concat(inRecs));
       if (isObj(d.notes)) {
