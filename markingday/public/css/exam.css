@@ -57,7 +57,7 @@
 @media print{.fl,.hint{display:none}}
 
 /* 시험장 시계 (아날로그) · 검토 시간 코치 · 랩 */
-.clock.analog strong,.clock.analog #phase{display:none}
+.clock.analog strong,.clock.analog #phase,.clock:not(.analog) .ana{display:none}
 .ana{display:block;width:76px;height:76px;margin:0 auto 2px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
 .ana circle{fill:#fbfaf6;stroke:#1b2540;stroke-width:1.5}
 .ana line{stroke:#1b2540;stroke-linecap:round}
@@ -296,22 +296,56 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 body.locked .expaper .pvlock{display:grid}
 body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .pvtoggle{display:none}
-@media (max-width:999px){
-  body.haspaper .pvtoggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:var(--soft);border-radius:14px;position:sticky;top:var(--extop,84px);z-index:4}
-  .pvtoggle button{min-height:40px;border-radius:10px;font-weight:700;color:var(--ink2);background:transparent;border:0}
-  .pvtoggle button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
-  body.haspaper #app[data-pane=paper]>*:not(.examtop):not(.expaper):not(.pvtoggle):not(.banner):not(.lockmsg):not(.dlg){display:none}
-  body.haspaper #app[data-pane=ans] .expaper{display:none}
-  body.haspaper .pvbar{top:calc(var(--extop,84px) + 48px)}
+/* 기기별 시험 화면: 폰은 큰 시계만, 패드·노트북은 시험지(왼쪽)와 답안지(오른쪽)를 같이 */
+@media (max-width:719px){
+  body[data-view=exam] #app>*:not(.examtop):not(.lockmsg):not(.omrlock){display:none!important}
+  body[data-view=exam] .lockmsg[hidden],body[data-view=exam] .omrlock[hidden]{display:none!important}
+  body[data-view=exam] .examtop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:calc(100dvh - 150px);margin-bottom:12px;border-radius:0 0 22px 22px;text-align:center}
+  body[data-view=exam] .et-sub,body[data-view=exam] .prog,body[data-view=exam] #now,body[data-view=exam] #pace,body[data-view=exam] .examctl>:not(#stop){display:none!important}
+  body[data-view=exam] .clock{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}
+  body[data-view=exam] .clock .ana{display:block;box-sizing:content-box;width:min(70vw,320px);height:min(70vw,320px);padding:min(18vw,80px) 0;margin:0;filter:none;background:linear-gradient(90deg,#2a3452,#3a4668 50%,#2a3452) center/40% 100% no-repeat;-webkit-mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent);mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent)}
+  body[data-view=exam] .ana text:not(:nth-of-type(3n)){display:none}
+  body[data-view=exam] .ana line:nth-of-type(15n+1){stroke-width:2.6}
+  body[data-view=exam] .clock strong,body[data-view=exam] .clock #phase{display:block}
+  body[data-view=exam] .clock strong{order:1;font-size:min(11vw,48px);line-height:1.1;margin-top:4px}
+  body[data-view=exam] .clock #phase{order:2;margin-top:4px;font-size:13px}
+  body[data-view=exam] .examctl{padding:0;background:none;box-shadow:none}
+  body[data-view=exam] #stop{min-height:36px;padding:0 18px;font-size:13px}
+}
+@media (min-width:720px){
+  body.haspaper[data-view=exam] .pvtoggle,body.haspaper[data-view=exam] .strip{display:none!important}
+  body.haspaper[data-view=exam] #app{max-width:none;height:100dvh;box-sizing:border-box;padding-bottom:12px;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,38vw,440px);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;column-gap:16px;row-gap:0;align-items:stretch}
+  body.haspaper[data-view=exam] .examtop{grid-column:1/-1;grid-row:1}
+  body.haspaper[data-view=exam] #app>:not(.examtop){grid-column:2;grid-row:auto}
+  body.haspaper[data-view=exam] #app>.lockmsg{grid-row:2}
+  body.haspaper[data-view=exam] #app>.banner{grid-row:3}
+  body.haspaper[data-view=exam] #app>.note{grid-row:4}
+  body.haspaper[data-view=exam] #app>.omrlock{grid-row:5}
+  body.haspaper[data-view=exam] #app>#omr{grid-row:6;min-height:0;overflow:auto;overscroll-behavior:contain}
+  body.haspaper[data-view=exam] #app>.submitrow{grid-row:7;margin-top:10px}
+  body.haspaper[data-view=exam] #app>.expaper{grid-column:1;grid-row:2/8;margin:0;min-height:0;display:flex;flex-direction:column}
+  body.haspaper[data-view=exam] .expaper .paperv{flex:1;min-height:0;height:auto;overflow:auto}
+  /* 답란이 먼저, 신상 칸은 아래. 좁은 칸에서도 가로 스크롤 없이 */
+  body.haspaper[data-view=exam] #omr .omr.sheet{--u:2.7px;width:100%;aspect-ratio:auto!important;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:10px;box-sizing:border-box}
+  body.haspaper[data-view=exam] #omr .sx{position:static;width:100%;order:2}
+  body.haspaper[data-view=exam] #omr .sx.col{order:0;height:auto;grid-auto-rows:calc(15.5 * var(--u))}
+  body.haspaper[data-view=exam] #omr .sx.sq{order:0;width:calc(var(--w) * var(--u))}
+  body.haspaper[data-view=exam] #omr .sx.sh1,body.haspaper[data-view=exam] #omr .sx.snote.top{order:-1}
+  body.haspaper[data-view=exam] #omr .sx.tmg,body.haspaper[data-view=exam] #omr .sx.tms,body.haspaper[data-view=exam] #omr .sx.tmb{display:none}
 }
 @media (min-width:1000px){
-  body.haspaper[data-view=exam] #app{max-width:1680px;grid-template-columns:220px minmax(0,1.45fr) minmax(340px,1fr)}
-  body.haspaper[data-view=exam] #app>*:not(.examtop){grid-column:3}
-  body.haspaper[data-view=exam] #app>.expaper{grid-column:2;grid-row:1/span 12;position:sticky;top:24px;margin:0}
-  body.haspaper[data-view=exam] .expaper .paperv{height:calc(100vh - 48px);overflow:auto}
+  body[data-view=exam]:not(.haspaper) #omr .omr.sheet{width:100%}
+  body.haspaper[data-view=exam] #app{max-width:1680px;grid-template-columns:220px minmax(0,1fr) clamp(340px,30vw,420px);padding-top:24px;height:100dvh}
+  body.haspaper[data-view=exam] .examtop{grid-column:1;grid-row:1/-1;align-self:start}
+  body.haspaper[data-view=exam] #app>:not(.examtop){grid-column:3}
+  body.haspaper[data-view=exam] #app>.expaper{grid-column:2}
   body.haspaper[data-view=exam] .examtop .clock strong{font-size:44px}
   body.haspaper[data-view=exam] .examctl{flex-wrap:wrap;justify-content:center}
 }
+/* 성명 칸 동그라미: 칠하면 문항 버블과 같은 모양 */
+.sheet .ngj i{cursor:pointer;touch-action:manipulation}
+.sheet .ngj i.on{background:var(--mark);border-color:var(--mark);color:var(--mark)}
+.sheet .ngj i:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 /* 내가 만든 OMR: 시험지 도구 */
 .cerow{flex-wrap:wrap}
 .cetools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:2px}
@@ -470,3 +504,12 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 @keyframes mkout{to{opacity:0;transform:translate(-50%,6px)}}
 @media (min-width:1000px){.mkthink{bottom:28px}}
 @media (prefers-reduced-motion:reduce){.mkhero img,.mkthink img,.mkthink .dots i{animation:none}}
+
+/* 결과: 문항별 시간 띠 */
+.qtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(28px,1fr));gap:3px;margin:6px 0}
+.qtcell{display:flex;align-items:center;justify-content:center;height:28px;border-radius:6px;font-size:11px;font-weight:700;color:var(--ink);border:2px solid transparent;background:color-mix(in srgb,var(--acc) calc(var(--a,0) * 75%),var(--card))}
+.qtcell.miss{border-color:var(--bad)}
+.qttrap p small{font-size:12px;font-weight:600}
+.card.coach{text-align:left;margin:12px 0}
+.card.coach .btn{margin-top:6px}
+.card.coach .aiout{margin-top:8px}
