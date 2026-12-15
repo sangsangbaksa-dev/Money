@@ -50,7 +50,7 @@ export function home() {
       : `<p class="muted">과목별 목표를 정하면 최근 점수와 나란히 보여 드려요.</p>`}
     </div>
   </section>
-  <section class="quick">
+  <section class="quick homequick">
     <button class="qa" data-mode="naesin">${icon('exam')}<b>내신 시험 연습</b><span>문항 수·시간을 학교에 맞게</span></button>
     <button class="qa" data-go="omrscan">${icon('spark')}<b>시험지로 OMR 만들기 (마킹쌤)</b><span>시험지·정답을 올리면 OMR과 자동 채점</span></button>
     <button class="qa" data-go="tools">${icon('grid')}<b>도구 모음</b><span>공부·실전·마음·마킹쌤 도구 ${toolCount() || 24}가지</span></button>
