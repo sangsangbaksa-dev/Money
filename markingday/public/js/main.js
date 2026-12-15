@@ -5,7 +5,7 @@ import { store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
-import { goalsData, isDay, isObj, num, recs, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
+import { goalsData, isDay, isObj, num, recs, setTodayTodos, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
 import { aiBtn, askAI, isPlus, MK, uid } from './services/ai.js';
 import { gradeOf } from './widgets/stats.js';
 import { migrateOld } from './domain/migrate.js';
@@ -24,6 +24,7 @@ import * as F_exam from './views/feat/exam.js';
 import * as F_life from './views/feat/life.js';
 import * as F_study from './views/feat/study.js';
 import * as F_learn from './views/feat/learn.js';
+import * as F_study2 from './views/feat/study2.js';
 import { exams, home } from './views/home.js';
 import { noise } from './views/noise.js';
 import { notes } from './views/notes.js';
@@ -45,13 +46,13 @@ addEventListener('load', () => applyTheme(), { once: true });
 // 기능 모듈(views/feat/*.js)은 아무것도 import하지 않고 register(api) 하나만 내보내요. 필요한 건 전부 이 api로 받아요.
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
-  recs, wrongItems, studyLog, studyToday, goalsData, todayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  recs, wrongItems, studyLog, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, gradeOf, MK, uid,
   addView(name, fn, tab = 'home') { if (hasView(name)) throw new Error('view exists: ' + name); registerViews({ [name]: fn }); tabOf[name] = tab; },
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
-[F_study, F_learn, F_exam, F_life, F_ai].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
+[F_study, F_learn, F_study2, F_exam, F_life, F_ai].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
 if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();

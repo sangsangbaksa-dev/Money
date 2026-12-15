@@ -1,0 +1,24 @@
+/* 백지 복습 · 문제집 풀이 기록 · 하루 돌아보기 (views/feat/study2.js) — 색은 모두 테마 변수 */
+.s2-paper{width:100%;min-height:260px;line-height:1.7;resize:vertical;margin:4px 0 12px}
+.s2-mine{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--soft);line-height:1.7;max-height:280px;overflow:auto;margin:4px 0 14px;overflow-wrap:anywhere}
+.ln-form label>span b{color:var(--acctx);font-variant-numeric:tabular-nums}
+.ln-form input[type=range]{width:100%;accent-color:var(--acc)}
+.s2-sets{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.s2-sets>li{padding:14px;border:1px solid var(--line);border-radius:var(--r2)}
+.s2-sh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px}
+.s2-sh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s2-sh em{font-style:normal;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.s2-bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin:12px 0 4px}
+.s2-bars span{flex:1;max-width:40px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.s2-bars i{display:block;width:100%;background:color-mix(in srgb,var(--acc) 70%,transparent);border-radius:3px 3px 0 0}
+.s2-bars small{font-size:10px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.s2-warn{font-size:13px;color:var(--ink2);margin:8px 0 0}
+.s2-log{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:10px}
+.s2-log input{min-width:0}
+.s2-carry{margin:0 0 12px;padding-left:20px;line-height:1.8}
+.s2-past details{border-top:1px solid var(--line);padding:10px 0}
+.s2-past details:first-child{border-top:0;padding-top:2px}
+.s2-past summary{cursor:pointer;font-weight:600}
+.s2-past p{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--ink2)}
+.s2-past p b{color:var(--ink);margin-right:6px;font-size:13px}
+@media (min-width:640px){.quick.fcentry{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
