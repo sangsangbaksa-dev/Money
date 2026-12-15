@@ -79,6 +79,7 @@ export function register(api) {
   }
   function paceView() {
     const plans = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
+    if (api.fixIds(plans)) store.set(PACE_KEY, { plans });
     if (!paceDraft) paceDraft = newPlan();
     const d = paceDraft, P = presets();
     app.innerHTML = head('시간 배분 플래너', 'tools') + `

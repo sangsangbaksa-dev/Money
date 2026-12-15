@@ -8,7 +8,7 @@
 // 오디오를 못 쓰는 브라우저면 모든 함수가 조용히 넘어가요 (시험은 그대로 진행).
 // 녹음을 못 받으면(첫 실행이 오프라인 등) 공조음·초침만 짧은 합성음으로 대신하고 나머지는 조용히 넘어가요.
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
-let timers = new Set(), levels = {}, running = false;
+let timers = new Set(), levels = {}, running = false, paused = false;
 const live = new Set();   // 이미 예약된 한 번짜리 소리(발소리 여러 걸음 등). 끌 때 같이 멈춰요
 let bufs = {}, beds = [], tickTimer = null;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
@@ -222,7 +222,7 @@ function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
     if (!running) return;
-    if (levels[name] > 0) { try { SOUNDS[name](lvl(levels[name])); } catch {} }
+    if (levels[name] > 0 && !paused) { try { SOUNDS[name](lvl(levels[name])); } catch {} }
     schedule(name);
   }, rnd(a, b) * 1000 * freq);
 }
@@ -230,7 +230,7 @@ function writer() {
   const seat = pick(seats);
   const loop = () => {
     if (!running) return;
-    if (levels.pencil > 0) { try { pencil(lvl(levels.pencil) * rnd(.6, 1), seat); } catch {} }
+    if (levels.pencil > 0 && !paused) { try { pencil(lvl(levels.pencil) * rnd(.6, 1), seat); } catch {} }
     later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));   // 필기 간격 6~16초 × 빈도
   };
   later(loop, rnd(0, 4000));
@@ -240,10 +240,10 @@ export function startNoise(lv) {
   stopNoise(); if (!ac()) return;
   const me = levels = {};
   for (const k of NAMES) if (lv && k in lv) levels[k] = lvl(lv[k]);
-  running = true;
+  running = true; paused = hideNow();
   Object.keys(RATE).forEach(schedule);
   for (let i = 0; i < (freq <= .5 ? 3 : freq <= 1 ? 2 : 1); i++) writer();   // 동시에 쓰는 사람: 빈도가 높을수록 많게(1~3명)
-  load().then(() => { if (running && levels === me) { try { startBeds(); } catch {} } }).catch(() => {});
+  load().then(() => { if (running && levels === me && !paused) { try { startBeds(); } catch {} } }).catch(() => {});
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;
@@ -257,6 +257,16 @@ export function stopNoise() {
   try { stopBeds(); } catch {}
   live.forEach(src => { try { src.stop(); } catch {} }); live.clear();
 }
+// 화면이 숨겨지면(다른 앱·탭, 화면 끔) 소리를 멈췄다가 돌아오면 다시 켜요. 진행 중인 시험만 예외(시험장 소리는 계속)
+const hideNow = () => { try { return document.visibilityState === 'hidden' && document.body?.dataset.view !== 'exam'; } catch { return false; } };
+try {
+  document.addEventListener('visibilitychange', () => {
+    const p = hideNow(); if (p === paused) return;
+    paused = p;
+    if (p) { try { stopBeds(); } catch {} live.forEach(src => { try { src.stop(); } catch {} }); live.clear(); }
+    else if (running && ctx) { ac(); try { startBeds(); } catch {} }
+  });
+} catch {}
 // 들어보기: 가까운 자리에서 한 번
 const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };
 export function previewSound(name) {

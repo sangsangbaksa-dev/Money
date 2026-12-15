@@ -35,3 +35,9 @@
 /* 소개 화면 요금 카드: 가격 숫자는 테마처럼 세리프, 고른 카드는 잉크 선 */
 .lp-p{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.1;letter-spacing:-.02em}
 .lp-plans .card.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* 결과 화면 플러스 안내: 틀린 문항 아래 작은 카드. 왼쪽 빨간 선 하나, 납작하게 */
+.rplus{display:grid;gap:6px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r2);background:var(--card);text-align:left}
+.rplus b{font-size:14.5px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.rplus p{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink2)}
+.rplusact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
