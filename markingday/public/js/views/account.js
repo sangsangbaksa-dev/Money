@@ -28,8 +28,8 @@ export function account() {
   }
   const cur = themeOf();
   const theme = `<div class="card"><h3>화면 테마</h3><p class="muted">시스템을 고르면 휴대폰·컴퓨터 설정을 따라가요. OMR 답안지는 어느 테마에서나 실제 종이처럼 밝게 보여요.</p>
-    <div class="seg" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
-  app.innerHTML = head('계정·동기화') + body + theme + `<p class="foot"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+    <div class="seg" style="margin-bottom:0" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
+  app.innerHTML = head('계정·설정') + body + theme + `<p class="foot"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
   $$('.seg [data-theme]').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); $$('.seg [data-theme]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); });
   const f = $('#auth');
   if (f) {

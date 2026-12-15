@@ -823,3 +823,7 @@ body[data-view=welcome] #tabs{display:none}
 .quick.tools{display:grid;gap:10px}
 @media (min-width:640px){.quick.tools{grid-template-columns:repeat(2,1fr)}}
 @media (min-width:1000px){.quick.tools{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-color-scheme:dark){.seg button.on{background:var(--line);box-shadow:none}}
+.toolsearch{margin:0 0 18px}
+.toolnone{text-align:center;padding:24px 0}
+.qa[hidden],.toolsec[hidden],.toolnone[hidden]{display:none}
