@@ -21,11 +21,11 @@ export function coachCard(rec) {
 
 export function coachPayload(rec) {
   const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
-  const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]) : [], wq = new Set(rec.wrong.map(w => +w.q));
+  const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]) : [], wq = new Set((rec.wrong || []).map(w => +w.q));
   const med = qt.length ? qt.map(x => x[1]).sort((a, b) => a - b)[qt.length >> 1] : 0;
   const trap = qt.filter(([q]) => wq.has(q)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([q, s]) => ({ q, sec: Math.round(s) }));
   return { subject: rec.subject, score: rec.score, max: rec.max, grade: rec.grade || null, used: Math.round(rec.used), limit: Math.round(limit), median: Math.round(med),
-    wrong: rec.wrong.slice(0, 40).map(w => +w.q), trap, slow: (rec.slow || []).slice(0, 5).map(x => ({ q: +x.q, sec: Math.round(num(x.sec)), ok: !!x.ok })),
+    wrong: (rec.wrong || []).slice(0, 40).map(w => +w.q), trap, slow: (rec.slow || []).slice(0, 5).map(x => ({ q: +x.q, sec: Math.round(num(x.sec)), ok: !!x.ok })),
     pace: (rec.pace || []).slice(0, 12).map(p => ({ s: p.s, e: p.e, sec: p.sec == null ? null : Math.round(p.sec) })),
     tags: Object.values(isObj(rec.why) ? rec.why : {}).slice(0, 20).map(String) };
 }
