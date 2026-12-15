@@ -42,7 +42,8 @@ export async function askAI(kind, payload, btn) {
   if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }
   let ok = false;
   try {
-    const r = await fetch('api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, payload, uid: uid() }) });
+    const tk = await acct.accessToken(), headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
+    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }) });
     const j = await r.json().catch(() => null);
     if (!j) throw new Error('off');
     if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답하지 못했어요'), { http: 1 });

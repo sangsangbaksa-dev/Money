@@ -1,12 +1,23 @@
 // 마킹데이 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
-// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300)
+// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), SUPABASE_URL·SUPABASE_ANON_KEY(구독 확인)
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK = 'gemini-3.1-flash-lite';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 300;
+const PLUS_PER_USER = +process.env.AI_PLUS_PER_USER || 40;
+// 결제를 켠 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰으로 구독을 직접 확인해요. 앱이 보낸 '플러스' 말은 믿지 않아요
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY || '';
+async function proOf(req) {
+  const m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
+  if (!SB_URL || !SB_KEY || !m) return false;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/is_pro`, { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${m[1]}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 
 // 서버가 켜져 있는 동안만 세는 간단한 카운터예요. 무료 한도를 지키는 1차 방어선이고,
 // 진짜 상한은 Google AI Studio 쪽 무료 한도가 막아 줍니다.
@@ -15,11 +26,11 @@ const box = { day: '', all: 0, by: new Map() };
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
 const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
-function allow(id) {
+function allow(id, cap = PER_USER) {
   const d = new Date().toISOString().slice(0, 10);
   if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
   const n = box.by.get(id) || 0;
-  if (n >= PER_USER || box.all >= DAILY_CAP) return false;
+  if (n >= cap || box.all >= DAILY_CAP) return false;
   box.by.set(id, n + 1); box.all++;
   return true;
 }
@@ -358,7 +369,8 @@ export default async function handler(req, res) {
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  if (!allow(`${clip(uid, 20)}|${ip}`)) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요' });
+  const pro = await proOf(req);
+  if (!allow(`${clip(uid, 20)}|${ip}`, pro ? PLUS_PER_USER : PER_USER)) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요' });
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';

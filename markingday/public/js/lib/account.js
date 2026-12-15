@@ -38,6 +38,8 @@ async function loadProfile() {
 }
 
 export const currentUser = () => user;
+// 서버(api/ai)가 구독을 직접 확인할 때 쓰는 로그인 토큰. 로그인 안 했으면 null
+export async function accessToken() { if (!configured || !user) return null; try { const { data } = await (await client()).auth.getSession(); return data?.session?.access_token || null; } catch { return null; } }
 // 로컬 모드(설정 없음)는 전부 열어 둔다. 오프라인일 때는 마지막으로 확인한 상태를 쓴다.
 export function isPro() {
   if (!configured) return true;
