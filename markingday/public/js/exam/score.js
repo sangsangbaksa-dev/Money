@@ -1,7 +1,7 @@
 import { go } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
-import { ask, head } from '../core/ui.js';
+import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, circ, esc, fmt, rich, today } from '../core/util.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo } from '../domain/model.js';
 import { aiBtn, askAI } from '../services/ai.js';
@@ -9,6 +9,7 @@ import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
+import { shareCard } from '../lib/sharecard.js';
 
 // ───────── 채점 ─────────
 // ①~⑤는 1~5로 바꾸고, 둘 다 숫자일 때만 같은 답으로 봐요 (빈 정답 '?'는 늘 틀림)
@@ -168,9 +169,12 @@ export function resultView(rec) {
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
     <div class="airow center">${aiBtn('aireview', '마킹쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '마킹쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
-    <div class="row">${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
+    <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${rec.wrong.length ? `<button class="btn" data-go="notes">오답노트 보기</button>` : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
   $('#next').onclick = () => (more ? score() : (S.run = null, go('records')));
+  $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
+    const r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date });
+    b.disabled = false; if (r === 'saved') toast('결과 카드를 저장했어요'); else if (r === 'fail') toast('카드를 만들지 못했어요'); };
   { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));

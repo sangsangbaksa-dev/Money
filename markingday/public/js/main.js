@@ -21,7 +21,9 @@ import { goals } from './views/goals.js';
 import { drill } from './views/drill.js';
 import * as F_ai from './views/feat/ai.js';
 import * as F_exam from './views/feat/exam.js';
+import * as F_exam2 from './views/feat/exam2.js';
 import * as F_life from './views/feat/life.js';
+import * as F_life2 from './views/feat/life2.js';
 import * as F_study from './views/feat/study.js';
 import * as F_learn from './views/feat/learn.js';
 import * as F_study2 from './views/feat/study2.js';
@@ -65,7 +67,7 @@ const API = {
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
-[F_study, F_study3, F_learn, F_study2, F_exam, F_life, F_ai, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
+[F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
 if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();

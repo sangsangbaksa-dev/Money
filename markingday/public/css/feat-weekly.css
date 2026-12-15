@@ -1,22 +1,37 @@
-/* 주간 공부 리포트 (views/feat/weekly.js) — 색은 모두 테마 변수 */
-.wk-sum p{margin:0;line-height:1.7;color:var(--ink)}
+/* 주간 공부 리포트 (views/feat/weekly.js) — 색은 모두 테마 변수, 그라데이션·빛 번짐 없이 */
+.wk-sum p{margin:0;font-size:15.5px;line-height:1.7;color:var(--ink);letter-spacing:-.02em}
+
+/* 한 주 비교 표 */
 .wk-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .wk-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .wk-t th,.wk-t td{padding:10px 8px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
-.wk-t thead th{border-top:0;font-size:12px;font-weight:600;color:var(--ink3)}
+.wk-t th:first-child{padding-left:0}
+.wk-t thead th{border-top:0;padding-top:2px;font-size:12px;font-weight:700;color:var(--ink3)}
 .wk-t tbody th{font-weight:600;color:var(--ink2)}
+.wk-t tbody td{color:var(--ink)}
+.wk-up,.wk-down{font-weight:700}
 .wk-up{color:var(--ok)}
 .wk-down{color:var(--bad)}
 .wk-eq{color:var(--ink3)}
 .wk-note{font-size:12px;margin:8px 0 0}
-.wk-ph{filter:blur(5px);color:var(--ink3);user-select:none;-webkit-user-select:none;pointer-events:none}
+
+/* 잠긴 자리: 흐린 글자만으로는 깨진 화면처럼 보여서, 칸 바탕을 종이색으로 덮어 "닫힌 칸"으로 보이게 */
+.wk-ph{display:inline-block;filter:blur(4px);opacity:.75;color:var(--ink3);user-select:none;-webkit-user-select:none;pointer-events:none}
+.wk-t td:has(.wk-ph){background:var(--soft)}
+.wk-t td:has(.wk-ph)+td:has(.wk-ph){border-left:1px solid var(--line)}
+
+/* 다음 주에 할 일: 번호는 OMR 칸처럼 동그라미 안 세리프 숫자 */
 .wk-sg{list-style:none;margin:0;padding:0;counter-reset:wk}
 .wk-sg li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);counter-increment:wk}
 .wk-sg li:first-child{border-top:0;padding-top:4px}
 .wk-sg li>div{min-width:0}
-.wk-sg b{display:block}
-.wk-sg b::before{content:counter(wk) ". ";color:var(--acctx)}
-.wk-sg p{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--ink2);overflow-wrap:anywhere}
+.wk-sg b{display:flex;align-items:center;gap:8px;color:var(--ink);letter-spacing:-.02em}
+.wk-sg b::before{content:counter(wk);flex:none;display:inline-grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--acc);border-radius:50%;color:var(--acctx);font:400 15px/1 var(--serif)}
+.wk-sg p{margin:4px 0 0 30px;font-size:14px;line-height:1.6;color:var(--ink2);overflow-wrap:anywhere}
 .wk-sg .btn{flex:none}
+
+/* 잠긴 목록: 번호 동그라미도 회색, 설명은 흐리게. 흐린 요소엔 바탕을 깔지 않아요(번지면 빛처럼 보여서) */
 .wk-lock b{color:var(--ink3)}
+.wk-lock b::before{border-color:var(--line);color:var(--ink3)}
+.wk-lock p.wk-ph{display:block;margin-top:6px}
 .wk-why{margin:12px 0 10px;font-size:14px}
