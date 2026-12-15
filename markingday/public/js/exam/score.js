@@ -7,6 +7,7 @@ import { goalsData, isObj, num, recs, setGrade, setMemo } from '../domain/model.
 import { aiBtn, askAI } from '../services/ai.js';
 import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
+import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 
 // ───────── 채점 ─────────
@@ -163,6 +164,7 @@ export function resultView(rec) {
     <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유 바로 고르기 <small>기억날 때 한 번씩 눌러 두면 오답노트에 남아요</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div data-why="${esc(`${rec.id}:${w.q}`)}"></div></div>`).join('')}</details>` : '<p class="perfect">만점이에요</p>'}
     ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
+    ${coachCard(rec)}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 넣으면 등급을 알려 드려요'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 보여요'}</small></label>
     <div class="airow center">${aiBtn('aireview', '마킹쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '마킹쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
@@ -173,6 +175,7 @@ export function resultView(rec) {
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
+  bindCoach(rec);
   bindReflect($('#aireflect'), $('#rflout'), rec);
   $('#aireview').onclick = async e => {
     const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
