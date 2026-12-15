@@ -1,12 +1,16 @@
+import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { pageTitle, toast } from '../core/ui.js';
-import { $, app, today } from '../core/util.js';
+import { $, app, esc, today } from '../core/util.js';
+import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, plusState, trialDays } from '../services/ai.js';
 
 // ───────── AI 모아 보기 ─────────
 // ── 마킹데이 플러스 ──
 export function plus() {
   const st = plusState(), used = !!store.get('plusTrialUsed', false), wait = store.get('plusWait', '');
+  // 결제가 켜진 배포(config.js에 Supabase·결제 링크)면 진짜 결제, 아니면 체험·출시 알림만
+  const pay = acct.configured && acct.hasCheckout(), me = acct.currentUser(), buy = acct.checkoutUrl(), portal = acct.portalUrl();
   const row = (t, f, p) => `<tr><th>${t}</th><td>${f}</td><td>${p}</td></tr>`;
   app.innerHTML = pageTitle('마킹데이 플러스', '실전 연습은 무료 그대로, 분석과 마킹쌤을 더 많이') + `
   <section class="card plan">
@@ -21,16 +25,21 @@ export function plus() {
       ${row('광고', '홈·결과 화면 아래 1개', '없음')}
     </tbody></table>
     <div class="planact">
-      ${st === 'free' && !used ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
-      ${st === 'free' && used ? '<p class="muted">무료 체험을 이미 썼어요. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있어요.</p>' : ''}
-      ${st !== 'pro' ? `<button class="btn" id="pwait">${wait ? '출시 알림 신청됨' : '유료 출시 알림 받기'}</button>` : ''}
+      ${st !== 'pro' && pay && buy ? `<a class="btn pri" id="buy" href="${esc(buy)}" target="_blank" rel="noopener">플러스 시작 · ${esc(acct.priceLabel())}</a><button class="btn" id="paid">결제했어요</button>` : ''}
+      ${st !== 'pro' && pay && !buy && !me ? '<button class="btn pri" id="login">로그인하고 플러스 시작</button>' : ''}
+      ${st === 'pro' && portal ? `<a class="btn" href="${esc(portal)}" target="_blank" rel="noopener">구독 관리</a>` : ''}
+      ${st === 'free' && !used && !acct.configured ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
+      ${st === 'free' && used && !(pay && buy) ? '<p class="muted">무료 체험을 이미 썼어요. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있어요.</p>' : ''}
+      ${st !== 'pro' && !pay ? `<button class="btn" id="pwait">${wait ? '출시 알림 신청됨' : '유료 출시 알림 받기'}</button>` : ''}
     </div>
-    <p class="muted small">가격은 출시 때 이 화면에 먼저 알려 드려요. 체험이 끝나도 기록과 오답노트는 그대로 남아요.</p>
+    <p class="muted small">${pay ? '언제든 구독 관리에서 해지할 수 있어요. 해지해도 기록과 오답노트는 그대로 남아요.' : '가격은 출시 때 이 화면에 먼저 알려 드려요. 체험이 끝나도 기록과 오답노트는 그대로 남아요.'}</p>
   </section>
   <section class="card plan">
     <h3>학원·학교용</h3>
     <p class="muted">선생님이 시험 정답·배점을 코드로 나눠 주면 학생은 코드만 넣고 바로 채점해요. 반별 점수 분포를 볼 수 있어요. 도입 문의는 준비 중이에요.</p>
   </section>`;
   $('#trial')?.addEventListener('click', () => { store.set('plusTrial', Date.now() + 7 * 864e5); store.set('plusTrialUsed', true); toast('7일 무료 체험을 시작했어요'); plus(); });
+  $('#login')?.addEventListener('click', () => go('account'));
+  $('#paid')?.addEventListener('click', async () => { toast(await acct.refreshProfile() ? '플러스가 켜졌어요' : '아직 결제 확인 전이에요. 잠시 뒤 다시 눌러 주세요'); plus(); });
   $('#pwait')?.addEventListener('click', () => { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); plus(); });
 }

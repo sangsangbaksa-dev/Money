@@ -73,6 +73,8 @@ export function checkoutUrl() {
   return u.toString();
 }
 export const portalUrl = () => CONFIG.PORTAL_URL || null;
+export const priceLabel = () => CONFIG.PRICE_LABEL || '';
+export const hasCheckout = () => !!CONFIG.CHECKOUT_URL;
 
 // ── 동기화: 기록은 id 단위로 합치고, 설정류(오답 메모·목표·D-day)는 최신 것이 이긴다.
 // 서버 쪽은 Pro만 쓰고 읽을 수 있게 RLS로 막혀 있다.
