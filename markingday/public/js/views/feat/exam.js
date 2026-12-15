@@ -105,7 +105,7 @@ export function register(api) {
           <label>시험 시간(분)<input id="exp-total" type="number" inputmode="numeric" min="5" max="300" value="${num(d.total)}"></label>
           <label>문항 수<input id="exp-q" type="number" inputmode="numeric" min="1" max="200" value="${num(d.q)}"></label>
           <label>마킹·검토(분)<input id="exp-buf" type="number" inputmode="numeric" min="0" max="60" value="${num(d.buf)}"></label>
-          <label>시작 시각 <span class="ex-opt">선택</span><input id="exp-start" type="time" value="${esc(d.start || '')}"></label>
+          <label>시작 시각 (선택)<input id="exp-start" type="time" value="${esc(d.start || '')}"></label>
           <label>구간 수<input id="exp-parts" type="number" inputmode="numeric" min="1" max="10" value="${num(d.parts) || 4}"></label>
           <label class="ex-wide">나누는 방식<select id="exp-mode"><option value="even" ${d.mode === 'even' ? 'selected' : ''}>문항 수대로 고르게</option><option value="back" ${d.mode !== 'even' ? 'selected' : ''}>뒤로 갈수록 시간 더 (어려운 문항이 뒤에 있을 때)</option></select></label>
         </div>
@@ -221,8 +221,8 @@ export function register(api) {
           <label>원점수<input data-f="raw" type="number" inputmode="decimal" min="0" max="200" value="${esc(r.raw)}"></label>
           <label>평균<input data-f="avg" type="number" inputmode="decimal" min="0" max="200" value="${esc(r.avg)}"></label>
           <label>표준편차<input data-f="sd" type="number" inputmode="decimal" min="0" max="100" value="${esc(r.sd)}"></label>
-          <label>석차 <span class="ex-opt">선택</span><input data-f="rank" type="number" inputmode="numeric" min="1" value="${esc(r.rank)}"></label>
-          <label>수강자 수 <span class="ex-opt">선택</span><input data-f="n" type="number" inputmode="numeric" min="1" value="${esc(r.n)}"></label>
+          <label>석차 (선택)<input data-f="rank" type="number" inputmode="numeric" min="1" value="${esc(r.rank)}"></label>
+          <label>수강자 수 (선택)<input data-f="n" type="number" inputmode="numeric" min="1" value="${esc(r.n)}"></label>
         </div>
         <p class="ex-gres" data-res="${i}" aria-live="polite"></p></div>`;
     app.innerHTML = head('내신 성적 계산기', 'tools') + `

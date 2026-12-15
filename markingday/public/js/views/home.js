@@ -56,7 +56,7 @@ export function home() {
     <button class="qa" data-go="drill">${icon('pen')}<b>마킹 연습</b><span>시험지 답을 OMR로 빠르고 정확하게</span></button>
     <button class="qa" data-go="noise">${icon('sound')}<b>시험장 소리</b><span>공부할 때 배경으로</span></button>
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
-    <button class="qa" data-go="account">${icon('user')}<b>계정·동기화</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
+    <button class="qa" data-go="account">${icon('user')}<b>계정·설정</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
   </section>
   ${isPlus() ? '' : `<button class="plusbar" data-go="plus"><span><b>마킹데이 플러스</b> 마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음</span><em>7일 무료</em></button>`}
   <p class="foot"><a href="#welcome" data-go="welcome">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;

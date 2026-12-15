@@ -2,6 +2,7 @@
 import { go, hasView, registerViews, render, tabOf } from './core/router.js';
 import { SUBJ } from './core/state.js';
 import { store, syncSoon } from './core/store.js';
+import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
 import { goalsData, isDay, isObj, num, recs, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
@@ -38,6 +39,8 @@ window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요
 // 해시(#home 등) → 화면 함수
 registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account });
 migrateOld();
+applyTheme();
+addEventListener('load', () => applyTheme(), { once: true });
 // 기능 모듈(views/feat/*.js)은 아무것도 import하지 않고 register(api) 하나만 내보내요. 필요한 건 전부 이 api로 받아요.
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
