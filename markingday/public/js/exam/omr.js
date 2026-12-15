@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
 import { TAMGU } from '../domain/data.js';
+import { initName, nameGrid } from './namegrid.js';
 import { flagBtn, startNow, toggleFlag } from './session.js';
 
 // ───────── OMR ─────────
@@ -54,10 +55,6 @@ export function omrSub(sess) {
   if (k === 'tam1' || k === 'tam2') { const t = sess.choice || sess.spec?.name || ''; return TAMGU['과학탐구'].includes(t) || /과학/.test(t) ? 'sci' : TAMGU['사회탐구'].includes(t) || /사회/.test(t) ? 'soc' : 'tam'; }
   return k === 'lang2' ? 'lang' : 'etc';
 }
-// 성명 칸: 글자마다 초성·중성·종성 동그라미 (꾸밈용, 채점과 상관없어요)
-export const JAMO = ['ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', 'ㄱㄲㄴㄷㄹㅁㅂㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
-export let nameGridH = '';
-export const nameGrid = () => (nameGridH ||= `<div class="ngrid" aria-hidden="true"><div class="ngh"><b>성&emsp;&emsp;명</b><small>(빈칸 없이 왼쪽부터 붙여 적기)</small></div><div class="ngc">${[0, 1, 2, 3].map(() => `<div class="ngch"><div class="ngw"></div><div class="ngj">${JAMO.map(s => `<span>${[...s].map(j => `<i>${j}</i>`).join('')}</span>`).join('')}</div></div>`).join('')}</div></div>`);
 export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') { S.curSess = sess; S.cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
@@ -117,7 +114,7 @@ export function renderOMR(el, sess, mode) {
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 쓰지 않아요. 고칠 때는 수정테이프를 써요.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
   if (el.id === 'omr') setTimeout(markCur);
-  $('#nm', el).onchange = e => store.set('name', e.target.value);
+  initName(el);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
   el.onclick = e => {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
