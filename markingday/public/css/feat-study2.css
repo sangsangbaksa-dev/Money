@@ -2,7 +2,7 @@
 .s2-paper{width:100%;min-height:260px;line-height:1.7;resize:vertical;margin:4px 0 12px}
 .s2-mine{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--soft);line-height:1.7;max-height:280px;overflow:auto;margin:4px 0 14px;overflow-wrap:anywhere}
 .ln-form label>span b{color:var(--acctx);font-variant-numeric:tabular-nums}
-.ln-form input[type=range]{width:100%;accent-color:var(--acc)}
+.ln-form input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--accbtn);min-height:28px}
 .s2-sets{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .s2-sets>li{padding:14px;border:1px solid var(--line);border-radius:var(--r2)}
 .s2-sh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px}
