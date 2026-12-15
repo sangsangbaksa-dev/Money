@@ -2,6 +2,7 @@ import { runSync, store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
+import { setTheme, themeOf, THEMES } from '../core/theme.js';
 
 // ───────── 계정 · 동기화 ─────────
 export function account() {
@@ -25,7 +26,11 @@ export function account() {
       ${pro && acct.portalUrl() ? `<a class="btn" href="${esc(acct.portalUrl())}" target="_blank" rel="noopener">구독 관리</a>` : ''}
       <button class="btn" id="logout">로그아웃</button></div>`;
   }
-  app.innerHTML = head('계정·동기화') + body + `<p class="foot"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  const cur = themeOf();
+  const theme = `<div class="card"><h3>화면 테마</h3><p class="muted">시스템을 고르면 휴대폰·컴퓨터 설정을 따라가요. OMR 답안지는 어느 테마에서나 실제 종이처럼 밝게 보여요.</p>
+    <div class="seg" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
+  app.innerHTML = head('계정·동기화') + body + theme + `<p class="foot"><a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  $$('.seg [data-theme]').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); $$('.seg [data-theme]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); });
   const f = $('#auth');
   if (f) {
     let m = 'in';
