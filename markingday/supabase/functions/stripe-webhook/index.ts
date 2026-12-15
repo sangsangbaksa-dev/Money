@@ -4,7 +4,9 @@
 import Stripe from 'npm:stripe@17';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!);
+// 키가 아직 없으면 켜지지 않고 503만 돌려줘요 (Stripe 연결 전에도 배포해 둘 수 있게)
+const KEY = Deno.env.get('STRIPE_SECRET_KEY'), HOOK = Deno.env.get('STRIPE_WEBHOOK_SECRET');
+const stripe = KEY ? new Stripe(KEY) : null;
 const crypto = Stripe.createSubtleCryptoProvider();
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -16,11 +18,12 @@ const periodEnd = (s: Stripe.Subscription) => {
 const active = (s: Stripe.Subscription) => ['active', 'trialing', 'past_due'].includes(s.status);
 
 Deno.serve(async req => {
+  if (!stripe || !HOOK) return new Response('stripe not configured', { status: 503 });
   const sig = req.headers.get('stripe-signature');
   if (!sig) return new Response('no signature', { status: 400 });
   let ev: Stripe.Event;
   try {
-    ev = await stripe.webhooks.constructEventAsync(await req.text(), sig, Deno.env.get('STRIPE_WEBHOOK_SECRET')!, undefined, crypto);
+    ev = await stripe.webhooks.constructEventAsync(await req.text(), sig, HOOK, undefined, crypto);
   } catch (e) {
     return new Response(`bad signature: ${(e as Error).message}`, { status: 400 });
   }
