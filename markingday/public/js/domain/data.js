@@ -43,16 +43,21 @@ export function naesinSpec(cfg) {
            defaultPts: n => (base + (n <= r ? 1 : 0)) / 10 };
 }
 
-// step: 전체 세기 1~5단계 (5 = 가장 큰 소리). 실제 볼륨은 stepGain(step)
+// step: 소음 빈도 1~5단계 (5 = 가장 자주). 2026-12-15 Waldo: 단계는 크기가 아니라 소리가 나는 빈도로.
+// 그래서 세 프리셋의 소리별 크기는 같고 step(빈도)만 달라요. 실제 간격 배수는 stepRate(step).
+const NZ_MIX = { hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 };
 export const NOISE_PRESETS = {
-  quiet: { name: '약하게', step: 3, hum: .25, paper: .15, pencil: .2, cough: .05, chair: .05, steps: .1, clock: .3 },
-  normal: { name: '보통', step: 4, hum: .4, paper: .35, pencil: .4, cough: .2, chair: .15, steps: .25, clock: .25 },
-  loud: { name: '모래주머니', step: 5, hum: .55, paper: .6, pencil: .6, cough: .45, chair: .4, steps: .4, clock: .2 },
+  quiet: { name: '드물게', step: 2, ...NZ_MIX },
+  normal: { name: '보통', step: 3, ...NZ_MIX },
+  loud: { name: '자주', step: 5, ...NZ_MIX },
 };
 // 2026-12-13 Waldo: 실제 시험장보다 너무 크다는 피드백으로 전체를 크게 낮춤(.8 → .3, 약 -8.5dB). 단계 비율은 그대로: 3단계 .18, 4단계 .24, 5단계 .3.
 export const NOISE_MASTER = .3;
 // 이슈 #8: 녹음 음량을 종류별로 고르게 맞춘 뒤에도 .3 유지. 대신 noise.js에서 바탕음(공조·시계)을 낮추고 소리 빈도를 줄여 '조용한 바탕 위에 가끔 들리는' 고사실에 맞춤.
-export const stepGain = s => NOISE_MASTER * Math.min(5, Math.max(1, Math.round(+s) || 4)) / 5;
+// 크기는 단계와 상관없이 하나로 고정(예전 '보통' 크기 .24). 단계는 stepRate로 소리 사이 간격만 바꿔요.
+export const stepGain = () => NOISE_MASTER * .8;
+const STEP_RATE = [2.6, 1.7, 1, .62, .4];   // 1단계: 간격 2.6배(드물게) … 5단계: 0.4배(자주)
+export const stepRate = s => STEP_RATE[Math.min(5, Math.max(1, Math.round(+s) || 3)) - 1];
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
 // 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.

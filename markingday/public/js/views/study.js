@@ -66,7 +66,7 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '잊기 전에 다시 볼 단원이 있어요' : '교재 단원을 끝내면 1·3·7·14·30일 뒤에 다시 보여 드려요'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '잊기 전에 다시 볼 단원이 있어요' : '교재 단원을 끝내면 1·3·7·14·30일 뒤에 다시 보여 드려요'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">

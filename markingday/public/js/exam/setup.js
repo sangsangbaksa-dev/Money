@@ -30,7 +30,7 @@ export function setup() {
     <p class="fsec">시험장 환경<small>답안지·소리·시계를 실제와 비슷하게</small></p>
     <label>답안지 <select name="omr"><option value="digital">디지털 OMR에 마킹</option><option value="transfer">시험지에 풀고 마지막에 OMR로 옮겨 적기</option><option value="paper">종이에 풀기 · 끝나고 답 입력</option></select></label>
     <div class="row"><label>시험장 소리 <select name="noise"><option value="off">끄기</option>${Object.entries(NOISE_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
-    <label>소리 세기 <select name="nstep"><option value="">프리셋대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
+    <label>소음 빈도 <select name="nstep"><option value="">프리셋대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <div class="row"><label>예비령 <select name="prep"><option value="0">바로 시작</option><option value="60">1분 뒤 본령</option><option value="300">5분 뒤 본령 · 실제와 같게</option></select></label>
     <label>시계 <select name="clock"><option value="remain">남은 시간 · 디지털</option><option value="analog">시험장 시계 · 아날로그</option></select></label></div>
     <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>

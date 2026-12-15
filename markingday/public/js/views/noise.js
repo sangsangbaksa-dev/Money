@@ -3,11 +3,11 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, $$, app, esc, fmt, hm } from '../core/util.js';
-import { NOISE_LABELS, NOISE_PRESETS, stepGain } from '../domain/data.js';
+import { NOISE_LABELS, NOISE_PRESETS } from '../domain/data.js';
 import { isObj } from '../domain/model.js';
-import { bell, previewSound, setLevel, setMaster, stopNoise } from '../lib/noise.js';
+import { bell, previewSound, setLevel, stopNoise } from '../lib/noise.js';
 import { keepAwake } from '../services/device.js';
-import { nzStart } from '../services/sound.js';
+import { nzFreq, nzStart } from '../services/sound.js';
 import { STUDY_SUBS, addStudy } from './study.js';
 
 // ───────── 시험장 소리 · 집중 타이머 ─────────
@@ -40,21 +40,21 @@ export function noise() {
       <div><strong id="ftime">${fmt((f ? f.end - Date.now() : fc.min * 60000) / 1000)}</strong><small id="fstate">${f ? `${esc(f.sub)} · 집중 중` : '집중 타이머'}</small></div></div>
     <div class="seg" id="fmin">${[25, 50, 80, 100].map(m => `<button class="${(f ? f.min : fc.min) === m ? 'on' : ''}" data-fm="${m}" ${f ? 'disabled' : ''}>${m}분</button>`).join('')}</div>
     <div class="chips center" id="fsub">${STUDY_SUBS.map(x => `<button class="chipb ${(f ? f.sub : fc.sub) === x ? 'on' : ''}" data-fs="${x}" ${f ? 'disabled' : ''}>${x}</button>`).join('')}</div>
-    <label class="switch"><input type="checkbox" id="framp" ${(f ? f.ramp : fc.ramp) ? 'checked' : ''} ${f ? 'disabled' : ''}> 점점 시끄럽게 · 1단계에서 시작해 끝날 때 5단계까지</label>
+    <label class="switch"><input type="checkbox" id="framp" ${(f ? f.ramp : fc.ramp) ? 'checked' : ''} ${f ? 'disabled' : ''}> 점점 잦아지게 · 소음 빈도 1단계에서 시작해 끝날 때 5단계까지</label>
     <button class="btn pri big" id="ftog">${f ? '그만하고 기록' : '집중 시작'}</button>
     <p class="muted center">끝나면 종료령이 울리고 순공 시간에 더해져요.</p>
   </div>
   <div class="card">
     <div class="chips">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="chipb" data-p="${k}">${p.name}</button>`).join('')}</div>
     ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}" aria-label="${l}"><button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
-    <div class="slider"><span>전체 세기 <b id="mvb">${lv.step || 4}단계</b></span><input type="range" min="1" max="5" step="1" id="mv" value="${lv.step || 4}" aria-label="전체 세기 1~5단계"><span></span></div>
+    <div class="slider"><span>소음 빈도 <b id="mvb">${lv.step || 3}단계</b></span><input type="range" min="1" max="5" step="1" id="mv" value="${lv.step || 3}" aria-label="소음 빈도 1~5단계, 높을수록 자주"><span></span></div>
     <button class="btn big" id="tog">${on ? '소리 끄기' : '소리 켜기'}</button>
     <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
   </div>`;
   const tog = $('#tog');
-  const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); const r = on && focusRun(); if (r?.ramp) setMaster(stepGain(rampStep(r))); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
+  const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); const r = on && focusRun(); if (r?.ramp) nzFreq(rampStep(r)); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
   tog.onclick = () => setOn(!on);
-  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); store.set('noiseLv', lv); } if (e.target.id === 'mv') { lv.step = +e.target.value; $('#mvb').textContent = lv.step + '단계'; const r = focusRun(); if (!r?.ramp) setMaster(stepGain(lv.step)); store.set('noiseLv', lv); } };
+  app.oninput = e => { const n = e.target.dataset.n; if (n) { lv[n] = +e.target.value; setLevel(n, lv[n]); store.set('noiseLv', lv); } if (e.target.id === 'mv') { lv.step = +e.target.value; $('#mvb').textContent = lv.step + '단계'; const r = focusRun(); if (!r?.ramp) nzFreq(lv.step); store.set('noiseLv', lv); } };
   $$('[data-t]').forEach(b => b.onclick = () => previewSound(b.dataset.t));
   $$('[data-p]').forEach(b => b.onclick = () => { const p = { ...NOISE_PRESETS[b.dataset.p] }; delete p.name; store.set('noiseLv', p); app.oninput = null; stopNoise(); noise(); });
   // 집중 타이머
@@ -69,7 +69,7 @@ export function noise() {
   };
   if (f) { // 진행 중: 소리를 켜고 화면을 켜 둬요
     setOn(true);
-    if (f.ramp) setMaster(stepGain(rampStep(f)));
+    if (f.ramp) nzFreq(rampStep(f));
     keepAwake(true);
   }
   const upd = () => {
@@ -77,7 +77,7 @@ export function noise() {
     if (!x) { $('#ftime').textContent = fmt(fc.min * 60); $('#frp').style.strokeDashoffset = 100; return; }
     const left = (x.end - Date.now()) / 1000, tot = (x.end - x.start) / 1000;
     $('#ftime').textContent = fmt(left); $('#frp').style.strokeDashoffset = Math.max(0, 100 * left / tot);
-    if (x.ramp) { const st = rampStep(x); if (st !== upd.st) { upd.st = st; setMaster(stepGain(st)); } $('#fstate').textContent = `${x.sub} · 소리 ${st}단계`; }
+    if (x.ramp) { const st = rampStep(x); if (st !== upd.st) { upd.st = st; nzFreq(st); } $('#fstate').textContent = `${x.sub} · 소음 빈도 ${st}단계`; }
     if (left <= 0) { endFocus(true); noise(); }
   };
   if (S.fTick) clearInterval(S.fTick);

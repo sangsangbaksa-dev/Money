@@ -29,4 +29,3 @@
 .ln-form label>span{display:block;font-size:13px;color:var(--ink2);margin-bottom:6px}
 .ln-form .row{align-items:end}
 @media (max-width:520px){.ln-list li{flex-direction:column;align-items:stretch}.ln-act>*{flex:1}}
-@media (min-width:640px){.quick.fcentry:has(.qa+.qa){grid-template-columns:1fr 1fr}}

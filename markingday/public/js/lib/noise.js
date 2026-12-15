@@ -213,20 +213,23 @@ function stopBeds() {
 // ───────── 스케줄 ─────────
 // 등장 간격(초). 이슈 #8 피드백으로 약 2배 넓힘: 시험지 넘김 10~30초, 기침 2~5분, 의자 45~120초, 감독관 발소리 1.5~3.5분.
 const RATE = { paper: [10, 30], cough: [120, 300], chair: [45, 120], steps: [90, 210] };
+// 2026-12-15: 단계 = 빈도. freq는 간격 배수(작을수록 자주). 소리 크기 슬라이더는 간격에 영향을 주지 않아요.
+let freq = 1;
+export function setFreq(m) { if (Number.isFinite(+m) && +m > 0) freq = +m; }
 function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
     if (!running) return;
     if (levels[name] > 0) { try { SOUNDS[name](lvl(levels[name])); } catch {} }
     schedule(name);
-  }, rnd(a, b) * 1000 * (1.35 - lvl(levels[name])));
+  }, rnd(a, b) * 1000 * freq);
 }
 function writer() {
   const seat = pick(seats);
   const loop = () => {
     if (!running) return;
     if (levels.pencil > 0) { try { pencil(lvl(levels.pencil) * rnd(.6, 1), seat); } catch {} }
-    later(loop, rnd(6, 16) * 1000 * (Math.random() < .25 ? 2.5 : 1));   // 필기 간격 3~9초 → 6~16초
+    later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));   // 필기 간격 6~16초 × 빈도
   };
   later(loop, rnd(0, 4000));
 }
@@ -237,7 +240,7 @@ export function startNoise(lv) {
   for (const k of NAMES) if (lv && k in lv) levels[k] = lvl(lv[k]);
   running = true;
   Object.keys(RATE).forEach(schedule);
-  for (let i = 0; i < Math.round(1 + (levels.pencil || 0) * 3); i++) writer();   // 동시에 쓰는 사람 2~6명 → 1~4명
+  for (let i = 0; i < (freq <= .5 ? 3 : freq <= 1 ? 2 : 1); i++) writer();   // 동시에 쓰는 사람: 빈도가 높을수록 많게(1~3명)
   load().then(() => { if (running && levels === me) { try { startBeds(); } catch {} } }).catch(() => {});
 }
 export function setLevel(name, v) {
