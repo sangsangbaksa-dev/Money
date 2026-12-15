@@ -88,7 +88,7 @@ export function register(api) {
         : '<p class="muted">이번 주 기록이 더 쌓이면 다음 주에 할 일을 골라 드려요.</p>')
       : `<ol class="wk-sg wk-lock" aria-hidden="true">${['백지 점수가 낮은 주제', '정답률이 떨어진 문제집', '가장 약한 과목'].map(t => `<li><div><b>${t}</b><p class="wk-ph">지난주와 비교해서 다음 주에 먼저 할 일을 골라 드려요.</p></div></li>`).join('')}</ol>`;
 
-    app.innerHTML = head('주간 공부 리포트') + `
+    app.innerHTML = head('지난주와 비교') + `
     <p class="muted ln-lead">월요일부터 일요일까지 한 주 동안 쌓인 기록을 모아 봐요. ${md(a)}부터 ${md(b)}까지예요.</p>
     <section class="card wk-sum"><p>${summary}</p></section>
     <section class="card"><div class="ch"><h3>한 주 비교</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
@@ -99,5 +99,5 @@ export function register(api) {
   }
 
   api.addView('st-weekly', view, 'study');
-  api.addTool({ id: 'st-weekly', view: 'st-weekly', group: 'study', icon: 'wk-report', title: '주간 공부 리포트', sub: '이번 주 공부를 한눈에, 지난주와 비교와 다음 주 제안' });
+  api.addTool({ id: 'st-weekly', view: 'st-weekly', group: 'study', icon: 'wk-report', title: '지난주와 비교', sub: '이번 주와 지난주를 나란히, 다음 주에 할 일 제안' });
 }
