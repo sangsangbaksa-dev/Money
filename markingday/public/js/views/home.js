@@ -6,6 +6,7 @@ import { goalsData, recs, studyToday, todayTodos, week, wrongItems } from '../do
 import * as acct from '../lib/account.js';
 import { PLUS_AI, isPlus } from '../services/ai.js';
 import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
+import { toolCount } from './tools.js';
 
 // ───────── 홈 ─────────
 export function home() {
@@ -52,7 +53,7 @@ export function home() {
   <section class="quick">
     <button class="qa" data-mode="naesin">${icon('exam')}<b>내신 시험 연습</b><span>문항 수·시간을 학교에 맞게</span></button>
     <button class="qa" data-go="omrscan">${icon('spark')}<b>시험지로 OMR 만들기 (마킹쌤)</b><span>시험지·정답을 올리면 OMR과 자동 채점</span></button>
-    <button class="qa" data-go="tools">${icon('grid')}<b>도구 모음</b><span>공부·실전·마음 관리 도구 24가지</span></button>
+    <button class="qa" data-go="tools">${icon('grid')}<b>도구 모음</b><span>공부·실전·마음·마킹쌤 도구 ${toolCount() || 24}가지</span></button>
     <button class="qa" data-go="drill">${icon('pen')}<b>마킹 연습</b><span>시험지 답을 OMR로 빠르고 정확하게</span></button>
     <button class="qa" data-go="noise">${icon('sound')}<b>시험장 소리</b><span>공부할 때 배경으로</span></button>
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>

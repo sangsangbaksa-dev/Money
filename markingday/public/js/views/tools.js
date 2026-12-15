@@ -5,6 +5,7 @@ import { $$, app, esc } from '../core/util.js';
 
 const GROUPS = [['study', '공부 관리'], ['exam', '실전·성적'], ['ai', '마킹쌤 AI'], ['life', '마음·생활']];
 const TOOLS = [];
+export const toolCount = () => TOOLS.length;
 export const addTool = t => { if (t && t.view && !TOOLS.some(x => x.id === t.id)) TOOLS.push(t); };
 
 // 최근 연 도구 4개를 맨 위에 보여 줘요 (store 'toolsRecent' = [id, ...])
