@@ -23,7 +23,8 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
   const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
   // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
-  if (leftExam) { stopNoise(); if (v !== 'score') hush(); }
+  // hush 먼저: 방송 onend가 소리를 다시 켜도 바로 뒤 stopNoise가 꺼요
+  if (leftExam) { if (v !== 'score') hush(); stopNoise(); }
   else if (document.body.dataset.view === 'score' && v !== 'score') hush();
   else if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
   if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); S.paperView?.destroy(); S.paperView = null; }

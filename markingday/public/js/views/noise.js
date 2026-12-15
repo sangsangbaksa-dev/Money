@@ -26,8 +26,9 @@ export function endFocus(done) {
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
 // 화면을 옮길 때: 집중 타이머 화면이 아니면 화면 꺼짐 방지를 끄고, 끝난 집중 타이머를 기록해요
-onNavigate(v => { if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(); });
-export function focusCheck() { const f = focusRun(); if (f && Date.now() >= f.end) endFocus(true); }
+onNavigate(v => { if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(v); });
+// 시험 화면으로 들어가거나 나올 때는 지난 집중 타이머 종소리를 울리지 않아요(기록만)
+export function focusCheck(v) { const f = focusRun(); if (f && Date.now() >= f.end) endFocus(v !== 'exam' && v !== 'score'); }
 export function noise() {
   const lv = store.get('noiseLv', { ...NOISE_PRESETS.normal }); delete lv.name;
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };

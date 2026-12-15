@@ -787,6 +787,7 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .lp-lead{margin:16px 0 22px;font-size:clamp(15px,.4vw + 13.5px,17px);line-height:1.7;color:var(--ink2);max-width:32em}
 .lp-cta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 @media (max-width:479px){.lp-cta .btn{flex:1 1 auto}}
+@media (min-width:480px){.lp-cta .btn.big{width:auto;flex:0 0 auto}}
 .btn.big{min-height:48px;padding:0 20px;font-size:15.5px}
 .lp-note{margin:0;font-size:13px;color:var(--ink3,var(--ink2))}
 .lp-art{margin:0;justify-self:center;text-align:center}

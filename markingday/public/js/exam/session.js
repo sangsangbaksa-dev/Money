@@ -139,7 +139,7 @@ export function exam() {
   // 소리: 듣기 평가 중과 실제 시간표 대기(본령 5분 전까지)에는 꺼 둬요
   const listening = () => eng && Date.now() >= sess.t0 && Date.now() - sess.t0 < LISTEN * 1000;
   const quiet = () => listening() || !!S.run?.speaking || (!!sess.at && Date.now() < sess.t0 - 300000);
-  let nzOn = false;
+  let nzOn = null;   // 처음 한 번은 꼭 맞춰요(공부 타이머 소리가 시험까지 이어지지 않게)
   // 이 교시 화면이 아직 떠 있을 때만 소리를 켜요. 끝난 뒤 안내방송이 끝나며 소리를 다시 켜던 버그 방지
   const live = () => !!S.run && S.run.queue[S.run.i] === sess && document.body.dataset.view === 'exam';
   const syncNoise = () => {
@@ -219,7 +219,7 @@ export function exam() {
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
     }
     if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
-    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end }); finishSession(); }
+    if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end, onstart: () => { if (S.run) S.run.speaking = true; }, onend: () => { if (S.run) S.run.speaking = false; } }); finishSession(); }
   };
   S.tick = setInterval(step, 250); step();
 }
