@@ -51,6 +51,7 @@ export function records() {
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
+    ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
   renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);

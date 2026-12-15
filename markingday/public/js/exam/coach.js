@@ -13,19 +13,19 @@ const freeReady = () => { const d = store.get('coachFree', ''); if (!/^\d{4}-\d{
 export function coachCard(rec) {
   const has = typeof rec.coach === 'string' && rec.coach;
   const head = `<p class="xh">AI 시험 코치</p>`;
-  if (has) return `<div class="card coach" id="coachbox">${head}<div class="aiout" id="coachout">${rich(rec.coach)}</div></div>`;
+  if (has) return `<div class="card coachcard" id="coachbox">${head}<div class="aiout" id="coachout">${rich(rec.coach)}</div></div>`;
   const locked = !isPlus() && !freeReady();
-  return `<div class="card coach" id="coachbox">${head}<p class="muted">${locked ? '플러스에서 시험마다 코칭을 받을 수 있어요' : '틀린 문항과 시간 쓴 흐름을 보고, 다음 시험 전략을 짧게 짚어 드려요'}</p>
+  return `<div class="card coachcard" id="coachbox">${head}<p class="muted">${locked ? '플러스에서 시험마다 코칭을 받을 수 있어요' : '틀린 문항과 시간 쓴 흐름을 보고, 다음 시험 전략을 짧게 짚어 드려요'}</p>
     ${locked ? '<button class="btn" data-go="plus">플러스 보기</button>' : aiBtn('aicoach', '이번 시험 코칭 받기')}<div class="aiout" id="coachout" hidden></div></div>`;
 }
 
 export function coachPayload(rec) {
   const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
-  const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]) : [], wq = new Set(rec.wrong.map(w => +w.q));
+  const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]) : [], wq = new Set((rec.wrong || []).map(w => +w.q));
   const med = qt.length ? qt.map(x => x[1]).sort((a, b) => a - b)[qt.length >> 1] : 0;
   const trap = qt.filter(([q]) => wq.has(q)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([q, s]) => ({ q, sec: Math.round(s) }));
   return { subject: rec.subject, score: rec.score, max: rec.max, grade: rec.grade || null, used: Math.round(rec.used), limit: Math.round(limit), median: Math.round(med),
-    wrong: rec.wrong.slice(0, 40).map(w => +w.q), trap, slow: (rec.slow || []).slice(0, 5).map(x => ({ q: +x.q, sec: Math.round(num(x.sec)), ok: !!x.ok })),
+    wrong: (rec.wrong || []).slice(0, 40).map(w => +w.q), trap, slow: (rec.slow || []).slice(0, 5).map(x => ({ q: +x.q, sec: Math.round(num(x.sec)), ok: !!x.ok })),
     pace: (rec.pace || []).slice(0, 12).map(p => ({ s: p.s, e: p.e, sec: p.sec == null ? null : Math.round(p.sec) })),
     tags: Object.values(isObj(rec.why) ? rec.why : {}).slice(0, 20).map(String) };
 }
@@ -42,5 +42,7 @@ export function bindCoach(rec) {
     const R = store.get('records', []); const r = Array.isArray(R) && R.find(x => isObj(x) && String(x.id) === String(rec.id));
     if (r) { r.coach = rec.coach; store.set('records', R); }
     b.remove(); const o = $('#coachout'); o.hidden = false; o.innerHTML = rich(rec.coach);
+    // 무료 맛보기를 막 쓴 순간에만 한 줄 안내 (다음 무료 날짜 + 플러스로 가는 길)
+    if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤예요. 플러스는 시험마다 바로 받을 수 있어요.</p><button class="btn sm" data-go="plus">플러스 보기</button>`);
   };
 }

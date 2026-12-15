@@ -7,6 +7,12 @@
 - 로컬 실행: `cd public && python3 -m http.server 8000`
 - 모듈 지도는 `docs/ARCHITECTURE.md`, 작업 규칙은 `CLAUDE.md`.
 
+## 플러스 (수익화)
+- 무료: 마킹 연습·시험 진행·채점·기록 전부, 마킹쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
+- 플러스: 7일 무료 체험. 마킹쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
+- 결제는 아직 연결 전이에요. 체험이 끝난 사람은 출시 알림만 남길 수 있어요(`plusWait`, 이 기기에만 저장).
+- 다음 단계: 결제(Stripe) 연결 → 서버(`api/ai.js`)에서 구독 확인. 지금 서버는 플러스 여부를 보지 않고 사람당·하루 한도로만 막아요.
+
 ## 코드 구조
 `public/js/` 아래 층별 폴더. 각 모듈은 자기보다 아래 층만 import한다.
 
@@ -29,7 +35,7 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 
 ## 검사
 - `node scripts/check.mjs`: 층 규칙, 빠진 import, sw.js 캐시 목록 검사. `--fix`를 붙이면 캐시 목록을 자동으로 맞춘다.
-- `node scripts/smoke.mjs`: 전 화면 열기 + 시험 1회 채점. 콘솔 오류와 404를 잡는다.
+- `node scripts/smoke.mjs`: 전 화면 열기 + 시험 1회 채점 + AI 시험 코치(가짜 AI 응답). 콘솔 오류와 404를 잡는다.
 - `node scripts/map.mjs`: `docs/ARCHITECTURE.md`의 모듈 지도를 다시 만든다.
 - 커밋 전 훅(`.claude/settings.json` → `.claude/hooks/markingday-precommit.mjs`): Claude Code가 `git commit`을 실행하기 직전에 markingday 변경이 있으면 `check.mjs`를 돌리고, 앱 파일(`public/js`·`css`·`index.html`)이 바뀌었는데 `sw.js`의 V가 그대로면 커밋을 막는다. smoke는 느려서 훅에 넣지 않았다.
 
