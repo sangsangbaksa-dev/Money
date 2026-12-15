@@ -184,8 +184,9 @@ export function resultView(rec) {
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#next').onclick = () => (more ? score() : (S.run = null, go('records')));
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
-    const r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date });
-    b.disabled = false; if (r === 'saved') toast('결과 카드를 저장했어요'); else if (r === 'fail') toast('카드를 만들지 못했어요'); };
+    let r = 'fail';
+    try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
+    if (r === 'saved') toast('결과 카드를 저장했어요'); else if (r === 'shared') toast('결과 카드를 보냈어요'); else if (r === 'fail') toast('카드를 만들지 못했어요'); };
   { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));

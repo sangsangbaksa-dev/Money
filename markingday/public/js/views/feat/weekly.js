@@ -74,7 +74,10 @@ export function register(api) {
     return out.slice(0, 3);
   }
 
-  function view() {
+  // 합치기: 지난주와 비교는 '주간 공부 리포트'(study3 st-report) 안에 들어가요. false로 바꾸면 예전처럼 따로 된 도구로 돌아가요
+  const MERGED = true;
+
+  function parts() {
     const a = monday(), b = addDays(a, 6), pa = addDays(a, -7), pb = addDays(a, -1), plus = !!safe(() => api.isPlus(), false);
     const cur = stats(a, b), prev = plus ? stats(pa, pb) : null;
     const summary = cur.min || cur.ex || cur.bl || cur.pn || cur.rf || cur.un
@@ -88,16 +91,22 @@ export function register(api) {
         : '<p class="muted">이번 주 기록이 더 쌓이면 다음 주에 할 일을 골라 드려요.</p>')
       : `<ol class="wk-sg wk-lock" aria-hidden="true">${['백지 점수가 낮은 주제', '정답률이 떨어진 문제집', '가장 약한 과목'].map(t => `<li><div><b>${t}</b><p class="wk-ph">지난주와 비교해서 다음 주에 먼저 할 일을 골라 드려요.</p></div></li>`).join('')}</ol>`;
 
-    app.innerHTML = head('지난주와 비교') + `
-    <p class="muted ln-lead">월요일부터 일요일까지 한 주 동안 쌓인 기록을 모아 봐요. ${md(a)}부터 ${md(b)}까지예요.</p>
-    <section class="card wk-sum"><p>${summary}</p></section>
-    <section class="card"><div class="ch"><h3>한 주 비교</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
+    const table = `<section class="card"><div class="ch"><h3>이번 주와 지난주 (${md(a)} ~ ${md(b)})</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
       <div class="wk-tw"><table class="wk-t"><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted wk-note">이번 주는 오늘까지 기록이에요.</p></section>
-    <section class="card"><div class="ch"><h3>다음 주에 할 일</h3></div>${sugHtml}
+      <p class="muted wk-note">월요일부터 오늘까지 기록이에요.</p></section>`;
+    const next = `<section class="card"><div class="ch"><h3>다음 주에 할 일</h3></div>${sugHtml}
       ${plus ? '' : '<p class="muted wk-why">지난주와 비교한 변화와 내 기록에 맞춘 다음 주 할 일 3가지는 플러스에서 보여요.</p><button class="btn" data-go="plus" data-plusk="weekly">플러스로 전체 보기</button>'}</section>`;
+    return { a, b, summary, table, next };
   }
 
-  api.addView('st-weekly', view, 'study');
-  api.addTool({ id: 'st-weekly', view: 'st-weekly', group: 'study', icon: 'wk-report', title: '지난주와 비교', sub: '이번 주와 지난주를 나란히, 다음 주에 할 일 제안' });
+  function view() {
+    const p = parts();
+    app.innerHTML = head('지난주와 비교') + `
+    <p class="muted ln-lead">월요일부터 일요일까지 한 주 동안 쌓인 기록을 모아 봐요. ${md(p.a)}부터 ${md(p.b)}까지예요.</p>
+    <section class="card wk-sum"><p>${p.summary}</p></section>${p.table}${p.next}`;
+  }
+
+  api.addView('st-weekly', view, 'study'); // 예전 링크는 그대로 열려요
+  if (MERGED) api.weeklyParts = () => safe(parts, null);
+  else api.addTool({ id: 'st-weekly', view: 'st-weekly', group: 'study', icon: 'wk-report', title: '지난주와 비교', sub: '이번 주와 지난주를 나란히, 다음 주에 할 일 제안' });
 }

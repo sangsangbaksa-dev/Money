@@ -35,3 +35,16 @@
 .wk-lock b::before{border-color:var(--line);color:var(--ink3)}
 .wk-lock p.wk-ph{display:block;margin-top:6px}
 .wk-why{margin:12px 0 10px;font-size:14px}
+
+/* 좁은 폰(320~390px) 정리: 4칸 표는 페이지가 아니라 .wk-tw 안에서만 옆으로 밀려요 */
+.wk-tw{max-width:100%;min-width:0;overscroll-behavior-x:contain}
+.wk-t th:last-child,.wk-t td:last-child{padding-right:0}
+.wk-sg .btn{min-height:var(--tap,44px);min-width:var(--tap,44px)}
+.wk-sum p,.wk-why{overflow-wrap:anywhere}
+@media (max-width:390px){
+  .wk-t{font-size:13px}
+  .wk-t th,.wk-t td{padding:9px 6px}
+  .wk-sum p{font-size:15px}
+  .wk-sg li{gap:10px}
+  .wk-sg p{margin-left:0}
+}

@@ -29,7 +29,7 @@ export function register(api) {
 
   api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 골라요' });
   api.addTool({ id: 'st-words', view: 'st-words', group: 'study', icon: 'book', title: '단어·개념 암기장', sub: '덱별 카드로 외워요' });
-  api.addTool({ id: 'st-report', view: 'st-report', group: 'study', icon: 'chart2', title: '주간 공부 리포트', sub: '지난 7일 돌아보기' });
+  api.addTool({ id: 'st-report', view: 'st-report', group: 'study', icon: 'chart2', title: '주간 공부 리포트', sub: '지난 7일 돌아보기, 지난주와 비교, 다음 주 할 일' });
 
   // ═════════ 4. 오답 복습 큐 ═════════
   // st.review = { [오답 id]: { s: 단계(0~4), next: 'YYYY-MM-DD', n: 본 횟수, last } }, st.reviewLog = [{ d, ok, id }]
@@ -248,6 +248,7 @@ export function register(api) {
         ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(r.date.slice(5))} · ${esc(r.subject || '')} ${esc(r.title || '')}</span><b>${num(r.score)}<small>/${num(r.max)}</small></b></div>`).join('')}</div>` : ''}
       </div>
     </section>
+    ${(() => { const w = typeof api.weeklyParts === 'function' ? api.weeklyParts() : null; return w ? w.table + w.next : ''; })()}
     <section class="quick st-next">
       <button class="qa" data-go="st-plan">${icon('calweek')}<b>이번 주 계획 세우기</b><span>요일별 목표 시간을 정해요</span></button>
       <button class="qa" data-go="st-wrongq">${icon('repeat')}<b>오답 복습</b><span>오늘 다시 볼 문제를 풀어요</span></button>

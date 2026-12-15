@@ -41,3 +41,23 @@
 .rplus b{font-size:14.5px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
 .rplus p{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink2)}
 .rplusact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+
+/* 좁은 폰(320~390px) 정리 */
+/* 플러스 화면 버튼 줄: 감싸는 규칙이 없어 긴 버튼("플러스 시작 · 가격")이 화면 밖으로 밀렸어요 */
+.planact{display:flex;flex-wrap:wrap;gap:8px}
+.planact>p{flex-basis:100%;margin:0}
+.planact .btn,.rplusact .btn{flex:1 1 auto;min-height:var(--tap,44px);margin-top:0;white-space:normal;text-align:center;line-height:1.3;padding-top:8px;padding-bottom:8px}
+/* 비교표: 긴 낱말이 칸을 밀지 않게 */
+.ptable th,.ptable td{overflow-wrap:anywhere}
+/* FAQ 줄은 마우스에서도 44px 높이 */
+.pfaq summary{min-height:var(--tap,44px);box-sizing:border-box}
+@media (max-width:390px){
+  .ptable{font-size:13px}
+  .ptable th,.ptable td{padding:9px 6px}
+  .ptable th:first-child{width:40%}
+  .pgain small{margin-left:0;margin-top:4px}
+  .plusbar{padding:10px 12px;gap:10px}
+  .plusbar em{padding:7px 8px}
+  .rplus{padding:12px}
+  .lp-p{font-size:28px}
+}
