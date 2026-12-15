@@ -3,14 +3,13 @@
 // 저장 키: st.streak st.pomoSet st.pomoRun st.pomoNext st.pomo st.plan st.review st.reviewLog st.words
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask } = api;
-  const { recs, wrongItems, studyLog, studyToday, today, addDays, dayDiff, hm, fmt, num, isObj, isDay, CIRCLED } = api;
+  const { recs, wrongItems, studyLog, studyToday, today, addDays, dayDiff, hm, fmt, num, isObj, isDay, CIRCLED, md } = api;
 
   const SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
   const DOW = '일월화수목금토';
-  const uidS = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const newId = api.newId;
   const circ = v => (v === '' || v == null ? '-' : /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
   const dObj = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-  const md = s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;
   const arr = k => { const v = store.get(k, []); return Array.isArray(v) ? v.filter(isObj) : []; };
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
   const subjOf = x => String(x.subject || x.subj || '기타');
@@ -121,7 +120,7 @@ export function register(api) {
   let pTick = null, pDone = null; // pDone: 방금 끝난 단계 안내
   function pomoAdd(subject, sec, full) {
     if (sec < 60) return false;
-    const l = arr('st.pomo'); l.push({ id: uidS(), date: today(), subject, sec: Math.round(sec), full: !!full, at: Date.now() });
+    const l = arr('st.pomo'); l.push({ id: newId(), date: today(), subject, sec: Math.round(sec), full: !!full, at: Date.now() });
     store.set('st.pomo', l.slice(-1500)); return true;
   }
   function pomoStart(phase, cycle) {
@@ -382,7 +381,7 @@ export function register(api) {
     </section>
     <p class="muted st-foot">맞힌 카드는 뒤로 보내고, 모르는 카드는 몇 장 뒤에 다시 보여 드려요. 세 번 연속 맞히면 외운 카드로 쳐요. 공부 탭의 암기 카드와는 따로 저장돼요.</p>`;
     $$('[data-dk]').forEach(b => b.onclick = () => { const d = W(); d.cur = b.dataset.dk; saveW(d); wMode = 'deck'; wordsView(); });
-    $('#st-dnew').onsubmit = e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return; const d = W(); if (d.decks.length >= 50) return toast('덱은 50개까지 만들 수 있어요'); const id = uidS(); d.decks.push({ id, name: n.slice(0, 30), cards: [] }); d.cur = id; saveW(d); wMode = 'deck'; wordsView(); };
+    $('#st-dnew').onsubmit = e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return; const d = W(); if (d.decks.length >= 50) return toast('덱은 50개까지 만들 수 있어요'); const id = newId(); d.decks.push({ id, name: n.slice(0, 30), cards: [] }); d.cur = id; saveW(d); wMode = 'deck'; wordsView(); };
   }
   function wordsDeck(deck) {
     const n = deck.cards.length, k = deck.cards.filter(known).length, p = n ? Math.round((k / n) * 100) : 0;
@@ -413,14 +412,14 @@ export function register(api) {
     $('#st-cadd').onsubmit = e => {
       e.preventDefault(); const f = e.target.elements.f.value.trim(), b = e.target.elements.b.value.trim(); if (!f || !b) return;
       if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있어요');
-      upd(dk => dk.cards.push({ id: uidS(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했어요');
+      upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했어요');
     };
     $('#st-cbulk').onsubmit = e => {
       e.preventDefault();
       const lines = e.target.elements.t.value.split('\n').map(l => { const m = l.match(/^(.+?)(?:\t| - | – |-)(.+)$/); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(p => p && p[0] && p[1]);
       if (!lines.length) return toast('앞과 뒤를 - 로 나눈 줄이 없어요');
       const room = Math.max(0, 2000 - n), add = lines.slice(0, room);
-      upd(dk => add.forEach(p => dk.cards.push({ id: uidS(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
+      upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
       toast(`${add.length}장을 추가했어요`);
     };
     $('#st-ddel').onclick = async () => { if (!(await ask(`'${deck.name}' 덱과 카드 ${n}장을 모두 지울까요?`, '지우기'))) return; const d = W(); d.decks = d.decks.filter(x => x.id !== deck.id); d.cur = ''; saveW(d); wMode = 'list'; wordsView(); };

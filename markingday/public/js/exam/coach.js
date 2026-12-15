@@ -16,7 +16,7 @@ export function coachCard(rec) {
   if (has) return `<div class="card coachcard" id="coachbox">${head}<div class="aiout" id="coachout">${rich(rec.coach)}</div></div>`;
   const locked = !isPlus() && !freeReady();
   return `<div class="card coachcard" id="coachbox">${head}<p class="muted">${locked ? '플러스에서 시험마다 코칭을 받을 수 있어요' : '틀린 문항과 시간 쓴 흐름을 보고, 다음 시험 전략을 짧게 짚어 드려요'}</p>
-    ${locked ? '<button class="btn" data-go="plus">플러스 보기</button>' : aiBtn('aicoach', '이번 시험 코칭 받기')}<div class="aiout" id="coachout" hidden></div></div>`;
+    ${locked ? '<button class="btn" data-go="plus" data-plusk="coach">플러스 보기</button>' : aiBtn('aicoach', '이번 시험 코칭 받기')}<div class="aiout" id="coachout" hidden></div></div>`;
 }
 
 export function coachPayload(rec) {
@@ -43,6 +43,6 @@ export function bindCoach(rec) {
     if (r) { r.coach = rec.coach; store.set('records', R); }
     b.remove(); const o = $('#coachout'); o.hidden = false; o.innerHTML = rich(rec.coach);
     // 무료 맛보기를 막 쓴 순간에만 한 줄 안내 (다음 무료 날짜 + 플러스로 가는 길)
-    if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤예요. 플러스는 시험마다 바로 받을 수 있어요.</p><button class="btn sm" data-go="plus">플러스 보기</button>`);
+    if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤예요. 플러스는 시험마다 바로 받을 수 있어요.</p><button class="btn sm" data-go="plus" data-plusk="coach">플러스 보기</button>`);
   };
 }

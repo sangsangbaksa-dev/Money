@@ -1,18 +1,24 @@
 // 진도·복습: 교재와 단원을 적어 두고, 끝낸 단원을 1·3·7·14·30일 뒤에 다시 보게 해요.
 // 저장: store 'syllabus' = { books: [{ id, subj, name, units: [{ id, t, done: 'YYYY-MM-DD'|null, st: 0~5, next: 'YYYY-MM-DD'|null, last }] }] }
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, today, addDays, dayDiff, isObj, isDay, uid } = api;
+  const { store, app, $, $$, esc, head, toast, ask, today, addDays, dayDiff, isObj, isDay, newId, fixIds } = api;
   const IV = [1, 3, 7, 14, 30];
   const SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
   const KEY = 'syllabus';
 
   api.addIcon('ln-path', '<path d="M4 19h4a3 3 0 0 0 3-3V8a3 3 0 0 1 3-3h6"/><circle cx="5" cy="19" r="1.6"/><path d="m17 2 3 3-3 3"/>');
 
-  const newId = () => (typeof uid === 'function' ? uid() : Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
-  const cleanUnit = u => ({ id: String(u.id || newId()), t: String(u.t || '').slice(0, 80), done: isDay(u.done) ? u.done : null, st: Math.max(0, Math.min(IV.length, +u.st || 0)), next: isDay(u.next) ? u.next : null, last: isDay(u.last) ? u.last : null });
+  const cleanUnit = u => ({ id: u.id == null ? '' : String(u.id), t: String(u.t || '').slice(0, 80), done: isDay(u.done) ? u.done : null, st: Math.max(0, Math.min(IV.length, +u.st || 0)), next: isDay(u.next) ? u.next : null, last: isDay(u.last) ? u.last : null });
   const load = () => {
     const d = store.get(KEY, {});
-    const books = (isObj(d) && Array.isArray(d.books) ? d.books : []).filter(isObj).map(b => ({ id: String(b.id || newId()), subj: SUBS.includes(b.subj) ? b.subj : '기타', name: String(b.name || '교재').slice(0, 40), units: (Array.isArray(b.units) ? b.units : []).filter(isObj).map(cleanUnit).filter(u => u.t) }));
+    let dirty = false;
+    const books = (isObj(d) && Array.isArray(d.books) ? d.books : []).filter(isObj).map(b => {
+      const units = (Array.isArray(b.units) ? b.units : []).filter(isObj).map(cleanUnit).filter(u => u.t);
+      if (fixIds(units)) dirty = true;
+      return { id: b.id, subj: SUBS.includes(b.subj) ? b.subj : '기타', name: String(b.name || '교재').slice(0, 40), units };
+    });
+    if (fixIds(books)) dirty = true;
+    if (dirty) save({ books });
     return { books };
   };
   const save = d => store.set(KEY, d);
@@ -29,9 +35,9 @@ export function register(api) {
 
   const parseUnits = (txt, n) => {
     const lines = String(txt || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 120);
-    if (lines.length) return lines.map(t => cleanUnit({ t }));
+    if (lines.length) return lines.map(t => cleanUnit({ id: newId(), t }));
     const k = Math.max(0, Math.min(120, Math.round(+n || 0)));
-    return Array.from({ length: k }, (_, i) => cleanUnit({ t: `${i + 1}단원` }));
+    return Array.from({ length: k }, (_, i) => cleanUnit({ id: newId(), t: `${i + 1}단원` }));
   };
   const nextLabel = u => { if (!u.done) return ''; if (!u.next) return '복습 다 끝남'; const dd = dayDiff(u.next); return dd <= 0 ? '오늘 복습' : dd === 1 ? '내일 복습' : `${dd}일 뒤 복습`; };
   const pct = b => (b.units.length ? Math.round(b.units.filter(u => u.done).length / b.units.length * 100) : 0);
@@ -56,21 +62,21 @@ export function register(api) {
     <section class="card">
       <div class="ch"><h3>오늘 다시 볼 단원</h3></div>
       ${due.length ? `<ul class="ln-list">${due.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)} · ${u.st + 1}번째 복습${u.next < t ? ` · ${-dayDiff(u.next)}일 밀림` : ''}</span></div>
-        <div class="ln-act"><button class="btn" data-shaky="${b.id}|${u.id}">헷갈려요</button><button class="btn pri" data-rev="${b.id}|${u.id}">복습했어요</button></div></li>`).join('')}</ul>`
+        <div class="ln-act"><button class="btn" data-shaky="${esc(b.id)}|${esc(u.id)}">헷갈려요</button><button class="btn pri" data-rev="${esc(b.id)}|${esc(u.id)}">복습했어요</button></div></li>`).join('')}</ul>`
       : `<p class="muted">오늘 복습할 단원은 없어요.${soon ? ` 7일 안에 ${soon}단원이 다시 나와요.` : ''}</p>`}
     </section>
     <section class="card">
       <div class="ch"><h3>다음에 할 단원</h3></div>
       ${nexts.length ? `<ul class="ln-list">${nexts.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)}</span></div>
-        <div class="ln-act"><button class="btn" data-go="study">타이머 켜기</button><button class="btn pri" data-fin="${b.id}|${u.id}">다 했어요</button></div></li>`).join('')}</ul>`
+        <div class="ln-act"><button class="btn" data-go="study">타이머 켜기</button><button class="btn pri" data-fin="${esc(b.id)}|${esc(u.id)}">다 했어요</button></div></li>`).join('')}</ul>`
       : '<p class="muted">적어 둔 단원을 모두 끝냈어요. 새 교재를 더해 보세요.</p>'}
     </section>` : ''}
     <section class="card">
       <div class="ch"><h3>교재</h3></div>
       ${d.books.length ? `<ul class="ln-books">${d.books.map(b => `<li>
-        <button class="ln-bh" data-open="${b.id}" aria-expanded="${openBook === b.id}"><span class="ln-sub">${esc(b.subj)}</span><b>${esc(b.name)}</b><em>${b.units.filter(u => u.done).length}/${b.units.length} · ${pct(b)}%</em><i class="ln-prog"><i style="width:${pct(b)}%"></i></i></button>
-        ${openBook === b.id ? `<ol class="ln-units">${b.units.map(u => `<li><label><input type="checkbox" data-tog="${b.id}|${u.id}" ${u.done ? 'checked' : ''}><span>${esc(u.t)}</span></label><em>${nextLabel(u)}</em></li>`).join('')}</ol>
-          <div class="row ln-bact"><button class="btn" data-addu="${b.id}">단원 더하기</button><button class="btn" data-del="${b.id}">교재 지우기</button></div>` : ''}
+        <button class="ln-bh" data-open="${esc(b.id)}" aria-expanded="${openBook === b.id}"><span class="ln-sub">${esc(b.subj)}</span><b>${esc(b.name)}</b><em>${b.units.filter(u => u.done).length}/${b.units.length} · ${pct(b)}%</em><i class="ln-prog"><i style="width:${pct(b)}%"></i></i></button>
+        ${openBook === b.id ? `<ol class="ln-units">${b.units.map(u => `<li><label><input type="checkbox" data-tog="${esc(b.id)}|${esc(u.id)}" ${u.done ? 'checked' : ''}><span>${esc(u.t)}</span></label><em>${nextLabel(u)}</em></li>`).join('')}</ol>
+          <div class="row ln-bact"><button class="btn" data-addu="${esc(b.id)}">단원 더하기</button><button class="btn" data-del="${esc(b.id)}">교재 지우기</button></div>` : ''}
       </li>`).join('')}</ul>` : '<p class="muted">아직 교재가 없어요. 아래에서 지금 공부하는 책이나 강의를 하나 적어 보세요.</p>'}
     </section>
     <section class="card">
@@ -100,7 +106,7 @@ export function register(api) {
     $$('[data-addu]').forEach(el => el.onclick = () => {
       const d2 = load(), b = d2.books.find(x => x.id === el.dataset.addu); if (!b) return;
       const t2 = prompt('더할 단원 이름 (여러 개는 쉼표로)');
-      const add = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 30).map(s => cleanUnit({ t: s }));
+      const add = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 30).map(s => cleanUnit({ id: newId(), t: s }));
       if (!add.length) return; b.units.push(...add); save(d2); view();
     });
     $('#ln-add').onsubmit = e => {

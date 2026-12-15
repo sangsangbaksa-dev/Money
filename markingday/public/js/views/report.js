@@ -1,7 +1,8 @@
+import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, app, esc, today } from '../core/util.js';
 import { goalsData, num, recs, wrongItems } from '../domain/model.js';
-import { isPlus, paywall } from '../services/ai.js';
+import { canTrial, isPlus, paywall } from '../services/ai.js';
 
 // ── 종합 성적 리포트 (A4 한 장) ──
 export function report() {
@@ -37,11 +38,12 @@ export function report() {
   <section class="card rp"><h3>실수로 잃은 점수</h3><p>옮겨 적기 손실 <b>${lost}점</b> · 시간이 빠듯했던 시험 <b>${over}번</b> · 정리 안 한 오답 <b>${open}문항</b></p></section>
   <section class="card rp"><h3>다음 시험까지 할 일</h3>${todo.length ? `<ol class="rplist">${todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">지금 흐름을 그대로 이어 가면 돼요.</p>'}</section>
   </div>
-  ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보여요.</b> 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있어요.</p><button class="btn pri" data-go="plus">7일 무료로 보기</button></div>`}
+  ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보여요.</b> 시험 ${R.length}번 기록으로 만든 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있어요.</p><button class="btn pri" data-go="plus" id="rpgo">${canTrial() ? '7일 무료로 보기' : '플러스 알아보기'}</button></div>`}
   <p class="muted small rpfoot">마킹데이 종합 성적 리포트 · ${today()} 기준 · 이 기기에 저장된 기록으로 만들었어요</p>
   </div>`;
+  $('#rpgo')?.addEventListener('click', () => store.set('plusAsk', { k: 'report', at: Date.now() }));
   $('#rpprint').onclick = () => {
-    if (!on) return paywall('종합 성적 리포트 저장·인쇄는');
+    if (!on) return paywall('종합 성적 리포트 PDF 저장·인쇄는', 'report');
     document.body.classList.add('printing-rp'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-rp'), 500);
   };
 }

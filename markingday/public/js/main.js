@@ -6,7 +6,7 @@ import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
 import { goalsData, isDay, isObj, num, recs, setTodayTodos, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
-import { aiBtn, askAI, isPlus, MK, uid } from './services/ai.js';
+import { aiBtn, aiCap, aiLeft, askAI, isPlus, MK, uid } from './services/ai.js';
 import { gradeOf } from './widgets/stats.js';
 import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
@@ -44,10 +44,21 @@ migrateOld();
 applyTheme();
 addEventListener('load', () => applyTheme(), { once: true });
 // 기능 모듈(views/feat/*.js)은 아무것도 import하지 않고 register(api) 하나만 내보내요. 필요한 건 전부 이 api로 받아요.
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// 아이디가 없거나 겹치는 항목에 새 아이디를 줘요(예전 버전이 기기 아이디를 모든 기록에 똑같이 넣던 것 고침).
+// 하나라도 바꿨으면 true: 부른 쪽이 바로 저장해야 다음에 읽어도 같은 아이디예요.
+const fixIds = list => {
+  const seen = new Set(); let changed = false;
+  for (const x of list) { let id = x.id == null ? '' : String(x.id); if (!id || seen.has(id)) { id = newId(); changed = true; } x.id = id; seen.add(id); }
+  return changed;
+};
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
   recs, wrongItems, studyLog, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
-  subjects: () => SUBJ(), isPlus, gradeOf, MK, uid,
+  subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
+  // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
+  uid, newId, fixIds,
+  md: s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`, // 'YYYY-MM-DD' → '12월 5일'
   addView(name, fn, tab = 'home') { if (hasView(name)) throw new Error('view exists: ' + name); registerViews({ [name]: fn }); tabOf[name] = tab; },
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },

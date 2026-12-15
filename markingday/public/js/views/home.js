@@ -1,10 +1,10 @@
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
-import { head, icon } from '../core/ui.js';
+import { head, icon, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
 import { goalsData, recs, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import * as acct from '../lib/account.js';
-import { PLUS_AI, isPlus } from '../services/ai.js';
+import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
 import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
 import { toolCount } from './tools.js';
 
@@ -59,10 +59,27 @@ export function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
     <button class="qa" data-go="account">${icon('user')}<b>계정·설정</b><span>${acct.configured ? (acct.currentUser() ? esc(acct.currentUser().email || '로그인됨') : '로그인하면 기기끼리 기록 공유') : '이 기기에 저장 중'}</span></button>
   </section>
-  ${isPlus() ? '' : `<button class="plusbar" data-go="plus"><span><b>마킹데이 플러스</b> 마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음</span><em>7일 무료</em></button>`}
+  ${plusBar()}
   <p class="foot"><a href="#welcome" data-go="welcome">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. 기록은 이 기기에만 저장돼요.</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
+  const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>모의고사·내신 일정을 넣어 두세요</b></div>';
+}
+// 플러스 안내 한 줄: 상태(무료·체험 중·체험 끝)에 따라 문구가 바뀌어요. 플러스 이용 중이면 안 보여요
+function plusBar() {
+  const st = plusState(); if (st === 'pro') return '';
+  const bar = (t, sub, em, cls = '', wait = false) => `<button class="plusbar${cls}" id="plusbar"${wait ? ' data-wait="1"' : ''}><span><b>${t}</b> ${sub}</span><em>${em}</em></button>`;
+  const u = store.get('aiUse', { d: '', n: 0 }), usedToday = u.d === today() ? u.n : 0, waiting = !!store.get('plusWait', '');
+  if (st === 'trial') {
+    const d = trialDays();
+    if (d <= 1) return bar('무료 체험이 곧 끝나요', '끝나도 기록과 오답노트는 그대로 남아요', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
+    return bar(`무료 체험 ${d}일 남음`, `오늘 마킹쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
+  }
+  if (trialUsed() && !acct.configured) return waiting ? bar('체험이 끝났어요', '출시 알림을 신청해 두었어요', '플러스 보기', ' end')
+    : bar('체험이 끝났어요', '기록은 그대로예요. 정식 출시 때 알려 드릴까요?', '출시 알림 받기', ' end', true);
+  const hit = capHits().total;
+  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔어요 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음`;
+  return bar('마킹데이 플러스', sub, canTrial() ? '7일 무료' : '자세히');
 }
 export function exams() {
   app.innerHTML = head('시험 일정') + `<div class="card"><p class="muted">모의고사·학력평가·내신 날짜를 넣으면 D-day를 세어 드려요. 날짜는 학교·평가원 공지를 확인해 주세요.</p><div id="excal"></div></div>`;

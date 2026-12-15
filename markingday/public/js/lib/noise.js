@@ -9,6 +9,7 @@
 // 녹음을 못 받으면(첫 실행이 오프라인 등) 공조음·초침만 짧은 합성음으로 대신하고 나머지는 조용히 넘어가요.
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
 let timers = new Set(), levels = {}, running = false;
+const live = new Set();   // 이미 예약된 한 번짜리 소리(발소리 여러 걸음 등). 끌 때 같이 멈춰요
 let bufs = {}, beds = [], tickTimer = null;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
@@ -122,7 +123,8 @@ function play(b, { seat = pick(seats), gain = 1, offset = 0, dur, rate = 1, at =
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = seat.pan; g.connect(p); p.connect(dryBus); p.connect(send); nodes.push(p); }
   else { g.connect(dryBus); g.connect(send); }
   send.connect(wetBus);
-  src.onended = () => unhook(nodes);
+  live.add(src);
+  src.onended = () => { live.delete(src); unhook(nodes); };
   src.start(t, offset); src.stop(t + len + .02);
 }
 
@@ -253,6 +255,7 @@ export function stopNoise() {
   running = false;
   timers.forEach(t => clearTimeout(t)); timers.clear();
   try { stopBeds(); } catch {}
+  live.forEach(src => { try { src.stop(); } catch {} }); live.clear();
 }
 // 들어보기: 가까운 자리에서 한 번
 const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };

@@ -140,8 +140,10 @@ export function exam() {
   const listening = () => eng && Date.now() >= sess.t0 && Date.now() - sess.t0 < LISTEN * 1000;
   const quiet = () => listening() || !!S.run?.speaking || (!!sess.at && Date.now() < sess.t0 - 300000);
   let nzOn = false;
+  // 이 교시 화면이 아직 떠 있을 때만 소리를 켜요. 끝난 뒤 안내방송이 끝나며 소리를 다시 켜던 버그 방지
+  const live = () => !!S.run && S.run.queue[S.run.i] === sess && document.body.dataset.view === 'exam';
   const syncNoise = () => {
-    const want = !!S.run?.noise && !S.run.muted && !quiet();
+    const want = live() && !!S.run.noise && !S.run.muted && !quiet();
     if (want !== nzOn) { nzOn = want; want ? nzStart(S.run.noise) : stopNoise(); }
     $('#mute')?.classList.toggle('off', !nzOn);
   };
@@ -173,7 +175,7 @@ export function exam() {
   const ent = id => script.find(x => x.id === id);
   const say = (x, shown) => {
     banner(shown ?? x.text, x.bell);
-    if (voice) speak(x.text, { delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (S.run) { S.run.speaking = true; syncNoise(); } }, onend: () => { if (S.run) { S.run.speaking = false; syncNoise(); } } });
+    if (voice) speak(x.text, { delay: x.bell ? CHIME_MS[x.bell] || 1700 : 0, onstart: () => { if (live()) { S.run.speaking = true; syncNoise(); } }, onend: () => { if (S.run) S.run.speaking = false; if (live()) syncNoise(); } });
   };
   const el0 = (Date.now() - sess.t0) / 1000;
   sess.bc ??= {}; // 이미 지난 방송은 건너뛰어요 (다시 들어와도 반복 안 함)

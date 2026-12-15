@@ -16,8 +16,17 @@ export function plusState() {
 export const isPlus = () => plusState() !== 'free';
 export const aiCap = () => (isPlus() ? PLUS_AI : AI_LIMIT);
 export const trialDays = () => Math.max(0, Math.ceil((num(store.get('plusTrial', 0)) - Date.now()) / 864e5));
-export async function paywall(why) {
-  if (await ask(`${why} 마킹데이 플러스에서 쓸 수 있어요. 7일 동안 무료로 써 볼 수 있어요.`, '플러스 보기', '닫기')) go('plus');
+export const trialUsed = () => !!store.get('plusTrialUsed', false);
+// 체험은 결제 계정이 없는 지금(로컬 7일)만, 한 번만 열려요
+export const canTrial = () => !acct.configured && !trialUsed() && plusState() === 'free';
+// 무료 마킹쌤 하루 한도에 막힌 횟수 {d: 마지막 날, n: 그날 횟수, t: 누적}. 플러스 화면에서 "내가 얻는 것"을 보여 줄 때 써요
+export const capHits = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); return { today: c.d === today() ? num(c.n) : 0, total: num(c.t) || num(c.n) }; };
+const noteCapHit = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); store.set('aiCapHits', { d: today(), n: (c.d === today() ? num(c.n) : 0) + 1, t: (num(c.t) || num(c.n)) + 1 }); };
+// why: 막힌 기능을 이름으로 ("종합 성적 리포트 저장·인쇄는"), key: 플러스 화면에서 그 혜택을 맨 위에 보여 줄 때 쓰는 이름(ai·report·coach·ad)
+export async function paywall(why, key = '') {
+  store.set('plusAsk', { k: key, at: Date.now() });
+  const tail = canTrial() ? ' 7일 동안 무료로 먼저 써 볼 수 있어요.' : !acct.configured && trialUsed() ? ' 무료 체험은 이미 썼어요. 정식 출시 때 알림을 받아 볼 수 있어요.' : '';
+  if (await ask(`${why} 마킹데이 플러스에서 쓸 수 있어요.${tail}`, canTrial() ? '무료 체험 보기' : '플러스 보기', '닫기')) go('plus');
 }
 export const uid = () => { let u = store.get('uid', ''); if (!u) { u = Math.random().toString(36).slice(2, 12); store.set('uid', u); } return u; };
 export function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? Math.max(0, aiCap() - u.n) : aiCap(); }
@@ -36,7 +45,7 @@ export function thinkStart() {
 }
 export async function askAI(kind, payload, btn) {
   const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
-  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { isPlus() ? toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`) : paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 하루 ${PLUS_AI}번까지는`); return null; }
+  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { if (isPlus()) toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`); else { noteCapHit(); paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 마킹쌤 하루 ${PLUS_AI}번은`, 'ai'); } return null; }
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 마킹쌤이 생각 중'; }
   const thought = thinkStart();
   if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }

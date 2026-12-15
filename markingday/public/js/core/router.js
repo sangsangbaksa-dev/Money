@@ -3,6 +3,7 @@ import { store } from './store.js';
 import { closeDlg, icon } from './ui.js';
 import { $, $$ } from './util.js';
 import { stopNoise } from '../lib/noise.js';
+import { hush } from '../lib/broadcast.js';
 
 // ───────── 라우터와 탭 ─────────
 // 화면 목록은 main.js가 registerViews로 채워요 (라우터가 화면 모듈을 직접 import하면 순환이 커져서)
@@ -20,7 +21,11 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
-  if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
+  const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
+  // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
+  if (leftExam) { stopNoise(); if (v !== 'score') hush(); }
+  else if (document.body.dataset.view === 'score' && v !== 'score') hush();
+  else if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
   if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); S.paperView?.destroy(); S.paperView = null; }
   if (v !== 'noise' && S.fTick) { clearInterval(S.fTick); S.fTick = null; }
   leaveHooks.forEach(f => f(v));
@@ -32,6 +37,6 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   try { window.scrollTo(0, 0); } catch {}
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
 $('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg" alt=""><b>마킹데이</b></div>` +
   TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');

@@ -4,7 +4,7 @@
 // 저장 키: ex.pace, ex.grade, ex.target, ex.mistake, ex.dday
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj } = api;
-  const uid = () => (typeof api.uid === 'function' ? api.uid() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const uid = api.newId; // api.uid는 기기 아이디(항상 같은 값)라 기록 아이디로 쓰면 안 돼요
   const arr = v => (Array.isArray(v) ? v : []);
   const obj = v => (isObj(v) ? v : {});
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -185,6 +185,7 @@ export function register(api) {
     const g = obj(store.get(GRADE_KEY, {}));
     g.sems = arr(g.sems).filter(isObj); g.cuts = obj(g.cuts); g.cuts.n = g.cuts.n === 9 ? 9 : 5; g.cuts.pct = arr(g.cuts.pct);
     if (!g.sems.length) g.sems.push({ id: uid(), name: '1학년 1학기', rows: [] });
+    else if (api.fixIds(g.sems)) store.set(GRADE_KEY, g); // 예전 버전에서 모든 학기가 같은 아이디를 가졌던 것 고침
     if (!g.sems.find(s => s.id === g.cur)) g.cur = lastOf(g.sems).id;
     for (const s of g.sems) { s.rows = arr(s.rows).filter(isObj); s.name = String(s.name || '학기'); }
     return g;

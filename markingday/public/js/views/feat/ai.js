@@ -2,13 +2,10 @@
 // 개념 퀴즈 · 영단어 학습장 · 시간 배분 코치 · 시험 불안 상담 · 서술형 첨삭 · 개념 요약 노트
 // 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 모두 이 기기(localStorage)에만 저장돼요.
 export function register(api) {
-  const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, rich, recs, subjects, isPlus, today, fmt, num, go, render } = api;
+  const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const AI_LIMIT = 10, PLUS_AI = 40; // app.js와 같은 하루 횟수(표시용). 실제 제한은 askAI와 서버가 해요
-  const left = () => { const cap = isPlus() ? PLUS_AI : AI_LIMIT, u = store.get('aiUse', { d: '', n: 0 }); return u && u.d === today() ? Math.max(0, cap - num(u.n)) : cap; };
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있어요. 오늘 <b>${left()}번</b> 남았어요. 똑같은 요청은 횟수를 쓰지 않아요.</span></p>`;
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있어요. 오늘 <b>${aiLeft()}번</b> 남았어요. 똑같은 요청은 횟수를 쓰지 않아요.</span></p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
