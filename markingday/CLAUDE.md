@@ -10,7 +10,7 @@ main.js          진입점: 화면 등록(registerViews), 예전 기록 이전, 
 views/  화면      home goals notes study cards noise records report plus welcome ai-hub print account drill tools
 views/feat/ 기능 모듈 study exam life ai: import 없이 register(api) 하나만 내보냄. api는 main.js가 만듦. 키 접두사 st. ex. lf. ai2.
 exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기)
-                  scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄)
+                  scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄) · coach(AI 시험 코치) · namegrid(이름 격자 마킹)
 widgets/ 그림 조각 stats.js (성적표·히트맵·태그 등, 상태 없음)
 services/ 앱 서비스 ai(마킹쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
 domain/ 데이터    data(시험 체계 상수) · model(기록·오답·공부 읽기 도우미) · migrate(옛 기록 이전)
