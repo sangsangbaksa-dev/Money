@@ -10,8 +10,10 @@
 ## 플러스 (수익화)
 - 무료: 마킹 연습·시험 진행·채점·기록 전부, 마킹쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
 - 플러스: 7일 무료 체험. 마킹쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
-- 결제는 아직 연결 전이에요. 체험이 끝난 사람은 출시 알림만 남길 수 있어요(`plusWait`, 이 기기에만 저장).
-- 다음 단계: 결제(Stripe) 연결 → 서버(`api/ai.js`)에서 구독 확인. 지금 서버는 플러스 여부를 보지 않고 사람당·하루 한도로만 막아요.
+- 결제 흐름은 코드로 다 이어져 있어요: 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
+- 켜는 법: Supabase에 마이그레이션 실행 → 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) → Stripe에 월 구독 결제 링크·고객 포털 만들기 → `config.js`에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL`.
+- 안 켜면(지금) 7일 체험과 출시 알림(`plusWait`, 이 기기에만 저장)만 보여요.
+- 남은 일: 서버(`api/ai.js`)에서도 구독 확인. 지금 서버는 플러스 여부를 보지 않고 사람당·하루 한도로만 막아요.
 
 ## 코드 구조
 `public/js/` 아래 층별 폴더. 각 모듈은 자기보다 아래 층만 import한다.
@@ -60,5 +62,5 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 
 ## 계정 (선택)
 - `public/js/config.js`가 비어 있으면 계정 없이 모든 기능이 열린 로컬 모드.
-- 켜려면 Supabase에서 `supabase/migrations/001_init.sql`, `002_more_sync_keys.sql`을 차례로 실행하고 config.js에 URL·anon key를 넣는다. 결제(Stripe)는 연결하지 않았다.
+- 켜려면 Supabase에서 `supabase/migrations/001_init.sql`, `002_more_sync_keys.sql`을 차례로 실행하고 config.js에 URL·anon key를 넣는다. 결제는 위 "플러스" 절의 켜는 법대로.
 - 예전 버전(app.html)의 이 기기 기록은 첫 실행 때 자동으로 새 형식으로 옮겨진다. /app.html은 /로 이동.
