@@ -13,9 +13,9 @@ const freeReady = () => { const d = store.get('coachFree', ''); if (!/^\d{4}-\d{
 export function coachCard(rec) {
   const has = typeof rec.coach === 'string' && rec.coach;
   const head = `<p class="xh">AI 시험 코치</p>`;
-  if (has) return `<div class="card coach" id="coachbox">${head}<div class="aiout" id="coachout">${rich(rec.coach)}</div></div>`;
+  if (has) return `<div class="card coachcard" id="coachbox">${head}<div class="aiout" id="coachout">${rich(rec.coach)}</div></div>`;
   const locked = !isPlus() && !freeReady();
-  return `<div class="card coach" id="coachbox">${head}<p class="muted">${locked ? '플러스에서 시험마다 코칭을 받을 수 있어요' : '틀린 문항과 시간 쓴 흐름을 보고, 다음 시험 전략을 짧게 짚어 드려요'}</p>
+  return `<div class="card coachcard" id="coachbox">${head}<p class="muted">${locked ? '플러스에서 시험마다 코칭을 받을 수 있어요' : '틀린 문항과 시간 쓴 흐름을 보고, 다음 시험 전략을 짧게 짚어 드려요'}</p>
     ${locked ? '<button class="btn" data-go="plus">플러스 보기</button>' : aiBtn('aicoach', '이번 시험 코칭 받기')}<div class="aiout" id="coachout" hidden></div></div>`;
 }
 
