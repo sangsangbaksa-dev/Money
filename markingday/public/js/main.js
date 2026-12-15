@@ -23,6 +23,7 @@ import * as F_ai from './views/feat/ai.js';
 import * as F_exam from './views/feat/exam.js';
 import * as F_life from './views/feat/life.js';
 import * as F_study from './views/feat/study.js';
+import * as F_learn from './views/feat/learn.js';
 import { exams, home } from './views/home.js';
 import { noise } from './views/noise.js';
 import { notes } from './views/notes.js';
@@ -50,7 +51,7 @@ const API = {
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
-[F_study, F_exam, F_life, F_ai].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
+[F_study, F_learn, F_exam, F_life, F_ai].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
 if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
 render();

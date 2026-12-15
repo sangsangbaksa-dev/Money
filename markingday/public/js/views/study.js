@@ -41,6 +41,7 @@ export function bindAsk() {
     if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }
+const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
   const subj = r?.subject || store.get('studySub', '수학');
@@ -65,7 +66,7 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '잊기 전에 다시 볼 단원이 있어요' : '교재 단원을 끝내면 1·3·7·14·30일 뒤에 다시 보여 드려요'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">

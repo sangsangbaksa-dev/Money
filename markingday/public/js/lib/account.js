@@ -2,7 +2,7 @@
 import { CONFIG } from '../config.js';
 
 // 클라우드에 함께 올리는 설정·노트 (서버 user_data.key 허용 목록과 같아야 해요: migrations/002)
-export const SYNC_KEYS = ['notes', 'goals', 'noiseLv', 'study', 'todos', 'cards', 'exams', 'cuts', 'cp'];
+export const SYNC_KEYS = ['notes', 'goals', 'noiseLv', 'study', 'todos', 'cards', 'exams', 'cuts', 'cp', 'syllabus'];
 export const configured = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 let sb = null, user = null, profile = null;
 const listeners = new Set();

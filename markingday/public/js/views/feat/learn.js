@@ -1,0 +1,119 @@
+// 진도·복습: 교재와 단원을 적어 두고, 끝낸 단원을 1·3·7·14·30일 뒤에 다시 보게 해요.
+// 저장: store 'syllabus' = { books: [{ id, subj, name, units: [{ id, t, done: 'YYYY-MM-DD'|null, st: 0~5, next: 'YYYY-MM-DD'|null, last }] }] }
+export function register(api) {
+  const { store, app, $, $$, esc, head, toast, ask, today, addDays, dayDiff, isObj, isDay, uid } = api;
+  const IV = [1, 3, 7, 14, 30];
+  const SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
+  const KEY = 'syllabus';
+
+  api.addIcon('ln-path', '<path d="M4 19h4a3 3 0 0 0 3-3V8a3 3 0 0 1 3-3h6"/><circle cx="5" cy="19" r="1.6"/><path d="m17 2 3 3-3 3"/>');
+
+  const newId = () => (typeof uid === 'function' ? uid() : Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  const cleanUnit = u => ({ id: String(u.id || newId()), t: String(u.t || '').slice(0, 80), done: isDay(u.done) ? u.done : null, st: Math.max(0, Math.min(IV.length, +u.st || 0)), next: isDay(u.next) ? u.next : null, last: isDay(u.last) ? u.last : null });
+  const load = () => {
+    const d = store.get(KEY, {});
+    const books = (isObj(d) && Array.isArray(d.books) ? d.books : []).filter(isObj).map(b => ({ id: String(b.id || newId()), subj: SUBS.includes(b.subj) ? b.subj : '기타', name: String(b.name || '교재').slice(0, 40), units: (Array.isArray(b.units) ? b.units : []).filter(isObj).map(cleanUnit).filter(u => u.t) }));
+    return { books };
+  };
+  const save = d => store.set(KEY, d);
+  const dueList = (d = load()) => { const t = today(); const out = []; d.books.forEach(b => b.units.forEach(u => { if (u.done && u.next && u.next <= t) out.push({ b, u }); })); return out.sort((x, y) => x.u.next.localeCompare(y.u.next)); };
+  api.syllabusDue = () => dueList().length;
+
+  // 단원 끝냄 → 첫 복습은 하루 뒤
+  const finish = u => { const t = today(); u.done = t; u.st = 0; u.last = t; u.next = addDays(t, IV[0]); };
+  // 복습함 → 다음 간격으로, 다섯 번 다 보면 졸업
+  const reviewed = u => { const t = today(); u.st = Math.min(IV.length, u.st + 1); u.last = t; u.next = u.st >= IV.length ? null : addDays(t, IV[u.st]); };
+  // 헷갈림 → 다시 하루 뒤부터
+  const shaky = u => { const t = today(); u.st = 0; u.last = t; u.next = addDays(t, IV[0]); };
+  const undo = u => { u.done = null; u.st = 0; u.next = null; u.last = null; };
+
+  const parseUnits = (txt, n) => {
+    const lines = String(txt || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 120);
+    if (lines.length) return lines.map(t => cleanUnit({ t }));
+    const k = Math.max(0, Math.min(120, Math.round(+n || 0)));
+    return Array.from({ length: k }, (_, i) => cleanUnit({ t: `${i + 1}단원` }));
+  };
+  const nextLabel = u => { if (!u.done) return ''; if (!u.next) return '복습 다 끝남'; const dd = dayDiff(u.next); return dd <= 0 ? '오늘 복습' : dd === 1 ? '내일 복습' : `${dd}일 뒤 복습`; };
+  const pct = b => (b.units.length ? Math.round(b.units.filter(u => u.done).length / b.units.length * 100) : 0);
+
+  let openBook = null;
+
+  function view() {
+    const d = load(), due = dueList(d), t = today();
+    const nexts = d.books.map(b => ({ b, u: b.units.find(u => !u.done) })).filter(x => x.u);
+    const doneToday = d.books.reduce((a, b) => a + b.units.filter(u => u.last === t).length, 0);
+    const soon = d.books.reduce((a, b) => a + b.units.filter(u => u.next && u.next > t && dayDiff(u.next) <= 7).length, 0);
+
+    app.innerHTML = head('진도·복습') + `
+    <p class="muted ln-lead">교재와 단원을 적어 두고 끝낸 단원에 표시하면, 잊을 때쯤(1·3·7·14·30일 뒤) 다시 볼 차례를 알려 드려요.</p>
+    ${d.books.length ? `
+    <section class="grid4 ln-stats">
+      <div class="card"><small>오늘 복습</small><strong>${due.length}<em>단원</em></strong></div>
+      <div class="card"><small>오늘 손댄 단원</small><strong>${doneToday}<em>개</em></strong></div>
+      <div class="card"><small>7일 안 복습</small><strong>${soon}<em>단원</em></strong></div>
+      <div class="card"><small>교재</small><strong>${d.books.length}<em>권</em></strong></div>
+    </section>
+    <section class="card">
+      <div class="ch"><h3>오늘 다시 볼 단원</h3></div>
+      ${due.length ? `<ul class="ln-list">${due.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)} · ${u.st + 1}번째 복습${u.next < t ? ` · ${-dayDiff(u.next)}일 밀림` : ''}</span></div>
+        <div class="ln-act"><button class="btn" data-shaky="${b.id}|${u.id}">헷갈려요</button><button class="btn pri" data-rev="${b.id}|${u.id}">복습했어요</button></div></li>`).join('')}</ul>`
+      : `<p class="muted">오늘 복습할 단원은 없어요.${soon ? ` 7일 안에 ${soon}단원이 다시 나와요.` : ''}</p>`}
+    </section>
+    <section class="card">
+      <div class="ch"><h3>다음에 할 단원</h3></div>
+      ${nexts.length ? `<ul class="ln-list">${nexts.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)}</span></div>
+        <div class="ln-act"><button class="btn" data-go="study">타이머 켜기</button><button class="btn pri" data-fin="${b.id}|${u.id}">다 했어요</button></div></li>`).join('')}</ul>`
+      : '<p class="muted">적어 둔 단원을 모두 끝냈어요. 새 교재를 더해 보세요.</p>'}
+    </section>` : ''}
+    <section class="card">
+      <div class="ch"><h3>교재</h3></div>
+      ${d.books.length ? `<ul class="ln-books">${d.books.map(b => `<li>
+        <button class="ln-bh" data-open="${b.id}" aria-expanded="${openBook === b.id}"><span class="ln-sub">${esc(b.subj)}</span><b>${esc(b.name)}</b><em>${b.units.filter(u => u.done).length}/${b.units.length} · ${pct(b)}%</em><i class="ln-prog"><i style="width:${pct(b)}%"></i></i></button>
+        ${openBook === b.id ? `<ol class="ln-units">${b.units.map(u => `<li><label><input type="checkbox" data-tog="${b.id}|${u.id}" ${u.done ? 'checked' : ''}><span>${esc(u.t)}</span></label><em>${nextLabel(u)}</em></li>`).join('')}</ol>
+          <div class="row ln-bact"><button class="btn" data-addu="${b.id}">단원 더하기</button><button class="btn" data-del="${b.id}">교재 지우기</button></div>` : ''}
+      </li>`).join('')}</ul>` : '<p class="muted">아직 교재가 없어요. 아래에서 지금 공부하는 책이나 강의를 하나 적어 보세요.</p>'}
+    </section>
+    <section class="card">
+      <div class="ch"><h3>교재 더하기</h3></div>
+      <form id="ln-add" class="ln-form">
+        <div class="row"><label><span>과목</span><select name="subj">${SUBS.map(s => `<option>${s}</option>`).join('')}</select></label>
+        <label><span>이름</span><input name="name" maxlength="40" placeholder="예: 수학의 바이블 수1" required></label></div>
+        <label><span>단원 목록 <em class="muted">한 줄에 하나</em></span><textarea name="units" rows="4" placeholder="1. 지수와 로그&#10;2. 지수함수와 로그함수&#10;3. 삼각함수"></textarea></label>
+        <div class="row"><label><span>목록 대신 단원 수만</span><input name="n" type="number" min="1" max="120" inputmode="numeric" placeholder="예: 12"></label><button class="btn pri">더하기</button></div>
+      </form>
+    </section>`;
+
+    const find = (d2, key) => { const [bid, id] = key.split('|'); const b = d2.books.find(x => x.id === bid); return { b, u: b?.units.find(x => x.id === id) }; };
+    const act = (sel, fn, msg) => $$(`[${sel}]`).forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', () => {
+      const d2 = load(), { b, u } = find(d2, el.getAttribute(sel)); if (!u) return; fn(u, el); save(d2); if (msg) toast(typeof msg === 'function' ? msg(u, b) : msg); view();
+    }));
+    act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤예요` : '이 단원은 복습을 다 마쳤어요'));
+    act('data-shaky', shaky, '내일 다시 보여 드릴게요');
+    act('data-fin', finish, '첫 복습은 내일이에요');
+    act('data-tog', (u, el) => (el.checked ? finish(u) : undo(u)));
+    $$('[data-open]').forEach(el => el.onclick = () => { openBook = openBook === el.dataset.open ? null : el.dataset.open; view(); });
+    $$('[data-del]').forEach(el => el.onclick = async () => {
+      const d2 = load(), b = d2.books.find(x => x.id === el.dataset.del); if (!b) return;
+      if (!(await ask(`'${b.name}' 교재와 단원 기록을 지울까요?`, '지우기'))) return;
+      d2.books = d2.books.filter(x => x !== b); save(d2); openBook = null; view();
+    });
+    $$('[data-addu]').forEach(el => el.onclick = () => {
+      const d2 = load(), b = d2.books.find(x => x.id === el.dataset.addu); if (!b) return;
+      const t2 = prompt('더할 단원 이름 (여러 개는 쉼표로)');
+      const add = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 30).map(s => cleanUnit({ t: s }));
+      if (!add.length) return; b.units.push(...add); save(d2); view();
+    });
+    $('#ln-add').onsubmit = e => {
+      e.preventDefault();
+      const f = new FormData(e.target), name = String(f.get('name') || '').trim();
+      const units = parseUnits(f.get('units'), f.get('n'));
+      if (!name) return;
+      if (!units.length) { toast('단원 목록이나 단원 수를 적어 주세요'); return; }
+      const d2 = load(), b = { id: newId(), subj: SUBS.includes(f.get('subj')) ? f.get('subj') : '기타', name: name.slice(0, 40), units };
+      d2.books.push(b); save(d2); openBook = b.id; toast(`${units.length}개 단원을 더했어요`); view();
+    };
+  }
+
+  api.addView('syllabus', view, 'study');
+  api.addTool({ id: 'syllabus', view: 'syllabus', group: 'study', icon: 'ln-path', title: '진도·복습', sub: '교재 단원 진도와 1·3·7·14·30일 복습' });
+}
