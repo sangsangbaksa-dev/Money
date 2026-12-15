@@ -21,6 +21,7 @@ export function drill(arg) {
     <p class="muted">위에 뜨는 <b>시험지 답</b>을 아래 OMR에 그대로 옮겨요. 다 칠하면 걸린 시간과 실수를 바로 알려 드려요. 한 문항에 2초 안쪽이면 실전에서 넉넉해요.</p>
     <div class="dsizes">${sizes.map(([n, t, s]) => `<button class="dsz" data-dn="${n}"><b>${t}</b><span>${s}</span><em>${D.best[n] ? `최고 ${sec1(D.best[n])}` : '첫 기록 남기기'}</em></button>`).join('')}</div>
     ${last ? `<p class="dlast">지난 기록 · ${esc(last.n)}문항 ${sec1(num(last.sec))}${last.miss ? ` · 실수 ${esc(last.miss)}개` : ' · 실수 없음'}</p>` : ''}
+    ${(r => r.length >= 2 ? `<p class="dlast">최근 ${r.length}번(${esc(last.n)}문항) 평균 ${sec1(r.reduce((a, x) => a + num(x.sec), 0) / r.length)} · 문항당 ${(r.reduce((a, x) => a + num(x.sec), 0) / r.length / num(last.n)).toFixed(2)}초</p>` : '')(last ? D.log.filter(x => x.n === last.n).slice(-5) : [])}
   </div>`;
   $$('[data-dn]').forEach(b => b.onclick = () => drillRun(+b.dataset.dn));
 }

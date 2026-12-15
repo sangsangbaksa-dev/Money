@@ -827,3 +827,10 @@ body[data-view=welcome] #tabs{display:none}
 .toolsearch{margin:0 0 18px}
 .toolnone{text-align:center;padding:24px 0}
 .qa[hidden],.toolsec[hidden],.toolnone[hidden]{display:none}
+/* 빠른 버튼이 줄을 다 채우지 못하면 마지막 버튼을 늘려 빈칸을 없앰 */
+.homequick .qa:last-child:nth-child(odd){grid-column:span 2}
+@media (min-width:640px){
+  .homequick .qa:last-child:nth-child(odd){grid-column:auto}
+  .homequick .qa:last-child:nth-child(4n+3){grid-column:span 2}
+  .homequick .qa:last-child:nth-child(4n+2){grid-column:span 3}
+}

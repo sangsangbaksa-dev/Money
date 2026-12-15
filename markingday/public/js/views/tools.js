@@ -5,6 +5,7 @@ import { $$, app, esc } from '../core/util.js';
 
 const GROUPS = [['study', '공부 관리'], ['exam', '실전·성적'], ['ai', '마킹쌤 AI'], ['life', '마음·생활']];
 const TOOLS = [];
+export const toolCount = () => TOOLS.length;
 export const addTool = t => { if (t && t.view && !TOOLS.some(x => x.id === t.id)) TOOLS.push(t); };
 
 // 최근 연 도구 4개를 맨 위에 보여 줘요 (store 'toolsRecent' = [id, ...])
@@ -14,13 +15,17 @@ const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '
 export function tools() {
   const R = recent();
   app.innerHTML = pageTitle('도구 모음', `시험 준비에 필요한 도구 ${TOOLS.length}가지를 한곳에 모았어요`) +
-    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 단어, 호흡)" aria-label="도구 찾기">` +
+    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 호흡) · Enter로 열기" aria-label="도구 찾기">` +
     (R.length ? `<section class="toolsec"><h2>최근에 쓴 도구</h2><div class="quick tools">${R.map(card).join('')}</div></section>` : '') +
     GROUPS.map(([g, label]) => {
       const l = TOOLS.filter(t => t.group === g); if (!l.length) return '';
       return `<section class="toolsec" data-g><h2>${label}</h2><div class="quick tools">${l.map(card).join('')}</div></section>`;
     }).join('') + `<p class="muted toolnone" hidden>찾는 도구가 없어요. 다른 말로 찾아보세요.</p>`;
   const q = app.querySelector('.toolsearch');
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const f = app.querySelector('.toolsec[data-g]:not([hidden]) [data-q]:not([hidden])'); if (f && q.value.trim()) { e.preventDefault(); f.click(); } }
+    else if (e.key === 'Escape' && q.value) { q.value = ''; q.dispatchEvent(new Event('input')); }
+  });
   q.addEventListener('input', () => {
     const v = q.value.trim().toLowerCase(); let n = 0;
     $$('.toolsec').forEach(sec => {
