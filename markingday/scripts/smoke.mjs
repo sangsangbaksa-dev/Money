@@ -20,6 +20,8 @@ try {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   await ctx.route(/supabase|googleapis|gstatic|jsdelivr|esm\.sh/, r => r.abort());
+  // AI 서버는 로컬에 없으니 가짜 응답 (코치 흐름 확인용)
+  await ctx.route(/\/api\/ai/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '1. 진단: 스모크 테스트 코칭이에요.' }) }));
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, seed);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -48,6 +50,14 @@ try {
   if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(500); }
   const recs = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).length);
   if (recs < 2) errs.push('채점 후 기록이 저장되지 않음');
+  // AI 시험 코치: 결과 화면에서 코칭 받기 → 표시·기록 저장
+  if (!(await page.$('#aicoach'))) errs.push('결과 화면에 AI 시험 코치 버튼이 없음');
+  else {
+    await page.click('#aicoach'); await page.waitForSelector('#coachout:not([hidden])', { timeout: 8000 }).catch(() => {});
+    const shown = await page.evaluate(() => (document.querySelector('#coachout')?.textContent || '').includes('스모크 테스트 코칭'));
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).some(r => r.coach));
+    if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
+  }
   await browser.close();
   ok = !errs.length;
 } catch (e) { errs.push('runner: ' + e.message); } finally { srv.kill(); }
