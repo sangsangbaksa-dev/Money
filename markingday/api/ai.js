@@ -113,6 +113,9 @@ const strs = (a, max, n) => (Array.isArray(a) ? a : []).map(x => line(x, n)).fil
 export function cleanAI(kind, o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { error: 'AI 답의 모양이 이상해요. 다시 눌러 주세요' };
   if (kind === 'quiz') {
+    // 'n분의 m'처럼 말로 쓴 분수(가끔 '9지분의 4' 같은 오타도 나와요)를 m/n으로 통일해요
+    const frac = t => String(t ?? '').replace(/(\d+)\s*[가-힣]?분의\s*(\d+)/g, '$2/$1');
+    (Array.isArray(o.questions) ? o.questions : []).forEach(x => { if (x && typeof x === 'object') { x.q = frac(x.q); x.explain = frac(x.explain); if (Array.isArray(x.choices)) x.choices = x.choices.map(frac); } });
     const questions = (Array.isArray(o.questions) ? o.questions : []).map(x => {
       const choices = Array.isArray(x?.choices) ? x.choices.map(c => line(String(c ?? '').replace(/^\s*(?:[①-⑤]|\(?[1-5][).]\s)/, ''), 120)) : [];
       const answer = Math.round(+x?.answer);
@@ -159,6 +162,7 @@ function buildTools(kind, p) {
     return {
       parts: [{ text: `과목: ${subject}\n단원·개념: ${unit}\n난이도: ${lv}\n\n이 단원의 핵심 개념을 확인하는 새 객관식 문제 5개를 만들어 주세요. 고등학교 교육과정 안에서, 서로 다른 개념이나 관점을 묻게 해 주세요.
 - 보기는 꼭 5개, 정답은 하나뿐이어야 해요. 보기 앞에 번호(①, 1.)는 붙이지 마세요.
+- 분수는 4/9처럼 숫자와 /로 쓰세요. '9분의 4'처럼 말로 쓰지 마세요.
 - answer는 정답 보기의 번호(1~5).
 - explain은 정답인 이유와 헷갈리기 쉬운 오답 하나가 틀린 이유를 150자 이내로.
 - 계산 문제는 숫자를 다시 계산해서 정답이 맞는지 확인하세요. 단원 이름이 교육과정에 없거나 무엇인지 모르겠으면 그 과목의 가장 가까운 기본 개념으로 내세요.
