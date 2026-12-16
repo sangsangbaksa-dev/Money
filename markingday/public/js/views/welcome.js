@@ -15,7 +15,7 @@ export function welcome() {
       <h1>문제는 풀었는데,<br>마킹에서 점수를 잃지 않게.</h1>
       <p class="lp-lead">실제 답안지와 같은 배치의 OMR, 시험장 소리와 안내방송, 교시별 시간표로 시험 날을 그대로 연습해요. 채점과 오답 정리는 끝나자마자 바로.</p>
       <div class="lp-cta"><button class="btn pri big" data-go="setup">무료로 시험 시작</button><button class="btn big" data-go="home">둘러보기</button></div>
-      <p class="lp-note">가입 없이 바로 써요 · 기록은 이 기기에 저장</p>
+      <p class="lp-note">무료 가입 · 기록은 계정에 저장돼 휴대폰·컴퓨터에서 이어져요</p>
     </div>
     <figure class="lp-art"><img src="img/mascot/cheer-512.webp" width="360" height="360" alt="마킹데이 캐릭터 마킹쌤"><figcaption>마킹쌤</figcaption></figure>
   </section>

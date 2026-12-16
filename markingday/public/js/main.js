@@ -1,7 +1,7 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
-import { go, hasView, registerViews, render, tabOf } from './core/router.js';
+import { go, hasView, registerViews, render, setGate, tabOf } from './core/router.js';
 import { SUBJ } from './core/state.js';
-import { store, syncSoon } from './core/store.js';
+import { onPulled, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
@@ -68,8 +68,24 @@ const API = {
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
 [F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
-acct.onAuth(() => { if (document.body.dataset.view === 'account' || document.body.dataset.view === 'home') render(document.body.dataset.view); syncSoon(); });
-if (acct.configured) acct.init().then(() => syncSoon()).catch(() => {});
+// 계정 방식: 로그인 전에는 소개와 로그인·가입 화면만 열려요
+const OPEN = new Set(['welcome', 'account']);
+setGate(v => {
+  const out = acct.required && !acct.signedIn();
+  document.body.classList.toggle('guest', out);
+  return (out && !OPEN.has(v)) || acct.isRecovering() ? 'account' : null;
+});
+const view = () => document.body.dataset.view;
+// 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
+acct.onAuth(u => {
+  if (u) syncSoon(0);
+  if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go('home');
+  else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');
+});
+// 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); });
+if (acct.configured) acct.init().then(u => { if (u) syncSoon(0); }).catch(() => {});
 render();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;

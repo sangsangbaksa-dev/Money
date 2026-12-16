@@ -1,0 +1,22 @@
+/* 회원가입·로그인 (views/account.js) */
+body.guest #tabs{display:none}
+body.guest #app{padding-bottom:40px}
+@media (min-width:1000px){body.guest:not([data-view=exam]) #app{margin-left:auto;margin-right:auto}}
+.auth{display:grid;gap:20px;max-width:880px;margin:24px auto 8px;align-items:center}
+.auth-side{text-align:center}
+.auth-side img{display:block;margin:0 auto 10px}
+.auth-side h2{font-size:26px;margin-bottom:8px}
+.auth-side p{margin:0 auto;max-width:380px}
+.auth-note{margin-top:12px!important;padding:10px 14px;border-radius:var(--r2);background:var(--oksoft);color:var(--ok);font-weight:600;font-size:14px}
+.auth-card{width:100%;max-width:420px;margin:0 auto;padding:22px}
+.auth-card>img{display:block;margin:0 auto 6px}
+.auth-card h2,.auth-card h3{text-align:center}
+.auth-card .seg{margin-bottom:4px}
+.auth-card .btn.big{width:100%}
+.auth-card label small{font-weight:400}
+.auth .chk{display:flex!important;align-items:flex-start;gap:10px;font-weight:500;color:var(--ink)}
+.auth .chk input{width:20px;height:20px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--accbtn)}
+.auth .chk a{color:var(--acctx)}
+.auth-err{margin:0;padding:10px 12px;border-radius:var(--r2);background:var(--badsoft);color:var(--bad);font-size:14px;font-weight:600}
+.btn.link{background:none;box-shadow:none;border:0;color:var(--ink2);text-decoration:underline;justify-self:center;min-height:44px}
+@media (min-width:760px){.auth{grid-template-columns:1fr 1fr}.auth-side{text-align:left}.auth-side img{margin:0 0 10px}.auth-side p{margin:0}}

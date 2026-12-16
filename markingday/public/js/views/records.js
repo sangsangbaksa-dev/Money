@@ -94,7 +94,7 @@ export function weakplanPayload(R) {
   const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }
-export const backupCard = () => `<div class="card tools"><span class="muted">기록은 이 기기에만 있어요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+export const backupCard = () => `<div class="card tools"><span class="muted">기록을 파일로도 따로 보관할 수 있어요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
   $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있어요. 백업 복사를 써 주세요'); } };

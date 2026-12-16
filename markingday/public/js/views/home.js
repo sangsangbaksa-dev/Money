@@ -67,7 +67,7 @@ export function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
   </section>
   ${plusBar()}
-  <p class="foot"><a href="intro.html">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. ${acct.currentUser() ? '계정 설정에서 동기화 상태를 확인하세요.' : '기록은 이 기기에 저장돼요.'}</p>`;
+  <p class="foot"><a href="intro.html">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. ${acct.configured ? '기록은 내 계정에 저장돼요.' : '기록은 이 기기에 저장돼요.'}</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
@@ -122,7 +122,7 @@ function plusBar() {
     if (d <= 1) return bar('무료 체험이 곧 끝나요', '끝나도 기록과 오답노트는 그대로 남아요', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
     return bar(`무료 체험 ${d}일 남음`, `오늘 마킹쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
   }
-  if (trialUsed() && !acct.configured) return waiting ? bar('체험이 끝났어요', '출시 알림을 신청해 두었어요', '플러스 보기', ' end')
+  if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났어요', '출시 알림을 신청해 두었어요', '플러스 보기', ' end')
     : bar('체험이 끝났어요', '기록은 그대로예요. 정식 출시 때 알려 드릴까요?', '출시 알림 받기', ' end', true);
   const hit = capHits().total;
   const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔어요 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음`;

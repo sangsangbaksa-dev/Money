@@ -15,10 +15,14 @@ export const onNavigate = f => leaveHooks.push(f);
 // 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
 export const tabOf = {};
 export const hasView = v => !!views[v];
+// 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요
+let gate = null;
+export const setGate = f => { gate = f; };
 export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
 export function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
   if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
+  const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
   const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';

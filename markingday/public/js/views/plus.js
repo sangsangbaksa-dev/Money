@@ -25,7 +25,7 @@ export function plus() {
   const faq = [
     ['해지는 어떻게 해요?', pay ? '구독 관리에서 언제든 해지할 수 있어요.' : '지금은 결제가 없어서 해지할 것도 없어요. 결제를 시작하면 구독 관리에서 언제든 해지할 수 있게 할게요.'],
     ['무료로 돌아가면 기록은요?', '시험 기록, 오답노트, 공부 시간은 그대로 남아요. 플러스에서 늘어난 횟수와 리포트 저장만 무료 기준으로 돌아가요.'],
-    !acct.configured && ['체험이 끝나면 돈이 나가요?', '아니요. 결제 정보를 받지 않아서 7일이 지나면 저절로 무료로 돌아가요.'],
+    !acct.hasCheckout() && ['체험이 끝나면 돈이 나가요?', '아니요. 결제 정보를 받지 않아서 7일이 지나면 저절로 무료로 돌아가요.'],
     !pay && ['가격은 얼마예요?', '아직 정하지 않았어요. 출시 때 이 화면에서 먼저 알려 드려요.'],
   ].filter(Boolean);
   app.innerHTML = pageTitle('마킹데이 플러스', '실전 연습은 무료 그대로, 분석과 마킹쌤을 더 많이') + `
@@ -49,7 +49,7 @@ export function plus() {
       ${st !== 'pro' && pay && buy ? `<a class="btn pri" id="buy" href="${esc(buy)}" target="_blank" rel="noopener">플러스 시작 · ${esc(acct.priceLabel())}</a><button class="btn" id="paid">결제했어요</button>` : ''}
       ${st !== 'pro' && pay && !buy && !me ? '<button class="btn pri" id="login">로그인하고 플러스 시작</button>' : ''}
       ${st === 'pro' && portal ? `<a class="btn" href="${esc(portal)}" target="_blank" rel="noopener">구독 관리</a>` : ''}
-      ${st === 'free' && !used && !acct.configured ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
+      ${st === 'free' && !used && !acct.hasCheckout() ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
       ${st === 'free' && used && !(pay && buy) ? '<p class="muted">무료 체험을 이미 썼어요. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있어요.</p>' : ''}
       ${st !== 'pro' && !pay ? `<button class="btn" id="pwait">${wait ? '출시 알림 신청됨' : '유료 출시 알림 받기'}</button>` : ''}
     </div>

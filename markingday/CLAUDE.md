@@ -21,12 +21,12 @@ lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(
 - 레이어 규칙은 `scripts/check.mjs`가 검사한다. 위반하면 실패.
 - 라우터는 화면을 import하지 않는다. 화면 추가는 `main.js`의 `registerViews`, 화면 떠날 때 정리는 `onNavigate(fn)`.
 - 여러 모듈이 다시 대입하는 상태는 `core/state.js`의 `S`(S.run, S.tick, S.cur …)만 쓴다. 새 최상위 `let`을 export해서 밖에서 대입하지 말 것 (ES 모듈에선 안 됨).
-- 저장은 `store.get/set` (키 앞에 `md.` 자동). 동기화 대상 키는 `lib/account.js`의 `SYNC_KEYS`.
+- 저장은 `store.get/set` (키 앞에 `md.` 자동). 동기화 대상은 `lib/account.js`의 `isSyncKey`(기기 전용 키 목록 DEVICE 밖의 모든 키). 기기에만 둘 새 키는 DEVICE에 넣는다.
 
 ## 2. 꼭 지킬 것
 - **sw.js**: js/css 파일을 추가·이동·삭제하면 `node markingday/scripts/check.mjs --fix`로 FILES 갱신, 그리고 `V = 'markingday-vNN'` 숫자 +1. 앱 파일을 고쳤을 때도 V +1.
 - 시험 화면(exam)에는 광고·결제 안내를 절대 넣지 않는다. 몰입이 제품 가치.
-- 기록은 기기 우선(로컬 모드). `config.js`가 비어 있어도 모든 기능이 돌아가야 한다.
+- 계정 방식(2026-12-16~): `config.js`에 Supabase가 있으면 로그인해야 쓰고, 기기 전용 키(`lib/account.js` DEVICE)를 뺀 모든 `md.*` 데이터가 계정에 동기화된다. 기기에는 빠르게 쓰려는 사본만 두고, 로그아웃하면 지운다. `config.js`가 비어 있으면 예전 로컬 모드로 모든 기능이 돌아가야 한다.
 - AI 키는 서버(`api/ai.js`, Vercel 환경 변수)에만. 페이지 코드에 키 금지.
 - 화면 문구·주석은 지금처럼 쉬운 해요체 한국어. 사람이 쓴 것처럼, 군더더기 없이.
 - 옛 데이터가 깨지지 않게: 읽을 때 기본값 채우기(`recs()` 방식). 형식 바꾸면 `domain/migrate.js`에 이전 코드.

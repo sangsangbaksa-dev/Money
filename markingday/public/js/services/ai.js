@@ -7,9 +7,9 @@ import * as acct from '../lib/account.js';
 
 // ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
 export const AI_LIMIT = 10, PLUS_AI = 40;
-// 마킹데이 플러스: 결제 계정이 연결되면 그 구독 상태를, 아직이면(지금) 7일 무료 체험만 써요. 가격·결제는 출시 때 정해요
+// 마킹데이 플러스: 계정에 구독(pro)이 있으면 그걸, 아니면 이 기기의 7일 무료 체험을 써요. 가격·결제는 출시 때 정해요
 export function plusState() {
-  if (acct.configured) return acct.isPro() ? 'pro' : 'free';
+  if (acct.isPro()) return 'pro';
   const t = num(store.get('plusTrial', 0));
   return t && Date.now() < t ? 'trial' : 'free';
 }
@@ -17,15 +17,15 @@ export const isPlus = () => plusState() !== 'free';
 export const aiCap = () => (isPlus() ? PLUS_AI : AI_LIMIT);
 export const trialDays = () => Math.max(0, Math.ceil((num(store.get('plusTrial', 0)) - Date.now()) / 864e5));
 export const trialUsed = () => !!store.get('plusTrialUsed', false);
-// 체험은 결제 계정이 없는 지금(로컬 7일)만, 한 번만 열려요
-export const canTrial = () => !acct.configured && !trialUsed() && plusState() === 'free';
+// 체험은 이 기기에서 한 번만 7일 동안 열려요 (결제 연결 전이라 결제 정보를 받지 않아요)
+export const canTrial = () => !trialUsed() && plusState() === 'free';
 // 무료 마킹쌤 하루 한도에 막힌 횟수 {d: 마지막 날, n: 그날 횟수, t: 누적}. 플러스 화면에서 "내가 얻는 것"을 보여 줄 때 써요
 export const capHits = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); return { today: c.d === today() ? num(c.n) : 0, total: num(c.t) || num(c.n) }; };
 const noteCapHit = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); store.set('aiCapHits', { d: today(), n: (c.d === today() ? num(c.n) : 0) + 1, t: (num(c.t) || num(c.n)) + 1 }); };
 // why: 막힌 기능을 이름으로 ("종합 성적 리포트 저장·인쇄는"), key: 플러스 화면에서 그 혜택을 맨 위에 보여 줄 때 쓰는 이름(ai·report·coach·ad)
 export async function paywall(why, key = '') {
   store.set('plusAsk', { k: key, at: Date.now() });
-  const tail = canTrial() ? ' 7일 동안 무료로 먼저 써 볼 수 있어요.' : !acct.configured && trialUsed() ? ' 무료 체험은 이미 썼어요. 정식 출시 때 알림을 받아 볼 수 있어요.' : '';
+  const tail = canTrial() ? ' 7일 동안 무료로 먼저 써 볼 수 있어요.' : trialUsed() && !acct.hasCheckout() ? ' 무료 체험은 이미 썼어요. 정식 출시 때 알림을 받아 볼 수 있어요.' : '';
   if (await ask(`${why} 마킹데이 플러스에서 쓸 수 있어요.${tail}`, canTrial() ? '무료 체험 보기' : '플러스 보기', '닫기')) go('plus');
 }
 export const uid = () => { let u = store.get('uid', ''); if (!u) { u = Math.random().toString(36).slice(2, 12); store.set('uid', u); } return u; };

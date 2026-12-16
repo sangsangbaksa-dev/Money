@@ -10,8 +10,17 @@ export const store = {
     }
   },
 };
-// 로그인 + Pro일 때만 잠시 뒤 클라우드와 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
+// 로그인했으면 바뀐 뒤 잠시 있다가 계정과 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
 export let syncT = null, syncing = false;
-export function syncSoon() { if (!acct.configured || !acct.currentUser() || !acct.isPro() || syncing) return; clearTimeout(syncT); syncT = setTimeout(runSync, 1500); }
-export async function runSync() { syncing = true; try { await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch (e) { console.warn('sync', e); } finally { syncing = false; } }
+const pulledFns = new Set();
+// 다른 기기에서 바뀐 데이터를 받아 왔을 때 부를 함수 (main.js가 화면을 다시 그려요)
+export const onPulled = fn => pulledFns.add(fn);
+export function syncSoon(ms = 1500) { if (!acct.configured || !acct.currentUser()) return; clearTimeout(syncT); syncT = setTimeout(() => (syncing ? syncSoon(ms) : runSync()), ms); }
+// 성공하면 true. 실패(오프라인 등)면 false라서 로그아웃 전에 확인할 수 있어요
+export async function runSync() {
+  if (syncing) return false;
+  syncing = true;
+  try { const r = await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
+  catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
+}
 export const mem = {};
