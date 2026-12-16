@@ -16,6 +16,8 @@ const listeners = new Set();
 export const onAuth = fn => listeners.add(fn);
 const emit = () => listeners.forEach(fn => { try { fn(user); } catch {} });
 
+// 학원용(lib/academy.js)이 같은 연결을 써요
+export const db = () => client();
 async function client() {
   if (!configured) return null;
   if (sb) return sb;

@@ -1,0 +1,114 @@
+// 학원용: 학원 만들기·강사 초대·반·학생 명단. 시험·채점·성적표·답안지는 academy2.js
+import { store } from '../core/store.js';
+import { ask, head, icon, toast } from '../core/ui.js';
+import { $, $$, app, esc } from '../core/util.js';
+import * as A from '../lib/academy.js';
+import { configured, currentUser } from '../lib/account.js';
+import { examEdit, examPage } from './academy2.js';
+
+// 지금 보는 곳: { org, cls } (학원·반 객체). 화면을 다시 그려도 유지돼요
+const at = { org: null, cls: null, tab: 'roster' };
+const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
+const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
+const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
+
+export async function academy() {
+  if (!configured) { app.innerHTML = head('학원용') + `<div class="card"><p>학원용은 계정이 연결된 버전에서만 쓸 수 있어요.</p></div>`; return; }
+  if (at.cls) return classPage();
+  if (at.org) return orgPage();
+  app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
+  let orgs = [];
+  try { orgs = await A.myOrgs(); } catch (e) { app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  const last = store.get('acOrg', ''), pick = orgs.find(o => o.id === last);
+  if (pick && !academy.listed) { at.org = pick; return orgPage(); }
+  app.innerHTML = head('학원용') + `
+  <div class="card achero">
+    <h2>채점과 성적표는 마킹데이가 할게요</h2>
+    <p class="muted">반을 만들고 학생 명단을 붙여 넣으면, 이름이 찍힌 OMR 답안지를 인쇄하고 답만 입력하면 채점과 반 성적표가 바로 나와요.</p>
+  </div>
+  ${orgs.length ? `<div class="card"><h3>내 학원</h3><div class="aclist">${orgs.map(o => `<button class="acrow" data-org="${esc(o.id)}"><b>${esc(o.name)}</b><span>${o.role === 'owner' ? '원장' : '강사'}</span>${icon('arrow')}</button>`).join('')}</div></div>` : ''}
+  <div class="card"><h3>새 학원 만들기</h3>
+    <form id="acnew" class="acform"><label>학원 이름<input name="n" maxlength="60" required placeholder="예: 바른수학학원"></label>
+    <label>내 이름(학생·강사에게 보여요)<input name="m" maxlength="40" value="${esc(myName())}"></label>
+    <button class="btn pri">만들기</button></form></div>
+  <div class="card"><h3>초대 코드로 들어가기</h3><p class="muted">원장님이 준 8자리 코드를 넣으면 강사로 들어가요.</p>
+    <form id="acjoin" class="acform row"><input name="c" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
+  $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
+  $('#acnew').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
+    try { const id = await A.createOrg(f.n.value.trim(), f.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원을 만들었어요'); at.org = null; await academy(); }
+    catch (er) { fail(er); busy(b, false); }
+  };
+  $('#acjoin').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
+    try { const id = await A.joinOrg(f.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 들어왔어요'); await academy(); }
+    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 맞지 않거나 이미 쓴 코드예요' : '들어가지 못했어요: ' + er.message); busy(b, false); }
+  };
+}
+
+async function orgPage() {
+  const o = at.org, owner = o.role === 'owner';
+  app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `<div class="card acload">불러오는 중…</div>`;
+  $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
+  let cls = [], mem = [], inv = [];
+  try { [cls, mem, inv] = await Promise.all([A.classes(o.id), A.members(o.id), owner ? A.invites(o.id) : []]); } catch (e) { return fail(e); }
+  const nameOf = uid => mem.find(m => m.user_id === uid)?.name || '이름 없음';
+  app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `
+  <div class="card"><div class="dash-title"><h2>반 <small>${cls.length}개</small></h2></div>
+    ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없어요. 첫 반을 만들어 보세요.</p>`}
+    <form id="acnewc" class="acform row"><input name="n" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
+  </div>
+  <div class="card"><h3>선생님 <small>${mem.length}명</small></h3>
+    <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
+    ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들기</button>
+    ${inv.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i => `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 한 번만 쓸 수 있어요</span></p>`).join('')}
+    <p class="muted small">강사는 마킹데이 계정으로 가입한 뒤 학원용 화면에서 이 코드를 넣어요. 강사는 자기가 만든 반만 봐요.</p>` : ''}
+  </div>
+  ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
+  $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
+  $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
+  $('#acnewc').onsubmit = async e => { e.preventDefault(); const f = e.target; busy($('button', f), true); try { at.cls = await A.addClass(o.id, f.n.value.trim(), f.g.value.trim()); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); } };
+  $('#acinv')?.addEventListener('click', async () => { try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); } });
+  $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보낼까요? 맡은 반은 원장님이 볼 수 있어요.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
+  $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); } });
+}
+
+// 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요. 엑셀에서 복사해도 돼요)
+export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => c[0])
+  .map(([name, grade = '', contact = '']) => ({ name: name.slice(0, 30), grade: grade.slice(0, 20), contact: contact.slice(0, 60) }));
+
+async function classPage() {
+  const o = at.org, c = at.cls;
+  const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
+  const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
+  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button></div>`;
+  app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  let st = [], ex = [];
+  try { [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]); } catch (e) { return fail(e); }
+  const body = at.tab === 'roster' ? `
+  <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
+    ${st.length ? `<table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td><td><button class="link danger" data-del="${esc(s.id)}">빼기</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">아직 학생이 없어요.</p>`}
+  </div>
+  <div class="card"><h3>한 번에 넣기</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>. 엑셀에서 세 칸을 복사해 붙여 넣어도 돼요.</p>
+    <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
+    <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단에 넣기</button></div>` : `
+  <div class="card"><div class="dash-title"><h2>시험 <small>${ex.length}개</small></h2><button class="btn pri" id="acnewx">새 시험</button></div>
+    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 넣으면 답안지 인쇄와 채점을 할 수 있어요.</p>`}
+  </div>`;
+  app.innerHTML = top + body;
+  $('#acback').onclick = () => { at.cls = null; orgPage(); };
+  $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
+  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 학생을 명단에서 뺄까요? 이 학생의 채점 결과도 지워져요.', '빼기')) { try { await A.delStudent(b.dataset.del); classPage(); } catch (e) { fail(e); } } });
+  const ta = $('#acpaste');
+  if (ta) {
+    ta.oninput = () => { const n = parseRoster(ta.value).length; $('#acprev').textContent = n ? `${n}명을 넣어요` : ''; };
+    $('#acadd').onclick = async e => {
+      const list = parseRoster(ta.value); if (!list.length) return toast('넣을 학생이 없어요');
+      if (st.length + list.length > 300) return toast('한 반에는 300명까지 넣을 수 있어요');
+      busy(e.target, true); try { await A.addStudents(o.id, c.id, list); toast(`${list.length}명을 넣었어요`); classPage(); } catch (er) { fail(er); busy(e.target, false); }
+    };
+  }
+  $('#acnewx')?.addEventListener('click', () => examEdit({ org: o, cls: c, back: classPage }));
+  $$('[data-x]').forEach(b => b.onclick = () => examPage({ org: o, cls: c, exam: ex.find(x => x.id === b.dataset.x), roster: st, back: classPage }));
+}

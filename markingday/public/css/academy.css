@@ -1,0 +1,72 @@
+/* 학원용 화면 (views/academy*.js) */
+.acload{color:var(--ink3)}
+.achero h2{margin:0 0 6px;font-size:var(--fs-h2,19px)}
+.aclist{display:grid;gap:6px;margin:8px 0 12px}
+.acrow{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r,12px);background:var(--card);color:var(--ink);text-align:left;font:inherit;cursor:pointer;min-height:48px}
+.acrow.static{cursor:default}
+.acrow b{flex:1 1 auto;font-weight:700}
+.acrow span{color:var(--ink3);font-size:14px}
+.acrow:hover:not(.static){border-color:var(--acc)}
+.acform{display:grid;gap:10px}
+.acform label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
+.acform input,.acform select,.card textarea,.acsel select,.acgr input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
+.acform.row{grid-template-columns:1fr auto;align-items:center}
+.acform.row:has(.short){grid-template-columns:1fr 90px auto}
+@media (max-width:520px){.acform.row:has(.short){grid-template-columns:1fr 80px}.acform.row:has(.short) .btn{grid-column:1/-1}}
+.acgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.acgrid3{grid-template-columns:1fr 1fr}}
+.accode{margin:8px 0 0;font-size:15px}.accode b{font-family:ui-monospace,monospace;font-size:18px;letter-spacing:.12em;color:var(--acctx,var(--acc))}
+.small{font-size:13px}
+.link.danger,.danger{color:var(--bad)}
+.acsel{display:flex;align-items:center;gap:10px;margin:6px 0}.acsel span{flex:1}.acsel select{width:auto;min-width:140px}
+.actabs{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto}
+.actabs button{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;white-space:nowrap;min-height:40px}
+.actabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acsub{margin:-4px 0 12px;color:var(--ink3);font-size:14px}
+.actable{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.actable th,.actable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.actable th{color:var(--ink3);font-weight:600;font-size:13px}
+.acwrong{color:var(--ink2);font-size:13px}
+.acgrade{display:grid;gap:6px;margin:10px 0 14px}
+.acgr{display:grid;grid-template-columns:minmax(70px,120px) 1fr 90px;gap:8px;align-items:center}
+.acgr input{font-family:ui-monospace,monospace;letter-spacing:.08em}
+.acgr.saved input{border-color:var(--ok)}
+.acsc{text-align:right;font-weight:700}.acsc small{color:var(--ink3);font-weight:400}.acsc em{display:block;font-style:normal;font-size:12px;color:var(--bad);font-weight:400}
+@media (max-width:520px){.acgr{grid-template-columns:1fr 70px}.acgr input{grid-column:1/-1;grid-row:2}}
+.acstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.acstats div{padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.acstats small{display:block;color:var(--ink3);font-size:12px}.acstats b{font-size:20px}
+@media (max-width:520px){.acstats{grid-template-columns:1fr 1fr}}
+.acbars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:4px;overflow-x:auto}
+.acbar{flex:1 0 12px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
+.acbar i{display:block;background:var(--acc);border-radius:3px 3px 0 0}
+.acbar.low i{background:var(--bad)}
+.acbar span{font-size:10px;color:var(--ink3);margin-top:2px}
+.acone h3{margin:14px 0 4px}
+.aconeh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.aconeh h2{margin:2px 0}.aconeh p{margin:0;color:var(--ink3)}.aconeh small{color:var(--ink3)}
+.aconesc b{font-size:40px;font-weight:800}.aconesc small{color:var(--ink3)}
+/* 답안지 (화면에서는 미리보기, 인쇄하면 학생마다 한 장) */
+.acsheets{display:grid;gap:16px}
+.acsheet{position:relative;background:#fff;color:#111;border:1px solid #ccc;border-radius:6px;padding:28px 30px 22px;max-width:720px;margin:0 auto;width:100%;box-sizing:border-box}
+.acmk{position:absolute;width:14px;height:14px;background:#000}
+.acmk.tl{top:8px;left:8px}.acmk.tr{top:8px;right:8px}.acmk.bl{bottom:8px;left:8px}.acmk.br{bottom:8px;right:8px}
+.acsh{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}
+.acsh h2{margin:2px 0;font-size:20px;color:#111}.acsh p,.acsh small{margin:0;color:#444;font-size:13px}
+.acname{border:1.5px solid #111;min-width:150px;padding:6px 10px}.acname small{display:block;color:#555;font-size:11px}.acname b{font-size:20px;color:#111}
+.accols{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.accol{border:1.5px solid #c0392b;padding:4px 6px}
+.acq{display:flex;align-items:center;gap:5px;padding:2px 0}
+.acq.five{border-bottom:1px dashed #c0392b}
+.acq span{width:22px;text-align:right;font-weight:700;font-size:13px;color:#c0392b}
+.acq i{display:inline-grid;place-items:center;width:16px;height:22px;border:1.2px solid #c0392b;border-radius:8px;font-style:normal;font-size:10px;color:#c0392b}
+.acfoot{text-align:center;color:#666;font-size:11px;margin:12px 0 0}
+@page acp{size:A4 portrait;margin:8mm}
+@media print{
+  body.acprinting #app>*:not(.acpr),body.acprinting #tabs,body.acprinting .toast{display:none!important}
+  body.acprinting #app{margin:0;padding:0;max-width:none}
+  body.acprinting .acpr,body.acprinting .acpr *{animation:none!important}
+  body.acprinting .acsheets{display:block}
+  body.acprinting .acsheet{page:acp;break-after:page;border:0;max-width:none;min-height:270mm}
+  body.acprinting .acone{page:acp;border:0;box-shadow:none}
+}

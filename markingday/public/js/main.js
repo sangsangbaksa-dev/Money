@@ -15,6 +15,7 @@ import { score } from './exam/score.js';
 import { exam } from './exam/session.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
+import { academy } from './views/academy.js';
 import { aiHub } from './views/ai-hub.js';
 import { openCards } from './views/cards.js';
 import { goals } from './views/goals.js';
@@ -43,7 +44,7 @@ import { welcome } from './views/welcome.js';
 window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
 window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
 // 해시(#home 등) → 화면 함수
-registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account });
+registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy });
 migrateOld();
 applyTheme();
 addEventListener('load', () => applyTheme(), { once: true });
