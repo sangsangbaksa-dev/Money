@@ -414,7 +414,8 @@ export default async function handler(req, res) {
 
   try {
     let r = await call(MODEL);
-    if (!r.ok && MODEL !== FALLBACK && await missing(r)) r = await call(FALLBACK);
+    // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
+    if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK);
     if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도가 찼어요. 조금 뒤에 다시 해 주세요' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있어요. 잠시 뒤에 다시 해 주세요' });
     if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답하지 못했어요' });
