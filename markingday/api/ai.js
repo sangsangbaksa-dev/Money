@@ -359,7 +359,7 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     const types = arr(p.types, 3).map(t => clip(t, 16)).filter(Boolean);
     if (!types.length) return null;
     const samples = arr(p.samples, 4).map(t => clip(t, 260)).filter(Boolean);
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요.\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: 0.4 };
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 5문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: 0.4 };
   }
 
   return null;
