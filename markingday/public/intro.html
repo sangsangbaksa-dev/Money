@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>마킹데이 · 시험 날을 미리 한 번 살아 보기</title>
+<title>마킹데이 · 수능·내신 실전 연습과 OMR 채점</title>
 <meta name="description" content="실제와 같은 OMR, 교시별 시간표, 시험장 소음과 안내방송. 수능 하루를 처음부터 끝까지 그대로 치러 보고, 끝나면 바로 채점해요.">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://markingday.vercel.app/intro.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="마킹데이">
-<meta property="og:title" content="마킹데이 · 시험 날을 미리 한 번 살아 보기">
+<meta property="og:title" content="마킹데이 · 수능·내신 실전 연습과 OMR 채점">
 <meta property="og:description" content="실제와 같은 OMR, 교시별 시간표, 시험장 소음과 안내방송. 끝나면 바로 채점.">
 <meta property="og:url" content="https://markingday.vercel.app/intro.html">
 <meta property="og:image" content="https://markingday.vercel.app/icons/og.jpg">
@@ -28,70 +28,48 @@
 <body>
 <a class="skip" href="#main">본문으로</a>
 
-<header class="nav" id="nav">
-  <a class="brand" href="intro.html" aria-label="마킹데이 홈"><i class="mark"></i>마킹데이</a>
+<header class="nav">
+  <a class="brand" href="#main"><img src="icons/logo.svg" width="36" height="36" alt="">마킹데이</a>
   <nav class="links" aria-label="소개 메뉴">
-    <a href="#day">시간표</a><a href="#check">답안지</a><a href="#room">시험장</a><a href="#after">분석</a><a href="#price">요금</a>
+    <a href="#day">시간표</a><a href="#check">답안지</a><a href="#room">시험장 소리</a><a href="#after">성적 분석</a><a href="#price">요금</a>
   </nav>
-  <a class="btn sm light" href="./#setup" data-app>무료로 시작 <span aria-hidden="true">→</span></a>
+  <a class="btn sm dark" href="./#home" data-app>학습 홈 <span aria-hidden="true">↗</span></a>
 </header>
-
 <main id="main">
-<!-- 1. 히어로: 3D 답안지 -->
-<section class="hero" id="hero">
-  <div class="hero-copy">
-    <p class="chip"><i></i>2028 수능 대비 · 실전 리허설</p>
-    <h1 class="h-hero" aria-label="시험 날을 미리 한 번 살아 보기.">
-      <span class="ln"><span>시험 날을</span></span>
-      <span class="ln"><span>미리 한 번</span></span>
-      <span class="ln"><span class="red">살아 보기<em>.</em></span></span>
-    </h1>
-    <p class="lead">실제와 같은 OMR, 교시별 시간표, 시험장 소음과 안내방송까지. 수능 하루를 처음부터 끝까지 그대로 치러 보고, 끝나면 바로 채점해요.</p>
-    <div class="ctas">
-      <a class="btn red" href="./#setup" data-app data-magnet>무료로 1교시 시작 <span aria-hidden="true">→</span></a>
-      <a class="btn ghost" href="#day">어떻게 쓰나요</a>
+<section class="hero">
+  <div class="wrap stage">
+    <div class="hero-copy">
+      <p class="kicker"><i></i>수능 · 내신 실전 연습</p>
+      <h1>실전처럼 풀고,<br><em>마킹까지</em> 정확히.</h1>
+      <p class="lead">고사실 소리와 실제 시험 시간에 맞춰 풀어 보세요.<br>채점이 끝나면 틀린 문제가 오답노트에 모여요.</p>
+      <div class="ctas">
+        <a class="btn primary" href="./#setup" data-app>무료로 시험 시작 <span aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="./#drill" data-app>마킹만 연습</a>
+      </div>
+      <p class="note">가입 없이 시작해요 · 기록은 이 기기에 저장돼요</p>
     </div>
-    <p class="note">가입 없이 바로 · 기록은 내 기기에 저장</p>
-  </div>
-
-  <div class="stage" id="stage" aria-hidden="true">
-    <div class="scene" id="scene">
-      <div class="sheet layer" style="--z:0">
-        <div class="sheet-top"><b>국어 영역</b><span>답 안 지</span></div>
-        <div class="sheet-meta"><span>수험번호</span><span class="ids"></span></div>
-        <div class="omr" id="omr"></div>
-        <div class="sheet-foot">컴퓨터용 사인펜만 사용</div>
+    <div class="preview">
+      <img class="buddy" src="img/mascot/cheer-256.webp" width="140" height="140" alt="">
+      <div class="sample">
+        <div class="sample-head"><h2>미니 마킹 연습</h2><b id="count">0 / 5</b></div>
+        <p>왼쪽 답을 보고 오른쪽 칸에 표시해 보세요.</p>
+        <div class="trial-row labels"><span>문항</span><span>답</span><span>OMR 답안지</span></div>
+        <div id="trial"></div>
+        <div class="sample-end">
+          <span role="status" id="feedback">5개를 다 칠하면 결과가 나와요.</span>
+          <button id="reset" type="button">다시 하기</button>
+        </div>
       </div>
-      <div class="sheet ghost-sheet layer" style="--z:-60"></div>
-      <div class="sheet ghost-sheet layer" style="--z:-120"></div>
-      <div class="timer layer" style="--z:120">
-        <small>남은 시간</small>
-        <strong id="clock">47:12</strong>
-        <i class="bar"><i id="clockbar"></i></i>
-      </div>
-      <div class="stamp layer" style="--z:80"><small>1교시</small><b>국어</b></div>
-      <div class="pencil layer" style="--z:160"><i></i></div>
     </div>
   </div>
-  <p class="scrollhint" aria-hidden="true"><i></i>스크롤</p>
 </section>
-
-<!-- 2. 흐르는 시간표 -->
-<div class="marquee" aria-hidden="true"><div class="track" id="mq"></div></div>
-
-<!-- 3. 시간표: 3D 원통 -->
-<section class="day" id="day">
-  <div class="day-pin">
-    <div class="sec-head wrap">
-      <h2 class="h-sec reveal">수능 하루,<br>시간표 그대로.</h2>
-      <div class="side reveal">
-        <p class="now"><span>지금</span><b class="serif" id="dayclock">08:40</b></p>
-        <p>교시가 바뀌면 종이 울리고 안내방송이 나와요. 쉬는 시간도 진짜 시간만큼 쉬고, 점심도 60분 그대로예요.</p>
-      </div>
-    </div>
-    <div class="ring-stage"><div class="ring" id="ring"></div></div>
-    <div class="wrap prog"><i><i id="dayprog"></i></i><span>스크롤하면 하루가 흘러가요</span></div>
+<section class="day wrap" id="day">
+  <div class="sec-head">
+    <div><p class="eyebrow">2028 수능 모의 시간표</p><h2 class="h-sec">어느 과목부터 풀까요?</h2></div>
+    <a class="btn ghost" href="./?practice=day#setup" data-app>하루 전체 연습 <span aria-hidden="true">→</span></a>
   </div>
+  <div id="periods"></div>
+  <p class="note">과목을 누르면 한 교시만 연습할 수 있어요. 시각은 앱의 예상 시간표 기준이에요.</p>
 </section>
 
 <!-- 4. 옮겨 적기 점검 (직접 눌러 보기) -->
@@ -99,14 +77,14 @@
   <div class="wrap check-grid">
     <div>
       <p class="eyebrow reveal">옮겨 적기 점검</p>
-      <h2 class="h-sec reveal">풀었는데<br>틀렸다면,<br>마킹을 보세요.</h2>
-      <p class="body reveal">시험지에 고른 답과 답안지에 칠한 답이 다른 문항을 찾아요. 아는 문제를 옮기다 잃는 점수가 생각보다 커요.</p>
-      <p class="try reveal">오른쪽 답안지 칸을 눌러 직접 바꿔 보세요.</p>
+      <h2 class="h-sec reveal">옮겨 적다 놓친 답을<br>찾아보세요.</h2>
+      <p class="body reveal">시험지에서 고른 답과 OMR 답이 다르면 표시해 드려요. 이 예시에서는 한 문항에 2점씩 잃어요.</p>
+      <p class="try reveal">표시된 문항의 OMR 답을 고쳐 보세요.</p>
     </div>
-    <div class="ccard tilt reveal" id="ccard">
-      <div class="crow head"><span>문항</span><span>시험지에 고른 답</span><span>OMR에 칠한 답</span><span></span></div>
+    <div class="ccard reveal" id="ccard">
+      <div class="crow head"><span>문항</span><span>시험지 답</span><span>OMR 답</span><span></span></div>
       <div id="crows"></div>
-      <div class="csum"><b class="serif" id="lost">−4</b><span>점<br><small>옮겨 적다 잃은 점수.<br>다음 시험에선 따로 표시해 줘요.</small></span></div>
+      <div class="csum"><b class="serif" id="lost" aria-live="polite">−4</b><span>점<br><small>옮겨 적다 잃은 점수.<br>다음 시험에선 따로 표시해 줘요.</small></span></div>
     </div>
   </div>
 </section>
@@ -114,7 +92,7 @@
 <!-- 5. 시험장 소리: 3D 파형 바닥 -->
 <section class="room" id="room">
   <div class="wrap sec-head">
-    <h2 class="h-sec reveal">조용한 방에선<br>실전 연습이 안 돼요.</h2>
+    <h2 class="h-sec reveal">내 방에서 듣는<br>고사실 소리</h2>
     <div class="side reveal">
       <div class="seg" role="radiogroup" aria-label="소음 크기" id="seg">
         <button role="radio" aria-checked="false" data-lv="0">조용함</button>
@@ -135,7 +113,7 @@
 <!-- 6. 끝나면 바로 분석 -->
 <section class="after" id="after">
   <div class="wrap">
-    <h2 class="h-sec reveal">끝나면 바로,<br>다음 시험 전략까지.</h2>
+    <h2 class="h-sec reveal">시험이 끝나면<br>무엇부터 복습할까요?</h2>
     <div class="bento">
       <article class="b b-trend tilt reveal">
         <h3>과목별 성적 흐름</h3>
@@ -167,7 +145,7 @@
 <!-- 7. 요금 -->
 <section class="price" id="price">
   <div class="wrap">
-    <h2 class="h-sec reveal">요금은 단순하게.</h2>
+    <h2 class="h-sec reveal">이용 요금</h2>
     <div class="plans">
       <article class="plan tilt reveal">
         <h3>무료</h3><p class="amt serif">0<small>원</small></p>
@@ -177,7 +155,7 @@
       <article class="plan pro tilt reveal">
         <h3>플러스</h3><p class="amt">출시 예정</p>
         <p>마킹쌤 하루 40번, 채점마다 AI 시험 코치, 종합 성적 리포트. 7일 무료 체험.</p>
-        <a class="btn red" href="./#plus" data-app>자세히 보기 <span aria-hidden="true">→</span></a>
+        <a class="btn primary" href="./#plus" data-app>자세히 보기 <span aria-hidden="true">→</span></a>
       </article>
     </div>
   </div>
@@ -188,7 +166,7 @@
   <div class="wrap">
     <div class="coin" aria-hidden="true"><div><i style="--k:10"></i><i style="--k:9"></i><i style="--k:8"></i><i style="--k:7"></i><i style="--k:6"></i><i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i><i style="--k:0"></i><i style="--k:-1"></i><i style="--k:-2"></i><i style="--k:-3"></i><i style="--k:-4"></i><i style="--k:-5"></i><i style="--k:-6"></i><i style="--k:-7"></i><i style="--k:-8"></i><i style="--k:-9"></i><i style="--k:-10"></i></div></div>
     <h2 class="h-final"><span class="ln"><span>다음 시험,</span></span><span class="ln"><span>미리 치르고 가요.</span></span></h2>
-    <a class="btn dark lg" href="./#setup" data-app data-magnet>지금 1교시 시작 <span aria-hidden="true">→</span></a>
+    <a class="btn dark lg" href="./#setup" data-app data-magnet>무료로 시험 시작 <span aria-hidden="true">→</span></a>
   </div>
 </section>
 </main>
@@ -199,6 +177,6 @@
     <p><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></p>
   </div>
 </footer>
-<script src="intro/intro.js" defer></script>
+<script type="module" src="intro/intro.js"></script>
 </body>
 </html>

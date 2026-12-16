@@ -299,21 +299,35 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 body.locked .expaper .pvlock{display:grid}
 body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .pvtoggle{display:none}
-/* 기기별 시험 화면: 폰은 큰 시계만, 패드·노트북은 시험지(왼쪽)와 답안지(오른쪽)를 같이 */
+/* 종이에 풀 때는 손목시계를 크게, 디지털 답안지는 위쪽에 작은 시계를 보여 줘요. */
 @media (max-width:719px){
-  body[data-view=exam] #app>*:not(.examtop):not(.lockmsg):not(.omrlock){display:none!important}
-  body[data-view=exam] .lockmsg[hidden],body[data-view=exam] .omrlock[hidden]{display:none!important}
-  body[data-view=exam] .examtop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:calc(100dvh - 150px);margin-bottom:12px;border-radius:0 0 22px 22px;text-align:center}
-  body[data-view=exam] .et-sub,body[data-view=exam] .prog,body[data-view=exam] #now,body[data-view=exam] #pace,body[data-view=exam] .examctl>:not(#stop){display:none!important}
-  body[data-view=exam] .clock{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}
-  body[data-view=exam] .clock .ana{display:block;box-sizing:content-box;width:min(70vw,320px);height:min(70vw,320px);padding:min(18vw,80px) 0;margin:0;filter:none;background:linear-gradient(90deg,#2a3452,#3a4668 50%,#2a3452) center/40% 100% no-repeat;-webkit-mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent);mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent)}
-  body[data-view=exam] .ana text:not(:nth-of-type(3n)){display:none}
-  body[data-view=exam] .ana line:nth-of-type(15n+1){stroke-width:2.6}
-  body[data-view=exam] .clock strong,body[data-view=exam] .clock #phase{display:block}
-  body[data-view=exam] .clock strong{order:1;font-size:min(11vw,48px);line-height:1.1;margin-top:4px}
-  body[data-view=exam] .clock #phase{order:2;margin-top:4px;font-size:13px}
-  body[data-view=exam] .examctl{padding:0;background:none;box-shadow:none}
-  body[data-view=exam] #stop{min-height:36px;padding:0 18px;font-size:13px}
+  .examtop{gap:8px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .examtop .examctl{justify-self:end}
+  .examtop .keysbtn,.examtop #lap{display:none}
+  .examtop #stop{min-height:40px;padding:0 10px;font-size:13px}
+  .examtop .clock strong{font-size:28px}
+  .examtop .clock .ana{width:60px;height:60px}
+  .examtop .clock small{max-width:92px}
+  .examtop .et-sub b{font-size:15px}
+  .examtop .et-sub small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .examtop.watch-only{display:flex;flex-direction:column;justify-content:center;gap:14px;min-height:calc(100svh - 200px);border-radius:0 0 22px 22px;text-align:center;position:relative}
+  .watch-only .prog,.watch-only #now,.watch-only #pace,.watch-only .examctl>:not(#stop){display:none}
+  .watch-only ~ .paper{padding:12px}
+  .haspaper .pvtoggle{display:flex;margin-bottom:12px;position:sticky;top:var(--extop,90px);background:var(--card);z-index:4}
+  .pvtoggle button{min-height:44px;flex:1}
+  .pvtoggle button.on{color:var(--acctx);box-shadow:inset 0 -3px var(--accbtn);font-weight:700}
+  .haspaper #app[data-pane=paper]>:is(#omr,.strip,.omrlock,.paper,.submitrow),
+  .haspaper #app[data-pane=ans]>.expaper{display:none}
+  .haspaper .paperv{max-height:65svh;overflow:auto}
+  .examtop.watch-only .clock{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}
+  .examtop.watch-only .clock .ana{display:block;box-sizing:content-box;width:min(70vw,320px);height:min(70vw,320px);padding:min(18vw,80px) 0;margin:0;filter:none;background:linear-gradient(90deg,#2a3452,#3a4668 50%,#2a3452) center/40% 100% no-repeat;-webkit-mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent);mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent)}
+  .examtop.watch-only .ana text:not(:nth-of-type(3n)){display:none}
+  .examtop.watch-only .ana line:nth-of-type(15n+1){stroke-width:2.6}
+  .examtop.watch-only .clock strong,.examtop.watch-only .clock #phase{display:block}
+  .examtop.watch-only .clock strong{order:1;font-size:min(11vw,48px);line-height:1.1;margin-top:4px}
+  .examtop.watch-only .clock #phase{order:2;margin-top:4px;font-size:13px}
+  .examtop.watch-only .examctl{padding:0;background:none;box-shadow:none}
+  .examtop.watch-only #stop{min-height:36px;padding:0 18px;font-size:13px}
 }
 @media (min-width:720px){
   body.haspaper[data-view=exam] .pvtoggle,body.haspaper[data-view=exam] .strip{display:none!important}
@@ -483,6 +497,28 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .sheet .sq output{display:grid;place-items:center;border-top:1px solid var(--hair);font-size:calc(7 * var(--u));color:#121a2e;padding:0}
 .sheet .sfoot{margin:0;text-align:right;font-size:calc(6.4 * var(--u));color:var(--omr)}
 .omrscroll+.kbd{margin-top:8px}
+/* 화면용 답안지만 한 줄로 재배치해요. 인쇄 양식의 좌표와 문항 번호는 바꾸지 않아요. */
+@media screen and (max-width:719px){
+  #omr{scroll-margin-top:140px}
+  #omr .omr.sheet{--u:2.1px;display:flex;flex-wrap:wrap;gap:10px;padding:10px;width:100%;aspect-ratio:auto!important}
+  #omr .sx{position:static;width:100%;order:2}
+  #omr .sx:is(.tmg,.tms,.tmb,.sign,.blank,.sh1,.snote.top),#omr .kbd{display:none}
+  #omr .sx.col{order:0;height:auto;grid-template-rows:36px;grid-auto-rows:46px}
+  #omr .sheet .r{grid-template-columns:30px 28px repeat(5,1fr);padding:0;scroll-margin-top:160px}
+  #omr .sheet.tr .r{grid-template-columns:26px 24px repeat(5,1fr) 22px}
+  #omr .sheet .colh{grid-template-columns:58px 1fr}
+  #omr .sheet .r .fl{min-height:0}
+  #omr .sheet .r .b{height:34px;width:min(29px,92%);color:#ae2741;font-size:15px}
+  #omr .sheet .r .b.on{background:var(--mark);border-color:var(--mark);color:var(--mark)}
+  #omr .sheet .sx.sq{order:0;flex:1 0 120px;max-width:180px;height:460px;scroll-margin-top:160px}
+  #omr .sheet .idbox{height:490px}
+  #omr .sheet .b.d{height:30px;width:23px}
+  #omr .sheet .ngwrap{--u:1.9px}
+  #omr .sheet .hwin{min-width:0}
+  #omr .sheet .snote{height:auto}
+  #omr .sheet .sbox{height:auto;order:1}
+}
+
 @media print{
   #printsheet .omrscroll{overflow:visible;border-radius:0}
   #printsheet .omr.sheet{width:246mm;margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}

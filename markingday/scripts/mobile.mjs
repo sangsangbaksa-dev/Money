@@ -1,0 +1,77 @@
+// 첫 방문 → 체험 → 과목 선택 → 모바일 마킹 → 학습 홈. smoke.mjs에서 호출해요.
+import assert from 'node:assert/strict';
+
+export async function checkMobile(browser, base) {
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 760 }, hasTouch: true,
+    reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  try {
+    await ctx.route(/^https:/, r => r.abort());
+    const page = await ctx.newPage(), errors = [];
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', e => errors.push(e.message));
+    const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, page.url());
+    await page.goto(base);
+    await page.waitForSelector('#trial button');
+    await fits();
+    const answers = await page.locator('#trial b').allTextContents();
+    assert.equal(answers.length, 5);
+    const tap = (i, k) => page.tap(`#trial [data-row="${i}"][data-value="${k}"]`);
+    for (const [i, k] of answers.entries()) await tap(i, i ? k : +k % 5 + 1);
+    assert.equal(await page.locator('#trial .miss').count(), 1);
+    await tap(0, answers[0]);
+    assert.match(await page.textContent('#feedback'), /모두 정확/);
+    await page.tap('#reset');
+    assert.equal(await page.locator('#trial [aria-pressed=true]').count(), 0);
+
+    await page.evaluate(() => localStorage.setItem('md.lastMode', JSON.stringify('naesin')));
+    await page.tap('#periods a[href*="practice=math"]');
+    assert.equal(await page.inputValue('select[name=subject]'), 'math');
+    assert.equal(await page.inputValue('select[name=scope]'), 'one');
+    await page.selectOption('select[name=noise]', 'off');
+    await page.tap('#f button[type=submit]');
+    await page.tap('#omr .b[data-q="1"][data-v="2"]');
+    await page.waitForSelector('#omr .b.on[data-q="1"]');
+    await page.tap('#omr .b[data-q="16_2"][data-v="3"]');
+    await page.waitForSelector('#omr .b.on[data-q="16_2"]');
+    await fits();
+    assert.ok(await page.evaluate(() => {
+      const sheet = document.querySelector('#omr .omrscroll');
+      return sheet.scrollWidth <= sheet.clientWidth;
+    }));
+    await page.tap('#submit');
+    await page.tap('.dlg [data-a="1"]');
+    await page.waitForSelector('#paste');
+
+    await page.goto(base + '#home');
+    const task = '영어 듣기 <15분>';
+    await page.fill('#task-add input', task);
+    await page.tap('#task-add button');
+    await page.check('#task-list input');
+    await page.reload();
+    await page.waitForSelector('#task-list input:checked');
+    assert.equal(await page.textContent('#task-list span'), task);
+    await page.tap('[data-day="0"]');
+    assert.equal(await page.getAttribute('[data-day="0"]', 'aria-pressed'), 'true');
+    await fits();
+    await page.tap('#tabs [data-go="study"]');
+    await page.waitForSelector('#todo li.done');
+    await page.evaluate(() => {
+      localStorage.setItem('md.noteF', JSON.stringify({ s: '수학', st: 'done' }));
+      localStorage.setItem('md.records', JSON.stringify(['국어', '수학'].map((subject, i) => ({
+        id: 'test-' + i, date: '2020-01-01', subject, title: subject, wrong: [{ q: 1, a: '1', k: '2' }],
+      }))));
+    });
+    await page.tap('#tabs [data-go="home"]');
+    await page.tap('#review-today');
+    await page.waitForSelector('body[data-view=notes]');
+    assert.equal(await page.locator('.nlist article').count(), 2);
+    await page.locator('.nlist [data-toggle]').first().tap();
+    assert.equal(await page.locator('.nlist article').count(), 1);
+    assert.equal(await page.getAttribute('.seg .on', 'data-st'), 'due');
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+}
