@@ -84,7 +84,7 @@ acct.onAuth(u => {
   else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');
 });
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); });
 if (acct.configured) acct.init().then(u => { if (u) syncSoon(0); }).catch(() => {});
 render();
