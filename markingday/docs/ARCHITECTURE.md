@@ -23,7 +23,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 ## 화면 흐름
 - 라우팅: `location.hash` = 화면 이름. `go(v, arg)` → `render` → 정리(S.tick 등, `onNavigate` 훅) → `views[v](arg)`.
 - 시험: `#setup`(exam/setup) → `startRun`이 `S.run` 생성(exam/session) → `#exam` 교시 진행, 쉬는 시간 `breakView` → `#score`(exam/score) 정답 입력·채점 → 기록 저장 `store 'records'` → 결과(`resultView`) → AI 복기(exam/reflect) · AI 시험 코치(exam/coach, 플러스·무료 주 1회).
-- 기기별 시험 화면: 폰(719px 이하)은 손목시계만, 720px 이상은 시험지(펜 필기)+OMR 나란히. 전부 exam.css 미디어쿼리.
+- 기기별 시험 화면: 폰(719px 이하)은 종이에 풀 때 큰 손목시계, 디지털은 작은 시계와 OMR, 첨부한 시험지는 탭으로 전환. 720px 이상은 시험지(펜 필기)+OMR 나란히. 전부 exam.css 미디어쿼리.
 - 시험 중 공유 상태: `S.run`(교시 큐), `S.tick`(타이머), `S.cur`/`S.curSess`(OMR 커서), `S.paperView`(시험지 뷰어).
 
 ## 저장 키 (localStorage `md.<키>`)

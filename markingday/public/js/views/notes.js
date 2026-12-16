@@ -7,10 +7,10 @@ import { renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
 
 // ───────── 오답노트 ─────────
-export function notes() {
+export function notes(options) {
   const all = wrongItems();
   const subs = [...new Set(all.map(w => w.rec.subject))];
-  const f0 = store.get('noteF', null), f = { s: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
+  const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
   if (!['due', 'open', 'done'].includes(f.st)) f.st = 'due';
   if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
   const inSub = w => f.s === '전체' || w.rec.subject === f.s;
@@ -44,9 +44,9 @@ export function notes() {
         setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 정답은 ${circ(it.k)}예요. 풀이를 메모해 두면 ${gap}일 뒤에 다시 보여 드릴게요.`;
-        if (ok) { card.classList.add('solved'); setTimeout(() => document.body.dataset.view === 'notes' && notes(), 1200); }
+        if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && notes(options), 1200); }
       }
-      if (b.dataset.toggle) { setNote(id, { status: it.status === 'open' ? 'done' : 'open' }); notes(); }
+      if (b.dataset.toggle) { setNote(id, { status: it.status === 'open' ? 'done' : 'open' }); notes(options); }
       if (b.dataset.ai) {
         let image = null;
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽지 못했어요'); } }

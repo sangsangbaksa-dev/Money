@@ -1,143 +1,63 @@
-// 마킹데이 소개 페이지: 3D 답안지, 시간표 원통, 옮겨 적기 점검, 시험장 소리
+import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
+// 마킹데이 소개 페이지: 미니 마킹 연습, 과목별 시간표, 옮겨 적기 점검, 시험장 소리
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const wide = matchMedia('(min-width: 961px)');
   const fine = matchMedia('(pointer: fine)').matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  // 앱으로 들어가면 다음부터는 바로 앱이 열려요
-  $$('[data-app]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('md.seenWelcome', 'true'); } catch {} }));
-
-  // ── 상단 메뉴: 내려가면 숨고, 올리면 나와요
-  const nav = $('#nav'); let lastY = 0;
-  const onNav = y => {
-    nav.classList.toggle('solid', y > 40);
-    nav.classList.toggle('hide', y > 600 && y > lastY);
-    lastY = y;
+  // 예시 답은 기기에 저장하지 않아요. 다섯 칸을 채운 뒤에도 고칠 수 있어요.
+  const trial = $('#trial'), feedback = $('#feedback');
+  let answers, picks;
+  function startSample() {
+    answers = Array.from({ length: 5 }, () => Math.floor(Math.random() * 5) + 1);
+    picks = Array(5).fill(0);
+    trial.innerHTML = answers.map((a, i) => `<div class="trial-row" role="group" aria-label="${i + 1}번 문항, 시험지 답 ${a}번">
+      <span>0${i + 1}</span><b>${a}</b>
+      ${[1,2,3,4,5].map(k => `<button type="button" data-row="${i}" data-value="${k}" aria-label="${i+1}번 문항 ${k}번" aria-pressed="false"><i>${k}</i></button>`).join('')}
+    </div>`).join('');
+    updateSample();
+  }
+  function updateSample() {
+    const count = picks.filter(Boolean).length;
+    const wrong = picks.filter((k, i) => k !== answers[i]).length;
+    $('#count').textContent = `${count} / 5`;
+    $$('.trial-row', trial).forEach((row, i) => {
+      row.classList.toggle('miss', count === 5 && picks[i] !== answers[i]);
+      $$('button', row).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.value === picks[i])));
+    });
+    feedback.textContent = count < 5 ? (count ? `${5 - count}문항 남았어요.` : '5개를 다 칠하면 결과가 나와요.')
+      : wrong ? `${wrong}개가 달라요. 다시 칠해 보세요.` : '5개 모두 정확해요!';
+  }
+  trial.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = +b.dataset.row, k = +b.dataset.value;
+    picks[i] = picks[i] === k ? 0 : k;
+    updateSample();
   };
+  $('#reset').onclick = () => { startSample(); $('button', trial).focus(); };
+  startSample();
 
-  // ── 히어로: 답안지 만들기
-  const hero = $('#hero'), scene = $('#scene'), omr = $('#omr');
-  const ANS = [3, 1, 4, 4, 2, 5, 1, 3, 2, 2, 4, 1, 5, 3, 3, 2, 1, 4, 5, 2, 3, 1, 4, 2, 5, 3, 1, 2, 4, 3];
-  const rows = [];
-  for (let c = 0; c < 2; c++) {
-    const col = document.createElement('div');
-    for (let r = 0; r < 15; r++) {
-      const q = c * 15 + r, row = document.createElement('div');
-      row.className = 'orow';
-      row.innerHTML = `<b>${q + 1}</b>` + '<i></i>'.repeat(5);
-      col.appendChild(row); rows.push(row);
+  // 시험 설정과 같은 시간표 사용
+  $('#periods').innerHTML = SUNEUNG_DAY28.filter(x => x.key).map(({key, start, end}) => {
+    const subject = SUBJECTS28[key];
+    return `<a href="./?practice=${key}#setup" data-app>
+      <small>${start} – ${end}</small><b>${subject.name}</b>
+      <span>${subject.q}문항 · ${subject.min}분</span><i aria-hidden="true">↗</i></a>`;
+  }).join('');
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-app]')) {
+      try { localStorage.setItem('md.seenWelcome', 'true'); } catch {}
     }
-    omr.appendChild(col);
-  }
-  $('.ids').innerHTML = '20280412'.split('').map(d => `<i>${d}</i>`).join('');
-  requestAnimationFrame(() => hero.classList.add('in'));
-
-  // 연필이 한 칸씩 칠해요
-  const pencil = $('.pencil');
-  pencil.style.transformOrigin = '50% calc(100% + 16px)';
-  const posOf = el => { let x = 0, y = 0; for (let n = el; n && n !== scene; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return [x, y]; };
-  let qi = 0;
-  function markNext() {
-    if (qi >= ANS.length) { rows.forEach(r => $$('i', r).forEach(b => b.classList.remove('on'))); qi = 0; }
-    const b = rows[qi].children[ANS[qi]];
-    const [x, y] = posOf(b);
-    pencil.style.left = x + b.offsetWidth / 2 - 5 + 'px';
-    pencil.style.top = y + b.offsetHeight / 2 - 196 + 'px';
-    setTimeout(() => b.classList.add('on'), 260);
-    qi++;
-  }
-  if (calm) { for (let i = 0; i < 19; i++) rows[i].children[ANS[i]].classList.add('on'); pencil.hidden = true; }
-  else { markNext(); setInterval(() => { if (!document.hidden && heroOn) markNext(); }, 620); }
-
-  // 실제로 줄어드는 시계
-  let left = 47 * 60 + 12;
-  const clock = $('#clock'), cbar = $('#clockbar');
-  const tick = () => {
-    clock.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-    cbar.style.width = (left / (80 * 60)) * 100 + '%';
-    left = left > 0 ? left - 1 : 80 * 60;
-  };
-  tick(); setInterval(tick, 1000);
-
-  // 마우스·스크롤에 따라 3D로 기울어요
-  let mx = 0, my = 0, heroOn = true;
-  if (fine && !calm) hero.addEventListener('pointermove', e => {
-    const r = hero.getBoundingClientRect();
-    mx = (e.clientX - r.left) / r.width - 0.5; my = (e.clientY - r.top) / r.height - 0.5;
-    paintHero();
   });
-  function paintHero() {
-    const p = clamp(scrollY / innerHeight, 0, 1);
-    const s = scene.style;
-    s.setProperty('--rx', `${18 + p * 30 - my * 14}deg`);
-    s.setProperty('--ry', `${-24 + p * 18 + mx * 22}deg`);
-    s.setProperty('--rz', `${6 - p * 10}deg`);
-    s.setProperty('--sc', `${1 - p * 0.12}`);
-  }
-
-  // ── 흐르는 시간표 띠: 스크롤 속도만큼 기울어요
-  const mq = $('#mq');
-  const items = [['08:40', '1교시 국어'], ['10:30', '2교시 수학'], ['13:10', '3교시 영어'], ['14:50', '4교시 한국사'], ['15:35', '탐구 1'], ['16:30', '탐구 2'], ['17:10', '시험 끝']];
-  mq.innerHTML = [...items, ...items].map(([t, l]) => `<span><b>${t}</b>${l}</span>`).join('');
-  let skew = 0;
-
-  // ── 시간표 원통
-  const PANELS = [
-    ['08:40', '1교시 · 국어 80분', '실제와 같은 답안지', '과목별 색과 칸 위치까지 맞춘 OMR. 홀짝형, 선택과목 표시까지 그대로.'],
-    ['10:30', '2교시 · 수학 100분', '단답형 백·십·일 마킹', '주관식 숫자 마킹을 손에 익혀요. 실수하기 쉬운 자리를 미리 겪어 봐요.'],
-    ['13:10', '3교시 · 영어 70분', '듣기 안내방송', '교시마다 안내방송과 종소리를 시간표에 맞춰 들려줘요.'],
-    ['14:50', '4교시 · 한국사·탐구', '회수·배부 시간까지', '탐구 사이 답안지 회수 시간까지 실제 순서대로 흘러가요.'],
-    ['16:30', '탐구 2 · 40분', '시험지 PDF 그대로', '받은 시험지를 올리면 화면에서 필기하며 풀고, A4로 인쇄도 돼요.'],
-    ['17:10', '시험 끝', '끝나면 바로 채점', '자동 채점, 오답노트, 문항별 걸린 시간까지 한 번에.'],
-  ];
-  const ring = $('#ring'), day = $('#day'), dayclock = $('#dayclock'), dayprog = $('#dayprog');
-  ring.innerHTML = PANELS.map(([t, l, h, d], i) => `<article class="panel p${i}"><div><div class="tm">${t}</div><div class="lb">${l}</div></div><div><h3>${h}</h3><p>${d}</p></div></article>`).join('');
-  const panels = $$('.panel', ring), STEP = 360 / PANELS.length, R = 420;
-  function paintRing() {
-    if (!wide.matches) { panels.forEach(p => { p.style.transform = ''; p.style.opacity = ''; }); ring.style.transform = ''; return; }
-    const r = day.getBoundingClientRect();
-    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
-    const rot = p * STEP * (PANELS.length - 1);
-    ring.style.transform = `translateZ(${-R}px) rotateY(${-rot}deg)`;
-    panels.forEach((el, i) => {
-      const a = i * STEP;
-      el.style.transform = `rotateY(${a}deg) translateZ(${R}px)`;
-      el.style.opacity = (0.25 + 0.75 * Math.max(0, Math.cos(((a - rot) * Math.PI) / 180))).toFixed(3);
-    });
-    const f = p * (PANELS.length - 1), k = Math.min(Math.floor(f), PANELS.length - 2);
-    const mins = PANELS.map(([t]) => +t.slice(0, 2) * 60 + +t.slice(3));
-    const m = Math.round(mins[k] + (mins[k + 1] - mins[k]) * clamp((f - k - 0.35) / 0.3, 0, 1));
-    dayclock.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    dayprog.style.width = p * 100 + '%';
-  }
-
-  // ── 스크롤 한 번에 묶어서 그려요
-  let ticking = false, prevY = scrollY;
-  addEventListener('scroll', () => {
-    if (ticking) return; ticking = true;
-    requestAnimationFrame(() => {
-      const y = scrollY;
-      onNav(y);
-      skew = clamp((y - prevY) * 0.25, -12, 12); prevY = y;
-      mq.style.setProperty('--skew', skew.toFixed(2) + 'deg');
-      if (!calm) paintHero();
-      paintRing();
-      ticking = false;
-    });
-  }, { passive: true });
-  addEventListener('resize', paintRing);
-  setInterval(() => { if (Math.abs(skew) > 0.1) { skew *= 0.8; mq.style.setProperty('--skew', skew.toFixed(2) + 'deg'); } }, 60);
-  paintHero(); paintRing(); onNav(scrollY);
 
   // ── 옮겨 적기 점검: 직접 눌러 보기
   const CHK = [[11, 3, 3], [12, 1, 1], [13, 4, 2], [14, 5, 5], [15, 2, 2], [16, 3, 4], [17, 1, 1]];
   const crows = $('#crows'), lost = $('#lost');
   const dots = (n, on, btn, q) => Array.from({ length: 5 }, (_, k) =>
     btn ? `<button type="button" class="${k + 1 === on ? 'on' : ''}" data-k="${k + 1}" aria-label="${q}번 문항 ${k + 1}번 칠하기" aria-pressed="${k + 1 === on}">${k + 1}</button>`
-      : `<i class="${k + 1 === on ? 'on' : ''}"></i>`).join('');
+      : `<i class="${k + 1 === on ? 'on' : ''}">${k + 1}</i>`).join('');
   function drawCheck() {
     crows.innerHTML = CHK.map(([q, a, b], i) => `<div class="crow ${a !== b ? 'bad' : ''}" data-i="${i}"><b>${q}번</b><span class="paper" aria-label="시험지 답 ${a}번">${dots(5, a)}</span><span class="pick">${dots(5, b, 1, q)}</span><span class="tag">−2점</span></div>`).join('');
     const n = CHK.filter(([, a, b]) => a !== b).length * 2;
@@ -175,7 +95,6 @@
   if (!calm) requestAnimationFrame(wave); else rowsEl.flat().forEach((b, i) => { b.style.transform = `rotateX(-90deg) scaleY(${0.1 + Math.abs(Math.sin(i * 0.3)) * 0.5})`; });
   const room = $('#room');
   new IntersectionObserver(([e]) => { roomOn = e.isIntersecting; if (!roomOn) stopSound(); }).observe(room);
-  new IntersectionObserver(([e]) => { heroOn = e.isIntersecting; }).observe(hero);
 
   const seg = $('#seg');
   seg.addEventListener('click', e => {
@@ -218,6 +137,7 @@
 
   const countUp = el => {
     const to = +el.dataset.count, t = performance.now();
+    if (calm) { el.textContent = to; return; }
     const step = n => { const p = clamp((n - t) / 1400, 0, 1); el.textContent = Math.round(to * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   };

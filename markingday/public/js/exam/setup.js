@@ -7,8 +7,17 @@ import { parseCP, startRun } from './session.js';
 
 // ───────── 시험 설정 ─────────
 export function setup() {
-  const mode = store.get('lastMode', 'suneung');
+  let mode = store.get('lastMode', 'suneung');
   let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' });
+  // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
+  const url = new URL(location.href), pick = url.searchParams.get('practice');
+  if (pick === 'day' || SYSTEMS.y28.DAY.some(x => x.key === pick)) {
+    mode = 'suneung';
+    const subject = pick === 'day' ? 'kor' : pick;
+    cfg = { ...cfg, sys: 'y28', scope: pick === 'day' ? 'day' : 'one', subject, cpk: subject, real: '0' };
+    url.searchParams.delete('practice');
+    history.replaceState(history.state, '', url);
+  }
   setSys(cfg.sys);
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
@@ -65,6 +74,6 @@ export function setup() {
     if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽지 못했어요 · 예: 15번 30분, 30번 60분');
     const d = Object.fromEntries(new FormData(f));
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
-    store.set('cfg', c); startRun(mode, c);
+    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c);
   };
 }
