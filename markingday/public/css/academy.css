@@ -129,3 +129,18 @@
   .acscan{grid-template-columns:minmax(140px,1fr) minmax(200px,2fr) 90px}
 }
 @media (prefers-reduced-motion:reduce){.actabs{scroll-behavior:auto}.actabs button{transition:none}}
+/* 유형 분석 */
+.actag{display:grid;gap:8px;margin:4px 0}
+.actag textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff);color:inherit}
+.actag .btn{justify-self:start}
+.actypes{display:grid;gap:8px;margin:12px 0}
+.actype{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 48px;gap:10px;align-items:center;font-size:14px}
+.actype small{color:var(--mut,#888)}
+.actype i{display:block;height:10px;border-radius:6px;background:var(--line,#eee);overflow:hidden}
+.actype i b{display:block;height:100%;background:var(--acc)}
+.actype.low i b{background:#d9534f}
+.actype em{font-style:normal;font-weight:700;text-align:right}
+.actype.low em{color:#d9534f}
+.acrtq{white-space:pre-wrap;line-height:1.75;margin:12px 0}
+@media print{.acrt details,#acrtprint{display:none!important}}
+@media(max-width:520px){.actype{grid-template-columns:1fr 48px}.actype i{grid-column:1/-1;grid-row:2}}

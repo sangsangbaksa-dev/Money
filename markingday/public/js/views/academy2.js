@@ -3,6 +3,7 @@ import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { scanHtml, sheetHtml, wireScan } from './academy3.js';
+import { keepTexts, parseTags, tagField, typeHtml, wireTagField, wireType } from './academy5.js';
 
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
@@ -27,12 +28,14 @@ export function examEdit({ org, cls, exam: x0, back }) {
     <label>정답 <small class="muted">숫자만 이어서 쳐요. 띄어쓰기는 상관없어요</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
     <label>배점 <small class="muted">한 숫자면 모든 문항 같은 점수, 다르면 쉼표로 하나씩</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 나눠요"></label>
+    ${tagField(x)}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 지우기</button>` : ''}
   </form>`;
   const f = $('#acx');
   const show = () => { const n = +f.elements.n.value || 0, a = parseAns(f.elements.a.value, n, +f.elements.k.value); $('#acxa').textContent = `${a.length}/${n}문항 입력${a.length ? ' · ' + a.slice(0, 10).map(v => (v ? CIRCLED[v] : '·')).join('') + (a.length > 10 ? '…' : '') : ''}`; };
   f.oninput = show; show();
+  let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
   $('#acdelx')?.addEventListener('click', async () => { if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { try { await A.delExam(x0.id); back(); } catch (e) { fail(e); } } });
   f.onsubmit = async e => {
@@ -44,7 +47,8 @@ export function examEdit({ org, cls, exam: x0, back }) {
     const points = ps.length === n ? ps : Array(n).fill(ps.length === 1 && f.elements.p.value.trim() ? ps[0] : r1(100 / n));
     const b = $('button.pri', f); b.disabled = true;
     try {
-      const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points });
+      const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) });
+      keepTexts(saved.id, qt);
       toast('저장했어요'); examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
   };
@@ -53,18 +57,19 @@ export function examEdit({ org, cls, exam: x0, back }) {
 export async function examPage(ctx) {
   const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade';
   const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${esc(cls.name)} · ${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</p>
-  <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   let st = ctx.roster || [], rs = [];
   try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; } catch (e) { return fail(e); }
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
-  app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : printHtml(org, cls, x, st));
+  app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = back;
   $('#acedit').onclick = () => examEdit({ org, cls, exam: x, back });
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   if (ctx.tab === 'report') $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR));
+  if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
 }

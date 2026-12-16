@@ -342,6 +342,21 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     };
     return { parts: [{ text: `방금 본 시험 요약이에요 (개인 정보 없음).\n${JSON.stringify(sum)}\n\n이 숫자만 근거로 다음 세 가지를 써 주세요. 1) 이번 시험 한 줄 진단 2) 다음 시험 시간 전략 3가지(몇 분, 몇 번 문항처럼 구체적으로) 3) 복습 우선순위 3개. 쉬운 해요체 한국어로, 마크다운 기호 없이 번호만 쓰고, 400자 안팎으로 짧게. 없는 사실은 지어내지 마세요.` }], max: 700 };
   }
+  const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
+  // 학원 시험지 분석: 문항 글을 받아 문항마다 유형(단원·개념) 이름을 붙여요. 결과는 "번호|유형" 줄로
+  if (kind === 'qtag') {
+    const qs = arr(p.qs, 60).map(x => ({ n: Math.max(1, Math.min(100, Math.round(+x?.n || 0))), t: clip(x?.t, 260) })).filter(x => x.t);
+    if (!qs.length) return null;
+    const known = arr(p.known, 20).map(t => clip(t, 16)).filter(Boolean);
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}\n학원 자체 시험지의 문항들이에요.\n${qs.map(q => `[${q.n}] ${q.t}`).join('\n')}\n\n문항마다 유형 이름을 하나씩 붙여 주세요. 유형은 단원이나 핵심 개념으로 2~10자 한국어(예: 이차함수 최대최소, 관계대명사, 빈칸 추론). 비슷한 문항은 같은 이름을 써서 유형이 8개를 넘지 않게 해 주세요.${known.length ? ` 이미 쓰는 유형: ${known.join(', ')}. 맞으면 이 이름을 그대로 써요.` : ''}\n다른 말 없이 한 줄에 하나씩 "번호|유형" 형식으로만 써 주세요.` }], max: 700, temp: 0.2 };
+  }
+  // 학원 학생 맞춤 재시험: 약한 유형의 비슷한 새 문항 5개
+  if (kind === 'retest') {
+    const types = arr(p.types, 3).map(t => clip(t, 16)).filter(Boolean);
+    if (!types.length) return null;
+    const samples = arr(p.samples, 4).map(t => clip(t, 260)).filter(Boolean);
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n이 학생이 학원 시험에서 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. ①~⑤ 다섯 선택지 객관식.\n형식: 1번부터 5번까지 문제만 먼저 쓰고, 그다음 줄에 --- 만 쓰고, 그 아래에 번호별 정답과 한 줄 풀이를 써 주세요.` }], max: 1800 };
+  }
   return null;
 }
 
