@@ -2,6 +2,7 @@
 import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
+import { scanHtml, sheetHtml, wireScan } from './academy3.js';
 
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
@@ -52,16 +53,17 @@ export function examEdit({ org, cls, exam: x0, back }) {
 export async function examPage(ctx) {
   const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade';
   const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${esc(cls.name)} · ${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</p>
-  <div class="actabs">${[['grade', '채점'], ['report', '성적표'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   let st = ctx.roster || [], rs = [];
   try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; } catch (e) { return fail(e); }
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
-  app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'report' ? reportHtml(x, st, byR) : printHtml(org, cls, x, st));
+  app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = back;
   $('#acedit').onclick = () => examEdit({ org, cls, exam: x, back });
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
+  if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
 }
@@ -133,16 +135,9 @@ function oneReport(ctx, s, byR) {
 // 답안지: 학생마다 한 장. 네 모서리 표시(나중에 사진 채점에서 반듯하게 펴는 기준)와 시험·학생 이름이 찍혀 있어요
 function printHtml(org, cls, x, st) {
   const list = st.length ? st : [{ id: '', name: '' }];
-  const per = x.n <= 25 ? x.n : Math.ceil(x.n / Math.ceil(x.n / 25));
-  const col = c => `<div class="accol">${Array.from({ length: Math.min(per, x.n - c * per) }, (_, j) => { const q = c * per + j + 1; return `<div class="acq ${q % 5 === 0 ? 'five' : ''}"><span>${q}</span>${Array.from({ length: x.choices }, (_, v) => `<i>${v + 1}</i>`).join('')}</div>`; }).join('')}</div>`;
-  const sheet = s => `<section class="acsheet"><b class="acmk tl"></b><b class="acmk tr"></b><b class="acmk bl"></b><b class="acmk br"></b>
-    <div class="acsh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(x.title)}</h2><p>${esc(x.subject)} · ${esc(x.exam_date)} · ${x.n}문항</p></div>
-    <div class="acname"><small>이름</small><b>${esc(s.name) || '&nbsp;'}</b></div></div>
-    <div class="accols">${Array.from({ length: Math.ceil(x.n / per) }, (_, c) => col(c)).join('')}</div>
-    <p class="acfoot">컴퓨터용 사인펜으로 칸을 꽉 채워 칠해요 · 마킹데이</p></section>`;
-  return `<div class="card"><p class="muted">학생 ${st.length}명 이름이 한 장씩 찍혀 나와요.${st.length ? '' : ' 명단이 비어 있어 이름 칸이 빈 한 장만 나와요.'}</p>
+  return `<div class="card"><p class="muted">학생 ${st.length}명 이름이 한 장씩 찍혀 나와요.${st.length ? '' : ' 명단이 비어 있어 이름 칸이 빈 한 장만 나와요.'} 인쇄할 때 배율은 100%(실제 크기)로 해 주세요. 사진 채점이 이 답안지를 읽어요.</p>
     <button class="btn pri" id="acdoprint">${icon('print')} 답안지 인쇄</button></div>
-  <div id="acsheets" class="acsheets">${list.map(sheet).join('')}</div>`;
+  <div id="acsheets" class="acsheets">${list.map(s => sheetHtml(org, cls, x, s)).join('')}</div>`;
 }
 function doPrint(sel) {
   document.body.classList.add('acprinting'); $(sel)?.classList.add('acpr');

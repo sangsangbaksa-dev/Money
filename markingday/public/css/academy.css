@@ -61,12 +61,29 @@
 .acq span{width:22px;text-align:right;font-weight:700;font-size:13px;color:#c0392b}
 .acq i{display:inline-grid;place-items:center;width:16px;height:22px;border:1.2px solid #c0392b;border-radius:8px;font-style:normal;font-size:10px;color:#c0392b}
 .acfoot{text-align:center;color:#666;font-size:11px;margin:12px 0 0}
-@page acp{size:A4 portrait;margin:8mm}
+@page acp{size:A4 portrait;margin:15mm 10mm}
+.acsheets{overflow-x:auto}
+.acsheet2{position:relative;flex:none;background:#fff;color:#111;border:1px solid #ccc;margin:0 auto;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.acsheet2>*{position:absolute;box-sizing:border-box;margin:0}
+.acmk2,.acbit{background:#000}
+.acsh2{display:flex;justify-content:space-between;gap:12px;border-bottom:.5mm solid #111}
+.acsh2 h2{margin:1mm 0;font-size:5.5mm;color:#111}.acsh2 p,.acsh2 small{margin:0;color:#444;font-size:3.2mm}
+.acsh2 .acname{border:.4mm solid #111;padding:1.5mm 3mm;min-width:45mm;height:20mm}.acsh2 .acname b{display:block;font-size:6mm}
+.acqn{display:grid;place-items:center end;padding-right:1mm;font-weight:700;font-size:3.2mm;color:#c0392b}
+.acbb{display:grid;place-items:center;border:.3mm solid #c0392b;border-radius:2.1mm;font-style:normal;font-size:2.6mm;color:#c0392b}
+.ac5{border-top:.25mm dashed #e6a39a}
+.acfoot2{text-align:center;color:#c0392b;font-size:2.6mm;line-height:4mm}
+.acscan{display:grid;grid-template-columns:minmax(110px,1fr) minmax(140px,2fr) 70px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.acscan small{grid-column:1/-1;color:var(--ink3)}
+.acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr}.acscan.bad span{color:var(--bad)}
+.acscan select,.acscan input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
+.acsmall{font-size:13px}
 @media print{
   body.acprinting #app>*:not(.acpr),body.acprinting #tabs,body.acprinting .toast{display:none!important}
   body.acprinting #app{margin:0;padding:0;max-width:none}
   body.acprinting .acpr,body.acprinting .acpr *{animation:none!important}
   body.acprinting .acsheets{display:block}
   body.acprinting .acsheet{page:acp;break-after:page;border:0;max-width:none;min-height:270mm}
+  body.acprinting .acsheet2{page:acp;break-after:page;border:0;margin:0}
   body.acprinting .acone{page:acp;border:0;box-shadow:none}
 }

@@ -1,0 +1,76 @@
+// 학원용 2단계: 좌표가 정해진 답안지 인쇄와 사진 채점(이 기기에서만 읽어요)
+import { icon, toast } from '../core/ui.js';
+import { $, $$, esc } from '../core/util.js';
+import * as A from '../lib/academy.js';
+import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
+
+const mm = v => `${Math.round(v * 100) / 100}mm`;
+const box = (x, y, w, h) => `left:${mm(x)};top:${mm(y)};width:${mm(w)};height:${mm(h)}`;
+const toArr = (s, n, k) => { const o = []; for (const ch of String(s || '')) { if (o.length >= n) break; if (/[1-9]/.test(ch)) o.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) o.push(0); } while (o.length < n) o.push(0); return o; };
+const str = a => a.map(v => (v ? v : '-')).join('');
+
+export function sheetHtml(org, cls, x, s) {
+  const L = layout(x.n, x.choices), bits = codeBits(s.id || '', x.id), { MK, BW, BH, CS } = SHEET;
+  return `<section class="acsheet2" style="width:${mm(SHEET.W)};height:${mm(SHEET.H)}">
+    ${L.marks.map(([a, b]) => `<b class="acmk2" style="${box(a - MK / 2, b - MK / 2, MK, MK)}"></b>`).join('')}
+    <div class="acsh2" style="${box(14, 9, 162, 34)}"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(x.title)}</h2><p>${esc(x.subject)} · ${esc(x.exam_date)} · ${x.n}문항</p></div>
+      <div class="acname"><small>이름</small><b>${esc(s.name) || '&nbsp;'}</b></div></div>
+    ${L.q.map(q => `<span class="acqn" style="${box(q.lx, q.y - 2.5, 9, 5)}">${q.n}</span>${q.b.map(([bx, by], v) => `<i class="acbb" style="${box(bx - BW / 2, by - BH / 2, BW, BH)}">${v + 1}</i>`).join('')}${q.n % 5 === 0 && q.n < x.n ? `<u class="ac5" style="${box(q.lx, q.y + 3.9, 12 + x.choices * 6, 0)}"></u>` : ''}`).join('')}
+    ${L.code.map(([a, b], i) => (bits[i] ? `<b class="acbit" style="${box(a - CS / 2, b - CS / 2, CS, CS)}"></b>` : '')).join('')}
+    <p class="acfoot2" style="${box(40, 260.5, 110, 4)}">컴퓨터용 사인펜으로 칸을 꽉 채워 칠해요 · 네 모서리가 다 나오게 찍어 주세요 · 마킹데이</p></section>`;
+}
+
+export const scanHtml = st => `<div class="card"><h2>사진으로 채점</h2>
+  <p class="muted">마킹데이에서 인쇄한 답안지를 찍어 올리면 이름과 답을 읽어요. 사진은 이 기기에서만 읽고 어디에도 보내지 않아요.</p>
+  ${st.length ? `<label class="btn pri">${icon('camera')} 답안지 사진 고르기<input type="file" id="acscanf" accept="image/*" multiple hidden></label>` : '<p class="muted">학생 명단이 비어 있어요.</p>'}
+  <p class="muted acsmall">한 번에 여러 장 골라도 돼요. 읽은 결과를 확인하고 고친 뒤 저장해요.</p></div>
+  <div id="acscanl"></div>`;
+
+async function pixels(file) {
+  const img = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); img.close?.();
+  return g.getImageData(0, 0, c.width, c.height);
+}
+
+export function wireScan(ctx, x, st, byR, done) {
+  const inp = $('#acscanf'); if (!inp) return;
+  const items = [];
+  const draw = () => {
+    const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
+    $('#acscanl').innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3>${items.map((t, i) => t.err
+      ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>${esc(t.err)}</span></div>`
+      : `<div class="acscan${t.warn.length || !t.sid || used[t.sid] > 1 ? ' warn' : ''}" data-k="${i}">
+        <select aria-label="학생">${['<option value="">학생 고르기</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(s.name)}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
+        <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="읽은 답">
+        <span class="acsc"></span>
+        <small>${[...t.warn, !t.sid ? '이름을 못 읽었어요. 학생을 골라 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생 답안지가 두 장이에요' : ''].filter(Boolean).map(esc).join(' · ') || '확인 필요 없음'}</small></div>`).join('')}
+      <button class="btn pri" id="acscansave">확인했어요, 모두 저장</button></div>`;
+    $$('.acscan[data-k]').forEach(row => {
+      const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
+      const live = () => { const g = A.grade(x, toArr(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>`; };
+      a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; draw(); }; live();
+    });
+    $('#acscansave')?.addEventListener('click', async e => {
+      const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 학생을 골라 주세요');
+      e.target.disabled = true;
+      try { for (const t of ok) { const a = toArr(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
+        toast(`${ok.length}명 저장했어요`); done(); }
+      catch (er) { toast('저장하지 못했어요: ' + (er?.message || '인터넷 연결을 확인해 주세요')); e.target.disabled = false; }
+    });
+  };
+  inp.onchange = async () => {
+    const files = [...inp.files].slice(0, 60); inp.value = '';
+    $('#acscanl').innerHTML = `<div class="card acload">${files.length}장 읽는 중…</div>`;
+    for (const f of files) {
+      try {
+        const r = readSheet(await pixels(f), x.n, x.choices), s = st.find(p => hash(p.id, 16) === r.sid);
+        const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
+        if (r.xid !== hash(x.id, 4)) warn.unshift('다른 시험 답안지 같아요');
+        items.push({ name: f.name, sid: s ? s.id : '', ans: str(r.answers), warn });
+      } catch (er) { items.push({ name: f.name, err: er?.message || '읽지 못했어요' }); }
+      await new Promise(res => setTimeout(res, 0));
+    }
+    draw();
+  };
+}
