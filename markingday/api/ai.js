@@ -367,6 +367,11 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // 임시 확인용(미리보기 전용, main에 넣지 않음)
+  if (req.method === 'GET' && process.env.VERCEL_ENV === 'preview' && req.query?.probe) {
+    const P = { qtag: { subject: '수학', known: [], qs: [{ n: 1, t: '1. 이차함수 y=x^2-4x+3의 꼭짓점의 좌표를 구하시오.' }, { n: 2, t: '2. 주사위 두 개를 동시에 던질 때 눈의 합이 7일 확률은?' }, { n: 3, t: '3. 이차함수 y=-x^2+2x+5의 최댓값은?' }, { n: 4, t: '4. 동전 세 개를 던질 때 앞면이 두 개 나올 확률은?' }] }, retest: { subject: '수학', grade: '중3', types: ['확률'], samples: ['주사위 두 개를 동시에 던질 때 눈의 합이 7일 확률은?'] } };
+    req.method = 'POST'; req.body = { kind: req.query.probe, payload: P[req.query.probe] || {}, uid: 'probe' };
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST로만 부를 수 있어요' });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).json({ error: '아직 AI 키가 설정되지 않았어요' });
