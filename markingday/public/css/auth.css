@@ -20,3 +20,9 @@ body.guest #app{padding-bottom:40px}
 .auth-err{margin:0;padding:10px 12px;border-radius:var(--r2);background:var(--badsoft);color:var(--bad);font-size:14px;font-weight:600}
 .btn.link{background:none;box-shadow:none;border:0;color:var(--ink2);text-decoration:underline;justify-self:center;min-height:44px}
 @media (min-width:760px){.auth{grid-template-columns:1fr 1fr}.auth-side{text-align:left}.auth-side img{margin:0 0 10px}.auth-side p{margin:0}}
+
+/* 학원 계정: 학생용 아래 메뉴를 숨겨요 (학원 화면 위쪽의 '내 계정'으로 계정 화면에 가요) */
+body.acct-academy #tabs{display:none}
+body.acct-academy #app{padding-bottom:40px}
+.kindpick{border:0;padding:0;margin:0 0 8px;display:flex;gap:16px;flex-wrap:wrap}
+.kindpick legend{padding:0;margin-bottom:6px;font-weight:600}

@@ -23,6 +23,9 @@ function authForm() {
         <button type="button" role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" data-mode="up">회원가입</button>
         <button type="button" role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" data-mode="in">로그인</button>
       </div>
+      ${up ? `<fieldset class="kindpick"><legend>어떤 계정으로 가입할까요?</legend>
+        <label class="chk"><input type="radio" name="kind" value="student" checked> <span>학생</span></label>
+        <label class="chk"><input type="radio" name="kind" value="academy"> <span>학원 (원장·강사)</span></label></fieldset>` : ''}
       ${up ? '<label>이름 (선택) <input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>' : ''}
       <label>이메일 <input name="email" type="email" autocomplete="email" inputmode="email" required></label>
       <label>비밀번호 <input name="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required>${up ? '<small class="muted">8자 이상</small>' : ''}</label>
@@ -53,7 +56,9 @@ const recovery = () => `<form class="card form auth-card" id="newpw">
 function signedIn(u) {
   const last = +store.get('lastSync', 0) || 0, name = u.user_metadata?.name || '';
   return `<div class="card"><p class="muted">로그인 계정</p><h3>${esc(name || u.email || '')}</h3>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}
-    <p>${acct.isPro() ? '마킹데이 플러스 이용 중' : '무료 계정'} · 기록은 계정에 저장돼요</p>
+    ${acct.kind() === 'academy' ? '<p>학원 계정 · 반·명단·채점 기록은 학원별로 따로 저장돼요</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
+      : `<p>${acct.isPro() ? '마킹데이 플러스 이용 중' : '무료 계정'} · 기록은 계정에 저장돼요</p>`}
+    <p class="muted small">계정 종류: ${acct.kind() === 'academy' ? '학원' : acct.kind() === 'student' ? '학생' : '정하지 않음'} <button class="link" id="kindsw">${acct.kind() === 'academy' ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></p>
     <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="btn" id="logout">로그아웃</button></div>
     <p class="muted small" id="synced">${last ? `마지막으로 맞춘 때 ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 맞추지 않았어요'}</p></div>`;
 }
@@ -95,7 +100,7 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim())) { pending = email; account(); } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value)) { pending = email; account(); } }
       else await acct.signIn(email, pw);
     } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }
   };
@@ -133,6 +138,14 @@ function bindSigned() {
   };
   const sn = $('#syncnow');
   if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄어요' : '지금은 맞추지 못했어요. 인터넷 연결을 확인해 주세요'); account(); };
+  const ks = $('#kindsw');
+  if (ks) ks.onclick = async () => {
+    const to = acct.kind() === 'academy' ? 'student' : 'academy';
+    const msg = to === 'academy' ? '학원 계정으로 바꿀까요? 학원 관리 화면만 보여요. 학생 기록은 그대로 남고, 다시 바꾸면 볼 수 있어요.' : '학생 계정으로 바꿀까요? 학원 관리 화면은 닫혀요. 학원 데이터는 그대로 남고, 다시 바꾸면 볼 수 있어요.';
+    if (!await ask(msg, '바꾸기')) return;
+    ks.disabled = true;
+    try { await acct.setKind(to); toast(to === 'academy' ? '학원 계정으로 바꿨어요' : '학생 계정으로 바꿨어요'); account(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
+  };
   const cp = $('#chpw');
   if (cp) cp.onclick = async () => {
     const email = acct.currentUser()?.email;

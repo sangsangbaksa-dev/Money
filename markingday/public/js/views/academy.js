@@ -3,7 +3,7 @@ import { store } from '../core/store.js';
 import { ask, head, icon, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { configured, currentUser } from '../lib/account.js';
+import { configured, currentUser, kind, setKind } from '../lib/account.js';
 import { examEdit, examPage } from './academy2.js';
 import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy4.js';
 
@@ -13,8 +13,22 @@ const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', o
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
 
+// 학생 계정으로는 학원 데이터를 열지 않아요. 원장·강사라면 계정 종류를 바꿔서 써요
+function studentOnly() {
+  app.innerHTML = head('학원용') + `<div class="card"><h3>학생 계정이에요</h3>
+    <p>학원 관리(반·명단·채점·성적표)는 학원 계정에서 써요. 원장님이나 강사님이라면 이 계정을 학원 계정으로 바꾸거나, 학원용 이메일로 새로 가입해 주세요.</p>
+    <div class="row"><button class="btn pri" id="ackind">학원 계정으로 바꾸기</button><button class="btn" data-go="home">학생 홈으로</button></div></div>`;
+  const b = $('#ackind');
+  b.onclick = async () => {
+    if (!await ask('이 계정을 학원 계정으로 바꿀까요? 학생 화면은 닫히고 학원 관리만 보여요. 학생 기록은 그대로 남아요.', '바꾸기')) return;
+    busy(b, true);
+    try { await setKind('academy'); academy(); } catch (e) { fail(e); busy(b, false); }
+  };
+}
+
 export async function academy() {
   if (!configured) { app.innerHTML = head('학원용') + `<div class="card"><p>학원용은 계정이 연결된 버전에서만 쓸 수 있어요.</p></div>`; return; }
+  if (kind() === 'student') return studentOnly();
   if (at.cls) return classPage();
   if (at.org) return orgPage();
   app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
@@ -26,6 +40,7 @@ export async function academy() {
   <div class="card achero">
     <h2>채점과 성적표는 마킹데이가 할게요</h2>
     <p class="muted">반을 만들고 학생 명단을 붙여 넣으면, 이름이 찍힌 OMR 답안지를 인쇄하고 답만 입력하면 채점과 반 성적표가 바로 나와요.</p>
+    ${kind() === 'academy' ? '<p><button class="link" data-go="account">내 계정 · 로그아웃</button></p>' : ''}
   </div>
   ${orgs.length ? `<div class="card"><h3>내 학원</h3><div class="aclist">${orgs.map(o => `<button class="acrow" data-org="${esc(o.id)}"><b>${esc(o.name)}</b><span>${o.role === 'owner' ? '원장' : '강사'}</span>${icon('arrow')}</button>`).join('')}</div></div>` : ''}
   <div class="card"><h3>새 학원 만들기</h3>

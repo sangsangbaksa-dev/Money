@@ -84,9 +84,20 @@ export function isPro() {
 }
 export const proUntil = () => profile?.pro_until || null;
 
-export async function signUp(email, password, name = '') {
+// 계정 종류: 'academy'(학원: 원장·강사) | 'student' | ''(종류를 고르기 전에 만든 예전 계정, 둘 다 열어 둬요)
+export const kind = () => { const k = user?.user_metadata?.kind; return k === 'academy' || k === 'student' ? k : ''; };
+export async function setKind(k) {
+  if (k !== 'academy' && k !== 'student') throw new Error('bad kind');
   const c = await client();
-  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: name ? { name } : {} } });
+  const { data, error } = await c.auth.updateUser({ data: { kind: k } });
+  if (error) throw error;
+  if (data?.user) user = data.user;
+  emit();
+}
+export async function signUp(email, password, name = '', k = 'student') {
+  const c = await client();
+  const meta = { kind: k === 'academy' ? 'academy' : 'student' }; if (name) meta.name = name;
+  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: meta } });
   if (error) throw error;
   // 이미 가입된 메일이면 Supabase가 오류 대신 빈 사용자를 돌려줘요
   if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error('User already registered');

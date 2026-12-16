@@ -71,16 +71,23 @@ const API = {
 [F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 // 계정 방식: 로그인 전에는 소개와 로그인·가입 화면만 열려요
 const OPEN = new Set(['welcome', 'account']);
+// 학원 계정은 학원 관리와 계정 화면만, 학생 계정은 학생 화면만 써요 (예전 계정은 둘 다)
+const ACAD = new Set(['academy', 'account']);
+const homeOf = () => (acct.signedIn() && acct.kind() === 'academy' ? 'academy' : 'home');
 setGate(v => {
   const out = acct.required && !acct.signedIn();
+  const k = acct.signedIn() ? acct.kind() : '';
   document.body.classList.toggle('guest', out);
-  return (out && !OPEN.has(v)) || acct.isRecovering() ? 'account' : null;
+  document.body.classList.toggle('acct-academy', k === 'academy');
+  if ((out && !OPEN.has(v)) || acct.isRecovering()) return 'account';
+  if (k === 'academy' && !ACAD.has(v)) return 'academy';
+  return null;
 });
 const view = () => document.body.dataset.view;
 // 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
 acct.onAuth(u => {
   if (u) syncSoon(0);
-  if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go('home');
+  if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
   else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');
 });
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
