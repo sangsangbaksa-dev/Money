@@ -33,6 +33,17 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 - 동기화 대상: `records` + `lib/account.js`의 `SYNC_KEYS`
 - 형식 변경 시 `domain/migrate.js`에 이전 코드 추가, `mig` 숫자 확인.
 
+## 학원용 (`#academy`)
+- 파일: `lib/academy.js`(데이터 API, Supabase `ac_*`), `lib/omrsheet.js`(답안지 좌표 + 이 기기 사진 읽기), `views/academy.js`(학원·강사 초대·반·명단), `views/academy2.js`(시험·정답·채점·성적표·인쇄), `views/academy3.js`(좌표 고정 답안지·사진 채점), `css/academy.css`.
+- DB: `supabase/migrations/004_academy.sql`. `ac_orgs`, `ac_members`, `ac_invites`, `ac_classes`, `ac_roster`, `ac_exams`, `ac_results` 전부 RLS. 권한 함수 `ac_role(org)`, `ac_class_ok(class, org)`(security definer). 학원 만들기·가입은 RPC `ac_create_org`, `ac_join`(초대 코드)으로만.
+- 계정(`config.js`)이 켜지고 로그인해야 열린다(`ready()`). 로컬 `md.*` 저장소·동기화와는 별개.
+- 규칙
+  - 학원끼리 데이터는 절대 섞이지 않는다. 모든 행에 `org_id`, 정책은 `ac_role`로 소속 확인.
+  - 원장(owner)은 학원 전체, 강사(teacher)는 자기 반(`teacher_id`)만 본다(`ac_class_ok`).
+  - 답안지 사진은 이 기기에서만 읽고 서버로 올리지 않는다. 결과(답·점수)만 `ac_results`에 저장.
+  - 인쇄한 답안지는 좌표(mm)로 읽는다. `SHEET`·`layout()`·`codeBits()`를 바꾸면 이미 인쇄된 답안지를 못 읽으니, 바꿀 땐 버전을 나눠 옛 형식도 읽게 한다.
+  - 아래 코드 네모 20칸 = 학생 해시 16비트(`hash(rosterId, 16)`) + 시험 해시 4비트(`hash(examId, 4)`).
+
 ## 모듈 지도
 <!-- map:start (node markingday/scripts/map.mjs 로 다시 만듦. 손으로 고치지 말 것) -->
 | 파일 | 줄 | export | import |

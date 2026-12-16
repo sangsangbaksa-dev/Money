@@ -31,51 +31,106 @@ export function homography(src, dst) {
   return (x, y) => { const d = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / d, (h[3] * x + h[4] * y + h[5]) / d]; };
 }
 
-function otsu(r) {
-  const hist = new Array(256).fill(0); for (let i = 0; i < r.length; i += 3) hist[r[i]]++;
-  const tot = hist.reduce((a, b) => a + b, 0); let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
-  let sB = 0, wB = 0, best = 0, t = 128;
-  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += i * hist[i];
-    const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; t = i; } }
-  return Math.max(50, Math.min(200, t));
+// 조명 고르게 하기: 칸마다 밝은 쪽(종이) 밝기를 재서 배경으로 삼고, 배경보다 얼마나 어두운지(0~255)로 바꿔요.
+// 그늘·얼룩·어두운 책상이 있어도 종이 위 표시만 어둡게 남아요.
+function darkness(r, w, h) {
+  const B = Math.max(8, Math.ceil(Math.max(w, h) / 40)), gw = Math.ceil(w / B), gh = Math.ceil(h / B), g = new Float32Array(gw * gh), hist = new Int32Array(256);
+  for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+    hist.fill(0); let cnt = 0; const y1 = Math.min(h, (by + 1) * B), x1 = Math.min(w, (bx + 1) * B);
+    for (let y = by * B; y < y1; y += 2) for (let x = bx * B; x < x1; x += 2) { hist[r[y * w + x]]++; cnt++; }
+    let need = cnt * 0.05, v = 255; while (v > 0 && need > 0) need -= hist[v--]; g[by * gw + bx] = v + 1;
+  }
+  const mx = new Float32Array(gw * gh), sm = new Float32Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let m = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const yy = y + j, xx = x + i; if (yy >= 0 && xx >= 0 && yy < gh && xx < gw && g[yy * gw + xx] > m) m = g[yy * gw + xx]; }
+    mx[y * gw + x] = m; }
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, c = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const yy = y + j, xx = x + i; if (yy >= 0 && xx >= 0 && yy < gh && xx < gw) { s += mx[yy * gw + xx]; c++; } }
+    sm[y * gw + x] = s / c; }
+  const D = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / B - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / B - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+      const bg = (sm[y0 * gw + x0] * (1 - tx) + sm[y0 * gw + x1] * tx) * (1 - ty) + (sm[y1 * gw + x0] * (1 - tx) + sm[y1 * gw + x1] * tx) * ty;
+      const d = (bg - r[y * w + x]) / Math.max(bg, 90); D[y * w + x] = d <= 0 ? 0 : d >= 1 ? 255 : Math.round(d * 255);
+    }
+  }
+  return D;
 }
-// 검은 네모 후보: 정사각형에 가깝고 꽉 찬 덩어리
-function blobs(dark, w, h) {
-  const seen = new Uint8Array(w * h), out = [], st = new Int32Array(w * h), lo = (Math.min(w, h) * 0.012) ** 2, hi = (Math.min(w, h) * 0.09) ** 2;
+// 검은 네모 후보: 정사각형에 가깝고 꽉 찬 덩어리(사진 가장자리에 닿은 건 빼요)
+function blobs(D, th, w, h) {
+  const seen = new Uint8Array(w * h), out = [], st = new Int32Array(w * h), lo = (Math.min(w, h) * 0.01) ** 2, hi = (Math.max(w, h) * 0.08) ** 2;
   for (let s = 0; s < w * h; s++) {
-    if (!dark[s] || seen[s]) continue;
+    if (seen[s] || D[s] < th) continue;
     let top = 0, area = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[top++] = s; seen[s] = 1;
     while (top) { const p = st[--top], x = p % w, y = (p - x) / w; area++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      for (const q of [p - 1, p + 1, p - w, p + w]) { if (q < 0 || q >= w * h || seen[q] || !dark[q]) continue; if ((q === p - 1 && x === 0) || (q === p + 1 && x === w - 1)) continue; seen[q] = 1; st[top++] = q; } }
+      if (x > 0 && !seen[p - 1] && D[p - 1] >= th) { seen[p - 1] = 1; st[top++] = p - 1; }
+      if (x < w - 1 && !seen[p + 1] && D[p + 1] >= th) { seen[p + 1] = 1; st[top++] = p + 1; }
+      if (y > 0 && !seen[p - w] && D[p - w] >= th) { seen[p - w] = 1; st[top++] = p - w; }
+      if (y < h - 1 && !seen[p + w] && D[p + w] >= th) { seen[p + w] = 1; st[top++] = p + w; } }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    if (area >= lo && area <= hi && bw / bh > 0.7 && bw / bh < 1.4 && area / (bw * bh) > 0.7) out.push({ x: sx / area, y: sy / area, area });
+    if (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1) continue;
+    if (area >= lo && area <= hi && bw / bh > 0.6 && bw / bh < 1.65 && area / (bw * bh) > 0.6) out.push({ x: sx / area, y: sy / area, area });
   }
   return out;
 }
 const NOMARK = '답안지 네 모서리의 검은 네모를 찾지 못했어요. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
-// img = { width, height, data(RGBA) }. 빨간 줄은 빨강 채널에서 밝아서 사라지고, 검은·파란 펜만 어둡게 남아요.
+// 후보 4개를 골라 답안지 모양으로 맞춰 보고, 네모 안은 까맣고 바로 바깥은 하얀지로 점수를 매겨요
+function bestCorners(c, D, w, h) {
+  c = c.sort((a, b) => b.area - a.area).slice(0, 14);
+  const at = (H, x, y) => { const [u, v] = H(x, y), X = Math.round(u), Y = Math.round(v); return X >= 0 && Y >= 0 && X < w && Y < h ? D[Y * w + X] / 255 : -1; };
+  let best = null;
+  for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) for (let e = b + 1; e < c.length; e++) for (let f = e + 1; f < c.length; f++) {
+    const s4 = [c[a], c[b], c[e], c[f]], ar = s4.map(o => o.area);
+    if (Math.max(...ar) > Math.min(...ar) * 3) continue;
+    const pick = g => s4.reduce((p, q) => (g(q) > g(p) ? q : p));
+    const m = [pick(o => -(o.x + o.y)), pick(o => o.x - o.y), pick(o => o.y - o.x), pick(o => o.x + o.y)];
+    if (new Set(m).size < 4) continue;
+    // 볼록한 사각형인지(왼위→오른위→오른아래→왼아래)
+    const P = [m[0], m[1], m[3], m[2]]; let sgn = 0, ok = true;
+    for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], r2 = P[(i + 2) % 4], cr = (q.x - p.x) * (r2.y - q.y) - (q.y - p.y) * (r2.x - q.x); if (!sgn) sgn = Math.sign(cr); else if (Math.sign(cr) !== sgn) ok = false; }
+    if (!ok) continue;
+    let H; try { H = homography(MARKS, m.map(o => [o.x, o.y])); } catch { continue; }
+    let inS = 0, inN = 0, outS = 0, outN = 0, aS = 0;
+    for (let k2 = 0; k2 < 4; k2++) {
+      const [mx, my] = MARKS[k2];
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const d = at(H, mx + i * 1.1, my + j * 1.1); if (d >= 0) { inS += d; inN++; } }
+      for (let t = 0; t < 16; t++) { const an = (t / 16) * 2 * Math.PI, d = at(H, mx + 4.6 * Math.cos(an) / Math.max(Math.abs(Math.cos(an)), Math.abs(Math.sin(an))), my + 4.6 * Math.sin(an) / Math.max(Math.abs(Math.cos(an)), Math.abs(Math.sin(an)))); if (d >= 0) { outS += d; outN++; } }
+      const [u0, v0] = H(mx - 3, my - 3), [u1, v1] = H(mx + 3, my - 3), [u2, v2] = H(mx - 3, my + 3), pa = Math.abs((u1 - u0) * (v2 - v0) - (v1 - v0) * (u2 - u0));
+      const ratio = m[k2].area / Math.max(1, pa); aS += Math.min(ratio, 1 / ratio);
+    }
+    if (inN < 60 || outN < 40) continue;
+    const score = inS / inN - 1.5 * (outS / outN) + 0.5 * (aS / 4);
+    if (!best || score > best.score) best = { score, m, H };
+  }
+  return best && best.score > 0.45 ? best : null;
+}
+// img = { width, height, data(RGBA) }. 빨간 줄은 빨강 채널에서 밝아서 사라지고, 검은·파란 펜·연필만 어둡게 남아요.
 export function readSheet(img, n, k) {
   const { width: w, height: h, data } = img, r = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) r[i] = data[i * 4];
-  const t = otsu(r), dark = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) dark[i] = r[i] < t ? 1 : 0;
-  let c = blobs(dark, w, h); if (c.length < 4) throw new Error(NOMARK);
-  const big = Math.max(...c.map(b => b.area)); c = c.filter(b => b.area > big * 0.35);
-  const pick = f => c.reduce((a, b) => (f(b) > f(a) ? b : a));
-  const m = [pick(b => -(b.x + b.y)), pick(b => b.x - b.y), pick(b => b.y - b.x), pick(b => b.x + b.y)];
-  if (new Set(m).size < 4) throw new Error(NOMARK);
-  const H = homography(MARKS, m.map(b => [b.x, b.y])), L = layout(n, k);
-  const fill = (cx, cy, rx, ry) => { let on = 0, all = 0;
-    for (let i = -3; i <= 3; i++) for (let j = -4; j <= 4; j++) { const dx = i / 3, dy = j / 4; if (dx * dx + dy * dy > 1) continue;
-      const [u, v] = H(cx + dx * rx, cy + dy * ry), x = Math.round(u), y = Math.round(v); all++; if (x >= 0 && y >= 0 && x < w && y < h && dark[y * w + x]) on++; }
+  const D = darkness(r, w, h);
+  let found = null;
+  for (const th of [140, 175, 105, 205]) { const c = blobs(D, th, w, h); if (c.length >= 4) { const b = bestCorners(c, D, w, h); if (b && (!found || b.score > found.score)) found = b; if (found && found.score > 0.7) break; } }
+  if (!found) throw new Error(NOMARK);
+  const { m, H } = found, L = layout(n, k);
+  // 칸 안을 촘촘히 찍어 '얼마나 어두운지'를 부드럽게 셈: 아주 옅은 건 0, 연필 정도면 1
+  const fill = (cx, cy, rx, ry, lo, hi) => { let on = 0, all = 0;
+    for (let i = -4; i <= 4; i++) for (let j = -5; j <= 5; j++) { const dx = i / 4, dy = j / 5; if (dx * dx + dy * dy > 1) continue;
+      const [u, v] = H(cx + dx * rx, cy + dy * ry), x = Math.round(u), y = Math.round(v); all++;
+      if (x >= 0 && y >= 0 && x < w && y < h) { const d = D[y * w + x]; on += d <= lo ? 0 : d >= hi ? 1 : (d - lo) / (hi - lo); } }
     return on / all; };
   const answers = [], flags = [], fills = [];
   for (const q of L.q) {
-    const f = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3)); fills.push(f);
+    const raw = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3, 40, 110)), base = Math.min(...raw);
+    // 한 문항 안에서 가장 옅은 칸을 바탕으로 빼서 번짐·그늘을 지워요(칸이 2개 이상일 때만)
+    const f = raw.map(v => Math.round(Math.max(0, raw.length > 2 ? v - base * 0.8 : v) * 1000) / 1000); fills.push(f);
     const o = f.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]), [top, sec] = [o[0][0], o[1] ? o[1][0] : 0];
     if (top < 0.3) answers.push(0);
     else if (sec >= 0.3 && sec > top * 0.6) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
     else { answers.push(o[0][1]); if (top < 0.5) flags.push({ q: q.n, why: '흐림' }); }
   }
-  const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1) > 0.5 ? 1 : 0)), v = bits.reduce((a, b) => a * 2 + b, 0);
+  const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1, 90, 150) > 0.5 ? 1 : 0)), v = bits.reduce((a, b) => a * 2 + b, 0);
   return { answers, flags, fills, sid: v >> 4, xid: v & 15, corners: m.map(b => [Math.round(b.x), Math.round(b.y)]) };
 }

@@ -5,6 +5,7 @@ import { $, $$, app, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { configured, currentUser } from '../lib/account.js';
 import { examEdit, examPage } from './academy2.js';
+import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy4.js';
 
 // 지금 보는 곳: { org, cls } (학원·반 객체). 화면을 다시 그려도 유지돼요
 const at = { org: null, cls: null, tab: 'roster' };
@@ -87,7 +88,7 @@ async function classPage() {
   try { [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]); } catch (e) { return fail(e); }
   const body = at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
-    ${st.length ? `<table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td><td><button class="link danger" data-del="${esc(s.id)}">빼기</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">아직 학생이 없어요.</p>`}
+    ${rosterTable(st)}
   </div>
   <div class="card"><h3>한 번에 넣기</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>. 엑셀에서 세 칸을 복사해 붙여 넣어도 돼요.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
@@ -99,13 +100,14 @@ async function classPage() {
   $('#acback').onclick = () => { at.cls = null; orgPage(); };
   $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
-  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 학생을 명단에서 뺄까요? 이 학생의 채점 결과도 지워져요.', '빼기')) { try { await A.delStudent(b.dataset.del); classPage(); } catch (e) { fail(e); } } });
+  if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
   const ta = $('#acpaste');
   if (ta) {
-    ta.oninput = () => { const n = parseRoster(ta.value).length; $('#acprev').textContent = n ? `${n}명을 넣어요` : ''; };
+    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l); $('#acprev').textContent = l.length ? `${l.length}명을 넣어요` + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
     $('#acadd').onclick = async e => {
       const list = parseRoster(ta.value); if (!list.length) return toast('넣을 학생이 없어요');
       if (st.length + list.length > 300) return toast('한 반에는 300명까지 넣을 수 있어요');
+      if (!await confirmDups(st, list)) return;
       busy(e.target, true); try { await A.addStudents(o.id, c.id, list); toast(`${list.length}명을 넣었어요`); classPage(); } catch (er) { fail(er); busy(e.target, false); }
     };
   }

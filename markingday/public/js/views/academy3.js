@@ -24,7 +24,7 @@ export const scanHtml = st => `<div class="card"><h2>사진으로 채점</h2>
   <p class="muted">마킹데이에서 인쇄한 답안지를 찍어 올리면 이름과 답을 읽어요. 사진은 이 기기에서만 읽고 어디에도 보내지 않아요.</p>
   ${st.length ? `<label class="btn pri">${icon('camera')} 답안지 사진 고르기<input type="file" id="acscanf" accept="image/*" multiple hidden></label>` : '<p class="muted">학생 명단이 비어 있어요.</p>'}
   <p class="muted acsmall">한 번에 여러 장 골라도 돼요. 읽은 결과를 확인하고 고친 뒤 저장해요.</p></div>
-  <div id="acscanl"></div>`;
+  <div id="acscanl" aria-live="polite"></div>`;
 
 async function pixels(file) {
   const img = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(img.width, img.height));
@@ -38,13 +38,14 @@ export function wireScan(ctx, x, st, byR, done) {
   const items = [];
   const draw = () => {
     const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
-    $('#acscanl').innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3>${items.map((t, i) => t.err
-      ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>${esc(t.err)}</span></div>`
+    const need = items.filter(t => t.err || t.warn.length || !t.sid || used[t.sid] > 1).length;
+    $('#acscanl').innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${need ? `확인이 필요한 답안지가 ${need}장 있어요. 표시된 줄을 봐 주세요.` : '모두 잘 읽었어요. 확인할 것이 없어요.'}</p>${items.map((t, i) => t.err
+      ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>이 사진은 읽지 못했어요${t.err === true ? '' : ` (${esc(t.err)})`}. 네 모서리가 다 보이게 다시 찍어 올려 주세요.</span></div>`
       : `<div class="acscan${t.warn.length || !t.sid || used[t.sid] > 1 ? ' warn' : ''}" data-k="${i}">
-        <select aria-label="학생">${['<option value="">학생 고르기</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(s.name)}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
-        <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="읽은 답">
+        <select aria-label="${esc(t.name)} 학생 고르기">${['<option value="">학생 고르기</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(s.name)}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
+        <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="${esc(t.name)} 읽은 답">
         <span class="acsc"></span>
-        <small>${[...t.warn, !t.sid ? '이름을 못 읽었어요. 학생을 골라 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생 답안지가 두 장이에요' : ''].filter(Boolean).map(esc).join(' · ') || '확인 필요 없음'}</small></div>`).join('')}
+        <small>${[...t.warn, !t.sid ? '이름을 못 읽었어요. 학생을 골라 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생 답안지가 두 장이에요' : ''].filter(Boolean).map(esc).join(' · ') || '확인할 것 없어요'}</small></div>`).join('')}
       <button class="btn pri" id="acscansave">확인했어요, 모두 저장</button></div>`;
     $$('.acscan[data-k]').forEach(row => {
       const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
@@ -52,23 +53,23 @@ export function wireScan(ctx, x, st, byR, done) {
       a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; draw(); }; live();
     });
     $('#acscansave')?.addEventListener('click', async e => {
-      const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 학생을 골라 주세요');
+      const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 먼저 학생을 골라 주세요');
       e.target.disabled = true;
       try { for (const t of ok) { const a = toArr(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
         toast(`${ok.length}명 저장했어요`); done(); }
-      catch (er) { toast('저장하지 못했어요: ' + (er?.message || '인터넷 연결을 확인해 주세요')); e.target.disabled = false; }
+      catch (er) { toast('저장하지 못했어요. ' + (er?.message || '인터넷 연결을 확인해 주세요')); e.target.disabled = false; }
     });
   };
   inp.onchange = async () => {
     const files = [...inp.files].slice(0, 60); inp.value = '';
-    $('#acscanl').innerHTML = `<div class="card acload">${files.length}장 읽는 중…</div>`;
+    $('#acscanl').innerHTML = `<div class="card acload">답안지 ${files.length}장을 읽고 있어요…</div>`;
     for (const f of files) {
       try {
         const r = readSheet(await pixels(f), x.n, x.choices), s = st.find(p => hash(p.id, 16) === r.sid);
         const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
         if (r.xid !== hash(x.id, 4)) warn.unshift('다른 시험 답안지 같아요');
         items.push({ name: f.name, sid: s ? s.id : '', ans: str(r.answers), warn });
-      } catch (er) { items.push({ name: f.name, err: er?.message || '읽지 못했어요' }); }
+      } catch (er) { items.push({ name: f.name, err: er?.message || true }); }
       await new Promise(res => setTimeout(res, 0));
     }
     draw();

@@ -61,6 +61,12 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 
 컨텍스트 규칙: 파일 전체를 읽지 않고 필요한 부분만 읽는다. 이미지·음원 폴더는 열지 않는다. 서브에이전트 보고는 15줄 이내.
 
+## 학원용
+- 원장이 학원을 만들고 초대 코드로 강사를 받는다. 반·학생 명단 → 시험·정답 → 답 입력 또는 답안지 사진으로 채점 → 반 성적표·학생 성적표 인쇄.
+- 파일: `lib/academy.js`(데이터 API), `lib/omrsheet.js`(답안지 좌표·사진 읽기), `views/academy.js`(학원·반·명단), `views/academy2.js`(시험·채점·성적표·인쇄), `views/academy3.js`(좌표 고정 답안지·사진 채점), `css/academy.css`.
+- 켜는 법: 계정을 켠 뒤 Supabase에서 `supabase/migrations/004_academy.sql` 실행. `ac_*` 테이블은 전부 RLS, 권한은 `ac_role`·`ac_class_ok`, 학원 만들기·가입은 RPC `ac_create_org`·`ac_join`.
+- 지킬 것: 학원끼리 데이터 공유 없음. 강사는 맡은 반만 본다. 사진은 기기에서만 읽고 올리지 않는다. 인쇄된 답안지는 좌표로 읽으니 답안지 모양(`omrsheet.js`의 `SHEET`·`layout`·`codeBits`)은 버전 없이 바꾸지 않는다. 아래 코드 네모는 학생 해시 16비트 + 시험 해시 4비트.
+
 ## 계정 (선택)
 - `public/js/config.js`가 비어 있으면 계정 없이 모든 기능이 열린 로컬 모드.
 - 켜려면 Supabase에서 `supabase/migrations/001_init.sql`, `002_more_sync_keys.sql`을 차례로 실행하고 config.js에 URL·anon key를 넣는다. 결제는 위 "플러스" 절의 켜는 법대로.

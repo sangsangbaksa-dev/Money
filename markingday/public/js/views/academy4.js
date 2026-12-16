@@ -1,0 +1,76 @@
+// 학원용 학생 명단 탭 도우미: 표(검색·고치기·빼기)와 붙여넣기 이름 겹침 확인. 화면은 academy.js
+import { ask, toast } from '../core/ui.js';
+import { $, $$, esc } from '../core/util.js';
+import * as A from '../lib/academy.js';
+
+const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 보여요
+const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+
+const row = s => `<tr data-sid="${esc(s.id)}" data-name="${esc(norm(s.name))}"><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td>
+  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}">고치기</button> <button class="link danger" data-del="${esc(s.id)}">빼기</button></td></tr>`;
+
+export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이 없어요.</p>` : `
+  ${st.length > SEARCH_FROM ? `<input id="acq" type="search" maxlength="30" placeholder="이름으로 찾기" aria-label="학생 이름으로 찾기"><p class="muted small" id="acqn"></p>` : ''}
+  <table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(row).join('')}</tbody></table>`;
+
+// 붙여 넣은 명단에서 이미 반에 있는 이름과, 붙여 넣은 것끼리 겹치는 이름
+export function dupNames(st, list) {
+  const have = new Set(st.map(s => norm(s.name))), seen = new Set(), inClass = [], inPaste = [];
+  for (const { name } of list) {
+    const k = norm(name);
+    if (have.has(k)) { if (!inClass.includes(name)) inClass.push(name); }
+    else if (seen.has(k)) { if (!inPaste.includes(name)) inPaste.push(name); }
+    seen.add(k);
+  }
+  return { inClass, inPaste, any: inClass.length + inPaste.length > 0 };
+}
+
+export function dupText(d) {
+  const cut = a => a.slice(0, 8).join(', ') + (a.length > 8 ? ` 외 ${a.length - 8}명` : '');
+  return [d.inClass.length ? `이미 반에 있는 이름: ${cut(d.inClass)}` : '', d.inPaste.length ? `붙여 넣은 명단 안에서 겹치는 이름: ${cut(d.inPaste)}` : ''].filter(Boolean).join(' / ');
+}
+
+// 넣기 전에 겹치는 이름이 있으면 물어봐요. 그래도 넣을지 true/false
+export const confirmDups = async (st, list) => {
+  const d = dupNames(st, list);
+  return !d.any || ask(`${dupText(d)}. 같은 이름이 두 번 들어가면 답안지와 성적표에서 헷갈릴 수 있어요. 그래도 넣을까요?`, '그래도 넣기');
+};
+
+// 표에 검색·고치기·빼기를 연결해요. reload: 명단을 다시 그리는 함수, fail: 저장 실패 안내
+export function wireRoster(st, { reload, fail }) {
+  const q = $('#acq');
+  if (q) q.oninput = () => {
+    const k = norm(q.value); let n = 0;
+    $$('.actable tbody tr[data-sid]').forEach(tr => { const on = !k || tr.dataset.name.includes(k); tr.hidden = !on; if (on) n++; });
+    $('#acqn').textContent = k ? (n ? `${st.length}명 중 ${n}명` : '찾는 이름이 없어요') : '';
+  };
+  $$('[data-del]').forEach(b => b.onclick = async () => {
+    const s = st.find(x => x.id === b.dataset.del);
+    if (await ask(`${s ? s.name + ' 학생을' : '이 학생을'} 명단에서 뺄까요? 이 학생의 채점 결과도 지워지고 되돌릴 수 없어요.`, '빼기')) {
+      try { await A.delStudent(b.dataset.del); toast('명단에서 뺐어요'); reload(); } catch (e) { fail(e); }
+    }
+  });
+  $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st }));
+}
+
+function editRow(s, tr, { reload, fail, st }) {
+  if (!s || !tr) return;
+  tr.innerHTML = `<td colspan="4"><form class="acform row" data-edf="${esc(s.id)}">
+    <input name="n" maxlength="30" required value="${esc(s.name)}" aria-label="이름" placeholder="이름">
+    <input name="g" maxlength="20" class="short" value="${esc(s.grade)}" aria-label="학년" placeholder="학년">
+    <input name="p" maxlength="60" value="${esc(s.parent_contact)}" aria-label="학부모 연락처" placeholder="학부모 연락처">
+    <button class="btn pri">저장</button><button type="button" class="btn" data-cx>취소</button></form></td>`;
+  const f = $('form', tr);
+  f.elements.n.focus();
+  $('[data-cx]', f).onclick = () => reload();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const patch = { name: f.elements.n.value.trim().slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: f.elements.p.value.trim().slice(0, 60) };
+    if (!patch.name) return toast('이름을 넣어 주세요');
+    if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return reload();
+    if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
+      && !await ask(`${patch.name} 학생이 이미 반에 있어요. 같은 이름으로 바꿀까요?`, '바꾸기')) return;
+    const b = $('button.pri', f); b.disabled = true;
+    try { await A.editStudent(s.id, patch); toast('학생 정보를 고쳤어요'); reload(); } catch (er) { fail(er); b.disabled = false; }
+  };
+}

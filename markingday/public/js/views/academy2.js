@@ -64,6 +64,7 @@ export async function examPage(ctx) {
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
+  if (ctx.tab === 'report') $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
 }
@@ -111,10 +112,24 @@ function reportHtml(x, st, byR) {
     <p class="muted small">만점 ${S.max}점 · 정답률이 낮은 문항: ${hard.map(([r, q]) => `${q}번(${r}%)`).join(', ')}</p></div>
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${r < 50 ? 'low' : ''}" title="${i + 1}번 ${r}%"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
+    <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map((g, i) => `<tr><td>${S.got.findIndex(h => h.r.score === g.r.score) + 1}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${(g.r.wrong || []).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
     ${st.length > S.got.length ? `<p class="muted small">아직 채점 안 한 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
+}
+// 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 맨 아래 점수 빈칸
+const cell = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+function saveCsv(cls, x, st, byR) {
+  const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
+  const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];
+  const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? (r.wrong || []).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
+  const rows = [head, ...S.got.map(g => row(S.got.findIndex(h => h.r.score === g.r.score) + 1, g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null))];
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${x.title}_${cls.name}_성적.csv`.replace(/[\\/:*?"<>|\s]+/g, '_');
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('성적표 파일을 받았어요');
 }
 
 function oneReport(ctx, s, byR) {

@@ -87,3 +87,45 @@
   body.acprinting .acsheet2{page:acp;break-after:page;border:0;margin:0}
   body.acprinting .acone{page:acp;border:0;box-shadow:none}
 }
+/* 화면 전용 다듬기 (인쇄 답안지 .acsheet2 계열과 @media print에는 영향 없음) */
+@media screen{
+  .actabs{flex-wrap:nowrap;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px;margin-inline:-2px}
+  .actabs::-webkit-scrollbar{display:none}
+  .actabs button{flex:none;min-height:44px;scroll-snap-align:start;transition:background .15s,color .15s,border-color .15s}
+  .actabs button:hover:not(.on){border-color:var(--acc);color:var(--ink)}
+  .actabs button:focus-visible,.acrow:focus-visible,.acscan select:focus-visible,.acscan input:focus-visible,.acform input:focus-visible,.acform select:focus-visible,.acsel select:focus-visible,.acgr input:focus-visible,.actable button:focus-visible{outline:3px solid var(--accbtn,var(--acc));outline-offset:2px}
+  .acform input:focus,.acform select:focus,.acsel select:focus,.acgr input:focus,.acscan select:focus,.acscan input:focus{border-color:var(--acc)}
+  .acrow{min-height:48px}
+  .acrow b,.acgr b,.acscan b{min-width:0;overflow-wrap:anywhere}
+  .acrow span{flex:none}
+  .acsel{flex-wrap:wrap}.acsel select{min-height:44px}
+  .actable td:last-child .link,.actable button.link{min-height:44px;min-width:44px;padding:0 8px}
+  .acgrade{gap:8px}
+  .acgr{min-width:0;padding:6px 0;border-bottom:1px solid var(--line)}
+  .acgr:last-child{border-bottom:0}
+  .acgr>*{min-width:0}
+  .acscan{min-width:0}.acscan>*{min-width:0}
+  .acscan:last-of-type{border-bottom:0}
+  .acscan+.btn,.acscan~.btn{margin-top:12px}
+  .acstats b{overflow-wrap:anywhere}
+  .aconeh{flex-wrap:wrap}
+}
+@media screen and (max-width:520px){
+  .actabs{margin-inline:-2px;gap:6px}
+  .actabs button{padding:9px 14px}
+  .acscan{grid-template-columns:1fr 70px;gap:6px 8px;padding:12px 0}
+  .acscan select{grid-column:1/-1}
+  .acscan input{grid-column:1;grid-row:2}
+  .acscan .acsc{grid-column:2;grid-row:2}
+  .acscan.bad{grid-template-columns:1fr}
+  .acsel select{flex:1 1 100%;width:100%}
+  .acstats div{padding:8px}.acstats b{font-size:18px}
+  .actable{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;font-size:13px}
+  .actable td,.actable th{white-space:nowrap}
+  .aconesc b{font-size:34px}
+}
+@media screen and (min-width:900px){
+  .acgr{grid-template-columns:minmax(90px,160px) 1fr 110px}
+  .acscan{grid-template-columns:minmax(140px,1fr) minmax(200px,2fr) 90px}
+}
+@media (prefers-reduced-motion:reduce){.actabs{scroll-behavior:auto}.actabs button{transition:none}}
