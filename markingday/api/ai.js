@@ -117,6 +117,8 @@ const AI_SCHEMA = {
   vocab: S('OBJECT', { properties: { words: S('ARRAY', { items: S('OBJECT', { properties: { word: S('STRING'), meaning: S('STRING'), example: S('STRING'), exampleKo: S('STRING') }, required: ['word', 'meaning', 'example', 'exampleKo'] }) }) }, required: ['words'] }),
   essay: S('OBJECT', { properties: { criteria: S('ARRAY', { items: S('OBJECT', { properties: { name: S('STRING'), level: S('STRING', { enum: ['좋음', '보통', '부족'] }), comment: S('STRING') }, required: ['name', 'level', 'comment'] }) }), good: S('ARRAY', { items: S('STRING') }), fix: S('ARRAY', { items: S('STRING') }), rewrite: S('STRING') }, required: ['criteria', 'good', 'fix', 'rewrite'] }),
   summary: S('OBJECT', { properties: { title: S('STRING'), points: S('ARRAY', { items: S('STRING') }), traps: S('ARRAY', { items: S('STRING') }) }, required: ['title', 'points', 'traps'] }),
+  // 학원 재시험: 풀이(work)를 먼저 쓰고 정답(answer)을 고르게 해서 정답이 틀리는 일을 줄여요
+  retest: S('OBJECT', { properties: { questions: S('ARRAY', { items: S('OBJECT', { properties: { q: S('STRING'), choices: S('ARRAY', { items: S('STRING') }), work: S('STRING'), answer: S('INTEGER') }, required: ['q', 'choices', 'work', 'answer'] }) }) }, required: ['questions'] }),
 };
 const line = (v, n) => clip(v, n).replace(/\s+/g, ' ').trim();
 const strs = (a, max, n) => (Array.isArray(a) ? a : []).map(x => line(x, n)).filter(Boolean).slice(0, max);
@@ -357,8 +359,9 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     const types = arr(p.types, 3).map(t => clip(t, 16)).filter(Boolean);
     if (!types.length) return null;
     const samples = arr(p.samples, 4).map(t => clip(t, 260)).filter(Boolean);
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n이 학생이 학원 시험에서 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. ①~⑤ 다섯 선택지 객관식.\n형식: 1번부터 5번까지 문제만 먼저 쓰고, 그다음 줄에 --- 만 쓰고, 그 아래에 번호별 정답과 한 줄 풀이를 써 주세요.` }], max: 1800 };
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요.\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: 0.4 };
   }
+
   return null;
 }
 
@@ -438,6 +441,12 @@ export default async function handler(req, res) {
           if (!cards.length) return res.status(502).json({ error: 'AI가 카드를 만들지 못했어요. 내용을 조금 더 붙여 주세요' });
           const out = { cards }; memoSet(ck, out);
           return res.status(200).json(out);
+        }
+        if (kind === 'retest') {
+          const C = '①②③④⑤', qs = (Array.isArray(o.questions) ? o.questions : []).slice(0, 5).map(x => ({ q: clip(x?.q, 400).replace(/\$|\\/g, '').trim(), ch: (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => clip(c, 80).replace(/^[①-⑤]\s*|\$|\\/g, '').trim()), a: Math.round(+x?.answer || 0), w: clip(x?.work, 300).replace(/\$|\\/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.q && x.ch.length === 5 && x.a >= 1 && x.a <= 5);
+          if (qs.length < 3) return res.status(502).json({ error: 'AI가 문항을 제대로 만들지 못했어요. 다시 눌러 주세요' });
+          const out = { text: qs.map((x, i) => `${i + 1}. ${x.q}\n${x.ch.map((c, k) => `${C[k]} ${c}`).join('\n')}`).join('\n\n') + '\n---\n' + qs.map((x, i) => `${i + 1}번 정답 ${C[x.a - 1]}  ${x.w}`).join('\n') };
+          memoSet(ck, out); return res.status(200).json(out);
         }
         if (kind in AI_JSON_ERR) {
           const r = cleanAI(kind, o);
