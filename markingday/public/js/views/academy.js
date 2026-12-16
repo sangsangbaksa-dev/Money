@@ -36,12 +36,12 @@ export async function academy() {
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
   $('#acnew').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
-    try { const id = await A.createOrg(f.n.value.trim(), f.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원을 만들었어요'); at.org = null; await academy(); }
+    try { const id = await A.createOrg(f.elements.n.value.trim(), f.elements.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원을 만들었어요'); at.org = null; await academy(); }
     catch (er) { fail(er); busy(b, false); }
   };
   $('#acjoin').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
-    try { const id = await A.joinOrg(f.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 들어왔어요'); await academy(); }
+    try { const id = await A.joinOrg(f.elements.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 들어왔어요'); await academy(); }
     catch (er) { toast(/invalid code/.test(er.message) ? '코드가 맞지 않거나 이미 쓴 코드예요' : '들어가지 못했어요: ' + er.message); busy(b, false); }
   };
 }
@@ -67,7 +67,7 @@ async function orgPage() {
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
-  $('#acnewc').onsubmit = async e => { e.preventDefault(); const f = e.target; busy($('button', f), true); try { at.cls = await A.addClass(o.id, f.n.value.trim(), f.g.value.trim()); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); } };
+  $('#acnewc').onsubmit = async e => { e.preventDefault(); const f = e.target; busy($('button', f), true); try { at.cls = await A.addClass(o.id, f.elements.n.value.trim(), f.elements.g.value.trim()); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); } };
   $('#acinv')?.addEventListener('click', async () => { try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보낼까요? 맡은 반은 원장님이 볼 수 있어요.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
   $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); } });

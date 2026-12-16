@@ -30,20 +30,20 @@ export function examEdit({ org, cls, exam: x0, back }) {
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 지우기</button>` : ''}
   </form>`;
   const f = $('#acx');
-  const show = () => { const n = +f.n.value || 0, a = parseAns(f.a.value, n, +f.k.value); $('#acxa').textContent = `${a.length}/${n}문항 입력${a.length ? ' · ' + a.slice(0, 10).map(v => (v ? CIRCLED[v] : '·')).join('') + (a.length > 10 ? '…' : '') : ''}`; };
+  const show = () => { const n = +f.elements.n.value || 0, a = parseAns(f.elements.a.value, n, +f.elements.k.value); $('#acxa').textContent = `${a.length}/${n}문항 입력${a.length ? ' · ' + a.slice(0, 10).map(v => (v ? CIRCLED[v] : '·')).join('') + (a.length > 10 ? '…' : '') : ''}`; };
   f.oninput = show; show();
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
   $('#acdelx')?.addEventListener('click', async () => { if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { try { await A.delExam(x0.id); back(); } catch (e) { fail(e); } } });
   f.onsubmit = async e => {
     e.preventDefault();
-    const n = Math.max(1, Math.min(100, +f.n.value || 0)), k = +f.k.value, a = parseAns(f.a.value, n, k);
+    const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k);
     if (a.length < n || a.some(v => !v)) { if (!(await ask(`정답이 ${a.filter(Boolean).length}/${n}문항만 들어갔어요. 빈 문항은 아무도 맞지 않아요. 이대로 저장할까요?`, '저장'))) return; }
     while (a.length < n) a.push(0);
-    const ps = f.p.value.split(',').map(s => +s.trim()).filter(v => v >= 0 && Number.isFinite(v));
-    const points = ps.length === n ? ps : Array(n).fill(ps.length === 1 && f.p.value.trim() ? ps[0] : r1(100 / n));
+    const ps = f.elements.p.value.split(',').map(s => +s.trim()).filter(v => v >= 0 && Number.isFinite(v));
+    const points = ps.length === n ? ps : Array(n).fill(ps.length === 1 && f.elements.p.value.trim() ? ps[0] : r1(100 / n));
     const b = $('button.pri', f); b.disabled = true;
     try {
-      const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.t.value.trim(), subject: f.s.value.trim(), exam_date: f.d.value || today(), n, choices: k, answers: a, points });
+      const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points });
       toast('저장했어요'); examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
   };
