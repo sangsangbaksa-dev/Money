@@ -56,7 +56,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `core/theme.js` | 34 | THEMES, themeOf, applyTheme, setTheme | core/store |
 | `core/ui.js` | 36 | I, icon, ask, closeDlg, toast, head, pageTitle | core/util |
 | `core/util.js` | 18 | $, $, app, esc, pad, fmt, hm, ymd, today, addDays, dayDiff, CIRCLED, circ, richQ, rich | - |
-| `domain/academy.js` | 208 | r1, parseAns, fullAns, ansStr, parseRoster, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, isRight, rankOf, classStats, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, consultPoints, smsBytes, smsKind, parentSmsRows | lib/academy |
+| `domain/academy.js` | 220 | r1, parseAns, fullAns, ansStr, parseRoster, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, isRight, rankOf, classStats, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, classConsultText, consultPoints, smsBytes, smsKind, parentSmsRows | lib/academy |
 | `domain/data.js` | 92 | TAMGU, SUBJECTS, SUNEUNG_DAY, naesinSpec, NOISE_PRESETS, NOISE_MASTER, stepGain, stepRate, NOISE_LABELS, SUBJECTS28, SUNEUNG_DAY28, SYSTEMS | - |
 | `domain/migrate.js` | 35 | migrateOld | core/store, domain/data, domain/model |
 | `domain/model.js` | 38 | isDay, num, isObj, recs, goalsData, studyLog, wrongItems, setNote, runningSec, studyToday, week, todos, todayTodos, setTodayTodos, setMemo, setGrade | core/store, core/util |

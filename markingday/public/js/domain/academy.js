@@ -180,6 +180,18 @@ export function classConsult(rows) {
     weak: Object.entries(cnt).map(([t, k]) => ({ t, k })).sort((a, b) => b.k - a.k || a.t.localeCompare(b.t)).slice(0, 3) };
 }
 
+// 반 요약을 원장님께 카톡으로 보낼 글로. 2명 이상이 약한 유형만 적어요
+export function classConsultText(c, { cls = '', date = '', names = [] } = {}) {
+  if (!c?.n) return '';
+  const L = [`[${cls || '반'}] 학부모 상담 요약${date ? ' (' + date + ')' : ''}`,
+    `채점한 학생 ${c.n}명, 최근 평균 ${c.avg}%`,
+    `${FLOOR}% 아래 ${c.floor}명 · 내려가는 중 ${c.down}명 · 오르는 중 ${c.up}명`];
+  const w = (c.weak || []).filter(x => x.k > 1);
+  if (w.length) L.push(`여러 학생이 약한 유형: ${w.map(x => `${x.t} ${x.k}명`).join(', ')}`);
+  if (names.length) L.push(`먼저 상담할 학생: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` 외 ${names.length - 5}명` : ''}`);
+  return L.join('\n');
+}
+
 // 상담 때 선생님이 꺼낼 이야기 3개까지: 칭찬 먼저, 걱정은 그다음, 끝은 집에서 도울 일 묻기
 export function consultPoints(rep) {
   if (!rep?.tries?.length) return [];

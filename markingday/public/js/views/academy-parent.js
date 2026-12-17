@@ -3,7 +3,7 @@
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, classConsult, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8; // 최근 시험 8개까지 모아 봐요
@@ -85,7 +85,7 @@ function reportCard(ctx, s, rep, id = '') {
 // 반 요약: 화면에서만 보여요(인쇄는 학생 리포트만)
 function summaryCard(c) {
   if (!c.n) return '';
-  return `<div class="card"><h3>반 요약 <small class="muted">원장님 보고용, 인쇄에는 안 나와요</small></h3>
+  return `<div class="card"><div class="acrow2"><h3>반 요약 <small class="muted">원장님 보고용, 인쇄에는 안 나와요</small></h3><button class="btn" id="acsumcp">요약 복사</button></div>
     <p>최근 평균 <b>${c.avg}%</b> · ${FLOOR}% 아래 <b>${c.floor}명</b> · 내려가는 중 <b>${c.down}명</b> · 오르는 중 <b>${c.up}명</b></p>
     ${weakLine(c.weak)}</div>`;
 }
@@ -99,6 +99,12 @@ function parentAll(ctx, st, data, back) {
     <div class="acall" id="acall">${rows.map(r => reportCard(ctx, r.s, r.rep)).join('')}</div>`;
   $('#acback').onclick = back;
   $('#acprp').onclick = () => printOnly($('#acall'));
+  // 먼저 상담할 학생 = 40% 아래이거나 내려가는 중
+  const names = rows.filter(r => r.rep.floor || r.rep.trend === 'down').map(r => r.s.name);
+  $('#acsumcp')?.addEventListener('click', async () => {
+    const t = classConsultText(classConsult(rows), { cls: ctx.cls.name, date: today(), names });
+    try { await navigator.clipboard.writeText(t); toast('반 요약을 복사했어요'); } catch { toast('이 화면에서는 복사가 막혀 있어요. 다른 브라우저에서 열어 주세요'); }
+  });
 }
 
 function parentOne(ctx, s, data, back) {

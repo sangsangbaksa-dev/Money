@@ -306,6 +306,14 @@ await test('classConsult: 반 상담 요약', () => {
   assert.deepEqual(c.weak[0], { t: '확률', k: 2 });
   assert.equal(D.classConsult([]).avg, null);
 });
+await test('classConsultText: 원장님 보고 글', () => {
+  const c = { n: 3, avg: 52, floor: 1, down: 1, up: 0, weak: [{ t: '확률', k: 2 }, { t: '함수', k: 1 }] };
+  const t = D.classConsultText(c, { cls: '중2A', date: '2026-12-17', names: ['가', '나', '다', '라', '마', '바'] });
+  assert.ok(t.startsWith('[중2A] 학부모 상담 요약 (2026-12-17)'));
+  assert.ok(t.includes('확률 2명') && !t.includes('함수 1명'));
+  assert.ok(t.includes('먼저 상담할 학생: 가, 나, 다, 라, 마 외 1명'));
+  assert.equal(D.classConsultText({ n: 0 }), '');
+});
 await test('parseRoster: 엑셀 머리글 줄은 빼요', () => {
   const r = D.parseRoster('이름\t학년\t연락처\n김민준\t중2\t010-1');
   assert.equal(r.length, 1); assert.equal(r[0].name, '김민준');
