@@ -8,6 +8,8 @@ import { wrongCrowd } from '../domain/academy.js';
 import { qtexts } from './academy-types.js';
 
 const SHOW = 5, NAMES = 6;
+// 서버는 8자 넘는 문항 글만 받아요
+const hasText = (texts, q) => String(texts[q - 1] || '').trim().length >= 8;
 const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
 
 export function crowdHtml(x, S) {
@@ -16,8 +18,8 @@ export function crowdHtml(x, S) {
   const texts = qtexts(x.id);
   return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오해일 수 있어요</small></h3>
     <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 골랐어요. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
-      ${texts[c.q - 1] ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 고른 까닭부터 물어보면 어디서 헷갈렸는지 빨리 찾을 수 있어요.${C.some(c => !texts[c.q - 1]) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오해 까닭과 확인 문항도 만들어 줘요.' : ''}</p></div>`;
+      ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
+    <p class="muted small">수업에서 그 답을 고른 까닭부터 물어보면 어디서 헷갈렸는지 빨리 찾을 수 있어요.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오해 까닭과 확인 문항도 만들어 줘요.' : ''}</p></div>`;
 }
 
 export function wireCrowd(ctx, x, S) {
