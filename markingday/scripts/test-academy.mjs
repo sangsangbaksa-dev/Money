@@ -388,6 +388,15 @@ await test('parentReport: 끝부분 몰아 칠한 시험 수와 상담 거리', 
   const rep = D.parentReport(st, ex, res);
   assert.equal(rep.rush, 1);
   assert.ok(D.consultPoints(rep).some(l => l.includes('시험 1번에서 끝 문항들을')));
+  // 문항 수를 늘리고 다시 채점해 반 모두가 같은 자리부터 비었으면, 반 카드처럼 학부모 리포트에서도 세지 않아요
+  const blank = { score: 75, max: 100, answers: [...key.slice(0, 15), 0, 0, 0, 0, 0] };
+  assert.equal(D.parentReport(st, ex, { e1: { s: blank, t: blank, u: blank }, e2: res.e2 }).rush, 0);
+});
+
+await test('rushTail·keyCheck: 문항 수·점수가 비어 있어도 엉뚱하게 알리지 않아요', () => {
+  assert.equal(D.rushTail({ answers: [] }, [{ s: { id: 'a' }, r: { answers: [1] } }]).length, 0);
+  const got = Array.from({ length: 10 }, (_, i) => ({ s: { id: 'k' + i }, r: { answers: [1] } }));
+  assert.equal(D.keyCheck({ n: 1, answers: [1] }, got).length, 0);
 });
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);

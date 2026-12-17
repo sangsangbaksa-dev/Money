@@ -99,7 +99,7 @@ export function keyCheck(x, got) {
   if (n < KEY_MIN) return out;
   const m = Math.max(2, Math.round(n * 0.27)), top = got.slice(0, m), low = got.slice(-m);
   // 위·아래 점수가 겹치면(동점이 많으면) 나눈 게 의미가 없어요
-  if (+top[m - 1].r.score <= +low[0].r.score) return out;
+  if ((+top[m - 1].r?.score || 0) <= (+low[0].r?.score || 0)) return out;
   const right = (g, i) => g.filter(o => isRight(x, o.r, i)).length, pct = (g, i) => Math.round(100 * right(g, i) / g.length);
   for (let i = 0; i < x.n; i++) {
     const ans = +x.answers?.[i];
@@ -119,8 +119,9 @@ export function keyCheck(x, got) {
 // 4문항 이상이고 전체의 15% 이상 이어지면 알려 줘요. 정답이 원래 같은 번호로 이어지는 구간이면 빼요.
 export const RUSH_MIN = 4;
 export function rushTail(x, got) {
-  const out = [], need = Math.max(RUSH_MIN, Math.ceil(x.n * 0.15));
-  if (x.n < 10) return out;
+  const out = [];
+  if (!(+x.n >= 10)) return out;
+  const need = Math.max(RUSH_MIN, Math.ceil(x.n * 0.15));
   const key = Array.from({ length: x.n }, (_, i) => +x.answers?.[i] || 0);
   // 정답이 없는 끝 문항(서술형 등)은 빼고, 정답 있는 마지막 문항부터 거꾸로 봐요
   let end = x.n;
@@ -192,8 +193,9 @@ export function parentReport(student, exams, results) {
   const since = tries[0]?.x.exam_date;
   const missed = since == null ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && String(x.exam_date) >= String(since) && Object.keys(results?.[x.id] || {}).length)
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
-  // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심)
-  const rush = tries.filter(t => rushTail(t.x, [{ s: student, r: t.r }]).length).length;
+  // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
+  // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.
+  const rush = tries.filter(t => rushTail(t.x, Object.entries(results[t.x.id]).map(([id, r]) => ({ s: { id }, r }))).some(o => o.s.id === sid)).length;
   return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed, rush };
 }
 // 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
