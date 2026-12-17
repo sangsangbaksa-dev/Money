@@ -306,6 +306,16 @@ await test('classConsult: 반 상담 요약', () => {
   assert.deepEqual(c.weak[0], { t: '확률', k: 2 });
   assert.equal(D.classConsult([]).avg, null);
 });
+await test('parentReport.missed: 첫 응시 뒤 빠진 시험만', () => {
+  const X = (id, d) => ({ id, title: id, exam_date: d, n: 1, answers: [1], tags: [''] });
+  const ex = [X('a', '2026-11-01'), X('b', '2026-11-08'), X('c', '2026-11-15'), X('d', '2026-11-22')];
+  const R = { answers: [1], score: 100, max: 100 };
+  const res = { a: { o: R }, b: { s: R, o: R }, c: { o: R }, d: { s: R, o: R } };
+  const rep = D.parentReport({ id: 's' }, ex, res);
+  assert.deepEqual(rep.missed.map(x => x.id), ['c']);
+  assert.ok(D.consultPoints(rep).some(t => t.includes('시험 1번을 안 봤어요')));
+  assert.deepEqual(D.parentReport({ id: 'z' }, ex, res).missed, []);
+});
 await test('classConsultText: 원장님 보고 글', () => {
   const c = { n: 3, avg: 52, floor: 1, down: 1, up: 0, weak: [{ t: '확률', k: 2 }, { t: '함수', k: 1 }] };
   const t = D.classConsultText(c, { cls: '중2A', date: '2026-12-17', names: ['가', '나', '다', '라', '마', '바'] });

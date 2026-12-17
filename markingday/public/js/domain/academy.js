@@ -117,7 +117,11 @@ export function parentReport(student, exams, results) {
   const first = tries[0]?.pct, last = tries.at(-1)?.pct;
   const trend = tries.length < 2 ? 'one' : last - first >= 5 ? 'up' : first - last >= 5 ? 'down' : 'flat';
   const plan = planWeeks(weak, types);
-  return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan };
+  // 이 반 시험 중 이 학생이 결과가 없는 시험(빠진 시험). 첫 응시 전 시험은 세지 않아요(늦게 들어온 학생)
+  const since = tries[0]?.x.exam_date;
+  const missed = since == null ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && String(x.exam_date) >= String(since) && Object.keys(results?.[x.id] || {}).length)
+    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
+  return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed };
 }
 // 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
 export function planWeeks(weak, types = []) {
@@ -200,6 +204,7 @@ export function consultPoints(rep) {
   else if (s) L.push(`${s.t} 유형은 정답률 ${s.rate}%로 잘하고 있다고 먼저 말하기`);
   if (rep.floor) L.push(`최근 평균이 ${rep.now}%라 기초부터 다시 잡을지, 학교 진도에 맞출지 함께 정하기`);
   else if (rep.trend === 'down') L.push('점수가 내려간 시기에 결석·시험 준비 시간 변화가 있었는지 여쭤보기');
+  if (rep.missed?.length) L.push(`${rep.missed.at(-1).title} 등 시험 ${rep.missed.length}번을 안 봤어요. 빠진 까닭을 여쭤보기`);
   if (w) L.push(`${w.t} 숙제를 집에서도 확인해 주실 수 있는지 여쭤보기`);
   if (rep.trend === 'one') L.push('시험이 한 번뿐이라 다음 시험 뒤 흐름을 다시 알려 드리겠다고 하기');
   return L.slice(0, 3);
