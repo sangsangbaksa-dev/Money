@@ -91,9 +91,9 @@ export function wrongCrowd(x, got) {
 }
 
 // 정답 확인: 정답을 잘못 넣었거나 문항에 오류가 있으면 점수 높은 학생들이 오히려 더 틀려요.
-// got: classStats의 got(점수 높은 순). 응시 8명 이상일 때, 상위·하위 27%(2명 이상)를 나눠 봐요.
+// got: classStats의 got(점수 높은 순). 응시 10명 이상일 때, 상위·하위 27%(3명 이상)를 나눠 봐요.
 // 하위권이 상위권보다 2명 이상 더 맞힌 문항만 알려 줘요. 상위권 절반 이상이 같은 오답을 골랐으면 그 답도 같이.
-export const KEY_MIN = 8;
+export const KEY_MIN = 10;
 export function keyCheck(x, got) {
   const n = got.length, out = [];
   if (n < KEY_MIN) return out;
@@ -192,7 +192,9 @@ export function parentReport(student, exams, results) {
   const since = tries[0]?.x.exam_date;
   const missed = since == null ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && String(x.exam_date) >= String(since) && Object.keys(results?.[x.id] || {}).length)
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
-  return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed };
+  // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심)
+  const rush = tries.filter(t => rushTail(t.x, [{ s: student, r: t.r }]).length).length;
+  return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed, rush };
 }
 // 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
 export function planWeeks(weak, types = []) {
@@ -276,6 +278,7 @@ export function consultPoints(rep) {
   if (rep.floor) L.push(`최근 평균이 ${rep.now}%라 기초부터 다시 잡을지, 학교 진도에 맞출지 함께 정하기`);
   else if (rep.trend === 'down') L.push('점수가 내려간 시기에 결석·시험 준비 시간 변화가 있었는지 여쭤보기');
   if (rep.missed?.length) L.push(`${rep.missed.at(-1).title} 등 시험 ${rep.missed.length}번을 안 봤어요. 빠진 까닭을 여쭤보기`);
+  if (rep.rush) L.push(`시험 ${rep.rush}번에서 끝 문항들을 몰아 칠했거나 비웠어요. 시간이 모자랐는지, 집에서 시간을 재고 푸는지 여쭤보기`);
   if (w) L.push(`${w.t} 숙제를 집에서도 확인해 주실 수 있는지 여쭤보기`);
   if (rep.trend === 'one') L.push('시험이 한 번뿐이라 다음 시험 뒤 흐름을 다시 알려 드리겠다고 하기');
   return L.slice(0, 3);

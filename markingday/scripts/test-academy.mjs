@@ -354,7 +354,7 @@ await test('keyCheck: 상위권이 더 틀린 문항(정답 입력 실수 의심
   const K = D.keyCheck(x, got);
   assert.equal(K.length, 1, '2번만 걸려요(4번은 상위가 2/3 맞혀 하위보다 높음)');
   assert.deepEqual([K[0].q, K[0].ans, K[0].hi, K[0].lo, K[0].m, K[0].pick, K[0].k], [2, 2, 0, 100, 3, 3, 3]);
-  assert.equal(D.keyCheck(x, got.slice(0, 7)).length, 0, '응시 8명 미만이면 보지 않아요');
+  assert.equal(D.keyCheck(x, got.slice(0, 9)).length, 0, '응시 10명 미만이면 보지 않아요');
   assert.equal(D.keyCheck(x, got.map(g => ({ ...g, r: { ...g.r, score: 50 } }))).length, 0, '모두 동점이면 나눌 수 없어요');
   const mk = arr => arr.map((a, i) => ({ s: { id: 't' + i, name: 't' + i }, r: { score: 100 - i, answers: [a] } }));
   const y = { n: 1, answers: [2] };
@@ -378,6 +378,16 @@ await test('rushTail: 끝 문항을 한 번호로 몰았거나 비운 학생', (
   assert.equal(D.rushTail(z, [mk('서술형 비움', [...base, 0, 0, 0, 0, 0]), mk('정상', x.answers), mk('정상2', x.answers)]).length, 0, '정답 없는 끝 문항(서술형)을 비운 건 빼요');
   const all = ['a', 'b', 'c'].map(id => mk(id, [...base, 0, 0, 0, 0, 0]));
   assert.equal(D.rushTail(x, all).length, 0, '반 절반 넘게 같은 자리부터 비었으면 입력 문제라 알리지 않아요');
+});
+
+await test('parentReport: 끝부분 몰아 칠한 시험 수와 상담 거리', () => {
+  const key = [1,2,3,4,5,1,2,3,4,5,1,2,3,4,5,1,2,3,4,5];
+  const ex = [{ id: 'e1', n: 20, answers: key, exam_date: '2026-12-01', title: '1차' }, { id: 'e2', n: 20, answers: key, exam_date: '2026-12-08', title: '2차' }];
+  const st = { id: 's', name: '가' };
+  const res = { e1: { s: { score: 75, max: 100, answers: [...key.slice(0, 15), 3, 3, 3, 3, 3] } }, e2: { s: { score: 100, max: 100, answers: key } } };
+  const rep = D.parentReport(st, ex, res);
+  assert.equal(rep.rush, 1);
+  assert.ok(D.consultPoints(rep).some(l => l.includes('시험 1번에서 끝 문항들을')));
 });
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
