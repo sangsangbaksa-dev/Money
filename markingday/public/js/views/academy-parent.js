@@ -23,6 +23,9 @@ const spark = tries => {
   return `<svg class="acspark" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="점수 흐름"><line x1="0" x2="${W}" y1="${y(FLOOR)}" y2="${y(FLOOR)}" class="floor"/><polyline points="${avg}" class="avg"/><polyline points="${pts}" class="me"/>${tries.map((t, i) => `<circle cx="${r1(i * step)}" cy="${r1(y(t.pct))}" r="3"/>`).join('')}</svg>`;
 };
 
+// 여러 학생이 같이 약한 유형: 다음 수업에서 반 전체로 다시 다룰 후보예요
+const weakLine = w => (w.filter(x => x.k > 1).length ? `<p class="muted">여러 학생이 약한 유형: ${w.filter(x => x.k > 1).map(x => `${esc(x.t)} ${x.k}명`).join(', ')}. 반 수업에서 먼저 다시 다뤄 보세요.</p>` : '');
+
 export function parentListHtml(st, data) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있어요.</p></div>`;
   if (!data.exams.length) return `<div class="card"><p class="muted">채점한 시험이 생기면 학부모 리포트를 만들 수 있어요.</p></div>`;
@@ -34,6 +37,7 @@ export function parentListHtml(st, data) {
     <p class="muted">최근 시험 ${data.exams.length}개를 모아 학생마다 흐름과 다음 4주 계획을 만들어요. 상담 먼저 할 학생이 위에 있어요.</p>
     ${risk ? `<p class="acwarn">최근 평균이 ${FLOOR}% 아래인 학생이 ${risk}명이에요. 상담을 먼저 잡아 보세요.</p>` : ''}
     ${down ? `<p class="muted">점수가 내려가는 학생이 ${down}명 더 있어요.</p>` : ''}
+    ${weakLine(classConsult(rows).weak)}
     <table class="actable"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
     ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(s.name)}</button></td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
@@ -78,7 +82,6 @@ function reportCard(ctx, s, rep, id = '') {
   </div>`;
 }
 
-// 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
 // 반 요약: 화면에서만 보여요(인쇄는 학생 리포트만)
 function summaryCard(c) {
   if (!c.n) return '';
@@ -87,6 +90,7 @@ function summaryCard(c) {
     ${c.weak.length ? `<p class="muted">여러 학생이 약한 유형: ${c.weak.map(w => `${esc(w.t)} ${w.k}명`).join(', ')}</p>` : ''}</div>`;
 }
 
+// 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
 function parentAll(ctx, st, data, back) {
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results) }))).filter(r => r.rep.tries.length);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(ctx.cls.name)} 전체 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>
