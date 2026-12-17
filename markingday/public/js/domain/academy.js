@@ -171,6 +171,15 @@ export function consultWhy(rep) {
   return rep.trend === 'up' ? '오르는 중, 칭찬' : '';
 }
 
+// 반 상담 요약(원장 보고용): 채점된 학생의 최근 평균, 40% 아래·내려가는·오르는 학생 수, 여러 학생이 약한 유형
+export function classConsult(rows) {
+  const g = rows.filter(r => r.rep.now != null), n = g.length, cnt = {};
+  g.forEach(r => r.rep.weak.forEach(w => { cnt[w.t] = (cnt[w.t] || 0) + 1; }));
+  return { n, avg: n ? Math.round(g.reduce((a, r) => a + r.rep.now, 0) / n) : null,
+    floor: g.filter(r => r.rep.floor).length, down: g.filter(r => r.rep.trend === 'down').length, up: g.filter(r => r.rep.trend === 'up').length,
+    weak: Object.entries(cnt).map(([t, k]) => ({ t, k })).sort((a, b) => b.k - a.k || a.t.localeCompare(b.t)).slice(0, 3) };
+}
+
 // 상담 때 선생님이 꺼낼 이야기 3개까지: 칭찬 먼저, 걱정은 그다음, 끝은 집에서 도울 일 묻기
 export function consultPoints(rep) {
   if (!rep?.tries?.length) return [];

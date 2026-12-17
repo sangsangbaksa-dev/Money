@@ -3,7 +3,7 @@
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, classConsult, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8; // 최근 시험 8개까지 모아 봐요
@@ -79,10 +79,19 @@ function reportCard(ctx, s, rep, id = '') {
 }
 
 // 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
+// 반 요약: 화면에서만 보여요(인쇄는 학생 리포트만)
+function summaryCard(c) {
+  if (!c.n) return '';
+  return `<div class="card"><h3>반 요약 <small class="muted">원장님 보고용, 인쇄에는 안 나와요</small></h3>
+    <p>최근 평균 <b>${c.avg}%</b> · ${FLOOR}% 아래 <b>${c.floor}명</b> · 내려가는 중 <b>${c.down}명</b> · 오르는 중 <b>${c.up}명</b></p>
+    ${c.weak.length ? `<p class="muted">여러 학생이 약한 유형: ${c.weak.map(w => `${esc(w.t)} ${w.k}명`).join(', ')}</p>` : ''}</div>`;
+}
+
 function parentAll(ctx, st, data, back) {
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results) }))).filter(r => r.rep.tries.length);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(ctx.cls.name)} 전체 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>
     <p class="muted">${rows.length}명 · 상담 순서대로예요. 인쇄하면 학생마다 한 장씩 나와요.</p>
+    ${summaryCard(classConsult(rows))}
     <div class="acall" id="acall">${rows.map(r => reportCard(ctx, r.s, r.rep)).join('')}</div>`;
   $('#acback').onclick = back;
   $('#acprp').onclick = () => printOnly($('#acall'));

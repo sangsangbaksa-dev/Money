@@ -299,6 +299,13 @@ await test('consultPoints: 칭찬 먼저, 3개까지', () => {
   assert.ok(D.consultPoints({ ...base, floor: false })[1].includes('내려간'));
   assert.deepEqual(D.consultPoints({ tries: [] }), []);
 });
+await test('classConsult: 반 상담 요약', () => {
+  const r = (now, floor, trend, weak) => ({ rep: { now, floor, trend, weak: weak.map(t => ({ t })) } });
+  const c = D.classConsult([r(30, true, 'down', ['확률', '함수']), r(70, false, 'up', ['확률']), r(null, false, 'one', [])]);
+  assert.equal(c.n, 2); assert.equal(c.avg, 50); assert.equal(c.floor, 1); assert.equal(c.down, 1); assert.equal(c.up, 1);
+  assert.deepEqual(c.weak[0], { t: '확률', k: 2 });
+  assert.equal(D.classConsult([]).avg, null);
+});
 await test('parseRoster: 엑셀 머리글 줄은 빼요', () => {
   const r = D.parseRoster('이름\t학년\t연락처\n김민준\t중2\t010-1');
   assert.equal(r.length, 1); assert.equal(r[0].name, '김민준');
