@@ -87,7 +87,7 @@ function summaryCard(c) {
   if (!c.n) return '';
   return `<div class="card"><h3>반 요약 <small class="muted">원장님 보고용, 인쇄에는 안 나와요</small></h3>
     <p>최근 평균 <b>${c.avg}%</b> · ${FLOOR}% 아래 <b>${c.floor}명</b> · 내려가는 중 <b>${c.down}명</b> · 오르는 중 <b>${c.up}명</b></p>
-    ${c.weak.length ? `<p class="muted">여러 학생이 약한 유형: ${c.weak.map(w => `${esc(w.t)} ${w.k}명`).join(', ')}</p>` : ''}</div>`;
+    ${weakLine(c.weak)}</div>`;
 }
 
 // 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
