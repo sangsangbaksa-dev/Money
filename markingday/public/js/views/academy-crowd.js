@@ -1,8 +1,8 @@
 // 반 성적표의 "오답이 한 답에 몰린 문항" 카드.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
-import { toast } from '../core/ui.js';
-import { $, $$, CIRCLED, esc } from '../core/util.js';
+import { icon, toast } from '../core/ui.js';
+import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
 import { wrongCrowd } from '../domain/academy.js';
 import { qtexts } from './academy-types.js';
@@ -30,8 +30,18 @@ export function wireCrowd(ctx, x, S) {
     const j = await askAI('misread', { subject: x.subject, grade: ctx.cls?.grade || '', type: (x.tags || [])[c.q - 1] || '', q: texts[c.q - 1], right: c.ans, pick: c.pick, k: c.k, n: c.n }, b);
     if (!j?.text || !host.isConnected) return;
     const [main, ans = ''] = j.text.replace(/\*\*|^#+\s*/gm, '').split(/\n\s*-{3,}\s*\n/);
-    host.innerHTML = `<div class="acrtq">${esc(main.trim())}</div>${ans.trim() ? `<details><summary>확인 문항 정답</summary><div class="acrtq">${esc(ans.trim())}</div></details>` : ''}<p class="muted small">AI의 추측이에요. 수업 전에 선생님이 한 번 확인해 주세요.</p>`;
+    // 학생에게 나눠 줄 것은 "3. 확인 문항" 아래만이라, 그 부분만 따로 인쇄해요(오해 까닭·짚을 말은 선생님용)
+    const check = main.split(/^\s*3\.\s*확인 문항\s*:?\s*/m)[1]?.trim();
+    host.innerHTML = `<div class="acrtq">${esc(main.trim())}</div>${check ? `<button class="btn sm" data-mrp>${icon('print')} 확인 문항만 인쇄</button>` : ''}${ans.trim() ? `<details><summary>확인 문항 정답</summary><div class="acrtq">${esc(ans.trim())}</div></details>` : ''}<p class="muted small">AI의 추측이에요. 수업 전에 선생님이 한 번 확인해 주세요.</p>`;
     host.hidden = false;
+    $('[data-mrp]', host)?.addEventListener('click', () => {
+      const d = document.createElement('div');
+      d.className = 'card acone acpr';
+      d.innerHTML = `<div class="aconeh"><div><small>${esc([ctx.org?.name, ctx.cls?.name].filter(Boolean).join(' · '))}</small><h2>확인 문항</h2><p>${esc(x.title)} ${c.q}번 다시 보기</p></div></div><div class="acrtq">${esc(check)}</div>`;
+      app.append(d); document.body.classList.add('acprinting');
+      const done = () => { document.body.classList.remove('acprinting'); d.remove(); removeEventListener('afterprint', done); };
+      addEventListener('afterprint', done); setTimeout(() => print(), 50);
+    });
     toast('오해 풀이를 만들었어요');
   });
 }
