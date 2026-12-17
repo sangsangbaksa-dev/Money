@@ -50,7 +50,10 @@ export function wireParent(ctx, st, data, back) {
   $('#acsms')?.addEventListener('click', () => {
     const rows = parentSmsRows(st, data.exams, data.results, { org: ctx.org?.name, cls: ctx.cls?.name, teacher: ctx.teacher });
     const ok = saveCsv(rows, `${ctx.cls?.name || '반'}_학부모문자_${today()}.csv`);
-    toast(ok ? `학생 ${rows.length - 1}명 문자 파일을 받았어요. 보내기 전에 내용을 한 번 확인해 주세요` : '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요');
+    const miss = rows.slice(1).filter(r => !String(r[1] || '').trim()).length;
+    toast(!ok ? '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요'
+      : miss ? `학생 ${rows.length - 1}명 문자 파일을 받았어요. ${miss}명은 학부모 연락처가 비어 있어요. 명단에서 채워 주세요`
+      : `학생 ${rows.length - 1}명 문자 파일을 받았어요. 보내기 전에 내용을 한 번 확인해 주세요`);
   });
 }
 
