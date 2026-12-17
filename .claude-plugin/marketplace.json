@@ -1,0 +1,5 @@
+{
+  "name": "money",
+  "owner": { "name": "sangsangbaksa-dev" },
+  "plugins": [{ "name": "waldo-mode", "source": "./plugins/waldo-mode" }]
+}
