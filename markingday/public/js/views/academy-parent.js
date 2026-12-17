@@ -3,7 +3,7 @@
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, consultOrder, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8; // 최근 시험 8개까지 모아 봐요
@@ -94,6 +94,7 @@ function parentOne(ctx, s, data, back) {
   const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;
   const body = !rep.tries.length ? `<div class="card"><p class="muted">${esc(s.name)} 학생은 아직 채점한 시험이 없어요.</p></div>` : `
   ${reportCard(ctx, s, rep, 'acpr1')}
+  ${consultPoints(rep).length ? `<div class="card"><h3>상담 때 이야기할 것 <small class="muted">선생님만 봐요, 인쇄·문자에는 안 들어가요</small></h3><ul class="acplan">${consultPoints(rep).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>문자·카톡으로 보내기</h3>
     <label>선생님 한마디 <small class="muted">비워도 돼요</small><textarea id="acnote" rows="2" maxlength="300" placeholder="예: 요즘 숙제를 꼬박꼬박 해 와서 다음 시험이 기대돼요."></textarea></label>
     <textarea id="acmsg" rows="10" readonly></textarea>

@@ -291,6 +291,14 @@ await test('parentSmsRows·csv: 문자 일괄 파일', async () => {
   assert.equal(C.safeName('중2 A/반.csv'), '중2_A_반.csv');
 });
 
+await test('consultPoints: 칭찬 먼저, 3개까지', () => {
+  const base = { tries: [1, 2], weak: [{ t: '확률', rate: 20 }], strong: [{ t: '함수', rate: 90 }], now: 30, floor: true, trend: 'down' };
+  const p = D.consultPoints(base);
+  assert.equal(p.length, 3); assert.ok(p[0].startsWith('함수 유형은')); assert.ok(p[1].includes('30%')); assert.ok(p[2].startsWith('확률'));
+  assert.ok(D.consultPoints({ ...base, trend: 'up', floor: false })[0].includes('오른'));
+  assert.ok(D.consultPoints({ ...base, floor: false })[1].includes('내려간'));
+  assert.deepEqual(D.consultPoints({ tries: [] }), []);
+});
 await test('parseRoster: 엑셀 머리글 줄은 빼요', () => {
   const r = D.parseRoster('이름\t학년\t연락처\n김민준\t중2\t010-1');
   assert.equal(r.length, 1); assert.equal(r[0].name, '김민준');

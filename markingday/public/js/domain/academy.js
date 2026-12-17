@@ -171,6 +171,19 @@ export function consultWhy(rep) {
   return rep.trend === 'up' ? '오르는 중, 칭찬' : '';
 }
 
+// 상담 때 선생님이 꺼낼 이야기 3개까지: 칭찬 먼저, 걱정은 그다음, 끝은 집에서 도울 일 묻기
+export function consultPoints(rep) {
+  if (!rep?.tries?.length) return [];
+  const L = [], w = rep.weak[0], s = rep.strong[0];
+  if (rep.trend === 'up') L.push('최근 점수가 오른 것부터 알려 드리기');
+  else if (s) L.push(`${s.t} 유형은 정답률 ${s.rate}%로 잘하고 있다고 먼저 말하기`);
+  if (rep.floor) L.push(`최근 평균이 ${rep.now}%라 기초부터 다시 잡을지, 학교 진도에 맞출지 함께 정하기`);
+  else if (rep.trend === 'down') L.push('점수가 내려간 시기에 결석·시험 준비 시간 변화가 있었는지 여쭤보기');
+  if (w) L.push(`${w.t} 숙제를 집에서도 확인해 주실 수 있는지 여쭤보기`);
+  if (rep.trend === 'one') L.push('시험이 한 번뿐이라 다음 시험 뒤 흐름을 다시 알려 드리겠다고 하기');
+  return L.slice(0, 3);
+}
+
 // 문자 길이: 문자 서비스는 한글 2byte·영문 숫자 1byte로 세요. 90byte까지 단문(SMS), 2,000byte까지 장문(LMS)
 export const smsBytes = t => [...String(t || '')].reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 1 : 2), 0);
 export const smsKind = b => (b <= 90 ? '단문' : b <= 2000 ? '장문' : '너무 김');
