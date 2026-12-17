@@ -1,5 +1,5 @@
 // 학원용 2단계: 좌표가 정해진 답안지 인쇄와 사진 채점(이 기기에서만 읽어요)
-import { icon, toast } from '../core/ui.js';
+import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
@@ -53,10 +53,13 @@ export function wireScan(ctx, x, st, byR, done) {
     });
     $('#acscansave')?.addEventListener('click', async e => {
       const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 먼저 학생을 골라 주세요');
-      e.target.disabled = true;
+      const btn = e.currentTarget, miss = items.filter(t => !t.err && !t.sid).length, dup = ok.length - new Set(ok.map(t => t.sid)).size;
+      const warn = [miss ? `학생을 고르지 않은 답안지 ${miss}장은 저장되지 않아요.` : '', dup ? `같은 학생 답안지가 ${dup}장 겹쳐서 나중 것만 남아요.` : ''].filter(Boolean).join(' ');
+      if (warn && !await ask(warn + ' 그래도 저장할까요?', '저장')) return;
+      btn.disabled = true;
       try { for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
         toast(`${ok.length}명 저장했어요`); done(); }
-      catch (er) { toast('저장하지 못했어요. ' + (er?.message || '인터넷 연결을 확인해 주세요')); e.target.disabled = false; }
+      catch (er) { toast('저장하지 못했어요. ' + (er?.message || '인터넷 연결을 확인해 주세요')); btn.disabled = false; }
     });
   };
   inp.onchange = async () => {

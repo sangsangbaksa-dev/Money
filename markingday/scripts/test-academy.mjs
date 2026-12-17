@@ -289,5 +289,12 @@ await test('parentSmsRows·csv: 문자 일괄 파일', async () => {
   assert.equal(C.safeName('중2 A/반.csv'), '중2_A_반.csv');
 });
 
+await test('parseRoster: 엑셀 머리글 줄은 빼요', () => {
+  const r = D.parseRoster('이름\t학년\t연락처\n김민준\t중2\t010-1');
+  assert.equal(r.length, 1); assert.equal(r[0].name, '김민준');
+  assert.equal(D.parseRoster('이름, 중2').length, 0, '첫 줄 이름 칸이 머리글이면 빠져요');
+  assert.equal(D.parseRoster('김민준\n이름').length, 2, '둘째 줄부터는 그대로');
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

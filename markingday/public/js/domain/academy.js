@@ -18,6 +18,7 @@ export const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
 
 // 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요)
 export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => c[0])
+  .filter((c, i) => !(i === 0 && /^(이름|성명|학생|학생 ?이름|name)$/i.test(c[0])))
   .map(([name, grade = '', contact = '']) => ({ name: name.slice(0, 30), grade: grade.slice(0, 20), contact: contact.slice(0, 60) }));
 
 // 배점 칸: 비우면 100점을 나눠요(끝 문항이 나머지를 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,

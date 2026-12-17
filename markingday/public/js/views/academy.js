@@ -18,6 +18,8 @@ export const resetAcademy = () => { at.org = at.cls = null; at.tab = 'roster'; a
 // 늦게 온 응답이 다른 화면을 덮지 않게: 그릴 때마다 번호를 올리고, 기다린 뒤 번호가 그대로인지 봐요
 let seq = 0;
 const stale = my => my !== seq || !location.hash.startsWith('#academy');
+// 불러오기 실패: 저장 실패 문구 대신 다시 시도 버튼을 '불러오는 중' 자리에 둬요
+const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했어요'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했어요. ${esc(e?.message || '인터넷 연결을 확인해 주세요')}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
 const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
@@ -41,8 +43,9 @@ export async function academy() {
   if (at.cls) return classPage();
   if (at.org) return orgPage();
   app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
-  let orgs = [];
-  try { orgs = await A.myOrgs(); } catch (e) { app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  let orgs = []; const my = ++seq;
+  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  if (stale(my)) return;
   const last = store.get('acOrg', ''), pick = orgs.find(o => o.id === last);
   if (pick && !academy.listed) { at.org = pick; return orgPage(); }
   app.innerHTML = head('학원용') + `
@@ -76,7 +79,7 @@ async function orgPage() {
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `<div class="card acload">불러오는 중…</div>`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   let cls = [], mem = [], inv = []; const my = ++seq;
-  try { [cls, mem, inv] = await Promise.all([A.classes(o.id), A.members(o.id), owner ? A.invites(o.id) : []]); } catch (e) { return fail(e); }
+  try { [cls, mem, inv] = await Promise.all([A.classes(o.id), A.members(o.id), owner ? A.invites(o.id) : []]); } catch (e) { if (!stale(my)) loadFail(e, orgPage); return; }
   if (stale(my)) return;
   const nameOf = uid => mem.find(m => m.user_id === uid)?.name || '이름 없음';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `
@@ -94,9 +97,9 @@ async function orgPage() {
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
   $('#acnewc').onsubmit = async e => { e.preventDefault(); const f = e.target; busy($('button', f), true); try { at.cls = await A.addClass(o.id, f.elements.n.value.trim(), f.elements.g.value.trim()); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); } };
-  $('#acinv')?.addEventListener('click', async () => { try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); } });
+  $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보낼까요? 맡은 반은 원장님이 볼 수 있어요.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
-  $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); } });
+  $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); orgPage(); } });
 }
 
 async function classPage() {
@@ -105,11 +108,13 @@ async function classPage() {
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
   <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  $('#acback').onclick = () => { at.cls = null; orgPage(); };
+  $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
   let st = [], ex = [], pr = null; const my = ++seq;
   try {
     [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
     if (at.tab === 'parent') pr = await loadClassResults(ex);
-  } catch (e) { return fail(e); }
+  } catch (e) { if (!stale(my)) loadFail(e, classPage); return; }
   if (stale(my)) return;
   const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
