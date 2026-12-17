@@ -1,0 +1,1 @@
+{ "name": "waldo-mode", "version": "0.1.0", "description": "왈도 모드: 작업 원칙과 승인 대기 목록을 채팅 옆 패널로 띄우고 Claude에게 원칙을 알려 줌", "types": "./types/index.d.ts" }
