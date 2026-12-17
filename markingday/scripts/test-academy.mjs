@@ -260,5 +260,34 @@ await test('classStats·typeAnalysis', () => {
   assert.equal(T.types[0].t, '확률'); assert.equal(T.types[0].low, 1); assert.equal(T.people.find(p => p.s.id === 's1').weak[0].t, '확률');
 });
 
+await test('consultOrder·consultWhy: 상담 먼저 할 학생 순서', () => {
+  const r = (now, floor, trend, weak = []) => ({ now, floor, trend, weak });
+  const rows = [
+    { s: { id: 'a' }, rep: r(90, false, 'up') }, { s: { id: 'b' }, rep: r(null, false, 'flat') },
+    { s: { id: 'c' }, rep: r(30, true, 'down') }, { s: { id: 'd' }, rep: r(70, false, 'down', [{ t: '함수' }]) },
+    { s: { id: 'e' }, rep: r(60, false, 'flat', [{ t: '확률' }]) }];
+  assert.deepEqual(D.consultOrder(rows).map(x => x.s.id), ['c', 'd', 'e', 'a', 'b']);
+  assert.equal(rows[0].s.id, 'a', '원본 배열은 그대로');
+  assert.ok(D.consultWhy(rows[2].rep).includes('40%'));
+  assert.equal(D.consultWhy(rows[3].rep), '점수가 내려가는 중');
+  assert.equal(D.consultWhy(rows[4].rep), '확률 보완');
+  assert.equal(D.consultWhy(rows[0].rep), '오르는 중, 칭찬');
+  assert.equal(D.consultWhy(rows[1].rep), '');
+});
+
+await test('parentSmsRows·csv: 문자 일괄 파일', async () => {
+  const st = [{ id: 's1', name: '김', parent_contact: '010-1' }, { id: 's2', name: '=이', parent_contact: '01098765432' }, { id: 'zz', name: '없음' }];
+  const rows = D.parentSmsRows(st, ex, results, { org: '바른학원' });
+  assert.deepEqual(rows[0], ['이름', '학부모 연락처', '상담 이유', '문자 내용']);
+  assert.equal(rows.length, 3, '시험 없는 학생은 빠져요');
+  assert.equal(rows.find(r => r[0] === '=이')[1], '010-9876-5432'); assert.equal(rows.find(r => r[0] === '김')[1], '010-1');
+  assert.equal(D.parentSmsRows([{ id: 's1', name: 'a', parent_contact: '0212345678' }], ex, results)[1][1], '02-1234-5678');
+  assert.ok(rows.find(r => r[0] === '김')[3].startsWith('[바른학원] 김 학생'));
+  const C = await import('../public/js/core/csv.js');
+  const t = C.csvText(rows);
+  assert.ok(t.startsWith('\ufeff이름,')); assert.ok(t.includes("'=이"), '수식 막기'); assert.equal(C.csvCell('\t=1'), "'\t=1"); assert.ok(t.includes('"[바른학원]'), '줄바꿈 칸은 따옴표');
+  assert.equal(C.safeName('중2 A/반.csv'), '중2_A_반.csv');
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

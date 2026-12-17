@@ -2,6 +2,7 @@
 import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
+import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
@@ -122,17 +123,12 @@ function reportHtml(x, st, byR) {
     ${st.length > S.got.length ? `<p class="muted small">아직 채점 안 한 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
 }
 // 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 맨 아래 점수 빈칸
-const cell = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 function saveCsv(cls, x, st, byR) {
   const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
   const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];
   const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? wrongOf(r).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
   const rows = [head, ...S.got.map(g => row(rankOf(S.got, g.r.score), g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null))];
-  const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `${x.title}_${cls.name}_성적.csv`.replace(/[\\/:*?"<>|\s]+/g, '_');
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('성적표 파일을 받았어요');
+  toast(downloadCsv(rows, `${x.title}_${cls.name}_성적.csv`) ? '성적표 파일을 받았어요' : '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요');
 }
 
 function oneReport(ctx, s, byR) {

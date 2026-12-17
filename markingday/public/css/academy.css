@@ -86,6 +86,8 @@
   body.acprinting .acsheet{page:acp;break-after:page;border:0;max-width:none;min-height:270mm}
   body.acprinting .acsheet2{page:acp;break-after:page;border:0;margin:0}
   body.acprinting .acone{page:acp;border:0;box-shadow:none}
+  body.acprinting .acall .acone{break-after:page;margin:0}
+  body.acprinting .acall .acone:last-child{break-after:auto}
 }
 /* 화면 전용 다듬기 (인쇄 답안지 .acsheet2 계열과 @media print에는 영향 없음) */
 @media screen{
@@ -142,7 +144,7 @@
 .actype em{font-style:normal;font-weight:700;text-align:right}
 .actype.low em{color:#d9534f}
 .acrtq{white-space:pre-wrap;line-height:1.75;margin:12px 0}
-@media print{.acrt details,#acrtprint{display:none!important}}
+@media print{.acrt details,#acrtprint,#acrtnew{display:none!important}}
 @media(max-width:520px){.actype{grid-template-columns:1fr 48px}.actype i{grid-column:1/-1;grid-row:2}}
 /* 학부모 리포트 */
 .acwarn{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d33) 10%,var(--card));border:1px solid color-mix(in srgb,var(--bad,#d33) 35%,var(--line));font-size:14px}
@@ -158,4 +160,5 @@
 .acnote:empty{display:none}.acnote{white-space:pre-wrap;margin-top:10px;padding-left:10px;border-left:3px solid var(--line)}
 #acmsg{width:100%;font:inherit;font-size:14px;margin:8px 0;min-height:180px}
 .acrow2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card>.acrow2:first-child{justify-content:space-between}
 @media print{.acplan li,.acwarn{break-inside:avoid}}

@@ -45,7 +45,7 @@ export function thinkStart() {
 }
 export async function askAI(kind, payload, btn) {
   const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
-  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { if (isPlus()) toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`); else { noteCapHit(); paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 마킹쌤 하루 ${PLUS_AI}번은`, 'ai'); } return null; }
+  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 다 썼어요. 내일 다시 쓸 수 있어요`); else if (isPlus()) toast(`오늘 마킹쌤은 ${aiCap()}번까지예요. 내일 다시 쓸 수 있어요`); else { noteCapHit(); paywall(`오늘 무료 마킹쌤 ${AI_LIMIT}번을 다 썼어요. 마킹쌤 하루 ${PLUS_AI}번은`, 'ai'); } return null; }
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 마킹쌤이 생각 중'; }
   const thought = thinkStart();
   if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }

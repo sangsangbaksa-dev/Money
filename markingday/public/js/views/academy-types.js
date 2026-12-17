@@ -125,27 +125,32 @@ export function typeHtml(x, st, byR) {
   <div id="acrt"></div>`;
 }
 
+// 같은 시험·학생 재시험을 다시 만들 때 몇 번째 세트인지 (저장된 AI 답이 아니라 새 문항을 받으려고 요청에 넣어요)
+const sets = new Map();
+
 export function wireType(ctx, x, st, byR, goEdit) {
   $('#actagedit')?.addEventListener('click', goEdit);
   const A = analyse(x, st, byR), texts = qtexts(x.id);
   $$('[data-rt]').forEach(b => b.onclick = async () => {
+    const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0;
     const all = b.dataset.rt === 'all', p = A.people.find(q => q.s.id === b.dataset.rt);
     const types = all ? [A.types[0].t] : p.weak.map(w => w.t);
     const wrongIdx = all ? A.types[0].qs : p.weak.flatMap(w => w.qs.filter(i => !ok(x, p.r, i)));
     const samples = wrongIdx.map(i => texts[i]).filter(Boolean).slice(0, 4);
     const host = $('#acrt');
-    const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples }, b);
+    const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples, ...(v ? { v } : {}) }, b);
     if (!j?.text || !host?.isConnected) return; // 기다리는 동안 다른 화면으로 갔으면 그리지 않아요
     // AI 답을 문제 / 정답·풀이로 나눠요. --- 줄이 없으면 "정답" 제목 줄에서 나눠요
     const body = j.text.replace(/\*\*|^#+\s*/gm, '');
     let [qs, ans = ''] = body.split(/\n\s*-{3,}\s*\n/);
     if (!ans) { const k = qs.search(/\n\s*\[?(정답|답과 풀이|정답과 풀이|해설)/); if (k > 0) { ans = qs.slice(k); qs = qs.slice(0, k); } }
     host.innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(p.s.name)} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
-      <button class="btn" id="acrtprint">${icon('print')} 인쇄</button></div>
+      <div class="acrow2"><button class="btn" id="acrtnew">다른 문항으로</button><button class="btn" id="acrtprint">${icon('print')} 인쇄</button></div></div>
       <div class="acrtq">${esc(qs.trim())}</div>
       <details><summary>정답과 풀이 (인쇄할 때는 빠져요)</summary><div class="acrtq">${esc(ans.trim())}</div></details>
       <p class="muted small">AI가 만든 문항이에요. 나눠 주기 전에 선생님이 꼭 한 번 풀어 봐 주세요.</p></div>`;
     $('#acrtp').scrollIntoView({ behavior: 'smooth' });
+    $('#acrtnew').onclick = () => { if (v >= 9) return toast('다른 문항은 10세트까지 만들 수 있어요'); sets.set(key, v + 1); if (b.isConnected) b.click(); };
     $('#acrtprint').onclick = () => { document.body.classList.add('acprinting'); $('#acrtp').classList.add('acpr'); const done = () => { document.body.classList.remove('acprinting'); $('#acrtp')?.classList.remove('acpr'); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); setTimeout(() => print(), 50); };
     toast('새 문항을 만들었어요');
   });

@@ -154,3 +154,28 @@ export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } 
   L.push('', `${cls ? cls + ' ' : ''}${teacher ? teacher + ' 선생님' : ''}`.trim());
   return L.join('\n').trim();
 }
+
+// 상담 먼저 할 학생 순서: 최근 평균 40% 아래 → 점수가 내려가는 중 → 나머지는 최근 평균 낮은 순. 채점 없는 학생은 맨 뒤.
+// rows: [{ rep: parentReport 결과, ... }]
+const consultRank = rep => (rep.now == null ? 3 : rep.floor ? 0 : rep.trend === 'down' ? 1 : 2);
+export function consultOrder(rows) {
+  return [...rows].sort((a, b) => consultRank(a.rep) - consultRank(b.rep) || (a.rep.now ?? 999) - (b.rep.now ?? 999));
+}
+// 상담 이유 한 줄 (목록에 보여 줘요)
+export function consultWhy(rep) {
+  if (rep.now == null) return '';
+  if (rep.floor) return `최근 평균 ${FLOOR}% 아래`;
+  if (rep.trend === 'down') return '점수가 내려가는 중';
+  if (rep.weak.length) return `${rep.weak[0].t} 보완`;
+  return rep.trend === 'up' ? '오르는 중, 칭찬' : '';
+}
+
+// 01012345678·0212345678처럼 붙은 번호는 엑셀이 숫자로 읽어 앞 0을 지우니 하이픈을 넣어요
+const phone = p => { const t = String(p || '').trim(), d = t.replace(/\D/g, ''); if (!/^0\d{8,10}$/.test(d) || !/^[\d\s-]+$/.test(t)) return t; return d.replace(/^(02|01\d|0\d\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'); };
+
+// 학부모 문자 일괄 발송용 표: 문자 서비스(엑셀 업로드)에 바로 올릴 수 있게 이름·연락처·문자 내용.
+// 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터
+export function parentSmsRows(st, exams, results, opt = {}) {
+  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results) }))).filter(r => r.rep.tries.length);
+  return [['이름', '학부모 연락처', '상담 이유', '문자 내용'], ...rows.map(({ s, rep }) => [s.name, phone(s.parent_contact), consultWhy(rep), parentText(rep, opt)])];
+}
