@@ -5,7 +5,8 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongCrowd, wrongOf } from '../domain/academy.js';
+import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { crowdHtml, wireCrowd } from './academy-crowd.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -78,7 +79,7 @@ export async function examPage(ctx) {
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
-  if (ctx.tab === 'report') $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR));
+  if (ctx.tab === 'report') { $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
@@ -127,15 +128,6 @@ function reportHtml(x, st, byR) {
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
     ${st.length > S.got.length ? `<p class="muted small">아직 채점 안 한 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
-}
-// 오답이 한 답에 몰린 문항: 같은 오해를 가진 학생들이라 수업에서 그 답을 고른 까닭부터 짚어 주면 돼요
-function crowdHtml(x, S) {
-  const C = wrongCrowd(x, S.got).slice(0, 5);
-  if (!C.length) return '';
-  const names = c => c.who.slice(0, 6).map(s => esc(s.name)).join(', ') + (c.who.length > 6 ? ` 외 ${c.who.length - 6}명` : '');
-  return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오해일 수 있어요</small></h3>
-    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 골랐어요. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small></li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 고른 까닭부터 물어보면 어디서 헷갈렸는지 빨리 찾을 수 있어요.</p></div>`;
 }
 // 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 맨 아래 점수 빈칸
 function saveCsv(cls, x, st, byR) {

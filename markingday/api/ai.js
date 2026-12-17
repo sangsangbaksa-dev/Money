@@ -356,6 +356,13 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     if (!qs.length) return null;
     return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}\n학원 자체 시험지의 문항들이에요.\n${qs.map(q => `[${q.n}] ${q.t}`).join('\n')}\n\n문항마다 유형 이름을 하나씩 붙여 주세요. 유형은 단원이나 핵심 개념으로 2~10자 한국어(예: 이차함수 최대최소, 관계대명사, 빈칸 추론). 비슷한 문항은 같은 이름을 써서 유형이 8개를 넘지 않게 해 주세요.${known.length ? ` 이미 쓰는 유형: ${known.join(', ')}. 맞으면 이 이름을 그대로 써요.` : ''}\n다른 말 없이 한 줄에 하나씩 "번호|유형" 형식으로만 써 주세요.` }], max: 1600, temp: 0.2 };
   }
+  // 학원: 반 학생 여럿이 같은 오답을 고른 문항. 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개
+  if (kind === 'misread') {
+    const q = clip(p.q, 700).trim(), pick = Math.round(+p.pick), right = Math.round(+p.right), C = '①②③④⑤';
+    if (q.length < 8 || !(pick >= 1 && pick <= 5) || !(right >= 1 && right <= 5) || pick === right) return null;
+    const n = Math.max(0, Math.min(999, Math.round(+p.n) || 0)), k = Math.max(0, Math.min(n, Math.round(+p.k) || 0));
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}${p.type ? `, 유형: ${clip(p.type, 16)}` : ''}\n학원 시험 문항이에요(보기가 잘려 있을 수 있어요).\n${q}\n\n정답은 ${C[right - 1]}번인데 반 ${n}명 중 ${k}명이 ${C[pick - 1]}번을 골랐어요. 선생님이 다음 수업에서 짚어 줄 수 있게, 선생님에게 쓰는 말로 아래 제목 그대로 짧게 써 주세요.\n1. 왜 ${C[pick - 1]}번에 끌렸을까: 가장 그럴듯한 오해 1~2개. 추측이라는 걸 드러내요.\n2. 수업에서 짚을 말: 칠판에 쓸 한두 줄.\n3. 확인 문항: 같은 오해를 가려내는 새 객관식 1문항(보기 ①~⑤, 원래 문항 베끼지 않기). 먼저 직접 풀어 보고 정답이 정확히 하나인지 확인해요.\n그다음 줄에 --- 만 쓰고, 그 아래에 확인 문항의 정답과 한 줄 풀이를 써요.\n수식은 LaTeX 없이 글자로(1/9, x^2), 그리스 문자는 α, β 기호로. 굵은 글씨 없이 500자 안팎.` }], max: 1100, temp: 0.4 };
+  }
   // 학원 학생 맞춤 재시험: 약한 유형의 비슷한 새 문항 5개
   if (kind === 'retest') {
     const types = arr(p.types, 3).map(t => clip(t, 16)).filter(Boolean);

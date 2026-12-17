@@ -8,7 +8,7 @@ import { askAI } from '../services/ai.js';
 import { isRight as ok, parseTags, span, tagsText, typeAnalysis as analyse } from '../domain/academy.js';
 
 // 문항 글은 시험마다 260자까지만 계정에 보관해요(비슷한 문항을 만들 때 참고)
-const qtexts = id => (store.get('acq', {})[id] || []);
+export const qtexts = id => (store.get('acq', {})[id] || []);
 const setQtexts = (id, list) => { const all = store.get('acq', {}); all[id] = list.map(t => String(t || '').slice(0, 260)); const ks = Object.keys(all); while (ks.length > 60) delete all[ks.shift()]; store.set('acq', all); };
 
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형마다 한 줄. 예: 이차함수: 1-4, 9</small>

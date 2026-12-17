@@ -39,6 +39,7 @@
 @media (max-width:520px){.acstats{grid-template-columns:1fr 1fr}}
 .acbars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:4px;overflow-x:auto}
 .accrowd{margin:.4em 0;padding-left:1.1em}.accrowd li{margin:.45em 0;line-height:1.5}
+.accrowd .btn{margin:6px 0 2px;padding:6px 10px;font-size:13px}.acmr{margin:6px 0 4px}
 .acbar{flex:1 0 12px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
 .acbar i{display:block;background:var(--acc);border-radius:3px 3px 0 0}
 .acbar.low i{background:var(--bad)}
