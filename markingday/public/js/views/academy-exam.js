@@ -48,8 +48,10 @@ export function examEdit({ org, cls, exam: x0, back }) {
       keepTexts(saved.id, qt);
       // 정답·배점·문항 수가 바뀌면 이미 채점한 학생도 새 정답으로 다시 채점해요
       if (x0 && (ansStr(x0.answers) !== ansStr(a) || String(x0.points) !== String(points) || +x0.n !== n)) {
-        const rs = await A.results(saved.id);
-        for (const r of rs) { const ans = fullAns(ansStr(r.answers), n, k); await A.saveResult({ org_id: saved.org_id, exam_id: saved.id, roster_id: r.roster_id, answers: ans, ...A.grade(saved, ans) }); }
+        let rs = [];
+        try { rs = await A.results(saved.id);
+          for (const r of rs) { const ans = fullAns(ansStr(r.answers), n, k); await A.saveResult({ org_id: saved.org_id, exam_id: saved.id, roster_id: r.roster_id, answers: ans, ...A.grade(saved, ans) }); }
+        } catch { b.disabled = false; return toast('시험은 저장했지만 다시 채점이 중간에 끊겼어요. 저장을 한 번 더 눌러 주세요'); }
         if (rs.length) toast(`저장하고 ${rs.length}명을 새 정답으로 다시 채점했어요`); else toast('저장했어요');
       } else toast('저장했어요');
       examPage({ org, cls, exam: saved, back });
@@ -63,8 +65,11 @@ export async function examPage(ctx) {
   const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${esc(cls.name)} · ${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  $('#acback').onclick = back;
+  $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   let st = ctx.roster || [], rs = [];
-  try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; } catch (e) { return fail(e); }
+  try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; }
+  catch (e) { if (my === seq) { const box = $('.acload'); if (box) { box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했어요. ${esc(e?.message || '인터넷 연결을 확인해 주세요')}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = () => examPage(ctx); } else fail(e); } return; }
   if (my !== seq || !location.hash.startsWith('#academy')) return;
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
   app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
@@ -105,7 +110,7 @@ function wireGrade(ctx, x, st, byR) {
     const inp = $('input', row); inp.oninput = () => { row.classList.remove('saved'); live(row); };
     inp.onkeydown = async e => { if (e.key !== 'Enter') return; e.preventDefault(); try { await save(row); (rows[i + 1] && $('input', rows[i + 1]))?.focus(); } catch (er) { fail(er); } };
   });
-  $('#acsaveall')?.addEventListener('click', async e => { e.target.disabled = true; try { for (const r of rows) await save(r); toast('모두 저장했어요'); ctx.tab = 'report'; examPage(ctx); } catch (er) { fail(er); e.target.disabled = false; } });
+  $('#acsaveall')?.addEventListener('click', async e => { e.target.disabled = true; try { for (const r of rows) await save(r); toast('모두 저장했어요'); if (e.target.isConnected) { ctx.tab = 'report'; examPage(ctx); } } catch (er) { fail(er); e.target.disabled = false; } });
 }
 
 function reportHtml(x, st, byR) {
