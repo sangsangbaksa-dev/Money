@@ -6,7 +6,7 @@ import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
-import { crowdHtml, keyHtml, wireCrowd, wireKey } from './academy-crowd.js';
+import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -123,6 +123,7 @@ function reportHtml(x, st, byR) {
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${r < 50 ? 'low' : ''}" title="${i + 1}번 ${r}%"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
   ${keyHtml(x, S)}
   ${crowdHtml(x, S)}
+  ${rushHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
     <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>

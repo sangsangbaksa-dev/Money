@@ -115,6 +115,26 @@ export function keyCheck(x, got) {
   return out.sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.q - b.q);
 }
 
+// 시간 부족 의심: 끝 문항들을 한 번호로 몰아 칠했거나 비워 둔 학생. 끝에서부터 같은 답(또는 빈칸)이
+// 4문항 이상이고 전체의 15% 이상 이어지면 알려 줘요. 정답이 원래 같은 번호로 이어지는 구간이면 빼요.
+export const RUSH_MIN = 4;
+export function rushTail(x, got) {
+  const out = [], need = Math.max(RUSH_MIN, Math.ceil(x.n * 0.15));
+  if (x.n < 10) return out;
+  const key = Array.from({ length: x.n }, (_, i) => +x.answers?.[i] || 0);
+  for (const g of got) {
+    const a = Array.from({ length: x.n }, (_, i) => +g.r?.answers?.[i] || 0), v = a[x.n - 1];
+    let len = 0;
+    while (len < x.n && a[x.n - 1 - len] === v) len++;
+    if (len < need) continue;
+    // 그 구간 정답이 대부분 같은 번호라면 몰아 칠한 게 아니라 제대로 푼 것일 수 있어요
+    const hit = key.slice(x.n - len).filter(k => k === v).length;
+    if (v && hit * 2 >= len) continue;
+    out.push({ s: g.s, from: x.n - len + 1, len, v });
+  }
+  return out.sort((p, q) => q.len - p.len);
+}
+
 // 유형 분석: 반에서 약한 유형(정답률 낮은 순), 학생마다 60% 아래인 유형 중 낮은 2개
 export const WEAK = 60;
 export function typeAnalysis(x, st, byR) {

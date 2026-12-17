@@ -364,5 +364,17 @@ await test('keyCheck: 상위권이 더 틀린 문항(정답 입력 실수 의심
   assert.equal(D.keyCheck({ n: 4, answers: [0, 0, 0, 0] }, got).length, 0, '정답 없는 문항은 빼요');
 });
 
+await test('rushTail: 끝 문항을 한 번호로 몰았거나 비운 학생', () => {
+  const x = { n: 20, answers: [1,2,3,4,5,1,2,3,4,5,1,2,3,4,5,1,2,3,4,5] };
+  const mk = (id, a) => ({ s: { id, name: id }, r: { answers: a } });
+  const base = x.answers.slice(0, 15);
+  const got = [mk('찍음', [...base, 3, 3, 3, 3, 3]), mk('비움', [...base, 0, 0, 0, 0, 0]), mk('정상', x.answers), mk('짧음', [...base.slice(0, 17), 3, 3, 3].slice(0, 20))];
+  const R = D.rushTail(x, got);
+  assert.deepEqual(R.map(r => [r.s.id, r.from, r.len, r.v]), [['찍음', 16, 5, 3], ['비움', 16, 5, 0]]);
+  const y = { n: 10, answers: [1, 2, 3, 4, 5, 1, 3, 3, 3, 3] };
+  assert.equal(D.rushTail(y, [mk('a', [1, 2, 3, 4, 5, 1, 3, 3, 3, 3])]).length, 0, '정답이 원래 같은 번호면 빼요');
+  assert.equal(D.rushTail({ n: 8, answers: [] }, [mk('b', [1, 1, 1, 1, 1, 1, 1, 1])]).length, 0, '10문항 미만 시험은 보지 않아요');
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

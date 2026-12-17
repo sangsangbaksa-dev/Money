@@ -1,11 +1,11 @@
-// 반 성적표의 문항 점검 카드 두 개: "정답을 다시 확인해 볼 문항"과 "오답이 한 답에 몰린 문항".
+// 반 성적표의 점검 카드 세 개: "정답을 다시 확인해 볼 문항", "오답이 한 답에 몰린 문항", "끝부분을 몰아 칠했거나 비운 학생".
 // 정답 확인: 점수 높은 학생들이 오히려 더 틀린 문항은 정답을 잘못 넣었거나 문항에 오류가 있을 수 있어요.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
-import { keyCheck, wrongCrowd } from '../domain/academy.js';
+import { keyCheck, rushTail, wrongCrowd } from '../domain/academy.js';
 import { qtexts } from './academy-types.js';
 
 const SHOW = 5, NAMES = 6;
@@ -20,6 +20,14 @@ export function keyHtml(x, S) {
     <ul class="accrowd">${K.map(c => `<li><b>${c.q}번</b> 입력한 정답 ${CIRCLED[c.ans] || c.ans} · 점수 높은 ${c.m}명 정답률 ${c.hi}%, 점수 낮은 ${c.m}명 ${c.lo}%${c.k ? `<br><small class="muted">점수 높은 학생이 많이 고른 답 ${CIRCLED[c.pick] || c.pick} (${c.m}명 중 ${c.k}명)</small>` : ''}</li>`).join('')}</ul>
     <p class="muted small">정답을 잘못 넣었거나 문항에 헷갈리는 부분이 있을 수 있어요. 정답을 고치면 이미 채점한 학생도 새 정답으로 다시 채점돼요.</p>
     <button class="btn" id="ackeyedit">정답 고치러 가기</button></div>`;
+}
+export function rushHtml(x, S) {
+  const R = rushTail(x, S.got);
+  if (!R.length) return '';
+  return `<div class="card"><h3>끝부분을 몰아 칠했거나 비운 학생 <small class="muted">시간이 모자랐을 수 있어요</small></h3>
+    <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${esc(r.s.name)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
+    ${R.length > 10 ? `<p class="muted small">외 ${R.length - 10}명</p>` : ''}
+    <p class="muted small">점수만 보면 모르는 부분이에요. 다음 시험 전에 문항마다 쓸 시간을 학생과 같이 정해 보세요.</p></div>`;
 }
 export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
