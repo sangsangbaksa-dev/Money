@@ -44,8 +44,8 @@ export async function academy() {
   if (at.org) return orgPage();
   app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
   let orgs = []; const my = ++seq;
-  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
-  if (stale(my)) return;
+  try { orgs = await A.myOrgs(); } catch (e) { if (my !== seq) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  if (my !== seq) return;
   const last = store.get('acOrg', ''), pick = orgs.find(o => o.id === last);
   if (pick && !academy.listed) { at.org = pick; return orgPage(); }
   app.innerHTML = head('학원용') + `
