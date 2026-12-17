@@ -127,6 +127,11 @@ export function typeHtml(x, st, byR) {
 
 // 같은 시험·학생 재시험을 다시 만들 때 몇 번째 세트인지 (저장된 AI 답이 아니라 새 문항을 받으려고 요청에 넣어요)
 const sets = new Map();
+// 앞 세트 문항 첫 줄(최근 10개). 다음 세트를 만들 때 AI에 보여 줘서 같은 문항이 다시 나오지 않게 해요
+const seen = new Map();
+
+// "1. 문항" 줄에서 번호를 뗀 문항 첫 줄들
+export const stems = qs => String(qs).split('\n').map(l => l.match(/^\s*\d+\.\s+(.+)/)?.[1]?.trim()).filter(Boolean);
 
 export function wireType(ctx, x, st, byR, goEdit) {
   $('#actagedit')?.addEventListener('click', goEdit);
@@ -138,12 +143,13 @@ export function wireType(ctx, x, st, byR, goEdit) {
     const wrongIdx = all ? A.types[0].qs : p.weak.flatMap(w => w.qs.filter(i => !ok(x, p.r, i)));
     const samples = wrongIdx.map(i => texts[i]).filter(Boolean).slice(0, 4);
     const host = $('#acrt');
-    const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples, ...(v ? { v } : {}) }, b);
+    const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples, ...(v ? { v, avoid: seen.get(key) || [] } : {}) }, b);
     if (!j?.text || !host?.isConnected) return; // 기다리는 동안 다른 화면으로 갔으면 그리지 않아요
     // AI 답을 문제 / 정답·풀이로 나눠요. --- 줄이 없으면 "정답" 제목 줄에서 나눠요
     const body = j.text.replace(/\*\*|^#+\s*/gm, '');
     let [qs, ans = ''] = body.split(/\n\s*-{3,}\s*\n/);
     if (!ans) { const k = qs.search(/\n\s*\[?(정답|답과 풀이|정답과 풀이|해설)/); if (k > 0) { ans = qs.slice(k); qs = qs.slice(0, k); } }
+    seen.set(key, [...(seen.get(key) || []), ...stems(qs)].slice(-10));
     host.innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(p.s.name)} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
       <div class="acrow2"><button class="btn" id="acrtnew">다른 문항으로</button><button class="btn" id="acrtprint">${icon('print')} 인쇄</button></div></div>
       <div class="acrtq">${esc(qs.trim())}</div>

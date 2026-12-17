@@ -71,6 +71,25 @@ export function classStats(x, st, byR) {
   return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: grade(x, []).max };
 }
 
+// 오답 쏠림: 틀린 학생 여럿이 같은 오답을 골랐다면 같은 오해일 가능성이 커요(정답률만으로는 안 보여요).
+// got: classStats의 got. 한 오답을 2명 이상, 응시자의 30% 이상이 고른 문항만, 많이 몰린 순으로
+export const CROWD = 30;
+export function wrongCrowd(x, got) {
+  const n = got.length, out = [];
+  if (n < 3) return out;
+  for (let i = 0; i < x.n; i++) {
+    const ans = +x.answers?.[i];
+    if (!ans) continue;
+    const c = new Map();
+    for (const g of got) { const v = +g.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
+    let pick = 0, k = 0;
+    for (const [v, m] of c) if (m > k || (m === k && v < pick)) { pick = v; k = m; }
+    const share = Math.round(100 * k / n);
+    if (k >= 2 && share >= CROWD) out.push({ q: i + 1, ans, pick, k, n, share, who: got.filter(g => +g.r?.answers?.[i] === pick).map(g => g.s) });
+  }
+  return out.sort((a, b) => b.share - a.share || a.q - b.q);
+}
+
 // 유형 분석: 반에서 약한 유형(정답률 낮은 순), 학생마다 60% 아래인 유형 중 낮은 2개
 export const WEAK = 60;
 export function typeAnalysis(x, st, byR) {

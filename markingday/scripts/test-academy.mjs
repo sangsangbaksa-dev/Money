@@ -331,5 +331,17 @@ await test('parseRoster: 엑셀 머리글 줄은 빼요', () => {
   assert.equal(D.parseRoster('김민준\n이름').length, 2, '둘째 줄부터는 그대로');
 });
 
+await test('wrongCrowd: 같은 오답에 몰린 문항', () => {
+  const x = { n: 3, answers: [1, 2, 3] };
+  const r = a => ({ answers: a });
+  const got = [['a', [1, 4, 3]], ['b', [2, 4, 3]], ['c', [3, 4, 0]], ['d', [1, 2, 5]], ['e', [1, 1, 4]]].map(([id, a]) => ({ s: { id, name: id }, r: r(a) }));
+  const C = D.wrongCrowd(x, got);
+  assert.equal(C.length, 1, '2번만 몰림(1번은 오답이 갈림, 3번은 1명씩)');
+  assert.deepEqual([C[0].q, C[0].ans, C[0].pick, C[0].k, C[0].share], [2, 2, 4, 3, 60]);
+  assert.deepEqual(C[0].who.map(s => s.id), ['a', 'b', 'c']);
+  assert.equal(D.wrongCrowd(x, got.slice(0, 2)).length, 0, '응시 3명 미만이면 보지 않아요');
+  assert.equal(D.wrongCrowd({ n: 3, answers: [0, 0, 0] }, got).length, 0, '정답 없는 문항은 빼요');
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

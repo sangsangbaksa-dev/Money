@@ -42,6 +42,8 @@ const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 �
 - 공부와 상관없는 요청은 정중하게 거절해.`;
 
 const clip = (s, n) => String(s ?? '').slice(0, n);
+// 재시험 풀이에 "문제를 바꿔/수정" 같은 말이 있으면 문항과 풀이가 서로 안 맞는 것이라 빼요(실제 호출에서 나온 경우)
+const MIDFIX = /(문제|문항|보기|질문)[^.\n]{0,15}(수정|변경|바꾸|바꿔|단순화)|수정하거나|변경합니다|단순화하여|다시 풀어 ?보면/;
 const j = v => clip(JSON.stringify(v ?? null), 1500);
 // 사진은 JPG·PNG만, 원본 1.5MB(base64 약 2MB)까지. 파일 머리 바이트로도 확인해요
 const IMG_MAX = 2_000_000;
@@ -360,7 +362,9 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     if (!types.length) return null;
     const samples = arr(p.samples, 4).map(t => clip(t, 260)).filter(Boolean);
     const v = Math.min(9, Math.max(0, parseInt(p.v, 10) || 0)); // 다시 만들기 횟수
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 5문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).${v ? ` 이번이 ${v + 1}번째 세트라 앞에 만든 세트와 겹치지 않게 다른 상황·숫자·물음으로 내요.` : ''}\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: v ? 0.7 : 0.4 };
+    // 앞 세트 문항 첫 줄들. AI는 앞 세트를 기억하지 못해서, 겹치지 않게 하려면 직접 보여 줘야 해요
+    const avoid = v ? arr(p.avoid, 10).map(t => clip(t, 160).replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 5문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).${v ? ` 이번이 ${v + 1}번째 세트라 앞에 만든 세트와 겹치지 않게 다른 상황·숫자·물음으로 내요.` : ''}${avoid.length ? `\n앞 세트 문항(같은 식·같은 물음을 다시 쓰지 말고, 이 유형의 다른 물음으로):\n${avoid.map(t => `- ${t}`).join('\n')}\n\n지킬 것:` : ''}\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 그리스 문자는 α, β처럼 기호로 쓰고 한글로 풀어 쓰지 않아요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: v ? 0.7 : 0.4 };
   }
 
   return null;
@@ -445,7 +449,9 @@ export default async function handler(req, res) {
           return res.status(200).json(out);
         }
         if (kind === 'retest') {
-          const C = '①②③④⑤', qs = (Array.isArray(o.questions) ? o.questions : []).slice(0, 5).map(x => ({ q: clip(x?.q, 400).replace(/\$|\\/g, '').trim(), ch: (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => clip(c, 80).replace(/^[①-⑤]\s*|\$|\\/g, '').trim()), a: Math.round(+x?.answer || 0), w: clip(x?.work, 300).replace(/\$|\\/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.q && x.ch.length === 5 && x.a >= 1 && x.a <= 5);
+          const C = '①②③④⑤', qs = (Array.isArray(o.questions) ? o.questions : []).slice(0, 5).map(x => ({ q: clip(x?.q, 400).replace(/\$|\\/g, '').trim(), ch: (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => clip(c, 80).replace(/^[①-⑤]\s*|\$|\\/g, '').trim()), a: Math.round(+x?.answer || 0), w: clip(x?.work, 300).replace(/\$|\\/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.q && x.ch.length === 5 && x.a >= 1 && x.a <= 5 && !MIDFIX.test(x.w));
+          // 수학이면 한글로 풀어 쓴 알파·베타를 기호로 바꿔요(모델이 시킨 대로 안 할 때가 있어요)
+          if (/수학/.test(String(payload.subject))) for (const x of qs) { const g = t => t.replace(/알파(?!벳)/g, 'α').replace(/베타/g, 'β'); x.q = g(x.q); x.ch = x.ch.map(g); x.w = g(x.w); }
           if (qs.length < 3) return res.status(502).json({ error: 'AI가 문항을 제대로 만들지 못했어요. 다시 눌러 주세요' });
           const out = { text: qs.map((x, i) => `${i + 1}. ${x.q}\n${x.ch.map((c, k) => `${C[k]} ${c}`).join('\n')}`).join('\n\n') + '\n---\n' + qs.map((x, i) => `${i + 1}번 정답 ${C[x.a - 1]}  ${x.w}`).join('\n') };
           memoSet(ck, out); return res.status(200).json(out);
