@@ -368,12 +368,16 @@ await test('rushTail: 끝 문항을 한 번호로 몰았거나 비운 학생', (
   const x = { n: 20, answers: [1,2,3,4,5,1,2,3,4,5,1,2,3,4,5,1,2,3,4,5] };
   const mk = (id, a) => ({ s: { id, name: id }, r: { answers: a } });
   const base = x.answers.slice(0, 15);
-  const got = [mk('찍음', [...base, 3, 3, 3, 3, 3]), mk('비움', [...base, 0, 0, 0, 0, 0]), mk('정상', x.answers), mk('짧음', [...base.slice(0, 17), 3, 3, 3].slice(0, 20))];
+  const got = [mk('찍음', [...base, 3, 3, 3, 3, 3]), mk('비움', [...base, 0, 0, 0, 0, 0]), mk('정상', x.answers), mk('정상2', x.answers), mk('정상3', x.answers)];
   const R = D.rushTail(x, got);
   assert.deepEqual(R.map(r => [r.s.id, r.from, r.len, r.v]), [['찍음', 16, 5, 3], ['비움', 16, 5, 0]]);
   const y = { n: 10, answers: [1, 2, 3, 4, 5, 1, 3, 3, 3, 3] };
   assert.equal(D.rushTail(y, [mk('a', [1, 2, 3, 4, 5, 1, 3, 3, 3, 3])]).length, 0, '정답이 원래 같은 번호면 빼요');
   assert.equal(D.rushTail({ n: 8, answers: [] }, [mk('b', [1, 1, 1, 1, 1, 1, 1, 1])]).length, 0, '10문항 미만 시험은 보지 않아요');
+  const z = { n: 20, answers: [...x.answers.slice(0, 15), 0, 0, 0, 0, 0] };
+  assert.equal(D.rushTail(z, [mk('서술형 비움', [...base, 0, 0, 0, 0, 0]), mk('정상', x.answers), mk('정상2', x.answers)]).length, 0, '정답 없는 끝 문항(서술형)을 비운 건 빼요');
+  const all = ['a', 'b', 'c'].map(id => mk(id, [...base, 0, 0, 0, 0, 0]));
+  assert.equal(D.rushTail(x, all).length, 0, '반 절반 넘게 같은 자리부터 비었으면 입력 문제라 알리지 않아요');
 });
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);

@@ -122,16 +122,23 @@ export function rushTail(x, got) {
   const out = [], need = Math.max(RUSH_MIN, Math.ceil(x.n * 0.15));
   if (x.n < 10) return out;
   const key = Array.from({ length: x.n }, (_, i) => +x.answers?.[i] || 0);
+  // 정답이 없는 끝 문항(서술형 등)은 빼고, 정답 있는 마지막 문항부터 거꾸로 봐요
+  let end = x.n;
+  while (end > 0 && !key[end - 1]) end--;
   for (const g of got) {
-    const a = Array.from({ length: x.n }, (_, i) => +g.r?.answers?.[i] || 0), v = a[x.n - 1];
+    const a = Array.from({ length: x.n }, (_, i) => +g.r?.answers?.[i] || 0), v = a[end - 1];
     let len = 0;
-    while (len < x.n && a[x.n - 1 - len] === v) len++;
+    while (len < end && key[end - 1 - len] && a[end - 1 - len] === v) len++;
     if (len < need) continue;
     // 그 구간 정답이 대부분 같은 번호라면 몰아 칠한 게 아니라 제대로 푼 것일 수 있어요
-    const hit = key.slice(x.n - len).filter(k => k === v).length;
+    const hit = key.slice(end - len, end).filter(k => k === v).length;
     if (v && hit * 2 >= len) continue;
-    out.push({ s: g.s, from: x.n - len + 1, len, v });
+    out.push({ s: g.s, from: end - len + 1, len, v });
   }
+  // 반 절반 넘게 같은 자리부터 걸리면 학생 문제가 아니라 시험·입력 문제(문항 수를 늘린 뒤 다시 채점 등)라 알리지 않아요
+  const same = new Map();
+  for (const o of out) same.set(o.from, (same.get(o.from) || 0) + 1);
+  if (got.length >= 2 && [...same.values()].some(c => c * 2 > got.length)) return [];
   return out.sort((p, q) => q.len - p.len);
 }
 
