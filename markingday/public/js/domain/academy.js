@@ -171,6 +171,10 @@ export function consultWhy(rep) {
   return rep.trend === 'up' ? '오르는 중, 칭찬' : '';
 }
 
+// 문자 길이: 문자 서비스는 한글 2byte·영문 숫자 1byte로 세요. 90byte까지 단문(SMS), 2,000byte까지 장문(LMS)
+export const smsBytes = t => [...String(t || '')].reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 1 : 2), 0);
+export const smsKind = b => (b <= 90 ? '단문' : b <= 2000 ? '장문' : '너무 김');
+
 // 01012345678·0212345678처럼 붙은 번호는 엑셀이 숫자로 읽어 앞 0을 지우니 하이픈을 넣어요
 const phone = p => { const t = String(p || '').trim(), d = t.replace(/\D/g, ''); if (!/^0\d{8,10}$/.test(d) || !/^[\d\s-]+$/.test(t)) return t; return d.replace(/^(02|01\d|0\d\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'); };
 
@@ -178,5 +182,5 @@ const phone = p => { const t = String(p || '').trim(), d = t.replace(/\D/g, '');
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터
 export function parentSmsRows(st, exams, results, opt = {}) {
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results) }))).filter(r => r.rep.tries.length);
-  return [['이름', '학부모 연락처', '상담 이유', '문자 내용'], ...rows.map(({ s, rep }) => [s.name, phone(s.parent_contact), consultWhy(rep), parentText(rep, opt)])];
+  return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, phone(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
 }

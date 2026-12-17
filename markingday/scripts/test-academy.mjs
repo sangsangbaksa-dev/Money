@@ -278,7 +278,9 @@ await test('consultOrder·consultWhy: 상담 먼저 할 학생 순서', () => {
 await test('parentSmsRows·csv: 문자 일괄 파일', async () => {
   const st = [{ id: 's1', name: '김', parent_contact: '010-1' }, { id: 's2', name: '=이', parent_contact: '01098765432' }, { id: 'zz', name: '없음' }];
   const rows = D.parentSmsRows(st, ex, results, { org: '바른학원' });
-  assert.deepEqual(rows[0], ['이름', '학부모 연락처', '상담 이유', '문자 내용']);
+  assert.deepEqual(rows[0], ['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이']);
+  assert.match(rows[1][4], /^(단문|장문) \d+byte$/);
+  assert.equal(D.smsBytes('가a1'), 4); assert.equal(D.smsKind(90), '단문'); assert.equal(D.smsKind(91), '장문'); assert.equal(D.smsKind(2001), '너무 김');
   assert.equal(rows.length, 3, '시험 없는 학생은 빠져요');
   assert.equal(rows.find(r => r[0] === '=이')[1], '010-9876-5432'); assert.equal(rows.find(r => r[0] === '김')[1], '010-1');
   assert.equal(D.parentSmsRows([{ id: 's1', name: 'a', parent_contact: '0212345678' }], ex, results)[1][1], '02-1234-5678');

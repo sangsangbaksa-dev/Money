@@ -3,7 +3,7 @@
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, consultOrder, consultWhy, parentReport, parentSmsRows, parentText, r1 } from '../domain/academy.js';
+import { FLOOR, consultOrder, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8; // 최근 시험 8개까지 모아 봐요
@@ -97,11 +97,12 @@ function parentOne(ctx, s, data, back) {
   <div class="card"><h3>문자·카톡으로 보내기</h3>
     <label>선생님 한마디 <small class="muted">비워도 돼요</small><textarea id="acnote" rows="2" maxlength="300" placeholder="예: 요즘 숙제를 꼬박꼬박 해 와서 다음 시험이 기대돼요."></textarea></label>
     <textarea id="acmsg" rows="10" readonly></textarea>
+    <p class="muted small" id="acmsgb"></p>
     <div class="acrow2"><button class="btn pri" id="accopy">글 복사하기</button>${s.parent_contact ? `<span class="muted small">학부모 연락처: ${esc(s.parent_contact)}</span>` : ''}</div>
     <p class="muted small">마킹데이는 문자를 직접 보내지 않아요. 복사해서 학원에서 쓰는 문자·카톡으로 보내 주세요.</p></div>`;
   app.innerHTML = head + body;
   $('#acback').onclick = back;
-  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };
+  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = `${smsKind(by)} 문자 ${by.toLocaleString()}byte${by > 2000 ? ' · 장문 문자 한도(2,000byte)를 넘어요. 한마디를 줄여 주세요' : ''}`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };
   fill(); $('#acnote')?.addEventListener('input', fill);
   $('#accopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#acmsg').value); toast('복사했어요'); } catch { $('#acmsg').select(); toast('글을 길게 눌러 복사해 주세요'); } });
   $('#acprp').onclick = () => printOnly($('#acpr1'));
