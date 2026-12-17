@@ -347,12 +347,12 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
   const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
   // 학원 시험지 분석: 문항 글을 받아 문항마다 유형(단원·개념) 이름을 붙여요. 결과는 "번호|유형" 줄로
   if (kind === 'qtag') {
-    const qs = arr(p.qs, 60).map(x => ({ n: Math.max(1, Math.min(100, Math.round(+x?.n || 0))), t: clip(x?.t, 260) })).filter(x => x.t);
+    const qs = arr(p.qs, 100).map(x => ({ n: Math.max(1, Math.min(100, Math.round(+x?.n || 0))), t: clip(x?.t, 260) })).filter(x => x.t);
     const known = arr(p.known, 20).map(t => clip(t, 16)).filter(Boolean);
     // 스캔한 시험지(글자 없는 PDF): 한 페이지 사진에서 문항 번호·유형·문항 핵심을 읽어요
     if (p.image) return { parts: [{ inline_data: { mime_type: mimeOf(p), data: p.image } }, { text: `과목: ${clip(p.subject, 20) || '모름'}\n첨부한 사진은 학원 자체 시험지의 한 페이지예요. 문제를 풀지 말고, 이 페이지에 보이는 문항마다 유형 이름을 붙여 주세요. 유형은 단원이나 핵심 개념으로 2~10자 한국어(예: 이차함수 최대최소, 관계대명사, 빈칸 추론). 비슷한 문항은 같은 이름을 써요.${known.length ? ` 이미 쓰는 유형: ${known.join(', ')}. 맞으면 이 이름을 그대로 써요.` : ''}\n다른 말 없이 한 줄에 하나씩 "번호|유형|문항 핵심" 형식으로만 써 주세요. 문항 핵심은 문제 글을 60자 안쪽으로 그대로 옮겨요. 번호가 안 보이는 문항은 빼요.` }], max: 1200, temp: 0.2 };
     if (!qs.length) return null;
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}\n학원 자체 시험지의 문항들이에요.\n${qs.map(q => `[${q.n}] ${q.t}`).join('\n')}\n\n문항마다 유형 이름을 하나씩 붙여 주세요. 유형은 단원이나 핵심 개념으로 2~10자 한국어(예: 이차함수 최대최소, 관계대명사, 빈칸 추론). 비슷한 문항은 같은 이름을 써서 유형이 8개를 넘지 않게 해 주세요.${known.length ? ` 이미 쓰는 유형: ${known.join(', ')}. 맞으면 이 이름을 그대로 써요.` : ''}\n다른 말 없이 한 줄에 하나씩 "번호|유형" 형식으로만 써 주세요.` }], max: 900, temp: 0.2 };
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}\n학원 자체 시험지의 문항들이에요.\n${qs.map(q => `[${q.n}] ${q.t}`).join('\n')}\n\n문항마다 유형 이름을 하나씩 붙여 주세요. 유형은 단원이나 핵심 개념으로 2~10자 한국어(예: 이차함수 최대최소, 관계대명사, 빈칸 추론). 비슷한 문항은 같은 이름을 써서 유형이 8개를 넘지 않게 해 주세요.${known.length ? ` 이미 쓰는 유형: ${known.join(', ')}. 맞으면 이 이름을 그대로 써요.` : ''}\n다른 말 없이 한 줄에 하나씩 "번호|유형" 형식으로만 써 주세요.` }], max: 1600, temp: 0.2 };
   }
   // 학원 학생 맞춤 재시험: 약한 유형의 비슷한 새 문항 5개
   if (kind === 'retest') {

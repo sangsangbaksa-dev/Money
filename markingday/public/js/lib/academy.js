@@ -13,8 +13,8 @@ export const myOrgs = async () => {
   const rows = await run((await T('ac_members')).select('role, name, org:ac_orgs(id, name, plan, created_at)').eq('user_id', me));
   return (rows || []).filter(r => r.org).map(r => ({ ...r.org, role: r.role, myName: r.name }));
 };
-export const createOrg = async (name, myName) => run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName) }));
-export const joinOrg = async (code, myName) => run((await db()).rpc('ac_join', { p_code: clip(code, 20).toUpperCase(), p_my_name: clip(myName) }));
+export const createOrg = async (name, myName) => run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) }));
+export const joinOrg = async (code, myName) => run((await db()).rpc('ac_join', { p_code: clip(code, 20).toUpperCase(), p_my_name: clip(myName, 40) }));
 export const members = async org => run((await T('ac_members')).select('user_id, role, name').eq('org_id', org).order('created_at'));
 export const removeMember = async (org, uid) => run((await T('ac_members')).delete().eq('org_id', org).eq('user_id', uid));
 // 강사 초대 코드: 헷갈리는 글자(0,O,1,I) 없이 8자, 7일 동안 한 번

@@ -15,7 +15,7 @@ import { score } from './exam/score.js';
 import { exam } from './exam/session.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
-import { academy } from './views/academy.js';
+import { academy, resetAcademy } from './views/academy.js';
 import { aiHub } from './views/ai-hub.js';
 import { openCards } from './views/cards.js';
 import { goals } from './views/goals.js';
@@ -85,7 +85,9 @@ setGate(v => {
 });
 const view = () => document.body.dataset.view;
 // 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
+let lastUid = '';
 acct.onAuth(u => {
+  if (!u || u.id !== lastUid) resetAcademy(); lastUid = u?.id || '';
   if (u) syncSoon(0);
   if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
   else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');

@@ -186,8 +186,9 @@ if (A && typeof A.grade === 'function') {
 
 console.log('views parsers');
 let V2 = null, V1 = null;
-try { V2 = await import('../public/js/views/academy2.js'); } catch (e) { skipped('views/academy2.js parseAns', 'import failed in node: ' + String(e.message).slice(0, 70)); }
-try { V1 = await import('../public/js/views/academy.js'); } catch (e) { skipped('views/academy.js parseRoster', 'import failed in node: ' + String(e.message).slice(0, 70)); }
+// 계산은 화면 밖 domain/academy.js에 있어서 node에서 바로 불러져요
+const D = await import('../public/js/domain/academy.js');
+V2 = D; V1 = D;
 if (V2?.parseAns) {
   const { parseAns } = V2;
   await test('parseAns', () => {
@@ -210,6 +211,54 @@ if (V1?.parseRoster) {
     assert.deepEqual(parseRoster(''), []);
   });
 }
+
+console.log('domain/academy.js');
+await test('parsePoints: 빈칸은 합이 딱 100', () => {
+  for (const n of [1, 3, 7, 20, 23]) { const { ok, points } = D.parsePoints('', n); assert.ok(ok); assert.equal(points.length, n); assert.equal(Math.round(points.reduce((a, b) => a + b, 0) * 10) / 10, 100, `n=${n}`); }
+});
+await test('parsePoints: 한 숫자·목록·잘못된 개수', () => {
+  assert.deepEqual(D.parsePoints('4', 3).points, [4, 4, 4]);
+  assert.deepEqual(D.parsePoints('2, 3,5', 3).points, [2, 3, 5]);
+  assert.equal(D.parsePoints('5,4', 3).ok, false);
+  assert.equal(D.parsePoints('5,,5', 3).ok, false);
+  assert.equal(D.parsePoints('a', 2).ok, false);
+});
+await test('parseTags: 띄어 쓴 범위와 긴 이름', () => {
+  assert.deepEqual(D.parseTags('함수: 1 - 3, 5\n도형 ~ 넓이: 4', 5), ['함수', '함수', '함수', '도형 ~ 넓이', '함수']);
+  assert.deepEqual(D.parseTags('이차함수의 최대 최소와 그래프 해석: 1~2', 2), ['이차함수의 최대 최소와 그래프 해석', '이차함수의 최대 최소와 그래프 해석']);
+  assert.equal(D.tagsText(D.parseTags('a: 1-3, 5\nb: 4', 5)), 'a: 1-3, 5\nb: 4');
+});
+await test('wrongOf: 숫자만 남겨요', () => {
+  assert.deepEqual(D.wrongOf({ wrong: [3, '<img src=x>', '7', -1, 2.5] }), [3, 7]);
+  assert.deepEqual(D.wrongOf(null), []);
+});
+const X = (id, d, answers, tags) => ({ id, exam_date: d, title: 'T' + id, n: answers.length, answers, points: answers.map(() => 10), tags });
+const ex = [X('b', '2026-12-10', [1, 2, 3, 4, 5], ['함수', '함수', '확률', '확률', '도형']), X('a', '2026-12-03', [1, 1, 1, 1, 1], ['함수', '함수', '확률', '확률', '도형'])];
+const res = (ans, x) => ({ answers: ans, ...D.grade(x, ans) });
+const results = { a: { s1: res([1, 1, 2, 2, 1], ex[1]), s2: res([1, 1, 1, 1, 1], ex[1]) }, b: { s1: res([1, 2, 1, 1, 5], ex[0]), s2: res([1, 2, 3, 4, 5], ex[0]) } };
+await test('parentReport: 흐름·약한 유형·4주 계획', () => {
+  const r = D.parentReport({ id: 's1', name: '김' }, ex, results);
+  assert.equal(r.tries.length, 2); assert.equal(r.tries[0].x.id, 'a', '날짜 순');
+  assert.equal(r.weak[0].t, '확률'); assert.equal(r.weak[0].rate, 0);
+  assert.equal(r.plan.length, 4); assert.ok(r.plan[0].todo.includes('확률'));
+  assert.equal(r.now, 60); assert.equal(r.floor, false); assert.equal(r.trend, 'flat');
+  const t = D.parentText(r, { org: '바른학원', cls: '중2A', teacher: '박' });
+  assert.ok(t.startsWith('[바른학원] 김 학생')); assert.ok(t.includes('1주:')); assert.ok(t.includes('박 선생님'));
+});
+await test('parentReport: 시험 없음·40% 아래·약한 유형 없음', () => {
+  const none = D.parentReport({ id: 'zz' }, ex, results);
+  assert.equal(none.tries.length, 0); assert.equal(none.now, null); assert.ok(D.parentText(none).includes('아직'));
+  const low = D.parentReport({ id: 's9' }, ex, { a: { s9: res([2, 2, 2, 2, 2], ex[1]) } });
+  assert.equal(low.floor, true);
+  const top = D.parentReport({ id: 's2' }, ex, results);
+  assert.equal(top.weak.length, 0); assert.equal(top.plan.length, 4);
+});
+await test('classStats·typeAnalysis', () => {
+  const st = [{ id: 's1' }, { id: 's2' }, { id: 's3' }], S = D.classStats(ex[0], st, results.b);
+  assert.equal(S.got.length, 2); assert.equal(S.avg, 40); assert.deepEqual(S.rate, [100, 100, 50, 50, 100]); assert.equal(D.rankOf(S.got, 30), 2);
+  const T = D.typeAnalysis(ex[0], st, results.b);
+  assert.equal(T.types[0].t, '확률'); assert.equal(T.types[0].low, 1); assert.equal(T.people.find(p => p.s.id === 's1').weak[0].t, '확률');
+});
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

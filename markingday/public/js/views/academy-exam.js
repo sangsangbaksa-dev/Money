@@ -2,19 +2,14 @@
 import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { scanHtml, sheetHtml, wireScan } from './academy3.js';
-import { keepTexts, parseTags, tagField, typeHtml, wireTagField, wireType } from './academy5.js';
+import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
+import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
+import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+
+export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
-// "13524 21..." 같은 글자 → [1,3,5,2,4,...] (숫자 말고는 건너뛰고, 0·-·.은 빈칸)
-export const parseAns = (s, n, k = 5) => {
-  const out = []; for (const ch of String(s || '')) { if (out.length >= n) break; if (/[1-9]/.test(ch)) out.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) out.push(0); }
-  return out;
-};
-const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
-const r1 = v => Math.round(v * 10) / 10;
-
 export function examEdit({ org, cls, exam: x0, back }) {
   const x = x0 || { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() };
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
@@ -43,24 +38,33 @@ export function examEdit({ org, cls, exam: x0, back }) {
     const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k);
     if (a.length < n || a.some(v => !v)) { if (!(await ask(`정답이 ${a.filter(Boolean).length}/${n}문항만 들어갔어요. 빈 문항은 아무도 맞지 않아요. 이대로 저장할까요?`, '저장'))) return; }
     while (a.length < n) a.push(0);
-    const ps = f.elements.p.value.split(',').map(s => +s.trim()).filter(v => v >= 0 && Number.isFinite(v));
-    const points = ps.length === n ? ps : Array(n).fill(ps.length === 1 && f.elements.p.value.trim() ? ps[0] : r1(100 / n));
+    const P = parsePoints(f.elements.p.value, n);
+    if (!P.ok && !(await ask(`${P.why}. 100점 만점으로 똑같이 나눠서 저장할까요?`, '나눠서 저장'))) return;
+    const points = P.points;
     const b = $('button.pri', f); b.disabled = true;
     try {
       const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) });
       keepTexts(saved.id, qt);
-      toast('저장했어요'); examPage({ org, cls, exam: saved, back });
+      // 정답·배점·문항 수가 바뀌면 이미 채점한 학생도 새 정답으로 다시 채점해요
+      if (x0 && (ansStr(x0.answers) !== ansStr(a) || String(x0.points) !== String(points) || +x0.n !== n)) {
+        const rs = await A.results(saved.id);
+        for (const r of rs) { const ans = fullAns(ansStr(r.answers), n, k); await A.saveResult({ org_id: saved.org_id, exam_id: saved.id, roster_id: r.roster_id, answers: ans, ...A.grade(saved, ans) }); }
+        if (rs.length) toast(`저장하고 ${rs.length}명을 새 정답으로 다시 채점했어요`); else toast('저장했어요');
+      } else toast('저장했어요');
+      examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
   };
 }
 
+let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx) {
-  const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade';
+  const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade'; const my = ++seq;
   const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${esc(cls.name)} · ${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   let st = ctx.roster || [], rs = [];
   try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; } catch (e) { return fail(e); }
+  if (my !== seq || !location.hash.startsWith('#academy')) return;
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
   app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = back;
@@ -103,12 +107,6 @@ function wireGrade(ctx, x, st, byR) {
   $('#acsaveall')?.addEventListener('click', async e => { e.target.disabled = true; try { for (const r of rows) await save(r); toast('모두 저장했어요'); ctx.tab = 'report'; examPage(ctx); } catch (er) { fail(er); e.target.disabled = false; } });
 }
 
-function stats(x, st, byR) {
-  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: byR[s.id] })).sort((a, b) => b.r.score - a.r.score);
-  const sc = got.map(g => +g.r.score), avg = sc.length ? r1(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
-  const rate = Array.from({ length: x.n }, (_, i) => (got.length ? Math.round(100 * got.filter(g => +g.r.answers[i] === +x.answers[i] && +x.answers[i]).length / got.length) : 0));
-  return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: got[0]?.r.max ?? A.grade(x, []).max };
-}
 function reportHtml(x, st, byR) {
   const S = stats(x, st, byR);
   if (!S.got.length) return `<div class="card"><p class="muted">채점한 학생이 없어요. 채점 칸에서 답을 넣으면 성적표가 바로 만들어져요.</p></div>`;
@@ -119,7 +117,7 @@ function reportHtml(x, st, byR) {
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
     <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
-    ${S.got.map((g, i) => `<tr><td>${S.got.findIndex(h => h.r.score === g.r.score) + 1}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${(g.r.wrong || []).join(', ') || '없음'}</td></tr>`).join('')}
+    ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
     ${st.length > S.got.length ? `<p class="muted small">아직 채점 안 한 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
 }
@@ -128,8 +126,8 @@ const cell = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t
 function saveCsv(cls, x, st, byR) {
   const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
   const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];
-  const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? (r.wrong || []).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
-  const rows = [head, ...S.got.map(g => row(S.got.findIndex(h => h.r.score === g.r.score) + 1, g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null))];
+  const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? wrongOf(r).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
+  const rows = [head, ...S.got.map(g => row(rankOf(S.got, g.r.score), g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null))];
   const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `${x.title}_${cls.name}_성적.csv`.replace(/[\\/:*?"<>|\s]+/g, '_');
@@ -138,14 +136,14 @@ function saveCsv(cls, x, st, byR) {
 }
 
 function oneReport(ctx, s, byR) {
-  const { org, cls, exam: x } = ctx, r = byR[s.id], S = stats(x, ctx.roster, byR), rank = S.got.findIndex(g => g.r.score === r.score) + 1;
+  const { org, cls, exam: x } = ctx, r = byR[s.id], S = stats(x, ctx.roster, byR), rank = rankOf(S.got, r.score), W = wrongOf(r);
   app.innerHTML = hdr(`${s.name} 성적표`, `<button class="btn" id="acp1">${icon('print')} 인쇄</button>`) + `
   <div class="card acone" id="acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${esc(x.title)} · ${esc(x.subject)} · ${esc(x.exam_date)}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>
-    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank}/${S.got.length}`], ['맞힌 문항', `${x.n - (r.wrong || []).length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <h3>틀린 문항</h3>
-    ${(r.wrong || []).length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${r.wrong.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '안 칠함'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${S.rate[q - 1]}%</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔어요.</p>'}
+    ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '안 칠함'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${S.rate[q - 1]}%</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔어요.</p>'}
     <p class="muted small">마킹데이로 채점한 성적표예요. 오답 복습은 마킹데이 앱에서 할 수 있어요.</p>
   </div>`;
   $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx); };

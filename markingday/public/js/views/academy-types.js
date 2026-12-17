@@ -5,30 +5,11 @@ import { icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import { pdfLib } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
+import { isRight as ok, parseTags, span, tagsText, typeAnalysis as analyse } from '../domain/academy.js';
 
 // 문항 글은 시험마다 260자까지만 계정에 보관해요(비슷한 문항을 만들 때 참고)
 const qtexts = id => (store.get('acq', {})[id] || []);
 const setQtexts = (id, list) => { const all = store.get('acq', {}); all[id] = list.map(t => String(t || '').slice(0, 260)); const ks = Object.keys(all); while (ks.length > 60) delete all[ks.shift()]; store.set('acq', all); };
-
-// "이차함수: 1-4, 9" 줄들 → 문항마다 유형 이름(빈칸이면 '')
-export function parseTags(txt, n) {
-  const out = Array(n).fill('');
-  for (const line of String(txt || '').split(/\r?\n/)) {
-    const m = /^\s*([^:：]{1,16})\s*[:：]\s*(.+)$/.exec(line); if (!m) continue;
-    const name = m[1].trim();
-    for (const part of m[2].split(/[,\s]+/)) {
-      const r = /^(\d{1,3})(?:\s*[-~]\s*(\d{1,3}))?$/.exec(part.trim()); if (!r) continue;
-      const a = +r[1], b = r[2] ? +r[2] : a;
-      for (let q = Math.min(a, b); q <= Math.max(a, b); q++) if (q >= 1 && q <= n) out[q - 1] = name;
-    }
-  }
-  return out;
-}
-const span = qs => { const o = []; for (let i = 0; i < qs.length; i++) { let j = i; while (j + 1 < qs.length && qs[j + 1] === qs[j] + 1) j++; o.push(j > i + 1 ? `${qs[i]}-${qs[j]}` : j === i + 1 ? `${qs[i]}, ${qs[j]}` : `${qs[i]}`); i = j; } return o.join(', '); };
-export function tagsText(tags) {
-  const by = new Map(); (tags || []).forEach((t, i) => { if (t) { if (!by.has(t)) by.set(t, []); by.get(t).push(i + 1); } });
-  return [...by].map(([t, qs]) => `${t}: ${span(qs)}`).join('\n');
-}
 
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형마다 한 줄. 예: 이차함수: 1-4, 9</small>
   <textarea name="tg" rows="4" placeholder="이차함수: 1-4, 9&#10;도형의 넓이: 5-8&#10;확률: 10">${esc(tagsText(x.tags))}</textarea></label>
@@ -113,7 +94,8 @@ export function wireTagField(form, x, n, onTexts) {
       for (let i = 0; i < imgs.length; i++) {
         msg.textContent = `AI가 시험지 ${i + 1}/${imgs.length}쪽을 읽고 있어요…`;
         const j = await askAI('qtag', { subject, known: [...new Set([...known, ...tags.filter(Boolean)])].slice(0, 20), qs: [], image: imgs[i], mime: 'image/jpeg' });
-        if (j?.text) ok += readTagLines(j.text, tags, texts);
+        if (!j) break; // 오늘 AI 한도가 끝나면 남은 쪽은 멈춰요
+        if (j.text) ok += readTagLines(j.text, tags, texts);
       }
       if (!ok) { msg.textContent = 'AI가 시험지 사진에서 문항을 찾지 못했어요. 유형을 직접 적어 주세요.'; return; }
       onTexts(texts);
@@ -125,25 +107,6 @@ export function wireTagField(form, x, n, onTexts) {
 export const keepTexts = (examId, list) => { if (examId && list?.length) setQtexts(examId, list); };
 
 // ───── 분석 ─────
-const ok = (x, r, i) => +x.answers[i] && +r.answers[i] === +x.answers[i];
-function analyse(x, st, byR) {
-  const tags = (x.tags || []).slice(0, x.n), names = [...new Set(tags.filter(Boolean))];
-  const got = st.filter(s => byR[s.id]);
-  const types = names.map(t => {
-    const qs = tags.map((v, i) => (v === t ? i : -1)).filter(i => i >= 0);
-    const right = got.reduce((a, s) => a + qs.filter(i => ok(x, byR[s.id], i)).length, 0);
-    return { t, qs, rate: got.length ? Math.round(100 * right / (got.length * qs.length)) : 0 };
-  }).sort((a, b) => a.rate - b.rate);
-  const people = got.map(s => {
-    const r = byR[s.id];
-    const mine = types.map(T => ({ ...T, mine: Math.round(100 * T.qs.filter(i => ok(x, r, i)).length / T.qs.length) }));
-    const weak = mine.filter(m => m.mine < 60).sort((a, b) => a.mine - b.mine || a.rate - b.rate).slice(0, 2);
-    return { s, r, weak };
-  });
-  types.forEach(T => { T.low = got.filter(s => { const r = byR[s.id]; return 100 * T.qs.filter(i => ok(x, r, i)).length / T.qs.length < 60; }).length; });
-  return { names, types, got, people, untagged: tags.filter(v => !v).length + Math.max(0, x.n - tags.length) };
-}
-
 export function typeHtml(x, st, byR) {
   const A = analyse(x, st, byR);
   if (!A.names.length) return `<div class="card"><h2>유형 분석</h2><p class="muted">아직 문항 유형이 없어요. "시험 고치기"에서 유형을 직접 적거나, 시험지 PDF나 사진을 올려 자동으로 붙여 주세요.</p><button class="btn pri" id="actagedit">유형 붙이러 가기</button></div>`;
@@ -170,13 +133,14 @@ export function wireType(ctx, x, st, byR, goEdit) {
     const types = all ? [A.types[0].t] : p.weak.map(w => w.t);
     const wrongIdx = all ? A.types[0].qs : p.weak.flatMap(w => w.qs.filter(i => !ok(x, p.r, i)));
     const samples = wrongIdx.map(i => texts[i]).filter(Boolean).slice(0, 4);
+    const host = $('#acrt');
     const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples }, b);
-    if (!j?.text) return;
+    if (!j?.text || !host?.isConnected) return; // 기다리는 동안 다른 화면으로 갔으면 그리지 않아요
     // AI 답을 문제 / 정답·풀이로 나눠요. --- 줄이 없으면 "정답" 제목 줄에서 나눠요
     const body = j.text.replace(/\*\*|^#+\s*/gm, '');
     let [qs, ans = ''] = body.split(/\n\s*-{3,}\s*\n/);
     if (!ans) { const k = qs.search(/\n\s*\[?(정답|답과 풀이|정답과 풀이|해설)/); if (k > 0) { ans = qs.slice(k); qs = qs.slice(0, k); } }
-    $('#acrt').innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(p.s.name)} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
+    host.innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(p.s.name)} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
       <button class="btn" id="acrtprint">${icon('print')} 인쇄</button></div>
       <div class="acrtq">${esc(qs.trim())}</div>
       <details><summary>정답과 풀이 (인쇄할 때는 빠져요)</summary><div class="acrtq">${esc(ans.trim())}</div></details>

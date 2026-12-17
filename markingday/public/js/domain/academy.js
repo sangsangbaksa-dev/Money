@@ -1,0 +1,156 @@
+// 학원용 계산 모음: 화면(DOM)도 서버도 모르는 순수 함수만 둬요. 화면은 여기서 계산하고 그리기만 해요.
+// 테스트: node scripts/test-academy.mjs
+import { grade } from '../lib/academy.js';
+
+export { grade };
+export const r1 = v => Math.round(v * 10) / 10;
+
+// ───── 입력 읽기 ─────
+// "13524 21..." 같은 글자 → [1,3,5,2,4,...] (숫자 말고는 건너뛰고, 0·-·.은 빈칸)
+export const parseAns = (s, n, k = 5) => {
+  const out = [];
+  for (const ch of String(s || '')) { if (out.length >= n) break; if (/[1-9]/.test(ch)) out.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) out.push(0); }
+  return out;
+};
+// 모자라는 칸은 빈칸(0)으로 채워 길이 n
+export const fullAns = (s, n, k = 5) => { const a = parseAns(s, n, k); while (a.length < n) a.push(0); return a; };
+export const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
+
+// 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요)
+export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => c[0])
+  .map(([name, grade = '', contact = '']) => ({ name: name.slice(0, 30), grade: grade.slice(0, 20), contact: contact.slice(0, 60) }));
+
+// 배점 칸: 비우면 100점을 나눠요(끝 문항이 나머지를 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,
+// 쉼표로 n개면 하나씩. 개수가 안 맞으면 ok:false
+export function parsePoints(raw, n) {
+  const even = () => { const b = r1(100 / n), p = Array(n).fill(b); p[n - 1] = r1(100 - b * (n - 1)); return p; };
+  const t = String(raw ?? '').trim();
+  if (!t) return { ok: true, points: even() };
+  const ps = t.split(',').map(s => s.trim()).filter(Boolean).map(Number);
+  if (ps.some(v => !Number.isFinite(v) || v < 0)) return { ok: false, points: even(), why: '배점에 숫자가 아닌 값이 있어요' };
+  if (ps.length === 1) return { ok: true, points: Array(n).fill(ps[0]) };
+  if (ps.length === n) return { ok: true, points: ps };
+  return { ok: false, points: even(), why: `배점이 ${ps.length}개예요. 문항 수(${n})와 같아야 해요` };
+}
+
+// ───── 문항 유형 ─────
+// "이차함수: 1-4, 9" 줄들 → 문항마다 유형 이름(빈칸이면 ''). "1 - 4", "1~4"도 돼요
+export const TAG_MAX = 30;
+export function parseTags(txt, n) {
+  const out = Array(n).fill('');
+  for (const line of String(txt || '').split(/\r?\n/)) {
+    const m = /^\s*([^:：]{1,40})\s*[:：]\s*(.+)$/.exec(line); if (!m) continue;
+    const name = m[1].trim().slice(0, TAG_MAX); if (!name) continue;
+    for (const part of m[2].replace(/\s*([-~])\s*/g, '$1').split(/[,\s]+/)) {
+      const r = /^(\d{1,3})(?:[-~](\d{1,3}))?$/.exec(part.trim()); if (!r) continue;
+      const a = +r[1], b = r[2] ? +r[2] : a;
+      for (let q = Math.min(a, b); q <= Math.max(a, b); q++) if (q >= 1 && q <= n) out[q - 1] = name;
+    }
+  }
+  return out;
+}
+export const span = qs => { const o = []; for (let i = 0; i < qs.length; i++) { let j = i; while (j + 1 < qs.length && qs[j + 1] === qs[j] + 1) j++; o.push(j > i + 1 ? `${qs[i]}-${qs[j]}` : j === i + 1 ? `${qs[i]}, ${qs[j]}` : `${qs[i]}`); i = j; } return o.join(', '); };
+export function tagsText(tags) {
+  const by = new Map(); (tags || []).forEach((t, i) => { if (t) { if (!by.has(t)) by.set(t, []); by.get(t).push(i + 1); } });
+  return [...by].map(([t, qs]) => `${t}: ${span(qs)}`).join('\n');
+}
+
+// ───── 결과 읽기 ─────
+// 서버에 저장된 틀린 문항은 숫자만 믿어요(화면에 그대로 넣기 때문)
+export const wrongOf = r => (Array.isArray(r?.wrong) ? r.wrong : []).map(Number).filter(q => Number.isInteger(q) && q > 0);
+export const isRight = (x, r, i) => !!(+x.answers?.[i]) && +r?.answers?.[i] === +x.answers[i];
+// 공동 등수: 같은 점수는 같은 등수
+export const rankOf = (sorted, score) => sorted.findIndex(g => g.r.score === score) + 1;
+
+// 반 성적: 점수순 학생, 평균·최고·최저, 문항별 정답률
+export function classStats(x, st, byR) {
+  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: byR[s.id] })).sort((a, b) => b.r.score - a.r.score);
+  const sc = got.map(g => +g.r.score), avg = sc.length ? r1(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
+  const rate = Array.from({ length: x.n }, (_, i) => (got.length ? Math.round(100 * got.filter(g => isRight(x, g.r, i)).length / got.length) : 0));
+  return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: grade(x, []).max };
+}
+
+// 유형 분석: 반에서 약한 유형(정답률 낮은 순), 학생마다 60% 아래인 유형 중 낮은 2개
+export const WEAK = 60;
+export function typeAnalysis(x, st, byR) {
+  const tags = (x.tags || []).slice(0, x.n), names = [...new Set(tags.filter(Boolean))];
+  const got = st.filter(s => byR[s.id]);
+  const pct = (r, qs) => Math.round(100 * qs.filter(i => isRight(x, r, i)).length / qs.length);
+  const types = names.map(t => {
+    const qs = tags.map((v, i) => (v === t ? i : -1)).filter(i => i >= 0);
+    const right = got.reduce((a, s) => a + qs.filter(i => isRight(x, byR[s.id], i)).length, 0);
+    return { t, qs, rate: got.length ? Math.round(100 * right / (got.length * qs.length)) : 0 };
+  }).sort((a, b) => a.rate - b.rate);
+  types.forEach(T => { T.low = got.filter(s => pct(byR[s.id], T.qs) < WEAK).length; });
+  const people = got.map(s => {
+    const r = byR[s.id];
+    const weak = types.map(T => ({ ...T, mine: pct(r, T.qs) })).filter(m => m.mine < WEAK).sort((a, b) => a.mine - b.mine || a.rate - b.rate).slice(0, 2);
+    return { s, r, weak };
+  });
+  return { names, types, got, people, untagged: tags.filter(v => !v).length + Math.max(0, x.n - tags.length) };
+}
+
+// ───── 학부모 리포트 ─────
+// 한 학생의 여러 시험을 모아 "지금 어디까지 왔고, 다음 4주 무엇을 하면 되는지"를 만들어요.
+// exams: 이 반 시험들(최신순 아무거나), results: { [examId]: { [rosterId]: result } }
+// 고교학점제 공통과목은 학업성취율 40%가 최소 성취수준이라, 최근 평균이 이 선 아래면 따로 알려요
+export const FLOOR = 40;
+const pctOf = r => (+r?.max > 0 ? Math.round(100 * +r.score / +r.max) : null);
+export function parentReport(student, exams, results) {
+  const sid = student?.id;
+  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid])
+    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
+  const tries = rows.map(x => {
+    const r = results[x.id][sid], all = Object.values(results[x.id]).map(pctOf).filter(v => v != null);
+    return { x, r, pct: pctOf(r) ?? 0, avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
+  });
+  // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
+  const by = new Map();
+  for (const { x, r } of tries) (x.tags || []).slice(0, x.n).forEach((t, i) => {
+    if (!t || !+x.answers?.[i]) return;
+    const o = by.get(t) || { t, n: 0, ok: 0, last: '' }; o.n++; if (isRight(x, r, i)) o.ok++; o.last = x.exam_date; by.set(t, o);
+  });
+  const types = [...by.values()].map(o => ({ ...o, rate: Math.round(100 * o.ok / o.n) })).sort((a, b) => a.rate - b.rate || b.n - a.n);
+  const weak = types.filter(T => T.rate < WEAK).slice(0, 3), strong = types.filter(T => T.rate >= 80).sort((a, b) => b.rate - a.rate).slice(0, 2);
+  const recent = tries.slice(-3), now = recent.length ? Math.round(recent.reduce((a, t) => a + t.pct, 0) / recent.length) : null;
+  const first = tries[0]?.pct, last = tries.at(-1)?.pct;
+  const trend = tries.length < 2 ? 'one' : last - first >= 5 ? 'up' : first - last >= 5 ? 'down' : 'flat';
+  const plan = planWeeks(weak, types);
+  return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan };
+}
+// 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
+export function planWeeks(weak, types = []) {
+  const [a, b, c] = weak.map(w => w.t);
+  if (!a) {
+    const top = types.length ? `${types[0].t} 고난도 문항` : '심화 문항';
+    return [
+      { w: 1, focus: top, todo: '지금 실력을 지키면서 한 단계 어려운 문항에 도전해요' },
+      { w: 2, focus: '실수 줄이기', todo: '시간을 재고 풀고, 틀린 문항은 왜 틀렸는지 한 줄로 적어요' },
+      { w: 3, focus: '다음 단원 미리 보기', todo: '다음 단원 기본 문제로 미리 익혀요' },
+      { w: 4, focus: '확인 시험', todo: '학원 시험으로 실력이 유지되는지 봐요' },
+    ];
+  }
+  return [
+    { w: 1, focus: a, todo: `${a} 개념을 다시 정리하고 틀린 문항을 다시 풀어요` },
+    { w: 2, focus: b || a, todo: b ? `${b} 개념을 다시 정리하고, ${a} 비슷한 문항 5개로 맞춤 재시험을 봐요` : `${a} 비슷한 문항 5개로 맞춤 재시험을 보고, 틀리면 바로 풀이를 봐요` },
+    { w: 3, focus: [a, b, c].filter(Boolean).join(' · '), todo: '약한 유형을 섞어서 시간 재고 풀어요' },
+    { w: 4, focus: '확인 시험', todo: '학원 시험으로 약한 유형 정답률이 60%를 넘었는지 확인해요' },
+  ];
+}
+// 학부모에게 문자·카톡으로 보낼 글(사람이 쓴 것처럼 짧게)
+export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } = {}) {
+  const n = rep.student?.name || '학생', L = [];
+  L.push(`[${org || '학원'}] ${n} 학생 학습 리포트`);
+  if (!rep.tries.length) { L.push('아직 채점한 시험이 없어요.'); return L.join('\n'); }
+  const t = rep.tries.at(-1);
+  L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점 (반 평균 ${t.avg}%)`);
+  if (rep.tries.length > 1) L.push(`최근 ${rep.tries.length}번 시험 흐름: ${rep.tries.map(q => q.pct + '%').join(' → ')}`);
+  if (rep.strong.length) L.push(`잘하는 부분: ${rep.strong.map(s => s.t).join(', ')}`);
+  if (rep.weak.length) L.push(`보완할 부분: ${rep.weak.map(w => `${w.t}(${w.rate}%)`).join(', ')}`);
+  if (rep.floor) L.push(`최근 평균이 ${rep.now}%예요. 학교 공통과목 최소 성취수준(40%)보다 낮아서 기초부터 함께 잡을게요.`);
+  L.push('', '다음 4주 계획');
+  rep.plan.forEach(p => L.push(`${p.w}주: ${p.todo}`));
+  if (note.trim()) L.push('', note.trim());
+  L.push('', `${cls ? cls + ' ' : ''}${teacher ? teacher + ' 선생님' : ''}`.trim());
+  return L.join('\n').trim();
+}

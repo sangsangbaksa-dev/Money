@@ -1,14 +1,23 @@
-// 학원용: 학원 만들기·강사 초대·반·학생 명단. 시험·채점·성적표·답안지는 academy2.js
+// 학원용: 학원 만들기·강사 초대·반·학생 명단. 시험·채점·성적표·답안지는 academy-exam.js
 import { store } from '../core/store.js';
 import { ask, head, icon, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { configured, currentUser, kind, setKind } from '../lib/account.js';
-import { examEdit, examPage } from './academy2.js';
-import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy4.js';
+import { examEdit, examPage } from './academy-exam.js';
+import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy-roster.js';
+import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
+import { parseRoster } from '../domain/academy.js';
+
+export { parseRoster }; // 예전 테스트가 여기서 가져가요
 
 // 지금 보는 곳: { org, cls } (학원·반 객체). 화면을 다시 그려도 유지돼요
 const at = { org: null, cls: null, tab: 'roster' };
+// 로그아웃·다른 계정 로그인 때 앞사람의 학원·반이 남지 않게 비워요
+export const resetAcademy = () => { at.org = at.cls = null; at.tab = 'roster'; academy.listed = false; seq++; };
+// 늦게 온 응답이 다른 화면을 덮지 않게: 그릴 때마다 번호를 올리고, 기다린 뒤 번호가 그대로인지 봐요
+let seq = 0;
+const stale = my => my !== seq || !location.hash.startsWith('#academy');
 const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
 const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
 const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
@@ -66,8 +75,9 @@ async function orgPage() {
   const o = at.org, owner = o.role === 'owner';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `<div class="card acload">불러오는 중…</div>`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
-  let cls = [], mem = [], inv = [];
+  let cls = [], mem = [], inv = []; const my = ++seq;
   try { [cls, mem, inv] = await Promise.all([A.classes(o.id), A.members(o.id), owner ? A.invites(o.id) : []]); } catch (e) { return fail(e); }
+  if (stale(my)) return;
   const nameOf = uid => mem.find(m => m.user_id === uid)?.name || '이름 없음';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `
   <div class="card"><div class="dash-title"><h2>반 <small>${cls.length}개</small></h2></div>
@@ -89,19 +99,19 @@ async function orgPage() {
   $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); } });
 }
 
-// 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요. 엑셀에서 복사해도 돼요)
-export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => c[0])
-  .map(([name, grade = '', contact = '']) => ({ name: name.slice(0, 30), grade: grade.slice(0, 20), contact: contact.slice(0, 60) }));
-
 async function classPage() {
   const o = at.org, c = at.cls;
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
-  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button></div>`;
+  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
-  let st = [], ex = [];
-  try { [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]); } catch (e) { return fail(e); }
-  const body = at.tab === 'roster' ? `
+  let st = [], ex = [], pr = null; const my = ++seq;
+  try {
+    [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
+    if (at.tab === 'parent') pr = await loadClassResults(ex);
+  } catch (e) { return fail(e); }
+  if (stale(my)) return;
+  const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
     ${rosterTable(st)}
   </div>
@@ -116,6 +126,7 @@ async function classPage() {
   $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
+  if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
   if (ta) {
     ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l); $('#acprev').textContent = l.length ? `${l.length}명을 넣어요` + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };

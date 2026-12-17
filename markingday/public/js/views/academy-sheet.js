@@ -3,11 +3,10 @@ import { icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
+import { ansStr, fullAns } from '../domain/academy.js';
 
 const mm = v => `${Math.round(v * 100) / 100}mm`;
 const box = (x, y, w, h) => `left:${mm(x)};top:${mm(y)};width:${mm(w)};height:${mm(h)}`;
-const toArr = (s, n, k) => { const o = []; for (const ch of String(s || '')) { if (o.length >= n) break; if (/[1-9]/.test(ch)) o.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) o.push(0); } while (o.length < n) o.push(0); return o; };
-const str = a => a.map(v => (v ? v : '-')).join('');
 
 export function sheetHtml(org, cls, x, s) {
   const L = layout(x.n, x.choices), bits = codeBits(s.id || '', x.id), { MK, BW, BH, CS } = SHEET;
@@ -49,13 +48,13 @@ export function wireScan(ctx, x, st, byR, done) {
       <button class="btn pri" id="acscansave">확인했어요, 모두 저장</button></div>`;
     $$('.acscan[data-k]').forEach(row => {
       const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
-      const live = () => { const g = A.grade(x, toArr(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>`; };
+      const live = () => { const g = A.grade(x, fullAns(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>`; };
       a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; draw(); }; live();
     });
     $('#acscansave')?.addEventListener('click', async e => {
       const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 먼저 학생을 골라 주세요');
       e.target.disabled = true;
-      try { for (const t of ok) { const a = toArr(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
+      try { for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
         toast(`${ok.length}명 저장했어요`); done(); }
       catch (er) { toast('저장하지 못했어요. ' + (er?.message || '인터넷 연결을 확인해 주세요')); e.target.disabled = false; }
     });
@@ -68,7 +67,7 @@ export function wireScan(ctx, x, st, byR, done) {
         const r = readSheet(await pixels(f), x.n, x.choices), s = st.find(p => hash(p.id, 16) === r.sid);
         const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
         if (r.xid !== hash(x.id, 4)) warn.unshift('다른 시험 답안지 같아요');
-        items.push({ name: f.name, sid: s ? s.id : '', ans: str(r.answers), warn });
+        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), warn });
       } catch (er) { items.push({ name: f.name, err: er?.message || true }); }
       await new Promise(res => setTimeout(res, 0));
     }
