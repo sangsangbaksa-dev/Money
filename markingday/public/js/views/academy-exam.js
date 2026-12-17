@@ -6,7 +6,7 @@ import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
-import { crowdHtml, wireCrowd } from './academy-crowd.js';
+import { crowdHtml, keyHtml, wireCrowd, wireKey } from './academy-crowd.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -79,7 +79,7 @@ export async function examPage(ctx) {
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
-  if (ctx.tab === 'report') { $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); }
+  if (ctx.tab === 'report') { $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
@@ -121,6 +121,7 @@ function reportHtml(x, st, byR) {
   return `<div class="card"><div class="acstats">${[['응시', `${S.got.length}명`], ['평균', `${S.avg}점`], ['최고', `${S.hi}점`], ['최저', `${S.lo}점`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <p class="muted small">만점 ${S.max}점 · 정답률이 낮은 문항: ${hard.map(([r, q]) => `${q}번(${r}%)`).join(', ')}</p></div>
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${r < 50 ? 'low' : ''}" title="${i + 1}번 ${r}%"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
+  ${keyHtml(x, S)}
   ${crowdHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
     <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
@@ -129,12 +130,14 @@ function reportHtml(x, st, byR) {
     </tbody></table>
     ${st.length > S.got.length ? `<p class="muted small">아직 채점 안 한 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
 }
-// 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 맨 아래 점수 빈칸
+// 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 학생 줄 끝에 점수 빈칸
 function saveCsv(cls, x, st, byR) {
   const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
   const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];
   const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? wrongOf(r).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
-  const rows = [head, ...S.got.map(g => row(rankOf(S.got, g.r.score), g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null))];
+  const rows = [head, ...S.got.map(g => row(rankOf(S.got, g.r.score), g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null)),
+    // 맨 아래 두 줄: 정답과 문항별 정답률(원장님이 엑셀에서 문항 분석할 때 씀)
+    ['', '정답', '', '', '', ...qs.map(i => +x.answers?.[i] || '')], ['', '정답률(%)', '', '', '', ...qs.map(i => S.rate[i])]];
   toast(downloadCsv(rows, `${x.title}_${cls.name}_성적.csv`) ? '성적표 파일을 받았어요' : '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요');
 }
 

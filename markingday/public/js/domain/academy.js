@@ -90,6 +90,30 @@ export function wrongCrowd(x, got) {
   return out.sort((a, b) => b.share - a.share || a.q - b.q);
 }
 
+// 정답 확인: 정답을 잘못 넣었거나 문항에 오류가 있으면 점수 높은 학생들이 오히려 더 틀려요.
+// got: classStats의 got(점수 높은 순). 응시 6명 이상일 때, 상위·하위 27%(2명 이상)를 나눠 봐요.
+// 상위권 정답률이 하위권보다 낮거나, 상위권 절반 이상이 같은 오답을 골랐으면 알려 줘요.
+export const KEY_MIN = 6;
+export function keyCheck(x, got) {
+  const n = got.length, out = [];
+  if (n < KEY_MIN) return out;
+  const m = Math.max(2, Math.round(n * 0.27)), top = got.slice(0, m), low = got.slice(-m);
+  // 위·아래 점수가 겹치면(동점이 많으면) 나눈 게 의미가 없어요
+  if (+top[m - 1].r.score <= +low[0].r.score) return out;
+  const pct = (g, i) => Math.round(100 * g.filter(o => isRight(x, o.r, i)).length / g.length);
+  for (let i = 0; i < x.n; i++) {
+    const ans = +x.answers?.[i];
+    if (!ans) continue;
+    const c = new Map();
+    for (const o of top) { const v = +o.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
+    let pick = 0, k = 0;
+    for (const [v, t] of c) if (t > k || (t === k && v < pick)) { pick = v; k = t; }
+    const hi = pct(top, i), lo = pct(low, i), same = k >= 2 && k * 2 >= m;
+    if ((hi < lo && m - Math.round(hi * m / 100) >= 2) || same) out.push({ q: i + 1, ans, hi, lo, m, pick: same ? pick : 0, k: same ? k : 0 });
+  }
+  return out.sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.q - b.q);
+}
+
 // 유형 분석: 반에서 약한 유형(정답률 낮은 순), 학생마다 60% 아래인 유형 중 낮은 2개
 export const WEAK = 60;
 export function typeAnalysis(x, st, byR) {

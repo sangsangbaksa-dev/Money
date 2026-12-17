@@ -34,7 +34,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 - 형식 변경 시 `domain/migrate.js`에 이전 코드 추가, `mig` 숫자 확인.
 
 ## 학원용 (`#academy`)
-- 파일: `lib/academy.js`(데이터 API, Supabase `ac_*`), `domain/academy.js`(DOM 없는 계산: 채점 입력 읽기·배점·유형·반 통계·오답 쏠림·유형 분석·학부모 리포트·상담 순서·문자 일괄 파일 표, 테스트 `scripts/test-academy.mjs`), `lib/omrsheet.js`(답안지 좌표 + 사진 읽기), `views/academy.js`(학원·강사·반), `views/academy-roster.js`(명단), `views/academy-exam.js`(시험·채점·성적표·인쇄), `views/academy-sheet.js`(좌표 고정 답안지·사진 채점), `views/academy-types.js`(문항 유형·재시험), `views/academy-crowd.js`(오답이 한 답에 몰린 문항·AI 오해 풀이), `views/academy-parent.js`(학부모 리포트·상담 순서·반 전체 인쇄·문자 파일), `core/csv.js`(엑셀용 CSV 만들기·받기, 성적표·문자 파일이 같이 씀), `css/academy.css`.
+- 파일: `lib/academy.js`(데이터 API, Supabase `ac_*`), `domain/academy.js`(DOM 없는 계산: 채점 입력 읽기·배점·유형·반 통계·오답 쏠림·정답 점검·유형 분석·학부모 리포트·상담 순서·문자 일괄 파일 표, 테스트 `scripts/test-academy.mjs`), `lib/omrsheet.js`(답안지 좌표 + 사진 읽기), `views/academy.js`(학원·강사·반), `views/academy-roster.js`(명단), `views/academy-exam.js`(시험·채점·성적표·인쇄), `views/academy-sheet.js`(좌표 고정 답안지·사진 채점), `views/academy-types.js`(문항 유형·재시험), `views/academy-crowd.js`(정답을 다시 확인해 볼 문항·오답이 한 답에 몰린 문항·AI 오해 풀이), `views/academy-parent.js`(학부모 리포트·상담 순서·반 전체 인쇄·문자 파일), `core/csv.js`(엑셀용 CSV 만들기·받기, 성적표·문자 파일이 같이 씀), `css/academy.css`.
 - DB: `supabase/migrations/004_academy.sql`. `ac_orgs`, `ac_members`, `ac_invites`, `ac_classes`, `ac_roster`, `ac_exams`, `ac_results` 전부 RLS. 권한 함수 `ac_role(org)`, `ac_class_ok(class, org)`(security definer). 학원 만들기·가입은 RPC `ac_create_org`, `ac_join`(초대 코드)으로만.
 - 계정(`config.js`)이 켜지고 로그인해야 열린다(`ready()`). 로컬 `md.*` 저장소·동기화와는 별개.
 - 규칙
@@ -56,7 +56,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `core/theme.js` | 34 | THEMES, themeOf, applyTheme, setTheme | core/store |
 | `core/ui.js` | 36 | I, icon, ask, closeDlg, toast, head, pageTitle | core/util |
 | `core/util.js` | 18 | $, $, app, esc, pad, fmt, hm, ymd, today, addDays, dayDiff, CIRCLED, circ, richQ, rich | - |
-| `domain/academy.js` | 244 | r1, parseAns, fullAns, ansStr, parseRoster, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, isRight, rankOf, classStats, CROWD, wrongCrowd, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, classConsultText, consultPoints, smsBytes, smsKind, parentSmsRows | lib/academy |
+| `domain/academy.js` | 268 | r1, parseAns, fullAns, ansStr, parseRoster, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, isRight, rankOf, classStats, CROWD, wrongCrowd, KEY_MIN, keyCheck, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, classConsultText, consultPoints, smsBytes, smsKind, parentSmsRows | lib/academy |
 | `domain/data.js` | 92 | TAMGU, SUBJECTS, SUNEUNG_DAY, naesinSpec, NOISE_PRESETS, NOISE_MASTER, stepGain, stepRate, NOISE_LABELS, SUBJECTS28, SUNEUNG_DAY28, SYSTEMS | - |
 | `domain/migrate.js` | 35 | migrateOld | core/store, domain/data, domain/model |
 | `domain/model.js` | 38 | isDay, num, isObj, recs, goalsData, studyLog, wrongItems, setNote, runningSec, studyToday, week, todos, todayTodos, setTodayTodos, setMemo, setGrade | core/store, core/util |
@@ -81,7 +81,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `services/ai.js` | 78 | AI_LIMIT, plusState, isPlus, aiCap, trialDays, trialUsed, canTrial, capHits, paywall, uid, aiLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account |
 | `services/device.js` | 14 | keepAwake | - |
 | `services/sound.js` | 8 | nzStart, nzFreq | domain/data, lib/noise |
-| `views/academy-crowd.js` | 35 | crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, views/academy-types |
+| `views/academy-crowd.js` | 58 | keyHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, views/academy-types |
 | `views/academy-exam.js` | 167 | examEdit, examPage | core/ui, core/util, lib/academy, views/academy-sheet, views/academy-types, views/academy-crowd, domain/academy |
 | `views/academy-parent.js` | 79 | loadClassResults, parentListHtml, wireParent | core/ui, core/util, lib/academy, domain/academy |
 | `views/academy-roster.js` | 77 | rosterTable, dupNames, dupText, confirmDups, wireRoster | core/ui, core/util, lib/academy |

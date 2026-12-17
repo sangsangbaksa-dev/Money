@@ -1,16 +1,27 @@
-// 반 성적표의 "오답이 한 답에 몰린 문항" 카드.
+// 반 성적표의 문항 점검 카드 두 개: "정답을 다시 확인해 볼 문항"과 "오답이 한 답에 몰린 문항".
+// 정답 확인: 점수 높은 학생들이 오히려 더 틀린 문항은 정답을 잘못 넣었거나 문항에 오류가 있을 수 있어요.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
-import { wrongCrowd } from '../domain/academy.js';
+import { keyCheck, wrongCrowd } from '../domain/academy.js';
 import { qtexts } from './academy-types.js';
 
 const SHOW = 5, NAMES = 6;
 // 서버는 8자 넘는 문항 글만 받아요
 const hasText = (texts, q) => String(texts[q - 1] || '').trim().length >= 8;
 const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
+
+export function keyHtml(x, S) {
+  const K = keyCheck(x, S.got).slice(0, SHOW);
+  if (!K.length) return '';
+  return `<div class="card ackey"><h3>정답을 다시 확인해 볼 문항 <small class="muted">점수 높은 학생이 더 틀렸어요</small></h3>
+    <ul class="accrowd">${K.map(c => `<li><b>${c.q}번</b> 입력한 정답 ${CIRCLED[c.ans] || c.ans} · 점수 높은 ${c.m}명 정답률 ${c.hi}%, 점수 낮은 ${c.m}명 ${c.lo}%${c.k ? `<br><small class="muted">점수 높은 학생이 많이 고른 답 ${CIRCLED[c.pick] || c.pick} (${c.m}명 중 ${c.k}명)</small>` : ''}</li>`).join('')}</ul>
+    <p class="muted small">정답을 잘못 넣었거나 문항에 헷갈리는 부분이 있을 수 있어요. 정답을 고치면 이미 채점한 학생도 새 정답으로 다시 채점돼요.</p>
+    <button class="btn" id="ackeyedit">정답 고치러 가기</button></div>`;
+}
+export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
 export function crowdHtml(x, S) {
   const C = wrongCrowd(x, S.got).slice(0, SHOW);
