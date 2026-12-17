@@ -91,16 +91,16 @@ export function wrongCrowd(x, got) {
 }
 
 // 정답 확인: 정답을 잘못 넣었거나 문항에 오류가 있으면 점수 높은 학생들이 오히려 더 틀려요.
-// got: classStats의 got(점수 높은 순). 응시 6명 이상일 때, 상위·하위 27%(2명 이상)를 나눠 봐요.
-// 상위권 정답률이 하위권보다 낮거나, 상위권 절반 이상이 같은 오답을 골랐으면 알려 줘요.
-export const KEY_MIN = 6;
+// got: classStats의 got(점수 높은 순). 응시 8명 이상일 때, 상위·하위 27%(2명 이상)를 나눠 봐요.
+// 하위권이 상위권보다 2명 이상 더 맞힌 문항만 알려 줘요. 상위권 절반 이상이 같은 오답을 골랐으면 그 답도 같이.
+export const KEY_MIN = 8;
 export function keyCheck(x, got) {
   const n = got.length, out = [];
   if (n < KEY_MIN) return out;
   const m = Math.max(2, Math.round(n * 0.27)), top = got.slice(0, m), low = got.slice(-m);
   // 위·아래 점수가 겹치면(동점이 많으면) 나눈 게 의미가 없어요
   if (+top[m - 1].r.score <= +low[0].r.score) return out;
-  const pct = (g, i) => Math.round(100 * g.filter(o => isRight(x, o.r, i)).length / g.length);
+  const right = (g, i) => g.filter(o => isRight(x, o.r, i)).length, pct = (g, i) => Math.round(100 * right(g, i) / g.length);
   for (let i = 0; i < x.n; i++) {
     const ans = +x.answers?.[i];
     if (!ans) continue;
@@ -108,8 +108,9 @@ export function keyCheck(x, got) {
     for (const o of top) { const v = +o.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
     let pick = 0, k = 0;
     for (const [v, t] of c) if (t > k || (t === k && v < pick)) { pick = v; k = t; }
-    const hi = pct(top, i), lo = pct(low, i), same = k >= 2 && k * 2 >= m;
-    if ((hi < lo && m - Math.round(hi * m / 100) >= 2) || same) out.push({ q: i + 1, ans, hi, lo, m, pick: same ? pick : 0, k: same ? k : 0 });
+    // 우연히 하위권 한두 명이 맞힌 정도로는 알리지 않아요: 하위권이 2명 이상 더 맞히고, 상위권이 2명 이상 틀려야 해요
+    const tr = right(top, i), lr = right(low, i), same = k >= 2 && k * 2 >= m;
+    if (lr - tr >= 2 && m - tr >= 2) out.push({ q: i + 1, ans, hi: pct(top, i), lo: pct(low, i), m, pick: same ? pick : 0, k: same ? k : 0 });
   }
   return out.sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.q - b.q);
 }

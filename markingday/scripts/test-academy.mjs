@@ -354,8 +354,13 @@ await test('keyCheck: 상위권이 더 틀린 문항(정답 입력 실수 의심
   const K = D.keyCheck(x, got);
   assert.equal(K.length, 1, '2번만 걸려요(4번은 상위가 2/3 맞혀 하위보다 높음)');
   assert.deepEqual([K[0].q, K[0].ans, K[0].hi, K[0].lo, K[0].m, K[0].pick, K[0].k], [2, 2, 0, 100, 3, 3, 3]);
-  assert.equal(D.keyCheck(x, got.slice(0, 5)).length, 0, '응시 6명 미만이면 보지 않아요');
+  assert.equal(D.keyCheck(x, got.slice(0, 7)).length, 0, '응시 8명 미만이면 보지 않아요');
   assert.equal(D.keyCheck(x, got.map(g => ({ ...g, r: { ...g.r, score: 50 } }))).length, 0, '모두 동점이면 나눌 수 없어요');
+  const mk = arr => arr.map((a, i) => ({ s: { id: 't' + i, name: 't' + i }, r: { score: 100 - i, answers: [a] } }));
+  const y = { n: 1, answers: [2] };
+  assert.equal(D.keyCheck(y, mk([2, 2, 3, 3, 1, 1, 4, 1, 5, 4, 1, 4, 5, 1, 4])).length, 0, '상위권이 더 잘했으면(50% 대 0%) 같은 오답이 있어도 알리지 않아요');
+  assert.equal(D.keyCheck(y, mk([3, 3, 3, 3, 3, 3, 3, 3])).length, 0, '모두 같은 오답(흔한 함정)은 정답 점검이 아니라 오답 쏠림에서 보여요');
+  assert.equal(D.keyCheck(y, mk([3, 1, 4, 5, 1, 4, 2, 1])).length, 0, '하위권 한 명만 맞힌 건 우연일 수 있어요');
   assert.equal(D.keyCheck({ n: 4, answers: [0, 0, 0, 0] }, got).length, 0, '정답 없는 문항은 빼요');
 });
 
