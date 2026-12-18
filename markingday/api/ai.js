@@ -389,6 +389,17 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 5개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 5문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).${v ? ` 이번이 ${v + 1}번째 세트라 앞에 만든 세트와 겹치지 않게 다른 상황·숫자·물음으로 내요.` : ''}${avoid.length ? `\n앞 세트 문항(같은 식·같은 물음을 다시 쓰지 말고, 이 유형의 다른 물음으로):\n${avoid.map(t => `- ${t}`).join('\n')}\n\n지킬 것:` : ''}\n- 문항마다 보기 5개(①~⑤ 기호 없이 내용만), 정답은 정확히 하나.\n- work에 먼저 직접 풀어 본 계산을 2~3줄로 쓰고, 그 결과와 같은 보기 번호(1~5)를 answer로 골라요. 맞는 보기가 없으면 문항을 고쳐요.\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 그리스 문자는 α, β처럼 기호로 쓰고 한글로 풀어 쓰지 않아요. 굵은 글씨·꾸밈 말 없이.` }], max: 2500, json: true, schema: AI_SCHEMA.retest, temp: v ? 0.7 : 0.4 };
   }
 
+  // 고교학점제 과목 선택(#course): 화면이 만든 과목 조합 2~3안을 보고 어떤 안이 맞을지 조언해요. 대학 권장 과목은 화면이 준 것만 써요
+  if (kind === 'course') {
+    const list = (a, k, n) => arr(a, k).map(t => clip(t, n).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const plans = arr(p.plans, 3).map(x => ({ title: clip(x?.title, 20), sems: arr(x?.sems, 4).map(s => `${clip(s?.s, 5)}: ${list(s?.l, 8, 20).join(', ')}`), pros: list(x?.pros, 5, 120), cons: list(x?.cons, 5, 120) })).filter(x => x.title && x.sems.length);
+    if (!plans.length) return null;
+    const g = Math.max(1, Math.min(3, Math.round(+p.grade) || 1)), track = p.track === 'nat' ? '자연·공학·의약' : p.track === 'hum' ? '인문·사회·상경' : '아직 모름';
+    const scores = Object.entries(p.scores && typeof p.scores === 'object' ? p.scores : {}).slice(0, 3).map(([k, v]) => `${clip(k, 4)} ${Math.max(0, Math.min(100, Math.round(+v) || 0))}%`).join(', ');
+    const reco = list(p.reco, 8, 200), missing = list(p.missing, 12, 20);
+    return { parts: [{ text: `고등학교 ${g}학년 학생의 고교학점제 과목 선택이에요 (개인 정보 없음, 2028 수능 대상).\n희망 계열: ${track}, 희망 학과: ${clip(p.major, 30) || '아직 모름'}${p.group ? `(${clip(p.group, 20)})` : ''}\n마킹데이 모의고사 최근 평균: ${scores || '기록 없음'}${p.weak ? `, 가장 약한 영역: ${clip(p.weak, 4)}` : ''}\n앱이 만든 과목 조합:\n${plans.map((x, i) => `${i + 1}안 ${x.title}\n  ${x.sems.join('\n  ')}\n  장점: ${x.pros.join(' / ') || '-'}\n  단점: ${x.cons.join(' / ') || '-'}`).join('\n')}\n확인된 대학 권장 과목: ${reco.length ? reco.join(' | ') : '확인된 자료 없음(미확인)'}\n학교에 없는 권장 과목: ${missing.join(', ') || '없음'}\n\n이 학생에게 어떤 안이 맞을지 골라 이유를 2~3줄, 그 안에서 바꿔 볼 만한 과목 1~2개, 학교 진로 선생님에게 물어볼 질문 2개를 써 주세요. 위에 없는 대학 권장 과목이나 입시 규칙은 지어내지 말고, 모르면 확인이 필요하다고 써요. 2028 수능은 선택과목이 없고 미적분Ⅱ·기하는 수능 범위가 아니에요. 쉬운 해요체로, 마크다운 기호 없이 번호만, 400자 안팎.` }], max: 800, temp: 0.4 };
+  }
+
   return null;
 }
 
