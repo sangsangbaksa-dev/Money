@@ -38,13 +38,18 @@ import { print } from './views/print.js';
 import { records } from './views/records.js';
 import { report } from './views/report.js';
 import { study } from './views/study.js';
+import { challenge } from './views/challenge.js';
+import { pushMine, room } from './views/room.js';
 import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
 
 window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
 window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
 // 해시(#home 등) → 화면 함수
-registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy });
+registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy, room, challenge });
+tabOf.room = tabOf.challenge = 'study';
+addTool({ id: 'room', view: 'room', group: 'study', icon: 'room', title: '스터디방', sub: '초대 코드로 친구와 공부 시간 순위' });
+addTool({ id: 'challenge', view: 'challenge', group: 'study', icon: 'medal', title: '공부 인증 챌린지', sub: '7일 연속 2시간 같은 목표, 완주 배지' });
 migrateOld();
 applyTheme();
 addEventListener('load', () => applyTheme(), { once: true });
@@ -94,8 +99,10 @@ acct.onAuth(u => {
 });
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); });
-if (acct.configured) acct.init().then(u => { if (u) syncSoon(0); }).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
+// 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
+setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
+if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
 render();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
