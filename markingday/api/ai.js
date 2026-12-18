@@ -27,7 +27,8 @@ const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
 const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
 function allow(id, cap = PER_USER) {
-  const d = new Date().toISOString().slice(0, 10);
+  // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
   const n = box.by.get(id) || 0;
   if (n >= cap || box.all >= DAILY_CAP) return false;
