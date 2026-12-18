@@ -1,6 +1,6 @@
 // 문제 사진 풀이(#28) 순수 함수·서버 프롬프트 테스트. 실행: markingday/ 에서 `node scripts/test-photo.mjs`
 import assert from 'node:assert/strict';
-const { parsePhoto, cleanPhotoNotes, NOT_READ } = await import('../public/js/domain/photo.js');
+const { parsePhoto, cleanPhotoNotes, normPhotoAns, isChoiceAns, NOT_READ } = await import('../public/js/domain/photo.js');
 const { build } = await import('../api/ai.js');
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log(`  ok   ${name}`); };
@@ -27,6 +27,52 @@ t('단답형 숫자 정답', () => assert.equal(parsePhoto('문제: a\n**정답*
 t('정답이 없으면 빈 값', () => assert.equal(parsePhoto('**1. 단계별 풀이**: 모름').k, ''));
 t('못 읽은 사진은 null', () => assert.equal(parsePhoto(NOT_READ), null));
 t('빈 답은 null', () => assert.equal(parsePhoto(''), null));
+// AI가 형식을 조금 어긴 답도 최대한 뽑아요
+t('어긋난 형식: 굵게 없음·"정답 :"', () => {
+  const r = parsePhoto('문제 : 삼각형 넓이\n1. 단계별 풀이: 밑변×높이÷2\n정답 : ④\n===\n새 문제\n---\n풀이');
+  assert.equal(r.title, '삼각형 넓이'); assert.equal(r.k, '4'); assert.ok(r.sim.startsWith('새 문제'));
+});
+t('어긋난 형식: "답:"·"**답**"·"최종 답은"', () => {
+  assert.equal(parsePhoto('문제: a\n풀이 1) 학생이 고른 답: 3이지만\n답: 5\n===\nq').k, '5');
+  assert.equal(parsePhoto('**문제**: a\n**답**: ②').k, '2');
+  assert.equal(parsePhoto('문제: a\n최종 답은 12').k, '12');
+  assert.equal(parsePhoto('문제: a\n정답은 ③번이에요').k, '3');
+  assert.equal(parsePhoto('문제: a\n**정답**: (4)').k, '4');
+  assert.equal(parsePhoto('문제: a\n## 정답\n**정답**: 3번').k, '3');
+});
+t('어긋난 형식: 줄 맨 앞 정답을 풀이 속 "정답"보다 먼저', () => {
+  assert.equal(parsePhoto('문제: a\n정답: 7\n검산하면 정답 3이 아니라 7이에요').k, '7');
+});
+t('어긋난 형식: 구분선 길이 차이·앞뒤 공백', () => {
+  const r = parsePhoto('  \n문제: a\n정답: 2\n  =====  \n새 문제 ① 1 ② 2\n-----\n정답 ①\n');
+  assert.equal(r.k, '2'); assert.ok(!r.solve.includes('='));
+  assert.equal(r.sim, '새 문제 ① 1 ② 2\n---\n정답 ①');
+  const r2 = parsePhoto('문제: a\n정답: 2\n==\n새 문제\n--\n정답 1');
+  assert.equal(r2.sim, '새 문제\n---\n정답 1');
+  assert.equal(parsePhoto('문제: a\n정답: 2\n===\n새 문제\n***\n정답 1').sim, '새 문제\n---\n정답 1');
+});
+t('어긋난 형식: 코드블록으로 감싼 답', () => {
+  const r = parsePhoto('```markdown\n문제: 극한\n**정답**: 5\n===\n새 문제\n---\n풀이\n```');
+  assert.equal(r.title, '극한'); assert.equal(r.k, '5'); assert.equal(r.sim, '새 문제\n---\n풀이');
+  assert.ok(!r.solve.includes('```'));
+  assert.equal(parsePhoto('```\n수학 문제를 읽지 못했어요\n```'), null);
+});
+t('어긋난 형식: === 없이 "비슷한 문제" 제목으로 나누기', () => {
+  const r = parsePhoto('문제: a\n풀이…\n**정답**: ①\n---\n**비슷한 연습 문제**\n새 문제 ① 1\n---\n정답 ①');
+  assert.equal(r.k, '1'); assert.ok(!r.solve.includes('비슷한')); assert.ok(!r.solve.endsWith('---'));
+  assert.equal(r.sim, '새 문제 ① 1\n---\n정답 ①');
+  const r2 = parsePhoto('문제: a\n정답: 3\n비슷한 문제: x+1=4일 때 x는?\n---\n3');
+  assert.equal(r2.sim, 'x+1=4일 때 x는?\n---\n3');
+  assert.equal(parsePhoto('문제: a\n비슷한 문제는 많지만 이건 달라요\n정답: 3').sim, '');
+});
+t('어긋난 형식: 풀이 속 "정답에" 같은 말은 답이 아님', () => {
+  assert.equal(parsePhoto('문제: a\n정답에 가까워지려면 꼭짓점을 봐요').k, '');
+});
+t('정답 직접 넣기: 모양 맞추기', () => {
+  assert.equal(normPhotoAns('③'), '3'); assert.equal(normPhotoAns(' 4번 '), '4'); assert.equal(normPhotoAns('(2)'), '2');
+  assert.equal(normPhotoAns('024'), '24'); assert.equal(normPhotoAns('-1.50'), '-1.5'); assert.equal(normPhotoAns('1/2'), '0.5');
+  assert.equal(normPhotoAns('모름'), ''); assert.equal(normPhotoAns(''), ''); assert.equal(normPhotoAns('1/0'), '');
+});
 t('저장 데이터 기본값 채우기', () => {
   const L = cleanPhotoNotes([{ id: 'a' }, null, [1], { id: 'b', status: 'done', date: 'x', tries: 'z' }], '2026-12-18');
   assert.equal(L.length, 2);
@@ -43,3 +89,22 @@ t('서버: 사진은 inline_data로, 프롬프트는 수학·형식 지시', () 
   for (const w of ['수학', '문제:', '**정답**', '===', '---', NOT_READ, '학생이 고른 답: 3']) assert.ok(p.includes(w), w);
 });
 console.log(`\n${pass} passed`);
+
+// #37: 구분 줄이 빠지면 연습 문제 정답이 원래 문제 정답으로 저장되던 문제
+t('구분 줄 없이 정답이 둘이면 비워요', () => {
+  const r = parsePhoto('문제: a\n**1. 단계별 풀이**: …\n**정답**: ③\n새 문제: b를 구하세요\n**정답**: ⑤');
+  assert.equal(r.k, '');
+});
+t('구분 줄이 없어도 "연습 문제" 제목이면 나눠요', () => {
+  const r = parsePhoto('문제: a\n**정답**: ③\n**연습 문제**\nb를 구하세요\n---\n**정답**: ⑤');
+  assert.equal(r.k, '3'); assert.ok(r.sim.includes('⑤'));
+});
+t('구분 줄 없이 같은 정답만 여러 번이면 그대로', () => assert.equal(parsePhoto('문제: a\n정답은 4\n**정답**: 4').k, '4'));
+t('객관식 여부를 따로 기억해요', () => {
+  assert.equal(parsePhoto('문제: a\n**정답**: ③').mc, true);
+  assert.equal(parsePhoto('문제: a\n**정답**: 3').mc, false);
+  assert.equal(parsePhoto('문제: a\n**정답**: 3번').mc, true);
+  assert.equal(isChoiceAns('(2)'), true); assert.equal(isChoiceAns('24'), false);
+  const [o] = cleanPhotoNotes([{ id: 'x', k: '3' }], '2026-12-18'), [n] = cleanPhotoNotes([{ id: 'y', k: '3', mc: false }], '2026-12-18');
+  assert.equal(o.mc, true); assert.equal(n.mc, false);
+});

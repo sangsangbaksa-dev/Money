@@ -1,9 +1,11 @@
 -- 스터디방(2026-12-18, 이슈 #29): 초대 코드로 최대 20명, 오늘·이번 주 공부 시간 순위.
 -- 여러 번 돌려도 안전하게(idempotent) 썼어요.
 -- 보호 규칙
---  * 방·방 사람 목록은 그 방 사람만 읽어요(sr_in). 다른 방은 이름·코드조차 안 보여요.
---  * 하루 공부 시간(sr_daily)은 본인 것, 또는 같은 방에 있는 사람 것의 최근 14일만 읽어요(sr_mate).
---    같은 방이 아니면 다른 방 사람 기록은 못 읽어요.
+--  * 방은 그 방 사람만 읽어요(sr_in). 다른 방은 이름·코드조차 안 보여요.
+--  * 방 사람 목록(sr_members)·하루 공부 시간(sr_daily) 표는 본인 줄만 읽어요.
+--    순위표는 sr_board 함수로만 받아요. user_id 대신 방마다 다른 표시(mid)만 돌려줘요.
+--    내보내기도 그 표시로 sr_kick 함수가 해요(방장만).
+--  * 초대 코드는 무작위 8바이트(40비트), 틀린 코드는 사람마다 10분에 10번까지만 받아요.
 --  * 방 만들기·들어가기·코드 바꾸기는 함수로만 해요. 표에 직접 넣거나 다른 방으로 옮길 수 없어요.
 --  * 순위에 보이는 이름은 방마다 정하는 닉네임(1~12자)뿐이에요. 실명·학교 칸은 없어요.
 --  * 참가비·환급·결제 칸은 없어요(Waldo 승인 전 금지). 붙인다면 별도 표로 따로 만들어요.
@@ -24,6 +26,14 @@ create table if not exists public.sr_members (
   primary key (room_id, user_id)
 );
 create index if not exists sr_members_user on public.sr_members(user_id);
+-- 틀린 초대 코드 시도 기록(사람마다 10분 10번 한도). 함수만 써요.
+create table if not exists public.sr_join_tries (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists sr_join_tries_user on public.sr_join_tries(user_id, at);
+alter table public.sr_join_tries enable row level security;
+revoke all on public.sr_join_tries from anon, authenticated;
 -- 하루 공부 시간(초). 날짜는 사용자 기기 날짜(한국 시간) 기준이에요.
 create table if not exists public.sr_daily (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -52,10 +62,11 @@ $$;
 revoke all on function public.sr_in(uuid), public.sr_mate(uuid), public.sr_owner(uuid) from public, anon;
 grant execute on function public.sr_in(uuid), public.sr_mate(uuid), public.sr_owner(uuid) to authenticated;
 
--- 헷갈리는 글자(0,O,1,I) 없는 8자 코드. gen_random_uuid()의 무작위 바이트를 써요.
+-- 헷갈리는 글자(0,O,1,I) 없는 32글자로 8자 코드. 무작위 8바이트를 한 글자씩 써요(256은 32로 나눠떨어져 고르게 나와요).
+create extension if not exists pgcrypto with schema extensions;
 create or replace function public.sr_code() returns text
 language plpgsql volatile set search_path = '' as $$
-declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; b bytea := uuid_send(gen_random_uuid()); c text := ''; i int;
+declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; b bytea := extensions.gen_random_bytes(8); c text := ''; i int;
 begin
   for i in 0..7 loop c := c || substr(a, (get_byte(b, i) % 32) + 1, 1); end loop;
   return c;
@@ -81,14 +92,22 @@ begin
   return rid;
 end $$;
 
+-- 틀린 코드면 null을 돌려줘요(예외를 내면 시도 기록까지 되돌려져서). 앱이 null을 "코드가 맞지 않아요"로 보여 줘요.
 create or replace function public.sr_join(p_code text, p_nick text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); rm public.sr_rooms;
 begin
   if me is null then raise exception 'login required'; end if;
   if char_length(btrim(coalesce(p_nick, ''))) not between 1 and 12 then raise exception 'bad nick'; end if;
+  if (select count(*) from public.sr_join_tries where user_id = me and at > now() - interval '10 minutes') >= 10 then
+    raise exception 'too many tries';
+  end if;
   select * into rm from public.sr_rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
-  if rm.id is null then raise exception 'invalid code'; end if;
+  if rm.id is null then
+    delete from public.sr_join_tries where user_id = me and at < now() - interval '1 day';
+    insert into public.sr_join_tries(user_id) values (me);
+    return null;
+  end if;
   if exists (select 1 from public.sr_members where room_id = rm.id and user_id = me) then return rm.id; end if;
   if (select count(*) from public.sr_members where user_id = me) >= 5 then raise exception 'too many rooms'; end if;
   if (select count(*) from public.sr_members where room_id = rm.id) >= 20 then raise exception 'room full'; end if;
@@ -140,19 +159,20 @@ drop policy if exists "sr rooms owner rename" on public.sr_rooms;
 create policy "sr rooms owner rename" on public.sr_rooms for update to authenticated
   using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
 
+-- 표로는 본인 줄만 읽어요. 같은 방 사람은 sr_board로만 봐요(user_id·joined_at 안 보이게).
 drop policy if exists "sr members read" on public.sr_members;
-create policy "sr members read" on public.sr_members for select to authenticated using (public.sr_in(room_id));
+create policy "sr members read" on public.sr_members for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "sr members self edit" on public.sr_members;
 create policy "sr members self edit" on public.sr_members for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
--- 나가기는 본인, 내보내기는 방장
+-- 나가기는 본인. 내보내기는 sr_kick 함수로(방장만).
 drop policy if exists "sr members leave" on public.sr_members;
 create policy "sr members leave" on public.sr_members for delete to authenticated
-  using (user_id = (select auth.uid()) or public.sr_owner(room_id));
+  using (user_id = (select auth.uid()));
 
 drop policy if exists "sr daily read" on public.sr_daily;
 create policy "sr daily read" on public.sr_daily for select to authenticated
-  using (user_id = (select auth.uid()) or (public.sr_mate(user_id) and day >= current_date - 14));
+  using (user_id = (select auth.uid()));
 -- 본인 것만, 최근 9일~내일 사이 날짜만 쓸 수 있어요(오래된 날을 고쳐 순위를 바꾸지 못하게).
 drop policy if exists "sr daily write" on public.sr_daily;
 create policy "sr daily write" on public.sr_daily for insert to authenticated
@@ -176,3 +196,30 @@ grant select, delete on public.sr_members to authenticated;
 grant update (nick, badges) on public.sr_members to authenticated;
 -- sr_daily는 upsert(같은 날이면 덮어쓰기)를 써서 모든 칸 update 권한이 필요해요. 남의 user_id로 바꾸는 건 정책의 with check가 막아요.
 grant select, insert, update, delete on public.sr_daily to authenticated;
+
+-- ===== 순위표 · 내보내기 =====
+-- 방 사람마다 mid(방 id와 user_id로 만든 표시, 방마다 달라요)만 돌려줘요. user_id·joined_at은 안 보여요.
+-- 기간은 최근 14일 안에서만, 같은 방 사람 것만 더해요.
+create or replace function public.sr_board(p_room uuid, p_from date, p_day date)
+returns table (mid text, nick text, badges int, today int, week int, is_me boolean)
+language sql stable security definer set search_path = '' as $$
+  select md5(m.room_id::text || ':' || m.user_id::text), m.nick, m.badges,
+    coalesce(sum(d.sec) filter (where d.day = p_day), 0)::int,
+    coalesce(sum(d.sec), 0)::int,
+    m.user_id = (select auth.uid())
+  from public.sr_members m
+  left join public.sr_daily d on d.user_id = m.user_id
+    and d.day between greatest(p_from, current_date - 14) and p_day
+  where m.room_id = p_room and public.sr_in(p_room)
+  group by m.room_id, m.user_id, m.nick, m.badges, m.joined_at
+  order by m.joined_at
+$$;
+create or replace function public.sr_kick(p_room uuid, p_mid text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.sr_owner(p_room) then raise exception 'owner only'; end if;
+  delete from public.sr_members
+  where room_id = p_room and user_id <> (select auth.uid()) and md5(room_id::text || ':' || user_id::text) = p_mid;
+end $$;
+revoke all on function public.sr_board(uuid, date, date), public.sr_kick(uuid, text) from public, anon;
+grant execute on function public.sr_board(uuid, date, date), public.sr_kick(uuid, text) to authenticated;
