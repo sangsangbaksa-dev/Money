@@ -26,14 +26,16 @@ const box = { day: '', all: 0, by: new Map() };
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
 const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
+// 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫을 다 씀) · 'all'(서비스 전체 하루 몫이 참)
 function allow(id, cap = PER_USER) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
   const n = box.by.get(id) || 0;
-  if (n >= cap || box.all >= DAILY_CAP) return false;
+  if (box.all >= DAILY_CAP) return 'all';
+  if (n >= cap) return 'user';
   box.by.set(id, n + 1); box.all++;
-  return true;
+  return '';
 }
 
 const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 친절한 과외 선생님이야.
@@ -429,7 +431,9 @@ export default async function handler(req, res) {
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const pro = await proOf(req);
-  if (!allow(`${clip(uid, 20)}|${ip}`, pro ? PLUS_PER_USER : PER_USER)) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요' });
+  const userCap = pro ? PLUS_PER_USER : PER_USER, blocked = allow(`${clip(uid, 20)}|${ip}`, userCap);
+  if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI를 찾는 사람이 많아 전체 한도가 찼어요. 내일 다시 써 주세요', reason: 'all' });
+  if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요', reason: 'user', cap: userCap });
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';
@@ -455,7 +459,7 @@ export default async function handler(req, res) {
     let r = await call(MODEL);
     // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
     if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK);
-    if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도가 찼어요. 조금 뒤에 다시 해 주세요' });
+    if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도가 찼어요. 조금 뒤에 다시 해 주세요', reason: 'all' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있어요. 잠시 뒤에 다시 해 주세요' });
     if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답하지 못했어요' });
     const data = await r.json();
