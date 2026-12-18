@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- 가상 예시: 이 페이지의 학교 이름("푸른들초등학교")과 통신문은 모두 지어낸 것입니다. 실제 학교·단체와 관계없어요. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가정통신문, 번역 말고 '할 일'로 | 준비 중</title>
+<meta name="description" content="학교 가정통신문 사진을 올리면 모국어로 요약하고, 마감일·준비물·비용·회신 여부를 할 일 목록으로 정리해 줍니다. (출시 준비 중)">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">통신문 도우미</a><span class="sub">준비 중</span></header>
+<main class="wrap">
+  <h1>가정통신문, 번역만으로는<br>뭘 해야 할지 모르겠죠?</h1>
+  <p>한국 학교에서 오는 가정통신문이 어려운 다문화 가정 학부모를 위한 서비스예요. 사진 한 장을 올리면 모국어로 요약하고, <b>언제까지 무엇을 내야 하는지</b>를 목록으로 정리해 드려요.</p>
+  <div class="langs"><span>Tiếng Việt</span><span>简体中文</span><span>English</span></div>
+  <p class="sub">지금은 이 세 언어부터 준비하고 있어요.</p>
+
+  <h2>이런 점이 불편하셨죠</h2>
+  <ul class="plain">
+    <li>번역기로 읽어도 "그래서 나는 뭘 해야 하지?"가 남아요.</li>
+    <li>동의서 제출일, 준비물, 비용이 글 여기저기에 흩어져 있어요.</li>
+    <li>회신서를 내야 하는 건지 그냥 읽기만 하면 되는 건지 헷갈려요.</li>
+  </ul>
+
+  <h2>이렇게 바뀝니다 (예시)</h2>
+  <div class="fake">아래 학교와 통신문은 모두 가상입니다.</div>
+  <div class="paper">
+    <b>푸른들초등학교 가을 현장체험학습 안내 (가상)</b>
+    학부모님께. 10월 31일(금) 3학년 현장체험학습을 갑니다. 참가 동의서를 10월 24일(금)까지 담임 선생님께 보내 주세요. 체험학습비 12,000원은 같은 날까지 스쿨뱅킹으로 납부해 주세요. 당일 준비물은 도시락, 물병, 편한 운동화, 돗자리입니다.
+  </div>
+  <p style="text-align:center;margin:8px 0" aria-hidden="true">↓</p>
+  <div class="card">
+    <span class="tag">Tiếng Việt</span>
+    <p style="margin-top:8px"><b>Tóm tắt:</b> Ngày 31/10 (thứ Sáu), lớp 3 đi học tập trải nghiệm. Cần nộp giấy đồng ý và đóng tiền trước ngày 24/10.</p>
+    <p><b>Việc cần làm</b></p>
+    <ul class="plain">
+      <li><span class="tag warn">Phải nộp lại</span>Nộp giấy đồng ý tham gia — hạn 24/10 (thứ Sáu)</li>
+      <li>Đóng phí trải nghiệm 12.000 won — hạn 24/10</li>
+      <li>Chuẩn bị ngày 31/10: cơm hộp, bình nước, giày thể thao, tấm trải</li>
+    </ul>
+  </div>
+  <p class="sub">내용은 사람이 한 번 더 확인할 수 있도록 원문과 함께 보여 드려요.</p>
+
+  <h2>출시 알림</h2>
+  <p>아직 만들고 있는 서비스예요. 준비가 되면 알려 드릴게요.</p>
+  <button class="btn" type="button" id="notify">출시 알림 받기</button>
+  <p id="notifyMsg" class="note" hidden>알림 신청은 아직 열리지 않았어요. 서비스가 준비되면 이 자리에서 신청할 수 있게 할게요. 지금 입력하신 정보는 없고, 저장되는 것도 없어요.</p>
+  <a class="btn ghost" href="app.html?demo=1" style="margin-top:10px">가상 통신문으로 먼저 써 보기</a>
+
+  <div class="note">번역과 정리는 AI가 하기 때문에 틀릴 수 있어요. 중요한 내용은 꼭 학교에 다시 확인하세요.</div>
+  <footer>통신문 사진은 서버에 저장하지 않는 것을 원칙으로 만들고 있어요. 가격·출시일은 <b>미확인</b>(정해지지 않음).</footer>
+</main>
+<script>
+document.getElementById('notify').addEventListener('click', function () { document.getElementById('notifyMsg').hidden = false; });
+</script>
+</body>
+</html>
