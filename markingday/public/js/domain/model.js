@@ -1,5 +1,6 @@
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
+import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
 
 // ───────── 데이터 도우미 ─────────
 export const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -29,9 +30,30 @@ export function week() {
   for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); out.push({ k, d, sec: log.filter(x => x.date === k).reduce((a, x) => a + x.sec, 0) + (i === 0 ? runningSec() : 0) }); }
   return out;
 }
+// 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
+// 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
+export function dayTotals(n = 8) {
+  const t = today(), from = addDays(t, -(n - 1)), m = {};
+  const pomo = store.get('st.pomo', []);
+  const add = x => { if (isObj(x) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
+  studyLog().forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
+  m[t] = Math.round((m[t] || 0) + runningSec());
+  for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
+  return m;
+}
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
 export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };
 export function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
 export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
 export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; store.set('records', R); } }
+// 마킹쌤 문제 사진 풀이를 오답노트에 남긴 것 (시험 기록과 따로, 사진 없이 글만)
+export const photoNotes = () => cleanPhotoNotes(store.get('photoNotes', []), today());
+export function addPhotoNote(n) {
+  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const list = [...photoNotes(), { ...n, id, date: today(), due: addDays(today(), 1), status: 'open', tries: 0 }];
+  while (list.length > PHOTO_MAX) list.shift();
+  store.set('photoNotes', list); return id;
+}
+export function setPhotoNote(id, patch) { store.set('photoNotes', photoNotes().map(x => (x.id === id ? { ...x, ...patch } : x))); }
+export function delPhotoNote(id) { store.set('photoNotes', photoNotes().filter(x => x.id !== id)); }

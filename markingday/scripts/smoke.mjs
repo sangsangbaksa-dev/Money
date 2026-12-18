@@ -11,7 +11,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publ
 const PORT = 8000 + Math.floor(Math.random() * 900);
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: root, stdio: 'ignore' });
 const base = `http://localhost:${PORT}/`;
-const VIEWS = ['welcome', 'home', 'setup', 'records', 'notes', 'study', 'cards', 'noise', 'print', 'goals', 'exams', 'account', 'plus', 'report', 'ai', 'omrscan'];
+const VIEWS = ['welcome', 'home', 'setup', 'records', 'notes', 'study', 'cards', 'noise', 'print', 'goals', 'exams', 'account', 'plus', 'report', 'ai', 'omrscan', 'course', 'room', 'challenge'];
 const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
 const seed = { seenWelcome: true, mig: 1, records: [{ id: 'r0', date: d(3), type: 'suneung', title: '국어', subject: '국어', score: 72, max: 100, right: 35, total: 45, wrong: [{ q: 7, a: '2', k: '4' }], used: 4500 }], cfg: { sys: 'y28', scope: 'day', subject: 'kor', omr: 'digital', noise: 'off', prep: '0', clock: 'remain', coach: 'off', events: 'off' } };
 const errs = [];

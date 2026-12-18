@@ -1,0 +1,22 @@
+/* 스터디방 순위 · 공부 인증 챌린지 (views/room.js, views/challenge.js) */
+.sr-rank{list-style:none;margin:8px 0 4px;padding:0}
+.sr-rank .goalrow{grid-template-columns:minmax(0,130px) minmax(40px,1fr) minmax(56px,auto) auto;margin:8px 0}
+.sr-rank .goalrow:not(:has(.x)){grid-template-columns:minmax(0,130px) minmax(40px,1fr) minmax(56px,auto)}
+.sr-rank .me span{color:var(--ink);font-weight:700}
+.sr-rank .me .meter i{background:var(--acctx)}
+.sr-no{display:inline-block;min-width:1.6em;color:var(--ink3);font-variant-numeric:tabular-nums}
+.sr-rank .x{width:32px;height:32px;border-radius:8px;color:var(--ink3);font-size:18px}
+.sr-code{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.sr-code b{font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.sr-board .chips,.sr-board+.chips{margin:4px 0 8px}
+.sr-foot{font-size:13px;margin:4px 2px 16px}
+p.warn{color:var(--bad);font-size:14px;margin:6px 0 10px}
+.ch-days{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0 6px;padding:0}
+.ch-days li{position:relative;display:grid;place-items:center;aspect-ratio:1;min-height:40px;border-radius:10px;background:var(--soft);font-weight:700;font-size:14px;color:var(--ink2)}
+.ch-days li small{position:absolute;top:3px;left:6px;font-size:10px;font-weight:500;color:var(--ink3)}
+.ch-days li.ok{background:var(--ok);color:#fff}.ch-days li.ok small{color:rgba(255,255,255,.8)}
+.ch-days li.miss{background:transparent;border:1.5px solid var(--bad);color:var(--bad)}
+.ch-days li.today{outline:2px solid var(--acctx);outline-offset:-2px}
+.ch-badges{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.ch-badges li{display:flex;justify-content:space-between;gap:10px;font-size:14px}.ch-badges span{color:var(--ink3);white-space:nowrap}
+#ch-own{margin-top:12px;flex-wrap:wrap}#ch-own input{width:90px}

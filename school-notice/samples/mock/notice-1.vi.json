@@ -1,0 +1,22 @@
+{
+  "_note": "가상 자료: 가짜 AI 응답(테스트용). 실제 AI가 만든 답이 아닙니다.",
+  "isNotice": true,
+  "title": "Thông báo trải nghiệm thực tế và giấy đồng ý tham gia",
+  "titleKo": "현장체험학습 안내 및 참가 동의서",
+  "summary": "Học sinh lớp 3 sẽ đi trải nghiệm thực tế tại Bảo tàng Khoa học Thiếu nhi (giả định) vào thứ Sáu 16/4/2027. Phụ huynh cần nộp giấy đồng ý trước thứ Tư 7/4 và chuẩn bị 12.000 won.",
+  "translation": "Kính gửi quý phụ huynh,\nHọc sinh lớp 3 sẽ đi trải nghiệm thực tế như sau.\n1. Ngày: thứ Sáu 16/4/2027, 09:00 ~ 15:00\n2. Địa điểm: Bảo tàng Khoa học Thiếu nhi (giả định)\n3. Đồ cần mang: cơm hộp, nước uống, giày thể thao thoải mái, áo mưa\n4. Phí tham gia: 12.000 won (trừ tự động qua School Banking vào thứ Sáu 9/4)\nXin vui lòng điền giấy đồng ý tham gia và nộp cho giáo viên chủ nhiệm trước thứ Tư 7/4.\nGiấy đồng ý tham gia: tên học sinh, [ ] tham gia [ ] không tham gia, chữ ký phụ huynh.",
+  "supplies": [
+    { "item": "Cơm hộp", "itemKo": "도시락", "date": "2027-04-16" },
+    { "item": "Nước uống", "itemKo": "물", "date": "2027-04-16" },
+    { "item": "Giày thể thao thoải mái", "itemKo": "편한 운동화", "date": "2027-04-16" },
+    { "item": "Áo mưa", "itemKo": "우비", "date": "2027-04-16" }
+  ],
+  "submits": [
+    { "what": "Giấy đồng ý tham gia (có chữ ký phụ huynh)", "whatKo": "참가 동의서", "date": "2027-04-07", "how": "Nộp cho giáo viên chủ nhiệm" }
+  ],
+  "reply": { "needed": true, "how": "Đánh dấu tham gia / không tham gia, ký tên và nộp giấy đồng ý", "date": "2027-04-07" },
+  "costs": [
+    { "what": "Phí tham gia trải nghiệm", "amount": "12,000원", "per": "once", "date": "2027-04-09", "how": "Trừ tự động qua School Banking" }
+  ],
+  "unsure": []
+}
