@@ -3,6 +3,7 @@ import { $, app, rich } from '../core/util.js';
 import { recs, wrongItems } from '../domain/model.js';
 import { MK, aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { mistakesPayload, weakplanPayload } from './records.js';
+import { bindPhoto, photoCardHTML } from './photo.js';
 import { askCardHTML, bindAsk, runPlan } from './study.js';
 
 export function aiHub() {
@@ -17,6 +18,7 @@ export function aiHub() {
     ${tile('records', 'stats', '성적 진단 · 시험 복기', '분석에서 약점 진단, 시험마다 마킹쌤 복기 질문')}
     ${tile('cards', 'cards', '암기 카드 만들기', '적어 둔 내용을 마킹쌤이 카드로 바꿔 줘요')}
   </section>
+  ${photoCardHTML()}
   <section class="two">
     <div class="card"><div class="ch"><h3>오답 원인 분석</h3>${aiBtn('aimis', '분석하기')}</div><p class="muted">${R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾아요` : '시험을 한 번 보고 나면 쓸 수 있어요'}</p><div class="aiout" id="misout" hidden></div></div>
     <div class="card"><div class="ch"><h3>약점 보완 전략</h3>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">과목별 점수 흐름으로 약한 곳 순위와 시험까지 날짜별 계획을 짜요</p><div class="aiout" id="wpout" hidden></div></div>
@@ -27,5 +29,6 @@ export function aiHub() {
   $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); o.hidden = false; o.innerHTML = rich(j.text); } };
   $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); o.hidden = false; o.innerHTML = rich(j.text); } };
   $('#aiplan').onclick = async e => { const n = await runPlan(e.currentTarget); if (n) toast(`오늘 할 일에 ${n}개를 넣었어요 · 공부 탭에서 볼 수 있어요`); };
+  bindPhoto();
   bindAsk();
 }

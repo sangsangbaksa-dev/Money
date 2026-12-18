@@ -1,5 +1,6 @@
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
+import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
 
 // ───────── 데이터 도우미 ─────────
 export const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -35,3 +36,13 @@ export function setTodayTodos(list) { const t = todos(); t[today()] = list; cons
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
 export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
 export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; store.set('records', R); } }
+// 마킹쌤 문제 사진 풀이를 오답노트에 남긴 것 (시험 기록과 따로, 사진 없이 글만)
+export const photoNotes = () => cleanPhotoNotes(store.get('photoNotes', []), today());
+export function addPhotoNote(n) {
+  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const list = [...photoNotes(), { ...n, id, date: today(), due: addDays(today(), 1), status: 'open', tries: 0 }];
+  while (list.length > PHOTO_MAX) list.shift();
+  store.set('photoNotes', list); return id;
+}
+export function setPhotoNote(id, patch) { store.set('photoNotes', photoNotes().map(x => (x.id === id ? { ...x, ...patch } : x))); }
+export function delPhotoNote(id) { store.set('photoNotes', photoNotes().filter(x => x.id !== id)); }
