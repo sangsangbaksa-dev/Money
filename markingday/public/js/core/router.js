@@ -36,7 +36,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   leaveHooks.forEach(f => f(v));
   closeDlg();
   document.body.dataset.view = v;
-  const tab = tabOf[v] || { academy: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  const tab = tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
