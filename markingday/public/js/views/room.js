@@ -5,7 +5,7 @@ import { store } from '../core/store.js';
 import { ask, head, I, toast } from '../core/ui.js';
 import { $, $$, addDays, app, esc, hm, today } from '../core/util.js';
 import { dayTotals } from '../domain/model.js';
-import { configured, currentUser } from '../lib/account.js';
+import { configured } from '../lib/account.js';
 import * as R from '../lib/room.js';
 import { badges, checkChallenge } from './challenge.js';
 
@@ -72,15 +72,15 @@ async function act(fn, ok) {
 }
 
 function boardCard(r, list) {
-  const me = currentUser()?.id, key = mode === 'week' ? 'week' : 'today';
+  const key = mode === 'week' ? 'week' : 'today';
   const rows = list ? [...list].sort((a, b) => b[key] - a[key] || a.nick.localeCompare(b.nick)) : null;
   const top = rows ? Math.max(1, ...rows.map(x => x[key])) : 1;
   return `<section class="card sr-board"><div class="ch"><h3>${esc(r.name)}</h3><span class="muted">${rows ? rows.length : '-'}/20명</span></div>
     <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week">이번 주</button></div>
-    ${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.user_id === me ? 'me' : ''}">
+    ${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.me ? 'me' : ''}">
       <span><b class="sr-no">${i + 1}</b>${esc(x.nick)}${x.badges ? ` <small title="완주 배지">🏅${x.badges | 0}</small>` : ''}</span>
       <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key])}</b>
-      ${r.mine && x.user_id !== me ? `<button class="x" data-kick="${esc(x.user_id)}" aria-label="내보내기">×</button>` : ''}</li>`).join('')}</ol>`}
+      ${r.mine && !x.me ? `<button class="x" data-kick="${esc(x.mid)}" aria-label="내보내기">×</button>` : ''}</li>`).join('')}</ol>`}
     <div class="sr-code"><span>초대 코드 <b>${esc(r.code)}</b></span><button class="btn" id="sr-copy">코드 복사</button>${r.mine ? '<button class="link" id="sr-recode">코드 바꾸기</button>' : ''}</div>
     <div class="row"><button class="link" id="sr-nick">내 닉네임 바꾸기 (${esc(r.nick)})</button><button class="link danger" id="sr-leave">방 나가기</button></div></section>`;
 }
@@ -98,7 +98,7 @@ async function bindBoard(r, list) {
     $('[data-x]', d).onclick = () => d.remove();
     $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return; d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
   };
-  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.leave(r.id, b.dataset.kick), '내보냈어요'); });
+  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈어요'); });
   if (list) return;
   try { const l = await R.board(r.id, weekStart(), today()); if (document.body.dataset.view === 'room' && cur === r.id) draw(l); }
   catch (e) { const s = $('#sr-load'); if (s) s.textContent = R.why(e); }
