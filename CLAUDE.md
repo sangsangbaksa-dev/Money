@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 저장소 성격
 
-합법적 수익 프로젝트 모음(주식·투자 제외, 이슈 #1). 하위 폴더는 서로 독립이고 공용 빌드·패키지 매니저가 없다. 코드가 있는 곳은 `markingday/`뿐이고 나머지는 대부분 마크다운 초안과 산출물이다.
+합법적 수익 프로젝트 모음(주식·투자 제외, 이슈 #1). 하위 폴더는 서로 독립이고 공용 빌드·패키지 매니저가 없다. 코드가 있는 곳은 `markingday/`와 `school-notice/`이고 나머지는 대부분 마크다운 초안과 산출물이다.
 
 | 폴더 | 내용 | 형태 |
 |---|---|---|
@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `agency/` | 분야 2: 소상공인 마케팅 운영대행 판매글·포트폴리오 | md |
 | `products/` | 분야 3: 템플릿(xlsx·Notion)·전자책과 판매글 | md, xlsx, csv |
 | `youtube/` | 한국어 "왜 그런가" 롱폼 해설 채널 | md, `make_visuals.py`, srt, mp3 |
+| `school-notice/` | 가정통신문 코치 MVP: 사진 → 번역·할 일 목록 (출시 전, 배포 안 함) | 바닐라 HTML/JS + `api/notice.js`, 빌드 없음. 테스트 `node --test school-notice/test/*.test.mjs` |
 
 ## markingday 작업
 
@@ -34,7 +35,7 @@ node markingday/scripts/map.mjs          # docs/ARCHITECTURE.md 모듈 지도 �
 ## 나머지 폴더 작업
 
 - `youtube/` 작업은 스킬 `youtube-longform`을 따른다. 기준 문서는 `youtube/channel-plan.md`, `policy-check.md`, `topics.md`. 시각자료는 `make_visuals.py`로 직접 생성(외부 이미지·음악 금지), 사실마다 `factcheck.md`에 출처 또는 `미확인`.
-- `agency/`·`products/`·`youtube/`의 판매처 가입, 상품 등록, 가격 확정, 업로드·공개, 고객 연락은 **Waldo 승인 전 진행 금지**. 각 README의 "다음 단계"에 승인 필요 항목과 승인 없이 해도 되는 항목이 나뉘어 있다.
+- `agency/`·`products/`·`youtube/`·`school-notice/`의 판매처 가입, 상품 등록, 가격 확정, 업로드·공개, 고객 연락은 **Waldo 승인 전 진행 금지**. 각 README의 "다음 단계"에 승인 필요 항목과 승인 없이 해도 되는 항목이 나뉘어 있다.
 - 포트폴리오·샘플 업체는 모두 가상이다. 실존 상호·로고를 쓰지 않고, 파일 맨 위에 가상임을 밝힌다.
 - 수치·수수료·플랫폼 조건 중 확인 안 된 것은 `미확인`으로 표시한다(`saas/README.md`, `products/platform-fees.md` 방식).
 - 문구는 쉬운 한국어, 사람이 쓴 것처럼 군더더기 없이.

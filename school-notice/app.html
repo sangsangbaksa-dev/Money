@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- 가상 자료 안내: 테스트에 쓰는 예시 통신문(samples/)과 학교 이름은 모두 가상입니다. 개발용 앱 화면이며 공개하지 않았습니다. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가정통신문 코치 · 앱</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <p class="fake">개발용 화면이에요. 예시 통신문은 <a href="samples/notice-1.png">가상 1</a> · <a href="samples/notice-2.png">가상 2</a> · <a href="samples/notice-3.png">가상 3</a></p>
+  <h1 data-t="name">가정통신문 코치</h1>
+  <form id="form" class="card">
+    <label for="file" data-t="pick">통신문 사진 고르기</label>
+    <input id="file" type="file" accept="image/jpeg,image/png" capture="environment">
+    <img id="preview" alt="" hidden>
+    <label for="lang" data-t="lang">번역할 언어</label>
+    <select id="lang"></select>
+    <p><button class="btn" id="go" type="submit" data-t="go">번역하고 할 일 뽑기</button></p>
+    <p id="msg" role="status" aria-live="polite"></p>
+    <p data-t="privacy"><small>사진은 저장하지 않아요.</small></p>
+  </form>
+  <section id="out" aria-live="polite"></section>
+  <noscript><p>중요한 내용은 학교에 다시 확인하세요.</p></noscript>
+  <footer><a href="./">가정통신문 코치 소개</a></footer>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
