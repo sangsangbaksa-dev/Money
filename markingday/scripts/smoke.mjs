@@ -1,4 +1,4 @@
-import { checkMobile } from './mobile.mjs';
+import { checkMobile, localMode } from './mobile.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
 // 쓰는 법: node markingday/scripts/smoke.mjs   (서버를 알아서 띄우고 끝나면 닫음. 실패 시 exit 1)
 import { createRequire } from 'module';
@@ -22,6 +22,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   await ctx.route(/supabase|googleapis|gstatic|jsdelivr|esm\.sh/, r => r.abort());
   // AI 서버는 로컬에 없으니 가짜 응답 (코치 흐름 확인용)
+  await localMode(ctx);
   await ctx.route(/\/api\/ai/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '1. 진단: 스모크 테스트 코칭이에요.' }) }));
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, seed);
   const page = await ctx.newPage();
