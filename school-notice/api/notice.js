@@ -51,6 +51,20 @@ function clean(o) {
   return { isNotice: o?.isNotice !== false, summary: clip(o?.summary, 1200).trim(), tasks };
 }
 
+// 하루 사용 제한. 서버 메모리에 세므로 인스턴스가 여러 개거나 새로 뜨면 초기화돼요(대략적인 상한).
+// 선택 환경 변수: NOTICE_PER_IP(기기당 하루, 기본 5), NOTICE_DAILY_CAP(전체 하루, 기본 200)
+const PER_IP = +process.env.NOTICE_PER_IP || 5;
+const DAILY_CAP = +process.env.NOTICE_DAILY_CAP || 200;
+const box = { day: '', all: 0, by: new Map() };
+function allow(id) {
+  const d = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); // 한국 날짜 기준
+  if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
+  const n = box.by.get(id) || 0;
+  if (n >= PER_IP || box.all >= DAILY_CAP) return false;
+  box.by.set(id, n + 1); box.all++;
+  return true;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST로만 부를 수 있어요' });
@@ -64,6 +78,8 @@ export default async function handler(req, res) {
   if (!LANGS[lang]) return res.status(400).json({ error: '언어를 골라 주세요' });
   const bad = badImage(body);
   if (bad) return res.status(bad[0]).json({ error: bad[1] });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (!allow(ip)) return res.status(429).json({ error: '오늘 쓸 수 있는 횟수를 다 썼어요. 내일 다시 써 주세요' });
   const mime = body.mime || (body.image.startsWith(MAGIC['image/png']) ? 'image/png' : 'image/jpeg');
 
   const payload = JSON.stringify({
