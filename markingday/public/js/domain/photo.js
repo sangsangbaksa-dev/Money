@@ -12,17 +12,39 @@ export const NOT_READ = '수학 문제를 읽지 못했어요';
 //   비슷한 연습 문제
 //   ---
 //   그 문제의 정답과 풀이
+// AI가 형식을 조금 어겨도(굵게 없음, "답:", 구분선 길이, 코드블록 감싸기) 최대한 뽑아요.
+const ANS = String.raw`[①②③④⑤]|\(\s*[1-5]\s*\)|-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?`;
+const ANS_LINE = new RegExp(String.raw`^[\s#>*\-·•\[(【]*(?:최종\s*)?(?:정답|답)[\s*\])】]*(?:은|는|[:：=])?[\s*]*(${ANS})`, 'gm');
+const ANS_ANY = new RegExp(String.raw`정답[\s*\])】]*(?:은|는|[:：=])?[\s*]*(${ANS})`, 'g');
+const SIM_HEAD = /^[ \t#>*]*(?:\d+\.[ \t]*)?\**[ \t]*(?:비슷한|유사한?)[ \t]*(?:연습[ \t]*)?문제[ \t]*\**[ \t]*(?:[:：][ \t]*\**[ \t]*|$)/m;
+
+// 사용자가 넣거나 AI가 쓴 답을 "3"·"24" 같은 모양으로 맞춰요. 못 알아보면 ''.
+export function normPhotoAns(v) {
+  let x = String(v ?? '').trim().replace(/[()\s]/g, '').replace(/번$/, '');
+  x = CIRCLE[x] || x;
+  if (/^-?\d+\/\d+$/.test(x)) { const [a, b] = x.split('/').map(Number); return b ? String(+(a / b).toFixed(6)) : ''; }
+  return /^-?\d+(?:\.\d+)?$/.test(x) ? String(+x) : '';
+}
+
 export function parsePhoto(text) {
-  const t = String(text || '').replace(/\r/g, '').trim();
-  if (!t || t.startsWith(NOT_READ)) return null;
-  const [head, ...rest] = t.split(/\n={3,}\s*\n/);
-  const sim = rest.join('\n').trim();
-  const m = head.match(/^\s*문제\s*[:：]\s*(.+)$/m);
+  let t = String(text || '').replace(/\r/g, '').trim();
+  // 코드블록으로 감싸 온 답은 벗겨요
+  t = t.replace(/^```[\w-]*[ \t]*\n?/, '').replace(/\n?```\s*$/, '').trim();
+  if (!t || t.replace(/^[\s*"'“]+/, '').startsWith(NOT_READ)) return null;
+  // 구분선: === 줄(길이 상관없이 2개 이상)이 없으면 "비슷한 문제" 제목 줄에서 나눠요
+  let [head, ...rest] = t.split(/\n[ \t]*={2,}[ \t]*(?:\n|$)/);
+  if (!rest.length) {
+    const h = t.match(SIM_HEAD);
+    if (h && h.index > 0) { head = t.slice(0, h.index); rest = [t.slice(h.index + h[0].length)]; }
+  }
+  // 비슷한 문제 안의 정답 구분선(--, ----, ***, ___, —)은 --- 로 맞춰요
+  const sim = rest.join('\n').trim().replace(/^\s*(?:-{2,}|\*{3,}|_{3,}|[—–]{1,})\s*$/gm, '---').replace(/^---\n/, '').trim();
+  const m = head.match(/^[ \t#>*]*\**\s*문제\s*\**\s*[:：]\s*\**\s*(.+)$/m);
   const title = m ? m[1].replace(/\*\*/g, '').trim().slice(0, 60) : '';
-  const solve = (m ? head.replace(m[0], '') : head).trim();
-  // 풀이 중간에도 "정답"이 나올 수 있어서 마지막 것을 써요
-  const a = [...solve.matchAll(/정답\s*\**\s*[:：]?\s*\**\s*([①②③④⑤]|-?\d+(?:\.\d+)?)/g)].pop();
-  const k = a ? CIRCLE[a[1]] || a[1] : '';
+  const solve = (m ? head.replace(m[0], '') : head).trim().replace(/\n[ \t]*(?:-{2,}|\*{3,}|_{3,})[ \t]*$/, '').trim();
+  // 풀이 중간에도 "정답"이 나올 수 있어서, 줄 맨 앞 "정답/답" 중 마지막 → 없으면 아무 데나 "정답" 중 마지막
+  const a = [...solve.matchAll(ANS_LINE)].pop() || [...solve.matchAll(ANS_ANY)].pop();
+  const k = a ? normPhotoAns(a[1]) : '';
   return { title, solve, k, sim };
 }
 
