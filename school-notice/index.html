@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- 가상 자료 안내: 이 페이지의 예시 통신문과 학교 이름(가상 햇살초등학교)은 모두 지어낸 것입니다. 출시 전 랜딩페이지 초안이며 공개하지 않았습니다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가정통신문 코치 · 통신문 사진 한 장으로 번역과 할 일 정리</title>
+<meta name="description" content="한국어 가정통신문을 사진으로 찍으면 베트남어·중국어·영어로 번역하고 준비물, 제출 마감일, 회신 여부, 비용을 할 일 목록으로 정리해 줍니다.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <p class="fake">가상 예시가 들어간 출시 전 초안이에요. 아직 서비스를 시작하지 않았어요.</p>
+
+  <section class="hero">
+    <h1>가정통신문, 사진 한 장이면<br>번역과 할 일이 한 번에</h1>
+    <p>아이 가방에서 나온 한국어 통신문을 찍어 올리면 모국어로 번역하고, <b>준비물·제출 마감일·회신 필요 여부·비용</b>을 날짜순 할 일 목록으로 정리해 드려요.</p>
+    <p lang="vi"><small>Chụp ảnh thông báo của trường, nhận bản dịch tiếng Việt và danh sách việc cần làm.</small></p>
+    <p lang="zh"><small>拍下学校的家长通知书，马上得到中文翻译和待办清单。</small></p>
+    <p lang="en"><small>Snap a Korean school notice. Get a translation and a dated to-do list.</small></p>
+    <p><button class="btn" type="button" id="notify" aria-describedby="notify-note">출시 알림 받기</button></p>
+    <p id="notify-note"><small>출시 알림 신청은 준비 중이에요. 지금은 눌러도 아무 일도 일어나지 않아요.</small></p>
+  </section>
+
+  <section>
+    <h2>누구를 위한 서비스인가요</h2>
+    <ul class="who">
+      <li><b>한국어가 아직 어려운 학부모</b><small>베트남어, 중국어, 영어부터 지원해요.</small></li>
+      <li><b>번역은 되는데 "그래서 뭘 해야 하지?"가 남는 분</b><small>번역 앱은 글만 바꿔 줘요. 여기서는 챙길 물건, 낼 서류, 낼 돈, 날짜를 따로 뽑아 드려요.</small></li>
+      <li><b>통신문이 한 주에 여러 장 오는 초등학생 가정</b><small>마감일이 빠른 일부터 순서대로 보여 줘요.</small></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>이렇게 써요</h2>
+    <ol>
+      <li>통신문을 사진으로 찍어요.</li>
+      <li>번역할 언어를 골라요.</li>
+      <li>번역과 할 일 목록을 확인하고, 중요한 내용은 학교에 다시 확인해요.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>사용 예시 <small>가상 통신문 · 베트남어</small></h2>
+    <div class="ex">
+      <img src="samples/notice-1.png" alt="가상 햇살초등학교 현장체험학습 안내 통신문 (가상 예시)">
+      <div class="card" id="example" lang="vi"><p>예시를 불러오는 중이에요…</p></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>사진은 어떻게 되나요</h2>
+    <p>사진은 번역하는 동안에만 쓰고 저장하지 않아요. 결과는 내 화면에만 보여요.</p>
+    <p>AI 번역은 틀릴 수 있어요. <b>중요한 내용은 학교에 다시 확인하세요.</b></p>
+  </section>
+
+  <p><a class="btn ghost" href="app.html">미리 써 보기 (개발용 화면)</a></p>
+  <footer>가정통신문 코치 · 출시 전 초안 · 예시 통신문과 학교 이름은 모두 가상입니다.</footer>
+</main>
+<script type="module">
+import { renderResult } from './js/render.js';
+const el = document.getElementById('example');
+fetch('samples/example-vi.json').then(r => r.json()).then(o => { el.innerHTML = renderResult(o); })
+  .catch(() => { el.textContent = '예시를 불러오지 못했어요.'; });
+</script>
+</body>
+</html>

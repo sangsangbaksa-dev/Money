@@ -1,0 +1,17 @@
+{
+  "_note": "가상 자료: 가짜 AI 응답(테스트용). 실제 AI가 만든 답이 아닙니다.",
+  "isNotice": true,
+  "title": "Winter break and first day back",
+  "titleKo": "겨울방학 및 개학 안내",
+  "summary": "Winter break runs from Thursday, December 31, 2026 to Monday, February 1, 2027. School starts again on Tuesday, February 2; children must arrive by 9 a.m. No reply is needed.",
+  "translation": "Dear parents,\nWe wish you a happy winter break.\n1. Winter break: Thursday, December 31, 2026 to Monday, February 1, 2027\n2. First day back: Tuesday, February 2, 2027, arrive by 9 a.m.\n3. Bring on the first day: vacation homework, indoor shoes, pencil case\n4. During the break, the after-school care room runs only for students who signed up.\nYou do not need to reply to this notice.\nStay healthy and safe during the break.",
+  "supplies": [
+    { "item": "Vacation homework", "itemKo": "방학 과제", "date": "2027-02-02" },
+    { "item": "Indoor shoes", "itemKo": "실내화", "date": "2027-02-02" },
+    { "item": "Pencil case", "itemKo": "필통", "date": "2027-02-02" }
+  ],
+  "submits": [],
+  "reply": { "needed": false, "how": "", "date": "" },
+  "costs": [],
+  "unsure": []
+}
