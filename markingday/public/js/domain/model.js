@@ -30,6 +30,17 @@ export function week() {
   for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); out.push({ k, d, sec: log.filter(x => x.date === k).reduce((a, x) => a + x.sec, 0) + (i === 0 ? runningSec() : 0) }); }
   return out;
 }
+// 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
+// 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
+export function dayTotals(n = 8) {
+  const t = today(), from = addDays(t, -(n - 1)), m = {};
+  const pomo = store.get('st.pomo', []);
+  const add = x => { if (isObj(x) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
+  studyLog().forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
+  m[t] = Math.round((m[t] || 0) + runningSec());
+  for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
+  return m;
+}
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
 export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };
 export function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }

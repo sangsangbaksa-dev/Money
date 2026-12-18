@@ -1,0 +1,105 @@
+// 스터디방: 초대 코드로 친구와 모여 오늘·이번 주 공부 시간 순위를 봐요.
+// 로그인하지 않았으면(또는 계정 없는 로컬 모드면) 방 기능만 막고, 타이머는 공부 탭에서 그대로 써요.
+// 순위에는 닉네임만 보여요(실명·학교 없음). 참가비·환급은 만들지 않아요.
+import { store } from '../core/store.js';
+import { ask, head, I, toast } from '../core/ui.js';
+import { $, $$, addDays, app, esc, hm, today } from '../core/util.js';
+import { dayTotals } from '../domain/model.js';
+import { configured, currentUser } from '../lib/account.js';
+import * as R from '../lib/room.js';
+import { badges, checkChallenge } from './challenge.js';
+
+I.room ||= '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0"/><path d="M14 14.2a4.5 4.5 0 0 1 7.5 3.8"/>';
+
+// 이번 주 월요일
+const weekStart = (t = today()) => { const [y, m, d] = t.split('-').map(Number); return addDays(t, -((new Date(y, m - 1, d).getDay() + 6) % 7)); };
+let cur = store.get('roomCur', '') || '', mode = 'today', rooms = null, busy = false;
+
+// 앱 어디서든 부르는 내 시간 올리기 (방에 들어가 있을 때만)
+export function pushMine(force = false) {
+  if (!R.ready() || !store.get('roomOn', false)) return Promise.resolve(false);
+  return R.pushDays(dayTotals(8), force).catch(() => false);
+}
+
+function gateCard() {
+  const msg = !configured
+    ? '스터디방은 계정이 있어야 써요. 지금은 이 기기에만 저장하는 모드라 방 기능만 꺼져 있어요.'
+    : '로그인하면 친구와 방을 만들어 공부 시간 순위를 볼 수 있어요.';
+  return `<section class="card"><h3>스터디방</h3><p class="muted">${msg} 공부 타이머는 지금처럼 그대로 쓸 수 있어요.</p>
+    <div class="row">${configured ? '<button class="btn pri" data-go="account">로그인하기</button>' : ''}<button class="btn" data-go="study">공부 타이머로</button></div></section>`;
+}
+
+export async function room() {
+  app.innerHTML = head('스터디방', 'study') + (R.ready() ? '<p class="muted">방 목록을 불러오는 중이에요…</p>' : gateCard());
+  if (!R.ready()) return;
+  try { rooms = await R.myRooms(); } catch (e) { rooms = null; if (document.body.dataset.view === 'room') app.innerHTML = head('스터디방', 'study') + `<section class="card"><p class="muted">${esc(R.why(e))}</p><button class="btn" id="sr-retry">다시 불러오기</button></section>`; $('#sr-retry') && ($('#sr-retry').onclick = room); return; }
+  if (document.body.dataset.view !== 'room') return;
+  store.set('roomOn', rooms.length > 0);
+  if (!rooms.some(r => r.id === cur)) cur = rooms[0]?.id || '';
+  store.set('roomCur', cur);
+  if (rooms.length) { const m = checkChallenge(); if (m) toast(m); await pushMine(true); R.setBadges(badges().length).catch(() => {}); }
+  draw();
+}
+
+function draw(list = null) {
+  const r = rooms.find(x => x.id === cur);
+  app.innerHTML = head('스터디방', 'study', r ? '<button class="link" id="sr-ref">새로고침</button>' : '') +
+    (rooms.length > 1 ? `<div class="chips">${rooms.map(x => `<button class="chipb ${x.id === cur ? 'on' : ''}" data-room="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : '') +
+    (r ? boardCard(r, list) : `<section class="card"><h3>친구와 같이 공부해요</h3><p class="muted">방을 만들고 초대 코드를 나눠 주면 최대 20명이 오늘·이번 주 공부 시간 순위를 함께 봐요. 시간은 공부 탭 타이머와 뽀모도로 기록으로 자동으로 세요.</p></section>`) +
+    `<section class="two">
+      <form class="card form" id="sr-new"><h3>방 만들기</h3>
+        <label>방 이름 <input name="name" maxlength="30" placeholder="예: 3반 독서실 친구들"></label>
+        <label>내 닉네임 <input name="nick" maxlength="12" required placeholder="1~12자"></label>
+        <p class="note">순위에는 닉네임만 보여요. 실명이나 학교 이름은 쓰지 마세요.</p>
+        <button class="btn pri">만들기</button></form>
+      <form class="card form" id="sr-join"><h3>코드로 들어가기</h3>
+        <label>초대 코드 <input name="code" maxlength="9" required placeholder="8자" autocapitalize="characters" autocomplete="off"></label>
+        <label>내 닉네임 <input name="nick" maxlength="12" required placeholder="1~12자"></label>
+        <p class="note">한 방은 20명까지, 한 사람은 5개 방까지 들어갈 수 있어요.</p>
+        <button class="btn pri">들어가기</button></form>
+    </section>
+    <p class="muted sr-foot">순위는 각자 타이머 기록으로 정해요. 앱을 열어 둔 동안 1분에 한 번 내 시간이 올라가요. 참가비·상금은 없어요.</p>`;
+  $$('[data-room]').forEach(b => b.onclick = () => { cur = b.dataset.room; store.set('roomCur', cur); draw(); });
+  $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방을 만들었어요. 코드를 친구에게 보내 주세요'); };
+  $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; if (R.cleanCode(f.code.value).length !== 8) return toast('코드 8자를 넣어 주세요'); act(() => R.joinRoom(f.code.value, f.nick.value), '방에 들어갔어요'); };
+  if (r) bindBoard(r, list);
+}
+
+async function act(fn, ok) {
+  if (busy) return; busy = true;
+  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); }
+  busy = false; room();
+}
+
+function boardCard(r, list) {
+  const me = currentUser()?.id, key = mode === 'week' ? 'week' : 'today';
+  const rows = list ? [...list].sort((a, b) => b[key] - a[key] || a.nick.localeCompare(b.nick)) : null;
+  const top = rows ? Math.max(1, ...rows.map(x => x[key])) : 1;
+  return `<section class="card sr-board"><div class="ch"><h3>${esc(r.name)}</h3><span class="muted">${rows ? rows.length : '-'}/20명</span></div>
+    <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week">이번 주</button></div>
+    ${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.user_id === me ? 'me' : ''}">
+      <span><b class="sr-no">${i + 1}</b>${esc(x.nick)}${x.badges ? ` <small title="완주 배지">🏅${x.badges | 0}</small>` : ''}</span>
+      <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key])}</b>
+      ${r.mine && x.user_id !== me ? `<button class="x" data-kick="${esc(x.user_id)}" aria-label="내보내기">×</button>` : ''}</li>`).join('')}</ol>`}
+    <div class="sr-code"><span>초대 코드 <b>${esc(r.code)}</b></span><button class="btn" id="sr-copy">코드 복사</button>${r.mine ? '<button class="link" id="sr-recode">코드 바꾸기</button>' : ''}</div>
+    <div class="row"><button class="link" id="sr-nick">내 닉네임 바꾸기 (${esc(r.nick)})</button><button class="link danger" id="sr-leave">방 나가기</button></div></section>`;
+}
+
+async function bindBoard(r, list) {
+  $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(list); });
+  $('#sr-ref').onclick = async () => { await pushMine(true); draw(); };
+  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드를 복사했어요'); } catch { toast(`코드: ${r.code}`); } };
+  $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꿀까요? 예전 코드로는 더 못 들어와요. 이미 들어온 사람은 그대로예요.', '바꾸기')) act(() => R.newCode(r.id), '코드를 바꿨어요'); });
+  $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나갈까요? 내 공부 기록은 그대로 남아요.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔어요'); };
+  $('#sr-nick').onclick = () => {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<form class="dlgbox form"><h3>닉네임 바꾸기</h3><label>닉네임 <input name="n" maxlength="12" required></label><p class="note">실명이나 학교 이름은 쓰지 마세요.</p><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">바꾸기</button></div></form>`;
+    document.body.append(d); const inp = $('input', d); inp.value = r.nick; inp.focus();
+    $('[data-x]', d).onclick = () => d.remove();
+    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return; d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
+  };
+  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.leave(r.id, b.dataset.kick), '내보냈어요'); });
+  if (list) return;
+  try { const l = await R.board(r.id, weekStart(), today()); if (document.body.dataset.view === 'room' && cur === r.id) draw(l); }
+  catch (e) { const s = $('#sr-load'); if (s) s.textContent = R.why(e); }
+}
