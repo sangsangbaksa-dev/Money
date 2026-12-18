@@ -55,6 +55,15 @@ if (missing.length || stale.length) {
   } else errs.push(`sw.js FILES 불일치. 빠짐: ${missing.join(', ') || '-'} / 없는 파일: ${stale.join(', ') || '-'} (→ --fix)`);
 }
 
+// 2-1) index.html이 여는 css(<link>)도 FILES에 있어야 오프라인에서 스타일이 안 빠져요 (#37)
+{
+  const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
+  const nowListed = [...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(x => x[1]);
+  const css = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(x => x[1]).filter(h => !/^(?:https?:)?\/\//.test(h));
+  const noCss = css.filter(h => !nowListed.includes(h.replace(/^\.?\//, '')));
+  if (noCss.length) errs.push(`index.html css가 sw.js FILES에 없음: ${noCss.join(', ')} (FILES에 넣고 V +1)`);
+}
+
 // 3) index.html 진입점
 if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('src="js/main.js"')) errs.push('index.html이 js/main.js를 불러오지 않음');
 
