@@ -68,6 +68,13 @@ export async function askAI(kind, payload, btn) {
     const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }) });
     const j = await r.json().catch(() => null);
     if (!j) throw new Error('off');
+    // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
+    // 무료 사용자에게는 숫자와 다시 쓰는 시각이 들어간 플러스 안내 창을 보여 줘요. 전체 한도('all')면 짧은 알림 그대로예요
+    if (r.status === 429 && j.reason === 'user') {
+      const u = store.get('aiUse', { d: '', n: 0 }), used = Math.max(aiCap(), u.d === today() ? num(u.n) : 0);
+      store.set('aiUse', { d: today(), n: used });
+      if (!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
+    }
     if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답하지 못했어요'), { http: 1 });
     const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
     cache[ck] = { at: Date.now(), j }; const ks = Object.keys(cache).sort((a, b) => cache[a].at - cache[b].at); while (ks.length > 40) delete cache[ks.shift()];
