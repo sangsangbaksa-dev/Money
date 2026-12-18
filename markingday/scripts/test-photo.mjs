@@ -1,6 +1,6 @@
 // 문제 사진 풀이(#28) 순수 함수·서버 프롬프트 테스트. 실행: markingday/ 에서 `node scripts/test-photo.mjs`
 import assert from 'node:assert/strict';
-const { parsePhoto, cleanPhotoNotes, normPhotoAns, NOT_READ } = await import('../public/js/domain/photo.js');
+const { parsePhoto, cleanPhotoNotes, normPhotoAns, isChoiceAns, NOT_READ } = await import('../public/js/domain/photo.js');
 const { build } = await import('../api/ai.js');
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log(`  ok   ${name}`); };
@@ -89,3 +89,22 @@ t('서버: 사진은 inline_data로, 프롬프트는 수학·형식 지시', () 
   for (const w of ['수학', '문제:', '**정답**', '===', '---', NOT_READ, '학생이 고른 답: 3']) assert.ok(p.includes(w), w);
 });
 console.log(`\n${pass} passed`);
+
+// #37: 구분 줄이 빠지면 연습 문제 정답이 원래 문제 정답으로 저장되던 문제
+t('구분 줄 없이 정답이 둘이면 비워요', () => {
+  const r = parsePhoto('문제: a\n**1. 단계별 풀이**: …\n**정답**: ③\n새 문제: b를 구하세요\n**정답**: ⑤');
+  assert.equal(r.k, '');
+});
+t('구분 줄이 없어도 "연습 문제" 제목이면 나눠요', () => {
+  const r = parsePhoto('문제: a\n**정답**: ③\n**연습 문제**\nb를 구하세요\n---\n**정답**: ⑤');
+  assert.equal(r.k, '3'); assert.ok(r.sim.includes('⑤'));
+});
+t('구분 줄 없이 같은 정답만 여러 번이면 그대로', () => assert.equal(parsePhoto('문제: a\n정답은 4\n**정답**: 4').k, '4'));
+t('객관식 여부를 따로 기억해요', () => {
+  assert.equal(parsePhoto('문제: a\n**정답**: ③').mc, true);
+  assert.equal(parsePhoto('문제: a\n**정답**: 3').mc, false);
+  assert.equal(parsePhoto('문제: a\n**정답**: 3번').mc, true);
+  assert.equal(isChoiceAns('(2)'), true); assert.equal(isChoiceAns('24'), false);
+  const [o] = cleanPhotoNotes([{ id: 'x', k: '3' }], '2026-12-18'), [n] = cleanPhotoNotes([{ id: 'y', k: '3', mc: false }], '2026-12-18');
+  assert.equal(o.mc, true); assert.equal(n.mc, false);
+});
