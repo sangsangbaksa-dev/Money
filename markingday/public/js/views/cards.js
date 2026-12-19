@@ -35,7 +35,7 @@ export function fcAdd(list, deck = '') {
   fcSave(d); return ok.length;
 }
 export const fcIvl = n => (n ? `${n}일` : '오늘');
-export let fc = { deck: '', tab: 'study', q: null, i: 0, show: false, edit: '', ai: null, find: '' };
+export let fc = { deck: '', tab: 'study', q: null, day: '', i: 0, show: false, edit: '', ai: null, find: '' };
 export function openCards() { fc.q = null; fc.show = false; fc.edit = ''; cards(); }
 export function cards() {
   const d = fcData(); if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
@@ -44,7 +44,7 @@ export function cards() {
   const deckOpts = sel => `<option value="">기본</option>${d.decks.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
   let body = '';
   if (fc.tab === 'study') {
-    if (!fc.q) { fc.q = due.map(c => c.id); fc.i = 0; fc.show = false; }
+    if (!fc.q || fc.day !== today()) { fc.q = due.map(c => c.id); fc.day = today(); fc.i = 0; fc.show = false; }
     while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i])) fc.q.splice(fc.i, 1);
     const cur = d.cards.find(c => c.id === fc.q[fc.i]);
     if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없어요.' : '암기 카드가 아직 없어요. 외울 것을 카드로 만들면 잊어버릴 때쯤 다시 보여 드려요.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '마킹쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
