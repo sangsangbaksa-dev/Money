@@ -19,10 +19,15 @@ export function customSpec(ce) {
 export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 커요. 페이지나 사진 수를 줄여서 다시 올려 주세요';
 // 시험지 사진은 긴 변 1600px 이하 JPEG(품질 0.75)로 줄여요. 서버(Vercel) 요청 한도가 약 4.5MB예요
 export async function shrinkScan(file) {
-  const img = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', .75).split(',')[1];
+  const BAD = '이 사진은 열 수 없어요. JPG나 PNG로 찍어 주세요';
+  let img; try { img = await createImageBitmap(file); } catch { throw new Error(BAD); }
+  try {
+    if (!(img.width > 0 && img.height > 0)) throw new Error(BAD);
+    const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .75).split(',')[1];
+  } finally { img.close?.(); }
 }
 export const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
 // 파일은 이 기기에서만 줄이고, 이번 AI 요청에만 실어 보내요. 앱에도 서버에도 저장하지 않아요
@@ -132,11 +137,16 @@ export function drawReview() {
       ce.pts[r.n] = r.points !== '' ? Math.round(+r.points * 10) / 10 : share;
       ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+r.answer);
     }
-    const list = [...customExams(), ce].slice(-30);
+    const okBtn = $('#scok'); if (okBtn) okBtn.disabled = true;
+    const all = [...customExams(), ce], list = all.slice(-30);
     store.set('customExams', list);
     const pf = d.paperFiles; scanDraft = null;
-    const withPaper = pf?.length ? await attachPaper(ce.id, pf) : false;
+    let withPaper = false, paperFail = false;
+    if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf); paperFail = !withPaper; } catch { paperFail = true; } }
     prunePapers(list.map(x => x.id)).catch(() => {});
-    toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`); omrscan();
+    toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`);
+    if (paperFail) setTimeout(() => toast('시험지 파일은 저장하지 못했어요. OMR은 만들어졌어요'), 1800);
+    if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 둘 수 있어서 가장 오래된 것을 뺐어요'), paperFail ? 3600 : 1800);
+    omrscan();
   };
 }
