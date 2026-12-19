@@ -7,6 +7,7 @@
 // 6줄 × 4열 교실에 24자리를 두고, 소리마다 자리를 골라 거리와 방향을 준다.
 // 오디오를 못 쓰는 브라우저면 모든 함수가 조용히 넘어가요 (시험은 그대로 진행).
 // 녹음을 못 받으면(첫 실행이 오프라인 등) 공조음·초침만 짧은 합성음으로 대신하고 나머지는 조용히 넘어가요.
+import { FILES, roomIR, synthHum, synthTick } from './noise-synth.js';
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
 let timers = new Set(), levels = {}, running = false, paused = false;
 const live = new Set();   // 이미 예약된 한 번짜리 소리(발소리 여러 걸음 등). 끌 때 같이 멈춰요
@@ -18,19 +19,6 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const unhook = nodes => nodes.forEach(n => { try { n?.disconnect?.(); } catch {} });
 const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.add(id); return id; };
-
-const FILES = {
-  room: ['room1', 'room2'],
-  pencil: ['pencil1', 'pencil2', 'pencil3', 'pencil4', 'pencil5'],
-  click: ['click1', 'click2'],
-  paper: ['page1', 'page2', 'page3', 'page4'],
-  cough: ['cough1', 'cough2', 'cough3'],
-  sniff: ['sniff1'],
-  chair: ['chair1'],
-  knock: ['knock1', 'knock2'],
-  step: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7', 'step8'],
-  clock: ['clock1'],
-};
 
 function ac() {
   if (!ctx) {
@@ -44,7 +32,7 @@ function ac() {
       if (comp.threshold) { comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = .005; comp.release.value = .25; }
       dryBus = c.createGain(); wetBus = c.createGain();
       if (c.createConvolver) {
-        const verb = c.createConvolver(); verb.buffer = roomIR(.5);
+        const verb = c.createConvolver(); verb.buffer = roomIR(ctx, .5);
         const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 4800;
         const lv = c.createGain(); lv.gain.value = .4;
         wetBus.connect(verb); verb.connect(tone); tone.connect(lv); lv.connect(comp);
@@ -63,15 +51,6 @@ function ac() {
   return ctx;
 }
 
-function roomIR(rt60) {
-  const sr = ctx.sampleRate || 44100, len = Math.floor(sr * rt60 * 1.5), ir = ctx.createBuffer(2, len, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = ir.getChannelData(ch), k = 6.9 / (rt60 * sr);
-    let lp = 0;
-    for (let i = 0; i < len; i++) { const a = 1 - Math.min(.9, i / len * 1.3); lp += a * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-k * i) * .3; }
-  }
-  return ir;
-}
 
 // 녹음 파일 불러오기 (처음 한 번만). 못 받은 게 있으면 다음에 다시 시도. 절대 reject하지 않아요.
 function decode(a) {
@@ -158,25 +137,7 @@ function steps(v) {
 }
 const SOUNDS = { pencil, paper, cough, chair, steps };
 
-// ───────── 녹음을 못 받았을 때 대신 쓰는 짧은 합성음 (공조음·초침만) ─────────
-const synth = {};
-function synthHum() {
-  if (synth.hum) return synth.hum;
-  const sr = ctx.sampleRate || 44100, n = Math.floor(sr * 4), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
-  let br = 0;
-  for (let i = 0; i < n; i++) { br = (br + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = br; }
-  const fade = Math.floor(sr * .2);
-  for (let i = 0; i < fade; i++) { const a = i / fade; d[i] = d[i] * a + d[n - fade + i] * (1 - a); }
-  let m = 1e-6; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i]));
-  for (let i = 0; i < n; i++) d[i] *= .25 / m;
-  return (synth.hum = b);
-}
-function synthTick() {
-  if (synth.tick) return synth.tick;
-  const sr = ctx.sampleRate || 44100, n = Math.floor(sr * .05), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.sin(2 * Math.PI * 2800 * i / sr) * Math.exp(-i / (sr * .006)) * .5;
-  return (synth.tick = b);
-}
+// 합성음(공조음·초침)은 noise-synth.js에 있어요.
 
 // ───────── 배경: 방 소음 + 벽시계 (계속 반복) ─────────
 function loopSrc(b, pan, gain, kind) {
@@ -199,10 +160,10 @@ function startBeds() {
   if (bufs.room1 || bufs.room2) {
     if (bufs.room1) beds.push(loopSrc(bufs.room1, -.55, h * BED.hum, 'hum'));
     if (bufs.room2) beds.push(loopSrc(bufs.room2, .55, h * BED.hum, 'hum'));
-  } else beds.push(loopSrc(synthHum(), 0, h * BED.hum, 'hum'));
+  } else beds.push(loopSrc(synthHum(ctx), 0, h * BED.hum, 'hum'));
   if (bufs.clock1) beds.push(loopSrc(bufs.clock1, .35, ck * BED.clock, 'clock'));
   else {
-    const tick = () => { if (!running) return; if (levels.clock > 0) play(synthTick(), { seat: { pan: .35, dist: 3 }, gain: lvl(levels.clock) * BED.clock }); tickTimer = later(tick, 1000); };
+    const tick = () => { if (!running) return; if (levels.clock > 0) play(synthTick(ctx), { seat: { pan: .35, dist: 3 }, gain: lvl(levels.clock) * BED.clock }); tickTimer = later(tick, 1000); };
     tickTimer = later(tick, 1000);
   }
 }
@@ -275,8 +236,8 @@ export function previewSound(name) {
     const near = { pan: rnd(-.5, .5), dist: 1.3 };
     if (name === 'hum' || name === 'clock') {
       if (running) return;
-      if (name === 'clock' && !bufs.clock1) { for (let i = 0; i < 3; i++) play(synthTick(), { seat: { pan: .35, dist: 1.5 }, gain: .5, at: i }); return; }
-      const b = name === 'hum' ? (bufs.room1 || bufs.room2 || synthHum()) : bufs.clock1;
+      if (name === 'clock' && !bufs.clock1) { for (let i = 0; i < 3; i++) play(synthTick(ctx), { seat: { pan: .35, dist: 1.5 }, gain: .5, at: i }); return; }
+      const b = name === 'hum' ? (bufs.room1 || bufs.room2 || synthHum(ctx)) : bufs.clock1;
       play(b, { seat: { pan: 0, dist: .9 }, gain: name === 'hum' ? 1.6 : .5, offset: rnd(0, Math.max(0, lenOf(b) - 3.5)), dur: 3 });
       return;
     }

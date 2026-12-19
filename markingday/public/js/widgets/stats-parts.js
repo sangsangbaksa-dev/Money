@@ -1,0 +1,103 @@
+// 오답 유형 태그 · 문항 번호별 오답 지도 (stats.js에서 다시 내보내요)
+// widgets끼리는 서로 import하지 않는 규칙이라 필요한 작은 도구만 여기 따로 뒀어요. 저장소 키는 같은 'md.' 접두사.
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mem = {};
+const store = {
+  get: (k, d) => { try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
+  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch { mem[k] = v; } },
+};
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? R.filter(isObj) : []; };
+const wrongQs = r => (Array.isArray(r.wrong) ? r.wrong : []).filter(isObj).map(w => +w.q).filter(q => Number.isInteger(q) && q > 0);
+
+// ───────── 3. 오답 유형 태그 ─────────
+export const TAGS = ['개념 부족', '계산 실수', '문제 잘못 읽음', '시간 부족', '마킹 실수', '찍음'];
+const TIPS = {
+  '개념 부족': '교과서 개념부터 다시 정리해 보세요.',
+  '계산 실수': '검산할 시간을 마지막에 5분 남겨 두세요.',
+  '문제 잘못 읽음': '발문의 "옳지 않은 것"·조건에 밑줄을 그어 보세요.',
+  '시간 부족': '쉬운 문항부터 풀고 어려운 문항은 표시 후 넘기세요.',
+  '마킹 실수': '마킹은 다섯 문항마다 바로바로 옮기세요.',
+  '찍음': '찍은 문항 단원을 오답노트에 적어 두면 약점이 보여요.',
+};
+const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이' : '가'; };
+export const cleanTags = v => (Array.isArray(v) ? [...new Set(v.filter(t => TAGS.includes(t)))] : []);
+export const getTags = noteId => { const st = store.get('notes', {}); return isObj(st) && isObj(st[noteId]) ? cleanTags(st[noteId].tags) : []; };
+export function toggleTag(noteId, tag) {
+  if (!TAGS.includes(tag)) return getTags(noteId);
+  const st = store.get('notes', {}), all = isObj(st) ? st : {}, cur = isObj(all[noteId]) ? all[noteId] : {};
+  const tags = cleanTags(cur.tags), next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag];
+  all[noteId] = { ...cur, tags: next }; // 다른 칸(status·unit·memo·ai…)은 그대로 둬요
+  store.set('notes', all);
+  return next;
+}
+export function renderTagPicker(container, noteId) {
+  const on = getTags(noteId);
+  container.innerHTML = `<div class="tagp" role="group" aria-label="틀린 이유">${TAGS.map(t => `<button type="button" class="tagb ${on.includes(t) ? 'on' : ''}" data-tag="${esc(t)}" aria-pressed="${on.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
+  container.querySelector('.tagp').onclick = e => {
+    const b = e.target.closest('[data-tag]'); if (!b) return;
+    e.stopPropagation();
+    const next = toggleTag(noteId, b.dataset.tag), now = next.includes(b.dataset.tag);
+    b.classList.toggle('on', now); b.setAttribute('aria-pressed', String(now));
+  };
+}
+export function tagCounts(subject = '전체', records = readRecs()) {
+  const st = store.get('notes', {}), bySub = {}, counts = Object.fromEntries(TAGS.map(t => [t, 0]));
+  for (const r of records) if (isObj(r)) bySub[String(r.id)] = r.subject;
+  let notes = 0;
+  if (isObj(st)) for (const [id, n] of Object.entries(st)) {
+    const rid = id.slice(0, id.lastIndexOf(':'));
+    if (!isObj(n) || !(rid in bySub) || (subject !== '전체' && bySub[rid] !== subject)) continue;
+    const tags = cleanTags(n.tags); if (!tags.length) continue;
+    notes++; tags.forEach(t => counts[t]++);
+  }
+  return { counts, notes };
+}
+export function renderTagStats(container, subject = '전체', records) {
+  const { counts, notes } = tagCounts(subject, Array.isArray(records) ? records : readRecs());
+  if (!notes) { container.innerHTML = `<div class="tagst"><p class="muted">오답노트에서 틀린 이유를 고르면 ${subject === '전체' ? '' : `${esc(subject)} `}실수 유형을 모아 보여 드려요.</p></div>`; return; }
+  const list = TAGS.map(t => [t, counts[t]]).sort((a, b) => b[1] - a[1]), top = list.filter(x => x[1] === list[0][1]).map(x => x[0]);
+  container.innerHTML = `<div class="tagst"><p class="tagtake"><b>${esc(top.join('·'))}</b>${josa(top[top.length - 1])} 가장 많아요.</p>
+    <ol class="tagtips" aria-label="많이 나온 실수와 고치는 법">${list.filter(x => x[1] > 0).slice(0, 3).map(([t, n]) => `<li><b>${esc(t)}<small> ${n}문항</small></b><span>${esc(TIPS[t])}</span></li>`).join('')}</ol>
+    ${list.map(([t, n]) => { const p = Math.round((n / notes) * 100); return `<div class="goalrow"><span>${esc(t)}</span><div class="meter warn"><i style="width:${p}%"></i></div><b>${n}<small> · ${p}%</small></b></div>`; }).join('')}
+    <p class="muted">이유를 고른 ${notes}문항 기준 · 한 문항에 여러 이유를 고를 수 있어요</p></div>`;
+}
+
+// ───────── 4. 문항 번호별 오답 지도 ─────────
+export function heatData(records, subject) {
+  const rs = (Array.isArray(records) ? records : []).filter(r => isObj(r) && r.subject === subject && +r.total > 0);
+  const total = Math.min(200, Math.max(0, ...rs.map(r => Math.round(+r.total)))), cells = [];
+  for (let q = 1; q <= total; q++) {
+    const n = rs.filter(r => +r.total >= q).length, w = rs.filter(r => +r.total >= q && wrongQs(r).includes(q)).length;
+    cells.push({ q, n, w, rate: n ? w / n : 0 });
+  }
+  return { n: rs.length, cells, top: cells.filter(c => c.w).sort((a, b) => b.w - a.w || b.rate - a.rate || a.q - b.q).slice(0, 5) };
+}
+const level = rate => (rate <= 0 ? 0 : Math.min(5, Math.ceil(rate * 5)));
+// 10문항씩 묶은 구간별 오답률: 어느 구간(후반 고난도 등)에서 자주 무너지는지
+const SEC_TIP = ['앞 번호 쉬운 문항부터 실수 없이 확실히 가져가세요.', '중반 문항은 풀이 시간을 재며 연습해 보세요.', '후반 고난도 구간에 시간을 남기도록 앞을 빠르게 풀어 보세요.'];
+function secHtml(cells) {
+  const secs = [];
+  for (let i = 0; i < cells.length; i += 10) {
+    const g = cells.slice(i, i + 10), n = g.reduce((a, c) => a + c.n, 0), w = g.reduce((a, c) => a + c.w, 0);
+    secs.push({ a: g[0].q, b: g[g.length - 1].q, rate: n ? w / n : 0, w });
+  }
+  if (secs.length < 2 || !secs.some(x => x.w)) return '';
+  const worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst);
+  const tip = SEC_TIP[wi === 0 ? 0 : wi === secs.length - 1 ? 2 : 1];
+  return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높아요 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
+    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${x === worst ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
+}
+export function renderHeatmap(container, records, subject) {
+  const { n, cells, top } = heatData(records, subject);
+  if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드려요.</p></div>`; return; }
+  container.innerHTML = `<div class="heatw">
+    <p class="muted">${esc(subject)} ${n}회 기준 · 진할수록 자주 틀린 번호</p>
+    <div class="heat" role="list">${cells.map(c => `<span role="listitem" class="hc l${level(c.rate)}" title="${c.q}번 · ${c.n}회 중 ${c.w}회 틀림 (${Math.round(c.rate * 100)}%)" aria-label="${c.q}번 ${c.n}회 중 ${c.w}회 틀림">${c.q}</span>`).join('')}</div>
+    ${secHtml(cells)}
+    <div class="heatleg" aria-hidden="true"><span>안 틀림</span>${[0, 1, 2, 3, 4, 5].map(l => `<i class="hc l${l}"></i>`).join('')}<span>매번 틀림</span></div>
+    <h3 class="mt">가장 자주 틀리는 번호</h3>
+    ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없어요. 지금처럼만 가요!</p>'}
+  </div>`;
+}

@@ -11,11 +11,14 @@ import { bindPhotoNotes, photoNoteCard } from './photo.js';
 export function notes(options) {
   const all = wrongItems();
   const subs = [...new Set(all.map(w => w.rec.subject))];
-  const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
+  const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', u: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
   const ph = photoNotes(), phOpen = ph.filter(w => w.status === 'open').length;
   if (!['due', 'open', 'done', 'photo'].includes(f.st) || (f.st === 'photo' && !ph.length)) f.st = 'due';
   if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
-  const inSub = w => f.s === '전체' || w.rec.subject === f.s;
+  const inSub0 = w => f.s === '전체' || w.rec.subject === f.s;
+  const subUnits = [...new Set(all.filter(inSub0).map(w => w.unit).filter(Boolean))];
+  if (typeof f.u !== 'string' || (f.u !== '전체' && !subUnits.includes(f.u))) f.u = '전체';
+  const inSub = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
   const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
     : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
     : all.filter(w => inSub(w) && w.status === 'done').reverse();
@@ -27,11 +30,13 @@ export function notes(options) {
   <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}">사진 풀이 ${phOpen}</button>` : ''}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `
   <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
-  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') : `<div class="card empty"><p>${f.st === 'due' ? (openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
+  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '고른 과목·단원에는 해당하는 문항이 없어요.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '고른 과목·단원에는 오늘 복습할 문항이 없어요.' : openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
   : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있어요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
-  $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; store.set('noteF', f); notes(); });
+  $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
+  $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
   $$('.note').forEach(card => {
