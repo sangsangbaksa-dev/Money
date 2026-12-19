@@ -19,7 +19,7 @@ export function setHands(sec) {
   set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
 }
 // 답을 고른 문항 수 (옮겨 적기 전에는 시험지 띠 기준)
-export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+$/.test(k) && v.length).map(([k]) => k)); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };
+export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+(_\d)?$/.test(k) && v.length).map(([k]) => k.split('_')[0])); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };
 export const examSess = () => { const s = S.run && S.tick && document.body.dataset.view === 'exam' && S.run.queue[S.run.i]; return s && !s.brk && s.away ? s : null; };
 export function awayBack(s, quiet) {
   if (!s?.awayAt) return;

@@ -1,9 +1,9 @@
 import * as acct from '../lib/account.js';
 
 export const store = {
-  get: (k, d) => { try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
+  get: (k, d) => { if (k in mem) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v) => {
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch { mem[k] = v; }
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; }
     if (k === 'records' || acct.SYNC_KEYS.includes(k)) {
       if (k !== 'records') { try { const st = JSON.parse(localStorage.getItem('md.kvStamp')) || {}; st[k] = Date.now(); localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
       syncSoon();
