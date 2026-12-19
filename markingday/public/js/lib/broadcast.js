@@ -134,7 +134,8 @@ if (typeof document !== 'undefined' && hasAudio()) {
   const unlock = () => {
     ev.forEach(t => document.removeEventListener(t, unlock, true));
     const p = getPlayer(); if (!p || p.src) return;
-    try { p.muted = true; p.src = silentWav(); const r = p.play(); r?.then?.(() => { p.pause(); p.muted = false; }, () => { p.muted = false; }); } catch { p.muted = false; }
+    let u = ''; const free = () => { if (u) { URL.revokeObjectURL(u); u = ''; } };
+    try { p.muted = true; u = silentWav(); p.src = u; const r = p.play(); r?.then?.(() => { if (p.src === u) p.pause(); p.muted = false; free(); }, () => { p.muted = false; free(); }); } catch { p.muted = false; free(); }
   };
   ev.forEach(t => document.addEventListener(t, unlock, { capture: true, passive: true }));
 }

@@ -9,6 +9,11 @@ import { parseCP, startRun } from './session.js';
 export function setup() {
   let mode = store.get('lastMode', 'suneung');
   let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' });
+  // 옛 설정에 빠진 칸은 기본값으로 채워요
+  if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
+  if (!(+cfg.nq > 0)) cfg.nq = 25;
+  if (!(+cfg.nmin > 0)) cfg.nmin = 50;
+  cfg.nsub ??= '수학';
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
   const url = new URL(location.href), pick = url.searchParams.get('practice');
   if (pick === 'day' || SYSTEMS.y28.DAY.some(x => x.key === pick)) {
@@ -69,8 +74,9 @@ export function setup() {
   const saveCp = () => { const t = f.elements.cpt.value.trim(), all = store.get('cp', {}); if (t) all[ck] = t; else delete all[ck]; store.set('cp', all); };
   f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = store.get('cp', {})[ck] || ''; });
   f.elements.subject?.addEventListener('change', () => { sync(); if (f.elements.cpk.value !== f.elements.subject.value) { f.elements.cpk.value = f.elements.subject.value; f.elements.cpk.dispatchEvent(new Event('change')); } });
+  let starting = false;
   f.onsubmit = e => {
-    e.preventDefault(); saveCp();
+    e.preventDefault(); if (starting) return; starting = true; saveCp();
     if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽지 못했어요 · 예: 15번 30분, 30번 60분');
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {

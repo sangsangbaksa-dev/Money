@@ -82,7 +82,7 @@ export async function pager(rec) {
     };
   }
   const bmp = {};
-  const img = i => (bmp[i] ||= new Promise((res, rej) => { const u = URL.createObjectURL(rec.imgs[i]), im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('사진을 읽지 못했어요')); im.src = u; }));
+  const img = i => (bmp[i] ||= new Promise((res, rej) => { const u = URL.createObjectURL(rec.imgs[i]), im = new Image(); im.onload = () => res(im); im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('사진을 읽지 못했어요')); }; im.src = u; }));
   return {
     n: rec.imgs.length,
     async size(i) { const im = await img(i); return { w: im.naturalWidth || 1, h: im.naturalHeight || 1 }; },
@@ -216,6 +216,7 @@ export async function paperImages(rec, ink = null, width = 1240) {
       const blob = await new Promise(r => cv.toBlob ? cv.toBlob(r, 'image/png') : r(null));
       urls.push(blob ? URL.createObjectURL(blob) : cv.toDataURL?.('image/png') || '');
     }
-  } finally { pg.destroy(); }
+  } catch (e) { urls.forEach(u => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); }); throw e; } // 중간에 실패하면 이미 만든 이미지 주소를 정리해요
+  finally { pg.destroy(); }
   return urls;
 }

@@ -65,7 +65,8 @@ export function suddenEvent(sess, loud) {
 }
 export function finishSession() {
   clearInterval(S.tick); S.tick = null; stopNoise(); closeDlg();
-  const sess = S.run.queue[S.run.i]; if (!sess || sess.brk) return;
+  if (!S.run) return;
+  const sess = S.run.queue[S.run.i]; if (!sess || sess.brk || S.run.done.includes(sess)) return;
   awayBack(sess, true);
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, Date.now() - sess.tx) / 1000) : null;
