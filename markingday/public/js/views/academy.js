@@ -60,7 +60,7 @@ export async function academy() {
     <label>내 이름(학생·강사에게 보여요)<input name="m" maxlength="40" value="${esc(myName())}"></label>
     <button class="btn pri">만들기</button></form></div>
   <div class="card"><h3>초대 코드로 들어가기</h3><p class="muted">원장님이 준 8자리 코드를 넣으면 강사로 들어가요.</p>
-    <form id="acjoin" class="acform row"><input name="c" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
+    <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
   $('#acnew').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
@@ -85,7 +85,7 @@ async function orgPage() {
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `
   <div class="card"><div class="dash-title"><h2>반 <small>${cls.length}개</small></h2></div>
     ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없어요. 첫 반을 만들어 보세요.</p>`}
-    <form id="acnewc" class="acform row"><input name="n" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
+    <form id="acnewc" class="acform row"><input name="n" aria-label="반 이름" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" aria-label="학년" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
   </div>
   <div class="card"><h3>선생님 <small>${mem.length}명</small></h3>
     <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
