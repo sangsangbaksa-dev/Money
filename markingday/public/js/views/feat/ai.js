@@ -45,7 +45,7 @@ export function register(api) {
     if (!j || !Array.isArray(j.questions) || !j.questions.length) return;
     const set = { id: uid(), at: Date.now(), subject, unit, level, questions: j.questions.slice(0, 5), picks: [], graded: false, score: 0 };
     keep(QK, [set, ...qSets()], 20);
-    go('ai-quiz', set.id);
+    if (document.body.dataset.view === 'ai-quiz') go('ai-quiz', set.id); // 기다리는 사이 다른 화면으로 갔으면 끌고 오지 않아요
   }
 
   function quizView(arg) {
@@ -187,7 +187,7 @@ export function register(api) {
         if (!j || !Array.isArray(j.words) || !j.words.length) return;
         const l = { id: uid(), at: Date.now(), topic: cut(text.replace(/\s+/g, ' '), 28), words: j.words.slice(0, 10).map(w => ({ ...w, known: false })) };
         keep(VK, [l, ...vLists()], 30); store.set('ai2.vocabDraft', '');
-        go('ai-vocab', l.id);
+        if (document.body.dataset.view === 'ai-vocab') go('ai-vocab', l.id);
       }
     };
   }
@@ -275,7 +275,7 @@ export function register(api) {
         const j = await askAI('pacecoach', { exams: st.exams, bins: st.bins, pace: st.pace, next }, t);
         if (!j || !j.text) return;
         const h = { id: uid(), at: Date.now(), sub: sel || '', next, n: st.n, text: String(j.text) };
-        keep(PK, [h, ...arr(store.get(PK, []))], 20); go('ai-pacecoach', h.id);
+        keep(PK, [h, ...arr(store.get(PK, []))], 20); if (document.body.dataset.view === 'ai-pacecoach') go('ai-pacecoach', h.id);
       }
     };
   }

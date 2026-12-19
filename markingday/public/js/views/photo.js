@@ -35,9 +35,11 @@ export function bindPhoto() {
   $('#aiphoto').onclick = async e => {
     const f = $('#phimg').files[0];
     if (!f) return toast(`${PHOTO_SUBJECT} 문제 사진을 먼저 골라 주세요`);
-    let image; try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); }
+    const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
+    let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast('사진을 읽지 못했어요'); }
     const mine = $('#phmine').value.trim();
-    const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, e.currentTarget);
+    const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
+    delete btn.dataset.busy;
     if (!j?.text || !$('#phout')) return;
     const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
     last = parsePhoto(j.text);
