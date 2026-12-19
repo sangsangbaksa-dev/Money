@@ -20,7 +20,7 @@ export function register(api) {
 
   // ───────── 공통 도우미 ─────────
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
-  const studyByDay = () => { const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; };
+  const studyByDay = () => { if (api.dayTotals) return api.dayTotals(400); const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; }; // 초 단위, 홈과 같은 기준(포모도로 포함)
   const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
   const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -163,8 +163,8 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>오늘 ${md(t)} (${wd(t)})</h3><span class="muted">목표 기상 ${cfg.wake} · 취침 ${cfg.bed}</span></div>
         <div class="lf-row2">
-          <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake || '아직 안 적었어요'}</b>
-            <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 일어났어요</button>'}<input type="time" id="lfsWake" value="${rec.wake || ''}" aria-label="일어난 시각 직접 입력"></div></div>
+          <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 안 적었어요'}</b>
+            <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 일어났어요</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
           <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택해서 적어요'}</b>
             <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${rec.bed || ''}" aria-label="어젯밤 잠든 시각"></div></div>
         </div>
@@ -178,7 +178,7 @@ export function register(api) {
       </section>
       <section class="card">
         <div class="ch"><h3>최근 14일 기상</h3><span class="lf-legend"><i class="lf-dot ok"></i>지킴 <i class="lf-dot miss"></i>늦음 <i class="lf-dot none"></i>기록 없음</span></div>
-        ${logged.length ? `<ol class="lf-days">${rows.map(r => `<li class="${r.w == null ? 'none' : r.w ? 'ok' : 'miss'}"><span>${wd(r.d)}</span><i aria-hidden="true"></i><small>${cfg.log[r.d]?.wake || '-'}</small><em class="lf-sr">${md(r.d)} ${r.w == null ? '기록 없음' : r.w ? '지킴' : '늦음'}</em></li>`).join('')}</ol>`
+        ${logged.length ? `<ol class="lf-days">${rows.map(r => `<li class="${r.w == null ? 'none' : r.w ? 'ok' : 'miss'}"><span>${wd(r.d)}</span><i aria-hidden="true"></i><small>${esc(cfg.log[r.d]?.wake || '-')}</small><em class="lf-sr">${md(r.d)} ${r.w == null ? '기록 없음' : r.w ? '지킴' : '늦음'}</em></li>`).join('')}</ol>`
         : empty('아침에 "지금 일어났어요"를 누르면 기록이 시작돼요. 같은 시각에 일어나는 날이 늘수록 아침 집중이 편해져요.')}
       </section>
       <section class="card">
@@ -249,14 +249,16 @@ export function register(api) {
       </section>`;
     $$('[data-pat]').forEach(b => b.onclick = () => { store.set('lf.breath', { ...obj('lf.breath'), pat: b.dataset.pat }); breathView(); });
     $('#lfRounds').onchange = e => { store.set('lf.breath', { ...obj('lf.breath'), rounds: +e.target.value }); $('#lfRound').textContent = `${e.target.value}번 반복 · 약 ${mins(+e.target.value)}분`; };
+    let done = false;
     $('#lfGo').onclick = () => {
+      if (done) return; // 호흡을 마친 뒤 3초는 누를 수 없어요
       if (brTimer) { breathView(); return; }
       const rounds = +$('#lfRounds').value;
       const orb = $('#lfOrb'), cue = $('#lfCue'), cnt = $('#lfCount'), rd = $('#lfRound'), gb = $('#lfGo');
       gb.textContent = '멈추기'; $('#lfRounds').disabled = true; $$('[data-pat]').forEach(b => b.disabled = true);
       let r = 0, s = 0, left = 0;
       const finish = () => {
-        brTimer = null;
+        brTimer = null; done = true;
         const o = obj('lf.breath'); const log = isObj(o.log) ? o.log : {}; log[t] = num(log[t]) + 1;
         Object.keys(log).sort().slice(0, -180).forEach(k => delete log[k]);
         store.set('lf.breath', { ...o, log });

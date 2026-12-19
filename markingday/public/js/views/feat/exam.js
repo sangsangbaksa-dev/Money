@@ -64,7 +64,9 @@ export function register(api) {
   const paceRows = d => {
     const out = []; let el = 0, from = 1;
     for (const s of arr(d.segs)) {
-      const to = clamp(Math.round(num(s.to)), from, 200), min = Math.max(0, num(s.min)); el += min;
+      const to = Math.min(200, Math.round(num(s.to))), min = Math.max(0, num(s.min));
+      if (!(to >= from)) continue; // 문항 수가 0 이하인 구간은 건너뛰어요
+      el += min;
       out.push({ from, to, min, el, per: (min * 60) / (to - from + 1) }); from = to + 1;
     }
     return out;
@@ -134,7 +136,7 @@ export function register(api) {
     segBox.addEventListener('input', e => { const t = e.target; if (!t.dataset.si) return; d.segs[+t.dataset.si][t.dataset.sf] = num(t.value); refresh(); });
     segBox.addEventListener('change', e => { const t = e.target; if (t.dataset.sf !== 'to') return; const ri = $$('[data-sf="to"]', segBox).indexOf(t); drawSegs(); $$('[data-sf="min"]', segBox)[ri]?.focus(); });
     segBox.addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b || d.segs.length < 2) return; d.segs.splice(+b.dataset.sdel, 1); drawSegs(); refresh(); });
-    $('#exp-add').onclick = () => { const last = lastOf(d.segs); d.segs.push({ to: Math.min(200, Math.max(num(last?.to) + 5, num(d.q))), min: 10 }); drawSegs(); refresh(); $$('[data-sf="to"]', segBox).pop()?.focus(); };
+    $('#exp-add').onclick = () => { const last = lastOf(d.segs); if (num(last?.to) >= 200) return toast('200번까지만 나눌 수 있어요'); d.segs.push({ to: Math.min(200, Math.max(num(last?.to) + 5, num(d.q))), min: 10 }); drawSegs(); refresh(); $$('[data-sf="to"]', segBox).pop()?.focus(); };
     $('#exp-auto').onclick = () => { d.segs = autoSegs(num(d.q), Math.max(1, num(d.total) - num(d.buf)), num(d.parts) || 4, d.mode); drawSegs(); refresh(); toast('구간을 새로 나눴어요'); };
     $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = d.id; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); }));
     $('#exp-save').onclick = () => {

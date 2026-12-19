@@ -12,10 +12,16 @@ export function reflectPayload(rec) {
 }
 export function saveReflect(rec, q, ask, ans) {
   const id = `${rec.id}:${q}`, st = store.get('notes', {}), cur = String((isObj(st[id]) && st[id].memo) || '');
-  const line = `[복기] ${ask} → ${ans}`.slice(0, 400);
-  const rest = cur.split('\n').filter(l => !(l.startsWith('[복기] ' + ask.slice(0, 20)))).join('\n').trim();
-  const all = (rest ? rest + '\n' : '') + line;
-  setNote(id, { memo: all.length > 400 ? all.slice(-400) : all });
+  const flat = t => String(t).replace(/\s*\n\s*/g, ' ').trim(); // 줄바꿈이 섞이면 다음 저장 때 지워지지 않고 쌓여요
+  const a = flat(ask), line = `[복기] ${a} → ${flat(ans)}`;
+  const keep = cur.split('\n').filter(l => l.trim() && !l.startsWith('[복기] ' + a.slice(0, 20)));
+  // 400자를 넘으면 직접 쓴 메모는 두고, 오래된 복기 줄부터 빼요
+  const size = () => keep.join('\n').length + (keep.length ? 1 : 0) + line.length;
+  while (size() > 400) { const i = keep.findIndex(l => l.startsWith('[복기] ')); if (i < 0) break; keep.splice(i, 1); }
+  const room = 400 - keep.join('\n').length - (keep.length ? 1 : 0);
+  if (room < 12) return false;
+  setNote(id, { memo: [...keep, line.slice(0, room)].join('\n') });
+  return true;
 }
 export function bindReflect(btn, out, rec) {
   if (!btn || !out) return;
@@ -32,7 +38,7 @@ export function bindReflect(btn, out, rec) {
     $$('[data-rsave]', out).forEach(b => b.onclick = () => {
       const box = b.closest('.rfq'), v = $('textarea', box).value.trim();
       if (!v) return toast('생각을 한 줄이라도 적어 주세요');
-      saveReflect(rec, +box.dataset.q, box.dataset.ask, v);
+      if (!saveReflect(rec, +box.dataset.q, box.dataset.ask, v)) return toast('이 문항 메모가 꽉 찼어요. 오답노트에서 메모를 줄여 주세요');
       $('small', box).textContent = '오답노트 메모에 저장했어요';
     });
   };
