@@ -33,6 +33,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowUp') step(-1);
   else return;
   e.preventDefault(); markCur();
+  // OMR 칸에 포커스가 있었으면 포커스도 새 현재 문항 줄로 옮겨요
+  if (/^(Arrow(Up|Down)|Enter|[1-5])$/.test(e.key) && e.target.closest?.('#omr .r')) $(`#omr .r.cur button.b[tabindex="0"]`)?.focus();
+});
+document.addEventListener('focusin', e => {
+  if (document.body.dataset.view !== 'exam' || !S.curSess || !e.target.matches?.('#omr .r button.b')) return;
+  const q = +e.target.dataset.q; if (!Number.isInteger(q) || q === S.cur || (S.curSess.spec.short || []).includes(q)) return;
+  S.cur = q; markCur(); // Tab으로 옮긴 줄이 숫자 키를 받는 현재 문항이 돼요
 });
 export function markCur() {
   $$('.r.cur,.sr.cur').forEach(r => r.classList.remove('cur'));
