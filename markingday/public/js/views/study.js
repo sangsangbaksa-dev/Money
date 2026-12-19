@@ -101,7 +101,7 @@ export function study() {
     d.innerHTML = `<form class="dlgbox form"><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="720" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
     document.body.append(d);
     $('[data-x]', d).onclick = () => d.remove();
-    $('form', d).onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); addStudy(fd.get('s'), (+fd.get('m') || 0) * 60); d.remove(); study(); };
+    $('form', d).onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); addStudy(fd.get('s'), (+fd.get('m') || 0) * 60, true); d.remove(); study(); };
   };
   $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 지울까요?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
   const upd = () => {
@@ -114,7 +114,7 @@ export function study() {
   S.sTick = setInterval(upd, 500); upd();
 }
 export function noiseOn() { const lv = { ...(store.get('noiseLv', null) || NOISE_PRESETS.quiet) }; delete lv.name; nzStart(lv); }
-export function addStudy(subject, sec) { if (sec < 30) return; const l = studyLog(); l.push({ id: Date.now() + Math.random().toString(36).slice(2, 5), date: today(), subject, sec: Math.round(sec) }); store.set('study', l.slice(-2000));
+export function addStudy(subject, sec, manual = false) { if (sec < 30) return; const l = studyLog(); l.push({ id: Date.now() + Math.random().toString(36).slice(2, 5), date: today(), subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) }); store.set('study', l.slice(-2000));
   // 챌린지 자동 체크 + 스터디방에 내 시간 올리기 (방에 없으면 아무것도 안 해요)
   const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine(); }
 export function saveStudy(done) {

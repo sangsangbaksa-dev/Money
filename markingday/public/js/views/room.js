@@ -18,7 +18,7 @@ let cur = store.get('roomCur', '') || '', mode = 'today', rooms = null, busy = f
 // 앱 어디서든 부르는 내 시간 올리기 (방에 들어가 있을 때만)
 export function pushMine(force = false) {
   if (!R.ready() || !store.get('roomOn', false)) return Promise.resolve(false);
-  return R.pushDays(dayTotals(8), force).catch(() => false);
+  return R.pushDays(dayTotals(8, { ranked: true }), force).catch(() => false);
 }
 
 function gateCard() {

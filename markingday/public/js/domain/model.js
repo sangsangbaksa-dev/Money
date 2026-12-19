@@ -32,10 +32,11 @@ export function week() {
 }
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
 // 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
-export function dayTotals(n = 8) {
+// ranked: 순위용이면 '직접 추가'(manual) 기록은 빼요. 챌린지는 넣어요. 표시가 없는 옛 기록은 그대로 셉니다.
+export function dayTotals(n = 8, { ranked = false } = {}) {
   const t = today(), from = addDays(t, -(n - 1)), m = {};
   const pomo = store.get('st.pomo', []);
-  const add = x => { if (isObj(x) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
+  const add = x => { if (isObj(x) && !(ranked && x.manual) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
   studyLog().forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
   m[t] = Math.round((m[t] || 0) + runningSec());
   for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
