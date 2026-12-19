@@ -132,9 +132,13 @@ function bindSent() {
 function bindSigned() {
   const lo = $('#logout');
   if (lo) lo.onclick = async () => {
-    const ok = await runSync();
-    const msg = ok ? '로그아웃할까요? 기록은 계정에 저장돼 있고, 이 기기에서는 지워져요.' : '아직 계정에 올리지 못한 기록이 있을 수 있어요(인터넷 연결 확인). 그래도 로그아웃하면 이 기기의 기록이 지워져요.';
-    if (await ask(msg, '로그아웃')) { mode = 'in'; await acct.signOut(); }
+    if (lo.disabled) return;
+    lo.disabled = true; // 두 번 눌러 확인 창이 겹치지 않게
+    try {
+      const ok = await runSync();
+      const msg = ok ? '로그아웃할까요? 기록은 계정에 저장돼 있고, 이 기기에서는 지워져요.' : '아직 계정에 올리지 못한 기록이 있을 수 있어요(인터넷 연결 확인). 그래도 로그아웃하면 이 기기의 기록이 지워져요.';
+      if (await ask(msg, '로그아웃')) { mode = 'in'; await acct.signOut(); }
+    } finally { lo.disabled = false; }
   };
   const sn = $('#syncnow');
   if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄어요' : '지금은 맞추지 못했어요. 인터넷 연결을 확인해 주세요'); account(); };
