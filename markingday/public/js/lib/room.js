@@ -11,6 +11,7 @@ export const cleanCode = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g
 export function why(e) {
   const m = String(e?.message || e || '');
   if (/invalid code/.test(m)) return '코드가 맞지 않아요. 방장에게 다시 받아 주세요';
+  if (/too many tries/.test(m)) return '코드를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요';
   if (/room full/.test(m)) return '이 방은 20명이 다 찼어요';
   if (/too many rooms/.test(m)) return '방은 5개까지 들어갈 수 있어요';
   if (/bad nick/.test(m)) return '닉네임은 1~12자로 정해 주세요';
@@ -25,9 +26,12 @@ export async function myRooms() {
   return (rows || []).filter(r => r.room).map(r => ({ ...r.room, nick: r.nick, mine: r.room.owner === me }));
 }
 export const createRoom = async (name, nick) => run((await db()).rpc('sr_create', { p_name: String(name ?? '').trim().slice(0, 30) || '우리 스터디방', p_nick: cleanNick(nick) }));
-export const joinRoom = async (code, nick) => run((await db()).rpc('sr_join', { p_code: cleanCode(code), p_nick: cleanNick(nick) }));
+// 틀린 코드면 서버가 null을 줘요(시도 횟수를 세려고 예외 대신)
+export const joinRoom = async (code, nick) => { const id = await run((await db()).rpc('sr_join', { p_code: cleanCode(code), p_nick: cleanNick(nick) })); if (!id) throw new Error('invalid code'); return id; };
 export const newCode = async room => run((await db()).rpc('sr_new_code', { p_room: room }));
-export const leave = async (room, uid = currentUser()?.id) => run((await T('sr_members')).delete().eq('room_id', room).eq('user_id', uid));
+export const leave = async room => run((await T('sr_members')).delete().eq('room_id', room).eq('user_id', currentUser()?.id));
+// 방장이 내보내기: 순위표의 mid로 (user_id는 안 받아요)
+export const kick = async (room, mid) => run((await db()).rpc('sr_kick', { p_room: room, p_mid: String(mid) }));
 export const setNick = async (room, nick) => run((await T('sr_members')).update({ nick: cleanNick(nick) }).eq('room_id', room).eq('user_id', currentUser()?.id));
 export const setBadges = async n => {
   const me = currentUser()?.id; if (!me) return;
@@ -48,11 +52,8 @@ export async function pushDays(totals, force = false) {
   return true;
 }
 
-// 순위표: 방 사람 + from 이후 날짜별 시간 → [{ user_id, nick, badges, today, week }]
+// 순위표: 서버 함수 sr_board가 더해서 줘요 → [{ mid, nick, badges, today, week, me }] (user_id 없음)
 export async function board(room, from, day) {
-  const mem = await run((await T('sr_members')).select('user_id, nick, badges, joined_at').eq('room_id', room).order('joined_at'));
-  const ids = (mem || []).map(m => m.user_id);
-  const rows = ids.length ? await run((await T('sr_daily')).select('user_id, day, sec').in('user_id', ids).gte('day', from).lte('day', day)) : [];
-  const by = {}; (rows || []).forEach(r => { const o = (by[r.user_id] ||= { today: 0, week: 0 }); o.week += +r.sec || 0; if (r.day === day) o.today += +r.sec || 0; });
-  return (mem || []).map(m => ({ ...m, ...(by[m.user_id] || { today: 0, week: 0 }) }));
+  const rows = await run((await db()).rpc('sr_board', { p_room: room, p_from: from, p_day: day }));
+  return (rows || []).map(r => ({ mid: String(r.mid), nick: String(r.nick ?? ''), badges: r.badges | 0, today: +r.today || 0, week: +r.week || 0, me: !!r.is_me }));
 }
