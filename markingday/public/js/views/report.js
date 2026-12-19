@@ -6,7 +6,7 @@ import { canTrial, isPlus, paywall } from '../services/ai.js';
 
 // ── 종합 성적 리포트 (A4 한 장) ──
 export function report() {
-  const R = recs(), on = isPlus();
+  const R = recs().sort((a, b) => a.date.localeCompare(b.date)), on = isPlus();
   if (!R.length) { app.innerHTML = pageTitle('종합 성적 리포트') + `<div class="card empty"><p>시험을 한 번 치르고 채점하면 리포트를 만들어 드려요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`; return; }
   const subs = [...new Set(R.map(r => r.subject))], tg = goalsData().targets, W = wrongItems();
   const pct = r => Math.round((r.score / (r.max || 100)) * 100);

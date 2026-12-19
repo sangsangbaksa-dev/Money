@@ -44,11 +44,12 @@ export function notes(options) {
     const id = card.dataset.id, it = all.find(w => w.id === id);
     card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
     const photo = $('input[type=file]', card);
+    const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };
     photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진을 골랐어요' : ''; };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
-        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (!v || it.status === 'done' || card.dataset.busy) return;
+        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (it.status === 'done' || card.dataset.busy) return; if (!v) return toast('답을 먼저 적어 주세요');
         card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
         const ok = sameAns(v, it.k);
         const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
