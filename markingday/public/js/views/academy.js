@@ -136,10 +136,13 @@ async function classPage() {
   if (ta) {
     ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l); $('#acprev').textContent = l.length ? `${l.length}명을 넣어요` + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
     $('#acadd').onclick = async e => {
+      const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
+      try {
       const list = parseRoster(ta.value); if (!list.length) return toast('넣을 학생이 없어요');
       if (st.length + list.length > 300) return toast('한 반에는 300명까지 넣을 수 있어요');
       if (!await confirmDups(st, list)) return;
-      busy(e.target, true); try { const r = await A.addStudents(o.id, c.id, list); toast(r.cut ? `${r.added}명을 넣었어요. ${r.cut}명은 한 번에 300명까지라 빠졌어요. 나눠서 다시 넣어 주세요` : r.added ? `${r.added}명을 넣었어요` : '이름이 있는 학생이 없어요'); classPage(); } catch (er) { fail(er); busy(e.target, false); }
+      const r = await A.addStudents(o.id, c.id, list); toast(r.cut ? `${r.added}명을 넣었어요. ${r.cut}명은 한 번에 300명까지라 빠졌어요. 나눠서 다시 넣어 주세요` : r.added ? `${r.added}명을 넣었어요` : '이름이 있는 학생이 없어요'); classPage();
+      } catch (er) { fail(er); } finally { btn.disabled = false; }
     };
   }
   $('#acnewx')?.addEventListener('click', () => examEdit({ org: o, cls: c, back: classPage }));

@@ -3,6 +3,8 @@ import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
+// 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
+const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 바뀌었어요. 새로 고침 해 주세요'); return r; };
 const T = async t => (await db()).from(t);
 // 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자
 const clip = (v, n = 50) => String(v ?? '').trim().slice(0, n);
@@ -16,7 +18,7 @@ export const myOrgs = async () => {
 export const createOrg = async (name, myName) => run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) }));
 export const joinOrg = async (code, myName) => run((await db()).rpc('ac_join', { p_code: clip(code, 20).toUpperCase(), p_my_name: clip(myName, 40) }));
 export const members = async org => run((await T('ac_members')).select('user_id, role, name').eq('org_id', org).order('created_at'));
-export const removeMember = async (org, uid) => run((await T('ac_members')).delete().eq('org_id', org).eq('user_id', uid));
+export const removeMember = async (org, uid) => changed((await T('ac_members')).delete().eq('org_id', org).eq('user_id', uid).select('user_id'));
 // 강사 초대 코드: 헷갈리는 글자(0,O,1,I) 없이 8자, 7일 동안 한 번
 export async function makeInvite(org) {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(8));
@@ -28,7 +30,7 @@ export const invites = async org => run((await T('ac_invites')).select('code, ex
 
 export const classes = async org => run((await T('ac_classes')).select('id, name, grade, teacher_id').eq('org_id', org).order('created_at'));
 export const addClass = async (org, name, grade) => run((await T('ac_classes')).insert({ org_id: org, name: clip(name), grade: clip(grade, 20), teacher_id: me() }).select().single());
-export const setTeacher = async (id, uid) => run((await T('ac_classes')).update({ teacher_id: uid }).eq('id', id));
+export const setTeacher = async (id, uid) => changed((await T('ac_classes')).update({ teacher_id: uid }).eq('id', id).select('id'));
 export const delClass = async id => run((await T('ac_classes')).delete().eq('id', id));
 
 export const roster = async cls => run((await T('ac_roster')).select('id, name, grade, parent_contact, user_id').eq('class_id', cls).order('name'));
@@ -47,9 +49,9 @@ export const editStudent = async (id, o) => {
   if ('name' in u) u.name = clip(u.name);
   if ('grade' in u) u.grade = clip(u.grade, 20);
   if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, 100);
-  return run((await T('ac_roster')).update(u).eq('id', id));
+  return changed((await T('ac_roster')).update(u).eq('id', id).select('id'));
 };
-export const delStudent = async id => run((await T('ac_roster')).delete().eq('id', id));
+export const delStudent = async id => changed((await T('ac_roster')).delete().eq('id', id).select('id'));
 
 export const exams = async cls => run((await T('ac_exams')).select('*').eq('class_id', cls).order('exam_date', { ascending: false }));
 export const exam = async id => run((await T('ac_exams')).select('*').eq('id', id).single());
