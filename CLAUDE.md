@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 저장소 성격
 
-합법적 수익 프로젝트 모음(주식·투자 제외, 이슈 #1). 하위 폴더는 서로 독립이고 공용 빌드·패키지 매니저가 없다. 코드가 있는 곳은 `markingday/`, `school-notice/`, `bake-coach/`이고 나머지는 대부분 마크다운 초안과 산출물이다.
+합법적 수익 프로젝트 모음(주식·투자 제외, 이슈 #1).
+
+**새 작업은 입시(수능·내신·학원 시험) 관련만 한다.** `school-notice/`, `bake-coach/`처럼 입시와 관련 없는 폴더는 보류: 고치거나 기능을 더하지 않고, 이슈도 만들지 않는다. 하위 폴더는 서로 독립이고 공용 빌드·패키지 매니저가 없다. 코드가 있는 곳은 `markingday/`, `school-notice/`, `bake-coach/`이고 나머지는 대부분 마크다운 초안과 산출물이다.
 
 | 폴더 | 내용 | 형태 |
 |---|---|---|
@@ -14,8 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `agency/` | 분야 2: 소상공인 마케팅 운영대행 판매글·포트폴리오 | md |
 | `products/` | 분야 3: 템플릿(xlsx·Notion)·전자책과 판매글 | md, xlsx, csv |
 | `youtube/` | 한국어 "왜 그런가" 롱폼 해설 채널 | md, `make_visuals.py`, srt, mp3 |
-| `school-notice/` | 가정통신문 코치 MVP: 사진 → 번역·할 일 목록 (출시 전, 배포 안 함) | 바닐라 HTML/JS + `api/notice.js`, 빌드 없음. 테스트 `node --test school-notice/test/*.test.mjs` |
-| `bake-coach/` | 제빵 실기 코치 MVP: 완제품 사진 → 감점될 수 있는 부분 (출시 전, 배포 안 함) | 바닐라 HTML/JS + `api/judge.js`, 빌드 없음. 테스트 `node --test bake-coach/test/*.test.mjs` |
+| `school-notice/` | 가정통신문 코치 MVP: 사진 → 번역·할 일 목록 (**보류**, 배포 안 함) | 바닐라 HTML/JS + `api/notice.js`, 빌드 없음. 테스트 `node --test school-notice/test/*.test.mjs` |
+| `bake-coach/` | 제빵 실기 코치 MVP: 완제품 사진 → 감점될 수 있는 부분 (**보류**, 배포 안 함) | 바닐라 HTML/JS + `api/judge.js`, 빌드 없음. 테스트 `node --test bake-coach/test/*.test.mjs` |
 
 ## markingday 작업
 
