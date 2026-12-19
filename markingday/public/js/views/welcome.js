@@ -44,12 +44,11 @@ export function welcome() {
         '진도·복습, 백지 복습 등 공부 도구',
         `마킹쌤 하루 <b>${AI_LIMIT}번</b>`,
         '종합 성적 리포트는 미리보기까지',
-      ])}<p class="lp-fine">홈·결과 화면 아래에 광고가 1개 나와요.</p></div>
+      ])}</div>
       <div class="card on"><h3>플러스</h3><p class="lp-p">출시 예정</p>${list([
         '무료 기능 전부',
         `마킹쌤 하루 <b>${PLUS_AI}번</b>`,
         '종합 성적 리포트 PDF 인쇄 · 저장',
-        '광고 없음',
       ])}<p class="lp-fine">7일 무료 체험으로 먼저 써 볼 수 있어요. 체험이 끝나도 기록은 그대로 남아요.</p><button class="btn pri" data-go="plus">플러스 자세히</button></div>
     </div>
   </section>
