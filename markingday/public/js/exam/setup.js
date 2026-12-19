@@ -73,6 +73,11 @@ export function setup() {
     e.preventDefault(); saveCp();
     if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽지 못했어요 · 예: 15번 30분, 30번 60분');
     const d = Object.fromEntries(new FormData(f));
+    if (mode === 'naesin') {
+      const fill = (k, def, lo, hi) => { const n = Math.round(+d[k]); if (d[k] !== '' && n >= lo && n <= hi) { d[k] = n; return false; } d[k] = def; return true; };
+      const a = fill('nq', 25, 5, 40), b = fill('nmin', 50, 10, 150);
+      if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 넣었어요`);
+    }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c);
   };

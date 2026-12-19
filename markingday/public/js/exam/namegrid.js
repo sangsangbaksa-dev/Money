@@ -30,7 +30,11 @@ export function initName(el) {
   const pick = [...Array(COLS)].map(() => [-1, -1, -1]);
   const paint = () => grid.querySelectorAll('i').forEach(i => { const on = pick[+i.dataset.c][+i.dataset.p] === +i.dataset.k; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
   const fromText = () => { [...Array(COLS)].forEach((_, c) => { const ch = [...nm.value][c]; pick[c] = ch ? fromChar(ch) : [-1, -1, -1]; }); paint(); };
-  const toText = () => { nm.value = pick.map(toSyl).join(''); save(); };
+  // 빈 칸 뒤의 글자는 넣지 않아요 (앞으로 당겨져 화면과 어긋나는 걸 막아요)
+  const toText = () => {
+    const syl = pick.map(toSyl), gap = syl.indexOf('');
+    nm.value = (gap < 0 ? syl : syl.slice(0, gap)).join(''); save();
+  };
   nm.oninput = () => { fromText(); save(); };
   grid.onclick = e => {
     const i = e.target.closest('i[data-k]'); if (!i) return;
