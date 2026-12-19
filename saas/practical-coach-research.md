@@ -68,7 +68,7 @@
 | 크기가 서로 비슷한지 | 위생·정리 상태 |
 | 터짐이나 찌그러짐 | 시간 안에 끝냈는지 |
 
-다음에 할 일(승인 필요 없음): 제빵 품목 3개를 골라 요구사항을 요약하고, 사진 판정 프롬프트 초안을 만들기. 실제 사진은 가상 샘플이나 직접 구운 사진만 써요.
+다음에 할 일: 품목 후보와 사진 판정 프롬프트 초안은 `practical-coach-prompt.md`에 있어요.
 
 ## 출처
 - [2026 국가기술자격 통계연보 PDF (큐넷)](https://www.q-net.or.kr/qnet/images/banner/2026%20qualification%20statistical%20yearbook%28pdf%29.pdf)
