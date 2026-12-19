@@ -24,12 +24,6 @@ export function wrongItems() {
 }
 export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
 export function runningSec() { const r = store.get('studyRun', null); if (!isObj(r)) return 0; const acc = num(r.acc), st = +r.start; return r.paused || !Number.isFinite(st) ? acc : acc + Math.max(0, (Date.now() - st) / 1000); }
-export function studyToday() { const t = today(); return studyLog().filter(x => x.date === t).reduce((a, x) => a + x.sec, 0) + runningSec(); }
-export function week() {
-  const log = studyLog(), out = [];
-  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); out.push({ k, d, sec: log.filter(x => x.date === k).reduce((a, x) => a + x.sec, 0) + (i === 0 ? runningSec() : 0) }); }
-  return out;
-}
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
 // 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
 // ranked: 순위용이면 '직접 추가'(manual) 기록은 빼요. 챌린지는 넣어요. 표시가 없는 옛 기록은 그대로 셉니다.
@@ -41,6 +35,14 @@ export function dayTotals(n = 8, { ranked = false } = {}) {
   m[t] = Math.round((m[t] || 0) + runningSec());
   for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
   return m;
+}
+// 오늘 순공(초): dayTotals와 같은 기준이라 홈·공부 탭·챌린지·순위 숫자가 맞아요. 직접 추가도 넣어요.
+export function studyToday() { return dayTotals(1)[today()] || 0; }
+// 최근 7일(오래된 날부터) 날짜별 순공
+export function week() {
+  const m = dayTotals(7), out = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); out.push({ k, d, sec: m[k] || 0 }); }
+  return out;
 }
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
 export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };

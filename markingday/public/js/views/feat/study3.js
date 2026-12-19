@@ -24,7 +24,7 @@ export function register(api) {
   const allLog = () => studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
-  const runningExtra = () => Math.max(0, studyToday() - studyLog().filter(x => x.date === today()).reduce((a, x) => a + x.sec, 0));
+  const runningExtra = () => Math.max(0, studyToday() - allLog().filter(x => x.date === today()).reduce((a, x) => a + x.sec, 0));
   const STREAK_MIN = 600; // 10분 이상 공부한 날을 공부한 날로 쳐요
 
   api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 골라요' });

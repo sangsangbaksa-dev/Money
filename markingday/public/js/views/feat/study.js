@@ -24,7 +24,7 @@ export function register(api) {
   const allLog = () => studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
-  const todaySec = () => studyToday() + pomoLog().filter(x => x.date === today()).reduce((a, x) => a + x.sec, 0);
+  const todaySec = () => studyToday(); // 뽀모도로 포함
   // 주는 월요일부터 시작해요
   const weekStart = (s = today()) => addDays(s, -((dObj(s).getDay() + 6) % 7));
 
