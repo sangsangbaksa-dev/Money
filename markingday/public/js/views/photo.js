@@ -80,7 +80,10 @@ export function bindPhotoNotes(rerender) {
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
-        const raw = b.dataset.try ?? $('input[name=ans]', card).value.trim(), v = normPhotoAns(raw) || raw; if (!v) return;
+        if (card.dataset.busy || card.classList.contains('solved')) return;
+        const raw = b.dataset.try ?? $('input[name=ans]', card).value.trim(), v = normPhotoAns(raw) || raw;
+        if (!v) { const r0 = $('.res', card); r0.className = 'res no'; r0.textContent = '답을 넣어 주세요.'; return; }
+        card.dataset.busy = '1'; setTimeout(() => { delete card.dataset.busy; }, 800);
         const ok = sameAns(v, it.k), gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
         setPhotoNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
