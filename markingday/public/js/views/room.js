@@ -38,6 +38,7 @@ export async function room() {
   if (!rooms.some(r => r.id === cur)) cur = rooms[0]?.id || '';
   store.set('roomCur', cur);
   if (rooms.length) { const m = checkChallenge(); if (m) toast(m); await pushMine(true); R.setBadges(badges().length).catch(() => {}); }
+  if (document.body.dataset.view !== 'room') return;
   draw();
 }
 
@@ -68,7 +69,8 @@ function draw(list = null) {
 async function act(fn, ok) {
   if (busy) return; busy = true;
   try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); busy = false; return; }
-  busy = false; room();
+  busy = false;
+  if (document.body.dataset.view === 'room') room();
 }
 
 function boardCard(r, list) {
@@ -79,7 +81,7 @@ function boardCard(r, list) {
     <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week">이번 주</button></div>
     ${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.me ? 'me' : ''}">
       <span><b class="sr-no">${i + 1}</b>${esc(x.nick)}${x.badges ? ` <small title="완주 배지">🏅${x.badges | 0}</small>` : ''}</span>
-      <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key])}</b>
+      <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key] || 0)}</b>
       ${r.mine && !x.me ? `<button class="x" data-kick="${esc(x.mid)}" aria-label="내보내기">×</button>` : ''}</li>`).join('')}</ol>`}
     <div class="sr-code"><span>초대 코드 <b>${esc(r.code)}</b></span><button class="btn" id="sr-copy">코드 복사</button>${r.mine ? '<button class="link" id="sr-recode">코드 바꾸기</button>' : ''}</div>
     <div class="row"><button class="link" id="sr-nick">내 닉네임 바꾸기 (${esc(r.nick)})</button><button class="link danger" id="sr-leave">방 나가기</button></div></section>`;
@@ -87,7 +89,7 @@ function boardCard(r, list) {
 
 async function bindBoard(r, list) {
   $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(list); });
-  $('#sr-ref').onclick = async () => { await pushMine(true); draw(); };
+  $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') draw(); };
   $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드를 복사했어요'); } catch { toast(`코드: ${r.code}`); } };
   $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꿀까요? 예전 코드로는 더 못 들어와요. 이미 들어온 사람은 그대로예요.', '바꾸기')) act(() => R.newCode(r.id), '코드를 바꿨어요'); });
   $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나갈까요? 내 공부 기록은 그대로 남아요.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔어요'); };
