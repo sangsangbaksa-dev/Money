@@ -51,6 +51,13 @@ function ac() {
   return ctx;
 }
 
+// 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
+if (typeof document !== 'undefined') {
+  const wake = () => { if (ctx && ctx.state === 'suspended') { try { ctx.resume?.()?.catch?.(() => {}); } catch {} } };
+  document.addEventListener('pointerdown', wake, true);
+  document.addEventListener('keydown', wake, true);
+}
+
 
 // 녹음 파일 불러오기 (처음 한 번만). 못 받은 게 있으면 다음에 다시 시도. 절대 reject하지 않아요.
 function decode(a) {

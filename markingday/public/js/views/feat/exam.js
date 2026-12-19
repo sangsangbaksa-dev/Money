@@ -146,7 +146,8 @@ export function register(api) {
       d.name = String(d.name || '').trim().slice(0, 40) || (d.subj || '시험') + ' 시간 배분';
       const copy = JSON.parse(JSON.stringify(d));
       const i = all.findIndex(p => p.id === d.id); if (i >= 0) all[i] = copy; else all.unshift(copy);
-      store.set(PACE_KEY, { plans: all.slice(0, 30) }); toast('계획을 저장했어요'); paceView();
+      store.set(PACE_KEY, { plans: all.slice(0, 30) });
+      toast(all.length > 30 ? '계획은 30개까지 둘 수 있어서 가장 오래된 계획을 뺐어요' : '계획을 저장했어요'); paceView();
     };
     $('#exp-new') && ($('#exp-new').onclick = () => { paceDraft = newPlan(); paceView(); });
     $('#exp-print').onclick = () => {
@@ -199,7 +200,7 @@ export function register(api) {
     }
     return { unit: u, z: zu ? zw / zu : null, raw: ru ? rw / ru : null, grade: gu ? gw / gu : null };
   };
-  const fmtZ = z => (z == null ? '-' : (z >= 0 ? '+' : '−') + Math.abs(r2(z)).toFixed(2));
+  const fmtZ = z => { if (z == null) return '-'; const v = r2(z); return v === 0 ? '0.00' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(2); };
   function gradeView() {
     const g = gradeState(); const sem = g.sems.find(s => s.id === g.cur); const cuts = g.cuts;
     const save = () => store.set(GRADE_KEY, g);
@@ -251,7 +252,7 @@ export function register(api) {
     box.addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const i = +b.dataset.rdel, r = sem.rows[i]; const del = () => { sem.rows.splice(i, 1); save(); gradeView(); }; if (r.subj || has(r.raw)) ask(`${r.subj || '이 과목'} 줄을 지울까요?`, '지우기').then(ok => ok && del()); else del(); });
     $('#exg-addrow').onclick = () => { sem.rows.push(blankRow()); save(); gradeView(); $$('[data-f="subj"]').pop()?.focus(); };
     $$('[data-sem]').forEach(b => (b.onclick = () => { g.cur = b.dataset.sem; save(); gradeView(); }));
-    $('#exg-addsem').onclick = () => { const n = g.sems.length; const s = { id: uid(), name: `${Math.min(3, Math.floor(n / 2) + 1)}학년 ${(n % 2) + 1}학기`, rows: [] }; g.sems.push(s); g.cur = s.id; save(); gradeView(); };
+    $('#exg-addsem').onclick = () => { const n = g.sems.length; const base = `${Math.min(3, Math.floor(n / 2) + 1)}학년 ${(n % 2) + 1}학기`; const taken = new Set(g.sems.map(x => x.name)); let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; const s = { id: uid(), name, rows: [] }; g.sems.push(s); g.cur = s.id; save(); gradeView(); };
     $('#exg-ren').onclick = () => {
       const h = $('#exg-semhead'); h.innerHTML = `<label class="ex-grow1"><span class="ex-sr">학기 이름</span><input id="exg-renin" maxlength="20" value="${esc(sem.name)}"></label><button type="button" class="btn pri" id="exg-renok">확인</button>`;
       const inp = $('#exg-renin'); inp.focus(); inp.select();
