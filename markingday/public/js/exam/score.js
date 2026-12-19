@@ -198,7 +198,7 @@ export function resultView(rec) {
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
     if (r === 'saved') toast('결과 카드를 저장했어요'); else if (r === 'shared') toast('결과 카드를 보냈어요'); else if (r === 'fail') toast('카드를 만들지 못했어요'); };
-  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
+  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; const st = $('#rmemost'); if (st) st.textContent = v ? '저장됨' : '메모를 지웠어요'; };
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
@@ -207,6 +207,6 @@ export function resultView(rec) {
   $('#aireview').onclick = async e => {
     const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
     const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => `${w.q}번(내 답 ${w.a}, 정답 ${w.k})`), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
-    if (j?.text) { const o = $('#revout'); o.hidden = false; o.innerHTML = rich(j.text); }
+    const o = $('#revout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }

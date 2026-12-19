@@ -59,14 +59,16 @@ export function omrscan() {
   <div id="printsheet"></div>`;
   if (scanDraft) drawReview();
   $('#scango').onclick = async e => {
+    const btn = e.currentTarget;
     const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
     if (!$('#scanq').files.length) return toast('시험지 파일을 골라 주세요');
     let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
-    const j = await askAI('omrscan', { files: parts, keyText, keyFiles: $('#scank').files.length > 0 }, e.currentTarget);
-    parts = null; $('#scanq').value = ''; $('#scank').value = '';
-    if (!j || !Array.isArray(j.questions)) return;
-    scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
-    drawReview();
+    const j = await askAI('omrscan', { files: parts, keyText, keyFiles: $('#scank').files.length > 0 }, btn);
+    parts = null;
+    if (j && Array.isArray(j.questions)) scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
+    if (!btn.isConnected) return;
+    $('#scanq').value = ''; $('#scank').value = '';
+    if (scanDraft && j && Array.isArray(j.questions)) drawReview();
   };
   $('#scanman').onclick = () => {
     const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];

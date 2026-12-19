@@ -41,7 +41,7 @@ export function bindCoach(rec) {
     rec.coach = j.text.slice(0, 2000);
     const R = store.get('records', []); const r = Array.isArray(R) && R.find(x => isObj(x) && String(x.id) === String(rec.id));
     if (r) { r.coach = rec.coach; store.set('records', R); }
-    b.remove(); const o = $('#coachout'); o.hidden = false; o.innerHTML = rich(rec.coach);
+    b.remove(); const o = $('#coachout'); if (!o) return; o.hidden = false; o.innerHTML = rich(rec.coach);
     // 무료 맛보기를 막 쓴 순간에만 한 줄 안내 (다음 무료 날짜 + 플러스로 가는 길)
     if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤예요. 플러스는 시험마다 바로 받을 수 있어요.</p><button class="btn sm" data-go="plus" data-plusk="coach">플러스 보기</button>`);
   };
