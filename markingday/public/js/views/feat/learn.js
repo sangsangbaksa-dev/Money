@@ -99,9 +99,9 @@ export function register(api) {
     act('data-tog', (u, el) => (el.checked ? finish(u) : undo(u)));
     $$('[data-open]').forEach(el => el.onclick = () => { openBook = openBook === el.dataset.open ? null : el.dataset.open; view(); });
     $$('[data-del]').forEach(el => el.onclick = async () => {
-      const d2 = load(), b = d2.books.find(x => x.id === el.dataset.del); if (!b) return;
+      const b = load().books.find(x => x.id === el.dataset.del); if (!b) return;
       if (!(await ask(`'${b.name}' 교재와 단원 기록을 지울까요?`, '지우기'))) return;
-      d2.books = d2.books.filter(x => x !== b); save(d2); openBook = null; view();
+      const d2 = load(); d2.books = d2.books.filter(x => x.id !== b.id); save(d2); openBook = null; if (el.isConnected) view();
     });
     $$('[data-addu]').forEach(el => el.onclick = () => {
       const d2 = load(), b = d2.books.find(x => x.id === el.dataset.addu); if (!b) return;
