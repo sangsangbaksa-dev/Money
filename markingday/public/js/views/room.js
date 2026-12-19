@@ -67,7 +67,7 @@ function draw(list = null) {
 
 async function act(fn, ok) {
   if (busy) return; busy = true;
-  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); }
+  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); busy = false; return; }
   busy = false; room();
 }
 

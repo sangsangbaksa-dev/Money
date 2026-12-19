@@ -65,6 +65,10 @@ export function plus() {
   </section>`;
   $('#trial')?.addEventListener('click', () => { store.set('plusTrial', Date.now() + 7 * 864e5); store.set('plusTrialUsed', true); toast('7일 무료 체험을 시작했어요'); plus(); });
   $('#login')?.addEventListener('click', () => go('account'));
-  $('#paid')?.addEventListener('click', async () => { toast(await acct.refreshProfile() ? '플러스가 켜졌어요' : '아직 결제 확인 전이에요. 잠시 뒤 다시 눌러 주세요'); plus(); });
+  $('#paid')?.addEventListener('click', async () => {
+    let on;
+    try { on = await acct.refreshProfile(); } catch { return toast('결제 상태를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); }
+    toast(on ? '플러스가 켜졌어요' : '아직 결제 확인 전이에요. 잠시 뒤 다시 눌러 주세요'); plus();
+  });
   $('#pwait')?.addEventListener('click', () => { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); plus(); });
 }

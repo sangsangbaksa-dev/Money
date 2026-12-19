@@ -80,8 +80,9 @@
 .focusres .pill{margin-left:4px;font-size:12px}
 
 /* 시험장 소리: 집중 타이머 */
-.focusc{display:grid;justify-items:center;gap:14px;text-align:center;margin-bottom:14px}
+.focusc{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px;text-align:center;margin-bottom:14px}
 .focusc .seg{width:100%;max-width:360px;margin:0}
+@media (max-width:340px){.focusc .seg button{padding:10px 2px;font-size:13px;white-space:nowrap}}
 .focusc .switch{justify-content:center}
 .focusc .big{width:100%;max-width:360px}
 .focusc .muted{margin:0}
