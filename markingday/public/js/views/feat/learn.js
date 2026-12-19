@@ -116,7 +116,7 @@ export function register(api) {
       if (!name) return;
       if (!units.length) { toast('단원 목록이나 단원 수를 적어 주세요'); return; }
       const d2 = load(), b = { id: newId(), subj: SUBS.includes(f.get('subj')) ? f.get('subj') : '기타', name: name.slice(0, 40), units };
-      d2.books.push(b); save(d2); openBook = b.id; toast(`${units.length}개 단원을 더했어요`); view();
+      d2.books.push(b); save(d2); openBook = b.id; toast(String(f.get('units') || '').split(/\n+/).filter(t => t.trim()).length > 120 ? `단원은 120개까지라 앞 ${units.length}개만 더했어요` : `${units.length}개 단원을 더했어요`); view();
     };
   }
 

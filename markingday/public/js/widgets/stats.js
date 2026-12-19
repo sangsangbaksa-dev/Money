@@ -5,8 +5,8 @@ import { TAMGU } from '../domain/data.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
 const store = {
-  get: (k, d) => { try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
-  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); } catch { mem[k] = v; } },
+  get: (k, d) => { if (k in mem) return mem[k] ?? d; try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
+  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; } },
 };
 const pad = n => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
