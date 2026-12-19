@@ -126,7 +126,7 @@ function plusBar() {
   if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났어요', '출시 알림을 신청해 두었어요', '플러스 보기', ' end')
     : bar('체험이 끝났어요', '기록은 그대로예요. 정식 출시 때 알려 드릴까요?', '출시 알림 받기', ' end', true);
   const hit = capHits().total;
-  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔어요 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF · 광고 없음`;
+  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔어요 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
   return bar('마킹데이 플러스', sub, canTrial() ? '7일 무료' : '자세히');
 }
 export function exams() {
