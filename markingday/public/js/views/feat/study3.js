@@ -12,6 +12,7 @@ export function register(api) {
   const arr = k => { const v = store.get(k, []); return Array.isArray(v) ? v.filter(isObj) : []; };
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
   const subjOf = x => String(x.subject || x.subj || '기타');
+  const norm = t => String(t ?? '').trim().toLowerCase();
   const curView = () => document.body.dataset.view;
 
   // ── 아이콘 ──
@@ -35,12 +36,13 @@ export function register(api) {
   // st.review = { [오답 id]: { s: 단계(0~4), next: 'YYYY-MM-DD', n: 본 횟수, last } }, st.reviewLog = [{ d, ok, id }]
   const INT = [1, 3, 7, 14];
   const rv = () => obj('st.review');
-  let wqSkip = [];
+  let wqSk = { d: today(), ids: [] }; // 넘긴 문제는 그날만 기억해요
+  const skipIds = () => { if (wqSk.d !== today()) wqSk = { d: today(), ids: [] }; return wqSk.ids; };
   function wqData() {
     const R = rv(), t = today();
     const open = wrongItems().filter(w => w.status === 'open');
     const items = open.map(w => { const r = isObj(R[w.id]) ? R[w.id] : null; return { w, r, s: r ? num(r.s) : 0, next: r && isDay(r.next) ? r.next : t, done: !!r && num(r.s) >= INT.length }; });
-    const due = items.filter(x => !x.done && x.next <= t && !wqSkip.includes(x.w.id)).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : a.s - b.s));
+    const due = items.filter(x => !x.done && x.next <= t && !skipIds().includes(x.w.id)).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : a.s - b.s));
     return { open, items, due, mastered: items.filter(x => x.done).length, soon: items.filter(x => !x.done && x.next > t && dayDiff(x.next) <= 7).length };
   }
   api.addView('st-wrongq', wqView, 'study');
@@ -50,7 +52,7 @@ export function register(api) {
     const cur = due[0];
     let body;
     if (!open.length) body = `<div class="card st-empty"><p>복습할 오답이 아직 없어요. 시험을 보고 채점하면 틀린 문제가 오답노트에 모이고, 여기서 간격을 두고 다시 볼 수 있어요.</p><div class="row"><button class="btn pri" data-go="setup">시험 보러 가기</button></div></div>`;
-    else if (!cur) body = `<div class="card st-empty"><p><b>오늘 볼 오답을 다 봤어요.</b></p><p class="muted">${soon ? `앞으로 7일 안에 ${soon}문제가 다시 나와요.` : '당분간 다시 볼 문제가 없어요.'}${wqSkip.length ? ` 넘긴 문제가 ${wqSkip.length}개 있어요.` : ''}</p><div class="row"><button class="btn" data-go="notes">오답노트 열기</button>${wqSkip.length ? '<button class="btn pri" id="st-wqback">넘긴 문제 다시 보기</button>' : ''}</div></div>`;
+    else if (!cur) body = `<div class="card st-empty"><p><b>오늘 볼 오답을 다 봤어요.</b></p><p class="muted">${soon ? `앞으로 7일 안에 ${soon}문제가 다시 나와요.` : '당분간 다시 볼 문제가 없어요.'}${skipIds().length ? ` 넘긴 문제가 ${skipIds().length}개 있어요.` : ''}</p><div class="row"><button class="btn" data-go="notes">오답노트 열기</button>${skipIds().length ? '<button class="btn pri" id="st-wqback">넘긴 문제 다시 보기</button>' : ''}</div></div>`;
     else {
       const w = cur.w, rec = w.rec;
       body = `<article class="card st-wq">
@@ -76,7 +78,7 @@ export function register(api) {
     </section>
     <div aria-live="polite">${body}</div>
     <p class="muted st-foot">맞히면 1일 → 3일 → 7일 → 14일 간격으로 다시 보여 드려요. 14일 뒤에도 맞히면 복습을 졸업해요. 틀리면 내일 처음부터 다시 봐요. 오답노트 기록은 그대로 두고 복습 일정만 따로 저장해요.</p>`;
-    $('#st-wqback') && ($('#st-wqback').onclick = () => { wqSkip = []; wqView(); });
+    $('#st-wqback') && ($('#st-wqback').onclick = () => { wqSk = { d: today(), ids: [] }; wqView(); });
     if (cur) {
       const mark = ok => {
         const R = rv(), prev = isObj(R[cur.w.id]) ? R[cur.w.id] : { s: 0, n: 0 };
@@ -89,7 +91,7 @@ export function register(api) {
       };
       $('#st-wqok').onclick = () => mark(true);
       $('#st-wqno').onclick = () => mark(false);
-      $('#st-wqskip').onclick = () => { wqSkip.push(cur.w.id); wqView(); };
+      $('#st-wqskip').onclick = () => { skipIds().push(cur.w.id); wqView(); };
     }
   }
 
@@ -146,15 +148,19 @@ export function register(api) {
     $('#st-cadd').onsubmit = e => {
       e.preventDefault(); const f = e.target.elements.f.value.trim(), b = e.target.elements.b.value.trim(); if (!f || !b) return;
       if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있어요');
+      if (deck.cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어예요');
       upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했어요');
     };
     $('#st-cbulk').onsubmit = e => {
       e.preventDefault();
       const lines = e.target.elements.t.value.split('\n').map(l => { const m = l.match(/^(.+?)\t(.+)$/) || l.match(/^(.+?)\s[-–]\s(.+)$/) || l.match(/^(.+?)-(.+)$/); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(p => p && p[0] && p[1]);
       if (!lines.length) return toast('앞과 뒤를 - 로 나눈 줄이 없어요');
-      const room = Math.max(0, 2000 - n), add = lines.slice(0, room);
+      const seen = new Set(deck.cards.map(c => norm(c.f))), fresh = lines.filter(p => { const k = norm(p[0]); if (seen.has(k)) return false; seen.add(k); return true; });
+      const dup = lines.length - fresh.length;
+      if (!fresh.length) return toast('이미 있는 단어예요');
+      const room = Math.max(0, 2000 - n), add = fresh.slice(0, room);
       upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
-      toast(lines.length > add.length ? `${add.length}장을 추가했어요. ${lines.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌어요` : `${add.length}장을 추가했어요`);
+      toast((fresh.length > add.length ? `${add.length}장을 추가했어요. ${fresh.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌어요` : `${add.length}장을 추가했어요`) + (dup ? ` 겹치는 ${dup}줄은 뺐어요` : ''));
     };
     $('#st-ddel').onclick = async () => { if (!(await ask(`'${deck.name}' 덱과 카드 ${n}장을 모두 지울까요?`, '지우기'))) return; const d = W(); d.decks = d.decks.filter(x => x.id !== deck.id); d.cur = ''; saveW(d); wMode = 'list'; wordsView(); };
     $('#st-clist') && ($('#st-clist').onclick = async e => { const b = e.target.closest('[data-cdel]'); if (!b) return; if (!(await ask('이 카드를 지울까요?', '지우기'))) return; upd(dk => (dk.cards = dk.cards.filter(c => c.id !== b.dataset.cdel))); });
