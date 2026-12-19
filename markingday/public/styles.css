@@ -775,7 +775,7 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .rpgate p{margin:0;line-height:1.6}
 .rpfoot{margin:0}
 @media print{
-  body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs{display:none!important}
+  body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs,body.printing-rp #rpgo,body.printing-rp .rprint button{display:none!important}
   body.printing-rp .rprint{display:grid;gap:8px}
   body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
 }
