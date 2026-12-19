@@ -5,11 +5,15 @@ import { isDay, isObj } from './model.js';
 // 예전 마킹데이(같은 주소의 이전 버전)에 쌓인 기록을 이 버전 형식으로 한 번만 옮겨요. 원래 값은 지우지 않아요.
 export function migrateOld() {
   if (store.get('mig', 0) >= 1) return;
-  try {
+  // 단계마다 따로 감싸서, 하나가 깨져도 나머지는 옮겨요
+  const step = f => { try { f(); } catch (e) { console.warn('migrate', e); } };
+  step(() => {
     const dd = store.get('dday', null), g = store.get('goals', null);
     if (isObj(dd) && isDay(dd.date) && !(isObj(g) && isObj(g.dday) && g.dday.date)) {
       store.set('goals', { dday: { label: String(dd.name || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
     }
+  });
+  step(() => {
     const nt = store.get('notes', {});
     if (isObj(nt)) {
       const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '실수': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음' };
@@ -25,10 +29,14 @@ export function migrateOld() {
       }
       if (ch) store.set('notes', nt);
     }
+  });
+  step(() => {
     const R = store.get('records', []);
     if (Array.isArray(R)) { let ch = false; for (const r of R) if (isObj(r) && isObj(r.conf) && !Array.isArray(r.flag)) { r.flag = Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite); ch = true; } if (ch) store.set('records', R); }
+  });
+  step(() => {
     const c = store.get('cfg', null);
     if (isObj(c) && c.noise && c.noise !== 'off' && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
-  } catch {}
+  });
   store.set('mig', 1);
 }

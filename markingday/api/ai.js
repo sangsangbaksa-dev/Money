@@ -266,7 +266,7 @@ JSON으로만 답하세요: {"title":"","points":["","","","",""],"traps":["",""
 }
 
 export function build(kind, p) {
-  if (kind in AI_EMPTY) return buildTools(kind, p);
+  if (Object.hasOwn(AI_EMPTY, kind)) return buildTools(kind, p);
   if (kind === 'omrscan') {
     const parts = p.files.map(x => ({ inline_data: { mime_type: x.mime, data: x.data } }));
     const kt = clip(p.keyText, 3000).trim();
@@ -505,7 +505,7 @@ export default async function handler(req, res) {
           const out = { text: qs.map((x, i) => `${i + 1}. ${x.q}\n${x.ch.map((c, k) => `${C[k]} ${c}`).join('\n')}`).join('\n\n') + '\n---\n' + qs.map((x, i) => `${i + 1}번 정답 ${C[x.a - 1]}  ${x.w}`).join('\n') };
           memoSet(ck, out); return res.status(200).json(out);
         }
-        if (kind in AI_JSON_ERR) {
+        if (Object.hasOwn(AI_JSON_ERR, kind)) {
           const r = cleanAI(kind, o);
           if (r.error) return res.status(502).json({ error: r.error });
           memoSet(ck, r.out);
