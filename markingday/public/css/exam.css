@@ -556,3 +556,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .resumerun{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--gap,12px);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line))}
 .resumerun p{flex:1 1 180px;margin:0;display:grid;gap:2px;min-width:0}
 .resumerun small{color:var(--ink2);font-size:12px;overflow-wrap:anywhere}
+
+/* 키보드로 Tab을 누를 때만 보이는 건너뛰기 버튼 */
+.skipsub { position: absolute; left: -9999px; }
+.skipsub:focus { position: static; display: block; margin: 8px auto; padding: 8px 14px; border-radius: 8px; border: 2px solid currentColor; background: var(--card, #fff); color: inherit; font: inherit; }

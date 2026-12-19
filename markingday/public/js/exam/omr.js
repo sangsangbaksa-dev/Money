@@ -122,6 +122,15 @@ export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') setTimeout(markCur);
   initName(el);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
+  // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
+  $$('.r,.dcol', el).forEach(r => $$('button.b', r).forEach((b, i) => b.tabIndex = i ? -1 : 0));
+  el.addEventListener('keydown', e => {
+    const row = e.target.closest?.('.r,.dcol'); if (!row || !e.target.matches('button.b')) return;
+    const bs = $$('button.b', row), at = bs.indexOf(e.target);
+    const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
+    if (to < 0 || to >= bs.length) return;
+    e.preventDefault(); e.stopPropagation(); bs.forEach((b, i) => b.tabIndex = i === to ? 0 : -1); bs[to].focus();
+  });
   el.onclick = e => {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
