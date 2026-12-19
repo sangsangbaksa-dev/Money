@@ -17,10 +17,9 @@ export function register(api) {
 
   // 한 주(a~b)의 숫자 묶음. 저장값이 깨져 있어도 빈 값으로 넘어가요
   function stats(a, b) {
-    const t = today();
-    const sec = safe(() => api.studyLog().filter(x => inR(x.date, a, b) && x.date !== t).reduce((s, x) => s + Math.max(0, n0(x.sec)), 0), 0)
-      + (inR(t, a, b) ? safe(() => Math.max(0, n0(api.studyToday())), 0) : 0);
-    const days = safe(() => { const ds = new Set(api.studyLog().filter(x => inR(x.date, a, b) && x.date !== t && n0(x.sec) >= 60).map(x => x.date)); if (inR(t, a, b) && n0(api.studyToday()) >= 60) ds.add(t); return ds.size; }, 0);
+    const tot = Object.entries(safe(() => api.dayTotals(15), {})).filter(([d]) => inR(d, a, b));
+    const sec = tot.reduce((s, [, v]) => s + Math.max(0, n0(v)), 0);
+    const days = tot.filter(([, v]) => n0(v) >= 60).length;
     const ex = safe(() => api.recs().filter(r => inR(r.date, a, b)), []);
     const exPct = avg(ex.filter(r => r.max > 0).map(r => Math.min(100, Math.max(0, r.score / r.max * 100))));
     const bl = safe(() => arr(store.get('blank', [])).filter(x => isObj(x) && inR(x.d, a, b)).map(x => Math.min(100, Math.max(0, n0(x.score)))), []);
