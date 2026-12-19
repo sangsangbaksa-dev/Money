@@ -2,7 +2,7 @@ import { onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
-import { $, $$, app, esc, fmt, hm } from '../core/util.js';
+import { $, $$, app, esc, fmt, hm, ymd } from '../core/util.js';
 import { NOISE_LABELS, NOISE_PRESETS } from '../domain/data.js';
 import { isObj } from '../domain/model.js';
 import { bell, previewSound, setLevel, stopNoise } from '../lib/noise.js';
@@ -16,9 +16,10 @@ export const focusRun = () => { const f = store.get('focus', null); return isObj
 export const rampStep = f => Math.min(5, 1 + Math.floor(((Date.now() - f.start) / Math.max(1, f.end - f.start)) * 5));
 export function endFocus(done) {
   const f = focusRun(); if (!f) return 0;
-  const sec = Math.max(0, (Math.min(Date.now(), f.end) - f.start) / 1000);
+  const t1 = Math.min(Date.now(), f.end), sec = Math.max(0, (t1 - f.start) / 1000), d0 = ymd(new Date(f.start)), d1 = ymd(new Date(t1));
   store.set('focus', null); if (S.fTick) { clearInterval(S.fTick); S.fTick = null; }
-  addStudy(f.sub || '기타', sec);
+  if (d0 === d1) addStudy(f.sub || '기타', sec, false, d0);
+  else { const mid = new Date(t1); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - f.start) / 1000)); addStudy(f.sub || '기타', before, false, d0); addStudy(f.sub || '기타', sec - before, false, d1); }
   if (done) bell('end');
   if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
   toast(sec < 30 ? '30초보다 짧아서 기록하지 않았어요' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했어요` : `순공 ${hm(sec)} 기록했어요`);

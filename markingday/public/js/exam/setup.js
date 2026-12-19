@@ -9,7 +9,10 @@ import { parseCP, startRun } from './session.js';
 // ───────── 시험 설정 ─────────
 export function setup() {
   let mode = store.get('lastMode', 'suneung');
-  let cfg = store.get('cfg', { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' });
+  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+  let cfg = obj(store.get('cfg', CFG0)) || { ...CFG0 };
+  const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
   if (!(+cfg.nq > 0)) cfg.nq = 25;
@@ -75,9 +78,9 @@ export function setup() {
   f.elements.scope?.addEventListener('change', sync); sync();
   // 구간 목표는 과목마다 따로 저장해요 (store 'cp' = { kor: '15번 30분, …' })
   const cpKey = () => f.elements.cpk?.value || 'naesin';
-  let ck = cpKey(); f.elements.cpt.value = store.get('cp', {})[ck] || '';
-  const saveCp = () => { const t = f.elements.cpt.value.trim(), all = store.get('cp', {}); if (t) all[ck] = t; else delete all[ck]; store.set('cp', all); };
-  f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = store.get('cp', {})[ck] || ''; });
+  let ck = cpKey(); f.elements.cpt.value = cpAll()[ck] || '';
+  const saveCp = () => { const t = f.elements.cpt.value.trim(), all = cpAll(); if (t) all[ck] = t; else delete all[ck]; store.set('cp', all); };
+  f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = cpAll()[ck] || ''; });
   f.elements.subject?.addEventListener('change', () => { sync(); if (f.elements.cpk.value !== f.elements.subject.value) { f.elements.cpk.value = f.elements.subject.value; f.elements.cpk.dispatchEvent(new Event('change')); } });
   let starting = false;
   f.onsubmit = e => {

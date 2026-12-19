@@ -43,7 +43,7 @@ export function score() {
     kt.innerHTML = `<div class="kh"><span>번호</span><span>정답</span><span>배점</span><span>내 답</span></div>` +
       [...Array(spec.q)].map((_, k) => { const q = k + 1, isS = short.includes(q);
         return `<div class="kr"><span class="n">${q}</span>${isS ? `<input data-k="${q}" value="${esc(key[q])}" inputmode="numeric" class="ki" aria-label="${q}번 정답">` :
-          `<span class="kb">${(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).map(v => `<button type="button" class="b s ${+key[q] === v ? 'on' : ''}" data-k="${q}" data-v="${v}" tabindex="${+key[q] === v || (!+key[q] && v === 1) ? 0 : -1}">${v}</button>`).join('')}</span>`}
+          `<span class="kb">${(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).map(v => `<button type="button" class="b s ${+key[q] === v ? 'on' : ''}" data-k="${q}" data-v="${v}" tabindex="${+key[q] === v || (v === 1 && !(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).includes(+key[q])) ? 0 : -1}">${v}</button>`).join('')}</span>`}
           <input data-p="${q}" value="${pts[q]}" inputmode="decimal" class="kp" aria-label="${q}번 배점">
           ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki" aria-label="${q}번 내 답">` : `<span class="mine">${circ(mine[q]) || '·'}</span>`}</div>`; }).join('');
     sum();
@@ -198,7 +198,7 @@ export function resultView(rec) {
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
     if (r === 'saved') toast('결과 카드를 저장했어요'); else if (r === 'shared') toast('결과 카드를 보냈어요'); else if (r === 'fail') toast('카드를 만들지 못했어요'); };
-  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; $('#rmemost').textContent = v ? '저장됨' : '메모를 지웠어요'; };
+  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; const st = $('#rmemost'); if (st) st.textContent = v ? '저장됨' : '메모를 지웠어요'; };
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
@@ -207,6 +207,6 @@ export function resultView(rec) {
   $('#aireview').onclick = async e => {
     const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
     const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => `${w.q}번(내 답 ${w.a}, 정답 ${w.k})`), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
-    if (j?.text) { const o = $('#revout'); o.hidden = false; o.innerHTML = rich(j.text); }
+    const o = $('#revout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }

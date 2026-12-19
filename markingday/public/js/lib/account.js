@@ -186,7 +186,14 @@ export async function sync(store) {
   const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(memoUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
   const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: user.id, data: {}, deleted: true }));
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
-  store.set('records', out); store.set('deleted', []);
+  // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
+  const nowR = (Array.isArray(store.get('records', [])) ? store.get('records', []) : []).filter(r => r && r.id != null), nowD = store.get('deleted', []);
+  const sentDel = new Set(deleted), newDel = (Array.isArray(nowD) ? nowD : []).filter(id => !sentDel.has(id)), nowM = new Map(nowR.map(r => [r.id, r]));
+  const fresh = out.filter(r => !newDel.includes(r.id) && !(loc.has(r.id) && !nowM.has(r.id)))
+    .map(r => (loc.has(r.id) && nowM.has(r.id) && JSON.stringify(nowM.get(r.id)) !== JSON.stringify(loc.get(r.id)) ? nowM.get(r.id) : r))
+    .concat(nowR.filter(r => !loc.has(r.id) && !merged.has(r.id)))
+    .sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+  store.set('records', fresh); store.set('deleted', newDel);
 
   const { data: kv, error: e2 } = await fetchAll((a, b) => sb.from('user_data').select('key, value, updated_at').order('key').range(a, b));
   if (e2) throw e2;
@@ -201,5 +208,5 @@ export async function sync(store) {
   }
   for (let i = 0; i < push.length; i += 50) { const { error: e3 } = await sb.from('user_data').upsert(push.slice(i, i + 50)); if (e3) throw e3; }
   localStorage.setItem('md.kvStamp', JSON.stringify(mergeStamp(readStamp(), wrote)));
-  return { count: out.length, changed: pulled.length > 0 || JSON.stringify(out) !== before };
+  return { count: fresh.length, changed: pulled.length > 0 || JSON.stringify(fresh) !== before };
 }

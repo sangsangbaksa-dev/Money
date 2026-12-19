@@ -17,10 +17,9 @@ export function register(api) {
 
   // 한 주(a~b)의 숫자 묶음. 저장값이 깨져 있어도 빈 값으로 넘어가요
   function stats(a, b) {
-    // 날짜별 합계는 홈·연속 기록과 같은 기준(공부 탭 + 뽀모도로 + 도는 타이머). 지난주 월요일도 21일 안이에요
-    const dt = safe(() => (api.dayTotals ? api.dayTotals(21) : null), null);
-    const sec = dt ? Object.keys(dt).filter(d => inR(d, a, b)).reduce((s, d) => s + Math.max(0, n0(dt[d])), 0) : 0;
-    const days = dt ? Object.keys(dt).filter(d => inR(d, a, b) && n0(dt[d]) >= 60).length : 0;
+    const tot = Object.entries(safe(() => api.dayTotals(15), {})).filter(([d]) => inR(d, a, b));
+    const sec = tot.reduce((s, [, v]) => s + Math.max(0, n0(v)), 0);
+    const days = tot.filter(([, v]) => n0(v) >= 60).length;
     const ex = safe(() => api.recs().filter(r => inR(r.date, a, b)), []);
     const exPct = avg(ex.filter(r => r.max > 0).map(r => Math.min(100, Math.max(0, r.score / r.max * 100))));
     const bl = safe(() => arr(store.get('blank', [])).filter(x => isObj(x) && inR(x.d, a, b)).map(x => Math.min(100, Math.max(0, n0(x.score)))), []);
