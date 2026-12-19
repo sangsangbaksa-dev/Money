@@ -101,13 +101,16 @@ export function bindBackup() {
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했어요. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있어요'); } };
   $('#imp').onchange = async e => {
     try {
-      const d = JSON.parse(await e.target.files[0].text()), inR = Array.isArray(d) ? d : d?.records;
+      const f = e.target.files[0];
+      if (f.size > 10e6) return toast('백업 파일이 너무 커요. 마킹데이에서 내보낸 파일인지 확인해 주세요');
+      let skip = 0, cut = 0;
+      const d = JSON.parse(await f.text()), inR = Array.isArray(d) ? d : d?.records;
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => String(v ?? '').slice(0, n), key = v => (typeof v === 'string' || typeof v === 'number') && String(v) !== '';
       const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => isObj(r) && key(r.id) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(r => ({
-        id: S(r.id, 40), date: isDay(r.date) ? r.date : today(), type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
+      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(r => ({
+        id: S(r.id, 40), date: r.date, type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
         score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
         wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
         ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120), ...(num(r.memoAt) > 0 ? { memoAt: num(r.memoAt) } : {}) } : {}),
@@ -123,7 +126,9 @@ export function bindBackup() {
       if (Array.isArray(d.study)) {
         const sid = new Set(studyLog().map(x => String(x.id)));
         const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))) })).filter(x => !sid.has(x.id) && sid.add(x.id));
-        store.set('study', studyLog().concat(add).slice(-2000));
+        const all = studyLog().concat(add);
+        cut = Math.max(0, all.length - 2000);
+        store.set('study', all.slice(-2000));
       }
       if (isObj(d.goals) && !goalsData().dday.date) {
         const dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
@@ -139,7 +144,8 @@ export function bindBackup() {
         const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t);
       }
       try { importStats(d); } catch {}
-      toast('불러왔어요'); records();
+      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었어요`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌어요`].filter(Boolean).join('. ');
+      toast(note ? `불러왔어요. ${note}` : '불러왔어요'); records();
     } catch { toast('백업 파일을 읽지 못했어요'); }
   };
 }
