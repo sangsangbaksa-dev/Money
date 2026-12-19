@@ -21,9 +21,17 @@ export function photoCardHTML() {
   </section>`;
 }
 
+// 고른 사진 이름·크기 안내. 이름은 textContent로만 넣어서 특수문자가 있어도 안전해요
+const photoLabel = f => {
+  const chars = Array.from(f.name || '');
+  const name = chars.length > 20 ? `${chars.slice(0, 20).join('')}…` : chars.join('');
+  const size = f.size < 1048576 ? `${Math.max(1, Math.round(f.size / 1024))}KB` : `${(f.size / 1048576).toFixed(1)}MB`;
+  return `${name} (${size}) · 다른 사진을 고르려면 다시 누르세요`;
+};
+
 export function bindPhoto() {
   let last = null;
-  $('#phimg').onchange = e => { $('#phname').textContent = e.target.files[0] ? '사진을 골랐어요' : ''; };
+  $('#phimg').onchange = e => { const f = e.target.files[0]; $('#phname').textContent = f ? photoLabel(f) : ''; };
   $('#aiphoto').onclick = async e => {
     const f = $('#phimg').files[0];
     if (!f) return toast(`${PHOTO_SUBJECT} 문제 사진을 먼저 골라 주세요`);

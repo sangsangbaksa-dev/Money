@@ -98,10 +98,15 @@ export function study() {
   bindAsk();
   $('#add').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<form class="dlgbox form"><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="720" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
+    d.innerHTML = `<form class="dlgbox form" novalidate><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="1440" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
     document.body.append(d);
     $('[data-x]', d).onclick = () => d.remove();
-    $('form', d).onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); addStudy(fd.get('s'), (+fd.get('m') || 0) * 60, true); d.remove(); study(); };
+    $('form', d).onsubmit = e => {
+      e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
+      if (min < 1) return toast('1분 이상 입력해 주세요');
+      if (min > 1440) return toast('하루는 24시간(1440분)까지만 넣을 수 있어요');
+      addStudy(fd.get('s'), min * 60, true); d.remove(); toast('기록했어요'); study();
+    };
   };
   $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 지울까요?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
   const upd = () => {
