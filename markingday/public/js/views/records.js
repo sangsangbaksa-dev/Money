@@ -152,12 +152,14 @@ export function bindBackup() {
 }
 export function chart(rs, tgt) {
   if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
-  const W = 340, H = 170, L = 30, T = 18, B = 24, max = Math.max(1, ...rs.map(r => +r.max || 100)), n = rs.length;
+  // 만점이 다른 시험이 섞이거나 목표가 첫 시험 만점보다 높아도 점과 목표선이 그래프 밖으로 나가지 않게 가장 큰 값에 맞춰요
+  const tg = +tgt > 0 ? +tgt : 0, W = 340, H = 170, L = 30, T = 18, B = 24, n = rs.length;
+  const max = Math.max(1, ...rs.map(r => +r.max || 100), ...rs.map(r => +r.score || 0), tg);
   const x = i => L + (i * (W - L - 14)) / (n - 1), y = v => T + (1 - v / max) * (H - T - B);
   const pts = rs.map((r, i) => `${x(i)},${y(r.score)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 흐름">
-    ${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end">${max * f}</text>`).join('')}
-    ${tgt ? `<line x1="${L}" x2="${W - 6}" y1="${y(tgt)}" y2="${y(tgt)}" class="tgt"/>` : ''}
+    ${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end">${Math.round(max * f * 10) / 10}</text>`).join('')}
+    ${tg ? `<line x1="${L}" x2="${W - 6}" y1="${y(tg)}" y2="${y(tg)}" class="tgt"/>` : ''}
     <polygon points="${L},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="area"/>
     <polyline points="${pts}" class="line"/>
     ${rs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="3.5" class="dot"/>${n <= 8 || i === n - 1 ? `<text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${esc(r.score)}</text>` : ''}`).join('')}

@@ -141,22 +141,26 @@ if (typeof document !== 'undefined' && hasAudio()) {
 }
 
 // 브라우저 음성 읽기 (파일이 없을 때 대신)
+// onend는 한 번만, 그리고 hush() 때 바로 불러요(녹음 파일 쪽과 같게). Safari는 cancel() 뒤 onend를 안 줄 때가 있어서,
+// 그대로 두면 아래 안전 타이머가 수십 초 뒤에 옛 방송의 onend를 불러 다음 방송 중에 시험장 소리가 다시 커져요.
 function speakTTS(text, { delay = 0, onstart, onend } = {}, my = seq) {
   const s = synth(); if (!s || !text) { try { onend?.(); } catch {} return false; }
+  let ended = false;
+  const fin = () => { if (ended) return; ended = true; if (last === fin) last = null; try { onend?.(); } catch {} };
+  if (my === seq) last = fin;
   const go = () => {
-    if (my !== seq) return;
+    if (my !== seq || ended) return;
     try {
       const u = new window.SpeechSynthesisUtterance(String(text));
       u.lang = 'ko-KR'; u.rate = .9; u.pitch = 1; u.volume = 1;
       const v = s.getVoices?.().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
-      let ended = false; const fin = () => { if (!ended) { ended = true; try { onend?.(); } catch {} } };
-      u.onstart = () => { try { onstart?.(); } catch {} };
+      u.onstart = () => { if (my === seq && !ended) { try { onstart?.(); } catch {} } };
       u.onend = fin; u.onerror = fin;
       s.cancel(); s.speak(u);
       setTimeout(fin, 4000 + String(text).length * 250); // onend가 안 오는 브라우저 대비
-    } catch { try { onend?.(); } catch {} }
+    } catch { fin(); }
   };
-  try { delay > 0 ? setTimeout(go, delay) : go(); } catch { return false; }
+  try { delay > 0 ? setTimeout(go, delay) : go(); } catch { fin(); return false; }
   return true;
 }
 

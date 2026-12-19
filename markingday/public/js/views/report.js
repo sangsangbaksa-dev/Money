@@ -13,7 +13,7 @@ export function report() {
   const rows = subs.map(sb => {
     const rs = R.filter(r => r.subject === sb), last = rs[rs.length - 1], first = rs[0];
     const avg = Math.round(rs.reduce((a, r) => a + r.score, 0) / rs.length), best = Math.max(...rs.map(r => r.score));
-    const d = rs.length > 1 ? last.score - first.score : 0;
+    const d = rs.length > 1 ? Math.round((last.score - first.score) * 10) / 10 : 0; // 0.1점 배점끼리 빼면 2.2999…처럼 나와서 반올림
     return `<tr><th>${esc(sb)}</th><td>${rs.length}</td><td>${avg}</td><td>${best}</td><td>${last.score}${tg[sb] ? ` / 목표 ${esc(String(tg[sb]))}` : ''}</td><td class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${rs.length > 1 ? (d > 0 ? '+' : '') + d : '-'}</td></tr>`;
   }).join('');
   // 자주 틀리는 구간 (과목별 5문항 단위)
@@ -22,7 +22,7 @@ export function report() {
   const solved = W.filter(w => w.status !== 'open').length;
   for (const w of W) { if (w.status !== 'open') continue; const k = `${w.rec.subject} ${Math.floor((w.q - 1) / 5) * 5 + 1}~${Math.floor((w.q - 1) / 5) * 5 + 5}번`; zone[k] = (zone[k] || 0) + 1; }
   const zones = Object.entries(zone).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const lost = R.reduce((a, r) => a + (r.mis || []).reduce((b, m) => b + num(m.lost), 0), 0);
+  const lost = Math.round(R.reduce((a, r) => a + (Array.isArray(r.mis) ? r.mis : []).reduce((b, m) => b + num(m?.lost), 0), 0) * 10) / 10;
   const over = R.filter(r => r.limit && r.used > r.limit * 0.97).length;
   const open = W.filter(w => w.status === 'open').length;
   const todo = [

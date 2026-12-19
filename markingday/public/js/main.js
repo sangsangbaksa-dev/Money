@@ -1,6 +1,6 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
 import { go, hasView, registerViews, render, setGate, tabOf } from './core/router.js';
-import { SUBJ } from './core/state.js';
+import { S, SUBJ } from './core/state.js';
 import { onPulled, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
@@ -12,7 +12,8 @@ import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
-import { exam } from './exam/session.js';
+import { exam, restoreRun } from './exam/session.js';
+import { saveRun } from './exam/guard.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { academy, resetAcademy } from './views/academy.js';
@@ -107,6 +108,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
 if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
 render();
+// 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
+// 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
+(function resumeRun() {
+  let x = null; try { x = JSON.parse(localStorage.getItem('md.examRun')); } catch {}
+  if (!x) return;
+  const r = S.run ? null : restoreRun(x);
+  if (!r) { try { localStorage.setItem('md.examRun', 'null'); } catch {} return; }
+  S.run = r;
+  setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있어요. 시험 탭에서 이어서 볼 수 있어요'); }, 1500);
+})();
+addEventListener('pagehide', () => { if (S.run) saveRun(true); });
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   // 새 버전: 받자마자 새로고침해요. 시험 중이면 시험이 끝나고 다른 화면으로 갈 때. 30초 안에 두 번은 안 해요(무한 새로고침 방지).

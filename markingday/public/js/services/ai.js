@@ -84,7 +84,9 @@ export async function askAI(kind, payload, btn) {
     ok = true; await thought();
     return j;
   } catch (e) {
-    toast(e.http ? e.message : e.message === 'off' ? '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요' : '지금 답하지 못했어요. 잠시 뒤 다시 눌러 주세요');
+    // 비행기 모드·와이파이 끊김이면 "잠시 뒤"가 아니라 연결부터 하라고 알려 줘요 (오늘 횟수는 쓰지 않았어요)
+    const offline = !e.http && e.message !== 'off' && typeof navigator !== 'undefined' && navigator.onLine === false;
+    toast(e.http ? e.message : e.message === 'off' ? '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요' : offline ? '인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 눌러 주세요' : '지금 답하지 못했어요. 잠시 뒤 다시 눌러 주세요');
     return null;
   } finally { if (!ok) thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } }
 }
@@ -92,8 +94,8 @@ export async function askAI(kind, payload, btn) {
 export async function shrinkImage(file) {
   const img = await createImageBitmap(file), s = Math.min(1, 1024 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', .7).split(',')[1];
+  try { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7).split(',')[1]; }
+  finally { img.close?.(); c.width = c.height = 0; } // 원본 사진(수천만 픽셀) 메모리를 바로 돌려줘요. 휴대폰에서 여러 장 올리면 탭이 꺼질 수 있어요
 }
 export const IMG = image => (image ? { image, mime: 'image/jpeg' } : {});
 export const aiBtn = (id, text) => `<button class="btn ai" id="${id}">${icon('spark')}${text}</button>`;

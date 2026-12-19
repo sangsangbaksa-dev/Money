@@ -45,6 +45,7 @@
 .acbar{flex:1 0 12px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
 .acbar i{display:block;background:var(--acc);border-radius:3px 3px 0 0}
 .acbar.low i{background:var(--bad)}
+.acbar.nokey i{background:var(--line)}
 .acbar span{font-size:10px;color:var(--ink3);margin-top:2px}
 .acone h3{margin:14px 0 4px}
 .aconeh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
@@ -166,3 +167,15 @@
 .acrow2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .card>.acrow2:first-child{justify-content:space-between}
 @media print{.acplan li,.acwarn{break-inside:avoid}}
+/* 누적 성적표 */
+.acbk-sort{margin:8px 0}
+.acbk-sort button{padding:6px 12px;min-height:36px;font-size:13px}
+.acbk{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.acbk th,.acbk td{white-space:nowrap;text-align:center}
+.acbk th:first-child,.acbk td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+.acbk th small{font-weight:400;color:var(--ink3);display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.acbk tfoot th{border-top:2px solid var(--line);color:var(--ink2)}
+.acbk .acbk-miss{color:var(--ink3);font-size:12px}
+.acbk .acbk-low,.acbk td.acbk-low{color:var(--bad,#d33);font-weight:600}
+.acbk-note{background:var(--soft,rgba(220,50,50,.08));border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+@media print{body.acprinting .acbk{overflow:visible}body.acprinting .acbk-sort,body.acprinting #acbk .acrow2 div{display:none}body.acprinting #acbk{border:0;box-shadow:none}}

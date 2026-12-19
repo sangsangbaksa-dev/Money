@@ -12,7 +12,7 @@ export function sheetHtml(org, cls, x, s) {
   const L = layout(x.n, x.choices), bits = codeBits(s.id || '', x.id), { MK, BW, BH, CS } = SHEET;
   return `<section class="acsheet2" style="width:${mm(SHEET.W)};height:${mm(SHEET.H)}">
     ${L.marks.map(([a, b]) => `<b class="acmk2" style="${box(a - MK / 2, b - MK / 2, MK, MK)}"></b>`).join('')}
-    <div class="acsh2" style="${box(14, 9, 162, 34)}"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(x.title)}</h2><p>${esc(x.subject)} · ${esc(x.exam_date)} · ${x.n}문항</p></div>
+    <div class="acsh2" style="${box(14, 9, 162, 34)}"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(x.title)}</h2><p>${[esc(x.subject), esc(x.exam_date), `${x.n}문항`].filter(Boolean).join(' · ')}</p></div>
       <div class="acname"><small>이름</small><b>${esc(s.name) || '&nbsp;'}</b></div></div>
     ${L.q.map(q => `<span class="acqn" style="${box(q.lx, q.y - 2.5, 9, 5)}">${q.n}</span>${q.b.map(([bx, by], v) => `<i class="acbb" style="${box(bx - BW / 2, by - BH / 2, BW, BH)}">${v + 1}</i>`).join('')}${q.n % 5 === 0 && q.n < x.n ? `<u class="ac5" style="${box(q.lx, q.y + 3.9, 12 + x.choices * 6, 0)}"></u>` : ''}`).join('')}
     ${L.code.map(([a, b], i) => (bits[i] ? `<b class="acbit" style="${box(a - CS / 2, b - CS / 2, CS, CS)}"></b>` : '')).join('')}
@@ -26,20 +26,21 @@ export const scanHtml = st => `<div class="card"><h2>사진으로 채점</h2>
   <div id="acscanl" aria-live="polite"></div>`;
 
 async function pixels(file) {
-  const img = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(img.width, img.height));
+  // HEIC 같은 형식은 브라우저가 못 열어요. 영어 오류 대신 할 일을 알려 줘요
+  const img = await createImageBitmap(file).catch(() => { throw new Error('사진 파일을 열지 못했어요. JPG나 PNG 사진으로 올려 주세요'); }), s = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); img.close?.();
   return g.getImageData(0, 0, c.width, c.height);
 }
 
 export function wireScan(ctx, x, st, byR, done) {
-  const inp = $('#acscanf'); if (!inp) return;
+  const inp = $('#acscanf'), out = $('#acscanl'); if (!inp || !out) return;
   const items = [];
   const draw = () => {
     const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
     const need = items.filter(t => t.err || t.warn.length || !t.sid || used[t.sid] > 1).length;
-    $('#acscanl').innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${need ? `확인이 필요한 답안지가 ${need}장 있어요. 표시된 줄을 봐 주세요.` : '모두 잘 읽었어요. 확인할 것이 없어요.'}</p>${items.map((t, i) => t.err
-      ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>이 사진은 읽지 못했어요${t.err === true ? '' : ` (${esc(t.err)})`}. 네 모서리가 다 보이게 다시 찍어 올려 주세요.</span></div>`
+    out.innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${need ? `확인이 필요한 답안지가 ${need}장 있어요. 표시된 줄을 봐 주세요.` : '모두 잘 읽었어요. 확인할 것이 없어요.'}</p>${items.map((t, i) => t.err
+      ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>${t.err === true ? '이 사진은 읽지 못했어요. 네 모서리가 다 보이게 다시 찍어 올려 주세요.' : esc(t.err)}</span></div>`
       : `<div class="acscan${t.warn.length || !t.sid || used[t.sid] > 1 ? ' warn' : ''}" data-k="${i}">
         <select aria-label="${esc(t.name)} 학생 고르기">${['<option value="">학생 고르기</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(s.name)}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
         <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="${esc(t.name)} 읽은 답">
@@ -60,21 +61,27 @@ export function wireScan(ctx, x, st, byR, done) {
       if (warn && !await ask(warn + ' 그래도 저장할까요?', '저장')) return;
       for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
         toast(`${ok.length}명 저장했어요`); done();
-      } catch (er) { toast('저장하지 못했어요. ' + (er?.message || '인터넷 연결을 확인해 주세요')); } finally { btn.disabled = false; }
+      } catch (er) { toast('저장하지 못했어요. ' + (/[가-힣]/.test(er?.message || '') ? er.message : '인터넷 연결을 확인해 주세요')); } finally { btn.disabled = false; }
     });
   };
   inp.onchange = async () => {
-    const files = [...inp.files].slice(0, 60); inp.value = '';
-    $('#acscanl').innerHTML = `<div class="card acload">답안지 ${files.length}장을 읽고 있어요…</div>`;
-    for (const f of files) {
+    const all = [...inp.files], files = all.slice(0, 60); inp.value = '';
+    if (!files.length || !out.isConnected) return;
+    if (all.length > 60) toast(`한 번에 60장까지 읽어요. 남은 ${all.length - 60}장은 다시 골라 주세요`);
+    out.innerHTML = `<div class="card acload">답안지 ${files.length}장을 읽고 있어요…</div>`;
+    inp.disabled = true; // 읽는 중에 또 고르면 두 묶음이 섞여요
+    try { for (const f of files) {
       try {
-        const r = readSheet(await pixels(f), x.n, x.choices), s = st.find(p => hash(p.id, 16) === r.sid);
+        // 답안지 아래 번호는 16칸이라 드물게 두 학생 번호가 같을 수 있어요. 그땐 고르지 않고 선생님께 물어봐요
+        const r = readSheet(await pixels(f), x.n, x.choices), hits = st.filter(p => hash(p.id, 16) === r.sid), s = hits.length === 1 ? hits[0] : null;
         const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
+        if (hits.length > 1) warn.unshift(`${hits.map(p => p.name).join('·')} 중 누구인지 못 가렸어요`);
         if (r.xid !== hash(x.id, 4)) warn.unshift('다른 시험 답안지 같아요');
         items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), warn });
-      } catch (er) { items.push({ name: f.name, err: er?.message || true }); }
+      } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
       await new Promise(res => setTimeout(res, 0));
-    }
+      if (!out.isConnected) return; // 읽는 동안 다른 탭·화면으로 갔어요
+    } } finally { inp.disabled = false; }
     draw();
   };
 }

@@ -63,6 +63,14 @@ export function suddenEvent(sess, loud) {
   ev.snd.forEach(n => setLevel(n, Math.min(1, (+lv[n] || 0) * 2 + .35)));
   setTimeout(() => { if (S.run?.noise === lv && !S.run.muted && S.run.queue[S.run.i] === sess && document.body.dataset.view === 'exam') ev.snd.forEach(n => setLevel(n, +lv[n] || 0)); }, 4000);
 }
+// 새로고침·앱 꺼짐에 대비해 보던 시험을 이 기기에 남겨 둬요. 키가 Run으로 끝나 계정 동기화에서는 빠져요.
+// 남은 교시가 없으면(다 봤거나 그만뒀으면) 지워요. 되살리기는 main.js의 resumeRun.
+let lastSave = 0;
+export function saveRun(force) {
+  const now = Date.now(); if (!force && now - lastSave < 2000) return; lastSave = now;
+  const r = S.run, live = !!r && r.queue.slice(r.i).some(x => !x.brk);
+  try { localStorage.setItem('md.examRun', JSON.stringify(live ? { at: now, run: { ...r, speaking: false } } : null)); } catch {}
+}
 export function finishSession() {
   clearInterval(S.tick); S.tick = null; stopNoise(); closeDlg();
   if (!S.run) return;
@@ -70,6 +78,6 @@ export function finishSession() {
   awayBack(sess, true);
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, Date.now() - sess.tx) / 1000) : null;
-  S.run.done.push(sess); S.run.i++;
+  S.run.done.push(sess); S.run.i++; saveRun(true);
   if (S.run.queue.slice(S.run.i).some(x => !x.brk)) exam(); else go('score');
 }

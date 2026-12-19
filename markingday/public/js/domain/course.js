@@ -12,13 +12,14 @@ export const DEEP_MATH = ['미적분Ⅱ', '기하'];
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const key = s => norm(s).replace(/\s/g, '').replace(/II$/i, 'Ⅱ').replace(/I$/i, 'Ⅰ').replace(/2$/, 'Ⅱ').replace(/1$/, 'Ⅰ').toLowerCase();
 
-// 붙여 넣은 과목 목록 → 이름 배열. 줄바꿈·쉼표·세미콜론·슬래시로 나누고 번호·글머리표·학점 표시는 지워요.
+// 붙여 넣은 과목 목록 → 이름 배열. 줄바꿈·탭(엑셀·한글 표에서 복사)·쉼표·세미콜론·슬래시로 나누고 번호·글머리표·학점 표시는 지워요.
 // catalog 이름과 띄어쓰기·로마 숫자 표기만 다르면 catalog 이름으로 맞춰요 (예: 미적분2 → 미적분Ⅱ)
 export function parseOffered(text, names = []) {
   const by = new Map(names.map(n => [key(n), n]));
   const out = [], seen = new Set();
-  for (let s of String(text ?? '').split(/[\n,;/、]+/)) {
-    s = norm(s.replace(/^[\s\-*•·○●▪︎\d.)]+/, '').replace(/\(\s*\d+\s*학점\s*\)|\d+\s*학점/g, ''));
+  for (let s of String(text ?? '').split(/[\n\t,;/、]+/)) {
+    // 학점 표시를 먼저 지워요. 번호를 먼저 지우면 "3학점" 칸이 "학점"이라는 과목으로 남아요
+    s = norm(s.replace(/\(\s*\d+\s*학점\s*\)|\d+\s*학점/g, '').replace(/^[\s\-*•·○●▪︎\d.)]+/, ''));
     if (!s || s.length > 30) continue;
     const name = by.get(key(s)) || s, k = key(name);
     if (!seen.has(k)) { seen.add(k); out.push(name); }

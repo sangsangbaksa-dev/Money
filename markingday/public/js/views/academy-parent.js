@@ -110,7 +110,7 @@ function parentAll(ctx, st, data, back) {
   });
 }
 
-function parentOne(ctx, s, data, back) {
+export function parentOne(ctx, s, data, back) {
   const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results);
   const teacher = ctx.teacher || '';
   const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;
