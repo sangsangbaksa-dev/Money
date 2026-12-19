@@ -23,7 +23,7 @@ export function digitCol(q, sess, label) {
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };
 document.addEventListener('keydown', e => {
-  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return; // 확인 창이 떠 있으면 뒤의 답안지를 건드리지 않아요
+  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg') || e.target.closest?.('.dcol')) return; // 확인 창이 떠 있으면 뒤의 답안지를 건드리지 않아요
   const short = S.curSess.spec.short || [];
   const step = d => { do { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); } while (short.includes(S.cur) && S.cur > 1 && S.cur < S.curSess.spec.q); };
   const onStrip = S.curSess.tr && !S.curSess.tx;
@@ -127,13 +127,17 @@ export function renderOMR(el, sess, mode) {
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
   // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
   $$('.r,.dcol', el).forEach(r => $$('button.b', r).forEach((b, i) => b.tabIndex = i ? -1 : 0));
-  el.addEventListener('keydown', e => {
+  el.onkeydown = e => { // onkeydown이라 renderOMR를 다시 불러도 한 번만 붙어요
     const row = e.target.closest?.('.r,.dcol'); if (!row || !e.target.matches('button.b')) return;
-    const bs = $$('button.b', row), at = bs.indexOf(e.target);
-    const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
+    const bs = $$('button.b', row), at = bs.indexOf(e.target), col = row.classList.contains('dcol');
+    // 세로 숫자 칸(수험번호 등)은 ↑↓로 칸 안을 움직이고, 0~9는 그 칸의 숫자를 눌러요
+    if (col && /^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); bs[+e.key]?.click(); bs[+e.key]?.focus(); return; }
+    const nx = col ? 'ArrowDown' : 'ArrowRight', pv = col ? 'ArrowUp' : 'ArrowLeft';
+    const to = e.key === nx ? at + 1 : e.key === pv ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
+    if (col && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); }
     if (to < 0 || to >= bs.length) return;
     e.preventDefault(); e.stopPropagation(); bs.forEach((b, i) => b.tabIndex = i === to ? 0 : -1); bs[to].focus();
-  });
+  };
   el.onclick = e => {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
