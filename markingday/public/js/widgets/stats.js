@@ -178,7 +178,7 @@ export function renderExamCalendar(container) {
     const name = form.elements.name.value.trim().slice(0, 20), date = form.elements.date.value, memo = form.elements.memo.value.trim().slice(0, 40);
     if (!name) { msg.textContent = '시험 이름을 적어 주세요'; return; }
     if (!isDay(date)) { msg.textContent = '날짜를 골라 주세요'; return; }
-    if (date < t) { msg.textContent = '오늘이나 그 뒤 날짜를 골라 주세요'; return; }
+    if (date < ymd()) { msg.textContent = '오늘이나 그 뒤 날짜를 골라 주세요'; return; } // 화면을 켜 둔 채 자정을 넘겨도 어제 날짜는 막아요
     const l = store.get('exams', []);
     const list = (Array.isArray(l) ? l : []).filter(isObj).slice(-99);
     list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, date, memo });

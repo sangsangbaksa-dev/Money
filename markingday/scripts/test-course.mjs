@@ -15,6 +15,9 @@ test('데이터: 권장 행의 학과 묶음이 majors에 있음', () => { const
 test('parseOffered: 번호·학점·로마 숫자 표기 맞추기', () => {
   assert.deepEqual(C.parseOffered('1. 미적분2 (4학점)\n- 기하, 영어 II; 물리학\n물리학', names), ['미적분Ⅱ', '기하', '영어Ⅱ', '물리학']);
 });
+test('parseOffered: 엑셀·한글 표에서 복사한 탭 구분', () => {
+  assert.deepEqual(C.parseOffered('미적분2\t4\n기하\t영어 II\t3학점', names), ['미적분Ⅱ', '기하', '영어Ⅱ']);
+});
 test('matchMajor: 화학공학은 화학이 아니라 화학공학 묶음', () => {
   assert.equal(C.matchMajor('화학공학과', D.majors).id, 'chemeng');
   assert.equal(C.matchMajor('응용화학과', D.majors).id, 'chem');

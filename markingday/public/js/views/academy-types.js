@@ -67,42 +67,48 @@ export function readTagLines(txt, tags, texts) {
 }
 
 export function wireTagField(form, x, n, onTexts) {
+  let busy = false; // 읽는 중에 파일을 또 고르면 AI 요청이 겹쳐요
   $('#actagpdf', form)?.addEventListener('change', async e => {
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-    const msg = $('#actagmsg', form), num = n(), subject = form.elements.s.value;
-    const known = [...new Set(parseTags(form.elements.tg.value, num).filter(Boolean))];
-    const tags = parseTags(form.elements.tg.value, num);
-    const pdf = files.length === 1 && files[0].type === 'application/pdf';
-    let qs = [];
-    if (pdf) {
-      msg.textContent = '시험지에서 문항을 나누고 있어요…';
-      try { qs = await pdfQuestions(files[0], num); } catch { msg.textContent = 'PDF를 열지 못했어요. 다른 파일로 해 주세요.'; return; }
-    }
-    if (qs.length >= Math.min(3, num)) {
-      onTexts(qs);
-      msg.textContent = `${qs.length}문항으로 나눴어요. AI가 유형을 붙이고 있어요…`;
-      const j = await askAI('qtag', { subject, known, qs: qs.map((t, i) => ({ n: i + 1, t: t.slice(0, 260) })) });
-      if (!j?.text) { msg.textContent = `${qs.length}문항으로 나눴어요. AI 유형 붙이기는 실패했어요. 유형을 직접 적어 주세요.`; return; }
-      readTagLines(j.text, tags);
-    } else {
-      // 글자가 없는 스캔본이나 사진: 페이지마다 AI가 사진을 읽어요
-      let imgs = [];
-      try { msg.textContent = '글자가 없는 시험지라 페이지를 사진으로 바꾸고 있어요…'; imgs = await pageImages(files); } catch { imgs = []; }
-      if (!imgs.length) { msg.textContent = '시험지를 읽지 못했어요. 유형을 직접 적어 주세요.'; return; }
-      const texts = Array(num).fill('');
-      let ok = 0;
-      for (let i = 0; i < imgs.length; i++) {
-        msg.textContent = `AI가 시험지 ${i + 1}/${imgs.length}쪽을 읽고 있어요…`;
-        const j = await askAI('qtag', { subject, known: [...new Set([...known, ...tags.filter(Boolean)])].slice(0, 20), qs: [], image: imgs[i], mime: 'image/jpeg' });
-        if (!j) break; // 오늘 AI 한도가 끝나면 남은 쪽은 멈춰요
-        if (j.text) ok += readTagLines(j.text, tags, texts);
-      }
-      if (!ok) { msg.textContent = 'AI가 시험지 사진에서 문항을 찾지 못했어요. 유형을 직접 적어 주세요.'; return; }
-      onTexts(texts);
-    }
-    form.elements.tg.value = tagsText(tags);
-    msg.textContent = `${tags.filter(Boolean).length}/${num}문항에 유형을 붙였어요. 맞는지 보고 고쳐서 저장해 주세요.`;
+    if (busy) return toast('시험지를 읽는 중이에요. 끝나면 다시 골라 주세요');
+    busy = true;
+    try { await tagFiles(form, files, n, onTexts); } catch { toast('시험지를 읽지 못했어요. 유형을 직접 적어 주세요'); } finally { busy = false; }
   });
+}
+async function tagFiles(form, files, n, onTexts) {
+  const msg = $('#actagmsg', form), num = n(), subject = form.elements.s.value;
+  const known = [...new Set(parseTags(form.elements.tg.value, num).filter(Boolean))];
+  const tags = parseTags(form.elements.tg.value, num);
+  const pdf = files.length === 1 && files[0].type === 'application/pdf';
+  let qs = [];
+  if (pdf) {
+    msg.textContent = '시험지에서 문항을 나누고 있어요…';
+    try { qs = await pdfQuestions(files[0], num); } catch { msg.textContent = 'PDF를 열지 못했어요. 다른 파일로 해 주세요.'; return; }
+  }
+  if (qs.length >= Math.min(3, num)) {
+    onTexts(qs);
+    msg.textContent = `${qs.length}문항으로 나눴어요. AI가 유형을 붙이고 있어요…`;
+    const j = await askAI('qtag', { subject, known, qs: qs.map((t, i) => ({ n: i + 1, t: t.slice(0, 260) })) });
+    if (!j?.text) { msg.textContent = `${qs.length}문항으로 나눴어요. AI 유형 붙이기는 실패했어요. 유형을 직접 적어 주세요.`; return; }
+    readTagLines(j.text, tags);
+  } else {
+    // 글자가 없는 스캔본이나 사진: 페이지마다 AI가 사진을 읽어요
+    let imgs = [];
+    try { msg.textContent = '글자가 없는 시험지라 페이지를 사진으로 바꾸고 있어요…'; imgs = await pageImages(files); } catch { imgs = []; }
+    if (!imgs.length) { msg.textContent = '시험지를 읽지 못했어요. 유형을 직접 적어 주세요.'; return; }
+    const texts = Array(num).fill('');
+    let ok = 0;
+    for (let i = 0; i < imgs.length; i++) {
+      msg.textContent = `AI가 시험지 ${i + 1}/${imgs.length}쪽을 읽고 있어요…`;
+      const j = await askAI('qtag', { subject, known: [...new Set([...known, ...tags.filter(Boolean)])].slice(0, 20), qs: [], image: imgs[i], mime: 'image/jpeg' });
+      if (!j) break; // 오늘 AI 한도가 끝나면 남은 쪽은 멈춰요
+      if (j.text) ok += readTagLines(j.text, tags, texts);
+    }
+    if (!ok) { msg.textContent = 'AI가 시험지 사진에서 문항을 찾지 못했어요. 유형을 직접 적어 주세요.'; return; }
+    onTexts(texts);
+  }
+  form.elements.tg.value = tagsText(tags);
+  msg.textContent = `${tags.filter(Boolean).length}/${num}문항에 유형을 붙였어요. 맞는지 보고 고쳐서 저장해 주세요.`;
 }
 export const keepTexts = (examId, list) => { if (examId && list?.length) setQtexts(examId, list); };
 
@@ -157,7 +163,8 @@ export function wireType(ctx, x, st, byR, goEdit) {
       <p class="muted small">AI가 만든 문항이에요. 나눠 주기 전에 선생님이 꼭 한 번 풀어 봐 주세요.</p></div>`;
     $('#acrtp').scrollIntoView({ behavior: 'smooth' });
     $('#acrtnew').onclick = () => { if (v >= 9) return toast('다른 문항은 10세트까지 만들 수 있어요'); sets.set(key, v + 1); if (b.isConnected) b.click(); };
-    $('#acrtprint').onclick = () => { document.body.classList.add('acprinting'); $('#acrtp').classList.add('acpr'); const done = () => { document.body.classList.remove('acprinting'); $('#acrtp')?.classList.remove('acpr'); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); setTimeout(() => print(), 50); };
+    // 인쇄 CSS는 #app 바로 아래 .acpr만 남겨요. 문항 카드는 #acrt 안에 있어서 둘 다 표시해야 빈 종이가 안 나와요
+    $('#acrtprint').onclick = () => { const els = [host, $('#acrtp')].filter(Boolean); document.body.classList.add('acprinting'); els.forEach(e => e.classList.add('acpr')); const done = () => { document.body.classList.remove('acprinting'); els.forEach(e => e.classList.remove('acpr')); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); setTimeout(() => print(), 50); };
     toast('새 문항을 만들었어요');
   });
 }

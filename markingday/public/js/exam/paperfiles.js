@@ -13,7 +13,7 @@ export async function attachPaper(id, files) {
     await savePaper(id, rec);
     store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
     return true;
-  } catch (err) { toast(/pdf|import|module|fetch/i.test(err?.message || '') ? '시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요' : (err?.message || '시험지를 열지 못했어요')); return false; }
+  } catch (err) { const m = err?.message || ''; toast(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요' : (/[가-힣]/.test(m) ? m : '시험지를 열지 못했어요')); return false; }
 }
 export const NOPAPER = '이 기기에는 시험지 파일이 없어요. 내가 만든 OMR에서 시험지를 다시 연결해 주세요';
 let printing = false; // 인쇄 버튼을 연달아 눌러도 한 번만 준비해요

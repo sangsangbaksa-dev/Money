@@ -110,9 +110,11 @@ export function register(api) {
   const leftOf = r => (r.paused ? num(r.left) : r.dur - (Date.now() - r.start) / 1000);
   const PNAME = { focus: '집중', brk: '짧은 휴식', long: '긴 휴식' };
   let pTick = null, pDone = null; // pDone: 방금 끝난 단계 안내
-  function pomoAdd(subject, sec, full) {
+  // at: 끝난 시각. 앱을 닫아 둔 사이 끝난 집중은 다음 날 열어도 끝난 날짜로 남겨요
+  function pomoAdd(subject, sec, full, at = Date.now()) {
     if (sec < 60) return false;
-    const l = arr('st.pomo'); l.push({ id: newId(), date: today(), subject, sec: Math.round(sec), full: !!full, at: Date.now() });
+    const end = Math.min(Date.now(), num(at) || Date.now());
+    const l = arr('st.pomo'); l.push({ id: newId(), date: api.ymd(new Date(end)), subject, sec: Math.round(sec), full: !!full, at: end });
     store.set('st.pomo', l.slice(-1500)); return true;
   }
   function pomoStart(phase, cycle) {
@@ -128,7 +130,7 @@ export function register(api) {
     const r = prun(); if (!r || r.paused || leftOf(r) > 0) return false;
     const s = pset();
     if (r.phase === 'focus') {
-      pomoAdd(r.subject, r.dur, true);
+      pomoAdd(r.subject, r.dur, true, r.start + r.dur * 1000);
       const nextPhase = r.cycle % s.every === 0 ? 'long' : 'brk';
       pDone = { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤어요`, s: nextPhase === 'long' ? `${s.long}분 길게 쉬어요.` : `${s.brk}분 쉬어요.` };
       pomoQueue(nextPhase, r.cycle, s.auto);
@@ -206,8 +208,11 @@ export function register(api) {
         const done = x.dur - Math.max(0, leftOf(x));
         if (x.phase === 'focus' && done >= 60) {
           if (!(await ask(`${hm(done)} 집중했어요. 여기까지 기록하고 멈출까요?`, '기록하고 멈추기', '계속하기'))) return;
+          // 묻는 사이 타이머가 끝나 이미 기록됐으면 두 번 적지 않아요
+          if (prun()?.start !== x.start) return pomoView();
           pomoAdd(x.subject, done, false); toast(`${x.subject} ${hm(done)} 기록했어요`);
         } else if (!(await ask('타이머를 멈출까요?', '멈추기', '계속하기'))) return;
+        else if (prun()?.start !== x.start) return pomoView();
         store.set('st.pomoRun', null); store.set('st.pomoNext', null); pDone = null; pomoView();
       };
     }

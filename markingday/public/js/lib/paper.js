@@ -57,9 +57,17 @@ export async function readPaperFiles(files) {
   if (files.length > 30) throw new Error('사진은 30장까지예요');
   return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now() };
 }
+// 암호 걸린 PDF·깨진 파일은 pdf.js가 영어 오류("No password given" 등)를 내요. 쉬운 말로 바꾸고, 못 연 작업은 닫아 워커를 돌려줘요.
+// (문구에 "PDF"를 넣지 않아요: 시험지 붙이기 화면이 그 글자를 보면 인터넷 연결 안내로 바꿔 버려요)
 async function openPdf(buf) {
   const lib = await pdfLib();
-  return lib.getDocument({ data: new Uint8Array(buf.slice(0)), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/', wasmUrl: BASE + 'wasm/', iccUrl: BASE + 'iccs/', isEvalSupported: false, enableXfa: false }).promise;
+  const task = lib.getDocument({ data: new Uint8Array(buf.slice(0)), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/', wasmUrl: BASE + 'wasm/', iccUrl: BASE + 'iccs/', isEvalSupported: false, enableXfa: false });
+  try { return await task.promise; } catch (e) {
+    try { Promise.resolve(task.destroy?.()).catch(() => {}); } catch {}
+    if (e?.name === 'PasswordException') throw new Error('암호가 걸린 시험지 파일은 열 수 없어요. 암호를 푼 파일로 올려 주세요');
+    if (e?.name === 'InvalidPDFException') throw new Error('시험지 파일이 깨졌거나 열 수 없는 파일이에요. 다른 파일로 올려 주세요');
+    throw e;
+  }
 }
 // 기록 → 페이지 그리기 도구 { n, size(i) → {w,h} 비율, draw(i, canvas, cssW, dpr) }
 export async function pager(rec) {

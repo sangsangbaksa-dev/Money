@@ -56,7 +56,7 @@ export const endRecovery = () => { recovering = false; };
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
 }
 function claim() {
   if (!user) return;

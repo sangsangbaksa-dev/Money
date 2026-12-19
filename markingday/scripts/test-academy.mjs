@@ -399,5 +399,45 @@ await test('rushTail·keyCheck: 문항 수·점수가 비어 있어도 엉뚱하
   assert.equal(D.keyCheck({ n: 1, answers: [1] }, got).length, 0);
 });
 
+const BK = await import('../public/js/domain/academy-book.js');
+await test('gradeBook: 날짜순 시험, 결시·평균·등수·최근 변화·크게 떨어짐', () => {
+  const st = [{ id: 'a', name: '나윤' }, { id: 'b', name: '가람' }, { id: 'c', name: '다솜' }];
+  const ex = [{ id: 'x2', title: '2차', exam_date: '2026-12-10' }, { id: 'x1', title: '1차', exam_date: '2026-12-01' }, { id: 'x3', title: '빈 시험', exam_date: '2026-12-15' }];
+  const res = { x1: { a: { score: 80, max: 100 }, b: { score: 9, max: 10 } }, x2: { a: { score: 60, max: 100 }, b: { score: 95, max: 100 } }, x3: {} };
+  const bk = BK.gradeBook(st, ex, res);
+  assert.deepEqual(bk.exams.map(x => x.id), ['x1', 'x2']);
+  const [a, b, c] = bk.rows;
+  assert.deepEqual(a.cells, [80, 60]); assert.equal(a.change, -20); assert.equal(a.drop, true);
+  assert.equal(b.avg, 93); assert.equal(b.rank, 1); assert.equal(a.rank, 2);
+  assert.equal(c.avg, null); assert.equal(c.rank, null); assert.equal(c.miss, 2); assert.equal(c.change, null);
+  assert.deepEqual(bk.avg, [85, 78]); assert.deepEqual(bk.drops.map(r => r.s.id), ['a']);
+  assert.deepEqual(BK.sortBook(bk.rows, 'name').map(r => r.s.id), ['b', 'a', 'c']);
+  assert.deepEqual(BK.sortBook(bk.rows, 'avg').map(r => r.s.id), ['b', 'a', 'c']);
+  assert.deepEqual(BK.sortBook(bk.rows, 'change').map(r => r.s.id), ['a', 'b', 'c']);
+  const csv = BK.bookCsvRows(bk);
+  assert.equal(csv[0].length, csv[1].length); assert.equal(csv.at(-1)[0], '반 평균'); assert.equal(csv[3][2], '');
+});
+await test('gradeBook: 명단·시험이 비어도 깨지지 않아요', () => {
+  const bk = BK.gradeBook([], null, null); assert.equal(bk.exams.length, 0); assert.equal(bk.rows.length, 0);
+  assert.equal(BK.bookCsvRows(bk).length, 2);
+});
+
+await test('classSummary: 최근 시험 평균과 앞 시험 대비 변화, 결시', () => {
+  const st = [{ id: 'a', name: '나윤' }, { id: 'b', name: '가람' }];
+  const ex = [{ id: 'x2', title: '2차', exam_date: '2026-12-10' }, { id: 'x1', title: '1차', exam_date: '2026-12-01' }];
+  const s = BK.classSummary(st, ex, { x1: { a: { score: 80, max: 100 }, b: { score: 90, max: 100 } }, x2: { a: { score: 60, max: 100 } } });
+  assert.equal(s.students, 2); assert.equal(s.last.title, '2차'); assert.equal(s.last.avg, 60); assert.equal(s.change, -25);
+  assert.deepEqual(s.drops, ['나윤']); assert.equal(s.missedLast, 1);
+  const e = BK.classSummary(st, [], {}); assert.equal(e.last, null); assert.equal(e.change, null); assert.equal(e.missedLast, 0);
+});
+
+await test('gradeBook: 마지막 시험을 빠진 학생은 최근 변화를 계산하지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }, { id: 'x3', exam_date: '2026-12-09' }];
+  const bk = BK.gradeBook(st, ex, { x1: { a: { score: 90, max: 100 } }, x2: { a: { score: 50, max: 100 }, b: { score: 70, max: 100 } }, x3: { b: { score: 40, max: 100 } } });
+  assert.equal(bk.rows[0].change, null); assert.equal(bk.rows[0].drop, false); assert.equal(bk.rows[1].change, -30);
+  assert.deepEqual(bk.drops.map(r => r.s.id), ['b']);
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

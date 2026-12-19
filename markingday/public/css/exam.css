@@ -553,3 +553,6 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .card.coachcard{text-align:left;margin:12px 0}
 .card.coachcard .btn{margin-top:6px}
 .card.coachcard .aiout{margin-top:8px}
+.resumerun{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--gap,12px);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line))}
+.resumerun p{flex:1 1 180px;margin:0;display:grid;gap:2px;min-width:0}
+.resumerun small{color:var(--ink2);font-size:12px;overflow-wrap:anywhere}

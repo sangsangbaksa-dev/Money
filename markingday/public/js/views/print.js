@@ -14,7 +14,10 @@ export function print() {
     const spec = nq ? naesinSpec({ q: nq, subject: '내신' }) : SUBJ()[k];
     renderOMR($('#printsheet'), { key: k, spec, marks: {}, edits: 0, title: k === 'tam1' ? '탐구' : spec.name, choice: k === 'tam1' ? '' : null }, nq ? 'naesin' : 'suneung');
     document.body.classList.add('printing');
-    try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요'); }
-    setTimeout(() => document.body.classList.remove('printing'), 1500);
+    const done = () => document.body.classList.remove('printing');
+    window.addEventListener?.('afterprint', done, { once: true });
+    try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요'); done(); }
+    // iOS Safari는 print()가 바로 돌아와요. 1.5초 뒤에 지우면 인쇄 미리보기가 앱 화면으로 바뀌어서 afterprint를 기다려요
+    if (!('onafterprint' in window)) setTimeout(done, 4000);
   });
 }

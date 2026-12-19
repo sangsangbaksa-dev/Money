@@ -1,7 +1,8 @@
-import { SUBJ, setSys } from '../core/state.js';
+import { go } from '../core/router.js';
+import { S, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
-import { $, $$, app } from '../core/util.js';
+import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
 import { parseCP, startRun } from './session.js';
 
@@ -25,7 +26,10 @@ export function setup() {
   }
   setSys(cfg.sys);
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
-  app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + `
+  // 시험 중에 뒤로 가기를 누르면 여기로 와요. 보던 시험으로 돌아갈 길을 둬요 (시험 시계는 그대로 가고 있어요)
+  const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
+  const resume = cur ? `<div class="card resumerun"><p><b>보던 시험이 있어요</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있어요</small></p><button class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
+  app.innerHTML = pageTitle('시험 보기', '실제 시험장처럼 시간과 소리까지 맞춰 연습해요') + resume + `
   <div class="seg" role="tablist"><button data-m="suneung" class="${mode === 'suneung' ? 'on' : ''}">수능 실전</button><button data-m="naesin" class="${mode === 'naesin' ? 'on' : ''}">내신</button></div>
   <button class="card scanentry" data-go="omrscan">${icon('spark')}<span><b>시험지로 OMR 만들기 (마킹쌤)</b><small>내 시험지와 정답을 올리면 마킹쌤이 읽어 OMR·자동 채점을 만들어요</small></span>${icon('arrow')}</button>
   <form class="card form" id="f">
@@ -57,6 +61,7 @@ export function setup() {
     ${mode === 'suneung' ? `<p class="note enote">영어 1~17번은 듣기 평가예요. 시작 후 25분 동안 시험장 소리를 끄고 "듣기 평가 중"을 띄워요. 듣기 음원은 따로 틀어 주세요.</p>` : ''}
     <div class="fstart"><button class="btn pri big" type="submit">시험 시작</button></div>
   </form>`;
+  $('#resume')?.addEventListener('click', () => { if (S.run) { setSys(S.run.cfg.sys); go('exam'); } else setup(); });
   $$('.seg button').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.m); setup(); });
   const f = $('#f');
   f.elements.sys?.addEventListener('change', () => { const d = Object.fromEntries(new FormData(f)); store.set('cfg', { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam }); setup(); });

@@ -9,7 +9,7 @@ import { bell, stopNoise } from '../lib/noise.js';
 import { loadPaper, mountPaper } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { nzStart } from '../services/sound.js';
-import { anaClock, answered, finishSession, setHands, showKeys, suddenEvent } from './guard.js';
+import { anaClock, answered, finishSession, saveRun, setHands, showKeys, suddenEvent } from './guard.js';
 import { checkSheet, markCur, renderOMR } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { customSpec } from './scan.js';
@@ -19,6 +19,21 @@ export function makeSession(key, c) {
   let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
   if (choice === undefined) choice = null;
   return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
+}
+// 새로고침 전에 남겨 둔 시험(guard.js saveRun)을 되살려요. JSON에 빠지는 배점 함수(defaultPts)는 다시 붙이고,
+// 꺼져 있던 시간은 화면 이탈로 세지 않아요. 6시간 지났거나 남은 교시가 없으면 null
+export function restoreRun(x) {
+  const r = x?.run;
+  if (!r || !Array.isArray(r.queue) || !(Date.now() - x.at < 6 * 3600e3) || !r.queue.slice(r.i).some(q => q && !q.brk)) return null;
+  const c = r.cfg || {}; setSys(c.sys);
+  for (const q of r.queue) if (q && !q.brk) {
+    const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : SUBJ()[q.key];
+    if (!fresh) return null;
+    q.spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
+  }
+  if (r.queue[r.i]) r.queue[r.i].awayAt = null;
+  r.done = r.queue.slice(0, r.i).filter(q => !q.brk); r.speaking = false; // JSON으로 끊긴 같은 교시 연결을 다시 이어요
+  return r;
 }
 export function startRun(mode, c) {
   setSys(c.sys); let queue;
@@ -116,6 +131,7 @@ export function exam() {
   ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>OMR 답안지는 마지막에 옮겨 적어요. 위 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 10분 전이 되면 저절로 열려요.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 풀어 주세요.<br>시간이 끝나면 답을 입력해 채점해요.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·C·↑↓)를 받지 않게
   if (digital && (!tr || sess.tx)) renderOMR($('#omr'), sess, S.run.mode);
   S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
   if (paperOn) {
@@ -150,7 +166,7 @@ export function exam() {
   syncNoise();
   $('#keys').onclick = showKeys;
   $('#mute').onclick = () => { if (!S.run.noise) return toast('시험 설정에서 소리를 고르면 켤 수 있어요'); S.run.muted = !S.run.muted; syncNoise(); if (!S.run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 나요'); };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === S.run?.queue[S.run.i]) { S.run = null; hush(); stopNoise(); go('home'); } };
+  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 갈까요? 이번 기록은 저장되지 않아요.', '그만두기') && sess === S.run?.queue[S.run.i]) { S.run = null; saveRun(true); hush(); stopNoise(); go('home'); } };
   let busy = false;
   $('#submit').onclick = async () => {
     if (busy) return; busy = true;
@@ -168,7 +184,9 @@ export function exam() {
     try { navigator.vibrate?.(15); } catch {}
   };
   keepAwake(true);
-  const said = { start: (!prep && !sess.at) || (!fresh && Date.now() >= sess.t0), pre: Date.now() >= sess.t0 - 300000 };
+  // 이미 한 안내(종료 10분·5분 전, 듣기 끝)는 교시에 남겨 둬요. 나갔다 돌아와도 다시 울리지 않게
+  const said = (sess.said ??= {});
+  said.start ||= (!prep && !sess.at) || (!fresh && Date.now() >= sess.t0);
   let bannerT = 0;
   const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; if (k) bell(k); clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 6000); };
   // 안내방송 (js/broadcast.js): 차임 → 화면 글 → 음성. 음성 중에는 시험장 소리를 잠깐 꺼요
@@ -222,10 +240,10 @@ export function exam() {
     if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
     if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end, onstart: () => { if (S.run) S.run.speaking = true; }, onend: () => { if (S.run) S.run.speaking = false; } }); finishSession(); }
   };
-  S.tick = setInterval(step, 250); step();
+  S.tick = setInterval(() => { step(); saveRun(); }, 250); step(); saveRun(true);
 }
 export function breakView(item) {
-  stopNoise();
+  stopNoise(); S.curSess = null;
   const next = S.run.queue.slice(S.run.i + 1).find(x => !x.brk);
   // 실제 시간표면 다음 교시 예비령(본령 5분 전)까지 쉬어요
   const end = (item.end ??= next?.at ? Math.max(Date.now(), next.at - 300000) : Date.now() + item.min * 60000);
@@ -234,8 +252,9 @@ export function breakView(item) {
     ${next ? `<div class="coach"><b>쉬는 시간 루틴</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
     <div class="row"><button class="btn" id="stop">그만하고 채점</button><button class="btn pri" id="skip">바로 다음 교시</button></div></div>`;
   $('#skip').onclick = () => { S.run.i++; exam(); };
-  $('#stop').onclick = () => { S.run.i = S.run.queue.length; go('score'); };
+  $('#stop').onclick = async () => { if (await ask('남은 교시는 보지 않고 지금까지 본 교시만 채점할까요?', '채점하기') && S.run?.queue[S.run.i] === item) { S.run.i = S.run.queue.length; saveRun(true); go('score'); } };
   if (S.tick) clearInterval(S.tick);
+  saveRun(true);
   S.tick = setInterval(() => { const l = (end - Date.now()) / 1000; if ($('#br')) $('#br').textContent = fmt(l); if (l <= 0) { S.run.i++; exam(); } }, 500);
 }
 // 쉬는 시간에 다음 교시를 준비하는 짧은 루틴

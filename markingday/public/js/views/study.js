@@ -36,10 +36,12 @@ export async function runPlan(btn) {
 export function bindAsk() {
   $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진을 골랐어요' : ''; };
   $('#aiask').onclick = async e => {
+    // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
+    const btn = e.currentTarget; if (btn.disabled) return;
     const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
     if (!question && !f) return toast('궁금한 것을 적거나 문제 사진을 골라 주세요');
-    let image = null; if (f) { try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } }
-    const j = await askAI('ask', { subject, question, ...IMG(image) }, e.currentTarget);
+    let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } finally { btn.disabled = false; } }
+    const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
     if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }
@@ -84,7 +86,7 @@ export function study() {
   const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; } store.set('studyRun', x); study(); };
+    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
     $('#save').onclick = () => saveStudy();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
