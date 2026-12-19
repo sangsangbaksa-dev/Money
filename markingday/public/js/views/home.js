@@ -54,7 +54,7 @@ export function home() {
     <button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정 ${icon('arrow')}</span></button>
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
-      ${tg.length ? tg.map(([s, v]) => { const l = latest[s]; const p = l ? Math.max(0, Math.min(100, (l.score / v) * 100)) : 0;
+      ${tg.length ? tg.map(([s, v]) => { const l = latest[s]; const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있어요.</p>`}
     </div>

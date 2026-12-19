@@ -14,9 +14,11 @@ export function bubbles(q, sess) {
   for (let v = 1; v <= nc; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${v}</button>`;
   return h;
 }
+// 숫자 칸 버튼을 화면낭독기가 읽을 이름 (예: 수험번호 3번째 자리)
+const digitName = (q, label) => /^id(\d)$/.test(q) ? `수험번호 ${+q[2] + 1}번째 자리` : /^(\d+)_(\d)$/.test(q) ? `${q.split('_')[0]}번 ${['백', '십', '일'][+q.split('_')[1]]}의 자리` : ({ g: '학년', c0: '반 십의 자리', c1: '반 일의 자리', n0: '번호 십의 자리', n1: '번호 일의 자리' })[q] || label || '숫자';
 export function digitCol(q, sess, label) {
   const m = sess.marks[q] || [];
-  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}">${d}</button>`).join('')}</div>`;
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
 }
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };

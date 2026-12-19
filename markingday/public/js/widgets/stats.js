@@ -92,7 +92,7 @@ function dayGroups(records, type) {
 function trendCell(hist) {
   const h = Array.isArray(hist) ? hist : [];
   if (!h.length) return '<td class="rctr">-</td>';
-  const best = r1(Math.max(...h.map(r => +r.score))), last = h.slice(-5), pc = last.map(r => Math.max(0, Math.min(100, (+r.score / +r.max) * 100)));
+  const best = r1(Math.max(...h.map(r => +r.score))), last = h.slice(-5), pc = last.map(r => Math.max(0, Math.min(100, (+r.max > 0 ? (+r.score / +r.max) * 100 : 0))));
   const label = `최근 ${last.length}회 ${last.map(r => r1(+r.score)).join('→')}점, 최고 ${best}점`;
   if (pc.length < 2) return `<td class="rctr" aria-label="${esc(label)}"><small>최고 ${best}</small></td>`;
   const W = 56, H = 18, lo = Math.min(...pc), hi = Math.max(...pc), span = hi - lo || 1;

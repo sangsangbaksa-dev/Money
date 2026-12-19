@@ -26,7 +26,7 @@ export function endFocus(done) {
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
 // 화면을 옮길 때: 집중 타이머 화면이 아니면 화면 꺼짐 방지를 끄고, 끝난 집중 타이머를 기록해요
-onNavigate(v => { if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(v); });
+onNavigate(v => { if (v !== 'noise') app.oninput = null; if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(v); });
 // 시험 화면으로 들어가거나 나올 때는 지난 집중 타이머 종소리를 울리지 않아요(기록만)
 export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && Date.now() >= f.end) endFocus(!quiet); }
 export function noise() {
@@ -47,7 +47,7 @@ export function noise() {
   </div>
   <div class="card">
     <div class="chips">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="chipb" data-p="${k}">${p.name}</button>`).join('')}</div>
-    ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${lv[k]}" aria-label="${l}"><button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
+    ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${Number.isFinite(+lv[k]) ? +lv[k] : 0}" aria-label="${l}"><button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
     <div class="slider"><span>소음 빈도 <b id="mvb">${lv.step || 3}단계</b></span><input type="range" min="1" max="5" step="1" id="mv" value="${lv.step || 3}" aria-label="소음 빈도 1~5단계, 높을수록 자주"><span></span></div>
     <button class="btn big" id="tog">${on ? '소리 끄기' : '소리 켜기'}</button>
     <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
