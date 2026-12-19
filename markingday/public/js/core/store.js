@@ -20,7 +20,7 @@ export function syncSoon(ms = 1500) { if (!acct.configured || !acct.currentUser(
 export async function runSync() {
   if (syncing) return false;
   syncing = true;
-  try { const r = await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
+  try { const r = await Promise.race([acct.sync(store), new Promise((_, no) => setTimeout(() => no(new Error('sync timeout')), 60000))]); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
   catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
 }
 let warned = false;
