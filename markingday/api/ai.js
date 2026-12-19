@@ -84,6 +84,23 @@ function badScan(p) {
   if (imgs > SCAN_IMGS || pdfs > 1 || total > SCAN_MAX) return SCAN_BIG;
   return '';
 }
+// 본문 전체 6MB(사진·PDF 합계 3.5~4MB + 글), 사진·파일을 뺀 글 부분은 합계 120KB까지.
+// 앱은 글을 대부분 수백~수천 자로 줄여 보내서 정상 사용은 닿지 않아요. AI를 부르기 전에 걸러요.
+const BODY_MAX = 6_000_000, TEXT_MAX = 120_000;
+function tooBig(req, p) {
+  const len = +req.headers?.['content-length'];
+  if (len > BODY_MAX) return SCAN_BIG;
+  let n = 0;
+  const walk = (v, d) => {
+    if (n > TEXT_MAX || d > 8) { n = TEXT_MAX + 1; return; }
+    if (typeof v === 'string') n += v.length;
+    else if (Array.isArray(v)) for (const x of v) walk(x, d + 1);
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], d + 1);
+  };
+  for (const k of Object.keys(p)) if (k !== 'image' && k !== 'files') walk(p[k], 0);
+  if (Array.isArray(p.files)) for (const f of p.files) if (f && typeof f === 'object') for (const k of Object.keys(f)) if (k !== 'data') walk(f[k], 1);
+  return n > TEXT_MAX ? '보내는 내용이 너무 길어요. 줄여서 다시 눌러 주세요' : '';
+}
 const SCAN_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -422,8 +439,8 @@ export default async function handler(req, res) {
   if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽지 못했어요' });
   const { kind, uid = '' } = body;
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
-  const bad = kind === 'omrscan' ? badScan(payload) : badImage(payload);
-  if (bad) return res.status(bad === SCAN_BIG ? 413 : 400).json({ error: bad });
+  const bad = tooBig(req, payload) || (kind === 'omrscan' ? badScan(payload) : badImage(payload));
+  if (bad) return res.status(bad === SCAN_BIG || bad.startsWith('보내는 내용') ? 413 : 400).json({ error: bad });
   const job = build(kind, payload);
   if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없어요' : AI_EMPTY[kind] || '모르는 요청이에요' });
 

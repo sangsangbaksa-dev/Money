@@ -224,8 +224,8 @@ export function register(api) {
     if (!L.find(r => r.id === cmp.a)) cmp.a = L[L.length - 2].id;
     if (!L.find(r => r.id === cmp.b) || cmp.b === cmp.a) cmp.b = (lastOf(L).id !== cmp.a ? lastOf(L) : L.find(r => r.id !== cmp.a)).id;
     const A = L.find(r => r.id === cmp.a), B = L.find(r => r.id === cmp.b);
-    const opt = sel => L.slice().reverse().map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(recLabel(r))} · ${r.score}점</option>`).join('');
-    const pct = r => (r.max ? (r.score / r.max) * 100 : 0);
+    const opt = sel => L.slice().reverse().map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(recLabel(r))} · ${num(r.score)}점</option>`).join('');
+    const pct = r => (r.max ? (num(r.score) / r.max) * 100 : 0);
     const row = (label, a, b, d, good, unit = '') => `<tr><th scope="row">${label}</th><td class="ex-num">${a}</td><td class="ex-num">${b}</td><td class="ex-num ${d == null || Math.abs(d) < 0.05 ? '' : (d > 0) === good ? 'ex-okt' : 'ex-bad'}">${d == null ? '-' : sign(d) + unit}</td></tr>`;
     const wa = new Set(A.wrong.map(w => String(w.q))), wb = new Set(B.wrong.map(w => String(w.q)));
     const both = [...wa].filter(q => wb.has(q)), onlyA = [...wa].filter(q => !wb.has(q)), onlyB = [...wb].filter(q => !wa.has(q));
@@ -237,9 +237,9 @@ export function register(api) {
       <div class="card"><div class="ex-pick"><label>A 시험<select id="exc-a">${opt(cmp.a)}</select></label><button type="button" class="iconbtn ex-swap" id="exc-swap" aria-label="A와 B 바꾸기">${icon('exCompare')}</button><label>B 시험<select id="exc-b">${opt(cmp.b)}</select></label></div></div>
       <div class="card"><div class="ch"><h3>나란히 보기</h3></div><div class="ex-tablewrap"><table class="ex-table ex-cmp"><thead><tr><th></th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
         ${row('날짜', esc(A.date.slice(2).replace(/-/g, '.')), esc(B.date.slice(2).replace(/-/g, '.')), null)}
-        ${row('점수', `${A.score}/${A.max}`, `${B.score}/${B.max}`, sameMax ? B.score - A.score : null, true)}
+        ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
-        ${row('맞은 수', `${num(A.right)}/${A.total}`, `${num(B.right)}/${B.total}`, num(B.right) - num(A.right), true)}
+        ${row('맞은 수', `${num(A.right)}/${num(A.total)}`, `${num(B.right)}/${num(B.total)}`, num(B.right) - num(A.right), true)}
         ${row('틀린 수', A.wrong.length, B.wrong.length, B.wrong.length - A.wrong.length, false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
