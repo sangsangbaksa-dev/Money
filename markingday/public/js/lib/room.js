@@ -46,9 +46,8 @@ export async function pushDays(totals, force = false) {
     .map(([day, sec]) => ({ user_id: me, day, sec: Math.min(86400, Math.round(sec)), updated_at: new Date().toISOString() }));
   const body = JSON.stringify(rows.map(r => [r.day, r.sec]));
   if (!rows.length || (!force && (body === lastBody || Date.now() - lastPush < 60000))) return false;
-  lastPush = Date.now();
   await run((await T('sr_daily')).upsert(rows, { onConflict: 'user_id,day' }));
-  lastBody = body;
+  lastPush = Date.now(); lastBody = body;
   return true;
 }
 
