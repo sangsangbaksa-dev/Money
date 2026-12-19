@@ -1,6 +1,8 @@
 // 첫 방문 → 체험 → 과목 선택 → 모바일 마킹 → 학습 홈. smoke.mjs에서 호출해요.
 import assert from 'node:assert/strict';
 
+// 계정 서버가 설정돼 있으면 로그인 화면으로 막혀요. 검사는 로컬 모드(Supabase 빈 값)로 돌려요
+export const localMode = ctx => ctx.route(/\/js\/config\.js$/, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/(SUPABASE_(?:URL|ANON_KEY):\s*)'[^']*'/g, "$1''") }); });
 export async function checkMobile(browser, base) {
   const ctx = await browser.newContext({
     viewport: { width: 360, height: 760 }, hasTouch: true,
@@ -8,6 +10,7 @@ export async function checkMobile(browser, base) {
   });
   try {
     await ctx.route(/^https:/, r => r.abort());
+    await localMode(ctx);
     const page = await ctx.newPage(), errors = [];
     page.setDefaultTimeout(10000);
     page.on('pageerror', e => errors.push(e.message));
