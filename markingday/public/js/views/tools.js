@@ -10,7 +10,7 @@ export const addTool = t => { if (t && t.view && !TOOLS.some(x => x.id === t.id)
 
 // 최근 연 도구 4개를 맨 위에 보여 줘요 (store 'toolsRecent' = [id, ...])
 const recent = () => { const l = store.get('toolsRecent', []); return (Array.isArray(l) ? l : []).map(id => TOOLS.find(t => t.id === id)).filter(Boolean).slice(0, 4); };
-const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '')).toLowerCase())}" data-go="${esc(t.view)}" data-tool="${esc(t.id)}">${icon(t.icon in I ? t.icon : 'spark')}<b>${esc(t.title)}</b><span>${esc(t.sub || '')}</span></button>`;
+const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '') + ' ' + ((GROUPS.find(([g]) => g === t.group) || [])[1] || '')).toLowerCase())}" data-go="${esc(t.view)}" data-tool="${esc(t.id)}">${icon(t.icon in I ? t.icon : 'spark')}<b>${esc(t.title)}</b><span>${esc(t.sub || '')}</span></button>`;
 
 export function tools() {
   const R = recent();
