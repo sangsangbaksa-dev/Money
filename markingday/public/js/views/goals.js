@@ -19,9 +19,9 @@ export function goals() {
     <button class="btn pri big" type="submit">저장</button>
   </form>`;
   $('#gf').onsubmit = e => {
-    e.preventDefault(); const fd = new FormData(e.target), t = {};
-    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') t[k.slice(2)] = +v;
+    e.preventDefault(); const fd = new FormData(e.target), t = {}; let fixed = false;
+    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
     store.set('goals', { dday: { label: fd.get('label') || '목표일', date: fd.get('date') || '' }, targets: t });
-    toast('저장했어요'); go('home');
+    toast(fixed ? '목표 점수는 0~100점으로 맞춰서 저장했어요' : '저장했어요'); go('home');
   };
 }
