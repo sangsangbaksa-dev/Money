@@ -52,11 +52,12 @@ export const EVENTS = [
   { msg: '앞자리에서 시험지를 크게 넘겨요', snd: ['paper'] },
   { msg: '감독관이 교실 앞을 가로질러 걸어가요', snd: ['steps'] },
 ];
+let eventT = 0;
 export function suddenEvent(sess, loud) {
   const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
   sess.events++;
   const b = $('#banner');
-  if (b) { b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); setTimeout(() => { b.hidden = true; b.classList.remove('event'); }, 5000); }
+  if (b) { b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT); eventT = setTimeout(() => { b.hidden = true; b.classList.remove('event'); }, 5000); }
   if (!loud || !S.run?.noise) return;
   const lv = S.run.noise; // 잠깐 크게 냈다가 4초 뒤 원래 세기로
   ev.snd.forEach(n => setLevel(n, Math.min(1, (+lv[n] || 0) * 2 + .35)));

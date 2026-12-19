@@ -65,9 +65,10 @@ export async function askAI(kind, payload, btn) {
   let ok = false;
   try {
     const tk = await acct.accessToken(), headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
-    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }) });
+    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }), ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}) });
     const j = await r.json().catch(() => null);
-    if (!j) throw new Error('off');
+    // api가 아예 없는 곳(로컬 등)은 404, 그 밖에 읽지 못한 응답은 잠깐의 문제로 봐요
+    if (!j) throw [404, 405, 501].includes(r.status) ? new Error('off') : Object.assign(new Error('지금 답하지 못했어요. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
     // 무료 사용자에게는 숫자와 다시 쓰는 시각이 들어간 플러스 안내 창을 보여 줘요. 전체 한도('all')면 짧은 알림 그대로예요
     if (r.status === 429 && j.reason === 'user') {
@@ -82,7 +83,7 @@ export async function askAI(kind, payload, btn) {
     ok = true; await thought();
     return j;
   } catch (e) {
-    toast(e.http ? e.message : '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요');
+    toast(e.http ? e.message : e.message === 'off' ? '마킹쌤은 배포한 웹사이트 버전에서 쓸 수 있어요' : '지금 답하지 못했어요. 잠시 뒤 다시 눌러 주세요');
     return null;
   } finally { if (!ok) thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } }
 }

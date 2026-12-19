@@ -37,6 +37,11 @@ function allow(id, cap = PER_USER) {
   box.by.set(id, n + 1); box.all++;
   return '';
 }
+// 실패한 요청은 횟수에서 빼요. 성공했을 때만 하루 몫이 줄어요
+function refund(id) {
+  const n = box.by.get(id) || 0;
+  if (n > 0) { box.by.set(id, n - 1); if (box.all > 0) box.all--; }
+}
 
 const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 친절한 과외 선생님이야.
 - 반말 말고 부드러운 존댓말로, 짧고 분명하게 써. 중요한 말은 **굵게** 표시해도 돼.
@@ -431,9 +436,14 @@ export default async function handler(req, res) {
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const pro = await proOf(req);
-  const userCap = pro ? PLUS_PER_USER : PER_USER, blocked = allow(`${clip(uid, 20)}|${ip}`, userCap);
+  const userCap = pro ? PLUS_PER_USER : PER_USER, who = `${clip(uid, 20)}|${ip}`, blocked = allow(who, userCap), day0 = box.day;
   if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI를 찾는 사람이 많아 전체 한도가 찼어요. 내일 다시 써 주세요', reason: 'all' });
   if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요', reason: 'user', cap: userCap });
+
+  // 여기서부터 실패 응답(4xx·5xx)을 보내면 올려 둔 횟수를 되돌려요
+  let refunded = false;
+  const send = res.status.bind(res);
+  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } return send(c); };
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';
@@ -447,6 +457,7 @@ export default async function handler(req, res) {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: mkBody(m),
+    signal: AbortSignal.timeout(25000),
   });
   // 모델이 없거나(404) 이 키로 쓸 수 없다고 하면 대체 모델로 한 번만 다시 불러요
   const missing = async r => {

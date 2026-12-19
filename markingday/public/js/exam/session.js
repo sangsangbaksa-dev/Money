@@ -169,7 +169,8 @@ export function exam() {
   };
   keepAwake(true);
   const said = { start: (!prep && !sess.at) || (!fresh && Date.now() >= sess.t0), pre: Date.now() >= sess.t0 - 300000 };
-  const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; if (k) bell(k); setTimeout(() => (b.hidden = true), 6000); };
+  let bannerT = 0;
+  const banner = (t, k) => { const b = $('#banner'); if (!b) return; b.textContent = t; b.hidden = false; if (k) bell(k); clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 6000); };
   // 안내방송 (js/broadcast.js): 차임 → 화면 글 → 음성. 음성 중에는 시험장 소리를 잠깐 꺼요
   const voice = S.run.cfg.voice !== 'off', script = scriptFor(S.run.mode === 'suneung' ? sess.key : 'naesin');
   const ent = id => script.find(x => x.id === id);
