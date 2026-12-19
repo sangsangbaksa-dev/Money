@@ -141,12 +141,29 @@ export const hasCheckout = () => !!CONFIG.CHECKOUT_URL;
 
 // ── 동기화: 기록은 id 단위로 합치고, 나머지 데이터(노트·목표·공부 기록 등)는 키마다 최신 것이 이긴다.
 // 서버 쪽은 RLS로 본인 행만 읽고 쓸 수 있다.
+// 한 번에 1000행씩 끝까지 받아요 (서버 기본 행 제한 때문에 일부가 빠지지 않게). 에러는 그대로 돌려줘요
+async function fetchAll(page, size = 1000) {
+  const data = [];
+  for (let from = 0; ; ) {
+    const { data: part, error } = await page(from, from + size - 1);
+    if (error) return { data: null, error };
+    data.push(...(part || [])); from += (part || []).length;
+    if (!part || !part.length) return { data, error: null }; // 서버 행 제한이 1000보다 작아도 빈 페이지가 나올 때까지 받아요
+  }
+}
+const readStamp = () => { try { return JSON.parse(localStorage.getItem('md.kvStamp')) || {}; } catch { return {}; } };
+// 지금 저장된 stamp 위에 이번 sync에서 쓴 키만 얹어요. 동기화 도중 로컬에서 더 최근에 바뀐 키는 그대로 둬요
+export function mergeStamp(cur, wrote) {
+  const out = { ...cur };
+  for (const k in wrote) if (!((out[k] || 0) > wrote[k])) out[k] = wrote[k];
+  return out;
+}
 export async function sync(store) {
   if (!user) return { skipped: true };
   const before = JSON.stringify(store.get('records', []));
   const local = store.get('records', []);
   const deleted = store.get('deleted', []);
-  const { data: rows, error } = await sb.from('records').select('id, data, deleted');
+  const { data: rows, error } = await fetchAll((a, b) => sb.from('records').select('id, data, deleted').order('id').range(a, b));
   if (error) throw error;
   const remote = new Map(rows.map(r => [r.id, r]));
   const gone = new Set([...deleted, ...rows.filter(r => r.deleted).map(r => r.id)]);
@@ -167,18 +184,18 @@ export async function sync(store) {
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
   store.set('records', out); store.set('deleted', []);
 
-  const { data: kv, error: e2 } = await sb.from('user_data').select('key, value, updated_at');
+  const { data: kv, error: e2 } = await fetchAll((a, b) => sb.from('user_data').select('key, value, updated_at').order('key').range(a, b));
   if (e2) throw e2;
-  const stamp = store.get('kvStamp', {});
+  const stamp = { ...store.get('kvStamp', {}) }, wrote = {};
   const push = [], pulled = [], now = Date.now();
   const keys = new Set([...(kv || []).map(r => r.key), ...lsKeys()].filter(isSyncKey));
   for (const k of keys) {
     const r = kv?.find(x => x.key === k), has = localStorage.getItem('md.' + k) !== null;
     const lt = stamp[k] || 0, rt = r ? Date.parse(r.updated_at) : 0;
-    if (r && (rt > lt || !has)) { localStorage.setItem('md.' + k, JSON.stringify(r.value)); stamp[k] = rt; pulled.push(k); }
-    else if (has && (lt > rt || !r)) { const t = lt || now; stamp[k] = t; push.push({ user_id: user.id, key: k, value: store.get(k, null), updated_at: new Date(t).toISOString() }); }
+    if (r && (rt > lt || !has)) { localStorage.setItem('md.' + k, JSON.stringify(r.value)); stamp[k] = rt; wrote[k] = rt; pulled.push(k); }
+    else if (has && (lt > rt || !r)) { const t = lt || now; stamp[k] = t; wrote[k] = t; push.push({ user_id: user.id, key: k, value: store.get(k, null), updated_at: new Date(t).toISOString() }); }
   }
   for (let i = 0; i < push.length; i += 50) { const { error: e3 } = await sb.from('user_data').upsert(push.slice(i, i + 50)); if (e3) throw e3; }
-  localStorage.setItem('md.kvStamp', JSON.stringify(stamp));
+  localStorage.setItem('md.kvStamp', JSON.stringify(mergeStamp(readStamp(), wrote)));
   return { count: out.length, changed: pulled.length > 0 || JSON.stringify(out) !== before };
 }
