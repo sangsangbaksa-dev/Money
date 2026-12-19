@@ -29,6 +29,16 @@ export function ask(msg, ok = '확인', cancel = '취소') {
     document.body.append(d); $('[data-a="1"]', d).focus();
   });
 }
+// 떠 있는 확인 창: Esc로 닫고(취소와 같아요), Tab은 창 안에서만 돌아요
+document.addEventListener('keydown', e => {
+  const d = [...document.querySelectorAll('.dlg')].pop(); if (!d || e.defaultPrevented) return;
+  if (e.key === 'Escape') { e.preventDefault(); d.remove(); d.cancel?.(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...d.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
+  if (!f.length) return;
+  const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
+  e.preventDefault(); f[n].focus();
+});
 export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
 export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
