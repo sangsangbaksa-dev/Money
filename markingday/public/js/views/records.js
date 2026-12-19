@@ -151,7 +151,7 @@ export function bindBackup() {
 }
 export function chart(rs, tgt) {
   if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
-  const W = 340, H = 170, L = 30, T = 18, B = 24, max = rs[0].max, n = rs.length;
+  const W = 340, H = 170, L = 30, T = 18, B = 24, max = Math.max(1, +rs[0].max || 100), n = rs.length;
   const x = i => L + (i * (W - L - 14)) / (n - 1), y = v => T + (1 - v / max) * (H - T - B);
   const pts = rs.map((r, i) => `${x(i)},${y(r.score)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 흐름">
