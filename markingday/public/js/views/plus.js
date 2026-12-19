@@ -66,7 +66,7 @@ export function plus() {
   $('#paid')?.addEventListener('click', async () => {
     let on;
     try { on = await acct.refreshProfile(); } catch { return toast('결제 상태를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); }
-    toast(on ? '플러스가 켜졌어요' : '아직 결제 확인 전이에요. 잠시 뒤 다시 눌러 주세요'); plus();
+    toast(on ? '플러스가 켜졌어요' : '아직 결제 확인 전이에요. 잠시 뒤 다시 눌러 주세요'); if (document.body.dataset.view === 'plus') plus();
   });
   $('#pwait')?.addEventListener('click', () => { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); plus(); });
 }
