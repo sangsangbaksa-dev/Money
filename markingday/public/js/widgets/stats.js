@@ -46,7 +46,7 @@ export function gradeFromCuts(score, cuts) {
 export const gradeOf = rec => (rec && fin(rec.grade) && +rec.grade >= 1 && +rec.grade <= 9 ? Math.round(+rec.grade) : rec ? gradeFromCuts(rec.score, getCuts(rec.id)) : null);
 
 export function renderCutEditor(container, rec, onSave) {
-  const max = fin(rec.max) ? +rec.max : 100, saved = normCuts(getCuts(rec.id));
+  const max = fin(rec.max) && +rec.max > 0 ? +rec.max : 100, saved = normCuts(getCuts(rec.id));
   container.innerHTML = `<form class="cutf" novalidate>
     <p class="muted">이 시험의 등급컷(원점수)을 아는 만큼 넣으면 등급을 계산해 드려요.</p>
     <div class="cutgrid">${saved.map((v, i) => `<label><span>${i + 1}등급</span><input name="c${i + 1}" type="number" min="0" max="${esc(max)}" step="0.1" inputmode="decimal" value="${v ?? ''}" placeholder="-" aria-label="${i + 1}등급 컷"></label>`).join('')}</div>
@@ -109,7 +109,7 @@ export function renderReportCard(container, records, { type = 'suneung', date } 
   const subs = Object.keys(G[pick]).sort((a, b) => subOrder(a) - subOrder(b) || a.localeCompare(b));
   const prevOf = s => { for (let i = days.indexOf(pick) - 1; i >= 0; i--) if (G[days[i]][s]) return G[days[i]][s]; return null; };
   const histOf = s => days.slice(0, days.indexOf(pick) + 1).map(d => G[d][s]).filter(r => r && fin(r.score) && +r.max > 0);
-  const rows = subs.map(s => { const r = G[pick][s], p = prevOf(s); return { s, r, p, g: gradeOf(r), d: p ? +r.score - +p.score : null, h: histOf(s) }; });
+  const rows = subs.map(s => { const r = G[pick][s], p = prevOf(s); return { s, r, p, g: gradeOf(r), d: p && fin(r.score) && fin(p.score) ? +r.score - +p.score : null, h: histOf(s) }; });
   const sum = list => ({ cur: list.reduce((a, x) => a + (+x.r.score || 0), 0), max: list.reduce((a, x) => a + (+x.r.max || 0), 0), d: list.some(x => x.d !== null) ? list.reduce((a, x) => a + (x.d ?? 0), 0) : null, n: list.filter(x => x.d !== null).length });
   const kst = rows.filter(x => x.s === '국어' || x.s === '수학' || isTam(x.s)), tot = sum(rows), k = sum(kst);
   const graded = rows.filter(x => x.g), avgG = graded.length ? r1(graded.reduce((a, x) => a + x.g, 0) / graded.length) : null;
