@@ -70,7 +70,7 @@ export async function academy() {
   $('#acjoin').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
     try { const id = await A.joinOrg(f.elements.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 들어왔어요'); await academy(); }
-    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 맞지 않거나 이미 쓴 코드예요' : '들어가지 못했어요: ' + er.message); busy(b, false); }
+    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 맞지 않거나 이미 쓴 코드예요' : /too many tries/.test(er.message) ? '코드를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' : '들어가지 못했어요: ' + er.message); busy(b, false); }
   };
 }
 
