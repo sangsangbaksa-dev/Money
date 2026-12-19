@@ -63,7 +63,9 @@ export async function academy() {
     <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
   $('#acnew').onsubmit = async e => {
-    e.preventDefault(); const f = e.target, b = $('button', f); busy(b, true);
+    e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
+    if (!f.elements.n.value.trim()) return toast('학원 이름을 넣어 주세요');
+    busy(b, true);
     try { const id = await A.createOrg(f.elements.n.value.trim(), f.elements.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원을 만들었어요'); at.org = null; await academy(); }
     catch (er) { fail(er); busy(b, false); }
   };
@@ -96,7 +98,15 @@ async function orgPage() {
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
-  $('#acnewc').onsubmit = async e => { e.preventDefault(); const f = e.target; busy($('button', f), true); try { at.cls = await A.addClass(o.id, f.elements.n.value.trim(), f.elements.g.value.trim()); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); } };
+  $('#acnewc').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
+    const name = f.elements.n.value.trim().replace(/\s+/g, ' '), grade = f.elements.g.value.trim();
+    if (!name) return toast('반 이름을 넣어 주세요');
+    busy(b, true);
+    // 같은 이름 반이 이미 있으면 한 번 물어봐요 (답안지·성적표에서 헷갈려요)
+    if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있어요. 같은 이름으로 또 만들까요?`, '만들기')) return busy(b, false);
+    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); }
+  };
   $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보낼까요? 맡은 반은 원장님이 볼 수 있어요.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
   $$('[data-tc]').forEach(s => s.onchange = async () => { try { await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요'); } catch (er) { fail(er); orgPage(); } });
@@ -134,7 +144,9 @@ async function classPage() {
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
   if (ta) {
-    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l); $('#acprev').textContent = l.length ? `${l.length}명을 넣어요` + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
+    // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요
+    const skipped = (txt, n) => Math.max(0, txt.split(/\r?\n/).filter(l => l.trim()).length - n);
+    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 넣어요` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 빼요` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
     $('#acadd').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
       try {

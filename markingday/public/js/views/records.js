@@ -17,8 +17,9 @@ export function records() {
   }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
   const avg = Math.round((rs.reduce((a, r) => a + r.score, 0) / rs.length) * 10) / 10, best = Math.max(...rs.map(r => r.score));
-  const total = rs[rs.length - 1].total, bins = [];
-  for (let s = 1; s <= total; s += 10) { const e = Math.min(total, s + 9); let wrong = 0; rs.forEach(r => r.wrong.forEach(w => w.q >= s && w.q <= e && wrong++)); bins.push({ s, e, rate: wrong / ((e - s + 1) * rs.length) }); }
+  const total = Math.max(...rs.map(r => num(r.total) || 0)), bins = [];
+  // 문항 수가 다른 시험이 섞여도 그 구간에 실제 있던 문항만 분모로 센다
+  for (let s = 1; s <= total; s += 10) { const e = Math.min(total, s + 9); let wrong = 0, seen = 0; rs.forEach(r => { const t = num(r.total) || 0; if (t >= s) seen += Math.min(e, t) - s + 1; r.wrong.forEach(w => w.q >= s && w.q <= e && w.q <= t && wrong++); }); bins.push({ s, e, rate: seen ? wrong / seen : 0 }); }
   const worst = bins.slice().sort((a, b) => b.rate - a.rate)[0];
   const unitCount = {}; wrongItems().filter(w => w.rec.subject === pick && w.unit).forEach(w => (unitCount[w.unit] = (unitCount[w.unit] || 0) + 1));
   const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);

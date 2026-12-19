@@ -27,7 +27,7 @@ async function client() {
     if (e === 'PASSWORD_RECOVERY') recovering = true;
     const was = user?.id; user = s?.user || null;
     // 콜백 안에서 Supabase를 다시 부르면 멈출 수 있어서 한 박자 뒤에 처리해요
-    if (user?.id !== was || e === 'PASSWORD_RECOVERY') setTimeout(async () => { claim(); await loadProfile(); emit(); }, 0);
+    if (user?.id !== was || e === 'PASSWORD_RECOVERY') setTimeout(async () => { claim(); try { await loadProfile(); } catch {} emit(); }, 0);
   });
   return sb;
 }
@@ -66,10 +66,12 @@ function claim() {
 export const legacyCount = () => { try { return localStorage.getItem('md.owner') ? 0 : (JSON.parse(localStorage.getItem('md.records')) || []).length; } catch { return 0; } };
 
 async function loadProfile() {
-  profile = null;
-  if (!user) return;
-  const { data } = await sb.from('profiles').select('plan, pro_until').eq('id', user.id).maybeSingle();
-  profile = data;
+  if (!user) { profile = null; return; }
+  if (profile && profile._uid !== user.id) profile = null; // 다른 계정의 상태가 남지 않게
+  // 오프라인·서버 오류면 마지막으로 확인한 상태(proCache)를 그대로 둬요. 구독이 풀린 것처럼 보이면 안 돼요
+  let res; try { res = await sb.from('profiles').select('plan, pro_until').eq('id', user.id).maybeSingle(); } catch { return; }
+  if (!res || res.error) return;
+  profile = res.data ? { ...res.data, _uid: user.id } : null;
   try { localStorage.setItem('md.proCache', JSON.stringify(isPro())); } catch {}
 }
 
