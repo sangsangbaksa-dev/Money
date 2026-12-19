@@ -52,7 +52,7 @@ UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다�
 레인(파일 소유권). 한 파일은 한 builder만 만진다.
 - **A 시험**: `exam/*`, `css/exam.css`
 - **B 학습**: `views/{notes,study,cards,noise,goals,drill}.js`, `views/feat/{study,life}.js`, `css/feat-{study,life}.css`
-- **C 분석·수익**: `views/{home,records,report,plus,welcome,ai-hub,print,account,tools}.js`, `views/feat/{exam,ai}.js`, `css/feat-{exam,ai}.css`, `widgets/stats.js`, `css/stats.css`
+- **C 분석·수익**: `views/{home,records,report,plus,welcome,ai-hub,print,account,tools}.js`, `views/feat/{exam,ai,ai2}.js`, `css/feat-{exam,ai}.css`, `widgets/stats.js`, `css/stats.css`
 - **D 플랫폼**: `lib/*`, `services/*`, `api/ai.js`, `supabase/*`
 - **공용(직렬, 메인만)**: `core/*`, `domain/*`, `main.js`, `index.html`, `styles.css`, `sw.js`
 

@@ -60,8 +60,8 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `domain/course.js` | 181 | PREREQ, DEEP_MATH, parseOffered, matchMajor, recoFor, recoSubjects, suneungSet, catalogNames, kindOf, scoreSummary, semestersFor, makePlans | - |
 | `domain/data.js` | 92 | TAMGU, SUBJECTS, SUNEUNG_DAY, naesinSpec, NOISE_PRESETS, NOISE_MASTER, stepGain, stepRate, NOISE_LABELS, SUBJECTS28, SUNEUNG_DAY28, SYSTEMS | - |
 | `domain/migrate.js` | 35 | migrateOld | core/store, domain/data, domain/model |
-| `domain/model.js` | 60 | isDay, num, isObj, recs, goalsData, studyLog, wrongItems, setNote, runningSec, studyToday, week, dayTotals, todos, todayTodos, setTodayTodos, setMemo, setGrade, photoNotes, addPhotoNote, setPhotoNote, delPhotoNote | core/store, core/util, domain/photo |
-| `domain/photo.js` | 38 | PHOTO_SUBJECT, PHOTO_MAX, NOT_READ, parsePhoto, cleanPhotoNotes | - |
+| `domain/model.js` | 61 | isDay, num, isObj, recs, goalsData, studyLog, wrongItems, setNote, runningSec, studyToday, week, dayTotals, todos, todayTodos, setTodayTodos, setMemo, setGrade, photoNotes, addPhotoNote, setPhotoNote, delPhotoNote | core/store, core/util, domain/photo |
+| `domain/photo.js` | 68 | PHOTO_SUBJECT, PHOTO_MAX, NOT_READ, isChoiceAns, normPhotoAns, parsePhoto, cleanPhotoNotes | - |
 | `exam/coach.js` | 49 | coachCard, coachPayload, bindCoach | core/store, core/ui, core/util, core/state, domain/model, services/ai |
 | `exam/guard.js` | 74 | anaClock, setHands, answered, examSess, awayBack, EXAM_KEYS, showKeys, EVENTS, suddenEvent, finishSession | core/router, core/state, core/ui, core/util, lib/noise, exam/session |
 | `exam/namegrid.js` | 50 | JAMO, nameGrid, initName | core/store |
@@ -78,10 +78,10 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/noise.js` | 320 | DEFAULT_MASTER, setFreq, startNoise, setLevel, setMaster, stopNoise, previewSound, meterLevel, bell | - |
 | `lib/omrsheet.js` | 137 | SHEET, layout, hash, codeBits, homography, readSheet | - |
 | `lib/paper.js` | 222 | PAPER_MAX, pdfLib, savePaper, loadPaper, delPaper, prunePapers, readPaperFiles, pager, mountPaper, paperImages | - |
-| `lib/room.js` | 59 | ready, cleanNick, cleanCode, why, myRooms, createRoom, joinRoom, newCode, leave, setNick, setBadges, pushDays, board | lib/account |
+| `lib/room.js` | 60 | ready, cleanNick, cleanCode, why, myRooms, createRoom, joinRoom, newCode, leave, kick, setNick, setBadges, pushDays, board | lib/account |
 | `lib/sharecard.js` | 100 | shareCard | - |
-| `main.js` | 133 | - | core/router, core/state, core/store, core/theme, core/ui, core/util, domain/model, services/ai, widgets/stats, domain/migrate, lib/account, exam/scan, exam/score, exam/session, exam/setup, views/account, views/academy, views/ai-hub, views/course, views/cards, views/goals, views/drill, views/feat/ai, views/feat/exam, views/feat/exam2, views/feat/life, views/feat/life2, views/feat/study, views/feat/learn, views/feat/study2, views/feat/weekly, views/feat/study3, views/home, views/noise, views/notes, views/plus, views/print, views/records, views/report, views/study, views/challenge, views/room, views/tools, views/welcome |
-| `services/ai.js` | 78 | AI_LIMIT, plusState, isPlus, aiCap, trialDays, trialUsed, canTrial, capHits, paywall, uid, aiLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account |
+| `main.js` | 134 | - | core/router, core/state, core/store, core/theme, core/ui, core/util, domain/model, services/ai, widgets/stats, domain/migrate, lib/account, exam/scan, exam/score, exam/session, exam/setup, views/account, views/academy, views/ai-hub, views/course, views/cards, views/goals, views/drill, views/feat/ai, views/feat/ai2, views/feat/exam, views/feat/exam2, views/feat/life, views/feat/life2, views/feat/study, views/feat/learn, views/feat/study2, views/feat/weekly, views/feat/study3, views/home, views/noise, views/notes, views/plus, views/print, views/records, views/report, views/study, views/challenge, views/room, views/tools, views/welcome |
+| `services/ai.js` | 98 | AI_LIMIT, plusState, isPlus, aiCap, trialDays, trialUsed, canTrial, capHits, paywall, aiReset, aiUsed, capMsg, uid, aiLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account |
 | `services/device.js` | 14 | keepAwake | - |
 | `services/sound.js` | 8 | nzStart, nzFreq | domain/data, lib/noise |
 | `views/academy-crowd.js` | 67 | keyHtml, rushHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, views/academy-types |
@@ -97,7 +97,8 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/challenge.js` | 94 | PRESETS, badges, active, status, checkChallenge, challenge | core/store, core/ui, core/util, domain/model |
 | `views/course.js` | 92 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
 | `views/drill.js` | 76 | drill | core/router, core/store, core/ui, core/util, domain/model |
-| `views/feat/ai.js` | 439 | register | - |
+| `views/feat/ai.js` | 284 | register | - |
+| `views/feat/ai2.js` | 179 | register | - |
 | `views/feat/exam.js` | 264 | register | - |
 | `views/feat/exam2.js` | 256 | register | - |
 | `views/feat/learn.js` | 126 | register | - |
@@ -111,7 +112,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/home.js` | 136 | home, exams | core/router, core/store, core/ui, core/util, domain/model, lib/account, services/ai, widgets/stats, views/tools |
 | `views/noise.js` | 87 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/device, services/sound, views/study |
 | `views/notes.js` | 86 | notes, noteCard | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/score, views/photo |
-| `views/photo.js` | 83 | photoCardHTML, bindPhoto, photoNoteCard, bindPhotoNotes | core/ui, core/util, domain/model, domain/photo, services/ai, exam/score |
+| `views/photo.js` | 92 | photoCardHTML, bindPhoto, photoNoteCard, bindPhotoNotes | core/ui, core/util, domain/model, domain/photo, services/ai, exam/score |
 | `views/plus.js` | 71 | plus | core/router, core/store, core/ui, core/util, lib/account, domain/model, services/ai |
 | `views/print.js` | 21 | print | core/state, core/ui, core/util, domain/data, exam/omr |
 | `views/records.js` | 159 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/reflect |

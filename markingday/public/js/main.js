@@ -22,6 +22,7 @@ import { openCards } from './views/cards.js';
 import { goals } from './views/goals.js';
 import { drill } from './views/drill.js';
 import * as F_ai from './views/feat/ai.js';
+import * as F_ai2 from './views/feat/ai2.js';
 import * as F_exam from './views/feat/exam.js';
 import * as F_exam2 from './views/feat/exam2.js';
 import * as F_life from './views/feat/life.js';
@@ -75,7 +76,7 @@ const API = {
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
-[F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
+[F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_ai2, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 // 계정 방식: 로그인 전에는 소개와 로그인·가입 화면만 열려요
 const OPEN = new Set(['welcome', 'account']);
 // 학원 계정은 학원 관리와 계정 화면만, 학생 계정은 학생 화면만 써요 (예전 계정은 둘 다)
