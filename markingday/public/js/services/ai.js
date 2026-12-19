@@ -77,6 +77,7 @@ export async function askAI(kind, payload, btn) {
       if (!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
     }
     if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답하지 못했어요'), { http: 1 });
+    if (typeof j !== 'object' || Array.isArray(j) || !Object.keys(j).length) throw Object.assign(new Error('답이 비어 있어요. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
     cache[ck] = { at: Date.now(), j }; const ks = Object.keys(cache).sort((a, b) => cache[a].at - cache[b].at); while (ks.length > 40) delete cache[ks.shift()];
     store.set('aiCache', cache);
