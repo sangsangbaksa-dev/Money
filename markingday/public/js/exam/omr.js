@@ -29,7 +29,7 @@ document.addEventListener('keydown', e => {
   const onStrip = S.curSess.tr && !S.curSess.tx;
   if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) { $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`)?.click(); step(1); }
   else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }
-  else if (e.key === 'ArrowDown' || e.key === 'Enter') step(1);
+  else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.target.closest('button,a,label,[role=button]'))) step(1); // 버튼 위 Enter는 그 버튼을 눌러요
   else if (e.key === 'ArrowUp') step(-1);
   else return;
   e.preventDefault(); markCur();
