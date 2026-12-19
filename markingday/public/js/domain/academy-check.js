@@ -1,0 +1,75 @@
+// 학원 시험 점검: 오답 쏠림·정답 확인·시간 부족 의심. academy.js가 다시 내보내요.
+
+export const isRight = (x, r, i) => !!(+x.answers?.[i]) && +r?.answers?.[i] === +x.answers[i];
+
+// 오답 쏠림: 틀린 학생 여럿이 같은 오답을 골랐다면 같은 오해일 가능성이 커요(정답률만으로는 안 보여요).
+// got: classStats의 got. 한 오답을 2명 이상, 응시자의 30% 이상이 고른 문항만, 많이 몰린 순으로
+export const CROWD = 30;
+export function wrongCrowd(x, got) {
+  const n = got.length, out = [];
+  if (n < 3) return out;
+  for (let i = 0; i < x.n; i++) {
+    const ans = +x.answers?.[i];
+    if (!ans) continue;
+    const c = new Map();
+    for (const g of got) { const v = +g.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
+    let pick = 0, k = 0;
+    for (const [v, m] of c) if (m > k || (m === k && v < pick)) { pick = v; k = m; }
+    const share = Math.round(100 * k / n);
+    if (k >= 2 && share >= CROWD) out.push({ q: i + 1, ans, pick, k, n, share, who: got.filter(g => +g.r?.answers?.[i] === pick).map(g => g.s) });
+  }
+  return out.sort((a, b) => b.share - a.share || a.q - b.q);
+}
+
+// 정답 확인: 정답을 잘못 넣었거나 문항에 오류가 있으면 점수 높은 학생들이 오히려 더 틀려요.
+// got: classStats의 got(점수 높은 순). 응시 10명 이상일 때, 상위·하위 27%(3명 이상)를 나눠 봐요.
+// 하위권이 상위권보다 2명 이상 더 맞힌 문항만 알려 줘요. 상위권 절반 이상이 같은 오답을 골랐으면 그 답도 같이.
+export const KEY_MIN = 10;
+export function keyCheck(x, got) {
+  const n = got.length, out = [];
+  if (n < KEY_MIN) return out;
+  const m = Math.max(2, Math.round(n * 0.27)), top = got.slice(0, m), low = got.slice(-m);
+  // 위·아래 점수가 겹치면(동점이 많으면) 나눈 게 의미가 없어요
+  if ((+top[m - 1].r?.score || 0) <= (+low[0].r?.score || 0)) return out;
+  const right = (g, i) => g.filter(o => isRight(x, o.r, i)).length, pct = (g, i) => Math.round(100 * right(g, i) / g.length);
+  for (let i = 0; i < x.n; i++) {
+    const ans = +x.answers?.[i];
+    if (!ans) continue;
+    const c = new Map();
+    for (const o of top) { const v = +o.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
+    let pick = 0, k = 0;
+    for (const [v, t] of c) if (t > k || (t === k && v < pick)) { pick = v; k = t; }
+    // 우연히 하위권 한두 명이 맞힌 정도로는 알리지 않아요: 하위권이 2명 이상 더 맞히고, 상위권이 2명 이상 틀려야 해요
+    const tr = right(top, i), lr = right(low, i), same = k >= 2 && k * 2 >= m;
+    if (lr - tr >= 2 && m - tr >= 2) out.push({ q: i + 1, ans, hi: pct(top, i), lo: pct(low, i), m, pick: same ? pick : 0, k: same ? k : 0 });
+  }
+  return out.sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.q - b.q);
+}
+
+// 시간 부족 의심: 끝 문항들을 한 번호로 몰아 칠했거나 비워 둔 학생. 끝에서부터 같은 답(또는 빈칸)이
+// 4문항 이상이고 전체의 15% 이상 이어지면 알려 줘요. 정답이 원래 같은 번호로 이어지는 구간이면 빼요.
+export const RUSH_MIN = 4;
+export function rushTail(x, got) {
+  const out = [];
+  if (!(+x.n >= 10)) return out;
+  const need = Math.max(RUSH_MIN, Math.ceil(x.n * 0.15));
+  const key = Array.from({ length: x.n }, (_, i) => +x.answers?.[i] || 0);
+  // 정답이 없는 끝 문항(서술형 등)은 빼고, 정답 있는 마지막 문항부터 거꾸로 봐요
+  let end = x.n;
+  while (end > 0 && !key[end - 1]) end--;
+  for (const g of got) {
+    const a = Array.from({ length: x.n }, (_, i) => +g.r?.answers?.[i] || 0), v = a[end - 1];
+    let len = 0;
+    while (len < end && key[end - 1 - len] && a[end - 1 - len] === v) len++;
+    if (len < need) continue;
+    // 그 구간 정답이 대부분 같은 번호라면 몰아 칠한 게 아니라 제대로 푼 것일 수 있어요
+    const hit = key.slice(end - len, end).filter(k => k === v).length;
+    if (v && hit * 2 >= len) continue;
+    out.push({ s: g.s, from: end - len + 1, len, v });
+  }
+  // 반 절반 넘게 같은 자리부터 걸리면 학생 문제가 아니라 시험·입력 문제(문항 수를 늘린 뒤 다시 채점 등)라 알리지 않아요
+  const same = new Map();
+  for (const o of out) same.set(o.from, (same.get(o.from) || 0) + 1);
+  if (got.length >= 2 && [...same.values()].some(c => c * 2 > got.length)) return [];
+  return out.sort((p, q) => q.len - p.len);
+}

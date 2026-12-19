@@ -22,9 +22,10 @@ export function notes(options) {
   const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
     : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
     : all.filter(w => inSub(w) && w.status === 'done').reverse();
-  const dueAll = all.filter(w => w.status === 'open' && w.due <= td).length;
+  const scoped = all.filter(inSub);
+  const dueAll = scoped.filter(w => w.status === 'open' && w.due <= td).length;
   const units = [...new Set(all.map(w => w.unit).filter(Boolean))];
-  const openN = all.filter(w => w.status === 'open').length, doneN = all.length - openN;
+  const openN = scoped.filter(w => w.status === 'open').length, doneN = scoped.length - openN;
   app.innerHTML = pageTitle('오답노트', '틀린 문항을 다시 풀고, 단원을 적어 두면 약한 곳이 보여요') +
   (all.length || ph.length ? `
   <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}">사진 풀이 ${phOpen}</button>` : ''}</div>
