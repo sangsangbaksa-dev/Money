@@ -553,3 +553,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .card.coachcard{text-align:left;margin:12px 0}
 .card.coachcard .btn{margin-top:6px}
 .card.coachcard .aiout{margin-top:8px}
+
+/* 키보드로 Tab을 누를 때만 보이는 건너뛰기 버튼 */
+.skipsub { position: absolute; left: -9999px; }
+.skipsub:focus { position: static; display: block; margin: 8px auto; padding: 8px 14px; border-radius: 8px; border: 2px solid currentColor; background: var(--card, #fff); color: inherit; font: inherit; }
