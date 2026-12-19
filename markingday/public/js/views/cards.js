@@ -159,6 +159,7 @@ export function cards() {
       const text = ta.value.trim().slice(0, 1500), subject = $('#fcsub').value; store.set('fcSub', subject);
       if (text.length < 10) return toast('카드로 만들 내용을 조금 더 붙여 넣어 주세요');
       const j = await askAI('cards', { subject, text }, e.currentTarget);
+      if (document.body.dataset.view !== 'cards') return; // 기다리는 사이 다른 화면으로 갔으면 덮어쓰지 않아요
       const got = Array.isArray(j?.cards) ? j.cards.filter(isObj).slice(0, 15).map(c => ({ front: String(c.front || '').slice(0, 200), back: String(c.back || '').slice(0, 400) })).filter(c => c.front && c.back) : [];
       if (got.length) { fc.ai = got; cards(); }
       else if (j) toast('마킹쌤이 카드를 만들지 못했어요');

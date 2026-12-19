@@ -75,7 +75,7 @@ export function register(api) {
         if (!j || !Array.isArray(j.criteria)) return;
         const h = { id: uid(), at: Date.now(), subject, question, rubric, answer, result: { criteria: j.criteria, good: arr(j.good), fix: arr(j.fix), rewrite: String(j.rewrite || '') } };
         keep(EK, [h, ...arr(store.get(EK, []))], 30); store.set('ai2.essayDraft', { subject, question: '', rubric: '', answer: '' });
-        go('ai-essay', h.id);
+        if (document.body.dataset.view === 'ai-essay') go('ai-essay', h.id);
       }
     };
   }
@@ -118,7 +118,7 @@ export function register(api) {
         if (!j || !j.title || !Array.isArray(j.points)) return;
         const n = { id: uid(), at: Date.now(), subject, title: String(j.title), points: j.points.slice(0, 5).map(String), traps: arr(j.traps).slice(0, 3).map(String) };
         keep(SK, [n, ...sNotes()], 60); store.set('ai2.sumDraft', '');
-        go('ai-summary', n.id);
+        if (document.body.dataset.view === 'ai-summary') go('ai-summary', n.id);
       }
     };
   }
@@ -165,12 +165,14 @@ export function register(api) {
       }
       if (t.id === 'mmake') {
         const text = ta.value.trim(); if (!text) { toast('걱정되는 마음을 조금 적어 주세요'); return ta.focus(); }
-        const j = await askAI('mental', { text }, t);
+        const saveIt = $('#msave').checked, j = await askAI('mental', { text }, t);
         if (!j || !j.text) return;
-        $('#mout').innerHTML = `<section class="card ${j.crisis ? 'ai2-crisis' : ''}"><div class="ch"><h3>마킹쌤의 답</h3></div><div class="aiout">${rich(j.text)}</div></section>`;
-        if ($('#msave').checked) keep(MK, [{ id: uid(), at: Date.now(), text, reply: String(j.text) }, ...mh()], 30);
+        const mo = $('#mout'), here = document.body.dataset.view === 'ai-mental' && mo;
+        if (here) mo.innerHTML = `<section class="card ${j.crisis ? 'ai2-crisis' : ''}"><div class="ch"><h3>마킹쌤의 답</h3></div><div class="aiout">${rich(j.text)}</div></section>`;
+        if (saveIt) keep(MK, [{ id: uid(), at: Date.now(), text, reply: String(j.text) }, ...mh()], 30);
+        if (!here) return;
         ta.value = ''; ta.dispatchEvent(new Event('input'));
-        $('#mout').scrollIntoView?.({ block: 'start' });
+        mo.scrollIntoView?.({ block: 'start' });
       }
     };
   }

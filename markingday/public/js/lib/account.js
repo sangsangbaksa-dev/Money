@@ -21,7 +21,9 @@ export const db = () => client();
 async function client() {
   if (!configured) return null;
   if (sb) return sb;
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+  // 응답 없이 멈추는 네트워크에서 로그인 화면이 끝없이 기다리지 않게 15초에서 끊어요
+  const { createClient } = await Promise.race([import('https://esm.sh/@supabase/supabase-js@2'), new Promise((_, no) => setTimeout(() => no(new Error('network')), 15000))]);
+  if (sb) return sb; // 기다리는 동안 다른 호출이 먼저 만들었으면 그걸 써요
   sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((e, s) => {
     if (e === 'PASSWORD_RECOVERY') recovering = true;

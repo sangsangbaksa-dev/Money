@@ -85,7 +85,7 @@ function run(D, names, m, quiet) {
       reco: R.rows.slice(0, 8).map(r => `${r.univ} ${r.unit}: 핵심 ${r.core.join(', ') || '-'} / ${[r.rec.join(', '), r.note].filter(Boolean).join(' / ')}`),
       missing: R.missing,
     }, e.currentTarget);
-    if (j?.text) $('#cAiOut').innerHTML = rich(j.text);
+    if (j?.text && $('#cAiOut')) $('#cAiOut').innerHTML = rich(j.text);
   });
   if (!quiet) { toast(R.plans.length ? `조합 ${R.plans.length}안을 만들었어요` : '과목을 더 적어 주세요'); $('#cOut').scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }
 }
