@@ -33,11 +33,14 @@ export const delClass = async id => run((await T('ac_classes')).delete().eq('id'
 
 export const roster = async cls => run((await T('ac_roster')).select('id, name, grade, parent_contact, user_id').eq('class_id', cls).order('name'));
 export const addStudents = async (org, cls, list) => {
-  const rows = (Array.isArray(list) ? list : [])
-    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, 100) }))
-    .filter(s => s.name).slice(0, 300); // 한 번에 300명까지
-  if (!rows.length) return [];
-  return run((await T('ac_roster')).insert(rows).select());
+  const all = (Array.isArray(list) ? list : [])
+    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, 100) }));
+  const named = all.filter(s => s.name), rows = named.slice(0, 300); // 한 번에 300명까지
+  const res = { added: 0, empty: all.length - named.length, cut: named.length - rows.length, rows: [] };
+  if (!rows.length) return res;
+  res.rows = (await run((await T('ac_roster')).insert(rows).select())) || [];
+  res.added = rows.length;
+  return res;
 };
 export const editStudent = async (id, o) => {
   const u = { ...o };
