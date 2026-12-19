@@ -38,7 +38,7 @@ export function bindPhoto() {
     let image; try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); }
     const mine = $('#phmine').value.trim();
     const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, e.currentTarget);
-    if (!j?.text) return;
+    if (!j?.text || !$('#phout')) return;
     const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
     last = parsePhoto(j.text);
     out.hidden = false;
