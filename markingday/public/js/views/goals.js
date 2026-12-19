@@ -7,6 +7,8 @@ import { goalsData, recs } from '../domain/model.js';
 // ───────── 목표와 D-day ─────────
 export function goals() {
   const g = goalsData();
+  const mx = {}; for (const r of recs()) if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max);
+  if (!mx['한국사']) mx['한국사'] = 50;
   const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
   app.innerHTML = head('목표와 D-day') + `
   <form class="card form" id="gf">
@@ -15,13 +17,13 @@ export function goals() {
     <label>날짜 <input name="date" type="date" value="${esc(g.dday.date)}"></label></div>
     <p class="muted">시험 날짜는 공식 발표를 확인해서 넣어 주세요.</p>
     <h3>과목별 목표 점수</h3>
-    <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="100" inputmode="numeric" value="${esc(g.targets[s])}" placeholder="-"></label>`).join('')}</div>
+    <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${mx[s] || 100}" inputmode="numeric" value="${esc(g.targets[s])}" placeholder="-"></label>`).join('')}</div>
     <button class="btn pri big" type="submit">저장</button>
   </form>`;
   $('#gf').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target), t = {}; let fixed = false;
-    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
+    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(mx[k.slice(2)] || 100, Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
     store.set('goals', { dday: { label: fd.get('label') || '목표일', date: fd.get('date') || '' }, targets: t });
-    toast(fixed ? '목표 점수는 0~100점으로 맞춰서 저장했어요' : '저장했어요'); go('home');
+    toast(fixed ? '만점을 넘거나 0보다 작은 목표는 맞춰서 저장했어요' : '저장했어요'); go('home');
   };
 }

@@ -3,7 +3,7 @@ import * as acct from '../lib/account.js';
 export const store = {
   get: (k, d) => { if (k in mem) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v) => {
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; }
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; if (!warned) { warned = true; import('./ui.js').then(m => m.toast('저장 공간이 꽉 차서 이 기기에 저장하지 못했어요. 기록 화면에서 백업을 받아 두세요')).catch(() => {}); } }
     if (k === 'records' || acct.SYNC_KEYS.includes(k)) {
       if (k !== 'records') { try { const st = JSON.parse(localStorage.getItem('md.kvStamp')) || {}; st[k] = Date.now(); localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
       syncSoon();
@@ -23,4 +23,5 @@ export async function runSync() {
   try { const r = await acct.sync(store); localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
   catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
 }
+let warned = false;
 export const mem = {};
