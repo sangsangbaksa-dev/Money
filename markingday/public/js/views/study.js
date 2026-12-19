@@ -1,7 +1,7 @@
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
-import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
+import { $, $$, app, dayDiff, esc, fmt, hm, rich, today, ymd } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
 import { goalsData, recs, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
@@ -81,7 +81,7 @@ export function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
     $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; } store.set('studyRun', x); study(); };
@@ -119,12 +119,16 @@ export function study() {
   S.sTick = setInterval(upd, 500); upd();
 }
 export function noiseOn() { const lv = { ...(store.get('noiseLv', null) || NOISE_PRESETS.quiet) }; delete lv.name; nzStart(lv); }
-export function addStudy(subject, sec, manual = false) { if (sec < 30) return; const l = studyLog(); l.push({ id: Date.now() + Math.random().toString(36).slice(2, 5), date: today(), subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) }); store.set('study', l.slice(-2000));
+export function addStudy(subject, sec, manual = false, date = today()) { if (sec < 30) return; const l = studyLog(); l.push({ id: Date.now() + Math.random().toString(36).slice(2, 5), date, subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) }); store.set('study', l.slice(-2000));
   // 챌린지 자동 체크 + 스터디방에 내 시간 올리기 (방에 없으면 아무것도 안 해요)
   const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine(); }
 export function saveStudy(done) {
   const s = runningSec(), r = store.get('studyRun', null); if (!r) return;
-  addStudy(r.subject, r.focus ? Math.min(1500, s) : s); store.set('studyRun', null); stopNoise();
+  const sec = r.focus ? Math.min(1500, s) : s, t0 = Number.isFinite(+r.t0) && +r.t0 > 0 ? +r.t0 : Date.now() - sec * 1000, d0 = ymd(new Date(t0));
+  // 자정을 넘겼으면 시작한 날과 오늘로 나눠 저장해요 (옛 기록은 시작 시각이 없어서 지금에서 거꾸로 셈해요)
+  if (d0 === today()) addStudy(r.subject, sec);
+  else { const mid = new Date(); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - t0) / 1000)); addStudy(r.subject, before, false, d0); addStudy(r.subject, sec - before); }
+  store.set('studyRun', null); stopNoise();
   toast(s < 30 ? '30초보다 짧아서 저장하지 않았어요' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했어요`);
   if (document.body.dataset.view === 'study') study();
 }
