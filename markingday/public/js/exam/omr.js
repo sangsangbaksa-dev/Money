@@ -27,7 +27,11 @@ document.addEventListener('keydown', e => {
   const short = S.curSess.spec.short || [];
   const step = d => { do { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); } while (short.includes(S.cur) && S.cur > 1 && S.cur < S.curSess.spec.q); };
   const onStrip = S.curSess.tr && !S.curSess.tx;
-  if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) { $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`)?.click(); step(1); }
+  if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) {
+    // 4지선다 문항에서 5를 누르면 칠할 칸이 없어요. 넘어가 버리면 칠한 줄 알고 지나가니 그 문항에 머물러요
+    const b = $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`);
+    if (b) { b.click(); step(1); } else if (S.curSess.spec.nch?.[S.cur] === 4) toast(`${S.cur}번은 ${CIRCLED[4]}번까지만 있어요`); else return;
+  }
   else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }
   else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.target.closest('button,a,label,[role=button]'))) step(1); // 버튼 위 Enter는 그 버튼을 눌러요
   else if (e.key === 'ArrowUp') step(-1);

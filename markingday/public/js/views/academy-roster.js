@@ -47,7 +47,8 @@ export function wireRoster(st, { reload, fail }) {
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const s = st.find(x => x.id === b.dataset.del);
     if (await ask(`${s ? s.name + ' 학생을' : '이 학생을'} 명단에서 뺄까요? 이 학생의 채점 결과도 지워지고 되돌릴 수 없어요.`, '빼기')) {
-      try { await A.delStudent(b.dataset.del); toast('명단에서 뺐어요'); reload(); } catch (e) { fail(e); }
+      b.disabled = true; // 지우는 중에 또 누르면 두 번째는 "이미 바뀌었어요" 오류가 나요
+      try { await A.delStudent(b.dataset.del); toast('명단에서 뺐어요'); reload(); } catch (e) { b.disabled = false; fail(e); }
     }
   });
   $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st }));

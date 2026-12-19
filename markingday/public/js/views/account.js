@@ -108,7 +108,9 @@ function bindAuth() {
   if (r) r.onclick = async () => {
     const email = f.elements.email.value.trim();
     if (!email) return err('비밀번호를 찾을 이메일을 먼저 적어 주세요'), f.elements.email.focus();
-    try { await acct.resetPassword(email); toast('비밀번호 재설정 메일을 보냈어요'); } catch (x) { err(authMsg(x)); }
+    if (r.disabled) return;
+    r.disabled = true; // 여러 번 눌러 메일이 겹쳐 가거나 요청 한도에 걸리지 않게
+    try { await acct.resetPassword(email); toast('비밀번호 재설정 메일을 보냈어요'); } catch (x) { err(authMsg(x)); } finally { r.disabled = false; }
   };
 }
 
@@ -119,7 +121,9 @@ function bindRecovery() {
     const pw = f.elements.pw.value;
     if (pw.length < 8) return err('비밀번호는 8자 이상으로 해 주세요');
     if (pw !== f.elements.pw2.value) return err('비밀번호 확인이 달라요');
-    try { await acct.setPassword(pw); toast('비밀번호를 바꿨어요'); location.hash = 'home'; } catch (x) { err(authMsg(x)); }
+    const btn = $('button[type=submit]', f); if (btn.disabled) return;
+    btn.disabled = true;
+    try { await acct.setPassword(pw); toast('비밀번호를 바꿨어요'); location.hash = 'home'; } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }
   };
 }
 

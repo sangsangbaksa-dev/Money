@@ -7,6 +7,7 @@ import { configured, currentUser, kind, setKind } from '../lib/account.js';
 import { examEdit, examPage } from './academy-exam.js';
 import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy-roster.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
+import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
 import { parseRoster } from '../domain/academy.js';
 
 export { parseRoster }; // 예전 테스트가 여기서 가져가요
@@ -89,6 +90,7 @@ async function orgPage() {
     ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없어요. 첫 반을 만들어 보세요.</p>`}
     <form id="acnewc" class="acform row"><input name="n" aria-label="반 이름" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" aria-label="학년" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
   </div>
+  ${cls.length ? `<div class="card" id="acsum"><div class="acrow2"><h3>반별 현황</h3><button class="btn" id="acsumb">불러오기</button></div><p class="muted small">반마다 최근 시험 평균과 떨어진 학생 수를 한 표로 봐요.</p><div id="acsumt"></div></div>` : ''}
   <div class="card"><h3>선생님 <small>${mem.length}명</small></h3>
     <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
     ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들기</button>
@@ -98,6 +100,14 @@ async function orgPage() {
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
+  $('#acsumb')?.addEventListener('click', async e => {
+    const b = e.currentTarget; if (b.disabled) return; busy(b, true); const my2 = seq;
+    try {
+      const html = await orgSummaryHtml(cls); if (stale(my2) || !$('#acsumt')) return;
+      $('#acsumt').innerHTML = html; b.hidden = true;
+      $$('#acsumt [data-cls]').forEach(x => x.onclick = () => { at.cls = cls.find(c => c.id === x.dataset.cls); at.tab = 'book'; classPage(); });
+    } catch { if (!stale(my2)) { toast('반별 현황을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); busy(b, false); } }
+  });
   $('#acnewc').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
     const name = f.elements.n.value.trim().replace(/\s+/g, ' '), grade = f.elements.g.value.trim();
@@ -116,17 +126,17 @@ async function classPage() {
   const o = at.org, c = at.cls;
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
-  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button></div>`;
+  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}">누적 성적표</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   $('#acback').onclick = () => { at.cls = null; orgPage(); };
   $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
   let st = [], ex = [], pr = null; const my = ++seq;
   try {
     [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
-    if (at.tab === 'parent') pr = await loadClassResults(ex);
+    if (at.tab === 'parent' || at.tab === 'book') pr = await loadClassResults(ex);
   } catch (e) { if (!stale(my)) loadFail(e, classPage); return; }
   if (stale(my)) return;
-  const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'roster' ? `
+  const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'book' ? bookHtml(st, pr) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
     ${rosterTable(st)}
   </div>
@@ -142,6 +152,7 @@ async function classPage() {
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
+  if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
   if (ta) {
     // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요

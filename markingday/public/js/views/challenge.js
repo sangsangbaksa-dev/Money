@@ -12,6 +12,7 @@ I.medal ||= '<circle cx="12" cy="15" r="6"/><path d="M8.5 3h7l-2 6.5h-3z"/><path
 export const PRESETS = [[7, 120], [3, 60], [14, 90], [30, 30]];
 const title = (days, min) => `${days}일 연속 ${hm(min * 60)}`;
 const diff = (a, b) => { const p = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 864e5); };
+const md = d => (isDay(d) ? d.slice(5) : '-'); // 날짜가 빠진 옛 배지에 "fined"(undefined) 같은 글자가 보이지 않게
 const list = k => { const v = store.get(k, []); return Array.isArray(v) ? v.filter(isObj) : []; };
 export const badges = () => list('st.badges');
 // 옛 형식·빠진 칸이 있어도 읽히게 기본값을 채워요. 잘못된 값이면 없는 것으로 봐요.
@@ -58,7 +59,7 @@ export function challenge() {
   const s = status(), B = badges();
   app.innerHTML = head('공부 인증 챌린지', 'study') + (s ? runCard(s) : pickCard()) + `
     <section class="card"><div class="ch"><h3>완주 배지 ${B.length}개</h3></div>
-      ${B.length ? `<ul class="ch-badges">${B.slice().reverse().slice(0, 30).map(b => `<li><b>🏅 ${esc(b.title)}</b><span>${esc(String(b.start).slice(5))} ~ ${esc(String(b.end).slice(5))}</span></li>`).join('')}</ul>` : '<p class="muted">챌린지를 끝까지 하면 배지가 여기 쌓여요. 스터디방 순위에도 배지 수가 보여요.</p>'}
+      ${B.length ? `<ul class="ch-badges">${B.slice().reverse().slice(0, 30).map(b => `<li><b>🏅 ${esc(b.title)}</b><span>${md(b.start)} ~ ${md(b.end)}</span></li>`).join('')}</ul>` : '<p class="muted">챌린지를 끝까지 하면 배지가 여기 쌓여요. 스터디방 순위에도 배지 수가 보여요.</p>'}
     </section>
     <p class="muted sr-foot">공부 탭 타이머·25분 집중·뽀모도로·직접 추가한 시간을 모두 더해서 자동으로 체크해요. 스터디방 순위에는 직접 추가한 시간이 빠져요. 참가비나 상금은 없어요.</p>`;
   bind(s);

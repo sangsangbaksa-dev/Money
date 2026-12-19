@@ -15,7 +15,11 @@ const srcLink = (s, id) => { const x = s?.[id]; return x ? `<a href="${esc(x.url
 
 export function course() {
   app.innerHTML = pageTitle('고교학점제 과목 선택', '학교가 여는 과목과 희망 학과로 학기별 조합을 만들어 봐요') + `<p class="muted" id="cLoad">과목 자료를 불러오는 중이에요…</p>`;
-  load().then(d => { if (document.body.dataset.view === 'course') draw(d); }).catch(() => { const p = $('#cLoad'); if (p) p.textContent = '과목 자료를 불러오지 못했어요. 인터넷에 연결한 뒤 다시 열어 주세요.'; });
+  load().then(d => { if (document.body.dataset.view === 'course') draw(d); }).catch(() => {
+    const p = $('#cLoad'); if (!p) return;
+    p.innerHTML = '과목 자료를 불러오지 못했어요. 인터넷에 연결한 뒤 다시 불러와 주세요. <button class="btn" id="cRetry">다시 불러오기</button>';
+    $('#cRetry').onclick = course;
+  });
 }
 
 function draw(D) {
@@ -78,6 +82,8 @@ function run(D, names, m, quiet) {
     `<section class="card"><h2>마킹쌤에게 물어보기</h2><p class="muted">세 안을 보고 나에게 맞는 안을 골라 달라고 해요. 하루 AI 횟수를 1번 써요.</p>${aiBtn('cAi', '어떤 안이 좋을까요?')}<div id="cAiOut" class="cai"></div></section>` +
     sunCard;
   $('#cAi').addEventListener('click', async e => {
+    // 답을 기다리는 동안 화면을 떠나거나 조합을 다시 만들면 이 칸은 없어져요. 그땐 넣지 않아요
+    const out = $('#cAiOut');
     const j = await askAI('course', {
       grade: f.g, track: f.track || m?.track || '', major: f.major, group: m?.label || '',
       weak: R.score.weak, scores: Object.fromEntries(scKeys.map(a => [a, sc[a].pct])),
@@ -85,7 +91,7 @@ function run(D, names, m, quiet) {
       reco: R.rows.slice(0, 8).map(r => `${r.univ} ${r.unit}: 핵심 ${r.core.join(', ') || '-'} / ${[r.rec.join(', '), r.note].filter(Boolean).join(' / ')}`),
       missing: R.missing,
     }, e.currentTarget);
-    if (j?.text && $('#cAiOut')) $('#cAiOut').innerHTML = rich(j.text);
+    if (j?.text && out?.isConnected) out.innerHTML = rich(j.text);
   });
   if (!quiet) { toast(R.plans.length ? `조합 ${R.plans.length}안을 만들었어요` : '과목을 더 적어 주세요'); $('#cOut').scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }
 }
