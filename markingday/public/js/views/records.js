@@ -114,7 +114,7 @@ export function bindBackup() {
         ...(isObj(r.qt) ? (qt => Object.keys(qt).length ? { qt } : {})(Object.fromEntries(Object.entries(r.qt).filter(([k, v]) => /^\d+$/.test(k) && +k >= 1 && +k <= 200 && Number.isFinite(+v)).slice(0, 200).map(([k, v]) => [k, Math.min(36000, Math.max(0, Math.round(+v)))]))) : {}),
         ...(typeof r.coach === 'string' && r.coach.trim() ? { coach: S(r.coach, 2000) } : {}),
         pace: Array.isArray(r.pace) ? r.pace.filter(isObj).slice(0, 20).map(p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null }));
-      store.set('records', recs().concat(inRecs));
+      store.set('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
       if (isObj(d.notes)) {
         const add = {}, cur = store.get('notes', {});
         for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };

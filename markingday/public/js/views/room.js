@@ -96,7 +96,7 @@ async function bindBoard(r, list) {
     d.innerHTML = `<form class="dlgbox form"><h3>닉네임 바꾸기</h3><label>닉네임 <input name="n" maxlength="12" required></label><p class="note">실명이나 학교 이름은 쓰지 마세요.</p><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">바꾸기</button></div></form>`;
     document.body.append(d); const inp = $('input', d); inp.value = r.nick; inp.focus();
     $('[data-x]', d).onclick = () => d.remove();
-    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return; d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
+    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 정해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
   };
   $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈어요'); });
   if (list) return;

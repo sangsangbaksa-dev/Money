@@ -86,7 +86,9 @@ function bind(s) {
   $('#ch-own') && ($('#ch-own').onsubmit = e => {
     e.preventDefault(); const f = e.target.elements;
     const d = Math.min(30, Math.max(3, Math.round(num(f.d.value)))), m = Math.min(600, Math.max(10, Math.round(num(f.m.value))));
+    const rd = Math.round(num(f.d.value)), rm = Math.round(num(f.m.value));
     start(d, m); challenge();
+    if (rd !== d || rm !== m) toast(`챌린지는 3~30일, 하루 10~600분으로 맞춰서 ${d}일·${m}분으로 시작했어요`);
   });
   $('#ch-again') && ($('#ch-again').onclick = () => { logEnd(s.c, false, s.ok); start(s.c.days, s.c.min); challenge(); });
   $('#ch-stop') && ($('#ch-stop').onclick = async () => { if (await ask('이 챌린지를 그만둘까요? 받은 배지는 그대로예요.', '그만두기')) { logEnd(s.c, false, s.ok); store.set('st.chal', null); challenge(); } });

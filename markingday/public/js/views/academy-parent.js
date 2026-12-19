@@ -59,7 +59,7 @@ export function wireParent(ctx, st, data, back) {
 
 // 인쇄할 때 #app 안에서 el만 남기고 인쇄해요 (CSS: body.acprinting #app>*:not(.acpr))
 function printOnly(el) {
-  if (!el) return;
+  if (!el) return toast('아직 채점한 시험이 없어서 인쇄할 리포트가 없어요');
   document.body.classList.add('acprinting'); el.classList.add('acpr');
   const done = () => { document.body.classList.remove('acprinting'); el.classList.remove('acpr'); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
