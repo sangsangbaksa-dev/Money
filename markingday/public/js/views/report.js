@@ -18,13 +18,15 @@ export function report() {
   }).join('');
   // 자주 틀리는 구간 (과목별 5문항 단위)
   const zone = {};
-  for (const w of W) { const k = `${w.rec.subject} ${Math.floor((w.q - 1) / 5) * 5 + 1}~${Math.floor((w.q - 1) / 5) * 5 + 5}번`; zone[k] = (zone[k] || 0) + 1; }
+  // 해결(done)한 오답은 빼고 센다
+  const solved = W.filter(w => w.status !== 'open').length;
+  for (const w of W) { if (w.status !== 'open') continue; const k = `${w.rec.subject} ${Math.floor((w.q - 1) / 5) * 5 + 1}~${Math.floor((w.q - 1) / 5) * 5 + 5}번`; zone[k] = (zone[k] || 0) + 1; }
   const zones = Object.entries(zone).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const lost = R.reduce((a, r) => a + (r.mis || []).reduce((b, m) => b + num(m.lost), 0), 0);
   const over = R.filter(r => r.limit && r.used > r.limit * 0.97).length;
   const open = W.filter(w => w.status === 'open').length;
   const todo = [
-    zones[0] && `${zones[0][0]} 구간 오답 다시 풀기 (${zones[0][1]}문항)`,
+    zones[0] && `${zones[0][0]} 구간에서 아직 못 푼 오답 다시 풀기 (${zones[0][1]}문항)`,
     open && `오답노트에 남은 ${open}문항 정리하기`,
     lost && `옮겨 적기에서 놓친 ${lost}점: 시험 끝 10분 전에 마킹 마치기`,
     over && `시간이 빠듯했던 시험 ${over}번: 검토 시간 코치 켜고 풀기`,
@@ -34,7 +36,7 @@ export function report() {
   <section class="card rp"><h3>과목별 점수</h3><table class="ptable rptable"><thead><tr><th>과목</th><th>횟수</th><th>평균</th><th>최고</th><th>최근</th><th>처음 대비</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="muted small">평균 ${Math.round(R.reduce((a, r) => a + pct(r), 0) / R.length)}% · 만점 대비 백분율 기준</p></section>
   <div class="${on ? '' : 'rplock'}">
-  <section class="card rp"><h3>자주 틀리는 구간</h3>${zones.length ? `<ol class="rplist">${zones.map(([k, n]) => `<li><b>${esc(k)}</b><span>${n}문항</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 문항이 없어요.</p>'}</section>
+  <section class="card rp"><h3>자주 틀리는 구간</h3>${zones.length ? `<ol class="rplist">${zones.map(([k, n]) => `<li><b>${esc(k)}</b><span>${n}문항</span></li>`).join('')}</ol>` : `<p class="muted">${W.length ? '남은 약점이 없어요.' : '아직 틀린 문항이 없어요.'}</p>`}${solved ? `<p class="muted small">해결한 ${solved}문항은 빼고 셌어요</p>` : ''}</section>
   <section class="card rp"><h3>실수로 잃은 점수</h3><p>옮겨 적기 손실 <b>${lost}점</b> · 시간이 빠듯했던 시험 <b>${over}번</b> · 정리 안 한 오답 <b>${open}문항</b></p></section>
   <section class="card rp"><h3>다음 시험까지 할 일</h3>${todo.length ? `<ol class="rplist">${todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">지금 흐름을 그대로 이어 가면 돼요.</p>'}</section>
   </div>

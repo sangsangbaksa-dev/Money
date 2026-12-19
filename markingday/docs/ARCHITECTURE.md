@@ -75,7 +75,8 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/academy.js` | 75 | ready, myOrgs, createOrg, joinOrg, members, removeMember, makeInvite, invites, classes, addClass, setTeacher, delClass, roster, addStudents, editStudent, delStudent, exams, exam, saveExam, delExam, results, saveResult, delResult, grade | lib/account |
 | `lib/account.js` | 185 | isSyncKey, SYNC_KEYS, configured, required, onAuth, db, init, signedIn, isRecovering, endRecovery, wipeLocal, legacyCount, currentUser, accessToken, isPro, proUntil, kind, setKind, signUp, resendSignup, setPassword, signIn, resetPassword, signOut, refreshProfile, checkoutUrl, portalUrl, priceLabel, hasCheckout, sync | config |
 | `lib/broadcast.js` | 203 | SCRIPT, DEFAULT_SCRIPT, scriptFor, offsetOf, CHIME_MS, CLIPS, clipUrl, canSpeak, speak, hush | - |
-| `lib/noise.js` | 320 | DEFAULT_MASTER, setFreq, startNoise, setLevel, setMaster, stopNoise, previewSound, meterLevel, bell | - |
+| `lib/noise-synth.js` | 45 | FILES, roomIR, synthHum, synthTick | - |
+| `lib/noise.js` | 281 | DEFAULT_MASTER, setFreq, startNoise, setLevel, setMaster, stopNoise, previewSound, meterLevel, bell | lib/noise-synth |
 | `lib/omrsheet.js` | 137 | SHEET, layout, hash, codeBits, homography, readSheet | - |
 | `lib/paper.js` | 222 | PAPER_MAX, pdfLib, savePaper, loadPaper, delPaper, prunePapers, readPaperFiles, pager, mountPaper, paperImages | - |
 | `lib/room.js` | 60 | ready, cleanNick, cleanCode, why, myRooms, createRoom, joinRoom, newCode, leave, kick, setNick, setBadges, pushDays, board | lib/account |
@@ -111,15 +112,16 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/goals.js` | 28 | goals | core/router, core/store, core/ui, core/util, domain/model |
 | `views/home.js` | 136 | home, exams | core/router, core/store, core/ui, core/util, domain/model, lib/account, services/ai, widgets/stats, views/tools |
 | `views/noise.js` | 87 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/device, services/sound, views/study |
-| `views/notes.js` | 86 | notes, noteCard | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/score, views/photo |
+| `views/notes.js` | 91 | notes, noteCard | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/score, views/photo |
 | `views/photo.js` | 92 | photoCardHTML, bindPhoto, photoNoteCard, bindPhotoNotes | core/ui, core/util, domain/model, domain/photo, services/ai, exam/score |
 | `views/plus.js` | 71 | plus | core/router, core/store, core/ui, core/util, lib/account, domain/model, services/ai |
 | `views/print.js` | 21 | print | core/state, core/ui, core/util, domain/data, exam/omr |
 | `views/records.js` | 159 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/reflect |
-| `views/report.js` | 50 | report | core/store, core/ui, core/util, domain/model, services/ai |
+| `views/report.js` | 52 | report | core/store, core/ui, core/util, domain/model, services/ai |
 | `views/room.js` | 106 | pushMine, room | core/store, core/ui, core/util, domain/model, lib/account, lib/room, views/challenge |
 | `views/study.js` | 126 | STUDY_SUBS, askCardHTML, runPlan, bindAsk, study, noiseOn, addStudy, saveStudy | core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/sound, views/cards, views/noise, views/challenge, views/room |
 | `views/tools.js` | 43 | toolCount, addTool, tools | core/store, core/ui, core/util |
 | `views/welcome.js` | 58 | welcome | core/store, core/util, services/ai |
-| `widgets/stats.js` | 304 | getCuts, cutsValid, gradeFromCuts, gradeOf, renderCutEditor, renderReportCard, TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap, EXAM_PRESETS, examList, nextExam, renderNextExam, renderExamCalendar, exportStats, importStats | domain/data |
+| `widgets/stats-parts.js` | 104 | TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap | - |
+| `widgets/stats.js` | 214 | getCuts, cutsValid, gradeFromCuts, gradeOf, renderCutEditor, renderReportCard, EXAM_PRESETS, examList, nextExam, renderNextExam, renderExamCalendar, exportStats, importStats | domain/data |
 <!-- map:end -->
