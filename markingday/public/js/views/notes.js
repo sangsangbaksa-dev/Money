@@ -33,7 +33,7 @@ export function notes(options) {
   <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
-  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '고른 과목·단원에는 해당하는 문항이 없어요.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '고른 과목·단원에는 오늘 복습할 문항이 없어요.' : openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
+  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') + (list.length > 120 ? `<p class="muted">${list.length}개 중 120개만 보여요. 과목이나 단원을 골라 좁혀 보세요.</p>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '고른 과목·단원에는 해당하는 문항이 없어요.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '고른 과목·단원에는 오늘 복습할 문항이 없어요.' : openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
   : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있어요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
@@ -48,10 +48,11 @@ export function notes(options) {
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
-        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (!v) return;
+        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (!v || it.status === 'done' || card.dataset.busy) return;
+        card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
         const ok = sameAns(v, it.k);
         const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
-        setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
+        setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++; if (ok) it.status = 'done';
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 정답은 ${circ(it.k)}예요. 풀이를 메모해 두면 ${gap}일 뒤에 다시 보여 드릴게요.`;
         if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && notes(options), 1200); }
