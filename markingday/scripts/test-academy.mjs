@@ -618,5 +618,18 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 정답·배점 입력 12-20
+{
+  const D2 = await import('../public/js/domain/academy.js');
+  await test('정답 ①②③, 배점 탭·띄어쓰기 구분', () => {
+    assert.deepEqual(D2.parseAns('①③②', 3), [1, 3, 2]);
+    assert.deepEqual(D2.parseAns('1\t3\t2', 3), [1, 3, 2]);
+    assert.deepEqual(D2.parsePoints('3\t3\t4', 3).points, [3, 3, 4]);
+    assert.deepEqual(D2.parsePoints('3 3 4', 3).points, [3, 3, 4]);
+    assert.deepEqual(D2.parsePoints('2, 3, 5', 3).points, [2, 3, 5]);
+    assert.equal(D2.parsePoints('a,b,c', 3).ok, false);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

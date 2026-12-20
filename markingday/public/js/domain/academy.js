@@ -11,7 +11,8 @@ export const r1 = v => Math.round(v * 10) / 10;
 // "13524 21..." 같은 글자 → [1,3,5,2,4,...] (숫자 말고는 건너뛰고, 0·-·.은 빈칸)
 export const parseAns = (s, n, k = 5) => {
   const out = [];
-  for (const ch of String(s || '')) { if (out.length >= n) break; if (/[1-9]/.test(ch)) out.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) out.push(0); }
+  // 한글·PDF 정답표의 ①②③도 1·2·3으로 읽어요
+  for (let ch of String(s || '')) { if (out.length >= n) break; const c = ch.codePointAt(0); if (c >= 0x2460 && c <= 0x2468) ch = String(c - 0x245f); if (/[1-9]/.test(ch)) out.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) out.push(0); }
   return out;
 };
 // 모자라는 칸은 빈칸(0)으로 채워 길이 n
@@ -38,7 +39,7 @@ export function parsePoints(raw, n) {
   const even = () => { const b = r1(100 / n), p = Array(n).fill(b); p[n - 1] = r1(100 - b * (n - 1)); return p; };
   const t = String(raw ?? '').trim();
   if (!t) return { ok: true, points: even() };
-  const ps = t.split(',').map(s => s.trim()).filter(Boolean).map(Number);
+  const ps = t.split(/[,，\s]+/).filter(Boolean).map(Number); // 엑셀에서 복사한 탭·띄어쓰기 구분도 돼요
   if (ps.some(v => !Number.isFinite(v) || v < 0)) return { ok: false, points: even(), why: '배점에 숫자가 아닌 값이 있어요' };
   if (ps.length === 1) return { ok: true, points: Array(n).fill(ps[0]) };
   if (ps.length === n) return { ok: true, points: ps };
