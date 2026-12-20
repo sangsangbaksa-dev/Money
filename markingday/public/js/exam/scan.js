@@ -84,7 +84,7 @@ export function omrscan() {
   if (cl) cl.onchange = async e => {
     const inp = e.target.closest('[data-cpaper]'); if (!inp || !inp.files.length) return;
     const id = inp.dataset.cpaper, files = [...inp.files]; inp.value = '';
-    const ok = await attachPaper(id, files); if (ok) { toast('시험지를 연결했어요 · 시작하면 화면에서 풀 수 있어요'); omrscan(); }
+    const ok = await attachPaper(id, files); if (ok) { toast('시험지를 연결했어요 · 시작하면 화면에서 풀 수 있어요'); if ($('#scanup')) omrscan(); }
   };
 }
 export function drawReview() {
@@ -149,6 +149,6 @@ export function drawReview() {
     toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`);
     if (paperFail) setTimeout(() => toast('시험지 파일은 저장하지 못했어요. OMR은 만들어졌어요'), 1800);
     if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 둘 수 있어서 가장 오래된 것을 뺐어요'), paperFail ? 3600 : 1800);
-    omrscan();
+    if ($('#scanup')) omrscan();
   };
 }
