@@ -5,7 +5,7 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classNotice, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, typeAnalysis, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
@@ -196,6 +196,12 @@ function saveCsv(cls, x, st, byR) {
   toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_성적.csv') ? '성적표 파일을 받았어요' : '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요');
 }
 
+// 한 장 성적표의 '다시 볼 유형': 유형을 붙인 시험에서 이 학생이 60% 아래인 유형(반 정답률과 같이)
+function weakTypes(x, st, byR, s) {
+  const me = (x.tags || []).some(Boolean) ? typeAnalysis(x, st, byR).people.find(p => p.s.id === s.id) : null;
+  return me?.weak.length ? `<h3>다시 볼 유형</h3><p>${me.weak.map(T => `<b>${esc(T.t)}</b> ${T.mine}% <small class="muted">(반 ${T.rate}%)</small>`).join(' · ')}</p>` : '';
+}
+
 function oneReport(ctx, s, byR) {
   const { org, cls, exam: x } = ctx, r = byR[s.id], S = stats(x, ctx.roster, byR), rank = rankOf(S.got, r.score), W = wrongOf(r);
   app.innerHTML = hdr(`${s.name} 성적표`, `<button class="btn" id="acp1">${icon('print')} 인쇄</button>`) + `
@@ -205,6 +211,7 @@ function oneReport(ctx, s, byR) {
     <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank || '-'}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <h3>틀린 문항</h3>
     ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '안 칠함'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔어요.</p>'}
+    ${weakTypes(x, ctx.roster, byR, s)}
     <p class="muted small">마킹데이로 채점한 성적표예요. 오답 복습은 마킹데이 앱에서 할 수 있어요.</p>
   </div>`;
   $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx); };
