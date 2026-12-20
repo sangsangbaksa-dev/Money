@@ -25,7 +25,7 @@ export function askCardHTML() {
 export async function runPlan(btn) {
     const g = goalsData(), R = recs(), latest = {}; R.forEach(x => (latest[x.subject] = `${x.score}/${x.max}`));
     const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
-    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => (wkBy[x.subject] = Math.round(((wkBy[x.subject] || 0) + x.sec / 60))));
+    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
     const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
@@ -42,7 +42,7 @@ export function bindAsk() {
     if (!question && !f) return toast('궁금한 것을 적거나 문제 사진을 골라 주세요');
     let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } finally { btn.disabled = false; } }
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
-    if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); o.hidden = false; o.innerHTML = rich(j.text); }
+    if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
@@ -96,7 +96,7 @@ export function study() {
     setTodayTodos(list); study();
   };
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
-  $('#aiplan').onclick = async e => { if (await runPlan(e.currentTarget)) { const p0 = $('#plannote'), note = p0.innerHTML, hid = p0.hidden; study(); const p = $('#plannote'); p.hidden = hid; p.innerHTML = note; } };
+  $('#aiplan').onclick = async e => { if (await runPlan(e.currentTarget) && document.body.dataset.view === 'study') { const p0 = $('#plannote'), note = p0.innerHTML, hid = p0.hidden; study(); const p = $('#plannote'); p.hidden = hid; p.innerHTML = note; } };
   bindAsk();
   $('#add').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
