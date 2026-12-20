@@ -59,7 +59,7 @@ export function wireBook(ctx, st, data, back) {
 export async function orgSummaryHtml(cls) {
   const sums = await Promise.all(cls.map(async c => {
     const [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
-    const two = (ex || []).slice(0, 4), // 채점 전 시험이 맨 앞에 있어도 채점한 최근 2개를 비교하게 넉넉히
+    const two = (ex || []).slice(0, 8), // 채점 전 시험이 맨 앞에 있어도 채점한 최근 2개를 비교하게 넉넉히
       lists = await Promise.all(two.map(x => A.results(x.id)));
     const res = Object.fromEntries(two.map((x, i) => [x.id, Object.fromEntries((lists[i] || []).map(r => [r.roster_id, r]))]));
     return { c, s: classSummary(st, two, res) };

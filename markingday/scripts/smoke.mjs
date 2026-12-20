@@ -46,7 +46,7 @@ try {
   for (const q of [1, 2, 3]) { const b = await page.$(`#omr .b[data-q="${q}"]`); if (b) await b.click().catch(() => {}); }
   await page.click('#submit'); await page.waitForTimeout(400);
   await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
-  if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(600); }
+  if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }
   await page.fill('#paste', '13524135241352413524135241352413524135241352413524'); await page.dispatchEvent('#paste', 'change');
   await page.click('#grade-btn'); await page.waitForTimeout(400);
   if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(500); }

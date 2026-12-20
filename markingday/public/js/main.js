@@ -97,6 +97,7 @@ const view = () => document.body.dataset.view;
 let lastUid = '';
 acct.onAuth(u => {
   if (!u || u.id !== lastUid) resetAcademy(); lastUid = u?.id || '';
+  if (S.run && view() !== 'exam' && !(localStorage.getItem('md.examRun') || '').startsWith('{')) S.run = null;
   if (u) syncSoon(0);
   if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
   else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');
@@ -113,7 +114,7 @@ render();
 (function resumeRun() {
   let x = null; try { x = JSON.parse(localStorage.getItem('md.examRun')); } catch {}
   if (!x) return;
-  const r = S.run ? null : restoreRun(x);
+  let r = null; try { r = S.run ? null : restoreRun(x); } catch {}
   if (!r) { try { localStorage.setItem('md.examRun', 'null'); } catch {} return; }
   S.run = r;
   setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있어요. 시험 탭에서 이어서 볼 수 있어요'); }, 1500);
