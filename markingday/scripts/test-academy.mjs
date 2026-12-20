@@ -581,5 +581,27 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 명단 복사 12-20
+{
+  const M = await import('../public/js/domain/academy-move.js');
+  await test('명단 복사: 그 반에 있는 이름·고른 것끼리 겹치는 이름은 빼고 센다', () => {
+    const picked = [
+      { id: '1', name: '김민준', grade: '중2', parent_contact: '010-1111-2222' },
+      { id: '2', name: '이 서연', grade: '', parent_contact: '' },
+      { id: '3', name: '박지호', grade: '중2', parent_contact: null },
+      { id: '4', name: '박 지호', grade: '중3', parent_contact: '' },
+      { id: '5', name: '  ', grade: '', parent_contact: '' },
+    ];
+    const r = M.moveList(picked, [{ name: '이서연' }, { name: 'X' }]);
+    assert.deepEqual(r.list, [
+      { name: '김민준', grade: '중2', contact: '010-1111-2222' },
+      { name: '박지호', grade: '중2', contact: '' },
+    ]);
+    assert.equal(r.skipped, 2);
+    assert.deepEqual(M.moveList([], []), { list: [], skipped: 0 });
+    assert.equal(M.moveList(picked.slice(0, 1), null).list.length, 1, '빈 반이어도 돼요');
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

@@ -6,6 +6,7 @@ import * as A from '../lib/academy.js';
 import { configured, currentUser, kind, setKind } from '../lib/account.js';
 import { examEdit, examPage } from './academy-exam.js';
 import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy-roster.js';
+import { moveHtml, wireMove } from './academy-move.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
 import { parseRoster } from '../domain/academy.js';
@@ -164,6 +165,7 @@ async function classPage() {
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
     ${rosterTable(st)}
   </div>
+  ${moveHtml(st)}
   <div class="card"><h3>한 번에 넣기</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>. 엑셀에서 세 칸을 복사해 붙여 넣어도 돼요.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단에 넣기</button></div>` : `
@@ -175,6 +177,7 @@ async function classPage() {
   $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
+  if (at.tab === 'roster') wireMove({ org: o, cls: c, st });
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
