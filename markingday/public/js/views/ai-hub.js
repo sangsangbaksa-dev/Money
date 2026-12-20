@@ -26,8 +26,8 @@ export function aiHub() {
   <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣어요</p><p class="aiout" id="plannote" hidden></p></section>
   ${askCardHTML()}`;
   const need = () => { if (R.length) return true; toast('시험 기록이 아직 없어요. 시험을 한 번 보고 나면 쓸 수 있어요'); return false; };
-  $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); o.hidden = false; o.innerHTML = rich(j.text); } };
-  $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); o.hidden = false; o.innerHTML = rich(j.text); } };
+  $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); } };
+  $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); } };
   $('#aiplan').onclick = async e => { const n = await runPlan(e.currentTarget); if (n) toast(`오늘 할 일에 ${n}개를 넣었어요 · 공부 탭에서 볼 수 있어요`); };
   bindPhoto();
   bindAsk();
