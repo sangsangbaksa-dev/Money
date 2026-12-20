@@ -65,8 +65,10 @@ export function score() {
   if (paper) $('#mine').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (mine[k + 1] = v)); draw(); };
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();
+  let grading = false;
   $('#grade-btn').onclick = async () => {
-    if (Object.values(key).filter(Boolean).length < spec.q && !(await ask('정답이 비어 있는 문항이 있어요. 빈 문항은 틀린 것으로 칠까요?', '그대로 채점'))) return;
+    if (grading || sess.saved) return; grading = true;
+    const go = !(Object.values(key).filter(Boolean).length < spec.q) || (await ask('정답이 비어 있는 문항이 있어요. 빈 문항은 틀린 것으로 칠까요?', '그대로 채점')); grading = false; if (!go) return;
     store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {

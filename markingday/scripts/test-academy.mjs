@@ -426,7 +426,7 @@ await test('classSummary: 최근 시험 평균과 앞 시험 대비 변화, 결�
   const st = [{ id: 'a', name: '나윤' }, { id: 'b', name: '가람' }];
   const ex = [{ id: 'x2', title: '2차', exam_date: '2026-12-10' }, { id: 'x1', title: '1차', exam_date: '2026-12-01' }];
   const s = BK.classSummary(st, ex, { x1: { a: { score: 80, max: 100 }, b: { score: 90, max: 100 } }, x2: { a: { score: 60, max: 100 } } });
-  assert.equal(s.students, 2); assert.equal(s.last.title, '2차'); assert.equal(s.last.avg, 60); assert.equal(s.change, -25);
+  assert.equal(s.students, 2); assert.equal(s.last.title, '2차'); assert.equal(s.last.avg, 60); assert.equal(s.change, -20); // 두 시험을 모두 본 나윤만 비교 (80 → 60)
   assert.deepEqual(s.drops, ['나윤']); assert.equal(s.missedLast, 1);
   const e = BK.classSummary(st, [], {}); assert.equal(e.last, null); assert.equal(e.change, null); assert.equal(e.missedLast, 0);
 });

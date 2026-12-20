@@ -9,7 +9,7 @@ export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨�
 // 돌려주는 것: { exams(날짜 오름차순, 채점 결과가 있는 시험만), rows, avg(시험별 반 평균), drops }
 export function gradeBook(st, exams, results) {
   const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).length)
-    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title)));
+    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true }));
   const rows = (st || []).map(s => {
     const cells = xs.map(x => pct(results[x.id]?.[s.id]));
     const took = cells.filter(v => v != null);
@@ -44,10 +44,12 @@ export function bookCsvRows(book) {
 export function classSummary(st, exams, results) {
   const bk = gradeBook(st, exams, results), n = bk.exams.length;
   const last = n ? bk.exams[n - 1] : null;
+  // 변화는 두 시험을 모두 본 학생끼리만 비교해요(결시·새 학생 때문에 평균이 흔들리지 않게)
+  const both = n > 1 ? bk.rows.filter(r => r.cells[n - 1] != null && r.cells[n - 2] != null) : [];
   return {
     students: (st || []).length, graded: n,
     last: last && { title: last.title, date: last.exam_date, avg: bk.avg[n - 1] },
-    change: n > 1 && bk.avg[n - 1] != null && bk.avg[n - 2] != null ? bk.avg[n - 1] - bk.avg[n - 2] : null,
+    change: both.length ? mean(both.map(r => r.cells[n - 1] - r.cells[n - 2])) : null,
     drops: bk.drops.map(r => r.s.name),
     missedLast: last ? bk.rows.filter(r => r.cells[n - 1] == null).length : 0,
   };
