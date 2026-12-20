@@ -5,7 +5,7 @@ import { $, $$, esc, today } from '../core/util.js';
 import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
 import * as A from '../lib/academy.js';
-import { mapLimit } from '../domain/pool.js';
+import { mapLimit } from '../core/pool.js';
 import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText } from '../domain/academy-book.js';
 
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];

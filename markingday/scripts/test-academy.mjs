@@ -662,7 +662,7 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
 
 // 동시 요청 제한 12-20
 {
-  const P = await import('../public/js/domain/pool.js');
+  const P = await import('../public/js/core/pool.js');
   await test('mapLimit: 한 번에 limit개까지만, 결과는 입력 순서대로', async () => {
     let now = 0, peak = 0;
     const out = await P.mapLimit([5, 1, 4, 2, 3, 1, 2], 3, async (v, i) => {
