@@ -254,3 +254,14 @@ export function parentSmsRows(st, exams, results, opt = {}) {
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results, st) }))).filter(r => r.rep.tries.length);
   return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, phone(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
 }
+
+// 반 단톡·알림장에 올릴 시험 결과 공지: 개인 점수와 이름은 넣지 않아요. S는 classStats 결과
+export function classNotice(x, S) {
+  const keyed = i => +x.answers?.[i] > 0;
+  const hard = (S.rate || []).map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).filter(([r]) => r < 60);
+  const L = [`[${x.title}] 결과 안내`, `응시 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
+  if (hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 같이 다시 볼게요.`);
+  else L.push('대부분 문항을 잘 풀었어요.');
+  L.push('개인 점수와 틀린 문항은 따로 알려 드려요.');
+  return L.join('\n');
+}

@@ -631,5 +631,17 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 반 공지 글 12-20
+{
+  const D3 = await import('../public/js/domain/academy.js');
+  await test('반 공지 글: 이름 없이 평균과 많이 틀린 문항만', () => {
+    const x = { title: '단원평가', n: 4, answers: [1, 2, 0, 4] };
+    const t = D3.classNotice(x, { got: [{}, {}], avg: 62.5, max: 100, rate: [90, 30, 0, 55] });
+    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('응시 2명 · 반 평균 62.5점'));
+    assert.ok(t.includes('많이 틀린 문항: 2번, 4번'), t);
+    assert.ok(!t.includes('3번'), '정답 없는 문항은 빼요');
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

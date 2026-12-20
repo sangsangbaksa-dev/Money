@@ -5,7 +5,7 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
@@ -93,7 +93,8 @@ export async function examPage(ctx) {
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
-  if (ctx.tab === 'report') { $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
+  if (ctx.tab === 'report') { $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글을 복사했어요. 이름과 개인 점수는 빠져 있어요'); } catch { toast('복사하지 못했어요'); } });
+    $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
@@ -166,7 +167,7 @@ function reportHtml(x, st, byR) {
   ${crowdHtml(x, S)}
   ${rushHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
-    <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
+    <button class="btn" id="acxls">엑셀로 받기(CSV)</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
