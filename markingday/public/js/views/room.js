@@ -13,7 +13,7 @@ I.room ||= '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path
 
 // 이번 주 월요일
 const weekStart = (t = today()) => { const [y, m, d] = t.split('-').map(Number); return addDays(t, -((new Date(y, m - 1, d).getDay() + 6) % 7)); };
-let cur = store.get('roomCur', '') || '', mode = 'today', rooms = null, busy = false, pending = '';
+let cur = store.get('roomCur', '') || '', mode = 'today', rooms = null, busy = false, pending = '', again = false;
 
 // 앱 어디서든 부르는 내 시간 올리기 (방에 들어가 있을 때만)
 export function pushMine(force = false) {
@@ -101,10 +101,12 @@ async function bindBoard(r, list) {
     $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 정해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
   };
   $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈어요'); });
-  // 불러오는 중에 오늘/이번 주를 눌러도 순위를 또 부르지 않아요 (다 오면 고른 쪽으로 그려요)
-  if (list || pending === r.id) return;
+  // 불러오는 중에 오늘/이번 주를 눌러도 순위를 또 부르지 않아요 (다 오면 고른 쪽으로 그려요).
+  // 그사이 방이 바뀌었으면(가입·내보내기·닉네임) 다 온 뒤 한 번 더 불러 최신 순위로 그려요
+  if (list) return;
+  if (pending === r.id) { again = true; return; }
   pending = r.id;
   try { const l = await R.board(r.id, weekStart(), today()); if (document.body.dataset.view === 'room' && cur === r.id) draw(l); }
   catch (e) { const s = $('#sr-load'); if (s && cur === r.id) s.textContent = R.why(e); }
-  finally { if (pending === r.id) pending = ''; }
+  finally { if (pending === r.id) { pending = ''; if (again) { again = false; if (document.body.dataset.view === 'room' && cur === r.id) draw(); } } }
 }

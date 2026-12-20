@@ -15,7 +15,7 @@ export const myOrgs = async () => {
   const rows = await run((await T('ac_members')).select('role, name, org:ac_orgs(id, name, plan, created_at)').eq('user_id', me));
   return (rows || []).filter(r => r.org).map(r => ({ ...r.org, role: r.role, myName: r.name }));
 };
-export const createOrg = async (name, myName) => run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) }));
+export const createOrg = async (name, myName) => { const id = await run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) })); if (!id) throw new Error('학원을 만들지 못했어요. 잠시 뒤 다시 해 주세요'); return id; };
 // 틀린 코드면 서버가 null을 줘요(시도 횟수를 세려고 예외 대신)
 export const joinOrg = async (code, myName) => { const id = await run((await db()).rpc('ac_join', { p_code: clip(code, 20).toUpperCase(), p_my_name: clip(myName, 40) })); if (!id) throw new Error('invalid code'); return id; };
 export const members = async org => run((await T('ac_members')).select('user_id, role, name').eq('org_id', org).order('created_at'));
@@ -61,7 +61,7 @@ export const saveExam = async x => x.id
   : run((await T('ac_exams')).insert({ ...x, created_by: me() }).select().single());
 export const delExam = async id => run((await T('ac_exams')).delete().eq('id', id));
 
-export const results = async examId => run((await T('ac_results')).select('id, roster_id, answers, score, max, wrong, updated_at').eq('exam_id', examId));
+export const results = async examId => (await run((await T('ac_results')).select('id, roster_id, answers, score, max, wrong, updated_at').eq('exam_id', examId))) || [];
 export const saveResult = async r => run((await T('ac_results')).upsert({ ...r, graded_by: me(), updated_at: new Date().toISOString() }, { onConflict: 'exam_id,roster_id' }).select().single());
 export const delResult = async id => run((await T('ac_results')).delete().eq('id', id));
 
