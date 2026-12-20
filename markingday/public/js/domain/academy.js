@@ -122,11 +122,12 @@ export function parentReport(student, exams, results, roster) {
   const sid = student?.id;
   const ids = Array.isArray(roster) ? new Set([...roster.map(s => s?.id), sid]) : null;
   const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id));
-  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid])
+  // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
+  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(results[x.id][sid]) != null)
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
   const tries = rows.map(x => {
     const r = results[x.id][sid], all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
-    return { x, r, pct: pctOf(r) ?? 0, avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
+    return { x, r, pct: pctOf(r), avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
   const by = new Map();

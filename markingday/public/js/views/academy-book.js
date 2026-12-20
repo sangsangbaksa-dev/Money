@@ -10,7 +10,7 @@ import { DROP, bookCsvRows, classSummary, gradeBook, sortBook } from '../domain/
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];
 let sortBy = 'name';
 
-// 반에 들어오기 전 시험은 "-", 들어온 뒤 빠진 시험만 "결시"로 보여요
+// 본 학생 k/m의 m은 그 시험 때 반에 있던 학생(들어오기 전 학생은 빼요). 반에 들어오기 전 시험은 "-", 들어온 뒤 빠진 시험만 "결시"로 보여요
 const cell = (v, i, r) => (v != null ? `<td class="${v < 40 ? 'acbk-low' : ''}">${v}</td>` : i < r.from ? '<td class="acbk-miss" title="반에 들어오기 전 시험">-</td>' : '<td class="acbk-miss">결시</td>');
 const chg = v => (v == null ? '-' : v > 0 ? `▲${v}` : v < 0 ? `▼${-v}` : '0');
 
@@ -19,7 +19,7 @@ function tableHtml(book) {
   return `<table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
   <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${esc(r.s.name)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
-  <tr><th>본 학생</th>${book.sat.map(k => `<th class="${k < book.rows.length ? 'acbk-miss' : ''}">${k}/${book.rows.length}</th>`).join('')}<th></th><th></th><th></th></tr></tfoot></table>`;
+  <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table>`;
 }
 
 export function bookHtml(st, data) {

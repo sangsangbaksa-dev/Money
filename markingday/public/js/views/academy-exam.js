@@ -8,6 +8,7 @@ import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy
 import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
+import { pasteHtml, wirePaste } from './academy-paste.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -106,6 +107,7 @@ function gradeHtml(x, st, byR) {
     <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(s.name)}</b>
       <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr(r.answers)) : ''}" placeholder="${x.n}문항" aria-label="${esc(s.name)} 답">
       <span class="acsc">${r ? `${r1(r.score)}<small>/${r1(r.max)}</small>` : ''}</span></div>`; }).join('')}</div>
+    ${pasteHtml(x)}
     <button class="btn pri" id="acsaveall">입력한 것 모두 저장</button></div>`;
 }
 function wireGrade(ctx, x, st, byR) {
@@ -140,7 +142,15 @@ function wireGrade(ctx, x, st, byR) {
       try { await save(row); go(i + 1); } catch (er) { fail(er); }
     };
   });
-  $('#acsaveall')?.addEventListener('click', async e => { e.target.disabled = true; try { for (const r of rows) await save(r); toast('모두 저장했어요'); if (e.target.isConnected) { ctx.tab = 'report'; examPage(ctx); } } catch (er) { fail(er); e.target.disabled = false; } });
+  wirePaste(x, st);
+  $('#acsaveall')?.addEventListener('click', async e => {
+    const btn = e.target; btn.disabled = true; const bad = []; // 숫자 없는 줄은 건너뛰고 나머지 학생은 계속 저장해요
+    try {
+      for (const r of rows) { try { await save(r); } catch (er) { if (/숫자/.test(er?.message || '')) bad.push($('b', r).textContent); else throw er; } }
+      if (bad.length) { toast(`나머지는 저장했어요. ${bad.join(', ')} 답에 숫자가 없어 빼 두었어요`); btn.disabled = false; return; }
+      toast('모두 저장했어요'); if (btn.isConnected) { ctx.tab = 'report'; examPage(ctx); }
+    } catch (er) { fail(er); btn.disabled = false; }
+  });
 }
 
 function reportHtml(x, st, byR) {

@@ -505,11 +505,45 @@ await test('점수 없는 결과 12-20 2차: 학부모 리포트·누적 성적�
   const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
   const res = { x1: { a: { score: 80, max: 100 }, b: { max: 100 } } };
   const rep = D.parentReport(st[1], ex, res, st);
-  assert.equal(rep.tries[0].pct, 0); assert.equal(rep.tries[0].avg, 80); assert.ok(Number.isFinite(rep.now));
+  assert.equal(rep.tries.length, 0, '점수 없는 결과는 0%로 치지 않고 빼요'); assert.equal(rep.now, null);
+  const repA = D.parentReport(st[0], ex, res, st); assert.equal(repA.tries[0].avg, 80); assert.ok(Number.isFinite(repA.now));
   const bk = BK.gradeBook(st, ex, res);
   assert.equal(bk.rows[1].avg, null); assert.equal(bk.avg[0], 80); assert.equal(bk.rows[0].rank, 1); assert.equal(bk.rows[1].rank, null);
   const bk2 = BK.gradeBook(st, ex, { x1: { a: { score: '80', max: 100 }, b: { score: 80, max: '100' } } });
   assert.deepEqual(bk2.rows.map(r => r.rank), [1, 1], '문자열 점수도 같은 평균이면 공동 등수');
+});
+
+// 답 붙여넣기 12-20
+console.log('academy-paste.js');
+const PA = await import('../public/js/domain/academy-paste.js');
+const pst = [{ id: 'a', name: '김민준' }, { id: 'b', name: '이 서연' }, { id: 'c', name: '박지호' }, { id: 'd', name: '박지호' }, { id: 'e', name: '최유나' }];
+await test('붙여넣기: 탭·쉼표, 한 칸 숫자·칸마다 한 문항, 이름 띄어쓰기 무시', () => {
+  const p = PA.parsePasted('김민준\t13245\n이서연,1,3,,2,-\n', pst, 5);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans.join('')]), [['a', '13245'], ['b', '13020']]);
+});
+await test('붙여넣기: 명단에 없는 이름·같은 이름 둘은 넣지 않고 따로 알려요', () => {
+  const p = PA.parsePasted('박지호\t11111\n홍길동\t22222\n정답\t12345', pst, 5);
+  assert.equal(p.rows.length, 0); assert.deepEqual(p.dup, ['박지호']); assert.deepEqual(p.unknown, ['홍길동']);
+});
+await test('붙여넣기: 앞 번호 칸, 줄 끝 빈 칸, 문항 수 넘는 답은 잘라요', () => {
+  const p = PA.parsePasted('1\t김민준\t1\t2\t3\t\t\n2\t최유나\t1234512345', pst, 5);
+  assert.deepEqual(p.rows.map(r => r.ans.join('')), ['123', '12345']);
+});
+await test('붙여넣기: 머리글(이름, 1번…)이 있으면 그 칸대로 읽어요(성적 CSV)', () => {
+  const p = PA.parsePasted('등수,이름,점수,만점,틀린 문항,1번,2번,3번\n1,김민준,90,100,3,2,4,\n,정답,,,,2,4,1', pst, 3);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans]), [['a', [2, 4, 0]]]);
+});
+await test('붙여넣기: 같은 답은 건드리지 않고, 다른 답은 바뀌는 학생으로 세요', () => {
+  const p = PA.parsePasted('김민준\t12345\n이서연\t11111\n최유나\t5', pst, 5);
+  const plan = PA.planFill(p, { a: '1 2 3 4 5', b: '22222', e: '' }, 5);
+  assert.deepEqual(plan.fill, [{ sid: 'b', value: '11111' }, { sid: 'e', value: '5----' }]);
+  assert.equal(plan.changed, 1); assert.equal(plan.same, 1);
+  assert.match(PA.pasteSummary(p, plan), /^2명 채워요 · 바뀌는 학생 1명/);
+});
+await test('붙여넣기: 답 없는 줄·두 번 나온 이름·보기 수 넘는 숫자', () => {
+  const p = PA.parsePasted('김민준\t\t\n최유나\t11\n최유나\t15', pst, 2, 4);
+  assert.deepEqual(p.noAns, ['김민준']); assert.deepEqual(p.twice, ['최유나']); assert.deepEqual(p.rows[0].ans, [1, 0]);
+  assert.match(PA.pasteSummary(p, PA.planFill(p, {}, 2, 4)), /답이 없는 줄: 김민준/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
