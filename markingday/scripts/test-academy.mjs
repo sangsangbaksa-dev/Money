@@ -546,5 +546,25 @@ await test('붙여넣기: 답 없는 줄·두 번 나온 이름·보기 수 넘�
   assert.match(PA.pasteSummary(p, PA.planFill(p, {}, 2, 4)), /답이 없는 줄: 김민준/);
 });
 
+// 반별 현황 채점 12-20
+await test('classSummary 채점: 최근 채점 시험 본 학생 k/m, 그 뒤 채점 안 한 새 시험', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }, { id: 'c', name: '다' }];
+  const all = [{ id: 'x4', exam_date: '2026-12-15' }, { id: 'x3', exam_date: '2026-12-12' }, { id: 'x2', exam_date: '2026-12-10' }, { id: 'x1', exam_date: '2026-12-01' }];
+  const res = { x2: { a: { score: 70, max: 100 }, b: { score: 60, max: 100 }, gone: { score: 50, max: 100 } }, x1: { a: { score: 80, max: 100 }, b: { score: 90, max: 100 }, c: { score: 40, max: 100 } } };
+  const s = BK.classSummary(st, [all[2], all[3]], res, all);
+  assert.equal(s.seen, 2); assert.equal(s.students, 3); assert.equal(s.pending, 2); // 지운 학생 결과는 세지 않아요
+  assert.equal(s.last.title, undefined); assert.equal(s.last.avg, 65); assert.equal(s.missedLast, 1); // 예전 필드도 그대로
+  const full = { ...res, x2: { ...res.x2, c: { score: 55, max: 100 } } };
+  const t = BK.classSummary(st, [all[2], all[3]], full, [all[2], all[3]]); assert.equal(t.seen, 3); assert.equal(t.pending, 0);
+  const old = BK.classSummary(st, [all[2], all[3]], res); assert.equal(old.pending, 0); // all을 안 주면 새 시험을 모르니 0
+  const none = BK.classSummary(st, [], {}, all); assert.equal(none.seen, 0); assert.equal(none.pending, 0);
+});
+await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 시험으로 세지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }];
+  const all = [{ id: 'y2', exam_date: '2026-12-10' }, { id: 'y1', exam_date: '2026-12-10' }, { id: 'y0', exam_date: '2026-12-01' }];
+  const s = BK.classSummary(st, [all[1]], { y1: { a: { score: 90, max: 100 } }, y2: {} }, all);
+  assert.equal(s.seen, 1); assert.equal(s.pending, 0);
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

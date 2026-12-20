@@ -9,6 +9,7 @@ import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './acade
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
 import { parseRoster } from '../domain/academy.js';
+import { academyDemo } from './academy-demo.js';
 
 export { parseRoster }; // 예전 테스트가 여기서 가져가요
 
@@ -27,7 +28,10 @@ const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email
 // 처음 온 원장님이 순서를 헤매지 않게: 반이 없을 때 학원 화면 맨 위에 보여요
 const STEPS = ['반 만들기', '학생 명단 붙여 넣기', '시험 만들고 정답 넣기', '답안지 인쇄하고 채점하기'];
 const startHtml = () => `<div class="card acstart"><h3>시작 순서</h3><p class="muted small">이 순서대로 하면 첫 채점까지 금방이에요.</p>
-  <ol class="acsteps">${STEPS.map((t, i) => `<li${i ? '' : ' class="on" aria-current="step"'}><b>${i + 1}</b><span>${t}</span>${i ? '' : '<em>지금</em>'}</li>`).join('')}</ol></div>`;
+  <ol class="acsteps">${STEPS.map((t, i) => `<li${i ? '' : ' class="on" aria-current="step"'}><b>${i + 1}</b><span>${t}</span>${i ? '' : '<em>지금</em>'}</li>`).join('')}</ol>${demoBtn}</div>`;
+// 반을 만들기 전에 성적표가 어떻게 나오는지 가짜 반으로 먼저 봐요(저장 없음)
+const demoBtn = `<p class="muted small">채점하면 무엇이 나오는지 먼저 보고 싶다면 가짜 반으로 둘러볼 수 있어요.</p><button class="btn" data-demo>예시 반 둘러보기</button>`;
+const wireDemo = back => $$('[data-demo]').forEach(b => b.onclick = () => { seq++; academyDemo(back); });
 // 반 화면에서 다음에 할 일 한 줄. 학생과 시험이 다 있으면 안 보여요
 const nextHtml = (st, ex) => !st.length ? `<div class="card acnext"><p><b>다음 할 일</b> 학생 명단을 붙여 넣어 주세요.</p><button class="btn" id="acgonext">명단 넣기</button></div>`
   : !ex.length ? `<div class="card acnext"><p><b>다음 할 일</b> 시험을 만들고 정답을 넣으면 이름이 찍힌 답안지를 인쇄할 수 있어요.</p><button class="btn pri" id="acgonext">새 시험 만들기</button></div>` : '';
@@ -66,10 +70,11 @@ export async function academy() {
   <div class="card"><h3>새 학원 만들기</h3>
     <form id="acnew" class="acform"><label>학원 이름<input name="n" maxlength="60" required placeholder="예: 바른수학학원"></label>
     <label>내 이름(학생·강사에게 보여요)<input name="m" maxlength="40" value="${esc(myName())}"></label>
-    <button class="btn pri">만들기</button></form></div>
+    <button class="btn pri">만들기</button></form>${demoBtn}</div>
   <div class="card"><h3>초대 코드로 들어가기</h3><p class="muted">원장님이 준 8자리 코드를 넣으면 강사로 들어가요.</p>
     <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
+  wireDemo(() => { academy.listed = true; academy(); });
   $('#acnew').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
     if (!f.elements.n.value.trim()) return toast('학원 이름을 넣어 주세요');
@@ -107,6 +112,7 @@ async function orgPage() {
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
+  wireDemo(orgPage);
   $('#acsumb')?.addEventListener('click', async e => {
     const b = e.currentTarget; if (b.disabled) return; busy(b, true); const my2 = seq;
     try {

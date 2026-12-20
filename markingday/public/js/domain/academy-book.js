@@ -46,7 +46,8 @@ export function bookCsvRows(book) {
 }
 
 // 원장님용 반 한 줄 요약: 최근 시험 반 평균과 바로 앞 시험 대비 변화, 크게 떨어진 학생, 최근 시험을 빠진 학생 수
-export function classSummary(st, exams, results) {
+// all: 그 반의 시험 전체(채점 전 시험 포함). 주면 채점 현황(seen/pending)도 계산해요
+export function classSummary(st, exams, results, all = exams) {
   const bk = gradeBook(st, exams, results), n = bk.exams.length;
   const last = n ? bk.exams[n - 1] : null;
   // 변화는 두 시험을 모두 본 학생끼리만 비교해요(결시·새 학생 때문에 평균이 흔들리지 않게)
@@ -57,5 +58,16 @@ export function classSummary(st, exams, results) {
     change: both.length ? mean(both.map(r => r.cells[n - 1] - r.cells[n - 2])) : null,
     drops: bk.drops.map(r => r.s.name),
     missedLast: last ? bk.rows.filter(r => r.cells[n - 1] == null).length : 0,
+    ...gradingStatus(bk, results, all),
   };
+}
+
+// 채점 현황: 최근 채점한 시험에 결과가 있는 지금 명단 학생 수(seen)와,
+// 그보다 날짜가 뒤인데 결과가 하나도 없는 시험 수(pending, 만들어 두고 아직 채점 안 한 시험)
+function gradingStatus(bk, results, all) {
+  const n = bk.exams.length, last = n ? bk.exams[n - 1] : null;
+  if (!last) return { seen: 0, pending: 0 };
+  const empty = x => !Object.keys(results?.[x.id] || {}).length;
+  const pending = (all || []).filter(x => x && x.id !== last.id && String(x.exam_date) > String(last.exam_date) && empty(x)).length;
+  return { seen: bk.sat[n - 1], pending };
 }

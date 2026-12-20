@@ -57,18 +57,25 @@ export function wireBook(ctx, st, data, back) {
   };
 }
 
+// 채점 칸: 최근 채점한 시험을 본 학생 k/명단 m, 그 뒤에 만들어 두고 채점 안 한 시험이 있으면 짧게 알려요
+const gradeCell = s => {
+  const note = s.pending ? `<br><small class="acbk-low">새 시험${s.pending > 1 ? ` ${s.pending}개` : ''} 채점 전</small>` : '';
+  if (!s.last) return '<td>-</td>';
+  return `<td><span class="${s.seen < s.students ? 'acbk-low' : ''}">${s.seen}/${s.students}명</span>${note}</td>`;
+};
+
 // 원장님 화면의 "반별 현황": 반마다 최근 시험 몇 개만 불러 채점한 최근 2개를 한 줄로 비교해요(누르면 그 반으로)
 export async function orgSummaryHtml(cls) {
   const sums = await Promise.all(cls.map(async c => {
     const [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
     // 채점 전 시험이 앞에 여러 개 있어도 채점한 최근 시험을 찾을 때까지 더 살펴봐요
     const d = await loadClassResults(ex, 2);
-    return { c, s: classSummary(st, d.exams, d.results) };
+    return { c, s: classSummary(st, d.exams, d.results, ex) };
   }));
-  return `<table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => `<tr>
+  return `<table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>채점</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => `<tr>
     <td><button class="link" data-cls="${esc(c.id)}">${esc(c.name)}</button></td><td>${s.students}</td>
     <td>${s.last ? `${esc(String(s.last.date).slice(5))} ${esc(s.last.title)}` : '<span class="muted">채점 전</span>'}</td>
-    <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>
+    <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>${gradeCell(s)}
     <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`).join('')}</tbody></table>
-    <p class="muted small">반마다 채점한 최근 시험 2개를 비교해요. 반 이름을 누르면 그 반의 누적 성적표로 가요.</p>`;
+    <p class="muted small">반마다 채점한 최근 시험 2개를 비교해요. 채점 칸은 최근 시험을 본 학생/명단 학생 수예요. 반 이름을 누르면 그 반의 누적 성적표로 가요.</p>`;
 }
