@@ -144,7 +144,7 @@ export function register(api) {
         const t = tally(R); const order = Object.entries(t.c).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
         const use = order.length ? order : ['read', 'mark', 'time'];
         m.check.items = [...use.flatMap(k => CHECKS[k].map(x => ({ t: x, type: k, done: false }))), ...items.filter(i => !i.type)];
-        m.check.made = today(); save(); toast(order.length ? '많이 나온 실수 유형으로 목록을 만들었어요' : '이유를 붙인 문항이 없어서 기본 목록으로 만들었어요'); mistakeView();
+        m.check.made = today(); save(); toast(order.length ? '많이 나온 실수 유형으로 목록을 만들었어요' : '이유를 붙인 문항이 없어서 기본 목록으로 만들었어요'); if (document.body.dataset.view === 'ex-mistake') mistakeView();
       });
       $('#exm-uncheck') && ($('#exm-uncheck').onclick = () => { items.forEach(i => (i.done = false)); save(); mistakeView(); });
       $('#exm-add').onsubmit = e => { e.preventDefault(); const v = $('input', e.target).value.trim(); if (!v) return; items.push({ t: v.slice(0, 60), done: false }); m.check.items = items; save(); mistakeView(); $('#exm-add input')?.focus(); };
