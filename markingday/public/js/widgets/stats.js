@@ -4,7 +4,7 @@ import { TAMGU } from '../domain/data.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
-const store = {
+let store = {
   get: (k, d) => { if (k in mem) return mem[k] ?? d; try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; } },
 };
@@ -22,6 +22,8 @@ const ORDER = ['국어', '수학', '영어', '한국사'];
 const isTam = s => TAM.has(s);
 const subOrder = s => { const i = ORDER.indexOf(s); return i >= 0 ? i : isTam(s) ? 4 : 5; };
 const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? R.filter(isObj) : []; };
+// 앱이 시작할 때 core 저장소를 넘겨 줘요(계정 동기화·저장 공간 부족 안내를 같이 타도록)
+export const useStore = s => { if (s?.get && s?.set) store = s; };
 export { TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap } from './stats-parts.js';
 
 // ───────── 1. 등급컷 ─────────
