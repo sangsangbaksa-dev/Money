@@ -5,7 +5,7 @@ import { $, $$, esc, today } from '../core/util.js';
 import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
 import * as A from '../lib/academy.js';
-import { DROP, bookCsvRows, classSummary, gradeBook, sortBook } from '../domain/academy-book.js';
+import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText } from '../domain/academy-book.js';
 
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];
 let sortBy = 'name';
@@ -77,5 +77,6 @@ export async function orgSummaryHtml(cls) {
     <td>${s.last ? `${esc(String(s.last.date).slice(5))} ${esc(s.last.title)}` : '<span class="muted">채점 전</span>'}</td>
     <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>${gradeCell(s)}
     <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`).join('')}</tbody></table>
+    <p><button class="btn" id="acsumcp" data-text="${esc(summaryText(sums.map(({ c, s }) => ({ name: c.name, s })), today()))}">글로 복사</button></p>
     <p class="muted small">반마다 채점한 최근 시험 2개를 비교해요. 채점 칸은 최근 시험을 본 학생/명단 학생 수예요. 반 이름을 누르면 그 반의 누적 성적표로 가요.</p>`;
 }

@@ -603,5 +603,20 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 반별 현황 글 12-20
+{
+  const B = await import('../public/js/domain/academy-book.js');
+  await test('반별 현황 글: 반마다 한 줄, 채점 전 반도 빠지지 않아요', () => {
+    const t = B.summaryText([
+      { name: '중2 A반', s: { students: 20, last: { date: '2026-12-18', title: '단원평가', avg: 72 }, change: 3, seen: 18, drops: ['가', '나'], missedLast: 2, pending: 1 } },
+      { name: '중3 B반', s: { students: 5, last: null } },
+    ], '2026-12-20');
+    const L = t.split('\n');
+    assert.equal(L.length, 3);
+    assert.equal(L[1], '중2 A반: 최근 12-18 단원평가 평균 72점 (▲3) · 채점 18/20명 · 떨어진 학생 2명 · 결시 2명 · 새 시험 1개 채점 전');
+    assert.equal(L[2], '중3 B반: 채점한 시험 없음 · 학생 5명');
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

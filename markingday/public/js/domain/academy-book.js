@@ -71,3 +71,18 @@ function gradingStatus(bk, results, all) {
   const pending = (all || []).filter(x => x && x.id !== last.id && String(x.exam_date) > String(last.exam_date) && empty(x)).length;
   return { seen: bk.sat[n - 1], pending };
 }
+
+// 반별 현황을 원장님 단톡·메모에 붙여 넣을 글로: 반마다 한 줄
+// sums: [{ name, s: classSummary 결과 }]
+export function summaryText(sums, day = '') {
+  const sign = v => (v == null ? '' : v > 0 ? ` (▲${v})` : v < 0 ? ` (▼${-v})` : ' (변화 없음)');
+  const line = ({ name, s }) => {
+    if (!s.last) return `${name}: 채점한 시험 없음 · 학생 ${s.students}명`;
+    const bits = [`최근 ${String(s.last.date).slice(5)} ${s.last.title} 평균 ${s.last.avg ?? '-'}점${sign(s.change)}`, `채점 ${s.seen}/${s.students}명`];
+    if (s.drops.length) bits.push(`떨어진 학생 ${s.drops.length}명`);
+    if (s.missedLast) bits.push(`결시 ${s.missedLast}명`);
+    if (s.pending) bits.push(`새 시험 ${s.pending}개 채점 전`);
+    return `${name}: ${bits.join(' · ')}`;
+  };
+  return [`반별 현황${day ? ` (${day})` : ''}`, ...(sums || []).map(line)].join('\n');
+}

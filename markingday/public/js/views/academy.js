@@ -121,6 +121,7 @@ async function orgPage() {
       const html = await orgSummaryHtml(cls); if (stale(my2) || !$('#acsumt')) return;
       $('#acsumt').innerHTML = html; b.hidden = true;
       $$('#acsumt [data-cls]').forEach(x => x.onclick = () => { at.cls = cls.find(c => c.id === x.dataset.cls); at.tab = 'book'; classPage(); });
+      $('#acsumcp')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(ev.currentTarget.dataset.text); toast('반별 현황을 복사했어요. 원장님 메모나 단톡에 붙여 넣으면 돼요'); } catch { toast('복사하지 못했어요. 표를 직접 골라 복사해 주세요'); } });
     } catch { if (!stale(my2)) { toast('반별 현황을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); busy(b, false); } }
   });
   $('#acnewc').onsubmit = async e => {
