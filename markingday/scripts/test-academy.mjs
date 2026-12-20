@@ -636,8 +636,9 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   const D3 = await import('../public/js/domain/academy.js');
   await test('반 공지 글: 이름 없이 평균과 많이 틀린 문항만', () => {
     const x = { title: '단원평가', n: 4, answers: [1, 2, 0, 4] };
-    const t = D3.classNotice(x, { got: [{}, {}], avg: 62.5, max: 100, rate: [90, 30, 0, 55] });
-    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('응시 2명 · 반 평균 62.5점'));
+    const t = D3.classNotice(x, { got: [{}, {}, {}], avg: 62.5, max: 100, rate: [90, 30, 0, 55] });
+    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('응시 3명 · 반 평균 62.5점'));
+    assert.ok(!D3.classNotice(x, { got: [{}, {}], avg: 70, max: 100, rate: [90, 30, 0, 55] }).includes('평균'), '2명이면 평균 빼요');
     assert.ok(t.includes('많이 틀린 문항: 2번, 4번'), t);
     assert.ok(!t.includes('3번'), '정답 없는 문항은 빼요');
   });

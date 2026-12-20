@@ -3,6 +3,8 @@ import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
+// 학원용 소개·예시 반에서 왔으면(#academy) 가입 종류를 '학원'으로 미리 골라 둬요
+const acadWant = () => /^#(academy|acdemo)\b/.test(location.hash || '');
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
 // 계정 서버가 연결되면 로그인해야 앱을 써요. 기록은 계정에 저장돼서 어느 기기에서 로그인해도 이어져요.
@@ -24,8 +26,8 @@ function authForm() {
         <button type="button" role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" data-mode="in">로그인</button>
       </div>
       ${up ? `<fieldset class="kindpick"><legend>어떤 계정으로 가입할까요?</legend>
-        <label class="chk"><input type="radio" name="kind" value="student" checked> <span>학생</span></label>
-        <label class="chk"><input type="radio" name="kind" value="academy"> <span>학원 (원장·강사)</span></label></fieldset>` : ''}
+        <label class="chk"><input type="radio" name="kind" value="student" ${acadWant() ? '' : 'checked'}> <span>학생</span></label>
+        <label class="chk"><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> <span>학원 (원장·강사)</span></label></fieldset>` : ''}
       ${up ? '<label>이름 (선택) <input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>' : ''}
       <label>이메일 <input name="email" type="email" autocomplete="email" inputmode="email" required></label>
       <label>비밀번호 <input name="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required>${up ? '<small class="muted">8자 이상</small>' : ''}</label>
