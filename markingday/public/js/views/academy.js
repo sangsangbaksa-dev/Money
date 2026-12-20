@@ -203,11 +203,12 @@ async function classPage() {
     const t = $('#acpaste'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
   });
   $$('[data-x]').forEach(b => b.onclick = () => examPage({ org: o, cls: c, exam: ex.find(x => x.id === b.dataset.x), roster: st, back: classPage }));
-  if (at.tab === 'exams' && st.length) gradedCounts(ex.slice(0, 12), st, my);
+  if (at.tab === 'exams' && st.length) gradedCounts(ex.slice(0, 12), st, my, x => examPage({ org: o, cls: c, exam: x, roster: st, back: classPage }));
 }
 
 // 시험 목록에 "채점 몇 명/몇 명"을 나중에 붙여요. 앞 12개만, 못 불러온 시험은 그냥 비워 둬요
-async function gradedCounts(list, st, my) {
+// 아직 한 시험도 채점하지 않았으면 '다음 할 일'로 가장 최근 시험의 채점을 알려요(open: 그 시험 열기)
+async function gradedCounts(list, st, my, open) {
   const ids = new Set(st.map(s => s.id));
   const got = await Promise.all(list.map(x => A.results(x.id).then(rs => rs.filter(r => ids.has(r.roster_id)).length).catch(() => null)));
   if (stale(my)) return;
@@ -215,4 +216,8 @@ async function gradedCounts(list, st, my) {
     const row = $$('#app .acrow[data-x]').find(b => b.dataset.x === x.id), sp = row && $('span', row);
     if (sp && got[i] !== null && !sp.dataset.got) { sp.dataset.got = '1'; sp.textContent += ` · 채점 ${got[i]}/${st.length}명`; }
   });
+  if (list.length && got.every(g => g === 0) && !$('#app .acnext')) {
+    $('#app .actabs')?.insertAdjacentHTML('afterend', `<div class="card acnext"><p><b>다음 할 일</b> 이름이 찍힌 답안지를 인쇄해 시험을 보고, 학생 답을 넣으면 채점과 성적표가 나와요.</p><button class="btn pri" id="acgograde">채점하러 가기</button></div>`);
+    $('#acgograde')?.addEventListener('click', () => open(list[0]));
+  }
 }
