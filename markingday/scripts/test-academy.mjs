@@ -439,5 +439,276 @@ await test('gradeBook: 마지막 시험을 빠진 학생은 최근 변화를 계
   assert.deepEqual(bk.drops.map(r => r.s.id), ['b']);
 });
 
+// academy-book 12-20
+await test('gradeBook: 늦게 들어온 학생은 들어오기 전 시험을 결시로 세지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }, { id: 'x3', exam_date: '2026-12-09' }];
+  const bk = BK.gradeBook(st, ex, { x1: { a: { score: 90, max: 100 } }, x2: { a: { score: 80, max: 100 } }, x3: { a: { score: 70, max: 100 }, b: { score: 60, max: 100 } } });
+  assert.equal(bk.rows[1].from, 2); assert.equal(bk.rows[1].miss, 0); assert.equal(bk.rows[0].miss, 0);
+  assert.deepEqual(bk.sat, [1, 1, 2]);
+});
+await test('gradeBook: 지운 학생만 본 시험은 칸을 만들지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }];
+  const bk = BK.gradeBook(st, ex, { x1: { a: { score: 50, max: 100 }, gone: { score: 90, max: 100 } }, x2: { gone: { score: 80, max: 100 } } });
+  assert.deepEqual(bk.exams.map(x => x.id), ['x1']); assert.deepEqual(bk.avg, [50]); assert.equal(bk.rows[0].miss, 0);
+  const s = BK.classSummary(st, ex, { x2: { gone: { score: 80, max: 100 } } }); assert.equal(s.graded, 0); assert.equal(s.last, null);
+});
+
+// domain/academy 12-20
+await test('parseRoster 12-20: 엑셀 번호 칸·탭 안 쉼표·따옴표·전화번호 자리', () => {
+  const r = D.parseRoster('번호\t이름\t학년\t연락처\n1\t김 민준\t중2, 3반\t1012345678\n2\t이서연\t중2\t010 1234 5678');
+  assert.equal(r.length, 2, '번호·이름 머리글 줄은 빠져요');
+  assert.deepEqual(r[0], { name: '김 민준', grade: '중2, 3반', contact: '010-1234-5678' });
+  assert.equal(r[1].contact, '010-1234-5678');
+  assert.deepEqual(D.parseRoster('"박지우","고1","010-2222-3333"')[0], { name: '박지우', grade: '고1', contact: '010-2222-3333' });
+  assert.deepEqual(D.parseRoster('최하늘, 01055556666')[0], { name: '최하늘', grade: '', contact: '010-5555-6666' });
+  assert.equal(D.parseRoster('김민준, 중2, 010-1')[0].contact, '010-1', '모르는 형식은 그대로');
+  assert.equal(D.tidyTel('0212345678'), '02-1234-5678'); assert.equal(D.tidyTel(''), '');
+});
+await test('typeAnalysis 12-20: 정답 없는 문항은 빼고, 정답 없는 유형은 목록에서 빠져요', () => {
+  const x = { n: 4, answers: [1, 2, 0, 0], tags: ['함수', '함수', '함수', '확률'] };
+  const T = D.typeAnalysis(x, [{ id: 'a' }], { a: { answers: [1, 2, 0, 0], score: 50 } });
+  assert.deepEqual(T.types.map(t => t.t), ['함수']); assert.equal(T.types[0].rate, 100); assert.equal(T.nokey, 2);
+  assert.equal(T.people[0].weak.length, 0);
+  const E = D.typeAnalysis({ n: 2, answers: [0, 0], tags: ['a', 'b'] }, [], {});
+  assert.equal(E.types.length, 0); assert.equal(E.names.length, 2);
+  assert.ok(D.typeAnalysis({ n: 2, answers: [1, 1], tags: ['a'] }, [{ id: 'a' }], { a: { answers: [] } }).types.every(t => Number.isFinite(t.rate)));
+});
+
+// domain 12-20 2차
+await test('rankOf 12-20 2차: "85"와 85는 같은 등수, 점수 없으면 빈칸', () => {
+  const got = [{ r: { score: 90 } }, { r: { score: '85' } }, { r: { score: 85 } }, { r: { score: 70.5 } }, { r: {} }];
+  assert.equal(D.rankOf(got, 85), 2); assert.equal(D.rankOf(got, '85'), 2); assert.equal(D.rankOf(got, '70.5'), 4);
+  assert.equal(D.rankOf(got, undefined), ''); assert.equal(D.rankOf(got, NaN), ''); assert.equal(D.rankOf(got, 'abc'), '');
+  assert.equal(D.rankOf(got, 50), '', '목록에 없는 점수는 1등이 아니에요');
+});
+await test('classStats 12-20 2차: 문자열 점수도 숫자 순, 점수 없는 결과는 끝·평균에서 빠져요', () => {
+  const x = { n: 1, answers: [1] }, st = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const S = D.classStats(x, st, { a: { score: '9', answers: [1] }, b: { score: '10', answers: [1] }, c: { answers: [] }, d: { score: 100, answers: [1] } });
+  assert.deepEqual(S.got.map(g => g.s.id), ['d', 'b', 'a', 'c']);
+  assert.equal(S.avg, 39.7); assert.equal(S.hi, 100); assert.equal(S.lo, 9);
+  assert.equal(D.rankOf(S.got, S.got[3].r.score), '');
+});
+await test('parentReport 12-20 2차: 명단을 주면 반 평균은 지금 명단 학생만(누적 성적표와 같게)', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
+  const res = { x1: { a: { score: 80, max: 100 }, b: { score: 60, max: 100 }, gone: { score: 10, max: 100 } } };
+  assert.equal(D.parentReport(st[0], ex, res).tries[0].avg, 50, '명단을 안 주면 예전처럼 모두');
+  const rep = D.parentReport(st[0], ex, res, st);
+  assert.equal(rep.tries[0].avg, 70); assert.equal(rep.tries[0].avg, BK.gradeBook(st, ex, res).avg[0]);
+  assert.equal(D.parentReport(st[0], ex, res, []).tries[0].avg, 80, '빈 명단이어도 본인 점수는 들어가요');
+  assert.ok(D.parentSmsRows(st, ex, res)[1][3].includes('반 평균 70%'));
+});
+await test('점수 없는 결과 12-20 2차: 학부모 리포트·누적 성적표에 NaN이 안 생겨요', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
+  const res = { x1: { a: { score: 80, max: 100 }, b: { max: 100 } } };
+  const rep = D.parentReport(st[1], ex, res, st);
+  assert.equal(rep.tries.length, 0, '점수 없는 결과는 0%로 치지 않고 빼요'); assert.equal(rep.now, null);
+  const repA = D.parentReport(st[0], ex, res, st); assert.equal(repA.tries[0].avg, 80); assert.ok(Number.isFinite(repA.now));
+  const bk = BK.gradeBook(st, ex, res);
+  assert.equal(bk.rows[1].avg, null); assert.equal(bk.avg[0], 80); assert.equal(bk.rows[0].rank, 1); assert.equal(bk.rows[1].rank, null);
+  const bk2 = BK.gradeBook(st, ex, { x1: { a: { score: '80', max: 100 }, b: { score: 80, max: '100' } } });
+  assert.deepEqual(bk2.rows.map(r => r.rank), [1, 1], '문자열 점수도 같은 평균이면 공동 등수');
+});
+
+// 답 붙여넣기 12-20
+console.log('academy-paste.js');
+const PA = await import('../public/js/domain/academy-paste.js');
+const pst = [{ id: 'a', name: '김민준' }, { id: 'b', name: '이 서연' }, { id: 'c', name: '박지호' }, { id: 'd', name: '박지호' }, { id: 'e', name: '최유나' }];
+await test('붙여넣기: 탭·쉼표, 한 칸 숫자·칸마다 한 문항, 이름 띄어쓰기 무시', () => {
+  const p = PA.parsePasted('김민준\t13245\n이서연,1,3,,2,-\n', pst, 5);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans.join('')]), [['a', '13245'], ['b', '13020']]);
+});
+await test('붙여넣기: 명단에 없는 이름·같은 이름 둘은 넣지 않고 따로 알려요', () => {
+  const p = PA.parsePasted('박지호\t11111\n홍길동\t22222\n정답\t12345', pst, 5);
+  assert.equal(p.rows.length, 0); assert.deepEqual(p.dup, ['박지호']); assert.deepEqual(p.unknown, ['홍길동']);
+});
+await test('붙여넣기: 앞 번호 칸, 줄 끝 빈 칸, 문항 수 넘는 답은 잘라요', () => {
+  const p = PA.parsePasted('1\t김민준\t1\t2\t3\t\t\n2\t최유나\t1234512345', pst, 5);
+  assert.deepEqual(p.rows.map(r => r.ans.join('')), ['123', '12345']);
+});
+await test('붙여넣기: 머리글(이름, 1번…)이 있으면 그 칸대로 읽어요(성적 CSV)', () => {
+  const p = PA.parsePasted('등수,이름,점수,만점,틀린 문항,1번,2번,3번\n1,김민준,90,100,3,2,4,\n,정답,,,,2,4,1', pst, 3);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans]), [['a', [2, 4, 0]]]);
+});
+await test('붙여넣기: 같은 답은 건드리지 않고, 다른 답은 바뀌는 학생으로 세요', () => {
+  const p = PA.parsePasted('김민준\t12345\n이서연\t11111\n최유나\t5', pst, 5);
+  const plan = PA.planFill(p, { a: '1 2 3 4 5', b: '22222', e: '' }, 5);
+  assert.deepEqual(plan.fill, [{ sid: 'b', value: '11111' }, { sid: 'e', value: '5----' }]);
+  assert.equal(plan.changed, 1); assert.equal(plan.same, 1);
+  assert.match(PA.pasteSummary(p, plan), /^2명 채워요 · 바뀌는 학생 1명/);
+});
+await test('붙여넣기: 답 없는 줄·두 번 나온 이름·보기 수 넘는 숫자', () => {
+  const p = PA.parsePasted('김민준\t\t\n최유나\t11\n최유나\t15', pst, 2, 4);
+  assert.deepEqual(p.noAns, ['김민준']); assert.deepEqual(p.twice, ['최유나']); assert.deepEqual(p.rows[0].ans, [1, 0]);
+  assert.match(PA.pasteSummary(p, PA.planFill(p, {}, 2, 4)), /답이 없는 줄: 김민준/);
+});
+
+// 반별 현황 채점 12-20
+await test('classSummary 채점: 최근 채점 시험 본 학생 k/m, 그 뒤 채점 안 한 새 시험', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }, { id: 'c', name: '다' }];
+  const all = [{ id: 'x4', exam_date: '2026-12-15' }, { id: 'x3', exam_date: '2026-12-12' }, { id: 'x2', exam_date: '2026-12-10' }, { id: 'x1', exam_date: '2026-12-01' }];
+  const res = { x2: { a: { score: 70, max: 100 }, b: { score: 60, max: 100 }, gone: { score: 50, max: 100 } }, x1: { a: { score: 80, max: 100 }, b: { score: 90, max: 100 }, c: { score: 40, max: 100 } } };
+  const s = BK.classSummary(st, [all[2], all[3]], res, all);
+  assert.equal(s.seen, 2); assert.equal(s.students, 3); assert.equal(s.pending, 2); // 지운 학생 결과는 세지 않아요
+  assert.equal(s.last.title, undefined); assert.equal(s.last.avg, 65); assert.equal(s.missedLast, 1); // 예전 필드도 그대로
+  const full = { ...res, x2: { ...res.x2, c: { score: 55, max: 100 } } };
+  const t = BK.classSummary(st, [all[2], all[3]], full, [all[2], all[3]]); assert.equal(t.seen, 3); assert.equal(t.pending, 0);
+  const old = BK.classSummary(st, [all[2], all[3]], res); assert.equal(old.pending, 0); // all을 안 주면 새 시험을 모르니 0
+  const none = BK.classSummary(st, [], {}, all); assert.equal(none.seen, 0); assert.equal(none.pending, 0);
+});
+await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 시험으로 세지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }];
+  const all = [{ id: 'y2', exam_date: '2026-12-10' }, { id: 'y1', exam_date: '2026-12-10' }, { id: 'y0', exam_date: '2026-12-01' }];
+  const s = BK.classSummary(st, [all[1]], { y1: { a: { score: 90, max: 100 } }, y2: {} }, all);
+  assert.equal(s.seen, 1); assert.equal(s.pending, 0);
+});
+
+// 답 붙여넣기 밀림 12-20 3차
+{
+  const P = await import('../public/js/domain/academy-paste.js');
+  await test('붙여넣기 3차: 학년·점수 칸이 앞에 있어도 답이 밀리지 않아요', () => {
+    assert.deepEqual(P.cellsToAns(['중2', '1', '2', '3', '4'], 4), [1, 2, 3, 4]);
+    assert.deepEqual(P.cellsToAns(['85', '1', '2', '3', '4', '5'], 5), [1, 2, 3, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['중2', '13245'], 5), [1, 3, 2, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['13245'], 5), [1, 3, 2, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['1', '3,4', '2'], 3), [], '애매한 줄은 비워 둬요');
+    assert.deepEqual(P.cellsToAns(['1', '', '2', ''], 3), [1, 0, 2]);
+    const r = P.parsePasted('김민준 13245', [{ id: 'a', name: '김민준' }], 5);
+    assert.ok(JSON.stringify(r).includes('[1,3,2,4,5]'), '구분자 없이 띄어쓰기만 있어도 읽어요');
+  });
+}
+
+// 명단 복사 12-20
+{
+  const M = await import('../public/js/domain/academy-move.js');
+  await test('명단 복사: 그 반에 있는 이름·고른 것끼리 겹치는 이름은 빼고 센다', () => {
+    const picked = [
+      { id: '1', name: '김민준', grade: '중2', parent_contact: '010-1111-2222' },
+      { id: '2', name: '이 서연', grade: '', parent_contact: '' },
+      { id: '3', name: '박지호', grade: '중2', parent_contact: null },
+      { id: '4', name: '박 지호', grade: '중3', parent_contact: '' },
+      { id: '5', name: '  ', grade: '', parent_contact: '' },
+    ];
+    const r = M.moveList(picked, [{ name: '이서연' }, { name: 'X' }]);
+    assert.deepEqual(r.list, [
+      { name: '김민준', grade: '중2', contact: '010-1111-2222' },
+      { name: '박지호', grade: '중2', contact: '' },
+    ]);
+    assert.equal(r.skipped, 2);
+    assert.deepEqual(M.moveList([], []), { list: [], skipped: 0 });
+    assert.equal(M.moveList(picked.slice(0, 1), null).list.length, 1, '빈 반이어도 돼요');
+  });
+}
+
+// 반별 현황 글 12-20
+{
+  const B = await import('../public/js/domain/academy-book.js');
+  await test('반별 현황 글: 반마다 한 줄, 채점 전 반도 빠지지 않아요', () => {
+    const t = B.summaryText([
+      { name: '중2 A반', s: { students: 20, last: { date: '2026-12-18', title: '단원평가', avg: 72 }, change: 3, seen: 18, drops: ['가', '나'], missedLast: 2, pending: 1 } },
+      { name: '중3 B반', s: { students: 5, last: null } },
+    ], '2026-12-20');
+    const L = t.split('\n');
+    assert.equal(L.length, 3);
+    assert.equal(L[1], '중2 A반: 최근 12-18 단원평가 평균 72점 (▲3) · 채점 18/20명 · 떨어진 학생 2명 · 결시 2명 · 새 시험 1개 채점 전');
+    assert.equal(L[2], '중3 B반: 채점한 시험 없음 · 학생 5명');
+  });
+}
+
+// 정답·배점 입력 12-20
+{
+  const D2 = await import('../public/js/domain/academy.js');
+  await test('정답 ①②③, 배점 탭·띄어쓰기 구분', () => {
+    assert.deepEqual(D2.parseAns('①③②', 3), [1, 3, 2]);
+    assert.deepEqual(D2.parseAns('1\t3\t2', 3), [1, 3, 2]);
+    assert.deepEqual(D2.parsePoints('3\t3\t4', 3).points, [3, 3, 4]);
+    assert.deepEqual(D2.parsePoints('3 3 4', 3).points, [3, 3, 4]);
+    assert.deepEqual(D2.parsePoints('2, 3, 5', 3).points, [2, 3, 5]);
+    assert.equal(D2.parsePoints('a,b,c', 3).ok, false);
+  });
+}
+
+// 반 공지 글 12-20
+{
+  const D3 = await import('../public/js/domain/academy.js');
+  await test('반 공지 글: 이름 없이 평균과 많이 틀린 문항만', () => {
+    const x = { title: '단원평가', n: 4, answers: [1, 2, 0, 4] };
+    const t = D3.classNotice(x, { got: [{}, {}, {}], avg: 62.5, max: 100, rate: [90, 30, 0, 55] });
+    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('응시 3명 · 반 평균 62.5점'));
+    assert.ok(!D3.classNotice(x, { got: [{}, {}], avg: 70, max: 100, rate: [90, 30, 0, 55] }).includes('평균'), '2명이면 평균 빼요');
+    assert.ok(t.includes('많이 틀린 문항: 2번, 4번'), t);
+    assert.ok(!t.includes('3번'), '정답 없는 문항은 빼요');
+  });
+}
+
+// 시험 결과 학부모 문자 12-20
+{
+  const M = await import('../public/js/domain/academy-sms.js');
+  await test('시험 결과 문자: 점수·반 평균·틀린 문항, 연락처 정리, 채점한 학생만', () => {
+    const x = { title: '단원평가' }, st = [{ id: 'a', name: '김민준', parent_contact: '1012345678' }, { id: 'b', name: '이서연', parent_contact: '' }, { id: 'c', name: '박지훈' }];
+    const byR = { a: { score: 85, max: 100, wrong: [3, 7] }, b: { score: 100, max: 100, wrong: [] } };
+    const S = { got: [{}, {}, {}], avg: 72 };
+    const rows = M.examSmsRows(x, st, byR, S, { org: '바른학원' });
+    assert.equal(rows.length, 3);
+    assert.equal(rows[1][1], '010-1234-5678');
+    assert.ok(rows[1][2].startsWith('[바른학원] 김민준 학생 단원평가 결과예요.') && rows[1][2].includes('점수 85점 / 100점 (반 평균 72점)') && rows[1][2].includes('틀린 문항: 3, 7번'));
+    assert.ok(rows[2][2].includes('모두 맞혔어요') && rows[2][3].includes('연락처 없음'));
+    assert.ok(!M.examSmsText(x, st[0], byR.a, { got: [{}], avg: 85 }).includes('반 평균'), '응시 적으면 평균 빼요');
+  });
+}
+
+// 동시 요청 제한 12-20
+{
+  const P = await import('../public/js/core/pool.js');
+  await test('mapLimit: 한 번에 limit개까지만, 결과는 입력 순서대로', async () => {
+    let now = 0, peak = 0;
+    const out = await P.mapLimit([5, 1, 4, 2, 3, 1, 2], 3, async (v, i) => {
+      now++; peak = Math.max(peak, now);
+      await new Promise(r => setTimeout(r, v * 3));
+      now--;
+      return `${i}:${v}`;
+    });
+    assert.deepEqual(out, ['0:5', '1:1', '2:4', '3:2', '4:3', '5:1', '6:2']);
+    assert.equal(peak, 3);
+    assert.deepEqual(await P.mapLimit([], 4, async () => 1), []);
+    assert.deepEqual(await P.mapLimit([1, 2], 0, async v => v * 2), [2, 4], 'limit 0이어도 1개씩 돌아요');
+  });
+}
+
+// 정답 미리보기 12-20
+{
+  console.log('domain/academy-key.js');
+  const K = await import('../public/js/domain/academy-key.js');
+  const D3 = await import('../public/js/domain/academy.js');
+  await test('keyGroups: 5문항씩, 빈칸은 _', () => {
+    assert.equal(K.keyGroups([1, 3, 2, 4, 5, 2, 0, 4]), '1-5: 1 3 2 4 5 · 6-8: 2 _ 4');
+    assert.equal(K.keyGroups([1, 2, 3, 4, 5, 1]), '1-5: 1 2 3 4 5 · 6: 1');
+    assert.equal(K.keyGroups([]), '');
+  });
+  await test('keyCheck: 넘친 개수·보기보다 큰 숫자·빈칸', () => {
+    const c = K.keyCheck('1 2 6 0 3 4 1', 5, 5);
+    assert.deepEqual(c.a, [1, 2, 0, 0, 3]);
+    assert.deepEqual(c.over, [3]); assert.deepEqual(c.blank, [4]);
+    assert.equal(c.extra, 2); assert.equal(c.missing, 0); assert.equal(c.typed, 5);
+    const w = K.keyWarnings(c, 5);
+    assert.ok(w.some(t => t.includes('2개 더')), w.join('|'));
+    assert.ok(w.some(t => t.startsWith('3번') && t.includes('5개')), w.join('|'));
+    assert.ok(w.some(t => t.includes('빈칸 1문항') && t.includes('4번')), w.join('|'));
+  });
+  await test('keyCheck: 4지선다에서 5는 빈칸, ①②도 숫자로', () => {
+    const c = K.keyCheck('①②5④', 6, 4);
+    assert.deepEqual(c.a, [1, 2, 0, 4, 0, 0]); assert.deepEqual(c.over, [3]); assert.equal(c.missing, 2);
+    assert.deepEqual(c.a, D3.fullAns('①②5④', 6, 4)); // 저장 규칙과 같아요
+  });
+  await test('keyWarnings: 문제 없으면 빈 배열, 아무것도 안 쳤으면 경고 없음', () => {
+    assert.deepEqual(K.keyWarnings(K.keyCheck('12345', 5, 5), 5), []);
+    assert.deepEqual(K.keyWarnings(K.keyCheck('', 20, 5), 5), []);
+    assert.equal(K.keyCheck('12', 0, 5).extra, 2);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

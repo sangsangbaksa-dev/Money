@@ -35,7 +35,7 @@ async function pixels(file) {
 
 export function wireScan(ctx, x, st, byR, done) {
   const inp = $('#acscanf'), out = $('#acscanl'); if (!inp || !out) return;
-  const items = [];
+  const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
   const draw = () => {
     const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
     const need = items.filter(t => t.err || t.warn.length || !t.sid || used[t.sid] > 1).length;
@@ -57,10 +57,12 @@ export function wireScan(ctx, x, st, byR, done) {
       try {
       const ok = items.filter(t => !t.err && t.sid); if (!ok.length) return toast('저장할 답안지가 없어요. 먼저 학생을 골라 주세요');
       const miss = items.filter(t => !t.err && !t.sid).length, dup = ok.length - new Set(ok.map(t => t.sid)).size;
-      const warn = [miss ? `학생을 고르지 않은 답안지 ${miss}장은 저장되지 않아요.` : '', dup ? `같은 학생 답안지가 ${dup}장 겹쳐서 나중 것만 남아요.` : ''].filter(Boolean).join(' ');
+      // 손으로 고친 점수를 모르고 덮어쓰지 않게, 이미 채점한 학생이 있으면 알려 줘요
+      const over = new Set(ok.filter(t => had.has(t.sid)).map(t => t.sid)).size;
+      const warn = [miss ? `학생을 고르지 않은 답안지 ${miss}장은 저장되지 않아요.` : '', dup ? `같은 학생 답안지가 ${dup}장 겹쳐서 나중 것만 남아요.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 바뀌어요.` : ''].filter(Boolean).join(' ');
       if (warn && !await ask(warn + ' 그래도 저장할까요?', '저장')) return;
       for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
-        toast(`${ok.length}명 저장했어요`); done();
+        toast(`${new Set(ok.map(t => t.sid)).size}명 저장했어요`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
       } catch (er) { toast('저장하지 못했어요. ' + (/[가-힣]/.test(er?.message || '') ? er.message : '인터넷 연결을 확인해 주세요')); } finally { btn.disabled = false; }
     });
   };

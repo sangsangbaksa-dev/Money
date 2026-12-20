@@ -1,0 +1,22 @@
+// 시험 한 번의 결과를 학부모에게 보낼 문자 (화면 없음, 순수 함수)
+// 학원에서 시험마다 보내는 "오늘 시험 결과" 문자: 점수, 반 평균, 틀린 문항. 엑셀로 받아 쓰던 문자 서비스에 올려요.
+import { r1, smsBytes, smsKind, tidyTel, wrongOf } from './academy.js';
+
+// x: 시험, s: 학생, r: 결과, S: classStats 결과, opt: { org, teacher }
+export function examSmsText(x, s, r, S, opt = {}) {
+  const w = wrongOf(r), head = opt.org ? `[${opt.org}] ` : '';
+  const L = [`${head}${s.name} 학생 ${x.title} 결과예요.`];
+  L.push(`점수 ${r1(+r.score || 0)}점 / ${r1(+r.max || 0)}점` + (S.got.length >= 3 ? ` (반 평균 ${S.avg}점)` : ''));
+  L.push(w.length ? `틀린 문항: ${w.slice(0, 12).join(', ')}번${w.length > 12 ? ` 외 ${w.length - 12}개` : ''}` : '모두 맞혔어요.');
+  if (opt.teacher) L.push(`- ${opt.teacher} 드림`);
+  return L.join('\n');
+}
+
+// 문자 파일 줄: 채점한 학생만, 연락처가 없으면 빈칸으로 두고 끝에 표시해요
+export function examSmsRows(x, st, byR, S, opt = {}) {
+  const rows = (st || []).filter(s => byR[s.id]).map(s => {
+    const t = examSmsText(x, s, byR[s.id], S, opt), b = smsBytes(t), tel = tidyTel(s.parent_contact || '');
+    return [s.name, tel, t, `${b}byte ${smsKind(b)}${tel ? '' : ' · 연락처 없음'}`];
+  });
+  return [['이름', '학부모 연락처', '문자 내용', '문자 길이'], ...rows];
+}

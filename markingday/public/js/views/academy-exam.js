@@ -5,8 +5,12 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, typeAnalysis, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
+import { copyPage } from './academy-copy.js';
+import { pasteHtml, wirePaste } from './academy-paste.js';
+import { examSmsRows } from '../domain/academy-sms.js';
+import { keyCheck, keyGroups, keyWarnings } from '../domain/academy-key.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -27,19 +31,30 @@ export function examEdit({ org, cls, exam: x0, back }) {
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label>정답 <small class="muted">숫자만 이어서 쳐요. 띄어쓰기는 상관없어요</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
+    <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">한 숫자면 모든 문항 같은 점수, 다르면 쉼표로 하나씩</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 나눠요"></label>
     ${tagField(x)}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 지우기</button>` : ''}
   </form>`;
   const f = $('#acx');
-  const show = () => { const n = +f.elements.n.value || 0, a = parseAns(f.elements.a.value, n, +f.elements.k.value); $('#acxa').textContent = `${a.length}/${n}문항 입력${a.length ? ' · ' + a.slice(0, 10).map(v => (v ? CIRCLED[v] : '·')).join('') + (a.length > 10 ? '…' : '') : ''}`; };
+  // 정답 미리보기: 5문항씩 끊어 보여 주고, 넘친 개수·보기보다 큰 숫자·빈칸을 저장 전에 알려요
+  const show = () => {
+    const n = +f.elements.n.value || 0, k = +f.elements.k.value, c = keyCheck(f.elements.a.value, n, k), w = keyWarnings(c, k);
+    $('#acxa').textContent = `${c.typed}/${n}문항 입력${c.typed ? ' · ' + keyGroups(c.a) : ''}`;
+    const el = $('#acxw'); el.textContent = w.join(' · '); el.hidden = !w.length;
+  };
   f.oninput = show; show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
-  $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { d.disabled = true; try { await A.delExam(x0.id); if (location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
+  $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
+  let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게
   f.onsubmit = async e => {
     e.preventDefault();
+    if (saving) return; saving = true;
+    try { await submit(); } finally { saving = false; }
+  };
+  const submit = async () => {
     const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k);
     if (a.length < n || a.some(v => !v)) { if (!(await ask(`정답이 ${a.filter(Boolean).length}/${n}문항만 들어갔어요. 빈 문항은 아무도 맞지 않아요. 이대로 저장할까요?`, '저장'))) return; }
     while (a.length < n) a.push(0);
@@ -58,7 +73,8 @@ export function examEdit({ org, cls, exam: x0, back }) {
         } catch { b.disabled = false; return toast('시험은 저장했지만 다시 채점이 중간에 끊겼어요. 저장을 한 번 더 눌러 주세요'); }
         if (rs.length) toast(`저장하고 ${rs.length}명을 새 정답으로 다시 채점했어요`); else toast('저장했어요');
       } else toast('저장했어요');
-      examPage({ org, cls, exam: saved, back });
+      // 저장하는 동안 뒤로 갔으면 지금 보는 화면을 덮지 않아요
+      if (f.isConnected) examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
   };
 }
@@ -67,7 +83,7 @@ let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx) {
   if (!location.hash.startsWith('#academy')) return;
   const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade'; const my = ++seq;
-  const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')}</p>
+  const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   // 불러오는 동안 뒤로 가면 늦게 온 응답이 반 화면을 덮지 않게 seq를 올려요
@@ -81,10 +97,16 @@ export async function examPage(ctx) {
   app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = back;
   $('#acedit').onclick = () => examEdit({ org, cls, exam: x, back });
+  $('#accopy').onclick = () => copyPage(ctx, () => examPage(ctx));
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
-  if (ctx.tab === 'report') { $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
+  if (ctx.tab === 'report') { $('#acsms')?.addEventListener('click', () => {
+      const S = stats(x, st, byR), rows = examSmsRows(x, st, byR, S, { org: ctx.org?.name });
+      toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_학부모문자.csv') ? `학부모 문자 ${rows.length - 1}명분을 받았어요. 쓰던 문자 서비스에 올리면 돼요` : '이 화면에서는 파일을 받을 수 없어요. 인터넷 브라우저에서 열어 주세요');
+    });
+    $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글을 복사했어요. 이름과 개인 점수는 빠져 있어요'); } catch { toast('복사하지 못했어요'); } });
+    $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
@@ -92,38 +114,57 @@ export async function examPage(ctx) {
 
 function gradeHtml(x, st, byR) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있어요. 반의 학생 명단에 먼저 넣어 주세요.</p></div>`;
-  if (!x.answers.some(Boolean)) return `<div class="card"><p class="muted">정답이 아직 없어요. "시험 고치기"에서 정답을 넣어 주세요.</p></div>`;
+  if (!(x.answers || []).some(v => +v)) return `<div class="card"><p class="muted">정답이 아직 없어요. "시험 고치기"에서 정답을 넣어 주세요.</p></div>`;
   const done = st.filter(s => byR[s.id]).length;
-  return `<div class="card"><div class="dash-title"><h2>답 입력 <small>${done}/${st.length}명 채점</small></h2></div>
-    <p class="muted">학생이 마킹한 답을 숫자로 이어서 쳐요. 안 칠한 문항은 0이나 -로. Enter를 누르면 저장하고 다음 학생으로 가요.</p>
+  return `<div class="card"><div class="dash-title"><h2>답 입력 <small id="acdone">${done}/${st.length}명 채점</small></h2></div>
+    <p class="muted">학생이 마킹한 답을 숫자로 이어서 쳐요. 안 칠한 문항은 0이나 -로. Enter를 누르면 저장하고 다음 학생으로 가요. 위아래 화살표로 줄을 옮겨요.</p>
     <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(s.name)}</b>
       <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr(r.answers)) : ''}" placeholder="${x.n}문항" aria-label="${esc(s.name)} 답">
       <span class="acsc">${r ? `${r1(r.score)}<small>/${r1(r.max)}</small>` : ''}</span></div>`; }).join('')}</div>
+    ${pasteHtml(x)}
     <button class="btn pri" id="acsaveall">입력한 것 모두 저장</button></div>`;
 }
 function wireGrade(ctx, x, st, byR) {
   const rows = $$('.acgr');
   const live = row => { const a = parseAns($('input', row).value, x.n, x.choices); const g = A.grade(x, a); $('.acsc', row).innerHTML = a.length ? `${g.score}<small>/${g.max}</small>${a.length < x.n ? ` <em>${a.length}/${x.n}</em>` : ''}` : ''; };
-  const busy = new Set(), again = new Set(); // 같은 줄을 동시에 두 번 저장하지 않고, 저장 중에 고친 값은 끝난 뒤 한 번 더 저장해요
-  const save = async row => {
-    if (busy.has(row)) { again.add(row); return; }
-    busy.add(row);
-    try { await saveRow(row); } finally { busy.delete(row); }
-    if (again.delete(row) && row.isConnected) await save(row);
+  // 같은 줄 저장은 차례로: Enter 저장이 끝나기 전에 "모두 저장"을 눌러도 그 저장을 기다렸다가 확인해요
+  const busy = new Map();
+  const save = row => {
+    const p = (busy.get(row) || Promise.resolve()).catch(() => {}).then(() => saveRow(row));
+    busy.set(row, p); p.catch(() => {}).finally(() => { if (busy.get(row) === p) busy.delete(row); });
+    return p;
   };
+  const count = () => { const c = $('#acdone'); if (c) c.textContent = `${st.filter(s => byR[s.id]).length}/${st.length}명 채점`; };
   const saveRow = async row => {
-    const v = $('input', row).value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
-    if (!v) { if (old) { await A.delResult(old.id); delete byR[s.id]; } return; }
-    const a = parseAns(v, x.n, x.choices); while (a.length < x.n) a.push(0);
+    const inp = $('input', row), v = inp.value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
+    if (!v) { if (old) { await A.delResult(old.id); delete byR[s.id]; count(); } return; }
+    const a = parseAns(v, x.n, x.choices);
+    // 한글 자판 등으로 숫자가 하나도 안 들어갔으면 0점으로 저장하지 않아요
+    if (!a.length) throw new Error(`${s.name} 답에 숫자가 없어요. 숫자로 넣어 주세요`);
+    while (a.length < x.n) a.push(0);
     if (old && ansStr(old.answers) === ansStr(a)) return;
     byR[s.id] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: s.id, answers: a, ...A.grade(x, a) });
-    row.classList.add('saved');
+    count();
+    if (inp.value.trim() === v) row.classList.add('saved'); // 저장하는 사이에 고쳤으면 저장됨 표시는 안 해요
   };
+  const go = j => rows[j] && $('input', rows[j]).focus();
   rows.forEach((row, i) => {
     const inp = $('input', row); inp.oninput = () => { row.classList.remove('saved'); live(row); };
-    inp.onkeydown = async e => { if (e.key !== 'Enter') return; e.preventDefault(); try { await save(row); (rows[i + 1] && $('input', rows[i + 1]))?.focus(); } catch (er) { fail(er); } };
+    inp.onkeydown = async e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return go(i + (e.key === 'ArrowDown' ? 1 : -1)); }
+      if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault();
+      try { await save(row); go(i + 1); } catch (er) { fail(er); }
+    };
   });
-  $('#acsaveall')?.addEventListener('click', async e => { e.target.disabled = true; try { for (const r of rows) await save(r); toast('모두 저장했어요'); if (e.target.isConnected) { ctx.tab = 'report'; examPage(ctx); } } catch (er) { fail(er); e.target.disabled = false; } });
+  wirePaste(x, st);
+  $('#acsaveall')?.addEventListener('click', async e => {
+    const btn = e.target; btn.disabled = true; const bad = []; // 숫자 없는 줄은 건너뛰고 나머지 학생은 계속 저장해요
+    try {
+      for (const r of rows) { try { await save(r); } catch (er) { if (/숫자/.test(er?.message || '')) bad.push($('b', r).textContent); else throw er; } }
+      if (bad.length) { toast(`나머지는 저장했어요. ${bad.join(', ')} 답에 숫자가 없어 빼 두었어요`); btn.disabled = false; return; }
+      toast('모두 저장했어요'); if (btn.isConnected) { ctx.tab = 'report'; examPage(ctx); }
+    } catch (er) { fail(er); btn.disabled = false; }
+  });
 }
 
 function reportHtml(x, st, byR) {
@@ -138,7 +179,7 @@ function reportHtml(x, st, byR) {
   ${crowdHtml(x, S)}
   ${rushHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
-    <button class="btn" id="acxls">엑셀로 받기(CSV)</button>
+    <button class="btn" id="acxls">엑셀로 받기(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
@@ -155,15 +196,22 @@ function saveCsv(cls, x, st, byR) {
   toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_성적.csv') ? '성적표 파일을 받았어요' : '이 화면에서는 파일 저장이 막혀 있어요. 다른 브라우저에서 열어 주세요');
 }
 
+// 한 장 성적표의 '다시 볼 유형': 유형을 붙인 시험에서 이 학생이 60% 아래인 유형(반 정답률과 같이)
+function weakTypes(x, st, byR, s) {
+  const me = (x.tags || []).some(Boolean) ? typeAnalysis(x, st, byR).people.find(p => p.s.id === s.id) : null;
+  return me?.weak.length ? `<h3>다시 볼 유형</h3><p>${me.weak.map(T => `<b>${esc(T.t)}</b> ${T.mine}% <small class="muted">(반 ${T.rate}%)</small>`).join(' · ')}</p>` : '';
+}
+
 function oneReport(ctx, s, byR) {
   const { org, cls, exam: x } = ctx, r = byR[s.id], S = stats(x, ctx.roster, byR), rank = rankOf(S.got, r.score), W = wrongOf(r);
   app.innerHTML = hdr(`${s.name} 성적표`, `<button class="btn" id="acp1">${icon('print')} 인쇄</button>`) + `
   <div class="card acone" id="acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${[esc(x.title), meta(x)].filter(Boolean).join(' · ')}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>
-    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank || '-'}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <h3>틀린 문항</h3>
     ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '안 칠함'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔어요.</p>'}
+    ${weakTypes(x, ctx.roster, byR, s)}
     <p class="muted small">마킹데이로 채점한 성적표예요. 오답 복습은 마킹데이 앱에서 할 수 있어요.</p>
   </div>`;
   $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx); };
