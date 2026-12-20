@@ -3,10 +3,12 @@
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
-const store = {
+let store = {
   get: (k, d) => { if (k in mem) return mem[k] ?? d; try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; } },
 };
+// 앱이 시작할 때 core 저장소를 넘겨 줘요(계정 동기화·저장 공간 부족 안내를 같이 타도록). 안 넘기면 위의 작은 저장소를 써요
+export const useStoreParts = s => { if (s?.get && s?.set) store = s; };
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? R.filter(isObj) : []; };
 const wrongQs = r => (Array.isArray(r.wrong) ? r.wrong : []).filter(isObj).map(w => +w.q).filter(q => Number.isInteger(q) && q > 0);
