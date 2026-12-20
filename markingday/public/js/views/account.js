@@ -100,7 +100,7 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value)) { pending = email; account(); } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value)) { pending = email; if (document.body.dataset.view === 'account') account(); } }
       else await acct.signIn(email, pw);
     } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }
   };
@@ -145,14 +145,14 @@ function bindSigned() {
     } finally { lo.disabled = false; }
   };
   const sn = $('#syncnow');
-  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄어요' : '지금은 맞추지 못했어요. 인터넷 연결을 확인해 주세요'); account(); };
+  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄어요' : '지금은 맞추지 못했어요. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') account(); };
   const ks = $('#kindsw');
   if (ks) ks.onclick = async () => {
     const to = acct.kind() === 'academy' ? 'student' : 'academy';
     const msg = to === 'academy' ? '학원 계정으로 바꿀까요? 학원 관리 화면만 보여요. 학생 기록은 그대로 남고, 다시 바꾸면 볼 수 있어요.' : '학생 계정으로 바꿀까요? 학원 관리 화면은 닫혀요. 학원 데이터는 그대로 남고, 다시 바꾸면 볼 수 있어요.';
     if (!await ask(msg, '바꾸기')) return;
     ks.disabled = true;
-    try { await acct.setKind(to); toast(to === 'academy' ? '학원 계정으로 바꿨어요' : '학생 계정으로 바꿨어요'); account(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
+    try { await acct.setKind(to); toast(to === 'academy' ? '학원 계정으로 바꿨어요' : '학생 계정으로 바꿨어요'); if (document.body.dataset.view === 'account') account(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
   };
   const cp = $('#chpw');
   if (cp) cp.onclick = async () => {
