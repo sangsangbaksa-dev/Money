@@ -528,7 +528,7 @@ export default async function handler(req, res) {
           memoSet(ck, r.out);
           return res.status(200).json(r.out);
         }
-        const items = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x.t, 60), min: Math.max(0, Math.min(240, +x.min || 0)) })).filter(x => x.t);
+        const items = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t);
         const out = { items, note: clip(o.note, 300) }; memoSet(ck, out);
         return res.status(200).json(out);
       } catch { return res.status(502).json({ error: AI_JSON_ERR[kind] || (kind === 'omrscan' ? 'AI가 읽은 결과를 이해하지 못했어요. 다시 눌러 주세요' : kind === 'cards' ? 'AI 카드를 읽지 못했어요. 다시 눌러 주세요' : kind === 'reflect' ? 'AI 복기 질문을 읽지 못했어요. 다시 눌러 주세요' : 'AI 계획을 읽지 못했어요. 다시 눌러 주세요') }); }

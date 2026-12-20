@@ -39,7 +39,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   f.oninput = show; show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
-  $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected) back(); } catch (er) { d.disabled = false; fail(er); } } });
+  $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 지울까요? 되돌릴 수 없어요.', '지우기')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
   let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게
   f.onsubmit = async e => {
     e.preventDefault();
@@ -73,6 +73,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
 
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx) {
+  if (!location.hash.startsWith('#academy')) return;
   const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade'; const my = ++seq;
   const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;

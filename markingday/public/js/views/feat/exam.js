@@ -144,6 +144,8 @@ export function register(api) {
       const all = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
       if (!d.id) d.id = uid();
       d.name = String(d.name || '').trim().slice(0, 40) || (d.subj || '시험') + ' 시간 배분';
+      const cl = (k, lo, hi) => { d[k] = Math.min(hi, Math.max(lo, Math.round(num(d[k])) || lo)); };
+      cl('total', 5, 300); cl('q', 1, 200); cl('buf', 0, 60); cl('parts', 1, 10);
       const copy = JSON.parse(JSON.stringify(d));
       const i = all.findIndex(p => p.id === d.id); if (i >= 0) all[i] = copy; else all.unshift(copy);
       store.set(PACE_KEY, { plans: all.slice(0, 30) });

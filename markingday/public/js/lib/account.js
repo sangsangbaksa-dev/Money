@@ -165,7 +165,7 @@ export function mergeStamp(cur, wrote) {
 export async function sync(store) {
   if (!user) return { skipped: true };
   const before = JSON.stringify(store.get('records', []));
-  const local = store.get('records', []);
+  const local = (x => (Array.isArray(x) ? x : []).filter(r => r && r.id != null))(store.get('records', []));
   const deleted = store.get('deleted', []);
   const { data: rows, error } = await fetchAll((a, b) => sb.from('records').select('id, data, deleted').order('id').range(a, b));
   if (error) throw error;
@@ -179,7 +179,7 @@ export async function sync(store) {
     const lt = +l?.memoAt || 0, rt = +d.memoAt || 0;
     if (l && (l.memo || '') !== (d.memo || '') && (lt > rt || (lt === rt && l.memo && !d.memo))) {
       const m = { ...d, memo: l.memo || undefined, memoAt: lt || undefined }; merged.set(r.id, m); memoUp.push(m);
-    } else merged.set(r.id, r.data);
+    } else if (r.data || l) merged.set(r.id, r.data || l);
   }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));

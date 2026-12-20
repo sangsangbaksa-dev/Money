@@ -90,6 +90,7 @@ export async function academy() {
 }
 
 async function orgPage() {
+  if (!location.hash.startsWith('#academy')) return;
   const o = at.org, owner = o.role === 'owner';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `<div class="card acload">불러오는 중…</div>`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
@@ -145,6 +146,7 @@ async function orgPage() {
 }
 
 async function classPage() {
+  if (!location.hash.startsWith('#academy')) return;
   const o = at.org, c = at.cls;
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
