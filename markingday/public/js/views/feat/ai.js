@@ -33,7 +33,7 @@ export function register(api) {
   const QK = 'ai2.quiz', QW = 'ai2.quizWrong';
   const LV = [['easy', '기초'], ['mid', '보통'], ['hard', '어려움']];
   const lvName = v => (LV.find(x => x[0] === v) || LV[1])[1];
-  const qSets = () => arr(store.get(QK, [])).filter(s => s && s.id && Array.isArray(s.questions));
+  const qSets = () => arr(store.get(QK, [])).filter(s => s && s.id && Array.isArray(s.questions)).map(s => ({ ...s, questions: s.questions.filter(q => q && typeof q === 'object') }));
   const qWrong = () => arr(store.get(QW, [])).filter(w => w && w.id && w.q && Array.isArray(w.choices));
   const choiceBtns = (qi, q, pick, graded) => arr(q.choices).map((c, ci) => {
     const n = ci + 1, cls = graded ? (n === q.answer ? 'ok' : n === pick ? 'bad' : '') : pick === n ? 'on' : '';

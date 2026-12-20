@@ -92,6 +92,7 @@ export async function askAI(kind, payload, btn) {
 }
 // 문제 사진은 긴 변 1024px 이하 JPEG(품질 0.7)로 줄여 보내요. 서버는 JPG·PNG 1.5MB까지만 받아요
 export async function shrinkImage(file) {
+  if (!file || (file.type && !file.type.startsWith('image/')) || file.size > 30e6) throw new Error('bad image');
   const img = await createImageBitmap(file), s = Math.min(1, 1024 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   try { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7).split(',')[1]; }
