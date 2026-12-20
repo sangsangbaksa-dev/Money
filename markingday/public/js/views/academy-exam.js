@@ -10,6 +10,7 @@ import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crow
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
 import { examSmsRows } from '../domain/academy-sms.js';
+import { keyCheck, keyGroups, keyWarnings } from '../domain/academy-key.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -30,13 +31,19 @@ export function examEdit({ org, cls, exam: x0, back }) {
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label>정답 <small class="muted">숫자만 이어서 쳐요. 띄어쓰기는 상관없어요</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
+    <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">한 숫자면 모든 문항 같은 점수, 다르면 쉼표로 하나씩</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 나눠요"></label>
     ${tagField(x)}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 지우기</button>` : ''}
   </form>`;
   const f = $('#acx');
-  const show = () => { const n = +f.elements.n.value || 0, a = parseAns(f.elements.a.value, n, +f.elements.k.value); $('#acxa').textContent = `${a.length}/${n}문항 입력${a.length ? ' · ' + a.slice(0, 10).map(v => (v ? CIRCLED[v] : '·')).join('') + (a.length > 10 ? '…' : '') : ''}`; };
+  // 정답 미리보기: 5문항씩 끊어 보여 주고, 넘친 개수·보기보다 큰 숫자·빈칸을 저장 전에 알려요
+  const show = () => {
+    const n = +f.elements.n.value || 0, k = +f.elements.k.value, c = keyCheck(f.elements.a.value, n, k), w = keyWarnings(c, k);
+    $('#acxa').textContent = `${c.typed}/${n}문항 입력${c.typed ? ' · ' + keyGroups(c.a) : ''}`;
+    const el = $('#acxw'); el.textContent = w.join(' · '); el.hidden = !w.length;
+  };
   f.oninput = show; show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());

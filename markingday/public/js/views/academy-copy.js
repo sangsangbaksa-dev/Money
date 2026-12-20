@@ -16,10 +16,11 @@ let seq = 0; // 늦게 온 반 목록이 다른 화면을 덮지 않게
 // reopen: 시험 화면으로 돌아가기(academy-exam.js가 넘겨줘요. 서로 import하지 않으려고)
 export async function copyPage(ctx, reopen) {
   const { org, cls, exam: x } = ctx, my = ++seq;
-  const top = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>다른 반에 복사</h1><div></div></header>
+  const top = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1 tabindex="-1">다른 반에 복사</h1><div></div></header>
   <p class="acsub">${esc(x.title)} · ${x.n}문항</p>`;
-  app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  app.innerHTML = top + `<div class="card acload" role="status">불러오는 중…</div>`;
   $('#acback').onclick = () => { ++seq; reopen(); };
+  $('#app h1')?.focus();
   let list = [];
   try { list = (await A.classes(org.id)).filter(c => c.id !== cls.id); }
   catch (e) {
@@ -29,13 +30,14 @@ export async function copyPage(ctx, reopen) {
     $('#acre').onclick = () => copyPage(ctx, reopen); return;
   }
   if (my !== seq || !location.hash.startsWith('#academy')) return;
-  app.innerHTML = top + (list.length ? `<div class="card"><h3>어느 반에 줄까요?</h3>
+  app.innerHTML = top + (list.length ? `<div class="card"><h3 id="accph">어느 반에 줄까요?</h3>
     <p class="muted small">정답·배점·문항 유형이 그대로 들어간 새 시험이 반마다 하나씩 생겨요. 채점 결과는 옮기지 않아요.</p>
-    <div class="aclist">${list.map(c => `<label class="acsel" style="min-height:44px;cursor:pointer"><input type="checkbox" value="${esc(c.id)}" style="width:22px;height:22px;flex:none"><span>${esc(c.name)}${c.grade ? ` <small class="muted">${esc(c.grade)}</small>` : ''}</span></label>`).join('')}</div>
-    <p class="muted small" id="accpmsg" role="status"></p>
+    <div class="aclist" role="group" aria-labelledby="accph">${list.map(c => `<label class="acsel" style="min-height:44px;cursor:pointer"><input type="checkbox" value="${esc(c.id)}" style="width:22px;height:22px;flex:none"><span>${esc(c.name)}${c.grade ? ` <small class="muted">${esc(c.grade)}</small>` : ''}</span></label>`).join('')}</div>
+    <p class="muted small" id="accpmsg" role="status" tabindex="-1"></p>
     <button class="btn pri" id="accpgo">복사</button></div>`
     : `<div class="card"><p class="muted">복사할 다른 반이 없어요. 학원 화면에서 반을 더 만들면 여기에 나와요.</p></div>`);
   $('#acback').onclick = () => { ++seq; reopen(); };
+  $('#app h1')?.focus();
   const go = $('#accpgo'); if (!go) return;
   const boxes = $$('#app .acsel input');
   const picked = () => boxes.filter(b => b.checked && !b.disabled);
@@ -45,7 +47,7 @@ export async function copyPage(ctx, reopen) {
   go.onclick = async () => {
     if (busy) return;
     const sel = picked(); if (!sel.length) return toast('복사할 반을 골라 주세요');
-    busy = true; go.disabled = true;
+    busy = true; go.disabled = true; go.setAttribute('aria-busy', 'true');
     try {
       const targets = sel.map(b => list.find(c => c.id === b.value)).filter(Boolean);
       // 같은 이름·날짜 시험이 이미 있는 반은 한 번 물어봐요(두 번 복사하는 실수 막기). 못 불러오면 그냥 넘어가요
@@ -64,7 +66,8 @@ export async function copyPage(ctx, reopen) {
       if (bad.length) {
         if (msg) msg.textContent = `${bad.map(([c]) => c.name).join(', ')}에는 복사하지 못했어요. ${why(bad[0][1])}. 다시 누르면 그 반만 해요.`;
         toast(ok.length ? `${ok.length}개 반에 복사했어요. ${bad.length}개 반은 못 했어요` : '복사하지 못했어요. ' + why(bad[0][1]));
-      } else { if (msg) msg.textContent = ''; toast(`${ok.length}개 반에 복사했어요`); }
-    } finally { busy = false; if (go.isConnected) { go.disabled = false; label(); } }
+      } else { if (msg) msg.textContent = `${ok.length}개 반에 복사했어요.`; toast(`${ok.length}개 반에 복사했어요`); }
+      msg?.focus();
+    } finally { busy = false; go.removeAttribute('aria-busy'); if (go.isConnected) { go.disabled = false; label(); } }
   };
 }

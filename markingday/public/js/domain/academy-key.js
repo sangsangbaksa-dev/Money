@@ -1,0 +1,46 @@
+// 시험 정답 칸 미리보기: 저장 전에 실수를 보이게 해요 (parseAns와 같은 규칙으로 읽어요)
+// 숫자·①~⑨는 답, 0 . - _ x ? 는 빈칸, 나머지 글자(띄어쓰기 등)는 건너뛰어요.
+const tokens = s => {
+  const out = [];
+  for (let ch of String(s || '')) {
+    const c = ch.codePointAt(0);
+    if (c >= 0x2460 && c <= 0x2468) ch = String(c - 0x245f);
+    if (/[1-9]/.test(ch)) out.push(+ch); else if (/[0.\-_xX?]/.test(ch)) out.push(0);
+  }
+  return out;
+};
+
+// a: 길이 n(빈칸 0), over: 보기 수보다 큰 숫자를 친 문항 번호, blank: 빈칸으로 친 문항 번호,
+// missing: 아직 안 친 문항 수, extra: 문항 수보다 더 친 개수
+export function keyCheck(s, n, k = 5) {
+  n = Math.max(0, n | 0);
+  const t = tokens(s), a = [], over = [], blank = [];
+  for (let i = 0; i < n; i++) {
+    const v = t[i];
+    if (v === undefined) { a.push(0); continue; }
+    if (v > k) { over.push(i + 1); a.push(0); } else { if (!v) blank.push(i + 1); a.push(v); }
+  }
+  return { a, typed: Math.min(t.length, n), over, blank, missing: Math.max(0, n - t.length), extra: Math.max(0, t.length - n) };
+}
+
+// "1-5: 1 3 2 4 5 · 6-10: 2 _ 4 …" (빈칸은 _)
+export const keyGroups = (a, size = 5) => {
+  const g = [];
+  for (let i = 0; i < a.length; i += size) {
+    const p = a.slice(i, i + size), lo = i + 1, hi = i + p.length;
+    g.push(`${lo === hi ? lo : `${lo}-${hi}`}: ${p.map(v => (v ? v : '_')).join(' ')}`);
+  }
+  return g.join(' · ');
+};
+
+const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + (xs.length > max ? ` 외 ${xs.length - max}개` : '');
+
+// 짧은 경고 문장들. 문제가 없으면 빈 배열
+export function keyWarnings(c, k = 5) {
+  const w = [];
+  if (c.extra) w.push(`문항 수보다 ${c.extra}개 더 넣었어요`);
+  if (c.over.length) w.push(`${nums(c.over)}번은 보기(${k}개)보다 큰 숫자라 빈칸이 돼요`);
+  const empty = c.blank.length + c.missing;
+  if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}번${c.missing ? ` 등` : ''})` : ''}`);
+  return w;
+}

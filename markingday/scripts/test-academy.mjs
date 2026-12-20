@@ -660,5 +660,55 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 동시 요청 제한 12-20
+{
+  const P = await import('../public/js/domain/pool.js');
+  await test('mapLimit: 한 번에 limit개까지만, 결과는 입력 순서대로', async () => {
+    let now = 0, peak = 0;
+    const out = await P.mapLimit([5, 1, 4, 2, 3, 1, 2], 3, async (v, i) => {
+      now++; peak = Math.max(peak, now);
+      await new Promise(r => setTimeout(r, v * 3));
+      now--;
+      return `${i}:${v}`;
+    });
+    assert.deepEqual(out, ['0:5', '1:1', '2:4', '3:2', '4:3', '5:1', '6:2']);
+    assert.equal(peak, 3);
+    assert.deepEqual(await P.mapLimit([], 4, async () => 1), []);
+    assert.deepEqual(await P.mapLimit([1, 2], 0, async v => v * 2), [2, 4], 'limit 0이어도 1개씩 돌아요');
+  });
+}
+
+// 정답 미리보기 12-20
+{
+  console.log('domain/academy-key.js');
+  const K = await import('../public/js/domain/academy-key.js');
+  const D3 = await import('../public/js/domain/academy.js');
+  await test('keyGroups: 5문항씩, 빈칸은 _', () => {
+    assert.equal(K.keyGroups([1, 3, 2, 4, 5, 2, 0, 4]), '1-5: 1 3 2 4 5 · 6-8: 2 _ 4');
+    assert.equal(K.keyGroups([1, 2, 3, 4, 5, 1]), '1-5: 1 2 3 4 5 · 6: 1');
+    assert.equal(K.keyGroups([]), '');
+  });
+  await test('keyCheck: 넘친 개수·보기보다 큰 숫자·빈칸', () => {
+    const c = K.keyCheck('1 2 6 0 3 4 1', 5, 5);
+    assert.deepEqual(c.a, [1, 2, 0, 0, 3]);
+    assert.deepEqual(c.over, [3]); assert.deepEqual(c.blank, [4]);
+    assert.equal(c.extra, 2); assert.equal(c.missing, 0); assert.equal(c.typed, 5);
+    const w = K.keyWarnings(c, 5);
+    assert.ok(w.some(t => t.includes('2개 더')), w.join('|'));
+    assert.ok(w.some(t => t.startsWith('3번') && t.includes('5개')), w.join('|'));
+    assert.ok(w.some(t => t.includes('빈칸 1문항') && t.includes('4번')), w.join('|'));
+  });
+  await test('keyCheck: 4지선다에서 5는 빈칸, ①②도 숫자로', () => {
+    const c = K.keyCheck('①②5④', 6, 4);
+    assert.deepEqual(c.a, [1, 2, 0, 4, 0, 0]); assert.deepEqual(c.over, [3]); assert.equal(c.missing, 2);
+    assert.deepEqual(c.a, D3.fullAns('①②5④', 6, 4)); // 저장 규칙과 같아요
+  });
+  await test('keyWarnings: 문제 없으면 빈 배열, 아무것도 안 쳤으면 경고 없음', () => {
+    assert.deepEqual(K.keyWarnings(K.keyCheck('12345', 5, 5), 5), []);
+    assert.deepEqual(K.keyWarnings(K.keyCheck('', 20, 5), 5), []);
+    assert.equal(K.keyCheck('12', 0, 5).extra, 2);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

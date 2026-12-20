@@ -11,9 +11,9 @@ const pick = (attr, body) => `<label class="acsel" style="min-height:44px;cursor
 export const moveHtml = st => !st.length ? '' : `<details class="card" id="acmv"><summary><b>다른 반에 명단 복사</b> <small class="muted">새 학기 반 편성할 때</small></summary>
   <p class="muted small">고른 학생을 다른 반에 새로 넣어요. 이 반의 명단과 채점 결과는 그대로 남아요.</p>
   ${pick('id="acmvall"', '<b>모두 선택</b>')}
-  <div class="aclist">${st.map(s => pick(`data-mv="${esc(s.id)}"`, esc(s.name) + (s.grade ? ` <small class="muted">${esc(s.grade)}</small>` : ''))).join('')}</div>
-  <div id="acmvto"><p class="muted small">반 목록을 불러오는 중…</p></div>
-  <p class="muted small" id="acmvmsg" role="status"></p>
+  <div class="aclist" role="group" aria-label="복사할 학생">${st.map(s => pick(`data-mv="${esc(s.id)}"`, esc(s.name) + (s.grade ? ` <small class="muted">${esc(s.grade)}</small>` : ''))).join('')}</div>
+  <div id="acmvto" aria-live="polite"><p class="muted small">반 목록을 불러오는 중…</p></div>
+  <p class="muted small" id="acmvmsg" role="status" tabindex="-1"></p>
   <button class="btn pri" id="acmvgo" disabled>복사</button></details>`;
 
 // ctx: { org, cls, st } (지금 학원·반·명단)
@@ -53,7 +53,7 @@ export function wireMove({ org, cls, st }) {
     const sel = picked(), c = list?.find(x => x.id === $('#acmvsel')?.value);
     if (!sel.length) return toast('복사할 학생을 골라 주세요');
     if (!c) return toast('넣을 반을 골라 주세요');
-    busy = true; go.disabled = true; msg.textContent = '';
+    busy = true; go.disabled = true; go.setAttribute('aria-busy', 'true'); msg.textContent = '';
     try {
       const now = (await A.roster(c.id)) || [];
       const { list: add, skipped } = moveList(sel, now);
@@ -67,6 +67,9 @@ export function wireMove({ org, cls, st }) {
       toast(`${c.name}에 ${r.added}명을 넣었어요`);
     } catch (e) {
       msg.textContent = `복사하지 못했어요. ${why(e)}`;
-    } finally { busy = false; if (go.isConnected) go.disabled = false; }
+    } finally {
+      busy = false; go.removeAttribute('aria-busy');
+      if (go.isConnected) { go.disabled = false; if (msg.textContent) msg.focus(); }
+    }
   };
 }
