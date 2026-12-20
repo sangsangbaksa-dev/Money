@@ -10,10 +10,11 @@ const TABS = [['book', '누적 성적표'], ['parent', '학부모 리포트']];
 let tab = 'book';
 
 // back: 둘러보기를 연 화면으로 돌아가는 함수
-export function academyDemo(back) {
+// start: '내 반 만들러 가기'(없으면 back). 가입 전 손님은 학원용 시작(가입) 화면으로 가요
+export function academyDemo(back, start = back) {
   const d = demoClass(), { roster: st, data } = d;
   const ctx = { org: d.org, cls: d.cls, teacher: '예시 선생님' };
-  const again = () => academyDemo(back);
+  const again = () => academyDemo(back, start);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>예시 반 (가짜 데이터)</h1><div></div></header>
   <div class="card acnext"><p><b>둘러보기용 가짜 반이에요.</b> 학생 8명이 3주 동안 시험 3번을 본 모습이에요. 여기서는 무엇을 눌러도 저장되지 않아요.</p>
     <p class="muted small">이름을 누르면 그 학생의 학부모 리포트를 볼 수 있어요. 한예린은 2주째에 들어온 학생, 정우진은 마지막 시험을 빠진 학생이에요.</p></div>
@@ -21,7 +22,7 @@ export function academyDemo(back) {
   <div id="acdemo">${tab === 'book' ? bookHtml(st, data) : parentListHtml(st, data)}</div>
   <div class="card"><p>내 반도 이렇게 보려면 반을 만들고 명단을 붙여 넣은 뒤 시험을 채점하면 돼요.</p><button class="btn pri" id="acdemoback">내 반 만들러 가기</button></div>`;
   $('#acback').onclick = back;
-  $('#acdemoback').onclick = back;
+  $('#acdemoback').onclick = start;
   $$('[data-demotab]').forEach(b => b.onclick = () => { tab = b.dataset.demotab; again(); });
   // 표 안의 버튼은 이름(학부모 리포트 열기)만 움직여요. 나머지(엑셀·인쇄·정렬·문자 파일)는 막고 알려 줘요
   $('#acdemo').addEventListener('click', e => {
@@ -29,6 +30,6 @@ export function academyDemo(back) {
     e.preventDefault(); e.stopPropagation();
     const id = b.dataset.pr || b.dataset.bkpr;
     if (id) return parentOne(ctx, st.find(s => s.id === id), data, again, st);
-    toast('예시에서는 눌러도 저장되지 않아요');
+    toast('예시에서는 둘러보기만 할 수 있어요. 내 반에서는 이 버튼이 동작해요');
   }, true);
 }

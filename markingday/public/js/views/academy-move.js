@@ -60,9 +60,10 @@ export function wireMove({ org, cls, st }) {
       if (!add.length) { msg.textContent = `고른 학생이 모두 ${c.name}에 이미 있어요.`; return; }
       if (now.length + add.length > MAX) { msg.textContent = `${c.name}에는 ${Math.max(0, MAX - now.length)}명까지 더 넣을 수 있어요. 학생을 줄여서 다시 해 주세요.`; return; }
       const r = await A.addStudents(org.id, c.id, add);
-      boxes.forEach(b => { b.checked = false; }); label();
+      const sent = new Set(sel.map(x => x.id)); // 기다리는 동안 새로 고른 칸은 그대로 둬요
+      boxes.forEach(b => { if (sent.has(b.dataset.mv)) b.checked = false; }); label();
       const skipTxt = skipped ? ` 이름이 겹치는 ${skipped}명은 뺐어요.` : '';
-      msg.textContent = `${c.name}에 ${r.added}명을 넣었어요.${skipTxt} 이 반 명단과 채점 결과는 그대로예요.`;
+      msg.textContent = `${c.name}에 ${r.added}명을 넣었어요.${skipTxt} 이 반 명단과 채점 결과는 그대로예요. 학생 계정 연결은 새 반에서 다시 해야 해요.`;
       toast(`${c.name}에 ${r.added}명을 넣었어요`);
     } catch (e) {
       msg.textContent = `복사하지 못했어요. ${why(e)}`;

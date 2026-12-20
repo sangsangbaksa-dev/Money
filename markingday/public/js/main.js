@@ -52,7 +52,7 @@ window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요
 // 해시(#home 등) → 화면 함수
 registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy, room, challenge, course,
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
-  acdemo: () => academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }) });
+  acdemo: () => academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy')) });
 tabOf.room = tabOf.challenge = 'study';
 addTool({ id: 'room', view: 'room', group: 'study', icon: 'room', title: '스터디방', sub: '초대 코드로 친구와 공부 시간 순위' });
 addTool({ id: 'challenge', view: 'challenge', group: 'study', icon: 'medal', title: '공부 인증 챌린지', sub: '7일 연속 2시간 같은 목표, 완주 배지' });
