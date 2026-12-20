@@ -566,5 +566,20 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   assert.equal(s.seen, 1); assert.equal(s.pending, 0);
 });
 
+// 답 붙여넣기 밀림 12-20 3차
+{
+  const P = await import('../public/js/domain/academy-paste.js');
+  await test('붙여넣기 3차: 학년·점수 칸이 앞에 있어도 답이 밀리지 않아요', () => {
+    assert.deepEqual(P.cellsToAns(['중2', '1', '2', '3', '4'], 4), [1, 2, 3, 4]);
+    assert.deepEqual(P.cellsToAns(['85', '1', '2', '3', '4', '5'], 5), [1, 2, 3, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['중2', '13245'], 5), [1, 3, 2, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['13245'], 5), [1, 3, 2, 4, 5]);
+    assert.deepEqual(P.cellsToAns(['1', '3,4', '2'], 3), [], '애매한 줄은 비워 둬요');
+    assert.deepEqual(P.cellsToAns(['1', '', '2', ''], 3), [1, 0, 2]);
+    const r = P.parsePasted('김민준 13245', [{ id: 'a', name: '김민준' }], 5);
+    assert.ok(JSON.stringify(r).includes('[1,3,2,4,5]'), '구분자 없이 띄어쓰기만 있어도 읽어요');
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

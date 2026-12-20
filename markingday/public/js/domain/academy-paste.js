@@ -7,18 +7,24 @@ const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
 const SKIP = /^(정답|정답률.*|평균|합계)$/; // 엑셀 표 아래쪽 요약 줄
 const key = s => String(s || '').replace(/\s+/g, '');
 const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
-const cut = l => l.split(l.includes('\t') ? '\t' : /[,，]/).map(unq);
+// 탭·쉼표가 없으면("김민준 13245") 마지막 띄어쓰기 앞을 이름으로 봐요
+const cut = l => (/[\t,，]/.test(l) ? l.split(l.includes('\t') ? '\t' : /[,，]/) : l.trim().match(/^(.*\S)\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
 const isName = c => /[가-힣a-zA-Z]/.test(c);
 
-// 답 칸들 → 답 배열. 칸마다 한 글자면 한 칸 = 한 문항(빈 칸은 0), 아니면 이어 붙여 parseAns로 읽어요
+// 답 칸들 → 답 배열. 답이 한 칸에 이어져 있으면("13245") 그 칸을 읽고, 칸마다 한 글자면 한 칸 = 한 문항(빈 칸은 0).
+// 답 앞의 학년·반·점수 같은 여러 글자 칸은 건너뛰어요. 그래도 애매하면(중간에 "3,4" 같은 칸) 답을 밀려 읽지 않게 비워 둬요
 export function cellsToAns(cs, n, k = 5) {
-  const filled = cs.filter(c => c !== '');
+  const filled = cs.filter(c => c !== ''), one = c => c.length <= 1;
   if (!filled.length) return [];
-  if (cs.length > 1 && filled.every(c => c.length === 1)) {
-    let end = cs.length; while (end && cs[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
-    return cs.slice(0, Math.min(end, n)).map(c => parseAns(c || '0', 1, k)[0] ?? 0);
+  if (filled.length === 1) return parseAns(filled[0], n, k);
+  let s = 0; while (s < cs.length && cs[s] !== '' && !one(cs[s])) s++;
+  const rest = cs.slice(s);
+  if (rest.some(c => c !== '') && rest.every(one)) {
+    let end = rest.length; while (end && rest[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
+    return rest.slice(0, Math.min(end, n)).map(c => parseAns(c || '0', 1, k)[0] ?? 0);
   }
-  return parseAns(cs.join(''), n, k);
+  const long = filled.filter(c => /^[\d\s-]{2,}$/.test(c));
+  return long.length === 1 && long[0] === filled.at(-1) ? parseAns(long[0], n, k) : [];
 }
 
 // txt와 명단(roster: [{id, name}])을 받아 누구에게 어떤 답을 넣을지 정해요
