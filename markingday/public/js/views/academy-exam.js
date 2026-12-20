@@ -103,11 +103,12 @@ function gradeHtml(x, st, byR) {
 function wireGrade(ctx, x, st, byR) {
   const rows = $$('.acgr');
   const live = row => { const a = parseAns($('input', row).value, x.n, x.choices); const g = A.grade(x, a); $('.acsc', row).innerHTML = a.length ? `${g.score}<small>/${g.max}</small>${a.length < x.n ? ` <em>${a.length}/${x.n}</em>` : ''}` : ''; };
-  const busy = new Set(); // 같은 줄을 동시에 두 번 저장하지 않게
+  const busy = new Set(), again = new Set(); // 같은 줄을 동시에 두 번 저장하지 않고, 저장 중에 고친 값은 끝난 뒤 한 번 더 저장해요
   const save = async row => {
-    if (busy.has(row)) return;
+    if (busy.has(row)) { again.add(row); return; }
     busy.add(row);
     try { await saveRow(row); } finally { busy.delete(row); }
+    if (again.delete(row) && row.isConnected) await save(row);
   };
   const saveRow = async row => {
     const v = $('input', row).value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
