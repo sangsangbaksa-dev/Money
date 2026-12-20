@@ -37,7 +37,7 @@ export function parentListHtml(st, data) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있어요.</p></div>`;
   if (!data.exams.length) return `<div class="card"><p class="muted">채점한 시험이 생기면 학부모 리포트를 만들 수 있어요.</p></div>`;
   // 상담 먼저 할 학생이 위로 오게 정렬해요 (40% 아래 → 내려가는 중 → 평균 낮은 순)
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results) })));
+  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results, st) })));
   const risk = rows.filter(r => r.rep.floor).length, down = rows.filter(r => !r.rep.floor && r.rep.trend === 'down').length;
   const graded = rows.filter(r => r.rep.tries.length).length;
   return `<div class="card"><div class="acrow2"><h2>학부모 리포트</h2>${graded ? '<div><button class="btn" id="acsms">문자 파일 받기</button> <button class="btn" id="acprall">반 전체 인쇄</button></div>' : ''}</div>
@@ -52,7 +52,7 @@ export function parentListHtml(st, data) {
 }
 
 export function wireParent(ctx, st, data, back) {
-  $$('[data-pr]').forEach(b => b.onclick = () => parentOne(ctx, st.find(s => s.id === b.dataset.pr), data, back));
+  $$('[data-pr]').forEach(b => b.onclick = () => parentOne(ctx, st.find(s => s.id === b.dataset.pr), data, back, st));
   $('#acprall')?.addEventListener('click', () => parentAll(ctx, st, data, back));
   $('#acsms')?.addEventListener('click', () => {
     const rows = parentSmsRows(st, data.exams, data.results, { org: ctx.org?.name, cls: ctx.cls?.name, teacher: ctx.teacher });
@@ -102,7 +102,7 @@ function summaryCard(c) {
 
 // 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
 function parentAll(ctx, st, data, back) {
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results) }))).filter(r => r.rep.tries.length);
+  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results, st) }))).filter(r => r.rep.tries.length);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(ctx.cls.name)} 전체 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>
     <p class="muted">${rows.length}명 · 상담 순서대로예요. 인쇄하면 학생마다 한 장씩 나와요.</p>
     ${summaryCard(classConsult(rows))}
@@ -117,9 +117,9 @@ function parentAll(ctx, st, data, back) {
   });
 }
 
-export function parentOne(ctx, s, data, back) {
+export function parentOne(ctx, s, data, back, st) {
   if (!s) return toast('이 학생을 명단에서 찾지 못했어요. 화면을 새로 열어 주세요');
-  const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results);
+  const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results, st); // st 있으면 반 평균은 지금 명단만
   const teacher = ctx.teacher || '';
   const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;
   const body = !rep.tries.length ? `<div class="card"><p class="muted">${esc(s.name)} 학생은 아직 채점한 시험이 없어요.</p></div>` : `

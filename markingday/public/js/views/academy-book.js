@@ -40,7 +40,7 @@ export function wireBook(ctx, st, data, back) {
   const box = $('#acbk'); if (!box) return;
   const book = gradeBook(st, data?.exams, data?.results);
   // 이름을 누르면 그 학생의 학부모 리포트(흐름·4주 계획·문자 글)로 가요
-  const wireNames = () => $$('[data-bkpr]').forEach(b => b.onclick = () => { const s = st.find(x => x.id === b.dataset.bkpr); if (s) parentOne(ctx, s, data, back); });
+  const wireNames = () => $$('[data-bkpr]').forEach(b => b.onclick = () => { const s = st.find(x => x.id === b.dataset.bkpr); if (s) parentOne(ctx, s, data, back, st); });
   wireNames();
   $$('[data-bks]').forEach(b => b.onclick = () => {
     sortBy = b.dataset.bks;

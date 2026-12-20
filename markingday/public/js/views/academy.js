@@ -191,4 +191,16 @@ async function classPage() {
     const t = $('#acpaste'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
   });
   $$('[data-x]').forEach(b => b.onclick = () => examPage({ org: o, cls: c, exam: ex.find(x => x.id === b.dataset.x), roster: st, back: classPage }));
+  if (at.tab === 'exams' && st.length) gradedCounts(ex.slice(0, 12), st, my);
+}
+
+// 시험 목록에 "채점 몇 명/몇 명"을 나중에 붙여요. 앞 12개만, 못 불러온 시험은 그냥 비워 둬요
+async function gradedCounts(list, st, my) {
+  const ids = new Set(st.map(s => s.id));
+  const got = await Promise.all(list.map(x => A.results(x.id).then(rs => rs.filter(r => ids.has(r.roster_id)).length).catch(() => null)));
+  if (stale(my)) return;
+  list.forEach((x, i) => {
+    const row = $$('#app .acrow[data-x]').find(b => b.dataset.x === x.id), sp = row && $('span', row);
+    if (sp && got[i] !== null && !sp.dataset.got) { sp.dataset.got = '1'; sp.textContent += ` · 채점 ${got[i]}/${st.length}명`; }
+  });
 }

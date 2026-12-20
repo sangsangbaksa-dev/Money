@@ -476,5 +476,41 @@ await test('typeAnalysis 12-20: 정답 없는 문항은 빼고, 정답 없는 �
   assert.ok(D.typeAnalysis({ n: 2, answers: [1, 1], tags: ['a'] }, [{ id: 'a' }], { a: { answers: [] } }).types.every(t => Number.isFinite(t.rate)));
 });
 
+// domain 12-20 2차
+await test('rankOf 12-20 2차: "85"와 85는 같은 등수, 점수 없으면 빈칸', () => {
+  const got = [{ r: { score: 90 } }, { r: { score: '85' } }, { r: { score: 85 } }, { r: { score: 70.5 } }, { r: {} }];
+  assert.equal(D.rankOf(got, 85), 2); assert.equal(D.rankOf(got, '85'), 2); assert.equal(D.rankOf(got, '70.5'), 4);
+  assert.equal(D.rankOf(got, undefined), ''); assert.equal(D.rankOf(got, NaN), ''); assert.equal(D.rankOf(got, 'abc'), '');
+  assert.equal(D.rankOf(got, 50), '', '목록에 없는 점수는 1등이 아니에요');
+});
+await test('classStats 12-20 2차: 문자열 점수도 숫자 순, 점수 없는 결과는 끝·평균에서 빠져요', () => {
+  const x = { n: 1, answers: [1] }, st = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const S = D.classStats(x, st, { a: { score: '9', answers: [1] }, b: { score: '10', answers: [1] }, c: { answers: [] }, d: { score: 100, answers: [1] } });
+  assert.deepEqual(S.got.map(g => g.s.id), ['d', 'b', 'a', 'c']);
+  assert.equal(S.avg, 39.7); assert.equal(S.hi, 100); assert.equal(S.lo, 9);
+  assert.equal(D.rankOf(S.got, S.got[3].r.score), '');
+});
+await test('parentReport 12-20 2차: 명단을 주면 반 평균은 지금 명단 학생만(누적 성적표와 같게)', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
+  const res = { x1: { a: { score: 80, max: 100 }, b: { score: 60, max: 100 }, gone: { score: 10, max: 100 } } };
+  assert.equal(D.parentReport(st[0], ex, res).tries[0].avg, 50, '명단을 안 주면 예전처럼 모두');
+  const rep = D.parentReport(st[0], ex, res, st);
+  assert.equal(rep.tries[0].avg, 70); assert.equal(rep.tries[0].avg, BK.gradeBook(st, ex, res).avg[0]);
+  assert.equal(D.parentReport(st[0], ex, res, []).tries[0].avg, 80, '빈 명단이어도 본인 점수는 들어가요');
+  assert.ok(D.parentSmsRows(st, ex, res)[1][3].includes('반 평균 70%'));
+});
+await test('점수 없는 결과 12-20 2차: 학부모 리포트·누적 성적표에 NaN이 안 생겨요', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
+  const res = { x1: { a: { score: 80, max: 100 }, b: { max: 100 } } };
+  const rep = D.parentReport(st[1], ex, res, st);
+  assert.equal(rep.tries[0].pct, 0); assert.equal(rep.tries[0].avg, 80); assert.ok(Number.isFinite(rep.now));
+  const bk = BK.gradeBook(st, ex, res);
+  assert.equal(bk.rows[1].avg, null); assert.equal(bk.avg[0], 80); assert.equal(bk.rows[0].rank, 1); assert.equal(bk.rows[1].rank, null);
+  const bk2 = BK.gradeBook(st, ex, { x1: { a: { score: '80', max: 100 }, b: { score: 80, max: '100' } } });
+  assert.deepEqual(bk2.rows.map(r => r.rank), [1, 1], '문자열 점수도 같은 평균이면 공동 등수');
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

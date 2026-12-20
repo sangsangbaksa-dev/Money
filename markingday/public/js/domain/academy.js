@@ -70,13 +70,20 @@ export function tagsText(tags) {
 // ───── 결과 읽기 ─────
 // 서버에 저장된 틀린 문항은 숫자만 믿어요(화면에 그대로 넣기 때문)
 export const wrongOf = r => (Array.isArray(r?.wrong) ? r.wrong : []).map(Number).filter(q => Number.isInteger(q) && q > 0);
-// 공동 등수: 같은 점수는 같은 등수
-export const rankOf = (sorted, score) => sorted.findIndex(g => g.r.score === score) + 1;
+// 점수 읽기: 문자열("85")도 숫자로, 없거나 숫자가 아니면 NaN(0점으로 치지 않아요)
+export const num = v => (v == null || v === '' ? NaN : +v);
+const byScore = (a, b) => { const p = num(a.r?.score), q = num(b.r?.score); return (Number.isFinite(q) ? q : -Infinity) - (Number.isFinite(p) ? p : -Infinity) || 0; };
+// 공동 등수: 같은 점수는 같은 등수. "85"와 85는 같은 점수, 점수가 없으면 등수도 빈칸('')
+export const rankOf = (sorted, score) => {
+  const v = num(score);
+  if (!Number.isFinite(v)) return '';
+  return sorted.findIndex(g => num(g.r?.score) === v) + 1 || '';
+};
 
 // 반 성적: 점수순 학생, 평균·최고·최저, 문항별 정답률
 export function classStats(x, st, byR) {
-  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: byR[s.id] })).sort((a, b) => b.r.score - a.r.score);
-  const sc = got.map(g => +g.r.score), avg = sc.length ? r1(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
+  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: byR[s.id] })).sort(byScore);
+  const sc = got.map(g => num(g.r.score)).filter(Number.isFinite), avg = sc.length ? r1(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
   const rate = Array.from({ length: x.n }, (_, i) => (got.length ? Math.round(100 * got.filter(g => isRight(x, g.r, i)).length / got.length) : 0));
   return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: grade(x, []).max };
 }
@@ -108,13 +115,17 @@ export function typeAnalysis(x, st, byR) {
 // exams: 이 반 시험들(최신순 아무거나), results: { [examId]: { [rosterId]: result } }
 // 고교학점제 공통과목은 학업성취율 40%가 최소 성취수준이라, 최근 평균이 이 선 아래면 따로 알려요
 export const FLOOR = 40;
-const pctOf = r => (+r?.max > 0 ? Math.round(100 * +r.score / +r.max) : null);
-export function parentReport(student, exams, results) {
+const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(100 * num(r.score) / +r.max) : null);
+// roster(선택): 지금 반 명단. 주면 반 평균·몰아 칠함 비교를 지금 명단 학생으로만 해요(누적 성적표 평균과 같게).
+// 안 주면 예전처럼 그 시험을 본 모든 학생으로 계산해요.
+export function parentReport(student, exams, results, roster) {
   const sid = student?.id;
+  const ids = Array.isArray(roster) ? new Set([...roster.map(s => s?.id), sid]) : null;
+  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id));
   const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid])
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
   const tries = rows.map(x => {
-    const r = results[x.id][sid], all = Object.values(results[x.id]).map(pctOf).filter(v => v != null);
+    const r = results[x.id][sid], all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
     return { x, r, pct: pctOf(r) ?? 0, avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
@@ -135,7 +146,7 @@ export function parentReport(student, exams, results) {
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
   // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
   // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.
-  const rush = tries.filter(t => rushTail(t.x, Object.entries(results[t.x.id]).map(([id, r]) => ({ s: { id }, r }))).some(o => o.s.id === sid)).length;
+  const rush = tries.filter(t => rushTail(t.x, of(t.x).map(([id, r]) => ({ s: { id }, r }))).some(o => o.s.id === sid)).length;
   return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed, rush };
 }
 // 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
@@ -238,6 +249,6 @@ export const tidyTel = p => { const t = String(p || '').trim(); return phone(/^1
 // 학부모 문자 일괄 발송용 표: 문자 서비스(엑셀 업로드)에 바로 올릴 수 있게 이름·연락처·문자 내용.
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터
 export function parentSmsRows(st, exams, results, opt = {}) {
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results) }))).filter(r => r.rep.tries.length);
+  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results, st) }))).filter(r => r.rep.tries.length);
   return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, phone(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
 }

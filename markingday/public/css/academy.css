@@ -190,3 +190,35 @@
 .acsteps li em{font-style:normal;font-size:12px;font-weight:700;color:var(--acctx)}
 .acnext{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid var(--acc)}
 .acnext p{flex:1 1 220px;margin:0}.acnext p b{margin-right:6px;color:var(--acctx)}
+/* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
+@media print{
+  body.acprinting .acpr{--bg:#fff;--card:#fff;--soft:#f2f2f2;--ink:#000;--ink2:#222;--ink3:#555;--mut:#555;--line:#aaa;--acc:#222;--acctx:#000;--accbtn:#000;--accsoft:#eee;--bad:#000;--ok:#000;color:#000;background:#fff;color-scheme:light;box-shadow:none}
+  body.acprinting .acpr .btn,body.acprinting .acpr .iconbtn,body.acprinting .acpr .actabs{display:none!important}
+  body.acprinting .acpr button.link{color:inherit;background:none;border:0;padding:0;min-height:0;min-width:0;font:inherit;text-decoration:none;cursor:default}
+  body.acprinting .acpr .muted{color:#444}
+  body.acprinting .acpr .actable tr{break-inside:avoid}
+  body.acprinting .acpr .actable thead{display:table-header-group}
+  body.acprinting .acpr h2,body.acprinting .acpr h3{break-after:avoid;color:#000}
+  body.acprinting .acpr .acwarn,body.acprinting .acpr .acbk-note{background:none;border:.3mm solid #000;break-inside:avoid}
+  /* 누적 성적표: 화면의 가로 스크롤을 풀고 글자·칸을 줄여요. 시험 제목은 날짜 아래로 줄바꿈 */
+  body.acprinting #acbk.acpr{page:acp;border:0;padding:0;margin:0}
+  body.acprinting .acpr .acbk{display:table;width:100%;max-width:none;overflow:visible;table-layout:auto;font-size:8.5pt;margin:2mm 0}
+  body.acprinting .acpr .acbk th,body.acprinting .acpr .acbk td{padding:1.2mm .8mm;white-space:nowrap;border-bottom:.2mm solid #999;color:#000}
+  body.acprinting .acpr .acbk thead th{white-space:normal;vertical-align:bottom;line-height:1.25;font-size:8pt;border-bottom:.4mm solid #000}
+  body.acprinting .acpr .acbk th small{display:block;max-width:none;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;font-size:7pt;color:#333}
+  body.acprinting .acpr .acbk th:first-child,body.acprinting .acpr .acbk td:first-child{position:static;background:none}
+  body.acprinting .acpr .acbk tfoot{display:table-row-group}
+  body.acprinting .acpr .acbk tfoot tr:first-child th{border-top:.4mm solid #000}
+  body.acprinting .acpr .acbk-miss{color:#555;font-size:7.5pt}
+  body.acprinting .acpr .acbk-low{color:#000;font-weight:800;text-decoration:underline}
+  body.acprinting .acpr tr.risk td:first-child{box-shadow:none;font-weight:800}
+  /* 학부모 리포트 한 장 */
+  body.acprinting .acpr.acone,body.acprinting .acpr .acone{font-size:10pt}
+  body.acprinting .acpr .acspark{max-width:120mm}
+  body.acprinting .acpr .actypes{break-inside:avoid}
+  body.acprinting .acpr .actype i,body.acprinting .acpr .actype i b{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.acprinting .acpr .actype i{background:#ddd}
+  body.acprinting .acpr .actype i b,body.acprinting .acpr .actype.low i b{background:#222}
+  body.acprinting .acpr .actype.low em{color:#000;text-decoration:underline}
+  body.acprinting .acpr .acplan li{background:none;border-color:#999}
+}

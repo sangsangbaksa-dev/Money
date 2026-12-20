@@ -7,6 +7,7 @@ import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
+import { copyPage } from './academy-copy.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -72,7 +73,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx) {
   const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade'; const my = ++seq;
-  const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')}</p>
+  const top = hdr(x.title, `<button class="link" id="acedit">시험 고치기</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   // 불러오는 동안 뒤로 가면 늦게 온 응답이 반 화면을 덮지 않게 seq를 올려요
@@ -86,6 +87,7 @@ export async function examPage(ctx) {
   app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = back;
   $('#acedit').onclick = () => examEdit({ org, cls, exam: x, back });
+  $('#accopy').onclick = () => copyPage(ctx, () => examPage(ctx));
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
@@ -176,7 +178,7 @@ function oneReport(ctx, s, byR) {
   <div class="card acone" id="acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${[esc(x.title), meta(x)].filter(Boolean).join(' · ')}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>
-    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank || '-'}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <h3>틀린 문항</h3>
     ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '안 칠함'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔어요.</p>'}
     <p class="muted small">마킹데이로 채점한 성적표예요. 오답 복습은 마킹데이 앱에서 할 수 있어요.</p>

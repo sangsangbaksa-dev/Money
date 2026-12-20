@@ -1,7 +1,7 @@
 // 학원용 누적 성적표: 한 반의 여러 시험 점수를 학생 × 시험 표 하나로 모아요.
 // 월말 성적표, 원장님 보고, 학부모 상담 준비에 쓰는 표예요. DOM 없음, 테스트는 scripts/test-academy.mjs.
 
-const pct = r => (+r?.max > 0 ? Math.round(100 * +r.score / +r.max) : null);
+const pct = r => (+r?.max > 0 && r.score != null && r.score !== '' && Number.isFinite(+r.score) ? Math.round(100 * +r.score / +r.max) : null);
 const mean = a => (a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null);
 export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨어지면 표시해요
 
