@@ -470,11 +470,12 @@ export default async function handler(req, res) {
     if (/2\.5/.test(m)) gc.thinkingConfig = { thinkingBudget: 0 };
     return JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: job.parts }], generationConfig: gc });
   };
-  const call = m => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+  const t0 = Date.now();
+  const call = (m, ms = 25000) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: mkBody(m),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(ms),
   });
   // 모델이 없거나(404) 이 키로 쓸 수 없다고 하면 대체 모델로 한 번만 다시 불러요
   const missing = async r => {
@@ -486,7 +487,7 @@ export default async function handler(req, res) {
   try {
     let r = await call(MODEL);
     // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
-    if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK);
+    if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK, Math.max(3000, 28000 - (Date.now() - t0)));
     if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도가 찼어요. 조금 뒤에 다시 해 주세요', reason: 'all' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있어요. 잠시 뒤에 다시 해 주세요' });
     if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답하지 못했어요' });
