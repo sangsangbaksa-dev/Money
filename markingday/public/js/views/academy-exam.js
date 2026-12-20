@@ -9,6 +9,7 @@ import { ansStr, classNotice, classStats as stats, fullAns, parseAns, parsePoint
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
+import { examSmsRows } from '../domain/academy-sms.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -93,7 +94,11 @@ export async function examPage(ctx) {
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
-  if (ctx.tab === 'report') { $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글을 복사했어요. 이름과 개인 점수는 빠져 있어요'); } catch { toast('복사하지 못했어요'); } });
+  if (ctx.tab === 'report') { $('#acsms')?.addEventListener('click', () => {
+      const S = stats(x, st, byR), rows = examSmsRows(x, st, byR, S, { org: ctx.org?.name });
+      toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_학부모문자.csv') ? `학부모 문자 ${rows.length - 1}명분을 받았어요. 쓰던 문자 서비스에 올리면 돼요` : '이 화면에서는 파일을 받을 수 없어요. 인터넷 브라우저에서 열어 주세요');
+    });
+    $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글을 복사했어요. 이름과 개인 점수는 빠져 있어요'); } catch { toast('복사하지 못했어요'); } });
     $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
@@ -167,7 +172,7 @@ function reportHtml(x, st, byR) {
   ${crowdHtml(x, S)}
   ${rushHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 한 장 성적표</small></h3>
-    <button class="btn" id="acxls">엑셀로 받기(CSV)</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
+    <button class="btn" id="acxls">엑셀로 받기(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>

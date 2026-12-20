@@ -644,5 +644,21 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 시험 결과 학부모 문자 12-20
+{
+  const M = await import('../public/js/domain/academy-sms.js');
+  await test('시험 결과 문자: 점수·반 평균·틀린 문항, 연락처 정리, 채점한 학생만', () => {
+    const x = { title: '단원평가' }, st = [{ id: 'a', name: '김민준', parent_contact: '1012345678' }, { id: 'b', name: '이서연', parent_contact: '' }, { id: 'c', name: '박지훈' }];
+    const byR = { a: { score: 85, max: 100, wrong: [3, 7] }, b: { score: 100, max: 100, wrong: [] } };
+    const S = { got: [{}, {}, {}], avg: 72 };
+    const rows = M.examSmsRows(x, st, byR, S, { org: '바른학원' });
+    assert.equal(rows.length, 3);
+    assert.equal(rows[1][1], '010-1234-5678');
+    assert.ok(rows[1][2].startsWith('[바른학원] 김민준 학생 단원평가 결과예요.') && rows[1][2].includes('점수 85점 / 100점 (반 평균 72점)') && rows[1][2].includes('틀린 문항: 3, 7번'));
+    assert.ok(rows[2][2].includes('모두 맞혔어요') && rows[2][3].includes('연락처 없음'));
+    assert.ok(!M.examSmsText(x, st[0], byR.a, { got: [{}], avg: 85 }).includes('반 평균'), '응시 적으면 평균 빼요');
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }
