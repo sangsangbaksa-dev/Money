@@ -5,7 +5,7 @@ import { icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import { pdfLib } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
-import { isRight as ok, parseTags, span, tagsText, typeAnalysis as analyse } from '../domain/academy.js';
+import { isRight as ok, parseTags, span, tagsText, typeAnalysis as analyse, WEAK } from '../domain/academy.js';
 
 // 문항 글은 시험마다 260자까지만 계정에 보관해요(비슷한 문항을 만들 때 참고)
 export const qtexts = id => (store.get('acq', {})[id] || []);
@@ -58,7 +58,8 @@ export function readTagLines(txt, tags, texts) {
   for (const line of String(txt || '').replace(/[*`#]/g, '').split('\n')) {
     const m = /^\s*[-•]?\s*\[?(\d{1,3})\]?\s*(?:번)?\s*[|:]\s*([^|]{1,16}?)\s*(?:\|\s*(.+))?$/.exec(line); if (!m) continue;
     const i = +m[1] - 1; if (i < 0 || i >= tags.length) continue;
-    const t = m[2].trim().replace(/["*]/g, ''); if (!t) continue;
+    // 유형 이름에 ":"가 있으면 "유형: 1-4" 칸을 다시 읽을 때 이름이 잘려요
+    const t = m[2].replace(/["*]/g, '').replace(/[:：]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) continue;
     if (!tags[i]) tags[i] = t;
     if (texts && m[3] && !texts[i]) texts[i] = m[3].trim().slice(0, 260);
     got++;
@@ -116,18 +117,20 @@ export const keepTexts = (examId, list) => { if (examId && list?.length) setQtex
 export function typeHtml(x, st, byR) {
   const A = analyse(x, st, byR);
   if (!A.names.length) return `<div class="card"><h2>유형 분석</h2><p class="muted">아직 문항 유형이 없어요. "시험 고치기"에서 유형을 직접 적거나, 시험지 PDF나 사진을 올려 자동으로 붙여 주세요.</p><button class="btn pri" id="actagedit">유형 붙이러 가기</button></div>`;
+  if (!A.types.length) return `<div class="card"><h2>유형 분석</h2><p class="muted">유형을 붙인 문항에 정답이 아직 없어요. "시험 고치기"에서 정답을 넣으면 유형별 결과가 나와요.</p><button class="btn pri" id="actagedit">정답 넣으러 가기</button></div>`;
   if (!A.got.length) return `<div class="card"><p class="muted">채점한 학생이 없어요. 채점을 하면 유형별 결과가 나와요.</p></div>`;
-  const worst = A.types[0];
+  const worst = A.types[0], weak = worst.rate < WEAK;
   return `<div class="card"><h2>반에서 약한 유형</h2>
-    <p class="acsub">${worst.rate < 60 ? `<b>${esc(worst.t)}</b>에서 가장 많이 무너졌어요(정답률 ${worst.rate}%). 다음 수업에서 먼저 다룰 유형이에요.` : '모든 유형 정답률이 60%를 넘었어요.'}</p>
-    <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < 60 ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.low ? ` · 약한 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
+    <p class="acsub">${weak ? `<b>${esc(worst.t)}</b>에서 가장 많이 무너졌어요(정답률 ${worst.rate}%). 다음 수업에서 먼저 다룰 유형이에요.` : `모든 유형 정답률이 ${WEAK}% 이상이에요.`}</p>
+    <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.low ? ` · 약한 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
     ${A.untagged ? `<p class="muted small">유형이 없는 문항 ${A.untagged}개는 빼고 셌어요.</p>` : ''}
-    ${worst.rate < 60 ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
+    ${A.nokey ? `<p class="muted small">정답이 없는 문항 ${A.nokey}개는 빼고 셌어요.</p>` : ''}
+    ${weak ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
   <div class="card"><h3>학생별 다시 풀 유형</h3>
     <table class="actable"><thead><tr><th>이름</th><th>점수</th><th>약한 유형</th><th></th></tr></thead><tbody>
-    ${A.people.map(p => `<tr><td>${esc(p.s.name)}</td><td>${Math.round(p.r.score * 10) / 10}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
+    ${A.people.map(p => `<tr><td>${esc(p.s.name)}</td><td>${Math.round((+p.r.score || 0) * 10) / 10}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
       <td>${p.weak.length ? `<button class="link" data-rt="${esc(p.s.id)}">맞춤 재시험</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>${st.length > A.got.length ? `<p class="muted small">아직 채점 안 한 학생 ${st.length - A.got.length}명은 빼고 봤어요.</p>` : ''}<p class="muted small">약한 유형은 그 유형 정답률이 60% 아래인 것 중 낮은 2개예요.</p></div>
+    </tbody></table>${st.length > A.got.length ? `<p class="muted small">아직 채점 안 한 학생 ${st.length - A.got.length}명은 빼고 봤어요.</p>` : ''}<p class="muted small">약한 유형은 그 유형 정답률이 ${WEAK}% 아래인 것 중 낮은 2개예요.</p></div>
   <div id="acrt"></div>`;
 }
 
@@ -135,6 +138,8 @@ export function typeHtml(x, st, byR) {
 const sets = new Map();
 // 앞 세트 문항 첫 줄(최근 10개). 다음 세트를 만들 때 AI에 보여 줘서 같은 문항이 다시 나오지 않게 해요
 const seen = new Map();
+// 마지막으로 누른 재시험만 그려요(먼저 누른 요청이 늦게 오면 뒤에 누른 학생 문항을 덮어써요)
+let req = 0;
 
 // "1. 문항" 줄에서 번호를 뗀 문항 첫 줄들
 export const stems = qs => String(qs).split('\n').map(l => l.match(/^\s*\d+\.\s+(.+)/)?.[1]?.trim()).filter(Boolean);
@@ -143,14 +148,15 @@ export function wireType(ctx, x, st, byR, goEdit) {
   $('#actagedit')?.addEventListener('click', goEdit);
   const A = analyse(x, st, byR), texts = qtexts(x.id);
   $$('[data-rt]').forEach(b => b.onclick = async () => {
-    const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0;
+    const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0, my = ++req;
     const all = b.dataset.rt === 'all', p = A.people.find(q => q.s.id === b.dataset.rt);
+    if (all ? !A.types.length : !p?.weak.length) return;
     const types = all ? [A.types[0].t] : p.weak.map(w => w.t);
     const wrongIdx = all ? A.types[0].qs : p.weak.flatMap(w => w.qs.filter(i => !ok(x, p.r, i)));
     const samples = wrongIdx.map(i => texts[i]).filter(Boolean).slice(0, 4);
     const host = $('#acrt');
     const j = await askAI('retest', { subject: x.subject, grade: ctx.cls.grade || '', types, samples, ...(v ? { v, avoid: seen.get(key) || [] } : {}) }, b);
-    if (!j?.text || !host?.isConnected) return; // 기다리는 동안 다른 화면으로 갔으면 그리지 않아요
+    if (!j?.text || !host?.isConnected || my !== req) return; // 기다리는 동안 다른 화면으로 갔거나 다른 재시험을 눌렀으면 그리지 않아요
     // AI 답을 문제 / 정답·풀이로 나눠요. --- 줄이 없으면 "정답" 제목 줄에서 나눠요
     const body = j.text.replace(/\*\*|^#+\s*/gm, '');
     let [qs, ans = ''] = body.split(/\n\s*-{3,}\s*\n/);

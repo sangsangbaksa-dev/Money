@@ -439,5 +439,42 @@ await test('gradeBook: 마지막 시험을 빠진 학생은 최근 변화를 계
   assert.deepEqual(bk.drops.map(r => r.s.id), ['b']);
 });
 
+// academy-book 12-20
+await test('gradeBook: 늦게 들어온 학생은 들어오기 전 시험을 결시로 세지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }, { id: 'x3', exam_date: '2026-12-09' }];
+  const bk = BK.gradeBook(st, ex, { x1: { a: { score: 90, max: 100 } }, x2: { a: { score: 80, max: 100 } }, x3: { a: { score: 70, max: 100 }, b: { score: 60, max: 100 } } });
+  assert.equal(bk.rows[1].from, 2); assert.equal(bk.rows[1].miss, 0); assert.equal(bk.rows[0].miss, 0);
+  assert.deepEqual(bk.sat, [1, 1, 2]);
+});
+await test('gradeBook: 지운 학생만 본 시험은 칸을 만들지 않아요', () => {
+  const st = [{ id: 'a', name: '가' }];
+  const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }];
+  const bk = BK.gradeBook(st, ex, { x1: { a: { score: 50, max: 100 }, gone: { score: 90, max: 100 } }, x2: { gone: { score: 80, max: 100 } } });
+  assert.deepEqual(bk.exams.map(x => x.id), ['x1']); assert.deepEqual(bk.avg, [50]); assert.equal(bk.rows[0].miss, 0);
+  const s = BK.classSummary(st, ex, { x2: { gone: { score: 80, max: 100 } } }); assert.equal(s.graded, 0); assert.equal(s.last, null);
+});
+
+// domain/academy 12-20
+await test('parseRoster 12-20: 엑셀 번호 칸·탭 안 쉼표·따옴표·전화번호 자리', () => {
+  const r = D.parseRoster('번호\t이름\t학년\t연락처\n1\t김 민준\t중2, 3반\t1012345678\n2\t이서연\t중2\t010 1234 5678');
+  assert.equal(r.length, 2, '번호·이름 머리글 줄은 빠져요');
+  assert.deepEqual(r[0], { name: '김 민준', grade: '중2, 3반', contact: '010-1234-5678' });
+  assert.equal(r[1].contact, '010-1234-5678');
+  assert.deepEqual(D.parseRoster('"박지우","고1","010-2222-3333"')[0], { name: '박지우', grade: '고1', contact: '010-2222-3333' });
+  assert.deepEqual(D.parseRoster('최하늘, 01055556666')[0], { name: '최하늘', grade: '', contact: '010-5555-6666' });
+  assert.equal(D.parseRoster('김민준, 중2, 010-1')[0].contact, '010-1', '모르는 형식은 그대로');
+  assert.equal(D.tidyTel('0212345678'), '02-1234-5678'); assert.equal(D.tidyTel(''), '');
+});
+await test('typeAnalysis 12-20: 정답 없는 문항은 빼고, 정답 없는 유형은 목록에서 빠져요', () => {
+  const x = { n: 4, answers: [1, 2, 0, 0], tags: ['함수', '함수', '함수', '확률'] };
+  const T = D.typeAnalysis(x, [{ id: 'a' }], { a: { answers: [1, 2, 0, 0], score: 50 } });
+  assert.deepEqual(T.types.map(t => t.t), ['함수']); assert.equal(T.types[0].rate, 100); assert.equal(T.nokey, 2);
+  assert.equal(T.people[0].weak.length, 0);
+  const E = D.typeAnalysis({ n: 2, answers: [0, 0], tags: ['a', 'b'] }, [], {});
+  assert.equal(E.types.length, 0); assert.equal(E.names.length, 2);
+  assert.ok(D.typeAnalysis({ n: 2, answers: [1, 1], tags: ['a'] }, [{ id: 'a' }], { a: { answers: [] } }).types.every(t => Number.isFinite(t.rate)));
+});
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

@@ -179,3 +179,14 @@
 .acbk .acbk-low,.acbk td.acbk-low{color:var(--bad,#d33);font-weight:600}
 .acbk-note{background:var(--soft,rgba(220,50,50,.08));border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
 @media print{body.acprinting .acbk{overflow:visible}body.acprinting .acbk-sort,body.acprinting #acbk .acrow2 div{display:none}body.acprinting #acbk{border:0;box-shadow:none}}
+/* 처음 쓰는 학원: 시작 순서, 반 화면 다음 할 일 */
+.acstart h3{margin:0 0 2px}
+.acsteps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.acsteps li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;color:var(--ink2)}
+.acsteps li b{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);font-size:13px;color:var(--ink3)}
+.acsteps li span{flex:1}
+.acsteps li.on{background:var(--accsoft);color:var(--ink)}
+.acsteps li.on b{background:var(--accbtn);border-color:var(--accbtn);color:#fff}
+.acsteps li em{font-style:normal;font-size:12px;font-weight:700;color:var(--acctx)}
+.acnext{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid var(--acc)}
+.acnext p{flex:1 1 220px;margin:0}.acnext p b{margin-right:6px;color:var(--acctx)}

@@ -7,20 +7,25 @@ export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨�
 
 // st: 명단, exams: 시험 목록, results: {examId: {rosterId: result}}
 // 돌려주는 것: { exams(날짜 오름차순, 채점 결과가 있는 시험만), rows, avg(시험별 반 평균), drops }
+// 지금 명단에 있는 학생의 결과가 하나도 없는 시험(지운 학생만 본 시험)은 빈 칸만 생기니 빼요.
 export function gradeBook(st, exams, results) {
-  const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).length)
+  const ids = new Set((st || []).map(s => s.id));
+  const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).some(id => ids.has(id)))
     .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true }));
   const rows = (st || []).map(s => {
     const cells = xs.map(x => pct(results[x.id]?.[s.id]));
     const took = cells.filter(v => v != null);
+    // 처음 본 시험 앞 칸은 반에 들어오기 전이라 결시로 세지 않아요(학부모 리포트와 같은 기준). 한 번도 안 봤으면 모두 결시
+    const from = Math.max(0, cells.findIndex(v => v != null));
     // 최근 변화는 반의 마지막 두 시험을 둘 다 본 학생만 계산해요(빠진 시험을 건너뛰어 비교하지 않게)
     const k = cells.length, change = k > 1 && cells[k - 1] != null && cells[k - 2] != null ? cells[k - 1] - cells[k - 2] : null;
-    return { s, cells, avg: mean(took), took: took.length, miss: cells.length - took.length, change, drop: change != null && -change > DROP };
+    return { s, cells, from, avg: mean(took), took: took.length, miss: cells.length - from - took.length, change, drop: change != null && -change > DROP };
   });
   const ranked = rows.filter(r => r.avg != null).sort((a, b) => b.avg - a.avg);
   for (const r of rows) r.rank = r.avg == null ? null : ranked.findIndex(o => o.avg === r.avg) + 1;
   const avg = xs.map((x, i) => mean(rows.map(r => r.cells[i]).filter(v => v != null)));
-  return { exams: xs, rows, avg, drops: rows.filter(r => r.drop) };
+  const sat = xs.map((x, i) => rows.filter(r => r.cells[i] != null).length); // 시험마다 본 학생 수
+  return { exams: xs, rows, avg, sat, drops: rows.filter(r => r.drop) };
 }
 
 // 표 정렬: name(가나다), avg(평균 높은 순, 안 본 학생은 끝), change(많이 떨어진 순)

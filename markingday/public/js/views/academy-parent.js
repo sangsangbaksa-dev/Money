@@ -6,14 +6,21 @@ import * as A from '../lib/academy.js';
 import { FLOOR, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
-const MAX_EXAMS = 8; // 최근 시험 8개까지 모아 봐요
+const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
 const TREND = { up: '오르는 중', down: '내려가는 중', flat: '비슷하게 유지', one: '시험 1번' };
 
-// 반의 최근 시험과 결과를 한 번에 불러요: { exams, results: {examId: {rosterId: result}} }
-export async function loadClassResults(ex) {
-  const exams = (ex || []).slice(0, MAX_EXAMS);
-  const lists = await Promise.all(exams.map(x => A.results(x.id)));
-  return { exams, results: Object.fromEntries(exams.map((x, i) => [x.id, Object.fromEntries((lists[i] || []).map(r => [r.roster_id, r]))])) };
+// 반의 채점한 최근 시험과 결과를 불러요: { exams, results: {examId: {rosterId: result}} }
+// ex는 최신순. 미리 만들어 둔 채점 전 시험이 앞에 있으면 그만큼 더 뒤에서 채워요(전엔 그 칸만큼 시험이 빠졌어요)
+export async function loadClassResults(ex, want = MAX_EXAMS) {
+  const all = (ex || []).filter(Boolean).slice(0, MAX_SCAN), exams = [], results = {};
+  for (let i = 0; i < all.length && exams.length < want; i += MAX_EXAMS) {
+    const part = all.slice(i, i + MAX_EXAMS), lists = await Promise.all(part.map(x => A.results(x.id)));
+    part.forEach((x, j) => {
+      if (exams.length >= want || !lists[j]?.length) return;
+      exams.push(x); results[x.id] = Object.fromEntries(lists[j].map(r => [r.roster_id, r]));
+    });
+  }
+  return { exams, results };
 }
 
 const spark = tries => {
@@ -76,7 +83,7 @@ function reportCard(ctx, s, rep, id = '') {
     <h3>점수 흐름 <small class="muted">${TREND[rep.trend]} · 진한 선이 ${esc(s.name)}, 옅은 선이 반 평균</small></h3>
     ${spark(rep.tries)}
     <table class="actable"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
-    ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)}</td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
+    ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
     ${rep.types.length ? `<h3>유형별 정답률 <small class="muted">여러 시험을 합쳐서</small></h3>
     <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < 60 ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 붙이면 유형별로 무엇이 약한지 같이 보여요.</p>'}
     <h3>다음 4주 계획</h3>
@@ -111,6 +118,7 @@ function parentAll(ctx, st, data, back) {
 }
 
 export function parentOne(ctx, s, data, back) {
+  if (!s) return toast('이 학생을 명단에서 찾지 못했어요. 화면을 새로 열어 주세요');
   const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results);
   const teacher = ctx.teacher || '';
   const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;

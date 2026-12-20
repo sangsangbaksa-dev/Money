@@ -19,9 +19,18 @@ export const fullAns = (s, n, k = 5) => { const a = parseAns(s, n, k); while (a.
 export const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
 
 // 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요)
-export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => c[0])
-  .filter((c, i) => !(i === 0 && /^(이름|성명|학생|학생 ?이름|name)$/i.test(c[0])))
-  .map(([name, grade = '', contact = '']) => ({ name: name.slice(0, 30), grade: grade.slice(0, 20), contact: contact.slice(0, 60) }));
+// 엑셀에서 복사한 줄은 탭으로만 나눠요("중2, 3반" 같은 칸이 쪼개지지 않게). CSV 따옴표와 맨 앞 번호 칸(1, 2, 3…)은 떼고,
+// 학년 자리에 전화번호만 있으면("김민준, 01012345678") 연락처로 옮겨요.
+const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
+const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
+const isTel = s => /^[\d\s().+-]+$/.test(s) && s.replace(/\D/g, '').length >= 9;
+const cells = l => { const c = l.split(l.includes('\t') ? '\t' : /[,，]/).map(unq); return c.length > 1 && c[1] && /^(\d{1,3}|번호|no\.?)$/i.test(c[0]) ? c.slice(1) : c; };
+export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(cells).filter(c => c[0])
+  .filter((c, i) => !(i === 0 && HEAD.test(c[0])))
+  .map(([name, grade = '', contact = '']) => {
+    if (!contact && isTel(grade)) [grade, contact] = ['', grade];
+    return { name: name.replace(/\s+/g, ' ').slice(0, 30), grade: grade.slice(0, 20), contact: tidyTel(contact).slice(0, 60) };
+  });
 
 // 배점 칸: 비우면 100점을 나눠요(끝 문항이 나머지를 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,
 // 쉼표로 n개면 하나씩. 개수가 안 맞으면 ok:false
@@ -77,20 +86,21 @@ export function classStats(x, st, byR) {
 export const WEAK = 60;
 export function typeAnalysis(x, st, byR) {
   const tags = (x.tags || []).slice(0, x.n), names = [...new Set(tags.filter(Boolean))];
-  const got = st.filter(s => byR[s.id]);
+  // 정답이 없는 문항(빈칸)은 모두 틀린 것처럼 보여 유형 정답률을 끌어내리니 빼고 세요
+  const keyed = i => !!+x.answers?.[i], got = st.filter(s => byR[s.id]);
   const pct = (r, qs) => Math.round(100 * qs.filter(i => isRight(x, r, i)).length / qs.length);
   const types = names.map(t => {
-    const qs = tags.map((v, i) => (v === t ? i : -1)).filter(i => i >= 0);
+    const qs = tags.map((v, i) => (v === t && keyed(i) ? i : -1)).filter(i => i >= 0);
     const right = got.reduce((a, s) => a + qs.filter(i => isRight(x, byR[s.id], i)).length, 0);
-    return { t, qs, rate: got.length ? Math.round(100 * right / (got.length * qs.length)) : 0 };
-  }).sort((a, b) => a.rate - b.rate);
+    return { t, qs, rate: got.length && qs.length ? Math.round(100 * right / (got.length * qs.length)) : 0 };
+  }).filter(T => T.qs.length).sort((a, b) => a.rate - b.rate || b.qs.length - a.qs.length);
   types.forEach(T => { T.low = got.filter(s => pct(byR[s.id], T.qs) < WEAK).length; });
   const people = got.map(s => {
     const r = byR[s.id];
     const weak = types.map(T => ({ ...T, mine: pct(r, T.qs) })).filter(m => m.mine < WEAK).sort((a, b) => a.mine - b.mine || a.rate - b.rate).slice(0, 2);
     return { s, r, weak };
   });
-  return { names, types, got, people, untagged: tags.filter(v => !v).length + Math.max(0, x.n - tags.length) };
+  return { names, types, got, people, untagged: tags.filter(v => !v).length + Math.max(0, x.n - tags.length), nokey: tags.filter((v, i) => v && !keyed(i)).length };
 }
 
 // ───── 학부모 리포트 ─────
@@ -222,6 +232,8 @@ export const smsKind = b => (b <= 90 ? '단문' : b <= 2000 ? '장문' : '너무
 
 // 01012345678·0212345678처럼 붙은 번호는 엑셀이 숫자로 읽어 앞 0을 지우니 하이픈을 넣어요
 const phone = p => { const t = String(p || '').trim(), d = t.replace(/\D/g, ''); if (!/^0\d{8,10}$/.test(d) || !/^[\d\s-]+$/.test(t)) return t; return d.replace(/^(02|01\d|0\d\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'); };
+// 엑셀이 앞 0을 지운 휴대폰 번호(1012345678)는 0을 다시 붙이고, 붙은 번호는 하이픈을 넣어요. 명단 넣기·고치기에서 써요
+export const tidyTel = p => { const t = String(p || '').trim(); return phone(/^1\d{8,9}$/.test(t) ? '0' + t : t); };
 
 // 학부모 문자 일괄 발송용 표: 문자 서비스(엑셀 업로드)에 바로 올릴 수 있게 이름·연락처·문자 내용.
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터

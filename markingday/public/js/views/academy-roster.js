@@ -2,6 +2,7 @@
 import { ask, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
+import { tidyTel } from '../domain/academy.js';
 
 const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 보여요
 const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
@@ -15,11 +16,12 @@ export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이
 
 // 붙여 넣은 명단에서 이미 반에 있는 이름과, 붙여 넣은 것끼리 겹치는 이름
 export function dupNames(st, list) {
-  const have = new Set(st.map(s => norm(s.name))), seen = new Set(), inClass = [], inPaste = [];
+  // 띄어쓰기만 다른 이름("김 민준"·"김민준")도 같은 이름으로 보고, 목록에는 한 번만 적어요
+  const have = new Set(st.map(s => norm(s.name))), seen = new Set(), told = new Set(), inClass = [], inPaste = [];
   for (const { name } of list) {
     const k = norm(name);
-    if (have.has(k)) { if (!inClass.includes(name)) inClass.push(name); }
-    else if (seen.has(k)) { if (!inPaste.includes(name)) inPaste.push(name); }
+    if (have.has(k)) { if (!told.has(k)) { told.add(k); inClass.push(name); } }
+    else if (seen.has(k)) { if (!told.has(k)) { told.add(k); inPaste.push(name); } }
     seen.add(k);
   }
   return { inClass, inPaste, any: inClass.length + inPaste.length > 0 };
@@ -64,14 +66,17 @@ function editRow(s, tr, { reload, fail, st }) {
   const f = $('form', tr);
   f.elements.n.focus();
   $('[data-cx]', f).onclick = () => reload();
+  let busy = false; // 묻는 창이 떠 있는 동안 Enter를 또 누르면 두 번 저장돼요
   f.onsubmit = async e => {
-    e.preventDefault();
-    const patch = { name: f.elements.n.value.trim().slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: f.elements.p.value.trim().slice(0, 60) };
+    e.preventDefault(); if (busy) return;
+    const patch = { name: f.elements.n.value.trim().replace(/\s+/g, ' ').slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: tidyTel(f.elements.p.value).slice(0, 60) };
     if (!patch.name) return toast('이름을 넣어 주세요');
     if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return reload();
-    if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
-      && !await ask(`${patch.name} 학생이 이미 반에 있어요. 같은 이름으로 바꿀까요?`, '바꾸기')) return;
-    const b = $('button.pri', f); b.disabled = true;
-    try { await A.editStudent(s.id, patch); toast('학생 정보를 고쳤어요'); reload(); } catch (er) { fail(er); b.disabled = false; }
+    busy = true; const b = $('button.pri', f); b.disabled = true;
+    try {
+      if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
+        && !await ask(`${patch.name} 학생이 이미 반에 있어요. 같은 이름으로 바꿀까요?`, '바꾸기')) return;
+      await A.editStudent(s.id, patch); toast('학생 정보를 고쳤어요'); reload();
+    } catch (er) { fail(er); } finally { busy = false; if (b.isConnected) b.disabled = false; }
   };
 }
