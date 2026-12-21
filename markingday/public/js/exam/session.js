@@ -203,6 +203,7 @@ export function exam() {
   for (const x of script) if (x.id !== 'start' && offsetOf(x, total) < Math.min(0, total) && offsetOf(x, total) < el0 - 1) sess.bc[x.id] = 1;
   const txAt = total > 900 ? 600 : total / 4; // 옮겨 적기가 저절로 열리는 남은 시간
   if (S.tick) clearInterval(S.tick);
+  const dw = { q: 0, at: 0 }; // 지금 문항에 머문 시작 시각
   const step = () => {
     if (!$('#remain')) return;
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
@@ -238,6 +239,11 @@ export function exam() {
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
       p.hidden = false; p.textContent = goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`;
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
+    }
+    if (S.run.cfg.skipHint === 'on' && digital && !listening() && S.curSess === sess && S.cur) { // 한 문항에 오래 머물면 한 번만 알려요
+      if (dw.q !== S.cur) { dw.q = S.cur; dw.at = Date.now(); }
+      const lim = Math.max(total / spec.q * 2.5, 180), sec = (Date.now() - dw.at) / 1000;
+      if (sec > lim && !(sess.hinted ||= {})[dw.q]) { sess.hinted[dw.q] = 1; toast(`${dw.q}번에 ${Math.floor(sec / 60)}분째예요 · ☆ 표시해 두고 넘어가도 돼요`); }
     }
     if (sess.evAt.length && el >= sess.evAt[0] && left > 60) { sess.evAt.shift(); suddenEvent(sess, nzOn); }
     if (left <= 0) { const x = ent('end'); bell('end'); if (voice && x) speak(x.text, { delay: CHIME_MS.end, onstart: () => { if (S.run) S.run.speaking = true; }, onend: () => { if (S.run) S.run.speaking = false; } }); finishSession(); }

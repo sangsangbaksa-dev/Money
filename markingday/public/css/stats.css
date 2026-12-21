@@ -220,3 +220,6 @@
 @media (hover:hover){.hero:hover .go{transform:translate(4px,-50%)}}
 @media (min-width:720px){.hello{grid-template-columns:1.1fr 1fr}.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}.quick:not(.fcentry){grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.hero .go,.hero:hover .go{transition:none;transform:translateY(-50%)}}
+.dash-now{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 16px;border:1px solid var(--line,#d9dfec);border-radius:14px;background:var(--card,#fff)}
+.dash-now p{margin:0;font-weight:700}
+.dash-now button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:750;white-space:nowrap}

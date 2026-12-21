@@ -1,6 +1,7 @@
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
+import { SUBJ } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
 import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import * as acct from '../lib/account.js';
@@ -18,6 +19,9 @@ export function home() {
   const tg = Object.entries(g.targets).filter(([, v]) => v);
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
   const label = dd === null ? '목표일 정하기' : `${esc(g.dday.label || '목표일')} · ${dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd}`;
+  const subjKey = Object.fromEntries(Object.entries(SUBJ() || {}).map(([k, v]) => [v?.name, k]));
+  const next = nextStep({ recs: R, targets: g.targets, dueN, subjKey, day: today() });
+  const nowCard = next ? `<section class="dash-now" aria-label="지금 할 것"><p>${esc(next.text)}</p><button id="now-go">${esc(next.btn)}</button></section>` : '';
   app.innerHTML = `
   <header class="dash-head">
     <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 학습</h1></div>
@@ -30,6 +34,7 @@ export function home() {
     <div><button data-mode="suneung">수능 연습 ${icon('arrow')}</button><button data-mode="naesin">내신 연습 ${icon('arrow')}</button></div>
     <div class="dash-art" aria-hidden="true"><i></i><img src="img/mascot/base-256.webp" alt="" width="170" height="170"></div>
   </section>
+  ${nowCard}
   <section class="dash-stats" aria-label="학습 요약">
     <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${hm(studyToday())}</b></button>
     <button data-go="drill">${icon('pen')}<span>마킹 연습</span><b>시작하기</b></button>
@@ -72,6 +77,7 @@ export function home() {
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
+  const ng = $('#now-go'); if (ng) ng.onclick = () => runNext(next, subjKey);
   $('#review-today').onclick = () => go('notes', { dueToday: true });
   bindTasks();
   const selectDay = i => {
@@ -81,6 +87,34 @@ export function home() {
   };
   $$('.dash-week button').forEach(b => b.onclick = () => selectDay(+b.dataset.day));
   selectDay(6);
+}
+
+// 지금 할 것 한 가지를 골라요. 순서: 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
+export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day }) {
+  if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있어요', btn: `복습할 오답 ${dueN}개` };
+  const latest = {};
+  recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
+  let best = null;
+  for (const [sub, t] of Object.entries(targets || {})) {
+    const r = latest[sub], gap = r ? Math.round(+t - (+r.score || 0)) : 0;
+    if (r && Number.isFinite(gap) && gap > 0 && (!best || gap > best.gap)) best = { sub, gap };
+  }
+  if (best) return { kind: 'goal', sub: best.sub, text: `${best.sub} 목표까지 ${best.gap}점`, btn: '한 교시 연습' };
+  let old = null;
+  for (const [sub, r] of Object.entries(latest)) {
+    const n = Math.round((new Date(day) - new Date(r.date)) / 864e5);
+    if (Number.isFinite(n) && n > 7 && (!old || n > old.n)) old = { sub, n };
+  }
+  if (old) return { kind: 'stale', sub: old.sub, text: `${old.sub} 시험 본 지 ${old.n}일`, btn: '한 번 풀어 보기' };
+  return null;
+}
+
+function runNext(n, subjKey) {
+  if (n.kind === 'review') return go('notes', { dueToday: true });
+  const k = subjKey[n.sub], c = store.get('cfg', {}), cfg = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+  if (k) store.set('cfg', { ...cfg, scope: 'one', subject: k }), store.set('lastMode', 'suneung');
+  else store.set('cfg', { ...cfg, nsub: n.sub }), store.set('lastMode', 'naesin');
+  go('setup');
 }
 
 // 공부 탭과 같은 목록을 써요. 입력할 때 홈 전체를 다시 그리지 않아요.

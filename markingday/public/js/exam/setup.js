@@ -10,7 +10,7 @@ import { parseCP, startRun } from './session.js';
 // ───────── 시험 설정 ─────────
 export function setup() {
   let mode = store.get('lastMode', 'suneung');
-  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = obj(store.get('cfg', CFG0)) || { ...CFG0 };
   const cpAll = () => obj(store.get('cp', {})) || {};
@@ -19,6 +19,7 @@ export function setup() {
   if (!(+cfg.nq > 0)) cfg.nq = 25;
   if (!(+cfg.nmin > 0)) cfg.nmin = 50;
   cfg.nsub ??= '수학';
+  cfg.skipHint ??= 'off';
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
   const url = new URL(location.href), pick = url.searchParams.get('practice');
   if (pick === 'day' || SYSTEMS.y28.DAY.some(x => x.key === pick)) {
@@ -59,6 +60,7 @@ export function setup() {
     <p class="fsec">연습 도우미<small>필요한 것만 켜 두세요</small></p>
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">켜기 · 감독관 확인, 옆자리 소음</option></select></label></div>
+    <label>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 한 문항에 오래 머물면 넘기기 알림</option></select></label>
     <label>안내방송 음성 <select name="voice"><option value="on">켜기 · AI 합성 음성으로 예비령·준비령·종료 안내를 읽어 줘요 (실제 방송 아님)</option><option value="off">끄기 · 화면 글로만</option></select></label>
     ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
