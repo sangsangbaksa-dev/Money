@@ -1,3 +1,4 @@
+import { onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
@@ -13,6 +14,21 @@ import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
+// 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
+const baseTitle = document.title;
+export const tabTitle = t => { document.title = t ? `${t} · 마킹데이` : baseTitle; };
+onNavigate(() => tabTitle(''));
+// 스페이스바로 일시정지·이어서 (한 번만 등록)
+let spaceBound = false;
+if (!spaceBound) {
+  spaceBound = true;
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.body.dataset.view !== 'study' || !store.get('studyRun', null)) return;
+    if (e.target?.closest?.('input,textarea,select,button,[contenteditable]')) return;
+    const b = $('#pause'); if (!b) return;
+    e.preventDefault(); b.click();
+  });
+}
 export const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
 export function askCardHTML() {
   return `<section class="card askcard">
@@ -66,6 +82,7 @@ export function study() {
     <div class="card">
       <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div>
       <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="완료 표시"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="지우기">×</button></li>`).join('')}</ul>
+      ${td.length ? `<p class="muted" id="tdprog">${td.filter(x => x.done).length}/${td.length} 완료${(m => m ? ` · 남은 ${m}분` : '')(td.filter(x => !x.done).reduce((a, x) => a + (+x.min || 0), 0))}</p>` : ''}
       ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
     </div>
@@ -117,6 +134,7 @@ export function study() {
     const s = runningSec();
     if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if (left > -3) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
+    tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
   };
   if (S.sTick) clearInterval(S.sTick);
   S.sTick = setInterval(upd, 500); upd();

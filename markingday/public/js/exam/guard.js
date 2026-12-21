@@ -36,7 +36,7 @@ document.addEventListener('keydown', e => {
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
-export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['Backspace · Delete · 0', '지금 문항의 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
   const d = document.createElement('div'); d.className = 'dlg';

@@ -32,6 +32,21 @@ document.addEventListener('keydown', e => {
     const b = $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`);
     if (b) { b.click(); step(1); } else if (S.curSess.spec.nch?.[S.cur] === 4) toast(`${S.cur}번은 ${CIRCLED[4]}번까지만 있어요`); else return;
   }
+  else if (/^(Backspace|Delete|0)$/.test(e.key)) {
+    // 지금 문항에 칠한 칸을 눌러서 지워요 (클릭으로 해제할 때와 같은 처리)
+    if (short.includes(S.cur)) return;
+    const on = $$(onStrip ? `#strip .sb.on[data-q="${S.cur}"]` : `#omr .b.on[data-q="${S.cur}"]`);
+    if (!on.length) return;
+    on.forEach(b => b.click()); e.preventDefault(); return;
+  }
+  else if (/^[nNㅜ]$/.test(e.key)) {
+    const n = S.curSess.spec.q, s = S.curSess, empty = q => !short.includes(q) && (onStrip ? (s.strip?.[q] ?? '') === '' : !(s.marks[q] || []).length);
+    let hit = 0;
+    for (let k = 1; k <= n && !hit; k++) { const q = (S.cur - 1 + k) % n + 1; if (empty(q)) hit = q; }
+    e.preventDefault();
+    if (hit) jumpTo(hit); else toast('빈 문항이 없어요');
+    return;
+  }
   else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }
   else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.target.closest('button,a,label,[role=button]'))) step(1); // 버튼 위 Enter는 그 버튼을 눌러요
   else if (e.key === 'ArrowUp') step(-1);

@@ -8,7 +8,7 @@ import { isObj } from '../domain/model.js';
 import { bell, previewSound, setLevel, stopNoise } from '../lib/noise.js';
 import { keepAwake } from '../services/device.js';
 import { nzFreq, nzStart } from '../services/sound.js';
-import { STUDY_SUBS, addStudy } from './study.js';
+import { STUDY_SUBS, addStudy, tabTitle } from './study.js';
 
 // ───────── 시험장 소리 · 집중 타이머 ─────────
 // 진행 중인 집중 타이머는 store 'focus' = { start, end, min, ramp, sub } (다른 화면에 다녀와도 이어져요)
@@ -76,9 +76,9 @@ export function noise() {
   }
   const upd = () => {
     const x = focusRun(); if (!$('#ftime')) return;
-    if (!x) { $('#ftime').textContent = fmt(fc.min * 60); $('#frp').style.strokeDashoffset = 100; return; }
+    if (!x) { tabTitle(''); $('#ftime').textContent = fmt(fc.min * 60); $('#frp').style.strokeDashoffset = 100; return; }
     const left = (x.end - Date.now()) / 1000, tot = (x.end - x.start) / 1000;
-    $('#ftime').textContent = fmt(left); $('#frp').style.strokeDashoffset = Math.max(0, 100 * left / tot);
+    $('#ftime').textContent = fmt(left); tabTitle(left > 0 ? $('#ftime').textContent : ''); $('#frp').style.strokeDashoffset = Math.max(0, 100 * left / tot);
     if (x.ramp) { const st = rampStep(x); if (st !== upd.st) { upd.st = st; nzFreq(st); } $('#fstate').textContent = `${x.sub} · 소음 빈도 ${st}단계`; }
     if (left <= 0) { endFocus(true); noise(); }
   };
