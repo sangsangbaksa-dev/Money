@@ -10,7 +10,8 @@ import { isObj, num } from '../domain/model.js';
 let drillT = null;
 const drillData = () => { const x = store.get('drill', {}); return { best: isObj(x?.best) ? x.best : {}, log: Array.isArray(x?.log) ? x.log.filter(isObj).slice(-30) : [] }; };
 const sec1 = s => `${(Math.round(s * 10) / 10).toFixed(1)}초`;
-const stopDrill = () => { clearInterval(drillT); drillT = null; };
+let drillKey = null;
+const stopDrill = () => { clearInterval(drillT); drillT = null; if (drillKey) document.removeEventListener('keydown', drillKey); drillKey = null; };
 export function drill(arg) {
   stopDrill();
   const D = drillData(), sizes = [[20, '20문항', '탐구·한국사 한 과목'], [30, '30문항', '수학·내신 한 과목'], [45, '45문항', '국어·영어 한 과목']];
@@ -42,6 +43,15 @@ function drillRun(n, o = {}) {
   <div class="drillctl"><button class="btn ghost" id="dquit">그만하기</button></div>`;
   const clock = $('#dclock');
   $('#dquit').onclick = () => drill();
+  // 숫자 키 1~5: 아직 안 칠한 가장 앞 문항에 마킹
+  drillKey = e => {
+    if (done || e.ctrlKey || e.metaKey || e.altKey || !/^[1-5]$/.test(e.key)) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    const q = Array.from({ length: n }, (_, i) => i + 1).find(i => !marks[i]);
+    const b = q && document.querySelector(`.drillomr .b[data-q="${q}"][data-v="${e.key}"]`);
+    if (b) { e.preventDefault(); b.click(); }
+  };
+  document.addEventListener('keydown', drillKey);
   $('.drillomr').addEventListener('click', e => {
     const b = e.target.closest('.b'); if (!b || done) return;
     if (!t0) {
@@ -70,6 +80,7 @@ function drillDone(n, key, marks, sec, nums, retry) {
     <strong class="dbig">${sec1(sec)}</strong>
     <p class="dper">한 문항에 ${per.toFixed(2)}초 · ${miss.length ? `<span class="dbad">실수 ${miss.length}개</span>` : '<span class="dgood">실수 없음</span>'}${best ? ' · <span class="dgood">최고 기록</span>' : prev ? ` · 최고 ${sec1(prev)}` : ''}</p>
     ${miss.length ? `<p class="dmiss">${miss.map(q => `<span>${nums[q - 1]}번 <s>${marks[q] ? CIRCLED[marks[q]] : '-'}</s> → ${CIRCLED[key[q - 1]]}</span>`).join('')}</p>` : ''}
+    <p class="dfull" id="dfull">이 속도면 45문항 마킹에 약 ${(t => `${t >= 60 ? `${Math.floor(t / 60)}분 ` : ''}${t % 60}초`)(Math.round(per * 45))}가 걸립니다.</p>
     <p class="dverdict">${verdict}</p>
     <div class="drillctl">${miss.length ? '<button class="btn" id="dwrong">틀린 것만 다시</button>' : ''}<button class="btn ${miss.length ? 'ghost' : ''}" id="dagain">${retry ? '같은 문항 한 번 더' : '한 번 더'}</button><button class="btn ghost" data-go="drill">문항 수 바꾸기</button></div>
   </div>`;

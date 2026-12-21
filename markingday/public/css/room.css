@@ -20,3 +20,4 @@ p.warn{color:var(--bad);font-size:14px;margin:6px 0 10px}
 .ch-badges{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
 .ch-badges li{display:flex;justify-content:space-between;gap:10px;font-size:14px}.ch-badges span{color:var(--ink3);white-space:nowrap}
 #ch-own{margin-top:12px;flex-wrap:wrap}#ch-own input{width:90px}
+.sr-standing{margin:4px 0 8px;font-weight:600;font-size:.92rem}
