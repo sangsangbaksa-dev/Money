@@ -5,7 +5,7 @@ export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있어요. 오늘 <b>${aiLeft()}번</b> 남았어요. 똑같은 요청은 횟수를 쓰지 않아요.</span></p>`;
+  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
@@ -25,9 +25,9 @@ export function register(api) {
   api.addView('ai-quiz', quizView, 'ai');
   api.addView('ai-vocab', vocabView, 'ai');
   api.addView('ai-pacecoach', paceView, 'ai');
-  api.addTool({ id: 'ai-quiz', view: 'ai-quiz', group: 'ai', icon: 'aiquiz', title: '개념 퀴즈', sub: '과목·단원·난이도를 고르면 객관식 5문제로 개념을 확인해요' });
-  api.addTool({ id: 'ai-vocab', view: 'ai-vocab', group: 'ai', icon: 'aivocab', title: '영단어 학습장', sub: '주제나 지문에서 수능 핵심 어휘 10개를 뽑아 외워요' });
-  api.addTool({ id: 'ai-pacecoach', view: 'ai-pacecoach', group: 'ai', icon: 'aipace', title: '시간 배분 코치', sub: '내 시험 기록의 시간·오답 분포로 다음 시험 시간 전략을 짜요' });
+  api.addTool({ id: 'ai-quiz', view: 'ai-quiz', group: 'ai', icon: 'aiquiz', title: '개념 퀴즈', sub: '과목·단원·난이도를 고르면 객관식 5문제로 개념을 확인합니다' });
+  api.addTool({ id: 'ai-vocab', view: 'ai-vocab', group: 'ai', icon: 'aivocab', title: '영단어 학습장', sub: '주제나 지문에서 수능 핵심 어휘 10개를 뽑아 외웁니다' });
+  api.addTool({ id: 'ai-pacecoach', view: 'ai-pacecoach', group: 'ai', icon: 'aipace', title: '시간 배분 코치', sub: '내 시험 기록의 시간·오답 분포로 다음 시험 시간 전략을 짭니다' });
 
   // ───────── 1. 개념 퀴즈 ─────────
   const QK = 'ai2.quiz', QW = 'ai2.quizWrong';
@@ -63,22 +63,22 @@ export function register(api) {
         </div>
         <div class="airow ai2-act">${aiBtn('qmake', '퀴즈 만들기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">마킹쌤이 새로 만든 연습 문제예요. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
+        <p class="ai2-fine">마킹쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
       </section>
       <section class="card">
         <div class="ch"><h3>틀린 문제 다시 보기</h3><button class="link" data-to="wrong">${wrongOpen ? `${wrongOpen}문제 보기` : '열기'}</button></div>
-        <p class="muted">${wrongOpen ? `아직 정리하지 않은 틀린 문제가 ${wrongOpen}개 있어요. 다시 풀어 보고 알게 되면 정리해요.` : '퀴즈에서 틀린 문제는 여기에 자동으로 모여요.'}</p>
+        <p class="muted">${wrongOpen ? `아직 정리하지 않은 틀린 문제가 ${wrongOpen}개 있습니다. 다시 풀어 보고 알게 되면 정리합니다.` : '퀴즈에서 틀린 문제는 여기에 자동으로 모입니다.'}</p>
       </section>
       <section class="card">
         <div class="ch"><h3>지난 퀴즈</h3>${sets.length ? `<span class="muted">${sets.length}개</span>` : ''}</div>
         ${sets.length ? `<ul class="ai2-list">${sets.map(s => `<li><button class="ai2-item" data-to="${esc(s.id)}"><b>${esc(s.subject)} · ${esc(s.unit)}</b><span>${when(s.at)} · ${lvName(s.level)} · ${s.graded ? `${num(s.score)}/${s.questions.length}점` : '푸는 중'}</span></button><button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.unit)} 퀴즈 지우기">지우기</button></li>`).join('')}</ul>`
-        : '<p class="ai2-empty">아직 만든 퀴즈가 없어요. 오늘 배운 단원으로 첫 퀴즈를 만들어 보세요.</p>'}
+        : '<p class="ai2-empty">아직 만든 퀴즈가 없습니다. 오늘 배운 단원으로 첫 퀴즈를 만들어 보세요.</p>'}
       </section>`);
     $('#qunit').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#qmake').click(); } };
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.to) return go('ai-quiz', t.dataset.to);
-      if (t.dataset.del) { if (!(await ask('이 퀴즈를 지울까요?', '지우기', '취소'))) return; store.set(QK, qSets().filter(s => s.id !== t.dataset.del)); return render('ai-quiz'); }
+      if (t.dataset.del) { if (!(await ask('이 퀴즈를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QK, qSets().filter(s => s.id !== t.dataset.del)); return render('ai-quiz'); }
       if (t.id === 'qmake') {
         const subject = $('#qsub').value, unit = $('#qunit').value.trim(), level = ($('[name=qlv]:checked', root) || {}).value || 'mid';
         if (!unit) { toast('단원이나 개념을 적어 주세요'); return $('#qunit').focus(); }
@@ -94,12 +94,12 @@ export function register(api) {
     const root = frame('개념 퀴즈', 'ai-quiz', `
       <section class="card ai2-quizhead">
         <div><b>${esc(set.subject)} · ${esc(set.unit)}</b><span class="muted">${lvName(set.level)} · ${N}문제</span></div>
-        ${g ? `<strong class="ai2-score">${num(set.score)}<small>/${N}</small></strong>` : `<span class="muted" id="qprog" aria-live="polite">${picks.filter(Boolean).length}/${N} 풀었어요</span>`}
+        ${g ? `<strong class="ai2-score">${num(set.score)}<small>/${N}</small></strong>` : `<span class="muted" id="qprog" aria-live="polite">${picks.filter(Boolean).length}/${N} 풀었습니다</span>`}
       </section>
       ${set.questions.map((q, i) => `<section class="card ai2-q ${g ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}">
         <p class="ai2-qt"><span class="ai2-qn">${i + 1}</span><span>${rich(q.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="${i + 1}번 보기">${choiceBtns(i, q, picks[i], g)}</div>
-        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았어요' : picks[i] ? `내 답 ${picks[i]}번 · 정답 ${q.answer}번` : `안 풀었어요 · 정답 ${q.answer}번`}</b><p>${rich(q.explain)}</p></div>` : ''}
+        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았습니다' : picks[i] ? `내 답 ${picks[i]}번 · 정답 ${q.answer}번` : `안 풀었습니다 · 정답 ${q.answer}번`}</b><p>${rich(q.explain)}</p></div>` : ''}
       </section>`).join('')}
       <div class="ai2-bar">${g ? `<button class="btn" data-go="ai-quiz">퀴즈 목록</button><button class="btn" data-to="wrong">틀린 문제 모음</button><button class="btn pri" id="qagain">같은 단원 새 문제</button>`
       : `<button class="btn" data-go="ai-quiz">나중에 풀기</button><button class="btn pri" id="qgrade">채점하기</button>`}</div>
@@ -110,17 +110,17 @@ export function register(api) {
       if (t.dataset.n && !g) {
         const qi = +t.dataset.qi; picks[qi] = +t.dataset.n; set.picks = picks; save();
         $$(`[data-qi="${qi}"]`, root).forEach(b => { const on = +b.dataset.n === picks[qi]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-        const p = $('#qprog'); if (p) p.textContent = `${picks.filter(Boolean).length}/${N} 풀었어요`;
+        const p = $('#qprog'); if (p) p.textContent = `${picks.filter(Boolean).length}/${N} 풀었습니다`;
         return;
       }
       if (t.id === 'qgrade') {
         const blank = set.questions.filter((_, i) => !picks[i]).length;
-        if (blank && !(await ask(`아직 ${blank}문제를 안 풀었어요. 그래도 채점할까요?`, '채점하기', '더 풀기'))) return;
+        if (blank && !(await ask(`아직 ${blank}문제를 안 풀었습니다. 그래도 채점하시겠습니까?`, '채점하기', '더 풀기'))) return;
         set.graded = true; set.score = set.questions.filter((q, i) => picks[i] === q.answer).length; save();
         const wrong = set.questions.map((q, i) => ({ q, i })).filter(x => picks[x.i] !== x.q.answer)
           .map(x => ({ id: uid(), at: Date.now(), subject: set.subject, unit: set.unit, q: x.q.q, choices: x.q.choices, answer: x.q.answer, explain: x.q.explain, mine: picks[x.i] || 0, done: false }));
         if (wrong.length) keep(QW, [...wrong, ...qWrong()], 200);
-        toast(wrong.length ? `${set.score}/${N} · 틀린 ${wrong.length}문제는 틀린 문제 모음에 넣었어요` : '전부 맞았어요. 잘했어요');
+        toast(wrong.length ? `${set.score}/${N} · 틀린 ${wrong.length}문제는 틀린 문제 모음에 넣었습니다` : '전부 맞았습니다. 잘했습니다');
         return render('ai-quiz', set.id);
       }
       if (t.id === 'qagain') return newQuiz(t, set.subject, set.unit, set.level);
@@ -130,16 +130,16 @@ export function register(api) {
   function quizWrongView() {
     const all = qWrong(), showDone = !!store.get('ai2.quizShowDone', false), list = all.filter(w => showDone || !w.done);
     const root = frame('틀린 문제 다시 보기', 'ai-quiz', `
-      <section class="card"><p class="muted ai2-mt0">퀴즈에서 틀린 문제예요. 다시 풀고 확인한 뒤, 알게 되면 <b>정리했어요</b>를 눌러요.</p>
+      <section class="card"><p class="muted ai2-mt0">퀴즈에서 틀린 문제입니다. 다시 풀고 확인한 뒤, 알게 되면 <b>정리했습니다</b>를 누릅니다.</p>
         <label class="ai2-check"><input type="checkbox" id="qwdone" ${showDone ? 'checked' : ''}> 정리한 문제도 보기</label></section>
       ${list.length ? list.map(w => `<section class="card ai2-q ${w.done ? 'ai2-done' : ''}" data-w="${esc(w.id)}">
         <p class="ai2-tag">${esc(w.subject)} · ${esc(w.unit)} · ${when(w.at)}${w.done ? ' · 정리함' : ''}</p>
         <p class="ai2-qt"><span>${rich(w.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="보기">${w.choices.map((c, ci) => `<button class="ai2-ch" data-try="${ci + 1}" aria-pressed="false"><i>${ci + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>
         <div class="ai2-exp" hidden><b></b><p>${rich(w.explain)}</p><p class="muted">처음 고른 답: ${w.mine ? `${esc(w.mine)}번` : '안 풀었음'}</p></div>
-        <div class="ai2-bar sm"><button class="link danger" data-wdel="${esc(w.id)}">지우기</button><button class="btn" data-wdone="${esc(w.id)}">${w.done ? '다시 풀 목록에 넣기' : '정리했어요'}</button></div>
+        <div class="ai2-bar sm"><button class="link danger" data-wdel="${esc(w.id)}">지우기</button><button class="btn" data-wdone="${esc(w.id)}">${w.done ? '다시 풀 목록에 넣기' : '정리했습니다'}</button></div>
       </section>`).join('')
-      : `<section class="card"><p class="ai2-empty">${all.length ? '틀린 문제를 모두 정리했어요. 잘했어요.' : '아직 틀린 문제가 없어요. 퀴즈를 풀면 틀린 문제가 여기에 모여요.'}</p><div class="row center"><button class="btn pri" data-go="ai-quiz">퀴즈 풀러 가기</button></div></section>`}`);
+      : `<section class="card"><p class="ai2-empty">${all.length ? '틀린 문제를 모두 정리했습니다. 잘했습니다.' : '아직 틀린 문제가 없습니다. 퀴즈를 풀면 틀린 문제가 여기에 모입니다.'}</p><div class="row center"><button class="btn pri" data-go="ai-quiz">퀴즈 풀러 가기</button></div></section>`}`);
     $('#qwdone').onchange = e => { store.set('ai2.quizShowDone', e.target.checked); render('ai-quiz', 'wrong'); };
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
@@ -147,11 +147,11 @@ export function register(api) {
       if (t.dataset.try && card) {
         const w = all.find(x => x.id === card.dataset.w), n = +t.dataset.try; if (!w) return;
         $$('[data-try]', card).forEach(b => { const n2 = +b.dataset.try; b.classList.toggle('ok', n2 === w.answer); b.classList.toggle('bad', n2 === n && n !== w.answer); b.setAttribute('aria-pressed', String(n2 === n)); b.disabled = true; });
-        const ex = $('.ai2-exp', card); ex.hidden = false; $('b', ex).textContent = n === w.answer ? '이번엔 맞았어요' : `정답은 ${w.answer}번이에요`;
+        const ex = $('.ai2-exp', card); ex.hidden = false; $('b', ex).textContent = n === w.answer ? '이번엔 맞았습니다' : `정답은 ${w.answer}번입니다`;
         return;
       }
       if (t.dataset.wdone) { store.set(QW, qWrong().map(w => (w.id === t.dataset.wdone ? { ...w, done: !w.done } : w))); return render('ai-quiz', 'wrong'); }
-      if (t.dataset.wdel) { if (!(await ask('이 문제를 지울까요?', '지우기', '취소'))) return; store.set(QW, qWrong().filter(w => w.id !== t.dataset.wdel)); return render('ai-quiz', 'wrong'); }
+      if (t.dataset.wdel) { if (!(await ask('이 문제를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QW, qWrong().filter(w => w.id !== t.dataset.wdel)); return render('ai-quiz', 'wrong'); }
     };
   }
 
@@ -174,13 +174,13 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>내 단어장</h3></div>
         ${lists.length ? `<ul class="ai2-list">${lists.map(l => { const k = l.words.filter(w => w.known).length; return `<li><button class="ai2-item" data-open="${esc(l.id)}"><b>${esc(l.topic)}</b><span>${when(l.at)} · ${k}/${l.words.length} 외움</span><span class="meter ai2-m"><i style="width:${Math.round((k / Math.max(1, l.words.length)) * 100)}%"></i></span></button><button class="link danger" data-del="${esc(l.id)}" aria-label="${esc(l.topic)} 단어장 지우기">지우기</button></li>`; }).join('')}</ul>`
-        : '<p class="ai2-empty">아직 단어장이 없어요. 오늘 푼 영어 지문을 붙여 넣으면 꼭 알아야 할 단어를 뽑아 드려요.</p>'}
+        : '<p class="ai2-empty">아직 단어장이 없습니다. 오늘 푼 영어 지문을 붙여 넣으면 꼭 알아야 할 단어를 뽑아 드립니다.</p>'}
       </section>`);
     const ta = $('#vtext'); countBox(ta, $('#vlen'), 2000); ta.addEventListener('input', () => store.set('ai2.vocabDraft', ta.value));
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-vocab', t.dataset.open);
-      if (t.dataset.del) { if (!(await ask('이 단어장을 지울까요?', '지우기', '취소'))) return; store.set(VK, vLists().filter(l => l.id !== t.dataset.del)); return render('ai-vocab'); }
+      if (t.dataset.del) { if (!(await ask('이 단어장을 지우시겠습니까?', '지우기', '취소'))) return; store.set(VK, vLists().filter(l => l.id !== t.dataset.del)); return render('ai-vocab'); }
       if (t.id === 'vmake') {
         const text = ta.value.trim(); if (text.length < 2) { toast('주제나 영어 지문을 적어 주세요'); return ta.focus(); }
         const j = await askAI('vocab', { text }, t);
@@ -202,12 +202,12 @@ export function register(api) {
       </section>
       ${ws.length ? `<ul class="ai2-words">${ws.map(w => `<li class="card ai2-word ${w.known ? 'known' : ''}">
         <div class="ai2-wtop"><b lang="en">${esc(w.word)}</b>${canSpeak() ? `<button class="link" data-say="${w.i}" aria-label="${esc(w.word)} 발음 듣기">발음</button>` : ''}
-          <label class="ai2-check"><input type="checkbox" data-known="${w.i}" ${w.known ? 'checked' : ''}> 외웠어요</label></div>
+          <label class="ai2-check"><input type="checkbox" data-known="${w.i}" ${w.known ? 'checked' : ''}> 외웠습니다</label></div>
         ${hide ? `<button class="ai2-reveal" data-show="${w.i}" aria-expanded="false">뜻 보기</button><div class="ai2-wbody" hidden>` : '<div class="ai2-wbody">'}
           <p class="ai2-mean">${esc(w.meaning)}</p>
           <p class="ai2-ex" lang="en">${esc(w.example)}</p><p class="muted">${esc(w.exampleKo)}</p></div>
       </li>`).join('')}</ul>`
-      : '<section class="card"><p class="ai2-empty">이 단어장의 단어를 모두 외웠어요. 정말 잘했어요.</p></section>'}
+      : '<section class="card"><p class="ai2-empty">이 단어장의 단어를 모두 외웠습니다. 정말 잘했습니다.</p></section>'}
       <div class="ai2-bar"><button class="btn" data-go="ai-vocab">단어장 목록</button><button class="btn" id="vreset">처음부터 다시</button></div>`);
     const save = () => keep(VK, vLists().map(x => (x.id === l.id ? l : x)), 30);
     const meter = () => { const n = l.words.filter(w => w.known).length; $('#vk').textContent = `${n}/${l.words.length} 외움`; $('#vm i').style.width = Math.round((n / Math.max(1, l.words.length)) * 100) + '%'; };
@@ -215,13 +215,13 @@ export function register(api) {
     $('#vonly').onchange = e => { store.set('ai2.vocabOnly', e.target.checked); render('ai-vocab', l.id); };
     $$('[data-known]', root).forEach(c => (c.onchange = () => {
       l.words[+c.dataset.known].known = c.checked; save(); meter(); c.closest('.ai2-word').classList.toggle('known', c.checked);
-      if (l.words.every(w => w.known)) toast('이 단어장을 다 외웠어요. 잘했어요');
+      if (l.words.every(w => w.known)) toast('이 단어장을 다 외웠습니다. 잘했습니다');
     }));
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.show) { const b = t.nextElementSibling; b.hidden = !b.hidden; t.textContent = b.hidden ? '뜻 보기' : '뜻 가리기'; t.setAttribute('aria-expanded', String(!b.hidden)); return; }
-      if (t.dataset.say) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(l.words[+t.dataset.say].word); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.speak(u); } catch { toast('이 기기에서는 발음을 들을 수 없어요'); } return; }
-      if (t.id === 'vreset') { if (!(await ask('외운 표시를 모두 지우고 처음부터 다시 외울까요?', '다시 하기', '취소'))) return; l.words.forEach(w => (w.known = false)); save(); render('ai-vocab', l.id); }
+      if (t.dataset.say) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(l.words[+t.dataset.say].word); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.speak(u); } catch { toast('이 기기에서는 발음을 들을 수 없습니다'); } return; }
+      if (t.id === 'vreset') { if (!(await ask('외운 표시를 모두 지우고 처음부터 다시 외우시겠습니까?', '다시 하기', '취소'))) return; l.words.forEach(w => (w.known = false)); save(); render('ai-vocab', l.id); }
     };
   }
 
@@ -257,11 +257,11 @@ export function register(api) {
           <div class="tile"><span>평균 걸린 시간</span><b>${st.avgMin}<small>분</small></b></div>
           <div class="tile"><span>제한 시간 대비</span><b>${st.useRate == null ? '-' : `${st.useRate}<small>%</small>`}</b></div>
           <div class="tile"><span>많이 틀린 구간</span><b>${st.worstBin ? esc(st.worstBin[0]) : '-'}</b></div></div>
-          ${Object.keys(st.bins).length ? `<h4 class="ai2-h">구간별 틀린 문항 수 (최근 ${st.n}번)</h4>${Object.entries(st.bins).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, v]) => `<div class="goalrow"><span>${esc(k)}</span><div class="meter"><i style="width:${Math.round((v / maxBin) * 100)}%"></i></div><b>${v}</b></div>`).join('')}` : '<p class="muted">최근 시험에서 틀린 문항이 없어요.</p>'}
-          ${st.slowBin ? `<p class="muted">시간이 가장 오래 걸린 구간은 <b>${esc(st.slowBin[0])}</b>(평균 ${fmt(st.slowBin[1])})이에요. 마킹한 때를 기준으로 어림한 값이에요.</p>` : ''}
+          ${Object.keys(st.bins).length ? `<h4 class="ai2-h">구간별 틀린 문항 수 (최근 ${st.n}번)</h4>${Object.entries(st.bins).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, v]) => `<div class="goalrow"><span>${esc(k)}</span><div class="meter"><i style="width:${Math.round((v / maxBin) * 100)}%"></i></div><b>${v}</b></div>`).join('')}` : '<p class="muted">최근 시험에서 틀린 문항이 없습니다.</p>'}
+          ${st.slowBin ? `<p class="muted">시간이 가장 오래 걸린 구간은 <b>${esc(st.slowBin[0])}</b>(평균 ${fmt(st.slowBin[1])})입니다. 마킹한 때를 기준으로 어림한 값입니다.</p>` : ''}
           <div class="ai2-form"><label>다음에 볼 과목 ${subjSelect('pnext', sel || store.get('ai2.paceNext', ''), '정하지 않음')}</label></div>
           <div class="airow ai2-act">${aiBtn('pmake', '시간 전략 받기')}</div>${limitNote()}`
-        : `<p class="ai2-empty">${sel ? '이 과목의 시험 기록이 없어요.' : '아직 시험 기록이 없어요. 모의고사를 한 번 보면 걸린 시간과 틀린 번호로 시간 전략을 짜 드려요.'}</p><div class="row center"><button class="btn pri" data-go="setup">모의고사 보러 가기</button></div>`}
+        : `<p class="ai2-empty">${sel ? '이 과목의 시험 기록이 없습니다.' : '아직 시험 기록이 없습니다. 모의고사를 한 번 보면 걸린 시간과 틀린 번호로 시간 전략을 짜 드립니다.'}</p><div class="row center"><button class="btn pri" data-go="setup">모의고사 보러 가기</button></div>`}
       </section>
       ${open ? `<section class="card"><div class="ch"><h3>마킹쌤 시간 전략</h3><span class="muted">${when(open.at)} · ${esc(open.sub || '전체 과목')}</span></div><div class="aiout">${rich(open.text)}</div></section>` : ''}
       ${hist.length > 1 ? `<section class="card"><div class="ch"><h3>지난 전략</h3></div><ul class="ai2-list">${hist.map(h => `<li><button class="ai2-item ${open && h.id === open.id ? 'cur' : ''}" data-open="${esc(h.id)}"><b>${when(h.at)} 전략</b><span>${esc(h.sub || '전체 과목')} · 시험 ${num(h.n)}번 기준</span></button><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul></section>` : ''}`);

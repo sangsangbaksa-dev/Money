@@ -43,7 +43,7 @@ export function checkChallenge() {
   if (s.done) {
     store.set('st.badges', [...badges(), { id: s.c.id, title: s.c.title, days: s.c.days, min: s.c.min, start: s.c.start, end: today(), at: Date.now() }].slice(-200));
     logEnd(s.c, true, s.ok); store.set('st.chal', null);
-    return `${s.c.title} 완주! 배지를 받았어요`;
+    return `${s.c.title} 완주! 배지를 받았습니다`;
   }
   const t = s.cells.find(x => x.d === today()), key = `${s.c.id}:${today()}`;
   if (t?.st !== 'ok' || store.get('chalSaid', '') === key) return '';
@@ -51,7 +51,7 @@ export function checkChallenge() {
 }
 function start(days, min) {
   store.set('st.chal', { id: Date.now().toString(36), start: today(), days, min, title: title(days, min) });
-  toast('챌린지를 시작했어요. 오늘이 1일째예요');
+  toast('챌린지를 시작했습니다. 오늘이 1일째입니다');
 }
 
 export function challenge() {
@@ -59,14 +59,14 @@ export function challenge() {
   const s = status(), B = badges();
   app.innerHTML = head('공부 인증 챌린지', 'study') + (s ? runCard(s) : pickCard()) + `
     <section class="card"><div class="ch"><h3>완주 배지 ${B.length}개</h3></div>
-      ${B.length ? `<ul class="ch-badges">${B.slice().reverse().slice(0, 30).map(b => `<li><b>🏅 ${esc(b.title)}</b><span>${md(b.start)} ~ ${md(b.end)}</span></li>`).join('')}</ul>` : '<p class="muted">챌린지를 끝까지 하면 배지가 여기 쌓여요. 스터디방 순위에도 배지 수가 보여요.</p>'}
+      ${B.length ? `<ul class="ch-badges">${B.slice().reverse().slice(0, 30).map(b => `<li><b>🏅 ${esc(b.title)}</b><span>${md(b.start)} ~ ${md(b.end)}</span></li>`).join('')}</ul>` : '<p class="muted">챌린지를 끝까지 하면 배지가 여기 쌓입니다. 스터디방 순위에도 배지 수가 보입니다.</p>'}
     </section>
-    <p class="muted sr-foot">공부 탭 타이머·25분 집중·뽀모도로·직접 추가한 시간을 모두 더해서 자동으로 체크해요. 스터디방 순위에는 직접 추가한 시간이 빠져요. 참가비나 상금은 없어요.</p>`;
+    <p class="muted sr-foot">공부 탭 타이머·25분 집중·뽀모도로·직접 추가한 시간을 모두 더해서 자동으로 체크합니다. 스터디방 순위에는 직접 추가한 시간이 빠집니다. 참가비나 상금은 없습니다.</p>`;
   bind(s);
 }
 
 function pickCard() {
-  return `<section class="card"><h3>새 챌린지</h3><p class="muted">하루 목표 시간을 정한 날수만큼 연속으로 채우면 완주예요. 오늘부터 1일째로 세요.</p>
+  return `<section class="card"><h3>새 챌린지</h3><p class="muted">하루 목표 시간을 정한 날수만큼 연속으로 채우면 완주입니다. 오늘부터 1일째로 세요.</p>
     <div class="quick">${PRESETS.map(([d, m]) => `<button class="qa" data-pre="${d}:${m}"><b>${esc(title(d, m))}</b><span>하루 ${hm(m * 60)} × ${d}일</span></button>`).join('')}</div>
     <form class="form row" id="ch-own"><label>날수 <input name="d" type="number" min="3" max="30" value="7" inputmode="numeric"></label><label>하루 분 <input name="m" type="number" min="10" max="600" value="120" inputmode="numeric"></label><button class="btn pri">직접 정해서 시작</button></form></section>`;
 }
@@ -75,7 +75,7 @@ function runCard(s) {
   const { c, cells, ok, fail, todaySec, goal } = s, day = Math.min(c.days, diff(c.start, today()) + 1);
   const pct = Math.min(100, Math.round((todaySec / goal) * 100));
   return `<section class="card"><div class="ch"><h3>${esc(c.title)}</h3><span class="muted">${day}/${c.days}일째</span></div>
-    ${fail >= 0 ? `<p class="warn">${fail + 1}일째(${esc(cells[fail].d.slice(5))})에 ${hm(goal)}을 못 채워서 끊겼어요. 다시 시작해 볼까요?</p>`
+    ${fail >= 0 ? `<p class="warn">${fail + 1}일째(${esc(cells[fail].d.slice(5))})에 ${hm(goal)}을 못 채워서 끊겼습니다. 다시 시작해 보세요.</p>`
       : `<div class="goalrow"><span>오늘</span><div class="meter"><i style="width:${pct}%"></i></div><b>${hm(todaySec)} / ${hm(goal)}</b></div>`}
     <ol class="ch-days">${cells.map((x, i) => `<li class="${x.st}" title="${esc(x.d)} · ${hm(x.sec)}"><small>${i + 1}</small>${x.st === 'ok' ? '✓' : x.st === 'miss' ? '×' : x.st === 'today' ? `${Math.min(99, Math.round((x.sec / goal) * 100))}%` : ''}</li>`).join('')}</ol>
     <p class="muted">채운 날 ${ok}일 · 남은 날 ${cells.filter(x => x.st === 'future' || x.st === 'today').length}일</p>
@@ -89,8 +89,8 @@ function bind(s) {
     const d = Math.min(30, Math.max(3, Math.round(num(f.d.value)))), m = Math.min(600, Math.max(10, Math.round(num(f.m.value))));
     const rd = Math.round(num(f.d.value)), rm = Math.round(num(f.m.value));
     start(d, m); challenge();
-    if (rd !== d || rm !== m) toast(`챌린지는 3~30일, 하루 10~600분으로 맞춰서 ${d}일·${m}분으로 시작했어요`);
+    if (rd !== d || rm !== m) toast(`챌린지는 3~30일, 하루 10~600분으로 맞춰서 ${d}일·${m}분으로 시작했습니다`);
   });
   $('#ch-again') && ($('#ch-again').onclick = () => { logEnd(s.c, false, s.ok); start(s.c.days, s.c.min); challenge(); });
-  $('#ch-stop') && ($('#ch-stop').onclick = async () => { if (await ask('이 챌린지를 그만둘까요? 받은 배지는 그대로예요.', '그만두기')) { logEnd(s.c, false, s.ok); store.set('st.chal', null); challenge(); } });
+  $('#ch-stop') && ($('#ch-stop').onclick = async () => { if (await ask('이 챌린지를 그만두시겠습니까? 받은 배지는 그대로입니다.', '그만두기')) { logEnd(s.c, false, s.ok); store.set('st.chal', null); challenge(); } });
 }

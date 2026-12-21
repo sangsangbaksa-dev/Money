@@ -5,7 +5,7 @@ export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있어요. 오늘 <b>${aiLeft()}번</b> 남았어요. 똑같은 요청은 횟수를 쓰지 않아요.</span></p>`;
+  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
@@ -25,9 +25,9 @@ export function register(api) {
   api.addView('ai-essay', essayView, 'ai');
   api.addView('ai-summary', summaryView, 'ai');
   api.addView('ai-mental', mentalView, 'ai');
-  api.addTool({ id: 'ai-essay', view: 'ai-essay', group: 'ai', icon: 'aiessay', title: '서술형 답안 첨삭', sub: '문제와 내 답안을 넣으면 기준표로 잘한 점·고칠 점을 알려 줘요' });
-  api.addTool({ id: 'ai-summary', view: 'ai-summary', group: 'ai', icon: 'aisum', title: '개념 요약 노트', sub: '교과서·필기를 붙여 넣으면 요점 5개와 함정 3개로 정리해요' });
-  api.addTool({ id: 'ai-mental', view: 'ai-mental', group: 'ai', icon: 'aiheart', title: '시험 불안 상담', sub: '걱정을 적으면 마킹쌤이 공감하고 바로 해 볼 대처법을 알려 줘요' });
+  api.addTool({ id: 'ai-essay', view: 'ai-essay', group: 'ai', icon: 'aiessay', title: '서술형 답안 첨삭', sub: '문제와 내 답안을 넣으면 기준표로 잘한 점·고칠 점을 알려 줍니다' });
+  api.addTool({ id: 'ai-summary', view: 'ai-summary', group: 'ai', icon: 'aisum', title: '개념 요약 노트', sub: '교과서·필기를 붙여 넣으면 요점 5개와 함정 3개로 정리합니다' });
+  api.addTool({ id: 'ai-mental', view: 'ai-mental', group: 'ai', icon: 'aiheart', title: '시험 불안 상담', sub: '걱정을 적으면 마킹쌤이 공감하고 바로 해 볼 대처법을 알려 줍니다' });
 
   // ───────── 5. 서술형·논술 답안 첨삭 ─────────
   const EK = 'ai2.essay';
@@ -54,18 +54,18 @@ export function register(api) {
         </div>
         <div class="airow ai2-act">${aiBtn('emake', '첨삭 받기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">점수는 매기지 않고 기준별로 피드백해요. 학교 채점 기준과 다를 수 있으니 참고용으로 써 주세요.</p>
+        <p class="ai2-fine">점수는 매기지 않고 기준별로 피드백합니다. 학교 채점 기준과 다를 수 있으니 참고용으로 써 주세요.</p>
       </section>
       <section class="card"><div class="ch"><h3>지난 첨삭</h3></div>
         ${hist.length ? `<ul class="ai2-list">${hist.map(h => `<li><button class="ai2-item ${open && h.id === open.id ? 'cur' : ''}" data-open="${esc(h.id)}"><b>${esc(cut(h.question, 36))}</b><span>${when(h.at)}${h.subject ? ` · ${esc(h.subject)}` : ''} · 고칠 점 ${arr(h.result.fix).length}개</span></button><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul>`
-        : '<p class="ai2-empty">아직 첨삭 기록이 없어요. 학교 서술형 문제나 연습 답안으로 시작해 보세요.</p>'}</section>`);
+        : '<p class="ai2-empty">아직 첨삭 기록이 없습니다. 학교 서술형 문제나 연습 답안으로 시작해 보세요.</p>'}</section>`);
     const ea = $('#ea'); countBox(ea, $('#elen'), 2500);
     const draft = () => store.set('ai2.essayDraft', { subject: $('#esub').value, question: $('#eq').value, rubric: $('#erub').value, answer: ea.value });
     ['#esub', '#eq', '#erub', '#ea'].forEach(s => $(s).addEventListener('input', draft));
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-essay', t.dataset.open);
-      if (t.dataset.del) { if (!(await ask('이 첨삭 기록을 지울까요?', '지우기', '취소'))) return; store.set(EK, hist.filter(h => h.id !== t.dataset.del)); return render('ai-essay'); }
+      if (t.dataset.del) { if (!(await ask('이 첨삭 기록을 지우시겠습니까?', '지우기', '취소'))) return; store.set(EK, hist.filter(h => h.id !== t.dataset.del)); return render('ai-essay'); }
       if (t.dataset.load) { const h = hist.find(x => x.id === t.dataset.load); if (!h) return; store.set('ai2.essayDraft', { subject: h.subject || '', question: h.question, rubric: h.rubric || '', answer: h.answer }); go('ai-essay'); setTimeout(() => $('#ea')?.focus(), 50); return; }
       if (t.id === 'emake') {
         const subject = $('#esub').value.trim(), question = $('#eq').value.trim(), rubric = $('#erub').value.trim(), answer = ea.value.trim();
@@ -96,21 +96,21 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>새 요약 만들기</h3><span class="muted" id="slen"></span></div>
         <div class="ai2-form"><label>과목 ${subjSelect('ssub', store.get('ai2.sumSub', ''), '고르지 않음')}</label></div>
-        <textarea id="stext" rows="7" maxlength="3000" aria-label="요약할 내용" placeholder="교과서 내용이나 수업 필기를 붙여 넣어 주세요. 붙여 넣은 내용만으로 정리해요.">${esc(store.get('ai2.sumDraft', ''))}</textarea>
+        <textarea id="stext" rows="7" maxlength="3000" aria-label="요약할 내용" placeholder="교과서 내용이나 수업 필기를 붙여 넣어 주세요. 붙여 넣은 내용만으로 정리합니다.">${esc(store.get('ai2.sumDraft', ''))}</textarea>
         <div class="airow ai2-act">${aiBtn('smake', '요약 노트 만들기')}</div>
         ${limitNote()}
       </section>
       <section class="card"><div class="ch"><h3>내 요약 노트</h3>${notes.length ? `<span class="muted">${notes.length}개</span>` : ''}</div>
         ${notes.length ? `<form class="ai2-find" id="sfind" role="search"><input id="sq" type="search" value="${esc(q)}" placeholder="제목·내용으로 찾기" aria-label="요약 노트 찾기"><button class="btn">찾기</button></form>
-          ${shown.length ? `<ul class="ai2-list">${shown.map(n => `<li><button class="ai2-item ${open && n.id === open.id ? 'cur' : ''}" data-open="${esc(n.id)}"><b>${esc(n.title)}</b><span>${when(n.at)}${n.subject ? ` · ${esc(n.subject)}` : ''} · 요점 ${n.points.length}개</span></button></li>`).join('')}</ul>` : '<p class="ai2-empty">찾는 노트가 없어요. 다른 낱말로 찾아보세요.</p>'}`
-        : '<p class="ai2-empty">아직 요약 노트가 없어요. 오늘 배운 내용을 붙여 넣으면 시험용으로 정리해 드려요.</p>'}</section>`);
+          ${shown.length ? `<ul class="ai2-list">${shown.map(n => `<li><button class="ai2-item ${open && n.id === open.id ? 'cur' : ''}" data-open="${esc(n.id)}"><b>${esc(n.title)}</b><span>${when(n.at)}${n.subject ? ` · ${esc(n.subject)}` : ''} · 요점 ${n.points.length}개</span></button></li>`).join('')}</ul>` : '<p class="ai2-empty">찾는 노트가 없습니다. 다른 낱말로 찾아보세요.</p>'}`
+        : '<p class="ai2-empty">아직 요약 노트가 없습니다. 오늘 배운 내용을 붙여 넣으면 시험용으로 정리해 드립니다.</p>'}</section>`);
     const ta = $('#stext'); countBox(ta, $('#slen'), 3000); ta.addEventListener('input', () => store.set('ai2.sumDraft', ta.value));
     const f = $('#sfind'); if (f) f.onsubmit = e => { e.preventDefault(); store.set('ai2.sumQ', $('#sq').value.trim()); render('ai-summary', open?.id); };
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-summary', t.dataset.open);
-      if (t.dataset.del) { if (!(await ask('이 요약 노트를 지울까요?', '지우기', '취소'))) return; store.set(SK, sNotes().filter(n => n.id !== t.dataset.del)); return go('ai-summary'); }
-      if (t.dataset.copy) { const n = notes.find(x => x.id === t.dataset.copy); try { await navigator.clipboard.writeText(sumText(n)); toast('요약을 복사했어요'); } catch { toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요'); } return; }
+      if (t.dataset.del) { if (!(await ask('이 요약 노트를 지우시겠습니까?', '지우기', '취소'))) return; store.set(SK, sNotes().filter(n => n.id !== t.dataset.del)); return go('ai-summary'); }
+      if (t.dataset.copy) { const n = notes.find(x => x.id === t.dataset.copy); try { await navigator.clipboard.writeText(sumText(n)); toast('요약을 복사했습니다'); } catch { toast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요'); } return; }
       if (t.id === 'smake') {
         const text = ta.value.trim(), subject = $('#ssub').value; store.set('ai2.sumSub', subject);
         if (text.length < 10) { toast('요약할 내용을 10자 넘게 붙여 주세요'); return ta.focus(); }
@@ -124,7 +124,7 @@ export function register(api) {
   }
   // ───────── 4. 시험 불안 상담 ─────────
   const MK = 'ai2.mental';
-  const HELP = `<aside class="ai2-help" aria-label="도움 받을 곳"><b>혼자 견디기 힘들 때</b><p>자살예방상담전화 <a href="tel:109">109</a> · 청소년상담 <a href="tel:1388">1388</a>에 전화하면 상담 선생님과 바로 이야기할 수 있어요. 위급하면 <a href="tel:112">112</a>·<a href="tel:119">119</a>에 연락하고, 곁에 있는 어른에게 꼭 알려 주세요.</p></aside>`;
+  const HELP = `<aside class="ai2-help" aria-label="도움 받을 곳"><b>혼자 견디기 힘들 때</b><p>자살예방상담전화 <a href="tel:109">109</a> · 청소년상담 <a href="tel:1388">1388</a>에 전화하면 상담 선생님과 바로 이야기할 수 있습니다. 위급하면 <a href="tel:112">112</a>·<a href="tel:119">119</a>에 연락하고, 곁에 있는 어른에게 꼭 알려 주세요.</p></aside>`;
   let breathT = null;
   function mentalView() {
     if (breathT) { clearInterval(breathT); breathT = null; }
@@ -132,33 +132,33 @@ export function register(api) {
     const root = frame('시험 불안 상담', 'ai-mental', `
       <section class="card">
         <div class="ch"><h3>마음 털어놓기</h3><span class="muted" id="mlen"></span></div>
-        <p class="muted ai2-mt0">시험 걱정, 공부가 손에 안 잡히는 마음을 편하게 적어 보세요. 이름이나 학교 같은 개인 정보는 적지 않아도 돼요.</p>
-        <textarea id="mtext" rows="5" maxlength="800" aria-label="걱정되는 마음" placeholder="예: 모의고사만 보면 머리가 하얘지고 시간이 부족해요. 이번에도 망칠까 봐 걱정돼요."></textarea>
+        <p class="muted ai2-mt0">시험 걱정, 공부가 손에 안 잡히는 마음을 편하게 적어 보세요. 이름이나 학교 같은 개인 정보는 적지 않아도 됩니다.</p>
+        <textarea id="mtext" rows="5" maxlength="800" aria-label="걱정되는 마음" placeholder="예: 모의고사만 보면 머리가 하얘지고 시간이 부족합니다. 이번에도 망칠까 봐 걱정됩니다."></textarea>
         <label class="ai2-check"><input type="checkbox" id="msave" ${save ? 'checked' : ''}> 이 기기에 상담 기록 남기기</label>
         <div class="airow ai2-act">${aiBtn('mmake', '마킹쌤에게 털어놓기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">마킹쌤은 공부를 돕는 AI예요. 의학적인 진단이나 치료를 대신할 수 없어요. 걱정이 오래가면 학교 상담 선생님과 꼭 이야기해 보세요.</p>
+        <p class="ai2-fine">마킹쌤은 공부를 돕는 AI입니다. 의학적인 진단이나 치료를 대신할 수 없습니다. 걱정이 오래가면 학교 상담 선생님과 꼭 이야기해 보세요.</p>
       </section>
       <div id="mout" aria-live="polite"></div>
       ${HELP}
-      <section class="card ai2-breath"><div class="ch"><h3>지금 1분 숨 고르기</h3><button class="btn" id="mbreath">시작</button></div><p class="ai2-bt" id="mbtext" aria-live="polite">4초 동안 코로 들이쉬고, 6초 동안 입으로 천천히 내쉬어요. 여섯 번 하면 1분이에요.</p></section>
+      <section class="card ai2-breath"><div class="ch"><h3>지금 1분 숨 고르기</h3><button class="btn" id="mbreath">시작</button></div><p class="ai2-bt" id="mbtext" aria-live="polite">4초 동안 코로 들이쉬고, 6초 동안 입으로 천천히 내쉽니다. 여섯 번 하면 1분입니다.</p></section>
       <section class="card"><div class="ch"><h3>지난 상담</h3>${hist.length ? '<button class="link danger" id="mclear">모두 지우기</button>' : ''}</div>
         ${hist.length ? `<ul class="ai2-list">${hist.map(h => `<li class="ai2-col"><details><summary><b>${when(h.at)}</b> <span>${esc(cut(h.text, 40))}</span></summary><p class="ai2-quote">${esc(h.text)}</p><div class="aiout">${rich(h.reply)}</div></details><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul>`
-        : '<p class="ai2-empty">아직 상담 기록이 없어요. 기록은 이 기기에만 남아요.</p>'}</section>`);
+        : '<p class="ai2-empty">아직 상담 기록이 없습니다. 기록은 이 기기에만 남습니다.</p>'}</section>`);
     const ta = $('#mtext'); countBox(ta, $('#mlen'), 800);
     $('#msave').onchange = e => store.set('ai2.mentalSave', e.target.checked);
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.del) { store.set(MK, mh().filter(h => h.id !== t.dataset.del)); return render('ai-mental'); }
-      if (t.id === 'mclear') { if (!(await ask('상담 기록을 모두 지울까요?', '모두 지우기', '취소'))) return; store.set(MK, []); return render('ai-mental'); }
+      if (t.id === 'mclear') { if (!(await ask('상담 기록을 모두 지우시겠습니까?', '모두 지우기', '취소'))) return; store.set(MK, []); return render('ai-mental'); }
       if (t.id === 'mbreath') {
         const p = $('#mbtext');
-        if (breathT) { clearInterval(breathT); breathT = null; t.textContent = '시작'; p.textContent = '좋아요. 필요할 때 언제든 다시 해 보세요.'; return; }
+        if (breathT) { clearInterval(breathT); breathT = null; t.textContent = '시작'; p.textContent = '좋습니다. 필요할 때 언제든 다시 해 보세요.'; return; }
         let s = 0; t.textContent = '멈추기';
         const tick = () => {
           if (!document.body.contains(p)) { clearInterval(breathT); breathT = null; return; }
           const c = s % 10, n = Math.floor(s / 10) + 1;
-          if (n > 6) { clearInterval(breathT); breathT = null; t.textContent = '다시'; p.textContent = '1분 동안 잘 해냈어요. 어깨에 힘을 빼고 다시 시작해 봐요.'; return; }
+          if (n > 6) { clearInterval(breathT); breathT = null; t.textContent = '다시'; p.textContent = '1분 동안 잘 해냈습니다. 어깨에 힘을 빼고 다시 시작해 보세요.'; return; }
           p.textContent = c < 4 ? `${n}/6 · 들이쉬기 ${4 - c}` : `${n}/6 · 내쉬기 ${10 - c}`; s++;
         };
         tick(); breathT = setInterval(tick, 1000); return;

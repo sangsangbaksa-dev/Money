@@ -30,7 +30,7 @@ export function home() {
   </header>
   <section class="dash-start">
     <h2>실전 모의고사</h2>
-    <p>시험 시간과 소리, 답안지까지 직접 정해요.</p>
+    <p>시험 시간과 소리, 답안지까지 직접 정합니다.</p>
     <div><button data-mode="suneung">수능 연습 ${icon('arrow')}</button><button data-mode="naesin">내신 연습 ${icon('arrow')}</button></div>
     <div class="dash-art" aria-hidden="true"><i></i><img src="img/mascot/base-256.webp" alt="" width="170" height="170"></div>
   </section>
@@ -61,7 +61,7 @@ export function home() {
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
       ${tg.length ? tg.map(([s, v]) => { const l = latest[s]; const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
-      : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있어요.</p>`}
+      : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
   </section>
   <div class="dash-title"><h2>학습 도구</h2><button class="link" data-go="tools">전체 ${toolCount() || 24}개 보기</button></div>
@@ -73,9 +73,9 @@ export function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
   </section>
   ${plusBar()}
-  <p class="foot"><a href="intro.html">마킹데이 소개</a> · 마킹데이는 연습용 앱이에요. 실제 시험 기관과 관련이 없어요. ${acct.configured ? '기록은 내 계정에 저장돼요.' : '기록은 이 기기에 저장돼요.'}</p>`;
+  <p class="foot"><a href="intro.html">마킹데이 소개</a> · 마킹데이는 연습용 앱입니다. 실제 시험 기관과 관련이 없습니다. ${acct.configured ? '기록은 내 계정에 저장됩니다.' : '기록은 이 기기에 저장됩니다.'}</p>`;
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
-  const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드릴게요'); home(); } else go('plus'); };
+  const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
   const ng = $('#now-go'); if (ng) ng.onclick = () => runNext(next, subjKey);
   $('#review-today').onclick = () => go('notes', { dueToday: true });
@@ -91,7 +91,7 @@ export function home() {
 
 // 지금 할 것 한 가지를 골라요. 순서: 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
 export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day }) {
-  if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있어요', btn: `복습할 오답 ${dueN}개` };
+  if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = {};
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
   let best = null;
@@ -128,11 +128,11 @@ function bindTasks() {
       '<p class="muted">오늘 끝낼 일 한 가지를 적어 보세요.</p>';
     const c = carryTodos();
     if (c.items.length) list.insertAdjacentHTML('beforeend', `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>`);
-    $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); paint(); toast('가져왔어요'); });
+    $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); paint(); toast('가져왔습니다'); });
     list.onchange = e => {
       const i = +e.target.dataset.i, fresh = todayTodos();
       if (day !== today() || !fresh[i] || fresh[i].t !== items[i].t) {
-        paint(); toast('할 일 목록이 바뀌었어요. 다시 확인해 주세요'); return;
+        paint(); toast('할 일 목록이 바뀌었습니다. 다시 확인해 주세요'); return;
       }
       fresh[i].done = e.target.checked;
       setTodayTodos(fresh);
@@ -157,16 +157,16 @@ function plusBar() {
   const u = store.get('aiUse', { d: '', n: 0 }), usedToday = u.d === today() ? u.n : 0, waiting = !!store.get('plusWait', '');
   if (st === 'trial') {
     const d = trialDays();
-    if (d <= 1) return bar('무료 체험이 곧 끝나요', '끝나도 기록과 오답노트는 그대로 남아요', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
+    if (d <= 1) return bar('무료 체험이 곧 끝납니다', '끝나도 기록과 오답노트는 그대로 남습니다', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
     return bar(`무료 체험 ${d}일 남음`, `오늘 마킹쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
   }
-  if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났어요', '출시 알림을 신청해 두었어요', '플러스 보기', ' end')
-    : bar('체험이 끝났어요', '기록은 그대로예요. 정식 출시 때 알려 드릴까요?', '출시 알림 받기', ' end', true);
+  if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났습니다', '출시 알림을 신청해 두었습니다', '플러스 보기', ' end')
+    : bar('체험이 끝났습니다', '기록은 그대로입니다. 정식 출시 때 알려 드리겠습니다.', '출시 알림 받기', ' end', true);
   const hit = capHits().total;
-  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔어요 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
+  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔습니다 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
   return bar('마킹데이 플러스', sub, canTrial() ? '7일 무료' : '자세히');
 }
 export function exams() {
-  app.innerHTML = head('시험 일정') + `<div class="card"><p class="muted">모의고사·학력평가·내신 날짜를 넣으면 D-day를 세어 드려요. 날짜는 학교·평가원 공지를 확인해 주세요.</p><div id="excal"></div></div>`;
+  app.innerHTML = head('시험 일정') + `<div class="card"><p class="muted">모의고사·학력평가·내신 날짜를 넣으면 D-day를 세어 드립니다. 날짜는 학교·평가원 공지를 확인해 주세요.</p><div id="excal"></div></div>`;
   renderExamCalendar($('#excal'));
 }

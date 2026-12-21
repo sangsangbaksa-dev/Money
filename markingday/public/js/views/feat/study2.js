@@ -45,12 +45,12 @@ export function register(api) {
       </form></section>`;
     else if (dr.stage !== 'check') main = `
     <section class="card"><div class="ch"><h3>${esc(dr.topic)}</h3><span class="muted">${esc(dr.subj)} · ${startTime(dr.t0)}</span></div>
-      <p class="muted">정의, 공식, 예시, 헷갈렸던 점까지 떠오르는 대로 적어요. 교재는 아직 보지 않아요.</p>
+      <p class="muted">정의, 공식, 예시, 헷갈렸던 점까지 떠오르는 대로 적으세요. 교재는 아직 보지 않습니다.</p>
       <textarea id="s2btext" class="s2-paper" rows="12" placeholder="아는 만큼 적어 보세요">${esc(dr.text || '')}</textarea>
-      <div class="row"><button class="btn" id="s2bcancel">그만두기</button><button class="btn pri" id="s2bdone">다 썼어요 · 교재와 맞춰 보기</button></div></section>`;
+      <div class="row"><button class="btn" id="s2bcancel">그만두기</button><button class="btn pri" id="s2bdone">작성 완료 · 교재와 맞춰 보기</button></div></section>`;
     else main = `
     <section class="card"><div class="ch"><h3>${esc(dr.topic)} · 맞춰 보기</h3></div>
-      <p class="muted">이제 교재를 펴고 내가 쓴 것과 비교해요. 빠뜨린 것과 틀린 것을 아래에 적어 두면 다음에 다시 쓸 때 볼 수 있어요.</p>
+      <p class="muted">이제 교재를 펴고 내가 쓴 것과 비교합니다. 빠뜨린 것과 틀린 것을 아래에 적어 두면 다음에 다시 쓸 때 볼 수 있습니다.</p>
       <div class="s2-mine">${esc(dr.text || '(비어 있음)').replace(/\n/g, '<br>')}</div>
       <form class="ln-form" id="s2bsave">
         <label><span>떠올린 정도 <b id="s2bsc">60%</b></span><input type="range" name="score" min="0" max="100" step="10" value="60"></label>
@@ -59,7 +59,7 @@ export function register(api) {
       </form></section>`;
 
     app.innerHTML = head('백지 복습') + `
-    <p class="muted ln-lead">교재를 덮고 한 주제를 빈 종이에 아는 만큼 써 본 뒤, 교재와 맞춰 보며 빠뜨린 걸 채워요. 다시 읽기보다 떠올리기가 더 오래 남아요.</p>
+    <p class="muted ln-lead">교재를 덮고 한 주제를 빈 종이에 아는 만큼 써 본 뒤, 교재와 맞춰 보며 빠뜨린 걸 채웁니다. 다시 읽기보다 떠올리기가 더 오래 남습니다.</p>
     ${log.length ? `<section class="grid4 ln-stats">
       <div class="card"><small>쓴 백지</small><strong>${log.length}<em>장</em></strong></div>
       <div class="card"><small>최근 10장 평균</small><strong>${avg}<em>%</em></strong></div>
@@ -77,7 +77,7 @@ export function register(api) {
     const ta = $('#s2btext');
     if (ta) {
       ta.oninput = () => { const d = draftOf(); if (d) { d.text = ta.value.slice(0, 4000); store.set('blankDraft', d); } };
-      $('#s2bcancel').onclick = () => ask('이 백지를 그만둘까요? 적은 내용은 지워져요.').then(ok => { if (ok) { store.set('blankDraft', null); blankView(); } });
+      $('#s2bcancel').onclick = () => ask('이 백지를 그만두시겠습니까? 적은 내용은 지워집니다.').then(ok => { if (ok) { store.set('blankDraft', null); blankView(); } });
       $('#s2bdone').onclick = () => { const d = draftOf(); if (!d) return; d.text = ta.value.slice(0, 4000); if (!d.text.trim()) return toast('한 줄이라도 적어 보세요'); d.stage = 'check'; store.set('blankDraft', d); blankView(); };
     }
     const sv = $('#s2bsave');
@@ -87,7 +87,7 @@ export function register(api) {
         e.preventDefault(); const d = draftOf(); if (!d) return;
         const rec = { id: newId(), d: today(), subj: SUBS.includes(d.subj) ? d.subj : '기타', topic: d.topic, text: d.text, score: clamp(sv.elements.score.value, 0, 100), miss: sv.elements.miss.value.slice(0, 1000) };
         store.set('blank', [...blankLog(), rec].slice(-200)); store.set('blankDraft', null);
-        toast(rec.score < 70 ? '저장했어요 · 다시 써 볼 주제에 넣어 둘게요' : '저장했어요'); blankView();
+        toast(rec.score < 70 ? '저장했습니다. 다시 써 볼 주제에 넣어 둡니다.' : '저장했습니다.'); blankView();
       };
     }
     $$('[data-again]').forEach(b => b.onclick = () => {
@@ -95,7 +95,7 @@ export function register(api) {
       const x = blankLog().find(y => y.id === b.dataset.again); if (!x) return;
       store.set('blankDraft', { subj: x.subj, topic: x.topic, t0: Date.now(), text: '', stage: 'write' }); blankView(); scrollTo(0, 0);
     });
-    $$('[data-bdel]').forEach(b => b.onclick = () => ask('이 백지 기록을 지울까요?').then(ok => { if (ok) { store.set('blank', blankLog().filter(y => y.id !== b.dataset.bdel)); blankView(); } }));
+    $$('[data-bdel]').forEach(b => b.onclick = () => ask('이 백지 기록을 삭제하시겠습니까?').then(ok => { if (ok) { store.set('blank', blankLog().filter(y => y.id !== b.dataset.bdel)); blankView(); } }));
   }
 
   // ───────── 문제집 풀이 기록 ─────────
@@ -115,7 +115,7 @@ export function register(api) {
     const wl = d.sets.flatMap(s => s.logs.filter(l => l.d >= wk));
     const todayN = sum(d.sets.flatMap(s => s.logs.filter(l => l.d === today())), 'n');
     app.innerHTML = head('문제집 풀이 기록') + `
-    <p class="muted ln-lead">문제집을 풀 때마다 푼 문항과 맞은 문항만 적어 두면, 문제집별 진도와 정답률 흐름을 보여 드려요.</p>
+    <p class="muted ln-lead">문제집을 풀 때마다 푼 문항과 맞은 문항만 적어 두면, 문제집별 진도와 정답률 흐름을 보여 드립니다.</p>
     ${d.sets.length ? `<section class="grid4 ln-stats">
       <div class="card"><small>오늘 푼 문항</small><strong>${todayN}<em>문항</em></strong></div>
       <div class="card"><small>7일 동안</small><strong>${sum(wl, 'n')}<em>문항</em></strong></div>
@@ -128,10 +128,10 @@ export function register(api) {
         <div class="s2-sh"><span class="ln-sub">${esc(s.subj)}</span><b>${esc(s.name)}</b><em>${s.total ? `${Math.min(solved, s.total)}/${s.total}문항` : `${solved}문항`}${r != null ? ` · 정답률 ${r}%` : ''}</em>
           ${s.total ? `<span class="ln-prog"><i style="width:${Math.min(100, Math.round(solved / s.total * 100))}%"></i></span>` : ''}</div>
         ${last.length ? `<div class="s2-bars" aria-label="최근 풀이 정답률">${last.map(l => { const p = l.n ? Math.round(l.ok / l.n * 100) : 0; return `<span title="${md(l.d)} · ${l.ok}/${l.n}"><i style="height:${Math.max(4, p)}%"></i><small>${p}</small></span>`; }).join('')}</div>` : ''}
-        ${r3 != null && r3 < 60 && s.logs.length >= 3 ? `<p class="s2-warn">최근 세 번 정답률이 ${r3}%예요. 진도를 잠깐 멈추고 틀린 문항을 다시 풀어 보는 게 좋아요.</p>` : ''}
+        ${r3 != null && r3 < 60 && s.logs.length >= 3 ? `<p class="s2-warn">최근 세 번 정답률이 ${r3}%입니다. 진도를 잠깐 멈추고 틀린 문항을 다시 풀어 보는 게 좋습니다.</p>` : ''}
         <form class="s2-log" data-log="${esc(s.id)}"><input name="n" type="number" min="1" max="999" inputmode="numeric" placeholder="푼 문항" aria-label="푼 문항" required><input name="ok" type="number" min="0" max="999" inputmode="numeric" placeholder="맞은 문항" aria-label="맞은 문항" required><button class="btn pri">기록</button></form>
         <div class="row ln-bact">${s.logs.length ? `<button class="btn" data-undo="${esc(s.id)}">마지막 기록 지우기</button>` : ''}<button class="btn" data-sdel="${esc(s.id)}">문제집 지우기</button></div>
-      </li>`; }).join('')}</ul></section>` : `<section class="card"><div class="ch"><h3>문제집</h3></div><p class="muted">아직 문제집이 없어요. 아래에서 지금 푸는 문제집을 하나 더해 보세요.</p></section>`}
+      </li>`; }).join('')}</ul></section>` : `<section class="card"><div class="ch"><h3>문제집</h3></div><p class="muted">아직 문제집이 없습니다. 아래에서 지금 푸는 문제집을 하나 더해 보세요.</p></section>`}
     <section class="card"><div class="ch"><h3>문제집 더하기</h3></div>
       <form class="ln-form" id="s2sadd">
         <div class="row"><label><span>과목</span><select name="subj">${subOpts('수학')}</select></label>
@@ -139,15 +139,15 @@ export function register(api) {
         <div class="row"><label><span>전체 문항 수 <em class="muted">모르면 비워 두기</em></span><input name="total" type="number" min="0" max="9999" inputmode="numeric" placeholder="예: 320"></label><button class="btn pri">더하기</button></div>
       </form></section>`;
 
-    $('#s2sadd').onsubmit = e => { e.preventDefault(); const el = e.target.elements; const name = el.name.value.trim(); if (!name) return; const dd = loadSets(); dd.sets.push({ id: newId(), subj: el.subj.value, name: name.slice(0, 40), total: clamp(el.total.value, 0, 9999), logs: [] }); saveSets(dd); toast('문제집을 더했어요'); setsView(); };
+    $('#s2sadd').onsubmit = e => { e.preventDefault(); const el = e.target.elements; const name = el.name.value.trim(); if (!name) return; const dd = loadSets(); dd.sets.push({ id: newId(), subj: el.subj.value, name: name.slice(0, 40), total: clamp(el.total.value, 0, 9999), logs: [] }); saveSets(dd); toast('문제집을 더했습니다.'); setsView(); };
     $$('[data-log]').forEach(f => f.onsubmit = e => {
       e.preventDefault(); const n = clamp(f.elements.n.value, 0, 999), ok = clamp(f.elements.ok.value, 0, 999);
-      if (!n) return toast('푼 문항 수를 적어 주세요'); if (ok > n) return toast('맞은 문항이 푼 문항보다 많아요');
+      if (!n) return toast('푼 문항 수를 적어 주세요'); if (ok > n) return toast('맞은 문항이 푼 문항보다 많습니다.');
       const dd = loadSets(), s = dd.sets.find(x => x.id === f.dataset.log); if (!s) return;
-      s.logs.push({ d: today(), n, ok }); s.logs = s.logs.slice(-300); saveSets(dd); toast(`${n}문항 중 ${ok}문항 맞았어요 · ${Math.round(ok / n * 100)}%`); setsView();
+      s.logs.push({ d: today(), n, ok }); s.logs = s.logs.slice(-300); saveSets(dd); toast(`${n}문항 중 ${ok}문항 정답 · ${Math.round(ok / n * 100)}%`); setsView();
     });
-    $$('[data-undo]').forEach(b => b.onclick = () => { const dd = loadSets(), s = dd.sets.find(x => x.id === b.dataset.undo); if (!s || !s.logs.length) return; s.logs.pop(); saveSets(dd); toast('마지막 기록을 지웠어요'); setsView(); });
-    $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 지울까요?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));
+    $$('[data-undo]').forEach(b => b.onclick = () => { const dd = loadSets(), s = dd.sets.find(x => x.id === b.dataset.undo); if (!s || !s.logs.length) return; s.logs.pop(); saveSets(dd); toast('마지막 기록을 지웠습니다.'); setsView(); });
+    $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 삭제하시겠습니까?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));
   }
 
   // ───────── 하루 돌아보기 ─────────
@@ -163,7 +163,7 @@ export function register(api) {
     const month = Object.keys(r).filter(k => k.slice(0, 7) === t.slice(0, 7)).length;
     const past = Object.keys(r).filter(k => isDay(k) && k < t).sort().reverse().slice(0, 14);
     app.innerHTML = head('하루 돌아보기') + `
-    <p class="muted ln-lead">자기 전에 세 줄만 적어요. 오늘 새로 안 것, 아직 헷갈리는 것, 내일 할 것. 내일 할 것은 다음 날 오늘 할 일로 바로 옮길 수 있어요.</p>
+    <p class="muted ln-lead">자기 전에 세 줄만 적어 보세요. 오늘 새로 안 것, 아직 헷갈리는 것, 내일 할 것. 내일 할 것은 다음 날 오늘 할 일로 바로 옮길 수 있습니다.</p>
     <section class="grid4 ln-stats">
       <div class="card"><small>연속 돌아본 날</small><strong>${refStreak(r)}<em>일</em></strong></div>
       <div class="card"><small>이번 달</small><strong>${month}<em>일</em></strong></div>
@@ -187,7 +187,7 @@ export function register(api) {
       e.preventDefault(); const el = e.target.elements;
       const v = { learn: el.learn.value.trim().slice(0, 600), stuck: el.stuck.value.trim().slice(0, 600), next: el.next.value.trim().slice(0, 600) };
       if (!v.learn && !v.stuck && !v.next) return toast('한 칸이라도 적어 주세요');
-      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); toast('오늘 돌아보기를 저장했어요'); reflectView();
+      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); toast('오늘 돌아보기를 저장했습니다.'); reflectView();
     };
     const cb = $('#s2carry');
     if (cb) cb.onclick = () => {
@@ -195,7 +195,7 @@ export function register(api) {
       const add = carry.filter(x => !have.has(x.slice(0, 60))).map(x => ({ t: x.slice(0, 60), done: false }));
       setTodayTodos([...todayTodos(), ...add]);
       const rr = loadRef(); if (isObj(rr[yk])) { rr[yk].moved = true; saveRef(rr); }
-      toast(add.length ? `오늘 할 일에 ${add.length}개 넣었어요` : '이미 오늘 할 일에 있어요'); reflectView();
+      toast(add.length ? `오늘 할 일에 ${add.length}개 넣었습니다.` : '이미 오늘 할 일에 있습니다.'); reflectView();
     };
   }
 

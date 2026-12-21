@@ -22,7 +22,7 @@ export function endFocus(done) {
   else { const mid = new Date(t1); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - f.start) / 1000)); addStudy(f.sub || '기타', before, false, d0); addStudy(f.sub || '기타', sec - before, false, d1); }
   if (done) bell('end');
   if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
-  toast(sec < 30 ? '30초보다 짧아서 기록하지 않았어요' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했어요` : `순공 ${hm(sec)} 기록했어요`);
+  toast(sec < 30 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
   return sec;
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
@@ -44,14 +44,14 @@ export function noise() {
     <div class="chips center" id="fsub">${STUDY_SUBS.map(x => `<button class="chipb ${(f ? f.sub : fc.sub) === x ? 'on' : ''}" data-fs="${x}" ${f ? 'disabled' : ''}>${x}</button>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="framp" ${(f ? f.ramp : fc.ramp) ? 'checked' : ''} ${f ? 'disabled' : ''}> 점점 잦아지게 · 소음 빈도 1단계에서 시작해 끝날 때 5단계까지</label>
     <button class="btn pri big" id="ftog">${f ? '그만하고 기록' : '집중 시작'}</button>
-    <p class="muted center">끝나면 종료령이 울리고 순공 시간에 더해져요.</p>
+    <p class="muted center">끝나면 종료령이 울리고 순공 시간에 더해집니다.</p>
   </div>
   <div class="card">
     <div class="chips">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button class="chipb" data-p="${k}">${p.name}</button>`).join('')}</div>
     ${Object.entries(NOISE_LABELS).map(([k, l]) => `<div class="slider"><span>${l}</span><input type="range" min="0" max="1" step=".05" data-n="${k}" value="${Number.isFinite(+lv[k]) ? +lv[k] : 0}" aria-label="${l}"><button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">▶</button></div>`).join('')}
     <div class="slider"><span>소음 빈도 <b id="mvb">${lv.step || 3}단계</b></span><input type="range" min="1" max="5" step="1" id="mv" value="${lv.step || 3}" aria-label="소음 빈도 1~5단계, 높을수록 자주"><span></span></div>
     <button class="btn big" id="tog">${on ? '소리 끄기' : '소리 켜기'}</button>
-    <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음이에요. 이어폰으로 들으면 방향과 거리가 더 잘 느껴져요.</p>
+    <p class="muted center">모든 소리는 앱이 즉석에서 만들어 내는 합성음입니다. 이어폰으로 들으면 방향과 거리가 더 잘 느껴집니다.</p>
   </div>`;
   const tog = $('#tog');
   const setOn = v => { on = v; on ? nzStart(lv) : stopNoise(); const r = on && focusRun(); if (r?.ramp) nzFreq(rampStep(r)); tog.textContent = on ? '소리 끄기' : '소리 켜기'; };
@@ -65,7 +65,7 @@ export function noise() {
   $('#framp').onchange = e => { fc.ramp = e.target.checked; store.set('focusCfg', fc); };
   $('#ftog').onclick = () => {
     if (focusRun()) { endFocus(false); return noise(); }
-    if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 돌고 있어요 · 먼저 저장해 주세요');
+    if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.');
     store.set('focus', { start: Date.now(), end: Date.now() + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
     bell('start'); noise();
   };

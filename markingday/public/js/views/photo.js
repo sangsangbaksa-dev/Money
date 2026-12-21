@@ -9,14 +9,14 @@ import { sameAns } from '../exam/score.js';
 // 사진은 풀이를 만들 때 서버로 한 번 보내고 끝이에요. 오답노트에는 마킹쌤이 쓴 글만 남겨요.
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
-    <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 돼요</span></div>
-    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 알려 드려요. 사진은 풀이를 만들 때만 보내고 저장하지 않아요.</p>
+    <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
+    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 알려 드립니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
     <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">${icon('spark')}풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
     <div class="aiout simout" id="phsim" hidden></div>
-    <div class="airow" id="phsave" hidden><span class="muted" id="phnokey" hidden>풀이에서 정답을 못 찾았어요. 정답을 넣으면 다시 풀기가 켜져요.</span>
+    <div class="airow" id="phsave" hidden><span class="muted" id="phnokey" hidden>풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.</span>
       <input id="phkey" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 직접 넣기" style="width:140px" hidden><button class="btn pri" id="phkeep">${icon('notes')}오답노트에 저장</button></div>
   </section>`;
 }
@@ -36,7 +36,7 @@ export function bindPhoto() {
     const f = $('#phimg').files[0];
     if (!f) return toast(`${PHOTO_SUBJECT} 문제 사진을 먼저 골라 주세요`);
     const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
-    let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast('사진을 읽지 못했어요'); }
+    let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast('사진을 읽지 못했습니다'); }
     const mine = ($('#phmine')?.value || '').trim();
     const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
     delete btn.dataset.busy;
@@ -54,8 +54,8 @@ export function bindPhoto() {
     const typed = last.k ? '' : $('#phkey').value.trim(), k = last.k || normPhotoAns(typed);
     if (typed && !k) return toast('정답은 ①~⑤나 숫자로 넣어 주세요');
     addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim });
-    last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했어요';
-    toast('오답노트의 "사진 풀이"에 넣었어요');
+    last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
+    toast('오답노트의 "사진 풀이"에 넣었습니다');
   };
 }
 
@@ -66,7 +66,7 @@ export function photoNoteCard(w) {
     <div class="nh"><span class="qn">${icon('camera')}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.subject)} 사진 문제</b><small>${esc(w.title || '마킹쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' && w.k ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res"></p>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
-      : w.status === 'open' ? `<div class="retry"><span class="muted">정답을 넣으면 다시 풀기가 켜져요</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div><p class="res"></p>` : ''}
+      : w.status === 'open' ? `<div class="retry"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div><p class="res"></p>` : ''}
     <details class="sol"><summary>마킹쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
     ${w.sim ? `<div class="aiout simout"><b>비슷한 문제</b><br>${richQ(w.sim)}</div>` : ''}
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="어디서 막혔는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
@@ -89,7 +89,7 @@ export function bindPhotoNotes(rerender) {
         const ok = sameAns(v, it.k), gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
         setPhotoNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 마킹쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}예요. ${gap}일 뒤에 다시 보여 드릴게요.`;
+        res.innerHTML = ok ? '맞았습니다. 해결로 옮겼습니다.' : `아직입니다. 마킹쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${gap}일 뒤에 다시 보여 드리겠습니다.`;
         if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && rerender(), 1200); }
       }
       if (b.dataset.key !== undefined) {
@@ -98,7 +98,7 @@ export function bindPhotoNotes(rerender) {
         setPhotoNote(id, { k, mc: isChoiceAns(raw) }); rerender(); return;
       }
       if (b.dataset.toggle) { setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open' }); rerender(); }
-      if (b.dataset.del && await ask('이 사진 풀이를 오답노트에서 지울까요?', '지우기')) { delPhotoNote(id); rerender(); }
+      if (b.dataset.del && await ask('이 사진 풀이를 오답노트에서 지우시겠습니까?', '지우기')) { delPhotoNote(id); rerender(); }
     };
   });
 }

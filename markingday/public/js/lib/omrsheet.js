@@ -24,7 +24,7 @@ export function homography(src, dst) {
   for (let c = 0; c < 8; c++) {
     let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
     [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
-    if (Math.abs(A[c][c]) < 1e-12) throw new Error('모서리 위치가 이상해요');
+    if (Math.abs(A[c][c]) < 1e-12) throw new Error('모서리 위치를 인식할 수 없습니다');
     for (let r = 0; r < 8; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let j = c; j < 8; j++) A[r][j] -= f * A[c][j]; b[r] -= f * b[c]; }
   }
   const h = b.map((v, i) => v / A[i][i]);
@@ -75,7 +75,7 @@ function blobs(D, th, w, h) {
   }
   return out;
 }
-const NOMARK = '답안지 네 모서리의 검은 네모를 찾지 못했어요. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
+const NOMARK = '답안지 네 모서리의 검은 네모를 찾을 수 없습니다. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
 // 후보 4개를 골라 답안지 모양으로 맞춰 보고, 네모 안은 까맣고 바로 바깥은 하얀지로 점수를 매겨요
 function bestCorners(c, D, w, h) {
   c = c.sort((a, b) => b.area - a.area).slice(0, 14);

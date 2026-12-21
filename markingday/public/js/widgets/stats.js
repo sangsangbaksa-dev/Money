@@ -50,7 +50,7 @@ export const gradeOf = rec => (rec && fin(rec.grade) && +rec.grade >= 1 && +rec.
 export function renderCutEditor(container, rec, onSave) {
   const max = fin(rec.max) && +rec.max > 0 ? +rec.max : 100, saved = normCuts(getCuts(rec.id));
   container.innerHTML = `<form class="cutf" novalidate>
-    <p class="muted">이 시험의 등급컷(원점수)을 아는 만큼 넣으면 등급을 계산해 드려요.</p>
+    <p class="muted">이 시험의 등급컷(원점수)을 아는 만큼 넣으면 등급을 계산해 드립니다.</p>
     <div class="cutgrid">${saved.map((v, i) => `<label><span>${i + 1}등급</span><input name="c${i + 1}" type="number" min="0" max="${esc(max)}" step="0.1" inputmode="decimal" value="${v ?? ''}" placeholder="-" aria-label="${i + 1}등급 컷"></label>`).join('')}</div>
     <p class="cutres" aria-live="polite"></p>
     <div class="cutact"><button type="submit" class="btn pri">등급 저장</button>${saved.some(v => v !== null) ? '<button type="button" class="btn" data-clear="1">컷 지우기</button>' : ''}</div>
@@ -60,7 +60,7 @@ export function renderCutEditor(container, rec, onSave) {
   const show = () => {
     const c = read(), bad = !cutsValid(c) || c.some(v => v !== null && v > max), g = gradeFromCuts(rec.score, c);
     out.className = 'cutres' + (bad ? ' bad' : '');
-    out.textContent = bad ? `위 등급 컷이 더 높아야 해요 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해져요';
+    out.textContent = bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
     form.querySelector('[type=submit]').disabled = bad;
     return { c, g, bad };
   };
@@ -71,7 +71,7 @@ export function renderCutEditor(container, rec, onSave) {
     const all = store.get('cuts', {}), next = isObj(all) ? all : {};
     if (c.some(v => v !== null)) next[rec.id] = c; else delete next[rec.id];
     store.set('cuts', next);
-    out.textContent = g ? `저장했어요 · ${g}등급` : '저장했어요';
+    out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
     onSave?.(g, c);
     return g;
   };
@@ -105,7 +105,7 @@ function trendCell(hist) {
 }
 export function renderReportCard(container, records, { type = 'suneung', date } = {}) {
   const G = dayGroups(Array.isArray(records) ? records : [], type), days = Object.keys(G).sort();
-  if (!days.length) { container.innerHTML = `<div class="card rcard empty"><p>수능 모의고사를 치르고 채점하면 날짜별 성적표를 만들어 드려요.</p></div>`; return; }
+  if (!days.length) { container.innerHTML = `<div class="card rcard empty"><p>수능 모의고사를 치르고 채점하면 날짜별 성적표를 만들어 드립니다.</p></div>`; return; }
   const pick = days.includes(date) ? date : days.includes(container.dataset.rcDate) ? container.dataset.rcDate : days[days.length - 1];
   container.dataset.rcDate = pick;
   const subs = Object.keys(G[pick]).sort((a, b) => subOrder(a) - subOrder(b) || a.localeCompare(b));
@@ -126,7 +126,7 @@ export function renderReportCard(container, records, { type = 'suneung', date } 
       <tfoot>${kst.length ? `<tr><th scope="row">국수탐 합</th><td><b>${r1(k.cur)}</b><small>/${r1(k.max)}</small></td><td></td>${dcell(k.d)}<td></td></tr>` : ''}
         <tr><th scope="row">전체 합</th><td><b>${r1(tot.cur)}</b><small>/${r1(tot.max)}</small></td><td>${avgG ? `<small>평균 ${avgG}</small>` : ''}</td>${dcell(tot.d)}<td></td></tr></tfoot>
     </table></div>
-    <p class="muted rcnote">지난번 칸은 과목마다 바로 전 모의고사와 비교해요 · 추이는 최근 5회 백분율${tot.n ? ` · 합계는 비교할 수 있는 ${tot.n}과목만 더했어요` : ''}.</p>
+    <p class="muted rcnote">지난번 칸은 과목마다 바로 전 모의고사와 비교합니다 · 추이는 최근 5회 백분율${tot.n ? ` · 합계는 비교할 수 있는 ${tot.n}과목만 더했습니다` : ''}.</p>
   </div>`;
   const sel = container.querySelector('select');
   if (sel) sel.onchange = () => renderReportCard(container, records, { type, date: sel.value });
@@ -154,14 +154,14 @@ export function renderNextExam(container) {
   if (!x) { container.innerHTML = ''; return; }
   const w = weakest(), soon = x.dday <= 7;
   const tip = w ? `약한 과목 <b>${esc(w.s)}</b>(최근 평균 ${w.p}%)부터 오답노트로 복습해 보세요` : soon ? '시험 시간에 맞춰 실전 연습을 한 번 더 해 보세요' : '';
-  container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${x.dday > 0 ? `${x.dday}일 남았어요 · ` : '오늘이에요 · '}${tip}</small>` : ''}`;
+  container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${x.dday > 0 ? `${x.dday}일 남았습니다 · ` : '오늘입니다 · '}${tip}</small>` : ''}`;
 }
 export function renderExamCalendar(container) {
   const t = ymd(), all = examList(), up = all.filter(e => e.date >= t), past = all.filter(e => e.date < t).reverse();
   const item = e => { const d = dayDiff(e.date); return `<li class="exi ${d < 0 ? 'past' : ''}" data-id="${esc(e.id ?? '')}" data-k="${esc(e.date + '|' + e.name)}">
       <span class="exdd ${d >= 0 && d <= 7 ? 'soon' : ''}">${ddLabel(d)}</span>
       <div class="exbody"><b>${esc(e.name)}</b><small>${esc(e.date)}${e.memo ? ` · ${esc(e.memo)}` : ''}</small></div>
-      <span class="exdel"><button type="button" class="link danger" data-ask="1">지우기</button><span class="exconf" hidden><span>지울까요?</span><button type="button" class="link danger" data-del="1">지우기</button><button type="button" class="link" data-no="1">취소</button></span></span></li>`; };
+      <span class="exdel"><button type="button" class="link danger" data-ask="1">지우기</button><span class="exconf" hidden><span>지우시겠습니까?</span><button type="button" class="link danger" data-del="1">지우기</button><button type="button" class="link" data-no="1">취소</button></span></span></li>`; };
   container.innerHTML = `<div class="excal">
     <form class="exadd" novalidate>
       <div class="chips exchips">${EXAM_PRESETS.map(p => `<button type="button" class="chipb" data-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div>
@@ -170,7 +170,7 @@ export function renderExamCalendar(container) {
       <p class="exmsg" aria-live="polite"></p>
       <button type="submit" class="btn pri">시험 추가</button>
     </form>
-    ${up.length ? `<ul class="exlist">${up.map(item).join('')}</ul>` : '<p class="muted">다가오는 시험을 추가하면 D-day를 세어 드려요.</p>'}
+    ${up.length ? `<ul class="exlist">${up.map(item).join('')}</ul>` : '<p class="muted">다가오는 시험을 추가하면 D-day를 세어 드립니다.</p>'}
     ${past.length ? `<details class="expast"><summary class="muted">지난 시험 ${past.length}개</summary><ul class="exlist">${past.map(item).join('')}</ul></details>` : ''}
   </div>`;
   const form = container.querySelector('form'), msg = container.querySelector('.exmsg');

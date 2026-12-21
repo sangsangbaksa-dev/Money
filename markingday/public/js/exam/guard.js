@@ -24,7 +24,7 @@ export const examSess = () => { const s = S.run && S.tick && document.body.datas
 export function awayBack(s, quiet) {
   if (!s?.awayAt) return;
   const sec = Math.max(1, Math.round((Date.now() - s.awayAt) / 1000)); s.awayAt = null; s.away.n++; s.away.sec += sec;
-  if (!quiet) toast(`시험 중에 화면을 ${fmt(sec)} 벗어났어요 · 실제 시험장에선 휴대폰을 볼 수 없어요`);
+  if (!quiet) toast(`시험 중에 화면을 ${fmt(sec)} 벗어났습니다 · 실제 시험장에서는 휴대폰을 볼 수 없습니다`);
 }
 document.addEventListener('visibilitychange', () => {
   const s = examSess();
@@ -40,17 +40,17 @@ export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
   const d = document.createElement('div'); d.className = 'dlg';
-  d.innerHTML = `<div class="dlgbox keysheet" role="dialog" aria-modal="true" aria-labelledby="keysh"><h3 id="keysh">시험 중 단축키</h3><dl class="keys">${EXAM_KEYS.map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><small class="muted">입력 칸에 글을 쓰는 중에는 단축키가 동작하지 않아요</small><div class="dlgact"><button class="btn pri" data-a="1">닫기</button></div></div>`;
+  d.innerHTML = `<div class="dlgbox keysheet" role="dialog" aria-modal="true" aria-labelledby="keysh"><h3 id="keysh">시험 중 단축키</h3><dl class="keys">${EXAM_KEYS.map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><small class="muted">입력 칸에 글을 쓰는 중에는 단축키가 동작하지 않습니다</small><div class="dlgact"><button class="btn pri" data-a="1">닫기</button></div></div>`;
   d.onclick = e => { if (e.target.closest('[data-a]') || e.target === d) d.remove(); };
   d.onkeydown = e => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); d.remove(); } };
   document.body.append(d); $('[data-a="1"]', d).focus();
 }
 export const EVENTS = [
-  { msg: '감독관이 본인 확인을 하고 있어요. 그대로 계속 푸세요', snd: ['steps'] },
-  { msg: '옆자리에서 기침이 이어져요', snd: ['cough'] },
-  { msg: '뒷자리에서 의자 끄는 소리가 나요', snd: ['chair'] },
-  { msg: '앞자리에서 시험지를 크게 넘겨요', snd: ['paper'] },
-  { msg: '감독관이 교실 앞을 가로질러 걸어가요', snd: ['steps'] },
+  { msg: '감독관이 본인 확인을 하고 있습니다. 그대로 계속 푸세요', snd: ['steps'] },
+  { msg: '옆자리에서 기침 소리가 이어집니다', snd: ['cough'] },
+  { msg: '뒷자리에서 의자 끄는 소리가 납니다', snd: ['chair'] },
+  { msg: '앞자리에서 시험지를 크게 넘기는 소리가 납니다', snd: ['paper'] },
+  { msg: '감독관이 교실 앞을 가로질러 지나갑니다', snd: ['steps'] },
 ];
 let eventT = 0;
 export function suddenEvent(sess, loud) {

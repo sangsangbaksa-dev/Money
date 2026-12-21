@@ -29,7 +29,7 @@ export function fcGrade(c, g) { // 0 다시 · 1 어려움 · 2 보통 · 3 쉬�
 export function fcAdd(list, deck = '') {
   const d = fcData(), room = FC_MAX - d.cards.length;
   const add = list.map(x => ({ front: String(x.front || '').trim().slice(0, 200), back: String(x.back || '').trim().slice(0, 400) })).filter(x => x.front && x.back);
-  if (add.length > room) toast(`카드는 ${FC_MAX}장까지 저장해요. ${Math.max(0, room)}장만 넣었어요`);
+  if (add.length > room) toast(`카드는 ${FC_MAX}장까지 저장할 수 있습니다. ${Math.max(0, room)}장만 추가했습니다.`);
   const ok = add.slice(0, Math.max(0, room));
   d.cards.push(...ok.map(x => ({ id: fcId(), deck, ...x, due: today(), ivl: 0, ease: 2.5, reps: 0, lapses: 0 })));
   fcSave(d); return ok.length;
@@ -47,15 +47,15 @@ export function cards() {
     if (!fc.q || fc.day !== today()) { fc.q = due.map(c => c.id); fc.day = today(); fc.i = 0; fc.show = false; }
     while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i])) fc.q.splice(fc.i, 1);
     const cur = d.cards.find(c => c.id === fc.q[fc.i]);
-    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없어요.' : '암기 카드가 아직 없어요. 외울 것을 카드로 만들면 잊어버릴 때쯤 다시 보여 드려요.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '마킹쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
+    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다. 외울 내용을 카드로 만들면 잊을 때쯤 다시 안내합니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '마킹쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
     else if (!cur) {
       const next = inDeck.map(c => c.due).filter(x => x > today()).sort()[0];
-      body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 끝! ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드가 없어요</h3>'}<p class="muted">${next ? `다음 복습은 ${esc(next.slice(5).replace('-', '/'))} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}</div>`;
+      body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 완료 ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드 없음</h3>'}<p class="muted">${next ? `다음 복습은 ${esc(next.slice(5).replace('-', '/'))} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}</div>`;
     } else body = `<div class="card fccard">
       <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
       <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">눌러서 답 보기 · Space</span>'}</button>
-      ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center">키보드 1~4로도 고를 수 있어요</p>` : ''}
+      ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center">키보드 1~4로도 선택할 수 있습니다.</p>` : ''}
     </div>`;
   } else if (fc.tab === 'manage') {
     const f = fc.find.trim().toLowerCase(), list = inDeck.filter(c => !f || (c.front + ' ' + c.back).toLowerCase().includes(f)).reverse();
@@ -65,7 +65,7 @@ export function cards() {
         <label>뒷면 <textarea name="back" rows="2" maxlength="400" placeholder="예: 광합성 · Plants use photosynthesis."></textarea></label>
         <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn pri">추가</button></div>
       </form>
-      <form class="card form" id="fcbulk"><h3>한 번에 붙여 넣기</h3><p class="muted">한 줄에 한 장씩, "앞 | 뒤" 또는 탭으로 나눠 주세요. 엑셀에서 두 칸을 복사해도 돼요.</p>
+      <form class="card form" id="fcbulk"><h3>한 번에 붙여 넣기</h3><p class="muted">한 줄에 한 장씩, "앞 | 뒤" 또는 탭으로 구분해 주세요. 엑셀에서 두 칸을 복사해도 됩니다.</p>
         <textarea name="t" rows="5" maxlength="30000" placeholder="abandon | 버리다&#10;mitochondria | 세포의 에너지 공장"></textarea>
         <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn">모두 추가</button></div>
       </form>
@@ -75,13 +75,13 @@ export function cards() {
       <ul class="fclist">${list.slice(0, 200).map(c => fc.edit === c.id
         ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><textarea name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
         : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · 다음 ${c.due <= today() ? '오늘' : esc(c.due.slice(5))}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`).join('')}</ul>
-      ${list.length > 200 ? `<p class="muted">최근 200장만 보여요. 찾기로 좁혀 보세요.</p>` : !inDeck.length ? '<p class="muted">아직 카드가 없어요.</p>' : ''}
+      ${list.length > 200 ? `<p class="muted">최근 200장만 표시합니다. 찾기로 범위를 좁혀 보세요.</p>` : !inDeck.length ? '<p class="muted">아직 카드가 없습니다.</p>' : ''}
     </section>`;
   } else {
     const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
     body = `<section class="card">
       <div class="ch"><h3>마킹쌤 카드 만들기</h3><span class="muted">오늘 마킹쌤 ${aiLeft()}번 남음</span></div>
-      <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿔 드려요. 한 번에 15장까지, 같은 글은 저장해 둔 결과를 다시 써요.</p>
+      <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿔 드립니다. 한 번에 15장까지 만들 수 있으며, 같은 글은 저장해 둔 결과를 다시 사용합니다.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
       <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(draft)}</textarea>
       <div class="airow"><span class="muted" id="fclen">${draft.length}/1500</span>${aiBtn('fcai', '카드 만들기')}</div>
@@ -104,7 +104,7 @@ export function cards() {
     $('[data-x]', dl).onclick = () => dl.remove();
     $('form', dl).onsubmit = e => {
       e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return toast('덱 이름을 적어 주세요');
-      const x = fcData(); if (x.decks.length >= 50) return toast('덱은 50개까지 만들 수 있어요');
+      const x = fcData(); if (x.decks.length >= 50) return toast('덱은 50개까지 만들 수 있습니다.');
       const id = fcId(); x.decks.push({ id, name: n.slice(0, 20) }); fcSave(x); dl.remove(); fc.deck = id; reset();
     };
   };
@@ -116,13 +116,13 @@ export function cards() {
       const g = +b.dataset.g; x.cards[k] = fcGrade(x.cards[k], g); fcSave(x);
       if (g === 0) fc.q.push(x.cards[k].id);
       fc.i++; fc.show = false; cards();
-      if (fc.i >= fc.q.length) toast('오늘 복습을 다 했어요');
+      if (fc.i >= fc.q.length) toast('오늘 복습을 모두 마쳤습니다.');
     });
   } else if (fc.tab === 'manage') {
     $('#fcadd').onsubmit = e => {
       e.preventDefault(); const el = e.target.elements;
       if (!el.front.value.trim() || !el.back.value.trim()) return toast('앞면과 뒷면을 모두 적어 주세요');
-      if (fcAdd([{ front: el.front.value, back: el.back.value }], el.deck.value)) { toast('카드를 추가했어요'); fc.q = null; cards(); $('#fcadd textarea')?.focus(); }
+      if (fcAdd([{ front: el.front.value, back: el.back.value }], el.deck.value)) { toast('카드를 추가했습니다.'); fc.q = null; cards(); $('#fcadd textarea')?.focus(); }
     };
     $('#fcbulk').onsubmit = e => {
       e.preventDefault(); let skip = 0;
@@ -133,7 +133,7 @@ export function cards() {
       }).filter(Boolean);
       if (!rows.length) return toast('한 줄에 "앞 | 뒤" 형식으로 붙여 넣어 주세요');
       const n = fcAdd(rows, e.target.elements.deck.value); fc.q = null; cards();
-      toast(`${n}장 추가했어요${skip ? ` · ${skip}줄은 형식이 달라 건너뛰었어요` : ''}`);
+      toast(`${n}장 추가했습니다.${skip ? ` ${skip}줄은 형식이 달라 제외했습니다.` : ''}`);
     };
     const ff = $('#fcfind'); if (ff) ff.oninput = () => { fc.find = ff.value; const p = ff.selectionStart; cards(); const g = $('#fcfind'); g?.focus(); try { g?.setSelectionRange(p, p); } catch {} };
     $$('[data-ed]').forEach(b => b.onclick = () => { fc.edit = b.dataset.ed; cards(); });
@@ -145,11 +145,11 @@ export function cards() {
       fc.edit = ''; cards();
     });
     $$('[data-del]').forEach(b => b.onclick = async () => {
-      if (!(await ask('이 카드를 지울까요?', '지우기'))) return;
+      if (!(await ask('이 카드를 삭제하시겠습니까?', '지우기'))) return;
       const x = fcData(); x.cards = x.cards.filter(c => c.id !== b.dataset.del); fcSave(x); cards();
     });
     $('#fcdeldeck') && ($('#fcdeldeck').onclick = async () => {
-      const n = inDeck.length; if (!(await ask(`"${dn(deck)}" 덱${n ? `과 카드 ${n}장` : ''}을 지울까요?`, '지우기'))) return;
+      const n = inDeck.length; if (!(await ask(`"${dn(deck)}" 덱${n ? `과 카드 ${n}장` : ''}을 삭제하시겠습니까?`, '지우기'))) return;
       const x = fcData(); x.decks = x.decks.filter(k => k.id !== deck); x.cards = x.cards.filter(c => c.deck !== deck); fcSave(x); fc.deck = ''; reset();
     });
   } else {
@@ -162,7 +162,7 @@ export function cards() {
       if (document.body.dataset.view !== 'cards') return; // 기다리는 사이 다른 화면으로 갔으면 덮어쓰지 않아요
       const got = Array.isArray(j?.cards) ? j.cards.filter(isObj).slice(0, 15).map(c => ({ front: String(c.front || '').slice(0, 200), back: String(c.back || '').slice(0, 400) })).filter(c => c.front && c.back) : [];
       if (got.length) { fc.ai = got; cards(); }
-      else if (j) toast('마킹쌤이 카드를 만들지 못했어요');
+      else if (j) toast('마킹쌤이 카드를 만들지 못했습니다.');
     };
     if (fc.ai) {
       $('#fcall').onclick = () => { const bs = $$('[data-pk]'), on = bs.some(b => !b.checked); bs.forEach(b => (b.checked = on)); };
@@ -170,7 +170,7 @@ export function cards() {
       $('#fcput').onclick = () => {
         const pick = $$('[data-pk]').filter(b => b.checked).map(b => fc.ai[+b.dataset.pk]);
         if (!pick.length) return toast('추가할 카드를 골라 주세요');
-        const n = fcAdd(pick, $('#fcaideck').value); fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); toast(`마킹쌤 카드 ${n}장을 추가했어요`);
+        const n = fcAdd(pick, $('#fcaideck').value); fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); toast(`마킹쌤 카드 ${n}장을 추가했습니다.`);
       };
     }
   }

@@ -62,7 +62,7 @@ function draw(cv, d) {
 
   // 꼬리
   x.fillStyle = C.ink; x.fillRect(L, H - 190, R - L, 4);
-  x.fillStyle = C.ink2; x.font = `500 36px ${FONT}`; x.fillText('마킹데이로 실전 연습했어요', L, H - 112);
+  x.fillStyle = C.ink2; x.font = `500 36px ${FONT}`; x.fillText('마킹데이로 실전 연습했습니다', L, H - 112);
 }
 
 function download(blob, name) {
@@ -74,7 +74,7 @@ function download(blob, name) {
 // 웹폰트(Pretendard 동적 서브셋)는 캔버스가 쓰기 전에 필요한 글자만큼 불러 둬요. 최대 1.5초만 기다려요
 async function loadFonts(d) {
   const f = document.fonts; if (!f?.load) return;
-  const sample = ['마킹데이로 실전 연습했어요 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
+  const sample = ['마킹데이로 실전 연습했습니다 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
   const jobs = [500, 600, 700, 800].map(w => f.load(`${w} 40px "Pretendard Variable"`, sample).catch(() => {}));
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 1500))]);
 }

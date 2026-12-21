@@ -26,6 +26,6 @@ export function goals() {
     for (const k in old) if (!fd.has('t:' + k)) t[k] = old[k];
     for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(mx[k.slice(2)] || 100, Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
     store.set('goals', { dday: { label: String(fd.get('label') || '').trim() || '목표일', date: fd.get('date') || '' }, targets: t });
-    toast(fixed ? '만점을 넘거나 0보다 작은 목표는 맞춰서 저장했어요' : '저장했어요'); go('home');
+    toast(fixed ? '만점을 넘거나 0보다 작은 목표는 범위에 맞게 조정해 저장했습니다.' : '저장했습니다.'); go('home');
   };
 }

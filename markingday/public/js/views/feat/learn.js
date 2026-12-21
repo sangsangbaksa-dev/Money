@@ -51,7 +51,7 @@ export function register(api) {
     const soon = d.books.reduce((a, b) => a + b.units.filter(u => u.next && u.next > t && dayDiff(u.next) <= 7).length, 0);
 
     app.innerHTML = head('진도·복습') + `
-    <p class="muted ln-lead">교재와 단원을 적어 두고 끝낸 단원에 표시하면, 잊을 때쯤(1·3·7·14·30일 뒤) 다시 볼 차례를 알려 드려요.</p>
+    <p class="muted ln-lead">교재와 단원을 적어 두고 끝낸 단원에 표시하면, 잊을 때쯤(1·3·7·14·30일 뒤) 다시 볼 차례를 알려 드립니다.</p>
     ${d.books.length ? `
     <section class="grid4 ln-stats">
       <div class="card"><small>오늘 복습</small><strong>${due.length}<em>단원</em></strong></div>
@@ -62,14 +62,14 @@ export function register(api) {
     <section class="card">
       <div class="ch"><h3>오늘 다시 볼 단원</h3></div>
       ${due.length ? `<ul class="ln-list">${due.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)} · ${u.st + 1}번째 복습${u.next < t ? ` · ${-dayDiff(u.next)}일 밀림` : ''}</span></div>
-        <div class="ln-act"><button class="btn" data-shaky="${esc(b.id)}|${esc(u.id)}">헷갈려요</button><button class="btn pri" data-rev="${esc(b.id)}|${esc(u.id)}">복습했어요</button></div></li>`).join('')}</ul>`
-      : `<p class="muted">오늘 복습할 단원은 없어요.${soon ? ` 7일 안에 ${soon}단원이 다시 나와요.` : ''}</p>`}
+        <div class="ln-act"><button class="btn" data-shaky="${esc(b.id)}|${esc(u.id)}">헷갈림</button><button class="btn pri" data-rev="${esc(b.id)}|${esc(u.id)}">복습 완료</button></div></li>`).join('')}</ul>`
+      : `<p class="muted">오늘 복습할 단원이 없습니다.${soon ? ` 7일 안에 ${soon}단원이 복습 대상이 됩니다.` : ''}</p>`}
     </section>
     <section class="card">
       <div class="ch"><h3>다음에 할 단원</h3></div>
       ${nexts.length ? `<ul class="ln-list">${nexts.map(({ b, u }) => `<li><div><b>${esc(u.t)}</b><span>${esc(b.subj)} · ${esc(b.name)}</span></div>
-        <div class="ln-act"><button class="btn" data-go="study">타이머 켜기</button><button class="btn pri" data-fin="${esc(b.id)}|${esc(u.id)}">다 했어요</button></div></li>`).join('')}</ul>`
-      : '<p class="muted">적어 둔 단원을 모두 끝냈어요. 새 교재를 더해 보세요.</p>'}
+        <div class="ln-act"><button class="btn" data-go="study">타이머 켜기</button><button class="btn pri" data-fin="${esc(b.id)}|${esc(u.id)}">학습 완료</button></div></li>`).join('')}</ul>`
+      : '<p class="muted">적어 둔 단원을 모두 끝냈습니다. 새 교재를 추가해 보세요.</p>'}
     </section>` : ''}
     <section class="card">
       <div class="ch"><h3>교재</h3></div>
@@ -77,7 +77,7 @@ export function register(api) {
         <button class="ln-bh" data-open="${esc(b.id)}" aria-expanded="${openBook === b.id}"><span class="ln-sub">${esc(b.subj)}</span><b>${esc(b.name)}</b><em>${b.units.filter(u => u.done).length}/${b.units.length} · ${pct(b)}%</em><i class="ln-prog"><i style="width:${pct(b)}%"></i></i></button>
         ${openBook === b.id ? `<ol class="ln-units">${b.units.map(u => `<li><label><input type="checkbox" data-tog="${esc(b.id)}|${esc(u.id)}" ${u.done ? 'checked' : ''}><span>${esc(u.t)}</span></label><em>${nextLabel(u)}</em></li>`).join('')}</ol>
           <div class="row ln-bact"><button class="btn" data-addu="${esc(b.id)}">단원 더하기</button><button class="btn" data-del="${esc(b.id)}">교재 지우기</button></div>` : ''}
-      </li>`).join('')}</ul>` : '<p class="muted">아직 교재가 없어요. 아래에서 지금 공부하는 책이나 강의를 하나 적어 보세요.</p>'}
+      </li>`).join('')}</ul>` : '<p class="muted">아직 교재가 없습니다. 아래에서 지금 공부하는 책이나 강의를 하나 등록해 보세요.</p>'}
     </section>
     <section class="card">
       <div class="ch"><h3>교재 더하기</h3></div>
@@ -93,14 +93,14 @@ export function register(api) {
     const act = (sel, fn, msg) => $$(`[${sel}]`).forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', () => {
       const d2 = load(), { b, u } = find(d2, el.getAttribute(sel)); if (!u) return; fn(u, el); save(d2); if (msg) toast(typeof msg === 'function' ? msg(u, b) : msg); view();
     }));
-    act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤예요` : '이 단원은 복습을 다 마쳤어요'));
-    act('data-shaky', shaky, '내일 다시 보여 드릴게요');
-    act('data-fin', finish, '첫 복습은 내일이에요');
+    act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤입니다.` : '이 단원의 복습을 모두 마쳤습니다.'));
+    act('data-shaky', shaky, '내일 다시 안내합니다.');
+    act('data-fin', finish, '첫 복습은 내일입니다.');
     act('data-tog', (u, el) => (el.checked ? finish(u) : undo(u)));
     $$('[data-open]').forEach(el => el.onclick = () => { openBook = openBook === el.dataset.open ? null : el.dataset.open; view(); });
     $$('[data-del]').forEach(el => el.onclick = async () => {
       const b = load().books.find(x => x.id === el.dataset.del); if (!b) return;
-      if (!(await ask(`'${b.name}' 교재와 단원 기록을 지울까요?`, '지우기'))) return;
+      if (!(await ask(`'${b.name}' 교재와 단원 기록을 삭제하시겠습니까?`, '지우기'))) return;
       const d2 = load(); d2.books = d2.books.filter(x => x.id !== b.id); save(d2); openBook = null; if (el.isConnected) view();
     });
     $$('[data-addu]').forEach(el => el.onclick = () => {
@@ -116,7 +116,7 @@ export function register(api) {
       if (!name) return;
       if (!units.length) { toast('단원 목록이나 단원 수를 적어 주세요'); return; }
       const d2 = load(), b = { id: newId(), subj: SUBS.includes(f.get('subj')) ? f.get('subj') : '기타', name: name.slice(0, 40), units };
-      d2.books.push(b); save(d2); openBook = b.id; toast(String(f.get('units') || '').split(/\n+/).filter(t => t.trim()).length > 120 ? `단원은 120개까지라 앞 ${units.length}개만 더했어요` : `${units.length}개 단원을 더했어요`); view();
+      d2.books.push(b); save(d2); openBook = b.id; toast(String(f.get('units') || '').split(/\n+/).filter(t => t.trim()).length > 120 ? `단원은 120개까지만 추가할 수 있어 앞 ${units.length}개만 추가했습니다.` : `${units.length}개 단원을 추가했습니다.`); view();
     };
   }
 

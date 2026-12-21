@@ -33,7 +33,7 @@ export const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', 
 export function askCardHTML() {
   return `<section class="card askcard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">마킹쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <textarea id="askq" rows="2" aria-label="마킹쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률이랑 독립사건이 헷갈려요. 사진을 붙이면 그 문제를 풀어 드려요."></textarea>
+    <textarea id="askq" rows="2" aria-label="마킹쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
     <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
@@ -50,13 +50,13 @@ export async function runPlan(btn) {
     return items.length;
 }
 export function bindAsk() {
-  $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진을 골랐어요' : ''; };
+  $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진 선택 완료' : ''; };
   $('#aiask').onclick = async e => {
     // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
     const btn = e.currentTarget; if (btn.disabled) return;
     const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
-    if (!question && !f) return toast('궁금한 것을 적거나 문제 사진을 골라 주세요');
-    let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽지 못했어요'); } finally { btn.disabled = false; } }
+    if (!question && !f) return toast('질문을 입력하거나 문제 사진을 선택해 주세요.');
+    let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽을 수 없습니다.'); } finally { btn.disabled = false; } }
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
     if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
   };
@@ -67,7 +67,7 @@ export function study() {
   const subj = r?.subject || store.get('studySub', '수학');
   const todayBy = {}; log.filter(x => x.date === t).forEach(x => (todayBy[x.subject] = (todayBy[x.subject] || 0) + x.sec));
   const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
-  app.innerHTML = pageTitle('공부', '순공 시간을 재고, 오늘 할 일을 지워 나가요') + `
+  app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
     <div class="card timerc">
       <div class="chips center">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''}>${s}</button>`).join('')}</div>
@@ -87,12 +87,12 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '잊기 전에 다시 볼 단원이 있어요' : '교재 단원을 끝내면 1·3·7·14·30일 뒤에 다시 보여 드려요'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 다시 보여 드려요` : '단어·개념을 카드로 만들어 간격 반복으로 외워요'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="room">${icon('room')}<b>스터디방</b><span>초대 코드로 친구와 오늘·이번 주 공부 시간 순위</span></button><button class="qa" data-go="challenge">${icon('medal')}<b>공부 인증 챌린지</b><span>7일 연속 2시간 같은 목표 · 타이머로 자동 체크 · 완주 배지</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 복습 안내` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="room">${icon('room')}<b>스터디방</b><span>초대 코드로 친구와 오늘·이번 주 공부 시간 순위</span></button><button class="qa" data-go="challenge">${icon('medal')}<b>공부 인증 챌린지</b><span>7일 연속 2시간 같은 목표 · 타이머로 자동 체크 · 완주 배지</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">
       <div class="ch"><h3>오늘 순공 ${hm(studyToday())}</h3><button class="link" id="add">직접 추가</button></div>
-      ${Object.keys(todayBy).length ? Object.entries(todayBy).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${(v / Math.max(...Object.values(todayBy))) * 100}%"></i></div><b>${hm(v)}</b></div>`).join('') : '<p class="muted">오늘 기록이 아직 없어요.</p>'}
+      ${Object.keys(todayBy).length ? Object.entries(todayBy).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${(v / Math.max(...Object.values(todayBy))) * 100}%"></i></div><b>${hm(v)}</b></div>`).join('') : '<p class="muted">오늘 기록이 아직 없습니다.</p>'}
       ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
     <div class="card"><h3>최근 7일</h3>
@@ -100,7 +100,7 @@ export function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 돌고 있어요 · 먼저 끝내 주세요'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
     $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
@@ -124,11 +124,11 @@ export function study() {
     $('form', d).onsubmit = e => {
       e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
       if (min < 1) return toast('1분 이상 입력해 주세요');
-      if (min > 1440) return toast('하루는 24시간(1440분)까지만 넣을 수 있어요');
-      addStudy(fd.get('s'), min * 60, true); d.remove(); toast('기록했어요'); study();
+      if (min > 1440) return toast('하루는 24시간(1440분)까지만 넣을 수 있습니다.');
+      addStudy(fd.get('s'), min * 60, true); d.remove(); toast('기록되었습니다.'); study();
     };
   };
-  $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 지울까요?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
+  $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 삭제하시겠습니까?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
@@ -150,6 +150,6 @@ export function saveStudy(done) {
   if (d0 === today()) addStudy(r.subject, sec);
   else { const mid = new Date(); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - t0) / 1000)); addStudy(r.subject, before, false, d0); addStudy(r.subject, sec - before); }
   store.set('studyRun', null); stopNoise();
-  toast(s < 30 ? '30초보다 짧아서 저장하지 않았어요' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했어요`);
+  toast(s < 30 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (document.body.dataset.view === 'study') study();
 }

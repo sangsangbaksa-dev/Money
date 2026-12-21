@@ -28,8 +28,8 @@ export function register(api) {
   const runningExtra = () => Math.max(0, studyToday() - allLog().filter(x => x.date === today()).reduce((a, x) => a + x.sec, 0));
   const STREAK_MIN = 600; // 10분 이상 공부한 날을 공부한 날로 쳐요
 
-  api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 골라요' });
-  api.addTool({ id: 'st-words', view: 'st-words', group: 'study', icon: 'book', title: '단어·개념 암기장', sub: '덱별 카드로 외워요' });
+  api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 선택' });
+  api.addTool({ id: 'st-words', view: 'st-words', group: 'study', icon: 'book', title: '단어·개념 암기장', sub: '덱별 카드로 암기' });
   api.addTool({ id: 'st-report', view: 'st-report', group: 'study', icon: 'chart2', title: '주간 공부 리포트', sub: '지난 7일 돌아보기, 지난주와 비교, 다음 주 할 일' });
 
   // ═════════ 4. 오답 복습 큐 ═════════
@@ -51,8 +51,8 @@ export function register(api) {
     const lg = arr('st.reviewLog').filter(x => x.d === t), okN = lg.filter(x => x.ok).length;
     const cur = due[0];
     let body;
-    if (!open.length) body = `<div class="card st-empty"><p>복습할 오답이 아직 없어요. 시험을 보고 채점하면 틀린 문제가 오답노트에 모이고, 여기서 간격을 두고 다시 볼 수 있어요.</p><div class="row"><button class="btn pri" data-go="setup">시험 보러 가기</button></div></div>`;
-    else if (!cur) body = `<div class="card st-empty"><p><b>오늘 볼 오답을 다 봤어요.</b></p><p class="muted">${soon ? `앞으로 7일 안에 ${soon}문제가 다시 나와요.` : '당분간 다시 볼 문제가 없어요.'}${skipIds().length ? ` 넘긴 문제가 ${skipIds().length}개 있어요.` : ''}</p><div class="row"><button class="btn" data-go="notes">오답노트 열기</button>${skipIds().length ? '<button class="btn pri" id="st-wqback">넘긴 문제 다시 보기</button>' : ''}</div></div>`;
+    if (!open.length) body = `<div class="card st-empty"><p>복습할 오답이 아직 없습니다. 시험을 보고 채점하면 틀린 문제가 오답노트에 모이고, 여기서 간격을 두고 다시 볼 수 있습니다.</p><div class="row"><button class="btn pri" data-go="setup">시험 보러 가기</button></div></div>`;
+    else if (!cur) body = `<div class="card st-empty"><p><b>오늘 볼 오답을 모두 확인했습니다.</b></p><p class="muted">${soon ? `앞으로 7일 안에 ${soon}문제가 다시 나옵니다.` : '당분간 다시 볼 문제가 없습니다.'}${skipIds().length ? ` 넘긴 문제가 ${skipIds().length}개 있습니다.` : ''}</p><div class="row"><button class="btn" data-go="notes">오답노트 열기</button>${skipIds().length ? '<button class="btn pri" id="st-wqback">넘긴 문제 다시 보기</button>' : ''}</div></div>`;
     else {
       const w = cur.w, rec = w.rec;
       body = `<article class="card st-wq">
@@ -64,7 +64,7 @@ export function register(api) {
           <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k)}</b></div></div>
           ${w.memo ? `<p class="st-memo">${esc(w.memo).replace(/\n/g, '<br>')}</p>` : ''}
         </details>
-        <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${INT[cur.s] || 14}일 뒤에 다시 봐요` : '처음 하는 복습이에요 · 맞히면 1일 뒤에 다시 봐요'}</p>
+        <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${INT[cur.s] || 14}일 뒤에 다시 봅니다.` : '처음 하는 복습입니다 · 맞히면 1일 뒤에 다시 봅니다.'}</p>
         <div class="row st-wqbtn"><button class="btn st-bad" id="st-wqno">또 틀림</button><button class="btn pri" id="st-wqok">다시 맞힘</button></div>
         <button class="link st-skip" id="st-wqskip">오늘은 넘기기</button>
       </article>`;
@@ -77,7 +77,7 @@ export function register(api) {
       <div class="tile"><span>복습 졸업</span><b>${mastered}<small>/ ${items.length}</small></b></div>
     </section>
     <div aria-live="polite">${body}</div>
-    <p class="muted st-foot">맞히면 1일 → 3일 → 7일 → 14일 간격으로 다시 보여 드려요. 14일 뒤에도 맞히면 복습을 졸업해요. 틀리면 내일 처음부터 다시 봐요. 오답노트 기록은 그대로 두고 복습 일정만 따로 저장해요.</p>`;
+    <p class="muted st-foot">맞히면 1일 → 3일 → 7일 → 14일 간격으로 다시 보여 드립니다. 14일 뒤에도 맞히면 복습을 졸업합니다. 틀리면 내일 처음부터 다시 봅니다. 오답노트 기록은 그대로 두고 복습 일정만 따로 저장합니다.</p>`;
     $('#st-wqback') && ($('#st-wqback').onclick = () => { wqSk = { d: today(), ids: [] }; wqView(); });
     if (cur) {
       const mark = ok => {
@@ -86,7 +86,7 @@ export function register(api) {
         R[cur.w.id] = { s: ns, next: addDays(today(), gap), n: num(prev.n) + 1, last: today() };
         store.set('st.review', R);
         const L = arr('st.reviewLog'); L.push({ d: today(), ok, id: cur.w.id }); store.set('st.reviewLog', L.slice(-1000));
-        toast(ok ? (ns >= INT.length ? '이 문제는 복습을 졸업했어요' : `${gap}일 뒤에 다시 볼게요`) : '내일 다시 볼게요');
+        toast(ok ? (ns >= INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.');
         wqView(); $('#st-wqok')?.focus();
       };
       $('#st-wqok').onclick = () => mark(true);
@@ -112,12 +112,12 @@ export function register(api) {
     <section class="card">
       <div class="ch"><h3>내 덱</h3><span class="muted st-sm">${data.decks.length}개</span></div>
       ${data.decks.length ? `<div class="st-decks">${data.decks.map(d => { const n = d.cards.length, k = d.cards.filter(known).length; return `<button class="st-deck" data-dk="${esc(d.id)}"><b>${esc(d.name)}</b><span>${n}장 · 외움 ${k}장</span><div class="meter st-meter"><i style="width:${n ? Math.round((k / n) * 100) : 0}%"></i></div></button>`; }).join('')}</div>`
-        : '<p class="muted">아직 덱이 없어요. 과목이나 주제별로 덱을 만들어 보세요. 예: 영어 단어 1주차, 한국사 연도, 화학 개념.</p>'}
+        : '<p class="muted">아직 덱이 없습니다. 과목이나 주제별로 덱을 만들어 보세요. 예: 영어 단어 1주차, 한국사 연도, 화학 개념.</p>'}
       <form class="st-inl st-mt" id="st-dnew"><input name="n" maxlength="30" placeholder="새 덱 이름" aria-label="새 덱 이름" required><button class="btn pri">덱 만들기</button></form>
     </section>
-    <p class="muted st-foot">맞힌 카드는 뒤로 보내고, 모르는 카드는 몇 장 뒤에 다시 보여 드려요. 세 번 연속 맞히면 외운 카드로 쳐요. 공부 탭의 암기 카드와는 따로 저장돼요.</p>`;
+    <p class="muted st-foot">맞힌 카드는 뒤로 보내고, 모르는 카드는 몇 장 뒤에 다시 보여 드립니다. 세 번 연속 맞히면 외운 카드로 칩니다. 공부 탭의 암기 카드와는 따로 저장됩니다.</p>`;
     $$('[data-dk]').forEach(b => b.onclick = () => { const d = W(); d.cur = b.dataset.dk; saveW(d); wMode = 'deck'; wordsView(); });
-    $('#st-dnew').onsubmit = e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return; const d = W(); if (d.decks.length >= 50) return toast('덱은 50개까지 만들 수 있어요'); const id = newId(); d.decks.push({ id, name: n.slice(0, 30), cards: [] }); d.cur = id; saveW(d); wMode = 'deck'; wordsView(); };
+    $('#st-dnew').onsubmit = e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return; const d = W(); if (d.decks.length >= 50) return toast('덱은 50개까지 만들 수 있습니다.'); const id = newId(); d.decks.push({ id, name: n.slice(0, 30), cards: [] }); d.cur = id; saveW(d); wMode = 'deck'; wordsView(); };
   }
   function wordsDeck(deck) {
     const n = deck.cards.length, k = deck.cards.filter(known).length, p = n ? Math.round((k / n) * 100) : 0;
@@ -132,12 +132,12 @@ export function register(api) {
         <div class="ch"><h3>카드 추가</h3></div>
         <form id="st-cadd" class="st-cadd"><label>앞면<input name="f" maxlength="120" placeholder="예: abandon" required></label><label>뒷면<textarea name="b" maxlength="400" rows="2" placeholder="예: 버리다, 포기하다" required></textarea></label><button class="btn pri">추가</button></form>
         <details class="st-det"><summary>여러 장 한 번에 넣기</summary>
-          <form id="st-cbulk"><textarea name="t" rows="5" aria-label="여러 장 넣기" placeholder="한 줄에 하나씩, 앞과 뒤를 - 또는 탭으로 나눠요&#10;abandon - 버리다&#10;임진왜란 - 1592년"></textarea><button class="btn st-mt">한 번에 추가</button></form>
+          <form id="st-cbulk"><textarea name="t" rows="5" aria-label="여러 장 넣기" placeholder="한 줄에 하나씩, 앞과 뒤를 - 또는 탭으로 나눠 적어 주세요.&#10;abandon - 버리다&#10;임진왜란 - 1592년"></textarea><button class="btn st-mt">한 번에 추가</button></form>
         </details>
       </div>
       <div class="card">
         <div class="ch"><h3>카드 목록</h3><button class="link danger" id="st-ddel">덱 지우기</button></div>
-        ${n ? `<input id="st-cfind" type="search" placeholder="카드 찾기" aria-label="카드 찾기"><ul class="st-clist" id="st-clist">${deck.cards.slice().reverse().map(c => `<li data-txt="${esc((c.f + ' ' + c.b).toLowerCase())}"><div><b>${esc(c.f)}</b><span>${esc(c.b)}</span></div><em class="${known(c) ? 'ok' : ''}">${known(c) ? '외움' : `${num(c.box)}/3`}</em><button class="st-x" data-cdel="${esc(c.id)}" aria-label="${esc(c.f)} 카드 지우기">×</button></li>`).join('')}</ul>` : '<p class="muted">카드가 없어요. 앞면과 뒷면을 적어 추가해 보세요.</p>'}
+        ${n ? `<input id="st-cfind" type="search" placeholder="카드 찾기" aria-label="카드 찾기"><ul class="st-clist" id="st-clist">${deck.cards.slice().reverse().map(c => `<li data-txt="${esc((c.f + ' ' + c.b).toLowerCase())}"><div><b>${esc(c.f)}</b><span>${esc(c.b)}</span></div><em class="${known(c) ? 'ok' : ''}">${known(c) ? '외움' : `${num(c.box)}/3`}</em><button class="st-x" data-cdel="${esc(c.id)}" aria-label="${esc(c.f)} 카드 지우기">×</button></li>`).join('')}</ul>` : '<p class="muted">카드가 없습니다. 앞면과 뒷면을 적어 추가해 보세요.</p>'}
       </div>
     </section>`;
     const upd = fn => { const d = W(), dk = d.decks.find(x => x.id === deck.id); if (!dk) return; fn(dk); saveW(d); wordsDeck(dk); };
@@ -147,23 +147,23 @@ export function register(api) {
     $('#st-wgo2') && ($('#st-wgo2').onclick = () => begin(true));
     $('#st-cadd').onsubmit = e => {
       e.preventDefault(); const f = e.target.elements.f.value.trim(), b = e.target.elements.b.value.trim(); if (!f || !b) return;
-      if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있어요');
-      if (deck.cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어예요');
-      upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했어요');
+      if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있습니다.');
+      if (deck.cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어입니다.');
+      upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했습니다.');
     };
     $('#st-cbulk').onsubmit = e => {
       e.preventDefault();
       const lines = e.target.elements.t.value.split('\n').map(l => { const m = l.match(/^(.+?)\t(.+)$/) || l.match(/^(.+?)\s[-–]\s(.+)$/) || l.match(/^(.+?)-(.+)$/); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(p => p && p[0] && p[1]);
-      if (!lines.length) return toast('앞과 뒤를 - 로 나눈 줄이 없어요');
+      if (!lines.length) return toast('앞과 뒤를 - 로 나눈 줄이 없습니다.');
       const seen = new Set(deck.cards.map(c => norm(c.f))), fresh = lines.filter(p => { const k = norm(p[0]); if (seen.has(k)) return false; seen.add(k); return true; });
       const dup = lines.length - fresh.length;
-      if (!fresh.length) return toast('이미 있는 단어예요');
+      if (!fresh.length) return toast('이미 있는 단어입니다.');
       const room = Math.max(0, 2000 - n), add = fresh.slice(0, room);
       upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
-      toast((fresh.length > add.length ? `${add.length}장을 추가했어요. ${fresh.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌어요` : `${add.length}장을 추가했어요`) + (dup ? ` 겹치는 ${dup}줄은 뺐어요` : ''));
+      toast((fresh.length > add.length ? `${add.length}장을 추가했습니다. ${fresh.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌습니다.` : `${add.length}장을 추가했습니다.`) + (dup ? ` 겹치는 ${dup}줄은 뺐습니다.` : ''));
     };
-    $('#st-ddel').onclick = async () => { if (!(await ask(`'${deck.name}' 덱과 카드 ${n}장을 모두 지울까요?`, '지우기'))) return; const d = W(); d.decks = d.decks.filter(x => x.id !== deck.id); d.cur = ''; saveW(d); wMode = 'list'; wordsView(); };
-    $('#st-clist') && ($('#st-clist').onclick = async e => { const b = e.target.closest('[data-cdel]'); if (!b) return; if (!(await ask('이 카드를 지울까요?', '지우기'))) return; upd(dk => (dk.cards = dk.cards.filter(c => c.id !== b.dataset.cdel))); });
+    $('#st-ddel').onclick = async () => { if (!(await ask(`'${deck.name}' 덱과 카드 ${n}장을 모두 삭제하시겠습니까?`, '지우기'))) return; const d = W(); d.decks = d.decks.filter(x => x.id !== deck.id); d.cur = ''; saveW(d); wMode = 'list'; wordsView(); };
+    $('#st-clist') && ($('#st-clist').onclick = async e => { const b = e.target.closest('[data-cdel]'); if (!b) return; if (!(await ask('이 카드를 삭제하시겠습니까?', '지우기'))) return; upd(dk => (dk.cards = dk.cards.filter(c => c.id !== b.dataset.cdel))); });
     $('#st-cfind') && ($('#st-cfind').oninput = e => { const q = e.target.value.trim().toLowerCase(); $$('#st-clist li').forEach(li => (li.hidden = !!q && !li.dataset.txt.includes(q))); });
   }
   function wordsStudy(deck) {
@@ -171,7 +171,7 @@ export function register(api) {
     wQueue = wQueue.filter(id => byId[id]);
     const total = wStat.ok + wStat.no;
     if (!wQueue.length) {
-      app.innerHTML = head(esc(deck.name), 'tools') + `<section class="card st-empty"><p><b>한 바퀴 끝났어요.</b></p><div class="st-kv"><div><span>맞힘</span><b>${wStat.ok}</b></div><div><span>모름</span><b>${wStat.no}</b></div><div><span>외운 카드</span><b>${deck.cards.filter(known).length}/${deck.cards.length}</b></div></div><div class="row st-mt"><button class="btn" id="st-wback">덱으로</button><button class="btn pri" id="st-wagain">한 번 더</button></div></section>`;
+      app.innerHTML = head(esc(deck.name), 'tools') + `<section class="card st-empty"><p><b>한 바퀴 끝났습니다.</b></p><div class="st-kv"><div><span>맞힘</span><b>${wStat.ok}</b></div><div><span>모름</span><b>${wStat.no}</b></div><div><span>외운 카드</span><b>${deck.cards.filter(known).length}/${deck.cards.length}</b></div></div><div class="row st-mt"><button class="btn" id="st-wback">덱으로</button><button class="btn pri" id="st-wagain">한 번 더</button></div></section>`;
       $('#st-wback').onclick = () => { wMode = 'deck'; wordsView(); };
       $('#st-wagain').onclick = () => { wQueue = deck.cards.slice().sort((a, b) => num(a.box) - num(b.box)).map(c => c.id); wStat = { ok: 0, no: 0 }; wFlip = false; wordsView(); };
       return;
@@ -229,11 +229,11 @@ export function register(api) {
     const studied = days.filter(d => (dm[d] || 0) >= STREAK_MIN).length;
     const diff = s1 - s0, top = subs[0]?.[0];
     let line;
-    if (!s1 && !s0 && !e1.length) line = '지난 7일 동안 기록이 없어요. 오늘 25분부터 시작해 볼까요?';
-    else if (!s0) line = `지난 7일 동안 ${hm(s1)} 공부했어요. 다음 주부터는 지난주와 비교해 드릴게요.`;
-    else if (Math.abs(diff) < 600) line = `지난주와 비슷하게 ${hm(s1)} 공부했어요. 꾸준히 이어 가고 있어요.`;
-    else if (diff > 0) line = `지난주보다 ${hm(diff)} 더 공부했어요. ${Math.round((diff / s0) * 100)}% 늘었어요.`;
-    else line = `지난주보다 ${hm(-diff)} 덜 공부했어요.${top ? ` 이번 주는 ${top}에 가장 많이 썼어요.` : ''} 계획을 다시 세워 볼까요?`;
+    if (!s1 && !s0 && !e1.length) line = '지난 7일 동안 기록이 없습니다. 오늘 25분부터 시작해 보세요.';
+    else if (!s0) line = `지난 7일 동안 ${hm(s1)} 공부했습니다. 다음 주부터는 지난주와 비교해 드립니다.`;
+    else if (Math.abs(diff) < 600) line = `지난주와 비슷하게 ${hm(s1)} 공부했습니다. 꾸준히 이어 가고 있습니다.`;
+    else if (diff > 0) line = `지난주보다 ${hm(diff)} 더 공부했습니다. ${Math.round((diff / s0) * 100)}% 늘었습니다.`;
+    else line = `지난주보다 ${hm(-diff)} 덜 공부했습니다.${top ? ` 이번 주는 ${top}에 가장 많이 썼습니다.` : ''} 계획을 다시 세워 보세요.`;
     const cmpN = (a, b, u) => `<small class="st-cmp ${a > b ? 'up' : a < b ? 'down' : ''}">${a === b ? '지난주와 같음' : `지난주 ${b}${u}`}</small>`;
     app.innerHTML = head('주간 공부 리포트', 'tools') + `
     <section class="card st-sum"><span class="muted st-sm">${md(a0)} ~ ${md(t)} · 지난 7일</span><p>${esc(line)}</p></section>
@@ -246,7 +246,7 @@ export function register(api) {
     <section class="two">
       <div class="card">
         <div class="ch"><h3>과목 비율</h3></div>
-        ${subs.length ? subs.map(([s, v]) => { const p = Math.round((v / Math.max(1, s1)) * 100); return `<div class="st-prow"><span>${esc(s)}</span><div class="meter st-meter"><i style="width:${p}%"></i></div><b>${p}%<small>${hm(v)}</small></b></div>`; }).join('') : '<p class="muted">지난 7일 공부 기록이 없어요. 공부 탭 타이머나 뽀모도로로 시간을 재 보세요.</p>'}
+        ${subs.length ? subs.map(([s, v]) => { const p = Math.round((v / Math.max(1, s1)) * 100); return `<div class="st-prow"><span>${esc(s)}</span><div class="meter st-meter"><i style="width:${p}%"></i></div><b>${p}%<small>${hm(v)}</small></b></div>`; }).join('') : '<p class="muted">지난 7일 공부 기록이 없습니다. 공부 탭 타이머나 뽀모도로로 시간을 재 보세요.</p>'}
       </div>
       <div class="card">
         <div class="ch"><h3>날짜별 공부 시간</h3></div>
@@ -256,10 +256,10 @@ export function register(api) {
     </section>
     ${(() => { const w = typeof api.weeklyParts === 'function' ? api.weeklyParts() : null; return w ? w.table + w.next : ''; })()}
     <section class="quick st-next">
-      <button class="qa" data-go="st-plan">${icon('calweek')}<b>이번 주 계획 세우기</b><span>요일별 목표 시간을 정해요</span></button>
-      <button class="qa" data-go="st-wrongq">${icon('repeat')}<b>오답 복습</b><span>오늘 다시 볼 문제를 풀어요</span></button>
-      <button class="qa" data-go="st-pomo">${icon('tomato')}<b>뽀모도로 시작</b><span>25분만 집중해요</span></button>
+      <button class="qa" data-go="st-plan">${icon('calweek')}<b>이번 주 계획 세우기</b><span>요일별 목표 시간 설정</span></button>
+      <button class="qa" data-go="st-wrongq">${icon('repeat')}<b>오답 복습</b><span>오늘 다시 볼 문제 풀기</span></button>
+      <button class="qa" data-go="st-pomo">${icon('tomato')}<b>뽀모도로 시작</b><span>25분만 집중합니다.</span></button>
     </section>
-    <p class="muted st-foot">공부 시간은 공부 탭 기록과 뽀모도로 기록을 합친 값이에요. 오답 정리는 오답노트에서 해결로 바꾼 문제 수, 복습은 오답 복습 큐에서 본 횟수예요.</p>`;
+    <p class="muted st-foot">공부 시간은 공부 탭 기록과 뽀모도로 기록을 합친 값입니다. 오답 정리는 오답노트에서 해결로 바꾼 문제 수, 복습은 오답 복습 큐에서 본 횟수입니다.</p>`;
   }
 }

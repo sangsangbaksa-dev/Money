@@ -14,13 +14,13 @@ const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '
 
 export function tools() {
   const R = recent();
-  app.innerHTML = pageTitle('도구 모음', `시험 준비에 필요한 도구 ${TOOLS.length}가지를 한곳에 모았어요`) +
+  app.innerHTML = pageTitle('도구 모음', `시험 준비에 필요한 도구 ${TOOLS.length}가지를 한곳에 모았습니다`) +
     `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 호흡) · Enter로 열기" aria-label="도구 찾기">` +
     (R.length ? `<section class="toolsec"><h2>최근에 쓴 도구</h2><div class="quick tools">${R.map(card).join('')}</div></section>` : '') +
     GROUPS.map(([g, label]) => {
       const l = TOOLS.filter(t => t.group === g); if (!l.length) return '';
       return `<section class="toolsec" data-g><h2>${label}</h2><div class="quick tools">${l.map(card).join('')}</div></section>`;
-    }).join('') + `<p class="muted toolnone" hidden>찾는 도구가 없어요. 다른 말로 찾아보세요.</p>`;
+    }).join('') + `<p class="muted toolnone" hidden>찾는 도구가 없습니다. 다른 말로 찾아보세요.</p>`;
   const q = app.querySelector('.toolsearch');
   q.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const f = app.querySelector('.toolsec[data-g]:not([hidden]) [data-q]:not([hidden])'); if (f && q.value.trim()) { e.preventDefault(); f.click(); } }
