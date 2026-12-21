@@ -77,9 +77,11 @@ function boardCard(r, list) {
   const key = mode === 'week' ? 'week' : 'today';
   const rows = list ? [...list].sort((a, b) => b[key] - a[key] || a.nick.localeCompare(b.nick)) : null;
   const top = rows ? Math.max(1, ...rows.map(x => x[key])) : 1;
+  const mi = rows ? rows.findIndex(x => x.me) : -1, label = key === 'week' ? '이번 주' : '오늘';
+  const standing = mi < 0 ? '' : `<p class="sr-standing" id="sr-standing">${label} ${mi + 1}위${mi ? ` · 1위와 ${hm((rows[0][key] || 0) - (rows[mi][key] || 0))} 차이` : ''}</p>`;
   return `<section class="card sr-board"><div class="ch"><h3>${esc(r.name)}</h3><span class="muted">${rows ? rows.length : '-'}/20명</span></div>
     <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week">이번 주</button></div>
-    ${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.me ? 'me' : ''}">
+    ${standing}${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.me ? 'me' : ''}">
       <span><b class="sr-no">${i + 1}</b>${esc(x.nick)}${x.badges ? ` <small title="완주 배지">🏅${x.badges | 0}</small>` : ''}</span>
       <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key] || 0)}</b>
       ${r.mine && !x.me ? `<button class="x" data-kick="${esc(x.mid)}" aria-label="내보내기">×</button>` : ''}</li>`).join('')}</ol>`}

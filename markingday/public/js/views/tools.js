@@ -20,7 +20,7 @@ export function tools() {
     GROUPS.map(([g, label]) => {
       const l = TOOLS.filter(t => t.group === g); if (!l.length) return '';
       return `<section class="toolsec" data-g><h2>${label}</h2><div class="quick tools">${l.map(card).join('')}</div></section>`;
-    }).join('') + `<p class="muted toolnone" hidden>찾는 도구가 없습니다. 다른 말로 찾아보세요.</p>`;
+    }).join('') + `<div class="toolnone" hidden><p class="muted" id="toolnonemsg"></p><button type="button" class="btn ghost" id="toolclear">검색어 지우기</button></div>`;
   const q = app.querySelector('.toolsearch');
   q.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const f = app.querySelector('.toolsec[data-g]:not([hidden]) [data-q]:not([hidden])'); if (f && q.value.trim()) { e.preventDefault(); f.click(); } }
@@ -34,7 +34,9 @@ export function tools() {
       sec.hidden = !k; n += k;
     });
     app.querySelector('.toolnone').hidden = n > 0;
+    if (!n) app.querySelector('#toolnonemsg').innerHTML = `'${esc(q.value.trim())}'에 맞는 도구가 없습니다.`;
   });
+  app.querySelector('#toolclear').onclick = () => { q.value = ''; q.dispatchEvent(new Event('input')); q.focus(); };
   $$('[data-tool]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.tool, l = store.get('toolsRecent', []);
     store.set('toolsRecent', [id, ...(Array.isArray(l) ? l : []).filter(x => x !== id)].slice(0, 8));
