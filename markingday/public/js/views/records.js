@@ -1,3 +1,4 @@
+import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
@@ -51,7 +52,7 @@ export function records() {
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
-    ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))}</p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
+    ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
@@ -59,6 +60,7 @@ export function records() {
   $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
+  $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
   $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
   $('#aidx').onclick = async e => {
