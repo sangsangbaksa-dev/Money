@@ -4,6 +4,7 @@ import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
+import { goalsData, lastPace, recs } from '../domain/model.js';
 import { parseCP, startRun } from './session.js';
 
 // ───────── 시험 설정 ─────────
@@ -36,6 +37,7 @@ export function setup() {
   <div class="seg" role="tablist"><button data-m="suneung" class="${mode === 'suneung' ? 'on' : ''}">수능 실전</button><button data-m="naesin" class="${mode === 'naesin' ? 'on' : ''}">내신</button></div>
   <button class="card scanentry" data-go="omrscan">${icon('spark')}<span><b>시험지로 OMR 만들기 (마킹쌤)</b><small>내 시험지와 정답을 올리면 마킹쌤이 읽어 OMR·자동 채점을 만들어요</small></span>${icon('arrow')}</button>
   <form class="card form" id="f">
+    <p class="lastline" id="lastline" hidden></p>
     <p class="fsec">시험 범위<small>어떤 시험을 볼지 골라요</small></p>
     ${mode === 'suneung' ? `
     <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}</select></label>
@@ -60,7 +62,7 @@ export function setup() {
     <label>안내방송 음성 <select name="voice"><option value="on">켜기 · AI 합성 음성으로 예비령·준비령·종료 안내를 읽어 줘요 (실제 방송 아님)</option><option value="off">끄기 · 화면 글로만</option></select></label>
     ${mode === 'suneung' ? `<label class="day">시작 시각 <select name="real"><option value="0">시험 시작을 누르면 바로</option><option value="1">실제 시간표대로 · 1교시 08:40 시작</option></select></label>` : ''}
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></label>` : ''}
-    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>
+    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중에 알려 줘요</small></div>
     ${mode === 'suneung' ? `<p class="note enote">영어 1~17번은 듣기 평가예요. 시작 후 25분 동안 시험장 소리를 끄고 "듣기 평가 중"을 띄워요. 듣기 음원은 따로 틀어 주세요.</p>` : ''}
     <div class="fstart"><button class="btn pri big" type="submit">시험 시작</button></div>
   </form>`;
@@ -75,12 +77,24 @@ export function setup() {
     $$('.day', f).forEach(x => (x.style.display = one ? 'none' : ''));
     const en = $('.enote', f); if (en) en.hidden = one && f.elements.subject.value !== 'eng';
   };
+  // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
+  const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
+  const paintLast = () => {
+    const n = subName(), el = $('#lastline'), r = n ? recs().filter(x => x.subject === n).pop() : null;
+    el.hidden = !r; if (!r) return;
+    const tg = +goalsData().targets[n] || 0, gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
+    el.innerHTML = `<b>지난번 ${esc(n)}</b> ${r.date.slice(5).replace('-', '/')} · ${r.score}/${r.max}점 · 틀린 ${r.wrong.length}문항${tg ? ` · 목표 ${tg}점${gap > 0 ? `까지 ${gap}점` : ' 달성'}` : ''}`;
+  };
+  const paintPace = () => { const n = mode === 'naesin' ? subName() : SUBJ()[cpKey()]?.name; $('#cpfill').hidden = !n || !lastPace(n); };
   f.elements.scope?.addEventListener('change', sync); sync();
+  ['scope', 'subject', 'nsub'].forEach(k => f.elements[k]?.addEventListener(k === 'nsub' ? 'input' : 'change', paintLast)); paintLast();
   // 구간 목표는 과목마다 따로 저장해요 (store 'cp' = { kor: '15번 30분, …' })
   const cpKey = () => f.elements.cpk?.value || 'naesin';
   let ck = cpKey(); f.elements.cpt.value = cpAll()[ck] || '';
   const saveCp = () => { const t = f.elements.cpt.value.trim(), all = cpAll(); if (t) all[ck] = t; else delete all[ck]; store.set('cp', all); };
-  f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = cpAll()[ck] || ''; });
+  f.elements.cpk?.addEventListener('change', () => { saveCp(); ck = cpKey(); f.elements.cpt.value = cpAll()[ck] || ''; paintPace(); });
+  f.elements.nsub?.addEventListener('input', paintPace); paintPace();
+  $('#cpfill').onclick = () => { const p = lastPace(mode === 'naesin' ? subName() : SUBJ()[cpKey()]?.name); if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록 페이스로 채웠어요 · 고쳐 써도 돼요'); } };
   f.elements.subject?.addEventListener('change', () => { sync(); if (f.elements.cpk.value !== f.elements.subject.value) { f.elements.cpk.value = f.elements.subject.value; f.elements.cpk.dispatchEvent(new Event('change')); } });
   let starting = false;
   f.onsubmit = e => {

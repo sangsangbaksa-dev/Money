@@ -3,7 +3,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today, ymd } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { goalsData, recs, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, recs, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
@@ -66,7 +66,7 @@ export function study() {
     <div class="card">
       <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div>
       <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="완료 표시"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="지우기">×</button></li>`).join('')}</ul>
-      <form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
+      ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
@@ -95,6 +95,7 @@ export function study() {
     if (b.dataset.i) { const x = list[+b.dataset.i]; if (x) x.done = !x.done; } else if (b.dataset.del) list.splice(+b.dataset.del, 1);
     setTodayTodos(list); study();
   };
+  $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
   $('#aiplan').onclick = async e => { if (await runPlan(e.currentTarget) && document.body.dataset.view === 'study') { const p0 = $('#plannote'), note = p0.innerHTML, hid = p0.hidden; study(); const p = $('#plannote'); p.hidden = hid; p.innerHTML = note; } };
   bindAsk();

@@ -2,7 +2,7 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
 import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
@@ -92,6 +92,9 @@ function bindTasks() {
     list.innerHTML = items.map((x, i) => `<label><input type="checkbox" data-i="${i}" ${x.done ? 'checked' : ''}>
       <span>${esc(x.t)}${x.min ? ' · ' + esc(x.min) + '분' : ''}</span></label>`).join('') ||
       '<p class="muted">오늘 끝낼 일 한 가지를 적어 보세요.</p>';
+    const c = carryTodos();
+    if (c.items.length) list.insertAdjacentHTML('beforeend', `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>`);
+    $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); paint(); toast('가져왔어요'); });
     list.onchange = e => {
       const i = +e.target.dataset.i, fresh = todayTodos();
       if (day !== today() || !fresh[i] || fresh[i].t !== items[i].t) {
