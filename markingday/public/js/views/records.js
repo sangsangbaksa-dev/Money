@@ -37,7 +37,7 @@ export function records() {
   <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
   <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드려요 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   <section class="two">
-    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${chart(rs, tgt)}</div>
+    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${trendLine(rs, tgt)}${chart(rs, tgt)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
       <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모여요.</p>'}</div>
   </section>
@@ -49,7 +49,7 @@ export function records() {
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small></strong></summary>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
@@ -151,6 +151,24 @@ export function bindBackup() {
       toast(note ? `불러왔어요. ${note}` : '불러왔어요'); records();
     } catch { toast('백업 파일을 읽지 못했어요'); }
   };
+}
+const r1 = v => Math.round(v * 10) / 10, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);
+// 최근 3회 평균과 그 앞 3회 평균 비교 (기록이 4개 미만이면 숨겨요)
+function trendLine(rs, tgt) {
+  const ok = rs.filter(r => Number.isFinite(+r.score));
+  if (ok.length < 4) return '';
+  const avgOf = a => a.reduce((t, r) => t + +r.score, 0) / a.length;
+  const cur = r1(avgOf(ok.slice(-3))), prev = r1(avgOf(ok.slice(-6, -3))), d = r1(cur - prev);
+  const gap = +tgt > 0 ? r1(+tgt - cur) : null;
+  const goal = gap === null ? '' : gap <= 0 ? ' · 목표 달성' : ` · 목표까지 ${gap}점`;
+  return `<p class="trendln">최근 3회 평균 ${cur} · 이전 ${ok.length >= 6 ? 3 : ok.length - 3}회보다 <b class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</b>${goal}</p>`;
+}
+// 같은 과목 바로 앞 기록과 점수 차이 (만점이 다르면 비교하지 않아요)
+function deltaPill(rs, r) {
+  const i = rs.indexOf(r), p = i > 0 ? rs[i - 1] : null;
+  if (!p || !Number.isFinite(+r.score) || !Number.isFinite(+p.score) || !(+r.max > 0) || +r.max !== +p.max) return '';
+  const d = r1(r.score - p.score);
+  return ` <em class="rdlt ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</em>`;
 }
 export function chart(rs, tgt) {
   if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
