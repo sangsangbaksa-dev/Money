@@ -223,3 +223,7 @@
 .dash-now{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 16px;border:1px solid var(--line,#d9dfec);border-radius:14px;background:var(--card,#fff)}
 .dash-now p{margin:0;font-weight:700}
 .dash-now button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:750;white-space:nowrap}
+
+.trendln{margin:0 0 8px;font-size:13px;color:var(--ink2)}.trendln b.up,.rdlt.up{color:var(--ok)}.trendln b.dn,.rdlt.dn{color:var(--bad)}
+.rdlt{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ink3) 14%,transparent);color:var(--ink3);vertical-align:middle}
+.rdlt.up{background:color-mix(in srgb,var(--ok) 15%,transparent)}.rdlt.dn{background:color-mix(in srgb,var(--bad) 15%,transparent)}

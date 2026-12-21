@@ -3,7 +3,7 @@ import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
 import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
-import { renderTagPicker } from '../widgets/stats.js';
+import { TAGS, getTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
 import { bindPhotoNotes, photoNoteCard } from './photo.js';
 
@@ -19,7 +19,11 @@ export function notes(options) {
   const inSub0 = w => (!fr || w.rec.id === fr.id) && (f.s === '전체' || w.rec.subject === f.s);
   const subUnits = [...new Set(all.filter(inSub0).map(w => w.unit).filter(Boolean))];
   if (typeof f.u !== 'string' || (f.u !== '전체' && !subUnits.includes(f.u))) f.u = '전체';
-  const inSub = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
+  const inUnit = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
+  const tagN = Object.fromEntries(TAGS.map(t => [t, 0])); all.filter(inUnit).forEach(w => getTags(w.id).forEach(t => { tagN[t]++; }));
+  const tagList = TAGS.filter(t => tagN[t] > 0), tagAll = all.filter(inUnit).length;
+  if (typeof f.t !== 'string' || !tagList.includes(f.t)) delete f.t; // 옛 기록이나 없어진 태그는 '전체'로
+  const inSub = w => inUnit(w) && (!f.t || getTags(w.id).includes(f.t));
   const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
     : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
     : all.filter(w => inSub(w) && w.status === 'done').reverse();
@@ -34,12 +38,14 @@ export function notes(options) {
   ${fr ? `<div class="chips"><button class="chipb on" id="nf-r" aria-label="시험 하나만 보기 해제">${esc(fr.date)} ${esc(fr.subject)} 시험만 ✕</button></div>` : ''}
   <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
+  ${tagList.length ? `<div class="chips" role="group" aria-label="실수 유형"><button class="chipb ${f.t ? '' : 'on'}" data-t="">전체 유형 ${tagAll}</button>${tagList.map(t => `<button class="chipb ${t === f.t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)} ${tagN[t]}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') + (list.length > 120 ? `<p class="muted">${list.length}개 중 120개만 보여요. 과목이나 단원을 골라 좁혀 보세요.</p>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '고른 과목·단원에는 해당하는 문항이 없어요.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '고른 과목·단원에는 오늘 복습할 문항이 없어요.' : openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
   : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있어요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
   $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
+  $$('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t) f.t = b.dataset.t; else delete f.t; store.set('noteF', f); notes(); });
   const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
