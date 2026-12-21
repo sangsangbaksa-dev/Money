@@ -40,10 +40,10 @@ export function parsePoints(raw, n) {
   const t = String(raw ?? '').trim();
   if (!t) return { ok: true, points: even() };
   const ps = t.split(/[,，\s]+/).filter(Boolean).map(Number); // 엑셀에서 복사한 탭·띄어쓰기 구분도 돼요
-  if (ps.some(v => !Number.isFinite(v) || v < 0)) return { ok: false, points: even(), why: '배점에 숫자가 아닌 값이 있어요' };
+  if (ps.some(v => !Number.isFinite(v) || v < 0)) return { ok: false, points: even(), why: '배점에 숫자가 아닌 값이 있습니다' };
   if (ps.length === 1) return { ok: true, points: Array(n).fill(ps[0]) };
   if (ps.length === n) return { ok: true, points: ps };
-  return { ok: false, points: even(), why: `배점이 ${ps.length}개예요. 문항 수(${n})와 같아야 해요` };
+  return { ok: false, points: even(), why: `배점이 ${ps.length}개입니다. 문항 수(${n})와 같아야 합니다` };
 }
 
 // ───── 문항 유형 ─────
@@ -157,30 +157,30 @@ export function planWeeks(weak, types = []) {
   if (!a) {
     const top = types.length ? `${types[0].t} 고난도 문항` : '심화 문항';
     return [
-      { w: 1, focus: top, todo: '지금 실력을 지키면서 한 단계 어려운 문항에 도전해요' },
-      { w: 2, focus: '실수 줄이기', todo: '시간을 재고 풀고, 틀린 문항은 왜 틀렸는지 한 줄로 적어요' },
-      { w: 3, focus: '다음 단원 미리 보기', todo: '다음 단원 기본 문제로 미리 익혀요' },
-      { w: 4, focus: '확인 시험', todo: '학원 시험으로 실력이 유지되는지 봐요' },
+      { w: 1, focus: top, todo: '지금 실력을 지키면서 한 단계 어려운 문항에 도전합니다' },
+      { w: 2, focus: '실수 줄이기', todo: '시간을 재고 풀고, 틀린 문항은 왜 틀렸는지 한 줄로 적습니다' },
+      { w: 3, focus: '다음 단원 미리 보기', todo: '다음 단원 기본 문제로 미리 익힙니다' },
+      { w: 4, focus: '확인 시험', todo: '학원 시험으로 실력이 유지되는지 확인합니다' },
     ];
   }
   return [
-    { w: 1, focus: a, todo: `${a} 개념을 다시 정리하고 틀린 문항을 다시 풀어요` },
-    { w: 2, focus: b || a, todo: b ? `${b} 개념을 다시 정리하고, ${a} 비슷한 문항 5개로 맞춤 재시험을 봐요` : `${a} 비슷한 문항 5개로 맞춤 재시험을 보고, 틀리면 바로 풀이를 봐요` },
-    { w: 3, focus: [a, b, c].filter(Boolean).join(' · '), todo: '약한 유형을 섞어서 시간 재고 풀어요' },
-    { w: 4, focus: '확인 시험', todo: '학원 시험으로 약한 유형 정답률이 60%를 넘었는지 확인해요' },
+    { w: 1, focus: a, todo: `${a} 개념을 다시 정리하고 틀린 문항을 다시 풉니다` },
+    { w: 2, focus: b || a, todo: b ? `${b} 개념을 다시 정리하고, ${a} 비슷한 문항 5개로 맞춤 재시험을 봅니다` : `${a} 비슷한 문항 5개로 맞춤 재시험을 보고, 틀리면 바로 풀이를 확인합니다` },
+    { w: 3, focus: [a, b, c].filter(Boolean).join(' · '), todo: '약한 유형을 섞어서 시간을 재고 풉니다' },
+    { w: 4, focus: '확인 시험', todo: '학원 시험으로 약한 유형 정답률이 60%를 넘었는지 확인합니다' },
   ];
 }
 // 학부모에게 문자·카톡으로 보낼 글(사람이 쓴 것처럼 짧게)
 export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } = {}) {
   const n = rep.student?.name || '학생', L = [];
   L.push(`[${org || '학원'}] ${n} 학생 학습 리포트`);
-  if (!rep.tries.length) { L.push('아직 채점한 시험이 없어요.'); return L.join('\n'); }
+  if (!rep.tries.length) { L.push('아직 채점한 시험이 없습니다.'); return L.join('\n'); }
   const t = rep.tries.at(-1);
   L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점 (반 평균 ${t.avg}%)`);
   if (rep.tries.length > 1) L.push(`최근 ${rep.tries.length}번 시험 흐름: ${rep.tries.map(q => q.pct + '%').join(' → ')}`);
   if (rep.strong.length) L.push(`잘하는 부분: ${rep.strong.map(s => s.t).join(', ')}`);
   if (rep.weak.length) L.push(`보완할 부분: ${rep.weak.map(w => `${w.t}(${w.rate}%)`).join(', ')}`);
-  if (rep.floor) L.push(`최근 평균이 ${rep.now}%예요. 학교 공통과목 최소 성취수준(40%)보다 낮아서 기초부터 함께 잡을게요.`);
+  if (rep.floor) L.push(`최근 평균이 ${rep.now}%입니다. 학교 공통과목 최소 성취수준(40%)보다 낮아 기초부터 함께 점검하겠습니다.`);
   L.push('', '다음 4주 계획');
   rep.plan.forEach(p => L.push(`${p.w}주: ${p.todo}`));
   if (note.trim()) L.push('', note.trim());
@@ -232,8 +232,8 @@ export function consultPoints(rep) {
   else if (s) L.push(`${s.t} 유형은 정답률 ${s.rate}%로 잘하고 있다고 먼저 말하기`);
   if (rep.floor) L.push(`최근 평균이 ${rep.now}%라 기초부터 다시 잡을지, 학교 진도에 맞출지 함께 정하기`);
   else if (rep.trend === 'down') L.push('점수가 내려간 시기에 결석·시험 준비 시간 변화가 있었는지 여쭤보기');
-  if (rep.missed?.length) L.push(`${rep.missed.at(-1).title} 등 시험 ${rep.missed.length}번을 안 봤어요. 빠진 까닭을 여쭤보기`);
-  if (rep.rush) L.push(`시험 ${rep.rush}번에서 끝 문항들을 몰아 칠했거나 비웠어요. 시간이 모자랐는지, 집에서 시간을 재고 푸는지 여쭤보기`);
+  if (rep.missed?.length) L.push(`${rep.missed.at(-1).title} 등 시험 ${rep.missed.length}번에 응시하지 않았습니다. 빠진 이유 확인 필요`);
+  if (rep.rush) L.push(`시험 ${rep.rush}번에서 끝 문항들을 몰아 칠했거나 비웠습니다. 시간이 모자랐는지, 집에서 시간을 재고 푸는지 여쭤보기`);
   if (w) L.push(`${w.t} 숙제를 집에서도 확인해 주실 수 있는지 여쭤보기`);
   if (rep.trend === 'one') L.push('시험이 한 번뿐이라 다음 시험 뒤 흐름을 다시 알려 드리겠다고 하기');
   return L.slice(0, 3);
@@ -261,8 +261,8 @@ export function classNotice(x, S) {
   const hard = (S.rate || []).map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).filter(([r]) => r < 60);
   // 응시가 1~2명이면 평균이 곧 개인 점수라 평균은 빼요
   const L = [`[${x.title}] 결과 안내`, S.got.length < 3 ? `응시 ${S.got.length}명` : `응시 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
-  if (hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 같이 다시 볼게요.`);
-  else L.push('대부분 문항을 잘 풀었어요.');
-  L.push('개인 점수와 틀린 문항은 따로 알려 드려요.');
+  if (hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 함께 다시 확인하겠습니다.`);
+  else L.push('대부분 문항을 잘 풀었습니다.');
+  L.push('개인 점수와 틀린 문항은 따로 알려 드립니다.');
   return L.join('\n');
 }

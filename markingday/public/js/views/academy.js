@@ -22,71 +22,71 @@ export const resetAcademy = () => { at.org = at.cls = null; at.tab = 'roster'; a
 let seq = 0;
 const stale = my => my !== seq || !location.hash.startsWith('#academy');
 // 불러오기 실패: 저장 실패 문구 대신 다시 시도 버튼을 '불러오는 중' 자리에 둬요
-const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했어요'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했어요. ${esc(e?.message || '인터넷 연결을 확인해 주세요')}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
+const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했습니다.'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(e?.message || '인터넷 연결을 확인해 주세요.')}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
 const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
-const fail = e => toast('저장하지 못했어요: ' + (e?.message || '인터넷 연결을 확인해 주세요'));
+const fail = e => toast('저장하지 못했습니다. ' + (e?.message || '인터넷 연결을 확인해 주세요.'));
 const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
 // 처음 온 원장님이 순서를 헤매지 않게: 반이 없을 때 학원 화면 맨 위에 보여요
-const STEPS = ['반 만들기', '학생 명단 붙여 넣기', '시험 만들고 정답 넣기', '답안지 인쇄하고 채점하기'];
-const startHtml = () => `<div class="card acstart"><h3>시작 순서</h3><p class="muted small">이 순서대로 하면 첫 채점까지 금방이에요.</p>
+const STEPS = ['반 만들기', '학생 명단 붙여 넣기', '시험 만들기·정답 입력', '답안지 인쇄·채점'];
+const startHtml = () => `<div class="card acstart"><h3>시작 순서</h3><p class="muted small">아래 순서대로 진행하면 첫 채점까지 빠르게 마칠 수 있습니다.</p>
   <ol class="acsteps">${STEPS.map((t, i) => `<li${i ? '' : ' class="on" aria-current="step"'}><b>${i + 1}</b><span>${t}</span>${i ? '' : '<em>지금</em>'}</li>`).join('')}</ol>${demoBtn}</div>`;
 // 반을 만들기 전에 성적표가 어떻게 나오는지 가짜 반으로 먼저 봐요(저장 없음)
-const demoBtn = `<p class="muted small">채점하면 무엇이 나오는지 먼저 보고 싶다면 가짜 반으로 둘러볼 수 있어요.</p><button class="btn" data-demo>예시 반 둘러보기</button>`;
+const demoBtn = `<p class="muted small">채점 결과가 어떻게 표시되는지 예시 반으로 미리 확인할 수 있습니다.</p><button class="btn" data-demo>예시 반 둘러보기</button>`;
 const wireDemo = back => $$('[data-demo]').forEach(b => b.onclick = () => { seq++; academyDemo(back); });
 // 반 화면에서 다음에 할 일 한 줄. 학생과 시험이 다 있으면 안 보여요
-const nextHtml = (st, ex) => !st.length ? `<div class="card acnext"><p><b>다음 할 일</b> 학생 명단을 붙여 넣어 주세요.</p><button class="btn" id="acgonext">명단 넣기</button></div>`
-  : !ex.length ? `<div class="card acnext"><p><b>다음 할 일</b> 시험을 만들고 정답을 넣으면 이름이 찍힌 답안지를 인쇄할 수 있어요.</p><button class="btn pri" id="acgonext">새 시험 만들기</button></div>` : '';
+const nextHtml = (st, ex) => !st.length ? `<div class="card acnext"><p><b>다음 할 일</b> 학생 명단을 붙여 넣어 주세요.</p><button class="btn" id="acgonext">명단 등록</button></div>`
+  : !ex.length ? `<div class="card acnext"><p><b>다음 할 일</b> 시험을 만들고 정답을 입력하면 이름이 인쇄된 답안지를 출력할 수 있습니다.</p><button class="btn pri" id="acgonext">새 시험 만들기</button></div>` : '';
 
 // 학생 계정으로는 학원 데이터를 열지 않아요. 원장·강사라면 계정 종류를 바꿔서 써요
 function studentOnly() {
-  app.innerHTML = head('학원용') + `<div class="card"><h3>학생 계정이에요</h3>
-    <p>학원 관리(반·명단·채점·성적표)는 학원 계정에서 써요. 원장님이나 강사님이라면 이 계정을 학원 계정으로 바꾸거나, 학원용 이메일로 새로 가입해 주세요.</p>
-    <div class="row"><button class="btn pri" id="ackind">학원 계정으로 바꾸기</button><button class="btn" data-go="home">학생 홈으로</button></div></div>`;
+  app.innerHTML = head('학원용') + `<div class="card"><h3>학생 계정으로 로그인됨</h3>
+    <p>학원 관리(반·명단·채점·성적표)는 학원 계정에서 이용할 수 있습니다. 원장님이나 강사님이라면 이 계정을 학원 계정으로 전환하거나, 학원용 이메일로 새로 가입해 주세요.</p>
+    <div class="row"><button class="btn pri" id="ackind">학원 계정으로 전환</button><button class="btn" data-go="home">학생 홈</button></div></div>`;
   const b = $('#ackind');
   b.onclick = async () => {
-    if (!await ask('이 계정을 학원 계정으로 바꿀까요? 학생 화면은 닫히고 학원 관리만 보여요. 학생 기록은 그대로 남아요.', '바꾸기')) return;
+    if (!await ask('이 계정을 학원 계정으로 전환하시겠습니까? 학생 화면은 닫히고 학원 관리만 표시됩니다. 학생 기록은 그대로 유지됩니다.', '전환')) return;
     busy(b, true);
     try { await setKind('academy'); academy(); } catch (e) { fail(e); busy(b, false); }
   };
 }
 
 export async function academy() {
-  if (!configured) { app.innerHTML = head('학원용') + `<div class="card"><p>학원용은 계정이 연결된 버전에서만 쓸 수 있어요.</p></div>`; return; }
+  if (!configured) { app.innerHTML = head('학원용') + `<div class="card"><p>학원용은 계정이 연결된 버전에서만 이용할 수 있습니다.</p></div>`; return; }
   if (kind() === 'student') return studentOnly();
   if (at.cls) return classPage();
   if (at.org) return orgPage();
   app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
   let orgs = []; const my = ++seq;
-  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했어요. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했습니다. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
   if (stale(my)) return;
   const last = store.get('acOrg', ''), pick = orgs.find(o => o.id === last);
   if (pick && !academy.listed) { at.org = pick; return orgPage(); }
   app.innerHTML = head('학원용') + `
   <div class="card achero">
-    <h2>채점과 성적표는 마킹데이가 할게요</h2>
-    <p class="muted">반을 만들고 학생 명단을 붙여 넣으면, 이름이 찍힌 OMR 답안지를 인쇄하고 답만 입력하면 채점과 반 성적표가 바로 나와요.</p>
+    <h2>채점과 성적표를 한 번에</h2>
+    <p class="muted">반을 만들고 학생 명단을 붙여 넣으면 이름이 인쇄된 OMR 답안지를 출력할 수 있습니다. 답을 입력하면 채점과 반 성적표가 바로 생성됩니다.</p>
     ${kind() === 'academy' ? '<p><button class="link" data-go="account">내 계정 · 로그아웃</button></p>' : ''}
   </div>
   ${orgs.length ? `<div class="card"><h3>내 학원</h3><div class="aclist">${orgs.map(o => `<button class="acrow" data-org="${esc(o.id)}"><b>${esc(o.name)}</b><span>${o.role === 'owner' ? '원장' : '강사'}</span>${icon('arrow')}</button>`).join('')}</div></div>` : ''}
   <div class="card"><h3>새 학원 만들기</h3>
     <form id="acnew" class="acform"><label>학원 이름<input name="n" maxlength="60" required placeholder="예: 바른수학학원"></label>
-    <label>내 이름(학생·강사에게 보여요)<input name="m" maxlength="40" value="${esc(myName())}"></label>
+    <label>내 이름(학생·강사에게 표시됨)<input name="m" maxlength="40" value="${esc(myName())}"></label>
     <button class="btn pri">만들기</button></form>${demoBtn}</div>
-  <div class="card"><h3>초대 코드로 들어가기</h3><p class="muted">원장님이 준 8자리 코드를 넣으면 강사로 들어가요.</p>
-    <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">들어가기</button></form></div>`;
+  <div class="card"><h3>초대 코드로 참여</h3><p class="muted">원장님께 받은 8자리 코드를 입력하면 강사로 참여할 수 있습니다.</p>
+    <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">참여</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
   wireDemo(() => { academy.listed = true; academy(); });
   $('#acnew').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
-    if (!f.elements.n.value.trim()) return toast('학원 이름을 넣어 주세요');
+    if (!f.elements.n.value.trim()) return toast('학원 이름을 입력해 주세요.');
     busy(b, true);
-    try { const id = await A.createOrg(f.elements.n.value.trim(), f.elements.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원을 만들었어요'); at.org = null; await academy(); }
+    try { const id = await A.createOrg(f.elements.n.value.trim(), f.elements.m.value.trim()); store.set('acOrg', id); academy.listed = false; toast('학원이 생성되었습니다.'); at.org = null; await academy(); }
     catch (er) { fail(er); busy(b, false); }
   };
   $('#acjoin').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return; busy(b, true);
-    try { const id = await A.joinOrg(f.elements.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 들어왔어요'); await academy(); }
-    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 맞지 않거나 이미 쓴 코드예요' : /too many tries/.test(er.message) ? '코드를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' : '들어가지 못했어요: ' + er.message); busy(b, false); }
+    try { const id = await A.joinOrg(f.elements.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 참여했습니다.'); await academy(); }
+    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 올바르지 않거나 이미 사용된 코드입니다.' : /too many tries/.test(er.message) ? '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요.' : '참여하지 못했습니다. ' + er.message); busy(b, false); }
   };
 }
 
@@ -101,17 +101,17 @@ async function orgPage() {
   const nameOf = uid => mem.find(m => m.user_id === uid)?.name || '이름 없음';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `${cls.length ? '' : startHtml()}
   <div class="card"><div class="dash-title"><h2>반 <small>${cls.length}개</small></h2></div>
-    ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없어요. 첫 반을 만들어 보세요.</p>`}
+    ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없습니다. 첫 반을 만들어 보세요.</p>`}
     <form id="acnewc" class="acform row"><input name="n" aria-label="반 이름" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" aria-label="학년" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
   </div>
-  ${cls.length ? `<div class="card" id="acsum"><div class="acrow2"><h3>반별 현황</h3><button class="btn" id="acsumb">불러오기</button></div><p class="muted small">반마다 최근 시험 평균과 떨어진 학생 수를 한 표로 봐요.</p><div id="acsumt"></div></div>` : ''}
+  ${cls.length ? `<div class="card" id="acsum"><div class="acrow2"><h3>반별 현황</h3><button class="btn" id="acsumb">불러오기</button></div><p class="muted small">반별 최근 시험 평균과 점수가 하락한 학생 수를 한 표로 확인합니다.</p><div id="acsumt"></div></div>` : ''}
   <div class="card"><h3>선생님 <small>${mem.length}명</small></h3>
     <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
     ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들기</button>
-    ${inv.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i => `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 한 번만 쓸 수 있어요</span></p>`).join('')}
-    <p class="muted small">강사는 마킹데이 계정으로 가입한 뒤 학원용 화면에서 이 코드를 넣어요. 강사는 자기가 만든 반만 봐요.</p>` : ''}
+    ${inv.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i => `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 1회만 사용 가능</span></p>`).join('')}
+    <p class="muted small">강사는 마킹데이 계정으로 가입한 뒤 학원용 화면에서 이 코드를 입력합니다. 강사는 본인이 만든 반만 볼 수 있습니다.</p>` : ''}
   </div>
-  ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 바꾸기</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
+  ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 변경</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };
   $$('[data-cls]').forEach(b => b.onclick = () => { at.cls = cls.find(c => c.id === b.dataset.cls); at.tab = 'roster'; classPage(); });
   wireDemo(orgPage);
@@ -121,24 +121,24 @@ async function orgPage() {
       const html = await orgSummaryHtml(cls); if (stale(my2) || !$('#acsumt')) return;
       $('#acsumt').innerHTML = html; b.hidden = true;
       $$('#acsumt [data-cls]').forEach(x => x.onclick = () => { at.cls = cls.find(c => c.id === x.dataset.cls); at.tab = 'book'; classPage(); });
-      $('#acsumcp')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(ev.currentTarget.dataset.text); toast('반별 현황을 복사했어요. 원장님 메모나 단톡에 붙여 넣으면 돼요'); } catch { toast('복사하지 못했어요. 표를 직접 골라 복사해 주세요'); } });
-    } catch { if (!stale(my2)) { toast('반별 현황을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); busy(b, false); } }
+      $('#acsumcp')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(ev.currentTarget.dataset.text); toast('반별 현황이 복사되었습니다. 원장님 메모나 단체 대화방에 붙여 넣으세요.'); } catch { toast('복사하지 못했습니다. 표를 직접 선택해 복사해 주세요.'); } });
+    } catch { if (!stale(my2)) { toast('반별 현황을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'); busy(b, false); } }
   });
   $('#acnewc').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
     const name = f.elements.n.value.trim().replace(/\s+/g, ' '), grade = f.elements.g.value.trim();
-    if (!name) return toast('반 이름을 넣어 주세요');
+    if (!name) return toast('반 이름을 입력해 주세요.');
     busy(b, true);
     // 같은 이름 반이 이미 있으면 한 번 물어봐요 (답안지·성적표에서 헷갈려요)
-    if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있어요. 같은 이름으로 또 만들까요?`, '만들기')) return busy(b, false);
+    if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있습니다. 같은 이름으로 또 만드시겠습니까?`, '만들기')) return busy(b, false);
     try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); }
   };
-  $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사했어요)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
-  $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보낼까요? 맡은 반은 원장님이 볼 수 있어요.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
+  $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사되었습니다)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
+  $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보내시겠습니까? 담당 반은 원장님이 계속 볼 수 있습니다.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
   $$('[data-tc]').forEach(s => s.onchange = async () => {
     s.disabled = true;
     try {
-      await A.setTeacher(s.dataset.tc, s.value); toast('담당을 바꿨어요');
+      await A.setTeacher(s.dataset.tc, s.value); toast('담당이 변경되었습니다.');
       // 위쪽 반 목록의 담당 이름도 바로 바꿔요 (예전엔 다시 들어와야 바뀌었어요)
       const c = cls.find(x => x.id === s.dataset.tc), row = $$('#app .acrow[data-cls]').find(x => x.dataset.cls === s.dataset.tc);
       if (c) c.teacher_id = s.value;
@@ -151,7 +151,7 @@ async function classPage() {
   if (!location.hash.startsWith('#academy')) return;
   const o = at.org, c = at.cls;
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
-  const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 지우기</button></div></header>
+  const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 삭제</button></div></header>
   <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}">누적 성적표</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   $('#acback').onclick = () => { at.cls = null; orgPage(); };
@@ -167,16 +167,16 @@ async function classPage() {
     ${rosterTable(st)}
   </div>
   ${moveHtml(st)}
-  <div class="card"><h3>한 번에 넣기</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>. 엑셀에서 세 칸을 복사해 붙여 넣어도 돼요.</p>
+  <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
-    <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단에 넣기</button></div>` : `
+    <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button></div>` : `
   <div class="card"><div class="dash-title"><h2>시험 <small>${ex.length}개</small></h2><button class="btn pri" id="acnewx">새 시험</button></div>
-    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 넣으면 답안지 인쇄와 채점을 할 수 있어요.</p>`}
+    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
   $('#acback').onclick = () => { at.cls = null; orgPage(); };
   $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
-  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 지울까요? 학생 명단과 시험, 채점 결과가 모두 지워지고 되돌릴 수 없어요.`, '지우기')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
+  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
   if (at.tab === 'roster') wireMove({ org: o, cls: c, st });
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
@@ -185,14 +185,14 @@ async function classPage() {
   if (ta) {
     // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요
     const skipped = (txt, n) => Math.max(0, txt.split(/\r?\n/).filter(l => l.trim()).length - n);
-    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 넣어요` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 빼요` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
+    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
     $('#acadd').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
       try {
-      const list = parseRoster(ta.value); if (!list.length) return toast('넣을 학생이 없어요');
-      if (st.length + list.length > 300) return toast('한 반에는 300명까지 넣을 수 있어요');
+      const list = parseRoster(ta.value); if (!list.length) return toast('등록할 학생이 없습니다.');
+      if (st.length + list.length > 300) return toast('한 반에는 300명까지 등록할 수 있습니다.');
       if (!await confirmDups(st, list)) return;
-      const r = await A.addStudents(o.id, c.id, list); toast(r.cut ? `${r.added}명을 넣었어요. ${r.cut}명은 한 번에 300명까지라 빠졌어요. 나눠서 다시 넣어 주세요` : r.added ? `${r.added}명을 넣었어요` : '이름이 있는 학생이 없어요'); classPage();
+      const r = await A.addStudents(o.id, c.id, list); toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); classPage();
       } catch (er) { fail(er); } finally { btn.disabled = false; }
     };
   }
@@ -217,7 +217,7 @@ async function gradedCounts(list, st, my, open) {
     if (sp && got[i] !== null && !sp.dataset.got) { sp.dataset.got = '1'; sp.textContent += ` · 채점 ${got[i]}/${st.length}명`; }
   });
   if (list.length && got.every(g => g === 0) && !$('#app .acnext')) {
-    $('#app .actabs')?.insertAdjacentHTML('afterend', `<div class="card acnext"><p><b>다음 할 일</b> 이름이 찍힌 답안지를 인쇄해 시험을 보고, 학생 답을 넣으면 채점과 성적표가 나와요.</p><button class="btn pri" id="acgograde">채점하러 가기</button></div>`);
+    $('#app .actabs')?.insertAdjacentHTML('afterend', `<div class="card acnext"><p><b>다음 할 일</b> 이름이 인쇄된 답안지로 시험을 본 뒤 학생 답을 입력하면 채점과 성적표가 생성됩니다.</p><button class="btn pri" id="acgograde">채점하기</button></div>`);
     $('#acgograde')?.addEventListener('click', () => open(list[0]));
   }
 }

@@ -5,9 +5,9 @@ import { r1, smsBytes, smsKind, tidyTel, wrongOf } from './academy.js';
 // x: 시험, s: 학생, r: 결과, S: classStats 결과, opt: { org, teacher }
 export function examSmsText(x, s, r, S, opt = {}) {
   const w = wrongOf(r), head = opt.org ? `[${opt.org}] ` : '';
-  const L = [`${head}${s.name} 학생 ${x.title} 결과예요.`];
+  const L = [`${head}${s.name} 학생 ${x.title} 결과입니다.`];
   L.push(`점수 ${r1(+r.score || 0)}점 / ${r1(+r.max || 0)}점` + (S.got.length >= 3 ? ` (반 평균 ${S.avg}점)` : ''));
-  L.push(w.length ? `틀린 문항: ${w.slice(0, 12).join(', ')}번${w.length > 12 ? ` 외 ${w.length - 12}개` : ''}` : '모두 맞혔어요.');
+  L.push(w.length ? `틀린 문항: ${w.slice(0, 12).join(', ')}번${w.length > 12 ? ` 외 ${w.length - 12}개` : ''}` : '모두 맞혔습니다.');
   if (opt.teacher) L.push(`- ${opt.teacher} 드림`);
   return L.join('\n');
 }

@@ -4,18 +4,18 @@ import { configured, currentUser, db } from './account.js';
 export const ready = () => configured && !!currentUser();
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
 // 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
-const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 바뀌었어요. 새로 고침 해 주세요'); return r; };
+const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 변경되었습니다. 새로 고침해 주세요'); return r; };
 const T = async t => (await db()).from(t);
 // 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자
 const clip = (v, n = 50) => String(v ?? '').trim().slice(0, n);
-const me = () => { const id = currentUser()?.id; if (!id) throw new Error('로그인이 필요해요'); return id; };
+const me = () => { const id = currentUser()?.id; if (!id) throw new Error('로그인이 필요합니다'); return id; };
 
 export const myOrgs = async () => {
   const me = currentUser()?.id; if (!me) return [];
   const rows = await run((await T('ac_members')).select('role, name, org:ac_orgs(id, name, plan, created_at)').eq('user_id', me));
   return (rows || []).filter(r => r.org).map(r => ({ ...r.org, role: r.role, myName: r.name }));
 };
-export const createOrg = async (name, myName) => { const id = await run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) })); if (!id) throw new Error('학원을 만들지 못했어요. 잠시 뒤 다시 해 주세요'); return id; };
+export const createOrg = async (name, myName) => { const id = await run((await db()).rpc('ac_create_org', { p_name: clip(name), p_my_name: clip(myName, 40) })); if (!id) throw new Error('학원을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요'); return id; };
 // 틀린 코드면 서버가 null을 줘요(시도 횟수를 세려고 예외 대신)
 export const joinOrg = async (code, myName) => { const id = await run((await db()).rpc('ac_join', { p_code: clip(code, 20).toUpperCase(), p_my_name: clip(myName, 40) })); if (!id) throw new Error('invalid code'); return id; };
 export const members = async org => run((await T('ac_members')).select('user_id, role, name').eq('org_id', org).order('created_at'));

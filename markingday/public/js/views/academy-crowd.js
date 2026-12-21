@@ -16,18 +16,18 @@ const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.w
 export function keyHtml(x, S) {
   const K = keyCheck(x, S.got).slice(0, SHOW);
   if (!K.length) return '';
-  return `<div class="card ackey"><h3>정답을 다시 확인해 볼 문항 <small class="muted">점수 높은 학생이 더 틀렸어요</small></h3>
+  return `<div class="card ackey"><h3>정답을 다시 확인해 볼 문항 <small class="muted">점수 높은 학생의 오답이 더 많음</small></h3>
     <ul class="accrowd">${K.map(c => `<li><b>${c.q}번</b> 입력한 정답 ${CIRCLED[c.ans] || c.ans} · 점수 높은 ${c.m}명 정답률 ${c.hi}%, 점수 낮은 ${c.m}명 ${c.lo}%${c.k ? `<br><small class="muted">점수 높은 학생이 많이 고른 답 ${CIRCLED[c.pick] || c.pick} (${c.m}명 중 ${c.k}명)</small>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">정답을 잘못 넣었거나 문항에 헷갈리는 부분이 있을 수 있어요. 정답을 고치면 이미 채점한 학생도 새 정답으로 다시 채점돼요.</p>
+    <p class="muted small">정답을 잘못 입력했거나 문항에 혼동하기 쉬운 부분이 있을 수 있습니다. 정답을 수정하면 이미 채점한 학생도 새 정답으로 다시 채점됩니다.</p>
     <button class="btn" id="ackeyedit">정답 고치러 가기</button></div>`;
 }
 export function rushHtml(x, S) {
   const R = rushTail(x, S.got);
   if (!R.length) return '';
-  return `<div class="card"><h3>끝부분을 몰아 칠했거나 비운 학생 <small class="muted">시간이 모자랐을 수 있어요</small></h3>
+  return `<div class="card"><h3>끝부분을 몰아 칠했거나 비운 학생 <small class="muted">시간이 부족했을 가능성</small></h3>
     <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${esc(r.s.name)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
     ${R.length > 10 ? `<p class="muted small">외 ${R.length - 10}명</p>` : ''}
-    <p class="muted small">점수만 보면 모르는 부분이에요. 다음 시험 전에 문항마다 쓸 시간을 학생과 같이 정해 보세요.</p></div>`;
+    <p class="muted small">점수만으로는 알기 어려운 부분입니다. 다음 시험 전에 문항별 시간 배분을 학생과 함께 정해 보세요.</p></div>`;
 }
 export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
@@ -35,10 +35,10 @@ export function crowdHtml(x, S) {
   const C = wrongCrowd(x, S.got).slice(0, SHOW);
   if (!C.length) return '';
   const texts = qtexts(x.id);
-  return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오해일 수 있어요</small></h3>
-    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 골랐어요. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
+  return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오개념일 가능성</small></h3>
+    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
       ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 고른 까닭부터 물어보면 어디서 헷갈렸는지 빨리 찾을 수 있어요.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오해 까닭과 확인 문항도 만들어 줘요.' : ''}</p></div>`;
+    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오개념의 원인과 확인 문항도 만들어 드립니다.' : ''}</p></div>`;
 }
 
 export function wireCrowd(ctx, x, S) {
@@ -51,7 +51,7 @@ export function wireCrowd(ctx, x, S) {
     const [main, ans = ''] = j.text.replace(/\*\*|^#+\s*/gm, '').split(/\n\s*-{3,}\s*\n/);
     // 학생에게 나눠 줄 것은 "3. 확인 문항" 아래만이라, 그 부분만 따로 인쇄해요(오해 까닭·짚을 말은 선생님용)
     const check = main.split(/^\s*3\.\s*확인 문항\s*:?\s*/m)[1]?.trim();
-    host.innerHTML = `<div class="acrtq">${esc(main.trim())}</div>${check ? `<button class="btn sm" data-mrp>${icon('print')} 확인 문항만 인쇄</button>` : ''}${ans.trim() ? `<details><summary>확인 문항 정답</summary><div class="acrtq">${esc(ans.trim())}</div></details>` : ''}<p class="muted small">AI의 추측이에요. 수업 전에 선생님이 한 번 확인해 주세요.</p>`;
+    host.innerHTML = `<div class="acrtq">${esc(main.trim())}</div>${check ? `<button class="btn sm" data-mrp>${icon('print')} 확인 문항만 인쇄</button>` : ''}${ans.trim() ? `<details><summary>확인 문항 정답</summary><div class="acrtq">${esc(ans.trim())}</div></details>` : ''}<p class="muted small">AI의 추정 결과입니다. 수업 전에 선생님께서 한 번 확인해 주세요.</p>`;
     host.hidden = false;
     $('[data-mrp]', host)?.addEventListener('click', () => {
       const d = document.createElement('div');
@@ -61,6 +61,6 @@ export function wireCrowd(ctx, x, S) {
       const done = () => { document.body.classList.remove('acprinting'); d.remove(); removeEventListener('afterprint', done); };
       addEventListener('afterprint', done); setTimeout(() => print(), 50);
     });
-    toast('오해 풀이를 만들었어요');
+    toast('오개념 풀이가 생성되었습니다.');
   });
 }

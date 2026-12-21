@@ -313,7 +313,7 @@ await test('parentReport.missed: 첫 응시 뒤 빠진 시험만', () => {
   const res = { a: { o: R }, b: { s: R, o: R }, c: { o: R }, d: { s: R, o: R } };
   const rep = D.parentReport({ id: 's' }, ex, res);
   assert.deepEqual(rep.missed.map(x => x.id), ['c']);
-  assert.ok(D.consultPoints(rep).some(t => t.includes('시험 1번을 안 봤어요')));
+  assert.ok(D.consultPoints(rep).some(t => t.includes('시험 1번에 응시하지 않았습니다')));
   assert.deepEqual(D.parentReport({ id: 'z' }, ex, res).missed, []);
 });
 await test('classConsultText: 원장님 보고 글', () => {
@@ -538,7 +538,7 @@ await test('붙여넣기: 같은 답은 건드리지 않고, 다른 답은 바�
   const plan = PA.planFill(p, { a: '1 2 3 4 5', b: '22222', e: '' }, 5);
   assert.deepEqual(plan.fill, [{ sid: 'b', value: '11111' }, { sid: 'e', value: '5----' }]);
   assert.equal(plan.changed, 1); assert.equal(plan.same, 1);
-  assert.match(PA.pasteSummary(p, plan), /^2명 채워요 · 바뀌는 학생 1명/);
+  assert.match(PA.pasteSummary(p, plan), /^2명 입력 예정 · 바뀌는 학생 1명/);
 });
 await test('붙여넣기: 답 없는 줄·두 번 나온 이름·보기 수 넘는 숫자', () => {
   const p = PA.parsePasted('김민준\t\t\n최유나\t11\n최유나\t15', pst, 2, 4);
@@ -654,8 +654,8 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
     const rows = M.examSmsRows(x, st, byR, S, { org: '바른학원' });
     assert.equal(rows.length, 3);
     assert.equal(rows[1][1], '010-1234-5678');
-    assert.ok(rows[1][2].startsWith('[바른학원] 김민준 학생 단원평가 결과예요.') && rows[1][2].includes('점수 85점 / 100점 (반 평균 72점)') && rows[1][2].includes('틀린 문항: 3, 7번'));
-    assert.ok(rows[2][2].includes('모두 맞혔어요') && rows[2][3].includes('연락처 없음'));
+    assert.ok(rows[1][2].startsWith('[바른학원] 김민준 학생 단원평가 결과입니다.') && rows[1][2].includes('점수 85점 / 100점 (반 평균 72점)') && rows[1][2].includes('틀린 문항: 3, 7번'));
+    assert.ok(rows[2][2].includes('모두 맞혔습니다') && rows[2][3].includes('연락처 없음'));
     assert.ok(!M.examSmsText(x, st[0], byR.a, { got: [{}], avg: 85 }).includes('반 평균'), '응시 적으면 평균 빼요');
   });
 }

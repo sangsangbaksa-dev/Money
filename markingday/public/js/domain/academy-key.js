@@ -38,8 +38,8 @@ const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + (xs.length > max ? `
 // 짧은 경고 문장들. 문제가 없으면 빈 배열
 export function keyWarnings(c, k = 5) {
   const w = [];
-  if (c.extra) w.push(`문항 수보다 ${c.extra}개 더 넣었어요`);
-  if (c.over.length) w.push(`${nums(c.over)}번은 보기(${k}개)보다 큰 숫자라 빈칸이 돼요`);
+  if (c.extra) w.push(`문항 수보다 ${c.extra}개 더 입력되었습니다`);
+  if (c.over.length) w.push(`${nums(c.over)}번은 보기(${k}개)보다 큰 숫자라 빈칸으로 처리됩니다`);
   const empty = c.blank.length + c.missing;
   if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}번${c.missing ? ` 등` : ''})` : ''}`);
   return w;

@@ -73,12 +73,12 @@ export function planFill(parsed, cur, n, k = 5) {
 // 미리보기 한 줄: "3명 채워요 · 바뀌는 학생 1명 · 명단에 없는 이름: 박서준 · 같은 이름이 둘: 김민준"
 export function pasteSummary(p, plan) {
   const few = a => (a.length > 5 ? `${a.slice(0, 5).join(', ')} 외 ${a.length - 5}명` : a.join(', '));
-  const out = [plan.fill.length ? `${plan.fill.length}명 채워요` : p.rows.length ? '채울 학생이 없어요(이미 같은 답이에요)' : '채울 학생이 없어요'];
+  const out = [plan.fill.length ? `${plan.fill.length}명 입력 예정` : p.rows.length ? '채울 학생이 없습니다(이미 같은 답입니다)' : '채울 학생이 없습니다'];
   if (plan.changed) out.push(`바뀌는 학생 ${plan.changed}명`);
   if (plan.same) out.push(`이미 같은 답 ${plan.same}명`);
   if (p.unknown.length) out.push(`명단에 없는 이름: ${few(p.unknown)}`);
   if (p.dup.length) out.push(`같은 이름이 둘: ${few(p.dup)} (직접 넣어 주세요)`);
-  if (p.twice.length) out.push(`두 번 나온 이름: ${few(p.twice)} (아래 줄로 넣어요)`);
+  if (p.twice.length) out.push(`두 번 나온 이름: ${few(p.twice)} (아래 줄로 넣습니다)`);
   if (p.noAns.length) out.push(`답이 없는 줄: ${few(p.noAns)}`);
   return out.join(' · ');
 }
