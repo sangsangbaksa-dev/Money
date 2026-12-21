@@ -131,6 +131,8 @@
 .heatsec{margin:12px 0 0;display:grid;gap:8px}
 .heatsecmsg{margin:0;font-size:13px;line-height:1.55;color:var(--ink2)}
 .heatsecmsg b{color:var(--bad)}
+.heatslow{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--ink2)}
+.heatslow b{color:var(--bad)}
 .secbars{display:flex;gap:6px;align-items:stretch}
 .secbar{flex:1;min-width:0;display:grid;grid-template-rows:44px auto auto;justify-items:center;gap:2px;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
 .secbar i{align-self:end;width:70%;max-width:36px;border-radius:5px 5px 2px 2px;background:color-mix(in srgb,var(--bad) 35%,var(--soft))}

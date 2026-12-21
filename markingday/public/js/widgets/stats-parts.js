@@ -67,6 +67,27 @@ export function renderTagStats(container, subject = '전체', records) {
 }
 
 // ───────── 4. 문항 번호별 오답 지도 ─────────
+// 기록의 qt는 { 문항번호: 초 }예요. 없거나 배열·이상한 값이면 그 기록은 건너뛰어요
+function qtOf(r) {
+  if (!isObj(r.qt)) return null;
+  const m = {};
+  for (const [k, v] of Object.entries(r.qt)) { const q = Number(k), t = Number(v); if (Number.isInteger(q) && q >= 1 && q <= 200 && v !== null && v !== '' && Number.isFinite(t) && t >= 0) m[q] = t; }
+  return Object.keys(m).length ? m : null;
+}
+// 번호별 평균 시간과 '오래 걸리고 자주 틀린 번호'. 시간 기록 있는 시험이 2회 미만이면 문장 없음
+function timeData(rs, cells) {
+  const ts = rs.map(qtOf).filter(Boolean), out = { count: ts.length, slowWrong: [] };
+  if (!ts.length) return out;
+  const avg = {};
+  for (const c of cells) { const v = ts.map(m => m[c.q]).filter(x => x !== undefined); if (v.length) { avg[c.q] = v.reduce((a, b) => a + b, 0) / v.length; c.avg = Math.round(avg[c.q]); } }
+  const all = Object.values(avg);
+  if (ts.length < 2 || !all.length) return out;
+  const mean = all.reduce((a, b) => a + b, 0) / all.length;
+  out.slowWrong = cells.filter(c => avg[c.q] !== undefined && avg[c.q] >= mean * 1.5 && c.rate >= 0.4).sort((a, b) => avg[b.q] - avg[a.q] || a.q - b.q).slice(0, 3);
+  out.slowWrong.sort((a, b) => a.q - b.q);
+  return out;
+}
+const fmtSec = s => { const t = Math.round(s), m = Math.floor(t / 60), r = t % 60; return m ? (r ? `${m}분 ${r}초` : `${m}분`) : `${t}초`; };
 export function heatData(records, subject) {
   const rs = (Array.isArray(records) ? records : []).filter(r => isObj(r) && r.subject === subject && +r.total > 0);
   const total = Math.min(200, Math.max(0, ...rs.map(r => Math.round(+r.total)))), cells = [];
@@ -74,7 +95,8 @@ export function heatData(records, subject) {
     const n = rs.filter(r => +r.total >= q).length, w = rs.filter(r => +r.total >= q && wrongQs(r).includes(q)).length;
     cells.push({ q, n, w, rate: n ? w / n : 0 });
   }
-  return { n: rs.length, cells, top: cells.filter(c => c.w).sort((a, b) => b.w - a.w || b.rate - a.rate || a.q - b.q).slice(0, 5) };
+  const timed = timeData(rs, cells);
+  return { n: rs.length, cells, timed, slowWrong: timed.slowWrong, top: cells.filter(c => c.w).sort((a, b) => b.w - a.w || b.rate - a.rate || a.q - b.q).slice(0, 5) };
 }
 const level = rate => (rate <= 0 ? 0 : Math.min(5, Math.ceil(rate * 5)));
 // 10문항씩 묶은 구간별 오답률: 어느 구간(후반 고난도 등)에서 자주 무너지는지
@@ -91,12 +113,18 @@ function secHtml(cells) {
   return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높아요 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
     <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${x === worst ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
 }
+function slowHtml(list) {
+  if (!list?.length) return '';
+  const t = Math.round(list.reduce((a, c) => a + c.avg, 0) / list.length), r = Math.round(list.reduce((a, c) => a + c.rate, 0) / list.length * 100);
+  return `<p class="heatslow">오래 걸리고 자주 틀린 번호: <b>${list.map(c => c.q).join('·')}번</b> (평균 ${fmtSec(t)}, 오답률 ${r}%)</p>`;
+}
 export function renderHeatmap(container, records, subject) {
-  const { n, cells, top } = heatData(records, subject);
+  const { n, cells, top, slowWrong } = heatData(records, subject);
   if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드려요.</p></div>`; return; }
   container.innerHTML = `<div class="heatw">
     <p class="muted">${esc(subject)} ${n}회 기준 · 진할수록 자주 틀린 번호</p>
-    <div class="heat" role="list">${cells.map(c => `<span role="listitem" class="hc l${level(c.rate)}" title="${c.q}번 · ${c.n}회 중 ${c.w}회 틀림 (${Math.round(c.rate * 100)}%)" aria-label="${c.q}번 ${c.n}회 중 ${c.w}회 틀림">${c.q}</span>`).join('')}</div>
+    <div class="heat" role="list">${cells.map(c => `<span role="listitem" class="hc l${level(c.rate)}" title="${c.q}번 · ${c.n}회 중 ${c.w}회 틀림 (${Math.round(c.rate * 100)}%)${c.avg !== undefined ? ` · 평균 ${fmtSec(c.avg)}` : ''}" aria-label="${c.q}번 ${c.n}회 중 ${c.w}회 틀림${c.avg !== undefined ? `, 평균 ${fmtSec(c.avg)}` : ''}">${c.q}</span>`).join('')}</div>
+    ${slowHtml(slowWrong)}
     ${secHtml(cells)}
     <div class="heatleg" aria-hidden="true"><span>안 틀림</span>${[0, 1, 2, 3, 4, 5].map(l => `<i class="hc l${l}"></i>`).join('')}<span>매번 틀림</span></div>
     <h3 class="mt">가장 자주 틀리는 번호</h3>

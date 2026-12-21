@@ -119,6 +119,7 @@
 .whyrow:first-of-type{margin-top:10px}
 .whyrow>b{padding-top:8px;font-variant-numeric:tabular-nums}
 .whyrow .tagp{gap:6px}
+.whyunit{margin-top:8px;width:100%;max-width:260px;min-height:36px;font-size:14px}
 .whyrow .tagb{min-height:32px;padding:5px 11px;font-size:13px}
 /* 결과 화면 · 핵심 먼저, 나머지는 접어 두기 */
 .result .rsum{margin:0;font-size:14px;font-weight:600;color:var(--ink2)}
