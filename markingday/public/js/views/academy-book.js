@@ -24,15 +24,15 @@ function tableHtml(book) {
 }
 
 export function bookHtml(st, data) {
-  if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있어요. 명단을 넣고 시험을 채점하면 여기에 모여요.</p></div>`;
+  if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다. 명단을 등록하고 시험을 채점하면 이곳에 정리됩니다.</p></div>`;
   const book = gradeBook(st, data?.exams, data?.results);
-  if (!book.exams.length) return `<div class="card"><h2>누적 성적표</h2><p class="muted">채점한 시험이 아직 없어요. 시험·채점 탭에서 점수를 넣으면 시험마다 한 칸씩 쌓여요.</p></div>`;
+  if (!book.exams.length) return `<div class="card"><h2>누적 성적표</h2><p class="muted">채점한 시험이 아직 없습니다. 시험·채점 탭에서 점수를 입력하면 시험별로 정리됩니다.</p></div>`;
   const miss = book.rows.filter(r => r.miss).length;
   return `<div class="card" id="acbk"><div class="acrow2"><h2>누적 성적표 <small>시험 ${book.exams.length}개</small></h2>
-    <div><button class="btn" id="acbkcsv">엑셀로 받기</button> <button class="btn" id="acbkpr">${icon('print')} 인쇄</button></div></div>
-    <p class="muted small">점수는 100점 기준으로 바꿔 보여요. 채점한 최근 시험 8개까지 모아요. 이름을 누르면 그 학생의 학부모 리포트가 열려요.</p>
-    ${book.drops.length ? `<p class="acbk-note">바로 앞 시험보다 ${DROP}점 넘게 떨어진 학생 ${book.drops.length}명: ${book.drops.map(r => esc(r.s.name)).join(', ')}. 상담 전에 먼저 살펴보세요.</p>` : ''}
-    ${miss ? `<p class="muted small">반에 들어온 뒤 한 번 이상 시험을 빠진 학생이 ${miss}명 있어요. 빠진 칸은 "결시", 들어오기 전 시험은 "-"로 보여요.</p>` : ''}
+    <div><button class="btn" id="acbkcsv">엑셀 저장</button> <button class="btn" id="acbkpr">${icon('print')} 인쇄</button></div></div>
+    <p class="muted small">점수는 100점 기준으로 환산하며, 채점한 최근 시험 8개까지 표시합니다. 이름을 누르면 해당 학생의 학부모 리포트가 열립니다.</p>
+    ${book.drops.length ? `<p class="acbk-note">바로 앞 시험보다 ${DROP}점 넘게 떨어진 학생 ${book.drops.length}명: ${book.drops.map(r => esc(r.s.name)).join(', ')}. 상담 전에 먼저 확인하세요.</p>` : ''}
+    ${miss ? `<p class="muted small">반에 들어온 뒤 한 번 이상 결시한 학생이 ${miss}명 있습니다. 결시한 칸은 "결시", 등록 전 시험은 "-"로 표시됩니다.</p>` : ''}
     <div class="actabs acbk-sort" role="group" aria-label="정렬">${SORTS.map(([k, t]) => `<button class="${k === sortBy ? 'on' : ''}" data-bks="${k}" aria-pressed="${k === sortBy}">${t}</button>`).join('')}</div>
     <div id="acbkt">${tableHtml(book)}</div></div>`;
 }
@@ -49,7 +49,7 @@ export function wireBook(ctx, st, data, back) {
     $('#acbkt').innerHTML = tableHtml(book); wireNames();
   });
   $('#acbkcsv').onclick = () => {
-    if (!saveCsv(bookCsvRows(book), `${ctx.cls.name}_누적성적표_${today()}.csv`)) toast('이 화면에서는 파일을 받을 수 없어요. 인터넷 브라우저에서 열어 주세요');
+    if (!saveCsv(bookCsvRows(book), `${ctx.cls.name}_누적성적표_${today()}.csv`)) toast('이 화면에서는 파일을 받을 수 없습니다. 인터넷 브라우저에서 열어 주세요.');
   };
   $('#acbkpr').onclick = () => {
     document.body.classList.add('acprinting'); box.classList.add('acpr');
@@ -76,12 +76,12 @@ export async function orgSummaryHtml(cls) {
       return { c, s: classSummary(st, d.exams, d.results, ex) };
     } catch { return { c, s: null }; }
   });
-  const text = [summaryText([], today()), ...sums.map(({ c, s }) => (s ? summaryText([{ name: c.name, s }]).split('\n').slice(1).join('\n') : `${c.name}: 불러오지 못했어요`))].join('\n');
-  return `<table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>채점</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => (!s ? `<tr><td>${esc(c.name)}</td><td colspan="6" class="muted">불러오지 못했어요</td></tr>` : `<tr>
+  const text = [summaryText([], today()), ...sums.map(({ c, s }) => (s ? summaryText([{ name: c.name, s }]).split('\n').slice(1).join('\n') : `${c.name}: 불러오지 못했습니다`))].join('\n');
+  return `<table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>채점</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => (!s ? `<tr><td>${esc(c.name)}</td><td colspan="6" class="muted">불러오지 못했습니다</td></tr>` : `<tr>
     <td><button class="link" data-cls="${esc(c.id)}">${esc(c.name)}</button></td><td>${s.students}</td>
     <td>${s.last ? `${esc(String(s.last.date).slice(5))} ${esc(s.last.title)}` : '<span class="muted">채점 전</span>'}</td>
     <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>${gradeCell(s)}
     <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`)).join('')}</tbody></table>
-    <p><button class="btn" id="acsumcp" data-text="${esc(text)}">글로 복사</button></p>
-    <p class="muted small">반마다 채점한 최근 시험 2개를 비교해요. 채점 칸은 최근 시험을 본 학생/명단 학생 수예요. 반 이름을 누르면 그 반의 누적 성적표로 가요.</p>`;
+    <p><button class="btn" id="acsumcp" data-text="${esc(text)}">글 복사</button></p>
+    <p class="muted small">반별로 채점한 최근 시험 2개를 비교합니다. 채점 칸은 최근 시험에 응시한 학생 수와 명단 학생 수입니다. 반 이름을 누르면 해당 반의 누적 성적표로 이동합니다.</p>`;
 }

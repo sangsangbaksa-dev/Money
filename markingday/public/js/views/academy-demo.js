@@ -16,11 +16,11 @@ export function academyDemo(back, start = back, focusTab) {
   const ctx = { org: d.org, cls: d.cls, teacher: '예시 선생님' };
   const again = () => academyDemo(back, start);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1 tabindex="-1">예시 반 (가짜 데이터)</h1><div></div></header>
-  <div class="card acnext"><p><b>둘러보기용 가짜 반이에요.</b> 학생 8명이 3주 동안 시험 3번을 본 모습이에요. 여기서는 무엇을 눌러도 저장되지 않아요.</p>
-    <p class="muted small">이름을 누르면 그 학생의 학부모 리포트를 볼 수 있어요. 한예린은 2주째에 들어온 학생, 정우진은 마지막 시험을 빠진 학생이에요.</p></div>
+  <div class="card acnext"><p><b>둘러보기용 예시 반입니다.</b> 학생 8명이 3주 동안 시험 3회를 응시한 예시이며, 이 화면에서는 어떤 버튼을 눌러도 저장되지 않습니다.</p>
+    <p class="muted small">이름을 누르면 해당 학생의 학부모 리포트를 볼 수 있습니다. 한예린은 2주차에 등록한 학생, 정우진은 마지막 시험에 결시한 학생입니다.</p></div>
   <div class="actabs" role="group" aria-label="보기">${TABS.map(([k, t]) => `<button type="button" data-demotab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
   <div id="acdemo">${tab === 'book' ? bookHtml(st, data) : parentListHtml(st, data)}</div>
-  <div class="card"><p>내 반도 이렇게 보려면 반을 만들고 명단을 붙여 넣은 뒤 시험을 채점하면 돼요.</p><button class="btn pri" id="acdemoback">내 반 만들러 가기</button></div>`;
+  <div class="card"><p>내 반도 이렇게 확인하려면 반을 만들고 명단을 붙여 넣은 뒤 시험을 채점하세요.</p><button class="btn pri" id="acdemoback">내 반 만들기</button></div>`;
   $('#acback').onclick = back;
   $('#acdemoback').onclick = start;
   $$('[data-demotab]').forEach(b => b.onclick = () => { tab = b.dataset.demotab; academyDemo(back, start, tab); });
@@ -32,6 +32,6 @@ export function academyDemo(back, start = back, focusTab) {
     e.preventDefault(); e.stopPropagation();
     const id = b.dataset.pr || b.dataset.bkpr;
     if (id) return parentOne(ctx, st.find(s => s.id === id), data, again, st);
-    toast('예시에서는 둘러보기만 할 수 있어요. 내 반에서는 이 버튼이 동작해요');
+    toast('예시 화면에서는 둘러보기만 가능합니다. 내 반에서는 이 버튼을 사용할 수 있습니다.');
   }, true);
 }

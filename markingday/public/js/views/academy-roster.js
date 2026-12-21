@@ -8,9 +8,9 @@ const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 �
 const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 
 const row = s => `<tr data-sid="${esc(s.id)}" data-name="${esc(norm(s.name))}"><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td>
-  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}">고치기</button> <button class="link danger" data-del="${esc(s.id)}">빼기</button></td></tr>`;
+  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}">수정</button> <button class="link danger" data-del="${esc(s.id)}">삭제</button></td></tr>`;
 
-export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이 없어요.</p>` : `
+export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이 없습니다.</p>` : `
   ${st.length > SEARCH_FROM ? `<input id="acq" type="search" maxlength="30" placeholder="이름으로 찾기" aria-label="학생 이름으로 찾기"><p class="muted small" id="acqn"></p>` : ''}
   <table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(row).join('')}</tbody></table>`;
 
@@ -35,7 +35,7 @@ export function dupText(d) {
 // 넣기 전에 겹치는 이름이 있으면 물어봐요. 그래도 넣을지 true/false
 export const confirmDups = async (st, list) => {
   const d = dupNames(st, list);
-  return !d.any || ask(`${dupText(d)}. 같은 이름이 두 번 들어가면 답안지와 성적표에서 헷갈릴 수 있어요. 그래도 넣을까요?`, '그래도 넣기');
+  return !d.any || ask(`${dupText(d)}. 같은 이름이 중복되면 답안지와 성적표에서 구분하기 어려울 수 있습니다. 그래도 등록하시겠습니까?`, '그래도 등록');
 };
 
 // 표에 검색·고치기·빼기를 연결해요. reload: 명단을 다시 그리는 함수, fail: 저장 실패 안내
@@ -44,13 +44,13 @@ export function wireRoster(st, { reload, fail }) {
   if (q) q.oninput = () => {
     const k = norm(q.value); let n = 0;
     $$('.actable tbody tr[data-sid]').forEach(tr => { const on = !k || tr.dataset.name.includes(k); tr.hidden = !on; if (on) n++; });
-    $('#acqn').textContent = k ? (n ? `${st.length}명 중 ${n}명` : '찾는 이름이 없어요') : '';
+    $('#acqn').textContent = k ? (n ? `${st.length}명 중 ${n}명` : '일치하는 이름이 없습니다') : '';
   };
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const s = st.find(x => x.id === b.dataset.del);
-    if (await ask(`${s ? s.name + ' 학생을' : '이 학생을'} 명단에서 뺄까요? 이 학생의 채점 결과도 지워지고 되돌릴 수 없어요.`, '빼기')) {
+    if (await ask(`${s ? s.name + ' 학생을' : '이 학생을'} 명단에서 삭제하시겠습니까? 이 학생의 채점 결과도 함께 삭제되며 되돌릴 수 없습니다.`, '삭제')) {
       b.disabled = true; // 지우는 중에 또 누르면 두 번째는 "이미 바뀌었어요" 오류가 나요
-      try { await A.delStudent(b.dataset.del); toast('명단에서 뺐어요'); reload(); } catch (e) { b.disabled = false; fail(e); }
+      try { await A.delStudent(b.dataset.del); toast('명단에서 삭제되었습니다.'); reload(); } catch (e) { b.disabled = false; fail(e); }
     }
   });
   $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st }));
@@ -70,13 +70,13 @@ function editRow(s, tr, { reload, fail, st }) {
   f.onsubmit = async e => {
     e.preventDefault(); if (busy) return;
     const patch = { name: f.elements.n.value.trim().replace(/\s+/g, ' ').slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: tidyTel(f.elements.p.value).slice(0, 60) };
-    if (!patch.name) return toast('이름을 넣어 주세요');
+    if (!patch.name) return toast('이름을 입력해 주세요.');
     if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return reload();
     busy = true; const b = $('button.pri', f); b.disabled = true;
     try {
       if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
-        && !await ask(`${patch.name} 학생이 이미 반에 있어요. 같은 이름으로 바꿀까요?`, '바꾸기')) return;
-      await A.editStudent(s.id, patch); toast('학생 정보를 고쳤어요'); reload();
+        && !await ask(`${patch.name} 학생이 이미 반에 있습니다. 같은 이름으로 변경하시겠습니까?`, '변경')) return;
+      await A.editStudent(s.id, patch); toast('학생 정보가 수정되었습니다.'); reload();
     } catch (er) { fail(er); } finally { busy = false; if (b.isConnected) b.disabled = false; }
   };
 }
