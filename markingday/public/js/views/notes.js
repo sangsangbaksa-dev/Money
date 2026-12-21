@@ -31,7 +31,7 @@ export function notes(options) {
   const dueAll = scoped.filter(w => w.status === 'open' && w.due <= td).length;
   const units = [...new Set(all.map(w => w.unit).filter(Boolean))];
   const openN = scoped.filter(w => w.status === 'open').length, doneN = scoped.length - openN;
-  app.innerHTML = pageTitle('오답노트', '틀린 문항을 다시 풀고, 단원을 적어 두면 약한 곳이 보여요') +
+  app.innerHTML = pageTitle('오답노트', '틀린 문항을 다시 풀고 단원을 적어 두면 약한 부분을 확인할 수 있습니다.') +
   (all.length || ph.length ? `
   <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}">사진 풀이 ${phOpen}</button>` : ''}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `
@@ -40,8 +40,8 @@ export function notes(options) {
   ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
   ${tagList.length ? `<div class="chips" role="group" aria-label="실수 유형"><button class="chipb ${f.t ? '' : 'on'}" data-t="">전체 유형 ${tagAll}</button>${tagList.map(t => `<button class="chipb ${t === f.t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)} ${tagN[t]}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
-  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') + (list.length > 120 ? `<p class="muted">${list.length}개 중 120개만 보여요. 과목이나 단원을 골라 좁혀 보세요.</p>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '고른 과목·단원에는 해당하는 문항이 없어요.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '고른 과목·단원에는 오늘 복습할 문항이 없어요.' : openN ? '오늘 복습할 문항은 다 풀었어요. 다음 복습 날에 다시 보여 드릴게요.' : '다시 풀 문항이 없어요. 잘하고 있어요.') : f.st === 'open' ? '다시 풀 문항이 없어요. 잘하고 있어요.' : '아직 해결한 문항이 없어요.'}</p></div>`}</div>`}`
-  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모여요. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있어요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
+  <div class="nlist">${list.length ? list.slice(0, 120).map(noteCard).join('') + (list.length > 120 ? `<p class="muted">${list.length}개 중 120개만 표시합니다. 과목이나 단원을 선택해 범위를 좁혀 보세요.</p>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '선택한 과목·단원에 해당하는 문항이 없습니다.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '선택한 과목·단원에 오늘 복습할 문항이 없습니다.' : openN ? '오늘 복습할 문항을 모두 풀었습니다. 다음 복습 날에 다시 안내합니다.' : '다시 풀 문항이 없습니다.') : f.st === 'open' ? '다시 풀 문항이 없습니다.' : '아직 해결한 문항이 없습니다.'}</p></div>`}</div>`}`
+  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모입니다. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
   $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
@@ -54,7 +54,7 @@ export function notes(options) {
     card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
     const photo = $('input[type=file]', card);
     const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };
-    photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진을 골랐어요' : ''; };
+    photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진 선택 완료' : ''; };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
@@ -64,7 +64,7 @@ export function notes(options) {
         const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
         setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++; if (ok) it.status = 'done';
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 정답은 ${circ(it.k)}예요. 풀이를 메모해 두면 ${gap}일 뒤에 다시 보여 드릴게요.`;
+        res.innerHTML = ok ? '정답입니다. 해결로 옮겼습니다.' : `오답입니다. 정답은 ${circ(it.k)}입니다. 풀이를 메모해 두면 ${gap}일 뒤에 다시 안내합니다.`;
         if (ok) {
           card.classList.add('solved');
           const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
@@ -72,21 +72,21 @@ export function notes(options) {
             if (!card.isConnected) return; notes(options);
             const nx = nid && [...$$('.note')].find(c => c.dataset.id === nid); // 다음 문항으로 바로 이어서 풀기
             if (nx) { nx.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('input[name=ans], [data-try]', nx)?.focus({ preventScroll: true }); }
-            else if (fr) toast('이 시험 오답을 다 풀었어요');
+            else if (fr) toast('이 시험 오답을 모두 풀었습니다.');
           }, 1200);
         }
       }
       if (b.dataset.toggle) { setNote(id, { status: it.status === 'open' ? 'done' : 'open' }); notes(options); }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
-        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽지 못했어요'); } }
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
         const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit: it.unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
         if (j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
-        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽지 못했어요'); } }
-        if (!image && !it.unit) return toast('문제 사진을 고르거나 단원을 적어 주면 비슷한 문제를 만들어 드려요');
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
+        if (!image && !it.unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
         const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit: it.unit, short: !!it.short, ...IMG(image) }, b);
         if (j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }

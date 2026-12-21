@@ -14,9 +14,9 @@ export function register(api) {
     api.addView(name, fn, 'home');
     api.addTool({ id: name, view: name, group: 'life', icon: ic, title, sub });
   };
-  V('lf-mood', moodView, 'lf-mood', '컨디션 일지', '기분·수면·집중도를 공부 시간과 함께 봐요');
-  V('lf-sleep', sleepView, 'lf-moon', '생활 리듬', '기상·취침 목표를 정하고 지킨 날을 세요');
-  V('lf-breath', breathView, 'lf-wind', '긴장 풀기 호흡', '시험 전 4-7-8·박스 호흡을 따라 해요');
+  V('lf-mood', moodView, 'lf-mood', '컨디션 일지', '기분·수면·집중도를 공부 시간과 함께 확인');
+  V('lf-sleep', sleepView, 'lf-moon', '생활 리듬', '기상·취침 목표를 정하고 지킨 날 확인');
+  V('lf-breath', breathView, 'lf-wind', '긴장 풀기 호흡', '시험 전 4-7-8·박스 호흡 따라 하기');
 
   // ───────── 공통 도우미 ─────────
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
@@ -72,7 +72,7 @@ export function register(api) {
       </section>
       ${insight(data, sb)}
       <section class="card"><div class="ch"><h3>최근 기록</h3></div><ul class="lf-list">${Object.keys(data).sort().reverse().slice(0, 10).map(d => `<li><button class="lf-li" data-mday="${d}"><b>${md(d)} ${wd(d)}</b><span>기분 ${num(data[d].m) || '-'} · 집중 ${num(data[d].f) || '-'} · 수면 ${hasSleep(data[d]) ? +data[d].s : '-'}시간 · 공부 ${hm(sb[d] || 0)}</span>${data[d].n ? `<small>${esc(data[d].n)}</small>` : ''}</button></li>`).join('')}</ul></section>`
-      : `<section class="card">${empty('아직 기록이 없어요. 하루 10초면 돼요. 일주일만 모아도 잠과 공부 시간의 관계가 보이기 시작해요.')}</section>`}`;
+      : `<section class="card">${empty('아직 기록이 없습니다. 하루 10초면 됩니다. 일주일만 모아도 잠과 공부 시간의 관계가 보이기 시작합니다.')}</section>`}`;
 
     const pick = k => $$(`[data-${k}]`).forEach(b => b.onclick = () => {
       st[k] = +b.dataset[k];
@@ -87,16 +87,16 @@ export function register(api) {
       if (sv !== '' && !Number.isFinite(s)) { toast('잔 시간은 숫자로 적어 주세요'); return; }
       const all = obj('lf.mood');
       all[day] = { m: st.m || null, f: st.f || null, s, n: $('#lfmNote').value.trim().slice(0, 60) };
-      store.set('lf.mood', all); toast('저장했어요'); moodView(day);
+      store.set('lf.mood', all); toast('저장했습니다.'); moodView(day);
     };
     const del = $('#lfmDel');
-    if (del) del.onclick = async () => { if (!await ask(`${md(day)} 컨디션 기록을 지울까요?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${md(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
     $$('[data-mday]').forEach(b => b.onclick = () => { moodView(b.dataset.mday); window.scrollTo({ top: 0 }); });
   }
 
   function insight(data, sb) {
     const ds = Object.keys(data).filter(d => hasSleep(data[d]));
-    if (ds.length < 5) return `<section class="card lf-note"><p class="muted">수면 기록이 5일 넘게 모이면, 충분히 잔 날과 아닌 날의 공부 시간을 비교해 드려요. (지금 ${ds.length}일)</p></section>`;
+    if (ds.length < 5) return `<section class="card lf-note"><p class="muted">수면 기록이 5일 넘게 모이면, 충분히 잔 날과 아닌 날의 공부 시간을 비교해 드립니다. (지금 ${ds.length}일)</p></section>`;
     const good = ds.filter(d => +data[d].s >= 7), bad = ds.filter(d => +data[d].s < 7);
     const sA = avg(good.map(d => sb[d] || 0)), sB = avg(bad.map(d => sb[d] || 0));
     const fA = avg(good.map(d => num(data[d].f)).filter(Boolean)), fB = avg(bad.map(d => num(data[d].f)).filter(Boolean));
@@ -106,7 +106,7 @@ export function register(api) {
       ${cell('평균 공부', good.length ? hm(sA) : '-', bad.length ? hm(sB) : '-')}
       ${cell('평균 집중도', fA ? r1(fA) : '-', fB ? r1(fB) : '-')}
       </tbody></table></div>
-      <p class="muted lf-small">내 기록에서 나온 단순 비교예요. 원인과 결과를 뜻하지는 않아요.</p></section>`;
+      <p class="muted lf-small">내 기록에서 나온 단순 비교입니다. 원인과 결과를 뜻하지는 않습니다.</p></section>`;
   }
 
   function lineChart(days, series) {
@@ -163,12 +163,12 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>오늘 ${md(t)} (${wd(t)})</h3><span class="muted">목표 기상 ${cfg.wake} · 취침 ${cfg.bed}</span></div>
         <div class="lf-row2">
-          <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 안 적었어요'}</b>
-            <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 일어났어요</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
-          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택해서 적어요'}</b>
+          <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 입력하지 않았습니다.'}</b>
+            <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 기상</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
+          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택 입력'}</b>
             <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${rec.bed || ''}" aria-label="어젯밤 잠든 시각"></div></div>
         </div>
-        ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰어요. 이 리듬 그대로 가요.' : `목표보다 ${late}분 늦었어요. 내일은 알람을 조금 앞당겨 볼까요?`}</p>` : ''}
+        ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰습니다. 이 리듬을 유지해 보세요.' : `목표보다 ${late}분 늦었습니다. 내일은 알람을 조금 앞당겨 보세요.`}</p>` : ''}
       </section>
       <section class="grid4 lf-tiles">
         <div class="tile"><span>14일 기상 목표</span><b>${logged.length ? pct + '%' : '-'}</b><small>${kept}/${logged.length}일 지킴</small></div>
@@ -179,7 +179,7 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>최근 14일 기상</h3><span class="lf-legend"><i class="lf-dot ok"></i>지킴 <i class="lf-dot miss"></i>늦음 <i class="lf-dot none"></i>기록 없음</span></div>
         ${logged.length ? `<ol class="lf-days">${rows.map(r => `<li class="${r.w == null ? 'none' : r.w ? 'ok' : 'miss'}"><span>${wd(r.d)}</span><i aria-hidden="true"></i><small>${esc(cfg.log[r.d]?.wake || '-')}</small><em class="lf-sr">${md(r.d)} ${r.w == null ? '기록 없음' : r.w ? '지킴' : '늦음'}</em></li>`).join('')}</ol>`
-        : empty('아침에 "지금 일어났어요"를 누르면 기록이 시작돼요. 같은 시각에 일어나는 날이 늘수록 아침 집중이 편해져요.')}
+        : empty('아침에 "지금 기상"를 누르면 기록이 시작됩니다. 같은 시각에 일어나는 날이 늘수록 아침 집중이 편해집니다.')}
       </section>
       <section class="card">
         <div class="ch"><h3>목표 시각</h3></div>
@@ -188,7 +188,7 @@ export function register(api) {
           <label class="lf-field"><span>취침</span><input type="time" id="lfsTBed" value="${cfg.bed}"></label>
           <label class="lf-field"><span>여유</span><select id="lfsTol">${[10, 15, 20, 30].map(v => `<option value="${v}" ${v === cfg.tol ? 'selected' : ''}>${v}분까지 지킴</option>`).join('')}</select></label>
         </div>
-        <p class="muted lf-small">기본값(기상 6:30)은 시험 날 첫 시험부터 머리가 깨어 있도록 앱이 추천하는 값일 뿐, 정해진 기준은 아니에요. 내 일정에 맞게 바꿔 쓰세요.</p>
+        <p class="muted lf-small">기본값(기상 6:30)은 시험 날 첫 시험부터 머리가 깨어 있도록 앱이 추천하는 값일 뿐, 정해진 기준은 아닙니다. 내 일정에 맞게 바꿔 쓰세요.</p>
         <div class="lf-actions"><button class="btn pri" id="lfsSaveCfg">목표 저장</button></div>
       </section>`;
     const saveRec = patch => {
@@ -197,21 +197,21 @@ export function register(api) {
       Object.keys(log).sort().slice(0, -120).forEach(k => delete log[k]);
       store.set('lf.sleep', { ...o, log }); sleepView();
     };
-    const wn = $('#lfsWakeNow'); if (wn) wn.onclick = () => { saveRec({ wake: nowHM() }); toast('기상 시각을 적었어요'); };
+    const wn = $('#lfsWakeNow'); if (wn) wn.onclick = () => { saveRec({ wake: nowHM() }); toast('기상 시각을 기록했습니다.'); };
     $('#lfsWake').onchange = e => { if (toMin(e.target.value) != null) saveRec({ wake: e.target.value }); };
     $('#lfsBed').onchange = e => { if (toMin(e.target.value) != null) saveRec({ bed: e.target.value }); };
     $('#lfsSaveCfg').onclick = () => {
       const w = $('#lfsTWake').value, b = $('#lfsTBed').value;
       if (toMin(w) == null || toMin(b) == null) { toast('시각을 모두 정해 주세요'); return; }
       store.set('lf.sleep', { ...obj('lf.sleep'), wake: w, bed: b, tol: +$('#lfsTol').value });
-      toast('목표를 저장했어요'); sleepView();
+      toast('목표를 저장했습니다.'); sleepView();
     };
   }
 
   // ───────── 3. 긴장 풀기 호흡 ─────────
   const PATTERNS = {
-    '478': { name: '4-7-8 호흡', desc: '4초 들이쉬고, 7초 멈추고, 8초 내쉬어요. 마음이 급할 때 좋아요.', steps: [['in', '들이쉬기', 4], ['hold', '멈추기', 7], ['out', '내쉬기', 8]] },
-    box: { name: '박스 호흡', desc: '4초씩 들이쉬기, 멈추기, 내쉬기, 멈추기를 반복해요. 시험 직전에 짧게 하기 좋아요.', steps: [['in', '들이쉬기', 4], ['hold', '멈추기', 4], ['out', '내쉬기', 4], ['rest', '멈추기', 4]] },
+    '478': { name: '4-7-8 호흡', desc: '4초 들이쉬고, 7초 멈추고, 8초 내쉽니다. 마음이 급할 때 적합합니다.', steps: [['in', '들이쉬기', 4], ['hold', '멈추기', 7], ['out', '내쉬기', 8]] },
+    box: { name: '박스 호흡', desc: '4초씩 들이쉬기, 멈추기, 내쉬기, 멈추기를 반복합니다. 시험 직전에 짧게 하기 좋습니다.', steps: [['in', '들이쉬기', 4], ['hold', '멈추기', 4], ['out', '내쉬기', 4], ['rest', '멈추기', 4]] },
   };
   let brTimer = null;
   const stopBreath = () => { if (brTimer) { clearTimeout(brTimer); brTimer = null; } };
@@ -245,7 +245,7 @@ export function register(api) {
       </section>
       <section class="card"><div class="ch"><h3>최근 7일</h3></div>
         ${total ? `<div class="lf-week">${days.map(d => { const v = num(B.log[d]); return `<div><i style="height:${Math.min(100, v * 25)}%" aria-hidden="true"></i><span>${wd(d)}</span><small>${v}회</small></div>`; }).join('')}</div>`
-        : empty('시험 전날 밤이나 시험장에 들어가기 전에 한 번씩 해 보세요. 끝까지 마치면 횟수가 쌓여요.')}
+        : empty('시험 전날 밤이나 시험장에 들어가기 전에 한 번씩 해 보세요. 끝까지 마치면 횟수가 쌓입니다.')}
       </section>`;
     $$('[data-pat]').forEach(b => b.onclick = () => { store.set('lf.breath', { ...obj('lf.breath'), pat: b.dataset.pat }); breathView(); });
     $('#lfRounds').onchange = e => { store.set('lf.breath', { ...obj('lf.breath'), rounds: +e.target.value }); $('#lfRound').textContent = `${e.target.value}번 반복 · 약 ${mins(+e.target.value)}분`; };
@@ -262,10 +262,10 @@ export function register(api) {
         const o = obj('lf.breath'); const log = isObj(o.log) ? o.log : {}; log[t] = num(log[t]) + 1;
         Object.keys(log).sort().slice(0, -180).forEach(k => delete log[k]);
         store.set('lf.breath', { ...o, log });
-        cue.textContent = '잘했어요'; cnt.textContent = '';
+        cue.textContent = '잘했습니다.'; cnt.textContent = '';
         rd.textContent = '어깨 힘을 빼고 평소처럼 숨 쉬세요';
         if (orb) { orb.style.transitionDuration = '2s'; orb.classList.remove('big'); }
-        toast(`호흡 ${rounds}번을 마쳤어요`);
+        toast(`호흡 ${rounds}번을 마쳤습니다.`);
         setTimeout(() => { if (document.body.contains(cue)) breathView(); }, 3000);
       };
       const step = () => {

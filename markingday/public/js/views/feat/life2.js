@@ -7,8 +7,8 @@ export function register(api) {
     api.addView(name, fn, 'home');
     api.addTool({ id: name, view: name, group: 'life', icon: ic, title, sub });
   };
-  V('lf-diary', diaryView, 'lf-book', '한 줄 다짐·회고', '하루 한 줄, 지난달·작년의 나와 비교해요');
-  V('lf-share', shareView, 'lf-share', '성장 카드', '점수 변화·공부 시간을 이미지로 저장해요');
+  V('lf-diary', diaryView, 'lf-book', '한 줄 다짐·회고', '하루 한 줄, 지난달·작년의 나와 비교');
+  V('lf-share', shareView, 'lf-share', '성장 카드', '점수 변화·공부 시간을 이미지로 저장');
   V('lf-backup', backupView, 'lf-db', '데이터 관리', '백업·복원, 시험 기록 CSV 내보내기');
 
   // ───────── 공통 도우미 ─────────
@@ -40,15 +40,15 @@ export function register(api) {
       <section class="card lf-form">
         <div class="ch"><h3>${dayTitle(day)}의 한 줄</h3><input type="date" id="lfdDay" class="lf-date" value="${day}" max="${today()}" aria-label="날짜"></div>
         <label class="lf-field"><span>다짐 · 오늘 꼭 할 한 가지</span><input id="lfdP" maxlength="100" value="${esc(cur.p || '')}" placeholder="예: 수학 21번 유형 3문제는 끝까지 풀기"></label>
-        <label class="lf-field"><span>회고 · 오늘 어땠나요</span><input id="lfdR" maxlength="100" value="${esc(cur.r || '')}" placeholder="예: 시간 배분은 좋았고, 계산 실수가 두 번 있었어요"></label>
+        <label class="lf-field"><span>회고 · 오늘 하루 돌아보기</span><input id="lfdR" maxlength="100" value="${esc(cur.r || '')}" placeholder="예: 시간 배분은 좋았고, 계산 실수가 두 번 있었습니다."></label>
         <div class="lf-actions">${data[day] ? '<button class="btn" id="lfdDel">지우기</button>' : ''}<button class="btn pri" id="lfdSave">저장하기</button></div>
-        ${streak > 1 ? `<p class="muted lf-small">${streak}일째 이어서 쓰고 있어요.</p>` : ''}
+        ${streak > 1 ? `<p class="muted lf-small">${streak}일째 이어서 쓰고 있습니다.</p>` : ''}
       </section>
       ${back.length ? `<section class="card"><div class="ch"><h3>그때의 나</h3></div><div class="lf-back">${back.map(([l, d]) => `<button class="lf-li" data-dday="${d}"><b>${l} · ${d.slice(0, 4) !== day.slice(0, 4) ? d.slice(0, 4) + '. ' : ''}${md(d)}</b>${data[d].p ? `<span>다짐: ${esc(data[d].p)}</span>` : ''}${data[d].r ? `<span>회고: ${esc(data[d].r)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
       <section class="card">
         <div class="ch"><h3>지난 기록 <span class="lf-count">${count}개</span></h3></div>
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
-        : empty('하루 한 줄이면 충분해요. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드려요.')}
+        : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
       </section>`;
     const open = d => { diaryView(d); window.scrollTo({ top: 0 }); };
     const list = () => {
@@ -56,7 +56,7 @@ export function register(api) {
       const q = dState.q.trim(), ql = q.toLowerCase();
       const keys = Object.keys(data).sort().reverse().filter(d => !q || data[d].p.toLowerCase().includes(ql) || data[d].r.toLowerCase().includes(ql));
       box.innerHTML = keys.length ? `<ul class="lf-list">${keys.slice(0, dState.n).map(d => `<li><button class="lf-li" data-dday="${d}"><b>${d.slice(0, 4)}. ${md(d)} ${wd(d)}</b>${data[d].p ? `<span>다짐: ${hl(data[d].p, q)}</span>` : ''}${data[d].r ? `<span>회고: ${hl(data[d].r, q)}</span>` : ''}</button></li>`).join('')}</ul>
-        ${keys.length > dState.n ? '<button class="btn lf-more" id="lfdMore">더 보기</button>' : ''}` : `<p class="muted">'${esc(q)}'가 들어간 기록이 없어요.</p>`;
+        ${keys.length > dState.n ? '<button class="btn lf-more" id="lfdMore">더 보기</button>' : ''}` : `<p class="muted">'${esc(q)}'가 들어간 기록이 없습니다.</p>`;
       $$('[data-dday]', box).forEach(b => b.onclick = () => open(b.dataset.dday));
       const more = $('#lfdMore'); if (more) more.onclick = () => { dState.n += 30; list(); };
     };
@@ -65,11 +65,11 @@ export function register(api) {
     $('#lfdSave').onclick = () => {
       const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
       if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }
-      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); toast('저장했어요'); diaryView(day);
+      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); toast('저장했습니다.'); diaryView(day);
     };
     ['#lfdP', '#lfdR'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#lfdSave').click(); });
     const del = $('#lfdDel');
-    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 지울까요?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); diaryView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); diaryView(day); };
     const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };
     $$('.lf-back [data-dday]').forEach(b => b.onclick = () => open(b.dataset.dday));
   }
@@ -96,12 +96,12 @@ export function register(api) {
       </section>
       <section class="card lf-form">
         <div class="ch"><h3>카드에 담을 것</h3></div>
-        ${subs.length ? `<label class="lf-field"><span>점수 변화를 보여 줄 과목</span><select id="lfcSub">${subs.map(s => `<option value="${esc(s)}" ${s === cfg.subj ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '<p class="muted">시험 기록이 생기면 점수 변화도 카드에 담을 수 있어요. 지금은 공부 시간과 연속일만 보여요.</p>'}
+        ${subs.length ? `<label class="lf-field"><span>점수 변화를 보여 줄 과목</span><select id="lfcSub">${subs.map(s => `<option value="${esc(s)}" ${s === cfg.subj ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '<p class="muted">시험 기록이 생기면 점수 변화도 카드에 담을 수 있습니다. 지금은 공부 시간과 연속일만 보입니다.</p>'}
         <div class="seg" role="tablist" aria-label="카드 색">${[['light', '밝게'], ['dark', '어둡게']].map(([k, l]) => `<button role="tab" aria-selected="${cfg.theme === k}" class="${cfg.theme === k ? 'on' : ''}" data-theme="${k}">${l}</button>`).join('')}</div>
         <label class="lf-check"><input type="checkbox" id="lfcShow" ${cfg.showName ? 'checked' : ''}><span>이름(별명) 넣기</span></label>
-        <input id="lfcName" maxlength="12" value="${esc(cfg.name)}" placeholder="별명을 추천해요 (실명은 피하세요)" aria-label="카드에 넣을 별명" ${cfg.showName ? '' : 'hidden'}>
+        <input id="lfcName" maxlength="12" value="${esc(cfg.name)}" placeholder="별명 추천 (실명은 피해 주세요)" aria-label="카드에 넣을 별명" ${cfg.showName ? '' : 'hidden'}>
         ${hasD ? `<label class="lf-check"><input type="checkbox" id="lfcD" ${cfg.dday ? 'checked' : ''}><span>D-day 넣기 (${esc(G.dday.label || '목표일')})</span></label>` : ''}
-        <p class="muted lf-small">카드는 이 기기 안에서만 만들어져요. 이름을 켜지 않으면 개인정보는 들어가지 않아요.</p>
+        <p class="muted lf-small">카드는 이 기기 안에서만 만들어집니다. 이름을 켜지 않으면 개인정보는 들어가지 않습니다.</p>
         <div class="lf-actions"><button class="btn" id="lfcSave">PNG 저장</button>${canShare ? '<button class="btn pri" id="lfcShare">공유하기</button>' : ''}</div>
       </section>
       </div>`;
@@ -118,15 +118,15 @@ export function register(api) {
     $$('[data-theme]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.theme; $$('[data-theme]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); draw(); });
     const blob = () => new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
     const fname = () => `markingday-${today()}.png`;
-    $('#lfcSave').onclick = async () => { const b = await blob(); if (!b) { toast('이미지를 만들지 못했어요'); return; } download(b, fname()); toast('이미지를 저장했어요'); };
+    $('#lfcSave').onclick = async () => { const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; } download(b, fname()); toast('이미지를 저장했습니다.'); };
     const sh = $('#lfcShare');
     if (sh) sh.onclick = async () => {
-      const b = await blob(); if (!b) { toast('이미지를 만들지 못했어요'); return; }
+      const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; }
       const file = new File([b], fname(), { type: 'image/png' });
       try {
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: '마킹데이 성장 카드' });
-        else { download(b, fname()); toast('이 기기에선 바로 공유가 안 돼서 저장했어요'); }
-      } catch (e) { if (e?.name !== 'AbortError') toast('공유하지 못했어요'); }
+        else { download(b, fname()); toast('이 기기에서는 바로 공유할 수 없어 저장했습니다.'); }
+      } catch (e) { if (e?.name !== 'AbortError') toast('공유하지 못했습니다.'); }
     };
     draw();
     document.fonts?.ready?.then(() => { if (document.body.contains(cv)) draw(); });
@@ -172,7 +172,7 @@ export function register(api) {
       pcts.forEach((v, i) => { x.fillStyle = C.card; x.beginPath(); x.arc(px(i), py(v), 11, 0, Math.PI * 2); x.fill(); x.strokeStyle = C.acc; x.lineWidth = 5; x.stroke(); });
       font(600, 22); list.forEach((r, i) => text(md(r.date), px(i), Y0 + 38, C.ink2, 'center'));
     } else {
-      font(600, 32); text('아직 시험 기록이 없어요', 128, 450, C.ink2);
+      font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
     }
     // 공부 시간
     const sb = studyByDay(); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
@@ -208,16 +208,16 @@ export function register(api) {
     const ago = num(B.last) ? Math.floor((Date.now() - B.last) / 864e5) : null;
     const R = recs();
     app.innerHTML = head('데이터 관리', 'tools') + `
-      ${(ago == null || ago >= 14) && keys.length ? `<section class="card lf-warnbox" role="note"><p><b>${ago == null ? '아직 백업한 적이 없어요.' : `마지막 백업이 ${ago}일 전이에요.`}</b> 브라우저 기록을 지우거나 기기를 바꾸면 기록이 사라질 수 있어요. 가끔 파일로 저장해 두세요.</p></section>` : ''}
+      ${(ago == null || ago >= 14) && keys.length ? `<section class="card lf-warnbox" role="note"><p><b>${ago == null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${ago}일 전입니다.`}</b> 브라우저 기록을 지우거나 기기를 바꾸면 기록이 사라질 수 있습니다. 가끔 파일로 저장해 두세요.</p></section>` : ''}
       <div class="lf-two">
       <section class="card">
         <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${new Date(B.last).toLocaleDateString('ko-KR')}</span>` : ''}</div>
-        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 마킹데이 데이터를 JSON 파일 하나로 저장해요. 스캔한 시험지 이미지는 들어가지 않아요.</p>
+        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 마킹데이 데이터를 JSON 파일 하나로 저장합니다. 스캔한 시험지 이미지는 들어가지 않습니다.</p>
         <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
       </section>
       <section class="card">
         <div class="ch"><h3>백업에서 복원</h3></div>
-        <p class="muted">파일에 있는 항목이 지금 데이터를 덮어써요. 파일에 없는 항목은 그대로 남아요.</p>
+        <p class="muted">파일에 있는 항목이 지금 데이터를 덮어씁니다. 파일에 없는 항목은 그대로 남습니다.</p>
         <label class="lf-check"><input type="checkbox" id="lfbSafe" ${keys.length ? 'checked' : ''}><span>복원하기 전에 지금 데이터를 먼저 파일로 저장</span></label>
         <input type="file" id="lfbFile" accept="application/json,.json" hidden>
         <div class="lf-actions lf-start"><button class="btn" id="lfbPick">백업 파일 고르기</button></div>
@@ -225,16 +225,16 @@ export function register(api) {
       </section>
       <section class="card">
         <div class="ch"><h3>시험 기록 CSV</h3><span class="muted">${R.length}개</span></div>
-        <p class="muted">엑셀이나 구글 시트에서 열 수 있어요. 날짜, 시험, 과목, 점수, 틀린 문항, 걸린 시간이 담겨요.</p>
+        <p class="muted">엑셀이나 구글 시트에서 열 수 있습니다. 날짜, 시험, 과목, 점수, 틀린 문항, 걸린 시간이 담깁니다.</p>
         <div class="lf-actions lf-start"><button class="btn" id="lfbCsv" ${R.length ? '' : 'disabled'}>CSV 저장</button></div>
-        ${R.length ? '' : '<p class="muted lf-small">시험을 한 번 보고 나면 내보낼 수 있어요.</p>'}
+        ${R.length ? '' : '<p class="muted lf-small">시험을 한 번 보고 나면 내보낼 수 있습니다.</p>'}
       </section>
       <section class="card">
         <div class="ch"><h3>저장 공간</h3><span class="muted">${bytes(used)} 사용</span></div>
         <div class="meter ${ratio > 0.8 ? 'warn' : ''}" role="img" aria-label="저장 공간 약 ${Math.round(ratio * 100)}% 사용"><i style="width:${Math.max(1, Math.min(100, ratio * 100))}%"></i></div>
-        <p class="muted lf-small">브라우저 저장소를 보통 5MB 정도로 보고 어림한 값이에요.</p>
+        <p class="muted lf-small">브라우저 저장소를 보통 5MB 정도로 보고 어림한 값입니다.</p>
         <p class="muted lf-small" id="lfbEst"></p>
-        ${top.length ? `<ul class="lf-sizes">${top.slice(0, 6).map(([l, v]) => `<li><span>${esc(l)}</span><b>${bytes(v)}</b></li>`).join('')}</ul>` : '<p class="muted">아직 저장된 데이터가 없어요.</p>'}
+        ${top.length ? `<ul class="lf-sizes">${top.slice(0, 6).map(([l, v]) => `<li><span>${esc(l)}</span><b>${bytes(v)}</b></li>`).join('')}</ul>` : '<p class="muted">아직 저장된 데이터가 없습니다.</p>'}
       </section>
       </div>`;
     navigator.storage?.estimate?.().then(e => { const el = $('#lfbEst'); if (el && Number.isFinite(e?.usage)) el.textContent = `시험지 이미지까지 합친 이 앱 전체 사용량: ${bytes(e.usage)}`; }).catch(() => {});
@@ -244,7 +244,7 @@ export function register(api) {
       const file = { app: 'markingday', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
       download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `markingday-backup-${today()}${silent ? '-before-restore' : ''}.json`);
       store.set('lf.backup', { ...obj('lf.backup'), last: Date.now() });
-      if (!silent) { toast('백업 파일을 저장했어요'); backupView(); }
+      if (!silent) { toast('백업 파일을 저장했습니다.'); backupView(); }
     };
     $('#lfbExport').onclick = () => exportAll(false);
     $('#lfbPick').onclick = () => $('#lfbFile').click();
@@ -253,25 +253,25 @@ export function register(api) {
       const msg = $('#lfbMsg'); msg.innerHTML = '';
       const bad = t => { msg.innerHTML = `<p class="lf-err">${esc(t)}</p>`; };
       if (!f) return;
-      if (f.size > 20 * 1048576) return bad('파일이 너무 커요. 마킹데이 백업 파일이 맞는지 확인해 주세요.');
-      let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌어요.'); }
+      if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 마킹데이 백업 파일이 맞는지 확인해 주세요.');
+      let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌습니다.'); }
       const src = isObj(j) && j.app === 'markingday' && isObj(j.data) ? j.data
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
-      if (!src) return bad('마킹데이 백업 파일이 아니에요. 이 화면에서 저장한 파일을 골라 주세요.');
-      if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업이에요. 앱을 새로 고친 뒤 다시 해 주세요.');
+      if (!src) return bad('마킹데이 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
+      if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
       const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !SKIP.has(k) && typeof v === 'string' && k.length < 200);
-      if (!entries.length) return bad('파일 안에 복원할 데이터가 없어요.');
+      if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
       const broken = entries.filter(([, v]) => { try { JSON.parse(v); return false; } catch { return true; } });
-      if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있어요. 다른 백업 파일을 골라 주세요.`);
+      if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
       let nRec = 0; try { const r = JSON.parse(src['md.records'] || '[]'); nRec = Array.isArray(r) ? r.length : 0; } catch {}
       const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? new Date(j.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
       const overlap = entries.filter(([k]) => localStorage.getItem(k) != null).length;
-      if (!await ask(`이 백업으로 복원할까요? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있어요. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없어요.`, '복원하기', '취소')) return;
+      if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
       if ($('#lfbSafe').checked) exportAll(true);
       let fail = 0;
       entries.forEach(([k, v]) => { try { store.set(k.slice(3), JSON.parse(v)); if (localStorage.getItem(k) == null) fail++; } catch { fail++; } });
-      if (fail) return bad(`${fail}개 항목을 저장하지 못했어요. 저장 공간이 부족할 수 있어요.`);
-      toast('복원했어요. 화면을 새로 불러올게요');
+      if (fail) return bad(`${fail}개 항목을 저장하지 못했습니다. 저장 공간이 부족할 수 있습니다.`);
+      toast('복원했습니다. 화면을 새로 불러옵니다.');
       setTimeout(() => location.reload(), 1000);
     };
     $('#lfbCsv').onclick = () => {
@@ -280,7 +280,7 @@ export function register(api) {
       const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
       recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r => rows.push([r.date, r.type === 'naesin' ? '내신' : '수능·모의', r.title, r.subject, r.choice, r.score, r.max, r.right ?? '', r.total, r.wrong.length, r.wrong.map(w => w.q).join(' '), r.used ? Math.round(r.used / 60) : '']));
       download(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `markingday-records-${today()}.csv`);
-      toast('CSV 파일을 저장했어요');
+      toast('CSV 파일을 저장했습니다.');
     };
   }
 }

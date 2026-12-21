@@ -58,10 +58,10 @@ const IMG_MAX = 2_000_000;
 const mimeOf = p => (p.mime === 'image/png' ? 'image/png' : 'image/jpeg');
 function badImage(p) {
   if (!p.image) return '';
-  if (p.mime != null && p.mime !== 'image/jpeg' && p.mime !== 'image/png') return 'JPG나 PNG 사진만 보낼 수 있어요';
-  if (typeof p.image !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(p.image)) return '사진을 읽을 수 없어요';
+  if (p.mime != null && p.mime !== 'image/jpeg' && p.mime !== 'image/png') return 'JPG 또는 PNG 사진만 보낼 수 있습니다';
+  if (typeof p.image !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(p.image)) return '사진을 읽을 수 없습니다';
   if (p.image.length > IMG_MAX) return '사진이 너무 커요. 1.5MB 이하로 보내 주세요';
-  if (!(mimeOf(p) === 'image/png' ? p.image.startsWith('iVBORw0KGgo') : p.image.startsWith('/9j/'))) return 'JPG나 PNG 사진만 보낼 수 있어요';
+  if (!(mimeOf(p) === 'image/png' ? p.image.startsWith('iVBORw0KGgo') : p.image.startsWith('/9j/'))) return 'JPG 또는 PNG 사진만 보낼 수 있습니다';
   return '';
 }
 
@@ -75,9 +75,9 @@ function badScan(p) {
   if (!Array.isArray(f) || !f.length) return '시험지 파일을 올려 주세요';
   let imgs = 0, pdfs = 0, total = 0;
   for (const x of f) {
-    if (!x || typeof x !== 'object' || !MAGIC[x.mime]) return 'JPG·PNG 사진이나 PDF만 올릴 수 있어요';
-    if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없어요';
-    if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진이나 PDF만 올릴 수 있어요';
+    if (!x || typeof x !== 'object' || !MAGIC[x.mime]) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
+    if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없습니다';
+    if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF) return SCAN_BIG; } else imgs++;
     total += x.data.length;
   }
@@ -151,7 +151,7 @@ const line = (v, n) => clip(v, n).replace(/\s+/g, ' ').trim();
 const strs = (a, max, n) => (Array.isArray(a) ? a : []).map(x => line(x, n)).filter(Boolean).slice(0, max);
 // AI가 준 JSON을 그대로 믿지 않고 모양을 다시 확인해요. 문제가 있으면 { error } 를 돌려줘요
 export function cleanAI(kind, o) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) return { error: 'AI 답의 모양이 이상해요. 다시 눌러 주세요' };
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { error: 'AI 답변 형식이 올바르지 않습니다. 다시 눌러 주세요' };
   if (kind === 'quiz') {
     // 'n분의 m'처럼 말로 쓴 분수(가끔 '9지분의 4' 같은 오타도 나와요)를 m/n으로 통일해요
     const frac = t => String(t ?? '').replace(/(\d+)\s*[가-힣]?분의\s*(\d+)/g, '$2/$1');
@@ -161,7 +161,7 @@ export function cleanAI(kind, o) {
       const answer = Math.round(+x?.answer);
       return { q: clip(x?.q, 500).trim(), choices, answer, explain: clip(x?.explain, 500).trim() };
     }).filter(x => x.q && x.choices.length === 5 && x.choices.every(Boolean) && new Set(x.choices).size === 5 && x.answer >= 1 && x.answer <= 5 && x.explain).slice(0, 5);
-    if (questions.length < 3) return { error: 'AI가 퀴즈를 제대로 만들지 못했어요. 다시 눌러 주세요' };
+    if (questions.length < 3) return { error: 'AI가 퀴즈를 만들지 못했습니다. 다시 눌러 주세요' };
     return { out: { questions } };
   }
   if (kind === 'vocab') {
@@ -174,25 +174,25 @@ export function cleanAI(kind, o) {
       seen.add(key); words.push(w);
       if (words.length >= 10) break;
     }
-    if (words.length < 3) return { error: 'AI가 단어를 제대로 고르지 못했어요. 지문을 조금 더 붙여 주세요' };
+    if (words.length < 3) return { error: 'AI가 단어를 고르지 못했습니다. 지문을 조금 더 붙여 주세요' };
     return { out: { words } };
   }
   if (kind === 'essay') {
     const LV = ['좋음', '보통', '부족'];
     const criteria = (Array.isArray(o.criteria) ? o.criteria : []).map(x => ({ name: line(x?.name, 30), level: LV.includes(x?.level) ? x.level : '보통', comment: line(x?.comment, 240) })).filter(x => x.name && x.comment).slice(0, 5);
     const good = strs(o.good, 3, 200), fix = strs(o.fix, 4, 240), rewrite = clip(o.rewrite, 800).trim();
-    if (!criteria.length || (!good.length && !fix.length)) return { error: 'AI가 첨삭을 제대로 만들지 못했어요. 다시 눌러 주세요' };
+    if (!criteria.length || (!good.length && !fix.length)) return { error: 'AI가 첨삭을 만들지 못했습니다. 다시 눌러 주세요' };
     return { out: { criteria, good, fix, rewrite } };
   }
   if (kind === 'summary') {
     const title = line(o.title, 60), points = strs(o.points, 5, 200), traps = strs(o.traps, 3, 200);
-    if (!title || points.length < 3) return { error: 'AI가 요약을 제대로 만들지 못했어요. 내용을 조금 더 붙여 주세요' };
+    if (!title || points.length < 3) return { error: 'AI가 요약을 만들지 못했습니다. 내용을 조금 더 붙여 주세요' };
     return { out: { title, points, traps } };
   }
-  return { error: '모르는 요청이에요' };
+  return { error: '알 수 없는 요청입니다' };
 }
-export const AI_JSON_ERR = { quiz: 'AI 퀴즈를 읽지 못했어요. 다시 눌러 주세요', vocab: 'AI 단어장을 읽지 못했어요. 다시 눌러 주세요', essay: 'AI 첨삭을 읽지 못했어요. 다시 눌러 주세요', summary: 'AI 요약을 읽지 못했어요. 다시 눌러 주세요' };
-export const AI_EMPTY = { quiz: '과목과 단원을 골라 주세요', vocab: '주제나 영어 지문을 적어 주세요', pacecoach: '시간을 분석할 시험 기록이 없어요', mental: '걱정되는 마음을 조금 적어 주세요', essay: '문제와 내 답안을 모두 적어 주세요', summary: '요약할 내용을 10자 넘게 붙여 주세요' };
+export const AI_JSON_ERR = { quiz: 'AI 퀴즈를 읽을 수 없습니다. 다시 눌러 주세요', vocab: 'AI 단어장을 읽을 수 없습니다. 다시 눌러 주세요', essay: 'AI 첨삭을 읽을 수 없습니다. 다시 눌러 주세요', summary: 'AI 요약을 읽을 수 없습니다. 다시 눌러 주세요' };
+export const AI_EMPTY = { quiz: '과목과 단원을 골라 주세요', vocab: '주제나 영어 지문을 적어 주세요', pacecoach: '시간을 분석할 시험 기록이 없습니다', mental: '걱정되는 마음을 조금 적어 주세요', essay: '문제와 내 답안을 모두 적어 주세요', summary: '요약할 내용을 10자 넘게 붙여 주세요' };
 
 function buildTools(kind, p) {
   if (kind === 'quiz') {
@@ -333,7 +333,7 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
 **정답**: 객관식이면 ①~⑤ 중 하나, 단답형이면 숫자 하나만.
 그다음 줄에 === 만 쓰고, 그 아래에 같은 개념·비슷한 난이도의 새 연습 문제 1개를 써요. 기출을 그대로 베끼지 말고 숫자와 상황을 바꿔요. 원래 문제가 객관식이면 ①~⑤ 다섯 선택지 객관식, 단답형이면 답이 자연수 하나인 단답형으로.
 연습 문제 다음 줄에 --- 만 쓰고, 그 아래에 연습 문제의 정답과 짧은 풀이를 써요.
-사진이 수학 문제가 아니거나 문제를 읽을 수 없으면 다른 말 없이 "수학 문제를 읽지 못했어요" 한 줄만 써요. 모두 합쳐 900자 안쪽.`;
+사진이 수학 문제가 아니거나 문제를 읽을 수 없으면 다른 말 없이 "수학 문제를 읽지 못했습니다" 한 줄만 써요. 모두 합쳐 900자 안쪽.`;
     return { parts: [{ inline_data: { mime_type: mimeOf(p), data: p.image } }, { text: t }], max: 1800, temp: 0.3 };
   }
   if (kind === 'review') {
@@ -430,19 +430,19 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST로만 부를 수 있어요' });
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST 요청만 사용할 수 있습니다' });
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: '아직 AI 키가 설정되지 않았어요' });
+  if (!key) return res.status(503).json({ error: 'AI 키가 아직 설정되지 않았습니다' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
-  if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽지 못했어요' });
+  if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽을 수 없습니다' });
   const { kind, uid = '' } = body;
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
   const bad = tooBig(req, payload) || (kind === 'omrscan' ? badScan(payload) : badImage(payload));
   if (bad) return res.status(bad === SCAN_BIG || bad.startsWith('보내는 내용') ? 413 : 400).json({ error: bad });
   const job = build(kind, payload);
-  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없어요' : AI_EMPTY[kind] || '모르는 요청이에요' });
+  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : AI_EMPTY[kind] || '알 수 없는 요청입니다' });
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
@@ -454,8 +454,8 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const pro = await proOf(req);
   const userCap = pro ? PLUS_PER_USER : PER_USER, who = `${clip(uid, 20)}|${ip}`, blocked = allow(who, userCap), day0 = box.day;
-  if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI를 찾는 사람이 많아 전체 한도가 찼어요. 내일 다시 써 주세요', reason: 'all' });
-  if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 다 썼어요. 내일 다시 써 주세요', reason: 'user', cap: userCap });
+  if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요', reason: 'all' });
+  if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요', reason: 'user', cap: userCap });
 
   // 여기서부터 실패 응답(4xx·5xx)을 보내면 올려 둔 횟수를 되돌려요
   let refunded = false;
@@ -488,30 +488,30 @@ export default async function handler(req, res) {
     let r = await call(MODEL);
     // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
     if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK, Math.max(3000, 28000 - (Date.now() - t0)));
-    if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도가 찼어요. 조금 뒤에 다시 해 주세요', reason: 'all' });
-    if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있어요. 잠시 뒤에 다시 해 주세요' });
-    if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답하지 못했어요' });
+    if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요', reason: 'all' });
+    if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있습니다. 잠시 뒤에 다시 시도해 주세요' });
+    if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다' });
     const data = await r.json();
     const text = (data?.candidates?.[0]?.content?.parts || []).filter(x => x && !x.thought && typeof x.text === 'string').map(x => x.text).join('').trim();
-    if (!text) return res.status(502).json({ error: 'AI가 빈 답을 보냈어요. 다시 눌러 주세요' });
+    if (!text) return res.status(502).json({ error: 'AI가 빈 답변을 보냈습니다. 다시 눌러 주세요' });
     if (job.json) {
       try {
         const o = JSON.parse(text.replace(/^```(?:json)?|```$/g, ''));
         if (kind === 'omrscan') {
           const out = cleanScan(o);
-          if (!out.questions.length) return res.status(502).json({ error: 'AI가 문항을 찾지 못했어요. 더 선명한 사진으로 다시 올려 주세요' });
+          if (!out.questions.length) return res.status(502).json({ error: 'AI가 문항을 찾지 못했습니다. 더 선명한 사진으로 다시 올려 주세요' });
           memoSet(ck, out);
           return res.status(200).json(out);
         }
         if (kind === 'reflect') {
           const questions = (Array.isArray(o.questions) ? o.questions : []).slice(0, 3).map(x => ({ q: Math.max(0, Math.round(+x?.q || 0)), ask: clip(x?.ask, 160).trim() })).filter(x => x.ask);
-          if (!questions.length) return res.status(502).json({ error: 'AI가 복기 질문을 만들지 못했어요. 다시 눌러 주세요' });
+          if (!questions.length) return res.status(502).json({ error: 'AI가 복기 질문을 만들지 못했습니다. 다시 눌러 주세요' });
           const out = { questions }; memoSet(ck, out);
           return res.status(200).json(out);
         }
         if (kind === 'cards') {
           const cards = (Array.isArray(o.cards) ? o.cards : []).slice(0, 15).map(x => ({ front: clip(x?.front, 120).trim(), back: clip(x?.back, 300).trim() })).filter(x => x.front && x.back);
-          if (!cards.length) return res.status(502).json({ error: 'AI가 카드를 만들지 못했어요. 내용을 조금 더 붙여 주세요' });
+          if (!cards.length) return res.status(502).json({ error: 'AI가 카드를 만들지 못했습니다. 내용을 조금 더 붙여 주세요' });
           const out = { cards }; memoSet(ck, out);
           return res.status(200).json(out);
         }
@@ -519,7 +519,7 @@ export default async function handler(req, res) {
           const C = '①②③④⑤', qs = (Array.isArray(o.questions) ? o.questions : []).slice(0, 5).map(x => ({ q: clip(x?.q, 400).replace(/\$|\\/g, '').trim(), ch: (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => clip(c, 80).replace(/^[①-⑤]\s*|\$|\\/g, '').trim()), a: Math.round(+x?.answer || 0), w: clip(x?.work, 300).replace(/\$|\\/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.q && x.ch.length === 5 && x.a >= 1 && x.a <= 5 && !MIDFIX.test(x.w));
           // 수학이면 한글로 풀어 쓴 알파·베타를 기호로 바꿔요(모델이 시킨 대로 안 할 때가 있어요)
           if (/수학/.test(String(payload.subject))) for (const x of qs) { const g = t => t.replace(/알파(?!벳)/g, 'α').replace(/베타/g, 'β'); x.q = g(x.q); x.ch = x.ch.map(g); x.w = g(x.w); }
-          if (qs.length < 3) return res.status(502).json({ error: 'AI가 문항을 제대로 만들지 못했어요. 다시 눌러 주세요' });
+          if (qs.length < 3) return res.status(502).json({ error: 'AI가 문항을 만들지 못했습니다. 다시 눌러 주세요' });
           const out = { text: qs.map((x, i) => `${i + 1}. ${x.q}\n${x.ch.map((c, k) => `${C[k]} ${c}`).join('\n')}`).join('\n\n') + '\n---\n' + qs.map((x, i) => `${i + 1}번 정답 ${C[x.a - 1]}  ${x.w}`).join('\n') };
           memoSet(ck, out); return res.status(200).json(out);
         }
@@ -532,13 +532,13 @@ export default async function handler(req, res) {
         const items = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t);
         const out = { items, note: clip(o.note, 300) }; memoSet(ck, out);
         return res.status(200).json(out);
-      } catch { return res.status(502).json({ error: AI_JSON_ERR[kind] || (kind === 'omrscan' ? 'AI가 읽은 결과를 이해하지 못했어요. 다시 눌러 주세요' : kind === 'cards' ? 'AI 카드를 읽지 못했어요. 다시 눌러 주세요' : kind === 'reflect' ? 'AI 복기 질문을 읽지 못했어요. 다시 눌러 주세요' : 'AI 계획을 읽지 못했어요. 다시 눌러 주세요') }); }
+      } catch { return res.status(502).json({ error: AI_JSON_ERR[kind] || (kind === 'omrscan' ? 'AI가 읽은 결과를 이해하지 못했습니다. 다시 눌러 주세요' : kind === 'cards' ? 'AI 카드를 읽을 수 없습니다. 다시 눌러 주세요' : kind === 'reflect' ? 'AI 복기 질문을 읽을 수 없습니다. 다시 눌러 주세요' : 'AI 계획을 읽을 수 없습니다. 다시 눌러 주세요') }); }
     }
     // 시험 불안 상담에서 위기 신호가 보이면, AI 답과 상관없이 상담 연락처를 맨 앞에 붙여요
     if (job.crisis) { const out = { text: CRISIS_NOTE + '\n\n' + clip(text, 1600), crisis: true }; return res.status(200).json(out); }
     const out = { text: clip(text, kind === 'retest' || kind === 'qtag' ? 4000 : 2000) }; memoSet(ck, out); // 재시험 5문항+풀이는 2000자를 넘을 수 있어요
     return res.status(200).json(out);
   } catch {
-    return res.status(502).json({ error: 'AI에 연결하지 못했어요' });
+    return res.status(502).json({ error: 'AI에 연결할 수 없습니다' });
   }
 }

@@ -31,15 +31,15 @@ export function bindReflect(btn, out, rec) {
     if (!qs.length) return;
     const wq = new Set(rec.wrong.map(w => +w.q)), used = new Set();
     out.hidden = false;
-    out.innerHTML = `<p class="muted">정답을 찾기보다 그때 내 생각을 떠올려 적어 보세요. 적은 답은 그 문항의 오답노트 메모에 저장돼요.</p>` + qs.map((x, i) => {
+    out.innerHTML = `<p class="muted">정답을 찾기보다 그때 내 생각을 떠올려 적어 보세요. 적은 답은 해당 문항의 오답노트 메모에 저장됩니다.</p>` + qs.map((x, i) => {
       const q = wq.has(+x.q) ? +x.q : +(rec.wrong.find(w => !used.has(+w.q)) || rec.wrong[0]).q; used.add(q);
       return `<div class="rfq" data-q="${q}" data-ask="${esc(x.ask)}"><b>${q}번</b><p>${esc(x.ask)}</p><textarea rows="2" maxlength="200" placeholder="내 생각을 짧게" aria-label="${q}번 복기 답"></textarea><div class="rfqr"><button class="btn" data-rsave="1">메모에 저장</button><small class="muted" aria-live="polite"></small></div></div>`;
     }).join('');
     $$('[data-rsave]', out).forEach(b => b.onclick = () => {
       const box = b.closest('.rfq'), v = $('textarea', box).value.trim();
-      if (!v) return toast('생각을 한 줄이라도 적어 주세요');
-      if (!saveReflect(rec, +box.dataset.q, box.dataset.ask, v)) return toast('이 문항 메모가 꽉 찼어요. 오답노트에서 메모를 줄여 주세요');
-      $('small', box).textContent = '오답노트 메모에 저장했어요';
+      if (!v) return toast('생각을 한 줄이라도 적어 주세요.');
+      if (!saveReflect(rec, +box.dataset.q, box.dataset.ask, v)) return toast('이 문항의 메모가 가득 찼습니다. 오답노트에서 메모를 줄여 주세요.');
+      $('small', box).textContent = '오답노트 메모에 저장됨';
     });
   };
 }

@@ -10,14 +10,14 @@ export const cleanCode = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g
 // 서버 오류를 쉬운 말로
 export function why(e) {
   const m = String(e?.message || e || '');
-  if (/invalid code/.test(m)) return '코드가 맞지 않아요. 방장에게 다시 받아 주세요';
-  if (/too many tries/.test(m)) return '코드를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요';
-  if (/room full/.test(m)) return '이 방은 20명이 다 찼어요';
-  if (/too many rooms/.test(m)) return '방은 5개까지 들어갈 수 있어요';
-  if (/bad nick/.test(m)) return '닉네임은 1~12자로 정해 주세요';
-  if (/login required|JWT/.test(m)) return '로그인이 필요해요';
-  if (/sr_|does not exist|schema cache/.test(m)) return '스터디방 서버가 아직 준비 중이에요';
-  return '연결이 불안정해요. 잠시 뒤 다시 해 주세요';
+  if (/invalid code/.test(m)) return '코드가 맞지 않습니다. 방장에게 코드를 다시 받아 주세요';
+  if (/too many tries/.test(m)) return '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요';
+  if (/room full/.test(m)) return '이 방은 정원 20명이 가득 찼습니다';
+  if (/too many rooms/.test(m)) return '방은 최대 5개까지 참여할 수 있습니다';
+  if (/bad nick/.test(m)) return '닉네임은 1~12자로 입력해 주세요';
+  if (/login required|JWT/.test(m)) return '로그인이 필요합니다';
+  if (/sr_|does not exist|schema cache/.test(m)) return '스터디방 서버를 준비하고 있습니다';
+  return '연결이 불안정합니다. 잠시 뒤 다시 시도해 주세요';
 }
 
 export async function myRooms() {

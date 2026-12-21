@@ -21,7 +21,7 @@ const TIPS = {
   '문제 잘못 읽음': '발문의 "옳지 않은 것"·조건에 밑줄을 그어 보세요.',
   '시간 부족': '쉬운 문항부터 풀고 어려운 문항은 표시 후 넘기세요.',
   '마킹 실수': '마킹은 다섯 문항마다 바로바로 옮기세요.',
-  '찍음': '찍은 문항 단원을 오답노트에 적어 두면 약점이 보여요.',
+  '찍음': '찍은 문항 단원을 오답노트에 적어 두면 약점이 보입니다.',
 };
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이' : '가'; };
 export const cleanTags = v => (Array.isArray(v) ? [...new Set(v.filter(t => TAGS.includes(t)))] : []);
@@ -58,12 +58,12 @@ export function tagCounts(subject = '전체', records = readRecs()) {
 }
 export function renderTagStats(container, subject = '전체', records) {
   const { counts, notes } = tagCounts(subject, Array.isArray(records) ? records : readRecs());
-  if (!notes) { container.innerHTML = `<div class="tagst"><p class="muted">오답노트에서 틀린 이유를 고르면 ${subject === '전체' ? '' : `${esc(subject)} `}실수 유형을 모아 보여 드려요.</p></div>`; return; }
+  if (!notes) { container.innerHTML = `<div class="tagst"><p class="muted">오답노트에서 틀린 이유를 고르면 ${subject === '전체' ? '' : `${esc(subject)} `}실수 유형을 모아 보여 드립니다.</p></div>`; return; }
   const list = TAGS.map(t => [t, counts[t]]).sort((a, b) => b[1] - a[1]), top = list.filter(x => x[1] === list[0][1]).map(x => x[0]);
-  container.innerHTML = `<div class="tagst"><p class="tagtake"><b>${esc(top.join('·'))}</b>${josa(top[top.length - 1])} 가장 많아요.</p>
+  container.innerHTML = `<div class="tagst"><p class="tagtake"><b>${esc(top.join('·'))}</b>${josa(top[top.length - 1])} 가장 많습니다.</p>
     <ol class="tagtips" aria-label="많이 나온 실수와 고치는 법">${list.filter(x => x[1] > 0).slice(0, 3).map(([t, n]) => `<li><b>${esc(t)}<small> ${n}문항</small></b><span>${esc(TIPS[t])}</span></li>`).join('')}</ol>
     ${list.map(([t, n]) => { const p = Math.round((n / notes) * 100); return `<div class="goalrow"><span>${esc(t)}</span><div class="meter warn"><i style="width:${p}%"></i></div><b>${n}<small> · ${p}%</small></b></div>`; }).join('')}
-    <p class="muted">이유를 고른 ${notes}문항 기준 · 한 문항에 여러 이유를 고를 수 있어요</p></div>`;
+    <p class="muted">이유를 고른 ${notes}문항 기준 · 한 문항에 여러 이유를 고를 수 있습니다</p></div>`;
 }
 
 // ───────── 4. 문항 번호별 오답 지도 ─────────
@@ -110,7 +110,7 @@ function secHtml(cells) {
   if (secs.length < 2 || !secs.some(x => x.w)) return '';
   const worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst);
   const tip = SEC_TIP[wi === 0 ? 0 : wi === secs.length - 1 ? 2 : 1];
-  return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높아요 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
+  return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
     <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${x === worst ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
 }
 function slowHtml(list) {
@@ -120,7 +120,7 @@ function slowHtml(list) {
 }
 export function renderHeatmap(container, records, subject) {
   const { n, cells, top, slowWrong } = heatData(records, subject);
-  if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드려요.</p></div>`; return; }
+  if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드립니다.</p></div>`; return; }
   container.innerHTML = `<div class="heatw">
     <p class="muted">${esc(subject)} ${n}회 기준 · 진할수록 자주 틀린 번호</p>
     <div class="heat" role="list">${cells.map(c => `<span role="listitem" class="hc l${level(c.rate)}" title="${c.q}번 · ${c.n}회 중 ${c.w}회 틀림 (${Math.round(c.rate * 100)}%)${c.avg !== undefined ? ` · 평균 ${fmtSec(c.avg)}` : ''}" aria-label="${c.q}번 ${c.n}회 중 ${c.w}회 틀림${c.avg !== undefined ? `, 평균 ${fmtSec(c.avg)}` : ''}">${c.q}</span>`).join('')}</div>
@@ -128,6 +128,6 @@ export function renderHeatmap(container, records, subject) {
     ${secHtml(cells)}
     <div class="heatleg" aria-hidden="true"><span>안 틀림</span>${[0, 1, 2, 3, 4, 5].map(l => `<i class="hc l${l}"></i>`).join('')}<span>매번 틀림</span></div>
     <h3 class="mt">가장 자주 틀리는 번호</h3>
-    ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없어요. 지금처럼만 가요!</p>'}
+    ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없습니다. 지금처럼만 진행하면 됩니다.</p>'}
   </div>`;
 }

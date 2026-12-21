@@ -13,7 +13,7 @@ export function records() {
   let pick = store.get('recPick', subs[0] || '');
   if (!subs.includes(pick)) pick = subs[0] || '';
   if (!R.length) {
-    app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수 흐름과 약한 구간을 분석해 드려요.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + backupCard();
+    app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수 흐름과 약한 구간을 분석해 드립니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + backupCard();
     return bindBackup();
   }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
@@ -25,7 +25,7 @@ export function records() {
   const unitCount = {}; wrongItems().filter(w => w.rec.subject === pick && w.unit).forEach(w => (unitCount[w.unit] = (unitCount[w.unit] || 0) + 1));
   const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const avgUsed = Math.round(rs.reduce((a, r) => a + (r.used || 0), 0) / rs.length);
-  const tip = [worst && worst.rate > 0 ? `${worst.s}~${worst.e}번 구간에서 가장 많이 틀려요 (오답률 ${Math.round(worst.rate * 100)}%).` : '', units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"예요.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드려요.'].filter(Boolean).join(' ');
+  const tip = [worst && worst.rate > 0 ? `${worst.s}~${worst.e}번 구간에서 가장 많이 틀립니다 (오답률 ${Math.round(worst.rate * 100)}%).` : '', units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   <section class="grid4">
@@ -35,11 +35,11 @@ export function records() {
     <div class="tile"><span>평균 소요</span><b>${fmt(avgUsed)}</b></div>
   </section>
   <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
-  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드려요 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드립니다 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   <section class="two">
     <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${trendLine(rs, tgt)}${chart(rs, tgt)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
-      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모여요.</p>'}</div>
+      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
   </section>
   <section class="two">
     <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>
@@ -57,12 +57,12 @@ export function records() {
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
   renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
-  $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
   $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
-  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지울까요? 이 시험의 오답노트도 함께 사라져요.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
+  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
   $('#aidx').onclick = async e => {
     const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max} (${fmt(r.used)})`), target: tgt || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
     const o = $('#dxout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
@@ -97,15 +97,15 @@ export function weakplanPayload(R) {
   const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }
-export const backupCard = () => `<div class="card tools"><span class="muted">기록을 파일로도 따로 보관할 수 있어요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+export const backupCard = () => `<div class="card tools"><span class="muted">기록을 파일로도 따로 보관할 수 있습니다.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
-  $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있어요. 백업 복사를 써 주세요'); } };
-  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했어요. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있어요'); } };
+  $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); } };
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
   $('#imp').onchange = async e => {
     try {
       const f = e.target.files[0];
-      if (f.size > 10e6) return toast('백업 파일이 너무 커요. 마킹데이에서 내보낸 파일인지 확인해 주세요');
+      if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 마킹데이에서 내보낸 파일인지 확인해 주세요');
       let skip = 0, cut = 0;
       const d = JSON.parse(await f.text()), inR = Array.isArray(d) ? d : d?.records;
       if (!Array.isArray(inR)) throw 0;
@@ -147,9 +147,9 @@ export function bindBackup() {
         const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t);
       }
       try { importStats(d); } catch {}
-      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었어요`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌어요`].filter(Boolean).join('. ');
-      toast(note ? `불러왔어요. ${note}` : '불러왔어요'); records();
-    } catch { toast('백업 파일을 읽지 못했어요'); }
+      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`].filter(Boolean).join('. ');
+      toast(note ? `불러왔습니다. ${note}` : '불러왔습니다'); records();
+    } catch { toast('백업 파일을 읽지 못했습니다'); }
   };
 }
 const r1 = v => Math.round(v * 10) / 10, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);
@@ -171,7 +171,7 @@ function deltaPill(rs, r) {
   return ` <em class="rdlt ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</em>`;
 }
 export function chart(rs, tgt) {
-  if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려져요.</p>`;
+  if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려집니다.</p>`;
   // 만점이 다른 시험이 섞이거나 목표가 첫 시험 만점보다 높아도 점과 목표선이 그래프 밖으로 나가지 않게 가장 큰 값에 맞춰요
   const tg = +tgt > 0 ? +tgt : 0, W = 340, H = 170, L = 30, T = 18, B = 24, n = rs.length;
   const max = Math.max(1, ...rs.map(r => +r.max || 100), ...rs.map(r => +r.score || 0), tg);

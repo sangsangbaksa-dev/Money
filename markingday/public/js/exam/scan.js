@@ -16,10 +16,10 @@ export function customSpec(ce) {
   return { name: ce.name || '내 시험지', q: +ce.q, min: Math.min(300, Math.max(5, +ce.min || 50)), max: max || 100, naesin: true, custom: true,
            short: (ce.short || []).map(Number), nch: { ...(ce.nch || {}) }, defaultPts: n => +pts[n] || 0 };
 }
-export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 커요. 페이지나 사진 수를 줄여서 다시 올려 주세요';
+export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 큽니다. 페이지나 사진 수를 줄여 다시 올려 주세요.';
 // 시험지 사진은 긴 변 1600px 이하 JPEG(품질 0.75)로 줄여요. 서버(Vercel) 요청 한도가 약 4.5MB예요
 export async function shrinkScan(file) {
-  const BAD = '이 사진은 열 수 없어요. JPG나 PNG로 찍어 주세요';
+  const BAD = '이 사진을 열 수 없습니다. JPG나 PNG 형식으로 올려 주세요.';
   let img; try { img = await createImageBitmap(file); } catch { throw new Error(BAD); }
   try {
     if (!(img.width > 0 && img.height > 0)) throw new Error(BAD);
@@ -33,7 +33,7 @@ export const fileB64 = f => new Promise((res, rej) => { const r = new FileReader
 // 파일은 이 기기에서만 줄이고, 이번 AI 요청에만 실어 보내요. 앱에도 서버에도 저장하지 않아요
 export async function packScan(files) {
   const imgs = files.filter(f => /^image\//.test(f.type)), pdfs = files.filter(f => f.type === 'application/pdf');
-  if (imgs.length + pdfs.length < files.length) throw new Error('JPG·PNG 사진이나 PDF만 올릴 수 있어요');
+  if (imgs.length + pdfs.length < files.length) throw new Error('JPG·PNG 사진이나 PDF만 올릴 수 있습니다.');
   if (imgs.length > 6 || pdfs.length > 1 || pdfs.some(f => f.size >= 3 * 1024 * 1024)) throw new Error(SCAN_BIG);
   const out = [];
   for (const f of pdfs) out.push({ mime: 'application/pdf', data: await fileB64(f) });
@@ -46,11 +46,11 @@ export function omrscan() {
   const list = customExams();
   app.innerHTML = head('시험지로 OMR 만들기 (마킹쌤)', 'setup') + `
   <div class="card form scanup" id="scanup">
-    <p class="muted">내 시험지와 정답을 올리면 마킹쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어요. 저장 전에 꼭 확인해 주세요.</p>
+    <p class="muted">내 시험지와 정답을 올리면 마킹쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
-    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않아요. 마킹쌤으로 읽을 때만 보내고, 시험지는 화면에서 풀고 인쇄할 수 있게 이 기기에만 보관해요.</p>
+    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않습니다. 마킹쌤이 읽을 때만 전송하며, 시험지는 화면에서 풀고 인쇄할 수 있도록 이 기기에만 보관합니다.</p>
     <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}마킹쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">마킹쌤 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
@@ -61,7 +61,7 @@ export function omrscan() {
   $('#scango').onclick = async e => {
     const btn = e.currentTarget;
     const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
-    if (!$('#scanq').files.length) return toast('시험지 파일을 골라 주세요');
+    if (!$('#scanq').files.length) return toast('시험지 파일을 선택하세요.');
     let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
     const j = await askAI('omrscan', { files: parts, keyText, keyFiles: $('#scank').files.length > 0 }, btn);
     parts = null;
@@ -78,13 +78,13 @@ export function omrscan() {
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
     const st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
     if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
-    if (dl && await ask('이 OMR을 지울까요? 이 기기에 보관한 시험지도 함께 지워져요. 지난 시험 기록은 남아요', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
+    if (dl && await ask('이 OMR을 삭제하시겠습니까? 이 기기에 보관한 시험지도 함께 삭제됩니다. 지난 시험 기록은 유지됩니다.', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
     const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
   };
   if (cl) cl.onchange = async e => {
     const inp = e.target.closest('[data-cpaper]'); if (!inp || !inp.files.length) return;
     const id = inp.dataset.cpaper, files = [...inp.files]; inp.value = '';
-    const ok = await attachPaper(id, files); if (ok) { toast('시험지를 연결했어요 · 시작하면 화면에서 풀 수 있어요'); if ($('#scanup')) omrscan(); }
+    const ok = await attachPaper(id, files); if (ok) { toast('시험지가 연결되었습니다 · 시작하면 화면에서 풀 수 있습니다.'); if ($('#scanup')) omrscan(); }
   };
 }
 export function drawReview() {
@@ -92,7 +92,7 @@ export function drawReview() {
   const unsure = d.rows.filter(r => r.unsure).length;
   el.innerHTML = `<div class="card form scanrev">
     <h3>마킹쌤이 읽은 결과 확인</h3>
-    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 마킹쌤이 확실히 읽지 못했어요. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가해 주세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워요.</p>
+    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 마킹쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
     <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
     <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
     ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">
@@ -112,23 +112,23 @@ export function drawReview() {
     if (f === 'type') { r.choices = r.type === 'mc' ? r.choices || 5 : null; $('[data-f="choices"]', row).disabled = r.type === 'short'; }
   };
   $('#sctbl').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { keep(); d.rows.splice(+b.dataset.rm, 1); drawReview(); } };
-  $('#scadd').onclick = () => { keep(); const n = Math.max(0, ...d.rows.map(r => +r.n || 0)) + 1; if (n > 100) return toast('100문항까지 만들 수 있어요'); d.rows.push({ n, type: 'mc', choices: 5, points: '', answer: '', unsure: false }); drawReview(); };
+  $('#scadd').onclick = () => { keep(); const n = Math.max(0, ...d.rows.map(r => +r.n || 0)) + 1; if (n > 100) return toast('100문항까지 만들 수 있습니다.'); d.rows.push({ n, type: 'mc', choices: 5, points: '', answer: '', unsure: false }); drawReview(); };
   $('#sccancel').onclick = () => { scanDraft = null; el.innerHTML = ''; };
   $('#scok').onclick = async () => {
     keep();
     const rows = d.rows.map(r => ({ ...r, n: Math.round(+r.n) })).sort((a, b) => a.n - b.n);
-    if (!rows.length) return toast('문항이 하나도 없어요');
-    if (rows.some(r => !Number.isFinite(r.n) || r.n < 1 || r.n > 100)) return toast('번호는 1~100 사이로 적어 주세요');
+    if (!rows.length) return toast('문항이 하나도 없습니다.');
+    if (rows.some(r => !Number.isFinite(r.n) || r.n < 1 || r.n > 100)) return toast('번호는 1~100 사이로 입력하세요.');
     const dup = rows.filter((r, i) => i && r.n === rows[i - 1].n).map(r => r.n);
     if (dup.length) return toast(`같은 번호가 두 번 있어요: ${dup.join(', ')}`);
     const q = rows[rows.length - 1].n, miss = []; for (let n = 1; n <= q; n++) if (!rows.some(r => r.n === n)) miss.push(n);
-    if (miss.length) return toast(`빠진 번호가 있어요: ${miss.slice(0, 8).join(', ')} · 문항을 추가하거나 번호를 고쳐 주세요`);
+    if (miss.length) return toast(`빠진 번호가 있습니다: ${miss.slice(0, 8).join(', ')} · 문항을 추가하거나 번호를 고치세요.`);
     const badA = rows.filter(r => r.answer !== '' && (r.type === 'mc' ? !new RegExp(`^[1-${r.choices === 4 ? 4 : 5}]$`).test(normAns(r.answer)) : !/^\d{1,3}$/.test(r.answer))).map(r => r.n);
     if (badA.length) return toast(`정답을 확인해 주세요: ${badA.join(', ')}번 · 객관식은 선지 번호, 단답형은 0~999`);
     const badP = rows.filter(r => r.points !== '' && !(+r.points >= 0 && +r.points <= 10)).map(r => r.n);
     if (badP.length) return toast(`배점은 0~10점으로 적어 주세요: ${badP.join(', ')}번`);
     const noKey = rows.filter(r => r.answer === '').map(r => r.n);
-    if (noKey.length && !(await ask(`정답이 빈 문항이 있어요(${noKey.slice(0, 8).join(', ')}번). 빈 문항은 채점할 때 틀린 것으로 쳐요. 그대로 저장할까요?`, '그대로 저장'))) return;
+    if (noKey.length && !(await ask(`정답이 비어 있는 문항이 있습니다(${noKey.slice(0, 8).join(', ')}번). 빈 문항은 채점할 때 오답으로 처리됩니다. 그대로 저장하시겠습니까?`, '그대로 저장'))) return;
     const min = Math.min(300, Math.max(5, Math.round(+d.min) || 50));
     // 빈 배점: 적힌 배점이 있으면 그 평균, 하나도 없으면 100점을 똑같이 나눠요
     const known = rows.filter(r => r.points !== '');
@@ -146,9 +146,9 @@ export function drawReview() {
     let withPaper = false, paperFail = false;
     if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf); paperFail = !withPaper; } catch { paperFail = true; } }
     prunePapers(list.map(x => x.id)).catch(() => {});
-    toast(`"${ce.name}" OMR을 저장했어요${withPaper ? ' · 시험지도 화면에서 풀 수 있어요' : ''} · 시작을 누르면 바로 시험을 봐요`);
-    if (paperFail) setTimeout(() => toast('시험지 파일은 저장하지 못했어요. OMR은 만들어졌어요'), 1800);
-    if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 둘 수 있어서 가장 오래된 것을 뺐어요'), paperFail ? 3600 : 1800);
+    toast(`"${ce.name}" OMR이 저장되었습니다${withPaper ? ' · 시험지도 화면에서 풀 수 있습니다' : ''} · 시작을 누르면 바로 시험을 볼 수 있습니다.`);
+    if (paperFail) setTimeout(() => toast('시험지 파일은 저장하지 못했습니다. OMR은 만들어졌습니다.'), 1800);
+    if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 보관할 수 있어 가장 오래된 것을 삭제했습니다.'), paperFail ? 3600 : 1800);
     if ($('#scanup')) omrscan();
   };
 }

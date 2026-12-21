@@ -161,21 +161,21 @@ function review(pick, ctx, pool) {
   const sunIn = pick.filter(n => ctx.sun.has(n)), coreAll = [...ctx.reco.core], recAll = [...ctx.reco.rec];
   const coreIn = coreAll.filter(n => pick.includes(n)), recIn = recAll.filter(n => pick.includes(n));
   const sunOffered = pool.filter(n => ctx.sun.has(n));
-  if (sunIn.length) pros.push(`2028 수능 범위 과목 ${sunIn.length}개(${sunIn.join(', ')})를 학교 수업으로 같이 공부해요`);
+  if (sunIn.length) pros.push(`2028 수능 범위 과목 ${sunIn.length}개(${sunIn.join(', ')})를 학교 수업으로 함께 공부할 수 있음`);
   const sunMiss = sunOffered.filter(n => !pick.includes(n));
-  if (sunMiss.length) cons.push(`수능 범위인 ${sunMiss.join(', ')}을(를) 학교에서 듣지 않아 따로 공부해야 해요`);
+  if (sunMiss.length) cons.push(`수능 범위인 ${sunMiss.join(', ')}을(를) 학교에서 듣지 않아 따로 공부해야 함`);
   if (coreAll.length) {
-    if (coreIn.length === coreAll.filter(n => pool.includes(n)).length && coreIn.length) pros.push(`학교에 있는 핵심 과목 ${coreIn.length}개를 모두 담았어요`);
-    else if (coreAll.some(n => pool.includes(n))) cons.push(`핵심 과목 중 ${coreAll.filter(n => pool.includes(n) && !pick.includes(n)).join(', ')}이(가) 빠졌어요`);
+    if (coreIn.length === coreAll.filter(n => pool.includes(n)).length && coreIn.length) pros.push(`학교에 있는 핵심 과목 ${coreIn.length}개를 모두 포함`);
+    else if (coreAll.some(n => pool.includes(n))) cons.push(`핵심 과목 중 ${coreAll.filter(n => pool.includes(n) && !pick.includes(n)).join(', ')}이(가) 빠져 있음`);
   }
-  if (recIn.length) pros.push(`권장 과목 ${recIn.length}개(${recIn.slice(0, 4).join(', ')}${recIn.length > 4 ? ' 등' : ''})가 들어 있어요`);
+  if (recIn.length) pros.push(`권장 과목 ${recIn.length}개(${recIn.slice(0, 4).join(', ')}${recIn.length > 4 ? ' 등' : ''})가 포함됨`);
   const deep = pick.filter(n => DEEP_MATH.includes(n));
-  if (deep.length) cons.push(`${deep.join('·')}는 2028 수능에 없어서 내신 공부 시간이 따로 들어요`);
+  if (deep.length) cons.push(`${deep.join('·')}는 2028 수능에 없어 내신 공부 시간이 따로 필요함`);
   if (ctx.weak) {
     const w = pick.filter(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak);
-    if (w.length) pros.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목(${w.join(', ')})이 들어 있어요`);
-    else if (pool.some(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak)) cons.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목이 이 안에는 적어요`);
+    if (w.length) pros.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목(${w.join(', ')})이 포함됨`);
+    else if (pool.some(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak)) cons.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목이 이 안에는 적음`);
   }
-  if (!pros.length) pros.push('학교가 여는 과목 안에서 고르게 담았어요');
+  if (!pros.length) pros.push('학교가 여는 과목 안에서 고르게 구성함');
   return { pros, cons, sunCount: sunIn.length, coreCount: coreIn.length, recCount: recIn.length };
 }

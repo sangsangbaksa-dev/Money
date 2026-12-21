@@ -23,9 +23,9 @@ export function pushMine(force = false) {
 
 function gateCard() {
   const msg = !configured
-    ? '스터디방은 계정이 있어야 써요. 지금은 이 기기에만 저장하는 모드라 방 기능만 꺼져 있어요.'
-    : '로그인하면 친구와 방을 만들어 공부 시간 순위를 볼 수 있어요.';
-  return `<section class="card"><h3>스터디방</h3><p class="muted">${msg} 공부 타이머는 지금처럼 그대로 쓸 수 있어요.</p>
+    ? '스터디방은 계정이 있어야 사용할 수 있습니다. 현재는 이 기기에만 저장하는 모드라 방 기능을 쓸 수 없습니다.'
+    : '로그인하면 친구와 방을 만들어 공부 시간 순위를 볼 수 있습니다.';
+  return `<section class="card"><h3>스터디방</h3><p class="muted">${msg} 공부 타이머는 지금처럼 그대로 사용할 수 있습니다.</p>
     <div class="row">${configured ? '<button class="btn pri" data-go="account">로그인하기</button>' : ''}<button class="btn" data-go="study">공부 타이머로</button></div></section>`;
 }
 
@@ -46,23 +46,23 @@ function draw(list = null) {
   const r = rooms.find(x => x.id === cur);
   app.innerHTML = head('스터디방', 'study', r ? '<button class="link" id="sr-ref">새로고침</button>' : '') +
     (rooms.length > 1 ? `<div class="chips">${rooms.map(x => `<button class="chipb ${x.id === cur ? 'on' : ''}" data-room="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : '') +
-    (r ? boardCard(r, list) : `<section class="card"><h3>친구와 같이 공부해요</h3><p class="muted">방을 만들고 초대 코드를 나눠 주면 최대 20명이 오늘·이번 주 공부 시간 순위를 함께 봐요. 시간은 공부 탭 타이머와 뽀모도로 기록으로 자동으로 세요.</p></section>`) +
+    (r ? boardCard(r, list) : `<section class="card"><h3>친구와 함께 공부하기</h3><p class="muted">방을 만들고 초대 코드를 나눠 주면 최대 20명이 오늘·이번 주 공부 시간 순위를 함께 볼 수 있습니다. 시간은 공부 탭 타이머와 뽀모도로 기록으로 자동 집계됩니다.</p></section>`) +
     `<section class="two">
       <form class="card form" id="sr-new"><h3>방 만들기</h3>
         <label>방 이름 <input name="name" maxlength="30" placeholder="예: 3반 독서실 친구들"></label>
         <label>내 닉네임 <input name="nick" maxlength="12" required placeholder="1~12자"></label>
-        <p class="note">순위에는 닉네임만 보여요. 실명이나 학교 이름은 쓰지 마세요.</p>
+        <p class="note">순위에는 닉네임만 표시됩니다. 실명이나 학교 이름은 쓰지 마세요.</p>
         <button class="btn pri">만들기</button></form>
       <form class="card form" id="sr-join"><h3>코드로 들어가기</h3>
         <label>초대 코드 <input name="code" maxlength="9" required placeholder="8자" autocapitalize="characters" autocomplete="off"></label>
         <label>내 닉네임 <input name="nick" maxlength="12" required placeholder="1~12자"></label>
-        <p class="note">한 방은 20명까지, 한 사람은 5개 방까지 들어갈 수 있어요.</p>
+        <p class="note">한 방은 최대 20명, 한 사람은 최대 5개 방까지 참여할 수 있습니다.</p>
         <button class="btn pri">들어가기</button></form>
     </section>
-    <p class="muted sr-foot">순위는 각자 타이머 기록으로 정해요. 앱을 열어 둔 동안 1분에 한 번 내 시간이 올라가요. 참가비·상금은 없어요.</p>`;
+    <p class="muted sr-foot">순위는 각자의 타이머 기록으로 정해집니다. 앱을 열어 둔 동안 1분에 한 번 내 시간이 반영됩니다. 참가비와 상금은 없습니다.</p>`;
   $$('[data-room]').forEach(b => b.onclick = () => { cur = b.dataset.room; store.set('roomCur', cur); draw(); });
-  $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방을 만들었어요. 코드를 친구에게 보내 주세요'); };
-  $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; if (R.cleanCode(f.code.value).length !== 8) return toast('코드 8자를 넣어 주세요'); act(() => R.joinRoom(f.code.value, f.nick.value), '방에 들어갔어요'); };
+  $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방이 만들어졌습니다. 코드를 친구에게 보내 주세요.'); };
+  $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; if (R.cleanCode(f.code.value).length !== 8) return toast('코드 8자를 입력해 주세요'); act(() => R.joinRoom(f.code.value, f.nick.value), '방에 참여했습니다.'); };
   if (r) bindBoard(r, list);
 }
 
@@ -90,17 +90,17 @@ function boardCard(r, list) {
 async function bindBoard(r, list) {
   $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(list); });
   $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') draw(); };
-  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드를 복사했어요'); } catch { toast(`코드: ${r.code}`); } };
-  $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꿀까요? 예전 코드로는 더 못 들어와요. 이미 들어온 사람은 그대로예요.', '바꾸기')) act(() => R.newCode(r.id), '코드를 바꿨어요'); });
-  $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나갈까요? 내 공부 기록은 그대로 남아요.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔어요'); };
+  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드가 복사되었습니다.'); } catch { toast(`코드: ${r.code}`); } };
+  $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꾸시겠습니까? 이전 코드로는 더 이상 참여할 수 없습니다. 이미 참여한 사람은 그대로 유지됩니다.', '바꾸기')) act(() => R.newCode(r.id), '코드가 변경되었습니다.'); });
+  $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나가시겠습니까? 내 공부 기록은 그대로 남습니다.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔습니다.'); };
   $('#sr-nick').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
     d.innerHTML = `<form class="dlgbox form"><h3>닉네임 바꾸기</h3><label>닉네임 <input name="n" maxlength="12" required></label><p class="note">실명이나 학교 이름은 쓰지 마세요.</p><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">바꾸기</button></div></form>`;
     document.body.append(d); const inp = $('input', d); inp.value = r.nick; inp.focus();
     $('[data-x]', d).onclick = () => d.remove();
-    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 정해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임을 바꿨어요'); };
+    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 입력해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임이 변경되었습니다.'); };
   };
-  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보낼까요? 코드를 알면 다시 들어올 수 있으니 코드도 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈어요'); });
+  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보내시겠습니까? 코드를 알면 다시 참여할 수 있으니 코드도 함께 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈습니다.'); });
   // 불러오는 중에 오늘/이번 주를 눌러도 순위를 또 부르지 않아요 (다 오면 고른 쪽으로 그려요).
   // 그사이 방이 바뀌었으면(가입·내보내기·닉네임) 다 온 뒤 한 번 더 불러 최신 순위로 그려요
   if (list) return;

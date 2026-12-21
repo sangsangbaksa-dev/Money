@@ -3,7 +3,7 @@
 export const PHOTO_SUBJECT = '수학'; // 처음엔 수학 한 과목만 (#28)
 export const PHOTO_MAX = 100; // 오답노트에 남기는 사진 풀이 개수 한도
 const CIRCLE = { '①': '1', '②': '2', '③': '3', '④': '4', '⑤': '5' };
-export const NOT_READ = '수학 문제를 읽지 못했어요';
+export const NOT_READ = '수학 문제를 읽지 못했습니다';
 
 // AI 답 형식 (api/ai.js photosolve):
 //   문제: 한 줄 요약

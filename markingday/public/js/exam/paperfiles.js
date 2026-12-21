@@ -13,9 +13,9 @@ export async function attachPaper(id, files) {
     await savePaper(id, rec);
     store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
     return true;
-  } catch (err) { const m = err?.message || ''; toast(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요' : (/[가-힣]/.test(m) ? m : '시험지를 열지 못했어요')); return false; }
+  } catch (err) { const m = err?.message || ''; toast(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.' : (/[가-힣]/.test(m) ? m : '시험지를 열 수 없습니다.')); return false; }
 }
-export const NOPAPER = '이 기기에는 시험지 파일이 없어요. 내가 만든 OMR에서 시험지를 다시 연결해 주세요';
+export const NOPAPER = '이 기기에 시험지 파일이 없습니다. 내가 만든 OMR에서 시험지를 다시 연결하세요.';
 let printing = false; // 인쇄 버튼을 연달아 눌러도 한 번만 준비해요
 export async function printSheets(ce, opts) {
   if (printing) return; printing = true;
@@ -27,8 +27,8 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
   ps.innerHTML = `${paper ? '<div class="ppwrap"></div>' : ''}${omr ? '<div class="pomr"></div>' : ''}`;
   if (paper) {
     const rec = await loadPaper(ce.id).catch(() => null); if (!rec) { ps.innerHTML = ''; return toast(NOPAPER); }
-    toast('시험지를 인쇄용으로 준비하고 있어요');
-    try { S.printUrls = await paperImages(rec, ink); } catch { ps.innerHTML = ''; return toast('시험지를 열지 못했어요. 인터넷에 연결된 상태에서 다시 해 주세요'); }
+    toast('시험지를 인쇄용으로 준비하고 있습니다.');
+    try { S.printUrls = await paperImages(rec, ink); } catch { ps.innerHTML = ''; return toast('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.'); }
     $('.ppwrap', ps).innerHTML = S.printUrls.map((u, i) => `<img class="ppg" src="${esc(u)}" alt="시험지 ${i + 1}쪽">`).join('');
     await Promise.all($$('img', ps).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
   }
@@ -39,12 +39,12 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
     pgfix = document.createElement('style');
     pgfix.textContent = omr ? '@media print{#printsheet .ppg{max-height:190mm}}' : '@media print{@page{size:A4 portrait;margin:6mm}#printsheet .ppg{max-height:283mm}}';
     document.head.append(pgfix);
-    if (omr) toast('이 브라우저는 시험지를 가로 쪽에 작게 인쇄해요. 시험지만 따로 인쇄하면 크게 나와요');
+    if (omr) toast('이 브라우저에서는 시험지가 가로 쪽에 작게 인쇄됩니다. 시험지만 따로 인쇄하면 크게 출력됩니다.');
   }
   document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); pgfix?.remove(); pgfix = null; };
   window.addEventListener?.('afterprint', done, { once: true });
-  try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있어요. 웹사이트에서 열어 인쇄해 주세요'); }
+  try { window.print(); } catch { toast('이 화면에서는 인쇄할 수 없습니다. 웹사이트에서 열어 인쇄하세요.'); }
   // iOS Safari는 print()가 바로 돌아와서, 시간으로 지우면 인쇄 미리보기가 앱 화면으로 바뀔 수 있어요. afterprint가 있으면 그것만 기다려요
   if (!('onafterprint' in window)) setTimeout(done, 4000);
 }

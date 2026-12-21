@@ -48,8 +48,8 @@ import { pushMine, room } from './views/room.js';
 import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
 
-window.addEventListener('error', e => toast('문제가 생겼어요: ' + (e.message || '알 수 없는 오류')));
-window.addEventListener('unhandledrejection', e => toast('문제가 생겼어요: ' + (e.reason?.message || e.reason || '')));
+window.addEventListener('error', e => toast('문제가 발생했습니다: ' + (e.message || '알 수 없는 오류')));
+window.addEventListener('unhandledrejection', e => toast('문제가 발생했습니다: ' + (e.reason?.message || e.reason || '')));
 // 해시(#home 등) → 화면 함수
 registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy, room, challenge, course,
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
@@ -122,7 +122,7 @@ render();
   let r = null; try { r = S.run ? null : restoreRun(x); } catch {}
   if (!r) { try { localStorage.setItem('md.examRun', 'null'); } catch {} return; }
   S.run = r;
-  setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있어요. 시험 탭에서 이어서 볼 수 있어요'); }, 1500);
+  setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있습니다. 시험 탭에서 이어서 볼 수 있습니다.'); }, 1500);
 })();
 addEventListener('pagehide', () => { if (S.run) saveRun(true); });
 if ('serviceWorker' in navigator) {
@@ -135,9 +135,9 @@ if ('serviceWorker' in navigator) {
     try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
     location.reload();
   };
-  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았어요. 시험이 끝나면 적용돼요'); pending = true; } else reloadNow(); };
+  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았습니다. 시험이 끝나면 적용됩니다.'); pending = true; } else reloadNow(); };
   window.addEventListener('hashchange', () => { if (pending && document.body.dataset.view !== 'exam') reloadNow(); });
-  try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 바꿨어요'), 300); } } catch {}
+  try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 업데이트되었습니다.'), 300); } } catch {}
   navigator.serviceWorker.register('sw.js').then(r => {
     const check = () => r.update?.().catch(() => {});
     check(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
@@ -146,6 +146,6 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener?.('message', e => { if (e.data?.type === 'md-updated') apply(); });
 }
 const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
-window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷이 끊겼어요. 시험·공부·오답노트는 그대로 쓸 수 있어요'); }); net();
+window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷 연결이 끊어졌습니다. 시험·공부·오답노트는 그대로 사용할 수 있습니다.'); }); net();
 
 

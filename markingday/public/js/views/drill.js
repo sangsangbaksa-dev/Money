@@ -18,7 +18,7 @@ export function drill(arg) {
   app.innerHTML = head('마킹 연습') + `
   <div class="card drillintro">
     <p class="dlead">시험 끝나기 5분 전, 답 옮기다 손이 떨린 적 있다면.</p>
-    <p class="muted">위에 뜨는 <b>시험지 답</b>을 아래 OMR에 그대로 옮겨요. 다 칠하면 걸린 시간과 실수를 바로 알려 드려요. 한 문항에 2초 안쪽이면 실전에서 넉넉해요.</p>
+    <p class="muted">위에 뜨는 <b>시험지 답</b>을 아래 OMR에 그대로 옮깁니다. 다 칠하면 걸린 시간과 실수를 바로 알려 드립니다. 한 문항에 2초 안쪽이면 실전에서 충분합니다.</p>
     <div class="dsizes">${sizes.map(([n, t, s]) => `<button class="dsz" data-dn="${n}"><b>${t}</b><span>${s}</span><em>${num(D.best[n]) > 0 ? `최고 ${sec1(num(D.best[n]))}` : '첫 기록 남기기'}</em></button>`).join('')}</div>
     ${last ? `<p class="dlast">지난 기록 · ${esc(last.n)}문항 ${sec1(num(last.sec))}${last.miss ? ` · 실수 ${esc(last.miss)}개` : ' · 실수 없음'}</p>` : ''}
     ${(r => r.length >= 2 ? `<p class="dlast">최근 ${r.length}번(${esc(last.n)}문항) 평균 ${sec1(r.reduce((a, x) => a + num(x.sec), 0) / r.length)} · 문항당 ${(r.reduce((a, x) => a + num(x.sec), 0) / r.length / num(last.n)).toFixed(2)}초</p>` : '')(last && num(last.n) > 0 ? D.log.filter(x => x.n === last.n).slice(-5) : [])}
@@ -38,7 +38,7 @@ function drillRun(n, o = {}) {
   <div class="dkey"><small>시험지 답</small><div>${keyRows}</div></div>
   <div class="omr drillomr"><div class="omrtitle">${retry ? '틀린 것만 다시' : '답안 옮겨 적기'} <em>${n}문항</em></div>
     <div class="cols">${Array.from({ length: cols }, (_, c) => col(c)).join('')}</div>
-    <p class="omrfoot">첫 칸을 칠하면 시간이 가요 · 다 칠하면 자동으로 끝나요 · 잘못 칠한 줄은 다른 칸을 누르면 고쳐져요</p></div>
+    <p class="omrfoot">첫 칸을 칠하면 시간 측정 시작 · 다 칠하면 자동 종료 · 잘못 칠한 줄은 다른 칸을 눌러 수정</p></div>
   <div class="drillctl"><button class="btn ghost" id="dquit">그만하기</button></div>`;
   const clock = $('#dclock');
   $('#dquit').onclick = () => drill();
@@ -62,11 +62,11 @@ function drillDone(n, key, marks, sec, nums, retry) {
     D.log.push({ d: today(), n, sec: Math.round(sec * 10) / 10, miss: miss.length });
     store.set('drill', { best: D.best, log: D.log.slice(-30) });
   }
-  const per = sec / n, verdict = miss.length ? '빠른 것보다 정확한 게 먼저예요. 다섯 문항씩 끊어 확인하면서 옮겨 보세요.'
-    : per <= 1.2 ? '아주 빨라요. 이 속도면 실전에서 마킹 걱정은 없어요.' : per <= 2 ? '실전에 충분한 속도예요.' : '조금만 더 빨라지면 돼요. 다섯 문항씩 눈에 담고 한 번에 옮겨 보세요.';
+  const per = sec / n, verdict = miss.length ? '속도보다 정확도가 먼저입니다. 다섯 문항씩 끊어 확인하면서 옮겨 보세요.'
+    : per <= 1.2 ? '매우 빠릅니다. 이 속도면 실전에서 마킹 시간은 걱정하지 않아도 됩니다.' : per <= 2 ? '실전에 충분한 속도입니다.' : '조금만 더 빨라지면 충분합니다. 다섯 문항씩 눈에 담고 한 번에 옮겨 보세요.';
   app.innerHTML = head('마킹 연습 결과', 'drill') + `
   <div class="card drillres">
-    <p class="muted">${retry ? `틀린 ${n}문항만 다시 (기록에는 안 남아요)` : `${n}문항 옮겨 적기`}</p>
+    <p class="muted">${retry ? `틀린 ${n}문항만 다시 풀기 (기록에는 남지 않음)` : `${n}문항 옮겨 적기`}</p>
     <strong class="dbig">${sec1(sec)}</strong>
     <p class="dper">한 문항에 ${per.toFixed(2)}초 · ${miss.length ? `<span class="dbad">실수 ${miss.length}개</span>` : '<span class="dgood">실수 없음</span>'}${best ? ' · <span class="dgood">최고 기록</span>' : prev ? ` · 최고 ${sec1(prev)}` : ''}</p>
     ${miss.length ? `<p class="dmiss">${miss.map(q => `<span>${nums[q - 1]}번 <s>${marks[q] ? CIRCLED[marks[q]] : '-'}</s> → ${CIRCLED[key[q - 1]]}</span>`).join('')}</p>` : ''}

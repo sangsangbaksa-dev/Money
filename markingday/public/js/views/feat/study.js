@@ -69,7 +69,7 @@ export function register(api) {
         <div class="ch"><h3>오늘 목표</h3><span class="st-badge ${ts >= gs ? 'ok' : ''}">${ts >= gs ? '달성' : `${pct}%`}</span></div>
         <p class="st-big">${hm(ts)} <small>/ ${hm(gs)}</small></p>
         <div class="meter st-meter"><i style="width:${pct}%"></i></div>
-        <p class="muted st-note">${ts >= gs ? '오늘 목표를 채웠어요. 수고했어요.' : todayOk ? `목표까지 ${hm(gs - ts)} 남았어요.` : cur ? `오늘 10분만 공부해도 연속 ${cur + 1}일이 돼요.` : '오늘 10분 이상 공부하면 연속 기록이 시작돼요.'}</p>
+        <p class="muted st-note">${ts >= gs ? '오늘 목표를 달성했습니다.' : todayOk ? `목표까지 ${hm(gs - ts)} 남았습니다.` : cur ? `오늘 10분만 공부해도 연속 ${cur + 1}일이 됩니다.` : '오늘 10분 이상 공부하면 연속 기록이 시작됩니다.'}</p>
         <form class="st-goalf" id="st-goalf">
           <label for="st-goal">하루 목표(분)</label>
           <div class="st-inl"><input id="st-goal" type="number" min="10" max="960" step="10" inputmode="numeric" value="${goal}"><button class="btn">저장</button></div>
@@ -77,7 +77,7 @@ export function register(api) {
         </form>
       </div>
       <div class="card">
-        <div class="ch"><h3>최근 12주</h3><span class="muted st-sm">진할수록 목표에 가까워요</span></div>
+        <div class="ch"><h3>최근 12주</h3><span class="muted st-sm">진할수록 목표에 가까움</span></div>
         <div class="st-grass-wrap">
           <div class="st-gdays" aria-hidden="true">${['월', '', '수', '', '금', '', '일'].map(x => `<span>${x}</span>`).join('')}</div>
           <div class="st-gmain">
@@ -89,12 +89,12 @@ export function register(api) {
           </div>
         </div>
         <div class="st-legend" aria-hidden="true"><span>적음</span>${[0, 1, 2, 3, 4].map(i => `<i class="st-g l${i}"></i>`).join('')}<span>목표 달성</span></div>
-        <p class="st-gpick muted" id="st-gpick" aria-live="polite">칸을 누르면 그날 공부 시간이 보여요.</p>
+        <p class="st-gpick muted" id="st-gpick" aria-live="polite">칸을 누르면 그날 공부 시간이 보입니다.</p>
       </div>
     </section>
-    ${!total && !ts ? `<div class="card st-empty"><p>아직 공부 기록이 없어요. 공부 탭의 타이머나 뽀모도로로 시간을 재면 여기에 쌓여요.</p><div class="row"><button class="btn" data-go="study">공부 타이머</button><button class="btn pri" data-go="st-pomo">뽀모도로 시작</button></div></div>` : ''}
-    <p class="muted st-foot">10분 이상 공부한 날을 공부한 날로 세요. 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산해요.</p>`;
-    const save = v => { store.set('st.streak', { goal: Math.min(960, Math.max(10, Math.round(num(v)) || 180)) }); streakView(); toast('하루 목표를 바꿨어요'); };
+    ${!total && !ts ? `<div class="card st-empty"><p>아직 공부 기록이 없습니다. 공부 탭의 타이머나 뽀모도로로 시간을 재면 여기에 쌓입니다.</p><div class="row"><button class="btn" data-go="study">공부 타이머</button><button class="btn pri" data-go="st-pomo">뽀모도로 시작</button></div></div>` : ''}
+    <p class="muted st-foot">10분 이상 공부한 날을 공부한 날로 계산합니다. 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다.</p>`;
+    const save = v => { store.set('st.streak', { goal: Math.min(960, Math.max(10, Math.round(num(v)) || 180)) }); streakView(); toast('하루 목표를 바꿨습니다.'); };
     $('#st-goalf').onsubmit = e => { e.preventDefault(); save($('#st-goal').value); };
     $$('[data-g]').forEach(b => b.onclick = () => save(b.dataset.g));
     $$('.st-grass [data-d]').forEach(b => b.onclick = () => {
@@ -132,14 +132,14 @@ export function register(api) {
     if (r.phase === 'focus') {
       pomoAdd(r.subject, r.dur, true, r.start + r.dur * 1000);
       const nextPhase = r.cycle % s.every === 0 ? 'long' : 'brk';
-      pDone = { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤어요`, s: nextPhase === 'long' ? `${s.long}분 길게 쉬어요.` : `${s.brk}분 쉬어요.` };
+      pDone = { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: nextPhase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` };
       pomoQueue(nextPhase, r.cycle, s.auto);
     } else {
-      pDone = { t: '쉬는 시간이 끝났어요', s: '다음 집중을 시작해 볼까요?' };
+      pDone = { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
       pomoQueue('focus', r.cycle + 1, s.auto);
     }
     flashTitle(pDone.t);
-    if (curView() === 'st-pomo') pomoView(); else toast(`${pDone.t}. 뽀모도로에서 이어 가요`);
+    if (curView() === 'st-pomo') pomoView(); else toast(`${pDone.t}. 뽀모도로에서 이어서 진행합니다.`);
     return true;
   }
   let titleT = null, titleOrig = '';
@@ -167,7 +167,7 @@ export function register(api) {
         <div class="st-ptop"><span class="st-badge ${phase !== 'focus' ? 'ok' : ''}">${pname}</span><span class="muted st-sm">${cycle}번째 · ${s.every}번마다 긴 휴식</span></div>
         <div class="chips center st-psub" role="group" aria-label="과목">${SUBS.map(x => `<button class="chipb ${x === subj ? 'on' : ''}" data-ps="${x}" ${r ? 'disabled' : ''} aria-pressed="${x === subj}">${x}</button>`).join('')}</div>
         <div class="ring st-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="st-prp" pathLength="100"/></svg>
-          <div><strong id="st-pt">${fmt(Math.ceil(r ? Math.max(0, leftOf(r)) : total))}</strong><small>${r?.paused ? '멈춤' : r ? `${esc(r.subject)} ${pname} 중` : '시작을 눌러요'}</small></div></div>
+          <div><strong id="st-pt">${fmt(Math.ceil(r ? Math.max(0, leftOf(r)) : total))}</strong><small>${r?.paused ? '멈춤' : r ? `${esc(r.subject)} ${pname} 중` : '시작을 누르세요.'}</small></div></div>
         <div class="row center st-pbtns">
           ${!r ? `${phase !== 'focus' ? '<button class="btn" id="st-pskip">휴식 건너뛰기</button>' : ''}<button class="btn pri" id="st-pgo">${phase === 'focus' ? '집중 시작' : '휴식 시작'}</button>`
           : `<button class="btn" id="st-pstop">그만하기</button><button class="btn pri" id="st-ppause">${r.paused ? '이어서' : '일시정지'}</button>`}
@@ -176,7 +176,7 @@ export function register(api) {
       <div class="card">
         <div class="ch"><h3>오늘 뽀모도로</h3></div>
         <div class="st-kv"><div><span>완료</span><b>${tCnt}회</b></div><div><span>집중 시간</span><b>${hm(tSec)}</b></div></div>
-        <div class="st-dots" aria-label="오늘 완료 ${tCnt}회">${tCnt ? Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('') : '<span class="muted st-sm">아직 없어요. 첫 집중을 시작해 볼까요?</span>'}</div>
+        <div class="st-dots" aria-label="오늘 완료 ${tCnt}회">${tCnt ? Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('') : '<span class="muted st-sm">아직 없습니다. 첫 집중을 시작해 보세요.</span>'}</div>
         ${tl.length ? `<div class="st-plist">${tl.slice(-6).reverse().map(x => `<div><span>${new Date(num(x.at) || Date.now()).toTimeString().slice(0, 5)} · ${esc(subjOf(x))}</span><b>${hm(x.sec)}${x.full ? '' : ' <small>중간 저장</small>'}</b></div>`).join('')}</div>` : ''}
         <details class="st-det" ${r ? '' : 'open'}><summary>시간 설정</summary>
           <form id="st-pset" class="st-psetf">
@@ -191,7 +191,7 @@ export function register(api) {
         </details>
       </div>
     </section>
-    <p class="muted st-foot">소리 없이 화면으로만 알려요. 다른 화면에 가거나 폰을 잠가도 시작한 시각 기준으로 시간이 맞게 흘러요. 뽀모도로 기록은 연속 공부·계획표·리포트에 함께 들어가요.</p>`;
+    <p class="muted st-foot">소리 없이 화면으로만 알립니다. 다른 화면에 가거나 폰을 잠가도 시작한 시각 기준으로 시간이 맞게 흐릅니다. 뽀모도로 기록은 연속 공부·계획표·리포트에 함께 들어갑니다.</p>`;
     pDone && ($('#st-pdx').onclick = () => { pDone = null; pomoView(); });
     $$('[data-ps]').forEach(b => b.onclick = () => { store.set('st.pomoSet', { ...pset(), subject: b.dataset.ps }); pomoView(); });
     if (!r) {
@@ -207,11 +207,11 @@ export function register(api) {
         const x = prun(); if (!x) return pomoView();
         const done = x.dur - Math.max(0, leftOf(x));
         if (x.phase === 'focus' && done >= 60) {
-          if (!(await ask(`${hm(done)} 집중했어요. 여기까지 기록하고 멈출까요?`, '기록하고 멈추기', '계속하기'))) return;
+          if (!(await ask(`${hm(done)} 집중했습니다. 여기까지 기록하고 멈추시겠습니까?`, '기록하고 멈추기', '계속하기'))) return;
           // 묻는 사이 타이머가 끝나 이미 기록됐으면 두 번 적지 않아요
           if (prun()?.start !== x.start) return pomoView();
-          pomoAdd(x.subject, done, false); toast(`${x.subject} ${hm(done)} 기록했어요`);
-        } else if (!(await ask('타이머를 멈출까요?', '멈추기', '계속하기'))) return;
+          pomoAdd(x.subject, done, false); toast(`${x.subject} ${hm(done)} 기록했습니다.`);
+        } else if (!(await ask('타이머를 멈추시겠습니까?', '멈추기', '계속하기'))) return;
         else if (prun()?.start !== x.start) return pomoView();
         store.set('st.pomoRun', null); store.set('st.pomoNext', null); pDone = null; pomoView();
       };
@@ -220,7 +220,7 @@ export function register(api) {
     $('#st-pset').onsubmit = e => {
       e.preventDefault(); const f = e.target.elements;
       store.set('st.pomoSet', { ...pset(), focus: num(f.focus.value), brk: num(f.brk.value), long: num(f.long.value), every: num(f.every.value), auto: f.auto.checked });
-      toast(r ? '설정을 저장했어요. 다음 단계부터 적용돼요' : '설정을 저장했어요'); pomoView();
+      toast(r ? '설정을 저장했습니다. 다음 단계부터 적용됩니다.' : '설정을 저장했습니다.'); pomoView();
     };
     const upd = () => {
       if (curView() !== 'st-pomo' || !$('#st-pt')) { clearInterval(pTick); pTick = null; return; }
@@ -254,7 +254,7 @@ export function register(api) {
     app.innerHTML = head('주간 공부 계획표', 'tools') + `
     <section class="card">
       <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${md(ws)} ~ ${md(addDays(ws, 6))}${planOff === 0 ? ' · 이번 주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
-      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없어요. 아래에서 요일을 고르고 과목별 목표 시간을 적어 보세요.</p>'}
+      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없습니다. 아래에서 요일을 고르고 과목별 목표 시간을 적어 보세요.</p>'}
       <div class="st-week">${Array.from({ length: 7 }, (_, i) => {
         const d = addDays(ws, i), tg = sum(T[i]) * 60, ac = sum(act[i]), p = pctOf(ac, tg), fut = d > t;
         return `<button class="st-wd ${i === planDay ? 'on' : ''} ${d === t ? 'now' : ''}" data-pd="${i}" aria-pressed="${i === planDay}" aria-label="${dName(i)}요일, 목표 ${hm(tg)}, 실제 ${hm(ac)}">
@@ -275,22 +275,22 @@ export function register(api) {
         ${hasPlan || totA ? SUBS.filter(s => tgtW(s) || actW(s)).map(s => {
           const tg = tgtW(s), ac = actW(s), p = pctOf(ac, tg);
           return `<div class="st-prow"><span>${s}</span><div class="meter st-meter ${tg && p < 50 && planOff < 0 ? 'warn' : ''}"><i style="width:${tg ? Math.min(100, p) : 100}%"></i></div><b>${tg ? `${p}%` : '계획 밖'}<small>${hm(ac)} / ${tg ? hm(tg) : '-'}</small></b></div>`;
-        }).join('') : '<p class="muted">계획을 세우고 공부하면 과목별 달성률이 여기에 보여요.</p>'}
+        }).join('') : '<p class="muted">계획을 세우고 공부하면 과목별 달성률이 여기에 보입니다.</p>'}
         ${hasPlan ? `<p class="muted st-note">${planNote(T, act, ws)}</p>` : ''}
       </div>
     </section>
-    <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산해요. 지금 돌고 있는 공부 타이머는 저장한 뒤에 들어가요.</p>`;
+    <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다. 지금 돌고 있는 공부 타이머는 저장한 뒤에 들어갑니다.</p>`;
     $('#st-wprev').onclick = () => { planOff--; planView(); };
     $('#st-wnext').onclick = () => { if (planOff < 0) { planOff++; planView(); } };
     $$('[data-pd]').forEach(b => b.onclick = () => { planDay = +b.dataset.pd; planView(); });
     const readF = () => { const f = $('#st-pf').elements, o = {}; SUBS.forEach(s => { const v = Math.round(num(f[s].value)); if (v > 0) o[s] = Math.min(900, v); }); return o; };
     const saveT = nt => store.set('st.plan', { t: nt });
-    $('#st-pf').onsubmit = e => { e.preventDefault(); const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했어요`); planView(); };
-    $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣을까요?', '복사하기'))) return; const nt = planT(); for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄어요'); planView(); };
+    $('#st-pf').onsubmit = e => { e.preventDefault(); const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했습니다.`); planView(); };
+    $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?', '복사하기'))) return; const nt = planT(); for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄습니다.'); planView(); };
   }
   function planNote(T, act, ws) {
     const t = today(); let lag = null, lagV = 0;
     SUBS.forEach(s => { let tg = 0, ac = 0; for (let i = 0; i < 7; i++) if (addDays(ws, i) <= t) { tg += (T[i][s] || 0) * 60; ac += act[i][s] || 0; } if (tg - ac > lagV) { lagV = tg - ac; lag = s; } });
-    return lag ? `오늘까지 기준으로 ${lag} 공부가 ${hm(lagV)} 밀려 있어요.` : '오늘까지 계획한 만큼 잘 지키고 있어요.';
+    return lag ? `오늘까지 기준으로 ${lag} 공부가 ${hm(lagV)} 밀려 있습니다.` : '오늘까지 계획한 만큼 잘 지키고 있습니다.';
   }
 }

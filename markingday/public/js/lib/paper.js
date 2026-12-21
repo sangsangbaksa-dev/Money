@@ -28,7 +28,7 @@ async function op(mode, fn) {
   if (!d) return fn(null)?.result;
   return new Promise((res, rej) => {
     const t = d.transaction(ST, mode), r = fn(t.objectStore(ST));
-    t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓰지 못했어요'));
+    t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓸 수 없습니다'));
   });
 }
 // 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요
@@ -43,18 +43,18 @@ export async function prunePapers(keep) {
 // 파일 → 보관용 기록. PDF 1개 또는 사진 여러 장(30장까지)
 export async function readPaperFiles(files) {
   files = [...files];
-  if (!files.length) throw new Error('시험지 파일을 골라 주세요');
+  if (!files.length) throw new Error('시험지 파일을 선택해 주세요');
   const size = files.reduce((a, f) => a + f.size, 0);
-  if (size > PAPER_MAX) throw new Error('시험지 파일이 너무 커요(60MB까지)');
+  if (size > PAPER_MAX) throw new Error('시험지 파일이 너무 큽니다(60MB까지)');
   const pdf = files.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
   if (pdf) {
     if (files.length > 1) throw new Error('PDF는 한 개만 올려 주세요');
-    const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽지 못했어요')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
+    const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽을 수 없습니다')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
     try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {}
     return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now() };
   }
-  if (files.some(f => !/^image\//.test(f.type))) throw new Error('PDF나 사진만 올릴 수 있어요');
-  if (files.length > 30) throw new Error('사진은 30장까지예요');
+  if (files.some(f => !/^image\//.test(f.type))) throw new Error('PDF 또는 사진만 올릴 수 있습니다');
+  if (files.length > 30) throw new Error('사진은 30장까지 올릴 수 있습니다');
   return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now() };
 }
 // 암호 걸린 PDF·깨진 파일은 pdf.js가 영어 오류("No password given" 등)를 내요. 쉬운 말로 바꾸고, 못 연 작업은 닫아 워커를 돌려줘요.
@@ -64,8 +64,8 @@ async function openPdf(buf) {
   const task = lib.getDocument({ data: new Uint8Array(buf.slice(0)), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/', wasmUrl: BASE + 'wasm/', iccUrl: BASE + 'iccs/', isEvalSupported: false, enableXfa: false });
   try { return await task.promise; } catch (e) {
     try { Promise.resolve(task.destroy?.()).catch(() => {}); } catch {}
-    if (e?.name === 'PasswordException') throw new Error('암호가 걸린 시험지 파일은 열 수 없어요. 암호를 푼 파일로 올려 주세요');
-    if (e?.name === 'InvalidPDFException') throw new Error('시험지 파일이 깨졌거나 열 수 없는 파일이에요. 다른 파일로 올려 주세요');
+    if (e?.name === 'PasswordException') throw new Error('암호가 걸린 시험지 파일은 열 수 없습니다. 암호를 해제한 파일로 올려 주세요');
+    if (e?.name === 'InvalidPDFException') throw new Error('시험지 파일이 손상되었거나 열 수 없습니다. 다른 파일로 올려 주세요');
     throw e;
   }
 }
@@ -90,7 +90,7 @@ export async function pager(rec) {
     };
   }
   const bmp = {};
-  const img = i => (bmp[i] ||= new Promise((res, rej) => { const u = URL.createObjectURL(rec.imgs[i]), im = new Image(); im.onload = () => res(im); im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('사진을 읽지 못했어요')); }; im.src = u; }));
+  const img = i => (bmp[i] ||= new Promise((res, rej) => { const u = URL.createObjectURL(rec.imgs[i]), im = new Image(); im.onload = () => res(im); im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('사진을 읽을 수 없습니다')); }; im.src = u; }));
   return {
     n: rec.imgs.length,
     async size(i) { const im = await img(i); return { w: im.naturalWidth || 1, h: im.naturalHeight || 1 }; },
