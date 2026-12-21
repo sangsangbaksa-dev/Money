@@ -15,7 +15,8 @@ export function notes(options) {
   const ph = photoNotes(), phOpen = ph.filter(w => w.status === 'open').length;
   if (!['due', 'open', 'done', 'photo'].includes(f.st) || (f.st === 'photo' && !ph.length)) f.st = 'due';
   if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
-  const inSub0 = w => f.s === '전체' || w.rec.subject === f.s;
+  const fr = f.r == null ? null : all.find(w => String(w.rec.id) === String(f.r))?.rec; if (!fr) delete f.r; // 시험 하나만 보기(결과 화면·기록에서 들어올 때)
+  const inSub0 = w => (!fr || w.rec.id === fr.id) && (f.s === '전체' || w.rec.subject === f.s);
   const subUnits = [...new Set(all.filter(inSub0).map(w => w.unit).filter(Boolean))];
   if (typeof f.u !== 'string' || (f.u !== '전체' && !subUnits.includes(f.u))) f.u = '전체';
   const inSub = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
@@ -30,6 +31,7 @@ export function notes(options) {
   (all.length || ph.length ? `
   <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}">사진 풀이 ${phOpen}</button>` : ''}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `
+  ${fr ? `<div class="chips"><button class="chipb on" id="nf-r" aria-label="시험 하나만 보기 해제">${esc(fr.date)} ${esc(fr.subject)} 시험만 ✕</button></div>` : ''}
   <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
@@ -38,6 +40,7 @@ export function notes(options) {
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
   $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
+  const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
   $$('.note').forEach(card => {
@@ -56,7 +59,16 @@ export function notes(options) {
         setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++; if (ok) it.status = 'done';
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? '맞았어요. 해결로 옮겼어요.' : `아직이에요. 정답은 ${circ(it.k)}예요. 풀이를 메모해 두면 ${gap}일 뒤에 다시 보여 드릴게요.`;
-        if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && notes(options), 1200); }
+        if (ok) {
+          card.classList.add('solved');
+          const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
+          setTimeout(() => {
+            if (!card.isConnected) return; notes(options);
+            const nx = nid && [...$$('.note')].find(c => c.dataset.id === nid); // 다음 문항으로 바로 이어서 풀기
+            if (nx) { nx.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('input[name=ans], [data-try]', nx)?.focus({ preventScroll: true }); }
+            else if (fr) toast('이 시험 오답을 다 풀었어요');
+          }, 1200);
+        }
       }
       if (b.dataset.toggle) { setNote(id, { status: it.status === 'open' ? 'done' : 'open' }); notes(options); }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
