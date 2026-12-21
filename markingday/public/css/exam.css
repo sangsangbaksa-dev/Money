@@ -561,3 +561,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 /* 키보드로 Tab을 누를 때만 보이는 건너뛰기 버튼 */
 .skipsub { position: absolute; left: -9999px; }
 .skipsub:focus { position: static; display: block; margin: 8px auto; padding: 8px 14px; border-radius: 8px; border: 2px solid currentColor; background: var(--card, #fff); color: inherit; font: inherit; }
+.lastline{margin:0 0 4px;padding:10px 12px;border-radius:10px;background:var(--line2);font-size:14px;color:var(--ink2)}
+.lastline b{color:var(--ink);margin-right:4px}
+.cpfill{margin-top:6px;min-height:36px;font-size:13px}
+.carry{margin-top:8px;min-height:36px;font-size:13px;width:100%}

@@ -47,6 +47,23 @@ export function week() {
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
 export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };
 export function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
+// 지난 7일 안에 마지막으로 적은 날의 못 끝낸 일 (오늘 목록에 이미 있는 건 빼요)
+export function carryTodos() {
+  const t = todos(), now = today(), have = new Set(todayTodos().map(x => x.t));
+  const d = Object.keys(t).filter(k => k < now && Array.isArray(t[k]) && t[k].some(x => isObj(x) && !x.done && x.t)).sort().pop();
+  if (!d || (new Date(now) - new Date(d)) / 864e5 > 7) return { day: '', items: [] };
+  return { day: d, items: t[d].filter(x => isObj(x) && !x.done && x.t && !have.has(x.t)).map(x => ({ t: String(x.t).slice(0, 60), done: false, ...(x.min ? { min: x.min } : {}) })) };
+}
+// 같은 과목 최근 기록의 문항별 시간으로 구간 목표 문구 만들기 (예: '10번 18분, 15번 27분')
+export function lastPace(subject) {
+  const r = recs().filter(x => x.subject === subject && isObj(x.qt) && Object.keys(x.qt).length >= 5).pop();
+  if (!r) return '';
+  const qs = Object.entries(r.qt).map(([q, s]) => [+q, num(s)]).filter(([q]) => q > 0).sort((a, b) => a[0] - b[0]);
+  const n = r.total || qs[qs.length - 1][0], marks = [...new Set([Math.round(n / 2), Math.round(n * 3 / 4)])].filter(q => q > 0 && q < n);
+  let acc = 0; const out = [];
+  for (const [q, s] of qs) { acc += s; if (marks.includes(q)) out.push(`${q}번 ${Math.max(1, Math.ceil(acc / 60))}분`); }
+  return out.join(', ');
+}
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
 export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
 export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; store.set('records', R); } }
