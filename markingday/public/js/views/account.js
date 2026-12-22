@@ -1,8 +1,10 @@
 import { runSync, store } from '../core/store.js';
+import { S } from '../core/state.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
+import { hasNext, ungraded } from '../exam/resume.js';
 // 학원용 소개·예시 반에서 왔으면(#academy) 가입 종류를 '학원'으로 미리 골라 둬요
 const acadWant = () => /^#(academy|acdemo)\b/.test(location.hash || '');
 
@@ -143,7 +145,9 @@ function bindSigned() {
     try {
       const ok = await runSync();
       const msg = ok ? '로그아웃하시겠습니까? 기록은 계정에 저장돼 있고, 이 기기에서는 지워집니다.' : '아직 계정에 올리지 못한 기록이 있을 수 있습니다(인터넷 연결 확인). 그래도 로그아웃하면 이 기기의 기록이 지워집니다.';
-      if (await ask(msg, '로그아웃')) { mode = 'in'; await acct.signOut(); }
+      // 계정에 없고 이 기기에만 있는 것은 로그아웃하면 되살릴 수 없으니 먼저 알려요
+      const only = [hasNext(S.run) ? '보던 시험' : ungraded(S.run).length ? '채점하지 않은 답안' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join('과 ');
+      if (await ask(msg + (only ? ` ${only}은 이 기기에만 있어 되돌릴 수 없습니다.` : ''), '로그아웃')) { mode = 'in'; await acct.signOut(); }
     } finally { lo.disabled = false; }
   };
   const sn = $('#syncnow');

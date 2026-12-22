@@ -98,6 +98,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .empty{text-align:center;padding:40px 20px;display:grid;gap:14px;justify-items:center;color:var(--ink2)}
 .empty p{margin:0;max-width:32ch}
 .foot{color:var(--ink3);font-size:12px;text-align:center;margin:24px 0 0}
+.foot a{color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 2px}
 .spin{width:14px;height:14px;border:2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
