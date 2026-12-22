@@ -85,7 +85,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/academy.js` | 81 | ready, myOrgs, createOrg, joinOrg, members, removeMember, makeInvite, invites, classes, addClass, setTeacher, delClass, roster, addStudents, editStudent, delStudent, exams, exam, saveExam, delExam, results, saveResult, delResult, grade | lib/account |
 | `lib/account.js` | 215 | isSyncKey, SYNC_KEYS, configured, required, onAuth, db, init, userId, signedIn, isRecovering, endRecovery, wipeLocal, legacyCount, currentUser, accessToken, isPro, proUntil, kind, setKind, signUp, resendSignup, setPassword, signIn, resetPassword, signOut, refreshProfile, checkoutUrl, portalUrl, priceLabel, hasCheckout, mergeStamp, sync | config |
 | `lib/broadcast.js` | 255 | SCRIPT, DEFAULT_SCRIPT, scriptFor, prepSeconds, offsetOf, CLIPS, clipUrl, canSpeak, setSpeechVolume, speak, hush | - |
-| `lib/exam-audio.js` | 241 | silence, setBroadcastLevel, dropAudioCache, warmAnnouncement, announcementTime, announce | lib/noise, lib/noise-synth, lib/broadcast, lib/exam-recordings, lib/practice-voice |
+| `lib/exam-audio.js` | 264 | silence, setBroadcastLevel, dropAudioCache, warmAnnouncement, announcementTime, announce | lib/noise, lib/noise-synth, lib/broadcast, lib/exam-recordings, lib/practice-voice |
 | `lib/exam-recordings.js` | 215 | ARCHIVES, recordingFor, onRecordingsChange, broadcastLevel, preferOriginals, installed, hasRecording, prepareRecordings, adjustLevel, saveLevel, selectOriginals, forgetRecordings, broadcastSource, recordingBytes, importRecordings | - |
 | `lib/noise-effects.js` | 142 | soundGroup, fadeOut, soundStage, openBooklets | - |
 | `lib/noise-synth.js` | 114 | FILES, roomIR, loopPoints, synthHum, synthTick, synthPages, tone | - |

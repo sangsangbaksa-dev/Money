@@ -27,18 +27,23 @@ async function advance(ms) {
 }
 
 const gains = [], starts = [], notices = [], requests = [];
+const live = new Set();
+let ctx, held = false, delayed = 0;
 const options = { onFallback: note => notices.push(note) };
 function audioNode() {
   const handlers = [];
   return {
+    context: ctx,
     gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; } },
     frequency: {}, Q: {}, delayTime: {},
     connect(target) { if (target.output) gains.push(this.gain); },
-    disconnect() {}, stop() {},
+    disconnect() {},
+    stop(at) { if (at == null && live.has(this)) this.finish(); },
     addEventListener(event, fn) { if (event === 'ended') handlers.push(fn); },
     start(at, offset, duration) {
-      starts.push({ name: this.buffer.name || 'tone', at: at - now / 1000, offset, duration });
-      queueMicrotask(() => { this.onended?.(); handlers.forEach(fn => fn()); });
+      starts.push({ name: this.buffer.name || 'tone', at: at - ctx.currentTime, offset, duration });
+      this.finish = () => { live.delete(this); this.onended?.(); handlers.forEach(fn => fn()); };
+      if (held) live.add(this); else queueMicrotask(this.finish);
     },
   };
 }
@@ -47,13 +52,14 @@ globalThis.fetch = async url => {
   const name = String(url).split('/').at(-1);
   requests.push(name);
   if (offline) throw Error('offline');
-  return { ok: true, arrayBuffer: async () => ({ name, duration: 3 }) };
+  return { ok: true, arrayBuffer: async () => ({ name, duration: held ? 30 : 3 }) };
 };
-class Context {
+class Context extends EventTarget {
+  constructor() { super(); ctx = this; }
   sampleRate = 1000;
   destination = { output: true };
   state = 'running';
-  get currentTime() { return now / 1000; }
+  get currentTime() { return this.frozen ?? (now - delayed) / 1000; }
   createGain = audioNode;
   createConvolver = audioNode;
   createDelay = audioNode;
@@ -63,16 +69,15 @@ class Context {
   async decodeAudioData(data) { return data.name === pending ? new Promise(() => {}) : data; }
 }
 
-const memory = new Map(), listeners = [];
-globalThis.document = { addEventListener() {}, body: { dataset: { view: 'exam' } } };
-globalThis.window = {
+const memory = new Map();
+globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible', body: { dataset: { view: 'exam' } } });
+globalThis.window = Object.assign(new EventTarget(), {
   AudioContext: Context,
   localStorage: {
     getItem: k => memory.get(k) ?? null,
     setItem: (k, v) => memory.set(k, v),
   },
-  addEventListener(type, fn) { if (type === 'storage') listeners.push(fn); },
-};
+});
 globalThis.BroadcastChannel = class { postMessage() {} };
 let unblock, blocked = false;
 const stored = new Map([['volume', 0]]);
@@ -146,7 +151,7 @@ near(gains.at(-1).value, .65 * .74);
 for (const level of [0, 35]) {
   writer.adjustLevel(level);
   await writer.saveLevel();
-  listeners.forEach(fn => fn({ key }));
+  window.dispatchEvent(Object.assign(new Event('storage'), { key }));
   assert.equal(broadcastLevel(), level);
   near(gains.at(-1).value, level / 100 * .74);
 }
@@ -167,6 +172,42 @@ for (const [id, file, expected] of [['start', 'kor-start.mp3', ['tone']], ['read
   assert.equal(requests.filter(x => x === file).length, 2);
   assert.equal(cues().at(-1).name, file);
 }
+
+// 통화와 화면 복귀를 따로 재현합니다. 멈춘 시간만 합산하고 정상 재생한 30초는 제외합니다.
+held = true;
+for (const [event, pause] of [['statechange', 5000], ['visibilitychange', 6100], ['pageshow', 8000], ['statechange', 4999], ['visibilitychange', 0]]) {
+  reset();
+  const job = announce('kor', cue('start'), { ...options, paper: pause ? .8 : 0 });
+  await turn();
+  assert.equal(cues().length, 2);
+  if (pause) assert.ok(pages().length >= 22);
+  assert.equal(live.size, starts.length);
+  if (event === 'visibilitychange') {
+    document.visibilityState = 'hidden';
+    document.dispatchEvent(new Event(event));
+  }
+  if (pause) { await advance(125); ctx.frozen = ctx.currentTime; }
+  if (event === 'statechange') {
+    ctx.state = 'interrupted';
+    ctx.dispatchEvent(new Event(event));
+  }
+  await advance(pause || 30000);
+  delayed += pause;
+  ctx.frozen = null;
+  ctx.state = 'running';
+  document.visibilityState = 'visible';
+  const target = event === 'statechange' ? ctx : event === 'visibilitychange' ? document : window;
+  target.dispatchEvent(new Event(event));
+  if (pause < 5000) {
+    assert.equal(live.size, starts.length);
+    near(announcementTime().elapsed, pause ? .125 : 30);
+    silence();
+  }
+  assert.equal(announcementTime(), null);
+  assert.equal(live.size, 0);
+  await job;
+}
+held = false;
 
 // 오프라인에서 브라우저 음성도 쓸 수 없으면 종료 예고와 짧은 내신 OMR 전환을 한 번만 울립니다.
 offline = true;

@@ -19,6 +19,28 @@ export function silence() {
   hush();
 }
 
+// 통화나 절전으로 오디오 시계만 멈춘 시간만큼 지연을 계산합니다.
+// 화면이 꺼져 있어도 소리가 정상적으로 흐른 긴 안내는 계속 재생합니다.
+function watchPlayback(job, finished) {
+  const { ctx } = job;
+  if (!ctx) return;
+  const created = Date.now(), audioStart = ctx.currentTime;
+  const check = () => {
+    if (current !== job) return;
+    const played = Math.round((ctx.currentTime - audioStart) * 1000);
+    if (Date.now() - created - played >= 5000) silence();
+  };
+  const visible = () => { if (document.visibilityState === 'visible') check(); };
+  ctx.addEventListener?.('statechange', check);
+  globalThis.document?.addEventListener('visibilitychange', visible, true);
+  globalThis.window?.addEventListener?.('pageshow', check, true);
+  finished.then(() => {
+    ctx.removeEventListener?.('statechange', check);
+    globalThis.document?.removeEventListener?.('visibilitychange', visible, true);
+    globalThis.window?.removeEventListener?.('pageshow', check, true);
+  });
+}
+
 // 정면 스피커의 대역과 첫 반사음, 짧은 교실 잔향. 성우의 속도와 음높이는 그대로 둡니다.
 function loudspeaker(ctx) {
   if (speaker?.ctx === ctx) return speaker.input;
@@ -230,6 +252,7 @@ export function announce(key, entry, { voice = 'on', paper = 0, onFallback } = {
   let done;
   const finished = new Promise(resolve => { done = resolve; });
   const job = current = { ctx, onFallback, sources: new Set(), done };
+  watchPlayback(job, finished);
   run(job, key, entry, voice, paper).catch(() => {
     if (current === job) onFallback?.('안내방송을 재생하지 못했습니다. 소리 설정을 확인해 주세요.');
   }).finally(() => {
