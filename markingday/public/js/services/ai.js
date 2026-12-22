@@ -79,7 +79,7 @@ export async function askAI(kind, payload, btn) {
     if (!r.ok) throw Object.assign(new Error(j.error || '마킹쌤이 답변하지 못했습니다'), { http: 1 });
     if (typeof j !== 'object' || Array.isArray(j) || !Object.keys(j).length) throw Object.assign(new Error('답변이 비어 있습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
-    const now = store.get('aiCache', {}); if (!(j.crisis && j.cached)) now[ck] = { at: Date.now(), j }; // 기다리는 동안 다른 답이 먼저 왔을 수 있어서 다시 읽어요
+    const now = store.get('aiCache', {}); if (kind !== 'mental') now[ck] = { at: Date.now(), j }; // 기다리는 동안 다른 답이 먼저 왔을 수 있어서 다시 읽어요. 상담 답은 남기지 않아요
     const ks = Object.keys(now).sort((a, b) => num(now[a]?.at) - num(now[b]?.at)); while (ks.length > 40) delete now[ks.shift()];
     store.set('aiCache', now);
     ok = true; await thought();

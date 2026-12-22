@@ -36,7 +36,7 @@ await t('화면과 서버의 위기 낱말이 같음', () => {
 });
 await t('상담 글은 동기화하지 않고, 로그아웃하면 기기에서 지움', () => {
   assert.equal(acct.isSyncKey('ai2.mental'), false); assert.equal(acct.isSyncKey('ai2.vocab'), true);
-  mem.set('md.ai2.mental', '[]'); mem.set('md.theme', '"dark"'); acct.wipeLocal();
-  assert.equal(mem.has('md.ai2.mental'), false); assert.equal(mem.has('md.theme'), true);
+  mem.set('md.ai2.mental', '[]'); mem.set('md.aiCache', '{}'); mem.set('md.theme', '"dark"'); acct.wipeLocal();
+  assert.equal(mem.has('md.ai2.mental'), false); assert.equal(mem.has('md.aiCache'), false); assert.equal(mem.has('md.theme'), true);
 });
 console.log(`CRISIS OK (${pass})`);
