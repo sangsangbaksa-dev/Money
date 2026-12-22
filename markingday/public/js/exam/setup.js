@@ -1,4 +1,3 @@
-import { go } from '../core/router.js';
 import { DAY, S, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
@@ -6,6 +5,7 @@ import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
+import { bindResume, canStart, resumeCard } from './resume.js';
 import { parseCP, startRun } from './session.js';
 
 // ───────── 시험 설정 ─────────
@@ -32,11 +32,8 @@ export function setup() {
   }
   setSys(cfg.sys);
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
-  // 시험 중에 뒤로 가기를 누르면 여기로 와요. 보던 시험으로 돌아갈 길을 둬요 (시험 시계는 그대로 가고 있어요)
-  const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
-  const resume = cur ? `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
   const scan = `<button class="btn scanentry" data-go="omrscan" title="마킹쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
-  app.innerHTML = pageTitle('시험 보기', '', scan) + resume + `
+  app.innerHTML = pageTitle('시험 보기', '', scan) + resumeCard() + `
   <div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
     `<button data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>
   <form class="form stage-form" id="f">
@@ -82,7 +79,7 @@ export function setup() {
     </div></details>
     <div class="fstart"><div id="exam-summary" aria-live="polite"></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
   </form>`;
-  $('#resume')?.addEventListener('click', () => { if (S.run) { setSys(S.run.cfg.sys); go('exam'); } else setup(); });
+  bindResume(setup);
   $$('.stage-mode [data-m]').forEach(b => b.onclick = () => { if (mode !== b.dataset.m) { store.set('lastMode', b.dataset.m); setup(); } });
   const f = $('#f');
   f.elements.sys?.addEventListener('change', () => { const d = Object.fromEntries(new FormData(f)); store.set('cfg', { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam }); setup(); });
@@ -135,8 +132,9 @@ export function setup() {
   $('#cpfill').onclick = () => { const p = lastPace(mode === 'naesin' ? subName() : SUBJ()[cpKey()]?.name); if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록 페이스로 채웠습니다 · 수정할 수 있습니다.'); } };
   f.elements.subject?.addEventListener('change', () => { sync(); if (f.elements.cpk.value !== f.elements.subject.value) { f.elements.cpk.value = f.elements.subject.value; f.elements.cpk.dispatchEvent(new Event('change')); } });
   let starting = false;
-  f.onsubmit = e => {
+  f.onsubmit = async e => {
     e.preventDefault(); if (starting) return; starting = true; saveCp();
+    if (!(await canStart())) { starting = false; return; }
     if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽을 수 없습니다 · 예: 15번 30분, 30번 60분');
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {

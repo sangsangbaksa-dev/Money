@@ -13,8 +13,8 @@ import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
-import { exam, restoreRun } from './exam/session.js';
-import { saveRun } from './exam/guard.js';
+import { resumeRun, saveRun } from './exam/resume.js';
+import { exam } from './exam/session.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { academy, resetAcademy } from './views/academy.js';
@@ -112,18 +112,16 @@ onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
+const wasScore = location.hash === '#score';
 if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
 render();
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
-(function resumeRun() {
-  let x = null; try { x = JSON.parse(localStorage.getItem('md.examRun')); } catch {}
-  if (!x) return;
-  let r = null; try { r = S.run ? null : restoreRun(x); } catch {}
-  if (!r) { try { localStorage.setItem('md.examRun', 'null'); } catch {} return; }
-  S.run = r;
-  setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있습니다. 시험 탭에서 이어서 볼 수 있습니다.'); }, 1500);
-})();
+{
+  const msg = resumeRun(), r = S.run;
+  if (msg && wasScore && document.body.dataset.view === 'records') go('score'); // 채점하다 새로고침했으면 하던 자리로
+  else if (msg) setTimeout(() => { if (S.run === r && !['exam', 'score'].includes(document.body.dataset.view)) toast(msg); }, 1500);
+}
 addEventListener('pagehide', () => { if (S.run) saveRun(true); });
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;

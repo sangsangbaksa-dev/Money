@@ -9,7 +9,7 @@
 main.js          진입점: 화면 등록(registerViews), 예전 기록 이전, 계정, 서비스 워커
 views/  화면      home goals notes study cards noise records report plus welcome ai-hub print account drill tools
 views/feat/ 기능 모듈 study exam life ai: import 없이 register(api) 하나만 내보냄. api는 main.js가 만듦. 키 접두사 st. ex. lf. ai2.
-exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기)
+exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기) · resume(보던 시험·채점 전 답안 되살리기)
                   scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄) · coach(AI 시험 코치) · namegrid(이름 격자 마킹)
 widgets/ 그림 조각 stats.js (성적표·히트맵·태그 등, 상태 없음)
 services/ 앱 서비스 ai(마킹쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
@@ -36,6 +36,7 @@ lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(
 ```
 node markingday/scripts/check.mjs     # 레이어·sw 목록·진입점
 node markingday/scripts/smoke.mjs     # 전 화면 열기 + 시험 1회 채점, 콘솔 오류·404 잡음
+node markingday/scripts/test.mjs      # 위 둘 + test-*.mjs 전부 동시에 (커밋 전에는 이것 하나면 됨)
 ```
 UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다크 스크린샷 비교.
 

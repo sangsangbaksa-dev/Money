@@ -30,49 +30,64 @@ const errs = [];
 let ok = false;
 try {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-  await ctx.route(/supabase|googleapis|gstatic|jsdelivr|esm\.sh/, r => r.abort());
-  // AI 서버는 로컬에 없으니 가짜 응답 (코치 흐름 확인용)
-  await localMode(ctx);
-  await ctx.route(/\/api\/ai/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '1. 진단: 스모크 테스트 코칭이에요.' }) }));
-  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, seed);
-  const page = await ctx.newPage();
-  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
-  page.on('response', r => { if (r.url().startsWith(base) && r.status() >= 400) errs.push(`${r.status()} ${r.url().slice(base.length)}`); });
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text()); });
-  await page.goto(base + '#home', { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForSelector('body[data-view] #app > *', { timeout: 60000 });
-  for (const v of VIEWS) {
-    await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(250);
-    const got = await page.evaluate(() => document.body.dataset.view);
-    const filled = await page.evaluate(() => document.querySelector('#app').children.length);
-    if (!filled) errs.push(`view ${v}: #app 비어 있음`);
-    if (got !== v) console.log(`note: #${v} → ${got}`);
-  }
-  // 소리 파일 경로 확인 (모듈 위치 기준 URL이 맞는지)
-  await page.evaluate(async () => { const m = await import('./js/lib/noise.js'); try { m.previewSound?.('pencil'); } catch {} });
-  await page.waitForTimeout(500);
-  // 시험 한 번: 설정 → 마킹 → 제출 → 채점
-  await page.evaluate(() => { location.hash = 'setup'; }); await page.waitForTimeout(300);
-  await page.click('#f button[type=submit]'); await page.waitForTimeout(800);
-  for (const q of [1, 2, 3]) { const b = await page.$(`#omr .b[data-q="${q}"]`); if (b) await b.click().catch(() => {}); }
-  await page.click('#submit'); await page.waitForTimeout(400);
-  await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
-  if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }
-  await page.fill('#paste', '13524135241352413524135241352413524135241352413524'); await page.dispatchEvent('#paste', 'change');
-  await page.click('#grade-btn'); await page.waitForTimeout(400);
-  if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(500); }
-  const recs = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).length);
-  if (recs < 2) errs.push('채점 후 기록이 저장되지 않음');
-  // AI 시험 코치: 결과 화면에서 코칭 받기 → 표시·기록 저장
-  if (!(await page.$('#aicoach'))) errs.push('결과 화면에 AI 시험 코치 버튼이 없음');
-  else {
-    await page.click('#aicoach'); await page.waitForSelector('#coachout:not([hidden])', { timeout: 8000 }).catch(() => {});
-    const shown = await page.evaluate(() => (document.querySelector('#coachout')?.textContent || '').includes('스모크 테스트 코칭'));
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).some(r => r.coach));
-    if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
-  }
-  await checkMobile(browser, base);
+  // 화면 열기(세 묶음)·시험 한 번·휴대폰 흐름은 서로 상관없어서 따로 열고 동시에 돌려요
+  const open = async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    await ctx.route(/supabase|googleapis|gstatic|jsdelivr|esm\.sh/, r => r.abort());
+    // AI 서버는 로컬에 없으니 가짜 응답 (코치 흐름 확인용)
+    await localMode(ctx);
+    await ctx.route(/\/api\/ai/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '1. 진단: 스모크 테스트 코칭이에요.' }) }));
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, seed);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    page.on('response', r => { if (r.url().startsWith(base) && r.status() >= 400) errs.push(`${r.status()} ${r.url().slice(base.length)}`); });
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text()); });
+    await page.goto(base + '#home', { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForSelector('body[data-view] #app > *', { timeout: 60000 });
+    return page;
+  };
+  const checkViews = async list => {
+    const page = await open();
+    for (const v of list) {
+      await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(250);
+      const got = await page.evaluate(() => document.body.dataset.view);
+      const filled = await page.evaluate(() => document.querySelector('#app').children.length);
+      if (!filled) errs.push(`view ${v}: #app 비어 있음`);
+      if (got !== v) console.log(`note: #${v} → ${got}`);
+    }
+  };
+  const checkExam = async () => {
+    const page = await open();
+    // 소리 파일 경로 확인 (모듈 위치 기준 URL이 맞는지)
+    await page.evaluate(async () => { const m = await import('./js/lib/noise.js'); try { m.previewSound?.('pencil'); } catch {} });
+    await page.waitForTimeout(500);
+    // 시험 한 번: 설정 → 마킹 → 제출 → 채점
+    await page.evaluate(() => { location.hash = 'setup'; }); await page.waitForTimeout(300);
+    await page.click('#f button[type=submit]'); await page.waitForTimeout(800);
+    for (const q of [1, 2, 3]) { const b = await page.$(`#omr .b[data-q="${q}"]`); if (b) await b.click().catch(() => {}); }
+    await page.click('#submit'); await page.waitForTimeout(400);
+    await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
+    if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }
+    // 채점 전에 앱이 꺼졌다 켜져도 답안이 남아 있어야 해요
+    await page.reload(); await page.waitForSelector('#paste', { timeout: 8000 });
+    if (!(await page.$$eval('#kt .mine', l => l.some(x => /[①-⑤]/.test(x.textContent))))) errs.push('새로고침 뒤 채점 전 답안이 사라짐');
+    await page.fill('#paste', '13524135241352413524135241352413524135241352413524'); await page.dispatchEvent('#paste', 'change');
+    await page.click('#grade-btn'); await page.waitForTimeout(400);
+    if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(500); }
+    const recs = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).length);
+    if (recs < 2) errs.push('채점 후 기록이 저장되지 않음');
+    // AI 시험 코치: 결과 화면에서 코칭 받기 → 표시·기록 저장
+    if (!(await page.$('#aicoach'))) errs.push('결과 화면에 AI 시험 코치 버튼이 없음');
+    else {
+      await page.click('#aicoach'); await page.waitForSelector('#coachout:not([hidden])', { timeout: 8000 }).catch(() => {});
+      const shown = await page.evaluate(() => (document.querySelector('#coachout')?.textContent || '').includes('스모크 테스트 코칭'));
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).some(r => r.coach));
+      if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
+    }
+  };
+  const third = Math.ceil(VIEWS.length / 3);
+  const parts = await Promise.allSettled([checkViews(VIEWS.slice(0, third)), checkViews(VIEWS.slice(third, third * 2)), checkViews(VIEWS.slice(third * 2)), checkExam(), checkMobile(browser, base)]);
+  for (const p of parts) if (p.status === 'rejected') errs.push('runner: ' + p.reason.message);
   await browser.close();
   ok = !errs.length;
 } catch (e) { errs.push('runner: ' + e.message); } finally { srv.close(); }

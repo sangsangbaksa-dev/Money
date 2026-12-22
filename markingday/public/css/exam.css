@@ -568,3 +568,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .rerr{margin:6px 0 0;padding:8px 12px;border-radius:10px;background:var(--line2);font-size:14px;color:var(--ink2)}
 .rerr b{color:var(--ink)}
 .gnow{display:block;margin-top:4px;font-size:12px;font-weight:500;color:var(--ink3)}
+.resumeact{display:flex;gap:8px;flex:0 0 auto}
+.keyline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:-4px}
+.keyline:not(:has(button)):has(small:empty){display:none}
+.keyline small{font-size:13px}

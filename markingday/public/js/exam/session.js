@@ -10,9 +10,10 @@ import { ac, bell, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { examLevels, nzStart } from '../services/sound.js';
-import { anaClock, answered, finishSession, saveRun, setHands, showKeys, suddenEvent } from './guard.js';
+import { anaClock, answered, finishSession, setHands, showKeys, suddenEvent } from './guard.js';
 import { checkSheet, markCur, renderOMR } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
+import { saveRun, ungraded } from './resume.js';
 import { customSpec } from './scan.js';
 
 export function makeSession(key, c) {
@@ -20,21 +21,6 @@ export function makeSession(key, c) {
   let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
   if (choice === undefined) choice = null;
   return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
-}
-// 새로고침 전에 남겨 둔 시험(guard.js saveRun)을 되살려요. JSON에 빠지는 배점 함수(defaultPts)는 다시 붙이고,
-// 꺼져 있던 시간은 화면 이탈로 세지 않아요. 6시간 지났거나 남은 교시가 없으면 null
-export function restoreRun(x) {
-  const r = x?.run;
-  if (!r || !Array.isArray(r.queue) || !(Date.now() - x.at < 6 * 3600e3) || !r.queue.slice(r.i).some(q => q && !q.brk)) return null;
-  const c = r.cfg || {}; setSys(c.sys);
-  for (const q of r.queue) if (q && !q.brk) {
-    const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : SUBJ()[q.key];
-    if (!fresh) return null;
-    q.spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
-  }
-  if (r.queue[r.i]) r.queue[r.i].awayAt = null;
-  r.done = r.queue.slice(0, r.i).filter(q => !q.brk); r.speaking = false; // JSON으로 끊긴 같은 교시 연결을 다시 이어요
-  return r;
 }
 export function startRun(mode, c) {
   setSys(c.sys); let queue;
@@ -182,7 +168,12 @@ export function exam() {
     syncNoise(); saveRun(true);
     if (!S.run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 재생됩니다.');
   };
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기') && sess === S.run?.queue[S.run.i]) { S.run = null; saveRun(true); silence(); stopNoise(); go('home'); } };
+  $('#stop').onclick = async () => {
+    const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
+    if (!(await ask(prev ? `이 교시를 그만두시겠습니까? 이 교시는 저장되지 않고, 앞에서 본 ${prev}과목은 채점할 수 있습니다.` : '시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기')) || sess !== S.run?.queue[S.run.i]) return;
+    if (prev) S.run.i = S.run.queue.length; else S.run = null;
+    saveRun(true); silence(); stopNoise(); go(prev ? 'score' : 'home');
+  };
   let busy = false;
   $('#submit').onclick = async () => {
     if (busy) return; busy = true;

@@ -3,6 +3,7 @@ import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt } from '../core/util.js';
 import { previewSound, stopNoise } from '../lib/noise.js';
+import { saveRun } from './resume.js';
 import { exam } from './session.js';
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
@@ -64,14 +65,6 @@ export function suddenEvent(sess, loud) {
     const v = S.run.noise[n];
     if (v > 0) previewSound(n, Math.min(1, v * 2 + .25)).catch(() => {});
   }
-}
-// 새로고침·앱 꺼짐에 대비해 보던 시험을 이 기기에 남겨 둬요. 키가 Run으로 끝나 계정 동기화에서는 빠져요.
-// 남은 교시가 없으면(다 봤거나 그만뒀으면) 지워요. 되살리기는 main.js의 resumeRun.
-let lastSave = 0;
-export function saveRun(force) {
-  const now = Date.now(); if (!force && now - lastSave < 2000) return; lastSave = now;
-  const r = S.run, live = !!r && r.queue.slice(r.i).some(x => !x.brk);
-  try { localStorage.setItem('md.examRun', JSON.stringify(live ? { at: now, run: { ...r, speaking: false } } : null)); } catch {}
 }
 export function finishSession() {
   clearInterval(S.tick); S.tick = null; stopNoise(); closeDlg();

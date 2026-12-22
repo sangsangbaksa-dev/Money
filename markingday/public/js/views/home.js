@@ -1,9 +1,10 @@
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
-import { SUBJ } from '../core/state.js';
+import { S, SUBJ } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
 import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { hasNext, ungraded } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
 import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
@@ -20,7 +21,8 @@ export function home() {
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
   const label = dd === null ? '목표일 정하기' : `${esc(g.dday.label || '목표일')} · ${dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd}`;
   const subjKey = Object.fromEntries(Object.entries(SUBJ() || {}).map(([k, v]) => [v?.name, k]));
-  const next = nextStep({ recs: R, targets: g.targets, dueN, subjKey, day: today() });
+  const wait = hasNext(S.run) ? [] : ungraded(S.run).map(s => s.title); // 풀고 채점 안 한 답안
+  const next = nextStep({ recs: R, targets: g.targets, dueN, subjKey, day: today(), wait });
   const nowCard = next ? `<section class="dash-now" aria-label="지금 할 것"><p>${esc(next.text)}</p><button id="now-go">${esc(next.btn)}</button></section>` : '';
   app.innerHTML = `
   <header class="dash-head">
@@ -89,8 +91,9 @@ export function home() {
   selectDay(6);
 }
 
-// 지금 할 것 한 가지를 골라요. 순서: 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
-export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day }) {
+// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
+export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [] }) {
+  if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = {};
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
@@ -110,6 +113,7 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day 
 }
 
 function runNext(n, subjKey) {
+  if (n.kind === 'grade') return go('score');
   if (n.kind === 'review') return go('notes', { dueToday: true });
   const k = subjKey[n.sub], c = store.get('cfg', {}), cfg = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
   if (k) store.set('cfg', { ...cfg, scope: 'one', subject: k }), store.set('lastMode', 'suneung');

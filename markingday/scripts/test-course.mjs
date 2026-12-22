@@ -40,7 +40,7 @@ test('makePlans: 1학년은 네 학기, 학기당 과목 수 지킴, 앞 과목�
     assert.ok(p.sems.every(s => s.subjects.length <= 4 || s === p.sems.at(-1)));
   }
   const sunPlan = R.plans.find(p => p.key === 'sun'); assert.ok(sunPlan.sunCount >= R.plans.at(-1).sunCount - 0);
-  assert.ok(R.plans.some(p => p.cons.some(t => t.includes('수능에 없어서'))), '미적분Ⅱ·기하 내신 부담 안내');
+  assert.ok(R.plans.some(p => p.cons.some(t => t.includes('수능에 없어'))), '미적분Ⅱ·기하 내신 부담 안내');
 });
 test('makePlans: 학교에 없는 권장 과목을 알려 줌', () => {
   const R = C.makePlans(D, { grade: 1, major: C.matchMajor('의예과', D.majors), offered: ['대수', '미적분Ⅰ', '화학', '생명과학'], records: [] });

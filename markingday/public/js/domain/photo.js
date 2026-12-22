@@ -4,6 +4,8 @@ export const PHOTO_SUBJECT = '수학'; // 처음엔 수학 한 과목만 (#28)
 export const PHOTO_MAX = 100; // 오답노트에 남기는 사진 풀이 개수 한도
 const CIRCLE = { '①': '1', '②': '2', '③': '3', '④': '4', '⑤': '5' };
 export const NOT_READ = '수학 문제를 읽지 못했습니다';
+// AI가 말끝을 바꿔 써도("못했어요"·"읽을 수 없습니다") 같은 뜻으로 알아들어요
+const NOT_READ_RE = /^[\s*"'“]*수학\s*문제를\s*(?:읽지\s*못|읽을\s*수\s*없)/;
 
 // AI 답 형식 (api/ai.js photosolve):
 //   문제: 한 줄 요약
@@ -33,7 +35,7 @@ export function parsePhoto(text) {
   let t = String(text || '').replace(/\r/g, '').trim();
   // 코드블록으로 감싸 온 답은 벗겨요
   t = t.replace(/^```[\w-]*[ \t]*\n?/, '').replace(/\n?```\s*$/, '').trim();
-  if (!t || t.replace(/^[\s*"'“]+/, '').startsWith(NOT_READ)) return null;
+  if (!t || NOT_READ_RE.test(t)) return null;
   // 구분선: === 줄(길이 상관없이 2개 이상)이 없으면 "비슷한 문제" 제목 줄에서 나눠요
   let [head, ...rest] = t.split(/\n[ \t]*={2,}[ \t]*(?:\n|$)/);
   if (!rest.length) {

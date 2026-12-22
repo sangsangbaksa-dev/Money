@@ -1,5 +1,6 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
 import { CONFIG } from '../config.js';
+import { mergeRecord } from './merge-record.js';
 
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
@@ -172,18 +173,16 @@ export async function sync(store) {
   const remote = new Map(rows.map(r => [r.id, r]));
   const gone = new Set([...deleted, ...rows.filter(r => r.deleted).map(r => r.id)]);
   const merged = new Map();
-  // 기록은 바뀌지 않지만 시험 메모는 나중에 고쳐요: memoAt이 더 최근인 쪽 메모를 쓰고, 이 기기가 이기면 서버에도 올려요
-  const loc = new Map(local.filter(r => r && r.id != null).map(r => [r.id, r])), memoUp = [];
+  // 메모·등급·AI 코칭은 채점 뒤에도 바뀌어요. 이 기기가 더 최근이면 서버에도 올려요
+  const loc = new Map(local.map(r => [r.id, r])), editUp = [];
   for (const r of rows) if (!r.deleted) {
-    const l = loc.get(r.id), d = r.data || {};
-    const lt = +l?.memoAt || 0, rt = +d.memoAt || 0;
-    if (l && (l.memo || '') !== (d.memo || '') && (lt > rt || (lt === rt && l.memo && !d.memo))) {
-      const m = { ...d, memo: l.memo || undefined, memoAt: lt || undefined }; merged.set(r.id, m); memoUp.push(m);
-    } else if (r.data || l) merged.set(r.id, r.data || l);
+    const { rec, up } = mergeRecord(loc.get(r.id), r.data);
+    if (rec) merged.set(r.id, rec);
+    if (up) editUp.push(rec);
   }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
-  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(memoUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
+  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
   const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: user.id, data: {}, deleted: true }));
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
   // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
