@@ -14,7 +14,8 @@ const labels = { start: '본령', pre: '예비령', ready: '준비령', in: '입
 const names = { kor: '국어', math: '수학', eng: '영어', hist: '한국사', tam1: '통합사회', tam2: '통합과학', lang2: '5교시', naesin: '내신' };
 const source = 'https://jinhak.gne.go.kr/board.do?act=read&bbsid=notice&bbsidx=414&page=1';
 const download = id => 'https://jinhak.gne.go.kr/filedown.do?bbsid=notice&bbsidx=414&fileidx=' + id;
-let release;
+// 시험 체제나 화면을 바꾸어도 같은 기기에서 진행하던 ZIP 확인을 이어받습니다.
+let release, pending;
 onNavigate(() => release?.());
 
 function packHTML() {
@@ -114,7 +115,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     level.setAttribute('aria-label', '방송 음량 ' + volume.value + '% 조절');
     if (!school) {
       const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label);
-      q('summary').textContent = have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 불러오기';
+      q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 불러오기';
       q('.bc-manage').hidden = !have.length;
       q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
     }
@@ -174,6 +175,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     await now;
     if (playing === now) end();
   };
+  sync();
   if (!school) {
     const file = q('input[type=file]'), choose = q('.bc-files button'), info = q('.bc-pack small');
     const toggle = q('.bc-switch'), clear = q('.bc-clear');
@@ -190,21 +192,32 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       root.setAttribute('aria-busy', String(value));
       paint();
     }
-    async function manage(work, message) {
-      if (loading) return;
-      stop(); busy(true);
+    async function follow(request) {
+      info.textContent = '방송 녹음을 확인하고 있습니다.';
+      busy(true);
       try {
-        await work(); dropAudioCache();
+        const message = await request;
         if (root.isConnected) { info.textContent = message; sync(); if (touched) prime(); }
       } catch (e) {
+        if (!root.isConnected) return;
+        q('.bc-pack').open = true;
         info.textContent = e.name === 'Error' ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
-      } finally { busy(false); }
+      } finally { if (root.isConnected) busy(false); }
     }
+    function manage(work, message) {
+      if (pending) return;
+      stop();
+      pending = Promise.resolve().then(work).then(() => {
+        dropAudioCache();
+        return message;
+      }).finally(() => { pending = null; });
+      return follow(pending);
+    }
+    if (pending) follow(pending);
     choose.onclick = () => file.click();
     file.onchange = async () => {
       if (!file.files.length) return;
       const selected = [...file.files]; file.value = '';
-      info.textContent = '방송 녹음을 확인하고 있습니다.';
       await manage(() => importRecordings(selected), '교시별 녹음을 저장했습니다. 미리듣기로 확인하세요.');
     };
     toggle.onclick = () => {
@@ -219,7 +232,6 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       choose.focus();
     };
   }
-  sync();
   function prime() {
     touched = true;
     const { paper } = config();

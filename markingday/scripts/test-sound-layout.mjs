@@ -128,6 +128,40 @@ export async function checkSoundLayout(browser, base) {
     assert.ok(await page.isEnabled('.bc-play'));
     assert.ok(await page.isEnabled('[data-t=paper]'));
     await reachable('#ss-paper, #ss-clock, #ss-exam');
+
+    // 실제 방송 파일 없이 ZIP 읽기를 지연시켜 화면 재생성 중 잠금과 실패 안내를 검사합니다.
+    await page.evaluate(async () => {
+      const { ARCHIVES } = await import('./js/lib/exam-recordings.js');
+      const input = document.querySelector('.bc-files input');
+      const file = {
+        size: ARCHIVES[0].size,
+        arrayBuffer: () => new Promise((_, reject) => {
+          window.failZip = () => reject(new Error('테스트용 ZIP 읽기 실패'));
+        }),
+      };
+      Object.defineProperty(input, 'files', { value: [file] });
+      input.dispatchEvent(new Event('change'));
+    });
+    const locked = async () => {
+      assert.equal(await page.getAttribute('.bc-panel', 'aria-busy'), 'true');
+      assert.ok(await page.isDisabled('.bc-play'));
+      assert.ok(await page.isDisabled('#f [type=submit]'));
+    };
+    await page.tap('#ss-exam');
+    await page.waitForSelector('#f');
+    await locked();
+    await page.selectOption('[name=sys]', 'y27');
+    await locked();
+    await page.tap('[data-m=naesin]');
+    await page.tap('[data-m=suneung]');
+    await locked();
+    await page.evaluate(() => document.querySelector('#f').requestSubmit());
+    await page.evaluate(() => window.failZip());
+    await page.waitForSelector('.bc-panel[aria-busy=false]');
+    assert.equal(await page.textContent('.bc-pack small'), '테스트용 ZIP 읽기 실패');
+    assert.ok(await page.isVisible('.bc-pack small'));
+    assert.ok(await page.isEnabled('#f [type=submit]'));
+    assert.ok(await page.isEnabled('.bc-files button'));
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }
