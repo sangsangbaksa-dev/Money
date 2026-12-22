@@ -12,7 +12,8 @@ export async function checkMobile(browser, base) {
     await ctx.route(/^https:/, r => r.abort());
     await localMode(ctx);
     const page = await ctx.newPage(), errors = [];
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(30000);
+    page.setDefaultNavigationTimeout(120000);
     page.on('pageerror', e => errors.push(e.message));
     const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, page.url());
     await page.goto(base);

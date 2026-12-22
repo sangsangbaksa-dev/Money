@@ -1,0 +1,32 @@
+/* 시험 설정과 시험장 소리의 공용 미리듣기 */
+.bc-panel{background:var(--accsoft);border:1px solid color-mix(in srgb,var(--acc) 16%,var(--line));border-radius:15px;padding:14px;min-width:0;container-type:inline-size}
+.bc-player{display:grid;align-items:center;grid-template-columns:46px minmax(0,1fr) auto;gap:11px}
+.bc-play{display:grid;place-items:center;border-radius:50%;height:46px;width:46px;color:#fff;background:var(--accbtn)}
+.bc-play svg{width:23px;height:23px;fill:currentColor}
+.bc-play rect,.is-playing .bc-play path{display:none}
+.is-playing .bc-play rect{display:block}
+.bc-play:disabled{background:var(--ink3);opacity:.58}
+.bc-track{display:grid;gap:2px;min-width:0}
+.bc-track b{font-size:15px;color:var(--ink);letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
+.bc-track small,.bc-pack small{color:var(--ink2);font-size:12px;word-break:keep-all}
+.bc-panel .bc-player select.bc-cue{min-height:44px;font-weight:650;width:112px;font-size:13px;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:6px 8px;background-color:var(--card)}
+.bc-pack summary{display:list-item;min-height:36px;padding:10px 0 4px;cursor:pointer;color:var(--acctx);font-size:13px;font-weight:700}
+.bc-pack p{color:var(--ink2);margin:8px 0 0;font-size:13px;word-break:keep-all;line-height:1.55}
+.bc-pack a{color:var(--acctx);text-underline-offset:3px;text-decoration:underline;font-weight:650}
+.bc-files{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:10px 0 0;font-size:13px}
+.bc-files .btn{background:var(--card);min-height:40px;color:var(--acctx);font-size:13px;margin-left:auto;padding:0 12px}
+.bc-pack small:not(:empty){display:block;margin-top:8px}
+.bc-pack [hidden]{display:none}
+@container(max-width:310px){
+  .bc-player{gap:7px;grid-template-columns:41px minmax(0,1fr) auto}
+  .bc-play{width:41px;height:41px}
+  .bc-panel .bc-player select.bc-cue{width:98px;padding:4px;font-size:12px}
+  .bc-track b{font-size:14px}
+  .bc-track small{font-size:11px}
+  .bc-files{gap:8px}
+  .bc-files .btn{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bc-play[aria-pressed=true]{animation:bc-audible 1.6s ease-out infinite}
+  @keyframes bc-audible{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 42%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+}

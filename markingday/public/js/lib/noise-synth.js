@@ -42,3 +42,16 @@ export function synthTick(ctx) {
   for (let i = 0; i < n; i++) d[i] = Math.sin(2 * Math.PI * 2800 * i / sr) * Math.exp(-i / (sr * .006)) * .5;
   return (synth.tick = b);
 }
+
+// 마킹데이 고유 차임 (예비령·본령·종료령·안내): 종소리처럼 배음을 섞고 잔향을 조금
+export function tone(ctx, comp, wetBus, freq, start, dur, gain) {
+  [[1, 1], [2.01, .35], [3.02, .12]].forEach(([m, a]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(gain * a, start + .015);
+    g.gain.exponentialRampToValueAtTime(.0001, start + dur / m ** .5);
+    o.connect(g); g.connect(comp); g.connect(wetBus);
+    o.onended = () => [o, g].forEach(n => n.disconnect());
+    o.start(start); o.stop(start + dur + .05);
+  });
+}

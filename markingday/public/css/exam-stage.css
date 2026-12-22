@@ -1,0 +1,127 @@
+/* 시험 준비 */
+body[data-view=setup] #app{max-width:1120px}
+body[data-view=setup] .ptitle{align-items:center;margin:0 0 20px}
+body[data-view=setup] .scanentry{width:auto;gap:6px;margin:0;min-height:42px;padding:0 13px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:650}
+body[data-view=setup] .scanentry .ic{width:18px}
+.stage-mode{margin:0 0 18px}
+.stage-mode button{font-size:15px}
+.stage-mode button.on{color:white;background:var(--navy2);box-shadow:0 2px 5px #0a226416}
+.stage-form,.stage-layout,.stage-options{display:grid;min-width:0;gap:16px;grid-template-columns:minmax(0,1fr)}
+.stage-form .stage-options{align-content:start;gap:17px;container-type:inline-size}
+.stage-options h2{display:flex;gap:9px;align-items:center;font-size:19px;font-weight:800;margin:0 0 2px}
+.stage-options h2 .ic{width:22px;height:22px;color:var(--acctx)}
+.stage-form label{font-size:13px;font-weight:650;gap:7px}
+.stage-form select,.stage-form input:not([type=file]){width:100%;min-height:47px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background-color:var(--card);font-size:15px;font-weight:570;text-overflow:ellipsis}
+.stage-form :is(input,select):focus{border-color:var(--acc)}
+.stage-form .row{gap:12px;margin:0}
+.stage-form .row>*{flex:1 1 0;min-width:0}
+.stage-form select:disabled{color:var(--ink3);background:var(--soft)}
+.stage-form .stage-hint{margin:-5px 0 0;color:var(--ink3);font-size:13px;word-break:keep-all}
+.stage-form .stage-hint[hidden],.stage-form .lastline[hidden]{display:none}
+.stage-schedule{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(114deg,#162b59,#21488e);color:white;border-radius:15px;padding:18px 16px;display:grid;gap:4px}
+.stage-schedule:after{content:"";position:absolute;z-index:-1;width:132px;height:132px;top:-26px;right:-12px;border-radius:50%;background:repeating-conic-gradient(#a6caff88 0 1deg,transparent 1deg 6deg);mask:radial-gradient(circle,transparent 59%,#000 60% 66%,transparent 67%);opacity:.68}
+.stage-schedule:before{content:"";position:absolute;z-index:-1;width:145px;height:145px;top:-33px;right:-19px;background:linear-gradient(30deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) right center / 50% 54% no-repeat,linear-gradient(90deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) center 20% / 40% 38% no-repeat;border-radius:50%;border:1px solid #a9ceff50}
+.stage-schedule strong{font-size:clamp(24px,3vw,31px);font-weight:730;line-height:1.18;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.stage-schedule span{font-size:14px;color:#e1edff;font-weight:650}
+.stage-schedule small{text-wrap:balance;color:#d6e6ff;font-size:12px;word-break:keep-all;padding-top:6px}
+.stage-aid.card{padding:0}
+.stage-aid summary{display:flex;list-style:none;gap:10px;align-items:center;padding:18px 22px;font-weight:740;cursor:pointer;font-size:16px}
+.stage-aid summary::-webkit-details-marker{display:none}
+.stage-aid summary small{font-size:13px;color:var(--ink3);font-weight:500}
+.stage-aid summary .ic{color:var(--acctx);width:20px}
+.stage-aid summary .ic:last-child{margin-left:auto;color:var(--ink3);transform:rotate(90deg)}
+.stage-aid[open] summary .ic:last-child{transform:rotate(-90deg)}
+.stage-aid .stage-options{border-top:1px solid var(--line);padding:20px 22px}
+body[data-view=setup] .stage-form .fstart{position:sticky;z-index:4;bottom:calc(78px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 16px #13234a0b}
+#exam-summary{font-weight:650;color:var(--ink2);font-size:14px;word-break:keep-all}
+.stage-form .fstart .btn{width:auto;flex:0 0 36%;gap:14px;min-height:50px;font-size:17px;white-space:nowrap}
+@media(min-width:740px){
+  .stage-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stage-mode{max-width:370px}
+}
+@media(min-width:1000px){
+  body[data-view=setup] .stage-form .fstart{bottom:16px}
+  .stage-form .fstart .btn{flex-basis:240px}
+  .stage-options.card{padding:24px}
+}
+@media(max-width:739px){
+  body[data-view=setup] .ptitle{margin:0 0 12px;gap:6px}
+  body[data-view=setup] .ptitle h1{font-size:26px}
+  body[data-view=setup] .scanentry{font-size:12px;padding:0 10px}
+  .stage-form,.stage-layout{gap:12px}
+  .stage-mode{margin-bottom:12px}
+  .stage-form .stage-options{padding:17px;gap:14px}
+  .stage-form .row{gap:8px}
+  .stage-form select,.stage-form input:not([type=file]){font-size:14px;padding-inline:8px}
+  .stage-aid summary{padding:16px;gap:7px;font-size:15px}
+  .stage-aid summary small{font-size:11px}
+  .stage-schedule{padding:15px}
+  .stage-schedule:before,.stage-schedule:after{opacity:.43}
+  .stage-form .fstart .btn{font-size:15px;gap:6px;padding:0 14px;min-height:46px}
+  body[data-view=setup] .stage-form .fstart{padding:9px 10px 9px 14px;gap:6px}
+  #exam-summary{font-size:13px}
+  .stage-form :is(input,select,summary,button){scroll-margin-bottom:170px}
+}
+/* 선택한 범위와 시작 시각은 짧은 화면에서도 끝까지 읽을 수 있게 합니다. */
+@container (max-width:360px){
+  .stage-options .row:has(select[name=scope]){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .stage-options .row:has(select[name=scope]) label:not(.one),
+  .scope-one .stage-options .row:has(select[name=scope]) label.one{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center}
+  .stage-options .row:has(select[name=scope]) select{padding-inline:8px;font-size:14px}
+  .stage-schedule:before,.stage-schedule:after{opacity:.4}
+}
+@media(max-width:365px){
+  .stage-aid summary small{display:none}
+  .stage-form .stage-options{padding:14px}
+  .stage-form .fstart .btn .ic{display:none}
+}
+
+/* 시험 중에는 종이 답안지를 그대로 두고 계기와 안내만 조정합니다. */
+body[data-view=exam] .examtop{background:linear-gradient(125deg,#101f40,#193568);color:white}
+.examtop .et-sub small,.examtop .clock span,.examtop .clock small{color:#c0d1f1}
+.examtop .clock strong{letter-spacing:-.035em}
+.examtop .clock strong.hot{color:#ffd191}
+.examtop .prog i{background:#88bcff}
+.examtop .examctl #mute{position:relative}
+.examtop #mute.off{opacity:1;background:#ffffff14}
+.examtop #mute.off:after{content:"";position:absolute;top:50%;left:50%;width:24px;height:2px;background:currentColor;box-shadow:0 -2px 0 #1a3155;transform:translate(-50%,-50%) rotate(-45deg)}
+.examtop .ana{filter:drop-shadow(0 5px 12px #0207224f)}
+.examtop .ana circle{fill:#fffefa;stroke:#bdcbe3;stroke-width:2}
+.examtop .ana .pin{fill:#cd4438;stroke:none}
+.examtop .ana .sec{stroke:#d6493c}
+.examtop .ana text{font-size:8.5px;font-weight:680}
+body[data-view=exam] .banner:not(.event){background:var(--accsoft);box-shadow:none;color:var(--acctx);border:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));font-size:14px;line-height:1.6;word-break:keep-all;animation:none}
+body[data-view=exam] .banner[hidden]{display:none}
+@media(min-width:900px){
+  body[data-view=exam]:not(.haspaper) .examtop .clock strong{font-size:clamp(44px,4vw,52px)}
+  body[data-view=exam] .examctl{gap:4px;flex-wrap:wrap}
+  .examtop .examctl .btn{padding-inline:9px;font-size:13px}
+  body[data-view=exam]:has(.watch-only) #app{display:flex;flex-direction:column;align-items:stretch;max-width:880px;gap:14px}
+  body[data-view=exam] .examtop.watch-only{position:relative;top:auto;min-height:55vh;align-content:center;justify-items:center;gap:26px;overflow:hidden;padding:38px}
+  .examtop.watch-only .et-sub b{font-size:24px}
+  .examtop.watch-only .et-sub small{font-size:15px}
+  body[data-view=exam] .watch-only .clock.analog .ana{width:min(47vh,390px);height:auto}
+  body[data-view=exam]:not(.haspaper) .watch-only .clock strong{font-size:clamp(72px,10vw,124px);font-weight:630}
+  .watch-only .clock span,.watch-only .clock small{font-size:16px}
+  .watch-only .prog{width:80%}
+}
+@media(max-width:899px){
+  body[data-view=exam] .watch-only .clock:not(.analog) .ana,body[data-view=exam] .watch-only .clock.analog :is(#phase,#remain){display:none}
+  body[data-view=exam] .watch-only .clock.analog .ana{display:block;background:none;mask-image:none;-webkit-mask-image:none;padding:2vh 0;width:min(74vw,44vh);height:auto}
+  body[data-view=exam] .watch-only .ana text:not(:nth-of-type(3n)){display:block}
+  body[data-view=exam] .watch-only .examctl #mute,body[data-view=exam] .watch-only .examctl #lap{display:inline-flex;align-items:center;justify-content:center}
+  body[data-view=exam] .watch-only .examctl{padding:3px;gap:6px;background:#ffffff10}
+  body[data-view=exam] .watch-only .examctl > :is(#stop,#mute,#lap){min-height:44px;min-width:44px}
+  body[data-view=exam] .watch-only .clock.analog #now{display:block}
+  body[data-view=exam] .watch-only .et-sub b{font-size:19px}
+  body[data-view=exam] .watch-only .et-sub{max-width:100%}
+  body[data-view=exam] .watch-only .clock:not(.analog) strong{font-size:clamp(56px,18vw,108px)}
+  body[data-view=exam] .watch-only .clock small{font-size:14px;max-width:none}
+  body[data-view=exam] .examtop.watch-only{min-height:54svh;gap:20px}
+}
+@media(max-width:420px){
+  .examtop:not(.watch-only) .examctl{padding:1px;gap:0}
+  .examtop:not(.watch-only) #mute{width:42px}
+  .examtop:not(.watch-only) #stop{padding-inline:7px}
+  .examtop:not(.watch-only) .clock strong{font-size:25px}
+}

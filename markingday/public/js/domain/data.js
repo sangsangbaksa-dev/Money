@@ -16,7 +16,7 @@ export const SUBJECTS = {
   hist: { name: '한국사', period: 4, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
   tam1: { name: '탐구 제1선택', period: 4, q: 20, min: 30, max: 50, tamgu: true, defaultPts: n => (n % 2 ? 2 : 3) },
   tam2: { name: '탐구 제2선택', period: 4, q: 20, min: 30, max: 50, tamgu: true, defaultPts: n => (n % 2 ? 2 : 3) },
-  lang2: { name: '제2외국어/한문', period: 5, q: 30, min: 40, max: 50, defaultPts: n => (n <= 10 ? 1 : 2) },
+  lang2: { name: '제2외국어/한문', period: 5, start: '17:05', end: '17:45', q: 30, min: 40, max: 50, defaultPts: n => (n <= 10 ? 1 : 2) },
 };
 
 // 실제 수능 하루 시간표 (break = 쉬는 시간, 분)
@@ -61,7 +61,8 @@ export const stepRate = s => STEP_RATE[Math.min(5, Math.max(1, Math.round(+s) ||
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
 // 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.
-// 단답형 번호와 문항별 배점 위치, 교시 시각은 공식 발표 전이라 추정이에요.
+// 일반 수험생 시간표. 단답형 번호와 문항별 배점 위치는 연습용입니다.
+// https://www.korea.kr/news/policyNewsView.do?newsId=148938778
 export const SUBJECTS28 = {
   kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, defaultPts: SUBJECTS.kor.defaultPts },
   math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
@@ -70,7 +71,7 @@ export const SUBJECTS28 = {
   hist: SUBJECTS.hist,
   tam1: { name: '통합사회', period: 4, q: 25, min: 40, max: 50, defaultPts: n => (n % 5 === 1 ? 1.5 : n % 5 === 0 ? 2.5 : 2) },
   tam2: { name: '통합과학', period: 4, q: 25, min: 40, max: 50, defaultPts: n => (n % 5 === 1 ? 1.5 : n % 5 === 0 ? 2.5 : 2) },
-  lang2: { name: '제2외국어/한문', period: 5, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
+  lang2: { name: '제2외국어/한문', period: 5, start: '17:35', end: '18:05', q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
 };
 export const SUNEUNG_DAY28 = [
   { key: 'kor', start: '08:40', end: '10:00' },
@@ -80,12 +81,12 @@ export const SUNEUNG_DAY28 = [
   { key: 'eng', start: '13:10', end: '14:20' },
   { brk: '쉬는 시간', min: 30 },
   { key: 'hist', start: '14:50', end: '15:20' },
-  { brk: '탐구 준비', min: 15 },
+  { brk: '한국사 회수·통합사회 배부', min: 15 },
   { key: 'tam1', start: '15:35', end: '16:15' },
-  { brk: '답안지 회수·배부', min: 15 },
+  { brk: '통합사회 회수·통합과학 배부', min: 15 },
   { key: 'tam2', start: '16:30', end: '17:10' },
 ];
 export const SYSTEMS = {
-  y28: { label: '2028 수능부터 · 2022 개정 통합형', short: '2028~', SUBJECTS: SUBJECTS28, DAY: SUNEUNG_DAY28 },
+  y28: { label: '2028학년도 · 통합형 수능', short: '2028~', SUBJECTS: SUBJECTS28, DAY: SUNEUNG_DAY28 },
   y27: { label: '2027 수능까지 · 2015 개정 선택과목', short: '~2027', SUBJECTS, DAY: SUNEUNG_DAY },
 };

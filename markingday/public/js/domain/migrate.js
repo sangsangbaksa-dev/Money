@@ -36,7 +36,7 @@ export function migrateOld() {
   });
   step(() => {
     const c = store.get('cfg', null);
-    if (isObj(c) && c.noise && c.noise !== 'off' && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
+    if (isObj(c) && c.noise && !['off', 'custom'].includes(c.noise) && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
   });
   store.set('mig', 1);
 }
