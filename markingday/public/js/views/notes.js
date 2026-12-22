@@ -3,13 +3,13 @@ import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
 import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
-import { TAGS, getTags, renderTagPicker } from '../widgets/stats.js';
+import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
 import { bindPhotoNotes, photoNoteCard } from './photo.js';
 
 // ───────── 오답노트 ─────────
 export function notes(options) {
-  const all = wrongItems();
+  const all = wrongItems(), byId = new Map(all.map(w => [w.id, (w.tags = cleanTags(w.tags), w)])); // 태그는 여기서 한 번만 읽어요
   const subs = [...new Set(all.map(w => w.rec.subject))];
   const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', u: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
   const ph = photoNotes(), phOpen = ph.filter(w => w.status === 'open').length;
@@ -20,10 +20,10 @@ export function notes(options) {
   const subUnits = [...new Set(all.filter(inSub0).map(w => w.unit).filter(Boolean))];
   if (typeof f.u !== 'string' || (f.u !== '전체' && !subUnits.includes(f.u))) f.u = '전체';
   const inUnit = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
-  const tagN = Object.fromEntries(TAGS.map(t => [t, 0])); all.filter(inUnit).forEach(w => getTags(w.id).forEach(t => { tagN[t]++; }));
+  const tagN = Object.fromEntries(TAGS.map(t => [t, 0])); all.filter(inUnit).forEach(w => w.tags.forEach(t => { tagN[t]++; }));
   const tagList = TAGS.filter(t => tagN[t] > 0), tagAll = all.filter(inUnit).length;
   if (typeof f.t !== 'string' || !tagList.includes(f.t)) delete f.t; // 옛 기록이나 없어진 태그는 '전체'로
-  const inSub = w => inUnit(w) && (!f.t || getTags(w.id).includes(f.t));
+  const inSub = w => inUnit(w) && (!f.t || w.tags.includes(f.t));
   const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
     : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
     : all.filter(w => inSub(w) && w.status === 'done').reverse();
@@ -48,9 +48,9 @@ export function notes(options) {
   $$('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t) f.t = b.dataset.t; else delete f.t; store.set('noteF', f); notes(); });
   const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
-  $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags));
+  $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
-    const id = card.dataset.id, it = all.find(w => w.id === id);
+    const id = card.dataset.id, it = byId.get(id);
     card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
     const photo = $('input[type=file]', card);
     const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };

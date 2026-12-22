@@ -10,7 +10,7 @@ import { parseCP, startRun } from './session.js';
 
 // ───────── 시험 설정 ─────────
 export function setup() {
-  let mode = store.get('lastMode', 'suneung');
+  let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
   const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };

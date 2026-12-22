@@ -23,7 +23,7 @@ const srv = createServer(async (req, res) => {
 });
 await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const VIEWS = ['welcome', 'home', 'setup', 'records', 'notes', 'study', 'cards', 'noise', 'print', 'goals', 'exams', 'account', 'plus', 'report', 'ai', 'omrscan', 'course', 'room', 'challenge', 'acdemo'];
+const BUSY = ['exam', 'score']; // 시험을 시작해야 열리는 화면. 아래 checkExam이 따로 봐요
 const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
 const seed = { seenWelcome: true, mig: 1, records: [{ id: 'r0', date: d(3), type: 'suneung', title: '국어', subject: '국어', score: 72, max: 100, right: 35, total: 45, wrong: [{ q: 7, a: '2', k: '4' }], used: 4500 }], cfg: { sys: 'y28', scope: 'day', subject: 'kor', omr: 'digital', noise: 'off', prep: '0', clock: 'remain', coach: 'off', events: 'off' } };
 const errs = [];
@@ -41,18 +41,22 @@ try {
     const page = await ctx.newPage();
     page.on('pageerror', e => errs.push('pageerror: ' + e.message));
     page.on('response', r => { if (r.url().startsWith(base) && r.status() >= 400) errs.push(`${r.status()} ${r.url().slice(base.length)}`); });
-    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text()); });
+    page.on('console', m => { if (m.type() === 'warning' && /^feature/.test(m.text())) errs.push('기능 모듈 등록 실패: ' + m.text()); if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text()); });
     await page.goto(base + '#home', { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForSelector('body[data-view] #app > *', { timeout: 60000 });
     return page;
   };
-  const checkViews = async list => {
-    const page = await open();
-    for (const v of list) {
+  // 화면 목록은 앱에 등록된 것을 그대로 읽어요. 새 화면을 더하면 저절로 검사에 들어가요
+  const checkViews = async (part, of) => {
+    const page = await open(), all = (await page.evaluate(async () => (await import('/js/core/router.js')).viewNames())).filter(v => !BUSY.includes(v));
+    if (all.length < 40) errs.push(`등록된 화면이 ${all.length}개뿐`);
+    for (const v of all.filter((_, i) => i % of === part)) {
       await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(250);
       const got = await page.evaluate(() => document.body.dataset.view);
       const filled = await page.evaluate(() => document.querySelector('#app').children.length);
       if (!filled) errs.push(`view ${v}: #app 비어 있음`);
+      const odd = await page.evaluate(() => document.querySelector('#app').innerText.match(/.{0,18}(NaN|undefined|\[object|Invalid Date).{0,12}/)?.[0] || (document.documentElement.scrollWidth > innerWidth ? '가로 넘침' : ''));
+      if (odd) errs.push(`view ${v}: ${odd}`);
       if (got !== v) console.log(`note: #${v} → ${got}`);
     }
   };
@@ -85,8 +89,7 @@ try {
       if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
     }
   };
-  const third = Math.ceil(VIEWS.length / 3);
-  const parts = await Promise.allSettled([checkViews(VIEWS.slice(0, third)), checkViews(VIEWS.slice(third, third * 2)), checkViews(VIEWS.slice(third * 2)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768])]);
+  const parts = await Promise.allSettled([...[0, 1, 2, 3].map(i => checkViews(i, 4)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768])]);
   for (const p of parts) if (p.status === 'rejected') errs.push('runner: ' + p.reason.message);
   await browser.close();
   ok = !errs.length;

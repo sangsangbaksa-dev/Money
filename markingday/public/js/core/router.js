@@ -15,6 +15,7 @@ export const onNavigate = f => leaveHooks.push(f);
 // 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
 export const tabOf = {};
 export const hasView = v => !!views[v];
+export const viewNames = () => Object.keys(views); // 검사(smoke)가 전 화면을 빠짐없이 열 때 써요
 // 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요
 let gate = null;
 export const setGate = f => { gate = f; };

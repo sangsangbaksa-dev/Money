@@ -63,7 +63,7 @@
 .hc.l1{background:color-mix(in srgb,var(--bad) 16%,var(--soft))}
 .hc.l2{background:color-mix(in srgb,var(--bad) 34%,var(--soft));color:var(--ink)}
 .hc.l3{background:color-mix(in srgb,var(--bad) 52%,var(--soft));color:var(--ink)}
-.hc.l4{background:color-mix(in srgb,var(--bad) 74%,var(--soft));color:var(--ink)}
+.hc.l4{background:color-mix(in srgb,var(--bad) 66%,var(--soft));color:var(--ink)}
 .hc.l5{background:var(--bad);color:var(--card)}
 @media (prefers-color-scheme:dark){.hc.l1{background:color-mix(in srgb,var(--bad) 22%,var(--soft))}.hc.l4,.hc.l5{color:var(--bg)}}
 .heatleg{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:11px;color:var(--ink3);flex-wrap:wrap}
@@ -226,4 +226,4 @@
 
 .trendln{margin:0 0 8px;font-size:13px;color:var(--ink2)}.trendln b.up,.rdlt.up{color:var(--ok)}.trendln b.dn,.rdlt.dn{color:var(--bad)}
 .rdlt{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ink3) 14%,transparent);color:var(--ink3);vertical-align:middle}
-.rdlt.up{background:color-mix(in srgb,var(--ok) 15%,transparent)}.rdlt.dn{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.rdlt.up{background:color-mix(in srgb,var(--ok) 9%,transparent)}.rdlt.dn{background:color-mix(in srgb,var(--bad) 15%,transparent)}

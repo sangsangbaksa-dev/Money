@@ -34,8 +34,9 @@ export function toggleTag(noteId, tag) {
   store.set('notes', all);
   return next;
 }
-export function renderTagPicker(container, noteId) {
-  const on = getTags(noteId);
+// tags: 이미 읽어 둔 태그가 있으면 넘겨요. 카드마다 오답노트 전체를 다시 읽으면 기록이 많을 때 느려져요
+export function renderTagPicker(container, noteId, tags) {
+  const on = tags ?? getTags(noteId);
   container.innerHTML = `<div class="tagp" role="group" aria-label="틀린 이유">${TAGS.map(t => `<button type="button" class="tagb ${on.includes(t) ? 'on' : ''}" data-tag="${esc(t)}" aria-pressed="${on.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
   container.querySelector('.tagp').onclick = e => {
     const b = e.target.closest('[data-tag]'); if (!b) return;

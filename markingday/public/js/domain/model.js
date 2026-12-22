@@ -18,7 +18,7 @@ export function wrongItems() {
   for (const r of recs()) for (const w of r.wrong) {
     const id = `${r.id}:${w.q}`, s = isObj(st[id]) ? st[id] : {};
     const short = w.s ?? (r.subject === '수학' && [16, 17, 18, 19, 20, 21, 22, 29, 30].includes(w.q));
-    out.push({ id, rec: r, q: w.q, a: w.a, k: w.k, short, status: s.status || 'open', unit: s.unit || '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', due: isDay(s.due) ? s.due : addDays(r.date, 1) });
+    out.push({ id, rec: r, q: w.q, a: w.a, k: w.k, short, status: s.status || 'open', unit: s.unit || '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', tags: s.tags, due: isDay(s.due) ? s.due : addDays(r.date, 1) });
   }
   return out;
 }
