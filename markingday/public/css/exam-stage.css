@@ -136,6 +136,8 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
 /* 시험 중에는 종이 답안지를 그대로 두고 계기와 안내만 조정합니다. */
 body[data-view=exam] .examtop{background:linear-gradient(125deg,#101f40,#193568);color:white}
 .examtop .et-sub small,.examtop .clock span,.examtop .clock small{color:#c0d1f1}
+body[data-view=exam] .examtop .et-sub small.time-cue{width:fit-content;max-width:100%;color:#13254b;background:#ffdf99;box-shadow:0 0 0 2px #ffdf99;border-radius:4px;font-weight:800;letter-spacing:-.02em}
+@media(min-width:900px){body[data-view=exam] .examtop .et-sub small.time-cue{margin-inline:auto}}
 .examtop .clock strong{letter-spacing:-.035em}
 .examtop .clock strong.hot{color:#ffd191}
 .examtop .prog i{background:#88bcff}
