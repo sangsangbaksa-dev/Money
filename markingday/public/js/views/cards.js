@@ -1,8 +1,10 @@
 import { store } from '../core/store.js';
 import { ask, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, dayDiff, esc, rich, today } from '../core/util.js';
-import { isDay, isObj, num } from '../domain/model.js';
+import { spaceCard } from '../domain/cardquiz.js';
+import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
+import { bindQuiz, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
 // ───────── 암기 카드: 간격 반복 ─────────
@@ -17,15 +19,7 @@ export const fcSave = d => store.set('cards', d);
 export let fcN = 0;
 export const fcId = () => Date.now().toString(36) + (fcN++).toString(36) + Math.random().toString(36).slice(2, 5);
 export const fcDue = (deck = '') => fcData().cards.filter(c => c.due <= today() && (!deck || c.deck === deck));
-export function fcGrade(c, g) { // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움 (SM-2를 단순하게)
-  let ivl = Math.max(0, num(c.ivl)), ease = num(c.ease) || 2.5, reps = Math.max(0, num(c.reps)), lapses = Math.max(0, num(c.lapses));
-  if (g === 0) { ivl = 0; reps = 0; lapses++; ease -= .2; }
-  else if (g === 1) { ivl = Math.max(1, Math.round(ivl * 1.2)); ease -= .15; reps++; }
-  else if (g === 2) { ivl = !reps ? 1 : reps === 1 ? Math.max(3, ivl + 1) : Math.max(ivl + 1, Math.round(ivl * ease)); reps++; }
-  else { ivl = !reps ? 3 : Math.max(ivl + 2, Math.round(ivl * ease * 1.3)); ease += .15; reps++; }
-  ease = Math.round(Math.min(2.8, Math.max(1.3, ease)) * 100) / 100; ivl = Math.min(365, ivl);
-  return { ...c, ivl, ease, reps, lapses, due: addDays(today(), ivl) };
-}
+export const fcGrade = (c, g) => spaceCard(c, g, today()); // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움
 export function fcAdd(list, deck = '') {
   const d = fcData(), room = FC_MAX - d.cards.length;
   const add = list.map(x => ({ front: String(x.front || '').trim().slice(0, 200), back: String(x.back || '').trim().slice(0, 400) })).filter(x => x.front && x.back);
@@ -57,7 +51,8 @@ export function cards() {
       <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">눌러서 답 보기 · Space</span>'}</button>
       ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center">키보드 1~4로도 선택할 수 있습니다.</p>` : ''}
     </div>`;
-  } else if (fc.tab === 'manage') {
+  } else if (fc.tab === 'quiz') body = quizTab({ cards: inDeck, all: d.cards, load: fcData, save: fcSave, redraw: cards, add: () => { fc.tab = 'manage'; cards(); } });
+  else if (fc.tab === 'manage') {
     const f = fc.find.trim().toLowerCase(), list = inDeck.filter(c => !f || (c.front + ' ' + c.back).toLowerCase().includes(f)).reverse();
     body = `<section class="two">
       <form class="card form" id="fcadd"><h3>카드 추가</h3>
@@ -92,9 +87,9 @@ export function cards() {
   }
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
-  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">마킹쌤 만들기</button></div>
+  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">마킹쌤</button></div>
   ${body}`;
-  const reset = () => { fc.q = null; fc.edit = ''; cards(); };
+  const reset = () => { endQuiz(); fc.q = null; fc.edit = ''; cards(); };
   $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });
   $$('[data-ft]').forEach(b => b.onclick = () => { fc.tab = b.dataset.ft; reset(); });
   $('#fcnew').onclick = () => {
@@ -118,7 +113,8 @@ export function cards() {
       fc.i++; fc.show = false; cards();
       if (fc.i >= fc.q.length) toast('오늘 복습을 모두 마쳤습니다.');
     });
-  } else if (fc.tab === 'manage') {
+  } else if (fc.tab === 'quiz') bindQuiz();
+  else if (fc.tab === 'manage') {
     $('#fcadd').onsubmit = e => {
       e.preventDefault(); const el = e.target.elements;
       if (!el.front.value.trim() || !el.back.value.trim()) return toast('앞면과 뒷면을 모두 적어 주세요');
