@@ -2,7 +2,7 @@ import { go } from '../core/router.js';
 import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt } from '../core/util.js';
-import { setLevel, stopNoise } from '../lib/noise.js';
+import { previewSound, stopNoise } from '../lib/noise.js';
 import { exam } from './session.js';
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
@@ -59,9 +59,11 @@ export function suddenEvent(sess, loud) {
   const b = $('#banner');
   if (b) { b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT); eventT = setTimeout(() => { b.hidden = true; b.classList.remove('event'); }, 5000); }
   if (!loud || !S.run?.noise) return;
-  const lv = S.run.noise; // 잠깐 크게 냈다가 4초 뒤 원래 세기로
-  ev.snd.forEach(n => setLevel(n, Math.min(1, (+lv[n] || 0) * 2 + .35)));
-  setTimeout(() => { if (S.run?.noise === lv && !S.run.muted && S.run.queue[S.run.i] === sess && document.body.dataset.view === 'exam') ev.snd.forEach(n => setLevel(n, +lv[n] || 0)); }, 4000);
+  // 무작위 소리가 나기를 기다리면 4초 안에 아무 소리도 나지 않을 수 있습니다.
+  for (const n of ev.snd) {
+    const v = S.run.noise[n];
+    if (v > 0) previewSound(n, Math.min(1, v * 2 + .25)).catch(() => {});
+  }
 }
 // 새로고침·앱 꺼짐에 대비해 보던 시험을 이 기기에 남겨 둬요. 키가 Run으로 끝나 계정 동기화에서는 빠져요.
 // 남은 교시가 없으면(다 봤거나 그만뒀으면) 지워요. 되살리기는 main.js의 resumeRun.

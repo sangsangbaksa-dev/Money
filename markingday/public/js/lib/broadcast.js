@@ -18,10 +18,8 @@
 //
 // 확인 범위
 // · status(시각·절차): 그 시각에 그 절차가 있다는 것이 출처로 확인되면 '확인됨', 아니면 '추정'.
-// · wording(방송 문구): 실제 방송 원고는 대외비[S3]라 공개본이 없어요. 그래서 문구는 모두 '추정'이고,
-//   유의사항 원문 문장을 거의 그대로 옮긴 줄은 줄 끝 주석에 "원문 문장"이라고 적었어요.
-// · 실제 수능 방송 녹음은 쓰지 않아요. 음성은 sounds/broadcast/의 합성 음성(출처는 그 폴더 CREDITS.md),
-//   파일이 없거나 못 받으면 브라우저 음성 읽기(ko-KR)로 대신해요.
+// · 문구는 연습용 화면 안내입니다. 2021학년도 실제 녹음과 일대일로 일치하지 않습니다.
+// · 기기에 가져온 교육청 녹음은 exam-recordings.js에서, 기본 합성 음성은 CLIPS에서 찾습니다.
 //
 // off: 본령(시험 시작) 기준 초. 음수는 본령 전, 'end'는 종료령, 'end-600'은 종료 10분 전.
 // bell: noise.js bell() 종류. null이면 타종 없이 방송만 (3교시 본령).
@@ -92,12 +90,28 @@ export const DEFAULT_SCRIPT = [
   START(), W10, W5, END(),
 ];
 
-export const scriptFor = key => SCRIPT[key] || DEFAULT_SCRIPT;
+// 2028 통합사회·통합과학은 서로 다른 답안지를 쓰고 사이에 회수·배부 15분을 둡니다.
+// 예비·준비 안내는 연습용이며 실제 시험일의 방송 대본은 아닙니다.
+function integrated(name, next) {
+  const message = (cue, text) => ({ ...cue, text, audioText: cue.text });
+  return [
+    message(PRE(-600), `${name} 예비령입니다. 배부된 답안지의 영역을 확인하고 성명과 수험번호를 기재하십시오.`),
+    message(READY(), `${name} 준비령입니다. 문제지의 과목과 인쇄 상태를 확인하고 본령까지 대기하십시오.`),
+    message(START(), `${name} 본령입니다. 시험을 시작하십시오.`),
+    W10, W5,
+    message(END(), `${name} 시험이 끝났습니다. 필기구를 내려놓으십시오.${next ? ' 통합사회 문·답지 회수와 통합과학 문·답지 배부 시간은 15분입니다.' : ''}`),
+  ];
+}
+const integratedScripts = { tam1: integrated('통합사회', true), tam2: integrated('통합과학', false) };
+export const scriptFor = (key, sys = 'y28') => (sys !== 'y27' && integratedScripts[key]) || SCRIPT[key] || DEFAULT_SCRIPT;
+export function prepSeconds(key, cfg) {
+  const script = scriptFor(key, cfg.sys);
+  const first = script.find(x => x.id === 'pre') || script.find(x => x.id === 'ready');
+  // 구 체제 탐구 두 번째 시험은 회수 시간이 2분뿐입니다.
+  return Math.min(-first.off, cfg.prep === 'pre' ? -first.off : Math.max(0, +cfg.prep || 0));
+}
 // 'end-600' 같은 값을 본령 기준 초로
 export const offsetOf = (ent, total) => typeof ent.off === 'number' ? ent.off : ent.off === 'end' ? total : total - +String(ent.off).slice(4);
-
-// 차임(bell) 길이: 차임이 끝난 뒤에 말하도록
-export const CHIME_MS = { ready: 1700, start: 2700, warn: 1700, end: 2700 };
 
 // ───────── 방송 음성 파일 ─────────
 // 문구 → 파일 이름. 여러 교시가 같이 쓰는 문구는 common-<id>, 나머지는 <교시>-<id> (naesin = 기본 대본).

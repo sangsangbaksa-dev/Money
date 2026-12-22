@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { closeDlg, icon } from './ui.js';
 import { $, $$ } from './util.js';
 import { stopNoise } from '../lib/noise.js';
-import { hush } from '../lib/broadcast.js';
+import { silence } from '../lib/exam-audio.js';
 
 // ───────── 라우터와 탭 ─────────
 // 화면 목록은 main.js가 registerViews로 채워요 (라우터가 화면 모듈을 직접 import하면 순환이 커져서)
@@ -27,9 +27,8 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
   const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
   // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
-  // hush 먼저: 방송 onend가 소리를 다시 켜도 바로 뒤 stopNoise가 꺼요
-  if (leftExam) { if (v !== 'score') hush(); stopNoise(); }
-  else if (document.body.dataset.view === 'score' && v !== 'score') hush();
+  if (leftExam) { if (v !== 'score') silence(); stopNoise(); }
+  else if (document.body.dataset.view === 'score' && v !== 'score') silence();
   else if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
   if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); S.paperView?.destroy(); S.paperView = null; }
   if (v !== 'noise' && S.fTick) { clearInterval(S.fTick); S.fTick = null; }
