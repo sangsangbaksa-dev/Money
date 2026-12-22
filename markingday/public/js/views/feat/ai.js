@@ -231,14 +231,14 @@ export function register(api) {
     const all = arr(recs()).filter(r => r && r.subject), R = all.filter(r => !subject || r.subject === subject), last = R.slice(-12), limits = {};
     try { Object.values(subjects() || {}).forEach(s => { if (s && s.name && s.min) limits[s.name] = +s.min; }); } catch {}
     const exams = last.map(r => ({ d: r.date, s: r.subject, sc: `${num(r.score)}/${num(r.max)}`, min: Math.round(num(r.used) / 60), lim: limits[r.subject] || null, w: arr(r.wrong).map(w => +(w && w.q)).filter(Boolean).slice(0, 30) }));
-    const bins = {}, paceSum = {}, paceN = {};
+    const bins = {}, paceSum = {}, paceN = {}, maxQ = Math.max(10, ...last.flatMap(r => [num(r.total), ...arr(r.wrong).map(w => num(w && w.q))])); // 45문항 시험이면 마지막 구간은 41~45번
     last.forEach(r => {
-      arr(r.wrong).forEach(w => { const q = +(w && w.q); if (!q) return; const b = Math.floor((q - 1) / 10) * 10; const k = `${b + 1}~${b + 10}번`; bins[k] = (bins[k] || 0) + 1; });
+      arr(r.wrong).forEach(w => { const q = +(w && w.q); if (!q) return; const b = Math.floor((q - 1) / 10) * 10; const k = `${b + 1}~${Math.min(b + 10, maxQ)}번`; bins[k] = (bins[k] || 0) + 1; });
       arr(r.pace).forEach(p => { if (!p || p.sec == null) return; const k = `${num(p.s)}~${num(p.e)}번`; paceSum[k] = (paceSum[k] || 0) + num(p.sec); paceN[k] = (paceN[k] || 0) + 1; });
     });
     const pace = Object.fromEntries(Object.keys(paceSum).map(k => [k, Math.round(paceSum[k] / paceN[k])]));
     const withLim = exams.filter(x => x.lim && x.min), useRate = withLim.length ? Math.round((withLim.reduce((a, x) => a + x.min / x.lim, 0) / withLim.length) * 100) : null;
-    const worstBin = Object.entries(bins).sort((a, b) => b[1] - a[1])[0], slowBin = Object.entries(pace).sort((a, b) => b[1] - a[1])[0];
+    const binTop = Object.entries(bins).sort((a, b) => b[1] - a[1]), worstBin = binTop[1]?.[1] === binTop[0]?.[1] && binTop.length > 1 ? ['여러 구간'] : binTop[0], slowBin = Object.entries(pace).sort((a, b) => b[1] - a[1])[0];
     const avgMin = exams.length ? Math.round(exams.reduce((a, x) => a + x.min, 0) / exams.length) : 0;
     return { n: last.length, exams, bins, pace, useRate, worstBin, slowBin, avgMin, subjects: [...new Set(all.map(r => r.subject))] };
   }
@@ -256,7 +256,7 @@ export function register(api) {
           <div class="tile"><span>분석할 시험</span><b>${st.n}<small>번</small></b></div>
           <div class="tile"><span>평균 걸린 시간</span><b>${st.avgMin}<small>분</small></b></div>
           <div class="tile"><span>제한 시간 대비</span><b>${st.useRate == null ? '-' : `${st.useRate}<small>%</small>`}</b></div>
-          <div class="tile"><span>많이 틀린 구간</span><b>${st.worstBin ? esc(st.worstBin[0]) : '-'}</b></div></div>
+          <div class="tile txt"><span>많이 틀린 구간</span><b>${st.worstBin ? esc(st.worstBin[0]) : '-'}</b></div></div>
           ${Object.keys(st.bins).length ? `<h4 class="ai2-h">구간별 틀린 문항 수 (최근 ${st.n}번)</h4>${Object.entries(st.bins).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, v]) => `<div class="goalrow"><span>${esc(k)}</span><div class="meter"><i style="width:${Math.round((v / maxBin) * 100)}%"></i></div><b>${v}</b></div>`).join('')}` : '<p class="muted">최근 시험에서 틀린 문항이 없습니다.</p>'}
           ${st.slowBin ? `<p class="muted">시간이 가장 오래 걸린 구간은 <b>${esc(st.slowBin[0])}</b>(평균 ${fmt(st.slowBin[1])})입니다. 마킹한 때를 기준으로 어림한 값입니다.</p>` : ''}
           <div class="ai2-form"><label>다음에 볼 과목 ${subjSelect('pnext', sel || store.get('ai2.paceNext', ''), '정하지 않음')}</label></div>
