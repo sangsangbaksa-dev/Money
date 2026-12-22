@@ -84,11 +84,12 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `exam/session.js` | 289 | makeSession, startRun, startNow, REAL, LISTEN, clockAt, hhmm, parseCP, reached, flagBtn, toggleFlag, stripHTML, bindStrip, exam, breakView, BREAK_TIPS | core/router, core/state, core/store, core/ui, core/util, domain/data, lib/broadcast, lib/exam-audio, lib/noise, lib/paper, services/device, services/sound, exam/guard, exam/omr, exam/paperfiles, exam/resume, exam/scan |
 | `exam/setup.js` | 149 | setup | core/state, core/store, core/ui, core/util, domain/data, domain/model, services/broadcast-panel, exam/resume, exam/session |
 | `lib/academy.js` | 81 | ready, myOrgs, createOrg, joinOrg, members, removeMember, makeInvite, invites, classes, addClass, setTeacher, delClass, roster, addStudents, editStudent, delStudent, exams, exam, saveExam, delExam, results, saveResult, delResult, grade | lib/account |
-| `lib/account.js` | 216 | isSyncKey, SYNC_KEYS, configured, required, onAuth, db, init, signedIn, isRecovering, endRecovery, wipeLocal, legacyCount, currentUser, accessToken, isPro, proUntil, kind, setKind, signUp, resendSignup, setPassword, signIn, resetPassword, signOut, refreshProfile, checkoutUrl, portalUrl, priceLabel, hasCheckout, mergeStamp, sync | config, lib/merge-record |
+| `lib/account.js` | 201 | isSyncKey, SYNC_KEYS, configured, required, onAuth, db, init, signedIn, isRecovering, endRecovery, wipeLocal, legacyCount, currentUser, accessToken, isPro, proUntil, kind, setKind, signUp, resendSignup, setPassword, signIn, resetPassword, signOut, refreshProfile, checkoutUrl, portalUrl, priceLabel, hasCheckout, sync | config, lib/merge-record, lib/sync-kv |
 | `lib/broadcast.js` | 222 | SCRIPT, DEFAULT_SCRIPT, scriptFor, prepSeconds, offsetOf, CLIPS, clipUrl, canSpeak, speak, hush | - |
 | `lib/clean-record.js` | 38 | isKey, cleanRecord | - |
 | `lib/exam-audio.js` | 159 | silence, announce | lib/noise, lib/noise-synth, lib/broadcast, lib/exam-recordings |
 | `lib/exam-recordings.js` | 101 | ARCHIVES, recordingFor, prepareRecordings, installed, hasRecording, recordingBytes, importRecordings | - |
+| `lib/merge-kv.js` | 60 | SPEC, hash, shape, merge3 | - |
 | `lib/merge-record.js` | 14 | mergeRecord | - |
 | `lib/noise-effects.js` | 55 | soundGroup, openBooklets | - |
 | `lib/noise-synth.js` | 58 | FILES, roomIR, synthHum, synthTick, tone | - |
@@ -97,6 +98,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/paper.js` | 231 | PAPER_MAX, pdfLib, savePaper, loadPaper, delPaper, prunePapers, readPaperFiles, pager, mountPaper, paperImages | - |
 | `lib/room.js` | 59 | ready, cleanNick, cleanCode, why, myRooms, createRoom, joinRoom, newCode, leave, kick, setNick, setBadges, pushDays, board | lib/account |
 | `lib/sharecard.js` | 100 | shareCard | - |
+| `lib/sync-kv.js` | 48 | decide, mergeStamp, syncKv | lib/merge-kv |
 | `main.js` | 150 | - | core/router, core/state, core/store, core/theme, core/ui, core/util, domain/model, services/ai, widgets/stats, widgets/stats-parts, domain/migrate, lib/account, exam/scan, exam/score, exam/resume, exam/session, exam/setup, views/account, views/academy, views/academy-demo, views/ai-hub, views/course, views/cards, views/goals, views/drill, views/feat/ai, views/feat/ai2, views/feat/exam, views/feat/exam2, views/feat/life, views/feat/life2, views/feat/study, views/feat/learn, views/feat/study2, views/feat/weekly, views/feat/study3, views/home, views/noise, views/notes, views/plus, views/print, views/records, views/report, views/study, views/challenge, views/room, views/tools, views/welcome |
 | `services/ai.js` | 103 | AI_LIMIT, plusState, isPlus, aiCap, trialDays, trialUsed, canTrial, capHits, paywall, aiReset, aiUsed, capMsg, uid, aiLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account |
 | `services/broadcast-panel.js` | 130 | mountBroadcast | core/router, core/ui, lib/broadcast, lib/exam-audio, lib/exam-recordings, lib/noise, domain/data, services/sound |

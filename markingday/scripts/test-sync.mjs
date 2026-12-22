@@ -86,6 +86,30 @@ try {
     assert.equal(await B.evaluate(() => JSON.parse(localStorage.getItem('md.cards')).cards.length), 1); assert.equal(db.user_data.find(x => x.key === 'cards')?.value.cards.length, 1);
     assert.ok(await A.sync()); assert.equal(await A.ids(), 'r1,r2,r3,r4,r9');
   });
+  const local = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem('md.' + k)), k);
+  const edit = (p, k, f) => p.evaluate(async ([k, f]) => { const { store } = await import('/js/core/store.js'); store.set(k, new Function('v', 'return ' + f)(store.get(k, null))); }, [k, f]);
+  const both = async () => { assert.ok(await A.sync()); assert.ok(await B.sync()); assert.ok(await A.sync()); };
+  const agree = async k => { const [a, b] = [await local(A, k), await local(B, k)]; assert.deepEqual(a, b, k + ': 두 기기가 다름'); assert.deepEqual(db.user_data.find(x => x.key === k).value, a, k + ': 서버가 다름'); return a; };
+  await t('두 기기에서 따로 적은 공부 시간·카드·오답노트·할 일이 모두 남음', async () => {
+    await edit(A, 'study', "[{ id: 's1', date: '2026-12-20', subject: '국어', sec: 600 }]");
+    await edit(A, 'cards', "({ decks: [], cards: ['1', '2', '3'].map(id => ({ id, deck: '', front: 'f' + id, back: 'b' + id, ivl: 0 })) })");
+    await edit(A, 'notes', "({ 'r2:7': { status: 'open', memo: '' }, 'r3:7': { status: 'open', memo: '' } })"); await edit(A, 'todos', "({ '2026-12-20': [{ t: 'x', done: false }] })");
+    await both();
+    await edit(A, 'study', "[...v, { id: 'phone', date: '2026-12-21', subject: '수학', sec: 1200 }]"); await edit(A, 'cards', "({ ...v, cards: v.cards.map(c => (c.id === '1' ? { ...c, ivl: 3 } : c)) })"); await edit(A, 'notes', "({ ...v, 'r2:7': { ...v['r2:7'], memo: '휴대폰' } })"); await edit(A, 'todos', "({ '2026-12-20': [{ t: 'x', done: true }] })");
+    await edit(B, 'study', "[...v, { id: 'laptop', date: '2026-12-21', subject: '영어', sec: 1800 }]"); await edit(B, 'cards', "({ ...v, cards: v.cards.filter(c => c.id !== '3').map(c => (c.id === '2' ? { ...c, ivl: 8 } : c)) })"); await edit(B, 'notes', "({ ...v, 'r3:7': { ...v['r3:7'], memo: '노트북' } })"); await edit(B, 'todos', "({ ...v, '2026-12-21': [{ t: 'y', done: false }] })");
+    await both();
+    assert.deepEqual((await agree('study')).map(x => x.id).sort(), ['laptop', 'phone', 's1']); assert.deepEqual((await agree('cards')).cards.map(x => [x.id, x.ivl]), [['1', 3], ['2', 8]]);
+    const n = await agree('notes'); assert.deepEqual([n['r2:7'].memo, n['r3:7'].memo], ['휴대폰', '노트북']); assert.deepEqual(await agree('todos'), { '2026-12-20': [{ t: 'x', done: true }], '2026-12-21': [{ t: 'y', done: false }] });
+  });
+  await t('시계가 1시간 느린 기기에서 바꾼 것도 올라감', async () => {
+    await B.evaluate(() => { const now = Date.now; Date.now = () => now() - 3600000; }); await edit(B, 'goals', "({ dday: { label: '기말', date: '2026-12-30' }, targets: { 국어: 91 } })"); await both();
+    assert.equal((await agree('goals')).dday.label, '기말'); await edit(B, 'goals', "({ ...v, targets: { 국어: 95 } })"); await both(); assert.equal((await agree('goals')).targets.국어, 95);
+  });
+  await t('바뀐 것이 없으면 서버에 아무것도 올리지 않음', async () => { const s = JSON.stringify(db); await both(); assert.equal(JSON.stringify(db), s); });
+  await t('맞춘 표시(kvBase)가 없는 예전 기기도 그대로 이어짐', async () => {
+    const s = JSON.stringify(db.user_data); await A.evaluate(() => localStorage.removeItem('md.kvBase')); assert.ok(await A.sync()); assert.equal(JSON.stringify(db.user_data), s);
+    await edit(A, 'study', "v.filter(x => x.id !== 's1')"); await both(); assert.deepEqual((await agree('study')).map(x => x.id).sort(), ['laptop', 'phone']);
+  });
   assert.deepEqual(errs, []);
   console.log('SYNC OK');
 } finally { await browser.close(); srv.close(); }

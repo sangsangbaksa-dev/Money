@@ -1,10 +1,11 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
 import { CONFIG } from '../config.js';
 import { mergeRecord } from './merge-record.js';
+import { syncKv } from './sync-kv.js';
 
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
-const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
+const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
   'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated']);
 export const isSyncKey = k => !!k && !DEVICE.has(k) && !/Draft$|Run$/.test(k) && /^[A-Za-z0-9_.-]{1,48}$/.test(k);
 // 예전 이름을 쓰는 코드(store.js)를 위해 남겨 둬요
@@ -57,7 +58,7 @@ export const endRecovery = () => { recovering = false; };
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
 }
 function claim() {
   if (!user) return;
@@ -156,13 +157,6 @@ async function fetchAll(page, size = 1000) {
     if (!part || !part.length) return { data, error: null }; // 서버 행 제한이 1000보다 작아도 빈 페이지가 나올 때까지 받아요
   }
 }
-const readStamp = () => { try { return JSON.parse(localStorage.getItem('md.kvStamp')) || {}; } catch { return {}; } };
-// 지금 저장된 stamp 위에 이번 sync에서 쓴 키만 얹어요. 동기화 도중 로컬에서 더 최근에 바뀐 키는 그대로 둬요
-export function mergeStamp(cur, wrote) {
-  const out = { ...cur };
-  for (const k in wrote) if (!((out[k] || 0) > wrote[k])) out[k] = wrote[k];
-  return out;
-}
 export async function sync(store) {
   if (!user) return { skipped: true };
   const before = JSON.stringify(store.get('records', []));
@@ -200,16 +194,7 @@ export async function sync(store) {
 
   const { data: kv, error: e2 } = await fetchAll((a, b) => sb.from('user_data').select('key, value, updated_at').order('key').range(a, b));
   if (e2) throw e2;
-  const stamp = { ...store.get('kvStamp', {}) }, wrote = {};
-  const push = [], pulled = [], now = Date.now();
   const keys = new Set([...(kv || []).map(r => r.key), ...lsKeys()].filter(isSyncKey));
-  for (const k of keys) {
-    const r = kv?.find(x => x.key === k), has = localStorage.getItem('md.' + k) !== null;
-    const lt = stamp[k] || 0, rt = r ? Date.parse(r.updated_at) : 0;
-    if (r && (rt > lt || !has)) { localStorage.setItem('md.' + k, JSON.stringify(r.value)); stamp[k] = rt; wrote[k] = rt; pulled.push(k); }
-    else if (has && (lt > rt || !r)) { const t = lt || now; stamp[k] = t; wrote[k] = t; push.push({ user_id: user.id, key: k, value: store.get(k, null), updated_at: new Date(t).toISOString() }); }
-  }
-  for (let i = 0; i < push.length; i += 50) { const { error: e3 } = await sb.from('user_data').upsert(push.slice(i, i + 50)); if (e3) throw e3; }
-  localStorage.setItem('md.kvStamp', JSON.stringify(mergeStamp(readStamp(), wrote)));
-  return { count: fresh.length, changed: pulled.length > 0 || JSON.stringify(fresh) !== before };
+  const pulled = await syncKv({ rows: kv || [], keys, uid: user.id, upsert: async l => { const { error: e3 } = await sb.from('user_data').upsert(l); if (e3) throw e3; } });
+  return { count: fresh.length, changed: pulled || JSON.stringify(fresh) !== before };
 }

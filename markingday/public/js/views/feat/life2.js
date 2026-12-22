@@ -192,7 +192,7 @@ export function register(api) {
 
   // ───────── 6. 데이터 관리 ─────────
   // 이 기기·이 계정에만 뜻이 있는 값은 백업에 넣지도, 되돌리지도 않아요(owner를 되돌리면 다른 계정 데이터로 보고 전부 지워요)
-  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.kvBase', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
   const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
   const mdKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && !SKIP.has(n)) k.push(n); } } catch {} return k.sort(); };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
