@@ -39,6 +39,10 @@ const PRE = (off, t = '예비령입니다. 답안지를 배부합니다. 해당 
 const READY = (t = '준비령입니다. 문제지를 배부합니다. 안내에 따라 문제지의 문형과 면수, 인쇄 상태를 꼼꼼히 확인하십시오. 이상이 있으면 손을 들어 감독관에게 알리십시오. 본령이 울릴 때까지 문제지를 넘기지 마십시오.') => e('ready', -300, 'ready', t, OK, S1); // 확인됨 [S1][S4]
 const START = (t = '본령입니다. 시험을 시작하십시오. 지금부터 문제지를 넘겨 풀어도 됩니다.') => e('start', 0, 'start', t, OK, S2); // 확인됨 [S1][S2]
 
+// 2021학년도 경남교육청 녹음의 입실 순서를 참고한 연습입니다. 시각은 2028학년도 본령에 맞춥니다.
+const PROCTOR = period => e('in', -900, null, `감독관 입실 시간입니다. 감독관께서는 ${period}교시 시험에 필요한 물품을 지참하고 입실해 주십시오.`,
+  GUESS, 'https://jinhak.gne.go.kr/board.do?act=read&bbsid=notice&bbsidx=414&page=1');
+
 export const SCRIPT = {
   // 1교시 국어: 08:10 입실 완료·감독관 입실, 08:25 예비령, 08:35 준비령, 08:40 본령, 10:00 종료령 [S1]
   kor: [
@@ -50,10 +54,10 @@ export const SCRIPT = {
     END(),         // 확인됨 [S1] 10:00
   ],
   // 2교시 수학: 10:20 예비령, 10:25 준비령, 10:30 본령, 12:10 종료령 [S1]
-  math: [PRE(-600), READY(), START(), W10, W5, END()], // 확인됨 [S1] (W5만 추정)
+  math: [PROCTOR(2), PRE(-600), READY(), START(), W10, W5, END()],
   // 3교시 영어: 13:00 예비령, 13:05 준비령, 13:07~13:10 듣기 안내방송, 13:10 타종 없이 듣기평가 방송으로 시작, 14:20 종료령 [S1]
   eng: [
-    PRE(-600),     // 확인됨 [S1] 13:00
+    PROCTOR(3), PRE(-600),     // 확인됨 [S1] 13:00
     READY(),       // 확인됨 [S1][S4] 13:05
     e('lis', -180, null, '지금부터 영어 영역 듣기 평가 안내방송을 시작합니다. 방송 소리가 잘 들리지 않는 수험생은 손을 들어 감독관에게 알리십시오.'), // 확인됨 [S1] 13:07
     e('start', 0, null, '지금부터 영어 영역 듣기 평가를 시작합니다. 1번부터 17번까지는 듣고 답하는 문제입니다. 방송을 잘 듣고 답을 고르십시오.'), // 확인됨 [S1] 13:10 타종 없음
@@ -61,7 +65,7 @@ export const SCRIPT = {
   ],
   // 4교시 한국사: 14:40 입실 완료, 14:45 준비령, 14:50 본령, 15:20 종료령 → 한국사 문·답지 회수 [S1]
   hist: [
-    PRE(-600, '예비령입니다. 4교시 수험생은 모두 시험실 입실을 완료하십시오. 답안지를 배부합니다. 성명과 수험번호를 기재하십시오.'), // 확인됨 [S1] 14:40
+    PROCTOR(4), PRE(-600, '예비령입니다. 4교시 수험생은 모두 시험실 입실을 완료하십시오. 답안지를 배부합니다. 성명과 수험번호를 기재하십시오.'), // 확인됨 [S1] 14:40
     READY('준비령입니다. 한국사 영역 문제지를 배부합니다. 문형과 면수, 인쇄 상태를 확인하십시오.'), // 확인됨 [S1][S4] 14:45
     START(), W10, W5,
     END('한국사 영역 시험이 끝났습니다. 필기구를 내려놓으십시오. 한국사 영역 문제지와 답안지를 회수합니다.'), // 확인됨 [S1] 15:20 문·답지 회수
@@ -82,7 +86,7 @@ export const SCRIPT = {
     W10, W5, END(),
   ],
   // 5교시 제2외국어/한문: 16:55 예비령, 17:00 준비령, 17:05 본령, 17:45 종료령 [S1]
-  lang2: [PRE(-600), READY(), START(), W10, W5, END()], // 확인됨 [S1] (W5만 추정)
+  lang2: [PROCTOR(5), PRE(-600), READY(), START(), W10, W5, END()],
 };
 // 내신·그 밖의 과목: 실제 방송이 없어서 기본 흐름만
 export const DEFAULT_SCRIPT = [
@@ -93,7 +97,7 @@ export const DEFAULT_SCRIPT = [
 // 2028 통합사회·통합과학은 서로 다른 답안지를 쓰고 사이에 회수·배부 15분을 둡니다.
 // 예비·준비 안내는 연습용이며 실제 시험일의 방송 대본은 아닙니다.
 function integrated(name, next) {
-  const message = (cue, text) => ({ ...cue, text, audioText: cue.text });
+  const message = (cue, text) => ({ ...cue, text, integrated: true, audioText: cue.text });
   return [
     message(PRE(-600), `${name} 예비령입니다. 배부된 답안지의 영역을 확인하고 성명과 수험번호를 기재하십시오.`),
     message(READY(), `${name} 준비령입니다. 문제지의 과목과 인쇄 상태를 확인하고 본령까지 대기하십시오.`),
@@ -107,6 +111,7 @@ export const scriptFor = (key, sys = 'y28') => (sys !== 'y27' && integratedScrip
 export function prepSeconds(key, cfg) {
   const script = scriptFor(key, cfg.sys);
   const first = script.find(x => x.id === 'pre') || script.find(x => x.id === 'ready');
+  if (cfg.prep === 'in') return -(script.find(x => x.id === 'in') || first).off;
   // 구 체제 탐구 두 번째 시험은 회수 시간이 2분뿐입니다.
   return Math.min(-first.off, cfg.prep === 'pre' ? -first.off : Math.max(0, +cfg.prep || 0));
 }
@@ -119,7 +124,10 @@ export const offsetOf = (ent, total) => typeof ent.off === 'number' ? ent.off : 
 export const CLIPS = (() => {
   const all = [...Object.entries(SCRIPT), ['naesin', DEFAULT_SCRIPT]], n = new Map(), m = new Map();
   for (const [, l] of all) for (const x of l) n.set(x.text, (n.get(x.text) || 0) + 1);
-  for (const [k, l] of all) for (const x of l) if (!m.has(x.text)) m.set(x.text, `${n.get(x.text) > 1 ? 'common' : k}-${x.id}`);
+  for (const [k, l] of all) for (const x of l) {
+    if (x.id === 'in' && k !== 'kor') continue; // 새 입실 안내는 연습 방송에만 있습니다.
+    if (!m.has(x.text)) m.set(x.text, `${n.get(x.text) > 1 ? 'common' : k}-${x.id}`);
+  }
   return m;
 })();
 let DIR = 'sounds/broadcast/';
@@ -157,54 +165,79 @@ if (typeof document !== 'undefined' && hasAudio()) {
 // 브라우저 음성 읽기 (파일이 없을 때 대신)
 // onend는 한 번만, 그리고 hush() 때 바로 불러요(녹음 파일 쪽과 같게). Safari는 cancel() 뒤 onend를 안 줄 때가 있어서,
 // 그대로 두면 아래 안전 타이머가 수십 초 뒤에 옛 방송의 onend를 불러 다음 방송 중에 시험장 소리가 다시 커져요.
-function speakTTS(text, { delay = 0, onstart, onend } = {}, my = seq) {
-  const s = synth(); if (!s || !text) { try { onend?.(); } catch {} return false; }
-  let ended = false;
-  const fin = () => { if (ended) return; ended = true; if (last === fin) last = null; try { onend?.(); } catch {} };
+function speakTTS(text, { delay = 0, volume = 1, onstart, onend } = {}, my = seq) {
+  const s = synth(); if (!s || !text) { try { onend?.(false); } catch {} return false; }
+  let ended = false, started = false, guard, wait;
+  const fin = (ok = true) => {
+    if (ended) return;
+    ended = true; clearTimeout(guard); clearTimeout(wait);
+    if (last === fin) last = null;
+    try { onend?.(ok); } catch {}
+  };
+  const expired = () => {
+    if (my !== seq || ended) return;
+    fin(false);
+    try { s.cancel(); } catch {}
+  };
   if (my === seq) last = fin;
   const go = () => {
     if (my !== seq || ended) return;
     try {
       const u = new window.SpeechSynthesisUtterance(String(text));
-      u.lang = 'ko-KR'; u.rate = .9; u.pitch = 1; u.volume = 1;
+      u.lang = 'ko-KR'; u.rate = .9; u.pitch = 1; u.volume = volume;
       const v = s.getVoices?.().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
-      u.onstart = () => { if (my === seq && !ended) { try { onstart?.(); } catch {} } };
-      u.onend = fin; u.onerror = fin;
+      u.onstart = () => {
+        if (my !== seq || ended || started) return;
+        started = true; clearTimeout(wait);
+        try { onstart?.(); } catch {}
+      };
+      u.onend = () => fin(); u.onerror = () => fin(my !== seq);
+      // 일부 기기는 음성 엔진이 없을 때 시작과 오류 이벤트가 모두 오지 않습니다.
+      wait = setTimeout(() => { if (!started && !s.speaking) expired(); }, 3000);
+      guard = setTimeout(expired, 4000 + String(text).length * 250);
       s.cancel(); s.speak(u);
-      setTimeout(fin, 4000 + String(text).length * 250); // onend가 안 오는 브라우저 대비
-    } catch { fin(); }
+    } catch { fin(false); }
   };
-  try { delay > 0 ? setTimeout(go, delay) : go(); } catch { fin(); return false; }
+  try { delay > 0 ? setTimeout(go, delay) : go(); } catch { fin(false); return false; }
   return true;
 }
 
-// 안내방송 한 줄 읽기. 녹음 파일이 있으면 그것을, 없거나 못 받으면(오프라인·차단·재생 거부) 브라우저 음성으로.
-// onstart/onend는 실제로 소리가 나기 시작할 때와 끝날 때 한 번씩 불러요 (그동안 시험장 소리를 줄여요).
-export function speak(text, { delay = 0, onstart, onend } = {}) {
-  if (!text) return false;
+export function setSpeechVolume(level) {
+  if (player) { try { player.volume = level; } catch {} }
+}
+
+// 파일을 읽지 못하면 기기 음성으로 안내합니다. 재생 실패에만 onend(false)를 호출합니다.
+// 사용자가 정지했을 때는 뒤늦게 알림음이 울리지 않도록 정상 종료로 처리합니다.
+export function speak(text, { delay = 0, volume = 1, preferred, onstart, onend } = {}) {
+  if (!text) { onend?.(false); return false; }
   hush();
-  const my = seq, url = clipUrl(text), p = url && getPlayer();
-  if (!p || (bad.get(url) || 0) > Date.now()) return speakTTS(text, { delay, onstart, onend }, my);
+  const my = seq, url = preferred || clipUrl(text), p = url && getPlayer();
+  if (!p || (bad.get(url) || 0) > Date.now()) return speakTTS(text, { delay, volume, onstart, onend }, my);
   const t0 = Date.now();
   let started = false, ended = false, guard = 0, wait = 0;
   const off = () => { clearTimeout(guard); clearTimeout(wait); p.onplaying = p.onended = p.onerror = p.onloadedmetadata = null; };
-  const fin = () => { if (ended) return; ended = true; off(); if (last === fin) last = null; try { onend?.(); } catch {} };
+  const fin = (ok = true) => {
+    if (ended) return;
+    ended = true; off(); try { p.pause(); } catch {}
+    if (last === fin) last = null;
+    try { onend?.(ok); } catch {}
+  };
   const fallback = broken => {
     if (my !== seq || started || ended) return;
     off(); ended = true; if (last === fin) last = null;
     if (broken) bad.set(url, Date.now() + 5 * 60000); // 5분 동안은 바로 음성으로
     try { p.pause(); } catch {}
-    speakTTS(text, { delay: Math.max(0, delay - (Date.now() - t0)), onstart, onend }, my);
+    speakTTS(text, { volume, delay: Math.max(0, delay - (Date.now() - t0)), onstart, onend }, my);
   };
   last = fin;
   try {
     p.onplaying = () => { if (my !== seq || started) return; started = true; clearTimeout(wait); try { onstart?.(); } catch {} };
     p.onended = () => { if (my === seq) fin(); };
-    p.onerror = () => fallback(true);
-    p.onloadedmetadata = () => { if (Number.isFinite(p.duration)) { clearTimeout(guard); guard = setTimeout(fin, delay + p.duration * 1000 + 3000); } };
-    p.muted = false; p.src = url; p.load?.(); // 차임이 울리는 동안 미리 받아 둬요
-  } catch { return speakTTS(text, { delay, onstart, onend }, my); }
-  guard = setTimeout(fin, delay + 60000);
+    p.onerror = () => started ? fin(false) : fallback(true);
+    p.onloadedmetadata = () => { if (Number.isFinite(p.duration)) { clearTimeout(guard); guard = setTimeout(() => fin(false), delay + p.duration * 1000 + 3000); } };
+    p.muted = false; p.volume = volume; p.src = url; p.load?.(); // 차임이 울리는 동안 미리 받아 둬요
+  } catch { fallback(true); return true; }
+  guard = setTimeout(() => fin(false), delay + 60000);
   const go = () => {
     if (my !== seq || ended) return;
     wait = setTimeout(() => fallback(false), 3000); // 3초 안에 소리가 안 나면 음성으로

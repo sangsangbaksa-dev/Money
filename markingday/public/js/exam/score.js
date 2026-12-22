@@ -8,6 +8,7 @@ import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState }
 import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { startRun } from './session.js';
+import { canStart, isCurrent, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
@@ -24,7 +25,15 @@ export function score() {
   if (!S.run || !S.run.done.length) return go('records');
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
-  const spec = sess.spec, short = spec.short || [], keyId = sess.cid ? `key.custom.${sess.cid}` : `key.${sess.key}.${sess.choice || (sess.key === 'naesin' ? sess.title : '')}`, saved = sess.ce ? { key: sess.ce.key, pts: sess.ce.pts } : store.get(keyId, null), paper = S.run.cfg.omr === 'paper';
+  const spec = sess.spec, short = spec.short || [], paper = S.run.cfg.omr === 'paper';
+  const suffix = sess.key === 'lang2' ? S.run.cfg.sys || S.SYSK : sess.choice || (sess.key === 'naesin' ? sess.title : '');
+  const keyId = sess.cid ? `key.custom.${sess.cid}` : `key.${sess.key}.${suffix}`;
+  let saved = sess.ce ? { key: sess.ce.key, pts: sess.ce.pts } : store.get(keyId, null);
+  // 예전 5교시 정답은 2027까지 30문항, 2028부터 20문항입니다. 같은 체제에서만 불러옵니다.
+  if (sess.key === 'lang2' && !saved) {
+    const old = store.get('key.lang2.', null);
+    if (Math.max(Object.keys(old?.pts || {}).length, Object.keys(old?.key || {}).length) === spec.q) saved = old;
+  }
   app.innerHTML = head(`채점 · ${esc(sess.title)}`, 'home') + `
   <div class="card form">
     <p class="muted">정답을 한 줄로 붙여 넣거나(예: 13524… · 단답형이 있으면 쉼표로 구분) 아래 표에서 선택하세요.${paper ? ' 내 답도 같은 방식으로 입력합니다.' : ''}</p>
@@ -37,19 +46,32 @@ export function score() {
     <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label></div>
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
-  const kt = $('#kt'), key = {}, pts = {}, mine = {};
-  for (let q = 1; q <= spec.q; q++) { key[q] = saved?.key?.[q] ?? ''; pts[q] = saved?.pts?.[q] ?? spec.defaultPts(q); mine[q] = paper ? '' : myAnswer(sess, q) ?? ''; }
+  const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
+  for (let q = 1; q <= spec.q; q++) {
+    key[q] = draft?.key?.[q] ?? saved?.key?.[q] ?? '';
+    pts[q] = draft?.pts?.[q] ?? saved?.pts?.[q] ?? spec.defaultPts(q);
+    mine[q] = paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '';
+  }
+  // 점수로 확정하기 전까지는 현재 기기의 시험 임시 저장본에만 둡니다.
+  const fields = ['ttl', 'grade', 'paste', ...(paper ? ['mine'] : [])];
+  for (const id of fields) if (draft?.fields?.[id] != null) $('#' + id).value = draft.fields[id];
+  const remember = () => {
+    if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return;
+    sess.gradeDraft = { key, pts, mine, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
+    saveRun(true);
+  };
+  $('.card.form').addEventListener('input', remember);
   const sum = () => { const t = Object.values(pts).reduce((a, b) => a + (+b || 0), 0); $('#sum').textContent = `배점 합계 ${Math.round(t * 10) / 10}점 · 만점 ${spec.max}점`; $('#sum').classList.toggle('bad', Math.abs(t - spec.max) > .5); };
   const draw = () => {
     kt.innerHTML = `<div class="kh"><span>번호</span><span>정답</span><span>배점</span><span>내 답</span></div>` +
       [...Array(spec.q)].map((_, k) => { const q = k + 1, isS = short.includes(q);
         return `<div class="kr"><span class="n">${q}</span>${isS ? `<input data-k="${q}" value="${esc(key[q])}" inputmode="numeric" class="ki" aria-label="${q}번 정답">` :
           `<span class="kb">${(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).map(v => `<button type="button" class="b s ${+key[q] === v ? 'on' : ''}" data-k="${q}" data-v="${v}" tabindex="${+key[q] === v || (v === 1 && !(spec.nch?.[q] === 4 ? [1,2,3,4] : [1,2,3,4,5]).includes(+key[q])) ? 0 : -1}">${v}</button>`).join('')}</span>`}
-          <input data-p="${q}" value="${pts[q]}" inputmode="decimal" class="kp" aria-label="${q}번 배점">
+          <input data-p="${q}" value="${esc(pts[q])}" inputmode="decimal" class="kp" aria-label="${q}번 배점">
           ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki" aria-label="${q}번 내 답">` : `<span class="mine">${circ(mine[q]) || '·'}</span>`}</div>`; }).join('');
     sum();
   };
-  kt.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; key[b.dataset.k] = b.dataset.v; draw(); if (e.detail === 0) $(`#kt [data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus(); }; // 키보드로 눌렀으면 포커스를 이어 가요
+  kt.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; key[b.dataset.k] = b.dataset.v; draw(); remember(); if (e.detail === 0) $(`#kt [data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus(); }; // 키보드로 눌렀으면 포커스를 이어 가요
   // 정답 칸은 문항마다 Tab 한 번, 칸 사이는 ←→로 옮겨요
   kt.addEventListener('keydown', e => {
     const bs = e.target.matches?.('.kb .b') ? $$('.b', e.target.parentNode) : null; if (!bs) return;
@@ -62,14 +84,27 @@ export function score() {
   kt.oninput = e => { const t = e.target; if (t.dataset.k) key[t.dataset.k] = t.value.trim(); if (t.dataset.p) { pts[t.dataset.p] = t.value; sum(); } if (t.dataset.m) mine[t.dataset.m] = t.value.trim(); };
   // 단답형이 없으면 한 글자에 한 문항 ("13524 12345"처럼 띄어 써도 됩니다)
   const parse = s => { s = normAns(s); return short.length && /[,\s]/.test(s) ? s.split(/[,\s]+/) : [...s.replace(/[,\s]/g, '')]; };
-  $('#paste').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (key[k + 1] = v)); draw(); };
-  if (paper) $('#mine').onchange = e => { parse(e.target.value).forEach((v, k) => k < spec.q && (mine[k + 1] = v)); draw(); };
+  // 붙여넣고 바로 새로고침해도 상자와 채점표가 같은 값을 갖도록 입력 즉시 반영합니다.
+  const bulk = (input, target) => {
+    let original, previous = 0, applied = input.value;
+    input.onfocus = () => { original = { ...target }; previous = 0; };
+    input.oninput = () => {
+      const values = parse(input.value).slice(0, spec.q);
+      for (let q = values.length + 1; q <= previous; q++) target[q] = original?.[q] ?? '';
+      values.forEach((v, i) => target[i + 1] = v);
+      previous = values.length; applied = input.value; draw();
+    };
+    input.onchange = () => { if (applied !== input.value) { input.oninput(); remember(); } };
+  };
+  bulk($('#paste'), key);
+  if (paper) bulk($('#mine'), mine);
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();
   let grading = false;
   $('#grade-btn').onclick = async () => {
     if (grading || sess.saved) return; grading = true;
-    const go = !(Object.values(key).filter(Boolean).length < spec.q) || (await ask('정답이 비어 있는 문항이 있습니다. 빈 문항을 오답으로 처리하시겠습니까?', '그대로 채점')); grading = false; if (!go) return;
+    const go = !(Object.values(key).filter(Boolean).length < spec.q) || (await ask('정답이 비어 있는 문항이 있습니다. 빈 문항을 오답으로 처리하시겠습니까?', '그대로 채점')); grading = false;
+    if (!go || !kt.isConnected || !S.run?.done.includes(sess) || !isCurrent()) return;
     store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
@@ -96,8 +131,12 @@ export function score() {
       for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
         if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? +pts[q] || 0 : 0 }); }
     }
-    const R = recs(); R.push(rec); store.set('records', R);
-    sess.saved = true; resultView(rec);
+    if (!store.set('records', [...recs(), rec], { durable: true })) {
+      remember();
+      toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
+      return;
+    }
+    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec);
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();
@@ -202,7 +241,14 @@ export function resultView(rec) {
   </div>`;
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
-  $('#again')?.addEventListener('click', () => { S.run = null; startRun(again.mode, again.cfg); });
+  $('#again')?.addEventListener('click', async e => {
+    if (!isCurrent()) {
+      go('setup');
+      toast('다른 탭에서 시작한 시험이 있습니다. 이어서 보거나 새로 시작하세요.');
+      return;
+    }
+    if (await canStart(e.currentTarget)) startRun(again.mode, again.cfg);
+  });
   $('#next').onclick = () => (more ? score() : (S.run = null, go('records')));
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
     let r = 'fail';

@@ -22,8 +22,11 @@ export function digitCol(q, sess, label) {
 }
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };
+// 브라우저 단축키와 길게 누른 숫자는 답안·수험번호에 반영하지 않습니다.
+const skipMarkKey = e => e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.repeat && /^[0-9]$/.test(e.key));
 document.addEventListener('keydown', e => {
-  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg') || e.target.closest?.('.dcol')) return; // 확인 창이 떠 있으면 뒤의 답안지를 건드리지 않아요
+  if (skipMarkKey(e)) return;
+  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg') || e.target.closest?.('.dcol,.formbox,.ngrid')) return;
   const short = S.curSess.spec.short || [];
   const step = d => { do { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); } while (short.includes(S.cur) && S.cur > 1 && S.cur < S.curSess.spec.q); };
   const onStrip = S.curSess.tr && !S.curSess.tx;
@@ -147,6 +150,7 @@ export function renderOMR(el, sess, mode) {
   // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
   $$('.r,.dcol', el).forEach(r => $$('button.b', r).forEach((b, i) => b.tabIndex = i ? -1 : 0));
   el.onkeydown = e => { // onkeydown이라 renderOMR를 다시 불러도 한 번만 붙어요
+    if (skipMarkKey(e)) return;
     const row = e.target.closest?.('.r,.dcol'); if (!row || !e.target.matches('button.b')) return;
     const bs = $$('button.b', row), at = bs.indexOf(e.target), col = row.classList.contains('dcol');
     // 세로 숫자 칸(수험번호 등)은 ↑↓로 칸 안을 움직이고, 0~9는 그 칸의 숫자를 눌러요
@@ -160,14 +164,15 @@ export function renderOMR(el, sess, mode) {
   el.onclick = e => {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
-    if (document.body.classList.contains('locked') && el.id === 'omr') { startNow(); toast('본령 전이므로 바로 시작했습니다.'); }
-    const q = b.dataset.q, v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
+    const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
     const i = m.indexOf(v);
     if (i >= 0) { m.splice(i, 1); sess.edits++; }
     else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
     $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
-    if (el.id === 'omr' && !sess.tr && /^\d/.test(q) && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
+    if (live && !sess.tr && answer && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
+    // 예비령 뒤에는 수험번호와 문형을 먼저 작성합니다. 첫 답까지 저장되도록 마킹 후 시작합니다.
+    if (live && answer && document.body.classList.contains('locked')) { startNow(); toast('본령 전이므로 바로 시작했습니다.'); }
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';

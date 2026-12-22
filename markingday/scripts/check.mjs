@@ -3,6 +3,7 @@
 //          node markingday/scripts/check.mjs --fix  sw.js의 FILES 목록을 실제 파일에 맞춰 다시 씀
 import fs from 'fs';
 import path from 'path';
+import { Script } from 'node:vm';
 import { fileURLToPath } from 'url';
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const JS = path.join(PUB, 'js');
@@ -38,6 +39,8 @@ for (const f of files) {
 // 2) sw.js FILES: 앱 js/css가 모두 들어 있어야 오프라인에서 안 깨져요
 const swPath = path.join(PUB, 'sw.js');
 let sw = fs.readFileSync(swPath, 'utf8');
+// 목록이 맞아도 워커 자체에 구문 오류가 있으면 새 버전이 설치되지 않습니다.
+try { new Script(sw, { filename: 'sw.js' }); } catch (e) { errs.push('sw.js 구문 오류 ' + e.message); }
 const m = sw.match(/const FILES = \[([^\]]*)\];/);
 const listed = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
 const want = files.map(f => 'js/' + f);
