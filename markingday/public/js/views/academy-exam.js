@@ -15,9 +15,10 @@ import { keyCheck, keyGroups, keyWarnings } from '../domain/academy-key.js';
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
 const { why } = A;
-// 채점 칸에 입력했지만 아직 저장하지 않은 학생 수. 저장한 값은 defaultValue에 적어 둬요
-const unsaved = () => $$('.acgr input').filter(i => i.value.trim() !== i.defaultValue.trim()).length;
-const leave = f => async () => { const n = unsaved(); if (!n || await ask(`${n}명의 답을 아직 저장하지 않았습니다. 저장하지 않고 이동하면 입력한 답이 사라집니다.`, '저장하지 않고 이동')) f(); };
+// 아직 저장하지 않은 것: 채점 칸에 적은 답, 사진으로 읽은 답안지, 시험 만들기 내용. 저장한 값은 defaultValue에 적어 둬요
+const edited = sel => $$(sel).filter(i => i.value.trim() !== i.defaultValue.trim()).length;
+const unsaved = () => { const n = edited('.acgr input') + $$('.acscan[data-k]').length; return n ? `답안 ${n}개를` : edited('#acx input:not([type=file]), #acx textarea') ? '입력한 시험 내용을' : ''; };
+const leave = f => async () => { const what = unsaved(); if (!what || await ask(`${what} 아직 저장하지 않았습니다. 저장하지 않고 이동하면 사라집니다.`, '저장하지 않고 이동')) f(); };
 addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); }); // 새로고침·창 닫기 전에도 한 번 물어봐요
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
 const meta = x => [x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ');
@@ -49,7 +50,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   };
   f.oninput = show; show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
-  $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
+  $('#acback').onclick = leave(() => (x0 ? examPage({ org, cls, exam: x0, back }) : back()));
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
   let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게
   f.onsubmit = async e => {

@@ -36,13 +36,17 @@ try {
   await p.fill('#acpaste', '강하늘\t중2\t010-0000-0001\n나래솔\t중2\n도하람\t중2'); await p.click('#acadd'); await has('학생 3명'); ok('학원·반·명단 만들기', true);
   await p.click('[data-tab=exams]'); await p.click('#acnewx');
   for (const [k, v] of [['t', '단원평가'], ['n', '10'], ['a', '13524 21354'], ['tg', '이차함수: 1-4\n확률: 10']]) await p.fill(`#acx [name=${k}]`, v);
+  await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('시험 만들기를 적다가 나가도 물어봄', /입력한 시험 내용을/.test(await p.textContent('.dlg'))); await p.click('.dlg [data-a="0"]');
   await p.locator('#acx button').last().click(); await p.waitForSelector('.acgr input'); const ins = p.locator('.acgr input');
   for (const [i, v] of ['1352421354', '1352421355', '13524'].entries()) await ins.nth(i).fill(v);
   await down(true); await p.click('#acsaveall'); await p.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /인터넷 연결/.test(t.textContent))); ok('끊겼을 때 쉬운 말로 알림', true);
-  await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('저장 안 한 답이 있으면 나가기 전에 물어봄', /3명의 답/.test(await p.textContent('.dlg')));
+  await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('저장 안 한 답이 있으면 나가기 전에 물어봄', /답안 3개를/.test(await p.textContent('.dlg')));
   await p.click('.dlg [data-a="0"]'); ok('취소하면 입력한 답이 그대로', (await ins.nth(1).inputValue()) === '1352421355');
   await down(false); await p.click('#acsaveall'); await has('응시 3명'); assert.deepEqual((await saved()).sort((a, b) => a - b), [50, 90, 100]); ok('다시 저장하면 점수가 맞음', true);
   await p.click('#acback'); await p.click('[data-tab=book]'); await has('누적 성적표 시험 1개'); ok('저장한 뒤에는 묻지 않고 나가고, 누적 성적표에 반영', /반 평균 80/.test(await text()), await text());
+  // 사진 채점: 읽은 답안지 줄이 화면에 있는 상태만 흉내 내요(사진 인식은 test-academy가 봐요)
+  await p.click('[data-tab=exams]'); await p.locator('.acrow, [data-x]').first().click(); await p.click('[data-xt=scan]'); await p.waitForSelector('#acscanf', { state: 'attached' });
+  await p.evaluate(() => { document.querySelector('#acscanl').innerHTML = '<div class="acscan" data-k="0"></div>'; }); await p.click('#acback'); await p.waitForSelector('.dlg [data-a="1"]'); ok('사진으로 읽은 답안지를 저장하지 않고 나가도 물어봄', /답안 1개를/.test(await p.textContent('.dlg'))); await p.click('.dlg [data-a="1"]'); await has('학생 명단');
   await down(true); await p.click('[data-tab=exams]'); await p.click('[data-tab=book]'); await has('불러오지 못했습니다'); ok('불러오기 실패에 영어 오류가 섞이지 않음', !/fetch/i.test(await text()), await text());
   assert.deepEqual(errs, []); console.log(`ACFLOW OK (${pass})`);
 } finally { await browser.close(); srv.close(); }
