@@ -6,7 +6,8 @@ import { syncKv } from './sync-kv.js';
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
 const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
-  'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated']);
+  'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated',
+  'ai2.mental']); // 상담 글은 화면에 약속한 대로 이 기기에만 둬요. 로그아웃하면 지워요(wipeLocal)
 export const isSyncKey = k => !!k && !DEVICE.has(k) && !/Draft$|Run$/.test(k) && /^[A-Za-z0-9_.-]{1,48}$/.test(k);
 // 예전 이름을 쓰는 코드(store.js)를 위해 남겨 둬요
 export const SYNC_KEYS = { includes: isSyncKey };
@@ -58,7 +59,7 @@ export const endRecovery = () => { recovering = false; };
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'examRun', 'ai2.mental'].includes(k)) localStorage.removeItem('md.' + k);
 }
 function claim() {
   if (!user) return;

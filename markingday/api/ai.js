@@ -454,13 +454,16 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const pro = await proOf(req);
   const userCap = pro ? PLUS_PER_USER : PER_USER, who = `${clip(uid, 20)}|${ip}`, blocked = allow(who, userCap), day0 = box.day;
+  // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 해도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
+  const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
+  if (blocked && sos) return res.status(200).json(sos);
   if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요', reason: 'all' });
   if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요', reason: 'user', cap: userCap });
 
   // 여기서부터 실패 응답(4xx·5xx)을 보내면 올려 둔 횟수를 되돌려요
   let refunded = false;
   const send = res.status.bind(res);
-  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } return send(c); };
+  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';

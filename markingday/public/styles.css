@@ -22,7 +22,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--acctx);box-shadow:0 0
 input[type=range]:focus{box-shadow:none}
 textarea{resize:vertical;min-height:72px}
 :focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
-:focus:not(:focus-visible){outline:none}
+:focus:not(:focus-visible),h1[tabindex="-1"]:focus{outline:none} /* 제목은 화면을 읽어 주려고 코드로 옮긴 초점이라 테두리를 그리지 않아요 */
 .examtop :focus-visible,.dday :focus-visible,.hero:focus-visible,.toast :focus-visible{outline-color:#fff}
 h1,h2,h3,h4{margin:0;letter-spacing:-.02em}
 h3{font-size:16px;font-weight:700}

@@ -1,6 +1,6 @@
 // 마킹데이 기능 모듈: ai 두 번째 묶음 (마킹쌤 학습 도구)
 // 서술형 첨삭 · 개념 요약 노트 · 시험 불안 상담. 공통 도우미와 위쪽 탭은 ai.js와 같아요.
-// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 모두 이 기기(localStorage)에만 저장돼요.
+// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화되고, 상담 글(ai2.mental)만 이 기기에 남아요.
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
@@ -125,6 +125,9 @@ export function register(api) {
   // ───────── 4. 시험 불안 상담 ─────────
   const MK = 'ai2.mental';
   const HELP = `<aside class="ai2-help" aria-label="도움 받을 곳"><b>혼자 견디기 힘들 때</b><p>자살예방상담전화 <a href="tel:109">109</a> · 청소년상담 <a href="tel:1388">1388</a>에 전화하면 상담 선생님과 바로 이야기할 수 있습니다. 위급하면 <a href="tel:112">112</a>·<a href="tel:119">119</a>에 연락하고, 곁에 있는 어른에게 꼭 알려 주세요.</p></aside>`;
+  // 스스로를 해치는 생각이 보이는 글이면 AI 답을 기다리지 않고 상담 전화부터 보여 줘요. api/ai.js의 CRISIS_RE와 같아야 해요(test-crisis가 비교)
+  const CRISIS = /자살|자해|죽고\s*싶|죽어\s*버리|죽을\s*래|죽을까|살기\s*싫|살고\s*싶지\s*않|사라지고\s*싶|없어지고\s*싶|목숨|극단적|손목|뛰어내리|유서|목을\s*매/;
+  const SOS = '<section class="card ai2-crisis ai2-help"><div class="ch"><h3>지금 많이 힘들다면</h3></div><p>혼자 견디지 말아 주세요. 자살예방상담전화 <a href="tel:109">109</a>, 청소년상담 <a href="tel:1388">1388</a>에 전화하면 지금 바로 상담 선생님과 이야기할 수 있습니다. 위급하면 <a href="tel:112">112</a>·<a href="tel:119">119</a>에 연락해 주세요.</p></section>';
   let breathT = null;
   function mentalView() {
     if (breathT) { clearInterval(breathT); breathT = null; }
@@ -144,7 +147,7 @@ export function register(api) {
       <section class="card ai2-breath"><div class="ch"><h3>지금 1분 숨 고르기</h3><button class="btn" id="mbreath">시작</button></div><p class="ai2-bt" id="mbtext" aria-live="polite">4초 동안 코로 들이쉬고, 6초 동안 입으로 천천히 내쉽니다. 여섯 번 하면 1분입니다.</p></section>
       <section class="card"><div class="ch"><h3>지난 상담</h3>${hist.length ? '<button class="link danger" id="mclear">모두 지우기</button>' : ''}</div>
         ${hist.length ? `<ul class="ai2-list">${hist.map(h => `<li class="ai2-col"><details><summary><b>${when(h.at)}</b> <span>${esc(cut(h.text, 40))}</span></summary><p class="ai2-quote">${esc(h.text)}</p><div class="aiout">${rich(h.reply)}</div></details><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul>`
-        : '<p class="ai2-empty">아직 상담 기록이 없습니다. 기록은 이 기기에만 남습니다.</p>'}</section>`);
+        : '<p class="ai2-empty">아직 상담 기록이 없습니다.</p>'}<p class="ai2-fine">기록은 이 기기에만 남습니다. 계정에 올리지 않으며 로그아웃하면 지워집니다.</p></section>`);
     const ta = $('#mtext'); countBox(ta, $('#mlen'), 800);
     $('#msave').onchange = e => store.set('ai2.mentalSave', e.target.checked);
     root.onclick = async e => {
@@ -165,7 +168,9 @@ export function register(api) {
       }
       if (t.id === 'mmake') {
         const text = ta.value.trim(); if (!text) { toast('걱정되는 마음을 조금 적어 주세요'); return ta.focus(); }
-        const saveIt = $('#msave').checked, j = await askAI('mental', { text }, t);
+        const saveIt = $('#msave').checked;
+        if (CRISIS.test(text)) { $('#mout').innerHTML = SOS; $('#mout').scrollIntoView?.({ block: 'center' }); if (!aiLeft()) return; } // 횟수를 다 썼어도 플러스 안내 창은 띄우지 않아요
+        const j = await askAI('mental', { text }, t);
         if (!j || !j.text) return;
         const mo = $('#mout'), here = document.body.dataset.view === 'ai-mental' && mo;
         if (here) mo.innerHTML = `<section class="card ${j.crisis ? 'ai2-crisis' : ''}"><div class="ch"><h3>마킹쌤의 답</h3></div><div class="aiout">${rich(j.text)}</div></section>`;

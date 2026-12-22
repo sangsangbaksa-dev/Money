@@ -43,7 +43,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;padding
 .btn:hover{filter:brightness(1.08)}
 .btn:focus-visible,.top a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .btn.sm{min-height:40px;padding:0 16px;font-size:14px;border-radius:12px}
-.btn.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc);margin-left:6px}
+.btn.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px}
 .hero{padding:28px 0 36px}
 .tag{display:inline-block;background:var(--accsoft);color:var(--acctx);font-weight:800;font-size:13px;padding:5px 11px;border-radius:999px}
 h1{font-size:32px;line-height:1.2;font-weight:900;letter-spacing:-.05em;margin:14px 0 12px}
@@ -104,7 +105,7 @@ ol.steps{list-style:none}
     <li><span class="n">3</span>휴대폰으로 찍으면 채점·성적표</li>
     <li><span class="n">4</span>약한 유형 보고 맞춤 재시험 인쇄</li>
   </ol>
-  <a class="btn" href="/#academy">학원용 시작하기</a> <a class="btn ghost" href="/#acdemo">가입 없이 예시 반 보기</a>
+  <div class="btnrow"><a class="btn" href="/#academy">학원용 시작하기</a><a class="btn ghost" href="/#acdemo">가입 없이 예시 반 보기</a></div>
 </div>
 
 <section aria-labelledby="how">

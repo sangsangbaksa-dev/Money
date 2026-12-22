@@ -1,6 +1,6 @@
 // 마킹데이 기능 모듈: ai (마킹쌤 학습 도구)
 // 개념 퀴즈 · 영단어 학습장 · 시간 배분 코치. 서술형 첨삭·요약 노트·불안 상담은 ai2.js
-// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 모두 이 기기(localStorage)에만 저장돼요.
+// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화돼요.
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
