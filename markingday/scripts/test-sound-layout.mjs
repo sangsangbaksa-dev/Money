@@ -162,6 +162,20 @@ export async function checkSoundLayout(browser, base) {
     assert.ok(await page.isVisible('.bc-pack small'));
     assert.ok(await page.isEnabled('#f [type=submit]'));
     assert.ok(await page.isEnabled('.bc-files button'));
+
+    // 가로 화면의 하단 탭이 키보드로 이동한 ZIP 링크를 가리지 않아야 합니다.
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.focus('.bc-pack p a');
+    const links = await page.locator('.bc-files a').all();
+    assert.equal(links.length, 2);
+    for (const link of links) {
+      await page.keyboard.press('Tab');
+      assert.ok(await link.evaluate(el => {
+        el.scrollIntoView({ block: 'end', behavior: 'instant' });
+        const r = el.getBoundingClientRect();
+        return document.activeElement === el && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }));
+    }
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }

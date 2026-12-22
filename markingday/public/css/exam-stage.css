@@ -129,7 +129,7 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
   body[data-view=setup] .stage-scroll .ptitle h1{font-size:24px}
   .stage-mode{margin-bottom:12px}
   .stage-form .stage-options{gap:12px;padding:16px}
-  .stage-form :is(input,select,summary,button){scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .stage-form :is(input,select,summary,button,a){scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}
   .stage-form .fstart .btn{min-height:44px}
 }
 
