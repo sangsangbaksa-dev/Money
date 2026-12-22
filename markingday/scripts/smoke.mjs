@@ -1,4 +1,4 @@
-import { checkMobile, localMode } from './mobile.mjs';
+import { checkMobile, checkTablet, localMode } from './mobile.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
 // 쓰는 법: node markingday/scripts/smoke.mjs   (서버를 알아서 띄우고 끝나면 닫음. 실패 시 exit 1)
 import { createRequire } from 'module';
@@ -86,7 +86,7 @@ try {
     }
   };
   const third = Math.ceil(VIEWS.length / 3);
-  const parts = await Promise.allSettled([checkViews(VIEWS.slice(0, third)), checkViews(VIEWS.slice(third, third * 2)), checkViews(VIEWS.slice(third * 2)), checkExam(), checkMobile(browser, base)]);
+  const parts = await Promise.allSettled([checkViews(VIEWS.slice(0, third)), checkViews(VIEWS.slice(third, third * 2)), checkViews(VIEWS.slice(third * 2)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768])]);
   for (const p of parts) if (p.status === 'rejected') errs.push('runner: ' + p.reason.message);
   await browser.close();
   ok = !errs.length;

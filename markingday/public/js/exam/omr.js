@@ -140,7 +140,8 @@ export function renderOMR(el, sess, mode) {
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
   el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
-    ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
+    ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 칸은 답안지를 오른쪽으로 밀면 나옵니다</p>' : ''}`;
+  if (live) { const sc = $('.omrscroll', el); sc.scrollLeft = sc.scrollWidth; } // 화면보다 넓으면 답란부터 보여요
   if (el.id === 'omr') setTimeout(markCur);
   initName(el);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);

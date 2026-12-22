@@ -75,7 +75,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .iconbtn.dark{background:rgba(255,255,255,.1);color:#fff}
 .iconbtn.dark.off{opacity:.45}
 .iconbtn.sm{width:36px;height:36px;font-size:12px;border-radius:10px}
-.head{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:10px;margin-bottom:18px}
+.head{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(40px,auto);align-items:center;gap:10px;margin-bottom:18px}
 .head h1{font-size:18px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptitle{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:4px 0 20px}
 .ptitle>div{min-width:0}
@@ -518,7 +518,7 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 /* 휴대폰·태블릿 손가락 터치: 누르는 영역 44px */
 @media (pointer:coarse){
   .iconbtn,.iconbtn.sm{width:var(--tap);height:var(--tap)}
-  .head{grid-template-columns:var(--tap) minmax(0,1fr) var(--tap)}
+  .head{grid-template-columns:var(--tap) minmax(0,1fr) minmax(var(--tap),auto)}
   .chipb{min-height:var(--tap)}
   .seg button{min-height:var(--tap)}
   .btn.ai,.btn.darkbtn,.lockmsg .btn,.airow .file{min-height:var(--tap)}

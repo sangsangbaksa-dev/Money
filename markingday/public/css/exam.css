@@ -468,7 +468,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .omr.sheet[data-sub=math] .chip{flex-basis:100%;padding:calc(1 * var(--u)) calc(4 * var(--u))}
 .omr.sheet[data-sub=math] .formbox:first-child .chip{flex-basis:auto}
 /* 객관식 답란 */
-.sheet .sx.col{display:grid;grid-template-rows:calc(22 * var(--u));grid-auto-rows:1fr;overflow:hidden}
+.sheet .sx.col{display:grid;grid-template-rows:calc(22 * var(--u));grid-auto-rows:1fr;overflow:hidden;overflow:clip} /* hidden만 쓰면 문항으로 이동할 때 칸 안쪽이 밀려요 */
 .omr.sheet .colh{display:grid;grid-template-columns:calc(22 * var(--u)) 1fr;align-items:center;padding:0;background:var(--tint);color:var(--omr);font-size:calc(8 * var(--u));font-weight:700;letter-spacing:.3em;border-bottom:1px solid var(--omr);text-align:center}
 .omr.sheet .colh span{display:grid;place-items:center;height:100%}
 .omr.sheet .colh span:first-child{border-right:1px solid var(--omr);letter-spacing:0}
@@ -487,18 +487,33 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .sheet .sbox{padding:calc(6 * var(--u)) calc(6 * var(--u));font-size:calc(6.4 * var(--u));line-height:1.55;color:#121a2e;overflow:hidden}
 .sheet .sbox b{display:block;text-align:center;color:var(--omr);font-size:calc(7.6 * var(--u));line-height:1.3;margin-bottom:calc(3 * var(--u));padding-bottom:calc(3 * var(--u));border-bottom:1px solid var(--hair)}
 .sheet .sbox p{margin:0 0 calc(3 * var(--u))}
+.sheet .sbox.showto{padding:calc(4 * var(--u)) calc(5 * var(--u));font-size:calc(6 * var(--u));line-height:1.35}
+.sheet .sbox.showto b{margin-bottom:calc(2 * var(--u));padding-bottom:calc(2 * var(--u))}
+.sheet .sbox.showto p{margin:0}
 .sheet .sbox.blank{background:var(--tint)}
 .sheet .sbox.tnote{display:grid;align-content:center;text-align:center;color:var(--omr)}
 /* 단답형 */
 .sheet .sx.sq{display:grid;grid-template-rows:calc(18 * var(--u)) 1fr calc(15 * var(--u));justify-items:stretch;padding:0;overflow:hidden}
 .sheet .sqh{display:flex;align-items:center;justify-content:center;gap:0;padding:0;background:var(--tint);border-bottom:1px solid var(--omr);color:var(--omr);font-size:calc(7.6 * var(--u));font-weight:700}
-.sheet .sqh .n{box-shadow:none;align-self:center;font-size:calc(7.6 * var(--u))}
+.omr.sheet .sqh .n{box-shadow:none;width:auto;min-width:0;align-self:center;font-size:calc(7.6 * var(--u))}
 .sheet .sqh .bn{font-size:calc(7 * var(--u))}
-.sheet .sqh .fl{width:calc(9 * var(--u));height:auto}
+.sheet .sqh .fl{width:calc(9 * var(--u));height:auto;margin:0 calc(2 * var(--u)) 0 0}
 .sheet .sd{display:flex;padding:0;min-height:0}
 .sheet .sq output{display:grid;place-items:center;border-top:1px solid var(--hair);font-size:calc(7 * var(--u));color:#121a2e;padding:0}
 .sheet .sfoot{margin:0;text-align:right;font-size:calc(6.4 * var(--u));color:var(--omr)}
 .omrscroll+.kbd{margin-top:8px}
+/* 태블릿: 답안지가 화면보다 넓으면 답란 쪽부터 보여 주고(omr.js), 왼쪽에 칸이 더 있다고 알려요 */
+.swipehint{display:none;margin:8px 0 0;font-size:13px;color:var(--ink2);text-align:center}
+@media (min-width:720px) and (max-width:999px){body[data-view=exam]:not(.haspaper) .swipehint{display:block}}
+/* 동그라미 사이 빈 곳을 눌러도 가장 가까운 동그라미에 칠해져요 */
+@media (min-width:720px){body:not(.haspaper) .omr.sheet .b::after{inset:calc(-3.4*var(--u)) calc(-2.1*var(--u))}}
+/* 가로로 든 태블릿: 시계를 위로 올려 답안지를 넓게 써요 */
+@media (min-width:1000px) and (max-width:1199px) and (pointer:coarse){
+  body[data-view=exam]:not(.haspaper) #app:has(#omr){display:block;max-width:none;padding-top:24px}
+  body[data-view=exam]:not(.haspaper) #app:has(#omr) .examtop{top:0;margin:-24px -24px 14px;border-radius:0;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left;padding:12px 24px 14px;gap:12px;box-shadow:none}
+  body[data-view=exam]:not(.haspaper) #app:has(#omr) .clock strong{font-size:34px;line-height:1}
+  body[data-view=exam]:not(.haspaper) #app:has(#omr) .examctl{justify-self:end}
+}
 /* 화면용 답안지만 한 줄로 재배치해요. 인쇄 양식의 좌표와 문항 번호는 바꾸지 않아요. */
 @media screen and (max-width:719px){
   #omr{scroll-margin-top:140px}
