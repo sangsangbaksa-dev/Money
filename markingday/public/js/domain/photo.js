@@ -33,7 +33,9 @@ export function parsePhoto(text) {
   let t = String(text || '').replace(/\r/g, '').trim();
   // 코드블록으로 감싸 온 답은 벗겨요
   t = t.replace(/^```[\w-]*[ \t]*\n?/, '').replace(/\n?```\s*$/, '').trim();
-  if (!t || t.replace(/^[\s*"'“]+/, '').startsWith(NOT_READ)) return null;
+  // 이전 응답에 쓰던 해요체도 판독 실패 안내로 처리합니다.
+  const lead = t.replace(/^[\s*"'“]+/, '');
+  if (!lead || lead.startsWith(NOT_READ) || lead.startsWith('수학 문제를 읽지 못했어요')) return null;
   // 구분선: === 줄(길이 상관없이 2개 이상)이 없으면 "비슷한 문제" 제목 줄에서 나눠요
   let [head, ...rest] = t.split(/\n[ \t]*={2,}[ \t]*(?:\n|$)/);
   if (!rest.length) {

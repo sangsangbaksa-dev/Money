@@ -8,14 +8,31 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v149', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
+const V = 'markingday-v150', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
-const FILES = ['index.html', 'intro.html', 'styles.css', 'js/config.js', 'js/core/csv.js', 'js/core/pool.js', 'js/core/router.js', 'js/core/state.js', 'js/core/store.js', 'js/core/theme.js', 'js/core/ui.js', 'js/core/util.js', 'js/domain/academy-book.js', 'js/domain/academy-check.js', 'js/domain/academy-demo.js', 'js/domain/academy-key.js', 'js/domain/academy-move.js', 'js/domain/academy-paste.js', 'js/domain/academy-sms.js', 'js/domain/academy.js', 'js/domain/course.js', 'js/domain/data.js', 'js/domain/migrate.js', 'js/domain/model.js', 'js/domain/photo.js', 'js/exam/coach.js', 'js/exam/guard.js', 'js/exam/namegrid.js', 'js/exam/omr.js', 'js/exam/paperfiles.js', 'js/exam/reflect.js', 'js/exam/scan.js', 'js/exam/score.js', 'js/exam/session.js', 'js/exam/setup.js', 'js/lib/academy.js', 'js/lib/account.js', 'js/lib/broadcast.js', 'js/lib/exam-audio.js', 'js/lib/exam-recordings.js', 'js/lib/noise-effects.js', 'js/lib/noise-synth.js', 'js/lib/noise.js', 'js/lib/omrsheet.js', 'js/lib/paper.js', 'js/lib/room.js', 'js/lib/sharecard.js', 'js/main.js', 'js/services/ai.js', 'js/services/broadcast-panel.js', 'js/services/device.js', 'js/services/sound.js', 'js/views/academy-book.js', 'js/views/academy-copy.js', 'js/views/academy-crowd.js', 'js/views/academy-demo.js', 'js/views/academy-exam.js', 'js/views/academy-move.js', 'js/views/academy-parent.js', 'js/views/academy-paste.js', 'js/views/academy-roster.js', 'js/views/academy-sheet.js', 'js/views/academy-types.js', 'js/views/academy.js', 'js/views/account.js', 'js/views/ai-hub.js', 'js/views/cards.js', 'js/views/challenge.js', 'js/views/course.js', 'js/views/drill.js', 'js/views/feat/ai.js', 'js/views/feat/ai2.js', 'js/views/feat/exam.js', 'js/views/feat/exam2.js', 'js/views/feat/learn.js', 'js/views/feat/life.js', 'js/views/feat/life2.js', 'js/views/feat/study.js', 'js/views/feat/study2.js', 'js/views/feat/study3.js', 'js/views/feat/weekly.js', 'js/views/goals.js', 'js/views/home.js', 'js/views/noise.js', 'js/views/notes.js', 'js/views/photo.js', 'js/views/plus.js', 'js/views/print.js', 'js/views/records.js', 'js/views/report.js', 'js/views/room.js', 'js/views/study.js', 'js/views/tools.js', 'js/views/welcome.js', 'js/widgets/stats-parts.js', 'js/widgets/stats.js', 'intro/intro.css', 'intro/intro.js', 'css/exam.css', 'css/auth.css', 'css/academy.css', 'css/stats.css', 'css/feat-study.css', 'css/feat-exam.css', 'css/feat-life.css', 'css/feat-ai.css', 'css/feat-learn.css', 'css/feat-study2.css', 'css/plus.css', 'css/feat-weekly.css', 'css/room.css', 'css/course.css', 'css/theme.css', 'css/exam-stage.css', 'css/sound-studio.css', 'css/broadcast.css', 'manifest.webmanifest', 'icons/logo.svg', 'img/mascot/base-256.webp', 'img/mascot/cheer-256.webp', 'img/mascot/cheer-512.webp', 'img/mascot/base-128.webp', 'img/mascot/think-128.webp', 'data/course-reco.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['index.html', 'intro.html', 'styles.css', 'js/config.js', 'js/core/csv.js', 'js/core/pool.js', 'js/core/router.js', 'js/core/state.js', 'js/core/store.js', 'js/core/theme.js', 'js/core/ui.js', 'js/core/util.js', 'js/domain/academy-book.js', 'js/domain/academy-check.js', 'js/domain/academy-demo.js', 'js/domain/academy-key.js', 'js/domain/academy-move.js', 'js/domain/academy-paste.js', 'js/domain/academy-sms.js', 'js/domain/academy.js', 'js/domain/course.js', 'js/domain/data.js', 'js/domain/migrate.js', 'js/domain/model.js', 'js/domain/photo.js', 'js/exam/coach.js', 'js/exam/draft.js', 'js/exam/guard.js', 'js/exam/namegrid.js', 'js/exam/omr.js', 'js/exam/paperfiles.js', 'js/exam/reflect.js', 'js/exam/scan.js', 'js/exam/score.js', 'js/exam/session.js', 'js/exam/setup.js', 'js/exam/timing.js', 'js/lib/academy.js', 'js/lib/account.js', 'js/lib/broadcast.js', 'js/lib/exam-audio.js', 'js/lib/exam-recordings.js', 'js/lib/noise-effects.js', 'js/lib/noise-synth.js', 'js/lib/noise.js', 'js/lib/omrsheet.js', 'js/lib/paper.js', 'js/lib/practice-voice.js', 'js/lib/room.js', 'js/lib/sharecard.js', 'js/main.js', 'js/services/ai.js', 'js/services/broadcast-panel.js', 'js/services/device.js', 'js/services/noise-mixer.js', 'js/services/sound.js', 'js/views/academy-book.js', 'js/views/academy-copy.js', 'js/views/academy-crowd.js', 'js/views/academy-demo.js', 'js/views/academy-exam.js', 'js/views/academy-move.js', 'js/views/academy-parent.js', 'js/views/academy-paste.js', 'js/views/academy-roster.js', 'js/views/academy-sheet.js', 'js/views/academy-types.js', 'js/views/academy.js', 'js/views/account.js', 'js/views/ai-hub.js', 'js/views/cards.js', 'js/views/challenge.js', 'js/views/course.js', 'js/views/drill.js', 'js/views/feat/ai.js', 'js/views/feat/ai2.js', 'js/views/feat/exam.js', 'js/views/feat/exam2.js', 'js/views/feat/learn.js', 'js/views/feat/life.js', 'js/views/feat/life2.js', 'js/views/feat/study.js', 'js/views/feat/study2.js', 'js/views/feat/study3.js', 'js/views/feat/weekly.js', 'js/views/goals.js', 'js/views/home.js', 'js/views/noise.js', 'js/views/notes.js', 'js/views/photo.js', 'js/views/plus.js', 'js/views/print.js', 'js/views/records.js', 'js/views/report.js', 'js/views/room.js', 'js/views/study.js', 'js/views/tools.js', 'js/views/welcome.js', 'js/widgets/stats-parts.js', 'js/widgets/stats.js', 'intro/intro.css', 'intro/intro.js', 'css/exam.css', 'css/auth.css', 'css/academy.css', 'css/stats.css', 'css/feat-study.css', 'css/feat-exam.css', 'css/feat-life.css', 'css/feat-ai.css', 'css/feat-learn.css', 'css/feat-study2.css', 'css/plus.css', 'css/feat-weekly.css', 'css/room.css', 'css/course.css', 'css/theme.css', 'css/exam-stage.css', 'css/sound-studio.css', 'css/broadcast.css', 'manifest.webmanifest', 'icons/logo.svg', 'img/mascot/base-256.webp', 'img/mascot/cheer-256.webp', 'img/mascot/cheer-512.webp', 'img/mascot/base-128.webp', 'img/mascot/think-128.webp', 'data/course-reco.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 // 있으면 같이 저장할 아이콘(#7에서 추가). 아직 없는 파일이어도 설치가 실패하지 않게 하나씩 받고 실패는 무시해요.
 // 안내방송 음성(#9): 시험 중 처음 나올 때 오프라인일 수 있어 설치 때 SND에 미리 받아 둬요(실패해도 설치는 계속).
-const BCAST = ['sounds/page1.mp3', 'sounds/page2.mp3', 'sounds/page3.mp3', 'sounds/page4.mp3', 'sounds/broadcast/common-end.mp3', 'sounds/broadcast/common-pre.mp3', 'sounds/broadcast/common-ready.mp3', 'sounds/broadcast/common-start.mp3', 'sounds/broadcast/common-w10.mp3', 'sounds/broadcast/common-w5.mp3', 'sounds/broadcast/eng-lis.mp3', 'sounds/broadcast/eng-start.mp3', 'sounds/broadcast/hist-end.mp3', 'sounds/broadcast/hist-pre.mp3', 'sounds/broadcast/hist-ready.mp3', 'sounds/broadcast/kor-in.mp3', 'sounds/broadcast/naesin-ready.mp3', 'sounds/broadcast/tam1-end.mp3', 'sounds/broadcast/tam1-pre.mp3', 'sounds/broadcast/tam1-ready.mp3', 'sounds/broadcast/tam1-start.mp3', 'sounds/broadcast/tam2-ready.mp3', 'sounds/broadcast/tam2-start.mp3'];
+const BCAST = [
+  'sounds/practice/math-in.mp3', 'sounds/practice/eng-in.mp3', 'sounds/practice/hist-in.mp3', 'sounds/practice/lang2-in.mp3',
+  'sounds/practice/after-end.mp3', 'sounds/practice/after-pre.mp3', 'sounds/practice/after-ready.mp3',
+  'sounds/page1.mp3', 'sounds/page2.mp3', 'sounds/page3.mp3',
+  'sounds/page4.mp3', 'sounds/practice/choice-end.mp3', 'sounds/practice/choice-pre.mp3',
+  'sounds/practice/choice-ready.mp3', 'sounds/practice/choice-start.mp3', 'sounds/practice/common-w10.mp3',
+  'sounds/practice/common-w5.mp3', 'sounds/practice/eng-end.mp3', 'sounds/practice/eng-lis.mp3',
+  'sounds/practice/eng-pre.mp3', 'sounds/practice/eng-ready.mp3', 'sounds/practice/hist-end.mp3',
+  'sounds/practice/hist-pre.mp3', 'sounds/practice/hist-ready.mp3', 'sounds/practice/hist-start.mp3',
+  'sounds/practice/kor-end.mp3', 'sounds/practice/kor-in.mp3', 'sounds/practice/kor-pre.mp3',
+  'sounds/practice/kor-ready.mp3', 'sounds/practice/kor-start.mp3', 'sounds/practice/lang2-end.mp3',
+  'sounds/practice/lang2-pre.mp3', 'sounds/practice/lang2-ready.mp3', 'sounds/practice/lang2-start.mp3',
+  'sounds/practice/math-end.mp3', 'sounds/practice/math-pre.mp3', 'sounds/practice/math-ready.mp3',
+  'sounds/practice/math-start.mp3', 'sounds/practice/school-end.mp3', 'sounds/practice/school-ready.mp3',
+  'sounds/practice/school-start.mp3', 'sounds/practice/science-end.mp3', 'sounds/practice/science-pre.mp3',
+  'sounds/practice/science-ready.mp3', 'sounds/practice/science-start.mp3', 'sounds/practice/social-end.mp3',
+  'sounds/practice/social-pre.mp3', 'sounds/practice/social-ready.mp3', 'sounds/practice/social-start.mp3',
+];
 const PDFJS_PRE = ['pdf.min.mjs', 'pdf.worker.min.mjs', 'cmaps/UniKS-UCS2-H.bcmap', 'cmaps/UniKS-UTF16-H.bcmap', 'cmaps/KSCms-UHC-H.bcmap', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'cmaps/Adobe-Korea1-2.bcmap'].map(f => 'vendor/pdfjs/' + f);
 const OPTIONAL = ['icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.ico'];
 const abs = f => new URL(f, location).href;
@@ -48,10 +65,54 @@ const notify = () => self.clients.matchAll({ type: 'window' }).then(cs => cs.for
 // 리다이렉트를 거친 저장본은 페이지 이동 응답으로 쓰면 브라우저가 거부해서 새 응답으로 감싸요.
 const plain = r => (r && r.redirected && typeof Response === 'function' ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 
+const validAudio = res => good(res) && res.headers.get('Content-Type')?.toLowerCase().startsWith('audio/');
+async function preBroadcast() {
+  const cache = await caches.open(SND);
+  let i = 0;
+  // 설치 중 작은 음원 40여 개를 한꺼번에 요청하지 않습니다. 한 파일의 실패가 나머지를 막지 않습니다.
+  async function next() {
+    while (i < BCAST.length) {
+      const url = abs(BCAST[i++]);
+      try {
+        if (!validAudio(await cache.match(url))) {
+          const res = await fetch(url);
+          if (validAudio(res)) await cache.put(url, res);
+        }
+      } catch {}
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, next));
+}
 const prePdf = () => caches.open(PDFJS).then(c => Promise.all(PDFJS_PRE.map(f => c.match(abs(f)).then(hit => hit || fetch(abs(f)).then(r => good(r) && c.put(abs(f), r)))))).catch(() => {});
-self.addEventListener('install', e => e.waitUntil(Promise.all([prePdf(), caches.open(CORE).then(c => c.addAll(FILES.map(fresh))
-  .then(() => Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(r => (good(r) ? c.put(abs(f), r) : 0)).catch(() => {}))))
-  .then(() => caches.open(SND)).then(sc => Promise.all(BCAST.map(f => sc.match(abs(f)).then(hit => hit || fetch(abs(f)).then(r => (good(r) ? sc.put(abs(f), r) : 0))).catch(() => {})))))]).then(() => self.skipWaiting())));
+async function install() {
+  const core = await caches.open(CORE);
+  await core.addAll(FILES.map(fresh));
+  await Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(r => (good(r) ? core.put(abs(f), r) : 0)).catch(() => {})));
+  await preBroadcast();
+}
+// SPA에서 창 주소만 보면 시험을 시작한 뒤에도 설정 화면으로 보일 수 있습니다.
+// 열려 있는 모든 탭에 확인합니다. 응답할 수 없는 이전 버전은 창을 닫을 때까지 기다립니다.
+function readyToUpdate(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const finish = value => { clearTimeout(timer); channel.port1.close(); resolve(value); };
+    const timer = setTimeout(() => finish(false), 1500);
+    channel.port1.onmessage = e => finish(e.data === true);
+    try { client.postMessage({ type: 'md-update-ready' }, [channel.port2]); }
+    catch { finish(false); }
+  });
+}
+async function activateWhenReady() {
+  if (self.registration.active) {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!(await Promise.all(windows.map(readyToUpdate))).every(Boolean)) return;
+  }
+  await self.skipWaiting();
+}
+self.addEventListener('install', e => e.waitUntil(Promise.all([prePdf(), install()]).then(activateWhenReady)));
+self.addEventListener('message', e => {
+  if (e.data?.type === 'md-check-update') e.waitUntil(activateWhenReady());
+});
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => ![CORE, RUN, FONT, SND, PDFJS].includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
@@ -71,8 +132,8 @@ self.addEventListener('fetch', e => {
   }
   // 소음 녹음: 저장본 먼저, 없으면 받아서 저장 (정상 200만)
   if (u.pathname.startsWith(SND_PATH) && u.pathname.endsWith('.mp3')) {
-    e.respondWith(caches.open(SND).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
-      if (good(res)) { const cp = res.clone(); e.waitUntil(c.put(u.origin + u.pathname, cp).catch(() => {})); }
+    e.respondWith(caches.open(SND).then(c => c.match(req, { ignoreSearch: true }).then(hit => validAudio(hit) ? hit : fetch(req).then(res => {
+      if (validAudio(res)) { const cp = res.clone(); e.waitUntil(c.put(u.origin + u.pathname, cp).catch(() => {})); }
       return res;
     }))));
     return;

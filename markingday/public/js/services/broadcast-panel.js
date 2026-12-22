@@ -1,18 +1,38 @@
 import { onNavigate } from '../core/router.js';
-import { toast } from '../core/ui.js';
-import { scriptFor } from '../lib/broadcast.js';
-import { announce, silence } from '../lib/exam-audio.js';
-import { ARCHIVES, importRecordings, installed, hasRecording, prepareRecordings, recordingFor } from '../lib/exam-recordings.js';
+import { ask, toast } from '../core/ui.js';
+import { prepSeconds, scriptFor } from '../lib/broadcast.js';
+import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
+import {
+  ARCHIVES, importRecordings, installed, prepareRecordings, broadcastLevel, saveLevel,
+  preferOriginals, broadcastSource, onRecordingsChange, selectOriginals, forgetRecordings,
+} from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
 import { stepGain } from '../domain/data.js';
 import { examLevels } from './sound.js';
 
-const labels = { start: '본령', pre: '예비령', ready: '준비령', w10: '종료 10분 전', w5: '종료 5분 전', end: '종료령', pages: '첫 장 넘김' };
-const names = { kor: '국어', math: '수학', eng: '영어', hist: '한국사', tam1: '통합사회', tam2: '통합과학', lang2: '제2외국어/한문', naesin: '내신' };
+const labels = { start: '본령', pre: '예비령', ready: '준비령', in: '입실 안내', lis: '듣기 안내', w10: '종료 10분 전', w5: '종료 5분 전', end: '종료령', pages: '첫 장 넘김' };
+const names = { kor: '국어', math: '수학', eng: '영어', hist: '한국사', tam1: '통합사회', tam2: '통합과학', lang2: '5교시', naesin: '내신' };
 const source = 'https://jinhak.gne.go.kr/board.do?act=read&bbsid=notice&bbsidx=414&page=1';
 const download = id => 'https://jinhak.gne.go.kr/filedown.do?bbsid=notice&bbsidx=414&fileidx=' + id;
 let release;
 onNavigate(() => release?.());
+
+function packHTML() {
+  return `<details class="bc-pack">
+    <summary>실제 수능 방송 불러오기</summary>
+    <div class="bc-manage" hidden>
+      <button type="button" class="bc-switch" role="switch" aria-checked="true">교육청 녹음 사용</button>
+      <button type="button" class="bc-clear">녹음 삭제</button>
+    </div>
+    <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 타종과 교시 안내를 사용합니다. 녹음에 없는 안내는 화면에 표시합니다.</p>
+    <p>ZIP 파일을 받아 압축을 풀지 않고 선택하세요. 녹음은 이 기기에만 저장됩니다.</p>
+    <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
+      <input type="file" accept=".zip,application/zip" hidden multiple>
+      <button type="button" class="btn">파일 선택</button>
+    </div>
+    <small role="status"></small>
+  </details>`;
+}
 
 export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   release?.();
@@ -23,107 +43,210 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       <button type="button" class="bc-play" aria-label="미리듣기" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.8a1 1 0 0 1 1.5-.87L20 11.14a1 1 0 0 1 0 1.72L8.5 19.07A1 1 0 0 1 7 18.2Z"/><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
       </button>
-      <div class="bc-track"><b></b><small role="status"></small></div>
+      <select class="bc-subject" aria-label="미리 들을 과목"></select>
+      <b class="bc-name"></b>
       <select class="bc-cue" aria-label="미리 들을 소리"></select>
     </div>
-    ${school ? '' : `<details class="bc-pack">
-      <summary>실제 수능 방송 불러오기</summary>
-      <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>에서 선택한 시험에 맞는 타종과 성우 안내만 재생합니다.</p>
-      <p>아래에서 ZIP을 받은 뒤 압축을 풀지 않고 선택하세요. 녹음은 이 기기에만 저장됩니다.</p>
-      <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
-      <input type="file" accept=".zip,application/zip" hidden multiple>
-      <button type="button" class="btn">파일 선택</button></div>
-      <small role="status"></small>
-    </details>`}
+    <div class="bc-track">
+      <span class="bc-time" aria-hidden="true">미리듣기</span><small role="status"></small>
+      <button type="button" class="bc-level-btn" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+        <span></span>
+      </button>
+    </div>
+    <label class="bc-level" hidden>방송 음량
+      <input type="range" aria-label="방송 음량" min="0" max="100" step="5">
+    </label>
+    ${school ? '' : packHTML()}
   `;
   const q = s => root.querySelector(s);
   const play = q('.bc-play'), menu = q('.bc-cue'), status = q('.bc-track small');
+  const subject = q('.bc-subject'), title = q('.bc-name');
+  const volume = q('.bc-level input'), level = q('.bc-level-btn');
   const field = k => form?.elements.namedItem(k)?.value;
-  let playing, key, script;
+  const name = id => field('sys') === 'y27' && id.startsWith('tam') ? '탐구 ' + id.slice(-1) : names[id];
+  const single = () => school || field('scope') === 'one';
+  const full = () => key === 'lang2' ? '제2외국어/한문' : name(key);
+  let playing, key, script, failure, ticker, touched = false, loading = false;
+  const elapsed = q('.bc-time');
+  const position = () => {
+    const t = announcementTime();
+    if (!t || !playing) return;
+    const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    elapsed.textContent = clock(t.elapsed) + ' / ' + clock(Math.ceil(t.total));
+    play.style.setProperty('--cue-progress', Math.min(100, 100 * t.elapsed / t.total) + '%');
+  };
   const end = () => {
-    if (!playing) return;
-    playing = null;
+    playing = null; clearInterval(ticker);
+    elapsed.textContent = '미리듣기';
+    play.style.removeProperty('--cue-progress');
     play.setAttribute('aria-pressed', 'false');
     root.classList.remove('is-playing');
     paint();
   };
   const stop = () => { if (playing) { silence(); end(); } };
-  const config = () => {
+
+  function config() {
     const id = menu.value, entry = script.find(x => x.id === (id === 'pages' ? 'start' : id));
     const paper = (levels?.() || examLevels({ noise: field('noise') }))?.paper || 0;
     const voice = id === 'pages' ? 'off' : field('voice') || 'on';
-    const recorded = hasRecording(recordingFor(key, id));
-    const noClip = !school && installed(key === 'lang2' ? 36922 : 36921) && !recorded;
-    const silent = voice === 'off' || noClip || (voice === 'bell' && !entry?.bell);
+    const source = broadcastSource(key, entry, voice);
     const pages = key !== 'eng' && (id === 'pages' || id === 'start') && !!paper;
-    return { entry, paper, voice, recorded, silent, pages };
-  };
+    return { entry, paper, voice, source, pages };
+  }
   function paint() {
-    const { voice, recorded, silent, pages } = config();
-    const what = labels[menu.value];
-    const name = field('sys') === 'y27' && key.startsWith('tam') ? '탐구 ' + key.slice(-1) : names[key];
-    const text = silent ? pages ? '시험지 넘김' : '화면 안내만' : recorded ? '실제 녹음 · 2021학년도' : voice === 'bell' ? '연습 타종' : '연습 방송 · 합성 음성';
-    q('.bc-track b').textContent = playing ? name + ' · ' + what : name + ' 미리듣기';
-    status.textContent = text;
-    play.disabled = silent && !pages;
-    play.setAttribute('aria-label', playing ? '미리듣기 정지' : name + ' ' + what + ' 미리듣기');
+    const { entry, voice, source, pages } = config();
+    const quiet = source === 'none' || !broadcastLevel();
+    let text = '연습 방송 · 합성 음성';
+    if (source === 'recording') text = voice === 'bell' ? '실제 타종 · 2021학년도' : '실제 녹음 · 2021학년도';
+    if (source === 'bell') text = '연습 타종';
+    if (quiet) text = pages ? '시험지 넘김' : '화면 안내만';
+    if (source === 'none' && voice !== 'off' && !pages) text = voice === 'bell' && !entry?.bell ? '타종 없음 · 화면 안내' : '녹음 없음 · 화면 안내';
+    if (entry?.id === 'in' && voice === 'on' && source === 'none') text = '입실 안내는 ZIP을 다시 선택하세요.';
+    if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
+    else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';
+    status.textContent = failure || text;
+    status.dataset.real = !quiet && source === 'recording' && !failure ? '1' : '0';
+    play.disabled = loading || (!playing && quiet && !pages);
+    play.setAttribute('aria-label', playing ? '미리듣기 정지' : full() + ' ' + labels[menu.value] + ' 미리듣기');
+    volume.value = broadcastLevel();
+    level.querySelector('span').textContent = volume.value + '%';
+    level.setAttribute('aria-label', '방송 음량 ' + volume.value + '% 조절');
     if (!school) {
       const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label);
-      q('summary').textContent = have.length ? '수능 녹음 적용 중 · ' + have.join(' · ') : '실제 수능 방송 불러오기';
+      q('summary').textContent = have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 불러오기';
+      q('.bc-manage').hidden = !have.length;
+      q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
     }
   }
   function sync() {
-    stop();
-    key = school ? 'naesin' : field('scope') === 'one' ? field('subject') : 'kor';
+    stop(); failure = '';
+    // 하루 전체의 미리듣기 선택은 실제로 응시할 시험 범위를 바꾸지 않습니다.
+    const scope = field('scope');
+    const choices = scope === 'fourth' ? ['hist', 'tam1', 'tam2']
+      : Object.keys(names).filter(k => k !== 'naesin' && (scope !== 'day' || k !== 'lang2'));
+    const prevSubject = choices.includes(subject.value) ? subject.value : choices[0];
+    key = school ? 'naesin' : single() ? field('subject') : prevSubject;
+    subject.hidden = single(); title.hidden = !single();
+    subject.innerHTML = choices.map(k => `<option value="${k}">${name(k)}</option>`).join('');
+    subject.value = key;
+    title.textContent = name(key);
     script = scriptFor(key, field('sys'));
-    const ids = Object.keys(labels).filter(id => id === 'pages' ? key !== 'eng' : script.some(x => x.id === id));
+    const ids = Object.keys(labels).filter(id => id === 'pages' ? key !== 'eng' : !(key === 'eng' && id === 'start') && script.some(x => x.id === id));
     const prev = menu.value;
-    menu.innerHTML = ids.map(id => `<option value="${id}">${key === 'eng' && id === 'start' ? '듣기 안내' : labels[id]}</option>`).join('');
-    if (ids.includes(prev)) menu.value = prev;
+    menu.innerHTML = ids.map(id => `<option value="${id}">${labels[id]}</option>`).join('');
+    menu.value = ids.includes(prev) ? prev : key === 'eng' ? 'lis' : 'start';
+    // 영어는 본령이 없습니다. 듣기 안내 음원이 없는 설정에서는 준비령을 먼저 제시합니다.
+    if (key === 'eng' && menu.value === 'lis' && field('voice') !== 'off' && config().source === 'none') menu.value = 'ready';
     paint();
   }
   const paperInput = document.getElementById('ss-paper');
-  paperInput?.addEventListener('input', paint);
-  menu.onchange = () => { stop(); paint(); };
+  const changed = () => { stop(); failure = ''; paint(); };
+  paperInput?.addEventListener('input', changed);
+  subject.onchange = sync;
+  menu.onchange = changed;
   const change = e => {
-    if (['scope', 'subject', 'noise', 'voice'].includes(e.target.name)) sync();
+    if (['sys', 'scope', 'subject', 'noise', 'voice'].includes(e.target.name)) sync();
+    if (touched && e.target.name) prime();
   };
   form?.addEventListener('change', change);
+  level.onclick = () => {
+    const row = q('.bc-level');
+    row.hidden = !row.hidden;
+    level.setAttribute('aria-expanded', String(!row.hidden));
+    if (!row.hidden) volume.focus({ preventScroll: true });
+  };
+  volume.oninput = () => { setBroadcastLevel(+volume.value); paint(); };
+  volume.onchange = () => saveLevel().catch(() => toast('방송 음량을 저장하지 못했습니다. 이번에만 적용합니다.'));
   play.onclick = async () => {
     if (playing) return stop();
     const { entry, paper, voice } = config();
+    if (!entry) return;
+    failure = '';
     setMaster(stepGain());
-    const now = playing = announce(key, entry, { voice, paper });
+    const now = playing = announce(key, entry, { voice, paper, onFallback: note => {
+      if (playing === now) { failure = note; paint(); }
+    } });
     play.setAttribute('aria-pressed', 'true');
     root.classList.add('is-playing'); paint();
+    elapsed.textContent = '재생 중';
+    ticker = setInterval(position, 150);
     await now;
     if (playing === now) end();
   };
   if (!school) {
-    const file = q('input'), choose = q('.bc-files button'), info = q('.bc-pack small');
+    const file = q('input[type=file]'), choose = q('.bc-files button'), info = q('.bc-pack small');
+    const toggle = q('.bc-switch'), clear = q('.bc-clear');
+    const submit = form?.querySelector('[type=submit]');
+    const startLabel = submit?.innerHTML;
+    function busy(value) {
+      loading = value;
+      choose.disabled = toggle.disabled = clear.disabled = value;
+      if (submit) {
+        submit.disabled = value;
+        if (value) submit.textContent = '방송 확인 중';
+        else submit.innerHTML = startLabel;
+      }
+      root.setAttribute('aria-busy', String(value));
+      paint();
+    }
+    async function manage(work, message) {
+      if (loading) return;
+      stop(); busy(true);
+      try {
+        await work(); dropAudioCache();
+        if (root.isConnected) { info.textContent = message; sync(); if (touched) prime(); }
+      } catch (e) {
+        info.textContent = e.name === 'Error' ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
+      } finally { busy(false); }
+    }
     choose.onclick = () => file.click();
     file.onchange = async () => {
       if (!file.files.length) return;
-      stop(); choose.disabled = true; info.textContent = '방송 녹음을 확인하고 있습니다.';
-      try {
-        await importRecordings([...file.files]);
-        info.textContent = '교시별 녹음을 저장했습니다. 미리듣기로 확인하세요.';
-        if (root.isConnected) { sync(); toast('수능 방송 녹음을 적용했습니다.'); }
-      } catch (e) {
-        info.textContent = e.name === 'Error' ? e.message : '파일을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
-      } finally { choose.disabled = false; file.value = ''; }
+      const selected = [...file.files]; file.value = '';
+      info.textContent = '방송 녹음을 확인하고 있습니다.';
+      await manage(() => importRecordings(selected), '교시별 녹음을 저장했습니다. 미리듣기로 확인하세요.');
+    };
+    toggle.onclick = () => {
+      const on = !preferOriginals();
+      manage(() => selectOriginals(on), on ? '불러온 교시에 교육청 녹음을 사용합니다.' : '연습 방송을 사용합니다. 녹음은 기기에 보관됩니다.');
+    };
+    clear.onclick = async () => {
+      stop();
+      if (!await ask('이 기기에 저장한 교육청 녹음을 모두 삭제하시겠습니까? 원본 ZIP은 그대로 유지됩니다.', '녹음 삭제')) return;
+      if (!root.isConnected) return;
+      await manage(forgetRecordings, '교육청 녹음을 삭제했습니다. 연습 방송을 사용합니다.');
+      choose.focus();
     };
   }
   sync();
-  // 첫 터치부터 종이 소리를 준비해 느린 연결에서도 본령에 맞춥니다.
-  const prime = () => { if (config().paper) warmPages(); };
+  function prime() {
+    touched = true;
+    const { paper } = config();
+    if (paper) warmPages();
+    if (!form) return;
+    const first = single() ? key : field('scope') === 'fourth' ? 'hist' : 'kor';
+    const sys = field('sys'), prep = prepSeconds(first, { sys, prep: field('prep') });
+    const cue = scriptFor(first, sys).find(x => typeof x.off === 'number' && x.off >= -prep);
+    warmAnnouncement(first, cue, field('voice'));
+  }
+  const unsubscribe = onRecordingsChange(kind => {
+    if (!root.isConnected) return;
+    failure = '';
+    if (kind === 'recordings') sync(); else paint();
+  });
   (form || root).addEventListener('pointerdown', prime, { once: true });
-  prepareRecordings().then(() => { if (root.isConnected) paint(); });
+  form?.addEventListener('keydown', prime, { once: true });
+  prepareRecordings().then(() => {
+    if (!root.isConnected) return;
+    if (!playing && key === 'eng' && menu.value === 'lis' && config().source === 'none') sync(); else paint();
+  });
   const hide = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', hide);
   return release = () => {
     (form || root).removeEventListener('pointerdown', prime);
-    stop(); paperInput?.removeEventListener('input', paint); form?.removeEventListener('change', change);
+    unsubscribe(); form?.removeEventListener('keydown', prime);
+    stop(); paperInput?.removeEventListener('input', changed); form?.removeEventListener('change', change);
     document.removeEventListener('visibilitychange', hide); release = null;
   };
 }

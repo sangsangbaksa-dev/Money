@@ -2,15 +2,15 @@
 // 시험을 떠나거나 미리듣기를 바꾸면 불러오는 중인 녹음과 예약한 소리도 함께 취소합니다.
 import { ac, duckNoise, openingPages, stopOpening, stopPreview, warmPages } from './noise.js';
 import { roomIR } from './noise-synth.js';
-import { clipUrl, hush, speak } from './broadcast.js';
-import { hasRecording, installed, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
+import { hush, setSpeechVolume, speak } from './broadcast.js';
+import { adjustLevel, broadcastLevel, broadcastSource, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
+import { practiceURL, followURL, signal } from './practice-voice.js';
 
 let current, speaker;
 export function silence() {
   const old = current;
   current = null;
   if (old) {
-    old.abort.abort();
     for (const src of old.sources) { try { src.stop(); } catch {} }
     old.done();
   }
@@ -21,7 +21,7 @@ export function silence() {
 
 // 정면 스피커의 대역과 첫 반사음, 짧은 교실 잔향. 성우의 속도와 음높이는 그대로 둡니다.
 function loudspeaker(ctx) {
-  if (speaker) return speaker;
+  if (speaker?.ctx === ctx) return speaker.input;
   const filter = (type, hz) => {
     const f = ctx.createBiquadFilter();
     f.type = type; f.frequency.value = hz; f.Q.value = .65;
@@ -29,14 +29,15 @@ function loudspeaker(ctx) {
   };
   const input = filter('highpass', 165), air = filter('lowpass', 6650);
   const output = ctx.createGain(), tail = ctx.createGain(), echo = ctx.createGain();
-  output.gain.value = .63; tail.gain.value = .23; echo.gain.value = .12;
+  output.gain.value = strength() * .74; tail.gain.value = .24; echo.gain.value = .115;
   const wall = ctx.createDelay(.1), verb = ctx.createConvolver();
   wall.delayTime.value = .036; verb.buffer = roomIR(ctx, .64);
   input.connect(air); air.connect(output);
   air.connect(wall); wall.connect(echo); echo.connect(output);
   air.connect(verb); verb.connect(tail); tail.connect(output);
   output.connect(ctx.destination);
-  return speaker = input;
+  speaker = { input, output, ctx };
+  return input;
 }
 
 function emit(job, buffer, { offset = 0, until, at = 0 } = {}) {
@@ -44,7 +45,10 @@ function emit(job, buffer, { offset = 0, until, at = 0 } = {}) {
   const { ctx, sources } = job;
   const src = ctx.createBufferSource(), env = ctx.createGain();
   const dur = Math.min(until || buffer.duration, buffer.duration) - offset;
+  if (dur <= .06) return;
   const t = ctx.currentTime + at;
+  job.started ??= ctx.currentTime;
+  job.until = Math.max(job.until || 0, t + dur);
   src.buffer = buffer;
   env.gain.setValueAtTime(0, t);
   env.gain.linearRampToValueAtTime(1, t + .015);
@@ -58,99 +62,177 @@ function emit(job, buffer, { offset = 0, until, at = 0 } = {}) {
   });
 }
 
-// 원본이 없을 때도 긴 본령과 예비령·준비령·종료령의 서로 다른 간격을 유지합니다.
-const signals = {
-  pre: Array.from({ length: 4 }, (_, i) => [[2.62 * i, 1.3], [2.62 * i + 1.74, .42]]).flat(),
-  ready: Array.from({ length: 4 }, (_, i) => [[2 * i, .4], [2 * i + .6, .4]]).flat(),
-  start: [[0, 3.42]],
-  end: Array.from({ length: 8 }, (_, i) => [i * .63, .4]),
-  warn: [[0, .24], [.46, .24]],
-};
-function signal(ctx, entry) {
-  if (!entry.bell) return null;
-  const seq = signals[entry.id] || signals[entry.bell];
-  const rate = ctx.sampleRate, [t, d] = seq.at(-1);
-  const buf = ctx.createBuffer(1, Math.ceil((t + d + .05) * rate), rate);
-  const out = buf.getChannelData(0);
-  for (const [at, dur] of seq) {
-    for (let i = 0; i < dur * rate; i++) {
-      const s = i / rate, phase = 2 * Math.PI * 523.25 * s;
-      const edge = Math.min(1, s / .022, (dur - s) / .038);
-      const wave = .37 * Math.sin(phase) + Math.sin(phase * 2) + .42 * Math.sin(phase * 3)
-        + .29 * Math.sin(phase * 4) + .17 * Math.sin(phase * 5);
-      out[Math.floor(at * rate) + i] = wave * edge * .103;
-    }
-  }
-  return buf;
+// 음량은 주위 소리와 별개입니다. 진행 중에도 바뀐 값까지 부드럽게 이동합니다.
+const strength = () => broadcastLevel() / 100;
+export function setBroadcastLevel(value) {
+  adjustLevel(value);
+  applyLevel();
+}
+function applyLevel() {
+  setSpeechVolume(strength());
+  if (!broadcastLevel()) hush();
+  if (speaker) speaker.output.gain.setTargetAtTime(strength() * .74, speaker.ctx.currentTime, .025);
 }
 
-async function builtIn(job, entry, voice) {
-  const { ctx, abort } = job;
-  const chime = signal(ctx, entry);
-  const ringing = chime && emit(job, chime);
-  if (voice === 'bell') return ringing;
-  const text = entry.audioText || entry.text;
-  const url = clipUrl(text);
-  const due = ctx.currentTime + (chime ? chime.duration + .52 : 0);
-  // 로컬 녹음이 없는 경우에도 타종이 끝나기 전에 안내를 준비합니다.
-  const timer = setTimeout(() => abort.abort(), 5000);
+// 미리듣기와 실제 타종이 겹쳐 요청해도 같은 디코딩을 기다립니다.
+// 앞뒤 두 구간까지만 보관합니다. 시험이 길어져도 음원이 계속 쌓이지 않습니다.
+const prepared = new Map();
+export function dropAudioCache() {
+  for (const item of prepared.values()) item.abort.abort();
+  prepared.clear();
+}
+onRecordingsChange(kind => { if (kind !== 'volume') dropAudioCache(); applyLevel(); });
+
+// 저장소가 열리지 않거나 디코딩이 지연돼도 타종과 첫 장 넘김을 계속 기다리지 않습니다.
+async function within(promise, ms) {
+  let timer;
   try {
-    if (url) {
+    return await Promise.race([promise, new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); })]);
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
+function decoded(ctx, url, track) {
+  const id = url || track?.n;
+  if (!id) return Promise.resolve(null);
+  const hit = prepared.get(id);
+  if (hit?.ctx === ctx) return hit.promise;
+  if (prepared.size >= 2) prepared.delete(prepared.keys().next().value);
+  const abort = new AbortController();
+  const item = { ctx, abort };
+  prepared.set(id, item);
+  async function load() {
+    let bytes;
+    if (track) bytes = await recordingBytes(track);
+    else {
       const res = await fetch(url, { signal: abort.signal });
-      if (res.ok) {
-        const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
-        const until = { start: 3.36, end: 3.68, w10: 2.1, ready: 3.4, pre: 3.6 }[entry.id];
-        // 영어 듣기와 과목별 별도 대본은 문장 중간이 잘리지 않게 합니다.
-        return await emit(job, buffer, { at: Math.max(0, due - ctx.currentTime), until: url.includes('/common-') ? until : undefined });
-      }
+      if (res.ok) bytes = await res.arrayBuffer();
     }
-  } catch {} finally { clearTimeout(timer); }
-  if (job === current) return new Promise(onend => speak(text, { delay: Math.max(0, due - ctx.currentTime) * 1000, onend }));
+    if (bytes && !abort.signal.aborted) return ctx.decodeAudioData(bytes);
+  }
+  // 요청을 취소해도 이미 시작된 디코딩은 멈추지 않으므로 전체 대기 시간을 제한합니다.
+  item.promise = within(load(), 5000).then(buffer => {
+    if (buffer && !abort.signal.aborted) return buffer;
+    abort.abort();
+    if (prepared.get(id) === item) prepared.delete(id);
+    return null;
+  });
+  return item.promise;
+}
+
+// 재생을 예약하지 않고 파일과 타종만 준비합니다. 음소거·화면 안내는 네트워크를 사용하지 않습니다.
+export function warmAnnouncement(key, entry, voice = 'on') {
+  if (!entry || voice === 'off' || !broadcastLevel()) return;
+  const ctx = ac();
+  if (!ctx) return;
+  prepareRecordings().then(() => {
+    if (!broadcastLevel()) return;
+    const source = broadcastSource(key, entry, voice);
+    if (source === 'recording') return decoded(ctx, null, recordingFor(key, entry.id));
+    if (source !== 'none') signal(ctx, entry, source === 'bell');
+    if (source === 'practice') {
+      decoded(ctx, practiceURL(key, entry));
+      const more = followURL(key, entry);
+      if (more) decoded(ctx, more);
+    }
+  }).catch(() => {});
+}
+
+// 본령처럼 이미 타종한 구간은 반복하지 않습니다. 음성만 있는 종료 예고는 실패할 때 짧게 울립니다.
+async function backupVoice(job, entry, delay = 0, preferred) {
+  const text = entry.audioText || entry.text;
+  const onstart = () => job.onFallback?.('기기 음성으로 안내합니다. 음량은 다음 재생부터 적용됩니다.');
+  const ok = await new Promise(onend => speak(text, { delay, preferred, volume: strength(), onstart, onend }));
+  if (ok || current !== job || !broadcastLevel()) return;
+  if (job.ctx && entry.bell === 'warn') {
+    job.onFallback?.('음성을 재생하지 못해 알림음으로 안내합니다.');
+    return emit(job, signal(job.ctx, entry, true));
+  }
+  job.onFallback?.(job.ctx && entry.bell ? '음성을 재생하지 못해 타종만 울립니다.' : '음성을 재생할 수 없습니다. 소리 설정을 확인해 주세요.');
+}
+
+async function builtIn(job, key, entry, onlyBell) {
+  const { ctx } = job;
+  const chime = signal(ctx, entry, onlyBell);
+  const ringing = chime && emit(job, chime);
+  if (onlyBell) return ringing;
+  const url = practiceURL(key, entry);
+  // 시보가 끝나고 안내가 이어질 때 실제 녹음과 비슷한 여백을 둡니다.
+  const gap = { pre: 1.08, ready: 1.07, start: .81, end: .76 };
+  const due = ctx.currentTime + (chime ? chime.duration + (gap[entry.id] ?? .5) : .08);
+  const main = decoded(ctx, url);
+  const more = followURL(key, entry);
+  const tail = more && decoded(ctx, more);
+  const buffer = await main;
+  if (job !== current || !broadcastLevel()) return ringing;
+  const wait = Math.max(0, due - ctx.currentTime);
+  if (buffer) {
+    const first = emit(job, buffer, { at: wait });
+    const nextAt = ctx.currentTime + wait + buffer.duration + .86;
+    const extra = tail && await tail;
+    if (current !== job || !extra || !broadcastLevel()) return first;
+    return Promise.all([first, emit(job, extra, { at: Math.max(0, nextAt - ctx.currentTime) })]);
+  }
+  // 설치 직후 네트워크가 끊기면 기존 연습 파일 또는 기기 음성으로 보완합니다.
+  await Promise.all([ringing, backupVoice(job, entry, wait * 1000)]);
 }
 
 async function run(job, key, entry, voice, paper) {
   const { ctx } = job;
+  const first = entry.id === 'start' && key !== 'eng' && paper > 0;
+  if (first && ctx) warmPages();
+  if (voice !== 'off' && broadcastLevel()) await within(prepareRecordings(), 250);
+  if (current !== job) return;
+  let source = broadcastLevel() ? broadcastSource(key, entry, voice) : 'none';
+  const track = recordingFor(key, entry.id);
   if (!ctx) {
-    if (voice === 'on') await new Promise(onend => speak(entry.audioText || entry.text, { onend }));
+    if (source !== 'none' && voice === 'on' && broadcastLevel()) {
+      await backupVoice(job, entry, 0, practiceURL(key, entry));
+    } else if (source !== 'none' || first) job.onFallback?.('이 기기에서 소리를 재생할 수 없습니다. 브라우저의 소리 설정을 확인해 주세요.');
     return;
   }
-  const first = entry.id === 'start' && key !== 'eng' && paper > 0;
-  if (first) warmPages();
-  if (voice !== 'off') await prepareRecordings();
-  if (current !== job) return;
-  const track = recordingFor(key, entry.id);
-  const real = hasRecording(track);
-  // 설치한 한 세트 안에서는 원본에 없는 보조 안내를 다른 목소리로 읽지 않습니다.
-  if (!real && key !== 'naesin' && installed(key === 'lang2' ? 36922 : 36921)) voice = 'off';
-  if (voice === 'bell' && !entry.bell) voice = 'off';
   let buffer;
-  if (real && voice !== 'off' && (voice !== 'bell' || track.bellEnd)) {
-    try {
-      const bytes = await recordingBytes(track);
-      if (bytes) buffer = await ctx.decodeAudioData(bytes);
-    } catch { voice = 'bell'; }
+  if (source === 'recording') {
+    buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
     if (current !== job) return;
+    if (!buffer) {
+      job.onFallback?.('녹음을 재생하지 못했습니다. 연습 타종으로 안내합니다.');
+      source = 'bell';
+    }
   }
-  if (first || voice !== 'off') duckNoise(true);
+  if (!broadcastLevel()) source = 'none';
+  if (first || source !== 'none') duckNoise(true);
   const pages = first && openingPages(paper);
   let announcement;
-  if (voice !== 'off') {
-    if (buffer) {
-      // 타종과 음성이 한 파일입니다. 파일 앞 무음만 덜어내고 종을 겹쳐 울리지 않습니다.
-      const offset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
-      announcement = emit(job, buffer, { offset, until: voice === 'bell' ? track.bellEnd : track.until });
-    } else announcement = builtIn(job, entry, voice);
-  }
+  if (source === 'recording') {
+    // 타종과 음성은 같은 파일에 있습니다. 음높이와 재생 속도를 그대로 유지합니다.
+    const offset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
+    const until = voice === 'bell' ? track.bellEnd : track.until;
+    announcement = emit(job, buffer, { offset, until });
+    if (voice !== 'bell' && track.next && buffer.duration >= track.next[1]) {
+      const [from, end] = track.next;
+      const next = emit(job, buffer, { offset: from, until: end, at: until - offset + .35 });
+      announcement = Promise.all([announcement, next]);
+    }
+  } else if (source !== 'none') announcement = builtIn(job, key, entry, source === 'bell');
   await Promise.all([pages, announcement]);
 }
 
-export function announce(key, entry, { voice = 'on', paper = 0 } = {}) {
+// 재생 위치는 브라우저 타이머 대신 실제 소리가 흐르는 시계로 읽습니다.
+export function announcementTime() {
+  if (!current?.ctx || current.started == null || !current.until) return null;
+  const { ctx, started, until } = current;
+  return { elapsed: Math.max(0, ctx.currentTime - started), total: until - started };
+}
+
+export function announce(key, entry, { voice = 'on', paper = 0, onFallback } = {}) {
   silence(); stopPreview();
   const ctx = ac();
   let done;
   const finished = new Promise(resolve => { done = resolve; });
-  const job = current = { ctx, sources: new Set(), abort: new AbortController(), done };
-  run(job, key, entry, voice, paper).catch(() => {}).finally(() => {
+  const job = current = { ctx, onFallback, sources: new Set(), done };
+  run(job, key, entry, voice, paper).catch(() => {
+    if (current === job) onFallback?.('안내방송을 재생하지 못했습니다. 소리 설정을 확인해 주세요.');
+  }).finally(() => {
     if (current === job) { current = null; duckNoise(false); }
     done();
   });

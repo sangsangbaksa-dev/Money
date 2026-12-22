@@ -3,12 +3,12 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, $$, app, esc, fmt, hm, ymd } from '../core/util.js';
-import { NOISE_LABELS, NOISE_PRESETS } from '../domain/data.js';
 import { isObj } from '../domain/model.js';
-import { bell, meterLevel, previewSound, setLevel, stopNoise, stopPreview } from '../lib/noise.js';
+import { bell, meterLevel, stopNoise } from '../lib/noise.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { keepAwake } from '../services/device.js';
-import { nzFreq, nzStart } from '../services/sound.js';
+import { glyph, mountMixer, savedMix, selectButton } from '../services/noise-mixer.js';
+import { nzStart } from '../services/sound.js';
 import { STUDY_SUBS, addStudy, tabTitle } from './study.js';
 
 // ───────── 시험장 소리 · 집중 타이머 ─────────
@@ -33,20 +33,6 @@ onNavigate(v => { if (v !== 'noise') disposeStudio?.(); if (v !== 'exam' && !(v 
 export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && Date.now() >= f.end) endFocus(!quiet); }
 
 // 이 화면만 쓰는 아이콘. 재생 중에는 재생 아이콘을 정지 아이콘으로 바꿉니다.
-const paths = {
-  hum: 'M3 8h11a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M5 16h8a3 3 0 1 1-3 3',
-  paper: 'M5 3h9l5 5v13H5zM14 3v6h5M8.5 13h7m-7 4h5',
-  pencil: 'm4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4',
-  cough: 'M4 20v-4a7 7 0 1 1 10-9l2 4h-3v4h-3v5M18 8l2-2m-2 6h3m-3 4 2 2',
-  chair: 'M5 13V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8M4 13h16v3H4zM7 16l-1 5m11-5 1 5',
-  steps: 'M4 13C1 8 4 3 7 3c3 0 3 6 2 9zM5 16l4-1 .5 2a2 2 0 0 1-4 1zM15 16c-2-5-1-10 2-10 3 0 5 6 3 11zM15 19l4 1a2 2 0 0 1-4-1z',
-  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
-  reset: 'M4 10a8 8 0 1 1 1 7M4 5v5h5',
-  bell: 'M8 20a5 5 0 0 0 8 0m-7-16a7 7 0 0 0-4 6c0 4-1 5-2 7h18c-1-2-2-3-2-7a7 7 0 0 0-4-6 3 3 0 0 0-6 0',
-  play: 'M7 5v14l12-7z', stop: 'M6 6h12v12H6z', arrow: 'M4 12h15m-6-6 6 6-6 6',
-};
-const glyph = key => `<svg class="ic ss-${key}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
-
 // 창가에 놓인 시험지와 1교시 본령 시각을 가리키는 벽시계
 const classroom = `<svg class="ss-classroom" viewBox="0 0 246 164" fill="none" aria-hidden="true">
   <defs>
@@ -91,47 +77,18 @@ function focusPanel(fc, f) {
         <svg viewBox="0 0 120 4" aria-hidden="true"><path d="M2 2h116"/><path d="M2 2h116" id="frp" pathLength="100"/></svg>
       </div>
       <div class="ss-actions">
-        <button class="btn" id="ftog">${glyph(f ? 'stop' : 'play')}${f ? '그만하고 기록' : '집중 시작'}</button>
-        <button class="btn" id="tog"><span class="ss-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>소리 켜기</span></button>
+        <button class="btn" id="ftog">${glyph(f ? 'stop' : 'play')}${f ? '종료 후 기록' : '집중 시작'}</button>
+        <button class="btn" id="tog" aria-pressed="false"><span class="ss-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>주변음 켜기</span></button>
       </div>
     </div>
     <div class="ss-options">
       <div class="seg" id="fmin" role="group" aria-label="집중 시간">${[25, 50, 80, 100].map(m => `<button data-fm="${m}">${m}분</button>`).join('')}</div>
       <div id="fsub" role="group" aria-label="과목">${STUDY_SUBS.map(x => `<button class="chipb" data-fs="${x}">${x}</button>`).join('')}</div>
-      <label class="switch ss-ramp"><span>점점 잦아지게<small>집중 시간 동안 소음 빈도 1단계부터 5단계까지</small></span>
+      <label class="switch ss-ramp"><span>소음 빈도 자동 조절<small>집중 시간 동안 1단계에서 5단계까지</small></span>
         <input type="checkbox" role="switch" id="framp" ${(f || fc).ramp ? 'checked' : ''} ${f ? 'disabled' : ''}></label>
-      <p>${glyph('bell')}끝나면 종료령이 울리고 순공 시간에 더해집니다.</p>
+      <p>${glyph('bell')}종료령이 울리면 순공 시간에 더해집니다.</p>
     </div>
   </section>`;
-}
-
-const tracks = Object.entries(NOISE_LABELS);
-function mixPanel() {
-  return `<section class="card ss-mixer" aria-label="시험장 소리 설정">
-    <div class="ss-bar"><h2>소음 빈도</h2><b id="mvb"></b></div>
-    <div class="seg" role="group" aria-label="소음 빈도 선택">${Object.entries(NOISE_PRESETS).map(([k, p]) => `<button data-p="${k}">${p.name}</button>`).join('')}</div>
-    <div class="ss-rate"><input type="range" min="1" max="5" step="1" id="mv" aria-label="소음 빈도 1~5단계, 높을수록 자주">
-      <div aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div></div>
-    <div class="ss-bar"><h2>소리별 음량</h2><button id="ss-reset" aria-label="음량 기본값으로 복원">${glyph('reset')}기본값</button></div>
-    ${tracks.map(([k, l]) => `<div class="slider">
-      <label for="ss-${k}">${glyph(k)}${k === 'paper' ? '시험지 넘김' : l}</label>
-      <input type="range" min="0" max="1" step=".05" data-n="${k}" id="ss-${k}" aria-label="${l}">
-      <span aria-hidden="true"></span>
-      <button class="iconbtn sm" data-t="${k}" aria-label="${l} 들어보기">${glyph('play')}</button>
-    </div>`).join('')}
-    <button id="ss-exam">내 소리로 시험 보기${glyph('arrow')}</button>
-  </section>`;
-}
-
-// 폭이 좁은 화면에서도 손잡이 위치와 숫자가 동시에 보이도록 맞춥니다.
-function paintRange(input, value, label) {
-  input.value = value;
-  input.setAttribute('aria-valuetext', label);
-  input.style.setProperty('--filled', 100 * (value - input.min) / (input.max - input.min) + '%');
-}
-function selectButton(b, active) {
-  b.classList.toggle('on', active);
-  b.setAttribute('aria-pressed', String(active));
 }
 
 // 직전 다섯 번의 실제 출력값을 재생 버튼 옆에 표시합니다.
@@ -157,87 +114,38 @@ function monitor() {
 let disposeStudio;
 export function noise() {
   disposeStudio?.();
-  const saved = store.get('noiseLv', {}), lv = { ...NOISE_PRESETS.normal }; delete lv.name;
-  for (const [k] of tracks) if (Number.isFinite(saved?.[k])) lv[k] = Math.min(1, Math.max(0, saved[k]));
-  if (+saved?.step >= 1 && +saved.step <= 5) lv.step = Math.round(+saved.step);
+  const lv = savedMix();
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };
   if (![25, 50, 80, 100].includes(fc.min)) fc.min = 50;
   const f = focusRun(), ramp = !!f?.ramp;
   app.innerHTML = head('시험장 소리') + `<div class="ss-studio">
-    <div class="ss-left">${focusPanel(fc, f)}<div id="studio-broadcast"></div></div>${mixPanel()}
+    <div class="ss-left">${focusPanel(fc, f)}<div id="studio-broadcast"></div></div>
+    <section class="card ss-mixer" aria-label="시험장 소리 설정"></section>
   </div>`;
+  let on = false;
+  const save = () => store.set('noiseLv', lv);
+  const { stopSample, showRate } = mountMixer($('.ss-mixer'), {
+    lv, active: () => on, ramp, save,
+    use: () => {
+      save();
+      store.set('cfg', { ...store.get('cfg', {}), noise: 'custom', nstep: '' });
+      go('setup');
+    },
+  });
   const release = mountBroadcast($('#studio-broadcast'), { levels: () => lv });
-  const tog = $('#tog'), watch = monitor(), slider = $('#mv'), reset = $('#ss-reset');
-  let on = false, preview = null;
-
-  const stopSample = () => {
-    if (!preview) return;
-    const { btn, label } = preview;
-    preview = null; stopPreview();
-    btn.innerHTML = glyph('play'); btn.classList.remove('ss-playing');
-    btn.setAttribute('aria-label', label);
-  };
+  const tog = $('#tog'), watch = monitor(), slider = $('#mv');
+  if (ramp) showRate(rampStep(f));
   disposeStudio = () => {
     watch(false); stopSample(); release?.(); disposeStudio = null;
   };
   const setOn = v => {
     stopSample(); on = v;
     if (on) nzStart({ ...lv, step: ramp ? rampStep(f) : lv.step }); else stopNoise();
-    tog.lastElementChild.textContent = on ? '소리 끄기' : '소리 켜기';
+    tog.lastElementChild.textContent = on ? '주변음 끄기' : '주변음 켜기';
     tog.setAttribute('aria-pressed', String(on));
     watch(on);
   };
   tog.onclick = () => setOn(!on);
-  $('#ss-exam').onclick = () => {
-    store.set('noiseLv', lv);
-    store.set('cfg', { ...store.get('cfg', {}), noise: 'custom', nstep: '' });
-    go('setup');
-  };
-
-  const showRate = step => {
-    const label = step + '단계';
-    paintRange(slider, step, label); slider.disabled = ramp;
-    $('#mvb').textContent = (ramp ? '자동 · ' : '') + label;
-    $$('[data-p]', $('.ss-mixer')).forEach(b => {
-      selectButton(b, NOISE_PRESETS[b.dataset.p].step === step); b.disabled = ramp;
-    });
-    if (on) nzFreq(step);
-  };
-  const setRate = step => {
-    lv.step = step; showRate(step); store.set('noiseLv', lv);
-  };
-  slider.oninput = () => setRate(+slider.value);
-  $$('[data-p]', $('.ss-mixer')).forEach(b => b.onclick = () => setRate(NOISE_PRESETS[b.dataset.p].step));
-  showRate(ramp ? rampStep(f) : lv.step);
-
-  const inputs = $$('.ss-mixer [data-n]');
-  const paintVolume = input => {
-    const k = input.dataset.n, label = Math.round(lv[k] * 100) + '%';
-    paintRange(input, lv[k], label);
-    input.nextElementSibling.textContent = label;
-    input.closest('.slider').classList.toggle('ss-silent', lv[k] === 0);
-    reset.disabled = tracks.every(([n]) => lv[n] === NOISE_PRESETS.normal[n]);
-    if (on) setLevel(k, lv[k]);
-  };
-  for (const input of inputs) {
-    paintVolume(input);
-    input.oninput = () => { lv[input.dataset.n] = +input.value; paintVolume(input); store.set('noiseLv', lv); };
-  }
-  reset.onclick = () => {
-    for (const [k] of tracks) lv[k] = NOISE_PRESETS.normal[k];
-    inputs.forEach(paintVolume); store.set('noiseLv', lv);
-  };
-  for (const btn of $$('.ss-mixer [data-t]')) btn.onclick = async () => {
-    const same = preview?.btn === btn;
-    stopSample(); if (same) return;
-    const current = { btn, label: btn.getAttribute('aria-label') };
-    preview = current;
-    btn.innerHTML = glyph('stop'); btn.classList.add('ss-playing');
-    btn.setAttribute('aria-label', NOISE_LABELS[btn.dataset.t] + ' 미리듣기 정지');
-    try { await previewSound(btn.dataset.t); }
-    catch { if (preview === current) toast('소리를 재생할 수 없습니다.'); }
-    finally { if (preview === current) stopSample(); }
-  };
 
   // 시간·과목 선택과 집중 기록
   const choose = (selector, key, value) => {

@@ -6,22 +6,20 @@
 //
 // 6줄 × 4열 교실에 24자리를 두고, 소리마다 자리를 골라 거리와 방향을 준다.
 // 오디오를 못 쓰는 브라우저면 모든 함수가 조용히 넘어가요 (시험은 그대로 진행).
-// 녹음을 못 받으면(첫 실행이 오프라인 등) 공조음·초침만 짧은 합성음으로 대신하고 나머지는 조용히 넘어가요.
-import { FILES, roomIR, synthHum, synthTick, tone } from './noise-synth.js';
-import { openBooklets, soundGroup } from './noise-effects.js';
-const opening = soundGroup(), sample = soundGroup();
-let capturing = null, announcing = false;
+// 녹음이 늦어지면 공조음과 초침, 시험지 넘김은 기기에서 만든 소리로 대신합니다.
+import { FILES, loopPoints, roomIR, synthHum, synthPages, synthTick, tone } from './noise-synth.js';
+import { openBooklets, soundGroup, soundStage, fadeOut } from './noise-effects.js';
+let stage, announcing = false;
+const opening = soundGroup(src => stage.stop(src)), sample = soundGroup(src => stage.stop(src));
 export const stopPreview = sample.stop, stopOpening = opening.stop;
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
-let timers = new Set(), levels = {}, running = false, paused = false;
-const live = new Set();   // 이미 예약된 한 번짜리 소리(발소리 여러 걸음 등). 끌 때 같이 멈춰요
-let bufs = {}, beds = [], tickTimer = null;
+const timers = new Set(), bufs = {}, last = {};
+let levels = {}, running = false, paused = false, beds = false;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const unhook = nodes => nodes.forEach(n => { try { n?.disconnect?.(); } catch {} });
 const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.add(id); return id; };
 
 export function ac() {
@@ -42,12 +40,13 @@ export function ac() {
         wetBus.connect(verb); verb.connect(tone); tone.connect(lv); lv.connect(comp);
       }
       dryBus.connect(comp); comp.connect(master); master.connect(c.destination);
+      stage = soundStage(c, dryBus, wetBus, sceneLevel);
       if (c.createAnalyser) { meter = c.createAnalyser(); meter.fftSize = 1024; master.connect(meter); }
       seats = [];
       for (let r = 0; r < 6; r++) for (let col = 0; col < 4; col++) {
         const x = (col - 1.5) * 1.2, z = (r - 2.3) * 1.1;
         if (Math.abs(x) < .7 && Math.abs(z) < .6) continue;   // 내 자리
-        seats.push({ pan: Math.max(-.9, Math.min(.9, x / 2.4)), dist: Math.max(.9, Math.hypot(x, z)) });
+        seats.push({ pan: x / Math.hypot(x, 1 + .5 * Math.abs(z)), dist: Math.max(.9, Math.hypot(x, z)), back: z > 0 });
       }
     } catch { ctx = null; return null; }
   }
@@ -57,7 +56,7 @@ export function ac() {
 
 // 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
 if (typeof document !== 'undefined') {
-  const wake = () => { if (ctx && ctx.state === 'suspended') { try { ctx.resume?.()?.catch?.(() => {}); } catch {} } };
+  const wake = () => { if (ctx) ac(); };
   document.addEventListener('pointerdown', wake, true);
   document.addEventListener('keydown', wake, true);
 }
@@ -82,122 +81,102 @@ function load(kinds) {
     if (bufs[n]) return null;
     if (pending[n]) return pending[n];
     let p;
-    try { p = fetch(new URL(n + '.mp3', base)); } catch { return null; }
+    try { p = fetch(new URL(n + '.mp3', base), { signal: globalThis.AbortSignal?.timeout?.(7000) }); } catch { return null; }
     return (pending[n] = Promise.resolve(p).then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); })
       .then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {}).finally(() => { delete pending[n]; }));
   })).catch(() => {});
 }
 export const warmPages = () => load(['paper']);
+function within(task, ms) {
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(resolve, ms); });
+  return Promise.race([task, timeout]).finally(() => clearTimeout(timer));
+}
+function sheets() {
+  // 한 장만 도착했을 때도 같은 녹음이 22번 겹치지 않게 빈 자리만 채웁니다.
+  return [bufs.page1, bufs.page2, bufs.page3].filter(Boolean).length >= 2 ? bufs : { ...synthPages(ctx), ...bufs };
+}
 export function openingPages(level) {
   if (!level || !ac()) return;
   const start = ctx.currentTime;
-  const ready = warmPages();
-  const timeout = new Promise(resolve => setTimeout(resolve, 1400));
-  return opening.play(Promise.race([ready, timeout]), group => {
-    openBooklets(seats, bufs, lvl(level), (b, opts) => play(b, { ...opts, group }), ctx.currentTime - start);
+  // 늦게 도착한 음원을 기다리다 본령과 어긋나지 않도록 첫 반응 시각까지만 기다립니다.
+  return opening.play(within(warmPages(), 160), group => {
+    const paper = sheets();
+    openBooklets(seats, paper, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), ctx.currentTime - start);
   });
 }
-const get = kind => { const have = FILES[kind].filter(n => bufs[n]); return have.length ? bufs[pick(have)] : null; };
-const lenOf = b => (Number.isFinite(b?.duration) ? b.duration : (b?.length || 0) / (ctx.sampleRate || 44100));
-
-// 녹음 조각을 자리에 놓고 재생. offset/dur로 긴 녹음의 일부만, 앞뒤는 부드럽게. 다 울리면 연결을 끊어요.
-function play(b, { seat = pick(seats), gain = 1, offset = 0, dur, rate = 1, at = 0, lp, hp, group = capturing } = {}) {
-  if (!ctx || !b || !seat || !(gain > 0)) return;
-  const total = lenOf(b);
-  offset = Math.max(0, Math.min(offset, total));
-  const len = Math.min(dur ?? total, total - offset) / rate;
-  if (!(len > 0)) return;
-  const t = ctx.currentTime + at, src = ctx.createBufferSource();
-  src.buffer = b; if (src.playbackRate) src.playbackRate.value = rate;
-  const fade = Math.min(.08, len / 4);
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + fade);
-  env.gain.setValueAtTime(1, t + len - fade); env.gain.linearRampToValueAtTime(0, t + len);
-  const nodes = [src, env];
-  src.connect(env); let node = env;
-  if (hp) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; node.connect(f); node = f; nodes.push(f); }
-  const air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = Math.min(lp || 18000, 16000 / (.55 + seat.dist * .4));
-  const g = ctx.createGain(); g.gain.value = gain / (.55 + seat.dist * .45);
-  const send = ctx.createGain(); send.gain.value = .08 + seat.dist * .06;
-  node.connect(air); air.connect(g); nodes.push(air, g, send);
-  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = seat.pan; g.connect(p); p.connect(dryBus); p.connect(send); nodes.push(p); }
-  else { g.connect(dryBus); g.connect(send); }
-  send.connect(wetBus);
-  live.add(src); group?.add(src);
-  src.onended = () => { live.delete(src); unhook(nodes); };
-  src.start(t, offset); src.stop(t + len + .02);
+function get(kind, files = FILES[kind], source = bufs) {
+  const have = files.map(f => source[f]).filter(Boolean);
+  if (!have.length) return;
+  const choices = have.length > 1 ? have.filter(b => b !== last[kind]) : have;
+  return (last[kind] = pick(choices));
 }
 
-// ───────── 소리들 ─────────
-function pencil(v, seat) {
+// ───────── 자리에서 들리는 소리 ─────────
+function pencil(hit, v) {
   const b = get('pencil'); if (!b) return;
-  const dur = Math.min(b.duration, rnd(1.5, 5)), off = rnd(0, Math.max(0, b.duration - dur));
-  play(b, { seat, gain: v * .7, offset: off, dur, rate: rnd(.95, 1.05) });
-  if (Math.random() < .1) play(get('click'), { seat, gain: v * .8, at: dur + rnd(.3, 1) });   // 샤프 딸깍
+  const dur = Math.min(b.duration * .92, rnd(1.35, 4.25)), rate = rnd(.94, 1.06);
+  const offset = rnd(0, b.duration - dur);
+  hit(b, { gain: v * (b === bufs.pencil2 ? .49 : .68), offset, dur, rate, hp: 115, lp: rnd(6400, 10000) });
+  if (Math.random() < .1) hit(get('click'), { gain: v * .77, at: dur / rate + rnd(.3, 1) });
 }
-function paper(v, seat) { play(get('paper'), { seat, gain: v * .96, rate: rnd(.93, 1.07), hp: 145, dur: rnd(1.65, 2.4) }); }
-function cough(v, seat) {
-  const s = seat || pick(seats);
-  play(get('cough'), { seat: s, gain: v * 1.1, rate: rnd(.92, 1.06) });
-  if (Math.random() < .3) play(get('sniff'), { seat: s, gain: v * .7, at: rnd(1.2, 2.5) });
+function paper(hit, v) {
+  const b = get('paper', ['page1', 'page2', 'page3']) || get('paper', FILES.paper, synthPages(ctx));
+  hit(b, { gain: v * .96, offset: rnd(.03, .24), rate: rnd(.91, 1.11), hp: 240, dur: rnd(1.52, 2.34) });
+  if (Math.random() < .24) hit(bufs.page4, { gain: v * .43, hp: 350, at: rnd(1.42, 1.91) });
 }
-function chair(v, seat) {
-  const s = seat || pick(seats), b = get('chair');
-  if (b) { const dur = rnd(.5, 1.4); play(b, { seat: s, gain: v * 1.1, offset: rnd(0, Math.max(0, b.duration - dur)), dur, lp: 2400, rate: rnd(.8, 1) }); }
-  if (Math.random() < .5) play(get('knock'), { seat: s, gain: v * .6, at: rnd(.2, 1) });
+function cough(hit, v) {
+  hit(get('cough'), { gain: v * 1.1, rate: rnd(.92, 1.06) });
+  if (Math.random() < .3) hit(get('sniff'), { gain: v * .7, at: rnd(1.2, 2.5) });
 }
-// 감독관: 걸음 녹음을 이어 붙여 교실을 가로지르게
-function steps(v) {
-  const set = Math.random() < .5 ? ['step1', 'step2', 'step3', 'step4'] : ['step5', 'step6', 'step7', 'step8'];
-  const n = Math.floor(rnd(7, 12)), gap = rnd(.62, .74), x0 = rnd(-1, 1), x1 = -x0 + rnd(-.3, .3), z = rnd(-3, 3);
+function chair(hit, v) {
+  const b = get('chair'), dur = rnd(.5, 1.4);
+  if (b) hit(b, { gain: v * 1.1, offset: rnd(0, Math.max(0, b.duration - dur)), dur, hp: 85, lp: 2400, rate: rnd(.8, 1) });
+  if (Math.random() < .5) hit(get('knock'), { gain: v * .6, at: rnd(.2, 1) });
+}
+// 감독관은 같은 신발로 통로를 따라 이동합니다. 첫 걸음은 지금, 다음부터 보폭을 조금씩 다르게 합니다.
+function steps(hit, v) {
+  const start = Math.random() < .5 ? 0 : 4, set = FILES.step.slice(start, start + 4);
+  const n = Math.floor(rnd(7, 12)), gap = rnd(.62, .74), x0 = pick([-1, 1]) * rnd(.55, .9);
+  const x1 = -x0 + rnd(-.2, .2), z = rnd(-3, 3);
+  let at = 0;
   for (let i = 0; i < n; i++) {
-    const p = i / (n - 1), x = x0 + (x1 - x0) * p;
-    const seat = { pan: Math.max(-.9, Math.min(.9, x)), dist: Math.max(.9, Math.hypot(x * 2.5, z)) };
-    play(bufs[pick(set)] || get('step'), { seat, gain: v * .65 * (i % 2 ? .85 : 1), at: i * gap + rnd(-.02, .02), rate: rnd(.96, 1.04) });
+    const x = x0 + (x1 - x0) * i / (n - 1);
+    const seat = { pan: Math.max(-.9, Math.min(.9, x)), dist: Math.max(.9, Math.hypot(x * 2.5, z)), back: z > 0 };
+    hit(get('step', set) || get('step'), { seat, gain: v * .65 * (i % 2 ? .85 : 1), at, rate: rnd(.96, 1.04) });
+    at += gap + rnd(-.04, .04);
   }
 }
 const SOUNDS = { pencil, paper, cough, chair, steps };
-
-// 합성음(공조음·초침)은 noise-synth.js에 있어요.
-
-// ───────── 배경: 방 소음 + 벽시계 (계속 반복) ─────────
-function loopSrc(b, pan, gain, kind) {
-  const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
-  const dur = lenOf(b);
-  if (dur > .2) { src.loopStart = .05; src.loopEnd = dur - .05; }
-  if (kind === 'clock' && dur > 3) { src.loopStart = .5; src.loopEnd = 2.5; }
-  const g = ctx.createGain(); g.gain.value = gain;
-  const nodes = [src, g];
-  src.connect(g);
-  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(dryBus); nodes.push(p); }
-  else g.connect(dryBus);
-  src.start(ctx.currentTime, rnd(0, dur / 2));
-  return { src, g, nodes, kind };
+function spot(name, v = 1, seat = pick(seats), group) {
+  const hit = (b, opts) => stage.play(b, { seat, kind: group ? null : name, group, ...opts });
+  SOUNDS[name](hit, v);
 }
-// 바탕음은 아주 낮게(공조 .9→.45 ≈ -6dB, 시계 .35→.25 ≈ -3dB): 실제 고사실은 거의 조용하고 소리가 가끔 들려요.
-const BED = { hum: .45, clock: .25 };
-const bedLevel = k => lvl(levels[k]) * BED[k] * (announcing ? .42 : 1);
+
+// ───────── 공조음과 벽시계 ─────────
+const sceneLevel = k => lvl(levels[k]) * (announcing ? .42 : 1);
 export function duckNoise(on) {
   announcing = on;
-  for (const { g, kind } of beds) g.gain.setTargetAtTime(bedLevel(kind), ctx.currentTime, on ? .07 : .32);
+  stage?.adjust(null, on ? .07 : .32);
+}
+function bed(name, v = 1, group) {
+  const clock = name === 'clock';
+  const place = (b, pan, balance) => {
+    const loop = loopPoints(b, clock);
+    const offset = clock ? loop.start : rnd(0, loop.end);
+    stage.play(b, { seat: { pan, dist: 1 }, kind: group ? null : name, group, gain: v * balance,
+      hp: clock ? 170 : 42, lp: clock ? 3900 : 4600, offset, loop, dur: group ? 3 : undefined });
+  };
+  if (clock) place(bufs.clock1 || synthTick(ctx), .35, .25);
+  else if (bufs.room1 && bufs.room2) {
+    // 왼쪽 녹음이 더 크므로 양쪽에서 비슷한 세기로 들리게 맞춥니다.
+    place(bufs.room1, -.55, .37);
+    place(bufs.room2, .55, .49);
+  } else place(bufs.room1 || bufs.room2 || synthHum(ctx), 0, .45);
 }
 function startBeds() {
-  stopBeds();
-  const h = bedLevel('hum'), ck = bedLevel('clock');
-  if (bufs.room1 || bufs.room2) {
-    if (bufs.room1) beds.push(loopSrc(bufs.room1, -.55, h, 'hum'));
-    if (bufs.room2) beds.push(loopSrc(bufs.room2, .55, h, 'hum'));
-  } else beds.push(loopSrc(synthHum(ctx), 0, h, 'hum'));
-  if (bufs.clock1) beds.push(loopSrc(bufs.clock1, .35, ck, 'clock'));
-  else {
-    const tick = () => { if (!running) return; if (levels.clock > 0) play(synthTick(ctx), { seat: { pan: .35, dist: 3 }, gain: bedLevel('clock') }); tickTimer = later(tick, 1000); };
-    tickTimer = later(tick, 1000);
-  }
-}
-function stopBeds() {
-  beds.forEach(n => { try { n.src.stop(); } catch {} unhook(n.nodes); });
-  beds = [];
-  if (tickTimer) { clearTimeout(tickTimer); timers.delete(tickTimer); tickTimer = null; }
+  if (beds || !running || paused) return;
+  bed('hum'); bed('clock'); beds = true;
 }
 
 // ───────── 스케줄 ─────────
@@ -210,18 +189,20 @@ function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
     if (!running) return;
-    if (levels[name] > 0 && !paused && !announcing) { try { SOUNDS[name](lvl(levels[name])); } catch {} }
+    if (levels[name] > 0 && !paused && !announcing) { try { spot(name); } catch {} }
     schedule(name);
   }, rnd(a, b) * 1000 * freq);
 }
-function writer() {
-  const seat = pick(seats);
+function writer(seat, index) {
   const loop = () => {
     if (!running) return;
-    if (levels.pencil > 0 && !paused && !announcing) { try { pencil(lvl(levels.pencil) * rnd(.6, 1), seat); } catch {} }
-    later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));   // 필기 간격 6~16초 × 빈도
+    const count = freq <= .5 ? 3 : freq <= 1 ? 2 : 1;
+    if (index < count && levels.pencil > 0 && !paused && !announcing) {
+      try { spot('pencil', rnd(.6, 1), seat); } catch {}
+    }
+    later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));
   };
-  later(loop, rnd(0, 4000));
+  later(loop, rnd(250, 4000));
 }
 
 export function startNoise(lv) {
@@ -230,22 +211,29 @@ export function startNoise(lv) {
   for (const k of NAMES) if (lv && k in lv) levels[k] = lvl(lv[k]);
   running = true; paused = hideNow();
   Object.keys(RATE).forEach(schedule);
-  for (let i = 0; i < (freq <= .5 ? 3 : freq <= 1 ? 2 : 1); i++) writer();   // 동시에 쓰는 사람: 빈도가 높을수록 많게(1~3명)
+  const table = [...seats];
+  for (let i = 0; i < 3; i++) writer(table.splice(Math.floor(Math.random() * table.length), 1)[0], i);
   if (levels.paper) warmPages();
-  load(['room', 'clock']).then(() => { if (running && levels === me && !paused) { try { startBeds(); } catch {} } }).catch(() => {});
+  within(load(['room', 'clock']), 1800).then(() => { if (levels === me) startBeds(); }).catch(() => {});
   load();
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;
-  levels[name] = v = lvl(v);
-  beds.forEach(n => { if (n.kind === name) n.g.gain.setTargetAtTime(bedLevel(name), ctx.currentTime, .04); });
+  levels[name] = lvl(v);
+  stage?.adjust(name, levels[name] ? .04 : .006);
 }
-export function setMaster(v) { if (!ac() || !Number.isFinite(+v)) return; master.gain.value = Math.max(0, Math.min(1.5, +v)); }
+export function setMaster(v) {
+  if (!ac() || !Number.isFinite(+v)) return;
+  master.gain.setTargetAtTime(Math.max(0, Math.min(1.5, +v)), ctx.currentTime, .012);
+}
+function stopScene() {
+  stopPreview(); stopOpening();
+  stage?.stopAll(); beds = false;
+}
 export function stopNoise() {
-  running = false; stopPreview(); stopOpening();
+  running = false;
   timers.forEach(t => clearTimeout(t)); timers.clear();
-  try { stopBeds(); } catch {}
-  live.forEach(src => { try { src.stop(); } catch {} }); live.clear();
+  stopScene();
 }
 // 화면이 숨겨지면(다른 앱·탭, 화면 끔) 소리를 멈췄다가 돌아오면 다시 켜요. 진행 중인 시험만 예외(시험장 소리는 계속)
 const hideNow = () => { try { return document.visibilityState === 'hidden' && document.body?.dataset.view !== 'exam'; } catch { return false; } };
@@ -253,25 +241,18 @@ try {
   document.addEventListener('visibilitychange', () => {
     const p = hideNow(); if (p === paused) return;
     paused = p;
-    if (p) { stopPreview(); stopOpening(); try { stopBeds(); } catch {} live.forEach(src => { try { src.stop(); } catch {} }); live.clear(); }
+    if (p) stopScene();
     else if (running && ctx) { ac(); try { startBeds(); } catch {} }
   });
 } catch {}
 // 들어보기: 가까운 자리에서 한 번
 const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };
 export async function previewSound(name, gain = .8) {
-  if (!ac() || !NEED[name]) return;
-  return sample.play(load(NEED[name]), group => {
-    const seat = { pan: rnd(-.4, .4), dist: 1.2 };
-    capturing = group;
-    try {
-      if (name === 'clock' && !bufs.clock1) {
-        for (let i = 0; i < 3; i++) play(synthTick(ctx), { seat, gain: .5, at: i });
-      } else if (name === 'hum' || name === 'clock') {
-        const b = name === 'hum' ? bufs.room1 || bufs.room2 || synthHum(ctx) : bufs.clock1;
-        play(b, { seat, gain: name === 'hum' ? 1.6 : .5, dur: 3 });
-      } else SOUNDS[name](lvl(gain), seat);
-    } finally { capturing = null; }
+  const v = lvl(gain);
+  if (!v || !Object.hasOwn(NEED, name) || !ac()) { stopPreview(); return; }
+  return sample.play(within(load(NEED[name]), 2500), group => {
+    if (name === 'hum' || name === 'clock') bed(name, v, group);
+    else spot(name, v, { pan: rnd(-.4, .4), dist: 1.2 }, group);
   });
 }
 
@@ -287,11 +268,18 @@ export function meterLevel() {
   } catch { return 0; }
 }
 
-export function bell(kind) {
+const ringing = new Map();
+export function stopBell() {
+  for (const [src, { volume, at }] of ringing) fadeOut(src, volume, at);
+  ringing.clear();
+}
+
+export function bell(kind, level = 1) {
   if (!ac()) return;
+  stopBell();
   try {
     const t = ctx.currentTime + .02;
     const seq = { ready: [659, 784], start: [523, 659, 784, 1047], warn: [880, 880], end: [1047, 784, 659, 523] }[kind] || [880];
-    seq.forEach((f, i) => tone(ctx, comp, wetBus, f, t + i * .45, 1.3, .22));
+    seq.forEach((f, i) => tone(ctx, comp, wetBus, f, t + i * .45, 1.3, .22 * level, ringing));
   } catch {}
 }

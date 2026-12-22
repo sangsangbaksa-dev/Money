@@ -1,5 +1,5 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
-import { go, hasView, registerViews, render, setGate, tabOf } from './core/router.js';
+import { go, hasView, onNavigate, registerViews, render, setGate, tabOf } from './core/router.js';
 import { S, SUBJ } from './core/state.js';
 import { onPulled, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
@@ -14,7 +14,7 @@ import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
 import { exam, restoreRun } from './exam/session.js';
-import { saveRun } from './exam/guard.js';
+import { isCurrent, ownRun, pendingRun, readDraft, saveRun } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { academy, resetAcademy } from './views/academy.js';
@@ -102,10 +102,14 @@ const view = () => document.body.dataset.view;
 let lastUid = '';
 acct.onAuth(u => {
   if (!u || u.id !== lastUid) resetAcademy(); lastUid = u?.id || '';
-  if (S.run && view() !== 'exam' && !(() => { try { return localStorage.getItem('md.examRun') || ''; } catch { return '{'; } })().startsWith('{')) S.run = null;
+  if (S.run && (!ownRun() || (acct.required && S.run.owner !== u?.id))) {
+    S.run = null; readDraft();
+    if (view() === 'exam' || view() === 'score') return go(u ? homeOf() : 'account');
+  }
+  if (!S.run) readDraft();
   if (u) syncSoon(0);
   if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
-  else if (view() !== 'exam') render(u || !acct.required ? view() : 'account');
+  else if (!['exam', 'score'].includes(view())) render(u || !acct.required ? view() : 'account');
 });
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
@@ -113,21 +117,44 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
 if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
-render();
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
-(function resumeRun() {
-  let x = null; try { x = JSON.parse(localStorage.getItem('md.examRun')); } catch {}
-  if (!x) return;
-  let r = null; try { r = S.run ? null : restoreRun(x); } catch {}
-  if (!r) { try { localStorage.setItem('md.examRun', 'null'); } catch {} return; }
+function resumeRun(notify) {
+  const x = readDraft();
+  let r = null; try { if (x) r = restoreRun(x); } catch {}
   S.run = r;
-  setTimeout(() => { if (S.run === r && document.body.dataset.view !== 'exam') toast('보던 시험이 있습니다. 시험 탭에서 이어서 볼 수 있습니다.'); }, 1500);
-})();
-addEventListener('pagehide', () => { if (S.run) saveRun(true); });
+  if (!r || !notify) return;
+  setTimeout(() => {
+    if (S.run !== r || !['home', 'setup'].includes(view())) return;
+    toast(r.i < r.queue.length ? '시험 탭에서 보던 시험을 이어서 볼 수 있습니다.' : '시험 탭에서 채점을 이어서 할 수 있습니다.');
+  }, 1500);
+}
+resumeRun(true);
+render();
+const inExam = () => view() === 'exam' || view() === 'score';
+// 채점 입력은 입력할 때마다 저장합니다. 이미 채점한 결과 탭은 새 시험의 저장본을 건드리지 않습니다.
+addEventListener('pagehide', () => { if (S.run && view() === 'exam') saveRun(true); });
+onNavigate(next => {
+  if (next !== 'exam' && next !== 'score' && !isCurrent()) resumeRun(false);
+});
+addEventListener('storage', e => {
+  if (e.key === 'md.owner' && S.run && acct.required && e.newValue !== JSON.stringify(S.run.owner)) {
+    S.run = null;
+    if (inExam() || view() === 'setup') go('account');
+  }
+  if (e.key !== 'md.examRun' || isCurrent() || (view() === 'score' && !pendingRun())) return;
+  // 다른 탭에서 이어받은 시험과 동시에 방송하거나 같은 답안을 다시 저장하지 않습니다.
+  if (inExam() && pendingRun()) {
+    S.run = null; go('home');
+    toast('다른 탭에서 시험이 변경되어 이 탭의 시험을 중지했습니다.');
+  }
+  const before = S.run?.queue[S.run.i]?.key || !!S.run;
+  resumeRun(false);
+  if (view() === 'setup' && before !== (S.run?.queue[S.run.i]?.key || !!S.run)) render('setup');
+});
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
-  // 새 버전: 받자마자 새로고침해요. 시험 중이면 시험이 끝나고 다른 화면으로 갈 때. 30초 안에 두 번은 안 해요(무한 새로고침 방지).
+  // 시험과 채점을 마친 다음에 업데이트합니다. 30초 안에 두 번 새로고침하지 않습니다.
   let pending = false;
   const reloadNow = () => {
     let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
@@ -135,15 +162,32 @@ if ('serviceWorker' in navigator) {
     try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
     location.reload();
   };
-  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았습니다. 시험이 끝나면 적용됩니다.'); pending = true; } else reloadNow(); };
-  window.addEventListener('hashchange', () => { if (pending && document.body.dataset.view !== 'exam') reloadNow(); });
+  let configuring = false;
+  const edited = () => { if (view() === 'setup') configuring = true; };
+  document.addEventListener('input', edited, true);
+  document.addEventListener('change', edited, true);
+  onNavigate(next => { if (next !== 'setup') configuring = false; });
+  const inProgress = () => inExam() || pendingRun() || (view() === 'setup' && configuring)
+    || !!document.querySelector('.bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true]');
+  const apply = () => {
+    if (!inProgress()) return reloadNow();
+    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
+    pending = true;
+  };
+  window.addEventListener('hashchange', () => { if (pending && !inProgress()) reloadNow(); });
   try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 업데이트되었습니다.'), 300); } } catch {}
   navigator.serviceWorker.register('sw.js').then(r => {
-    const check = () => r.update?.().catch(() => {});
-    check(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    const activate = () => { if (!inProgress()) r.waiting?.postMessage({ type: 'md-check-update' }); };
+    const check = () => { activate(); r.update?.().catch(() => {}); };
+    check();
+    window.addEventListener('hashchange', activate);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) apply(); });
-  navigator.serviceWorker.addEventListener?.('message', e => { if (e.data?.type === 'md-updated') apply(); });
+  navigator.serviceWorker.addEventListener?.('message', e => {
+    if (e.data?.type === 'md-update-ready') e.ports?.[0]?.postMessage(!inProgress());
+    if (e.data?.type === 'md-updated') apply();
+  });
 }
 const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
 window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷 연결이 끊어졌습니다. 시험·공부·오답노트는 그대로 사용할 수 있습니다.'); }); net();

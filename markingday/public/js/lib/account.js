@@ -48,6 +48,8 @@ const ref = (() => { try { return new URL(CONFIG.SUPABASE_URL).hostname.split('.
 function savedUser() {
   try { const s = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`)); return s?.user?.id ? s.user : null; } catch { return null; }
 }
+// 오프라인 복원 중에도 현재 사용자의 식별자만 확인할 수 있습니다.
+export const userId = () => configured ? (user?.id || savedUser()?.id || '') : '';
 export const signedIn = () => !configured || !!(user || savedUser());
 export const isRecovering = () => recovering;
 export const endRecovery = () => { recovering = false; };
