@@ -92,7 +92,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .form{display:grid;gap:14px}
 .form label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
 .form:not(.scope-one) .one{display:none}
-.form .row{align-items:flex-end}
+.form .row{align-items:flex-end}.form .row input[type=date],.form .row input[type=time]{height:44px;box-sizing:border-box}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .tgrid label{align-content:start}
 .empty{text-align:center;padding:40px 20px;display:grid;gap:14px;justify-items:center;color:var(--ink2)}
@@ -231,6 +231,8 @@ body.locked .omr{opacity:.6}
 .kb .b{margin:0}
 .ki,.kp{padding:6px 8px;text-align:center}
 .mine{text-align:center;font-weight:700}
+/* 좁은 화면에서도 '내 답'까지 한 줄에 보이게 */
+@media (max-width:460px){.kh,.kr{grid-template-columns:22px minmax(0,1fr) 40px 40px;gap:4px}.kb{gap:2px}.kb .b.s{width:clamp(25px,7.7vw,30px)}.kr .ki,.kr .kp{padding:6px 2px}}
 .sum{font-size:13px;color:var(--ink2);margin:0}.sum.bad{color:var(--bad)}
 .result{text-align:center;display:grid;gap:10px}
 .scorebig strong{font-size:64px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -298,7 +300,7 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 .chart .area{fill:color-mix(in srgb,var(--acc) 12%,transparent)}
 .chart .line{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round}
 .chart .dot{fill:var(--card);stroke:var(--acc);stroke-width:2}
-.chart .val{fill:var(--ink);font-weight:700;font-size:11px}
+.chart .val{fill:var(--ink);font-weight:700;font-size:11px;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 .chart .tgt{stroke:var(--ok);stroke-dasharray:4 4;stroke-width:1.5}
 .rec summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;list-style:none}
 .rec summary::-webkit-details-marker{display:none}

@@ -94,8 +94,9 @@
 .pre{margin:0 0 12px}
 .pre p{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--ink2)}
 .pre p b{color:var(--ink)}
-.prej{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+.prej{display:flex;flex-wrap:wrap;gap:6px;max-height:min(34vh,216px);overflow:auto}
 .prejb{min-width:40px;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px/1 ui-monospace,monospace;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
+.pre.empty{display:block;min-height:0;padding:0;text-align:left} /* 빈 화면 안내용 .empty와 이름이 겹쳐요 */
 .pre.empty .prejb{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 .pre.dup .prejb{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
 .pre.flag .prejb::before{content:"★";margin-right:3px;color:var(--acc);font-size:11px}
@@ -129,6 +130,7 @@
 .rfold>summary::after{content:"▾";margin-left:auto;color:var(--ink2);transition:transform .15s}
 .rfold[open]>summary::after{transform:rotate(180deg)}
 .rfold>summary small{color:var(--ink2);font-size:12px;font-weight:400}
+@media (max-width:420px){.rfold>summary{flex-wrap:nowrap}.rfold>summary b{flex:none}.rfold>summary small{min-width:0}.rfold>summary::after{flex:none}}
 .rfold>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r2)}
 .rfoldb{display:grid;gap:10px;padding:0 12px 12px}
 @media (prefers-reduced-motion:reduce){.rfold>summary::after{transition:none}}

@@ -108,10 +108,10 @@ function secHtml(cells) {
     secs.push({ a: g[0].q, b: g[g.length - 1].q, rate: n ? w / n : 0, w });
   }
   if (secs.length < 2 || !secs.some(x => x.w)) return '';
-  const worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst);
+  const pc = x => Math.round(x.rate * 100), worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst), same = secs.filter(x => pc(x) === pc(worst)); // 오답률이 같은 구간이 여럿이면 하나만 짚지 않아요
   const tip = SEC_TIP[wi === 0 ? 0 : wi === secs.length - 1 ? 2 : 1];
-  return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
-    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${x === worst ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
+  return `<div class="heatsec"><p class="heatsecmsg">${same.length > 1 ? `<b>${same.map(x => `${x.a}~${x.b}번`).join(', ')}</b> 구간 오답률이 ${pc(worst)}%로 같습니다.` : `<b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${pc(worst)}%). ${esc(tip)}`}</p>
+    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${same.includes(x) ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
 }
 function slowHtml(list) {
   if (!list?.length) return '';

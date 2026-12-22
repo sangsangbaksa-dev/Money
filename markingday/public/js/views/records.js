@@ -22,11 +22,12 @@ export function records() {
   const total = Math.max(...rs.map(r => num(r.total) || 0)), bins = [];
   // 문항 수가 다른 시험이 섞여도 그 구간에 실제 있던 문항만 분모로 센다
   for (let s = 1; s <= total; s += 10) { const e = Math.min(total, s + 9); let wrong = 0, seen = 0; rs.forEach(r => { const t = num(r.total) || 0; if (t >= s) seen += Math.min(e, t) - s + 1; r.wrong.forEach(w => w.q >= s && w.q <= e && w.q <= t && wrong++); }); bins.push({ s, e, rate: seen ? wrong / seen : 0 }); }
-  const worst = bins.slice().sort((a, b) => b.rate - a.rate)[0];
+  // 오답률이 같은 구간이 여럿이면 하나만 골라 말하지 않아요
+  const pct = b => Math.round(b.rate * 100), top = Math.max(0, ...bins.map(pct)), worst = bins.filter(b => pct(b) === top), nm = worst.map(b => `${b.s}~${b.e}번`).join(', ');
   const unitCount = {}; wrongItems().filter(w => w.rec.subject === pick && w.unit).forEach(w => (unitCount[w.unit] = (unitCount[w.unit] || 0) + 1));
   const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const avgUsed = Math.round(rs.reduce((a, r) => a + (r.used || 0), 0) / rs.length);
-  const tip = [worst && worst.rate > 0 ? `${worst.s}~${worst.e}번 구간에서 가장 많이 틀립니다 (오답률 ${Math.round(worst.rate * 100)}%).` : '', units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
+  const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   <section class="grid4">
