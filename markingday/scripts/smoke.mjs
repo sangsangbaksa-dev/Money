@@ -69,6 +69,10 @@ try {
     await page.evaluate(() => { location.hash = 'setup'; }); await page.waitForTimeout(300);
     await page.click('#f button[type=submit]'); await page.waitForTimeout(800);
     for (const q of [1, 2, 3]) { const b = await page.$(`#omr .b[data-q="${q}"]`); if (b) await b.click().catch(() => {}); }
+    // 시험 중에 새로고침돼도 바로 시험으로 돌아오고 마킹이 남아 있어야 해요
+    const on = () => page.$$eval('#omr .r .b.on', l => l.map(b => b.dataset.q + b.dataset.v).join()), was = await on();
+    await page.reload(); await page.waitForSelector('#omr .r .b', { timeout: 8000 }).catch(() => {});
+    if (!was || (await on()) !== was) errs.push(`시험 중 새로고침 뒤 마킹이 다름 (${was} → ${await on()})`);
     await page.click('#submit'); await page.waitForTimeout(400);
     await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
     if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }

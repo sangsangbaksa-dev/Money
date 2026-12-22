@@ -46,6 +46,15 @@ export function resumeRun() {
   return hasNext(r) ? '보던 시험이 있습니다. 시험 탭에서 이어서 볼 수 있습니다.' : '채점하지 않은 답안이 있습니다. 시험 탭에서 이어서 채점할 수 있습니다.';
 }
 
+// 시험 화면에서 새로고침됐으면(휴대폰 메모리 부족 등) 시계가 계속 가니까 바로 그 화면으로 돌아가요.
+// 돌아가자마자 또 꺼지는 일이 되풀이되지 않게 30초 안에 두 번은 하지 않아요
+export function backToExam() {
+  if (!hasNext(S.run)) return false;
+  try { const last = +sessionStorage.getItem('md.backAt') || 0; if (Date.now() - last < 30000) return false; sessionStorage.setItem('md.backAt', String(Date.now())); } catch { return false; }
+  setSys(S.run.cfg.sys);
+  try { go('exam'); return true; } catch (e) { console.warn('resume', e); go('setup'); return false; }
+}
+
 // 시험 탭 맨 위 카드: 보던 시험으로 돌아가기 / 채점 이어서 하기
 export function resumeCard() {
   const r = S.run;

@@ -13,7 +13,7 @@ import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
-import { resumeRun, saveRun } from './exam/resume.js';
+import { backToExam, resumeRun, saveRun } from './exam/resume.js';
 import { exam } from './exam/session.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
@@ -112,14 +112,18 @@ onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
-const wasScore = location.hash === '#score';
+const wasScore = location.hash === '#score', wasExam = location.hash === '#exam';
 if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
 render();
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
-// 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
+// 시험 화면에서 끊겼으면 바로 돌아가고, 아니면 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 {
   const msg = resumeRun(), r = S.run;
   if (msg && wasScore && document.body.dataset.view === 'records') go('score'); // 채점하다 새로고침했으면 하던 자리로
+  else if (msg && wasExam && document.body.dataset.view === 'home' && backToExam()) setTimeout(() => { // 꺼져 있는 사이 시험이 끝났으면 채점 화면으로 넘어가 있어요
+    const v = document.body.dataset.view, snd = r.noise || (r.cfg.voice && r.cfg.voice !== 'off');
+    if (v === 'exam') toast(`보던 시험으로 돌아왔습니다.${snd ? ' 화면을 한 번 누르면 소리가 다시 켜집니다.' : ''}`); else if (v === 'score') toast('시험 시간이 끝나 채점 화면으로 이동했습니다.');
+  }, 1200);
   else if (msg) setTimeout(() => { if (S.run === r && !['exam', 'score'].includes(document.body.dataset.view)) toast(msg); }, 1500);
 }
 addEventListener('pagehide', () => { if (S.run) saveRun(true); });
