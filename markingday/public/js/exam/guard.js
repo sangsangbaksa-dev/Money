@@ -61,14 +61,23 @@ export function examSound(sess, key, listenSec) {
     syncNoise(); saveRun(true);
     if (!run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 재생됩니다.');
   };
-  const banner = (text, kind) => {
+  // 긴 답안지를 아래까지 내려도 고정된 교시 자리에 예고가 보입니다. 답안 칸 위를 덮지 않습니다.
+  const period = $('.examtop .et-sub small'), original = period.textContent;
+  const brief = label => {
+    period.textContent = label || original;
+    period.classList.toggle('time-cue', !!label);
+  };
+  const banner = (text, kind, label) => {
     const b = $('#banner');
     b.textContent = text; b.hidden = false; b.classList.remove('event');
     if (kind && voice !== 'off' && broadcastLevel() && !run.muted && !listening()) bell(kind, broadcastLevel() / 100);
-    clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 6000);
+    brief(label);
+    clearTimeout(bannerT);
+    bannerT = setTimeout(() => { b.hidden = true; brief(); }, 6000);
   };
   const say = (entry, shown) => {
-    banner(shown ?? entry.text);
+    const label = { w10: '종료 10분 전', w5: '종료 5분 전', transfer: 'OMR 옮기기' }[entry.id];
+    banner(shown ?? entry.text, null, label);
     stopBell();
     if (run.muted || listening()) return;
     const paper = ambient ? run.noise.paper : 0;

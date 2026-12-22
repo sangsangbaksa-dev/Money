@@ -202,6 +202,11 @@ try {
     cues('eng.pre,eng.lis');
     play('kor', { voice: 'off', noise: 'off' });
     check($('#mute').disabled && !audio.wakes && !audio.ambient, '소리 끈 시험에서 오디오 사용');
+    play('tam1', { voice: 'off', noise: 'off', omr: 'digital', clock: 'analog' });
+    advance(1800);
+    check($('.et-sub small.time-cue')?.textContent === '종료 10분 전', '무음 시험 10분 전 고정 안내 누락');
+    advance(300);
+    check($('.et-sub small.time-cue')?.textContent === '종료 5분 전', '무음 시험 5분 전 고정 안내 누락');
     cues('');
     play('kor', { voice: 'off' });
     check(audio.last.voice === 'off' && audio.last.paper > 0, '방송만 끄면 첫 장 넘김 누락');
