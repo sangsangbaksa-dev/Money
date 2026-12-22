@@ -101,7 +101,7 @@ async function orgPage() {
   const nameOf = uid => mem.find(m => m.user_id === uid)?.name || '이름 없음';
   app.innerHTML = head(esc(o.name), 'home', `<button class="link" id="acswitch">학원 바꾸기</button>`) + `${cls.length ? '' : startHtml()}
   <div class="card"><div class="dash-title"><h2>반 <small>${cls.length}개</small></h2></div>
-    ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${esc(c.grade)}${owner ? ` · ${esc(nameOf(c.teacher_id))}` : ''}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없습니다. 첫 반을 만들어 보세요.</p>`}
+    ${cls.length ? `<div class="aclist">${cls.map(c => `<button class="acrow" data-cls="${esc(c.id)}"><b>${esc(c.name)}</b><span>${[c.grade, owner ? nameOf(c.teacher_id) : ''].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">아직 반이 없습니다. 첫 반을 만들어 보세요.</p>`}
     <form id="acnewc" class="acform row"><input name="n" aria-label="반 이름" maxlength="40" required placeholder="반 이름 (예: 중2 A반)"><input name="g" aria-label="학년" maxlength="20" placeholder="학년" class="short"><button class="btn pri">반 만들기</button></form>
   </div>
   ${cls.length ? `<div class="card" id="acsum"><div class="acrow2"><h3>반별 현황</h3><button class="btn" id="acsumb">불러오기</button></div><p class="muted small">반별 최근 시험 평균과 점수가 하락한 학생 수를 한 표로 확인합니다.</p><div id="acsumt"></div></div>` : ''}
@@ -171,7 +171,7 @@ async function classPage() {
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button></div>` : `
   <div class="card"><div class="dash-title"><h2>시험 <small>${ex.length}개</small></h2><button class="btn pri" id="acnewx">새 시험</button></div>
-    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.subject)} · ${x.n}문항 · ${esc(x.exam_date)}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
+    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
   $('#acback').onclick = () => { at.cls = null; orgPage(); };
