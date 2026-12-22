@@ -137,7 +137,12 @@ if ('serviceWorker' in navigator) {
     try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
     location.reload();
   };
-  const apply = () => { if (document.body.dataset.view === 'exam') { if (!pending) toast('새 버전을 받았습니다. 시험이 끝나면 적용됩니다.'); pending = true; } else reloadNow(); };
+  // 글이나 답을 적는 중에 새로고침하면 적던 것이 사라져요. 그럴 때도 다른 화면으로 갈 때까지 기다려요
+  const typing = () => [...document.querySelectorAll('#app textarea, #app input:not([type=checkbox],[type=radio],[type=range],[type=file])')].some(i => i.value && i.value !== i.defaultValue);
+  const apply = () => {
+    const exam = document.body.dataset.view === 'exam'; if (!exam && !typing()) return reloadNow();
+    if (!pending) toast(exam ? '새 버전을 받았습니다. 시험이 끝나면 적용됩니다.' : '새 버전을 받았습니다. 다른 화면으로 이동하면 적용됩니다.'); pending = true;
+  };
   window.addEventListener('hashchange', () => { if (pending && document.body.dataset.view !== 'exam') reloadNow(); });
   try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 업데이트되었습니다.'), 300); } } catch {}
   navigator.serviceWorker.register('sw.js').then(r => {

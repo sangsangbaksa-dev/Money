@@ -2,6 +2,8 @@
 import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
+// 서버가 영어로 답한 오류(Failed to fetch 등)는 선생님께 뜻이 없어서 쉬운 말로 바꿔요
+export const why = e => (/[가-힣]/.test(e?.message || '') ? e.message : '인터넷 연결을 확인해 주세요.');
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
 // 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
 const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 변경되었습니다. 새로 고침해 주세요'); return r; };

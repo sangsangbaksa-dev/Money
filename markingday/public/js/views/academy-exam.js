@@ -14,8 +14,11 @@ import { keyCheck, keyGroups, keyWarnings } from '../domain/academy-key.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
-// 서버가 영어로 답한 오류(Failed to fetch 등)는 선생님께 뜻이 없어서 쉬운 말로 바꿔요
-const why = e => (/[가-힣]/.test(e?.message || '') ? e.message : '인터넷 연결을 확인해 주세요.');
+const { why } = A;
+// 채점 칸에 입력했지만 아직 저장하지 않은 학생 수. 저장한 값은 defaultValue에 적어 둬요
+const unsaved = () => $$('.acgr input').filter(i => i.value.trim() !== i.defaultValue.trim()).length;
+const leave = f => async () => { const n = unsaved(); if (!n || await ask(`${n}명의 답을 아직 저장하지 않았습니다. 저장하지 않고 이동하면 입력한 답이 사라집니다.`, '저장하지 않고 이동')) f(); };
+addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); }); // 새로고침·창 닫기 전에도 한 번 물어봐요
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
 const meta = x => [x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ');
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
@@ -95,10 +98,10 @@ export async function examPage(ctx) {
   if (my !== seq || !location.hash.startsWith('#academy')) return;
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
   app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
-  $('#acback').onclick = back;
-  $('#acedit').onclick = () => examEdit({ org, cls, exam: x, back });
-  $('#accopy').onclick = () => copyPage(ctx, () => examPage(ctx));
-  $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
+  $('#acback').onclick = leave(back);
+  $('#acedit').onclick = leave(() => examEdit({ org, cls, exam: x, back }));
+  $('#accopy').onclick = leave(() => copyPage(ctx, () => examPage(ctx)));
+  $$('[data-xt]').forEach(b => b.onclick = leave(() => { ctx.tab = b.dataset.xt; examPage(ctx); }));
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   if (ctx.tab === 'report') { $('#acsms')?.addEventListener('click', () => {
@@ -137,14 +140,14 @@ function wireGrade(ctx, x, st, byR) {
   const count = () => { const c = $('#acdone'); if (c) c.textContent = `${st.filter(s => byR[s.id]).length}/${st.length}명 채점`; };
   const saveRow = async row => {
     const inp = $('input', row), v = inp.value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
-    if (!v) { if (old) { await A.delResult(old.id); delete byR[s.id]; count(); } return; }
+    if (!v) { if (old) { await A.delResult(old.id); delete byR[s.id]; count(); } inp.defaultValue = ''; return; }
     const a = parseAns(v, x.n, x.choices);
     // 한글 자판 등으로 숫자가 하나도 안 들어갔으면 0점으로 저장하지 않아요
     if (!a.length) throw new Error(`${s.name} 답에 숫자가 없습니다. 숫자로 입력해 주세요.`);
     while (a.length < x.n) a.push(0);
-    if (old && ansStr(old.answers) === ansStr(a)) return;
+    if (old && ansStr(old.answers) === ansStr(a)) { inp.defaultValue = v; return; }
     byR[s.id] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: s.id, answers: a, ...A.grade(x, a) });
-    count();
+    count(); inp.defaultValue = v;
     if (inp.value.trim() === v) row.classList.add('saved'); // 저장하는 사이에 고쳤으면 저장됨 표시는 안 해요
   };
   const go = j => rows[j] && $('input', rows[j]).focus();

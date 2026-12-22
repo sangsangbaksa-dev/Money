@@ -22,9 +22,9 @@ export const resetAcademy = () => { at.org = at.cls = null; at.tab = 'roster'; a
 let seq = 0;
 const stale = my => my !== seq || !location.hash.startsWith('#academy');
 // 불러오기 실패: 저장 실패 문구 대신 다시 시도 버튼을 '불러오는 중' 자리에 둬요
-const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했습니다.'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(e?.message || '인터넷 연결을 확인해 주세요.')}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
+const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했습니다.'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(A.why(e))}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
 const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
-const fail = e => toast('저장하지 못했습니다. ' + (e?.message || '인터넷 연결을 확인해 주세요.'));
+const fail = e => toast('저장하지 못했습니다. ' + A.why(e));
 const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
 // 처음 온 원장님이 순서를 헤매지 않게: 반이 없을 때 학원 화면 맨 위에 보여요
 const STEPS = ['반 만들기', '학생 명단 붙여 넣기', '시험 만들기·정답 입력', '답안지 인쇄·채점'];
@@ -57,7 +57,7 @@ export async function academy() {
   if (at.org) return orgPage();
   app.innerHTML = head('학원용') + `<div class="card acload">불러오는 중…</div>`;
   let orgs = []; const my = ++seq;
-  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했습니다. ${esc(e.message)}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
+  try { orgs = await A.myOrgs(); } catch (e) { if (stale(my)) return; app.innerHTML = head('학원용') + `<div class="card"><p>학원 정보를 불러오지 못했습니다. ${esc(A.why(e))}</p><button class="btn" id="acre">다시 시도</button></div>`; $('#acre').onclick = academy; return; }
   if (stale(my)) return;
   const last = store.get('acOrg', ''), pick = orgs.find(o => o.id === last);
   if (pick && !academy.listed) { at.org = pick; return orgPage(); }
