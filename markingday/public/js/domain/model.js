@@ -66,6 +66,12 @@ export function lastPace(subject) {
 }
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
 export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
+// 백업에서 되살린 기록: 지운 목록에서 빼고, 서버에서 지워졌더라도 다음 동기화 때 다시 올리게 적어 둬요
+export function revive(ids) {
+  const list = k => { const v = store.get(k, []); return Array.isArray(v) ? v : []; }, s = new Set(ids.map(String));
+  if (!s.size) return;
+  store.set('deleted', list('deleted').filter(id => !s.has(String(id)))); store.set('revived', [...new Set([...list('revived'), ...s])]);
+}
 export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; r.editAt = Date.now(); store.set('records', R); } }
 // 마킹쌤 문제 사진 풀이를 오답노트에 남긴 것 (시험 기록과 따로, 사진 없이 글만)
 export const photoNotes = () => cleanPhotoNotes(store.get('photoNotes', []), today());

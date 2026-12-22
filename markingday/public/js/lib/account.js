@@ -4,7 +4,7 @@ import { mergeRecord } from './merge-record.js';
 
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
-const DEVICE = new Set(['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
+const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
   'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated']);
 export const isSyncKey = k => !!k && !DEVICE.has(k) && !/Draft$|Run$/.test(k) && /^[A-Za-z0-9_.-]{1,48}$/.test(k);
 // 예전 이름을 쓰는 코드(store.js)를 위해 남겨 둬요
@@ -57,7 +57,7 @@ export const endRecovery = () => { recovering = false; };
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
 }
 function claim() {
   if (!user) return;
@@ -168,10 +168,12 @@ export async function sync(store) {
   const before = JSON.stringify(store.get('records', []));
   const local = (x => (Array.isArray(x) ? x : []).filter(r => r && r.id != null))(store.get('records', []));
   const deleted = store.get('deleted', []);
+  // 백업으로 되살린 기록은 서버에 '지움'으로 남아 있어도 다시 올려요
+  const revived = () => (x => (Array.isArray(x) ? x : []))(store.get('revived', [])), sentBack = revived(), back = new Set(sentBack.filter(id => !deleted.includes(id)));
   const { data: rows, error } = await fetchAll((a, b) => sb.from('records').select('id, data, deleted').order('id').range(a, b));
   if (error) throw error;
   const remote = new Map(rows.map(r => [r.id, r]));
-  const gone = new Set([...deleted, ...rows.filter(r => r.deleted).map(r => r.id)]);
+  const gone = new Set([...deleted, ...rows.filter(r => r.deleted && !back.has(r.id)).map(r => r.id)]);
   const merged = new Map();
   // 메모·등급·AI 코칭은 채점 뒤에도 바뀌어요. 이 기기가 더 최근이면 서버에도 올려요
   const loc = new Map(local.map(r => [r.id, r])), editUp = [];
@@ -182,7 +184,8 @@ export async function sync(store) {
   }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
-  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
+  // deleted도 꼭 적어요: 지운 기록과 한 번에 올리면 빠진 칸이 null로 채워져 서버가 전부 거절해요
+  const up = local.filter(r => (!remote.has(r.id) || remote.get(r.id).deleted) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r, deleted: false }));
   const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: user.id, data: {}, deleted: true }));
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
   // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
@@ -193,6 +196,7 @@ export async function sync(store) {
     .concat(nowR.filter(r => !loc.has(r.id) && !merged.has(r.id)))
     .sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
   store.set('records', fresh); store.set('deleted', newDel);
+  if (sentBack.length) store.set('revived', revived().filter(id => !sentBack.includes(id)));
 
   const { data: kv, error: e2 } = await fetchAll((a, b) => sb.from('user_data').select('key, value, updated_at').order('key').range(a, b));
   if (e2) throw e2;

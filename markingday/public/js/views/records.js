@@ -2,10 +2,11 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, num, recs, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
+import { goalsData, isDay, isObj, num, recs, revive, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
 import { cleanTags, exportStats, gradeOf, importStats, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, tagCounts } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
+import { cleanRecord, isKey as key } from '../lib/clean-record.js';
 
 // ───────── 분석 ─────────
 export function records() {
@@ -97,7 +98,7 @@ export function weakplanPayload(R) {
   const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }
-export const backupCard = () => `<div class="card tools"><span class="muted">기록을 파일로도 따로 보관할 수 있습니다.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+export const backupCard = () => `<div class="card tools"><span class="muted">시험 기록·오답노트·공부 시간을 파일로 따로 보관할 수 있습니다. 암기 카드까지 모두 담으려면 <button class="link" data-go="lf-backup">전체 백업</button>을 쓰세요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
   $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); } };
@@ -110,16 +111,10 @@ export function bindBackup() {
       const d = JSON.parse(await f.text()), inR = Array.isArray(d) ? d : d?.records;
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
-      const S = (v, n = 60) => String(v ?? '').slice(0, n), key = v => (typeof v === 'string' || typeof v === 'number') && String(v) !== '';
+      const S = (v, n = 60) => String(v ?? '').slice(0, n);
       const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(r => ({
-        id: S(r.id, 40), date: r.date, type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
-        score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
-        wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
-        ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120), ...(num(r.memoAt) > 0 ? { memoAt: num(r.memoAt) } : {}) } : {}),
-        ...(isObj(r.qt) ? (qt => Object.keys(qt).length ? { qt } : {})(Object.fromEntries(Object.entries(r.qt).filter(([k, v]) => /^\d+$/.test(k) && +k >= 1 && +k <= 200 && Number.isFinite(+v)).slice(0, 200).map(([k, v]) => [k, Math.min(36000, Math.max(0, Math.round(+v)))]))) : {}),
-        ...(typeof r.coach === 'string' && r.coach.trim() ? { coach: S(r.coach, 2000) } : {}),
-        pace: Array.isArray(r.pace) ? r.pace.filter(isObj).slice(0, 20).map(p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null }));
+      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(cleanRecord);
+      revive(inRecs.map(r => r.id));
       store.set('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
       if (isObj(d.notes)) {
         const add = {}, cur = store.get('notes', {});

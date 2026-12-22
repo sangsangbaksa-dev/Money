@@ -1,7 +1,7 @@
 // 마킹데이 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay } = api;
+  const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
 
   const V = (name, fn, ic, title, sub) => {
     api.addView(name, fn, 'home');
@@ -191,7 +191,8 @@ export function register(api) {
   }
 
   // ───────── 6. 데이터 관리 ─────────
-  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync']);
+  // 이 기기·이 계정에만 뜻이 있는 값은 백업에 넣지도, 되돌리지도 않아요(owner를 되돌리면 다른 계정 데이터로 보고 전부 지워요)
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
   const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
   const mdKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && !SKIP.has(n)) k.push(n); } } catch {} return k.sort(); };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
@@ -270,6 +271,7 @@ export function register(api) {
       if ($('#lfbSafe').checked) exportAll(true);
       let fail = 0;
       entries.forEach(([k, v]) => { try { store.set(k.slice(3), JSON.parse(v)); if (localStorage.getItem(k) == null) fail++; } catch { fail++; } });
+      try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => id != null)); } catch {}
       if (fail) return bad(`${fail}개 항목을 저장하지 못했습니다. 저장 공간이 부족할 수 있습니다.`);
       toast('복원했습니다. 화면을 새로 불러옵니다.');
       setTimeout(() => location.reload(), 1000);
