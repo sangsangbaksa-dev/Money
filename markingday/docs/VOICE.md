@@ -12,6 +12,13 @@
 - `교육청 녹음 사용`을 끄면 저장한 녹음은 유지하면서 연습 방송으로 돌아갑니다. 삭제는 기기에 저장한 방송 사본에만 적용됩니다.
 - 2028학년도 시간표 및 문항 수는 [교육부 발표](https://www.korea.kr/news/policyNewsView.do?newsId=148938778)에 맞췄습니다. 입실·예비·준비 안내는 본령 전 연습을 위한 구성입니다. 이 앱의 방송을 실제 2028학년도 시험일 대본으로 사용하지 마세요.
 
+## 시험을 시작하기 전에
+
+1. 미리듣기에서 `국어`와 `본령`을 고릅니다. `실제 녹음 · 2021학년도`가 나타나면 교육청 녹음이 선택된 상태입니다. ZIP을 읽는 동안에는 시험 체제를 바꾸거나 소리 설정에서 시험 보기로 돌아와도 `방송 확인 중`이 표시됩니다.
+2. 방송 음량 버튼으로 타종과 목소리를 조절합니다. 종이 소리만 작게 하려면 **주변음 조절 → 시험지 넘김**을 낮춥니다. 방송 음량이 0%여도 주변음을 켜 두면 첫 장 넘김은 들립니다.
+3. 연습 중 통화나 절전으로 오디오가 5초 이상 밀리면 복귀할 때 지난 방송과 남은 첫 장 넘김을 취소합니다. 화면을 끈 동안에도 소리가 정상적으로 재생됐다면 방송을 유지합니다.
+4. 이전 버전이 계속 보이면 시험과 채점을 마친 뒤 마킹데이 탭과 설치 앱을 모두 닫았다가 다시 엽니다. 오프라인에서 연습하려면 인터넷에 연결된 상태에서 사용할 방송과 주변음을 먼저 들어 봅니다.
+
 ## 연습 음원과 믹싱
 
 `public/sounds/practice/`에 배포하는 45개 MP3는 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323)의 기본 한국어 지원 음색 F1을 사용해 로컬에서 합성했습니다. 모델은 [BigScience Open RAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE)로 공개되어 있습니다. 성우 녹음은 모델 학습이나 음색 복제에 사용하지 않았습니다. 원본 ZIP, 성우 음원, 모델 가중치를 배포 파일에 포함하지 않습니다.
@@ -30,11 +37,13 @@
 node scripts/check.mjs
 node scripts/test-sound.mjs
 node scripts/test-audio-fallback.mjs
-node scripts/test-ambience.mjs
+node scripts/test-ambience.mjs --browser
 node scripts/test-exam-input.mjs
 node scripts/test-exam-timing.mjs
 node scripts/test-exam-recovery.mjs
 node scripts/smoke.mjs
 ```
+
+브라우저 검사는 소리를 스피커로 내보내지 않고 좌우 채널과 모노로 합친 결과, 음량 변경과 재생 취소를 확인합니다. 화면 검사에서는 ZIP을 읽다가 수능 체제를 전환한 경우와 가로 화면에서 키보드로 ZIP 링크를 찾아가는 경우를 재현합니다.
 
 실제 녹음은 원본 ZIP이 있는 기기에서 별도로 확인합니다. 국어 입실부터 본령까지, 4교시 두 본령, 5교시 종료, 영어 안내 전환을 순서대로 듣습니다. 방송과 타종이 겹치거나 발음이 중간에 끊기지 않는지 확인합니다. 설치 완료 후 오프라인에서 다시 열어 음량과 녹음 사용 설정이 유지되는지도 확인합니다.
