@@ -7,6 +7,7 @@ import { initName, nameGrid } from './namegrid.js';
 import { flagBtn, startNow, toggleFlag } from './session.js';
 
 // ───────── OMR ─────────
+const TAPE_MS = 6000; // 수정테이프로 한 칸을 지우고 다시 칠하는 데 드는 어림 시간
 export const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
 export function bubbles(q, sess) {
   const m = sess.marks[q] || []; let h = '';
@@ -165,10 +166,27 @@ export function renderOMR(el, sess, mode) {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
-    const i = m.indexOf(v);
+    const i = m.indexOf(v), row = b.closest('.r');
+    if (row?.classList.contains('taping')) return;
+    // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다
+    if (live && !sess.tr && /^\d+$/.test(q) && m.length && S.run?.cfg?.fix === 'tape' && row) {
+      row.classList.add('taping'); row.setAttribute('aria-busy', 'true');
+      if (!sess.taped) { sess.taped = 1; toast('수정테이프로 고치는 중입니다. 6초 뒤에 새 답이 칠해집니다.'); }
+      setTimeout(() => {
+        row.classList.remove('taping'); row.removeAttribute('aria-busy');
+        if (S.curSess !== sess || document.body.dataset.view !== 'exam' || !row.isConnected) return;
+        sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on'));
+        m.length = 0; if (i < 0) { m.push(v); b.classList.add('on'); }
+        after(b, q, answer, m);
+      }, TAPE_MS);
+      return;
+    }
     if (i >= 0) { m.splice(i, 1); sess.edits++; }
     else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
+    after(b, q, answer, m);
+  };
+  function after(b, q, answer, m) {
     $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
     if (live && !sess.tr && answer && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
     // 예비령 뒤에는 수험번호와 문형을 먼저 작성합니다. 첫 답까지 저장되도록 마킹 후 시작합니다.
@@ -176,7 +194,7 @@ export function renderOMR(el, sess, mode) {
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
-  };
+  }
 }
 export function shortVal(sess, q) {
   let s = '';

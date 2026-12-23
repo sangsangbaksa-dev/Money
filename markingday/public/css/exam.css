@@ -102,8 +102,12 @@
 @media (hover:hover){.prejb:hover{background:color-mix(in srgb,var(--acc) 10%,var(--card))}}
 .precheck>small{display:block;margin:-2px 0 14px;font-size:12px}
 .r.jumped,.sq.jumped{animation:jumped 2.4s ease-out;border-radius:6px}
+.r.taping{position:relative;pointer-events:none}
+.r.taping .b{opacity:.3}
+.r.taping::after{content:'수정테이프';position:absolute;inset:2px 4px 2px 38px;display:grid;place-items:center;white-space:nowrap;overflow:hidden;font-size:11.5px;font-weight:600;color:#3c4a68;background:repeating-linear-gradient(90deg,#fff 0 7px,#f2f2ec 7px 14px);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.18);animation:tape 6s linear both}
+@keyframes tape{from{clip-path:inset(0 100% 0 0)}12%{clip-path:inset(0)}to{clip-path:inset(0)}}
 @keyframes jumped{0%,40%{background:color-mix(in srgb,var(--acc) 26%,transparent);box-shadow:0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){.r.jumped,.sq.jumped{animation:none;box-shadow:0 0 0 2px var(--acc)}}
+@media (prefers-reduced-motion:reduce){.r.jumped,.sq.jumped{animation:none;box-shadow:0 0 0 2px var(--acc)}.r.taping::after{animation:none}}
 
 /* 결과: 오래 걸린 문항 */
 .slowres .goalrow.miss>span{color:var(--bad)}
