@@ -42,6 +42,7 @@ let sw = fs.readFileSync(swPath, 'utf8');
 // 목록이 맞아도 워커 자체에 구문 오류가 있으면 새 버전이 설치되지 않습니다.
 try { new Script(sw, { filename: 'sw.js' }); } catch (e) { errs.push('sw.js 구문 오류 ' + e.message); }
 const m = sw.match(/const FILES = \[([^\]]*)\];/);
+if (!m) { console.error('FAIL sw.js FILES 선언을 찾지 못했습니다.'); process.exit(1); }
 const listed = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
 const want = files.map(f => 'js/' + f);
 const missing = want.filter(f => !listed.includes(f));
@@ -58,14 +59,23 @@ if (missing.length || stale.length) {
   } else errs.push(`sw.js FILES 불일치. 빠짐: ${missing.join(', ') || '-'} / 없는 파일: ${stale.join(', ') || '-'} (→ --fix)`);
 }
 
-// 2-1) index.html이 여는 css(<link>)도 FILES에 있어야 오프라인에서 스타일이 안 빠져요 (#37)
-{
-  const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
-  const nowListed = [...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(x => x[1]);
-  const css = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(x => x[1]).filter(h => !/^(?:https?:)?\/\//.test(h));
-  const noCss = css.filter(h => !nowListed.includes(h.replace(/^\.?\//, '')));
-  if (noCss.length) errs.push(`index.html css가 sw.js FILES에 없음: ${noCss.join(', ')} (FILES에 넣고 V +1)`);
+// 2-1) 소개와 시간표도 앱과 함께 저장합니다. 주소에 붙은 버전은 제외합니다.
+const cached = new Set([...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(x => x[1]));
+function checkCached(key) {
+  if (!cached.has(key)) errs.push('sw.js FILES에 없음: ' + key);
 }
+for (const doc of ['index.html', 'intro.html', '2028.html']) {
+  checkCached(doc);
+  const html = fs.readFileSync(path.join(PUB, doc), 'utf8');
+  for (const [, link, src] of html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"|<(?:script|img)\b[^>]*src="([^"]+)"/g)) {
+    const href = link || src;
+    if (!/^(?:https?:)?\/\//.test(href)) checkCached(href.split('?')[0].replace(/^\.?\//, ''));
+  }
+}
+for (const f of walk(path.join(PUB, 'intro'))) {
+  if (/\.(js|css)$/.test(f)) checkCached(path.relative(PUB, f).split(path.sep).join('/'));
+}
+checkCached('img/mascot/mark.webp');
 
 // 3) index.html 진입점
 if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('src="js/main.js"')) errs.push('index.html이 js/main.js를 불러오지 않음');

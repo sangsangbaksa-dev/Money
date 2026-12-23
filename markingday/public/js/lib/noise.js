@@ -159,13 +159,13 @@ export function duckNoise(on) {
   announcing = on;
   stage?.adjust(null, on ? .07 : .32);
 }
-function bed(name, v = 1, group) {
+function bed(name, v = 1, group, duration = 3) {
   const clock = name === 'clock';
   const place = (b, pan, balance) => {
     const loop = loopPoints(b, clock);
     const offset = clock ? loop.start : rnd(0, loop.end);
     stage.play(b, { seat: { pan, dist: 1 }, kind: group ? null : name, group, gain: v * balance,
-      hp: clock ? 170 : 42, lp: clock ? 3900 : 4600, offset, loop, dur: group ? 3 : undefined });
+      hp: clock ? 170 : 42, lp: clock ? 3900 : 4600, offset, loop, dur: group ? duration : undefined });
   };
   if (clock) place(bufs.clock1 || synthTick(ctx), .35, .25);
   else if (bufs.room1 && bufs.room2) {
@@ -247,11 +247,11 @@ try {
 } catch {}
 // 들어보기: 가까운 자리에서 한 번
 const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };
-export async function previewSound(name, gain = .8) {
+export async function previewSound(name, gain = .8, duration = 3) {
   const v = lvl(gain);
   if (!v || !Object.hasOwn(NEED, name) || !ac()) { stopPreview(); return; }
   return sample.play(within(load(NEED[name]), 2500), group => {
-    if (name === 'hum' || name === 'clock') bed(name, v, group);
+    if (name === 'hum' || name === 'clock') bed(name, v, group, Math.max(1, Math.min(30, Number(duration) || 3)));
     else spot(name, v, { pan: rnd(-.4, .4), dist: 1.2 }, group);
   });
 }

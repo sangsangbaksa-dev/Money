@@ -1,0 +1,288 @@
+// node scripts/test-entry-auth.mjs
+// 실제 앱에서 인증 직전·직후의 이동을 확인합니다. 계정 서버, 메일, 외부 요청은 쓰지 않습니다.
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const base = 'http://localhost';
+const practice = '?practice=tam1&omr=transfer#setup';
+const sdk = 'https://esm.sh/@supabase/supabase-js@2';
+const config = "export const CONFIG = { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_ANON_KEY: 'fake' };";
+const script = body => ({ contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': base }, body });
+
+// 저장된 세션, 서버에서 확인된 세션, INITIAL_SESSION 통지 순서를 각각 바꿔 봅니다.
+function fixture({ cached, session, eventFirst, login = 'student', pending, worker }) {
+  if (worker) {
+    const sw = new EventTarget(), reg = { update: async () => {} };
+    sw.controller = {};
+    sw.register = async () => reg;
+    window.upgrade = { req: [], reg, sw };
+    Object.defineProperty(navigator, 'serviceWorker', { value: sw });
+  }
+  const key = 'sb-fixture-auth-token';
+  const user = kind => ({ id: 'test-' + kind, email: 'demo@example.invalid', user_metadata: { kind } });
+  const saved = kind => kind ? { user: user(kind) } : null;
+  if (cached) localStorage.setItem(key, JSON.stringify(saved(cached)));
+  let current, listener;
+  const calls = [];
+  function persist(kind) {
+    current = saved(kind);
+    if (current) localStorage.setItem(key, JSON.stringify(current));
+    else localStorage.removeItem(key);
+  }
+  function send(event, kind) { persist(kind); listener(event, current); }
+  const auth = {
+    onAuthStateChange(fn) { listener = fn; },
+    async getSession() {
+      if (current === undefined) {
+        persist(session);
+        const notify = () => {
+          listener('INITIAL_SESSION', current);
+          // 앱이 인증 이벤트 직후 예약한 화면 갱신까지 기다립니다.
+          setTimeout(() => { window.mock.ready = true; }, 0);
+        };
+        if (eventFirst) notify(); else setTimeout(notify, 0);
+      }
+      return { data: { session: current } };
+    },
+    async signInWithPassword({ email }) {
+      calls.push('login');
+      if (email === 'wrong@example.invalid') return { error: { message: 'Invalid login credentials' } };
+      send('SIGNED_IN', login);
+      return { data: { session: current } };
+    },
+    async signUp({ options }) {
+      const kind = options.data.kind;
+      calls.push('signup:' + kind);
+      if (!pending) send('SIGNED_IN', kind);
+      return { data: { user: user(kind), session: pending ? null : current } };
+    },
+    async resend() { calls.push('resend'); return {}; },
+    async resetPasswordForEmail() { calls.push('reset'); return {}; },
+    async updateUser() { calls.push('update'); return { data: current }; },
+    async signOut() { calls.push('logout'); send('SIGNED_OUT'); }
+  };
+  function from() {
+    return { data: [], select() { return this; }, eq() { return this; }, order() { return this; },
+      range() { return this; }, maybeSingle() { return { data: null }; }, upsert() { return {}; } };
+  }
+  window.mock = { client: { auth, from }, send, calls };
+}
+
+const browser = await chromium.launch({
+  args: ['--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND']
+});
+after(() => browser.close());
+const check = (label, route, options, run) => test(label, async () => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const errors = [];
+  ctx.setDefaultTimeout(5000);
+  ctx.on('page', p => p.on('pageerror', e => errors.push(e.message)));
+  try {
+    await ctx.routeWebSocket('**/*', ws => ws.close());
+    // 허용한 로컬 정적 파일과 가짜 모듈만 응답합니다. 네트워크로 넘기는 요청은 없습니다.
+    await ctx.route('**/*', r => {
+      const req = r.request(), get = req.method() === 'GET', { origin, pathname } = new URL(req.url());
+      if (get && req.url() === sdk) return r.fulfill(script('export const createClient = () => window.mock.client;'));
+      if (!get || origin !== base) {
+        if (!['stylesheet', 'font'].includes(req.resourceType())) errors.push('차단한 요청 ' + req.method() + ' ' + origin);
+        return r.abort();
+      }
+      if (pathname === '/js/config.js') return r.fulfill(script(config));
+      const file = path.resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
+      if (!file.startsWith(root) || !/\.(html|css|js)$/.test(file)) return r.abort();
+      return r.fulfill({ path: file });
+    });
+    const p = await ctx.newPage();
+    await p.addInitScript(fixture, options);
+    await p.goto(base + '/' + route);
+    await p.waitForFunction(() => window.mock?.ready);
+    await run(p);
+    assert.deepEqual(errors, [], label);
+  } finally { await ctx.close(); }
+});
+
+const email = 'demo@example.invalid', pw = 'local-test-only';
+const calls = p => p.evaluate(() => window.mock.calls);
+const signal = (p, event, kind) => p.evaluate(([e, k]) => {
+  window.mock.send(e, k);
+  return new Promise(resolve => setTimeout(resolve, 0));
+}, [event, kind]);
+const view = (p, name) => p.waitForFunction(v => document.body.dataset.view === v && location.hash === '#' + v, name);
+const selected = p => p.locator('#auth [aria-selected=true]').getAttribute('data-mode');
+async function submit(p, signup = false, address = email) {
+  await p.fill('#auth [name=email]', address);
+  await p.fill('#auth [name=pw]', pw);
+  if (signup) { await p.fill('[name=pw2]', pw); await p.check('[name=agree]'); }
+  await p.press('#auth button[type=submit]', 'Enter');
+}
+async function transfer(p) {
+  await view(p, 'setup');
+  assert.deepEqual(await p.locator('#f').evaluate(f =>
+    ['sys', 'scope', 'subject', 'omr'].map(k => f.elements[k].value)), ['y28', 'one', 'tam1', 'transfer']);
+  assert.equal(new URL(p.url()).search, '', '사용한 과목과 옮기기 옵션은 주소에서 제거');
+}
+
+check('계정 입력 중에는 버전을 유지하고, 이동할 때 대기하던 워커를 먼저 활성화', '#account', { worker: true }, async p => {
+  await p.fill('#auth [name=email]', email);
+  const allowed = () => p.evaluate(() => new Promise(resolve => {
+    const pipe = new MessageChannel();
+    pipe.port1.onmessage = e => { pipe.port1.close(); resolve(e.data); };
+    window.upgrade.sw.dispatchEvent(new MessageEvent('message', { data: { type: 'md-update-ready' }, ports: [pipe.port2] }));
+  }));
+  assert.equal(await allowed(), false);
+  await p.evaluate(() => {
+    const { reg, req, sw } = window.upgrade;
+    reg.waiting = { postMessage: e => req.push(e.type) };
+    sw.dispatchEvent(new MessageEvent('message', { data: { type: 'md-updated' } }));
+  });
+  assert.equal(await p.inputValue('#auth [name=email]'), email);
+  await p.fill('#auth [name=email]', '');
+  assert.equal(await allowed(), true);
+  await p.evaluate(() => { location.hash = 'welcome'; });
+  await view(p, 'welcome');
+  assert.ok(await p.evaluate(() => window.upgrade.req.includes('md-check-update')));
+  assert.equal(await p.evaluate(() => sessionStorage.getItem('md.reloadAt')), null);
+});
+
+check('공개 소개는 로그인 없이 열림', '#welcome', {}, async p => {
+  await view(p, 'welcome');
+  assert.equal(await p.locator('#auth').count(), 0);
+  await p.locator('#app [data-go=setup]').first().click();
+  await view(p, 'account');
+  await p.waitForSelector('body.guest #auth');
+});
+check('가입 폼 오류·초점, 비밀번호 표시, 탭 키보드 이동', '#account', {}, async p => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await selected(p), 'up');
+  const invalid = async (field, text) => {
+    await p.press('#auth [type=submit]', 'Enter');
+    assert.match(await p.innerText('#autherr'), text);
+    assert.equal(await p.evaluate(() => document.activeElement.name), field);
+  };
+  await invalid('email', /이메일/);
+  await p.fill('[name=email]', email);
+  await invalid('pw', /8자/);
+  await p.fill('[name=pw]', pw);
+  await invalid('pw2', /확인/);
+  await p.fill('[name=pw2]', pw);
+  await invalid('agree', /약관/);
+  await p.press('[data-password=pw]', 'Enter');
+  assert.equal(await p.getAttribute('[name=pw]', 'type'), 'text');
+  await p.press('[data-password=pw]', 'Space');
+  assert.equal(await p.getAttribute('[data-password=pw]', 'aria-pressed'), 'false');
+  await p.press('#tab-up', 'ArrowRight');
+  assert.equal(await selected(p), 'in');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'tab-in');
+  assert.equal(await p.inputValue('[name=email]'), email);
+  assert.equal(await p.inputValue('[name=pw]'), '');
+  await p.press('#tab-in', 'Home');
+  assert.equal(await selected(p), 'up');
+  assert.deepEqual(await calls(p), []);
+});
+check('로그인 실패 후 재시도와 명시적 로그아웃', '?auth=login#home', {}, async p => {
+  assert.equal(await selected(p), 'in');
+  await p.click('#reset');
+  assert.deepEqual(await calls(p), []);
+  await submit(p, false, 'wrong@example.invalid');
+  assert.match(await p.innerText('#autherr'), /맞지 않습니다/);
+  await submit(p);
+  await view(p, 'home');
+  await p.evaluate(() => { location.hash = 'account'; });
+  await p.click('#logout');
+  await p.click('.dlg [data-a="1"]');
+  await p.waitForSelector('body.guest #auth');
+  assert.equal(await selected(p), 'in');
+  assert.deepEqual(await calls(p), ['login', 'login', 'logout']);
+});
+for (const signup of [false, true]) check((signup ? '즉시 가입' : '로그인') + ' 후 통합사회 옮기기', practice, {}, async p => {
+  assert.match(await p.innerText('#auth'), /통합사회/);
+  if (!signup) await p.click('#tab-in');
+  await submit(p, signup);
+  await transfer(p);
+  await p.selectOption('[name=omr]', 'digital');
+  await signal(p, 'SIGNED_IN', 'student');
+  assert.equal(await p.inputValue('[name=omr]'), 'digital', '같은 계정 이벤트가 사용자의 변경을 덮어씀');
+});
+check('인증 메일 대기·재발송 후 같은 탭 복귀와 외부 로그아웃', practice, { pending: true }, async p => {
+  await submit(p, true);
+  await p.click('#resend');
+  assert.deepEqual(await calls(p), ['signup:student', 'resend']);
+  await view(p, 'account');
+  await signal(p, 'SIGNED_IN', 'student');
+  await transfer(p);
+  await signal(p, 'SIGNED_OUT');
+  await view(p, 'account');
+  assert.equal(await p.locator('#resend').count(), 0, '이전 가입자의 인증 메일 대기가 남음');
+  assert.equal(await p.inputValue('body.guest #auth [name=email]'), '');
+  await signal(p, 'SIGNED_IN', 'academy');
+  await view(p, 'academy');
+});
+check('복구는 실전 진입보다 먼저 처리', practice, {}, async p => {
+  await p.setViewportSize({ width: 820, height: 1180 });
+  await p.click('#tab-in');
+  await p.fill('[name=email]', email);
+  await p.click('#reset');
+  await signal(p, 'PASSWORD_RECOVERY', 'student');
+  await p.fill('#newpw [name=pw]', pw);
+  await p.fill('#newpw [name=pw2]', pw + '2');
+  await p.press('#newpw [name=pw2]', 'Enter');
+  assert.match(await p.innerText('#autherr'), /확인/);
+  await p.fill('#newpw [name=pw2]', pw);
+  await p.press('#newpw [name=pw2]', 'Enter');
+  await view(p, 'home');
+  assert.deepEqual(await calls(p), ['reset', 'update']);
+});
+check('복구 중 세션 종료 시 비밀번호 변경 화면 해제', '#account', {}, async p => {
+  await signal(p, 'PASSWORD_RECOVERY', 'student');
+  await p.waitForSelector('#newpw');
+  await signal(p, 'SIGNED_OUT');
+  assert.equal(await p.locator('body.guest #auth').count(), 1);
+});
+check('학원 가입 시 학원 계정 선택과 학생 화면 제한', '#academy', {}, async p => {
+  assert.ok(await p.isChecked('[name=kind][value=academy]'));
+  await submit(p, true);
+  await view(p, 'academy');
+  await p.waitForSelector('.achero');
+  await p.evaluate(() => { location.hash = 'setup'; });
+  await view(p, 'academy');
+  assert.deepEqual(await calls(p), ['signup:academy']);
+});
+for (const [kind, route, target] of [['student', '#academy', 'home'], ['academy', practice, 'academy']]) {
+  check(kind + ' 계정은 로그인 후 ' + target + ' 화면으로 이동', route, { login: kind }, async p => {
+    await p.click('#tab-in');
+    await submit(p);
+    await view(p, target);
+  });
+}
+
+check('일반 과목 링크는 옮기기를 강제하지 않음', '?practice=tam1#setup', { session: 'student' }, async p => {
+  await view(p, 'setup');
+  assert.equal(await p.inputValue('[name=subject]'), 'tam1');
+  assert.equal(await p.inputValue('[name=omr]'), 'digital');
+});
+check('기존 사용자가 연 계정 설정은 유지', '#account', { cached: 'student', session: 'student' }, async p => {
+  await view(p, 'account');
+  await p.waitForSelector('#logout');
+});
+for (const eventFirst of [true, false]) {
+  const order = eventFirst ? '이벤트 우선' : '세션 조회 우선';
+  for (const cached of ['student', null]) check(order + (cached ? ' · 저장된 사용자' : ' · 새 세션'), practice,
+    { session: 'student', cached, eventFirst }, transfer);
+  check(order + ' · 기존 학원 계정의 실전 화면 차단', practice, { session: 'academy', cached: 'academy', eventFirst },
+    async p => { await view(p, 'academy'); await p.waitForSelector('.achero'); });
+  check(order + ' · 학원 주소에서 기존 학생 계정의 관리 화면 차단', '#academy',
+    { session: 'student', cached: 'student', eventFirst }, async p => {
+      assert.equal(await p.locator('.achero').count(), 0);
+      assert.ok(await p.locator('#ackind, body[data-view=home] #app').count());
+    });
+}
+for (const route of ['#account', practice]) check('저장된 세션 만료 ' + route, route, { cached: 'student' }, async p => {
+  await view(p, 'account');
+  await p.waitForSelector('body.guest #auth');
+  if (route === practice) { await p.click('#tab-in'); await submit(p); await transfer(p); }
+});

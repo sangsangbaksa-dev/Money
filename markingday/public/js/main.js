@@ -1,5 +1,6 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
 import { go, hasView, onNavigate, registerViews, render, setGate, tabOf } from './core/router.js';
+import { rememberAccess, restorePractice, takeAccess } from './core/entry.js';
 import { S, SUBJ } from './core/state.js';
 import { onPulled, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
@@ -93,30 +94,49 @@ setGate(v => {
   const k = acct.signedIn() ? acct.kind() : '';
   document.body.classList.toggle('guest', out);
   document.body.classList.toggle('acct-academy', k === 'academy');
-  if ((out && !OPEN.has(v)) || acct.isRecovering()) return 'account';
+  if (acct.isRecovering()) return 'account';
+  if (out) {
+    rememberAccess(v);
+    if (!OPEN.has(v)) return 'account';
+  }
   if (k === 'academy' && !ACAD.has(v)) return 'academy';
   return null;
 });
 const view = () => document.body.dataset.view;
 // 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
-let lastUid = '';
-acct.onAuth(u => {
-  if (!u || u.id !== lastUid) resetAcademy(); lastUid = u?.id || '';
+let lastUid = acct.userId(), checkedSession = false;
+function handleAuth(u) {
+  if (!checkedSession && lastUid && !u && view() === 'setup') restorePractice();
+  checkedSession = true;
+  const changed = (u?.id || '') !== lastUid;
+  if (!u || changed) resetAcademy();
+  lastUid = u?.id || '';
   if (S.run && (!ownRun() || (acct.required && S.run.owner !== u?.id))) {
     S.run = null; readDraft();
     if (view() === 'exam' || view() === 'score') return go(u ? homeOf() : 'account');
   }
   if (!S.run) readDraft();
   if (u) syncSoon(0);
-  if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
-  else if (!['exam', 'score'].includes(view())) render(u || !acct.required ? view() : 'account');
-});
+  // 처음부터 로그인한 사람의 설정 화면은 유지하고, 방금 로그인한 사람만 고른 화면으로 보냅니다.
+  if (u && view() === 'account' && document.body.classList.contains('guest') && !acct.isRecovering()) {
+    return go(takeAccess(acct.kind()));
+  }
+  // 같은 학생의 초기 세션 확인으로 방금 선택한 과목과 입력이 초기화되면 안 됩니다.
+  if (u && !changed && !acct.isRecovering() && acct.kind() !== 'academy' && ['setup', 'drill'].includes(view())) return;
+  // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
+  if (!['exam', 'score'].includes(view()) || !u || acct.isRecovering()) render(view());
+}
+acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy', 'drill'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
-if (acct.configured) acct.init().then(u => { if (u) { syncSoon(0); pushMine(); } }).catch(() => {});
+if (acct.configured) acct.init().then(u => {
+  // 초기 세션 이벤트가 늦거나 생략돼도 만료와 계정 종류를 확인합니다.
+  if (!checkedSession && (u || lastUid)) handleAuth(u);
+  if (u) pushMine();
+}).catch(() => {});
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 function resumeRun(notify) {
@@ -153,9 +173,9 @@ addEventListener('storage', e => {
   if (view() === 'setup' && before !== (S.run?.queue[S.run.i]?.key || !!S.run)) render('setup');
 });
 if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller;
+  let controlled = !!navigator.serviceWorker.controller;
   // 시험과 채점을 마친 다음에 업데이트합니다. 30초 안에 두 번 새로고침하지 않습니다.
-  let pending = false;
+  let pending = false, registration;
   const reloadNow = () => {
     let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
     if (Date.now() - last < 30000) return;
@@ -167,23 +187,38 @@ if ('serviceWorker' in navigator) {
   document.addEventListener('input', edited, true);
   document.addEventListener('change', edited, true);
   onNavigate(next => { if (next !== 'setup') configuring = false; });
-  const inProgress = () => inExam() || pendingRun() || (view() === 'setup' && configuring)
-    || !!document.querySelector('.bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true]');
-  const apply = () => {
-    if (!inProgress()) return reloadNow();
+  // 인증 도중 업데이트가 도착해도 입력 중인 정보는 이 화면을 떠날 때까지 유지합니다.
+  const editingAccount = () => view() === 'account' && [...document.querySelectorAll('#auth input, #newpw input')].some(el =>
+    el.type === 'checkbox' ? el.checked : el.type !== 'radio' && !!el.value);
+  const inProgress = () => editingAccount() || inExam() || pendingRun() || (view() === 'setup' && configuring)
+    || !!document.querySelector('#dclock, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true]');
+  const apply = (activated = false) => {
+    if (!inProgress()) {
+      // 캐시 갱신과 새 워커가 겹치면 새로고침부터 하지 않습니다.
+      // 지금 문서가 교체 요청에 응답한 뒤 controllerchange에서 한 번만 다시 엽니다.
+      if (!activated && registration?.waiting) {
+        registration.waiting.postMessage({ type: 'md-check-update' });
+        return;
+      }
+      return reloadNow();
+    }
     if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
     pending = true;
   };
-  window.addEventListener('hashchange', () => { if (pending && !inProgress()) reloadNow(); });
+  window.addEventListener('hashchange', () => { if (pending && !registration?.waiting && !inProgress()) reloadNow(); });
   try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 업데이트되었습니다.'), 300); } } catch {}
   navigator.serviceWorker.register('sw.js').then(r => {
+    registration = r;
     const activate = () => { if (!inProgress()) r.waiting?.postMessage({ type: 'md-check-update' }); };
     const check = () => { activate(); r.update?.().catch(() => {}); };
     check();
     window.addEventListener('hashchange', activate);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }).catch(() => {});
-  navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) apply(); });
+  navigator.serviceWorker.addEventListener?.('controllerchange', () => {
+    if (controlled) apply(true);
+    controlled = true;
+  });
   navigator.serviceWorker.addEventListener?.('message', e => {
     if (e.data?.type === 'md-update-ready') e.ports?.[0]?.postMessage(!inProgress());
     if (e.data?.type === 'md-updated') apply();

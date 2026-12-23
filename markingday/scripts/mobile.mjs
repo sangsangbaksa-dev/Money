@@ -17,17 +17,33 @@ export async function checkMobile(browser, base) {
     page.on('pageerror', e => errors.push(e.message));
     const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, page.url());
     await page.goto(base);
-    await page.waitForSelector('#trial button');
+    await page.waitForSelector('#crows button');
     await fits();
-    const answers = await page.locator('#trial b').allTextContents();
-    assert.equal(answers.length, 5);
-    const tap = (i, k) => page.tap(`#trial [data-row="${i}"][data-value="${k}"]`);
-    for (const [i, k] of answers.entries()) await tap(i, i ? k : +k % 5 + 1);
-    assert.equal(await page.locator('#trial .miss').count(), 1);
-    await tap(0, answers[0]);
+    const correct = await page.locator('#crows b').allTextContents();
+    assert.equal(correct.length, 5);
+    assert.equal(await page.locator('#crows .miss').count(), 2);
+    for (const [i, k] of correct.entries()) await page.tap(`#crows [data-row="${i}"][data-value="${k}"]`);
     assert.match(await page.textContent('#feedback'), /모두 정확/);
     await page.tap('#reset');
-    assert.equal(await page.locator('#trial [aria-pressed=true]').count(), 0);
+    assert.equal(await page.locator('#crows .miss').count(), 2);
+
+    // 소리 없이 30초 체험을 마치고, 틀린 한 칸과 과목별 실전 링크를 확인합니다.
+    await page.locator('[data-trial]').first().tap();
+    const trial = page.locator('#md-trial[open]');
+    await trial.locator('select').selectOption('tam1');
+    await trial.locator('[data-act=sound]').tap();
+    await trial.locator('[data-act=start]').tap();
+    const answers = await trial.locator('.tr-row b').allTextContents();
+    assert.equal(answers.length, 10);
+    const tap = (i, k) => trial.locator(`[data-row="${i}"] [data-pick="${k}"]`).tap();
+    for (const [i, k] of answers.entries()) await tap(i, i ? k : +k % 5 + 1);
+    await trial.locator('[data-act=finish]').tap();
+    assert.equal(await trial.locator('.tr-points b').textContent(), '9');
+    assert.equal(await trial.locator('.tr-actions a').getAttribute('href'), './?practice=tam1&omr=transfer#setup');
+    await fits();
+    await trial.locator('[data-act=close]').tap();
+    await page.waitForFunction(() => location.hash !== '#trial');
+    assert.equal(await page.evaluate(() => localStorage.getItem('md.seenWelcome')), null);
 
     await page.evaluate(() => localStorage.setItem('md.lastMode', JSON.stringify('naesin')));
     await page.tap('#periods a[href*="practice=math"]');
@@ -78,4 +94,48 @@ export async function checkMobile(browser, base) {
   } finally {
     await ctx.close();
   }
+}
+
+// 실제 서비스 워커에서 한 음원만 실패시킨 뒤 재시도하고, 네트워크를 끊어 공유 주소를 엽니다.
+export async function checkPublicOffline(browser, base) {
+  const ctx = await browser.newContext({
+    serviceWorkers: 'allow', viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce',
+  });
+  try {
+    const errors = [];
+    let blockClip = true, clips = 0;
+    await ctx.route('**/*', r => {
+      const url = r.request().url();
+      if (!url.startsWith(base)) return r.abort();
+      if (url.endsWith('.mp3')) clips++;
+      if (blockClip && url.endsWith('/page3.mp3')) return r.abort();
+      return r.continue();
+    });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(base + 'intro.html');
+    assert.equal(clips, 0);
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+    await page.click('#offline summary');
+    const save = async () => {
+      await page.click('#offline button');
+      await page.waitForFunction(() => !document.querySelector('#offline button').disabled);
+      return page.locator('#offline [role=status]').textContent();
+    };
+    assert.match(await save(), /일부 소리/);
+    blockClip = false;
+    assert.match(await save(), /준비됐습니다/);
+    await ctx.unrouteAll({ behavior: 'wait' });
+    await ctx.setOffline(true);
+    await page.goto(base + 'intro.html?set=2028&subject=kor#trial');
+    await page.click('[data-act=sound]');
+    await page.click('[data-act=start]');
+    assert.equal((await page.locator('.tr-row b').allTextContents()).join(''), '4532521431');
+    await page.click('[data-act=close]');
+    await page.goto(base + '2028.html?range=fourth&start=19%3A00');
+    await page.waitForSelector('#day-start');
+    assert.equal(await page.inputValue('#day-start'), '19:00');
+    assert.match(await page.locator('body').innerText(), /21:20/);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
 }
