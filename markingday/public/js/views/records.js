@@ -90,7 +90,28 @@ export function records() {
   });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
   $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
-  $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
+  $$('[data-del]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.del;
+    let owner; try { owner = localStorage.getItem('md.owner'); } catch { return toast('기기 저장소를 확인할 수 없어 기록을 지우지 않았습니다.'); }
+    if (!await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) return;
+    try {
+      if (!b.isConnected || owner !== localStorage.getItem('md.owner')) return toast('계정 또는 화면이 바뀌어 삭제를 중단했습니다.');
+      const all = recs();
+      if (!all.some(r => String(r.id) === id)) return records();
+      const dl = store.get('deleted', []), rv = store.get('revived', []), n = store.get('notes', {}), cuts = store.get('cuts', {});
+      const staged = [], stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
+      stage('records', all.filter(r => String(r.id) !== id));
+      // 백업으로 가져온 기록 ID에 ':'가 들어 있어도 다른 기록의 오답을 지우지 않습니다.
+      if (isObj(n)) stage('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !(k.startsWith(id + ':') && /^\d+$/.test(k.slice(id.length + 1))))));
+      if (isObj(cuts) && Object.hasOwn(cuts, id)) stage('cuts', Object.fromEntries(Object.entries(cuts).filter(([k]) => k !== id)));
+      if (Array.isArray(rv) && rv.some(x => String(x) === id)) stage('revived', rv.filter(x => String(x) !== id));
+      // 아직 서버에 반영되지 않은 삭제 ID를 자르지 않습니다. 모두 기기에 쓴 뒤 동기화해요.
+      stage('deleted', [...new Set((Array.isArray(dl) ? dl : []).map(String).concat(id))]);
+      const result = store.restore(staged);
+      if (!result.ok) return toast(result.rollback ? '삭제하지 못했습니다. 기존 기록과 오답노트는 유지했습니다.' : '삭제와 일부 복구에 실패했습니다. 앱을 닫지 말고 백업을 확인하세요.');
+      records();
+    } catch { toast('기기 저장소를 확인할 수 없어 삭제를 완료하지 못했습니다.'); }
+  });
   $('#aidx').onclick = async e => {
     const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max}${r.used > 0 ? ` (${fmt(r.used)})` : ''}`), target: goal || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
     const o = $('#dxout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
