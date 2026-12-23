@@ -147,11 +147,11 @@
 .memodot{display:inline-block;width:6px;height:6px;margin-left:4px;border-radius:50%;background:var(--acc);vertical-align:middle}
 
 /* 시험 중 단축키 표 */
-.keysheet { max-width: 340px; }
+.keysheet { max-width: 440px; } /* 340px에선 긴 키(Backspace·Delete·0) 옆 설명이 한두 글자씩 줄바꿈됐어요 */
 .keysheet h3 { margin: 0 0 10px; }
 .keysheet .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
 .keysheet dt, .keysheet dd { margin: 0; }
-.keysheet kbd { display: inline-block; min-width: 1.8em; padding: 2px 7px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: 600 13px/1.4 ui-monospace, monospace; text-align: center; white-space: nowrap; opacity: .85; }
+.keysheet kbd { display: inline-block; min-width: 1.8em; padding: 2px 7px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: 600 12px/1.4 ui-monospace, monospace; text-align: center; white-space: nowrap; opacity: .85; }
 @media (hover: none) and (pointer: coarse) { .examctl .keysbtn { display: none; } }
 
 /* ───────── 다듬기: 아이콘 · 시험 상단 · OMR · 결과 ───────── */
