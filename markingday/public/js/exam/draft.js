@@ -7,9 +7,9 @@ const key = 'md.examRun';
 let snapshot, lastSave = 0, warned = false, unsaved = false;
 
 // 한 교시의 저장 ID는 임시 답안과 성적에 공통으로 남깁니다.
-export const newRecordId = () => {
+export const newRecordId = (stamp = Date.now()) => {
   const suffix = globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 24) ?? (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
-  return Date.now() + '-' + suffix;
+  return stamp + '-' + suffix;
 };
 export const pendingRun = (r = S.run) =>
   !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
