@@ -60,13 +60,15 @@ const STEP_RATE = [2.6, 1.7, 1, .62, .4];   // 1단계: 간격 2.6배(드물게)
 export const stepRate = s => STEP_RATE[Math.min(5, Math.max(1, Math.round(+s) || 3)) - 1];
 export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기는 소리', pencil: '필기 소리', cough: '기침', chair: '의자 소리', steps: '감독관 발소리', clock: '시계 초침' };
 
-// 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.
-// 일반 수험생 시간표. 단답형 번호와 문항별 배점 위치는 연습용입니다.
-// https://www.korea.kr/news/policyNewsView.do?newsId=148938778
+// 2028학년도 수능부터 (2022 개정 · 통합형).
+// 확인한 것: 교시 순서, 영역별 문항 수·시험 시간, 탐구 1.5·2·2.5점, 제2외국어/한문 2·3점, 시간표(안)의 시각 (교육부 2025.1.21 발표)
+//   https://www.korea.kr/news/policyNewsView.do?newsId=148938778  시험일 2027.11.18: newsId=148943916
+// 수학: 2025.4.18 평가원 예시문항 정답표 기준. 1~21번 5지선다, 22~30번 단답형. 2점 1~3번, 3점 4~13·22~25번, 4점 14~21·26~30번.
+// 아직 '안': 시각은 평가원 시행기본계획(2027년 3월 공고 예정)에서 확정. 추정: 국어·탐구·제2외국어의 문항별 배점 위치(합계만 확인).
 export const SUBJECTS28 = {
   kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, defaultPts: SUBJECTS.kor.defaultPts },
-  math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
-          defaultPts: n => (n <= 3 ? 2 : [4,5,6,7,8,9,16,17,18,19,23,24,25,26].includes(n) ? 3 : 4) },
+  math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [22, 23, 24, 25, 26, 27, 28, 29, 30],
+          defaultPts: n => (n <= 3 ? 2 : n <= 13 || (n >= 22 && n <= 25) ? 3 : 4) },
   eng: SUBJECTS.eng,
   hist: SUBJECTS.hist,
   tam1: { name: '통합사회', period: 4, q: 25, min: 40, max: 50, defaultPts: n => (n % 5 === 1 ? 1.5 : n % 5 === 0 ? 2.5 : 2) },

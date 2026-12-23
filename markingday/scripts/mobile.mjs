@@ -53,8 +53,8 @@ export async function checkMobile(browser, base) {
     await page.tap('#f button[type=submit]');
     await page.tap('#omr .b[data-q="1"][data-v="2"]');
     await page.waitForSelector('#omr .b.on[data-q="1"]');
-    await page.tap('#omr .b[data-q="16_2"][data-v="3"]');
-    await page.waitForSelector('#omr .b.on[data-q="16_2"]');
+    await page.tap('#omr .b[data-q="22_2"][data-v="3"]');
+    await page.waitForSelector('#omr .b.on[data-q="22_2"]');
     await fits();
     assert.ok(await page.evaluate(() => {
       const sheet = document.querySelector('#omr .omrscroll');

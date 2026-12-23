@@ -128,6 +128,7 @@ export function score() {
       subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
       grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
     if (rec.type === 'suneung') rec.sys = S.run.cfg?.sys === 'y27' ? 'y27' : 'y28';
+    if (short.length) rec.short = [...short]; // 단답형 번호. 체제의 번호가 바뀌어도 이 기록은 이 번호로 읽어요
     const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= spec.q).sort((a, b) => a - b);
     if (flag.length) rec.flag = flag;
     const cp = (sess.cps || []).filter(c => 'ok' in c).map(({ q, min, ok }) => ({ q, min, ok }));
@@ -239,7 +240,9 @@ export const markingByQuestion = (rows, total) => (Array.isArray(rows) ? rows : 
 export function replayFor(r) {
   if (!(typeof r?.id === 'string' && r.id || Number.isSafeInteger(r?.id)) || !Array.isArray(r.mis) || !Array.isArray(r.wrong)) return [];
   if (!Number.isInteger(r.total) || r.total < 1 || r.total > 200) return [];
-  const short = r.type === 'suneung' && r.subject === '수학' ? SYSTEMS[r.sys === 'y27' ? 'y27' : 'y28'].SUBJECTS.math.short : [];
+  // 단답형 번호: 기록에 적힌 번호가 먼저. 없는 옛 2028 기록은 예시문항 반영 전(16~22·29·30)과 뒤(22~30)를 모두 단답형으로 봐요
+  const short = Array.isArray(r.short) ? r.short.map(Number) : r.type !== 'suneung' || r.subject !== '수학' ? []
+    : r.sys === 'y27' ? SYSTEMS.y27.SUBJECTS.math.short : [...new Set([...SYSTEMS.y27.SUBJECTS.math.short, ...SYSTEMS.y28.SUBJECTS.math.short])];
   const answer = x => typeof x === 'string' || Number.isInteger(x) ? normAns(x) : '';
   const errors = markingByQuestion(r.wrong, r.total), picks = [];
   for (const [q, m] of markingByQuestion(r.mis, r.total)) {

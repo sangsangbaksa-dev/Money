@@ -23,6 +23,7 @@ export function cleanRecord(r) {
   if (text(r.coach)) o.coach = S(r.coach, 2000);
   if (isObj(r.qt)) { const qt = Object.entries(r.qt).filter(([q, v]) => isQ(q) && isKey(v) && Number.isFinite(+v)).slice(0, 200).map(([q, v]) => [q, Math.round(pos(v))]); if (qt.length) o.qt = Object.fromEntries(qt); }
   // 결과 화면의 체크·옮겨 적기·시간 분석에 쓰는 칸
+  put('short', Array.isArray(r.short) ? [...new Set(r.short.filter(isQ).map(Number))].slice(0, 200) : []);
   put('flag', Array.isArray(r.flag) ? [...new Set(r.flag.filter(isQ).map(Number))].slice(0, 200) : []);
   put('cp', rows(r.cp, 40, c => isQ(c.q), c => ({ q: +c.q, min: pos(c.min, 600), ok: !!c.ok })));
   put('laps', rows(r.laps, 100, () => true, l => ({ t: pos(l.t), ...(isQ(l.q) ? { q: +l.q } : {}) })));

@@ -31,7 +31,7 @@ try {
   await page.evaluate(async () => {
     const { today } = await import('./core/util.js');
     const { render } = await import('./core/router.js');
-    const r = { id: 'r1', date: today(), type: 'suneung', sys: 'y28', subject: '수학', title: '마킹 연습', score: 80, max: 100, right: 25, total: 30, transfer: 74,
+    const r = { id: 'r1', date: today(), type: 'suneung', sys: 'y27', subject: '수학', title: '마킹 연습', score: 80, max: 100, right: 25, total: 30, transfer: 74,
       wrong: [4, 7, 9, 16, 23].map(q => ({ q, s: q === 16, a: q === 23 ? '-' : '2', k: '3' })),
       // 4번은 잘못 옮긴 답, 23번은 빈칸. 일반 오답·단답형·채점과 다른 기록은 제외합니다.
       mis: [{ q: 23, s: '3', o: '-', lost: 3 }, { q: 4, s: '3', o: '2', lost: 3 },
@@ -49,9 +49,14 @@ try {
     const repeats = { ...math, mis: [...math.mis, { q: 4, s: '1', o: '2', lost: 0 }],
       wrong: [...math.wrong, { q: '23', s: false, k: '1', a: '-' }] };
     return { old: replayFor(math), y27: replayFor({ ...math, sys: 'y27' }), y28: replayFor({ ...math, sys: 'y28' }),
+      y28new: replayFor({ ...math, sys: 'y28', short: [22, 23, 24, 25, 26, 27, 28, 29, 30] }),
       school: replayFor({ ...math, type: 'naesin' }).map(x => x.q), repeats: replayFor(repeats) };
   });
-  for (const sys of ['old', 'y27', 'y28']) assert.deepEqual(direct[sys], [{ q: 4, v: 3 }, { q: 23, v: 3 }]);
+  // 2027 체제는 16~22·29·30번이 단답형. 번호가 적히지 않은 옛 2028 기록은 16~30번을 모두 단답형으로 보고 건너뜁니다.
+  assert.deepEqual(direct.y27, [{ q: 4, v: 3 }, { q: 23, v: 3 }]);
+  for (const sys of ['old', 'y28']) assert.deepEqual(direct[sys], [{ q: 4, v: 3 }]);
+  // 기록에 단답형 번호(2028 예시문항: 22~30번)가 있으면 그 번호를 따릅니다.
+  assert.deepEqual(direct.y28new, [4, 16, 17, 18, 19, 20, 21].map(q => ({ q, v: 3 })));
   assert.deepEqual(direct.school, [4, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30]);
   assert.deepEqual(direct.repeats, []);
   const before = await read();
@@ -85,7 +90,7 @@ try {
     return fresh.evaluate(() => JSON.parse(localStorage.getItem('md.records')));
   };
   const [saved] = await restore(backup, 'r1');
-  assert.equal(saved.sys, 'y28');
+  assert.equal(saved.sys, 'y27');
   assert.equal(saved.transfer, 74);
   assert.deepEqual(saved.mis.map(m => m.q), [23, 4, 7, 16], '오답과 맞지 않는 9번만 제외합니다.');
   await fresh.click('.rec summary');
