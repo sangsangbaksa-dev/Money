@@ -376,9 +376,10 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .cetools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:2px}
 .cetools .link{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px}
 .cetools .ic{width:16px;height:16px}
-.scanbtns{align-items:center;flex-wrap:wrap}
-.scanor{color:var(--ink3);font-size:13px}
-.scanman{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+/* .form .row(아래 맞춤)·.form label(세로 칸)보다 우선해야 '또는'과 문항 수가 단추와 한 줄 가운데에 놓여요 */
+.form .row.scanbtns{align-items:center;flex-wrap:wrap}
+.scanbtns>.scanor{flex:none;min-width:0;color:var(--ink3);font-size:13px}
+.form .scanman{display:inline-flex;flex:none;min-width:0;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
 .scanman input{width:72px}
 /* AI 탭 */
 .aitiles .qa .ic{color:var(--acctx)}
