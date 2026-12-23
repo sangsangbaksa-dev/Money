@@ -87,6 +87,7 @@ try {
  await p.fill('#nm','김A민홍길동');await p.click('.omr-name-assist summary');
  const jamo=(c,part,k)=>p.locator(`#omr .ngrid i[data-c="${c}"][data-p="${part}"][data-k="${k}"]`);
  await jamo(0,0,7).click();assert.equal(await p.locator('#nm').inputValue(),'빔A민홍길동');
+ assert.deepEqual(await p.locator('.name-assist-grid .ngw b').allTextContents(),['빔','A','민','홍']);
  await p.keyboard.press('ArrowDown');
  assert.equal(await p.locator('#omr .ngrid i[data-c="0"][data-p="0"][tabindex="0"]').count(),1);
  assert.equal(await p.evaluate(()=>document.activeElement.dataset.k),'8');
@@ -102,6 +103,13 @@ try {
  await p.setViewportSize({width:1280,height:800});
  await p.click('.omr-name-assist summary');
  await fillCandidate(p);
+ const pasteId=(i,t)=>p.evaluate(({i,t})=>{const data=new DataTransfer();data.setData('text/plain',t);document.querySelector('#wid'+i).dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));},{i,t});
+ const readId=()=>p.evaluate(()=>[...document.querySelectorAll('#omr [data-id-text]')].map(e=>e.value).join(''));
+ await p.fill('#wid0','9');await p.fill('#wid0','X');assert.equal(await p.locator('#wid0').inputValue(),'9','숫자가 아닌 입력이 기존 번호를 지움');
+ await pasteId(4,'１２３４-５６７８');assert.equal(await readId(),'12345678','중간 칸에서 8자리 전체 붙여넣기 실패');
+ await pasteId(0,'2028학년도 수험번호 12345678');assert.equal(await readId(),'12345678','넘치는 숫자를 잘못 잘라 붙임');
+ assert.match(await p.locator('#exam-notice').textContent(),/수험번호는 8자리/);
+ assert.equal(await p.locator('#omr .b[data-q="id0"][data-v="1"]').getAttribute('aria-pressed'),'true','기재 번호 붙여넣기가 마킹 번호를 변경');
  await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);
  await p.locator('.dlg [data-field="wid7"]').click();await p.locator('#wid7').fill('8');
  // 개인정보가 점수 기록에 들어가지 않는지와 필수 입력이 실제로 제출을 막는지 확인합니다.

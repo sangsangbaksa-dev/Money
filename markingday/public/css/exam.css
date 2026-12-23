@@ -691,6 +691,9 @@ body[data-view=exam] .toast{pointer-events:none}
 @media screen{
   .omr-name-assist .name-assist-grid{height:760px}
   .omr-name-assist .ngj i{width:24px;height:24px;max-height:none;font-size:12px}
+  .omr-name-assist .ngch{grid-template-rows:36px 1fr}
+  .omr-name-assist .ngw{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:0 5px;font-size:11px;color:var(--omr)}
+  .omr-name-assist .ngw b{font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
 @media screen and (max-width:359px){
   .omr-name-assist .name-assist-grid{height:1480px}

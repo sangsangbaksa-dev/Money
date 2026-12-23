@@ -28,9 +28,15 @@ export function initName(el, onName = v => store.set('name', v)) {
   nm.onchange = nm.oninput = save;
   if (!grid) return;
   const pick = [...Array(COLS)].map(() => [-1, -1, -1]), other = Array(COLS).fill('');
+  const assist = grid.closest('.name-assist-grid');
+  const heads = assist ? [...grid.querySelectorAll('.ngw')] : [];
+  heads.forEach((head, i) => { head.innerHTML = `<span>${i + 1}번째 글자</span><b></b>`; });
   let tail = '';
   const tabStop = (group, index) => [...group.children].forEach((i, k) => i.tabIndex = k === index ? 0 : -1);
-  const paint = () => grid.querySelectorAll('i').forEach(i => { const on = pick[+i.dataset.c][+i.dataset.p] === +i.dataset.k; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
+  const paint = () => {
+    grid.querySelectorAll('i').forEach(i => { const on = pick[+i.dataset.c][+i.dataset.p] === +i.dataset.k; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
+    heads.forEach((head, i) => { head.querySelector('b').textContent = toSyl(pick[i]) || other[i] || '—'; });
+  };
   const fromText = () => {
     const chars = [...nm.value];
     tail = chars.slice(COLS).join('');

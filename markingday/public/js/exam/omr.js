@@ -274,7 +274,7 @@ export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') setTimeout(() => markCur(false)); // 첫 문항 강조만 하고 인적사항을 건너뛰지 않아요.
   const saveIdentity = () => { if (live) saveRun(true); };
   initName(el, name => { sess.name = name; saveIdentity(); });
-  bindWrittenId(el, sess, saveIdentity);
+  bindWrittenId(el, sess, saveIdentity, toast);
   const hw = $('#hw', el); if (hw) hw.oninput = e => { sess.hw = e.target.value; saveIdentity(); };
   const school = $('#school', el); if (school) school.oninput = e => { sess.school = e.target.value; saveIdentity(); };
   // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
