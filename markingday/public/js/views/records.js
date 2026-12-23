@@ -66,7 +66,7 @@ export function records() {
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().slice(0, shown).map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
     <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeOf(r) && `${esc(gradeOf(r))}등급`, r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${retries.get(r) ? `<button class="btn replay-past" data-replay="${esc(r.id)}">놓친 ${retries.get(r)}칸 다시 마킹</button>` : ''}
