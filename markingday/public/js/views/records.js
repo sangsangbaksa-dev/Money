@@ -6,7 +6,7 @@ import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, study
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
 import { cleanTags, exportStats, gradeOf, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
-import { replayFor, sameExam } from '../lib/exam-record.js';
+import { replayFor, sameExam, latestComparable } from '../lib/exam-record.js';
 import { replayed } from './replay.js';
 import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
@@ -25,26 +25,27 @@ export function records() {
   }
   if (pick !== shownFor) { shownFor = pick; shown = PAGE; }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
-  const latest = rs[rs.length - 1], similar = rs.filter(r => sameExam(r, latest));
+  const latest = rs[rs.length - 1], similar = latestComparable(rs);
   const retries = new Map(rs.map(r => [r, replayFor(r).length]));
   const offer = retries.get(latest) && !replayed(latest.id);
   const cmp = similar, full = maxOf(latest), mixed = cmp.length < rs.length, unit = mixed ? ` (${full}점 만점)` : '';
   const tgtMax = targetMax(pick, rs, tgt), goal = tgtMax === full ? tgt : null;
   const avg = Math.round((cmp.reduce((a, r) => a + r.score, 0) / cmp.length) * 100) / 100, best = Math.max(...cmp.map(r => r.score));
-  const heat = heatData(rs, pick), bins = [];
-  for (let i = 0; i < heat.cells.length; i += 10) {
-    const group = heat.cells.slice(i, i + 10), n = group.reduce((sum, c) => sum + c.n, 0), w = group.reduce((sum, c) => sum + c.w, 0);
-    bins.push({ s: group[0].q, e: group.at(-1).q, rate: n ? w / n : 0 });
-  }
+  const heat = heatData(cmp, pick), bins = bucketRates(heat);
   // 오답률이 같은 구간이 여럿이면 하나만 골라 말하지 않아요
   const pct = b => Math.round(b.rate * 100), top = Math.max(0, ...bins.map(pct)), worst = bins.filter(b => pct(b) === top), nm = worst.map(b => `${b.s}~${b.e}번`).join(', ');
   const unitCount = Object.create(null), notes = store.get('notes', {});
-  for (const r of rs) for (const w of r.wrong) {
-    const unit = notes?.[`${r.id}:${w.q}`]?.unit;
-    if (typeof unit === 'string' && unit) unitCount[unit] = (unitCount[unit] || 0) + 1;
+  for (const r of cmp) {
+    const seen = new Set();
+    for (const w of r.wrong) {
+      const q = Number(w.q); if (!Number.isInteger(q) || q < 1 || q > r.total || seen.has(q)) continue;
+      seen.add(q);
+      const unit = (notes?.[`${r.id}:${q}`] || notes?.[`${r.id}:${w.q}`])?.unit;
+      if (typeof unit === 'string' && unit) unitCount[unit] = (unitCount[unit] || 0) + 1;
+    }
   }
   const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const timed = rs.filter(r => r.used > 0), avgUsed = timed.length ? Math.round(timed.reduce((a, r) => a + r.used, 0) / timed.length) : 0;
+  const timed = cmp.filter(r => r.used > 0), avgUsed = timed.length ? Math.round(timed.reduce((a, r) => a + r.used, 0) / timed.length) : 0;
   const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
@@ -54,6 +55,7 @@ export function records() {
     <div class="tile"><span>최고${unit}</span><b>${best}</b></div>
     <div class="tile"><span>평균 소요</span><b>${avgUsed ? fmt(avgUsed) : '-'}</b></div>
   </section>
+  ${mixed ? `<p class="muted rec-scope">점수·소요 시간·문항별 분석은 최근 시험과 같은 체제·유형·배열 ${cmp.length}회 기준입니다. 전체 ${rs.length}회 기록은 아래에서 볼 수 있습니다.</p>` : ''}
   ${offer ? `<section class="mark-replay"><div><b>최근 시험에서 놓친 ${retries.get(latest)}칸</b><p>시험지에서 맞힌 답을 OMR에 다르게 옮겼습니다. 원래 번호로 다시 연습하세요.</p></div><button class="btn" data-replay="${esc(latest.id)}">다시 마킹</button></section>` : ''}
   <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
   <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '실전쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드립니다 · 오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
@@ -78,7 +80,7 @@ export function records() {
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}${rs.length > shown ? `<button class="btn" id="rmore">${Math.min(PAGE, rs.length - shown)}개 더 보기 · 남은 ${rs.length - shown}개</button>` : ''}</div>` + backupCard();
-  renderHeatmap($('#heat'), R, pick, heat); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
+  renderHeatmap($('#heat'), cmp, pick, heat); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
@@ -113,7 +115,7 @@ export function records() {
     } catch { toast('기기 저장소를 확인할 수 없어 삭제를 완료하지 못했습니다.'); }
   });
   $('#aidx').onclick = async e => {
-    const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max}${r.used > 0 ? ` (${fmt(r.used)})` : ''}`), target: goal || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
+    const j = await askAI('diagnose', { subject: pick, scores: cmp.slice(-10).map(r => `${r.date} ${r.score}/${r.max}${r.used > 0 ? ` (${fmt(r.used)})` : ''}`), target: goal || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
     const o = $('#dxout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
   $('#aimis').onclick = async e => {
@@ -133,16 +135,24 @@ export function mistakesPayload(R) {
   const { counts } = tagCounts('전체', R), m = bySubject(R);
   return {
     tags: Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0)),
-    wrong: Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => [s, l.slice(-3).map(r => `${r.date}: ${r.wrong.map(w => w.q).slice(0, 30).join(',') || '없음'}`)])),
+    wrong: Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => [s, latestComparable(l).slice(-3).map(r => `${r.date}: ${r.wrong.map(w => w.q).slice(0, 30).join(',') || '없음'}`)])),
     scores: R.slice(-10).map(r => `${r.date} ${r.subject} ${r.score}/${r.max}`),
   };
 }
+// 번호별 오답 지도와 전략에 같은 분모·중복 문항 처리 규칙을 씁니다.
+function bucketRates(heat) {
+  const bins = [];
+  for (let i = 0; i < heat.cells.length; i += 10) {
+    const group = heat.cells.slice(i, i + 10), n = group.reduce((sum, c) => sum + c.n, 0), w = group.reduce((sum, c) => sum + c.w, 0);
+    bins.push({ s: group[0].q, e: group.at(-1).q, rate: n ? w / n : 0 });
+  }
+  return bins;
+}
 export function weakplanPayload(R) {
   const m = bySubject(R), g = goalsData(), nx = nextExam();
-  const subjects = Object.entries(m).slice(0, 8).map(([s, l]) => { const last = l.slice(-5).map(pct); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(targetMax(s, l, g.targets[s]) ? { 목표: `${g.targets[s]}/${targetMax(s, l, g.targets[s])}점` } : {}) }; });
-  const bins = Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => { const rs = l.slice(-10), total = Math.max(...rs.map(r => r.total)), out = [];
-    for (let a = 1; a <= total; a += 10) { const b = Math.min(total, a + 9); let w = 0, n = 0; rs.forEach(r => { if (r.total >= a) { n += Math.min(b, r.total) - a + 1; r.wrong.forEach(x => x.q >= a && x.q <= b && w++); } }); out.push(`${a}~${b}번 ${n ? Math.round((w / n) * 100) : 0}%`); }
-    return [s, out]; }));
+  const groups = Object.entries(m).slice(0, 8).map(([s, l]) => ({ s, all: l, rs: latestComparable(l) }));
+  const subjects = groups.map(({s,all,rs}) => { const last = rs.slice(-5).map(pct), goalMax = targetMax(s, all, g.targets[s]); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(goalMax && goalMax === maxOf(rs.at(-1)) ? { 목표: `${g.targets[s]}/${goalMax}점` } : {}) }; });
+  const bins = Object.fromEntries(groups.map(({s,rs}) => [s,bucketRates(heatData(rs.slice(-10),s)).map(b => `${b.s}~${b.e}번 ${Math.round(b.rate*100)}%`)]));
   const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }

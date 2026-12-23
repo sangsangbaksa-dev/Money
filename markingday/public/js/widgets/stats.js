@@ -77,9 +77,9 @@ export function renderCutEditor(container, rec, onSave) {
   const form = container.querySelector('form'), out = container.querySelector('.cutres');
   const read = () => [...Array(8)].map((_, i) => { const v = form.elements['c' + (i + 1)].value.trim(); return v === '' || !Number.isFinite(+v) ? null : +v; });
   const show = () => {
-    const c = read(), bad = !cutsValid(c) || c.some(v => v !== null && v > max), g = gradeFromCuts(rec.score, c);
+    const c = read(), badInput = [...form.querySelectorAll('input')].some(e => e.validity.badInput), bad = badInput || !cutsValid(c) || c.some(v => v !== null && v > max), g = gradeFromCuts(rec.score, c);
     out.className = 'cutres' + (bad ? ' bad' : '');
-    out.textContent = bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
+    out.textContent = badInput ? '등급컷은 숫자로 입력하거나 비워 두세요.' : bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
     form.querySelector('[type=submit]').disabled = bad;
     return { c, g, bad };
   };

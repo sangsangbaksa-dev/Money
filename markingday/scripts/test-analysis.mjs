@@ -72,7 +72,10 @@ try {
     await p.click('.rec summary'); await p.fill('.cutf [name=c1]', '92'); await p.click('.cutf [type=submit]');
     const g = () => p.evaluate(() => JSON.parse(localStorage.getItem('md.records'))[0].grade);
     ok('1등급 컷만 저장해도 등급 유지', (await g()) === 2, await g());
-    await p.click('.rec summary'); await p.click('.cutf [data-clear]');
+    await p.click('.rec summary');
+    const ci=p.locator('.cutf [name=c1]');await ci.focus();await p.keyboard.press('Control+A');await p.keyboard.press('e');
+    ok('읽을 수 없는 숫자 입력은 기존 등급컷을 지우지 않음',await ci.evaluate(e=>e.validity.badInput)&&await p.locator('.cutf [type=submit]').isDisabled()&&JSON.parse(await p.evaluate(()=>localStorage.getItem('md.cuts'))).a[0]===92);
+    await ci.fill('92');await p.click('.cutf [data-clear]');
     ok('컷 지우기는 그대로 등급을 지움', (await g()) === null, await g());
     await p.context().close();
   });
@@ -95,15 +98,22 @@ try {
   await step('같은 만점이라도 다른 시험 배열은 성적 비교에서 제외', async () => {
     const sample = { sys: 'y28', mathLayout: 'sample28' };
     const p = await open({ records: [
-      rec('sample1', 3, '수학', 71.25, 100, 30, 5000, sample),
-      rec('other', 2, '수학', 99, 100, 30, 5000, { sys: 'y28' }),
-      rec('sample2', 1, '수학', 82.5, 100, 30, 5000, {...sample,mis:[{q:3,s:'4',o:'2',lost:.04}]}),
-    ] }, 'records');
+      rec('sample1', 3, '수학', 71.25, 100, 30, 5000, {...sample,wrong:[{q:22,a:'2',k:'23',s:true},{q:22,a:'2',k:'23',s:true}]}),
+      rec('other', 2, '수학', 99, 100, 30, 1000, { sys: 'y28',wrong:[{q:16,a:'2',k:'23',s:true}] }),
+      rec('sample2', 1, '수학', 82.5, 100, 30, 5000, {...sample,wrong:[{q:22,a:'2',k:'23',s:true}],mis:[{q:3,s:'4',o:'2',lost:.04}]}),
+    ], notes:{'sample1:22':{unit:'가상 통합형 단원'},'sample2:22':{unit:'가상 통합형 단원'},'other:16':{unit:'이전 배열 단원'}} }, 'records');
     const a = await txt(p, '.tile'), row = await txt(p, '.rctbl tbody td');
     ok('성적 카드에서 다른 유형의 점수를 섞어 비교하지 않음', a[1].endsWith('76.88') && a[2].endsWith('82.5') && row[2] === '+11.25' && row[3].includes('최고 82.5'), {a,row});
+    const h16=await p.locator('#heat .heat .hc').nth(15).getAttribute('title'),h22=await p.locator('#heat .heat .hc').nth(21).getAttribute('title');
+    ok('번호·소요 시간도 새 배열 기준으로 다른 배열 및 중복 오답 제외',h16.includes('2회 중 0회')&&h22.includes('2회 중 2회')&&a[3].endsWith('83:20')&&(await p.locator('.rec-scope').textContent()).includes('2회 기준'),{h16,h22,a});
+    ok('단원별 오답 수에서도 같은 번호 중복 제거', (await txt(p,'.two .goalrow')).some(t=>t==='가상 통합형 단원2')&&!(await txt(p,'.two .goalrow')).some(t=>t.includes('이전 배열 단원')));
+    const plan=await p.evaluate(async()=>{const {weakplanPayload}=await import('/js/views/records.js');return weakplanPayload(JSON.parse(localStorage.getItem('md.records')));});
+    ok('전략의 번호별 오답률과 점수도 같은 체제 기준',plan.bins.수학.join() === '1~10번 0%,11~20번 0%,21~30번 10%' && plan.subjects[0].최근.join()==='71%,83%',plan);
     await nav(p, 'report');
     const r = await txt(p, '.rptable tbody td');
     ok('종합 리포트도 동일 시험의 소수 점수 보존', r.join() === '3,76.88,82.5,82.5,+11.25', r);
+    const rp=await p.locator('.rprint').textContent();
+    ok('리포트 구간은 최근 배열만, 오답노트 전체 건수는 보존',rp.includes('수학 21~25번')&&!rp.includes('수학 16~20번')&&rp.includes('정리 안 한 오답 3문항'),rp);
     ok('소수 둘째 자리 옮겨 적기 손실도 리포트에 보존', (await p.locator('.rprint').textContent()).includes('옮겨 적기 손실 0.04점'),await p.locator('.rprint').textContent());
     await p.evaluate(()=>{window.print=()=>{};});
     await p.click('#rpprint');await p.waitForTimeout(750);

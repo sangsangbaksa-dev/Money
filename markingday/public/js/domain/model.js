@@ -48,7 +48,7 @@ export function wrongSummary(records = recs(), groups = false, day = today()) {
     if (s.status === 'done') { out.done++; return; }
     out.open++; if (due <= day) out.due++;
     if (groups) {
-      const k = r.subject + (typeof s.unit === 'string' && s.unit ? ' · ' + s.unit : ''), a = Math.floor((q - 1) / 5) * 5 + 1, z = `${r.subject} ${a}~${a+4}번`;
+      const k = r.subject + (typeof s.unit === 'string' && s.unit ? ' · ' + s.unit : ''), a = Math.floor((q - 1) / 5) * 5 + 1, z = `${r.subject} ${a}~${Math.min(a+4, num(r.total) > 0 ? Math.round(num(r.total)) : a+4)}번`;
       out.units[k] = (out.units[k] || 0) + 1; out.zones[z] = (out.zones[z] || 0) + 1;
     }
   }, true);

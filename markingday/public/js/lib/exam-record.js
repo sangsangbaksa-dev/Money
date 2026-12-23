@@ -53,6 +53,11 @@ export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known :
 
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
+// 번호·시간·원점수를 비교할 때는 최신 시험과 배열/조건이 같은 기록만 사용합니다.
+export function latestComparable(list) {
+  const sorted = list.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))), last = sorted.at(-1);
+  return last ? sorted.filter(r => sameExam(r, last)) : [];
+}
 
 // 백업의 답은 시험지·OMR에 실제로 남을 수 있는 값만 비교합니다. 배열이나 객체는 답으로 바꾸지 않습니다.
 function backupAnswer(value, omr = false) {
