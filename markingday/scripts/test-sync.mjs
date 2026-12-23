@@ -215,6 +215,18 @@ try {
     await A.evaluate(()=>window.blockRecordSync='');await both();
     assert.ok((await local(A,'records')).some(r=>r.id==='atomic-new'));assert.ok(!(await local(A,'deleted')).includes('atomic-delete'));
   });
+  await t('비교 기준 저장 공간 부족 뒤 두 기기의 공부 기록을 유지', async()=>{
+    await prepRace();await both();await prepRace();
+    const base=await local(A,'kvBase');assert.ok(base.study);
+    await A.evaluate(()=>{const set=Storage.prototype.setItem;window.blockKvBase=true;Storage.prototype.setItem=function(k,v){if(window.blockKvBase&&this===localStorage&&k==='md.kvBase')throw new DOMException('full','QuotaExceededError');return set.call(this,k,v)};});
+    const ok=await A.evaluate(async()=>(await import('/js/core/store.js')).runSync());assert.equal(ok,false);
+    assert.deepEqual(await local(A,'kvBase'),base,'쿼터 실패 뒤 기존 비교 기준 삭제됨');
+    await A.evaluate(()=>window.blockKvBase=false);
+    await raceEdit(A,'study',"[...v,{id:'quota-a',date:'2026-12-22',subject:'수학',sec:180}]");
+    await A.evaluate(()=>{const stamp=JSON.parse(localStorage.getItem('md.kvStamp'));stamp.study=1;localStorage.setItem('md.kvStamp',JSON.stringify(stamp));});
+    await raceEdit(B,'study',"[...v,{id:'quota-b',date:'2026-12-22',subject:'국어',sec:240}]");assert.ok(await B.sync());
+    await both();const l=await agree('study');assert.ok(l.some(x=>x.id==='quota-a')&&l.some(x=>x.id==='quota-b'),'기준 저장 실패 이후 한 기기의 기록 유실');
+  });
   await t('집중 타이머는 기기별로 유지되고 서버에 올리지 않음', async () => {
     await edit(A, 'focus', "({ start: Date.now(), end: Date.now() + 1500000, sub:'수학' })");
     await both();

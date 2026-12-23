@@ -4,7 +4,10 @@ import { hash, merge3, shape, SPEC } from './merge-kv.js';
 
 const read = k => { try { return JSON.parse(localStorage.getItem('md.' + k)); } catch { return null; } };
 const readObj = k => { const v = read(k); return Object.assign(Object.create(null), v && typeof v === 'object' && !Array.isArray(v) ? v : {}); };
-const write = (k, v) => localStorage.setItem('md.' + k, JSON.stringify(v));
+const write = (k, v) => {
+  try { localStorage.setItem('md.' + k, JSON.stringify(v)); }
+  catch { const error = new Error('kv sync local save failed'); error.kvSyncStorage = true; throw error; }
+};
 
 // 이 키를 어떻게 할지: 'take' 서버 것 받기 · 'give' 올리기 · 'merge' 합치기 · 'same' 이미 같음
 export function decide({ has, remote, lt, rt, base, spec, mineChanged, theirsChanged }) {
@@ -92,6 +95,8 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
   if (!current()) return false;
   // 여기까지 왔을 때만 "맞췄다"고 적어요. 중간에 끊기면 다음에 처음부터 다시 견줘요
   write('kvStamp', mergeStamp(readObj('kvStamp'), wrote, start));
-  try { write('kvBase', base); } catch { localStorage.removeItem('md.kvBase'); } // 자리가 없으면 예전 방식(나중 것)으로
+  // 저장 공간이 부족해도 이전 비교 기준은 지우지 않습니다. 그 기준을 잃으면 다음
+  // 동기화에서 두 기기의 다른 변경을 단순 최신값으로 덮어써 공부 기록이 사라질 수 있어요.
+  write('kvBase', base);
   return pulled > 0;
 }

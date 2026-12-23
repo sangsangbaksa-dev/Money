@@ -24,4 +24,12 @@ assert.equal(result.pushes.length, 1); assert.ok(Object.hasOwn(value('kvBase'), 
 m.set('md.cfg', '{ broken json');
 result = await sync(['cfg'], [row('cfg', cfg)]);
 assert.equal(result.pushes.length, 0); assert.deepEqual(value('cfg'), cfg);
-console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키');
+// 동기화 비교 기준 자체의 쿼터 실패: 이전 기준을 삭제하면 다음 양방향 편집이 유실됩니다.
+m.clear();put('study',old);put('kvStamp',{study:1000});put('kvBase',{study:{t:1000,d:hash(old),h:shape(SPEC.study,old)}});
+const prior=value('kvBase'), set=localStorage.setItem;localStorage.setItem=(k,v)=>{if(k==='md.kvBase')throw Error('quota');return set(k,v);};
+await assert.rejects(sync(['study'],[row('study',old,1000)]),e=>e.kvSyncStorage===true);
+assert.deepEqual(value('kvBase'),prior,'기기 저장 실패로 이전 비교 기준 유실');
+localStorage.setItem=set;put('study',mine);put('kvStamp',{study:2000});
+result=await sync(['study'],[row('study',theirs,3000)]);
+assert.equal(result.pushes.length,1);assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'비교 기준 저장 오류 뒤 동시 공부 기록 유실');
+console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호');

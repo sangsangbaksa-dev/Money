@@ -93,9 +93,10 @@ export async function runSync() {
     return true;
   } catch (e) {
     console.warn('sync', e);
-    if (e?.recordSyncStorage && (!e.rollback || Date.now() - warned > 30000)) {
+    if ((e?.recordSyncStorage || e?.kvSyncStorage) && (e.recordSyncStorage && !e.rollback || Date.now() - warned > 30000)) {
       warned = Date.now();
-      import('./ui.js').then(m => m.toast(e.rollback ? '기기 저장 공간을 확인해 주세요. 시험 기록은 유지했고 동기화는 다시 시도할 수 있습니다.' : '동기화 저장과 일부 복구에 실패했습니다. 앱을 닫지 말고 백업을 확인하세요.')).catch(() => {});
+      const msg = e.kvSyncStorage ? '동기화 데이터를 기기에 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 동기화해 주세요.' : e.rollback ? '기기 저장 공간을 확인해 주세요. 시험 기록은 유지했고 동기화는 다시 시도할 수 있습니다.' : '동기화 저장과 일부 복구에 실패했습니다. 앱을 닫지 말고 백업을 확인하세요.';
+      import('./ui.js').then(m => m.toast(msg)).catch(() => {});
     }
     return false;
   }
