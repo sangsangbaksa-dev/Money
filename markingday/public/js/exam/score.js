@@ -81,7 +81,16 @@ export function score() {
           ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki" aria-label="${q}번 내 답">` : `<span class="mine">${circ(mine[q], isS) || '·'}</span>`}</div>`; }).join('');
     sum();
   };
-  kt.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; key[b.dataset.k] = b.dataset.v; draw(); remember(); if (e.detail === 0) $(`#kt [data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus(); }; // 키보드로 눌렀으면 포커스를 이어 가요
+  kt.onclick = e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    key[b.dataset.k] = b.dataset.v;
+    // 한 문항을 선택할 때 전체 표를 다시 그리지 않습니다. Tab·마우스 위치와
+    // 다른 문항의 입력 상태를 유지하고 선택한 칸에서 다음 입력으로 이동합니다.
+    $$('button.b', b.parentElement).forEach(x => {
+      const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); x.tabIndex = on ? 0 : -1;
+    });
+    sum(); remember(); b.focus({ preventScroll: true });
+  };
   // 정답 칸은 문항마다 Tab 한 번, 칸 사이는 ←→로 옮겨요
   kt.addEventListener('keydown', e => {
     const bs = e.target.matches?.('.kb .b') ? $$('.b', e.target.parentNode) : null; if (!bs) return;
