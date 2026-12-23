@@ -4,7 +4,7 @@ import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
   ARCHIVES, importRecordings, importRecordingFiles, installed, prepareRecordings, broadcastLevel, saveLevel,
-  preferOriginals, broadcastSource, onRecordingsChange, selectOriginals, forgetRecordings,
+  preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
 import { stepGain } from '../domain/data.js';
@@ -25,7 +25,7 @@ function packHTML() {
       <button type="button" class="bc-switch" role="switch" aria-checked="true">교육청 녹음 사용</button>
       <button type="button" class="bc-clear">녹음 삭제</button>
     </div>
-    <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 타종과 교시 안내를 음량 외 가공 없이 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
+    <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 원래 목소리와 타종을 유지하면서 현재 연습에 맞는 구간을 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
     <p>ZIP 파일 또는 압축을 푼 녹음 폴더를 선택하세요. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
     <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
       <input type="file" data-broadcast-zip accept=".zip,application/zip" hidden multiple>
@@ -104,7 +104,13 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     if (source === 'bell') text = '연습 타종';
     if (quiet) text = pages ? '시험지 넘김' : '화면 안내만';
     if (source === 'none' && voice !== 'off' && !pages) text = voice === 'bell' && !entry?.bell ? '타종 없음 · 화면 안내' : '녹음 없음 · 화면 안내';
-    if (voice === 'original' && source === 'none') text = pages ? '원본 없음 · 시험지 넘김만' : '원본 녹음 없음 · ZIP 불러오기';
+    if (voice === 'original' && source === 'none') {
+      const reason = originalAvailability(key, entry);
+      if (reason === 'disabled') text = '녹음 보관 중 · 교육청 녹음 사용을 켜세요';
+      else if (reason === 'archive') text = '교시 원본 없음 · ZIP 또는 폴더 불러오기';
+      else text = '이 안내의 원본 없음 · 화면 안내';
+      if (pages) text += ' · 시험지 넘김';
+    }
     if (entry?.id === 'in' && voice === 'on' && source === 'none') text = '입실 안내는 ZIP을 다시 선택하세요.';
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
     else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';

@@ -294,4 +294,18 @@ writer.adjustLevel(0);
 await writer.saveLevel();
 assert.equal(stored.get('volume'), 0);
 assert.equal(timers.size, 0);
+// 원본 파일은 넣지 않고 가상 저장 키로 미설치·비활성·개별 안내 없음의 구분을 검증합니다.
+blocked=false;
+const missing=await import('../public/js/lib/exam-recordings.js?availabilityMissing');await missing.prepareRecordings();
+assert.equal(missing.originalAvailability('kor',cue('start')),'archive');
+stored.set(5,new Uint8Array([0]));stored.set('practice',true);
+const off=await import('../public/js/lib/exam-recordings.js?availabilityOff');await off.prepareRecordings();
+assert.equal(off.originalAvailability('kor',cue('start')),'disabled');
+assert.equal(off.broadcastSource('kor',cue('start'),'original'),'none');
+stored.delete('practice');
+const on=await import('../public/js/lib/exam-recordings.js?availabilityOn');await on.prepareRecordings();
+assert.equal(on.originalAvailability('kor',cue('start')),'ready');
+assert.equal(on.originalAvailability('kor',cue('w5')),'cue');
+assert.equal(on.originalAvailability('lang2',cue('start')),'archive');
+stored.delete(5);
 console.log('AUDIO FALLBACK OK');

@@ -155,6 +155,13 @@ export async function forgetRecordings() {
 }
 
 // 선택한 교시의 녹음이 있을 때는 그 자료에 없는 보조 안내를 다른 목소리로 읽지 않습니다.
+// 미리듣기 안내는 원본 미설치, 기기에 보관만 함, 해당 안내 부재를 구분합니다.
+export function originalAvailability(key, entry) {
+  if (!entry || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
+  if (!installed(key === 'lang2' ? 36922 : 36921)) return 'archive';
+  if (!originals) return 'disabled';
+  return hasRecording(recordingFor(key, entry.id)) ? 'ready' : 'cue';
+}
 export function broadcastSource(key, entry, voice = 'on') {
   if (voice === 'off' || !entry || (key === 'eng' && entry.id === 'start')) return 'none';
   if (voice === 'bell' && !entry.bell) return 'none';
