@@ -178,6 +178,64 @@ try {
   assert.ok(after.some(rec => rec.id === before[0].id), '재시도 후 앞선 시험 기록 유실');
   const rec = after.find(x => x.id !== before[0].id);
   assert.deepEqual([rec.subject, rec.right, rec.score], ['과학', 4, 80], '복원한 답안의 실제 점수 불일치');
+  // 성적 기록은 성공했지만 직후 임시 답안 정리에서 저장 오류가 나는 경우입니다.
+  // 다시 열면 이미 저장한 시험을 재채점해 중복 기록을 만들지 않아야 합니다.
+  await visit('setup'); await click('#resume'); await page.waitForSelector('#remain',{state:'attached'});
+  await click('#submit'); await confirm(); await view('score');
+  await page.fill('#paste', '12345');
+  await page.fill('#mine', '12345');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    window.commitGap = { saved: false, blocked: 0 };
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key === 'md.examRun' && window.commitGap.saved) {
+        window.commitGap.blocked++; throw new DOMException('저장 공간 부족', 'QuotaExceededError');
+      }
+      const result = write.call(this, key, value);
+      if (this === localStorage && key === 'md.records') window.commitGap.saved = true;
+      return result;
+    };
+  });
+  await click('#grade-btn'); await page.waitForSelector('.scorebig');
+  assert.ok(await page.evaluate(() => window.commitGap.blocked > 0), '성적 저장 직후 임시 답안 정리 오류 미재현');
+  const committed = await read('records');
+  assert.equal(committed.length, 3);
+  assert.ok((await snapshot())?.done.some(s=>!s.saved), '이전 임시 답안이 실제로 남아 있지 않음');
+  await page.reload({ waitUntil: 'domcontentloaded' }); await view('records');
+  await visit('setup');
+  assert.equal(await page.locator('#resume').count(), 0, '이미 저장한 시험의 채점 임시 답안이 다시 나타남');
+  assert.deepEqual(await read('records'), committed, '복구 뒤 성적이 중복 또는 변경됨');
+  // 이전 버전의 임시 답안에는 공통 저장 ID가 없습니다. 새 기록을 만들기 전에 ID를
+  // 먼저 저장해야 성적만 저장된 상태에서도 같은 답안을 다시 채점하지 않습니다.
+  await visit('setup'); await page.fill('[name="nsub"]','옛 시험'); await click(start);
+  await page.waitForSelector('#remain',{state:'attached'});
+  await click('#submit'); await confirm(); await view('score');
+  await page.evaluate(() => {
+    const d=JSON.parse(localStorage.getItem('md.examRun'));
+    for(const s of [...d.run.queue,...d.run.done]) delete s.recordId;
+    localStorage.setItem('md.examRun',JSON.stringify(d));
+  });
+  await page.reload({ waitUntil:'domcontentloaded' }); await view('score');
+  await page.fill('#paste','12345'); await page.fill('#mine','12345');
+  await page.evaluate(() => {
+    const write=Storage.prototype.setItem;
+    window.legacy={ blocked:0, saved:false };
+    Storage.prototype.setItem=function(k,v) {
+      if(this===localStorage && k==='md.examRun' && window.legacy.saved) { window.legacy.blocked++; throw new DOMException('full','QuotaExceededError'); }
+      const result=write.call(this,k,v);
+      if(this===localStorage && k==='md.records') window.legacy.saved=true;
+      return result;
+    };
+  });
+  await click('#grade-btn'); await page.waitForSelector('.scorebig');
+  const legacySaved=await read('records'), legacyDraft=await snapshot();
+  assert.equal(legacySaved.length,4);
+  assert.equal(legacyDraft.done[0].recordId,legacySaved.at(-1).id,'옛 임시 답안에 저장 ID 없음');
+  assert.ok(await page.evaluate(()=>window.legacy.blocked>0));
+  await page.reload({waitUntil:'domcontentloaded'}); await view('records');
+  await visit('setup'); assert.equal(await page.locator('#resume').count(),0);
+  assert.deepEqual(await read('records'),legacySaved);
+
   assert.deepEqual(errors, []);
   console.log('EXAM RECOVERY OK');
 } finally {

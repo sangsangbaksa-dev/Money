@@ -6,6 +6,8 @@ import { required, userId } from '../lib/account.js';
 const key = 'md.examRun';
 let snapshot, lastSave = 0, warned = false, unsaved = false;
 
+// 한 교시의 저장 ID는 임시 답안과 성적에 공통으로 남깁니다.
+export const newRecordId = () => Date.now() + '-' + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
 export const pendingRun = (r = S.run) =>
   !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
 
@@ -53,9 +55,9 @@ globalThis.addEventListener?.('beforeunload', e => {
 
 export function saveRun(force) {
   const now = Date.now();
-  if (!force && now - lastSave < 2000) return;
+  if (!force && now - lastSave < 2000) return false;
   lastSave = now;
-  if (!isCurrent()) return;
+  if (!isCurrent()) return false;
   try {
     const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
     let value = pack(), full = false;
@@ -64,9 +66,11 @@ export function saveRun(force) {
     snapshot = value; unsaved = false;
     if (full && !warned) toast('저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기는 새로고침하면 사라집니다.');
     warned = full;
+    return true;
   } catch {
     unsaved = pendingRun();
     if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
     warned = true;
+    return false;
   }
 }

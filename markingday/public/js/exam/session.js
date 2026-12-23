@@ -16,7 +16,7 @@ import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
-import { startOwner } from './draft.js';
+import { newRecordId, startOwner } from './draft.js';
 
 export function makeSession(key, c) {
   const spec = subjectSpec(S.SYSK, key, c.mathLayout);
@@ -30,6 +30,7 @@ export function startRun(mode, c) {
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = DAY(c.scope).map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  for (const sess of queue) if (!sess.brk) sess.recordId = newRecordId();
   S.run = { mode, cfg: c, queue, i: 0, done: [], owner: startOwner() };
   if (mode === 'suneung' && c.scope !== 'one' && (c.real === '1' || c.real === 'custom' && validClock(c.customStart))) {
     const day = DAY(c.scope), first = queue.find(x => !x.brk), anchor = c.real === 'custom' ? clockAt(c.customStart) : null;

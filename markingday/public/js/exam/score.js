@@ -11,7 +11,7 @@ import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState }
 import { gradeOf, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { startRun } from './session.js';
-import { canStart, isCurrent, saveRun } from './draft.js';
+import { canStart, isCurrent, newRecordId, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
@@ -133,13 +133,21 @@ export function score() {
       if (Object.values(key).filter(Boolean).length < spec.q && !await ask('정답이 비어 있는 문항이 있습니다. 빈 문항을 오답으로 처리하시겠습니까?', '그대로 채점')) return;
     } finally { grading = false; }
     if (!kt.isConnected || !S.run?.done.includes(sess) || !isCurrent()) return;
+    // 이전 버전에서 이어 온 답안에도 저장 전에 안정적인 ID를 남깁니다.
+    // 성적 저장 직후 브라우저가 닫혀도 같은 기록을 두 번 추가하지 않습니다.
+    if (typeof sess.recordId !== 'string' || !sess.recordId) {
+      sess.recordId = newRecordId();
+      if (!saveRun(true)) { delete sess.recordId; toast('임시 답안을 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.'); return; }
+    }
+    const existing = recs().find(r => r.id === sess.recordId);
+    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing); window.scrollTo(0, 0); return; }
     store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
       const a = normAns(mine[q]), k = normAns(key[q]);
       if (validMark(a, spec, q) && validMark(k, spec, q) && sameAns(a, k)) { got += pointCents(pts[q]); right++; } else wrong.push({ q, a: a || '-', k: k || '?', s: short.includes(q) });
     }
-    const rec = { id: Date.now() + Math.random().toString(36).slice(2, 6), date: day, type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
+    const rec = { id: sess.recordId, date: day, type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: got / 100, max, right, total: spec.q, wrong,
       grade: +grade || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
     if (rec.type === 'suneung') rec.sys = S.run.cfg?.sys === 'y27' ? 'y27' : 'y28';

@@ -1,6 +1,7 @@
 import { go } from '../core/router.js';
 import { S, setSys } from '../core/state.js';
 import { ask } from '../core/ui.js';
+import { store } from '../core/store.js';
 import { esc } from '../core/util.js';
 import { naesinSpec, subjectSpec } from '../domain/data.js';
 import { ownRun, saveRun, startOwner } from './draft.js';
@@ -21,6 +22,11 @@ export function restoreRun(x) {
   // 끝까지 본 교시만 채점합니다. 쉬는 시간에 그만두면 보지 않은 교시가 뒤에 남아 있습니다.
   const completed = r.queue.slice(0, r.i).filter(q => q && !q.brk);
   r.done = completed.slice(0, r.done?.length ?? completed.length);
+  // 기록 저장은 성공했는데 임시 답안 정리만 실패한 경우가 있습니다.
+  // 같은 교시 ID가 기록(또는 삭제 목록)에 있으면 다시 채점하지 않습니다.
+  const rows = store.get('records', []), deleted = store.get('deleted', []);
+  const committed = new Set([...(Array.isArray(rows) ? rows.map(v => v?.id) : []), ...(Array.isArray(deleted) ? deleted : [])]);
+  for (const q of r.done) if (typeof q.recordId === 'string' && q.recordId && committed.has(q.recordId)) { q.saved = true; delete q.gradeDraft; }
   if (!(age < LIVE_MS)) r.i = r.queue.length;
   if (!hasNext(r) && !ungraded(r).length) return null;
   const c = r.cfg; c.sys = setSys(c.sys);
