@@ -32,7 +32,7 @@ const buddy = pose => `<img class="tr-buddy" src="img/mascot/${pose}-${pose === 
 
 export function shell() {
   return `<div class="tr-top">
-      <div class="tr-logo"><img src="icons/logo.svg?v=154" width="28" height="28" alt=""><span class="md-word">마킹데이</span></div>
+      <div class="tr-logo"><img src="icons/logo.svg?v=154" width="28" height="28" alt=""><span class="md-word">수능실전</span></div>
       <button type="button" data-act="sound"></button>
       <button type="button" data-act="change" hidden>${icon('change')}과목 변경</button>
       <button type="button" data-act="close" aria-label="체험 닫기">${icon('close')}</button>

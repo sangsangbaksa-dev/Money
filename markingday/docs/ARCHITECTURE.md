@@ -1,4 +1,4 @@
-# 마킹데이 아키텍처
+# 수능실전 아키텍처
 
 ## 실행 구조
 - `public/index.html` → `js/main.js` (type=module) 하나만 불러온다. 나머지는 import로 따라온다.

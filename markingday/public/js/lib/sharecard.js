@@ -28,7 +28,7 @@ function draw(cv, d) {
 
   // 머리: 앱 이름 + 날짜
   x.fillStyle = C.acc; x.fillRect(L, 120, 16, 56);
-  x.fillStyle = C.ink; x.font = `800 52px ${FONT}`; x.fillText('마킹데이', L + 36, 170);
+  x.fillStyle = C.ink; x.font = `800 52px ${FONT}`; x.fillText('수능실전', L + 36, 170);
   x.fillStyle = C.ink2; x.font = `500 34px ${FONT}`; x.textAlign = 'right'; x.fillText(ymd(d.date), R, 166);
   x.textAlign = 'left';
   x.fillStyle = C.ink; x.fillRect(L, 228, R - L, 4);
@@ -62,7 +62,7 @@ function draw(cv, d) {
 
   // 꼬리
   x.fillStyle = C.ink; x.fillRect(L, H - 190, R - L, 4);
-  x.fillStyle = C.ink2; x.font = `500 36px ${FONT}`; x.fillText('마킹데이로 실전 연습했습니다', L, H - 112);
+  x.fillStyle = C.ink2; x.font = `500 36px ${FONT}`; x.fillText('수능실전으로 실전 연습했습니다', L, H - 112);
 }
 
 function download(blob, name) {
@@ -74,7 +74,7 @@ function download(blob, name) {
 // 웹폰트(Pretendard 동적 서브셋)는 캔버스가 쓰기 전에 필요한 글자만큼 불러 둬요. 최대 1.5초만 기다려요
 async function loadFonts(d) {
   const f = document.fonts; if (!f?.load) return;
-  const sample = ['마킹데이로 실전 연습했습니다 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
+  const sample = ['수능실전으로 실전 연습했습니다 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
   const jobs = [500, 600, 700, 800].map(w => f.load(`${w} 40px "Pretendard Variable"`, sample).catch(() => {}));
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 1500))]);
 }
@@ -86,13 +86,13 @@ export async function shareCard(data) {
   try { draw(cv, data); } catch (e) { console.warn('sharecard', e); return 'fail'; }
   const blob = await new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
   if (!blob) return 'fail';
-  const name = `markingday-result-${String(data.date || '').replace(/[^\d-]/g, '').slice(0, 10) || Date.now()}.png`;
+  const name = `suneungsiljeon-result-${String(data.date || '').replace(/[^\d-]/g, '').slice(0, 10) || Date.now()}.png`;
   let file = null;
   try { file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null; } catch { /* 옛 브라우저 */ }
   let can = false;
   try { can = !!(file && navigator.share && navigator.canShare?.({ files: [file] })); } catch { /* 저장으로 넘어가요 */ }
   if (can) {
-    try { await navigator.share({ files: [file], title: '마킹데이 시험 결과' }); return 'shared'; }
+    try { await navigator.share({ files: [file], title: '수능실전 시험 결과' }); return 'shared'; }
     catch (e) { if (e?.name === 'AbortError') return 'cancel'; /* NotAllowedError 등은 저장으로 넘어가요 */ }
   }
   try { download(blob, name); return 'saved'; } catch { return 'fail'; }

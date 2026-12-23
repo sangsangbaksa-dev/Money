@@ -1,4 +1,4 @@
-// 마킹데이 커밋 전 검사 (PreToolUse · Bash)
+// 수능실전 커밋 전 검사 (PreToolUse · Bash)
 // git commit 명령일 때만 돈다. markingday에 바뀐 파일이 있으면
 //  1) scripts/check.mjs 를 돌려 실패하면 커밋을 막고
 //  2) 앱 파일(public/js·css·index.html)이 바뀌었는데 sw.js 의 V 가 그대로면 막는다.
@@ -38,7 +38,7 @@ if (app.length) {
 }
 
 if (problems.length) {
-  process.stderr.write('[마킹데이 커밋 전 검사] 커밋을 막았어요.\n\n' + problems.join('\n\n') + '\n');
+  process.stderr.write('[수능실전 커밋 전 검사] 커밋을 막았어요.\n\n' + problems.join('\n\n') + '\n');
   process.exit(2);
 }
 process.exit(0);

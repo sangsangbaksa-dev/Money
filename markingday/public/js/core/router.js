@@ -18,7 +18,7 @@ export const hasView = v => !!views[v];
 // 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요
 let gate = null;
 export const setGate = f => { gate = f; };
-export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
+export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '실전쌤', 'spark'], ['records', '분석', 'stats']];
 export function go(v, arg) {
   render(v, arg);
   // 인증 등으로 화면이 바뀌었을 때, 원래 주소로 다시 덮어쓰지 않습니다.
@@ -49,5 +49,5 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
-$('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="md-word">마킹데이</span></div>` +
+$('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="md-word">수능실전</span></div>` +
   TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');

@@ -109,7 +109,7 @@ async function orgPage() {
     <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
     ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들기</button>
     ${inv.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i => `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 1회만 사용 가능</span></p>`).join('')}
-    <p class="muted small">강사는 마킹데이 계정으로 가입한 뒤 학원용 화면에서 이 코드를 입력합니다. 강사는 본인이 만든 반만 볼 수 있습니다.</p>` : ''}
+    <p class="muted small">강사는 수능실전 계정으로 가입한 뒤 학원용 화면에서 이 코드를 입력합니다. 강사는 본인이 만든 반만 볼 수 있습니다.</p>` : ''}
   </div>
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 변경</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
   $('#acswitch').onclick = () => { at.org = null; academy.listed = true; academy(); };

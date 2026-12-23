@@ -54,7 +54,7 @@ export function setup() {
   const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
   const waiting = !cur && S.run?.done?.filter(q => !q.saved);
   const resume = waiting?.length ? `<div class="card resumerun"><p><b>채점할 답안이 있습니다</b><small>${esc(waiting[0].title)} · 남은 과목 ${waiting.length}개</small></p><button type="button" class="btn pri" id="resume">채점 이어하기</button></div>` : cur ? `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
-  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="마킹쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
+  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
   ${pageTitle('시험 보기', '', scan)}${resume}

@@ -2,7 +2,7 @@ import { store } from '../core/store.js';
 import { NOISE_PRESETS } from './data.js';
 import { isDay, isObj } from './model.js';
 
-// 예전 마킹데이(같은 주소의 이전 버전)에 쌓인 기록을 이 버전 형식으로 한 번만 옮겨요. 원래 값은 지우지 않아요.
+// 예전 수능실전(같은 주소의 이전 버전)에 쌓인 기록을 이 버전 형식으로 한 번만 옮겨요. 원래 값은 지우지 않아요.
 export function migrateOld() {
   if (store.get('mig', 0) >= 1) return;
   // 단계마다 따로 감싸서, 하나가 깨져도 나머지는 옮겨요

@@ -50,7 +50,7 @@ try {
   async function image(name, height) {
     await p.evaluate(() => { window.drawn = []; });
     const [file] = await Promise.all([p.waitForEvent('download'), p.click('#day-save')]);
-    assert.equal(file.suggestedFilename(), 'markingday-2028-' + name + '.png');
+    assert.equal(file.suggestedFilename(), 'suneungsiljeon-2028-' + name + '.png');
     const png = await buffer(await file.createReadStream());
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, height]);

@@ -386,7 +386,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .ppwrap .ppg:last-child{break-after:auto}
   #printsheet .ppwrap+.pomr{break-before:page}
 }
-/* 답안지: 보내 준 모의평가 답안지 사진의 비율(737:576)과 칸 위치를 그대로 따른 마킹데이 양식. 크기 단위 u = 답안지 너비의 1/737 */
+/* 답안지: 보내 준 모의평가 답안지 사진의 비율(737:576)과 칸 위치를 그대로 따른 수능실전 양식. 크기 단위 u = 답안지 너비의 1/737 */
 .omrscroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:6px;scrollbar-width:thin}
 .omr.sheet{--u:calc(100cqw / 737);--ob:#e0566a;position:relative;width:max(100%,980px);padding:0;border:0;border-radius:6px;container-type:inline-size;background:var(--omrbg);color:var(--omr);box-shadow:0 1px 0 rgba(0,0,0,.03),0 14px 30px -22px rgba(18,26,46,.4);font-family:var(--font);overflow:hidden}
 .omr.sheet[data-sub=kor]{--omr:#3e9963;--omrbg:#f1f6ec;--omrline:#bcdcc6}
@@ -526,7 +526,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .omr.sheet{width:246mm;margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
-/* 마킹쌤 */
+/* 실전쌤 */
 .mkhero{display:flex;align-items:center;gap:14px;background:var(--card)}
 .mkhero img{width:104px;height:104px;flex:none;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(18,26,46,.18));animation:mkbob 3.2s ease-in-out infinite}
 .mkhero b{display:block;font-size:17px;letter-spacing:-.02em}.mkhero p{margin:4px 0 0;color:var(--ink2);font-size:14px}

@@ -1,4 +1,4 @@
-/* 마킹데이 기능 모듈: ai (마킹쌤 학습 도구) — 선택자는 모두 .ai2 접두어 */
+/* 수능실전 기능 모듈: ai (실전쌤 학습 도구) — 선택자는 모두 .ai2 접두어 */
 .ai2{display:grid;gap:var(--gap,14px);max-width:860px;margin:0 auto}
 .ai2>.card,.ai2>section,.ai2>aside{margin:0}
 .ai2-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

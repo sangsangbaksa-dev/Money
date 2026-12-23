@@ -41,7 +41,7 @@ function setupOffline(node, sw) {
       const limit = new Promise((_, reject) => { timer = setTimeout(reject, 60000); });
       const result = await Promise.race([job(), limit]);
       if (!result?.core) {
-        msg.textContent = '저장 상태를 확인하지 못했습니다. 사용 중인 다른 마킹데이 창을 닫은 뒤 다시 눌러 주세요.';
+        msg.textContent = '저장 상태를 확인하지 못했습니다. 사용 중인 다른 수능실전 창을 닫은 뒤 다시 눌러 주세요.';
         return;
       }
       msg.textContent = result.audio ? '준비됐습니다. 이 브라우저에서 도전과 시간표를 오프라인으로 열 수 있습니다.'

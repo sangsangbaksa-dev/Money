@@ -6,7 +6,7 @@ import * as acct from '../lib/account.js';
 import { recs, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, capHits, plusState, trialDays } from '../services/ai.js';
 
-// ── 마킹데이 플러스 ──
+// ── 수능실전 플러스 ──
 export function plus() {
   const st = plusState(), used = !!store.get('plusTrialUsed', false), wait = store.get('plusWait', '');
   // 결제가 켜진 배포(config.js에 Supabase·결제 링크)면 진짜 결제, 아니면 체험·출시 알림만
@@ -16,7 +16,7 @@ export function plus() {
   const ask = store.get('plusAsk', { k: '', at: 0 }), recent = ask.k && Date.now() - ask.at < 30 * 60e3 ? ask.k : '';
   // 내 기록으로 보는 "플러스로 더 얻는 것". 방금 막혔던 기능이 있으면 맨 위로 올려요
   const gains = [
-    ['ai', `마킹쌤 하루 ${PLUS_AI}번`, st === 'free' && hit.total ? `무료 한도(하루 ${AI_LIMIT}번)에 지금까지 ${hit.total}번 막혔습니다. 플러스면 그날 막히지 않고 이어서 물어볼 수 있습니다.` : `해설·진단·공부 계획을 하루 ${PLUS_AI}번까지 물어볼 수 있습니다. 무료는 ${AI_LIMIT}번입니다.`],
+    ['ai', `실전쌤 하루 ${PLUS_AI}번`, st === 'free' && hit.total ? `무료 한도(하루 ${AI_LIMIT}번)에 지금까지 ${hit.total}번 막혔습니다. 플러스면 그날 막히지 않고 이어서 물어볼 수 있습니다.` : `해설·진단·공부 계획을 하루 ${PLUS_AI}번까지 물어볼 수 있습니다. 무료는 ${AI_LIMIT}번입니다.`],
     ['report', '종합 성적 리포트 PDF', nRec ? `지금까지 기록한 시험 ${nRec}번으로 약점 구간·실수 손실·할 일을 A4 한 장에 담아 저장합니다.` : '시험 기록이 쌓이면 약점 구간·실수 손실·할 일을 A4 한 장에 담아 저장합니다.'],
     ['weekly', '지난주와 비교 · 다음 주 할 일', '지난주와 비교한 변화와 다음 주 할 일 3가지를 매주 골라 드립니다.'],
     ['coach', 'AI 시험 코치', `시험마다 틀린 문항과 시간 쓴 흐름을 보고 다음 시험 전략을 짚어 줍니다.${nOpen ? ` 지금 정리 안 한 오답은 ${nOpen}문항입니다.` : ''} 무료는 7일에 한 번입니다.`],
@@ -27,7 +27,7 @@ export function plus() {
     !acct.hasCheckout() && ['체험 종료 후 결제 여부', '결제 정보를 받지 않으므로 7일이 지나면 자동으로 무료로 전환됩니다.'],
     !pay && ['가격', '아직 정하지 않았습니다. 출시 때 이 화면에서 먼저 알려 드립니다.'],
   ].filter(Boolean);
-  app.innerHTML = pageTitle('마킹데이 플러스', '실전 연습은 무료 그대로, 분석과 마킹쌤을 더 많이') + `
+  app.innerHTML = pageTitle('수능실전 플러스', '실전 연습은 무료 그대로, 분석과 실전쌤을 더 많이') + `
   <section class="card plan">
     <p class="planst">${st === 'pro' ? '플러스 이용 중' : st === 'trial' ? `무료 체험 중 · ${trialDays()}일 남음` : '지금은 무료로 쓰고 있습니다'}</p>
     <h3 class="pgh">${st === 'free' ? '플러스로 더 얻는 것' : '플러스로 쓰고 있는 것'}</h3>
@@ -38,7 +38,7 @@ export function plus() {
     <table class="ptable"><thead><tr><th></th><th>무료</th><th>플러스</th></tr></thead><tbody>
       ${row('OMR 실전 연습 · 채점 · 오답노트', '모두', '모두')}
       ${row('시험장 소리 · 안내방송 · 인쇄 OMR', '모두', '모두')}
-      ${row('마킹쌤 (해설·진단·계획)', `하루 ${AI_LIMIT}번`, `하루 ${PLUS_AI}번`)}
+      ${row('실전쌤 (해설·진단·계획)', `하루 ${AI_LIMIT}번`, `하루 ${PLUS_AI}번`)}
       ${row('AI 시험 코치 (시험마다)', '7일에 1번 맛보기', '시험마다')}
       ${row('종합 성적 리포트 PDF', '미리보기', '인쇄 · 저장')}
       ${row('기기 간 기록 동기화', '로그인하면 자동', '로그인하면 자동')}

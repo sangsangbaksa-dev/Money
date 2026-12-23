@@ -41,7 +41,7 @@ export function report() {
   <section class="card rp"><h3>다음 시험까지 할 일</h3>${todo.length ? `<ol class="rplist">${todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">지금 흐름을 그대로 이어 가면 됩니다.</p>'}</section>
   </div>
   ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보입니다.</b> 시험 ${R.length}번 기록으로 만든 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있습니다.</p><button class="btn pri" data-go="plus" id="rpgo">${canTrial() ? '7일 무료로 보기' : '플러스 알아보기'}</button></div>`}
-  <p class="muted small rpfoot">마킹데이 종합 성적 리포트 · ${today()} 기준 · 이 기기에 저장된 기록으로 만들었습니다</p>
+  <p class="muted small rpfoot">수능실전 종합 성적 리포트 · ${today()} 기준 · 이 기기에 저장된 기록으로 만들었습니다</p>
   </div>`;
   $('#rpgo')?.addEventListener('click', () => store.set('plusAsk', { k: 'report', at: Date.now() }));
   $('#rpprint').onclick = () => {

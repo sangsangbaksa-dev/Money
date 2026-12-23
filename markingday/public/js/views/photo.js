@@ -5,8 +5,8 @@ import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '
 import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
 import { sameAns } from '../exam/score.js';
 
-// ───────── 마킹쌤: 문제 사진으로 풀이 받기 (수학부터) ─────────
-// 사진은 풀이를 만들 때 서버로 한 번 보내고 끝이에요. 오답노트에는 마킹쌤이 쓴 글만 남겨요.
+// ───────── 실전쌤: 문제 사진으로 풀이 받기 (수학부터) ─────────
+// 사진은 풀이를 만들 때 서버로 한 번 보내고 끝이에요. 오답노트에는 실전쌤이 쓴 글만 남겨요.
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
@@ -63,11 +63,11 @@ export function bindPhoto() {
 export function photoNoteCard(w) {
   const dd = dayDiff(w.due), isNum = !(w.mc && /^[1-5]$/.test(w.k)), show = v => (isNum ? esc(v) : circ(v));
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-pid="${esc(w.id)}" style="--sc:var(--navy)">
-    <div class="nh"><span class="qn">${icon('camera')}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.subject)} 사진 문제</b><small>${esc(w.title || '마킹쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
+    <div class="nh"><span class="qn">${icon('camera')}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.subject)} 사진 문제</b><small>${esc(w.title || '실전쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' && w.k ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res"></p>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
       : w.status === 'open' ? `<div class="retry"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div><p class="res"></p>` : ''}
-    <details class="sol"><summary>마킹쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
+    <details class="sol"><summary>실전쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
     ${w.sim ? `<div class="aiout simout"><b>비슷한 문제</b><br>${richQ(w.sim)}</div>` : ''}
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="어디서 막혔는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
     <div class="row"><button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button><button class="link" data-del="1">지우기</button></div>
@@ -89,7 +89,7 @@ export function bindPhotoNotes(rerender) {
         const ok = sameAns(v, it.k), gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
         setPhotoNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? '맞았습니다. 해결로 옮겼습니다.' : `아직입니다. 마킹쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${gap}일 뒤에 다시 보여 드리겠습니다.`;
+        res.innerHTML = ok ? '맞았습니다. 해결로 옮겼습니다.' : `아직입니다. 실전쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${gap}일 뒤에 다시 보여 드리겠습니다.`;
         if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && rerender(), 1200); }
       }
       if (b.dataset.key !== undefined) {

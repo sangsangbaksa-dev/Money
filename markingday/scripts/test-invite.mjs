@@ -83,7 +83,7 @@ test('자정 이후에도 링크·QR·내 시작은 같은 세트이며 이전 �
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
   }
   const [file] = await Promise.all([p.waitForEvent('download'), p.click('#set-save')]);
-  assert.equal(file.suggestedFilename(), 'markingday-invite.png');
+  assert.equal(file.suggestedFilename(), 'suneungsiljeon-invite.png');
   const png = await buffer(await file.createReadStream());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1350]);
   await p.click('#set-start');
@@ -123,7 +123,7 @@ test('스터디 초대장은 과목과 날짜를 유지하고 시각과 표정�
   await p.fill('#day', '2028-02-29');
   await p.fill('#time', '19:00');
   await p.click('#poses button:last-child');
-  const url = 'https://markingday.vercel.app/intro.html?set=20280229&subject=tam1#trial';
+  const url = 'https://suneungsiljeon.vercel.app/intro.html?set=20280229&subject=tam1#trial';
   for (const height of [1080, 1350, 1920]) {
     await p.click('[data-height="' + height + '"]');
     assert.equal(await p.locator('#art').evaluate(el => el.height), height);
