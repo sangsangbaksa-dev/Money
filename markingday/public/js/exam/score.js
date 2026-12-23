@@ -304,9 +304,11 @@ export function resultView(rec) {
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
   bindCoach(rec);
   bindReflect($('#aireflect'), $('#rflout'), rec);
+  const reviewOut = $('#revout');
   $('#aireview').onclick = async e => {
-    const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
+    const limit = num(rec.limit) || (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
     const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => `${w.q}번(내 답 ${w.a}, 정답 ${w.k})`), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
-    const o = $('#revout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
+    // 다음 과목·다른 결과 화면에 이전 시험의 늦은 총평을 잘못 띄우지 않습니다.
+    if (j?.text && reviewOut?.isConnected) { reviewOut.hidden = false; reviewOut.innerHTML = rich(j.text); }
   };
 }

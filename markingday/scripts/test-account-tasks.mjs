@@ -111,6 +111,27 @@ try {
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.customExams')||'[]').length===1);
   const custom=await p.evaluate(async()=>{const M=await import('/exam/scan.js'),ce=M.customExams()[0];return {pts:ce.pts,max:M.customSpec(ce).max,name:ce.name,min:ce.min,nch:ce.nch};});
   assert.deepEqual(custom,{pts:{1:12.25,2:6.38,3:0.5},max:19.13,name:'가상 맞춤 시험',min:45,nch:{1:4}});
+  // 같은 계정에서 다음 시험 결과로 넘어간 경우에도 앞 시험의 늦은 총평·코칭을
+  // 새 시험 화면에 보여 주면 안 됩니다. 코칭 기록은 원래 시험에만 남깁니다.
+  const lateResults=await p.evaluate(async()=>{
+    const {resultView}=await import('/exam/score.js'),{store}=await import('/core/store.js');
+    const day=new Date().toLocaleDateString('sv');
+    const fixture=id=>({id,date:day,type:'suneung',title:'시험 '+id,subject:id==='first'?'국어':'수학',score:80,max:100,right:4,total:5,used:60,wrong:[{q:1,a:'2',k:'3',s:false}]});
+    const first=fixture('first'),second=fixture('second'); store.set('records',[first,second]);
+    const fetch0=window.fetch,releases={};
+    window.fetch=(u,o)=>String(u).includes('api/ai')?new Promise(res=>{const k=JSON.parse(o.body).kind;releases[k]=()=>res(new Response(JSON.stringify({text:'첫 시험 '+k}),{headers:{'content-type':'application/json'}}));}):fetch0(u,o);
+    try{
+      resultView(first);
+      const review=document.querySelector('#aireview'),coach=document.querySelector('#aicoach');
+      const jobs=[review.onclick({currentTarget:review}),coach.onclick()];
+      while(!releases.review||!releases.coach)await new Promise(r=>setTimeout(r,0));
+      resultView(second);
+      releases.review();releases.coach();await Promise.all(jobs);
+      const rows=store.get('records',[]);
+      return {reviewHidden:document.querySelector('#revout').hidden,coachHidden:document.querySelector('#coachout').hidden,firstCoach:rows.find(r=>r.id==='first')?.coach,secondCoach:rows.find(r=>r.id==='second')?.coach??null};
+    }finally{window.fetch=fetch0;}
+  });
+  assert.deepEqual(lateResults,{reviewHidden:true,coachHidden:true,firstCoach:'첫 시험 coach',secondCoach:null},'앞 시험 AI 응답이 다음 시험 화면에 나타남');
   assert.deepEqual(errors,[]);
   console.log('ACCOUNT TASKS OK · AI 늦은 응답·선택 사진·시험지·검토 초안의 계정 격리');
 } finally {await browser.close();}
