@@ -67,7 +67,7 @@ export function notes(options) {
         const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
         setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++; if (ok) it.status = 'done';
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? '정답입니다. 해결로 옮겼습니다.' : `오답입니다. 정답은 ${circ(it.k)}입니다. 풀이를 메모해 두면 ${gap}일 뒤에 다시 안내합니다.`;
+        res.innerHTML = ok ? '정답입니다. 해결로 옮겼습니다.' : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. 풀이를 메모해 두면 ${gap}일 뒤에 다시 안내합니다.`;
         if (ok) {
           card.classList.add('solved');
           const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
@@ -106,7 +106,7 @@ export function noteCard(w) {
     <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div><p class="res" role="status"></p>`
-      : `<p class="res ok">정답 ${circ(w.k)} · 처음 낸 답 ${circ(w.a)}</p>`}
+      : `<p class="res ok">정답 ${circ(w.k, w.short)} · 처음 낸 답 ${circ(w.a, w.short)}</p>`}
     <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
     <div class="tagbox" data-tags="${esc(w.id)}"></div>
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>

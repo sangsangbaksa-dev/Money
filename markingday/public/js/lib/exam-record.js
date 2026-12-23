@@ -45,6 +45,9 @@ export function replayFor(r) {
   return picks.sort((a, b) => a.q - b.q);
 }
 
+// 기록의 명시적인 문항 유형을 우선하며, 오래된 수능 수학 기록은 당시 배열을 사용합니다.
+export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known : r?.subject === '수학' && subjectSpec(r.sys === 'y27' ? 'y27' : 'y28', 'math', r.mathLayout).short.includes(+q);
+
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
 
@@ -68,7 +71,7 @@ export function cleanMarking(raw, rec) {
     if (w?.s === false && (!/^[1-5-]$/.test(s) || !/^(?:[1-5-]|중복)$/.test(o))) continue;
     // 시험지에서 정답을 골랐다는 근거가 있을 때만 놓친 점수를 복원합니다.
     if (m.lost > 0 && (!w || !sameAns(s, backupAnswer(w.k)))) continue;
-    mis.push({ q, s, o, lost: m.lost });
+    mis.push({ q, s, o, lost: m.lost, ...(m.short === true && w?.s !== false ? { short: true } : {}) });
   }
   if (mis.length || !raw.mis.length) rec.mis = mis;
   return rec;

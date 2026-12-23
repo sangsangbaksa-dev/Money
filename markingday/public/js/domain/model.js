@@ -1,6 +1,7 @@
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
+import { shortRecord } from '../lib/exam-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
 // ───────── 데이터 도우미 ─────────
@@ -34,7 +35,7 @@ function eachWrong(records, visit, compact = false) {
 export function wrongItems(records = recs()) {
   const out = [];
   eachWrong(records, (r,w,q,id,s,due) => {
-    const short = typeof w.s === 'boolean' ? w.s : r.subject === '수학' && (r.mathLayout === 'sample28' ? q >= 22 && q <= 30 : [16, 17, 18, 19, 20, 21, 22, 29, 30].includes(q));
+    const short = shortRecord(r, q, w.s);
     out.push({ id, rec: r, q, a: w.a, k: w.k, short, status: s.status === 'done' ? 'done' : 'open', unit: typeof s.unit === 'string' ? s.unit : '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', tags: s.tags, due });
   });
   return out;

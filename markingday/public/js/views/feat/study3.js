@@ -7,7 +7,7 @@ export function register(api) {
 
   const DOW = '일월화수목금토';
   const newId = api.newId;
-  const circ = v => (v === '' || v == null ? '-' : /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
+  const circ = (v, short = false) => (v === '' || v == null ? '-' : !short && /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
   const dObj = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const arr = k => { const v = store.get(k, []); return Array.isArray(v) ? v.filter(isObj) : []; };
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
@@ -64,7 +64,7 @@ export function register(api) {
         ${w.unit ? `<p class="muted st-sm">단원: ${esc(w.unit)}</p>` : ''}
         <p class="st-wqtip">시험지나 문제집에서 이 문제를 다시 풀어 보고, 정답을 확인하세요.</p>
         <details class="st-det"><summary>정답 확인</summary>
-          <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k)}</b></div></div>
+          <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a, w.short)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k, w.short)}</b></div></div>
           ${w.memo ? `<p class="st-memo">${esc(w.memo).replace(/\n/g, '<br>')}</p>` : ''}
         </details>
         <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${cur.s < INT.length ? `${INT[cur.s]}일 뒤에 다시 봅니다` : '복습을 졸업합니다'}.` : '처음 하는 복습입니다 · 맞히면 1일 뒤에 다시 봅니다.'}</p>

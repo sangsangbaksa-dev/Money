@@ -130,8 +130,8 @@ try {
       wrong(15), wrong('15'), wrong(16, '⑤', '-'), wrong(17), wrong(18), wrong(19, '3', ['2'])],
     mis: [null, miss(1, '②', '①', 1.5), miss(2), miss('2'), miss(3, [3]), miss(4, '3', '+2'),
       miss(5, '3', '2', -1), miss(6, '3', '2', 101), miss(7, '3', '2', 'overflow'), miss(8, '3', '2', 0),
-      miss(9), miss(10), miss(11, '17', '오류'), miss(12, '3', '중복'), miss(13), miss(14, '7'), miss(15),
-      miss(16, 5, '-'), miss(17, 3, 3), miss(18, { toString: 3 }), miss(19), miss(0), miss(21), miss(1.5)]
+      miss(9), miss(10), { ...miss(11, '17', '오류'), short:true }, miss(12, '3', '중복'), miss(13), miss(14, '7'), miss(15),
+      miss(16, 5, '-'), miss(17, 3, 3), miss(18, { toString: 3 }), miss(19), { ...miss(20, '2', '3', 0), short:true }, miss(0), miss(21), miss(1.5)]
   };
   const qs = Array.from({ length: 205 }, (_, i) => i + 1);
   const cases = [school, { ...basic, id: 'past', sys: 'y27', mis: [], transfer: null },
@@ -150,7 +150,9 @@ try {
   assert.deepEqual(by.school.laps, [{ t: 30, q: null }]);
   for (const field of ['away', 'events', 'reserve', 'limit']) assert.equal(by.school[field], undefined);
   assert.equal(by.school.sys, undefined); assert.equal(by.school.transfer, undefined);
-  assert.deepEqual(by.school.mis.map(m => m.q), [1, 8, 11, 12, 13, 16]);
+  assert.deepEqual(by.school.mis.map(m => m.q), [1, 8, 11, 12, 13, 16, 20]);
+  assert.equal(by.school.mis.find(m=>m.q===11).short,true);
+  assert.deepEqual(by.school.mis.find(m=>m.q===20),{...miss(20,'2','3',0),short:true});
   assert.deepEqual(by.school.mis[0], miss(1, '2', '1', 1.5));
   // 수능 수학과 달리 내신 수학 16번은 객관식으로 낼 수 있습니다.
   const item = fresh.locator('.rec').filter({ has: fresh.locator('[data-replay="school"]') });

@@ -14,7 +14,7 @@ assert.deepEqual(sample.short, short); assert.deepEqual(regular.short, [16,17,18
 assert.deepEqual(subjectSpec('y27', 'math', 'sample28').short, regular.short);
 const points = Array.from({ length: 30 }, (_, i) => sample.defaultPts(i + 1));
 assert.equal(points.reduce((a,b) => a+b, 0), 100); assert.equal(points[15],4); assert.equal(points[22],3); assert.equal(points[25],4);
-const answers = Array.from({length:30},(_,i)=>String(i<21 ? i%5+1 : 40+i)); // 합성 정답
+const answers = Array.from({length:30},(_,i)=>String(i<21 ? i%5+1 : i===21 ? 2 : 40+i)); // 합성 정답
 const table = answers.map((a,i)=>`${i+1}\t${a}\t${points[i]}`).join('\n');
 assert.equal(Object.keys(parseKey(table,sample).key).length,30);
 assert.equal(Object.keys(parseKey(table,regular).key).length,0,'배열이 다른 정답표는 잘못 채점하지 않습니다.');
@@ -37,6 +37,7 @@ try {
  const squares=()=>p.locator('#omr .sq .n').allTextContents();
  assert.deepEqual((await squares()).map(Number),short);
  await p.locator('#omr .r .b[data-q="16"][data-v="1"]').click();
+ await p.locator('#omr .b[data-q="22_2"][data-v="3"]').click();
  const q23=answers[22];
  for(const [i,n] of [...q23].entries()) await p.locator(`#omr .b[data-q="23_${3-q23.length+i}"][data-v="${n}"]`).click();
  await p.waitForTimeout(900);
@@ -45,6 +46,8 @@ try {
  assert.equal(await p.textContent('#o23'),q23);
  await fillCandidate(p); await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#paste');
  assert.equal(await p.locator('#oldkey').count(),0,'다른 배열 정답은 가져오지 않습니다.');
+ assert.equal(await p.locator('#kt .kr').nth(21).locator('.mine').textContent(),'3','단답형 한 자리 답이 객관식 동그라미로 표시됩니다');
+
  assert.equal(await p.inputValue('[data-p="16"]'),'4'); assert.equal(await p.inputValue('[data-p="23"]'),'3');
  const pasteTable=()=>p.locator('#paste').evaluate((el,text)=>{el.focus(); const data=new DataTransfer();data.setData('text/plain',text);el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));},table);
  await pasteTable();
@@ -72,6 +75,20 @@ try {
  await p.locator('.dlg').filter({hasText:'106.25점 만점'}).waitFor(); await p.click('.dlg [data-a="0"]');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')||'[]').length),0);
  await p.click('#grade-btn'); await p.click('.dlg [data-a="1"]'); await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.records')||'[]').length===1);
+ await p.locator('.result .wrong span').filter({hasText:'22번'}).waitFor();
+ assert.match(await p.locator('.result .wrong span').filter({hasText:'22번'}).textContent(),/내 답 3 → 정답 2/);
+ const labels=await p.evaluate(async()=>{
+   const {noteCard}=await import('/js/views/notes.js'),{examExtras}=await import('/js/exam/score.js');
+   const r=JSON.parse(localStorage.getItem('md.records'))[0],w=r.wrong.find(x=>x.q===22);
+   const a=document.createElement('div'),b=document.createElement('div');
+   a.innerHTML=noteCard({rec:r,q:w.q,a:w.a,k:w.k,short:true,status:'done',id:r.id+':22',due:r.date});
+   b.innerHTML=examExtras({...r,transfer:0,mis:[{q:22,s:'2',o:'3',lost:.05}]},'mark');
+   return [a.querySelector('.res').textContent,b.querySelector('.transres').textContent];
+ });
+ assert.match(labels[0],/정답 2 · 처음 낸 답 3/);
+ assert.match(labels[1],/OMR 옮겨 적기 00:00/);
+ assert.match(labels[1],/놓친 점수 0\.05점/);
+ assert.match(labels[1],/시험지 2 → OMR 3/);
  const saved=await p.evaluate(()=>({rec:JSON.parse(localStorage.getItem('md.records'))[0],old:JSON.parse(localStorage.getItem('md.key.math.')),sample:JSON.parse(localStorage.getItem('md.key.math.sample28'))}));
  assert.equal(saved.rec.mathLayout,'sample28'); assert.equal(saved.rec.score,7.25); assert.equal(saved.rec.max,106.25); assert.equal(saved.rec.grade,2); assert.equal(saved.rec.right,2); assert.equal(saved.old.key[16],'8'); assert.equal(saved.sample.key[23],q23);
  const replay=await p.evaluate(async()=>{const { replayFor,sameExam }=await import('/js/exam/score.js'); const r={id:'sample',sys:'y28',type:'suneung',subject:'수학',mathLayout:'sample28',max:100,total:30,wrong:[{q:16,k:'3',a:'2',s:false},{q:23,k:'3',a:'2',s:false}],mis:[{q:16,s:'3',o:'2',lost:4},{q:23,s:'3',o:'2',lost:3}]};return [replayFor(r),sameExam(r,{...r,mathLayout:undefined})];});
