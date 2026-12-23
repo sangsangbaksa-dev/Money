@@ -213,7 +213,7 @@ $('save').onclick = () => {
   document.body.append(a);
   a.click();
   a.remove();
-  $('note').textContent = '초대장 이미지를 저장할 수 있습니다.';
+  $('note').textContent = '초대장 이미지 저장을 요청했습니다. 다운로드 폴더를 확인하세요.';
 };
 async function copyText(t) {
   if (!t) return;
@@ -239,6 +239,12 @@ $('message').onclick = () => copyText(art?.msg);
     images.push(...all);
     ready = true;
     draw();
+    // 글꼴 파일은 늦게 받기도 합니다. 받은 뒤 다시 그려야 미리보기와 저장 이미지가 기본 글꼴로 남지 않습니다.
+    document.fonts.addEventListener?.('loadingdone', () => {
+      const note = $('note').textContent;
+      draw();
+      if (art) $('note').textContent = note;
+    });
   } catch {
     $('note').textContent = '초대장을 열 수 없습니다. 페이지를 다시 열어 주세요.';
   }

@@ -181,6 +181,8 @@ export function register(api) {
     for (const s of g.sems) { s.rows = arr(s.rows).filter(isObj); s.name = String(s.name || '학기'); }
     return g;
   };
+  // 상대평가 누적 비율 기본값(%). 5등급은 2025학년도 고1부터, 9등급은 그 전 입학생
+  const STD5 = [10, 34, 66, 90], STD9 = [4, 11, 23, 40, 60, 77, 89, 96];
   const blankRow = () => ({ id: uid(), subj: '', unit: '', raw: '', avg: '', sd: '', rank: '', n: '' });
   const cutsValid = c => { const p = c.pct.slice(0, c.n - 1); return p.length === c.n - 1 && p.every((x, i) => has(x) && +x > 0 && +x < 100 && (i === 0 || +x > +p[i - 1])); };
   const calcRow = (r, cuts) => {
@@ -226,8 +228,9 @@ export function register(api) {
         <button type="button" class="btn ex-full" id="exg-addrow">${icon('exPlus')}과목 추가</button>
       </div>
       <div class="card"><div class="ch"><h3>등급 기준 (직접 입력)</h3></div>
-        <p class="muted">등급은 여기 넣은 누적 비율로만 계산합니다. 학교나 교육청 안내에 나온 비율을 확인해서 넣어 주세요. 비워 두면 등급은 계산하지 않습니다. 동점자 처리는 학교 기준을 따라 주세요.</p>
+        <p class="muted">등급은 여기 넣은 누적 비율로만 계산합니다. 2025학년도 고1부터는 5등급(10·34·66·90%), 그 전 입학생은 9등급(4·11·23·40·60·77·89·96%)이 기본입니다. 학교 안내와 다르면 직접 고쳐 주세요. 비워 두면 등급은 계산하지 않습니다. 동점자 처리는 학교 기준을 따라 주세요.</p>
         <label class="ex-inline">등급 수<select id="exg-n"><option value="5" ${cuts.n === 5 ? 'selected' : ''}>5등급</option><option value="9" ${cuts.n === 9 ? 'selected' : ''}>9등급</option></select></label>
+        <button type="button" class="link" id="exg-std">${cuts.n}등급 기본 비율로 채우기</button>
         <div class="ex-cuts">${Array.from({ length: cuts.n - 1 }, (_, i) => `<label>${i + 1}등급: 상위<span class="ex-pin"><input type="number" inputmode="decimal" min="0" max="100" step="0.1" data-cut="${i}" value="${esc(cuts.pct[i] ?? '')}" aria-label="${i + 1}등급 누적 비율(%)"><span>%까지</span></span></label>`).join('')}</div>
         <p class="ex-note" id="exg-cutmsg" aria-live="polite"></p>
       </div>
@@ -263,6 +266,7 @@ export function register(api) {
     };
     $('#exg-delsem') && ($('#exg-delsem').onclick = () => ask(`'${sem.name}'와 안의 과목을 모두 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; g.sems = g.sems.filter(s => s.id !== sem.id); g.cur = g.sems[0]?.id; save(); gradeView(); }));
     $('#exg-n').onchange = e => { cuts.n = +e.target.value === 9 ? 9 : 5; cuts.pct = []; save(); gradeView(); };
+    $('#exg-std').onclick = () => { cuts.pct = (cuts.n === 9 ? STD9 : STD5).map(String); save(); gradeView(); };
     $$('[data-cut]').forEach(inp => inp.addEventListener('input', () => { cuts.pct[+inp.dataset.cut] = inp.value; save(); update(); }));
   }
 }

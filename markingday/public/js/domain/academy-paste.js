@@ -7,8 +7,8 @@ const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
 const SKIP = /^(정답|정답률.*|평균|합계)$/; // 엑셀 표 아래쪽 요약 줄
 const key = s => String(s || '').replace(/\s+/g, '');
 const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
-// 탭·쉼표가 없으면("김민준 13245") 마지막 띄어쓰기 앞을 이름으로 봐요
-const cut = l => (/[\t,，]/.test(l) ? l.split(l.includes('\t') ? '\t' : /[,，]/) : l.trim().match(/^(.*\S)\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
+// 탭·쉼표가 없으면("김민준 13245", "김민준 1 3 2 4 5") 숫자가 아닌 마지막 글자까지를 이름으로 봐요
+const cut = l => (/[\t,，]/.test(l) ? l.split(l.includes('\t') ? '\t' : /[,，]/) : l.trim().match(/^(.*[^\d\s-])\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
 const isName = c => /[가-힣a-zA-Z]/.test(c);
 
 // 답 칸들 → 답 배열. 답이 한 칸에 이어져 있으면("13245") 그 칸을 읽고, 칸마다 한 글자면 한 칸 = 한 문항(빈 칸은 0).
