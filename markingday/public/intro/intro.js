@@ -69,6 +69,8 @@ function prepareInvite() {
     url.search = new URLSearchParams({ set: seed, subject });
     url.hash = 'trial';
     field.value = start.href = url.href;
+    const customInvite = $('#custom-invite');
+    if (customInvite) customInvite.href = 'invite.html?subject=' + subject;
     field.hidden = true;
     note.textContent = '';
     try {

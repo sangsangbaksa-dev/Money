@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 100" width="410" height="100" role="img" aria-label="마킹데이" color="#121f43"><defs><clipPath id="tile"><rect width="100" height="100" rx="25"/></clipPath></defs>
+  <g clip-path="url(#tile)">
+    <rect width="100" height="100" fill="#2852ee"/>
+    <g>
+      <path d="M40 16L47 23L61 11" fill="none" stroke="#ffb440" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9 63C9 44 20 31 34 31C41 31 46 34 50 39C54 34 59 31 66 31C80 31 91 44 91 63C91 81 75 90 50 90C25 90 9 81 9 63Z" fill="#fffef8"/>
+      <g fill="#121f43"><ellipse cx="33" cy="58" rx="5.2" ry="7.1"/><ellipse cx="67" cy="58" rx="5.2" ry="7.1"/></g>
+      <path d="M41 65Q41 62 46 60Q50 58 54 60Q59 62 59 65Q59 68 54 71Q50 73 46 71Q41 68 41 65Z" fill="#ff9024"/>
+    </g>
+  </g>
+<g transform="translate(123 10)"><g fill="none" stroke="currentColor" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="7" y="12" width="31" height="49" rx="3.8"/>
+  <path d="M56 6V73M57 36h10M83 8h33l-1 13q-.5 8-4 12M83 22h31M134 6v29"/>
+  <ellipse cx="112.5" cy="61" rx="22" ry="12.7"/>
+  <path d="M174 13h-20v47h4q8 0 16-2M190 7v62M189 34h-13M207 5v68"/>
+  <ellipse cx="240" cy="36" rx="16.5" ry="26"/>
+  <path d="M274 6v67"/>
+</g></g></svg>

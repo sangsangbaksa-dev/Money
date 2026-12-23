@@ -64,7 +64,7 @@ const cached = new Set([...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').
 function checkCached(key) {
   if (!cached.has(key)) errs.push('sw.js FILES에 없음: ' + key);
 }
-for (const doc of ['index.html', 'intro.html', '2028.html', 'classroom.html']) {
+for (const doc of ['index.html', 'intro.html', '2028.html', 'classroom.html', 'invite.html']) {
   checkCached(doc);
   const html = fs.readFileSync(path.join(PUB, doc), 'utf8');
   for (const [, link, src] of html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"|<(?:script|img)\b[^>]*src="([^"]+)"/g)) {
