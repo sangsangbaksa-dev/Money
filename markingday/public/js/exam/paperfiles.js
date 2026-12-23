@@ -1,6 +1,6 @@
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
-import { toast } from '../core/ui.js';
+import { toast, printInProgress, printPageOnly } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { loadPaper, paperImages, readPaperFiles, savePaper } from '../lib/paper.js';
 import { renderOMR } from './omr.js';
@@ -24,6 +24,7 @@ export async function attachPaper(id, files, wait = 0) {
 export const NOPAPER = '이 기기에 시험지 파일이 없습니다. 내가 만든 OMR에서 시험지를 다시 연결하세요.';
 let printing = false; // 인쇄 버튼을 연달아 눌러도 한 번만 준비해요
 export async function printSheets(ce, opts) {
+  if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
   if (printing) return; printing = true;
   try { await printSheetsNow(ce, opts); } finally { printing = false; }
 }
@@ -48,10 +49,6 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
     document.head.append(pgfix);
     if (omr) toast('이 브라우저에서는 시험지가 가로 쪽에 작게 인쇄됩니다. 시험지만 따로 인쇄하면 크게 출력됩니다.');
   }
-  document.body.classList.add('printing');
-  const done = () => { window.removeEventListener?.('afterprint', done); document.body.classList.remove('printing'); pgfix?.remove(); pgfix = null; };
-  window.addEventListener?.('afterprint', done, { once: true });
-  try { window.print(); } catch { done(); toast('이 화면에서는 인쇄할 수 없습니다. 웹사이트에서 열어 인쇄하세요.'); return; }
-  // iOS Safari는 print()가 바로 돌아와서, 시간으로 지우면 인쇄 미리보기가 앱 화면으로 바뀔 수 있어요. afterprint가 있으면 그것만 기다려요
-  if (!('onafterprint' in window)) setTimeout(done, 4000);
+  const done = () => { pgfix?.remove(); pgfix = null; };
+  if (!printPageOnly('printing', done)) done();
 }

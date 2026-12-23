@@ -1,4 +1,4 @@
-import { head, icon, toast } from '../core/ui.js';
+import { head, icon, toast, printInProgress, printPageOnly } from '../core/ui.js';
 import { $, $$, app } from '../core/util.js';
 import { naesinSpec, subjectSpec } from '../domain/data.js';
 import { renderOMR } from '../exam/omr.js';
@@ -19,15 +19,11 @@ export function print() {
   };
   year.onchange = update; update();
   $$('[data-pk]').forEach(b => b.onclick = () => {
+    if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
     const k = b.dataset.pk, nq = k[0] === 'n' ? +k.slice(1) : 0;
     const sample = k === 'mathSample', key = sample ? 'math' : k;
     const spec = nq ? naesinSpec({ q: nq, subject: '내신' }) : subjectSpec(year.value, key, sample ? 'sample28' : 'practice');
     renderOMR($('#printsheet'), { key, sys: year.value, spec, marks: {}, edits: 0, title: spec.tamgu ? '탐구' : spec.name, choice: spec.tamgu ? '' : null }, nq ? 'naesin' : 'suneung');
-    document.body.classList.add('printing');
-    const done = () => { window.removeEventListener?.('afterprint', done); document.body.classList.remove('printing'); };
-    window.addEventListener?.('afterprint', done, { once: true });
-    try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다'); done(); }
-    // iOS Safari는 print()가 바로 돌아와요. 1.5초 뒤에 지우면 인쇄 미리보기가 앱 화면으로 바뀌어서 afterprint를 기다려요
-    if (!('onafterprint' in window)) setTimeout(done, 4000);
+    printPageOnly('printing');
   });
 }

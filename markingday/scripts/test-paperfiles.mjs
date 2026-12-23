@@ -120,6 +120,11 @@ async function photos() {
       window.print=()=>{throw new Error('print unavailable');};
       await printSheets(ce,{omr:true});
       const failed=document.body.classList.contains('printing');
+      let calls=0;window.print=()=>calls++;
+      await printSheets(ce,{omr:true});const first=document.querySelector('#printsheet').innerHTML;
+      await printSheets({...ce,name:'다른 인쇄용 시험지'},{omr:true});
+      if(calls!==1||document.querySelector('#printsheet').innerHTML!==first)throw Error('인쇄 미리보기 덮어쓰기');
+      window.dispatchEvent(new Event('afterprint'));
       window.print=()=>window.dispatchEvent(new Event('afterprint'));
       await printSheets(ce,{omr:true});
       return [failed,document.body.classList.contains('printing')];

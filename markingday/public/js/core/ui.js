@@ -79,14 +79,32 @@ export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle
 
 // 인쇄창이 비동기인 브라우저에서도 정해진 인쇄 영역을 끝까지 유지합니다.
 // 시간 제한으로 먼저 풀면 사용자에게 보이지 않던 다른 기록까지 인쇄될 수 있어요.
-export function printPageOnly(mode) {
+let activePrint = null;
+export const printInProgress = () => !!activePrint;
+export function printPageOnly(mode, cleanup, delay = 0) {
+  if (activePrint) { toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.'); return false; }
   document.body.classList.add(mode);
+  const media = globalThis.matchMedia?.('print');
+  let sawPrint = !!media?.matches;
+  const mediaChanged = e => { if (e.matches) sawPrint = true; else if (sawPrint) done(); };
   const done = () => {
+    if (activePrint !== done) return;
+    activePrint = null;
     window.removeEventListener?.('afterprint', done);
-    document.body.classList.remove(mode);
+    media?.removeEventListener?.('change', mediaChanged);
+    document.body.classList.remove(mode); cleanup?.();
   };
+  activePrint = done;
   window.addEventListener?.('afterprint', done, { once: true });
-  try { window.print(); }
-  catch { done(); toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); return; }
-  if (!('onafterprint' in window)) setTimeout(done, 4000);
+  media?.addEventListener?.('change', mediaChanged);
+  const run = () => {
+    if (activePrint !== done) return false;
+    try { window.print(); }
+    catch { done(); toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); return false; }
+    // 인쇄 미디어가 실제로 유지되는 동안에는 시간만으로 미리보기를 훼손하지 않습니다.
+    if (!('onafterprint' in window)) setTimeout(() => { if (!media?.matches) done(); }, 4000);
+    return true;
+  };
+  if (delay > 0) { setTimeout(run, delay); return true; }
+  return run();
 }

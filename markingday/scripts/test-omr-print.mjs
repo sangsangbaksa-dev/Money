@@ -14,8 +14,13 @@ try {
     if(u.pathname==='/js/config.js')return r.fulfill({contentType:'application/javascript',body:'export const CONFIG={};'});
     const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();
   });
-  await p.addInitScript(()=>{window.print=()=>{};});
+  await p.addInitScript(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
   await p.goto('http://localhost/#print');await p.waitForSelector('#print-year');
+  // 비동기 인쇄 미리보기가 열린 동안 다른 과목을 눌러도 원본 양식을 바꾸지 않습니다.
+  await p.click('[data-pk="mathSample"]');const before=await p.locator('#printsheet').innerHTML();
+  await p.click('[data-pk="kor"]');assert.equal(await p.evaluate(()=>window.printCalls),1);
+  assert.equal(await p.locator('#printsheet').innerHTML(),before);
+  await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
   let count=0;
   for (const sys of ['y27','y28']) {
     await p.selectOption('#print-year',sys);
@@ -34,9 +39,19 @@ try {
       },{sys,key});
       assert.deepEqual(info.actual,Array.from({length:info.q},(_,i)=>i+1),`${sys}/${key}: 문항 빠짐`);
       if(key[0]!=='n')assert.equal(info.ids,8);
-      await p.emulateMedia({media:'screen'});count++;
+      await p.emulateMedia({media:'screen'});await p.evaluate(()=>dispatchEvent(new Event('afterprint')));count++;
     }
   }
+  // 시간 배분 인쇄표 역시 미리보기가 닫힐 때까지 유지하고 다음 요청을 허용합니다.
+  await p.evaluate(()=>location.hash='ex-pace');await p.waitForSelector('#exp-print');
+  await p.click('#exp-print');await p.waitForTimeout(1650);
+  assert.ok(await p.evaluate(()=>document.body.classList.contains('ex-printing')),'시간 배분 미리보기를 1.5초 만에 지움');
+  const pace=await p.locator('#exp-print-area').innerHTML(),calls=await p.evaluate(()=>window.printCalls);
+  await p.fill('#exp-name','새 계획 이름');await p.click('#exp-print');
+  assert.equal(await p.locator('#exp-print-area').innerHTML(),pace);assert.equal(await p.evaluate(()=>window.printCalls),calls);
+  await p.evaluate(()=>dispatchEvent(new Event('afterprint')));assert.equal(await p.evaluate(()=>document.body.classList.contains('ex-printing')),false);
+  await p.click('#exp-print');assert.equal(await p.evaluate(()=>window.printCalls),calls+1);
+  await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
   assert.deepEqual(errors,[]);
   console.log(`OMR PRINT OK: ${count} actual one-page A4 PDFs`);
 } finally {await browser.close();}
