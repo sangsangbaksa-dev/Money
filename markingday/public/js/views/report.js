@@ -1,5 +1,5 @@
 import { store } from '../core/store.js';
-import { icon, pageTitle, toast } from '../core/ui.js';
+import { icon, pageTitle, printPageOnly } from '../core/ui.js';
 import { $, app, esc, today } from '../core/util.js';
 import { goalsData, num, recs, wrongSummary } from '../domain/model.js';
 import { canTrial, isPlus, paywall } from '../services/ai.js';
@@ -21,13 +21,13 @@ export function report() {
   }).join('');
   // 자주 틀리는 구간 (과목별 5문항 단위)
   const solved = W.done, zones = Object.entries(W.zones).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const lost = Math.round(R.reduce((a, r) => a + (Array.isArray(r.mis) ? r.mis : []).reduce((b, m) => b + num(m?.lost), 0), 0) * 10) / 10;
+  const lost = Math.round(R.reduce((a, r) => a + (Array.isArray(r.mis) ? r.mis : []).reduce((b, m) => b + num(m?.lost), 0), 0) * 100) / 100;
   const over = R.filter(r => r.limit && r.used > r.limit * 0.97).length;
   const open = W.open;
   const todo = [
     zones[0] && `${zones[0][0]} 구간에서 아직 못 푼 오답 다시 풀기 (${zones[0][1]}문항)`,
     open && `오답노트에 남은 ${open}문항 정리하기`,
-    lost && `옮겨 적기에서 놓친 ${lost}점: 시험 끝 10분 전에 마킹 마치기`,
+    lost && `옮겨 적기에서 놓친 ${lost}점: 마지막에 몰리지 않도록 마킹 시간 확보하기`,
     over && `시간이 빠듯했던 시험 ${over}번: 검토 시간 코치 켜고 풀기`,
   ].filter(Boolean);
   app.innerHTML = pageTitle('종합 성적 리포트', `시험 ${R.length}번 · ${esc(R[0].date)} ~ ${esc(R[R.length - 1].date)}`, `<button class="btn${on ? ' pri' : ''}" id="rpprint">${icon('print')}${on ? 'PDF로 저장·인쇄' : '인쇄 (플러스)'}</button>`) + `
@@ -45,6 +45,6 @@ export function report() {
   $('#rpgo')?.addEventListener('click', () => store.set('plusAsk', { k: 'report', at: Date.now() }));
   $('#rpprint').onclick = () => {
     if (!on) return paywall('종합 성적 리포트 PDF 저장·인쇄는', 'report');
-    document.body.classList.add('printing-rp'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-rp'), 500);
+    printPageOnly('printing-rp');
   };
 }

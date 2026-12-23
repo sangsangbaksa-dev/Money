@@ -156,6 +156,10 @@ try {
     if(mode==='transfer'){assert.equal(got.transfer,600);assert.deepEqual(got.mis,[{q:1,s:'1',o:'2',lost:r.firstPts},{q:2,s:'2',o:'1',lost:0}]);}
     assert.ok(!JSON.stringify(got).includes('가상수험생'),'성적에 이름 남음');
   }
+  const reportOrder=await p.locator('.rctbl tbody th').allTextContents();
+  assert.deepEqual(reportOrder,results.map(r=>r.subject),'2028 성적표에 통합사회/통합과학 교시 순서가 뒤바뀜');
+  const sumCell=await p.locator('.rctbl tfoot tr').first().locator('td').first().textContent();
+  const kst=[0,1,4,5].map(i=>results[i]);assert.equal(sumCell,kst.reduce((n,r)=>n+r.max-r.firstPts,0)+'/'+kst.reduce((n,r)=>n+r.max,0));
   await reload('records');assert.deepEqual(await read('records'),records,'다시 열 때 중복 채점');
   // 같은 날 한꺼번에 만든 시험 ID가 무작위 순서라면 간단 백업/동기화의 날짜+ID
   // 정렬에서 마지막 교시가 엉뚱한 과목으로 바뀔 수 있습니다.

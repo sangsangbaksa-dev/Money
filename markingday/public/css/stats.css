@@ -15,6 +15,8 @@
 .rcard .ch{margin:0}
 .rcpick{display:flex;align-items:center;gap:6px}
 .rcpick select{width:auto;max-width:150px;min-height:40px;padding:7px 10px}
+.rcname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink2);font-size:13px}
+.rcname input{flex:1 1 180px;min-width:0;max-width:100%;min-height:40px;padding:7px 10px}
 .rchead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:15px}
 .rchead span{font-size:13px;color:var(--ink2)}
 .rcwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%;border-radius:var(--r2)}

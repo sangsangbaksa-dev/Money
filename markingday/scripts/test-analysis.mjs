@@ -49,11 +49,26 @@ try {
     await p.context().close();
   });
   await step('성적표 인쇄', async () => {
-    const p = await open({ records: [rec('a', 3, '국어', 84, 100, 45, 4500, { grade: 2 })] }, 'records');
-    await p.emulateMedia({ media: 'print' }); await p.evaluate(() => document.body.classList.add('printing-report'));
+    const p = await open({ name:'가상 옛 응시자', records: [rec('a', 3, '국어', 84, 100, 45, 4500, { grade: 2 })] }, 'records');
+    ok('성적표에 시험의 옛 성명이 자동으로 붙지 않음', !(await p.locator('.rchead').textContent()).includes('가상 옛 응시자'),await p.locator('.rchead').textContent());
+    await p.locator('.rcname input').fill('가상 성적표 이름');
+    ok('이번 성적표에 직접 입력한 이름만 표시', (await p.locator('.rchead').textContent()).includes('가상 성적표 이름'));
+    // 비동기로 인쇄 창을 띄우는 브라우저를 재현합니다. print()가 돌아와도
+    // 실제 인쇄가 끝나기 전까지 성적표 전용 인쇄 상태를 유지해야 합니다.
+    await p.evaluate(()=>{window.print=()=>{};});
+    await p.click('#rcpr'); await p.waitForTimeout(750);
+    ok('인쇄 대화상자가 닫히기 전에 성적표 전용 양식이 풀리지 않음',await p.evaluate(()=>document.body.classList.contains('printing-report')));
+    await p.emulateMedia({ media: 'print' });
     const v = await p.evaluate(() => ({ h: document.querySelector('.rcard').getBoundingClientRect().height, text: document.querySelector('#app').innerText }));
-    ok('인쇄에 성적표만 나옴', v.h > 100 && v.text.includes('모의고사 성적표') && !/시험 기록|한 줄 진단|백업/.test(v.text), v);
-    await p.emulateMedia({ media: 'screen' }); await p.evaluate(() => document.body.classList.remove('printing-report'));
+    ok('인쇄에 성적표만 나옴', v.h > 100 && v.text.includes('모의고사 성적표') && v.text.includes('가상 성적표 이름') && !/시험 기록|한 줄 진단|백업|성명 입력/.test(v.text), v);
+    await p.emulateMedia({ media: 'screen' });
+    await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
+    ok('인쇄 종료 시 성적표 상태 정리',!(await p.evaluate(()=>document.body.classList.contains('printing-report'))));
+    await p.evaluate(()=>{window.print=()=>{throw Error('blocked');};});
+    await p.click('#rcpr');
+    ok('인쇄를 막은 브라우저도 즉시 일반 화면으로 복구',!(await p.evaluate(()=>document.body.classList.contains('printing-report'))));
+    await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('.rcard');
+    ok('직접 입력한 성적표 이름도 점수나 저장소에 남기지 않음', !(await p.locator('.rchead').textContent()).includes('가상 성적표 이름')&&!JSON.stringify(await p.evaluate(()=>Object.entries(localStorage))).includes('가상 성적표 이름'));
     await p.click('.rec summary'); await p.fill('.cutf [name=c1]', '92'); await p.click('.cutf [type=submit]');
     const g = () => p.evaluate(() => JSON.parse(localStorage.getItem('md.records'))[0].grade);
     ok('1등급 컷만 저장해도 등급 유지', (await g()) === 2, await g());
@@ -82,13 +97,32 @@ try {
     const p = await open({ records: [
       rec('sample1', 3, '수학', 71.25, 100, 30, 5000, sample),
       rec('other', 2, '수학', 99, 100, 30, 5000, { sys: 'y28' }),
-      rec('sample2', 1, '수학', 82.5, 100, 30, 5000, sample),
+      rec('sample2', 1, '수학', 82.5, 100, 30, 5000, {...sample,mis:[{q:3,s:'4',o:'2',lost:.04}]}),
     ] }, 'records');
     const a = await txt(p, '.tile'), row = await txt(p, '.rctbl tbody td');
     ok('성적 카드에서 다른 유형의 점수를 섞어 비교하지 않음', a[1].endsWith('76.88') && a[2].endsWith('82.5') && row[2] === '+11.25' && row[3].includes('최고 82.5'), {a,row});
     await nav(p, 'report');
     const r = await txt(p, '.rptable tbody td');
     ok('종합 리포트도 동일 시험의 소수 점수 보존', r.join() === '3,76.88,82.5,82.5,+11.25', r);
+    ok('소수 둘째 자리 옮겨 적기 손실도 리포트에 보존', (await p.locator('.rprint').textContent()).includes('옮겨 적기 손실 0.04점'),await p.locator('.rprint').textContent());
+    await p.evaluate(()=>{window.print=()=>{};});
+    await p.click('#rpprint');await p.waitForTimeout(750);
+    ok('종합 리포트도 실제 인쇄 종료 이벤트까지 유지',await p.evaluate(()=>document.body.classList.contains('printing-rp')));
+    await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
+    ok('종합 리포트 인쇄 종료 후 정리',!(await p.evaluate(()=>document.body.classList.contains('printing-rp'))));
+
+    await p.context().close();
+  });
+  await step('같은 날짜 다른 수능 체제 성적표 분리', async () => {
+    const make=(id,subject,score,max,total,sys)=>rec(id,1,subject,score,max,total,2000,{sys,wrong:[]});
+    const p=await open({records:[
+      make('a1','국어',85,100,45,'y27'),make('a2','수학',85,100,30,'y27'),make('a3','생활과 윤리',40,50,20,'y27'),make('a4','사회·문화',41,50,20,'y27'),
+      make('b1','국어',90,100,45,'y28'),make('b2','수학',90,100,30,'y28'),make('b3','통합사회',45,50,25,'y28'),make('b4','통합과학',46,50,25,'y28')
+    ]},'records');
+    const subjects=()=>txt(p,'.rctbl tbody th'), total=()=>txt(p,'.rctbl tfoot tr:first-child td:first-of-type');
+    ok('2028 성적표에 이전 체제 탐구가 더해지지 않음', (await subjects()).join(',')==='국어,수학,통합사회,통합과학'&&(await total())[0]==='271/300',{subjects:await subjects(),total:await total()});
+    await p.locator('.rcpick select').selectOption({label:day(1)+' · 2027학년도'});
+    ok('같은 날의 2027 성적표도 따로 선택 가능', (await subjects()).join(',')==='국어,수학,사회·문화,생활과 윤리'&&(await total())[0]==='251/300',{subjects:await subjects(),total:await total()});
     await p.context().close();
   });
   await step('옛 기록과 시간 배분', async () => {

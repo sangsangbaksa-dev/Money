@@ -19,9 +19,9 @@ const dayDiff = s => { const [y, m, d] = s.split('-').map(Number); const t = new
 const ddLabel = n => (n > 0 ? `D-${n}` : n === 0 ? 'D-DAY' : `D+${-n}`);
 const signed = n => (n > 0 ? `+${r2(n)}` : n < 0 ? `${r2(n)}` : '±0');
 const TAM = new Set([...TAMGU['사회탐구'], ...TAMGU['과학탐구'], '통합사회', '통합과학']);
-const ORDER = ['국어', '수학', '영어', '한국사'];
+const ORDER = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '제2외국어/한문'];
 const isTam = s => TAM.has(s);
-const subOrder = s => { const i = ORDER.indexOf(s); return i >= 0 ? i : isTam(s) ? 4 : 5; };
+const subOrder = s => { const i = ORDER.indexOf(s); return i >= 0 ? i : isTam(s) ? 4 : ORDER.length; };
 const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? R.filter(isObj) : []; };
 // 앱이 시작할 때 core 저장소를 넘겨 줘요(계정 동기화·저장 공간 부족 안내를 같이 타도록)
 export const useStore = s => { if (s?.get && s?.set) store = s; };
@@ -107,10 +107,17 @@ export function renderCutEditor(container, rec, onSave) {
 
 // ───────── 2. 하루 모의고사 성적표 ─────────
 function dayGroups(records, type) {
-  const g = Object.create(null);
-  for (const r of records) if (isObj(r) && r.type === type && isDay(r.date)) (g[r.date] ||= Object.create(null))[r.subject] = r; // 같은 날 같은 과목은 마지막 기록
+  const g = Object.create(null); let serial = 0;
+  for (const r of records) if (isObj(r) && r.type === type && isDay(r.date)) {
+    // 같은 날 연습한 2027 선택과목과 2028 통합사회·과학을 합하면 잘못된 만점이 됩니다.
+    // 체제가 없던 이전 기록도 별도 묶음으로 보존하고 같은 체제·같은 과목의 마지막 점수만 표시합니다.
+    const sys = type === 'suneung' && ['y27','y28'].includes(r.sys) ? r.sys : '';
+    const group = g[r.date + '|' + sys] ||= { date: r.date, sys, rows: Object.create(null), serial: 0 };
+    group.rows[r.subject] = r; group.serial = serial++;
+  }
   return g;
 }
+const rcGroupLabel = g => g.date + (g.sys ? ' · ' + (g.sys === 'y28' ? '2028학년도' : '2027학년도') : ' · 체제 미기재');
 // 최근 5회 점수(만점 대비 %)를 작은 꺾은선으로, 지금까지 최고 점수와 함께
 function trendCell(hist) {
   const h = Array.isArray(hist) ? hist : [];
@@ -125,22 +132,27 @@ function trendCell(hist) {
   return `<td class="rctr"><span class="spark ${cls}" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly}" r="2.2"/></svg></span><small>최고 ${best}</small></td>`;
 }
 export function renderReportCard(container, records, { type = 'suneung', date } = {}) {
-  const G = dayGroups(Array.isArray(records) ? records : [], type), days = Object.keys(G).sort();
+  const G = dayGroups(Array.isArray(records) ? records : [], type);
+  const days = Object.keys(G).sort((a,b) => G[a].date.localeCompare(G[b].date) || G[a].serial - G[b].serial);
   if (!days.length) { container.innerHTML = `<div class="card rcard empty"><p>수능 모의고사를 치르고 채점하면 날짜별 성적표를 만들어 드립니다.</p></div>`; return; }
-  const pick = days.includes(date) ? date : days.includes(container.dataset.rcDate) ? container.dataset.rcDate : days[days.length - 1];
-  container.dataset.rcDate = pick;
-  const subs = Object.keys(G[pick]).sort((a, b) => subOrder(a) - subOrder(b) || a.localeCompare(b));
-  const prevOf = (s, current) => { for (let i = days.indexOf(pick) - 1; i >= 0; i--) { const r = G[days[i]][s]; if (r && sameExam(r, current)) return r; } return null; };
-  const histOf = (s, current) => days.slice(0, days.indexOf(pick) + 1).map(d => G[d][s]).filter(r => r && sameExam(r, current) && fin(r.score) && +r.max > 0);
-  const rows = subs.map(s => { const r = G[pick][s], p = prevOf(s, r); return { s, r, p, g: gradeOf(r), d: p && fin(r.score) && fin(p.score) ? +r.score - +p.score : null, h: histOf(s, r) }; });
+  const dateMatch = days.filter(k => G[k].date === date).at(-1);
+  const pick = days.includes(date) ? date : dateMatch || (days.includes(container.dataset.rcDate) ? container.dataset.rcDate : days.at(-1));
+  container.dataset.rcDate = pick; const group = G[pick];
+  const subs = Object.keys(group.rows).sort((a, b) => subOrder(a) - subOrder(b) || a.localeCompare(b));
+  const prevOf = (s, current) => { for (let i = days.indexOf(pick) - 1; i >= 0; i--) { const r = G[days[i]].rows[s]; if (r && sameExam(r, current)) return r; } return null; };
+  const histOf = (s, current) => days.slice(0, days.indexOf(pick) + 1).map(d => G[d].rows[s]).filter(r => r && sameExam(r, current) && fin(r.score) && +r.max > 0);
+  const rows = subs.map(s => { const r = group.rows[s], p = prevOf(s, r); return { s, r, p, g: gradeOf(r), d: p && fin(r.score) && fin(p.score) ? +r.score - +p.score : null, h: histOf(s, r) }; });
   const sum = list => ({ cur: list.reduce((a, x) => a + (+x.r.score || 0), 0), max: list.reduce((a, x) => a + (+x.r.max || 0), 0), d: list.some(x => x.d !== null) ? list.reduce((a, x) => a + (x.d ?? 0), 0) : null, n: list.filter(x => x.d !== null).length });
   const kst = rows.filter(x => x.s === '국어' || x.s === '수학' || isTam(x.s)), tot = sum(rows), k = sum(kst);
   const graded = rows.filter(x => x.g), avgG = graded.length ? r2(graded.reduce((a, x) => a + x.g, 0) / graded.length) : null;
   const dcell = d => (d === null ? '<td class="rcd">-</td>' : `<td class="rcd ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${signed(d)}</td>`);
-  const name = store.get('name', '');
+  // 응시 중 성명은 해당 답안에만 사용합니다. 성적표에 예전 응시자의 이름을
+  // 자동으로 붙이지 않고, 이 화면에서만 직접 입력한 값을 표시·인쇄합니다.
+  const name = String(container.dataset.rcName || '').slice(0, 20);
   container.innerHTML = `<div class="card rcard">
-    <div class="ch noprint"><h3>모의고사 성적표</h3>${days.length > 1 ? `<label class="rcpick"><span class="muted">날짜</span><select aria-label="성적표 날짜">${days.slice().reverse().map(d => `<option value="${esc(d)}" ${d === pick ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>` : ''}</div>
-    <div class="rchead"><b>${esc(pick)} 모의고사 성적표</b>${name ? `<span>성명 ${esc(name)}</span>` : ''}</div>
+    <div class="ch noprint"><h3>모의고사 성적표</h3>${days.length > 1 ? `<label class="rcpick"><span class="muted">시험일</span><select aria-label="성적표 시험일 및 체제">${days.slice().reverse().map(d => `<option value="${esc(d)}" ${d === pick ? 'selected' : ''}>${esc(rcGroupLabel(G[d]))}</option>`).join('')}</select></label>` : ''}</div>
+    <label class="rcname noprint"><span>성명 입력 (선택)</span><input type="text" aria-label="성적표에 표시할 성명" autocomplete="off" maxlength="20" value="${esc(name)}" placeholder="입력한 이름은 이 성적표에만 표시"></label>
+    <div class="rchead"><b>${esc(rcGroupLabel(group))} 모의고사 성적표</b><span class="rcname-out"${name ? '' : ' hidden'}>${name ? `성명 ${esc(name)}` : ''}</span></div>
     <div class="rcwrap"><table class="rctbl">
       <thead><tr><th scope="col">과목</th><th scope="col">원점수</th><th scope="col">등급</th><th scope="col">지난번</th><th scope="col">추이</th></tr></thead>
       <tbody>${rows.map(x => `<tr><th scope="row">${esc(x.s)}${x.r.choice && x.r.choice !== x.s ? `<small>${esc(x.r.choice)}</small>` : ''}</th><td><b>${esc(r2(+x.r.score || 0))}</b><small>/${esc(x.r.max)}</small></td><td>${x.g ? `${x.g}<small>등급</small>` : '-'}</td>${dcell(x.d)}${trendCell(x.h)}</tr>`).join('')}</tbody>
@@ -149,6 +161,12 @@ export function renderReportCard(container, records, { type = 'suneung', date } 
     </table></div>
     <p class="muted rcnote">지난번 칸은 과목마다 동일한 시험 체제·유형·문항 수·만점의 이전 기록과 비교합니다 · 추이는 최근 5회 백분율${tot.n ? ` · 합계는 비교할 수 있는 ${tot.n}과목만 더했습니다` : ''}.</p>
   </div>`;
+  const input = container.querySelector('.rcname input'), nameOut = container.querySelector('.rcname-out');
+  if (input && nameOut) input.oninput = () => {
+    container.dataset.rcName = input.value.trim();
+    nameOut.textContent = container.dataset.rcName ? '성명 ' + container.dataset.rcName : '';
+    nameOut.hidden = !container.dataset.rcName;
+  };
   const sel = container.querySelector('select');
   if (sel) sel.onchange = () => renderReportCard(container, records, { type, date: sel.value });
 }

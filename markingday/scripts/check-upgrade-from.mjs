@@ -28,7 +28,7 @@ const srv=createServer(async(req,res)=>{
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port+'/';
 const browser=await chromium.launch({args:['--mute-audio']});
 try {
- for(const phase of ['exam','score']){
+ for(const phase of ['exam','score','records']){
   version='old';
   const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:1280,height:900},reducedMotion:'reduce'});
   await ctx.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
@@ -51,6 +51,27 @@ try {
   assert.deepEqual(oldSess.spec.short,[16,17,18,19,20,21,22,29,30]);
   assert.equal(oldSess.recordId,undefined);
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.name'))),'가상수험생','구버전 성명 저장 조건');
+  if(phase==='records'){
+    await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#grade-btn');
+    await p.locator('[data-k="1"][data-v="4"]').click();await p.locator('[data-k="16"]').fill('123');await p.locator('[data-k="23"][data-v="5"]').click();
+    await p.locator('#grade-btn').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('.scorebig');
+    const oldRecords=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')));
+    assert.equal(oldRecords.length,1);assert.equal(oldRecords[0].right,3);
+    const noteId=oldRecords[0].id+':2';
+    await p.evaluate(id=>localStorage.setItem('md.notes',JSON.stringify({[id]:{memo:'가상 구버전 오답 기록',status:'open'}})),noteId);
+    await p.locator('#next').click();await p.waitForSelector('#app .rec');
+    version='new';
+    await p.evaluate(async()=>{await(await navigator.serviceWorker.getRegistration()).update()});
+    await p.waitForFunction(()=>document.querySelector('meta[name="fixture-release"]')?.content==='new',null,{timeout:30000});
+    await p.waitForSelector('#app .rec');
+    const result=await p.evaluate(async id=>{const {wrongItems}=await import('/js/domain/model.js');return {records:JSON.parse(localStorage.getItem('md.records')),memo:wrongItems().find(w=>w.id===id)?.memo,heading:document.querySelector('.rchead').textContent};},noteId);
+    assert.deepEqual(result.records,oldRecords,'기존 성적 기록 변경');
+    assert.equal(result.memo,'가상 구버전 오답 기록');
+    assert.ok(!result.heading.includes('가상수험생'),'이전 응시자 이름이 새 성적표에 자동 표시됨');
+    await ctx.close();assert.deepEqual(errors,[]);
+    console.log('LEGACY UPGRADE OK: records 기존 성적·오답노트 그대로 보존, 자동 전환');
+    continue;
+  }
   version='new';
   await p.evaluate(async()=>{await(await navigator.serviceWorker.getRegistration()).update()});
   await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,null,{timeout:30000});

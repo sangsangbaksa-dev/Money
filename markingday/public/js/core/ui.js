@@ -63,3 +63,17 @@ export function toast(msg) {
 }
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
 export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;
+
+// 인쇄창이 비동기인 브라우저에서도 정해진 인쇄 영역을 끝까지 유지합니다.
+// 시간 제한으로 먼저 풀면 사용자에게 보이지 않던 다른 기록까지 인쇄될 수 있어요.
+export function printPageOnly(mode) {
+  document.body.classList.add(mode);
+  const done = () => {
+    window.removeEventListener?.('afterprint', done);
+    document.body.classList.remove(mode);
+  };
+  window.addEventListener?.('afterprint', done, { once: true });
+  try { window.print(); }
+  catch { done(); toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); return; }
+  if (!('onafterprint' in window)) setTimeout(done, 4000);
+}
