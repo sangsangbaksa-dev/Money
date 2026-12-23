@@ -50,8 +50,21 @@ export function toast(msg) {
     const urgent = /저장 공간이 부족|저장하지 못|저장할 수 없|임시 저장.*실패/.test(msg);
     // 시험 중에는 답란 위에 겹치는 알림 대신 시계 아래의 알림을 한 번에 하나만 보여 줍니다.
     if (notice.dataset.urgent === 'true' && !notice.hidden && !urgent) return;
+    const target = document.activeElement, header = notice.closest('.examtop');
+    const old = header?.getBoundingClientRect(), box = target?.getBoundingClientRect();
+    // 알림으로 고정 시계가 커질 때 읽거나 입력하던 칸만 보이게 유지합니다.
+    // 사용자가 직접 화면 밖으로 스크롤한 초점까지 다시 끌어오지는 않습니다.
+    const visibleFocus = old && box?.width && box.height && target.closest?.('#app') && !target.closest('.examtop') &&
+      !document.body.classList.contains('haspaper') && getComputedStyle(header).position === 'sticky' &&
+      box.right > old.left && box.left < old.right && box.bottom > old.bottom && box.top < innerHeight;
     clearTimeout(examNoticeTimer); notice.dataset.urgent = String(urgent);
     notice.textContent = msg; notice.hidden = false;
+    if (visibleFocus) requestAnimationFrame(() => {
+      if (!header.isConnected || document.body.dataset.view !== 'exam' || document.activeElement !== target) return;
+      const h = header.getBoundingClientRect(), r = target.getBoundingClientRect();
+      if (h.bottom > old.bottom + 1 && r.left < h.right && r.right > h.left && r.top < h.bottom + 8 && r.bottom > h.top)
+        window.scrollBy({ top: r.top - h.bottom - 8, behavior: 'instant' });
+    });
     examNoticeTimer = setTimeout(() => { notice.hidden = true; notice.textContent = ''; delete notice.dataset.urgent; }, urgent ? 7000 : 3500);
     return;
   }

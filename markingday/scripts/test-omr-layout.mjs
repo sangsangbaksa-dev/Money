@@ -195,6 +195,17 @@ try {
  await p.locator('#strip .si[data-q="22"]').fill('3');assert.equal(await p.locator('#h22').textContent(),'3','단답형은 동그라미 번호가 아니라 숫자로 표시');
 
 
+ const noticeFocus=await p.evaluate(async()=>{
+   const b=document.querySelector('#omr .b[data-q="15"][data-v="2"]'),h=document.querySelector('.examtop'),n=document.querySelector('#exam-notice');
+   n.hidden=true;b.scrollIntoView({block:'center',behavior:'instant'});b.focus({preventScroll:true});
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   window.scrollBy({top:b.getBoundingClientRect().top-h.getBoundingClientRect().bottom-8,behavior:'instant'});
+   const before=b.getBoundingClientRect().top>=h.getBoundingClientRect().bottom;
+   const {toast}=await import('/js/core/ui.js');toast('가상 방송 오류에 대한 안내입니다. 시험 중 원본 녹음이 없는 경우 화면으로 안내하며 기록 저장 상태도 확인할 수 있습니다.');
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   return {before,after:b.getBoundingClientRect().top>=h.getBoundingClientRect().bottom,focus:document.activeElement===b};
+ });
+ assert.deepEqual(noticeFocus,{before:true,after:true,focus:true},'알림으로 커진 고정 시계가 입력 초점을 가림');
  await p.evaluate(async()=>{const {toast}=await import('/js/core/ui.js');toast('가상 알림 1');toast('가상 알림 2');});
  assert.equal(await p.locator('.toast').count(),0);assert.equal(await p.locator('#exam-notice').textContent(),'가상 알림 2');
  assert.ok(await p.evaluate(()=>document.querySelector('.examtop').contains(document.querySelector('#exam-notice'))),'알림이 답란 위에 겹칩니다');
