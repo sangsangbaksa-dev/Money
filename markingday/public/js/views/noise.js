@@ -3,7 +3,7 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, $$, app, esc, fmt, hm, ymd } from '../core/util.js';
-import { isObj } from '../domain/model.js';
+import { isObj, otherTimer } from '../domain/model.js';
 import { bell, meterLevel, stopNoise } from '../lib/noise.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { keepAwake } from '../services/device.js';
@@ -166,6 +166,7 @@ export function noise() {
   $('#ftog').onclick = () => {
     if (focusRun()) { endFocus(false); return noise(); }
     if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.');
+    const busy = otherTimer('noise'); if (busy) return toast(busy);
     const start = Date.now();
     store.set('focus', { start, end: start + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
     bell('start'); noise();

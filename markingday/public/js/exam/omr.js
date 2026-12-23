@@ -47,7 +47,9 @@ document.addEventListener('keydown', e => {
     let hit = 0;
     for (let k = 1; k <= n && !hit; k++) { const q = (S.cur - 1 + k) % n + 1; if (empty(q)) hit = q; }
     e.preventDefault();
-    if (hit) jumpTo(hit); else toast('빈 문항이 없습니다.');
+    if (!hit) toast('빈 문항이 없습니다.');
+    else if (onStrip) { S.cur = hit; markCur(); } // 옮겨 적기 전에는 OMR이 없어 시험지 답 띠에서 옮겨요
+    else jumpTo(hit);
     return;
   }
   else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }

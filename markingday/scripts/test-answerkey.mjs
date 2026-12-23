@@ -48,4 +48,44 @@ t('한 줄 정답을 정답표로 잘못 읽지 않음', () => {
   assert.equal(parseKey('3,1,5,2,4,1,3,2,5,4,1,2', { q: 45 }).table, false);
 });
 t('빈 글·글자뿐이면 안내', () => { assert.match(keyNote(parseKey('', kor), 45), /읽을 수 없습니다/); assert.match(keyNote(parseKey('정답', kor), 45), /읽을 수 없습니다/); });
+const rows = (n, at = {}) => [...Array(n)].map((_, i) => `${i + 1}\t${at[i + 1] ?? '①②③④⑤'[i % 5]}\t2`).join('\n');
+const want = (n, blank = []) => [...Array(n)].map((_, i) => blank.includes(i + 1) ? '' : String(i % 5 + 1)).join(',');
+t('제목 줄의 숫자는 답으로 읽지 않음', () => {
+  for (const head of ['2028학년도 수능 수학 영역', '2026년 3월 12일 고3 전국연합학력평가\n제 2 교시 수학 영역 (홀수형)']) {
+    const r = parseKey(`${head}\n문항번호\t정답\t배점\n${rows(20)}`, { q: 20 });
+    assert.equal(r.table, true); assert.equal(vals(r), want(20));
+    assert.equal(vals(parseKey(`${head}\n13524 13524`, { q: 10 })), '1,3,5,2,4,1,3,5,2,4');
+  }
+  for (const s of ['정답: 13524', '국어 정답: 13524', '수학 영역 정답 ① ③ ⑤ ② ④', '홀수형 1 3 5 2 4']) assert.equal(vals(parseKey(s, { q: 5 })), '1,3,5,2,4', s);
+});
+t('복수 정답은 그 문항만 비우고 나머지는 제자리', () => {
+  for (const multi of ['①, ③', '①,③', '①③', '1, 3', '1/3', '① 또는 ③', '①, ③ (복수 정답)']) {
+    const r = parseKey(rows(20, { 3: multi }), { q: 20 });
+    assert.equal(vals(r), want(20, [3]), multi); assert.deepEqual(r.multi, [3], multi);
+    assert.match(keyNote(r, 20), /3번은 복수 정답/);
+  }
+  for (const text of ['① ② ①,③ ④ ⑤', '① ② ①, ③ ④ ⑤', '①\n②\n①, ③\n④\n⑤', '12 1/3 45', '1 2 3또는4 4 5']) {
+    const r = parseKey(text, { q: 5 });
+    assert.equal(vals(r), '1,2,,4,5', text); assert.deepEqual(r.multi, [3], text);
+  }
+  assert.equal(vals(parseKey('①, ②, ③, ④, ⑤', { q: 5 })), '1,2,3,4,5');
+  assert.equal(vals(parseKey('1,2,3,4,5 1,2,3,4,5', { q: 10 })), '1,2,3,4,5,1,2,3,4,5');
+});
+t('확신할 수 없으면 채우지 않고 이유를 안내', () => {
+  const bad = [
+    '13524\n모름 3\n13524', // 답 가운데 글자가 섞인 줄
+    '제2교시 수학 영역 1 3 5 2 4', // 숫자 붙은 제목과 답이 한 줄
+    rows(20, { 7: '⑨' }), // 번호를 짝지을 수 없는 표
+    rows(4), // 표의 일부만 붙임
+    '1번 ① 2번 ② 3번 ③',
+  ];
+  for (const text of bad) {
+    const r = parseKey(text, { q: 20 });
+    assert.equal(vals(r), '', text); assert.match(keyNote(r, 20), /채우지 않았습니다/, text);
+  }
+});
+t('표 가운데 버린 줄은 그 번호만 비움', () => {
+  const r = parseKey(rows(20, { 7: '없음' }), { q: 20 });
+  assert.equal(r.table, true); assert.equal(r.key[7], undefined); assert.equal(r.key[8], '3'); assert.equal(Object.keys(r.key).length, 19);
+});
 console.log('ANSWERKEY OK');

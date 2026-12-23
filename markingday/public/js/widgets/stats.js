@@ -90,7 +90,9 @@ export function renderCutEditor(container, rec, onSave) {
     if (c.some(v => v !== null)) next[rec.id] = c; else delete next[rec.id];
     store.set('cuts', next);
     out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
-    onSave?.(g ?? rec.grade ?? null, c); // 컷만으로 등급이 안 정해지면 적어 둔 등급은 그대로 둬요
+    // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요
+    const typed = fin(rec.grade) && +rec.grade !== gradeFromCuts(rec.score, saved) ? rec.grade : null;
+    onSave?.(g ?? typed, c);
     return g;
   };
   form.onclick = e => {

@@ -25,7 +25,8 @@ export function register(api) {
   const allLog = () => studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
-  const runningExtra = () => Math.max(0, studyToday() - allLog().filter(x => x.date === today()).reduce((a, x) => a + x.sec, 0));
+  // 아직 저장하지 않은 타이머의 날짜별 시간(자정을 넘겼으면 어제 몫도)
+  const runningLog = () => { const all = api.dayTotals(14), b = byDay(), subject = store.get('studyRun', null)?.subject || '기타'; return Object.keys(all).map(date => ({ date, sec: all[date] - (b[date] || 0), subject })).filter(x => x.sec >= 30); };
   const STREAK_MIN = 600; // 10분 이상 공부한 날을 공부한 날로 쳐요
 
   api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 선택' });
@@ -216,10 +217,8 @@ export function register(api) {
   api.addView('st-report', reportView, 'study');
   function reportView() {
     const t = today(), a0 = addDays(t, -6), b0 = addDays(t, -13), b1 = addDays(t, -7);
-    const inR = (d, s, e) => d >= s && d <= e, log = allLog();
+    const inR = (d, s, e) => d >= s && d <= e, log = [...allLog(), ...runningLog()];
     const L1 = log.filter(x => inR(x.date, a0, t)), L0 = log.filter(x => inR(x.date, b0, b1));
-    const run = runningExtra();
-    if (run >= 30) L1.push({ date: t, sec: run, subject: store.get('studyRun', null)?.subject || '기타' });
     const s1 = L1.reduce((a, x) => a + x.sec, 0), s0 = L0.reduce((a, x) => a + x.sec, 0);
     const bySub = {}; L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
     const subs = Object.entries(bySub).sort((a, b) => b[1] - a[1]);

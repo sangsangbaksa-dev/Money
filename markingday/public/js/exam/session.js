@@ -10,7 +10,7 @@ import { ac, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
-import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, suddenEvent } from './guard.js';
+import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
 import { breakTimes, cueClock, eventDue } from './timing.js';
 import { checkSheet, markCur, renderOMR } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
@@ -92,6 +92,10 @@ export function exam(scheduledStart) {
   const sess = S.run.queue[S.run.i];
   if (!sess) { stopNoise(); return go('score'); }
   if (sess.brk) return breakView(sess);
+  // 한 번도 열지 않았는데 이미 끝날 시각이 지난 교시는 채점 목록에 넣지 않아요.
+  // 종이 답안지는 휴대폰이 잠든 사이에도 풀었을 수 있어서 그대로 채점하게 둬요
+  const begin = sess.at ?? scheduledStart;
+  if (S.run.cfg.omr !== 'paper' && sess.t0 == null && begin != null && begin + sess.spec.min * 60000 <= Date.now()) return skipPast(begin);
   const key = S.run.mode === 'suneung' ? sess.key : 'naesin';
   const spec = sess.spec, prep = prepSeconds(key, S.run.cfg), total = spec.min * 60, digital = S.run.cfg.omr !== 'paper';
   const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
@@ -164,7 +168,8 @@ export function exam(scheduledStart) {
     if (busy) return; busy = true;
     try {
       if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && sess === S.run?.queue[S.run.i]) startTransfer(); return; }
-      if (digital && !(await checkSheet(sess))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
+      // 종이 답안지도 확인을 받아요. 묻는 동안 시간이 끝났으면 아래에서 걸러요
+      if (digital ? !(await checkSheet(sess)) : !(await ask('시험을 끝내시겠습니까? 끝낸 뒤에는 되돌릴 수 없습니다.', '시험 끝내기'))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
     } finally { busy = false; }
   };
   startNow = () => {

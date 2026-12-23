@@ -110,7 +110,7 @@ try {
   await visit('setup'); await click('#f [data-m="naesin"]');
   await page.fill('[name="nsub"]', '과학'); await page.fill('[name="nq"]', '5');
   await page.selectOption('[name="omr"]', 'paper');
-  await click(start); await click('#submit'); await view('score');
+  await click(start); await click('#submit'); await confirm(); await view('score');
   const pasteAndReload = async (id, value) => {
     const focused = await page.evaluate(({ id, value }) => {
       const input = document.getElementById(id);

@@ -35,6 +35,14 @@ export function runDays(r = store.get('studyRun', null), now = Date.now()) {
   if (r.focus) { let left = FOCUS_SEC; for (const k of Object.keys(m).sort()) { m[k] = Math.min(m[k], left); left -= m[k]; if (!m[k]) delete m[k]; } }
   return m;
 }
+// 타이머 둘을 같이 켜면 같은 시간이 두 번 적혀요. 나(me: study·pomo·noise) 말고 지금 도는 것이 있으면 안내 문구를, 없으면 ''를 돌려줘요
+export function otherTimer(me) {
+  const s = store.get('studyRun', null), p = store.get('st.pomoRun', null), f = store.get('focus', null), now = Date.now();
+  if (me !== 'study' && isObj(s) && !s.paused) return '공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.';
+  if (me !== 'pomo' && isObj(p) && p.phase === 'focus' && !p.paused && now < num(p.start) + num(p.dur) * 1000) return '뽀모도로가 실행 중입니다. 먼저 종료해 주세요.';
+  if (me !== 'noise' && isObj(f) && now < num(f.end)) return '시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.';
+  return '';
+}
 export const runningSec = () => Object.values(runDays()).reduce((a, s) => a + s, 0);
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
 // 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
@@ -60,13 +68,13 @@ export function week() {
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
 export const todayTodos = (day = today()) => { const l = todos()[day]; return Array.isArray(l) ? l.filter(isObj) : []; };
 export function setTodayTodos(list, day = today()) { const t = todos(); t[day] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
-// 지난 7일 안에 마지막으로 적은 날의 못 끝낸 일 (오늘 목록이나 그 뒤 날짜로 이미 가져온 건 빼요)
+// 지난 7일 안에 마지막으로 적은 날의 못 끝낸 일 (오늘 목록에 이미 있는 건 빼요). 그 앞 날짜의 일은 다시 권하지 않아요
 export function carryTodos() {
   const t = todos(), now = today(), have = new Set(todayTodos().map(x => x.t));
   for (const d of Object.keys(t).filter(k => k < now && isDay(k) && (new Date(now) - new Date(k)) / 864e5 <= 7).sort().reverse()) {
     const l = (Array.isArray(t[d]) ? t[d] : []).filter(x => isObj(x) && x.t), left = l.filter(x => !x.done && !have.has(x.t));
     if (left.length) return { day: d, items: left.map(x => ({ t: String(x.t).slice(0, 60), done: false, ...(x.min ? { min: x.min } : {}) })) };
-    l.forEach(x => have.add(x.t)); // 뒤 날짜로 가져와서 끝낸 일을 앞 날짜에서 또 권하지 않아요
+    if (l.length) break;
   }
   return { day: '', items: [] };
 }

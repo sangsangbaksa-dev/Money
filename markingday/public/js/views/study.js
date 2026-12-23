@@ -4,19 +4,17 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isObj, num, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, isObj, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
 import { QUIZ_GOAL, quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
-import { focusRun } from './noise.js';
+import { goalRecs } from '../widgets/stats.js';
 import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
-// 뽀모도로 집중이 도는 중인지(같은 시간이 두 번 기록되지 않게). 끝난 뒤 정리되지 않은 것은 도는 것으로 보지 않아요
-const pomoOn = () => { const p = store.get('st.pomoRun', null); return isObj(p) && p.phase === 'focus' && !p.paused && Date.now() < num(p.start) + num(p.dur) * 1000; };
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
 const baseTitle = document.title;
 export const tabTitle = t => { document.title = t ? `${t} · 마킹데이` : baseTitle; };
@@ -42,9 +40,11 @@ export function askCardHTML() {
   </section>`;
 }
 export async function runPlan(btn) {
-    const g = goalsData(), R = recs(), latest = {}; R.forEach(x => (latest[x.subject] = `${x.score}/${x.max}`));
+    const g = goalsData(), R = recs(), by = {}, latest = {}; R.forEach(x => (by[x.subject] ||= []).push(x));
+    for (const s in by) { const r = goalRecs(s, by[s], g.targets[s]).at(-1) || by[s].at(-1); latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
     const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
-    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
+    const run = store.get('studyRun', null)?.subject, pomo = store.get('st.pomo', []), wkBy = {};
+    [...studyLog(), ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...Object.entries(runDays()).map(([date, sec]) => ({ date, sec, subject: run }))].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
     const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
@@ -105,10 +105,11 @@ export function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.'); if (pomoOn()) return toast('뽀모도로가 실행 중입니다. 먼저 종료해 주세요.'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
+  const begin = focus => { if (busy()) return; store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
+    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused && busy()) return; if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
     $('#save').onclick = () => saveStudy();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };

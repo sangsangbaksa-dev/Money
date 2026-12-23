@@ -43,15 +43,24 @@ t('저장하는 순간 시간이 두 배로 잡혀 챌린지가 끝나지 않음
   at('2026-12-23 09:00'); set('st.chal', { id: 'c', start: '2026-12-23', days: 1, min: 60 }); start('2026-12-23 10:00'); at('2026-12-23 10:35');
   study.saveStudy(); assert.ok(get('st.chal'), '35분인데 1시간 챌린지가 완주됨'); assert.equal((get('st.badges') || []).length, 0); assert.equal(status().todaySec, 2100);
 });
-t('뒤 날짜로 가져와서 끝낸 할 일은 다시 권하지 않음', () => {
+t('할 일은 마지막으로 적은 날 것만 권함', () => {
   at('2026-12-23 09:00'); const T = (t, done) => ({ t, done });
   set('todos', { '2026-12-21': [T('수학', false)], '2026-12-22': [T('수학', true)] }); assert.deepEqual(M.carryTodos(), { day: '', items: [] });
-  set('todos', { '2026-12-21': [T('수학', false), T('영어', false)], '2026-12-22': [T('수학', true)] }); assert.deepEqual(M.carryTodos(), { day: '2026-12-21', items: [T('영어', false)] });
+  set('todos', { '2026-12-21': [T('수학', false), T('영어', false)], '2026-12-22': [T('수학', true)] }); assert.deepEqual(M.carryTodos(), { day: '', items: [] });
+  set('todos', { '2026-12-20': [T('국어', false)], '2026-12-21': [T('수학', false), T('영어', true)] }); assert.deepEqual(M.carryTodos(), { day: '2026-12-21', items: [T('수학', false)] });
+  set('todos', { '2026-12-20': [T('국어', false)], '2026-12-21': [T('수학', false)], '2026-12-23': [T('수학', false)] }); assert.equal(M.carryTodos().items.length, 0); // 가져온 뒤 그 앞 날짜 것을 또 권하지 않음
   set('todos', { '2026-12-15': [T('옛일', false)] }); assert.equal(M.carryTodos().items.length, 0);
   set('todos', { '2026-12-22': [T('국어', false)], '2026-12-23': [T('국어', false)] }); assert.equal(M.carryTodos().items.length, 0);
 });
 t('자정이 지난 화면에서 고치면 보이던 날의 목록이 바뀜', () => {
   at('2026-12-23 00:10'); set('todos', { '2026-12-22': [{ t: '수학', done: false }] }); const l = M.todayTodos('2026-12-22'); l[0].done = true; M.setTodayTodos(l, '2026-12-22');
   assert.equal(get('todos')['2026-12-22'][0].done, true); assert.equal(get('todos')['2026-12-23'], undefined);
+});
+t('타이머는 하나만: 다른 것이 돌면 안내', () => {
+  at('2026-12-23 10:00'); assert.equal(M.otherTimer('study'), '');
+  set('st.pomoRun', { phase: 'focus', start: now, dur: 1500, paused: false }); assert.match(M.otherTimer('study'), /뽀모도로/); assert.match(M.otherTimer('noise'), /뽀모도로/); assert.equal(M.otherTimer('pomo'), '');
+  set('st.pomoRun', { phase: 'break', start: now, dur: 300, paused: false }); assert.equal(M.otherTimer('study'), '');
+  set('st.pomoRun', null); set('focus', { start: now, end: now + 6e5 }); assert.match(M.otherTimer('pomo'), /시험장 소리/); at('2026-12-23 11:00'); assert.equal(M.otherTimer('pomo'), '');
+  start('2026-12-23 12:00'); assert.match(M.otherTimer('pomo'), /공부 탭/); pause('2026-12-23 12:10'); assert.equal(M.otherTimer('pomo'), '');
 });
 console.log(`STUDYTIME OK (${n})`); process.exit(0);

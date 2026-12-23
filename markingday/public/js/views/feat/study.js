@@ -117,7 +117,7 @@ export function register(api) {
     const l = arr('st.pomo'); l.push({ id: newId(), date: api.ymd(new Date(end)), subject, sec: Math.round(sec), full: !!full, at: end });
     store.set('st.pomo', l.slice(-1500)); return true;
   }
-  const studying = () => { const x = store.get('studyRun', null); if (!x || x.paused) return false; toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.'); return true; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
+  const studying = () => { const m = api.otherTimer('pomo'); if (m) toast(m); return !!m; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
   function pomoStart(phase, cycle) {
     const s = pset(), dur = (phase === 'focus' ? s.focus : phase === 'long' ? s.long : s.brk) * 60;
     store.set('st.pomoRun', { phase, subject: s.subject, start: Date.now(), dur, paused: false, left: dur, cycle: cycle || 1 });
