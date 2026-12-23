@@ -240,7 +240,7 @@ export function register(api) {
         <p class="muted">${P.desc}</p>
         <div class="lf-stage${reduce ? ' lf-still' : ''}">
           ${reduce ? '' : '<div class="lf-orb" id="lfOrb" aria-hidden="true"></div>'}
-          <div class="lf-cue" aria-live="polite"><b id="lfCue">준비</b><span id="lfCount">${P.steps.map(s => s[2]).join('-')}</span><small id="lfRound">${B.rounds}번 반복 · 약 ${mins(B.rounds)}분</small></div>
+          <div class="lf-cue"><b id="lfCue" aria-live="polite">준비</b><span id="lfCount">${P.steps.map(s => s[2]).join('-')}</span><small id="lfRound">${B.rounds}번 반복 · 약 ${mins(B.rounds)}분</small></div>
         </div>
         <div class="lf-actions lf-center">
           <label class="lf-inline">반복<select id="lfRounds">${[3, 4, 6, 8].map(v => `<option value="${v}" ${v === B.rounds ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>

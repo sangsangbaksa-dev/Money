@@ -26,7 +26,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
-  const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
+  const from = document.body.dataset.view, leftExam = from === 'exam' && v !== 'exam';
   // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
   if (leftExam) { if (v !== 'score') silence(); stopNoise(); }
   else if (document.body.dataset.view === 'score' && v !== 'score') silence();
@@ -44,6 +44,13 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
   const app = $('#app'); if (app) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); }
   try { window.scrollTo(0, 0); } catch {}
+  nameScreen(from && v !== from);
+}
+// 화면을 옮기면 창 제목을 바꾸고, 초점이 사라졌으면 새 화면 제목에 둬요 (키보드·화면낭독기가 처음부터 다시 헤매지 않게)
+const APP_NAME = document.title;
+function nameScreen(moved) {
+  const h = $('#app h1') || $('#app .et-sub b'), t = h?.textContent.trim(); document.title = t && document.body.dataset.view !== 'home' ? `${t} · 마킹데이` : APP_NAME;
+  const a = document.activeElement; if (moved && h && (!a || a === document.body)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });

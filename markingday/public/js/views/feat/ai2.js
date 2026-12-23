@@ -14,6 +14,8 @@ export function register(api) {
   const nav = cur => `<nav class="ai2-nav" aria-label="마킹쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
   const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
+  // 답을 기다리는 동안 새 글을 썼을 때: 알리기만 하고, 그 화면에서 글을 쓰는 중이 아니면 목록을 새로 그려요
+  const later = (view, arg, msg) => { toast(msg); if (document.body.dataset.view === view && !document.activeElement?.matches('input, textarea')) render(view, arg); };
   const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
   const subjList = () => { let s = []; try { s = Object.values(subjects() || {}).map(x => x && x.name).filter(Boolean); } catch {} return [...new Set([...SUBJ_BASE.slice(0, 3), ...s, ...SUBJ_BASE.slice(3)])].slice(0, 20); };
   const subjSelect = (id, cur, any) => `<select id="${id}">${any ? `<option value="">${any}</option>` : ''}${subjList().map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
@@ -65,7 +67,7 @@ export function register(api) {
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-essay', t.dataset.open);
-      if (t.dataset.del) { if (!(await ask('이 첨삭 기록을 지우시겠습니까?', '지우기', '취소'))) return; store.set(EK, hist.filter(h => h.id !== t.dataset.del)); return render('ai-essay'); }
+      if (t.dataset.del) { if (!(await ask('이 첨삭 기록을 지우시겠습니까?', '지우기', '취소'))) return; store.set(EK, arr(store.get(EK, [])).filter(h => h.id !== t.dataset.del)); return render('ai-essay'); }
       if (t.dataset.load) { const h = hist.find(x => x.id === t.dataset.load); if (!h) return; store.set('ai2.essayDraft', { subject: h.subject || '', question: h.question, rubric: h.rubric || '', answer: h.answer }); go('ai-essay'); setTimeout(() => $('#ea')?.focus(), 50); return; }
       if (t.id === 'emake') {
         const subject = $('#esub').value.trim(), question = $('#eq').value.trim(), rubric = $('#erub').value.trim(), answer = ea.value.trim();
@@ -74,7 +76,10 @@ export function register(api) {
         const j = await askAI('essay', { subject, question, rubric, answer }, t);
         if (!j || !Array.isArray(j.criteria)) return;
         const h = { id: uid(), at: Date.now(), subject, question, rubric, answer, result: { criteria: j.criteria, good: arr(j.good), fix: arr(j.fix), rewrite: String(j.rewrite || '') } };
-        keep(EK, [h, ...arr(store.get(EK, []))], 30); store.set('ai2.essayDraft', { subject, question: '', rubric: '', answer: '' });
+        keep(EK, [h, ...arr(store.get(EK, []))], 30);
+        const now = store.get('ai2.essayDraft', {}) || {}, sent = { question, rubric, answer };
+        if (Object.keys(sent).some(k => String(now[k] || '').trim() !== sent[k])) return later('ai-essay', arg, '첨삭 결과를 "지난 첨삭"에 저장했습니다. 새로 쓴 글은 그대로 두었습니다');
+        store.set('ai2.essayDraft', { subject, question: '', rubric: '', answer: '' });
         if (document.body.dataset.view === 'ai-essay') go('ai-essay', h.id);
       }
     };
@@ -117,13 +122,17 @@ export function register(api) {
         const j = await askAI('summary', { subject, text }, t);
         if (!j || !j.title || !Array.isArray(j.points)) return;
         const n = { id: uid(), at: Date.now(), subject, title: String(j.title), points: j.points.slice(0, 5).map(String), traps: arr(j.traps).slice(0, 3).map(String) };
-        keep(SK, [n, ...sNotes()], 60); store.set('ai2.sumDraft', '');
+        keep(SK, [n, ...sNotes()], 60);
+        if (String(store.get('ai2.sumDraft', '')).trim() !== text) return later('ai-summary', arg, '요약을 "내 요약 노트"에 저장했습니다. 새로 쓴 글은 그대로 두었습니다');
+        store.set('ai2.sumDraft', '');
         if (document.body.dataset.view === 'ai-summary') go('ai-summary', n.id);
       }
     };
   }
   // ───────── 4. 시험 불안 상담 ─────────
   const MK = 'ai2.mental';
+  let worry = ''; // 적다 만 걱정: 다른 탭에 다녀와도 남지만, 기기에는 저장하지 않아요
+  addEventListener('md-user', () => { worry = ''; }); // 로그아웃하거나 계정이 바뀌면 비워요
   const HELP = `<aside class="ai2-help" aria-label="도움 받을 곳"><b>혼자 견디기 힘들 때</b><p>자살예방상담전화 <a href="tel:109">109</a> · 청소년상담 <a href="tel:1388">1388</a>에 전화하면 상담 선생님과 바로 이야기할 수 있습니다. 위급하면 <a href="tel:112">112</a>·<a href="tel:119">119</a>에 연락하고, 곁에 있는 어른에게 꼭 알려 주세요.</p></aside>`;
   // 스스로를 해치는 생각이 보이는 글이면 AI 답을 기다리지 않고 상담 전화부터 보여 줘요. api/ai.js의 CRISIS_RE와 같아야 해요(test-crisis가 비교)
   const CRISIS = /자살|자해|죽고\s*싶|죽어\s*버리|죽을\s*래|죽을까|살기\s*싫|살고\s*싶지\s*않|사라지고\s*싶|없어지고\s*싶|목숨|극단적|손목|뛰어내리|유서|목을\s*매/;
@@ -148,7 +157,7 @@ export function register(api) {
       <section class="card"><div class="ch"><h3>지난 상담</h3>${hist.length ? '<button class="link danger" id="mclear">모두 지우기</button>' : ''}</div>
         ${hist.length ? `<ul class="ai2-list">${hist.map(h => `<li class="ai2-col"><details><summary><b>${when(h.at)}</b> <span>${esc(cut(h.text, 40))}</span></summary><p class="ai2-quote">${esc(h.text)}</p><div class="aiout">${rich(h.reply)}</div></details><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul>`
         : '<p class="ai2-empty">아직 상담 기록이 없습니다.</p>'}<p class="ai2-fine">기록은 이 기기에만 남습니다. 계정에 올리지 않으며 로그아웃하면 지워집니다.</p></section>`);
-    const ta = $('#mtext'); countBox(ta, $('#mlen'), 800);
+    const ta = $('#mtext'); ta.value = worry; countBox(ta, $('#mlen'), 800); ta.addEventListener('input', () => { worry = ta.value; });
     $('#msave').onchange = e => store.set('ai2.mentalSave', e.target.checked);
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
@@ -175,9 +184,11 @@ export function register(api) {
         const mo = $('#mout'), here = document.body.dataset.view === 'ai-mental' && mo;
         if (here) mo.innerHTML = `<section class="card ${j.crisis ? 'ai2-crisis' : ''}"><div class="ch"><h3>마킹쌤의 답</h3></div><div class="aiout">${rich(j.text)}</div></section>`;
         if (saveIt) keep(MK, [{ id: uid(), at: Date.now(), text, reply: String(j.text) }, ...mh()], 30);
-        if (!here) return;
-        ta.value = ''; ta.dispatchEvent(new Event('input'));
-        mo.scrollIntoView?.({ block: 'start' });
+        if (here) mo.scrollIntoView?.({ block: 'start' });
+        if (worry.trim() !== text) return toast(saveIt ? '답을 "지난 상담"에 저장했습니다. 새로 쓴 글은 그대로 두었습니다' : '새로 쓴 글은 그대로 두었습니다');
+        if (!here && !saveIt) return; // 답을 남기지 못했으면 적은 글은 지우지 않아요
+        worry = '';
+        const box = here && $('#mtext'); if (box) { box.value = ''; box.dispatchEvent(new Event('input')); }
       }
     };
   }

@@ -1,7 +1,7 @@
 /* 마킹데이 기능 모듈: exam (실전·성적) — 모든 선택자는 ex- 접두어 */
 .ex-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ex-sub{display:block;font-size:12px;font-weight:500;color:var(--ink3);margin-top:2px}
-.ex-cnt{font-size:12px;font-weight:700;opacity:.7;margin-left:2px}
+.ex-cnt{font-size:12px;font-weight:700;margin-left:2px}
 .ex-opt{font-size:11px;font-weight:600;color:var(--ink3)}
 .ex-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ex-note{font-size:14px;line-height:1.6;color:var(--ink2);margin:12px 0 0}

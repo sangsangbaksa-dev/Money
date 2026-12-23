@@ -42,6 +42,13 @@ export async function room() {
   draw();
 }
 
+// 순위 카드만 다시 그려요. 화면 전체를 그리면 방 만들기·들어가기 칸에 적던 글이 지워져요
+function redrawBoard(list = null) {
+  const r = rooms.find(x => x.id === cur), el = $('.sr-board');
+  if (!r || !el) return;
+  el.outerHTML = boardCard(r, list); bindBoard(r, list);
+}
+
 function draw(list = null) {
   const r = rooms.find(x => x.id === cur);
   app.innerHTML = head('스터디방', 'study', r ? '<button class="link" id="sr-ref">새로고침</button>' : '') +
@@ -60,7 +67,10 @@ function draw(list = null) {
         <button class="btn pri">들어가기</button></form>
     </section>
     <p class="muted sr-foot">순위는 각자의 타이머 기록으로 정해집니다. 앱을 열어 둔 동안 1분에 한 번 내 시간이 반영됩니다. 참가비와 상금은 없습니다.</p>`;
-  $$('[data-room]').forEach(b => b.onclick = () => { cur = b.dataset.room; store.set('roomCur', cur); draw(); });
+  $$('[data-room]').forEach(b => b.onclick = () => {
+    cur = b.dataset.room; store.set('roomCur', cur);
+    $$('[data-room]').forEach(x => x.classList.toggle('on', x === b)); redrawBoard();
+  });
   $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방이 만들어졌습니다. 코드를 친구에게 보내 주세요.'); };
   $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; if (R.cleanCode(f.code.value).length !== 8) return toast('코드 8자를 입력해 주세요'); act(() => R.joinRoom(f.code.value, f.nick.value), '방에 참여했습니다.'); };
   if (r) bindBoard(r, list);
@@ -90,8 +100,8 @@ function boardCard(r, list) {
 }
 
 async function bindBoard(r, list) {
-  $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(list); });
-  $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') draw(); };
+  $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; redrawBoard(list); });
+  $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') redrawBoard(); };
   $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드가 복사되었습니다.'); } catch { toast(`코드: ${r.code}`); } };
   $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꾸시겠습니까? 이전 코드로는 더 이상 참여할 수 없습니다. 이미 참여한 사람은 그대로 유지됩니다.', '바꾸기')) act(() => R.newCode(r.id), '코드가 변경되었습니다.'); });
   $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나가시겠습니까? 내 공부 기록은 그대로 남습니다.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔습니다.'); };
@@ -108,7 +118,7 @@ async function bindBoard(r, list) {
   if (list) return;
   if (pending === r.id) { again = true; return; }
   pending = r.id;
-  try { const l = await R.board(r.id, weekStart(), today()); if (document.body.dataset.view === 'room' && cur === r.id) draw(l); }
+  try { const l = await R.board(r.id, weekStart(), today()); if (document.body.dataset.view === 'room' && cur === r.id) redrawBoard(l); }
   catch (e) { const s = $('#sr-load'); if (s && cur === r.id) s.textContent = R.why(e); }
-  finally { if (pending === r.id) { pending = ''; if (again) { again = false; if (document.body.dataset.view === 'room' && cur === r.id) draw(); } } }
+  finally { if (pending === r.id) { pending = ''; if (again) { again = false; if (document.body.dataset.view === 'room' && cur === r.id) redrawBoard(); } } }
 }

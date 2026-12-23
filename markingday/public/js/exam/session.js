@@ -68,7 +68,7 @@ export function stripHTML(sess) {
   const short = sess.spec.short || [], s = sess.strip || {};
   return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시합니다 · 채점은 OMR에 옮겨 적은 답으로만 진행됩니다</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
     return `<div class="sr" data-r="${q}">${flagBtn(q, sess)}<span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
-      : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
+      : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${+s[q] === v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 export function bindStrip(el, sess) {
   const set = (q, v) => {
@@ -83,7 +83,7 @@ export function bindStrip(el, sess) {
     const f = e.target.closest('.fl'); if (f) return toggleFlag(sess, f.dataset.f);
     const b = e.target.closest('.sb'); if (!b) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
-    $$(`.sb[data-q="${q}"]`, el).forEach(x => x.classList.toggle('on', !on && x === b));
+    $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
   el.oninput = e => { const t = e.target; if (t.matches('.si')) set(t.dataset.q, t.value.trim()); };

@@ -18,6 +18,20 @@ test('parseOffered: 번호·학점·로마 숫자 표기 맞추기', () => {
 test('parseOffered: 엑셀·한글 표에서 복사한 탭 구분', () => {
   assert.deepEqual(C.parseOffered('미적분2\t4\n기하\t영어 II\t3학점', names), ['미적분Ⅱ', '기하', '영어Ⅱ']);
 });
+test('parseOffered: 과목 뒤에 붙은 학점은 떼고, 이름의 숫자는 남김', () => {
+  assert.deepEqual(C.parseOffered('대수(4), 미적분Ⅰ(4)\n화학[4]\n물리학 4\n영어 1, 미적분 2 4\n수학 1', names), ['대수', '미적분Ⅰ', '화학', '물리학', '영어Ⅰ', '미적분Ⅱ', '수학 1']);
+});
+test('makePlans: 2학년·의예과·학기당 5과목이면 학기마다 5과목', () => {
+  const offered = ['대수', '미적분Ⅰ', '확률과 통계', '미적분Ⅱ', '기하', '물리학', '화학', '생명과학', '역학과 에너지', '물질과 에너지', '화학 반응의 세계', '세포와 물질대사', '생물의 유전', '영어Ⅰ', '영어Ⅱ', '문학'];
+  for (const list of [offered, []]) {
+    const R = C.makePlans(D, { grade: 2, major: C.matchMajor('의예과', D.majors), offered: list, records: [], per: 5 });
+    for (const p of R.plans) {
+      assert.deepEqual(p.sems.map(s => s.subjects.length), [5, 5], p.title);
+      const at = {}; p.sems.forEach((s, i) => s.subjects.forEach(n => { at[n] = i; }));
+      for (const [n, pre] of Object.entries(C.PREREQ)) if (at[n] != null && at[pre] != null) assert.ok(at[pre] <= at[n], `${pre} → ${n}`);
+    }
+  }
+});
 test('matchMajor: 화학공학은 화학이 아니라 화학공학 묶음', () => {
   assert.equal(C.matchMajor('화학공학과', D.majors).id, 'chemeng');
   assert.equal(C.matchMajor('응용화학과', D.majors).id, 'chem');

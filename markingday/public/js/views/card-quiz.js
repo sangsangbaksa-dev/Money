@@ -6,7 +6,9 @@ import { addRound, makeQuiz, QUIZ_GOAL, QUIZ_N, QUIZ_SEC, quizCard, quizLog, qui
 
 // ───────── 암기 카드: 빠른 퀴즈 (cards.js의 탭 하나) ─────────
 // box = { cards: 고른 덱, all: 전체 카드, load, save, redraw, add }. 카드 읽기·저장은 cards.js가 넘겨줘요
-let z = null, box = null, clock = 0, hop = 0;
+let z = null, box = null, clock = 0, hop = 0, drawn = -Infinity;
+// 화면이 바뀐 직후의 누름은 두 번 누른 것으로 보고 넘겨요. 키보드(detail 0)는 그대로 받아요
+const tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
 const MIN = 4, log = () => quizLog(store.get('cardQuiz', null));
 const stop = () => { clearInterval(clock); clearTimeout(hop); clock = hop = 0; };
 export const endQuiz = () => { stop(); z = null; };
@@ -52,7 +54,7 @@ export function quizTab(b) { box = b; return `<div id="fq">${html()}</div>`; }
 
 function paint(focus) {
   const el = $('#fq'); if (!el) return stop();
-  el.innerHTML = html(); bindQuiz();
+  el.innerHTML = html(); bindQuiz(); drawn = performance.now();
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
 function begin() {
@@ -84,7 +86,7 @@ function pick(i) {
 function next() {
   if (!z || z.pick == null) return;
   stop();
-  if (z.i + 1 >= z.list.length) { z.end = true; return box.redraw(); }
+  if (z.i + 1 >= z.list.length) { z.end = true; drawn = performance.now(); return box.redraw(); }
   z.i++; z.pick = null; paint(); run();
 }
 export function bindQuiz() {
@@ -93,8 +95,8 @@ export function bindQuiz() {
     const k = b.dataset.fq, v = b.dataset.v;
     store.set('cardQuiz', { ...log(), [k]: k === 'sec' ? +v : v }); paint(`[data-fq="${k}"][data-v="${v}"]`);
   });
-  $$('[data-pick]').forEach(b => b.onclick = () => pick(+b.dataset.pick));
-  on('#fqgo', begin); on('#fqnext', next); on('#fqadd', () => box.add());
+  $$('[data-pick]').forEach(b => b.onclick = tap(() => pick(+b.dataset.pick)));
+  on('#fqgo', tap(begin)); on('#fqnext', tap(next)); on('#fqadd', () => box.add());
   on('#fqset', () => { endQuiz(); paint(); });
   on('#fqstop', () => { const n = z.log.length; endQuiz(); box.redraw(); if (n) toast(`푼 ${n}문제까지 복습 날짜에 반영했습니다.`); });
 }

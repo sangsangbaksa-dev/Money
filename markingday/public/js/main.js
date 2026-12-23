@@ -44,7 +44,7 @@ import { print } from './views/print.js';
 import { records } from './views/records.js';
 import { report } from './views/report.js';
 import { study } from './views/study.js';
-import { challenge } from './views/challenge.js';
+import { challenge, checkChallenge } from './views/challenge.js';
 import { pushMine, room } from './views/room.js';
 import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
@@ -74,7 +74,7 @@ const fixIds = list => {
 };
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
-  recs, revive, wrongItems, studyLog, dayTotals, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  recs, revive, wrongItems, studyLog, dayTotals, otherTimer, checkChallenge, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
@@ -103,7 +103,8 @@ const view = () => document.body.dataset.view;
 let lastUid = '';
 acct.onAuth(u => {
   const fresh = !!u && u.id !== lastUid; // 방금 로그인했는지
-  if (!u || fresh) resetAcademy(); lastUid = u?.id || '';
+  if (!u || fresh) { resetAcademy(); dispatchEvent(new Event('md-user')); } // 앞사람이 적던 글이 화면 쪽에 남지 않게 알려요
+  lastUid = u?.id || '';
   if (S.run && (!ownRun() || (acct.required && S.run.owner !== u?.id))) {
     S.run = null; readDraft();
     if (view() === 'exam' || view() === 'score') return go(u ? homeOf() : 'account');
@@ -114,7 +115,9 @@ acct.onAuth(u => {
   else if (!['exam', 'score'].includes(view())) render(u || !acct.required ? view() : 'account');
 });
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !document.activeElement?.matches?.('input, textarea, [contenteditable]')) render(v); });
+// 커서가 밖에 있어도 적다 만 칸이 있으면 그대로 둬요
+const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => el.value !== el.defaultValue);
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
 setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);

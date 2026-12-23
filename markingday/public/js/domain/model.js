@@ -102,7 +102,8 @@ export const photoNotes = () => cleanPhotoNotes(store.get('photoNotes', []), tod
 export function addPhotoNote(n) {
   const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const list = [...photoNotes(), { ...n, id, date: today(), due: addDays(today(), 1), status: 'open', tries: 0 }];
-  while (list.length > PHOTO_MAX) list.shift();
+  // 가득 차면 해결한 것부터 오래된 순으로 빼요. 모두 아직 못 푼 문제면 지우지 않고 저장하지 않아요('')
+  while (list.length > PHOTO_MAX) { const i = list.findIndex(x => x.status === 'done'); if (i < 0) return ''; list.splice(i, 1); }
   store.set('photoNotes', list); return id;
 }
 export function setPhotoNote(id, patch) { store.set('photoNotes', photoNotes().map(x => (x.id === id ? { ...x, ...patch } : x))); }

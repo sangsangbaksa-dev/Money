@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 /* display를 따로 준 칸도 hidden이면 꼭 숨김 */
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);letter-spacing:-.01em;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:disabled{opacity:.5;cursor:default}
@@ -22,7 +22,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--acctx);box-shadow:0 0
 input[type=range]:focus{box-shadow:none}
 textarea{resize:vertical;min-height:72px}
 :focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
-:focus:not(:focus-visible),h1[tabindex="-1"]:focus{outline:none} /* 제목은 화면을 읽어 주려고 코드로 옮긴 초점이라 테두리를 그리지 않아요 */
+:focus:not(:focus-visible),h1[tabindex="-1"]:focus,.et-sub b[tabindex="-1"]:focus{outline:none!important} /* 제목은 화면을 읽어 주려고 코드로 옮긴 초점이라 테두리를 그리지 않아요 */
 .examtop :focus-visible,.dday :focus-visible,.hero:focus-visible,.toast :focus-visible{outline-color:#fff}
 h1,h2,h3,h4{margin:0;letter-spacing:-.02em}
 h3{font-size:16px;font-weight:700}
@@ -156,7 +156,7 @@ button.tile:active,.qa:active{transform:scale(.98)}
 .banner{background:var(--accbtn);color:#fff;text-align:center;font-weight:700;padding:13px;border-radius:14px;margin-bottom:10px;font-size:17px;animation:pop .25s}
 @keyframes pop{from{transform:scale(.96);opacity:0}}
 p.note{font-size:13px;color:var(--ink2);margin:0 0 8px}
-body.locked .omr{opacity:.6}
+/* 본령 전에도 수험번호를 적으니 답안지를 흐리게 하지 않아요 */
 .lockmsg{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff4dc;color:#5c4000;border:1px solid #f1d496;border-radius:var(--r2);padding:10px 12px;margin-bottom:10px;font-size:14px}
 .lockmsg[hidden]{display:none}
 .lockmsg .btn{flex:none;min-height:38px;background:#fff;color:#5c4000}
@@ -211,6 +211,7 @@ body.locked .omr{opacity:.6}
 .b.d::after{inset:-2px -4px}
 .b.s{width:30px;height:30px;border-radius:50%;font-size:13px}
 .b.s.on{color:#fff;background:var(--navy);border-color:var(--navy)}
+@media (prefers-color-scheme:dark){.b.s.on{background:var(--accbtn);border-color:#fff}}
 .sh{font-size:13px;margin:14px 0 8px;color:var(--omr)}
 .shorts{display:flex;flex-wrap:wrap;gap:8px}
 .sq{border:1px solid var(--omr);background:#fff;display:grid;justify-items:center;padding:4px}

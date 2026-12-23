@@ -41,7 +41,7 @@ const logEnd = (c, ok, reached) => store.set('st.chalLog', [...list('st.chalLog'
 export function checkChallenge() {
   const s = status(); if (!s) return '';
   if (s.done) {
-    store.set('st.badges', [...badges(), { id: s.c.id, title: s.c.title, days: s.c.days, min: s.c.min, start: s.c.start, end: today(), at: Date.now() }].slice(-200));
+    store.set('st.badges', [...badges(), { id: s.c.id, title: s.c.title, days: s.c.days, min: s.c.min, start: s.c.start, end: addDays(s.c.start, s.c.days - 1), at: Date.now() }].slice(-200));
     logEnd(s.c, true, s.ok); store.set('st.chal', null);
     return `${s.c.title} 완주! 배지를 받았습니다`;
   }

@@ -35,7 +35,7 @@ export function askCardHTML() {
   return `<section class="card askcard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">마킹쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="마킹쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
-    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
+    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
@@ -124,9 +124,10 @@ export function study() {
   bindAsk();
   $('#add').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<form class="dlgbox form" novalidate><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="1440" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
+    d.innerHTML = `<form class="dlgbox form" role="dialog" aria-modal="true" aria-labelledby="addh" novalidate><h3 id="addh">순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="1440" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
     document.body.append(d);
-    $('[data-x]', d).onclick = () => d.remove();
+    $('select', d).focus(); d.cancel = () => $('#add')?.focus();
+    $('[data-x]', d).onclick = () => { d.remove(); d.cancel(); };
     $('form', d).onsubmit = e => {
       e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
       if (min < 1) return toast('1분 이상 입력해 주세요');

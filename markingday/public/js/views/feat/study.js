@@ -115,7 +115,7 @@ export function register(api) {
     if (sec < 60) return false;
     const end = Math.min(Date.now(), num(at) || Date.now());
     const l = arr('st.pomo'); l.push({ id: newId(), date: api.ymd(new Date(end)), subject, sec: Math.round(sec), full: !!full, at: end });
-    store.set('st.pomo', l.slice(-1500)); return true;
+    store.set('st.pomo', l.slice(-1500)); const m = api.checkChallenge(); if (m) setTimeout(() => toast(m), 1600); return true;
   }
   const studying = () => { const m = api.otherTimer('pomo'); if (m) toast(m); return !!m; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
   function pomoStart(phase, cycle) {

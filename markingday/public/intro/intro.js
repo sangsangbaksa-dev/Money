@@ -1,4 +1,4 @@
-import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
+import { NOISE_PRESETS, stepRate, SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
 // 마킹데이 소개 페이지: 미니 마킹 연습, 과목별 시간표, 옮겨 적기 점검, 시험장 소리
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -74,8 +74,8 @@ import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
   const floor = $('#floor'), N = 64, ROWS = [[8, 0.35, 900], [36, 0.6, 450], [64, 1, 0]];
   floor.innerHTML = ROWS.map(([top, op]) => `<div class="frow" style="top:${top}%;opacity:${op}">${'<i></i>'.repeat(N)}</div>`).join('');
   const rowsEl = [...floor.children].map(r => [...r.children]);
-  let level = 1, roomOn = false, spike = 0, spikeAt = 60;
-  const AMP = [0.14, 0.42, 0.82];
+  // 앱처럼 소리 크기는 그대로이고 나오는 빈도만 골라요. rate는 소리 사이 간격 배수예요
+  let rate = stepRate(NOISE_PRESETS.normal.step), roomOn = false, spike = 0, spikeAt = 60;
   function wave(t) {
     if (roomOn) {
       spike *= 0.93;
@@ -84,7 +84,7 @@ import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
         for (let i = 0; i < N; i++) {
           const base = Math.abs(Math.sin(i * 0.31 + tt * 0.0016) * Math.cos(i * 0.09 - tt * 0.0009));
           const bump = spike * Math.exp(-((i - spikeAt) ** 2) / 18) * (r === 2 ? 1 : 0.6);
-          const v = clamp(0.05 + base * AMP[level] + bump + Math.random() * 0.04 * (level + 1), 0.04, 1);
+          const v = clamp(0.05 + base * 0.42 + bump + Math.random() * 0.08, 0.04, 1);
           bars[i].style.transform = `rotateX(-90deg) scaleY(${v.toFixed(3)})`;
           bars[i].classList.toggle('hot', bump > 0.25);
         }
@@ -99,9 +99,9 @@ import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
   const seg = $('#seg');
   seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    level = +b.dataset.lv;
+    rate = stepRate(NOISE_PRESETS[b.dataset.noise].step);
     $$('button', seg).forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    if (bed) bed.volume = [0.18, 0.4, 0.7][level];
+    if (bed) { clearTimeout(fxTimer); nextFx(); }
   });
   // 진짜 녹음 소리 (CC0). 누를 때만 나와요.
   const FX = ['cough1', 'cough2', 'cough3', 'chair1', 'page1', 'page2', 'page3', 'pencil1', 'pencil2', 'pencil3', 'sniff1', 'knock1', 'step5', 'step6', 'click1'];
@@ -109,10 +109,11 @@ import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
   const listen = $('#listen');
   function playFx() {
     const a = new Audio(`sounds/${FX[Math.floor(Math.random() * FX.length)]}.mp3`);
-    a.volume = [0.25, 0.5, 0.85][level]; a.play().catch(() => {});
-    spike = 0.6 + level * 0.2; spikeAt = 8 + Math.random() * 48;
-    fxTimer = setTimeout(playFx, [6000, 2600, 1100][level] * (0.6 + Math.random() * 0.8));
+    a.volume = 0.5; a.play().catch(() => {});
+    spike = 0.8; spikeAt = 8 + Math.random() * 48;
+    nextFx();
   }
+  function nextFx() { fxTimer = setTimeout(playFx, 2600 * rate * (0.6 + Math.random() * 0.8)); }
   function stopSound() {
     if (!bed) return;
     bed.pause(); bed = null; clearTimeout(fxTimer);
@@ -120,7 +121,7 @@ import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
   }
   listen.addEventListener('click', () => {
     if (bed) return stopSound();
-    bed = new Audio('sounds/room1.mp3'); bed.loop = true; bed.volume = [0.18, 0.4, 0.7][level];
+    bed = new Audio('sounds/room1.mp3'); bed.loop = true; bed.volume = 0.4;
     bed.play().catch(() => {});
     listen.setAttribute('aria-pressed', 'true'); $('span', listen).textContent = '소리 끄기';
     playFx();

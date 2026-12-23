@@ -32,6 +32,16 @@ async function flow(name, grading) {
   await p.click('#f button[type=submit]'); await p.waitForSelector('.dlg'); ok(`${name}: 새 시험을 시작하기 전에 물어봄`, /채점하지 않은 답안이 사라집니다/.test(await p.textContent('.dlg')));
   await p.click('.dlg [data-a="0"]'); const r = await run(); ok(`${name}: 마킹한 답이 그대로`, (r.done[0] || r.queue[0]).marks[1] == 3, JSON.stringify(r.queue[0].marks));
   await p.click('#resume'); await view(grading ? 'score' : 'exam'); ok(`${name}: 카드로 돌아가짐`, true);
+  if (!grading) {
+    await go('ai-mental'); await p.fill('#mtext', '앞사람 걱정'); await go('goals'); await go('ai-mental'); ok('적던 상담 글은 다른 화면에 다녀와도 남음', await p.inputValue('#mtext') === '앞사람 걱정');
+    await p.evaluate(() => dispatchEvent(new Event('md-user'))); await go('goals'); await go('ai-mental'); ok('계정이 바뀌면 적던 상담 글을 비움', await p.inputValue('#mtext') === '');
+    // 다른 기기에서 바뀐 것을 받아도 적다 만 칸이 있으면 화면을 다시 그리지 않아요
+    const pull = t => p.evaluate(async t => { const k = 'fake.t.user_data', l = JSON.parse(localStorage.getItem(k) || '[]').filter(x => x.key !== 'todos'); l.push({ key: 'todos', value: { '2026-01-01': [{ t, done: false }] }, updated_at: new Date(Date.now() + 5000).toISOString(), deleted: false }); localStorage.setItem(k, JSON.stringify(l)); await (await import('/js/core/store.js')).runSync(); return localStorage.getItem('md.todos') || ''; }, t);
+    await go('goals'); await p.evaluate(() => { const el = document.querySelector('[name=label]'); el.value = '6월 모의평가'; el.blur(); document.querySelector('#app').dataset.mark = '1'; document.querySelector('#app form').dataset.old = '1'; });
+    const got = await pull('다른 기기 할 일'); ok('다른 기기에서 온 값은 저장됨', got.includes('다른 기기 할 일'), got);
+    ok('적다 만 글은 그대로', await p.inputValue('[name=label]') === '6월 모의평가' && await p.locator('form[data-old]').count() === 1);
+    await p.evaluate(() => { const el = document.querySelector('[name=label]'); el.value = el.defaultValue; }); await pull('또 다른 할 일'); ok('적던 것이 없으면 새로 그림', await p.locator('form[data-old]').count() === 0);
+  }
   await ctx.close();
 }
 try {
