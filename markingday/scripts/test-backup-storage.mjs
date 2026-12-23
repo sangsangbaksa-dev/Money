@@ -27,6 +27,7 @@ try {
     const { store } = await import('./core/store.js');
     const { render } = await import('./core/router.js');
     localStorage.setItem('md.owner', '"private-id"');
+    localStorage.setItem('md.name',JSON.stringify('가상 이전 성명'));
     store.set('cards', [{ id: 'old', front: '이전' }]);
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
@@ -49,7 +50,8 @@ try {
   const file = JSON.parse((await buffer(await out.createReadStream())).toString());
   assert.deepEqual(JSON.parse(file.data['md.cards']).map(x => x.id), ['old', 'new']);
   assert.equal(file.count, Object.keys(file.data).length);
-  assert.ok(['md.owner','md.examRun','md.focus','md.ai2.mental','md.aiCache','md.plusTrial'].every(k => !Object.hasOwn(file.data,k)));
+  assert.ok(['md.owner','md.examRun','md.focus','md.ai2.mental','md.aiCache','md.plusTrial','md.name'].every(k => !Object.hasOwn(file.data,k)));
+  assert.equal(await page.evaluate(async()=>(await import('/lib/account.js')).isSyncKey('name')),false);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('md.cards')).map(x => x.id)), ['old']);
 
   const upload = async data => {
@@ -93,13 +95,14 @@ try {
   await page.locator('#lfbExport').waitFor(); await page.uncheck('#lfbSafe');
   // 저장 공간을 확보한 뒤 같은 복원을 성공시키면 메모리 값도 새 값으로 바뀝니다.
   await page.evaluate(() => { window.failRestore = false; });
-  await upload({ 'md.cards': '[{"id":"replacement"}]', 'md.todos': '{"new":[]}', 'md.owner': '"different-user"', 'md.examRun': '"other-run"', 'md.focus': '{"start":9}', 'md.ai2.mental': '{"memo":"other"}' });
+  await upload({ 'md.cards': '[{"id":"replacement"}]', 'md.todos': '{"new":[]}', 'md.owner': '"different-user"', 'md.examRun': '"other-run"', 'md.focus': '{"start":9}', 'md.ai2.mental': '{"memo":"other"}', 'md.name': JSON.stringify('다른 이름') });
   await page.click('.dlg [data-a="1"]');
   const result = await page.evaluate(async () => {
     const { store } = await import('./core/store.js');
     return { visible: store.get('cards', []).map(x => x.id), saved: JSON.parse(localStorage.getItem('md.cards')).map(x => x.id), owner: localStorage.getItem('md.owner'), run: localStorage.getItem('md.examRun') };
   });
   assert.deepEqual(result, { visible: ['replacement'], saved: ['replacement'], owner: '"private-id"', run: '"unfinished"' });
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('md.name'))),'가상 이전 성명');
   assert.deepEqual(await page.evaluate(() => [localStorage.getItem('md.focus'), localStorage.getItem('md.ai2.mental')]), ['{"start":1,"end":4102444800000}', '{"memo":"private"}']);
   const kept = await page.evaluate(async () => {
     const { store, runSync } = await import('./core/store.js');
@@ -120,9 +123,9 @@ try {
     store.set('cards', [{ id: 'private-card' }]);
     store.set('theme', 'dark');
     wipeLocal();
-    return { cards: store.get('cards', []), theme: store.get('theme', '') };
+    return { cards: store.get('cards', []), theme: store.get('theme', ''), name: localStorage.getItem('md.name') };
   });
-  assert.deepEqual(wiped, { cards: [], theme: 'dark' }, '계정이 바뀌면 메모리 카드도 제거합니다.');
+  assert.deepEqual(wiped, { cards: [], theme: 'dark', name: null }, '계정이 바뀌면 메모리 카드도 제거합니다.');
   assert.deepEqual(errors, []);
   console.log('BACKUP STORAGE OK · 메모리 백업, 계정·임시 시험 제외, 실패 시 원상 복구, 성공 시 최신 값');
 } finally { await browser.close(); }

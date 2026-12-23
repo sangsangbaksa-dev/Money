@@ -1,4 +1,5 @@
 import { validBackupEntry } from '../../lib/backup-data.js';
+import { accountGuard } from '../../lib/account-task.js';
 import { csvText } from '../../core/csv.js';
 // 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
@@ -198,7 +199,7 @@ export function register(api) {
   }
 
   // ───────── 6. 데이터 관리 ─────────
-  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.uid', 'md.deleted', 'md.reloadAt', 'md.updated', 'md.kvBase', 'md.revived', 'md.st.pomoNext', 'md.focus', 'md.aiCache', 'md.aiUse', 'md.aiCapHits', 'md.plusTrial', 'md.plusTrialUsed', 'md.ai2.mental']);
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.uid', 'md.deleted', 'md.reloadAt', 'md.updated', 'md.kvBase', 'md.revived', 'md.st.pomoNext', 'md.focus', 'md.aiCache', 'md.aiUse', 'md.aiCapHits', 'md.plusTrial', 'md.plusTrialUsed', 'md.ai2.mental', 'md.name']);
   // 진행 중인 시험·타이머와 계정 식별자는 다른 기기에 복원하지 않습니다.
   const backupKey = k => /^md\.[A-Za-z0-9_.-]{1,190}$/.test(k) && !SKIP.has(k) && !/Run$|Draft$/.test(k);
   const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
@@ -263,14 +264,14 @@ export function register(api) {
     $('#lfbExport').onclick = () => exportAll(false);
     $('#lfbPick').onclick = () => $('#lfbFile').click();
     $('#lfbFile').onchange = async e => {
-      const input = e.target, f = input.files?.[0], owner = localStorage.getItem('md.owner'); input.value = '';
-      const currentContext = () => input.isConnected && localStorage.getItem('md.owner') === owner;
+      const input = e.target, f = input.files?.[0], accountCurrent = accountGuard(); input.value = '';
+      const currentContext = () => input.isConnected && accountCurrent();
       const msg = $('#lfbMsg'); msg.innerHTML = '';
       const bad = t => { msg.innerHTML = `<p class="lf-err">${esc(t)}</p>`; };
       if (!f) return;
       if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 수능실전 백업 파일이 맞는지 확인해 주세요.');
       let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌습니다.'); }
-      if (!currentContext()) return;
+      if (!currentContext()) return toast('계정 또는 화면이 바뀌어 복원을 중단했습니다.');
       const src = isObj(j) && (j.app === 'markingday' || j.app === 'suneungsiljeon') && isObj(j.data) ? j.data
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
       if (!src) return bad('수능실전 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
@@ -286,6 +287,11 @@ export function register(api) {
       const overlap = entries.filter(([k]) => Object.hasOwn(current, k)).length;
       if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
       if (!currentContext()) return toast('계정 또는 화면이 바뀌어 복원을 중단했습니다.');
+      // 확인창을 열어 둔 동안 다른 기기의 새 기록이 들어올 수 있어요.
+      // 이미 확인한 값과 복원할 항목이 달라졌다면 새 값에 대해 다시 확인합니다.
+      let latest;
+      try { latest = store.snapshot(backupKey); } catch { return bad('현재 데이터를 다시 읽지 못해 복원을 중단했습니다.'); }
+      if (entries.some(([k]) => current[k] !== latest[k])) return bad('확인하는 동안 복원할 데이터가 바뀌었습니다. 파일을 다시 선택해 주세요.');
       if ($('#lfbSafe').checked && !exportAll(true)) return bad('복원 전 백업을 만들지 못해 중단했습니다.');
       const staged = [...entries];
       try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => typeof id === 'string' || Number.isSafeInteger(id)), (k, v) => staged.push(['md.' + k, JSON.stringify(v)])); } catch {}

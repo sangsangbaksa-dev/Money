@@ -44,8 +44,27 @@ try {
   await p.click('.dlg [data-a="0"]'); ok('취소하면 입력한 답이 그대로', (await ins.nth(1).inputValue()) === '1352421355');
   await down(false); await p.click('#acsaveall'); await has('응시 3명'); assert.deepEqual((await saved()).sort((a, b) => a - b), [50, 90, 100]); ok('다시 저장하면 점수가 맞음', true);
   await p.click('#acback'); await p.click('[data-tab=book]'); await has('누적 성적표 시험 1개'); ok('저장한 뒤에는 묻지 않고 나가고, 누적 성적표에 반영', /반 평균 80/.test(await text()), await text());
+  // 인쇄가 막힌 브라우저와 비동기 인쇄에서 일반 화면 복구 및 한 번씩 인쇄되는지 검증합니다.
+  const checkPrint = async (sel, label) => {
+    await p.evaluate(() => { window.__printOriginal = window.print; window.print = () => { throw Error('fixture print blocked'); }; });
+    await p.click(sel); await p.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /인쇄가 막혀/.test(t.textContent)) && !document.body.classList.contains('acprinting'));
+    assert.equal(await p.locator('.acpr').count(), 0);
+    await p.evaluate(() => { window.__prints = 0; window.print = () => window.__prints++; });
+    await p.click(sel); await p.waitForFunction(() => window.__prints === 1);
+    await p.click(sel); await p.waitForTimeout(120);
+    assert.deepEqual(await p.evaluate(() => [window.__prints, document.body.classList.contains('acprinting'), document.querySelectorAll('.acpr').length]), [1,true,1]);
+    await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await p.locator('.acpr').count(),0);
+    await p.click(sel); await p.waitForFunction(() => window.__prints === 2);
+    await p.evaluate(() => { window.dispatchEvent(new Event('afterprint')); window.print=window.__printOriginal; });
+    ok(label+' 인쇄 오류 복구 및 미리보기 중복 방지',true);
+  };
+  await checkPrint('#acbkpr','누적 성적표');
+  await p.click('[data-tab=parent]');await p.waitForSelector('[data-pr]');await p.locator('[data-pr]').first().click();
+  await checkPrint('#acprp','학부모 리포트');
+  await p.click('#acback');await p.waitForSelector('[data-tab=exams]');
   // 사진 채점: 읽은 답안지 줄이 화면에 있는 상태만 흉내 내요(사진 인식은 test-academy가 봐요)
-  await p.click('[data-tab=exams]'); await p.locator('.acrow, [data-x]').first().click(); await p.click('[data-xt=scan]'); await p.waitForSelector('#acscanf', { state: 'attached' });
+  await p.click('[data-tab=exams]'); await p.locator('.acrow, [data-x]').first().click(); await p.click('[data-xt=print]');await p.waitForSelector('#acdoprint');await checkPrint('#acdoprint','학생별 OMR');await p.click('[data-xt=scan]'); await p.waitForSelector('#acscanf', { state: 'attached' });
   await p.evaluate(() => { document.querySelector('#acscanl').innerHTML = '<div class="acscan" data-k="0"></div>'; }); await p.click('#acback'); await p.waitForSelector('.dlg [data-a="1"]'); ok('사진으로 읽은 답안지를 저장하지 않고 나가도 물어봄', /답안 1개를/.test(await p.textContent('.dlg'))); await p.click('.dlg [data-a="1"]'); await has('학생 명단');
   const row = await p.evaluate(() => [document.querySelector('.acrow b').getBoundingClientRect().height, document.querySelector('.acrow span').textContent]); ok('폰에서 시험 이름이 세로로 쪼개지지 않고 설명이 점으로 시작하지 않음', row[0] < 40 && !/^\s*·/.test(row[1]), row.join());
   await down(true); await p.click('[data-tab=exams]'); await p.click('[data-tab=book]'); await has('불러오지 못했습니다'); ok('불러오기 실패에 영어 오류가 섞이지 않음', !/fetch/i.test(await text()), await text());

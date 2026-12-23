@@ -1,3 +1,4 @@
+import { validDay } from './calendar-day.js';
 // 뽀모도로 집중 시간을 실제 공부한 날짜에 기록합니다. 멈춘 시간은 포함하지 않아요.
 const num = v => ['number','string'].includes(typeof v) && Number.isFinite(+v) ? +v : 0;
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -11,7 +12,7 @@ export function pomoLeft(r, now=Date.now()) {
 }
 export function pomoDays(r, now=Date.now()) {
   const out = {}, add = (d, s) => { if (s>0) out[d]=(out[d]||0)+s; };
-  if (object(r.days)) for(const [d,s] of Object.entries(r.days)) if(/^\d{4}-\d\d-\d\d$/.test(d)) add(d,num(s));
+  if (object(r.days)) for(const [d,s] of Object.entries(r.days)) if(validDay(d)) add(d,num(s));
   const start=num(r.start);
   if(start>0 && (!r.paused || !object(r.days))){
     const secs = r.paused ? Math.max(0,num(r.dur)-pomoLeft(r,now)) : Math.max(0,budget(r)-pomoLeft(r,now));

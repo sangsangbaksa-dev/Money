@@ -1,5 +1,3 @@
-import { store } from '../core/store.js';
-
 // 성명 칸: 글자마다 초성·중성·종성 동그라미를 칠하면 이름이 채워지고, 이름을 적으면 동그라미가 칠해져요
 // (채점과는 상관없어요. 답 기록에 섞지 않아요)
 export const JAMO = ['ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', 'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
@@ -21,7 +19,7 @@ const fromChar = ch => {
   return [c, v, -1];
 };
 
-export function initName(el, onName = v => store.set('name', v)) {
+export function initName(el, onName = () => {}) {
   const nm = el.querySelector('#nm'), grid = el.querySelector('.ngrid');
   if (!nm) return;
   const save = () => onName(nm.value);

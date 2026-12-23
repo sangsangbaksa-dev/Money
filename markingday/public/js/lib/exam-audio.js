@@ -94,9 +94,12 @@ function emit(job, buffer, { offset = 0, until, at = 0, original = false } = {})
   job.started ??= ctx.currentTime;
   job.until = Math.max(job.until || 0, t + dur);
   src.buffer = buffer;
+  // 원본만 들을 때는 파형·음량을 그대로 유지하고, 첫 장 넘김이 동시에 들릴 때만
+  // 일정한 음량 여유를 두어 두 소리가 합쳐져 찌그러지지 않게 합니다.
+  const scale = original ? (job.originalScale ?? 1) : 1;
   env.gain.setValueAtTime(0, t);
-  env.gain.linearRampToValueAtTime(1, t + .015);
-  env.gain.setValueAtTime(1, t + dur - .04);
+  env.gain.linearRampToValueAtTime(scale, t + .015);
+  env.gain.setValueAtTime(scale, t + dur - .04);
   env.gain.linearRampToValueAtTime(0, t + dur);
   src.connect(env); env.connect(original ? originalBus(ctx) : loudspeaker(ctx));
   sources.add(src);
@@ -126,7 +129,7 @@ export function dropAudioCache() {
   for (const item of prepared.values()) item.abort.abort();
   prepared.clear();
 }
-onRecordingsChange(kind => { if (kind !== 'volume') dropAudioCache(); applyLevel(); });
+onRecordingsChange(kind => { if (kind === 'status') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
 
 // 저장소가 열리지 않거나 디코딩이 지연돼도 타종과 첫 장 넘김을 계속 기다리지 않습니다.
 async function within(promise, ms) {
@@ -232,8 +235,14 @@ async function run(job, key, entry, voice, paper) {
     // 원본만 선택한 경우, 앞 교시와 달리 다음 교시의 파일이 없을 수도 있습니다.
     // 원래 존재하지 않는 개별 안내는 정상적인 화면 안내이므로 불필요한 경고를 하지 않아요.
     const reason = originalAvailability(key, entry);
+    if (reason === 'checking') job.onFallback?.('원본 녹음 확인이 지연되어 이번 안내는 화면으로 제공합니다.', 'original-checking');
+    if (reason === 'storage') job.onFallback?.('기기 녹음 저장소를 읽지 못해 이번 안내는 화면으로 제공합니다.', 'original-storage');
+    if (reason === 'incomplete') job.onFallback?.('이 교시의 원본 녹음 일부가 없어 이번 안내는 화면으로 제공합니다.', 'original-incomplete');
     if (reason === 'archive') job.onFallback?.('이 교시 원본 녹음을 찾지 못해 안내방송은 화면으로 제공합니다.', 'original-archive');
     if (reason === 'disabled') job.onFallback?.('교육청 녹음 사용이 꺼져 있어 안내방송은 화면으로 제공합니다.', 'original-disabled');
+  }
+  if (broadcastLevel() && (voice === 'on' || voice === 'bell' && entry.bell) && originalAvailability(key, entry) === 'incomplete') {
+    job.onFallback?.(source === 'bell' ? '원본 녹음 일부를 찾지 못해 연습 타종으로 안내합니다.' : '원본 녹음 일부가 없어 이번 안내는 화면으로 제공합니다.', 'original-incomplete');
   }
   const track = recordingFor(key, entry.id);
   if (!ctx) {
@@ -243,21 +252,27 @@ async function run(job, key, entry, voice, paper) {
     return;
   }
   let buffer;
+  const originalOffset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
   if (source === 'recording') {
     buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
     if (current !== job) return;
+    // 디코딩이 성공했어도 잘린 파일이 재생 시작점보다 짧으면 실제로 아무 소리도 나지 않습니다.
+    const until = voice === 'bell' ? track?.bellEnd : track?.until;
+    if (buffer && Math.min(until || buffer.duration, buffer.duration) - originalOffset <= .06) buffer = null;
+    if (buffer && voice !== 'bell' && track?.next && buffer.duration < track.next[1]) buffer = null;
     if (!buffer) {
-      if (voice === 'original') { job.onFallback?.('원본 녹음을 재생하지 못했습니다. 화면 안내만 제공합니다.'); source = 'none'; }
+      if (voice === 'original' || !entry.bell) { job.onFallback?.('원본 녹음을 재생하지 못했습니다. 화면 안내만 제공합니다.'); source = 'none'; }
       else { job.onFallback?.('녹음을 재생하지 못했습니다. 연습 타종으로 안내합니다.'); source = 'bell'; }
     }
   }
   if (!broadcastLevel()) source = 'none';
   if (first || source !== 'none') duckNoise(true);
+  job.originalScale = first && source === 'recording' ? 1 - .22 * Math.max(0, Math.min(1, paper)) : 1;
   const pages = first && openingPages(paper);
   let announcement;
   if (source === 'recording') {
     // 타종과 음성은 같은 파일에 있습니다. 음높이와 재생 속도를 그대로 유지합니다.
-    const offset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
+    const offset = originalOffset;
     const until = voice === 'bell' ? track.bellEnd : track.until;
     announcement = emit(job, buffer, { offset, until, original: true });
     if (voice !== 'bell' && track.next && buffer.duration >= track.next[1]) {

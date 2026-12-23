@@ -2,7 +2,7 @@ import { store } from '../core/store.js';
 import { ask, head, icon, toast } from '../core/ui.js';
 import { $, app, esc } from '../core/util.js';
 import { isObj } from '../domain/model.js';
-import { delPaper, prunePapers } from '../lib/paper.js';
+import { delPaper, prunePapers, temporaryPaperInfo } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
 import { attachPaper, printSheets } from './paperfiles.js';
 import { normAns } from './score.js';
@@ -15,7 +15,8 @@ export { customSpec } from '../lib/custom-exam.js';
 
 // ───────── 시험지로 OMR 만들기 (AI) ─────────
 // 저장 형식 store 'customExams' = [{ id, name, min, q, short:[번호], nch:{번호:4}, pts:{번호:점}, key:{번호:'답'}, at }]
-export const customExams = () => { const l = store.get('customExams', []); return Array.isArray(l) ? l.filter(x => isObj(x) && ['string','number'].includes(typeof x.id) && String(x.id) && ['string','number'].includes(typeof x.q) && Number.isInteger(+x.q) && +x.q >= 1 && +x.q <= 100).map(x => ({ ...x, id: String(x.id) })) : []; };
+export const storedCustomExams = () => { const l = store.get('customExams', []); return Array.isArray(l) ? l.filter(x => isObj(x) && ['string','number'].includes(typeof x.id) && String(x.id) && ['string','number'].includes(typeof x.q) && Number.isInteger(+x.q) && +x.q >= 1 && +x.q <= 100).map(x => ({ ...x, id: String(x.id) })) : []; };
+export const customExams = () => storedCustomExams().map(x => { const paper = temporaryPaperInfo(x.id); return paper ? { ...x, paper } : x; });
 export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 큽니다. 페이지나 사진 수를 줄여 다시 올려 주세요.';
 // 시험지 사진은 긴 변 1600px 이하 JPEG(품질 0.75)로 줄여요. 서버(Vercel) 요청 한도가 약 4.5MB예요
 export async function shrinkScan(file) {
@@ -91,7 +92,17 @@ export function omrscan() {
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
     const current = accountGuard(), st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
     if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce || !await canStart(st) || !current()) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
-    if (dl && await ask('이 OMR을 삭제하시겠습니까? 이 기기에 보관한 시험지도 함께 삭제됩니다. 지난 시험 기록은 유지됩니다.', '삭제')) { if (!current()) return; store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
+    if (dl && await ask('이 OMR을 삭제하시겠습니까? 이 기기에 보관한 시험지도 함께 삭제됩니다. 지난 시험 기록은 유지됩니다.', '삭제')) {
+      if (!current()) return;
+      const id = dl.dataset.cdel, key = 'key.custom.' + id;
+      const entries = [['md.customExams', JSON.stringify(storedCustomExams().filter(x => x.id !== id))]];
+      const hadKey = store.get(key, null) != null;
+      if (hadKey) entries.push(['md.' + key, 'null']);
+      const removed = store.restore(entries, { flushMemory: false });
+      if (!removed.ok) return toast(removed.rollback ? 'OMR을 삭제하지 못했습니다. 시험지와 정답은 유지했습니다. 저장 공간을 확인하세요.' : '삭제 저장과 일부 복구에 실패했습니다. 시험지 파일은 유지했으니 앱을 닫지 말고 확인하세요.');
+      if (hadKey) try { localStorage.removeItem('md.' + key); } catch {}
+      delPaper(id).catch(() => {}); omrscan();
+    }
     const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
   };
   if (cl) cl.onchange = async e => {
@@ -165,16 +176,16 @@ export function drawReview() {
       if (r.type === 'short') ce.short.push(r.n); else if (r.choices === 4) ce.nch[r.n] = 4;
       ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+r.answer);
     }
+    const list = [...storedCustomExams(), ce];
+    if (list.length > 30) return toast('OMR은 30개까지 보관합니다. 기존 OMR을 선택해 지운 뒤 다시 저장하세요. 지금 입력한 문항은 유지했습니다.');
     const okBtn = $('#scok'); if (okBtn) okBtn.disabled = true;
-    const all = [...customExams(), ce], list = all.slice(-30);
     if (!store.set('customExams', list, { durable: true })) { if (okBtn) okBtn.disabled = false; return toast('OMR을 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 확인을 누르세요.'); }
     const pf = d.paperFiles; scanGeneration++; scanDraft = null;
-    let withPaper = false, paperFail = false;
-    if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); paperFail = !withPaper; } catch { paperFail = true; } } // 왜 못 붙였는지는 attachPaper가 알려요
+    let withPaper = false;
+    if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); } catch {} } // 왜 못 붙였는지는 attachPaper가 알려요
     if (!current()) return;
-    prunePapers(list.map(x => x.id)).catch(() => {});
+    prunePapers(() => customExams().map(x => x.id)).catch(() => {});
     toast(`"${ce.name}" OMR이 저장되었습니다${withPaper ? ' · 시험지도 화면에서 풀 수 있습니다' : ''} · 시작을 누르면 바로 시험을 볼 수 있습니다.`);
-    if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 보관할 수 있어 가장 오래된 것을 삭제했습니다.'), paperFail ? 3600 : 1800);
     if ($('#scanup')) omrscan();
   };
 }

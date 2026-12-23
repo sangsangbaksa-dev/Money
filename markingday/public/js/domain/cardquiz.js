@@ -1,3 +1,4 @@
+import { validDay } from '../lib/calendar-day.js';
 // ───────── 암기 카드 빠른 퀴즈: 복습 간격 · 문제 만들기 · 하루 목표 (화면·저장과 떨어진 계산만) ─────────
 export const QUIZ_N = 10, QUIZ_GOAL = 2, QUIZ_SEC = 10;
 const n0 = v => (Number.isFinite(+v) ? Math.max(0, +v) : 0);
@@ -50,11 +51,11 @@ export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random
 // 하루 목표: 끝까지 푼 판만 세요. 공부 시간·공부 인증 챌린지와는 따로예요
 export function quizLog(v) {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {}, days = {};
-  for (const [k, x] of Object.entries(o.days && typeof o.days === 'object' ? o.days : {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && n0(x)) days[k] = Math.round(n0(x));
+  for (const [k, x] of Object.entries(o.days && typeof o.days === 'object' ? o.days : {})) if (validDay(k) && n0(x)) days[k] = Math.round(n0(x));
   return { dir: o.dir === 'front' ? 'front' : 'back', sec: +o.sec === QUIZ_SEC ? QUIZ_SEC : 0, days };
 }
 export function addRound(v, t) {
-  const o = quizLog(v); o.days[t] = (o.days[t] || 0) + 1;
+  const o = quizLog(v); if (!validDay(t)) return o; o.days[t] = (o.days[t] || 0) + 1;
   for (const k of Object.keys(o.days).sort().slice(0, -400)) delete o.days[k];
   return o;
 }

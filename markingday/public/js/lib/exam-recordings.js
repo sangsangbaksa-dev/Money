@@ -44,10 +44,12 @@ function writeLevel(value) {
   try { window.localStorage.setItem(levelKey, String(value)); return true; } catch { return false; }
 }
 
-let db, opening, initializing, channel;
+let db, opening, initializing, channel, recordingRevision = 0, recordingReadState = 'idle';
+// 이미 읽힌 예전 저장소 응답이 최근 삭제/설정 변경을 덮어쓰지 않게 합니다.
+function invalidateRecordingRead() { recordingRevision++; initializing = null; recordingReadState = 'idle'; }
 const observers = new Set();
 export function onRecordingsChange(fn) { observers.add(fn); return () => observers.delete(fn); }
-function notify(kind) { for (const fn of observers) fn(kind); }
+function notify(kind) { for (const fn of observers) { try { fn(kind); } catch {} } }
 function restoreLevel(legacy) {
   if (edited) return;
   let value = readLevel();
@@ -62,7 +64,7 @@ function restoreLevel(legacy) {
 async function refresh() {
   restoreLevel();
   const before = [originals, ...available].join();
-  initializing = null;
+  invalidateRecordingRead();
   await prepareRecordings();
   if (before !== [originals, ...available].join()) notify('recordings');
 }
@@ -82,7 +84,10 @@ let originals = true, volume = readLevel() ?? 85, edited = false;
 const limit = v => Math.max(0, Math.min(100, Math.round(v)));
 export const broadcastLevel = () => volume;
 export const preferOriginals = () => originals;
-export const installed = id => available.has(id === 36921 ? 5 : 35);
+const archiveTracks = id => [...used].filter(n => id === 36921 ? n < 32 : id === 36922 && n >= 32);
+// 대표 본령 파일이 손상되어 빠져도 정상적으로 남은 나머지 교시 녹음을 사용할 수 있습니다.
+export const installed = id => archiveTracks(id).some(n => available.has(n));
+export const archiveComplete = id => { const tracks = archiveTracks(id); return !!tracks.length && tracks.every(n => available.has(n)); };
 export const hasRecording = track => !!track && available.has(track.n);
 
 async function open() {
@@ -91,7 +96,7 @@ async function open() {
     const req = indexedDB.open('markingday-exam-audio', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('clips');
     req.onsuccess = () => {
-      req.result.onversionchange = () => { req.result.close(); db = null; initializing = null; available.clear(); };
+      req.result.onversionchange = () => { req.result.close(); db = null; invalidateRecordingRead(); available.clear(); };
       db = req.result;
       ok(db);
     };
@@ -101,18 +106,23 @@ async function open() {
   return opening;
 }
 export function prepareRecordings() {
-  return initializing ||= open().then(conn => new Promise((ok, fail) => {
+  if (initializing) return initializing;
+  const revision = recordingRevision; recordingReadState = 'checking';
+  const read = open().then(conn => new Promise((ok, fail) => {
     const tx = conn.transaction('clips'), clips = tx.objectStore('clips');
     const keys = clips.getAllKeys(), level = clips.get('volume');
     tx.oncomplete = () => {
+      if (revision !== recordingRevision) { ok(prepareRecordings()); return; }
       available.clear();
       for (const n of keys.result) if (used.has(n)) available.add(n);
       originals = !keys.result.includes('practice');
-      restoreLevel(level.result);
-      ok();
+      restoreLevel(level.result); recordingReadState = 'ready';
+      ok(); notify('status');
     };
     tx.onabort = () => fail(tx.error);
-  })).catch(() => { initializing = null; });
+  })).catch(() => { if (initializing === read) { initializing = null; recordingReadState = 'unavailable'; notify('status'); } });
+  initializing = read;
+  return read;
 }
 
 // 녹음 전체를 다시 저장하지 않고 설정한 항목만 한 트랜잭션으로 갱신합니다.
@@ -124,6 +134,7 @@ async function update(change) {
     tx.onabort = () => fail(tx.error);
     change(tx.objectStore('clips'));
   });
+  invalidateRecordingRead();
   channel?.postMessage('changed');
 }
 export function adjustLevel(level) {
@@ -158,16 +169,18 @@ export async function forgetRecordings() {
 // 미리듣기 안내는 원본 미설치, 기기에 보관만 함, 해당 안내 부재를 구분합니다.
 export function originalAvailability(key, entry) {
   if (!entry || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
-  if (!installed(key === 'lang2' ? 36922 : 36921)) return 'archive';
+  if (!installed(key === 'lang2' ? 36922 : 36921)) return recordingReadState === 'ready' ? 'archive' : recordingReadState === 'unavailable' ? 'storage' : 'checking';
   if (!originals) return 'disabled';
-  return hasRecording(recordingFor(key, entry.id)) ? 'ready' : 'cue';
+  const track = recordingFor(key, entry.id);
+  return !track ? 'cue' : hasRecording(track) ? 'ready' : 'incomplete';
 }
 export function broadcastSource(key, entry, voice = 'on') {
   if (voice === 'off' || !entry || (key === 'eng' && entry.id === 'start')) return 'none';
   if (voice === 'bell' && !entry.bell) return 'none';
   if (key !== 'naesin' && originals && installed(key === 'lang2' ? 36922 : 36921)) {
     const track = recordingFor(key, entry.id);
-    if (!hasRecording(track)) return 'none';
+    if (!track) return 'none';
+    if (!hasRecording(track)) return voice !== 'original' && entry.bell ? 'bell' : 'none';
     if (voice === 'bell' && !track.bellEnd) return 'bell';
     return 'recording';
   }

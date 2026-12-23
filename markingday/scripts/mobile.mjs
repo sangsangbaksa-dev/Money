@@ -112,7 +112,7 @@ export async function checkTablet(browser, base, [width, height]) {
       const v = document.querySelector('.omrscroll').getBoundingClientRect(), bs = [...document.querySelectorAll('#omr .r .b,#omr .sq .b')].map(b => b.getBoundingClientRect());
       return { off: bs.filter(b => b.left < v.left - 1 || b.right > v.right + 1).length, w: Math.min(...bs.map(b => b.width)), slid: [...document.querySelectorAll('#omr .col')].some(c => c.scrollTop), wide: document.documentElement.scrollWidth > innerWidth };
     });
-    assert.equal(r.off, 0, `태블릿 ${width}: 답란 동그라미 ${r.off}개가 화면 밖`); assert.ok(r.w >= 11, `태블릿 ${width}: 동그라미 폭 ${r.w}px`);
+    assert.equal(r.off, 0, `태블릿 ${width}: 답란 동그라미 ${r.off}개가 화면 밖`); assert.ok(r.w >= 22, `태블릿 ${width}: 동그라미 폭 ${r.w}px`);
     assert.equal(r.slid, false, `태블릿 ${width}: 답란 칸이 밀림`); assert.equal(r.wide, false, `태블릿 ${width}: 가로 넘침`); assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }
@@ -177,5 +177,3 @@ export async function checkPublicOffline(browser, base) {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }
-
-

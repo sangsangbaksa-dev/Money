@@ -2,7 +2,7 @@
 // 정답 확인: 점수 높은 학생들이 오히려 더 틀린 문항은 정답을 잘못 넣었거나 문항에 오류가 있을 수 있어요.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
-import { icon, toast } from '../core/ui.js';
+import { icon, toast, printInProgress, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
 import { keyCheck, rushTail, wrongCrowd } from '../domain/academy.js';
@@ -54,12 +54,11 @@ export function wireCrowd(ctx, x, S) {
     host.innerHTML = `<div class="acrtq">${esc(main.trim())}</div>${check ? `<button class="btn sm" data-mrp>${icon('print')} 확인 문항만 인쇄</button>` : ''}${ans.trim() ? `<details><summary>확인 문항 정답</summary><div class="acrtq">${esc(ans.trim())}</div></details>` : ''}<p class="muted small">AI의 추정 결과입니다. 수업 전에 선생님께서 한 번 확인해 주세요.</p>`;
     host.hidden = false;
     $('[data-mrp]', host)?.addEventListener('click', () => {
+      if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
       const d = document.createElement('div');
-      d.className = 'card acone acpr';
+      d.className = 'card acone';
       d.innerHTML = `<div class="aconeh"><div><small>${esc([ctx.org?.name, ctx.cls?.name].filter(Boolean).join(' · '))}</small><h2>확인 문항</h2><p>${esc(x.title)} ${c.q}번 다시 보기</p></div></div><div class="acrtq">${esc(check)}</div>`;
-      app.append(d); document.body.classList.add('acprinting');
-      const done = () => { document.body.classList.remove('acprinting'); d.remove(); removeEventListener('afterprint', done); };
-      addEventListener('afterprint', done); setTimeout(() => print(), 50);
+      app.append(d); if (!printElementOnly(d, 'acprinting', 'acpr', 50, () => d.remove())) d.remove();
     });
     toast('오개념 풀이가 생성되었습니다.');
   });

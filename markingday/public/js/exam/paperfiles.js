@@ -1,10 +1,10 @@
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
-import { toast, printInProgress, printPageOnly } from '../core/ui.js';
+import { ask, toast, printInProgress, printPageOnly } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { delPaper, loadPaper, paperImages, readPaperFiles, savePaper } from '../lib/paper.js';
+import { delPaper, loadPaper, paperImages, paperInfo, paperInfoMismatch, readPaperFiles, saveLinkedPaper } from '../lib/paper.js';
 import { renderOMR } from './omr.js';
-import { customExams, customSpec } from './scan.js';
+import { customExams, customSpec, storedCustomExams } from './scan.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 시험지 파일 (기기에만 보관) ─────────
@@ -24,13 +24,32 @@ export async function attachPaper(id, files, wait = 0) {
     if (!latest()) return false;
     const commit = state.tail.then(async () => {
       if (!latest()) return false;
-      const kept = await savePaper(id, rec, current);
+      const meta = paperInfo(rec);
+      let previous;
+      const commitMeta = () => {
+        const ex = storedCustomExams(), old = ex.find(x => x.id === id);
+        if (!old || !exists()) return false;
+        previous = old.paper;
+        return store.set('customExams', ex.map(x => x.id === id ? { ...x, paper: meta } : x), { durable: true });
+      };
+      const rollbackMeta = () => {
+        const ex = storedCustomExams(), old = ex.find(x => x.id === id);
+        if (!old || JSON.stringify(old.paper) !== JSON.stringify(meta)) return true;
+        return store.set('customExams', ex.map(x => {
+          if (x.id !== id) return x;
+          if (previous != null) return { ...x, paper: previous };
+          const { paper, ...rest } = x; return rest;
+        }), { durable: true });
+      };
+      const result = await saveLinkedPaper(id, rec, exists, commitMeta, rollbackMeta);
       if (!current()) return false;
       if (!exists()) { await delPaper(id, current).catch(() => {}); return false; }
-      // 저장 도중 다른 읽기가 시작돼도 실제로 저장된 파일의 설명은 일치해야 합니다.
-      store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
+      if (!result.ok) {
+        later(result.rollbackFailed ? '시험지 연결 정보를 일부 복구하지 못했습니다. 앱을 닫지 말고 기존 시험지를 확인하세요.' : '시험지 연결 정보를 저장하지 못했습니다. 기존 시험지는 유지했습니다.');
+        return false;
+      }
       state.saved = token;
-      if (!kept) later('저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다.', () => exists() && state.saved === token);
+      if (!result.kept) later('저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다.', () => exists() && state.saved === token);
       return latest();
     });
     state.tail = commit.catch(() => {});
@@ -50,8 +69,14 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
   ps.innerHTML = `${paper ? '<div class="ppwrap"></div>' : ''}${omr ? '<div class="pomr"></div>' : ''}`;
   if (paper) {
     const rec = await loadPaper(ce.id).catch(() => null); if (!current() || !ps.isConnected) return; if (!rec) { ps.innerHTML = ''; return toast(NOPAPER); }
+    if (paperInfoMismatch(ce.paper, rec)) {
+      const info = paperInfo(rec);
+      const ok = await ask(`다른 기기의 시험지 설명과 이 기기 파일 정보가 다릅니다. 현재 파일 ${info.name || '시험지'}(${info.pages}쪽)을 인쇄할까요?`, '현재 파일 인쇄');
+      if (!current() || !ps.isConnected) return;
+      if (!ok) { ps.innerHTML = ''; return; }
+    }
     toast('시험지를 인쇄용으로 준비하고 있습니다.');
-    try { const urls = await paperImages(rec, ink); if (!current() || !ps.isConnected) { urls.forEach(u => URL.revokeObjectURL(u)); return; } S.printUrls = urls; } catch { ps.innerHTML = ''; if (!current()) return; return toast('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.'); }
+    try { const urls = await paperImages(rec, ink); if (!current() || !ps.isConnected) { urls.forEach(u => URL.revokeObjectURL(u)); return; } S.printUrls = urls; } catch (err) { ps.innerHTML = ''; if (!current()) return; return toast(/^시험지 (쪽|인쇄 이미지)/.test(err?.message || '') ? err.message : '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.'); }
     $('.ppwrap', ps).innerHTML = S.printUrls.map((u, i) => `<img class="ppg" src="${esc(u)}" alt="시험지 ${i + 1}쪽">`).join('');
     await Promise.all($$('img', ps).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
   }

@@ -43,15 +43,22 @@ try {
   assert.deepEqual(result.overlaps,[],`${sys}/${subject}: 겹침`);assert.deepEqual(result.outside,[],`${sys}/${subject}: 잘림`);
  }
  await start('kor','y28','practice');
- for(const width of [390,320,768,1280]){
+ for(const width of [390,320,195,768,1280]){
   await p.setViewportSize({width,height:800});
-  const fit=await p.evaluate(()=>({window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:document.querySelector('#nm').getBoundingClientRect().width>0}));
-  assert.ok(fit.window&&fit.visible,`${width}: 가로 넘침 또는 성명 숨김`);
+  const fit=await p.evaluate(()=>{const title=document.querySelector('#omr .sh1'),r=title.getBoundingClientRect(),name=document.querySelector('#nm').getBoundingClientRect();return {window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:name.width>0,title:r.width>0&&r.height>0&&r.top<=name.top&&title.textContent.includes('2028학년도 연습용 답안지')};});
+  assert.ok(fit.window&&fit.visible&&fit.title,`${width}: 가로 넘침 또는 성명·2028 연습 답안지 표제 숨김`);
  }
+ // 좁은 화면에서도 맞춤 시험의 긴 영문 이름은 표제 안에서 줄바꿈됩니다.
+ await p.setViewportSize({width:195,height:800});
+ await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js');startRun('naesin',{sys:'y28',ce:{id:'fixture',name:'ABCDEFGHIJKLMNOPQRST',min:50,q:10,short:[],nch:{},pts:{},key:{},at:Date.now()},prep:'0',omr:'digital',noise:'off',voice:'off'});});
+ await p.waitForSelector('#omr .sheet');
+ const longTitle=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),title=document.querySelector('#omr .sh1 .stt'),r=title.getBoundingClientRect();return {text:title.textContent,right:r.right,sheetRight:sheet.right,overflow:title.scrollWidth-title.clientWidth};});
+ assert.ok(longTitle.text==='ABCDEFGHIJKLMNOPQRST'&&longTitle.right<=longTitle.sheetRight+1&&longTitle.overflow<=1,JSON.stringify(longTitle));
+ await start('kor','y28','practice');
  // 작은 노트북에서도 시계 패널이 답안 폭을 빼앗아 마킹 칸이 지나치게 작아지면 안 됩니다.
  await p.setViewportSize({width:1024,height:768});
- const laptop=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();return {sheet:sheet.width,top:top.width,height:top.height,overflow:document.documentElement.scrollWidth-innerWidth};});
- assert.ok(laptop.sheet>=850&&laptop.top>=laptop.sheet&&laptop.height<180&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
+ const laptop=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();return {sheet:sheet.width,scroll:document.querySelector('#exam-sheet-scroll').clientWidth,top:top.width,height:top.height,overflow:document.documentElement.scrollWidth-innerWidth};});
+ assert.ok(laptop.sheet>=1280&&laptop.scroll>=850&&laptop.top>=laptop.scroll&&laptop.height<180&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
  // 시계가 위에 고정되는 좁은 데스크톱에서 이전 문항으로 이동해도 답란이 시계 아래에 숨으면 안 됩니다.
  const visible=await p.evaluate(async()=>{
    const row=document.querySelector('#omr [data-q="1"]').closest('.r'),header=document.querySelector('.examtop');
@@ -119,6 +126,10 @@ try {
  assert.ok(record);assert.ok(!JSON.stringify(record).includes('가상수험생')&&!JSON.stringify(record).includes('12345678'));
  // 실물 비율 기본값과 필요할 때의 큰 마킹 모드. 같은 DOM·답안·복원 상태를 확인합니다.
  await p.setViewportSize({width:1024,height:768});await start('math','y28','sample28');await p.waitForSelector('#omr-size');
+ const autoZoom=p.locator('#omr-size');
+ assert.equal(await autoZoom.getAttribute('aria-pressed'),'true','작은 데스크톱 자동 확대');
+ assert.match(await p.textContent('#omr-size-hint'),/확대 중/);
+ await autoZoom.click();
  const norm=await p.locator('#omr .omr.sheet').boundingBox();
  await p.fill('#nm','확대 연습');await p.fill('#wid0','1');
  await p.locator('#omr .b[data-q="id0"][data-v="1"]').click();
@@ -127,6 +138,10 @@ try {
  assert.equal(await zoom.getAttribute('aria-pressed'),'false');await zoom.press('Enter');
  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
  assert.equal(await p.evaluate(()=>document.activeElement.id),'omr-size');
+ await p.waitForSelector('#omr-right');assert.equal(await p.locator('#omr-left').isDisabled(),true);
+ await p.click('#omr-right');assert.ok(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft>0));assert.equal(await p.locator('#omr-right').isDisabled(),true);
+ await p.click('#omr-left');assert.equal(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft),0);assert.equal(await p.locator('#omr-left').isDisabled(),true);
+
  const big=await p.locator('#omr .omr.sheet').boundingBox();
  assert.ok(big.width>=1280&&big.width>norm.width&&Math.abs(big.width/big.height-norm.width/norm.height)<0.01);
  assert.ok(await p.evaluate(()=>{const sc=document.querySelector('#exam-sheet-scroll');return sc.scrollWidth>sc.clientWidth&&document.documentElement.scrollWidth<=innerWidth+1;}));
@@ -187,7 +202,7 @@ try {
  assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'9');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].strip[22]),'9','시험지 답안 즉시 저장 누락');
  await p.click('#tstart');await p.waitForSelector('#omr .sq');
- await p.setViewportSize({width:1024,height:768});await p.locator('#omr-size').click();assert.equal(await p.locator('#omr-size').getAttribute('aria-pressed'),'true');
+ await p.setViewportSize({width:1024,height:768});await p.waitForFunction(()=>document.querySelector('#omr-size').getAttribute('aria-pressed')==='true');
  await p.setViewportSize({width:320,height:640});
  assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].tx),'옮기기 시작 상태 즉시 저장 누락');
  assert.equal(await p.locator('#omr .identity-only').count(),0);assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);

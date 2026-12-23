@@ -1,13 +1,15 @@
 // 인적사항은 응시 중 임시 답안에만 둡니다. 성명·수험번호를 점수 기록이나 AI에 보내지 않습니다.
 const digitsOnly = s => String(s ?? '').normalize('NFKC').replace(/[^0-9]/g, '');
 export const eightDigits = s => digitsOnly(s).slice(0, 8);
+const digit = v => typeof v === 'string' && /^[0-9]$/.test(v) || typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 9 ? String(v) : '';
+const hasText = v => typeof v === 'string' && !!v.replace(/[\s\p{Cf}]/gu, '');
 export function writtenDigits(sess) {
   const a = Array.isArray(sess.idText) ? sess.idText : [];
-  return Array.from({ length: 8 }, (_, k) => /^[0-9]$/.test(String(a[k] ?? '')) ? String(a[k]) : '');
+  return Array.from({ length: 8 }, (_, k) => digit(a[k]));
 }
 export function candidateIssues(sess) {
   const issues = [], text = writtenDigits(sess);
-  if (!String(sess.name ?? '').trim()) issues.push({ field: 'nm', text: '성명을 기재하세요' });
+  if (!hasText(sess.name)) issues.push({ field: 'nm', text: '성명을 기재하세요' });
   const firstEmpty = text.indexOf('');
   if (firstEmpty !== -1) issues.push({ field: 'wid' + firstEmpty, text: '수험번호 8자리를 모두 기재하세요' });
   const marks = Array.from({ length: 8 }, (_, k) => {
@@ -19,8 +21,22 @@ export function candidateIssues(sess) {
   if (firstEmpty === -1 && firstMark === -1 && text.join('') !== marks.join('')) {
     issues.push({ field: 'wid' + text.findIndex((v, k) => v !== marks[k]), text: '기재한 수험번호와 마킹한 번호가 다릅니다' });
   }
-  if (!String(sess.hw ?? '').trim()) issues.push({ field: 'hw', text: '필적확인란에 문구를 기재하세요' });
+  if (!hasText(sess.hw)) issues.push({ field: 'hw', text: '필적확인란에 문구를 기재하세요' });
   return issues;
+}
+// 손상된 개인정보를 문자로 강제 변환하지 않습니다. 정상 기재 숫자·마킹과
+// 시험 답안은 유지하고, 손상된 칸만 다시 작성할 수 있도록 비웁니다.
+export function inspectCandidate(sess) {
+  let damaged = false;
+  for (const k of ['name','hw','school']) if (sess[k] != null && typeof sess[k] !== 'string') {
+    sess[k] = ''; damaged = true;
+  }
+  if (sess.idText != null) {
+    const a = sess.idText;
+    if (!Array.isArray(a) || a.length > 8 || a.some(v => v != null && v !== '' && !digit(v))) damaged = true;
+    sess.idText = writtenDigits(sess);
+  }
+  if (damaged) sess.candidateRecoveryWarning = true;
 }
 export const hasForm = sess => ['kor', 'math', 'eng', 'hist'].includes(sess.key);
 // 작성란과 마킹란은 독립적입니다. 붙여넣기는 기재 숫자만 채웁니다.

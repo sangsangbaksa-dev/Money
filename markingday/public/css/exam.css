@@ -502,7 +502,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   body.haspaper[data-view=exam] .examtop .examctl{justify-self:end;justify-content:flex-end}
 }
 /* 화면용 답안지만 한 줄로 재배치해요. 인쇄 양식의 좌표와 문항 번호는 바꾸지 않아요. */
-@media screen and (max-width:999px){
+@media screen and (max-width:999px), screen and (max-width:1399px) and (pointer:coarse){
   #omr{scroll-margin-top:140px}
   #omr .omr.sheet{--u:2.1px;display:flex;flex-wrap:wrap;gap:10px;padding:10px;width:100%;aspect-ratio:auto!important}
   #omr .sx{position:static;width:100%;order:2}
@@ -610,7 +610,14 @@ body[data-view=exam] #app>.breakv{
 .omr-name-assist .ngrid{height:100%}
 .pre.required{display:grid;gap:6px;margin-bottom:10px;border:1px solid var(--bad);background:var(--badsoft);padding:10px;border-radius:10px;color:var(--bad)}
 .pre.required .btn{background:var(--card);color:var(--ink);white-space:normal;text-align:left;justify-content:space-between}
-@media screen and (max-width:999px){
+@media screen and (max-width:999px), screen and (max-width:1399px) and (pointer:coarse){
+  /* 실제 답안지와 같은 학년도·영역 표제는 휴대폰에서도 보이되 좁은 한두 줄로 정리합니다. */
+  #omr .sheet:not(.identity-only) .sx.sh1{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;order:-2;height:auto;min-width:0;padding:4px 2px 8px;border-bottom:1px solid var(--hair)}
+  #omr .sheet .sh1 small{font-size:13px}
+  #omr .sheet .sh1 .sh2{margin:0;min-width:0;max-width:100%;flex-wrap:wrap;gap:4px}
+  #omr .sheet .sh1 .per{width:25px;height:25px;font-size:14px}
+  #omr .sheet .sh1 .sh2 em{font-size:11px;margin-right:3px}
+  #omr .sheet .sh1 .stt{font-size:18px;line-height:1.2;letter-spacing:.08em;min-width:0;max-width:100%;overflow-wrap:anywhere}
   #omr .sheet .sx:is(.candidate-name,.idbox,.hwbox,.snote:not(.top),.forms,.supervisor){order:-1}
   #omr .sheet .candidate-name{height:52px}
   #omr .sheet .candidate-name .nr input,#omr .sheet .hwbox input{font-size:18px;min-height:36px}
@@ -621,14 +628,14 @@ body[data-view=exam] #app>.breakv{
   #omr .sheet .idbox{height:490px}
 }
 
-@media screen and (min-width:720px) and (max-width:999px){#omr .sx.col{width:calc(50% - 5px)}#omr .sheet .idbox{height:490px}#omr .sheet .sx.sq{flex:1 0 150px;max-width:195px}}
+@media screen and (min-width:720px) and (max-width:999px), screen and (min-width:720px) and (max-width:1399px) and (pointer:coarse){#omr .sx.col{width:calc(50% - 5px)}#omr .sheet .idbox{height:490px}#omr .sheet .sx.sq{flex:1 0 150px;max-width:195px}}
 
 /* 시험지 견본과 같은 답란 머리글과 별표 없는 마킹 칸 */
 .sheet .sx.col:has(.colgroup){grid-template-rows:calc(29 * var(--u))}
 .omr.sheet .colh.grouped{grid-template-rows:1fr 1fr}
 .omr.sheet .colgroup{grid-column:1/-1;display:block;border-bottom:1px solid var(--hair);font-size:calc(7 * var(--u));line-height:1.25;letter-spacing:.13em}
 .omr.sheet.tr .r{grid-template-columns:calc(22 * var(--u)) repeat(5,1fr) calc(10 * var(--u))}
-@media screen and (max-width:999px){#omr .sheet .sx.col:has(.colgroup){grid-template-rows:48px}#omr .sheet .colgroup{font-size:13px}#omr .sheet.tr .r{grid-template-columns:34px repeat(5,1fr) 22px}}
+@media screen and (max-width:999px), screen and (max-width:1399px) and (pointer:coarse){#omr .sheet .sx.col:has(.colgroup){grid-template-rows:48px}#omr .sheet .colgroup{font-size:13px}#omr .sheet.tr .r{grid-template-columns:34px repeat(5,1fr) 22px}}
 @media(min-width:1400px){body[data-view=exam]:not(.haspaper) #app:has(#omr){max-width:1640px;grid-template-columns:240px minmax(0,1fr)}}
 /* 실제 시험에서는 아날로그 손목시계만 시각적으로 보입니다. 숫자 시간은 보조기기에만 제공합니다. */
 body[data-view=exam] .clock.analog .ana{width:72px;height:auto;filter:none;background:none;padding:0;mask-image:none;-webkit-mask-image:none;margin:0 auto}
@@ -683,8 +690,17 @@ body[data-view=exam] .toast{pointer-events:none}
   body[data-view=exam]:not(.haspaper) #omr .omr-size{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:10px;color:var(--ink2);font-size:13px}
   #omr-size{min-height:44px;flex:none}
   #omr-size[aria-pressed=true]{background:var(--accbtn);color:white}
+  #omr .omr-pan{display:flex;gap:6px;margin-left:auto}
+  #omr .omr-pan[hidden]{display:none}
+  #omr .omr-pan .btn{min-height:44px;min-width:76px}
+
   body[data-view=exam]:not(.haspaper) #omr .omrscroll.omr-zoom .omr.sheet:not(.identity-only){width:max(1280px,120%)}
   body[data-view=exam] #omr .forms .chip{min-height:24px}
+}
+
+@media screen and (min-width:1000px) and (max-width:1399px) and (pointer:coarse){
+  body[data-view=exam]:not(.haspaper) #omr .omr-size{display:none}
+  body[data-view=exam]:not(.haspaper) #omr .omrscroll.omr-zoom .omr.sheet:not(.identity-only){width:100%}
 }
 
 /* 공식 답안지가 아닌 선택 자모 연습이므로 작은 화면에서는 칸을 넉넉하게 배치합니다. */

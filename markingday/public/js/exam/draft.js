@@ -65,13 +65,34 @@ export function isCurrent() {
 }
 
 export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
-// 용량 부족으로 답안 자체가 저장되지 않았을 때만 탭 종료 전 재시도하고 경고합니다.
+// 답안 또는 일부 필기가 저장되지 않았으면 탭 종료 전 재시도하고 경고합니다.
 globalThis.addEventListener?.('beforeunload', e => {
   if (!draftAtRisk()) return;
   saveRun(true);
   if (draftAtRisk()) { e.preventDefault(); e.returnValue = ''; }
 });
 
+// 새 필기까지 저장하지 못해도, 같은 교시에서 지우지 않은 기존 저장 획은
+// 유지합니다. 예전 교시/다른 시험의 획이나 이미 지운 획을 가져오지는 않습니다.
+function retainedInk(previous, id, k, value) {
+  if (typeof id !== 'string' || !id || value == null || !previous.has(id)) return undefined;
+  const old = previous.get(id)[k];
+  if (k === 'inkRecovery') return old != null && JSON.stringify(old) === JSON.stringify(value) ? value : undefined;
+  if (!old || typeof old !== 'object' || typeof value !== 'object') return undefined;
+  const pages = {};
+  for (const [page, strokes] of Object.entries(value)) {
+    if (!Array.isArray(strokes) || !Array.isArray(old[page])) continue;
+    const counts = new Map();
+    for (const stroke of old[page]) { const token = JSON.stringify(stroke); counts.set(token, (counts.get(token) || 0) + 1); }
+    const kept = strokes.filter(stroke => {
+      const token = JSON.stringify(stroke), count = counts.get(token) || 0;
+      if (!count) return false;
+      counts.set(token, count - 1); return true;
+    });
+    if (kept.length) pages[page] = kept;
+  }
+  return Object.keys(pages).length ? pages : undefined;
+}
 export function saveRun(force) {
   const now = Date.now();
   if (!force && now - lastSave < 2000) return false;
@@ -79,17 +100,35 @@ export function saveRun(force) {
   if (!isCurrent() || (hasDraftProblem() && !pendingRun())) return false;
   try {
     const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
-    let value = pack(), full = false;
-    // 화면 필기가 많아 다 못 담으면 답안만이라도 남겨요
-    try { localStorage.setItem(key, value); } catch { full = true; value = pack((k, v) => (k === 'ink' ? undefined : v)); localStorage.setItem(key, value); }
-    snapshot = value; unsaved = false; problem = exportable = false;
-    if (full && !warned) toast('저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기는 새로고침하면 사라집니다.');
-    warned = full;
+    let value = pack(), warning = false;
+    // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
+    try { localStorage.setItem(key, value); } catch {
+      const previous = new Map(); let retained = false;
+      try {
+        for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
+      } catch {}
+      value = pack(function(k, v) {
+        if (k !== 'ink' && k !== 'inkRecovery') return v;
+        const kept = retainedInk(previous, this.recordId, k, v);
+        if (kept !== undefined) retained = true;
+        return kept;
+      });
+      try { localStorage.setItem(key, value); warning = retained ? 'partial' : 'answers'; }
+      catch {
+        value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v));
+        localStorage.setItem(key, value); warning = 'answers';
+      }
+    }
+    snapshot = value; unsaved = !!warning; problem = exportable = false;
+    if (warning && warned !== warning) toast(warning === 'partial'
+      ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
+      : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');
+    warned = warning;
     return true;
   } catch {
     unsaved = pendingRun();
-    if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
-    warned = true;
+    if (warned !== 'failed') toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.', 'exam-draft-space');
+    warned = 'failed';
     return false;
   }
 }

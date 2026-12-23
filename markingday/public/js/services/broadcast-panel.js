@@ -3,7 +3,7 @@ import { ask, toast } from '../core/ui.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
-  ARCHIVES, importRecordings, importRecordingFiles, installed, prepareRecordings, broadcastLevel, saveLevel,
+  ARCHIVES, importRecordings, importRecordingFiles, installed, archiveComplete, prepareRecordings, broadcastLevel, saveLevel,
   preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
@@ -106,12 +106,19 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     if (source === 'none' && voice !== 'off' && !pages) text = voice === 'bell' && !entry?.bell ? '타종 없음 · 화면 안내' : '녹음 없음 · 화면 안내';
     if (voice === 'original' && source === 'none') {
       const reason = originalAvailability(key, entry);
-      if (reason === 'disabled') text = '녹음 보관 중 · 교육청 녹음 사용을 켜세요';
+      if (reason === 'checking') text = '교시 원본 확인 중 · 잠시 기다리세요';
+      else if (reason === 'storage') text = '녹음 저장소를 읽을 수 없음 · 브라우저 확인';
+      else if (reason === 'disabled') text = '녹음 보관 중 · 교육청 녹음 사용을 켜세요';
+      else if (reason === 'incomplete') text = '교시 녹음 일부 없음 · ZIP 또는 폴더 다시 불러오기';
       else if (reason === 'archive') text = '교시 원본 없음 · ZIP 또는 폴더 불러오기';
       else text = '이 안내의 원본 없음 · 화면 안내';
       if (pages) text += ' · 시험지 넘김';
     }
-    if (entry?.id === 'in' && voice === 'on' && source === 'none') text = '입실 안내는 ZIP을 다시 선택하세요.';
+    if (voice !== 'off' && voice !== 'original' && (voice !== 'bell' || entry?.bell)) {
+      const reason = originalAvailability(key, entry);
+      if (reason === 'incomplete') text = (source === 'bell' ? '원본 일부 없음 · 연습 타종' : '원본 일부 없음 · 화면 안내') + ' · ZIP/폴더 다시 불러오기';
+      else if (voice === 'on' && source === 'none' && reason === 'cue') text = '이 안내의 원본 없음 · 화면 안내';
+    }
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
     else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';
     status.textContent = failure || text;
@@ -122,7 +129,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     level.querySelector('span').textContent = volume.value + '%';
     level.setAttribute('aria-label', '방송 음량 ' + volume.value + '% 조절');
     if (!school) {
-      const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label);
+      const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label + (archiveComplete(a.id) ? '' : ' (일부)'));
       q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 원본 불러오기';
       q('.bc-manage').hidden = !have.length;
       q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
@@ -240,7 +247,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     };
     clear.onclick = async () => {
       stop();
-      if (!await ask('이 기기에 저장한 교육청 녹음을 모두 삭제하시겠습니까? 원본 ZIP은 그대로 유지됩니다.', '녹음 삭제')) return;
+      if (!await ask('이 기기에 저장한 교육청 녹음을 모두 삭제하시겠습니까? 원본 ZIP 또는 폴더 파일은 그대로 유지됩니다.', '녹음 삭제')) return;
       if (!root.isConnected) return;
       await manage(forgetRecordings, '교육청 녹음을 삭제했습니다. 연습 방송을 사용합니다.');
       choose.focus();
@@ -258,7 +265,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   }
   const unsubscribe = onRecordingsChange(kind => {
     if (!root.isConnected) return;
-    failure = '';
+    if (kind !== 'status') failure = '';
     if (kind === 'recordings') sync(); else paint();
   });
   (form || root).addEventListener('pointerdown', prime, { once: true });

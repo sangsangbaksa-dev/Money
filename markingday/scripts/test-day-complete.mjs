@@ -95,7 +95,7 @@ try {
     results.push({...sess,keyText,mineText,subject:title});
     await to(end);
     if(i<schedule.length-1){
-      await p.waitForSelector('#br'); 
+      await p.waitForSelector('#br');
       assert.equal((await run()).done.length,i+1);
       if(i===2||i===5){await reload('exam');await p.waitForSelector('#br');}
     }else await view('score');

@@ -12,7 +12,7 @@ try{
   for(const [sys,subject,zoom] of cases){
    await p.evaluate(async({sys,subject})=>{const {startRun}=await import('/js/exam/session.js');startRun('suneung',{sys,scope:'one',subject,mathLayout:sys==='y28'?'sample28':'practice',korC:0,mathC:0,tam:['생활과 윤리','사회·문화'],prep:'0',omr:'digital',noise:'off',voice:'off'});},{sys,subject});
    await p.waitForSelector('#omr .sheet');
-   if(zoom)await p.click('#omr-size');
+   if(width===1024 && (await p.locator('#omr-size').getAttribute('aria-pressed')==='true')!==zoom) await p.click('#omr-size');
    const result=await p.evaluate(()=>{
     const bad=[],miss=[];let count=0;
     for(const e of document.querySelectorAll('#omr .omr.sheet button.b,#omr .omr.sheet button.chip,#omr .omr.sheet input')){

@@ -55,14 +55,35 @@ export function score() {
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
   const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
+  let damaged = false;
+  const scalar = v => typeof v === 'string' || typeof v === 'number';
+  // 손상된 정답·배점을 빈 칸이나 숫자로 오인해 채점하지 않도록 표시합니다.
+  const gradeValue = (v, convert) => {
+    if (scalar(v)) { if (v === '확인 필요') damaged = true; return convert(v); }
+    damaged = true; return '확인 필요';
+  };
   for (let q = 1; q <= spec.q; q++) {
-    key[q] = foldAnswer(draft?.key?.[q] ?? saved?.key?.[q] ?? '');
-    pts[q] = foldNumeric(draft?.pts?.[q] ?? saved?.pts?.[q] ?? spec.defaultPts(q));
-    mine[q] = foldAnswer(paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '');
+    key[q] = gradeValue(draft?.key?.[q] ?? saved?.key?.[q] ?? '', foldAnswer);
+    pts[q] = gradeValue(draft?.pts?.[q] ?? saved?.pts?.[q] ?? spec.defaultPts(q), foldNumeric);
+    mine[q] = gradeValue(paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '', foldAnswer);
   }
   // 점수로 확정하기 전까지는 현재 기기의 시험 임시 저장본에만 둡니다.
   const fields = ['ttl', 'grade', 'paste', ...(paper ? ['mine'] : [])];
-  for (const id of fields) if (draft?.fields?.[id] != null) $('#' + id).value = draft.fields[id];
+  for (const id of fields) if (draft?.fields?.[id] != null) {
+    const v = draft.fields[id];
+    if (scalar(v)) $('#' + id).value = v; else damaged = true;
+  }
+  const recoveryRows = () => {
+    const fields = [['정답',key], ['배점',pts], ...(paper ? [['내 답',mine]] : [])];
+    const broken = fields.map(([label, values]) => {
+      const qs = Object.keys(values).filter(q => values[q] === '확인 필요');
+      return qs.length ? label + ' ' + qs.join(', ') + '번' : '';
+    }).filter(Boolean).join(' · ');
+    return broken;
+  };
+  const recoveryText = () => '일부 저장된 채점 입력이 손상되었습니다. 정상 입력은 유지했습니다. ' + (recoveryRows() ? recoveryRows() + ' 확인 필요.' : '시험 이름과 등급을 확인해 주세요.');
+  let repairRowsPending = !!recoveryRows();
+  if (damaged) $('#keymsg').textContent = recoveryText();
   const remember = () => {
     if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return;
     sess.gradeDraft = { key, pts, mine, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
@@ -74,6 +95,12 @@ export function score() {
     const t = totalPoints(), n = Object.values(key).filter(Boolean).length, invalid = Object.values(pts).some(v => !validPoints(v));
     $('#sum').textContent = `정답 ${n}/${spec.q}문항 입력 · 배점 합계 ${t}점 · 기준 만점 ${spec.max}점${invalid ? ' · 배점 확인 필요' : ''}`;
     $('#sum').classList.toggle('bad', invalid || t <= 0 || t !== spec.max);
+    // 손상 입력을 한 칸씩 고치면 남은 문제만 안내합니다. 다른 붙여넣기 안내는 덮지 않습니다.
+    const status = $('#keymsg');
+    if (repairRowsPending && status.textContent.startsWith('일부 저장된 채점 입력이 손상되었습니다.')) {
+      repairRowsPending = !!recoveryRows();
+      status.textContent = repairRowsPending ? recoveryText() : '손상된 채점 입력을 모두 확인했습니다.';
+    }
   };
   const draw = () => {
     kt.innerHTML = `<div class="kh"><span>번호</span><span>정답</span><span>배점</span><span>내 답</span></div>` +
@@ -132,8 +159,10 @@ export function score() {
     resetMine(); msg.textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
   });
   $('#oldkey')?.addEventListener('click', e => {
-    for (let q = 1; q <= spec.q; q++) { key[q] = foldAnswer(old.key[q] ?? ''); pts[q] = foldNumeric(old.pts?.[q] ?? pts[q]); }
-    resetKey(); e.currentTarget.remove(); $('#keymsg').textContent = '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
+    damaged = false;
+    for (let q = 1; q <= spec.q; q++) { key[q] = gradeValue(old.key[q] ?? '', foldAnswer); pts[q] = gradeValue(old.pts?.[q] ?? pts[q], foldNumeric); }
+    repairRowsPending = !!recoveryRows();
+    resetKey(); e.currentTarget.remove(); $('#keymsg').textContent = damaged ? recoveryText() : '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
   });
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();

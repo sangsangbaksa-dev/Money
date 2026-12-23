@@ -7,7 +7,7 @@ import { naesinSpec, subjectSpec, validClock, clockMinutes } from '../domain/dat
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
-import { loadPaper, mountPaper } from '../lib/paper.js';
+import { loadPaper, mountPaper, paperInfo, paperInfoMismatch } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
 import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
@@ -148,15 +148,31 @@ export function exam(scheduledStart) {
   if (digital && tr && !sess.tx && sun) $('#strip')?.before($('#omr'));
   S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
   if (paperOn) {
-    const setPane = v => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); };
+    const setPane = (v, persist = false) => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); if (persist) saveRun(true); };
     setPane(sess.pane || 'paper');
-    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); };
+    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane, true); };
     const pv = $('#pv');
+    const paperFailed = (msg, note) => {
+      if (!pv.isConnected) return;
+      pv.innerHTML = `<p class="muted pvload">${esc(msg)}</p>`;
+      // 다른 기기에서 만든 시험지는 이 기기에 파일이 없을 수 있어요. 휴대폰에서
+      // 빈 시험지 탭에 갇히지 않게 답안지는 바로 열고, 원래 안내는 시험지 탭에 유지합니다.
+      if (globalThis.matchMedia?.('(max-width:719px)')?.matches) {
+        if (app.dataset.pane === 'paper') setPane('ans', true);
+        toast(note);
+      }
+    };
     loadPaper(sess.ce.id).then(rec => {
       if (!pv.isConnected) return;
-      if (!rec) { pv.innerHTML = `<p class="muted pvload">${NOPAPER}</p>`; return; }
-      return mountPaper(pv, rec, sess.ink ||= {}).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
-    }).catch(() => { if (pv.isConnected) pv.innerHTML = '<p class="muted pvload">시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.</p>'; });
+      if (!rec) { paperFailed(NOPAPER, '이 기기에 시험지 파일이 없습니다. 답안지는 계속 사용할 수 있습니다.'); return; }
+      if (paperInfoMismatch(sess.ce.paper, rec)) {
+        const info = paperInfo(rec);
+        // 동기화된 다른 기기의 설명을 덮어쓰지 않고 이번 시험의 실제 로컬 파일만 표시합니다.
+        sess.ce = { ...sess.ce, paper: info }; saveRun(true);
+        toast(`이 기기의 시험지(${info.name || '연결 파일'}) 정보가 다른 기기와 다릅니다. 시험지와 정답을 확인해 주세요.`);
+      }
+      return mountPaper(pv, rec, sess.ink ||= {}, { onInk: () => { if (pv.isConnected && S.run?.queue[S.run.i] === sess) saveRun(true); } }).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
+    }).catch(() => { paperFailed('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.', '시험지를 열 수 없습니다. 답안지는 계속 사용할 수 있습니다.'); });
   } else delete app.dataset.pane;
   if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(() => markCur(!sun)); } }
   const startTransfer = () => {
@@ -173,6 +189,14 @@ export function exam(scheduledStart) {
   if (sess.tapeRecoveryWarning) {
     delete sess.tapeRecoveryWarning;
     toast('일부 수정테이프 상태를 되살리지 못했습니다. 기존 마킹을 유지했습니다.'); saveRun(true);
+  }
+  if (sess.candidateRecoveryWarning) {
+    delete sess.candidateRecoveryWarning;
+    toast('일부 인적사항 기재값이 손상되어 비웠습니다. 정상 마킹과 답안은 유지했습니다. 인적사항을 확인해 주세요.'); saveRun(true);
+  }
+  if (sess.inkRecoveryWarning) {
+    delete sess.inkRecoveryWarning; sess.inkRecoveryNotified = true;
+    toast('일부 손상된 필기는 표시하지 못했습니다. 정상 필기와 답안은 유지했습니다.'); saveRun(true);
   }
   if (fresh && !eng && S.run.noise?.paper && !S.run.muted && Date.now() < sess.t0 + total * 1000) warmPages();
   $('#keys').onclick = showKeys;

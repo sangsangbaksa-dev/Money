@@ -1,3 +1,4 @@
+import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
@@ -5,7 +6,7 @@ import { shortRecord } from '../lib/exam-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
 // ───────── 데이터 도우미 ─────────
-export const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
+export { isDay };
 export const num = v => (v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v) ? +v : 0);
 export const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // 옛 기록·불러온 백업에 빠진 칸이 있어도 화면이 깨지지 않게 기본값을 채워요
@@ -14,7 +15,7 @@ export const goalsData = () => {
   const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
   return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.assign(Object.create(null), Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v)).map(([k, v]) => [k, +v]))) };
 };
-export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && ['string', 'number'].includes(typeof x.sec) && x.sec !== '' && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec })); };
+export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && ['string', 'number'].includes(typeof x.sec) && x.sec !== '' && Number.isFinite(+x.sec) && +x.sec > 0).map(x => ({ ...x, sec: +x.sec })); };
 // 기록마다 기본 복습일을 한 번만 계산하고 같은 번호가 겹친 옛 기록은 한 문항으로 봅니다.
 const EMPTY_NOTE = {};
 function eachWrong(records, visit, compact = false) {

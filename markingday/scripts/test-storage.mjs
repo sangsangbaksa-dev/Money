@@ -45,6 +45,28 @@ try {
       ok('백업 파일에도 진행 중인 시험을 넣지 않음', !('md.examRun' in JSON.parse(await readFile(await d.path(), 'utf8')).data));
     })(),
     (async () => {
+      const p = await page();
+      const v = await p.evaluate(async () => {
+        const { S } = await import('/js/core/state.js'), D = await import('/js/exam/draft.js');
+        const pen = x => ({ t:'pen', c:'#1d2433', w:.004, p:[x,.2,x,.3] });
+        const a = pen(.1), b = pen(.3), large = {...pen(.5), p:Array.from({length:20000}, (_, i) => i%2 ? .2 : .5)};
+        const q = { recordId:'fixture-1', key:'math', marks:{1:[1]}, ink:{1:[a,b]} };
+        S.run = { mode:'suneung', cfg:{}, i:0, done:[], queue:[q], owner:D.startOwner() }; D.saveRun(true);
+        const old = localStorage.getItem('md.examRun'), set = Storage.prototype.setItem, limit = old.length+150;
+        Storage.prototype.setItem = function(k,v) { if(k==='md.examRun' && v.length>limit) throw new DOMException('Quota','QuotaExceededError'); return set.call(this,k,v); };
+        q.ink = {1:[b,large]}; q.marks[2] = [2]; D.saveRun(true);
+        const saved = JSON.parse(localStorage.getItem('md.examRun')).run.queue[0], risk = D.draftAtRisk();
+        const warned = !dispatchEvent(new Event('beforeunload',{cancelable:true}));
+        const notices = [...document.querySelectorAll('.toast')].map(n=>n.textContent).join(' ');
+        Storage.prototype.setItem = set; D.saveRun(true);
+        const restored = JSON.parse(localStorage.getItem('md.examRun')).run.queue[0], recovered = !D.draftAtRisk();
+        return {saved:saved.ink?.[1], marked:saved.marks[2], risk, warned, notices, restored:restored.ink[1].map(x=>x.p[0]), recovered};
+      });
+      ok('필기 용량 부족에서 지운 획은 복구하지 않고 이미 저장된 획과 최신 답안 보존', v.saved?.length===1 && v.saved[0].p[0]===.3 && v.marked[0]===2 && /일부 필기/.test(v.notices));
+      ok('새 필기 미저장도 종료 경고, 공간 확보 후 최신 필기 전체 저장', v.risk && v.warned && v.recovered && JSON.stringify(v.restored)==='[0.3,0.5]');
+      await p.close();
+    })(),
+    (async () => {
       const p = await page(); await p.evaluate(async () => { const { S } = await import('/js/core/state.js'), D = await import('/js/exam/draft.js'); S.run = { mode: 'one', cfg: {}, i: 0, done: [], owner: D.startOwner(), queue: [{ key: 'math', q: 30, ans: { 1: 3 }, ink: { 1: 'x'.repeat(200000) } }] }; window.save = a => { S.run.queue[0].ans = a; D.saveRun(true); }; window.risk = D.draftAtRisk; });
       await p.fill5(50000); await p.evaluate(() => window.save({ 1: 3, 2: 5 })); const x = await p.ls('examRun');
       ok('필기가 많아 못 담아도 답안은 남음', x.run.queue[0].ans[2] === 5 && !x.run.queue[0].ink && /답안만 임시 저장/.test(await p.toasts()));

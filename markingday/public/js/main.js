@@ -158,7 +158,7 @@ const moveHome = createOriginMover({
   migrate: url => location.replace(url),
   retry: (fn, ms) => setTimeout(fn, ms),
 });
-// 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
+// 새로고침하거나 앱이 꺼져서 끊긴 시험(진행 6시간, 채점할 답안 14일)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 function resumeRun(notify) {
   const x = readDraft();

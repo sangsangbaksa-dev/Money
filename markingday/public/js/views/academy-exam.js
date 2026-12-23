@@ -1,5 +1,5 @@
 // 학원용 시험: 시험·정답 만들기, 답 입력 채점, 반 성적표, 학생 한 장 성적표, 이름 찍힌 OMR 답안지 인쇄
-import { ask, icon, toast } from '../core/ui.js';
+import { ask, icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
@@ -281,7 +281,5 @@ function printHtml(org, cls, x, st) {
   <div id="acsheets" class="acsheets">${list.map(s => sheetHtml(org, cls, x, s)).join('')}</div>`;
 }
 function doPrint(sel) {
-  document.body.classList.add('acprinting'); $(sel)?.classList.add('acpr');
-  const done = () => { document.body.classList.remove('acprinting'); $$('.acpr').forEach(e => e.classList.remove('acpr')); removeEventListener('afterprint', done); };
-  addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
+  printElementOnly($(sel), 'acprinting', 'acpr', 50);
 }

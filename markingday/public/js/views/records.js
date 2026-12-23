@@ -11,6 +11,7 @@ import { replayed } from './replay.js';
 import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
 import { safeBackupTree } from '../lib/backup-data.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 분석 ─────────
 const PAGE = 20; let shown = PAGE, shownFor = ''; // 시험 기록 목록은 나눠서 그려요
@@ -159,24 +160,35 @@ export function weakplanPayload(R) {
 export const backupCard = () => `<div class="card tools"><span class="muted">시험 기록과 분석을 따로 보관합니다. 암기 카드 등은 도구의 데이터 관리에서 백업하고 시험지 파일은 원본을 보관하세요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), photoNotes: photoNotes(), ...exportStats() });
-  $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `suneungsiljeon-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); } };
+  $('#exp').onclick = () => {
+    let url;
+    try { const a = document.createElement('a'); url = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.href = url; a.download = `suneungsiljeon-${today()}.json`; a.click(); }
+    catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); }
+    finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
   $('#imp').onchange = async e => {
     try {
-      const input = e.target, f = input.files[0], owner = localStorage.getItem('md.owner');
+      const input = e.target, f = input.files[0], accountCurrent = accountGuard();
       input.value = '';
       if (!f) return;
-      if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요');
-      let skip = 0, cut = 0, lost = 0;
+      if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요', 'record-backup');
+      let skip = 0, malformed = 0, duplicates = 0, cut = 0, lost = 0;
       const d = JSON.parse(await f.text());
-      if (!input.isConnected || localStorage.getItem('md.owner') !== owner) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.');
-      if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.');
+      if (!input.isConnected || !accountCurrent()) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.', 'record-backup');
+      if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.', 'record-backup');
       const inR = Array.isArray(d) ? d : d?.records;
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => ['string', 'number', 'boolean'].includes(typeof v) ? String(v).slice(0, n) : '';
       const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && (String(r.id).length <= RECORD_ID_MAX || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(cleanRecord);
+      const inRecs = inR.filter(r => {
+        if (!isObj(r) || !key(r.id) || String(r.id).length > RECORD_ID_MAX) { malformed++; return false; }
+        if (!isDay(r.date)) { skip++; return false; }
+        const id = String(r.id);
+        if (ids.has(id)) { duplicates++; return false; }
+        ids.add(id); return true;
+      }).map(cleanRecord);
       const staged = [];
       const stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
       stage('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
@@ -188,13 +200,17 @@ export function bindBackup() {
       if (Array.isArray(d.study)) {
         const sid = new Set(studyLog().map(x => String(x.id)));
         const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))), ...(x.manual ? { manual: 1 } : {}) })).filter(x => !sid.has(x.id) && sid.add(x.id));
-        const all = studyLog().concat(add);
+        // 백업의 과거 기록이 배열 뒤에 있다고 최근 기록으로 취급하지 않아요.
+        const all = studyLog().concat(add).sort((a, b) => a.date.localeCompare(b.date));
         cut = Math.max(0, all.length - 2000);
         stage('study', all.slice(-2000));
       }
-      if (isObj(d.goals) && !goalsData().dday.date) {
-        const dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
-        stage('goals', { dday: { label: S(dd.label ?? '수능', 16), date: isDay(dd.date) ? dd.date : '' }, targets: Object.fromEntries(Object.entries(tg).filter(([k, v]) => k.length <= 30 && key(v) && Number.isFinite(+v)).map(([k, v]) => [k, Math.min(1000, Math.max(0, +v))])) });
+      if (isObj(d.goals)) {
+        const current = goalsData(), dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
+        const incoming = Object.fromEntries(Object.entries(tg).filter(([k, v]) => k.length <= 30 && key(v) && Number.isFinite(+v)).map(([k, v]) => [k, Math.min(1000, Math.max(0, +v))]));
+        // 이미 정한 목표 점수와 D-day는 보존하고 비어 있는 항목만 채웁니다.
+        const dday = current.dday.date || !isDay(dd.date) ? current.dday : { label: S(dd.label ?? '수능', 16), date: dd.date };
+        stage('goals', { dday, targets: { ...incoming, ...current.targets } });
       }
       if (isObj(d.todos)) {
         const t = { ...todos() };
@@ -211,13 +227,14 @@ export function bindBackup() {
         const room = Math.max(0, PHOTO_MAX - cur.length); lost = Math.max(0, add.length - room);
         if (room && add.length) stage('photoNotes', [...add.slice(-room), ...cur]);
       }
-      importStats(d, stage);
+      const { examSkipped = 0 } = importStats(d, stage) || {};
       revive(inRecs.map(r => r.id), stage);
       const restored = store.restore(staged);
-      if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.');
-      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`].filter(Boolean).join('. ');
-      toast(note ? `불러왔습니다. ${note}` : '불러왔습니다'); records();
-    } catch { toast('백업 파일을 읽지 못했습니다'); }
+      if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
+      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
+      toast(note ? `${result} ${note}` : result, 'record-backup'); records();
+    } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }
   };
 }
 const r2 = v => Math.round(v * 100) / 100, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);

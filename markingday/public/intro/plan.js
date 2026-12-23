@@ -34,8 +34,9 @@ function schedule() {
   };
 }
 
-let plan = null;
+let plan = null, printActive = false;
 function render() {
+  if (printActive) return;
   const ok = valid(input.value);
   status.textContent = '';
   $('#day-url').hidden = true;
@@ -83,7 +84,30 @@ $('#start-now').onclick = () => {
   input.value = clock(now.getHours() * 60 + now.getMinutes());
   render();
 };
-$('#day-print').onclick = () => { if (plan) window.print(); };
+$('#day-print').onclick = () => {
+  if (!plan || printActive) return;
+  printActive = true;
+  const controls = [...scopes, input, $('#standard'), $('#start-now'), copy, $('#day-save'), $('#day-print')];
+  const disabled = controls.map(el => el.disabled), focused = document.activeElement;
+  controls.forEach(el => { el.disabled = true; });
+  const media = globalThis.matchMedia?.('print'); let sawPrint = !!media?.matches;
+  const changed = e => { if (e.matches) sawPrint = true; else if (sawPrint) done(); };
+  function done() {
+    if (!printActive) return;
+    printActive = false;
+    window.removeEventListener('afterprint', done);
+    media?.removeEventListener?.('change', changed);
+    controls.forEach((el, i) => { el.disabled = disabled[i]; });
+    status.textContent = '';
+    if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
+  }
+  window.addEventListener('afterprint', done, { once: true });
+  media?.addEventListener?.('change', changed);
+  status.textContent = '인쇄 미리보기를 닫으면 시간표를 다시 편집할 수 있습니다.';
+  try { window.print(); }
+  catch { done(); status.textContent = '이 브라우저에서는 인쇄할 수 없습니다. 이미지 저장을 이용하세요.'; return; }
+  if (!('onafterprint' in window)) setTimeout(() => { if (!media?.matches) done(); }, 4000);
+};
 $('#day-save').onclick = () => {
   if (!plan) return;
   try {

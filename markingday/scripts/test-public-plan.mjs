@@ -106,7 +106,15 @@ try {
   assert.deepEqual(await intervals(), ['23:30 – 다음 날 00:00', '다음 날 00:15 – 00:55', '다음 날 01:10 – 01:50']);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await image('fourth-2330', 1018);
-  await p.click('#day-print'); assert.equal(await p.evaluate(() => window.printed), true);
+  await p.evaluate(()=>{window.print=()=>{throw Error('fixture public print blocked');};});
+  await p.click('#day-print');
+  assert.match(await p.textContent('#export-status'),/인쇄.*할 수 없/);assert.deepEqual(errors,[]);
+  await p.evaluate(()=>{window.print=()=>{window.printed=true;};});await p.click('#day-print');assert.equal(await p.evaluate(()=>window.printed),true);
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  const doublePrint=await p.evaluate(()=>{let calls=0;window.print=()=>calls++;const b=document.querySelector('#day-print');b.click();b.click();return {calls,disabled:b.disabled,startDisabled:document.querySelector('#day-start').disabled};});
+  assert.deepEqual(doublePrint,{calls:1,disabled:true,startDisabled:true});
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  assert.ok(await p.isEnabled('#day-print')&&await p.isEnabled('#day-start')&&await p.isEnabled('#day-copy'));
   await p.click('#day-copy');
   const copied = await p.evaluate(() => window.copied);
   assert.equal(copied, page + '?range=fourth&start=23%3A30');

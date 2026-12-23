@@ -8,7 +8,7 @@ import { SyncConflict, syncKv, writeKvRows, writeRecordRows } from './sync-kv.js
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
 const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
   'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'focus', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated',
-  'ai2.mental']); // 상담 글은 화면에 약속한 대로 이 기기에만 둬요. 로그아웃하면 지워요(wipeLocal)
+  'ai2.mental', 'name']); // 상담 글은 화면에 약속한 대로 이 기기에만 둬요. 로그아웃하면 지워요(wipeLocal)
 export const isSyncKey = k => !!k && !DEVICE.has(k) && !/Draft$|Run$/.test(k) && /^[A-Za-z0-9_.-]{1,48}$/.test(k);
 // 예전 이름을 쓰는 코드(store.js)를 위해 남겨 둬요
 export const SYNC_KEYS = { includes: isSyncKey };

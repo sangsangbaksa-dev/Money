@@ -91,8 +91,9 @@ export function setup() {
     <div class="stage-tools"><h2 id="audio-title">${icon('sound')}시험장 소리</h2>
       <button type="button" id="setup-mix" aria-haspopup="dialog">주변음 조절${icon('arrow')}</button></div>
     <div id="setup-broadcast"></div>
-    <div class="row"><label>안내방송 <select name="voice"><option value="on">방송과 타종 · 원본 우선</option><option value="original">실제 녹음만 · ZIP 필요</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
+    <div class="row"><label>안내방송 <select name="voice" aria-describedby="voice-hint"><option value="on">${mode === 'naesin' ? '연습 방송' : '원본 우선'}</option><option value="original">실제 녹음만</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
     <label>본령 전 대기 <select name="prep"><option value="0">바로 시작</option><option value="60">1분</option><option value="300">5분</option>${mode === 'suneung' ? '<option value="pre">예비령부터</option><option value="in">입실 안내부터</option>' : ''}</select></label></div>
+    <p class="stage-hint" id="voice-hint"></p>
     <div class="row"><label>주변 소리 <select name="noise" aria-describedby="mix-note"><option value="off">끄기</option><option value="normal">기본 음량</option><option value="custom">내 소리</option></select></label>
     <label>소음 빈도 <select name="nstep"><option value="">설정대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <p class="stage-hint" role="status" id="mix-note" hidden></p>
@@ -142,6 +143,12 @@ export function setup() {
     hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.', transfer: '시험지에 고른 답을 OMR로 옮깁니다. 채점 후 잘못 옮긴 객관식만 다시 연습할 수 있습니다.' }[fields.omr.value] || '';
     hint.hidden = !hint.textContent;
     fields.nstep.disabled = fields.noise.value === 'off';
+    $('#voice-hint').textContent = ({
+      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더의 방송과 타종 우선 · 교시 원본 없으면 연습 방송',
+      original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
+      bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
+      off: '안내방송 대신 화면으로 안내합니다.',
+    })[fields.voice.value] || '';
     const mix = fields.noise.value === 'custom' ? savedMix() : null, note = $('#mix-note');
     const step = mix?.step ?? NOISE_PRESETS.normal.step;
     note.hidden = !mix;
@@ -225,7 +232,7 @@ export function setup() {
     if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
-  for (const k of ['scope', 'subject', 'omr', 'noise', 'mathLayout', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
+  for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode });

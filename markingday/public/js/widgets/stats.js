@@ -1,3 +1,4 @@
+import { validDay as isDay } from '../lib/calendar-day.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
@@ -7,11 +8,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const mem = {};
 let store = {
   get: (k, d) => { if (k in mem) return mem[k] ?? d; try { const v = JSON.parse(localStorage.getItem('md.' + k)); return v ?? mem[k] ?? d; } catch { return mem[k] ?? d; } },
-  set: (k, v) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch { mem[k] = v; } },
+  set: (k, v, { durable = false } = {}) => { try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; if (durable) return true; } catch { if (durable) return false; mem[k] = v; } },
 };
 const pad = n => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const fin = v => v !== '' && v != null && Number.isFinite(+v);
 const r2 = n => Math.round(n * 100) / 100;
@@ -221,9 +221,10 @@ export function renderExamCalendar(container) {
     if (!isDay(date)) { msg.textContent = '날짜를 골라 주세요'; return; }
     if (date < ymd()) { msg.textContent = '오늘이나 그 뒤 날짜를 골라 주세요'; return; } // 화면을 켜 둔 채 자정을 넘겨도 어제 날짜는 막아요
     const l = store.get('exams', []);
-    const list = (Array.isArray(l) ? l : []).filter(isObj).slice(-99);
+    const list = (Array.isArray(l) ? l : []).filter(isObj);
+    if (list.length >= 100) { msg.textContent = '시험 일정은 100개까지 보관합니다. 이전 일정을 확인하여 지운 뒤 추가해 주세요.'; return; }
     list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, date, memo });
-    store.set('exams', list);
+    if (store.set('exams', list, { durable: true }) === false) { msg.textContent = '시험 일정을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 추가해 주세요.'; return; }
     renderExamCalendar(container);
   };
   container.querySelectorAll('.exi').forEach(li => li.onclick = e => {
@@ -231,7 +232,12 @@ export function renderExamCalendar(container) {
     const conf = li.querySelector('.exconf'), ask = li.querySelector('[data-ask]');
     if (b.dataset.ask) { conf.hidden = false; ask.hidden = true; }
     if (b.dataset.no) { conf.hidden = true; ask.hidden = false; }
-    if (b.dataset.del) { const l = store.get('exams', []), id = li.dataset.id, k = li.dataset.k; store.set('exams', (Array.isArray(l) ? l : []).filter(x => !isObj(x) || (id ? String(x.id ?? '') !== id : x.id != null || `${x.date}|${x.name}` !== k))); renderExamCalendar(container); }
+    if (b.dataset.del) {
+      const l = store.get('exams', []), id = li.dataset.id, k = li.dataset.k;
+      const next = (Array.isArray(l) ? l : []).filter(x => !isObj(x) || (id ? String(x.id ?? '') !== id : x.id != null || `${x.date}|${x.name}` !== k));
+      if (store.set('exams', next, { durable: true }) === false) { conf.querySelector('span').textContent = '저장하지 못했습니다. 다시 시도해 주세요.'; return; }
+      renderExamCalendar(container);
+    }
   });
 }
 
@@ -240,6 +246,7 @@ export function renderExamCalendar(container) {
 export const exportStats = () => ({ cuts: store.get('cuts', {}), exams: examList() });
 export function importStats(d, write = store.set) {
   if (!isObj(d)) return;
+  let examSkipped = 0;
   if (isObj(d.cuts)) {
     const cur = store.get('cuts', {}), add = Object.create(null);
     for (const [k, v] of Object.entries(d.cuts)) if (k.length <= 40 && Array.isArray(v) && cutsValid(v)) add[k] = normCuts(v);
@@ -247,8 +254,17 @@ export function importStats(d, write = store.set) {
   }
   if (Array.isArray(d.exams)) {
     const cur = examList(), ids = new Set(cur.map(x => String(x.id)));
-    const add = d.exams.filter(x => isObj(x) && isDay(x.date) && x.name && x.id != null && !ids.has(String(x.id)) && ids.add(String(x.id)))
-      .map(x => ({ id: String(x.id).slice(0, 40), name: String(x.name).slice(0, 20), date: x.date, memo: String(x.memo ?? '').slice(0, 40) }));
-    write('exams', cur.concat(add).slice(-100));
+    const add = d.exams.filter(x => isObj(x) && isDay(x.date) && typeof x.name === 'string' && x.name.trim() &&
+      (typeof x.id === 'string' || typeof x.id === 'number' && Number.isFinite(x.id)) && String(x.id).length > 0 && String(x.id).length <= 64 &&
+      !ids.has(String(x.id)) && ids.add(String(x.id)))
+      .map(x => ({ id: String(x.id), name: x.name.slice(0, 20), date: x.date, memo: String(x.memo ?? '').slice(0, 40) }));
+    // 이미 만든 시험 일정은 백업 때문에 지우지 않습니다. 여유분에는 먼저 다가오는 시험을 채워요.
+    const day = ymd(), room = Math.max(0, 100 - cur.length);
+    const upcoming = add.filter(x => x.date >= day).sort((a,b) => a.date.localeCompare(b.date));
+    const past = add.filter(x => x.date < day).sort((a,b) => b.date.localeCompare(a.date));
+    const chosen = upcoming.concat(past).slice(0, room);
+    examSkipped = add.length - chosen.length;
+    write('exams', cur.concat(chosen));
   }
+  return { examSkipped };
 }

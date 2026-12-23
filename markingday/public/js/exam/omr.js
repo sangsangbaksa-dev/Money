@@ -1,6 +1,7 @@
 import { S } from '../core/state.js';
+import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
-import { toast } from '../core/ui.js';
+import { toast, examFocusCover } from '../core/ui.js';
 import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
 import { TAMGU } from '../domain/data.js';
 import { initName, nameGrid } from './namegrid.js';
@@ -107,13 +108,11 @@ document.addEventListener('focusin', e => {
   // 기본 Tab 이동은 고정된 시계 뒤에 가려진 칸도 보이는 것으로 판단합니다.
   // 브라우저가 포커스의 스크롤을 끝낸 뒤 실제 가림을 확인해 시계 아래로 옮겨요.
   const target = e.target;
-  if (target.closest?.('#app') && !target.closest('.examtop') && !document.body.classList.contains('haspaper')) {
+  if (target.closest?.('#app') && !target.closest('.examtop')) {
     requestAnimationFrame(() => {
       if (document.activeElement !== target || document.body.dataset.view !== 'exam') return;
-      const header = $('.examtop');
-      if (!header || getComputedStyle(header).position !== 'sticky') return;
-      const h = header.getBoundingClientRect(), r = target.getBoundingClientRect();
-      if (r.width && r.height && r.right > h.left && r.left < h.right && r.top < h.bottom + 8 && r.bottom > h.top)
+      const h = examFocusCover(target), r = target.getBoundingClientRect();
+      if (h && r.width && r.height && r.right > h.left && r.left < h.right && r.top < h.bottom + 8 && r.bottom > h.top)
         window.scrollBy({ top: r.top - h.bottom - 8, behavior: 'instant' });
     });
   }
@@ -161,8 +160,10 @@ export function omrSub(sess) {
   if (k === 'tam1' || k === 'tam2') { const t = sess.choice || sess.spec?.name || ''; return TAMGU['과학탐구'].includes(t) || /과학/.test(t) ? 'sci' : TAMGU['사회탐구'].includes(t) || /사회/.test(t) ? 'soc' : 'tam'; }
   return k === 'lang2' ? 'lang' : 'etc';
 }
+let releaseOmrZoom;
+onNavigate(() => releaseOmrZoom?.());
 export function renderOMR(el, sess, mode) {
-  if (el.id === 'omr') { S.curSess = sess; S.cur = 1; }
+  if (el.id === 'omr') { releaseOmrZoom?.(); S.curSess = sess; S.cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
   const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${short.includes(q) ? esc(v ?? '') : circ(v ?? '')}</em>` : '');
   // 답안지 모양: 보내 준 모의평가 답안지 사진의 비율(가로 737 : 세로 576)과 칸 위치를 그대로 따라 코드로 새로 그렸어요.
@@ -253,19 +254,40 @@ export function renderOMR(el, sess, mode) {
   if (live && !identityOnly && !sess.ce?.paper) {
     const sc = $('.omrscroll', el);
     sc.id = 'exam-sheet-scroll';
-    sc.insertAdjacentHTML('beforebegin', '<div class="omr-size"><button type="button" class="btn" id="omr-size" aria-pressed="false" aria-controls="exam-sheet-scroll">답안지 확대</button><span id="omr-size-hint">작은 마킹 칸을 크게 볼 수 있습니다.</span></div>');
-    const toggle = $('#omr-size', el), label = $('#omr-size-hint', el);
+    sc.insertAdjacentHTML('beforebegin', '<div class="omr-size"><button type="button" class="btn" id="omr-size" aria-pressed="false" aria-controls="exam-sheet-scroll">답안지 확대</button><span id="omr-size-hint">작은 마킹 칸을 크게 볼 수 있습니다.</span><div class="omr-pan" hidden role="group" aria-label="답안지 가로 이동"><button type="button" class="btn" id="omr-left" aria-controls="exam-sheet-scroll">← 왼쪽</button><button type="button" class="btn" id="omr-right" aria-controls="exam-sheet-scroll">오른쪽 →</button></div></div>');
+    const toggle = $('#omr-size', el), label = $('#omr-size-hint', el), run = S.run;
+    const pan = $('.omr-pan', el), left = $('#omr-left', el), right = $('#omr-right', el);
+    const syncPan = () => {
+      const max = sc.scrollWidth - sc.clientWidth;
+      pan.hidden = !sc.classList.contains('omr-zoom') || max <= 1;
+      left.disabled = sc.scrollLeft <= 1;
+      right.disabled = sc.scrollLeft >= max - 1;
+    };
+    const move = direction => { sc.scrollLeft += direction * Math.max(160, sc.clientWidth * .65); syncPan(); };
+    left.onclick = () => move(-1); right.onclick = () => move(1);
+    sc.addEventListener('scroll', syncPan);
     const setZoom = on => {
       sc.classList.toggle('omr-zoom', on);
       toggle.setAttribute('aria-pressed', String(on));
-      label.textContent = on ? '가로로 이동할 수 있습니다. 다시 누르면 원래 크기로 돌아갑니다.' : '작은 마킹 칸을 크게 볼 수 있습니다.';
+      label.textContent = on ? '확대 중 · 가로로 이동할 수 있습니다. 다시 누르면 답안지 전체가 보입니다.' : '작은 마킹 칸을 크게 볼 수 있습니다.';
+      syncPan();
     };
-    setZoom(S.run?.omrZoom === true);
+    // 작은 데스크톱에서는 실제 답안지의 비율은 그대로 두고 터치·마우스 표기 칸을
+    // 충분히 크게 보여줍니다. 사용자가 직접 선택한 크기는 이어 보기에도 유지합니다.
+    const auto = () => matchMedia('(min-width:1000px)').matches && !matchMedia('(pointer:coarse)').matches && sc.clientWidth < 1280;
+    const syncZoom = () => {
+      if (!sc.isConnected || S.run !== run) { releaseOmrZoom?.(); return; }
+      setZoom(typeof run?.omrZoom === 'boolean' ? run.omrZoom : auto());
+    };
+    const release = () => { window.removeEventListener('resize', syncZoom); sc.removeEventListener('scroll', syncPan); if (releaseOmrZoom === release) releaseOmrZoom = null; };
+    releaseOmrZoom = release;
+    window.addEventListener('resize', syncZoom);
+    syncZoom();
     toggle.onclick = () => {
       const on = toggle.getAttribute('aria-pressed') !== 'true';
       // 이미 칠한 답안과 입력 요소를 그대로 둔 채 용지 크기만 바꿉니다.
       setZoom(on);
-      if (S.run) { S.run.omrZoom = on; saveRun(true); }
+      if (run && S.run === run) { run.omrZoom = on; saveRun(true); }
     };
   }
   if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r,.dcol"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;

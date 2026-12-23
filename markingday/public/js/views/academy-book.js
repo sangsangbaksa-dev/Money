@@ -1,6 +1,6 @@
 // 학원용 누적 성적표 탭: 학생 × 시험 표, 반 평균, 최근 크게 떨어진 학생, 엑셀(CSV) 받기, 인쇄.
 // 계산은 domain/academy-book.js가 해요. 데이터는 학부모 리포트와 같은 loadClassResults(채점한 최근 시험 8개).
-import { icon, toast } from '../core/ui.js';
+import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
 import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
@@ -51,11 +51,7 @@ export function wireBook(ctx, st, data, back) {
   $('#acbkcsv').onclick = () => {
     if (!saveCsv(bookCsvRows(book), `${ctx.cls.name}_누적성적표_${today()}.csv`)) toast('이 화면에서는 파일을 받을 수 없습니다. 인터넷 브라우저에서 열어 주세요.');
   };
-  $('#acbkpr').onclick = () => {
-    document.body.classList.add('acprinting'); box.classList.add('acpr');
-    const done = () => { document.body.classList.remove('acprinting'); box.classList.remove('acpr'); removeEventListener('afterprint', done); };
-    addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
-  };
+  $('#acbkpr').onclick = () => printElementOnly(box, 'acprinting', 'acpr', 50);
 }
 
 // 채점 칸: 최근 채점한 시험을 본 학생 k/명단 m, 그 뒤에 만들어 두고 채점 안 한 시험이 있으면 짧게 알려요

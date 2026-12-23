@@ -202,7 +202,10 @@ export function finishSession() {
   awayBack(sess, true);
   settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000), true);
   if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);
-  sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
+  // 쉬는 시간 화면이 저장되기 전에 앱이 닫혀도 실제 제출 시각을 되살립니다.
+  const finished = Date.now();
+  sess.endedAt = Math.min(finished, sess.t0 + sess.spec.min * 60000);
+  sess.used = Math.min(sess.spec.min * 60, Math.max(0, (finished - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;
   S.run.done.push(sess); S.run.i++; saveRun(true);
   if (S.run.queue.slice(S.run.i).some(x => !x.brk)) exam(); else go('score');

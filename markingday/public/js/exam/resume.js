@@ -1,3 +1,5 @@
+import { inspectCandidate } from './candidate.js';
+import { validInkStroke } from '../lib/paper.js';
 import { go } from '../core/router.js';
 import { normAns } from '../lib/exam-record.js';
 import { S, setSys } from '../core/state.js';
@@ -9,7 +11,7 @@ import { ownRun, saveRun, startOwner, hasDraftProblem, canExportDraftProblem, ex
 import { customSpec } from './scan.js';
 
 // ───────── 보던 시험·채점 안 한 답안 되살리기 ─────────
-// 시험 중이면 6시간, 다 풀고 채점만 남은 답안은 14일 동안 남겨 둬요(정답표를 나중에 찾는 경우가 많아서)
+// 진행 중인 시간표는 6시간, 시작한 시험의 채점할 답안은 14일 동안 남겨 둬요.
 const LIVE_MS = 6 * 3600e3, KEEP_MS = 14 * 864e5;
 export const hasNext = r => !!r && Array.isArray(r.queue) && r.queue.slice(r.i).some(x => x && !x.brk);
 export const ungraded = r => (r?.done || []).filter(s => !s.saved);
@@ -35,6 +37,32 @@ function cleanTapes(q, spec) {
   if (Object.keys(clean).length) q.tapes = clean; else delete q.tapes;
   if (damaged) q.tapeRecoveryWarning = true;
 }
+// 읽을 수 없는 획은 원래 로컬 값으로 남기되 다른 정상 획이나 답안을 막지 않습니다.
+function inspectInk(q) {
+  if (q.ink == null) return;
+  let damaged = false;
+  if (!object(q.ink) && !Array.isArray(q.ink)) {
+    q.inkRecovery = { ...(object(q.inkRecovery) ? q.inkRecovery : {}), source: q.ink };
+    q.ink = {}; damaged = true;
+  } else {
+    // 옛 배열 형태도 페이지별 배열로 그대로 옮길 수 있습니다.
+    q.ink = Object.fromEntries(Object.entries(q.ink));
+    for (const [page, strokes] of Object.entries(q.ink)) {
+      if (!Array.isArray(strokes)) {
+        q.inkRecovery = { ...(object(q.inkRecovery) ? q.inkRecovery : {}), ['page:' + page]: strokes };
+        q.ink[page] = []; damaged = true;
+      } else if (strokes.some(s => !validInkStroke(s))) damaged = true;
+    }
+  }
+  if (damaged && !q.inkRecoveryNotified) q.inkRecoveryWarning = true;
+}
+const hasExamWork = q => q && (
+  q.tx != null || (q.marks != null && (!object(q.marks) || Object.entries(q.marks).some(([k, m]) => /^\d+(?:_[0-2])?$/.test(k) && (!Array.isArray(m) || m.length)))) ||
+  Object.values(q.strip || {}).some(v => v != null && v !== '') ||
+  (q.ink != null && (!object(q.ink) && !Array.isArray(q.ink) || Object.values(q.ink).some(strokes => !Array.isArray(strokes) || strokes.length))) ||
+  (Array.isArray(q.laps) && q.laps.length) || Number(q.edits) > 0 || Number(q.events) > 0 ||
+  (object(q.tapes) && Object.keys(q.tapes).length) || (object(q.tm) && Object.keys(q.tm).length)
+);
 export function restoreRun(x, onInvalid = () => {}) {
   const r = x?.run, at = stamp(x?.at), age = validStamp(at) ? Date.now() - at : Infinity;
   const invalid = () => { onInvalid(); return null; };
@@ -52,7 +80,15 @@ export function restoreRun(x, onInvalid = () => {}) {
   const rows = store.get('records', []), deleted = store.get('deleted', []);
   const committed = new Set([...(Array.isArray(rows) ? rows.map(v => v?.id) : []), ...(Array.isArray(deleted) ? deleted : [])]);
   for (const q of r.done) if (typeof q.recordId === 'string' && q.recordId && committed.has(q.recordId)) { q.saved = true; delete q.gradeDraft; }
-  if (!(age < LIVE_MS)) r.i = r.queue.length;
+  if (!(age < LIVE_MS)) {
+    const q = r.queue[r.i], start = stamp(q?.t0);
+    // 오래 닫아 둔 시험은 남은 교시를 새로 시작하지 않되, 이미 시작한 교시의
+    // 답안(종이 포함)은 시간을 끝낸 상태로 채점 화면에 넘길 수 있습니다.
+    if (q && !q.brk && !q.saved && (validStamp(start) && start <= at || q.t0 != null && !validStamp(start) || hasExamWork(q))) {
+      q.expiredForGrade = true;
+      r.queue = r.queue.slice(0, r.i + 1);
+    } else r.i = r.queue.length;
+  }
   if (!hasNext(r) && !ungraded(r).length) return null;
   const c = r.cfg; c.sys = setSys(c.sys);
   for (const q of r.queue.filter(Boolean)) {
@@ -81,12 +117,13 @@ export function restoreRun(x, onInvalid = () => {}) {
       return /^[0-9]$/.test(n) ? +n : v;
     }))]]));
     if (Array.isArray(spec.short)) spec.short = [...new Set(spec.short)];
-    // 풀던 답이 있는데 본령 시각이 사라졌다면 전체 제한 시간이 새로 시작되어서는 안 됩니다.
-    if (q === r.queue[r.i] && !q.saved && q.t0 == null &&
-      (q.tx != null || Object.entries(q.marks).some(([k, m]) => /^\d+(?:_[0-2])?$/.test(k) && m.length) ||
-        Object.values(q.strip || {}).some(v => v != null && v !== ''))) return invalid();
+    // 답안지뿐 아니라 시험지 필기·랩·답안 수정 흔적만 있는 시험도 새 시간이 시작되어서는 안 됩니다.
+    if (q === r.queue[r.i] && !q.saved &&
+      (q.t0 == null && hasExamWork(q) || q.expiredForGrade && (!validStamp(q.t0) || q.t0 > at))) return invalid();
     q.spec = spec;
+    inspectCandidate(q);
     cleanTapes(q, spec);
+    inspectInk(q);
   }
   const active = r.queue[r.i];
   if (active) {
@@ -107,8 +144,10 @@ export function restoreRun(x, onInvalid = () => {}) {
 export function resumeCard() {
   const r = S.run;
   if (hasDraftProblem()) return `<div class="card resumerun" role="status"><p><b>이전 임시 답안을 복원하지 못했습니다</b><small>원본을 이 기기에 보관했습니다. 새 시험을 시작하면 교체됩니다.${canExportDraftProblem() ? ' 원본에는 성명·수험번호가 포함될 수 있으니 개인적으로 보관하세요.' : ''}</small></p>${canExportDraftProblem() ? '<button type="button" class="btn" id="draft-export">임시 답안 원본 저장</button>' : ''}</div>`;
-  if (hasNext(r)) { const c = r.queue[r.i];
-    return `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(c.brk || c.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>`; }
+  if (hasNext(r)) {
+    const c = r.queue[r.i], ended = !c.brk && validStamp(c.t0) && Date.now() >= c.t0 + c.spec.min * 60000;
+    return `<div class="card resumerun"><p><b>${ended ? '시험 시간이 끝났습니다' : '보던 시험이 있습니다'}</b><small>${esc(c.brk || c.title)} · ${ended ? '남은 답안을 채점할 수 있습니다' : '시험 시간은 계속 흐르고 있습니다'}</small></p><button type="button" class="btn pri" id="resume">${ended ? '채점 이어가기' : '시험으로 돌아가기'}</button></div>`;
+  }
   const u = ungraded(r); if (!u.length) return '';
   return `<div class="card resumerun"><p><b>채점하지 않은 답안이 있습니다</b><small>${u.map(s => esc(s.title)).join(' · ')} · 정답을 입력하면 기록에 저장됩니다</small></p><div class="resumeact"><button type="button" class="btn" id="dropun">버리기</button><button type="button" class="btn pri" id="resume">이어서 채점</button></div></div>`;
 }
