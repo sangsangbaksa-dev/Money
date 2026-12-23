@@ -352,6 +352,11 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
     --ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
     --sh:none;--sh2:none;--sh-1:none;--hl:none}
 }
+/* 인쇄할 때 종이 여백까지 흰색: html이 어두운 색 체계면 여백이 검게, 밝은 모드도 회색 바탕이 띠로 찍혀요 */
+@media print{
+  html:has(>body:is(.printing,.printing-rp,.printing-report,.ex-printing)){color-scheme:light;background:#fff}
+  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){background:#fff}
+}
 /* 오답노트·공부 보조 */
 .due{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
 .due.now{background:var(--accsoft);color:var(--acctx)}
