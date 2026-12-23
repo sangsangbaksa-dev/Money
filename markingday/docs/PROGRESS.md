@@ -13,6 +13,6 @@
 - 프리뷰(suneungsiljeon-aq1lhra03) 새 이름 동작 확인. Blender 영상은 서브에이전트가 아직 만드는 중.
 
 ## 승인이 필요한 일 (끝에 한 번에 여쭙기)
-- [ ] 이 브랜치를 main에 반영할 PR 만들기·병합. 12-23 14:3x UTC에 사용자 요청으로 이 브랜치(d5a6bee)를 Vercel 운영에 직접 배포함. main은 아직 옛 코드라 main에 다른 커밋이 들어가면 운영이 옛 이름으로 돌아감. 다른 브랜치 claude/markingday-1223도 sw v157·v158을 써서 합칠 때 번호를 다시 올려야 함
+- [x] PR #115 병합 완료(12-23, main 80151f9, 운영도 main에서 다시 배포됨). 12-23 14:3x UTC에 사용자 요청으로 이 브랜치(d5a6bee)를 Vercel 운영에 직접 배포함. main은 아직 옛 코드라 main에 다른 커밋이 들어가면 운영이 옛 이름으로 돌아감. 다른 브랜치 claude/markingday-1223도 sw v157·v158을 써서 합칠 때 번호를 다시 올려야 함
 - [ ] Supabase 대시보드 Auth → URL Configuration: Site URL을 https://suneungsiljeon.vercel.app 으로, Redirect URLs에 새 주소 추가 (가입 확인·비밀번호 재설정 메일 링크용. 직접 바꿀 도구가 없음)
 - [ ] (선택) 폴더 이름 markingday/ → 새 이름. Vercel Root Directory 설정과 같이 바꿔야 해서 병합 시점에 함께
