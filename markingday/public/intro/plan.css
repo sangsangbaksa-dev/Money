@@ -146,3 +146,24 @@
   .legal{margin-top:24px;border-top:1px solid #ccc;padding-top:12px}
   .legal b:after{content:"    markingday.vercel.app/2028.html";font-size:13px;font-weight:500}
 }
+@media screen and (max-width:319px){
+  .plan-heading{padding-top:24px}
+  .settings{padding:14px 9px}
+  .settings fieldset{flex-wrap:wrap}
+  .settings fieldset label{flex:1 1 64px}
+  .hour-head,.agenda h2{flex-wrap:wrap;gap:0 8px}
+  .hour-pick{grid-template-columns:minmax(0,1fr);gap:6px}
+  .hour-pick input{font-size:16px;padding-inline:6px}
+  .finish-time strong{font-size:clamp(24px,12vw,32px)}
+  #day-save{gap:6px;padding-inline:6px;font-size:15px}
+  .plan-tools{flex-wrap:wrap;gap:0 12px}
+  .plan-tools button{font-size:14px}
+  .subject-row{grid-template-columns:40px minmax(0,1fr);gap:3px 6px;padding-block:11px}
+  .subject-row span:first-child,.subject-row b{grid-row:1}
+  .subject-row b{font-size:16px}
+  .interval,.subject-row small{grid-column:1/-1;text-align:left}
+  .interval{font-size:15px}
+  .jump-in{padding:16px 12px}
+  .jump-in .btn{gap:6px;padding-inline:8px}
+  .guide-links a{gap:6px}
+}

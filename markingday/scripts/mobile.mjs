@@ -136,6 +136,11 @@ export async function checkPublicOffline(browser, base) {
     await page.waitForSelector('#day-start');
     assert.equal(await page.inputValue('#day-start'), '19:00');
     assert.match(await page.locator('body').innerText(), /21:20/);
+    await page.goto(base + 'classroom.html');
+    await page.click('#sound');
+    await page.click('#begin');
+    await page.waitForSelector('#clock:not([hidden])');
+    assert.equal(await page.evaluate(async () => (await (await fetch('intro/30s-omr.pdf')).blob()).slice(0, 5).text()), '%PDF-');
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }

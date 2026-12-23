@@ -64,7 +64,7 @@ const cached = new Set([...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').
 function checkCached(key) {
   if (!cached.has(key)) errs.push('sw.js FILES에 없음: ' + key);
 }
-for (const doc of ['index.html', 'intro.html', '2028.html']) {
+for (const doc of ['index.html', 'intro.html', '2028.html', 'classroom.html']) {
   checkCached(doc);
   const html = fs.readFileSync(path.join(PUB, doc), 'utf8');
   for (const [, link, src] of html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"|<(?:script|img)\b[^>]*src="([^"]+)"/g)) {
@@ -76,6 +76,7 @@ for (const f of walk(path.join(PUB, 'intro'))) {
   if (/\.(js|css)$/.test(f)) checkCached(path.relative(PUB, f).split(path.sep).join('/'));
 }
 checkCached('img/mascot/mark.webp');
+checkCached('intro/30s-omr.pdf');
 
 // 3) index.html 진입점
 if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('src="js/main.js"')) errs.push('index.html이 js/main.js를 불러오지 않음');

@@ -269,6 +269,53 @@ body[data-view=drill] .drillctl .btn{min-height:46px;font-size:14px}
   .drillres .drillctl .btn{padding-inline:5px}
   .drillres .drillctl .btn:first-child:nth-last-child(3){grid-column:1 / -1}
 }
+/* 휴대폰에서 화면을 확대해도 목표일과 계정, 다섯 개의 답이 가로로 잘리지 않게 해요. */
+@media(max-width:319px){
+  body:is([data-view=home],[data-view=drill]) #app{--px:8px}
+  body[data-view=home] .dash-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
+  .dash-head>div{grid-column:1 / -1}
+  body[data-view=home] .dash-goal{max-width:none}
+  .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere}
+  .learn-art{display:none}
+  .learn-copy{width:100%;padding:16px 13px}
+  .learn-focus #now-go{width:100%;padding-inline:8px}
+  body[data-view=home] :is(.learn-cap,.dash-title,.dash-total,.plusbar){flex-wrap:wrap;gap:4px 8px}
+  .learn-cap{padding:6px 0 0}
+  .learn-picks,.homequick.quick:not(.fcentry){grid-template-columns:minmax(0,1fr)}
+  .homequick .qa:last-child:nth-child(odd){grid-column:auto}
+  body[data-view=home] .dash-stats button{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding-inline:3px}
+  .dash-grid .card{padding:12px 9px}
+  .dash-week{margin-inline:-5px;gap:0}
+  .dash-week small{font-size:11px}
+  .dash-grid .nextcard{flex-wrap:wrap}
+  .dash-grid .nextex b{white-space:normal;overflow-wrap:anywhere}
+
+  body[data-view=drill] .head{grid-template-columns:44px minmax(0,1fr);gap:0 7px;margin-bottom:12px}
+  body[data-view=drill] .head h1{font-size:17px;text-align:left;white-space:normal;word-break:keep-all}
+  body[data-view=drill] .head>div{grid-column:2;justify-self:start}
+  body[data-view=drill] .head:has(.dclock) .iconbtn{grid-row:1 / 3}
+  .dprompt{padding:15px 12px}
+  .dprompt h2{font-size:19px}
+  .drillintro .dsz{grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto auto auto;gap:3px 6px;padding:12px 9px}
+  .drillintro .dsz em{grid-column:2;grid-row:3;max-width:none;text-align:left}
+  .dboard .dkey{padding:7px;gap:5px}
+  .dboard .danswers{gap:4px}
+  .dboard .danswers span{gap:2px;padding:4px}
+  .dboard .danswers span:only-child{width:100%;justify-content:center}
+  .dboard .danswers i{font-size:12px;white-space:nowrap}
+  .dboard .danswers b{font-size:clamp(18px,9.5vw,24px);width:1.05em}
+  .dboard .drillomr{padding:5px}
+  .dboard .drillomr .omrtitle{font-size:13px;letter-spacing:0;padding-block:3px 6px;margin-bottom:6px}
+  .dboard .drillomr .omrtitle em{display:inline-block}
+  .dboard .colh,.dboard .r{grid-template-columns:26px repeat(5,minmax(0,1fr))}
+  .dboard .r .b{min-height:44px}
+  .dboard .r .b::before{box-sizing:border-box;width:min(82%,28px);height:clamp(27px,14vw,34px)}
+  body[data-view=drill] .drillres{grid-template-columns:minmax(0,1fr);margin-top:14px;padding:20px 10px}
+  body[data-view=drill] .drillres .dbig{font-size:clamp(22px,11.5vw,30px)}
+  .drillres .dtrace:has(i:nth-child(11)){display:grid;grid-template-columns:repeat(10,minmax(0,13px));row-gap:3px}
+  .drillres .dtrace i:nth-child(10n+1){margin-left:0}
+  .drillres .drillctl{grid-template-columns:minmax(0,1fr);margin-top:4px}
+}
 @media(prefers-reduced-motion:reduce){
   .learn-focus #now-go,.learn-picks button,.drillintro .dsz{transition:none;transform:none}
 }

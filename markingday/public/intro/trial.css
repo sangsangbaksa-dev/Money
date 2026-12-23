@@ -298,3 +298,60 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
   .tr-share { margin-top:6px; padding:0 }
   #md-trial .tr-next,#md-trial .tr-copy .tr-msg { font-size:12px }
 }
+/* 휴대폰 확대 화면. 타이머와 완료 버튼 사이에서 답안지만 위아래로 넘깁니다. */
+@media screen and (max-width:319px) {
+  #md-trial[open] { --space:0px; --bar:44px; grid-template-columns:minmax(0,1fr); border-radius:0; overflow-wrap:anywhere }
+  #md-trial .tr-top,#md-trial[data-step="run"] .tr-top { padding-inline:6px; gap:2px }
+  .tr-logo { font-size:15px; gap:4px }
+  #md-trial [data-act="sound"] { min-width:0; padding-inline:4px; gap:4px }
+  #md-trial [data-act="sound"] svg { width:16px }
+  #md-trial [data-act="close"] { width:36px; flex:none }
+  .tr-ready { padding-inline:8px }
+  .tr-lead { padding:8px 0 4px }
+  #md-trial .tr-ready h2 { font-size:clamp(24px,11vw,30px) }
+  .tr-select { display:grid; grid-template-columns:minmax(0,1fr); height:auto; gap:4px }
+  .tr-select span { position:static }
+  .tr-select svg { bottom:14px; right:4px; width:14px }
+  #md-trial .tr-select select { min-height:46px; padding:0 20px 0 4px; font-size:15px }
+  .tr-audio-info { font-size:13px; justify-content:center }
+  #md-trial[data-step="run"] {
+    --columns:26px 38px repeat(5,minmax(0,1fr)); --caps:40px; --pad:4px;
+    --rh:clamp(37px,(100dvh - 176px - var(--top) - var(--bottom)) / 10,56px);
+    height:100vh; height:100dvh;
+  }
+  .tr-exam { height:100%; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(calc(var(--caps) + var(--rh) + 2px),1fr) auto }
+  .tr-inset { column-gap:6px }
+  #md-trial .tr-inset .tr-kicker { font-size:14px; text-wrap:balance }
+  .tr-board { overflow-y:auto; max-height:none; overscroll-behavior:contain }
+  .tr-half { display:contents }
+  .tr-caps { position:sticky; top:0; z-index:1; white-space:normal }
+  .tr-row { scroll-margin-top:var(--caps) }
+  .tr-row .tr-dot { width:min(22px,96%); height:27px }
+  /* 자동으로 다음 칸을 보여 줄 때 첫 줄과 마지막 줄이 반만 보이지 않게 맞춥니다. */
+  @supports (height:1cqh) {
+    .tr-board { container-type:size }
+    .tr-row { height:max(37px,(100cqh - var(--caps)) / var(--shown,3)) }
+    @container (min-height:188px) { .tr-row { --shown:4 } }
+    @container (min-height:225px) { .tr-row { --shown:5 } }
+    @container (min-height:262px) { .tr-row { --shown:6 } }
+    @container (min-height:299px) { .tr-row { --shown:7 } }
+    @container (min-height:336px) { .tr-row { --shown:8 } }
+    @container (min-height:373px) { .tr-row { --shown:9 } }
+    @container (min-height:410px) { .tr-row { --shown:10 } }
+  }
+  .tr-foot { grid-template-columns:max-content minmax(0,1fr); gap:5px }
+  .tr-count { padding-left:2px; gap:2px; font-size:13px; white-space:nowrap }
+  .tr-count b { margin-left:1px; font-size:18px }
+  #md-trial .tr-foot .tr-primary { padding-inline:2px; font-size:14px; gap:4px }
+}
+@media screen and (max-width:239px) {
+  .tr-logo img { display:none }
+  #md-trial .tr-select select { font-size:14px }
+}
+@media screen and (min-width:220px) and (max-width:319px) and (max-height:250px) {
+  #md-trial[data-step="run"] { --caps:25px; --columns:30px 54px repeat(5,minmax(0,1fr)) }
+  .tr-exam { gap:2px; padding-block:1px }
+  #md-trial .tr-foot .tr-primary { min-height:38px; padding-block:4px }
+  @container (max-height:135px) { .tr-row { --shown:2 } }
+  @container (max-height:98px) { .tr-row { --shown:1 } }
+}

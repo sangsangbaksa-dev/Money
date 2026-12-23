@@ -19,3 +19,33 @@
   #md-trial .tr-invite button{min-height:42px;font-size:14px}
   #md-trial .tr-invite .tr-kicker{font-size:12px}
 }
+/* 확대 시 결과표를 한 문항씩 세로로 읽도록 배치합니다. */
+@media screen and (max-width:319px){
+  #md-trial .tr-result{grid-template-columns:minmax(0,1fr);padding:14px 9px}
+  .tr-detail{display:block}
+  .tr-points{margin:6px 0}
+  .tr-points span{display:inline;font-size:13px}
+  .tr-review{padding:10px 6px}
+  .tr-review dl{grid-template-columns:1fr;gap:3px}
+  .tr-review dl div{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding-inline:5px}
+  .tr-review dl div+div{border-left:0}
+  .tr-review dt{font-size:14px}
+  #md-trial .tr-review dd{font-size:17px}
+  .tr-grid{display:grid;grid-template-columns:1fr 1.3fr 1.15fr 1fr}
+  .tr-grid thead,.tr-grid tbody{display:contents}
+  .tr-grid tr{display:grid;grid-auto-rows:30px;align-items:stretch}
+  .tr-grid th:first-child,.tr-grid th,.tr-grid td,.tr-grid thead th{display:grid;place-items:center;width:auto;height:auto;font-size:14px}
+  .tr-grid th:first-child{font-size:13px}
+  .tr-grid tbody tr:nth-child(2) .tr-close{border-radius:7px 0 0 7px}
+  .tr-grid tbody tr:last-child .tr-close{border-radius:0 7px 7px 0}
+  .tr-actions{grid-template-columns:1fr}
+  #md-trial .tr-actions :is(a,button){font-size:15px}
+  .tr-share{gap:0 14px}
+  #md-trial .tr-share button{font-size:14px;white-space:normal}
+  #md-trial .tr-next,#md-trial .tr-copy .tr-msg{font-size:13px}
+  .tr-invite{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:14px 10px}
+  #md-trial .tr-invite h2{font-size:23px;margin:6px 0}
+  #md-trial .tr-invite .tr-instructions{margin:0;font-size:14px}
+  .tr-invite canvas{width:min(100%,240px,max(110px,100dvh - 56px))}
+  #md-trial .tr-invite button{align-self:stretch;margin:4px 0;width:100%}
+}
