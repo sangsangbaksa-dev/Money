@@ -29,7 +29,7 @@ export function readDraft() {
     snapshot = null; snapshot = localStorage.getItem(key);
     const x = JSON.parse(snapshot);
     if (x?.run && ownRun(x.run)) { exportable = true; return x; }
-    if (x !== null && !x?.run && ownRun()) { problem = true; exportable = !required; }
+    if (x !== null && ownRun()) { problem = true; exportable = !required && !x?.run; }
     return null;
   } catch {
     // 손상된 JSON은 새 시험이 조용히 덮어쓰지 않도록 보호합니다.

@@ -26,10 +26,10 @@ function cleanTapes(q, spec) {
   for (const [k, t] of source) {
     const m = k.match(/^([1-9]\d*)(?:_([0-2]))?$/), n = Number(m?.[1]), digit = m?.[2] != null;
     const at = stamp(t?.at), v = typeof t?.value === 'string' && /^\d$/.test(t.value) ? Number(t.value) : t?.value;
-    const erase = t?.erase === true || (!digit && v === 0), hi = digit ? 9 : spec.nch?.[n] === 4 ? 4 : 5;
+    const oldErase = !digit && v === 0 && t?.erase !== false, erase = (t?.erase === true && v === null) || oldErase, hi = digit ? 9 : spec.nch?.[n] === 4 ? 4 : 5;
     if (!object(t) || !m || n > spec.q || (spec.short || []).includes(n) !== digit || !validStamp(at) ||
-      !validStamp(q.t0) || at > q.t0 + spec.min * 60000 + 6000 ||
-      (!erase && (!Number.isInteger(v) || v < (digit ? 0 : 1) || v > hi))) { damaged = true; continue; }
+      !validStamp(q.t0) || at < q.t0 || at > q.t0 + spec.min * 60000 + 6000 ||
+      (t.erase === true && !erase) || (!erase && (!Number.isInteger(v) || v < (digit ? 0 : 1) || v > hi))) { damaged = true; continue; }
     clean[k] = { at, value: erase ? null : v, erase };
   }
   if (Object.keys(clean).length) q.tapes = clean; else delete q.tapes;
@@ -41,7 +41,7 @@ export function restoreRun(x, onInvalid = () => {}) {
   if (!ownRun(r)) return null;
   if (!validStamp(at)) return invalid();
   if (!(age < KEEP_MS)) return null;
-  if (!Array.isArray(r?.queue) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length) return invalid();
+  if (!Array.isArray(r?.queue) || r.queue.some(q => !object(q)) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length) return invalid();
   if (!r.cfg || typeof r.cfg !== 'object' || Array.isArray(r.cfg) || !['suneung','naesin'].includes(r.mode)) return invalid();
   if (r.done != null && !Array.isArray(r.done)) return invalid();
   // 끝까지 본 교시만 채점합니다. 쉬는 시간에 그만두면 보지 않은 교시가 뒤에 남아 있습니다.
@@ -80,6 +80,11 @@ export function restoreRun(x, onInvalid = () => {}) {
       const n = typeof v === 'string' ? normAns(v) : '';
       return /^[0-9]$/.test(n) ? +n : v;
     }))]]));
+    if (Array.isArray(spec.short)) spec.short = [...new Set(spec.short)];
+    // 풀던 답이 있는데 본령 시각이 사라졌다면 전체 제한 시간이 새로 시작되어서는 안 됩니다.
+    if (q === r.queue[r.i] && !q.saved && q.t0 == null &&
+      (q.tx != null || Object.entries(q.marks).some(([k, m]) => /^\d+(?:_[0-2])?$/.test(k) && m.length) ||
+        Object.values(q.strip || {}).some(v => v != null && v !== ''))) return invalid();
     q.spec = spec;
     cleanTapes(q, spec);
   }
