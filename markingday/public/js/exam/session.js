@@ -105,15 +105,16 @@ export function exam(scheduledStart) {
   sess.reserve = reserve || null;
   // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
   const analog = true; // 수능 실전 손목시계 · 숫자 표시는 화면낭독용으로만 유지합니다.
+  const watchOnly = !digital && !paperOn;
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
   const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
   const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
   app.innerHTML = `
-  <div class="examtop${!digital && !paperOn ? ' watch-only' : ''}">
+  <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${anaClock()}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="clock${analog ? ' analog' : ''}">${watchOnly ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
   </div>
@@ -153,6 +154,16 @@ export function exam(scheduledStart) {
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
   if (fresh && !eng && S.run.noise?.paper && !S.run.muted && Date.now() < sess.t0 + total * 1000) warmPages();
   $('#keys').onclick = showKeys;
+  const watch = $('#watch-size');
+  if (watch) {
+    watch.onkeydown = e => e.stopPropagation(); // 시계를 확대할 때 답안지 키보드 마킹을 건드리지 않아요.
+    watch.onclick = () => {
+      const expanded = $('.examtop').classList.toggle('watch-expanded');
+      watch.setAttribute('aria-expanded', String(expanded));
+      watch.title = expanded ? '손목시계 축소' : '손목시계 확대';
+      watch.setAttribute('aria-label', watch.title);
+    };
+  }
   $('#stop').onclick = async () => {
     const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
     if (!(await ask(prev ? `이 교시를 그만두시겠습니까? 이 교시는 저장되지 않고, 앞에서 본 ${prev}과목은 채점할 수 있습니다.` : '시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기')) || sess !== S.run?.queue[S.run.i]) return;

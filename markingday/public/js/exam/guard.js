@@ -25,7 +25,9 @@ export function anaClock() {
 export function setHands(sec) {
   const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${Math.round(deg * 10) / 10} 50 50)`); };
   set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
-  const hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60; document.querySelector('.clock .ana')?.setAttribute('aria-label', `시험장 손목시계 ${hh}시 ${mm}분`);
+  const hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, time = `${hh}시 ${mm}분`;
+  const face = document.querySelector('.clock .ana'), label = `시험장 손목시계 ${time}`;
+  if (face && face.getAttribute('aria-label') !== label) face.setAttribute('aria-label', label);
 }
 // 답을 고른 문항 수 (옮겨 적기 전에는 시험지 띠 기준)
 export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+(_\d)?$/.test(k) && v.length).map(([k]) => k.split('_')[0])); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };

@@ -633,3 +633,16 @@ body[data-view=exam] .examtop:has(.clock.analog) .prog{display:none}
 @media(max-width:719px){body[data-view=exam] .examtop:not(.watch-only) .clock.analog .ana{width:54px;height:auto}}
 body[data-view=exam] .examtop.watch-only .clock.analog .ana{width:min(54vw,28vh,260px);height:auto;padding:0;margin:0 auto;background:none;mask-image:none;-webkit-mask-image:none}
 body[data-view=exam] .examtop.watch-only .ana text{display:block!important}
+
+/* 좁은 휴대폰의 손목시계는 탭/키보드로 크게 확인하고 다시 줄일 수 있습니다. */
+.watch-shell{position:relative;width:max-content;max-width:100%;margin:auto}
+#watch-size{display:block;position:absolute;inset:0;margin:0;padding:0;border:0;background:none;color:inherit;cursor:zoom-in;border-radius:5px;min-width:44px;min-height:44px}
+#watch-size[aria-expanded=true]{cursor:zoom-out}
+#watch-size:focus-visible{outline:2px solid #ffdf99;outline-offset:3px}
+body[data-view=exam] .examtop.watch-expanded .clock.analog .ana{width:min(48vw,190px);height:auto}
+@media(max-width:899px){
+  body[data-view=exam] .examtop.watch-expanded{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto}
+  body[data-view=exam] .examtop.watch-expanded .clock{grid-column:1/-1;grid-row:1}
+  body[data-view=exam] .examtop.watch-expanded .et-sub{grid-column:1;grid-row:2}
+  body[data-view=exam] .examtop.watch-expanded .examctl{grid-column:2;grid-row:2;justify-self:end}
+}

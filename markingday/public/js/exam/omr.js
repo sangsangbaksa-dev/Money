@@ -54,6 +54,8 @@ const skipMarkKey = e => e.defaultPrevented || e.isComposing || e.ctrlKey || e.m
 document.addEventListener('keydown', e => {
   if (skipMarkKey(e)) return;
   if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return;
+  // 제출·시계·도움말 등 다른 컨트롤에 포커스가 있을 때는 Enter/숫자를 답란 단축키로 가로채지 않아요.
+  if (e.target.closest?.('button,a,summary,[role=button],[contenteditable=true]') && !e.target.closest?.('#omr .r,#omr .sq,#strip .sr')) return;
   const area = e.target.closest?.('.dcol,.formbox,.ngrid');
   // 수험번호 같은 개인정보 숫자 칸은 시험 문항 단축키에 반응하지 않습니다.
   if (area && !(area.closest('#omr .sq') && /^[nNㅜ]$/.test(e.key))) return;

@@ -48,7 +48,7 @@ try {
   const fit=await p.evaluate(()=>({window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:document.querySelector('#nm').getBoundingClientRect().width>0}));
   assert.ok(fit.window&&fit.visible,`${width}: 가로 넘침 또는 성명 숨김`);
  }
- await p.locator('#submit').click();await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
+ await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
  await fillCandidate(p);
  await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);
@@ -68,5 +68,15 @@ try {
  await p.setViewportSize({width:320,height:640});await start('kor','y27','practice');await p.waitForTimeout(350);
  const landing=await p.evaluate(()=>({y:window.scrollY,name:document.querySelector('#nm').getBoundingClientRect().top,top:document.querySelector('.examtop').getBoundingClientRect().bottom}));
  assert.ok(landing.y<10&&landing.name>=landing.top,`인적사항을 건너뛰는 첫 화면: ${JSON.stringify(landing)}`);
+ const small=(await p.locator('.clock.ana,.clock .ana').boundingBox()).width;
+ await p.click('#watch-size');assert.equal(await p.locator('#watch-size').getAttribute('aria-expanded'),'true');
+ assert.ok((await p.locator('.clock .ana').boundingBox()).width>small*2);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'시계 확대 가로 넘침');
+ if(process.env.AXE_FILE){await p.addScriptTag({path:process.env.AXE_FILE});const violations=await p.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));assert.deepEqual(violations,[]);}
+ if(process.env.EXPANDED_WATCH_SHOT)await p.screenshot({path:process.env.EXPANDED_WATCH_SHOT});
+
+ await p.locator('#watch-size').press('Enter');assert.equal(await p.locator('#watch-size').getAttribute('aria-expanded'),'false');
+ assert.equal(await p.locator('#omr .r .b.on').count(),0,'시계 확대 시 답안을 바꿨습니다');
+
  assert.deepEqual(errors,[]);console.log('OMR LAYOUT OK: 14 subject/year combinations, 4 viewports, identity gate and private record');
 } finally { await browser.close(); }
