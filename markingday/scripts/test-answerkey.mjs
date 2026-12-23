@@ -119,6 +119,12 @@ t('무작위 정답: 범위(1~5 13524)와 정답 줄이 위에 있는 표', () =
   assert.match(parseKey('1~5 13524\n6~10 1352', { q: 10 }).why, /짝지을 수 없어/);
   assert.equal(vals(parseKey('1 3 - 2 4 5 1', { q: 7 })), '1,3,,2,4,5,1');
 });
+t('무작위 정답: 이름 없는 번호 줄, 줄마다 시작 번호, 가운뎃점', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 200; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), o = []; for (let k = 0; k < n; k += 5) o.push([k + 1, a.slice(k, k + 5)]);
+    for (const text of [`${a.map((_, k) => k + 1).join(' ')}\n${a.join(' ')}`, `${a.map((_, k) => k + 1).join('\t')}\n${a.map(x => C[x - 1]).join('\t')}`, o.map(([k, v]) => `${k} ${v.join(' ')}`).join('\n'), o.map(([k, v]) => `${k}. ${v.join('')}`).join('\n'), o.map(([k, v]) => `${k} ${v.map(x => C[x - 1]).join('')}`).join('\n'), a.join('·'), a.map(x => C[x - 1]).join(' · ')]) assert.equal(vals(parseKey(text, { q: n })), a.join(','), JSON.stringify([n, text]));
+  }
+});
 t('무작위 정답: 군데군데 복수 정답이 있거나 덜 적어도 밀리지 않음', () => {
   for (const [n, q] of [[45, 45], [34, 45], [20, 25], [20, 20]]) for (let i = 0; i < 400; i++) {
     const a = [...Array(n)].map(() => 1 + rnd(5)), two = new Set([rnd(n), ...(i % 2 ? [rnd(n)] : [])]);

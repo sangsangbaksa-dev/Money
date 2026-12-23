@@ -43,7 +43,8 @@ function sideways(raw) {
     const p = /배점/.test(L[i] || '') ? tokens(L[i++]) : null; if (p && p.length !== h.length) return '';
     h.forEach((q, k) => out.push([q, a[k], ...(p ? [p[k]] : [])].join(' '))); next += h.length;
   }
-  return named || heads >= 2 ? out.join('\n') : '';
+  // 이름이 없어도 1부터 6 넘게 이어지면 답일 수 없으니 번호 줄이에요
+  return named || heads >= 2 || next > 6 ? out.join('\n') : '';
 }
 
 const SEP = '[ \\t]*(?:[,，/·&]|또는)[ \\t]*';
@@ -55,6 +56,9 @@ const size = s => (s.match(/[①-⑤\u0001]|\d+/g) || []).length;
 // "1~5 13524", "6-10 ③①②⑤④"처럼 범위 뒤에 답을 적은 것을 "번호 정답" 줄로 바꿔요. 범위가 아니면 '', 개수가 안 맞으면 null
 const RANGE = /(?<![\d.])(\d{1,2})(?:[ \t]*번?[ \t]*([~∼～])[ \t]*|-)(\d{1,2})(?!\d)[ \t]*번?[ \t]*[:.)\]]?/g;
 function ranges(raw) {
+  // "1 13524 / 6 24135 / 11 …"처럼 줄마다 시작 번호만 적은 것도 범위로 바꿔서 읽어요
+  const rows = raw.filter(l => !junk(l) && /[①-⑤\d]/.test(l)).map(l => l.match(/^\s*(\d{1,2})\s*번?\s*[).:]?\s+(.*\S)\s*$/)), size5 = m => { const t = tokens(m[2]); return t.length === 1 ? t[0].length : t.length; };
+  if (rows.length > 1 && rows.every((m, i) => m && +m[1] === i * 5 + 1 && (i < rows.length - 1 ? size5(m) === 5 : size5(m) <= 5))) raw = rows.map(m => `${m[1]}~${+m[1] + size5(m) - 1} ${m[2]}`);
   const s = raw.filter(l => !junk(l)).join('\n'), ms = [...s.matchAll(RANGE)], out = []; let next = 1;
   const no = ms.some(m => m[2]) ? null : '';
   for (const [i, m] of ms.entries()) {
@@ -70,8 +74,8 @@ function ranges(raw) {
 function listMulti(s, q) {
   // "①③⑤②④/①③⑤②④"처럼 붙여 쓴 묶음 사이의 빗금은 나누는 뜻이에요
   s = s.replace(/([①-⑤]{2,})[ \t]*[/&][ \t]*(?=[①-⑤]{2,})/g, '$1 ')
-    // "1/3/5/2/4/…"처럼 빗금으로 하나씩 나눈 것도요
-    .replace(/(?:[①-⑤]|\d+)(?:[ \t]*\/[ \t]*(?:[①-⑤]|\d+)){5,}/g, m => m.replaceAll('/', ' ')).replace(IN_LIST, ` ${MULTI} `);
+    // "1/3/5/2/4/…"처럼 빗금이나 가운뎃점으로 하나씩 나눈 것도요
+    .replace(/(?:[①-⑤]|\d+)(?:[ \t]*[/·][ \t]*(?:[①-⑤]|\d+)){5,}/g, m => m.replace(/[/·]/g, ' ')).replace(IN_LIST, ` ${MULTI} `);
   // 다른 답은 쉼표 없이 띄어 적었는데 군데군데 "①, ③"이면 그 문항의 복수 정답이에요
   const PAIR = /(?<![,，][ \t]*|[①-⑤])[①-⑤](?:[ \t]*[,，][ \t]*[①-⑤]){1,2}(?![ \t]*[,，]|[①-⑤])/g;
   const ps = [...s.matchAll(PAIR)], merged = s.replace(PAIR, ` ${MULTI} `), n = size(s);
