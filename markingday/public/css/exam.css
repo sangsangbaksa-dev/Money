@@ -676,3 +676,13 @@ body[data-view=exam] #omr .candidate-fold{width:100%;max-width:590px;margin:0 au
 .examtop .exam-notice[hidden]{display:none}
 .examtop .exam-notice[data-urgent=true]{background:#ffefd1;color:#352500;font-weight:700}
 body[data-view=exam] .toast{pointer-events:none}
+
+/* 실물 비율은 그대로, 좁은 노트북에서는 필요할 때만 답안지를 확대합니다. */
+.omr-size{display:none}
+@media screen and (min-width:1000px){
+  body[data-view=exam]:not(.haspaper) #omr .omr-size{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:10px;color:var(--ink2);font-size:13px}
+  #omr-size{min-height:44px;flex:none}
+  #omr-size[aria-pressed=true]{background:var(--accbtn);color:white}
+  body[data-view=exam]:not(.haspaper) #omr .omrscroll.omr-zoom .omr.sheet:not(.identity-only){width:max(1280px,120%)}
+  body[data-view=exam] #omr .forms .chip{min-height:24px}
+}

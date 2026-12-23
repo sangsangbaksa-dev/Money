@@ -86,6 +86,43 @@ try {
  await p.fill('#paste','1'.repeat(45));await p.click('#grade-btn');await p.waitForSelector('#next');
  const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records'))[0]);
  assert.ok(record);assert.ok(!JSON.stringify(record).includes('가상수험생')&&!JSON.stringify(record).includes('12345678'));
+ // 실물 비율 기본값과 필요할 때의 큰 마킹 모드. 같은 DOM·답안·복원 상태를 확인합니다.
+ await p.setViewportSize({width:1024,height:768});await start('math','y28','sample28');await p.waitForSelector('#omr-size');
+ const norm=await p.locator('#omr .omr.sheet').boundingBox();
+ await p.fill('#nm','확대 연습');await p.fill('#wid0','1');
+ await p.locator('#omr .b[data-q="id0"][data-v="1"]').click();
+ await p.locator('#omr .b[data-q="1"][data-v="2"]').click();
+ const zoom=p.locator('#omr-size');
+ assert.equal(await zoom.getAttribute('aria-pressed'),'false');await zoom.press('Enter');
+ assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'omr-size');
+ const big=await p.locator('#omr .omr.sheet').boundingBox();
+ assert.ok(big.width>=1280&&big.width>norm.width&&Math.abs(big.width/big.height-norm.width/norm.height)<0.01);
+ assert.ok(await p.evaluate(()=>{const sc=document.querySelector('#exam-sheet-scroll');return sc.scrollWidth>sc.clientWidth&&document.documentElement.scrollWidth<=innerWidth+1;}));
+ // Tab으로 앞 문항 열로 옮겼을 때 고정 시계 뒤에 가려져 있던 실제 회귀.
+ const focusVisibility=await p.evaluate(async()=>{
+   const b=document.querySelector('#omr .b[data-q="1"][data-v="1"]'),h=document.querySelector('.examtop');
+   window.scrollTo(0,b.getBoundingClientRect().top+window.scrollY-30);
+   const before=b.getBoundingClientRect().bottom<h.getBoundingClientRect().bottom;
+   b.focus({preventScroll:true});
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   return {before,visible:b.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1,focus:document.activeElement===b};
+ });
+ assert.deepEqual(focusVisibility,{before:true,visible:true,focus:true});
+
+ await p.locator('#omr .b[data-q="30_2"][data-v="9"]').click();
+ assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
+ await p.reload();await p.waitForSelector('#omr-size');
+ assert.equal(await zoom.getAttribute('aria-pressed'),'true');assert.equal(await p.locator('#nm').inputValue(),'확대 연습');
+ assert.equal(await p.locator('#wid0').inputValue(),'1');assert.equal(await p.locator('#omr .b[data-q="id0"][data-v="1"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await p.locator('#omr .b[data-q="1"][data-v="2"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
+ await p.setViewportSize({width:390,height:844});assert.equal(await zoom.isVisible(),false);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.setViewportSize({width:1024,height:768});assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+ await zoom.click();assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+ assert.ok(Math.abs((await p.locator('#omr .omr.sheet').boundingBox()).width-norm.width)<1);
+ assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
  await p.setViewportSize({width:1600,height:1000});await start('kor','y27','practice');await fillCandidate(p);
  if(process.env.OMR_SHOT) await p.screenshot({path:process.env.OMR_SHOT});
  await p.setViewportSize({width:390,height:844});await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js'); startRun('suneung',{sys:'y28',scope:'one',subject:'kor',omr:'paper',prep:'0',voice:'off',noise:'off'});});
@@ -107,7 +144,7 @@ try {
  assert.equal(await p.locator('#omr .r .b.on').count(),0,'시계 확대 시 답안을 바꿨습니다');
  // 옮겨 적기 모드도 본령 전 인적사항을 작성할 수 있으며, 실제 문항 답란은 아직 없어야 합니다.
  await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js');startRun('suneung',{sys:'y28',scope:'one',subject:'math',mathLayout:'sample28',omr:'transfer',prep:'60',voice:'off',noise:'off'});});
- await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#omr .r,#omr .sq').count(),0);
+ await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#omr .r,#omr .sq').count(),0);assert.equal(await p.locator('#omr-size').count(),0);
  assert.equal(await p.locator('#omr .b[data-q^="id"]').count(),80);assert.equal(await p.locator('#tstart').isDisabled(),true);
  await fillCandidate(p);
  assert.ok(await p.evaluate(()=>document.body.classList.contains('locked')),'인적사항 마킹만으로 시험이 시작됐습니다');
@@ -119,6 +156,8 @@ try {
  assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'9');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].strip[22]),'9','시험지 답안 즉시 저장 누락');
  await p.click('#tstart');await p.waitForSelector('#omr .sq');
+ await p.setViewportSize({width:1024,height:768});await p.locator('#omr-size').click();assert.equal(await p.locator('#omr-size').getAttribute('aria-pressed'),'true');
+ await p.setViewportSize({width:320,height:640});
  assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].tx),'옮기기 시작 상태 즉시 저장 누락');
  assert.equal(await p.locator('#omr .identity-only').count(),0);assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);
  assert.equal(await p.locator('#h22').textContent(),'9');

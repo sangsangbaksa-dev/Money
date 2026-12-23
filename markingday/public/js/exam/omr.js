@@ -104,6 +104,19 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('focusin', e => {
   if (document.body.dataset.view !== 'exam' || !S.curSess) return;
+  // 기본 Tab 이동은 고정된 시계 뒤에 가려진 칸도 보이는 것으로 판단합니다.
+  // 브라우저가 포커스의 스크롤을 끝낸 뒤 실제 가림을 확인해 시계 아래로 옮겨요.
+  const target = e.target;
+  if (target.closest?.('#app') && !target.closest('.examtop') && !document.body.classList.contains('haspaper')) {
+    requestAnimationFrame(() => {
+      if (document.activeElement !== target || document.body.dataset.view !== 'exam') return;
+      const header = $('.examtop');
+      if (!header || getComputedStyle(header).position !== 'sticky') return;
+      const h = header.getBoundingClientRect(), r = target.getBoundingClientRect();
+      if (r.width && r.height && r.right > h.left && r.left < h.right && r.top < h.bottom + 8 && r.bottom > h.top)
+        window.scrollBy({ top: r.top - h.bottom - 8, behavior: 'instant' });
+    });
+  }
   const onStrip = S.curSess.tr && !S.curSess.tx;
   if (!e.target.matches?.(onStrip ? '#strip .sb,#strip .si' : '#omr .r button.b,#omr .sq button.b')) return;
   const q = +(e.target.dataset.q || '').split('_')[0]; if (!Number.isInteger(q) || q === S.cur) return;
@@ -237,6 +250,24 @@ export function renderOMR(el, sess, mode) {
     : `<div class="omrscroll"><div class="omr sheet${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--print-width:${Math.min(246, 190*737/H).toFixed(2)}mm">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 객관식 마킹 · ↑↓로 문항 이동${short.length ? ' · 단답형은 Enter로 자리 선택' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 기재와 마킹·필적확인란을 먼저 확인하세요.</p>' : ''}${helper}`;
+  if (live && !identityOnly && !sess.ce?.paper) {
+    const sc = $('.omrscroll', el);
+    sc.id = 'exam-sheet-scroll';
+    sc.insertAdjacentHTML('beforebegin', '<div class="omr-size"><button type="button" class="btn" id="omr-size" aria-pressed="false" aria-controls="exam-sheet-scroll">답안지 확대</button><span id="omr-size-hint">작은 마킹 칸을 크게 볼 수 있습니다.</span></div>');
+    const toggle = $('#omr-size', el), label = $('#omr-size-hint', el);
+    const setZoom = on => {
+      sc.classList.toggle('omr-zoom', on);
+      toggle.setAttribute('aria-pressed', String(on));
+      label.textContent = on ? '가로로 이동할 수 있습니다. 다시 누르면 원래 크기로 돌아갑니다.' : '작은 마킹 칸을 크게 볼 수 있습니다.';
+    };
+    setZoom(S.run?.omrZoom === true);
+    toggle.onclick = () => {
+      const on = toggle.getAttribute('aria-pressed') !== 'true';
+      // 이미 칠한 답안과 입력 요소를 그대로 둔 채 용지 크기만 바꿉니다.
+      setZoom(on);
+      if (S.run) { S.run.omrZoom = on; saveRun(true); }
+    };
+  }
   if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r,.dcol"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;
     $$('.sq', el).forEach(r => { r.tabIndex = -1; r.setAttribute('aria-label', $('.sqh .n', r).textContent + '번 단답형'); });
   } // 화면보다 넓으면 답란부터 보여요
