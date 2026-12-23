@@ -23,6 +23,7 @@
 .actabs button{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;white-space:nowrap;min-height:40px}
 .actabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .acsub{margin:-4px 0 12px;color:var(--ink3);font-size:14px}
+.card>h2+.acsub{margin-top:6px} /* 카드 제목 바로 아래 설명이 제목에 붙지 않게 */
 .actable{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
 .actable th,.actable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .actable td .link{max-width:100%;overflow-wrap:anywhere;text-align:left}
@@ -68,6 +69,7 @@
 .acfoot{text-align:center;color:#666;font-size:11px;margin:12px 0 0}
 @page acp{size:A4 portrait;margin:15mm 10mm}
 .acsheets{overflow-x:auto}
+@media screen{.acsheet2{zoom:var(--acz,1)}}
 .acsheet2{position:relative;flex:none;background:#fff;color:#111;border:1px solid #ccc;margin:0 auto;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .acsheet2>*{position:absolute;box-sizing:border-box;margin:0}
 .acmk2,.acbit{background:#000}
@@ -131,7 +133,9 @@
   .acsel select{flex:1 1 100%;width:100%}
   .acstats div{padding:8px}.acstats b{font-size:18px}
   .actable{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;font-size:13px}
-  .actable td,.actable th{white-space:nowrap}
+  /* 제목·이름 칸만 한 줄로 두고, 설명 칸(취약 유형·상담 이유·틀린 문항)은 줄을 바꿔 폰 폭 안에 들어오게 해요. 누적 성적표(.acbk)는 아래에서 한 줄 유지 */
+  .actable th,.actable td:first-child{white-space:nowrap}
+  .actable button.link{white-space:nowrap}
   .aconesc b{font-size:34px}
 }
 @media screen and (min-width:900px){
