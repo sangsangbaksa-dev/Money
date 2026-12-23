@@ -1,7 +1,7 @@
 /* 앱 공통 색과 간격. 실제 답안지의 과목별 색은 그대로 둬요. */
 :root{
-  --bg:#f5f7fd;--card:#fff;--ink:#142044;--ink2:#455475;--ink3:#5d6b87;--line:#dfe5f1;--soft:#edf1fa;
-  --navy:#13234a;--navy2:#253970;--acc:#4965ed;--acc2:#91baff;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#324fe5;
+  --bg:#f5f7fd;--card:#fff;--ink:#121f43;--ink2:#455475;--ink3:#5d6b87;--line:#dfe5f1;--soft:#edf1fa;
+  --navy:#13234a;--navy2:#253970;--acc:#4965ed;--acc2:#91baff;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#2852ee;
   --r:18px;--r2:12px;--r3:22px;--gap:16px;
   --sh:0 3px 12px #15285c05;--sh2:0 7px 24px #15285c12;
   --serif:"Instrument Serif","Times New Roman",serif;

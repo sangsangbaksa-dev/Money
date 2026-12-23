@@ -1,7 +1,7 @@
 /* 30초 마킹. 소개 페이지의 스타일·스크롤과 분리합니다. */
 html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
 #md-trial {
-  --blue:#265cf6; --ink:#101c38; --muted:#55647d; --line:#dfe6f2; --soft:#f6f8fc; --red:#bf3349;
+  --blue:#2852ee; --ink:#121f43; --muted:#55647d; --line:#dfe6f2; --soft:#f3f6ff; --red:#bf3349;
   --bar:66px; --space:32px; --top:0px; --bottom:0px;
   position:fixed; inset:0; margin:auto; padding:0; border:0; border-radius:28px;
   width:min(884px,100vw - var(--space)); max-width:none; max-height:calc(100vh - var(--space)); max-height:calc(100dvh - var(--space));
@@ -30,7 +30,7 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
 #md-trial .tr-body { overflow:auto; overscroll-behavior:contain }
 #md-trial .tr-kicker { color:var(--blue); font-size:15px; line-height:1.4; font-weight:740; letter-spacing:-.02em }
 #md-trial :is(.tr-primary,.tr-secondary) { min-height:52px; padding:10px 14px; border-radius:14px; font-size:17px; letter-spacing:-.035em }
-#md-trial .tr-primary { color:white; background:#265cf6; box-shadow:0 4px 10px #2558ee1a }
+#md-trial .tr-primary { color:white; background:#2852ee; box-shadow:0 4px 10px #2558ee1a }
 #md-trial .tr-primary:disabled { color:var(--muted); background:#eaf0fa; opacity:1; box-shadow:none }
 #md-trial .tr-secondary { color:var(--blue); background:#ebf1ff }
 #md-trial .tr-msg { color:var(--muted); font-size:13px; line-height:1.45 }
@@ -52,9 +52,11 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
 #md-trial [data-act="preview"] { color:var(--blue); gap:6px; font-size:14px; min-height:42px; border-radius:6px }
 #md-trial [data-act="preview"]:disabled { color:var(--muted); opacity:.72 }
 #md-trial [data-act="preview"] svg { width:17px }
-.tr-art { position:relative; display:grid; place-items:center; align-self:stretch; min-height:300px; overflow:hidden; border-radius:20px; background:linear-gradient(140deg,#275bf6 10%,#3d72ff 100%) }
+.tr-art { position:relative; display:grid; place-items:center; align-self:stretch; min-height:300px; overflow:hidden; border-radius:20px; background:linear-gradient(150deg,#2852ee 12%,#6294ff 100%) }
 .tr-art::before { content:""; position:absolute; inset:0; background:radial-gradient(#fff3 1px,transparent 1.3px) 0 0/16px 16px; mask-image:linear-gradient(135deg,#000,#0001,#000) }
-.tr-paper { width:78%; max-width:296px; color:var(--ink); background:white; border-radius:10px; padding:16px 15px; transform:rotate(-7deg); box-shadow:0 22px 55px #061a6b4d,0 5px 10px #08176914 }
+.tr-buddy { display:block; height:auto; aspect-ratio:1; object-fit:contain; user-select:none; pointer-events:none }
+.tr-art .tr-buddy { position:absolute; bottom:2%; right:0; width:36%; max-width:148px; filter:drop-shadow(0 5px 6px #0b1b7029) }
+.tr-paper { width:78%; max-width:296px; margin:0 7% 8% 0; color:var(--ink); background:white; border-radius:10px; padding:16px 15px; transform:rotate(-7deg); box-shadow:0 22px 55px #061a6b4d,0 5px 10px #08176914 }
 .tr-lid { display:flex; align-items:center; justify-content:space-between; color:var(--red); padding:0 4px 10px; border-bottom:2px solid #e25d70; margin-bottom:5px }
 .tr-lid b { font-size:18px; font-weight:820; letter-spacing:-.04em }
 .tr-lid span { font-size:12px; font-weight:660 }
@@ -101,43 +103,11 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
 .tr-count b { font-size:24px; color:var(--ink); margin-left:auto }
 #md-trial .tr-foot .tr-primary { width:100% }
 
-/* 결과 */
-.tr-result { display:grid; grid-template-columns:.76fr 1.24fr; gap:0 32px; padding:36px clamp(24px,4vw,44px) 28px; align-items:center }
-#md-trial .tr-result h2 { font-size:31px; margin:8px 0 10px }
-.tr-points { font-weight:750; font-size:24px; color:var(--muted); line-height:1.12 }
-.tr-points b { font-size:62px; color:var(--blue); font-weight:840; letter-spacing:-.06em }
-.tr-points span { font-size:16px; margin-left:5px; font-weight:650 }
-#md-trial .tr-advice { margin-top:14px; color:#465775; font-size:16px; line-height:1.58 }
-.tr-review { background:var(--soft); padding:22px 16px 12px; border-radius:18px }
-.tr-review dl { display:grid; grid-template-columns:1fr 1fr 1fr; text-align:center }
-.tr-review dl div + div { border-left:1px solid #d5dfee }
-.tr-review dt { font-size:14px; color:var(--muted) }
-#md-trial .tr-review dd { font-size:22px; font-weight:760 }
-.tr-grid { width:100%; border-spacing:0; table-layout:fixed; text-align:center; font-size:15px; margin-top:16px; border-top:1px solid #d5dfee }
-.tr-grid th { font-weight:640; font-size:13px; color:var(--muted) }
-.tr-grid th:first-child { width:54px }
-.tr-grid th,.tr-grid td { padding:0; height:32px }
-.tr-grid td { font-weight:690 }
-.tr-grid thead th { height:36px }
-.tr-grid svg { display:block; margin:auto; width:16px; height:16px; stroke-width:2.6 }
-.tr-grid .tr-tick { color:#265ceb }
-.tr-grid .tr-close { color:#b52140; background:#ffe6ec }
-.tr-grid tbody tr:nth-child(2) .tr-close { border-radius:8px 8px 0 0 }
-.tr-grid tbody tr:last-child .tr-close { border-radius:0 0 8px 8px }
-.tr-grid .tr-dash { color:var(--muted) }
-.tr-actions,.tr-share,.tr-copy,.tr-next { grid-column:1/-1 }
-.tr-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:28px 0 10px }
-#md-trial .tr-next { text-align:center; color:var(--muted); font-size:14px }
-.tr-share { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 28px; margin-top:16px; border-top:1px solid var(--line); padding-top:10px }
-#md-trial .tr-share button { min-height:40px; border-radius:8px; font-size:14px; color:#284169 }
-.tr-share svg { width:16px }
-.tr-copy { text-align:center }
-#md-trial .tr-copy input { width:100%; max-width:450px; background:white; color:var(--ink); padding:8px; border:1px solid var(--line); border-radius:10px; margin-top:8px }
 @media (hover:hover) {
   #md-trial :is(a,button:not(:disabled)).tr-primary:hover { background:#1748d8 }
   #md-trial button.tr-secondary:hover { filter:brightness(.94) }
   #md-trial :is([data-act="close"],[data-act="sound"]):hover { background:var(--soft) }
-  #md-trial :is([data-act="preview"]:enabled,.tr-share button):hover { text-decoration:underline; text-underline-offset:3px }
+  #md-trial [data-act="preview"]:enabled:hover { text-decoration:underline; text-underline-offset:3px }
   .tr-row [aria-pressed="false"]:hover .tr-dot { background:#ffecf0; border-color:var(--red) }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -149,12 +119,11 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
 @media (prefers-color-scheme:dark) {
   #md-trial { --ink:#f2f5ff; --muted:#b4c3df; --line:#344360; --blue:#9bbaff; --soft:#192744; background:#101b32; color-scheme:dark; box-shadow:0 0 0 1px #415477,0 20px 90px #01081355 }
   #md-trial::backdrop { background:rgba(2,9,26,.74) }
-  #md-trial :is(.tr-paper,.tr-board) { --ink:#101c38; --muted:#55647d; --line:#dfe6f2; --blue:#265cf6; color-scheme:light }
-  #md-trial :is(.tr-instructions,.tr-advice,.tr-share button) { color:#becaea }
-  #md-trial :is(.tr-select select,.tr-copy input,.tr-keys kbd,.tr-primary:disabled,.tr-track) { background:#243858; border-color:#40537a }
+  #md-trial :is(.tr-paper,.tr-board) { --ink:#121f43; --muted:#55647d; --line:#dfe6f2; --blue:#2852ee; color-scheme:light }
+  #md-trial .tr-instructions { color:#becaea }
+  #md-trial :is(.tr-select select,.tr-keys kbd,.tr-primary:disabled,.tr-track) { background:#243858; border-color:#40537a }
   #md-trial .tr-secondary { color:#bdd2ff; background:#203a6d }
-  #md-trial .tr-grid,.tr-review dl div + div { border-color:var(--line) }
-  .tr-grid .tr-tick { color:var(--blue) } .tr-grid .tr-close { color:#ffb1be; background:#532338 } .tr-low { color:#ff96aa }
+  .tr-low { color:#ff96aa }
 }
 @media (forced-colors:active) {
   .tr-dot.tr-ink,.tr-row [aria-pressed="true"] .tr-dot { forced-color-adjust:none; background:Highlight; color:HighlightText }
@@ -168,52 +137,28 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
   .tr-logo img { width:24px; height:24px }
   #md-trial [data-act="sound"] { font-size:13px }
   .tr-ready { display:flex; flex-direction:column; padding:14px }
-  .tr-art { order:-1; min-height:0; height:clamp(147px,24dvh,225px); border-radius:15px }
-  .tr-paper { position:absolute; width:286px; transform:rotate(-7deg) scale(.82); top:0 }
+  .tr-art { order:-1; min-height:0; height:clamp(202px,24dvh,225px); border-radius:15px }
+  .tr-paper { position:absolute; width:min(286px,82%); transform:rotate(-7deg) scale(.76); margin:0 19% 0 0 }
+  .tr-art .tr-buddy { width:31%; bottom:1% }
   .tr-lead { width:100%; padding:20px 8px 0 }
   #md-trial .tr-ready .tr-kicker { font-size:14px; margin-bottom:4px }
   #md-trial .tr-instructions { margin:10px 0 18px; font-size:15px }
   .tr-select { height:48px }
-  #md-trial .tr-result { grid-template-columns:1fr; padding:22px }
-  #md-trial .tr-result h2 { font-size:23px; margin:8px 0 0 }
-  .tr-points { font-size:19px; margin-top:4px }
-  .tr-points b { font-size:46px }
-  .tr-points span { font-size:14px }
-  #md-trial .tr-advice { font-size:14px; margin:10px 0 14px }
-  .tr-review { padding:14px 8px 8px }
-  #md-trial .tr-review dd { font-size:19px }
-  .tr-review dt,.tr-grid th { font-size:12px }
-  .tr-grid { margin-top:10px; font-size:14px }
-  .tr-grid th:first-child { width:44px }
-  .tr-grid th,.tr-grid td,.tr-grid thead th { height:27px }
-  .tr-actions { margin-top:16px; gap:8px }
   #md-trial :is(.tr-primary,.tr-secondary) { min-height:46px; font-size:15px; padding:9px 8px; gap:5px }
-  #md-trial .tr-actions svg { display:none }
-  #md-trial .tr-next,#md-trial .tr-copy .tr-msg { font-size:12px }
-  .tr-share { margin-top:12px; padding-top:4px; gap:0 clamp(6px,100vw - 302px,16px) }
-  #md-trial .tr-share button { min-height:42px; font-size:clamp(12px,4.1vw,13px); white-space:nowrap; gap:4px }
-  #md-trial .tr-share svg { display:none }
 }
 @media (max-width:360px) {
   #md-trial { --space:16px }
-  #md-trial .tr-result { padding:16px 12px }
   .tr-ready { padding:12px }
   .tr-lead { padding-inline:4px }
   .tr-audio-info { font-size:11px }
-  #md-trial .tr-actions :is(a,button) { font-size:14px; padding-inline:4px }
 }
 @media (max-width:719px) and (max-height:680px) {
-  .tr-art { display:none }
-  .tr-lead { padding-top:8px }
-  #md-trial .tr-result { padding-block:12px }
-  .tr-actions { margin:10px 0 6px }
-  .tr-share { margin-top:6px; padding-top:0 }
-  .tr-detail { display:grid; grid-template-columns:1fr auto; align-items:center }
-  .tr-points { grid-column:2; grid-row:1/3; margin:0 }
-  .tr-points b { font-size:38px }
-  .tr-points span { display:none }
-  #md-trial .tr-advice { grid-column:1/-1; margin:8px 0 }
+  .tr-art { height:clamp(146px,100dvh - 412px,180px) }
+  .tr-paper { transform:rotate(-6deg) scale(.68) }
+  .tr-sample-row { height:34px }
+  .tr-lead { padding-top:12px }
 }
+@media (max-height:550px) { .tr-art { display:none } }
 @media (max-width:719px), (max-height:610px) {
   #md-trial[data-step="run"] {
     --top:env(safe-area-inset-top,0px); --bottom:env(safe-area-inset-bottom,0px); --bar:52px; --caps:30px;
@@ -280,23 +225,6 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
   .tr-audio-info { grid-column:2; grid-row:3; margin-top:0; font-size:11px }
   #md-trial [data-act="preview"] { font-size:13px }
   .tr-lead .tr-msg { grid-column:1/-1 }
-  #md-trial .tr-result { grid-template-columns:minmax(0,.8fr) minmax(260px,1.2fr); padding:12px 16px; column-gap:16px }
-  .tr-detail { display:block }
-  #md-trial .tr-detail .tr-kicker { font-size:13px }
-  #md-trial .tr-result h2 { font-size:21px; margin:4px 0 2px }
-  .tr-points { font-size:16px }
-  .tr-points b { font-size:37px }
-  #md-trial .tr-advice { margin:6px 0; font-size:13px }
-  .tr-review { padding:8px 6px 4px }
-  .tr-review dt,.tr-grid th { font-size:11px }
-  #md-trial .tr-review dd { font-size:16px }
-  .tr-grid { margin-top:6px; font-size:13px }
-  .tr-grid th,.tr-grid td,.tr-grid thead th { height:23px }
-  .tr-grid th:first-child { width:45px }
-  .tr-actions { margin:10px 0 6px }
-  #md-trial .tr-actions :is(.tr-primary,.tr-secondary) { min-height:44px; font-size:15px }
-  .tr-share { margin-top:6px; padding:0 }
-  #md-trial .tr-next,#md-trial .tr-copy .tr-msg { font-size:12px }
 }
 /* 휴대폰 확대 화면. 타이머와 완료 버튼 사이에서 답안지만 위아래로 넘깁니다. */
 @media screen and (max-width:319px) {
@@ -307,6 +235,7 @@ html:has(#md-trial[open]) { overflow:hidden; overscroll-behavior:none }
   #md-trial [data-act="sound"] svg { width:16px }
   #md-trial [data-act="close"] { width:36px; flex:none }
   .tr-ready { padding-inline:8px }
+  .tr-art { display:none }
   .tr-lead { padding:8px 0 4px }
   #md-trial .tr-ready h2 { font-size:clamp(24px,11vw,30px) }
   .tr-select { display:grid; grid-template-columns:minmax(0,1fr); height:auto; gap:4px }

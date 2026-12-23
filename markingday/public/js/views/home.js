@@ -21,24 +21,28 @@ export function home() {
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
   const tg = Object.entries(g.targets).filter(([, v]) => v);
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
-  const label = dd === null ? '목표일 정하기' : `${esc(g.dday.label || '목표일')} · ${dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd}`;
+  const label = dd === null ? '목표일 정하기' : esc(g.dday.label || '목표일');
+  const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const next = homeStep(R, g.targets, dueN, history), active = history.last;
   const fresh = !last && !active, study = studyToday(), sys = store.get('cfg', {})?.sys === 'y27' ? '2027 선택형' : '2028 통합형';
   app.innerHTML = `
   <header class="dash-head">
     <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 학습</h1></div>
-    <button class="dash-goal" data-go="goals">${icon('target')}<span>${label}</span>${icon('arrow')}</button>
+    <button class="dash-goal" data-go="goals">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
     <button class="dash-account" data-go="account" aria-label="계정과 설정">${icon('user')}</button>
   </header>
   <section class="learn-launch" aria-label="오늘의 연습">
     <article class="learn-focus" aria-labelledby="learn-next">
       <div class="learn-copy">
-        <p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : 'pen')}<span>${esc(next.label)}</span></p>
+        <p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : next.kind === 'resume' ? 'study' : 'pen')}<span>${esc(next.label)}</span></p>
         <h2 id="learn-next">${esc(next.title)}</h2>
         <p class="learn-detail">${esc(next.detail)}</p>
-        <button type="button" id="now-go">${esc(next.btn)} ${icon('arrow')}</button>
+        <div class="learn-actions">
+          <button type="button" id="now-go">${esc(next.btn)} ${icon('arrow')}</button>
+          ${next.kind === 'drill' && next.count > 5 ? '<button type="button" id="quick-five">5칸 워밍업</button>' : ''}
+        </div>
       </div>
-      ${sampleSheet()}
+      ${coach(next, active)}
     </article>
     <div class="learn-modes">
       <div class="learn-cap"><h2>실전 모의고사</h2><button data-go="noise">${icon('sound')}시험장 소리</button></div>
@@ -91,6 +95,8 @@ export function home() {
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
   $('#now-go').onclick = () => runNext(next, latest[next.sub]);
+  const warmup = $('#quick-five');
+  if (warmup) warmup.onclick = () => go('drill', { count: 5 });
   $('#review-today').onclick = () => go('notes', { dueToday: true });
   bindTasks();
   const selectDay = i => {
@@ -125,11 +131,11 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day 
 function homeStep(records, targets, dueN, history) {
   if (pendingRun() && isCurrent()) {
     const exam = S.run.queue.slice(S.run.i).some(q => q && !q.brk);
-    return { kind: 'resume', label: '이어서 하기', title: exam ? '보던 시험으로' : '채점할 답안',
+    return { kind: 'resume', label: '이어서 하기', title: exam ? '진행 중인 시험' : '채점할 답안',
       detail: exam ? '시험 시간은 계속 흐르고 있습니다.' : '제출한 답안의 채점을 마치면 시험 기록에 저장됩니다.', btn: exam ? '시험 이어 보기' : '채점 이어 하기' };
   }
   const day = today(), step = nextStep({ recs: records, targets, dueN, day });
-  if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '복습할 날짜가 된 문항을 다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
+  if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   const replay = replayStep(records, day);
   if (replay) return replay;
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
@@ -170,43 +176,16 @@ function runNext(n, rec) {
   go('setup');
 }
 
-function sampleSheet() {
-  // 홈의 예시 답안지에는 개인 답안과 무관한 고정 무늬만 그려요.
-  const rows = [2, 4, 1, 3, 5, 2, 4, 1].map((v, i) => `<g transform="translate(0 ${80 + 24 * i})">
-    <rect x="6" y="-3" width="8" height="5" fill="#142343"/>
-    <text x="32" y="4" font-weight="700">${i + 1}</text>
-    ${[1, 2, 3, 4, 5].map(k => `<g transform="translate(${39 + k * 24} 0)">
-      <ellipse rx="7" ry="9" stroke="${v === k ? '#142343' : '#ed786b'}" stroke-width="1.4" fill="${v === k ? '#142343' : 'white'}"/>
-      ${v === k ? '' : `<text y="3.5">${k}</text>`}</g>`).join('')}
-    <path d="M20 12H178" stroke="#f2a199" stroke-width="${i === 4 ? 1.8 : .6}"/>
-  </g>`).join('');
-  return `<div class="learn-art" aria-hidden="true">
-    <svg viewBox="0 0 300 276" focusable="false">
-      <defs><linearGradient id="learn-ink" x1="0" y1="0" x2="0" y2="1">
-        <stop stop-color="#192547"/><stop offset=".22" stop-color="#4a5e84"/><stop offset=".32" stop-color="#253658"/><stop offset=".78" stop-color="#101c38"/><stop offset="1" stop-color="#09132d"/></linearGradient></defs>
-      <rect x="28" y="38" width="194" height="286" rx="7" fill="#b9d7ff" transform="rotate(-7 125 145)"/>
-      <g transform="translate(40 28) rotate(10 98 139)">
-        <rect width="196" height="285" y="7" rx="6" fill="#15309c" opacity=".22"/>
-        <rect width="196" height="285" rx="6" fill="#fffdf9"/>
-        <text x="20" y="34" font-weight="900" fill="#142343" font-size="18">OMR 답안지</text>
-        <path d="M132 17v18m5-18v18m8-18v18m5-18v18m5-18v18m9-18v18m5-18v18m5-18v18" stroke="#142343" stroke-width="2.5"/>
-        <path d="M140 17v18m20-18v18m17-18v18" stroke="#142343"/>
-        <path d="M20 265V49H178V265M45 49V265" stroke="#ef796e" fill="none" stroke-width="1.4"/>
-        <rect x="20" y="48" width="158" height="20" fill="#e96860"/>
-        <g text-anchor="middle" font-size="10" font-weight="600" fill="#db5b53">
-          <text fill="white" y="61" x="32">번호</text><text fill="white" y="61" x="111">답 란</text>${rows}
-        </g>
-      </g>
-      <g transform="translate(178 221) rotate(-59)">
-        <rect x="9" y="-18" width="186" height="24" rx="10" fill="#0b1e54" opacity=".14"/>
-        <path d="M0 0l18-7V7z" fill="#0f1830"/><path d="M11-6l21-6v24L11 6z" fill="#344765"/>
-        <rect x="27" y="-12" width="176" height="24" rx="5" fill="url(#learn-ink)"/>
-        <path d="M31-11v22m6-22v22m103-22v22" stroke="#7691be" stroke-width="2"/>
-        <path d="M147-12v24" stroke="#fa8c76" stroke-width="6"/>
-        <text x="51" y="3.8" font-size="9.3" font-weight="800" fill="#f9fcff" letter-spacing="1.2">MARKING DAY</text>
-        <rect x="155" y="-10" width="44" height="4" rx="2" fill="#7990b5"/>
-      </g>
-    </svg>
+// 오늘 할 일과 마지막 마킹 결과에 맞는 콕이만 불러옵니다. 시험 중에는 표시하지 않습니다.
+function coach(next, last) {
+  let pose = 'cheer';
+  if (next.kind === 'drill') pose = !last ? 'base' : last.miss ? 'think' : 'happy';
+  else if (['review', 'replay', 'resume'].includes(next.kind)) pose = 'think';
+  const file = `img/mascot/${pose}`;
+  return `<div class="learn-art" data-pose="${pose}" aria-hidden="true">
+    <img src="${file}-256.webp?v=154" srcset="${file}-256.webp?v=154 256w, ${file}-512.webp?v=154 512w"
+      sizes="(max-width:530px) 39vw, (max-width:730px) 192px, (max-width:1140px) 150px, 204px"
+      width="256" height="256" fetchpriority="high" alt="">
   </div>`;
 }
 

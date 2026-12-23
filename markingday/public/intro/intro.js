@@ -1,7 +1,9 @@
 import { NOISE_PRESETS, stepGain, stepRate, SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
 import { publicPage } from './public-page.js';
-import { initTrial } from './trial.js';
+import { initTrial, today, shareTrial } from './trial.js?v=154';
+import { subjects } from './trial-view.js?v=154';
+import { drawTrial, saveTrialImage } from './trial-image.js?v=154';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 
 const $ = s => document.querySelector(s);
@@ -37,6 +39,9 @@ function showMarks() {
   $('.check-title h3').textContent = missed === 2 ? '다른 두 칸을 고쳐 보세요' : missed ? '다른 칸을 고쳐 보세요' : '다섯 칸 점검 완료';
   $('#feedback').textContent = missed ? `시험지와 다른 답 ${missed}개` : '5칸 모두 정확합니다.';
   $('#feedback').classList.toggle('done', !missed);
+  const face = $('#check-face'), pose = missed ? 'think-128' : 'happy-256';
+  if (!face.src.endsWith(pose + '.webp?v=154')) face.src = 'img/mascot/' + pose + '.webp?v=154';
+  $('#next-trial').hidden = !!missed;
 }
 sheet.addEventListener('click', e => {
   const btn = e.target.closest('[data-value]');
@@ -46,6 +51,68 @@ sheet.addEventListener('click', e => {
 });
 $('#reset').onclick = () => { marks.splice(0, marks.length, ...answers); showMarks(); };
 showMarks();
+
+// 초대장을 연 시점의 한국 날짜를 고정합니다. 자정이 지나도 두 사람이 같은 세트로 시작합니다.
+function prepareInvite() {
+  const ticket = $('#together'), select = $('#set-subject'), qr = $('#set-qr');
+  const start = $('#set-start'), copy = $('#set-copy'), field = $('#set-url'), note = $('#set-message');
+  const seed = today(), date = $('#set-date');
+  date.dateTime = `${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}`;
+  date.textContent = `${+seed.slice(4, 6)}월 ${+seed.slice(6)}일 세트`;
+  for (const key of subjects) {
+    select.add(new Option(SUBJECTS28[key].name, key));
+  }
+  const change = () => {
+    const subject = select.value;
+    $('label[for="set-subject"]').textContent = `초대할 세트 · ${SUBJECTS28[subject].period}교시`;
+    const url = new URL('intro.html', location.href);
+    url.search = new URLSearchParams({ set: seed, subject });
+    url.hash = 'trial';
+    field.value = start.href = url.href;
+    field.hidden = true;
+    note.textContent = '';
+    try {
+      drawTrial(qr.getContext('2d'), 0, 0, 8, seed, subject);
+    } catch {
+      // 그리기를 제한한 브라우저에서도 링크 초대와 직접 연습은 가능합니다.
+      ticket.querySelector('.meet-ticket').classList.add('no-code');
+    }
+  };
+  select.addEventListener('change', change);
+  const share = $('#set-share');
+  share.hidden = typeof navigator.share !== 'function';
+  $('#set-save').addEventListener('click', () => {
+    try {
+      saveTrialImage(select.value, seed, null, $('.meet-top img'), $('.meet-buddy'));
+      note.textContent = '초대장 다운로드를 요청했습니다.';
+    } catch {
+      note.textContent = '저장할 수 없습니다. 초대 링크를 복사해 주세요.';
+    }
+  });
+  for (const button of [copy, share]) button.addEventListener('click', async () => {
+    const url = start.href;
+    try {
+      if (button === share) await shareTrial(url);
+      else await navigator.clipboard.writeText(url);
+      if (url !== start.href) return;
+      field.hidden = true;
+      note.textContent = button === share ? '' : `${SUBJECTS28[select.value].name} 초대 링크를 복사했습니다.`;
+    } catch (err) {
+      if (url !== start.href || (button === share && err?.name === 'AbortError')) return;
+      if (button === share) {
+        note.textContent = '공유 메뉴를 열 수 없습니다. 링크 복사를 이용하세요.';
+        return;
+      }
+      note.textContent = '아래 링크를 선택해 복사하세요.';
+      field.hidden = false;
+      field.focus();
+      field.select();
+    }
+  });
+  change();
+  ticket.hidden = false;
+}
+prepareInvite();
 
 // 첫 화면은 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
 const listen = $('#listen'), scene = $('#scene'), ambient = $('#ambient'), note = $('#ambient-status');

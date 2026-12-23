@@ -13,12 +13,12 @@
 <meta property="og:title" content="마킹데이 학원용 · 이름 찍힌 OMR 답안지와 사진 채점">
 <meta property="og:description" content="반 명단 붙여넣기 → 이름 찍힌 답안지 인쇄 → 휴대폰으로 찍으면 채점·성적표.">
 <meta property="og:url" content="https://markingday.vercel.app/academy.html">
-<meta property="og:image" content="https://markingday.vercel.app/icons/og.jpg">
+<meta property="og:image" content="https://markingday.vercel.app/icons/og.jpg?v=154">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icons/favicon.ico" sizes="48x48">
-<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
+<link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <style>
 :root{
   --bg:#f5f7fd;--card:#fff;--ink:#142044;--ink2:#455475;--ink3:#5d6b87;--line:#dfe5f1;--soft:#edf1fa;
@@ -36,7 +36,8 @@ a{color:inherit}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--card);padding:8px 12px;border-radius:10px}
 .wrap{max-width:880px;margin:0 auto;padding:0 20px}
 header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
-.logo{font-weight:900;letter-spacing:-.04em;font-size:18px;text-decoration:none}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:900;letter-spacing:-.04em;font-size:18px;text-decoration:none}
+@media(max-width:425px){header.top{flex-wrap:wrap;gap:12px}.top .btn.sm{padding:0 10px;font-size:13px}.top .logo{gap:5px;font-size:16px}.top .logo small{margin-left:0}}
 .logo small{font-weight:700;color:var(--ink3);font-size:13px;margin-left:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 22px;border-radius:14px;
   background:var(--accbtn);color:#fff;font-weight:800;font-size:16px;text-decoration:none;letter-spacing:-.02em}
@@ -84,12 +85,13 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 ol.steps{list-style:none}
 @media(prefers-reduced-motion:no-preference){.btn{transition:filter .2s}}
 </style>
+<link rel="stylesheet" href="css/brand.css">
 </head>
 <body>
 <a class="skip" href="#main">본문으로</a>
 <div class="wrap">
 <header class="top">
-  <a class="logo" href="/">마킹데이<small>학원용</small></a>
+  <a class="logo" href="intro.html"><img src="icons/logo.svg?v=154" width="32" height="32" alt=""><span class="md-word">마킹데이</span><small>학원용</small></a>
   <a class="btn sm" href="/#academy">학원용 시작하기</a>
 </header>
 

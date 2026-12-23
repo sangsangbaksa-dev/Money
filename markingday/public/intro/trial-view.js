@@ -14,8 +14,10 @@ const paths = {
   mute: 'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5',
   retry: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
   qr: 'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v3h4v3m-6 0v-1m6-5v-1',
+  change: 'M3 7h17l-4-4m5 14H4l4 4',
   link: 'M8 9l-3 3a5 5 0 1 0 7 7l2-2m2-2 3-3a5 5 0 1 0-7-7l-2 2m-2 9 8-8',
   save: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  share: 'M12 15V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2',
   wave: 'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
   stop: 'M6 6h12v12H6z',
   tick: 'M5 12l5 5L20 7',
@@ -26,11 +28,13 @@ const icon = key => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden
 
 export const soundLabel = muted => muted ? `${icon('mute')}무음` : `${icon('speaker')}소리 켜짐`;
 export const previewLabel = playing => playing ? `${icon('stop')}듣기 중지` : `${icon('wave')}준비 방송 듣기`;
+const buddy = pose => `<img class="tr-buddy" src="img/mascot/${pose}-${pose === 'base' ? 256 : 512}.webp?v=154" width="112" height="112" alt="">`;
 
 export function shell() {
   return `<div class="tr-top">
-      <div class="tr-logo"><img src="icons/logo.svg" width="28" height="28" alt="">마킹데이</div>
+      <div class="tr-logo"><img src="icons/logo.svg?v=154" width="28" height="28" alt=""><span class="md-word">마킹데이</span></div>
       <button type="button" data-act="sound"></button>
+      <button type="button" data-act="change" hidden>${icon('change')}과목 변경</button>
       <button type="button" data-act="close" aria-label="체험 닫기">${icon('close')}</button>
     </div>
     <div class="tr-body"></div>`;
@@ -47,6 +51,7 @@ function sample() {
       ${rows}
       <div class="tr-edge"></div>
     </div>
+    ${buddy('base')}
   </div>`;
 }
 
@@ -101,14 +106,16 @@ export function exam(subject, answers) {
 }
 
 function advice(answers, picks, wrong, blank) {
-  if (!wrong.length && !blank.length) return '10문항을 모두 정확히 옮겼습니다. 실전에서도 다섯 문항마다 번호를 확인하세요.';
+  if (!wrong.length && !blank.length) return '<strong>모두 정확히 옮겼습니다.</strong> 실전에서도 다섯 문항마다 번호를 확인하세요.';
+  if (blank.length === answers.length) return '먼저 1번부터 5번까지만 옮겨 보세요. 다음 다섯 문항도 같은 방법으로 연습합니다.';
   for (const i of wrong) {
     const shifted = [-1, 1].find(offset => [i, i + 1, i + 2].every(j => wrong.includes(j) && picks[j] === answers[j + offset]));
-    if (shifted) return `${i + 1}번부터 세 문항이 ${shifted < 0 ? '앞' : '뒤'} 문항의 답과 같습니다. 한 칸씩 밀렸는지 확인하세요.`;
+    if (shifted) return `<strong>${i + 1}~${i + 3}번은 바로 ${shifted < 0 ? '앞' : '뒤'} 문항의 답과 같습니다.</strong> 한 칸씩 밀렸는지 확인하세요.`;
   }
-  if (blank.length && !wrong.length) return `${blank[0] + 1}번이 비었습니다. 다섯 문항씩 옮긴 뒤 빈칸부터 확인하세요.`;
+  if (blank.length && !wrong.length) return `<strong>${blank[0] + 1}번이 비었습니다.</strong> 다섯 문항씩 옮긴 뒤 빈칸부터 확인하세요.`;
   const i = wrong[0];
-  return `${i + 1}번은 시험지의 ${answers[i]}번을 ${picks[i]}번으로 옮겼습니다. 문항 번호와 답을 짝지어 읽어 보세요.`;
+  const mark = n => '①②③④⑤'[n - 1];
+  return `<strong>${i + 1}번은 시험지 ${mark(answers[i])}, OMR ${mark(picks[i])}입니다.</strong> 문항 번호와 답을 짝지어 읽어 보세요.`;
 }
 
 function grid(answers, picks) {
@@ -127,16 +134,32 @@ function grid(answers, picks) {
   </table>`;
 }
 
+// 클립보드에 쓸 수 없는 기기에는 같은 주소를 직접 복사할 수 있게 표시합니다.
+function copyStatus() {
+  return `<div class="tr-copy">
+    <p class="tr-msg" role="status"></p>
+    <input type="text" readonly hidden aria-label="도전 링크" inputmode="none">
+  </div>`;
+}
+
 // 초대 화면은 옆 사람과 열어도 직전 점수가 보이지 않게 분리합니다.
 export function invite(subject) {
   return `<div class="tr-invite">
-    <div>
-      <p class="tr-kicker">${title(subject)} · 30초 마킹 도전</p>
-      <h2 id="tr-title" tabindex="-1">같은 10문항에<br>도전해 보세요</h2>
-      <p class="tr-instructions">휴대폰 카메라로 QR을 비춰 보세요.<br>점수와 답은 각자 확인합니다.</p>
+    <div class="tr-invite-info">
+      <p class="tr-kicker">${SUBJECTS28[subject].name} · 30초 마킹 도전</p>
+      <div class="tr-pair">
+        <h2 id="tr-title" tabindex="-1">답은 같이,<br>결과는 각자.</h2>
+        ${buddy('cheer')}
+      </div>
+      <p class="tr-instructions">카메라로 QR을 비추면<br>같은 10문항이 열립니다.</p>
     </div>
     <canvas width="360" height="360" role="img" aria-label="같은 세트 도전용 QR 코드"></canvas>
-    <button type="button" class="tr-secondary" data-act="back">내 결과로 돌아가기</button>
+    <div class="tr-share-actions">
+      <button type="button" class="tr-primary" data-act="copy">${icon('link')}링크 복사</button>
+      <button type="button" class="tr-secondary" data-act="invite-save" aria-label="초대장 저장 · 점수가 없는 QR 이미지 다운로드">${icon('save')}초대장 저장</button>
+    </div>
+    ${copyStatus()}
+    <button type="button" data-act="back">내 결과로 돌아가기</button>
   </div>`;
 }
 
@@ -154,12 +177,19 @@ export function result(subject, answers, picks, elapsed, previous) {
     if (!n) blank.push(i);
     else if (n !== answers[i]) wrong.push(i);
   });
+  const count = answers.length - wrong.length - blank.length;
+  const perfect = count === answers.length;
+  const name = SUBJECTS28[subject].name;
   return `<div class="tr-result">
     <div class="tr-detail">
-      <p class="tr-kicker">${SUBJECTS28[subject].name} · ${elapsed >= 30000 ? '시간 종료' : '마킹 완료'}</p>
-      <h2 id="tr-title" tabindex="-1">마킹 결과</h2>
-      <div class="tr-points"><b>${10 - wrong.length - blank.length}</b> / 10<span>문항 일치</span></div>
-      ${compare(10 - wrong.length - blank.length, elapsed, previous)}
+      <div class="tr-pair">
+        <h2 id="tr-title" tabindex="-1" aria-label="${name} 마킹 결과, 10문항 중 ${count}개 일치">
+          <span class="tr-kicker">${name} · ${elapsed >= 30000 ? '시간 종료' : '마킹 완료'}</span>
+          <span class="tr-points"><b>${count}</b> / 10 <span>문항 일치</span></span>
+        </h2>
+        ${buddy(perfect ? 'happy' : 'think')}
+      </div>
+      ${compare(count, elapsed, previous)}
       <p class="tr-advice">${advice(answers, picks, wrong, blank)}</p>
     </div>
     <div class="tr-review">
@@ -169,21 +199,22 @@ export function result(subject, answers, picks, elapsed, previous) {
         <div><dt>소요 시간</dt><dd>${(elapsed / 1000).toFixed(1)}초</dd></div>
       </dl>
       ${grid(answers, picks)}
+      <button type="button" data-act="save" aria-label="내 점수 카드 저장 · 결과 이미지 다운로드">${icon('save')}내 점수 카드 저장</button>
+      <p class="tr-receipt" role="status"></p>
     </div>
     <div class="tr-actions">
-      <button type="button" class="tr-secondary" data-act="retry">${icon('retry')}같은 세트 재도전</button>
-      <a class="tr-primary" href="./?practice=${subject}&amp;omr=transfer#setup" data-app>${subject === 'lang2' ? '5교시' : SUBJECTS28[subject].name} 실전 연습 ${icon('arrow')}</a>
+      <button type="button" class="${perfect ? 'tr-secondary' : 'tr-primary'}" data-act="retry">${icon('retry')}같은 세트 재도전</button>
+      <a class="${perfect ? 'tr-primary' : 'tr-secondary'}" href="./?practice=${subject}&amp;omr=transfer#setup" data-app>${subject === 'lang2' ? '5교시' : name} 실전 연습 ${icon('arrow')}</a>
     </div>
-    <p class="tr-next">실전 연습은 OMR 옮기기로 이어집니다. 로그인 후 방식을 바꿀 수 있습니다.</p>
+    <p class="tr-next">실전 연습은 로그인 후 OMR 옮기기로 이어집니다.</p>
     <div class="tr-share">
-      <button type="button" data-act="change">과목 변경</button>
-      <button type="button" data-act="copy">${icon('link')}도전 링크 복사</button>
-      <button type="button" data-act="qr">${icon('qr')}초대 QR</button>
-      <button type="button" data-act="save" aria-label="결과 저장 · 이미지 다운로드">${icon('save')}결과 저장</button>
+      <div><strong>친구와 같은 10문항에 도전</strong><p>링크와 QR에는 내 점수와 답이 담기지 않습니다.</p></div>
+      <div class="tr-share-actions">
+        <button type="button" data-act="copy">${icon('link')}링크 복사</button>
+        <button type="button" data-act="qr">${icon('qr')}초대 QR</button>
+        ${typeof navigator.share === 'function' ? `<button type="button" data-act="share" aria-label="링크 공유 · 내 점수와 답 제외">${icon('share')}공유</button>` : ''}
+      </div>
     </div>
-    <div class="tr-copy">
-      <p class="tr-msg" role="status">링크와 QR에는 내 점수와 답이 포함되지 않습니다.</p>
-      <input type="text" readonly hidden aria-label="도전 링크" inputmode="none">
-    </div>
+    ${copyStatus()}
   </div>`;
 }

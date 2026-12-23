@@ -7,7 +7,7 @@ export function savePlan(plan) {
   canvas.width = 1080;
   canvas.height = 530 + 120 * n + 64 * (n - 1);
   const ctx = canvas.getContext('2d');
-  const ink = '#101c38', muted = '#4b6081', blue = '#2456e9';
+  const ink = '#121f43', muted = '#4b6081', blue = '#2852ee';
   const face = '"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
   function text(value, x, y, size, weight, color, align = 'left', width = 956) {
     ctx.fillStyle = color;
@@ -22,10 +22,14 @@ export function savePlan(plan) {
 
   rect(0, 0, 1080, canvas.height, '#fff');
   rect(0, 0, 1080, 332, blue);
-  text('마킹데이', 62, 83, 38, 820, '#fff');
-  text('총 ' + plan.duration, 749, 83, 33, 680, '#fff', 'right');
-  text('2028 수능 연습 시간표', 60, 190, 74, 810, '#fff', 'left', 695);
-  text(`${plan.label}  ·  ${plan.custom ? '내 연습 시각 기준' : '일반 수험생 기준'}`, 62, 272, 36, 650, '#fff', 'left', 695);
+  const symbol = document.querySelector('.brand img');
+  const buddy = document.getElementById('plan-buddy');
+  const loaded = img => img?.complete && img.naturalWidth;
+  if (loaded(symbol)) ctx.drawImage(symbol, 55, 30, 68, 68);
+  text('마킹데이', loaded(symbol) ? 130 : 62, 79, 38, 820, '#fff');
+  text(`2028 수능 연습 시간표  ·  ${plan.label}`, 749, 78, 32, 670, '#fff', 'right', 425);
+  text(`${plan.start} → ${plan.end}`, 58, 194, 78, 820, '#fff', 'left', 702);
+  text(`${plan.custom ? '내 연습 시각' : '일반 수험생 기준'}  ·  쉬는 시간 포함 ${plan.duration}`, 62, 265, 33, 630, '#e8efff', 'left', 695);
   const query = new URLSearchParams({ range: plan.scope, start: plan.start });
   drawCode(ctx, 795, 54, 5, '2028.html?' + query);
   let y = 357;
@@ -43,9 +47,10 @@ export function savePlan(plan) {
     }
   }
   rect(60, y + 31, 960, 2, '#dce4f4');
-  text('사회·과학탐구 기준 연습용입니다. 실제 수능은 시험장 안내를 확인하세요.', 62, y + 85, 28, 550, muted);
+  text('사회·과학탐구 기준 연습용입니다. 실제 시험장 안내를 확인하세요.', 62, y + 88, 27, 550, muted, 'left', 761);
+  if (loaded(buddy)) ctx.drawImage(buddy, 876, y + 46, 139, 105);
   text('QR로 이 시간표 열기', 62, y + 135, 30, 720, blue);
-  text('markingday.vercel.app/2028.html', 1018, y + 135, 29, 640, muted, 'right');
+  text('markingday.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
   if (!link.href.startsWith('data:image/png')) throw new Error('image');
