@@ -69,6 +69,15 @@ try {
     const seen = S.run.queue.slice(0, S.run.i).filter(x => !x.brk).map(x => x.key).join(',');
     check(seen === 'kor', '지나온 교시와 채점 목록이 어긋남: ' + seen);
 
+    // 손상된 설정·문항 자료를 되살리려다 앱 전체가 멈추지 않도록 검사합니다.
+    const saved = JSON.parse(localStorage.getItem('md.examRun'));
+    const invalid = fn => { const x=structuredClone(saved);fn(x.run);return x; };
+    const recovered=restoreRun(invalid(r=>{r.cfg.sys='constructor';}));
+    check(recovered?.cfg.sys==='y28','손상된 수능 체제 기본값 복구 실패');
+    check(!restoreRun(invalid(r=>{r.queue.find(q=>!q.brk).key='constructor';})),'잘못된 과목 복원');
+    check(!restoreRun(invalid(r=>{r.cfg=null;})),'설정 없는 시험 복원');
+    check(!restoreRun(invalid(r=>{r.queue.find(q=>!q.brk).spec.q=-1;})),'잘못된 문항 수 복원');
+    check(!restoreRun(invalid(r=>{r.queue.find(q=>!q.brk).marks={1:'잘못된 마킹'};})),'손상된 답 데이터 복원');
     // 2. 시험 중에 기기가 잠들면, 보던 교시만 채점하고 아직 안 지난 교시부터 이어 갑니다.
     await play({ omr: 'digital' });
     now += 5 * 3600e3; pulse(); await settle();

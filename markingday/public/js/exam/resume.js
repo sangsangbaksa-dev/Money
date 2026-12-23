@@ -15,18 +15,26 @@ export const ungraded = r => (r?.done || []).filter(s => !s.saved);
 // 새로고침 전에 남겨 둔 시험을 되살려요. JSON에 빠지는 배점 함수(defaultPts)는 다시 붙이고,
 // 꺼져 있던 시간은 화면 이탈로 세지 않아요. 볼 것도 채점할 것도 없으면 null
 export function restoreRun(x) {
-  const r = x?.run, age = Date.now() - x?.at;
+  const r = x?.run, age = Number.isFinite(x?.at) ? Date.now() - x.at : Infinity;
   if (!ownRun(r) || !Array.isArray(r?.queue) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length || !(age < KEEP_MS)) return null;
+  if (!r.cfg || typeof r.cfg !== 'object' || Array.isArray(r.cfg) || !['suneung','naesin'].includes(r.mode)) return null;
   // 끝까지 본 교시만 채점합니다. 쉬는 시간에 그만두면 보지 않은 교시가 뒤에 남아 있습니다.
   const completed = r.queue.slice(0, r.i).filter(q => q && !q.brk);
   r.done = completed.slice(0, r.done?.length ?? completed.length);
   if (!(age < LIVE_MS)) r.i = r.queue.length;
   if (!hasNext(r) && !ungraded(r).length) return null;
-  const c = r.cfg || {}; setSys(c.sys);
+  const c = r.cfg; c.sys = setSys(c.sys);
   for (const q of r.queue) if (q && !q.brk) {
     const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : subjectSpec(S.SYSK, q.key, q.spec?.mathLayout || c.mathLayout);
     if (!fresh) return null;
-    q.spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
+    const spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
+    // 손상된 임시 저장값은 실행시키지 않아 다른 화면까지 멈추는 일을 막습니다.
+    if (!Number.isInteger(spec.q) || spec.q < 1 || spec.q > 100 || !Number.isFinite(spec.min) || spec.min <= 0 || spec.min > 300
+      || (spec.short != null && (!Array.isArray(spec.short) || spec.short.some(n => !Number.isInteger(n) || n < 1 || n > spec.q)))
+      || (spec.choices != null && !Array.isArray(spec.choices))) return null;
+    q.marks ??= {};
+    if (typeof q.marks !== 'object' || Array.isArray(q.marks) || Object.values(q.marks).some(m => !Array.isArray(m))) return null;
+    q.spec = spec;
   }
   if (r.queue[r.i]) r.queue[r.i].awayAt = null;
   r.owner ??= startOwner();

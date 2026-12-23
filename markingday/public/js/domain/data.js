@@ -95,7 +95,9 @@ export const SYSTEMS = {
 // 예시문항 안내 자료집 부록 p.120 (인천광역시 학교 누리집에 게시된 평가원 자료)
 // https://yeonsug.icehs.kr/boardCnts/fileDown.do?fileSeq=32644d2af86357cd83988e75444fd229#page=126
 export function subjectSpec(sys, key, mathLayout) {
-  const current = SYSTEMS[sys] || SYSTEMS.y28, base = current.SUBJECTS[key];
+  const current = typeof sys === 'string' && Object.hasOwn(SYSTEMS, sys) ? SYSTEMS[sys] : SYSTEMS.y28;
+  if (typeof key !== 'string' || !Object.hasOwn(current.SUBJECTS, key)) return undefined;
+  const base = current.SUBJECTS[key];
   if (current !== SYSTEMS.y28 || key !== 'math' || mathLayout !== 'sample28') return base;
   return { ...base, mathLayout: 'sample28', short: [22, 23, 24, 25, 26, 27, 28, 29, 30],
     defaultPts: n => n <= 3 ? 2 : n <= 13 || (n >= 22 && n <= 25) ? 3 : 4 };
