@@ -1,0 +1,1 @@
+2026-12-23T14:02:10.329Z | suneungsiljeon rename, markingday, progress rounds, omr tape fix, vercel deploy, academy test data | Rename Korean exam-practice PWA 마킹데이 → 수능실전 (folder markingday/, repo sangsangbaksa-dev/Money), new URL suneungsiljeon.v | 2026-12-23/handoff-2026-12-23T14-02-10-329Z.md
