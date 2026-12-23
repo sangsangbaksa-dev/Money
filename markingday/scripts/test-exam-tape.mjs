@@ -76,6 +76,13 @@ try {
     now = current().t0 + current().spec.min * 60000 - 1000;
     bubble(1, 5).click(); await wait(8000);
     check(S.run.done[0].marks[1].join() === '4' && !S.run.done[0].tapes, '종료 이후 수정이 채점에 반영됨');
+    play('kor', { prep: '0', fix: 'tape', omr: 'transfer' });
+    $('#strip .sb[data-q="1"][data-v="2"]').click();
+    const recorded = current().tm[1];
+    $('#tstart').click(); bubble(1, 2).click(); bubble(1, 4).click();
+    check(row(1).classList.contains('taping') && current().marks[1][0]===2,'옮기기 모드 OMR 수정테이프 제외됨');
+    await wait(6300);
+    check(current().marks[1][0]===4 && current().tm[1]===recorded,'옮기기 OMR 수정으로 시험지 답 풀이시각 변경');
     play('kor', { prep: '0', fix: 'free' });
     bubble(1, 2).click(); bubble(1, 3).click();
     check(current().marks[1].join() === '3' && !row(1).classList.contains('taping'), '바로 고치기에서 잠김');

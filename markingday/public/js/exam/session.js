@@ -81,6 +81,7 @@ export function bindStrip(el, sess) {
   el.onclick = e => {
     const b = e.target.closest('.sb'); if (!b || ended()) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
+    if (!sess.tx) { S.cur = +q; markCur(false); }
     $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
@@ -88,7 +89,7 @@ export function bindStrip(el, sess) {
     const t = e.target; if (!t.matches('.si')) return;
     if (ended()) { t.value = sess.strip?.[t.dataset.q] ?? ''; return; }
     const v = t.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3);
-    t.value = v; set(t.dataset.q, v);
+    t.value = v; if (!sess.tx) { S.cur = +t.dataset.q; markCur(false); } set(t.dataset.q, v);
   };
 }
 export function exam(scheduledStart) {

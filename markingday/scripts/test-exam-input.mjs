@@ -96,6 +96,14 @@ try {
     check(S.cur===22,'단답형끼리 위 화살표 이동 실패');
     press(document.activeElement,'Backspace'); check($('#o22').textContent==='-','단답형 전체 마킹 지우기 실패');
 
+    play('math', { mathLayout:'sample28', omr:'transfer', prep:'0' });
+    const strip = (q,v) => $('#strip .sb[data-q="' + q + '"][data-v="' + v + '"]');
+    strip(8,1).focus();check(S.cur===8,'시험지 직접 선택한 문항으로 이동 실패');
+    press(strip(8,1),'4');check(current().strip[8]===4 && !current().strip[1] && S.cur===9,'시험지 단축키가 다른 문항을 마킹함');
+    check(document.activeElement.dataset.q==='9','다음 시험지 문항으로 포커스 이동 실패');
+    strip(21,1).focus();press(strip(21,1),'3');check(S.cur===22 && document.activeElement.matches('#strip .si[data-q="22"]'),'시험지 객관식에서 단답형 이동 실패');
+    $('#tstart').click();strip(8,1).focus();press(strip(8,1),'5');check(!current().marks[8]?.length && !current().marks[1]?.length,'옮기기 중 시험지 포커스에서 OMR 답을 기록함');
+
     play('naesin', { nq: 20, nmin: 40, nsub: '수학' });
     for (const k of ['g', 'c0', 'c1', 'n0', 'n1']) bubble(k, 1).click();
     check(locked() && !current().tm, '내신 학년·반·번호 마킹 중 본령 변경');

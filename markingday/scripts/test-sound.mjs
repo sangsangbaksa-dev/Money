@@ -21,8 +21,10 @@ for (const key of ['tam1', 'tam2']) {
   assert.equal(SUBJECTS28[key].q, 25);
   assert.equal(SUBJECTS28[key].min, 40);
   assert.equal(prepSeconds(key, { sys: 'y28', prep: 'pre' }), 600);
-  assert.doesNotMatch(scriptFor(key).map(e => e.text).join(' '), /제[12]선택|회수 시간은 2분/);
+  assert.doesNotMatch(scriptFor(key).map(e => [e.text,e.audioText].join(' ')).join(' '), /제[12]선택|회수 시간은 2분|문형/);
+  for(const cue of scriptFor(key)){assert.equal(cue.audioText,cue.text);assert.equal(cue.status,'추정');}
 }
+for(const key of ['tam1','tam2','lang2','naesin'])for(const sys of ['y27','y28'])assert.doesNotMatch(scriptFor(key,sys).find(e=>e.id==='w10').text,/문형/);
 assert.equal(prepSeconds('tam2', { sys: 'y27', prep: 'pre' }), 60);
 assert.equal(prepSeconds('kor', { prep: 'pre' }), 900);
 for (const [key, n] of Object.entries({ kor: 2, math: 8, eng: 14, hist: 19, lang2: 32 })) {

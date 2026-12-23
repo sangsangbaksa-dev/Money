@@ -19,7 +19,7 @@ export function settleTapes(sess, until = Date.now(), finish = false) {
       const v = Number(t.value), max = sess.spec.nch?.[q] === 4 ? 4 : 5;
       if (/^[1-9]\d*$/.test(q) && +q <= sess.spec.q && !(sess.spec.short || []).includes(+q) && (v === 0 || Number.isInteger(v) && v >= 1 && v <= max)) {
         sess.marks[q] = v ? [v] : []; sess.edits++;
-        if (v && sess.t0) { const sec = Math.max(0, Math.round((t.at - sess.t0) / 1000)); (sess.tm ||= {})[q] = sec; (sess.tf ||= {})[q] ??= Math.max(0, sec - (sess.away?.sec || 0)); }
+        if (v && sess.t0 && !sess.tr) { const sec = Math.max(0, Math.round((t.at - sess.t0) / 1000)); (sess.tm ||= {})[q] = sec; (sess.tf ||= {})[q] ??= Math.max(0, sec - (sess.away?.sec || 0)); }
       }
       delete sess.tapes[q]; changed = true;
     } else if (finish) { delete sess.tapes[q]; changed = true; }
@@ -62,6 +62,7 @@ document.addEventListener('keydown', e => {
   const short = S.curSess.spec.short || [];
   const step = d => { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); };
   const onStrip = S.curSess.tr && !S.curSess.tx;
+  if (!onStrip && e.target.closest?.('#strip')) return; // 열린 OMR과 시험지의 단축키를 섞지 않아요.
   if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) {
     // 4지선다 문항에서 5를 누르면 칠할 칸이 없어요. 넘어가 버리면 칠한 줄 알고 지나가니 그 문항에 머물러요
     const b = $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`);
@@ -80,7 +81,7 @@ document.addEventListener('keydown', e => {
     for (let k = 1; k <= n && !hit; k++) { const q = (S.cur - 1 + k) % n + 1; if (empty(q)) hit = q; }
     e.preventDefault();
     if (!hit) toast('빈 문항이 없습니다.');
-    else if (onStrip) { S.cur = hit; markCur(); } // 옮겨 적기 전에는 OMR이 없어 시험지 답 띠에서 옮겨요
+    else if (onStrip) { S.cur = hit; markCur(); if (e.target.closest?.('#strip')) focusCurrent(); } // 옮겨 적기 전에는 OMR이 없어 시험지 답 띠에서 옮겨요
     else jumpTo(hit);
     return;
   }
@@ -92,14 +93,19 @@ document.addEventListener('keydown', e => {
   else return;
   e.preventDefault(); markCur();
   // OMR 칸에 포커스가 있었으면 포커스도 새 현재 문항 줄로 옮겨요
-  if (/^(Arrow(Up|Down)|Enter|[1-5])$/.test(e.key) && e.target.closest?.('#omr .r,#omr .sq')) focusCurrent();
+  if (/^(Arrow(Up|Down)|Enter|[1-5])$/.test(e.key) && e.target.closest?.('#omr .r,#omr .sq,#strip .sr')) focusCurrent();
 });
 document.addEventListener('focusin', e => {
-  if (document.body.dataset.view !== 'exam' || !S.curSess || !e.target.matches?.('#omr .r button.b,#omr .sq button.b')) return;
+  if (document.body.dataset.view !== 'exam' || !S.curSess) return;
+  const onStrip = S.curSess.tr && !S.curSess.tx;
+  if (!e.target.matches?.(onStrip ? '#strip .sb,#strip .si' : '#omr .r button.b,#omr .sq button.b')) return;
   const q = +(e.target.dataset.q || '').split('_')[0]; if (!Number.isInteger(q) || q === S.cur) return;
   S.cur = q; markCur(false); // 포커스가 먼저 이동한 뒤 클릭이 끝나기 전에 화면을 또 움직이지 않아요
 });
-function focusCurrent() { ($('#omr .sq.cur') || $('#omr .r.cur button.b[tabindex="0"]'))?.focus({ preventScroll: true }); }
+function focusCurrent() {
+  const row = S.curSess?.tr && !S.curSess.tx ? $('#strip .sr.cur :is(.sb,.si)') : $('#omr .sq.cur') || $('#omr .r.cur button.b[tabindex="0"]');
+  row?.focus({ preventScroll: true });
+}
 export function markCur(scroll = true) {
   $$('.r.cur,.sr.cur,.sq.cur').forEach(r => r.classList.remove('cur'));
   const r = S.curSess?.tr && !S.curSess.tx ? $(`#strip .sr[data-r="${S.cur}"]`) : $(`#omr .b[data-q="${S.cur}"]`)?.closest('.r') || $(`#o${S.cur}`)?.closest('.sq');
@@ -246,7 +252,7 @@ export function renderOMR(el, sess, mode) {
     const i = m.indexOf(v), row = b.closest('.r');
     if (sess.tapes?.[q] || row?.classList.contains('taping')) return;
     // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다
-    if (live && !sess.tr && /^\d+$/.test(q) && m.length && S.run?.cfg?.fix === 'tape' && row) {
+    if (live && /^\d+$/.test(q) && m.length && S.run?.cfg?.fix === 'tape' && row) {
       row.classList.add('taping'); row.setAttribute('aria-busy', 'true');
       if (!sess.taped) { sess.taped = 1; toast('수정테이프로 고치는 중입니다. 6초 뒤에 새 답이 칠해집니다.'); }
       (sess.tapes ||= {})[q] = { value: i < 0 ? v : 0, at: Date.now() + TAPE_MS };
