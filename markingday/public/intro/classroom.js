@@ -51,6 +51,8 @@ function setSound(on) {
   enabled = on;
   sound.setAttribute('aria-pressed', String(on));
   sound.querySelector('span').textContent = on ? '소리 켜짐' : '무음';
+  // 무음이 되며 비활성화될 버튼에 포커스가 있으면 소리 버튼으로 옮겨 키보드 위치를 잃지 않게 합니다.
+  if (!on && document.activeElement === preview) sound.focus();
   preview.disabled = !on;
   if (!on) stop();
 }
@@ -92,7 +94,7 @@ function ringEnd() {
     };
     endBell = src;
     src.start(0, 0, 1.19);
-  } catch { notice('종료음을 재생할 수 없습니다.'); }
+  } catch { return false; }
 }
 function resetCancel() {
   confirmAt = 0;
@@ -115,8 +117,9 @@ function tick() {
   stop();
   $('#clock h2').textContent = '이제 펜을 내려놓으세요';
   show.hidden = false;
-  if (enabled && !document.hidden && elapsed < 30750) ringEnd();
-  notice('30초가 지났습니다. 이제 펜을 내려놓으세요.', true);
+  // 종료음 재생이 실패하면 종료 안내가 그 알림을 덮지 않게 두 내용을 한 번에 보여 줍니다.
+  const failed = enabled && !document.hidden && elapsed < 30750 && ringEnd() === false;
+  notice(failed ? '30초가 지났습니다. 종료음을 재생할 수 없습니다.' : '30초가 지났습니다. 이제 펜을 내려놓으세요.', !failed);
 }
 $('#begin').onclick = () => {
   if (running) return;

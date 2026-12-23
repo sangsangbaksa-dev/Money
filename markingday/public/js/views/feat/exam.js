@@ -11,6 +11,7 @@ export function register(api) {
   const r1 = v => Math.round(v * 10) / 10;
   const r2 = v => Math.round(v * 100) / 100;
   const has = v => v !== '' && v != null && Number.isFinite(+v);
+  const has0 = v => has(v) && +v >= 0; // 원점수·평균처럼 음수가 될 수 없는 값
 
   api.addIcon('exPace', '<circle cx="12" cy="13" r="8"/><path d="M12 13V9"/><path d="M12 13l3 2"/><path d="M9 2h6"/><path d="M19 5l1.5 1.5"/>');
   api.addIcon('exCalc', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h2M12 11h2M8 15h2M12 15h2M8 18h2M12 18h2"/><path d="M16 11v8"/>');
@@ -116,7 +117,7 @@ export function register(api) {
     const segBox = $('#exp-segs');
     const drawSegs = () => {
       let from = 1;
-      segBox.innerHTML = d.segs.map((s, i) => { const f = from; from = Math.max(from, num(s.to) + 1); return `<div class="ex-segrow"><span class="ex-range">${f}번 ~</span><label><span class="ex-sr">${i + 1}구간 끝 번호</span><input type="number" inputmode="numeric" min="1" max="200" data-si="${i}" data-sf="to" value="${num(s.to)}"><span>번</span></label><label><span class="ex-sr">${i + 1}구간 시간(분)</span><input type="number" inputmode="numeric" min="0" max="300" data-si="${i}" data-sf="min" value="${num(s.min)}"><span>분</span></label><button type="button" class="iconbtn sm" data-sdel="${i}" aria-label="${i + 1}구간 지우기" ${d.segs.length < 2 ? 'disabled' : ''}>${icon('exTrash')}</button></div>`; }).join('');
+      segBox.innerHTML = d.segs.map((s, i) => { const f = from; from = Math.max(from, Math.min(200, Math.round(num(s.to))) + 1); return `<div class="ex-segrow"><span class="ex-range">${f}번 ~</span><label><span class="ex-sr">${i + 1}구간 끝 번호</span><input type="number" inputmode="numeric" min="1" max="200" data-si="${i}" data-sf="to" value="${num(s.to)}"><span>번</span></label><label><span class="ex-sr">${i + 1}구간 시간(분)</span><input type="number" inputmode="numeric" min="0" max="300" data-si="${i}" data-sf="min" value="${num(s.min)}"><span>분</span></label><button type="button" class="iconbtn sm" data-sdel="${i}" aria-label="${i + 1}구간 지우기" ${d.segs.length < 2 ? 'disabled' : ''}>${icon('exTrash')}</button></div>`; }).join('');
     };
     const refresh = () => {
       const rows = paceRows(d), buf = num(d.buf), segSum = rows.reduce((a, r) => a + r.min, 0), used = segSum + buf, total = num(d.total);
@@ -160,7 +161,7 @@ export function register(api) {
     $('#exp-plans')?.addEventListener('click', e => {
       const l = e.target.closest('[data-load]'), x = e.target.closest('[data-pdel]');
       if (l) { const p = plans.find(q => q.id === l.dataset.load); if (p) { paceDraft = JSON.parse(JSON.stringify(p)); paceDraft.segs = arr(paceDraft.segs).filter(isObj); paceView(); toast('계획을 불러왔습니다'); window.scrollTo?.(0, 0); } }
-      if (x) { const p = plans.find(q => q.id === x.dataset.pdel); if (!p) return; ask(`'${p.name}' 계획을 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; store.set(PACE_KEY, { plans: plans.filter(q => q.id !== p.id) }); if (paceDraft?.id === p.id) paceDraft.id = ''; paceView(); }); }
+      if (x) { const p = plans.find(q => q.id === x.dataset.pdel); if (!p) return; ask(`'${p.name}' 계획을 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; store.set(PACE_KEY, { plans: arr(obj(store.get(PACE_KEY, {})).plans).filter(q => isObj(q) && q.id !== p.id) }); if (paceDraft?.id === p.id) paceDraft.id = ''; paceView(); }); }
     });
   }
   function printOnly() {
@@ -175,10 +176,12 @@ export function register(api) {
   const gradeState = () => {
     const g = obj(store.get(GRADE_KEY, {}));
     g.sems = arr(g.sems).filter(isObj); g.cuts = obj(g.cuts); g.cuts.n = g.cuts.n === 9 ? 9 : 5; g.cuts.pct = arr(g.cuts.pct);
+    let fixed = false;
     if (!g.sems.length) g.sems.push({ id: uid(), name: '1학년 1학기', rows: [] });
-    else if (api.fixIds(g.sems)) store.set(GRADE_KEY, g); // 예전 버전에서 모든 학기가 같은 아이디를 가졌던 것 고침
+    else fixed = api.fixIds(g.sems); // 예전 버전에서 모든 학기가 같은 아이디를 가졌던 것 고침
     if (!g.sems.find(s => s.id === g.cur)) g.cur = lastOf(g.sems).id;
-    for (const s of g.sems) { s.rows = arr(s.rows).filter(isObj); s.name = String(s.name || '학기'); }
+    for (const s of g.sems) { s.rows = arr(s.rows).filter(isObj); s.name = String(s.name || '학기'); if (api.fixIds(s.rows)) fixed = true; }
+    if (fixed) store.set(GRADE_KEY, g);
     return g;
   };
   // 상대평가 누적 비율 기본값(%). 5등급은 2025학년도 고1부터, 9등급은 그 전 입학생
@@ -187,7 +190,7 @@ export function register(api) {
   const cutsValid = c => { const p = c.pct.slice(0, c.n - 1); return p.length === c.n - 1 && p.every((x, i) => has(x) && +x > 0 && +x < 100 && (i === 0 || +x > +p[i - 1])); };
   const calcRow = (r, cuts) => {
     const o = {};
-    if (has(r.raw) && has(r.avg) && has(r.sd) && +r.sd > 0) o.z = (+r.raw - +r.avg) / +r.sd;
+    if (has0(r.raw) && has0(r.avg) && has(r.sd) && +r.sd > 0) o.z = (+r.raw - +r.avg) / +r.sd;
     if (has(r.rank) && has(r.n) && +r.n > 0 && +r.rank > 0 && +r.rank <= +r.n) {
       o.pct = (+r.rank / +r.n) * 100;
       if (cutsValid(cuts)) { const p = cuts.pct.slice(0, cuts.n - 1).map(Number); const i = p.findIndex(x => o.pct <= x + 1e-9); o.grade = i < 0 ? cuts.n : i + 1; }
@@ -199,10 +202,10 @@ export function register(api) {
     for (const r of s.rows) {
       const unit = has(r.unit) && +r.unit > 0 ? +r.unit : 0; if (!unit) continue; u += unit; const c = calcRow(r, cuts);
       if (c.z != null) { zu += unit; zw += c.z * unit; }
-      if (has(r.raw)) { ru += unit; rw += +r.raw * unit; }
+      if (has0(r.raw)) { ru += unit; rw += +r.raw * unit; }
       if (c.grade != null) { gu += unit; gw += c.grade * unit; }
     }
-    return { unit: u, z: zu ? zw / zu : null, raw: ru ? rw / ru : null, grade: gu ? gw / gu : null };
+    return { unit: r2(u), z: zu ? zw / zu : null, raw: ru ? rw / ru : null, grade: gu ? gw / gu : null };
   };
   const fmtZ = z => { if (z == null) return '-'; const v = r2(z); return v === 0 ? '0.00' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(2); };
   function gradeView() {
@@ -254,7 +257,7 @@ export function register(api) {
     };
     update();
     box.addEventListener('input', e => { const t = e.target, w = t.closest('[data-ri]'); if (!w || !t.dataset.f) return; sem.rows[+w.dataset.ri][t.dataset.f] = t.dataset.f === 'subj' ? t.value.slice(0, 20) : t.value; save(); update(); });
-    box.addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const i = +b.dataset.rdel, r = sem.rows[i]; const del = () => { sem.rows.splice(i, 1); save(); gradeView(); }; if (r.subj || has(r.raw)) ask(`${r.subj || '이 과목'} 줄을 지우시겠습니까?`, '지우기').then(ok => ok && del()); else del(); });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const i = +b.dataset.rdel, r = sem.rows[i]; const del = () => { const g2 = gradeState(), s2 = g2.sems.find(x => x.id === sem.id), j = s2 ? s2.rows.findIndex(x => x.id === r.id) : -1; if (j >= 0) { s2.rows.splice(j, 1); store.set(GRADE_KEY, g2); } gradeView(); }; if (r.subj || has(r.raw)) ask(`${r.subj || '이 과목'} 줄을 지우시겠습니까?`, '지우기').then(ok => ok && del()); else del(); });
     $('#exg-addrow').onclick = () => { sem.rows.push(blankRow()); save(); gradeView(); $$('[data-f="subj"]').pop()?.focus(); };
     $$('[data-sem]').forEach(b => (b.onclick = () => { g.cur = b.dataset.sem; save(); gradeView(); }));
     $('#exg-addsem').onclick = () => { const n = g.sems.length; const base = `${Math.min(3, Math.floor(n / 2) + 1)}학년 ${(n % 2) + 1}학기`; const taken = new Set(g.sems.map(x => x.name)); let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; const s = { id: uid(), name, rows: [] }; g.sems.push(s); g.cur = s.id; save(); gradeView(); };
@@ -264,7 +267,7 @@ export function register(api) {
       const ok = () => { sem.name = inp.value.trim().slice(0, 20) || sem.name; save(); gradeView(); };
       $('#exg-renok').onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') gradeView(); };
     };
-    $('#exg-delsem') && ($('#exg-delsem').onclick = () => ask(`'${sem.name}'와 안의 과목을 모두 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; g.sems = g.sems.filter(s => s.id !== sem.id); g.cur = g.sems[0]?.id; save(); gradeView(); }));
+    $('#exg-delsem') && ($('#exg-delsem').onclick = () => ask(`'${sem.name}'와 안의 과목을 모두 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; const g2 = gradeState(); if (g2.sems.length < 2) return gradeView(); g2.sems = g2.sems.filter(s => s.id !== sem.id); g2.cur = g2.sems[0]?.id; store.set(GRADE_KEY, g2); gradeView(); }));
     $('#exg-n').onchange = e => { cuts.n = +e.target.value === 9 ? 9 : 5; cuts.pct = []; save(); gradeView(); };
     $('#exg-std').onclick = () => { cuts.pct = (cuts.n === 9 ? STD9 : STD5).map(String); save(); gradeView(); };
     $$('[data-cut]').forEach(inp => inp.addEventListener('input', () => { cuts.pct[+inp.dataset.cut] = inp.value; save(); update(); }));

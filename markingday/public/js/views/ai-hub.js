@@ -20,10 +20,10 @@ export function aiHub() {
   </section>
   ${photoCardHTML()}
   <section class="two">
-    <div class="card"><div class="ch"><h3>오답 원인 분석</h3>${aiBtn('aimis', '분석하기')}</div><p class="muted">${R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾습니다` : '시험을 한 번 보고 나면 쓸 수 있습니다'}</p><div class="aiout" id="misout" hidden></div></div>
-    <div class="card"><div class="ch"><h3>약점 보완 전략</h3>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">과목별 점수 흐름으로 약한 곳 순위와 시험까지 날짜별 계획을 짭니다</p><div class="aiout" id="wpout" hidden></div></div>
+    <div class="card"><div class="ch"><h3>오답 원인 분석</h3>${aiBtn('aimis', '분석하기')}</div><p class="muted">${R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾습니다.` : '아직 시험 기록이 없습니다. 시험을 한 번 보고 나면 쓸 수 있습니다.'}</p><div class="aiout" id="misout" hidden></div></div>
+    <div class="card"><div class="ch"><h3>약점 보완 전략</h3>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">과목별 점수 흐름으로 약한 곳 순위와 시험까지 날짜별 계획을 짭니다.</p><div class="aiout" id="wpout" hidden></div></div>
   </section>
-  <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣습니다</p><p class="aiout" id="plannote" hidden></p></section>
+  <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣습니다.</p><p class="aiout" id="plannote" hidden></p></section>
   ${askCardHTML()}`;
   const need = () => { if (R.length) return true; toast('시험 기록이 아직 없습니다. 시험을 한 번 보고 나면 쓸 수 있습니다'); return false; };
   $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); } };

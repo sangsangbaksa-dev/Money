@@ -20,6 +20,12 @@ const fromChar = ch => {
   const c = JAMO[0].indexOf(ch), v = JAMO[1].indexOf(ch);
   return [c, v, -1];
 };
+// 격자 → 이름. 빈 칸 뒤의 글자는 넣지 않아요 (앞으로 당겨져 화면과 어긋나는 걸 막아요)
+// 칠한 그대로인 칸은 적어 둔 글자를 살려요: 격자에 없는 겹받침(닭)·영문, 다섯째 글자부터가 한 번 누르면 사라지던 것
+export const gridName = (cur, pick) => {
+  const was = [...cur], syl = pick.map((p, c) => (was[c] && fromChar(was[c]).every((v, i) => v === p[i]) ? was[c] : toSyl(p))), gap = syl.indexOf('');
+  return gap < 0 ? syl.join('') + was.slice(COLS).join('') : syl.slice(0, gap).join('');
+};
 
 export function initName(el) {
   const nm = el.querySelector('#nm'), grid = el.querySelector('.ngrid');
@@ -30,11 +36,7 @@ export function initName(el) {
   const pick = [...Array(COLS)].map(() => [-1, -1, -1]);
   const paint = () => grid.querySelectorAll('i').forEach(i => { const on = pick[+i.dataset.c][+i.dataset.p] === +i.dataset.k; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
   const fromText = () => { [...Array(COLS)].forEach((_, c) => { const ch = [...nm.value][c]; pick[c] = ch ? fromChar(ch) : [-1, -1, -1]; }); paint(); };
-  // 빈 칸 뒤의 글자는 넣지 않아요 (앞으로 당겨져 화면과 어긋나는 걸 막아요)
-  const toText = () => {
-    const syl = pick.map(toSyl), gap = syl.indexOf('');
-    nm.value = (gap < 0 ? syl : syl.slice(0, gap)).join(''); save();
-  };
+  const toText = () => { nm.value = gridName(nm.value, pick); save(); };
   nm.oninput = () => { fromText(); save(); };
   grid.onclick = e => {
     const i = e.target.closest('i[data-k]'); if (!i) return;

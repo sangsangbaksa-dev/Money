@@ -43,7 +43,7 @@ function writeLevel(value) {
   try { window.localStorage.setItem(levelKey, String(value)); return true; } catch { return false; }
 }
 
-let db, initializing, channel;
+let db, opening, initializing, channel;
 const observers = new Set();
 export function onRecordingsChange(fn) { observers.add(fn); return () => observers.delete(fn); }
 function notify(kind) { for (const fn of observers) fn(kind); }
@@ -84,22 +84,38 @@ export const preferOriginals = () => originals;
 export const installed = id => available.has(id === 36921 ? 5 : 35);
 export const hasRecording = track => !!track && available.has(track.n);
 
-async function open() {
-  if (!db) db = await new Promise((ok, fail) => {
+// 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다.
+function forget(conn) {
+  if (db !== conn) return;
+  db = null; initializing = null;
+  try { conn.close(); } catch {}
+}
+// 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다.
+function open() {
+  if (db) return Promise.resolve(db);
+  return opening ||= new Promise((ok, fail) => {
     const req = indexedDB.open('markingday-exam-audio', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('clips');
     req.onsuccess = () => {
-      req.result.onversionchange = () => { req.result.close(); db = null; initializing = null; available.clear(); };
-      ok(req.result);
+      const conn = req.result;
+      conn.onversionchange = () => { forget(conn); available.clear(); };
+      conn.onclose = () => forget(conn);
+      ok(db = conn);
     };
     req.onerror = () => fail(req.error);
     req.onblocked = () => fail(new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
-  });
-  return db;
+  }).finally(() => { opening = null; });
+}
+// 연결이 끊겨 요청이 실패하면 그 연결을 버립니다. 같은 실패가 새로고침 전까지 반복되지 않습니다.
+async function withStore(mode, work) {
+  const conn = await open();
+  try {
+    return await new Promise((ok, fail) => work(conn.transaction('clips', mode), ok, fail));
+  } catch (e) { forget(conn); throw e; }
 }
 export function prepareRecordings() {
-  return initializing ||= open().then(conn => new Promise((ok, fail) => {
-    const tx = conn.transaction('clips'), clips = tx.objectStore('clips');
+  return initializing ||= withStore('readonly', (tx, ok, fail) => {
+    const clips = tx.objectStore('clips');
     const keys = clips.getAllKeys(), level = clips.get('volume');
     tx.oncomplete = () => {
       available.clear();
@@ -109,14 +125,12 @@ export function prepareRecordings() {
       ok();
     };
     tx.onabort = () => fail(tx.error);
-  })).catch(() => { initializing = null; });
+  }).catch(() => { initializing = null; });
 }
 
 // 녹음 전체를 다시 저장하지 않고 설정한 항목만 한 트랜잭션으로 갱신합니다.
 async function update(change) {
-  const conn = await open();
-  await new Promise((ok, fail) => {
-    const tx = conn.transaction('clips', 'readwrite');
+  await withStore('readwrite', (tx, ok, fail) => {
     tx.oncomplete = ok;
     tx.onabort = () => fail(tx.error);
     change(tx.objectStore('clips'));
@@ -165,8 +179,8 @@ export function broadcastSource(key, entry, voice = 'on') {
 export async function recordingBytes(track) {
   await prepareRecordings();
   if (!hasRecording(track)) return null;
-  return new Promise((ok, fail) => {
-    const req = db.transaction('clips').objectStore('clips').get(track.n);
+  return withStore('readonly', (tx, ok, fail) => {
+    const req = tx.objectStore('clips').get(track.n);
     // 검증한 원본은 128 kbps입니다. 뒤에 수 분간 이어지는 옛 안내는 디코딩하지 않습니다.
     req.onsuccess = () => ok(req.result?.slice(0, ((track.next?.[1] || track.until || 12) + 1) * 16000));
     req.onerror = () => fail(req.error);

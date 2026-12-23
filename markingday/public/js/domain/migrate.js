@@ -16,7 +16,8 @@ export function migrateOld() {
   step(() => {
     const nt = store.get('notes', {});
     if (isObj(nt)) {
-      const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '실수': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음' };
+      // 앞에서부터 찾아요. '실수'는 '마킹 실수'에도 들어 있으니 맨 끝에 둬야 마킹 실수가 계산 실수로 바뀌지 않아요
+      const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음', '실수': '계산 실수' };
       let ch = false;
       for (const v of Object.values(nt)) {
         if (!isObj(v) || v.status) continue;

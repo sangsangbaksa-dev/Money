@@ -67,6 +67,7 @@ function editRow(s, tr, { reload, fail, st }) {
   f.elements.n.focus();
   $('[data-cx]', f).onclick = () => reload();
   let busy = false; // 묻는 창이 떠 있는 동안 Enter를 또 누르면 두 번 저장돼요
+  f.onkeydown = e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); reload(); } }; // Esc는 취소와 같아요
   f.onsubmit = async e => {
     e.preventDefault(); if (busy) return;
     const patch = { name: f.elements.n.value.trim().replace(/\s+/g, ' ').slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: tidyTel(f.elements.p.value).slice(0, 60) };

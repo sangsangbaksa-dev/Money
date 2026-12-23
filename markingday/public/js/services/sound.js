@@ -15,5 +15,5 @@ export function examLevels({ noise, nstep }) {
 
 // 소음 설정(lv)대로 시험장 소리를 켜요. lv.step은 빈도 단계, 크기는 고정
 export const nzStart = lv => { setFreq(stepRate(lv.step)); startNoise(lv); setMaster(stepGain()); };
-// 빈도 단계만 바꿔요(다음 소리부터 적용)
+// 빈도 단계만 바꿔요(이미 예약된 다음 소리까지 남은 시간도 새 빈도에 맞춰요)
 export const nzFreq = step => setFreq(stepRate(step));

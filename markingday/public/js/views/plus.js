@@ -44,11 +44,11 @@ export function plus() {
       ${row('기기 간 기록 동기화', '로그인하면 자동', '로그인하면 자동')}
     </tbody></table>
     <div class="planact">
-      ${st !== 'pro' && pay && buy ? `<a class="btn pri" id="buy" href="${esc(buy)}" target="_blank" rel="noopener">플러스 시작 · ${esc(acct.priceLabel())}</a><button class="btn" id="paid">결제했습니다</button>` : ''}
+      ${st !== 'pro' && pay && buy ? `<a class="btn pri" id="buy" href="${esc(buy)}" target="_blank" rel="noopener">플러스 시작${acct.priceLabel() ? ` · ${esc(acct.priceLabel())}` : ''}</a><button class="btn" id="paid">결제했습니다</button>` : ''}
       ${st !== 'pro' && pay && !buy && !me ? '<button class="btn pri" id="login">로그인하고 플러스 시작</button>' : ''}
       ${st === 'pro' && portal ? `<a class="btn" href="${esc(portal)}" target="_blank" rel="noopener">구독 관리</a>` : ''}
       ${st === 'free' && !used && !acct.hasCheckout() ? '<button class="btn pri" id="trial">7일 무료 체험 시작</button>' : ''}
-      ${st === 'free' && used && !(pay && buy) ? '<p class="muted">무료 체험을 이미 썼습니다. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있습니다.</p>' : ''}
+      ${st === 'free' && used && !pay ? '<p class="muted">무료 체험을 이미 썼습니다. 결제는 준비 중이라 출시하면 이 화면에서 바로 시작할 수 있습니다.</p>' : ''}
       ${st !== 'pro' && !pay ? `<button class="btn" id="pwait">${wait ? '출시 알림 신청됨' : '유료 출시 알림 받기'}</button>` : ''}
     </div>
     ${pay ? '<p class="muted small">언제든 구독 관리에서 해지할 수 있습니다. 해지해도 기록과 오답노트는 그대로 남습니다.</p>' : ''}

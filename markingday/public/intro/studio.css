@@ -263,6 +263,15 @@ canvas {
 .primary:hover {
   background: #173cc7;
 }
+/* 아직 누를 수 없는 버튼은 마우스를 올려도 색이 바뀌지 않습니다. */
+button:disabled:hover {
+  background: white;
+  border-color: #d3def3;
+}
+.primary:disabled:hover {
+  background: #2852ee;
+  border-color: #2852ee;
+}
 #note {
   margin: 12px 0 0;
   color: #1b5293;

@@ -33,14 +33,15 @@ export const keyGroups = (a, size = 5) => {
   return g.join(' · ');
 };
 
-const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + (xs.length > max ? ` 외 ${xs.length - max}개` : '');
+// "3, 5번" · 많으면 "1, 2, …, 8번 외 4문항" (번을 숫자 바로 뒤에 붙여요)
+const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + '번' + (xs.length > max ? ` 외 ${xs.length - max}문항` : '');
 
 // 짧은 경고 문장들. 문제가 없으면 빈 배열
 export function keyWarnings(c, k = 5) {
   const w = [];
   if (c.extra) w.push(`문항 수보다 ${c.extra}개 더 입력되었습니다`);
-  if (c.over.length) w.push(`${nums(c.over)}번은 보기(${k}개)보다 큰 숫자라 빈칸으로 처리됩니다`);
+  if (c.over.length) w.push(`${nums(c.over)}은 보기(${k}개)보다 큰 숫자라 빈칸으로 처리됩니다`);
   const empty = c.blank.length + c.missing;
-  if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}번${c.missing ? ` 등` : ''})` : ''}`);
+  if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}${c.missing ? ` 등` : ''})` : ''}`);
   return w;
 }

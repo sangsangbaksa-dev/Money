@@ -2,7 +2,7 @@ import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 import { saveTrialImage, drawTrial } from './trial-image.js?v=154';
 import { shell, subjects, ready, exam, result, invite, soundLabel, previewLabel } from './trial-view.js?v=154';
 
-const LIMIT = 30000;
+const LIMIT = 30000, ALL_MARKED = '모두 마킹했습니다. 마킹 완료를 누르세요.';
 export const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
 const validSubject = key => subjects.includes(key) ? key : 'kor';
 
@@ -31,7 +31,7 @@ export function initTrial({ stopSound } = {}) {
   document.body.append(dlg);
   const $ = s => dlg.querySelector(s), body = $('.tr-body'), sound = $('[data-act="sound"]');
   let opener, subject, seed, stage, previewing = false, muted = false;
-  let timer, began, wall, answers, picks, rows, current, cell, summary, previous, card;
+  let timer, began, wall, answers, picks, rows, current, cell, summary, previous, card, pressed;
   const message = text => {
     $('.tr-msg').textContent = text;
     $('.tr-copy')?.scrollIntoView({ block: 'nearest' });
@@ -51,14 +51,8 @@ export function initTrial({ stopSound } = {}) {
     }
   }
 
-  function quiet() {
-    stopTrialAudio();
-    previewing = false;
-  }
-  function stop() {
-    clearInterval(timer);
-    quiet();
-  }
+  function quiet() { stopTrialAudio(); previewing = false; }
+  function stop() { clearInterval(timer); quiet(); }
 
   function show(next, html) {
     stop();
@@ -147,10 +141,9 @@ export function initTrial({ stopSound } = {}) {
     submit.disabled = !count;
     const next = picks.indexOf(0, index + 1);
     point(!picks[index] || count === 10 ? index : next >= 0 ? next : picks.indexOf(0), null, keyboard);
-    if (count === 10) {
-      $('.tr-live').textContent = '모두 마킹했습니다. 마킹 완료를 누르세요.';
-      if (keyboard) submit.focus();
-    }
+    const live = $('.tr-live');
+    if (count === 10) { live.textContent = ALL_MARKED; if (keyboard) submit.focus(); }
+    else if (live.textContent === ALL_MARKED) live.textContent = ''; // 다시 10칸을 채우면 또 알립니다.
   }
 
   async function inviteFriend(button, share) {
@@ -179,6 +172,9 @@ export function initTrial({ stopSound } = {}) {
   dlg.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    // 두 번 누름의 두 번째가 화면이 바뀐 뒤 그 자리의 새 버튼에 닿으면 무시합니다(시작 직후 마킹, 완료 직후 재도전 등).
+    if (e.detail > 1 && pressed && pressed !== b && (!pressed.isConnected || pressed.hidden)) return;
+    pressed = b;
     const act = b.dataset.act;
     if (act === 'close') return close();
     if (act === 'sound') {
@@ -214,6 +210,8 @@ export function initTrial({ stopSound } = {}) {
 
   dlg.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    // Enter를 누르고 있으면 버튼이 계속 눌려 여러 문항이 한꺼번에 마킹됩니다.
+    if (e.key === 'Enter' && e.repeat && e.target.closest('button')) return e.preventDefault();
     if (e.key === 'Tab') {
       const all = [...dlg.querySelectorAll('button, a, select, input')].filter(el => el.tabIndex >= 0 && !el.disabled && !el.hidden);
       if (e.shiftKey && e.target === all[0]) { e.preventDefault(); all.at(-1).focus(); }
@@ -273,7 +271,9 @@ export function initTrial({ stopSound } = {}) {
     subject = validSubject(params.get('subject'));
     prepare();
   }
-  dlg.addEventListener('cancel', e => { e.preventDefault(); stage === 'invite' ? backToCard() : close(); });
+  // 취소를 막을 수 없는 Esc(사용자 동작 없이 거듭 누름)는 브라우저가 창을 바로 닫으므로 체험도 함께 정리합니다.
+  dlg.addEventListener('cancel', e => { e.preventDefault(); stage === 'invite' && e.cancelable ? backToCard() : close(); });
+  dlg.addEventListener('close', () => { if (stage && !dlg.open) close(); });
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-trial]');
     if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

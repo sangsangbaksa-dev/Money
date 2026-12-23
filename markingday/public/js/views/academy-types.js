@@ -5,7 +5,7 @@ import { icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import { pdfLib } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
-import { isRight as ok, parseTags, span, tagsText, typeAnalysis as analyse, WEAK } from '../domain/academy.js';
+import { isRight as ok, num as toNum, parseTags, r1, span, tagsText, typeAnalysis as analyse, WEAK } from '../domain/academy.js';
 
 // 문항 글은 시험마다 260자까지만 계정에 보관해요(비슷한 문항을 만들 때 참고)
 export const qtexts = id => (store.get('acq', {})[id] || []);
@@ -79,7 +79,7 @@ export function wireTagField(form, x, n, onTexts) {
 async function tagFiles(form, files, n, onTexts) {
   const msg = $('#actagmsg', form), num = n(), subject = form.elements.s.value;
   const known = [...new Set(parseTags(form.elements.tg.value, num).filter(Boolean))];
-  const tags = parseTags(form.elements.tg.value, num);
+  const tags = parseTags(form.elements.tg.value, num), start = tags.slice();
   const pdf = files.length === 1 && files[0].type === 'application/pdf';
   let qs = [];
   if (pdf) {
@@ -108,8 +108,12 @@ async function tagFiles(form, files, n, onTexts) {
     if (!ok) { msg.textContent = 'AI가 시험지 사진에서 문항을 찾지 못했습니다. 유형을 직접 입력해 주세요.'; return; }
     onTexts(texts);
   }
-  form.elements.tg.value = tagsText(tags);
-  msg.textContent = `${tags.filter(Boolean).length}/${num}문항에 유형을 지정했습니다. 내용을 확인하고 수정한 뒤 저장해 주세요.`;
+  // AI를 기다리는 동안 선생님이 유형 칸이나 문항 수를 고쳤을 수 있어요. 지금 칸을 다시 읽고 AI가 새로 찾은 유형만 빈 문항에 넣어요
+  if (!form.isConnected) return;
+  const m = n(), now = parseTags(form.elements.tg.value, m);
+  tags.forEach((t, i) => { if (t && !start[i] && i < m && !now[i]) now[i] = t; });
+  form.elements.tg.value = tagsText(now);
+  msg.textContent = `${now.filter(Boolean).length}/${m}문항에 유형을 지정했습니다. 내용을 확인하고 수정한 뒤 저장해 주세요.`;
 }
 export const keepTexts = (examId, list) => { if (examId && list?.length) setQtexts(examId, list); };
 
@@ -128,7 +132,7 @@ export function typeHtml(x, st, byR) {
     ${weak ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
   <div class="card"><h3>학생별 보완 유형</h3>
     <table class="actable"><thead><tr><th>이름</th><th>점수</th><th>취약 유형</th><th></th></tr></thead><tbody>
-    ${A.people.map(p => `<tr><td>${esc(p.s.name)}</td><td>${Math.round((+p.r.score || 0) * 10) / 10}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
+    ${A.people.map(p => `<tr><td>${esc(p.s.name)}</td><td>${Number.isFinite(toNum(p.r.score)) ? r1(toNum(p.r.score)) : '-'}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
       <td>${p.weak.length ? `<button class="link" data-rt="${esc(p.s.id)}">맞춤 재시험</button>` : ''}</td></tr>`).join('')}
     </tbody></table>${st.length > A.got.length ? `<p class="muted small">아직 채점하지 않은 학생 ${st.length - A.got.length}명은 제외했습니다.</p>` : ''}<p class="muted small">취약 유형은 정답률이 ${WEAK}% 미만인 유형 중 낮은 2개입니다.</p></div>
   <div id="acrt"></div>`;

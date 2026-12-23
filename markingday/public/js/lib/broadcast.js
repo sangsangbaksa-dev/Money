@@ -151,13 +151,20 @@ function silentWav() { // 0.05초 무음 (재생기 열기용)
   for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
+// 손가락 터치의 pointerdown은 소리 권한을 주지 않습니다. 열기에 실패하면 다음 터치(touchend)에서 다시 시도합니다.
 if (typeof document !== 'undefined' && hasAudio()) {
   const ev = ['pointerdown', 'touchend', 'keydown'];
+  let u = '';
+  const free = () => { if (u) { URL.revokeObjectURL(u); u = ''; } };
+  const done = () => { ev.forEach(t => document.removeEventListener(t, unlock, true)); free(); };
   const unlock = () => {
-    ev.forEach(t => document.removeEventListener(t, unlock, true));
-    const p = getPlayer(); if (!p || p.src) return;
-    let u = ''; const free = () => { if (u) { URL.revokeObjectURL(u); u = ''; } };
-    try { p.muted = true; u = silentWav(); p.src = u; const r = p.play(); r?.then?.(() => { if (p.src === u) p.pause(); p.muted = false; free(); }, () => { p.muted = false; free(); }); } catch { p.muted = false; free(); }
+    const p = getPlayer(); if (!p || (p.src && p.src !== u)) return done(); // 방송이 이미 재생기를 썼습니다.
+    try {
+      if (!u) { p.muted = true; u = silentWav(); p.src = u; }
+      const mine = u, r = p.play();
+      const opened = () => { if (p.src === mine) { p.pause(); p.muted = false; } done(); };
+      if (r?.then) r.then(opened, () => {}); else opened();
+    } catch { p.muted = false; done(); }
   };
   ev.forEach(t => document.addEventListener(t, unlock, { capture: true, passive: true }));
 }

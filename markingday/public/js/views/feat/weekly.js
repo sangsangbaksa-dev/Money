@@ -13,13 +13,14 @@ export function register(api) {
   api.addIcon('wk-report', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/><path d="M8 13v4M12 12v5M16 14v3"/>');
 
   // 이번 주 월요일 (today()는 'YYYY-MM-DD')
-  const monday = () => { const t = today(); const w = new Date(t + 'T00:00:00').getDay(); return addDays(t, -((w + 6) % 7)); };
+  const wday = t => { const [y, m, d] = t.split('-').map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; }; // 월 0 ~ 일 6
+  const monday = () => { const t = today(); return addDays(t, -wday(t)); };
 
   // 한 주(a~b)의 숫자 묶음. 저장값이 깨져 있어도 빈 값으로 넘어가요
   function stats(a, b) {
     const tot = Object.entries(safe(() => api.dayTotals(15), {})).filter(([d]) => inR(d, a, b));
     const sec = tot.reduce((s, [, v]) => s + Math.max(0, n0(v)), 0);
-    const days = tot.filter(([, v]) => n0(v) >= 60).length;
+    const days = tot.filter(([, v]) => n0(v) >= 600).length; // 공부 탭·주간 리포트 타일과 같은 기준(10분 이상)
     const ex = safe(() => api.recs().filter(r => inR(r.date, a, b)), []);
     const exPct = avg(ex.filter(r => r.max > 0).map(r => Math.min(100, Math.max(0, r.score / r.max * 100))));
     const bl = safe(() => arr(store.get('blank', [])).filter(x => isObj(x) && inR(x.d, a, b)).map(x => Math.min(100, Math.max(0, n0(x.score)))), []);
@@ -43,7 +44,8 @@ export function register(api) {
   const diff = (a, b, unit) => { const d = a - b; return d === 0 ? '<span class="wk-eq">같습니다</span>' : `<span class="${d > 0 ? 'wk-up' : 'wk-down'}">${d > 0 ? '+' : '−'}${unit === '분' ? hm(Math.abs(d)) : Math.abs(d) + unit}</span>`; };
 
   // 다음 주 제안: 기록에서 바로 고칠 수 있는 것부터 최대 3개
-  function suggest(cur, prev, a, pa) {
+  // same: 지난주 같은 요일까지(월~오늘과 같은 길이). 주중에 덜 끝난 이번 주를 지난주 전체와 견주지 않게 해요
+  function suggest(cur, prev, a, pa, same = prev) {
     const out = [];
     safe(() => { // 1) 백지 점수가 낮은 주제 (주제별 가장 최근 점수)
       const m = {};
@@ -67,7 +69,7 @@ export function register(api) {
       if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작해 보세요.`, go: 'notes' });
       else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풀어 보면 지금 실력을 알 수 있습니다.', go: 'home' });
     });
-    if (out.length < 3 && cur.min < prev.min && prev.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주보다 ${hm(prev.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
+    if (out.length < 3 && cur.min < same.min && same.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주${same === prev ? '' : ' 같은 요일까지'}보다 ${hm(same.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
     if (out.length < 3 && cur.rf < 3) out.push({ t: '하루 돌아보기 4일', d: `이번 주 돌아본 날이 ${cur.rf}일입니다. 자기 전 세 줄만 적어도 헷갈린 것이 쌓이지 않습니다.`, go: 'st-reflect' });
     if (out.length < 3) { const due = safe(() => (typeof api.syllabusDue === 'function' ? n0(api.syllabusDue()) : 0), 0); if (due) out.push({ t: '밀린 복습', d: `오늘까지 복습할 단원이 ${due}개 있습니다. 진도보다 복습을 먼저 끝내 보세요.`, go: 'syllabus' }); }
     return out.slice(0, 3);
@@ -79,12 +81,16 @@ export function register(api) {
   function parts() {
     const a = monday(), b = addDays(a, 6), pa = addDays(a, -7), pb = addDays(a, -1), plus = !!safe(() => api.isPlus(), false);
     const cur = stats(a, b), prev = plus ? stats(pa, pb) : null;
-    const summary = cur.min || cur.ex || cur.bl || cur.pn || cur.rf || cur.un
-      ? `이번 주는 ${cur.days ? `${cur.days}일 동안 ` : ""}${hm(cur.min)} 공부했습니다${cur.ex ? ` · 시험 ${cur.ex}번` : ''}${cur.bl ? ` · 백지 ${cur.bl}장` : ''}${cur.pn ? ` · 문제집 ${cur.pn}문항` : ''}.${prev ? (cur.min === prev.min ? ' 공부 시간은 지난주와 같습니다.' : ` 지난주보다 ${hm(Math.abs(cur.min - prev.min))} ${cur.min > prev.min ? '더' : '덜'} 했습니다.`) : ''}`
+    const el = wday(today()); // 월요일부터 며칠째(0~6)
+    const same = prev && el < 6 ? stats(pa, addDays(pa, el)) : prev, sw = same === prev ? '지난주' : '지난주 같은 요일까지';
+    const extra = [cur.ex && `시험 ${cur.ex}번`, cur.bl && `백지 ${cur.bl}장`, cur.pn && `문제집 ${cur.pn}문항`, cur.rf && `하루 돌아보기 ${cur.rf}일`, cur.un && `진도 ${cur.un}단원`].filter(Boolean).join(' · ');
+    const cmp = same ? (cur.min === same.min ? ` 공부 시간은 ${sw}와 같습니다.` : ` ${sw}보다 ${hm(Math.abs(cur.min - same.min))} ${cur.min > same.min ? '더' : '덜'} 했습니다.`) : '';
+    const summary = cur.min || extra
+      ? (cur.min ? `이번 주는 ${cur.days ? `${cur.days}일 동안 ` : ''}${hm(cur.min)} 공부했습니다${extra ? ` · ${extra}` : ''}.` : `이번 주 공부 시간 기록은 아직 없고, ${extra} 기록이 있습니다.`) + cmp
       : '이번 주 기록이 아직 없습니다. 공부 시간을 재거나 시험·백지·문제집을 기록하면 여기에 모입니다.';
     const blur = '<span class="wk-ph" aria-hidden="true">00시간 00분</span>';
     const rows = ROWS.map(([name, txt, val, unit]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
-    const sg = plus ? suggest(cur, prev, a, pa) : [];
+    const sg = plus ? suggest(cur, prev, a, pa, same) : [];
     const sugHtml = plus
       ? (sg.length ? `<ol class="wk-sg">${sg.map(x => `<li><div><b>${x.t}</b><p>${x.d}</p></div><button class="btn" data-go="${esc(x.go)}">열기</button></li>`).join('')}</ol>`
         : '<p class="muted">이번 주 기록이 더 쌓이면 다음 주에 할 일을 골라 드립니다.</p>')

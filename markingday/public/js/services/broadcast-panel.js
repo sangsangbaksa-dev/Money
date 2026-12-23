@@ -74,7 +74,9 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     const t = announcementTime();
     if (!t || !playing) return;
     const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-    elapsed.textContent = clock(t.elapsed) + ' / ' + clock(Math.ceil(t.total));
+    // 타종 뒤 음성을 아직 읽는 중이면 끝 시각이 늦게 늘어납니다. 그동안 경과가 전체를 넘지 않게 합니다.
+    const total = Math.ceil(t.total), at = Math.min(t.elapsed, total);
+    elapsed.textContent = clock(at) + ' / ' + clock(total);
     play.style.setProperty('--cue-progress', Math.min(100, 100 * t.elapsed / t.total) + '%');
   };
   const end = () => {

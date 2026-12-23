@@ -13,14 +13,14 @@ let stage, announcing = false;
 const opening = soundGroup(src => stage.stop(src)), sample = soundGroup(src => stage.stop(src));
 export const stopPreview = sample.stop, stopOpening = opening.stop;
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
-const timers = new Set(), bufs = {}, last = {};
+const timers = new Map(), bufs = {}, last = {};
 let levels = {}, running = false, paused = false, beds = false;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.add(id); return id; };
+const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.set(id, { f, due: Date.now() + ms }); return id; };
 
 export function ac() {
   if (!ctx) {
@@ -184,7 +184,13 @@ function startBeds() {
 const RATE = { paper: [10, 30], cough: [120, 300], chair: [45, 120], steps: [90, 210] };
 // 2026-12-15: 단계 = 빈도. freq는 간격 배수(작을수록 자주). 소리 크기 슬라이더는 간격에 영향을 주지 않아요.
 let freq = 1;
-export function setFreq(m) { if (Number.isFinite(+m) && +m > 0) freq = +m; }
+export function setFreq(m) {
+  if (!(Number.isFinite(+m) && +m > 0) || +m === freq) return;
+  // 이미 예약된 다음 소리도 남은 시간을 새 빈도에 맞춥니다. 1단계에서 5단계로 올려도 1단계 간격(기침은 최대 13분)을 다 기다리지 않습니다.
+  const ratio = +m / freq, now = Date.now();
+  freq = +m;
+  for (const [id, { f, due }] of [...timers]) { clearTimeout(id); timers.delete(id); later(f, Math.max(0, due - now) * ratio); }
+}
 function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
@@ -232,7 +238,7 @@ function stopScene() {
 }
 export function stopNoise() {
   running = false;
-  timers.forEach(t => clearTimeout(t)); timers.clear();
+  timers.forEach((_, id) => clearTimeout(id)); timers.clear();
   stopScene();
 }
 // 화면이 숨겨지면(다른 앱·탭, 화면 끔) 소리를 멈췄다가 돌아오면 다시 켜요. 진행 중인 시험만 예외(시험장 소리는 계속)

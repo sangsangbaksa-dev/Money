@@ -75,6 +75,8 @@ function blobs(D, th, w, h) {
   }
   return out;
 }
+// 사진을 거꾸로·옆으로 찍어도 읽어요: 모서리 네 개를 돌려 맞춰 보고(왼위·오른위·왼아래·오른아래 순서)
+const TURN = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2]]; // 그대로, 180도, 90도
 const NOMARK = '답안지 네 모서리의 검은 네모를 찾을 수 없습니다. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
 // 후보 4개를 골라 답안지 모양으로 맞춰 보고, 네모 안은 까맣고 바로 바깥은 하얀지로 점수를 매겨요
 function bestCorners(c, D, w, h) {
@@ -85,12 +87,15 @@ function bestCorners(c, D, w, h) {
     const s4 = [c[a], c[b], c[e], c[f]], ar = s4.map(o => o.area);
     if (Math.max(...ar) > Math.min(...ar) * 3) continue;
     const pick = g => s4.reduce((p, q) => (g(q) > g(p) ? q : p));
-    const m = [pick(o => -(o.x + o.y)), pick(o => o.x - o.y), pick(o => o.y - o.x), pick(o => o.x + o.y)];
+    let m = [pick(o => -(o.x + o.y)), pick(o => o.x - o.y), pick(o => o.y - o.x), pick(o => o.x + o.y)];
     if (new Set(m).size < 4) continue;
     // 볼록한 사각형인지(왼위→오른위→오른아래→왼아래)
     const P = [m[0], m[1], m[3], m[2]]; let sgn = 0, ok = true;
     for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], r2 = P[(i + 2) % 4], cr = (q.x - p.x) * (r2.y - q.y) - (q.y - p.y) * (r2.x - q.x); if (!sgn) sgn = Math.sign(cr); else if (Math.sign(cr) !== sgn) ok = false; }
     if (!ok) continue;
+    // 옆으로 찍은 사진(가로가 더 긴 사각형)은 90도 돌려 맞춰요. 반대쪽 90도·180도는 readSheet가 골라요
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    if (d(m[0], m[1]) + d(m[2], m[3]) > d(m[0], m[2]) + d(m[1], m[3])) m = TURN[2].map(i => m[i]);
     let H; try { H = homography(MARKS, m.map(o => [o.x, o.y])); } catch { continue; }
     let inS = 0, inN = 0, outS = 0, outN = 0, aS = 0;
     for (let k2 = 0; k2 < 4; k2++) {
@@ -114,23 +119,33 @@ export function readSheet(img, n, k) {
   let found = null;
   for (const th of [140, 175, 105, 205]) { const c = blobs(D, th, w, h); if (c.length >= 4) { const b = bestCorners(c, D, w, h); if (b && (!found || b.score > found.score)) found = b; if (found && found.score > 0.7) break; } }
   if (!found) throw new Error(NOMARK);
-  const { m, H } = found, L = layout(n, k);
+  const { m } = found, L = layout(n, k);
   // 칸 안을 촘촘히 찍어 '얼마나 어두운지'를 부드럽게 셈: 아주 옅은 건 0, 연필 정도면 1
-  const fill = (cx, cy, rx, ry, lo, hi) => { let on = 0, all = 0;
-    for (let i = -4; i <= 4; i++) for (let j = -5; j <= 5; j++) { const dx = i / 4, dy = j / 5; if (dx * dx + dy * dy > 1) continue;
-      const [u, v] = H(cx + dx * rx, cy + dy * ry), x = Math.round(u), y = Math.round(v); all++;
-      if (x >= 0 && y >= 0 && x < w && y < h) { const d = D[y * w + x]; on += d <= lo ? 0 : d >= hi ? 1 : (d - lo) / (hi - lo); } }
-    return on / all; };
-  const answers = [], flags = [], fills = [];
-  for (const q of L.q) {
-    const raw = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3, 40, 110)), base = Math.min(...raw);
-    // 한 문항 안에서 가장 옅은 칸을 바탕으로 빼서 번짐·그늘을 지워요(칸이 2개 이상일 때만)
-    const f = raw.map(v => Math.round(Math.max(0, raw.length > 2 ? v - base * 0.8 : v) * 1000) / 1000); fills.push(f);
-    const o = f.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]), [top, sec] = [o[0][0], o[1] ? o[1][0] : 0];
-    if (top < 0.3) answers.push(0);
-    else if (sec >= 0.3 && sec > top * 0.6) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
-    else { answers.push(o[0][1]); if (top < 0.5) flags.push({ q: q.n, why: '흐림' }); }
+  const read = H => {
+    const fill = (cx, cy, rx, ry, lo, hi) => { let on = 0, all = 0;
+      for (let i = -4; i <= 4; i++) for (let j = -5; j <= 5; j++) { const dx = i / 4, dy = j / 5; if (dx * dx + dy * dy > 1) continue;
+        const [u, v] = H(cx + dx * rx, cy + dy * ry), x = Math.round(u), y = Math.round(v); all++;
+        if (x >= 0 && y >= 0 && x < w && y < h) { const d = D[y * w + x]; on += d <= lo ? 0 : d >= hi ? 1 : (d - lo) / (hi - lo); } }
+      return on / all; };
+    const answers = [], flags = [], fills = []; let sure = 0;
+    for (const q of L.q) {
+      const raw = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3, 40, 110)), base = Math.min(...raw);
+      // 한 문항 안에서 가장 옅은 칸을 바탕으로 빼서 번짐·그늘을 지워요(칸이 2개 이상일 때만)
+      const f = raw.map(v => Math.round(Math.max(0, raw.length > 2 ? v - base * 0.8 : v) * 1000) / 1000); fills.push(f);
+      const o = f.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]), [top, sec] = [o[0][0], o[1] ? o[1][0] : 0];
+      if (top < 0.3) answers.push(0);
+      else if (sec >= 0.3 && sec > top * 0.6) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
+      else { answers.push(o[0][1]); if (top < 0.5) flags.push({ q: q.n, why: '흐림' }); else sure++; }
+    }
+    const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1, 90, 150) > 0.5 ? 1 : 0));
+    return { answers, flags, fills, bits, sure };
+  };
+  // 그대로와 180도 돌린 것 중 또렷하게 칠한 문항이 더 많은 쪽을 골라요(같으면 그대로)
+  let best = null;
+  for (const t of [0, 1]) {
+    const c4 = TURN[t].map(i => m[i]), H = t ? homography(MARKS, c4.map(o => [o.x, o.y])) : found.H, res = read(H);
+    if (!best || res.sure > best.sure) best = { ...res, c4 };
   }
-  const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1, 90, 150) > 0.5 ? 1 : 0)), v = bits.reduce((a, b) => a * 2 + b, 0);
-  return { answers, flags, fills, sid: v >> 4, xid: v & 15, corners: m.map(b => [Math.round(b.x), Math.round(b.y)]) };
+  const { answers, flags, fills, bits, c4 } = best, v = bits.reduce((a, b) => a * 2 + b, 0);
+  return { answers, flags, fills, sid: v >> 4, xid: v & 15, corners: c4.map(b => [Math.round(b.x), Math.round(b.y)]) };
 }

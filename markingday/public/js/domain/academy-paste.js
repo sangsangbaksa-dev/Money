@@ -1,14 +1,23 @@
 // 엑셀에서 붙여 넣은 학생 답 읽기 (화면 없음, 순수 함수)
 // 한 줄 = 학생 한 명: "이름 ⇥ 13245" 또는 "이름 ⇥ 1 ⇥ 3 ⇥ 2 …" (탭이나 쉼표). 빈 칸·0·-는 안 칠한 문항.
-// 첫 줄이 "이름, 1번, 2번 …" 같은 머리글이면 그 칸 위치대로 읽어요(마킹데이 성적 CSV도 그대로 돼요).
+// "이름, 1번, 2번 …" 같은 머리글 줄(맨 위 다섯 줄 안)이 있으면 그 칸 위치대로 읽어요(마킹데이 성적 CSV도 그대로 돼요).
 import { ansStr, fullAns, parseAns } from './academy.js';
 
-const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
+const HEAD = /^(이름|성명|성 명|성함|학생|학생 ?이름|학생명|name)$/i;
 const SKIP = /^(정답|정답률.*|평균|합계)$/; // 엑셀 표 아래쪽 요약 줄
-const key = s => String(s || '').replace(/\s+/g, '');
+const key = s => String(s || '').replace(/\s+/g, '').toLowerCase(); // 명단 탭처럼 띄어쓰기·영문 대소문자는 안 가려요
 const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
+// 쉼표 줄은 CSV처럼 따옴표 안 쉼표("중2, 3반")를 칸 나눔으로 보지 않아요
+const csv = l => { const out = []; let c = '', q = false;
+  for (let i = 0; i < l.length; i++) {
+    const ch = l[i];
+    if (q) { if (ch === '"' && l[i + 1] === '"') { c += '""'; i++; } else { if (ch === '"') q = false; c += ch; } }
+    else if (ch === '"' && !c.trim()) { q = true; c += ch; }
+    else if (ch === ',' || ch === '，') { out.push(c); c = ''; } else c += ch;
+  }
+  out.push(c); return q ? l.split(/[,，]/) : out; }; // 따옴표가 안 닫혔으면 예전처럼 쉼표마다 나눠요
 // 탭·쉼표가 없으면("김민준 13245", "김민준 1 3 2 4 5") 숫자가 아닌 마지막 글자까지를 이름으로 봐요
-const cut = l => (/[\t,，]/.test(l) ? l.split(l.includes('\t') ? '\t' : /[,，]/) : l.trim().match(/^(.*[^\d\s-])\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
+const cut = l => (/[\t,，]/.test(l) ? (l.includes('\t') ? l.split('\t') : csv(l)) : l.trim().match(/^(.*[^\d\s-])\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
 const isName = c => /[가-힣a-zA-Z]/.test(c);
 
 // 답 칸들 → 답 배열. 답이 한 칸에 이어져 있으면("13245") 그 칸을 읽고, 칸마다 한 글자면 한 칸 = 한 문항(빈 칸은 0).
@@ -20,8 +29,9 @@ export function cellsToAns(cs, n, k = 5) {
   let s = 0; while (s < cs.length && cs[s] !== '' && !one(cs[s])) s++;
   const rest = cs.slice(s);
   if (rest.some(c => c !== '') && rest.every(one)) {
-    let end = rest.length; while (end && rest[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
-    return rest.slice(0, Math.min(end, n)).map(c => parseAns(c || '0', 1, k)[0] ?? 0);
+    let end = rest.length, b = 0; while (end && rest[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
+    while (end - b > n && rest[b] === '') b++; // 칸이 문항 수보다 많으면 앞쪽 빈 칸(빈 학년·틀린 문항 칸)은 문항이 아니에요
+    return rest.slice(b, b + Math.min(end - b, n)).map(c => parseAns(c || '0', 1, k)[0] ?? 0);
   }
   const long = filled.filter(c => /^[\d\s-]{2,}$/.test(c));
   return long.length === 1 && long[0] === filled.at(-1) ? parseAns(long[0], n, k) : [];
@@ -33,28 +43,32 @@ export function parsePasted(txt, roster, n, k = 5) {
   for (const s of roster || []) { const q = key(s.name); count[q] = (count[q] || 0) + 1; byKey[q] = s; }
   const lines = String(txt || '').split(/\r?\n/).map(l => l.replace(/\s+$/, '')).filter(l => l.trim()).map(cut);
   let nameCol = -1, qCols = null;
-  const h = lines[0] && lines[0].findIndex(c => HEAD.test(c));
-  if (lines.length && h >= 0) {
-    nameCol = h;
-    const qs = lines[0].map((c, i) => [c.match(/^(\d{1,3})\s*번?$/), i]).filter(([m]) => m && +m[1] >= 1 && +m[1] <= n);
+  // 머리글은 첫 줄이 아니어도 돼요(맨 위에 "1학기 중간고사" 같은 제목 줄). 그 위 줄은 머리글 없이 읽어요
+  const hi = lines.slice(0, 5).findIndex(cs => cs.some(c => HEAD.test(c)));
+  const head = hi >= 0 ? lines.splice(hi, 1)[0] : null, before = hi > 0 ? lines.splice(0, hi) : [];
+  if (head) {
+    nameCol = head.findIndex(c => HEAD.test(c));
+    const qs = head.map((c, i) => [c.match(/^(\d{1,3})\s*번?$/), i]).filter(([m]) => m && +m[1] >= 1 && +m[1] <= n);
     if (qs.length) { qCols = []; for (const [m, i] of qs) qCols[+m[1] - 1] = i; }
-    lines.shift();
   }
   const rows = new Map(), unknown = [], dup = [], twice = [], noAns = [];
   const add = (list, v) => { if (!list.includes(v)) list.push(v); };
-  for (const cs of lines) {
-    const ni = nameCol >= 0 ? nameCol : cs.findIndex(isName);
+  // hd: 머리글 아래 줄인지. 머리글 위 줄(제목 등)은 명단에 있는 이름일 때만 읽고, 없는 이름이라고 알리지 않아요
+  const take = (cs, hd) => {
+    const ni = hd && nameCol >= 0 ? nameCol : cs.findIndex(isName);
     const name = ni >= 0 ? (cs[ni] || '').replace(/\s+/g, ' ').trim() : '';
-    if (!name || SKIP.test(key(name))) continue;
-    const ans = qCols ? Array.from({ length: n }, (_, q) => (qCols[q] == null ? 0 : parseAns(cs[qCols[q]] || '0', 1, k)[0] ?? 0)) : cellsToAns(cs.slice(ni + 1), n, k);
+    if (!name || SKIP.test(key(name))) return;
+    const ans = hd && qCols ? Array.from({ length: n }, (_, q) => (qCols[q] == null ? 0 : parseAns(cs[qCols[q]] || '0', 1, k)[0] ?? 0)) : cellsToAns(cs.slice(ni + 1), n, k);
     const q = key(name);
-    if (!count[q]) { add(unknown, name); continue; }
-    if (count[q] > 1) { add(dup, name); continue; }
-    if (!ans.some(v => v)) { add(noAns, name); continue; }
+    if (!count[q]) { if (hd) add(unknown, name); return; }
+    if (count[q] > 1) return add(dup, name);
+    if (!ans.some(v => v)) return add(noAns, name);
     const s = byKey[q];
     if (rows.has(s.id)) add(twice, s.name);
     rows.set(s.id, { sid: s.id, name: s.name, ans });
-  }
+  };
+  for (const cs of before) take(cs, false);
+  for (const cs of lines) take(cs, true);
   return { rows: [...rows.values()], unknown, dup, twice, noAns };
 }
 

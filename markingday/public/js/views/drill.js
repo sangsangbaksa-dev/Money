@@ -13,6 +13,15 @@ let drillT = null;
 const sec1 = s => `${(Math.round(s * 10) / 10).toFixed(1)}초`;
 let drillKey = null;
 const stopDrill = () => { clearInterval(drillT); drillT = null; if (drillKey) document.removeEventListener('keydown', drillKey); drillKey = null; };
+// 두 번 누른 클릭의 두 번째가 방금 바뀐 화면의 칸이나 버튼을 누르지 않게 합니다.
+function settle() {
+  const shown = performance.now();
+  [...app.children].forEach(el => el.addEventListener('click', e => {
+    if (e.detail > 1 && performance.now() - shown < 400) { e.preventDefault(); e.stopPropagation(); }
+  }, true));
+}
+// 45문항 예상 시간: 1분 0초 대신 1분으로 씁니다.
+const eta = t => { const m = Math.floor(t / 60), s = t % 60; return m && !s ? `${m}분이` : `${m ? `${m}분 ` : ''}${s}초가`; };
 // 같은 화면 안에서 연습과 결과를 바꿔도 새 제목부터 읽습니다.
 function focusTitle(description) {
   const title = $('.head h1', app);
@@ -41,6 +50,7 @@ export function drill(arg) {
     <p class="muted">2028학년도 수능의 과목별 문항 수를 참고한 5지선다 연습입니다. 수학 단답형은 수능 연습에서 마킹할 수 있습니다. 최고 기록은 실수 없이 옮겼을 때만 반영됩니다.</p>
   </section>`;
   focusTitle();
+  settle();
   $$('[data-dn]').forEach(b => b.onclick = () => drillRun(+b.dataset.dn));
 }
 // 틀린 칸만 다시 옮길 때는 원래 번호와 답을 보여 주고 새 기록을 남기지 않아요.
@@ -73,6 +83,7 @@ function drillRun(n, o = {}) {
     <p class="omrfoot">${retry ? '원래 번호를 보고 같은 답을 옮기세요. 연습 결과는 기록에 반영되지 않습니다.' : '첫 칸부터 시간 측정 · 다 칠하면 자동 종료 · 다른 칸을 눌러 수정'}</p></div>
   </section><div class="drillctl"><button class="btn ghost" id="dquit">그만하기</button></div>`;
   focusTitle('dhelp');
+  settle();
   const clock = $('#dclock'), progress = $('#dprogress'), sheet = $('.danswers'), answers = $$('.dkey b');
   const board = $('.drillomr'), rows = $$('.r', board);
   // 답안지 전체가 한 번의 Tab으로 지나가도록 현재 칸만 탭 순서에 넣습니다.
@@ -160,11 +171,12 @@ function drillDone(n, key, marks, sec, nums, retry, replayId) {
     ${n >= 5 && n <= 45 ? `<div class="dtrace" role="img" aria-label="${n}칸 중 ${n - miss.length}칸 일치">${key.map((v, i) => `<i${marks[i + 1] === v ? '' : ' class="miss"'}></i>`).join('')}</div>` : ''}
     <p id="dsummary" class="dper">${retry ? '' : `한 문항에 ${per.toFixed(2)}초 · `}${miss.length ? `<span class="dbad">실수 ${miss.length}개</span>` : '<span class="dgood">실수 없음</span>'}${best ? ' · <span class="dgood">최고 기록</span>' : prev ? ` · 최고 ${sec1(prev)}` : ''}</p>
     ${miss.length ? `<p class="dmiss">${miss.map(q => `<span role="img" aria-label="${nums[q - 1]}번 문항, 마킹 ${marks[q]}번, 시험지 답 ${key[q - 1]}번">${nums[q - 1]}번 <s>${CIRCLED[marks[q]]}</s> → ${CIRCLED[key[q - 1]]}</span>`).join('')}</p>` : ''}
-    <p class="dfull" id="dfull">${retry ? '시험 점수와 연습 기록은 그대로입니다.' : n === 5 ? '첫 칸을 칠한 순간부터 측정한 시간입니다.' : `이 속도면 45문항 마킹에 약 ${(t => `${t >= 60 ? `${Math.floor(t / 60)}분 ` : ''}${t % 60}초`)(Math.round(per * 45))}가 걸립니다.`}</p>
+    <p class="dfull" id="dfull">${retry ? '시험 점수와 연습 기록은 그대로입니다.' : n === 5 ? '첫 칸을 칠한 순간부터 측정한 시간입니다.' : `이 속도면 45문항 마킹에 약 ${eta(Math.round(per * 45))} 걸립니다.`}</p>
     <p class="dverdict">${verdict}</p>
     <div class="drillctl">${miss.length ? '<button class="btn pri" id="dwrong">틀린 것만 다시</button>' : replay ? '<button class="btn pri" data-go="home">홈으로</button>' : n === 5 && !retry ? '<button class="btn pri" id="dnext">25칸 연습</button>' : ''}<button class="btn ${miss.length || replay || n === 5 ? 'ghost' : 'pri'}" id="dagain">${retry ? '같은 문항 다시' : '한 번 더'}</button><button class="btn ghost" data-go="drill">문항 수 바꾸기</button></div>
   </div>`;
   focusTitle('dtype dscore dsummary');
+  settle();
   $('#dnext')?.addEventListener('click', () => drillRun(25));
   $('#dagain').onclick = () => retry ? drillRun(n, { key, nums, replayId }) : drillRun(n);
   if (miss.length) $('#dwrong').onclick = () => drillRun(miss.length, { key: miss.map(q => key[q - 1]), nums: miss.map(q => nums[q - 1]), replayId });
