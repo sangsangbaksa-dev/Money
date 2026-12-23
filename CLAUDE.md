@@ -33,7 +33,7 @@ node markingday/scripts/map.mjs          # docs/ARCHITECTURE.md 모듈 지도 �
 - 앱 파일(`public/js`, `public/css`, `index.html`)을 바꾸면 `public/sw.js`의 `V = 'markingday-vNN'`을 +1.
 - `.claude/hooks/markingday-precommit.mjs`(PreToolUse·Bash)가 `git commit` 때 check 실패나 sw V 미증가를 막는다. smoke는 훅에 없으니 직접 돌린다.
 - 마무리 절차는 스킬 `markingday-ship`, 새 화면은 `markingday-new-view`, 여러 레인 작업은 `markingday-dispatch`(에이전트 `md-scout`/`md-builder`/`md-verifier`/`md-reviewer`).
-- 커밋 형식: `마킹데이: <한 줄>, sw vNN`. main 직접 푸시 금지.
+- 커밋 형식: `수능실전: <한 줄>, sw vNN`. main 직접 푸시 금지.
 
 ## 나머지 폴더 작업
 

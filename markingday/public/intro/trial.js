@@ -7,7 +7,7 @@ export const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slic
 const validSubject = key => subjects.includes(key) ? key : 'kor';
 
 export function shareTrial(url) {
-  return navigator.share({ title: '마킹데이 · 30초 마킹 도전', text: '답은 같이, 결과는 각자. 같은 10문항에 도전해 보세요.', url });
+  return navigator.share({ title: '수능실전 · 30초 마킹 도전', text: '답은 같이, 결과는 각자. 같은 10문항에 도전해 보세요.', url });
 }
 
 // 같은 과목과 세트라면 날짜·기기가 달라도 같은 순서입니다. 각 번호를 두 번씩 섞습니다.

@@ -35,12 +35,12 @@ function authForm() {
   const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
   const next = {
     setup: subject ? `2028 ${subject} 연습` : '시험 설정', drill: '마킹 연습', tools: '도구 모음', print: '인쇄용 OMR',
-    ai: '마킹쌤', room: '스터디방', challenge: '공부 인증', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
+    ai: '실전쌤', room: '스터디방', challenge: '공부 인증', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
   }[accessView()];
   const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면으로 이동합니다.` : up ? '시험 기록과 오답을 한곳에 모아 보세요.' : '시험 기록과 오답을 불러옵니다.';
   const pose = up ? 'cheer' : 'base';
   return `<header class="access-nav">
-    <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="md-word">마킹데이</span></a>
+    <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="md-word">수능실전</span></a>
     <a class="access-demo"><span></span>${arrow}</a>
   </header>
   <section class="access-box">
@@ -62,7 +62,7 @@ function authForm() {
       </div>
       <div id="access-panel" role="tabpanel" aria-labelledby="tab-${mode}">
         <div class="access-intro">
-          <div><h1>${up ? '마킹데이 시작하기' : '마킹데이 로그인'}</h1>
+          <div><h1>${up ? '수능실전 시작하기' : '수능실전 로그인'}</h1>
           <p data-student="${esc(sub)}" aria-live="polite"></p></div>
           <img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy">
         </div>
@@ -104,7 +104,7 @@ function signedIn(u) {
   const kind = academy ? '학원 계정' : acct.kind() === 'student' ? '학생 계정' : '계정 종류 미설정';
   return `<section class="card auth-profile">
     <div class="auth-person"><img src="img/mascot/base-128.webp?v=154" alt="" width="64" height="64">
-      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 마킹데이 플러스 이용 중' : ' · 무료'}</p>
+      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 수능실전 플러스 이용 중' : ' · 무료'}</p>
         <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
       <button class="link" id="logout">로그아웃</button></div>
     ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
@@ -130,7 +130,7 @@ export function account() {
   const cur = themeOf();
   const theme = loggedOut ? '' : `<div class="card"><h3>화면 테마</h3><p class="muted">시스템을 고르면 휴대폰·컴퓨터 설정을 따릅니다. OMR 답안지는 어느 테마에서나 실제 종이처럼 밝게 보입니다.</p>
     <div class="seg" style="margin-bottom:0" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" tabindex="${k === cur ? 0 : -1}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
-  app.innerHTML = (loggedOut ? '' : head('계정·설정')) + body + theme + `<p class="foot"><a href="intro.html">마킹데이 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  app.innerHTML = (loggedOut ? '' : head('계정·설정')) + body + theme + `<p class="foot"><a href="intro.html">수능실전 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
   const radios = $$('.seg [data-theme]');
   radios.forEach((b, i) => {
     b.onclick = () => {

@@ -26,7 +26,7 @@ export function savePlan(plan) {
   const buddy = document.getElementById('plan-buddy');
   const loaded = img => img?.complete && img.naturalWidth;
   if (loaded(symbol)) ctx.drawImage(symbol, 55, 30, 68, 68);
-  text('마킹데이', loaded(symbol) ? 130 : 62, 79, 38, 820, '#fff');
+  text('수능실전', loaded(symbol) ? 130 : 62, 79, 38, 820, '#fff');
   text(`2028 수능 연습 시간표  ·  ${plan.label}`, 749, 78, 32, 670, '#fff', 'right', 425);
   text(`${plan.start} → ${plan.end}`, 58, 194, 78, 820, '#fff', 'left', 702);
   text(`${plan.custom ? '내 연습 시각' : '일반 수험생 기준'}  ·  쉬는 시간 포함 ${plan.duration}`, 62, 265, 33, 630, '#e8efff', 'left', 695);
@@ -50,11 +50,11 @@ export function savePlan(plan) {
   text('사회·과학탐구 기준 연습용입니다. 실제 시험장 안내를 확인하세요.', 62, y + 88, 27, 550, muted, 'left', 761);
   if (loaded(buddy)) ctx.drawImage(buddy, 876, y + 46, 139, 105);
   text('QR로 이 시간표 열기', 62, y + 135, 30, 720, blue);
-  text('markingday.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
+  text('suneungsiljeon.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
   if (!link.href.startsWith('data:image/png')) throw new Error('image');
-  link.download = `markingday-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
+  link.download = `suneungsiljeon-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
   document.body.append(link);
   link.click();
   link.remove();

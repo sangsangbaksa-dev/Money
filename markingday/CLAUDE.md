@@ -1,6 +1,8 @@
-# 마킹데이 (markingday) · 작업 규칙
+# 수능실전 (markingday) · 작업 규칙
 
 수능·내신 실전 연습 PWA. 빌드 없음, 프레임워크 없음, 바닐라 ES 모듈. 배포는 Vercel(`public/` 정적 + `api/ai.js` 서버 함수).
+주소는 `suneungsiljeon.vercel.app`(2026-12 이름 변경 전: 마킹데이, `markingday.vercel.app`). 옛 주소는 그대로 살아 있고, 열면 새 주소로 넘어간다(앱은 계정 동기화가 끝난 뒤, 시험 중이면 끝난 뒤. `main.js`의 `moveHome`).
+사용자 데이터가 걸린 내부 이름은 일부러 그대로 둔다: 폴더 `markingday/`, 저장 키 `md.*`, sw 캐시 `markingday-v*`, IndexedDB `markingday`·`markingday-exam-audio`, 백업 파일의 `app: 'markingday'`(읽기만 허용).
 자세한 모듈 지도는 `docs/ARCHITECTURE.md`. 필요할 때만 연다.
 
 ## 1. 구조 한눈에 (public/js, 아래 층만 import 가능)
@@ -12,7 +14,7 @@ views/feat/ 기능 모듈 study exam life ai: import 없이 register(api) 하나
 exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기)
                   scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄) · coach(AI 시험 코치) · namegrid(이름 격자 마킹)
 widgets/ 그림 조각 stats.js (성적표·히트맵·태그 등, 상태 없음)
-services/ 앱 서비스 ai(마킹쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
+services/ 앱 서비스 ai(실전쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
 domain/ 데이터    data(시험 체계 상수) · model(기록·오답·공부 읽기 도우미) · migrate(옛 기록 이전)
 core/   공통      util($·esc·날짜) · ui(icon·ask·toast·head) · store(localStorage+동기화) · state(공유 상태 S) · router(go·render·onNavigate)
 lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(pdf.js) · account(Supabase) · config.js
@@ -66,5 +68,5 @@ UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다�
 - 긴 작업은 단계마다 커밋. 세션이 길어지면 `/compact` 전에 진행 상황을 커밋 메시지나 이슈에 남긴다.
 
 ## 6. 커밋
-- 형식: `마킹데이: <무엇을 바꿨는지 한 줄>, sw vNN`
+- 형식: `수능실전: <무엇을 바꿨는지 한 줄>, sw vNN`
 - 브랜치는 세션이 지정한 것. main 직접 푸시 금지.

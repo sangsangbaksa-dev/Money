@@ -1,4 +1,4 @@
-// 마킹데이 서비스 워커: 한 번 열면 인터넷 없이도 시험·공부·오답노트가 돌아가요.
+// 수능실전 서비스 워커: 한 번 열면 인터넷 없이도 시험·공부·오답노트가 돌아가요.
 // 캐싱 규칙
 // · 앱 파일(FILES): 저장본으로 바로 띄우고 뒤에서 확인. 하나라도 바뀌었으면 전부 한꺼번에 새로 받아 바꿔요
 //   (main.js만 새것이고 data.js는 옛것인 식으로 섞이면 화면이 통째로 멈출 수 있어서).
@@ -8,7 +8,7 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v155', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
+const V = 'markingday-v157', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;

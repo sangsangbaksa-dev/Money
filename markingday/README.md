@@ -1,4 +1,4 @@
-# 마킹데이 (노트북 버전 미리보기)
+# 수능실전 (노트북 버전 미리보기)
 
 빌드 없는 PWA. 정적 파일은 `public/`, Gemini AI 서버 함수는 `api/ai.js`.
 
@@ -8,8 +8,8 @@
 - 모듈 지도는 `docs/ARCHITECTURE.md`, 작업 규칙은 `CLAUDE.md`.
 
 ## 플러스 (수익화)
-- 무료: 마킹 연습·시험 진행·채점·기록 전부, 마킹쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
-- 플러스: 7일 무료 체험. 마킹쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
+- 무료: 마킹 연습·시험 진행·채점·기록 전부, 실전쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
+- 플러스: 7일 무료 체험. 실전쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
 - 결제 흐름은 코드로 다 이어져 있어요: 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
 - 켜는 법: Supabase에 마이그레이션 실행 → 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) → Stripe에 월 구독 결제 링크·고객 포털 만들기 → `config.js`에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL` → Vercel 환경 변수에도 `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
 - 안 켜면(지금) 7일 체험과 출시 알림(`plusWait`, 이 기기에만 저장)만 보여요.
@@ -22,10 +22,10 @@
 ```
 main.js   진입점 (화면 등록, 옛 기록 이전, 계정, 서비스 워커)
 views/    화면: 홈·오답노트·공부·암기카드·소음·분석·리포트·플러스·소개·마킹 연습·도구 모음 등
-views/feat/ 기능 모듈 24개(공부·실전·마음·마킹쌤 AI). import 없이 register(api)만 내보내고, main.js가 api를 넘겨요
+views/feat/ 기능 모듈 24개(공부·실전·마음·실전쌤 AI). import 없이 register(api)만 내보내고, main.js가 api를 넘겨요
 exam/     시험 흐름: setup → session ↔ guard → omr → score → reflect, scan·paperfiles
 widgets/  성적표·히트맵 그림 조각 (상태 없음)
-services/ ai(마킹쌤·플러스 잠금) · sound · device(화면 꺼짐 방지)
+services/ ai(실전쌤·플러스 잠금) · sound · device(화면 꺼짐 방지)
 domain/   data(시험 체계) · model(기록 도우미) · migrate
 core/     util · ui · store · state(공유 상태 S) · router
 lib/      noise · broadcast · paper · account (앱을 모르는 엔진)

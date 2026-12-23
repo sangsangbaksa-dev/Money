@@ -45,14 +45,14 @@ export async function packScan(files) {
 export let scanDraft = null; // 확인 전 검토 중인 결과 (메모리에만)
 export function omrscan() {
   const list = customExams();
-  app.innerHTML = head('시험지로 OMR 만들기 (마킹쌤)', 'setup') + `
+  app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + `
   <div class="card form scanup" id="scanup">
-    <p class="muted">내 시험지와 정답을 올리면 마킹쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
+    <p class="muted">내 시험지와 정답을 올리면 실전쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
-    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않습니다. 마킹쌤이 읽을 때만 전송하며, 시험지는 화면에서 풀고 인쇄할 수 있도록 이 기기에만 보관합니다.</p>
-    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}마킹쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">마킹쌤 없이 직접 만들기</button></div>
+    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않습니다. 실전쌤이 읽을 때만 전송하며, 시험지는 화면에서 풀고 인쇄할 수 있도록 이 기기에만 보관합니다.</p>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
   ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
@@ -92,8 +92,8 @@ export function drawReview() {
   const d = scanDraft, el = $('#scanrev'); if (!el) return;
   const unsure = d.rows.filter(r => r.unsure).length;
   el.innerHTML = `<div class="card form scanrev">
-    <h3>마킹쌤이 읽은 결과 확인</h3>
-    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 마킹쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
+    <h3>실전쌤이 읽은 결과 확인</h3>
+    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 실전쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
     <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
     <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
     ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">

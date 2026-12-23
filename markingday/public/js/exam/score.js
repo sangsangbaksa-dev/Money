@@ -206,14 +206,14 @@ export function examExtras(rec, part) {
 }
 // 결과 화면의 접는 묶음 · 내용이 없으면 그리지 않아요
 export const fold = (cls, title, note, body, open) => body ? `<details class="rfold ${cls}"${open ? ' open' : ''}><summary><b>${title}</b>${note ? `<small>${note}</small>` : ''}</summary><div class="rfoldb">${body}</div></details>` : '';
-// 결과 화면 플러스 안내: 무료 사용자가 틀린 문항이 있고, 오늘 마킹쌤 한도에 닿았거나 세 번째 시험부터. 닫으면 7일 동안 숨겨요
+// 결과 화면 플러스 안내: 무료 사용자가 틀린 문항이 있고, 오늘 실전쌤 한도에 닿았거나 세 번째 시험부터. 닫으면 7일 동안 숨겨요
 const PLUS_HIDE = 'resPlusHide', PLUS_HIDE_MS = 7 * 864e5;
 function plusNudge(rec) {
   if (plusState() !== 'free' || !rec.wrong.length || Date.now() - (num(store.get(PLUS_HIDE, 0)) || 0) < PLUS_HIDE_MS) return '';
   const capped = capHits().today > 0 || !aiLeft(), n = recs().length;
   if (!capped && n < 3) return '';
-  const why = capped ? `오늘 무료 마킹쌤 ${AI_LIMIT}번을 모두 사용했습니다. 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.` : `시험 기록이 ${n}번 쌓였습니다. 플러스는 마킹쌤을 하루 ${PLUS_AI}번까지 사용해 오답을 그날 모두 정리할 수 있습니다.`;
-  return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 마킹쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">${canTrial() ? '플러스 7일 무료로 보기' : '플러스 보기'}</button><button class="btn" id="rplusx">닫기</button></div></div>`;
+  const why = capped ? `오늘 무료 실전쌤 ${AI_LIMIT}번을 모두 사용했습니다. 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.` : `시험 기록이 ${n}번 쌓였습니다. 플러스는 실전쌤을 하루 ${PLUS_AI}번까지 사용해 오답을 그날 모두 정리할 수 있습니다.`;
+  return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 실전쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">${canTrial() ? '플러스 7일 무료로 보기' : '플러스 보기'}</button><button class="btn" id="rplusx">닫기</button></div></div>`;
 }
 const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n) && isObj(n[id]) && n[id].unit) || ''); };
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
@@ -265,7 +265,7 @@ export function resultView(rec) {
     ${coachCard(rec)}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 표시됩니다'}</small></label>
-    <div class="airow center">${aiBtn('aireview', '마킹쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '마킹쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
+    <div class="airow center">${aiBtn('aireview', '실전쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '실전쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
     <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${rec.wrong.length ? `<button class="btn" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : ''}${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });

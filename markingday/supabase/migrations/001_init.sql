@@ -1,4 +1,4 @@
--- 마킹데이: 계정, 구독 상태, 기록 동기화
+-- 수능실전: 계정, 구독 상태, 기록 동기화
 
 create table public.profiles (
   id uuid primary key references auth.users on delete cascade,

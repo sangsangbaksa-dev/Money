@@ -92,7 +92,7 @@ function boardCard(r, list) {
 async function bindBoard(r, list) {
   $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(list); });
   $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') draw(); };
-  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`마킹데이 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드가 복사되었습니다.'); } catch { toast(`코드: ${r.code}`); } };
+  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`수능실전 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드가 복사되었습니다.'); } catch { toast(`코드: ${r.code}`); } };
   $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꾸시겠습니까? 이전 코드로는 더 이상 참여할 수 없습니다. 이미 참여한 사람은 그대로 유지됩니다.', '바꾸기')) act(() => R.newCode(r.id), '코드가 변경되었습니다.'); });
   $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나가시겠습니까? 내 공부 기록은 그대로 남습니다.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔습니다.'); };
   $('#sr-nick').onclick = () => {

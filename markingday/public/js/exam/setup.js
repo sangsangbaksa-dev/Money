@@ -14,7 +14,7 @@ import { canStart } from './draft.js';
 // ───────── 시험 설정 ─────────
 export function setup() {
   let mode = store.get('lastMode', 'suneung');
-  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
   const cpAll = () => obj(store.get('cp', {})) || {};
@@ -54,7 +54,7 @@ export function setup() {
   const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
   const waiting = !cur && S.run?.done?.filter(q => !q.saved);
   const resume = waiting?.length ? `<div class="card resumerun"><p><b>채점할 답안이 있습니다</b><small>${esc(waiting[0].title)} · 남은 과목 ${waiting.length}개</small></p><button type="button" class="btn pri" id="resume">채점 이어하기</button></div>` : cur ? `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
-  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="마킹쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
+  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
   ${pageTitle('시험 보기', '', scan)}${resume}
@@ -99,6 +99,7 @@ export function setup() {
     <div class="stage-options">
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">감독관 확인, 옆자리 소음</option></select></label></div>
+    <label>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
     <label>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>

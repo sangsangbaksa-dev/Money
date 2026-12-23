@@ -1,4 +1,4 @@
-// 고교학점제 과목 선택: 학교가 여는 과목·희망 학과·마킹데이 성적으로 학기별 과목 조합 2~3안을 만들어요 (화면 없음, 순수 계산)
+// 고교학점제 과목 선택: 학교가 여는 과목·희망 학과·수능실전 성적으로 학기별 과목 조합 2~3안을 만들어요 (화면 없음, 순수 계산)
 // data = public/data/course-reco.json (대학별 권장 과목은 출처 있는 것만, 없으면 '미확인')
 
 // 앞 과목을 먼저 들어야 이해하기 쉬운 과목 (2022 개정 교육과정 과목 위계)
@@ -59,7 +59,7 @@ export function kindOf(data, name) {
   return g ? { area: g.area, kind: g.kind } : { area: '기타', kind: '선택' };
 }
 
-// 마킹데이 시험 기록 → 국어·수학·영어 최근 5회 평균(%)과 가장 약한 영역
+// 수능실전 시험 기록 → 국어·수학·영어 최근 5회 평균(%)과 가장 약한 영역
 export function scoreSummary(records = []) {
   const out = {};
   for (const area of ['국어', '수학', '영어']) {
@@ -173,8 +173,8 @@ function review(pick, ctx, pool) {
   if (deep.length) cons.push(`${deep.join('·')}는 2028 수능에 없어 내신 공부 시간이 따로 필요함`);
   if (ctx.weak) {
     const w = pick.filter(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak);
-    if (w.length) pros.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목(${w.join(', ')})이 포함됨`);
-    else if (pool.some(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak)) cons.push(`마킹데이 기록에서 가장 약한 ${ctx.weak}의 수능 과목이 이 안에는 적음`);
+    if (w.length) pros.push(`수능실전 기록에서 가장 약한 ${ctx.weak}의 수능 과목(${w.join(', ')})이 포함됨`);
+    else if (pool.some(n => ctx.sun.has(n) && kindOf(ctx.data, n).area === ctx.weak)) cons.push(`수능실전 기록에서 가장 약한 ${ctx.weak}의 수능 과목이 이 안에는 적음`);
   }
   if (!pros.length) pros.push('학교가 여는 과목 안에서 고르게 구성함');
   return { pros, cons, sunCount: sunIn.length, coreCount: coreIn.length, recCount: recIn.length };

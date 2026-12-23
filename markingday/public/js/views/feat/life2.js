@@ -1,4 +1,4 @@
-// 마킹데이 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
+// 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
   const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay } = api;
@@ -117,14 +117,14 @@ export function register(api) {
     const dd = $('#lfcD'); if (dd) dd.onchange = draw;
     $$('[data-theme]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.theme; $$('[data-theme]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); draw(); });
     const blob = () => new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
-    const fname = () => `markingday-${today()}.png`;
+    const fname = () => `suneungsiljeon-${today()}.png`;
     $('#lfcSave').onclick = async () => { const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; } download(b, fname()); toast('이미지를 저장했습니다.'); };
     const sh = $('#lfcShare');
     if (sh) sh.onclick = async () => {
       const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; }
       const file = new File([b], fname(), { type: 'image/png' });
       try {
-        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: '마킹데이 성장 카드' });
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: '수능실전 성장 카드' });
         else { download(b, fname()); toast('이 기기에서는 바로 공유할 수 없어 저장했습니다.'); }
       } catch (e) { if (e?.name !== 'AbortError') toast('공유하지 못했습니다.'); }
     };
@@ -145,7 +145,7 @@ export function register(api) {
     x.fillStyle = C.bg; x.fillRect(0, 0, 1080, 1080);
     // 머리
     x.fillStyle = C.acc; rr(80, 86, 12, 52, 6); x.fill();
-    font(800, 54); text('마킹데이 성장 기록', 116, 132, C.ink);
+    font(800, 54); text('수능실전 성장 기록', 116, 132, C.ink);
     font(600, 30); text(`${today().replace(/-/g, '.')} 기준${cfg.showName && cfg.name ? ' · ' + cfg.name : ''}`, 116, 182, C.ink2);
     if (cfg.dday && dday) { const n = dayDiff(dday.date); font(800, 46); text(n === 0 ? 'D-DAY' : `D-${n}`, 1000, 132, C.acc, 'right'); }
     // 점수 변화
@@ -187,7 +187,7 @@ export function register(api) {
     const sd = String(streakDays()); font(800, 120); text(sd, 718, 892, C.ink);
     const sw = x.measureText(sd).width; font(700, 40); text('일', 730 + sw, 892, C.ink2);
     font(600, 24); text(`시험 기록 ${R.length}회`, 718, 952, C.ink2);
-    font(600, 22); text('markingday', 1000, 1048, C.ink2, 'right');
+    font(600, 22); text('suneungsiljeon', 1000, 1048, C.ink2, 'right');
   }
 
   // ───────── 6. 데이터 관리 ─────────
@@ -212,7 +212,7 @@ export function register(api) {
       <div class="lf-two">
       <section class="card">
         <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${new Date(B.last).toLocaleDateString('ko-KR')}</span>` : ''}</div>
-        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 마킹데이 데이터를 JSON 파일 하나로 저장합니다. 스캔한 시험지 이미지는 들어가지 않습니다.</p>
+        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 스캔한 시험지 이미지는 들어가지 않습니다.</p>
         <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
       </section>
       <section class="card">
@@ -241,8 +241,8 @@ export function register(api) {
 
     const exportAll = silent => {
       const data = {}; mdKeys().forEach(k => { data[k] = localStorage.getItem(k); });
-      const file = { app: 'markingday', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
-      download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `markingday-backup-${today()}${silent ? '-before-restore' : ''}.json`);
+      const file = { app: 'suneungsiljeon', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
+      download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `suneungsiljeon-backup-${today()}${silent ? '-before-restore' : ''}.json`);
       store.set('lf.backup', { ...obj('lf.backup'), last: Date.now() });
       if (!silent) { toast('백업 파일을 저장했습니다.'); backupView(); }
     };
@@ -253,11 +253,11 @@ export function register(api) {
       const msg = $('#lfbMsg'); msg.innerHTML = '';
       const bad = t => { msg.innerHTML = `<p class="lf-err">${esc(t)}</p>`; };
       if (!f) return;
-      if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 마킹데이 백업 파일이 맞는지 확인해 주세요.');
+      if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 수능실전 백업 파일이 맞는지 확인해 주세요.');
       let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌습니다.'); }
-      const src = isObj(j) && j.app === 'markingday' && isObj(j.data) ? j.data
+      const src = isObj(j) && (j.app === 'markingday' || j.app === 'suneungsiljeon') && isObj(j.data) ? j.data
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
-      if (!src) return bad('마킹데이 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
+      if (!src) return bad('수능실전 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
       if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
       const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !SKIP.has(k) && typeof v === 'string' && k.length < 200);
       if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
@@ -279,7 +279,7 @@ export function register(api) {
       const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
       recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r => rows.push([r.date, r.type === 'naesin' ? '내신' : '수능·모의', r.title, r.subject, r.choice, r.score, r.max, r.right ?? '', r.total, r.wrong.length, r.wrong.map(w => w.q).join(' '), r.used ? Math.round(r.used / 60) : '']));
-      download(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `markingday-records-${today()}.csv`);
+      download(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `suneungsiljeon-records-${today()}.csv`);
       toast('CSV 파일을 저장했습니다.');
     };
   }

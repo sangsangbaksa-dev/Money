@@ -130,7 +130,7 @@ export function parentOne(ctx, s, data, back, st) {
     <textarea id="acmsg" rows="10" readonly></textarea>
     <p class="muted small" id="acmsgb"></p>
     <div class="acrow2"><button class="btn pri" id="accopy">글 복사</button>${s.parent_contact ? `<span class="muted small">학부모 연락처: ${esc(s.parent_contact)}</span>` : ''}</div>
-    <p class="muted small">마킹데이는 문자를 직접 발송하지 않습니다. 복사하여 학원에서 사용하는 문자·카카오톡으로 보내 주세요.</p></div>`;
+    <p class="muted small">수능실전은 문자를 직접 발송하지 않습니다. 복사하여 학원에서 사용하는 문자·카카오톡으로 보내 주세요.</p></div>`;
   app.innerHTML = head + body;
   $('#acback').onclick = back;
   const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = `${smsKind(by)} 문자 ${by.toLocaleString()}byte${by > 2000 ? ' · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.' : ''}`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };

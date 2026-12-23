@@ -1,8 +1,8 @@
 ---
 name: markingday-dispatch
-description: 마킹데이(markingday) 작업을 레인별로 나눠 서브에이전트(md-scout, md-builder, md-verifier, md-reviewer)에게 맡기고 통합하는 절차. 여러 화면·기능에 걸친 작업, 이슈 여러 개를 한 번에 처리할 때 사용.
+description: 수능실전(markingday) 작업을 레인별로 나눠 서브에이전트(md-scout, md-builder, md-verifier, md-reviewer)에게 맡기고 통합하는 절차. 여러 화면·기능에 걸친 작업, 이슈 여러 개를 한 번에 처리할 때 사용.
 ---
-# 마킹데이 작업 분배
+# 수능실전 작업 분배
 
 지휘자(메인 세션)는 계획·통합·판단만. 코드를 직접 많이 읽지 않는다.
 

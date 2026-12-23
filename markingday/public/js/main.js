@@ -2,7 +2,7 @@
 import { go, hasView, onNavigate, registerViews, render, setGate, tabOf } from './core/router.js';
 import { rememberAccess, restorePractice, takeAccess } from './core/entry.js';
 import { S, SUBJ } from './core/state.js';
-import { onPulled, store, syncSoon } from './core/store.js';
+import { onPulled, runSync, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
@@ -136,7 +136,17 @@ if (acct.configured) acct.init().then(u => {
   // 초기 세션 이벤트가 늦거나 생략돼도 만료와 계정 종류를 확인합니다.
   if (!checkedSession && (u || lastUid)) handleAuth(u);
   if (u) pushMine();
+  moveHome();
 }).catch(() => {});
+// 주소가 suneungsiljeon.vercel.app으로 바뀌었습니다. 옛 주소에서는 기록을 계정에 다 올린 뒤에 새 주소로 보냅니다.
+// 시험 중이면 끝날 때까지 기다리고, 로그인하지 않은 옛 기록이 남아 있으면 옮기지 않습니다.
+async function moveHome() {
+  if (location.hostname !== 'markingday.vercel.app') return;
+  if (S.run || Object.keys(localStorage).some(k => /^md\..*Run$/.test(k))) return setTimeout(moveHome, 60000);
+  if (acct.currentUser()) { if (!(await runSync())) return setTimeout(moveHome, 5000); }
+  else if (acct.legacyCount()) return;
+  location.replace('https://suneungsiljeon.vercel.app' + location.pathname + location.search + location.hash);
+}
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 function resumeRun(notify) {

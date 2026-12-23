@@ -98,7 +98,7 @@ export function synthPages(ctx) {
   return (synth.pages = { page1: page(1.14, .27), page2: page(.62, .19), page3: page(.84, .21) });
 }
 
-// 마킹데이 고유 차임 (예비령·본령·종료령·안내): 종소리처럼 배음을 섞고 잔향을 조금
+// 수능실전 고유 차임 (예비령·본령·종료령·안내): 종소리처럼 배음을 섞고 잔향을 조금
 export function tone(ctx, comp, wetBus, freq, start, dur, gain, ringing) {
   [[1, 1], [2.01, .35], [3.02, .12]].forEach(([m, a]) => {
     const o = ctx.createOscillator(), g = ctx.createGain();

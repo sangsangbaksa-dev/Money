@@ -212,7 +212,7 @@ function oneReport(ctx, s, byR) {
     <h3>틀린 문항</h3>
     ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '미마킹'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔습니다.</p>'}
     ${weakTypes(x, ctx.roster, byR, s)}
-    <p class="muted small">마킹데이로 채점한 성적표입니다. 오답 복습은 마킹데이 앱에서 할 수 있습니다.</p>
+    <p class="muted small">수능실전으로 채점한 성적표입니다. 오답 복습은 수능실전 앱에서 할 수 있습니다.</p>
   </div>`;
   $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx); };
   $('#acp1').onclick = () => doPrint('#acone');

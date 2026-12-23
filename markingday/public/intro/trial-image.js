@@ -72,7 +72,7 @@ export function saveTrialImage(subject, seed, summary, logo, buddy) {
   ctx.restore();
   // 메신저가 가운데 정사각형만 보여 줘도 로고와 QR 여백을 포함합니다(y=135~1215).
   const branded = art(logo, 110, 153, 72);
-  text('마킹데이', branded ? 201 : 110, 207, 48, 830, ink, 280);
+  text('수능실전', branded ? 201 : 110, 207, 48, 830, ink, 280);
   text(SUBJECTS28[subject].name, 968, 204, 41, 740, blue, 420, 'right');
   box(110, 258, 858, 3, 1, '#dce5fc');
 
@@ -100,13 +100,13 @@ export function saveTrialImage(subject, seed, summary, logo, buddy) {
   text('답은 같이, 결과는 각자.', 106, 1010, 53, 830, ink, 525);
   text('카메라로 QR을 비추면', 108, 1082, 38, 590, gray, 515);
   text('같은 10문항이 열립니다.', 108, 1134, 38, 590, gray, 515);
-  text('markingday.vercel.app', 108, 1191, 32, 700, blue, 480);
+  text('suneungsiljeon.vercel.app', 108, 1191, 32, 700, blue, 480);
   drawTrial(ctx, 679, 893, 7, seed, subject);
 
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
   if (!a.href.startsWith('data:image/png')) throw new Error('image');
-  a.download = summary ? 'markingday-30s.png' : 'markingday-invite.png';
+  a.download = summary ? 'suneungsiljeon-30s.png' : 'suneungsiljeon-invite.png';
   document.body.append(a);
   a.click();
   a.remove();

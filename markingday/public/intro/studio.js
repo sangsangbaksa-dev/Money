@@ -78,7 +78,7 @@ function params() {
   const date = yy + '년 ' + m + '월 ' + d + '일 (' + wd + ')',
     time = clock ? ' ' + clock : '';
   const route = 'intro.html?set=' + set + '&subject=' + sub + '#trial';
-  const url = 'https://markingday.vercel.app/' + route,
+  const url = 'https://suneungsiljeon.vercel.app/' + route,
     name = titles[sub];
   const msg =
     date +
@@ -169,7 +169,7 @@ function draw() {
   drawCode(c, 638, 657, 7, v.route);
   if (h === 1920) {
     txt('2028학년도 수능 연습', 540, -98, 39, 690, '#455b80', 800, 'center');
-    txt('마킹데이에서 같은 10문항이 열려요.', 540, 1168, 37, 660, '#3d5485', 815, 'center');
+    txt('수능실전에서 같은 10문항이 열려요.', 540, 1168, 37, 660, '#3d5485', 815, 'center');
   }
   c.restore();
 }
@@ -208,7 +208,7 @@ $('clear').onclick = () => {
 $('save').onclick = () => {
   if (!art) return;
   const a = document.createElement('a');
-  a.download = '마킹데이-' + art.name.replace('/', '·') + '-' + art.set + '-' + h + '.png';
+  a.download = '수능실전-' + art.name.replace('/', '·') + '-' + art.set + '-' + h + '.png';
   a.href = canvas.toDataURL('image/png');
   document.body.append(a);
   a.click();
