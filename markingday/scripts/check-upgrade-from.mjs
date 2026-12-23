@@ -68,6 +68,27 @@ try {
     assert.deepEqual(result.records,oldRecords,'기존 성적 기록 변경');
     assert.equal(result.memo,'가상 구버전 오답 기록');
     assert.ok(!result.heading.includes('가상수험생'),'이전 응시자 이름이 새 성적표에 자동 표시됨');
+    // 실제 새 워커의 저장본만 남긴 상태에서도 새로운 2028 연습과 채점을 완료합니다.
+    await ctx.unrouteAll({behavior:'wait'}); await ctx.setOffline(true);
+    await p.goto(base+'#setup');await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('#f');
+    await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');
+    assert.equal(await p.inputValue('[name=mathLayout]'),'sample28');
+    await p.selectOption('[name=omr]','digital');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');
+    await p.locator('#f [type=submit]').click();await p.waitForSelector('#omr .b[data-q="1"]',{state:'attached'});
+    await fillCandidate(p);await p.locator('#omr .b[data-q="1"][data-v="5"]').click();
+    await p.locator('#omr .b[data-q="22_2"][data-v="3"]').click();
+    await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('#omr .b[data-q="1"]',{state:'attached'});
+    assert.equal(await p.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'5');
+    assert.equal(await p.locator('#o22').textContent(),'3');
+    await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#grade-btn');
+    await p.locator('[data-k="1"][data-v="5"]').click();await p.locator('[data-k="22"]').fill('3');
+    await p.locator('#grade-btn').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('.scorebig');
+    await p.locator('#next').click();await p.waitForSelector('#app .rec');
+    await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('#app .rec');
+    const offlineRecords=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')));
+    assert.equal(offlineRecords.length,2);assert.deepEqual(offlineRecords[0],oldRecords[0]);
+    assert.equal(offlineRecords[1].mathLayout,'sample28');assert.equal(offlineRecords[1].right,2);assert.equal(offlineRecords[1].score,5);
+    console.log('LEGACY UPGRADE OFFLINE OK: 기존 기록 + 캐시된 새 2028 시험·채점·복원');
     await ctx.close();assert.deepEqual(errors,[]);
     console.log('LEGACY UPGRADE OK: records 기존 성적·오답노트 그대로 보존, 자동 전환');
     continue;
