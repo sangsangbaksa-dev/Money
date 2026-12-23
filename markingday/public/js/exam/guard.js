@@ -87,7 +87,11 @@ export function examSound(sess, key, listenSec) {
     stopBell();
     if (run.muted || listening()) return;
     const paper = ambient ? run.noise.paper : 0;
-    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper });
+    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper, onFallback: note => {
+      // 미리듣기뿐 아니라 실제 시험에서도 원본 재생 실패나 대체 방송을 구분합니다.
+      // 이미 다른 교시로 넘어갔거나 음소거했다면 지난 안내를 띄우지 않습니다.
+      if (live() && !run.muted) toast(note);
+    } });
   };
   const warm = entry => {
     if (run.muted || voice === 'off' || listening() || (voice === 'bell' && !entry.bell)) return false;
