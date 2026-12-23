@@ -361,7 +361,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .quick.fcentry{grid-template-columns:1fr;margin-bottom:var(--gap)}
 .fccard{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fccard>.ch{margin:0}
-.fcface{position:relative;display:grid;place-content:center;justify-items:center;gap:14px;width:100%;min-height:220px;padding:30px 20px;text-align:center;background:color-mix(in srgb,var(--soft) 55%,var(--card));border:1px solid var(--line);border-radius:var(--r3);color:var(--ink);transition:transform .08s,border-color .15s}
+.fcface{position:relative;display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;place-content:center;justify-items:center;gap:14px;width:100%;min-height:220px;padding:30px 20px;text-align:center;background:color-mix(in srgb,var(--soft) 55%,var(--card));border:1px solid var(--line);border-radius:var(--r3);color:var(--ink);transition:transform .08s,border-color .15s}
 .fcface:active{transform:scale(.99)}
 .fcface.on{animation:fcflip .3s ease}
 @keyframes fcflip{from{transform:perspective(900px) rotateX(60deg);opacity:.2}}

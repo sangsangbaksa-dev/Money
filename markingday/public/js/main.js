@@ -50,7 +50,7 @@ import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
 
 window.addEventListener('error', e => toast('문제가 발생했습니다: ' + (e.message || '알 수 없는 오류')));
-window.addEventListener('unhandledrejection', e => toast('문제가 발생했습니다: ' + (e.reason?.message || e.reason || '')));
+window.addEventListener('unhandledrejection', e => { const m = String(e.reason?.message || e.reason || ''); toast(/failed to fetch|load failed|networkerror/i.test(m) ? '인터넷 연결을 확인해 주세요.' : '문제가 발생했습니다: ' + m); });
 // 해시(#home 등) → 화면 함수
 registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy, room, challenge, course,
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)

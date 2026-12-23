@@ -83,6 +83,8 @@ export function register(api) {
     <p class="muted st-foot">맞히면 1일 → 3일 → 7일 → 14일 간격으로 다시 보여 드립니다. 14일 뒤에도 맞히면 복습을 졸업합니다. 틀리면 내일 처음부터 다시 봅니다. 오답노트 기록은 그대로 두고 복습 일정만 따로 저장합니다.</p>`;
     $('#st-wqback') && ($('#st-wqback').onclick = () => { wqSk = { d: today(), ids: [] }; wqView(); });
     if (cur) {
+      // 두 번 누르면 새로 나온 다음 문제까지 처리돼요. 방금 그린 문제는 잠깐 누름을 받지 않아요
+      const drawn = performance.now(), tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
       const mark = ok => {
         const R = rv(), prev = isObj(R[cur.w.id]) ? R[cur.w.id] : { s: 0, n: 0 };
         const s = ok ? Math.min(num(prev.s), INT.length) : 0, ns = ok ? s + 1 : 0, gap = ok ? INT[Math.min(s, INT.length - 1)] : 1;
@@ -92,9 +94,9 @@ export function register(api) {
         toast(ok ? (ns > INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.');
         wqView(); $('#st-wqok')?.focus();
       };
-      $('#st-wqok').onclick = () => mark(true);
-      $('#st-wqno').onclick = () => mark(false);
-      $('#st-wqskip').onclick = () => { skipIds().push(cur.w.id); wqView(); };
+      $('#st-wqok').onclick = tap(() => mark(true));
+      $('#st-wqno').onclick = tap(() => mark(false));
+      $('#st-wqskip').onclick = tap(() => { skipIds().push(cur.w.id); wqView(); });
     }
   }
 

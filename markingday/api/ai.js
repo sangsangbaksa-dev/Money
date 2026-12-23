@@ -38,19 +38,19 @@ const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.
 // 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
 // 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
 // 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
-// lost(로그인했지만 지금 확인이 안 되는 사람)는 게스트 몫을 쓰되, 같은 학교 학생끼리 막히지 않게 주소로는 막지 않아요
+// lost(로그인했지만 지금 확인이 안 되는 사람)는 게스트 몫을 쓰되, 같은 학교 학생끼리 막히지 않게 주소 한도를 따로 넉넉하게 세요
 function allow(who, cap, ip = null, lost = false) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (box.day !== d) { box.day = d; box.all = box.guest = 0; box.by.clear(); box.tries.clear(); box.ip.clear(); }
-  const n = box.by.get(who) || 0, t = box.tries.get(who) || 0, guest = ip !== null, a = guest ? box.ip.get(ip) || 0 : 0;
+  const n = box.by.get(who) || 0, t = box.tries.get(who) || 0, guest = ip !== null, at = lost ? 'lost ' + ip : ip, a = guest ? box.ip.get(at) || 0 : 0;
   if (box.all >= DAILY_CAP) return 'all';
   if (n >= cap) return 'user';
   if (t >= cap * TRY_TIMES) return 'fail';
   if (guest && AUTH_ON && box.guest >= Math.ceil(DAILY_CAP / 2)) return lost ? 'lost' : 'guest';
-  if (guest && !lost && a >= PER_IP) return 'ip';
+  if (guest && a >= (lost ? Math.max(PER_IP, Math.ceil(DAILY_CAP / 3)) : PER_IP)) return lost ? 'lost' : 'ip';
   box.by.set(who, n + 1); box.tries.set(who, t + 1); box.all++;
-  if (guest) { if (!lost) box.ip.set(ip, a + 1); box.guest++; }
+  if (guest) { box.ip.set(at, a + 1); box.guest++; }
   return '';
 }
 // 실패한 요청은 그 사람의 하루 몫에서 빼요. AI 쪽이 고장 나 답을 못 받은 것(down)이면 전체 몫도 돌려줘요.

@@ -87,6 +87,17 @@ const jobs = {
     await p.edit(); await p.fill('#acx [name=p]', '5'); await p.fill('#acx [name=n]', '22');
     ok('직접 적은 배점은 그대로', (await p.inputValue('#acx [name=p]')) === '5'); ok('합계가 100이 아니면 보여 줌', /배점 합계 110점/.test(await p.textContent('#acx')));
   },
+  async '100점 만점이 아닌 시험'() {
+    const p = await open(R(), { points: Array(20).fill(1) }); await p.edit(); await p.fill('#acx [name=n]', '22'); await p.fill('#acx [name=a]', K + '11'); await p.saveForm();
+    const x = (await p.db('ac_exams'))[0]; ok('1점짜리 시험은 문항이 늘어도 1점', x.points.length === 22 && x.points.every(v => v === 1), x.points.join());
+    ok('학생 점수도 22점 만점', (await p.db('ac_results')).every(r => r.max === 22), await scores(p));
+  },
+  async '재채점 실패 뒤 문항 수를 다시 적기'() {
+    const p = await open(R()); await p.edit(); await p.fill('#acx [name=n]', '25'); await p.fill('#acx [name=a]', K + '11111');
+    await p.evaluate(() => { window.__fail = (op, t) => op === 'upsert' && t === 'ac_results'; }); await p.saveForm();
+    const v = await p.inputValue('#acx [name=p]'); await p.fill('#acx [name=n]', '2'); await p.fill('#acx [name=n]', '25');
+    ok('옛 배점으로 돌아가지 않음', (await p.inputValue('#acx [name=p]')) === v && !/배점 합계 125점/.test(await p.textContent('#acx')), await p.inputValue('#acx [name=p]'));
+  },
   async '모두 저장 중에 고친 답'() {
     const p = await open(); await p.set('__slow', 250); for (let j = 0; j < 3; j++) await p.rows.nth(j).fill('1'.repeat(20));
     await p.click('#acsaveall'); await p.waitForTimeout(400); await p.rows.nth(0).fill(K); await p.waitForTimeout(900);

@@ -39,7 +39,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   const x = x0 || { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() };
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
   // 새 시험이거나 100점을 똑같이 나눈 시험이면, 문항 수가 바뀔 때 배점을 다시 나눠요
-  const auto = !x0 || even || String(x0.points) === String(parsePoints('', x0.n).points);
+  const auto = !x0 || (even && r1(+x.points[0] * x.points.length) === 100) || String(x0.points) === String(parsePoints('', x0.n).points);
   app.innerHTML = hdr(x0 ? '시험 수정' : '새 시험') + `
   <form class="card acform" id="acx">
     <label>시험 이름<input name="t" maxlength="60" required value="${esc(x.title)}" placeholder="예: 12월 2주 단원평가"></label>
@@ -67,7 +67,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
     h.hidden = !(n > 0 && P.ok && sum !== 100); h.textContent = h.hidden ? '' : `배점 합계 ${sum}점`;
   };
   // 배점 칸을 손대지 않았으면 문항 수가 바뀔 때 칸을 비워 100점으로 다시 나눠요
-  const p0 = f.elements.p.value; let typed = false;
+  let p0 = f.elements.p.value, typed = false;
   f.oninput = e => {
     const t = e.target.name;
     if (t === 'p') typed = true;
@@ -105,7 +105,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
       // 저장할 때마다 저장된 점수를 지금 정답과 견줘 다른 학생만 다시 저장해요. 지난번에 못 한 학생도 여기서 이어져요
       let done = 0, left = 0;
       if (x0) {
-        x0 = saved;
+        x0 = saved; p0 = f.elements.p.value; typed = false;
         try { ({ done, left } = await regrade(saved, await A.results(saved.id))); }
         catch { b.disabled = false; return toast('시험은 저장되었으나 채점 결과를 불러오지 못했습니다. 저장을 한 번 더 눌러 주세요.'); }
       }

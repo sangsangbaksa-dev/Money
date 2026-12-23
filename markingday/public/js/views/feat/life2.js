@@ -25,7 +25,12 @@ export function register(api) {
 
   // ───────── 4. 한 줄 다짐·회고 ─────────
   const diaryData = () => { const o = obj('lf.diary'); const r = {}; Object.keys(o).forEach(k => { if (isDay(k) && isObj(o[k]) && (o[k].p || o[k].r)) r[k] = { p: String(o[k].p || ''), r: String(o[k].r || '') }; }); return r; };
-  const hl = (s, q) => { const e = esc(s); if (!q) return e; const qe = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return e.replace(new RegExp(qe, 'gi'), m => `<mark>${m}</mark>`); };
+  // 원문에서 찾은 뒤 조각마다 esc해요. esc한 글에서 찾으면 &#39; 같은 글자 안쪽이 갈라져요
+  const hl = (s, q) => {
+    if (!q) return esc(s); let out = '', i = 0;
+    for (const m of String(s).matchAll(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'))) { out += `${esc(s.slice(i, m.index))}<mark>${esc(m[0])}</mark>`; i = m.index + m[0].length; }
+    return out + esc(s.slice(i));
+  };
   const dState = { q: '', n: 20 };
 
   function diaryView(arg) {

@@ -6,6 +6,7 @@ export const store = {
     try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; flush(); } catch {
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
+      if (!(k in mem)) was[k] = seen(k);
       mem[k] = v;
       if (Date.now() - warned > 30000) { // 한 번만 알리면 그 뒤에 적은 것이 사라지는 줄 몰라요
         warned = Date.now();
@@ -33,8 +34,9 @@ export async function runSync() {
   catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
 }
 let warned = 0;
-const mem = {};
-// 공간이 모자라 메모리에만 둔 값은, 공간이 생기면 다시 기기에 써요
-function flush() { for (const k in mem) try { localStorage.setItem('md.' + k, JSON.stringify(mem[k])); delete mem[k]; } catch {} }
+const mem = {}, was = {}; // was: 메모리에 둘 때 기기에 있던 값과 주인
+const seen = k => { try { return localStorage.getItem('md.' + k) + '|' + localStorage.getItem('md.owner'); } catch { return ''; } };
+// 공간이 모자라 메모리에만 둔 값은, 공간이 생기면 다시 기기에 써요. 그사이 다른 탭이 새로 저장했거나 로그아웃했으면 옛 값이라 버려요
+function flush() { for (const k in mem) try { if (seen(k) === was[k]) localStorage.setItem('md.' + k, JSON.stringify(mem[k])); delete mem[k]; } catch {} }
 // 로그아웃하거나 계정이 바뀌어 기기를 비울 때는 메모리에 둔 것도 버려요(다음 사람에게 넘어가지 않게)
-globalThis.addEventListener?.('md-wipe', () => { for (const k in mem) delete mem[k]; });
+for (const e of ['md-wipe', 'md-user']) globalThis.addEventListener?.(e, () => { for (const k in mem) delete mem[k]; });

@@ -73,7 +73,8 @@ await t('AI가 빈 답을 보낸 것은 전체 몫에서 빼요', async () => {
 });
 await t('계정 서버가 답하지 않는 동안에도 같은 학교의 로그인한 학생끼리 막지 않아요', async () => {
   const post = await server(); auth = 'down'; assert.deepEqual(await many(96, i => post({ tk: token(400 + i % 12), uid: 's' + i % 12, ip: '5.5.5.5' })), { 200: 96 });
-  assert.deepEqual(await many(60, i => post({ tk: token(600 + i), uid: 'r' + i, ip: '5.5.5.5' })), { 200: 54, '429:lost': 6 }); // 그래도 전체 몫의 절반까지만
+  assert.deepEqual(await many(60, i => post({ tk: token(600 + i), uid: 'r' + i, ip: '5.5.5.5' })), { 200: 4, '429:lost': 56 }); // 그래도 한 곳에서 100번까지
+  assert.deepEqual(await many(60, i => post({ tk: token(700 + i), uid: 'q' + i, ip: '5.5.5.6' })), { 200: 50, '429:lost': 10 }); // 다 합쳐 전체 몫의 절반까지
 });
 await t('실패만 되풀이해도 하루 30번에서 멈춰요', async () => {
   const post = await server({ GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail';

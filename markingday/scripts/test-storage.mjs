@@ -56,6 +56,13 @@ try {
       });
       ok('공간이 생기면 메모리에만 있던 값도 기기에 저장', r.held && r.back, JSON.stringify(r));
       await p.fill5(1000); const w = await p.evaluate(async () => { const { store } = await import('/js/core/store.js'), A = await import('/js/lib/account.js'); store.set('cards', ['z'.repeat(5000)]); A.wipeLocal(); localStorage.removeItem('other'); store.set('todos', {}); return [store.get('cards', 'none'), localStorage.getItem('md.cards')]; });
+      const two = await p.evaluate(async () => {
+        const { store } = await import('/js/core/store.js'), put = (k, v) => localStorage.setItem('md.' + k, JSON.stringify(v)), at = k => localStorage.getItem('md.' + k), out = [], big = 'z'.repeat(5000);
+        const full = () => { let s = 'x'.repeat(1 << 20), v = ''; for (;;) { try { localStorage.setItem('other', v + s); v += s; } catch { if (s.length < 64) break; s = s.slice(0, s.length >> 1); } } };
+        put('goals', { a: 1 }); full(); store.set('goals', { a: big }); localStorage.removeItem('other'); put('goals', { a: 'B' }); store.set('todos', {}); out.push(at('goals'));
+        put('owner', 'u1'); full(); store.set('lf.diary', { a: big }); localStorage.removeItem('other'); localStorage.removeItem('md.owner'); store.set('todos', {}); out.push(at('lf.diary')); return out;
+      });
+      ok('그사이 다른 탭이 새로 저장했거나 로그아웃했으면 옛 값을 쓰지 않음', two[0] === '{"a":"B"}' && two[1] === null, JSON.stringify(two).slice(0, 80));
       ok('기기를 비우면 메모리에 둔 값도 다음 사람에게 넘어가지 않음', w[0] === 'none' && w[1] === null, JSON.stringify(w).slice(0, 80));
     })(),
     (async () => {

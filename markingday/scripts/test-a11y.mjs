@@ -21,6 +21,8 @@ try {
   await go('goals'); const h1 = await p.textContent('#app h1');
   ok('화면을 옮기면 창 제목이 바뀌고 초점이 제목으로 감', (await p.title()).startsWith(h1.trim()) && (await act()).startsWith('H1'), await p.title() + ' / ' + await act());
   await p.fill('[name=label]', '6월 모의평가'); await p.evaluate(async () => (await import('/js/core/router.js')).render('goals')); ok('같은 화면을 다시 그려도 창 제목이 그대로', (await p.title()).startsWith(h1.trim()));
+  const ts = await p.evaluate(async () => { const { toast } = await import('/js/core/ui.js'); document.querySelectorAll('.toast').forEach(x => x.remove()); ['저장하지 못했습니다. 서버에 문제가 있습니다. 잠시 뒤 다시 시도해 주세요.', '등록했습니다.', '등록했습니다.', '셋째 알림입니다.'].forEach(toast); return [...document.querySelectorAll('.toast')].map(t => { const b = t.getBoundingClientRect(); return [b.top, b.bottom]; }); });
+  ok('연달아 뜬 알림은 겹치지 않고 같은 글은 하나', ts.length === 3 && ts[0][1] <= ts[1][0] && ts[1][1] <= ts[2][0], JSON.stringify(ts));
   await go('course'); await p.waitForTimeout(700); ok('늦게 한 번 더 그리는 화면도 초점이 제목에 있음', (await act()).startsWith('H1'), await act());
   await go('home'); ok('홈은 앱 이름', await p.title() === home);
   await go('study'); await p.focus('#add'); await p.keyboard.press('Enter'); await p.waitForSelector('.dlg [role=dialog]'); ok('시간 추가 창을 열면 첫 칸에 초점', (await act()).startsWith('SELECT'));

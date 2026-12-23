@@ -203,12 +203,18 @@ export function register(api) {
       const o = obj('lf.sleep'); const log = isObj(o.log) ? o.log : {};
       const now = today(); // 자정을 넘겼을 수 있어서 저장할 때 다시 읽어요
       log[now] = { ...(log[now] || {}), ...patch };
+      if (!log[now].wake && !log[now].bed) delete log[now];
       Object.keys(log).sort().slice(0, -120).forEach(k => delete log[k]);
       store.set('lf.sleep', { ...o, log }); redrawSleep();
     };
     const wn = $('#lfsWakeNow'); if (wn) wn.onclick = () => { saveRec({ wake: nowHM() }); toast('기상 시각을 기록했습니다.'); };
-    $('#lfsWake').onchange = e => { if (toMin(e.target.value) != null) saveRec({ wake: e.target.value }); };
-    $('#lfsBed').onchange = e => { if (toMin(e.target.value) != null) saveRec({ bed: e.target.value }); };
+    // 칸을 비우면 잘못 누른 기록을 지워요. 시각을 반만 적은 상태(badInput)는 기다려요
+    const setAt = (k, e) => {
+      const v = e.target.value; if (toMin(v) != null) return saveRec({ [k]: v });
+      if (v === '' && !e.target.validity.badInput && obj('lf.sleep').log?.[today()]?.[k]) { saveRec({ [k]: undefined }); toast(k === 'wake' ? '오늘 기상 기록을 지웠습니다.' : '오늘 취침 기록을 지웠습니다.'); }
+    };
+    $('#lfsWake').onchange = e => setAt('wake', e);
+    $('#lfsBed').onchange = e => setAt('bed', e);
     $('#lfsSaveCfg').onclick = () => {
       const w = $('#lfsTWake').value, b = $('#lfsTBed').value;
       if (toMin(w) == null || toMin(b) == null) { toast('시각을 모두 정해 주세요'); return; }

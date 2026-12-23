@@ -29,11 +29,11 @@ const tip = p => p.locator('.st-wq > p.muted.st-sm').last().innerText();
 await check('오답 복습: 안내한 날짜대로 다시 나오고 14일 뒤에 맞히면 졸업', { records: [rec] }, async p => {
   await p.nav('st-wrongq');
   for (const gap of [1, 3, 7, 14]) {
-    assert.match(await tip(p), new RegExp(`${gap}일 뒤`)); await p.click('#st-wqok');
+    assert.match(await tip(p), new RegExp(`${gap}일 뒤`)); await p.waitForTimeout(420); await p.click('#st-wqok');
     const R = await p.ls('st.review'); assert.equal(R['r1:7'].next, d(gap));
     R['r1:7'].next = d(0); await p.put('st.review', R); await p.nav('st-wrongq');
   }
-  assert.match(await tip(p), /맞히면 복습을 졸업/); await p.click('#st-wqok'); assert.equal(await p.locator('#st-wqok').count(), 0);
+  assert.match(await tip(p), /맞히면 복습을 졸업/); await p.waitForTimeout(420); await p.click('#st-wqok'); assert.equal(await p.locator('#st-wqok').count(), 0);
 });
 await check('오답 복습: 옛 졸업 기록은 되살아나지 않음', { records: [rec], 'st.review': { 'r1:7': { s: 4, next: d(-1), n: 4, last: d(-15) } } }, async p => {
   await p.nav('st-wrongq'); assert.equal(await p.locator('#st-wqok').count(), 0); assert.match(await p.locator('.grid4').innerText(), /1\s*\/ 1/);
@@ -64,8 +64,8 @@ await check('계획표: 요일이나 주를 바꿔도 적은 목표가 남음', 
   await p.nav('st-plan'); const day = +(await p.locator('.st-wd.on').getAttribute('data-pd')), other = (day + 1) % 7;
   await p.fill('#st-pf [name=국어]', '60'); await p.click(`[data-pd="${other}"]`); assert.equal((await p.ls('st.plan')).t[day].국어, 60);
   await p.fill('#st-pf [name=수학]', '30'); await p.click('#st-wprev'); assert.equal((await p.ls('st.plan')).t[other].수학, 30);
-  await p.fill('#st-pf [name=영어]', '25'); await p.click(`[data-pd="${day}"]`); // 10분 단위가 아니면 물어봐요
-  await p.click('.dlg [data-a="0"]'); assert.equal(await p.inputValue('#st-pf [name=영어]'), '25');
+  await p.fill('#st-pf [name=영어]', '950'); await p.click(`[data-pd="${day}"]`); // 받을 수 없는 값이면 물어봐요
+  await p.click('.dlg [data-a="0"]'); assert.equal(await p.inputValue('#st-pf [name=영어]'), '950');
   await p.click(`[data-pd="${day}"]`); await p.click('.dlg [data-a="1"]'); assert.equal((await p.ls('st.plan')).t[other].영어, undefined);
   assert.equal(await p.inputValue('#st-pf [name=국어]'), '60');
 });

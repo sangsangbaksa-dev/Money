@@ -41,6 +41,13 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); f[n].focus();
 });
 export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
-export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
+// 연달아 뜨면 먼저 뜬 것을 위로 올려 겹치지 않게 해요. 같은 글은 하나만 두고, 셋까지만 보여 줘요
+export function toast(msg) {
+  document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg) x.remove(); });
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t);
+  const old = [...document.querySelectorAll('.toast')].slice(0, -1); old.slice(0, -2).forEach(x => x.remove());
+  let up = t.offsetHeight + 8; old.slice(-2).reverse().forEach(x => { x.style.marginBottom = up + 'px'; up += x.offsetHeight + 8; });
+  setTimeout(() => t.remove(), 3500);
+}
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
 export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;

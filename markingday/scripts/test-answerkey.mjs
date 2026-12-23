@@ -110,4 +110,24 @@ t('무작위 정답: 번호 붙은 표는 가로·세로 모두 제자리', () =
   }
   assert.match(parseKey('문항 1 2 3 4 5\n정답 1 3 5 2', { q: 5 }).why, /짝지을 수 없어/);
 });
+t('무작위 정답: 범위(1~5 13524)와 정답 줄이 위에 있는 표', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 100; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), five = f => { const o = []; for (let k = 0; k < n; k += 5) o.push(f(k, a.slice(k, k + 5))); return o; }, nums = k => [1, 2, 3, 4, 5].map(x => x + k).join(' ');
+    for (const text of [five((k, v) => `${k + 1}~${k + 5} ${v.join('')}`).join('\n'), five((k, v) => `${k + 1}~${k + 5} ${v.join('')}`).join(' '), five((k, v) => `${k + 1}-${k + 5} ${v.map(x => C[x - 1]).join('')}`).join('\n'), five((k, v) => `${k + 1}번~${k + 5}번: ${v.join(' ')}`).join('\n'),
+      `1~${n}번 정답\n${by5(a, '', ' ')}`, `1~${n}번 정답: ${by5(a, '', ' ')}`, five((k, v) => `정답 ${v.join(' ')}\n문항 ${nums(k)}`).join('\n')]) assert.equal(vals(parseKey(text, { q: n })), a.join(','), JSON.stringify([n, text]));
+  }
+  assert.match(parseKey('1~5 13524\n6~10 1352', { q: 10 }).why, /짝지을 수 없어/);
+  assert.equal(vals(parseKey('1 3 - 2 4 5 1', { q: 7 })), '1,3,,2,4,5,1');
+});
+t('무작위 정답: 군데군데 복수 정답이 있거나 덜 적어도 밀리지 않음', () => {
+  for (const [n, q] of [[45, 45], [34, 45], [20, 25], [20, 20]]) for (let i = 0; i < 400; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), two = new Set([rnd(n), ...(i % 2 ? [rnd(n)] : [])]);
+    const r = parseKey(a.map((x, k) => (two.has(k) ? `${C[x - 1]}, ${C[x % 5]}` : C[x - 1])).join(' '), { q });
+    for (let k = 0; k < n; k++) assert.ok(!r.key[k + 1] || (!two.has(k) && r.key[k + 1] === String(a[k])) || (n + two.size === q), JSON.stringify([n, q, [...two], k, r]));
+  }
+});
+t('수학: 빗금으로 하나씩 나눈 정답', () => {
+  const short = [16, 17, 18, 19, 20, 21, 22, 29, 30];
+  for (let i = 0; i < 200; i++) { const a = [...Array(30)].map((_, k) => (short.includes(k + 1) ? 6 + rnd(120) : 1 + rnd(5))); assert.equal(vals(parseKey(a.join('/'), { q: 30, short })), a.join(',')); }
+});
 console.log('ANSWERKEY OK');

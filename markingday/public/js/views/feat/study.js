@@ -72,7 +72,7 @@ export function register(api) {
         <p class="muted st-note">${ts >= gs ? '오늘 목표를 달성했습니다.' : todayOk ? `목표까지 ${hm(gs - ts)} 남았습니다.` : cur ? `오늘 10분만 공부해도 연속 ${cur + 1}일이 됩니다.` : '오늘 10분 이상 공부하면 연속 기록이 시작됩니다.'}</p>
         <form class="st-goalf" id="st-goalf">
           <label for="st-goal">하루 목표(분)</label>
-          <div class="st-inl"><input id="st-goal" type="number" min="10" max="960" step="10" inputmode="numeric" value="${goal}"><button class="btn">저장</button></div>
+          <div class="st-inl"><input id="st-goal" type="number" min="10" max="960" step="1" inputmode="numeric" value="${goal}"><button class="btn">저장</button></div>
           <div class="st-presets">${[60, 120, 180, 300, 480].map(v => `<button type="button" class="chipb ${v === goal ? 'on' : ''}" data-g="${v}" aria-pressed="${v === goal}">${hm(v * 60)}</button>`).join('')}</div>
         </form>
       </div>
@@ -114,7 +114,11 @@ export function register(api) {
   function pomoAdd(subject, sec, full, at = Date.now()) {
     if (sec < 60) return false;
     const end = Math.min(Date.now(), num(at) || Date.now());
-    const l = arr('st.pomo'); l.push({ id: newId(), date: api.ymd(new Date(end)), subject, sec: Math.round(sec), full: !!full, at: end });
+    // 자정을 넘긴 집중은 공부 탭 타이머처럼 날짜별로 나눠요. 1분이 안 되는 쪽은 나누지 않고, 횟수는 끝난 날에만 세요
+    const d0 = new Date(end); d0.setHours(0, 0, 0, 0);
+    const l = arr('st.pomo'), after = Math.round((end - d0) / 1000), before = Math.round(sec) - after, two = after >= 60 && before >= 60;
+    if (two) l.push({ id: newId(), date: api.ymd(new Date(+d0 - 1)), subject, sec: before, full: false, at: +d0 - 1 });
+    l.push({ id: newId(), date: api.ymd(new Date(after < 60 && before >= 60 ? +d0 - 1 : end)), subject, sec: two ? after : Math.round(sec), full: !!full, at: end });
     store.set('st.pomo', l.slice(-1500)); const m = api.checkChallenge(); if (m) setTimeout(() => toast(m), 1600); return true;
   }
   const studying = () => { const m = api.otherTimer('pomo'); if (m) toast(m); return !!m; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
@@ -267,7 +271,7 @@ export function register(api) {
     <section class="two">
       <div class="card">
         <div class="ch"><h3>${dName(planDay)}요일 목표</h3><span class="muted st-sm">분 단위 · 매주 반복</span></div>
-        <form id="st-pf" class="st-pf">${SUBS.map(s => `<label><span>${s}</span><input type="number" name="${s}" min="0" max="900" step="10" inputmode="numeric" value="${D[s] || ''}" placeholder="0" aria-label="${s} 목표 분"><em>${act[planDay][s] ? `실제 ${hm(act[planDay][s])}` : ''}</em></label>`).join('')}
+        <form id="st-pf" class="st-pf">${SUBS.map(s => `<label><span>${s}</span><input type="number" name="${s}" min="0" max="900" step="1" inputmode="numeric" value="${D[s] || ''}" placeholder="0" aria-label="${s} 목표 분"><em>${act[planDay][s] ? `실제 ${hm(act[planDay][s])}` : ''}</em></label>`).join('')}
           <div class="row"><button type="button" class="btn" id="st-pcopy">평일 모두에 복사</button><button class="btn pri">저장</button></div>
         </form>
       </div>
