@@ -27,6 +27,7 @@ async function client() {
   sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((e, s) => {
     if (e === 'PASSWORD_RECOVERY') recovering = true;
+    else if (!s?.user) recovering = false;
     const was = user?.id; user = s?.user || null;
     // 콜백 안에서 Supabase를 다시 부르면 멈출 수 있어서 한 박자 뒤에 처리해요
     if (user?.id !== was || e === 'PASSWORD_RECOVERY') setTimeout(async () => { claim(); try { await loadProfile(); } catch {} emit(); }, 0);
@@ -91,7 +92,7 @@ export function isPro() {
 export const proUntil = () => profile?.pro_until || null;
 
 // 계정 종류: 'academy'(학원: 원장·강사) | 'student' | ''(종류를 고르기 전에 만든 예전 계정, 둘 다 열어 둬요)
-export const kind = () => { const k = user?.user_metadata?.kind; return k === 'academy' || k === 'student' ? k : ''; };
+export const kind = () => { const k = (user || savedUser())?.user_metadata?.kind; return k === 'academy' || k === 'student' ? k : ''; };
 export async function setKind(k) {
   if (k !== 'academy' && k !== 'student') throw new Error('bad kind');
   const c = await client();

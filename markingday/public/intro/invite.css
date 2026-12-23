@@ -1,0 +1,21 @@
+/* 링크를 건넬 때는 점수판을 잠시 접고 초대 QR만 보여 줍니다. */
+#md-trial .tr-last{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:8px;grid-column:1/-1;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.tr-last strong{color:var(--blue);font-weight:730}
+.tr-invite{display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:0 28px;padding:clamp(24px,4vw,56px)}
+#md-trial .tr-invite h2{font-size:clamp(26px,3.8vw,41px);margin-top:14px;line-height:1.2}
+.tr-invite canvas{grid-column:2;grid-row:1/3;justify-self:center;width:min(100%,315px);height:auto;aspect-ratio:1;border-radius:16px;box-shadow:0 0 0 1px var(--line)}
+.tr-invite button{align-self:start}
+@media(max-width:680px) and (orientation:portrait){
+  .tr-invite{display:flex;flex-direction:column;text-align:center;padding:20px 12px 16px}
+  #md-trial .tr-invite h2{font-size:26px;margin-top:6px}
+  .tr-invite canvas{width:min(270px,38dvh,100%)}
+  #md-trial .tr-invite button{align-self:center;margin:20px auto 0;width:min(100%,270px)}
+}
+@media(orientation:landscape) and (max-height:550px){
+  .tr-invite{padding:10px 18px;gap:4px 12px}
+  .tr-invite canvas{width:min(100%,65dvh)}
+  #md-trial .tr-invite h2{font-size:24px;margin:4px 0}
+  #md-trial .tr-invite .tr-instructions{font-size:13px;margin:4px 0 8px}
+  #md-trial .tr-invite button{min-height:42px;font-size:14px}
+  #md-trial .tr-invite .tr-kicker{font-size:12px}
+}

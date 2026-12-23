@@ -3,6 +3,7 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, circ, esc, fmt, rich, today } from '../core/util.js';
+import { SYSTEMS } from '../domain/data.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
 import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
@@ -114,6 +115,7 @@ export function score() {
     const rec = { id: Date.now() + Math.random().toString(36).slice(2, 6), date: today(), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: Math.round(got * 10) / 10, max: spec.max, right, total: spec.q, wrong,
       grade: +$('#grade').value || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
+    if (rec.type === 'suneung') rec.sys = S.run.cfg?.sys === 'y27' ? 'y27' : 'y28';
     const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= spec.q).sort((a, b) => a - b);
     if (flag.length) rec.flag = flag;
     const cp = (sess.cps || []).filter(c => 'ok' in c).map(({ q, min, ok }) => ({ q, min, ok }));
@@ -136,7 +138,7 @@ export function score() {
       toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
       return;
     }
-    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec);
+    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec); window.scrollTo(0, 0);
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();
@@ -216,10 +218,36 @@ function plusNudge(rec) {
 const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n) && isObj(n[id]) && n[id].unit) || ''); };
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
 const pastUnits = subject => [...new Set(wrongItems().filter(w => w.rec.subject === subject && w.unit).map(w => w.unit))].slice(0, 40);
+// 중복 번호는 어느 쪽도 교정 근거로 쓰지 않습니다. 백업과 동기화 기록에 같은 규칙을 적용합니다.
+export const markingByQuestion = (rows, total) => (Array.isArray(rows) ? rows : []).reduce((map, row) => {
+  const q = typeof row?.q === 'string' && /^\d{1,3}$/.test(row.q) ? +row.q : row?.q;
+  return Number.isInteger(q) && q >= 1 && q <= total ? map.set(q, map.has(q) ? null : row) : map;
+}, new Map());
+// 시험지에서 맞힌 객관식만 원래 번호로 연습합니다. 수능 수학 단답형은 기록의 분류와 한 번 더 대조합니다.
+export function replayFor(r) {
+  if (!(typeof r?.id === 'string' && r.id || Number.isSafeInteger(r?.id)) || !Array.isArray(r.mis) || !Array.isArray(r.wrong)) return [];
+  if (!Number.isInteger(r.total) || r.total < 1 || r.total > 200) return [];
+  const short = r.type === 'suneung' && r.subject === '수학' ? SYSTEMS[r.sys === 'y27' ? 'y27' : 'y28'].SUBJECTS.math.short : [];
+  const answer = x => typeof x === 'string' || Number.isInteger(x) ? normAns(x) : '';
+  const errors = markingByQuestion(r.wrong, r.total), picks = [];
+  for (const [q, m] of markingByQuestion(r.mis, r.total)) {
+    if (!m || short.includes(q) || !Number.isFinite(m.lost) || m.lost <= 0) continue;
+    const w = errors.get(q), s = answer(m.s), o = answer(m.o);
+    if (w?.s !== false || !/^[1-5]$/.test(s) || !/^[1-5-]$/.test(o) || s === o) continue;
+    if (answer(w.k) !== s || answer(w.a) !== o) continue;
+    picks.push({ q, v: +s });
+  }
+  return picks.sort((a, b) => a.q - b.q);
+}
+
+export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
+  && (a.sys || '') === (b.sys || '') && a.max === b.max && a.total === b.total;
+
 export function resultView(rec) {
   const more = S.run && S.run.done.some(s => !s.saved), tgt = goalsData().targets[rec.subject];
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
-  const prev = recs().filter(r => r.subject === rec.subject && r.id !== rec.id).pop();
+  const prev = recs().filter(r => r.id !== rec.id && sameExam(r, rec)).pop();
+  const replay = more ? [] : replayFor(rec);
   const diff = prev ? Math.round((rec.score - prev.score) * 10) / 10 : null;
   app.innerHTML = head('채점 결과', 'records') + `
   <div class="card result">
@@ -228,6 +256,7 @@ export function resultView(rec) {
     <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 10) / 10}점`}</span>` : ''}${gradeOf(rec) ? `<span class="pill">${gradeOf(rec)}등급</span>` : ''}</div>
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
     <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
+    ${replay.length ? `<section class="mark-replay"><div><b>옮겨 적을 때 놓친 ${replay.length}칸</b><p>시험지에서 맞힌 답을 원래 번호에 다시 옮깁니다. 시험 점수는 그대로입니다.</p></div><button class="btn" id="mark-replay">다시 마킹</button></section>` : ''}
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다.</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 ${circ(w.a)} → 정답 ${circ(w.k)}</span>`).join('')}</div>
     <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : '<p class="perfect">만점</p>'}
     ${plusNudge(rec)}
@@ -241,6 +270,7 @@ export function resultView(rec) {
   </div>`;
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
+  $('#mark-replay')?.addEventListener('click', () => go('drill', { replayId: rec.id }));
   $('#again')?.addEventListener('click', async e => {
     if (!isCurrent()) {
       go('setup');

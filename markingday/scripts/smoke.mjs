@@ -1,4 +1,4 @@
-import { checkMobile, localMode } from './mobile.mjs';
+import { checkMobile, checkPublicOffline, localMode } from './mobile.mjs';
 import { checkSoundLayout } from './test-sound-layout.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
 // 쓰는 법: node markingday/scripts/smoke.mjs   (서버를 알아서 띄우고 끝나면 닫음. 실패 시 exit 1)
@@ -24,7 +24,7 @@ const srv = createServer(async (req, res) => {
 });
 await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const VIEWS = ['welcome', 'home', 'setup', 'records', 'notes', 'study', 'cards', 'noise', 'print', 'goals', 'exams', 'account', 'plus', 'report', 'ai', 'omrscan', 'course', 'room', 'challenge', 'acdemo'];
+const VIEWS = ['welcome', 'home', 'setup', 'drill', 'records', 'notes', 'study', 'cards', 'noise', 'print', 'goals', 'exams', 'account', 'plus', 'report', 'ai', 'omrscan', 'course', 'room', 'challenge', 'acdemo'];
 const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
 const seed = { seenWelcome: true, mig: 1, records: [{ id: 'r0', date: d(3), type: 'suneung', title: '국어', subject: '국어', score: 72, max: 100, right: 35, total: 45, wrong: [{ q: 7, a: '2', k: '4' }], used: 4500 }], cfg: { sys: 'y28', scope: 'day', subject: 'kor', omr: 'digital', noise: 'off', prep: '0', clock: 'remain', coach: 'off', events: 'off' } };
 const errs = [];
@@ -93,6 +93,7 @@ try {
     if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
   }
   await checkMobile(browser, base);
+  await checkPublicOffline(browser, base);
   await checkSoundLayout(browser, base);
   await browser.close();
   ok = !errs.length;

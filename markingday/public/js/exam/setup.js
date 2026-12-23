@@ -36,6 +36,11 @@ export function setup() {
     mode = 'suneung';
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
     cfg = { ...cfg, sys: 'y28', scope: many ? pick : 'one', subject, cpk: subject, real: '0' };
+    // 공개 체험의 명시적인 링크에서만 옮기기 모드를 미리 선택합니다. 설정에서 바꿀 수 있습니다.
+    if (url.searchParams.get('omr') === 'transfer') {
+      cfg.omr = 'transfer';
+      url.searchParams.delete('omr');
+    }
     url.searchParams.delete('practice');
     history.replaceState(history.state, '', url);
   }
@@ -128,7 +133,7 @@ export function setup() {
   if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
-    hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.', transfer: '시험지에 먼저 풀고 마무리할 때 OMR로 옮겨 적습니다.' }[fields.omr.value] || '';
+    hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.', transfer: '시험지에 고른 답을 OMR로 옮깁니다. 채점 후 잘못 옮긴 객관식만 다시 연습할 수 있습니다.' }[fields.omr.value] || '';
     hint.hidden = !hint.textContent;
     fields.nstep.disabled = fields.noise.value === 'off';
     const mix = fields.noise.value === 'custom' ? savedMix() : null, note = $('#mix-note');

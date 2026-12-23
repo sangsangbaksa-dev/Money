@@ -6,17 +6,23 @@ import { goalsData, isDay, isObj, num, recs, setGrade, studyLog, todos, week, wr
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
 import { cleanTags, exportStats, gradeOf, importStats, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, tagCounts } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
+import { markingByQuestion, normAns, replayFor, sameAns, sameExam } from '../exam/score.js';
+import { replayed } from './replay.js';
 
 // ───────── 분석 ─────────
 export function records() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), subs = [...new Set(R.map(r => r.subject))];
-  let pick = store.get('recPick', subs[0] || '');
-  if (!subs.includes(pick)) pick = subs[0] || '';
+  const recentSubject = R[R.length - 1]?.subject || '';
+  let pick = store.get('recPick', recentSubject);
+  if (!subs.includes(pick)) pick = recentSubject;
   if (!R.length) {
     app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수 흐름과 약한 구간을 분석해 드립니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + backupCard();
     return bindBackup();
   }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
+  const latest = rs[rs.length - 1], similar = rs.filter(r => sameExam(r, latest));
+  const retries = new Map(rs.map(r => [r, replayFor(r).length]));
+  const offer = retries.get(latest) && !replayed(latest.id);
   const avg = Math.round((rs.reduce((a, r) => a + r.score, 0) / rs.length) * 10) / 10, best = Math.max(...rs.map(r => r.score));
   const total = Math.max(...rs.map(r => num(r.total) || 0)), bins = [];
   // 문항 수가 다른 시험이 섞여도 그 구간에 실제 있던 문항만 분모로 센다
@@ -34,10 +40,11 @@ export function records() {
     <div class="tile"><span>최고</span><b>${best}</b></div>
     <div class="tile"><span>평균 소요</span><b>${fmt(avgUsed)}</b></div>
   </section>
+  ${offer ? `<section class="mark-replay"><div><b>최근 시험에서 놓친 ${retries.get(latest)}칸</b><p>시험지에서 맞힌 답을 OMR에 다르게 옮겼습니다. 원래 번호로 다시 연습하세요.</p></div><button class="btn" data-replay="${esc(latest.id)}">다시 마킹</button></section>` : ''}
   <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
   <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드립니다 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   <section class="two">
-    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${trendLine(rs, tgt)}${chart(rs, tgt)}</div>
+    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${similar.length !== rs.length ? '<p class="muted">최근 시험과 유형·체제·선택과목·문항 수·만점이 같은 기록만 비교합니다.</p>' : ''}${trendLine(similar, tgt)}${chart(similar, tgt)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
       <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
   </section>
@@ -52,6 +59,7 @@ export function records() {
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
     <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
+    ${retries.get(r) ? `<button class="btn replay-past" data-replay="${esc(r.id)}">놓친 ${retries.get(r)}칸 다시 마킹</button>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
@@ -60,6 +68,10 @@ export function records() {
   $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $$('[data-cut]').forEach(el => { const r = rs.find(x => String(x.id) === el.dataset.cut); if (r) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); });
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
+  $$('[data-replay]').forEach(b => b.onclick = () => {
+    const r = rs.find(x => String(x.id) === b.dataset.replay);
+    if (r) go('drill', { replayId: r.id });
+  });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
   $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
@@ -98,6 +110,33 @@ export function weakplanPayload(R) {
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }
 export const backupCard = () => `<div class="card tools"><span class="muted">기록을 파일로도 따로 보관할 수 있습니다.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+// 백업의 답은 시험지·OMR에 실제로 남을 수 있는 값만 비교합니다. 배열이나 객체는 답으로 바꾸지 않습니다.
+function backupAnswer(value, omr = false) {
+  if (typeof value !== 'string' && !Number.isInteger(value)) return null;
+  const s = String(value).trim();
+  if (omr && (s === '중복' || s === '오류')) return s;
+  return /^(?:[①-⑤]|\d{1,3}|-)$/.test(s) ? normAns(s) : null;
+}
+
+function restoreMarking(raw, rec) {
+  if (rec.type === 'suneung' && ['y27', 'y28'].includes(raw.sys)) rec.sys = raw.sys;
+  if (raw.transfer === null || (Number.isInteger(raw.transfer) && raw.transfer >= 0 && raw.transfer <= 36000)) rec.transfer = raw.transfer;
+  if (!Array.isArray(raw.mis)) return rec;
+  const wrong = markingByQuestion(raw.wrong, rec.total), mis = [];
+  for (const [q, m] of markingByQuestion(raw.mis, rec.total)) {
+    if (!m || !Number.isFinite(m.lost) || m.lost < 0 || m.lost > Math.min(rec.max, Number.MAX_SAFE_INTEGER)) continue;
+    const s = backupAnswer(m.s), o = backupAnswer(m.o, true), w = wrong.get(q);
+    if (!s || !o || s === o || sameAns(s, o) || w === null) continue;
+    if (w && (o !== backupAnswer(w.a, true) || (w.s != null && typeof w.s !== 'boolean'))) continue;
+    if (w?.s === false && (!/^[1-5-]$/.test(s) || !/^(?:[1-5-]|중복)$/.test(o))) continue;
+    // 시험지에서 정답을 골랐다는 근거가 있을 때만 놓친 점수를 복원합니다.
+    if (m.lost > 0 && (!w || !sameAns(s, backupAnswer(w.k)))) continue;
+    mis.push({ q, s, o, lost: m.lost });
+  }
+  if (mis.length || !raw.mis.length) rec.mis = mis;
+  return rec;
+}
+
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
   $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); } };
@@ -112,10 +151,11 @@ export function bindBackup() {
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => String(v ?? '').slice(0, n), key = v => (typeof v === 'string' || typeof v === 'number') && String(v) !== '';
       const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(r => ({
+      const answer = (v, fallback) => backupAnswer(v, true) ?? (key(v) ? S(v, 12) : fallback);
+      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(S(r.id, 40)) && ids.add(S(r.id, 40))).map(r => restoreMarking(r, {
         id: S(r.id, 40), date: r.date, type: r.type === 'naesin' ? 'naesin' : 'suneung', title: S(r.title, 40), subject: S(r.subject || '기타', 30), choice: key(r.choice) ? S(r.choice, 30) : null,
         score: num(r.score), max: num(r.max) || 100, right: num(r.right), total: Math.min(200, Math.max(0, Math.round(num(r.total)))), grade: Math.round(num(r.grade)) || null, used: num(r.used), edits: num(r.edits),
-        wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
+        wrong: (Array.isArray(r.wrong) ? r.wrong : []).filter(w => isObj(w) && key(w.q) && Number.isInteger(+w.q) && +w.q > 0).slice(0, 200).map(w => ({ q: +w.q, a: answer(w.a, '-'), k: answer(w.k, '?'), ...(w.s != null ? { s: !!w.s } : {}) })),
         ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: S(r.memo.trim(), 120), ...(num(r.memoAt) > 0 ? { memoAt: num(r.memoAt) } : {}) } : {}),
         ...(isObj(r.qt) ? (qt => Object.keys(qt).length ? { qt } : {})(Object.fromEntries(Object.entries(r.qt).filter(([k, v]) => /^\d+$/.test(k) && +k >= 1 && +k <= 200 && Number.isFinite(+v)).slice(0, 200).map(([k, v]) => [k, Math.min(36000, Math.max(0, Math.round(+v)))]))) : {}),
         ...(typeof r.coach === 'string' && r.coach.trim() ? { coach: S(r.coach, 2000) } : {}),
@@ -163,9 +203,10 @@ function trendLine(rs, tgt) {
   const goal = gap === null ? '' : gap <= 0 ? ' · 목표 달성' : ` · 목표까지 ${gap}점`;
   return `<p class="trendln">최근 3회 평균 ${cur} · 이전 ${ok.length >= 6 ? 3 : ok.length - 3}회보다 <b class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</b>${goal}</p>`;
 }
-// 같은 과목 바로 앞 기록과 점수 차이 (만점이 다르면 비교하지 않아요)
+// 같은 시험 체제와 유형, 문항 수, 만점의 이전 기록과 비교해요.
 function deltaPill(rs, r) {
-  const i = rs.indexOf(r), p = i > 0 ? rs[i - 1] : null;
+  let p;
+  for (let i = rs.indexOf(r) - 1; i >= 0; i--) if (sameExam(rs[i], r)) { p = rs[i]; break; }
   if (!p || !Number.isFinite(+r.score) || !Number.isFinite(+p.score) || !(+r.max > 0) || +r.max !== +p.max) return '';
   const d = r1(r.score - p.score);
   return ` <em class="rdlt ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</em>`;

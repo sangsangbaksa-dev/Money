@@ -19,7 +19,12 @@ export const hasView = v => !!views[v];
 let gate = null;
 export const setGate = f => { gate = f; };
 export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
-export function go(v, arg) { render(v, arg); try { if (location.hash.slice(1) !== v) location.hash = v; } catch {} }
+export function go(v, arg) {
+  render(v, arg);
+  // 인증 등으로 화면이 바뀌었을 때, 원래 주소로 다시 덮어쓰지 않습니다.
+  const to = document.body.dataset.view;
+  try { if (to && location.hash.slice(1) !== to) location.hash = to; } catch {}
+}
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
   if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
