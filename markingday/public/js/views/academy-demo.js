@@ -11,10 +11,12 @@ let tab = 'book';
 
 // back: 둘러보기를 연 화면으로 돌아가는 함수
 // start: '내 반 만들러 가기'(없으면 back). 가입 전 손님은 학원용 시작(가입) 화면으로 가요
-export function academyDemo(back, start = back, focusTab) {
+// focus: 다시 그린 뒤 초점을 둘 곳의 선택자(없으면 제목)
+export function academyDemo(back, start = back, focus) {
   const d = demoClass(), { roster: st, data } = d;
   const ctx = { org: d.org, cls: d.cls, teacher: '예시 선생님' };
-  const again = () => academyDemo(back, start);
+  // 리포트에서 돌아오면 그 리포트를 연 이름 버튼에 초점을 돌려줘요
+  const again = id => () => academyDemo(back, start, `[data-pr="${id}"], [data-bkpr="${id}"]`);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1 tabindex="-1">예시 반 (가짜 데이터)</h1><div></div></header>
   <div class="card acnext"><p><b>둘러보기용 예시 반입니다.</b> 학생 8명이 3주 동안 시험 3회를 응시한 예시이며, 이 화면에서는 어떤 버튼을 눌러도 저장되지 않습니다.</p>
     <p class="muted small">이름을 누르면 해당 학생의 학부모 리포트를 볼 수 있습니다. 한예린은 2주차에 등록한 학생, 정우진은 마지막 시험에 결시한 학생입니다.</p></div>
@@ -23,15 +25,15 @@ export function academyDemo(back, start = back, focusTab) {
   <div class="card"><p>내 반도 이렇게 확인하려면 반을 만들고 명단을 붙여 넣은 뒤 시험을 채점하세요.</p><button class="btn pri" id="acdemoback">내 반 만들기</button></div>`;
   $('#acback').onclick = back;
   $('#acdemoback').onclick = start;
-  $$('[data-demotab]').forEach(b => b.onclick = () => { tab = b.dataset.demotab; academyDemo(back, start, tab); });
-  // 탭을 바꾸면 누른 탭에, 처음 열거나 돌아오면 제목에 초점을 둬요
-  (focusTab ? $(`[data-demotab="${focusTab}"]`) : $('#app h1'))?.focus();
+  $$('[data-demotab]').forEach(b => b.onclick = () => { tab = b.dataset.demotab; academyDemo(back, start, `[data-demotab="${tab}"]`); });
+  // 탭을 바꾸면 누른 탭에, 리포트에서 돌아오면 이름에, 처음 열면 제목에 초점을 둬요
+  ((focus && $(focus)) || $('#app h1'))?.focus();
   // 표 안의 버튼은 이름(학부모 리포트 열기)만 움직여요. 나머지(엑셀·인쇄·정렬·문자 파일)는 막고 알려 줘요
   $('#acdemo').addEventListener('click', e => {
     const b = e.target.closest('button, a, input, select'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const id = b.dataset.pr || b.dataset.bkpr;
-    if (id) return parentOne(ctx, st.find(s => s.id === id), data, again, st);
+    if (id) return parentOne(ctx, st.find(s => s.id === id), data, again(id), st);
     toast('예시 화면에서는 둘러보기만 가능합니다. 내 반에서는 이 버튼을 사용할 수 있습니다.');
   }, true);
 }

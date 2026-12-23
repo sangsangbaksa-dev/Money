@@ -90,6 +90,11 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
   assert.equal(p.median, 60);
   assert.equal(p.limit, 0);
   assert.deepEqual(coachPayload({ subject: '국어', wrong: [] }).trap, []);
+  // 시험 시간: 기록의 limit을 먼저, 없으면 진행 중인 회차에서 찾음
+  const run = { run: { done: [{ title: '수학', spec: { min: 100 } }] } };
+  assert.equal(fn('exam/coach.js', 'coachPayload', { S: run, isObj, num })({ ...rec, limit: 3000 }).limit, 3000);
+  assert.equal(fn('exam/coach.js', 'coachPayload', { S: run, isObj, num })(rec).limit, 6000);
+  assert.equal(fn('exam/coach.js', 'coachPayload', { S: { run: {} }, isObj, num })(rec).limit, 0, 'done이 없는 진행 정보에도 멈추지 않음');
 }
 // ── 시험 화면 진도 알약은 흰 글자 유지 (밝은 하늘색 덮어쓰기 금지) ──
 {

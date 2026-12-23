@@ -152,9 +152,10 @@ export function wireType(ctx, x, st, byR, goEdit) {
   $('#actagedit')?.addEventListener('click', goEdit);
   const A = analyse(x, st, byR), texts = qtexts(x.id);
   $$('[data-rt]').forEach(b => b.onclick = async () => {
-    const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0, my = ++req;
+    const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0;
     const all = b.dataset.rt === 'all', p = A.people.find(q => q.s.id === b.dataset.rt);
     if (all ? !A.types.length : !p?.weak.length) return;
+    const my = ++req; // 실제로 요청할 때만 번호를 올려요(아무 일 없이 끝난 클릭이 앞 요청 결과를 버리지 않게)
     const types = all ? [A.types[0].t] : p.weak.map(w => w.t);
     const wrongIdx = all ? A.types[0].qs : p.weak.flatMap(w => w.qs.filter(i => !ok(x, p.r, i)));
     const samples = wrongIdx.map(i => texts[i]).filter(Boolean).slice(0, 4);

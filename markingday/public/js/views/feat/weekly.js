@@ -70,7 +70,7 @@ export function register(api) {
       else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풀어 보면 지금 실력을 알 수 있습니다.', go: 'home' });
     });
     if (out.length < 3 && cur.min < same.min && same.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주${same === prev ? '' : ' 같은 요일까지'}보다 ${hm(same.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
-    if (out.length < 3 && cur.rf < 3) out.push({ t: '하루 돌아보기 4일', d: `이번 주 돌아본 날이 ${cur.rf}일입니다. 자기 전 세 줄만 적어도 헷갈린 것이 쌓이지 않습니다.`, go: 'st-reflect' });
+    if (out.length < 3 && cur.rf < 4) out.push({ t: '하루 돌아보기 4일', d: `이번 주 돌아본 날이 ${cur.rf}일입니다. 자기 전 세 줄만 적어도 헷갈린 것이 쌓이지 않습니다.`, go: 'st-reflect' });
     if (out.length < 3) { const due = safe(() => (typeof api.syllabusDue === 'function' ? n0(api.syllabusDue()) : 0), 0); if (due) out.push({ t: '밀린 복습', d: `오늘까지 복습할 단원이 ${due}개 있습니다. 진도보다 복습을 먼저 끝내 보세요.`, go: 'syllabus' }); }
     return out.slice(0, 3);
   }
@@ -98,7 +98,7 @@ export function register(api) {
 
     const table = `<section class="card"><div class="ch"><h3>이번 주와 지난주 (${md(a)} ~ ${md(b)})</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
       <div class="wk-tw"><table class="wk-t"><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted wk-note">월요일부터 오늘까지 기록입니다.</p></section>`;
+      <p class="muted wk-note">${plus ? '이번 주는 월요일부터 오늘까지, 지난주는 월요일부터 일요일까지 한 주 전체 기록입니다. 변화는 두 칸의 차이입니다.' : '월요일부터 오늘까지 기록입니다.'}</p></section>`;
     const next = `<section class="card"><div class="ch"><h3>다음 주에 할 일</h3></div>${sugHtml}
       ${plus ? '' : '<p class="muted wk-why">지난주와 비교한 변화와 내 기록에 맞춘 다음 주 할 일 3가지는 플러스에서 보입니다.</p><button class="btn" data-go="plus" data-plusk="weekly">플러스로 전체 보기</button>'}</section>`;
     return { a, b, summary, table, next };

@@ -257,10 +257,16 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   });
   const hide = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', hide);
-  return release = () => {
+  // 화면을 떠날 때 noise.js도 같은 정리를 한 번 더 부릅니다. 두 번째 호출은 건너뛰고, 새 패널의 정리 함수는 지우지 않습니다.
+  let released = false;
+  const own = () => {
+    if (released) return;
+    released = true;
+    if (release === own) release = null;
     (form || root).removeEventListener('pointerdown', prime);
     unsubscribe(); form?.removeEventListener('keydown', prime);
     stop(); paperInput?.removeEventListener('input', changed); form?.removeEventListener('change', change);
-    document.removeEventListener('visibilitychange', hide); release = null;
+    document.removeEventListener('visibilitychange', hide);
   };
+  return release = own;
 }

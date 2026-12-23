@@ -95,5 +95,10 @@ ok('이전: 깨진 값·이상한 형식에서 터지지 않고 표시를 남김
   assert.deepEqual(store.get('notes').a, { cause: 5, stage: 'x', status: 'open', tries: 0 });
   put({ cfg: { noise: 7 } }); migrateOld(); assert.equal(store.get('cfg').noise, 'normal');
   put({ records: [{ conf: { 1: 1 }, flag: [2] }] }); migrateOld(); assert.deepEqual(store.get('records')[0].flag, [2]);
+  // 객체에 원래 있는 이름('constructor' 등)은 소음 프리셋이 아님
+  for (const nz of ['constructor', 'toString', '__proto__']) { put({ cfg: { noise: nz } }); migrateOld(); assert.equal(store.get('cfg').noise, 'normal'); }
+  put({ cfg: { noise: 'quiet' } }); migrateOld(); assert.equal(store.get('cfg').noise, 'quiet');
+  // 디데이 이름이 글자가 아니면 기본 이름
+  put({ dday: { name: { a: 1 }, date: '2027-11-18' } }); migrateOld(); assert.equal(store.get('goals').dday.label, '수능');
 });
 console.log(`레인 18: ${n}개 통과`);

@@ -6,7 +6,12 @@ export const ready = () => configured && !!currentUser();
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
 const T = async t => (await db()).from(t);
 export const cleanNick = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const cleanCode = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+// 초대 코드 8자. "마킹데이 스터디방 … 초대 코드: AB12CD34"처럼 문장째 붙여도 따로 떨어진 8자 덩어리(맨 뒤 것)를 찾아요
+export const cleanCode = v => {
+  const s = String(v ?? '').toUpperCase();
+  const hit = s.split(/[^A-Z0-9]+/).filter(t => t.length === 8).pop(); // 옛 iOS는 정규식 뒤보기(?<!)를 몰라서 split으로 나눠요
+  return hit || s.replace(/[^A-Z0-9]/g, '').slice(0, 8);
+};
 // 서버 오류를 쉬운 말로
 export function why(e) {
   const m = String(e?.message || e || '');

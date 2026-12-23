@@ -3,7 +3,7 @@
 import { icon, toast } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, WEAK, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
@@ -48,7 +48,7 @@ export function parentListHtml(st, data) {
     <table class="actable"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
     ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(s.name)}</button></td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
-    <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 60% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
+    <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
 }
 
 export function wireParent(ctx, st, data, back) {
@@ -85,7 +85,7 @@ function reportCard(ctx, s, rep, id = '') {
     <table class="actable"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
     ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
     ${rep.types.length ? `<h3>유형별 정답률 <small class="muted">여러 시험 합산</small></h3>
-    <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < 60 ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
+    <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
     <h3>다음 4주 계획</h3>
     <ol class="acplan">${rep.plan.map(p => `<li><b>${p.w}주 · ${esc(p.focus)}</b><span>${esc(p.todo)}</span></li>`).join('')}</ol>
     ${id ? '<p class="acnote" id="acnoteout"></p>' : ''}
@@ -133,7 +133,7 @@ export function parentOne(ctx, s, data, back, st) {
     <p class="muted small">마킹데이는 문자를 직접 발송하지 않습니다. 복사하여 학원에서 사용하는 문자·카카오톡으로 보내 주세요.</p></div>`;
   app.innerHTML = head + body;
   $('#acback').onclick = back;
-  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = `${smsKind(by)} 문자 ${by.toLocaleString()}byte${by > 2000 ? ' · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.' : ''}`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };
+  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = by > 2000 ? `${by.toLocaleString()}byte · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.` : `${smsKind(by)} 문자 ${by.toLocaleString()}byte`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };
   fill(); $('#acnote')?.addEventListener('input', fill);
   $('#accopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#acmsg').value); toast('복사되었습니다.'); } catch { $('#acmsg').select(); toast('글을 길게 눌러 복사해 주세요.'); } });
   $('#acprp').onclick = () => printOnly($('#acpr1'));

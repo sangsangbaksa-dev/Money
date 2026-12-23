@@ -12,8 +12,10 @@ const supplied = params.get('range');
 let scope = Object.hasOwn(labels, supplied) ? supplied : 'day5';
 const period = () => DAY(scope);
 const standard = () => period()[0].start;
-const valid = time => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-const toMinutes = time => +time.slice(0, 2) * 60 + +time.slice(3);
+// 브라우저나 공유 주소가 초까지 붙여도("08:40:00") 시와 분만 씁니다.
+const valid = time => /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,3})?)?$/.test(time);
+const hm = time => time.slice(0, 5);
+const toMinutes = time => +time.slice(0, 2) * 60 + +time.slice(3, 5);
 const pad = k => String(k).padStart(2, '0');
 const clock = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const display = m => (m >= 1440 ? '다음 날 ' : '') + clock(m);
@@ -32,7 +34,7 @@ function schedule() {
   });
   return {
     rows, scope, label: labels[scope], start: clock(start), end: display(cursor),
-    duration: span(cursor - start), custom: input.value !== standard(),
+    duration: span(cursor - start), custom: hm(input.value) !== standard(),
   };
 }
 
@@ -68,7 +70,7 @@ function render() {
 for (const radio of scopes) {
   radio.checked = radio.value === scope;
   radio.onchange = () => {
-    const original = input.value === standard() || !valid(input.value);
+    const original = hm(input.value) === standard() || !valid(input.value);
     scope = radio.value;
     if (original) input.value = standard();
     render();
@@ -84,12 +86,23 @@ $('#start-now').onclick = () => {
   render();
 };
 $('#day-print').onclick = () => { if (plan) window.print(); };
-$('#day-save').onclick = () => {
-  if (!plan) return;
+// 글꼴을 기다려야 하면 savePlan이 성공 여부를 Promise로 돌려줍니다. 결과가 나온 뒤에 안내합니다.
+let saving = false;
+$('#day-save').onclick = async () => {
+  if (!plan || saving) return;
+  const current = plan, done = '이미지 저장이 시작되지 않으면 인쇄를 선택하세요.';
+  const failed = '이미지를 만들지 못했습니다. 인쇄를 선택하세요.';
+  let ok = true;
+  saving = true;
   try {
-    savePlan(plan);
-    status.textContent = '이미지 저장이 시작되지 않으면 인쇄를 선택하세요.';
-  } catch { status.textContent = '이미지를 만들지 못했습니다. 인쇄를 선택하세요.'; }
+    const result = savePlan(current);
+    if (result && typeof result.then === 'function') {
+      status.textContent = '이미지를 만들고 있습니다.';
+      ok = (await result) !== false;
+    }
+  } catch { ok = false; }
+  saving = false;
+  if (plan === current) status.textContent = ok ? done : failed;
 };
 copy.onclick = async () => {
   if (!plan) return;

@@ -36,7 +36,8 @@ globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visib
 globalThis.window = Object.assign(new EventTarget(), {
   localStorage: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) },
 });
-globalThis.BroadcastChannel = class { postMessage() {} };
+let channel;
+globalThis.BroadcastChannel = class { constructor() { channel = this; } postMessage() {} };
 
 const rec = await import('../public/js/lib/exam-recordings.js');
 const track = rec.recordingFor('kor', 'start');
@@ -72,4 +73,14 @@ await rec.selectOriginals(false);
 assert.equal(opens, 4);
 assert.equal(stored.get('practice'), true);
 assert.equal(rec.preferOriginals(), false);
+// 다른 탭의 알림으로 다시 읽을 때 같은 녹음 목록이 다른 순서로 와도 변경으로 알리지 않습니다.
+stored.set(5, new ArrayBuffer(40)); stored.set(2, new ArrayBuffer(40));
+await rec.prepareRecordings();
+const reordered = [...stored]; stored.clear();
+for (const [k, v] of reordered.reverse()) stored.set(k, v);
+const seen = [];
+const off = rec.onRecordingsChange(kind => seen.push(kind));
+await channel.onmessage();
+off();
+assert.deepEqual(seen.filter(kind => kind === 'recordings'), []);
 console.log('LANE 8 OK');

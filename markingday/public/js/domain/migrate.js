@@ -10,7 +10,9 @@ export function migrateOld() {
   step(() => {
     const dd = store.get('dday', null), g = store.get('goals', null);
     if (isObj(dd) && isDay(dd.date) && !(isObj(g) && isObj(g.dday) && g.dday.date)) {
-      store.set('goals', { dday: { label: String(dd.name || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
+      // 이름이 글자가 아니면(깨진 값) '[object Object]' 대신 기본 이름을 써요
+      const nm = typeof dd.name === 'string' || typeof dd.name === 'number' ? String(dd.name).trim() : '';
+      store.set('goals', { dday: { label: (nm || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
     }
   });
   step(() => {
@@ -37,7 +39,8 @@ export function migrateOld() {
   });
   step(() => {
     const c = store.get('cfg', null);
-    if (isObj(c) && c.noise && !['off', 'custom'].includes(c.noise) && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
+    // hasOwn으로 봐야 'constructor' 같은 값이 프리셋으로 잘못 통과하지 않아요
+    if (isObj(c) && c.noise && !['off', 'custom'].includes(c.noise) && !Object.hasOwn(NOISE_PRESETS, c.noise)) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
   });
   store.set('mig', 1);
 }

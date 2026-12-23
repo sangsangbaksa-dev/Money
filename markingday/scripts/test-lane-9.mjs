@@ -63,6 +63,19 @@ N.setFreq(.4);   // 같은 값은 아무 것도 바꾸지 않음
 N.stopNoise(); await tick();
 assert.equal(longest(), -Infinity, '멈춘 뒤 예약이 남음');
 
+// 1-1) 시스템 시계를 뒤로 맞춰도 남은 시간이 부풀지 않고, 0·음수·숫자가 아닌 빈도는 무시합니다.
+N.setFreq(1); N.startNoise(lv);
+const maxMs = () => Math.max(...[...pending.values()].map(p => p.ms));
+const normal = maxMs(), realNow = Date.now;
+Date.now = () => realNow() - 3600e3;
+N.setFreq(.62);
+Date.now = realNow;
+assert.ok(maxMs() <= normal * .62 + 50, '시계를 바꾸자 예약이 크게 밀림');
+const count = pending.size;
+for (const bad of [0, -1, NaN, 'x', Infinity]) N.setFreq(bad);
+assert.equal(pending.size, count, '잘못된 빈도에 예약이 바뀜');
+N.stopNoise(); N.setFreq(1); await tick();
+
 // 2) 켜고 끄기를 여러 번 반복해도 바탕음은 두 개(공조음·초침)만 남습니다.
 N.setFreq(1);
 for (let i = 0; i < 6; i++) { N.startNoise(lv); N.stopNoise(); }

@@ -1,8 +1,8 @@
 import { drawCode } from './qr.js';
-import { artReady, artLoad } from './trial-image.js?v=154';
+import { artSave } from './trial-image.js?v=154';
 
 // 기기 안에서만 만드는 세로형 시간표입니다. 이름, 날짜별 기록, 현재 주소를 담지 않습니다.
-// 글꼴과 이미지가 준비돼 있으면 바로 저장하고(실패하면 오류), 기다려야 하면 성공 여부를 Promise로 돌려줍니다.
+// 저장 방식과 반환값은 trial-image.js의 artSave와 같습니다.
 export function savePlan(plan) {
   const canvas = document.createElement('canvas');
   const n = plan.rows.filter(row => row.spec).length;
@@ -59,18 +59,17 @@ export function savePlan(plan) {
     text('markingday.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
   }
 
+  const file = `markingday-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
   function save() {
     const link = document.createElement('a');
     link.href = canvas.toDataURL('image/png');
     if (!link.href.startsWith('data:image/png')) throw new Error('image');
-    link.download = `markingday-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
+    link.download = file;
     document.body.append(link);
     link.click();
     link.remove();
   }
 
   paint();
-  const sample = [...used].join(''), images = [symbol, buddy];
-  if (artReady(sample, images)) return save();
-  return artLoad(sample, images).then(() => { paint(); save(); return true; }).catch(() => false);
+  return artSave(`plan|${file}|${plan.custom ? 1 : 0}`, [...used].join(''), [symbol, buddy], paint, save);
 }

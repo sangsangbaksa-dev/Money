@@ -111,6 +111,8 @@ function drillRun(n, o = {}) {
   $('#dquit').onclick = () => drill();
   drillKey = e => {
     if (done || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    // 확인 창이 떠 있으면 바깥을 눌러 포커스가 body로 빠져도 뒤의 답안지를 칠하지 않습니다.
+    if (document.querySelector('.dlg, dialog[open]')) return;
     const k = e.key, active = document.activeElement;
     if (active !== document.body && !active.closest('.dboard, .head h1')) return;
     if (/^[1-5]$/.test(k)) {

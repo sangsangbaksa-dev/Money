@@ -58,12 +58,14 @@ function restoreLevel(legacy) {
   volume = value;
   notify('volume');
 }
+// 불러온 순서와 저장소에서 다시 읽은 순서가 달라도 같은 목록이면 변경으로 보지 않습니다.
+const snapshot = () => [originals, ...[...available].sort((a, b) => a - b)].join();
 async function refresh() {
   restoreLevel();
-  const before = [originals, ...available].join();
+  const before = snapshot();
   initializing = null;
   await prepareRecordings();
-  if (before !== [originals, ...available].join()) notify('recordings');
+  if (before !== snapshot()) notify('recordings');
 }
 // 같은 기기의 다른 탭에서 녹음을 지우거나 방송 설정을 바꾼 경우에도 적용합니다.
 if (typeof window !== 'undefined') {

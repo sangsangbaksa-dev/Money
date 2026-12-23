@@ -20,7 +20,8 @@ export function coachCard(rec) {
 }
 
 export function coachPayload(rec) {
-  const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
+  // 기록에 남은 시험 시간(rec.limit)을 먼저 씁니다. 없을 때만 진행 중인 회차에서 과목 이름으로 찾아요
+  const limit = num(rec.limit) > 0 ? num(rec.limit) : (S.run?.done?.find(s => s.title === rec.subject)?.spec?.min || 0) * 60;
   const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]).filter(([q]) => q >= 1) : [], wq = new Set((rec.wrong || []).map(w => +w.q));
   const med = qt.length ? qt.map(x => x[1]).sort((a, b) => a - b)[qt.length >> 1] : 0;
   // 0초 문항은 시간을 잡아먹은 문항이 아니므로 시간 함정에서 뺍니다

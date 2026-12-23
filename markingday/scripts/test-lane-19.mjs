@@ -21,4 +21,8 @@ for (const [m, want] of cases) {
 }
 assert.equal(R.cleanCode(' ab12-cd34x '), 'AB12CD34');
 assert.equal(R.cleanNick('  공부   왕  '), '공부 왕');
-console.log('test-lane-19 ok', cases.length + 2);
+// 복사한 안내 문장째 붙여도 코드만 (방 이름에 8자 영문·숫자가 있어도 맨 뒤 코드)
+assert.equal(R.cleanCode('마킹데이 스터디방 "SAT12345 모임" 초대 코드: k7mp2qxa'), 'K7MP2QXA');
+assert.equal(R.cleanCode('ABCD 1234'), 'ABCD1234');
+assert.equal(R.cleanCode(null), '');
+console.log('test-lane-19 ok', cases.length + 5);

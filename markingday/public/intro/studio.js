@@ -35,7 +35,8 @@ let ready = false,
   art = null,
   logo,
   key = 3,
-  h = 1350;
+  h = 1350,
+  sayTimer;
 $('day').value = today();
 const blue = '#2852ee',
   ink = '#121f43';
@@ -92,7 +93,8 @@ function params() {
     url;
   return { day, clock, date, time, set, sub, route, url, msg, name };
 }
-function draw() {
+// 글꼴을 받은 뒤 다시 그릴 때는 keepNote로 안내 문구를 건드리지 않습니다. 지웠다 다시 쓰면 같은 안내를 또 읽습니다.
+function draw(keepNote = false) {
   if (!ready) return;
   const v = params();
   art = v;
@@ -105,13 +107,16 @@ function draw() {
   $('day').setAttribute('aria-invalid', String(!dayOk));
   $('time').setAttribute('aria-invalid', String(!timeOk));
   if (!v) {
-    $('note').textContent = !dayOk
-      ? '모임 날짜를 2000년부터 2099년 사이의 날짜로 입력해 주세요.'
-      : '시각을 다시 확인해 주세요.';
+    const msg = !dayOk ? '모임 날짜를 2000년부터 2099년 사이의 날짜로 입력해 주세요.' : '시각을 다시 확인해 주세요.';
+    clearTimeout(sayTimer);
+    if ($('note').textContent !== msg) $('note').textContent = msg;
     return;
   }
   $('open').href = v.url;
-  $('note').textContent = '';
+  if (!keepNote) {
+    clearTimeout(sayTimer);
+    $('note').textContent = '';
+  }
   canvas.height = h;
   canvas.style.setProperty('--ratio', 1080 / h);
   // 세로 사진도 가운데 정사각형을 잘랐을 때 QR과 안내가 모두 남습니다.
@@ -204,7 +209,7 @@ for (const b of document.querySelectorAll('[data-height]'))
     set('[data-height]', b);
     draw();
   };
-for (const id of ['subject', 'day', 'time']) $(id).oninput = $(id).onchange = draw;
+for (const id of ['subject', 'day', 'time']) $(id).oninput = $(id).onchange = () => draw();
 $('reset').onclick = () => {
   $('day').value = today();
   draw();
@@ -221,13 +226,15 @@ $('save').onclick = () => {
   document.body.append(a);
   a.click();
   a.remove();
-  $('note').textContent = '초대장 이미지 저장을 요청했습니다. 다운로드 폴더를 확인하세요.';
+  say('초대장 이미지 저장을 요청했습니다. 다운로드 폴더를 확인하세요.');
 };
 // 같은 안내를 두 번 넣으면 화면 읽기 도구가 다시 읽지 않으므로 한 번 비운 뒤 넣습니다.
+// 안내를 띄우기 전에 입력을 바꾸면 draw가 예약을 지워 지난 안내가 늦게 나타나지 않습니다.
 function say(text) {
   const note = $('note');
+  clearTimeout(sayTimer);
   note.textContent = '';
-  setTimeout(() => (note.textContent = text), 60);
+  sayTimer = setTimeout(() => (note.textContent = text), 60);
 }
 async function copyText(t, done) {
   if (!t) return;
@@ -258,11 +265,7 @@ $('message').onclick = () => copyText(art?.msg, '공지와 링크를 복사했�
     ready = true;
     draw();
     // 글꼴 파일은 늦게 받기도 합니다. 받은 뒤 다시 그려야 미리보기와 저장 이미지가 기본 글꼴로 남지 않습니다.
-    document.fonts.addEventListener?.('loadingdone', () => {
-      const note = $('note').textContent;
-      draw();
-      if (art) $('note').textContent = note;
-    });
+    document.fonts.addEventListener?.('loadingdone', () => draw(true));
   } catch {
     $('note').textContent = '초대장을 열 수 없습니다. 페이지를 다시 열어 주세요.';
   }

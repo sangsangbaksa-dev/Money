@@ -152,13 +152,15 @@ function silentWav() { // 0.05초 무음 (재생기 열기용)
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
 // 손가락 터치의 pointerdown은 소리 권한을 주지 않습니다. 열기에 실패하면 다음 터치(touchend)에서 다시 시도합니다.
+// 계속 실패하는 기기에서 시험 내내 모든 입력을 붙잡지 않도록 다섯 번까지만 시도합니다.
 if (typeof document !== 'undefined' && hasAudio()) {
   const ev = ['pointerdown', 'touchend', 'keydown'];
-  let u = '';
+  let u = '', tries = 0;
   const free = () => { if (u) { URL.revokeObjectURL(u); u = ''; } };
   const done = () => { ev.forEach(t => document.removeEventListener(t, unlock, true)); free(); };
   const unlock = () => {
     const p = getPlayer(); if (!p || (p.src && p.src !== u)) return done(); // 방송이 이미 재생기를 썼습니다.
+    if (++tries > 5) { p.muted = false; return done(); }
     try {
       if (!u) { p.muted = true; u = silentWav(); p.src = u; }
       const mine = u, r = p.play();

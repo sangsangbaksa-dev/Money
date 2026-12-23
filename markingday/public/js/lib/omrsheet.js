@@ -112,7 +112,8 @@ function bestCorners(c, D, w, h) {
   return best && best.score > 0.45 ? best : null;
 }
 // img = { width, height, data(RGBA) }. 빨간 줄은 빨강 채널에서 밝아서 사라지고, 검은·파란 펜·연필만 어둡게 남아요.
-export function readSheet(img, n, k) {
+// ok(sid, xid)는 고를 수 있는 학생·시험 번호인지 알려 주는 함수(없어도 돼요). 빈 답안지를 거꾸로 찍어도 번호를 바로 읽게 해요
+export function readSheet(img, n, k, ok) {
   const { width: w, height: h, data } = img, r = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) r[i] = data[i * 4];
   const D = darkness(r, w, h);
@@ -140,12 +141,12 @@ export function readSheet(img, n, k) {
     const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1, 90, 150) > 0.5 ? 1 : 0));
     return { answers, flags, fills, bits, sure };
   };
-  // 그대로와 180도 돌린 것 중 또렷하게 칠한 문항이 더 많은 쪽을 골라요(같으면 그대로)
-  let best = null;
-  for (const t of [0, 1]) {
-    const c4 = TURN[t].map(i => m[i]), H = t ? homography(MARKS, c4.map(o => [o.x, o.y])) : found.H, res = read(H);
-    if (!best || res.sure > best.sure) best = { ...res, c4 };
-  }
-  const { answers, flags, fills, bits, c4 } = best, v = bits.reduce((a, b) => a * 2 + b, 0);
-  return { answers, flags, fills, sid: v >> 4, xid: v & 15, corners: c4.map(b => [Math.round(b.x), Math.round(b.y)]) };
+  // 그대로와 180도 돌린 것을 둘 다 읽어 골라요(읽기는 몇 ms라 느려지지 않아요)
+  // 학생·시험 번호가 한쪽만 맞으면 그쪽, 아니면 또렷하게 칠한 문항이 더 많은 쪽(같으면 그대로)
+  const two = [0, 1].map(t => {
+    const c4 = TURN[t].map(i => m[i]), res = read(t ? homography(MARKS, c4.map(o => [o.x, o.y])) : found.H), v = res.bits.reduce((a, b) => a * 2 + b, 0);
+    return { ...res, c4, sid: v >> 4, xid: v & 15, good: !!(ok && ok(v >> 4, v & 15)) };
+  });
+  const { answers, flags, fills, sid, xid, c4 } = two[0].good !== two[1].good ? two.find(r => r.good) : two[1].sure > two[0].sure ? two[1] : two[0];
+  return { answers, flags, fills, sid, xid, corners: c4.map(b => [Math.round(b.x), Math.round(b.y)]) };
 }

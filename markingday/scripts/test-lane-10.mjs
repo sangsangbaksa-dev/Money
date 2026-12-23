@@ -50,6 +50,16 @@ for (const [n, k] of [[20, 5], [100, 4]]) {
     const r = readSheet(photo(paint(n, k, codeBits(rid, xid), {}), 860, 1150, TURNS['그대로']), n, k);
     assert.ok(r.answers.every(v => v === 0)); assert.equal(r.sid, hash(rid, 16));
   });
+  // 2차: 빈 답안지를 거꾸로 찍으면 칠한 칸으로는 방향을 못 골라요. 번호 확인 함수(ok)를 주면 맞는 쪽을 골라요
+  t(`빈 답안지 180도 n=${n}: ok로 학생·시험 번호가 맞는 방향을 골라요`, () => {
+    const img = photo(paint(n, k, codeBits(rid, xid), {}), 860, 1150, TURNS['180도']), sid = hash(rid, 16), x4 = hash(xid, 4);
+    const r = readSheet(img, n, k, (s, x) => s === sid && x === x4);
+    assert.ok(r.answers.every(v => v === 0)); assert.equal(r.sid, sid); assert.equal(r.xid, x4);
+  });
+  t(`채운 답안지 그대로 n=${n}: ok가 아무것도 받지 않아도 결과는 같아요`, () => {
+    const img = photo(sh, 860, 1150, TURNS['그대로']);
+    assert.deepEqual(readSheet(img, n, k, () => false), readSheet(img, n, k));
+  });
 }
 
 // ---- 성명 격자

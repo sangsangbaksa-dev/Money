@@ -16,8 +16,8 @@ const csv = l => { const out = []; let c = '', q = false;
     else if (ch === ',' || ch === '，') { out.push(c); c = ''; } else c += ch;
   }
   out.push(c); return q ? l.split(/[,，]/) : out; }; // 따옴표가 안 닫혔으면 예전처럼 쉼표마다 나눠요
-// 탭·쉼표가 없으면("김민준 13245", "김민준 1 3 2 4 5") 숫자가 아닌 마지막 글자까지를 이름으로 봐요
-const cut = l => (/[\t,，]/.test(l) ? (l.includes('\t') ? l.split('\t') : csv(l)) : l.trim().match(/^(.*[^\d\s-])\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
+// 탭·쉼표가 없으면("김민준 13245", "김민준 1 3 2 4 5") 숫자가 아닌 글자가 든 마지막 낱말까지를 이름으로 봐요("김민준2 13245"도 이름은 김민준2)
+const cut = l => (/[\t,，]/.test(l) ? (l.includes('\t') ? l.split('\t') : csv(l)) : l.trim().match(/^(.*[^\d\s-]\S*)\s+([\d\s-]+)$/)?.slice(1) || [l]).map(unq);
 const isName = c => /[가-힣a-zA-Z]/.test(c);
 
 // 답 칸들 → 답 배열. 답이 한 칸에 이어져 있으면("13245") 그 칸을 읽고, 칸마다 한 글자면 한 칸 = 한 문항(빈 칸은 0).
@@ -27,7 +27,10 @@ export function cellsToAns(cs, n, k = 5) {
   if (!filled.length) return [];
   if (filled.length === 1) return parseAns(filled[0], n, k);
   let s = 0; while (s < cs.length && cs[s] !== '' && !one(cs[s])) s++;
-  const rest = cs.slice(s);
+  // 답 칸 뒤의 점수·등수 같은 여러 글자 칸("85")은 한 글자 칸이 문항 수만큼 있을 때만 떼어 내요
+  let t = cs.length; while (t > s && cs[t - 1] === '') t--;
+  while (t > s && !one(cs[t - 1])) t--;
+  const rest = cs.slice(s, t - s >= n ? t : cs.length);
   if (rest.some(c => c !== '') && rest.every(one)) {
     let end = rest.length, b = 0; while (end && rest[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
     while (end - b > n && rest[b] === '') b++; // 칸이 문항 수보다 많으면 앞쪽 빈 칸(빈 학년·틀린 문항 칸)은 문항이 아니에요
@@ -44,7 +47,8 @@ export function parsePasted(txt, roster, n, k = 5) {
   const lines = String(txt || '').split(/\r?\n/).map(l => l.replace(/\s+$/, '')).filter(l => l.trim()).map(cut);
   let nameCol = -1, qCols = null;
   // 머리글은 첫 줄이 아니어도 돼요(맨 위에 "1학기 중간고사" 같은 제목 줄). 그 위 줄은 머리글 없이 읽어요
-  const hi = lines.slice(0, 5).findIndex(cs => cs.some(c => HEAD.test(c)));
+  // 명단에 있는 이름이 든 줄은 학생 줄이에요(이름이 "이름"인 학생, "구분: 학생" 같은 칸이 있는 줄)
+  const hi = lines.slice(0, 5).findIndex(cs => cs.some(c => HEAD.test(c)) && !cs.some(c => count[key(c)]));
   const head = hi >= 0 ? lines.splice(hi, 1)[0] : null, before = hi > 0 ? lines.splice(0, hi) : [];
   if (head) {
     nameCol = head.findIndex(c => HEAD.test(c));

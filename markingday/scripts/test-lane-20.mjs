@@ -52,4 +52,15 @@ assert.equal(held.size, 0, '끈 뒤에는 보이게 돼도 켜지 않음');
 const p = keepAwake(true); keepAwake(false); await p; await tick();
 assert.equal(held.size, 0, '요청 중 끄면 남는 잠금 없음');
 
+// 7. 브라우저가 받은 잠금을 곧바로 계속 풀어도 재시도는 몇 번에서 멈춤
+await keepAwake(true);
+const start = requests;
+for (let i = 0; i < 10; i++) { const l = [...held][0]; if (!l) break; l.release(); await tick(); await tick(); }
+assert.ok(requests - start <= 3, '계속 풀려도 재시도는 세 번까지');
+assert.equal(held.size, 0, '멈춘 뒤에는 잠금 없음');
+setVis('hidden'); setVis('visible'); await tick(); await tick();
+assert.equal(held.size, 1, '다시 보이면 새로 한 번 켬');
+await keepAwake(false);
+assert.equal(held.size, 0);
+
 console.log('test-lane-20 OK');

@@ -20,7 +20,9 @@ export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-1
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.set(id, { f, due: Date.now() + ms }); return id; };
+// 남은 시간은 시스템 시계(Date.now)가 아니라 setTimeout과 같은 단조 시계로 잽니다. 시계를 뒤로 맞춰도 예약이 수십 분 밀리지 않습니다.
+const clock = () => globalThis.performance?.now?.() ?? Date.now();
+const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.set(id, { f, due: clock() + ms }); return id; };
 
 export function ac() {
   if (!ctx) {
@@ -187,7 +189,7 @@ let freq = 1;
 export function setFreq(m) {
   if (!(Number.isFinite(+m) && +m > 0) || +m === freq) return;
   // 이미 예약된 다음 소리도 남은 시간을 새 빈도에 맞춥니다. 1단계에서 5단계로 올려도 1단계 간격(기침은 최대 13분)을 다 기다리지 않습니다.
-  const ratio = +m / freq, now = Date.now();
+  const ratio = +m / freq, now = clock();
   freq = +m;
   for (const [id, { f, due }] of [...timers]) { clearTimeout(id); timers.delete(id); later(f, Math.max(0, due - now) * ratio); }
 }

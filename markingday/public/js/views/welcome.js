@@ -11,7 +11,7 @@ export function welcome() {
   const choices = [
     ['setup', 'exam', '실전 연습', '수능 시간표 또는 내신'],
     ['drill', 'pen', '마킹만 연습', '5칸부터 시작하는 OMR'],
-    ['tools', 'notes', '학습 도구', '오답노트와 학습 기록'],
+    ['tools', 'notes', '학습 도구', '진도·복습부터 시간 배분까지'],
   ];
   const list = l => `<ul class="lp-list">${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
   app.innerHTML = `
