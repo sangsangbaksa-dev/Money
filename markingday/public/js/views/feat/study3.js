@@ -33,15 +33,17 @@ export function register(api) {
   api.addTool({ id: 'st-report', view: 'st-report', group: 'study', icon: 'chart2', title: '주간 공부 리포트', sub: '지난 7일 돌아보기, 지난주와 비교, 다음 주 할 일' });
 
   // ═════════ 4. 오답 복습 큐 ═════════
-  // st.review = { [오답 id]: { s: 단계(0~4), next: 'YYYY-MM-DD', n: 본 횟수, last } }, st.reviewLog = [{ d, ok, id }]
+  // st.review = { [오답 id]: { s: 단계(0~5), next: 'YYYY-MM-DD', n: 본 횟수, last, v } }, st.reviewLog = [{ d, ok, id }]
   const INT = [1, 3, 7, 14];
+  // v: 2가 있는 4단계는 14일 복습이 남았어요. v 없는 4단계는 예전에 졸업한 기록이에요
+  const grad = r => num(r.s) > INT.length || (num(r.s) === INT.length && r.v !== 2);
   const rv = () => obj('st.review');
   let wqSk = { d: today(), ids: [] }; // 넘긴 문제는 그날만 기억해요
   const skipIds = () => { if (wqSk.d !== today()) wqSk = { d: today(), ids: [] }; return wqSk.ids; };
   function wqData() {
     const R = rv(), t = today();
     const open = wrongItems().filter(w => w.status === 'open');
-    const items = open.map(w => { const r = isObj(R[w.id]) ? R[w.id] : null; return { w, r, s: r ? num(r.s) : 0, next: r && isDay(r.next) ? r.next : t, done: !!r && num(r.s) >= INT.length }; });
+    const items = open.map(w => { const r = isObj(R[w.id]) ? R[w.id] : null; return { w, r, s: r ? num(r.s) : 0, next: r && isDay(r.next) ? r.next : t, done: !!r && grad(r) }; });
     const due = items.filter(x => !x.done && x.next <= t && !skipIds().includes(x.w.id)).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : a.s - b.s));
     return { open, items, due, mastered: items.filter(x => x.done).length, soon: items.filter(x => !x.done && x.next > t && dayDiff(x.next) <= 7).length };
   }
@@ -64,7 +66,7 @@ export function register(api) {
           <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k)}</b></div></div>
           ${w.memo ? `<p class="st-memo">${esc(w.memo).replace(/\n/g, '<br>')}</p>` : ''}
         </details>
-        <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${INT[cur.s] || 14}일 뒤에 다시 봅니다.` : '처음 하는 복습입니다 · 맞히면 1일 뒤에 다시 봅니다.'}</p>
+        <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${cur.s < INT.length ? `${INT[cur.s]}일 뒤에 다시 봅니다` : '복습을 졸업합니다'}.` : '처음 하는 복습입니다 · 맞히면 1일 뒤에 다시 봅니다.'}</p>
         <div class="row st-wqbtn"><button class="btn st-bad" id="st-wqno">또 틀림</button><button class="btn pri" id="st-wqok">다시 맞힘</button></div>
         <button class="link st-skip" id="st-wqskip">오늘은 넘기기</button>
       </article>`;
@@ -82,11 +84,11 @@ export function register(api) {
     if (cur) {
       const mark = ok => {
         const R = rv(), prev = isObj(R[cur.w.id]) ? R[cur.w.id] : { s: 0, n: 0 };
-        const s = ok ? Math.min(num(prev.s), INT.length - 1) : 0, ns = ok ? s + 1 : 0, gap = ok ? INT[s] : 1;
-        R[cur.w.id] = { s: ns, next: addDays(today(), gap), n: num(prev.n) + 1, last: today() };
+        const s = ok ? Math.min(num(prev.s), INT.length) : 0, ns = ok ? s + 1 : 0, gap = ok ? INT[Math.min(s, INT.length - 1)] : 1;
+        R[cur.w.id] = { s: ns, next: addDays(today(), gap), n: num(prev.n) + 1, last: today(), v: 2 };
         store.set('st.review', R);
         const L = arr('st.reviewLog'); L.push({ d: today(), ok, id: cur.w.id }); store.set('st.reviewLog', L.slice(-1000));
-        toast(ok ? (ns >= INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.');
+        toast(ok ? (ns > INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.');
         wqView(); $('#st-wqok')?.focus();
       };
       $('#st-wqok').onclick = () => mark(true);
@@ -222,7 +224,7 @@ export function register(api) {
     const bySub = {}; L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
     const subs = Object.entries(bySub).sort((a, b) => b[1] - a[1]);
     const R = recs(), e1 = R.filter(r => inR(r.date, a0, t)), e0 = R.filter(r => inR(r.date, b0, b1));
-    const notes = obj('notes'), solved = (s, e) => Object.values(notes).filter(n => isObj(n) && isDay(n.solved) && inR(n.solved, s, e)).length;
+    const notes = obj('notes'), solved = (s, e) => Object.values(notes).filter(n => isObj(n) && n.status === 'done' && isDay(n.solved) && inR(n.solved, s, e)).length;
     const rl = arr('st.reviewLog'), rev = (s, e) => rl.filter(x => isDay(x.d) && inR(x.d, s, e)).length;
     const o1 = solved(a0, t), o0 = solved(b0, b1), r1 = rev(a0, t), r0 = rev(b0, b1);
     const days = Array.from({ length: 7 }, (_, i) => addDays(a0, i)), dm = byDay(L1), dmax = Math.max(1, ...days.map(d => dm[d] || 0));

@@ -808,7 +808,8 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .rpfoot{margin:0}
 @media print{
   body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs,body.printing-rp #rpgo,body.printing-rp .rprint button{display:none!important}
-  body.printing-rp .rprint{display:grid;gap:8px}
+  @page report{size:A4 portrait;margin:10mm} /* 답안지는 가로지만 리포트는 세로 한 장 */
+  body.printing-rp .rprint{display:grid;gap:8px;page:report}
   body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
 }
 /* 소개 페이지 */

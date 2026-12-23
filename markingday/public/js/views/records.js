@@ -4,7 +4,7 @@ import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, num, recs, revive, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
-import { cleanTags, exportStats, gradeOf, importStats, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, tagCounts } from '../widgets/stats.js';
+import { cleanTags, exportStats, gradeOf, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
 import { cleanRecord, isKey as key } from '../lib/clean-record.js';
 
@@ -18,7 +18,10 @@ export function records() {
     return bindBackup();
   }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
-  const avg = Math.round((rs.reduce((a, r) => a + r.score, 0) / rs.length) * 10) / 10, best = Math.max(...rs.map(r => r.score));
+  // 점수는 가장 최근 시험과 만점이 같은 것끼리만 계산해요. 목표도 만점이 맞을 때만 견줘요
+  const cmp = sameMax(rs), full = maxOf(cmp.at(-1)), mixed = cmp.length < rs.length, unit = mixed ? ` (${full}점 만점)` : '';
+  const tgtMax = targetMax(pick, rs, tgt), goal = tgtMax === full ? tgt : null;
+  const avg = Math.round((cmp.reduce((a, r) => a + r.score, 0) / cmp.length) * 10) / 10, best = Math.max(...cmp.map(r => r.score));
   const total = Math.max(...rs.map(r => num(r.total) || 0)), bins = [];
   // 문항 수가 다른 시험이 섞여도 그 구간에 실제 있던 문항만 분모로 센다
   for (let s = 1; s <= total; s += 10) { const e = Math.min(total, s + 9); let wrong = 0, seen = 0; rs.forEach(r => { const t = num(r.total) || 0; if (t >= s) seen += Math.min(e, t) - s + 1; r.wrong.forEach(w => w.q >= s && w.q <= e && w.q <= t && wrong++); }); bins.push({ s, e, rate: seen ? wrong / seen : 0 }); }
@@ -26,20 +29,20 @@ export function records() {
   const pct = b => Math.round(b.rate * 100), top = Math.max(0, ...bins.map(pct)), worst = bins.filter(b => pct(b) === top), nm = worst.map(b => `${b.s}~${b.e}번`).join(', ');
   const unitCount = {}; wrongItems().filter(w => w.rec.subject === pick && w.unit).forEach(w => (unitCount[w.unit] = (unitCount[w.unit] || 0) + 1));
   const units = Object.entries(unitCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const avgUsed = Math.round(rs.reduce((a, r) => a + (r.used || 0), 0) / rs.length);
+  const timed = rs.filter(r => r.used > 0), avgUsed = timed.length ? Math.round(timed.reduce((a, r) => a + r.used, 0) / timed.length) : 0;
   const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
   <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   <section class="grid4">
     <div class="tile"><span>응시</span><b>${rs.length}<small>회</small></b></div>
-    <div class="tile"><span>평균</span><b>${avg}</b></div>
-    <div class="tile"><span>최고</span><b>${best}</b></div>
-    <div class="tile"><span>평균 소요</span><b>${fmt(avgUsed)}</b></div>
+    <div class="tile"><span>평균${unit}</span><b>${avg}</b></div>
+    <div class="tile"><span>최고${unit}</span><b>${best}</b></div>
+    <div class="tile"><span>평균 소요</span><b>${avgUsed ? fmt(avgUsed) : '-'}</b></div>
   </section>
   <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '마킹쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
   <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '마킹쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드립니다 · 오늘 마킹쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   <section class="two">
-    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${trendLine(rs, tgt)}${chart(rs, tgt)}</div>
+    <div class="card"><div class="ch"><h3>점수 흐름</h3>${tgt ? `<span class="muted">목표 ${tgt}점${mixed && tgtMax ? ` (${tgtMax}점 만점)` : ''}</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${mixed ? `<p class="muted">만점이 다른 시험이 있어 점수는 ${full}점 만점 시험만 비교합니다.</p>` : ''}${trendLine(cmp, goal)}${chart(cmp, goal)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
       <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
   </section>
@@ -52,7 +55,7 @@ export function records() {
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
-    <p class="muted">${esc(r.right)}/${esc(r.total)} 맞음 · ${fmt(r.used)}${gradeOf(r) ? ` · ${esc(gradeOf(r))}등급` : ''}${r.choice ? ` · ${esc(r.choice)}` : ''}</p>
+    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeOf(r) && `${esc(gradeOf(r))}등급`, r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
@@ -66,7 +69,7 @@ export function records() {
   $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) { const dl = store.get('deleted', []); store.set('deleted', (Array.isArray(dl) ? dl : []).concat(b.dataset.del).slice(-500)); store.set('records', recs().filter(r => String(r.id) !== b.dataset.del)); { const n = store.get('notes', {}); if (isObj(n)) store.set('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !k.startsWith(b.dataset.del + ':')))); } records(); } });
   $('#aidx').onclick = async e => {
-    const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max} (${fmt(r.used)})`), target: tgt || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
+    const j = await askAI('diagnose', { subject: pick, scores: rs.slice(-10).map(r => `${r.date} ${r.score}/${r.max}${r.used > 0 ? ` (${fmt(r.used)})` : ''}`), target: goal || null, bins: bins.map(b => `${b.s}~${b.e}번 ${Math.round(b.rate * 100)}%`), units, study: hm(week().reduce((a, x) => a + x.sec, 0)) }, e.currentTarget);
     const o = $('#dxout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
   $('#aimis').onclick = async e => {
@@ -92,7 +95,7 @@ export function mistakesPayload(R) {
 }
 export function weakplanPayload(R) {
   const m = bySubject(R), g = goalsData(), nx = nextExam();
-  const subjects = Object.entries(m).slice(0, 8).map(([s, l]) => { const last = l.slice(-5).map(pct); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(g.targets[s] ? { 목표: g.targets[s] } : {}) }; });
+  const subjects = Object.entries(m).slice(0, 8).map(([s, l]) => { const last = l.slice(-5).map(pct); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(targetMax(s, l, g.targets[s]) ? { 목표: `${g.targets[s]}/${targetMax(s, l, g.targets[s])}점` } : {}) }; });
   const bins = Object.fromEntries(Object.entries(m).slice(0, 8).map(([s, l]) => { const rs = l.slice(-10), total = Math.max(...rs.map(r => r.total)), out = [];
     for (let a = 1; a <= total; a += 10) { const b = Math.min(total, a + 9); let w = 0, n = 0; rs.forEach(r => { if (r.total >= a) { n += Math.min(b, r.total) - a + 1; r.wrong.forEach(x => x.q >= a && x.q <= b && w++); } }); out.push(`${a}~${b}번 ${n ? Math.round((w / n) * 100) : 0}%`); }
     return [s, out]; }));
@@ -159,10 +162,10 @@ function trendLine(rs, tgt) {
   const goal = gap === null ? '' : gap <= 0 ? ' · 목표 달성' : ` · 목표까지 ${gap}점`;
   return `<p class="trendln">최근 3회 평균 ${cur} · 이전 ${ok.length >= 6 ? 3 : ok.length - 3}회보다 <b class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</b>${goal}</p>`;
 }
-// 같은 과목 바로 앞 기록과 점수 차이 (만점이 다르면 비교하지 않아요)
+// 같은 과목에서 만점이 같은 바로 앞 기록과의 점수 차이
 function deltaPill(rs, r) {
-  const i = rs.indexOf(r), p = i > 0 ? rs[i - 1] : null;
-  if (!p || !Number.isFinite(+r.score) || !Number.isFinite(+p.score) || !(+r.max > 0) || +r.max !== +p.max) return '';
+  const p = rs.slice(0, rs.indexOf(r)).reverse().find(x => maxOf(x) === maxOf(r));
+  if (!p || !Number.isFinite(+r.score) || !Number.isFinite(+p.score)) return '';
   const d = r1(r.score - p.score);
   return ` <em class="rdlt ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</em>`;
 }

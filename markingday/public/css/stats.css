@@ -36,7 +36,7 @@
 @media print{
   body.printing-report #app>*:not(.rcprint),body.printing-report #tabs{display:none!important}
   body.printing-report #app{margin:0;padding:0;max-width:none}
-  body.printing-report .rcprint>*:not(.rcard){display:none!important}
+  body.printing-report .rcprint>*:not(#rcard){display:none!important}
   .rcard{box-shadow:none;border:1px solid #000;background:#fff;color:#000}
   .rcard .noprint{display:none!important}
   .rcard .rctbl th,.rcard .rctbl td{border-color:#999;color:#000}

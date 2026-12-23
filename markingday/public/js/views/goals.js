@@ -3,12 +3,15 @@ import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, app, esc } from '../core/util.js';
 import { goalsData, recs } from '../domain/model.js';
+import { goalRecs, maxOf, sameMax, targetMax } from '../widgets/stats.js';
 
 // ───────── 목표와 D-day ─────────
 export function goals() {
   const g = goalsData();
   const mx = {}, last = {}, best = {};
-  for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) { last[r.subject] = +r.score; best[r.subject] = Math.max(best[r.subject] ?? -1, +r.score); } }
+  const by = {}; for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
+  // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
+  for (const s in by) { const g0 = goalsData().targets[s], l = targetMax(s, by[s], g0) ? goalRecs(s, by[s], g0) : sameMax(by[s]); if (l.length) { const u = l.length < by[s].length ? `/${maxOf(l[0])}` : ''; last[s] = +l.at(-1).score + u; best[s] = Math.max(...l.map(r => +r.score)) + u; } }
   if (!mx['한국사']) mx['한국사'] = 50;
   const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
   app.innerHTML = head('목표와 D-day') + `

@@ -2,9 +2,9 @@ import { onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
-import { $, $$, app, dayDiff, esc, fmt, hm, rich, today, ymd } from '../core/util.js';
+import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, recs, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, isObj, num, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
@@ -15,6 +15,8 @@ import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
+// 뽀모도로 집중이 도는 중인지(같은 시간이 두 번 기록되지 않게). 끝난 뒤 정리되지 않은 것은 도는 것으로 보지 않아요
+const pomoOn = () => { const p = store.get('st.pomoRun', null); return isObj(p) && p.phase === 'focus' && !p.paused && Date.now() < num(p.start) + num(p.dur) * 1000; };
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
 const baseTitle = document.title;
 export const tabTitle = t => { document.title = t ? `${t} · 마킹데이` : baseTitle; };
@@ -66,7 +68,9 @@ const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
   const subj = r?.subject || store.get('studySub', '수학');
-  const todayBy = {}; log.filter(x => x.date === t).forEach(x => (todayBy[x.subject] = (todayBy[x.subject] || 0) + x.sec));
+  const todayBy = {}; const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
+  const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
+  if (r) addBy(r.subject, runDays(r)[t]); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
   const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
@@ -101,17 +105,17 @@ export function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.'); if (pomoOn()) return toast('뽀모도로가 실행 중입니다. 먼저 종료해 주세요.'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
+    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
     $('#save').onclick = () => saveStudy();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
   $('#todo').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return; const list = todayTodos();
+    const b = e.target.closest('button'); if (!b) return; const list = todayTodos(t); // 화면을 켜 둔 채 자정이 지났으면 화면에 보이는 날의 목록을 고쳐요
     if (b.dataset.i) { const x = list[+b.dataset.i]; if (x) x.done = !x.done; } else if (b.dataset.del) list.splice(+b.dataset.del, 1);
-    setTodayTodos(list); study();
+    setTodayTodos(list, t); study();
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
@@ -133,7 +137,7 @@ export function study() {
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
-    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if (left > -3) bell('end'); saveStudy(true); } }
+    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
   };
@@ -145,12 +149,11 @@ export function addStudy(subject, sec, manual = false, date = today()) { if (sec
   // 챌린지 자동 체크 + 스터디방에 내 시간 올리기 (방에 없으면 아무것도 안 해요)
   const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine(); }
 export function saveStudy(done) {
-  const s = runningSec(), r = store.get('studyRun', null); if (!r) return;
-  const sec = r.focus ? Math.min(1500, s) : s, t0 = Number.isFinite(+r.t0) && +r.t0 > 0 ? +r.t0 : Date.now() - sec * 1000, d0 = ymd(new Date(t0));
-  // 자정을 넘겼으면 시작한 날과 오늘로 나눠 저장해요 (옛 기록은 시작 시각이 없어서 지금에서 거꾸로 셈해요)
-  if (d0 === today()) addStudy(r.subject, sec);
-  else { const mid = new Date(); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - t0) / 1000)); addStudy(r.subject, before, false, d0); addStudy(r.subject, sec - before); }
+  const r = store.get('studyRun', null); if (!r) return;
+  const days = runDays(r), s = runningSec();
+  // 타이머를 먼저 비워야 저장한 기록과 도는 타이머가 겹쳐 두 배로 세지 않아요(챌린지·스터디방)
   store.set('studyRun', null); stopNoise();
+  for (const d of Object.keys(days).sort()) addStudy(r.subject, days[d], false, d); // 자정을 넘겼으면 날짜별로 나눠 저장해요
   toast(s < 30 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (document.body.dataset.view === 'study') study();
 }

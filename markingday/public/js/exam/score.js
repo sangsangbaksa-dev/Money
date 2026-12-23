@@ -6,7 +6,7 @@ import { $, $$, app, circ, esc, fmt, rich, today, ymd } from '../core/util.js';
 import { keyNote, parseKey } from '../domain/answer-key.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
-import { gradeOf, renderCutEditor, renderTagPicker } from '../widgets/stats.js';
+import { gradeOf, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { startRun } from './session.js';
 import { canStart, isCurrent, saveRun } from './draft.js';
@@ -137,7 +137,7 @@ export function score() {
     if (slow) rec.slow = slow;
     const qt = qtimes(sess.tf).filter(([q]) => q <= spec.q);
     if (qt.length) rec.qt = Object.fromEntries(qt.map(([q, s]) => [q, Math.round(s)]));
-    if (sess.reserve) { rec.reserve = sess.reserve; rec.limit = spec.min * 60; }
+    rec.limit = spec.min * 60; if (sess.reserve) rec.reserve = sess.reserve; // 제한 시간(초)은 늘 남겨요. 리포트의 '시간이 빠듯했던 시험'이 이걸 봐요
     if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
       rec.transfer = sess.transfer ?? null; rec.mis = [];
       for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
@@ -229,9 +229,10 @@ const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n)
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
 const pastUnits = subject => [...new Set(wrongItems().filter(w => w.rec.subject === subject && w.unit).map(w => w.unit))].slice(0, 40);
 export function resultView(rec) {
-  const more = S.run && S.run.done.some(s => !s.saved), tgt = goalsData().targets[rec.subject];
+  const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
+  const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
-  const prev = recs().filter(r => r.subject === rec.subject && r.id !== rec.id).pop();
+  const prev = same.filter(r => r.id !== rec.id && maxOf(r) === maxOf(rec)).pop();
   const diff = prev ? Math.round((rec.score - prev.score) * 10) / 10 : null;
   app.innerHTML = head('채점 결과', 'records') + `
   <div class="card result">

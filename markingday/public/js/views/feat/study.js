@@ -117,12 +117,13 @@ export function register(api) {
     const l = arr('st.pomo'); l.push({ id: newId(), date: api.ymd(new Date(end)), subject, sec: Math.round(sec), full: !!full, at: end });
     store.set('st.pomo', l.slice(-1500)); return true;
   }
+  const studying = () => { const x = store.get('studyRun', null); if (!x || x.paused) return false; toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.'); return true; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
   function pomoStart(phase, cycle) {
     const s = pset(), dur = (phase === 'focus' ? s.focus : phase === 'long' ? s.long : s.brk) * 60;
     store.set('st.pomoRun', { phase, subject: s.subject, start: Date.now(), dur, paused: false, left: dur, cycle: cycle || 1 });
   }
   function pomoQueue(phase, cycle, auto) {
-    if (auto) pomoStart(phase, cycle);
+    if (auto && !(phase === 'focus' && studying())) pomoStart(phase, cycle);
     else { store.set('st.pomoRun', null); store.set('st.pomoNext', { phase, cycle }); }
   }
   // 타이머가 끝났는지 확인해요. 다른 화면에 있어도 3초마다 확인해서 알려 줘요.
@@ -195,11 +196,11 @@ export function register(api) {
     pDone && ($('#st-pdx').onclick = () => { pDone = null; pomoView(); });
     $$('[data-ps]').forEach(b => b.onclick = () => { store.set('st.pomoSet', { ...pset(), subject: b.dataset.ps }); pomoView(); });
     if (!r) {
-      $('#st-pgo').onclick = () => { pDone = null; store.set('st.pomoNext', null); pomoStart(phase, cycle); pomoView(); };
+      $('#st-pgo').onclick = () => { if (phase === 'focus' && studying()) return; pDone = null; store.set('st.pomoNext', null); pomoStart(phase, cycle); pomoView(); };
       $('#st-pskip') && ($('#st-pskip').onclick = () => { pDone = null; store.set('st.pomoNext', { phase: 'focus', cycle: cycle + 1 }); pomoView(); });
     } else {
       $('#st-ppause').onclick = () => {
-        const x = prun(); if (!x) return pomoView();
+        const x = prun(); if (!x) return pomoView(); if (x.paused && x.phase === 'focus' && studying()) return;
         if (x.paused) { x.start = Date.now() - (x.dur - num(x.left)) * 1000; x.paused = false; } else { x.left = Math.max(0, leftOf(x)); x.paused = true; }
         store.set('st.pomoRun', x); pomoView();
       };
@@ -280,12 +281,14 @@ export function register(api) {
       </div>
     </section>
     <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다. 지금 돌고 있는 공부 타이머는 저장한 뒤에 들어갑니다.</p>`;
-    $('#st-wprev').onclick = () => { planOff--; planView(); };
-    $('#st-wnext').onclick = () => { if (planOff < 0) { planOff++; planView(); } };
-    $$('[data-pd]').forEach(b => b.onclick = () => { planDay = +b.dataset.pd; planView(); });
+    let dirty = false; $('#st-pf').oninput = () => (dirty = true); // 요일·주를 바꾸기 전에 저장하고, 저장 버튼이 못 받는 값이면 물어봐요
+    const leave = async go => { const good = $('#st-pf').checkValidity(); if (dirty && !good && !(await ask('저장할 수 없는 값이 있습니다. 버리고 넘어가시겠습니까?', '버리기'))) return; if (dirty && good) save(); go(); planView(); };
+    $('#st-wprev').onclick = () => leave(() => planOff--); $('#st-wnext').onclick = () => { if (planOff < 0) leave(() => planOff++); };
+    $$('[data-pd]').forEach(b => b.onclick = () => leave(() => (planDay = +b.dataset.pd)));
     const readF = () => { const f = $('#st-pf').elements, o = {}; SUBS.forEach(s => { const v = Math.round(num(f[s].value)); if (v > 0) o[s] = Math.min(900, v); }); return o; };
     const saveT = nt => store.set('st.plan', { t: nt });
-    $('#st-pf').onsubmit = e => { e.preventDefault(); const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했습니다.`); planView(); };
+    const save = () => { const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했습니다.`); };
+    $('#st-pf').onsubmit = e => { e.preventDefault(); save(); planView(); };
     $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?', '복사하기'))) return; const nt = planT(); for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄습니다.'); planView(); };
   }
   function planNote(T, act, ws) {

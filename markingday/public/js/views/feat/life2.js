@@ -1,7 +1,7 @@
 // 마킹데이 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
+  const { store, app, $, $$, esc, head, toast, ask, recs, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
 
   const V = (name, fn, ic, title, sub) => {
     api.addView(name, fn, 'home');
@@ -13,7 +13,6 @@ export function register(api) {
 
   // ───────── 공통 도우미 ─────────
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
-  const studyByDay = () => { const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; };
   const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
   const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -76,7 +75,8 @@ export function register(api) {
 
   // ───────── 5. 성장 카드 ─────────
   function streakDays() {
-    const set = new Set(studyLog().filter(x => x.sec > 0).map(x => x.date)); recs().forEach(r => set.add(r.date));
+    // 공부 시간은 홈과 같은 기준(공부 탭 + 뽀모도로 + 도는 타이머)
+    const set = new Set(Object.entries(api.dayTotals(3650)).filter(([, s]) => s > 0).map(([d]) => d)); recs().forEach(r => set.add(r.date));
     let d = today(); if (!set.has(d)) d = addDays(d, -1);
     let n = 0; while (set.has(d)) { n++; d = addDays(d, -1); }
     return n;
@@ -175,7 +175,7 @@ export function register(api) {
       font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
     }
     // 공부 시간
-    const sb = studyByDay(); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
+    const sb = api.dayTotals(7); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
     x.fillStyle = C.card; rr(80, 690, 560, 310, 32); x.fill();
     font(700, 28); text('최근 7일 공부', 128, 750, C.ink2);
     font(800, 56); text(tot ? hm(tot) : '0분', 128, 822, C.ink);

@@ -4,6 +4,7 @@ import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
+import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { bindResume, resumeCard } from './resume.js';
@@ -169,9 +170,10 @@ export function setup() {
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
   const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
   const paintLast = () => {
-    const n = subName(), el = $('#lastline'), r = n ? recs().filter(x => x.subject === n).pop() : null;
+    const n = subName(), el = $('#lastline'), all = n ? recs().filter(x => x.subject === n) : [], r = all[all.length - 1];
     el.hidden = !r; if (!r) return;
-    const tg = +goalsData().targets[n] || 0, gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
+    const goal = +goalsData().targets[n] || 0, tg = targetMax(n, all, goal) === maxOf(r) ? goal : 0, // 만점이 다른 목표와는 견주지 않습니다
+       gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
     el.innerHTML = `<b>지난번 ${esc(n)}</b> ${r.date.slice(5).replace('-', '/')} · ${r.score}/${r.max}점 · 틀린 ${r.wrong.length}문항${tg ? ` · 목표 ${tg}점${gap > 0 ? `까지 ${gap}점` : ' 달성'}` : ''}`;
   };
   // 교시를 바꿔도 작성하던 목표는 원래 과목에 남겨 둡니다.

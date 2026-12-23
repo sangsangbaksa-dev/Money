@@ -23,7 +23,19 @@ export function wrongItems() {
   return out;
 }
 export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
-export function runningSec() { const r = store.get('studyRun', null); if (!isObj(r)) return 0; const acc = num(r.acc), st = +r.start; return r.paused || !Number.isFinite(st) ? acc : acc + Math.max(0, (Date.now() - st) / 1000); }
+// 지금 도는 공부 타이머를 날짜별 초로 나눠요 { '2026-12-23': 1800 }. 자정을 넘기면 그 시각에서 갈라요.
+// r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 25분 집중은 처음 25분까지만 세요
+export const FOCUS_SEC = 1500;
+export function runDays(r = store.get('studyRun', null), now = Date.now()) {
+  if (!isObj(r)) return {};
+  const m = {}, add = (k, s) => { if (s > 0) m[k] = (m[k] || 0) + s; }, st = +r.start, t0 = +r.t0;
+  if (isObj(r.days)) { for (const k in r.days) if (isDay(k)) add(k, num(r.days[k])); }
+  else add(ymd(new Date(t0 > 0 ? t0 : st > 0 ? st : now)), num(r.acc));
+  if (!r.paused && st > 0) for (let a = st; a < now;) { const d = new Date(a), k = ymd(d); d.setHours(24, 0, 0, 0); const b = Math.min(now, d.getTime()); add(k, (b - a) / 1000); a = b; }
+  if (r.focus) { let left = FOCUS_SEC; for (const k of Object.keys(m).sort()) { m[k] = Math.min(m[k], left); left -= m[k]; if (!m[k]) delete m[k]; } }
+  return m;
+}
+export const runningSec = () => Object.values(runDays()).reduce((a, s) => a + s, 0);
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
 // 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
 // ranked: 순위용이면 '직접 추가'(manual) 기록은 빼요. 챌린지는 넣어요. 표시가 없는 옛 기록은 그대로 셉니다.
@@ -32,7 +44,8 @@ export function dayTotals(n = 8, { ranked = false } = {}) {
   const pomo = store.get('st.pomo', []);
   const add = x => { if (isObj(x) && !(ranked && x.manual) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
   studyLog().forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
-  m[t] = Math.round((m[t] || 0) + runningSec());
+  for (const [date, sec] of Object.entries(runDays())) add({ date, sec });
+  m[t] = m[t] || 0;
   for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
   return m;
 }
@@ -45,14 +58,17 @@ export function week() {
   return out;
 }
 export const todos = () => { const t = store.get('todos', {}); return isObj(t) ? t : {}; };
-export const todayTodos = () => { const l = todos()[today()]; return Array.isArray(l) ? l.filter(isObj) : []; };
-export function setTodayTodos(list) { const t = todos(); t[today()] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
-// 지난 7일 안에 마지막으로 적은 날의 못 끝낸 일 (오늘 목록에 이미 있는 건 빼요)
+export const todayTodos = (day = today()) => { const l = todos()[day]; return Array.isArray(l) ? l.filter(isObj) : []; };
+export function setTodayTodos(list, day = today()) { const t = todos(); t[day] = list; const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t); }
+// 지난 7일 안에 마지막으로 적은 날의 못 끝낸 일 (오늘 목록이나 그 뒤 날짜로 이미 가져온 건 빼요)
 export function carryTodos() {
   const t = todos(), now = today(), have = new Set(todayTodos().map(x => x.t));
-  const d = Object.keys(t).filter(k => k < now && Array.isArray(t[k]) && t[k].some(x => isObj(x) && !x.done && x.t)).sort().pop();
-  if (!d || (new Date(now) - new Date(d)) / 864e5 > 7) return { day: '', items: [] };
-  return { day: d, items: t[d].filter(x => isObj(x) && !x.done && x.t && !have.has(x.t)).map(x => ({ t: String(x.t).slice(0, 60), done: false, ...(x.min ? { min: x.min } : {}) })) };
+  for (const d of Object.keys(t).filter(k => k < now && isDay(k) && (new Date(now) - new Date(k)) / 864e5 <= 7).sort().reverse()) {
+    const l = (Array.isArray(t[d]) ? t[d] : []).filter(x => isObj(x) && x.t), left = l.filter(x => !x.done && !have.has(x.t));
+    if (left.length) return { day: d, items: left.map(x => ({ t: String(x.t).slice(0, 60), done: false, ...(x.min ? { min: x.min } : {}) })) };
+    l.forEach(x => have.add(x.t)); // 뒤 날짜로 가져와서 끝낸 일을 앞 날짜에서 또 권하지 않아요
+  }
+  return { day: '', items: [] };
 }
 // 같은 과목 최근 기록의 문항별 시간으로 구간 목표 문구 만들기 (예: '10번 18분, 15번 27분')
 export function lastPace(subject) {

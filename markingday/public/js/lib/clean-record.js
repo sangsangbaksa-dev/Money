@@ -28,7 +28,8 @@ export function cleanRecord(r) {
   put('slow', rows(r.slow, 5, x => isQ(x.q), x => ({ q: +x.q, sec: pos(x.sec), ok: !!x.ok })));
   if (isObj(r.away) && num(r.away.n) > 0) o.away = { n: Math.round(pos(r.away.n, 9999)), sec: pos(r.away.sec) };
   put('events', Math.round(pos(r.events, 999)));
-  if (num(r.reserve) > 0) { o.reserve = pos(r.reserve, 600); o.limit = pos(r.limit); }
+  if (num(r.reserve) > 0) o.reserve = pos(r.reserve, 600);
+  put('limit', pos(r.limit));
   if (Array.isArray(r.mis)) {
     o.transfer = r.transfer == null ? null : pos(r.transfer);
     o.mis = rows(r.mis, 200, m => isQ(m.q), m => ({ q: +m.q, s: S(m.s, 12) || '-', o: S(m.o, 12) || '-', lost: pos(m.lost, 200) }));
