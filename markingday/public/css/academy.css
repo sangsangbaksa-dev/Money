@@ -234,3 +234,5 @@
   body.acprinting .acpr .actype.low em{color:#000;text-decoration:underline}
   body.acprinting .acpr .acplan li{background:none;border-color:#999}
 }
+/* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
+.acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}
