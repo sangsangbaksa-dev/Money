@@ -95,6 +95,11 @@ async function quota() {
   assert.match(r.toasts.at(-1), /저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다/, '저장 공간 안내가 맨 위에 없음');
   await start(page);
   await page.waitForSelector('.pp .pgc');
+  const layout=await page.evaluate(()=>{
+    const paper=document.querySelector('.expaper').getBoundingClientRect(),omr=document.querySelector('#omr').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();
+    return {paper:paper.width,omr:omr.width,top:top.width,topHeight:top.height,overlap:paper.right>omr.left+2,overflow:document.documentElement.scrollWidth-innerWidth};
+  });
+  assert.ok(layout.paper>=470&&layout.omr>=320&&layout.top>=layout.paper+layout.omr&&layout.topHeight<180&&!layout.overlap&&layout.overflow<=1,`좁은 노트북 시험지·OMR·시계 겹침 또는 지나친 축소: ${JSON.stringify(layout)}`);
   await ctx.close();
 }
 

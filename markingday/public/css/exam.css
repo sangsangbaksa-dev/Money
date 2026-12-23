@@ -340,6 +340,8 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 }
 @media (min-width:1000px){
   body[data-view=exam]:not(.haspaper) #omr .omr.sheet{width:100%}
+}
+@media (min-width:1200px){
   body.haspaper[data-view=exam] #app{max-width:1680px;grid-template-columns:220px minmax(0,1fr) clamp(340px,30vw,420px);padding-top:24px;height:100dvh}
   body.haspaper[data-view=exam] .examtop{grid-column:1;grid-row:1/-1;align-self:start}
   body.haspaper[data-view=exam] #app>:not(.examtop){grid-column:3}
@@ -487,12 +489,17 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 @media (min-width:720px) and (max-width:999px){body[data-view=exam]:not(.haspaper) .swipehint{display:block}}
 /* 동그라미 사이 빈 곳을 눌러도 가장 가까운 동그라미에 칠해져요 */
 @media (min-width:720px){body:not(.haspaper) .omr.sheet .b::after{inset:calc(-3.4*var(--u)) calc(-2.1*var(--u))}}
-/* 가로로 든 태블릿: 시계를 위로 올려 답안지를 넓게 써요 */
-@media (min-width:1000px) and (max-width:1199px) and (pointer:coarse){
+/* 작은 노트북·가로 태블릿: 시계를 위로 올려 실제 답안지 폭을 확보합니다. */
+@media screen and (min-width:1000px) and (max-width:1199px){
   body[data-view=exam]:not(.haspaper) #app:has(#omr){display:block;max-width:none;padding-top:24px}
   body[data-view=exam]:not(.haspaper) #app:has(#omr) .examtop{top:0;margin:-24px -24px 14px;border-radius:0;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left;padding:12px 24px 14px;gap:12px;box-shadow:none}
   body[data-view=exam]:not(.haspaper) #app:has(#omr) .clock strong{font-size:34px;line-height:1}
   body[data-view=exam]:not(.haspaper) #app:has(#omr) .examctl{justify-self:end}
+  body[data-view=exam]:not(.haspaper) #app:has(#omr) .examtop:not(.watch-expanded) .clock.analog .ana{width:72px;height:auto}
+  /* 연결한 시험지도 두 열을 유지해 좁은 화면에서 시계가 PDF 폭을 차지하지 않게 합니다. */
+  body.haspaper[data-view=exam] .examtop{grid-column:1/-1;grid-row:1;top:0;margin:0 0 8px;border-radius:14px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left;padding:8px 14px;gap:12px;box-shadow:none}
+  body.haspaper[data-view=exam] .examtop:not(.watch-expanded) .clock.analog .ana{width:72px;height:auto}
+  body.haspaper[data-view=exam] .examtop .examctl{justify-self:end;justify-content:flex-end}
 }
 /* 화면용 답안지만 한 줄로 재배치해요. 인쇄 양식의 좌표와 문항 번호는 바꾸지 않아요. */
 @media screen and (max-width:999px){

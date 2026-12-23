@@ -48,6 +48,11 @@ try {
   const fit=await p.evaluate(()=>({window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:document.querySelector('#nm').getBoundingClientRect().width>0}));
   assert.ok(fit.window&&fit.visible,`${width}: 가로 넘침 또는 성명 숨김`);
  }
+ // 작은 노트북에서도 시계 패널이 답안 폭을 빼앗아 마킹 칸이 지나치게 작아지면 안 됩니다.
+ await p.setViewportSize({width:1024,height:768});
+ const laptop=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();return {sheet:sheet.width,top:top.width,height:top.height,overflow:document.documentElement.scrollWidth-innerWidth};});
+ assert.ok(laptop.sheet>=850&&laptop.top>=laptop.sheet&&laptop.height<180&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
+ await p.setViewportSize({width:1280,height:800});
  await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
  await fillCandidate(p);
