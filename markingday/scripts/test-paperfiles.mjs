@@ -135,9 +135,64 @@ async function photos() {
   await ctx.close();
 }
 
+// 큰 PDF를 아직 읽는 중 새 사진을 골랐을 때 마지막 선택만 보관합니다.
+async function replacement() {
+  const { ctx, page } = await open();
+  const result = await page.evaluate(async b64 => {
+    const { attachPaper } = await import('/js/exam/paperfiles.js');
+    const { loadPaper } = await import('/js/lib/paper.js');
+    const { customExams } = await import('/js/exam/scan.js');
+    const slow = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'old.pdf', { type: 'application/pdf' });
+    const original = slow.arrayBuffer.bind(slow);
+    let release; const barrier = new Promise(r => { release = r; });
+    slow.arrayBuffer = async () => { await barrier; return original(); };
+    const c = document.createElement('canvas'); c.width = c.height = 40;
+    c.getContext('2d').fillRect(5, 5, 20, 20);
+    const photo = new File([await new Promise(r => c.toBlob(r))], 'new.png', { type: 'image/png' });
+    const old = attachPaper('c1', [slow]);
+    const newest = await attachPaper('c1', [photo]);
+    release(); const older = await old;
+    const result = { newest, older, file: (await loadPaper('c1'))?.name, meta: customExams()[0]?.paper?.name };
+    // 실제 IndexedDB 쓰기 완료 알림만 늦춰, 새 선택과 첫 반영이 겹치게 합니다.
+    const transaction = IDBDatabase.prototype.transaction;
+    const oncomplete = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+    let complete, notify, finish;
+    const started = new Promise(r => { notify = r; }), held = new Promise(r => { finish = r; });
+    IDBDatabase.prototype.transaction = function(...args) {
+      const tx = transaction.apply(this, args);
+      if (args[1] === 'readwrite' && !complete) {
+        complete = true;
+        Object.defineProperty(tx, 'oncomplete', { set(fn) { oncomplete.set.call(tx, ev => { notify(); held.then(() => fn.call(tx, ev)); }); } });
+      }
+      return tx;
+    };
+    try {
+      const first = attachPaper('c1', [new File([photo], 'first.png', { type: 'image/png' })]);
+      await started;
+      const second = attachPaper('c1', [new File([photo], 'second.png', { type: 'image/png' })]);
+      finish(); await first; await second;
+      result.writeFile = (await loadPaper('c1'))?.name;
+      result.writeMeta = customExams()[0]?.paper?.name;
+    } finally { finish(); IDBDatabase.prototype.transaction = transaction; }
+    // OMR이 삭제된 뒤 이전 읽기가 끝나도 파일이 다시 생기면 안 됩니다.
+    const { store } = await import('/js/core/store.js');
+    const { delPaper } = await import('/js/lib/paper.js');
+    let endRead; const pending = new Promise(r => { endRead = r; });
+    slow.arrayBuffer = async () => { await pending; return original(); };
+    const removed = attachPaper('c1', [slow]);
+    store.set('customExams', []);
+    await delPaper('c1');
+    endRead(); result.removed = await removed;
+    result.orphan = !!await loadPaper('c1');
+    return result;
+  }, scanPdf().toString('base64'));
+  await ctx.close();
+  assert.deepEqual(result, { newest: true, older: false, file: 'new.png', meta: 'new.png', writeFile: 'second.png', writeMeta: 'second.png', removed: false, orphan: false });
+}
+
 const failed = [];
 try {
-  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진·인쇄 오류', photos]]) {
+  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진·인쇄 오류', photos], ['동시 시험지 교체', replacement]]) {
     try { await fn(); console.log('ok', name); } catch (e) { failed.push(name); console.log('FAIL', name, e.message.split('\n')[0]); }
   }
   assert.deepEqual(errors, []);

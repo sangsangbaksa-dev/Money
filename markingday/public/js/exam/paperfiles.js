@@ -2,23 +2,39 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { toast, printInProgress, printPageOnly } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { loadPaper, paperImages, readPaperFiles, savePaper } from '../lib/paper.js';
+import { delPaper, loadPaper, paperImages, readPaperFiles, savePaper } from '../lib/paper.js';
 import { renderOMR } from './omr.js';
 import { customExams, customSpec } from './scan.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 시험지 파일 (기기에만 보관) ─────────
+// 먼저 고른 큰 파일이 뒤늦게 열려 마지막 선택을 덮어쓰지 않게 합니다.
+// 파일 읽기는 병렬로 하되 실제 파일/메타데이터 반영은 시험별로 순서대로 완료합니다.
+const paperRequests = new Map();
+for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event, () => paperRequests.clear());
 // wait: 부른 쪽이 먼저 띄우는 안내에 가리지 않게 기다리는 시간
 export async function attachPaper(id, files, wait = 0) {
-  const current = accountGuard(), later = msg => setTimeout(() => { if (current()) toast(msg); }, wait);
+  const current = accountGuard(), exists = () => current() && customExams().some(x => x.id === id);
+  const state = paperRequests.get(id) || { tail: Promise.resolve() }, token = Symbol();
+  paperRequests.set(id, state); state.latest = token;
+  const latest = () => exists() && state.latest === token;
+  const later = (msg, check = latest) => setTimeout(() => { if (check()) toast(msg); }, wait);
   try {
     const rec = await readPaperFiles(files);
-    if (!current() || !customExams().some(x => x.id === id)) return false;
-    const kept = await savePaper(id, rec, current);
-    if (!current() || !customExams().some(x => x.id === id)) return false;
-    store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
-    if (!kept) later('저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다.');
-    return true;
+    if (!latest()) return false;
+    const commit = state.tail.then(async () => {
+      if (!latest()) return false;
+      const kept = await savePaper(id, rec, current);
+      if (!current()) return false;
+      if (!exists()) { await delPaper(id, current).catch(() => {}); return false; }
+      // 저장 도중 다른 읽기가 시작돼도 실제로 저장된 파일의 설명은 일치해야 합니다.
+      store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
+      state.saved = token;
+      if (!kept) later('저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다.', () => exists() && state.saved === token);
+      return latest();
+    });
+    state.tail = commit.catch(() => {});
+    return await commit;
   } catch (err) { const m = err?.message || ''; later(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.' : (/[가-힣]/.test(m) ? m : '시험지를 열 수 없습니다.')); return false; }
 }
 export const NOPAPER = '이 기기에 시험지 파일이 없습니다. 내가 만든 OMR에서 시험지를 다시 연결하세요.';
