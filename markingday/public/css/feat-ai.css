@@ -1,4 +1,4 @@
-/* 마킹데이 기능 모듈: ai (마킹쌤 학습 도구) — 선택자는 모두 .ai2 접두어 */
+/* 수능실전 기능 모듈: ai (실전쌤 학습 도구) — 선택자는 모두 .ai2 접두어 */
 .ai2{display:grid;gap:var(--gap,14px);max-width:860px;margin:0 auto}
 .ai2>.card,.ai2>section,.ai2>aside{margin:0}
 .ai2-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -158,3 +158,9 @@
   .ai2-rubric td:last-child{grid-column:1/-1;color:var(--ink2)}
 }
 @media (prefers-reduced-motion:reduce){.ai2 *{transition:none!important}}
+
+/* 확대 화면에서는 콕이 아래로 안내문을 내립니다. */
+@media screen and (max-width:319px){
+  body[data-view=ai] .mkhero{flex-direction:column;gap:8px;padding:14px 12px;text-align:center}
+  body[data-view=ai] .mkhero img{width:80px;height:80px}
+}

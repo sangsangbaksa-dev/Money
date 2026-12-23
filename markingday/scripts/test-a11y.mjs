@@ -42,7 +42,7 @@ try {
   const st = v => p.getAttribute(`.b[data-q="1"][data-v="${v}"]`, 'aria-pressed');
   await p.locator('.b[data-q="1"][data-v="3"]').click(); ok('칠하면 눌림으로 읽힘', await st(3) === 'true' && await st(2) === 'false');
   await p.locator('.b[data-q="1"][data-v="2"]').click(); ok('다른 칸으로 바꾸면 앞 칸은 풀림', await st(3) === 'false' && await st(2) === 'true');
-  ok('시험 화면 창 제목', !(await p.title()).startsWith('마킹데이'), await p.title());
+  ok('시험 화면 창 제목', !(await p.title()).startsWith('수능실전'), await p.title());
   if (shots) await p.screenshot({ path: shots + '/exam.png' });
   await p.setViewportSize({ width: 195, height: 422 }); ok('200% 확대: 단추가 시계를 덮지 않음', await p.evaluate(() => { const r = [...document.querySelectorAll('.examtop > *')].filter(e => e.offsetParent && getComputedStyle(e).position !== 'absolute').map(e => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); }));
   await p.setViewportSize({ width: 390, height: 844 });

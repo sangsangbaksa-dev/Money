@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setI
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true, serviceWorker: null }, configurable: true });
 // 화면은 필요 없어요. 어떤 요소를 찾아도 아무 일도 하지 않는 가짜를 돌려줘요
 const el = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'isConnected' ? false : k === 'length' ? 0 : k === Symbol.iterator ? function* () {} : k in t ? t[k] : el()), set: (t, k, v) => { t[k] = v; return true; }, apply: () => el() });
-globalThis.document = { title: '마킹데이', body: { dataset: { view: 'home' }, classList: el(), append() {} }, documentElement: el(), querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), addEventListener() {}, visibilityState: 'visible' };
+globalThis.document = { title: '수능실전', body: { dataset: { view: 'home' }, classList: el(), append() {} }, documentElement: el(), querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), addEventListener() {}, visibilityState: 'visible' };
 globalThis.window = globalThis; globalThis.location = { hash: '', href: 'http://localhost/', origin: 'http://localhost', search: '' }; globalThis.history = { replaceState() {} };
 globalThis.addEventListener = () => {}; globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
 const RealDate = Date; let now = 0;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 100" width="410" height="100" role="img" aria-label="수능실전" color="#121f43"><defs><clipPath id="tile"><rect width="100" height="100" rx="25"/></clipPath></defs>
+  <g clip-path="url(#tile)">
+    <rect width="100" height="100" fill="#2852ee"/>
+    <g>
+      <path d="M40 16L47 23L61 11" fill="none" stroke="#ffb440" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9 63C9 44 20 31 34 31C41 31 46 34 50 39C54 34 59 31 66 31C80 31 91 44 91 63C91 81 75 90 50 90C25 90 9 81 9 63Z" fill="#fffef8"/>
+      <g fill="#121f43"><ellipse cx="33" cy="58" rx="5.2" ry="7.1"/><ellipse cx="67" cy="58" rx="5.2" ry="7.1"/></g>
+      <path d="M41 65Q41 62 46 60Q50 58 54 60Q59 62 59 65Q59 68 54 71Q50 73 46 71Q41 68 41 65Z" fill="#ff9024"/>
+    </g>
+  </g>
+<g transform="translate(123 10)"><g fill="none" stroke="currentColor" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M31 6Q28 24 8 33M32 14Q37 26 55 33M4 47h55M31 48v25"/>
+  <path d="M78 6v19h51M73 39h60"/>
+  <ellipse cx="103" cy="61" rx="21" ry="12"/>
+  <path d="M164 7Q161 25 146 34M165 15Q170 27 183 34M199 5v38M150 48h43v12h-43v13h45"/>
+  <path d="M218 8h30M233 10Q230 26 217 35M234 17Q240 28 251 35M273 5v42M257 25h16M224 51v22h53"/>
+</g></g></svg>

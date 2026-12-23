@@ -6,53 +6,96 @@ import * as acct from '../lib/account.js';
 import { paperCount } from '../lib/paper.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
 import { hasNext, ungraded } from '../exam/resume.js';
-// 학원용 소개·예시 반에서 왔으면(#academy) 가입 종류를 '학원'으로 미리 골라 둬요
-const acadWant = () => /^#(academy|acdemo)\b/.test(location.hash || '');
+import { accessView, practiceLabel } from '../core/entry.js';
+const acadWant = () => accessView() === 'academy';
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
 // 계정 서버가 연결되면 로그인해야 앱을 써요. 기록은 계정에 저장돼서 어느 기기에서 로그인해도 이어져요.
-let mode = 'up', pending = '';
+let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' : 'up', pending = '';
+// 가입 직후 바로 실전으로 이동해도 다음 이용자에게 인증 대기 이메일을 남기지 않습니다.
+acct.onAuth(u => { if (u) pending = ''; });
 const terms = '<a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>';
 
+const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
+const field = (name, label, auto, hint = '') => `<div class="access-field">
+  <label for="access-${name}">${label}${hint ? ` <small>${hint}</small>` : ''}</label>
+  <div class="access-pass"><input id="access-${name}" name="${name}" type="password" autocomplete="${auto}" minlength="8" required>
+  <button type="button" aria-pressed="false" aria-label="${label} 표시" data-password="${name}">${eye}</button></div></div>`;
+const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+
+// 가입하기 전에 체험으로 돌아갈 때도 선택한 과목을 유지합니다. 답안이나 기록은 보내지 않습니다.
+function accessGuide(academy) {
+  const practice = new URLSearchParams(location.search).get('practice');
+  const retry = accessView() === 'setup' && ['kor', 'math', 'hist', 'tam1', 'tam2', 'lang2'].includes(practice);
+  const query = retry ? `?subject=${practice}` : '';
+  return academy
+    ? { href: 'classroom.html', quick: '교실용 체험', title: '교실용 30초 타이머', text: '가입 없이 QR로 한 반이 함께 연습' }
+    : { href: `intro.html${query}#trial`, quick: '30초 체험', title: '30초 마킹 도전',
+      text: `가입 없이 ${retry ? practiceLabel() + ' ' : ''}10문항 연습` };
+}
+
 function authForm() {
-  const n = acct.legacyCount(), up = mode === 'up';
-  return `<section class="auth">
-    <div class="auth-side">
-      <img src="img/mascot/cheer-256.webp" width="120" height="120" alt="">
-      <h2>${up ? '마킹데이 시작하기' : '다시 만나서 반갑습니다'}</h2>
-      <p class="muted">${up ? '가입은 무료입니다. 시험 기록과 오답노트가 계정에 저장돼서 휴대폰과 컴퓨터 어디서든 이어서 볼 수 있습니다.' : '로그인하면 계정에 저장된 기록을 바로 불러옵니다.'}</p>
-      ${n ? `<p class="auth-note">이 기기에 있던 시험 기록 ${n}개는 ${up ? '가입' : '로그인'}하면 내 계정으로 옮겨집니다.</p>` : ''}
+  const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
+  const next = {
+    setup: subject ? `2028 ${subject} 연습` : '시험 설정', drill: '마킹 연습', tools: '도구 모음', print: '인쇄용 OMR',
+    ai: '실전쌤', room: '스터디방', challenge: '공부 인증', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
+  }[accessView()];
+  const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면으로 이동합니다.` : up ? '시험 기록과 오답을 한곳에 모아 보세요.' : '시험 기록과 오답을 불러옵니다.';
+  const pose = up ? 'cheer' : 'base';
+  return `<header class="access-nav">
+    <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="md-word">수능실전</span></a>
+    <a class="access-demo"><span></span>${arrow}</a>
+  </header>
+  <section class="access-box">
+    <div class="access-poster">
+      <div><p class="access-caption">2028학년도 수능 실전 연습</p>
+      <h2>마지막 한 칸까지<br><em>내 답을 그대로.</em></h2></div>
+      <picture class="access-buddy">
+        <source media="(max-width:759px)" srcset="img/mascot/${pose}-128.webp?v=154">
+        <img src="img/mascot/${pose}-512.webp?v=154" width="512" height="512" alt="" fetchpriority="high">
+      </picture>
+      <a class="access-sample">
+        <span><b></b><small></small></span>${arrow}
+      </a>
     </div>
-    <form class="card form auth-card" id="auth" novalidate>
-      <div class="seg" role="tablist" aria-label="로그인 또는 회원가입">
-        <button type="button" role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" data-mode="up">회원가입</button>
-        <button type="button" role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" data-mode="in">로그인</button>
+    <form class="form access-form" id="auth" novalidate>
+      <div class="access-tabs" role="tablist" aria-label="회원가입 또는 로그인">
+        <button id="tab-up" type="button" role="tab" aria-selected="${up}" tabindex="${up ? 0 : -1}" aria-controls="access-panel" data-mode="up">회원가입</button>
+        <button id="tab-in" type="button" role="tab" aria-selected="${!up}" tabindex="${up ? -1 : 0}" aria-controls="access-panel" data-mode="in">로그인</button>
       </div>
-      ${up ? `<fieldset class="kindpick"><legend>어떤 계정으로 가입하시겠습니까?</legend>
-        <label class="chk"><input type="radio" name="kind" value="student" ${acadWant() ? '' : 'checked'}> <span>학생</span></label>
-        <label class="chk"><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> <span>학원 (원장·강사)</span></label></fieldset>` : ''}
-      ${up ? '<label>이름 (선택) <input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>' : ''}
-      <label>이메일 <input name="email" type="email" autocomplete="email" inputmode="email" required></label>
-      <label>비밀번호 <input name="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required>${up ? '<small class="muted">8자 이상</small>' : ''}</label>
-      ${up ? `<label>비밀번호 확인 <input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label class="chk"><input type="checkbox" name="agree" required> <span>${terms}에 동의합니다</span></label>` : ''}
-      <p class="auth-err" id="autherr" role="alert" hidden></p>
-      <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'}</button>
-      ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호를 잊었습니다</button>'}
+      <div id="access-panel" role="tabpanel" aria-labelledby="tab-${mode}">
+        <div class="access-intro">
+          <div><h1>${up ? '수능실전 시작하기' : '수능실전 로그인'}</h1>
+          <p data-student="${esc(sub)}" aria-live="polite"></p></div>
+          <img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy">
+        </div>
+        ${n ? `<p class="auth-note">이 기기의 시험 기록 ${n}개가 ${up ? '가입' : '로그인'} 후 내 계정으로 옮겨집니다.</p>` : ''}
+        ${up ? `<fieldset class="kindpick"><legend>계정 종류</legend>
+          <label><input type="radio" name="kind" value="student" ${acadWant() ? '' : 'checked'}> 학생</label>
+          <label><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> 학원 원장·강사</label></fieldset>
+          <label class="access-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>` : ''}
+        <label class="access-field"><span>이메일</span><input name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="name@example.com" required></label>
+        ${field('pw', '비밀번호', up ? 'new-password' : 'current-password', up ? '8자 이상' : '')}
+        ${up ? `${field('pw2', '비밀번호 확인', 'new-password')}
+        <label class="access-agree"><input type="checkbox" name="agree" required> <span>${terms}에 동의합니다.</span></label>` : ''}
+        <p class="auth-err" id="autherr" role="alert" hidden></p>
+        <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
+        ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
+      </div>
     </form>
   </section>`;
 }
 
 const sent = email => `<section class="auth"><div class="card auth-card">
-  <img src="img/mascot/base-256.webp" width="96" height="96" alt="">
-  <h2>메일함을 확인해 주세요</h2>
-  <p><b>${esc(email)}</b>(으)로 인증 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝나고 바로 로그인됩니다.</p>
+  <img src="img/mascot/happy-256.webp?v=154" width="96" height="96" alt="">
+  <h1>인증 메일 확인</h1>
+  <p><b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝나고 바로 로그인됩니다.</p>
   <p class="muted small">메일이 안 보이면 스팸함도 확인해 주세요.</p>
-  <div class="row"><button class="btn" id="resend">메일 다시 보내기</button><button class="btn" id="back">다른 이메일로 가입</button></div>
+  <div class="row"><button class="btn pri" id="resend">메일 다시 보내기</button><button class="btn" id="back">다른 이메일로 가입</button></div>
 </div></section>`;
 
 const recovery = () => `<form class="card form auth-card" id="newpw">
-  <h3>새 비밀번호 정하기</h3>
+  <h1>새 비밀번호 정하기</h1>
   <label>새 비밀번호 <input name="pw" type="password" autocomplete="new-password" minlength="8" required><small class="muted">8자 이상</small></label>
   <label>새 비밀번호 확인 <input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
   <p class="auth-err" id="autherr" role="alert" hidden></p>
@@ -60,12 +103,17 @@ const recovery = () => `<form class="card form auth-card" id="newpw">
 
 function signedIn(u) {
   const last = +store.get('lastSync', 0) || 0, name = u.user_metadata?.name || '';
-  return `<div class="card"><p class="muted">로그인 계정</p><h3>${esc(name || u.email || '')}</h3>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}
-    ${acct.kind() === 'academy' ? '<p>학원 계정 · 반·명단·채점 기록은 학원별로 따로 저장됩니다</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
-      : `<p>${acct.isPro() ? '마킹데이 플러스 이용 중' : '무료 계정'} · 기록은 계정에 저장됩니다</p>`}
-    <p class="muted small">계정 종류: ${acct.kind() === 'academy' ? '학원' : acct.kind() === 'student' ? '학생' : '정하지 않음'} <button class="link" id="kindsw">${acct.kind() === 'academy' ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></p>
-    <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="btn" id="logout">로그아웃</button></div>
-    <p class="muted small" id="synced">${last ? `마지막으로 맞춘 때 ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 맞추지 않았습니다'}</p></div>`;
+  const academy = acct.kind() === 'academy';
+  const kind = academy ? '학원 계정' : acct.kind() === 'student' ? '학생 계정' : '계정 종류 미설정';
+  return `<section class="card auth-profile">
+    <div class="auth-person"><img src="img/mascot/base-128.webp?v=154" alt="" width="64" height="64">
+      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 수능실전 플러스 이용 중' : ' · 무료'}</p>
+        <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
+      <button class="link" id="logout">로그아웃</button></div>
+    ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
+      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p>'}
+    <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="link" id="kindsw">${academy ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></div>
+    <p class="muted small" id="synced">${last ? `마지막 동기화 · ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 계정과 맞추지 않았습니다.'}</p></section>`;
 }
 
 const local = () => `<div class="card"><h3>이 기기에 저장 중</h3><p class="muted">계정 서버가 아직 연결되지 않아서 기록은 이 브라우저에만 저장됩니다. 다른 기기로 옮길 때는 분석 화면의 백업을 써 주세요.</p><button class="btn" data-go="records">백업하러 가기</button></div>`;
@@ -75,6 +123,7 @@ export function account() {
   const loggedOut = acct.configured && !acct.signedIn();
   document.body.classList.toggle('guest', loggedOut);
   let body;
+  if (!loggedOut) pending = '';
   if (!acct.configured) body = local();
   else if (acct.isRecovering()) body = recovery();
   else if (pending && loggedOut) body = sent(pending);
@@ -83,36 +132,102 @@ export function account() {
   else body = '<div class="card"><p class="muted">계정을 확인하고 있습니다. 인터넷이 끊겨 있으면 이 기기에 있는 기록으로 계속 쓸 수 있습니다.</p></div>';
   const cur = themeOf();
   const theme = loggedOut ? '' : `<div class="card"><h3>화면 테마</h3><p class="muted">시스템을 고르면 휴대폰·컴퓨터 설정을 따릅니다. OMR 답안지는 어느 테마에서나 실제 종이처럼 밝게 보입니다.</p>
-    <div class="seg" style="margin-bottom:0" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
-  app.innerHTML = (loggedOut ? '' : head('계정·설정')) + body + theme + `<p class="foot"><a href="intro.html">마킹데이 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
-  $$('.seg [data-theme]').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); $$('.seg [data-theme]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); });
+    <div class="seg" style="margin-bottom:0" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" tabindex="${k === cur ? 0 : -1}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
+  app.innerHTML = (loggedOut ? '' : head('계정·설정')) + body + theme + `<p class="foot"><a href="intro.html">수능실전 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  const radios = $$('.seg [data-theme]');
+  radios.forEach((b, i) => {
+    b.onclick = () => {
+      setTheme(b.dataset.theme);
+      radios.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.tabIndex = on ? 0 : -1; x.setAttribute('aria-checked', on); });
+    };
+    b.onkeydown = e => {
+      const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const to = radios[(i + delta + radios.length) % radios.length];
+      to.click(); to.focus();
+    };
+  });
   bindAuth(); bindRecovery(); bindSent(); bindSigned();
 }
 
-const err = msg => { const e = $('#autherr'); if (e) { e.textContent = msg; e.hidden = !msg; } };
+function err(msg, input) {
+  const e = $('#autherr');
+  if (!e) return;
+  const old = $('#auth [aria-invalid=true], #newpw [aria-invalid=true]');
+  if (old) { old.removeAttribute('aria-invalid'); old.removeAttribute('aria-describedby'); }
+  const row = input?.closest('.access-field, .access-agree, #newpw label');
+  if (row) {
+    row.after(e);
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', e.id);
+  } else $('#auth button[type=submit], #newpw button[type=submit]')?.before(e);
+  e.textContent = msg; e.hidden = !msg;
+  input?.focus();
+}
+
+// 계정 종류를 바꿔도 입력한 내용은 유지하고 체험과 이동 안내만 바꿉니다.
+function syncGuide(f) {
+  const kind = f.elements.kind?.value || f.dataset.kind;
+  const academy = kind ? kind === 'academy' : acadWant();
+  const guide = accessGuide(academy), prompt = $('[data-student]', f);
+  $('.access-demo').href = $('.access-sample').href = guide.href;
+  $('.access-demo span').textContent = guide.quick;
+  $('.access-sample b').textContent = guide.title;
+  $('.access-sample small').textContent = guide.text;
+  prompt.textContent = academy ? '학원 계정으로 반과 채점 기록을 관리합니다.' : prompt.dataset.student;
+}
 
 function bindAuth() {
   const f = $('#auth'); if (!f) return;
-  $$('[data-mode]', f).forEach(b => b.onclick = () => { mode = b.dataset.mode; const email = f.elements.email.value; account(); if (email) $('#auth').elements.email.value = email; });
+  syncGuide(f);
+  f.onchange = e => { if (e.target.name === 'kind') syncGuide(f); };
+  f.oninput = e => { if (e.target.getAttribute('aria-invalid') === 'true') err(''); };
+  const tabs = $$('[data-mode]', f);
+  for (const tab of tabs) {
+    tab.onclick = () => {
+      if (mode === tab.dataset.mode || $('button[type=submit]', f).disabled) return;
+      const email = f.elements.email.value, kind = f.elements.kind?.value;
+      mode = tab.dataset.mode;
+      account();
+      const next = $('#auth');
+      next.elements.email.value = email;
+      if (kind) { next.dataset.kind = kind; syncGuide(next); }
+      if (next.elements.kind && f.dataset.kind) { next.elements.kind.value = f.dataset.kind; syncGuide(next); }
+      $(`[data-mode="${mode}"]`, next).focus({ preventScroll: true });
+    };
+    tab.onkeydown = e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      tabs[e.key === 'Home' ? 0 : e.key === 'End' ? 1 : Number(tab === tabs[0])].click();
+    };
+  }
+  for (const button of $$('[data-password]', f)) button.onclick = () => {
+    const input = f.elements[button.dataset.password];
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(show));
+  };
   f.onsubmit = async e => {
     e.preventDefault(); err('');
     const el = f.elements, email = el.email.value.trim(), pw = el.pw.value, btn = $('button[type=submit]', f);
-    if (!/^\S+@\S+\.\S+$/.test(email)) return err('이메일 주소를 확인해 주세요'), el.email.focus();
-    if (pw.length < 8) return err('비밀번호는 8자 이상으로 해 주세요'), el.pw.focus();
+    if (btn.disabled) return;
+    if (!/^\S+@\S+\.\S+$/.test(email)) return err('이메일 주소를 확인해 주세요.', el.email);
+    if (pw.length < 8) return err('비밀번호는 8자 이상으로 입력해 주세요.', el.pw);
     if (mode === 'up') {
-      if (pw !== el.pw2.value) return err('비밀번호 확인이 다릅니다'), el.pw2.focus();
-      if (!el.agree.checked) return err('약관에 동의해야 가입할 수 있습니다');
+      if (pw !== el.pw2.value) return err('비밀번호 확인이 다릅니다.', el.pw2);
+      if (!el.agree.checked) return err('약관에 동의해야 가입할 수 있습니다.', el.agree);
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value)) { pending = email; if (document.body.dataset.view === 'account') account(); } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; if (document.body.dataset.view === 'account') account(); } }
       else await acct.signIn(email, pw);
     } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }
   };
   const r = $('#reset');
   if (r) r.onclick = async () => {
     const email = f.elements.email.value.trim();
-    if (!email) return err('비밀번호를 찾을 이메일을 먼저 적어 주세요'), f.elements.email.focus();
+    if (!email) return err('비밀번호를 찾을 이메일을 먼저 적어 주세요.', f.elements.email);
     if (r.disabled) return;
     r.disabled = true; // 여러 번 눌러 메일이 겹쳐 가거나 요청 한도에 걸리지 않게
     try { await acct.resetPassword(email); toast('비밀번호 재설정 메일을 보냈습니다'); } catch (x) { err(authMsg(x)); } finally { r.disabled = false; }
@@ -121,11 +236,12 @@ function bindAuth() {
 
 function bindRecovery() {
   const f = $('#newpw'); if (!f) return;
+  f.oninput = e => { if (e.target.getAttribute('aria-invalid') === 'true') err(''); };
   f.onsubmit = async e => {
     e.preventDefault(); err('');
     const pw = f.elements.pw.value;
-    if (pw.length < 8) return err('비밀번호는 8자 이상으로 해 주세요');
-    if (pw !== f.elements.pw2.value) return err('비밀번호 확인이 다릅니다');
+    if (pw.length < 8) return err('비밀번호는 8자 이상으로 입력해 주세요.', f.elements.pw);
+    if (pw !== f.elements.pw2.value) return err('비밀번호 확인이 다릅니다.', f.elements.pw2);
     const btn = $('button[type=submit]', f); if (btn.disabled) return;
     btn.disabled = true;
     try { await acct.setPassword(pw); toast('비밀번호를 바꿨습니다'); location.hash = 'home'; } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }

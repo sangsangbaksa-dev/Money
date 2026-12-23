@@ -42,7 +42,7 @@ export function notes(options) {
   ${tagList.length ? `<div class="chips" role="group" aria-label="실수 유형"><button class="chipb ${f.t ? '' : 'on'}" data-t="">전체 유형 ${tagAll}</button>${tagList.map(t => `<button class="chipb ${t === f.t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)} ${tagN[t]}</button>`).join('')}</div>` : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   <div class="nlist">${list.length ? list.slice(0, shown).map(noteCard).join('') + (list.length > shown ? `<button class="btn" id="nmore">${Math.min(PAGE, list.length - shown)}개 더 보기 · 남은 ${list.length - shown}개</button>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '선택한 과목·단원에 해당하는 문항이 없습니다.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '선택한 과목·단원에 오늘 복습할 문항이 없습니다.' : openN ? '오늘 복습할 문항을 모두 풀었습니다. 다음 복습 날에 다시 안내합니다.' : '다시 풀 문항이 없습니다.') : f.st === 'open' ? '다시 풀 문항이 없습니다.' : '아직 해결한 문항이 없습니다.'}</p></div>`}</div>`}`
-  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모입니다. 마킹쌤에서 받은 문제 사진 풀이도 저장할 수 있습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
+  : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모입니다. 실전쌤에서 받은 문제 사진 풀이도 저장할 수 있습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
   $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
   $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
   $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
@@ -105,7 +105,7 @@ export function noteCard(w) {
     <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
     <div class="tagbox" data-tags="${esc(w.id)}"></div>
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
-    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}마킹쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
+    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}실전쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
     <div class="aiout" ${w.ai ? '' : 'hidden'}>${richQ(w.ai)}</div>
     <div class="aiout simout" ${w.sim ? '' : 'hidden'}>${richQ(w.sim)}</div>
     <button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button>

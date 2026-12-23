@@ -1,0 +1,212 @@
+/* 마킹 결과와 친구 초대. 점수가 들어가는 저장 버튼은 내 답안지 안에 둡니다. */
+#md-trial [data-act="change"],#md-trial [data-act="save"],#md-trial [data-act="back"] {
+  font-size:14px; min-height:44px; padding-inline:8px; gap:6px; color:var(--blue); border-radius:10px;
+}
+#md-trial [data-act="change"],#md-trial [data-act="back"] { color:var(--muted) }
+#md-trial [data-act="change"] svg,#md-trial [data-act="save"] svg { width:17px }
+.tr-result { display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr); gap:0 clamp(22px,3.8vw,42px); padding:30px clamp(22px,4vw,42px) 26px; align-items:center }
+.tr-pair { display:grid; grid-template-columns:minmax(0,1fr) min(32%,118px); align-items:center; gap:4px }
+.tr-pair .tr-buddy { width:100% }
+#md-trial .tr-result h2 { font-size:22px; line-height:1.1 }
+#md-trial .tr-result .tr-kicker { display:block }
+.tr-points { display:block; margin-top:7px; color:var(--muted); font-weight:700; letter-spacing:-.02em }
+.tr-points b { font-size:clamp(48px,6.6vw,66px); color:var(--blue); letter-spacing:-.055em; font-weight:850 }
+.tr-points span { font-size:15px; white-space:nowrap; font-weight:640 }
+#md-trial .tr-last { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:10px; color:var(--muted); font-size:14px }
+.tr-last strong { color:var(--blue); font-weight:760 }
+#md-trial .tr-advice { margin-top:14px; color:var(--muted); font-size:16px; line-height:1.6; text-wrap:pretty }
+.tr-advice strong { color:var(--ink); font-weight:730 }
+.tr-review { background:var(--soft); padding:18px 14px 2px; border-radius:20px; text-align:center }
+.tr-review dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.tr-review dl div + div { border-left:1px solid var(--line) }
+.tr-review dt { font-size:14px; color:var(--muted) }
+#md-trial .tr-review dd { font-size:22px; font-weight:760 }
+.tr-grid { width:100%; border-spacing:0; table-layout:fixed; font-size:15px; margin-top:12px; border-top:1px solid var(--line) }
+.tr-grid th { font-weight:640; font-size:13px; color:var(--muted) }
+.tr-grid th:first-child { width:54px }
+.tr-grid th,.tr-grid td { padding:0; height:30px }
+.tr-grid td { font-weight:710 }
+.tr-grid thead th { height:36px }
+.tr-grid svg { display:block; margin:auto; width:16px; height:16px; stroke-width:2.6 }
+.tr-grid .tr-tick { color:var(--blue) }
+.tr-grid .tr-close { color:#b52140; background:#ffe6ec }
+.tr-grid tbody tr:nth-child(2) .tr-close { border-radius:8px 8px 0 0 }
+.tr-grid tbody tr:last-child .tr-close { border-radius:0 0 8px 8px }
+.tr-grid .tr-dash { color:var(--muted) }
+#md-trial .tr-receipt:not(:empty) { font-size:13px; color:var(--muted); padding-bottom:10px }
+.tr-actions,.tr-share,.tr-result .tr-copy,.tr-next { grid-column:1/-1 }
+.tr-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:24px 0 9px }
+#md-trial .tr-next { text-align:center; color:var(--muted); font-size:14px }
+.tr-share { display:flex; align-items:center; justify-content:space-between; gap:10px 20px; border-top:1px solid var(--line); padding-top:20px; margin-top:20px }
+.tr-share strong { font-size:17px; font-weight:770 }
+#md-trial .tr-share p { margin-top:3px; font-size:14px; color:var(--muted) }
+.tr-share-actions { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; flex-shrink:0 }
+#md-trial .tr-share button { min-height:46px; padding:8px 18px; border-radius:13px; border:1px solid var(--line); font-size:15px }
+.tr-share-actions svg { width:18px }
+.tr-copy { text-align:center }
+#md-trial .tr-copy .tr-msg { margin-top:10px }
+#md-trial .tr-copy input { width:100%; max-width:440px; color:var(--ink); background:var(--soft); padding:8px; border:1px solid var(--line); border-radius:10px; margin-top:8px }
+
+/* QR을 보여 줄 때는 점수판을 접고, 같은 세트만 담긴 초대장을 만듭니다. */
+.tr-invite { display:grid; align-items:center; grid-template-columns:1fr 1fr; column-gap:clamp(20px,4vw,52px); padding:clamp(28px,5vw,58px) }
+.tr-invite canvas { grid-column:2; grid-row:1/5; justify-self:center; width:min(100%,315px); height:auto; aspect-ratio:1; border-radius:16px; box-shadow:0 0 0 1px var(--line),0 12px 42px #1d3a8112 }
+.tr-invite .tr-pair { margin-top:14px; grid-template-columns:minmax(0,1fr) min(36%,142px) }
+#md-trial .tr-invite h2 { font-size:clamp(28px,4.5vw,42px); line-height:1.18 }
+#md-trial .tr-invite .tr-instructions { margin:12px 0 24px; font-size:17px }
+#md-trial .tr-invite .tr-share-actions button { min-height:48px; padding-inline:6px; font-size:16px; gap:5px }
+#md-trial [data-act="back"] { justify-self:center; margin-top:6px }
+.tr-invite:has(canvas[hidden]) { display:flex; flex-direction:column; text-align:center; max-width:480px; margin-inline:auto }
+.tr-invite:has(canvas[hidden]) .tr-share-actions { width:100% }
+@media (min-height:601px) {
+  .tr-advice strong { display:block }
+}
+@media (hover:hover) {
+  #md-trial :is([data-act="change"],[data-act="save"],[data-act="back"]):hover { text-decoration:underline; text-underline-offset:3px }
+  #md-trial .tr-share button:hover { color:var(--blue); border-color:var(--blue); background:var(--soft) }
+}
+@media (prefers-color-scheme:dark) {
+  .tr-grid .tr-close { color:#ffb1be; background:#532338 }
+}
+@media (max-width:719px) {
+  #md-trial [data-act="change"] { font-size:13px; padding-inline:6px }
+  .tr-result { grid-template-columns:minmax(0,1fr); padding:18px 20px }
+  .tr-pair { grid-template-columns:minmax(0,1fr) min(30%,96px) }
+  #md-trial .tr-result h2 { font-size:20px }
+  .tr-points b { font-size:52px }
+  .tr-points span { font-size:14px }
+  #md-trial .tr-advice { font-size:15px; margin:8px 0 14px; line-height:1.5 }
+  #md-trial .tr-last { margin-top:4px; font-size:13px }
+  .tr-review { padding:14px 8px 0; border-radius:16px }
+  #md-trial .tr-review dd { font-size:19px }
+  .tr-review dt,.tr-grid th { font-size:12px }
+  .tr-grid { margin-top:10px; font-size:14px }
+  .tr-grid th:first-child { width:44px }
+  .tr-grid th,.tr-grid td,.tr-grid thead th { height:27px }
+  .tr-actions { margin:16px 0 8px; gap:8px }
+  #md-trial .tr-actions svg { display:none }
+  #md-trial .tr-next { font-size:13px }
+  .tr-share { display:grid; grid-template-columns:minmax(0,1fr); text-align:center; margin-top:16px; padding-top:14px }
+  .tr-share strong { font-size:16px }
+  #md-trial .tr-share p { font-size:13px }
+  #md-trial .tr-share button { padding-inline:4px }
+  .tr-invite { display:flex; flex-direction:column; padding:20px 18px 10px; text-align:center }
+  .tr-invite-info { width:min(100%,300px) }
+  .tr-invite .tr-pair { margin:10px auto; width:fit-content; text-align:left; grid-template-columns:auto 88px; gap:10px }
+  #md-trial .tr-invite h2 { font-size:30px }
+  #md-trial .tr-invite .tr-instructions { font-size:15px; margin:0 0 16px }
+  .tr-invite canvas { width:min(270px,38dvh,100%) }
+  .tr-invite .tr-share-actions { width:min(340px,100%); margin-top:18px }
+  #md-trial .tr-invite .tr-share-actions button { font-size:15px }
+}
+@media (max-width:360px) {
+  .tr-result { padding:14px 12px }
+  #md-trial .tr-actions :is(a,button) { font-size:14px; padding-inline:4px }
+  #md-trial .tr-share button { font-size:14px; gap:3px; padding-inline:2px }
+  .tr-share button svg { width:16px }
+  .tr-share-actions { gap:6px }
+  #md-trial .tr-advice { font-size:14px }
+  #md-trial .tr-share p,#md-trial .tr-next { font-size:12px }
+}
+@media (max-width:719px) and (max-height:680px) {
+  .tr-result { padding-block:10px }
+  .tr-pair { grid-template-columns:minmax(0,1fr) 64px }
+  .tr-points { margin-top:2px }
+  .tr-points b { font-size:36px }
+  .tr-actions { margin:10px 0 5px }
+  .tr-share { margin-top:10px; padding-top:8px; gap:6px }
+  .tr-share strong { font-size:15px }
+  #md-trial .tr-advice { margin:5px 0 8px }
+  .tr-invite { padding:12px 10px 6px }
+  .tr-invite .tr-pair { margin:4px auto; grid-template-columns:auto 66px }
+  .tr-invite .tr-share-actions { margin-top:14px }
+  #md-trial .tr-invite h2 { font-size:23px }
+  #md-trial .tr-invite .tr-instructions { font-size:14px; margin:0 0 10px }
+}
+@media (min-width:470px) and (max-height:600px) {
+  .tr-result { grid-template-columns:minmax(0,.88fr) minmax(250px,1.12fr); padding:10px 16px; column-gap:16px }
+  .tr-pair { grid-template-columns:minmax(0,1fr) min(30%,84px) }
+  #md-trial .tr-detail .tr-kicker { font-size:13px }
+  #md-trial .tr-result h2 { font-size:17px }
+  .tr-points b { font-size:37px }
+  .tr-points span { font-size:13px }
+  #md-trial .tr-advice { margin:6px 0; font-size:13px }
+  .tr-review { padding:7px 6px 0 }
+  .tr-review dt,.tr-grid th { font-size:11px }
+  #md-trial .tr-review dd { font-size:16px }
+  .tr-grid { margin-top:5px; font-size:13px }
+  .tr-grid th,.tr-grid td,.tr-grid thead th { height:22px }
+  .tr-grid th:first-child { width:45px }
+  .tr-actions { margin:10px 0 6px }
+  #md-trial .tr-actions :is(.tr-primary,.tr-secondary) { min-height:44px; font-size:15px }
+  .tr-share { margin-top:10px; padding-top:10px }
+  #md-trial .tr-next { font-size:12px }
+  .tr-invite { display:grid; text-align:left; padding:10px 18px; gap:0 12px }
+  .tr-invite canvas { width:min(100%,65dvh) }
+  .tr-invite .tr-pair { margin:4px 0; grid-template-columns:minmax(0,1fr) min(32%,68px) }
+  #md-trial .tr-invite h2 { font-size:23px }
+  #md-trial .tr-invite .tr-instructions { font-size:13px; margin:4px 0 10px }
+  .tr-invite .tr-share-actions { margin:0 }
+  #md-trial .tr-invite .tr-share-actions button { min-height:42px; font-size:14px; padding-inline:3px }
+  #md-trial .tr-invite .tr-kicker { font-size:12px }
+  #md-trial [data-act="back"] { margin-top:0 }
+}
+@media (max-width:560px) and (orientation:landscape) {
+  .tr-share-actions svg { display:none }
+  .tr-points span { display:none }
+  .tr-result { column-gap:9px; padding-inline:11px }
+  #md-trial .tr-detail .tr-kicker { font-size:12px }
+  .tr-result .tr-pair { display:block }
+  .tr-result .tr-buddy { display:none }
+  #md-trial .tr-last { font-size:12px; gap:2px 6px }
+}
+@media (min-width:470px) and (max-height:430px) {
+  .tr-result { padding-block:6px }
+  .tr-review { padding-top:4px }
+  .tr-grid { margin-top:3px }
+  .tr-actions { margin:6px 0 3px }
+  .tr-share { margin-top:6px; padding-top:6px }
+  .tr-share strong { font-size:15px }
+  #md-trial .tr-share p { font-size:13px }
+  #md-trial .tr-share button { min-height:44px; font-size:14px; padding-inline:12px }
+}
+@media (min-width:320px) and (max-width:469px) and (max-height:660px) {
+  #md-trial[data-step="result"] { --bar:48px }
+  .tr-review { padding-top:7px }
+  .tr-grid { margin-top:6px }
+  .tr-grid th,.tr-grid td,.tr-grid thead th { height:23px }
+  .tr-share strong { display:none }
+  #md-trial .tr-share p { margin-top:0 }
+  #md-trial .tr-share button { min-height:44px }
+}
+/* 확대 시 문항별 결과를 세로로 읽고, 초대 버튼을 한 줄씩 표시합니다. */
+@media screen and (max-width:319px) {
+  #md-trial [data-act="change"] { font-size:12px; padding-inline:3px }
+  #md-trial [data-act="change"] svg { display:none }
+  .tr-result { padding:14px 9px }
+  .tr-pair { grid-template-columns:minmax(0,1fr) min(30%,64px) }
+  #md-trial .tr-result .tr-kicker { font-size:14px }
+  .tr-points b { font-size:36px }
+  .tr-points span { display:block; font-size:13px }
+  .tr-review { padding:10px 6px 0 }
+  .tr-review dl { grid-template-columns:1fr; gap:3px }
+  .tr-review dl div { display:flex; align-items:baseline; justify-content:space-between; gap:4px; padding-inline:5px }
+  .tr-review dl div+div { border-left:0 }
+  .tr-review dt { font-size:14px }
+  #md-trial .tr-review dd { font-size:17px }
+  .tr-grid { display:grid; grid-template-columns:1fr 1.3fr 1.15fr 1fr }
+  .tr-grid thead,.tr-grid tbody { display:contents }
+  .tr-grid tr { display:grid; grid-auto-rows:30px; align-items:stretch }
+  .tr-grid th:first-child,.tr-grid th,.tr-grid td,.tr-grid thead th { display:grid; place-items:center; width:auto; height:auto; font-size:14px }
+  .tr-grid th:first-child { font-size:13px }
+  .tr-grid tbody tr:nth-child(2) .tr-close { border-radius:7px 0 0 7px }
+  .tr-grid tbody tr:last-child .tr-close { border-radius:0 7px 7px 0 }
+  .tr-actions,.tr-share-actions { grid-template-columns:1fr }
+  .tr-share-actions { grid-auto-flow:row }
+  #md-trial .tr-actions :is(a,button) { font-size:15px }
+  #md-trial .tr-next,#md-trial .tr-share p { font-size:13px }
+  .tr-invite { padding:12px 10px }
+  .tr-invite .tr-pair { grid-template-columns:minmax(0,1fr) min(26%,64px); gap:2px }
+  #md-trial .tr-invite h2 { font-size:21px; margin:6px 0 }
+  #md-trial .tr-invite .tr-instructions { font-size:14px }
+  .tr-invite canvas { width:min(100%,240px,max(110px,100dvh - 56px)) }
+}

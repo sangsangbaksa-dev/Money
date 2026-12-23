@@ -103,8 +103,12 @@
 @media (hover:hover){.prejb:hover{background:color-mix(in srgb,var(--acc) 10%,var(--card))}}
 .precheck>small{display:block;margin:-2px 0 14px;font-size:12px}
 .r.jumped,.sq.jumped{animation:jumped 2.4s ease-out;border-radius:6px}
+.r.taping{position:relative;pointer-events:none}
+.r.taping .b{opacity:.3}
+.r.taping::after{content:'수정테이프';position:absolute;inset:2px 4px 2px 38px;display:grid;place-items:center;white-space:nowrap;overflow:hidden;font-size:11.5px;font-weight:600;color:#3c4a68;background:repeating-linear-gradient(90deg,#fff 0 7px,#f2f2ec 7px 14px);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.18);animation:tape 6s linear both}
+@keyframes tape{from{clip-path:inset(0 100% 0 0)}12%{clip-path:inset(0)}to{clip-path:inset(0)}}
 @keyframes jumped{0%,40%{background:color-mix(in srgb,var(--acc) 26%,transparent);box-shadow:0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){.r.jumped,.sq.jumped{animation:none;box-shadow:0 0 0 2px var(--acc)}}
+@media (prefers-reduced-motion:reduce){.r.jumped,.sq.jumped{animation:none;box-shadow:0 0 0 2px var(--acc)}.r.taping::after{animation:none}}
 
 /* 결과: 오래 걸린 문항 */
 .slowres .goalrow.miss>span{color:var(--bad)}
@@ -388,7 +392,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .ppwrap .ppg:last-child{break-after:auto}
   #printsheet .ppwrap+.pomr{break-before:page}
 }
-/* 답안지: 보내 준 모의평가 답안지 사진의 비율(737:576)과 칸 위치를 그대로 따른 마킹데이 양식. 크기 단위 u = 답안지 너비의 1/737 */
+/* 답안지: 보내 준 모의평가 답안지 사진의 비율(737:576)과 칸 위치를 그대로 따른 수능실전 양식. 크기 단위 u = 답안지 너비의 1/737 */
 .omrscroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:6px;scrollbar-width:thin}
 .omr.sheet{--u:calc(100cqw / 737);--ob:#e0566a;position:relative;width:max(100%,980px);padding:0;border:0;border-radius:6px;container-type:inline-size;background:var(--omrbg);color:var(--omr);box-shadow:0 1px 0 rgba(0,0,0,.03),0 14px 30px -22px rgba(18,26,46,.4);font-family:var(--font);overflow:hidden}
 .omr.sheet[data-sub=kor]{--omr:#3e9963;--omrbg:#f1f6ec;--omrline:#bcdcc6}
@@ -544,7 +548,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .omr.sheet{width:246mm;margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
-/* 마킹쌤 */
+/* 실전쌤 */
 .mkhero{display:flex;align-items:center;gap:14px;background:var(--card)}
 .mkhero img{width:104px;height:104px;flex:none;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(18,26,46,.18));animation:mkbob 3.2s ease-in-out infinite}
 .mkhero b{display:block;font-size:17px;letter-spacing:-.02em}.mkhero p{margin:4px 0 0;color:var(--ink2);font-size:14px}

@@ -1,17 +1,17 @@
-// 마킹데이 기능 모듈: ai (마킹쌤 학습 도구)
+// 수능실전 기능 모듈: ai (실전쌤 학습 도구)
 // 개념 퀴즈 · 영단어 학습장 · 시간 배분 코치. 서술형 첨삭·요약 노트·불안 상담은 ai2.js
 // 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화돼요.
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
+  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>실전쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
   const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
   const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트'], ['ai-mental', '불안 상담']];
-  const nav = cur => `<nav class="ai2-nav" aria-label="마킹쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+  const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
   const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
   const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
@@ -63,7 +63,7 @@ export function register(api) {
         </div>
         <div class="airow ai2-act">${aiBtn('qmake', '퀴즈 만들기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">마킹쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
+        <p class="ai2-fine">실전쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
       </section>
       <section class="card">
         <div class="ch"><h3>틀린 문제 다시 보기</h3><button class="link" data-to="wrong">${wrongOpen ? `${wrongOpen}문제 보기` : '열기'}</button></div>
@@ -263,7 +263,7 @@ export function register(api) {
           <div class="airow ai2-act">${aiBtn('pmake', '시간 전략 받기')}</div>${limitNote()}`
         : `<p class="ai2-empty">${sel ? '이 과목의 시험 기록이 없습니다.' : '아직 시험 기록이 없습니다. 모의고사를 한 번 보면 걸린 시간과 틀린 번호로 시간 전략을 짜 드립니다.'}</p><div class="row center"><button class="btn pri" data-go="setup">모의고사 보러 가기</button></div>`}
       </section>
-      ${open ? `<section class="card"><div class="ch"><h3>마킹쌤 시간 전략</h3><span class="muted">${when(open.at)} · ${esc(open.sub || '전체 과목')}</span></div><div class="aiout">${rich(open.text)}</div></section>` : ''}
+      ${open ? `<section class="card"><div class="ch"><h3>실전쌤 시간 전략</h3><span class="muted">${when(open.at)} · ${esc(open.sub || '전체 과목')}</span></div><div class="aiout">${rich(open.text)}</div></section>` : ''}
       ${hist.length > 1 ? `<section class="card"><div class="ch"><h3>지난 전략</h3></div><ul class="ai2-list">${hist.map(h => `<li><button class="ai2-item ${open && h.id === open.id ? 'cur' : ''}" data-open="${esc(h.id)}"><b>${when(h.at)} 전략</b><span>${esc(h.sub || '전체 과목')} · 시험 ${num(h.n)}번 기준</span></button><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul></section>` : ''}`);
     const ps = $('#psub'); if (ps) ps.onchange = () => { store.set('ai2.paceSub', ps.value); render('ai-pacecoach'); };
     root.onclick = async e => {

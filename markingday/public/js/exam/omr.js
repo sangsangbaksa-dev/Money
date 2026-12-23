@@ -7,6 +7,7 @@ import { initName, nameGrid } from './namegrid.js';
 import { flagBtn, startNow, toggleFlag } from './session.js';
 
 // ───────── OMR ─────────
+const TAPE_MS = 6000; // 수정테이프로 한 칸을 지우고 다시 칠하는 데 드는 어림 시간
 export const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
 export function bubbles(q, sess) {
   const m = sess.marks[q] || []; let h = '';
@@ -93,7 +94,7 @@ export function renderOMR(el, sess, mode) {
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
   const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${circ(v ?? '')}</em>` : '');
   // 답안지 모양: 보내 준 모의평가 답안지 사진의 비율(가로 737 : 세로 576)과 칸 위치를 그대로 따라 코드로 새로 그렸어요.
-  // 좌표 단위 u = 답안지 너비의 1/737. 기관 이름·공식 문구는 쓰지 않고 마킹데이 문구로 바꿨어요
+  // 좌표 단위 u = 답안지 너비의 1/737. 기관 이름·공식 문구는 쓰지 않고 수능실전 문구로 바꿨어요
   const sub = omrSub(sess), period = spec.period && !spec.naesin ? spec.period : 0, sun = mode === 'suneung';
   const ttl = OMR_T[sub] || esc(sess.title), lay = OMR_LAY[sub] || OMR_LAY.std;
   const at = (x, y, w, h, cls, inner, extra = '') => `<div class="sx ${cls}" style="--x:${x};--y:${y};--w:${w};${h != null ? `--h:${h};` : ''}"${extra}>${inner}</div>`;
@@ -127,7 +128,7 @@ export function renderOMR(el, sess, mode) {
     short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에만 마킹합니다.</p>`
     : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '탐구는 고른 과목마다 답안지를 한 장씩 사용합니다. 두 과목을 모두 풀어야 끝납니다.' : '사회·과학 두 영역을 모두 풀어야 합니다.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
   // 왼쪽 칸: 제목, 학교·성명, 필적 확인란, 수험번호, 감독관 확인
-  let L = at(30, 34, 330, 62, 'sh1', `<small>마킹데이 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
+  let L = at(30, 34, 330, 62, 'sh1', `<small>수능실전 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
   L += at(28, 101, 169, 41, 'namebox', `<div class="nr"><i>학교(학원)</i><span></span></div><div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}" aria-label="성명"></div>`);
   if (sun) {
     L += at(28, 146, 176, 24, 'snote', `※ 문제지 표지에 있는 필적 확인 문구를 아래 '필적 확인란'에 또박또박 옮겨 적으세요.`);
@@ -145,7 +146,7 @@ export function renderOMR(el, sess, mode) {
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
   el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
-    ${at(572, H - 22, 140, 14, 'sfoot', '* 마킹데이 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 칸은 답안지를 오른쪽으로 밀면 나옵니다</p>' : ''}`;
+    ${at(572, H - 22, 140, 14, 'sfoot', '* 수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 칸은 답안지를 오른쪽으로 밀면 나옵니다</p>' : ''}`;
   if (live) { const sc = $('.omrscroll', el); sc.scrollLeft = sc.scrollWidth; } // 화면보다 넓으면 답란부터 보여요
   if (el.id === 'omr') setTimeout(markCur);
   initName(el);
@@ -168,10 +169,27 @@ export function renderOMR(el, sess, mode) {
     const fb = e.target.closest('.fl'); if (fb) return toggleFlag(sess, fb.dataset.f);
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
-    const i = m.indexOf(v);
+    const i = m.indexOf(v), row = b.closest('.r');
+    if (row?.classList.contains('taping')) return;
+    // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다
+    if (live && !sess.tr && /^\d+$/.test(q) && m.length && S.run?.cfg?.fix === 'tape' && row) {
+      row.classList.add('taping'); row.setAttribute('aria-busy', 'true');
+      if (!sess.taped) { sess.taped = 1; toast('수정테이프로 고치는 중입니다. 6초 뒤에 새 답이 칠해집니다.'); }
+      setTimeout(() => {
+        row.classList.remove('taping'); row.removeAttribute('aria-busy');
+        if (S.curSess !== sess || document.body.dataset.view !== 'exam' || !row.isConnected) return;
+        sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on'));
+        m.length = 0; if (i < 0) { m.push(v); b.classList.add('on'); }
+        after(b, q, answer, m);
+      }, TAPE_MS);
+      return;
+    }
     if (i >= 0) { m.splice(i, 1); sess.edits++; }
     else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
+    after(b, q, answer, m);
+  };
+  function after(b, q, answer, m) {
     $$(`.b[data-q="${q}"]`, el).forEach(x => (x.closest('.chip') || x).setAttribute('aria-pressed', x.classList.contains('on')));
     if (live && !sess.tr && answer && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
     // 예비령 뒤에는 수험번호와 문형을 먼저 작성합니다. 첫 답까지 저장되도록 마킹 후 시작합니다.
@@ -179,7 +197,7 @@ export function renderOMR(el, sess, mode) {
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     const wr = $(`#w${q}`, el); if (wr) wr.textContent = m.length === 1 ? m[0] : m.length ? '!' : '';
-  };
+  }
 }
 export function shortVal(sess, q) {
   let s = '';

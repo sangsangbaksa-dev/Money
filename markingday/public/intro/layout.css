@@ -1,0 +1,194 @@
+/* 태블릿·휴대폰 및 동작 줄이기 */
+@media(max-width:1060px){
+  :root{--inset:4.4vw;--section:80px}
+  .morning{aspect-ratio:1.05}
+  .feature,.timetable{gap:34px}
+  .headline .btn{min-height:56px;padding-inline:22px;font-size:17px}
+  .timetable .btn{font-size:16px;padding-inline:16px}
+  .recaps{gap:22px}
+  .recap-art{height:168px;padding-inline:14px}
+  .recaps h3{font-size:20px}
+  .recaps p{font-size:16px}
+  #periods a{grid-template-columns:42px minmax(88px,1.25fr) max-content minmax(86px,1fr) auto;gap:6px}
+  #periods b,#periods time{font-size:15px}
+  #listen{padding:12px 16px;gap:13px;min-height:78px}
+  .sound-control{width:46px;height:46px}
+  #wave{gap:2px}
+  #wave i:nth-child(n+33){display:none}
+}
+@media(max-width:920px){
+  .topline{min-height:70px}
+  .topline nav{display:none}
+  .mast{gap:24px;grid-template-columns: .95fr 1.05fr;padding-block:56px 68px}
+  .morning{aspect-ratio:.92;border-radius:24px}
+  h1{font-size:5.5vw;margin:20px 0 23px}
+  .overline,.eyebrow{font-size:15px}
+  .lead{font-size:16px}
+  .headline .actions{margin-top:26px;gap:10px}
+  .headline .btn{font-size:16px;min-height:52px;padding-inline:18px;gap:7px}
+  .fine{font-size:13px}
+  .sound-title b{font-size:16px}
+  .sound-title small{font-size:13px}
+  #wave{max-width:24%}
+  #wave i:nth-child(n+21){display:none}
+  .feature,.timetable{grid-template-columns: .8fr 1.2fr;gap:32px}
+  .section-copy h2{font-size:34px}
+  .section-copy>p:not(.eyebrow){font-size:16px}
+  .check-paper{padding:22px 16px 12px}
+  .check-title h3,.time-sheet h3{font-size:19px}
+  .check-title span,.columns,.judge,.time-sheet h3 small{font-size:13px}
+  .marks b{font-size:18px}
+  .timetable .actions{flex-direction:column;align-items:stretch;max-width:220px}
+  .timetable .btn{min-height:48px}
+  .recaps{gap:18px;margin-top:34px}
+  .recap-art{height:148px}
+  .buddy img{width:88%;height:auto}
+  .recaps h3{font-size:18px}
+  .recaps p{font-size:15px}
+  .tools{column-gap:18px}
+  .questions{grid-template-columns:.65fr 1.35fr;gap:32px}
+  .answers summary{font-size:18px}
+  .answers p{font-size:16px}
+  .legal{flex-wrap:wrap}
+}
+@media(max-width:885px){
+  #periods a{grid-template-columns:40px 1fr auto 17px;grid-template-rows:auto auto;gap:2px 6px;min-height:68px;padding-block:10px}
+  #periods span,#periods b,#periods svg{grid-row:1 / 3}
+  #periods svg{grid-column:4}
+  #periods time,#periods small{grid-column:3;text-align:right}
+  #periods span{font-size:13px}
+  #periods b{font-size:16px}
+  #periods small{font-size:13px}
+}
+@media(max-width:739px){
+  :root{--inset:max(20px,5.6vw);--section:64px}
+  .wrap{max-width:535px}
+  .topline{min-height:64px;padding-block:max(10px,env(safe-area-inset-top)) 9px;gap:12px}
+  .brand{font-size:20px;gap:7px}
+  .brand img{width:30px;height:30px}
+  .paths{gap:16px}
+  .sign-in,.paths .btn{font-size:14px}
+  .paths .btn{padding:10px 16px;border-radius:10px;min-height:41px}
+  .mast,.feature,.timetable,.questions,.recaps{grid-template-columns:100%}
+  .mast{padding-block:42px 48px;gap:30px}
+  .overline,.eyebrow{font-size:14px}
+  .overline{gap:8px}
+  .dots i{width:7px;height:9px}
+  h1{font-size:clamp(44px,11.45vw,60px);margin:16px 0 21px;line-height:1.12;letter-spacing:-.056em}
+  .lead{font-size:clamp(16px,4vw,19px);line-height:1.6}
+  .headline .actions{margin-top:23px;display:grid;grid-template-columns:1.58fr 1fr;gap:10px}
+  .headline .btn{font-size:17px;min-height:55px;padding:12px 9px}
+  .fine{margin-top:11px}
+  .morning{width:100%;aspect-ratio:1.2;border-radius:21px}
+  .morning figcaption{bottom:12px;left:12px;width:calc(100% - 24px)}
+  #listen{gap:12px;padding:10px 14px;min-height:67px;border-radius:15px}
+  .sound-control{width:40px;height:40px}
+  .sound-control svg{width:20px;height:20px}
+  .sound-title{gap:0}
+  .sound-title b{font-size:16px}
+  .sound-title small{font-size:12px}
+  #wave{max-width:27%}
+  .section-copy .eyebrow{margin-bottom:12px}
+  .section-copy h2{font-size:clamp(30px,8.35vw,40px)}
+  .section-copy>p:not(.eyebrow){margin-top:15px;max-width:none}
+  .section-copy .text-link{margin-top:10px;font-size:16px}
+  .practice-links{margin-top:9px}
+  .practice-links .text-link{margin:0}
+  .practice-links .sheet-file{font-size:14px}
+  .feature,.timetable,.questions{gap:24px}
+  .marks{grid-template-columns:10% 17% 62% 11%}
+  .options button{min-height:48px}
+  .options i{width:24px;height:29px;font-size:14px}
+  #crows .marks{min-height:48px;font-size:14px}
+  .check-title{margin:0 3px 15px}
+  .check-title h3{font-size:18px}
+  .columns{font-size:12px}
+  .check-paper{padding:20px 10px 9px;border-radius:18px}
+  .check-foot{margin-top:4px;padding-inline:6px;font-size:14px}
+  .timetable .actions{flex-direction:row;gap:9px;margin-top:20px;max-width:none}
+  .timetable .actions .btn{flex:auto;font-size:15px;gap:6px;padding-inline:10px}
+  .timetable .extra{font-size:14px}
+  .time-sheet h3{padding-bottom:12px}
+  .small-note{font-size:13px;margin-top:14px}
+  .recaps{gap:28px}
+  .recap-art{height:150px}
+  .recap-art>div{max-width:258px}
+  .buddy img{max-width:180px}
+  .recaps h3{font-size:20px;margin:17px 0 5px}
+  .recaps p{font-size:16px}
+  .recaps .text-link{padding-top:5px}
+  .tools{font-size:15px;column-gap:18px;margin-top:26px}
+  .tools b{width:100%;margin-bottom:4px}
+  .answers summary{padding-block:20px;gap:14px}
+  .answers details[open]{padding-bottom:20px}
+  .finish{flex-direction:column;align-items:start;gap:22px;padding-block:46px}
+  .finish h2{font-size:clamp(25px,6.8vw,34px)}
+  .finish .btn{min-height:52px;padding-inline:21px}
+  .legal{padding-block:36px calc(32px + env(safe-area-inset-bottom));gap:12px}
+  .legal nav{gap:0 14px}
+  .legal nav a{font-size:14px}
+}
+@media(max-width:370px){
+  :root{--inset:16px}
+  .brand{font-size:18px}
+  .paths{gap:12px}
+  .paths .btn{padding-inline:12px}
+  .mast{padding-top:34px}
+  h1{font-size:40px}
+  .lead{font-size:15px}
+  .headline .btn{font-size:16px}
+  .fine{font-size:12px}
+  .sound-title small{font-size:11px}
+  #wave i:nth-child(n+16){display:none}
+  .check-title h3{font-size:16px}
+  .check-title span,.columns,.judge{font-size:12px}
+  #seg{width:100%}
+  #seg button{flex:1}
+  .review-days i{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* 확대해서 보는 화면에서는 버튼과 문항을 줄 단위로 나눕니다. */
+@media screen and (max-width:319px){
+  :root{--inset:clamp(9px,5vw,14px);--section:44px}
+  body{overflow-wrap:anywhere}
+  .topline,.check-title,.check-foot,.time-sheet h3{flex-wrap:wrap;gap:6px}
+  .topline{justify-content:center}
+  .paths{width:100%;justify-content:space-between;gap:6px}
+  .paths .btn{padding-inline:10px}
+  .mast{padding-block:24px 32px;gap:22px}
+  .overline{margin-block:0;max-width:100%}
+  .dots{display:none}
+  h1{font-size:clamp(25px,13vw,39px);line-height:1.2}
+  .headline .actions{grid-template-columns:minmax(0,1fr)}
+  .headline .btn,.finish .btn{padding-inline:8px;gap:6px;min-height:48px}
+  .morning{aspect-ratio:auto;padding:110px 6px 6px}
+  .morning figcaption{position:static;width:100%}
+  #listen{align-items:center;gap:8px;padding:9px}
+  .sound-title small{font-size:12px}
+  .sound-control{width:34px;height:34px}
+  #wave{display:none}
+  .section-copy h2{font-size:clamp(24px,10vw,30px)}
+  .check-paper{padding:14px 6px 6px}
+  .check-title{margin-bottom:10px}
+  .check-foot{justify-content:center;gap:0 10px}
+  .marks{grid-template-columns:1fr 1.5fr 1fr;padding-top:6px}
+  .marks>:nth-child(3){grid-area:2/1/3/-1}
+  .marks>:last-child{grid-area:1/3}
+  .marks.columns{row-gap:3px;padding-bottom:5px}
+  .options{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .options button{min-height:42px}
+  .timetable .actions{flex-direction:column}
+  #periods a{grid-template-columns:38px minmax(0,1fr) 17px;gap:3px 5px}
+  #periods span,#periods b{grid-row:1}
+  #periods time,#periods small{grid-column:2;text-align:left}
+  #periods svg{grid-column:3;grid-row:1/4}
+  .build-day{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px}
+  .build-day span{grid-area:2/1/3/-1}
+  .recap-art{padding-inline:6px}
+  .recap-art.example{height:auto;min-height:150px;padding-block:16px}
+  .example>div{grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px}
+  .example small{position:static;margin-top:6px}
+  .review-days i{width:min(23%,44px)}
+  #seg button{min-width:0;padding-inline:2px}
+  .finish .btn,#offline .btn{width:100%;padding-inline:8px}
+}

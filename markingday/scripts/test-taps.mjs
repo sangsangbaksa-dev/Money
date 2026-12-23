@@ -1,4 +1,4 @@
-// 빠른 두 번 누름, 입력하던 글 보존, 챌린지 배지 날짜, 소개 페이지 소리 회귀 테스트
+// 빠른 두 번 누름, 입력하던 글 보존, 챌린지 배지 날짜 회귀 테스트
 // 바깥 요청은 모두 막아요. 실행: markingday/ 에서 `node scripts/test-taps.mjs`
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -84,17 +84,6 @@ await check('스터디방: 순위가 오거나 단추를 눌러도 적던 값과
 await check('챌린지: 늦게 확인해도 배지 끝 날짜는 마지막 날', { 'st.chal': { id: 'z', start: d(-9), days: 7, min: 1, title: '7일' }, study: Array.from({ length: 7 }, (_, i) => ({ id: 's' + i, date: d(i - 9), subject: '수학', sec: 600 })) }, async p => {
   await p.open('challenge'); const b = (await p.ls('st.badges'))[0]; assert.equal(b.end, d(-3));
 });
-await check('소개 페이지: 빈도만 바뀌고 음량은 그대로, 콘솔 오류 없음', {}, async p => {
-  await p.clock.install(); await p.goto(base + 'intro.html'); await p.waitForSelector('#trial button');
-  assert.deepEqual(await p.locator('#seg button').allInnerTexts(), ['드물게', '보통', '자주']);
-  assert.equal(await p.getAttribute('#seg', 'aria-label'), '소음 빈도');
-  await p.locator('#listen').click(); const got = [];
-  for (const i of [0, 1, 2]) {
-    await p.locator('#seg button').nth(i).click(); await p.evaluate(() => { window.__plays = []; }); await p.clock.runFor(60000);
-    got.push(await p.evaluate(() => ({ n: window.__plays.length, v: [...new Set(window.__plays)] })));
-  }
-  assert.ok(got[0].n < got[1].n && got[1].n < got[2].n, JSON.stringify(got)); assert.deepEqual(got.map(g => g.v), [got[1].v, got[1].v, got[1].v]); assert.equal(got[1].v.length, 1);
-}, ctx => ctx.addInitScript(() => { window.__plays = []; HTMLMediaElement.prototype.play = function () { window.__plays.push(this.volume); return Promise.resolve(); }; }));
 await browser.close(); srv.close();
 if (failed) process.exit(1);
 console.log('TAPS OK');

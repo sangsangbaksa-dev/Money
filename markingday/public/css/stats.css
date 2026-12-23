@@ -227,3 +227,18 @@
 .trendln{margin:0 0 8px;font-size:13px;color:var(--ink2)}.trendln b.up,.rdlt.up{color:var(--ok)}.trendln b.dn,.rdlt.dn{color:var(--bad)}
 .rdlt{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ink3) 14%,transparent);color:var(--ink3);vertical-align:middle}
 .rdlt.up{background:color-mix(in srgb,var(--ok) 9%,transparent)}.rdlt.dn{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+
+/* 내신 과목명과 오답 지도가 확대 화면 밖으로 밀려나지 않게 합니다. */
+body[data-view=records] .chipb[data-s]{max-width:100%;overflow-wrap:anywhere}
+body[data-view=records] :is(.heatw,.tagst){grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+@media screen and (max-width:319px){
+  body[data-view=records] .card{padding:14px 10px}
+  body[data-view=records] .grid4 .tile{padding-inline:6px}
+  body[data-view=records] .tile b{font-size:clamp(19px,9vw,28px)}
+  body[data-view=records] .goalrow{grid-template-columns:minmax(0,1fr) minmax(28px,.8fr) auto;gap:5px}
+  body[data-view=records] .rec summary{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+  body[data-view=records] .rec summary b{grid-row:2;grid-column:1/-1;white-space:normal;overflow-wrap:anywhere}
+  body[data-view=records] .heat{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  body[data-view=records] .heattop li{flex-wrap:wrap;gap:2px 6px}
+  body[data-view=records] .heattop li span{white-space:normal}
+}

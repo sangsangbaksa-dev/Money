@@ -68,8 +68,8 @@ function run(D, names, m, quiet) {
   const tag = n => `<span class="csub${sun.has(n) ? ' sun' : ''}${R.reco.core.has(n) ? ' core' : R.reco.rec.has(n) ? ' rec' : ''}">${esc(n)}</span>`;
   const sc = R.score.by, scKeys = Object.keys(sc);
   const scoreCard = scKeys.length
-    ? `<section class="card"><h2>내 마킹데이 기록</h2><p>${scKeys.map(a => `${a} 최근 ${sc[a].n}회 평균 <b>${sc[a].pct}%</b>`).join(' · ')}</p>${R.score.weak ? `<p class="muted">가장 약한 ${esc(R.score.weak)}의 수능 범위 과목을 더 포함한 안이 있습니다.</p>` : ''}</section>`
-    : `<section class="card"><h2>내 마킹데이 기록</h2><p class="muted">아직 국어·수학·영어 시험 기록이 없습니다. 모의고사를 한 번 보면 약한 영역도 함께 반영합니다.</p></section>`;
+    ? `<section class="card"><h2>내 수능실전 기록</h2><p>${scKeys.map(a => `${a} 최근 ${sc[a].n}회 평균 <b>${sc[a].pct}%</b>`).join(' · ')}</p>${R.score.weak ? `<p class="muted">가장 약한 ${esc(R.score.weak)}의 수능 범위 과목을 더 포함한 안이 있습니다.</p>` : ''}</section>`
+    : `<section class="card"><h2>내 수능실전 기록</h2><p class="muted">아직 국어·수학·영어 시험 기록이 없습니다. 모의고사를 한 번 보면 약한 영역도 함께 반영합니다.</p></section>`;
   const plans = R.plans.map((p, i) => `<section class="card cplan"><h2>${i + 1}안 · ${esc(p.title)}</h2>
     <p class="muted">수능 범위 ${p.sunCount}개 · 핵심 ${p.coreCount}개 · 권장 ${p.recCount}개</p>
     <div class="csems">${p.sems.map(x => `<div class="csem"><b>${esc(x.label.replace('-', '학년 '))}학기</b><div>${x.subjects.length ? x.subjects.map(tag).join('') : '<span class="muted">-</span>'}</div></div>`).join('')}</div>
@@ -84,7 +84,7 @@ function run(D, names, m, quiet) {
     (R.plans.length ? plans : '<section class="card"><p>과목이 너무 적어 조합을 만들 수 없습니다. 과목을 더 입력해 주세요.</p></section>') +
     (R.plans.length === 1 ? '<p class="muted">학교 과목 수와 고를 과목 수가 비슷해서 조합이 하나뿐입니다. 학기마다 고르는 과목 수를 줄이거나 과목을 더 추가해 보세요.</p>' : '') +
     `<section class="card"><h2>대학별 권장 과목${m ? ` · ${esc(m.label)}` : ''}</h2><p class="muted">${esc(D.about || '')}</p>${rows}${miss}</section>` +
-    `<section class="card"><h2>마킹쌤에게 질문하기</h2><p class="muted">세 안을 비교해 나에게 맞는 안을 추천받습니다. 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', '어떤 안이 좋은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
+    `<section class="card"><h2>실전쌤에게 질문하기</h2><p class="muted">세 안을 비교해 나에게 맞는 안을 추천받습니다. 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', '어떤 안이 좋은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
     sunCard;
   $('#cAi').addEventListener('click', async e => {
     // 답을 기다리는 동안 화면을 떠나거나 조합을 다시 만들면 이 칸은 없어져요. 그땐 넣지 않아요

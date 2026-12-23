@@ -1,4 +1,4 @@
-// 마킹데이 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
+// 수능실전 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
 // 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값)
@@ -159,7 +159,7 @@ export function cleanScan(o) {
 }
 
 
-// ───────── 마킹쌤 학습 도구 (개념 퀴즈·영단어·시간 배분·시험 불안·서술형 첨삭·요약 노트) ─────────
+// ───────── 실전쌤 학습 도구 (개념 퀴즈·영단어·시간 배분·시험 불안·서술형 첨삭·요약 노트) ─────────
 const SAFE = `실제 기출 문제나 교재 문장을 그대로 베끼지 마세요. 확실하지 않은 사실은 지어내지 말고 모른다고 하세요.`;
 const QUIZ_LV = { easy: '기초(개념 확인)', mid: '보통(수능 3~4점 수준 개념 적용)', hard: '어려움(개념 여러 개를 엮는 응용)' };
 export const CRISIS_RE = /자살|자해|죽고\s*싶|죽어\s*버리|죽을\s*래|죽을까|살기\s*싫|살고\s*싶지\s*않|사라지고\s*싶|없어지고\s*싶|목숨|극단적|손목|뛰어내리|유서|목을\s*매/;
@@ -448,7 +448,7 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
     const g = Math.max(1, Math.min(3, Math.round(+p.grade) || 1)), track = p.track === 'nat' ? '자연·공학·의약' : p.track === 'hum' ? '인문·사회·상경' : '아직 모름';
     const scores = Object.entries(p.scores && typeof p.scores === 'object' ? p.scores : {}).slice(0, 3).map(([k, v]) => `${clip(k, 4)} ${Math.max(0, Math.min(100, Math.round(+v) || 0))}%`).join(', ');
     const reco = list(p.reco, 8, 200), missing = list(p.missing, 12, 20);
-    return { parts: [{ text: `고등학교 ${g}학년 학생의 고교학점제 과목 선택이에요 (개인 정보 없음, 2028 수능 대상).\n희망 계열: ${track}, 희망 학과: ${clip(p.major, 30) || '아직 모름'}${p.group ? `(${clip(p.group, 20)})` : ''}\n마킹데이 모의고사 최근 평균: ${scores || '기록 없음'}${p.weak ? `, 가장 약한 영역: ${clip(p.weak, 4)}` : ''}\n앱이 만든 과목 조합:\n${plans.map((x, i) => `${i + 1}안 ${x.title}\n  ${x.sems.join('\n  ')}\n  장점: ${x.pros.join(' / ') || '-'}\n  단점: ${x.cons.join(' / ') || '-'}`).join('\n')}\n확인된 대학 권장 과목: ${reco.length ? reco.join(' | ') : '확인된 자료 없음(미확인)'}\n학교에 없는 권장 과목: ${missing.join(', ') || '없음'}\n\n이 학생에게 어떤 안이 맞을지 골라 이유를 2~3줄, 그 안에서 바꿔 볼 만한 과목 1~2개, 학교 진로 선생님에게 물어볼 질문 2개를 써 주세요. 위에 없는 대학 권장 과목이나 입시 규칙은 지어내지 말고, 모르면 확인이 필요하다고 써요. 2028 수능은 선택과목이 없고 미적분Ⅱ·기하는 수능 범위가 아니에요. 쉬운 해요체로, 마크다운 기호 없이 번호만, 400자 안팎.` }], max: 800, temp: 0.4 };
+    return { parts: [{ text: `고등학교 ${g}학년 학생의 고교학점제 과목 선택이에요 (개인 정보 없음, 2028 수능 대상).\n희망 계열: ${track}, 희망 학과: ${clip(p.major, 30) || '아직 모름'}${p.group ? `(${clip(p.group, 20)})` : ''}\n수능실전 모의고사 최근 평균: ${scores || '기록 없음'}${p.weak ? `, 가장 약한 영역: ${clip(p.weak, 4)}` : ''}\n앱이 만든 과목 조합:\n${plans.map((x, i) => `${i + 1}안 ${x.title}\n  ${x.sems.join('\n  ')}\n  장점: ${x.pros.join(' / ') || '-'}\n  단점: ${x.cons.join(' / ') || '-'}`).join('\n')}\n확인된 대학 권장 과목: ${reco.length ? reco.join(' | ') : '확인된 자료 없음(미확인)'}\n학교에 없는 권장 과목: ${missing.join(', ') || '없음'}\n\n이 학생에게 어떤 안이 맞을지 골라 이유를 2~3줄, 그 안에서 바꿔 볼 만한 과목 1~2개, 학교 진로 선생님에게 물어볼 질문 2개를 써 주세요. 위에 없는 대학 권장 과목이나 입시 규칙은 지어내지 말고, 모르면 확인이 필요하다고 써요. 2028 수능은 선택과목이 없고 미적분Ⅱ·기하는 수능 범위가 아니에요. 쉬운 해요체로, 마크다운 기호 없이 번호만, 400자 안팎.` }], max: 800, temp: 0.4 };
   }
 
   return null;

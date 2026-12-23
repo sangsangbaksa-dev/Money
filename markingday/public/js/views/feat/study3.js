@@ -1,4 +1,4 @@
-// 마킹데이 기능 모듈: study3 (공부 관리 2, study.js에서 나눔)
+// 수능실전 기능 모듈: study3 (공부 관리 2, study.js에서 나눔)
 // 화면: st-wrongq 오답 복습 큐 · st-words 암기장 · st-report 주간 리포트
 // 저장 키: st.review st.reviewLog st.words (읽기: st.pomo)
 export function register(api) {

@@ -1,4 +1,4 @@
-// 마킹데이 기능 모듈: study (공부 관리 1)
+// 수능실전 기능 모듈: study (공부 관리 1)
 // 화면: st-streak 연속 공부 · st-pomo 뽀모도로 · st-plan 주간 계획표 (오답 복습 큐·암기장·주간 리포트는 study3.js)
 // 저장 키: st.streak st.pomoSet st.pomoRun st.pomoNext st.pomo st.plan
 export function register(api) {

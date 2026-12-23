@@ -16,11 +16,11 @@ export function sheetHtml(org, cls, x, s) {
       <div class="acname"><small>이름</small><b>${esc(s.name) || '&nbsp;'}</b></div></div>
     ${L.q.map(q => `<span class="acqn" style="${box(q.lx, q.y - 2.5, 9, 5)}">${q.n}</span>${q.b.map(([bx, by], v) => `<i class="acbb" style="${box(bx - BW / 2, by - BH / 2, BW, BH)}">${v + 1}</i>`).join('')}${q.n % 5 === 0 && q.n < x.n ? `<u class="ac5" style="${box(q.lx, q.y + 3.9, 12 + x.choices * 6, 0)}"></u>` : ''}`).join('')}
     ${L.code.map(([a, b], i) => (bits[i] ? `<b class="acbit" style="${box(a - CS / 2, b - CS / 2, CS, CS)}"></b>` : '')).join('')}
-    <p class="acfoot2" style="${box(40, 260.5, 110, 4)}">컴퓨터용 사인펜으로 칸을 꽉 채워 칠하세요 · 네 모서리가 모두 나오게 촬영하세요 · 마킹데이</p></section>`;
+    <p class="acfoot2" style="${box(40, 260.5, 110, 4)}">컴퓨터용 사인펜으로 칸을 꽉 채워 칠하세요 · 네 모서리가 모두 나오게 촬영하세요 · 수능실전</p></section>`;
 }
 
 export const scanHtml = st => `<div class="card"><h2>사진으로 채점</h2>
-  <p class="muted">마킹데이에서 인쇄한 답안지를 촬영해 올리면 이름과 답을 인식합니다. 사진은 이 기기에서만 처리되며 외부로 전송되지 않습니다.</p>
+  <p class="muted">수능실전에서 인쇄한 답안지를 촬영해 올리면 이름과 답을 인식합니다. 사진은 이 기기에서만 처리되며 외부로 전송되지 않습니다.</p>
   ${st.length ? `<label class="btn pri">${icon('camera')} 답안지 사진 선택<input type="file" id="acscanf" accept="image/*" multiple hidden></label>` : '<p class="muted">학생 명단이 비어 있습니다.</p>'}
   <p class="muted acsmall">여러 장을 한 번에 선택할 수 있습니다. 인식 결과를 확인하고 수정한 뒤 저장하세요.</p></div>
   <div id="acscanl" aria-live="polite"></div>`;

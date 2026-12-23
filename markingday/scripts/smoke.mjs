@@ -1,4 +1,4 @@
-import { checkMobile, checkTablet, localMode } from './mobile.mjs';
+import { checkMobile, checkPublicOffline, checkTablet, localMode } from './mobile.mjs';
 import { checkSoundLayout } from './test-sound-layout.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
 // 쓰는 법: node markingday/scripts/smoke.mjs   (서버를 알아서 띄우고 끝나면 닫음. 실패 시 exit 1)
@@ -101,7 +101,7 @@ try {
       if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
     }
   };
-  const parts = await Promise.allSettled([...[0, 1, 2, 3].map(i => checkViews(i, 4)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768]), checkSoundLayout(browser, base)]);
+  const parts = await Promise.allSettled([...[0, 1, 2, 3].map(i => checkViews(i, 4)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768]), checkSoundLayout(browser, base), checkPublicOffline(browser, base)]);
   for (const p of parts) if (p.status === 'rejected') errs.push('runner: ' + p.reason.message);
   await browser.close();
   ok = !errs.length;

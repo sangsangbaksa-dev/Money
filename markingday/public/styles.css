@@ -1,4 +1,4 @@
-/* 마킹데이 — 디자인 토큰 */
+/* 수능실전 — 디자인 토큰 */
 :root{
   --bg:#f5f6fa;--card:#fff;--ink:#121a2e;--ink2:#5b6478;--ink3:#626a7d;--line:#e6e8ef;--soft:#eef0f6;
   --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
@@ -813,30 +813,11 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
   body.printing-rp .rprint{display:grid;gap:8px;page:report}
   body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
 }
-/* 소개 페이지 */
-.lp-hero{display:grid;gap:12px;align-items:center;padding:8px 0 4px}
-@media (min-width:760px){.lp-hero{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:32px;padding:32px 0 24px}}
-.lp-eyebrow{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--acctx,var(--acc));letter-spacing:.01em}
-.lp-copy h1{margin:0;font-size:clamp(26px,4.4vw + 10px,44px);font-weight:800;line-height:1.22;letter-spacing:-.035em;color:var(--ink)}
-.lp-lead{margin:16px 0 22px;font-size:clamp(15px,.4vw + 13.5px,17px);line-height:1.7;color:var(--ink2);max-width:32em}
-.lp-cta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-@media (max-width:479px){.lp-cta .btn{flex:1 1 auto}}
-@media (min-width:480px){.lp-cta .btn.big{width:auto;flex:0 0 auto}}
+/* 설치 후 첫 화면의 요금 안내 */
 .btn.big{min-height:48px;padding:0 20px;font-size:15.5px}
-.lp-note{margin:0;font-size:13px;color:var(--ink3,var(--ink2))}
-.lp-art{margin:0;justify-self:center;text-align:center}
-.lp-art img{width:min(200px,52vw);height:auto;display:block;margin:0 auto}
-@media (min-width:760px){.lp-art img{width:min(300px,100%)}}
-.lp-art figcaption{font-size:12px;color:var(--ink3,var(--ink2));margin-top:4px}
 .lp-sec{padding:28px 0 4px;border-top:1px solid var(--line);margin-top:20px}
 @media (min-width:760px){.lp-sec{padding-top:36px;margin-top:28px}}
 .lp-sec h2{margin:0 0 16px;font-size:var(--fs-h2,20px);font-weight:800;letter-spacing:-.025em}
-.lp-grid{list-style:none;margin:0;padding:0;display:grid;gap:18px 32px}
-@media (min-width:640px){.lp-grid{grid-template-columns:1fr 1fr}}
-.lp-grid li{padding-left:12px;border-left:2px solid var(--line)}
-.lp-grid b{display:block;font-size:15.5px;line-height:1.4;color:var(--ink)}
-.lp-grid p{margin:4px 0 0;color:var(--ink2);line-height:1.65;font-size:14px;max-width:36em}
-.lp-more{margin:18px 0 0}
 .lp-sub{margin:-6px 0 16px;font-size:14px;line-height:1.65;color:var(--ink2);max-width:36em}
 .lp-plans{display:grid;gap:12px}
 @media (min-width:640px){.lp-plans{grid-template-columns:1fr 1fr;align-items:stretch}}

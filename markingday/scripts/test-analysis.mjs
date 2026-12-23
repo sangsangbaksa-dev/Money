@@ -42,7 +42,7 @@ try {
     const n = { type: 'naesin', wrong: [] }, w = { wrong: [] };
     const p = await open({ records: [rec('a', 20, '한국사', 45, 50, 20, 1500, w), rec('b', 15, '한국사', 46, 50, 20, 1500, w), rec('c', 10, '한국사', 70, 100, 25, 2500, n), rec('d', 5, '한국사', 60, 100, 25, 2500, n)], goals: { dday: {}, targets: { 한국사: 48 } } }, 'home');
     const h = await txt(p, '.goalrow'); ok('홈 목표는 50점 기록과 비교', h[0] === '한국사46/48', h);
-    ok('지금 할 것도 50점 기록 기준', (await txt(p, '.dash-now p'))[0] === '한국사 목표까지 2점', await txt(p, '.dash-now'));
+    ok('지금 할 것도 50점 기록 기준', /한국사.*목표까지 2점/s.test((await txt(p, '.learn-copy')).join()), await txt(p, '.learn-copy'));
     await nav(p, 'records'); const t = await txt(p, '.tile');
     ok('분석 평균·최고는 최근 만점끼리', /평균.*100점 만점.*65$/.test(t[1]) && /70$/.test(t[2]), t);
     ok('다른 만점의 목표는 비교하지 않음', !(await p.$('.chart .tgt')) && !/목표 달성|목표까지/.test((await txt(p, '.trendln')).join()), await txt(p, '.trendln'));

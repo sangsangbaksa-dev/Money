@@ -17,7 +17,7 @@ import { pushMine } from './room.js';
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
 const baseTitle = document.title;
-export const tabTitle = t => { document.title = t ? `${t} · 마킹데이` : baseTitle; };
+export const tabTitle = t => { document.title = t ? `${t} · 수능실전` : baseTitle; };
 onNavigate(() => tabTitle(''));
 // 스페이스바로 일시정지·이어서 (한 번만 등록)
 let spaceBound = false;
@@ -33,8 +33,8 @@ if (!spaceBound) {
 export const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
 export function askCardHTML() {
   return `<section class="card askcard">
-    <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">마킹쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <textarea id="askq" rows="2" aria-label="마킹쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
+    <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
     <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
@@ -85,7 +85,7 @@ export function study() {
       <label class="switch"><input type="checkbox" id="snz" ${store.get('studyNoise', false) ? 'checked' : ''}> 공부하는 동안 시험장 소리 켜기</label>
     </div>
     <div class="card">
-      <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '마킹쌤 계획')}</div>
+      <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '실전쌤 계획')}</div>
       <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="완료 표시"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="지우기">×</button></li>`).join('')}</ul>
       ${td.length ? `<p class="muted" id="tdprog">${td.filter(x => x.done).length}/${td.length} 완료${(m => m ? ` · 남은 ${m}분` : '')(td.filter(x => !x.done).reduce((a, x) => a + (+x.min || 0), 0))}</p>` : ''}
       ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>

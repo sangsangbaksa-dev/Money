@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { cleanRecord } from '../public/js/lib/clean-record.js';
 const t = (n, f) => { f(); console.log('  ok  ', n); };
 const full = {
-  id: '1766000000000ab12', date: '2026-12-20', type: 'suneung', title: '6월 모의', subject: '수학', choice: '미적분', score: 84.5, max: 100, right: 25, total: 30, grade: 2, used: 5712, edits: 3,
+  id: '1766000000000ab12', date: '2026-12-20', type: 'suneung', title: '6월 모의', subject: '수학', choice: '미적분', sys: 'y27', score: 84.5, max: 100, right: 25, total: 30, grade: 2, used: 5712, edits: 3,
   wrong: [{ q: 15, a: '3', k: '1', s: false }, { q: 30, a: '-', k: '126', s: true }], pace: [{ s: 1, e: 10, sec: 900 }, { s: 11, e: 20, sec: null }],
   memo: '시간 부족', memoAt: 1766000001000, editAt: 1766000002000, coach: '1. 진단: 계산 실수', qt: { 1: 30, 15: 400 }, flag: [15, 22], cp: [{ q: 15, min: 30, ok: true }], laps: [{ t: 600, q: 8 }, { t: 1200 }],
   slow: [{ q: 15, sec: 400, ok: false }], away: { n: 2, sec: 45 }, events: 3, reserve: 10, limit: 6000, transfer: 180, mis: [{ q: 22, s: '4', o: '3', lost: 4 }],

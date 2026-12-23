@@ -1,4 +1,4 @@
-// 마킹데이 기능 모듈: life (마음·생활)
+// 수능실전 기능 모듈: life (마음·생활)
 // 컨디션 일지, 생활 리듬, 긴장 풀기 호흡 (한 줄 다짐·회고, 성장 카드, 데이터 관리는 life2.js). 아이콘 6개는 전부 여기서 등록해요.
 export function register(api) {
   const { store, app, $, $$, esc, head, toast, ask, studyLog, today, addDays, dayDiff, hm, pad, num, isObj, isDay } = api;

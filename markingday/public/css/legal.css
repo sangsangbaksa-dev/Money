@@ -1,0 +1,20 @@
+/* 계정에서 열리는 문서. 인쇄할 때는 본문만 남깁니다. */
+:root{color-scheme:light;--paper:white;--ink:#121f43;--body:#41516f;--rule:#dce4f3;--tag:#eaf0ff;--blue:#2448c1}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0e1628;--ink:#f2f5ff;--body:#c9d3e7;--rule:#2e3b58;--tag:#1e325b;--blue:#a8c2ff}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--body);margin:0;padding:0 max(5vw,16px);
+  font:17px/1.8 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.022em;word-break:keep-all;overflow-wrap:anywhere}
+a{text-decoration:none;color:inherit}
+.nav,.doc{max-width:740px;margin:auto}
+.nav,.brand,.btn{display:flex;align-items:center;gap:10px}
+.nav{justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.brand{font-size:21px;font-weight:820;color:var(--ink)}
+.btn{padding:7px 18px;min-height:44px;font-size:15px;font-weight:750;background:var(--tag);color:var(--blue);border-radius:12px}
+.doc{padding:clamp(30px,6vw,70px) 0 80px}
+h1,h3{color:var(--ink);line-height:1.35;font-weight:800}
+h1{font-size:clamp(25px,5.8vw,44px);margin:0;letter-spacing:-.05em}
+h3{margin:32px 0 8px;font-size:21px}
+p{margin:0}
+.small{font-size:15px;margin:12px 0 42px}
+@media(max-width:460px){body{font-size:16px}.brand{font-size:18px;gap:7px}.btn{padding:6px 13px}.small{margin-bottom:24px}}
+@media print{.nav{display:none}.doc{padding:0}body{font-size:11pt}h3{break-after:avoid}}

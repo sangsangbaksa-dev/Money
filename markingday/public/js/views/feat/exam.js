@@ -1,4 +1,4 @@
-// 마킹데이 기능 모듈: exam (실전·성적)
+// 수능실전 기능 모듈: exam (실전·성적)
 // 화면: ex-pace 시간 배분 플래너, ex-grade 내신 성적 계산기 (나머지 ex-target·ex-mistake·ex-dday·ex-compare는 exam2.js)
 // 아이콘과 exam 도구 목록(6개 전부)은 목록 순서를 지키려고 여기서 한꺼번에 등록해요.
 // 저장 키: ex.pace, ex.grade
@@ -154,7 +154,7 @@ export function register(api) {
     $('#exp-new') && ($('#exp-new').onclick = () => { paceDraft = newPlan(); paceView(); });
     $('#exp-print').onclick = () => {
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
-      $('#exp-print-area').innerHTML = paceTable(d, true) + '<p class="ex-printnote">마킹데이 시간 배분 플래너로 만든 표입니다.</p>';
+      $('#exp-print-area').innerHTML = paceTable(d, true) + '<p class="ex-printnote">수능실전 시간 배분 플래너로 만든 표입니다.</p>';
       printOnly();
     };
     $('#exp-plans')?.addEventListener('click', e => {

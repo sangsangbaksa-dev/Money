@@ -3,7 +3,7 @@
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const num = v => (v !== '' && v != null && typeof v !== 'object' && Number.isFinite(+v) ? +v : 0);
 const pos = (v, max = 36000) => Math.min(max, Math.max(0, num(v)));
-const S = (v, n = 60) => String(v ?? '').slice(0, n);
+const S = (v, n = 60) => (v == null || typeof v === 'object' ? '' : String(v)).slice(0, n);
 export const isKey = v => (typeof v === 'string' || typeof v === 'number') && String(v) !== '';
 const isQ = q => isKey(q) && Number.isInteger(+q) && +q >= 1 && +q <= 200;
 const rows = (v, n, ok, f) => (Array.isArray(v) ? v.filter(x => isObj(x) && ok(x)).slice(0, n).map(f) : []);
@@ -16,6 +16,7 @@ export function cleanRecord(r) {
     wrong: rows(r.wrong, 200, w => isQ(w.q), w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
     pace: Array.isArray(r.pace) ? rows(r.pace, 20, () => true, p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null,
   };
+  if (o.type === 'suneung' && ['y27', 'y28'].includes(r.sys)) o.sys = r.sys; // 수능 체제. 같은 체제끼리만 점수를 비교해요
   const put = (k, v) => { if (Array.isArray(v) ? v.length : v) o[k] = v; };
   if (text(r.memo)) o.memo = S(r.memo.trim(), 120);
   for (const k of ['memoAt', 'editAt']) put(k, Math.max(0, num(r[k])));
