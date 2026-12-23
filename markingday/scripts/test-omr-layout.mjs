@@ -76,6 +76,11 @@ try {
  const controls=await p.evaluate(()=>[...document.querySelectorAll('.examctl button')].map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
  assert.ok(controls.length===4&&Math.abs(controls[0].y-controls[1].y)<2&&Math.abs(controls[2].y-controls[3].y)<2&&controls[2].y>controls[0].y&&controls.every(b=>Math.abs(b.w-controls[0].w)<2),`넓은 화면의 시계 제어단추 정렬: ${JSON.stringify(controls)}`);
  await p.setViewportSize({width:1280,height:800});
+ // 제출 전 점검을 취소하면 열기 직전의 포커스가 사라지지 않습니다.
+ await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();await p.keyboard.press('Escape');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'submit');assert.equal(await p.locator('.precheck').count(),0);
+ await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();await p.click('.precheck [data-a="0"]');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'submit');assert.equal(await p.locator('.precheck').count(),0);
  await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
  await fillCandidate(p);

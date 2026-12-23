@@ -351,15 +351,17 @@ export function checkSheet(sess) {
   const qs = (t, list, c) => (list.length ? `<div class="pre ${c}"><p>${t} <b>${list.length}</b></p><div class="prej">${list.map(q => `<button type="button" class="prejb" data-j="${q}">${q}</button>`).join('')}</div></div>` : '');
   const sum = [...w, ...(empty.length ? [`빈 문항 ${empty.length}개`] : []), ...(dup.length ? [`두 개 이상 마킹한 문항 ${dup.length}개 · 실제 시험에서는 오답 처리`] : [])];
   return new Promise(res => {
+    const previous = document.activeElement === document.body ? $('#submit') : document.activeElement;
+    const back = () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
     const d = document.createElement('div'); d.className = 'dlg';
     d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3>${required.length ? `<div class="pre required"><p>필수 기재 사항</p>${required.map(r => `<button type="button" class="btn" data-field="${r.field}">${esc(r.text)} · 이동</button>`).join('')}</div>` : ''}<p class="prew">${sum.map(esc).join('<br>')}</p>${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('단답형 자리 오류', gap, 'dup')}<small class="muted">번호를 누르면 해당 문항으로 이동</small><div class="dlgact"><button class="btn" data-a="0">계속 풀기</button>${required.length ? '<button class="btn pri" disabled aria-disabled="true">필수 사항을 먼저 입력</button>' : '<button class="btn pri" data-a="1">그대로 제출</button>'}</div></div>`;
     d.onclick = e => {
       const f = e.target.closest('[data-field]'); if (f) { const k=f.dataset.field; const target = /^id\d$/.test(k) ? $(`#omr .b[data-q="${k}"]`) : $(`#${k}`); d.remove(); res(false); target?.scrollIntoView({block:'center'}); target?.focus(); return; }
       const j = e.target.closest('[data-j]');
       if (j) { d.remove(); res(false); jumpTo(+j.dataset.j); return; }
-      const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); }
+      const b = e.target.closest('[data-a]'); if (b) { d.remove(); if (b.dataset.a !== '1') back(); res(b.dataset.a === '1'); }
     };
-    d.cancel = () => res(false);
+    d.cancel = () => { back(); res(false); };
     document.body.append(d); ($('[data-field]', d) || $('[data-a="1"]', d))?.focus();
   });
 }
