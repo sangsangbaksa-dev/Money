@@ -127,11 +127,12 @@ export function omrSub(sess) {
 export function renderOMR(el, sess, mode) {
   if (el.id === 'omr') { S.curSess = sess; S.cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
-  const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${circ(v ?? '')}</em>` : '');
+  const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${short.includes(q) ? esc(v ?? '') : circ(v ?? '')}</em>` : '');
   // 답안지 모양: 보내 준 모의평가 답안지 사진의 비율(가로 737 : 세로 576)과 칸 위치를 그대로 따라 코드로 새로 그렸어요.
   // 좌표 단위 u = 답안지 너비의 1/737. 기관 이름·공식 문구는 쓰지 않고 수능실전 문구로 바꿨어요
   const sub = omrSub(sess), period = spec.period && !spec.naesin ? spec.period : 0, sun = mode === 'suneung';
   const sys = sess.sys || (live ? S.run?.cfg?.sys : null), is28 = sun && sys === 'y28';
+  const identityOnly = live && sun && sess.tr && !sess.tx;
   const ttl = is28 && ['tam1','tam2'].includes(sess.key) ? esc(spec.name + ' 영역') : OMR_T[sub] || esc(sess.title), baseLay = OMR_LAY[sub] || OMR_LAY.std;
   // 평가원 2027 실시요강 견본(38~43쪽)의 공통 인적사항 영역과 과목별 답란 배치를 참고했습니다.
   // 통합형 2028은 공식 확정 답안지가 아닌 해당 문항 수에 맞춘 연습 양식입니다.
@@ -206,7 +207,10 @@ export function renderOMR(el, sess, mode) {
   const helper = live && sun ? `<details class="omr-name-assist"><summary>성명 자모 입력 연습 · 선택</summary><div class="sheet name-assist-grid">${nameGrid()}</div></details>` : '';
   const fm = F ? at(...(sun || showName ? lay.forms : [28, 486, 169]), null, 'forms', F) : '';
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
-  el.innerHTML = `<div class="omrscroll"><div class="omr sheet${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--print-width:${Math.min(246, 190*737/H).toFixed(2)}mm">${tm}
+  // 옮기기 연습도 실제 시험처럼 본령 전에 인적사항을 작성할 수 있게 합니다.
+  // 답란은 옮기기 시작 시까지 DOM에 만들지 않으므로 미리 마킹할 수 없습니다.
+  el.innerHTML = identityOnly ? `<details class="candidate-fold" open><summary>수험생 정보 먼저 작성</summary><div class="omrscroll"><div class="omr sheet identity-only" data-sub="${sub}">${L}${fm}</div></div>${helper}</details>`
+    : `<div class="omrscroll"><div class="omr sheet${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--print-width:${Math.min(246, 190*737/H).toFixed(2)}mm">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 객관식 마킹 · ↑↓로 문항 이동${short.length ? ' · 단답형은 Enter로 자리 선택' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 기재와 마킹·필적확인란을 먼저 확인하세요.</p>' : ''}${helper}`;
   if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;

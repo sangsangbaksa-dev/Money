@@ -63,6 +63,9 @@ try{
    await p.waitForSelector('#omr');await inspect('exam-'+subject);
    await fillCandidate(p); await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
   }
+  await fresh('#setup');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');await p.selectOption('[name=omr]','transfer');await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]','off');
+  await p.locator('#f [type=submit]').click();await p.waitForSelector('#omr .identity-only');await inspect('exam-transfer-identity');
+  await p.locator('#tstart').click();await p.waitForSelector('#omr .sq');await inspect('exam-transfer-open');
   await fresh('intro.html#trial');await p.waitForSelector('#md-trial[open]');await inspect('trial-setup');
   await p.locator('[data-act="sound"]').click();await p.locator('[data-act="start"]').click();await inspect('trial-running');
   for(let i=0;i<10;i++)await p.keyboard.press('2');

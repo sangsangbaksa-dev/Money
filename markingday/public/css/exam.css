@@ -646,3 +646,15 @@ body[data-view=exam] .examtop.watch-expanded .clock.analog .ana{width:min(48vw,1
   body[data-view=exam] .examtop.watch-expanded .et-sub{grid-column:1;grid-row:2}
   body[data-view=exam] .examtop.watch-expanded .examctl{grid-column:2;grid-row:2;justify-self:end}
 }
+
+/* 옮기기 모드에서 시험 전 수험생 기재란만 먼저 표시. 답란은 실제 옮기기 때 생성합니다. */
+body[data-view=exam] #omr .candidate-fold{width:100%;max-width:590px;margin:0 auto 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+#omr .candidate-fold>summary{font-weight:700;cursor:pointer;padding:10px;min-height:44px}
+#omr .omr.sheet.identity-only{--u:2.1px;width:100%;aspect-ratio:auto!important;display:flex;flex-direction:column;gap:10px;padding:10px}
+#omr .omr.sheet.identity-only .sx{position:static;width:100%;height:auto;order:0}
+#omr .omr.sheet.identity-only .sh1,#omr .omr.sheet.identity-only .supervisor,#omr .omr.sheet.identity-only .sign{display:none}
+#omr .omr.sheet.identity-only .candidate-name{height:52px}
+#omr .omr.sheet.identity-only .hwbox{min-height:90px}
+#omr .omr.sheet.identity-only :is(.candidate-name .nr input,.hwbox input,.wr){font-size:16px;min-height:34px}
+#omr .omr.sheet.identity-only .idbox{height:490px}
+#omr .omr.sheet.identity-only .forms .chip{flex:1 0 auto;min-height:44px;justify-content:center}

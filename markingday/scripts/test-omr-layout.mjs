@@ -77,6 +77,25 @@ try {
 
  await p.locator('#watch-size').press('Enter');assert.equal(await p.locator('#watch-size').getAttribute('aria-expanded'),'false');
  assert.equal(await p.locator('#omr .r .b.on').count(),0,'시계 확대 시 답안을 바꿨습니다');
+ // 옮겨 적기 모드도 본령 전 인적사항을 작성할 수 있으며, 실제 문항 답란은 아직 없어야 합니다.
+ await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js');startRun('suneung',{sys:'y28',scope:'one',subject:'math',mathLayout:'sample28',omr:'transfer',prep:'60',voice:'off',noise:'off'});});
+ await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#omr .r,#omr .sq').count(),0);
+ assert.equal(await p.locator('#omr .b[data-q^="id"]').count(),80);assert.equal(await p.locator('#tstart').isDisabled(),true);
+ await fillCandidate(p);
+ assert.ok(await p.evaluate(()=>document.body.classList.contains('locked')),'인적사항 마킹만으로 시험이 시작됐습니다');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'인적사항 가로 넘침');
+ if(process.env.AXE_FILE){await p.addScriptTag({path:process.env.AXE_FILE});const violations=await p.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));assert.deepEqual(violations,[]);}
+ await p.reload();await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#nm').inputValue(),'가상수험생');
+ assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);
+ await p.click('#nowstart');await p.locator('#strip .si[data-q="22"]').fill('９a');
+ assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'9');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].strip[22]),'9','시험지 답안 즉시 저장 누락');
+ await p.click('#tstart');await p.waitForSelector('#omr .sq');
+ assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].tx),'옮기기 시작 상태 즉시 저장 누락');
+ assert.equal(await p.locator('#omr .identity-only').count(),0);assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);
+ assert.equal(await p.locator('#h22').textContent(),'9');
+ await p.locator('#strip .si[data-q="22"]').fill('3');assert.equal(await p.locator('#h22').textContent(),'3','단답형은 동그라미 번호가 아니라 숫자로 표시');
+
 
  assert.deepEqual(errors,[]);console.log('OMR LAYOUT OK: 14 subject/year combinations, 4 viewports, identity gate and private record');
 } finally { await browser.close(); }

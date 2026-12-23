@@ -2,7 +2,7 @@ import { go } from '../core/router.js';
 import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
-import { $, $$, CIRCLED, app, circ, esc, fmt, pad } from '../core/util.js';
+import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
 import { naesinSpec, subjectSpec, validClock, clockMinutes } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
@@ -68,21 +68,28 @@ export function stripHTML(sess) {
       : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${+s[q] === v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 export function bindStrip(el, sess) {
+  const ended = () => sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000;
   const set = (q, v) => {
     sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
     if (v !== '' && v != null && document.body.classList.contains('locked')) {
       startNow(); toast('문항에 답을 표시해 시험을 시작했습니다.');
     }
     if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= Math.max(0, t - (sess.away?.sec || 0)); }
-    const h = $(`#h${q}`); if (h) h.innerHTML = circ(v ?? '');
+    const h = $(`#h${q}`); if (h) h.textContent = sess.spec.short?.includes(+q) ? String(v ?? '') : (v ? CIRCLED[v] : '');
+    saveRun(true);
   };
   el.onclick = e => {
-    const b = e.target.closest('.sb'); if (!b) return;
+    const b = e.target.closest('.sb'); if (!b || ended()) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
     $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
-  el.oninput = e => { const t = e.target; if (t.matches('.si')) set(t.dataset.q, t.value.trim()); };
+  el.oninput = e => {
+    const t = e.target; if (!t.matches('.si')) return;
+    if (ended()) { t.value = sess.strip?.[t.dataset.q] ?? ''; return; }
+    const v = t.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3);
+    t.value = v; set(t.dataset.q, v);
+  };
 }
 export function exam(scheduledStart) {
   const sess = S.run.queue[S.run.i];
@@ -97,7 +104,7 @@ export function exam(scheduledStart) {
   const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
   sess.tr ??= S.run.cfg.omr === 'transfer';
   sess.cps ??= parseCP(store.get('cp', {})[sess.key], spec);
-  const tr = sess.tr, eng = S.run.mode === 'suneung' && sess.key === 'eng', paperOn = !!sess.ce?.paper;
+  const tr = sess.tr, sun = S.run.mode === 'suneung', eng = sun && sess.key === 'eng', paperOn = !!sess.ce?.paper;
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
   sess.evAt ??= S.run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
@@ -123,13 +130,14 @@ export function exam(scheduledStart) {
   ${spec.note ? `<p class="note">${spec.note}${eng ? ' · 듣기 음원은 따로 재생하세요' : ''}</p>` : ''}
   ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
   <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
-  ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>OMR 답안지는 마지막에 옮겨 적습니다. 위 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
+  ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>${sun ? "인적사항은 먼저 작성하고, 문항 답은 마지막에 OMR로 옮겨 적습니다." : "OMR 답안지는 마지막에 옮겨 적습니다."} 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
-  ${digital ? `<div id="omr"${tr && !sess.tx ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
+  ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
   S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·↑↓)를 받지 않게
   if ($('#skipsub')) $('#skipsub').onclick = () => $('#submit')?.focus();
-  if (digital && (!tr || sess.tx)) renderOMR($('#omr'), sess, S.run.mode);
+  if (digital && (!tr || sess.tx || sun)) renderOMR($('#omr'), sess, S.run.mode);
+  if (digital && tr && !sess.tx && sun) $('#strip')?.before($('#omr'));
   S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
   if (paperOn) {
     const setPane = v => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); };
@@ -142,13 +150,14 @@ export function exam(scheduledStart) {
       return mountPaper(pv, rec, sess.ink ||= {}).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
     }).catch(() => { if (pv.isConnected) pv.innerHTML = '<p class="muted pvload">시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.</p>'; });
   } else delete app.dataset.pane;
-  if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(markCur); } }
+  if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(() => markCur(!sun)); } }
   const startTransfer = () => {
-    const o = $('#omr'); if (sess.tx || !o) return;
-    sess.tx = Date.now(); $('#omrlock').hidden = true; o.hidden = false; renderOMR(o, sess, S.run.mode);
+    const o = $('#omr'); if (sess.tx || !o || Date.now() < sess.t0 || Date.now() >= sess.t0 + total * 1000) return false;
+    sess.tx = Date.now(); $('#omrlock').hidden = true; $('#omrlock').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
     try { o.scrollIntoView?.({ block: 'start' }); } catch {}
+    return true;
   };
-  if (tr) $('#tstart').onclick = () => { startTransfer(); toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); };
+  if (tr) $('#tstart').onclick = () => { if (startTransfer()) toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); else if (Date.now() < sess.t0) toast('본령이 울린 뒤에 옮겨 적을 수 있습니다.'); };
   // 첫 화면을 그리는 시간은 직접 시작한 시험에서 빼고, 정시·이어보기는 원래 시각을 유지합니다.
   sess.t0 ??= sess.at ?? scheduledStart ?? Date.now() + prep * 1000;
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
@@ -212,11 +221,13 @@ export function exam(scheduledStart) {
     setHands(daySec(el)); if (analog) $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`;
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
+      if (tr && !sess.tx) $('#tstart').disabled = true;
       if (current) say(current);
       $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
     }
     if (!current && document.body.classList.contains('locked')) silence();
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
+    if (tr && !sess.tx) $('#tstart').disabled = false;
     if (current?.id === 'start') say(current);
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
