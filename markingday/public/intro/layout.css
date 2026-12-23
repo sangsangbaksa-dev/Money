@@ -147,3 +147,48 @@
   .review-days i{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* 확대해서 보는 화면에서는 버튼과 문항을 줄 단위로 나눕니다. */
+@media screen and (max-width:319px){
+  :root{--inset:clamp(9px,5vw,14px);--section:44px}
+  body{overflow-wrap:anywhere}
+  .topline,.check-title,.check-foot,.time-sheet h3{flex-wrap:wrap;gap:6px}
+  .topline{justify-content:center}
+  .paths{width:100%;justify-content:space-between;gap:6px}
+  .paths .btn{padding-inline:10px}
+  .mast{padding-block:24px 32px;gap:22px}
+  .overline{margin-block:0;max-width:100%}
+  .dots{display:none}
+  h1{font-size:clamp(25px,13vw,39px);line-height:1.2}
+  .headline .actions{grid-template-columns:minmax(0,1fr)}
+  .headline .btn,.finish .btn{padding-inline:8px;gap:6px;min-height:48px}
+  .morning{aspect-ratio:auto;padding:110px 6px 6px}
+  .morning figcaption{position:static;width:100%}
+  #listen{align-items:center;gap:8px;padding:9px}
+  .sound-title small{font-size:12px}
+  .sound-control{width:34px;height:34px}
+  #wave{display:none}
+  .section-copy h2{font-size:clamp(24px,10vw,30px)}
+  .check-paper{padding:14px 6px 6px}
+  .check-title{margin-bottom:10px}
+  .check-foot{justify-content:center;gap:0 10px}
+  .marks{grid-template-columns:1fr 1.5fr 1fr;padding-top:6px}
+  .marks>:nth-child(3){grid-area:2/1/3/-1}
+  .marks>:last-child{grid-area:1/3}
+  .marks.columns{row-gap:3px;padding-bottom:5px}
+  .options{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .options button{min-height:42px}
+  .timetable .actions{flex-direction:column}
+  #periods a{grid-template-columns:38px minmax(0,1fr) 17px;gap:3px 5px}
+  #periods span,#periods b{grid-row:1}
+  #periods time,#periods small{grid-column:2;text-align:left}
+  #periods svg{grid-column:3;grid-row:1/4}
+  .build-day{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px}
+  .build-day span{grid-area:2/1/3/-1}
+  .recap-art{padding-inline:6px}
+  .recap-art.example{height:auto;min-height:150px;padding-block:16px}
+  .example>div{grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px}
+  .example small{position:static;margin-top:6px}
+  .review-days i{width:min(23%,44px)}
+  #seg button{min-width:0;padding-inline:2px}
+  .finish .btn,#offline .btn{width:100%;padding-inline:8px}
+}
