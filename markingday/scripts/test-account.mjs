@@ -42,11 +42,22 @@ try {
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem('fake.t.user_data') || '[]')).length > 0, null, { timeout: 8000 });
   ok('가입하면 기기 기록이 계정으로 올라감', (await ls('fake.t.records')).length === 2);
   await go('account'); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m1 = await p.textContent('.dlg');
-  ok('상담 글은 계정에 올라가지 않음', !JSON.stringify(await ls('fake.t.user_data')).includes('비밀 글')); ok('로그아웃 전에 상담 기록이 지워진다고 알림', /시험 불안 상담 기록은 이 기기에만/.test(m1), m1);
-  await p.click('.dlg [data-a="0"]'); await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
+  ok('상담 글은 계정에 올라가지 않음', !JSON.stringify(await ls('fake.t.user_data')).includes('비밀 글')); ok('로그아웃 전에 상담 기록이 지워진다고 알림', /이 기기에만 있는 시험 불안 상담 기록도 지워지며/.test(m1), m1);
+  await p.click('.dlg [data-a="0"]');
+  // 이 기기에만 있는 글과 시험지 파일: 새로고침하거나 로그인이 끊겼다가 같은 사람이 다시 들어올 때는 남고, 로그아웃할 때만 지워져요
+  const LEFT = { 'ai2.essayDraft': { answer: '쓰던 글' }, fcDraft: '쓰던 카드', lastAsk: '받은 답' }, STAY = { theme: 'light', plusTrialUsed: true, coachFree: day };
+  const putFile = () => p.evaluate(async () => (await import('/js/lib/paper.js')).savePaper('t1', { kind: 'img', name: '시험지', imgs: [], pages: 0, at: 1 })), hasFile = () => p.evaluate(async () => !!(await (await import('/js/lib/paper.js')).loadPaper('t1')));
+  const kept = async () => (await hasFile()) && (await ls('md.ai2.essayDraft'))?.answer === '쓰던 글' && (await ls('md.records')).length === 2 && (await ls('md.ai2.mental')).length === 1;
+  await p.evaluate(o => { for (const [k, v] of Object.entries(o)) localStorage.setItem('md.' + k, JSON.stringify(v)); }, { ...LEFT, ...STAY }); await putFile();
+  await p.evaluate(() => localStorage.removeItem('md.owner')); await p.reload(); await p.waitForFunction(() => localStorage.getItem('md.owner'), null, { timeout: 8000 }); ok('주인 표시가 없던 예전 버전에서 넘어와 새로고침해도 그대로', await kept());
+  await p.evaluate(() => localStorage.removeItem('sb-fake-auth-token')); await p.reload(); await p.waitForSelector('#auth'); await p.click('[data-mode=in]'); await p.fill('[name=email]', 'a@b.kr'); await p.fill('[name=pw]', 'abcd1234'); await p.click('#auth button[type=submit]');
+  await p.waitForFunction(() => document.body.dataset.view !== 'account', null, { timeout: 8000 }); ok('로그인이 끊겼다가 같은 사람이 다시 들어와도 그대로', await kept());
+  await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
   await go('account').catch(() => {}); if (await p.$('.dlg [data-a="1"]')) await p.click('.dlg [data-a="1"]'); await view('account');
-  await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m2 = await p.textContent('.dlg'); ok('보던 시험이 있으면 함께 알림', /보던 시험과/.test(m2), m2);
+  await putFile(); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m2 = await p.textContent('.dlg'); ok('보던 시험·쓰던 글·시험지 파일이 있으면 함께 알림', /이 기기에만 있는 보던 시험, 쓰던 글, 넣어 둔 시험지 파일, 시험 불안 상담 기록도/.test(m2), m2);
   await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#auth'); ok('로그아웃하면 기기에서 지워짐', !(await ls('md.records')) && !(await ls('md.ai2.mental')) && !(await ls('md.examRun')));
+  await p.waitForFunction(async () => !(await (await import('/js/lib/paper.js')).loadPaper('t1')), null, { timeout: 5000 }); ok('로그아웃하면 시험지 파일도 지워짐', !(await hasFile()));
+  const rest = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('md.')).map(k => k.slice(3))); ok('쓰던 글은 지워지고 화면 설정과 이 기기의 체험 날짜만 남음', Object.keys(LEFT).every(k => !rest.includes(k)) && Object.keys(STAY).every(k => rest.includes(k)), rest.join());
   await p.click('[data-mode=in]'); await p.fill('[name=email]', 'a@b.kr'); await p.fill('[name=pw]', 'abcd1234'); await p.click('#auth button[type=submit]');
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem('md.records') || '[]')).length === 2, null, { timeout: 8000 }); ok('다시 로그인하면 기록이 돌아옴', true);
   assert.deepEqual(errs, []); console.log(`ACCOUNT OK (${pass})`);

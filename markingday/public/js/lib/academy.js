@@ -8,8 +8,10 @@ const run = async q => { const { data, error } = await q; if (error) throw new E
 // 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
 const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 변경되었습니다. 새로 고침해 주세요'); return r; };
 const T = async t => (await db()).from(t);
-// 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자
-const clip = (v, n = 50) => String(v ?? '').trim().slice(0, n);
+// 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자. 서버와 똑같이 글자 단위로 세고 그림 글자를 반으로 자르지 않아요
+const clip = (v, n = 50) => [...String(v ?? '').trim()].slice(0, n).join('');
+// 학생 명단 칸의 서버 제한(004_academy.sql ac_roster). 한 줄이라도 넘으면 같이 보낸 명단이 모두 거절돼서 맞춰 잘라요
+const NAME_MAX = 30, TEL_MAX = 60;
 const me = () => { const id = currentUser()?.id; if (!id) throw new Error('로그인이 필요합니다'); return id; };
 
 export const myOrgs = async () => {
@@ -39,7 +41,7 @@ export const delClass = async id => run((await T('ac_classes')).delete().eq('id'
 export const roster = async cls => run((await T('ac_roster')).select('id, name, grade, parent_contact, user_id').eq('class_id', cls).order('name'));
 export const addStudents = async (org, cls, list) => {
   const all = (Array.isArray(list) ? list : [])
-    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, 100) }));
+    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name, NAME_MAX), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, TEL_MAX) }));
   const named = all.filter(s => s.name), rows = named.slice(0, 300); // 한 번에 300명까지
   const res = { added: 0, empty: all.length - named.length, cut: named.length - rows.length, rows: [] };
   if (!rows.length) return res;
@@ -49,9 +51,9 @@ export const addStudents = async (org, cls, list) => {
 };
 export const editStudent = async (id, o) => {
   const u = { ...o };
-  if ('name' in u) u.name = clip(u.name);
+  if ('name' in u) u.name = clip(u.name, NAME_MAX);
   if ('grade' in u) u.grade = clip(u.grade, 20);
-  if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, 100);
+  if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, TEL_MAX);
   return changed((await T('ac_roster')).update(u).eq('id', id).select('id'));
 };
 export const delStudent = async id => changed((await T('ac_roster')).delete().eq('id', id).select('id'));

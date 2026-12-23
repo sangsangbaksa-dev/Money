@@ -1,6 +1,7 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
 import { CONFIG } from '../config.js';
 import { mergeRecord } from './merge-record.js';
+import { prunePapers } from './paper.js';
 import { syncKv } from './sync-kv.js';
 
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
@@ -60,8 +61,12 @@ export const endRecovery = () => { recovering = false; };
 // 이 기기의 데이터가 누구 것인지(md.owner). 다른 계정이 로그인하면 앞 사람 사본을 지우고 새 계정 것을 받아요.
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
+// 로그아웃하거나 계정이 바뀌어도 남기는 값: 화면 설정과 이 기기에서 센 체험·무료 사용 날짜뿐이에요.
+// 나머지 md.*(기록, 쓰던 글, 답안, 켜 둔 타이머 등)와 시험지 파일은 모두 지워요. 새 키를 만들면 저절로 지워지는 쪽이에요
+const KEEP = new Set(['theme', 'uid', 'seenWelcome', 'mig', 'plusTrial', 'plusTrialUsed', 'plusWait', 'coachFree']);
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'examRun', 'ai2.mental', 'aiCache'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (!KEEP.has(k)) localStorage.removeItem('md.' + k);
+  return prunePapers([]).catch(() => {}); // 시험지 파일(IndexedDB)은 조금 뒤에 다 지워져요
 }
 function claim() {
   if (!user) return;
@@ -134,7 +139,12 @@ export async function resetPassword(email) {
   if (error) throw error;
 }
 // 로그아웃하면 이 기기의 사본도 지워요 (다음 사람이 보지 못하게). 기록은 계정에 남아 있어요
-export async function signOut() { const c = await client(); try { await c?.auth.signOut(); } catch {} try { localStorage.removeItem(`sb-${ref}-auth-token`); } catch {} wipeLocal(); user = null; profile = null; emit(); }
+export async function signOut() {
+  const c = await client(); try { await c?.auth.signOut(); } catch {}
+  try { localStorage.removeItem(`sb-${ref}-auth-token`); } catch {}
+  const files = wipeLocal(); user = null; profile = null; emit();
+  await Promise.race([files, new Promise(r => setTimeout(r, 3000))]); // 파일 지우기가 늦어도 로그아웃은 끝나요
+}
 export async function refreshProfile() { await loadProfile(); return isPro(); }
 
 export function checkoutUrl() {

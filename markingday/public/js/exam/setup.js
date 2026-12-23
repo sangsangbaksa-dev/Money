@@ -1,4 +1,4 @@
-import { DAY, S, SUBJ, setSys } from '../core/state.js';
+import { DAY, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';

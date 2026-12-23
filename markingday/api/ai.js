@@ -1,47 +1,66 @@
 // 마킹데이 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
-// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), SUPABASE_URL·SUPABASE_ANON_KEY(구독 확인)
+// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값)
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK = 'gemini-3.1-flash-lite';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 300;
 const PLUS_PER_USER = +process.env.AI_PLUS_PER_USER || 40;
-// 결제를 켠 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰으로 구독을 직접 확인해요. 앱이 보낸 '플러스' 말은 믿지 않아요
-const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY || '';
-async function proOf(req) {
-  const m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
-  if (!SB_URL || !SB_KEY || !m) return false;
+const PER_IP = +process.env.AI_PER_IP || 60;
+const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배까지
+// 계정 서버가 있는 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰을 계정 서버에 보내 확인해요. 앱이 보낸 '플러스' 말이나 uid는 믿지 않아요
+// 환경 변수를 안 넣은 배포에서도 로그인한 학생을 손님으로 세지 않게, 없으면 앱과 같은 공개 설정(config.js)을 써요. 빈 값을 넣으면 꺼져요
+const PUB = await import('../public/js/config.js').then(m => m.CONFIG || {}).catch(() => ({}));
+const SB_URL = (process.env.SUPABASE_URL ?? PUB.SUPABASE_URL ?? '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY ?? PUB.SUPABASE_ANON_KEY ?? '';
+const AUTH_ON = !!(SB_URL && SB_KEY);
+// 확인된 로그인이면 { id: 계정 id, pro }, 아니면 { id: '', pro: false }(게스트). 토큰 속 id는 계정 서버가 토큰을 받아 준 뒤에만 읽어요
+async function whoIs(req) {
+  const guest = { id: '', pro: false }, m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
+  if (!AUTH_ON || !m) return guest;
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/is_pro`, { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${m[1]}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
-    return r.ok && (await r.json()) === true;
-  } catch { return false; }
+    if (!r.ok) return guest;
+    const pro = (await r.json()) === true, { sub } = JSON.parse(Buffer.from(m[1].split('.')[1] || '', 'base64url').toString('utf8'));
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(sub)) ? { id: String(sub).toLowerCase(), pro } : guest;
+  } catch { return guest; }
 }
 
 // 서버가 켜져 있는 동안만 세는 간단한 카운터예요. 무료 한도를 지키는 1차 방어선이고,
 // 진짜 상한은 Google AI Studio 쪽 무료 한도가 막아 줍니다.
-const box = { day: '', all: 0, by: new Map() };
+// all 전체 · guest 게스트 전체 · by 사람마다 성공한 횟수 · tries 사람마다 실패까지 더한 횟수 · ip 게스트의 인터넷 주소마다
+const box = { day: '', all: 0, guest: 0, by: new Map(), tries: new Map(), ip: new Map() };
 // 같은 질문에는 저장해 둔 답을 돌려줘요. Gemini를 다시 부르지 않고, 하루 횟수도 쓰지 않아요.
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
 const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
-// 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫을 다 씀) · 'all'(서비스 전체 하루 몫이 참)
-function allow(id, cap = PER_USER) {
+// 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
+// 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
+// 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
+function allow(who, cap, ip = null) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
-  const n = box.by.get(id) || 0;
+  if (box.day !== d) { box.day = d; box.all = box.guest = 0; box.by.clear(); box.tries.clear(); box.ip.clear(); }
+  const n = box.by.get(who) || 0, t = box.tries.get(who) || 0, guest = ip !== null, a = guest ? box.ip.get(ip) || 0 : 0;
   if (box.all >= DAILY_CAP) return 'all';
   if (n >= cap) return 'user';
-  box.by.set(id, n + 1); box.all++;
+  if (t >= cap * TRY_TIMES) return 'fail';
+  if (guest && AUTH_ON && box.guest >= Math.ceil(DAILY_CAP / 2)) return 'guest';
+  if (guest && a >= PER_IP) return 'ip';
+  box.by.set(who, n + 1); box.tries.set(who, t + 1); box.all++;
+  if (guest) { box.ip.set(ip, a + 1); box.guest++; }
   return '';
 }
-// 실패한 요청은 횟수에서 빼요. 성공했을 때만 하루 몫이 줄어요
-function refund(id) {
-  const n = box.by.get(id) || 0;
-  if (n > 0) { box.by.set(id, n - 1); if (box.all > 0) box.all--; }
-}
+// 실패한 요청은 그 사람의 하루 몫에서만 빼요. AI는 이미 불렀으니 전체·주소·시도 횟수는 그대로 둬요
+function refund(who) { const n = box.by.get(who) || 0; if (n > 0) box.by.set(who, n - 1); }
+const BLOCKED = {
+  all: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요',
+  user: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요',
+  fail: '오늘은 답변하지 못한 요청이 많아 더 사용할 수 없습니다. 내일 다시 이용해 주세요',
+  guest: '오늘은 로그인하지 않은 이용자가 많습니다. 로그인한 뒤 다시 눌러 주세요',
+  ip: '지금 인터넷 연결에서 오늘 사용할 수 있는 횟수를 모두 사용했습니다. 로그인한 뒤 다시 눌러 주세요',
+};
 
 const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 친절한 과외 선생님이야.
 - 반말 말고 부드러운 존댓말로, 짧고 분명하게 써. 중요한 말은 **굵게** 표시해도 돼.
@@ -452,15 +471,14 @@ export default async function handler(req, res) {
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const pro = await proOf(req);
-  const userCap = pro ? PLUS_PER_USER : PER_USER, who = `${clip(uid, 20)}|${ip}`, blocked = allow(who, userCap), day0 = box.day;
+  const me = await whoIs(req), userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
+  const blocked = allow(who, userCap, me.id ? null : ip), day0 = box.day;
   // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 해도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
   const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
   if (blocked && sos) return res.status(200).json(sos);
-  if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요', reason: 'all' });
-  if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요', reason: 'user', cap: userCap });
+  if (blocked) return res.status(429).json({ error: BLOCKED[blocked], reason: blocked, ...(blocked === 'user' ? { cap: userCap } : {}) });
 
-  // 여기서부터 실패 응답(4xx·5xx)을 보내면 올려 둔 횟수를 되돌려요
+  // 여기서부터 실패 응답(4xx·5xx)을 보내면 그 사람의 하루 몫을 되돌려요
   let refunded = false;
   const send = res.status.bind(res);
   res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };

@@ -15,6 +15,11 @@ const periodEnd = (s: Stripe.Subscription) => {
   const t = (s as any).current_period_end ?? (s.items?.data?.[0] as any)?.current_period_end;
   return t ? new Date(t * 1000).toISOString() : null;
 };
+// 저장하지 못했으면 500을 돌려줘요. 그래야 Stripe가 같은 알림을 다시 보내요
+const failed = (type: string, e: { code?: string; message: string }) => {
+  console.error('profiles update failed', type, e.code ?? '', e.message);
+  return new Response('db error', { status: 500 });
+};
 const active = (s: Stripe.Subscription) => ['active', 'trialing', 'past_due'].includes(s.status);
 
 Deno.serve(async req => {
@@ -33,16 +38,18 @@ Deno.serve(async req => {
     const uid = s.client_reference_id;
     if (uid && s.subscription) {
       const sub = await stripe.subscriptions.retrieve(String(s.subscription));
-      await db.from('profiles').update({
+      const { error } = await db.from('profiles').update({
         plan: active(sub) ? 'pro' : 'free', pro_until: periodEnd(sub),
         stripe_customer: String(s.customer), stripe_subscription: sub.id,
       }).eq('id', uid);
+      if (error) return failed(ev.type, error);
     }
   } else if (ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
     const sub = ev.data.object as Stripe.Subscription;
     const on = ev.type === 'customer.subscription.updated' && active(sub);
-    await db.from('profiles').update({ plan: on ? 'pro' : 'free', pro_until: periodEnd(sub) })
+    const { error } = await db.from('profiles').update({ plan: on ? 'pro' : 'free', pro_until: periodEnd(sub) })
       .eq('stripe_customer', String(sub.customer));
+    if (error) return failed(ev.type, error);
   }
   return new Response('ok');
 });

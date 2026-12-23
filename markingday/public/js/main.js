@@ -102,12 +102,13 @@ const view = () => document.body.dataset.view;
 // 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
 let lastUid = '';
 acct.onAuth(u => {
-  if (!u || u.id !== lastUid) resetAcademy(); lastUid = u?.id || '';
+  const fresh = !!u && u.id !== lastUid; // 방금 로그인했는지
+  if (!u || fresh) resetAcademy(); lastUid = u?.id || '';
   if (S.run && (!ownRun() || (acct.required && S.run.owner !== u?.id))) {
     S.run = null; readDraft();
     if (view() === 'exam' || view() === 'score') return go(u ? homeOf() : 'account');
   }
-  if (!S.run) readDraft();
+  if (!S.run) resumeRun(fresh); // 로그인이 풀렸다가 같은 계정으로 돌아오면 보던 시험·채점 전 답안을 되살려요
   if (u) syncSoon(0);
   if (u && view() === 'account' && !acct.isRecovering() && /^#?(account)?$/.test(location.hash)) go(homeOf());
   else if (!['exam', 'score'].includes(view())) render(u || !acct.required ? view() : 'account');
@@ -125,10 +126,12 @@ function resumeRun(notify) {
   let r = null; try { if (x) r = restoreRun(x); } catch {}
   S.run = r;
   if (!r || !notify) return;
+  const live = r.i < r.queue.length;
   setTimeout(() => {
     if (S.run !== r) return;
     // 시험 중에 새로고침됐으면 바로 시험 화면이 열려 있습니다. 브라우저는 화면을 한 번 눌러야 소리를 다시 켭니다.
     if (view() === 'exam') return toast(`보던 시험으로 돌아왔습니다.${r.noise || (r.cfg.voice && r.cfg.voice !== 'off') ? ' 화면을 한 번 누르면 소리가 다시 켜집니다.' : ''}`);
+    if (view() === 'score' && live) return toast('시험 시간이 끝나 채점 화면으로 이동했습니다.');
     if (!['home', 'setup'].includes(view())) return;
     toast(r.i < r.queue.length ? '시험 탭에서 보던 시험을 이어서 볼 수 있습니다.' : '시험 탭에서 채점을 이어서 할 수 있습니다.');
   }, 1500);

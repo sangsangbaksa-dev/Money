@@ -35,8 +35,10 @@ async function op(mode, fn) {
 export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(async () => { if (await db()) mem.delete(id); }, () => void mem.set(id, rec)); // 저장 공간이 없으면 메모리 사본이 유일한 사본이라 지우지 않아요
 export const loadPaper = id => op('readonly', s => s ? s.get(id) : { result: mem.get(id) }).then(r => r ?? mem.get(id), () => mem.get(id));
 export const delPaper = id => op('readwrite', s => s ? s.delete(id) : void mem.delete(id));
+const paperIds = async () => await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
+export const paperCount = () => paperIds().then(l => l.length, () => 0);
 export async function prunePapers(keep) {
-  const ids = await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
+  const ids = await paperIds();
   for (const id of ids) if (!keep.includes(id)) await delPaper(id);
 }
 
