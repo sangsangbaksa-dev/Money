@@ -77,7 +77,7 @@ try {
   }
 
   // 2) 노트북 낮은 화면: 시계와 답안지가 가려지지 않아요
-  for (const [width, height] of [[1280, 720], [1366, 680], [1024, 640]]) {
+  for (const [width, height] of [[1280, 720], [1366, 680], [1024, 640], [740, 360]]) {
     const { ctx, p } = await context({ viewport: { width, height } });
     await go(p, 'setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('body[data-view=exam] #omr .b');
     const seen = sel => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return 'none'; const b = e.getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth) return `밖 ${Math.round(b.top)}~${Math.round(b.bottom)}`; const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e.contains(h) || h?.contains(e) ? '' : '덮임 ' + (h?.className || h?.tagName); }, sel);
@@ -87,7 +87,11 @@ try {
     s = await seen('#remain'); ok(`${width}×${height} 끝 문항으로 내려도 남은 시간이 보임`, !s, s);
     s = await seen('#omr .b[data-q="45"]'); ok(`${width}×${height} 45번 답란이 보임`, !s, s);
     ok(`${width}×${height} 시험 화면 가로 넘침 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // 시계 막대가 화면 높이의 1/3을 넘지 않고(휴대폰 가로), 제출 전 점검 창은 제목부터 보여요
+    ok(`${width}×${height} 시계 막대 높이`, await p.evaluate(() => document.querySelector('.examtop').offsetHeight < innerHeight / 3 || innerWidth >= 1000));
     if (shots) await p.screenshot({ path: `${shots}/exam-${width}x${height}.png` });
+    await p.click('#submit'); await p.waitForSelector('.precheck');
+    ok(`${width}×${height} 제출 전 점검 제목이 보임`, await p.evaluate(() => { const b = document.querySelector('#preh').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }));
     await ctx.close();
   }
 
