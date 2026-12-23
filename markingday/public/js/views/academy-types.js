@@ -13,8 +13,8 @@ const setQtexts = (id, list) => { const all = store.get('acq', {}); delete all[i
 
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형별 한 줄. 예: 이차함수: 1-4, 9</small>
   <textarea name="tg" rows="4" placeholder="이차함수: 1-4, 9&#10;도형의 넓이: 5-8&#10;확률: 10">${esc(tagsText(x.tags))}</textarea></label>
-  <label class="btn">${icon('spark')} 시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
-  <p class="muted small" id="actagmsg">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
+  <label class="btn" tabindex="0" role="button">${icon('spark')} 시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
+  <p class="muted small" id="actagmsg" role="status" aria-live="polite">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
 
 // PDF 글자를 문항 번호(1. 2. … 또는 1) 2) …)로 차례대로 잘라요. 스캔본처럼 글자가 없으면 빈 배열
 async function pdfQuestions(file, n) {
@@ -69,7 +69,10 @@ export function readTagLines(txt, tags, texts) {
 
 export function wireTagField(form, x, n, onTexts) {
   let busy = false; // 읽는 중에 파일을 또 고르면 AI 요청이 겹쳐요
-  $('#actagpdf', form)?.addEventListener('change', async e => {
+  const inp = $('#actagpdf', form);
+  // 숨긴 파일 칸은 Tab으로 갈 수 없어요. 버튼 모양 label에서 Enter·Space로 파일 창을 열어요
+  inp?.closest?.('label')?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+  inp?.addEventListener('change', async e => {
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
     if (busy) return toast('시험지를 인식하는 중입니다. 끝나면 다시 선택해 주세요.');
     busy = true;
@@ -81,7 +84,7 @@ async function tagFiles(form, files, n, onTexts) {
   const known = [...new Set(parseTags(form.elements.tg.value, num).filter(Boolean))];
   const tags = parseTags(form.elements.tg.value, num), start = tags.slice();
   const pdf = files.length === 1 && files[0].type === 'application/pdf';
-  let qs = [];
+  let qs = [], part = '';
   if (pdf) {
     msg.textContent = '시험지에서 문항을 나누는 중…';
     try { qs = await pdfQuestions(files[0], num); } catch { msg.textContent = 'PDF를 열 수 없습니다. 다른 파일로 시도해 주세요.'; return; }
@@ -98,22 +101,23 @@ async function tagFiles(form, files, n, onTexts) {
     try { msg.textContent = '글자가 없는 시험지라 페이지를 이미지로 변환하는 중…'; imgs = await pageImages(files); } catch { imgs = []; }
     if (!imgs.length) { msg.textContent = '시험지를 인식하지 못했습니다. 유형을 직접 입력해 주세요.'; return; }
     const texts = Array(num).fill('');
-    let ok = 0;
+    let ok = 0, fail = false;
     for (let i = 0; i < imgs.length; i++) {
       msg.textContent = `AI가 시험지 ${i + 1}/${imgs.length}쪽을 인식하는 중…`;
       const j = await askAI('qtag', { subject, known: [...new Set([...known, ...tags.filter(Boolean)])].slice(0, 20), qs: [], image: imgs[i], mime: 'image/jpeg' });
-      if (!j) break; // 오늘 AI 한도가 끝나면 남은 쪽은 멈춰요
+      if (!j) { fail = true; break; } // AI 한도가 끝났거나 연결이 끊기면 남은 쪽은 멈춰요
       if (j.text) ok += readTagLines(j.text, tags, texts);
     }
-    if (!ok) { msg.textContent = 'AI가 시험지 사진에서 문항을 찾지 못했습니다. 유형을 직접 입력해 주세요.'; return; }
-    onTexts(texts);
+    // AI 요청이 실패한 것을 "문항을 못 찾았다"로 안내하지 않아요
+    if (!ok) { msg.textContent = fail ? 'AI 유형 지정에 실패했습니다. 잠시 뒤 다시 시도하거나 유형을 직접 입력해 주세요.' : 'AI가 시험지 사진에서 문항을 찾지 못했습니다. 유형을 직접 입력해 주세요.'; return; }
+    onTexts(texts); if (fail) part = ' 일부 쪽은 AI가 인식하지 못했습니다.';
   }
   // AI를 기다리는 동안 선생님이 유형 칸이나 문항 수를 고쳤을 수 있어요. 지금 칸을 다시 읽고 AI가 새로 찾은 유형만 빈 문항에 넣어요
   if (!form.isConnected) return;
   const m = n(), now = parseTags(form.elements.tg.value, m);
   tags.forEach((t, i) => { if (t && !start[i] && i < m && !now[i]) now[i] = t; });
   form.elements.tg.value = tagsText(now);
-  msg.textContent = `${now.filter(Boolean).length}/${m}문항에 유형을 지정했습니다. 내용을 확인하고 수정한 뒤 저장해 주세요.`;
+  msg.textContent = `${now.filter(Boolean).length}/${m}문항에 유형을 지정했습니다.${part} 내용을 확인하고 수정한 뒤 저장해 주세요.`;
 }
 export const keepTexts = (examId, list) => { if (examId && list?.length) setQtexts(examId, list); };
 
@@ -126,7 +130,7 @@ export function typeHtml(x, st, byR) {
   const worst = A.types[0], weak = worst.rate < WEAK;
   return `<div class="card"><h2>반 취약 유형</h2>
     <p class="acsub">${weak ? `<b>${esc(worst.t)}</b>의 정답률이 가장 낮습니다(${worst.rate}%). 다음 수업에서 먼저 다룰 유형입니다.` : `모든 유형의 정답률이 ${WEAK}% 이상입니다.`}</p>
-    <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.low ? ` · 취약 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
+    <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.rate < WEAK ? ' · 취약' : ''}${T.low ? ` · 취약 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
     ${A.untagged ? `<p class="muted small">유형이 없는 문항 ${A.untagged}개는 집계에서 제외했습니다.</p>` : ''}
     ${A.nokey ? `<p class="muted small">정답이 없는 문항 ${A.nokey}개는 집계에서 제외했습니다.</p>` : ''}
     ${weak ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>

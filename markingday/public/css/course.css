@@ -11,7 +11,7 @@
 .cchk input{width:18px;height:18px;padding:0;margin:0}
 #cOut>.card,#cOut>.clegend{margin-top:14px}
 .cfoot{margin-top:14px}
-.csems{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}
+.csems{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin:10px 0}
 .csem{background:var(--soft);border-radius:var(--r2);padding:10px;min-width:0}
 .csem>b{display:block;font-size:13px;margin-bottom:6px}
 .csem>div{display:flex;flex-wrap:wrap;gap:5px}

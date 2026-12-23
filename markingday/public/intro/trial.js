@@ -42,9 +42,9 @@ export function initTrial({ stopSound } = {}) {
     sound.hidden = stage === 'result' || stage === 'invite';
     $('[data-act="change"]').hidden = stage !== 'result';
     const sample = $('[data-act="preview"]');
-    if (sample) {
+    if (sample) { // 누른 듣기 버튼이 막히면 포커스가 창 밖으로 빠지므로 소리 버튼으로 옮깁니다(Web Audio가 없는 기기).
       sample.innerHTML = previewLabel(previewing);
-      sample.disabled = muted;
+      if (muted && document.activeElement === sample) sound.focus(); sample.disabled = muted;
     }
   }
 

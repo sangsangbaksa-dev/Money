@@ -36,6 +36,8 @@ export function bindReflect(btn, out, rec) {
       const q = wq.has(+x.q) ? +x.q : +(rec.wrong.find(w => !used.has(+w.q)) || rec.wrong[0]).q; used.add(q);
       return `<div class="rfq" data-q="${q}" data-ask="${esc(x.ask)}"><b>${q}번</b><p>${esc(x.ask)}</p><textarea rows="2" maxlength="200" placeholder="내 생각을 짧게" aria-label="${q}번 복기 답"></textarea><div class="rfqr"><button class="btn" data-rsave="1">메모에 저장</button><small class="muted" aria-live="polite"></small></div></div>`;
     }).join('');
+    // 새로 나온 질문을 화면낭독기가 바로 읽도록 초점을 질문 칸으로 옮겨요
+    out.tabIndex = -1; out.focus();
     $$('[data-rsave]', out).forEach(b => b.onclick = () => {
       const box = b.closest('.rfq'), v = $('textarea', box).value.trim();
       if (!v) return toast('생각을 한 줄이라도 적어 주세요.');

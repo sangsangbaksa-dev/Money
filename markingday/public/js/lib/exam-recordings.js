@@ -93,19 +93,29 @@ function forget(conn) {
   try { conn.close(); } catch {}
 }
 // 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다.
+// 사파리는 열기 요청에 끝내 답하지 않기도 합니다. 기다림을 끝내고 다음 요청에서 새로 엽니다.
 function open() {
   if (db) return Promise.resolve(db);
   return opening ||= new Promise((ok, fail) => {
+    let settled = false;
+    const end = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
+    const timer = setTimeout(() => end(fail, new Error('방송 저장소를 열지 못했습니다. 잠시 후 다시 시도해 주세요.')), 8000);
     const req = indexedDB.open('markingday-exam-audio', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('clips');
     req.onsuccess = () => {
       const conn = req.result;
-      conn.onversionchange = () => { forget(conn); available.clear(); };
+      // 늦게 열린 연결은 그사이 다시 연 연결이 있으면 닫아 하나만 남깁니다.
+      if (db && db !== conn) { try { conn.close(); } catch {} return end(ok, db); }
+      conn.onversionchange = () => {
+        const had = available.size;
+        forget(conn); available.clear();
+        if (had) notify('recordings');
+      };
       conn.onclose = () => forget(conn);
-      ok(db = conn);
+      end(ok, db = conn);
     };
-    req.onerror = () => fail(req.error);
-    req.onblocked = () => fail(new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
+    req.onerror = () => end(fail, req.error);
+    req.onblocked = () => end(fail, new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
   }).finally(() => { opening = null; });
 }
 // 연결이 끊겨 요청이 실패하면 그 연결을 버립니다. 같은 실패가 새로고침 전까지 반복되지 않습니다.
@@ -205,7 +215,7 @@ async function unpack(file) {
     const n = +String.fromCharCode(...new Uint8Array(data, i + 30, 3));
     const start = i + 30 + u16(i + 26) + u16(i + 28), end = start + u32(i + 18);
     if (used.has(n) && !(pack.id === 36922 && n === 31)) {
-      const raw = new Blob([data.slice(start, end)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const raw = new Blob([new Uint8Array(data, start, end - start)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
       const mp3 = await new Response(raw).arrayBuffer();
       if (mp3.byteLength !== u32(i + 22)) throw Error('녹음을 읽을 수 없습니다.');
       clips.set(n, mp3.slice(0, 45 * 16000));

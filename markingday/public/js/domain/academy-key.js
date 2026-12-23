@@ -12,8 +12,9 @@ const tokens = s => {
 
 // a: 길이 n(빈칸 0), over: 보기 수보다 큰 숫자를 친 문항 번호, blank: 빈칸으로 친 문항 번호,
 // missing: 아직 안 친 문항 수, extra: 문항 수보다 더 친 개수
+// 문항 수 칸에 0을 잔뜩 쳐도(10000000 등) 입력할 때마다 도는 미리보기가 화면을 멈추지 않게 1000문항까지만 봐요
 export function keyCheck(s, n, k = 5) {
-  n = Math.max(0, n | 0);
+  n = Math.min(1000, Math.max(0, Math.floor(+n) || 0));
   const t = tokens(s), a = [], over = [], blank = [];
   for (let i = 0; i < n; i++) {
     const v = t[i];

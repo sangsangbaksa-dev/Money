@@ -10,7 +10,9 @@ import { AI_LIMIT, PLUS_AI, capHits, plusState, trialDays } from '../services/ai
 export function plus() {
   const st = plusState(), used = !!store.get('plusTrialUsed', false), wait = store.get('plusWait', '');
   // 결제가 켜진 배포(config.js에 Supabase·결제 링크)면 진짜 결제, 아니면 체험·출시 알림만
-  const pay = acct.configured && acct.hasCheckout(), me = acct.currentUser(), buy = acct.checkoutUrl(), portal = acct.portalUrl();
+  const pay = acct.configured && acct.hasCheckout(), me = acct.currentUser(), portal = acct.portalUrl();
+  // 결제 주소(config.js)가 잘못 적혀 있어도 new URL 예외로 화면 전체가 안 그려지지 않게 해요. 그때는 결제 버튼만 빠져요
+  let buy = null; try { buy = acct.checkoutUrl(); } catch (e) { console.warn('checkout url', e); }
   const row = (t, f, p) => `<tr><th>${t}</th><td>${f}</td><td>${p}</td></tr>`;
   const hit = capHits(), nRec = recs().length, nOpen = wrongItems().filter(w => w.status === 'open').length;
   const ask = store.get('plusAsk', { k: '', at: 0 }), recent = ask.k && Date.now() - ask.at < 30 * 60e3 ? ask.k : '';

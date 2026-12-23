@@ -125,7 +125,7 @@ export function register(api) {
       if (used > total) msgs.push(`<span class="ex-bad">${used - total}분 넘칩니다. 어느 구간을 줄여 보세요.</span>`);
       else if (used < total) msgs.push(`<span class="ex-warnt">${total - used}분이 남습니다. 어려운 구간이나 검토에 더 써도 됩니다.</span>`);
       if (rows.length && lastTo !== num(d.q)) msgs.push(`<span class="ex-warnt">마지막 구간이 ${lastTo}번에서 끝납니다. 문항 수는 ${num(d.q)}개입니다.</span>`);
-      $('#exp-sum').innerHTML = msgs.join('<br>');
+      const sum = $('#exp-sum'), sh = msgs.join('<br>'); if (sum.innerHTML !== sh) sum.innerHTML = sh; // 같은 안내를 입력마다 다시 읽지 않게
       $('#exp-table').innerHTML = rows.length ? paceTable(d) : '<p class="muted">구간을 하나 이상 만들어 주세요.</p>';
     };
     if (!Array.isArray(d.segs)) d.segs = [];
@@ -136,10 +136,10 @@ export function register(api) {
     $('#exp-mode').onchange = e => { d.mode = e.target.value; };
     segBox.addEventListener('input', e => { const t = e.target; if (!t.dataset.si) return; d.segs[+t.dataset.si][t.dataset.sf] = num(t.value); refresh(); });
     segBox.addEventListener('change', e => { const t = e.target; if (t.dataset.sf !== 'to') return; const ri = $$('[data-sf="to"]', segBox).indexOf(t); drawSegs(); $$('[data-sf="min"]', segBox)[ri]?.focus(); });
-    segBox.addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b || d.segs.length < 2) return; d.segs.splice(+b.dataset.sdel, 1); drawSegs(); refresh(); });
+    segBox.addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b || d.segs.length < 2) return; d.segs.splice(+b.dataset.sdel, 1); drawSegs(); refresh(); $$('[data-sdel]', segBox)[Math.min(+b.dataset.sdel, d.segs.length - 1)]?.focus(); });
     $('#exp-add').onclick = () => { const last = lastOf(d.segs); if (num(last?.to) >= 200) return toast('200번까지만 나눌 수 있습니다'); d.segs.push({ to: Math.min(200, Math.max(num(last?.to) + 5, num(d.q))), min: 10 }); drawSegs(); refresh(); $$('[data-sf="to"]', segBox).pop()?.focus(); };
     $('#exp-auto').onclick = () => { d.segs = autoSegs(num(d.q), Math.max(1, num(d.total) - num(d.buf)), num(d.parts) || 4, d.mode); drawSegs(); refresh(); toast('구간을 새로 나눴습니다'); };
-    $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = d.id; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); }));
+    $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = d.id; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); $$('[data-pre]')[+b.dataset.pre]?.focus(); }));
     $('#exp-save').onclick = () => {
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
       const all = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
@@ -177,7 +177,7 @@ export function register(api) {
     const g = obj(store.get(GRADE_KEY, {}));
     g.sems = arr(g.sems).filter(isObj); g.cuts = obj(g.cuts); g.cuts.n = g.cuts.n === 9 ? 9 : 5; g.cuts.pct = arr(g.cuts.pct);
     let fixed = false;
-    if (!g.sems.length) g.sems.push({ id: uid(), name: '1학년 1학기', rows: [] });
+    if (!g.sems.length) g.sems.push({ id: 'sem1', name: '1학년 1학기', rows: [] }); // 저장 전 기본 학기: 다시 읽어도 같은 아이디여야 edit가 찾아요
     else fixed = api.fixIds(g.sems); // 예전 버전에서 모든 학기가 같은 아이디를 가졌던 것 고침
     if (!g.sems.find(s => s.id === g.cur)) g.cur = lastOf(g.sems).id;
     for (const s of g.sems) { s.rows = arr(s.rows).filter(isObj); s.name = String(s.name || '학기'); if (api.fixIds(s.rows)) fixed = true; }
@@ -249,12 +249,12 @@ export function register(api) {
         const parts = [c.z != null ? `Z점수 <b>${fmtZ(c.z)}</b>` : '<span class="muted">원점수·평균·표준편차를 넣으면 Z점수가 나옵니다</span>'];
         if (c.pct != null) parts.push(`상위 <b>${r1(c.pct)}%</b>`);
         if (c.grade != null) parts.push(`<b>${c.grade}등급</b> <span class="ex-sub">입력한 기준</span>`);
-        el.innerHTML = parts.join(' · ');
+        const h = parts.join(' · '); if (el.innerHTML !== h) el.innerHTML = h; // 바뀐 줄만 고쳐 써야 화면낭독기가 모든 과목 결과를 다시 읽지 않아요
       });
       const s = semSummary(sem, cuts);
       $('#exg-sum').innerHTML = `<div class="tile"><span>단위수 합</span><b>${s.unit || '-'}</b></div><div class="tile"><span>가중 평균 Z</span><b>${fmtZ(s.z)}</b></div><div class="tile"><span>가중 평균 원점수</span><b>${s.raw == null ? '-' : r1(s.raw)}</b></div><div class="tile"><span>가중 평균 등급</span><b>${s.grade == null ? '-' : r2(s.grade).toFixed(2)}</b></div>`;
       const any = cuts.pct.slice(0, cuts.n - 1).some(has);
-      $('#exg-cutmsg').innerHTML = cutsValid(cuts) ? `입력한 ${cuts.n}등급 기준으로 계산하고 있습니다.` : any ? '<span class="ex-warnt">비율은 0보다 크고 100보다 작게, 1등급부터 커지는 순서로 모두 채워 주세요.</span>' : '';
+      const cm = $('#exg-cutmsg'), cmh = cutsValid(cuts) ? `입력한 ${cuts.n}등급 기준으로 계산하고 있습니다.` : any ? '<span class="ex-warnt">비율은 0보다 크고 100보다 작게, 1등급부터 커지는 순서로 모두 채워 주세요.</span>' : ''; if (cm.innerHTML !== cmh) cm.innerHTML = cmh;
       const all = $('#exg-all'); if (all) all.innerHTML = g.sems.map(x => { const m = semSummary(x, cuts); return `<tr class="${x.id === sem.id ? 'ex-cur' : ''}"><td>${esc(x.name)}</td><td class="ex-num">${m.unit || '-'}</td><td class="ex-num">${fmtZ(m.z)}</td><td class="ex-num">${m.raw == null ? '-' : r1(m.raw)}</td><td class="ex-num">${m.grade == null ? '-' : r2(m.grade).toFixed(2)}</td></tr>`; }).join('');
     };
     update();
@@ -264,19 +264,19 @@ export function register(api) {
       if (!edit((g2, s2) => { const x = s2?.rows.find(q => q.id === r.id); if (!x) return false; x[f] = v; })) return gradeView(); // 다른 기기에서 지운 줄
       update();
     });
-    box.addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const i = +b.dataset.rdel, r = sem.rows[i]; const del = () => { const g2 = gradeState(), s2 = g2.sems.find(x => x.id === sem.id), j = s2 ? s2.rows.findIndex(x => x.id === r.id) : -1; if (j >= 0) { s2.rows.splice(j, 1); store.set(GRADE_KEY, g2); } gradeView(); }; if (r.subj || has(r.raw)) ask(`${r.subj || '이 과목'} 줄을 지우시겠습니까?`, '지우기').then(ok => ok && del()); else del(); });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const i = +b.dataset.rdel, r = sem.rows[i]; const del = () => { const g2 = gradeState(), s2 = g2.sems.find(x => x.id === sem.id), j = s2 ? s2.rows.findIndex(x => x.id === r.id) : -1; if (j >= 0) { s2.rows.splice(j, 1); store.set(GRADE_KEY, g2); } gradeView(); ($$('[data-rdel]')[i] || $('#exg-addrow'))?.focus(); }; if (r.subj || has(r.raw)) ask(`${r.subj || '이 과목'} 줄을 지우시겠습니까?`, '지우기').then(ok => ok && del()); else del(); });
     $('#exg-addrow').onclick = () => { edit((g2, s2) => (s2 ? void s2.rows.push(blankRow()) : false)); gradeView(); $$('[data-f="subj"]').pop()?.focus(); };
-    $$('[data-sem]').forEach(b => (b.onclick = () => { edit(g2 => (g2.sems.some(x => x.id === b.dataset.sem) ? void (g2.cur = b.dataset.sem) : false)); gradeView(); }));
-    $('#exg-addsem').onclick = () => { edit(g2 => { const n = g2.sems.length; const base = `${Math.min(3, Math.floor(n / 2) + 1)}학년 ${(n % 2) + 1}학기`; const taken = new Set(g2.sems.map(x => x.name)); let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; const s = { id: uid(), name, rows: [] }; g2.sems.push(s); g2.cur = s.id; }); gradeView(); };
+    $$('[data-sem]').forEach(b => (b.onclick = () => { edit(g2 => (g2.sems.some(x => x.id === b.dataset.sem) ? void (g2.cur = b.dataset.sem) : false)); gradeView(); $$('[data-sem]').find(x => x.dataset.sem === b.dataset.sem)?.focus(); }));
+    $('#exg-addsem').onclick = () => { edit(g2 => { const n = g2.sems.length; const base = `${Math.min(3, Math.floor(n / 2) + 1)}학년 ${(n % 2) + 1}학기`; const taken = new Set(g2.sems.map(x => x.name)); let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; const s = { id: uid(), name, rows: [] }; g2.sems.push(s); g2.cur = s.id; }); gradeView(); $$('[data-sem]').pop()?.focus(); };
     $('#exg-ren').onclick = () => {
       const h = $('#exg-semhead'); h.innerHTML = `<label class="ex-grow1"><span class="ex-sr">학기 이름</span><input id="exg-renin" maxlength="20" value="${esc(sem.name)}"></label><button type="button" class="btn pri" id="exg-renok">확인</button>`;
       const inp = $('#exg-renin'); inp.focus(); inp.select();
-      const ok = () => { const nm = inp.value.trim().slice(0, 20); if (nm) edit((g2, s2) => (s2 ? void (s2.name = nm) : false)); gradeView(); };
-      $('#exg-renok').onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') gradeView(); };
+      const back = () => { gradeView(); $('#exg-ren')?.focus(); }, ok = () => { const nm = inp.value.trim().slice(0, 20); if (nm) edit((g2, s2) => (s2 ? void (s2.name = nm) : false)); back(); };
+      $('#exg-renok').onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') back(); };
     };
-    $('#exg-delsem') && ($('#exg-delsem').onclick = () => ask(`'${sem.name}'와 안의 과목을 모두 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; const g2 = gradeState(); if (g2.sems.length < 2) return gradeView(); g2.sems = g2.sems.filter(s => s.id !== sem.id); g2.cur = g2.sems[0]?.id; store.set(GRADE_KEY, g2); gradeView(); }));
-    $('#exg-n').onchange = e => { const n = +e.target.value === 9 ? 9 : 5; edit(g2 => { g2.cuts.n = n; g2.cuts.pct = []; }); gradeView(); };
-    $('#exg-std').onclick = () => { const n = cuts.n; edit(g2 => { g2.cuts.n = n; g2.cuts.pct = (n === 9 ? STD9 : STD5).map(String); }); gradeView(); };
+    $('#exg-delsem') && ($('#exg-delsem').onclick = () => ask(`'${sem.name}'와 안의 과목을 모두 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; const g2 = gradeState(); if (g2.sems.length < 2) return gradeView(); g2.sems = g2.sems.filter(s => s.id !== sem.id); g2.cur = g2.sems[0]?.id; store.set(GRADE_KEY, g2); gradeView(); $$('[data-sem]')[0]?.focus(); }));
+    $('#exg-n').onchange = e => { const n = +e.target.value === 9 ? 9 : 5; edit(g2 => { g2.cuts.n = n; g2.cuts.pct = []; }); gradeView(); $('#exg-n')?.focus(); };
+    $('#exg-std').onclick = () => { const n = cuts.n; edit(g2 => { g2.cuts.n = n; g2.cuts.pct = (n === 9 ? STD9 : STD5).map(String); }); gradeView(); $('#exg-std')?.focus(); };
     $$('[data-cut]').forEach(inp => inp.addEventListener('input', () => {
       const i = +inp.dataset.cut; cuts.pct[i] = inp.value;
       if (!edit(g2 => { if (g2.cuts.n !== cuts.n) return false; g2.cuts.pct[i] = inp.value; })) return gradeView(); // 다른 기기에서 등급 수를 바꿈

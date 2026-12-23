@@ -24,6 +24,8 @@ export function why(e) {
   if (/login required|JWT/.test(m)) return '로그인이 필요합니다.';
   // 표·함수가 아직 없을 때만 (sr_ 이름이 들어간 다른 오류, 예: 제약 위반까지 "준비 중"으로 보이지 않게)
   if (/does not exist|schema cache/.test(m)) return '스터디방 서버를 준비하고 있습니다.';
+  // 인터넷이 끊겼으면 "잠시 뒤" 대신 연결부터 확인하라고 알려요 (fetch 실패·모듈 못 받음 모두 여기로 와요)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return '인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 시도해 주세요.';
   return '연결이 불안정합니다. 잠시 뒤 다시 시도해 주세요.';
 }
 

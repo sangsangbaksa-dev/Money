@@ -193,11 +193,13 @@ export function setFreq(m) {
   freq = +m;
   for (const [id, { f, due }] of [...timers]) { clearTimeout(id); timers.delete(id); later(f, Math.max(0, due - now) * ratio); }
 }
+// 브라우저가 소리를 멈춰 둔 동안(터치 전·전화 수신) 예약한 소리는 시계가 멈춰 쌓였다가 깨어날 때 한꺼번에 납니다. 그동안은 건너뜁니다.
+const quiet = () => paused || announcing || ctx?.state === 'suspended' || ctx?.state === 'interrupted';
 function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
     if (!running) return;
-    if (levels[name] > 0 && !paused && !announcing) { try { spot(name); } catch {} }
+    if (levels[name] > 0 && !quiet()) { try { spot(name); } catch {} }
     schedule(name);
   }, rnd(a, b) * 1000 * freq);
 }
@@ -205,7 +207,7 @@ function writer(seat, index) {
   const loop = () => {
     if (!running) return;
     const count = freq <= .5 ? 3 : freq <= 1 ? 2 : 1;
-    if (index < count && levels.pencil > 0 && !paused && !announcing) {
+    if (index < count && levels.pencil > 0 && !quiet()) {
       try { spot('pencil', rnd(.6, 1), seat); } catch {}
     }
     later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));

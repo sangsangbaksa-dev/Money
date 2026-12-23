@@ -30,7 +30,8 @@ export const sizes = [
 // 기존 연습 기록을 보존하고, 홈에는 정상적으로 끝낸 연습만 보여 줘요.
 export function drillData() {
   const x = store.get('drill', {});
-  const best = isObj(x?.best) ? x.best : {}, log = Array.isArray(x?.log) ? x.log.filter(isObj).slice(-30) : [];
+  // 음수·0·숫자가 아닌 최고 기록은 버려요. 남아 있으면 새 최고 기록이 영영 저장되지 않아요.
+  const best = isObj(x?.best) ? Object.fromEntries(Object.entries(x.best).filter(([, v]) => num(v) > 0)) : {}, log = Array.isArray(x?.log) ? x.log.filter(isObj).slice(-30) : [];
   const last = log.slice().reverse().find(t => sizes.some(([n]) => n === t.n) && num(t.sec) > 0 && Number.isInteger(t.miss) && t.miss >= 0 && t.miss <= t.n);
   return { best, log, last };
 }

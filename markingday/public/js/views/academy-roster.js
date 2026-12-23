@@ -8,10 +8,10 @@ const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 �
 const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 
 const row = s => `<tr data-sid="${esc(s.id)}" data-name="${esc(norm(s.name))}"><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td>
-  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}">수정</button> <button class="link danger" data-del="${esc(s.id)}">삭제</button></td></tr>`;
+  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}" aria-label="${esc(s.name)} 수정">수정</button> <button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.name)} 삭제">삭제</button></td></tr>`;
 
 export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이 없습니다.</p>` : `
-  ${st.length > SEARCH_FROM ? `<input id="acq" type="search" maxlength="30" placeholder="이름으로 찾기" aria-label="학생 이름으로 찾기"><p class="muted small" id="acqn"></p>` : ''}
+  ${st.length > SEARCH_FROM ? `<input id="acq" type="search" maxlength="30" placeholder="이름으로 찾기" aria-label="학생 이름으로 찾기"><p class="muted small" id="acqn" role="status" aria-live="polite"></p>` : ''}
   <table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(row).join('')}</tbody></table>`;
 
 // 붙여 넣은 명단에서 이미 반에 있는 이름과, 붙여 넣은 것끼리 겹치는 이름
@@ -65,19 +65,25 @@ function editRow(s, tr, { reload, fail, st }) {
     <button class="btn pri">저장</button><button type="button" class="btn" data-cx>취소</button></form></td>`;
   const f = $('form', tr);
   f.elements.n.focus();
-  $('[data-cx]', f).onclick = () => reload();
+  // 다시 그린 표에서 이 학생의 수정 버튼으로 포커스를 돌려줘요(키보드로 쓰다 화면 맨 위로 튀지 않게)
+  const back = () => Promise.resolve(reload()).then(() => {
+    const a = globalThis.document?.activeElement;
+    if (a && a !== document.body) return; // 그사이 다른 곳을 눌렀으면 그대로 둬요
+    $$('[data-ed]').find(x => x.dataset.ed === s.id)?.focus();
+  }, () => {});
+  $('[data-cx]', f).onclick = () => back();
   let busy = false; // 묻는 창이 떠 있는 동안 Enter를 또 누르면 두 번 저장돼요
-  f.onkeydown = e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); reload(); } }; // Esc는 취소와 같아요
+  f.onkeydown = e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); back(); } }; // Esc는 취소와 같아요
   f.onsubmit = async e => {
     e.preventDefault(); if (busy) return;
     const patch = { name: f.elements.n.value.trim().replace(/\s+/g, ' ').slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: tidyTel(f.elements.p.value).slice(0, 60) };
     if (!patch.name) return toast('이름을 입력해 주세요.');
-    if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return reload();
+    if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return back();
     busy = true; const b = $('button.pri', f); b.disabled = true;
     try {
       if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
         && !await ask(`${patch.name} 학생이 이미 반에 있습니다. 같은 이름으로 변경하시겠습니까?`, '변경')) return;
-      await A.editStudent(s.id, patch); toast('학생 정보가 수정되었습니다.'); reload();
+      await A.editStudent(s.id, patch); toast('학생 정보가 수정되었습니다.'); back();
     } catch (er) { fail(er); } finally { busy = false; if (b.isConnected) b.disabled = false; }
   };
 }

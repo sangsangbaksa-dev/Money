@@ -107,8 +107,11 @@ export function mountMixer(root, { lv, active, ramp = false, save, use }) {
   }
   reset.onclick = () => {
     stopSample();
+    // 복원하면 이 버튼이 비활성화되어 포커스가 문서 처음으로 튑니다. 키보드 사용자를 첫 음량 슬라이더로 옮깁니다.
+    const focused = document.activeElement === reset;
     for (const [k] of tracks) lv[k] = NOISE_PRESETS.normal[k];
     inputs.forEach(paintVolume);
+    if (focused && reset.disabled) inputs[0]?.focus();
     // 첫 장 넘김 미리듣기의 사용 가능 여부도 함께 갱신합니다.
     $('#ss-paper', root).dispatchEvent(new Event('input', { bubbles: true }));
   };

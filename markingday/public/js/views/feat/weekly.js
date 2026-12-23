@@ -41,7 +41,8 @@ export function register(api) {
     ['하루 돌아보기', s => `${s.rf}일`, s => s.rf, '일'],
     ['진도 끝낸 단원', s => `${s.un}개`, s => s.un, '개'],
   ];
-  const diff = (a, b, unit) => { const d = a - b; return d === 0 ? '<span class="wk-eq">같습니다</span>' : `<span class="${d > 0 ? 'wk-up' : 'wk-down'}">${d > 0 ? '+' : '−'}${unit === '분' ? hm(Math.abs(d)) : Math.abs(d) + unit}</span>`; };
+  // 화면낭독기는 +·− 기호를 건너뛸 수 있어서 '늘었습니다/줄었습니다'를 숨은 글자로 덧붙여요
+  const diff = (a, b, unit) => { const d = a - b; return d === 0 ? '<span class="wk-eq">같습니다</span>' : `<span class="${d > 0 ? 'wk-up' : 'wk-down'}">${d > 0 ? '+' : '−'}${unit === '분' ? hm(Math.abs(d)) : Math.abs(d) + unit}<span class="wk-sr"> ${d > 0 ? '늘었습니다' : '줄었습니다'}</span></span>`; };
 
   // 다음 주 제안: 기록에서 바로 고칠 수 있는 것부터 최대 3개
   // same: 지난주 같은 요일까지(월~오늘과 같은 길이). 주중에 덜 끝난 이번 주를 지난주 전체와 견주지 않게 해요
@@ -88,16 +89,16 @@ export function register(api) {
     const summary = cur.min || extra
       ? (cur.min ? `이번 주는 ${cur.days ? `${cur.days}일 동안 ` : ''}${hm(cur.min)} 공부했습니다${extra ? ` · ${extra}` : ''}.` : `이번 주 공부 시간 기록은 아직 없고, ${extra} 기록이 있습니다.`) + cmp
       : '이번 주 기록이 아직 없습니다. 공부 시간을 재거나 시험·백지·문제집을 기록하면 여기에 모입니다.';
-    const blur = '<span class="wk-ph" aria-hidden="true">00시간 00분</span>';
+    const blur = '<span class="wk-ph" aria-hidden="true">00시간 00분</span><span class="wk-sr">플러스에서 보입니다</span>';
     const rows = ROWS.map(([name, txt, val, unit]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
     const sg = plus ? suggest(cur, prev, a, pa, same) : [];
     const sugHtml = plus
-      ? (sg.length ? `<ol class="wk-sg">${sg.map(x => `<li><div><b>${x.t}</b><p>${x.d}</p></div><button class="btn" data-go="${esc(x.go)}">열기</button></li>`).join('')}</ol>`
+      ? (sg.length ? `<ol class="wk-sg">${sg.map(x => `<li><div><b>${x.t}</b><p>${x.d}</p></div><button class="btn" data-go="${esc(x.go)}" aria-label="${x.t} 열기">열기</button></li>`).join('')}</ol>`
         : '<p class="muted">이번 주 기록이 더 쌓이면 다음 주에 할 일을 골라 드립니다.</p>')
       : `<ol class="wk-sg wk-lock" aria-hidden="true">${['백지 점수가 낮은 주제', '정답률이 떨어진 문제집', '가장 약한 과목'].map(t => `<li><div><b>${t}</b><p class="wk-ph">지난주와 비교해서 다음 주에 먼저 할 일을 골라 드립니다.</p></div></li>`).join('')}</ol>`;
 
     const table = `<section class="card"><div class="ch"><h3>이번 주와 지난주 (${md(a)} ~ ${md(b)})</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
-      <div class="wk-tw"><table class="wk-t"><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="wk-tw"><table class="wk-t"><caption class="wk-sr">이번 주와 지난주 기록 비교</caption><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted wk-note">${plus ? '이번 주는 월요일부터 오늘까지, 지난주는 월요일부터 일요일까지 한 주 전체 기록입니다. 변화는 두 칸의 차이입니다.' : '월요일부터 오늘까지 기록입니다.'}</p></section>`;
     const next = `<section class="card"><div class="ch"><h3>다음 주에 할 일</h3></div>${sugHtml}
       ${plus ? '' : '<p class="muted wk-why">지난주와 비교한 변화와 내 기록에 맞춘 다음 주 할 일 3가지는 플러스에서 보입니다.</p><button class="btn" data-go="plus" data-plusk="weekly">플러스로 전체 보기</button>'}</section>`;

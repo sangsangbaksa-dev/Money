@@ -85,7 +85,7 @@ function reportCard(ctx, s, rep, id = '') {
     <table class="actable"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
     ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
     ${rep.types.length ? `<h3>유형별 정답률 <small class="muted">여러 시험 합산</small></h3>
-    <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
+    <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항${T.rate < WEAK ? ' · 취약' : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
     <h3>다음 4주 계획</h3>
     <ol class="acplan">${rep.plan.map(p => `<li><b>${p.w}주 · ${esc(p.focus)}</b><span>${esc(p.todo)}</span></li>`).join('')}</ol>
     ${id ? '<p class="acnote" id="acnoteout"></p>' : ''}
@@ -108,7 +108,7 @@ function parentAll(ctx, st, data, back) {
     ${summaryCard(classConsult(rows))}
     <div class="acall" id="acall">${rows.map(r => reportCard(ctx, r.s, r.rep)).join('')}</div>`;
   $('#acback').onclick = back;
-  $('#acprp').onclick = () => printOnly($('#acall'));
+  $('#acprp').onclick = () => printOnly(rows.length ? $('#acall') : null); // 채점한 학생이 없으면 빈 종이 대신 안내
   // 먼저 상담할 학생 = 40% 아래이거나 내려가는 중
   const names = rows.filter(r => r.rep.floor || r.rep.trend === 'down').map(r => r.s.name);
   $('#acsumcp')?.addEventListener('click', async () => {

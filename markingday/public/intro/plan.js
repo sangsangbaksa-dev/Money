@@ -45,6 +45,8 @@ function render() {
   $('#day-url').hidden = true;
   $('#day-error').hidden = ok;
   input.setAttribute('aria-invalid', String(!ok));
+  // 숨긴 오류 문구도 설명으로 읽히므로, 시각이 틀렸을 때만 입력란에 연결합니다.
+  if (ok) input.removeAttribute('aria-describedby'); else input.setAttribute('aria-describedby', 'day-error');
   for (const b of [copy, $('#day-save'), $('#day-print')]) b.disabled = !ok;
   $('#start-title').textContent = SUBJECTS28[period()[0].key].name + ' 시작 시각';
   $('#practice-range').href = './?practice=' + scope + '#setup';

@@ -41,7 +41,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   root.className = 'bc-panel';
   root.innerHTML = `
     <div class="bc-player">
-      <button type="button" class="bc-play" aria-label="미리듣기" aria-pressed="false">
+      <button type="button" class="bc-play" aria-label="미리듣기">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.8a1 1 0 0 1 1.5-.87L20 11.14a1 1 0 0 1 0 1.72L8.5 19.07A1 1 0 0 1 7 18.2Z"/><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
       </button>
       <select class="bc-subject" aria-label="미리 들을 과목"></select>
@@ -83,7 +83,6 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     playing = null; clearInterval(ticker);
     elapsed.textContent = '미리듣기';
     play.style.removeProperty('--cue-progress');
-    play.setAttribute('aria-pressed', 'false');
     root.classList.remove('is-playing');
     paint();
   };
@@ -108,7 +107,8 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     if (entry?.id === 'in' && voice === 'on' && source === 'none') text = '입실 안내는 ZIP을 다시 선택하세요.';
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
     else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';
-    status.textContent = failure || text;
+    // 음량을 끄는 동안 같은 문구를 다시 쓰면 화면낭독기가 상태를 거듭 읽습니다. 바뀔 때만 씁니다.
+    if (status.textContent !== (failure || text)) status.textContent = failure || text;
     status.dataset.real = !quiet && source === 'recording' && !failure ? '1' : '0';
     play.disabled = loading || (!playing && quiet && !pages);
     play.setAttribute('aria-label', playing ? '미리듣기 정지' : full() + ' ' + labels[menu.value] + ' 미리듣기');
@@ -170,7 +170,6 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     const now = playing = announce(key, entry, { voice, paper, onFallback: note => {
       if (playing === now) { failure = note; paint(); }
     } });
-    play.setAttribute('aria-pressed', 'true');
     root.classList.add('is-playing'); paint();
     elapsed.textContent = '재생 중';
     ticker = setInterval(position, 150);
@@ -183,8 +182,11 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     const toggle = q('.bc-switch'), clear = q('.bc-clear');
     const submit = form?.querySelector('[type=submit]');
     const startLabel = submit?.innerHTML;
+    let held;
     function busy(value) {
       loading = value;
+      // 누른 버튼이 잠시 꺼지면 포커스가 페이지 처음으로 빠집니다. 끝나면 그 버튼으로 돌려놓습니다.
+      if (value) held = root.contains(document.activeElement) ? document.activeElement : null;
       choose.disabled = toggle.disabled = clear.disabled = value;
       if (submit) {
         submit.disabled = value;
@@ -193,6 +195,8 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       }
       root.setAttribute('aria-busy', String(value));
       paint();
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (!value && lost && held?.isConnected && !held.disabled) held.focus({ preventScroll: true });
     }
     async function follow(request) {
       info.textContent = '방송 녹음을 확인하고 있습니다.';
@@ -203,7 +207,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       } catch (e) {
         if (!root.isConnected) return;
         q('.bc-pack').open = true;
-        info.textContent = e.name === 'Error' ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
+        info.textContent = e?.name === 'Error' && e.message ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
       } finally { if (root.isConnected) busy(false); }
     }
     function manage(work, message) {

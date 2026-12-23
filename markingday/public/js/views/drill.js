@@ -102,6 +102,8 @@ function drillRun(n, o = {}) {
   // Shift+Tab으로 돌아왔을 때도 고정된 시험지 답이나 아래 메뉴가 칸을 가리지 않게 합니다.
   board.addEventListener('focusin', e => {
     const b = e.target;
+    // 화면낭독기가 다른 칸으로 포커스를 옮기면 숫자 키도 그 칸에 마킹합니다.
+    if (b.matches('.b') && b !== cell) move(+b.dataset.q - 1, false, +b.dataset.v);
     if (!b.matches('.b:focus-visible')) return;
     const box = b.getBoundingClientRect(), x = box.left + box.width / 2;
     if ([box.top + 2, box.bottom - 2].some(y => document.elementFromPoint(x, y) !== b))
@@ -175,7 +177,7 @@ function drillDone(n, key, marks, sec, nums, retry, replayId) {
     ${miss.length ? `<p class="dmiss">${miss.map(q => `<span role="img" aria-label="${nums[q - 1]}번 문항, 마킹 ${marks[q]}번, 시험지 답 ${key[q - 1]}번">${nums[q - 1]}번 <s>${CIRCLED[marks[q]]}</s> → ${CIRCLED[key[q - 1]]}</span>`).join('')}</p>` : ''}
     <p class="dfull" id="dfull">${retry ? '시험 점수와 연습 기록은 그대로입니다.' : n === 5 ? '첫 칸을 칠한 순간부터 측정한 시간입니다.' : `이 속도면 45문항 마킹에 약 ${eta(Math.round(per * 45))} 걸립니다.`}</p>
     <p class="dverdict">${verdict}</p>
-    <div class="drillctl">${miss.length ? '<button class="btn pri" id="dwrong">틀린 것만 다시</button>' : replay ? '<button class="btn pri" data-go="home">홈으로</button>' : n === 5 && !retry ? '<button class="btn pri" id="dnext">25칸 연습</button>' : ''}<button class="btn ${miss.length || replay || n === 5 ? 'ghost' : 'pri'}" id="dagain">${retry ? '같은 문항 다시' : '한 번 더'}</button><button class="btn ghost" data-go="drill">문항 수 바꾸기</button></div>
+    <div class="drillctl">${miss.length ? '<button class="btn pri" id="dwrong">틀린 것만 다시</button>' : replay ? '<button class="btn pri" data-go="home">홈으로</button>' : n === 5 && !retry ? '<button class="btn pri" id="dnext">25칸 연습</button>' : ''}<button class="btn ${miss.length || replay || (n === 5 && !retry) ? 'ghost' : 'pri'}" id="dagain">${retry ? '같은 문항 다시' : '한 번 더'}</button><button class="btn ghost" data-go="drill">문항 수 바꾸기</button></div>
   </div>`;
   focusTitle('dtype dscore dsummary');
   settle();
