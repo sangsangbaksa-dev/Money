@@ -1,4 +1,5 @@
 import { checkMobile, checkTablet, localMode } from './mobile.mjs';
+import { checkSoundLayout } from './test-sound-layout.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
 // 쓰는 법: node markingday/scripts/smoke.mjs   (서버를 알아서 띄우고 끝나면 닫음. 실패 시 exit 1)
 import { createRequire } from 'module';
@@ -76,14 +77,21 @@ try {
     await page.click('#submit'); await page.waitForTimeout(400);
     await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
     if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }
-    // 채점 전에 앱이 꺼졌다 켜져도 답안이 남아 있어야 해요
-    await page.reload(); await page.waitForSelector('#paste', { timeout: 8000 });
+    // 채점하던 도중 새 버전을 받거나 탭을 닫아도 답안과 적던 정답을 잃지 않아야 해요
+    await page.fill('#ttl', '채점 이어하기 검사');
+    await page.fill('#paste', '13524135241352413524135241352413524135241352413524');
+    const draft = await page.evaluate(() => { navigator.serviceWorker?.dispatchEvent(new MessageEvent('message', { data: { type: 'md-updated' } })); return JSON.parse(localStorage.getItem('md.examRun'))?.run; });
+    if (!draft?.done[0]?.gradeDraft?.key?.[1]) errs.push('채점 임시 저장 누락');
+    if (await page.evaluate(() => !!sessionStorage.getItem('md.reloadAt'))) errs.push('채점 중 업데이트 강제 적용');
+    await page.reload(); await page.waitForSelector('#grade-btn', { timeout: 8000 });
+    const back = await page.evaluate(async () => { const { S } = await import('./js/core/state.js'), s = S.run.done[0]; return [document.querySelector('#ttl').value, S.run.done.length, s?.gradeDraft?.key?.[1], Object.keys(s?.marks || {}).length]; });
+    if (back[0] !== '채점 이어하기 검사' || back[1] !== 1 || back[2] !== '1' || back[3] < 3) errs.push('채점 도중 복원 오류 ' + JSON.stringify(back));
     if (!(await page.$$eval('#kt .mine', l => l.some(x => /[①-⑤]/.test(x.textContent))))) errs.push('새로고침 뒤 채점 전 답안이 사라짐');
-    await page.fill('#paste', '13524135241352413524135241352413524135241352413524'); await page.dispatchEvent('#paste', 'change');
     await page.click('#grade-btn'); await page.waitForTimeout(400);
     if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(500); }
     const recs = await page.evaluate(() => JSON.parse(localStorage.getItem('md.records')).length);
     if (recs < 2) errs.push('채점 후 기록이 저장되지 않음');
+    if (await page.evaluate(() => !!JSON.parse(localStorage.getItem('md.examRun')))) errs.push('채점 완료 후 임시 저장 잔류');
     // AI 시험 코치: 결과 화면에서 코칭 받기 → 표시·기록 저장
     if (!(await page.$('#aicoach'))) errs.push('결과 화면에 AI 시험 코치 버튼이 없음');
     else {
@@ -93,7 +101,7 @@ try {
       if (!shown || !saved) errs.push(`AI 시험 코치 동작 이상 (표시 ${shown}, 저장 ${saved})`);
     }
   };
-  const parts = await Promise.allSettled([...[0, 1, 2, 3].map(i => checkViews(i, 4)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768])]);
+  const parts = await Promise.allSettled([...[0, 1, 2, 3].map(i => checkViews(i, 4)), checkExam(), checkMobile(browser, base), checkTablet(browser, base, [820, 1180]), checkTablet(browser, base, [1024, 768]), checkSoundLayout(browser, base)]);
   for (const p of parts) if (p.status === 'rejected') errs.push('runner: ' + p.reason.message);
   await browser.close();
   ok = !errs.length;

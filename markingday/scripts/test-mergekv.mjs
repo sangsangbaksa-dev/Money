@@ -48,8 +48,8 @@ t('모양이 이상하면 나중 것을 통째로, 이상한 이름도 안전', 
 });
 t('같은 내용이면 칸 순서가 달라도 같음 · 큰 데이터도 빠름', () => {
   assert.equal(hash({ a: 1, bb: [{ c: 1, d: undefined }] }), hash({ bb: [{ c: 1 }], a: 1 })); assert.notEqual(hash({ a: 1 }), hash({ a: '1' }));
-  const L = Array.from({ length: 2000 }, (_, i) => S('s' + i)), A = [...L, S('x')], B = L.map((x, i) => (i % 3 ? x : { ...x, sec: 5 })), n = Date.now();
-  assert.equal(go('study', L, A, B).length, 2001); assert.ok(Date.now() - n < 1500, `${Date.now() - n}ms`);
+  const L = Array.from({ length: 2000 }, (_, i) => S('s' + i)), A = [...L, S('x')], B = L.map((x, i) => (i % 3 ? x : { ...x, sec: 5 })), n = process.cpuUsage();
+  assert.equal(go('study', L, A, B).length, 2001); const ms = process.cpuUsage(n).user / 1000; assert.ok(ms < 1500, `${ms}ms`); // 다른 검사와 동시에 돌아도 흔들리지 않게 이 계산이 쓴 CPU 시간만 재요
 });
 t('무엇을 할지: 맞춘 뒤 바뀐 쪽만 보고, 시계가 틀려도 같음', () => {
   const d = (lt, rt, base, spec = SPEC.study) => decide({ has: true, remote: true, lt, rt, base, spec }), b = { t: 5, h: {} };

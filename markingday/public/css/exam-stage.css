@@ -1,20 +1,49 @@
 /* 시험 준비 */
-body[data-view=setup] #app{max-width:1120px}
+body[data-view=setup] #app{max-width:1120px;--stage-floor:calc(78px + env(safe-area-inset-bottom));--stage-top:22px}
+.stage-scroll{min-width:0}
+.stage-form .stage-aid{margin-top:16px}
+/* 설정 내용과 시작 바를 별도 행에 두어 화면과 키보드 초점을 가리지 않습니다. */
+@media(min-height:540px){
+  body[data-view=setup] #app{padding-block:0 var(--stage-floor)}
+  .stage-form.form{grid-template-rows:minmax(0,1fr) auto;gap:10px;max-height:calc(100vh - var(--stage-floor));max-height:calc(100dvh - var(--stage-floor))}
+  .stage-scroll{overflow:auto;margin-inline:-8px;padding:var(--stage-top) 8px 6px;scroll-padding-block:14px;scrollbar-width:thin}
+}
+@media(min-width:1000px){
+  body[data-view=setup] #app{--stage-floor:18px;--stage-top:32px}
+}
+@media(max-width:739px){
+  body[data-view=setup] #app{--stage-top:16px}
+  .stage-form .stage-aid{margin-top:12px}
+}
 body[data-view=setup] .ptitle{align-items:center;margin:0 0 20px}
-body[data-view=setup] .scanentry{width:auto;gap:6px;margin:0;min-height:42px;padding:0 13px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:650}
+body[data-view=setup] .scanentry{width:auto;gap:6px;margin:0;min-height:44px;padding:0 13px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:650}
 body[data-view=setup] .scanentry .ic{width:18px}
 .stage-mode{margin:0 0 18px}
-.stage-mode button{font-size:15px}
+.stage-mode button{font-size:15px;min-height:44px}
 .stage-mode button.on{color:white;background:var(--navy2);box-shadow:0 2px 5px #0a226416}
 .stage-form,.stage-layout,.stage-options{display:grid;min-width:0;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stage-form .stage-options{align-content:start;gap:17px;container-type:inline-size}
+.stage-tools{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-block:-7px}
+.stage-tools.stage-jump{margin-block:0}
+.stage-tools button{display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0 9px;border-radius:10px;color:var(--acctx);min-height:44px;font-size:13px;font-weight:700}
+.stage-tools button .ic{width:15px;height:15px}
+.stage-tools #to-sound{display:none}
+@media(max-width:739px){
+  .stage-tools.stage-jump{margin-block:-7px}
+  .stage-tools #to-sound{display:inline-flex;gap:5px}
+  #to-sound .ic:last-child{transform:rotate(90deg)}
+}
+.stage-tools button:hover,.stage-tools button:focus-visible{background:var(--accsoft)}
 .stage-options h2{display:flex;gap:9px;align-items:center;font-size:19px;font-weight:800;margin:0 0 2px}
 .stage-options h2 .ic{width:22px;height:22px;color:var(--acctx)}
 .stage-form label{font-size:13px;font-weight:650;gap:7px}
-.stage-form select,.stage-form input:not([type=file]){width:100%;min-height:47px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background-color:var(--card);font-size:15px;font-weight:570;text-overflow:ellipsis}
+.stage-form :is(input,select)[name]{width:100%;min-height:47px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background-color:var(--card);font-size:15px;font-weight:570;text-overflow:ellipsis}
 .stage-form :is(input,select):focus{border-color:var(--acc)}
+.stage-form :is(input,select,summary,#setup-mix,#to-sound):focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
+.stage-form .cpfill{min-height:44px}
 .stage-form .row{gap:12px;margin:0}
 .stage-form .row>*{flex:1 1 0;min-width:0}
+.stage-form .row:has(select[name=voice]){align-items:start}
 .stage-form select:disabled{color:var(--ink3);background:var(--soft)}
 .stage-form .stage-hint{margin:-5px 0 0;color:var(--ink3);font-size:13px;word-break:keep-all}
 .stage-form .stage-hint[hidden],.stage-form .lastline[hidden]{display:none}
@@ -23,7 +52,7 @@ body[data-view=setup] .scanentry .ic{width:18px}
 .stage-schedule:before{content:"";position:absolute;z-index:-1;width:145px;height:145px;top:-33px;right:-19px;background:linear-gradient(30deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) right center / 50% 54% no-repeat,linear-gradient(90deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) center 20% / 40% 38% no-repeat;border-radius:50%;border:1px solid #a9ceff50}
 .stage-schedule strong{font-size:clamp(24px,3vw,31px);font-weight:730;line-height:1.18;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 .stage-schedule span{font-size:14px;color:#e1edff;font-weight:650}
-.stage-schedule small{text-wrap:balance;color:#d6e6ff;font-size:12px;word-break:keep-all;padding-top:6px}
+.stage-schedule small{color:#d6e6ff;font-size:12px;word-break:keep-all;padding-top:6px}
 .stage-aid.card{padding:0}
 .stage-aid summary{display:flex;list-style:none;gap:10px;align-items:center;padding:18px 22px;font-weight:740;cursor:pointer;font-size:16px}
 .stage-aid summary::-webkit-details-marker{display:none}
@@ -32,15 +61,16 @@ body[data-view=setup] .scanentry .ic{width:18px}
 .stage-aid summary .ic:last-child{margin-left:auto;color:var(--ink3);transform:rotate(90deg)}
 .stage-aid[open] summary .ic:last-child{transform:rotate(-90deg)}
 .stage-aid .stage-options{border-top:1px solid var(--line);padding:20px 22px}
-body[data-view=setup] .stage-form .fstart{position:sticky;z-index:4;bottom:calc(78px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 16px #13234a0b}
-#exam-summary{font-weight:650;color:var(--ink2);font-size:14px;word-break:keep-all}
+body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 16px #13234a0b}
+#exam-summary{min-width:0;font-weight:650;color:var(--ink);font-size:14px;word-break:keep-all}
+#exam-summary span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#exam-summary span+span{color:var(--ink2);font-weight:500;font-size:13px}
 .stage-form .fstart .btn{width:auto;flex:0 0 36%;gap:14px;min-height:50px;font-size:17px;white-space:nowrap}
 @media(min-width:740px){
   .stage-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stage-mode{max-width:370px}
 }
 @media(min-width:1000px){
-  body[data-view=setup] .stage-form .fstart{bottom:16px}
   .stage-form .fstart .btn{flex-basis:240px}
   .stage-options.card{padding:24px}
 }
@@ -52,7 +82,7 @@ body[data-view=setup] .stage-form .fstart{position:sticky;z-index:4;bottom:calc(
   .stage-mode{margin-bottom:12px}
   .stage-form .stage-options{padding:17px;gap:14px}
   .stage-form .row{gap:8px}
-  .stage-form select,.stage-form input:not([type=file]){font-size:14px;padding-inline:8px}
+  .stage-form :is(input,select)[name]{font-size:14px;padding-inline:8px}
   .stage-aid summary{padding:16px;gap:7px;font-size:15px}
   .stage-aid summary small{font-size:11px}
   .stage-schedule{padding:15px}
@@ -60,25 +90,54 @@ body[data-view=setup] .stage-form .fstart{position:sticky;z-index:4;bottom:calc(
   .stage-form .fstart .btn{font-size:15px;gap:6px;padding:0 14px;min-height:46px}
   body[data-view=setup] .stage-form .fstart{padding:9px 10px 9px 14px;gap:6px}
   #exam-summary{font-size:13px}
-  .stage-form :is(input,select,summary,button){scroll-margin-bottom:170px}
 }
 /* 선택한 범위와 시작 시각은 짧은 화면에서도 끝까지 읽을 수 있게 합니다. */
 @container (max-width:360px){
   .stage-options .row:has(select[name=scope]){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
   .stage-options .row:has(select[name=scope]) label:not(.one),
   .scope-one .stage-options .row:has(select[name=scope]) label.one{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center}
-  .stage-options .row:has(select[name=scope]) select{padding-inline:8px;font-size:14px}
+  .stage-options .row:has(select[name=scope]) select{padding-inline:7px}
   .stage-schedule:before,.stage-schedule:after{opacity:.4}
+}
+@container(max-width:308px){
+  .stage-options .row:has(select[name=omr]),.stage-options .row:has(select[name=korC]),.stage-options .row:has(select[name=tam0]){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .stage-options .row:has(select[name=omr],select[name=korC],select[name=tam0]) label{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center}
+}
+.stage-aid .stage-options .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+@media(pointer:coarse){
+  .stage-form .stage-options :is(input,select)[name]{font-size:16px}
 }
 @media(max-width:365px){
   .stage-aid summary small{display:none}
   .stage-form .stage-options{padding:14px}
   .stage-form .fstart .btn .ic{display:none}
+  .stage-tools button{padding-inline:6px}
+  .stage-options h2{font-size:17px;gap:6px}
+}
+
+@media(min-width:740px) and (max-height:915px){
+  body[data-view=setup] #app{--stage-top:16px}
+  body[data-view=setup] .ptitle,.stage-mode{margin-bottom:12px}
+  .stage-form .stage-options{padding:18px;gap:13px}
+  .stage-form .stage-aid{margin-top:12px}
+  .stage-schedule{padding-block:14px}
+}
+/* 가로로 돌린 휴대폰에서는 시작 바도 함께 스크롤합니다. */
+@media(max-height:539px){
+  body[data-view=setup] #app{padding-top:12px}
+  body[data-view=setup] .stage-scroll .ptitle{margin-bottom:10px}
+  body[data-view=setup] .stage-scroll .ptitle h1{font-size:24px}
+  .stage-mode{margin-bottom:12px}
+  .stage-form .stage-options{gap:12px;padding:16px}
+  .stage-form :is(input,select,summary,button,a){scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .stage-form .fstart .btn{min-height:44px}
 }
 
 /* 시험 중에는 종이 답안지를 그대로 두고 계기와 안내만 조정합니다. */
 body[data-view=exam] .examtop{background:linear-gradient(125deg,#101f40,#193568);color:white}
 .examtop .et-sub small,.examtop .clock span,.examtop .clock small{color:#c0d1f1}
+body[data-view=exam] .examtop .et-sub small.time-cue{width:fit-content;max-width:100%;color:#13254b;background:#ffdf99;box-shadow:0 0 0 2px #ffdf99;border-radius:4px;font-weight:800;letter-spacing:-.02em}
+@media(min-width:900px){body[data-view=exam] .examtop .et-sub small.time-cue{margin-inline:auto}}
 .examtop .clock strong{letter-spacing:-.035em}
 .examtop .clock strong.hot{color:#ffd191}
 .examtop .prog i{background:#88bcff}

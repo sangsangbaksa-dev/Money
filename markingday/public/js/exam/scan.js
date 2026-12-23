@@ -6,8 +6,8 @@ import { delPaper, prunePapers } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
 import { attachPaper, printSheets } from './paperfiles.js';
 import { normAns } from './score.js';
-import { canStart } from './resume.js';
 import { startRun } from './session.js';
+import { canStart } from './draft.js';
 
 // ───────── 시험지로 OMR 만들기 (AI) ─────────
 // 저장 형식 store 'customExams' = [{ id, name, min, q, short:[번호], nch:{번호:4}, pts:{번호:점}, key:{번호:'답'}, at }]
@@ -78,7 +78,7 @@ export function omrscan() {
   };
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
     const st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
-    if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce || !(await canStart())) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
+    if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce || !await canStart(st)) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
     if (dl && await ask('이 OMR을 삭제하시겠습니까? 이 기기에 보관한 시험지도 함께 삭제됩니다. 지난 시험 기록은 유지됩니다.', '삭제')) { store.set('customExams', customExams().filter(x => x.id !== dl.dataset.cdel)); try { localStorage.removeItem('md.key.custom.' + dl.dataset.cdel); } catch {} delPaper(dl.dataset.cdel).catch(() => {}); omrscan(); }
     const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
   };

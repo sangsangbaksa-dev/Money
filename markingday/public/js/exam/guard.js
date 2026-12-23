@@ -1,10 +1,14 @@
-import { go } from '../core/router.js';
+import { go, onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt } from '../core/util.js';
-import { previewSound, stopNoise } from '../lib/noise.js';
-import { saveRun } from './resume.js';
+import { announce, silence, warmAnnouncement } from '../lib/exam-audio.js';
+import { ac, bell, previewSound, stopBell, stopNoise } from '../lib/noise.js';
+import { nzStart } from '../services/sound.js';
+import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
+import { saveRun } from './draft.js';
+export { saveRun };
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
 export function anaClock() {
@@ -23,16 +27,115 @@ export function setHands(sec) {
 export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+(_\d)?$/.test(k) && v.length).map(([k]) => k.split('_')[0])); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };
 export const examSess = () => { const s = S.run && S.tick && document.body.dataset.view === 'exam' && S.run.queue[S.run.i]; return s && !s.brk && s.away ? s : null; };
 export function awayBack(s, quiet) {
-  if (!s?.awayAt) return;
-  const sec = Math.max(1, Math.round((Date.now() - s.awayAt) / 1000)); s.awayAt = null; s.away.n++; s.away.sec += sec;
+  if (s?.awayAt == null) return;
+  const start = Math.max(s.t0, s.awayAt), until = Math.min(Date.now(), s.t0 + s.spec.min * 60000);
+  s.awayAt = null;
+  if (until <= start) return;
+  const sec = Math.max(1, Math.round((until - start) / 1000)); s.away.n++; s.away.sec += sec;
   if (!quiet) toast(`시험 중에 화면을 ${fmt(sec)} 벗어났습니다 · 실제 시험장에서는 휴대폰을 볼 수 없습니다`);
+}
+// 한 교시의 방송·주변음·음소거를 함께 관리합니다. 영어 듣기에는 외부 음원을 재생합니다.
+export function examSound(sess, key, listenSec) {
+  const run = S.run, voice = run.cfg.voice || 'on', mute = $('#mute');
+  const live = () => S.run === run && run.queue[run.i] === sess && document.body.dataset.view === 'exam';
+  const listening = () => key === 'eng' && Date.now() >= sess.t0 && Date.now() < sess.t0 + listenSec * 1000;
+  let ambient, muted, inListening, bannerT;
+  const syncNoise = () => {
+    const lis = listening(), wait = sess.at && Date.now() < sess.t0 - 300000;
+    if (lis && !inListening) { silence(); stopBell(); }
+    inListening = lis;
+    const want = live() && !!run.noise && !run.muted && !lis && !wait;
+    if (want !== ambient) { ambient = want; want ? nzStart(run.noise) : stopNoise(); }
+    if (muted === !!run.muted) return ambient;
+    muted = !!run.muted;
+    mute.disabled = !run.noise && voice === 'off';
+    mute.classList.toggle('off', muted || mute.disabled);
+    mute.setAttribute('aria-pressed', String(muted));
+    mute.title = mute.disabled ? '소리 사용 안 함' : muted ? '소리 켜기' : '전체 음소거';
+    mute.setAttribute('aria-label', mute.title);
+    return ambient;
+  };
+  mute.onclick = () => {
+    run.muted = !run.muted;
+    if (run.muted) { silence(); stopBell(); }
+    syncNoise(); saveRun(true);
+    if (!run.muted && listening()) toast('듣기 평가가 끝나면 시험장 소리가 다시 재생됩니다.');
+  };
+  // 긴 답안지를 아래까지 내려도 고정된 교시 자리에 예고가 보입니다. 답안 칸 위를 덮지 않습니다.
+  const period = $('.examtop .et-sub small'), original = period.textContent;
+  const brief = label => {
+    period.textContent = label || original;
+    period.classList.toggle('time-cue', !!label);
+  };
+  const banner = (text, kind, label) => {
+    const b = $('#banner');
+    b.textContent = text; b.hidden = false; b.classList.remove('event');
+    if (kind && voice !== 'off' && broadcastLevel() && !run.muted && !listening()) bell(kind, broadcastLevel() / 100);
+    brief(label);
+    clearTimeout(bannerT);
+    bannerT = setTimeout(() => { b.hidden = true; brief(); }, 6000);
+  };
+  const say = (entry, shown) => {
+    const label = { w10: '종료 10분 전', w5: '종료 5분 전', transfer: 'OMR 옮기기' }[entry.id];
+    banner(shown ?? entry.text, null, label);
+    stopBell();
+    if (run.muted || listening()) return;
+    const paper = ambient ? run.noise.paper : 0;
+    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper });
+  };
+  const warm = entry => {
+    if (run.muted || voice === 'off' || listening() || (voice === 'bell' && !entry.bell)) return false;
+    if (key === 'eng' && entry.id === 'start') return false;
+    warmAnnouncement(key, entry, voice);
+    return true;
+  };
+  return { live, listening, syncNoise, banner, say, warm };
+}
+
+// 탭이나 기기가 깨어나면 다음 타이머를 기다리지 않고 한 번에 현재 시각까지 진행합니다.
+let resumeClock, hiddenAt;
+onNavigate(next => {
+  if (resumeClock) {
+    if (next !== 'exam' && S.run) saveRun(true);
+    stopBell();
+  }
+  resumeClock = null; hiddenAt = null;
+});
+export function runClock(step, interval = 250) {
+  if (S.tick) clearInterval(S.tick);
+  const tick = force => {
+    if (S.tick !== timer || document.body.dataset.view !== 'exam') return;
+    step();
+    if (force || !S.run?.queue[S.run.i]?.brk) saveRun(force);
+  };
+  const timer = S.tick = setInterval(() => tick(false), interval);
+  // 본령 전이나 쉬는 시간부터 화면이 숨겨져 있어도 실제 시험 구간만 셉니다.
+  const s = examSess();
+  if (s && hiddenAt != null) s.awayAt ??= hiddenAt;
+  resumeClock = () => tick(true);
+  tick(true);
+}
+function wake() {
+  if (document.visibilityState === 'hidden') return;
+  resumeClock?.(); hiddenAt = null;
+  const s = examSess();
+  if (s?.awayAt != null) { awayBack(s); saveRun(true); }
+  if (s && !S.run.muted && (S.run.noise || S.run.cfg.voice !== 'off')) ac();
 }
 document.addEventListener('visibilitychange', () => {
   const s = examSess();
-  if (document.visibilityState === 'hidden') { if (s && Date.now() >= s.t0 && !s.awayAt) s.awayAt = Date.now(); return; }
-  awayBack(s);
+  if (document.visibilityState === 'hidden') {
+    if (!S.tick) return;
+    hiddenAt ??= Date.now();
+    if (s) s.awayAt ??= hiddenAt;
+    saveRun(true);
+    return;
+  }
+  wake();
 });
+window.addEventListener('pageshow', e => { if (e.persisted) wake(); });
 document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.isComposing) return;
   if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.dlg')) return;
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
@@ -40,10 +143,18 @@ document.addEventListener('keydown', e => {
 export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['Backspace · Delete · 0', '지금 문항의 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
+  const previous = document.activeElement;
   const d = document.createElement('div'); d.className = 'dlg';
   d.innerHTML = `<div class="dlgbox keysheet" role="dialog" aria-modal="true" aria-labelledby="keysh"><h3 id="keysh">시험 중 단축키</h3><dl class="keys">${EXAM_KEYS.map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><small class="muted">입력 칸에 글을 쓰는 중에는 단축키가 동작하지 않습니다</small><div class="dlgact"><button class="btn pri" data-a="1">닫기</button></div></div>`;
-  d.onclick = e => { if (e.target.closest('[data-a]') || e.target === d) d.remove(); };
-  d.onkeydown = e => { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); d.remove(); } };
+  // Tab 순환과 Esc는 공통 대화상자가 처리합니다. 닫은 뒤 원래 문항으로 돌아갑니다.
+  d.cancel = () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  const close = () => { d.remove(); d.cancel(); };
+  d.onclick = e => { if (e.target.closest('[data-a]') || e.target === d) close(); };
+  d.onkeydown = e => {
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) close();
+  };
   document.body.append(d); $('[data-a="1"]', d).focus();
 }
 export const EVENTS = [
@@ -58,7 +169,10 @@ export function suddenEvent(sess, loud) {
   const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
   sess.events++;
   const b = $('#banner');
-  if (b) { b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT); eventT = setTimeout(() => { b.hidden = true; b.classList.remove('event'); }, 5000); }
+  if (b) {
+    b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT);
+    eventT = setTimeout(() => { if (b.classList.contains('event')) { b.hidden = true; b.classList.remove('event'); } }, 5000);
+  }
   if (!loud || !S.run?.noise) return;
   // 무작위 소리가 나기를 기다리면 4초 안에 아무 소리도 나지 않을 수 있습니다.
   for (const n of ev.snd) {
@@ -67,12 +181,12 @@ export function suddenEvent(sess, loud) {
   }
 }
 export function finishSession() {
-  clearInterval(S.tick); S.tick = null; stopNoise(); closeDlg();
+  clearInterval(S.tick); S.tick = null; stopBell(); stopNoise(); closeDlg();
   if (!S.run) return;
   const sess = S.run.queue[S.run.i]; if (!sess || sess.brk || S.run.done.includes(sess)) return;
   awayBack(sess, true);
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
-  if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, Date.now() - sess.tx) / 1000) : null;
+  if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;
   S.run.done.push(sess); S.run.i++; saveRun(true);
   if (S.run.queue.slice(S.run.i).some(x => !x.brk)) exam(); else go('score');
 }

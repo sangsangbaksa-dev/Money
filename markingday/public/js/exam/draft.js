@@ -1,0 +1,60 @@
+// 기기에만 남기는 시험 임시 저장본. 다른 계정이나 다른 탭의 답안을 덮어쓰지 않습니다.
+import { S } from '../core/state.js';
+import { ask, toast } from '../core/ui.js';
+import { required, userId } from '../lib/account.js';
+
+const key = 'md.examRun';
+let snapshot, lastSave = 0, warned = false;
+
+export const pendingRun = (r = S.run) =>
+  !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
+
+export function ownRun(r = S.run) {
+  if (!required) return true;
+  const uid = userId();
+  if (!uid || (r?.owner != null && uid !== r.owner)) return false;
+  let local;
+  try { local = JSON.parse(localStorage.getItem('md.owner')); } catch {}
+  return !local || local === uid;
+}
+
+export function readDraft() {
+  try {
+    snapshot = localStorage.getItem(key);
+    const x = JSON.parse(snapshot);
+    return x?.run && ownRun(x.run) ? x : null;
+  } catch { return null; }
+}
+
+// 시험 설정과 맞춤 OMR 양쪽에서 이전 시험을 지우기 전에 확인합니다.
+export async function canStart(trigger) {
+  if (pendingRun() && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
+  return trigger.isConnected && isCurrent();
+}
+
+export function startOwner() {
+  try { snapshot = localStorage.getItem(key); } catch {}
+  return userId();
+}
+
+// 이 탭에서 마지막으로 읽거나 쓴 값과 다르면 다른 탭이 이미 이어받은 시험입니다.
+export function isCurrent() {
+  if (!ownRun()) return false;
+  try { return snapshot === undefined || snapshot === localStorage.getItem(key); } catch { return true; }
+}
+
+export function saveRun(force) {
+  const now = Date.now();
+  if (!force && now - lastSave < 2000) return;
+  lastSave = now;
+  if (!isCurrent()) return;
+  try {
+    const value = JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null);
+    localStorage.setItem(key, value);
+    snapshot = value;
+    warned = false;
+  } catch {
+    if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
+    warned = true;
+  }
+}
