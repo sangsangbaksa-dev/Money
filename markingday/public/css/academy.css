@@ -197,6 +197,8 @@
 .acnext p{flex:1 1 220px;margin:0}.acnext p b{margin-right:6px;color:var(--acctx)}
 /* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
 @media print{
+  /* 종이 바탕: 앱의 회색·어두운 바탕(body{background:var(--bg)})이 종이에 칠해지지 않게 */
+  html:has(body.acprinting),body.acprinting{background:#fff!important;color-scheme:light}
   body.acprinting .acpr{--bg:#fff;--card:#fff;--soft:#f2f2f2;--ink:#000;--ink2:#222;--ink3:#555;--mut:#555;--line:#aaa;--acc:#222;--acctx:#000;--accbtn:#000;--accsoft:#eee;--bad:#000;--ok:#000;color:#000;background:#fff;color-scheme:light;box-shadow:none}
   body.acprinting .acpr .btn,body.acprinting .acpr .iconbtn,body.acprinting .acpr .actabs{display:none!important}
   body.acprinting .acpr button.link{color:inherit;background:none;border:0;padding:0;min-height:0;min-width:0;font:inherit;text-decoration:none;cursor:default}
