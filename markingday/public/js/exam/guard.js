@@ -163,10 +163,15 @@ export const EVENTS = [
   { msg: '뒷자리에서 의자 끄는 소리가 납니다', snd: ['chair'] },
   { msg: '앞자리에서 시험지를 크게 넘기는 소리가 납니다', snd: ['paper'] },
   { msg: '감독관이 교실 앞을 가로질러 지나갑니다', snd: ['steps'] },
+  { msg: '옆자리 학생이 손을 들어 감독관이 다가갑니다', snd: ['steps'] },
+  { msg: '뒷자리에서 필통이 떨어지는 소리가 납니다', snd: ['chair'] },
+  { msg: '앞자리에서 샤프를 계속 딸깍이는 소리가 납니다', snd: ['pencil'] },
 ];
-let eventT = 0;
+// 같은 일이 두 번 이어서 나오면 연습 티가 나서, 바로 앞의 것은 빼고 골라요
+let eventT = 0, lastEv = -1;
 export function suddenEvent(sess, loud) {
-  const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+  let k = Math.floor(Math.random() * (EVENTS.length - (lastEv < 0 ? 0 : 1))); if (lastEv >= 0 && k >= lastEv) k++;
+  const ev = EVENTS[lastEv = k];
   sess.events++;
   const b = $('#banner');
   if (b) {
