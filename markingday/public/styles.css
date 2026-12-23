@@ -904,6 +904,11 @@ body[data-view=welcome] #tabs{display:none}
   .homequick .qa:last-child:nth-child(odd){grid-column:auto}
   .homequick .qa:last-child:nth-child(4n+3){grid-column:span 2}
   .homequick .qa:last-child:nth-child(4n+2){grid-column:span 3}
+  .homequick .qa:last-child:nth-child(4n+1):not(:first-child){grid-column:1/-1} /* 다섯째 칸 하나만 남던 것(학원용이 보이는 계정) */
+}
+@media (min-width:1200px){
+  .homequick.quick:has(>.qa:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .homequick .qa:last-child:nth-child(5):not(:first-child){grid-column:auto}
 }
 /* 디자인 점검: 다크 모드 대비·포커스·빠진 규칙 */
 .btn.ghost{background:transparent}
