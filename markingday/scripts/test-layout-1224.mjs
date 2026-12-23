@@ -16,11 +16,13 @@ let n = 0; const ok = (name, v, more = '') => { n++; if (v) console.log('  ok  '
 const d = k => { const x = new Date(); x.setDate(x.getDate() - k); return x.toISOString().slice(0, 10); };
 const recs = [[62, 20], [71, 13], [78, 9], [84, 4]].map(([s, ago], i) => ({ id: 'r' + i, date: d(ago), type: 'suneung', title: `${d(ago)} 국어`, subject: '국어', choice: '화법과 작문', score: s, max: 100, right: 40 + i, total: 45, wrong: [{ q: 7 + i, a: '2', k: '4' }, { q: 18, a: '1', k: '3' }], used: 4500 + i * 60, edits: 3, pace: [10, 22, 35, 48, 60] }));
 recs.push({ id: 'm0', date: d(5), type: 'suneung', sys: 'y28', title: `${d(5)} 수학`, subject: '수학', score: 68, max: 100, right: 20, total: 30, wrong: [{ q: 14, a: '3', k: '5' }, { q: 22, a: '12', k: '128', s: true }], used: 5800, short: [22, 23, 24, 25, 26, 27, 28, 29, 30] });
+const FONT = '@font-face{font-family:"Pretendard Variable";font-weight:100 550;src:local("NotoSansCJKkr-Regular"),local("Noto Sans CJK KR")}@font-face{font-family:"Pretendard Variable";font-weight:551 900;src:local("NotoSansCJKkr-Bold"),local("Noto Sans CJK KR Bold")}';
 const cfg = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', omr: 'digital', noise: 'off', prep: '0', clock: 'remain', coach: 'off', events: 'off' };
 const seedOf = c => ({ seenWelcome: true, mig: 1, records: recs, cfg: { ...cfg, ...c }, lastMode: 'suneung', goals: { dday: { label: '수능', date: d(-330) }, targets: { '국어': 90 } } });
 const context = async (o, c = {}) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', ...o });
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await localMode(ctx);
+  // 글꼴 CDN이 막힌 환경에선 Pretendard 대신 설치된 한글 글꼴로 그려요(엉뚱한 대체 글꼴이 'ss06'으로 숫자를 네모로 그리는 것 방지)
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => /pretendard/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/css', body: FONT }) : r.abort()); await localMode(ctx);
   await ctx.route(/\/api\/ai/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '점검용 응답입니다.' }) }));
   await ctx.addInitScript(s => { window.print = () => {}; if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); }, seedOf(c));
   const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(e.message));
@@ -43,6 +45,8 @@ try {
       const r = await p.evaluate(dark => {
         const iw = innerWidth, name = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].join('.') : '');
         const res = { over: document.documentElement.scrollWidth - iw, out: [], white: [] };
+        // 고른 칩·탭·실전쌤 단추는 테마가 일부러 글자색(--ink) 바탕으로 뒤집어 칠해요(css/theme.css .btn.ai, .seg button.on, .chipb.on). 그 색은 흰 바탕 경고에서 빼요
+        const ink = (() => { const t = document.createElement('i'); t.style.background = 'var(--ink)'; document.body.append(t); const c = getComputedStyle(t).backgroundColor; t.remove(); return c; })();
         // 가로로 스크롤되는 칸(표·답안지 등) 안쪽은 넘쳐도 돼요
         const inScroller = el => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll|hidden|clip/.test(s.overflowX)) return true; } return false; };
         for (const el of document.querySelectorAll('#app *')) {
@@ -51,7 +55,7 @@ try {
           // 그림 바탕(그라데이션 배너) 위의 흰 단추는 일부러 그런 거라 빼요
           const onArt = () => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).backgroundImage !== 'none') return true; return false; };
           if (dark && b.width * b.height > 2500 && !el.closest('.omr,.sheet,.pp,.paperv,.dash-art,.dexample,[aria-hidden=true],img,svg,canvas,video')) {
-            const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
+            const bg = getComputedStyle(el).backgroundColor, m = bg === ink ? null : bg.match(/[\d.]+/g)?.map(Number);
             if (m && (m[3] ?? 1) > .6 && m[0] > 225 && m[1] > 225 && m[2] > 225 && !onArt()) res.white.push(name(el));
           }
         }

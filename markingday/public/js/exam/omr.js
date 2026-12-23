@@ -109,7 +109,7 @@ export function renderOMR(el, sess, mode) {
   const colH = n => HDR + n * (lay.rh || RH);
   const colHTML = qs => `<div class="colh"><span>문번</span><span>답&emsp;란</span></div>${qs.map(q => `<div class="r ${q % 5 === 0 ? 'five' : ''}">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span>${bubbles(q, sess)}${hintH(q, sess.strip?.[q])}</div>`).join('')}`;
   const sqHTML = q => `<div class="sqh">${live ? flagBtn(q, sess) : ''}<span class="n">${q}</span><span class="bn">번</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output>`;
-  let body = '', H = lay.h || 576, showName = true;
+  let body = '', H = lay.h || 576, showName = true, left = 383; // left: 위쪽 줄 답란이 시작하는 x
   // 답란 자리: 과목별로 사진과 같은 자리에 놓고, 맞지 않으면(맞춤 시험지 등) 오른쪽부터 차례로 채워요
   const cap = (lay.slots || []).reduce((a, sl) => a + sl[3], 0);
   const fixed = mc.length <= cap && short.length <= (lay.shorts?.length || 0);
@@ -120,6 +120,7 @@ export function renderOMR(el, sess, mode) {
   } else {
     let x0 = 383; const xMax = 712, need = runs.length * 110 + short.length * 55;
     if (need > xMax - x0 + 10) { x0 = 208; showName = false; }
+    left = x0;
     let x = x0, y = 80, rowH = 0;
     const place = (w, h, cls, inner) => { if (x + w > xMax + 2 && x > x0) { x = x0; y += rowH + 14; rowH = 0; } body += at(x, y, w, h, cls, inner); x += w + 9; rowH = Math.max(rowH, h); };
     runs.forEach(r => place(101, colH(r.length), 'col', colHTML(r)));
@@ -130,7 +131,9 @@ export function renderOMR(el, sess, mode) {
     short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에만 마킹합니다.</p>`
     : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '탐구는 고른 과목마다 답안지를 한 장씩 사용합니다. 두 과목을 모두 풀어야 끝납니다.' : '사회·과학 두 영역을 모두 풀어야 합니다.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
   // 왼쪽 칸: 제목, 학교·성명, 필적 확인란, 수험번호, 감독관 확인
-  let L = at(30, 34, 330, 62, 'sh1', `<small>수능실전 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
+  // 제목 칸은 답란이 위쪽(y<96)에서 시작하는 답안지(수학)에선 그 답란 앞까지만 차지해요
+  const shW = Math.min(330, left - 36, ...(fixed ? lay.slots : []).filter(s => s[1] < 96).map(s => s[0] - 36));
+  let L = at(30, 34, shW, 62, 'sh1', `<small>수능실전 실전 답안지</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
   L += at(28, 101, 169, 41, 'namebox', `<div class="nr"><i>학교(학원)</i><span></span></div><div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(store.get('name', ''))}" aria-label="성명"></div>`);
   if (sun) {
     L += at(28, 146, 176, 24, 'snote', `※ 문제지 표지에 있는 필적 확인 문구를 아래 '필적 확인란'에 또박또박 옮겨 적으세요.`);
