@@ -64,7 +64,7 @@ export async function copyPage(ctx, reopen) {
       ok.forEach(c => { const b = boxes.find(t => t.value === c.id); if (b) { b.checked = false; b.disabled = true; b.nextElementSibling?.insertAdjacentHTML('beforeend', ' <small class="muted">복사 완료</small>'); } });
       const msg = $('#accpmsg');
       if (bad.length) {
-        if (msg) msg.textContent = `${bad.map(([c]) => c.name).join(', ')}에는 복사하지 못했습니다. ${why(bad[0][1])}. 다시 누르면 해당 반만 복사합니다.`;
+        if (msg) msg.textContent = `${bad.map(([c]) => c.name).join(', ')}에는 복사하지 못했습니다. ${why(bad[0][1])} 다시 누르면 해당 반만 복사합니다.`;
         toast(ok.length ? `${ok.length}개 반에 복사되었습니다. ${bad.length}개 반은 복사하지 못했습니다.` : '복사하지 못했습니다. ' + why(bad[0][1]));
       } else { if (msg) msg.textContent = `${ok.length}개 반에 복사되었습니다.`; toast(`${ok.length}개 반에 복사되었습니다.`); }
       msg?.focus();

@@ -145,10 +145,9 @@ export function drawReview() {
     store.set('customExams', list);
     const pf = d.paperFiles; scanDraft = null;
     let withPaper = false, paperFail = false;
-    if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf); paperFail = !withPaper; } catch { paperFail = true; } }
+    if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); paperFail = !withPaper; } catch { paperFail = true; } } // 왜 못 붙였는지는 attachPaper가 알려요
     prunePapers(list.map(x => x.id)).catch(() => {});
     toast(`"${ce.name}" OMR이 저장되었습니다${withPaper ? ' · 시험지도 화면에서 풀 수 있습니다' : ''} · 시작을 누르면 바로 시험을 볼 수 있습니다.`);
-    if (paperFail) setTimeout(() => toast('시험지 파일은 저장하지 못했습니다. OMR은 만들어졌습니다.'), 1800);
     if (all.length > list.length) setTimeout(() => toast('OMR은 30개까지 보관할 수 있어 가장 오래된 것을 삭제했습니다.'), paperFail ? 3600 : 1800);
     if ($('#scanup')) omrscan();
   };

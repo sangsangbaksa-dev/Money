@@ -8,7 +8,7 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'markingday-v171', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
+const V = 'markingday-v172', CORE = V + '-core', RUN = V + '-run', FONT = 'markingday-font-1', PDFJS = 'markingday-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'markingday-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
@@ -53,10 +53,19 @@ async function same(a, b) {
   try { return (await a.text()) === (await b.text()); } catch { return true; }
 }
 // 앱 파일 전체를 새로 받아, 모두 정상일 때만 한꺼번에 바꿔 넣어요.
+// 저장 공간이 모자라 일부만 바뀌면 새 파일과 옛 파일이 섞여 화면이 안 떠요. 옛것으로 되돌리고, 그것도 안 되면 비워서 서버에서 받게 해요.
+async function swap(rs) {
+  const c = await caches.open(CORE), keys = FILES.map(abs);
+  const olds = await Promise.all(keys.map(k => c.match(k).then(async r => (r ? new Response(await r.arrayBuffer(), { status: r.status, headers: r.headers }) : null))));
+  const put = list => Promise.allSettled(list.map((r, i) => (r ? c.put(keys[i], r) : c.delete(keys[i])))).then(x => x.every(y => y.status === 'fulfilled'));
+  if (await put(rs)) return true;
+  if (!(await put(olds))) await Promise.all(keys.map(k => c.delete(k)));
+  return false;
+}
 let updating = null;
 function refreshAll() {
   if (!updating) updating = Promise.all(FILES.map(f => fetch(fresh(f))))
-    .then(rs => (rs.every(good) ? caches.open(CORE).then(c => Promise.all(rs.map((r, i) => c.put(abs(FILES[i]), r)))).then(notify) : 0))
+    .then(rs => (rs.every(good) ? swap(rs).then(ok => ok && notify()) : 0))
     .catch(() => {}).finally(() => { updating = null; });
   return updating;
 }

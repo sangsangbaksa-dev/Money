@@ -2,11 +2,14 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, num, recs, revive, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
+import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, studyLog, todos, week, wrongItems } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
 import { cleanTags, exportStats, gradeOf, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
 import { cleanRecord, isKey as key } from '../lib/clean-record.js';
+import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
+// 기기에 못 쓰면 바로 멈춰요. 메모리에만 두고 불러왔다고 하지 않아요
+const FULL = 'full', put = (k, v) => { if (!store.set(k, v, { durable: true })) throw FULL; };
 
 // ───────── 분석 ─────────
 const PAGE = 20; let shown = PAGE, shownFor = ''; // 시험 기록 목록은 나눠서 그려요
@@ -108,37 +111,37 @@ export function weakplanPayload(R) {
 }
 export const backupCard = () => `<div class="card tools"><span class="muted">시험 기록·오답노트·공부 시간을 파일로 따로 보관할 수 있습니다. 암기 카드까지 모두 담으려면 <button class="link" data-go="lf-backup">전체 백업</button>을 쓰세요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
-  const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), ...exportStats() });
+  const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), photoNotes: photoNotes(), ...exportStats() });
   $('#exp').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.download = `markingday-${today()}.json`; a.click(); } catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); } };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
   $('#imp').onchange = async e => {
     try {
       const f = e.target.files[0];
       if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 마킹데이에서 내보낸 파일인지 확인해 주세요');
-      let skip = 0, cut = 0;
+      let skip = 0, cut = 0, lost = 0;
       const d = JSON.parse(await f.text()), inR = Array.isArray(d) ? d : d?.records;
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => String(v ?? '').slice(0, n);
       const ids = new Set(recs().map(r => String(r.id)));
       const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(cleanRecord);
+      put('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
       revive(inRecs.map(r => r.id));
-      store.set('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
       if (isObj(d.notes)) {
         const add = {}, cur = store.get('notes', {});
         for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };
-        store.set('notes', { ...add, ...(isObj(cur) ? cur : {}) });
+        put('notes', { ...add, ...(isObj(cur) ? cur : {}) });
       }
       if (Array.isArray(d.study)) {
         const sid = new Set(studyLog().map(x => String(x.id)));
-        const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))) })).filter(x => !sid.has(x.id) && sid.add(x.id));
+        const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))), ...(x.manual ? { manual: 1 } : {}) })).filter(x => !sid.has(x.id) && sid.add(x.id));
         const all = studyLog().concat(add);
         cut = Math.max(0, all.length - 2000);
-        store.set('study', all.slice(-2000));
+        put('study', all.slice(-2000));
       }
       if (isObj(d.goals) && !goalsData().dday.date) {
         const dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
-        store.set('goals', { dday: { label: S(dd.label ?? '수능', 16), date: isDay(dd.date) ? dd.date : '' }, targets: Object.fromEntries(Object.entries(tg).filter(([k, v]) => k.length <= 30 && key(v) && Number.isFinite(+v)).map(([k, v]) => [k, Math.min(1000, Math.max(0, +v))])) });
+        put('goals', { dday: { label: S(dd.label ?? '수능', 16), date: isDay(dd.date) ? dd.date : '' }, targets: Object.fromEntries(Object.entries(tg).filter(([k, v]) => k.length <= 30 && key(v) && Number.isFinite(+v)).map(([k, v]) => [k, Math.min(1000, Math.max(0, +v))])) });
       }
       if (isObj(d.todos)) {
         const t = todos();
@@ -147,12 +150,18 @@ export function bindBackup() {
           const v = l.filter(x => isObj(x) && String(x.t ?? '').trim()).slice(0, 50).map(x => ({ t: S(x.t).trim(), done: !!x.done, ...(num(x.min) > 0 ? { min: Math.min(600, Math.round(num(x.min))) } : {}) }));
           if (v.length) t[k] = v;
         }
-        const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; store.set('todos', t);
+        const keys = Object.keys(t).sort(); while (keys.length > 60) delete t[keys.shift()]; put('todos', t);
+      }
+      if (Array.isArray(d.photoNotes)) {
+        const cur = photoNotes(), have = new Set(cur.map(x => x.id));
+        const add = cleanPhotoNotes(d.photoNotes.slice(0, 500), today()).map(x => ({ ...x, id: S(x.id, 40), subject: S(x.subject, 20), title: S(x.title), k: S(x.k, 12), ai: S(x.ai, 6000), sim: S(x.sim, 6000), memo: S(x.memo, 400) })).filter(x => !have.has(x.id) && have.add(x.id));
+        const room = Math.max(0, PHOTO_MAX - cur.length); lost = Math.max(0, add.length - room);
+        if (room && add.length) put('photoNotes', [...add.slice(-room), ...cur]);
       }
       try { importStats(d); } catch {}
-      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`].filter(Boolean).join('. ');
+      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`].filter(Boolean).join('. ');
       toast(note ? `불러왔습니다. ${note}` : '불러왔습니다'); records();
-    } catch { toast('백업 파일을 읽지 못했습니다'); }
+    } catch (x) { toast(x === FULL ? '저장 공간이 부족해 백업을 다 불러오지 못했습니다. 필요 없는 기록을 지운 뒤 다시 불러오세요' : '백업 파일을 읽지 못했습니다'); if (x === FULL) records(); }
   };
 }
 const r1 = v => Math.round(v * 10) / 10, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);

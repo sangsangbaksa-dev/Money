@@ -7,13 +7,16 @@ import { renderOMR } from './omr.js';
 import { customExams, customSpec } from './scan.js';
 
 // ───────── 시험지 파일 (기기에만 보관) ─────────
-export async function attachPaper(id, files) {
+// wait: 부른 쪽이 먼저 띄우는 안내에 가리지 않게 기다리는 시간
+export async function attachPaper(id, files, wait = 0) {
+  const later = msg => setTimeout(() => toast(msg), wait);
   try {
     const rec = await readPaperFiles(files);
-    await savePaper(id, rec);
+    const kept = await savePaper(id, rec);
     store.set('customExams', customExams().map(x => x.id === id ? { ...x, paper: { kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) } } : x));
+    if (!kept) later('저장 공간이 부족해 이 탭을 닫으면 시험지가 사라집니다.');
     return true;
-  } catch (err) { const m = err?.message || ''; toast(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.' : (/[가-힣]/.test(m) ? m : '시험지를 열 수 없습니다.')); return false; }
+  } catch (err) { const m = err?.message || ''; later(!/[가-힣]/.test(m) && /pdf|import|module|fetch/i.test(m) ? '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.' : (/[가-힣]/.test(m) ? m : '시험지를 열 수 없습니다.')); return false; }
 }
 export const NOPAPER = '이 기기에 시험지 파일이 없습니다. 내가 만든 OMR에서 시험지를 다시 연결하세요.';
 let printing = false; // 인쇄 버튼을 연달아 눌러도 한 번만 준비해요

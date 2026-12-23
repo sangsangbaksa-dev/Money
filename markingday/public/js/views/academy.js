@@ -9,15 +9,20 @@ import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './acade
 import { moveHtml, wireMove } from './academy-move.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
-import { parseRoster } from '../domain/academy.js';
+import { byExam, oddNames, parseRoster } from '../domain/academy.js';
 import { academyDemo } from './academy-demo.js';
 
 export { parseRoster }; // 예전 테스트가 여기서 가져가요
 
 // 지금 보는 곳: { org, cls } (학원·반 객체). 화면을 다시 그려도 유지돼요
-const at = { org: null, cls: null, tab: 'roster' };
+const at = { org: null, cls: null, tab: 'roster', draft: null };
+// 아직 등록하지 않은 명단: 화면을 다시 그려도 살려 두고, 나가기 전에 물어봐요
+const draftOf = id => (at.draft?.id === id ? at.draft.text : '');
+const unsaved = () => !!at.draft?.text.trim();
+const leave = f => async () => { if (unsaved() && !await ask('붙여 넣은 명단을 아직 등록하지 않았습니다. 이동하면 사라집니다.', '지우고 이동')) return; at.draft = null; f(); };
+addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); });
 // 로그아웃·다른 계정 로그인 때 앞사람의 학원·반이 남지 않게 비워요
-export const resetAcademy = () => { at.org = at.cls = null; at.tab = 'roster'; academy.listed = false; seq++; };
+export const resetAcademy = () => { at.org = at.cls = at.draft = null; at.tab = 'roster'; academy.listed = false; seq++; };
 // 늦게 온 응답이 다른 화면을 덮지 않게: 그릴 때마다 번호를 올리고, 기다린 뒤 번호가 그대로인지 봐요
 let seq = 0;
 const stale = my => my !== seq || !location.hash.startsWith('#academy');
@@ -86,7 +91,7 @@ export async function academy() {
   $('#acjoin').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return; busy(b, true);
     try { const id = await A.joinOrg(f.elements.c.value, myName()); store.set('acOrg', id); academy.listed = false; toast('학원에 참여했습니다.'); await academy(); }
-    catch (er) { toast(/invalid code/.test(er.message) ? '코드가 올바르지 않거나 이미 사용된 코드입니다.' : /too many tries/.test(er.message) ? '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요.' : '참여하지 못했습니다. ' + er.message); busy(b, false); }
+    catch (er) { toast('참여하지 못했습니다. ' + A.why(er)); busy(b, false); }
   };
 }
 
@@ -131,7 +136,7 @@ async function orgPage() {
     busy(b, true);
     // 같은 이름 반이 이미 있으면 한 번 물어봐요 (답안지·성적표에서 헷갈려요)
     if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있습니다. 같은 이름으로 또 만드시겠습니까?`, '만들기')) return busy(b, false);
-    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { fail(er); orgPage(); }
+    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
   };
   $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사되었습니다)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보내시겠습니까? 담당 반은 원장님이 계속 볼 수 있습니다.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
@@ -154,14 +159,18 @@ async function classPage() {
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 삭제</button></div></header>
   <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}">누적 성적표</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
-  $('#acback').onclick = () => { at.cls = null; orgPage(); };
-  $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
+  const wireNav = () => {
+    $('#acback').onclick = leave(() => { at.cls = null; orgPage(); });
+    $$('[data-tab]').forEach(b => { const go = () => { at.tab = b.dataset.tab; classPage(); }; b.onclick = b.dataset.tab === at.tab ? go : leave(go); });
+  };
+  wireNav();
   let st = [], ex = [], pr = null; const my = ++seq;
   try {
     [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
     if (at.tab === 'parent' || at.tab === 'book') pr = await loadClassResults(ex);
   } catch (e) { if (!stale(my)) loadFail(e, classPage); return; }
   if (stale(my)) return;
+  ex = [...ex].sort((a, b) => byExam(b, a)); // 최신 시험이 위로
   const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'book' ? bookHtml(st, pr) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
     ${rosterTable(st)}
@@ -174,25 +183,26 @@ async function classPage() {
     ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
-  $('#acback').onclick = () => { at.cls = null; orgPage(); };
-  $$('[data-tab]').forEach(b => b.onclick = () => { at.tab = b.dataset.tab; classPage(); });
-  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = null; orgPage(); } catch (e) { fail(e); } } };
+  wireNav();
+  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = at.draft = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
   if (at.tab === 'roster') wireMove({ org: o, cls: c, st });
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
   if (ta) {
+    ta.value = draftOf(c.id);
     // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요
     const skipped = (txt, n) => Math.max(0, txt.split(/\r?\n/).filter(l => l.trim()).length - n);
-    ta.oninput = () => { const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') : ''; };
+    ta.oninput = () => { at.draft = { id: c.id, text: ta.value }; const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') + (oddNames(l).length ? ` · 숫자가 많거나 너무 긴 이름 ${oddNames(l).length}명(${oddNames(l).slice(0, 3).join(', ')})이 있습니다` : '') : ''; };
+    if (ta.value) ta.oninput();
     $('#acadd').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
       try {
       const list = parseRoster(ta.value); if (!list.length) return toast('등록할 학생이 없습니다.');
       if (st.length + list.length > 300) return toast('한 반에는 300명까지 등록할 수 있습니다.');
       if (!await confirmDups(st, list)) return;
-      const r = await A.addStudents(o.id, c.id, list); toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); classPage();
+      const sent = ta.value, r = await A.addStudents(o.id, c.id, list); if (draftOf(c.id) === sent) at.draft = null; toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); if (at.cls?.id === c.id) classPage();
       } catch (er) { fail(er); } finally { btn.disabled = false; }
     };
   }

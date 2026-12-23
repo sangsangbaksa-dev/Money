@@ -193,14 +193,16 @@ export function register(api) {
   // ───────── 6. 데이터 관리 ─────────
   // 이 기기·이 계정에만 뜻이 있는 값은 백업에 넣지도, 되돌리지도 않아요(owner를 되돌리면 다른 계정 데이터로 보고 전부 지워요)
   const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.kvBase', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
-  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
-  const mdKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && !SKIP.has(n)) k.push(n); } } catch {} return k.sort(); };
+  // 진행 중인 시험·타이머도 넣지 않아요. 옛 백업을 되돌리면 지금 답안이 지워지거나 며칠 전 타이머가 이어져요
+  const skip = k => SKIP.has(k) || /Run$/.test(k) || k === 'md.st.pomoNext';
+  const NAMES = { examRun: '진행 중인 시험', records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
+  const mdKeys = all => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && (all || !skip(n))) k.push(n); } } catch {} return k.sort(); };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
   const keyLabel = k => { const s = k.slice(3); if (NAMES[s]) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
 
   function backupView() {
     const keys = mdKeys();
-    const sizes = keys.map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
+    const sizes = mdKeys(true).map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
     const grouped = {}; sizes.forEach(([k, v]) => { const l = keyLabel(k); grouped[l] = (grouped[l] || 0) + v; });
     const top = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
     const used = sizes.reduce((s, [, v]) => s + v, 0);
@@ -260,7 +262,7 @@ export function register(api) {
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
       if (!src) return bad('마킹데이 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
       if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
-      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !SKIP.has(k) && typeof v === 'string' && k.length < 200);
+      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !skip(k) && typeof v === 'string' && k.length < 200);
       if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
       const broken = entries.filter(([, v]) => { try { JSON.parse(v); return false; } catch { return true; } });
       if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
@@ -269,10 +271,14 @@ export function register(api) {
       const overlap = entries.filter(([k]) => localStorage.getItem(k) != null).length;
       if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
       if ($('#lfbSafe').checked) exportAll(true);
-      let fail = 0;
-      entries.forEach(([k, v]) => { try { store.set(k.slice(3), JSON.parse(v)); if (localStorage.getItem(k) == null) fail++; } catch { fail++; } });
+      // 하나라도 기기에 못 쓰면 전부 되돌려요. 반만 바뀐 채로 두지 않아요
+      const was = entries.map(([k]) => [k, localStorage.getItem(k)]);
+      if (!entries.every(([k, v]) => store.set(k.slice(3), JSON.parse(v), { durable: true }))) {
+        was.forEach(([k]) => localStorage.removeItem(k));
+        was.forEach(([k, v]) => { try { if (v != null) localStorage.setItem(k, v); } catch {} });
+        return bad('저장 공간이 부족해 복원하지 못했습니다. 지금 데이터는 그대로입니다. 필요 없는 기록을 지운 뒤 다시 시도하세요.');
+      }
       try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => id != null)); } catch {}
-      if (fail) return bad(`${fail}개 항목을 저장하지 못했습니다. 저장 공간이 부족할 수 있습니다.`);
       toast('복원했습니다. 화면을 새로 불러옵니다.');
       setTimeout(() => location.reload(), 1000);
     };

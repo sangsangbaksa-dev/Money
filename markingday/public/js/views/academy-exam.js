@@ -5,7 +5,7 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classNotice, typeAnalysis, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, mendExam, mendResult, typeAnalysis, classStats as stats, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
@@ -22,10 +22,24 @@ const leave = f => async () => { const what = unsaved(); if (!what || await ask(
 addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); }); // 새로고침·창 닫기 전에도 한 번 물어봐요
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
 const meta = x => [x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ');
+// 저장된 점수가 지금 정답·배점과 안 맞는 학생인지 봐요. 채점은 문항 수까지만 해요
+const stale = (x, r) => { const g = A.grade(x, r.answers); return r1(+r.score) !== g.score || r1(+r.max) !== g.max || String(wrongOf(r)) !== String(g.wrong); };
+// 안 맞는 학생만 다시 채점해서 저장해요. 한 명이 실패해도 나머지는 계속해요
+async function regrade(x, rs) {
+  let done = 0, left = 0;
+  for (const r of rs.filter(r => stale(x, r))) {
+    const ans = [...(r.answers || [])]; while (ans.length < x.n) ans.push(0);
+    try { await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: r.roster_id, answers: ans, ...A.grade(x, ans) }); done++; } catch { left++; }
+  }
+  return { done, left };
+}
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
 export function examEdit({ org, cls, exam: x0, back }) {
+  x0 &&= mendExam(x0);
   const x = x0 || { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() };
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
+  // 새 시험이거나 100점을 똑같이 나눈 시험이면, 문항 수가 바뀔 때 배점을 다시 나눠요
+  const auto = !x0 || even || String(x0.points) === String(parsePoints('', x0.n).points);
   app.innerHTML = hdr(x0 ? '시험 수정' : '새 시험') + `
   <form class="card acform" id="acx">
     <label>시험 이름<input name="t" maxlength="60" required value="${esc(x.title)}" placeholder="예: 12월 2주 단원평가"></label>
@@ -37,6 +51,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
     <p class="muted small" id="acxa"></p>
     <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
+    <p class="muted small" id="acxp" role="status" hidden></p>
     ${tagField(x)}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 삭제</button>` : ''}
@@ -47,8 +62,19 @@ export function examEdit({ org, cls, exam: x0, back }) {
     const n = +f.elements.n.value || 0, k = +f.elements.k.value, c = keyCheck(f.elements.a.value, n, k), w = keyWarnings(c, k);
     $('#acxa').textContent = `${c.typed}/${n}문항 입력${c.typed ? ' · ' + keyGroups(c.a) : ''}`;
     const el = $('#acxw'); el.textContent = w.join(' · '); el.hidden = !w.length;
+    // 배점 합계가 100점이 아니면 보여 줘요
+    const P = parsePoints(f.elements.p.value, n), sum = r1(P.points.reduce((s, v) => s + v, 0)), h = $('#acxp');
+    h.hidden = !(n > 0 && P.ok && sum !== 100); h.textContent = h.hidden ? '' : `배점 합계 ${sum}점`;
   };
-  f.oninput = show; show();
+  // 배점 칸을 손대지 않았으면 문항 수가 바뀔 때 칸을 비워 100점으로 다시 나눠요
+  const p0 = f.elements.p.value; let typed = false;
+  f.oninput = e => {
+    const t = e.target.name;
+    if (t === 'p') typed = true;
+    if (t === 'n' && x0 && auto && !typed) f.elements.p.value = +f.elements.n.value === +x0.n ? p0 : '';
+    show();
+  };
+  show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = leave(() => (x0 ? examPage({ org, cls, exam: x0, back }) : back()));
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
@@ -65,18 +91,26 @@ export function examEdit({ org, cls, exam: x0, back }) {
     const P = parsePoints(f.elements.p.value, n);
     if (!P.ok && !(await ask(`${P.why}. 100점 만점으로 균등 배분하여 저장하시겠습니까?`, '균등 배분 저장'))) return;
     const points = P.points;
+    // 채점한 학생이 있는 시험의 문항 수를 줄일 때는 한 번 더 물어봐요
+    if (x0 && n < +x0.n) {
+      let had; try { had = (await A.results(x0.id)).length; } catch (er) { return fail(er); }
+      if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
+    }
     const b = $('button.pri', f); b.disabled = true;
     try {
       const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) });
       keepTexts(saved.id, qt);
-      // 정답·배점·문항 수가 바뀌면 이미 채점한 학생도 새 정답으로 다시 채점해요
-      if (x0 && (ansStr(x0.answers) !== ansStr(a) || String(x0.points) !== String(points) || +x0.n !== n)) {
-        let rs = [];
-        try { rs = await A.results(saved.id);
-          for (const r of rs) { const ans = fullAns(ansStr(r.answers), n, k); await A.saveResult({ org_id: saved.org_id, exam_id: saved.id, roster_id: r.roster_id, answers: ans, ...A.grade(saved, ans) }); }
-        } catch { b.disabled = false; return toast('시험은 저장되었으나 재채점이 중단되었습니다. 저장을 한 번 더 눌러 주세요.'); }
-        if (rs.length) toast(`저장되었습니다. ${rs.length}명을 새 정답으로 다시 채점했습니다.`); else toast('저장되었습니다.');
-      } else toast('저장되었습니다.');
+      // 시험은 저장됐어요. 여기서 나가도 '저장하지 않았습니다'라고 묻지 않게 적어 둬요
+      $$('input:not([type=file]), textarea', f).forEach(i => { i.defaultValue = i.value; });
+      // 저장할 때마다 저장된 점수를 지금 정답과 견줘 다른 학생만 다시 저장해요. 지난번에 못 한 학생도 여기서 이어져요
+      let done = 0, left = 0;
+      if (x0) {
+        x0 = saved;
+        try { ({ done, left } = await regrade(saved, await A.results(saved.id))); }
+        catch { b.disabled = false; return toast('시험은 저장되었으나 채점 결과를 불러오지 못했습니다. 저장을 한 번 더 눌러 주세요.'); }
+      }
+      if (left) { b.disabled = false; return toast(`시험은 저장되었으나 ${left}명을 다시 채점하지 못했습니다. 저장을 한 번 더 눌러 주세요.`); }
+      toast(done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.');
       // 저장하는 동안 뒤로 갔으면 지금 보는 화면을 덮지 않아요
       if (f.isConnected) examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
@@ -86,7 +120,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx) {
   if (!location.hash.startsWith('#academy')) return;
-  const { org, cls, exam: x, back } = ctx; ctx.tab ||= 'grade'; const my = ++seq;
+  const { org, cls, back } = ctx, x = mendExam(ctx.exam); ctx.tab ||= 'grade'; const my = ++seq;
   const top = hdr(x.title, `<button class="link" id="acedit">시험 수정</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
@@ -94,15 +128,22 @@ export async function examPage(ctx) {
   $('#acback').onclick = () => { ++seq; back(); };
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   let st = ctx.roster || [], rs = [];
-  try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; }
+  try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; rs = rs.map(r => mendResult(ctx.exam, r)); }
   catch (e) { if (my === seq) { const box = $('.acload'); if (box) { box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(why(e))}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = () => examPage(ctx); } else fail(e); } return; }
   if (my !== seq || !location.hash.startsWith('#academy')) return;
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
-  app.innerHTML = top + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
+  const off = ctx.tab === 'grade' || ctx.tab === 'report' ? rs.filter(r => stale(x, r)).length : 0;
+  const offHtml = off ? `<div class="card"><p class="danger">점수가 지금 정답·배점과 맞지 않는 학생이 ${off}명 있습니다.</p><button class="btn" id="acregrade">다시 채점</button></div>` : '';
+  app.innerHTML = top + offHtml + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st));
   $('#acback').onclick = leave(back);
   $('#acedit').onclick = leave(() => examEdit({ org, cls, exam: x, back }));
   $('#accopy').onclick = leave(() => copyPage(ctx, () => examPage(ctx)));
   $$('[data-xt]').forEach(b => b.onclick = leave(() => { ctx.tab = b.dataset.xt; examPage(ctx); }));
+  $('#acregrade')?.addEventListener('click', leave(async () => {
+    const btn = $('#acregrade'); btn.disabled = true; const { done, left } = await regrade(x, rs);
+    toast(left ? `${done}명을 다시 채점했습니다. ${left}명은 저장하지 못했으니 한 번 더 눌러 주세요.` : `${done}명을 다시 채점했습니다.`);
+    if (btn.isConnected) examPage(ctx);
+  }));
   if (ctx.tab === 'grade') wireGrade(ctx, x, st, byR);
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   if (ctx.tab === 'report') { $('#acsms')?.addEventListener('click', () => {
@@ -123,14 +164,18 @@ function gradeHtml(x, st, byR) {
   return `<div class="card"><div class="dash-title"><h2>답 입력 <small id="acdone">${done}/${st.length}명 채점</small></h2></div>
     <p class="muted">학생이 마킹한 답을 숫자로 이어서 입력합니다. 마킹하지 않은 문항은 0 또는 -로 입력하세요. Enter를 누르면 저장 후 다음 학생으로 이동하며, 위아래 방향키로 줄을 옮길 수 있습니다.</p>
     <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(s.name)}</b>
-      <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr(r.answers)) : ''}" placeholder="${x.n}문항" aria-label="${esc(s.name)} 답">
+      <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr((r.answers || []).slice(0, x.n))) : ''}" placeholder="${x.n}문항" aria-label="${esc(s.name)} 답">
       <span class="acsc">${r ? `${r1(r.score)}<small>/${r1(r.max)}</small>` : ''}</span></div>`; }).join('')}</div>
     ${pasteHtml(x)}
     <button class="btn pri" id="acsaveall">입력한 것 모두 저장</button></div>`;
 }
 function wireGrade(ctx, x, st, byR) {
   const rows = $$('.acgr');
-  const live = row => { const a = parseAns($('input', row).value, x.n, x.choices); const g = A.grade(x, a); $('.acsc', row).innerHTML = a.length ? `${g.score}<small>/${g.max}</small>${a.length < x.n ? ` <em>${a.length}/${x.n}</em>` : ''}` : ''; };
+  const live = row => {
+    const all = parseAns($('input', row).value, 999, x.choices), a = all.slice(0, x.n), g = A.grade(x, a), over = all.length - x.n;
+    const note = over > 0 ? `${over}개 더 입력` : a.length < x.n ? `${a.length}/${x.n}` : '';
+    $('.acsc', row).innerHTML = a.length ? `${g.score}<small>/${g.max}</small>${note ? ` <em>${note}</em>` : ''}` : '';
+  };
   // 같은 줄 저장은 차례로: Enter 저장이 끝나기 전에 "모두 저장"을 눌러도 그 저장을 기다렸다가 확인해요
   const busy = new Map();
   const save = row => {
@@ -146,18 +191,21 @@ function wireGrade(ctx, x, st, byR) {
     // 한글 자판 등으로 숫자가 하나도 안 들어갔으면 0점으로 저장하지 않아요
     if (!a.length) throw new Error(`${s.name} 답에 숫자가 없습니다. 숫자로 입력해 주세요.`);
     while (a.length < x.n) a.push(0);
-    if (old && ansStr(old.answers) === ansStr(a)) { inp.defaultValue = v; return; }
-    byR[s.id] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: s.id, answers: a, ...A.grade(x, a) });
+    const kept = old?.answers || [];
+    if (old && ansStr(kept.slice(0, x.n)) === ansStr(a)) { inp.defaultValue = v; return; }
+    // 문항 수를 줄이기 전에 적어 둔 뒤쪽 답은 그대로 보관해요
+    byR[s.id] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: s.id, answers: [...a, ...kept.slice(x.n)], ...A.grade(x, a) });
     count(); inp.defaultValue = v;
     if (inp.value.trim() === v) row.classList.add('saved'); // 저장하는 사이에 고쳤으면 저장됨 표시는 안 해요
   };
   const go = j => rows[j] && $('input', rows[j]).focus();
   rows.forEach((row, i) => {
     const inp = $('input', row); inp.oninput = () => { row.classList.remove('saved'); live(row); };
-    inp.onkeydown = async e => {
+    inp.onkeydown = e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return go(i + (e.key === 'ArrowDown' ? 1 : -1)); }
       if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault();
-      try { await save(row); go(i + 1); } catch (er) { fail(er); }
+      // 커서부터 옮기고 저장은 뒤에서 해요. 늦게 끝난 저장이 커서를 다시 옮기지 않게
+      const done = save(row); go(i + 1); done.catch(fail);
     };
   });
   wirePaste(x, st);
@@ -165,6 +213,9 @@ function wireGrade(ctx, x, st, byR) {
     const btn = e.target; btn.disabled = true; const bad = []; // 숫자 없는 줄은 건너뛰고 나머지 학생은 계속 저장해요
     try {
       for (const r of rows) { try { await save(r); } catch (er) { if (/숫자/.test(er?.message || '')) bad.push($('b', r).textContent); else throw er; } }
+      // 저장하는 동안 고친 칸이 남았으면 화면을 넘기지 않아요
+      const left = rows.filter(r => { const i = $('input', r); return i.value.trim() !== i.defaultValue.trim() && !bad.includes($('b', r).textContent); }).length;
+      if (left) { toast(`저장하는 동안 고친 답이 ${left}개 있습니다. "입력한 것 모두 저장"을 다시 눌러 주세요.`); btn.disabled = false; return; }
       if (bad.length) { toast(`나머지는 저장했습니다. ${bad.join(', ')} 답에 숫자가 없어 제외했습니다.`); btn.disabled = false; return; }
       toast('모두 저장되었습니다.'); if (btn.isConnected) { ctx.tab = 'report'; examPage(ctx); }
     } catch (er) { fail(er); btn.disabled = false; }

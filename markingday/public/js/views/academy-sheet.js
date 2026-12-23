@@ -61,9 +61,9 @@ export function wireScan(ctx, x, st, byR, done) {
       const over = new Set(ok.filter(t => had.has(t.sid)).map(t => t.sid)).size;
       const warn = [miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
       if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
-      for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: a, ...A.grade(x, a) }); }
+      for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); }
         toast(`${new Set(ok.map(t => t.sid)).size}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
-      } catch (er) { toast('저장하지 못했습니다. ' + (/[가-힣]/.test(er?.message || '') ? er.message : '인터넷 연결을 확인해 주세요.')); } finally { btn.disabled = false; }
+      } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
     });
   };
   inp.onchange = async () => {

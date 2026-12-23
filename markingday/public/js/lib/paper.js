@@ -31,10 +31,11 @@ async function op(mode, fn) {
     t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓸 수 없습니다'));
   });
 }
-// 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요
-export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(async () => { if (await db()) mem.delete(id); }, () => void mem.set(id, rec)); // 저장 공간이 없으면 메모리 사본이 유일한 사본이라 지우지 않아요
-export const loadPaper = id => op('readonly', s => s ? s.get(id) : { result: mem.get(id) }).then(r => r ?? mem.get(id), () => mem.get(id));
-export const delPaper = id => op('readwrite', s => s ? s.delete(id) : void mem.delete(id));
+// 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요.
+// 기기에 남았으면 true, 메모리에만 있으면 false를 돌려줘요. 메모리 사본이 있으면 그게 가장 새것이에요.
+export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(async () => { if (!await db()) return false; mem.delete(id); return true; }, () => { mem.set(id, rec); return false; });
+export const loadPaper = id => mem.has(id) ? Promise.resolve(mem.get(id)) : op('readonly', s => s ? s.get(id) : { result: undefined }).catch(() => undefined);
+export const delPaper = id => { mem.delete(id); return op('readwrite', s => s?.delete(id)); };
 const paperIds = async () => await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
 export const paperCount = () => paperIds().then(l => l.length, () => 0);
 export async function prunePapers(keep) {
@@ -53,11 +54,27 @@ export async function readPaperFiles(files) {
     if (files.length > 1) throw new Error('PDF는 한 개만 올려 주세요');
     const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽을 수 없습니다')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
     try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {}
+    await keepDecoders();
     return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now() };
   }
   if (files.some(f => !/^image\//.test(f.type))) throw new Error('PDF 또는 사진만 올릴 수 있습니다');
   if (files.length > 30) throw new Error('사진은 30장까지 올릴 수 있습니다');
+  await checkImages(files);
   return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now() };
+}
+// 스캔본(JPEG2000·JBIG2)을 그리는 도구는 그 쪽을 처음 그릴 때 받아요. 붙일 때 미리 받아 두면
+// 서비스 워커가 저장해서 오프라인에서도 보여요. 못 받아도 붙이기는 계속해요.
+const keepDecoders = () => Promise.all(['openjpeg.wasm', 'jbig2.wasm'].map(f => fetch(BASE + 'wasm/' + f, { signal: AbortSignal.timeout(8000) }).then(r => r.arrayBuffer()).catch(() => {})));
+// 깨진 사진은 시험 화면이 아니라 붙일 때 알려요. 메모리를 아끼려고 한 장씩 열어 봐요
+async function checkImages(files) {
+  if (!globalThis.Image) return;
+  const bad = [];
+  for (const [i, f] of files.entries()) {
+    const u = URL.createObjectURL(f), im = new Image();
+    await new Promise(res => { im.onload = res; im.onerror = () => { bad.push(`${i + 1}번째(${f.name})`); res(); }; im.src = u; });
+    URL.revokeObjectURL(u);
+  }
+  if (bad.length) throw new Error(`열 수 없는 사진이 있어 붙이지 않았습니다: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ` 외 ${bad.length - 3}장` : ''}. 빼고 다시 올려 주세요`);
 }
 // 암호 걸린 PDF·깨진 파일은 pdf.js가 영어 오류("No password given" 등)를 내요. 쉬운 말로 바꾸고, 못 연 작업은 닫아 워커를 돌려줘요.
 // (문구에 "PDF"를 넣지 않아요: 시험지 붙이기 화면이 그 글자를 보면 인터넷 연결 안내로 바꿔 버려요)

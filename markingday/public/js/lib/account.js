@@ -66,6 +66,7 @@ const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.le
 const KEEP = new Set(['theme', 'uid', 'seenWelcome', 'mig', 'plusTrial', 'plusTrialUsed', 'plusWait', 'coachFree']);
 export function wipeLocal() {
   for (const k of lsKeys()) if (!KEEP.has(k)) localStorage.removeItem('md.' + k);
+  globalThis.dispatchEvent?.(new Event('md-wipe'));
   return prunePapers([]).catch(() => {}); // 시험지 파일(IndexedDB)은 조금 뒤에 다 지워져요
 }
 function claim() {

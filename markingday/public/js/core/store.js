@@ -3,12 +3,12 @@ import * as acct from '../lib/account.js';
 export const store = {
   get: (k, d) => { if (k in mem) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v, { durable = false } = {}) => {
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; } catch {
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; flush(); } catch {
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
       mem[k] = v;
-      if (!warned) {
-        warned = true;
+      if (Date.now() - warned > 30000) { // 한 번만 알리면 그 뒤에 적은 것이 사라지는 줄 몰라요
+        warned = Date.now();
         import('./ui.js').then(m => m.toast('저장 공간이 부족해 이 기기에 저장할 수 없습니다. 기록 화면에서 백업을 받아 두세요')).catch(() => {});
       }
     }
@@ -32,5 +32,9 @@ export async function runSync() {
   try { const r = await Promise.race([acct.sync(store), new Promise((_, no) => setTimeout(() => no(new Error('sync timeout')), 60000))]); try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {} if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
   catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
 }
-let warned = false;
-export const mem = {};
+let warned = 0;
+const mem = {};
+// 공간이 모자라 메모리에만 둔 값은, 공간이 생기면 다시 기기에 써요
+function flush() { for (const k in mem) try { localStorage.setItem('md.' + k, JSON.stringify(mem[k])); delete mem[k]; } catch {} }
+// 로그아웃하거나 계정이 바뀌어 기기를 비울 때는 메모리에 둔 것도 버려요(다음 사람에게 넘어가지 않게)
+globalThis.addEventListener?.('md-wipe', () => { for (const k in mem) delete mem[k]; });

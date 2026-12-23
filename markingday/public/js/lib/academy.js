@@ -3,7 +3,18 @@ import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
 // 서버가 영어로 답한 오류(Failed to fetch 등)는 선생님께 뜻이 없어서 쉬운 말로 바꿔요
-export const why = e => (/[가-힣]/.test(e?.message || '') ? e.message : '인터넷 연결을 확인해 주세요.');
+// 저장·불러오기 오류를 선생님이 알 수 있는 말로: 연결 문제, 개수 제한, 서버 문제를 나눠요
+export function why(e) {
+  const m = String(e?.message || e || '');
+  if (/[가-힣]/.test(m)) return m;
+  if (/failed to fetch|fetch failed|networkerror|network request|load failed|timed? ?out|abort/i.test(m)) return '인터넷 연결을 확인해 주세요.';
+  if (/too many academies/i.test(m)) return '학원은 계정 하나에 3개까지 만들 수 있습니다.';
+  if (/too many active invites/i.test(m)) return '아직 사용하지 않은 초대 코드가 너무 많습니다. 만들어 둔 코드를 먼저 사용해 주세요.';
+  if (/too many tries/i.test(m)) return '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요.';
+  if (/invalid code/i.test(m)) return '코드가 올바르지 않거나 이미 사용된 코드입니다.';
+  if (/storage limit/i.test(m)) return '저장할 수 있는 용량을 넘었습니다.';
+  return '서버에 문제가 있습니다. 잠시 뒤 다시 시도해 주세요.';
+}
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
 // 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
 const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 변경되었습니다. 새로 고침해 주세요'); return r; };
