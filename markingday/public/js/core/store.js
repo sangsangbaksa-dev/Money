@@ -91,7 +91,14 @@ export async function runSync() {
     try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {}
     if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} });
     return true;
-  } catch (e) { console.warn('sync', e); return false; }
+  } catch (e) {
+    console.warn('sync', e);
+    if (e?.recordSyncStorage && (!e.rollback || Date.now() - warned > 30000)) {
+      warned = Date.now();
+      import('./ui.js').then(m => m.toast(e.rollback ? '기기 저장 공간을 확인해 주세요. 시험 기록은 유지했고 동기화는 다시 시도할 수 있습니다.' : '동기화 저장과 일부 복구에 실패했습니다. 앱을 닫지 말고 백업을 확인하세요.')).catch(() => {});
+    }
+    return false;
+  }
   finally { active = false; clearTimeout(timer); syncing = false; }
 }
 let warned = 0;

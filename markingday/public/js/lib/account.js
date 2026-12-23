@@ -232,12 +232,17 @@ async function syncRecords(store, actor, current, page) {
     .map(r => [r.id, loc.has(r.id) && nowM.has(r.id) && JSON.stringify(nowM.get(r.id)) !== JSON.stringify(loc.get(r.id)) ? nowM.get(r.id) : r]));
   for (const r of nowR) if (!nowDeleted.has(r.id) && (lateBack.has(r.id) || (!loc.has(r.id) && !merged.has(r.id)))) freshMap.set(r.id, r);
   const fresh = [...freshMap.values()].sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
-  // 같은 배열을 매번 다시 저장하면 store가 동기화를 다시 예약해 끝없이 서버를 조회합니다.
-  if (JSON.stringify(fresh) !== JSON.stringify(rawNow)) store.set('records', fresh);
-  if (JSON.stringify(newDel) !== JSON.stringify(rawD)) store.set('deleted', newDel);
-  if (sentBack.length) {
-    const pendingBack = nowBack.filter(id => !oldBack.has(id) || lateBack.has(id));
-    if (JSON.stringify(pendingBack) !== JSON.stringify(nowBack)) store.set('revived', pendingBack);
+  // 기기에 새 기록과 삭제/복원 표시를 함께 반영합니다. 한 항목만 실패해도 표시부터
+  // 지워 버리거나 메모리에만 성적을 남기지 않고, 다음 동기화에서 다시 처리할 수 있습니다.
+  const changes = [], stage = (k, next, prev) => {
+    const raw = JSON.stringify(next); if (raw !== JSON.stringify(prev)) changes.push(['md.' + k, raw]);
+  };
+  stage('records', fresh, rawNow); stage('deleted', newDel, rawD);
+  if (sentBack.length) stage('revived', nowBack.filter(id => !oldBack.has(id) || lateBack.has(id)), nowBack);
+  // 같은 값을 다시 쓰면 불필요한 동기화가 계속 예약되므로 바뀐 값만 저장합니다.
+  if (changes.length) {
+    const result = store.restore(changes, { flushMemory: false });
+    if (!result.ok) { const error = new Error('record sync local save failed'); error.recordSyncStorage = true; error.rollback = result.rollback; throw error; }
   }
 
   return { fresh };

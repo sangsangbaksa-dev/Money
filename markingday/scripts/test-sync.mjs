@@ -200,6 +200,21 @@ try {
     await both();assert.equal(db.records.find(x=>x.id===id).deleted,false);
     for(const p of [A,B])assert.equal((await local(p,'records')).find(r=>r.id===id)?.memo,'복원한 메모');
   });
+  await t('기기 저장 실패 시 동기화 기록과 삭제 표시를 같은 상태로 유지', async () => {
+    await prepRace();await raceEdit(A,'records',`[...v,${JSON.stringify(rec('atomic-delete','2026-12-20',82))}]`);await both();
+    await prepRace();await A.del('atomic-delete');assert.ok(await quiesce(A));
+    await raceEdit(B,'records',`[...v,${JSON.stringify(rec('atomic-new','2026-12-21',84))}]`);assert.ok(await B.sync());
+    const before=[await local(A,'records'),await local(A,'deleted')];
+    await A.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(window.blockRecordSync===k&&this===localStorage)throw new DOMException('full','QuotaExceededError');return set.call(this,k,v)};});
+    for(const k of ['md.records','md.deleted']){
+      await A.evaluate(k=>window.blockRecordSync=k,k);
+      const ok=await A.evaluate(async()=>(await import('/js/core/store.js')).runSync());
+      assert.equal(ok,false);assert.deepEqual([await local(A,'records'),await local(A,'deleted')],before,'동기화 일부만 저장됨: '+k);
+      assert.deepEqual(await A.evaluate(async()=>(await import('/js/core/store.js')).store.get('records')),before[0],'메모리에만 부분 동기화됨');
+    }
+    await A.evaluate(()=>window.blockRecordSync='');await both();
+    assert.ok((await local(A,'records')).some(r=>r.id==='atomic-new'));assert.ok(!(await local(A,'deleted')).includes('atomic-delete'));
+  });
   await t('집중 타이머는 기기별로 유지되고 서버에 올리지 않음', async () => {
     await edit(A, 'focus', "({ start: Date.now(), end: Date.now() + 1500000, sub:'수학' })");
     await both();
