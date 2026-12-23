@@ -25,19 +25,31 @@ function watchPlayback(job, finished) {
   const { ctx } = job;
   if (!ctx) return;
   const created = Date.now(), audioStart = ctx.currentTime;
+  let watchdog;
   const check = () => {
+    clearTimeout(watchdog);
     if (current !== job) return;
     const played = Math.round((ctx.currentTime - audioStart) * 1000);
-    if (Date.now() - created - played >= 5000) silence();
+    const stalled = Date.now() - created - played;
+    if (stalled >= 5000) {
+      silence();
+      job.onFallback?.('기기 소리가 중단되어 이번 안내 재생을 끝냈습니다.');
+      return;
+    }
+    // 브라우저가 계속 suspended/interrupted 상태에 머문다면 다음 statechange가
+    // 오지 않습니다. 5초 이상 멎은 미리듣기·안내를 스스로 끝내고 다시 재생할 수 있게 합니다.
+    if (ctx.state !== 'running') watchdog = setTimeout(check, Math.max(50, Math.min(5000, 5000 - stalled)));
   };
   const visible = () => { if (document.visibilityState === 'visible') check(); };
   ctx.addEventListener?.('statechange', check);
-  globalThis.document?.addEventListener('visibilitychange', visible, true);
-  globalThis.window?.addEventListener?.('pageshow', check, true);
+  globalThis.document?.addEventListener('visibilitychange', visible, { capture: true });
+  globalThis.window?.addEventListener?.('pageshow', check, { capture: true });
+  check();
   finished.then(() => {
+    clearTimeout(watchdog);
     ctx.removeEventListener?.('statechange', check);
-    globalThis.document?.removeEventListener?.('visibilitychange', visible, true);
-    globalThis.window?.removeEventListener?.('pageshow', check, true);
+    globalThis.document?.removeEventListener?.('visibilitychange', visible, { capture: true });
+    globalThis.window?.removeEventListener?.('pageshow', check, { capture: true });
   });
 }
 
