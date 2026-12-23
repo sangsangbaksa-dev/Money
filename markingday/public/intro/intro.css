@@ -1,7 +1,7 @@
 /* 마킹데이 공개 소개 */
 :root{
-  color-scheme:light;--page:#fff;--ink:#101c38;--secondary:#465575;--quiet:#536382;--line:#dfe5ef;
-  --band:#f4f7fd;--light:#e8efff;--accent:#2456e9;--primary:#2457ee;--block:#132247;
+  color-scheme:light;--page:#fff;--ink:#121f43;--secondary:#465575;--quiet:#536382;--line:#dfe5ef;
+  --band:#f3f6ff;--light:#e8efff;--accent:#234ee3;--primary:#2852ee;--block:#121f43;
   --border:#d1d9e8;--card-shadow:0 16px 50px -22px #102e8026,0 3px 9px #15275006;
   --coral:#c3394b;--miss:#fff2ef;--correct:#148064;
   --inset:clamp(24px,5.4vw,94px);--section:clamp(80px,8.2vw,124px);
@@ -39,7 +39,7 @@ h1,h2,h3,p,figure{margin:0}
 .topline,.brand,.topline nav,.paths,.actions,.legal,.legal nav,.finish{display:flex;align-items:center}
 .topline{min-height:80px;gap:32px;padding-block:max(10px,env(safe-area-inset-top)) 10px;justify-content:space-between}
 .brand{gap:10px;font-weight:845;font-size:23px;letter-spacing:-.055em}
-.brand img{border-radius:10px}
+.brand img{border-radius:24%}
 .topline nav{gap:clamp(22px,2.75vw,44px);color:var(--secondary)}
 .topline nav a,.sign-in{display:flex;align-items:center;font-size:16px;font-weight:620;min-height:44px}
 .paths{gap:24px}
@@ -55,14 +55,14 @@ h1,h2,h3,p,figure{margin:0}
 .dots i:nth-child(3){background:currentColor}
 h1{font-size:clamp(49px,5.4vw,74px);line-height:1.13;letter-spacing:-.065em;font-weight:820;margin:24px 0 29px}
 h1 em{position:relative;color:var(--accent);font-style:normal;white-space:nowrap}
-h1 em svg{position:absolute;left:-3%;width:108%;height:.25em;bottom:-.12em;overflow:visible;fill:none;stroke:#ff8465;stroke-width:5;stroke-linecap:round}
+h1 em svg{position:absolute;left:-3%;width:108%;height:.25em;bottom:-.12em;overflow:visible;fill:none;stroke:#ff913d;stroke-width:5;stroke-linecap:round}
 .lead,.section-copy>p:not(.eyebrow){font-size:clamp(17px,1.42vw,20px);color:var(--secondary);line-height:1.65;letter-spacing:-.023em}
-.headline .actions{margin-top:36px}
+.headline .actions{margin-top:32px}
 .actions{flex-wrap:wrap;gap:12px}
 .headline .btn{min-height:60px;font-size:18px;padding-inline:28px}
 .fine{margin:14px 0 0;color:var(--quiet);font-size:14px}
-.morning{position:relative;overflow:hidden;border-radius:30px;background:#ae957b;isolation:isolate;aspect-ratio:1.16}
-.morning>img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;object-position:50% 55%;z-index:-2}
+.morning{position:relative;overflow:hidden;border-radius:32px;background:#ae957b;isolation:isolate;aspect-ratio:1.13;box-shadow:0 20px 50px -30px #3120094d}
+.morning>img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;object-position:50% 76%;z-index:-2}
 .morning:after{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(transparent,#0f142d50);z-index:-1}
 .morning figcaption{position:absolute;bottom:5%;left:5%;width:90%}
 #listen{display:flex;align-items:center;text-align:left;width:100%;min-height:88px;padding:15px 21px;gap:17px;color:#fff;
@@ -139,8 +139,8 @@ h1 em svg{position:absolute;left:-3%;width:108%;height:.25em;bottom:-.12em;overf
 .review-days>div:before{content:"";position:absolute;z-index:-1;left:0;right:0;border-bottom:2px dashed var(--border)}
 .review-days i{display:grid;place-items:center;width:clamp(44px,4.15vw,58px);aspect-ratio:1;background:var(--light);color:var(--accent);border-radius:50%;font-size:16px;font-style:normal;font-weight:700}
 .review-days i:first-child{background:var(--primary);color:#fff}
-.buddy{padding-bottom:0;background:#dce8ff;border-color:#dce8ff}
-.buddy img{object-fit:contain;transform:translateY(9px) rotate(-6deg)}
+.buddy{padding:6px;background:#dfebff;border-color:#dfebff}
+.buddy img{object-fit:contain;transform:rotate(-6deg);max-height:96%;width:auto}
 .recaps h3{font-size:22px;line-height:1.4;letter-spacing:-.035em;margin:25px 0 9px}
 .recaps p,.answers p{line-height:1.72;font-size:17px;color:var(--secondary)}
 .recaps article{display:flex;flex-direction:column}

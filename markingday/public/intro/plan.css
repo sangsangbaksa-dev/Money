@@ -1,5 +1,13 @@
 /* 한 화면에서 조정하고 바로 인쇄하는 2028학년도 모의고사 시간표 */
-.plan-heading{padding-block:58px 36px}
+.plan-heading{padding-block:58px 36px;position:relative}
+#plan-buddy{position:absolute;right:3%;width:clamp(124px,16vw,205px);height:auto;top:54%;transform:translateY(-50%)}
+@media screen and (min-width:740px){.plan-heading{padding-right:22%}}
+@media screen and (min-width:1061px) and (max-height:925px){#plan-buddy{width:172px}}
+@media screen and (max-width:739px){
+  #plan-buddy{right:0;top:30%;width:19%;max-width:99px}
+  .plan-heading h1,.plan-heading .overline{max-width:81%}
+}
+@media(max-width:370px),print{#plan-buddy{display:none}.plan-heading h1,.plan-heading .overline{max-width:none}}
 .plan-heading h1{font-size:clamp(36px,4vw,54px);margin:12px 0;letter-spacing:-.05em}
 .plan-heading p:last-child{color:var(--secondary);font-size:18px;line-height:1.65}
 .planner{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(400px,1.25fr);align-items:start;gap:clamp(32px,5vw,88px)}
@@ -27,7 +35,7 @@
 #day-error{color:var(--coral);font-size:14px;margin-top:8px}
 .finish-time{border-top:1px solid var(--border);margin-top:24px;padding-block:24px;color:var(--secondary)}
 .finish-time>span{font-weight:650}
-.finish-time strong{font-size:clamp(38px,4.4vw,60px);line-height:1.2;display:block;letter-spacing:-.045em;color:var(--ink);font-weight:790;margin:4px 0;font-variant-numeric:tabular-nums}
+.finish-time strong{font-size:clamp(38px,4.4vw,60px);line-height:1.2;display:block;letter-spacing:-.045em;color:var(--accent);font-weight:790;margin:4px 0;font-variant-numeric:tabular-nums}
 .finish-time p{font-size:15px}
 #day-save{width:100%;gap:8px}
 .plan-tools{justify-content:center;gap:26px;margin-top:9px}

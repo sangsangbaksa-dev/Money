@@ -158,3 +158,9 @@
   .ai2-rubric td:last-child{grid-column:1/-1;color:var(--ink2)}
 }
 @media (prefers-reduced-motion:reduce){.ai2 *{transition:none!important}}
+
+/* 확대 화면에서는 콕이 아래로 안내문을 내립니다. */
+@media screen and (max-width:319px){
+  body[data-view=ai] .mkhero{flex-direction:column;gap:8px;padding:14px 12px;text-align:center}
+  body[data-view=ai] .mkhero img{width:80px;height:80px}
+}

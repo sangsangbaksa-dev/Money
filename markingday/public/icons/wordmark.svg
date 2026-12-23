@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="284" height="84" viewBox="-2 -2 284 84" role="img" aria-label="마킹데이" color="#121f43"><g fill="none" stroke="currentColor" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="7" y="12" width="31" height="49" rx="3.8"/>
+  <path d="M56 6V73M57 36h10M83 8h33l-1 13q-.5 8-4 12M83 22h31M134 6v29"/>
+  <ellipse cx="112.5" cy="61" rx="22" ry="12.7"/>
+  <path d="M174 13h-20v47h4q8 0 16-2M190 7v62M189 34h-13M207 5v68"/>
+  <ellipse cx="240" cy="36" rx="16.5" ry="26"/>
+  <path d="M274 6v67"/>
+</g></svg>

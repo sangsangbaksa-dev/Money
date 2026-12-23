@@ -12,6 +12,7 @@ import { buffer } from 'node:stream/consumers';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const base = 'http://localhost';
+const cardReady = trial => trial.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
 const browser = await chromium.launch({
   args: ['--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND']
 });
@@ -26,7 +27,7 @@ const check = (label, run) => test(label, async () => {
     await ctx.route('**/*', r => {
       const { origin, pathname } = new URL(r.request().url());
       const file = path.resolve(root, '.' + pathname);
-      if (origin !== base || !file.startsWith(root) || !/\.(html|css|js|mp3)$/.test(file) || r.request().method() !== 'GET') return r.abort();
+      if (origin !== base || !file.startsWith(root) || !/\.(html|css|js|mp3|svg|webp)$/.test(file) || r.request().method() !== 'GET') return r.abort();
       if (pathname.endsWith('.mp3')) audio.push(pathname);
       return r.fulfill({ path: file });
     });
@@ -70,6 +71,7 @@ check('링크에는 세트와 과목만 남기고, 같은 점수·시간이면 �
     await p.keyboard.press(String((answer + n - 1) % 5 + 1));
     await p.clock.fastForward(5000);
     await click('finish');
+    await cardReady(trial);
     const [download] = await Promise.all([p.waitForEvent('download'), click('save')]);
     return buffer(await download.createReadStream());
   };
@@ -128,6 +130,53 @@ check('친구에게 QR을 보여 줄 때는 점수를 가리고, 같은 세트�
   await trial.locator('select').selectOption('kor');
   await click('start'); await run(1);
   assert.equal(await trial.locator('.tr-last').count(), 0);
+});
+
+check('점수가 달라도 친구용 PNG와 기기 공유 내용은 같고, 공유를 취소해도 복사하지 않습니다.', async (p, trial, click) => {
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { async value(data) {
+      if (window.shareError) throw new DOMException('공유 중단', window.shareError);
+      window.shared = data;
+    } });
+  });
+  await click('sound');
+  const invite = async (action, count) => {
+    await click(action);
+    const keys = await trial.locator('.tr-row b').allTextContents();
+    for (const key of keys.slice(0, count)) await p.keyboard.press(key);
+    await click('finish');
+    assert.equal(await trial.locator('.tr-points b').textContent(), String(count));
+    await p.evaluate(() => { window.shared = null; });
+    await click('share');
+    const data = await p.evaluate(() => window.shared);
+    assert.equal(data.url, base + '/intro.html?set=321&subject=tam2#trial');
+    assert.deepEqual(Object.keys(data).sort(), ['text', 'title', 'url']);
+    await click('qr');
+    await cardReady(trial);
+    const [download] = await Promise.all([p.waitForEvent('download'), click('invite-save')]);
+    assert.equal(download.suggestedFilename(), 'markingday-invite.png');
+    await click('back');
+    return { data, png: await buffer(await download.createReadStream()) };
+  };
+  const first = await invite('start', 1), second = await invite('retry', 10);
+  assert.deepEqual(first.data, second.data);
+  assert.ok(first.png.equals(second.png));
+  await p.evaluate(() => { window.shareError = 'AbortError'; });
+  await click('share');
+  assert.equal(await trial.locator('input').isVisible(), false);
+  assert.equal(await p.evaluate(() => window.copied), undefined);
+  await p.evaluate(() => { window.shareError = 'NotAllowedError'; });
+  await click('share');
+  assert.equal(await trial.locator('input:visible').inputValue(), base + '/intro.html?set=321&subject=tam2#trial');
+});
+
+check('QR을 그릴 수 없어도 점수를 숨기고 같은 세트의 링크를 복사합니다.', async (p, trial, click) => {
+  await click('sound'); await click('start'); await p.keyboard.press('1'); await click('finish');
+  await p.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await click('qr');
+  assert.equal(await trial.locator('.tr-result, canvas:visible, [data-act="invite-save"]:visible').count(), 0);
+  await click('copy');
+  assert.equal(await p.evaluate(() => window.copied), base + '/intro.html?set=321&subject=tam2#trial');
 });
 
 check('준비 방송을 들으며 도전을 시작했다가 취소해도 예약한 책장 소리가 남지 않습니다.', async (p, trial, click) => {

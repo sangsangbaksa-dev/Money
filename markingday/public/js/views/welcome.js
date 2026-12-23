@@ -1,13 +1,13 @@
 import { store } from '../core/store.js';
 import { app } from '../core/util.js';
 import { icon } from '../core/ui.js';
-import { signedIn } from '../lib/account.js';
+import { required, signedIn } from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI } from '../services/ai.js';
 
 // ── 소개(랜딩) ──
 export function welcome() {
   store.set('seenWelcome', true);
-  const member = signedIn();
+  const member = !required || signedIn();
   const choices = [
     ['setup', 'exam', '실전 연습', '수능 시간표 또는 내신'],
     ['drill', 'pen', '마킹만 연습', '5칸부터 시작하는 OMR'],
@@ -16,21 +16,29 @@ export function welcome() {
   const list = l => `<ul class="lp-list">${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
   app.innerHTML = `
   <header class="access-nav">
-    <a href="intro.html" class="access-name"><img src="icons/logo.svg" width="34" height="34" alt="">마킹데이</a>
+    <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="md-word">마킹데이</span></a>
     ${member ? '<button type="button" class="btn" data-go="home">학습 홈</button>' : '<a class="btn" href="./?auth=login#home">로그인</a>'}
   </header>
-  <section class="install-hero">
-    <img src="img/exam-morning.webp" width="1536" height="1024" alt="">
-    <p>2028학년도 수능 · 내신</p>
-    <h1>본령이 울릴 때부터<br>마지막 한 칸까지.</h1>
-    <a href="intro.html#trial" class="btn big">30초 마킹 도전 ${icon('arrow')}</a>
-    <small>가입 없이 10문항을 옮겨 보세요.</small>
+  <section class="install-hero" aria-labelledby="install-title">
+    <div>
+      <p>2028학년도 수능 · 내신</p>
+      <h1 id="install-title">본령이 울릴 때부터<br><span>마지막 한 칸까지.</span></h1>
+      <a href="intro.html#trial" class="btn pri big">30초 마킹 도전 ${icon('arrow')}</a>
+      <small>가입 없이 10문항을 옮겨 보세요.</small>
+    </div>
+    <img src="img/kok-classroom-720.webp" srcset="img/kok-classroom-720.webp 720w, img/kok-classroom.webp 1240w"
+      sizes="(max-width:600px) 100vw, (max-width:1000px) 48vw, 470px" width="720" height="720" alt="시험장 시계 옆에서 손을 흔드는 펭귄 콕이" fetchpriority="high">
   </section>
+  <nav class="install-more" aria-label="가입 없이 이용하기">
+    <a href="intro.html#room">${icon('sound')}시험장 소리</a>
+    <a href="2028.html">${icon('study')}2028 시간표</a>
+    <a href="intro.html#check">${icon('pen')}콕이의 실수 찾기</a>
+    <a href="classroom.html">${icon('grid')}교실용 도전</a>
+  </nav>
   <section class="install-choices">
-    <h2>${member ? '오늘의 연습' : '무료 가입 후 이용할 수 있습니다'}</h2>
+    <h2>${member ? '오늘의 연습' : '무료 가입 후 시작하기'}</h2>
     <div>${choices.map(([go, ic, title, lead]) => `<button data-go="${go}">${icon(ic)}<span><b>${title}</b><small>${lead}</small></span>${icon('arrow')}</button>`).join('')}</div>
   </section>
-  <p class="install-more"><a href="2028.html">2028 시간표</a><a href="intro.html#room">시험장 소리</a><a href="intro.html#check">마킹 점검</a></p>
   <section class="lp-sec lp-price"><h2>요금</h2>
     <p class="lp-sub">실전 연습과 채점, 오답 정리는 무료입니다. 플러스에서는 마킹쌤을 더 자주 쓸 수 있습니다.</p>
     <div class="lp-plans">

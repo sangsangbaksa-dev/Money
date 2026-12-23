@@ -1,10 +1,14 @@
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
-import { saveTrialImage, drawTrial } from './trial-image.js';
-import { shell, subjects, ready, exam, result, invite, soundLabel, previewLabel } from './trial-view.js';
+import { saveTrialImage, drawTrial } from './trial-image.js?v=154';
+import { shell, subjects, ready, exam, result, invite, soundLabel, previewLabel } from './trial-view.js?v=154';
 
 const LIMIT = 30000;
-const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
+export const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
 const validSubject = key => subjects.includes(key) ? key : 'kor';
+
+export function shareTrial(url) {
+  return navigator.share({ title: '마킹데이 · 30초 마킹 도전', text: '답은 같이, 결과는 각자. 같은 10문항에 도전해 보세요.', url });
+}
 
 // 같은 과목과 세트라면 날짜·기기가 달라도 같은 순서입니다. 각 번호를 두 번씩 섞습니다.
 function setAnswers(seed, key) {
@@ -30,7 +34,7 @@ export function initTrial({ stopSound } = {}) {
   let timer, began, wall, answers, picks, rows, current, cell, summary, previous, card;
   const message = text => {
     $('.tr-msg').textContent = text;
-    if (stage === 'result') $('.tr-copy').scrollIntoView({ block: 'nearest' });
+    $('.tr-copy')?.scrollIntoView({ block: 'nearest' });
   };
   const aim = el => el?.focus({ preventScroll: true });
 
@@ -39,6 +43,7 @@ export function initTrial({ stopSound } = {}) {
     sound.setAttribute('aria-label', muted ? '무음, 소리 켜기' : '소리 켜짐, 무음으로 전환');
     sound.dataset.muted = String(muted);
     sound.hidden = stage === 'result' || stage === 'invite';
+    $('[data-act="change"]').hidden = stage !== 'result';
     const sample = $('[data-act="preview"]');
     if (sample) {
       sample.innerHTML = previewLabel(previewing);
@@ -148,25 +153,21 @@ export function initTrial({ stopSound } = {}) {
     }
   }
 
-  async function copyLink(button) {
-    // 원래 주소의 매개변수·점수·답을 복사하지 않습니다.
-    const url = new URL(location.pathname, location.origin);
-    url.searchParams.set('set', seed);
-    url.searchParams.set('subject', subject);
-    url.hash = 'trial';
+  async function inviteFriend(button, share) {
+    // 원래 주소의 매개변수·점수·답은 공유하지 않습니다.
+    const url = new URL('intro.html?' + new URLSearchParams({ set: seed, subject }) + '#trial', location.href).href;
     const field = $('.tr-copy input');
     try {
-      await navigator.clipboard.writeText(url.href);
+      if (share) await shareTrial(url);
+      else await navigator.clipboard.writeText(url);
       if (!button.isConnected) return;
       field.hidden = true;
-      message('도전 링크를 복사했습니다.');
-    } catch {
-      if (!button.isConnected) return;
+      message(share ? '' : '도전 링크를 복사했습니다.');
+    } catch (err) {
+      if (!button.isConnected || (share && err?.name === 'AbortError')) return;
       message('링크를 선택했습니다. 직접 복사해 주세요.');
-      field.value = url.href;
-      field.hidden = false;
-      field.focus(); field.select();
-      field.scrollIntoView({ block: 'nearest' });
+      field.value = url; field.hidden = false;
+      field.focus(); field.select(); field.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -190,16 +191,23 @@ export function initTrial({ stopSound } = {}) {
     if (act === 'start' || act === 'retry') start();
     if (act === 'finish') finish();
     if (act === 'change') prepare();
-    if (act === 'copy') copyLink(b);
+    if (act === 'copy' || act === 'share') inviteFriend(b, act === 'share');
     if (act === 'qr') {
       card = body.firstElementChild;
       show('invite', invite(subject));
-      drawTrial($('canvas').getContext('2d'), 0, 0, 8, seed, subject);
+      try { drawTrial($('canvas').getContext('2d'), 0, 0, 8, seed, subject); } catch {
+        $('canvas').hidden = $('[data-act="invite-save"]').hidden = true;
+        $('.tr-instructions').textContent = 'QR을 표시할 수 없습니다. 초대 링크를 복사해 주세요.';
+      }
     }
     if (act === 'back') backToCard();
-    if (act === 'save') {
-      try { saveTrialImage(subject, summary.count, summary.elapsed, seed); message('결과 이미지 다운로드를 요청했습니다.'); }
-      catch { message('이미지를 저장할 수 없습니다. 화면을 캡처해 주세요.'); }
+    if (act === 'save' || act === 'invite-save') {
+      const own = act === 'save', status = $(own ? '.tr-receipt' : '.tr-msg');
+      try {
+        saveTrialImage(subject, seed, own ? summary : null, $('.tr-logo img'), $('.tr-buddy'));
+        status.textContent = (own ? '점수 카드' : '초대장') + ' 다운로드를 요청했습니다.';
+      } catch { status.textContent = '이미지 저장에 실패했습니다. 화면을 캡처해 주세요.'; }
+      status.scrollIntoView({ block: 'nearest' });
     }
     if (b.dataset.pick) mark(+b.closest('[data-row]').dataset.row, +b.dataset.pick, e.detail === 0);
   });

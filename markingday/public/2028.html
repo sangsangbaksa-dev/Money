@@ -14,27 +14,28 @@
 <meta property="og:title" content="지금 시작하면 몇 시에 끝날까요? | 2028 수능 시간표">
 <meta property="og:description" content="내 시작 시각에 맞춰 2028학년도 모의고사 시간표를 만들고 이미지로 저장하세요. 4교시만 계산할 수도 있습니다.">
 <meta property="og:url" content="https://markingday.vercel.app/2028.html">
-<meta property="og:image" content="https://markingday.vercel.app/icons/day-2028.jpg">
+<meta property="og:image" content="https://markingday.vercel.app/icons/day-2028.jpg?v=154">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="마킹데이 2028학년도 수능 연습 시간표">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="modulepreload" href="intro/plan.js">
 <link rel="modulepreload" href="js/domain/data.js">
-<link rel="stylesheet" href="intro/intro.css?v=153">
+<link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css">
-<link rel="stylesheet" href="intro/plan.css">
+<link rel="stylesheet" href="intro/plan.css?v=154">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/brand.css">
 </head>
 <body>
 <a class="skip" href="#planner">시간표로 이동</a>
 <header class="topbar">
   <div class="wrap topline">
-    <a class="brand" href="intro.html"><img src="icons/logo.svg" width="36" height="36" alt="">마킹데이</a>
+    <a class="brand" href="intro.html"><img src="icons/logo.svg?v=154" width="36" height="36" alt=""><span class="md-word">마킹데이</span></a>
     <nav aria-label="연습 메뉴"><a href="intro.html#check">마킹 점검</a><a href="#guide">2028 변경점</a><a href="intro.html#room">시험장 소리</a></nav>
     <a class="btn compact ink" href="intro.html#trial">30초 마킹 도전 <svg class="arr" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg></a>
   </div>
@@ -42,9 +43,10 @@
 
 <main>
   <div class="wrap plan-heading">
+    <img id="plan-buddy" src="img/mascot/clock.webp" width="182" height="138" alt="">
     <p class="overline"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>2027년 11월 18일 목요일 시행</p>
     <h1>2028학년도 수능 시간표</h1>
-    <p>시작 시각을 바꾸면 쉬는 시간까지 포함해 연습이 끝날 시각을 계산합니다.</p>
+    <p>쉬는 시간까지 포함해 언제 끝나는지 확인하세요.</p>
   </div>
   <div class="wrap planner" id="planner">
     <section class="settings" aria-labelledby="set-title" inert>
@@ -123,7 +125,7 @@
   </section>
 </main>
 <footer class="wrap legal">
-  <div><b>마킹데이</b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
+  <div><b><span class="md-word">마킹데이</span></b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
   <nav aria-label="안내"><a href="intro.html">소개</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
 </footer>
 <script type="module" src="intro/plan.js"></script>

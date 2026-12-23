@@ -1,0 +1,113 @@
+/* 콕이의 다섯 칸 연습지와 친구 초대장 */
+#check .check-title{margin-bottom:12px;gap:12px}
+#check-face{width:clamp(44px,5vw,62px);height:auto}
+#check .check-title span{margin-inline-start:auto}
+#next-trial{width:100%;margin:6px 0;min-height:48px;font-size:16px}
+#next-trial[hidden],.meet[hidden]{display:none}
+.mast .invite-first{gap:9px}
+.mast .invite-first .arr{transform:none}
+.meet{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;gap:clamp(32px,5vw,78px);padding-block:var(--section)}
+.meet .section-copy{order:2}
+.meet-ticket{
+  --cut:14px;position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) max(31%,155px);
+  border-radius:26px;color:#121f43;background:#2852ee;padding:20px;
+  box-shadow:0 15px 45px -23px #0b31bb75
+}
+.meet-main,.meet-stub{background:#fff}
+.meet-main{position:relative;padding:clamp(18px,2.25vw,32px);border-radius:15px 0 0 15px;min-width:0}
+.meet-top,.meet-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.meet-top{font-size:18px;gap:8px}
+.meet-top time{margin-inline-start:auto;color:#55647d;font-weight:610;font-size:14px}
+.meet-main label{color:#4b5f82;font-weight:620;font-size:14px;margin:28px 0 3px;display:block}
+.pick-subject{position:relative;display:flex;color:#121f43}
+.pick-subject select{
+  appearance:none;-webkit-appearance:none;cursor:pointer;width:100%;min-width:0;border-radius:0;letter-spacing:-.04em;
+  color:inherit;background:white;font:inherit;font-weight:800;font-size:clamp(21px,2vw,27px);
+  padding:4px 30px 8px 0;min-height:48px;border:0;border-bottom:1.5px solid #d7deee
+}
+.pick-subject select:focus-visible,.meet-ticket :focus-visible{outline-color:#2047d9}
+.pick-subject svg{position:absolute;right:5px;top:calc(50% - 11px);color:#2852ee;pointer-events:none}
+.meet-actions{margin-top:22px}
+.meet-actions .btn{font-size:15px;min-height:48px;padding-inline:12px;gap:7px;flex:1 0 auto}
+.meet-actions .paper{background:white;color:#121f43;border-color:#cbd6ed}
+.meet-actions .primary{background:#2852ee}
+#set-message{display:block;color:#1f47ba;font-size:15px;font-weight:630}
+#set-message:not(:empty){margin-top:14px}
+#set-url{width:100%;font-size:16px;margin-top:6px;color:#121f43;border:1px solid #aabbde;border-radius:8px;padding:9px;background:white}
+.meet-stub{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+  border-left:2px dashed #c6d0e6;border-radius:0 15px 15px 0;gap:6px;padding-inline:8px}
+.meet-stub:before,.meet-stub:after{content:"";position:absolute;background:#2852ee;width:calc(2 * var(--cut));height:calc(2 * var(--cut));
+  border-radius:50%;left:calc(-1 * var(--cut) - 1px);top:calc(-1 * var(--cut))}
+.meet-stub:after{top:auto;bottom:calc(-1 * var(--cut))}
+.meet-buddy{position:absolute;top:0;right:14%;width:clamp(88px,9vw,116px);height:auto;transform:translateY(-90%) rotate(6deg);filter:drop-shadow(0 6px 6px #0d267c22)}
+.stub-tools{display:flex;flex-direction:column;align-items:center;gap:0}
+.stub-tools button:not([hidden]){display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;color:#2148bf;font-size:14px;font-weight:690}
+.stub-tools button:hover{text-decoration:underline;text-underline-offset:4px}
+.meet-stub span{color:#465776;font-size:14px;font-weight:650;text-align:center}
+/* 37칸과 사방의 여백 4칸을 정수 배율로 표시해 1배 화면에서도 모듈 경계를 지킵니다. */
+.meet-stub canvas{display:block;width:135px;height:auto;max-width:100%;image-rendering:pixelated}
+@media(min-width:1300px){.meet-stub canvas{width:180px}.meet-ticket{grid-template-columns:minmax(0,1fr) max(31%,198px)}}
+.meet-ticket.no-code{grid-template-columns:1fr}
+.no-code .meet-stub{display:none}
+.no-code .meet-main{border-radius:15px}
+.timetable{border-top:1px solid var(--line)}
+@media(max-width:1060px){
+  .meet{gap:30px;grid-template-columns:1.58fr 1fr}
+  .meet-ticket{padding:14px;--cut:10px;border-radius:22px}
+  .meet-actions{gap:7px}
+  .meet-actions .btn{font-size:14px;padding-inline:10px}
+}
+@media(max-width:920px){
+  #check .check-title{gap:8px}
+  #check .check-title h3{font-size:17px}
+  .meet-main{padding:16px}
+  .meet-top time{font-size:13px}
+  .meet-actions .btn{font-size:14px;min-height:44px}
+  .meet-ticket:not(.no-code){grid-template-columns:minmax(0,1fr) 143px}
+  .meet-stub{padding-inline:2px}
+  .meet-buddy{width:74px;right:12%}
+  .stub-tools button:not([hidden]){font-size:13px;gap:4px}
+  .stub-tools button svg{width:15px}
+}
+@media(max-width:739px){
+  .meet{grid-template-columns:100%;gap:22px}
+  .meet .section-copy{order:0}
+  .meet-buddy{right:2%;width:min(23%,90px);transform:translateY(-92%)}
+  #check .check-title{justify-content:flex-start}
+  .meet .section-copy .text-link{max-width:72%}
+  .meet .meet-ticket{grid-template-columns:100%;padding:12px;--cut:10px}
+  .meet-main{border-radius:13px 13px 0 0;padding:17px 18px 20px}
+  .meet-main label,.meet-actions{margin-top:18px}
+  .meet-stub{border-radius:0 0 13px 13px;border:none;border-top:2px dashed #c6d0e6;flex-direction:row;gap:11px;padding:8px 14px}
+  .meet-stub canvas{width:135px;flex:none}
+  .meet-stub:before,.meet-stub:after{top:calc(-1 * var(--cut) - 1px);left:calc(-1 * var(--cut))}
+  .meet-stub:after{right:calc(-1 * var(--cut));left:auto;bottom:auto}
+  .pick-subject select{font-size:21px}
+  #check .check-title span{display:none}
+  #check .check-title h3{font-size:18px}
+  #check-face{width:48px}
+}
+@media(max-width:370px){
+  .mast .invite-first{gap:6px}
+  .mast .invite-first svg{width:18px}
+  #check .check-title h3{font-size:16px}
+  #next-trial{font-size:15px;padding-inline:8px;gap:4px}
+  .meet-main{padding:16px 13px}
+  .meet-actions .btn{font-size:14px;padding-inline:8px}
+  .pick-subject select{font-size:18px}
+}
+@media(max-width:319px){
+  .meet-buddy{display:none}
+  .meet .section-copy .text-link{max-width:100%}
+  .meet-stub{flex-direction:column;padding-inline:0}
+  .meet-stub canvas{width:min(135px,100%)}
+  .meet-top time{margin-left:0}
+  .meet-main{padding:12px 7px}
+  .meet-actions .btn{flex-basis:100%;padding-inline:4px;overflow-wrap:anywhere}
+  .meet-actions svg{display:none}
+  .pick-subject select{font-size:16px;padding-right:21px}
+  .pick-subject svg{right:0;width:16px}
+  #check .check-title{justify-content:center;text-align:center}
+}
+@media(min-width:740px) and (max-width:1140px){.meet-stub{gap:0}.stub-tools:has(#set-share:not([hidden])) span{display:none}}
+@media(forced-colors:active){.meet-ticket,.meet-stub,.meet-main{border:1px solid CanvasText}.pick-subject select{appearance:auto}.pick-subject svg{display:none}}
