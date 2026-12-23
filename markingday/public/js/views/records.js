@@ -8,7 +8,7 @@ import { cleanTags, exportStats, gradeOf, heatData, importStats, maxOf, nextExam
 import { bindReflect } from '../exam/reflect.js';
 import { replayFor, sameExam } from '../lib/exam-record.js';
 import { replayed } from './replay.js';
-import { cleanRecord, isKey as key } from '../lib/clean-record.js';
+import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
 import { safeBackupTree } from '../lib/backup-data.js';
 
@@ -145,7 +145,7 @@ export function bindBackup() {
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => ['string', 'number', 'boolean'].includes(typeof v) ? String(v).slice(0, n) : '';
       const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && !ids.has(S(r.id, 40)) && ids.add(S(r.id, 40))).map(cleanRecord);
+      const inRecs = inR.filter(r => isObj(r) && key(r.id) && (isDay(r.date) || (skip++, false)) && (String(r.id).length <= RECORD_ID_MAX || (skip++, false)) && !ids.has(String(r.id)) && ids.add(String(r.id))).map(cleanRecord);
       const staged = [];
       const stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
       stage('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));

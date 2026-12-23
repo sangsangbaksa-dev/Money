@@ -200,6 +200,7 @@ try {
   assert.ok(await page.evaluate(() => window.commitGap.blocked > 0), '성적 저장 직후 임시 답안 정리 오류 미재현');
   const committed = await read('records');
   assert.equal(committed.length, 3);
+  assert.ok(committed.at(-1).id.length<=40, '새 성적 ID가 옛 백업의 길이 제한을 초과함');
   assert.ok((await snapshot())?.done.some(s=>!s.saved), '이전 임시 답안이 실제로 남아 있지 않음');
   await page.reload({ waitUntil: 'domcontentloaded' }); await view('records');
   await visit('setup');

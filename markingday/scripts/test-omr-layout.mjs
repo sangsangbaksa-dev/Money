@@ -62,6 +62,19 @@ try {
    return {before,row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom};
  });
  assert.ok(visible.before.row<visible.before.header&&visible.row>=visible.header-2,`현재 답란이 고정 시계에 가려짐: ${JSON.stringify(visible)}`);
+ await p.click('#watch-size');
+ const expandedVisibility=await p.evaluate(async()=>{
+   const row=document.querySelector('#omr [data-q="1"]').closest('.r'),header=document.querySelector('.examtop');
+   const {S}=await import('/js/core/state.js'),{markCur}=await import('/js/exam/omr.js');
+   window.scrollTo(0,Math.max(0,row.getBoundingClientRect().top+window.scrollY-50));
+   S.cur=1;markCur();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   return {row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom,overflow:document.documentElement.scrollWidth-innerWidth};
+ });
+ assert.ok(expandedVisibility.row>=expandedVisibility.header-2&&expandedVisibility.overflow<=1,`확대 시계가 답란을 가림: ${JSON.stringify(expandedVisibility)}`);
+ await p.click('#watch-size');
+ await p.setViewportSize({width:1920,height:1080});
+ const controls=await p.evaluate(()=>[...document.querySelectorAll('.examctl button')].map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
+ assert.ok(controls.length===4&&Math.abs(controls[0].y-controls[1].y)<2&&Math.abs(controls[2].y-controls[3].y)<2&&controls[2].y>controls[0].y&&controls.every(b=>Math.abs(b.w-controls[0].w)<2),`넓은 화면의 시계 제어단추 정렬: ${JSON.stringify(controls)}`);
  await p.setViewportSize({width:1280,height:800});
  await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');

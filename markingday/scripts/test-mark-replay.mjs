@@ -219,6 +219,19 @@ try {
     return [same, other, replayStep([rec], day), replayStep([next], day)?.id, replayStep([next, next], day)];
   }, saved);
   assert.deepEqual(states, [true, false, null, saved.id, null]);
+  // 저장 ID가 긴 시험을 백업에서 잘라 버리면 같은 성적이 중복되고 오답노트 연결이 끊어집니다.
+  const longId='1798070400000-01234567-1234-4567-8123-0123456789ab';
+  const longNote=longId+':4', longRecord={...saved,id:longId};
+  const longBackup=Buffer.from(JSON.stringify({records:[longRecord],notes:{[longNote]:{memo:'긴 ID 오답 메모'}}}));
+  const longRows=await restore(longBackup,longId);
+  assert.equal(longRows.filter(r=>r.id===longId).length,1);
+  const importInput=await fresh.locator('#imp').elementHandle();
+  await fresh.locator('#imp').setInputFiles({name:'same.json',mimeType:'application/json',buffer:longBackup});
+  await fresh.waitForFunction(el=>!el.isConnected,importInput);
+  await fresh.locator('.toast').filter({hasText:'불러왔습니다'}).waitFor();
+  const linked=await fresh.evaluate(async id=>{const {wrongItems}=await import('./domain/model.js');const rows=JSON.parse(localStorage.getItem('md.records'));return {count:rows.length, memo:wrongItems().find(w=>w.id===id)?.memo};},longNote);
+  assert.deepEqual(linked,{count:longRows.length,memo:'긴 ID 오답 메모'});
+
   assert.deepEqual(errors, []);
   console.log('MARK REPLAY OK');
 } finally { await browser.close(); }
