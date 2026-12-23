@@ -1,4 +1,5 @@
 import { go } from '../core/router.js';
+import { normAns } from '../lib/exam-record.js';
 import { S, setSys } from '../core/state.js';
 import { ask } from '../core/ui.js';
 import { store } from '../core/store.js';
@@ -40,6 +41,13 @@ export function restoreRun(x) {
       || (spec.choices != null && !Array.isArray(spec.choices))) return null;
     q.marks ??= {};
     if (typeof q.marks !== 'object' || Array.isArray(q.marks) || Object.values(q.marks).some(m => !Array.isArray(m))) return null;
+    // 옛 임시 저장본이나 복원 자료에는 숫자가 글자로 들어 있을 수 있습니다.
+    // 화면과 실제 채점값이 달라지지 않도록 한 자리의 명확한 숫자만 정상 마킹 숫자로 맞춥니다.
+    // 서로 다른 중복 마킹과 해석할 수 없는 원래 값은 수정할 수 있도록 유지합니다.
+    q.marks = Object.fromEntries(Object.entries(q.marks).map(([k, m]) => [k, [...new Set(m.map(v => {
+      const n = typeof v === 'string' ? normAns(v) : '';
+      return /^[0-9]$/.test(n) ? +n : v;
+    }))]]));
     q.spec = spec;
   }
   const active = r.queue[r.i];

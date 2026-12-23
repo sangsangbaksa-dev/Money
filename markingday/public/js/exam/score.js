@@ -19,7 +19,9 @@ import { shareCard } from '../lib/sharecard.js';
 // ───────── 채점 ─────────
 export function myAnswer(sess, q) {
   if ((sess.spec.short || []).includes(q)) return shortVal(sess, q);
-  const m = sess.marks[q] || []; return m.length === 1 ? String(m[0]) : m.length ? '중복' : null;
+  const m = sess.marks[q] || [];
+  if (m.length !== 1) return m.length ? '중복' : null;
+  const n = m[0]; return Number.isInteger(n) && n >= 1 && n <= (sess.spec.nch?.[q] === 4 ? 4 : 5) ? String(n) : '오류';
 }
 export function score() {
   if (!S.run || !S.run.done.length) return go('records');
