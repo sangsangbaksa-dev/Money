@@ -170,6 +170,10 @@ export function exam(scheduledStart) {
   // 첫 화면을 그리는 시간은 직접 시작한 시험에서 빼고, 정시·이어보기는 원래 시각을 유지합니다.
   sess.t0 ??= sess.at ?? scheduledStart ?? Date.now() + prep * 1000;
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
+  if (sess.tapeRecoveryWarning) {
+    delete sess.tapeRecoveryWarning;
+    toast('일부 수정테이프 상태를 되살리지 못했습니다. 기존 마킹을 유지했습니다.'); saveRun(true);
+  }
   if (fresh && !eng && S.run.noise?.paper && !S.run.muted && Date.now() < sess.t0 + total * 1000) warmPages();
   $('#keys').onclick = showKeys;
   const watch = $('#watch-size');

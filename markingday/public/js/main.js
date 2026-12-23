@@ -18,7 +18,7 @@ import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
 import { restoreRun } from './exam/resume.js';
 import { exam } from './exam/session.js';
-import { isCurrent, ownRun, pendingRun, readDraft, saveRun } from './exam/draft.js';
+import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { academy, resetAcademy } from './views/academy.js';
@@ -162,7 +162,7 @@ const moveHome = createOriginMover({
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 function resumeRun(notify) {
   const x = readDraft();
-  let r = null; try { if (x) r = restoreRun(x); } catch {}
+  let r = null; try { if (x) r = restoreRun(x, flagDraftProblem); } catch { if (x) flagDraftProblem(); }
   S.run = r;
   if (!r || !notify) return;
   const live = r.i < r.queue.length;

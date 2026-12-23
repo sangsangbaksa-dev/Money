@@ -4,7 +4,7 @@ import { ask, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
 const key = 'md.examRun';
-let snapshot, lastSave = 0, warned = false, unsaved = false;
+let snapshot, lastSave = 0, warned = false, unsaved = false, problem = false, exportable = false;
 
 // 한 교시의 저장 ID는 임시 답안과 성적에 공통으로 남깁니다.
 export const newRecordId = (stamp = Date.now()) => {
@@ -24,15 +24,31 @@ export function ownRun(r = S.run) {
 }
 
 export function readDraft() {
+  problem = exportable = false;
   try {
-    snapshot = localStorage.getItem(key);
+    snapshot = null; snapshot = localStorage.getItem(key);
     const x = JSON.parse(snapshot);
-    return x?.run && ownRun(x.run) ? x : null;
-  } catch { return null; }
+    if (x?.run && ownRun(x.run)) { exportable = true; return x; }
+    if (x !== null && !x?.run && ownRun()) { problem = true; exportable = !required; }
+    return null;
+  } catch {
+    // 손상된 JSON은 새 시험이 조용히 덮어쓰지 않도록 보호합니다.
+    problem = !!snapshot && ownRun(); exportable = problem && !required;
+    return null;
+  }
+}
+export function flagDraftProblem() { if (exportable && ownRun()) problem = true; }
+export const hasDraftProblem = () => problem && !!snapshot && isCurrent();
+export const canExportDraftProblem = () => exportable && hasDraftProblem();
+export function exportDraftProblem() {
+  if (!canExportDraftProblem()) return false;
+  const link = document.createElement('a'), url = URL.createObjectURL(new Blob([snapshot], { type: 'application/json' }));
+  link.href = url; link.download = 'suneungsiljeon-exam-recovery.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return true;
 }
 
 // 시험 설정과 맞춤 OMR 양쪽에서 이전 시험을 지우기 전에 확인합니다.
 export async function canStart(trigger) {
+  if (hasDraftProblem() && !await ask('이전 임시 답안을 복원하지 못했습니다. 새 시험을 시작하면 보관 중인 원본이 교체됩니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   if (pendingRun() && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   return trigger.isConnected && isCurrent();
 }
@@ -60,13 +76,13 @@ export function saveRun(force) {
   const now = Date.now();
   if (!force && now - lastSave < 2000) return false;
   lastSave = now;
-  if (!isCurrent()) return false;
+  if (!isCurrent() || (hasDraftProblem() && !pendingRun())) return false;
   try {
     const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
     let value = pack(), full = false;
     // 화면 필기가 많아 다 못 담으면 답안만이라도 남겨요
     try { localStorage.setItem(key, value); } catch { full = true; value = pack((k, v) => (k === 'ink' ? undefined : v)); localStorage.setItem(key, value); }
-    snapshot = value; unsaved = false;
+    snapshot = value; unsaved = false; problem = exportable = false;
     if (full && !warned) toast('저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기는 새로고침하면 사라집니다.');
     warned = full;
     return true;

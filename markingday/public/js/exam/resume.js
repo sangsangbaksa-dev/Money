@@ -5,7 +5,7 @@ import { ask } from '../core/ui.js';
 import { store } from '../core/store.js';
 import { esc } from '../core/util.js';
 import { naesinSpec, subjectSpec } from '../domain/data.js';
-import { ownRun, saveRun, startOwner } from './draft.js';
+import { ownRun, saveRun, startOwner, hasDraftProblem, canExportDraftProblem, exportDraftProblem } from './draft.js';
 import { customSpec } from './scan.js';
 
 // ───────── 보던 시험·채점 안 한 답안 되살리기 ─────────
@@ -16,10 +16,34 @@ export const ungraded = r => (r?.done || []).filter(s => !s.saved);
 
 // 새로고침 전에 남겨 둔 시험을 되살려요. JSON에 빠지는 배점 함수(defaultPts)는 다시 붙이고,
 // 꺼져 있던 시간은 화면 이탈로 세지 않아요. 볼 것도 채점할 것도 없으면 null
-export function restoreRun(x) {
-  const r = x?.run, age = Number.isFinite(x?.at) ? Date.now() - x.at : Infinity;
-  if (!ownRun(r) || !Array.isArray(r?.queue) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length || !(age < KEEP_MS)) return null;
-  if (!r.cfg || typeof r.cfg !== 'object' || Array.isArray(r.cfg) || !['suneung','naesin'].includes(r.mode)) return null;
+const stamp = v => typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+const validStamp = v => Number.isFinite(v) && v >= 0 && v <= 8640000000000000;
+const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function cleanTapes(q, spec) {
+  if (q.tapes == null) return;
+  const clean = {}, source = object(q.tapes) ? Object.entries(q.tapes) : [];
+  let damaged = !object(q.tapes);
+  for (const [k, t] of source) {
+    const m = k.match(/^([1-9]\d*)(?:_([0-2]))?$/), n = Number(m?.[1]), digit = m?.[2] != null;
+    const at = stamp(t?.at), v = typeof t?.value === 'string' && /^\d$/.test(t.value) ? Number(t.value) : t?.value;
+    const erase = t?.erase === true || (!digit && v === 0), hi = digit ? 9 : spec.nch?.[n] === 4 ? 4 : 5;
+    if (!object(t) || !m || n > spec.q || (spec.short || []).includes(n) !== digit || !validStamp(at) ||
+      !validStamp(q.t0) || at > q.t0 + spec.min * 60000 + 6000 ||
+      (!erase && (!Number.isInteger(v) || v < (digit ? 0 : 1) || v > hi))) { damaged = true; continue; }
+    clean[k] = { at, value: erase ? null : v, erase };
+  }
+  if (Object.keys(clean).length) q.tapes = clean; else delete q.tapes;
+  if (damaged) q.tapeRecoveryWarning = true;
+}
+export function restoreRun(x, onInvalid = () => {}) {
+  const r = x?.run, at = stamp(x?.at), age = validStamp(at) ? Date.now() - at : Infinity;
+  const invalid = () => { onInvalid(); return null; };
+  if (!ownRun(r)) return null;
+  if (!validStamp(at)) return invalid();
+  if (!(age < KEEP_MS)) return null;
+  if (!Array.isArray(r?.queue) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length) return invalid();
+  if (!r.cfg || typeof r.cfg !== 'object' || Array.isArray(r.cfg) || !['suneung','naesin'].includes(r.mode)) return invalid();
+  if (r.done != null && !Array.isArray(r.done)) return invalid();
   // 끝까지 본 교시만 채점합니다. 쉬는 시간에 그만두면 보지 않은 교시가 뒤에 남아 있습니다.
   const completed = r.queue.slice(0, r.i).filter(q => q && !q.brk);
   r.done = completed.slice(0, r.done?.length ?? completed.length);
@@ -31,16 +55,24 @@ export function restoreRun(x) {
   if (!(age < LIVE_MS)) r.i = r.queue.length;
   if (!hasNext(r) && !ungraded(r).length) return null;
   const c = r.cfg; c.sys = setSys(c.sys);
-  for (const q of r.queue) if (q && !q.brk) {
+  for (const q of r.queue.filter(Boolean)) {
+    if (q.brk) {
+      if (!Number.isFinite(q.min) || q.min < 0 || q.min > 300) return invalid();
+      if (q.end != null) { q.end = stamp(q.end); if (!validStamp(q.end)) return invalid(); }
+      continue;
+    }
+    if (!q.saved) for (const k of ['t0','at','tx']) if (q[k] != null) {
+      q[k] = stamp(q[k]); if (!validStamp(q[k])) return invalid();
+    }
     const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : subjectSpec(S.SYSK, q.key, q.spec?.mathLayout || c.mathLayout);
-    if (!fresh) return null;
+    if (!fresh) return invalid();
     const spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
     // 손상된 임시 저장값은 실행시키지 않아 다른 화면까지 멈추는 일을 막습니다.
     if (!Number.isInteger(spec.q) || spec.q < 1 || spec.q > 100 || !Number.isFinite(spec.min) || spec.min <= 0 || spec.min > 300
       || (spec.short != null && (!Array.isArray(spec.short) || spec.short.some(n => !Number.isInteger(n) || n < 1 || n > spec.q)))
-      || (spec.choices != null && !Array.isArray(spec.choices))) return null;
+      || (spec.choices != null && !Array.isArray(spec.choices))) return invalid();
     q.marks ??= {};
-    if (typeof q.marks !== 'object' || Array.isArray(q.marks) || Object.values(q.marks).some(m => !Array.isArray(m))) return null;
+    if (typeof q.marks !== 'object' || Array.isArray(q.marks) || Object.values(q.marks).some(m => !Array.isArray(m))) return invalid();
     // 옛 임시 저장본이나 복원 자료에는 숫자가 글자로 들어 있을 수 있습니다.
     // 화면과 실제 채점값이 달라지지 않도록 한 자리의 명확한 숫자만 정상 마킹 숫자로 맞춥니다.
     // 서로 다른 중복 마킹과 해석할 수 없는 원래 값은 수정할 수 있도록 유지합니다.
@@ -49,6 +81,7 @@ export function restoreRun(x) {
       return /^[0-9]$/.test(n) ? +n : v;
     }))]]));
     q.spec = spec;
+    cleanTapes(q, spec);
   }
   const active = r.queue[r.i];
   if (active) {
@@ -68,12 +101,14 @@ export function restoreRun(x) {
 // 시험 탭 맨 위 카드: 보던 시험으로 돌아가기 / 채점 이어서 하기
 export function resumeCard() {
   const r = S.run;
+  if (hasDraftProblem()) return `<div class="card resumerun" role="status"><p><b>이전 임시 답안을 복원하지 못했습니다</b><small>원본을 이 기기에 보관했습니다. 새 시험을 시작하면 교체됩니다.${canExportDraftProblem() ? ' 원본에는 성명·수험번호가 포함될 수 있으니 개인적으로 보관하세요.' : ''}</small></p>${canExportDraftProblem() ? '<button type="button" class="btn" id="draft-export">임시 답안 원본 저장</button>' : ''}</div>`;
   if (hasNext(r)) { const c = r.queue[r.i];
-    return `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(c.brk || c.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button class="btn pri" id="resume">시험으로 돌아가기</button></div>`; }
+    return `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(c.brk || c.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>`; }
   const u = ungraded(r); if (!u.length) return '';
-  return `<div class="card resumerun"><p><b>채점하지 않은 답안이 있습니다</b><small>${u.map(s => esc(s.title)).join(' · ')} · 정답을 입력하면 기록에 저장됩니다</small></p><div class="resumeact"><button class="btn" id="dropun">버리기</button><button class="btn pri" id="resume">이어서 채점</button></div></div>`;
+  return `<div class="card resumerun"><p><b>채점하지 않은 답안이 있습니다</b><small>${u.map(s => esc(s.title)).join(' · ')} · 정답을 입력하면 기록에 저장됩니다</small></p><div class="resumeact"><button type="button" class="btn" id="dropun">버리기</button><button type="button" class="btn pri" id="resume">이어서 채점</button></div></div>`;
 }
 export function bindResume(redraw) {
+  document.getElementById('draft-export')?.addEventListener('click', () => exportDraftProblem());
   document.getElementById('resume')?.addEventListener('click', () => { if (!S.run) return redraw(); setSys(S.run.cfg.sys); go(hasNext(S.run) ? 'exam' : 'score'); });
   document.getElementById('dropun')?.addEventListener('click', async () => { if (await ask('채점하지 않은 답안을 버리시겠습니까? 되돌릴 수 없습니다.', '버리기')) { S.run = null; saveRun(true); redraw(); } });
 }
