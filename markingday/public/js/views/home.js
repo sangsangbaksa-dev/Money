@@ -3,8 +3,8 @@ import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
-import { hasNext } from '../exam/resume.js';
+import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { hasNext, ungraded } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
 import { renderExamCalendar, goalRecs, renderNextExam } from '../widgets/stats.js';
@@ -16,7 +16,7 @@ import { drillData, drillStep, replayStep } from './replay.js';
 // ───────── 홈 ─────────
 export function home() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), g = goalsData(), last = R[R.length - 1], history = drillData();
-  const openL = wrongItems().filter(w => w.status === 'open'), dueN = openL.filter(w => w.due <= today()).length;
+  const dueN = wrongSummary(R).due;
   const dd = g.dday.date ? dayDiff(g.dday.date) : null;
   const wk = week(), wsum = wk.reduce((a, x) => a + x.sec, 0), wmax = Math.max(1, ...wk.map(x => x.sec));
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
@@ -68,7 +68,7 @@ export function home() {
     <div class="card">
       <div class="dash-title"><h2>최근 7일 순공</h2><button class="link" data-go="study">기록하기</button></div>
       <div class="dash-total${wsum ? '' : ' learn-empty'}"><b>${wsum ? hm(wsum) : '아직 공부 기록이 없습니다.'}</b><span id="day-info" aria-live="polite"></span></div>
-      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${hm(x.sec)}">
+      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${i === 6 ? '오늘' : dayName(x.d) + '요일'} · ${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${hm(x.sec)}">
         <i><span style="height:${Math.max(0, Math.round(x.sec / wmax * 100))}%"></span></i><small>${i === 6 ? '오늘' : dayName(x.d)}</small>
       </button>`).join('')}</div>
     </div>
@@ -95,7 +95,7 @@ export function home() {
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
-  $('#now-go').onclick = () => runNext(next, latest[next.sub]);
+  $('#now-go').onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub]).at(-1) : latest[next.sub]);
   const warmup = $('#quick-five');
   if (warmup) warmup.onclick = () => go('drill', { count: 5 });
   $('#review-today').onclick = () => go('notes', { dueToday: true });
@@ -109,8 +109,9 @@ export function home() {
   selectDay(6);
 }
 
-// 지금 할 것 한 가지를 골라요. 순서: 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
-export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day }) {
+// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
+export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [] }) {
+  if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = Object.create(null);
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
@@ -171,7 +172,7 @@ function runNext(n, rec) {
   } else {
     const choice = subjects[k]?.choices?.indexOf(rec?.choice);
     if (choice >= 0) cfg[k + 'C'] = choice;
-    if (k) store.set('cfg', { ...cfg, sys, scope: 'one', subject: k, cpk: k });
+    if (k) store.set('cfg', { ...cfg, sys, ...(k === 'math' ? { mathLayout: rec?.mathLayout === 'sample28' || !rec ? 'sample28' : 'practice', mathLayoutChosen: !!rec } : {}), scope: 'one', subject: k, cpk: k });
     store.set('lastMode', 'suneung');
   }
   go('setup');

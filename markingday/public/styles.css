@@ -1,7 +1,7 @@
 /* 수능실전 — 디자인 토큰 */
 :root{
   --bg:#f5f6fa;--card:#fff;--ink:#121a2e;--ink2:#5b6478;--ink3:#626a7d;--line:#e6e8ef;--soft:#eef0f6;
-  --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
+  --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#b82932;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
   --omr:#c63852;--omrbg:#fff8f9;--omrline:#f3c7cf;--mark:#151515;
   --r:18px;--r2:12px;--r3:22px;--gap:12px;--sh:0 1px 2px rgba(18,26,46,.04),0 8px 24px rgba(18,26,46,.06);
   --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","NanumBarunGothic","NanumGothic",Roboto,"Segoe UI",system-ui,sans-serif;
@@ -370,7 +370,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fcface>.muted{font-size:13px;margin:0}
 .fcbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fcbtns>.btn{display:grid;place-items:center;align-content:center;gap:1px;min-height:54px;padding:6px 4px;white-space:normal;font-size:15px;font-weight:700}
-.fcbtns small{display:block;font-size:11px;font-weight:600;opacity:.85}
+.fcbtns small{display:block;font-size:11px;font-weight:600;color:inherit}
 .fcbtns>:nth-child(1):not(.pri){background:var(--badsoft);color:var(--bad)}
 .fcbtns>:nth-child(2):not(.pri){background:var(--warnsoft);color:var(--warn)}
 .fcbtns>:nth-child(4):not(.pri){background:var(--oksoft);color:var(--ok)}

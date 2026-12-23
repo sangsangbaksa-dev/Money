@@ -1,25 +1,58 @@
+import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
+import { shortRecord } from '../lib/exam-record.js';
+import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
 // ───────── 데이터 도우미 ─────────
-export const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
-export const num = v => (v !== '' && v != null && Number.isFinite(+v) ? +v : 0);
+export { isDay };
+export const num = v => (v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v) ? +v : 0);
 export const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // 옛 기록·불러온 백업에 빠진 칸이 있어도 화면이 깨지지 않게 기본값을 채워요
-export const recs = () => { const R = store.get('records', []); return (Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, subject: r.subject || '기타', date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(w => isObj(w) && Number.isFinite(+w.q) && w.q !== '' && w.q !== null) : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))), ...(!Array.isArray(r.flag) && isObj(r.conf) ? { flag: Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite) } : {}) })); };
+export const recs = () => { const R = store.get('records', []); return (Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, subject: typeof r.subject === 'string' && r.subject.trim() ? r.subject : '기타', date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(w => isObj(w) && ['string', 'number'].includes(typeof w.q) && Number.isFinite(+w.q) && w.q !== '') : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))), ...(!Array.isArray(r.flag) && isObj(r.conf) ? { flag: Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite) } : {}) })); };
 export const goalsData = () => {
   const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
-  return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && v != null && Number.isFinite(+v)).map(([k, v]) => [k, +v])) };
+  return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.assign(Object.create(null), Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v)).map(([k, v]) => [k, +v]))) };
 };
-export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec })); };
-export function wrongItems() {
-  const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, out = [];
-  for (const r of recs()) for (const w of r.wrong) {
-    const id = `${r.id}:${w.q}`, s = isObj(st[id]) ? st[id] : {};
-    const short = w.s ?? (r.subject === '수학' && [16, 17, 18, 19, 20, 21, 22, 29, 30].includes(w.q));
-    out.push({ id, rec: r, q: w.q, a: w.a, k: w.k, short, status: s.status || 'open', unit: s.unit || '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', tags: s.tags, due: isDay(s.due) ? s.due : addDays(r.date, 1) });
+export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && ['string', 'number'].includes(typeof x.sec) && x.sec !== '' && Number.isFinite(+x.sec) && +x.sec > 0).map(x => ({ ...x, sec: +x.sec })); };
+// 기록마다 기본 복습일을 한 번만 계산하고 같은 번호가 겹친 옛 기록은 한 문항으로 봅니다.
+const EMPTY_NOTE = {};
+function eachWrong(records, visit, compact = false) {
+  const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, now = today(), hasNotes = Object.keys(st).length > 0;
+  for (const r of records) {
+    const seen = new Set(), limit = num(r.total) > 0 ? Math.min(200, num(r.total)) : 200, prefix = compact && !hasNotes ? '' : r.id + ':'; let defaultDue;
+    for (const w of Array.isArray(r.wrong) ? r.wrong : []) {
+      const q = ['number','string'].includes(typeof w?.q) ? +w.q : NaN;
+      if (!Number.isInteger(q) || q < 1 || q > limit || seen.has(q)) continue;
+      seen.add(q);
+      const id = prefix ? prefix + q : '', oldId = prefix && q !== w.q ? prefix + w.q : id;
+      const s = hasNotes ? (isObj(st[id]) ? st[id] : oldId !== id && isObj(st[oldId]) ? st[oldId] : EMPTY_NOTE) : EMPTY_NOTE;
+      const due = isDay(s.due) ? s.due : (defaultDue ??= addDays(isDay(r.date) ? r.date : now, 1));
+      visit(r, w, q, id, s, due);
+    }
   }
+}
+export function wrongItems(records = recs()) {
+  const out = [];
+  eachWrong(records, (r,w,q,id,s,due) => {
+    const short = shortRecord(r, q, w.s);
+    out.push({ id, rec: r, q, a: w.a, k: w.k, short, status: s.status === 'done' ? 'done' : 'open', unit: typeof s.unit === 'string' ? s.unit : '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', tags: s.tags, due });
+  });
+  return out;
+}
+// 홈과 리포트의 개수는 수만 개의 오답 카드 객체를 만들지 않고 직접 셉니다.
+export function wrongSummary(records = recs(), groups = false, day = today()) {
+  const out = { total: 0, open: 0, done: 0, due: 0, units: Object.create(null), zones: Object.create(null) };
+  eachWrong(records, (r,w,q,id,s,due) => {
+    out.total++;
+    if (s.status === 'done') { out.done++; return; }
+    out.open++; if (due <= day) out.due++;
+    if (groups) {
+      const k = r.subject + (typeof s.unit === 'string' && s.unit ? ' · ' + s.unit : ''), a = Math.floor((q - 1) / 5) * 5 + 1, z = `${r.subject} ${a}~${Math.min(a+4, num(r.total) > 0 ? Math.round(num(r.total)) : a+4)}번`;
+      out.units[k] = (out.units[k] || 0) + 1; out.zones[z] = (out.zones[z] || 0) + 1;
+    }
+  }, true);
   return out;
 }
 export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
@@ -39,9 +72,37 @@ export function runDays(r = store.get('studyRun', null), now = Date.now()) {
 export function otherTimer(me) {
   const s = store.get('studyRun', null), p = store.get('st.pomoRun', null), f = store.get('focus', null), now = Date.now();
   if (me !== 'study' && isObj(s) && !s.paused) return '공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.';
-  if (me !== 'pomo' && isObj(p) && p.phase === 'focus' && !p.paused && now < num(p.start) + num(p.dur) * 1000) return '뽀모도로가 실행 중입니다. 먼저 종료해 주세요.';
+  if (me !== 'pomo' && isObj(p) && p.phase === 'focus' && !p.paused && pomoLeft(p, now) > 0) return '뽀모도로가 실행 중입니다. 먼저 종료해 주세요.';
   if (me !== 'noise' && isObj(f) && now < num(f.end)) return '시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.';
   return '';
+}
+export const timerRowId = (key, run, day) => `timer-${key}-${Math.round(num(run?.t0) || num(run?.start))}-${day}`;
+// 저장 도중 일부 기록만 남은 경우도 실행 중 시간과 중복하지 않습니다.
+export function unrecordedRunDays(r = store.get('studyRun', null), log = studyLog()) {
+  const days = runDays(r);
+  if (r && log.some(x => typeof x.id === 'string' && x.id.startsWith(timerRowId('studyRun', r, '')))) return {};
+  return days;
+}
+// 시험장 소리 집중 타이머도 실제 날짜 경계로 시간을 나눕니다.
+export function focusDays(f, now = Date.now()) {
+  const out = {}, start = num(f?.start), end = Math.min(now, num(f?.pendingEnd) || num(f?.end), start + 100 * 60000);
+  if (!(start > 0 && end > start)) return out;
+  for (let a = start; a < end;) {
+    const d = new Date(a), k = ymd(d); d.setHours(24, 0, 0, 0); const b = Math.min(end, d.getTime());
+    out[k] = (out[k] || 0) + (b-a)/1000; a=b;
+  }
+  return out;
+}
+// 세 가지 타이머의 저장 전 시간도 홈·공부 탭·주간 리포트에서 같은 수치로 보입니다.
+export function liveStudyRows(log = studyLog(), pomo = store.get('st.pomo', [])) {
+  const out = [], s = store.get('studyRun', null), f = store.get('focus', null), p = store.get('st.pomoRun', null);
+  const add = (days, subject, seen = new Set(), id = () => null) => {
+    for (const [date, sec] of Object.entries(days)) if (sec > 0 && !seen.has(id(date))) out.push({ date, sec, subject: subject || '기타' });
+  };
+  add(unrecordedRunDays(s,log), s?.subject);
+  if (isObj(f) && !log.some(r=>typeof r.id==='string'&&r.id.startsWith(timerRowId('focus',f,'')))) add(focusDays(f), f.sub);
+  if (isObj(p) && p.phase === 'focus' && !(Array.isArray(pomo)?pomo:[]).some(r=>typeof r?.id==='string'&&r.id.startsWith('pomo-'+pomoId(p)+'-'))) add(pomoDays(p), p.subject);
+  return out;
 }
 export const runningSec = () => Object.values(runDays()).reduce((a, s) => a + s, 0);
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
@@ -51,8 +112,8 @@ export function dayTotals(n = 8, { ranked = false } = {}) {
   const t = today(), from = addDays(t, -(n - 1)), m = {};
   const pomo = store.get('st.pomo', []);
   const add = x => { if (isObj(x) && !(ranked && x.manual) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
-  studyLog().forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
-  for (const [date, sec] of Object.entries(runDays())) add({ date, sec });
+  const log = studyLog(); log.forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
+  liveStudyRows(log, pomo).forEach(add);
   m[t] = m[t] || 0;
   for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
   return m;
@@ -89,14 +150,14 @@ export function lastPace(subject) {
   return out.join(', ');
 }
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
-export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Date.now(); store.set('records', R); } }
+export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Math.max(Date.now(), num(r.memoAt) + 1); store.set('records', R); } }
 // 백업에서 되살린 기록: 지운 목록에서 빼고, 서버에서 지워졌더라도 다음 동기화 때 다시 올리게 적어 둬요
-export function revive(ids) {
+export function revive(ids, write = store.set) {
   const list = k => { const v = store.get(k, []); return Array.isArray(v) ? v : []; }, s = new Set(ids.map(String));
   if (!s.size) return;
-  store.set('deleted', list('deleted').filter(id => !s.has(String(id)))); store.set('revived', [...new Set([...list('revived'), ...s])]);
+  write('deleted', list('deleted').filter(id => !s.has(String(id)))); write('revived', [...new Set([...list('revived'), ...s])]);
 }
-export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; r.editAt = Date.now(); store.set('records', R); } }
+export function setGrade(id, g) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.grade = g || null; r.editAt = Math.max(Date.now(), num(r.editAt) + 1); store.set('records', R); } }
 // 실전쌤 문제 사진 풀이를 오답노트에 남긴 것 (시험 기록과 따로, 사진 없이 글만)
 export const photoNotes = () => cleanPhotoNotes(store.get('photoNotes', []), today());
 export function addPhotoNote(n) {

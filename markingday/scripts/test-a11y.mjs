@@ -1,3 +1,4 @@
+import { fillCandidate } from './candidate-fixture.mjs';
 // node scripts/test-a11y.mjs [스크린샷 폴더]
 // 키보드·화면낭독기: 칠한 칸 상태, 화면 제목과 초점, 확인 창, 알림, 어두운 모드 채점표, 크게 확대한 시험 화면
 import assert from 'node:assert/strict';
@@ -42,16 +43,26 @@ try {
   const st = v => p.getAttribute(`.b[data-q="1"][data-v="${v}"]`, 'aria-pressed');
   await p.locator('.b[data-q="1"][data-v="3"]').click(); ok('칠하면 눌림으로 읽힘', await st(3) === 'true' && await st(2) === 'false');
   await p.locator('.b[data-q="1"][data-v="2"]').click(); ok('다른 칸으로 바꾸면 앞 칸은 풀림', await st(3) === 'false' && await st(2) === 'true');
-  ok('시험 화면 창 제목', !(await p.title()).startsWith('수능실전'), await p.title());
+  ok('시험 화면 창 제목', !(await p.title()).startsWith('마킹데이'), await p.title());
   if (shots) await p.screenshot({ path: shots + '/exam.png' });
   await p.setViewportSize({ width: 195, height: 422 }); ok('200% 확대: 단추가 시계를 덮지 않음', await p.evaluate(() => { const r = [...document.querySelectorAll('.examtop > *')].filter(e => e.offsetParent && getComputedStyle(e).position !== 'absolute').map(e => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); }));
   await p.setViewportSize({ width: 390, height: 844 });
   // 채점: 정답 칸 이름과 어두운 모드 구분
-  await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForTimeout(600); if (await p.$('#stop')) { await p.click('#stop'); await p.click('.dlg [data-a="1"]'); }
+  await fillCandidate(p); await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForTimeout(600); if (await p.$('#stop')) { await p.click('#stop'); await p.click('.dlg [data-a="1"]'); }
   await p.waitForSelector('.kr .b.s'); ok('채점으로 넘어가면 초점이 화면 안에 있음', !(await act()).startsWith('BODY'), await act());
   await p.locator('.kr .b.s[data-k="2"][data-v="4"]').click(); const k = p.locator('.kr .b.s[data-k="2"][data-v="4"]');
-  ok('정답 칸 이름과 상태', await k.getAttribute('aria-label') === '2번 정답 4번' && await k.getAttribute('aria-pressed') === 'true');
+  ok('정답 칸 이름과 상태', await k.getAttribute('aria-label') === '4 · 2번 정답' && await k.getAttribute('aria-pressed') === 'true');
   const lum = await k.evaluate(e => { const f = c => { const [r, g, b] = c.match(/[\d.]+/g).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; }; let c = e; while (c && getComputedStyle(c.parentElement).backgroundColor.endsWith(', 0)')) c = c.parentElement; const a = f(getComputedStyle(e).borderTopColor), b = f(getComputedStyle(c.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); });
   ok('어두운 모드에서 고른 정답이 바탕과 구분됨', lum >= 3, lum.toFixed(2)); if (shots) await p.screenshot({ path: shots + '/score.png' });
+  // 마우스로 뒷 문항 정답을 골라도 전체 채점표가 교체되어 Tab이 첫 문항으로 튀지 않습니다.
+  const later=p.locator('#kt [data-k="15"][data-v="3"]'), handle=await later.elementHandle();
+  await later.click();
+  ok('마우스 채점 후 같은 정답 칸·포커스 유지',await handle.evaluate(e=>e.isConnected&&e===document.activeElement&&e.getAttribute('aria-pressed')==='true'));
+  await p.keyboard.press('Tab');
+  ok('채점표 Tab은 같은 문항의 배점으로 이동',await p.evaluate(()=>document.activeElement.dataset.p==='15'));
+  await p.keyboard.press('Shift+Tab');
+  ok('Shift+Tab은 선택한 정답 칸으로 돌아옴',await handle.evaluate(e=>e===document.activeElement));
+  await p.keyboard.press('ArrowRight');await p.keyboard.press('Space');
+  ok('키보드 정답 변경 및 Tab 정거장 갱신',await p.evaluate(()=>{const e=document.activeElement;return e.dataset.k==='15'&&e.dataset.v==='4'&&e.tabIndex===0&&e.getAttribute('aria-pressed')==='true'&&document.querySelector('#kt [data-k="15"][data-v="3"]').tabIndex===-1;}));
   assert.deepEqual(errs, []); console.log(`A11Y OK (${n})`);
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1; } finally { await browser.close(); srv.close(); }

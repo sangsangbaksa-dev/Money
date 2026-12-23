@@ -3,8 +3,30 @@
 // 2) 한 줄 정답: "13524 13524" 또는 단답형이 섞이면 "135241352413524 12 3 24 …" (객관식은 붙여 써도 돼요)
 const CIRC = '①②③④⑤';
 const digits = s => String(s ?? '').replace(/[①-⑤]/g, c => CIRC.indexOf(c) + 1);
-const isNum = t => /^\d+(?:\.\d+)?$/.test(t);
 const MULTI = '\u0001'; // 복수 정답 자리 표시. 앱은 정답을 하나만 채점해서 그 문항은 비워 둬요
+
+// 평가원 2028 예시문항 자료집의 홀수 쪽에는 세로 목차가 있습니다. PDF에서 페이지 전체를
+// 복사하면 그 글자가 표의 오른쪽에 함께 붙거나 숫자 2/0/2/8이 별도 행으로 들어옵니다.
+// 확인된 제목·사이트·정답표와 세로 목차 전체가 일치하는 경우에만 해당 목차를 제거합니다.
+function removeSampleMargin(input) {
+  if (!/2028학년도\s+대학수학능력시험\s+예시문항/.test(input) || !/정\s*답\s*표/.test(input)
+    || !input.includes('www.kice.re.kr') || !input.includes('www.suneung.re.kr')) return input;
+  const expected = ['Ⅰ', 'Ⅱ', '부록', ...'2028학년도수능예시문항문제지・정답표'];
+  const norm = s => s.trim().replace(/[ㆍ·]/g, '・');
+  const lines = input.split(/\r\n|\r|\n/);
+  // 읽기 순서로 복사한 PDF: 세로 목차가 연속한 한 글자 행으로 나옵니다.
+  const from = lines.findIndex((s, i) => expected.every((v, k) => norm(lines[i + k] || '') === v));
+  if (from >= 0) return [...lines.slice(0, from), ...lines.slice(from + expected.length)].join('\n');
+  // 레이아웃 복사: 정확히 같은 오른쪽 열에 목차가 나오는 경우, 나머지 표는 그대로 유지합니다.
+  const col = lines.find(s => / {5,}부록\s*$/.test(s))?.lastIndexOf('부록') ?? -1;
+  if (col < 60) return input;
+  const margin = lines.map((s, i) => ({ i, v: norm(s.slice(col)), separated: /\s/.test(s[col - 1] || '') }))
+    .filter(x => x.separated && expected.includes(x.v));
+  if (margin.length !== expected.length || !margin.every((x, i) => x.v === expected[i])) return input;
+  for (const { i } of margin) lines[i] = lines[i].slice(0, col).trimEnd();
+  return lines.join('\n');
+}
+
 
 // 정답표에 나올 수 있는 말. 이것 말고 다른 글자가 섞인 줄은 제목·설명 줄이에요
 const WORDS = /문항\s*번호|문항|문번|번호|정답|배점|복수|모두|인정|또는|답|번|점/g;
@@ -21,24 +43,26 @@ function risky(line) {
 function looksTable(s) {
   if (/배점|문항\s*번호|문번/.test(s) || (s.match(/\d+\s*번/g) || []).length >= 3) return true;
   const after = a => a.filter(n => a.includes(n + 1)).length >= 2;
-  if (after([...s.matchAll(/(?<![\d.])(\d{1,2})[ \t]*[).:]?[ \t]*[①-⑤]/g)].map(m => +m[1]))) return true;
+  if (after([...s.matchAll(/(?<![\d.])(\d{1,3})[ \t]*[).:]?[ \t]*[①-⑤]/g)].map(m => +m[1]))) return true;
   // 줄마다 첫 숫자가 하나씩 커지는지. 답을 한 줄에 5개씩 적은 것과 헷갈리지 않게, 한 줄이 2~3칸이거나 답일 수 없는 숫자(6 이상)일 때만 봐요
-  const rows = s.split('\n').map(l => l.match(/^[ \t]*(\d{1,2})[).:]?[ \t]+\S/) && l.match(/[①-⑤]|\d+(?:\.\d+)?/g)).filter(Boolean);
+  const rows = s.split('\n').map(l => l.match(/^[ \t]*(\d{1,3})[).:]?[ \t]+\S/) && l.match(/[①-⑤]|\d+(?:\.\d+)?/g)).filter(Boolean);
   const up = rows.slice(1).filter((r, i) => +r[0] === +rows[i][0] + 1);
   return up.filter(r => +r[0] > 5).length >= 2 || (rows.length >= 3 && up.length >= (rows.length - 1) * .8 && rows.every(r => r.length <= 3));
 }
 // 가로로 된 표("문항 1 2 3 … / 정답 ③ ① ⑤ … / 배점 2 2 3 …")를 "번호 정답 배점" 줄로 바꿔요. 가로 표가 아니면 ''
-const NUMS = /(?:문항|문번|번호)[^\d①-⑤]*((?:\d{1,2}[ \t,|]+){2,}\d{1,2})/;
+const NUMS = /(?:문항|문번|번호)[^\d①-⑤]*((?:\d{1,3}[ \t,|]+){2,}\d{1,3})/;
 const tokens = l => l.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
-const runs = t => t.length >= 3 && t.every((x, i) => /^\d{1,2}$/.test(x) && +x === +t[0] + i);
-function sideways(raw) {
+const runs = t => t.length >= 3 && t.every((x, i) => /^\d{1,3}$/.test(x) && +x === +t[0] + i);
+function sideways(raw, spec) {
   const L = raw.filter(l => !junk(l)).join('\n').replace(/(?=문항|문번|번호|정답|배점)/g, '\n').split('\n').filter(l => /[①-⑤\d]/.test(l));
   const out = []; let next = 1, heads = 0, named = false;
   for (let i = 0; i < L.length;) {
     if (/정답/.test(L[i]) && /문항|문번|번호/.test(L[i + 1] || '')) [L[i], L[i + 1]] = [L[i + 1], L[i]]; // 정답 줄이 위에 있는 표
     const h = tokens(L[i]); if (!runs(h) || +h[0] !== next || i + 1 >= L.length || /배점/.test(L[i + 1])) return '';
-    const fit = l => { const a = tokens(l); return a.length === 1 && a[0].length === h.length ? [...a[0]] : a; };
-    const a = [L[i + 1].replace(IN_TABLE, ` ${MULTI} `), L[i + 1]].map(fit).find(x => x.length === h.length); if (!a) return '';
+    const hasShort = h.some(q => spec.short.includes(+q));
+    const fit = l => { const a = tokens(l); return !hasShort && a.length === 1 && a[0].length === h.length ? [...a[0]] : a; };
+    const a = [L[i + 1].replace(IN_TABLE, ` ${MULTI} `), L[i + 1]].map(fit).find(x => x.length === h.length);
+    if (!a) return hasShort && (/문항|문번|번호/.test(L[i]) || named || heads > 0 || +h.at(-1) > 5) ? null : '';
     named ||= /문항|문번|번호/.test(L[i]); heads++; i += 2;
     const p = /배점/.test(L[i] || '') ? tokens(L[i++]) : null; if (p && p.length !== h.length) return '';
     h.forEach((q, k) => out.push([q, a[k], ...(p ? [p[k]] : [])].join(' '))); next += h.length;
@@ -54,10 +78,10 @@ const IN_TABLE = new RegExp(`[①-⑤](?:(?:${SEP})?[①-⑤])+|(?<![\\d.])[1-5]
 const IN_LIST = /(?:[①-⑤]|(?<![\d.])[1-5])(?:(?:\/|&|[ \t]*또는[ \t]*)(?:[①-⑤]|[1-5](?![\d.])))+/g;
 const size = s => (s.match(/[①-⑤\u0001]|\d+/g) || []).length;
 // "1~5 13524", "6-10 ③①②⑤④"처럼 범위 뒤에 답을 적은 것을 "번호 정답" 줄로 바꿔요. 범위가 아니면 '', 개수가 안 맞으면 null
-const RANGE = /(?<![\d.])(\d{1,2})(?:[ \t]*번?[ \t]*([~∼～])[ \t]*|-)(\d{1,2})(?!\d)[ \t]*번?[ \t]*[:.)\]]?/g;
-function ranges(raw) {
+const RANGE = /(?<![\d.])(\d{1,3})(?:[ \t]*번?[ \t]*([~∼～])[ \t]*|-)(\d{1,3})(?!\d)[ \t]*번?[ \t]*[:.)\]]?/g;
+function ranges(raw, spec) {
   // "1 13524 / 6 24135 / 11 …"처럼 줄마다 시작 번호만 적은 것도 범위로 바꿔서 읽어요
-  const rows = raw.filter(l => !junk(l) && /[①-⑤\d]/.test(l)).map(l => l.match(/^\s*(\d{1,2})\s*번?\s*[).:]?\s+(.*\S)\s*$/)), size5 = m => { const t = tokens(m[2]); return t.length === 1 ? t[0].length : t.length; };
+  const rows = raw.filter(l => !junk(l) && /[①-⑤\d]/.test(l)).map(l => l.match(/^\s*(\d{1,3})\s*번?\s*[).:]?\s+(.*\S)\s*$/)), size5 = m => { const t = tokens(m[2]); return t.length === 1 ? t[0].length : t.length; };
   if (rows.length > 1 && rows.every((m, i) => m && +m[1] === i * 5 + 1 && (i < rows.length - 1 ? size5(m) === 5 : size5(m) <= 5))) raw = rows.map(m => `${m[1]}~${+m[1] + size5(m) - 1} ${m[2]}`);
   const s = raw.filter(l => !junk(l)).join('\n'), ms = [...s.matchAll(RANGE)], out = []; let next = 1;
   const no = ms.some(m => m[2]) ? null : '';
@@ -65,8 +89,9 @@ function ranges(raw) {
     const from = +m[1], n = +m[3] - from + 1, body = s.slice(m.index + m[0].length, ms[i + 1]?.index ?? s.length).replace(WORDS, ' ');
     if (!tokens(body).length) continue; // "1~45번 정답" 같은 제목
     if (from !== next || n < 1) return no;
-    const a = [body.replace(IN_TABLE, ` ${MULTI} `), body].map(x => { const t = tokens(x), j = t.join(''); return t.length !== n && j.length === n && /^[1-5①-⑤]+$/.test(j) ? [...j] : t; }).find(t => t.length === n);
-    if (!a) return no;
+    const hasShort = spec.short.some(q => q >= from && q < from + n);
+    const a = [body.replace(IN_TABLE, ` ${MULTI} `), body].map(x => { const t = tokens(x), j = t.join(''); return !hasShort && t.length !== n && j.length === n && /^[1-5①-⑤]+$/.test(j) ? [...j] : t; }).find(t => t.length === n);
+    if (!a) return hasShort ? null : no;
     a.forEach((v, k) => out.push(`${from + k} ${v}`)); next += n;
   }
   return out.length && (no === null || ms.length > 1) ? out.join('\n') : '';
@@ -99,7 +124,7 @@ function table(tok, spec, step) {
       if (!spec.short.includes(+q) && !(+a >= 1 && +a <= (spec.nch?.[+q] || 5))) return null;
       key[+q] = String(+a);
     }
-    if (step === 3) { const p = tok[i + 2]; if (!isNum(p) || !(+p > 0 && +p <= 10)) return null; pts[+q] = +p; }
+    if (step === 3) { const p = tok[i + 2]; if (!/^\d+(?:\.\d{1,2})?$/.test(p) || !(+p >= (spec.explicitPoints ? 0 : .01) && +p <= (spec.explicitPoints ? 1000 : 10))) return null; pts[+q] = +p; }
   }
   return { key, pts, multi };
 }
@@ -108,15 +133,22 @@ function table(tok, spec, step) {
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
 export function parseKey(text, { q, short = [], nch = {} }) {
-  const spec = { q, short: short || [], nch: nch || {} };
-  const raw = String(text ?? '').replaceAll(MULTI, '').split(/\r\n|\r|\n/).map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*\d{1,2}\s*번?\s*(?:정답|답)?\s*:?\s*$/, '')), lines = raw.map(unlabel);
   const refuse = why => ({ key: {}, pts: {}, over: [], extra: 0, table: false, multi: [], why });
+  if (!Number.isInteger(q) || q < 1 || q > 200) return refuse('문항 수를 확인해 주세요');
+  const original = typeof text === 'string' || typeof text === 'number' ? String(text) : '';
+  if (original.length > 8000) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
+  const input = removeSampleMargin(original.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\u200B\uFEFF]/g, '').replaceAll('．', '.').replaceAll('－', '-').replaceAll('：', ':'));
+  const spec = { q, short: Array.isArray(short) ? short : [], nch: nch || {}, explicitPoints: /배점/.test(input) };
+  // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
+  if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
+  const raw = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/).map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*\d{1,3}\s*번?\s*(?:정답|답)?\s*:?\s*$/, '')), lines = raw.map(unlabel);
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
-  const rg = ranges(raw), byRange = rg && table(tokens(rg), spec, 2); if (byRange) return { ...byRange, over: [], extra: 0, table: true };
+  const rg = ranges(raw, spec), byRange = rg && table(tokens(rg), spec, 2); if (byRange) return { ...byRange, over: [], extra: 0, table: true };
   if (rg !== '') return refuse(PAIRUP);
-  const side = sideways(raw).match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
+  const horizontal = sideways(raw, spec); if (horizontal === null) return refuse(PAIRUP);
+  const side = horizontal.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
   if (across) return { ...across, over: [], extra: 0, table: true };
   if (raw.some(l => runs(tokens(l.match(NUMS)?.[1] || '')))) return refuse(PAIRUP);
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
@@ -137,16 +169,18 @@ export function parseKey(text, { q, short = [], nch = {} }) {
     const a = digits(v), max = spec.nch[p] || 5;
     if (v === MULTI) { key[p] = ''; multi.push(p); }
     else if (!/^\d{1,4}$/.test(a)) key[p] = ''; // -, x, ? = 모르는 문항
-    else if (spec.short.includes(p)) key[p] = String(+a);
+    else if (spec.short.includes(p)) { if (/^\d{1,3}$/.test(a)) key[p] = String(+a); else { key[p] = ''; over.push(p); } }
     else if (+a >= 1 && +a <= max) key[p] = String(+a);
     else { key[p] = ''; if (+a) over.push(p); }
     p++;
   };
-  if (spec.short.length && /[,，\s]/.test(list.trim())) {
-    for (const w of list.trim().split(/[,，\s]+/).filter(Boolean)) {
-      let r = digits(w);
+  if (spec.short.length) {
+    const words = list.trim().split(/[,，\s]+/).filter(Boolean);
+    for (const w of words) {
+      const startedAt = p; let r = digits(w);
       // 객관식 자리에 "13524"처럼 붙여 쓴 덩어리는 한 글자에 한 문항. 단답형 자리에 닿으면 남은 글자가 그 답이에요
       while (r.length > 1 && p <= q && !spec.short.includes(p) && /^[\d\-xX?]+$/.test(r)) { put(r[0]); r = r.slice(1); }
+      if (spec.short.includes(p) && /^\d{4,}$/.test(r) && (p !== startedAt || words.length === 1)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (r) put(r);
     }
   } else for (const c of digits(list).replace(/[,，\s]/g, '')) put(c);
@@ -160,5 +194,5 @@ export function keyNote(r, q) {
   const both = r.multi?.length ? `${few(r.multi)}번은 복수 정답이라 비워 두었습니다. 내 답이 정답에 들면 그 번호를 고르세요` : '';
   if (!n) return both || '정답을 읽을 수 없습니다. 예: 13524 13524';
   return [`${r.table ? '정답표에서 ' : ''}${n}문항을 읽었습니다${Object.keys(r.pts).length ? '(배점 포함)' : ''}`, both,
-    r.over.length && `${few(r.over)}번은 보기에 없는 숫자라 비워 두었습니다`, r.extra && `문항 수(${q})보다 ${r.extra}개 더 입력되었습니다`].filter(Boolean).join(' · ');
+    r.over.length && `${few(r.over)}번은 보기에 없는 숫자 또는 단답형 범위를 벗어난 답이라 비워 두었습니다`, r.extra && `문항 수(${q})보다 ${r.extra}개 더 입력되었습니다`].filter(Boolean).join(' · ');
 }

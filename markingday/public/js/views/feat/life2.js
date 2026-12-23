@@ -1,3 +1,6 @@
+import { validBackupEntry } from '../../lib/backup-data.js';
+import { accountGuard } from '../../lib/account-task.js';
+import { csvText } from '../../core/csv.js';
 // 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
@@ -196,19 +199,19 @@ export function register(api) {
   }
 
   // ───────── 6. 데이터 관리 ─────────
-  // 이 기기·이 계정에만 뜻이 있는 값은 백업에 넣지도, 되돌리지도 않아요(owner를 되돌리면 다른 계정 데이터로 보고 전부 지워요)
-  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.kvBase', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
-  // 진행 중인 시험·타이머도 넣지 않아요. 옛 백업을 되돌리면 지금 답안이 지워지거나 며칠 전 타이머가 이어져요
-  const skip = k => SKIP.has(k) || /Run$/.test(k) || k === 'md.st.pomoNext';
-  const NAMES = { examRun: '진행 중인 시험', records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
-  const mdKeys = all => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && (all || !skip(n))) k.push(n); } } catch {} return k.sort(); };
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.uid', 'md.deleted', 'md.reloadAt', 'md.updated', 'md.kvBase', 'md.revived', 'md.st.pomoNext', 'md.focus', 'md.aiCache', 'md.aiUse', 'md.aiCapHits', 'md.plusTrial', 'md.plusTrialUsed', 'md.ai2.mental', 'md.name']);
+  // 진행 중인 시험·타이머와 계정 식별자는 다른 기기에 복원하지 않습니다.
+  const backupKey = k => /^md\.[A-Za-z0-9_.-]{1,190}$/.test(k) && !SKIP.has(k) && !/Run$|Draft$/.test(k);
+  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
-  const keyLabel = k => { const s = k.slice(3); if (NAMES[s]) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
+  const keyLabel = k => { const s = k.slice(3); if (Object.hasOwn(NAMES, s)) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
 
   function backupView() {
-    const keys = mdKeys();
-    const sizes = mdKeys(true).map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
-    const grouped = {}; sizes.forEach(([k, v]) => { const l = keyLabel(k); grouped[l] = (grouped[l] || 0) + v; });
+    let snapshot = {}, unreadable = false;
+    try { snapshot = store.snapshot(backupKey); } catch { unreadable = true; }
+    const keys = Object.keys(snapshot).sort();
+    const sizes = keys.map(k => [k, (snapshot[k].length + k.length) * 2]);
+    const grouped = Object.create(null); sizes.forEach(([k, v]) => { const l = keyLabel(k); grouped[l] = (grouped[l] || 0) + v; });
     const top = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
     const used = sizes.reduce((s, [, v]) => s + v, 0);
     const LIMIT = 5 * 1048576, ratio = used / LIMIT;
@@ -220,7 +223,8 @@ export function register(api) {
       <div class="lf-two">
       <section class="card">
         <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${new Date(B.last).toLocaleDateString('ko-KR')}</span>` : ''}</div>
-        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 스캔한 시험지 이미지는 들어가지 않습니다.</p>
+        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 진행 중인 시험·타이머, 상담 글, AI 임시 저장값과 스캔한 시험지 이미지는 들어가지 않습니다.</p>
+        ${unreadable ? '<p class="lf-err" role="alert">이 기기의 데이터를 모두 읽지 못했습니다. 앱을 닫지 말고 저장 공간과 브라우저 설정을 확인하세요.</p>' : ''}
         <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
       </section>
       <section class="card">
@@ -248,51 +252,58 @@ export function register(api) {
     navigator.storage?.estimate?.().then(e => { const el = $('#lfbEst'); if (el && Number.isFinite(e?.usage)) el.textContent = `시험지 이미지까지 합친 이 앱 전체 사용량: ${bytes(e.usage)}`; }).catch(() => {});
 
     const exportAll = silent => {
-      const data = {}; mdKeys().forEach(k => { data[k] = localStorage.getItem(k); });
-      const file = { app: 'suneungsiljeon', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
-      download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `suneungsiljeon-backup-${today()}${silent ? '-before-restore' : ''}.json`);
-      store.set('lf.backup', { ...obj('lf.backup'), last: Date.now() });
-      if (!silent) { toast('백업 파일을 저장했습니다.'); backupView(); }
+      try {
+        const data = store.snapshot(backupKey);
+        const file = { app: 'suneungsiljeon', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
+        download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `suneungsiljeon-backup-${today()}${silent ? '-before-restore' : ''}.json`);
+        store.set('lf.backup', { ...obj('lf.backup'), last: Date.now() });
+        if (!silent) { toast('백업 파일 다운로드를 시작했습니다.'); backupView(); }
+        return true;
+      } catch { toast('백업 파일을 만들지 못했습니다. 앱을 닫지 말고 다시 시도하세요.'); return false; }
     };
     $('#lfbExport').onclick = () => exportAll(false);
     $('#lfbPick').onclick = () => $('#lfbFile').click();
     $('#lfbFile').onchange = async e => {
-      const f = e.target.files?.[0]; e.target.value = '';
+      const input = e.target, f = input.files?.[0], accountCurrent = accountGuard(); input.value = '';
+      const currentContext = () => input.isConnected && accountCurrent();
       const msg = $('#lfbMsg'); msg.innerHTML = '';
       const bad = t => { msg.innerHTML = `<p class="lf-err">${esc(t)}</p>`; };
       if (!f) return;
       if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 수능실전 백업 파일이 맞는지 확인해 주세요.');
       let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌습니다.'); }
+      if (!currentContext()) return toast('계정 또는 화면이 바뀌어 복원을 중단했습니다.');
       const src = isObj(j) && (j.app === 'markingday' || j.app === 'suneungsiljeon') && isObj(j.data) ? j.data
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
       if (!src) return bad('수능실전 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
       if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
-      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !skip(k) && typeof v === 'string' && k.length < 200);
+      const entries = Object.entries(src).filter(([k, v]) => backupKey(k) && typeof v === 'string');
       if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
-      const broken = entries.filter(([, v]) => { try { JSON.parse(v); return false; } catch { return true; } });
+      const broken = entries.filter(([k, v]) => { try { return !validBackupEntry(k, JSON.parse(v)); } catch { return true; } });
       if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
       let nRec = 0; try { const r = JSON.parse(src['md.records'] || '[]'); nRec = Array.isArray(r) ? r.length : 0; } catch {}
       const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? new Date(j.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
-      const overlap = entries.filter(([k]) => localStorage.getItem(k) != null).length;
+      let current;
+      try { current = store.snapshot(backupKey); } catch { return bad('현재 데이터를 읽지 못해 복원할 수 없습니다.'); }
+      const overlap = entries.filter(([k]) => Object.hasOwn(current, k)).length;
       if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
-      if ($('#lfbSafe').checked) exportAll(true);
-      // 하나라도 기기에 못 쓰면 전부 되돌려요. 반만 바뀐 채로 두지 않아요
-      const was = entries.map(([k]) => [k, localStorage.getItem(k)]);
-      if (!entries.every(([k, v]) => store.set(k.slice(3), JSON.parse(v), { durable: true }))) {
-        was.forEach(([k]) => localStorage.removeItem(k));
-        was.forEach(([k, v]) => { try { if (v != null) localStorage.setItem(k, v); } catch {} });
-        return bad('저장 공간이 부족해 복원하지 못했습니다. 지금 데이터는 그대로입니다. 필요 없는 기록을 지운 뒤 다시 시도하세요.');
-      }
-      try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => id != null)); } catch {}
+      if (!currentContext()) return toast('계정 또는 화면이 바뀌어 복원을 중단했습니다.');
+      // 확인창을 열어 둔 동안 다른 기기의 새 기록이 들어올 수 있어요.
+      // 이미 확인한 값과 복원할 항목이 달라졌다면 새 값에 대해 다시 확인합니다.
+      let latest;
+      try { latest = store.snapshot(backupKey); } catch { return bad('현재 데이터를 다시 읽지 못해 복원을 중단했습니다.'); }
+      if (entries.some(([k]) => current[k] !== latest[k])) return bad('확인하는 동안 복원할 데이터가 바뀌었습니다. 파일을 다시 선택해 주세요.');
+      if ($('#lfbSafe').checked && !exportAll(true)) return bad('복원 전 백업을 만들지 못해 중단했습니다.');
+      const staged = [...entries];
+      try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => typeof id === 'string' || Number.isSafeInteger(id)), (k, v) => staged.push(['md.' + k, JSON.stringify(v)])); } catch {}
+      const result = store.restore(staged);
+      if (!result.ok) return bad(result.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 복원하지 못했습니다. 기존 데이터는 유지했습니다.' : '복원과 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 복원 전 백업을 확인하세요.');
       toast('복원했습니다. 화면을 새로 불러옵니다.');
-      setTimeout(() => location.reload(), 1000);
+      setTimeout(() => { if (currentContext()) location.reload(); }, 1000);
     };
     $('#lfbCsv').onclick = () => {
-      // 엑셀 수식 실행을 막으려고 =,+,-,@ 로 시작하는 글은 앞에 ' 를 붙여요
-      const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
       recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r => rows.push([r.date, r.type === 'naesin' ? '내신' : '수능·모의', r.title, r.subject, r.choice, r.score, r.max, r.right ?? '', r.total, r.wrong.length, r.wrong.map(w => w.q).join(' '), r.used ? Math.round(r.used / 60) : '']));
-      download(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `suneungsiljeon-records-${today()}.csv`);
+      download(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }), `suneungsiljeon-records-${today()}.csv`);
       toast('CSV 파일을 저장했습니다.');
     };
   }

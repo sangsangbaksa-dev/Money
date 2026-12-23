@@ -1,39 +1,46 @@
 import { go } from '../core/router.js';
-import { DAY, S, SUBJ, setSys } from '../core/state.js';
+import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
-import { $, $$, CIRCLED, app, circ, esc, fmt, pad } from '../core/util.js';
-import { naesinSpec } from '../domain/data.js';
+import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
+import { naesinSpec, subjectSpec, validClock, clockMinutes } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
-import { loadPaper, mountPaper } from '../lib/paper.js';
+import { loadPaper, mountPaper, paperInfo, paperInfoMismatch } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
 import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
 import { breakTimes, cueClock, eventDue } from './timing.js';
-import { checkSheet, markCur, renderOMR } from './omr.js';
+import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
-import { startOwner } from './draft.js';
+import { newRecordId, startOwner } from './draft.js';
 
 export function makeSession(key, c) {
-  const spec = SUBJ()[key];
+  const spec = subjectSpec(S.SYSK, key, c.mathLayout);
   let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
   if (choice === undefined) choice = null;
-  return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
+  return { key, sys: S.SYSK, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
 }
 export function startRun(mode, c) {
-  setSys(c.sys); let queue;
+  c = { ...c, sys: setSys(c?.sys) }; let queue;
   if (mode === 'naesin' && c.ce) { const spec = customSpec(c.ce); queue = [{ key: 'custom', cid: c.ce.id, ce: c.ce, spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = DAY(c.scope).map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  // 백업과 동기화는 날짜+ID로 정렬합니다. 같은 밀리초에 만든 하루 시험의
+  // 교시 ID도 원래 순서를 유지하되 난수 접미사로 다른 시험과 구분합니다.
+  const stamp = Date.now(); let serial = 0;
+  for (const sess of queue) if (!sess.brk) sess.recordId = newRecordId(stamp + serial++);
   S.run = { mode, cfg: c, queue, i: 0, done: [], owner: startOwner() };
-  if (mode === 'suneung' && c.scope !== 'one' && c.real === '1') {
-    const day = DAY(c.scope), first = queue.find(x => !x.brk);
-    const at = k => clockAt(day.find(s => s.key === k)?.start || REAL[k]);
+  if (mode === 'suneung' && c.scope !== 'one' && (c.real === '1' || c.real === 'custom' && validClock(c.customStart))) {
+    const day = DAY(c.scope), first = queue.find(x => !x.brk), anchor = c.real === 'custom' ? clockAt(c.customStart) : null;
+    const at = k => {
+      const clock = day.find(s => s.key === k)?.start || REAL[k];
+      return anchor == null ? clockAt(clock) : anchor + (clockMinutes(clock) - clockMinutes(day[0].start)) * 60000;
+    };
     if (Date.now() - at(first.key) >= 5000) toast(`오늘 ${first.spec.period}교시 시작 시각(${hhmm(at(first.key))})이 지났습니다. 설정한 대기 시간으로 연습합니다.`);
     else { queue.forEach(x => { if (!x.brk) x.at = at(x.key); }); S.run.real = true; }
   }
@@ -57,36 +64,37 @@ export function parseCP(t, spec) {
 // 지금까지 답을 고른 가장 뒤 문항 번호 (OMR과 시험지 띠 모두)
 export const reached = sess => Math.max(0, ...Object.entries(sess.marks).filter(([k, v]) => /^\d/.test(k) && v.length).map(([k]) => parseInt(k)),
   ...Object.entries(sess.strip || {}).filter(([, v]) => v !== '' && v != null).map(([k]) => +k));
-export const flagBtn = (q, sess) => { const on = !!sess.flag?.[q]; return `<button type="button" class="fl ${on ? 'on' : ''}" data-f="${q}" aria-pressed="${on}" aria-label="${q}번 헷갈림 체크">${on ? '★' : '☆'}</button>`; };
-export function toggleFlag(sess, q) {
-  sess.flag ||= {}; const on = !sess.flag[q];
-  if (on) sess.flag[q] = true; else delete sess.flag[q];
-  $$(`.fl[data-f="${q}"]`).forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★' : '☆'; });
-}
 // 옮겨 적기 모드의 시험지 답 띠 (채점에는 안 써요)
 export function stripHTML(sess) {
   const short = sess.spec.short || [], s = sess.strip || {};
   return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시합니다 · 채점은 OMR에 옮겨 적은 답으로만 진행됩니다</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
-    return `<div class="sr" data-r="${q}">${flagBtn(q, sess)}<span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
+    return `<div class="sr" data-r="${q}"><span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
       : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${+s[q] === v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 export function bindStrip(el, sess) {
+  const ended = () => sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000;
   const set = (q, v) => {
     sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
     if (v !== '' && v != null && document.body.classList.contains('locked')) {
       startNow(); toast('문항에 답을 표시해 시험을 시작했습니다.');
     }
     if (sess.t0) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)); (sess.tm || (sess.tm = {}))[q] = t; if (v !== '' && v != null) (sess.tf || (sess.tf = {}))[q] ??= Math.max(0, t - (sess.away?.sec || 0)); }
-    const h = $(`#h${q}`); if (h) h.innerHTML = circ(v ?? '');
+    const h = $(`#h${q}`); if (h) h.textContent = sess.spec.short?.includes(+q) ? String(v ?? '') : (v ? CIRCLED[v] : '');
+    saveRun(true);
   };
   el.onclick = e => {
-    const f = e.target.closest('.fl'); if (f) return toggleFlag(sess, f.dataset.f);
-    const b = e.target.closest('.sb'); if (!b) return;
+    const b = e.target.closest('.sb'); if (!b || ended()) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
+    if (!sess.tx) { S.cur = +q; markCur(false); }
     $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
-  el.oninput = e => { const t = e.target; if (t.matches('.si')) set(t.dataset.q, t.value.trim()); };
+  el.oninput = e => {
+    const t = e.target; if (!t.matches('.si')) return;
+    if (ended()) { t.value = sess.strip?.[t.dataset.q] ?? ''; return; }
+    const v = t.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3);
+    t.value = v; if (!sess.tx) { S.cur = +t.dataset.q; markCur(false); } set(t.dataset.q, v);
+  };
 }
 export function exam(scheduledStart) {
   const sess = S.run.queue[S.run.i];
@@ -101,62 +109,107 @@ export function exam(scheduledStart) {
   const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
   sess.tr ??= S.run.cfg.omr === 'transfer';
   sess.cps ??= parseCP(store.get('cp', {})[sess.key], spec);
-  const tr = sess.tr, eng = S.run.mode === 'suneung' && sess.key === 'eng', paperOn = !!sess.ce?.paper;
+  const tr = sess.tr, sun = S.run.mode === 'suneung', eng = sun && sess.key === 'eng', paperOn = !!sess.ce?.paper;
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
   sess.evAt ??= S.run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
   const reserve = S.run.cfg.coach && S.run.cfg.coach !== 'off' && digital ? +S.run.cfg.coach || 0 : 0;
   sess.reserve = reserve || null;
   // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
-  const analog = S.run.cfg.clock === 'analog';
+  const analog = true; // 수능 실전 손목시계 · 숫자 표시는 화면낭독용으로만 유지합니다.
+  const watchOnly = !digital && !paperOn;
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
   const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
   const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
+  const recentNotice = $$('.toast').at(-1)?.textContent;
   app.innerHTML = `
-  <div class="examtop${!digital && !paperOn ? ' watch-only' : ''}">
+  <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${anaClock()}<span id="phase">남은 시간</span><strong id="remain">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="clock${analog ? ' analog' : ''}">${watchOnly ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
+    <div id="exam-notice" class="exam-notice" role="status" hidden></div>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
-  <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `실제 시간표에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
+  <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}${eng ? ' · 듣기 음원은 따로 재생하세요' : ''}</p>` : ''}
   ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
   <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
-  ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>OMR 답안지는 마지막에 옮겨 적습니다. 위 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
+  ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>${sun ? "인적사항은 먼저 작성하고, 문항 답은 마지막에 OMR로 옮겨 적습니다." : "OMR 답안지는 마지막에 옮겨 적습니다."} 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
-  ${digital ? `<div id="omr"${tr && !sess.tx ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
+  ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
-  S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·C·↑↓)를 받지 않게
+  if (recentNotice) toast(recentNotice);
+  S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·↑↓)를 받지 않게
   if ($('#skipsub')) $('#skipsub').onclick = () => $('#submit')?.focus();
-  if (digital && (!tr || sess.tx)) renderOMR($('#omr'), sess, S.run.mode);
+  if (digital && (!tr || sess.tx || sun)) renderOMR($('#omr'), sess, S.run.mode);
+  if (digital && tr && !sess.tx && sun) $('#strip')?.before($('#omr'));
   S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
   if (paperOn) {
-    const setPane = v => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); };
+    const setPane = (v, persist = false) => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); if (persist) saveRun(true); };
     setPane(sess.pane || 'paper');
-    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane); };
+    $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane, true); };
     const pv = $('#pv');
+    const paperFailed = (msg, note) => {
+      if (!pv.isConnected) return;
+      pv.innerHTML = `<p class="muted pvload">${esc(msg)}</p>`;
+      // 다른 기기에서 만든 시험지는 이 기기에 파일이 없을 수 있어요. 휴대폰에서
+      // 빈 시험지 탭에 갇히지 않게 답안지는 바로 열고, 원래 안내는 시험지 탭에 유지합니다.
+      if (globalThis.matchMedia?.('(max-width:719px)')?.matches) {
+        if (app.dataset.pane === 'paper') setPane('ans', true);
+        toast(note);
+      }
+    };
     loadPaper(sess.ce.id).then(rec => {
       if (!pv.isConnected) return;
-      if (!rec) { pv.innerHTML = `<p class="muted pvload">${NOPAPER}</p>`; return; }
-      return mountPaper(pv, rec, sess.ink ||= {}).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
-    }).catch(() => { if (pv.isConnected) pv.innerHTML = '<p class="muted pvload">시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.</p>'; });
+      if (!rec) { paperFailed(NOPAPER, '이 기기에 시험지 파일이 없습니다. 답안지는 계속 사용할 수 있습니다.'); return; }
+      if (paperInfoMismatch(sess.ce.paper, rec)) {
+        const info = paperInfo(rec);
+        // 동기화된 다른 기기의 설명을 덮어쓰지 않고 이번 시험의 실제 로컬 파일만 표시합니다.
+        sess.ce = { ...sess.ce, paper: info }; saveRun(true);
+        toast(`이 기기의 시험지(${info.name || '연결 파일'}) 정보가 다른 기기와 다릅니다. 시험지와 정답을 확인해 주세요.`);
+      }
+      return mountPaper(pv, rec, sess.ink ||= {}, { onInk: () => { if (pv.isConnected && S.run?.queue[S.run.i] === sess) saveRun(true); } }).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
+    }).catch(() => { paperFailed('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.', '시험지를 열 수 없습니다. 답안지는 계속 사용할 수 있습니다.'); });
   } else delete app.dataset.pane;
-  if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(markCur); } }
+  if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(() => markCur(!sun)); } }
   const startTransfer = () => {
-    const o = $('#omr'); if (sess.tx || !o) return;
-    sess.tx = Date.now(); $('#omrlock').hidden = true; o.hidden = false; renderOMR(o, sess, S.run.mode);
-    try { o.scrollIntoView?.({ block: 'start' }); } catch {}
+    const o = $('#omr'); if (sess.tx || !o || Date.now() < sess.t0 || Date.now() >= sess.t0 + total * 1000) return false;
+    const active = document.activeElement, keep = o.contains(active) && /^(nm|hw|school|wid[0-7])$/.test(active?.id || '') ? active.id : null;
+    sess.tx = Date.now(); $('#omrlock').hidden = true; $('#skipsub').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
+    try { if (keep) document.getElementById(keep)?.focus(); else o.scrollIntoView?.({ block: 'start' }); } catch {}
+    return true;
   };
-  if (tr) $('#tstart').onclick = () => { startTransfer(); toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); };
+  if (tr) $('#tstart').onclick = () => { if (startTransfer()) toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); else if (Date.now() < sess.t0) toast('본령이 울린 뒤에 옮겨 적을 수 있습니다.'); };
   // 첫 화면을 그리는 시간은 직접 시작한 시험에서 빼고, 정시·이어보기는 원래 시각을 유지합니다.
   sess.t0 ??= sess.at ?? scheduledStart ?? Date.now() + prep * 1000;
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
+  if (sess.tapeRecoveryWarning) {
+    delete sess.tapeRecoveryWarning;
+    toast('일부 수정테이프 상태를 되살리지 못했습니다. 기존 마킹을 유지했습니다.'); saveRun(true);
+  }
+  if (sess.candidateRecoveryWarning) {
+    delete sess.candidateRecoveryWarning;
+    toast('일부 인적사항 기재값이 손상되어 비웠습니다. 정상 마킹과 답안은 유지했습니다. 인적사항을 확인해 주세요.'); saveRun(true);
+  }
+  if (sess.inkRecoveryWarning) {
+    delete sess.inkRecoveryWarning; sess.inkRecoveryNotified = true;
+    toast('일부 손상된 필기는 표시하지 못했습니다. 정상 필기와 답안은 유지했습니다.'); saveRun(true);
+  }
   if (fresh && !eng && S.run.noise?.paper && !S.run.muted && Date.now() < sess.t0 + total * 1000) warmPages();
   $('#keys').onclick = showKeys;
+  const watch = $('#watch-size');
+  if (watch) {
+    watch.onkeydown = e => e.stopPropagation(); // 시계를 확대할 때 답안지 키보드 마킹을 건드리지 않아요.
+    watch.onclick = () => {
+      const expanded = $('.examtop').classList.toggle('watch-expanded');
+      watch.setAttribute('aria-expanded', String(expanded));
+      watch.title = expanded ? '손목시계 축소' : '손목시계 확대';
+      watch.setAttribute('aria-label', watch.title);
+    };
+  }
   $('#stop').onclick = async () => {
     const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
     if (!(await ask(prev ? `이 교시를 그만두시겠습니까? 이 교시는 저장되지 않고, 앞에서 본 ${prev}과목은 채점할 수 있습니다.` : '시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기')) || sess !== S.run?.queue[S.run.i]) return;
@@ -196,6 +249,7 @@ export function exam(scheduledStart) {
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
     const current = cue(el), left = total - el;
+    settleTapes(sess, Math.min(Date.now(), sess.t0 + total * 1000));
     if (left <= 0) {
       if (current?.id === 'end') say(current); else silence();
       finishSession(); return;
@@ -204,11 +258,13 @@ export function exam(scheduledStart) {
     setHands(daySec(el)); if (analog) $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`;
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
+      if (tr && !sess.tx) $('#tstart').disabled = true;
       if (current) say(current);
       $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
     }
     if (!current && document.body.classList.contains('locked')) silence();
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
+    if (tr && !sess.tx) $('#tstart').disabled = false;
     if (current?.id === 'start') say(current);
     $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
@@ -245,7 +301,7 @@ export function exam(scheduledStart) {
     if (S.run.cfg.skipHint === 'on' && digital && !listening() && S.curSess === sess && S.cur) { // 한 문항에 오래 머물면 한 번만 알려요
       if (dw.q !== S.cur) { dw.q = S.cur; dw.at = Date.now(); }
       const lim = Math.max(total / spec.q * 2.5, 180), sec = (Date.now() - dw.at) / 1000;
-      if (sec > lim && !(sess.hinted ||= {})[dw.q]) { sess.hinted[dw.q] = 1; toast(`${dw.q}번에 ${Math.floor(sec / 60)}분째입니다 · ☆ 표시해 두고 넘어가도 됩니다`); }
+      if (sec > lim && !(sess.hinted ||= {})[dw.q]) { sess.hinted[dw.q] = 1; toast(`${dw.q}번에 ${Math.floor(sec / 60)}분째입니다 · 다른 문항으로 넘어가도 됩니다`); }
     }
     if (eventDue(sess, el) && left > 60 && !listening() && $('#banner').hidden) suddenEvent(sess, nzOn);
   };

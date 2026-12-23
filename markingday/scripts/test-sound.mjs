@@ -1,11 +1,11 @@
 // node markingday/scripts/test-sound.mjs
 import assert from 'node:assert/strict';
-import { SUBJECTS28, SUNEUNG_DAY28 } from '../public/js/domain/data.js';
+import { SUBJECTS28, SUNEUNG_DAY28, subjectSpec } from '../public/js/domain/data.js';
 import { prepSeconds, scriptFor, offsetOf } from '../public/js/lib/broadcast.js';
 import { openBooklets, soundGroup } from '../public/js/lib/noise-effects.js';
 import { broadcastSource, recordingFor } from '../public/js/lib/exam-recordings.js';
 import { practiceName, followURL, signal } from '../public/js/lib/practice-voice.js';
-import { DAY, setSys } from '../public/js/core/state.js';
+import { DAY, setSys, SUBJ } from '../public/js/core/state.js';
 import { readFile, readdir, stat } from 'node:fs/promises';
 
 const minutes = t => +t.slice(0, 2) * 60 + +t.slice(3);
@@ -21,8 +21,10 @@ for (const key of ['tam1', 'tam2']) {
   assert.equal(SUBJECTS28[key].q, 25);
   assert.equal(SUBJECTS28[key].min, 40);
   assert.equal(prepSeconds(key, { sys: 'y28', prep: 'pre' }), 600);
-  assert.doesNotMatch(scriptFor(key).map(e => e.text).join(' '), /제[12]선택|회수 시간은 2분/);
+  assert.doesNotMatch(scriptFor(key).map(e => [e.text,e.audioText].join(' ')).join(' '), /제[12]선택|회수 시간은 2분|문형/);
+  for(const cue of scriptFor(key)){assert.equal(cue.audioText,cue.text);assert.equal(cue.status,'추정');}
 }
+for(const key of ['tam1','tam2','lang2','naesin'])for(const sys of ['y27','y28'])assert.doesNotMatch(scriptFor(key,sys).find(e=>e.id==='w10').text,/문형/);
 assert.equal(prepSeconds('tam2', { sys: 'y27', prep: 'pre' }), 60);
 assert.equal(prepSeconds('kor', { prep: 'pre' }), 900);
 for (const [key, n] of Object.entries({ kor: 2, math: 8, eng: 14, hist: 19, lang2: 32 })) {
@@ -92,6 +94,10 @@ assert.ok(Math.abs(signal(context, find('start')).duration - 3.47) < .01);
 assert.equal(signal(context, find('start')), signal(context, find('start')));
 assert.equal(signal(context, scriptFor('eng').find(e => e.id === 'start')), null);
 
+for(const invalid of ['constructor','__proto__','toString',{},null]){
+  assert.equal(setSys(invalid),'y28');assert.equal(SUBJ(),SUBJECTS28);assert.equal(subjectSpec(invalid,'kor'),SUBJECTS28.kor);
+  assert.equal(subjectSpec('y28',invalid),undefined);
+}
 setSys('y28');
 assert.deepEqual(DAY('fourth').filter(x => x.key).map(x => x.key), ['hist', 'tam1', 'tam2']);
 assert.equal(DAY('day5').at(-1).end, '18:05');

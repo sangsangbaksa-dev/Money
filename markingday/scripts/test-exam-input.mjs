@@ -52,11 +52,15 @@ try {
     play('hist', { scope: 'fourth', real: '1' });
     press(bubble('id0', 0), '7');
     press(bubble('id0', 7), '7', { repeat: true });
+    check(bubble('id0',7).tabIndex===0 && bubble('id0',0).tabIndex===-1,'수험번호 숫자 선택 후 Tab 정거장이 갱신되지 않음');
+    press(bubble('id0',7),'Backspace');check(current().marks.id0.length===0,'수험번호 자리 지우기 실패');
+    press(bubble('id0',7),'7');
     for (const flag of ['ctrlKey', 'metaKey', 'altKey']) {
       check(press(bubble('id0', 7), '1', { [flag]: true }), flag + ' 수험번호 단축키 가로챔');
       check(press(bubble(1, 1), '1', { [flag]: true }), flag + ' 문항 단축키 가로챔');
     }
     check(current().marks.id0[0] === 7 && !current().marks[1]?.length && locked(), '조합키·반복 입력으로 수험번호 또는 답안 변경');
+    bubble('id0',8).click();bubble('id0',7).click();check(current().edits===0,'수험번호 정정을 문항 답 수정 횟수에 포함함');
     bubble('form', 2).closest('.chip').click();
     press(bubble('form', 2).closest('.chip'), '1');
     const name = $('.ngrid i');
@@ -79,6 +83,33 @@ try {
     press(bubble(q, 0), '8');
     press(bubble(q, 8), '8', { repeat: true });
     check(!locked() && current().marks[q][0] === 8, '단답형 숫자 마킹으로 시작 실패');
+
+    play('math', { mathLayout:'sample28' });
+    bubble(21,1).focus(); press(bubble(21,1),'3');
+    check(S.cur===22 && $('#omr .sq.cur #o22') && document.activeElement.classList.contains('sq'), '객관식 끝에서 첫 단답형으로 이동하지 않음');
+    press(document.activeElement,'Enter');
+    check(document.activeElement.dataset.q==='22_0','단답형 Enter로 백의 자리 선택 실패');
+    press(document.activeElement,'1'); press(document.activeElement,'ArrowRight');
+    check(document.activeElement.dataset.q==='22_1','단답형 십의 자리 이동 실패');
+    press(document.activeElement,'2'); press(document.activeElement,'ArrowRight');
+    press(document.activeElement,'3'); check($('#o22').textContent==='123','키보드 단답형 123 입력 실패');
+    press(document.activeElement,'Delete');
+    check(current().marks['22_2'].length===0&&current().marks['22_0'][0]===1&&current().marks['22_1'][0]===2,'단답형 일의 자리만 지우기 실패');
+    press(document.activeElement,'3');check($('#o22').textContent==='123','지운 자리에 다시 마킹 실패');
+    press(document.activeElement,'c'); check(!current().flag?.[22] && !document.querySelector('#omr .fl'),'실전 답안지에 별표가 생성됨');
+    press(document.activeElement,'n'); check(S.cur===23 && $('#omr .sq.cur #o23'),'다음 빈 단답형 이동 실패');
+    press(document.activeElement,'ArrowDown'); check(S.cur===24 && $('#omr .sq.cur #o24'),'단답형끼리 아래 화살표 이동 실패');
+    press(document.activeElement,'ArrowUp'); press(document.activeElement,'ArrowUp');
+    check(S.cur===22,'단답형끼리 위 화살표 이동 실패');
+    press(document.activeElement,'Backspace'); check($('#o22').textContent==='-','단답형 전체 마킹 지우기 실패');
+
+    play('math', { mathLayout:'sample28', omr:'transfer', prep:'0' });
+    const strip = (q,v) => $('#strip .sb[data-q="' + q + '"][data-v="' + v + '"]');
+    strip(8,1).focus();check(S.cur===8,'시험지 직접 선택한 문항으로 이동 실패');
+    press(strip(8,1),'4');check(current().strip[8]===4 && !current().strip[1] && S.cur===9,'시험지 단축키가 다른 문항을 마킹함');
+    check(document.activeElement.dataset.q==='9','다음 시험지 문항으로 포커스 이동 실패');
+    strip(21,1).focus();press(strip(21,1),'3');check(S.cur===22 && document.activeElement.matches('#strip .si[data-q="22"]'),'시험지 객관식에서 단답형 이동 실패');
+    $('#tstart').click();strip(8,1).focus();press(strip(8,1),'5');check(!current().marks[8]?.length && !current().marks[1]?.length,'옮기기 중 시험지 포커스에서 OMR 답을 기록함');
 
     play('naesin', { nq: 20, nmin: 40, nsub: '수학' });
     for (const k of ['g', 'c0', 'c1', 'n0', 'n1']) bubble(k, 1).click();

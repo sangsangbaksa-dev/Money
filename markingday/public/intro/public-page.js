@@ -61,8 +61,10 @@ function checkCache(reg) {
   return new Promise(resolve => {
     const channel = new MessageChannel();
     const done = result => { clearTimeout(timer); channel.port1.close(); resolve(result); };
-    const timer = setTimeout(() => done(null), 5000);
+    // 느린 연결에서 다시 받는 음원도 확인 결과를 기다립니다(전체 작업 제한은 60초).
+    const timer = setTimeout(() => done(null), 55000);
     channel.port1.onmessage = e => done(e.data);
-    reg.active?.postMessage({ type: 'md-public-cache' }, [channel.port2]);
+    if (!reg.active) return done(null);
+    try { reg.active.postMessage({ type: 'md-public-cache' }, [channel.port2]); } catch { done(null); }
   });
 }

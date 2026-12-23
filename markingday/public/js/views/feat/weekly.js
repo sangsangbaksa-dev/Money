@@ -46,7 +46,7 @@ export function register(api) {
   function suggest(cur, prev, a, pa) {
     const out = [];
     safe(() => { // 1) 백지 점수가 낮은 주제 (주제별 가장 최근 점수)
-      const m = {};
+      const m = Object.create(null);
       arr(store.get('blank', [])).filter(x => isObj(x) && isDay(x.d) && x.topic).forEach(x => { const k = String(x.topic).slice(0, 60); if (!m[k] || m[k].d <= x.d) m[k] = x; });
       const low = Object.values(m).filter(x => n0(x.score) < 70).sort((p, q) => n0(p.score) - n0(q.score)).slice(0, 2);
       if (low.length) out.push({ t: '백지 다시 쓰기', d: `${low.map(x => `'${esc(String(x.topic).slice(0, 60))}'(${Math.round(n0(x.score))}%)`).join(', ')}를 교재 덮고 한 번 더 써 보세요. 70%를 넘기면 목록에서 빠집니다.`, go: 'st-blank' });
@@ -61,7 +61,7 @@ export function register(api) {
       if (worst) out.push({ t: '문제집 속도 줄이기', d: `${esc(worst.name)} 정답률이 지난주 ${worst.was}%에서 이번 주 ${worst.now}%로 떨어졌습니다. 새 문항보다 이번 주 틀린 문항을 먼저 다시 풀어 보세요.`, go: 'st-sets' });
     });
     safe(() => { // 3) 시험에서 가장 약한 과목 (최근 2주)
-      const by = {};
+      const by = Object.create(null);
       api.recs().filter(r => inR(r.date, pa, today()) && r.max > 0).forEach(r => { const k = String(r.subject || '시험').slice(0, 20); (by[k] = by[k] || []).push(r.score / r.max * 100); });
       const w = Object.entries(by).map(([k, l]) => [k, avg(l)]).sort((p, q) => p[1] - q[1])[0];
       if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작해 보세요.`, go: 'notes' });

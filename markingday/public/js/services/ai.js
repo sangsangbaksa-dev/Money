@@ -4,6 +4,7 @@ import { ask, icon, toast } from '../core/ui.js';
 import { hm, today } from '../core/util.js';
 import { num } from '../domain/model.js';
 import * as acct from '../lib/account.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
 export const AI_LIMIT = 10, PLUS_AI = 40;
@@ -54,19 +55,34 @@ export function thinkStart() {
   d.className = 'mkthink'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
   d.innerHTML = `<img src="${MK('think', 128)}" alt="" width="52" height="52"><p><b>실전쌤이 생각 중</b><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>`;
   document.body.append(d);
-  return async () => { const left = THINK_MS() - (Date.now() - t0); if (left > 0) await new Promise(r => setTimeout(r, left)); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
+  let closed = false;
+  return async immediate => {
+    if (closed) return;
+    if (immediate) { closed = true; d.remove(); return; }
+    const left = THINK_MS() - (Date.now() - t0); if (left > 0) await new Promise(r => setTimeout(r, left));
+    if (!closed) { closed = true; d.classList.add('out'); setTimeout(() => d.remove(), 220); }
+  };
 }
 export async function askAI(kind, payload, btn) {
-  const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
+  const guard = accountGuard(), actor = acct.currentUser()?.id ?? null;
+  const current = () => guard() && (acct.currentUser()?.id ?? null) === actor;
+  const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = kind === 'mental' ? null : cache[ck];
   if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else if (isPlus()) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else { noteCapHit(); offer(capMsg(Math.max(AI_LIMIT, aiUsed())), 'ai'); } return null; }
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 실전쌤이 생각 중'; }
   const thought = thinkStart();
-  if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } return hit.j; }
   let ok = false;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const cancel = () => { if (!current()) { controller?.abort(); thought(true); } };
+  for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.addEventListener?.(event, cancel);
+  const timeout = setTimeout(() => controller?.abort(), 30000);
   try {
-    const tk = await acct.accessToken(), headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
-    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }), ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}) });
+    if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); ok = true; return current() ? hit.j : null; }
+    const tk = await acct.accessToken();
+    if (!current()) return null;
+    const headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
+    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) });
     const j = await r.json().catch(() => null);
+    if (!current()) return null;
     // api가 아예 없는 곳(로컬 등)은 404, 그 밖에 읽지 못한 응답은 잠깐의 문제로 봐요
     if (!j) throw [404, 405, 501].includes(r.status) ? new Error('off') : Object.assign(new Error('지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
@@ -83,13 +99,19 @@ export async function askAI(kind, payload, btn) {
     const ks = Object.keys(now).sort((a, b) => num(now[a]?.at) - num(now[b]?.at)); while (ks.length > 40) delete now[ks.shift()];
     store.set('aiCache', now);
     ok = true; await thought();
-    return j;
+    return current() ? j : null;
   } catch (e) {
+    if (!current()) return null;
     // 비행기 모드·와이파이 끊김이면 "잠시 뒤"가 아니라 연결부터 하라고 알려 줘요 (오늘 횟수는 쓰지 않았어요)
     const offline = !e.http && e.message !== 'off' && typeof navigator !== 'undefined' && navigator.onLine === false;
     toast(e.http ? e.message : e.message === 'off' ? '실전쌤은 배포된 웹사이트 버전에서 사용할 수 있습니다' : offline ? '인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 눌러 주세요' : '지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요');
     return null;
-  } finally { if (!ok) thought(); if (btn) { btn.disabled = false; btn.innerHTML = label; } }
+  } finally {
+    clearTimeout(timeout);
+    for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.removeEventListener?.(event, cancel);
+    if (!ok) thought(!current());
+    if (btn) { btn.disabled = false; btn.innerHTML = label; }
+  }
 }
 // 문제 사진은 긴 변 1024px 이하 JPEG(품질 0.7)로 줄여 보내요. 서버는 JPG·PNG 1.5MB까지만 받아요
 export async function shrinkImage(file) {

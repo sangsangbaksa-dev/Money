@@ -1,47 +1,102 @@
 // 기록(records) 말고 나머지 md.* 데이터의 계정 동기화. 키 하나가 서버 user_data의 한 줄이에요
 // md.kvStamp = 이 기기에서 마지막으로 저장한 때, md.kvBase = 서버와 마지막으로 맞춘 때(t)와 그때 모양(h)
-import { merge3, shape, SPEC } from './merge-kv.js';
+import { hash, merge3, shape, SPEC } from './merge-kv.js';
 
 const read = k => { try { return JSON.parse(localStorage.getItem('md.' + k)); } catch { return null; } };
-const readObj = k => { const v = read(k); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
-const write = (k, v) => localStorage.setItem('md.' + k, JSON.stringify(v));
+const readObj = k => { const v = read(k); return Object.assign(Object.create(null), v && typeof v === 'object' && !Array.isArray(v) ? v : {}); };
+const write = (k, v) => {
+  try { localStorage.setItem('md.' + k, JSON.stringify(v)); }
+  catch { const error = new Error('kv sync local save failed'); error.kvSyncStorage = true; throw error; }
+};
 
 // 이 키를 어떻게 할지: 'take' 서버 것 받기 · 'give' 올리기 · 'merge' 합치기 · 'same' 이미 같음
-export function decide({ has, remote, lt, rt, base, spec }) {
+export function decide({ has, remote, lt, rt, base, spec, mineChanged, theirsChanged }) {
   if (!remote) return has ? 'give' : 'same';
   if (!has) return 'take';
   if (!base) return rt > lt ? 'take' : lt > rt ? 'give' : 'same'; // 맞춘 적이 없으면(예전 버전) 나중에 저장한 쪽
   // 기기 시계가 틀려도 되게, 시각의 앞뒤가 아니라 맞춘 뒤에 바뀌었는지를 봐요
-  const mine = lt !== base.t, theirs = rt !== base.t;
+  const mine = mineChanged ?? (lt !== base.t), theirs = theirsChanged ?? (rt !== base.t);
   if (mine && theirs) return spec && base.h !== undefined ? 'merge' : rt > lt ? 'take' : 'give';
   return mine ? 'give' : theirs ? 'take' : 'same';
 }
 // 지금 저장된 stamp 위에 이번에 맞춘 키만 얹어요. 올리는 동안 이 기기에서 또 바뀐 키는 그대로 둬서 다음에 올라가게 해요
 export function mergeStamp(cur, wrote, start = {}) {
-  const out = { ...cur };
-  for (const k in wrote) if ((cur[k] || 0) === (start[k] || 0)) out[k] = wrote[k];
-  return out;
+  const out = new Map(Object.entries(cur));
+  for (const k of Object.keys(wrote)) if ((Object.hasOwn(cur, k) ? cur[k] : 0) === (Object.hasOwn(start, k) ? start[k] : 0)) out.set(k, wrote[k]);
+  return Object.fromEntries(out);
 }
 
-export async function syncKv({ rows, keys, uid, upsert }) {
-  const start = readObj('kvStamp'), base = readObj('kvBase'), wrote = {}, push = [], now = Date.now(), byKey = new Map(rows.map(r => [r.key, r]));
+// 서버가 내려 준 수정 시각과 같은 행만 바꿉니다. 다른 기기가 먼저 올렸다면
+// 새 내용을 조회한 다음 다시 합쳐야지 덮어쓰면 안 됩니다. 기존 DB 스키마 그대로 동작해요.
+export class SyncConflict extends Error {
+  constructor(keys) { super('server data changed before upload'); this.name = 'SyncConflict'; this.keys = keys; }
+}
+async function writeVersionedRows({ client, table, key, rows, remote, current = () => true }) {
+  const known = new Map(remote.map(r => [String(r[key]), r.updated_at]));
+  const inserts = rows.filter(r => !known.has(String(r[key]))), updates = rows.filter(r => known.has(String(r[key])));
+  // 신규 행은 묶어서 넣되, 중간에 다른 기기가 만든 행은 덮어쓰지 않아요.
+  for (let i = 0; i < inserts.length; i += 50) {
+    if (!current()) return;
+    const part = inserts.slice(i, i + 50), { data, error } = await client.from(table).upsert(part, { onConflict: 'user_id,' + key, ignoreDuplicates: true }).select(key);
+    if (!current()) return;
+    if (error) throw error;
+    const written = new Set((Array.isArray(data) ? data : []).map(r => String(r[key])));
+    const missed = part.filter(r => !written.has(String(r[key]))).map(r => r[key]);
+    if (missed.length) throw new SyncConflict(missed);
+  }
+  // 기존 행은 서로 다른 값으로 수정하므로 4개씩 조건부 UPDATE를 합니다.
+  for (let i = 0; i < updates.length; i += 4) {
+    if (!current()) return;
+    const part = updates.slice(i, i + 4), results = await Promise.allSettled(part.map(r => {
+      const { user_id, [key]: id, ...changes } = r;
+      return client.from(table).update(changes).eq('user_id', user_id).eq(key, id).eq('updated_at', known.get(String(id))).select(key);
+    }));
+    if (!current()) return;
+    const failed = results.find(r => r.status === 'rejected' || r.value.error);
+    if (failed) throw failed.status === 'rejected' ? failed.reason : failed.value.error;
+    const missed = part.filter((r, n) => !results[n].value.data?.some(x => String(x[key]) === String(r[key]))).map(r => r[key]);
+    if (missed.length) throw new SyncConflict(missed);
+  }
+}
+export const writeKvRows = args => writeVersionedRows({ ...args, table: 'user_data', key: 'key' });
+export const writeRecordRows = args => writeVersionedRows({ ...args, table: 'records', key: 'id' });
+
+export async function syncKv({ rows, keys, uid, upsert, current = () => true, mergeMissingBase = new Set() }) {
+  if (!current()) return false;
+  const start = readObj('kvStamp'), base = readObj('kvBase'), wrote = Object.create(null), push = [], now = Date.now(), byKey = new Map(rows.map(r => [r.key, r]));
   let pulled = 0;
   for (const k of keys) {
-    const r = byKey.get(k), has = localStorage.getItem('md.' + k) !== null, spec = SPEC[k];
-    const lt = start[k] || 0, rt = r ? Date.parse(r.updated_at) : 0, b = base[k], how = decide({ has, remote: !!r, lt, rt, base: b, spec });
-    if (how === 'same') { if (r && has && !b) base[k] = { t: rt, ...(spec ? { h: shape(spec, r.value) } : {}) }; continue; }
+    const r = byKey.get(k), spec = Object.hasOwn(SPEC, k) ? SPEC[k] : null;
+    const raw = localStorage.getItem('md.' + k);
+    let has = raw !== null, local = null;
+    try { if (has) local = JSON.parse(raw); } catch { has = false; }
+    const lt = start[k] || 0, rt = r ? Date.parse(r.updated_at) : 0, b = base[k];
+    const lh = has ? hash(local) : null, rh = r ? hash(r.value) : null;
+    // 시계가 같거나 저장 공간 부족으로 stamp를 못 적어도 데이터 자체의 변경을 찾습니다.
+    const differs = (value, digest) => b?.d !== undefined ? digest !== b.d : b?.h !== undefined ? hash(shape(spec, value)) !== hash(b.h) : undefined;
+    let how = has && r && lh === rh ? 'same' : decide({ has, remote: !!r, lt, rt, base: b, spec,
+      mineChanged: has ? differs(local, lh) : undefined, theirsChanged: r ? differs(r.value, rh) : undefined });
+    if (!b && spec && has && r && lh !== rh && mergeMissingBase.has(k)) how = 'merge';
+    if (how === 'same' && has && r && lh !== rh) how = spec ? 'merge' : 'give';
+    if (how === 'same') {
+      if (r && has) { wrote[k] = rt; base[k] = { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) }; }
+      continue;
+    }
     let v = r?.value, t = rt;
     if (how === 'take') { write(k, v); pulled++; }
     else {
-      v = read(k); t = Math.max(lt || now, rt + 1);
-      if (how === 'merge') { v = merge3(spec, v, r.value, b.h, lt >= rt); t = Math.max(now, t); write(k, v); pulled++; }
+      v = local; t = Math.max(lt || now, rt + 1);
+      if (how === 'merge') { v = merge3(spec, v, r.value, b?.h, lt >= rt); t = Math.max(now, t); write(k, v); pulled++; }
       push.push({ user_id: uid, key: k, value: v, updated_at: new Date(t).toISOString() });
     }
-    wrote[k] = t; base[k] = { t, ...(spec ? { h: shape(spec, v) } : {}) };
+    wrote[k] = t; base[k] = { t, d: hash(v), ...(spec ? { h: shape(spec, v) } : {}) };
   }
-  for (let i = 0; i < push.length; i += 50) await upsert(push.slice(i, i + 50));
+  for (let i = 0; i < push.length; i += 50) { if (!current()) return false; await upsert(push.slice(i, i + 50)); }
+  if (!current()) return false;
   // 여기까지 왔을 때만 "맞췄다"고 적어요. 중간에 끊기면 다음에 처음부터 다시 견줘요
   write('kvStamp', mergeStamp(readObj('kvStamp'), wrote, start));
-  try { write('kvBase', base); } catch { localStorage.removeItem('md.kvBase'); } // 자리가 없으면 예전 방식(나중 것)으로
+  // 저장 공간이 부족해도 이전 비교 기준은 지우지 않습니다. 그 기준을 잃으면 다음
+  // 동기화에서 두 기기의 다른 변경을 단순 최신값으로 덮어써 공부 기록이 사라질 수 있어요.
+  write('kvBase', base);
   return pulled > 0;
 }

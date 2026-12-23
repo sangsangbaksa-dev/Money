@@ -7,7 +7,7 @@ export function register(api) {
 
   const DOW = '일월화수목금토';
   const newId = api.newId;
-  const circ = v => (v === '' || v == null ? '-' : /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
+  const circ = (v, short = false) => (v === '' || v == null ? '-' : !short && /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
   const dObj = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const arr = k => { const v = store.get(k, []); return Array.isArray(v) ? v.filter(isObj) : []; };
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
@@ -26,7 +26,7 @@ export function register(api) {
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
   // 아직 저장하지 않은 타이머의 날짜별 시간(자정을 넘겼으면 어제 몫도)
-  const runningLog = () => { const all = api.dayTotals(14), b = byDay(), subject = store.get('studyRun', null)?.subject || '기타'; return Object.keys(all).map(date => ({ date, sec: all[date] - (b[date] || 0), subject })).filter(x => x.sec >= 30); };
+  const runningLog = () => api.liveStudyRows();
   const STREAK_MIN = 600; // 10분 이상 공부한 날을 공부한 날로 쳐요
 
   api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 선택' });
@@ -64,7 +64,7 @@ export function register(api) {
         ${w.unit ? `<p class="muted st-sm">단원: ${esc(w.unit)}</p>` : ''}
         <p class="st-wqtip">시험지나 문제집에서 이 문제를 다시 풀어 보고, 정답을 확인하세요.</p>
         <details class="st-det"><summary>정답 확인</summary>
-          <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k)}</b></div></div>
+          <div class="st-kv"><div><span>그때 내 답</span><b>${circ(w.a, w.short)}</b></div><div><span>정답</span><b class="st-okc">${circ(w.k, w.short)}</b></div></div>
           ${w.memo ? `<p class="st-memo">${esc(w.memo).replace(/\n/g, '<br>')}</p>` : ''}
         </details>
         <p class="muted st-sm">${cur.r ? `${cur.s + 1}번째 복습 · 이번에 맞히면 ${cur.s < INT.length ? `${INT[cur.s]}일 뒤에 다시 봅니다` : '복습을 졸업합니다'}.` : '처음 하는 복습입니다 · 맞히면 1일 뒤에 다시 봅니다.'}</p>
@@ -222,7 +222,7 @@ export function register(api) {
     const inR = (d, s, e) => d >= s && d <= e, log = [...allLog(), ...runningLog()];
     const L1 = log.filter(x => inR(x.date, a0, t)), L0 = log.filter(x => inR(x.date, b0, b1));
     const s1 = L1.reduce((a, x) => a + x.sec, 0), s0 = L0.reduce((a, x) => a + x.sec, 0);
-    const bySub = {}; L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
+    const bySub = Object.create(null); L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
     const subs = Object.entries(bySub).sort((a, b) => b[1] - a[1]);
     const R = recs(), e1 = R.filter(r => inR(r.date, a0, t)), e0 = R.filter(r => inR(r.date, b0, b1));
     const notes = obj('notes'), solved = (s, e) => Object.values(notes).filter(n => isObj(n) && n.status === 'done' && isDay(n.solved) && inR(n.solved, s, e)).length;

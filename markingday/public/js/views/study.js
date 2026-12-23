@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isObj, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, timerRowId, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
@@ -13,6 +13,7 @@ import { fcData, fcDue } from './cards.js';
 import { goalRecs } from '../widgets/stats.js';
 import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
@@ -40,11 +41,11 @@ export function askCardHTML() {
   </section>`;
 }
 export async function runPlan(btn) {
-    const g = goalsData(), R = recs(), by = {}, latest = {}; R.forEach(x => (by[x.subject] ||= []).push(x));
+    const g = goalsData(), R = recs(), by = Object.create(null), latest = Object.create(null); R.forEach(x => (by[x.subject] ||= []).push(x));
     for (const s in by) { const r = goalRecs(s, by[s], g.targets[s]).at(-1) || by[s].at(-1); latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
-    const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
-    const run = store.get('studyRun', null)?.subject, pomo = store.get('st.pomo', []), wkBy = {};
-    [...studyLog(), ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...Object.entries(runDays()).map(([date, sec]) => ({ date, sec, subject: run }))].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
+    const weak = wrongSummary(R, true).units;
+    const log = studyLog(), pomo = store.get('st.pomo', []), wkBy = Object.create(null);
+    [...log, ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...liveStudyRows(log,pomo)].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
     const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
@@ -56,31 +57,32 @@ export function bindAsk() {
   $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진 선택 완료' : ''; };
   $('#aiask').onclick = async e => {
     // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
-    const btn = e.currentTarget; if (btn.disabled) return;
+    const btn = e.currentTarget, current = accountGuard(); if (btn.disabled) return;
     const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
     if (!question && !f) return toast('질문을 입력하거나 문제 사진을 선택해 주세요.');
     let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽을 수 없습니다.'); } finally { btn.disabled = false; } }
+    if (!current() || !btn.isConnected) return;
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
-    if (j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
+    if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
   const subj = r?.subject || store.get('studySub', '수학');
-  const todayBy = {}; const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
+  const todayBy = Object.create(null); const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
   const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
-  if (r) addBy(r.subject, runDays(r)[t]); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
+  for (const x of liveStudyRows(log,pomo)) if (x.date === t) addBy(x.subject, x.sec); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
   const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
     <div class="card timerc">
       <div class="chips center">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''}>${s}</button>`).join('')}</div>
       <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="rp" pathLength="100"/></svg>
-        <div><strong id="sw">00:00</strong><small>${r?.focus ? '25분 집중' : '스톱워치'}${r?.paused ? ' · 멈춤' : ''}</small></div></div>
+        <div><strong id="sw">00:00</strong><small>${r?.focus ? '25분 집중' : '스톱워치'}${r?.pendingSave ? ' · 저장 대기' : r?.paused ? ' · 멈춤' : ''}</small></div></div>
       <div class="row center">
         ${!r ? `<button class="btn" id="focus">25분 집중</button><button class="btn pri" id="go">시작</button>`
-        : `<button class="btn" id="pause">${r.paused ? '이어서' : '일시정지'}</button><button class="btn pri" id="save">끝내고 저장</button>`}
+        : `<button class="btn" id="pause" ${r.pendingSave ? 'disabled' : ''}>${r.paused ? '이어서' : '일시정지'}</button><button class="btn pri" id="save">${r.pendingSave ? '다시 저장' : '끝내고 저장'}</button>`}
       </div>
       <label class="switch"><input type="checkbox" id="snz" ${store.get('studyNoise', false) ? 'checked' : ''}> 공부하는 동안 시험장 소리 켜기</label>
     </div>
@@ -132,14 +134,14 @@ export function study() {
       e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
       if (min < 1) return toast('1분 이상 입력해 주세요');
       if (min > 1440) return toast('하루는 24시간(1440분)까지만 넣을 수 있습니다.');
-      addStudy(fd.get('s'), min * 60, true); d.remove(); toast('기록되었습니다.'); study();
+      if (!addStudy(fd.get('s'), min * 60, true)) return toast('저장 공간을 확보한 뒤 다시 추가해 주세요.'); d.remove(); toast('기록되었습니다.'); study();
     };
   };
   $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 삭제하시겠습니까?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
-    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
+    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0 && !x.pendingSave) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
   };
@@ -147,15 +149,38 @@ export function study() {
   S.sTick = setInterval(upd, 500); upd();
 }
 export function noiseOn() { const lv = { ...(store.get('noiseLv', null) || NOISE_PRESETS.quiet) }; delete lv.name; nzStart(lv); }
-export function addStudy(subject, sec, manual = false, date = today()) { if (sec < 30) return; const l = studyLog(); l.push({ id: Date.now() + Math.random().toString(36).slice(2, 5), date, subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) }); store.set('study', l.slice(-2000));
-  // 챌린지 자동 체크 + 스터디방에 내 시간 올리기 (방에 없으면 아무것도 안 해요)
-  const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine(); }
+const studyRow = (subject, sec, manual, date) => ({ id: Date.now() + Math.random().toString(36).slice(2, 5), date, subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) });
+function studySaved() {
+  const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine();
+}
+export function addStudy(subject, sec, manual = false, date = today()) {
+  if (sec < 30) return false;
+  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-2000), { durable: true })) return false;
+  studySaved(); return true;
+}
+// 기록과 타이머 종료는 함께 저장합니다. 저장에 실패하면 타이머 원본을 유지하고 완료 시각을 고정합니다.
+export function finishStudyTimer(timerKey, subject, days) {
+  const run = store.get(timerKey, null);
+  const rows = Object.keys(days).sort().filter(d => days[d] >= 30).map(d => ({ ...studyRow(subject, days[d], false, d), id: timerRowId(timerKey, run, d) }));
+  const ids = new Set(rows.map(r => r.id)); // 일부 원상 복구마저 막혔을 때 재시도해도 같은 시간이 두 번 남지 않습니다.
+  const entries = [['md.' + timerKey, 'null']];
+  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-2000))]);
+  const result = store.restore(entries, { flushMemory: false });
+  if (!result.ok) return false;
+  if (rows.length) studySaved();
+  return true;
+}
 export function saveStudy(done) {
-  const r = store.get('studyRun', null); if (!r) return;
-  const days = runDays(r), s = runningSec();
-  // 타이머를 먼저 비워야 저장한 기록과 도는 타이머가 겹쳐 두 배로 세지 않아요(챌린지·스터디방)
-  store.set('studyRun', null); stopNoise();
-  for (const d of Object.keys(days).sort()) addStudy(r.subject, days[d], false, d); // 자정을 넘겼으면 날짜별로 나눠 저장해요
+  const r = store.get('studyRun', null); if (!r) return false;
+  const days = runDays(r), s = Object.values(days).reduce((a, x) => a + x, 0);
+  stopNoise();
+  if (!finishStudyTimer('studyRun', r.subject, days)) {
+    store.set('studyRun', { ...r, days, acc: s, paused: true, pendingSave: true });
+    toast('공부 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+    if (document.body.dataset.view === 'study') study();
+    return false;
+  }
   toast(s < 30 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (document.body.dataset.view === 'study') study();
+  return true;
 }

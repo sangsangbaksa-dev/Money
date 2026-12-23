@@ -20,7 +20,7 @@ export function register(api) {
 
   // ───────── 공통: 과목별 기록 ─────────
   const bySubject = () => {
-    const m = {};
+    const m = Object.create(null);
     for (const r of recs()) { const s = String(r.subject || '기타'); (m[s] = m[s] || []).push(r); }
     for (const s in m) m[s].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return m;
@@ -31,7 +31,7 @@ export function register(api) {
   // ═════════ 3. 목표 점수 역산 ═════════
   const TARGET_KEY = 'ex.target';
   function targetView() {
-    const T = obj(store.get(TARGET_KEY, {})); T.goals = obj(T.goals); T.pts = obj(T.pts); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
+    const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
     const save = () => store.set(TARGET_KEY, T);
     const M = bySubject(); const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
     let gt = {}; try { gt = obj(obj(goalsData()).targets); } catch {}

@@ -4,6 +4,7 @@ import { addPhotoNote, delPhotoNote, photoNotes, setPhotoNote } from '../domain/
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
 import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
 import { sameAns } from '../exam/score.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 실전쌤: 문제 사진으로 풀이 받기 (수학부터) ─────────
 // 사진은 풀이를 만들 때 서버로 한 번 보내고 끝이에요. 오답노트에는 실전쌤이 쓴 글만 남겨요.
@@ -31,18 +32,18 @@ const photoLabel = f => {
 
 // 풀이를 받는 중에 다른 탭에 다녀오면 화면이 새로 그려져서, 마지막 풀이는 바깥에 둬요
 let last = null;
-addEventListener('md-user', () => { last = null; });
+for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { last = null; });
 export function bindPhoto() {
   $('#phimg').onchange = e => { const f = e.target.files[0]; $('#phname').textContent = f ? photoLabel(f) : ''; };
   $('#aiphoto').onclick = async e => {
-    const f = $('#phimg').files[0];
+    const current = accountGuard(), f = $('#phimg').files[0], mine = ($('#phmine')?.value || '').trim();
     if (!f) return toast(`${PHOTO_SUBJECT} 문제 사진을 먼저 골라 주세요`);
     const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
     let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast('사진을 읽지 못했습니다'); }
-    const mine = ($('#phmine')?.value || '').trim();
+    if (!current() || !btn.isConnected) { delete btn.dataset.busy; return; }
     const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
     delete btn.dataset.busy;
-    if (!j?.text || !$('#phout')) return;
+    if (!current() || !j?.text || !$('#phout')) return;
     const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
     last = parsePhoto(j.text);
     out.hidden = false;
@@ -67,7 +68,7 @@ export function photoNoteCard(w) {
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-pid="${esc(w.id)}" style="--sc:var(--navy)">
     <div class="nh"><span class="qn">${icon('camera')}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.subject)} 사진 문제</b><small>${esc(w.title || '실전쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' && w.k ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
-      : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res"></p>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
+      : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div><p class="res"></p>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
       : w.status === 'open' ? `<div class="retry"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div><p class="res"></p>` : ''}
     <details class="sol"><summary>실전쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
     ${w.sim ? `<div class="aiout simout"><b>비슷한 문제</b><br>${richQ(w.sim)}</div>` : ''}

@@ -1,6 +1,6 @@
 // 학원용 4단계: 학부모 상담 리포트. 한 학생의 여러 시험을 모아 흐름·잘하는 유형·보완할 유형·다음 4주 계획을 보여 주고,
 // 문자·카톡에 붙여 넣을 글과 인쇄용 한 장을 만들어요. 계산은 domain/academy.js(parentReport)가 해요.
-import { icon, toast } from '../core/ui.js';
+import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { FLOOR, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
@@ -67,9 +67,7 @@ export function wireParent(ctx, st, data, back) {
 // 인쇄할 때 #app 안에서 el만 남기고 인쇄해요 (CSS: body.acprinting #app>*:not(.acpr))
 function printOnly(el) {
   if (!el) return toast('아직 채점한 시험이 없어 인쇄할 리포트가 없습니다.');
-  document.body.classList.add('acprinting'); el.classList.add('acpr');
-  const done = () => { document.body.classList.remove('acprinting'); el.classList.remove('acpr'); removeEventListener('afterprint', done); };
-  addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
+  printElementOnly(el, 'acprinting', 'acpr', 50);
 }
 
 // 학생 한 명 리포트 카드(화면·인쇄 공용). 채점한 시험이 없으면 빈 글

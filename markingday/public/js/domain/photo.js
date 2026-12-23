@@ -1,3 +1,4 @@
+import { validDay as isDay } from '../lib/calendar-day.js';
 // ───────── 문제 사진 풀이(실전쌤): AI 답을 나누고, 오답노트에 남길 모양으로 바꿔요 ─────────
 // 사진은 저장하지 않아요. 여기 오는 건 AI가 쓴 글뿐이에요.
 export const PHOTO_SUBJECT = '수학'; // 처음엔 수학 한 과목만 (#28)
@@ -74,7 +75,6 @@ export function parsePhoto(text) {
 }
 
 // 저장된 사진 풀이를 읽을 때 빠진 칸을 채워요 (옛 데이터·다른 기기에서 온 데이터도 깨지지 않게)
-const isDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
 export function cleanPhotoNotes(list, td) {
   return (Array.isArray(list) ? list : []).filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id).map(x => ({
     id: String(x.id), subject: String(x.subject || PHOTO_SUBJECT), title: String(x.title || ''), date: isDay(x.date) ? x.date : td,
