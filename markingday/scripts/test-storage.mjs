@@ -1,6 +1,6 @@
 // node scripts/test-storage.mjs
-// 저장 공간이 모자랄 때와 백업: 복원 실패·진행 중인 시험·간단 백업·화면 필기·업데이트 파일 섞임
-import assert from 'node:assert/strict'; import vm from 'node:vm';
+// 저장 공간이 모자랄 때와 백업: 복원 실패·진행 중인 시험·간단 백업·화면 필기 (버전 캐시 분리는 test-sw-install.mjs)
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { localMode } from './mobile.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -72,18 +72,6 @@ try {
       const q = await page({ records: [rec(2)] }); await q.go('records'); for (let i = 0; i < 2; i++) { await q.setInputFiles('#imp', J(file)); await q.waitForFunction(() => /불러왔습니다/.test(document.body.textContent)); await q.waitForTimeout(150); }
       const st = await q.ls('study'), pn = await q.ls('photoNotes');
       ok('간단 백업에 사진 풀이와 직접 추가 표시가 남음(두 번 넣어도 하나)', pn.length === 1 && pn[0].memo === '메모' && st.length === 2 && st.find(x => x.id === 's1').manual === 1 && !st.find(x => x.id === 's2').manual, JSON.stringify([pn, st]));
-    })(),
-    (async () => {
-      const src = await readFile(path.join(root, 'sw.js'), 'utf8'), data = new Map(); let left = Infinity;
-      const cache = { match: async k => data.get(k) && new Response(data.get(k)), delete: async k => data.delete(k), put: async (k, r) => { const t = await r.text(); if (left-- <= 0) throw new Error('quota'); data.set(k, t); } };
-      const self = { addEventListener() {}, clients: { matchAll: async () => [] }, registration: {} };
-      const c = vm.createContext({ self, location: new URL(base + 'sw.js'), caches: { open: async () => cache }, URL, Request, Response, fetch: async () => new Response('new'), console, Promise, Set, Map, setTimeout, clearTimeout });
-      vm.runInContext(src + ';globalThis.FILES_ = FILES; globalThis.swap_ = swap;', c); const keys = c.FILES_.map(f => new URL(f, base + 'sw.js').href), all = t => keys.every(k => data.get(k) === t);
-      const fill = () => keys.forEach(k => data.set(k, 'old')), news = () => keys.map(() => new Response('new'));
-      fill(); ok('업데이트: 다 들어가면 모두 새 파일', await c.swap_(news()) === true && all('new'));
-      fill(); left = 40; const put = cache.put; let m = 0; cache.put = (k, r) => (++m > keys.length ? (left = Infinity, put(k, r)) : put(k, r));
-      ok('업데이트: 중간에 막히면 모두 옛 파일로', await c.swap_(news()) === false && all('old')); cache.put = put;
-      fill(); left = 40; ok('업데이트: 되돌리지도 못하면 비워서 섞이지 않음', await c.swap_(news()) === false && data.size === 0, String(data.size));
     })(),
   ]);
   assert.deepEqual(errs, []); console.log(`STORAGE OK (${n})`);

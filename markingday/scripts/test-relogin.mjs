@@ -1,3 +1,4 @@
+import { fillCandidate } from './candidate-fixture.mjs';
 // node scripts/test-relogin.mjs
 // 시험 중이나 채점 전에 로그인이 풀렸다가 같은 계정으로 다시 들어와도 답안이 남아 있는지 (가짜 계정 서버만 사용)
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ async function flow(name, grading) {
   await p.check('[name=agree]'); await p.click('#auth button[type=submit]'); await out();
   await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('md.examRun') || 'null')?.run.queue[0].marks?.[1]);
-  if (grading) { await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#grade-btn'); }
+  if (grading) { await fillCandidate(p); await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#grade-btn'); }
   // 로그아웃 단추를 누른 것이 아니라 로그인 기간이 끝난 경우
   await p.evaluate(() => import('https://esm.sh/@supabase/supabase-js@2').then(m => m.createClient().auth.signOut())); await view('account');
   await p.click('[data-mode=in]'); await p.fill('[name=email]', 'a@b.kr'); await p.fill('[name=pw]', 'abcd1234'); await p.click('#auth button[type=submit]'); await out();

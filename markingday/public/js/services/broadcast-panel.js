@@ -3,7 +3,7 @@ import { ask, toast } from '../core/ui.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
-  ARCHIVES, importRecordings, installed, prepareRecordings, broadcastLevel, saveLevel,
+  ARCHIVES, importRecordings, importRecordingFiles, installed, prepareRecordings, broadcastLevel, saveLevel,
   preferOriginals, broadcastSource, onRecordingsChange, selectOriginals, forgetRecordings,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
@@ -20,17 +20,18 @@ onNavigate(() => release?.());
 
 function packHTML() {
   return `<details class="bc-pack">
-    <summary>실제 수능 방송 불러오기</summary>
+    <summary>실제 수능 방송 원본 불러오기</summary>
     <div class="bc-manage" hidden>
       <button type="button" class="bc-switch" role="switch" aria-checked="true">교육청 녹음 사용</button>
       <button type="button" class="bc-clear">녹음 삭제</button>
     </div>
-    <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 타종과 교시 안내를 사용합니다. 녹음에 없는 안내는 화면에 표시합니다.</p>
-    <p>ZIP 파일을 받아 압축을 풀지 않고 선택하세요. 녹음은 이 기기에만 저장됩니다.</p>
+    <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 타종과 교시 안내를 음량 외 가공 없이 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
+    <p>ZIP 파일 또는 압축을 푼 녹음 폴더를 선택하세요. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
     <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
-      <input type="file" accept=".zip,application/zip" hidden multiple>
-      <button type="button" class="btn">파일 선택</button>
+      <input type="file" data-broadcast-zip accept=".zip,application/zip" hidden multiple>
+      <button type="button" class="btn">ZIP 파일 선택</button>
     </div>
+    <div class="bc-folder"><input type="file" data-broadcast-folder webkitdirectory multiple hidden><button type="button" class="btn">압축 푼 폴더 선택</button><span>교시마다 폴더를 한 번씩 선택하세요.</span></div>
     <small role="status"></small>
   </details>`;
 }
@@ -103,6 +104,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     if (source === 'bell') text = '연습 타종';
     if (quiet) text = pages ? '시험지 넘김' : '화면 안내만';
     if (source === 'none' && voice !== 'off' && !pages) text = voice === 'bell' && !entry?.bell ? '타종 없음 · 화면 안내' : '녹음 없음 · 화면 안내';
+    if (voice === 'original' && source === 'none') text = pages ? '원본 없음 · 시험지 넘김만' : '원본 녹음 없음 · ZIP 불러오기';
     if (entry?.id === 'in' && voice === 'on' && source === 'none') text = '입실 안내는 ZIP을 다시 선택하세요.';
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
     else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';
@@ -115,7 +117,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     level.setAttribute('aria-label', '방송 음량 ' + volume.value + '% 조절');
     if (!school) {
       const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label);
-      q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 불러오기';
+      q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 원본 불러오기';
       q('.bc-manage').hidden = !have.length;
       q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
     }
@@ -177,13 +179,13 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   };
   sync();
   if (!school) {
-    const file = q('input[type=file]'), choose = q('.bc-files button'), info = q('.bc-pack small');
+    const file = q('[data-broadcast-zip]'), folder = q('[data-broadcast-folder]'), choose = q('.bc-files button'), folderChoose = q('.bc-folder button'), info = q('.bc-pack > small');
     const toggle = q('.bc-switch'), clear = q('.bc-clear');
     const submit = form?.querySelector('[type=submit]');
     const startLabel = submit?.innerHTML;
     function busy(value) {
       loading = value;
-      choose.disabled = toggle.disabled = clear.disabled = value;
+      choose.disabled = folderChoose.disabled = toggle.disabled = clear.disabled = value;
       if (submit) {
         submit.disabled = value;
         if (value) submit.textContent = '방송 확인 중';
@@ -219,6 +221,12 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       if (!file.files.length) return;
       const selected = [...file.files]; file.value = '';
       await manage(() => importRecordings(selected), '교시별 녹음을 저장했습니다. 미리듣기로 확인하세요.');
+    };
+    folderChoose.onclick = () => folder.click();
+    folder.onchange = async () => {
+      if (!folder.files.length) return;
+      const selected = [...folder.files]; folder.value = '';
+      await manage(() => importRecordingFiles(selected), '교시별 원본 MP3를 저장했습니다. 미리듣기로 확인하세요.');
     };
     toggle.onclick = () => {
       const on = !preferOriginals();

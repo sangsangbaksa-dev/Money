@@ -1,25 +1,75 @@
 import * as acct from '../lib/account.js';
 
 export const store = {
-  get: (k, d) => { if (k in mem) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
+  get: (k, d) => { if (hasMemory(k)) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v, { durable = false } = {}) => {
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; flush(); } catch {
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; delete was[k]; flush(); } catch {
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
-      if (!(k in mem)) was[k] = seen(k);
+      if (!hasMemory(k)) was[k] = seen(k);
       mem[k] = v;
       if (Date.now() - warned > 30000) { // 한 번만 알리면 그 뒤에 적은 것이 사라지는 줄 몰라요
         warned = Date.now();
         import('./ui.js').then(m => m.toast('저장 공간이 부족해 이 기기에 저장할 수 없습니다. 기록 화면에서 백업을 받아 두세요')).catch(() => {});
       }
     }
-    if (k === 'records' || acct.SYNC_KEYS.includes(k)) {
-      if (k !== 'records') { try { const st = JSON.parse(localStorage.getItem('md.kvStamp')) || {}; st[k] = Date.now(); localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
-      syncSoon();
-    }
+    changed(k);
     if (durable) return true;
   },
+  // 백업은 화면에서 읽는 최신 값과 같아야 합니다. 저장 실패 뒤 메모리에만 남은 값도 포함합니다.
+  snapshot: (include = () => true) => {
+    const data = Object.create(null);
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith('md.') && include(k)) {
+        const raw = localStorage.getItem(k);
+        if (raw != null) data[k] = raw;
+      }
+    }
+    for (const k of Object.keys(mem)) {
+      if (!hasMemory(k)) continue;
+      const value = mem[k], key = 'md.' + k;
+      if (!include(key)) continue;
+      const raw = JSON.stringify(value);
+      if (raw === undefined) throw new Error('serialize backup');
+      data[key] = raw;
+    }
+    return data;
+  },
+  // 모든 항목을 기기에 쓴 뒤에만 메모리와 동기화 상태를 갱신합니다.
+  restore: (entries, { flushMemory = true } = {}) => {
+    const before = new Map(), written = [], all = [...entries];
+    try {
+      // 백업에 없는 메모리 편집은 복원 뒤 새로고침해도 남아야 합니다.
+      const touched = new Set(entries.map(([k]) => k));
+      for (const k of Object.keys(mem)) if (flushMemory && !touched.has('md.' + k) && hasMemory(k)) all.push(['md.' + k, JSON.stringify(mem[k])]);
+      for (const [k, raw] of all) {
+        if (!k.startsWith('md.') || typeof raw !== 'string' || before.has(k)) throw new Error('invalid key');
+        JSON.parse(raw);
+        before.set(k, localStorage.getItem(k));
+      }
+      for (const [k, raw] of all) {
+        localStorage.setItem(k, raw);
+        written.push(k);
+      }
+    } catch {
+      let rollback = true;
+      for (const k of written.reverse()) {
+        try { const old = before.get(k); old == null ? localStorage.removeItem(k) : localStorage.setItem(k, old); }
+        catch { rollback = false; }
+      }
+      return { ok: false, rollback };
+    }
+    for (const [k] of all) { const name = k.slice(3); delete mem[name]; delete was[name]; changed(name); }
+    return { ok: true };
+  },
 };
+function changed(k) {
+  if (k === 'records' || acct.SYNC_KEYS.includes(k)) {
+    if (k !== 'records') { try { const st = JSON.parse(localStorage.getItem('md.kvStamp')) || {}; Object.defineProperty(st, k, { value: Math.max(Date.now(), (Object.hasOwn(st, k) ? Number(st[k]) || 0 : 0) + 1), enumerable: true, configurable: true, writable: true }); localStorage.setItem('md.kvStamp', JSON.stringify(st)); } catch {} }
+    syncSoon();
+  }
+}
 // 로그인했으면 바뀐 뒤 잠시 있다가 계정과 맞춰요 (계정 서버를 설정하지 않으면 아무 일도 안 해요)
 export let syncT = null, syncing = false;
 const pulledFns = new Set();
@@ -27,16 +77,43 @@ const pulledFns = new Set();
 export const onPulled = fn => pulledFns.add(fn);
 export function syncSoon(ms = 1500) { if (!acct.configured || !acct.currentUser()) return; clearTimeout(syncT); syncT = setTimeout(() => (syncing ? syncSoon(ms) : runSync()), ms); }
 // 성공하면 true. 실패(오프라인 등)면 false라서 로그아웃 전에 확인할 수 있어요
+const pendingAccount = () => Object.keys(mem).some(k => (k === 'records' || k === 'deleted' || k === 'revived' || acct.isSyncKey(k)) && hasMemory(k));
 export async function runSync() {
   if (syncing) return false;
+  flush();
+  // 기기 저장에 실패한 편집을 서버에서 온 옛 값으로 덮지 않고, 로그아웃에도 저장 실패를 전달합니다.
+  if (pendingAccount()) return false;
   syncing = true;
-  try { const r = await Promise.race([acct.sync(store), new Promise((_, no) => setTimeout(() => no(new Error('sync timeout')), 60000))]); try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {} if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} }); return !r?.skipped; }
-  catch (e) { console.warn('sync', e); return false; } finally { syncing = false; }
+  let active = true, timer;
+  try {
+    const r = await Promise.race([acct.sync(store, () => active && !pendingAccount()), new Promise((_, no) => { timer = setTimeout(() => no(new Error('sync timeout')), 60000); })]);
+    if (r?.skipped) return false;
+    try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {}
+    if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} });
+    return true;
+  } catch (e) { console.warn('sync', e); return false; }
+  finally { active = false; clearTimeout(timer); syncing = false; }
 }
 let warned = 0;
-const mem = {}, was = {}; // was: 메모리에 둘 때 기기에 있던 값과 주인
-const seen = k => { try { return localStorage.getItem('md.' + k) + '|' + localStorage.getItem('md.owner'); } catch { return ''; } };
-// 공간이 모자라 메모리에만 둔 값은, 공간이 생기면 다시 기기에 써요. 그사이 다른 탭이 새로 저장했거나 로그아웃했으면 옛 값이라 버려요
-function flush() { for (const k in mem) try { if (seen(k) === was[k]) localStorage.setItem('md.' + k, JSON.stringify(mem[k])); delete mem[k]; } catch {} }
-// 로그아웃하거나 계정이 바뀌어 기기를 비울 때는 메모리에 둔 것도 버려요(다음 사람에게 넘어가지 않게)
-for (const e of ['md-wipe', 'md-user']) globalThis.addEventListener?.(e, () => { for (const k in mem) delete mem[k]; });
+export const mem = Object.create(null);
+const was = Object.create(null);
+const seen = k => { try { return JSON.stringify([localStorage.getItem('md.' + k), localStorage.getItem('md.owner')]); } catch { return ''; } };
+function hasMemory(k) {
+  if (!Object.hasOwn(mem, k)) return false;
+  if (seen(k) === was[k]) return true;
+  delete mem[k]; delete was[k]; return false;
+}
+function flush() {
+  for (const k of Object.keys(mem)) try {
+    const same = seen(k) === was[k];
+    if (same) localStorage.setItem('md.' + k, JSON.stringify(mem[k]));
+    delete mem[k]; delete was[k];
+    if (same) changed(k);
+  } catch {}
+}
+function clearMemory() {
+  for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; }
+  clearTimeout(syncT); syncT = null; warned = 0;
+}
+acct.onLocalWipe(clearMemory);
+for (const e of ['md-wipe', 'md-user']) globalThis.addEventListener?.(e, clearMemory);

@@ -1,0 +1,72 @@
+// 평가원 견본을 참고한 연습 답안지의 후보자 필수 입력·좌표·모바일 조작 회귀 검사.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { candidateIssues, hasForm } from '../public/js/exam/candidate.js';
+import { fillCandidate } from './candidate-fixture.mjs';
+const m = { name:'가상수험생',hw:'연습 문구',idText:[...'12345678'],marks:Object.fromEntries(Array.from({length:8},(_,i)=>['id'+i,[i+1]])) };
+assert.deepEqual(candidateIssues(m),[]);assert.equal(candidateIssues({...m,name:''}).length,1);
+assert.ok(candidateIssues({...m,idText:[...'12345679']}).some(i=>i.text.includes('다릅니다')));
+assert.ok(candidateIssues({...m,hw:''}).some(i=>i.field==='hw'));
+assert.equal(hasForm({key:'tam1'}),false);assert.equal(hasForm({key:'lang2'}),false);assert.equal(hasForm({key:'kor'}),true);
+const { chromium }=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
+const browser=await chromium.launch({args:['--mute-audio']});
+try {
+ const p=await browser.newPage({serviceWorkers:'block', reducedMotion:'reduce'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/*',r=>{
+  const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();
+  if(u.pathname==='/js/config.js')return r.fulfill({contentType:'application/javascript',body:'export const CONFIG={};'});
+  const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root))return r.abort();
+  return r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''}));
+ });
+ await p.goto('http://localhost/#setup');
+ const start=(subject,sys,mathLayout)=>p.evaluate(async ({subject,sys,mathLayout})=>{
+  const { startRun }=await import('/js/exam/session.js');const { go }=await import('/js/core/router.js');go('home');
+  startRun('suneung',{sys,scope:'one',subject,mathLayout,korC:0,mathC:0,tam:['생활과 윤리','사회·문화'],prep:'0',omr:'digital',noise:'off',voice:'off'});
+ },{subject,sys,mathLayout});
+ await p.setViewportSize({width:1440,height:900});
+ for(const sys of ['y27','y28'])for(const subject of ['kor','math','eng','hist','tam1','tam2','lang2']){
+  await start(subject,sys,sys==='y28'?'sample28':'practice');await p.locator('#omr .sheet').first().waitFor();
+  const result=await p.evaluate(async()=>{
+   const { S }=await import('/js/core/state.js'),spec=S.curSess.spec,root=document.querySelector('#omr .omr.sheet');
+   const nodes=[...root.querySelectorAll('.sx:is(.namebox,.hwbox,.idbox,.forms,.col,.sq,.sign,.sbox)')];
+   const rect=el=>{const r=el.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,c:el.className};};
+   const boxes=nodes.map(rect), overlaps=[];
+   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.r,b.r)-Math.max(a.l,b.l)>2&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>2)overlaps.push([a.c,b.c]);}
+   const sheet=rect(root),outside=boxes.filter(b=>b.l<sheet.l-2||b.r>sheet.r+2||b.t<sheet.t-2||b.b>sheet.b+2).map(b=>b.c);
+   const nums=[...root.querySelectorAll('.r>.n,.sqh>.n')].map(x=>+x.textContent).sort((a,b)=>a-b);
+   return {n:spec.q,nums,overlaps,outside,ids:root.querySelectorAll('[data-id-text]').length,mark:root.querySelectorAll('[data-q^="id"]').length,form:!!root.querySelector('[data-q="form"]')};
+  });
+  assert.deepEqual(result.nums,Array.from({length:result.n},(_,i)=>i+1),`${sys}/${subject}: 문항 누락`);
+  assert.equal(result.ids,8);assert.equal(result.mark,80);assert.equal(await p.locator('#omr .fl').count(),0);assert.equal(await p.locator('.clock.analog .ana .watch-case').count(),1);assert.ok((await p.locator('#remain').boundingBox()).width<=1.1);assert.equal(result.form,['kor','math','eng','hist'].includes(subject));
+  assert.deepEqual(result.overlaps,[],`${sys}/${subject}: 겹침`);assert.deepEqual(result.outside,[],`${sys}/${subject}: 잘림`);
+ }
+ await start('kor','y28','practice');
+ for(const width of [390,320,768,1280]){
+  await p.setViewportSize({width,height:800});
+  const fit=await p.evaluate(()=>({window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:document.querySelector('#nm').getBoundingClientRect().width>0}));
+  assert.ok(fit.window&&fit.visible,`${width}: 가로 넘침 또는 성명 숨김`);
+ }
+ await p.locator('#submit').click();await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
+ await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
+ await fillCandidate(p);
+ await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);
+ await p.locator('.dlg [data-field="wid7"]').click();await p.locator('#wid7').fill('8');
+ // 개인정보가 점수 기록에 들어가지 않는지와 필수 입력이 실제로 제출을 막는지 확인합니다.
+ await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
+ await p.fill('#paste','1'.repeat(45));await p.click('#grade-btn');await p.waitForSelector('#next');
+ const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records'))[0]);
+ assert.ok(record);assert.ok(!JSON.stringify(record).includes('가상수험생')&&!JSON.stringify(record).includes('12345678'));
+ await p.setViewportSize({width:1600,height:1000});await start('kor','y27','practice');await fillCandidate(p);
+ if(process.env.OMR_SHOT) await p.screenshot({path:process.env.OMR_SHOT});
+ await p.setViewportSize({width:390,height:844});await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js'); startRun('suneung',{sys:'y28',scope:'one',subject:'kor',omr:'paper',prep:'0',voice:'off',noise:'off'});});
+ if(process.env.WATCH_SHOT)await p.screenshot({path:process.env.WATCH_SHOT});
+ const hands=await p.evaluate(async()=>{const {setHands}=await import('/js/exam/guard.js');setHands(8*3600+40*60+30);return ['hh','mh','sh'].map(id=>document.querySelector('#'+id).getAttribute('transform'));});
+ assert.deepEqual(hands,['rotate(260.3 50 50)','rotate(243 50 50)','rotate(180 50 50)']);
+
+ await p.setViewportSize({width:320,height:640});await start('kor','y27','practice');await p.waitForTimeout(350);
+ const landing=await p.evaluate(()=>({y:window.scrollY,name:document.querySelector('#nm').getBoundingClientRect().top,top:document.querySelector('.examtop').getBoundingClientRect().bottom}));
+ assert.ok(landing.y<10&&landing.name>=landing.top,`인적사항을 건너뛰는 첫 화면: ${JSON.stringify(landing)}`);
+ assert.deepEqual(errors,[]);console.log('OMR LAYOUT OK: 14 subject/year combinations, 4 viewports, identity gate and private record');
+} finally { await browser.close(); }

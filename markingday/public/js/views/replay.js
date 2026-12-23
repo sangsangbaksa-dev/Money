@@ -2,7 +2,7 @@
 import { store } from '../core/store.js';
 import { today } from '../core/util.js';
 import { isObj, num } from '../domain/model.js';
-import { replayFor } from '../exam/score.js';
+import { replayFor } from '../lib/exam-record.js';
 import { onAuth, userId } from '../lib/account.js';
 
 // 이 탭에서 오늘 마친 연습만 기억해요. 같은 계정의 정보 갱신은 그대로 둬요.

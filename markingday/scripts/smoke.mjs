@@ -1,3 +1,4 @@
+import { fillCandidate } from './candidate-fixture.mjs';
 import { checkMobile, checkPublicOffline, checkTablet, localMode } from './mobile.mjs';
 import { checkSoundLayout } from './test-sound-layout.mjs';
 // 스모크 테스트: 모든 화면을 열고 시험 한 번을 끝까지 돌려 콘솔 오류가 없는지 본다.
@@ -74,7 +75,7 @@ try {
     const on = () => page.$$eval('#omr .r .b.on', l => l.map(b => b.dataset.q + b.dataset.v).join()), was = await on();
     await page.reload(); await page.waitForSelector('#omr .r .b', { timeout: 8000 }).catch(() => {});
     if (!was || (await on()) !== was) errs.push(`시험 중 새로고침 뒤 마킹이 다름 (${was} → ${await on()})`);
-    await page.click('#submit'); await page.waitForTimeout(400);
+    await fillCandidate(page); await page.click('#submit'); await page.waitForTimeout(400);
     await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600);
     if (await page.$('#stop')) { await page.click('#stop'); await page.waitForTimeout(400); if (await page.$('.dlg [data-a="1"]')) { await page.click('.dlg [data-a="1"]'); await page.waitForTimeout(600); } }
     // 채점하던 도중 새 버전을 받거나 탭을 닫아도 답안과 적던 정답을 잃지 않아야 해요

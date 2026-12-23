@@ -24,7 +24,8 @@ try {
   });
   await page.goto('http://localhost/');
   await page.evaluate(async () => {
-    const { exam, startRun, restoreRun } = await import('/exam/session.js');
+    const { exam, startRun } = await import('/exam/session.js'); const { restoreRun } = await import('/exam/resume.js');
+    const { checkSheet } = await import('/exam/omr.js');
     const { finishSession } = await import('/exam/guard.js');
     const { score } = await import('/exam/score.js');
     const { go, registerViews } = await import('/core/router.js');
@@ -34,7 +35,7 @@ try {
     const $ = sel => document.querySelector(sel);
     const check = (ok, why) => { if (!ok) throw new Error(why); };
     const at = (h, m) => new Date(2027, 10, 18, h, m).getTime();
-    Date.now = () => at(14, 40);
+    let now = at(14, 40); Date.now = () => now;
     registerViews({ exam, score, home: () => { $('#app').innerHTML = ''; } });
     const play = (subject, cfg = {}) => startRun(subject === 'naesin' ? 'naesin' : 'suneung', {
       sys: 'y28', scope: 'one', subject, prep: '300', omr: 'digital', voice: 'off', noise: 'off', ...cfg,
@@ -48,24 +49,33 @@ try {
       go('home'); S.run = restoreRun(snapshot); go('exam');
     };
 
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = async ms => { now += ms; await new Promise(r => setTimeout(r, 350)); };
     const row = q => bubble(q, 1).closest('.r');
     play('kor', { prep: '0', fix: 'tape' });
     bubble(1, 2).click();
     check(current().marks[1].join() === '2' && !row(1).classList.contains('taping'), '빈 문항 첫 마킹이 바로 칠해지지 않음');
     bubble(1, 4).click();
     check(row(1).classList.contains('taping') && current().marks[1].join() === '2', '답을 바꿀 때 잠기지 않음');
+    check(await checkSheet(current()) === false && !document.querySelector('.dlg'), '수정 중 제출을 막지 못함');
     bubble(1, 5).click();
     press(bubble(1, 1), '3');
     check(current().marks[1].join() === '2', '잠긴 동안 다른 칸이 칠해짐');
     bubble(2, 3).click();
     check(current().marks[2].join() === '3', '다른 문항까지 잠김');
+    restore();
+    check(row(1).classList.contains('taping') && current().marks[1].join() === '2', '복구 후 수정 진행이 사라짐');
     await wait(6300);
     check(!row(1).classList.contains('taping') && current().marks[1].join() === '4' && bubble(1, 4).classList.contains('on') && !bubble(1, 2).classList.contains('on'), '6초 뒤 새 답이 칠해지지 않음');
     check(current().edits === 1, '수정 횟수 ' + current().edits);
     bubble(1, 4).click();
     await wait(6300);
     check(!current().marks[1].length && !bubble(1, 4).classList.contains('on'), '지우기가 6초 뒤 끝나지 않음');
+    bubble(1, 3).click(); bubble(1, 4).click(); now += 7000;
+    restore();
+    check(current().marks[1].join() === '4' && !row(1).classList.contains('taping'), '닫힌 동안 완료된 수정 복구 실패');
+    now = current().t0 + current().spec.min * 60000 - 1000;
+    bubble(1, 5).click(); await wait(8000);
+    check(S.run.done[0].marks[1].join() === '4' && !S.run.done[0].tapes, '종료 이후 수정이 채점에 반영됨');
     play('kor', { prep: '0', fix: 'free' });
     bubble(1, 2).click(); bubble(1, 3).click();
     check(current().marks[1].join() === '3' && !row(1).classList.contains('taping'), '바로 고치기에서 잠김');

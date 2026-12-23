@@ -60,6 +60,31 @@ await check('뽀모도로: 자동 시작도 막고, 멈춘 타이머는 상관�
   await p.nav('st-pomo'); assert.equal(await p.ls('st.pomoRun'), null); assert.equal((await p.ls('st.pomoNext')).phase, 'focus');
   await p.put('studyRun', { ...running, paused: true }); await p.click('#st-pgo'); assert.equal((await p.ls('st.pomoRun')).phase, 'focus');
 });
+await check('뽀모도로: 저장 공간이 부족하면 멈춘 시각을 유지하고 다시 저장', {}, async p => {
+  await p.put('st.pomoRun',{phase:'focus',subject:'수학',start:Date.now()-120000,pausedAt:Date.now(),dur:1500,left:1380,days:{[d(0)]:120},paused:true,cycle:1,sid:'hold'});
+  await p.nav('st-pomo');
+  await p.evaluate(()=>{const put=Storage.prototype.setItem;window.unblockP=()=>Storage.prototype.setItem=put;Storage.prototype.setItem=function(k,v){if(k==='md.st.pomo')throw new DOMException('full','QuotaExceededError');return put.call(this,k,v);};});
+  await p.click('#st-pstop'); await p.click('.dlg [data-a="1"]');
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.st.pomoRun')).pendingSave);
+  assert.equal(await p.ls('st.pomo'),null);
+  assert.match(await p.textContent('#st-pstop'),/다시 저장/);
+  assert.equal(await p.isDisabled('#st-ppause'),true);
+  await p.evaluate(()=>{window.unblockP();const real=Date.now;Date.now=()=>real()+3600000;});
+  await p.click('#st-pstop');
+  assert.equal(await p.ls('st.pomoRun'),null);
+  const list=await p.ls('st.pomo'); assert.equal(list.length,1); assert.equal(list[0].sec,120); assert.equal(list[0].full,false);
+});
+await check('뽀모도로: 자동 종료 상태 쓰기만 실패해도 기록은 중복 없이 함께 저장', {}, async p => {
+  await p.evaluate(()=>{const put=Storage.prototype.setItem;window.unblockP=()=>Storage.prototype.setItem=put;Storage.prototype.setItem=function(k,v){if(k==='md.st.pomoRun'&&v==='null')throw new DOMException('full','QuotaExceededError');return put.call(this,k,v);};});
+  await p.put('st.pomoRun',{phase:'focus',subject:'영어',start:Date.now()-1600000,dur:1500,left:1500,days:{},paused:false,cycle:1,sid:'auto-hold'});
+  await p.nav('st-pomo');
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.st.pomoRun')).pendingSave);
+  assert.equal(await p.ls('st.pomo'),null);
+  await p.evaluate(()=>window.unblockP()); await p.click('#st-pstop');
+  assert.equal(await p.ls('st.pomoRun'),null);
+  assert.equal((await p.ls('st.pomoNext')).phase,'brk');
+  const rows=await p.ls('st.pomo'); assert.equal(rows.reduce((sum,x)=>sum+x.sec,0),1500); assert.equal(rows.filter(x=>x.full).length,1);
+});
 await check('계획표: 요일이나 주를 바꿔도 적은 목표가 남음', {}, async p => {
   await p.nav('st-plan'); const day = +(await p.locator('.st-wd.on').getAttribute('data-pd')), other = (day + 1) % 7;
   await p.fill('#st-pf [name=국어]', '60'); await p.click(`[data-pd="${other}"]`); assert.equal((await p.ls('st.plan')).t[day].국어, 60);

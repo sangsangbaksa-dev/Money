@@ -136,4 +136,39 @@ t('수학: 빗금으로 하나씩 나눈 정답', () => {
   const short = [16, 17, 18, 19, 20, 21, 22, 29, 30];
   for (let i = 0; i < 200; i++) { const a = [...Array(30)].map((_, k) => (short.includes(k + 1) ? 6 + rnd(120) : 1 + rnd(5))); assert.equal(vals(parseKey(a.join('/'), { q: 30, short })), a.join(',')); }
 });
+t('문제지 전체나 비정상적으로 긴 숫자는 분석하지 않고, 200문항 정답표는 읽음', () => {
+  for (const text of ['1'.repeat(100000), '1 '.repeat(100000), '1/3 '.repeat(100000), '1'.repeat(1025)]) {
+    const r = parseKey(text, { q: 45 }); assert.deepEqual(r.key, {}); assert.deepEqual(r.pts, {}); assert.match(r.why, /너무 깁니다/);
+  }
+  const rows = Array.from({ length: 200 }, (_, i) => `${i+1}\t${i%5+1}\t2`).join('\n');
+  const r = parseKey(rows, { q: 200 }); assert.equal(Object.keys(r.key).length, 200); assert.equal(r.key[200], '5'); assert.equal(r.pts[200], 2);
+});
+t('4자리 단답은 입력으로 인정하지 않음', () => {
+  const r = parseKey('1 1234 2', { q: 3, short: [2] }); assert.equal(r.key[1],'1'); assert.equal(r.key[2],''); assert.equal(r.key[3],'2'); assert.deepEqual(r.over,[2]);
+});
+t('단답형이 섞인 두 수학 배열: 가로·세로·범위와 붙여 쓴 객관식', () => {
+  for (const short of [[16,17,18,19,20,21,22,29,30],[22,23,24,25,26,27,28,29,30]]) {
+    for (let i=0;i<300;i++) {
+      const a=Array.from({length:30},(_,k)=>String(short.includes(k+1)?rnd(1000):rnd(5)+1));
+      const groups=[]; for(let k=0;k<a.length;k+=5) groups.push([k+1,a.slice(k,k+5)]);
+      const compact=[];let run='';for(let k=0;k<a.length;k++){if(short.includes(k+1)){if(run)compact.push(run);run='';compact.push(a[k]);}else run+=a[k];}if(run)compact.push(run);
+      for(const text of [a.join(' '),compact.join(' '),a.map((v,k)=>`${k+1} ${v} 3`).join('\n'),
+        groups.map(([k,v])=>`문항 ${v.map((_,j)=>k+j).join(' ')}\n정답 ${v.join(' ')}`).join('\n'),
+        groups.map(([k,v])=>`${k}~${k+v.length-1} ${v.join(' ')}`).join('\n')]) assert.equal(vals(parseKey(text,{q:30,short})),a.join(','),text);
+    }
+  }
+});
+t('단답형에 붙어 있는 답을 객관식처럼 쪼개 잘못 채우지 않음', () => {
+  const spec = { q:6, short:[4,5,6] };
+  for (const text of ['1~3 123\n4~6 123','문항 1 2 3\n정답 123\n문항 4 5 6\n정답 123','12312345']) assert.deepEqual(parseKey(text,spec).key,{},text);
+  assert.deepEqual(parseKey('123123',spec).key,{1:'1',2:'2',3:'3',4:'123'});
+  assert.equal(vals(parseKey('１２３ １２３ ４５ ６',spec)), '1,2,3,123,45,6');
+});
+t('200문항 가로 표와 명시된 내신 소수 배점', () => {
+  const a=Array.from({length:200},(_,i)=>String(i%5+1));
+  assert.equal(vals(parseKey(`문항 ${a.map((_,i)=>i+1).join(' ')}\n정답 ${a.join(' ')}`,{q:200})),a.join(','));
+  const r = parseKey('문항번호 정답 배점\n1 1 12.25\n2 2 0\n3 3 17.75\n4 4 35\n5 5 35',{q:5});
+  assert.deepEqual(r.pts,{1:12.25,2:0,3:17.75,4:35,5:35});
+  assert.equal(vals(r),'1,2,3,4,5');
+});
 console.log('ANSWERKEY OK');

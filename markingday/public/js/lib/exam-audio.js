@@ -6,7 +6,7 @@ import { hush, setSpeechVolume, speak } from './broadcast.js';
 import { adjustLevel, broadcastLevel, broadcastSource, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
 import { practiceURL, followURL, signal } from './practice-voice.js';
 
-let current, speaker;
+let current, speaker, originalOutput;
 export function silence() {
   const old = current;
   current = null;
@@ -62,7 +62,17 @@ function loudspeaker(ctx) {
   return input;
 }
 
-function emit(job, buffer, { offset = 0, until, at = 0 } = {}) {
+// 실제 녹음에는 교실 효과를 다시 덧씌우지 않습니다. 타종·음성 원래 파형에 음량만 적용합니다.
+// 책장 넘김과 주변음이 함께 흐를 때도 최대 음량이 넘치지 않도록 작은 여유를 둡니다.
+const ORIGINAL_HEADROOM = .86;
+function originalBus(ctx) {
+  if (originalOutput?.ctx === ctx) return originalOutput.gain;
+  const gain = ctx.createGain(); gain.gain.value = strength() * ORIGINAL_HEADROOM;
+  gain.connect(ctx.destination); originalOutput = { ctx, gain };
+  return gain;
+}
+
+function emit(job, buffer, { offset = 0, until, at = 0, original = false } = {}) {
   if (job !== current) return;
   const { ctx, sources } = job;
   const src = ctx.createBufferSource(), env = ctx.createGain();
@@ -76,7 +86,7 @@ function emit(job, buffer, { offset = 0, until, at = 0 } = {}) {
   env.gain.linearRampToValueAtTime(1, t + .015);
   env.gain.setValueAtTime(1, t + dur - .04);
   env.gain.linearRampToValueAtTime(0, t + dur);
-  src.connect(env); env.connect(loudspeaker(ctx));
+  src.connect(env); env.connect(original ? originalBus(ctx) : loudspeaker(ctx));
   sources.add(src);
   return new Promise(resolve => {
     src.onended = () => { src.disconnect(); env.disconnect(); sources.delete(src); resolve(); };
@@ -94,6 +104,7 @@ function applyLevel() {
   setSpeechVolume(strength());
   if (!broadcastLevel()) hush();
   if (speaker) speaker.output.gain.setTargetAtTime(strength() * .74, speaker.ctx.currentTime, .025);
+  if (originalOutput) originalOutput.gain.gain.setTargetAtTime(strength() * ORIGINAL_HEADROOM, originalOutput.ctx.currentTime, .025);
 }
 
 // 미리듣기와 실제 타종이 겹쳐 요청해도 같은 디코딩을 기다립니다.
@@ -217,8 +228,8 @@ async function run(job, key, entry, voice, paper) {
     buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
     if (current !== job) return;
     if (!buffer) {
-      job.onFallback?.('녹음을 재생하지 못했습니다. 연습 타종으로 안내합니다.');
-      source = 'bell';
+      if (voice === 'original') { job.onFallback?.('원본 녹음을 재생하지 못했습니다. 화면 안내만 제공합니다.'); source = 'none'; }
+      else { job.onFallback?.('녹음을 재생하지 못했습니다. 연습 타종으로 안내합니다.'); source = 'bell'; }
     }
   }
   if (!broadcastLevel()) source = 'none';
@@ -229,10 +240,10 @@ async function run(job, key, entry, voice, paper) {
     // 타종과 음성은 같은 파일에 있습니다. 음높이와 재생 속도를 그대로 유지합니다.
     const offset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
     const until = voice === 'bell' ? track.bellEnd : track.until;
-    announcement = emit(job, buffer, { offset, until });
+    announcement = emit(job, buffer, { offset, until, original: true });
     if (voice !== 'bell' && track.next && buffer.duration >= track.next[1]) {
       const [from, end] = track.next;
-      const next = emit(job, buffer, { offset: from, until: end, at: until - offset + .35 });
+      const next = emit(job, buffer, { offset: from, until: end, at: until - offset + .35, original: true });
       announcement = Promise.all([announcement, next]);
     }
   } else if (source !== 'none') announcement = builtIn(job, key, entry, source === 'bell');

@@ -1,3 +1,4 @@
+import { fillCandidate } from './candidate-fixture.mjs';
 // 첫 방문 → 체험 → 과목 선택 → 모바일 마킹 → 학습 홈. smoke.mjs에서 호출해요.
 import assert from 'node:assert/strict';
 
@@ -49,18 +50,19 @@ export async function checkMobile(browser, base) {
     await page.tap('#periods a[href*="practice=math"]');
     assert.equal(await page.inputValue('select[name=subject]'), 'math');
     assert.equal(await page.inputValue('select[name=scope]'), 'one');
+    assert.equal(await page.inputValue('select[name=mathLayout]'), 'sample28');
     await page.selectOption('select[name=noise]', 'off');
     await page.tap('#f button[type=submit]');
     await page.tap('#omr .b[data-q="1"][data-v="2"]');
     await page.waitForSelector('#omr .b.on[data-q="1"]');
-    await page.tap('#omr .b[data-q="16_2"][data-v="3"]');
-    await page.waitForSelector('#omr .b.on[data-q="16_2"]');
+    await page.tap('#omr .b[data-q="22_2"][data-v="3"]');
+    await page.waitForSelector('#omr .b.on[data-q="22_2"]');
     await fits();
     assert.ok(await page.evaluate(() => {
       const sheet = document.querySelector('#omr .omrscroll');
       return sheet.scrollWidth <= sheet.clientWidth;
     }));
-    await page.tap('#submit');
+    await fillCandidate(page); await page.tap('#submit');
     await page.tap('.dlg [data-a="1"]');
     await page.waitForSelector('#paste');
 
@@ -135,6 +137,7 @@ export async function checkPublicOffline(browser, base) {
     await page.goto(base + 'intro.html');
     assert.equal(clips, 0);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+    await page.evaluate(async () => { await (await caches.open('other-app-cache')).put('other-resource', new Response('keep')); });
     await page.click('#offline summary');
     const save = async () => {
       await page.click('#offline button');
@@ -144,6 +147,17 @@ export async function checkPublicOffline(browser, base) {
     assert.match(await save(), /일부 소리/);
     blockClip = false;
     assert.match(await save(), /준비됐습니다/);
+    // 캐시 이름이 있어도 오류 문서라면 준비된 음원이 아닙니다. 온라인에서만 다시 받습니다.
+    await page.evaluate(async () => {
+      const cache = await caches.open('markingday-sounds-2');
+      await cache.put(new URL('sounds/page3.mp3', location.href), new Response('<html>error</html>', { headers: { 'Content-Type': 'text/html' } }));
+    });
+    blockClip = true;
+    assert.match(await save(), /일부 소리/);
+    blockClip = false;
+    assert.match(await save(), /준비됐습니다/);
+    assert.ok(await page.evaluate(async () => (await caches.keys()).includes('other-app-cache')), '다른 앱의 캐시 삭제');
+    assert.match(await page.evaluate(async () => (await (await caches.open('markingday-sounds-2')).match(new URL('sounds/page3.mp3', location.href))).headers.get('Content-Type')), /^audio\//);
     await ctx.unrouteAll({ behavior: 'wait' });
     await ctx.setOffline(true);
     await page.goto(base + 'intro.html?set=2028&subject=kor#trial');
@@ -163,3 +177,5 @@ export async function checkPublicOffline(browser, base) {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }
+
+

@@ -80,6 +80,22 @@ try {
     press(bubble(q, 8), '8', { repeat: true });
     check(!locked() && current().marks[q][0] === 8, '단답형 숫자 마킹으로 시작 실패');
 
+    play('math', { mathLayout:'sample28' });
+    bubble(21,1).focus(); press(bubble(21,1),'3');
+    check(S.cur===22 && $('#omr .sq.cur #o22') && document.activeElement.classList.contains('sq'), '객관식 끝에서 첫 단답형으로 이동하지 않음');
+    press(document.activeElement,'Enter');
+    check(document.activeElement.dataset.q==='22_0','단답형 Enter로 백의 자리 선택 실패');
+    press(document.activeElement,'1'); press(document.activeElement,'ArrowRight');
+    check(document.activeElement.dataset.q==='22_1','단답형 십의 자리 이동 실패');
+    press(document.activeElement,'2'); press(document.activeElement,'ArrowRight');
+    press(document.activeElement,'3'); check($('#o22').textContent==='123','키보드 단답형 123 입력 실패');
+    press(document.activeElement,'c'); check(!current().flag?.[22] && !document.querySelector('#omr .fl'),'실전 답안지에 별표가 생성됨');
+    press(document.activeElement,'n'); check(S.cur===23 && $('#omr .sq.cur #o23'),'다음 빈 단답형 이동 실패');
+    press(document.activeElement,'ArrowDown'); check(S.cur===24 && $('#omr .sq.cur #o24'),'단답형끼리 아래 화살표 이동 실패');
+    press(document.activeElement,'ArrowUp'); press(document.activeElement,'ArrowUp');
+    check(S.cur===22,'단답형끼리 위 화살표 이동 실패');
+    press(document.activeElement,'Backspace'); check($('#o22').textContent==='-','단답형 전체 마킹 지우기 실패');
+
     play('naesin', { nq: 20, nmin: 40, nsub: '수학' });
     for (const k of ['g', 'c0', 'c1', 'n0', 'n1']) bubble(k, 1).click();
     check(locked() && !current().tm, '내신 학년·반·번호 마킹 중 본령 변경');

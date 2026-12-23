@@ -45,7 +45,9 @@ try {
     const duration = { day5: '9시간 25분', day: '8시간 30분', fourth: '2시간 20분' };
     assert.equal(await p.textContent('#duration'), '쉬는 시간 포함 ' + duration[range]);
     assert.equal((await intervals()).length, { day5: 7, day: 6, fourth: 3 }[range]);
-    assert.equal(await p.locator('#practice-range').evaluate(a => a.href), base + '/?practice=' + range + '#setup');
+    const standard = range === 'fourth' ? '14:50' : '08:40';
+    const params = new URLSearchParams({ practice: range }); if (start !== standard) params.set('start', start);
+    assert.equal(await p.locator('#practice-range').evaluate(a => a.href), base + '/?' + params.toString() + '#setup');
   }
   async function image(name, height) {
     await p.evaluate(() => { window.drawn = []; });

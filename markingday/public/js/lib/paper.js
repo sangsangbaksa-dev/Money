@@ -1,3 +1,4 @@
+import { accountGuard, accountOwnerTag } from './account-task.js';
 // 시험지 파일(PDF·사진): 서버에 올리지 않고 이 기기 안에서만 보관(IndexedDB)하고, pdf.js로 그려서
 // 화면에서 풀기(필기)와 인쇄에 써요. pdf.js는 vendor/pdfjs 에 함께 넣어 두어 오프라인에서도 돼요.
 const BASE = new URL('../../vendor/pdfjs/', import.meta.url).href;
@@ -10,7 +11,9 @@ export function pdfLib() {
 }
 
 // ───── 보관 (IndexedDB, 없으면 이번 방문 동안만 메모리에) ─────
-const DBN = 'markingday', ST = 'papers', mem = new Map();
+const DBN = 'markingday', ST = 'papers', mem = new Map(), initialOwner = accountOwnerTag();
+let legacyAllowed = true;
+globalThis.addEventListener?.('md-wipe', () => { legacyAllowed = false; mem.clear(); });
 let dbP = null;
 function db() {
   dbP ||= new Promise(res => {
@@ -23,8 +26,9 @@ function db() {
   });
   return dbP;
 }
-async function op(mode, fn) {
+async function op(mode, fn, current = () => true) {
   const d = await db();
+  if (!current()) throw new Error('paper account changed');
   if (!d) return fn(null)?.result;
   return new Promise((res, rej) => {
     const t = d.transaction(ST, mode), r = fn(t.objectStore(ST));
@@ -33,15 +37,40 @@ async function op(mode, fn) {
 }
 // 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요.
 // 기기에 남았으면 true, 메모리에만 있으면 false를 돌려줘요. 메모리 사본이 있으면 그게 가장 새것이에요.
-export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(async () => { if (!await db()) return false; mem.delete(id); return true; }, () => { mem.set(id, rec); return false; });
-export const loadPaper = id => mem.has(id) ? Promise.resolve(mem.get(id)) : op('readonly', s => s ? s.get(id) : { result: undefined }).catch(() => undefined);
-export const delPaper = id => { mem.delete(id); return op('readwrite', s => s?.delete(id)); };
-const paperIds = async () => await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
+export async function savePaper(id, rec, current = accountGuard()) {
+  if (!current()) return false;
+  const tagged = { ...rec, _mdOwner: accountOwnerTag() };
+  try {
+    await op('readwrite', s => s ? s.put(tagged, id) : void mem.set(id, tagged), current);
+    if (!current()) return false;
+    if (!await db()) return false;
+    if (!current()) return false;
+    mem.delete(id); return true;
+  } catch { if (current()) mem.set(id, tagged); return false; }
+}
+export async function loadPaper(id) {
+  const current = accountGuard(), owner = accountOwnerTag();
+  const rec = mem.has(id) ? mem.get(id) : await op('readonly', s => s ? s.get(id) : { result: undefined }, current).catch(() => undefined);
+  if (!current() || !rec) return undefined;
+  if (Object.hasOwn(rec, '_mdOwner') && rec._mdOwner === owner) return rec;
+  // 구버전의 파일은 로그인 계정을 바꾼 적이 없는 초기 사본만 이어서 채택합니다.
+  if (legacyAllowed && (initialOwner === owner || initialOwner == null) && (!Object.hasOwn(rec, '_mdOwner') || rec._mdOwner == null && initialOwner == null)) {
+    await savePaper(id, rec, current); return current() ? rec : undefined;
+  }
+  return undefined;
+}
+export const delPaper = (id, current = accountGuard()) => {
+  if (!current()) return Promise.resolve();
+  mem.delete(id); return op('readwrite', s => s?.delete(id), current);
+};
+const paperIds = async () => [...new Set([...(await op('readonly', s => s ? s.getAllKeys() : { result: [] }) || []), ...mem.keys()])];
 export const paperCount = () => paperIds().then(l => l.length, () => 0);
 export async function prunePapers(keep) {
-  const ids = await paperIds();
-  for (const id of ids) if (!keep.includes(id)) await delPaper(id);
+  const current = accountGuard(), ids = await paperIds();
+  for (const id of ids) { if (!current()) return; if (!keep.includes(id)) await delPaper(id, current); }
 }
+// 계정 전환에서는 파일 목록을 읽고 하나씩 지우기보다 한 번의 clear 트랜잭션을 먼저 예약합니다.
+export function wipePapers() { legacyAllowed = false; mem.clear(); return op('readwrite', s => s?.clear()); }
 
 // 파일 → 보관용 기록. PDF 1개 또는 사진 여러 장(30장까지)
 export async function readPaperFiles(files) {

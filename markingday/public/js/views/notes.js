@@ -1,3 +1,4 @@
+import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
@@ -81,16 +82,20 @@ export function notes(options) {
       if (b.dataset.toggle) { setNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); notes(options); }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
+        const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
+        if (!current() || !b.isConnected) return;
         const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit: it.unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
-        if (j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+        if (current() && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
+        const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
         if (!image && !it.unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
+        if (!current() || !b.isConnected) return;
         const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit: it.unit, short: !!it.short, ...IMG(image) }, b);
-        if (j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+        if (current() && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
     };
   });
@@ -100,7 +105,7 @@ export function noteCard(w) {
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}" style="--sc:${['var(--acc)', 'var(--navy)', 'var(--ok)', 'var(--warn)', 'var(--bad)'][[...String(w.rec.subject)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]}">
     <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
-      : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v}번 선택">${v}</button>`).join('')}</div><p class="res" role="status"></p>`
+      : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div><p class="res" role="status"></p>`
       : `<p class="res ok">정답 ${circ(w.k)} · 처음 낸 답 ${circ(w.a)}</p>`}
     <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
     <div class="tagbox" data-tags="${esc(w.id)}"></div>

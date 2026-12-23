@@ -1,8 +1,8 @@
 import { go } from '../core/router.js';
-import { S, SUBJ, setSys } from '../core/state.js';
+import { S, setSys } from '../core/state.js';
 import { ask } from '../core/ui.js';
 import { esc } from '../core/util.js';
-import { naesinSpec } from '../domain/data.js';
+import { naesinSpec, subjectSpec } from '../domain/data.js';
 import { ownRun, saveRun, startOwner } from './draft.js';
 import { customSpec } from './scan.js';
 
@@ -24,7 +24,7 @@ export function restoreRun(x) {
   if (!hasNext(r) && !ungraded(r).length) return null;
   const c = r.cfg || {}; setSys(c.sys);
   for (const q of r.queue) if (q && !q.brk) {
-    const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : SUBJ()[q.key];
+    const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : subjectSpec(S.SYSK, q.key, q.spec?.mathLayout || c.mathLayout);
     if (!fresh) return null;
     q.spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
   }

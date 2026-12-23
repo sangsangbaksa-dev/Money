@@ -28,9 +28,9 @@ async function server(env = {}) {
   for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'GEMINI_MODEL']) delete process.env[k];
   Object.assign(process.env, ENV, AUTH, env); for (const k in env) if (env[k] === undefined) delete process.env[k]; for (const k in env) if (env[k] === null) process.env[k] = ''; // 빈 값 = 계정 서버 끔(안 넣으면 config.js를 써요)
   const { default: h } = await import(`../api/ai.js?v=${++ver}`); ai = 0; reply = 'ok'; auth = 'ok';
-  return async ({ uid = 'app', ip = '1.1.1.1', tk = '', kind = 'ask', text = `질문 ${++seq}` } = {}) => {
+  return async ({ uid = 'app', ip = '1.1.1.1', tk = '', kind = 'ask', text = `질문 ${++seq}`, body } = {}) => {
     const out = {}, res = { setHeader() {}, status(c) { out.status = c; return res; }, json(b) { Object.assign(out, b); return res; } };
-    await h({ method: 'POST', headers: { 'x-forwarded-for': ip, ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: { kind, payload: { q: text, question: text, text }, uid } }, res);
+    await h({ method: 'POST', headers: { 'x-forwarded-for': ip, ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: body ?? { kind, payload: { q: text, question: text, text }, uid } }, res);
     return out;
   };
 }
@@ -87,6 +87,28 @@ await t('위기 글에는 어떤 한도에 걸려도 상담 연락처가 나가�
   await many(100, i => post({ uid: 'w' + i, ip: '9.9.' + (i % 10) + '.1' })); assert.equal((await post({ uid: 'z', ip: '9.8.7.6' })).reason, 'guest'); sos(await post({ uid: 'z', ip: '9.8.7.6', kind: 'mental', text: BAD }));
   await many(200, i => post({ tk: token(300 + i) })); assert.equal((await post({ tk: token(999) })).reason, 'all'); sos(await post({ tk: token(999), kind: 'mental', text: BAD }));
   post = await server({ GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail'; await many(30, () => post(me)); assert.equal((await post(me)).reason, 'fail'); sos(await post({ ...me, kind: 'mental', text: BAD }));
+});
+await t('깨진 요청·긴 키·숫자 배열은 AI 호출 전에 제한', async () => {
+  const post = await server();
+  for (const [body, code] of [
+    [{ kind: 'ask', payload: { question: '수학', ['x'.repeat(120001)]: 1 } }, 413],
+    [{ kind: 'ask', payload: { question: '수학', extra: Array(120001).fill(0) } }, 413],
+    [{ kind: 'ask', payload: { question: '수학', files: [{ data: 'x' }] } }, 400],
+    [{ kind: 'omrscan', payload: { files: [{ mime: 'constructor', data: 'AAA' }] } }, 400],
+    [{ kind: ['ask'], payload: {} }, 400],
+    [{ kind: 'constructor', payload: {} }, 400],
+    [{ kind: 'review', payload: { q: 1, score: { valueOf: null, toString: null } } }, 400],
+    [' '.repeat(6000001), 413],
+  ]) assert.equal((await post({ body })).status, code, `요청 형식 검사 ${code}`);
+  assert.equal(ai, 0);
+});
+await t('상담 답변은 서버 메모에도 남기지 않음', async () => {
+  const post = await server(), text = '시험 앞두고 긴장돼요';
+  const a = await post({ kind: 'mental', text, tk: token(21) }), b = await post({ kind: 'mental', text, tk: token(22) });
+  assert.equal(a.status, 200); assert.equal(b.status, 200);
+  assert.equal(ai, 2); assert.notEqual(b.cached, true);
+  const c = await post({ kind: 'ask', text, tk: token(21) }), d = await post({ kind: 'ask', text, tk: token(22) });
+  assert.equal(c.status, 200); assert.equal(d.cached, true); assert.equal(ai, 3);
 });
 await t('계정 서버가 없는 배포는 예전처럼 uid와 주소로 세고, 전체 몫을 다 써요', async () => {
   const post = await server({ SUPABASE_URL: null, SUPABASE_ANON_KEY: null }); assert.deepEqual(await many(12, () => post({ uid: 'local' })), { 200: 10, '429:user': 2 });

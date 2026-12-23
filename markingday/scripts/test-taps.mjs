@@ -1,4 +1,4 @@
-// 빠른 두 번 누름, 입력하던 글 보존, 챌린지 배지 날짜 회귀 테스트
+// 빠른 두 번 누름, 입력하던 글 보존, 챌린지 배지 날짜, 소개 페이지 소리 회귀 테스트
 // 바깥 요청은 모두 막아요. 실행: markingday/ 에서 `node scripts/test-taps.mjs`
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -84,6 +84,27 @@ await check('스터디방: 순위가 오거나 단추를 눌러도 적던 값과
 await check('챌린지: 늦게 확인해도 배지 끝 날짜는 마지막 날', { 'st.chal': { id: 'z', start: d(-9), days: 7, min: 1, title: '7일' }, study: Array.from({ length: 7 }, (_, i) => ({ id: 's' + i, date: d(i - 9), subject: '수학', sec: 600 })) }, async p => {
   await p.open('challenge'); const b = (await p.ls('st.badges'))[0]; assert.equal(b.end, d(-3));
 });
+await check('소개 페이지: 빈도만 바뀌고 음량은 그대로, 콘솔 오류 없음', {}, async p => {
+  await p.goto(base + 'intro.html'); await p.waitForSelector('[data-trial]');
+  await p.click('#ambience summary');
+  assert.deepEqual(await p.locator('#seg button').allInnerTexts(), ['드물게', '보통', '자주']);
+  assert.equal(await p.getAttribute('#seg', 'aria-label'), '주변 소리 빈도');
+  await p.locator('#ambient').click(); const got = [];
+  for (const i of [0, 1, 2]) {
+    await p.evaluate(() => { window.__noise = []; });
+    await p.locator('#seg button').nth(i).click();
+    const calls = await p.evaluate(() => window.__noise);
+    got.push({ freq: calls.find(x => x[0] === 'freq')?.[1], gain: calls.find(x => x[0] === 'gain')?.[1] });
+  }
+  assert.ok(got[0].freq > got[1].freq && got[1].freq > got[2].freq, JSON.stringify(got));
+  assert.ok(got[1].gain > 0); assert.deepEqual(got.map(g => g.gain), [got[1].gain, got[1].gain, got[1].gain]);
+  await p.click('#ambient'); assert.equal(await p.getAttribute('#ambient', 'aria-pressed'), 'false');
+}, ctx => ctx.route(/\/js\/lib\/noise\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: `
+  window.__noise = []; export const ac = () => ({}), DEFAULT_MASTER = .3;
+  export const setFreq = v => window.__noise.push(['freq', v]), setMaster = v => window.__noise.push(['gain', v]);
+  export const startNoise = () => {}, stopNoise = () => {}, previewSound = async () => {}, stopPreview = () => {};
+  export const openingPages = async () => {}, stopOpening = () => {}, warmPages = () => {};
+` })));
 await browser.close(); srv.close();
 if (failed) process.exit(1);
 console.log('TAPS OK');

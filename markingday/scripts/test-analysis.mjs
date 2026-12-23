@@ -25,6 +25,29 @@ const txt = (p, s) => p.$$eval(s, l => l.map(x => x.textContent.replace(/\s+/g, 
 const step = async (name, f) => { try { await f(); } catch (e) { ok(name, false, e.message.split('\n')[0]); } };
 
 try {
+  await step('대량 점수 그래프', async () => {
+    const p = await open({ records: Array.from({ length: 600 }, (_, i) => rec('long' + i, 600 - i, '수학', i === 99 ? 3 : i === 201 ? 100 : i === 599 ? 87 : 50, 100, 30, 3000)) }, 'records');
+    const v = await p.evaluate(() => {
+      const dots = [...document.querySelectorAll('.chart .dot')].map(el => +el.getAttribute('cy'));
+      return { count: dots.length, min: Math.min(...dots), max: Math.max(...dots), last: document.querySelector('.chart .val')?.textContent, note: document.querySelector('.chart').previousElementSibling?.textContent, records: document.querySelectorAll('.rec').length };
+    });
+    ok('600회 기록의 최고·최저와 최신 점수 유지, 표시 점은 120개 이하', v.count <= 120 && v.min === 18 && v.max > 140 && v.last === '87' && v.note.includes('전체 600회') && v.records === 20, v);
+    await p.context().close();
+  });
+  await step('특수 과목 이름과 목표', async () => {
+    const names = ['constructor', '__proto__', 'toString'], p = await open({ records: names.map((name, i) => rec('custom' + i, i + 1, name, 50 + i, 100, 30, 1500, { type: 'naesin' })), study: [{ id: 'study', date: day(0), subject: 'constructor', sec: 1800 }] }, 'goals');
+    const f = p.locator('#gf');
+    await f.waitFor();
+    for (const name of names) await f.locator(`input[name="t:${name}"]`).fill('75');
+    await f.locator('[type=submit]').click();
+    const saved = JSON.parse(await p.evaluate(() => localStorage.getItem('md.goals'))).targets;
+    ok('특수 이름도 일반 과목처럼 목표 저장', names.every(name => Object.hasOwn(saved, name) && saved[name] === 75), saved);
+    await nav(p, 'records'); await p.locator('.chipb[data-s="constructor"]').click();
+    ok('특수 이름 과목의 분석이 열림', (await txt(p, '.tile'))[0] === '응시1회', await txt(p, '.tile'));
+    await nav(p, 'st-report');
+    ok('특수 이름의 공부시간도 정확히 표시', (await txt(p, '.st-prow')).some(s => s.includes('constructor') && s.includes('30분')), await txt(p, '.st-prow'));
+    await p.context().close();
+  });
   await step('성적표 인쇄', async () => {
     const p = await open({ records: [rec('a', 3, '국어', 84, 100, 45, 4500, { grade: 2 })] }, 'records');
     await p.emulateMedia({ media: 'print' }); await p.evaluate(() => document.body.classList.add('printing-report'));
@@ -42,7 +65,9 @@ try {
     const n = { type: 'naesin', wrong: [] }, w = { wrong: [] };
     const p = await open({ records: [rec('a', 20, '한국사', 45, 50, 20, 1500, w), rec('b', 15, '한국사', 46, 50, 20, 1500, w), rec('c', 10, '한국사', 70, 100, 25, 2500, n), rec('d', 5, '한국사', 60, 100, 25, 2500, n)], goals: { dday: {}, targets: { 한국사: 48 } } }, 'home');
     const h = await txt(p, '.goalrow'); ok('홈 목표는 50점 기록과 비교', h[0] === '한국사46/48', h);
-    ok('지금 할 것도 50점 기록 기준', /한국사.*목표까지 2점/s.test((await txt(p, '.learn-copy')).join()), await txt(p, '.learn-copy'));
+    ok('지금 할 것도 50점 기록 기준', (await txt(p, '.learn-label span'))[0] === '한국사' && (await txt(p, '#learn-next'))[0] === '목표까지 2점', await txt(p, '.learn-focus'));
+    await p.click('#now-go'); await p.waitForSelector('#f');
+    ok('목표 연습은 비교한 수능형 한국사로 연결', await p.inputValue('select[name=subject]') === 'hist', await p.inputValue('select[name=subject]'));
     await nav(p, 'records'); const t = await txt(p, '.tile');
     ok('분석 평균·최고는 최근 만점끼리', /평균.*100점 만점.*65$/.test(t[1]) && /70$/.test(t[2]), t);
     ok('다른 만점의 목표는 비교하지 않음', !(await p.$('.chart .tgt')) && !/목표 달성|목표까지/.test((await txt(p, '.trendln')).join()), await txt(p, '.trendln'));
@@ -50,6 +75,20 @@ try {
     ok('리포트도 최근 만점끼리', r.join() === '4,65,70,60,-10' && /100점 만점/.test((await txt(p, '.rptable tbody th'))[0]), r);
     await nav(p, 'ex-target'); const x = await txt(p, '.ex-trow');
     ok('목표 역산은 다른 만점의 목표를 안 가져옴', x.length === 1 && /목표 점수를 넣어/.test(x[0]), x);
+    await p.context().close();
+  });
+  await step('같은 만점이라도 다른 시험 배열은 성적 비교에서 제외', async () => {
+    const sample = { sys: 'y28', mathLayout: 'sample28' };
+    const p = await open({ records: [
+      rec('sample1', 3, '수학', 71.25, 100, 30, 5000, sample),
+      rec('other', 2, '수학', 99, 100, 30, 5000, { sys: 'y28' }),
+      rec('sample2', 1, '수학', 82.5, 100, 30, 5000, sample),
+    ] }, 'records');
+    const a = await txt(p, '.tile'), row = await txt(p, '.rctbl tbody td');
+    ok('성적 카드에서 다른 유형의 점수를 섞어 비교하지 않음', a[1].endsWith('76.88') && a[2].endsWith('82.5') && row[2] === '+11.25' && row[3].includes('최고 82.5'), {a,row});
+    await nav(p, 'report');
+    const r = await txt(p, '.rptable tbody td');
+    ok('종합 리포트도 동일 시험의 소수 점수 보존', r.join() === '3,76.88,82.5,82.5,+11.25', r);
     await p.context().close();
   });
   await step('옛 기록과 시간 배분', async () => {

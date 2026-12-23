@@ -1,12 +1,14 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
 import { go, hasView, onNavigate, registerViews, render, setGate, tabOf } from './core/router.js';
 import { rememberAccess, restorePractice, takeAccess } from './core/entry.js';
+import { createOriginMover } from './core/origin-move.js';
+import { accountGuard } from './lib/account-task.js';
 import { S, SUBJ } from './core/state.js';
 import { onPulled, runSync, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
-import { dayTotals, goalsData, isDay, isObj, num, otherTimer, recs, revive, setTodayTodos, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
+import { dayTotals, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, revive, setTodayTodos, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
 import { aiBtn, aiCap, aiLeft, askAI, isPlus, MK, uid } from './services/ai.js';
 import { gradeOf, useStore } from './widgets/stats.js';
 import { useStoreParts } from './widgets/stats-parts.js';
@@ -75,7 +77,7 @@ const fixIds = list => {
 };
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, go, render, toast, ask, askAI, aiBtn, rich, richQ,
-  recs, revive, wrongItems, studyLog, dayTotals, otherTimer, checkChallenge, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  recs, revive, wrongItems, studyLog, dayTotals, liveStudyRows, otherTimer, checkChallenge, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
@@ -111,14 +113,13 @@ function handleAuth(u) {
   if (first && lastUid && !u && view() === 'setup') restorePractice();
   checkedSession = true;
   const changed = (u?.id || '') !== lastUid;
-  const fresh = !!u && (changed || first); // 방금 로그인했거나 앱을 열고 처음 확인했는지
-  if (!u || changed) { resetAcademy(); dispatchEvent(new Event('md-user')); } // 앞사람이 적던 글이 화면 쪽에 남지 않게 알려요
+  if (!u || changed) { resetAcademy(); dispatchEvent(new Event('md-user')); }
   lastUid = u?.id || '';
   if (S.run && (!ownRun() || (acct.required && S.run.owner !== u?.id))) {
     S.run = null; readDraft();
     if (view() === 'exam' || view() === 'score') return go(u ? homeOf() : 'account');
   }
-  if (!S.run) resumeRun(fresh); // 로그인이 풀렸다가 같은 계정으로 돌아오면 보던 시험·채점 전 답안을 되살려요
+  if (!S.run) resumeRun(changed && !!u); // 로그인이 풀렸다가 같은 계정으로 돌아오면 보던 시험·채점 전 답안을 되살려요
   if (u) syncSoon(0);
   // 처음부터 로그인한 사람의 설정 화면은 유지하고, 방금 로그인한 사람만 고른 화면으로 보냅니다.
   if (u && view() === 'account' && document.body.classList.contains('guest') && !acct.isRecovering()) {
@@ -132,7 +133,7 @@ function handleAuth(u) {
 acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
 // 커서가 밖에 있어도 적다 만 칸이 있으면 그대로 둬요
-const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => el.value !== el.defaultValue);
+const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])').some(el => el.value !== el.defaultValue);
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy', 'drill'].includes(v) && !typing()) render(v); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
@@ -143,15 +144,20 @@ if (acct.configured) acct.init().then(u => {
   if (u) pushMine();
   moveHome();
 }).catch(() => {});
-// 주소가 suneungsiljeon.vercel.app으로 바뀌었습니다. 옛 주소에서는 기록을 계정에 다 올린 뒤에 새 주소로 보냅니다.
-// 시험 중이면 끝날 때까지 기다리고, 로그인하지 않은 옛 기록이 남아 있으면 옮기지 않습니다.
-async function moveHome() {
-  if (location.hostname !== 'markingday.vercel.app') return;
-  if (S.run || Object.keys(localStorage).some(k => /^md\..*Run$/.test(k))) return setTimeout(moveHome, 60000);
-  if (acct.currentUser()) { if (!(await runSync())) return setTimeout(moveHome, 5000); }
-  else if (acct.legacyCount()) return;
-  location.replace('https://suneungsiljeon.vercel.app' + location.pathname + location.search + location.hash);
-}
+// 새 주소는 별도 브라우저 저장소입니다. 동기화되지 않은 자료·사진·음원을 두고 자동으로 떠나지 않습니다.
+const moveHome = createOriginMover({
+  location,
+  busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun()
+    || ['exam','score','setup','drill','omrscan'].includes(view()) || typing() || !!document.querySelector('.dlg')
+    || ['studyRun','st.pomoRun','focus'].some(k => !!store.get(k, null)),
+  actor: () => acct.currentUser()?.id ?? null,
+  stable: accountGuard,
+  confirm: signedIn => ask(`수능실전의 주소가 바뀌었습니다. ${signedIn ? '계정 기록을 동기화한 뒤 이동하고, 새 주소에서 다시 로그인할 수 있습니다.' : '로그인하지 않은 기기 기록은 새 주소로 자동 이동되지 않습니다.'} 시험지 PDF·가져온 방송·기기 전용 자료는 기존 주소에 남습니다. 필요한 자료를 먼저 백업해 주세요. 지금 새 주소로 이동하시겠습니까?`, '새 주소로 이동', '이 주소 유지'),
+  sync: runSync,
+  notify: toast,
+  migrate: url => location.replace(url),
+  retry: (fn, ms) => setTimeout(fn, ms),
+});
 // 새로고침하거나 앱이 꺼져서 끊긴 시험(이 기기, 6시간 안)을 되살려 둬요. 창을 띄우지 않고
 // 시험 탭 맨 위 "보던 시험으로 돌아가기"로 이어 봐요 (로그인 확인 중 다시 그리기에 창이 닫히지 않게)
 function resumeRun(notify) {
@@ -207,12 +213,10 @@ if ('serviceWorker' in navigator) {
   document.addEventListener('input', edited, true);
   document.addEventListener('change', edited, true);
   onNavigate(next => { if (next !== 'setup') configuring = false; });
-  // 글이나 답을 적는 중에 새로고침하면 적던 것이 사라져요. 그럴 때도 다른 화면으로 갈 때까지 기다려요
-  const typing = () => [...document.querySelectorAll('#app textarea, #app input:not([type=checkbox],[type=radio],[type=range],[type=file])')].some(i => i.value && i.value !== i.defaultValue);
   // 인증 도중 업데이트가 도착해도 입력 중인 정보는 이 화면을 떠날 때까지 유지합니다.
   const editingAccount = () => view() === 'account' && [...document.querySelectorAll('#auth input, #newpw input')].some(el =>
     el.type === 'checkbox' ? el.checked : el.type !== 'radio' && !!el.value);
-  const inProgress = () => editingAccount() || inExam() || pendingRun() || (view() === 'setup' && configuring) || typing()
+  const inProgress = () => editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
     || !!document.querySelector('#dclock, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true]');
   const apply = (activated = false) => {
     if (!inProgress()) {

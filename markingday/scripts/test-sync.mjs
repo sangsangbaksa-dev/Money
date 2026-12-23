@@ -15,21 +15,35 @@ const srv = createServer(async (q, r) => { try { const u = decodeURIComponent(ne
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${srv.address().port}/`, browser = await chromium.launch();
 
-const db = { records: [], user_data: [] };
+const db = { records: [], user_data: [] }; let reads = 0, conflicts = 0, barrier = '', waiting = [];
+const releaseRanges = () => { barrier = ''; waiting.splice(0).forEach(f => f()); };
 const call = (t, op, a, b) => {
   if (!db[t]) return { data: [], error: null };
-  if (op === 'range') return { data: db[t].slice(a, b + 1), error: null };
+  if (op === 'range') {
+    reads++; const result = { data: structuredClone(db[t].slice(a, b + 1)), error: null };
+    if (t === barrier) return new Promise(resolve => {
+      waiting.push(() => resolve(result)); if (waiting.length === 2) releaseRanges();
+    });
+    return result;
+  }
+  if (op === 'update') {
+    const d = db[t], r = d.find(x => Object.entries(b).every(([k,v]) => x[k] === v));
+    if (!r) { conflicts++; return { data: [], error: null }; }
+    Object.assign(r, a); const k = t === 'records' ? 'id' : 'key'; return { data: [{ [k]: r[k] }], error: null };
+  }
   const list = [].concat(a), cols = new Set(list.flatMap(x => Object.keys(x))), k = t === 'records' ? 'id' : 'key';
   const rows = list.map(x => Object.fromEntries([...cols].map(c => [c, x[c] ?? null])));
   if (t === 'records' && rows.some(x => cols.has('deleted') && x.deleted === null)) return { data: null, error: { message: 'null value in column "deleted" violates not-null constraint' } };
-  for (const x of rows) { const i = db[t].findIndex(r => r[k] === x[k]); if (i < 0) db[t].push({ ...(t === 'records' ? { deleted: false } : {}), ...x }); else db[t][i] = { ...db[t][i], ...x }; }
-  return { data: null, error: null };
+  const written = [];
+  for (const x of rows) { const i = db[t].findIndex(r => r[k] === x[k]); if (i < 0) db[t].push({ ...(t === 'records' ? { deleted: false } : {}), ...x }); else if (b?.ignoreDuplicates) { conflicts++; continue; } else db[t][i] = { ...db[t][i], ...x }; written.push({ [k]: x[k] }); }
+  return { data: written, error: null };
 };
 const FAKE = `const user = { id: 'u1', email: 'a@b.c', user_metadata: { kind: 'student' } };
 const err = e => { if (!e) return null; const x = new Error(e.message); return x; };
 const q = t => { const o = { select: () => o, order: () => o, eq: () => o, maybeSingle: async () => ({ data: null, error: null }),
   range: async (a, b) => { const r = await window.__db(t, 'range', a, b); return { data: r.data, error: err(r.error) }; },
-  upsert: async l => { const r = await window.__db(t, 'upsert', JSON.parse(JSON.stringify(l))); return { error: err(r.error) }; }, then: r => r({ data: [], error: null }) }; return o; };
+  upsert: (l, opts) => { const job = window.__db(t, 'upsert', JSON.parse(JSON.stringify(l)), opts || {}).then(r => ({ ...r, error: err(r.error) })); return { then: (a,b) => job.then(a,b), select: () => job }; },
+  update: v => { const f = {}, x = { eq: (k,v) => { f[k] = v; return x; }, select: () => window.__db(t, 'update', v, f).then(r => ({ ...r, error: err(r.error) })) }; return x; }, then: r => r({ data: [], error: null }) }; return o; };
 export const createClient = () => ({ from: q, rpc: async () => ({ data: null, error: null }), channel: () => ({ on() { return this; }, subscribe() { return this; } }),
   auth: { onAuthStateChange: () => ({}), getSession: async () => ({ data: { session: { user, access_token: 'x' } } }) } });`;
 const rec = (id, date, score) => ({ id, date, type: 'suneung', title: id, subject: '국어', score, max: 100, right: 40, total: 45, wrong: [{ q: 7, a: '2', k: '4' }], used: 4000 });
@@ -88,6 +102,18 @@ try {
   });
   const local = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem('md.' + k)), k);
   const edit = (p, k, f) => p.evaluate(async ([k, f]) => { const { store } = await import('/js/core/store.js'); store.set(k, new Function('v', 'return ' + f)(store.get(k, null))); }, [k, f]);
+  // 경쟁 테스트는 의도적으로 같은 서버 스냅샷을 읽힌 뒤 쓰기를 겹칩니다.
+  // 예약된 자동 동기화가 먼저 달려가면 경쟁을 아예 재현하지 못하므로 해당 구간에서만 예약을 취소합니다.
+  const quiesce = p => p.evaluate(async () => {
+    const s = await import('/js/core/store.js'); clearTimeout(s.syncT);
+    for (let i = 0; s.syncing && i < 100; ++i) await new Promise(r => setTimeout(r, 30));
+    clearTimeout(s.syncT); return !s.syncing;
+  });
+  const raceEdit = (p, k, f) => p.evaluate(async ([k, f]) => {
+    const s = await import('/js/core/store.js'), store = s.store;
+    store.set(k, new Function('v', 'return ' + f)(store.get(k, null))); clearTimeout(s.syncT);
+  }, [k, f]);
+  const prepRace = async () => assert.ok((await Promise.all([quiesce(A), quiesce(B)])).every(Boolean));
   const both = async () => { assert.ok(await A.sync()); assert.ok(await B.sync()); assert.ok(await A.sync()); };
   const agree = async k => { const [a, b] = [await local(A, k), await local(B, k)]; assert.deepEqual(a, b, k + ': 두 기기가 다름'); assert.deepEqual(db.user_data.find(x => x.key === k).value, a, k + ': 서버가 다름'); return a; };
   await t('두 기기에서 따로 적은 공부 시간·카드·오답노트·할 일이 모두 남음', async () => {
@@ -109,6 +135,59 @@ try {
   await t('맞춘 표시(kvBase)가 없는 예전 기기도 그대로 이어짐', async () => {
     const s = JSON.stringify(db.user_data); await A.evaluate(() => localStorage.removeItem('md.kvBase')); assert.ok(await A.sync()); assert.equal(JSON.stringify(db.user_data), s);
     await edit(A, 'study', "v.filter(x => x.id !== 's1')"); await both(); assert.deepEqual((await agree('study')).map(x => x.id).sort(), ['laptop', 'phone']);
+  });
+  await t('두 기기가 같은 서버 값을 동시에 읽고 올려도 서로의 공부 시간을 덮지 않음', async () => {
+    await prepRace();
+    await raceEdit(A, 'study', "[...v, { id: 'parallel-a', date: '2026-12-22', subject: '수학', sec: 180 }]");
+    await raceEdit(B, 'study', "[...v, { id: 'parallel-b', date: '2026-12-22', subject: '국어', sec: 240 }]");
+    const n = conflicts; barrier = 'user_data'; const stop = setTimeout(releaseRanges, 3000);
+    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
+    assert.ok(conflicts > n, '실제 조건부 쓰기 충돌을 재현해야 함');
+    await both(); const l = await agree('study');
+    assert.ok(l.some(x => x.id === 'parallel-a') && l.some(x => x.id === 'parallel-b'));
+  });
+  await t('새 목록도 두 기기가 동시에 만들면 두 쪽에서 만든 항목을 합침', async () => {
+    await prepRace();
+    assert.ok(!db.user_data.some(x => x.key === 'blank'));
+    await raceEdit(A, 'blank', "[{ id:'first-a', topic:'수학', d:'2026-12-22' }]");
+    await raceEdit(B, 'blank', "[{ id:'first-b', topic:'국어', d:'2026-12-22' }]");
+    const n = conflicts; barrier = 'user_data'; const stop = setTimeout(releaseRanges, 3000);
+    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
+    assert.ok(conflicts > n); await both();
+    assert.deepEqual((await agree('blank')).map(x => x.id).sort(), ['first-a', 'first-b']);
+  });
+  await t('같은 시험 기록의 메모와 등급을 두 기기에서 동시에 수정해도 모두 남음', async () => {
+    await prepRace();
+    await A.evaluate(async () => { (await import('/js/domain/model.js')).setMemo('r3', '동시 메모'); clearTimeout((await import('/js/core/store.js')).syncT); });
+    await B.evaluate(async () => { (await import('/js/domain/model.js')).setGrade('r3', 4); clearTimeout((await import('/js/core/store.js')).syncT); });
+    const n = conflicts; barrier = 'records'; const stop = setTimeout(releaseRanges, 3000);
+    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
+    assert.ok(conflicts > n); await both();
+    for (const p of [A, B]) {
+      const r = (await local(p, 'records')).find(x => x.id === 'r3');
+      assert.equal(r.memo, '동시 메모'); assert.equal(r.grade, 4);
+    }
+  });
+  await t('다른 기기에서 메모를 쓰는 중 시험 기록을 지워도 되살아나지 않음', async () => {
+    await A.del('r4');
+    await B.evaluate(async () => (await import('/js/domain/model.js')).setMemo('r4', '삭제 경쟁'));
+    barrier = 'records'; const stop = setTimeout(releaseRanges, 3000);
+    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
+    await both(); assert.ok(db.records.find(x => x.id === 'r4').deleted);
+    for (const p of [A,B]) assert.ok(!(await local(p,'records')).some(r => r.id === 'r4'));
+  });
+  await t('집중 타이머는 기기별로 유지되고 서버에 올리지 않음', async () => {
+    await edit(A, 'focus', "({ start: Date.now(), end: Date.now() + 1500000, sub:'수학' })");
+    await both();
+    assert.ok(!db.user_data.some(x => x.key === 'focus'));
+    assert.equal(await local(B, 'focus'), null);
+  });
+  await t('동기화 자체가 끝없는 새 동기화를 예약하지 않음', async () => {
+    await both();
+    // 앞선 편집으로 예약했던 마지막 동기화가 마무리될 때까지 기다립니다.
+    await A.waitForTimeout(1900);
+    const before = reads; await A.waitForTimeout(2000);
+    assert.equal(reads, before, '편집하지 않았는데 계속 서버를 조회함');
   });
   assert.deepEqual(errs, []);
   console.log('SYNC OK');

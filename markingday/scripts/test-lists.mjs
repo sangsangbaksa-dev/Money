@@ -27,7 +27,7 @@ try {
   await go('records'); ok('등급컷 칸은 펼치기 전에는 없음', !(await p.$('.cutf')));
   await p.locator('details.rec summary').first().click(); await p.waitForSelector('.cutf'); await p.fill('.cutf [name=c1]', '80'); await p.click('.cutf [type=submit]');
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('md.records')).some(r => r.grade === 1)); ok('펼친 뒤 등급컷 저장', true);
-  await p.evaluate(() => { const R = JSON.parse(localStorage.getItem('md.records')); localStorage.setItem('md.records', JSON.stringify([...R, ...Array.from({ length: 30 }, (_, i) => ({ ...R[0], id: 'x' + i, wrong: [] }))])); localStorage.setItem('md.recPick', JSON.stringify(R[0].subject)); }); await go('home'); await go('records');
+  await p.evaluate(() => { const R = JSON.parse(localStorage.getItem('md.records')); localStorage.setItem('md.records', JSON.stringify([...R, ...Array.from({ length: 30 }, (_, i) => ({ ...R[0], id: 'x' + i, wrong: [] }))])); }); await go('home'); await go('records'); await p.click('[data-s="국어"]');
   const recs = () => p.locator('details.rec').count(); ok('시험 기록은 20개씩', await recs() === 20 && /20개 더 보기 · 남은 20개/.test(await p.textContent('#rmore')));
   await p.click('#rmore'); ok('더 보면 이어지고 단추가 없어짐', await recs() === 40 && !(await p.$('#rmore')) && await p.evaluate(() => [...document.querySelectorAll('details.rec')].indexOf(document.activeElement.parentElement) === 20));
   const add = list => p.evaluate(async l => { localStorage.setItem('md.photoNotes', JSON.stringify(l)); const M = await import('/js/domain/model.js'); const id = M.addPhotoNote({ subject: '사진 문제', title: '새 문제', k: '1', mc: true, ai: '풀이' }); return { id, list: M.photoNotes().map(x => [x.id, x.status]) }; }, list);

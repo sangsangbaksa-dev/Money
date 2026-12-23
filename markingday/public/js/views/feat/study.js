@@ -1,3 +1,5 @@
+import { pomoLeft, pomoId, pausePomo, resumePomo, pomoRows } from '../../lib/pomo-clock.js';
+import { accountGuard } from '../../lib/account-task.js';
 // 수능실전 기능 모듈: study (공부 관리 1)
 // 화면: st-streak 연속 공부 · st-pomo 뽀모도로 · st-plan 주간 계획표 (오답 복습 큐·암기장·주간 리포트는 study3.js)
 // 저장 키: st.streak st.pomoSet st.pomoRun st.pomoNext st.pomo st.plan
@@ -22,7 +24,7 @@ export function register(api) {
   // ── 공통: 공부 기록 (공부 탭 기록 + 뽀모도로 기록) ──
   const pomoLog = () => arr('st.pomo').filter(x => isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec }));
   const allLog = () => studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
-    .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
+    .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })), api.liveStudyRows());
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
   const todaySec = () => studyToday(); // 뽀모도로 포함
   // 주는 월요일부터 시작해요
@@ -107,44 +109,53 @@ export function register(api) {
   // ═════════ 2. 뽀모도로 타이머 ═════════
   const pset = () => { const s = obj('st.pomoSet'); return { focus: Math.min(120, Math.max(5, num(s.focus) || 25)), brk: Math.min(60, Math.max(1, num(s.brk) || 5)), long: Math.min(60, Math.max(5, num(s.long) || 15)), every: Math.min(8, Math.max(2, num(s.every) || 4)), subject: SUBS.includes(s.subject) ? s.subject : '수학', auto: !!s.auto }; };
   const prun = () => { const r = store.get('st.pomoRun', null); return isObj(r) && num(r.start) && num(r.dur) ? r : null; };
-  const leftOf = r => (r.paused ? num(r.left) : r.dur - (Date.now() - r.start) / 1000);
+  const leftOf = r => pomoLeft(r);
   const PNAME = { focus: '집중', brk: '짧은 휴식', long: '긴 휴식' };
-  let pTick = null, pDone = null; // pDone: 방금 끝난 단계 안내
-  // at: 끝난 시각. 앱을 닫아 둔 사이 끝난 집중은 다음 날 열어도 끝난 날짜로 남겨요
-  function pomoAdd(subject, sec, full, at = Date.now()) {
-    if (sec < 60) return false;
-    const end = Math.min(Date.now(), num(at) || Date.now());
-    // 자정을 넘긴 집중은 공부 탭 타이머처럼 날짜별로 나눠요. 1분이 안 되는 쪽은 나누지 않고, 횟수는 끝난 날에만 세요
-    const d0 = new Date(end); d0.setHours(0, 0, 0, 0);
-    const l = arr('st.pomo'), after = Math.round((end - d0) / 1000), before = Math.round(sec) - after, two = after >= 60 && before >= 60;
-    if (two) l.push({ id: newId(), date: api.ymd(new Date(+d0 - 1)), subject, sec: before, full: false, at: +d0 - 1 });
-    l.push({ id: newId(), date: api.ymd(new Date(after < 60 && before >= 60 ? +d0 - 1 : end)), subject, sec: two ? after : Math.round(sec), full: !!full, at: end });
-    store.set('st.pomo', l.slice(-1500)); const m = api.checkChallenge(); if (m) setTimeout(() => toast(m), 1600); return true;
-  }
-  const studying = () => { const m = api.otherTimer('pomo'); if (m) toast(m); return !!m; }; // 도는 중에 집중을 시작하면 같은 시간이 두 번 적혀요
-  function pomoStart(phase, cycle) {
+  let pTick = null, pDone = null;
+  const studying = () => { const m = api.otherTimer('pomo'); if (m) toast(m); return !!m; };
+  const newRun = (phase, cycle) => {
     const s = pset(), dur = (phase === 'focus' ? s.focus : phase === 'long' ? s.long : s.brk) * 60;
-    store.set('st.pomoRun', { phase, subject: s.subject, start: Date.now(), dur, paused: false, left: dur, cycle: cycle || 1 });
+    return { sid: newId(), phase, subject: s.subject, start: Date.now(), dur, days: {}, paused: false, left: dur, cycle: cycle || 1 };
+  };
+  function pomoStart(phase, cycle) {
+    const result = store.restore([['md.st.pomoRun', JSON.stringify(newRun(phase, cycle))], ['md.st.pomoNext', 'null']], { flushMemory: false });
+    if (!result.ok) toast('타이머를 시작하지 못했습니다. 저장 공간을 확보해 주세요.');
+    return result.ok;
   }
-  function pomoQueue(phase, cycle, auto) {
-    if (auto && !(phase === 'focus' && studying())) pomoStart(phase, cycle);
-    else { store.set('st.pomoRun', null); store.set('st.pomoNext', { phase, cycle }); }
+  function transition(pending) {
+    if (pending.stop) return { run: null, next: null };
+    if (pending.auto && !(pending.phase === 'focus' && studying())) return { run: newRun(pending.phase, pending.cycle), next: null };
+    return { run: null, next: { phase: pending.phase, cycle: pending.cycle } };
   }
-  // 타이머가 끝났는지 확인해요. 다른 화면에 있어도 3초마다 확인해서 알려 줘요.
+  // 순공 기록과 다음 단계가 모두 기기에 남은 경우에만 타이머를 넘겨요.
+  function finishPomo(r, pending) {
+    const frozen = pausePomo(r, pending.at), rows = r.phase === 'focus' ? pomoRows(frozen, pending.full, pending.at) : [];
+    const { run, next } = transition(pending), entries = [['md.st.pomoRun', JSON.stringify(run)], ['md.st.pomoNext', JSON.stringify(next)]];
+    if (rows.length) {
+      const ids = new Set(rows.map(x => x.id));
+      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-1500))]);
+    }
+    if (!store.restore(entries, { flushMemory: false }).ok) {
+      store.set('st.pomoRun', { ...frozen, pendingSave: pending });
+      toast('집중 기록을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+      if (curView() === 'st-pomo') pomoView();
+      return false;
+    }
+    if (rows.length) { const m = api.checkChallenge(); if (m) setTimeout(() => toast(m), 1600); }
+    if (pending.stop) { pDone = null; if (rows.length) toast(`${r.subject} ${hm(rows.reduce((s,x)=>s+x.sec,0))} 기록했습니다.`); }
+    else {
+      const s = pset();
+      pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
+      flashTitle(pDone.t);
+      if (curView() !== 'st-pomo') toast(`${pDone.t}. 뽀모도로에서 이어서 진행합니다.`);
+    }
+    if (curView() === 'st-pomo') pomoView();
+    return true;
+  }
   function pomoCheck() {
     const r = prun(); if (!r || r.paused || leftOf(r) > 0) return false;
-    const s = pset();
-    if (r.phase === 'focus') {
-      pomoAdd(r.subject, r.dur, true, r.start + r.dur * 1000);
-      const nextPhase = r.cycle % s.every === 0 ? 'long' : 'brk';
-      pDone = { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: nextPhase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` };
-      pomoQueue(nextPhase, r.cycle, s.auto);
-    } else {
-      pDone = { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
-      pomoQueue('focus', r.cycle + 1, s.auto);
-    }
-    flashTitle(pDone.t);
-    if (curView() === 'st-pomo') pomoView(); else toast(`${pDone.t}. 뽀모도로에서 이어서 진행합니다.`);
+    const s = pset(), focus = r.phase === 'focus';
+    finishPomo(r, { at: Date.now(), full: focus, phase: focus ? r.cycle % s.every === 0 ? 'long' : 'brk' : 'focus', cycle: focus ? r.cycle : r.cycle + 1, auto: s.auto });
     return true;
   }
   let titleT = null, titleOrig = '';
@@ -153,6 +164,10 @@ export function register(api) {
     let n = 0; clearInterval(titleT);
     titleT = setInterval(() => { document.title = n % 2 ? titleOrig : `${msg} · ${titleOrig}`; if (++n > 11) { clearInterval(titleT); titleT = null; document.title = titleOrig; } }, 1000);
   }
+  for (const event of ['md-user','md-wipe']) addEventListener(event, () => {
+    pDone = null; clearInterval(pTick); pTick = null;
+    if (titleT) { clearInterval(titleT); titleT = null; document.title = titleOrig; }
+  });
   setInterval(() => { try { pomoCheck(); } catch {} }, 3000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) try { pomoCheck(); } catch {} });
 
@@ -172,10 +187,10 @@ export function register(api) {
         <div class="st-ptop"><span class="st-badge ${phase !== 'focus' ? 'ok' : ''}">${pname}</span><span class="muted st-sm">${cycle}번째 · ${s.every}번마다 긴 휴식</span></div>
         <div class="chips center st-psub" role="group" aria-label="과목">${SUBS.map(x => `<button class="chipb ${x === subj ? 'on' : ''}" data-ps="${x}" ${r ? 'disabled' : ''} aria-pressed="${x === subj}">${x}</button>`).join('')}</div>
         <div class="ring st-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="st-prp" pathLength="100"/></svg>
-          <div><strong id="st-pt">${fmt(Math.ceil(r ? Math.max(0, leftOf(r)) : total))}</strong><small>${r?.paused ? '멈춤' : r ? `${esc(r.subject)} ${pname} 중` : '시작을 누르세요.'}</small></div></div>
+          <div><strong id="st-pt">${fmt(Math.ceil(r ? Math.max(0, leftOf(r)) : total))}</strong><small>${r?.pendingSave ? '저장 대기' : r?.paused ? '멈춤' : r ? `${esc(r.subject)} ${pname} 중` : '시작을 누르세요.'}</small></div></div>
         <div class="row center st-pbtns">
           ${!r ? `${phase !== 'focus' ? '<button class="btn" id="st-pskip">휴식 건너뛰기</button>' : ''}<button class="btn pri" id="st-pgo">${phase === 'focus' ? '집중 시작' : '휴식 시작'}</button>`
-          : `<button class="btn" id="st-pstop">그만하기</button><button class="btn pri" id="st-ppause">${r.paused ? '이어서' : '일시정지'}</button>`}
+          : `<button class="btn" id="st-pstop">${r.pendingSave ? '다시 저장' : '그만하기'}</button><button class="btn pri" id="st-ppause" ${r.pendingSave ? 'disabled' : ''}>${r.paused ? '이어서' : '일시정지'}</button>`}
         </div>
       </div>
       <div class="card">
@@ -200,25 +215,23 @@ export function register(api) {
     pDone && ($('#st-pdx').onclick = () => { pDone = null; pomoView(); });
     $$('[data-ps]').forEach(b => b.onclick = () => { store.set('st.pomoSet', { ...pset(), subject: b.dataset.ps }); pomoView(); });
     if (!r) {
-      $('#st-pgo').onclick = () => { if (phase === 'focus' && studying()) return; pDone = null; store.set('st.pomoNext', null); pomoStart(phase, cycle); pomoView(); };
+      $('#st-pgo').onclick = () => { if (phase === 'focus' && studying()) return; pDone = null; if (pomoStart(phase, cycle)) pomoView(); };
       $('#st-pskip') && ($('#st-pskip').onclick = () => { pDone = null; store.set('st.pomoNext', { phase: 'focus', cycle: cycle + 1 }); pomoView(); });
     } else {
       $('#st-ppause').onclick = () => {
-        const x = prun(); if (!x) return pomoView(); if (x.paused && x.phase === 'focus' && studying()) return;
-        if (x.paused) { x.start = Date.now() - (x.dur - num(x.left)) * 1000; x.paused = false; } else { x.left = Math.max(0, leftOf(x)); x.paused = true; }
-        store.set('st.pomoRun', x); pomoView();
+        const x = prun(); if (!x) return pomoView(); if (x.pendingSave || x.paused && x.phase === 'focus' && studying()) return;
+        store.set('st.pomoRun', x.paused ? resumePomo(x) : pausePomo(x)); pomoView();
       };
       $('#st-pstop').onclick = async () => {
-        const x = prun(); if (!x) return pomoView();
-        const done = x.dur - Math.max(0, leftOf(x));
+        const current = accountGuard(), x = prun(); if (!x) return pomoView();
+        if (x.pendingSave) return finishPomo(x, x.pendingSave);
+        const at = Date.now(), done = x.dur - leftOf(x);
         if (x.phase === 'focus' && done >= 60) {
           if (!(await ask(`${hm(done)} 집중했습니다. 여기까지 기록하고 멈추시겠습니까?`, '기록하고 멈추기', '계속하기'))) return;
-          // 묻는 사이 타이머가 끝나 이미 기록됐으면 두 번 적지 않아요
-          if (prun()?.start !== x.start) return pomoView();
-          pomoAdd(x.subject, done, false); toast(`${x.subject} ${hm(done)} 기록했습니다.`);
         } else if (!(await ask('타이머를 멈추시겠습니까?', '멈추기', '계속하기'))) return;
-        else if (prun()?.start !== x.start) return pomoView();
-        store.set('st.pomoRun', null); store.set('st.pomoNext', null); pDone = null; pomoView();
+        // 묻는 사이 완료됐거나 다른 계정·단계로 옮겨졌으면 제출하지 않습니다.
+        const latest = prun(); if (!current() || !latest || pomoId(latest) !== pomoId(x) || latest.start !== x.start) return;
+        finishPomo(x, { at, full:false, stop:true });
       };
     }
     $$('[data-pp]').forEach(b => b.onclick = () => { const [f, k] = b.dataset.pp.split(','); const fm = $('#st-pset'); fm.elements.focus.value = f; fm.elements.brk.value = k; });

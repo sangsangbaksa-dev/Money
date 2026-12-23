@@ -1,3 +1,4 @@
+import { RECORDING_FINGERPRINTS } from './recording-fingerprints.js';
 // 경남교육청 2021학년도 방송 시나리오. 원본은 사용자가 선택한 기기의 IndexedDB에만 보관합니다.
 // https://jinhak.gne.go.kr/board.do?act=read&bbsid=notice&bbsidx=414&page=1
 export const ARCHIVES = [
@@ -43,7 +44,7 @@ function writeLevel(value) {
   try { window.localStorage.setItem(levelKey, String(value)); return true; } catch { return false; }
 }
 
-let db, initializing, channel;
+let db, opening, initializing, channel;
 const observers = new Set();
 export function onRecordingsChange(fn) { observers.add(fn); return () => observers.delete(fn); }
 function notify(kind) { for (const fn of observers) fn(kind); }
@@ -85,17 +86,19 @@ export const installed = id => available.has(id === 36921 ? 5 : 35);
 export const hasRecording = track => !!track && available.has(track.n);
 
 async function open() {
-  if (!db) db = await new Promise((ok, fail) => {
+  if (db) return db;
+  if (!opening) opening = new Promise((ok, fail) => {
     const req = indexedDB.open('markingday-exam-audio', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('clips');
     req.onsuccess = () => {
       req.result.onversionchange = () => { req.result.close(); db = null; initializing = null; available.clear(); };
-      ok(req.result);
+      db = req.result;
+      ok(db);
     };
     req.onerror = () => fail(req.error);
     req.onblocked = () => fail(new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
-  });
-  return db;
+  }).finally(() => { opening = null; });
+  return opening;
 }
 export function prepareRecordings() {
   return initializing ||= open().then(conn => new Promise((ok, fail) => {
@@ -140,6 +143,7 @@ export async function saveLevel() {
 export async function selectOriginals(on) {
   await update(clips => on ? clips.delete('practice') : clips.put(true, 'practice'));
   originals = on;
+  notify('recordings');
 }
 export async function forgetRecordings() {
   await update(clips => {
@@ -147,6 +151,7 @@ export async function forgetRecordings() {
     clips.delete('practice');
   });
   available.clear(); originals = true;
+  notify('recordings');
 }
 
 // 선택한 교시의 녹음이 있을 때는 그 자료에 없는 보조 안내를 다른 목소리로 읽지 않습니다.
@@ -159,7 +164,8 @@ export function broadcastSource(key, entry, voice = 'on') {
     if (voice === 'bell' && !track.bellEnd) return 'bell';
     return 'recording';
   }
-  return voice === 'bell' ? 'bell' : 'practice';
+  // 원본만 선택하면 미설치 교시의 합성 방송·타종을 재생하지 않습니다.
+  return voice === 'original' ? 'none' : voice === 'bell' ? 'bell' : 'practice';
 }
 
 export async function recordingBytes(track) {
@@ -200,15 +206,49 @@ async function unpack(file) {
   return clips;
 }
 
-export async function importRecordings(files) {
-  if (!files.length || files.length > ARCHIVES.length) throw Error('방송 ZIP을 교시별로 하나씩 선택해 주세요.');
-  const clips = new Map();
-  for (const f of files) for (const [n, data] of await unpack(f)) clips.set(n, data);
+// 사용자가 직접 받은 MP3 폴더도 검증합니다. 파일명 대신 전체 원본의 크기와 SHA-256을 대조하므로
+// 압축 해제 뒤 한글 파일명이 깨지거나 이름을 바꾸더라도 동일 원본만 저장합니다.
+async function unpackDirectory(files) {
+  const mp3 = [...files].filter(f => /\.mp3$/i.test(f.name));
+  if (!mp3.length || mp3.length > 80) throw Error('교육청 녹음 MP3가 있는 폴더를 교시별로 선택해 주세요.');
+  if (!globalThis.crypto?.subtle) throw Error('최신 브라우저에서 HTTPS로 접속해 주세요.');
+  const clips = new Map(), seen = new Set(), packs = new Set();
+  for (const file of mp3) {
+    const candidates = RECORDING_FINGERPRINTS.filter(row => row[2] === file.size);
+    if (!candidates.length) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
+    const data = await file.arrayBuffer(), bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    const hash = Array.from(bytes, v => v.toString(16).padStart(2, '0')).join('');
+    const row = candidates.find(r => r[3] === hash);
+    if (!row) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
+    const [pack, n] = row;
+    packs.add(pack); seen.add(hash);
+    if (used.has(n) && !(pack === 36922 && n === 31)) clips.set(n, data.slice(0, 45 * 16000));
+  }
+  for (const [pack, n, , hash] of RECORDING_FINGERPRINTS) {
+    if (packs.has(pack) && used.has(n) && !(pack === 36922 && n === 31) && !seen.has(hash)) {
+      throw Error('선택한 교시의 MP3가 빠져 있습니다. 압축을 푼 원본 폴더 전체를 선택해 주세요.');
+    }
+  }
+  if (!clips.size) throw Error('재생할 수 있는 원본 방송을 찾지 못했습니다.');
+  return clips;
+}
+async function storeClips(clips) {
   await update(os => {
     for (const [n, data] of clips) os.put(data, n);
     os.delete('practice');
   });
   for (const n of clips.keys()) available.add(n);
-  originals = true;
+  originals = true; notify('recordings');
   return clips.size;
+}
+export async function importRecordingFiles(files) {
+  return storeClips(await unpackDirectory(files));
+}
+export async function importRecordings(files) {
+  if (!files.length || files.length > ARCHIVES.length || new Set(files.map(f => f.size)).size !== files.length) {
+    throw Error('방송 ZIP을 교시별로 하나씩 선택해 주세요.');
+  }
+  const clips = new Map();
+  for (const f of files) for (const [n, data] of await unpack(f)) clips.set(n, data);
+  return storeClips(clips);
 }

@@ -8,8 +8,8 @@ import { goalRecs, maxOf, sameMax, targetMax } from '../widgets/stats.js';
 // ───────── 목표와 D-day ─────────
 export function goals() {
   const g = goalsData();
-  const mx = {}, last = {}, best = {};
-  const by = {}; for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
+  const mx = Object.create(null), last = Object.create(null), best = Object.create(null);
+  const by = Object.create(null); for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
   // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
   for (const s in by) { const g0 = goalsData().targets[s], l = targetMax(s, by[s], g0) ? goalRecs(s, by[s], g0) : sameMax(by[s]); if (l.length) { const u = l.length < by[s].length ? `/${maxOf(l[0])}` : ''; last[s] = +l.at(-1).score + u; best[s] = Math.max(...l.map(r => +r.score)) + u; } }
   if (!mx['한국사']) mx['한국사'] = 50;
@@ -27,7 +27,7 @@ export function goals() {
     <button class="btn pri big" type="submit">저장</button>
   </form>`;
   $('#gf').onsubmit = e => {
-    e.preventDefault(); const fd = new FormData(e.target), t = {}, old = goalsData().targets || {}; let fixed = false;
+    e.preventDefault(); const fd = new FormData(e.target), t = Object.create(null), old = goalsData().targets || {}; let fixed = false;
     for (const k in old) if (!fd.has('t:' + k)) t[k] = old[k];
     for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(top(k.slice(2)), Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
     store.set('goals', { dday: { label: String(fd.get('label') || '').trim() || '목표일', date: fd.get('date') || '' }, targets: t });

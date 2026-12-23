@@ -1,3 +1,4 @@
+import { fillCandidate } from './candidate-fixture.mjs';
 // node scripts/test-exam-recovery.mjs
 // 같은 브라우저의 두 탭에서 실제 앱을 엽니다. 계정·외부 요청·소리는 사용하지 않습니다.
 import assert from 'node:assert/strict';
@@ -76,7 +77,7 @@ try {
   await click('#resume');
   assert.ok(await page.locator(first + '.on').count(), '진행 중 취소 후 첫 마킹 누락');
   assert.equal((await snapshot()).queue[0].t0, t0, '취소 후 한국사 시작 시각 변경');
-  await click('#submit'); await confirm(); await page.waitForSelector('#br');
+  await fillCandidate(page); await click('#submit'); await confirm(); await page.waitForSelector('#br');
   const end = (await snapshot()).queue[1].end;
   await page.evaluate(() => history.back()); await view('setup');
   await cancelNew(start, 'setup');
@@ -110,7 +111,7 @@ try {
   await visit('setup'); await click('#f [data-m="naesin"]');
   await page.fill('[name="nsub"]', '과학'); await page.fill('[name="nq"]', '5');
   await page.selectOption('[name="omr"]', 'paper');
-  await click(start); await click('#submit'); await confirm(); await view('score');
+  await click(start); await fillCandidate(page); await click('#submit'); await confirm(); await view('score');
   const pasteAndReload = async (id, value) => {
     const focused = await page.evaluate(({ id, value }) => {
       const input = document.getElementById(id);
@@ -163,7 +164,7 @@ try {
   const active = await ctx.newPage();
   await active.goto(base + '/#setup');
   await active.fill('[name="nsub"]', '역사');
-  await active.click(start); await active.waitForSelector('#remain');
+  await active.click(start); await active.waitForSelector('#remain',{state:'attached'});
   await page.waitForFunction(() => window.otherStart);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await click('#again'); await view('setup');

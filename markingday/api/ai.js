@@ -34,7 +34,7 @@ const box = { day: '', all: 0, guest: 0, by: new Map(), tries: new Map(), ip: ne
 // 같은 질문에는 저장해 둔 답을 돌려줘요. Gemini를 다시 부르지 않고, 하루 횟수도 쓰지 않아요.
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
-const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
+const memoSet = (k, out) => { if (!k) return; memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
 // 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
 // 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
 // 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
@@ -75,7 +75,7 @@ const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 �
 - 이름, 학교, 연락처 같은 개인 정보는 묻지도 말고 적지도 마.
 - 공부와 상관없는 요청은 정중하게 거절해.`;
 
-const clip = (s, n) => String(s ?? '').slice(0, n);
+const clip = (s, n) => ['string', 'number', 'boolean'].includes(typeof s) ? String(s).slice(0, n) : '';
 // 재시험 풀이에 "문제를 바꿔/수정" 같은 말이 있으면 문항과 풀이가 서로 안 맞는 것이라 빼요(실제 호출에서 나온 경우)
 const MIDFIX = /수정하거나|수정합니다|수정하겠|변경합니다|변경하겠|단순화하여|(문제|문항)(을|를) (바꿔|바꾸겠|바꿉니다|고쳐|고치겠|고칩니다)|(문제|문항)로 (수정|변경|바꿔|바꾸|고쳐)/;
 const j = v => clip(JSON.stringify(v ?? null), 1500);
@@ -99,9 +99,10 @@ const MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo', 'application/p
 function badScan(p) {
   const f = p.files;
   if (!Array.isArray(f) || !f.length) return '시험지 파일을 올려 주세요';
+  if (f.length > SCAN_IMGS + 1) return SCAN_BIG;
   let imgs = 0, pdfs = 0, total = 0;
   for (const x of f) {
-    if (!x || typeof x !== 'object' || !MAGIC[x.mime]) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
+    if (!x || typeof x !== 'object' || !Object.hasOwn(MAGIC, x.mime)) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없습니다';
     if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF) return SCAN_BIG; } else imgs++;
@@ -119,12 +120,22 @@ function tooBig(req, p) {
   let n = 0;
   const walk = (v, d) => {
     if (n > TEXT_MAX || d > 8) { n = TEXT_MAX + 1; return; }
+    n++; // 숫자·빈 배열·빈 객체가 수십만 개여도 텍스트 한도를 피할 수 없습니다.
     if (typeof v === 'string') n += v.length;
-    else if (Array.isArray(v)) for (const x of v) walk(x, d + 1);
-    else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], d + 1);
+    else if (typeof v === 'number' || typeof v === 'boolean') n += String(v).length;
+    else if (Array.isArray(v)) { for (const x of v) { walk(x, d + 1); if (n > TEXT_MAX) break; } }
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) { n += k.length; walk(v[k], d + 1); if (n > TEXT_MAX) break; }
   };
-  for (const k of Object.keys(p)) if (k !== 'image' && k !== 'files') walk(p[k], 0);
-  if (Array.isArray(p.files)) for (const f of p.files) if (f && typeof f === 'object') for (const k of Object.keys(f)) if (k !== 'data') walk(f[k], 1);
+  for (const k of Object.keys(p)) {
+    n += k.length;
+    if (k !== 'image' && k !== 'files') walk(p[k], 0);
+    if (n > TEXT_MAX) break;
+  }
+  if (Array.isArray(p.files)) for (const f of p.files) {
+    n++;
+    if (f && typeof f === 'object') for (const k of Object.keys(f)) if (k !== 'data') { n += k.length; walk(f[k], 1); if (n > TEXT_MAX) break; }
+    if (n > TEXT_MAX) break;
+  }
   return n > TEXT_MAX ? '보내는 내용이 너무 길어요. 줄여서 다시 눌러 주세요' : '';
 }
 const SCAN_SCHEMA = {
@@ -137,24 +148,25 @@ const SCAN_SCHEMA = {
   },
   required: ['questions'],
 };
-// AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~10점
+// AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~1000점·소수 둘째 자리
 export function cleanScan(o) {
   const qs = new Map();
   for (const x of (Array.isArray(o?.questions) ? o.questions : []).slice(0, 300)) {
-    const n = Math.round(+x?.n);
-    if (!Number.isFinite(n) || n < 1 || n > 100 || qs.has(n)) continue;
+    const n = ['string','number'].includes(typeof x?.n) ? +x.n : NaN;
+    if (!Number.isInteger(n) || n < 1 || n > 100) continue;
     const type = x?.type === 'short' ? 'short' : 'mc';
-    const choices = type === 'mc' ? (+x?.choices === 4 ? 4 : 5) : null;
-    let unsure = !!x?.unsure, answer = String(x?.answer ?? '').trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
+    const choices = type === 'mc' ? (x?.choices === 4 || x?.choices === '4' ? 4 : 5) : null;
+    let unsure = !!x?.unsure || !['mc','short'].includes(x?.type), answer = clip(x?.answer, 20).trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
     if (type === 'mc') { if (!/^[1-5]$/.test(answer) || +answer > choices) { answer = ''; unsure = true; } }
     else if (!/^\d{1,3}$/.test(answer)) { answer = ''; unsure = true; } else answer = String(+answer);
-    const pt = x?.points == null || x.points === '' ? null : +x.points;
-    const points = Number.isFinite(pt) ? Math.round(Math.min(10, Math.max(0, pt)) * 10) / 10 : null;
+    const pt = clip(x?.points, 20).trim();
+    const points = /^\d+(?:\.\d{1,2})?$/.test(pt) && +pt <= 1000 ? +pt : null;
     if (points == null && x?.points != null && x.points !== '') unsure = true;
+    if (qs.has(n)) { const old = qs.get(n); old.unsure = true; if (old.answer !== answer || old.type !== type) old.answer = ''; if (old.points !== points) old.points = null; continue; }
     qs.set(n, { n, type, choices, points, answer, unsure });
   }
   const questions = [...qs.values()].sort((a, b) => a.n - b.n);
-  const m = Math.round(+o?.minutes);
+  const m = ['number','string'].includes(typeof o?.minutes) ? Math.round(+o.minutes) : NaN;
   return { subject: clip(o?.subject, 20).trim(), minutes: Number.isFinite(m) && m >= 5 && m <= 300 ? m : null, questions };
 }
 
@@ -461,20 +473,25 @@ export default async function handler(req, res) {
   if (!key) return res.status(503).json({ error: 'AI 키가 아직 설정되지 않았습니다' });
 
   let body = req.body;
+  if (typeof body === 'string' && body.length > BODY_MAX) return res.status(413).json({ error: SCAN_BIG });
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
-  if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽을 수 없습니다' });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: '요청을 읽을 수 없습니다' });
   const { kind, uid = '' } = body;
+  if (typeof kind !== 'string' || !/^[a-z][a-z0-9-]{0,29}$/.test(kind)) return res.status(400).json({ error: '알 수 없는 요청입니다' });
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
+  if ((kind !== 'omrscan' && payload.files != null) || (kind === 'omrscan' && payload.image != null)) return res.status(400).json({ error: '요청 형식에 맞지 않는 파일입니다' });
   const bad = tooBig(req, payload) || (kind === 'omrscan' ? badScan(payload) : badImage(payload));
   if (bad) return res.status(bad === SCAN_BIG || bad.startsWith('보내는 내용') ? 413 : 400).json({ error: bad });
-  const job = build(kind, payload);
-  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : AI_EMPTY[kind] || '알 수 없는 요청입니다' });
+  let job;
+  try { job = build(kind, payload); } catch { return res.status(400).json({ error: '요청을 읽을 수 없습니다' }); }
+  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : (Object.hasOwn(AI_EMPTY, kind) ? AI_EMPTY[kind] : '알 수 없는 요청입니다') });
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
   const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
-  const ck = createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
+  // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
+  const ck = kind === 'mental' ? null : createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();

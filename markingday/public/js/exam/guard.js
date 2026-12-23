@@ -9,20 +9,23 @@ import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
 import { breakTimes } from './timing.js';
 import { saveRun } from './draft.js';
+import { settleTapes } from './omr.js';
+import { candidateIssues } from './candidate.js';
 export { saveRun };
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
 export function anaClock() {
   const r2 = n => Math.round(n * 100) / 100;
-  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 44 : 40;
-    return `<line x1="${r2(50 + r1 * Math.sin(a))}" y1="${r2(50 - r1 * Math.cos(a))}" x2="${r2(50 + 47 * Math.sin(a))}" y2="${r2(50 - 47 * Math.cos(a))}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
+  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 42 : 38;
+    return `<line x1="${r2(50 + r1 * Math.sin(a))}" y1="${r2(50 - r1 * Math.cos(a))}" x2="${r2(50 + 45 * Math.sin(a))}" y2="${r2(50 - 45 * Math.cos(a))}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
   const nums = [...Array(12)].map((_, i) => { const a = (i + 1) * 30 * Math.PI / 180; return `<text x="${r2(50 + 33 * Math.sin(a))}" y="${r2(50 - 33 * Math.cos(a) + 3.5)}">${i + 1}</text>`; }).join('');
-  return `<svg class="ana" viewBox="0 0 100 100" role="img" aria-label="시험장 시계"><circle cx="50" cy="50" r="48"/>${ticks}${nums}
+  return `<svg class="ana" viewBox="-3 -29 106 158" role="img" aria-label="시험장 아날로그 손목시계"><g class="watch-strap" aria-hidden="true"><rect x="31" y="-29" width="38" height="49" rx="4"/><rect x="31" y="80" width="38" height="49" rx="4"/><path d="M37 -25V8M63 -25V8M37 92v33M63 92v33"/><rect class="watch-crown" x="97" y="44" width="5" height="12" rx="1"/></g><circle class="watch-case" cx="50" cy="50" r="49"/><circle class="watch-face" cx="50" cy="50" r="46"/>${ticks}${nums}
     <line id="hh" x1="50" y1="50" x2="50" y2="27" stroke-width="3.2"/><line id="mh" x1="50" y1="50" x2="50" y2="14" stroke-width="2"/><line id="sh" class="sec" x1="50" y1="56" x2="50" y2="10" stroke-width=".8"/><circle cx="50" cy="50" r="2" class="pin"/></svg>`;
 }
 export function setHands(sec) {
   const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${Math.round(deg * 10) / 10} 50 50)`); };
   set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
+  const hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60; document.querySelector('.clock .ana')?.setAttribute('aria-label', `시험장 손목시계 ${hh}시 ${mm}분`);
 }
 // 답을 고른 문항 수 (옮겨 적기 전에는 시험지 띠 기준)
 export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+(_\d)?$/.test(k) && v.length).map(([k]) => k.split('_')[0])); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };
@@ -141,7 +144,7 @@ document.addEventListener('keydown', e => {
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
-export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['Backspace · Delete · 0', '지금 문항의 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택)'], ['0 ~ 9 · ←→', '단답형 자리에서 숫자 마킹·자리 이동'], ['↑', '이전 문항'], ['Backspace · Delete · 0', '지금 문항의 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
   const previous = document.activeElement;
@@ -186,6 +189,8 @@ export function finishSession() {
   if (!S.run) return;
   const sess = S.run.queue[S.run.i]; if (!sess || sess.brk || S.run.done.includes(sess)) return;
   awayBack(sess, true);
+  settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000), true);
+  if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;
   S.run.done.push(sess); S.run.i++; saveRun(true);

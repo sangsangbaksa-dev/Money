@@ -6,19 +6,7 @@
 .cpbox small{font-size:12px}
 .form .enote{margin:0}
 
-/* 헷갈림 체크 ☆ : OMR 줄 맨 앞의 작은 버튼 */
-.omr.flg .colh{grid-template-columns:42px 1fr}
-.omr.flg .r{grid-template-columns:16px 26px repeat(5,1fr)}
-.omr.flg.tr .r{grid-template-columns:16px 26px repeat(5,1fr) 20px}
-.omr.flg .cols{grid-template-columns:repeat(auto-fill,minmax(156px,1fr))}
-.omr.flg.tr .cols{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
-@media (max-width:420px){.omr.flg .cols{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.omr.flg.tr .cols{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}}
-@media (min-width:1000px){.omr.flg .cols{grid-template-columns:repeat(auto-fit,minmax(166px,1fr))}.omr.flg.tr .cols{grid-template-columns:repeat(auto-fit,minmax(186px,1fr))}}
 /* 작은 별: 칸 폭은 16px 그대로, 누르는 영역만 위아래로 넓힘 (버블 정렬 유지) */
-.fl{position:relative;display:block;width:16px;height:22px;margin:0 auto;padding:0;border:0;background:none;color:var(--omr);font-size:13px;line-height:22px;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .12s,transform .12s}
-.fl::after{content:"";position:absolute;inset:-6px -2px}
-.fl.on{color:var(--acc);transform:scale(1.1)}
-@media (hover:hover){.fl:not(.on):hover{color:var(--omr)}}
 .sqh{display:flex;align-items:center;gap:2px}
 
 /* OMR 옆 시험지 답 (읽기 전용 힌트) */
@@ -31,11 +19,9 @@
 .sth{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.45;color:var(--ink2);margin:0 0 10px}
 .sth b{flex:none;font-size:12px;font-weight:700;color:var(--acctx);background:var(--accsoft);padding:2px 9px;border-radius:999px}
 .srows{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 14px;max-height:46vh;overflow:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
-.sr{display:grid;grid-template-columns:16px 26px repeat(5,minmax(0,1fr));align-items:center;min-height:38px;padding:2px 0;border-bottom:1px solid var(--soft);border-radius:8px;transition:background .15s}
+.sr{display:grid;grid-template-columns:26px repeat(5,minmax(0,1fr));align-items:center;min-height:38px;padding:2px 0;border-bottom:1px solid var(--soft);border-radius:8px;transition:background .15s}
 .sr.cur{background:color-mix(in srgb,var(--accsoft) 70%,var(--card));box-shadow:inset 3px 0 0 var(--acc)}
 .sr .n{color:var(--ink)}
-.sr .fl{color:var(--ink3)}
-.sr .fl.on{color:var(--acc)}
 .sb{position:relative;display:grid;place-items:center;width:32px;height:32px;margin:0 auto;padding:0;border-radius:50%;background:none;border:0;font-size:18px;line-height:1;color:var(--ink3);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s,color .12s}
 .sb::after{content:"";position:absolute;inset:-4px -2px}
 .sb.on{background:var(--accsoft);color:var(--acctx);font-weight:800;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acctx) 70%,transparent)}
@@ -54,7 +40,7 @@
 .xbox .pills{justify-content:flex-start;margin-top:4px}
 .xh{font-weight:700;color:var(--ink);font-size:15px}
 .xwarn{color:var(--acctx);font-weight:600}
-@media print{.fl,.hint{display:none}}
+@media print{.hint{display:none}}
 
 /* 시험장 시계 (아날로그) · 검토 시간 코치 · 랩 */
 .clock.analog strong,.clock.analog #phase,.clock:not(.analog) .ana{display:none}
@@ -88,7 +74,7 @@
 .focusc .muted{margin:0}
 .focusc button[disabled]{opacity:.55;cursor:default}
 
-/* 제출 전 점검: 빈 문항 · 중복 · ☆ 번호를 누르면 그 문항으로 */
+/* 제출 전 점검: 빈 문항 · 중복 번호를 누르면 그 문항으로 */
 .precheck h3{margin:0 0 10px;font-size:17px}
 .precheck .prew{margin:0 0 12px}
 .pre{margin:0 0 12px}
@@ -99,7 +85,6 @@
 .pre.empty{display:block;min-height:0;padding:0;text-align:left} /* 빈 화면 안내용 .empty와 이름이 겹쳐요 */
 .pre.empty .prejb{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 .pre.dup .prejb{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
-.pre.flag .prejb::before{content:"★";margin-right:3px;color:var(--acc);font-size:11px}
 @media (hover:hover){.prejb:hover{background:color-mix(in srgb,var(--acc) 10%,var(--card))}}
 .precheck>small{display:block;margin:-2px 0 14px;font-size:12px}
 .r.jumped,.sq.jumped{animation:jumped 2.4s ease-out;border-radius:6px}
@@ -181,9 +166,6 @@
 .r{border-bottom-color:color-mix(in srgb,var(--omrline) 55%,#fff);transition:background-color .18s var(--ease,ease)}
 .r.five{border-bottom-width:1.5px}
 .r.cur{background:color-mix(in srgb,#ffd65a 30%,#fff);box-shadow:inset 3px 0 0 var(--omr)}
-.r:has(.fl.on){background:color-mix(in srgb,var(--acc) 8%,#fff)}
-.r.cur:has(.fl.on){background:color-mix(in srgb,#ffd65a 26%,color-mix(in srgb,var(--acc) 8%,#fff))}
-.r:has(.fl.on) .n{color:var(--acctx)}
 .n{letter-spacing:-.02em}
 .b{border-width:1.25px;font-weight:600;font-variant-numeric:tabular-nums;transition:background-color .12s var(--ease,ease),border-color .12s,color .12s,transform .12s var(--ease,ease),box-shadow .12s}
 @media (hover:hover){.b:not(.on):hover{background:color-mix(in srgb,var(--omr) 9%,#fff)}}
@@ -191,8 +173,6 @@
 .b.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 0 .5px var(--mark);animation:mark .16s var(--ease,ease)}
 @keyframes mark{from{transform:scale(.78);opacity:.4}}
 .b.s.on{animation:none}
-.fl{transition:color .15s,transform .18s var(--ease,ease)}
-.fl.on{transform:scale(1.18)}
 .sq{border-radius:2px}
 .omrfoot{letter-spacing:.04em;opacity:.85}
 
@@ -221,7 +201,7 @@
 .xbox{border-radius:var(--r2)}
 
 @media (prefers-reduced-motion:reduce){
-  .b,.b:active,.fl,.fl.on,.r,.prog i{transition:none;transform:none}
+  .b,.b:active,.r,.prog i{transition:none;transform:none}
   .b.on,.scorebig,.result .pills,.perfect{animation:none}
 }
 @media print{.result::before{display:none}.scorebig strong{background:none;color:#000}}
@@ -394,14 +374,14 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 }
 /* 답안지: 보내 준 모의평가 답안지 사진의 비율(737:576)과 칸 위치를 그대로 따른 수능실전 양식. 크기 단위 u = 답안지 너비의 1/737 */
 .omrscroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:6px;scrollbar-width:thin}
-.omr.sheet{--u:calc(100cqw / 737);--ob:#e0566a;position:relative;width:max(100%,980px);padding:0;border:0;border-radius:6px;container-type:inline-size;background:var(--omrbg);color:var(--omr);box-shadow:0 1px 0 rgba(0,0,0,.03),0 14px 30px -22px rgba(18,26,46,.4);font-family:var(--font);overflow:hidden}
-.omr.sheet[data-sub=kor]{--omr:#3e9963;--omrbg:#f1f6ec;--omrline:#bcdcc6}
-.omr.sheet[data-sub=math]{--omr:#c8385a;--omrbg:#fbf6ec;--omrline:#efc3cd}
-.omr.sheet[data-sub=eng]{--omr:#2f8fc4;--omrbg:#eef5f5;--omrline:#bddcec}
+.omr.sheet{--u:calc(100cqw / 737);--ob:#b6374e;position:relative;width:max(100%,980px);padding:0;border:0;border-radius:6px;container-type:inline-size;background:var(--omrbg);color:var(--omr);box-shadow:0 1px 0 rgba(0,0,0,.03),0 14px 30px -22px rgba(18,26,46,.4);font-family:var(--font);overflow:hidden}
+.omr.sheet[data-sub=kor]{--omr:#2e754a;--omrbg:#f1f6ec;--omrline:#bcdcc6}
+.omr.sheet[data-sub=math]{--omr:#bd3150;--omrbg:#fbf6ec;--omrline:#efc3cd}
+.omr.sheet[data-sub=eng]{--omr:#216d9a;--omrbg:#eef5f5;--omrline:#bddcec}
 .omr.sheet[data-sub=hist]{--omr:#7c5a8b;--omrbg:#f5f3e5;--omrline:#d9cbe0}
 .omr.sheet[data-sub=soc],.omr.sheet[data-sub=tam]{--omr:#67646d;--omrbg:#f4f3de;--omrline:#cfcdd3}
-.omr.sheet[data-sub=sci]{--omr:#c4650f;--omrbg:#f6f3e2;--omrline:#f2d0ad}
-.omr.sheet[data-sub=lang]{--omr:#2b8783;--omrbg:#eff5f1;--omrline:#bcdcd8}
+.omr.sheet[data-sub=sci]{--omr:#a34f0e;--omrbg:#f6f3e2;--omrline:#f2d0ad}
+.omr.sheet[data-sub=lang]{--omr:#216964;--omrbg:#eff5f1;--omrline:#bcdcd8}
 .omr.sheet[data-sub=etc]{--omr:#36598f;--omrbg:#f3f4ee;--omrline:#c6d1e4}
 .omr.sheet{--tint:color-mix(in srgb,var(--omr) 9%,#fff);--hair:color-mix(in srgb,var(--omr) 28%,#fff)}
 .sx{position:absolute;left:calc(var(--x) * var(--u));top:calc(var(--y) * var(--u));width:calc(var(--w) * var(--u));height:calc(var(--h) * var(--u));box-sizing:border-box;min-width:0}
@@ -460,7 +440,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .sheet .ngch+.ngch{border-left:1px solid var(--omr)}
 .sheet .ngw{border-bottom:1px solid var(--hair)}
 .sheet .ngj{display:grid;grid-template-columns:repeat(3,1fr);padding:calc(3 * var(--u)) 0;min-height:0}
-.sheet .ngj span{display:grid;grid-template-rows:repeat(21,1fr);justify-items:center;align-items:center;min-height:0}
+.sheet .ngj span{display:grid;grid-auto-rows:minmax(0,1fr);justify-items:center;align-items:center;min-height:0}
 .sheet .ngj span+span{border-left:1px dashed var(--hair)}
 .sheet .ngj i{font-style:normal;width:calc(9 * var(--u));height:calc(10.5 * var(--u));max-height:94%;border:1px solid var(--ob);border-radius:50%/42%;font-size:calc(5.4 * var(--u));display:grid;place-items:center;line-height:1;color:var(--ob);box-sizing:border-box}
 /* 문형·선택과목 */
@@ -479,15 +459,10 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .omr.sheet .colh span{display:grid;place-items:center;height:100%}
 .omr.sheet .colh span:first-child{border-right:1px solid var(--omr);letter-spacing:0}
 .omr.sheet .r{display:grid;grid-template-columns:calc(22 * var(--u)) repeat(5,1fr);align-items:center;padding:0 calc(2 * var(--u)) 0 0;min-height:0;border-bottom:1px solid color-mix(in srgb,var(--omr) 14%,#fff)}
-.omr.sheet.flg .r{grid-template-columns:calc(10 * var(--u)) calc(14 * var(--u)) repeat(5,1fr)}
-.omr.sheet.flg.tr .r{grid-template-columns:calc(10 * var(--u)) calc(14 * var(--u)) repeat(5,1fr) calc(10 * var(--u))}
-.omr.sheet.flg .colh{grid-template-columns:calc(24 * var(--u)) 1fr}
 .omr.sheet .r.five{border-bottom:1px solid var(--omr)}
 .omr.sheet .r:last-child{border-bottom:0}
 .omr.sheet .n{color:var(--omr);font-weight:600;font-size:calc(7.6 * var(--u));align-self:stretch;display:grid;place-items:center;box-shadow:inset -1px 0 0 var(--omr)}
-.omr.sheet.flg .n{box-shadow:inset -1px 0 0 var(--omr)}
 .omr.sheet .r.five .n{font-weight:800}
-.omr.sheet .fl{width:100%;height:100%;font-size:calc(7.5 * var(--u));line-height:1}
 .omr.sheet .hint{font-size:calc(7 * var(--u));min-width:0}
 /* 안내 칸 */
 .sheet .sbox{padding:calc(6 * var(--u)) calc(6 * var(--u));font-size:calc(6.4 * var(--u));line-height:1.55;color:#121a2e;overflow:hidden}
@@ -503,12 +478,11 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .sheet .sqh{display:flex;align-items:center;justify-content:center;gap:0;padding:0;background:var(--tint);border-bottom:1px solid var(--omr);color:var(--omr);font-size:calc(7.6 * var(--u));font-weight:700}
 .omr.sheet .sqh .n{box-shadow:none;width:auto;min-width:0;align-self:center;font-size:calc(7.6 * var(--u))}
 .sheet .sqh .bn{font-size:calc(7 * var(--u))}
-.sheet .sqh .fl{width:calc(9 * var(--u));height:auto;margin:0 calc(2 * var(--u)) 0 0}
 .sheet .sd{display:flex;padding:0;min-height:0}
 .sheet .sq output{display:grid;place-items:center;border-top:1px solid var(--hair);font-size:calc(7 * var(--u));color:#121a2e;padding:0}
 .sheet .sfoot{margin:0;text-align:right;font-size:calc(6.4 * var(--u));color:var(--omr)}
 .omrscroll+.kbd{margin-top:8px}
-/* 태블릿: 답안지가 화면보다 넓으면 답란 쪽부터 보여 주고(omr.js), 왼쪽에 칸이 더 있다고 알려요 */
+/* 태블릿: 인적사항과 답란을 폭에 맞게 재배치하고 안내를 표시합니다. */
 .swipehint{display:none;margin:8px 0 0;font-size:13px;color:var(--ink2);text-align:center}
 @media (min-width:720px) and (max-width:999px){body[data-view=exam]:not(.haspaper) .swipehint{display:block}}
 /* 동그라미 사이 빈 곳을 눌러도 가장 가까운 동그라미에 칠해져요 */
@@ -521,16 +495,15 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   body[data-view=exam]:not(.haspaper) #app:has(#omr) .examctl{justify-self:end}
 }
 /* 화면용 답안지만 한 줄로 재배치해요. 인쇄 양식의 좌표와 문항 번호는 바꾸지 않아요. */
-@media screen and (max-width:719px){
+@media screen and (max-width:999px){
   #omr{scroll-margin-top:140px}
   #omr .omr.sheet{--u:2.1px;display:flex;flex-wrap:wrap;gap:10px;padding:10px;width:100%;aspect-ratio:auto!important}
   #omr .sx{position:static;width:100%;order:2}
   #omr .sx:is(.tmg,.tms,.tmb,.sign,.blank,.sh1,.snote.top),#omr .kbd{display:none}
   #omr .sx.col{order:0;height:auto;grid-template-rows:36px;grid-auto-rows:46px}
-  #omr .sheet .r{grid-template-columns:30px 28px repeat(5,1fr);padding:0;scroll-margin-top:160px}
-  #omr .sheet.tr .r{grid-template-columns:26px 24px repeat(5,1fr) 22px}
-  #omr .sheet .colh{grid-template-columns:58px 1fr}
-  #omr .sheet .r .fl{min-height:0}
+  #omr .sheet .r{grid-template-columns:38px repeat(5,1fr);padding:0;scroll-margin-top:160px}
+  #omr .sheet.tr .r{grid-template-columns:34px repeat(5,1fr) 22px}
+  #omr .sheet .colh{grid-template-columns:38px 1fr}
   #omr .sheet .r .b{height:34px;width:min(29px,92%);color:#ae2741;font-size:15px}
   #omr .sheet .r .b.on{background:var(--mark);border-color:var(--mark);color:var(--mark)}
   #omr .sheet .sx.sq{order:0;flex:1 0 120px;max-width:180px;height:460px;scroll-margin-top:160px}
@@ -544,8 +517,10 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 }
 
 @media print{
+  html:has(body.printing), body.printing, body.printing #app, body.printing #printsheet{background:#fff!important}
+  #printsheet .omr.sheet[data-sub]{--omrbg:#fff;background:#fff}
   #printsheet .omrscroll{overflow:visible;border-radius:0}
-  #printsheet .omr.sheet{width:246mm;margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printsheet .omr.sheet{width:var(--print-width,246mm);margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
 /* 실전쌤 */
@@ -596,3 +571,65 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .keyline small{font-size:13px}
 /* 휴대폰에서 150% 넘게 확대했을 때: 음소거 단추가 시계를 덮지 않고, 배점 칸을 누를 수 있게 */
 @media (max-width:250px){.examtop{grid-template-columns:1fr auto!important}.examtop .et-sub{display:none!important}.kr{grid-template-columns:1fr 1fr 1fr!important}.kr .kb{grid-column:1/-1;order:9}}
+
+/* 단답형도 현재 문항과 키보드 초점을 표시합니다. */
+#omr .sq.cur,#omr .sq:focus-visible{outline:2px solid var(--acc);outline-offset:2px;z-index:2}
+
+/* 쉬는 시간에는 시험장 시계 열과 시험지 열이 없으므로 전체 화면을 기준으로 중앙에 놓습니다. */
+body[data-view=exam] #app:has(>.breakv){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
+  place-items:center;align-content:center;min-height:100vh;min-height:100dvh;
+  height:auto;width:100%;max-width:none;margin:0 auto;
+  padding:clamp(16px,4vh,40px) clamp(12px,4vw,40px);gap:0;
+}
+body[data-view=exam] #app>.breakv{
+  grid-column:1/-1;grid-row:auto;width:min(100%,860px);margin:0;
+}
+@media(max-width:480px){body[data-view=exam] #app>.breakv{padding:26px 16px;gap:12px}.breakv strong{font-size:clamp(46px,15vw,68px)}.breakv .row{flex-wrap:wrap}.breakv .row>.btn{min-width:0;flex:1 1 130px}}
+
+/* 평가원 연습 답안지의 흰 용지·왼쪽 인적사항·독립 기재칸을 참고한 실전 양식. */
+.omr.sheet[data-sub]{--omrbg:#fffefa;border-radius:3px;box-shadow:0 2px 8px #16213e14}
+.sheet .candidate-name{grid-template-rows:1fr}
+.sheet .supervisor{padding:calc(2 * var(--u)) calc(5 * var(--u));background:var(--tint)}
+.sheet .supervisor b{font-size:calc(7 * var(--u));margin:0 0 calc(1 * var(--u));padding-bottom:calc(1 * var(--u))}
+.sheet .supervisor p{font-size:calc(6.3 * var(--u));line-height:1.3}
+.sheet .dcol:has(input.wr){grid-template-rows:calc(4 * var(--u)) calc(17 * var(--u));grid-auto-rows:1fr}
+.sheet input.wr{display:block;max-width:100%;width:100%;height:100%;padding:0;text-align:center;background:#fff;color:#121a2e;border:0;border-bottom:1px solid var(--hair);border-radius:0;outline-offset:-2px;box-shadow:none;font-size:calc(9 * var(--u));font-weight:600}
+.sheet input.wr:focus,.sheet .nr input:focus,.sheet .hwbox input:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.sheet .forms .chip{flex:1 0 100%;white-space:normal;text-align:left;justify-content:flex-start;line-height:1.3}
+.omr-name-assist{margin:8px 0 0;color:var(--ink2);font-size:13px}
+.omr-name-assist summary{min-height:40px;cursor:pointer;display:flex;align-items:center;color:var(--acctx);font-weight:600}
+.omr-name-assist .name-assist-grid{--u:1.8px;--ob:#b6374e;--omr:#2e754a;--tint:#f0f7f2;--hair:#bcdcc6;color:var(--omr);width:min(100%,390px);height:410px;margin:auto}
+.omr-name-assist .ngrid{height:100%}
+.pre.required{display:grid;gap:6px;margin-bottom:10px;border:1px solid var(--bad);background:var(--badsoft);padding:10px;border-radius:10px;color:var(--bad)}
+.pre.required .btn{background:var(--card);color:var(--ink);white-space:normal;text-align:left;justify-content:space-between}
+@media screen and (max-width:999px){
+  #omr .sheet .sx:is(.candidate-name,.idbox,.hwbox,.snote:not(.top),.forms,.supervisor){order:-1}
+  #omr .sheet .candidate-name{height:52px}
+  #omr .sheet .candidate-name .nr input,#omr .sheet .hwbox input{font-size:18px;min-height:36px}
+  #omr .sheet .hwbox{min-height:90px;height:auto}
+  #omr .sheet .supervisor{display:none}
+  #omr .sheet input.wr{font-size:18px;min-height:34px}
+  #omr .sheet .forms .chip{flex:1 0 auto;justify-content:center;min-height:44px}
+  #omr .sheet .idbox{height:490px}
+}
+
+@media screen and (min-width:720px) and (max-width:999px){#omr .sx.col{width:calc(50% - 5px)}#omr .sheet .idbox{height:490px}#omr .sheet .sx.sq{flex:1 0 150px;max-width:195px}}
+
+/* 시험지 견본과 같은 답란 머리글과 별표 없는 마킹 칸 */
+.sheet .sx.col:has(.colgroup){grid-template-rows:calc(29 * var(--u))}
+.omr.sheet .colh.grouped{grid-template-rows:1fr 1fr}
+.omr.sheet .colgroup{grid-column:1/-1;display:block;border-bottom:1px solid var(--hair);font-size:calc(7 * var(--u));line-height:1.25;letter-spacing:.13em}
+.omr.sheet.tr .r{grid-template-columns:calc(22 * var(--u)) repeat(5,1fr) calc(10 * var(--u))}
+@media screen and (max-width:999px){#omr .sheet .sx.col:has(.colgroup){grid-template-rows:48px}#omr .sheet .colgroup{font-size:13px}#omr .sheet.tr .r{grid-template-columns:34px repeat(5,1fr) 22px}}
+@media(min-width:1400px){body[data-view=exam]:not(.haspaper) #app:has(#omr){max-width:1640px;grid-template-columns:240px minmax(0,1fr)}}
+/* 실제 시험에서는 아날로그 손목시계만 시각적으로 보입니다. 숫자 시간은 보조기기에만 제공합니다. */
+body[data-view=exam] .clock.analog .ana{width:72px;height:auto;filter:none;background:none;padding:0;mask-image:none;-webkit-mask-image:none;margin:0 auto}
+.ana .watch-strap rect{fill:#293247;stroke:#171d2a;stroke-width:.8}.ana .watch-strap path{fill:none;stroke:#46516a;stroke-width:1;opacity:.7}
+.ana .watch-strap .watch-crown{fill:#8f98a6;stroke:#4b5565}.ana .watch-case{fill:#838d9b;stroke:#303a49;stroke-width:1.3}.ana .watch-face{fill:#fffdfa;stroke:#293247;stroke-width:1.1}
+body[data-view=exam] .clock.analog :is(#phase,#remain,#now){display:block!important;position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0!important}
+body[data-view=exam] .examtop:has(.clock.analog) .prog{display:none}
+@media(min-width:1000px){body[data-view=exam] .clock.analog .ana{width:142px;height:auto}}
+@media(max-width:719px){body[data-view=exam] .examtop:not(.watch-only) .clock.analog .ana{width:54px;height:auto}}
+body[data-view=exam] .examtop.watch-only .clock.analog .ana{width:min(54vw,28vh,260px);height:auto;padding:0;margin:0 auto;background:none;mask-image:none;-webkit-mask-image:none}
+body[data-view=exam] .examtop.watch-only .ana text{display:block!important}

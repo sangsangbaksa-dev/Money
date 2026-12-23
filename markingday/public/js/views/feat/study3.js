@@ -26,7 +26,7 @@ export function register(api) {
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })));
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
   // 아직 저장하지 않은 타이머의 날짜별 시간(자정을 넘겼으면 어제 몫도)
-  const runningLog = () => { const all = api.dayTotals(14), b = byDay(), subject = store.get('studyRun', null)?.subject || '기타'; return Object.keys(all).map(date => ({ date, sec: all[date] - (b[date] || 0), subject })).filter(x => x.sec >= 30); };
+  const runningLog = () => api.liveStudyRows();
   const STREAK_MIN = 600; // 10분 이상 공부한 날을 공부한 날로 쳐요
 
   api.addTool({ id: 'st-wrongq', view: 'st-wrongq', group: 'study', icon: 'repeat', title: '오답 복습 큐', sub: '오늘 다시 볼 오답만 선택' });
@@ -222,7 +222,7 @@ export function register(api) {
     const inR = (d, s, e) => d >= s && d <= e, log = [...allLog(), ...runningLog()];
     const L1 = log.filter(x => inR(x.date, a0, t)), L0 = log.filter(x => inR(x.date, b0, b1));
     const s1 = L1.reduce((a, x) => a + x.sec, 0), s0 = L0.reduce((a, x) => a + x.sec, 0);
-    const bySub = {}; L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
+    const bySub = Object.create(null); L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
     const subs = Object.entries(bySub).sort((a, b) => b[1] - a[1]);
     const R = recs(), e1 = R.filter(r => inR(r.date, a0, t)), e0 = R.filter(r => inR(r.date, b0, b1));
     const notes = obj('notes'), solved = (s, e) => Object.values(notes).filter(n => isObj(n) && n.status === 'done' && isDay(n.solved) && inR(n.solved, s, e)).length;

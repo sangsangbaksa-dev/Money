@@ -33,6 +33,9 @@ try {
     const { render } = await import('./core/router.js');
     const r = { id: 'r1', date: today(), type: 'suneung', sys: 'y28', subject: '수학', title: '마킹 연습', score: 80, max: 100, right: 25, total: 30, transfer: 74,
       wrong: [4, 7, 9, 16, 23].map(q => ({ q, s: q === 16, a: q === 23 ? '-' : '2', k: '3' })),
+      flag: [4, 6], slow: [{ q: 4, sec: 90, ok: false }, { q: 6, sec: 75, ok: true }],
+      qt: { 4: 90, 6: 75 }, cp: [{ q: 10, min: 20, ok: true }], laps: [{ t: 600, q: 10 }],
+      away: { n: 1, sec: 12 }, events: 1, reserve: 5, limit: 6000,
       // 4번은 잘못 옮긴 답, 23번은 빈칸. 일반 오답·단답형·채점과 다른 기록은 제외합니다.
       mis: [{ q: 23, s: '3', o: '-', lost: 3 }, { q: 4, s: '3', o: '2', lost: 3 },
         { q: 7, s: '4', o: '2', lost: 0 }, { q: 16, s: '3', o: '2', lost: 3 }, { q: 9, s: '3', o: '1', lost: 3 }] };
@@ -87,7 +90,28 @@ try {
   const [saved] = await restore(backup, 'r1');
   assert.equal(saved.sys, 'y28');
   assert.equal(saved.transfer, 74);
+  assert.deepEqual(saved.flag, [4, 6]);
+  assert.deepEqual(saved.slow, [{ q: 4, sec: 90, ok: false }, { q: 6, sec: 75, ok: true }]);
+  assert.deepEqual(saved.qt, { 4: 90, 6: 75 });
+  assert.deepEqual(saved.cp, [{ q: 10, min: 20, ok: true }]);
+  assert.deepEqual(saved.laps, [{ t: 600, q: 10 }]);
+  assert.deepEqual(saved.away, { n: 1, sec: 12 });
+  assert.equal(saved.events, 1); assert.equal(saved.reserve, 5); assert.equal(saved.limit, 6000);
   assert.deepEqual(saved.mis.map(m => m.q), [23, 4, 7, 16], '오답과 맞지 않는 9번만 제외합니다.');
+  // 기록 가져오기에서 뒤쪽 항목 저장이 실패하면 먼저 저장했던 시험 기록도 되돌립니다.
+  await fresh.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (window.blockNotes && key === 'md.notes') throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+    window.blockNotes = true;
+  });
+  const extra = { records: [{ ...saved, id: 'extra' }], notes: { 'extra:4': { memo: '새 오답노트' } } };
+  await fresh.locator('#imp').setInputFiles({ name: 'extra.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(extra)) });
+  await fresh.locator('.toast').filter({ hasText: '기존 기록은 유지했습니다' }).waitFor();
+  assert.deepEqual(await fresh.evaluate(() => JSON.parse(localStorage.getItem('md.records'))), [saved]);
+  await fresh.evaluate(() => { window.blockNotes = false; });
   await fresh.click('.rec summary');
   await fresh.click('.rec [data-replay]');
   assert.deepEqual(await fresh.locator('.drillomr .n').allTextContents(), ['4', '23']);
@@ -98,6 +122,9 @@ try {
   const miss = (q, s = '3', o = '2', lost = 3) => ({ q, s, o, lost });
   const school = {
     ...basic, id: 'school', type: 'naesin', sys: 'y28', transfer: -7,
+    flag: [1, '1', 21, '<b>', -1], slow: [{ q: 1, sec: 53, ok: true }, { q: 0, sec: 120 }, { q: 3, sec: -1 }, { q: 4, sec: 'overflow' }],
+    cp: [{ q: 2, min: 10, ok: false }, { q: 21, min: 10, ok: true }, { q: 2, min: '<b>', ok: true }],
+    laps: [{ t: 30, q: null }, { t: 40, q: '<b>' }], away: { n: '<b>', sec: 5 }, events: '<b>', reserve: 5, limit: -1,
     wrong: [wrong('1', '②', '①'), ...[2, 3, 4, 5, 6, 7, 8].map(q => wrong(q)), wrong(9, '3', '5'), wrong(10, '4'),
       wrong(11, '17', '오류', true), wrong(12, '3', '중복'), { q: 13, k: '3', a: '2' }, wrong(14, '7'),
       wrong(15), wrong('15'), wrong(16, '⑤', '-'), wrong(17), wrong(18), wrong(19, '3', ['2'])],
@@ -117,6 +144,11 @@ try {
   assert.equal(by.past.sys, 'y27'); assert.equal(by.past.transfer, null); assert.deepEqual(by.past.mis, []);
   assert.equal(by.legacy.sys, undefined); assert.equal(by.legacy.transfer, undefined); assert.equal(by.legacy.mis, undefined);
   assert.equal(by.long.mis.length, 200); assert.equal(by.long.mis.at(-1).q, 200);
+  assert.deepEqual(by.school.flag, [1]);
+  assert.deepEqual(by.school.slow, [{ q: 1, sec: 53, ok: false }]);
+  assert.deepEqual(by.school.cp, [{ q: 2, min: 10, ok: false }]);
+  assert.deepEqual(by.school.laps, [{ t: 30, q: null }]);
+  for (const field of ['away', 'events', 'reserve', 'limit']) assert.equal(by.school[field], undefined);
   assert.equal(by.school.sys, undefined); assert.equal(by.school.transfer, undefined);
   assert.deepEqual(by.school.mis.map(m => m.q), [1, 8, 11, 12, 13, 16]);
   assert.deepEqual(by.school.mis[0], miss(1, '2', '1', 1.5));

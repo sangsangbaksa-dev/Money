@@ -1,5 +1,5 @@
 import { DAY } from '../js/core/state.js';
-import { SUBJECTS28 } from '../js/domain/data.js';
+import { SUBJECTS28, validClock as valid, clockMinutes as toMinutes } from '../js/domain/data.js';
 import { publicPage } from './public-page.js';
 import { savePlan } from './plan-image.js';
 
@@ -12,8 +12,6 @@ const supplied = params.get('range');
 let scope = Object.hasOwn(labels, supplied) ? supplied : 'day5';
 const period = () => DAY(scope);
 const standard = () => period()[0].start;
-const valid = time => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-const toMinutes = time => +time.slice(0, 2) * 60 + +time.slice(3);
 const pad = k => String(k).padStart(2, '0');
 const clock = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const display = m => (m >= 1440 ? '다음 날 ' : '') + clock(m);
@@ -45,7 +43,9 @@ function render() {
   input.setAttribute('aria-invalid', String(!ok));
   for (const b of [copy, $('#day-save'), $('#day-print')]) b.disabled = !ok;
   $('#start-title').textContent = SUBJECTS28[period()[0].key].name + ' 시작 시각';
-  $('#practice-range').href = './?practice=' + scope + '#setup';
+  const practice = new URLSearchParams({ practice: scope });
+  if (ok && input.value !== standard()) practice.set('start', input.value);
+  $('#practice-range').href = './?' + practice.toString() + '#setup';
   $('#jump-title').textContent = labels[scope] + ' 실전 연습';
   if (!ok) {
     plan = null;
@@ -58,7 +58,7 @@ function render() {
   plan = schedule();
   $('#plan-end').textContent = plan.end;
   $('#duration').textContent = '쉬는 시간 포함 ' + plan.duration;
-  $('#origin').textContent = plan.custom ? '내 연습 시각 기준' : '일반 수험생 기준';
+  $('#origin').textContent = plan.custom ? '내 연습 시각 기준' : '시간표(안) · 일반 수험생';
   $('#agenda-list').innerHTML = plan.rows.map(({ spec, brk, min, interval }) => spec ?
     `<div class="subject-row"><span>${spec.period}교시</span><b>${spec.name}</b>
       <span class="interval">${interval}</span><small>${spec.q}문항 · ${spec.min}분</small></div>` :

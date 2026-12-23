@@ -25,7 +25,7 @@ const marks = [...answers];
 const tick = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>';
 sheet.innerHTML = correct.map((k, i) => `<div class="marks" role="group" aria-label="${i + 11}번 문항 시험지 답 ${k}번">
   <span>${i + 11}</span><b>${k}</b>
-  <div class="options">${[1, 2, 3, 4, 5].map(n => `<button data-row="${i}" data-value="${n}" type="button" aria-label="${i + 11}번 문항에 ${n}번 마킹"><i>${n}</i></button>`).join('')}</div>
+  <div class="options">${[1, 2, 3, 4, 5].map(n => `<button data-row="${i}" data-value="${n}" type="button" aria-label="${n} · ${i + 11}번 문항 마킹"><i>${n}</i></button>`).join('')}</div>
   <span class="judge"></span></div>`).join('');
 function showMarks() {
   let missed = 0;
