@@ -26,6 +26,7 @@
 .actable{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
 .actable th,.actable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .actable td .link{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.actable td.acqinfo{font-size:13px;line-height:1.45;overflow-wrap:anywhere;min-width:9em}
 .actable td{overflow-wrap:anywhere}
 .actable th{color:var(--ink3);font-weight:600;font-size:13px}
 .acwrong{color:var(--ink2);font-size:13px}

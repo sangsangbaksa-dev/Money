@@ -213,13 +213,17 @@ function weakTypes(x, st, byR, s) {
 
 function oneReport(ctx, s, byR) {
   const { org, cls, exam: x } = ctx, r = byR[s.id], S = stats(x, ctx.roster, byR), rank = rankOf(S.got, r.score), W = wrongOf(r);
+  // 문항표로 넣은 유형·문항 내용이 있으면 틀린 문항 옆에 같이 보여 줘요(무엇을 다시 볼지 학생·학부모가 바로 알게)
+  const texts = qtexts(x.id), cut = t => t.length > 70 ? t.slice(0, 69) + '…' : t;
+  const qinfo = q => [x.tags?.[q - 1] ? `<b>${esc(x.tags[q - 1])}</b>` : '', texts[q - 1] ? esc(cut(texts[q - 1])) : ''].filter(Boolean).join(' · ') || '-';
+  const info = W.some(q => x.tags?.[q - 1] || texts[q - 1]);
   app.innerHTML = hdr(`${s.name} 성적표`, `<button class="btn" id="acp1">${icon('print')} 인쇄</button>`) + `
   <div class="card acone" id="acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${[esc(x.title), meta(x)].filter(Boolean).join(' · ')}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>
     <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rank || '-'}/${S.got.length}`], ['맞힌 문항', `${x.n - W.length}/${x.n}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <h3>틀린 문항</h3>
-    ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '미마킹'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td></tr>`).join('')}</tbody></table>` : '<p>모두 맞혔습니다.</p>'}
+    ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th>${info ? '<th>유형 · 문항 내용</th>' : ''}</tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers[q - 1] ? CIRCLED[r.answers[q - 1]] : '미마킹'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${+x.answers?.[q - 1] ? S.rate[q - 1] + '%' : '-'}</td>${info ? `<td class="acqinfo">${qinfo(q)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<p>모두 맞혔습니다.</p>'}
     ${weakTypes(x, ctx.roster, byR, s)}
     <p class="muted small">수능실전으로 채점한 성적표입니다. 오답 복습은 수능실전 앱에서 할 수 있습니다.</p>
   </div>`;
