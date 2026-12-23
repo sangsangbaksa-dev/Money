@@ -237,7 +237,7 @@ export function checkSheet(sess) {
       const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); }
     };
     d.cancel = () => res(false);
-    document.body.append(d); $('[data-a="1"]', d).focus();
+    document.body.append(d); $('[data-a="1"]', d).focus({ preventScroll: true }); // 낮은 화면에서도 제목부터 보이게
   });
 }
 export function jumpTo(q) {

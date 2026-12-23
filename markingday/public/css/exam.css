@@ -597,3 +597,8 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .keyline small{font-size:13px}
 /* 휴대폰에서 150% 넘게 확대했을 때: 음소거 단추가 시계를 덮지 않고, 배점 칸을 누를 수 있게 */
 @media (max-width:250px){.examtop{grid-template-columns:1fr auto!important}.examtop .et-sub{display:none!important}.kr{grid-template-columns:1fr 1fr 1fr!important}.kr .kb{grid-column:1/-1;order:9}}
+/* 휴대폰 가로(낮은 화면): 시계 막대가 화면 1/3을 차지해 답안지가 몇 줄만 보이던 것. 위아래 여백과 지금 시각 줄을 줄여요 */
+@media (max-height:480px) and (orientation:landscape) and (max-width:999px){
+  body[data-view=exam] .examtop:not(.watch-only){padding-top:6px;padding-bottom:6px;row-gap:6px}
+  body[data-view=exam] .examtop:not(.watch-only) #now{display:none}
+}

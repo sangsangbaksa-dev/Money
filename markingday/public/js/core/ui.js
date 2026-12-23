@@ -27,7 +27,7 @@ export function ask(msg, ok = '확인', cancel = '취소') {
     $('p', d).textContent = msg;
     d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); back(); res(b.dataset.a === '1'); } };
     d.cancel = () => { back(); res(false); };
-    document.body.append(d); $('[data-a="1"]', d).focus();
+    document.body.append(d); $('[data-a="1"]', d).focus({ preventScroll: true }); // 긴 대화상자도 제목부터 보이게
   });
 }
 // 떠 있는 확인 창: Esc로 닫고(취소와 같아요), Tab은 창 안에서만 돌아요
