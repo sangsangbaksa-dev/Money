@@ -119,12 +119,14 @@ export function exam(scheduledStart) {
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
   const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
   const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
+  const recentNotice = $$('.toast').at(-1)?.textContent;
   app.innerHTML = `
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
     <div class="clock${analog ? ' analog' : ''}">${watchOnly ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
+    <div id="exam-notice" class="exam-notice" role="status" hidden></div>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
@@ -135,6 +137,7 @@ export function exam(scheduledStart) {
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  if (recentNotice) toast(recentNotice);
   S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·↑↓)를 받지 않게
   if ($('#skipsub')) $('#skipsub').onclick = () => $('#submit')?.focus();
   if (digital && (!tr || sess.tx || sun)) renderOMR($('#omr'), sess, S.run.mode);

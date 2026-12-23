@@ -43,7 +43,7 @@ try {
     const current = () => S.run?.queue[S.run.i];
     const pulse = () => timers.get(S.tick)?.();
     const advance = sec => { now += sec * 1000; pulse(); };
-    const toasts = () => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | ');
+    const toasts = () => [...document.querySelectorAll('.toast,#exam-notice:not([hidden])')].map(x => x.textContent).join(' | ');
     const done = () => (S.run?.done || []).map(x => x.key).join(',');
     const yes = async () => { $('.dlg [data-a="1"]')?.click(); await settle(); };
     const play = async (cfg = {}, mode = 'suneung') => {

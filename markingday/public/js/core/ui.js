@@ -42,7 +42,19 @@ document.addEventListener('keydown', e => {
 });
 export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
 // 연달아 뜨면 먼저 뜬 것을 위로 올려 겹치지 않게 해요. 같은 글은 하나만 두고, 셋까지만 보여 줘요
+let examNoticeTimer;
 export function toast(msg) {
+  const notice = document.body.dataset.view === 'exam' && document.getElementById('exam-notice');
+  if (notice) {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    const urgent = /저장 공간이 부족|저장하지 못|저장할 수 없|임시 저장.*실패/.test(msg);
+    // 시험 중에는 답란 위에 겹치는 알림 대신 시계 아래의 알림을 한 번에 하나만 보여 줍니다.
+    if (notice.dataset.urgent === 'true' && !notice.hidden && !urgent) return;
+    clearTimeout(examNoticeTimer); notice.dataset.urgent = String(urgent);
+    notice.textContent = msg; notice.hidden = false;
+    examNoticeTimer = setTimeout(() => { notice.hidden = true; notice.textContent = ''; delete notice.dataset.urgent; }, urgent ? 7000 : 3500);
+    return;
+  }
   document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg) x.remove(); });
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t);
   const old = [...document.querySelectorAll('.toast')].slice(0, -1); old.slice(0, -2).forEach(x => x.remove());

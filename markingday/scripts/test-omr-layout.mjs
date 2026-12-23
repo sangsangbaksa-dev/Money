@@ -97,5 +97,14 @@ try {
  await p.locator('#strip .si[data-q="22"]').fill('3');assert.equal(await p.locator('#h22').textContent(),'3','단답형은 동그라미 번호가 아니라 숫자로 표시');
 
 
+ await p.evaluate(async()=>{const {toast}=await import('/js/core/ui.js');toast('가상 알림 1');toast('가상 알림 2');});
+ assert.equal(await p.locator('.toast').count(),0);assert.equal(await p.locator('#exam-notice').textContent(),'가상 알림 2');
+ assert.ok(await p.evaluate(()=>document.querySelector('.examtop').contains(document.querySelector('#exam-notice'))),'알림이 답란 위에 겹칩니다');
+ await p.evaluate(async()=>{const {toast}=await import('/js/core/ui.js');toast('시험을 임시 저장할 수 없습니다.');toast('중요하지 않은 알림');});
+ assert.match(await p.locator('#exam-notice').textContent(),/임시 저장/);
+ if(process.env.AXE_FILE){await p.addScriptTag({path:process.env.AXE_FILE});const violations=await p.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));assert.deepEqual(violations,[]);}
+ if(process.env.NOTICE_SHOT)await p.screenshot({path:process.env.NOTICE_SHOT});
+
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.deepEqual(errors,[]);console.log('OMR LAYOUT OK: 14 subject/year combinations, 4 viewports, identity gate and private record');
 } finally { await browser.close(); }

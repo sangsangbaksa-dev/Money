@@ -262,8 +262,8 @@ export function renderOMR(el, sess, mode) {
       saveRun(true);
       return;
     }
-    if (i >= 0) { m.splice(i, 1); sess.edits++; }
-    else { if (m.length) { sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
+    if (i >= 0) { m.splice(i, 1); if (answer) sess.edits++; }
+    else { if (m.length) { if (answer) sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
     after(b, q, answer, m);
   };

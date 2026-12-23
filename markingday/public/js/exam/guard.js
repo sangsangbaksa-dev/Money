@@ -217,12 +217,12 @@ export function skipPast(start) {
   }
   S.run.i = i;
   const skipped = `시간이 지난 ${n}개 교시는 건너뛰었습니다.`;
-  if (i < q.length) { toast(skipped); saveRun(true); return exam(resume); }
+  if (i < q.length) { saveRun(true); exam(resume); toast(skipped); return; }
   clearInterval(S.tick); S.tick = null; silence(); stopNoise(); closeDlg();
   const graded = S.run.done.length > 0;
   if (!graded) S.run = null;
   saveRun(true);
-  toast(graded ? skipped : '시험 시간이 모두 지나 시험을 마쳤습니다.');
-  // 화면을 그리는 중에 다른 화면으로 가면 주소가 되돌아가서, 다 그린 뒤에 옮겨요
-  queueMicrotask(() => go(graded ? 'score' : 'setup'));
+  // 화면을 그리는 중에 다른 화면으로 가면 주소가 되돌아가서, 다 그린 뒤에 옮겨요.
+  // 안내는 이동 후 표시해야 이전 시험 시계와 함께 사라지지 않습니다.
+  queueMicrotask(() => { go(graded ? 'score' : 'setup'); toast(graded ? skipped : '시험 시간이 모두 지나 시험을 마쳤습니다.'); });
 }

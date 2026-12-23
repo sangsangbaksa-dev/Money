@@ -57,6 +57,7 @@ try {
       check(press(bubble(1, 1), '1', { [flag]: true }), flag + ' 문항 단축키 가로챔');
     }
     check(current().marks.id0[0] === 7 && !current().marks[1]?.length && locked(), '조합키·반복 입력으로 수험번호 또는 답안 변경');
+    bubble('id0',8).click();bubble('id0',7).click();check(current().edits===0,'수험번호 정정을 문항 답 수정 횟수에 포함함');
     bubble('form', 2).closest('.chip').click();
     press(bubble('form', 2).closest('.chip'), '1');
     const name = $('.ngrid i');
