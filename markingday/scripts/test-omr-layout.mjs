@@ -95,6 +95,11 @@ try {
  await jamo(0,0,0).click();await jamo(0,1,0).click();
  assert.equal(await p.locator('#nm').inputValue(),'가나다라마바사');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].name),'가나다라마바사');
+ for(const width of [195,320,390,1024]){
+   await p.setViewportSize({width,height:width===195?422:800});
+   assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.name-assist-grid .ngj i')].every(e=>{const r=e.getBoundingClientRect();return r.width>=24&&r.height>=24})&&document.documentElement.scrollWidth<=innerWidth+1),'성명 자모 선택 칸이 너무 작거나 페이지가 넘침: '+width);
+ }
+ await p.setViewportSize({width:1280,height:800});
  await p.click('.omr-name-assist summary');
  await fillCandidate(p);
  await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);

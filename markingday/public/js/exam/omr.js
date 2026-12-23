@@ -278,7 +278,8 @@ export function renderOMR(el, sess, mode) {
   const hw = $('#hw', el); if (hw) hw.oninput = e => { sess.hw = e.target.value; saveIdentity(); };
   const school = $('#school', el); if (school) school.oninput = e => { sess.school = e.target.value; saveIdentity(); };
   // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
-  $$('.r,.dcol', el).forEach(r => $$('button.b', r).forEach((b, i) => b.tabIndex = i ? -1 : 0));
+  const markTab = (row, target) => $$('button.b', row).forEach(b => b.tabIndex = b === target ? 0 : -1);
+  $$('.r,.dcol', el).forEach(r => markTab(r, $('button.b.on', r) || $('button.b', r)));
   el.onkeydown = e => { // onkeydown이라 renderOMR를 다시 불러도 한 번만 붙어요
     if (skipMarkKey(e)) return;
     const row = e.target.closest?.('.r,.dcol'); if (!row || !e.target.matches('button.b')) return;
@@ -293,6 +294,13 @@ export function renderOMR(el, sess, mode) {
       if (row.classList.contains('taping') || sess.tapes?.[e.target.dataset.q]) return;
       bs[+e.key]?.click(); bs[+e.key]?.focus(); return;
     }
+    if (col && /^(Backspace|Delete)$/.test(e.key)) {
+      e.preventDefault(); e.stopPropagation();
+      if (row.classList.contains('taping') || sess.tapes?.[e.target.dataset.q]) return;
+      // 숫자 0은 답 자체입니다. 지우기는 별도 키로 지금 자리만, 수정테이프 규칙도 그대로 적용합니다.
+      bs.filter(b => b.classList.contains('on')).forEach(b => b.click());
+      markTab(row, e.target); return;
+    }
     const nx = col ? 'ArrowDown' : 'ArrowRight', pv = col ? 'ArrowUp' : 'ArrowLeft';
     const to = e.key === nx ? at + 1 : e.key === pv ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
     if (col && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); }
@@ -302,6 +310,7 @@ export function renderOMR(el, sess, mode) {
   el.onclick = e => {
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b || (live && sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000)) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
+    const group = b.closest('.r,.dcol'); if (group && b.matches('button.b')) markTab(group, b);
     const i = m.indexOf(v), row = b.closest('.r') || (answer && q.includes('_') ? b.closest('.dcol') : null);
     if (sess.tapes?.[q] || row?.classList.contains('taping')) return;
     // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다

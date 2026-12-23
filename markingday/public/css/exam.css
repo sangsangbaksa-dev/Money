@@ -686,3 +686,20 @@ body[data-view=exam] .toast{pointer-events:none}
   body[data-view=exam]:not(.haspaper) #omr .omrscroll.omr-zoom .omr.sheet:not(.identity-only){width:max(1280px,120%)}
   body[data-view=exam] #omr .forms .chip{min-height:24px}
 }
+
+/* 공식 답안지가 아닌 선택 자모 연습이므로 작은 화면에서는 칸을 넉넉하게 배치합니다. */
+@media screen{
+  .omr-name-assist .name-assist-grid{height:760px}
+  .omr-name-assist .ngj i{width:24px;height:24px;max-height:none;font-size:12px}
+}
+@media screen and (max-width:359px){
+  .omr-name-assist .name-assist-grid{height:1480px}
+  .omr-name-assist .ngc{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+  .omr-name-assist .ngch:nth-child(3){border-left:0}
+  .omr-name-assist .ngch:nth-child(n+3){border-top:1px solid var(--omr)}
+}
+@media screen and (max-width:240px){
+  .omr-name-assist .name-assist-grid{height:2880px}
+  .omr-name-assist .ngc{grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr))}
+  .omr-name-assist .ngch+.ngch{border-left:0;border-top:1px solid var(--omr)}
+}

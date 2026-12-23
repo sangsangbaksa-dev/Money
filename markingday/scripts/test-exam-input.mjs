@@ -52,6 +52,9 @@ try {
     play('hist', { scope: 'fourth', real: '1' });
     press(bubble('id0', 0), '7');
     press(bubble('id0', 7), '7', { repeat: true });
+    check(bubble('id0',7).tabIndex===0 && bubble('id0',0).tabIndex===-1,'수험번호 숫자 선택 후 Tab 정거장이 갱신되지 않음');
+    press(bubble('id0',7),'Backspace');check(current().marks.id0.length===0,'수험번호 자리 지우기 실패');
+    press(bubble('id0',7),'7');
     for (const flag of ['ctrlKey', 'metaKey', 'altKey']) {
       check(press(bubble('id0', 7), '1', { [flag]: true }), flag + ' 수험번호 단축키 가로챔');
       check(press(bubble(1, 1), '1', { [flag]: true }), flag + ' 문항 단축키 가로챔');
@@ -90,6 +93,9 @@ try {
     check(document.activeElement.dataset.q==='22_1','단답형 십의 자리 이동 실패');
     press(document.activeElement,'2'); press(document.activeElement,'ArrowRight');
     press(document.activeElement,'3'); check($('#o22').textContent==='123','키보드 단답형 123 입력 실패');
+    press(document.activeElement,'Delete');
+    check(current().marks['22_2'].length===0&&current().marks['22_0'][0]===1&&current().marks['22_1'][0]===2,'단답형 일의 자리만 지우기 실패');
+    press(document.activeElement,'3');check($('#o22').textContent==='123','지운 자리에 다시 마킹 실패');
     press(document.activeElement,'c'); check(!current().flag?.[22] && !document.querySelector('#omr .fl'),'실전 답안지에 별표가 생성됨');
     press(document.activeElement,'n'); check(S.cur===23 && $('#omr .sq.cur #o23'),'다음 빈 단답형 이동 실패');
     press(document.activeElement,'ArrowDown'); check(S.cur===24 && $('#omr .sq.cur #o24'),'단답형끼리 아래 화살표 이동 실패');

@@ -91,7 +91,9 @@ try {
     check(document.activeElement===bubble('22_2',5),'수정 중 거절된 숫자에 포커스가 이동함');
     bubble('22_1',2).click();restore();await wait(6300);
     check($('#o22').textContent==='20' && current().marks['22_2'][0]===0,'단답형 0 마킹과 복원 오류');
-    bubble('22_2',0).click();await wait(6300);
+    bubble('22_2',0).focus();press(bubble('22_2',0),'Backspace');
+    check(current().tapes['22_2']?.erase===true && current().marks['22_2'][0]===0,'단답형 키보드 지우기에 수정테이프 시간 미적용');
+    await wait(6300);
     check(!current().marks['22_2'].length && $('#o22').textContent==='오류','단답형 자리 지우기 오류');
     play('kor', { prep: '0', fix: 'free' });
     bubble(1, 2).click(); bubble(1, 3).click();
