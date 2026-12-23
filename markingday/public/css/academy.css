@@ -236,3 +236,6 @@
 }
 /* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
 .acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}
+/* 명단 한 줄 고치기: 넓은 화면은 이름·학년·연락처·저장·취소 한 줄, 폰은 이름·학년 / 연락처 / 저장·취소 */
+.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px minmax(0,1.3fr) auto auto}
+@media (max-width:640px){.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px}.acform.row[data-edf] [name=p]{grid-column:1/-1}.acform.row[data-edf] .btn{grid-column:auto}}
