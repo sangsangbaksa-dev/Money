@@ -1,6 +1,6 @@
 // 학원 화면 디자인 점검: node scripts/test-academy-layout-1224.mjs [스크린샷 폴더]
 // 예시 반(학생 8명·시험 3개)을 가짜 계정 서버에 넣고, 반·시험 화면의 모든 탭을 360/768/1280 × 밝은/어두운 모드로 열어
-// 가로 넘침·화면 밖 요소·어두운 모드에 남은 흰 바탕·답안지 미리보기 잘림을 봐요. 인쇄물은 A4 쪽 수와 종이 바탕(흰색)·글자색을 봐요.
+// 가로 넘침·화면 밖 요소·어두운 모드에 남은 흰 바탕·답안지 미리보기 잘림을 봐요. 인쇄물(학원 인쇄물, 개인정보 처리방침·이용약관)은 A4 쪽 수와 종이 바탕(흰색)·글자색을 봐요.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile, mkdir } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -104,6 +104,13 @@ try {
   await p.click('#acback'); await p.click('[data-tab=exams]'); await p.locator('[data-x]').first().click(); await p.click('[data-xt=print]'); await p.click('#acdoprint'); await printed('답안지 8명', '.acsheet2', 8);
   await p.click('[data-xt=type]'); await p.locator('[data-rt]').first().click(); await p.click('#acrtprint'); await printed('맞춤 재시험', '#acrtp', 1);
   await ctx.close();
+  // 3) 공개 문서(개인정보 처리방침·이용약관)도 어두운 모드에서 인쇄하면 흰 종이에 어두운 글씨
+  for (const pg of ['privacy', 'terms']) {
+    const c = await browser.newContext({ colorScheme: 'dark', serviceWorkers: 'block' }); await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    const q = await c.newPage(); await q.goto(base + pg + '.html'); await q.emulateMedia({ media: 'print', colorScheme: 'dark' });
+    const [bg, ink] = await q.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (m[0] * .2126 + m[1] * .7152 + m[2] * .0722) / 255; }; const b = getComputedStyle(document.body).backgroundColor; return [lum(b === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : b), lum(getComputedStyle(document.querySelector('h1')).color)]; });
+    ok(`인쇄 ${pg}.html: 흰 바탕에 어두운 글자`, bg > .95 && ink < .45, `${bg.toFixed(2)} / ${ink.toFixed(2)}`); await c.close();
+  }
   ok('페이지 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
   assert.deepEqual(fails, []); console.log(`ACADEMY LAYOUT OK (${n})`);
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1; } finally { await browser.close(); srv.close(); }
