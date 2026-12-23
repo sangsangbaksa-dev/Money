@@ -9,6 +9,7 @@
 .acrow:hover:not(.static){border-color:var(--acc)}
 .acform{display:grid;gap:10px}
 .acform label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
+.acform label.btn{display:inline-flex;justify-self:start;font-size:inherit;color:var(--ink);white-space:normal;text-align:left;cursor:pointer} /* 파일 고르기 단추: 칸 이름(label) 모양을 받지 않게 */
 .acform input,.acform select,.card textarea,.acsel select,.acgr input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
 .acform.row{grid-template-columns:1fr auto;align-items:center}
 .acform.row:has(.short){grid-template-columns:1fr 90px auto}
@@ -23,6 +24,7 @@
 .actabs button{font:inherit;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;white-space:nowrap;min-height:40px}
 .actabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .acsub{margin:-4px 0 12px;color:var(--ink3);font-size:14px}
+.card>h2+.acsub{margin-top:6px} /* 카드 제목 바로 아래 설명이 제목에 붙지 않게 */
 .actable{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
 .actable th,.actable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .actable td .link{max-width:100%;overflow-wrap:anywhere;text-align:left}
@@ -68,6 +70,7 @@
 .acfoot{text-align:center;color:#666;font-size:11px;margin:12px 0 0}
 @page acp{size:A4 portrait;margin:15mm 10mm}
 .acsheets{overflow-x:auto}
+@media screen{.acsheet2{zoom:var(--acz,1)}}
 .acsheet2{position:relative;flex:none;background:#fff;color:#111;border:1px solid #ccc;margin:0 auto;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .acsheet2>*{position:absolute;box-sizing:border-box;margin:0}
 .acmk2,.acbit{background:#000}
@@ -131,7 +134,9 @@
   .acsel select{flex:1 1 100%;width:100%}
   .acstats div{padding:8px}.acstats b{font-size:18px}
   .actable{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;font-size:13px}
-  .actable td,.actable th{white-space:nowrap}
+  /* 제목·이름 칸만 한 줄로 두고, 설명 칸(취약 유형·상담 이유·틀린 문항)은 줄을 바꿔 폰 폭 안에 들어오게 해요. 누적 성적표(.acbk)는 아래에서 한 줄 유지 */
+  .actable th,.actable td:first-child{white-space:nowrap}
+  .actable button.link{white-space:nowrap}
   .aconesc b{font-size:34px}
 }
 @media screen and (min-width:900px){
@@ -145,12 +150,12 @@
 .actag .btn{justify-self:start}
 .actypes{display:grid;gap:8px;margin:12px 0}
 .actype{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 48px;gap:10px;align-items:center;font-size:14px}
-.actype small{color:var(--mut,#888)}
+.actype small{color:var(--ink3)}
 .actype i{display:block;height:10px;border-radius:6px;background:var(--line,#eee);overflow:hidden}
 .actype i b{display:block;height:100%;background:var(--acc)}
-.actype.low i b{background:#d9534f}
+.actype.low i b{background:var(--bad)}
 .actype em{font-style:normal;font-weight:700;text-align:right}
-.actype.low em{color:#d9534f}
+.actype.low em{color:var(--bad)}
 .acrtq{white-space:pre-wrap;line-height:1.75;margin:12px 0}
 @media print{.acrt details,#acrtprint,#acrtnew{display:none!important}}
 @media(max-width:520px){.actype{grid-template-columns:1fr 48px}.actype i{grid-column:1/-1;grid-row:2}}
@@ -197,6 +202,8 @@
 .acnext p{flex:1 1 220px;margin:0}.acnext p b{margin-right:6px;color:var(--acctx)}
 /* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
 @media print{
+  /* 종이 바탕: 앱의 회색·어두운 바탕(body{background:var(--bg)})이 종이에 칠해지지 않게 */
+  html:has(body.acprinting),body.acprinting{background:#fff!important;color-scheme:light}
   body.acprinting .acpr{--bg:#fff;--card:#fff;--soft:#f2f2f2;--ink:#000;--ink2:#222;--ink3:#555;--mut:#555;--line:#aaa;--acc:#222;--acctx:#000;--accbtn:#000;--accsoft:#eee;--bad:#000;--ok:#000;color:#000;background:#fff;color-scheme:light;box-shadow:none}
   body.acprinting .acpr .btn,body.acprinting .acpr .iconbtn,body.acprinting .acpr .actabs{display:none!important}
   body.acprinting .acpr button.link{color:inherit;background:none;border:0;padding:0;min-height:0;min-width:0;font:inherit;text-decoration:none;cursor:default}
@@ -226,4 +233,20 @@
   body.acprinting .acpr .actype i b,body.acprinting .acpr .actype.low i b{background:#222}
   body.acprinting .acpr .actype.low em{color:#000;text-decoration:underline}
   body.acprinting .acpr .acplan li{background:none;border-color:#999}
+  /* 시험 8개·유형 8개여도 학생 한 명이 A4 한 장에 들어가게 간격을 줄여요 */
+  body.acprinting :is(.acpr.acone,.acpr .acone) .aconeh{margin-bottom:2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .aconesc b{font-size:26pt}
+  body.acprinting :is(.acpr.acone,.acpr .acone) h3{margin:3mm 0 1mm;font-size:10.5pt}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acwarn{margin:1.5mm 0;padding:1.5mm 3mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acspark{max-width:95mm;margin:1mm 0 2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actable{margin:1mm 0}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actable :is(th,td){padding:1mm 1.5mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actypes{gap:1.2mm;margin:1.5mm 0}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan{gap:1.2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan li{padding:1.2mm 3mm}
 }
+/* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
+.acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}
+/* 명단 한 줄 고치기: 넓은 화면은 이름·학년·연락처·저장·취소 한 줄, 폰은 이름·학년 / 연락처 / 저장·취소 */
+.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px minmax(0,1.3fr) auto auto}
+@media (max-width:640px){.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px}.acform.row[data-edf] [name=p]{grid-column:1/-1}.acform.row[data-edf] .btn{grid-column:auto}}

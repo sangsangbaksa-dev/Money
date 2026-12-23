@@ -8,6 +8,10 @@ import { ansStr, fullAns } from '../domain/academy.js';
 const mm = v => `${Math.round(v * 100) / 100}mm`;
 const box = (x, y, w, h) => `left:${mm(x)};top:${mm(y)};width:${mm(w)};height:${mm(h)}`;
 
+// 화면 미리보기: 답안지(A4 폭)가 화면보다 넓으면 줄여서 오른쪽이 잘리지 않게 해요. 인쇄는 실제 크기 그대로(css의 @media screen에서만 zoom)
+export const fitSheets = () => { const b = document.getElementById('acsheets'); if (b) b.style.setProperty('--acz', Math.min(1, b.clientWidth / (SHEET.W * 96 / 25.4)).toFixed(3)); };
+addEventListener('resize', fitSheets);
+
 export function sheetHtml(org, cls, x, s) {
   const L = layout(x.n, x.choices), bits = codeBits(s.id || '', x.id), { MK, BW, BH, CS } = SHEET;
   return `<section class="acsheet2" style="width:${mm(SHEET.W)};height:${mm(SHEET.H)}">
