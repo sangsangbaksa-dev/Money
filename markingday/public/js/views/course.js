@@ -41,7 +41,10 @@ function draw(D) {
   <section class="card cfoot"><p><b>최종 선택은 꼭 학교 진로 선생님과 확인하세요.</b> 학교마다 여는 과목·학기·학점이 다르고, 대학 권장 과목은 바뀔 수 있습니다. 여기 표시된 조합은 참고용입니다.</p></section>`;
   const major = () => matchMajor($('#cMajor').value, D.majors);
   const showMatch = () => { const m = major(), v = $('#cMajor').value.trim(); $('#cMatch').textContent = !v ? '' : m ? `학과 묶음: ${m.label}` : '맞는 학과 묶음을 찾을 수 없습니다. 대학별 권장 과목은 "미확인"으로 표시됩니다.'; };
-  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+  // 적는 대로 저장해요. 다른 탭에 다녀와도 남아 있게
+  const keep = () => save(entered(read(names)));
+  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); keep(); }));
+  $('.course-in').addEventListener('input', keep);
   $('#cMajor').addEventListener('input', showMatch); showMatch();
   $('#cGo').addEventListener('click', () => run(D, names, major()));
   if (s.done) run(D, names, major(), true);
@@ -55,9 +58,11 @@ function read(names) {
   return { g: +segv('g') || 1, track: segv('track'), major: $('#cMajor').value.trim(), per: +$('#cPer').value || 4, text, checks, offered };
 }
 
+const entered = f => ({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, 3000), checks: f.checks });
+
 function run(D, names, m, quiet) {
   const f = read(names);
-  save({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, 3000), checks: f.checks, done: true });
+  save({ ...entered(f), done: true });
   const R = makePlans(D, { grade: f.g, track: f.track, major: m, offered: f.offered, records: recs(), per: f.per });
   const sun = suneungSet(D);
   const tag = n => `<span class="csub${sun.has(n) ? ' sun' : ''}${R.reco.core.has(n) ? ' core' : R.reco.rec.has(n) ? ' rec' : ''}">${esc(n)}</span>`;

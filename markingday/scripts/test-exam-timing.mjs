@@ -47,7 +47,8 @@ try {
     window.setInterval = fn => { timers.set(++seq, fn); return seq; };
     window.clearInterval = id => timers.delete(id);
     window.audio = {};
-    const { exam, startRun, restoreRun } = await import('/exam/session.js');
+    const { exam, startRun } = await import('/exam/session.js');
+    const { restoreRun } = await import('/exam/resume.js');
     const { go, registerViews } = await import('/core/router.js');
     const { S } = await import('/core/state.js');
     const $ = sel => document.querySelector(sel);

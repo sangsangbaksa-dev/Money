@@ -12,14 +12,14 @@ export const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
 export function bubbles(q, sess) {
   const m = sess.marks[q] || []; let h = '';
   const nc = sess.spec?.nch?.[q] === 4 ? 4 : 5; // 시험지로 만든 OMR은 문항마다 4지·5지가 달라요
-  for (let v = 1; v <= nc; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${v}</button>`;
+  for (let v = 1; v <= nc; v++) h += `<button type="button" class="b ${m.includes(v) ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${m.includes(v)}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${v}</button>`;
   return h;
 }
 // 숫자 칸 버튼을 화면낭독기가 읽을 이름 (예: 수험번호 3번째 자리)
 const digitName = (q, label) => /^id(\d)$/.test(q) ? `수험번호 ${+q[2] + 1}번째 자리` : /^(\d+)_(\d)$/.test(q) ? `${q.split('_')[0]}번 ${['백', '십', '일'][+q.split('_')[1]]}의 자리` : ({ g: '학년', c0: '반 십의 자리', c1: '반 일의 자리', n0: '번호 십의 자리', n1: '번호 일의 자리' })[q] || label || '숫자';
 export function digitCol(q, sess, label) {
   const m = sess.marks[q] || [];
-  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<span class="wr" id="w${q}">${m.length === 1 ? m[0] : ''}</span>` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-pressed="${m.includes(d)}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
 }
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };
@@ -48,7 +48,9 @@ document.addEventListener('keydown', e => {
     let hit = 0;
     for (let k = 1; k <= n && !hit; k++) { const q = (S.cur - 1 + k) % n + 1; if (empty(q)) hit = q; }
     e.preventDefault();
-    if (hit) jumpTo(hit); else toast('빈 문항이 없습니다.');
+    if (!hit) toast('빈 문항이 없습니다.');
+    else if (onStrip) { S.cur = hit; markCur(); } // 옮겨 적기 전에는 OMR이 없어 시험지 답 띠에서 옮겨요
+    else jumpTo(hit);
     return;
   }
   else if (/^[cCㅊ]$/.test(e.key)) { toggleFlag(S.curSess, S.cur); e.preventDefault(); return; }
@@ -144,7 +146,8 @@ export function renderOMR(el, sess, mode) {
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
   el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
-    ${at(572, H - 22, 140, 14, 'sfoot', '* 수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>`;
+    ${at(572, H - 22, 140, 14, 'sfoot', '* 수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 칸은 답안지를 오른쪽으로 밀면 나옵니다</p>' : ''}`;
+  if (live) { const sc = $('.omrscroll', el); sc.scrollLeft = sc.scrollWidth; } // 화면보다 넓으면 답란부터 보여요
   if (el.id === 'omr') setTimeout(markCur);
   initName(el);
   const hw = $('#hw', el); if (hw) hw.oninput = e => (sess.hw = e.target.value);
@@ -187,7 +190,7 @@ export function renderOMR(el, sess, mode) {
     after(b, q, answer, m);
   };
   function after(b, q, answer, m) {
-    $$(`.b[data-q="${q}"]`, el).forEach(x => x.closest('.chip')?.setAttribute('aria-pressed', x.classList.contains('on')));
+    $$(`.b[data-q="${q}"]`, el).forEach(x => (x.closest('.chip') || x).setAttribute('aria-pressed', x.classList.contains('on')));
     if (live && !sess.tr && answer && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }
     // 예비령 뒤에는 수험번호와 문형을 먼저 작성합니다. 첫 답까지 저장되도록 마킹 후 시작합니다.
     if (live && answer && document.body.classList.contains('locked')) { startNow(); toast('본령 전이므로 바로 시작했습니다.'); }

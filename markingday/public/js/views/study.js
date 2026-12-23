@@ -2,14 +2,15 @@ import { onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
-import { $, $$, app, dayDiff, esc, fmt, hm, rich, today, ymd } from '../core/util.js';
+import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, recs, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, isObj, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
+import { QUIZ_GOAL, quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
-import { focusRun } from './noise.js';
+import { goalRecs } from '../widgets/stats.js';
 import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 
@@ -34,14 +35,16 @@ export function askCardHTML() {
   return `<section class="card askcard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
-    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
+    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
 export async function runPlan(btn) {
-    const g = goalsData(), R = recs(), latest = {}; R.forEach(x => (latest[x.subject] = `${x.score}/${x.max}`));
+    const g = goalsData(), R = recs(), by = {}, latest = {}; R.forEach(x => (by[x.subject] ||= []).push(x));
+    for (const s in by) { const r = goalRecs(s, by[s], g.targets[s]).at(-1) || by[s].at(-1); latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
     const weak = {}; wrongItems().filter(w => w.status === 'open').forEach(w => { const k = `${w.rec.subject}${w.unit ? ' · ' + w.unit : ''}`; weak[k] = (weak[k] || 0) + 1; });
-    const wkBy = {}; studyLog().filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
+    const run = store.get('studyRun', null)?.subject, pomo = store.get('st.pomo', []), wkBy = {};
+    [...studyLog(), ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...Object.entries(runDays()).map(([date, sec]) => ({ date, sec, subject: run }))].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
     const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
@@ -65,7 +68,9 @@ const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
   const subj = r?.subject || store.get('studySub', '수학');
-  const todayBy = {}; log.filter(x => x.date === t).forEach(x => (todayBy[x.subject] = (todayBy[x.subject] || 0) + x.sec));
+  const todayBy = {}; const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
+  const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
+  if (r) addBy(r.subject, runDays(r)[t]); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
   const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
@@ -87,7 +92,7 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 잊을 때쯤 복습 안내` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="room">${icon('room')}<b>스터디방</b><span>초대 코드로 친구와 오늘·이번 주 공부 시간 순위</span></button><button class="qa" data-go="challenge">${icon('medal')}<b>공부 인증 챌린지</b><span>7일 연속 2시간 같은 목표 · 타이머로 자동 체크 · 완주 배지</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 퀴즈 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}/${QUIZ_GOAL}판` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="room">${icon('room')}<b>스터디방</b><span>초대 코드로 친구와 오늘·이번 주 공부 시간 순위</span></button><button class="qa" data-go="challenge">${icon('medal')}<b>공부 인증 챌린지</b><span>7일 연속 2시간 같은 목표 · 타이머로 자동 체크 · 완주 배지</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">
@@ -100,17 +105,18 @@ export function study() {
     </div>
   </section>`;
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
-  const begin = focus => { if (focusRun()) return toast('시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.'); store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
+  const begin = focus => { if (busy()) return; store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused) { x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.acc += (Date.now() - x.start) / 1000; x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
+    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused && busy()) return; if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
     $('#save').onclick = () => saveStudy();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
   $('#todo').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return; const list = todayTodos();
+    const b = e.target.closest('button'); if (!b) return; const list = todayTodos(t); // 화면을 켜 둔 채 자정이 지났으면 화면에 보이는 날의 목록을 고쳐요
     if (b.dataset.i) { const x = list[+b.dataset.i]; if (x) x.done = !x.done; } else if (b.dataset.del) list.splice(+b.dataset.del, 1);
-    setTodayTodos(list); study();
+    setTodayTodos(list, t); study();
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
@@ -118,9 +124,10 @@ export function study() {
   bindAsk();
   $('#add').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<form class="dlgbox form" novalidate><h3>순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="1440" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
+    d.innerHTML = `<form class="dlgbox form" role="dialog" aria-modal="true" aria-labelledby="addh" novalidate><h3 id="addh">순공 시간 직접 추가</h3><div class="row"><label>과목 <select name="s">${STUDY_SUBS.map(s => `<option>${s}</option>`).join('')}</select></label><label>분 <input name="m" type="number" min="1" max="1440" value="30" inputmode="numeric"></label></div><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">추가</button></div></form>`;
     document.body.append(d);
-    $('[data-x]', d).onclick = () => d.remove();
+    $('select', d).focus(); d.cancel = () => $('#add')?.focus();
+    $('[data-x]', d).onclick = () => { d.remove(); d.cancel(); };
     $('form', d).onsubmit = e => {
       e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
       if (min < 1) return toast('1분 이상 입력해 주세요');
@@ -132,7 +139,7 @@ export function study() {
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
-    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if (left > -3) bell('end'); saveStudy(true); } }
+    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
   };
@@ -144,12 +151,11 @@ export function addStudy(subject, sec, manual = false, date = today()) { if (sec
   // 챌린지 자동 체크 + 스터디방에 내 시간 올리기 (방에 없으면 아무것도 안 해요)
   const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine(); }
 export function saveStudy(done) {
-  const s = runningSec(), r = store.get('studyRun', null); if (!r) return;
-  const sec = r.focus ? Math.min(1500, s) : s, t0 = Number.isFinite(+r.t0) && +r.t0 > 0 ? +r.t0 : Date.now() - sec * 1000, d0 = ymd(new Date(t0));
-  // 자정을 넘겼으면 시작한 날과 오늘로 나눠 저장해요 (옛 기록은 시작 시각이 없어서 지금에서 거꾸로 셈해요)
-  if (d0 === today()) addStudy(r.subject, sec);
-  else { const mid = new Date(); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - t0) / 1000)); addStudy(r.subject, before, false, d0); addStudy(r.subject, sec - before); }
+  const r = store.get('studyRun', null); if (!r) return;
+  const days = runDays(r), s = runningSec();
+  // 타이머를 먼저 비워야 저장한 기록과 도는 타이머가 겹쳐 두 배로 세지 않아요(챌린지·스터디방)
   store.set('studyRun', null); stopNoise();
+  for (const d of Object.keys(days).sort()) addStudy(r.subject, days[d], false, d); // 자정을 넘겼으면 날짜별로 나눠 저장해요
   toast(s < 30 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (document.body.dataset.view === 'study') study();
 }

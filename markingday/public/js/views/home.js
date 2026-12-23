@@ -4,9 +4,10 @@ import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
 import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { hasNext } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
-import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
+import { renderExamCalendar, goalRecs, renderNextExam } from '../widgets/stats.js';
 import { toolCount } from './tools.js';
 import { SYSTEMS, TAMGU } from '../domain/data.js';
 import { isCurrent, pendingRun } from '../exam/draft.js';
@@ -76,7 +77,7 @@ export function home() {
     <button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정 ${icon('arrow')}</span></button>
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
-      ${tg.length ? tg.map(([s, v]) => { const l = latest[s]; const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
+      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
@@ -115,7 +116,7 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day 
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
   let best = null;
   for (const [sub, t] of Object.entries(targets || {})) {
-    const r = latest[sub], gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
+    const r = goalRecs(sub, recs.filter(x => x && x.subject === sub), t).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
     if (r && Number.isFinite(gap) && gap > 0 && (!best || gap > best.gap)) best = { sub, gap };
   }
   if (best) return { kind: 'goal', ...best, text: `${best.sub} 목표까지 ${best.gap}점`, btn: '한 교시 연습' };
@@ -130,7 +131,7 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day 
 
 function homeStep(records, targets, dueN, history) {
   if (pendingRun() && isCurrent()) {
-    const exam = S.run.queue.slice(S.run.i).some(q => q && !q.brk);
+    const exam = hasNext(S.run);
     return { kind: 'resume', label: '이어서 하기', title: exam ? '진행 중인 시험' : '채점할 답안',
       detail: exam ? '시험 시간은 계속 흐르고 있습니다.' : '제출한 답안의 채점을 마치면 시험 기록에 저장됩니다.', btn: exam ? '시험 이어 보기' : '채점 이어 하기' };
   }
@@ -147,7 +148,7 @@ function runNext(n, rec) {
   if (n.kind === 'resume') {
     if (!pendingRun() || !isCurrent()) return go('setup');
     setSys(S.run.cfg?.sys);
-    return go(S.run.queue.slice(S.run.i).some(q => q && !q.brk) ? 'exam' : 'score');
+    return go(hasNext(S.run) ? 'exam' : 'score');
   }
   if (n.kind === 'review') return go('notes', { dueToday: true });
   if (n.kind === 'replay') return go('drill', { replayId: n.id });

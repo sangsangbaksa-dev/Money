@@ -1,19 +1,20 @@
-import { go } from '../core/router.js';
-import { DAY, S, SUBJ, setSys } from '../core/state.js';
+import { DAY, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
+import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
+import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
 import { canStart } from './draft.js';
 
 // ───────── 시험 설정 ─────────
 export function setup() {
-  let mode = store.get('lastMode', 'suneung');
+  let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
   const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
@@ -50,14 +51,10 @@ export function setup() {
   ranges.one = '한 교시만';
   if (!Object.hasOwn(ranges, cfg.scope)) cfg.scope = 'day';
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
-  // 시험 중에 뒤로 가기를 누르면 여기로 와요. 보던 시험으로 돌아갈 길을 둬요 (시험 시계는 그대로 가고 있어요)
-  const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
-  const waiting = !cur && S.run?.done?.filter(q => !q.saved);
-  const resume = waiting?.length ? `<div class="card resumerun"><p><b>채점할 답안이 있습니다</b><small>${esc(waiting[0].title)} · 남은 과목 ${waiting.length}개</small></p><button type="button" class="btn pri" id="resume">채점 이어하기</button></div>` : cur ? `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
   const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
-  ${pageTitle('시험 보기', '', scan)}${resume}
+  ${pageTitle('시험 보기', '', scan)}${resumeCard()}
   <div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
     `<button type="button" data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>
     <div class="stage-layout">
@@ -107,7 +104,7 @@ export function setup() {
   </div>
     <div class="fstart"><div id="exam-summary" aria-live="polite"></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
   </form>`;
-  $('#resume')?.addEventListener('click', () => { if (S.run) { setSys(S.run.cfg.sys); go(waiting?.length ? 'score' : 'exam'); } else setup(); });
+  bindResume(setup);
   const f = $('#f');
   $('#to-sound').onclick = () => {
     $('#setup-audio').scrollIntoView({ block: 'start' });
@@ -179,9 +176,10 @@ export function setup() {
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
   const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
   const paintLast = () => {
-    const n = subName(), el = $('#lastline'), r = n ? recs().filter(x => x.subject === n).pop() : null;
+    const n = subName(), el = $('#lastline'), all = n ? recs().filter(x => x.subject === n) : [], r = all[all.length - 1];
     el.hidden = !r; if (!r) return;
-    const tg = +goalsData().targets[n] || 0, gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
+    const goal = +goalsData().targets[n] || 0, tg = targetMax(n, all, goal) === maxOf(r) ? goal : 0, // 만점이 다른 목표와는 견주지 않습니다
+       gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
     el.innerHTML = `<b>지난번 ${esc(n)}</b> ${r.date.slice(5).replace('-', '/')} · ${r.score}/${r.max}점 · 틀린 ${r.wrong.length}문항${tg ? ` · 목표 ${tg}점${gap > 0 ? `까지 ${gap}점` : ' 달성'}` : ''}`;
   };
   // 교시를 바꿔도 작성하던 목표는 원래 과목에 남겨 둡니다.

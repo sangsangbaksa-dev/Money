@@ -11,7 +11,7 @@ export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
     <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 알려 드립니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
-    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" capture="environment" hidden></label><span class="muted" id="phname"></span>
+    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">${icon('spark')}풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
@@ -29,8 +29,10 @@ const photoLabel = f => {
   return `${name} (${size}) · 다른 사진을 고르려면 다시 누르세요`;
 };
 
+// 풀이를 받는 중에 다른 탭에 다녀오면 화면이 새로 그려져서, 마지막 풀이는 바깥에 둬요
+let last = null;
+addEventListener('md-user', () => { last = null; });
 export function bindPhoto() {
-  let last = null;
   $('#phimg').onchange = e => { const f = e.target.files[0]; $('#phname').textContent = f ? photoLabel(f) : ''; };
   $('#aiphoto').onclick = async e => {
     const f = $('#phimg').files[0];
@@ -53,7 +55,7 @@ export function bindPhoto() {
     if (!last) return;
     const typed = last.k ? '' : $('#phkey').value.trim(), k = last.k || normPhotoAns(typed);
     if (typed && !k) return toast('정답은 ①~⑤나 숫자로 넣어 주세요');
-    addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim });
+    if (!addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim })) return toast('사진 풀이는 100개까지 보관합니다. 오답노트에서 해결하거나 지운 뒤 다시 저장해 주세요');
     last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
     toast('오답노트의 "사진 풀이"에 넣었습니다');
   };

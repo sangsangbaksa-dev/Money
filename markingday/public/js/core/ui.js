@@ -21,11 +21,12 @@ export const I = {
 export const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 export function ask(msg, ok = '확인', cancel = '취소') {
   return new Promise(res => {
-    const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><p></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
+    const d = document.createElement('div'), prev = document.activeElement; d.className = 'dlg';
+    const back = () => { if (prev?.isConnected && !prev.matches('body,input,textarea,select')) prev.focus({ preventScroll: true }); }; // 닫으면 누르던 단추로
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="askm"><p id="askm"></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
     $('p', d).textContent = msg;
-    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); } };
-    d.cancel = () => res(false);
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); back(); res(b.dataset.a === '1'); } };
+    d.cancel = () => { back(); res(false); };
     document.body.append(d); $('[data-a="1"]', d).focus();
   });
 }
@@ -40,6 +41,13 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); f[n].focus();
 });
 export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
-export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
+// 연달아 뜨면 먼저 뜬 것을 위로 올려 겹치지 않게 해요. 같은 글은 하나만 두고, 셋까지만 보여 줘요
+export function toast(msg) {
+  document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg) x.remove(); });
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t);
+  const old = [...document.querySelectorAll('.toast')].slice(0, -1); old.slice(0, -2).forEach(x => x.remove());
+  let up = t.offsetHeight + 8; old.slice(-2).reverse().forEach(x => { x.style.marginBottom = up + 'px'; up += x.offsetHeight + 8; });
+  setTimeout(() => t.remove(), 3500);
+}
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
 export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;

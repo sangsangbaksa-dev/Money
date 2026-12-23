@@ -1,10 +1,14 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
 import { CONFIG } from '../config.js';
+import { mergeRecord } from './merge-record.js';
+import { prunePapers } from './paper.js';
+import { syncKv } from './sync-kv.js';
 
 // 계정 방식: 로그인한 사람의 기록·노트·공부 데이터는 전부 계정(서버)에 저장하고, 기기에는 빠르게 쓰기 위한 사본만 둬요.
 // 기기에만 두는 값: 진행 중 타이머, 화면 설정, 캐시, 이 기기 체험 기록 등. 나머지 md.* 키는 모두 계정에 올려요.
-const DEVICE = new Set(['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
-  'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated']);
+const DEVICE = new Set(['records', 'deleted', 'revived', 'kvStamp', 'kvBase', 'lastSync', 'owner', 'proCache', 'uid', 'theme', 'mig', 'seenWelcome', 'aiCache', 'aiUse', 'aiCapHits',
+  'plusTrial', 'plusTrialUsed', 'plusWait', 'plusAsk', 'lastAsk', 'studyRun', 'studyNoise', 'st.pomoRun', 'st.pomoNext', 'recPick', 'toolsRecent', 'lastMode', 'coachFree', 'reloadAt', 'updated',
+  'ai2.mental']); // 상담 글은 화면에 약속한 대로 이 기기에만 둬요. 로그아웃하면 지워요(wipeLocal)
 export const isSyncKey = k => !!k && !DEVICE.has(k) && !/Draft$|Run$/.test(k) && /^[A-Za-z0-9_.-]{1,48}$/.test(k);
 // 예전 이름을 쓰는 코드(store.js)를 위해 남겨 둬요
 export const SYNC_KEYS = { includes: isSyncKey };
@@ -58,8 +62,13 @@ export const endRecovery = () => { recovering = false; };
 // 이 기기의 데이터가 누구 것인지(md.owner). 다른 계정이 로그인하면 앞 사람 사본을 지우고 새 계정 것을 받아요.
 // 주인이 없는 예전 기기 기록(가입 전 로컬 모드)은 처음 로그인한 계정으로 옮겨요.
 const lsKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('md.')) out.push(k.slice(3)); } } catch {} return out; };
+// 로그아웃하거나 계정이 바뀌어도 남기는 값: 화면 설정과 이 기기에서 센 체험·무료 사용 날짜뿐이에요.
+// 나머지 md.*(기록, 쓰던 글, 답안, 켜 둔 타이머 등)와 시험지 파일은 모두 지워요. 새 키를 만들면 저절로 지워지는 쪽이에요
+const KEEP = new Set(['theme', 'uid', 'seenWelcome', 'mig', 'plusTrial', 'plusTrialUsed', 'plusWait', 'coachFree']);
 export function wipeLocal() {
-  for (const k of lsKeys()) if (isSyncKey(k) || ['records', 'deleted', 'kvStamp', 'lastSync', 'owner', 'proCache', 'examRun'].includes(k)) localStorage.removeItem('md.' + k);
+  for (const k of lsKeys()) if (!KEEP.has(k)) localStorage.removeItem('md.' + k);
+  globalThis.dispatchEvent?.(new Event('md-wipe'));
+  return prunePapers([]).catch(() => {}); // 시험지 파일(IndexedDB)은 조금 뒤에 다 지워져요
 }
 function claim() {
   if (!user) return;
@@ -132,7 +141,12 @@ export async function resetPassword(email) {
   if (error) throw error;
 }
 // 로그아웃하면 이 기기의 사본도 지워요 (다음 사람이 보지 못하게). 기록은 계정에 남아 있어요
-export async function signOut() { const c = await client(); try { await c?.auth.signOut(); } catch {} try { localStorage.removeItem(`sb-${ref}-auth-token`); } catch {} wipeLocal(); user = null; profile = null; emit(); }
+export async function signOut() {
+  const c = await client(); try { await c?.auth.signOut(); } catch {}
+  try { localStorage.removeItem(`sb-${ref}-auth-token`); } catch {}
+  const files = wipeLocal(); user = null; profile = null; emit();
+  await Promise.race([files, new Promise(r => setTimeout(r, 3000))]); // 파일 지우기가 늦어도 로그아웃은 끝나요
+}
 export async function refreshProfile() { await loadProfile(); return isPro(); }
 
 export function checkoutUrl() {
@@ -158,35 +172,29 @@ async function fetchAll(page, size = 1000) {
     if (!part || !part.length) return { data, error: null }; // 서버 행 제한이 1000보다 작아도 빈 페이지가 나올 때까지 받아요
   }
 }
-const readStamp = () => { try { return JSON.parse(localStorage.getItem('md.kvStamp')) || {}; } catch { return {}; } };
-// 지금 저장된 stamp 위에 이번 sync에서 쓴 키만 얹어요. 동기화 도중 로컬에서 더 최근에 바뀐 키는 그대로 둬요
-export function mergeStamp(cur, wrote) {
-  const out = { ...cur };
-  for (const k in wrote) if (!((out[k] || 0) > wrote[k])) out[k] = wrote[k];
-  return out;
-}
 export async function sync(store) {
   if (!user) return { skipped: true };
   const before = JSON.stringify(store.get('records', []));
   const local = (x => (Array.isArray(x) ? x : []).filter(r => r && r.id != null))(store.get('records', []));
   const deleted = store.get('deleted', []);
+  // 백업으로 되살린 기록은 서버에 '지움'으로 남아 있어도 다시 올려요
+  const revived = () => (x => (Array.isArray(x) ? x : []))(store.get('revived', [])), sentBack = revived(), back = new Set(sentBack.filter(id => !deleted.includes(id)));
   const { data: rows, error } = await fetchAll((a, b) => sb.from('records').select('id, data, deleted').order('id').range(a, b));
   if (error) throw error;
   const remote = new Map(rows.map(r => [r.id, r]));
-  const gone = new Set([...deleted, ...rows.filter(r => r.deleted).map(r => r.id)]);
+  const gone = new Set([...deleted, ...rows.filter(r => r.deleted && !back.has(r.id)).map(r => r.id)]);
   const merged = new Map();
-  // 기록은 바뀌지 않지만 시험 메모는 나중에 고쳐요: memoAt이 더 최근인 쪽 메모를 쓰고, 이 기기가 이기면 서버에도 올려요
-  const loc = new Map(local.filter(r => r && r.id != null).map(r => [r.id, r])), memoUp = [];
+  // 메모·등급·AI 코칭은 채점 뒤에도 바뀌어요. 이 기기가 더 최근이면 서버에도 올려요
+  const loc = new Map(local.map(r => [r.id, r])), editUp = [];
   for (const r of rows) if (!r.deleted) {
-    const l = loc.get(r.id), d = r.data || {};
-    const lt = +l?.memoAt || 0, rt = +d.memoAt || 0;
-    if (l && (l.memo || '') !== (d.memo || '') && (lt > rt || (lt === rt && l.memo && !d.memo))) {
-      const m = { ...d, memo: l.memo || undefined, memoAt: lt || undefined }; merged.set(r.id, m); memoUp.push(m);
-    } else if (r.data || l) merged.set(r.id, r.data || l);
+    const { rec, up } = mergeRecord(loc.get(r.id), r.data);
+    if (rec) merged.set(r.id, rec);
+    if (up) editUp.push(rec);
   }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
-  const up = local.filter(r => !remote.has(r.id) && !gone.has(r.id)).concat(memoUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r }));
+  // deleted도 꼭 적어요: 지운 기록과 한 번에 올리면 빠진 칸이 null로 채워져 서버가 전부 거절해요
+  const up = local.filter(r => (!remote.has(r.id) || remote.get(r.id).deleted) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: user.id, data: r, deleted: false }));
   const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: user.id, data: {}, deleted: true }));
   if (up.length || del.length) { const { error: e } = await sb.from('records').upsert([...up, ...del]); if (e) throw e; }
   // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
@@ -197,19 +205,11 @@ export async function sync(store) {
     .concat(nowR.filter(r => !loc.has(r.id) && !merged.has(r.id)))
     .sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
   store.set('records', fresh); store.set('deleted', newDel);
+  if (sentBack.length) store.set('revived', revived().filter(id => !sentBack.includes(id)));
 
   const { data: kv, error: e2 } = await fetchAll((a, b) => sb.from('user_data').select('key, value, updated_at').order('key').range(a, b));
   if (e2) throw e2;
-  const stamp = { ...store.get('kvStamp', {}) }, wrote = {};
-  const push = [], pulled = [], now = Date.now();
   const keys = new Set([...(kv || []).map(r => r.key), ...lsKeys()].filter(isSyncKey));
-  for (const k of keys) {
-    const r = kv?.find(x => x.key === k), has = localStorage.getItem('md.' + k) !== null;
-    const lt = stamp[k] || 0, rt = r ? Date.parse(r.updated_at) : 0;
-    if (r && (rt > lt || !has)) { localStorage.setItem('md.' + k, JSON.stringify(r.value)); stamp[k] = rt; wrote[k] = rt; pulled.push(k); }
-    else if (has && (lt > rt || !r)) { const t = lt || now; stamp[k] = t; wrote[k] = t; push.push({ user_id: user.id, key: k, value: store.get(k, null), updated_at: new Date(t).toISOString() }); }
-  }
-  for (let i = 0; i < push.length; i += 50) { const { error: e3 } = await sb.from('user_data').upsert(push.slice(i, i + 50)); if (e3) throw e3; }
-  localStorage.setItem('md.kvStamp', JSON.stringify(mergeStamp(readStamp(), wrote)));
-  return { count: fresh.length, changed: pulled.length > 0 || JSON.stringify(fresh) !== before };
+  const pulled = await syncKv({ rows: kv || [], keys, uid: user.id, upsert: async l => { const { error: e3 } = await sb.from('user_data').upsert(l); if (e3) throw e3; } });
+  return { count: fresh.length, changed: pulled || JSON.stringify(fresh) !== before };
 }

@@ -26,6 +26,24 @@ const readRecs = () => { const R = store.get('records', []); return Array.isArra
 export const useStore = s => { if (s?.get && s?.set) store = s; };
 export { TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap } from './stats-parts.js';
 
+// ───────── 만점이 섞인 과목 ─────────
+// 한국사 수능형(50점)과 내신(100점)처럼 만점이 다른 기록은 원점수로 섞어 계산하지 않아요
+export const maxOf = r => (+r?.max > 0 ? +r.max : 100);
+const byDate = l => l.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+// 가장 최근 기록과 만점이 같은 기록만 (날짜순)
+export function sameMax(list) {
+  const l = byDate(list), m = l.length ? maxOf(l[l.length - 1]) : 0;
+  return l.filter(r => maxOf(r) === m);
+}
+// 목표 점수의 만점: 수능 만점(한국사·탐구 50, 그 밖 100) 기록이 있으면 그것, 없으면 목표가 들어가는 가장 작은 만점
+export function targetMax(subject, list, target) {
+  const t = +target, ms = [...new Set(list.map(maxOf))].sort((a, b) => a - b), std = subject === '한국사' || isTam(subject) ? 50 : 100;
+  if (!(t > 0)) return null;
+  return ms.includes(std) && t <= std ? std : ms.find(m => t <= m) ?? null;
+}
+// 목표와 견줄 수 있는 기록 (날짜순)
+export const goalRecs = (subject, list, target) => { const m = targetMax(subject, list, target); return byDate(list).filter(r => maxOf(r) === m); };
+
 // ───────── 1. 등급컷 ─────────
 export const getCuts = recId => { const all = store.get('cuts', {}); const c = isObj(all) ? all[recId] : null; return Array.isArray(c) ? c : null; };
 const normCuts = cuts => [...Array(8)].map((_, i) => (Array.isArray(cuts) && fin(cuts[i]) ? +cuts[i] : null));
@@ -72,7 +90,9 @@ export function renderCutEditor(container, rec, onSave) {
     if (c.some(v => v !== null)) next[rec.id] = c; else delete next[rec.id];
     store.set('cuts', next);
     out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
-    onSave?.(g, c);
+    // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요
+    const typed = fin(rec.grade) && +rec.grade !== gradeFromCuts(rec.score, saved) ? rec.grade : null;
+    onSave?.(g ?? typed, c);
     return g;
   };
   form.onclick = e => {

@@ -15,6 +15,7 @@ export const onNavigate = f => leaveHooks.push(f);
 // 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
 export const tabOf = {};
 export const hasView = v => !!views[v];
+export const viewNames = () => Object.keys(views); // 검사(smoke)가 전 화면을 빠짐없이 열 때 써요
 // 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요
 let gate = null;
 export const setGate = f => { gate = f; };
@@ -30,7 +31,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
-  const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
+  const from = document.body.dataset.view, leftExam = from === 'exam' && v !== 'exam';
   // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
   if (leftExam) { if (v !== 'score') silence(); stopNoise(); }
   else if (document.body.dataset.view === 'score' && v !== 'score') silence();
@@ -43,9 +44,18 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   const tab = tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   views[v](arg);
+  // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
+  $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
   const app = $('#app'); if (app) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); }
   try { window.scrollTo(0, 0); } catch {}
+  nameScreen(from && v !== from); if (from && v !== from) setTimeout(() => { if (document.body.dataset.view === v) nameScreen(true); }, 400); // 자료를 받아 한 번 더 그리는 화면도 있어요
+}
+// 화면을 옮기면 창 제목을 바꾸고, 초점이 사라졌으면 새 화면 제목에 둬요 (키보드·화면낭독기가 처음부터 다시 헤매지 않게)
+const APP_NAME = document.title;
+function nameScreen(moved) {
+  const h = $('#app h1') || $('#app .et-sub b'), t = h?.textContent.trim(); document.title = t && document.body.dataset.view !== 'home' ? `${t} · 수능실전` : APP_NAME;
+  const a = document.activeElement; if (moved && h && (!a || a === document.body)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });

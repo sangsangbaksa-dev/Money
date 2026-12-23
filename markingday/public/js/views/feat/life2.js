@@ -1,7 +1,7 @@
 // 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay } = api;
+  const { store, app, $, $$, esc, head, toast, ask, recs, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
 
   const V = (name, fn, ic, title, sub) => {
     api.addView(name, fn, 'home');
@@ -13,7 +13,6 @@ export function register(api) {
 
   // ───────── 공통 도우미 ─────────
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
-  const studyByDay = () => { const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; };
   const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
   const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -26,7 +25,12 @@ export function register(api) {
 
   // ───────── 4. 한 줄 다짐·회고 ─────────
   const diaryData = () => { const o = obj('lf.diary'); const r = {}; Object.keys(o).forEach(k => { if (isDay(k) && isObj(o[k]) && (o[k].p || o[k].r)) r[k] = { p: String(o[k].p || ''), r: String(o[k].r || '') }; }); return r; };
-  const hl = (s, q) => { const e = esc(s); if (!q) return e; const qe = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return e.replace(new RegExp(qe, 'gi'), m => `<mark>${m}</mark>`); };
+  // 원문에서 찾은 뒤 조각마다 esc해요. esc한 글에서 찾으면 &#39; 같은 글자 안쪽이 갈라져요
+  const hl = (s, q) => {
+    if (!q) return esc(s); let out = '', i = 0;
+    for (const m of String(s).matchAll(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'))) { out += `${esc(s.slice(i, m.index))}<mark>${esc(m[0])}</mark>`; i = m.index + m[0].length; }
+    return out + esc(s.slice(i));
+  };
   const dState = { q: '', n: 20 };
 
   function diaryView(arg) {
@@ -76,7 +80,8 @@ export function register(api) {
 
   // ───────── 5. 성장 카드 ─────────
   function streakDays() {
-    const set = new Set(studyLog().filter(x => x.sec > 0).map(x => x.date)); recs().forEach(r => set.add(r.date));
+    // 공부 시간은 홈과 같은 기준(공부 탭 + 뽀모도로 + 도는 타이머)
+    const set = new Set(Object.entries(api.dayTotals(3650)).filter(([, s]) => s > 0).map(([d]) => d)); recs().forEach(r => set.add(r.date));
     let d = today(); if (!set.has(d)) d = addDays(d, -1);
     let n = 0; while (set.has(d)) { n++; d = addDays(d, -1); }
     return n;
@@ -175,7 +180,7 @@ export function register(api) {
       font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
     }
     // 공부 시간
-    const sb = studyByDay(); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
+    const sb = api.dayTotals(7); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
     x.fillStyle = C.card; rr(80, 690, 560, 310, 32); x.fill();
     font(700, 28); text('최근 7일 공부', 128, 750, C.ink2);
     font(800, 56); text(tot ? hm(tot) : '0분', 128, 822, C.ink);
@@ -191,15 +196,18 @@ export function register(api) {
   }
 
   // ───────── 6. 데이터 관리 ─────────
-  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync']);
-  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
-  const mdKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && !SKIP.has(n)) k.push(n); } } catch {} return k.sort(); };
+  // 이 기기·이 계정에만 뜻이 있는 값은 백업에 넣지도, 되돌리지도 않아요(owner를 되돌리면 다른 계정 데이터로 보고 전부 지워요)
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.kvBase', 'md.lastSync', 'md.owner', 'md.deleted', 'md.revived']);
+  // 진행 중인 시험·타이머도 넣지 않아요. 옛 백업을 되돌리면 지금 답안이 지워지거나 며칠 전 타이머가 이어져요
+  const skip = k => SKIP.has(k) || /Run$/.test(k) || k === 'md.st.pomoNext';
+  const NAMES = { examRun: '진행 중인 시험', records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
+  const mdKeys = all => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && (all || !skip(n))) k.push(n); } } catch {} return k.sort(); };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
   const keyLabel = k => { const s = k.slice(3); if (NAMES[s]) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
 
   function backupView() {
     const keys = mdKeys();
-    const sizes = keys.map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
+    const sizes = mdKeys(true).map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
     const grouped = {}; sizes.forEach(([k, v]) => { const l = keyLabel(k); grouped[l] = (grouped[l] || 0) + v; });
     const top = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
     const used = sizes.reduce((s, [, v]) => s + v, 0);
@@ -259,7 +267,7 @@ export function register(api) {
         : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
       if (!src) return bad('수능실전 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
       if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
-      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !SKIP.has(k) && typeof v === 'string' && k.length < 200);
+      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !skip(k) && typeof v === 'string' && k.length < 200);
       if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
       const broken = entries.filter(([, v]) => { try { JSON.parse(v); return false; } catch { return true; } });
       if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
@@ -268,9 +276,14 @@ export function register(api) {
       const overlap = entries.filter(([k]) => localStorage.getItem(k) != null).length;
       if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
       if ($('#lfbSafe').checked) exportAll(true);
-      let fail = 0;
-      entries.forEach(([k, v]) => { try { store.set(k.slice(3), JSON.parse(v)); if (localStorage.getItem(k) == null) fail++; } catch { fail++; } });
-      if (fail) return bad(`${fail}개 항목을 저장하지 못했습니다. 저장 공간이 부족할 수 있습니다.`);
+      // 하나라도 기기에 못 쓰면 전부 되돌려요. 반만 바뀐 채로 두지 않아요
+      const was = entries.map(([k]) => [k, localStorage.getItem(k)]);
+      if (!entries.every(([k, v]) => store.set(k.slice(3), JSON.parse(v), { durable: true }))) {
+        was.forEach(([k]) => localStorage.removeItem(k));
+        was.forEach(([k, v]) => { try { if (v != null) localStorage.setItem(k, v); } catch {} });
+        return bad('저장 공간이 부족해 복원하지 못했습니다. 지금 데이터는 그대로입니다. 필요 없는 기록을 지운 뒤 다시 시도하세요.');
+      }
+      try { revive(JSON.parse(src['md.records'] || '[]').map(r => r?.id).filter(id => id != null)); } catch {}
       toast('복원했습니다. 화면을 새로 불러옵니다.');
       setTimeout(() => location.reload(), 1000);
     };

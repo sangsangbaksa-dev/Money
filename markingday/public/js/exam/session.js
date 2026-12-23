@@ -10,38 +10,19 @@ import { ac, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper } from '../lib/paper.js';
 import { keepAwake } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
-import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, suddenEvent } from './guard.js';
+import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
 import { breakTimes, cueClock, eventDue } from './timing.js';
 import { checkSheet, markCur, renderOMR } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
+import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
-import { ownRun, startOwner } from './draft.js';
+import { startOwner } from './draft.js';
 
 export function makeSession(key, c) {
   const spec = SUBJ()[key];
   let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
   if (choice === undefined) choice = null;
   return { key, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
-}
-// 새로고침 전에 남겨 둔 시험(guard.js saveRun)을 되살려요. JSON에 빠지는 배점 함수(defaultPts)는 다시 붙이고,
-// 꺼져 있던 시간은 화면 이탈로 세지 않아요. 6시간 지났거나 남은 교시와 미채점 답안이 모두 없으면 null
-export function restoreRun(x) {
-  const r = x?.run;
-  if (!ownRun(r) || !Array.isArray(r?.queue) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length || !(Date.now() - x.at < 6 * 3600e3)) return null;
-  // 쉬는 시간에 그만둔 경우 아직 보지 않은 뒷과목은 채점 목록에서 제외합니다.
-  const completed = r.queue.slice(0, r.i).filter(q => q && !q.brk);
-  r.done = completed.slice(0, r.done?.length ?? completed.length);
-  if (!r.queue.slice(r.i).some(q => q && !q.brk) && !r.done.some(q => !q.saved)) return null;
-  const c = r.cfg || {}; setSys(c.sys);
-  for (const q of r.queue) if (q && !q.brk) {
-    const fresh = q.ce ? customSpec(q.ce) : q.key === 'naesin' ? naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }) : SUBJ()[q.key];
-    if (!fresh) return null;
-    q.spec = { ...fresh, ...q.spec, defaultPts: fresh.defaultPts };
-  }
-  if (r.queue[r.i]) r.queue[r.i].awayAt = null;
-  r.owner ??= startOwner();
-  r.speaking = false; // JSON으로 끊긴 같은 교시 연결을 다시 이어요
-  return r;
 }
 export function startRun(mode, c) {
   setSys(c.sys); let queue;
@@ -87,7 +68,7 @@ export function stripHTML(sess) {
   const short = sess.spec.short || [], s = sess.strip || {};
   return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시합니다 · 채점은 OMR에 옮겨 적은 답으로만 진행됩니다</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
     return `<div class="sr" data-r="${q}">${flagBtn(q, sess)}<span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
-      : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
+      : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${+s[q] === v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 export function bindStrip(el, sess) {
   const set = (q, v) => {
@@ -102,7 +83,7 @@ export function bindStrip(el, sess) {
     const f = e.target.closest('.fl'); if (f) return toggleFlag(sess, f.dataset.f);
     const b = e.target.closest('.sb'); if (!b) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
-    $$(`.sb[data-q="${q}"]`, el).forEach(x => x.classList.toggle('on', !on && x === b));
+    $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
   el.oninput = e => { const t = e.target; if (t.matches('.si')) set(t.dataset.q, t.value.trim()); };
@@ -111,6 +92,10 @@ export function exam(scheduledStart) {
   const sess = S.run.queue[S.run.i];
   if (!sess) { stopNoise(); return go('score'); }
   if (sess.brk) return breakView(sess);
+  // 한 번도 열지 않았는데 이미 끝날 시각이 지난 교시는 채점 목록에 넣지 않아요.
+  // 종이 답안지는 휴대폰이 잠든 사이에도 풀었을 수 있어서 그대로 채점하게 둬요
+  const begin = sess.at ?? scheduledStart;
+  if (S.run.cfg.omr !== 'paper' && sess.t0 == null && begin != null && begin + sess.spec.min * 60000 <= Date.now()) return skipPast(begin);
   const key = S.run.mode === 'suneung' ? sess.key : 'naesin';
   const spec = sess.spec, prep = prepSeconds(key, S.run.cfg), total = spec.min * 60, digital = S.run.cfg.omr !== 'paper';
   const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
@@ -172,13 +157,19 @@ export function exam(scheduledStart) {
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
   if (fresh && !eng && S.run.noise?.paper && !S.run.muted && Date.now() < sess.t0 + total * 1000) warmPages();
   $('#keys').onclick = showKeys;
-  $('#stop').onclick = async () => { if (await ask('시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기') && sess === S.run?.queue[S.run.i]) { S.run = null; saveRun(true); silence(); stopNoise(); go('home'); } };
+  $('#stop').onclick = async () => {
+    const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
+    if (!(await ask(prev ? `이 교시를 그만두시겠습니까? 이 교시는 저장되지 않고, 앞에서 본 ${prev}과목은 채점할 수 있습니다.` : '시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기')) || sess !== S.run?.queue[S.run.i]) return;
+    if (prev) S.run.i = S.run.queue.length; else S.run = null;
+    saveRun(true); silence(); stopNoise(); go(prev ? 'score' : 'home');
+  };
   let busy = false;
   $('#submit').onclick = async () => {
     if (busy) return; busy = true;
     try {
       if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && sess === S.run?.queue[S.run.i]) startTransfer(); return; }
-      if (digital && !(await checkSheet(sess))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
+      // 종이 답안지도 확인을 받아요. 묻는 동안 시간이 끝났으면 아래에서 걸러요
+      if (digital ? !(await checkSheet(sess)) : !(await ask('시험을 끝내시겠습니까? 끝낸 뒤에는 되돌릴 수 없습니다.', '시험 끝내기'))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
     } finally { busy = false; }
   };
   startNow = () => {

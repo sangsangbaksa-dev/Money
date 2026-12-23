@@ -17,10 +17,10 @@ const chg = v => (v == null ? '-' : v > 0 ? `▲${v}` : v < 0 ? `▼${-v}` : '0'
 
 function tableHtml(book) {
   const rows = sortBook(book.rows, sortBy);
-  return `<table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
+  return `<div class="acbkw"><table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
   <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${esc(r.s.name)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
-  <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table>`;
+  <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
 }
 
 export function bookHtml(st, data) {
@@ -77,11 +77,11 @@ export async function orgSummaryHtml(cls) {
     } catch { return { c, s: null }; }
   });
   const text = [summaryText([], today()), ...sums.map(({ c, s }) => (s ? summaryText([{ name: c.name, s }]).split('\n').slice(1).join('\n') : `${c.name}: 불러오지 못했습니다`))].join('\n');
-  return `<table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>채점</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => (!s ? `<tr><td>${esc(c.name)}</td><td colspan="6" class="muted">불러오지 못했습니다</td></tr>` : `<tr>
+  return `<div class="acbkw"><table class="actable acbk acorgsum"><thead><tr><th>반</th><th>학생</th><th>최근 시험</th><th>반 평균</th><th>변화</th><th>채점</th><th>살펴볼 학생</th></tr></thead><tbody>${sums.map(({ c, s }) => (!s ? `<tr><td>${esc(c.name)}</td><td colspan="6" class="muted">불러오지 못했습니다</td></tr>` : `<tr>
     <td><button class="link" data-cls="${esc(c.id)}">${esc(c.name)}</button></td><td>${s.students}</td>
     <td>${s.last ? `${esc(String(s.last.date).slice(5))} ${esc(s.last.title)}` : '<span class="muted">채점 전</span>'}</td>
     <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>${gradeCell(s)}
-    <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`)).join('')}</tbody></table>
+    <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`)).join('')}</tbody></table></div>
     <p><button class="btn" id="acsumcp" data-text="${esc(text)}">글 복사</button></p>
     <p class="muted small">반별로 채점한 최근 시험 2개를 비교합니다. 채점 칸은 최근 시험에 응시한 학생 수와 명단 학생 수입니다. 반 이름을 누르면 해당 반의 누적 성적표로 이동합니다.</p>`;
 }

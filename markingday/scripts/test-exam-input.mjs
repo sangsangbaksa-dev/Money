@@ -24,7 +24,8 @@ try {
   });
   await page.goto('http://localhost/');
   await page.evaluate(async () => {
-    const { exam, startRun, restoreRun } = await import('/exam/session.js');
+    const { exam, startRun } = await import('/exam/session.js');
+    const { restoreRun } = await import('/exam/resume.js');
     const { finishSession } = await import('/exam/guard.js');
     const { score } = await import('/exam/score.js');
     const { go, registerViews } = await import('/core/router.js');
@@ -106,6 +107,8 @@ try {
     // 구 버전은 두 체제가 정답과 배점을 한 키에 보관했습니다.
     const grade = sys => { play('lang2', { sys, prep: '0' }); finishSession(); };
     const keys = () => [...document.querySelectorAll('#kt .b.on')].map(b => b.dataset.v).join('');
+    // 지난번 정답은 다른 시험일 수 있어 저절로 채우지 않고, 버튼을 눌렀을 때만 불러옵니다.
+    const loadOld = () => { check(!keys(), '지난번 정답이 저절로 채워짐'); $('#oldkey')?.click(); };
     const points = () => [...document.querySelectorAll('#kt .kp')].map(b => +b.value);
     for (const [sys, other] of [['y27', 'y28'], ['y28', 'y27']]) {
       const spec = SYSTEMS[sys].SUBJECTS.lang2;
@@ -113,10 +116,10 @@ try {
       for (let n = 1; n <= spec.q; n++) { key[n] = '3'; pts[n] = spec.defaultPts(n); }
       [pts[1], pts[12]] = [pts[12], pts[1]];
       store.set('key.lang2.', { key, pts });
-      grade(sys);
+      grade(sys); loadOld();
       check(keys() === '3'.repeat(spec.q) && points()[0] === pts[1], sys + ' 이전 정답·배점 누락');
       grade(other);
-      check(!keys() && points().reduce((a, b) => a + b, 0) === 50, other + '에 다른 체제 정답·배점이 섞임');
+      check(!$('#oldkey') && !keys() && points().reduce((a, b) => a + b, 0) === 50, other + '에 다른 체제 정답·배점이 섞임');
     }
     for (const [sys, v] of [['y27', '1'], ['y28', '2']]) {
       grade(sys);
@@ -125,8 +128,8 @@ try {
       $('#grade-btn').click();
       check(store.get('key.lang2.' + sys)?.key[1] === v, sys + ' 정답 저장 실패');
     }
-    grade('y27'); check(keys() === '1'.repeat(30), '2028 저장 후 2027 정답 변경');
-    grade('y28'); check(keys() === '2'.repeat(20), '2028의 새 정답 대신 과거 정답 사용');
+    grade('y27'); loadOld(); check(keys() === '1'.repeat(30), '2028 저장 후 2027 정답 변경');
+    grade('y28'); loadOld(); check(keys() === '2'.repeat(20), '2028의 새 정답 대신 과거 정답 사용');
     check(store.get('key.lang2.').key[1] === '3', '과거 정답 덮어씀');
   });
   assert.deepEqual(errors, []);

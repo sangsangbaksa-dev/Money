@@ -7,6 +7,7 @@ import { ac, bell, previewSound, stopBell, stopNoise } from '../lib/noise.js';
 import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
+import { breakTimes } from './timing.js';
 import { saveRun } from './draft.js';
 export { saveRun };
 
@@ -189,4 +190,32 @@ export function finishSession() {
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;
   S.run.done.push(sess); S.run.i++; saveRun(true);
   if (S.run.queue.slice(S.run.i).some(x => !x.brk)) exam(); else go('score');
+}
+
+// 지난 교시와 그 앞 쉬는 시간을 순서에서 빼요. 남겨 두면 되살릴 때 채점 목록과 순서가 어긋나요.
+export function skipPast(start) {
+  const q = S.run.queue;
+  let i = S.run.i, n = 0, resume;
+  for (;;) {
+    const gone = q[i], end = start + gone.spec.min * 60000;
+    q.splice(i, 1); n++;
+    if (q[i - 1]?.brk) q.splice(--i, 1);
+    const item = q[i]?.brk ? q[i] : null, next = q.slice(i).find(x => !x.brk);
+    if (!next) { i = q.length; break; }
+    // 쉬는 시간의 끝과 다음 본령은 원래 시간표대로 이어 가요
+    const times = item ? breakTimes({ ...S.run, queue: [{ t0: start, spec: gone.spec }, item], i: 1 }, item, next) : null;
+    start = next.at ?? times?.nextStart ?? end;
+    if (start + next.spec.min * 60000 > Date.now()) { resume = start; break; }
+    if (item) i++;
+  }
+  S.run.i = i;
+  const skipped = `시간이 지난 ${n}개 교시는 건너뛰었습니다.`;
+  if (i < q.length) { toast(skipped); saveRun(true); return exam(resume); }
+  clearInterval(S.tick); S.tick = null; silence(); stopNoise(); closeDlg();
+  const graded = S.run.done.length > 0;
+  if (!graded) S.run = null;
+  saveRun(true);
+  toast(graded ? skipped : '시험 시간이 모두 지나 시험을 마쳤습니다.');
+  // 화면을 그리는 중에 다른 화면으로 가면 주소가 되돌아가서, 다 그린 뒤에 옮겨요
+  queueMicrotask(() => go(graded ? 'score' : 'setup'));
 }

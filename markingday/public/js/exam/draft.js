@@ -49,10 +49,13 @@ export function saveRun(force) {
   lastSave = now;
   if (!isCurrent()) return;
   try {
-    const value = JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null);
-    localStorage.setItem(key, value);
+    const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
+    let value = pack(), full = false;
+    // 화면 필기가 많아 다 못 담으면 답안만이라도 남겨요
+    try { localStorage.setItem(key, value); } catch { full = true; value = pack((k, v) => (k === 'ink' ? undefined : v)); localStorage.setItem(key, value); }
     snapshot = value;
-    warned = false;
+    if (full && !warned) toast('저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기는 새로고침하면 사라집니다.');
+    warned = full;
   } catch {
     if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
     warned = true;
