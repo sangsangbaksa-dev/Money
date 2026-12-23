@@ -21,6 +21,7 @@ try {
   await go('goals'); const h1 = await p.textContent('#app h1');
   ok('화면을 옮기면 창 제목이 바뀌고 초점이 제목으로 감', (await p.title()).startsWith(h1.trim()) && (await act()).startsWith('H1'), await p.title() + ' / ' + await act());
   await p.fill('[name=label]', '6월 모의평가'); await p.evaluate(async () => (await import('/js/core/router.js')).render('goals')); ok('같은 화면을 다시 그려도 창 제목이 그대로', (await p.title()).startsWith(h1.trim()));
+  await go('course'); await p.waitForTimeout(700); ok('늦게 한 번 더 그리는 화면도 초점이 제목에 있음', (await act()).startsWith('H1'), await act());
   await go('home'); ok('홈은 앱 이름', await p.title() === home);
   await go('study'); await p.focus('#add'); await p.keyboard.press('Enter'); await p.waitForSelector('.dlg [role=dialog]'); ok('시간 추가 창을 열면 첫 칸에 초점', (await act()).startsWith('SELECT'));
   await p.keyboard.press('Escape'); ok('닫으면 누르던 단추로 돌아감', (await act()).includes('add') && !(await p.$('.dlg')));

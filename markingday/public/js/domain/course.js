@@ -121,7 +121,9 @@ function swapTail(pick, pool, ctx, w, seen) {
 }
 function spread(pick, sems, per, ctx) {
   const lv = n => (kindOf(ctx.data, n).kind === '일반' ? 0 : 2) + depth(n) + (ctx.sun.has(n) ? 0 : 1);
-  const order = [...pick].sort((a, b) => lv(a) - lv(b));
+  // 뒤 과목이 딸린 과목(영어Ⅰ → 영어Ⅱ)을 먼저 놓아야 둘이 같은 학기에 몰리지 않아요
+  const below = n => Math.max(0, ...pick.filter(m => PREREQ[m] === n).map(m => 1 + below(m)));
+  const order = [...pick].sort((a, b) => below(b) - below(a) || lv(a) - lv(b));
   const out = sems.map(label => ({ label, subjects: [] }));
   // 학기마다 per개까지 채워요. 앞 과목은 되도록 먼저 듣고, 뒤 학기에 자리가 모자랄 때만 같은 학기에 둬요
   const left = [...order], at = {};

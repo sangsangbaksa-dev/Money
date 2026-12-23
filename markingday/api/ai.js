@@ -15,16 +15,16 @@ const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배�
 const PUB = await import('../public/js/config.js').then(m => m.CONFIG || {}).catch(() => ({}));
 const SB_URL = (process.env.SUPABASE_URL ?? PUB.SUPABASE_URL ?? '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY ?? PUB.SUPABASE_ANON_KEY ?? '';
 const AUTH_ON = !!(SB_URL && SB_KEY);
-// 확인된 로그인이면 { id: 계정 id, pro }, 아니면 { id: '', pro: false }(게스트). 토큰 속 id는 계정 서버가 토큰을 받아 준 뒤에만 읽어요
+// 확인된 로그인이면 { id: 계정 id, pro }, 아니면 { id: '', pro: false }(게스트). 계정 서버가 답하지 않아 확인을 못 했으면 lost. 토큰 속 id는 계정 서버가 토큰을 받아 준 뒤에만 읽어요
 async function whoIs(req) {
-  const guest = { id: '', pro: false }, m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
+  const guest = { id: '', pro: false }, lost = { ...guest, lost: true }, m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
   if (!AUTH_ON || !m) return guest;
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/is_pro`, { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${m[1]}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
-    if (!r.ok) return guest;
+    if (!r.ok) return r.status >= 500 ? lost : guest;
     const pro = (await r.json()) === true, { sub } = JSON.parse(Buffer.from(m[1].split('.')[1] || '', 'base64url').toString('utf8'));
     return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(sub)) ? { id: String(sub).toLowerCase(), pro } : guest;
-  } catch { return guest; }
+  } catch { return lost; }
 }
 
 // 서버가 켜져 있는 동안만 세는 간단한 카운터예요. 무료 한도를 지키는 1차 방어선이고,
@@ -38,7 +38,8 @@ const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.
 // 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
 // 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
 // 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
-function allow(who, cap, ip = null) {
+// lost(로그인했지만 지금 확인이 안 되는 사람)는 게스트 몫을 쓰되, 같은 학교 학생끼리 막히지 않게 주소로는 막지 않아요
+function allow(who, cap, ip = null, lost = false) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (box.day !== d) { box.day = d; box.all = box.guest = 0; box.by.clear(); box.tries.clear(); box.ip.clear(); }
@@ -46,19 +47,25 @@ function allow(who, cap, ip = null) {
   if (box.all >= DAILY_CAP) return 'all';
   if (n >= cap) return 'user';
   if (t >= cap * TRY_TIMES) return 'fail';
-  if (guest && AUTH_ON && box.guest >= Math.ceil(DAILY_CAP / 2)) return 'guest';
-  if (guest && a >= PER_IP) return 'ip';
+  if (guest && AUTH_ON && box.guest >= Math.ceil(DAILY_CAP / 2)) return lost ? 'lost' : 'guest';
+  if (guest && !lost && a >= PER_IP) return 'ip';
   box.by.set(who, n + 1); box.tries.set(who, t + 1); box.all++;
-  if (guest) { box.ip.set(ip, a + 1); box.guest++; }
+  if (guest) { if (!lost) box.ip.set(ip, a + 1); box.guest++; }
   return '';
 }
-// 실패한 요청은 그 사람의 하루 몫에서만 빼요. AI는 이미 불렀으니 전체·주소·시도 횟수는 그대로 둬요
-function refund(who) { const n = box.by.get(who) || 0; if (n > 0) box.by.set(who, n - 1); }
+// 실패한 요청은 그 사람의 하루 몫에서 빼요. AI 쪽이 고장 나 답을 못 받은 것(down)이면 전체 몫도 돌려줘요.
+// 주소·시도 횟수는 그대로 둬서, 고장 중에 계속 누르는 것은 막아요
+function refund(who, down, guest) {
+  const n = box.by.get(who) || 0; if (n > 0) box.by.set(who, n - 1);
+  if (down && box.all > 0) box.all--;
+  if (down && guest && box.guest > 0) box.guest--;
+}
 const BLOCKED = {
   all: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요',
   user: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요',
   fail: '오늘은 답변하지 못한 요청이 많아 더 사용할 수 없습니다. 내일 다시 이용해 주세요',
   guest: '오늘은 로그인하지 않은 이용자가 많습니다. 로그인한 뒤 다시 눌러 주세요',
+  lost: '지금 로그인을 확인할 수 없습니다. 잠시 뒤 다시 눌러 주세요',
   ip: '지금 인터넷 연결에서 오늘 사용할 수 있는 횟수를 모두 사용했습니다. 로그인한 뒤 다시 눌러 주세요',
 };
 
@@ -472,16 +479,16 @@ export default async function handler(req, res) {
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const me = await whoIs(req), userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
-  const blocked = allow(who, userCap, me.id ? null : ip), day0 = box.day;
+  const blocked = allow(who, userCap, me.id ? null : ip, me.lost), day0 = box.day;
   // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 해도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
   const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
   if (blocked && sos) return res.status(200).json(sos);
   if (blocked) return res.status(429).json({ error: BLOCKED[blocked], reason: blocked, ...(blocked === 'user' ? { cap: userCap } : {}) });
 
   // 여기서부터 실패 응답(4xx·5xx)을 보내면 그 사람의 하루 몫을 되돌려요
-  let refunded = false;
+  let refunded = false, down = false;
   const send = res.status.bind(res);
-  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
+  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who, down, !me.id); } if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';
@@ -509,6 +516,7 @@ export default async function handler(req, res) {
     let r = await call(MODEL);
     // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
     if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK, Math.max(3000, 28000 - (Date.now() - t0)));
+    down = !r.ok;
     if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요', reason: 'all' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있습니다. 잠시 뒤에 다시 시도해 주세요' });
     if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다' });
@@ -560,6 +568,7 @@ export default async function handler(req, res) {
     const out = { text: clip(text, kind === 'retest' || kind === 'qtag' ? 4000 : 2000) }; memoSet(ck, out); // 재시험 5문항+풀이는 2000자를 넘을 수 있어요
     return res.status(200).json(out);
   } catch {
+    down = true;
     return res.status(502).json({ error: 'AI에 연결할 수 없습니다' });
   }
 }

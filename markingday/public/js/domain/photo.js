@@ -17,9 +17,9 @@ const NOT_READ_RE = /^[\s*"'“]*수학\s*문제를\s*(?:읽지\s*못|읽을\s*�
 // AI가 형식을 조금 어겨도(굵게 없음, "답:", 구분선 길이, 코드블록 감싸기) 최대한 뽑아요.
 const ANS = String.raw`[①②③④⑤]|\(\s*[1-5]\s*\)|-?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?(?:\s*\/\s*\d+)?`;
 // 숫자 뒤에 붙어도 되는 것: 단위, 말끝, 마침표, 띄어 쓴 괄호 설명. 그 밖(√·π·^·쉼표·"또는"·영문자 등)이 이어지면 안 읽어요
-const UNIT = String.raw`(?:(?:cm|mm|km|m|kg|mg|g|mL|L)(?:\s*(?:[²³]|\^[23](?!\d)))?(?![A-Za-z/])|°C?|%|개|번(?!째)|도|원|명|살|세|초|분(?!의)|시간|일|년|가지|자리|장|권|쌍|회|점|배)`;
+const UNIT = String.raw`(?:(?:cm|mm|km|m|kg|mg|g|mL|L)(?:\s*(?:[²³]|\^[23](?!\d)))?(?![A-Za-z/])|°C?|%|개|번(?!째)|도|원|명|살|세|초|분(?!의)|시간|일|년|가지|자리|장|권|쌍|회|점|배|마리|대|그루|병|잔|층|항)`;
 const END = String.raw`(?:입니다|이에요|예요|이야|야|이다|다|[이가]\s*(?:됩니다|돼요|된다|정답))(?![가-힣])`;
-const TAIL_OK = new RegExp(String.raw`^\s*(?:${UNIT})?(?:\s*${END})?(?:\s*$|\s*[.!。](?![.\d])|\s*(?<=\s)\()`);
+const TAIL_OK = new RegExp(String.raw`^\s*(?:${UNIT})?(?:\s*${END})?(?:\s*$|\s*[.。](?![.\d])|\s*!+\s*$|\s*(?<=\s)\([^()√π^×÷*+]*\)|\s*\((?:${UNIT})\)\s*$)`);
 const OR_MORE = /또는|혹은|\([2-5]\)/;
 const MORE_CHOICE = /^\s*(?:번)?\s*(?:[,·\/]|과|와|및|또는|혹은|이나|or)?\s*(?:[①②③④⑤]|\(\s*[1-5]\s*\)|[1-5]\s*번)|^\s*(?:번)?\s*(?:[,·\/]|과|와|및|또는|혹은|이나|or)\s*[1-5](?!\d)/;
 const ANS_LINE = new RegExp(String.raw`^[\s#>*\-·•\[(【]*(?:최종\s*)?(?:정답|답)[\s*\])】]*(?:은|는|[:：=])?[\s*]*(${ANS})`, 'gm');
@@ -38,11 +38,12 @@ export function normPhotoAns(v) {
 }
 
 // 찾은 답 뒤를 그 줄 끝까지 보고, 숫자 하나(또는 보기 번호)로 딱 떨어질 때만 돌려줘요. 아니면 ''
-const restOf = m => m.input.slice(m.index + m[0].length).split('\n')[0].replace(/[*`$]/g, '');
+const restOf = m => m.input.slice(m.index + m[0].length).split('\n')[0].replace(/[*`$]|\p{Extended_Pictographic}|\uFE0F/gu, '');
 function readAns(m) {
   const v = m[1], rest = restOf(m);
+  if (/^[①②③④⑤]/.test(v) && /^\s*\(\s*-?[\d.,/]+\s*\)\s*[.。]?\s*$/.test(rest)) return normPhotoAns(v); // "③ (5)": 괄호는 그 보기의 값이에요
   if (/^[①②③④⑤(]/.test(v)) return MORE_CHOICE.test(rest) || OR_MORE.test(rest) ? '' : normPhotoAns(v);
-  return TAIL_OK.test(rest) && !OR_MORE.test(rest) ? normPhotoAns(v.replace(/,/g, '')) : '';
+  return TAIL_OK.test(rest) && !OR_MORE.test(rest.replace(/\([^()]*[=가-힣][^()]*\)/g, '')) ? normPhotoAns(v.replace(/,/g, '')) : '';
 }
 
 export function parsePhoto(text) {

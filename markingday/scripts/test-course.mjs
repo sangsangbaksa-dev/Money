@@ -61,6 +61,16 @@ test('makePlans: 1학년은 네 학기, 학기당 과목 수 지킴, 앞 과목�
     assert.ok(plan.cons.some(t => t.includes(name) && t.includes('2028 수능에 없') && t.includes('내신')), name + ' 내신 부담 안내');
   }
 });
+test('makePlans: 자리가 있으면 앞 과목과 뒤 과목을 다른 학기에 둠', () => {
+  const offered = ['대수', '미적분Ⅰ', '확률과 통계', '미적분Ⅱ', '물리학', '화학', '역학과 에너지', '영어Ⅰ', '영어Ⅱ', '문학', '독서와 작문', '화법과 언어', '생명과학', '지구과학'];
+  let pairs = 0;
+  for (const grade of [1, 2]) for (const per of [3, 4, 5]) for (const name of ['의예과', '컴퓨터공학과', '경영학과']) for (const p of C.makePlans(D, { grade, major: C.matchMajor(name, D.majors), offered, records: [], per }).plans) {
+    const at = {}; p.sems.forEach((s, i) => s.subjects.forEach(n => { at[n] = i; }));
+    for (const [n, pre] of Object.entries(C.PREREQ)) if (at[n] != null && at[pre] != null && !(p.sems.length < 3 && at[C.PREREQ[pre]] != null)) { pairs++; // 세 단계를 두 학기에 듣는 경우는 겹칠 수밖에 없어요
+      assert.ok(at[pre] < at[n], `${grade}학년 ${per}과목 ${name}: ${pre} → ${n} ${JSON.stringify(p.sems)}`); }
+  }
+  assert.ok(pairs > 20);
+});
 test('makePlans: 학교에 없는 권장 과목을 알려 줌', () => {
   const R = C.makePlans(D, { grade: 1, major: C.matchMajor('의예과', D.majors), offered: ['대수', '미적분Ⅰ', '화학', '생명과학'], records: [] });
   assert.ok(R.missing.includes('미적분Ⅱ'));

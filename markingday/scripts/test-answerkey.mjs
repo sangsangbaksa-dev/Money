@@ -88,4 +88,26 @@ t('표 가운데 버린 줄은 그 번호만 비움', () => {
   const r = parseKey(rows(20, { 7: '없음' }), { q: 20 });
   assert.equal(r.table, true); assert.equal(r.key[7], undefined); assert.equal(r.key[8], '3'); assert.equal(Object.keys(r.key).length, 19);
 });
+// 자주 쓰는 모양을 무작위 정답으로 많이 돌려요. 하나라도 밀리거나 거부하면 안 돼요
+let sd = 7; const rnd = n => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) % n;
+const C = '①②③④⑤', by5 = (a, sep, end) => a.map((x, i) => x + ((i + 1) % 5 ? sep : i + 1 < a.length ? end : '')).join('');
+t('무작위 정답: 5개씩 줄바꿈·탭·쉼표·동그라미·빗금', () => {
+  for (const n of [10, 20, 25, 45]) for (let i = 0; i < 300; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), c = a.map(x => C[x - 1]), h = Math.floor(n / 10) * 5;
+    for (const text of [by5(a, ' ', '\n'), by5(a, '\t', '\n'), by5(a, '', ' '), by5(a, '', '\n'), by5(c, ' ', '\n'), by5(c, '', ' '), by5(c, '', ', '), by5(c, '', '/'),
+      c.slice(0, h).join('') + ', ' + c.slice(h).join(''), c.slice(0, h).join(' ') + ', ' + c.slice(h).join(' '), c.slice(0, h).join('') + ' / ' + c.slice(h).join('')]) {
+      const r = parseKey(text, { q: n }); assert.equal(vals(r), a.join(','), JSON.stringify([n, text, r.why]));
+    }
+  }
+});
+t('무작위 정답: 번호 붙은 표는 가로·세로 모두 제자리', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 100; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), five = f => { const o = []; for (let k = 0; k < n; k += 5) o.push(f(k)); return o.join('\n'); }, nums = k => [1, 2, 3, 4, 5].map(x => x + k).join(' ');
+    for (const text of [a.map((x, k) => `${k + 1} ${x} 2`).join('\n'), five(k => `문항 ${nums(k)}\n정답 ${a.slice(k, k + 5).join(' ')}`), five(k => `문항 ${nums(k)}\n정답 ${a.slice(k, k + 5).map(x => C[x - 1]).join(' ')}\n배점 2 2 3 2 2`),
+      five(k => `${nums(k)}\n${a.slice(k, k + 5).join(' ')}`), `문항 ${a.map((_, k) => k + 1).join(' ')} 정답 ${a.join(' ')}`]) {
+      const r = parseKey(text, { q: n }); assert.equal(r.table, true, text); assert.equal(vals(r), a.join(','), text);
+    }
+  }
+  assert.match(parseKey('문항 1 2 3 4 5\n정답 1 3 5 2', { q: 5 }).why, /짝지을 수 없어/);
+});
 console.log('ANSWERKEY OK');

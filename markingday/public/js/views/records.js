@@ -9,6 +9,7 @@ import { bindReflect } from '../exam/reflect.js';
 import { cleanRecord, isKey as key } from '../lib/clean-record.js';
 
 // ───────── 분석 ─────────
+const PAGE = 20; let shown = PAGE, shownFor = ''; // 시험 기록 목록은 나눠서 그려요
 export function records() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), subs = [...new Set(R.map(r => r.subject))];
   let pick = store.get('recPick', subs[0] || '');
@@ -17,6 +18,7 @@ export function records() {
     app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수 흐름과 약한 구간을 분석해 드립니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + backupCard();
     return bindBackup();
   }
+  if (pick !== shownFor) { shownFor = pick; shown = PAGE; }
   const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
   // 점수는 가장 최근 시험과 만점이 같은 것끼리만 계산해요. 목표도 만점이 맞을 때만 견줘요
   const cmp = sameMax(rs), full = maxOf(cmp.at(-1)), mixed = cmp.length < rs.length, unit = mixed ? ` (${full}점 만점)` : '';
@@ -53,16 +55,17 @@ export function records() {
   <button class="card rlink" data-go="report"><b>종합 성적 리포트</b><span>과목별 흐름, 자주 틀리는 구간, 옮겨 적기 손실, 다음 시험 할 일을 A4 한 장으로${isPlus() ? '' : ' · 플러스'}</span></button>
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
-  <div class="nlist">${rs.slice().reverse().map(r => `
+  <div class="nlist">${rs.slice().reverse().slice(0, shown).map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
     <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeOf(r) && `${esc(gradeOf(r))}등급`, r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}마킹쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
-    <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}</div>` + backupCard();
+    <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}${rs.length > shown ? `<button class="btn" id="rmore">${Math.min(PAGE, rs.length - shown)}개 더 보기 · 남은 ${rs.length - shown}개</button>` : ''}</div>` + backupCard();
   renderHeatmap($('#heat'), R, pick); renderTagStats($('#tagst'), pick, R); renderReportCard($('#rcard'), R);
   $('#rcpr').onclick = () => { document.body.classList.add('printing-report'); try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); } setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
   $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = rs.find(x => String(x.id) === el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); }));
   $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });

@@ -20,6 +20,7 @@ globalThis.fetch = async (u, o) => {
   }
   assert.equal(url.hostname, 'generativelanguage.googleapis.com'); ai++;
   if (reply === 'throw') throw new Error('연결 끊김');
+  if (reply === 'empty') return json({ candidates: [] });
   return reply === 'ok' ? json({ candidates: [{ content: { parts: [{ text: '답변' }] } }] }) : json({}, 500);
 };
 // 서버를 새로 켠 것처럼 횟수가 0인 함수를 하나 만들어요
@@ -60,11 +61,19 @@ await t('게스트는 전체 몫의 절반까지, 로그인한 사람 몫은 남
   assert.equal((await post({ tk: token(5) })).status, 200);
   assert.deepEqual(await many(160, i => post({ tk: token(200 + Math.floor(i / 10)) })), { 200: 149, '429:all': 11 }); assert.equal(ai, 300);
 });
-await t('실패하면 사람 몫은 돌려주지만 전체 횟수는 그대로예요', async () => {
+await t('AI가 고장이면 사람 몫과 전체 몫을 모두 돌려줘요', async () => {
   const post = await server({ AI_DAILY_CAP: '20', GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail'; assert.deepEqual(await many(5, () => post({ tk: token(6) })), { 502: 5 });
   reply = 'throw'; assert.deepEqual(await many(3, () => post({ tk: token(6) })), { 502: 3 });
   reply = 'ok'; assert.deepEqual(await many(12, () => post({ tk: token(6) })), { 200: 10, '429:user': 2 });
-  assert.deepEqual(await many(5, () => post({ tk: token(7) })), { 200: 2, '429:all': 3 });
+  assert.deepEqual(await many(12, i => post({ tk: token(70 + i) })), { 200: 10, '429:all': 2 });
+});
+await t('AI가 빈 답을 보낸 것은 전체 몫에서 빼요', async () => {
+  const post = await server({ AI_DAILY_CAP: '20' }); reply = 'empty'; assert.deepEqual(await many(8, () => post({ tk: token(6) })), { 502: 8 });
+  reply = 'ok'; assert.deepEqual(await many(14, i => post({ tk: token(70 + i) })), { 200: 12, '429:all': 2 });
+});
+await t('계정 서버가 답하지 않는 동안에도 같은 학교의 로그인한 학생끼리 막지 않아요', async () => {
+  const post = await server(); auth = 'down'; assert.deepEqual(await many(96, i => post({ tk: token(400 + i % 12), uid: 's' + i % 12, ip: '5.5.5.5' })), { 200: 96 });
+  assert.deepEqual(await many(60, i => post({ tk: token(600 + i), uid: 'r' + i, ip: '5.5.5.5' })), { 200: 54, '429:lost': 6 }); // 그래도 전체 몫의 절반까지만
 });
 await t('실패만 되풀이해도 하루 30번에서 멈춰요', async () => {
   const post = await server({ GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail';

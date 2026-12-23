@@ -21,8 +21,28 @@ function risky(line) {
 function looksTable(s) {
   if (/배점|문항\s*번호|문번/.test(s) || (s.match(/\d+\s*번/g) || []).length >= 3) return true;
   const after = a => a.filter(n => a.includes(n + 1)).length >= 2;
-  return after([...s.matchAll(/(?<![\d.])(\d{1,2})[ \t]*[).:]?[ \t]*[①-⑤]/g)].map(m => +m[1]))
-    || after([...s.matchAll(/^[ \t]*(\d{1,2})[).:]?[ \t]+\S/gm)].map(m => +m[1]));
+  if (after([...s.matchAll(/(?<![\d.])(\d{1,2})[ \t]*[).:]?[ \t]*[①-⑤]/g)].map(m => +m[1]))) return true;
+  // 줄마다 첫 숫자가 하나씩 커지는지. 답을 한 줄에 5개씩 적은 것과 헷갈리지 않게, 한 줄이 2~3칸이거나 답일 수 없는 숫자(6 이상)일 때만 봐요
+  const rows = s.split('\n').map(l => l.match(/^[ \t]*(\d{1,2})[).:]?[ \t]+\S/) && l.match(/[①-⑤]|\d+(?:\.\d+)?/g)).filter(Boolean);
+  const up = rows.slice(1).filter((r, i) => +r[0] === +rows[i][0] + 1);
+  return up.filter(r => +r[0] > 5).length >= 2 || (rows.length >= 3 && up.length >= (rows.length - 1) * .8 && rows.every(r => r.length <= 3));
+}
+// 가로로 된 표("문항 1 2 3 … / 정답 ③ ① ⑤ … / 배점 2 2 3 …")를 "번호 정답 배점" 줄로 바꿔요. 가로 표가 아니면 ''
+const NUMS = /(?:문항|문번|번호)[^\d①-⑤]*((?:\d{1,2}[ \t,|]+){2,}\d{1,2})/;
+const tokens = l => l.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
+const runs = t => t.length >= 3 && t.every((x, i) => /^\d{1,2}$/.test(x) && +x === +t[0] + i);
+function sideways(raw) {
+  const L = raw.filter(l => !junk(l)).join('\n').replace(/(?=문항|문번|번호|정답|배점)/g, '\n').split('\n').filter(l => /[①-⑤\d]/.test(l));
+  const out = []; let next = 1, heads = 0, named = false;
+  for (let i = 0; i < L.length;) {
+    const h = tokens(L[i]); if (!runs(h) || +h[0] !== next || i + 1 >= L.length || /배점/.test(L[i + 1])) return '';
+    const fit = l => { const a = tokens(l); return a.length === 1 && a[0].length === h.length ? [...a[0]] : a; };
+    const a = [L[i + 1].replace(IN_TABLE, ` ${MULTI} `), L[i + 1]].map(fit).find(x => x.length === h.length); if (!a) return '';
+    named ||= /문항|문번|번호/.test(L[i]); heads++; i += 2;
+    const p = /배점/.test(L[i] || '') ? tokens(L[i++]) : null; if (p && p.length !== h.length) return '';
+    h.forEach((q, k) => out.push([q, a[k], ...(p ? [p[k]] : [])].join(' '))); next += h.length;
+  }
+  return named || heads >= 2 ? out.join('\n') : '';
 }
 
 const SEP = '[ \\t]*(?:[,，/·&]|또는)[ \\t]*';
@@ -30,12 +50,17 @@ const SEP = '[ \\t]*(?:[,，/·&]|또는)[ \\t]*';
 const IN_TABLE = new RegExp(`[①-⑤](?:(?:${SEP})?[①-⑤])+|(?<![\\d.])[1-5](?:${SEP}[1-5])+(?![\\d.])`, 'g');
 // 한 줄 정답: 쉼표는 문항을 나누는 뜻일 수 있어서 /, &, 또는만 복수 정답으로 봐요
 const IN_LIST = /(?:[①-⑤]|(?<![\d.])[1-5])(?:(?:\/|&|[ \t]*또는[ \t]*)(?:[①-⑤]|[1-5](?![\d.])))+/g;
-function listMulti(s) {
-  s = s.replace(IN_LIST, ` ${MULTI} `);
+const size = s => (s.match(/[①-⑤\u0001]|\d+/g) || []).length;
+function listMulti(s, q) {
+  // "①③⑤②④/①③⑤②④"처럼 붙여 쓴 묶음 사이의 빗금은 나누는 뜻이에요
+  s = s.replace(/([①-⑤]{2,})[ \t]*[/&][ \t]*(?=[①-⑤]{2,})/g, '$1 ').replace(IN_LIST, ` ${MULTI} `);
   // 다른 답은 쉼표 없이 띄어 적었는데 한 곳만 "①, ③"이면 한 문항의 복수 정답이에요
   return s.replace(/[①-⑤](?:[ \t]*[,，][ \t]*[①-⑤]){1,2}(?![ \t]*[,，])/g, (m, at, all) => {
-    const rest = all.slice(0, at) + all.slice(at + m.length);
-    return /[①-⑤\d]/.test(rest) && !/[,，]/.test(rest) ? ` ${MULTI} ` : m;
+    const head = all.slice(0, at), tail = all.slice(at + m.length), rest = head + tail;
+    if (!/[①-⑤\d]/.test(rest) || /[,，]/.test(rest) || /[①-⑤]$/.test(head) || /^[①-⑤]/.test(tail)) return m;
+    // "①③⑤②④, ①③⑤②④"처럼 묶음을 나눈 쉼표일 수도 있어요. 문항 수에 맞는 쪽, 둘 다 안 맞으면 5개 단위에서 끊겼는지로 가려요
+    const n = size(rest); if (n + size(m) === q) return m;
+    return n + 1 === q || (size(head) + 1) % 5 ? ` ${MULTI} ` : m;
   });
 }
 
@@ -62,10 +87,13 @@ function table(tok, spec, step) {
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
 export function parseKey(text, { q, short = [], nch = {} }) {
   const spec = { q, short: short || [], nch: nch || {} };
-  const lines = String(text ?? '').replaceAll(MULTI, '').split(/\r\n|\r|\n/).map(unlabel);
+  const raw = String(text ?? '').replaceAll(MULTI, '').split(/\r\n|\r|\n/), lines = raw.map(unlabel);
   const refuse = why => ({ key: {}, pts: {}, over: [], extra: 0, table: false, multi: [], why });
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
+  const side = sideways(raw).match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
+  if (across) return { ...across, over: [], extra: 0, table: true };
+  if (raw.some(l => runs(tokens(l.match(NUMS)?.[1] || '')))) return refuse('번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요');
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
   for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s]) {
     const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
@@ -76,7 +104,7 @@ export function parseKey(text, { q, short = [], nch = {} }) {
   const first = lines.findIndex(l => !junk(l) && /[①-⑤\d]/.test(l));
   if (first >= 0 && lines.slice(first).some(l => junk(l) && /[①-⑤\d]/.test(l))) return refuse('답 사이에 다른 글자가 있는 줄이 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   if (looksTable(s)) return refuse('번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요');
-  const list = listMulti(s).replace(WORDS, ' ').replace(/[()[\]|:]/g, ' ');
+  const list = listMulti(s, q).replace(WORDS, ' ').replace(/[()[\]|:/&]/g, ' ');
   const key = {}, over = [], multi = []; let p = 1, extra = 0;
   const put = v => {
     if (p > q) { extra++; return; }
