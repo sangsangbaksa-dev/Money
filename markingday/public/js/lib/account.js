@@ -211,22 +211,34 @@ async function syncRecords(store, actor, current, page) {
   const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
   // deleted도 꼭 적어요: 지운 기록과 한 번에 올리면 빠진 칸이 null로 채워져 서버가 전부 거절해요
   const up = local.filter(r => (!remote.has(r.id) || remote.get(r.id).deleted) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: actor, data: r, deleted: false }));
-  const del = deleted.filter(id => !remote.get(id)?.deleted).map(id => ({ id, user_id: actor, data: {}, deleted: true }));
+  // 목록을 받는 동안 사용자가 백업에서 되살렸다면 오래된 삭제 요청을 보내지 않습니다.
+  // 응답이 더 늦게 돌아오는 경우도 아래에서 최신 로컬 복원을 보존합니다.
+  const beforeWriteD = new Set(recordIds(store.get('deleted', []))), beforeWriteBack = new Set(revived());
+  const cancelledDeletes = new Set(deleted.filter(id => !beforeWriteD.has(id) && beforeWriteBack.has(id)));
+  const del = deleted.filter(id => !cancelledDeletes.has(id) && !remote.get(id)?.deleted).map(id => ({ id, user_id: actor, data: {}, deleted: true }));
   const now = Date.now();
   const writes = [...up, ...del].map(r => ({ ...r, updated_at: new Date(Math.max(now, (Date.parse(remote.get(r.id)?.updated_at) || 0) + 1)).toISOString() }));
   await writeRecordRows({ client: sb, rows: writes, remote: server, current });
   if (!current()) return { skipped: true };
   // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
   const rawNow = store.get('records', []), nowR = recordRows(rawNow), rawD = store.get('deleted', []), nowD = recordIds(rawD);
-  const sentDel = new Set(deleted), newDel = (Array.isArray(nowD) ? nowD : []).filter(id => !sentDel.has(id)), nowM = new Map(nowR.map(r => [r.id, r]));
-  const fresh = out.filter(r => !newDel.includes(r.id) && !(loc.has(r.id) && !nowM.has(r.id)))
-    .map(r => (loc.has(r.id) && nowM.has(r.id) && JSON.stringify(nowM.get(r.id)) !== JSON.stringify(loc.get(r.id)) ? nowM.get(r.id) : r))
-    .concat(nowR.filter(r => !loc.has(r.id) && !merged.has(r.id)))
-    .sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+  const initialDel = new Set(deleted), sentDel = new Set(deleted.filter(id => !cancelledDeletes.has(id))), newDel = nowD.filter(id => !sentDel.has(id)), nowDeleted = new Set(nowD), nowM = new Map(nowR.map(r => [r.id, r]));
+  const oldBack = new Set(sentBack), nowBack = revived();
+  // 삭제 전송 중에 백업으로 되살린 시험은 옛 서버 스냅샷에 같은 ID가 있더라도
+  // 최신 로컬 자료를 유지하고 다음 동기화에서 복원할 수 있도록 복원 ID도 남겨요.
+  const lateBack = new Set(nowBack.filter(id => nowM.has(id) && !nowDeleted.has(id) &&
+    (!oldBack.has(id) || initialDel.has(id) || !loc.has(id) || JSON.stringify(nowM.get(id)) !== JSON.stringify(loc.get(id)))));
+  const freshMap = new Map(out.filter(r => !nowDeleted.has(r.id) && !(loc.has(r.id) && !nowM.has(r.id)))
+    .map(r => [r.id, loc.has(r.id) && nowM.has(r.id) && JSON.stringify(nowM.get(r.id)) !== JSON.stringify(loc.get(r.id)) ? nowM.get(r.id) : r]));
+  for (const r of nowR) if (!nowDeleted.has(r.id) && (lateBack.has(r.id) || (!loc.has(r.id) && !merged.has(r.id)))) freshMap.set(r.id, r);
+  const fresh = [...freshMap.values()].sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
   // 같은 배열을 매번 다시 저장하면 store가 동기화를 다시 예약해 끝없이 서버를 조회합니다.
   if (JSON.stringify(fresh) !== JSON.stringify(rawNow)) store.set('records', fresh);
   if (JSON.stringify(newDel) !== JSON.stringify(rawD)) store.set('deleted', newDel);
-  if (sentBack.length) store.set('revived', revived().filter(id => !sentBack.includes(id)));
+  if (sentBack.length) {
+    const pendingBack = nowBack.filter(id => !oldBack.has(id) || lateBack.has(id));
+    if (JSON.stringify(pendingBack) !== JSON.stringify(nowBack)) store.set('revived', pendingBack);
+  }
 
   return { fresh };
 }

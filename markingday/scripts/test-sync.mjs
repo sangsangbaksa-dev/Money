@@ -15,7 +15,7 @@ const srv = createServer(async (q, r) => { try { const u = decodeURIComponent(ne
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${srv.address().port}/`, browser = await chromium.launch();
 
-const db = { records: [], user_data: [] }; let reads = 0, conflicts = 0, barrier = '', waiting = [];
+const db = { records: [], user_data: [] }; let reads = 0, conflicts = 0, barrier = '', waiting = [], holdDelete = '', holdAck = null;
 const releaseRanges = () => { barrier = ''; waiting.splice(0).forEach(f => f()); };
 const call = (t, op, a, b) => {
   if (!db[t]) return { data: [], error: null };
@@ -29,7 +29,9 @@ const call = (t, op, a, b) => {
   if (op === 'update') {
     const d = db[t], r = d.find(x => Object.entries(b).every(([k,v]) => x[k] === v));
     if (!r) { conflicts++; return { data: [], error: null }; }
-    Object.assign(r, a); const k = t === 'records' ? 'id' : 'key'; return { data: [{ [k]: r[k] }], error: null };
+    Object.assign(r, a); const k = t === 'records' ? 'id' : 'key', result = { data: [{ [k]: r[k] }], error: null };
+    if (t === 'records' && r.id === holdDelete && a.deleted === true) return new Promise(resolve => { holdAck = () => { holdDelete = ''; holdAck = null; resolve(result); }; });
+    return result;
   }
   const list = [].concat(a), cols = new Set(list.flatMap(x => Object.keys(x))), k = t === 'records' ? 'id' : 'key';
   const rows = list.map(x => Object.fromEntries([...cols].map(c => [c, x[c] ?? null])));
@@ -175,6 +177,28 @@ try {
     try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
     await both(); assert.ok(db.records.find(x => x.id === 'r4').deleted);
     for (const p of [A,B]) assert.ok(!(await local(p,'records')).some(r => r.id === 'r4'));
+  });
+  for(const phase of ['before-write','after-write'])await t('삭제 동기화 중 백업으로 되살린 시험을 보존: '+phase, async () => {
+    const revivedRecord=rec('race-restore-'+phase,'2026-12-10',83),id=revivedRecord.id;
+    await prepRace();await raceEdit(A,'records',`[...v, ${JSON.stringify(revivedRecord)}]`);await both();
+    await prepRace();await A.del(id);assert.ok(await quiesce(A));
+    if(phase==='before-write')barrier='records';else holdDelete=id;
+    const flight=A.sync();
+    try{
+      for(let i=0;i<150&&!(phase==='before-write'?waiting.length:holdAck);i++)await new Promise(r=>setTimeout(r,20));
+      assert.ok(phase==='before-write'?waiting.length===1:holdAck,'동기화 중 대기 미재현');
+      if(phase==='after-write')assert.equal(db.records.find(x=>x.id===id).deleted,true,'서버 삭제 뒤 응답 대기');
+      await A.setInputFiles('#imp',{name:'revive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({v:2,records:[{...revivedRecord,memo:'복원한 메모'}]}))});
+      await A.waitForFunction(id=>JSON.parse(localStorage.getItem('md.records')).some(r=>r.id===id),id);
+      await A.evaluate(async()=>clearTimeout((await import('/js/core/store.js')).syncT));
+    }finally{releaseRanges();holdAck?.();holdDelete='';}
+    assert.ok(await flight);
+    const current=await local(A,'records');
+    assert.equal(current.find(r=>r.id===id)?.memo,'복원한 메모','동기화 중 복원한 시험이 사라짐');
+    assert.ok((await local(A,'revived')).includes(id),'복원 전송 표시 유실');
+    if(phase==='before-write')assert.equal(db.records.find(x=>x.id===id).deleted,false,'사용자가 취소한 삭제를 서버에 전송');
+    await both();assert.equal(db.records.find(x=>x.id===id).deleted,false);
+    for(const p of [A,B])assert.equal((await local(p,'records')).find(r=>r.id===id)?.memo,'복원한 메모');
   });
   await t('집중 타이머는 기기별로 유지되고 서버에 올리지 않음', async () => {
     await edit(A, 'focus', "({ start: Date.now(), end: Date.now() + 1500000, sub:'수학' })");
