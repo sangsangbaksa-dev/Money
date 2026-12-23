@@ -42,8 +42,9 @@ export async function packScan(files) {
   return out;
 }
 export let scanDraft = null; // 확인 전 검토 중인 결과 (메모리에만)
+let scanGeneration = 0; // 더 최근에 시작하거나 취소한 검토를 오래 기다린 응답이 덮지 않도록 합니다.
 for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event, () => {
-  scanDraft = null;
+  scanGeneration++; scanDraft = null;
   for (const id of ['scanq','scank','scant']) { const field = document.getElementById(id); if (field) field.value = ''; }
   const review = document.getElementById('scanrev'); if (review) review.innerHTML = '';
 });
@@ -67,20 +68,22 @@ export function omrscan() {
     const btn = e.currentTarget; if (btn.dataset.busy) return;
     const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
     if (!$('#scanq').files.length) return toast('시험지 파일을 선택하세요.');
-    const current = accountGuard(), keyFiles = $('#scank').files.length > 0; btn.dataset.busy = '1';
+    const current = accountGuard(), generation = ++scanGeneration, keyFiles = $('#scank').files.length > 0; btn.dataset.busy = '1';
     try {
     let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
-    if (!current() || !btn.isConnected) return;
+    if (!current() || generation !== scanGeneration || !btn.isConnected) return;
     const j = await askAI('omrscan', { files: parts, keyText, keyFiles }, btn);
     parts = null;
-    if (!current()) return;
-    if (j && Array.isArray(j.questions)) scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
+    if (!current() || generation !== scanGeneration || !j || !Array.isArray(j.questions)) return;
+    scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
     if (!btn.isConnected) return;
+    // 실패한 요청의 파일은 지우지 않아 그대로 재시도할 수 있습니다.
     $('#scanq').value = ''; $('#scank').value = '';
-    if (scanDraft && j && Array.isArray(j.questions)) drawReview();
+    drawReview();
     } finally { delete btn.dataset.busy; }
   };
   $('#scanman').onclick = () => {
+    scanGeneration++;
     const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];
     scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
     $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
@@ -116,6 +119,7 @@ export function drawReview() {
     <div class="row"><button class="btn" id="scadd">문항 추가</button><button class="btn" id="sccancel">다시 올리기</button><button class="btn pri" id="scok">확인</button></div>
   </div>`;
   const keep = () => { d.name = $('#scname').value; d.min = $('#scmin').value; };
+  $('#scname').oninput = $('#scmin').oninput = keep;
   const sum = () => {
     const n = d.rows.length, rows = d.rows.map((r,i) => ({n:i+1, points:r.points})), auto = rows.filter(r => r.points === '').length;
     const invalid = rows.some(r => r.points !== '' && !validPoints(r.points));
@@ -127,11 +131,15 @@ export function drawReview() {
     const r = d.rows[+row.dataset.i], f = t.dataset.f;
     r[f] = f === 'choices' ? +t.value : f === 'type' ? t.value : t.value.trim(); r.unsure = false; row.classList.remove('unsure');
     if (f === 'points') sum();
-    if (f === 'type') { r.choices = r.type === 'mc' ? r.choices || 5 : null; $('[data-f="choices"]', row).disabled = r.type === 'short'; }
+    if (f === 'type') {
+      const choose = $('[data-f="choices"]', row);
+      if (r.type === 'mc') r.choices = +choose.value;
+      choose.disabled = r.type === 'short';
+    }
   };
   $('#sctbl').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { keep(); d.rows.splice(+b.dataset.rm, 1); drawReview(); } };
   $('#scadd').onclick = () => { keep(); const n = Math.max(0, ...d.rows.map(r => +r.n || 0)) + 1; if (n > 100) return toast('100문항까지 만들 수 있습니다.'); d.rows.push({ n, type: 'mc', choices: 5, points: '', answer: '', unsure: false }); drawReview(); };
-  $('#sccancel').onclick = () => { scanDraft = null; el.innerHTML = ''; };
+  $('#sccancel').onclick = () => { scanGeneration++; scanDraft = null; el.innerHTML = ''; };
   $('#scok').onclick = async () => {
     const current = accountGuard(); keep();
     const rows = d.rows.map(r => ({ ...r, n: /^\d{1,3}$/.test(String(r.n)) ? +r.n : NaN })).sort((a, b) => a.n - b.n);
@@ -160,7 +168,7 @@ export function drawReview() {
     const okBtn = $('#scok'); if (okBtn) okBtn.disabled = true;
     const all = [...customExams(), ce], list = all.slice(-30);
     if (!store.set('customExams', list, { durable: true })) { if (okBtn) okBtn.disabled = false; return toast('OMR을 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 확인을 누르세요.'); }
-    const pf = d.paperFiles; scanDraft = null;
+    const pf = d.paperFiles; scanGeneration++; scanDraft = null;
     let withPaper = false, paperFail = false;
     if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); paperFail = !withPaper; } catch { paperFail = true; } } // 왜 못 붙였는지는 attachPaper가 알려요
     if (!current()) return;

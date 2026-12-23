@@ -58,9 +58,45 @@ try {
   await p.evaluate(()=>{localStorage.setItem('md.owner','"fifth"');dispatchEvent(new Event('md-user'));window.releaseImage();});
   await p.waitForFunction(()=>!document.querySelector('#scango').dataset.busy);
   assert.equal(await p.evaluate(()=>window.sent),0);
+  // 같은 계정이라도 AI를 기다리다가 직접 만들기로 전환한 뒤 도착한 결과는 무시합니다.
+  await p.evaluate(()=>{
+    const previous=window.fetch;
+    window.fetch=(u,o)=>String(u).includes('api/ai')?new Promise(resolve=>{window.finishScan=()=>resolve(new Response(JSON.stringify({subject:'늦은 결과',minutes:50,questions:[{n:1,type:'mc',choices:5,points:100,answer:'1'}]}),{headers:{'content-type':'application/json'}}));}):previous(u,o);
+  });
+  await p.locator('#scanq').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-synthetic-test')});
+  await p.click('#scango'); await p.waitForFunction(()=>!!window.finishScan);
+  await p.locator('#scanq').setInputFiles([]);
   await p.fill('#scann','3'); await p.click('#scanman');
+  await p.evaluate(()=>window.finishScan());
+  await p.waitForFunction(()=>!document.querySelector('#scango').dataset.busy);
+  assert.equal(await p.locator('.scr').count(),3,'늦은 AI 결과가 새 직접 작성 초안을 덮어씀');
+  // 서버 오류 뒤에도 선택한 파일은 남아 있어야 같은 파일로 재시도할 수 있습니다.
+  await p.evaluate(()=>{
+    const previous=window.fetch;
+    window.fetch=(u,o)=>String(u).includes('api/ai')?Promise.resolve(new Response(JSON.stringify({error:'임시 오류'}),{status:503,headers:{'content-type':'application/json'}})):previous(u,o);
+  });
+  await p.locator('#scanq').setInputFiles({name:'synthetic-retry.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-retry-fixture')});
+  await p.click('#scango');
+  await p.waitForFunction(()=>!document.querySelector('#scango').dataset.busy);
+  assert.equal(await p.locator('#scanq').evaluate(el=>el.files[0]?.name),'synthetic-retry.pdf','서버 오류가 선택한 파일을 지움');
+  assert.equal(await p.locator('.scr').count(),3);
+  await p.locator('#scanq').setInputFiles([]);
+
+
   assert.match(await p.textContent('#scsum'),/만점 100점/);
   const field=(i,name)=>p.locator(`.scr[data-i="${i}"] [data-f="${name}"]`);
+  // 4지선다 → 단답형 → 객관식 전환 시 화면에 표시된 선지 수와 실제 저장값이 같아야 합니다.
+  await field(0,'choices').selectOption('4');
+  await field(0,'type').selectOption('short');
+  await field(0,'type').selectOption('mc');
+  const selected=await field(0,'choices').inputValue();
+  const draftChoices=await p.evaluate(async()=> (await import('/exam/scan.js')).scanDraft.rows[0].choices);
+  assert.equal(String(draftChoices),selected,'유형을 다시 바꾼 뒤 표시된 선지 수와 실제 값 불일치');
+  // 같은 초안의 이름/시간은 다른 화면을 열었다 돌아와도 남아야 합니다.
+  await p.fill('#scname','가상 맞춤 시험'); await p.fill('#scmin','45');
+  await p.evaluate(async()=>{const M=await import('/exam/scan.js');M.omrscan();});
+  assert.equal(await p.inputValue('#scname'),'가상 맞춤 시험');
+  assert.equal(await p.inputValue('#scmin'),'45');
   await field(0,'n').fill('1.5'); await p.click('#scok');
   await p.locator('.toast').filter({hasText:'번호는 1~100'}).waitFor(); await field(0,'n').fill('1');
   await field(0,'points').fill('1e2'); await p.click('#scok');
@@ -73,8 +109,8 @@ try {
   assert.equal(await p.locator('#scok').isEnabled(),true); assert.ok(await p.evaluate(async()=>!!(await import('/exam/scan.js')).scanDraft));
   await p.evaluate(()=>window.resumePut()); await p.click('#scok');
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.customExams')||'[]').length===1);
-  const custom=await p.evaluate(async()=>{const M=await import('/exam/scan.js'),ce=M.customExams()[0];return {pts:ce.pts,max:M.customSpec(ce).max};});
-  assert.deepEqual(custom,{pts:{1:12.25,2:6.38,3:0.5},max:19.13});
+  const custom=await p.evaluate(async()=>{const M=await import('/exam/scan.js'),ce=M.customExams()[0];return {pts:ce.pts,max:M.customSpec(ce).max,name:ce.name,min:ce.min,nch:ce.nch};});
+  assert.deepEqual(custom,{pts:{1:12.25,2:6.38,3:0.5},max:19.13,name:'가상 맞춤 시험',min:45,nch:{1:4}});
   assert.deepEqual(errors,[]);
   console.log('ACCOUNT TASKS OK · AI 늦은 응답·선택 사진·시험지·검토 초안의 계정 격리');
 } finally {await browser.close();}
