@@ -5,6 +5,29 @@ const CIRC = '①②③④⑤';
 const digits = s => String(s ?? '').replace(/[①-⑤]/g, c => CIRC.indexOf(c) + 1);
 const MULTI = '\u0001'; // 복수 정답 자리 표시. 앱은 정답을 하나만 채점해서 그 문항은 비워 둬요
 
+// 평가원 2028 예시문항 자료집의 홀수 쪽에는 세로 목차가 있습니다. PDF에서 페이지 전체를
+// 복사하면 그 글자가 표의 오른쪽에 함께 붙거나 숫자 2/0/2/8이 별도 행으로 들어옵니다.
+// 확인된 제목·사이트·정답표와 세로 목차 전체가 일치하는 경우에만 해당 목차를 제거합니다.
+function removeSampleMargin(input) {
+  if (!/2028학년도\s+대학수학능력시험\s+예시문항/.test(input) || !/정\s*답\s*표/.test(input)
+    || !input.includes('www.kice.re.kr') || !input.includes('www.suneung.re.kr')) return input;
+  const expected = ['Ⅰ', 'Ⅱ', '부록', ...'2028학년도수능예시문항문제지・정답표'];
+  const norm = s => s.trim().replace(/[ㆍ·]/g, '・');
+  const lines = input.split(/\r\n|\r|\n/);
+  // 읽기 순서로 복사한 PDF: 세로 목차가 연속한 한 글자 행으로 나옵니다.
+  const from = lines.findIndex((s, i) => expected.every((v, k) => norm(lines[i + k] || '') === v));
+  if (from >= 0) return [...lines.slice(0, from), ...lines.slice(from + expected.length)].join('\n');
+  // 레이아웃 복사: 정확히 같은 오른쪽 열에 목차가 나오는 경우, 나머지 표는 그대로 유지합니다.
+  const col = lines.find(s => / {5,}부록\s*$/.test(s))?.lastIndexOf('부록') ?? -1;
+  if (col < 60) return input;
+  const margin = lines.map((s, i) => ({ i, v: norm(s.slice(col)), separated: /\s/.test(s[col - 1] || '') }))
+    .filter(x => x.separated && expected.includes(x.v));
+  if (margin.length !== expected.length || !margin.every((x, i) => x.v === expected[i])) return input;
+  for (const { i } of margin) lines[i] = lines[i].slice(0, col).trimEnd();
+  return lines.join('\n');
+}
+
+
 // 정답표에 나올 수 있는 말. 이것 말고 다른 글자가 섞인 줄은 제목·설명 줄이에요
 const WORDS = /문항\s*번호|문항|문번|번호|정답|배점|복수|모두|인정|또는|답|번|점/g;
 const junk = line => /\p{L}/u.test(line.replace(WORDS, '').replace(/[xX]/g, ''));
@@ -114,7 +137,7 @@ export function parseKey(text, { q, short = [], nch = {} }) {
   if (!Number.isInteger(q) || q < 1 || q > 200) return refuse('문항 수를 확인해 주세요');
   const original = typeof text === 'string' || typeof text === 'number' ? String(text) : '';
   if (original.length > 8000) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
-  const input = original.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\u200B\uFEFF]/g, '').replaceAll('．', '.').replaceAll('－', '-').replaceAll('：', ':');
+  const input = removeSampleMargin(original.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\u200B\uFEFF]/g, '').replaceAll('．', '.').replaceAll('－', '-').replaceAll('：', ':'));
   const spec = { q, short: Array.isArray(short) ? short : [], nch: nch || {}, explicitPoints: /배점/.test(input) };
   // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
   if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');

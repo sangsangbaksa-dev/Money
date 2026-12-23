@@ -58,6 +58,27 @@ t('제목 줄의 숫자는 답으로 읽지 않음', () => {
   }
   for (const s of ['정답: 13524', '국어 정답: 13524', '수학 영역 정답 ① ③ ⑤ ② ④', '홀수형 1 3 5 2 4']) assert.equal(vals(parseKey(s, { q: 5 })), '1,3,5,2,4', s);
 });
+t('2028 예시 자료집 세로 목차와 표를 함께 복사해도 실제 답란만 읽음', () => {
+  // 실제 문제와 정답은 포함하지 않고 공개 자료집 홀수 쪽의 목차와 행 배치만 재현합니다.
+  const side=['Ⅰ','Ⅱ','부록',...'2028학년도수능예시문항문제지・정답표'];
+  const title=['www.kice.re.kr   www.suneung.re.kr','2028학년도 대학수학능력시험 예시문항','정 답 표','<국어> 영역'];
+  const header=['문항      문항      문항','정답 배점  정답 배점  정답 배점','번호      번호      번호'];
+  const answers=Array.from({length:15},(_,i)=>[i+1,i+16,i+31].map(q=>`${q}  ${'①②③④⑤'[(q-1)%5]}  2`).join('    '));
+  const raw=[...side,...title,...header,...answers].join('\n');
+  assert.equal(vals(parseKey(raw,kor)),want(45));
+  const tableLines=[...header,...answers],layout=title.slice();
+  for(let i=0;i<side.length;i++)layout.push((tableLines.shift()||'').padEnd(72,' ')+side[i]);
+  layout.push(...tableLines);
+  assert.equal(vals(parseKey(layout.join('\n'),kor)),want(45));
+  const broken=layout.map(l=>l.endsWith('부록')?l.slice(0,-2)+'기타':l).join('\n');
+  assert.equal(Object.keys(parseKey(broken,kor).key).length,0,'알 수 없는 여백까지 추정해 채우면 안 됨');
+  const sparse=Array.from({length:7},(_,i)=>[i+1,i+8,i+15,i+22].filter(q=>q<=25).map(q=>`${q}  ${'①②③④⑤'[(q-1)%5]}  ${q%2?1.5:2.5}`).join('    '));
+  const tab=[...header,...sparse];
+  const social=[...title.slice(0,-1),'<사회탐구> 영역',...side.map(c=>(tab.shift()||'').padEnd(83,' ')+c),...tab].join('\n');
+  const result=parseKey(social,{q:25});
+  assert.equal(vals(result),want(25));assert.equal(result.pts[1],1.5);assert.equal(result.pts[24],2.5);
+
+});
 t('복수 정답은 그 문항만 비우고 나머지는 제자리', () => {
   for (const multi of ['①, ③', '①,③', '①③', '1, 3', '1/3', '① 또는 ③', '①, ③ (복수 정답)']) {
     const r = parseKey(rows(20, { 3: multi }), { q: 20 });
