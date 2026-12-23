@@ -710,5 +710,27 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+console.log('academy-qtable.js');
+{
+  const Q = await import('../public/js/domain/academy-qtable.js');
+  await test('qtable: 머리줄 없는 탭 표', () => {
+    const t = Q.parseQTable('1\t3\t4\t이차함수\t꼭짓점을 구하시오\n2\t5\t4\t도형\n3\t①\t4', 5), f = Q.qtableFill(t);
+    assert.equal(f.n, 3); assert.deepEqual(f.answers, [3, 5, 1]); assert.deepEqual(f.points, [4]);
+    assert.deepEqual(f.tags, ['이차함수', '도형', '']); assert.equal(f.texts[0], '꼭짓점을 구하시오'); assert.equal(f.missing, 0);
+  });
+  await test('qtable: 머리줄 순서가 달라도 읽음', () => {
+    const t = Q.parseQTable('유형\t번호\t배점\t정답\n확률: 기본\t2\t3\t4\n함수\t1\t2.5\t2', 5), f = Q.qtableFill(t);
+    assert.deepEqual(f.answers, [2, 4]); assert.deepEqual(f.points, [2.5, 3]); assert.deepEqual(f.tags, ['함수', '확률 기본']); assert.equal(f.texts, null);
+  });
+  await test('qtable: 빈 문항·잘못된 줄·보기 수 밖 정답', () => {
+    const t = Q.parseQTable('1,3\n4,5\n합계,20\n2,9', 4), f = Q.qtableFill(t);
+    assert.equal(f.n, 4); assert.deepEqual(f.answers, [3, 0, 0, 0]); assert.equal(f.points, null); assert.equal(f.missing, 3); assert.deepEqual(t.bad, [3]);
+  });
+  await test('qtable: 띄어쓰기 구분과 빈 입력', () => {
+    assert.deepEqual(Q.qtableFill(Q.parseQTable('1 2 3 함수 두 점 사이 거리')).texts, ['두 점 사이 거리']);
+    assert.equal(Q.parseQTable('').n, 0); assert.deepEqual(Q.qtableFill(Q.parseQTable('1\t\t4\n2\t2\t4')).answers, [0, 2]); assert.equal(Q.parseQTable('101\t1').rows.length, 0);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

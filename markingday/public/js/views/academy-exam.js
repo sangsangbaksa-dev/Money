@@ -4,6 +4,7 @@ import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
+import { qtableHtml, wireQTable } from './academy-qtable.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classNotice, typeAnalysis, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
@@ -28,6 +29,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
     <div class="acgrid3"><label>과목<input name="s" maxlength="20" value="${esc(x.subject)}" placeholder="수학"></label>
       <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"></label>
       <label>문항 수<input name="n" type="number" min="1" max="100" value="${x.n}" required></label></div>
+    ${qtableHtml()}
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label>정답 <small class="muted">숫자만 이어서 입력, 띄어쓰기 무관</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
@@ -46,6 +48,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   };
   f.oninput = show; show();
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
+  wireQTable(f, t => { qt = t; });
   $('#acback').onclick = () => (x0 ? examPage({ org, cls, exam: x0, back }) : back());
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
   let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게

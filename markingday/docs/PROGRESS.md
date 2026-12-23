@@ -16,3 +16,8 @@
 - [x] PR #115 병합 완료(12-23, main 80151f9, 운영도 main에서 다시 배포됨). 12-23 14:3x UTC에 사용자 요청으로 이 브랜치(d5a6bee)를 Vercel 운영에 직접 배포함. main은 아직 옛 코드라 main에 다른 커밋이 들어가면 운영이 옛 이름으로 돌아감. 다른 브랜치 claude/markingday-1223도 sw v157·v158을 써서 합칠 때 번호를 다시 올려야 함
 - [ ] Supabase 대시보드 Auth → URL Configuration: Site URL을 https://suneungsiljeon.vercel.app 으로, Redirect URLs에 새 주소 추가 (가입 확인·비밀번호 재설정 메일 링크용. 직접 바꿀 도구가 없음)
 - [ ] (선택) 폴더 이름 markingday/ → 새 이름. Vercel Root Directory 설정과 같이 바꿔야 해서 병합 시점에 함께
+
+### 2회차 (12-23 14:05 UTC) · 학원용: 엑셀 문항표 붙여 넣기 · sw v158
+- 시험 만들기에 "엑셀 문항표 붙여 넣기" 추가: 번호·정답·배점·유형·문항 내용 표를 한 번에 시험 칸(문항 수·정답·배점·유형·문항 글)에 채움. 머리줄이 있으면 칸 순서 무관, ①~⑤·쉼표·띄어쓰기 구분도 읽음.
+- 순수 함수 `domain/academy-qtable.js` + 화면 `views/academy-qtable.js`. 저장은 선생님이 직접, 빈 정답·읽지 못한 줄은 미리보기에서 알림.
+- 검증: test-academy 76/76(새 4개), 브라우저 칸 채우기 확인(빈 정답 칸이 1로 읽히던 버그 잡음), check·smoke OK.
