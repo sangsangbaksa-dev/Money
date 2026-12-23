@@ -7,13 +7,14 @@ import { silence } from '../lib/exam-audio.js';
 
 // ───────── 라우터와 탭 ─────────
 // 화면 목록은 main.js가 registerViews로 채워요 (라우터가 화면 모듈을 직접 import하면 순환이 커져서)
-const views = {};
+// 주소의 constructor, __proto__ 등은 등록된 화면이 아닙니다.
+const views = Object.create(null);
 export const registerViews = o => Object.assign(views, o);
 // 화면을 옮길 때마다 부르는 정리 함수 (화면 모듈이 등록). 라우터가 화면 모듈을 import하지 않게 해요
 const leaveHooks = [];
 export const onNavigate = f => leaveHooks.push(f);
 // 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
-export const tabOf = {};
+export const tabOf = Object.create(null);
 export const hasView = v => !!views[v];
 export const viewNames = () => Object.keys(views); // 검사(smoke)가 전 화면을 빠짐없이 열 때 써요
 // 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요

@@ -116,7 +116,18 @@ function focusCurrent() {
 export function markCur(scroll = true) {
   $$('.r.cur,.sr.cur,.sq.cur').forEach(r => r.classList.remove('cur'));
   const r = S.curSess?.tr && !S.curSess.tx ? $(`#strip .sr[data-r="${S.cur}"]`) : $(`#omr .b[data-q="${S.cur}"]`)?.closest('.r') || $(`#o${S.cur}`)?.closest('.sq');
-  if (r) { r.classList.add('cur'); if (scroll) try { r.scrollIntoView?.({ block: 'nearest' }); } catch {} }
+  if (r) {
+    r.classList.add('cur');
+    if (scroll) try {
+      // 상단에 고정된 손목시계(확대·알림 포함)가 실제로 답란을 덮는 화면에서만
+      // 스크롤 여유를 확보합니다. 왼쪽에 시계가 있는 넓은 화면은 그대로 둡니다.
+      const header = $('.examtop'), h = header?.getBoundingClientRect(), b = r.getBoundingClientRect();
+      if (h && !document.body.classList.contains('haspaper') && getComputedStyle(header).position === 'sticky' && h.right > b.left && h.left < b.right)
+        r.style.scrollMarginTop = Math.ceil(h.height + 14) + 'px';
+      else r.style.removeProperty('scroll-margin-top');
+      r.scrollIntoView?.({ block: 'nearest' });
+    } catch {}
+  }
 }
 // 과목마다 답안지 색이 달라요 (국어 초록, 수학 빨강, 영어 파랑, 한국사 보라, 사회탐구 회색, 과학탐구 주황)
 export const OMR_T = { kor: '국어 영역', math: '수학 영역', eng: '영어 영역', hist: '한국사 영역', soc: '사회탐구 영역', sci: '과학탐구 영역', tam: '탐구 영역', lang: '제2외국어/한문 영역' };

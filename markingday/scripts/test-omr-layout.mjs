@@ -52,6 +52,16 @@ try {
  await p.setViewportSize({width:1024,height:768});
  const laptop=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();return {sheet:sheet.width,top:top.width,height:top.height,overflow:document.documentElement.scrollWidth-innerWidth};});
  assert.ok(laptop.sheet>=850&&laptop.top>=laptop.sheet&&laptop.height<180&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
+ // 시계가 위에 고정되는 좁은 데스크톱에서 이전 문항으로 이동해도 답란이 시계 아래에 숨으면 안 됩니다.
+ const visible=await p.evaluate(async()=>{
+   const row=document.querySelector('#omr [data-q="1"]').closest('.r'),header=document.querySelector('.examtop');
+   const {S}=await import('/js/core/state.js'),{markCur}=await import('/js/exam/omr.js');
+   window.scrollTo(0,Math.max(0,row.getBoundingClientRect().top+window.scrollY-50));
+   const before={row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom};
+   S.cur=1;markCur(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   return {before,row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom};
+ });
+ assert.ok(visible.before.row<visible.before.header&&visible.row>=visible.header-2,`현재 답란이 고정 시계에 가려짐: ${JSON.stringify(visible)}`);
  await p.setViewportSize({width:1280,height:800});
  await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
@@ -111,5 +121,13 @@ try {
  if(process.env.NOTICE_SHOT)await p.screenshot({path:process.env.NOTICE_SHOT});
 
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ // 잘못된 주소 조각이 기본 객체 속성과 같아도 앱 페이지로 해석하거나 멈추면 안 됩니다.
+ for(const invalid of ['__proto__','constructor','toString']){
+   await p.goto('http://localhost/#'+invalid);
+   await p.reload({waitUntil:'domcontentloaded'});
+   await p.waitForFunction(()=>!!document.body.dataset.view);
+   assert.equal(await p.getAttribute('body','data-view'),'home',`잘못된 화면 주소 ${invalid} 복구 실패`);
+   assert.ok(await p.locator('#app > *').count());
+ }
  assert.deepEqual(errors,[]);console.log('OMR LAYOUT OK: 14 subject/year combinations, 4 viewports, identity gate and private record');
 } finally { await browser.close(); }
