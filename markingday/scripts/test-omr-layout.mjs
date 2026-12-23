@@ -83,6 +83,19 @@ try {
  assert.equal(await p.evaluate(()=>document.activeElement.id),'submit');assert.equal(await p.locator('.precheck').count(),0);
  await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
  await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
+ // 선택 자모 연습에서 혼합 성명 및 네 글자 뒤의 성명을 지우지 않습니다.
+ await p.fill('#nm','김A민홍길동');await p.click('.omr-name-assist summary');
+ const jamo=(c,part,k)=>p.locator(`#omr .ngrid i[data-c="${c}"][data-p="${part}"][data-k="${k}"]`);
+ await jamo(0,0,7).click();assert.equal(await p.locator('#nm').inputValue(),'빔A민홍길동');
+ await p.keyboard.press('ArrowDown');
+ assert.equal(await p.locator('#omr .ngrid i[data-c="0"][data-p="0"][tabindex="0"]').count(),1);
+ assert.equal(await p.evaluate(()=>document.activeElement.dataset.k),'8');
+ await p.fill('#nm','가나다라마바사');await jamo(0,0,0).click();await jamo(0,1,0).click();
+ assert.equal(await p.locator('#nm').inputValue(),'나다라마바사');
+ await jamo(0,0,0).click();await jamo(0,1,0).click();
+ assert.equal(await p.locator('#nm').inputValue(),'가나다라마바사');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].name),'가나다라마바사');
+ await p.click('.omr-name-assist summary');
  await fillCandidate(p);
  await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);
  await p.locator('.dlg [data-field="wid7"]').click();await p.locator('#wid7').fill('8');
