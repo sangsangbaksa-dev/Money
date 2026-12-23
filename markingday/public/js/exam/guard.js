@@ -81,16 +81,21 @@ export function examSound(sess, key, listenSec) {
     clearTimeout(bannerT);
     bannerT = setTimeout(() => { b.hidden = true; brief(); }, 6000);
   };
+  const unavailableNotices = new Set();
   const say = (entry, shown) => {
     const label = { w10: '종료 10분 전', w5: '종료 5분 전', transfer: 'OMR 옮기기' }[entry.id];
     banner(shown ?? entry.text, null, label);
     stopBell();
     if (run.muted || listening()) return;
     const paper = ambient ? run.noise.paper : 0;
-    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper, onFallback: note => {
+    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper, onFallback: (note, code) => {
       // 미리듣기뿐 아니라 실제 시험에서도 원본 재생 실패나 대체 방송을 구분합니다.
       // 이미 다른 교시로 넘어갔거나 음소거했다면 지난 안내를 띄우지 않습니다.
-      if (live() && !run.muted) toast(note);
+      if (!live() || run.muted) return;
+      // 원본이 없는 교시라도 매번 타종 때 같은 알림으로 시험을 방해하지 않아요.
+      if (code && unavailableNotices.has(code)) return;
+      if (code) unavailableNotices.add(code);
+      toast(note);
     } });
   };
   const warm = entry => {

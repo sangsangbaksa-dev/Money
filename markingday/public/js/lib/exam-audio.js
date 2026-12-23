@@ -3,7 +3,7 @@
 import { ac, duckNoise, openingPages, stopOpening, stopPreview, warmPages } from './noise.js';
 import { roomIR } from './noise-synth.js';
 import { hush, setSpeechVolume, speak } from './broadcast.js';
-import { adjustLevel, broadcastLevel, broadcastSource, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
+import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
 import { practiceURL, followURL, signal } from './practice-voice.js';
 
 let current, speaker, originalOutput;
@@ -228,6 +228,13 @@ async function run(job, key, entry, voice, paper) {
   if (voice !== 'off' && broadcastLevel()) await within(prepareRecordings(), 250);
   if (current !== job) return;
   let source = broadcastLevel() ? broadcastSource(key, entry, voice) : 'none';
+  if (voice === 'original' && source === 'none' && broadcastLevel()) {
+    // 원본만 선택한 경우, 앞 교시와 달리 다음 교시의 파일이 없을 수도 있습니다.
+    // 원래 존재하지 않는 개별 안내는 정상적인 화면 안내이므로 불필요한 경고를 하지 않아요.
+    const reason = originalAvailability(key, entry);
+    if (reason === 'archive') job.onFallback?.('이 교시 원본 녹음을 찾지 못해 안내방송은 화면으로 제공합니다.', 'original-archive');
+    if (reason === 'disabled') job.onFallback?.('교육청 녹음 사용이 꺼져 있어 안내방송은 화면으로 제공합니다.', 'original-disabled');
+  }
   const track = recordingFor(key, entry.id);
   if (!ctx) {
     if (source !== 'none' && voice === 'on' && broadcastLevel()) {
