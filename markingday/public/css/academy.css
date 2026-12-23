@@ -233,6 +233,17 @@
   body.acprinting .acpr .actype i b,body.acprinting .acpr .actype.low i b{background:#222}
   body.acprinting .acpr .actype.low em{color:#000;text-decoration:underline}
   body.acprinting .acpr .acplan li{background:none;border-color:#999}
+  /* 시험 8개·유형 8개여도 학생 한 명이 A4 한 장에 들어가게 간격을 줄여요 */
+  body.acprinting :is(.acpr.acone,.acpr .acone) .aconeh{margin-bottom:2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .aconesc b{font-size:26pt}
+  body.acprinting :is(.acpr.acone,.acpr .acone) h3{margin:3mm 0 1mm;font-size:10.5pt}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acwarn{margin:1.5mm 0;padding:1.5mm 3mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acspark{max-width:95mm;margin:1mm 0 2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actable{margin:1mm 0}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actable :is(th,td){padding:1mm 1.5mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .actypes{gap:1.2mm;margin:1.5mm 0}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan{gap:1.2mm}
+  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan li{padding:1.2mm 3mm}
 }
 /* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
 .acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}
