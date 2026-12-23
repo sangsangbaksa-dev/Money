@@ -545,7 +545,8 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 
 @media print{
   #printsheet .omrscroll{overflow:visible;border-radius:0}
-  #printsheet .omr.sheet{width:246mm;margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* 가로 A4 한 쪽(높이 194mm)에 들어가게: 칸이 많아 세로가 긴 답안지(--H > 576)는 그만큼 좁게 */
+  #printsheet .omr.sheet{width:min(246mm,calc(193mm * 737 / var(--H,576)));margin:0 auto;zoom:1;box-shadow:none;border-radius:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
 /* 실전쌤 */

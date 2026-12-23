@@ -29,7 +29,8 @@ document.addEventListener('keydown', e => {
   if (skipMarkKey(e)) return;
   if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg') || e.target.closest?.('.dcol,.formbox,.ngrid')) return;
   const short = S.curSess.spec.short || [];
-  const step = d => { do { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); } while (short.includes(S.cur) && S.cur > 1 && S.cur < S.curSess.spec.q); };
+  // 단답형 칸은 건너뛰어요. 그 방향에 객관식이 더 없으면(2028 수학 21번 다음은 22~30번 단답형) 지금 문항에 머물러요
+  const step = d => { for (let q = S.cur + d; q >= 1 && q <= S.curSess.spec.q; q += d) if (!short.includes(q)) { S.cur = q; return; } };
   const onStrip = S.curSess.tr && !S.curSess.tx;
   if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) {
     // 4지선다 문항에서 5를 누르면 칠할 칸이 없어요. 넘어가 버리면 칠한 줄 알고 지나가니 그 문항에 머물러요
@@ -77,7 +78,8 @@ export const OMR_LAY = {
   std: { name: [208, 101, 159, 306], forms: [208, 418, 159], note: [383, 56, 320], slots: [[383, 80, 101, 20], [494, 80, 102, 20], [604, 80, 96, 20]], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] },
   math: { h: 576, rh: 21, name: [235, 281, 162, 275], forms: [446, 210, 98], note: [380, 44, 335], box: [446, 152, 98, 52],
     slots: [[235, 65, 98, 9], [340, 65, 98, 9], [446, 65, 98, 3]],
-    shorts: [[566, 65, 46, 238], [614, 65, 46, 238], [662, 65, 46, 238], [407, 316, 47, 240], [461, 316, 47, 240], [515, 316, 47, 240], [566, 316, 47, 240], [617, 316, 47, 240], [663, 316, 47, 240]],
+    // 아래 줄 여섯 칸은 같은 간격(51)으로. 예전 663은 옆 칸(617~664)과 겹쳤고, 높이 240은 아래 '연습용 답안지' 줄(554~)에 닿았어요
+    shorts: [[566, 65, 46, 238], [614, 65, 46, 238], [662, 65, 46, 238], [407, 316, 47, 236], [458, 316, 47, 236], [509, 316, 47, 236], [560, 316, 47, 236], [611, 316, 47, 236], [662, 316, 47, 236]],
     tm: [[240, 8], [400, 4], [520, 4], [640, 4]] },
   hist: { name: [222, 101, 152, 300], forms: [222, 412, 152], note: [370, 56, 330], slots: [[424, 76, 95, 20]], box: [563, 76, 93, 464], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] },
   soc: { name: [227, 99, 159, 297], forms: [227, 410, 159], note: [380, 56, 330], slots: [[435, 77, 97, 20], [566, 77, 99, 5]], box: [566, 227, 99, 312], tm: [[208, 12], [400, 5], [512, 5], [602, 5], [690, 2]] }
@@ -144,7 +146,7 @@ export function renderOMR(el, sess, mode) {
   const nm = showName ? at(...lay.name, 'ngwrap', nameGrid()) : '';
   const fm = F ? at(...(showName ? lay.forms : [28, 486, 169]), null, 'forms', F) : '';
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
-  el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H}">${tm}
+  el.innerHTML = `<div class="omrscroll"><div class="omr sheet${live ? ' flg' : ''}${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--H:${H}">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '* 수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 마킹 · ↑↓로 문항 이동${live ? ' · C로 헷갈림 체크(☆)' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 칸은 답안지를 오른쪽으로 밀면 나옵니다</p>' : ''}`;
   if (live) { const sc = $('.omrscroll', el); sc.scrollLeft = sc.scrollWidth; } // 화면보다 넓으면 답란부터 보여요

@@ -342,6 +342,16 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
   #printsheet .kbd{display:none}
   #printsheet .b.on{background:#fff}
 }
+/* 어두운 모드에서 인쇄해도 종이에는 밝은 색으로: 글자가 흰색에 가깝게 찍혀 안 보이던 것(리포트·성적표·시간 배분표·답안지 둘레).
+   여러 파일의 어두운 색 변수보다 우선하도록 body에 직접 줘요. 학원 화면 인쇄(acprinting)는 따로 맡아요 */
+@media print and (prefers-color-scheme:dark){
+  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){color-scheme:light;
+    --bg:#fff;--card:#fff;--raised:#fff;--soft:#edf1fa;--line:#dfe5f1;--line2:#eceef4;
+    --ink:#121f43;--ink2:#455475;--ink3:#5d6b87;--navy:#13234a;--navy2:#253970;
+    --acc:#4965ed;--acc2:#91baff;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#2852ee;
+    --ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
+    --sh:none;--sh2:none;--sh-1:none;--hl:none}
+}
 /* 오답노트·공부 보조 */
 .due{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
 .due.now{background:var(--accsoft);color:var(--acctx)}
