@@ -3,6 +3,8 @@
 
 const pct = r => (+r?.max > 0 && r.score != null && r.score !== '' && Number.isFinite(+r.score) ? Math.round(100 * +r.score / +r.max) : null);
 const mean = a => (a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null);
+import { isRight } from './academy-check.js';
+
 export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨어지면 표시해요
 
 // st: 명단, exams: 시험 목록, results: {examId: {rosterId: result}}
@@ -85,4 +87,24 @@ export function summaryText(sums, day = '') {
     return `${name}: ${bits.join(' · ')}`;
   };
   return [`반별 현황${day ? ` (${day})` : ''}`, ...(sums || []).map(line)].join('\n');
+}
+
+// 유형별 누적 정답률: 문항 유형을 붙인 시험들을 모아, 유형마다 맞힌 문항 수 ÷ 푼 문항 수(지금 명단 학생만, 정답 빈 문항 제외)
+// xs: gradeBook이 돌려준 시험(날짜 오름차순). 돌려주는 것: [{ t, q(문항 수), exams(나온 시험 수), rate, per(시험별 정답률|null) }] 낮은 순
+export function typeTrend(st, xs, results) {
+  const ids = new Set((st || []).map(s => s.id)), by = new Map();
+  (xs || []).forEach((x, e) => {
+    const rs = Object.entries(results?.[x.id] || {}).filter(([id]) => ids.has(id)).map(([, r]) => r);
+    if (!rs.length) return;
+    (x.tags || []).slice(0, x.n).forEach((t, i) => {
+      if (!t || !+x.answers?.[i]) return;
+      if (!by.has(t)) by.set(t, { t, q: 0, ok: 0, all: 0, per: (xs || []).map(() => null), hit: (xs || []).map(() => [0, 0]) });
+      const o = by.get(t), right = rs.filter(r => isRight(x, r, i)).length;
+      o.q++; o.ok += right; o.all += rs.length; o.hit[e][0] += right; o.hit[e][1] += rs.length;
+    });
+  });
+  return [...by.values()].map(o => {
+    const per = o.hit.map(([a, b]) => (b ? Math.round(100 * a / b) : null));
+    return { t: o.t, q: o.q, exams: per.filter(v => v != null).length, rate: Math.round(100 * o.ok / o.all), per };
+  }).sort((a, b) => a.rate - b.rate || b.q - a.q);
 }

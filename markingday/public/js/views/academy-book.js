@@ -6,7 +6,8 @@ import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
 import * as A from '../lib/academy.js';
 import { mapLimit } from '../core/pool.js';
-import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText } from '../domain/academy-book.js';
+import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText, typeTrend } from '../domain/academy-book.js';
+import { WEAK } from '../domain/academy.js';
 
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];
 let sortBy = 'name';
@@ -23,6 +24,16 @@ function tableHtml(book) {
   <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table>`;
 }
 
+// 유형별 누적 정답률: 여러 시험에 걸쳐 반이 계속 약한 유형. 시험에 문항 유형을 붙였을 때만 보여요
+function typesHtml(st, book, data) {
+  const T = typeTrend(st, book.exams, data?.results); if (!T.length) return '';
+  const flow = t => t.per.filter(v => v != null).slice(-4).join(' → ');
+  return `<h3>유형별 누적 정답률 <small>${T.length}개 유형</small></h3>
+    <p class="muted small">문항 유형을 지정한 시험만 합산합니다. 정답률이 낮은 유형부터 표시하며, 흐름은 최근 시험 4개까지의 반 정답률입니다.</p>
+    <table class="actable"><thead><tr><th>유형</th><th>문항</th><th>나온 시험</th><th>누적 정답률</th><th>흐름</th></tr></thead>
+    <tbody>${T.slice(0, 12).map(t => `<tr><td><b>${esc(t.t)}</b></td><td>${t.q}</td><td>${t.exams}</td><td class="${t.rate < WEAK ? 'acbk-low' : ''}">${t.rate}%</td><td>${flow(t)}</td></tr>`).join('')}</tbody></table>`;
+}
+
 export function bookHtml(st, data) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다. 명단을 등록하고 시험을 채점하면 이곳에 정리됩니다.</p></div>`;
   const book = gradeBook(st, data?.exams, data?.results);
@@ -34,7 +45,7 @@ export function bookHtml(st, data) {
     ${book.drops.length ? `<p class="acbk-note">바로 앞 시험보다 ${DROP}점 넘게 떨어진 학생 ${book.drops.length}명: ${book.drops.map(r => esc(r.s.name)).join(', ')}. 상담 전에 먼저 확인하세요.</p>` : ''}
     ${miss ? `<p class="muted small">반에 들어온 뒤 한 번 이상 결시한 학생이 ${miss}명 있습니다. 결시한 칸은 "결시", 등록 전 시험은 "-"로 표시됩니다.</p>` : ''}
     <div class="actabs acbk-sort" role="group" aria-label="정렬">${SORTS.map(([k, t]) => `<button class="${k === sortBy ? 'on' : ''}" data-bks="${k}" aria-pressed="${k === sortBy}">${t}</button>`).join('')}</div>
-    <div id="acbkt">${tableHtml(book)}</div></div>`;
+    <div id="acbkt">${tableHtml(book)}</div>${typesHtml(st, book, data)}</div>`;
 }
 
 export function wireBook(ctx, st, data, back) {

@@ -742,5 +742,20 @@ console.log('academy-qtable.js');
   });
 }
 
+console.log('typeTrend');
+{
+  const B = await import('../public/js/domain/academy-book.js');
+  await test('typeTrend: 시험 둘에 걸친 유형 누적', () => {
+    const st = [{ id: 'a' }, { id: 'b' }];
+    const x1 = { id: 'e1', n: 3, answers: [1, 2, 3], tags: ['함수', '함수', '확률'] }, x2 = { id: 'e2', n: 2, answers: [4, 0], tags: ['확률', '함수'] };
+    const res = { e1: { a: { answers: [1, 2, 1] }, b: { answers: [1, 1, 3] }, gone: { answers: [9, 9, 9] } }, e2: { a: { answers: [1, 0] }, b: { answers: [1, 0] } } };
+    const T = B.typeTrend(st, [x1, x2], res);
+    assert.deepEqual(T.map(t => t.t), ['확률', '함수']);
+    assert.deepEqual(T[0], { t: '확률', q: 2, exams: 2, rate: 25, per: [50, 0] });
+    assert.deepEqual(T[1], { t: '함수', q: 2, exams: 1, rate: 75, per: [75, null] });
+    assert.deepEqual(B.typeTrend(st, [{ id: 'e3', n: 2, answers: [1, 1] }], {}), []);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

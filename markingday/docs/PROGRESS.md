@@ -31,3 +31,8 @@
 - 학생 한 장 성적표의 "틀린 문항" 표에 "유형 · 문항 내용" 칸 추가(문항표·PDF로 넣은 내용이 있을 때만, 70자까지). 학생·학부모가 무엇을 다시 볼지 바로 앎.
 - `views/academy-exam.js` oneReport, `css/academy.css` .acqinfo. 내용이 없으면 예전 표 그대로.
 - 검증: check·smoke·test-academy 77/77 OK, 문법 검사 OK. 학원 화면은 로그인이 필요해 실제 인쇄 화면은 못 봄.
+
+### 5회차 (12-23 15:44 UTC) · 학원용: 누적 성적표에 유형별 누적 정답률 · sw v161
+- 반 누적 성적표 아래에 "유형별 누적 정답률" 표 추가: 유형마다 문항 수·나온 시험 수·누적 정답률(60% 미만 빨강)·최근 4개 시험 흐름. 여러 시험에 걸쳐 반이 계속 약한 유형을 바로 봄.
+- 계산은 `domain/academy-book.js` typeTrend(지금 명단 학생만, 정답 빈 문항 제외), 화면은 `views/academy-book.js`. 유형 없는 반은 예전 그대로.
+- 검증: test-academy 78/78(새 테스트), 체험(#acdemo) 화면 스크린샷 확인, check·smoke OK.
