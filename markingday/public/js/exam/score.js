@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, circ, esc, fmt, rich, today, ymd } from '../core/util.js';
 import { bindBulk } from './score-input.js';
-import { normAns, sameAns, replayFor, sameExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
+import { foldAnswer, foldNumeric, normAns, sameAns, replayFor, sameExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
@@ -53,9 +53,9 @@ export function score() {
   </div>`;
   const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
   for (let q = 1; q <= spec.q; q++) {
-    key[q] = draft?.key?.[q] ?? saved?.key?.[q] ?? '';
-    pts[q] = draft?.pts?.[q] ?? saved?.pts?.[q] ?? spec.defaultPts(q);
-    mine[q] = paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '';
+    key[q] = foldAnswer(draft?.key?.[q] ?? saved?.key?.[q] ?? '');
+    pts[q] = foldNumeric(draft?.pts?.[q] ?? saved?.pts?.[q] ?? spec.defaultPts(q));
+    mine[q] = foldAnswer(paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '');
   }
   // 점수로 확정하기 전까지는 현재 기기의 시험 임시 저장본에만 둡니다.
   const fields = ['ttl', 'grade', 'paste', ...(paper ? ['mine'] : [])];
@@ -100,7 +100,18 @@ export function score() {
   });
   // 입력칸에서 Ctrl+Enter를 누르면 바로 채점해요
   $('.card.form').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('input')) { e.preventDefault(); e.target.dispatchEvent(new Event('change')); $('#grade-btn').click(); } });
-  kt.oninput = e => { const t = e.target; if (t.dataset.k) key[t.dataset.k] = t.value.trim(); if (t.dataset.p) pts[t.dataset.p] = t.value; if (t.dataset.m) mine[t.dataset.m] = t.value.trim(); sum(); };
+  const individual = e => {
+    const t = e.target;
+    if (!t.matches('input[data-k],input[data-p],input[data-m]')) return;
+    const v = t.dataset.p ? foldNumeric(t.value) : foldAnswer(t.value);
+    if (!e.isComposing && v !== t.value) {
+      const start = t.selectionStart, end = t.selectionEnd; t.value = v;
+      if (start != null && end != null) t.setSelectionRange(start, end);
+    }
+    if (t.dataset.k) key[t.dataset.k] = v.trim(); if (t.dataset.p) pts[t.dataset.p] = v; if (t.dataset.m) mine[t.dataset.m] = v.trim(); sum();
+  };
+  kt.oninput = individual;
+  kt.addEventListener('compositionend', e => { individual(e); remember(); });
   const msg = $('#keymsg'), args = { pts, spec, msg, draw, remember };
   const resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true });
   const resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, includePoints: false }) : null;
@@ -118,8 +129,8 @@ export function score() {
     resetMine(); msg.textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
   });
   $('#oldkey')?.addEventListener('click', e => {
-    for (let q = 1; q <= spec.q; q++) { key[q] = old.key[q] ?? ''; pts[q] = old.pts?.[q] ?? pts[q]; }
-    resetKey(); e.currentTarget.remove(); $('#keymsg').textContent = '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember();
+    for (let q = 1; q <= spec.q; q++) { key[q] = foldAnswer(old.key[q] ?? ''); pts[q] = foldNumeric(old.pts?.[q] ?? pts[q]); }
+    resetKey(); e.currentTarget.remove(); $('#keymsg').textContent = '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
   });
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();
@@ -176,7 +187,7 @@ export function score() {
     if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
       rec.transfer = sess.transfer ?? null; rec.mis = [];
       for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
-        if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? +pts[q] || 0 : 0, ...(short.includes(q) ? { short: true } : {}) }); }
+        if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? pointCents(pts[q]) / 100 : 0, ...(short.includes(q) ? { short: true } : {}) }); }
     }
     if (!store.set('records', [...recs(), rec], { durable: true })) {
       remember();

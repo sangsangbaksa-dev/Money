@@ -1,7 +1,10 @@
 import { subjectSpec } from '../domain/data.js';
 
-// ①~⑤는 1~5로 바꾸고, 둘 다 숫자일 때만 같은 답으로 봐요 (빈 정답 '?'는 늘 틀림)
-export const normAns = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1) : '';
+// 전체 정답표와 개별 칸은 전각 숫자·소수점처럼 의미가 같은 기호만 ASCII로 맞춥니다.
+export const foldNumeric = v => typeof v === 'string' ? v.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replaceAll('．', '.').replaceAll('－', '-') : v;
+export const foldAnswer = v => typeof v === 'string' || typeof v === 'number' ? foldNumeric(String(v)).replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1) : v;
+// 둘 다 숫자일 때만 같은 답으로 봐요 (빈 정답 '?'는 늘 틀림)
+export const normAns = v => typeof v === 'string' || typeof v === 'number' ? foldAnswer(String(v)).trim() : '';
 const decimal = x => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x) && Number.isFinite(+x);
 export const sameAns = (a, k) => { a = normAns(a); k = normAns(k); return decimal(a) && decimal(k) && +a === +k; };
 export function validMark(value, spec, q) {
@@ -11,8 +14,8 @@ export function validMark(value, spec, q) {
 }
 
 // 내신의 소수 둘째 자리 배점도 합계와 실제 점수에 정확하게 남겨요.
-export const validPoints = v => (typeof v === 'number' || typeof v === 'string') && /^\d+(?:\.\d{1,2})?$/.test(String(v).trim()) && +v >= 0 && +v <= 1000;
-export const pointCents = v => validPoints(v) ? Math.round(+v * 100) : 0;
+export const validPoints = v => (typeof v === 'number' || typeof v === 'string') && /^\d+(?:\.\d{1,2})?$/.test(String(foldNumeric(v)).trim()) && +foldNumeric(v) >= 0 && +foldNumeric(v) <= 1000;
+export const pointCents = v => validPoints(v) ? Math.round(+foldNumeric(v) * 100) : 0;
 export const pointsTotal = (pts, n) => Array.from({ length: n }, (_, i) => pointCents(pts[i + 1])).reduce((a, b) => a + b, 0) / 100;
 const blankMark = v => v == null || typeof v === 'string' && !v.trim();
 export function gradeDraftIssue({ key, mine, pts }, spec, paper) {
