@@ -222,7 +222,10 @@ try {
     $('#mute').click(); advance(60); go('home');
     check(!audio.tone && !audio.ambient, '시험을 나와도 알림이 남음');
     play('math', { omr: 'transfer' });
-    advance(5400); advance(300); advance(700);
+    $('#nm').focus();
+    advance(5400);
+    check(document.activeElement?.id==='nm','자동 옮겨 적기 시작이 수험생 기재 포커스를 잃게 함');
+    check($('#skipsub')?.nextElementSibling?.id==='omr','제출 건너뛰기 버튼이 전체 답안지 뒤로 이동함'); advance(300); advance(700);
     check(S.run.done[0].transfer === 600, 'OMR 옮겨 적기 시간이 종료 시각을 초과');
     cues('math.start,math.w10,math.w5');
 

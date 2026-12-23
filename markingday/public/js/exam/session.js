@@ -154,8 +154,9 @@ export function exam(scheduledStart) {
   if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(() => markCur(!sun)); } }
   const startTransfer = () => {
     const o = $('#omr'); if (sess.tx || !o || Date.now() < sess.t0 || Date.now() >= sess.t0 + total * 1000) return false;
-    sess.tx = Date.now(); $('#omrlock').hidden = true; $('#omrlock').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
-    try { o.scrollIntoView?.({ block: 'start' }); } catch {}
+    const active = document.activeElement, keep = o.contains(active) && /^(nm|hw|school|wid[0-7])$/.test(active?.id || '') ? active.id : null;
+    sess.tx = Date.now(); $('#omrlock').hidden = true; $('#skipsub').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
+    try { if (keep) document.getElementById(keep)?.focus(); else o.scrollIntoView?.({ block: 'start' }); } catch {}
     return true;
   };
   if (tr) $('#tstart').onclick = () => { if (startTransfer()) toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); else if (Date.now() < sess.t0) toast('본령이 울린 뒤에 옮겨 적을 수 있습니다.'); };

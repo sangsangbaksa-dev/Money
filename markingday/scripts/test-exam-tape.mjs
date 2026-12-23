@@ -83,6 +83,13 @@ try {
     check(row(1).classList.contains('taping') && current().marks[1][0]===2,'옮기기 모드 OMR 수정테이프 제외됨');
     await wait(6300);
     check(current().marks[1][0]===4 && current().tm[1]===recorded,'옮기기 OMR 수정으로 시험지 답 풀이시각 변경');
+    play('math',{mathLayout:'sample28',prep:'0',fix:'tape'});
+    bubble('22_2',5).click();bubble('22_2',0).click();
+    check(bubble('22_2',5).closest('.dcol').classList.contains('taping') && current().marks['22_2'][0]===5,'단답형 0 수정이 시작되지 않음');
+    bubble('22_1',2).click();restore();await wait(6300);
+    check($('#o22').textContent==='20' && current().marks['22_2'][0]===0,'단답형 0 마킹과 복원 오류');
+    bubble('22_2',0).click();await wait(6300);
+    check(!current().marks['22_2'].length && $('#o22').textContent==='오류','단답형 자리 지우기 오류');
     play('kor', { prep: '0', fix: 'free' });
     bubble(1, 2).click(); bubble(1, 3).click();
     check(current().marks[1].join() === '3' && !row(1).classList.contains('taping'), '바로 고치기에서 잠김');

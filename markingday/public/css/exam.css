@@ -658,3 +658,8 @@ body[data-view=exam] #omr .candidate-fold{width:100%;max-width:590px;margin:0 au
 #omr .omr.sheet.identity-only :is(.candidate-name .nr input,.hwbox input,.wr){font-size:16px;min-height:34px}
 #omr .omr.sheet.identity-only .idbox{height:490px}
 #omr .omr.sheet.identity-only .forms .chip{flex:1 0 auto;min-height:44px;justify-content:center}
+
+/* 단답형은 수정 중인 한 자리만 잠기고 옆의 백·십·일 자리에는 계속 마킹할 수 있습니다. */
+.sheet .dcol.taping{position:relative;background:repeating-linear-gradient(-45deg,#e5e7eb 0 4px,#fff 4px 8px)}
+.sheet .dcol.taping .b{opacity:.4;cursor:wait}
+.sheet .dcol.taping::after{content:"수정";position:absolute;top:calc(5 * var(--u));left:0;right:0;text-align:center;font-size:max(9px,calc(6.5 * var(--u)));font-weight:800;color:#3e4657;background:#fff;padding:2px 0;pointer-events:none}

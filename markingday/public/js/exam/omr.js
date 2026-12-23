@@ -16,18 +16,21 @@ export function settleTapes(sess, until = Date.now(), finish = false) {
   let changed = false;
   for (const [q, t] of Object.entries(sess.tapes)) {
     if (Number.isFinite(t?.at) && t.at <= until) {
-      const v = Number(t.value), max = sess.spec.nch?.[q] === 4 ? 4 : 5;
-      if (/^[1-9]\d*$/.test(q) && +q <= sess.spec.q && !(sess.spec.short || []).includes(+q) && (v === 0 || Number.isInteger(v) && v >= 1 && v <= max)) {
-        sess.marks[q] = v ? [v] : []; sess.edits++;
-        if (v && sess.t0 && !sess.tr) { const sec = Math.max(0, Math.round((t.at - sess.t0) / 1000)); (sess.tm ||= {})[q] = sec; (sess.tf ||= {})[q] ??= Math.max(0, sec - (sess.away?.sec || 0)); }
+      const match = q.match(/^([1-9]\d*)(?:_([0-2]))?$/), n = Number(match?.[1]), digit = match?.[2] != null;
+      const short = (sess.spec.short || []).includes(n), v = Number(t.value), max = digit ? 9 : sess.spec.nch?.[n] === 4 ? 4 : 5;
+      const erase = t.erase === true || (!digit && t.value === 0);
+      if (match && n <= sess.spec.q && short === digit && (erase || (t.value !== null && Number.isInteger(v) && v >= (digit ? 0 : 1) && v <= max))) {
+        sess.marks[q] = erase ? [] : [v]; sess.edits++;
+        if (!erase && sess.t0 && !sess.tr) { const sec = Math.max(0, Math.round((t.at - sess.t0) / 1000)); (sess.tm ||= {})[n] = sec; (sess.tf ||= {})[n] ??= Math.max(0, sec - (sess.away?.sec || 0)); }
       }
       delete sess.tapes[q]; changed = true;
     } else if (finish) { delete sess.tapes[q]; changed = true; }
     else continue;
-    const row = S.curSess === sess && $(`#omr .b[data-q="${CSS.escape(q)}"]`)?.closest(".r");
+    const row = S.curSess === sess && $(`#omr .b[data-q="${CSS.escape(q)}"]`)?.closest(".r,.dcol");
     if (row) {
       row.classList.remove('taping'); row.removeAttribute('aria-busy');
       $$('button.b', row).forEach(b => { const on = (sess.marks[q] || []).includes(+b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      if (q.includes('_')) { const n = Number(q.split('_')[0]), o = $(`#o${n}`); if (o) o.textContent = shortVal(sess, n) ?? '-'; }
     }
   }
   if (!Object.keys(sess.tapes).length) delete sess.tapes;
@@ -219,7 +222,7 @@ export function renderOMR(el, sess, mode) {
     : `<div class="omrscroll"><div class="omr sheet${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--print-width:${Math.min(246, 190*737/H).toFixed(2)}mm">${tm}
     ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 객관식 마킹 · ↑↓로 문항 이동${short.length ? ' · 단답형은 Enter로 자리 선택' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 기재와 마킹·필적확인란을 먼저 확인하세요.</p>' : ''}${helper}`;
-  if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;
+  if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r,.dcol"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;
     $$('.sq', el).forEach(r => { r.tabIndex = -1; r.setAttribute('aria-label', $('.sqh .n', r).textContent + '번 단답형'); });
   } // 화면보다 넓으면 답란부터 보여요
   if (el.id === 'omr') setTimeout(() => markCur(false)); // 첫 문항 강조만 하고 인적사항을 건너뛰지 않아요.
@@ -249,13 +252,13 @@ export function renderOMR(el, sess, mode) {
   el.onclick = e => {
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b || (live && sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000)) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
-    const i = m.indexOf(v), row = b.closest('.r');
+    const i = m.indexOf(v), row = b.closest('.r') || (answer && q.includes('_') ? b.closest('.dcol') : null);
     if (sess.tapes?.[q] || row?.classList.contains('taping')) return;
     // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다
-    if (live && /^\d+$/.test(q) && m.length && S.run?.cfg?.fix === 'tape' && row) {
+    if (live && answer && m.length && S.run?.cfg?.fix === 'tape' && row) {
       row.classList.add('taping'); row.setAttribute('aria-busy', 'true');
       if (!sess.taped) { sess.taped = 1; toast('수정테이프로 고치는 중입니다. 6초 뒤에 새 답이 칠해집니다.'); }
-      (sess.tapes ||= {})[q] = { value: i < 0 ? v : 0, at: Date.now() + TAPE_MS };
+      (sess.tapes ||= {})[q] = { value: i < 0 ? v : null, erase: i >= 0, at: Date.now() + TAPE_MS };
       saveRun(true);
       return;
     }
