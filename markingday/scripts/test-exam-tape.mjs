@@ -58,7 +58,8 @@ try {
     check(row(1).classList.contains('taping') && current().marks[1].join() === '2', '답을 바꿀 때 잠기지 않음');
     check(await checkSheet(current()) === false && !document.querySelector('.dlg'), '수정 중 제출을 막지 못함');
     bubble(1, 5).click();
-    press(bubble(1, 1), '3');
+    bubble(1,1).focus(); press(bubble(1, 1), '3');
+    check(S.cur===1 && document.activeElement===bubble(1,1),'수정 중 마킹이 거절됐지만 단축키가 다음 문항으로 넘어감: '+S.cur);
     check(current().marks[1].join() === '2', '잠긴 동안 다른 칸이 칠해짐');
     bubble(2, 3).click();
     check(current().marks[2].join() === '3', '다른 문항까지 잠김');
@@ -86,6 +87,8 @@ try {
     play('math',{mathLayout:'sample28',prep:'0',fix:'tape'});
     bubble('22_2',5).click();bubble('22_2',0).click();
     check(bubble('22_2',5).closest('.dcol').classList.contains('taping') && current().marks['22_2'][0]===5,'단답형 0 수정이 시작되지 않음');
+    bubble('22_2',5).focus();press(bubble('22_2',5),'7');
+    check(document.activeElement===bubble('22_2',5),'수정 중 거절된 숫자에 포커스가 이동함');
     bubble('22_1',2).click();restore();await wait(6300);
     check($('#o22').textContent==='20' && current().marks['22_2'][0]===0,'단답형 0 마킹과 복원 오류');
     bubble('22_2',0).click();await wait(6300);

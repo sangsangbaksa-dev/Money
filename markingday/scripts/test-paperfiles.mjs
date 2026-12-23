@@ -112,12 +112,27 @@ async function photos() {
   assert.match(bad.toasts.at(-1), /2번째\(깨진사진\.jpg\)/, '어느 사진인지 안내가 없음');
   assert.equal(await page.evaluate(async () => !!await (await import('/js/lib/paper.js')).loadPaper('c1')), false);
   assert.equal((await attach(page, [good('1.png'), good('2.png')])).ok, true, '정상 사진이 안 붙음');
+  // 인쇄가 제한된 앱/브라우저에서 print()가 실패해도 일반 화면으로 회복해야 합니다.
+  const recovered=await page.evaluate(async()=>{
+    const {go}=await import('/js/core/router.js'),{customExams}=await import('/js/exam/scan.js'),{printSheets}=await import('/js/exam/paperfiles.js');
+    go('omrscan'); const ce=customExams()[0],print=window.print;
+    try {
+      window.print=()=>{throw new Error('print unavailable');};
+      await printSheets(ce,{omr:true});
+      const failed=document.body.classList.contains('printing');
+      window.print=()=>window.dispatchEvent(new Event('afterprint'));
+      await printSheets(ce,{omr:true});
+      return [failed,document.body.classList.contains('printing')];
+    } finally {window.print=print;}
+  });
+  assert.deepEqual(recovered,[false,false],'인쇄 실패 후 일반 화면이 복구되지 않음');
+
   await ctx.close();
 }
 
 const failed = [];
 try {
-  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진', photos]]) {
+  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진·인쇄 오류', photos]]) {
     try { await fn(); console.log('ok', name); } catch (e) { failed.push(name); console.log('FAIL', name, e.message.split('\n')[0]); }
   }
   assert.deepEqual(errors, []);

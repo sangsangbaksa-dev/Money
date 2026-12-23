@@ -69,7 +69,11 @@ document.addEventListener('keydown', e => {
   if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) {
     // 4지선다 문항에서 5를 누르면 칠할 칸이 없어요. 넘어가 버리면 칠한 줄 알고 지나가니 그 문항에 머물러요
     const b = $(onStrip ? `#strip .sb[data-q="${S.cur}"][data-v="${e.key}"]` : `#omr .b[data-q="${S.cur}"][data-v="${e.key}"]`);
-    if (b) { b.click(); step(1); } else if (S.curSess.spec.nch?.[S.cur] === 4) toast(`${S.cur}번은 ${CIRCLED[4]}번까지만 있습니다`); else return;
+    if (b) {
+      // 수정 중인 문항은 누른 답이 반영되지 않으므로 다음 문항으로 건너뛰지 않습니다.
+      if (!onStrip && (S.curSess.tapes?.[S.cur] || b.closest('.r')?.classList.contains('taping'))) { e.preventDefault(); return; }
+      b.click(); step(1);
+    } else if (S.curSess.spec.nch?.[S.cur] === 4) toast(`${S.cur}번은 ${CIRCLED[4]}번까지만 있습니다`); else return;
   }
   else if (/^(Backspace|Delete|0)$/.test(e.key)) {
     // 지금 문항에 칠한 칸을 눌러서 지워요 (클릭으로 해제할 때와 같은 처리)
@@ -242,7 +246,11 @@ export function renderOMR(el, sess, mode) {
       e.preventDefault(); e.stopPropagation(); next?.querySelector('button.b[tabindex="0"]')?.focus(); return;
     }
     // 세로 숫자 칸(수험번호 등)은 ↑↓로 칸 안을 움직이고, 0~9는 그 칸의 숫자를 눌러요
-    if (col && /^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); bs[+e.key]?.click(); bs[+e.key]?.focus(); return; }
+    if (col && /^[0-9]$/.test(e.key)) {
+      e.preventDefault(); e.stopPropagation();
+      if (row.classList.contains('taping') || sess.tapes?.[e.target.dataset.q]) return;
+      bs[+e.key]?.click(); bs[+e.key]?.focus(); return;
+    }
     const nx = col ? 'ArrowDown' : 'ArrowRight', pv = col ? 'ArrowUp' : 'ArrowLeft';
     const to = e.key === nx ? at + 1 : e.key === pv ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
     if (col && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); }

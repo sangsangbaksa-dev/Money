@@ -24,7 +24,7 @@ export function print() {
     const spec = nq ? naesinSpec({ q: nq, subject: '내신' }) : subjectSpec(year.value, key, sample ? 'sample28' : 'practice');
     renderOMR($('#printsheet'), { key, sys: year.value, spec, marks: {}, edits: 0, title: spec.tamgu ? '탐구' : spec.name, choice: spec.tamgu ? '' : null }, nq ? 'naesin' : 'suneung');
     document.body.classList.add('printing');
-    const done = () => document.body.classList.remove('printing');
+    const done = () => { window.removeEventListener?.('afterprint', done); document.body.classList.remove('printing'); };
     window.addEventListener?.('afterprint', done, { once: true });
     try { window.print(); } catch { toast('이 화면에서는 인쇄가 막혀 있습니다'); done(); }
     // iOS Safari는 print()가 바로 돌아와요. 1.5초 뒤에 지우면 인쇄 미리보기가 앱 화면으로 바뀌어서 afterprint를 기다려요

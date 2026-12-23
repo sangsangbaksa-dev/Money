@@ -49,9 +49,9 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
     if (omr) toast('이 브라우저에서는 시험지가 가로 쪽에 작게 인쇄됩니다. 시험지만 따로 인쇄하면 크게 출력됩니다.');
   }
   document.body.classList.add('printing');
-  const done = () => { document.body.classList.remove('printing'); pgfix?.remove(); pgfix = null; };
+  const done = () => { window.removeEventListener?.('afterprint', done); document.body.classList.remove('printing'); pgfix?.remove(); pgfix = null; };
   window.addEventListener?.('afterprint', done, { once: true });
-  try { window.print(); } catch { toast('이 화면에서는 인쇄할 수 없습니다. 웹사이트에서 열어 인쇄하세요.'); }
+  try { window.print(); } catch { done(); toast('이 화면에서는 인쇄할 수 없습니다. 웹사이트에서 열어 인쇄하세요.'); return; }
   // iOS Safari는 print()가 바로 돌아와서, 시간으로 지우면 인쇄 미리보기가 앱 화면으로 바뀔 수 있어요. afterprint가 있으면 그것만 기다려요
   if (!('onafterprint' in window)) setTimeout(done, 4000);
 }
