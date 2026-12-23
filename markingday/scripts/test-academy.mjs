@@ -730,6 +730,14 @@ console.log('academy-qtable.js');
     assert.deepEqual(Q.qtableFill(Q.parseQTable('1 2 3 함수 두 점 사이 거리')).texts, ['두 점 사이 거리']);
     assert.equal(Q.parseQTable('').n, 0); assert.deepEqual(Q.qtableFill(Q.parseQTable('1\t\t4\n2\t2\t4')).answers, [0, 2]); assert.equal(Q.parseQTable('101\t1').rows.length, 0);
   });
+  await test('qtable: 우리 CSV 원문(BOM·쉼표 든 내용·수식 막기) 그대로 붙여 넣기', async () => {
+    const { csvText } = await import('../public/js/core/csv.js');
+    const x = { n: 2, answers: [1, 3], points: [5, 5], tags: ['-음수', '함수'] };
+    const raw = csvText(Q.qtableRows(x, [50, 50], [], ['a, b를 구하시오', '"따옴표" 문항']));
+    const f = Q.qtableFill(Q.parseQTable(raw));
+    assert.deepEqual(f.answers, [1, 3]); assert.deepEqual(f.points, [5]); assert.deepEqual(f.tags, ['-음수', '함수']);
+    assert.deepEqual(f.texts, ['a, b를 구하시오', '"따옴표" 문항']);
+  });
   await test('qtable: 문항표 내보내기 → 다시 붙여 넣기', () => {
     const x = { n: 3, answers: [2, 4, 0], points: [3, 3, 4], tags: ['함수', '', '확률'] };
     const got = [{ r: { answers: [2, 1, 3] } }, { r: { answers: [3, 1, 0] } }, { r: { answers: [3, 4, 5] } }];

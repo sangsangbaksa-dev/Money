@@ -7,11 +7,17 @@ const CIRCLE = '①②③④⑤';
 const HEAD = [['text', /내용|문제|발문/], ['q', /^(번호|문항|문항\s*번호|no\.?)$/i], ['a', /^정답(?!률)|^답$/], ['p', /배점|점수/], ['tag', /유형|단원|영역|개념/]];
 const ORDER = ['q', 'a', 'p', 'tag', 'text'];
 
-const cellsOf = (line, sep) => sep === '\t' ? line.split('\t') : sep === ',' ? line.split(',') : line.trim().split(/\s+/);
+// 쉼표 구분이면 "..."로 감싼 칸(문항 내용에 쉼표가 있을 때)을 한 칸으로 읽어요. 우리 CSV가 수식 막으려 붙인 앞 '는 떼요
+const csvSplit = line => { const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) { const ch = line[i];
+    if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"' && !cur.trim()) q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; }
+  out.push(cur); return out; };
+const cellsOf = (line, sep) => (sep === '\t' ? line.split('\t') : sep === ',' ? csvSplit(line) : line.trim().split(/\s+/)).map(c => c.replace(/^\s*'(?=[=+\-@])/, ''));
 const ansOf = (s, k) => { const t = String(s).trim(), c = t ? CIRCLE.indexOf(t) : -1; const v = c >= 0 ? c + 1 : /^\d$/.test(t) ? +t : 0; return v >= 1 && v <= k ? v : 0; };
 
 export function parseQTable(txt, k = 5) {
-  const lines = String(txt || '').split(/\r?\n/).filter(l => l.trim());
+  const lines = String(txt || '').replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
   const sep = lines.some(l => l.includes('\t')) ? '\t' : lines.some(l => l.includes(',')) ? ',' : ' ';
   let cols = ORDER, start = 0;
   const first = lines[0] ? cellsOf(lines[0], sep).map(c => c.trim()) : [];
