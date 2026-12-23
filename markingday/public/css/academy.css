@@ -9,6 +9,7 @@
 .acrow:hover:not(.static){border-color:var(--acc)}
 .acform{display:grid;gap:10px}
 .acform label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
+.acform label.btn{display:inline-flex;justify-self:start;font-size:inherit;color:var(--ink);white-space:normal;text-align:left;cursor:pointer} /* 파일 고르기 단추: 칸 이름(label) 모양을 받지 않게 */
 .acform input,.acform select,.card textarea,.acsel select,.acgr input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
 .acform.row{grid-template-columns:1fr auto;align-items:center}
 .acform.row:has(.short){grid-template-columns:1fr 90px auto}
