@@ -4,7 +4,7 @@ import { ask, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
 const key = 'md.examRun';
-let snapshot, lastSave = 0, warned = false;
+let snapshot, lastSave = 0, warned = false, unsaved = false;
 
 export const pendingRun = (r = S.run) =>
   !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
@@ -43,6 +43,14 @@ export function isCurrent() {
   try { return snapshot === undefined || snapshot === localStorage.getItem(key); } catch { return true; }
 }
 
+export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
+// 용량 부족으로 답안 자체가 저장되지 않았을 때만 탭 종료 전 재시도하고 경고합니다.
+globalThis.addEventListener?.('beforeunload', e => {
+  if (!draftAtRisk()) return;
+  saveRun(true);
+  if (draftAtRisk()) { e.preventDefault(); e.returnValue = ''; }
+});
+
 export function saveRun(force) {
   const now = Date.now();
   if (!force && now - lastSave < 2000) return;
@@ -53,10 +61,11 @@ export function saveRun(force) {
     let value = pack(), full = false;
     // 화면 필기가 많아 다 못 담으면 답안만이라도 남겨요
     try { localStorage.setItem(key, value); } catch { full = true; value = pack((k, v) => (k === 'ink' ? undefined : v)); localStorage.setItem(key, value); }
-    snapshot = value;
+    snapshot = value; unsaved = false;
     if (full && !warned) toast('저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기는 새로고침하면 사라집니다.');
     warned = full;
   } catch {
+    unsaved = pendingRun();
     if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
     warned = true;
   }

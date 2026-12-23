@@ -45,9 +45,16 @@ try {
       ok('백업 파일에도 진행 중인 시험을 넣지 않음', !('md.examRun' in JSON.parse(await readFile(await d.path(), 'utf8')).data));
     })(),
     (async () => {
-      const p = await page(); await p.evaluate(async () => { const { S } = await import('/js/core/state.js'), D = await import('/js/exam/draft.js'); S.run = { mode: 'one', cfg: {}, i: 0, done: [], owner: D.startOwner(), queue: [{ key: 'math', q: 30, ans: { 1: 3 }, ink: { 1: 'x'.repeat(200000) } }] }; window.save = a => { S.run.queue[0].ans = a; D.saveRun(true); }; });
+      const p = await page(); await p.evaluate(async () => { const { S } = await import('/js/core/state.js'), D = await import('/js/exam/draft.js'); S.run = { mode: 'one', cfg: {}, i: 0, done: [], owner: D.startOwner(), queue: [{ key: 'math', q: 30, ans: { 1: 3 }, ink: { 1: 'x'.repeat(200000) } }] }; window.save = a => { S.run.queue[0].ans = a; D.saveRun(true); }; window.risk = D.draftAtRisk; });
       await p.fill5(50000); await p.evaluate(() => window.save({ 1: 3, 2: 5 })); const x = await p.ls('examRun');
       ok('필기가 많아 못 담아도 답안은 남음', x.run.queue[0].ans[2] === 5 && !x.run.queue[0].ink && /답안만 임시 저장/.test(await p.toasts()));
+      await p.fill5(1000);
+      const danger = await p.evaluate(() => { window.save({ 1: 3, 2: 5, fixture: 'x'.repeat(200000) }); const e=new Event('beforeunload',{cancelable:true}); return [window.risk(), !dispatchEvent(e)]; });
+      ok('답안 자체를 저장하지 못하면 새로고침·탭 종료를 경고', danger.every(Boolean));
+      const recovered = await p.evaluate(() => { localStorage.removeItem('other'); window.save({1:3,2:5}); return !window.risk() && dispatchEvent(new Event('beforeunload',{cancelable:true})); });
+      ok('저장 성공하면 종료 경고가 풀림', recovered);
+      await p.fill5(50000);
+
       const r = await p.evaluate(async () => {
         const { store } = await import('/js/core/store.js'), at = k => localStorage.getItem('md.' + k), big = 'y'.repeat(200000), out = {};
         store.set('study', [{ id: 's', memo: big }]); out.held = at('study') === null && store.get('study').length === 1;
