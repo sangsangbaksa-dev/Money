@@ -18,7 +18,7 @@ const schedule = [
   ['tam2','통합과학','16:30','17:10'], ['lang2','제2외국어/한문','17:35','18:05'],
 ];
 try {
- for (const mode of ['digital','transfer']) {
+ for (const mode of ['digital','transfer','paper']) {
   const ctx = await browser.newContext({ serviceWorkers:'block', timezoneId:'Asia/Seoul', viewport:{width:1280,height:900}, reducedMotion:'reduce' });
   ctx.setDefaultTimeout(10000);
   await ctx.route('**/*', r => {
@@ -50,13 +50,14 @@ try {
   const results=[];
   for(const [i,[key,title,start,end]] of schedule.entries()){
     await to(start);
-    await p.waitForFunction(async ({k,mode})=>{const {S}=await import('/core/state.js');return S.curSess?.key===k&&document.querySelector(mode==='transfer'?'#strip .sb[data-q="1"]':'#omr .b[data-q="1"]')},{k:key,mode});
-    const sess=await p.evaluate(async()=>{const {S}=await import('/core/state.js');const s=S.curSess;return {title:s.title,recordId:s.recordId,q:s.spec.q,max:s.spec.max,short:s.spec.short||[],firstPts:s.spec.defaultPts(1),t0:s.t0};});
+    await p.waitForFunction(async ({k,mode})=>{const {S}=await import('/core/state.js');return S.run?.queue[S.run.i]?.key===k&&document.querySelector(mode==='paper'?'#remain':mode==='transfer'?'#strip .sb[data-q="1"]':'#omr .b[data-q="1"]')},{k:key,mode});
+    const sess=await p.evaluate(async()=>{const {S}=await import('/core/state.js');const s=S.run.queue[S.run.i];return {title:s.title,recordId:s.recordId,q:s.spec.q,max:s.spec.max,short:s.spec.short||[],firstPts:s.spec.defaultPts(1),t0:s.t0};});
     assert.equal(sess.title,title);
     assert.equal(sess.t0,at(start).getTime(),key+' 본령 시각');
     if(key==='math') assert.deepEqual(sess.short,[22,23,24,25,26,27,28,29,30]);
     assert.ok(sess.recordId);
-    await fillCandidate(p);
+    if(mode!=='paper') await fillCandidate(p);
+    else {assert.equal(await p.locator('#omr').count(),0);assert.equal(await p.locator('.examtop.watch-only .clock.analog').count(),1);}
     if(mode==='transfer'){
       await p.evaluate(({q,short})=>{
         for(let n=1;n<=q;n++){
@@ -75,7 +76,7 @@ try {
       await p.waitForSelector('#omr .b[data-q="1"]',{state:'attached'});
       assert.ok((await run()).queue.find(s=>s.key===key).tx,key+' 자동 옮기기 시작');
     }
-    await p.evaluate(({q,short})=>{
+    if(mode!=='paper') await p.evaluate(({q,short})=>{
       for(const form of ['form','choice'])document.querySelector(`#omr .b[data-q="${form}"][data-v="1"]`)?.closest('.chip')?.click();
       for(let n=1;n<=q;n++){
         if(short.includes(n)){
@@ -86,11 +87,12 @@ try {
     },sess);
     if(i===1||i===4){
       await reload('exam');
-      assert.equal(await p.locator('#nm').inputValue(),'가상수험생',key+' 기재 복원');
-      if(key==='math')assert.equal(await p.locator('#o22').textContent(),'3','단답형 복원');
+      if(mode!=='paper')assert.equal(await p.locator('#nm').inputValue(),'가상수험생',key+' 기재 복원');
+      if(key==='math'&&mode!=='paper')assert.equal(await p.locator('#o22').textContent(),'3','단답형 복원');
     }
     const keyText=Array.from({length:sess.q},(_,j)=>sess.short.includes(j+1)?((j+1)%2?'123':'3'):'1').join(' ');
-    results.push({...sess,keyText,subject:title});
+    const mineText=Array.from({length:sess.q},(_,j)=>sess.short.includes(j+1)?((j+1)%2?'123':'3'):(j===0?'2':'1')).join(' ');
+    results.push({...sess,keyText,mineText,subject:title});
     await to(end);
     if(i<schedule.length-1){
       await p.waitForSelector('#br'); 
@@ -101,14 +103,15 @@ try {
   const before=await run();
   assert.deepEqual(before.done.map(s=>s.recordId),results.map(r=>r.recordId),'완료 교시의 ID/순서');
   assert.equal(new Set(before.done.map(s=>s.recordId)).size,7);
-  assert.ok(before.done.every(s=>s.identityIncomplete?.length===0),'완성한 인적사항이 미완성으로 처리됨');
+  assert.ok(before.done.every(s=>!s.identityIncomplete?.length),'완성한 인적사항이 미완성으로 처리됨');
   const currentTitle=()=>p.locator('#ttl').inputValue();
   const fillGrade=async r=>{
     assert.match(await currentTitle(),new RegExp(r.subject));
     const rows=await p.locator('#kt .kr').count();assert.equal(rows,r.q);
     await p.fill('#paste',r.keyText);
     assert.match(await p.locator('#sum').textContent(),new RegExp('정답 '+r.q+'/'+r.q+'문항 입력'));
-    assert.equal(await p.locator('#kt .kr').first().locator('.mine').textContent(),'②');
+    if(mode==='paper'){await p.fill('#mine',r.mineText);assert.equal(await p.locator('[data-m="1"]').inputValue(),'2');}
+    else assert.equal(await p.locator('#kt .kr').first().locator('.mine').textContent(),'②');
   };
   await fillGrade(results[0]);
   // 첫 교시 성적만 성공, 나머지 임시 답안은 갱신을 실패하도록 의도적으로 재현.
@@ -132,10 +135,12 @@ try {
     if(i===0)continue;
     await fillGrade(r);
     if(i===1){
-      assert.equal(await p.locator('#kt .kr').nth(21).locator('.mine').textContent(),'3');
-      assert.equal(await p.locator('#kt .kr').nth(22).locator('.mine').textContent(),'123');
+      if(mode==='paper'){assert.equal(await p.locator('[data-m="22"]').inputValue(),'3');assert.equal(await p.locator('[data-m="23"]').inputValue(),'123');}
+      else {assert.equal(await p.locator('#kt .kr').nth(21).locator('.mine').textContent(),'3');
+      assert.equal(await p.locator('#kt .kr').nth(22).locator('.mine').textContent(),'123');}
       await reload('score');
       assert.match(await p.locator('#sum').textContent(),/정답 30\/30문항 입력/);
+      if(mode==='paper')assert.equal(await p.locator('[data-m="23"]').inputValue(),'123','종이 단답형 복원');
     }
     await p.click('#grade-btn');await p.waitForSelector('.scorebig');
     assert.equal((await read('records')).length,i+1,r.subject+' 성적 저장');

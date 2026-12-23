@@ -236,6 +236,21 @@ try {
   await page.reload({waitUntil:'domcontentloaded'}); await view('records');
   await visit('setup'); assert.equal(await page.locator('#resume').count(),0);
   assert.deepEqual(await read('records'),legacySaved);
+  // 배포 중 구버전은 이름을 md.name에만 저장했습니다. 진행 답안에만 이어 주되,
+  // 사용자가 지운 값이나 새 시험에는 예전 성명을 다시 넣지 않습니다.
+  await click('#f [data-m="suneung"]'); await page.selectOption('[name="scope"]','one');
+  await page.selectOption('[name="subject"]','hist'); await page.selectOption('[name="omr"]','digital');
+  await click(start); await page.waitForSelector('#nm');
+  await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('md.examRun'));const s=d.run.queue[0];delete s.recordId;delete s.name;localStorage.setItem('md.name',JSON.stringify('가상 옛 성명'));localStorage.setItem('md.examRun',JSON.stringify(d));});
+  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForSelector('#nm');
+  assert.equal(await page.inputValue('#nm'),'가상 옛 성명','구버전 진행 답안의 성명 유실');
+  await page.fill('#nm','');
+  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForSelector('#nm');
+  assert.equal(await page.inputValue('#nm'),'','직접 지운 성명을 저장된 옛 이름으로 되살림');
+  await click('#stop'); await confirm(); await view('home');
+  await visit('setup'); await click(start); await page.waitForSelector('#nm');
+  assert.equal(await page.inputValue('#nm'),'','새 시험에 이전 수험생 성명을 미리 채움');
+
 
   assert.deepEqual(errors, []);
   console.log('EXAM RECOVERY OK');

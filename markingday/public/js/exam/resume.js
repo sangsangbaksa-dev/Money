@@ -42,7 +42,16 @@ export function restoreRun(x) {
     if (typeof q.marks !== 'object' || Array.isArray(q.marks) || Object.values(q.marks).some(m => !Array.isArray(m))) return null;
     q.spec = spec;
   }
-  if (r.queue[r.i]) r.queue[r.i].awayAt = null;
+  const active = r.queue[r.i];
+  if (active) {
+    active.awayAt = null;
+    // 이전 배포에서는 성명이 이 기기의 공통 설정에만 저장됐습니다.
+    // 기존 진행 답안에 한해서 가져오고, 새 시험·직접 지운 성명은 채우지 않습니다.
+    if (!active.brk && !active.recordId && active.name == null && r.cfg.omr !== 'paper') {
+      const legacyName = store.get('name', '');
+      if (typeof legacyName === 'string' && legacyName.trim()) active.name = legacyName.slice(0, 10);
+    }
+  }
   r.owner ??= startOwner();
   r.speaking = false; // JSON으로 끊긴 같은 교시 연결을 다시 이어요
   return r;
