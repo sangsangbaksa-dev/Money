@@ -915,3 +915,9 @@ body[data-view=welcome] #tabs{display:none}
   .btn.ai{background:var(--navy2)}
   .aiout{border-left-color:var(--ink3)}
 }
+/* 휴대폰에서 150% 넘게 확대했을 때(폭 250px 아래): 글자와 단추를 줄바꿈해서 옆으로 넘치지 않게 해요. 답안지는 exam.css가 맡아요 */
+@media (max-width:250px){
+  body:not([data-view=exam]) #app *{min-width:0;overflow-wrap:anywhere}
+  body:not([data-view=exam]) #app :is(.btn,.chipb,.link,button:not(.b)){white-space:normal;height:auto}
+  body:not([data-view=exam]) #app :is(.row,.nh,.retry,.airow,.ch){flex-wrap:wrap}
+}

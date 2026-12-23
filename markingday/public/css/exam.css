@@ -396,7 +396,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .omr.sheet[data-sub=eng]{--omr:#2f8fc4;--omrbg:#eef5f5;--omrline:#bddcec}
 .omr.sheet[data-sub=hist]{--omr:#7c5a8b;--omrbg:#f5f3e5;--omrline:#d9cbe0}
 .omr.sheet[data-sub=soc],.omr.sheet[data-sub=tam]{--omr:#67646d;--omrbg:#f4f3de;--omrline:#cfcdd3}
-.omr.sheet[data-sub=sci]{--omr:#e4842c;--omrbg:#f6f3e2;--omrline:#f2d0ad}
+.omr.sheet[data-sub=sci]{--omr:#c4650f;--omrbg:#f6f3e2;--omrline:#f2d0ad}
 .omr.sheet[data-sub=lang]{--omr:#2b8783;--omrbg:#eff5f1;--omrline:#bcdcd8}
 .omr.sheet[data-sub=etc]{--omr:#36598f;--omrbg:#f3f4ee;--omrline:#c6d1e4}
 .omr.sheet{--tint:color-mix(in srgb,var(--omr) 9%,#fff);--hair:color-mix(in srgb,var(--omr) 28%,#fff)}
@@ -532,6 +532,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #omr .sheet .sx.sq{order:0;flex:1 0 120px;max-width:180px;height:460px;scroll-margin-top:160px}
   #omr .sheet .idbox{height:490px}
   #omr .sheet .b.d{height:30px;width:23px}
+  #omr .sheet .b.d::after{content:"";position:absolute;inset:-5px} /* 숫자 칸은 보이는 크기 그대로, 누르는 영역만 33×40으로 */
   #omr .sheet .ngwrap{--u:1.9px}
   #omr .sheet .hwin{min-width:0}
   #omr .sheet .snote{height:auto}

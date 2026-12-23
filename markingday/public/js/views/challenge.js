@@ -36,7 +36,7 @@ export function status(c = active(), t = today()) {
   return { c, cells, ok, fail, done: ok === c.days, todaySec: m[t] || 0, goal };
 }
 
-const logEnd = (c, ok, reached) => store.set('st.chalLog', [...list('st.chalLog'), { id: c.id, title: c.title, start: c.start, end: today(), ok, reached }].slice(-20));
+const logEnd = (c, ok, reached) => store.set('st.chalLog', [...list('st.chalLog'), { id: c.id, title: c.title, start: c.start, end: ok ? addDays(c.start, c.days - 1) : today(), ok, reached }].slice(-20));
 // 공부를 저장할 때마다 불러요: 완주면 배지를 주고 끝내요. 알릴 말을 돌려줘요(없으면 '').
 export function checkChallenge() {
   const s = status(); if (!s) return '';
