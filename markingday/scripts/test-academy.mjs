@@ -730,6 +730,16 @@ console.log('academy-qtable.js');
     assert.deepEqual(Q.qtableFill(Q.parseQTable('1 2 3 함수 두 점 사이 거리')).texts, ['두 점 사이 거리']);
     assert.equal(Q.parseQTable('').n, 0); assert.deepEqual(Q.qtableFill(Q.parseQTable('1\t\t4\n2\t2\t4')).answers, [0, 2]); assert.equal(Q.parseQTable('101\t1').rows.length, 0);
   });
+  await test('qtable: 문항표 내보내기 → 다시 붙여 넣기', () => {
+    const x = { n: 3, answers: [2, 4, 0], points: [3, 3, 4], tags: ['함수', '', '확률'] };
+    const got = [{ r: { answers: [2, 1, 3] } }, { r: { answers: [3, 1, 0] } }, { r: { answers: [3, 4, 5] } }];
+    const rows = Q.qtableRows(x, [33, 33, 0], got, ['첫 문항', '', '']);
+    assert.deepEqual(rows[0], ['번호', '정답', '배점', '유형', '정답률(%)', '많이 고른 오답', '문항 내용']);
+    assert.deepEqual(rows[1], [1, 2, 3, '함수', 33, '3번(2명)', '첫 문항']);
+    assert.deepEqual(rows[3], [3, '', 4, '확률', '', '3번(1명)', '']);
+    const f = Q.qtableFill(Q.parseQTable(rows.map(r => r.join('\t')).join('\n')));
+    assert.deepEqual(f.answers, [2, 4, 0]); assert.deepEqual(f.points, [3, 3, 4]); assert.deepEqual(f.tags, ['함수', '', '확률']); assert.deepEqual(f.texts, ['첫 문항', '', '']);
+  });
 }
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);

@@ -5,7 +5,8 @@ import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
 import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { qtableHtml, wireQTable } from './academy-qtable.js';
-import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
+import { qtableRows } from '../domain/academy-qtable.js';
+import { keepTexts, qtexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classNotice, typeAnalysis, classStats as stats, fullAns, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
@@ -109,7 +110,7 @@ export async function examPage(ctx) {
       toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_학부모문자.csv') ? `학부모 문자 ${rows.length - 1}명분을 저장했습니다. 사용 중인 문자 서비스에 업로드하세요.` : '이 화면에서는 파일을 받을 수 없습니다. 인터넷 브라우저에서 열어 주세요.');
     });
     $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글이 복사되었습니다. 이름과 개인 점수는 포함되지 않습니다.'); } catch { toast('복사하지 못했습니다.'); } });
-    $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
+    $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); $('#acqtcsv')?.addEventListener('click', () => saveQTable(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
@@ -182,13 +183,18 @@ function reportHtml(x, st, byR) {
   ${crowdHtml(x, S)}
   ${rushHtml(x, S)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 개인 성적표</small></h3>
-    <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
+    <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acqtcsv">문항표 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
     ${st.length > S.got.length ? `<p class="muted small">아직 채점하지 않은 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
 }
 // 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 학생 줄 끝에 점수 빈칸
+// 문항 단위 데이터: 번호·정답·배점·유형·정답률·많이 고른 오답·문항 내용. 다음 시험 만들 때 "문항표 붙여 넣기"로 다시 쓸 수 있어요
+function saveQTable(cls, x, st, byR) {
+  const S = stats(x, st, byR), rows = qtableRows(x, S.rate, S.got, qtexts(x.id));
+  toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_문항표.csv') ? '문항표 파일을 저장했습니다.' : '이 화면에서는 파일을 저장할 수 없습니다. 다른 브라우저에서 열어 주세요.');
+}
 function saveCsv(cls, x, st, byR) {
   const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
   const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];

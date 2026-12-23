@@ -4,7 +4,7 @@ import { TAG_MAX } from './academy.js';
 const MAXQ = 100, TEXT_MAX = 260;
 const CIRCLE = '①②③④⑤';
 // 머리줄 낱말 → 칸 이름. 머리줄이 없으면 번호·정답·배점·유형·내용 순서로 읽어요
-const HEAD = [['text', /내용|문제|발문/], ['q', /^(번호|문항|문항\s*번호|no\.?)$/i], ['a', /정답|^답$/], ['p', /배점|점수/], ['tag', /유형|단원|영역|개념/]];
+const HEAD = [['text', /내용|문제|발문/], ['q', /^(번호|문항|문항\s*번호|no\.?)$/i], ['a', /^정답(?!률)|^답$/], ['p', /배점|점수/], ['tag', /유형|단원|영역|개념/]];
 const ORDER = ['q', 'a', 'p', 'tag', 'text'];
 
 const cellsOf = (line, sep) => sep === '\t' ? line.split('\t') : sep === ',' ? line.split(',') : line.trim().split(/\s+/);
@@ -42,4 +42,17 @@ export function qtableFill(t) {
   const tags = Array.from({ length: n }, (_, i) => at(i, 'tag', ''));
   const texts = Array.from({ length: n }, (_, i) => at(i, 'text', ''));
   return { n, answers, points, tags: tags.some(Boolean) ? tags : null, texts: texts.some(Boolean) ? texts : null, missing: answers.filter(v => !v).length };
+}
+
+// 채점한 시험 → 문항표(엑셀용 줄들). 붙여 넣기로 다시 읽을 수 있는 같은 칸 순서에 정답률·많이 고른 오답을 덧붙여요
+// got: 채점된 학생 [{ r: { answers } }], rate: 문항별 정답률(%)
+export function qtableRows(x, rate, got, texts = []) {
+  const head = ['번호', '정답', '배점', '유형', '정답률(%)', '많이 고른 오답', '문항 내용'];
+  const rows = Array.from({ length: x.n }, (_, i) => {
+    const key = +x.answers?.[i] || 0, cnt = new Map();
+    for (const g of got) { const v = +g.r?.answers?.[i] || 0; if (v && v !== key) cnt.set(v, (cnt.get(v) || 0) + 1); }
+    const top = [...cnt].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    return [i + 1, key || '', x.points?.[i] ?? '', x.tags?.[i] || '', key && got.length ? rate[i] : '', top ? `${top[0]}번(${top[1]}명)` : '', texts[i] || ''];
+  });
+  return [head, ...rows];
 }
