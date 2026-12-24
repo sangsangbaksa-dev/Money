@@ -140,7 +140,7 @@ async function pick(contents, { databases = 'ok' } = {}) {
 const OLD = 'markingday-exam-audio', NEW = 'suneung-siljeon-exam-audio';
 for (const databases of ['ok', 'missing', 'fail', 'silent']) {
   const by = { databases };
-  assert.equal(await pick({}, by), NEW, databases);
+  assert.equal(await pick({}, by), OLD, databases + ": 새 기기에서 이전 탭과 같은 DB 사용");
   assert.equal(await pick({ [OLD]: [5] }, by), OLD, databases);
   assert.equal(await pick({ [NEW]: [5] }, by), NEW, databases + ': 새 저장소의 녹음이 빈 옛 저장소에 가려짐');
   assert.equal(await pick({ [OLD]: [5], [NEW]: [5, 7] }, by), OLD, databases);

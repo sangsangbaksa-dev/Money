@@ -27,7 +27,7 @@ try {
     await p.goto('http://localhost/#setup');await p.waitForSelector('#app');
     await p.evaluate(async mode=>{
       await new Promise((ok,fail)=>{
-        const req=indexedDB.open('suneung-siljeon-exam-audio',1);
+        const req=indexedDB.open('markingday-exam-audio',1);
         req.onupgradeneeded=()=>req.result.createObjectStore('clips');
         req.onsuccess=()=>{const db=req.result,tx=db.transaction('clips','readwrite');
           let bytes=new Uint8Array([1,2,3,4]).buffer;
@@ -45,10 +45,10 @@ try {
     },voice);
     if(voice==='loading')await p.addInitScript(()=>{
       const transaction=IDBDatabase.prototype.transaction,oncomplete=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete');
-      IDBDatabase.prototype.transaction=function(...args){const tx=transaction.apply(this,args);if(this.name==='suneung-siljeon-exam-audio'&&args[0]==='clips'&&args[1]!=='readwrite'){Object.defineProperty(tx,'oncomplete',{set(fn){oncomplete.set.call(tx,ev=>setTimeout(()=>fn.call(tx,ev),2500));}});}return tx;};
+      IDBDatabase.prototype.transaction=function(...args){const tx=transaction.apply(this,args);if(this.name==='markingday-exam-audio'&&args[0]==='clips'&&args[1]!=='readwrite'){Object.defineProperty(tx,'oncomplete',{set(fn){oncomplete.set.call(tx,ev=>setTimeout(()=>fn.call(tx,ev),2500));}});}return tx;};
     });
     if(voice==='storage')await p.addInitScript(()=>{
-      const open=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...args){if(name==='suneung-siljeon-exam-audio')throw Error('fixture storage blocked');return open.call(this,name,...args);};
+      const open=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...args){if(name==='markingday-exam-audio')throw Error('fixture storage blocked');return open.call(this,name,...args);};
     });
     await p.reload();await p.waitForSelector('#f');
     if(!['loading','storage'].includes(voice))await p.evaluate(async()=>{const R=await import('/js/lib/exam-recordings.js');await R.prepareRecordings();if(!R.installed(36921))throw Error('가상 파일 준비 실패');});

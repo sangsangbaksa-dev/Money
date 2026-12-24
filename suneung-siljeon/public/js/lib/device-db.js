@@ -1,5 +1,6 @@
 // 기존 기기는 대용량 파일을 복제하지 않고 원래 DB를 계속 사용합니다. 두 이름 모두 지우거나 옮기지 않습니다.
 // 옛 DB에 녹음·시험지가 있으면 항상 옛것을, 옛것이 비어 있고 새 DB에만 자료가 있으면 새것을 고릅니다.
+// 둘 다 없는 기기에서는 예전 탭이 나중에 열어도 같은 저장소를 쓰도록 기존 이름을 사용합니다.
 const chosen = new Map();
 const SETTINGS = new Set(['volume', 'practice']); // 방송 저장소의 설정값. 사용자 자료로 세지 않습니다.
 
@@ -34,10 +35,10 @@ export async function deviceDatabase(suffix = '') {
   let names;
   // 목록을 지원하지 않거나 답하지 않는 브라우저에서는 두 DB를 직접 열어 봅니다.
   try { names = (await within(indexedDB.databases(), 1500)).map(db => db.name); } catch {}
-  if (names && !names.includes(legacy)) return use(name);
+  if (names && !names.includes(legacy)) return use(names.includes(name) ? name : legacy);
   if (names && !names.includes(name)) return use(legacy);
   try {
     const [old, now] = await Promise.all([look(legacy), look(name)]);
-    return use(!old || (old === 1 && now === 2) ? name : legacy);
+    return use((!old && now > 0) || (old === 1 && now === 2) ? name : legacy);
   } catch { return legacy; } // 확인하지 못했을 때는 기존 자료 접근을 우선하고, 다음에 다시 확인합니다.
 }
