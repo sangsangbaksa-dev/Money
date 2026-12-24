@@ -184,7 +184,7 @@ t('사진 고르기 단추는 Enter·Space로도 파일 창을 한 번 엶', () 
   key('Enter', true); assert.equal(opened, 2); assert.equal(key('Tab'), false); assert.equal(opened, 2); fileKeys(null);
 });
 // 숨긴 파일 칸은 Tab으로 갈 수 없어요. 감싼 label이 버튼으로 읽히고 키보드로 열리는지 모든 화면 코드에서 확인해요
-const { readFileSync, readdirSync } = await import('node:fs');
+const { readdirSync } = await import('node:fs');
 t('숨긴 파일 칸을 감싼 단추는 모두 키보드로 닿고 열림', () => {
   const dir = new URL('../public/js/', import.meta.url), bad = []; let seen = 0;
   for (const f of readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js'))) {
