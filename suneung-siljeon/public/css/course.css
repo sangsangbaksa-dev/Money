@@ -29,3 +29,4 @@
 .csrc{font-size:12px;color:var(--ink2)}
 .csrc a{color:var(--acctx);text-decoration:underline}
 .cai{margin-top:10px;line-height:1.6}
+#cGo{margin-top:12px} /* 안내문과 단추가 붙어 보이던 것 */

@@ -164,7 +164,7 @@ ol.steps{list-style:none}
     <div class="card privacy"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18h4M9.5 10.5l2 2 3.5-4"/></svg></div><h3>사진은 기기 안에서만 처리</h3><p>찍은 답안지 사진은 서버로 전송하지 않고, 촬영한 휴대폰 안에서 바로 읽어 채점합니다.</p></div>
     <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>반 성적표 · 학생 한 장 성적표</h3><p>반 전체 점수와 문항별 정답률을 한눈에 확인하고, 학생마다 한 장짜리 성적표로 출력할 수 있습니다.</p></div>
     <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5v5h5M9 13l4 4M13 13l-4 4"/></svg></div><h3>엑셀로 받기</h3><p>채점 결과를 엑셀 파일로 내려받아 학원에서 쓰던 관리 파일에 그대로 옮길 수 있습니다.</p></div>
-    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 21h10a2 2 0 0 0 2-2V9"/></svg></div><h3>여러 반에 같은 시험</h3><p>한 반에 만든 시험을 정답·배점·문항 유형까지 그대로 다른 반에 복사합니다. 새 학기 반 편성 때는 학생 명단도 다른 반으로 옮길 수 있습니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 21h10a2 2 0 0 0 2-2V9"/></svg></div><h3>여러 반에 같은 시험</h3><p>한 반에 만든 시험을 정답·배점·문항 유형까지 그대로 다른 반에 복사합니다. 새 학기 반 편성 때는 학생 명단도 다른 반으로 복사할 수 있습니다.</p></div>
     <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 4v16"/></svg></div><h3>엑셀 답 붙여 넣기</h3><p>다른 곳에서 정리한 학생 답이 엑셀에 있으면 이름과 답을 복사해 붙여 넣습니다. 이름으로 학생을 찾아 칸을 채우며, 확인한 뒤 저장합니다.</p></div>
   </div>
 </section>
@@ -175,10 +175,10 @@ ol.steps{list-style:none}
   <div class="grid steps">
     <div class="card step"><div class="k">유형 붙이기</div><h3>시험지만 올리면 완료</h3><p>시험지 PDF나 사진을 올리면 AI가 문항마다 "이차함수", "확률" 같은 유형을 붙입니다. 스캔본도 가능합니다. 붙은 유형은 선생님이 바로 수정할 수 있습니다.</p></div>
     <div class="card step"><div class="k">반 분석</div><h3>어느 유형에서 무너졌는지</h3><p>반 전체의 유형별 정답률과, 유형마다 60% 아래인 학생이 몇 명인지 보여 줍니다. 다음 수업에서 먼저 다룰 유형을 알 수 있습니다.</p></div>
-    <div class="card step"><div class="k">맞춤 재시험</div><h3>학생마다 다시 풀 5문항</h3><p>학생이 약했던 유형으로 비슷한 새 문항 5개를 만들어 인쇄합니다. 정답과 풀이는 접혀 있어 인쇄에서 제외됩니다. "다른 문항으로"를 누르면 앞 세트와 겹치지 않는 새 문항이 만들어집니다.</p></div>
+    <div class="card step"><div class="k">맞춤 재시험</div><h3>학생마다 다시 풀 5문항</h3><p>학생이 약했던 유형으로 비슷한 새 문항 5개를 만들어 인쇄합니다. 정답과 풀이는 접혀 있어 인쇄에서 제외됩니다. "다른 문항으로"를 누르면 방금 만든 문항을 피해 새로 만듭니다. AI로 만들 수 있는 횟수는 하루 한도가 있습니다.</p></div>
     <div class="card step"><div class="k">오답 쏠림</div><h3>같은 오답을 고른 학생들</h3><p>반 학생 여럿이 같은 오답을 고른 문항을 따로 보여 줍니다. 같은 오해일 가능성이 높아, AI가 왜 그 답을 골랐을지와 수업에서 짚을 내용, 오해를 가려낼 확인 문항 1개를 만들어 줍니다. 확인 문항만 따로 인쇄할 수도 있습니다.</p></div>
     <div class="card step"><div class="k">정답 점검</div><h3>정답 입력 실수부터 확인</h3><p>점수 높은 학생들이 오히려 더 틀린 문항을 찾아 알려 줍니다. 정답을 잘못 입력했거나 문항에 헷갈리는 부분이 있을 수 있어, 성적표를 나눠 주기 전에 확인할 수 있습니다. 정답을 수정하면 이미 채점한 학생도 다시 채점됩니다. 응시 학생이 10명 이상일 때 제공됩니다.</p></div>
-    <div class="card step"><div class="k">시간 점검</div><h3>끝부분을 찍은 학생</h3><p>마지막 문항들을 한 번호로 몰아 칠했거나 비워 둔 학생을 찾아 줍니다. 점수만으로는 알기 어려운, 시간이 부족했던 학생입니다. 학부모 상담 자료에도 함께 담깁니다.</p></div>
+    <div class="card step"><div class="k">시간 점검</div><h3>끝부분을 찍은 학생</h3><p>마지막 문항들을 한 번호로 몰아 칠했거나 비워 둔 학생을 찾아 줍니다. 점수만으로는 알기 어려운, 시간이 부족했던 학생입니다. 선생님이 보는 상담 메모에도 표시됩니다.</p></div>
   </div>
 </section>
 

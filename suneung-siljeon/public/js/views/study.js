@@ -102,7 +102,7 @@ export function study() {
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
     <div class="card timerc">
-      <div class="chips center">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''}>${s}</button>`).join('')}</div>
+      <div class="chips center">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''} aria-pressed="${s === subj}">${s}</button>`).join('')}</div>
       <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="rp" pathLength="100"/></svg>
         <div><strong id="sw">00:00</strong><small>${r?.focus ? '25분 집중' : '스톱워치'}${r?.pendingSave ? ' · 저장 대기' : r?.paused ? ' · 멈춤' : ''}</small></div></div>
       <div class="row center">

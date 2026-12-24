@@ -9,6 +9,21 @@ const empty = css.match(/\.tr-msg:empty\s*\{([^}]*)\}/)?.[1] ?? '';
 assert.ok(empty, '.tr-msg:empty 규칙이 있어야 합니다');
 assert.doesNotMatch(empty, /display\s*:\s*none|visibility\s*:\s*hidden/, '빈 안내를 접근성 트리에서 빼면 새 문구를 못 읽습니다');
 
+// 고른 버튼을 색으로만 알리지 않게: class의 on과 aria-pressed가 같은 조건이어야 합니다
+const view = n => readFileSync(new URL(`../public/js/views/${n}.js`, import.meta.url), 'utf8');
+const PICKS = { academy: 4, 'academy-exam': 1, notes: 8, cards: 6, study: 1, room: 3, course: 1 };
+for (const [n, count] of Object.entries(PICKS)) {
+  const tags = [...view(n).matchAll(/<button [^`]*?class="(?:chipb )?\$\{(.+?) \? '(on)?' : '(?:on)?'\}"[^`]*?>/g)];
+  assert.equal(tags.length, count, `${n}.js 고르는 버튼 수`);
+  for (const [tag, cond, on] of tags) assert.ok(tag.includes(`aria-pressed="\${${on ? cond : '!' + cond}}"`), `${n}.js: ${tag}`);
+}
+for (const n of ['room', 'course']) assert.match(view(n), /toggle\('on', x === b\); x\.setAttribute\('aria-pressed', String\(x === b\)\)/, `${n}.js 누를 때도 함께 바뀜`);
+// 창은 이름이 있는 dialog이고, 닫으면 누르던 버튼으로 초점이 돌아갑니다
+for (const [n, id, btn] of [['cards', 'fcnewh', 'fcnew'], ['room', 'srnickh', 'sr-nick']]) {
+  assert.ok(view(n).includes(`role="dialog" aria-modal="true" aria-labelledby="${id}"><h3 id="${id}">`), `${n}.js 창 이름`);
+  assert.ok(view(n).includes(`.cancel = () => $('#${btn}')?.focus(`), `${n}.js 초점 되돌리기`);
+}
+
 const els = {}, handlers = {};
 const el = key => els[key] ??= {
   key, textContent: '', innerHTML: '', hidden: false, disabled: false, isConnected: true, dataset: {},

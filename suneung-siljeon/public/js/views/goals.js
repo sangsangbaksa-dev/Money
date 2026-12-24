@@ -12,10 +12,10 @@ export function goals() {
   const by = Object.create(null); for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
   // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
   for (const s in by) { const g0 = goalsData().targets[s], l = targetMax(s, by[s], g0) ? goalRecs(s, by[s], g0) : sameMax(by[s]); if (l.length) { const u = l.length < by[s].length ? `/${maxOf(l[0])}` : ''; last[s] = +l.at(-1).score + u; best[s] = Math.max(...l.map(r => +r.score)) + u; } }
-  if (!mx['한국사']) mx['한국사'] = 50;
+  for (const s of ['한국사', '통합사회', '통합과학']) mx[s] ||= 50;
   // 20점짜리 쪽지시험 기록만 있어도 100점 기준으로 적어 둔 목표는 그대로 받아요. 막으면 D-day까지 저장이 안 돼요
   const top = s => (+g.targets[s] > (mx[s] || 100) ? Math.max(100, +g.targets[s]) : mx[s] || 100);
-  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
+  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...(store.get('cfg', {})?.sys === 'y27' ? [] : ['통합사회', '통합과학']), ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
   app.innerHTML = head('목표와 D-day') + `
   <form class="card form" id="gf">
     <h3>D-day</h3>
