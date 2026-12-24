@@ -118,6 +118,26 @@ await ok('인쇄 답안지와 사진 채점 좌표가 같음 (문항 수 1~100, 
   }
 });
 
+await ok('사진 채점: 키보드로 파일 창 열기, 학생을 골라도 줄을 다시 그리지 않음', async () => {
+  const st = [{ id: 'stu-1', name: '김민준' }, { id: 'stu-2', name: '이서연' }], x = { id: 'ex-k', n: 5, choices: 5, answers: [1, 2, 3, 4, 5], title: 'T', subject: '', exam_date: '2026-12-24' };
+  const photo = shoot(drawSheet(Sh.sheetHtml({ name: '학원' }, { name: '반' }, x, st[0]), (q, v) => q === v), false);
+  const mk = document.createElement, all = document.querySelectorAll; let opened = 0, drawn = 0, html = '';
+  const label = {}, sum = fakeEl(), inp = fakeEl({ files: [{ name: 'a.jpg' }, { name: 'b.jpg' }], closest: () => label, click: () => { opened++; } });
+  const rows = [0, 1].map(k => { const el = { select: fakeEl(), input: fakeEl({ value: '12345' }), '.acsc': fakeEl() }; return fakeEl({ dataset: { k: String(k) }, el, querySelector: s => el[s], lastElementChild: fakeEl() }); });
+  const out = fakeEl({ querySelector: s => (s === 'p' ? sum : null) }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; drawn++; } });
+  Object.assign(els, { '#acscanf': inp, '#acscanl': out });
+  document.createElement = () => fakeEl({ getContext: () => ({ drawImage: noop, getImageData: () => photo }) });
+  document.querySelectorAll = s => (s === '.acscan[data-k]' ? rows : []); globalThis.createImageBitmap = async () => ({ width: photo.width, height: photo.height });
+  try {
+    assert.match(Sh.scanHtml(st), /<label [^>]*tabindex="0" role="button">/);
+    Sh.wireScan({}, x, st, {}, noop); label.onkeydown({ key: 'Enter', preventDefault: noop }); assert.equal(opened, 1);
+    await inp.onchange(); assert.equal((html.match(/같은 학생의 답안지가 두 장입니다/g) || []).length, 2, '두 장 모두 표시'); assert.match(html, /확인이 필요한 답안지가 2장/);
+    const before = drawn; rows[1].el.select.value = 'stu-2'; rows[1].el.select.onchange();
+    assert.equal(drawn, before, '다시 그리면 초점이 사라짐'); assert.match(sum.textContent, /모두 정상적으로/); assert.deepEqual(rows.map(r => r.lastElementChild.textContent), ['확인할 내용 없음', '확인할 내용 없음']);
+    rows[1].el.select.value = ''; rows[1].el.select.onchange(); assert.match(rows[1].lastElementChild.textContent, /이름을 인식하지 못했습니다/); assert.match(sum.textContent, /1장/);
+  } finally { document.createElement = mk; document.querySelectorAll = all; }
+});
+
 // 7) 같은 이름 학생은 명단·학부모 리포트 목록에서 구분되고, 학부모에게 가는 리포트에는 이름만 나와요
 await ok('같은 이름 학생 구분', async () => {
   const { rosterTable } = await import('../public/js/views/academy-roster.js');
@@ -128,6 +148,15 @@ await ok('같은 이름 학생 구분', async () => {
   Object.assign(els, { '#acback': fakeEl(), '#acprp': fakeEl() });
   P.parentOne({ org: { name: '학원' }, cls: { name: '1반' } }, st[1], data, noop, st);
   assert.match(els['#app'].innerHTML, /<h2>김민준 학습 리포트<\/h2>/);
+});
+
+// 8) 누적 성적표를 인쇄해도 학부모 연락처 뒤 4자리가 종이에 나오지 않아요(화면용 .acscr에만)
+await ok('누적 성적표 인쇄 이름', async () => {
+  const { bookHtml } = await import('../public/js/views/academy-book.js');
+  const st = [{ id: 'a', name: '김민준', grade: '중2', parent_contact: '010-1111-2222' }, { id: 'b', name: '김민준', grade: '중2', parent_contact: '010-3333-4444' }];
+  const h = bookHtml(st, { exams: [{ id: 'e1', n: 1, answers: [1], title: 'T1', exam_date: '2026-12-01' }], results: { e1: { a: { score: 10, max: 10 } } } });
+  assert.match(h, /<span class="acscr">김민준 \(2222\)<\/span><span class="acpap">김민준 \(A\)<\/span>/);
+  assert.doesNotMatch(h.replace(/<span class="acscr">.*?<\/span>/g, ''), /2222|4444/);
 });
 
 console.log(`\n${pass}개 통과`);

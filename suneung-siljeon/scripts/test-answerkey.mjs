@@ -208,4 +208,46 @@ t('번호 없이 정답·배점 두 칸만 복사하면 배점을 답으로 채�
     assert.equal(vals(r), ''); assert.match(keyNote(r, 20), /채우지 않았습니다/);
   }
 });
+// 아래는 실제 입력에서 답이 밀리던 모양들이에요. flat: 휴대폰 자판의 붙여넣기는 줄바꿈이 띄어쓰기로 바뀌어 한 줄로 들어와요
+const flat = x => x.replace(/\s+/g, ' ').trim(), A = k => (k * 7 + 2) % 5 + 1;
+const right = n => [...Array(n)].map((_, k) => A(k)).join(',');
+t('배점이 앞에 있는 표를 한 줄로 붙이거나 머리글 없이 복사해도 배점이 답이 되지 않음', () => {
+  const body = f => [...Array(20)].map((_, k) => `${k + 1}\t${k % 2 + 2}\t${f(A(k))}`).join('\n');
+  for (const text of [flat('번호\t배점\t정답\n' + body(x => x)), flat('국어 번호 배점 정답\n' + body(x => x)), body(x => x), flat(body(x => x)), body(x => C[x - 1]), flat(body(x => C[x - 1]))]) {
+    const r = parseKey(text, { q: 20, max: 50 }); assert.equal(vals(r), right(20), text); assert.equal(r.pts[1], 2); assert.equal(r.pts[2], 3);
+  }
+  const r = parseKey([...Array(20)].map((_, k) => `${k + 1}\t${A(k)}\t${k % 2 + 2}`).join('\n'), { q: 20, max: 50 }); // 번호 정답 배점은 그대로
+  assert.equal(vals(r), right(20)); assert.equal(r.pts[2], 3);
+});
+t('"1-3" 줄은 제목이 아니라 1번 답, "1-10" 다음에 "11-20"이 오면 범위', () => {
+  for (const n of [6, 20, 45]) for (const sep of ['-', ' - ', '번-', '.']) assert.equal(vals(parseKey([...Array(n)].map((_, k) => `${k + 1}${sep}${A(k)}`).join('\n'), { q: n })), right(n), sep);
+  const half = a => [...Array(10)].map((_, k) => A(k + a)).join(' ');
+  for (const sep of ['-', '~']) for (const text of [`1${sep}10\n${half(0)}\n11${sep}20\n${half(10)}`, `1${sep}20번 정답 ${half(0)} ${half(10)}`, `1${sep}20번 정답\n${half(0)}\n${half(10)}`]) assert.equal(vals(parseKey(text, { q: 20 })), right(20), text);
+  assert.equal(vals(parseKey('1-5번 정답\n13524', { q: 45 })), '1,3,5,2,4');
+});
+t('단답형도 "16.120"처럼 점으로 붙여 적으면 번호와 답으로 읽음', () => {
+  for (const short of [math.short, [22, 23, 24, 25, 26, 27, 28, 29, 30]]) {
+    const a = [...Array(30)].map((_, k) => (short.includes(k + 1) ? k * 4 : A(k)));
+    assert.equal(vals(parseKey(a.map((x, k) => `${k + 1}.${short.includes(k + 1) ? x : C[x - 1]}`).join(' '), { q: 30, short })), a.join(','));
+  }
+});
+t('마침표·세미콜론·모점으로 나눈 한 줄 정답', () => { for (const sep of ['.', ';', '、']) assert.equal(vals(parseKey([3, 1, 5, 2, 4, 1, 3].join(sep), { q: 7 })), '3,1,5,2,4,1,3', sep); });
+t('번호·배점·다른 시험 답이 섞여 두 배 이상이면 밀려서 채우지 않음', () => {
+  const pair = [...Array(20)].map((_, k) => `${A(k)} ${k % 2 + 2}`).join(' '), row = [...Array(20)].map((_, k) => A(k)).join(' ');
+  for (const text of [pair, `홀수형 ${row}\n짝수형 ${row}`, [...Array(20)].map((_, k) => (k === 6 ? '7 모두 정답' : `${k + 1} ${A(k)}`)).join(' ')]) {
+    const r = parseKey(text, { q: 20, max: 50 }); assert.equal(vals(r), '', text); assert.match(keyNote(r, 20), /채우지 않았습니다/);
+  }
+  assert.equal(parseKey('13524 13', { q: 5 }).extra, 2); // 조금 넘친 것은 전처럼 앞에서부터 읽고 알려요
+});
+const { bindBulk } = await import('../public/js/exam/score-input.js');
+t('붙여 넣은 뒤 표에서 고친 답은 상자에 더 적어도 그대로이고, 다시 붙여 넣으면 새 표를 따름', () => {
+  const input = { value: '' }, msg = {}, target = {}, pts = {}, noop = () => {};
+  const type = (v, inputType = 'insertText') => { input.value = v; input.oninput({ inputType }); };
+  const reset = bindBulk({ input, target, pts, includePoints: true, spec: { q: 5 }, msg, draw: noop, remember: noop });
+  input.onfocus(); type('1352', 'insertFromPaste'); assert.deepEqual(target, { 1: '1', 2: '3', 3: '5', 4: '2' });
+  target[2] = '4'; input.onfocus(); type('13524'); assert.equal(target[2], '4', '직접 고친 2번이 옛 답으로 돌아감'); assert.equal(target[5], '4');
+  type('12524'); assert.equal(target[2], '2'); // 상자에서 그 문항을 고치면 상자를 따라요
+  target[2] = '4'; input.onfocus(); type('13524', 'insertFromPaste'); assert.equal(target[2], '3');
+  reset(); assert.equal(input.value, '');
+});
 console.log('ANSWERKEY OK');

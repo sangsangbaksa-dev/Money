@@ -84,7 +84,8 @@ function ranges(raw, spec) {
   const rows = raw.filter(l => !junk(l) && /[①-⑤\d]/.test(l)).map(l => l.match(/^\s*(\d{1,3})\s*번?\s*[).:]?\s+(.*\S)\s*$/)), size5 = m => { const t = tokens(m[2]); return t.length === 1 ? t[0].length : t.length; };
   if (rows.length > 1 && rows.every((m, i) => m && +m[1] === i * 5 + 1 && (i < rows.length - 1 ? size5(m) === 5 : size5(m) <= 5))) raw = rows.map(m => `${m[1]}~${+m[1] + size5(m) - 1} ${m[2]}`);
   const s = raw.filter(l => !junk(l)).join('\n'), ms = [...s.matchAll(RANGE)], out = []; let next = 1;
-  const no = ms.some(m => m[2]) ? null : '';
+  // "1-45번 정답: …"처럼 줄표로 전체 범위를 적은 제목도 범위예요
+  const no = ms.some(m => m[2] || (spec.q > 5 && +m[1] === 1 && +m[3] === spec.q)) ? null : '';
   for (const [i, m] of ms.entries()) {
     const from = +m[1], n = +m[3] - from + 1, body = s.slice(m.index + m[0].length, ms[i + 1]?.index ?? s.length).replace(WORDS, ' ');
     if (!tokens(body).length) continue; // "1~45번 정답" 같은 제목
@@ -99,8 +100,8 @@ function ranges(raw, spec) {
 function listMulti(s, q) {
   // "①③⑤②④/①③⑤②④"처럼 붙여 쓴 묶음 사이의 빗금은 나누는 뜻이에요
   s = s.replace(/([①-⑤]{2,})[ \t]*[/&][ \t]*(?=[①-⑤]{2,})/g, '$1 ')
-    // "1/3/5/2/4/…"처럼 빗금이나 가운뎃점으로 하나씩 나눈 것도요
-    .replace(/(?:[①-⑤]|\d+)(?:[ \t]*[/·][ \t]*(?:[①-⑤]|\d+)){5,}/g, m => m.replace(/[/·]/g, ' ')).replace(IN_LIST, ` ${MULTI} `);
+    // "1/3/5/2/4/…"처럼 빗금·가운뎃점·마침표·세미콜론으로 하나씩 나눈 것도요
+    .replace(/(?:[①-⑤]|\d+)(?:[ \t]*[/·.;；、][ \t]*(?:[①-⑤]|\d+)){5,}/g, m => m.replace(/[/·.;；、]/g, ' ')).replace(IN_LIST, ` ${MULTI} `);
   // 다른 답은 쉼표 없이 띄어 적었는데 군데군데 "①, ③"이면 그 문항의 복수 정답이에요
   const PAIR = /(?<![,，][ \t]*|[①-⑤])[①-⑤](?:[ \t]*[,，][ \t]*[①-⑤]){1,2}(?![ \t]*[,，]|[①-⑤])/g;
   const ps = [...s.matchAll(PAIR)], merged = s.replace(PAIR, ` ${MULTI} `), n = size(s);
@@ -115,6 +116,19 @@ function listMulti(s, q) {
 function pointsFirst(s) {
   const head = s.slice(0, Math.max(0, s.search(/[①-⑤\d]/))).split('\n').filter(l => l.includes('배점') && l.includes('정답')).sort((a, b) => /문항|문번|번호/.test(b) - /문항|문번|번호/.test(a))[0];
   return head ? head.indexOf('배점') < head.indexOf('정답') : /^\D*\d{1,3}[ \t]*번?[).:]?[ \t]*[([]?[ \t]*\d+(?:\.\d+)?[ \t]*점/.test(s);
+}
+// 머리글도 '점'도 없이 "번호 배점 정답"만 복사한 표인지. 셋째 칸만 동그라미이거나, 둘째 칸 합계만 만점일 때 그렇게 봐요
+// (둘째 칸에 1과 5가 다 있으면 우연히 합계가 맞은 정답 칸이에요)
+function pointsMiddle(tok, max) {
+  const col = k => tok.filter((_, i) => i % 3 === k), circ = a => a.some(x => /[①-⑤]/.test(x)), a = col(1), b = col(2);
+  if (circ(a) || circ(b)) return !circ(a) && !a.includes(MULTI);
+  const full = c => max > 0 && Math.abs(c.reduce((t, x) => t + +x, 0) - max) < .001;
+  return full(a) && !full(b) && !(a.some(x => +x === 1) && a.some(x => +x === 5));
+}
+// "1.3 2.5 3.1"처럼 번호와 답을 점으로 붙여 적은 것. 점 앞 숫자가 계속 커질 때만 띄어 줘요(소수 배점은 그렇지 않아요). 아니면 ''
+function dotted(s) {
+  const at = /(?<![\d.])(\d{1,3})\.(\d{1,3})(?![\d.])/g, qs = [...s.matchAll(at)].map(m => +m[1]);
+  return qs.length >= 3 && qs.every((q, i) => !i || q > qs[i - 1]) ? s.replace(at, '$1 $2') : '';
 }
 // 번호 붙은 정답표인지 보고, 맞으면 { key, pts }를 돌려줘요. step 3 = 번호·정답·배점, 2 = 번호·정답
 function table(tok, spec, step) {
@@ -134,10 +148,10 @@ function table(tok, spec, step) {
   return { key, pts, multi };
 }
 
-// spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수} }
+// spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수}, max: 만점(배점 칸을 가려낼 때만 써요) }
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
-export function parseKey(text, { q, short = [], nch = {} }) {
+export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   const refuse = why => ({ key: {}, pts: {}, over: [], extra: 0, table: false, multi: [], why });
   if (!Number.isInteger(q) || q < 1 || q > 200) return refuse('문항 수를 확인해 주세요');
   const original = typeof text === 'string' || typeof text === 'number' ? String(text) : '';
@@ -146,7 +160,10 @@ export function parseKey(text, { q, short = [], nch = {} }) {
   const spec = { q, short: Array.isArray(short) ? short : [], nch: nch || {}, explicitPoints: /배점/.test(input) };
   // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
   if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
-  const raw = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/).map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*\d{1,3}\s*번?\s*(?:정답|답)?\s*:?\s*$/, '')), lines = raw.map(unlabel);
+  // "1~45번 정답" 같은 제목 줄은 지워요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
+  const all = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/), pairs = all.some(l => /^\s*2\s*번?\s*-\s*[\d①-⑤]{1,3}\s*$/.test(l));
+  const starts = new Set(all.map(l => +(l.match(/^\s*(\d{1,3})\s*번?\s*[~∼～-]\s*\d/)?.[1] || 0))), goesOn = n => pairs || starts.has(+n + 1);
+  const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) ? m : ''))), lines = raw.map(unlabel);
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
@@ -156,9 +173,11 @@ export function parseKey(text, { q, short = [], nch = {} }) {
   const side = horizontal.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
   if (across) return { ...across, over: [], extra: 0, table: true };
   if (raw.some(l => runs(tokens(l.match(NUMS)?.[1] || '')))) return refuse(PAIRUP);
-  const flip = pointsFirst(s), order = tok => flip && tok.length % 3 === 0 ? tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]) : tok;
+  // 한 줄로 붙은 표는 unlabel이 머리글을 떼어 내니 원래 줄에서 머리글을 찾아요
+  const named = raw.filter((l, i) => !junk(lines[i])).join('\n'), flip = pointsFirst(named), headed = /배점/.test(named);
+  const order = tok => tok.length % 3 === 0 && (flip || (!headed && pointsMiddle(tok, max))) ? tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]) : tok;
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
-  for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s]) {
+  for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s, dotted(s)]) {
     const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
     const t = table(order(tok), spec, 3) || table(tok, spec, 2);
     if (t) return { ...t, over: [], extra: 0, table: true };
@@ -192,6 +211,8 @@ export function parseKey(text, { q, short = [], nch = {} }) {
       if (r) put(r);
     }
   } else for (const c of digits(list).replace(/[,，\s]/g, '')) put(c);
+  // 답이 문항 수의 두 배 이상이면 번호나 배점이 답 사이에 섞인 것이에요. 앞에서부터 채우면 모두 밀려요
+  if (q >= 5 && extra >= q) return refuse('숫자가 문항 수의 두 배 이상이라 채우지 않았습니다. 번호나 배점, 다른 시험의 답이 섞이지 않았는지 확인하세요');
   return { key, pts: {}, over, extra, table: false, multi };
 }
 

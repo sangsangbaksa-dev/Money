@@ -9,7 +9,7 @@ const el = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrim
 const docOn = {};
 globalThis.document = { title: '수능실전', body: { dataset: { view: 'home' }, classList: el(), append() {} }, documentElement: el(), querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), addEventListener(k, f) { (docOn[k] ||= []).push(f); }, visibilityState: 'visible' };
 globalThis.window = globalThis; globalThis.location = { hash: '', href: 'http://localhost/', origin: 'http://localhost', search: '' }; globalThis.history = { replaceState() {} };
-globalThis.addEventListener = () => {}; globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+const winOn = {}; globalThis.addEventListener = (k, f) => { (winOn[k] ||= []).push(f); }; globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
 const RealDate = Date; let now = 0;
 globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } };
 const at = (s) => (now = new RealDate(s.replace(' ', 'T') + ':00').getTime());
@@ -132,6 +132,43 @@ t('시험장 소리와 뽀모도로도 도는 중부터 순공을 같은 날짜�
   set('st.pomo',[{id:'pomo-clock-2026-12-22',date:'2026-12-22',sec:900}]);
   assert.equal(M.liveStudyRows().length,0,'일부 원상 복구 실패로 남은 기록을 다시 더하지 않음');
 });
+const router = await import('../public/js/core/router.js'), { score } = await import('../public/js/exam/score.js'), { S } = await import('../public/js/core/state.js');
+t('채점을 마친 뒤 뒤로 가기가 분석과 채점 사이를 맴돌지 않음', () => {
+  // 주소를 바꾸면 방문 기록이 쌓이고 hashchange가 나는 브라우저 흉내
+  const page = globalThis.location, was = globalThis.history, view = () => document.body.dataset.view, fire = () => winOn.hashchange.forEach(f => f());
+  let log = ['#home'], at = 0;
+  const set = h => { log = [...log.slice(0, at + 1), h]; at++; };
+  globalThis.location = { ...page, get hash() { return log[at]; }, set hash(v) { const h = '#' + String(v).replace(/^#/, ''); if (h !== log[at]) { set(h); fire(); } } };
+  globalThis.history = { state: null, replaceState: (s, _, u) => { log[at] = u; }, back() { if (at) { at--; fire(); } } };
+  try {
+    router.registerViews({ home() {}, setup() {}, records() {}, result() {}, score });
+    router.go('setup'); set('#score'); document.body.dataset.view = 'score'; S.run = null; router.go('records');
+    assert.deepEqual([log, at], [['#home', '#setup', '#score', '#records'], 3]);
+    history.back(); assert.deepEqual([view(), log[at], log.length], ['records', '#records', 4], '채점할 것이 없으면 분석으로 보내되 기록을 쌓지 않음');
+    history.back(); assert.deepEqual([view(), at], ['setup', 1], '한 번 더 누르면 앞 화면으로 나감');
+    // 주소가 아직 안 바뀐 이동은 지금처럼 쌓아서, 뒤로 가면 누르던 화면으로 돌아옴
+    router.go('score'); assert.deepEqual([view(), log.slice(0, at + 1)], ['records', ['#home', '#setup', '#records']]); history.back(); assert.equal(view(), 'setup');
+    // #score 주소로 바로 열어도 분석 하나만 남음
+    log = ['#score']; at = 0; router.render(); assert.deepEqual([view(), log], ['records', ['#records']]);
+    // 그리다 오류가 나도 다음 이동은 평소처럼 쌓임
+    router.registerViews({ result() { throw new Error('x'); } }); assert.throws(() => { location.hash = 'result'; }); router.go('home'); assert.deepEqual(log, ['#records', '#result', '#home']);
+  } finally { globalThis.location = page; globalThis.history = was; document.body.dataset.view = 'home'; }
+});
+const { readFileSync } = await import('node:fs'), mainSrc = readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+const mainLine = name => { const x = mainSrc.match(new RegExp(`^(?:const|let) ${name} = .*$`, 'm')); assert.ok(x, 'main.js에 없음: ' + name); return x[0]; };
+t('골라 둔 파일이 있으면 화면을 다시 그리지 않고, 날이 바뀌면 홈만 새로 그림', () => {
+  let day = '2026-12-23', where = 'home', fields = [], dlg = null, drawn = 0, leave;
+  const doc = { activeElement: null, visibilityState: 'visible' };
+  const { typing, newDay } = new Function('document', '$', '$$', 'today', 'view', 'render', 'onNavigate',
+    [mainLine('unsent'), mainLine('typing'), mainLine('homeDay'), 'onNavigate(() => { homeDay = today(); });', mainLine('newDay'), 'return { typing, newDay };'].join('\n'))(
+    doc, () => dlg, () => fields, () => day, () => where, () => { drawn++; leave(); }, f => { leave = f; });
+  const file = n => ({ type: 'file', files: Array(n), value: n ? 'C:\\fakepath\\a.pdf' : '', defaultValue: '' }), text = (value, defaultValue = '') => ({ type: 'text', value, defaultValue });
+  assert.equal(typing(), false); fields = [file(0), text('20', '20')]; assert.equal(typing(), false, '고른 파일이 없으면 새로 그림');
+  fields = [file(1)]; assert.equal(typing(), true, '골라 둔 시험지 파일'); fields = [text('적던 글')]; assert.equal(typing(), true);
+  fields = []; newDay(); assert.equal(drawn, 0, '같은 날에는 그대로'); day = '2026-12-24';
+  where = 'exam'; newDay(); where = 'home'; doc.visibilityState = 'hidden'; newDay(); doc.visibilityState = 'visible'; dlg = {}; newDay(); dlg = null; fields = [text('할 일')]; newDay(); assert.equal(drawn, 0, '시험 중·숨김·확인 창·적던 글');
+  fields = []; newDay(); assert.equal(drawn, 1); newDay(); assert.equal(drawn, 1, '하루에 한 번만');
+});
 t('대량 오답의 홈 요약은 카드 객체 없이 모두 셈', () => {
   at('2026-12-23 10:00');
   const R=Array.from({length:5000},(_,i)=>({id:'scale'+i,date:'2026-12-22',subject:'국어',total:45,wrong:Array.from({length:45},(_,j)=>({q:j+1}))}));
@@ -145,6 +182,16 @@ t('사진 고르기 단추는 Enter·Space로도 파일 창을 한 번 엶', () 
   const key = (key, repeat = false) => { let stopped = false; label.onkeydown({ key, repeat, preventDefault: () => { stopped = true; } }); return stopped; };
   fileKeys(inp); fileKeys(inp); assert.equal(key('Enter'), true); assert.equal(opened, 1); assert.equal(key(' '), true); assert.equal(opened, 2);
   key('Enter', true); assert.equal(opened, 2); assert.equal(key('Tab'), false); assert.equal(opened, 2); fileKeys(null);
+});
+// 숨긴 파일 칸은 Tab으로 갈 수 없어요. 감싼 label이 버튼으로 읽히고 키보드로 열리는지 모든 화면 코드에서 확인해요
+const { readFileSync, readdirSync } = await import('node:fs');
+t('숨긴 파일 칸을 감싼 단추는 모두 키보드로 닿고 열림', () => {
+  const dir = new URL('../public/js/', import.meta.url), bad = []; let seen = 0;
+  for (const f of readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js'))) {
+    const src = readFileSync(new URL(f, dir), 'utf8');
+    for (const [, attrs] of src.matchAll(/<label([^>]*)>(?:(?!<\/?label).)*<input type="file"[^>]*\bhidden\b/g)) { seen++; if (!/tabindex="0"/.test(attrs) || !/role="button"/.test(attrs) || !/fileKeys\(|onkeydown|'keydown'/.test(src)) bad.push(f); }
+  }
+  assert.deepEqual(bad, []); assert.ok(seen >= 7, `찾은 단추 ${seen}개`);
 });
 t('앱을 켜 둔 채 날이 바뀌면 다시 볼 때 오늘 목록을 새로 그림', () => {
   let drawn = 0; registerViews({ notes: () => { drawn++; } });

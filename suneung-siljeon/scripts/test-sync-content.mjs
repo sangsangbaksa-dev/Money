@@ -47,14 +47,16 @@ else {
   let down = true, hold = null;
   // 서버 제한 흉내: 사진 메모와 기록 'big'은 한 줄이 너무 크고(23514), full이면 계정 전체 한도(008의 P0001)가 참
   let full = false, posts = 0;
+  // 진짜 서버(jsonb)처럼 반쪽 난 그림 글자나 빈 글자가 있으면 묶음 전체를 22P02로 거절
+  const torn = v => { let hit = false; JSON.stringify(v, (k, x) => { if (/[\ud800-\udfff\0]/u.test(k) || typeof x === 'string' && /[\ud800-\udfff\0]/u.test(x)) hit = true; return x; }); return hit ? { code: '22P02', message: 'invalid input syntax for type json' } : null; };
   const bad = r => (r.key === 'photoNotes' || r.id === 'big' && !r.deleted ? { code: '23514', message: 'new row violates check constraint "value_size"' } : null);
   globalThis.__sb = { createClient: () => ({
     from: t => { const k = t === 'records' ? 'id' : 'key', f = {}; let up = null; const o = {
       select: () => (up ? up() : o), order: () => o, eq: (a, b) => { f[a] = b; return o; }, maybeSingle: async () => ({ data: null, error: null }),
       range: async (a, b) => { if (hold && t === 'records') await hold; return { data: structuredClone(db[t].slice(a, b + 1)), error: null }; },
-      upsert: rows => { up = async () => { posts++; const e = full ? { code: 'P0001', message: 'storage limit' } : rows.map(bad).find(Boolean); if (e) return { data: null, error: e }; const fresh = rows.filter(r => !db[t].some(x => x[k] === r[k])); db[t].push(...structuredClone(fresh)); return { data: fresh.map(r => ({ [k]: r[k] })), error: null }; }; return o; },
-      update: v => { up = async () => { const r = db[t].find(x => Object.entries(f).every(([a, b]) => x[a] === b)); if (!r) return { data: [], error: null }; const e = bad({ ...r, ...v }); if (e) return { data: null, error: e }; Object.assign(r, structuredClone(v)); return { data: [{ [k]: r[k] }], error: null }; }; return o; } }; return o; },
-    auth: { onAuthStateChange: f => { auth.cb = f; }, getSession: async () => ({ data: { session: { user: auth.user } } }), signOut: async o => { calls.push(o); return {}; } } }) };
+      upsert: rows => { up = async () => { posts++; const e = torn(rows) || (full ? { code: 'P0001', message: 'storage limit' } : rows.map(bad).find(Boolean)); if (e) return { data: null, error: e }; const fresh = rows.filter(r => !db[t].some(x => x[k] === r[k])); db[t].push(...structuredClone(fresh)); return { data: fresh.map(r => ({ [k]: r[k] })), error: null }; }; return o; },
+      update: v => { up = async () => { const r = db[t].find(x => Object.entries(f).every(([a, b]) => x[a] === b)); if (!r) return { data: [], error: null }; const e = torn(v) || bad({ ...r, ...v }); if (e) return { data: null, error: e }; Object.assign(r, structuredClone(v)); return { data: [{ [k]: r[k] }], error: null }; }; return o; } }; return o; },
+    auth: { onAuthStateChange: f => { auth.cb = f; }, getSession: async () => (auth.lost ? { data: { session: null }, error: Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError' }) } : { data: { session: { user: auth.user } }, error: null }), signOut: async o => { calls.push(o); return {}; } } }) };
   registerHooks({
     resolve: (s, c, next) => (s.startsWith('https://esm.sh/') ? { url: s, format: 'module', shortCircuit: true } : next(s, c)),
     load: (u, c, next) => { if (!u.startsWith('https://esm.sh/')) return next(u, c); if (down) throw new TypeError('Failed to fetch'); return { format: 'module', shortCircuit: true, source: 'export const createClient = () => globalThis.__sb.createClient();' }; } });
@@ -70,7 +72,13 @@ else {
   // 인터넷 없이 연 앱: 처음 확인은 실패하고, 연결되면 다시 켜지 않아도 계정을 확인합니다. 적던 칸이 있으면 화면을 옮길 때까지 기다립니다.
   let told = 0; acct.onAuth(u => { if (u) told++; });
   await assert.rejects(acct.init()); assert.equal(acct.currentUser(), null); assert.ok(acct.signedIn()); assert.ok(!acct.leftover());
-  down = false; fields = [{ type: 'textarea', value: '쓰던 글', defaultValue: '' }]; fire('online'); await wait(20); assert.equal(acct.currentUser(), null, '적던 글이 있는데 화면을 다시 그림');
+  // 로그인 시간이 지난 기기에서 계정 서버가 답하지 않으면(세션 없음 + 오류) 로그아웃이 아니라 확인 실패입니다. null로 답하면 main.js가 보던 시험을 닫습니다.
+  down = false; auth.lost = true; await assert.rejects(acct.init(), /Failed to fetch/, '확인하지 못한 로그인을 로그아웃으로 알림');
+  assert.equal(acct.currentUser(), null); assert.ok(acct.signedIn()); assert.equal(told, 0);
+  // 서버가 로그인을 거절하면 저장된 로그인도 지워집니다. 이때는 그대로 로그아웃입니다.
+  const token = m.get('sb-oqcousmcmsabxnqigmfo-auth-token'); m.delete('sb-oqcousmcmsabxnqigmfo-auth-token');
+  assert.equal(await acct.init(), null); assert.ok(!acct.signedIn()); m.set('sb-oqcousmcmsabxnqigmfo-auth-token', token); auth.lost = false;
+  fields = [{ type: 'textarea', value: '쓰던 글', defaultValue: '' }]; fire('online'); await wait(20); assert.equal(acct.currentUser(), null, '적던 글이 있는데 화면을 다시 그림');
   fields = []; fire('hashchange'); await wait(20); assert.equal(acct.currentUser()?.id, 'u1', '연결된 뒤 계정을 다시 확인하지 않음'); assert.equal(told, 1);
 
   // 서버가 받지 않는 자료가 하나 있어도 나머지는 모두 올라가고, 못 올린 것은 기기에 남아 다시 시도합니다.
@@ -81,6 +89,15 @@ else {
   assert.deepEqual(value('records').map(r => r.id).sort(), ['big', 'r1', 'r2']); assert.equal(value('photoNotes').length, 1); assert.ok(!value('kvBase').photoNotes && value('kvBase').study);
   S.store.set('photoNotes', [], {}); m.delete('md.photoNotes'); S.store.set('records', value('records').filter(r => r.id !== 'big')); clearTimeout(S.syncT);
   assert.equal(await S.runSync(), true); assert.equal(S.syncProblem, ''); assert.ok(value('lastSync'));
+
+  // 글자 수로 자르다 반쪽 난 그림 글자 하나가 전체 동기화를 막지 않고, 멀쩡한 그림 글자는 그대로 올라가며, 기기 값도 서버 값과 같아집니다.
+  const half = '메모 😀 끝😀'.slice(0, -1);
+  S.store.set('notes', { n1: { text: half } }); S.store.set('todos', { '2026-12-24': [{ t: '빈\0글자', done: false }] }); S.store.set('records', [...value('records'), { ...rec('torn'), memo: half, memoAt: 5 }]); clearTimeout(S.syncT);
+  assert.equal(await S.runSync(), true, '깨진 글자 하나 때문에 동기화가 멈춤');
+  assert.equal(db.user_data.find(r => r.key === 'notes').value.n1.text, '메모 😀 끝'); assert.equal(db.user_data.find(r => r.key === 'todos').value['2026-12-24'][0].t, '빈글자'); assert.equal(db.records.find(r => r.id === 'torn').data.memo, '메모 😀 끝');
+  assert.equal(await S.runSync(), true); assert.equal(value('notes').n1.text, '메모 😀 끝'); assert.equal(value('records').find(r => r.id === 'torn').memo, '메모 😀 끝');
+  const sent = JSON.stringify(db); assert.equal(await S.runSync(), true); assert.equal(JSON.stringify(db), sent, '같은 값을 계속 다시 올림');
+  S.store.set('records', value('records').filter(r => r.id !== 'torn')); S.store.set('deleted', ['torn']); clearTimeout(S.syncT); await S.runSync(); db.records = db.records.filter(r => r.id !== 'torn');
 
   // 이미 맞추는 중에 "지금 맞추기"나 로그아웃을 눌러도 실패로 알리지 않고, 그사이 적은 것까지 올린 뒤 답합니다.
   let open; hold = new Promise(r => { open = r; }); const one = S.runSync(); await wait(5);
@@ -106,5 +123,5 @@ else {
     ['Error sending confirmation email', '메일을 보내지 못했습니다'], ['email rate limit exceeded', '잠시 뒤'], ['For security purposes, you can only request this after 43 seconds.', '잠시 뒤'], ['User already registered', '이미 가입된']])
     assert.ok(authMsg(new Error(e)).includes(want), `${e} → ${authMsg(new Error(e))}`);
 }
-console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호, 처음 로그인 합치기, 서버 제한, 오프라인 재확인, 로그아웃, 오류 문구');
+console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호, 처음 로그인 합치기, 서버 제한, 깨진 글자, 오프라인·만료 재확인, 로그아웃, 오류 문구');
 process.exit(0);

@@ -21,13 +21,18 @@ export const viewNames = () => Object.keys(views); // 검사(smoke)가 전 화�
 let gate = null;
 export const setGate = f => { gate = f; };
 export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '실전쌤', 'spark'], ['records', '분석', 'stats']];
+// 주소가 먼저 바뀐 뒤(뒤로 가기, 주소로 열기) 그 화면을 그리는 중인지.
+// 이때 화면이 다른 곳으로 다시 보내면 방문 기록을 쌓지 않고 주소만 바꿔요. 쌓으면 뒤로 가기가 두 화면 사이를 맴돌아요
+let arrived = false;
 export function go(v, arg) {
+  const replace = arrived;
   render(v, arg);
   // 인증 등으로 화면이 바뀌었을 때, 원래 주소로 다시 덮어쓰지 않습니다.
   const to = document.body.dataset.view;
-  try { if (to && location.hash.slice(1) !== to) location.hash = to; } catch {}
+  try { if (to && location.hash.slice(1) !== to) { if (replace) history.replaceState(history.state, '', '#' + to); else location.hash = to; } } catch {}
 }
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
+  const was = arrived, here = was || location.hash.slice(1) === v;
   if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
@@ -44,7 +49,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   document.body.dataset.view = v;
   const tab = tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  views[v](arg);
+  arrived = here; try { views[v](arg); } finally { arrived = was; }
   // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
   $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)

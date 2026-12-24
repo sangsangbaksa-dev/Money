@@ -63,6 +63,17 @@ await check('공부: 할 일을 지우거나 체크해도 적던 질문이 남�
   assert.equal(await p.inputValue('#askq'), '조건부확률이 헷갈려요'); assert.equal(await p.inputValue('#addtodo [name=t]'), '영어 단어');
   await p.press('#addtodo [name=t]', 'Enter'); assert.equal(await p.inputValue('#addtodo [name=t]'), ''); assert.deepEqual((await p.ls('todos'))[d(0)].map(x => x.t), ['나', '다', '영어 단어']);
 });
+await check('공부: 지운 할 일은 되돌리기로 같은 자리에 돌아오고, 다른 화면으로 가면 알림을 거둠', { todos: { [d(0)]: ['가', '나', '다'].map(t => ({ t, done: t === '나' })) } }, async p => {
+  const list = async () => (await p.ls('todos'))[d(0)].map(x => x.t + (x.done ? '✓' : '')).join();
+  await p.nav('study'); await p.click('#todo [data-del="1"]'); assert.equal(await list(), '가,다');
+  await p.waitForTimeout(420); await p.click('.toast button'); assert.equal(await list(), '가,나✓,다'); assert.equal(await p.locator('#todo li').count(), 3); assert.equal(await p.locator('.toast button').count(), 0);
+  await p.click('#todo [data-del="0"]'); assert.equal(await p.locator('.toast button').count(), 1); await p.nav('cards'); assert.equal(await p.locator('.toast button').count(), 0); assert.equal(await list(), '나✓,다');
+});
+await check('문제집: 지운 마지막 풀이 기록을 되돌림', { psets: { sets: [{ id: 's', subj: '수학', name: 'N제', total: 0, logs: [{ d: d(-1), n: 10, ok: 5 }, { d: d(0), n: 20, ok: 15 }] }] } }, async p => {
+  const logs = async () => (await p.ls('psets')).sets[0].logs.map(l => l.n).join();
+  await p.nav('st-sets'); await p.click('[data-undo="s"]'); assert.equal(await logs(), '10');
+  await p.waitForTimeout(420); await p.click('.toast button'); assert.equal(await logs(), '10,20');
+});
 const fcard = (id, x = {}) => ({ id, deck: '', front: 'w' + id, back: '뜻' + id, due: d(0), ivl: 0, ease: 2.5, reps: 0, lapses: 0, ...x });
 await check('암기 카드: 다른 기기에서 이미 외운 카드는 또 채점하지 않음', { cards: { decks: [], cards: [fcard('0'), fcard('1')] } }, async p => {
   await p.nav('cards'); assert.equal(await p.locator('.fcq').innerText(), 'w0');

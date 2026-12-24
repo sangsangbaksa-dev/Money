@@ -157,6 +157,14 @@ export function account() {
   bindAuth(); bindRecovery(); bindSent(); bindSigned();
 }
 
+// 누른 단추가 다시 그려지며 초점이 사라졌을 때만 돌려놓습니다. 제목으로 옮기면 화면낭독기가 바뀐 화면을 읽습니다.
+function refocus(sel) {
+  const el = $(sel), now = document.activeElement;
+  if (!el || (now && now !== document.body)) return;
+  if (el.tagName === 'H1') el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+}
+
 function err(msg, input) {
   const e = $('#autherr');
   if (!e) return;
@@ -227,11 +235,11 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; if (document.body.dataset.view === 'account') account(); } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; if (document.body.dataset.view === 'account') { account(); refocus('.auth h1'); } } }
       else await acct.signIn(email, pw);
     } catch (x) {
       // 가입만 하고 인증 메일을 놓친 사람은 여기서 메일을 다시 받을 수 있어야 합니다.
-      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; account(); }
+      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; account(); refocus('.auth h1'); }
       else err(authMsg(x));
     } finally { btn.disabled = false; }
   };
@@ -262,7 +270,7 @@ function bindRecovery() {
 function bindSent() {
   const rs = $('#resend'); if (!rs) return;
   rs.onclick = async () => { rs.disabled = true; try { await acct.resendSignup(pending); toast('인증 메일을 다시 보냈습니다'); } catch (x) { toast(authMsg(x)); } finally { rs.disabled = false; } };
-  $('#back').onclick = () => { pending = ''; unverified = false; account(); };
+  $('#back').onclick = () => { pending = ''; unverified = false; account(); refocus('#auth h1'); };
 }
 
 // 카드 만들기·논술·요약·단어장·백지 복습 칸에 쓰다 만 글이 있는지
@@ -274,7 +282,7 @@ function bindSigned() {
     lo.disabled = true; // 두 번 눌러 확인 창이 겹치지 않게
     try {
       const ok = await runSync();
-      const msg = ok ? '로그아웃하시겠습니까? 기록은 계정에 저장돼 있고, 이 기기에서는 지워집니다.' : '아직 계정에 올리지 못한 기록이 있을 수 있습니다(인터넷 연결 확인). 그래도 로그아웃하면 이 기기의 기록이 지워집니다.';
+      const msg = ok ? '로그아웃하시겠습니까? 기록은 계정에 저장돼 있고, 이 기기에서는 지워집니다.' : `${syncProblem || '아직 계정에 올리지 못한 기록이 있을 수 있습니다(인터넷 연결 확인).'} 그래도 로그아웃하면 이 기기의 기록이 지워집니다.`;
       // 계정에 없고 이 기기에만 있는 것은 로그아웃하면 되살릴 수 없으니 먼저 알려요
       const only = [hasNext(S.run) ? '보던 시험' : ungraded(S.run).length ? '채점하지 않은 답안' : '', store.get('studyRun', null) || store.get('st.pomoRun', null) ? '저장하지 않은 공부 타이머' : '',
         hasDraft() ? '쓰던 글' : '', await paperCount() ? '넣어 둔 시험지 파일' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join(', ');
@@ -282,7 +290,7 @@ function bindSigned() {
     } finally { lo.disabled = false; }
   };
   const sn = $('#syncnow');
-  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : syncProblem || '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') account(); };
+  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : syncProblem || '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') { account(); refocus('#syncnow'); } };
   const ks = $('#kindsw');
   if (ks) ks.onclick = async () => {
     const to = acct.kind() === 'academy' ? 'student' : 'academy';

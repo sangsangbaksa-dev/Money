@@ -748,5 +748,25 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   });
 }
 
+// 학생이 앱을 열 때 학원용 모듈까지 받지 않아야 해요. main.js에서 바로(static) import로 이어지는 파일을 모두 따라가 봐요
+{
+  console.log('첫 화면에서 받는 모듈');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const js = new URL('../public/js/', import.meta.url), seen = new Set(), walk = url => {
+    if (seen.has(url.href)) return; seen.add(url.href);
+    for (const m of readFileSync(url, 'utf8').matchAll(/^\s*(?:(?:import|export)\b[^'"\n;]*?from|import)\s*['"](\.[^'"]+\.js)['"]/gm)) walk(new URL(m[1], url));
+  };
+  walk(new URL('main.js', js));
+  await test('학생 화면은 학원용 모듈을 가져다 쓰지 않음', () => {
+    assert.ok(seen.size > 50, `${seen.size}개만 찾음`);
+    assert.deepEqual([...seen].filter(u => /\/academy/.test(u)).map(u => u.slice(js.href.length)), []);
+  });
+  await test('학원 화면은 열 때 받고, 받을 파일이 실제로 있음', () => {
+    const lazy = [...readFileSync(new URL('main.js', js), 'utf8').matchAll(/(\w+): lazy\(.*?import\('(\.[^']+)'\)/g)].map(m => [m[1], m[2]]);
+    assert.deepEqual(lazy.map(x => x[0]).sort(), ['academy', 'acdemo']);
+    for (const [, f] of lazy) assert.ok(existsSync(new URL(f, js)), f);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);
 if (fail) { console.log('failed: ' + fails.join('; ')); process.exit(1); }

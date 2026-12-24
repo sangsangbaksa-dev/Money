@@ -1,7 +1,6 @@
 /* 시험 준비 */
 body[data-view=setup] #app{max-width:1120px;--stage-floor:calc(78px + env(safe-area-inset-bottom));--stage-top:22px}
 .stage-scroll{min-width:0}
-.stage-form .stage-aid{margin-top:16px}
 /* 설정 내용과 시작 바를 별도 행에 두어 화면과 키보드 초점을 가리지 않습니다. */
 @media(min-height:540px){
   body[data-view=setup] #app{padding-block:0 var(--stage-floor)}
@@ -13,7 +12,6 @@ body[data-view=setup] #app{max-width:1120px;--stage-floor:calc(78px + env(safe-a
 }
 @media(max-width:739px){
   body[data-view=setup] #app{--stage-top:16px}
-  .stage-form .stage-aid{margin-top:12px}
 }
 body[data-view=setup] .ptitle{align-items:center;margin:0 0 20px}
 body[data-view=setup] .scanentry{width:auto;gap:6px;margin:0;min-height:44px;padding:0 13px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:650}
@@ -61,14 +59,20 @@ body[data-view=setup] .scanentry .ic{width:18px}
 .stage-aid summary .ic:last-child{margin-left:auto;color:var(--ink3);transform:rotate(90deg)}
 .stage-aid[open] summary .ic:last-child{transform:rotate(-90deg)}
 .stage-aid .stage-options{border-top:1px solid var(--line);padding:20px 22px}
-body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 16px #13234a0b}
+body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px;margin:0 var(--stage-bar,0px) 0 0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 16px #13234a0b}
 #exam-summary{min-width:0;font-weight:650;color:var(--ink);font-size:14px;word-break:keep-all}
 #exam-summary span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #exam-summary span+span{color:var(--ink2);font-weight:500;font-size:13px}
 .stage-form .fstart .btn{width:auto;flex:0 0 36%;gap:14px;min-height:50px;font-size:17px;white-space:nowrap}
 @media(min-width:740px){
   .stage-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stage-aid{grid-column:1/-1}
+  .stage-aid summary small{flex:1;min-width:0}
   .stage-mode{max-width:370px}
+  /* 수학 답안지 배열·시작 시각 지정·2027 선택 과목이 나오면 시험 설정 칸만 길어집니다. 이때 연습 도우미를 소리 칸 아래에 둡니다. */
+  .stage-layout:has(:is(#math-layout,#custom-start):not([hidden]),select[name=korC]){grid-template-rows:auto 1fr;align-items:start}
+  .stage-layout:has(:is(#math-layout,#custom-start):not([hidden]),select[name=korC])>:first-child{grid-area:1/1/3/2}
+  .stage-layout:has(:is(#math-layout,#custom-start):not([hidden]),select[name=korC])>.stage-aid{grid-area:2/2}
 }
 @media(min-width:1000px){
   .stage-form .fstart .btn{flex-basis:240px}
@@ -119,7 +123,6 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
   body[data-view=setup] #app{--stage-top:16px}
   body[data-view=setup] .ptitle,.stage-mode{margin-bottom:12px}
   .stage-form .stage-options{padding:18px;gap:13px}
-  .stage-form .stage-aid{margin-top:12px}
   .stage-schedule{padding-block:14px}
 }
 /* 가로로 돌린 휴대폰에서는 시작 바도 함께 스크롤합니다. */

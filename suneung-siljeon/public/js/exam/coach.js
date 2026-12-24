@@ -47,8 +47,8 @@ export function bindCoach(rec) {
     // 기다리는 동안 다른 시험 결과로 옮겼으면 그 화면에는 쓰지 않아요. 같은 결과를 다시 열었으면 새 화면에 보여 줘요
     const box = $('#coachbox'), o = $('#coachout'); if (!box || !o || box.dataset.rec !== String(rec.id ?? '')) return;
     $('#aicoach', box)?.remove(); o.hidden = false; o.innerHTML = rich(rec.coach);
-    // 누른 버튼이 사라지므로 키보드 초점을 받은 코칭으로 옮겨요
-    o.tabIndex = -1; o.focus();
+    // 누른 버튼이 사라지므로 키보드 초점을 받은 코칭으로 옮겨요. 기다리는 동안 단원·메모를 적고 있었으면 커서를 빼앗지 않아요
+    const at = document.activeElement; o.tabIndex = -1; if (!at || at === document.body) o.focus({ preventScroll: true });
     // 무료 맛보기를 막 쓴 순간에만 한 줄 안내 (다음 무료 날짜 + 플러스로 가는 길)
     if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤에 받을 수 있습니다. 플러스는 시험마다 바로 받을 수 있습니다.</p><button class="btn sm" data-go="plus" data-plusk="coach">플러스 보기</button>`);
   };

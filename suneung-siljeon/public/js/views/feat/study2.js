@@ -1,3 +1,4 @@
+import { accountGuard } from '../../lib/account-task.js';
 // 공부 흐름: 백지 복습 · 문제집 풀이 기록 · 하루 돌아보기
 // 저장: 'blank' = [{ id, d, subj, topic, text, score, miss }], 'blankDraft' = { subj, topic, t0, text, stage }
 //       'psets' = { sets: [{ id, subj, name, total, logs: [{ d, n, ok }] }] }
@@ -150,7 +151,12 @@ export function register(api) {
     $$('[data-undo]').forEach(b => b.onclick = e => {
       if (e.detail && performance.now() - undoAt < 400) return; // 두 번 누르면 기록이 두 개 지워져요
       const dd = loadSets(), s = dd.sets.find(x => x.id === b.dataset.undo); if (!s || !s.logs.length) return;
-      s.logs.pop(); saveSets(dd); toast('마지막 기록을 지웠습니다.'); setsView(); undoAt = performance.now();
+      const same = accountGuard(), log = s.logs.pop(), at = s.logs.length; saveSets(dd); setsView(); undoAt = performance.now();
+      toast('마지막 기록을 지웠습니다.', 'undo', () => {
+        const d2 = loadSets(), s2 = d2.sets.find(x => x.id === s.id), now = s2?.logs[at]; if (!same() || !s2) return;
+        if (!now || now.d !== log.d || now.n !== log.n || now.ok !== log.ok) { s2.logs.splice(at, 0, log); saveSets(d2); } // 그사이 같은 기록을 다시 적었으면 또 넣지 않아요
+        setsView();
+      });
     });
     $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 삭제하시겠습니까?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));
   }

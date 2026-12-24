@@ -230,6 +230,7 @@ check('인증 메일 대기·재발송 후 같은 탭 복귀와 외부 로그아
   assert.equal(await p.inputValue('body.guest #auth [name=email]'), '');
   await signal(p, 'SIGNED_IN', 'academy');
   await view(p, 'academy');
+  await p.waitForSelector('.achero'); // 학원 화면 모듈은 열 때 받습니다.
 });
 check('복구는 실전 진입보다 먼저 처리', practice, {}, async p => {
   await p.setViewportSize({ width: 820, height: 1180 });
@@ -266,6 +267,7 @@ for (const [kind, route, target] of [['student', '#academy', 'home'], ['academy'
     await p.click('#tab-in');
     await submit(p);
     await view(p, target);
+    if (target === 'academy') await p.waitForSelector('.achero');
   });
 }
 
@@ -286,8 +288,8 @@ for (const eventFirst of [true, false]) {
     async p => { await view(p, 'academy'); await p.waitForSelector('.achero'); });
   check(order + ' · 학원 주소에서 기존 학생 계정의 관리 화면 차단', '#academy',
     { session: 'student', cached: 'student', eventFirst }, async p => {
+      await p.waitForSelector('#ackind, body[data-view=home] #app');
       assert.equal(await p.locator('.achero').count(), 0);
-      assert.ok(await p.locator('#ackind, body[data-view=home] #app').count());
     });
 }
 for (const route of ['#account', practice]) check('저장된 세션 만료 ' + route, route, { cached: 'student' }, async p => {
