@@ -62,7 +62,9 @@ export function wireMove({ org, cls, st }) {
       const r = await A.addStudents(org.id, c.id, add);
       const sent = new Set(sel.map(x => x.id)); // 기다리는 동안 새로 고른 칸은 그대로 둬요
       boxes.forEach(b => { if (sent.has(b.dataset.mv)) b.checked = false; }); label();
-      const skipTxt = skipped ? ` 이름이 겹치는 ${skipped}명은 제외했습니다.` : '';
+      // 이름만 같은 다른 학생이 빠졌을 수 있어서 누구인지 적어 줘요
+      const put = add.map(a => a.name), out = sel.map(s => String(s.name).trim()).filter(m => { const i = put.indexOf(m); if (i >= 0) put.splice(i, 1); return i < 0; });
+      const skipTxt = skipped ? ` 이름이 겹치는 ${skipped}명(${out.slice(0, 5).join(', ')}${out.length > 5 ? ' 등' : ''})은 제외했습니다. 다른 학생이면 그 반의 명단에서 직접 등록해 주세요.` : '';
       msg.textContent = `${c.name}에 ${r.added}명을 등록했습니다.${skipTxt} 이 반의 명단과 채점 결과는 그대로 유지됩니다. 학생 계정 연결은 새 반에서 다시 진행해야 합니다.`;
       toast(`${c.name}에 ${r.added}명이 등록되었습니다.`);
     } catch (e) {

@@ -107,6 +107,12 @@ const jobs = {
   async '답을 많이 적기'() {
     const p = await open(); await p.rows.nth(0).fill('1' + K);
     ok('넘친 답 개수를 알림', /1개 더 입력/.test(await p.locator('.acgr').first().innerText()));
+    await p.rows.nth(0).press('Enter'); await p.waitForTimeout(250);
+    ok('한 문항 더 친 답은 잘라서 저장하지 않음', !(await p.db('ac_results')).length && /1개 많습니다/.test(await p.toasts()), await p.toasts());
+    await p.rows.nth(1).fill(K); await p.rows.nth(2).fill(K.slice(0, 19)); await p.click('#acsaveall'); await p.waitForTimeout(400);
+    ok('나머지 학생은 저장하고 누구를 뺐는지 알림', (await p.db('ac_results')).length === 2 && /나머지는 저장했습니다/.test(await p.toasts()), await p.toasts());
+    await p.rows.nth(0).fill(K); await p.click('#acsaveall'); await p.waitForTimeout(400);
+    ok('답이 모자란 학생을 저장 뒤에 알림', (await p.db('ac_results')).length === 3 && /19\/20/.test(await p.toasts()), await p.toasts());
   },
 };
 try {

@@ -5,7 +5,7 @@ import { icon, toast, printElementsOnly } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import { pdfLib } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
-import { isRight as ok, num as toNum, parseTags, r1, span, tagsText, typeAnalysis as analyse, WEAK } from '../domain/academy.js';
+import { isRight as ok, nameLabels, num as toNum, parseTags, r1, span, tagsText, typeAnalysis as analyse, WEAK } from '../domain/academy.js';
 
 // 문항 글은 시험마다 260자까지만 계정에 보관해요(비슷한 문항을 만들 때 참고)
 export const qtexts = id => (store.get('acq', {})[id] || []);
@@ -127,7 +127,7 @@ export function typeHtml(x, st, byR) {
   if (!A.names.length) return `<div class="card"><h2>유형 분석</h2><p class="muted">아직 문항 유형이 없습니다. "시험 수정"에서 유형을 직접 입력하거나, 시험지 PDF·사진을 올려 자동 지정하세요.</p><button class="btn pri" id="actagedit">유형 지정</button></div>`;
   if (!A.types.length) return `<div class="card"><h2>유형 분석</h2><p class="muted">유형을 지정한 문항에 정답이 아직 없습니다. "시험 수정"에서 정답을 입력하면 유형별 결과가 표시됩니다.</p><button class="btn pri" id="actagedit">정답 입력</button></div>`;
   if (!A.got.length) return `<div class="card"><p class="muted">채점한 학생이 없습니다. 채점하면 유형별 결과가 표시됩니다.</p></div>`;
-  const worst = A.types[0], weak = worst.rate < WEAK;
+  const worst = A.types[0], weak = worst.rate < WEAK, L = nameLabels(st);
   return `<div class="card"><h2>반 취약 유형</h2>
     <p class="acsub">${weak ? `<b>${esc(worst.t)}</b>의 정답률이 가장 낮습니다(${worst.rate}%). 다음 수업에서 먼저 다룰 유형입니다.` : `모든 유형의 정답률이 ${WEAK}% 이상입니다.`}</p>
     <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.rate < WEAK ? ' · 취약' : ''}${T.low ? ` · 취약 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
@@ -136,7 +136,7 @@ export function typeHtml(x, st, byR) {
     ${weak ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
   <div class="card"><h3>학생별 보완 유형</h3>
     <table class="actable"><thead><tr><th>이름</th><th>점수</th><th>취약 유형</th><th></th></tr></thead><tbody>
-    ${A.people.map(p => `<tr><td>${esc(p.s.name)}</td><td>${Number.isFinite(toNum(p.r.score)) ? r1(toNum(p.r.score)) : '-'}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
+    ${A.people.map(p => `<tr><td>${esc(L[p.s.id])}</td><td>${Number.isFinite(toNum(p.r.score)) ? r1(toNum(p.r.score)) : '-'}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
       <td>${p.weak.length ? `<button class="link" data-rt="${esc(p.s.id)}">맞춤 재시험</button>` : ''}</td></tr>`).join('')}
     </tbody></table>${st.length > A.got.length ? `<p class="muted small">아직 채점하지 않은 학생 ${st.length - A.got.length}명은 제외했습니다.</p>` : ''}<p class="muted small">취약 유형은 정답률이 ${WEAK}% 미만인 유형 중 낮은 2개입니다.</p></div>
   <div id="acrt"></div>`;

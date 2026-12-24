@@ -1,10 +1,43 @@
-// 기존 기기는 대용량 파일을 복제하지 않고 원래 DB를 계속 사용합니다.
-// DB 목록을 지원하지 않는 브라우저에서는 기존 자료 접근을 우선합니다.
+// 기존 기기는 대용량 파일을 복제하지 않고 원래 DB를 계속 사용합니다. 두 이름 모두 지우거나 옮기지 않습니다.
+// 옛 DB에 녹음·시험지가 있으면 항상 옛것을, 옛것이 비어 있고 새 DB에만 자료가 있으면 새것을 고릅니다.
+const chosen = new Map();
+const SETTINGS = new Set(['volume', 'practice']); // 방송 저장소의 설정값. 사용자 자료로 세지 않습니다.
+
+function within(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(Error('timeout')), ms); })]).finally(() => clearTimeout(timer));
+}
+// DB를 새로 만들지 않고 살펴봅니다. 0 없음, 1 비어 있음, 2 사용자 자료 있음. 읽지 못하면 실패합니다.
+function look(name) {
+  return within(new Promise((ok, no) => {
+    const req = indexedDB.open(name);
+    let missing = false;
+    // 버전 없이 열었는데 만들기가 시작되면 없던 DB입니다. 취소하면 빈 DB도 남지 않습니다.
+    req.onupgradeneeded = () => { missing = true; req.transaction.abort(); };
+    req.onerror = () => missing ? ok(0) : no(req.error);
+    req.onsuccess = () => {
+      const db = req.result, store = db.objectStoreNames[0];
+      if (!store) { db.close(); return ok(0); }
+      try {
+        const tx = db.transaction(store), keys = tx.objectStore(store).getAllKeys();
+        tx.oncomplete = () => { db.close(); ok(keys.result.some(k => !SETTINGS.has(k)) ? 2 : 1); };
+        tx.onabort = () => { db.close(); no(tx.error); };
+      } catch (e) { db.close(); no(e); }
+    };
+  }), 2000);
+}
+
 export async function deviceDatabase(suffix = '') {
-  const legacy = 'markingday' + suffix;
+  if (chosen.has(suffix)) return chosen.get(suffix);
+  const legacy = 'markingday' + suffix, name = 'suneung-siljeon' + suffix;
+  const use = db => { chosen.set(suffix, db); return db; };
+  let names;
+  // 목록을 지원하지 않거나 답하지 않는 브라우저에서는 두 DB를 직접 열어 봅니다.
+  try { names = (await within(indexedDB.databases(), 1500)).map(db => db.name); } catch {}
+  if (names && !names.includes(legacy)) return use(name);
+  if (names && !names.includes(name)) return use(legacy);
   try {
-    const databases = await indexedDB.databases();
-    if (!databases.some(db => db.name === legacy)) return 'suneung-siljeon' + suffix;
-  } catch {}
-  return legacy;
+    const [old, now] = await Promise.all([look(legacy), look(name)]);
+    return use(!old || (old === 1 && now === 2) ? name : legacy);
+  } catch { return legacy; } // 확인하지 못했을 때는 기존 자료 접근을 우선하고, 다음에 다시 확인합니다.
 }

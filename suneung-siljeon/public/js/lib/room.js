@@ -3,15 +3,28 @@
 import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
-const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
+// 응답 없이 멈추는 네트워크에서 단추와 화면이 잠긴 채로 남지 않게 15초에서 끊어요
+const run = async q => {
+  let timer;
+  try {
+    const { data, error } = await Promise.race([q, new Promise((_, no) => { timer = setTimeout(() => no(new Error('network')), 15000); })]);
+    if (error) throw new Error(error.message);
+    return data;
+  } finally { clearTimeout(timer); }
+};
 const T = async t => (await db()).from(t);
 export const cleanNick = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
-// 초대 코드 8자. "수능실전 스터디방 … 초대 코드: AB12CD34"처럼 문장째 붙여도 따로 떨어진 8자 덩어리(맨 뒤 것)를 찾아요
+// 초대 코드 8자. 받은 문장이나 주소를 통째로 붙여도 코드만 찾아요.
+//  1) "코드: AB12CD34"나 주소의 ?room= 뒤  2) 서버가 만드는 글자(0·1·I·O 없음)로만 된 8자 덩어리  3) 코드만 띄어 적은 것
+// 코드가 없는 글은 아무 8자나 잘라 보내지 않고 ''를 돌려줘요(틀린 코드는 10분에 10번까지만 받아서)
 export const cleanCode = v => {
-  const s = String(v ?? '').toUpperCase();
-  const hit = s.split(/[^A-Z0-9]+/).filter(t => t.length === 8).pop(); // 옛 iOS는 정규식 뒤보기(?<!)를 몰라서 split으로 나눠요
-  return hit || s.replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const s = String(v ?? '').normalize('NFKC').toUpperCase(), last = l => l[l.length - 1];
+  const named = last([...s.matchAll(/(?:코드\s*:?\s*|[?&]ROOM=)([A-Z0-9]{8})(?![A-Z0-9])/g)])?.[1];
+  const real = last(s.split(/[^A-Z0-9]+/).filter(t => /^[A-HJ-NP-Z2-9]{8}$/.test(t))), rest = s.replace(/[^A-Z0-9]/g, '');
+  return named || real || (rest.length <= 9 ? rest.slice(0, 8) : '');
 };
+// 친구에게 보낼 문장. 주소를 누르면 들어가기 칸에 코드가 채워져 있어요
+export const inviteText = (room, base) => `수능실전 스터디방 "${room.name}" 초대 코드: ${room.code}\n${new URL(`/?room=${room.code}#room`, base).href}`;
 // 서버 오류를 쉬운 말로
 export function why(e) {
   const m = String(e?.message || e || '');
@@ -19,7 +32,7 @@ export function why(e) {
   if (/too many tries/.test(m)) return '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요.';
   if (/room full/.test(m)) return '이 방은 정원 20명이 가득 찼습니다.';
   if (/too many rooms/.test(m)) return '방은 최대 5개까지 참여할 수 있습니다.';
-  if (/bad nick/.test(m)) return '닉네임은 1~12자로 입력해 주세요.';
+  if (/bad nick|sr_members_nick/.test(m)) return '닉네임은 1~12자로 입력해 주세요.';
   if (/owner only/.test(m)) return '방장만 할 수 있습니다.';
   if (/login required|JWT/.test(m)) return '로그인이 필요합니다.';
   // 표·함수가 아직 없을 때만 (sr_ 이름이 들어간 다른 오류, 예: 제약 위반까지 "준비 중"으로 보이지 않게)

@@ -2,9 +2,8 @@
 // 화면: ex-pace 시간 배분 플래너, ex-grade 내신 성적 계산기 (나머지 ex-target·ex-mistake·ex-dday·ex-compare는 exam2.js)
 // 아이콘과 exam 도구 목록(6개 전부)은 목록 순서를 지키려고 여기서 한꺼번에 등록해요.
 // 저장 키: ex.pace, ex.grade
-import { printInProgress, printPageOnly } from '../../core/ui.js';
 export function register(api) {
-  const { store, app, $, $$, esc, icon, head, toast, ask, fmt, num, isObj } = api;
+  const { store, app, $, $$, esc, icon, head, toast, ask, fmt, num, isObj, printInProgress, printPageOnly } = api;
   const uid = api.newId; // api.uid는 기기 아이디(항상 같은 값)라 기록 아이디로 쓰면 안 돼요
   const arr = v => (Array.isArray(v) ? v : []);
   const obj = v => (isObj(v) ? v : {});

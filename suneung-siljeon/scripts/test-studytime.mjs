@@ -6,7 +6,8 @@ globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setI
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true, serviceWorker: null }, configurable: true });
 // 화면은 필요 없어요. 어떤 요소를 찾아도 아무 일도 하지 않는 가짜를 돌려줘요
 const el = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'isConnected' ? false : k === 'length' ? 0 : k === Symbol.iterator ? function* () {} : k in t ? t[k] : el()), set: (t, k, v) => { t[k] = v; return true; }, apply: () => el() });
-globalThis.document = { title: '마킹데이', body: { dataset: { view: 'home' }, classList: el(), append() {} }, documentElement: el(), querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), addEventListener() {}, visibilityState: 'visible' };
+const docOn = {};
+globalThis.document = { title: '수능실전', body: { dataset: { view: 'home' }, classList: el(), append() {} }, documentElement: el(), querySelector: () => el(), querySelectorAll: () => [], getElementById: () => el(), createElement: () => el(), addEventListener(k, f) { (docOn[k] ||= []).push(f); }, visibilityState: 'visible' };
 globalThis.window = globalThis; globalThis.location = { hash: '', href: 'http://localhost/', origin: 'http://localhost', search: '' }; globalThis.history = { replaceState() {} };
 globalThis.addEventListener = () => {}; globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
 const RealDate = Date; let now = 0;
@@ -137,5 +138,21 @@ t('대량 오답의 홈 요약은 카드 객체 없이 모두 셈', () => {
   const t=performance.now(), s=M.wrongSummary(R), summaryMs=performance.now()-t, t2=performance.now(), all=M.wrongItems(R), cardsMs=performance.now()-t2;
   assert.deepEqual([s.total,s.open,s.due],[225000,225000,225000]); assert.equal(all.length,s.total);
   console.log('     22만 5천 문항 요약',Math.round(summaryMs)+'ms · 카드 객체 전부 구성',Math.round(cardsMs)+'ms');
+});
+const { fileKeys } = await import('../public/js/views/photo.js'), { registerViews, render } = await import('../public/js/core/router.js');
+t('사진 고르기 단추는 Enter·Space로도 파일 창을 한 번 엶', () => {
+  let opened = 0; const label = {}, inp = { closest: () => label, click: () => { opened++; } };
+  const key = (key, repeat = false) => { let stopped = false; label.onkeydown({ key, repeat, preventDefault: () => { stopped = true; } }); return stopped; };
+  fileKeys(inp); fileKeys(inp); assert.equal(key('Enter'), true); assert.equal(opened, 1); assert.equal(key(' '), true); assert.equal(opened, 2);
+  key('Enter', true); assert.equal(opened, 2); assert.equal(key('Tab'), false); assert.equal(opened, 2); fileKeys(null);
+});
+t('앱을 켜 둔 채 날이 바뀌면 다시 볼 때 오늘 목록을 새로 그림', () => {
+  let drawn = 0; registerViews({ notes: () => { drawn++; } });
+  const find = document.querySelector, all = document.querySelectorAll, back = () => docOn.visibilitychange.forEach(f => f());
+  document.querySelector = s => (s === '.dlg' ? null : find(s));
+  at('2026-12-23 23:50'); render('notes'); assert.equal(drawn, 1); back(); assert.equal(drawn, 1);
+  at('2026-12-24 07:00'); document.querySelectorAll = s => (s.startsWith('#app textarea') ? [{ type: 'text', value: '적던 답', defaultValue: '' }] : all(s)); back(); assert.equal(drawn, 1, '적던 글이 있으면 그대로');
+  document.querySelectorAll = all; back(); assert.equal(drawn, 2); back(); assert.equal(drawn, 2);
+  document.querySelector = find; document.body.dataset.view = 'home';
 });
 console.log(`STUDYTIME OK (${n})`); process.exit(0);

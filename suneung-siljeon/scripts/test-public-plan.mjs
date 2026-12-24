@@ -126,7 +126,8 @@ try {
   await p.goto(copied); await verify('fourth', '23:30', '다음 날 01:50');
   await p.evaluate(() => { HTMLCanvasElement.prototype.toDataURL = () => 'data:,'; });
   await p.click('#day-save');
-  assert.match(await p.textContent('#export-status'), /만들지 못.*인쇄/);
+  // 글꼴을 기다린 뒤 저장할 수도 있으므로 결과 안내가 나올 때까지 봅니다.
+  await p.waitForFunction(() => /만들지 못.*인쇄/.test(document.querySelector('#export-status').textContent));
   await p.fill('#day-start', '');
   assert.ok(await p.isVisible('#day-error'));
   assert.equal(await p.getAttribute('#day-start', 'aria-invalid'), 'true');

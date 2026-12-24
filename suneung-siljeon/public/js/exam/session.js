@@ -98,7 +98,12 @@ export function bindStrip(el, sess) {
 }
 export function exam(scheduledStart) {
   const sess = S.run.queue[S.run.i];
-  if (!sess) { stopNoise(); return go('score'); }
+  if (!sess) {
+    stopNoise();
+    // 채점 화면에서 뒤로 가면 이 주소로 돌아옵니다. 방문 기록을 또 쌓으면 채점 화면에서 뒤로 나갈 수 없어 주소만 바꿉니다.
+    try { if (location.hash === '#exam') history.replaceState(history.state, '', '#score'); } catch {}
+    return go('score');
+  }
   if (sess.brk) return breakView(sess);
   // 한 번도 열지 않았는데 이미 끝날 시각이 지난 교시는 채점 목록에 넣지 않아요.
   // 종이 답안지는 휴대폰이 잠든 사이에도 풀었을 수 있어서 그대로 채점하게 둬요
@@ -113,7 +118,8 @@ export function exam(scheduledStart) {
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
   sess.evAt ??= S.run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
-  const reserve = S.run.cfg.coach && S.run.cfg.coach !== 'off' && digital ? +S.run.cfg.coach || 0 : 0;
+  // 남길 검토 시간이 시험 시간 이상이면(10분 시험에 검토 15분) 지킬 수 없는 목표라 쓰지 않아요
+  const wanted = S.run.cfg.coach && S.run.cfg.coach !== 'off' && digital ? +S.run.cfg.coach || 0 : 0, reserve = wanted * 60 < total ? wanted : 0;
   sess.reserve = reserve || null;
   // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
   const analog = true; // 수능 실전 손목시계 · 숫자 표시는 화면낭독용으로만 유지합니다.
@@ -133,7 +139,7 @@ export function exam(scheduledStart) {
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
-  <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
+  <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : digital ? '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.' : '본령 전입니다. 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}${eng && !spec.note.includes('음원') ? ' · 듣기 음원은 따로 재생하세요' : ''}</p>` : ''}
   ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
   <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
@@ -309,6 +315,7 @@ export function exam(scheduledStart) {
 }
 export function breakView(item) {
   stopNoise(); S.curSess = null; document.body.classList.remove('locked');
+  keepAwake(true); // 새로고침하거나 다른 화면에 다녀와도 쉬는 시간에 화면이 꺼져 다음 본령을 놓치지 않게
   const next = S.run.queue.slice(S.run.i + 1).find(x => !x.brk);
   const { end, nextStart } = breakTimes(S.run, item, next);
   const wait = (nextStart - end) / 60000;
@@ -316,7 +323,7 @@ export function breakView(item) {
     <div><div class="muted">다음 본령까지</div><strong id="br" role="timer" aria-label="다음 본령까지">${fmt((nextStart - Date.now()) / 1000)}</strong></div>
     <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}
       ${wait > 0 ? `<br><span class="muted">본령 ${wait}분 전에 시험 화면이 열립니다.</span>` : ''}</p>
-    ${next ? `<div class="coach"><b>쉬는 시간 루틴</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
+    ${next ? `<div class="coach"><b>${/쉬는|점심/.test(item.brk) ? '쉬는 시간 루틴' : '다음 과목 준비'}</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
     <div class="row"><button class="btn" id="stop">그만하고 채점</button><button class="btn pri" id="skip">${wait > 0 ? '다음 과목 준비' : '바로 다음 과목'}</button></div></div>`;
   const advance = manual => {
     if (S.run?.queue[S.run.i] !== item) return;

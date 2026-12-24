@@ -4,6 +4,7 @@ import { createOriginMover, originDestination } from '../public/js/core/origin-m
 const old = new URL('https://markingday.vercel.app/?practice=math&omr=transfer&start=08%3A40&code=private#setup');
 assert.equal(originDestination(old), 'https://suneungsiljeon.vercel.app/?practice=math&omr=transfer&start=08%3A40#setup');
 assert.equal(originDestination(new URL('https://markingday.vercel.app/#access_token=private&refresh_token=private')), 'https://suneungsiljeon.vercel.app/');
+assert.equal(originDestination(new URL('https://markingday.vercel.app/?room=K7MP2QXA#room')), 'https://suneungsiljeon.vercel.app/?room=K7MP2QXA#room');
 function fixture(options = {}) {
   let state = { busy: false, actor: 'u', epoch: 0, ok: true, synced: true, ...options }, events = [];
   const move = createOriginMover({ location: state.location || old, busy: () => state.busy, actor: () => state.actor,

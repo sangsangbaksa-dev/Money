@@ -7,6 +7,7 @@ const reqs = [];
 let hang = true;
 const later = fn => setTimeout(fn, 0);
 globalThis.indexedDB = {
+  databases: async () => [], // 이름 고르기(device-db.js)는 test-lane-8이 봅니다
   open() {
     const conn = {
       closed: false,

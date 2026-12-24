@@ -57,7 +57,11 @@ export function register(api) {
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
         : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
       </section>`;
-    const open = d => { diaryView(d); window.scrollTo({ top: 0 }); };
+    // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
+    const open = async d => {
+      if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (i) i.value = day; return; }
+      diaryView(d); window.scrollTo({ top: 0 });
+    };
     const list = () => {
       const box = $('#lfdList'); if (!box) return;
       const q = dState.q.trim(), ql = q.toLowerCase();
@@ -68,7 +72,7 @@ export function register(api) {
       const more = $('#lfdMore'); if (more) more.onclick = () => { dState.n += 30; list(); };
     };
     list();
-    $('#lfdDay').onchange = e => { if (isDay(e.target.value)) diaryView(e.target.value); };
+    $('#lfdDay').onchange = e => { if (isDay(e.target.value)) open(e.target.value); };
     $('#lfdSave').onclick = () => {
       const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
       if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }

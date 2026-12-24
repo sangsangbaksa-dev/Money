@@ -3,7 +3,7 @@
 import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, WEAK, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, WEAK, nameLabels, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
@@ -39,14 +39,14 @@ export function parentListHtml(st, data) {
   // 상담 먼저 할 학생이 위로 오게 정렬해요 (40% 아래 → 내려가는 중 → 평균 낮은 순)
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results, st) })));
   const risk = rows.filter(r => r.rep.floor).length, down = rows.filter(r => !r.rep.floor && r.rep.trend === 'down').length;
-  const graded = rows.filter(r => r.rep.tries.length).length;
+  const graded = rows.filter(r => r.rep.tries.length).length, L = nameLabels(st); // 같은 이름 학생의 리포트를 바꿔 보내지 않게 목록에서 구분해요
   return `<div class="card"><div class="acrow2"><h2>학부모 리포트</h2>${graded ? '<div><button class="btn" id="acsms">문자 파일 저장</button> <button class="btn" id="acprall">반 전체 인쇄</button></div>' : ''}</div>
     <p class="muted">최근 시험 ${data.exams.length}개를 바탕으로 학생별 성적 흐름과 다음 4주 계획을 만듭니다. 상담이 필요한 학생이 위에 표시됩니다.</p>
     ${risk ? `<p class="acwarn">최근 평균이 ${FLOOR}% 미만인 학생이 ${risk}명 있습니다. 상담 일정을 먼저 잡아 주세요.</p>` : ''}
     ${down ? `<p class="muted">점수가 내려가는 학생이 ${down}명 더 있습니다.</p>` : ''}
     ${weakLine(classConsult(rows).weak)}
     <table class="actable"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
-    ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(s.name)}</button></td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
+    ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(L[s.id])}</button></td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
     <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
 }

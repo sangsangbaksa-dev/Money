@@ -631,6 +631,10 @@ body[data-view=exam] #app>.breakv{
 
 @media screen and (min-width:720px) and (max-width:999px), screen and (min-width:720px) and (max-width:1399px) and (pointer:coarse){#omr .sx.col{width:calc(50% - 5px)}#omr .sheet .idbox{height:490px}#omr .sheet .sx.sq{flex:1 0 150px;max-width:195px}}
 
+/* 휴대폰·태블릿: 문항 칸(약 50~61px)에서 동그라미(29px) 사이를 눌러도 가까운 번호가 칠해지게 누르는 영역을 넓혀요. 보이는 크기는 그대로 */
+@media screen and (min-width:340px) and (max-width:719px){#omr .sheet .r .b::after{inset:-6px -11px}}
+@media screen and (min-width:720px) and (max-width:999px), screen and (min-width:720px) and (max-width:1399px) and (pointer:coarse){#omr .sheet .r .b::after{inset:-6px -14px}}
+
 /* 시험지 견본과 같은 답란 머리글과 별표 없는 마킹 칸 */
 .sheet .sx.col:has(.colgroup){grid-template-rows:calc(29 * var(--u))}
 .omr.sheet .colh.grouped{grid-template-rows:1fr 1fr}
@@ -727,4 +731,6 @@ body[data-view=exam] .toast{pointer-events:none}
 @media (max-height:480px) and (orientation:landscape) and (max-width:999px){
   body[data-view=exam] .examtop:not(.watch-only){padding-top:6px;padding-bottom:6px;row-gap:6px}
   body[data-view=exam] .examtop:not(.watch-only) #now{display:none}
+  /* 손목시계(가로:세로 106:158)는 72px이면 높이가 107px. 세로로 든 휴대폰과 같은 54px(높이 81px)로 */
+  body[data-view=exam] .examtop:not(.watch-only):not(.watch-expanded) .clock.analog .ana{width:54px}
 }

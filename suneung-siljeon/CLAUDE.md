@@ -48,10 +48,10 @@ UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다�
 
 | 에이전트 | 모델 | 하는 일 |
 |---|---|---|
-| `md-scout` | haiku | 읽기 전용. 파일·함수 위치, 영향 범위를 짧게 보고 |
-| `md-builder` | sonnet | 맡은 레인 파일만 수정. 끝나면 check+smoke |
-| `md-verifier` | haiku | check·smoke·스크린샷 돌리고 결과만 보고 |
-| `md-reviewer` | opus | 레이어·데이터 호환·sw·문구 규칙으로 diff 리뷰 |
+| `ss-scout` | haiku | 읽기 전용. 파일·함수 위치, 영향 범위를 짧게 보고 |
+| `ss-builder` | sonnet | 맡은 레인 파일만 수정. 끝나면 check+smoke |
+| `ss-verifier` | haiku | check·smoke·스크린샷 돌리고 결과만 보고 |
+| `ss-reviewer` | opus | 레이어·데이터 호환·sw·문구 규칙으로 diff 리뷰 |
 
 레인(파일 소유권). 한 파일은 한 builder만 만진다.
 - **A 시험**: `exam/*`, `css/exam.css`

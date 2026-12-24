@@ -43,6 +43,8 @@ export function ac() {
       }
       dryBus.connect(comp); comp.connect(master); master.connect(c.destination);
       stage = soundStage(c, dryBus, wetBus, sceneLevel);
+      // 통화·블루투스 전환이 끝나면 화면을 누르지 않아도 다시 켭니다.
+      c.addEventListener?.('statechange', revive);
       if (c.createAnalyser) { meter = c.createAnalyser(); meter.fftSize = 1024; master.connect(meter); }
       seats = [];
       for (let r = 0; r < 6; r++) for (let col = 0; col < 4; col++) {
@@ -57,10 +59,14 @@ export function ac() {
 }
 
 // 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
+// 손가락 터치의 pointerdown은 소리 권한을 주지 않아서 손을 뗄 때(touchend·click)도 다시 시도합니다.
+const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); };
 if (typeof document !== 'undefined') {
   const wake = () => { if (ctx) ac(); };
-  document.addEventListener('pointerdown', wake, true);
-  document.addEventListener('keydown', wake, true);
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
+  // 시험 중에 잠금을 풀고 돌아온 때도 바로 깨웁니다. 답을 누르지 않는 종이 시험에서도 소리가 이어집니다.
+  document.addEventListener('visibilitychange', revive);
+  globalThis.window?.addEventListener?.('pageshow', revive);
 }
 
 
@@ -279,6 +285,7 @@ export function meterLevel() {
 }
 
 const ringing = new Map();
+let lateBell;
 export function stopBell() {
   for (const [src, { volume, at }] of ringing) fadeOut(src, volume, at);
   ringing.clear();
@@ -291,5 +298,8 @@ export function bell(kind, level = 1) {
     const t = ctx.currentTime + .02;
     const seq = { ready: [659, 784], start: [523, 659, 784, 1047], warn: [880, 880], end: [1047, 784, 659, 523] }[kind] || [880];
     seq.forEach((f, i) => tone(ctx, comp, wetBus, f, t + i * .45, 1.3, .22 * level, ringing));
+    // 소리가 막혀 있으면 지난 종이 한참 뒤 첫 터치에 울립니다. 2초 안에 켜지지 않으면 취소합니다.
+    clearTimeout(lateBell);
+    if (ctx.state !== 'running') lateBell = setTimeout(() => { if (ctx.state !== 'running') stopBell(); }, 2000);
   } catch {}
 }

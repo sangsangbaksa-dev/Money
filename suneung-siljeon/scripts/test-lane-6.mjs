@@ -1,8 +1,9 @@
 // 레인 6 확인: intro/qr.js 가 만든 QR을 규격대로 따로 읽어 원래 주소가 나오는지 봅니다.
 // 실행: node suneung-siljeon/scripts/test-lane-6.mjs
+import fs from 'node:fs';
 import { drawCode } from '../public/intro/qr.js';
 
-const BASE = 'https://markingday.vercel.app/';
+const BASE = 'https://suneungsiljeon.vercel.app/';
 const N = 37;
 let fail = 0;
 const ok = (cond, msg) => { if (!cond) { fail++; console.log('실패:', msg); } };
@@ -128,5 +129,21 @@ let threw = false;
 try { grab('a'.repeat(85 - BASE.length)); } catch (e) { threw = e instanceof RangeError; }
 ok(threw, '84바이트를 넘으면 RangeError');
 
-console.log(fail ? `실패 ${fail}건` : `QR 확인 통과 (${routes.length}개 주소)`);
+// 공개 페이지: 검색·공유 주소가 새 주소이고, 공유 이미지가 실제로 있으며, 이름 뒤 조사가 맞는지 봅니다.
+const pub = new URL('../public/', import.meta.url), read = f => fs.readFileSync(new URL(f, pub), 'utf8');
+const sitemap = read('sitemap.xml');
+for (const f of ['intro.html', '2028.html', 'classroom.html', 'invite.html', 'academy.html', 'privacy.html', 'terms.html']) {
+  const html = read(f);
+  ok(html.includes(`rel="canonical" href="${BASE}${f}"`), f + ' 대표 주소');
+  ok(/name="description"\s+content="[^"]{20,}"/.test(html), f + ' 설명');
+  ok(sitemap.includes(`<loc>${BASE}${f}</loc>`), f + ' sitemap');
+  ok(!/수능실전(?:는|가|를|와|로)(?![가-힣])/.test(html), f + ' 이름 뒤 조사');
+  const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  if (image) ok(image.startsWith(BASE) && fs.existsSync(new URL(image.slice(BASE.length).split('?')[0], pub)), f + ' 공유 이미지');
+}
+// 인쇄용 연습지의 링크도 새 주소입니다(PDF 링크 글자는 8진수로 적힐 수 있습니다).
+const pdf = fs.readFileSync(new URL('intro/30s-omr.pdf', pub), 'latin1').replace(/\\(\d{3})/g, (_, o) => String.fromCharCode(parseInt(o, 8)));
+ok(pdf.includes(BASE + 'intro.html?set=202801&subject=kor#trial') && !pdf.includes('markingday'), '연습지 링크');
+
+console.log(fail ? `실패 ${fail}건` : `QR과 공개 주소 확인 통과 (${routes.length}개 주소)`);
 process.exit(fail ? 1 : 0);

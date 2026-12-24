@@ -467,10 +467,11 @@ ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선�
 }
 
 export default async function handler(req, res) {
+  const t0 = Date.now(); // 로그인 확인까지 넣어 28초쯤에 끝내요. 앱은 30초에 기다리기를 멈춰요
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST 요청만 사용할 수 있습니다' });
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: 'AI 키가 아직 설정되지 않았습니다' });
+  if (!key) return res.status(503).json({ error: '지금은 실전쌤을 사용할 수 없습니다. 잠시 뒤 다시 눌러 주세요' });
 
   let body = req.body;
   if (typeof body === 'string' && body.length > BODY_MAX) return res.status(413).json({ error: SCAN_BIG });
@@ -515,7 +516,6 @@ export default async function handler(req, res) {
     if (/2\.5/.test(m)) gc.thinkingConfig = { thinkingBudget: 0 };
     return JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: job.parts }], generationConfig: gc });
   };
-  const t0 = Date.now();
   const call = (m, ms = 25000) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
@@ -536,7 +536,7 @@ export default async function handler(req, res) {
     down = !r.ok;
     if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요', reason: 'all' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있습니다. 잠시 뒤에 다시 시도해 주세요' });
-    if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다' });
+    if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다. 잠시 뒤 다시 눌러 주세요' });
     const data = await r.json();
     const text = (data?.candidates?.[0]?.content?.parts || []).filter(x => x && !x.thought && typeof x.text === 'string').map(x => x.text).join('').trim();
     if (!text) return res.status(502).json({ error: 'AI가 빈 답변을 보냈습니다. 다시 눌러 주세요' });
@@ -584,8 +584,8 @@ export default async function handler(req, res) {
     if (job.crisis) { const out = { text: CRISIS_NOTE + '\n\n' + clip(text, 1600), crisis: true }; return res.status(200).json(out); }
     const out = { text: clip(text, kind === 'retest' || kind === 'qtag' ? 4000 : 2000) }; memoSet(ck, out); // 재시험 5문항+풀이는 2000자를 넘을 수 있어요
     return res.status(200).json(out);
-  } catch {
+  } catch (e) {
     down = true;
-    return res.status(502).json({ error: 'AI에 연결할 수 없습니다' });
+    return res.status(502).json({ error: e?.name === 'TimeoutError' ? 'AI 답변이 오래 걸려 중단했습니다. 내용을 줄이거나 잠시 뒤 다시 눌러 주세요' : 'AI에 연결할 수 없습니다. 잠시 뒤 다시 눌러 주세요' });
   }
 }

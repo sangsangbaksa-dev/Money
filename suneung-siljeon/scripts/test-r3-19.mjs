@@ -30,4 +30,9 @@ mk({ getContext: () => ctx, toBlob: f => f(null) });
 assert.equal(await shareCard(null), 'fail');
 mk({ getContext: () => ctx });
 assert.equal(await shareCard({ score: 'x', max: -1, total: 0, used: Infinity }), 'fail');
+// 소수 둘째 자리 점수도 결과 화면과 같은 숫자로 그려요
+const drawn = [];
+mk({ getContext: () => new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'fillText' ? s => drawn.push(s) : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) }), toBlob: f => f(null) });
+await shareCard({ score: 87.25, max: 100, right: 40, total: 45, used: 4500 });
+assert.ok(drawn.includes('87.25') && drawn.includes('/ 100점') && drawn.includes('40 / 45문항'), JSON.stringify(drawn));
 console.log('test-r3-19 ok');

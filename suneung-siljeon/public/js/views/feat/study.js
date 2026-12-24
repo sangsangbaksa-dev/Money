@@ -147,7 +147,7 @@ export function register(api) {
       const s = pset();
       pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
       flashTitle(pDone.t);
-      if (curView() !== 'st-pomo') toast(`${pDone.t}. 뽀모도로에서 이어서 진행합니다.`);
+      if (curView() !== 'st-pomo') toast(`${pDone.t} 뽀모도로에서 이어서 진행합니다.`);
     }
     if (curView() === 'st-pomo') pomoView();
     return true;

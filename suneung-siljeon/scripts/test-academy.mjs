@@ -225,6 +225,7 @@ await test('parsePoints: 한 숫자·목록·잘못된 개수', () => {
 });
 await test('parseTags: 띄어 쓴 범위와 긴 이름', () => {
   assert.deepEqual(D.parseTags('함수: 1 - 3, 5\n도형 ~ 넓이: 4', 5), ['함수', '함수', '함수', '도형 ~ 넓이', '함수']);
+  assert.deepEqual(D.parseTags('확률: 1번, 3~4번\n함수: 2번 – 2번', 4), ['확률', '함수', '확률', '확률']);
   assert.deepEqual(D.parseTags('이차함수의 최대 최소와 그래프 해석: 1~2', 2), ['이차함수의 최대 최소와 그래프 해석', '이차함수의 최대 최소와 그래프 해석']);
   assert.equal(D.tagsText(D.parseTags('a: 1-3, 5\nb: 4', 5)), 'a: 1-3, 5\nb: 4');
 });
@@ -465,6 +466,18 @@ await test('parseRoster 12-20: 엑셀 번호 칸·탭 안 쉼표·따옴표·전
   assert.deepEqual(D.parseRoster('최하늘, 01055556666')[0], { name: '최하늘', grade: '', contact: '010-5555-6666' });
   assert.equal(D.parseRoster('김민준, 중2, 010-1')[0].contact, '010-1', '모르는 형식은 그대로');
   assert.equal(D.tidyTel('0212345678'), '02-1234-5678'); assert.equal(D.tidyTel(''), '');
+  assert.equal(D.tidyTel('+82 10-1234-5678'), '010-1234-5678'); assert.equal(D.tidyTel('+821012345678'), '010-1234-5678');
+});
+await test('parseRoster: 머리글로 칸을 찾고, 학생 연락처와 학부모 연락처를 바꿔 넣지 않아요', () => {
+  const one = t => Object.values(D.parseRoster(t)[0]).join('/');
+  assert.equal(one('학년\t이름\t연락처\n중2\t김민준\t010-1234-5678'), '김민준/중2/010-1234-5678');
+  assert.equal(one('번호\t이름\t학교\t학년\t학생 연락처\t학부모 연락처\n1\t김민준\t한빛중\t중2\t010-1111-1111\t010-2222-2222'), '김민준/중2/010-2222-2222');
+  assert.equal(one('이름\t학년\t학생 연락처\n김민준\t중2\t010-1111-1111'), '김민준/중2/');
+  assert.equal(one('원생 명단\n반\t이름\t"학부모\n연락처"\nA\t김민준\t01022222222'), '김민준//010-2222-2222');
+  // 머리글이 없으면 하나뿐인 전화번호를 찾아 써요
+  assert.equal(one('김민준\t중2\t3반\t010-1234-5678'), '김민준/중2/010-1234-5678'); assert.equal(one('김민준\t중2\t\t010-1234-5678'), '김민준/중2/010-1234-5678');
+  assert.equal(one('김민준,"중2, 3반",010-1234-5678'), '김민준/중2, 3반/010-1234-5678');
+  assert.equal(D.parseRoster('김민준\t학생\t한빛중학교\n이서연\t학생\t한빛중학교').length, 2, '학생 줄을 머리글로 보지 않아요');
 });
 await test('typeAnalysis 12-20: 정답 없는 문항은 빼고, 정답 없는 유형은 목록에서 빠져요', () => {
   const x = { n: 4, answers: [1, 2, 0, 0], tags: ['함수', '함수', '함수', '확률'] };
@@ -530,9 +543,29 @@ await test('붙여넣기: 명단에 없는 이름·같은 이름 둘은 넣지 �
   const p = PA.parsePasted('박지호\t11111\n홍길동\t22222\n정답\t12345', pst, 5);
   assert.equal(p.rows.length, 0); assert.deepEqual(p.dup, ['박지호']); assert.deepEqual(p.unknown, ['홍길동']);
 });
-await test('붙여넣기: 앞 번호 칸, 줄 끝 빈 칸, 문항 수 넘는 답은 잘라요', () => {
+await test('붙여넣기: 앞 번호 칸, 줄 끝 빈 칸, 문항 수 넘는 답은 밀렸을 수 있어 채우지 않고 알려요', () => {
   const p = PA.parsePasted('1\t김민준\t1\t2\t3\t\t\n2\t최유나\t1234512345', pst, 5);
-  assert.deepEqual(p.rows.map(r => r.ans.join('')), ['123', '12345']);
+  assert.deepEqual(p.rows.map(r => r.ans.join('')), ['123']); assert.deepEqual(p.over, ['최유나']);
+  assert.match(PA.pasteSummary(p, PA.planFill(p, {}, 5)), /답이 문항 수보다 많아 채우지 않는 줄: 최유나/);
+  // 머리글 없이 한 글자짜리 반 칸이 끼면 예전엔 반 번호가 1번 답이 되고 모두 한 칸씩 밀렸어요
+  const q = PA.parsePasted('김민준\t2\t1\t3\t2\t4\t5', pst, 5); assert.equal(q.rows.length, 0); assert.deepEqual(q.over, ['김민준']);
+});
+await test('붙여넣기: "1번 답"·"문1"·"Q1"·"답" 머리글도 그 칸대로 읽어요', () => {
+  for (const h of ['1번 답\t2번 답\t3번 답', '문1\t문2\t문3', 'Q1\tQ2\tQ3']) assert.deepEqual(PA.parsePasted(`이름\t반\t${h}\n김민준\t2\t1\t3\t4`, pst, 3).rows.map(r => r.ans), [[1, 3, 4]], h);
+  assert.deepEqual(PA.parsePasted('이름\t점수\t답\n김민준\t85\t134', pst, 3).rows.map(r => r.ans), [[1, 3, 4]]);
+});
+await test('nameLabels: 같은 이름은 학년, 연락처 뒤 4자리, A·B 순서로 구분하고 그 이름으로 붙여 넣을 수 있어요', () => {
+  const L = l => Object.values(D.nameLabels(l));
+  assert.deepEqual(L([{ id: 'a', name: '김민준', grade: '중1' }, { id: 'b', name: '김민준', grade: '중2' }, { id: 'c', name: '이서연' }]), ['김민준 (중1)', '김민준 (중2)', '이서연']);
+  const two = [{ id: 'b', name: '김민준', grade: '중2', parent_contact: '010-1111-2222' }, { id: 'a', name: '김 민준', grade: '중2', parent_contact: '010-3333-4444' }];
+  assert.deepEqual(L(two), ['김민준 (2222)', '김 민준 (4444)']);
+  assert.deepEqual(Object.values(D.nameLabels(two, true)), ['김민준 (B)', '김 민준 (A)']); // 인쇄해 나눠 주는 답안지
+  assert.deepEqual(D.nameLabels(two.map(s => ({ ...s, parent_contact: '' }))), { b: '김민준 (B)', a: '김 민준 (A)' });
+  const p = PA.parsePasted('김민준 (4444)\t123\n김민준\t111', two, 3);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans.join('')]), [['a', '123']]); assert.deepEqual(p.dup, ['김민준']);
+});
+await test('sameSpots: 문항 수를 바꾸면 인쇄한 답안지를 다시 써도 되는지', () => {
+  assert.equal(O.sameSpots(20, 25), true); assert.equal(O.sameSpots(25, 26), false); assert.equal(O.sameSpots(30, 32), false); assert.equal(O.sameSpots(29, 30), true);
 });
 await test('붙여넣기: 머리글(이름, 1번…)이 있으면 그 칸대로 읽어요(성적 CSV)', () => {
   const p = PA.parsePasted('등수,이름,점수,만점,틀린 문항,1번,2번,3번\n1,김민준,90,100,3,2,4,\n,정답,,,,2,4,1', pst, 3);

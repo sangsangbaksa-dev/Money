@@ -13,6 +13,8 @@ export function layout(n, k) {
   const code = Array.from({ length: SHEET.CODE }, (_, i) => [42 + i * 5.2, 257]);
   return { q, code, marks: MARKS, cols, per };
 }
+// 문항 수를 a에서 b로 바꿔도 이미 인쇄한 답안지의 칸 자리가 그대로인지(한 줄에 드는 문항 수가 바뀌면 자리가 달라져요)
+export const sameSpots = (a, b) => { const p = layout(a, 1).q, q = layout(b, 1).q; return p.slice(0, Math.min(a, b)).every((o, i) => o.lx === q[i].lx && o.y === q[i].y); };
 // 학생·시험 번호를 답안지 아래 검은 네모 20개(학생 16칸 + 시험 4칸)로 찍어요
 export const hash = (s, bits) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h & ((1 << bits) - 1); };
 export const codeBits = (rosterId, examId) => { const v = hash(rosterId, 16) * 16 + hash(examId, 4); return Array.from({ length: SHEET.CODE }, (_, i) => (v >> (SHEET.CODE - 1 - i)) & 1); };

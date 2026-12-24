@@ -194,7 +194,7 @@ async function classPage() {
     ta.value = draftOf(c.id);
     // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요
     const skipped = (txt, n) => Math.max(0, txt.split(/\r?\n/).filter(l => l.trim()).length - n);
-    ta.oninput = () => { at.draft = { id: c.id, text: ta.value }; const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') + (oddNames(l).length ? ` · 숫자가 많거나 너무 긴 이름 ${oddNames(l).length}명(${oddNames(l).slice(0, 3).join(', ')})이 있습니다` : '') : ''; };
+    ta.oninput = () => { at.draft = { id: c.id, text: ta.value }; const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (l.length ? ` · 첫 학생: ${l[0].name} / ${l[0].grade || '학년 없음'} / ${l[0].contact || '연락처 없음'}` : '') + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') + (oddNames(l).length ? ` · 숫자가 많거나 너무 긴 이름 ${oddNames(l).length}명(${oddNames(l).slice(0, 3).join(', ')})이 있습니다` : '') : ''; };
     if (ta.value) ta.oninput();
     $('#acadd').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;

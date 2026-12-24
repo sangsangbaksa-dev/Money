@@ -1,7 +1,7 @@
 // 레인 10: 사진 방향(거꾸로·옆으로)과 성명 격자 → 이름. 실행: suneung-siljeon/ 에서 `node scripts/test-lane-10.mjs`
 import assert from 'node:assert/strict';
 const { layout, hash, codeBits, homography, readSheet } = await import('../public/js/lib/omrsheet.js');
-const { gridName, JAMO } = await import('../public/js/exam/namegrid.js');
+const { gridName, splitName, JAMO } = await import('../public/js/exam/namegrid.js');
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log(`  ok   ${name}`); };
 
@@ -62,26 +62,20 @@ for (const [n, k] of [[20, 5], [100, 4]]) {
   });
 }
 
-// ---- 성명 격자
-const P = ch => { const n = ch.charCodeAt(0) - 0xAC00; return [Math.floor(n / 588), Math.floor(n % 588 / 28), -1]; };
+// ---- 성명 격자: 적어 둔 성명을 격자로 옮겼다가(splitName) 한 칸만 고쳐 다시 성명으로(gridName)
 const pos = (p, j) => JAMO[p].indexOf(j);
+const edit = (text, ...marks) => { const g = splitName(text); for (const [c, p, j] of marks) { g.other[c] = ''; g.pick[c][p] = j ? pos(p, j) : -1; } return gridName(g); };
 t('gridName: 칠한 대로 글자를 만들어요', () => {
-  assert.equal(gridName('', [[pos(0, 'ㄱ'), pos(1, 'ㅣ'), pos(2, 'ㅁ')], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]), '김');
-  assert.equal(gridName('', [[pos(0, 'ㄱ'), -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]), 'ㄱ');
+  assert.equal(edit('', [0, 0, 'ㄱ'], [0, 1, 'ㅣ'], [0, 2, 'ㅁ']), '김');
+  assert.equal(edit('', [0, 0, 'ㄱ']), 'ㄱ');
 });
-t('gridName: 빈 칸 뒤 글자는 넣지 않아요', () => {
-  assert.equal(gridName('', [[0, 0, -1], [-1, -1, -1], [0, 0, -1], [-1, -1, -1]]), '가');
+t('gridName: 고치지 않으면 겹받침·영문·긴 이름도 그대로예요', () => {
+  for (const n of ['닭김', '값', '읽삶옮핥', 'Kim', '김A민홍길동', '남궁민수아', 'ㄱㅏ', '김 철수']) assert.equal(gridName(splitName(n)), n);
 });
-t('gridName: 다섯째 글자부터는 남겨요', () => {
-  const pick = [...'남궁민수'].map(c => { const n = c.charCodeAt(0) - 0xAC00; return [Math.floor(n / 588), Math.floor(n % 588 / 28), n % 28 ? JAMO[2].indexOf(['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'][n % 28]) : -1]; });
-  pick[3][1] = pos(1, 'ㅏ'); // 수 → 사
-  assert.equal(gridName('남궁민수아', pick), '남궁민사아');
+t('gridName: 다섯째 글자부터는 남겨요', () => assert.equal(edit('남궁민수아', [3, 1, 'ㅏ']), '남궁민사아'));
+t('gridName: 겹받침·영문은 다른 칸을 눌러도 그대로', () => {
+  assert.equal(edit('닭김', [1, 2, 'ㄴ']), '닭긴');
+  assert.equal(edit('Kim', [0, 0, 'ㄱ']), 'ㄱim');
 });
-t('gridName: 격자에 없는 겹받침·영문은 다른 칸을 눌러도 그대로', () => {
-  assert.equal(gridName('닭김', [P('닭'), [pos(0, 'ㄱ'), pos(1, 'ㅣ'), pos(2, 'ㄴ')], [-1, -1, -1], [-1, -1, -1]]), '닭긴');
-  assert.equal(gridName('Kim', [[pos(0, 'ㄱ'), -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]), 'ㄱim');
-});
-t('gridName: 칸을 모두 지우면 그 뒤는 빠져요', () => {
-  assert.equal(gridName('김철수', [[pos(0, 'ㄱ'), pos(1, 'ㅣ'), pos(2, 'ㅁ')], [-1, -1, -1], P('수'), [-1, -1, -1]]), '김');
-});
+t('gridName: 한 글자를 지워도 뒤 글자는 남겨요', () => assert.equal(edit('김철수', [1, 0, ''], [1, 1, ''], [1, 2, '']), '김수'));
 console.log(`${pass} passed`);

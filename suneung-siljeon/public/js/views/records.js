@@ -63,7 +63,7 @@ export function records() {
   <section class="two">
     <div class="card"><div class="ch"><h3>점수 흐름</h3>${goal ? `<span class="muted">목표 ${goal}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${similar.length !== rs.length ? '<p class="muted">최근 시험과 유형·체제·선택과목·문항 수·만점이 같은 기록만 비교합니다.</p>' : ''}${trendLine(similar, goal)}${chart(similar, goal)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
-      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
+      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow unitrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
   </section>
   <section class="two">
     <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>

@@ -31,7 +31,10 @@ export function register(api) {
   const reviewed = u => { const t = today(); u.st = Math.min(IV.length, u.st + 1); u.last = t; u.next = u.st >= IV.length ? null : addDays(t, IV[u.st]); };
   // 헷갈림 → 다시 하루 뒤부터
   const shaky = u => { const t = today(); u.st = 0; u.last = t; u.next = addDays(t, IV[0]); };
-  const undo = u => { u.done = null; u.st = 0; u.next = null; u.last = null; };
+  // 체크를 잘못 풀었다가 그날 다시 켜면 쌓아 둔 복습 단계를 되살려요
+  const undone = new Map();
+  const undo = u => { undone.set(u.id, { day: today(), done: u.done, st: u.st, next: u.next, last: u.last }); u.done = null; u.st = 0; u.next = null; u.last = null; };
+  const redo = u => { const b = undone.get(u.id); undone.delete(u.id); if (b?.day !== today()) return finish(u); u.done = b.done; u.st = b.st; u.next = b.next; u.last = b.last; };
 
   const parseUnits = (txt, n) => {
     const lines = String(txt || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 120);
@@ -104,7 +107,7 @@ export function register(api) {
     act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤입니다.` : '이 단원의 복습을 모두 마쳤습니다.'));
     act('data-shaky', shaky, '내일 다시 안내합니다.');
     act('data-fin', finish, '첫 복습은 내일입니다.');
-    act('data-tog', (u, el) => (el.checked ? finish(u) : undo(u)));
+    act('data-tog', (u, el) => (el.checked ? redo(u) : undo(u)));
     $$('[data-open]').forEach(el => el.onclick = () => { openBook = openBook === el.dataset.open ? null : el.dataset.open; view(); });
     $$('[data-del]').forEach(el => el.onclick = async () => {
       const b = load().books.find(x => x.id === el.dataset.del); if (!b) return;

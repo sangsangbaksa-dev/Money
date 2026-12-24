@@ -45,7 +45,8 @@ export function cards() {
   let body = '';
   if (fc.tab === 'study') {
     if (!fc.q || fc.day !== today()) { fc.q = due.map(c => c.id); fc.day = today(); fc.i = 0; fc.show = false; }
-    while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i])) fc.q.splice(fc.i, 1);
+    // 지운 카드와, 그사이 다른 기기에서 외워 다음 날로 넘어간 카드는 빼요. 한 번 더 채점하면 간격이 두 번 늘어요
+    while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i] && c.due <= today())) { fc.q.splice(fc.i, 1); fc.show = false; }
     const cur = d.cards.find(c => c.id === fc.q[fc.i]);
     if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다. 외울 내용을 카드로 만들면 잊을 때쯤 다시 안내합니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '실전쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
     else if (!cur) {
@@ -131,7 +132,9 @@ export function cards() {
         return { front: m[0], back: m.slice(1).join(l.includes('\t') ? ' ' : '|') };
       }).filter(Boolean);
       if (!rows.length) return toast('한 줄에 "앞 | 뒤" 형식으로 붙여 넣어 주세요');
-      const n = fcAdd(rows, e.target.elements.deck.value); fc.q = null; cards();
+      if (!rows.some(x => x.front.trim() && x.back.trim())) return toast('앞면과 뒷면을 모두 적어 주세요');
+      const n = fcAdd(rows, e.target.elements.deck.value); if (!n) return; // 가득 차서 못 넣었으면 붙여 넣은 글을 지우지 않아요
+      fc.q = null; cards();
       toast(`${n}장 추가했습니다.${skip ? ` ${skip}줄은 형식이 달라 제외했습니다.` : ''}`);
     };
     const ul = $('.fclist'), ff = $('#fcfind');
@@ -183,6 +186,6 @@ export function cards() {
 }
 document.addEventListener('keydown', e => {
   if (document.body.dataset.view !== 'cards' || fc.tab !== 'study' || e.target.matches?.('input,select,textarea,[contenteditable]') || $('.dlg') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === ' ' && $('#fcflip') && !fc.show) { e.preventDefault(); $('#fcflip').click(); }
+  if (e.key === ' ' && $('#fcflip') && !fc.show && !e.target.closest?.('button:not(#fcflip)')) { e.preventDefault(); $('#fcflip').click(); }
   else if (/^[1-4]$/.test(e.key) && fc.show) { const b = $(`[data-g="${+e.key - 1}"]`); if (b) { e.preventDefault(); b.click(); } }
 });

@@ -16,6 +16,7 @@ const rows = files.map(f => {
 });
 const table = `<!-- map:start (node suneung-siljeon/scripts/map.mjs 로 다시 만듦. 손으로 고치지 말 것) -->\n| 파일 | 줄 | export | import |\n|---|---|---|---|\n${rows.join('\n')}\n<!-- map:end -->`;
 let doc = fs.readFileSync(DOC, 'utf8');
-doc = doc.replace(/<!-- map:start[\s\S]*?<!-- map:end -->/, table);
+// 함수로 넘겨요. 글자로 넘기면 export 이름 '$$'가 '$'로 바뀌어 적혀요
+doc = doc.replace(/<!-- map:start[\s\S]*?<!-- map:end -->/, () => table);
 fs.writeFileSync(DOC, doc);
 console.log('map updated:', files.length, 'files');

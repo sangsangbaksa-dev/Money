@@ -81,10 +81,12 @@ try {
     const { ctx, p } = await context({ viewport: { width, height } });
     await go(p, 'setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('body[data-view=exam] #omr .b');
     const seen = sel => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return 'none'; const b = e.getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight || b.left < 0 || b.right > innerWidth) return `밖 ${Math.round(b.top)}~${Math.round(b.bottom)}`; const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e.contains(h) || h?.contains(e) ? '' : '덮임 ' + (h?.className || h?.tagName); }, sel);
-    let s = await seen('#remain'); ok(`${width}×${height} 시험 시작: 남은 시간이 보임`, !s, s);
+    let s = await seen('#watch-face'); ok(`${width}×${height} 시험 시작: 손목시계가 보임`, !s, s);
+    // 좁은 화면은 수험생 정보부터 보여 주므로 1번 문항으로 내려가서 확인해요
+    if (width < 1000) await p.evaluate(() => document.querySelector('#omr .b[data-q="1"]')?.scrollIntoView({ block: 'center' }));
     s = await seen('#omr .b[data-q="1"]'); ok(`${width}×${height} 시험 시작: 1번 답란이 보임`, !s, s);
     await p.evaluate(() => document.querySelector('#omr .b[data-q="45"]')?.scrollIntoView({ block: 'center' }));
-    s = await seen('#remain'); ok(`${width}×${height} 끝 문항으로 내려도 남은 시간이 보임`, !s, s);
+    s = await seen('#watch-face'); ok(`${width}×${height} 끝 문항으로 내려도 손목시계가 보임`, !s, s);
     s = await seen('#omr .b[data-q="45"]'); ok(`${width}×${height} 45번 답란이 보임`, !s, s);
     ok(`${width}×${height} 시험 화면 가로 넘침 없음`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     // 시계 막대가 화면 높이의 1/3을 넘지 않고(휴대폰 가로), 제출 전 점검 창은 제목부터 보여요
@@ -113,9 +115,9 @@ try {
     ok(`${width} 2028 수학: 단답형 22~30, 칸마다 백·십·일`, JSON.stringify(m.sq) === JSON.stringify([22, 23, 24, 25, 26, 27, 28, 29, 30]) && m.digits.every(k => k === 3), JSON.stringify(m.sq));
     ok(`${width} 2028 수학: 답안지 칸끼리 겹치지 않음`, !m.hit.length, m.hit.join(' | '));
     ok(`${width} 2028 수학: 단답형 동그라미가 칸 안에 있음`, !m.spill, String(m.spill));
-    // 21번에서 숫자로 마킹하면 단답형으로 건너뛰지 않고 21번에 머물러요
+    // 객관식 끝(21번)에서 숫자로 마킹하면 21번이 칠해지고 현재 문항은 단답형 22번으로 넘어가요
     await p.focus('#omr .b[data-q="21"][data-v="1"]'); await p.keyboard.press('3');
-    ok(`${width} 2028 수학: 21번 마킹 뒤 현재 문항 표시가 남음`, await p.evaluate(() => !!document.querySelector('#omr .r.cur .b[data-q="21"].on')));
+    ok(`${width} 2028 수학: 21번 마킹 뒤 현재 문항이 22번`, await p.evaluate(() => document.querySelector('#omr .b[data-q="21"].on')?.dataset.v === '3' && !!document.querySelector('#omr .sq.cur #o22')));
     if (shots) await p.screenshot({ path: `${shots}/math28-${width}.png`, fullPage: true });
     await ctx.close();
   }

@@ -6,6 +6,7 @@ import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
 import * as A from '../lib/academy.js';
 import { mapLimit } from '../core/pool.js';
+import { nameLabels } from '../domain/academy.js';
 import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText } from '../domain/academy-book.js';
 
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];
@@ -16,9 +17,9 @@ const cell = (v, i, r) => (v != null ? `<td class="${v < 40 ? 'acbk-low' : ''}">
 const chg = v => (v == null ? '-' : v > 0 ? `▲${v}` : v < 0 ? `▼${-v}` : '0');
 
 function tableHtml(book) {
-  const rows = sortBook(book.rows, sortBy);
+  const rows = sortBook(book.rows, sortBy), L = nameLabels(book.rows.map(r => r.s));
   return `<div class="acbkw"><table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
-  <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${esc(r.s.name)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
+  <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${esc(L[r.s.id])}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
   <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
 }

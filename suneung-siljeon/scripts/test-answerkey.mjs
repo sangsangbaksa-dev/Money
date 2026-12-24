@@ -192,4 +192,20 @@ t('200문항 가로 표와 명시된 내신 소수 배점', () => {
   assert.deepEqual(r.pts,{1:12.25,2:0,3:17.75,4:35,5:35});
   assert.equal(vals(r),'1,2,3,4,5');
 });
+t('배점이 정답보다 앞에 있는 표를 거꾸로 읽지 않음', () => {
+  for (const mark of [k => k % 5 + 1, k => C[k % 5]]) for (const row of [k => `${k + 1}\t${k % 2 + 2}\t${mark(k)}`, k => `${k + 1}번(${k % 2 + 2}점) ${mark(k)}`]) {
+    const body = [...Array(20)].map((_, k) => row(k)).join('\n');
+    for (const head of body.includes('점)') ? [''] : ['번호 배점 정답\n', '문항번호\t배점\t정답\n']) {
+      const r = parseKey(head + body, { q: 20 });
+      assert.equal(vals(r), want(20), head + body); assert.equal(r.pts[1], 2); assert.equal(r.pts[2], 3);
+    }
+  }
+  const r = parseKey('배점, 정답\n번호 정답 배점\n' + rows(20), { q: 20 }); assert.equal(vals(r), want(20)); assert.equal(r.pts[4], 2);
+});
+t('번호 없이 정답·배점 두 칸만 복사하면 배점을 답으로 채우지 않음', () => {
+  for (const mark of [k => k % 5 + 1, k => C[k % 5]]) for (const head of ['', '정답\t배점\n']) {
+    const r = parseKey(head + [...Array(20)].map((_, k) => `${mark(k)}\t2`).join('\n'), { q: 20 });
+    assert.equal(vals(r), ''); assert.match(keyNote(r, 20), /채우지 않았습니다/);
+  }
+});
 console.log('ANSWERKEY OK');

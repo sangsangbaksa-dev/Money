@@ -96,6 +96,49 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
   assert.equal(fn('exam/coach.js', 'coachPayload', { S: run, isObj, num })(rec).limit, 6000);
   assert.equal(fn('exam/coach.js', 'coachPayload', { S: { run: {} }, isObj, num })(rec).limit, 0, 'done이 없는 진행 정보에도 멈추지 않음');
 }
+// ── 채점 화면에서 뒤로 가기: 방문 기록을 또 쌓지 않고 주소만 채점으로 바꿈 ──
+{
+  const run = hash => {
+    const log = [];
+    const location = { hash }, history = { state: null, replaceState: (s, t, u) => { log.push('replace ' + u); location.hash = u; } };
+    fn('exam/session.js', 'exam', { S: { run: { queue: [{}], i: 1 } }, stopNoise: () => log.push('quiet'), go: v => log.push(`go ${v} ${location.hash}`), location, history })();
+    return log;
+  };
+  assert.deepEqual(run('#exam'), ['quiet', 'replace #score', 'go score #score']);
+  assert.deepEqual(run('#setup'), ['quiet', 'go score #setup'], '다른 주소는 건드리지 않음');
+}
+// ── 쉬는 시간 화면: 새로고침 뒤 바로 열려도 화면이 꺼지지 않게 함 ──
+{
+  const awake = [], app = { innerHTML: '' }, next = { key: 'tam1', title: '통합사회', spec: { period: 4 } };
+  const show = brk => {
+    const item = { brk, min: 15 }, now = Date.now();
+    fn('exam/session.js', 'breakView', { S: { run: { queue: [item, next], i: 0 } }, stopNoise() {}, keepAwake: on => awake.push(on), document: { body: { classList: { remove() {} } } },
+      breakTimes: () => ({ end: now + 60000, nextStart: now + 60000 }), app, fmt: String, esc: String, hhmm: String, BREAK_TIPS: { tam1: ['준비'] }, $: () => ({}), runClock() {} })(item);
+    return app.innerHTML;
+  };
+  assert.match(show('쉬는 시간'), /<b>쉬는 시간 루틴<\/b>/);
+  assert.match(show('한국사 회수·통합사회 배부'), /<b>다음 과목 준비<\/b>/, '문·답지 교체 시간을 쉬는 시간이라고 적지 않음');
+  assert.deepEqual(awake, [true, true]);
+}
+// ── 이어보기: 시각을 정한 시간표는 6시간 넘게 닫아도 남은 교시를 이어 봄 ──
+{
+  const { subjectSpec } = await import(new URL('domain/data.js', js));
+  const validStamp = v => Number.isFinite(v) && v >= 0, now = Date.now(), H = 3600e3;
+  const hasNext = r => r.queue.slice(r.i).some(x => !x.brk), ungraded = r => r.done.filter(s => !s.saved);
+  const restore = fn('exam/resume.js', 'restoreRun', { stamp: v => v, validStamp, object: isObj, ownRun: () => true, KEEP_MS: 14 * 24 * H, LIVE_MS: 6 * H, store: { get: (k, d) => d },
+    hasExamWork: () => false, hasNext, ungraded, setSys: k => k, S: { SYSK: 'y28' }, subjectSpec, customSpec: null, naesinSpec: null, inspectCandidate() {}, cleanTapes() {}, inspectInk() {}, normAns: String, startOwner: () => '' });
+  const make = (fixed, lastStart) => {
+    const kor = { key: 'kor', recordId: 'a', spec: { min: 80 }, t0: now - 9 * H, marks: { 1: [2] } }, tam2 = { key: 'tam2', recordId: 'b', spec: { min: 40 }, marks: {} };
+    if (fixed) { kor.at = kor.t0; tam2.at = lastStart; }
+    return { at: now - 7 * H, run: { mode: 'suneung', cfg: { sys: 'y28', omr: 'digital' }, i: 1, done: [kor], queue: [kor, { brk: '쉬는 시간', min: 30 }, tam2] } };
+  };
+  const live = restore(make(true, now + 10 * 60000));
+  assert.equal(live.i, 1, '10분 뒤 시작할 교시가 남음'); assert.equal(hasNext(live), true); assert.equal(live.done.length, 1);
+  assert.equal(hasNext(restore(make(true, now - 10 * 60000))), true, '시작했지만 아직 안 끝난 교시도 이어 봄');
+  const over = restore(make(true, now - 2 * H));
+  assert.equal(hasNext(over), false, '모든 교시가 끝났으면 본 답안만 채점'); assert.equal(ungraded(over).length, 1);
+  assert.equal(hasNext(restore(make(false))), false, '직접 시작한 시험은 지금처럼 6시간까지만 이어 봄');
+}
 // ── 시험 화면 진도 알약은 흰 글자 유지 (밝은 하늘색 덮어쓰기 금지) ──
 {
   const css = readFileSync(new URL('../css/exam-stage.css', js), 'utf8');

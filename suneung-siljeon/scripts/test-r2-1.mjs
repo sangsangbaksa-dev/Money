@@ -35,7 +35,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
 // 준비 화면에는 점수가 없어 초대장 이름으로 저장되지만, 안내는 누른 버튼(점수 카드 저장)을 따릅니다.
 // 1) 글꼴이 준비돼 있으면 바로 저장하고 바로 안내합니다.
 press();
-assert.deepEqual(clicks, ['markingday-invite.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-invite.png']);
 assert.equal(receipt.textContent, '점수 카드 다운로드를 요청했습니다.');
 
 // 2) 같은 버튼의 두 번 누름 중 두 번째(detail 2)는 버립니다.
@@ -49,7 +49,7 @@ assert.equal(clicks.length, 0);
 assert.equal(receipt.textContent, '이미지를 준비하고 있습니다.');
 press();
 loadResolve([]); await tick(0);
-assert.deepEqual(clicks, ['markingday-invite.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-invite.png']);
 assert.equal(receipt.textContent, '점수 카드 다운로드를 요청했습니다.');
 
 // 4) 기다린 뒤 저장에 실패하면(Promise가 false) 실패를 안내합니다.

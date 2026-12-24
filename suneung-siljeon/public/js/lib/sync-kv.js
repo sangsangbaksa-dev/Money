@@ -31,39 +31,58 @@ export function mergeStamp(cur, wrote, start = {}) {
 export class SyncConflict extends Error {
   constructor(keys) { super('server data changed before upload'); this.name = 'SyncConflict'; this.keys = keys; }
 }
+// 서버가 크기·개수 제한으로 받지 않은 행인지. 이런 행 하나 때문에 나머지 자료까지 못 올라가면 안 됩니다.
+const refusedRow = e => e?.code === '23514' || /violates check constraint|storage limit/i.test(String(e?.message || ''));
+// 받지 않은 행의 키를 돌려줍니다(없으면 빈 배열). 다른 오류는 그대로 던집니다.
 async function writeVersionedRows({ client, table, key, rows, remote, current = () => true }) {
+  const refused = [];
   const known = new Map(remote.map(r => [String(r[key]), r.updated_at]));
   const inserts = rows.filter(r => !known.has(String(r[key]))), updates = rows.filter(r => known.has(String(r[key])));
   // 신규 행은 묶어서 넣되, 중간에 다른 기기가 만든 행은 덮어쓰지 않아요.
-  for (let i = 0; i < inserts.length; i += 50) {
-    if (!current()) return;
-    const part = inserts.slice(i, i + 50), { data, error } = await client.from(table).upsert(part, { onConflict: 'user_id,' + key, ignoreDuplicates: true }).select(key);
-    if (!current()) return;
-    if (error) throw error;
+  const queue = [];
+  for (let i = 0; i < inserts.length; i += 50) queue.push(inserts.slice(i, i + 50));
+  while (queue.length) {
+    if (!current()) return refused;
+    const part = queue.shift(), { data, error } = await client.from(table).upsert(part, { onConflict: 'user_id,' + key, ignoreDuplicates: true }).select(key);
+    if (!current()) return refused;
+    if (error) {
+      if (!refusedRow(error)) throw error;
+      // 묶음은 한 행만 거절돼도 통째로 취소되므로 반씩 나눠 다시 올립니다.
+      // 계정 전체 한도가 찬 것이면 남은 새 행도 거절되므로 하나씩 더 보내 보지 않습니다.
+      if (part.length === 1) refused.push(...[part, ...(/storage limit/i.test(String(error.message)) ? queue.splice(0) : [])].flat().map(r => String(r[key])));
+      else { const half = Math.ceil(part.length / 2); queue.unshift(part.slice(0, half), part.slice(half)); }
+      continue;
+    }
     const written = new Set((Array.isArray(data) ? data : []).map(r => String(r[key])));
     const missed = part.filter(r => !written.has(String(r[key]))).map(r => r[key]);
     if (missed.length) throw new SyncConflict(missed);
   }
   // 기존 행은 서로 다른 값으로 수정하므로 4개씩 조건부 UPDATE를 합니다.
   for (let i = 0; i < updates.length; i += 4) {
-    if (!current()) return;
+    if (!current()) return refused;
     const part = updates.slice(i, i + 4), results = await Promise.allSettled(part.map(r => {
       const { user_id, [key]: id, ...changes } = r;
       return client.from(table).update(changes).eq('user_id', user_id).eq(key, id).eq('updated_at', known.get(String(id))).select(key);
     }));
-    if (!current()) return;
-    const failed = results.find(r => r.status === 'rejected' || r.value.error);
+    if (!current()) return refused;
+    const no = results.map(r => r.status === 'fulfilled' && refusedRow(r.value.error));
+    const failed = results.find((r, n) => !no[n] && (r.status === 'rejected' || r.value.error));
     if (failed) throw failed.status === 'rejected' ? failed.reason : failed.value.error;
-    const missed = part.filter((r, n) => !results[n].value.data?.some(x => String(x[key]) === String(r[key]))).map(r => r[key]);
+    part.forEach((r, n) => { if (no[n]) refused.push(String(r[key])); });
+    const missed = part.filter((r, n) => !no[n] && !results[n].value.data?.some(x => String(x[key]) === String(r[key]))).map(r => r[key]);
     if (missed.length) throw new SyncConflict(missed);
   }
+  return refused;
 }
 export const writeKvRows = args => writeVersionedRows({ ...args, table: 'user_data', key: 'key' });
 export const writeRecordRows = args => writeVersionedRows({ ...args, table: 'records', key: 'id' });
 
-export async function syncKv({ rows, keys, uid, upsert, current = () => true, mergeMissingBase = new Set() }) {
+export async function syncKv({ rows, keys, uid, upsert, current = () => true, mergeMissingBase = new Set(), refused = new Set() }) {
   if (!current()) return false;
   const start = readObj('kvStamp'), base = readObj('kvBase'), wrote = Object.create(null), push = [], now = Date.now(), byKey = new Map(rows.map(r => [r.key, r]));
+  // 이 기기가 계정과 한 번도 맞춘 적이 없으면(가입 전에 쓰던 기기) 나중에 저장한 쪽이 통째로 이기지 않고 양쪽을 합칩니다.
+  // 이긴 쪽만 남기면 다른 쪽의 공부 기록·카드·오답이 모두 사라집니다.
+  const before = new Map(Object.entries(base)), first = read('lastSync') === null;
   let pulled = 0;
   for (const k of keys) {
     const r = byKey.get(k), spec = Object.hasOwn(SPEC, k) ? SPEC[k] : null;
@@ -76,7 +95,7 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     const differs = (value, digest) => b?.d !== undefined ? digest !== b.d : b?.h !== undefined ? hash(shape(spec, value)) !== hash(b.h) : undefined;
     let how = has && r && lh === rh ? 'same' : decide({ has, remote: !!r, lt, rt, base: b, spec,
       mineChanged: has ? differs(local, lh) : undefined, theirsChanged: r ? differs(r.value, rh) : undefined });
-    if (!b && spec && has && r && lh !== rh && mergeMissingBase.has(k)) how = 'merge';
+    if (!b && spec && has && r && lh !== rh && (first || mergeMissingBase.has(k))) how = 'merge';
     if (how === 'same' && has && r && lh !== rh) how = spec ? 'merge' : 'give';
     if (how === 'same') {
       if (r && has) { wrote[k] = rt; base[k] = { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) }; }
@@ -86,13 +105,18 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     if (how === 'take') { write(k, v); pulled++; }
     else {
       v = local; t = Math.max(lt || now, rt + 1);
-      if (how === 'merge') { v = merge3(spec, v, r.value, b?.h, lt >= rt); t = Math.max(now, t); write(k, v); pulled++; }
+      if (how === 'merge') { v = merge3(spec, v, r.value, b?.h, lt >= rt); t = Math.max(now, t); write(k, v); if (hash(v) !== lh) pulled++; }
       push.push({ user_id: uid, key: k, value: v, updated_at: new Date(t).toISOString() });
     }
     wrote[k] = t; base[k] = { t, d: hash(v), ...(spec ? { h: shape(spec, v) } : {}) };
   }
-  for (let i = 0; i < push.length; i += 50) { if (!current()) return false; await upsert(push.slice(i, i + 50)); }
+  for (let i = 0; i < push.length; i += 50) {
+    if (!current()) return false;
+    const no = await upsert(push.slice(i, i + 50)); if (Array.isArray(no)) no.forEach(k => refused.add(k));
+  }
   if (!current()) return false;
+  // 서버가 받지 않은 키는 맞춘 것으로 적지 않습니다. 이 기기의 자료는 그대로 두고 다음에 다시 올립니다.
+  for (const k of refused) { delete wrote[k]; if (before.has(k)) base[k] = before.get(k); else delete base[k]; }
   // 여기까지 왔을 때만 "맞췄다"고 적어요. 중간에 끊기면 다음에 처음부터 다시 견줘요
   write('kvStamp', mergeStamp(readObj('kvStamp'), wrote, start));
   // 저장 공간이 부족해도 이전 비교 기준은 지우지 않습니다. 그 기준을 잃으면 다음

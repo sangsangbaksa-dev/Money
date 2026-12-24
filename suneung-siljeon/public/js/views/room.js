@@ -1,11 +1,12 @@
 // 스터디방: 초대 코드로 친구와 모여 오늘·이번 주 공부 시간 순위를 봐요.
 // 로그인하지 않았으면(또는 계정 없는 로컬 모드면) 방 기능만 막고, 타이머는 공부 탭에서 그대로 써요.
 // 순위에는 닉네임만 보여요(실명·학교 없음). 참가비·환급은 만들지 않아요.
+import { isOldOrigin, NEW } from '../core/origin-move.js';
 import { store } from '../core/store.js';
 import { ask, head, I, toast } from '../core/ui.js';
 import { $, $$, addDays, app, esc, hm, today } from '../core/util.js';
 import { dayTotals } from '../domain/model.js';
-import { configured } from '../lib/account.js';
+import { configured, signedIn } from '../lib/account.js';
 import * as R from '../lib/room.js';
 import { badges, checkChallenge } from './challenge.js';
 
@@ -21,7 +22,17 @@ export function pushMine(force = false) {
   return R.pushDays(dayTotals(8, { ranked: true }), force).catch(() => false);
 }
 
+// 초대 주소(?room=코드)로 들어왔으면 그 코드. 방에 들어간 뒤에는 주소에서 지워요
+const invited = () => { const v = new URLSearchParams(location.search).get('room'); return v ? R.cleanCode(v) : ''; };
+function usedInvite() {
+  const u = new URL(location.href); if (!u.searchParams.has('room')) return;
+  u.searchParams.delete('room'); history.replaceState(history.state, '', u);
+}
+
 function gateCard() {
+  // 로그인은 되어 있는데 아직 계정을 확인하지 못한 때(인터넷이 끊긴 채 앱을 연 경우)
+  if (configured && signedIn()) return `<section class="card"><h3>스터디방</h3><p class="muted">계정을 확인하고 있습니다. 인터넷에 연결되면 방과 순위가 표시됩니다. 공부 타이머는 지금도 사용할 수 있고, 시간은 연결된 뒤에 반영됩니다.</p>
+    <div class="row"><button class="btn" data-go="study">공부 타이머로</button></div></section>`;
   const msg = !configured
     ? '스터디방은 계정이 있어야 사용할 수 있습니다. 현재는 이 기기에만 저장하는 모드라 방 기능을 쓸 수 없습니다.'
     : '로그인하면 친구와 방을 만들어 공부 시간 순위를 볼 수 있습니다.';
@@ -35,11 +46,14 @@ export async function room() {
   try { rooms = await R.myRooms(); } catch (e) { rooms = null; if (document.body.dataset.view === 'room') app.innerHTML = head('스터디방', 'study') + `<section class="card"><p class="muted">${esc(R.why(e))}</p><button class="btn" id="sr-retry">다시 불러오기</button></section>`; $('#sr-retry') && ($('#sr-retry').onclick = room); return; }
   if (document.body.dataset.view !== 'room') return;
   store.set('roomOn', rooms.length > 0);
+  const code = invited(), joined = code && rooms.find(r => r.code === code);
+  if (joined) { cur = joined.id; usedInvite(); }
   if (!rooms.some(r => r.id === cur)) cur = rooms[0]?.id || '';
   store.set('roomCur', cur);
   if (rooms.length) { const m = checkChallenge(); if (m) toast(m); await pushMine(true); R.setBadges(badges().length).catch(() => {}); }
   if (document.body.dataset.view !== 'room') return;
   draw();
+  if (code && !joined) $('#sr-join [name=nick]')?.focus();
 }
 
 // 순위 카드만 다시 그려요. 화면 전체를 그리면 방 만들기·들어가기 칸에 적던 글이 지워져요
@@ -61,9 +75,9 @@ function draw(list = null) {
         <p class="note">순위에는 닉네임만 표시됩니다. 실명이나 학교 이름은 쓰지 마세요.</p>
         <button class="btn pri">만들기</button></form>
       <form class="card form" id="sr-join"><h3>코드로 들어가기</h3>
-        <label>초대 코드 <input name="code" maxlength="9" required placeholder="8자" autocapitalize="characters" autocomplete="off"></label>
+        <label>초대 코드 <input name="code" maxlength="500" required placeholder="8자" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(invited())}"></label>
         <label>내 닉네임 <input name="nick" maxlength="12" required placeholder="1~12자"></label>
-        <p class="note">한 방은 최대 20명, 한 사람은 최대 5개 방까지 참여할 수 있습니다.</p>
+        <p class="note">친구에게 받은 문장을 그대로 붙여 넣어도 됩니다. 한 방은 최대 20명, 한 사람은 최대 5개 방까지 참여할 수 있습니다.</p>
         <button class="btn pri">들어가기</button></form>
     </section>
     <p class="muted sr-foot">순위는 각자의 타이머 기록으로 정해집니다. 앱을 열어 둔 동안 1분에 한 번 내 시간이 반영됩니다. 참가비와 상금은 없습니다.</p>`;
@@ -72,13 +86,15 @@ function draw(list = null) {
     $$('[data-room]').forEach(x => x.classList.toggle('on', x === b)); redrawBoard();
   });
   $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방이 만들어졌습니다. 코드를 친구에게 보내 주세요.'); };
-  $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; if (R.cleanCode(f.code.value).length !== 8) return toast('코드 8자를 입력해 주세요'); act(() => R.joinRoom(f.code.value, f.nick.value), '방에 참여했습니다.'); };
+  $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; const c = R.cleanCode(f.code.value); if (c.length !== 8) return toast(f.code.value.trim().length > 9 ? '붙여 넣은 글에서 초대 코드 8자를 찾지 못했습니다. 코드만 입력해 주세요.' : '코드 8자를 입력해 주세요'); act(async () => { const id = await R.joinRoom(c, f.nick.value); usedInvite(); return id; }, '방에 참여했습니다.'); };
+  // 문장이나 주소를 붙여 넣으면 찾은 코드만 남겨서 맞는지 볼 수 있게 해요
+  $('#sr-join [name=code]').oninput = e => { const v = e.target.value; if (v.length > 9) { const c = R.cleanCode(v); if (c.length === 8) e.target.value = c; } };
   if (r) bindBoard(r, list);
 }
 
 async function act(fn, ok) {
   if (busy) return; busy = true;
-  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); busy = false; return; }
+  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(typeof ok === 'function' ? ok() : ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); busy = false; return; }
   busy = false;
   if (document.body.dataset.view === 'room') room();
 }
@@ -102,7 +118,7 @@ function boardCard(r, list) {
 async function bindBoard(r, list) {
   $$('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; redrawBoard(list); });
   $('#sr-ref').onclick = async () => { if (busy) return; busy = true; try { await pushMine(true); } finally { busy = false; } if (document.body.dataset.view === 'room') redrawBoard(); };
-  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(`수능실전 스터디방 "${r.name}" 초대 코드: ${r.code}`); toast('코드가 복사되었습니다.'); } catch { toast(`코드: ${r.code}`); } };
+  $('#sr-copy').onclick = async () => { try { await navigator.clipboard.writeText(R.inviteText(r, isOldOrigin(location) ? NEW : location.origin)); toast('초대 코드와 주소가 복사되었습니다. 친구에게 붙여 넣어 보내 주세요.'); } catch { toast(`코드: ${r.code}`); } };
   $('#sr-recode') && ($('#sr-recode').onclick = async () => { if (await ask('코드를 새로 바꾸시겠습니까? 이전 코드로는 더 이상 참여할 수 없습니다. 이미 참여한 사람은 그대로 유지됩니다.', '바꾸기')) act(() => R.newCode(r.id), '코드가 변경되었습니다.'); });
   $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나가시겠습니까? 내 공부 기록은 그대로 남습니다.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔습니다.'); };
   $('#sr-nick').onclick = () => {
@@ -112,7 +128,12 @@ async function bindBoard(r, list) {
     $('[data-x]', d).onclick = () => d.remove();
     $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 입력해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임이 변경되었습니다.'); };
   };
-  $$('[data-kick]').forEach(b => b.onclick = async () => { if (await ask('이 사람을 방에서 내보내시겠습니까? 코드를 알면 다시 참여할 수 있으니 코드도 함께 바꿔 주세요.', '내보내기')) act(() => R.kick(r.id, b.dataset.kick), '내보냈습니다.'); });
+  $$('[data-kick]').forEach(b => b.onclick = async () => {
+    if (!await ask('이 사람을 방에서 내보내시겠습니까? 다시 들어오지 못하게 초대 코드도 새로 바뀝니다.', '내보내기')) return;
+    // 서버 버전에 따라 코드가 저절로 바뀌기도, 그대로이기도 해서 앱에서 한 번 더 바꿔요
+    let changed = false;
+    act(async () => { await R.kick(r.id, b.dataset.kick); changed = await R.newCode(r.id).then(() => true, () => false); }, () => (changed ? '내보냈습니다. 초대 코드도 새로 바뀌었습니다.' : '내보냈습니다. 초대 코드는 바꾸지 못했으니 코드 바꾸기를 눌러 주세요.'));
+  });
   // 불러오는 중에 오늘/이번 주를 눌러도 순위를 또 부르지 않아요 (다 오면 고른 쪽으로 그려요).
   // 그사이 방이 바뀌었으면(가입·내보내기·닉네임) 다 온 뒤 한 번 더 불러 최신 순위로 그려요
   if (list) return;

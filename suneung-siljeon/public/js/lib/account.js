@@ -15,14 +15,14 @@ export const SYNC_KEYS = { includes: isSyncKey };
 export const configured = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 // 계정 서버가 연결되면 로그인해야 앱을 쓸 수 있어요
 export const required = configured;
-let sb = null, user = null, profile = null, recovering = false, authEpoch = 0;
+let sb = null, user = null, profile = null, recovering = false, authEpoch = 0, loads = 0, emits = 0;
 function setUser(next) {
   if (next?.id !== user?.id) { authEpoch++; profile = null; }
   user = next || null;
 }
 const listeners = new Set();
 export const onAuth = fn => listeners.add(fn);
-const emit = () => listeners.forEach(fn => { try { fn(user); } catch {} });
+const emit = () => { emits++; listeners.forEach(fn => { try { fn(user); } catch {} }); };
 
 // 학원용(lib/academy.js)이 같은 연결을 써요
 export const db = () => client();
@@ -30,7 +30,9 @@ async function client() {
   if (!configured) return null;
   if (sb) return sb;
   // 응답 없이 멈추는 네트워크에서 로그인 화면이 끝없이 기다리지 않게 15초에서 끊어요
-  const { createClient } = await Promise.race([import('https://esm.sh/@supabase/supabase-js@2'), new Promise((_, no) => setTimeout(() => no(new Error('network')), 15000))]);
+  // 한 번 못 받은 모듈은 같은 주소로 다시 불러도 바로 실패하는 브라우저가 있어, 다시 받을 때는 #숫자를 붙여요(서버로 가는 주소는 같아요)
+  const url = 'https://esm.sh/@supabase/supabase-js@2' + (loads ? '#' + loads : ''); loads++;
+  const { createClient } = await Promise.race([import(url), new Promise((_, no) => setTimeout(() => no(new Error('network')), 15000))]);
   if (sb) return sb; // 기다리는 동안 다른 호출이 먼저 만들었으면 그걸 써요
   sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((e, s) => {
@@ -44,7 +46,9 @@ async function client() {
   return sb;
 }
 
-export async function init() {
+let opening = null;
+export const init = () => (opening ||= open().finally(() => { opening = null; }));
+async function open() {
   const c = await client(); if (!c) return null;
   const epoch = authEpoch, { data } = await c.auth.getSession();
   if (epoch === authEpoch) setUser(data.session?.user);
@@ -58,6 +62,16 @@ const ref = (() => { try { return new URL(CONFIG.SUPABASE_URL).hostname.split('.
 function savedUser() {
   try { const s = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`)); return s?.user?.id ? s.user : null; } catch { return null; }
 }
+// 인터넷 없이 연 앱은 계정을 확인하지 못해 동기화도 멈춰 있어요. 연결되면 앱을 다시 켜지 않아도 이어서 확인해요.
+// 확인이 끝나면 화면을 다시 그리므로, 적던 칸이나 열린 창이 있으면 다음에(화면을 옮기거나 돌아올 때) 해요
+const writing = () => !!document.querySelector('.dlg') || [...document.querySelectorAll('#app textarea, #app input')].some(el => !/^(checkbox|radio|range|file|hidden)$/.test(el.type) && (el === document.activeElement || el.value !== el.defaultValue));
+async function reopen() {
+  if (!configured || user || opening || navigator.onLine === false || document.visibilityState === 'hidden' || !savedUser() || writing()) return;
+  const n = emits, u = await init().catch(() => null);
+  setTimeout(() => { if (u && user?.id === u.id && emits === n) emit(); }, 0);
+}
+for (const e of ['online', 'hashchange']) globalThis.addEventListener?.(e, () => setTimeout(reopen, 0));
+globalThis.document?.addEventListener?.('visibilitychange', () => setTimeout(reopen, 0));
 // 오프라인 복원 중에도 현재 사용자의 식별자만 확인할 수 있습니다.
 export const userId = () => configured ? (user?.id || savedUser()?.id || '') : '';
 export const signedIn = () => !configured || !!(user || savedUser());
@@ -82,6 +96,8 @@ function claim() {
   if (owner && owner !== user.id) wipeLocal();
   try { localStorage.setItem('md.owner', JSON.stringify(user.id)); } catch {}
 }
+// 로그아웃하지 않았는데 로그인이 풀린 기기인지(앞 사람의 사본이 남아 있음). 다른 계정으로 로그인하면 그 사본은 지워져요
+export const leftover = () => { try { return configured && !signedIn() && !!localStorage.getItem('md.owner'); } catch { return false; } };
 // 가입 전에 이 기기에 쌓인 기록 수 (가입 화면 안내용)
 export const legacyCount = () => { try { return localStorage.getItem('md.owner') ? 0 : (JSON.parse(localStorage.getItem('md.records')) || []).length; } catch { return 0; } };
 
@@ -149,7 +165,9 @@ export async function resetPassword(email) {
 }
 // 로그아웃하면 이 기기의 사본도 지워요 (다음 사람이 보지 못하게). 기록은 계정에 남아 있어요
 export async function signOut() {
-  const c = await client(); try { await c?.auth.signOut(); } catch {}
+  // 이 기기만 로그아웃해요. 기본값(global)은 다른 기기의 로그인까지 끊어서, 다른 기기에서 보던 시험이 로그인 화면으로 바뀌어요.
+  // 서버 응답이 없어도 5초 뒤에는 기기 사본을 지우고 끝내요
+  try { const c = await client(); await Promise.race([c?.auth.signOut({ scope: 'local' }), new Promise(r => setTimeout(r, 5000))]); } catch {}
   try { localStorage.removeItem(`sb-${ref}-auth-token`); } catch {}
   const files = wipeLocal(); setUser(null); emit();
   await Promise.race([files, new Promise(r => setTimeout(r, 3000))]); // 파일 지우기가 늦어도 로그아웃은 끝나요
@@ -218,11 +236,12 @@ async function syncRecords(store, actor, current, page) {
   const del = deleted.filter(id => !cancelledDeletes.has(id) && !remote.get(id)?.deleted).map(id => ({ id, user_id: actor, data: {}, deleted: true }));
   const now = Date.now();
   const writes = [...up, ...del].map(r => ({ ...r, updated_at: new Date(Math.max(now, (Date.parse(remote.get(r.id)?.updated_at) || 0) + 1)).toISOString() }));
-  await writeRecordRows({ client: sb, rows: writes, remote: server, current });
+  // 서버가 받지 않은 기록은 이 기기에 그대로 두고, 지움·복원 표시도 남겨 다음에 다시 보내요
+  const refused = new Set(await writeRecordRows({ client: sb, rows: writes, remote: server, current }));
   if (!current()) return { skipped: true };
   // 서버를 기다리는 동안 이 기기에서 더하거나 지우거나 고친 기록은 살려요
   const rawNow = store.get('records', []), nowR = recordRows(rawNow), rawD = store.get('deleted', []), nowD = recordIds(rawD);
-  const initialDel = new Set(deleted), sentDel = new Set(deleted.filter(id => !cancelledDeletes.has(id))), newDel = nowD.filter(id => !sentDel.has(id)), nowDeleted = new Set(nowD), nowM = new Map(nowR.map(r => [r.id, r]));
+  const initialDel = new Set(deleted), sentDel = new Set(deleted.filter(id => !cancelledDeletes.has(id))), newDel = nowD.filter(id => !sentDel.has(id) || refused.has(id)), nowDeleted = new Set(nowD), nowM = new Map(nowR.map(r => [r.id, r]));
   const oldBack = new Set(sentBack), nowBack = revived();
   // 삭제 전송 중에 백업으로 되살린 시험은 옛 서버 스냅샷에 같은 ID가 있더라도
   // 최신 로컬 자료를 유지하고 다음 동기화에서 복원할 수 있도록 복원 ID도 남겨요.
@@ -238,14 +257,14 @@ async function syncRecords(store, actor, current, page) {
     const raw = JSON.stringify(next); if (raw !== JSON.stringify(prev)) changes.push(['md.' + k, raw]);
   };
   stage('records', fresh, rawNow); stage('deleted', newDel, rawD);
-  if (sentBack.length) stage('revived', nowBack.filter(id => !oldBack.has(id) || lateBack.has(id)), nowBack);
+  if (sentBack.length) stage('revived', nowBack.filter(id => !oldBack.has(id) || lateBack.has(id) || refused.has(id)), nowBack);
   // 같은 값을 다시 쓰면 불필요한 동기화가 계속 예약되므로 바뀐 값만 저장합니다.
   if (changes.length) {
     const result = store.restore(changes, { flushMemory: false });
     if (!result.ok) { const error = new Error('record sync local save failed'); error.recordSyncStorage = true; error.rollback = result.rollback; throw error; }
   }
 
-  return { fresh };
+  return { fresh, refused };
 }
 export async function sync(store, shouldContinue = () => true) {
   if (!user) return { skipped: true };
@@ -258,12 +277,13 @@ export async function sync(store, shouldContinue = () => true) {
   if (!current()) return { skipped: true };
   const page = table => (a, b) => current() ? sb.from(table).select(table === 'records' ? 'id, data, deleted, updated_at' : 'key, value, updated_at').order(table === 'records' ? 'id' : 'key').range(a, b) : { data: [], error: null };
   const before = JSON.stringify(store.get('records', []));
-  let fresh;
+  let fresh; const refused = new Set();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const result = await syncRecords(store, actor, current, page);
       if (result.skipped) return result;
-      fresh = result.fresh; break;
+      fresh = result.fresh; if (result.refused.size) refused.add('records');
+      break;
     } catch (e) {
       if (!(e instanceof SyncConflict) || attempt === 2) throw e;
     }
@@ -277,8 +297,10 @@ export async function sync(store, shouldContinue = () => true) {
     if (e2) throw e2;
     const keys = new Set([...(kv || []).map(r => r.key), ...lsKeys()].filter(isSyncKey));
     try {
-      pulled = await syncKv({ rows: kv || [], keys, uid: actor, current, mergeMissingBase,
+      const no = new Set();
+      pulled = await syncKv({ rows: kv || [], keys, uid: actor, current, mergeMissingBase, refused: no,
         upsert: rows => writeKvRows({ client: sb, rows, remote: kv || [], current }) }) || pulled;
+      no.forEach(k => refused.add(k));
       break;
     } catch (e) {
       if (!(e instanceof SyncConflict) || attempt === 2) throw e;
@@ -287,5 +309,5 @@ export async function sync(store, shouldContinue = () => true) {
     }
   }
   if (!current()) return { skipped: true };
-  return { count: fresh.length, changed: pulled || JSON.stringify(fresh) !== before };
+  return { count: fresh.length, refused: [...refused], changed: pulled || JSON.stringify(fresh) !== before };
 }

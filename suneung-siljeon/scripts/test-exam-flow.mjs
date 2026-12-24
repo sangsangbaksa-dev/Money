@@ -143,6 +143,16 @@ try {
     check(cur() === 3, 'N 키가 빈 문항으로 가지 않음: ' + cur());
     key('4');
     check(current().strip[3] === 4, '옮긴 문항에 답이 안 들어감');
+
+    // 8. 채점 화면에서 휴대폰 뒤로 가기를 누르면 채점 화면에 머물고, 한 번 더 누르면 시험 앞 화면으로 나갑니다.
+    const goBack = async () => { history.back(); await new Promise(r => setTimeout(r, 200)); };
+    await play({ scope: 'one' });
+    advance(81 * 60); await settle();
+    check(view() === 'score' && location.hash === '#score', '뒤로 가기 준비 오류: ' + view() + location.hash);
+    await goBack();
+    check(view() === 'score' && location.hash === '#score' && S.run?.done.length === 1, '뒤로 간 채점 화면 오류: ' + view() + location.hash);
+    await goBack();
+    check(view() === 'home', '채점 화면에서 뒤로 나갈 수 없음: ' + view() + location.hash);
     return failed;
   });
   assert.deepEqual([...errors, ...failures], []);

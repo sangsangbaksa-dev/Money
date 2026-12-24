@@ -27,12 +27,12 @@ const b = saveTrialImage('kor', '7', null, null, null);
 assert.equal(a, b);
 done();
 assert.equal(await a, true);
-assert.deepEqual(clicks, ['markingday-invite.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-invite.png']);
 
 // 2) 기다림이 끝난 뒤에는 다시 눌러 새로 저장할 수 있습니다.
 clicks.length = 0;
 assert.equal(saveTrialImage('kor', '7', null, null, null), undefined);
-assert.deepEqual(clicks, ['markingday-invite.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-invite.png']);
 
 // 3) 기다리는 중이어도 다른 과목·다른 카드는 따로 저장합니다.
 clicks.length = 0; ready = false;
@@ -42,7 +42,7 @@ const e = saveTrialImage('kor', '7', { count: 8, elapsed: 20000 }, null, null);
 assert.notEqual(c, d); assert.notEqual(c, e);
 done();
 assert.deepEqual(await Promise.all([c, d, e]), [true, true, true]);
-assert.deepEqual(clicks.sort(), ['markingday-30s.png', 'markingday-invite.png', 'markingday-invite.png']);
+assert.deepEqual(clicks.sort(), ['suneungsiljeon-30s.png', 'suneungsiljeon-invite.png', 'suneungsiljeon-invite.png']);
 
 // 4) 기다린 뒤 다운로드가 막히면 오류를 던지지 않고 false를 돌려주며, 다음 누름은 다시 시도합니다.
 clicks.length = 0; ready = false; failClick = true;
@@ -51,7 +51,7 @@ done();
 assert.equal(await f, false);
 failClick = false;
 assert.equal(saveTrialImage('kor', '9', null, null, null), undefined);
-assert.deepEqual(clicks, ['markingday-invite.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-invite.png']);
 
 // 5) 시간표도 같은 방식으로 한 번만 저장합니다.
 clicks.length = 0; ready = false;
@@ -60,6 +60,6 @@ const p = savePlan(plan), q = savePlan(plan);
 assert.equal(p, q);
 done();
 assert.equal(await p, true);
-assert.deepEqual(clicks, ['markingday-2028-kor-0840.png']);
+assert.deepEqual(clicks, ['suneungsiljeon-2028-kor-0840.png']);
 
 console.log('r2 lane 2 ok');

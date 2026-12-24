@@ -8,6 +8,7 @@ import { attachPaper, printSheets } from './paperfiles.js';
 import { normAns } from './score.js';
 import { startRun } from './session.js';
 import { canStart } from './draft.js';
+import { bindResume, resumeCard } from './resume.js';
 import { accountGuard } from '../lib/account-task.js';
 import { customPoints, customSpec } from '../lib/custom-exam.js';
 import { pointsTotal, validPoints } from '../lib/exam-record.js';
@@ -51,7 +52,8 @@ for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event,
 });
 export function omrscan() {
   const list = customExams();
-  app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + `
+  // 직접 만든 시험은 이 화면에서 시작합니다. 시험 중 뒤로 가기로 돌아왔을 때 보던 시험으로 돌아갈 길을 먼저 보여 줍니다.
+  app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + resumeCard() + `
   <div class="card form scanup" id="scanup">
     <p class="muted">내 시험지와 정답을 올리면 실전쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
@@ -62,8 +64,9 @@ export function omrscan() {
   </div>
   <div id="scanrev"></div>
   ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
-    <div class="cetools"><label class="link">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
+    <div class="cetools"><label class="link" tabindex="0" role="button">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
   <div id="printsheet"></div>`;
+  bindResume(omrscan);
   if (scanDraft) drawReview();
   $('#scango').onclick = async e => {
     const btn = e.currentTarget; if (btn.dataset.busy) return;
@@ -105,10 +108,20 @@ export function omrscan() {
     }
     const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
   };
+  // 숨긴 파일 칸은 Tab으로 갈 수 없어요. 버튼 모양 label에서 Enter·Space로 파일 창을 열어요
+  if (cl) cl.onkeydown = e => {
+    const inp = e.target.matches('label[role=button]') && $('[data-cpaper]', e.target);
+    if (!inp || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); if (!e.repeat) inp.click();
+  };
   if (cl) cl.onchange = async e => {
     const inp = e.target.closest('[data-cpaper]'); if (!inp || !inp.files.length) return;
-    const current = accountGuard(), id = inp.dataset.cpaper, files = [...inp.files]; inp.value = '';
-    const ok = await attachPaper(id, files); if (ok && current()) { toast('시험지가 연결되었습니다 · 시작하면 화면에서 풀 수 있습니다.'); if ($('#scanup')) omrscan(); }
+    const current = accountGuard(), id = inp.dataset.cpaper, files = [...inp.files], byKey = document.activeElement === inp.closest('label'); inp.value = '';
+    const ok = await attachPaper(id, files); if (!ok || !current()) return;
+    toast('시험지가 연결되었습니다 · 시작하면 화면에서 풀 수 있습니다.'); if (!$('#scanup')) return;
+    const stay = byKey && document.activeElement?.closest?.('.celist'); omrscan();
+    // 목록을 다시 그리면 키보드 초점이 사라지므로 같은 시험의 버튼으로 돌려놓아요
+    if (stay) [...document.querySelectorAll('[data-cpaper]')].find(x => x.dataset.cpaper === id)?.closest('label').focus({ preventScroll: true });
   };
 }
 export function drawReview() {

@@ -1,4 +1,4 @@
-import { onNavigate } from '../core/router.js';
+import { onNavigate, render } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
@@ -14,6 +14,7 @@ import { goalRecs } from '../widgets/stats.js';
 import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 import { accountGuard } from '../lib/account-task.js';
+import { fileKeys } from './photo.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
@@ -26,17 +27,27 @@ if (!spaceBound) {
   spaceBound = true;
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.body.dataset.view !== 'study' || !store.get('studyRun', null)) return;
-    if (e.target?.closest?.('input,textarea,select,button,[contenteditable]')) return;
+    if (e.target?.closest?.('input,textarea,select,button,[role=button],[contenteditable]')) return;
     const b = $('#pause'); if (!b) return;
     e.preventDefault(); b.click();
   });
 }
+// 앱을 켜 둔 채 날이 바뀌면 '오늘 복습'·'오늘 할 일'이 어제 것으로 남아요. 다시 볼 때 새로 그려요 (적다 만 칸이나 확인 창이 있으면 그냥 둬요)
+const DAILY = new Set(['study', 'notes', 'cards', 'challenge', 'syllabus', 'st-streak', 'st-pomo', 'st-plan', 'st-wrongq', 'st-report', 'st-blank', 'st-sets', 'st-reflect']);
+let drawnDay = today();
+onNavigate(() => { drawnDay = today(); });
+document.addEventListener('visibilitychange', () => {
+  const v = document.body.dataset.view;
+  if (document.visibilityState !== 'visible' || drawnDay === today() || !DAILY.has(v) || $('.dlg')) return;
+  if ($$('#app textarea, #app input:not([type=checkbox],[type=radio],[type=range])').some(el => (el.type === 'file' ? el.files.length : el.value !== el.defaultValue))) return;
+  render(v);
+});
 export const STUDY_SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
 export function askCardHTML() {
   return `<section class="card askcard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
-    <div class="airow"><label class="btn file">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
+    <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
@@ -54,6 +65,7 @@ export async function runPlan(btn) {
     return items.length;
 }
 export function bindAsk() {
+  fileKeys($('#askimg'));
   $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진 선택 완료' : ''; };
   $('#aiask').onclick = async e => {
     // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
@@ -66,6 +78,18 @@ export function bindAsk() {
     if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
   };
 }
+// 25분 집중이 끝나거나 할 일을 체크해 화면을 다시 그려도, 실전쌤에게 적던 질문·고른 사진과 할 일 칸의 글은 남겨요
+function holdDraft() {
+  const card = $('#todo') && $('.askcard'), q = card && $('#askq', card), t = $('#addtodo input')?.value || '', a = document.activeElement, on = a?.id || a?.name;
+  const keep = card && (q.value || $('#askimg', card).files?.length || $('#aiask', card).disabled) ? card : null;
+  return () => {
+    if (keep) $('.askcard')?.replaceWith(keep);
+    if (t) $('#addtodo input').value = t;
+    if (on === 'askq' && keep) q.focus({ preventScroll: true }); else if (on === 't' && t) $('#addtodo input').focus({ preventScroll: true });
+  };
+}
+for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { if ($('#todo')) $$('.askcard textarea, .askcard input, #addtodo input').forEach(el => { el.value = ''; }); });
+let tdDel = -Infinity; // 할 일을 지운 때
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
@@ -74,6 +98,7 @@ export function study() {
   const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
   for (const x of liveStudyRows(log,pomo)) if (x.date === t) addBy(x.subject, x.sec); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
   const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
+  const putBack = holdDraft();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
     <div class="card timerc">
@@ -106,6 +131,7 @@ export function study() {
       <div class="bars">${wk.map(x => `<div class="barc" title="${hm(x.sec)}"><i style="height:${Math.round((x.sec / wmax) * 100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')}</div>
     </div>
   </section>`;
+  putBack();
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
   const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
   const begin = focus => { if (busy()) return; store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
@@ -117,11 +143,15 @@ export function study() {
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
   $('#todo').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const list = todayTodos(t); // 화면을 켜 둔 채 자정이 지났으면 화면에 보이는 날의 목록을 고쳐요
-    if (b.dataset.i) { const x = list[+b.dataset.i]; if (x) x.done = !x.done; } else if (b.dataset.del) list.splice(+b.dataset.del, 1);
-    setTodayTodos(list, t); study();
+    if (b.dataset.del && e.detail && performance.now() - tdDel < 400) return; // 두 번 누르면 그 자리에 올라온 다음 할 일까지 지워져요
+    // 그사이 다른 기기에서 목록이 바뀌었으면 순서 말고 화면에 보이던 그 할 일을 찾아요
+    const at = +(b.dataset.i ?? b.dataset.del), was = td[at]?.t, k = list[at]?.t === was ? at : list.findIndex(x => x.t === was);
+    if (!list[k]) return study();
+    if (b.dataset.i) list[k].done = !td[at].done; else list.splice(k, 1);
+    setTodayTodos(list, t); study(); if (b.dataset.del) tdDel = performance.now();
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
-  $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); study(); };
+  $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); e.target.reset(); study(); };
   $('#aiplan').onclick = async e => { if (await runPlan(e.currentTarget) && document.body.dataset.view === 'study') { const p0 = $('#plannote'), note = p0.innerHTML, hid = p0.hidden; study(); const p = $('#plannote'); p.hidden = hid; p.innerHTML = note; } };
   bindAsk();
   $('#add').onclick = () => {

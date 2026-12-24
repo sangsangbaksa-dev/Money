@@ -1,10 +1,11 @@
 // 주소는 바뀌어도 브라우저의 기기 저장값은 출처별로 분리됩니다.
-const OLD = 'markingday.vercel.app', NEW = 'https://suneungsiljeon.vercel.app';
+const OLD = 'markingday.vercel.app';
+export const NEW = 'https://suneungsiljeon.vercel.app';
 export const isOldOrigin = location => location.hostname === OLD;
 export function originDestination(location) {
   // 인증 링크의 code·access_token·refresh_token 등은 다른 출처로 보내지 않습니다.
   const out = new URL('/', NEW), src = new URL(location.href);
-  for (const k of ['practice', 'omr', 'start']) if (src.searchParams.has(k)) {
+  for (const k of ['practice', 'omr', 'start', 'room']) if (src.searchParams.has(k)) {
     const v = src.searchParams.get(k);
     if (v.length <= 32 && /^[a-zA-Z0-9:_-]+$/.test(v)) out.searchParams.set(k, v);
   }

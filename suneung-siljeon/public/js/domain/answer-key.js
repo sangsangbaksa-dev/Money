@@ -111,6 +111,11 @@ function listMulti(s, q) {
   return !group ? merged : ps.length > 2 ? s : null;
 }
 
+// 배점이 정답보다 앞에 오는 표인지("번호 배점 정답", "1번(2점) 3"). 모르고 읽으면 배점이 정답으로 들어가요
+function pointsFirst(s) {
+  const head = s.slice(0, Math.max(0, s.search(/[①-⑤\d]/))).split('\n').filter(l => l.includes('배점') && l.includes('정답')).sort((a, b) => /문항|문번|번호/.test(b) - /문항|문번|번호/.test(a))[0];
+  return head ? head.indexOf('배점') < head.indexOf('정답') : /^\D*\d{1,3}[ \t]*번?[).:]?[ \t]*[([]?[ \t]*\d+(?:\.\d+)?[ \t]*점/.test(s);
+}
 // 번호 붙은 정답표인지 보고, 맞으면 { key, pts }를 돌려줘요. step 3 = 번호·정답·배점, 2 = 번호·정답
 function table(tok, spec, step) {
   const n = tok.length / step; if (!Number.isInteger(n) || n < Math.min(6, spec.q)) return null;
@@ -151,16 +156,19 @@ export function parseKey(text, { q, short = [], nch = {} }) {
   const side = horizontal.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
   if (across) return { ...across, over: [], extra: 0, table: true };
   if (raw.some(l => runs(tokens(l.match(NUMS)?.[1] || '')))) return refuse(PAIRUP);
+  const flip = pointsFirst(s), order = tok => flip && tok.length % 3 === 0 ? tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]) : tok;
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
   for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s]) {
     const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
-    const t = table(tok, spec, 3) || table(tok, spec, 2);
+    const t = table(order(tok), spec, 3) || table(tok, spec, 2);
     if (t) return { ...t, over: [], extra: 0, table: true };
   }
   // 한 줄 정답은 순서가 전부라, 답 뒤에 숫자 있는 줄을 버리면 뒤가 밀려요
   const first = lines.findIndex(l => !junk(l) && /[①-⑤\d]/.test(l));
   if (first >= 0 && lines.slice(first).some(l => junk(l) && /[①-⑤\d]/.test(l))) return refuse('답 사이에 다른 글자가 있는 줄이 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
-  if (looksTable(s)) return refuse(PAIRUP);
+  // 번호 없이 정답·배점 두 칸만 복사한 표. 한 줄 정답으로 읽으면 배점이 다음 문항의 답이 돼요
+  const cells = s.split('\n').map(l => tokens(l).length).filter(Boolean);
+  if (looksTable(s) || (q >= 5 && cells.length === q && cells.every(n => n === 2))) return refuse(PAIRUP);
   const lm = listMulti(s, q); if (lm === null) return refuse('쉼표가 복수 정답인지 묶음을 나눈 것인지 알 수 없어 채우지 않았습니다. 쉼표를 지우고 다시 붙여 넣으세요');
   const list = lm.replace(WORDS, ' ').replace(/[()[\]|:/&]/g, ' ');
   const key = {}, over = [], multi = []; let p = 1, extra = 0;

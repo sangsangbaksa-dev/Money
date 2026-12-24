@@ -37,4 +37,19 @@ for (const k in mem) delete mem[k];
 render();
 el('#exg-ren').onclick(); el('#exg-renin').value = '고1 1학기'; el('#exg-renok').onclick();
 assert.equal(store.get('ex.grade')?.sems[0].name, '고1 1학기', '처음 학기 이름 바꾸기가 저장됨');
+
+// 처음 쓰는 학생의 홈: 목표일을 안 정해도 2028학년도 수능(2027년 11월 18일) D-day가 보이고, 정한 목표일은 그대로 우선합니다.
+const ls = new Map(), nodes = {}, node = () => ({ innerHTML: '', textContent: '', dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, insertAdjacentHTML() {}, querySelectorAll: () => [], elements: {} });
+globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k), key: i => [...ls.keys()][i], get length() { return ls.size; } };
+globalThis.document = { ...node(), body: node(), documentElement: node(), querySelector: s => (nodes[s] ||= node()), createElement: node };
+globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.location = new URL('https://example.test/'); globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+const { home } = await import('../public/js/views/home.js');
+const RealDate = Date, at = day => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [day + 'T09:00:00'])); } }; };
+const goal = () => { home(); return nodes['#app'].innerHTML.match(/<button class="dash-goal"[\s\S]*?<\/button>/)[0].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); };
+at('2026-12-24'); assert.equal(goal(), '2028 수능 D-329'); assert.equal(ls.has('md.goals'), false, '보여 주기만 하고 저장하지 않음');
+at('2027-11-18'); assert.equal(goal(), '2028 수능 D-DAY');
+at('2027-11-19'); assert.equal(goal(), '목표일 정하기');
+at('2026-12-24'); ls.set('md.goals', JSON.stringify({ dday: { label: '6월 모의평가', date: '2027-06-03' }, targets: {} })); assert.equal(goal(), '6월 모의평가 D-161');
+globalThis.Date = RealDate;
 console.log('test-r3-13 통과');
+process.exit(0); // 계정 모듈의 타이머가 남아 있어 직접 끝냄

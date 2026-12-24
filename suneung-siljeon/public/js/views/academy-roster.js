@@ -2,17 +2,18 @@
 import { ask, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { tidyTel } from '../domain/academy.js';
+import { nameLabels, tidyTel } from '../domain/academy.js';
 
 const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 보여요
 const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 
-const row = s => `<tr data-sid="${esc(s.id)}" data-name="${esc(norm(s.name))}"><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td>
-  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}" aria-label="${esc(s.name)} 수정">수정</button> <button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.name)} 삭제">삭제</button></td></tr>`;
+const row = (s, label) => `<tr data-sid="${esc(s.id)}" data-name="${esc(norm(s.name))}"><td>${esc(label)}</td><td>${esc(s.grade)}</td><td>${esc(s.parent_contact)}</td>
+  <td class="nowrap"><button class="link" data-ed="${esc(s.id)}" aria-label="${esc(label)} 수정">수정</button> <button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(label)} 삭제">삭제</button></td></tr>`;
 
-export const rosterTable = st => !st.length ? `<p class="muted">아직 학생이 없습니다.</p>` : `
+// 같은 이름 학생은 채점 칸·답안지와 같은 구분 글을 붙여 누가 누구인지 여기서 확인해요
+export const rosterTable = (st, L = nameLabels(st)) => !st.length ? `<p class="muted">아직 학생이 없습니다.</p>` : `
   ${st.length > SEARCH_FROM ? `<input id="acq" type="search" maxlength="30" placeholder="이름으로 찾기" aria-label="학생 이름으로 찾기"><p class="muted small" id="acqn" role="status" aria-live="polite"></p>` : ''}
-  <table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(row).join('')}</tbody></table>`;
+  <table class="actable"><thead><tr><th>이름</th><th>학년</th><th>학부모 연락처</th><th></th></tr></thead><tbody>${st.map(s => row(s, L[s.id])).join('')}</tbody></table>`;
 
 // 붙여 넣은 명단에서 이미 반에 있는 이름과, 붙여 넣은 것끼리 겹치는 이름
 export function dupNames(st, list) {
@@ -48,7 +49,7 @@ export function wireRoster(st, { reload, fail }) {
   };
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const s = st.find(x => x.id === b.dataset.del);
-    if (await ask(`${s ? s.name + ' 학생을' : '이 학생을'} 명단에서 삭제하시겠습니까? 이 학생의 채점 결과도 함께 삭제되며 되돌릴 수 없습니다.`, '삭제')) {
+    if (await ask(`${s ? nameLabels(st)[s.id] + ' 학생을' : '이 학생을'} 명단에서 삭제하시겠습니까? 이 학생의 채점 결과도 함께 삭제되며 되돌릴 수 없습니다.`, '삭제')) {
       b.disabled = true; // 지우는 중에 또 누르면 두 번째는 "이미 바뀌었어요" 오류가 나요
       try { await A.delStudent(b.dataset.del); toast('명단에서 삭제되었습니다.'); reload(); } catch (e) { b.disabled = false; fail(e); }
     }

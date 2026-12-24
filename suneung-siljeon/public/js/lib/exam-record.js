@@ -53,6 +53,12 @@ export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known :
 
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
+// 바로 앞에 본 같은 조건의 시험. 밀린 채점처럼 저장 순서와 시험일이 달라도 더 나중에 본 시험을 '지난번'으로 삼지 않습니다.
+export function previousExam(list, rec) {
+  const at = list.findIndex(r => String(r.id) === String(rec.id)), day = String(rec.date);
+  return list.filter((r, i) => i !== at && sameExam(r, rec) && (String(r.date) < day || (String(r.date) === day && (at < 0 || i < at))))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date))).at(-1);
+}
 // 번호·시간·원점수를 비교할 때는 최신 시험과 배열/조건이 같은 기록만 사용합니다.
 export function latestComparable(list) {
   const sorted = list.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))), last = sorted.at(-1);

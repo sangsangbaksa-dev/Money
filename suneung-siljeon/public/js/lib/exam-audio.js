@@ -38,7 +38,8 @@ function watchPlayback(job, finished) {
     }
     // 브라우저가 계속 suspended/interrupted 상태에 머문다면 다음 statechange가
     // 오지 않습니다. 5초 이상 멎은 미리듣기·안내를 스스로 끝내고 다시 재생할 수 있게 합니다.
-    if (ctx.state !== 'running') watchdog = setTimeout(check, Math.max(50, Math.min(5000, 5000 - stalled)));
+    // 상태는 running인데 시계만 멈추는 기기도 있어 재생이 끝날 때까지 계속 확인합니다.
+    watchdog = setTimeout(check, ctx.state === 'running' ? 5000 : Math.max(50, Math.min(5000, 5000 - stalled)));
   };
   const visible = () => { if (document.visibilityState === 'visible') check(); };
   ctx.addEventListener?.('statechange', check);
