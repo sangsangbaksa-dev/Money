@@ -33,19 +33,23 @@ export function recordingFor(key, id) {
 }
 
 // 앱을 열자마자 본령이 울려도 음소거가 먼저 적용되도록 음량만 기기에서 바로 읽습니다.
-const levelKey = 'suneung-siljeon-exam-volume';
+const levelKey = 'suneung-siljeon-exam-volume', legacyLevelKey = 'markingday-exam-volume';
+const validLevel = value => value != null && /^\d{1,3}$/.test(value) && +value <= 100;
 function readLevel() {
   try {
-    const value = window.localStorage.getItem(levelKey) ?? window.localStorage.getItem('markingday-exam-volume');
-    if (value != null && /^\d{1,3}$/.test(value) && +value <= 100) return +value;
+    const value = window.localStorage.getItem(levelKey) ?? window.localStorage.getItem(legacyLevelKey);
+    if (validLevel(value)) return +value;
   } catch {}
   return null;
 }
 function writeLevel(value) {
-  try { window.localStorage.setItem(levelKey, String(value)); return true; } catch { return false; }
+  try { window.localStorage.setItem(levelKey, String(value)); } catch { return false; }
+  // 이전 버전의 탭도 음소거/음량을 같은 값으로 읽도록 유지합니다.
+  try { window.localStorage.setItem(legacyLevelKey, String(value)); } catch {}
+  return true;
 }
 
-let db, opening, opened = false, initializing, channel, recordingRevision = 0, recordingReadState = 'idle';
+let db, opening, opened = false, initializing, queuedRefresh, recordingRevision = 0, recordingReadState = 'idle';
 // 이미 읽힌 예전 저장소 응답이 최근 삭제/설정 변경을 덮어쓰지 않게 합니다.
 function invalidateRecordingRead() { recordingRevision++; initializing = null; recordingReadState = 'idle'; }
 const observers = new Set();
@@ -71,13 +75,38 @@ async function refresh() {
   await prepareRecordings();
   if (before !== snapshot()) notify('recordings');
 }
-// 같은 기기의 다른 탭에서 녹음을 지우거나 방송 설정을 바꾼 경우에도 적용합니다.
-if (typeof window !== 'undefined') {
+// 이름 변경 전 열린 탭과 직전 새 이름의 탭 모두 같은 DB를 사용할 수 있습니다.
+// 두 알림을 받아도 한 번만 확인하고, 수신한 알림을 다시 발송하지 않습니다.
+const channels = [];
+function queueRefresh() {
+  if (queuedRefresh) return queuedRefresh;
+  queuedRefresh = new Promise(ok => setTimeout(ok, 16)).then(() => {
+    queuedRefresh = null; // a later real change may arrive during the read
+    return refresh();
+  });
+  return queuedRefresh;
+}
+function storageLevel(e) {
+  if (edited || ![levelKey, legacyLevelKey].includes(e.key)) return;
+  if (!validLevel(e.newValue)) { restoreLevel(); return; }
   try {
-    channel = new BroadcastChannel('suneung-siljeon-exam-audio');
-    channel.onmessage = refresh;
+    // 오래된 storage 이벤트는 최신 저장값을 되돌리지 않습니다.
+    if (window.localStorage.getItem(e.key) !== e.newValue) return;
+    const other = e.key === levelKey ? legacyLevelKey : levelKey;
+    if (window.localStorage.getItem(other) !== e.newValue) window.localStorage.setItem(other, e.newValue);
   } catch {}
-  window.addEventListener?.('storage', e => { if (e.key === levelKey) restoreLevel(); });
+  const value = +e.newValue;
+  if (value !== volume) { volume = value; notify('volume'); }
+}
+if (typeof window !== 'undefined') {
+  for (const name of ['suneung-siljeon-exam-audio', 'markingday-exam-audio']) {
+    try {
+      const channel = new BroadcastChannel(name);
+      channel.onmessage = e => e?.data === 'changed' ? queueRefresh() : undefined;
+      channels.push(channel);
+    } catch {}
+  }
+  window.addEventListener?.('storage', storageLevel);
   document.addEventListener('visibilitychange', () => {
     // 숨어 있는 동안 연결이 끊겼어도 다음 타종 전에 미리 다시 엽니다.
     if (document.visibilityState === 'visible') opened ? refresh() : restoreLevel();
@@ -173,7 +202,7 @@ async function update(change) {
     change(tx.objectStore('clips'));
   });
   invalidateRecordingRead();
-  channel?.postMessage('changed');
+  for (const channel of channels) { try { channel.postMessage('changed'); } catch {} }
 }
 export function adjustLevel(level) {
   if (Number.isFinite(level)) { volume = limit(level); edited = true; }
