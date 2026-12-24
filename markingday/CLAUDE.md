@@ -1,8 +1,6 @@
 # 수능실전 (markingday) · 작업 규칙
 
 수능·내신 실전 연습 PWA. 빌드 없음, 프레임워크 없음, 바닐라 ES 모듈. 배포는 Vercel(`public/` 정적 + `api/ai.js` 서버 함수).
-주소는 `suneungsiljeon.vercel.app`(2026-12 이름 변경 전: 마킹데이, `markingday.vercel.app`). 옛 주소는 그대로 살아 있고, 열면 새 주소로 넘어간다(앱은 계정 동기화가 끝난 뒤, 시험 중이면 끝난 뒤. `main.js`의 `moveHome`).
-사용자 데이터가 걸린 내부 이름은 일부러 그대로 둔다: 폴더 `markingday/`, 저장 키 `md.*`, sw 캐시 `markingday-v*`, IndexedDB `markingday`·`markingday-exam-audio`, 백업 파일의 `app: 'markingday'`(읽기만 허용).
 자세한 모듈 지도는 `docs/ARCHITECTURE.md`. 필요할 때만 연다.
 
 ## 1. 구조 한눈에 (public/js, 아래 층만 import 가능)
@@ -11,10 +9,10 @@
 main.js          진입점: 화면 등록(registerViews), 예전 기록 이전, 계정, 서비스 워커
 views/  화면      home goals notes study cards noise records report plus welcome ai-hub print account drill tools
 views/feat/ 기능 모듈 study exam life ai: import 없이 register(api) 하나만 내보냄. api는 main.js가 만듦. 키 접두사 st. ex. lf. ai2.
-exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기) · resume(보던 시험·채점 전 답안 되살리기)
+exam/   시험 기능  setup → session(진행) ↔ guard(시계·이탈·돌발) · omr(답안지) → score(채점) → reflect(AI 복기)
                   scan(시험지로 OMR 만들기) · paperfiles(시험지 파일·인쇄) · coach(AI 시험 코치) · namegrid(이름 격자 마킹)
 widgets/ 그림 조각 stats.js (성적표·히트맵·태그 등, 상태 없음)
-services/ 앱 서비스 ai(실전쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
+services/ 앱 서비스 ai(마킹쌤·플러스 잠금) · sound(소음 켜기) · device(화면 꺼짐 방지)
 domain/ 데이터    data(시험 체계 상수) · model(기록·오답·공부 읽기 도우미) · migrate(옛 기록 이전)
 core/   공통      util($·esc·날짜) · ui(icon·ask·toast·head) · store(localStorage+동기화) · state(공유 상태 S) · router(go·render·onNavigate)
 lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(pdf.js) · account(Supabase) · config.js
@@ -38,7 +36,6 @@ lib/    엔진      noise(시험장 소음) · broadcast(안내방송) · paper(
 ```
 node markingday/scripts/check.mjs     # 레이어·sw 목록·진입점
 node markingday/scripts/smoke.mjs     # 전 화면 열기 + 시험 1회 채점, 콘솔 오류·404 잡음
-node markingday/scripts/test.mjs      # 위 둘 + test-*.mjs 전부 동시에 (커밋 전에는 이것 하나면 됨)
 ```
 UI를 바꿨으면 `review/7/scripts/shots.js`로 360/768/1280 × 라이트/다크 스크린샷 비교.
 

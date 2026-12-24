@@ -2,14 +2,14 @@ import { go, onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
-import { $, $$, app, esc, fmt, hm } from '../core/util.js';
-import { focusDays, isObj, otherTimer } from '../domain/model.js';
+import { $, $$, app, esc, fmt, hm, ymd } from '../core/util.js';
+import { isObj } from '../domain/model.js';
 import { bell, meterLevel, stopNoise } from '../lib/noise.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { keepAwake } from '../services/device.js';
 import { glyph, mountMixer, savedMix, selectButton } from '../services/noise-mixer.js';
 import { nzStart } from '../services/sound.js';
-import { STUDY_SUBS, finishStudyTimer, tabTitle } from './study.js';
+import { STUDY_SUBS, addStudy, tabTitle } from './study.js';
 
 // ───────── 시험장 소리 · 집중 타이머 ─────────
 // 진행 중인 집중 타이머는 store 'focus' = { start, end, min, ramp, sub } (다른 화면에 다녀와도 이어져요)
@@ -17,14 +17,10 @@ export const focusRun = () => { const f = store.get('focus', null); return isObj
 export const rampStep = f => Math.min(5, 1 + Math.floor(((Date.now() - f.start) / Math.max(1, f.end - f.start)) * 5));
 export function endFocus(done) {
   const f = focusRun(); if (!f) return 0;
-  const t1 = Math.min(Date.now(), f.pendingEnd || f.end), days = focusDays(f, t1), sec = Object.values(days).reduce((a,b)=>a+b,0);
-  if (S.fTick) { clearInterval(S.fTick); S.fTick = null; }
-  if (!finishStudyTimer('focus', f.sub || '기타', days)) {
-    store.set('focus', { ...f, pendingEnd: t1 });
-    if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
-    toast('집중 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 기록해 주세요.');
-    return null;
-  }
+  const t1 = Math.min(Date.now(), f.end), sec = Math.max(0, (t1 - f.start) / 1000), d0 = ymd(new Date(f.start)), d1 = ymd(new Date(t1));
+  store.set('focus', null); if (S.fTick) { clearInterval(S.fTick); S.fTick = null; }
+  if (d0 === d1) addStudy(f.sub || '기타', sec, false, d0);
+  else { const mid = new Date(t1); mid.setHours(0, 0, 0, 0); const before = Math.min(sec, Math.max(0, (mid - f.start) / 1000)); addStudy(f.sub || '기타', before, false, d0); addStudy(f.sub || '기타', sec - before, false, d1); }
   if (done) bell('end');
   if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
   toast(sec < 30 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
@@ -34,10 +30,7 @@ export function endFocus(done) {
 // 화면을 옮길 때: 집중 타이머 화면이 아니면 화면 꺼짐 방지를 끄고, 끝난 집중 타이머를 기록해요
 onNavigate(v => { if (v !== 'noise') disposeStudio?.(); if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(v); });
 // 시험 화면으로 들어가거나 나올 때는 지난 집중 타이머 종소리를 울리지 않아요(기록만)
-export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && !f.pendingEnd && Date.now() >= f.end) endFocus(!quiet); }
-
-// 다른 화면에 오래 머물러도 집중이 끝난 실제 시간에 기록하고, 시험 중에는 종소리를 섞지 않습니다.
-setInterval(() => { if (document.body.dataset.view !== 'noise') focusCheck(document.body.dataset.view); }, 3000);
+export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && Date.now() >= f.end) endFocus(!quiet); }
 
 // 이 화면만 쓰는 아이콘. 재생 중에는 재생 아이콘을 정지 아이콘으로 바꿉니다.
 // 창가에 놓인 시험지와 1교시 본령 시각을 가리키는 벽시계
@@ -79,12 +72,12 @@ function focusPanel(fc, f) {
   return `<section class="card focusc" aria-label="집중 타이머">
     <div class="ss-player">
       ${classroom}
-      <div class="ring ss-clock"><span id="fstate">${f ? esc(f.sub) + (f.pendingEnd ? ' · 저장 대기' : ' · 집중 중') : '집중 타이머'}</span>
+      <div class="ring ss-clock"><span id="fstate">${f ? esc(f.sub) + ' · 집중 중' : '집중 타이머'}</span>
         <strong id="ftime" role="timer">${fmt(fc.min * 60)}</strong>
         <svg viewBox="0 0 120 4" aria-hidden="true"><path d="M2 2h116"/><path d="M2 2h116" id="frp" pathLength="100"/></svg>
       </div>
       <div class="ss-actions">
-        <button class="btn" id="ftog">${glyph(f ? 'stop' : 'play')}${f?.pendingEnd ? '다시 기록' : f ? '종료 후 기록' : '집중 시작'}</button>
+        <button class="btn" id="ftog">${glyph(f ? 'stop' : 'play')}${f ? '종료 후 기록' : '집중 시작'}</button>
         <button class="btn" id="tog" aria-pressed="false"><span class="ss-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>주변음 켜기</span></button>
       </div>
     </div>
@@ -124,7 +117,7 @@ export function noise() {
   const lv = savedMix();
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };
   if (![25, 50, 80, 100].includes(fc.min)) fc.min = 50;
-  const f = focusRun(), ramp = !!f?.ramp && !f?.pendingEnd;
+  const f = focusRun(), ramp = !!f?.ramp;
   app.innerHTML = head('시험장 소리') + `<div class="ss-studio">
     <div class="ss-left">${focusPanel(fc, f)}<div id="studio-broadcast"></div></div>
     <section class="card ss-mixer" aria-label="시험장 소리 설정"></section>
@@ -173,22 +166,20 @@ export function noise() {
   $('#ftog').onclick = () => {
     if (focusRun()) { endFocus(false); return noise(); }
     if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.');
-    const busy = otherTimer('noise'); if (busy) return toast(busy);
     const start = Date.now();
     store.set('focus', { start, end: start + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
     bell('start'); noise();
   };
-  if (f && !f.pendingEnd) { setOn(true); keepAwake(true); }
+  if (f) { setOn(true); keepAwake(true); }
   else if (store.get('studyNoise', false) && store.get('studyRun', null)?.paused === false) setOn(true);
   const upd = () => {
     const x = focusRun(); if (!$('#ftime')) return;
     if (!x) { tabTitle(''); $('#ftime').textContent = fmt(fc.min * 60); $('#frp').style.strokeDashoffset = 100; return; }
-    if (x.pendingEnd) { $('#ftime').textContent = fmt((x.pendingEnd - x.start) / 1000); tabTitle(''); return; }
     const left = (x.end - Date.now()) / 1000, tot = (x.end - x.start) / 1000;
     $('#ftime').textContent = fmt(left); tabTitle(left > 0 ? $('#ftime').textContent : ''); $('#frp').style.strokeDashoffset = Math.max(0, 100 * left / tot);
     if (ramp && +slider.value !== rampStep(x)) showRate(rampStep(x));
     if (left <= 0) { endFocus(true); noise(); }
   };
   if (S.fTick) clearInterval(S.fTick);
-  S.fTick = f && !f.pendingEnd ? setInterval(upd, 500) : null; upd();
+  S.fTick = f ? setInterval(upd, 500) : null; upd();
 }

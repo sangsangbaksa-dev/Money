@@ -287,7 +287,7 @@ await test('parentSmsRows·csv: 문자 일괄 파일', async () => {
   assert.ok(rows.find(r => r[0] === '김')[3].startsWith('[바른학원] 김 학생'));
   const C = await import('../public/js/core/csv.js');
   const t = C.csvText(rows);
-  assert.ok(t.startsWith('\ufeff이름,')); assert.ok(t.includes("'=이"), '수식 막기'); assert.equal(C.csvCell('\t=1'), '"\'\t=1"'); assert.ok(t.includes('"[바른학원]'), '줄바꿈 칸은 따옴표');
+  assert.ok(t.startsWith('\ufeff이름,')); assert.ok(t.includes("'=이"), '수식 막기'); assert.equal(C.csvCell('\t=1'), "'\t=1"); assert.ok(t.includes('"[바른학원]'), '줄바꿈 칸은 따옴표');
   assert.equal(C.safeName('중2 A/반.csv'), '중2_A_반.csv');
 });
 

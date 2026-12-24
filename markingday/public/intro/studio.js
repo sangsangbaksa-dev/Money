@@ -78,7 +78,7 @@ function params() {
   const date = yy + '년 ' + m + '월 ' + d + '일 (' + wd + ')',
     time = clock ? ' ' + clock : '';
   const route = 'intro.html?set=' + set + '&subject=' + sub + '#trial';
-  const url = 'https://suneungsiljeon.vercel.app/' + route,
+  const url = 'https://markingday.vercel.app/' + route,
     name = titles[sub];
   const msg =
     date +
@@ -90,23 +90,11 @@ function params() {
     url;
   return { day, clock, date, time, set, sub, route, url, msg, name };
 }
-function canShareImage() {
-  try {
-    return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [new File([new Uint8Array([0])], 'invite.png', { type: 'image/png' })] });
-  } catch { return false; }
-}
-const filename = () => '수능실전-' + art.name.replace('/', '·') + '-' + art.set + '-' + h + '.png';
-let sharing = false;
 function draw() {
   if (!ready) return;
   const v = params();
   art = v;
   ['save', 'copy', 'message'].forEach(id => ($(id).disabled = !v));
-  const share = canShareImage();
-  $('share').hidden = !share;
-  $('share').disabled = !v || sharing;
-  $('save').classList.toggle('primary', !share);
   $('open').hidden = !v;
   canvas.hidden = !v;
   $('size').textContent = v ? '1080 × ' + h + ' px' : '';
@@ -220,29 +208,12 @@ $('clear').onclick = () => {
 $('save').onclick = () => {
   if (!art) return;
   const a = document.createElement('a');
-  a.download = filename();
+  a.download = '수능실전-' + art.name.replace('/', '·') + '-' + art.set + '-' + h + '.png';
   a.href = canvas.toDataURL('image/png');
   document.body.append(a);
   a.click();
   a.remove();
   $('note').textContent = '초대장 이미지를 저장할 수 있습니다.';
-};
-$('share').onclick = async () => {
-  if (!art || sharing || !canShareImage()) return;
-  sharing = true; $('share').disabled = true;
-  const msg = art.msg, name = filename();
-  try {
-    // 사용자 클릭 안에서 파일을 바로 만들어 모바일 브라우저의 공유 권한이 끊기지 않게 합니다.
-    const raw = atob(canvas.toDataURL('image/png').split(',')[1]), bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
-    const file = new File([bytes], name, { type: 'image/png' });
-    const payload = { files: [file], text: msg, title: '수능실전 스터디 초대장' };
-    if (!navigator.canShare(payload)) throw new Error('unsupported share');
-    await navigator.share(payload);
-    $('note').textContent = '공유 메뉴에 초대장을 전달했습니다.';
-  } catch (e) {
-    // 취소는 사용자 선택입니다. 자동으로 저장하거나 다른 곳에 복사하지 않습니다.
-    if (e?.name !== 'AbortError') $('note').textContent = '이미지 저장과 공지 복사를 사용해 공유할 수 있습니다.';
-  } finally { sharing = false; $('share').disabled = !art; }
 };
 async function copyText(t) {
   if (!t) return;

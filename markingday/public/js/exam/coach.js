@@ -20,7 +20,7 @@ export function coachCard(rec) {
 }
 
 export function coachPayload(rec) {
-  const limit = num(rec.limit) || (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
+  const limit = (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
   const qt = isObj(rec.qt) ? Object.entries(rec.qt).map(([q, s]) => [+q, num(s)]) : [], wq = new Set((rec.wrong || []).map(w => +w.q));
   const med = qt.length ? qt.map(x => x[1]).sort((a, b) => a - b)[qt.length >> 1] : 0;
   const trap = qt.filter(([q]) => wq.has(q)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([q, s]) => ({ q, sec: Math.round(s) }));
@@ -31,7 +31,7 @@ export function coachPayload(rec) {
 }
 
 export function bindCoach(rec) {
-  const b = $('#aicoach'), o = $('#coachout'); if (!b) return;
+  const b = $('#aicoach'); if (!b) return;
   b.onclick = async () => {
     const free = !isPlus();
     if (free && !freeReady()) return toast('이번 주 맛보기는 이미 사용했습니다.');
@@ -41,8 +41,7 @@ export function bindCoach(rec) {
     rec.coach = j.text.slice(0, 2000);
     const R = store.get('records', []); const r = Array.isArray(R) && R.find(x => isObj(x) && String(x.id) === String(rec.id));
     if (r) { r.coach = rec.coach; store.set('records', R); }
-    // 기록은 원래 시험에 저장하되 현재 다른 결과 화면이라면 그곳의 코칭 칸을 건드리지 않습니다.
-    b.remove(); if (!o?.isConnected) return; o.hidden = false; o.innerHTML = rich(rec.coach);
+    b.remove(); const o = $('#coachout'); if (!o) return; o.hidden = false; o.innerHTML = rich(rec.coach);
     // 무료 맛보기를 막 쓴 순간에만 한 줄 안내 (다음 무료 날짜 + 플러스로 가는 길)
     if (free) o.insertAdjacentHTML('afterend', `<p class="muted coachnext">다음 무료 코칭은 ${FREE_DAYS}일 뒤에 받을 수 있습니다. 플러스는 시험마다 바로 받을 수 있습니다.</p><button class="btn sm" data-go="plus" data-plusk="coach">플러스 보기</button>`);
   };

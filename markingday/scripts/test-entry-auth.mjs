@@ -208,15 +208,6 @@ for (const signup of [false, true]) check((signup ? '즉시 가입' : '로그인
   await signal(p, 'SIGNED_IN', 'student');
   assert.equal(await p.inputValue('[name=omr]'), 'digital', '같은 계정 이벤트가 사용자의 변경을 덮어씀');
 });
-check('공개 시간표의 연습 시각은 로그인 후에도 유지', '?practice=fourth&start=23%3A30#setup', {}, async p => {
-  await p.click('#tab-in'); await submit(p); await view(p, 'setup');
-  assert.equal(await p.inputValue('[name=scope]'), 'fourth');
-  assert.equal(await p.inputValue('[name=real]'), 'custom');
-  assert.equal(await p.inputValue('[name=customStart]'), '23:30');
-  assert.match(await p.textContent('#exam-schedule'), /다음 날 01:50/);
-  assert.equal(new URL(p.url()).search, '');
-  await p.selectOption('[name=real]', '0'); assert.ok(await p.isHidden('#custom-start'));
-});
 check('인증 메일 대기·재발송 후 같은 탭 복귀와 외부 로그아웃', practice, { pending: true }, async p => {
   await submit(p, true);
   await p.click('#resend');

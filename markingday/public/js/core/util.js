@@ -12,6 +12,6 @@ export const today = () => ymd();
 export const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
 export const dayDiff = s => { const [y, m, d] = s.split('-').map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); };
 export const CIRCLED = ['', '①', '②', '③', '④', '⑤'];
-export const circ = (v, short = false) => (!short && /^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
+export const circ = v => (/^[1-5]$/.test(String(v)) ? CIRCLED[v] : esc(v));
 export const richQ = t => { const [a, ...b] = String(t || '').split(/\n-{3,}\n/); return rich(a) + (b.length ? `<details class="sol"><summary>정답과 풀이 보기</summary>${rich(b.join('\n'))}</details>` : ''); };
 export const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');

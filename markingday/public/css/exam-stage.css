@@ -184,9 +184,3 @@ body[data-view=exam] .banner[hidden]{display:none}
   .examtop:not(.watch-only) #stop{padding-inline:7px}
   .examtop:not(.watch-only) .clock strong{font-size:25px}
 }
-
-/* 데스크톱 손목시계 옆 조작부는 3+1로 밀리지 않도록 같은 크기 두 줄로 정렬합니다. */
-@media screen and (min-width:1200px) and (pointer:fine){
-  body[data-view=exam] .examtop:not(.watch-only) .examctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%}
-  body[data-view=exam] .examtop:not(.watch-only) .examctl>button{width:100%;min-width:0;min-height:44px;justify-content:center}
-}

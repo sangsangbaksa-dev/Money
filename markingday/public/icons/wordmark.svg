@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="284" height="84" viewBox="-2 -2 284 84" role="img" aria-label="수능실전" color="#121f43"><g fill="none" stroke="currentColor" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M31 6Q28 24 8 33M32 14Q37 26 55 33M4 47h55M31 48v25"/>
-  <path d="M78 6v19h51M73 39h60"/>
-  <ellipse cx="103" cy="61" rx="21" ry="12"/>
-  <path d="M164 7Q161 25 146 34M165 15Q170 27 183 34M199 5v38M150 48h43v12h-43v13h45"/>
-  <path d="M218 8h30M233 10Q230 26 217 35M234 17Q240 28 251 35M273 5v42M257 25h16M224 51v22h53"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="284" height="84" viewBox="-2 -2 284 84" role="img" aria-label="수능실전" color="#121f43"><g fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M33 6Q33 25 9 32M32 15Q39 27 57 32M5 47H61M33 48V74"/>
+  <path d="M84 6V23H126M76 37H134"/>
+  <ellipse cx="105" cy="61" rx="22" ry="12"/>
+  <path d="M164 7Q164 23 148 32M163 15L180 31M202 6V35M157 46H202V60H157V74H204"/>
+  <path d="M219 11H251M235 12Q235 33 217 43M234 25L251 41M255 27H274M274 6V53M229 55V73H275"/>
 </g></svg>

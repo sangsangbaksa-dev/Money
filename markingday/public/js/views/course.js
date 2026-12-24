@@ -41,10 +41,7 @@ function draw(D) {
   <section class="card cfoot"><p><b>최종 선택은 꼭 학교 진로 선생님과 확인하세요.</b> 학교마다 여는 과목·학기·학점이 다르고, 대학 권장 과목은 바뀔 수 있습니다. 여기 표시된 조합은 참고용입니다.</p></section>`;
   const major = () => matchMajor($('#cMajor').value, D.majors);
   const showMatch = () => { const m = major(), v = $('#cMajor').value.trim(); $('#cMatch').textContent = !v ? '' : m ? `학과 묶음: ${m.label}` : '맞는 학과 묶음을 찾을 수 없습니다. 대학별 권장 과목은 "미확인"으로 표시됩니다.'; };
-  // 적는 대로 저장해요. 다른 탭에 다녀와도 남아 있게
-  const keep = () => save(entered(read(names)));
-  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); keep(); }));
-  $('.course-in').addEventListener('input', keep);
+  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
   $('#cMajor').addEventListener('input', showMatch); showMatch();
   $('#cGo').addEventListener('click', () => run(D, names, major()));
   if (s.done) run(D, names, major(), true);
@@ -58,11 +55,9 @@ function read(names) {
   return { g: +segv('g') || 1, track: segv('track'), major: $('#cMajor').value.trim(), per: +$('#cPer').value || 4, text, checks, offered };
 }
 
-const entered = f => ({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, 3000), checks: f.checks });
-
 function run(D, names, m, quiet) {
   const f = read(names);
-  save({ ...entered(f), done: true });
+  save({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, 3000), checks: f.checks, done: true });
   const R = makePlans(D, { grade: f.g, track: f.track, major: m, offered: f.offered, records: recs(), per: f.per });
   const sun = suneungSet(D);
   const tag = n => `<span class="csub${sun.has(n) ? ' sun' : ''}${R.reco.core.has(n) ? ' core' : R.reco.rec.has(n) ? ' rec' : ''}">${esc(n)}</span>`;
@@ -84,7 +79,7 @@ function run(D, names, m, quiet) {
     (R.plans.length ? plans : '<section class="card"><p>과목이 너무 적어 조합을 만들 수 없습니다. 과목을 더 입력해 주세요.</p></section>') +
     (R.plans.length === 1 ? '<p class="muted">학교 과목 수와 고를 과목 수가 비슷해서 조합이 하나뿐입니다. 학기마다 고르는 과목 수를 줄이거나 과목을 더 추가해 보세요.</p>' : '') +
     `<section class="card"><h2>대학별 권장 과목${m ? ` · ${esc(m.label)}` : ''}</h2><p class="muted">${esc(D.about || '')}</p>${rows}${miss}</section>` +
-    `<section class="card"><h2>실전쌤에게 질문하기</h2><p class="muted">세 안을 비교해 나에게 맞는 안을 추천받습니다. 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', '어떤 안이 좋은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
+    `<section class="card"><h2>마킹쌤에게 질문하기</h2><p class="muted">세 안을 비교해 나에게 맞는 안을 추천받습니다. 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', '어떤 안이 좋은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
     sunCard;
   $('#cAi').addEventListener('click', async e => {
     // 답을 기다리는 동안 화면을 떠나거나 조합을 다시 만들면 이 칸은 없어져요. 그땐 넣지 않아요

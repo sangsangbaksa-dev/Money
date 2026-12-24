@@ -7,27 +7,21 @@ import { ac, bell, previewSound, stopBell, stopNoise } from '../lib/noise.js';
 import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
-import { breakTimes } from './timing.js';
 import { saveRun } from './draft.js';
-import { settleTapes } from './omr.js';
-import { candidateIssues } from './candidate.js';
 export { saveRun };
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
 export function anaClock() {
   const r2 = n => Math.round(n * 100) / 100;
-  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 42 : 38;
-    return `<line x1="${r2(50 + r1 * Math.sin(a))}" y1="${r2(50 - r1 * Math.cos(a))}" x2="${r2(50 + 45 * Math.sin(a))}" y2="${r2(50 - 45 * Math.cos(a))}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
+  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 44 : 40;
+    return `<line x1="${r2(50 + r1 * Math.sin(a))}" y1="${r2(50 - r1 * Math.cos(a))}" x2="${r2(50 + 47 * Math.sin(a))}" y2="${r2(50 - 47 * Math.cos(a))}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
   const nums = [...Array(12)].map((_, i) => { const a = (i + 1) * 30 * Math.PI / 180; return `<text x="${r2(50 + 33 * Math.sin(a))}" y="${r2(50 - 33 * Math.cos(a) + 3.5)}">${i + 1}</text>`; }).join('');
-  return `<svg class="ana" viewBox="-3 -29 106 158" role="img" aria-label="시험장 아날로그 손목시계"><g class="watch-strap" aria-hidden="true"><rect x="31" y="-29" width="38" height="49" rx="4"/><rect x="31" y="80" width="38" height="49" rx="4"/><path d="M37 -25V8M63 -25V8M37 92v33M63 92v33"/><rect class="watch-crown" x="97" y="44" width="5" height="12" rx="1"/></g><circle class="watch-case" cx="50" cy="50" r="49"/><circle class="watch-face" cx="50" cy="50" r="46"/>${ticks}${nums}
+  return `<svg class="ana" viewBox="0 0 100 100" role="img" aria-label="시험장 시계"><circle cx="50" cy="50" r="48"/>${ticks}${nums}
     <line id="hh" x1="50" y1="50" x2="50" y2="27" stroke-width="3.2"/><line id="mh" x1="50" y1="50" x2="50" y2="14" stroke-width="2"/><line id="sh" class="sec" x1="50" y1="56" x2="50" y2="10" stroke-width=".8"/><circle cx="50" cy="50" r="2" class="pin"/></svg>`;
 }
 export function setHands(sec) {
   const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${Math.round(deg * 10) / 10} 50 50)`); };
   set('hh', (sec / 120) % 360); set('mh', (sec / 10) % 360); set('sh', (Math.floor(sec) % 60) * 6);
-  const hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, time = `${hh}시 ${mm}분`;
-  const face = document.querySelector('.clock .ana'), label = `시험장 손목시계 ${time}`;
-  if (face && face.getAttribute('aria-label') !== label) face.setAttribute('aria-label', label);
 }
 // 답을 고른 문항 수 (옮겨 적기 전에는 시험지 띠 기준)
 export const answered = sess => { const s = new Set(Object.entries(sess.marks).filter(([k, v]) => /^\d+(_\d)?$/.test(k) && v.length).map(([k]) => k.split('_')[0])); Object.entries(sess.strip || {}).forEach(([k, v]) => v !== '' && v != null && s.add(String(k))); return s.size; };
@@ -81,22 +75,13 @@ export function examSound(sess, key, listenSec) {
     clearTimeout(bannerT);
     bannerT = setTimeout(() => { b.hidden = true; brief(); }, 6000);
   };
-  const unavailableNotices = new Set();
   const say = (entry, shown) => {
     const label = { w10: '종료 10분 전', w5: '종료 5분 전', transfer: 'OMR 옮기기' }[entry.id];
     banner(shown ?? entry.text, null, label);
     stopBell();
     if (run.muted || listening()) return;
     const paper = ambient ? run.noise.paper : 0;
-    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper, onFallback: (note, code) => {
-      // 미리듣기뿐 아니라 실제 시험에서도 원본 재생 실패나 대체 방송을 구분합니다.
-      // 이미 다른 교시로 넘어갔거나 음소거했다면 지난 안내를 띄우지 않습니다.
-      if (!live() || run.muted) return;
-      // 원본이 없는 교시라도 매번 타종 때 같은 알림으로 시험을 방해하지 않아요.
-      if (code && unavailableNotices.has(code)) return;
-      if (code) unavailableNotices.add(code);
-      toast(note);
-    } });
+    if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper });
   };
   const warm = entry => {
     if (run.muted || voice === 'off' || listening() || (voice === 'bell' && !entry.bell)) return false;
@@ -155,7 +140,7 @@ document.addEventListener('keydown', e => {
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
-export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+export const EXAM_KEYS = [['1 ~ 5', '지금 문항에 마킹하고 다음 문항으로'], ['↓ · Enter', '다음 문항'], ['↑', '이전 문항'], ['Backspace · Delete · 0', '지금 문항의 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['C', '헷갈림 체크 ☆ 켜고 끄기'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
   const previous = document.activeElement;
@@ -200,41 +185,8 @@ export function finishSession() {
   if (!S.run) return;
   const sess = S.run.queue[S.run.i]; if (!sess || sess.brk || S.run.done.includes(sess)) return;
   awayBack(sess, true);
-  settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000), true);
-  if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);
-  // 쉬는 시간 화면이 저장되기 전에 앱이 닫혀도 실제 제출 시각을 되살립니다.
-  const finished = Date.now();
-  sess.endedAt = Math.min(finished, sess.t0 + sess.spec.min * 60000);
-  sess.used = Math.min(sess.spec.min * 60, Math.max(0, (finished - sess.t0) / 1000));
+  sess.used = Math.min(sess.spec.min * 60, Math.max(0, (Date.now() - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;
   S.run.done.push(sess); S.run.i++; saveRun(true);
   if (S.run.queue.slice(S.run.i).some(x => !x.brk)) exam(); else go('score');
-}
-
-// 지난 교시와 그 앞 쉬는 시간을 순서에서 빼요. 남겨 두면 되살릴 때 채점 목록과 순서가 어긋나요.
-export function skipPast(start) {
-  const q = S.run.queue;
-  let i = S.run.i, n = 0, resume;
-  for (;;) {
-    const gone = q[i], end = start + gone.spec.min * 60000;
-    q.splice(i, 1); n++;
-    if (q[i - 1]?.brk) q.splice(--i, 1);
-    const item = q[i]?.brk ? q[i] : null, next = q.slice(i).find(x => !x.brk);
-    if (!next) { i = q.length; break; }
-    // 쉬는 시간의 끝과 다음 본령은 원래 시간표대로 이어 가요
-    const times = item ? breakTimes({ ...S.run, queue: [{ t0: start, spec: gone.spec }, item], i: 1 }, item, next) : null;
-    start = next.at ?? times?.nextStart ?? end;
-    if (start + next.spec.min * 60000 > Date.now()) { resume = start; break; }
-    if (item) i++;
-  }
-  S.run.i = i;
-  const skipped = `시간이 지난 ${n}개 교시는 건너뛰었습니다.`;
-  if (i < q.length) { saveRun(true); exam(resume); toast(skipped); return; }
-  clearInterval(S.tick); S.tick = null; silence(); stopNoise(); closeDlg();
-  const graded = S.run.done.length > 0;
-  if (!graded) S.run = null;
-  saveRun(true);
-  // 화면을 그리는 중에 다른 화면으로 가면 주소가 되돌아가서, 다 그린 뒤에 옮겨요.
-  // 안내는 이동 후 표시해야 이전 시험 시계와 함께 사라지지 않습니다.
-  queueMicrotask(() => { go(graded ? 'score' : 'setup'); toast(graded ? skipped : '시험 시간이 모두 지나 시험을 마쳤습니다.'); });
 }

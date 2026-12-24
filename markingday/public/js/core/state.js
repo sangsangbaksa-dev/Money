@@ -13,7 +13,7 @@ export const S = {
   curSess: null,
 };
 // 수능 체제 (y28 = 2028~ 통합형, y27 = ~2027 선택과목)
-export const setSys = k => (S.SYSK = typeof k === 'string' && Object.hasOwn(SYSTEMS, k) ? k : 'y28');
+export const setSys = k => (S.SYSK = SYSTEMS[k] ? k : 'y28');
 export const SUBJ = () => SYSTEMS[S.SYSK].SUBJECTS;
 // 여러 과목을 잇는 연습에도 설정 요약과 실행 큐가 같은 시간표를 씁니다.
 export function DAY(scope) {

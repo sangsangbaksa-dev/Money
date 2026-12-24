@@ -83,7 +83,7 @@ test('자정 이후에도 링크·QR·내 시작은 같은 세트이며 이전 �
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
   }
   const [file] = await Promise.all([p.waitForEvent('download'), p.click('#set-save')]);
-  assert.equal(file.suggestedFilename(), 'suneungsiljeon-invite.png');
+  assert.equal(file.suggestedFilename(), 'markingday-invite.png');
   const png = await buffer(await file.createReadStream());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1350]);
   await p.click('#set-start');
@@ -115,7 +115,6 @@ test('공유 취소는 전송하지 않고 복사 권한이 없을 때는 안전
 
 test('스터디 초대장은 과목과 날짜를 유지하고 시각과 표정은 링크에 넣지 않습니다', async t => {
   const p = await open(t, 320);
-  await p.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: p => !!p.files?.length }));
   await p.selectOption('#set-subject', 'tam1');
   await p.click('#custom-invite');
   await p.waitForSelector('#save:enabled');
@@ -124,7 +123,7 @@ test('스터디 초대장은 과목과 날짜를 유지하고 시각과 표정�
   await p.fill('#day', '2028-02-29');
   await p.fill('#time', '19:00');
   await p.click('#poses button:last-child');
-  const url = 'https://suneungsiljeon.vercel.app/intro.html?set=20280229&subject=tam1#trial';
+  const url = 'https://markingday.vercel.app/intro.html?set=20280229&subject=tam1#trial';
   for (const height of [1080, 1350, 1920]) {
     await p.click('[data-height="' + height + '"]');
     assert.equal(await p.locator('#art').evaluate(el => el.height), height);
@@ -135,16 +134,6 @@ test('스터디 초대장은 과목과 날짜를 유지하고 시각과 표정�
   const msg = await p.evaluate(() => window.copied);
   assert.match(msg, /2028년 2월 29일 \(화\) 19:00/);
   assert.ok(msg.endsWith(url));
-  await p.click('#share'); await p.waitForFunction(() => !!window.shared);
-  const shared = await p.evaluate(async () => {
-    const f = window.shared.files[0], view = new DataView(await f.arrayBuffer());
-    return { type: f.type, width:view.getUint32(16), height:view.getUint32(20), text:window.shared.text };
-  });
-  assert.deepEqual(shared,{type:'image/png',width:1080,height:1920,text:msg});
-  await p.evaluate(() => { window.cancelShare=true; window.shared=null; window.copied=null; });
-  await p.click('#share'); await p.waitForFunction(() => !document.querySelector('#share').disabled);
-  assert.equal(await p.evaluate(() => window.shared),null);
-  assert.equal(await p.evaluate(() => window.copied),null);
   const [file] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
   const png = await buffer(await file.createReadStream());
   assert.equal(png.readUInt32BE(16), 1080);

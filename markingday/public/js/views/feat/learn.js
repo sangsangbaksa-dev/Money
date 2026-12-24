@@ -42,17 +42,13 @@ export function register(api) {
   const nextLabel = u => { if (!u.done) return ''; if (!u.next) return '복습 다 끝남'; const dd = dayDiff(u.next); return dd <= 0 ? '오늘 복습' : dd === 1 ? '내일 복습' : `${dd}일 뒤 복습`; };
   const pct = b => (b.units.length ? Math.round(b.units.filter(u => u.done).length / b.units.length * 100) : 0);
 
-  // acted: 단추를 눌러 화면을 다시 그린 때
-  let openBook = null, acted = -Infinity;
+  let openBook = null;
 
   function view() {
     const d = load(), due = dueList(d), t = today();
     const nexts = d.books.map(b => ({ b, u: b.units.find(u => !u.done) })).filter(x => x.u);
     const doneToday = d.books.reduce((a, b) => a + b.units.filter(u => u.last === t).length, 0);
     const soon = d.books.reduce((a, b) => a + b.units.filter(u => u.next && u.next > t && dayDiff(u.next) <= 7).length, 0);
-
-    // 교재 더하기 칸에 적던 글은 다시 그려도 남겨요
-    const kept = $('#ln-add') ? [...new FormData($('#ln-add'))] : [];
 
     app.innerHTML = head('진도·복습') + `
     <p class="muted ln-lead">교재와 단원을 적어 두고 끝낸 단원에 표시하면, 잊을 때쯤(1·3·7·14·30일 뒤) 다시 볼 차례를 알려 드립니다.</p>
@@ -92,14 +88,10 @@ export function register(api) {
         <div class="row"><label><span>목록 대신 단원 수만</span><input name="n" type="number" min="1" max="120" inputmode="numeric" placeholder="예: 12"></label><button class="btn pri">더하기</button></div>
       </form>
     </section>`;
-    kept.forEach(([k, v]) => { $('#ln-add').elements[k].value = v; });
 
     const find = (d2, key) => { const [bid, id] = key.split('|'); const b = d2.books.find(x => x.id === bid); return { b, u: b?.units.find(x => x.id === id) }; };
-    const act = (sel, fn, msg) => $$(`[${sel}]`).forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', e => {
-      // 두 번 누르면 새로 올라온 다음 단원까지 처리되니 잠깐은 무시해요 (키보드는 detail이 0)
-      if (e.detail && performance.now() - acted < 400) return;
+    const act = (sel, fn, msg) => $$(`[${sel}]`).forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', () => {
       const d2 = load(), { b, u } = find(d2, el.getAttribute(sel)); if (!u) return; fn(u, el); save(d2); if (msg) toast(typeof msg === 'function' ? msg(u, b) : msg); view();
-      if (el.type !== 'checkbox') acted = performance.now();
     }));
     act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤입니다.` : '이 단원의 복습을 모두 마쳤습니다.'));
     act('data-shaky', shaky, '내일 다시 안내합니다.');
@@ -124,7 +116,7 @@ export function register(api) {
       if (!name) return;
       if (!units.length) { toast('단원 목록이나 단원 수를 적어 주세요'); return; }
       const d2 = load(), b = { id: newId(), subj: SUBS.includes(f.get('subj')) ? f.get('subj') : '기타', name: name.slice(0, 40), units };
-      d2.books.push(b); save(d2); openBook = b.id; toast(String(f.get('units') || '').split(/\n+/).filter(t => t.trim()).length > 120 ? `단원은 120개까지만 추가할 수 있어 앞 ${units.length}개만 추가했습니다.` : `${units.length}개 단원을 추가했습니다.`); e.target.reset(); view();
+      d2.books.push(b); save(d2); openBook = b.id; toast(String(f.get('units') || '').split(/\n+/).filter(t => t.trim()).length > 120 ? `단원은 120개까지만 추가할 수 있어 앞 ${units.length}개만 추가했습니다.` : `${units.length}개 단원을 추가했습니다.`); view();
     };
   }
 

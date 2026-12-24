@@ -152,7 +152,7 @@
   .subject-row{min-height:64px;padding-block:6px;break-inside:avoid}
   .break-row{min-height:18px}
   .legal{margin-top:24px;border-top:1px solid #ccc;padding-top:12px}
-  .legal b:after{content:"    suneungsiljeon.vercel.app/2028.html";font-size:13px;font-weight:500}
+  .legal b:after{content:"    markingday.vercel.app/2028.html";font-size:13px;font-weight:500}
 }
 @media screen and (max-width:319px){
   .plan-heading{padding-top:24px}

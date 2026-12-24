@@ -20,7 +20,7 @@ export function register(api) {
 
   // ───────── 공통: 과목별 기록 ─────────
   const bySubject = () => {
-    const m = Object.create(null);
+    const m = {};
     for (const r of recs()) { const s = String(r.subject || '기타'); (m[s] = m[s] || []).push(r); }
     for (const s in m) m[s].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return m;
@@ -31,7 +31,7 @@ export function register(api) {
   // ═════════ 3. 목표 점수 역산 ═════════
   const TARGET_KEY = 'ex.target';
   function targetView() {
-    const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
+    const T = obj(store.get(TARGET_KEY, {})); T.goals = obj(T.goals); T.pts = obj(T.pts); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
     const save = () => store.set(TARGET_KEY, T);
     const M = bySubject(); const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
     let gt = {}; try { gt = obj(obj(goalsData()).targets); } catch {}
@@ -40,15 +40,12 @@ export function register(api) {
       return;
     }
     const info = s => {
-      const l = M[s], last = lastOf(l), same = l.filter(r => r.max === last.max), three = same.slice(-3);
-      // 목표의 만점(수능 한국사·탐구 50, 그 밖 100)이 최근 시험과 다르면 가져오지 않아요 (widgets/stats.js targetMax와 같은 규칙)
-      const std = /한국사|통합|물리|화학|생명|지구|윤리|지리|세계사|동아시아|경제|정치|사회/.test(s) ? 50 : 100;
-      const tmax = l.some(r => r.max === std) && +gt[s] <= std ? std : Math.min(...l.filter(r => +gt[s] <= r.max).map(r => r.max));
-      const base = T.basis === 'avg3' ? three.reduce((a, r) => a + r.score, 0) / three.length : last.score;
-      const goal = has(T.goals[s]) ? +T.goals[s] : has(gt[s]) && tmax === last.max ? +gt[s] : '';
+      const l = M[s], last = lastOf(l), three = l.slice(-3);
+      const base = T.basis === 'avg3' ? three.reduce((a, r) => a + (r.score / (r.max || 100)) * last.max, 0) / three.length : last.score;
+      const goal = has(T.goals[s]) ? +T.goals[s] : has(gt[s]) ? +gt[s] : '';
       const pts = [2, 3, 4].includes(+T.pts[s]) ? +T.pts[s] : 3;
       const gap = goal === '' ? null : goal - base;
-      return { s, last, n: same.length, base, goal, pts, gap, max: last.max, need: gap == null || gap <= 0 ? 0 : Math.ceil(gap / pts - 1e-9) };
+      return { s, last, n: l.length, base, goal, pts, gap, max: last.max, need: gap == null || gap <= 0 ? 0 : Math.ceil(gap / pts - 1e-9) };
     };
     app.innerHTML = head('목표 점수 역산', 'tools') + `
       ${seg('basis', [['last', '최근 1회 기준'], ['avg3', '최근 3회 평균 기준']], T.basis)}
@@ -242,14 +239,14 @@ export function register(api) {
         ${row('날짜', esc(A.date.slice(2).replace(/-/g, '.')), esc(B.date.slice(2).replace(/-/g, '.')), null)}
         ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
-        ${row('맞은 수', A.right == null ? '-' : `${num(A.right)}/${num(A.total)}`, B.right == null ? '-' : `${num(B.right)}/${num(B.total)}`, A.right == null || B.right == null ? null : num(B.right) - num(A.right), true)}
+        ${row('맞은 수', `${num(A.right)}/${num(A.total)}`, `${num(B.right)}/${num(B.total)}`, num(B.right) - num(A.right), true)}
         ${row('틀린 수', A.wrong.length, B.wrong.length, B.wrong.length - A.wrong.length, false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
         <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다. 같은 번호대에서 계속 틀린다면 그 자리에 자주 나오는 유형을 따로 연습해 보세요.</p></div>
-      ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
+      ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map((p, i) => { const q = B.pace[i]; return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
     $$('[data-cs]').forEach(b => (b.onclick = () => { cmp = { s: b.dataset.cs, a: '', b: '' }; compareView(); }));
     $('#exc-a').onchange = e => { if (e.target.value === cmp.b) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.a = e.target.value; compareView(); };
     $('#exc-b').onchange = e => { if (e.target.value === cmp.a) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.b = e.target.value; compareView(); };

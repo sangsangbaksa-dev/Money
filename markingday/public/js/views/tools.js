@@ -3,7 +3,7 @@ import { store } from '../core/store.js';
 import { I, icon, pageTitle } from '../core/ui.js';
 import { $$, app, esc } from '../core/util.js';
 
-const GROUPS = [['study', '공부 관리'], ['exam', '실전·성적'], ['ai', '실전쌤 AI'], ['life', '마음·생활']];
+const GROUPS = [['study', '공부 관리'], ['exam', '실전·성적'], ['ai', '마킹쌤 AI'], ['life', '마음·생활']];
 const TOOLS = [];
 export const toolCount = () => TOOLS.length;
 export const addTool = t => { if (t && t.view && !TOOLS.some(x => x.id === t.id)) TOOLS.push(t); };

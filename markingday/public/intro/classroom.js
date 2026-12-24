@@ -157,7 +157,7 @@ for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => {
   scene(document.body.dataset.phase === 'join' ? back : 'ready');
 };
 $('#copy').onclick = async () => {
-  const link = new URL(route, 'https://suneungsiljeon.vercel.app/').href;
+  const link = new URL(route, 'https://markingday.vercel.app/').href;
   try {
     await navigator.clipboard.writeText(link);
     notice('국어 세트 참여 링크를 복사했습니다.');

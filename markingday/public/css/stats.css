@@ -15,8 +15,6 @@
 .rcard .ch{margin:0}
 .rcpick{display:flex;align-items:center;gap:6px}
 .rcpick select{width:auto;max-width:150px;min-height:40px;padding:7px 10px}
-.rcname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink2);font-size:13px}
-.rcname input{flex:1 1 180px;min-width:0;max-width:100%;min-height:40px;padding:7px 10px}
 .rchead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:15px}
 .rchead span{font-size:13px;color:var(--ink2)}
 .rcwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%;border-radius:var(--r2)}
@@ -38,7 +36,7 @@
 @media print{
   body.printing-report #app>*:not(.rcprint),body.printing-report #tabs{display:none!important}
   body.printing-report #app{margin:0;padding:0;max-width:none}
-  body.printing-report .rcprint>*:not(#rcard){display:none!important}
+  body.printing-report .rcprint>*:not(.rcard){display:none!important}
   .rcard{box-shadow:none;border:1px solid #000;background:#fff;color:#000}
   .rcard .noprint{display:none!important}
   .rcard .rctbl th,.rcard .rctbl td{border-color:#999;color:#000}
@@ -65,7 +63,7 @@
 .hc.l1{background:color-mix(in srgb,var(--bad) 16%,var(--soft))}
 .hc.l2{background:color-mix(in srgb,var(--bad) 34%,var(--soft));color:var(--ink)}
 .hc.l3{background:color-mix(in srgb,var(--bad) 52%,var(--soft));color:var(--ink)}
-.hc.l4{background:color-mix(in srgb,var(--bad) 66%,var(--soft));color:var(--ink)}
+.hc.l4{background:color-mix(in srgb,var(--bad) 74%,var(--soft));color:var(--ink)}
 .hc.l5{background:var(--bad);color:var(--card)}
 @media (prefers-color-scheme:dark){.hc.l1{background:color-mix(in srgb,var(--bad) 22%,var(--soft))}.hc.l4,.hc.l5{color:var(--bg)}}
 .heatleg{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:11px;color:var(--ink3);flex-wrap:wrap}
@@ -228,7 +226,7 @@
 
 .trendln{margin:0 0 8px;font-size:13px;color:var(--ink2)}.trendln b.up,.rdlt.up{color:var(--ok)}.trendln b.dn,.rdlt.dn{color:var(--bad)}
 .rdlt{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ink3) 14%,transparent);color:var(--ink3);vertical-align:middle}
-.rdlt.up{background:var(--oksoft)}.rdlt.dn{background:var(--badsoft)}
+.rdlt.up{background:color-mix(in srgb,var(--ok) 15%,transparent)}.rdlt.dn{background:color-mix(in srgb,var(--bad) 15%,transparent)}
 
 /* 내신 과목명과 오답 지도가 확대 화면 밖으로 밀려나지 않게 합니다. */
 body[data-view=records] .chipb[data-s]{max-width:100%;overflow-wrap:anywhere}

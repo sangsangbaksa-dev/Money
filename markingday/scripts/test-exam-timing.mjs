@@ -47,8 +47,7 @@ try {
     window.setInterval = fn => { timers.set(++seq, fn); return seq; };
     window.clearInterval = id => timers.delete(id);
     window.audio = {};
-    const { exam, startRun } = await import('/exam/session.js');
-    const { restoreRun } = await import('/exam/resume.js');
+    const { exam, startRun, restoreRun } = await import('/exam/session.js');
     const { go, registerViews } = await import('/core/router.js');
     const { S } = await import('/core/state.js');
     const $ = sel => document.querySelector(sel);
@@ -222,10 +221,7 @@ try {
     $('#mute').click(); advance(60); go('home');
     check(!audio.tone && !audio.ambient, '시험을 나와도 알림이 남음');
     play('math', { omr: 'transfer' });
-    $('#nm').focus();
-    advance(5400);
-    check(document.activeElement?.id==='nm','자동 옮겨 적기 시작이 수험생 기재 포커스를 잃게 함');
-    check($('#skipsub')?.nextElementSibling?.id==='omr','제출 건너뛰기 버튼이 전체 답안지 뒤로 이동함'); advance(300); advance(700);
+    advance(5400); advance(300); advance(700);
     check(S.run.done[0].transfer === 600, 'OMR 옮겨 적기 시간이 종료 시각을 초과');
     cues('math.start,math.w10,math.w5');
 
@@ -258,16 +254,6 @@ try {
     check($('#now').textContent === '종료 16:15', '통합사회 모의 시계 복원 오류');
     advance(2400); advance(900); advance(2400);
     cues('hist.start,hist.end,tam1.start,tam1.end,tam2.start,tam2.end');
-    // 사용자가 지정한 시작 시각으로 교시를 옮기고 자정을 건너도 실제 간격을 유지합니다.
-    play('kor', { scope: 'fourth', real: 'custom', customStart: '23:30', clock: 'analog' });
-    check(S.run.real && S.run.queue.filter(x => !x.brk).map(x => x.at).join(',') === [at(23,30), at(24,15), at(25,10)].join(','), '지정 시간표 자정 경과 오류');
-    to(23,30); to(24,0); restore();
-    check($('#br')?.textContent === '15:00' && S.run.done.length === 1, '지정 시간표 한국사 뒤 교체 복원 오류');
-    to(24,15); restore(); check(current().key === 'tam1' && current().t0 === at(24,15), '지정 시간표 통합사회 시작 오류');
-    to(24,55); to(25,10); to(25,50);
-    check(document.body.dataset.view === 'score' && S.run.done.length === 3, '지정 시간표 종료 오류');
-    play('kor', { scope: 'fourth', real: 'custom', customStart: '07:00' });
-    check(!S.run.real && current().t0 === at(8,0), '지난 연습 시각은 직접 시작으로 전환');
     play('kor', { scope: 'day5', real: '1', clock: 'analog' });
     check(subjects() === 'kor,math,eng,hist,tam1,tam2,lang2', '5교시 포함 순서 오류');
     to(17, 10); restore();

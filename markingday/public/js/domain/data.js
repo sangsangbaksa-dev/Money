@@ -90,23 +90,3 @@ export const SYSTEMS = {
   y28: { label: '2028학년도 · 통합형 수능', short: '2028~', SUBJECTS: SUBJECTS28, DAY: SUNEUNG_DAY28 },
   y27: { label: '2027 수능까지 · 2015 개정 선택과목', short: '~2027', SUBJECTS, DAY: SUNEUNG_DAY },
 };
-
-// 평가원 2028 공개 예시문항의 수학 배열입니다. 실제 2028 수능 확정 배열로 쓰지 않고 별도 연습 옵션으로 제공합니다.
-// 예시문항 안내 자료집 부록 p.120 (인천광역시 학교 누리집에 게시된 평가원 자료)
-// https://yeonsug.icehs.kr/boardCnts/fileDown.do?fileSeq=32644d2af86357cd83988e75444fd229#page=126
-export function subjectSpec(sys, key, mathLayout) {
-  const current = typeof sys === 'string' && Object.hasOwn(SYSTEMS, sys) ? SYSTEMS[sys] : SYSTEMS.y28;
-  if (typeof key !== 'string' || !Object.hasOwn(current.SUBJECTS, key)) return undefined;
-  const base = current.SUBJECTS[key];
-  if (current !== SYSTEMS.y28 || key !== 'math' || mathLayout !== 'sample28') return base;
-  return { ...base, mathLayout: 'sample28', short: [22, 23, 24, 25, 26, 27, 28, 29, 30],
-    defaultPts: n => n <= 3 ? 2 : n <= 13 || (n >= 22 && n <= 25) ? 3 : 4 };
-}
-
-// 공개 시간표의 시각은 분 단위로 옮깁니다. 실제 시작은 사용자가 시험 시작을 누른 뒤에만 예약합니다.
-export const validClock = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-export const clockMinutes = v => +v.slice(0, 2) * 60 + +v.slice(3);
-export function shiftedClock(start, minutes) {
-  const m = clockMinutes(start) + minutes, day = Math.floor(m / 1440), n = ((m % 1440) + 1440) % 1440;
-  return (day > 0 ? '다음 날 ' : '') + String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
-}

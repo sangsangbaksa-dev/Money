@@ -76,7 +76,7 @@ export function ready(subject, daily) {
 
 function row(i, answer) {
   const buttons = choices.map(n => `<button type="button" data-pick="${n}" aria-pressed="false" tabindex="-1"
-    aria-label="${n} · ${i + 1}번 문항 마킹"><span class="tr-dot">${n}</span></button>`).join('');
+    aria-label="${i + 1}번 문항에 ${n}번 마킹"><span class="tr-dot">${n}</span></button>`).join('');
   return `<div class="tr-row" data-row="${i}" role="group" aria-label="${i + 1}번 문항, 시험지 답 ${answer}번">
     <span aria-hidden="true">${i + 1}</span><b aria-hidden="true">${answer}</b>${buttons}
   </div>`;

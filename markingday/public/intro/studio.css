@@ -442,5 +442,3 @@ textarea {
     background: white;
   }
 }
-
-.controls:has(#share:not([hidden])) #message { grid-column: 1/-1; }

@@ -2,20 +2,19 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2028학년도 수능 시간표 | 나만의 모의고사 종료 시각 계산기 · 수능실전</title>
 <meta name="description" content="2028학년도 수능 국어부터 제2외국어·한문까지 교시별 시간과 문항 수를 확인하세요. 시작 시각에 맞춰 쉬는 시간과 4교시 답안지 교체 시간을 포함한 나만의 모의고사 시간표를 무료로 만듭니다.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1628" media="(prefers-color-scheme: dark)">
-<link rel="canonical" href="https://suneungsiljeon.vercel.app/2028.html">
+<link rel="canonical" href="https://markingday.vercel.app/2028.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
 <meta property="og:title" content="지금 시작하면 몇 시에 끝날까요? | 2028 수능 시간표">
 <meta property="og:description" content="내 시작 시각에 맞춰 2028학년도 모의고사 시간표를 만들고 이미지로 저장하세요. 4교시만 계산할 수도 있습니다.">
-<meta property="og:url" content="https://suneungsiljeon.vercel.app/2028.html">
-<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/day-2028.jpg?v=156">
+<meta property="og:url" content="https://markingday.vercel.app/2028.html">
+<meta property="og:image" content="https://markingday.vercel.app/icons/day-2028.jpg?v=154">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="수능실전 2028학년도 수능 연습 시간표">
@@ -47,7 +46,7 @@
     <img id="plan-buddy" src="img/mascot/clock.webp" width="182" height="138" alt="">
     <p class="overline"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>2027년 11월 18일 목요일 시행</p>
     <h1>2028학년도 수능 시간표</h1>
-    <p>공개 예시 시간표(안)를 바탕으로 쉬는 시간까지 계산합니다.</p>
+    <p>쉬는 시간까지 포함해 언제 끝나는지 확인하세요.</p>
   </div>
   <div class="wrap planner" id="planner">
     <section class="settings" aria-labelledby="set-title" inert>
@@ -83,7 +82,7 @@
       <input id="day-url" aria-label="복사할 시간표 주소" type="text" readonly hidden>
     </section>
     <section class="agenda" aria-labelledby="agenda-title">
-      <h2 id="agenda-title"><span>교시별 시간표</span><small id="origin">시간표(안) · 일반 수험생</small></h2>
+      <h2 id="agenda-title"><span>교시별 시간표</span><small id="origin">일반 수험생 기준</small></h2>
       <div id="agenda-list">
         <!-- 기본 시간표는 연결이 느려도 먼저 보입니다. 시간표 테스트에서 앱 데이터와 대조합니다. -->
         <div class="subject-row"><span>1교시</span><b>국어</b><span class="interval">08:40 – 10:00</span><small>45문항 · 80분</small></div>
@@ -101,12 +100,12 @@
         <div class="subject-row"><span>5교시</span><b>제2외국어/한문</b><span class="interval">17:35 – 18:05</span><small>20문항 · 30분</small></div>
         <noscript><p>시작 시각 변경과 이미지 저장에는 자바스크립트가 필요합니다.</p></noscript>
       </div>
-      <p class="plan-caption">평가원 예시문항 자료집에 수록된 시간표(안)의 일반 수험생 사회·과학탐구 응시 기준입니다. 실제 시험일의 확정 시간표와 수험표 안내를 확인하세요.</p>
+      <p class="plan-caption">일반 수험생의 사회·과학탐구 응시 기준입니다. 실제 시험은 수험표와 시험장 안내를 확인하세요.</p>
     </section>
   </div>
   <section class="wrap jump-in">
     <div><h2 id="jump-title">1~5교시 실전 연습</h2>
-      <p>선택한 범위와 변경한 시작 시각을 시험 설정으로 이어갑니다. 시험 시작을 누르기 전에는 예약되지 않습니다.</p></div>
+      <p>선택한 범위가 시험 설정으로 이어집니다. 연습은 직접 시작하며 예약되지 않습니다.</p></div>
     <a id="practice-range" class="btn ink" href="./?practice=day5#setup" data-app>실전 설정 <svg class="arr" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg></a>
   </section>
 

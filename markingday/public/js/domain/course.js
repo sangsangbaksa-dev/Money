@@ -21,13 +21,7 @@ export function parseOffered(text, names = []) {
     // 학점 표시를 먼저 지워요. 번호를 먼저 지우면 "3학점" 칸이 "학점"이라는 과목으로 남아요
     s = norm(s.replace(/\(\s*\d+\s*학점\s*\)|\d+\s*학점/g, '').replace(/^[\s\-*•·○●▪︎\d.)]+/, ''));
     if (!s || s.length > 30) continue;
-    // 끝에 붙은 학점 '(4)' '[4]' ' 4'는 떼고 맞춰요. '영어 1'처럼 이름에 숫자가 있으면 원래 이름이 먼저예요
-    let name = by.get(key(s));
-    if (!name) {
-      const bare = s.replace(/\s*(\(\s*\d{1,2}\s*\)|\[\s*\d{1,2}\s*\])$/, ''), plain = bare.replace(/\s+\d{1,2}$/, '');
-      name = by.get(key(bare)) || by.get(key(plain)) || bare;
-    }
-    const k = key(name);
+    const name = by.get(key(s)) || s, k = key(name);
     if (!seen.has(k)) { seen.add(k); out.push(name); }
   }
   return out;
@@ -121,22 +115,16 @@ function swapTail(pick, pool, ctx, w, seen) {
 }
 function spread(pick, sems, per, ctx) {
   const lv = n => (kindOf(ctx.data, n).kind === '일반' ? 0 : 2) + depth(n) + (ctx.sun.has(n) ? 0 : 1);
-  // 뒤 과목이 딸린 과목(영어Ⅰ → 영어Ⅱ)을 먼저 놓아야 둘이 같은 학기에 몰리지 않아요
-  const below = n => Math.max(0, ...pick.filter(m => PREREQ[m] === n).map(m => 1 + below(m)));
-  const order = [...pick].sort((a, b) => below(b) - below(a) || lv(a) - lv(b));
+  const order = [...pick].sort((a, b) => lv(a) - lv(b));
   const out = sems.map(label => ({ label, subjects: [] }));
-  // 학기마다 per개까지 채워요. 앞 과목은 되도록 먼저 듣고, 뒤 학기에 자리가 모자랄 때만 같은 학기에 둬요
-  const left = [...order], at = {};
-  out.forEach((sem, k) => {
-    const ready = (n, last) => { const p = PREREQ[n]; return !p || !pick.includes(p) || at[p] <= last; };
-    while (left.length && sem.subjects.length < per) {
-      let i = left.findIndex(n => ready(n, k - 1));
-      if (i < 0 && left.length > per * (out.length - 1 - k)) i = left.findIndex(n => ready(n, k));
-      if (i < 0) break;
-      const [n] = left.splice(i, 1); sem.subjects.push(n); at[n] = k;
-    }
-  });
-  out[out.length - 1].subjects.push(...left); // 고른 과목이 칸보다 많을 때도 빠뜨리지 않아요
+  // 앞 과목은 뒤 과목보다 늦은 학기에 두지 않아요
+  const at = {};
+  for (const n of order) {
+    let k = Math.max(0, PREREQ[n] && at[PREREQ[n]] != null ? at[PREREQ[n]] + 1 : 0);
+    while (k < out.length - 1 && out[k].subjects.length >= per) k++;
+    if (k > out.length - 1) k = out.length - 1;
+    out[k].subjects.push(n); at[n] = k;
+  }
   return out;
 }
 

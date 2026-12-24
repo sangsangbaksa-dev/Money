@@ -34,9 +34,8 @@ export function toggleTag(noteId, tag) {
   store.set('notes', all);
   return next;
 }
-// tags: 이미 읽어 둔 태그가 있으면 넘겨요. 카드마다 오답노트 전체를 다시 읽으면 기록이 많을 때 느려져요
-export function renderTagPicker(container, noteId, tags) {
-  const on = tags ?? getTags(noteId);
+export function renderTagPicker(container, noteId) {
+  const on = getTags(noteId);
   container.innerHTML = `<div class="tagp" role="group" aria-label="틀린 이유">${TAGS.map(t => `<button type="button" class="tagb ${on.includes(t) ? 'on' : ''}" data-tag="${esc(t)}" aria-pressed="${on.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
   container.querySelector('.tagp').onclick = e => {
     const b = e.target.closest('[data-tag]'); if (!b) return;
@@ -46,7 +45,7 @@ export function renderTagPicker(container, noteId, tags) {
   };
 }
 export function tagCounts(subject = '전체', records = readRecs()) {
-  const st = store.get('notes', {}), bySub = Object.create(null), counts = Object.fromEntries(TAGS.map(t => [t, 0]));
+  const st = store.get('notes', {}), bySub = {}, counts = Object.fromEntries(TAGS.map(t => [t, 0]));
   for (const r of records) if (isObj(r)) bySub[String(r.id)] = r.subject;
   let notes = 0;
   if (isObj(st)) for (const [id, n] of Object.entries(st)) {
@@ -77,16 +76,12 @@ function qtOf(r) {
 }
 // 번호별 평균 시간과 '오래 걸리고 자주 틀린 번호'. 시간 기록 있는 시험이 2회 미만이면 문장 없음
 function timeData(rs, cells) {
-  const out = { count: 0, slowWrong: [] }, sums = new Float64Array(201), counts = new Uint32Array(201);
-  for (const r of rs) {
-    const m = qtOf(r); if (!m) continue;
-    out.count++;
-    for (const [q, t] of Object.entries(m)) { sums[q] += t; counts[q]++; }
-  }
+  const ts = rs.map(qtOf).filter(Boolean), out = { count: ts.length, slowWrong: [] };
+  if (!ts.length) return out;
   const avg = {};
-  for (const c of cells) if (counts[c.q]) { avg[c.q] = sums[c.q] / counts[c.q]; c.avg = Math.round(avg[c.q]); }
+  for (const c of cells) { const v = ts.map(m => m[c.q]).filter(x => x !== undefined); if (v.length) { avg[c.q] = v.reduce((a, b) => a + b, 0) / v.length; c.avg = Math.round(avg[c.q]); } }
   const all = Object.values(avg);
-  if (out.count < 2 || !all.length) return out;
+  if (ts.length < 2 || !all.length) return out;
   const mean = all.reduce((a, b) => a + b, 0) / all.length;
   out.slowWrong = cells.filter(c => avg[c.q] !== undefined && avg[c.q] >= mean * 1.5 && c.rate >= 0.4).sort((a, b) => avg[b.q] - avg[a.q] || a.q - b.q).slice(0, 3);
   out.slowWrong.sort((a, b) => a.q - b.q);
@@ -95,18 +90,9 @@ function timeData(rs, cells) {
 const fmtSec = s => { const t = Math.round(s), m = Math.floor(t / 60), r = t % 60; return m ? (r ? `${m}분 ${r}초` : `${m}분`) : `${t}초`; };
 export function heatData(records, subject) {
   const rs = (Array.isArray(records) ? records : []).filter(r => isObj(r) && r.subject === subject && +r.total > 0);
-  // 각 시험의 마지막 번호까지만 분모에 포함해요. 번호별로 모든 시험을 다시 읽지 않습니다.
-  let total = 0;
-  const coverage = new Int32Array(202), wrong = new Uint32Array(201), cells = [];
-  for (const r of rs) {
-    total = Math.max(total, Math.min(200, Math.round(+r.total)));
-    const end = Math.min(200, Math.floor(+r.total));
-    coverage[1]++; coverage[end + 1]--;
-    for (const q of new Set(wrongQs(r))) if (q <= end) wrong[q]++;
-  }
-  let n = 0;
+  const total = Math.min(200, Math.max(0, ...rs.map(r => Math.round(+r.total)))), cells = [];
   for (let q = 1; q <= total; q++) {
-    n += coverage[q]; const w = wrong[q];
+    const n = rs.filter(r => +r.total >= q).length, w = rs.filter(r => +r.total >= q && wrongQs(r).includes(q)).length;
     cells.push({ q, n, w, rate: n ? w / n : 0 });
   }
   const timed = timeData(rs, cells);
@@ -122,18 +108,18 @@ function secHtml(cells) {
     secs.push({ a: g[0].q, b: g[g.length - 1].q, rate: n ? w / n : 0, w });
   }
   if (secs.length < 2 || !secs.some(x => x.w)) return '';
-  const pc = x => Math.round(x.rate * 100), worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst), same = secs.filter(x => pc(x) === pc(worst)); // 오답률이 같은 구간이 여럿이면 하나만 짚지 않아요
+  const worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst);
   const tip = SEC_TIP[wi === 0 ? 0 : wi === secs.length - 1 ? 2 : 1];
-  return `<div class="heatsec"><p class="heatsecmsg">${same.length > 1 ? `<b>${same.map(x => `${x.a}~${x.b}번`).join(', ')}</b> 구간 오답률이 ${pc(worst)}%로 같습니다.` : `<b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${pc(worst)}%). ${esc(tip)}`}</p>
-    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${same.includes(x) ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
+  return `<div class="heatsec"><p class="heatsecmsg"><b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${Math.round(worst.rate * 100)}%). ${esc(tip)}</p>
+    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${x === worst ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
 }
 function slowHtml(list) {
   if (!list?.length) return '';
   const t = Math.round(list.reduce((a, c) => a + c.avg, 0) / list.length), r = Math.round(list.reduce((a, c) => a + c.rate, 0) / list.length * 100);
   return `<p class="heatslow">오래 걸리고 자주 틀린 번호: <b>${list.map(c => c.q).join('·')}번</b> (평균 ${fmtSec(t)}, 오답률 ${r}%)</p>`;
 }
-export function renderHeatmap(container, records, subject, data = heatData(records, subject)) {
-  const { n, cells, top, slowWrong } = data;
+export function renderHeatmap(container, records, subject) {
+  const { n, cells, top, slowWrong } = heatData(records, subject);
   if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드립니다.</p></div>`; return; }
   container.innerHTML = `<div class="heatw">
     <p class="muted">${esc(subject)} ${n}회 기준 · 진할수록 자주 틀린 번호</p>

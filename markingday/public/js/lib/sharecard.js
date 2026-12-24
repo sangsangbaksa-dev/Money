@@ -86,7 +86,7 @@ export async function shareCard(data) {
   try { draw(cv, data); } catch (e) { console.warn('sharecard', e); return 'fail'; }
   const blob = await new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
   if (!blob) return 'fail';
-  const name = `suneungsiljeon-result-${String(data.date || '').replace(/[^\d-]/g, '').slice(0, 10) || Date.now()}.png`;
+  const name = `markingday-result-${String(data.date || '').replace(/[^\d-]/g, '').slice(0, 10) || Date.now()}.png`;
   let file = null;
   try { file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null; } catch { /* 옛 브라우저 */ }
   let can = false;

@@ -59,5 +59,3 @@
   .bc-time{font-size:11px}
   .bc-track .bc-level-btn{font-size:12px}
 }
-
-.bc-folder{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}.bc-folder .btn{min-height:44px;background:var(--card);color:var(--acctx);white-space:normal}.bc-folder span{font-size:12px;color:var(--ink2)}

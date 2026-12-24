@@ -1,4 +1,4 @@
-import { SUBJECTS28, validClock } from '../domain/data.js';
+import { SUBJECTS28 } from '../domain/data.js';
 
 // 소개에서 고른 연습만 같은 탭에서 이어 줍니다. 임의의 URL이나 시험 시작 동작은 받지 않습니다.
 const destinations = new Set(['setup', 'drill', 'academy', 'ai', 'room', 'challenge', 'course', 'tools', 'plus', 'print', 'records', 'notes']);
@@ -16,15 +16,13 @@ export function practiceLabel() {
 const initial = (() => {
   if (location.hash !== '#setup' || !practiceLabel()) return null;
   const p = new URLSearchParams(location.search);
-  const subject = p.get('practice'), start = p.get('start');
-  return { subject, transfer: p.get('omr') === 'transfer', start: Object.hasOwn(groups, subject) && validClock(start) ? start : null };
+  return { subject: p.get('practice'), transfer: p.get('omr') === 'transfer' };
 })();
 export function restorePractice() {
   if (!initial || location.hash !== '#setup') return;
   const url = new URL(location.href);
   url.searchParams.set('practice', initial.subject);
   if (initial.transfer) url.searchParams.set('omr', 'transfer');
-  if (initial.start) url.searchParams.set('start', initial.start);
   history.replaceState(history.state, '', url);
 }
 

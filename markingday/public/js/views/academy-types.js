@@ -1,7 +1,7 @@
 // 학원용 3단계: 자체 시험지를 문항 단위 데이터로. 문항 유형 붙이기(직접 또는 시험지 PDF + AI),
 // 반별 약한 유형, 학생별 약한 유형과 맞춤 재시험(비슷한 새 문항 5개)
 import { store } from '../core/store.js';
-import { icon, toast, printElementsOnly } from '../core/ui.js';
+import { icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import { pdfLib } from '../lib/paper.js';
 import { askAI } from '../services/ai.js';
@@ -170,7 +170,7 @@ export function wireType(ctx, x, st, byR, goEdit) {
     $('#acrtp').scrollIntoView({ behavior: 'smooth' });
     $('#acrtnew').onclick = () => { if (v >= 9) return toast('다른 문항은 10세트까지 만들 수 있습니다.'); sets.set(key, v + 1); if (b.isConnected) b.click(); };
     // 인쇄 CSS는 #app 바로 아래 .acpr만 남겨요. 문항 카드는 #acrt 안에 있어서 둘 다 표시해야 빈 종이가 안 나와요
-    $('#acrtprint').onclick = () => printElementsOnly([host, $('#acrtp')], 'acprinting', 'acpr', 50);
+    $('#acrtprint').onclick = () => { const els = [host, $('#acrtp')].filter(Boolean); document.body.classList.add('acprinting'); els.forEach(e => e.classList.add('acpr')); const done = () => { document.body.classList.remove('acprinting'); els.forEach(e => e.classList.remove('acpr')); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); setTimeout(() => print(), 50); };
     toast('새 문항이 생성되었습니다.');
   });
 }

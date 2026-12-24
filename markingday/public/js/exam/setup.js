@@ -1,27 +1,22 @@
-import { DAY, SUBJ, setSys } from '../core/state.js';
+import { go } from '../core/router.js';
+import { DAY, S, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { NOISE_PRESETS, SYSTEMS, TAMGU, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
+import { NOISE_PRESETS, SYSTEMS, TAMGU } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
-import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
-import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
 import { canStart } from './draft.js';
 
 // ───────── 시험 설정 ─────────
 export function setup() {
-  let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
-  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  let mode = store.get('lastMode', 'suneung');
+  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
-  if (!Object.hasOwn(SYSTEMS, cfg.sys)) cfg.sys = 'y28';
-  if (cfg.mathLayout !== 'practice' || !cfg.mathLayoutChosen) cfg.mathLayout = 'sample28';
-  if (!validClock(cfg.customStart)) cfg.customStart = '08:40';
-  cfg.clock = 'analog';
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
@@ -40,9 +35,7 @@ export function setup() {
   if (many || Object.hasOwn(SYSTEMS.y28.SUBJECTS, pick)) {
     mode = 'suneung';
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
-    const start = url.searchParams.get('start'), shifted = many && validClock(start);
-    cfg = { ...cfg, sys: 'y28', mathLayout: 'sample28', mathLayoutChosen: false, scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0', ...(shifted ? { customStart: start } : {}) };
-    url.searchParams.delete('start');
+    cfg = { ...cfg, sys: 'y28', scope: many ? pick : 'one', subject, cpk: subject, real: '0' };
     // 공개 체험의 명시적인 링크에서만 옮기기 모드를 미리 선택합니다. 설정에서 바꿀 수 있습니다.
     if (url.searchParams.get('omr') === 'transfer') {
       cfg.omr = 'transfer';
@@ -57,10 +50,14 @@ export function setup() {
   ranges.one = '한 교시만';
   if (!Object.hasOwn(ranges, cfg.scope)) cfg.scope = 'day';
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
-  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
+  // 시험 중에 뒤로 가기를 누르면 여기로 와요. 보던 시험으로 돌아갈 길을 둬요 (시험 시계는 그대로 가고 있어요)
+  const cur = S.run && S.run.queue.slice(S.run.i).some(x => !x.brk) ? S.run.queue[S.run.i] : null;
+  const waiting = !cur && S.run?.done?.filter(q => !q.saved);
+  const resume = waiting?.length ? `<div class="card resumerun"><p><b>채점할 답안이 있습니다</b><small>${esc(waiting[0].title)} · 남은 과목 ${waiting.length}개</small></p><button type="button" class="btn pri" id="resume">채점 이어하기</button></div>` : cur ? `<div class="card resumerun"><p><b>보던 시험이 있습니다</b><small>${esc(cur.brk || cur.title)} · 시험 시간은 계속 흐르고 있습니다</small></p><button type="button" class="btn pri" id="resume">시험으로 돌아가기</button></div>` : '';
+  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="마킹쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
-  ${pageTitle('시험 보기', '', scan)}${resumeCard()}
+  ${pageTitle('시험 보기', '', scan)}${resume}
   <div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
     `<button type="button" data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>
     <div class="stage-layout">
@@ -71,19 +68,17 @@ export function setup() {
     <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${k === 'y27' ? '2027까지 · 2015 개정 선택형' : s.label}</option>`).join('')}</select></label>
     <div class="row"><label>시험 범위 <select name="scope">${Object.entries(ranges).map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}</select></label>
     <label class="one">과목 <select name="subject">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name}</option>`).join('')}</select></label>
-    <label class="day">시작 시각 <select name="real"><option value="0">직접 시작</option><option value="1">${cfg.sys === "y28" ? "2028 공개 시간표(안)대로" : "실제 시간표대로"}</option><option value="custom">연습 시각 지정</option></select></label></div>
-    <label id="custom-start" hidden>첫 교시 시작 시각 <input name="customStart" type="time" required disabled aria-describedby="custom-start-note"><small class="muted" id="custom-start-note">오늘 이 시각에 맞춰 시작합니다. 이미 지났으면 직접 시작합니다.</small></label>
+    <label class="day">시작 시각 <select name="real"><option value="0">직접 시작</option><option value="1">실제 시간표대로</option></select></label></div>
     ${SUBJ().kor.choices ? `<div class="row"><label>국어 선택 <select name="korC">${SUBJ().kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
     <label>수학 선택 <select name="mathC">${SUBJ().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
     <div class="row"><label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label><label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label></div>` : ''}
-    ${cfg.sys === 'y28' ? `<label id="math-layout" hidden>수학 답안지 배열 <select name="mathLayout" disabled aria-describedby="math-layout-note"><option value="sample28">2028 공개 예시 · 22~30번 단답형</option><option value="practice">기존 배열 연습 · 16~22, 29~30번 단답형</option></select><small id="math-layout-note" class="muted">예시문항의 배열입니다. 실제 수능의 문항별 형식은 확정 안내를 확인하세요.</small></label>` : ''}
     <div class="stage-schedule" id="exam-schedule"></div>
     ` : `
     <label>과목 이름 <input name="nsub" maxlength="20"></label>
     <div class="row"><label>객관식 문항 수 <input name="nq" type="number" min="5" max="40" inputmode="numeric"></label>
     <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150" inputmode="numeric"></label></div>`}
     <div class="row"><label>답안지 <select name="omr" aria-describedby="omr-hint"><option value="digital">디지털 OMR</option><option value="transfer">OMR 옮기기</option><option value="paper">종이 답안지</option></select></label>
-    <label>시험장 시계 <select name="clock"><option value="analog">아날로그 손목시계</option></select></label></div>
+    <label>시계 <select name="clock"><option value="remain">남은 시간</option><option value="analog">아날로그 시계</option></select></label></div>
     <p class="stage-hint" id="omr-hint" hidden></p>
     <p class="lastline" id="lastline" hidden></p>
     </section>
@@ -91,9 +86,8 @@ export function setup() {
     <div class="stage-tools"><h2 id="audio-title">${icon('sound')}시험장 소리</h2>
       <button type="button" id="setup-mix" aria-haspopup="dialog">주변음 조절${icon('arrow')}</button></div>
     <div id="setup-broadcast"></div>
-    <div class="row"><label>안내방송 <select name="voice" aria-describedby="voice-hint"><option value="on">${mode === 'naesin' ? '연습 방송' : '원본 우선'}</option><option value="original">실제 녹음만</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
+    <div class="row"><label>안내방송 <select name="voice"><option value="on">방송과 타종</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
     <label>본령 전 대기 <select name="prep"><option value="0">바로 시작</option><option value="60">1분</option><option value="300">5분</option>${mode === 'suneung' ? '<option value="pre">예비령부터</option><option value="in">입실 안내부터</option>' : ''}</select></label></div>
-    <p class="stage-hint" id="voice-hint"></p>
     <div class="row"><label>주변 소리 <select name="noise" aria-describedby="mix-note"><option value="off">끄기</option><option value="normal">기본 음량</option><option value="custom">내 소리</option></select></label>
     <label>소음 빈도 <select name="nstep"><option value="">설정대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <p class="stage-hint" role="status" id="mix-note" hidden></p>
@@ -105,7 +99,6 @@ export function setup() {
     <div class="stage-options">
     <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">감독관 확인, 옆자리 소음</option></select></label></div>
-    <label>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
     <label>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>
@@ -113,7 +106,7 @@ export function setup() {
   </div>
     <div class="fstart"><div id="exam-summary" aria-live="polite"></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
   </form>`;
-  bindResume(setup);
+  $('#resume')?.addEventListener('click', () => { if (S.run) { setSys(S.run.cfg.sys); go(waiting?.length ? 'score' : 'exam'); } else setup(); });
   const f = $('#f');
   $('#to-sound').onclick = () => {
     $('#setup-audio').scrollIntoView({ block: 'start' });
@@ -143,12 +136,6 @@ export function setup() {
     hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.', transfer: '시험지에 고른 답을 OMR로 옮깁니다. 채점 후 잘못 옮긴 객관식만 다시 연습할 수 있습니다.' }[fields.omr.value] || '';
     hint.hidden = !hint.textContent;
     fields.nstep.disabled = fields.noise.value === 'off';
-    $('#voice-hint').textContent = ({
-      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더의 방송과 타종 우선 · 교시 원본 없으면 연습 방송',
-      original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
-      bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
-      off: '안내방송 대신 화면으로 안내합니다.',
-    })[fields.voice.value] || '';
     const mix = fields.noise.value === 'custom' ? savedMix() : null, note = $('#mix-note');
     const step = mix?.step ?? NOISE_PRESETS.normal.step;
     note.hidden = !mix;
@@ -167,9 +154,6 @@ export function setup() {
     $$('.day', f).forEach(x => (x.style.display = one ? 'none' : ''));
     const key = fields.subject.value, spec = SUBJ()[key], day = DAY(scope).filter(x => x.key);
     const subjects = one ? [key] : day.map(x => x.key);
-    const custom = !one && fields.real.value === 'custom';
-    $('#custom-start').hidden = !custom; fields.customStart.disabled = !custom;
-    if (fields.mathLayout) { const show = subjects.includes('math'); $('#math-layout').hidden = !show; fields.mathLayout.disabled = !show; }
     const entry = scriptFor(subjects[0], fields.sys.value).find(x => x.id === 'in');
     const choice = fields.prep.querySelector('[value=in]');
     choice.disabled = choice.hidden = !entry;
@@ -178,28 +162,25 @@ export function setup() {
     $('.enote', f).hidden = !subjects.includes('eng');
     syncGoals(subjects);
     const slot = day.find(x => x.key === key) || spec;
-    let start = one ? slot.start : day[0].start, end = one ? slot.end : day.at(-1).end;
-    if (custom && validClock(fields.customStart.value)) { start = fields.customStart.value; end = shiftedClock(start, clockMinutes(day.at(-1).end) - clockMinutes(day[0].start)); }
+    const start = one ? slot.start : day[0].start, end = one ? slot.end : day.at(-1).end;
     const name = one ? `${spec.period}교시 ${spec.name}` : ranges[scope];
     const rangesText = {
       day: fields.sys.value === 'y28' ? '국어부터 통합과학까지' : '국어부터 탐구까지',
       day5: '국어부터 제2외국어/한문까지', fourth: '한국사 · 통합사회 · 통합과학',
     };
     const desc = one ? `${spec.q}문항 · ${spec.min}분` : rangesText[scope];
-    const sample = subjects.includes('math') && fields.mathLayout?.value === 'sample28' ? '<small>수학 · 공개 예시문항 답안지</small>' : '';
     const fifth = SUBJ().lang2;
     const timetableNote = !one && fields.sys.value === 'y28'
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
     $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')}</span>`;
-    $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
+    $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}`;
   };
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
   const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
   const paintLast = () => {
-    const n = subName(), el = $('#lastline'), all = n ? recs().filter(x => x.subject === n) : [], r = all[all.length - 1];
+    const n = subName(), el = $('#lastline'), r = n ? recs().filter(x => x.subject === n).pop() : null;
     el.hidden = !r; if (!r) return;
-    const goal = +goalsData().targets[n] || 0, tg = targetMax(n, all, goal) === maxOf(r) ? goal : 0, // 만점이 다른 목표와는 견주지 않습니다
-       gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
+    const tg = +goalsData().targets[n] || 0, gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
     el.innerHTML = `<b>지난번 ${esc(n)}</b> ${r.date.slice(5).replace('-', '/')} · ${r.score}/${r.max}점 · 틀린 ${r.wrong.length}문항${tg ? ` · 목표 ${tg}점${gap > 0 ? `까지 ${gap}점` : ' 달성'}` : ''}`;
   };
   // 교시를 바꿔도 작성하던 목표는 원래 과목에 남겨 둡니다.
@@ -231,9 +212,8 @@ export function setup() {
     const p = lastPace(paceName());
     if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
-  f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
-  for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
-  for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
+  for (const k of ['scope', 'subject', 'omr', 'noise']) f.elements[k]?.addEventListener('change', sync);
+  for (const k of ['nsub', 'nq', 'nmin']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode });
   ['scope', 'subject', 'nsub'].forEach(k => f.elements[k]?.addEventListener(k === 'nsub' ? 'input' : 'change', paintLast)); paintLast();
@@ -242,7 +222,6 @@ export function setup() {
     e.preventDefault();
     if (starting || f.querySelector('[type=submit]').disabled) return;
     starting = true; saveCp();
-    if (f.elements.real?.value === 'custom' && !f.elements.customStart.disabled && !validClock(f.elements.customStart.value)) { starting = false; toast('연습 시작 시각을 입력해 주세요.'); return; }
     if (!await canStart(f)) { starting = false; return; }
     if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽을 수 없습니다 · 예: 15번 30분, 30번 60분');
     const d = Object.fromEntries(new FormData(f));

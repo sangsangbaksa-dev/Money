@@ -29,7 +29,7 @@ try {
   });
   await p.clock.install({ time: new Date('2027-11-17T14:59:48Z') });
   await p.goto(base + '/classroom.html');
-  const link = 'https://suneungsiljeon.vercel.app/intro.html?set=202801&subject=kor#trial';
+  const link = 'https://markingday.vercel.app/intro.html?set=202801&subject=kor#trial';
   const fit = async () => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   for (const [width, height] of [[195, 422], [390, 844], [844, 390], [768, 1024], [1360, 840]]) {
     await p.setViewportSize({ width, height });

@@ -1,7 +1,7 @@
 // 이미지의 QR은 기기 안에서 생성합니다. 공개 주소 외에 계정·점수·답·추적 정보를 넣지 않습니다.
 // QR Model 2, 버전 5-M. 바이트 모드 84바이트, 43바이트씩 두 블록에 오류 정정 24바이트씩.
 const SIDE = 37;
-const BASE = 'https://suneungsiljeon.vercel.app/';
+const BASE = 'https://markingday.vercel.app/';
 
 function multiply(a, b) {
   let value = 0;

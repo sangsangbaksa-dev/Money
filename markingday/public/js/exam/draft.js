@@ -4,13 +4,8 @@ import { ask, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
 const key = 'md.examRun';
-let snapshot, lastSave = 0, warned = false, unsaved = false, problem = false, exportable = false;
+let snapshot, lastSave = 0, warned = false;
 
-// 한 교시의 저장 ID는 임시 답안과 성적에 공통으로 남깁니다.
-export const newRecordId = (stamp = Date.now()) => {
-  const suffix = globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 24) ?? (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
-  return stamp + '-' + suffix;
-};
 export const pendingRun = (r = S.run) =>
   !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
 
@@ -24,31 +19,15 @@ export function ownRun(r = S.run) {
 }
 
 export function readDraft() {
-  problem = exportable = false;
   try {
-    snapshot = null; snapshot = localStorage.getItem(key);
+    snapshot = localStorage.getItem(key);
     const x = JSON.parse(snapshot);
-    if (x?.run && ownRun(x.run)) { exportable = true; return x; }
-    if (x !== null && ownRun()) { problem = true; exportable = !required && !x?.run; }
-    return null;
-  } catch {
-    // 손상된 JSON은 새 시험이 조용히 덮어쓰지 않도록 보호합니다.
-    problem = !!snapshot && ownRun(); exportable = problem && !required;
-    return null;
-  }
-}
-export function flagDraftProblem() { if (exportable && ownRun()) problem = true; }
-export const hasDraftProblem = () => problem && !!snapshot && isCurrent();
-export const canExportDraftProblem = () => exportable && hasDraftProblem();
-export function exportDraftProblem() {
-  if (!canExportDraftProblem()) return false;
-  const link = document.createElement('a'), url = URL.createObjectURL(new Blob([snapshot], { type: 'application/json' }));
-  link.href = url; link.download = 'suneungsiljeon-exam-recovery.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return true;
+    return x?.run && ownRun(x.run) ? x : null;
+  } catch { return null; }
 }
 
 // 시험 설정과 맞춤 OMR 양쪽에서 이전 시험을 지우기 전에 확인합니다.
 export async function canStart(trigger) {
-  if (hasDraftProblem() && !await ask('이전 임시 답안을 복원하지 못했습니다. 새 시험을 시작하면 보관 중인 원본이 교체됩니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   if (pendingRun() && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   return trigger.isConnected && isCurrent();
 }
@@ -64,71 +43,18 @@ export function isCurrent() {
   try { return snapshot === undefined || snapshot === localStorage.getItem(key); } catch { return true; }
 }
 
-export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
-// 답안 또는 일부 필기가 저장되지 않았으면 탭 종료 전 재시도하고 경고합니다.
-globalThis.addEventListener?.('beforeunload', e => {
-  if (!draftAtRisk()) return;
-  saveRun(true);
-  if (draftAtRisk()) { e.preventDefault(); e.returnValue = ''; }
-});
-
-// 새 필기까지 저장하지 못해도, 같은 교시에서 지우지 않은 기존 저장 획은
-// 유지합니다. 예전 교시/다른 시험의 획이나 이미 지운 획을 가져오지는 않습니다.
-function retainedInk(previous, id, k, value) {
-  if (typeof id !== 'string' || !id || value == null || !previous.has(id)) return undefined;
-  const old = previous.get(id)[k];
-  if (k === 'inkRecovery') return old != null && JSON.stringify(old) === JSON.stringify(value) ? value : undefined;
-  if (!old || typeof old !== 'object' || typeof value !== 'object') return undefined;
-  const pages = {};
-  for (const [page, strokes] of Object.entries(value)) {
-    if (!Array.isArray(strokes) || !Array.isArray(old[page])) continue;
-    const counts = new Map();
-    for (const stroke of old[page]) { const token = JSON.stringify(stroke); counts.set(token, (counts.get(token) || 0) + 1); }
-    const kept = strokes.filter(stroke => {
-      const token = JSON.stringify(stroke), count = counts.get(token) || 0;
-      if (!count) return false;
-      counts.set(token, count - 1); return true;
-    });
-    if (kept.length) pages[page] = kept;
-  }
-  return Object.keys(pages).length ? pages : undefined;
-}
 export function saveRun(force) {
   const now = Date.now();
-  if (!force && now - lastSave < 2000) return false;
+  if (!force && now - lastSave < 2000) return;
   lastSave = now;
-  if (!isCurrent() || (hasDraftProblem() && !pendingRun())) return false;
+  if (!isCurrent()) return;
   try {
-    const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
-    let value = pack(), warning = false;
-    // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
-    try { localStorage.setItem(key, value); } catch {
-      const previous = new Map(); let retained = false;
-      try {
-        for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
-      } catch {}
-      value = pack(function(k, v) {
-        if (k !== 'ink' && k !== 'inkRecovery') return v;
-        const kept = retainedInk(previous, this.recordId, k, v);
-        if (kept !== undefined) retained = true;
-        return kept;
-      });
-      try { localStorage.setItem(key, value); warning = retained ? 'partial' : 'answers'; }
-      catch {
-        value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v));
-        localStorage.setItem(key, value); warning = 'answers';
-      }
-    }
-    snapshot = value; unsaved = !!warning; problem = exportable = false;
-    if (warning && warned !== warning) toast(warning === 'partial'
-      ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
-      : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');
-    warned = warning;
-    return true;
+    const value = JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null);
+    localStorage.setItem(key, value);
+    snapshot = value;
+    warned = false;
   } catch {
-    unsaved = pendingRun();
-    if (warned !== 'failed') toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.', 'exam-draft-space');
-    warned = 'failed';
-    return false;
+    if (!warned) toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.');
+    warned = true;
   }
 }

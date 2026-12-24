@@ -58,7 +58,7 @@ function drillRun(n, o = {}) {
   }).join('');
   const row = q => `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n" aria-hidden="true">${nums[q - 1]}</span>
     ${[1, 2, 3, 4, 5].map(v => `<button type="button" class="b" data-q="${q}" data-v="${v}" tabindex="-1"
-      aria-pressed="false" aria-label="${v} · ${nums[q - 1]}번 문항 마킹" aria-describedby="dans-${q}">${v}</button>`).join('')}</div>`;
+      aria-pressed="false" aria-label="${nums[q - 1]}번 문항에 ${v}번 마킹" aria-describedby="dans-${q}">${v}</button>`).join('')}</div>`;
   const col = c => `<div class="col"><div class="colh"><span>문번</span><span>답 란</span></div>${Array.from({ length: Math.min(perCol, n - c * perCol) }, (_, j) => row(c * perCol + j + 1)).join('')}</div>`;
   app.innerHTML = head(retry ? label : '마킹 연습', 'drill', `<span class="dclock" id="dclock">${retry ? '기록 제외' : '0.0초'}</span>`) + `
   <section class="dboard${cols === 1 ? ' dshort' : ''}">

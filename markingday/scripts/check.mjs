@@ -78,21 +78,6 @@ for (const f of walk(path.join(PUB, 'intro'))) {
 checkCached('img/mascot/mark.webp');
 checkCached('intro/30s-omr.pdf');
 
-// 2-2) 첫 접속 때 모듈을 단계마다 기다리지 않게 index.html이 main.js가 쓰는 파일을 한꺼번에 미리 받아요 (느린 통신에서 약 20% 빨라짐)
-{
-  const p = path.join(PUB, 'index.html'), html = fs.readFileSync(p, 'utf8'), seen = new Set(), walk = f => {
-    if (seen.has(f)) return; seen.add(f);
-    for (const m of fs.readFileSync(path.join(PUB, f), 'utf8').matchAll(/^\s*(?:(?:import|export)\b[^'"\n;]*?from|import)\s*['"](\.[^'"]+\.js)['"]/gm)) walk(path.posix.join(path.posix.dirname(f), m[1]));
-  };
-  walk('js/main.js'); seen.delete('js/main.js');
-  // 소개 페이지로 보내는 첫 방문에는 받지 않아요(window.toIntro)
-  const want = `<!-- preload (check.mjs --fix가 씀) --><script>window.toIntro||'${[...seen].map(f => f.slice(3, -3)).sort().join(' ')}'.split(' ').forEach(f=>{const l=document.createElement('link');l.rel='modulepreload';l.href='js/'+f+'.js';document.head.append(l)})</script><!-- /preload -->`, re = /<!-- preload [\s\S]*?<!-- \/preload -->/;
-  if (html.match(re)?.[0] !== want) {
-    if (fix && re.test(html)) { fs.writeFileSync(p, html.replace(re, () => want)); console.log('index.html 미리 받기 목록 갱신함'); }
-    else errs.push('index.html의 미리 받기(modulepreload) 목록이 실제 모듈과 다름 (→ --fix)');
-  }
-}
-
 // 3) index.html 진입점
 if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('src="js/main.js"')) errs.push('index.html이 js/main.js를 불러오지 않음');
 

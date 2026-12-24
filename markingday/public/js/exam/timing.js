@@ -37,12 +37,7 @@ export function eventDue(sess, elapsed) {
 // 기준으로 삼고, 답안지를 일찍 제출했다면 제출한 때부터 쉬는 시간을 셉니다.
 export function breakTimes(run, item, next) {
   const prev = run.queue[run.i - 1], now = Date.now();
-  const duration = prev?.spec?.min * 60000;
-  // 기존 답안에는 used만 있고 새 답안에는 실제 제출 시각도 있습니다.
-  // 초기 쉬는 시간 저장 직전 새로고침됐어도 다시 전체 휴식 시간을 부여하지 않습니다.
-  const submitted = Number.isFinite(prev?.endedAt) && prev.endedAt >= 0 && prev.endedAt <= now ? prev.endedAt :
-    Number.isFinite(prev?.used) && prev.used >= 0 && prev.used * 1000 <= duration ? prev.t0 + prev.used * 1000 : prev?.t0 + duration;
-  const start = prev?.t0 == null ? now : Math.min(now, prev.t0 + duration, submitted);
+  const start = prev?.t0 == null ? now : Math.min(now, prev.t0 + prev.spec.min * 60000);
   const lead = next ? prepSeconds(next.key, next.at && run.cfg.prep !== 'in' ? { ...run.cfg, prep: 'pre' } : run.cfg) * 1000 : 0;
   const end = item.end ??= next?.at ? next.at - lead : start + Math.max(0, item.min * 60000 - lead);
   return { end, nextStart: next?.at ?? end + lead };

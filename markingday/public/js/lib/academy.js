@@ -2,27 +2,12 @@
 import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
-// 서버가 영어로 답한 오류(Failed to fetch 등)는 선생님께 뜻이 없어서 쉬운 말로 바꿔요
-// 저장·불러오기 오류를 선생님이 알 수 있는 말로: 연결 문제, 개수 제한, 서버 문제를 나눠요
-export function why(e) {
-  const m = String(e?.message || e || '');
-  if (/[가-힣]/.test(m)) return m;
-  if (/failed to fetch|fetch failed|networkerror|network request|load failed|timed? ?out|abort/i.test(m)) return '인터넷 연결을 확인해 주세요.';
-  if (/too many academies/i.test(m)) return '학원은 계정 하나에 3개까지 만들 수 있습니다.';
-  if (/too many active invites/i.test(m)) return '아직 사용하지 않은 초대 코드가 너무 많습니다. 만들어 둔 코드를 먼저 사용해 주세요.';
-  if (/too many tries/i.test(m)) return '코드를 여러 번 잘못 입력했습니다. 10분 뒤에 다시 시도해 주세요.';
-  if (/invalid code/i.test(m)) return '코드가 올바르지 않거나 이미 사용된 코드입니다.';
-  if (/storage limit/i.test(m)) return '저장할 수 있는 용량을 넘었습니다.';
-  return '서버에 문제가 있습니다. 잠시 뒤 다시 시도해 주세요.';
-}
 const run = async q => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
 // 바꾸거나 지운 행이 하나도 없으면 권한이 없거나 이미 바뀐 거예요
 const changed = async q => { const r = await run(q); if (!r?.length) throw new Error('권한이 없거나 이미 변경되었습니다. 새로 고침해 주세요'); return r; };
 const T = async t => (await db()).from(t);
-// 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자. 서버와 똑같이 글자 단위로 세고 그림 글자를 반으로 자르지 않아요
-const clip = (v, n = 50) => [...String(v ?? '').trim()].slice(0, n).join('');
-// 학생 명단 칸의 서버 제한(004_academy.sql ac_roster). 한 줄이라도 넘으면 같이 보낸 명단이 모두 거절돼서 맞춰 잘라요
-const NAME_MAX = 30, TEL_MAX = 60;
+// 이름 등 짧은 글: 앞뒤 공백 정리, 최대 50자
+const clip = (v, n = 50) => String(v ?? '').trim().slice(0, n);
 const me = () => { const id = currentUser()?.id; if (!id) throw new Error('로그인이 필요합니다'); return id; };
 
 export const myOrgs = async () => {
@@ -52,7 +37,7 @@ export const delClass = async id => run((await T('ac_classes')).delete().eq('id'
 export const roster = async cls => run((await T('ac_roster')).select('id, name, grade, parent_contact, user_id').eq('class_id', cls).order('name'));
 export const addStudents = async (org, cls, list) => {
   const all = (Array.isArray(list) ? list : [])
-    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name, NAME_MAX), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, TEL_MAX) }));
+    .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, 100) }));
   const named = all.filter(s => s.name), rows = named.slice(0, 300); // 한 번에 300명까지
   const res = { added: 0, empty: all.length - named.length, cut: named.length - rows.length, rows: [] };
   if (!rows.length) return res;
@@ -62,9 +47,9 @@ export const addStudents = async (org, cls, list) => {
 };
 export const editStudent = async (id, o) => {
   const u = { ...o };
-  if ('name' in u) u.name = clip(u.name, NAME_MAX);
+  if ('name' in u) u.name = clip(u.name);
   if ('grade' in u) u.grade = clip(u.grade, 20);
-  if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, TEL_MAX);
+  if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, 100);
   return changed((await T('ac_roster')).update(u).eq('id', id).select('id'));
 };
 export const delStudent = async id => changed((await T('ac_roster')).delete().eq('id', id).select('id'));

@@ -31,7 +31,7 @@ function mixPanel(use) {
     <div class="ss-rate"><input type="range" min="1" max="5" step="1" id="mv" aria-label="소음 빈도 1~5단계, 높을수록 자주">
       <div aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div></div>
     </div><div class="ss-levels">
-    <div class="ss-bar"><h2>소리별 음량</h2><button type="button" id="ss-reset" aria-label="기본값 · 소리별 음량 복원">${glyph('reset')}기본값</button></div>
+    <div class="ss-bar"><h2>소리별 음량</h2><button type="button" id="ss-reset" aria-label="음량 기본값으로 복원">${glyph('reset')}기본값</button></div>
     ${tracks.map(([k, l]) => `<div class="slider">
       <label for="ss-${k}">${glyph(k)}${k === 'paper' ? '시험지 넘김' : l}</label>
       <input type="range" min="0" max="1" step=".05" data-n="${k}" id="ss-${k}" aria-label="${l} 음량">

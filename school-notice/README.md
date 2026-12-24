@@ -22,7 +22,7 @@
 ## 서버 함수 `api/notice.js`
 
 - 요청: `POST /api/notice` `{ lang: 'vi'|'zh'|'en', mime: 'image/jpeg'|'image/png', image: <base64> }`
-- 키: 환경 변수 `GEMINI_API_KEY`(마킹데이와 같은 Gemini 방식). 선택: `GEMINI_MODEL`, `NOTICE_PER_IP`(하루 10), `NOTICE_DAILY_CAP`(하루 300)
+- 키: 환경 변수 `GEMINI_API_KEY`(수능실전과 같은 Gemini 방식). 선택: `GEMINI_MODEL`, `NOTICE_PER_IP`(하루 10), `NOTICE_DAILY_CAP`(하루 300)
 - 사진: JPG·PNG, base64 2MB까지, 머리 바이트 확인. **저장하지 않음**(파일·DB·캐시 없음, 테스트가 확인)
 - AI 답은 그대로 믿지 않음: 날짜는 `YYYY-MM-DD`만, 금액은 원 단위 정수(0원 이하·천만 원 초과는 버림), 금액이 "별도"처럼 숫자가 아니면 "확실하지 않은 부분"으로. 동의서·신청서를 내야 하면 회신 필요로 표시
 - 응답: `{ title, titleKo, summary, translation, supplies, submits, reply, costs, total, todos, unsure }`. `todos`는 날짜순(날짜 없는 일은 뒤)

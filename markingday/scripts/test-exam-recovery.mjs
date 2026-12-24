@@ -1,4 +1,3 @@
-import { fillCandidate } from './candidate-fixture.mjs';
 // node scripts/test-exam-recovery.mjs
 // 같은 브라우저의 두 탭에서 실제 앱을 엽니다. 계정·외부 요청·소리는 사용하지 않습니다.
 import assert from 'node:assert/strict';
@@ -77,7 +76,7 @@ try {
   await click('#resume');
   assert.ok(await page.locator(first + '.on').count(), '진행 중 취소 후 첫 마킹 누락');
   assert.equal((await snapshot()).queue[0].t0, t0, '취소 후 한국사 시작 시각 변경');
-  await fillCandidate(page); await click('#submit'); await confirm(); await page.waitForSelector('#br');
+  await click('#submit'); await confirm(); await page.waitForSelector('#br');
   const end = (await snapshot()).queue[1].end;
   await page.evaluate(() => history.back()); await view('setup');
   await cancelNew(start, 'setup');
@@ -111,7 +110,7 @@ try {
   await visit('setup'); await click('#f [data-m="naesin"]');
   await page.fill('[name="nsub"]', '과학'); await page.fill('[name="nq"]', '5');
   await page.selectOption('[name="omr"]', 'paper');
-  await click(start); await fillCandidate(page); await click('#submit'); await confirm(); await view('score');
+  await click(start); await click('#submit'); await view('score');
   const pasteAndReload = async (id, value) => {
     const focused = await page.evaluate(({ id, value }) => {
       const input = document.getElementById(id);
@@ -164,7 +163,7 @@ try {
   const active = await ctx.newPage();
   await active.goto(base + '/#setup');
   await active.fill('[name="nsub"]', '역사');
-  await active.click(start); await active.waitForSelector('#remain',{state:'attached'});
+  await active.click(start); await active.waitForSelector('#remain');
   await page.waitForFunction(() => window.otherStart);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await click('#again'); await view('setup');
@@ -178,80 +177,6 @@ try {
   assert.ok(after.some(rec => rec.id === before[0].id), '재시도 후 앞선 시험 기록 유실');
   const rec = after.find(x => x.id !== before[0].id);
   assert.deepEqual([rec.subject, rec.right, rec.score], ['과학', 4, 80], '복원한 답안의 실제 점수 불일치');
-  // 성적 기록은 성공했지만 직후 임시 답안 정리에서 저장 오류가 나는 경우입니다.
-  // 다시 열면 이미 저장한 시험을 재채점해 중복 기록을 만들지 않아야 합니다.
-  await visit('setup'); await click('#resume'); await page.waitForSelector('#remain',{state:'attached'});
-  await click('#submit'); await confirm(); await view('score');
-  await page.fill('#paste', '12345');
-  await page.fill('#mine', '12345');
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    window.commitGap = { saved: false, blocked: 0 };
-    Storage.prototype.setItem = function (key, value) {
-      if (this === localStorage && key === 'md.examRun' && window.commitGap.saved) {
-        window.commitGap.blocked++; throw new DOMException('저장 공간 부족', 'QuotaExceededError');
-      }
-      const result = write.call(this, key, value);
-      if (this === localStorage && key === 'md.records') window.commitGap.saved = true;
-      return result;
-    };
-  });
-  await click('#grade-btn'); await page.waitForSelector('.scorebig');
-  assert.ok(await page.evaluate(() => window.commitGap.blocked > 0), '성적 저장 직후 임시 답안 정리 오류 미재현');
-  const committed = await read('records');
-  assert.equal(committed.length, 3);
-  assert.ok(committed.at(-1).id.length<=40, '새 성적 ID가 옛 백업의 길이 제한을 초과함');
-  assert.ok((await snapshot())?.done.some(s=>!s.saved), '이전 임시 답안이 실제로 남아 있지 않음');
-  await page.reload({ waitUntil: 'domcontentloaded' }); await view('records');
-  await visit('setup');
-  assert.equal(await page.locator('#resume').count(), 0, '이미 저장한 시험의 채점 임시 답안이 다시 나타남');
-  assert.deepEqual(await read('records'), committed, '복구 뒤 성적이 중복 또는 변경됨');
-  // 이전 버전의 임시 답안에는 공통 저장 ID가 없습니다. 새 기록을 만들기 전에 ID를
-  // 먼저 저장해야 성적만 저장된 상태에서도 같은 답안을 다시 채점하지 않습니다.
-  await visit('setup'); await page.fill('[name="nsub"]','옛 시험'); await click(start);
-  await page.waitForSelector('#remain',{state:'attached'});
-  await click('#submit'); await confirm(); await view('score');
-  await page.evaluate(() => {
-    const d=JSON.parse(localStorage.getItem('md.examRun'));
-    for(const s of [...d.run.queue,...d.run.done]) delete s.recordId;
-    localStorage.setItem('md.examRun',JSON.stringify(d));
-  });
-  await page.reload({ waitUntil:'domcontentloaded' }); await view('score');
-  await page.fill('#paste','12345'); await page.fill('#mine','12345');
-  await page.evaluate(() => {
-    const write=Storage.prototype.setItem;
-    window.legacy={ blocked:0, saved:false };
-    Storage.prototype.setItem=function(k,v) {
-      if(this===localStorage && k==='md.examRun' && window.legacy.saved) { window.legacy.blocked++; throw new DOMException('full','QuotaExceededError'); }
-      const result=write.call(this,k,v);
-      if(this===localStorage && k==='md.records') window.legacy.saved=true;
-      return result;
-    };
-  });
-  await click('#grade-btn'); await page.waitForSelector('.scorebig');
-  const legacySaved=await read('records'), legacyDraft=await snapshot();
-  assert.equal(legacySaved.length,4);
-  assert.equal(legacyDraft.done[0].recordId,legacySaved.at(-1).id,'옛 임시 답안에 저장 ID 없음');
-  assert.ok(await page.evaluate(()=>window.legacy.blocked>0));
-  await page.reload({waitUntil:'domcontentloaded'}); await view('records');
-  await visit('setup'); assert.equal(await page.locator('#resume').count(),0);
-  assert.deepEqual(await read('records'),legacySaved);
-  // 배포 중 구버전은 이름을 md.name에만 저장했습니다. 진행 답안에만 이어 주되,
-  // 사용자가 지운 값이나 새 시험에는 예전 성명을 다시 넣지 않습니다.
-  await click('#f [data-m="suneung"]'); await page.selectOption('[name="scope"]','one');
-  await page.selectOption('[name="subject"]','hist'); await page.selectOption('[name="omr"]','digital');
-  await click(start); await page.waitForSelector('#nm');
-  await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('md.examRun'));const s=d.run.queue[0];delete s.recordId;delete s.name;localStorage.setItem('md.name',JSON.stringify('가상 옛 성명'));localStorage.setItem('md.examRun',JSON.stringify(d));});
-  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForSelector('#nm');
-  assert.equal(await page.inputValue('#nm'),'가상 옛 성명','구버전 진행 답안의 성명 유실');
-  await page.fill('#nm','');
-  await page.reload({waitUntil:'domcontentloaded'}); await page.waitForSelector('#nm');
-  assert.equal(await page.inputValue('#nm'),'','직접 지운 성명을 저장된 옛 이름으로 되살림');
-  await click('#stop'); await confirm(); await view('home');
-  await visit('setup'); await click(start); await page.waitForSelector('#nm');
-  assert.equal(await page.inputValue('#nm'),'','새 시험에 이전 수험생 성명을 미리 채움');
-
-
   assert.deepEqual(errors, []);
   console.log('EXAM RECOVERY OK');
 } finally {

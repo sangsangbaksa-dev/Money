@@ -1,7 +1,7 @@
 /* 수능실전 — 디자인 토큰 */
 :root{
   --bg:#f5f6fa;--card:#fff;--ink:#121a2e;--ink2:#5b6478;--ink3:#626a7d;--line:#e6e8ef;--soft:#eef0f6;
-  --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#b82932;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
+  --navy:#16213e;--navy2:#22305a;--acc:#ff6a3d;--acc2:#ff8a5c;--accsoft:#fff0ea;--acctx:#c2410c;--accbtn:#d14516;--ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
   --omr:#c63852;--omrbg:#fff8f9;--omrline:#f3c7cf;--mark:#151515;
   --r:18px;--r2:12px;--r3:22px;--gap:12px;--sh:0 1px 2px rgba(18,26,46,.04),0 8px 24px rgba(18,26,46,.06);
   --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","NanumBarunGothic","NanumGothic",Roboto,"Segoe UI",system-ui,sans-serif;
@@ -11,9 +11,7 @@
   --bg:#0d111c;--card:#161c2b;--ink:#eef1f7;--ink2:#a6aec0;--ink3:#8a92a6;--line:#262e42;--soft:#1d2436;
   --accsoft:#3a2219;--acctx:#ff8a5c;--ok:#3ccb8f;--oksoft:#14322a;--bad:#ff7378;--badsoft:#3a1d22;--warn:#ffd27a;--warnsoft:#3a2f12;--sh:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);color-scheme:dark}}
 *{box-sizing:border-box}
-/* display를 따로 준 칸도 hidden이면 꼭 숨김 */
-[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);letter-spacing:-.01em;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:disabled{opacity:.5;cursor:default}
@@ -22,7 +20,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--acctx);box-shadow:0 0
 input[type=range]:focus{box-shadow:none}
 textarea{resize:vertical;min-height:72px}
 :focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
-:focus:not(:focus-visible),h1[tabindex="-1"]:focus,.et-sub b[tabindex="-1"]:focus{outline:none!important} /* 제목은 화면을 읽어 주려고 코드로 옮긴 초점이라 테두리를 그리지 않아요 */
+:focus:not(:focus-visible){outline:none}
 .examtop :focus-visible,.dday :focus-visible,.hero:focus-visible,.toast :focus-visible{outline-color:#fff}
 h1,h2,h3,h4{margin:0;letter-spacing:-.02em}
 h3{font-size:16px;font-weight:700}
@@ -75,7 +73,7 @@ body[data-view=exam] #app{padding-bottom:40px}
 .iconbtn.dark{background:rgba(255,255,255,.1);color:#fff}
 .iconbtn.dark.off{opacity:.45}
 .iconbtn.sm{width:36px;height:36px;font-size:12px;border-radius:10px}
-.head{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(40px,auto);align-items:center;gap:10px;margin-bottom:18px}
+.head{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:10px;margin-bottom:18px}
 .head h1{font-size:18px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptitle{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:4px 0 20px}
 .ptitle>div{min-width:0}
@@ -92,13 +90,11 @@ body[data-view=exam] #app{padding-bottom:40px}
 .form{display:grid;gap:14px}
 .form label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
 .form:not(.scope-one) .one{display:none}
-.form .row{align-items:flex-end}.form .row input[type=date],.form .row input[type=time]{height:44px;box-sizing:border-box}
+.form .row{align-items:flex-end}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
-.tgrid label{align-content:start}
 .empty{text-align:center;padding:40px 20px;display:grid;gap:14px;justify-items:center;color:var(--ink2)}
 .empty p{margin:0;max-width:32ch}
 .foot{color:var(--ink3);font-size:12px;text-align:center;margin:24px 0 0}
-.foot a{color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 2px}
 .spin{width:14px;height:14px;border:2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
@@ -156,7 +152,7 @@ button.tile:active,.qa:active{transform:scale(.98)}
 .banner{background:var(--accbtn);color:#fff;text-align:center;font-weight:700;padding:13px;border-radius:14px;margin-bottom:10px;font-size:17px;animation:pop .25s}
 @keyframes pop{from{transform:scale(.96);opacity:0}}
 p.note{font-size:13px;color:var(--ink2);margin:0 0 8px}
-/* 본령 전에도 수험번호를 적으니 답안지를 흐리게 하지 않아요 */
+body.locked .omr{opacity:.6}
 .lockmsg{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff4dc;color:#5c4000;border:1px solid #f1d496;border-radius:var(--r2);padding:10px 12px;margin-bottom:10px;font-size:14px}
 .lockmsg[hidden]{display:none}
 .lockmsg .btn{flex:none;min-height:38px;background:#fff;color:#5c4000}
@@ -211,7 +207,6 @@ p.note{font-size:13px;color:var(--ink2);margin:0 0 8px}
 .b.d::after{inset:-2px -4px}
 .b.s{width:30px;height:30px;border-radius:50%;font-size:13px}
 .b.s.on{color:#fff;background:var(--navy);border-color:var(--navy)}
-@media (prefers-color-scheme:dark){.b.s.on{background:var(--accbtn);border-color:#fff}}
 .sh{font-size:13px;margin:14px 0 8px;color:var(--omr)}
 .shorts{display:flex;flex-wrap:wrap;gap:8px}
 .sq{border:1px solid var(--omr);background:#fff;display:grid;justify-items:center;padding:4px}
@@ -233,8 +228,6 @@ p.note{font-size:13px;color:var(--ink2);margin:0 0 8px}
 .kb .b{margin:0}
 .ki,.kp{padding:6px 8px;text-align:center}
 .mine{text-align:center;font-weight:700}
-/* 좁은 화면에서도 '내 답'까지 한 줄에 보이게 */
-@media (max-width:460px){.kh,.kr{grid-template-columns:22px minmax(0,1fr) 40px 40px;gap:4px}.kb{gap:2px}.kb .b.s{width:clamp(25px,7.7vw,30px)}.kr .ki,.kr .kp{padding:6px 2px}}
 .sum{font-size:13px;color:var(--ink2);margin:0}.sum.bad{color:var(--bad)}
 .result{text-align:center;display:grid;gap:10px}
 .scorebig strong{font-size:64px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -258,7 +251,7 @@ article.note.solved{opacity:.5}
 .res{margin:0;font-size:14px;font-weight:600;min-height:0}
 .res.ok{color:var(--ok)}.res.no{color:var(--bad)}
 .memo{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
-article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);display:grid;gap:6px}
+article.note label{font-size:13px;font-weight:600;color:var(--ink2);display:grid;gap:6px}
 .airow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .airow .file{min-height:38px;font-size:14px}
 .aiout{background:linear-gradient(135deg,color-mix(in srgb,var(--navy) 8%,var(--card)),color-mix(in srgb,var(--acc) 6%,var(--card)));border:1px solid color-mix(in srgb,#6d5dfc 25%,transparent);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.65;margin:0}
@@ -266,8 +259,7 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 .file{cursor:pointer}
 
 /* 공부 */
-.timerc{display:grid;gap:14px;justify-items:center;align-items:center}
-.timerc>.row{align-self:stretch}
+.timerc{display:grid;gap:14px;justify-items:center}
 .ring{position:relative;width:min(200px,64vw);aspect-ratio:1;display:grid;place-items:center}
 .ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:8}
@@ -302,7 +294,7 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 .chart .area{fill:color-mix(in srgb,var(--acc) 12%,transparent)}
 .chart .line{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round}
 .chart .dot{fill:var(--card);stroke:var(--acc);stroke-width:2}
-.chart .val{fill:var(--ink);font-weight:700;font-size:11px;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
+.chart .val{fill:var(--ink);font-weight:700;font-size:11px}
 .chart .tgt{stroke:var(--ok);stroke-dasharray:4 4;stroke-width:1.5}
 .rec summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;list-style:none}
 .rec summary::-webkit-details-marker{display:none}
@@ -361,7 +353,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .quick.fcentry{grid-template-columns:1fr;margin-bottom:var(--gap)}
 .fccard{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fccard>.ch{margin:0}
-.fcface{position:relative;display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;place-content:center;justify-items:center;gap:14px;width:100%;min-height:220px;padding:30px 20px;text-align:center;background:color-mix(in srgb,var(--soft) 55%,var(--card));border:1px solid var(--line);border-radius:var(--r3);color:var(--ink);transition:transform .08s,border-color .15s}
+.fcface{position:relative;display:grid;place-content:center;justify-items:center;gap:14px;width:100%;min-height:220px;padding:30px 20px;text-align:center;background:color-mix(in srgb,var(--soft) 55%,var(--card));border:1px solid var(--line);border-radius:var(--r3);color:var(--ink);transition:transform .08s,border-color .15s}
 .fcface:active{transform:scale(.99)}
 .fcface.on{animation:fcflip .3s ease}
 @keyframes fcflip{from{transform:perspective(900px) rotateX(60deg);opacity:.2}}
@@ -370,7 +362,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fcface>.muted{font-size:13px;margin:0}
 .fcbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fcbtns>.btn{display:grid;place-items:center;align-content:center;gap:1px;min-height:54px;padding:6px 4px;white-space:normal;font-size:15px;font-weight:700}
-.fcbtns small{display:block;font-size:11px;font-weight:600;color:inherit}
+.fcbtns small{display:block;font-size:11px;font-weight:600;opacity:.85}
 .fcbtns>:nth-child(1):not(.pri){background:var(--badsoft);color:var(--bad)}
 .fcbtns>:nth-child(2):not(.pri){background:var(--warnsoft);color:var(--warn)}
 .fcbtns>:nth-child(4):not(.pri){background:var(--oksoft);color:var(--ok)}
@@ -386,28 +378,6 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fcpick input{width:20px;height:20px;margin-top:2px;padding:0;flex:none;accent-color:var(--accbtn)}
 .fcpick>span{display:grid;gap:2px;min-width:0}
 .fcprev{margin-top:12px}
-/* 암기 카드 빠른 퀴즈 */
-.fqstart,.fqend{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
-.fqstart .ch,.fqstart p,.fqend h3,.fqend p{margin:0}
-.fqset{display:grid;gap:8px}
-.fqset b{font-size:13px;font-weight:600;color:var(--ink2)}
-.fqset .chips{margin:0}
-#fq{scroll-margin-top:12px}
-.fcface.fqask{min-height:112px;padding:18px 16px;gap:8px;cursor:default}
-.fqopts{display:grid;gap:8px}
-.fqopts .btn{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:52px;height:auto;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.45;text-align:left;white-space:normal;border:1.5px solid transparent}
-.fqopts i{flex:none;width:20px;font-style:normal;font-weight:700;color:var(--ink3);text-align:center}
-.fqopts span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.fqopts .btn:disabled{opacity:1;filter:none}
-.fqopts .fqok:disabled{background:var(--oksoft);color:var(--ok);border-color:var(--ok)}
-.fqopts .fqno:disabled{background:var(--badsoft);color:var(--bad);border-color:var(--bad)}
-.fqopts .fqok i,.fqopts .fqno i{color:inherit}
-.fqopts .fqoff:disabled{opacity:.6}
-.fqfoot{display:grid;gap:12px;align-content:start;min-height:92px}
-.fqres{display:flex;gap:8px;align-items:baseline;min-height:24px;font-size:15px}
-.fqres .ok{color:var(--ok)}
-.fqres .no{color:var(--bad)}
-.fqres .muted{margin:0}
 .fcprev .row{margin-top:10px}
 
 /* 마우스가 있는 기기에서만 hover */
@@ -522,7 +492,7 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 /* 휴대폰·태블릿 손가락 터치: 누르는 영역 44px */
 @media (pointer:coarse){
   .iconbtn,.iconbtn.sm{width:var(--tap);height:var(--tap)}
-  .head{grid-template-columns:var(--tap) minmax(0,1fr) minmax(var(--tap),auto)}
+  .head{grid-template-columns:var(--tap) minmax(0,1fr) var(--tap)}
   .chipb{min-height:var(--tap)}
   .seg button{min-height:var(--tap)}
   .btn.ai,.btn.darkbtn,.lockmsg .btn,.airow .file{min-height:var(--tap)}
@@ -604,12 +574,10 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 .two>.card>h3:first-child,.ch h3{font-size:16px;font-weight:700;margin:0 0 12px}
 .ch h3{margin:0}
 .two>.card .muted{font-size:13px;line-height:1.55}
-.carry+.addrow{margin-top:8px}
-.rec [data-cut]{margin:12px 0 8px}
 .bars{margin-top:auto}
 
 /* 바로 가기: 아이콘 격자 (2칸 → 4칸) */
-.quick:not(.fcentry){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:var(--gap);align-items:stretch}
+.quick:not(.fcentry){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:var(--gap)}
 .quick:not(.fcentry) .qa{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;row-gap:4px;align-items:start;align-content:start;min-height:128px}
 .quick:not(.fcentry) .qa .ic{grid-row:auto;width:40px;height:40px;margin-bottom:6px}
 .quick:not(.fcentry) .qa b{font-size:15px;line-height:1.3}
@@ -809,8 +777,7 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .rpfoot{margin:0}
 @media print{
   body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs,body.printing-rp #rpgo,body.printing-rp .rprint button{display:none!important}
-  @page report{size:A4 portrait;margin:10mm} /* 답안지는 가로지만 리포트는 세로 한 장 */
-  body.printing-rp .rprint{display:grid;gap:8px;page:report}
+  body.printing-rp .rprint{display:grid;gap:8px}
   body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
 }
 /* 설치 후 첫 화면의 요금 안내 */
@@ -895,10 +862,4 @@ body[data-view=welcome] #tabs{display:none}
 @media (prefers-color-scheme:dark){
   .btn.ai{background:var(--navy2)}
   .aiout{border-left-color:var(--ink3)}
-}
-/* 휴대폰에서 150% 넘게 확대했을 때(폭 250px 아래): 글자와 단추를 줄바꿈해서 옆으로 넘치지 않게 해요. 답안지는 exam.css가 맡아요 */
-@media (max-width:250px){
-  body:not([data-view=exam]) #app *{min-width:0;overflow-wrap:anywhere}
-  body:not([data-view=exam]) #app :is(.btn,.chipb,.link,button:not(.b)){white-space:normal;height:auto}
-  body:not([data-view=exam]) #app :is(.row,.nh,.retry,.airow,.ch){flex-wrap:wrap}
 }

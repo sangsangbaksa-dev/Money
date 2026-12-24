@@ -29,7 +29,7 @@ export function register(api) {
     return [...new Set(out)].slice(0, 80);
   };
   // 주제별 가장 최근 점수 → 70% 아래면 다시 써 볼 주제
-  const retry = log => { const m = {}; log.forEach(x => { const k = `${x.subj}\n${x.topic}`; if (!m[k] || m[k].d <= x.d) m[k] = x; }); return Object.values(m).filter(x => x.score < 70).sort((a, b) => a.score - b.score); };
+  const retry = log => { const m = {}; log.forEach(x => { if (!m[x.topic] || m[x.topic].d <= x.d) m[x.topic] = x; }); return Object.values(m).filter(x => x.score < 70).sort((a, b) => a.score - b.score); };
 
   function blankView() {
     const log = blankLog(), dr = draftOf(), re = retry(log);

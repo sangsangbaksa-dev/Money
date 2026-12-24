@@ -2,7 +2,6 @@
 // 화면: ex-pace 시간 배분 플래너, ex-grade 내신 성적 계산기 (나머지 ex-target·ex-mistake·ex-dday·ex-compare는 exam2.js)
 // 아이콘과 exam 도구 목록(6개 전부)은 목록 순서를 지키려고 여기서 한꺼번에 등록해요.
 // 저장 키: ex.pace, ex.grade
-import { printInProgress, printPageOnly } from '../../core/ui.js';
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, fmt, num, isObj } = api;
   const uid = api.newId; // api.uid는 기기 아이디(항상 같은 값)라 기록 아이디로 쓰면 안 돼요
@@ -154,16 +153,21 @@ export function register(api) {
     };
     $('#exp-new') && ($('#exp-new').onclick = () => { paceDraft = newPlan(); paceView(); });
     $('#exp-print').onclick = () => {
-      if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
       $('#exp-print-area').innerHTML = paceTable(d, true) + '<p class="ex-printnote">수능실전 시간 배분 플래너로 만든 표입니다.</p>';
-      printPageOnly('ex-printing');
+      printOnly();
     };
     $('#exp-plans')?.addEventListener('click', e => {
       const l = e.target.closest('[data-load]'), x = e.target.closest('[data-pdel]');
       if (l) { const p = plans.find(q => q.id === l.dataset.load); if (p) { paceDraft = JSON.parse(JSON.stringify(p)); paceDraft.segs = arr(paceDraft.segs).filter(isObj); paceView(); toast('계획을 불러왔습니다'); window.scrollTo?.(0, 0); } }
       if (x) { const p = plans.find(q => q.id === x.dataset.pdel); if (!p) return; ask(`'${p.name}' 계획을 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; store.set(PACE_KEY, { plans: plans.filter(q => q.id !== p.id) }); if (paceDraft?.id === p.id) paceDraft.id = ''; paceView(); }); }
     });
+  }
+  function printOnly() {
+    document.body.classList.add('ex-printing');
+    const done = () => { document.body.classList.remove('ex-printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => { try { window.print(); } catch {} setTimeout(done, 1500); }, 50);
   }
 
   // ═════════ 2. 내신 성적 계산기 ═════════
