@@ -115,6 +115,7 @@ function listMulti(s, q) {
 // 배점이 정답보다 앞에 오는 표인지("번호 배점 정답", "1번(2점) 3"). 모르고 읽으면 배점이 정답으로 들어가요
 function pointsFirst(s) {
   const head = s.slice(0, Math.max(0, s.search(/[①-⑤\d]/))).split('\n').filter(l => l.includes('배점') && l.includes('정답')).sort((a, b) => /문항|문번|번호/.test(b) - /문항|문번|번호/.test(a))[0];
+  if (!head && /배점\s+정답\s*$/.test(s.slice(0, Math.max(0, s.search(/[①-⑤\d]/))))) return true; // 머리글이 칸마다 한 줄씩 복사된 표
   return head ? head.indexOf('배점') < head.indexOf('정답') : /^\D*\d{1,3}[ \t]*번?[).:]?[ \t]*[([]?[ \t]*\d+(?:\.\d+)?[ \t]*점/.test(s);
 }
 // 머리글도 '점'도 없이 "번호 배점 정답"만 복사한 표인지. 셋째 칸만 동그라미이거나, 둘째 칸 합계만 만점일 때 그렇게 봐요
@@ -148,6 +149,20 @@ function table(tok, spec, step) {
   return { key, pts, multi };
 }
 
+// "1 13524 6 24135 11 …"처럼 5개(10개)마다 시작 번호를 끼워 적은 것. 시작 번호와 개수가 끝까지 맞을 때만 "번호 정답" 순서로 바꿔요. 아니면 []
+function everyFive(tok, { q, short }, size) {
+  const out = []; let p = 1;
+  for (let i = 0; i < tok.length;) {
+    if (p > q || +tok[i++] !== p) return [];
+    for (const end = Math.min(q + 1, p + size); p < end;) {
+      const t = tok[i++] ?? '', glued = !short.includes(p) && /^[1-5]{2,10}$/.test(t);
+      if (!t || (glued && (p + t.length > end || short.some(n => n > p && n < p + t.length)))) return [];
+      for (const c of glued ? t : [t]) out.push(String(p++), c);
+    }
+  }
+  return p === q + 1 ? out : [];
+}
+
 // spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수}, max: 만점(배점 칸을 가려낼 때만 써요) }
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
@@ -176,6 +191,9 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   // 한 줄로 붙은 표는 unlabel이 머리글을 떼어 내니 원래 줄에서 머리글을 찾아요
   const named = raw.filter((l, i) => !junk(lines[i])).join('\n'), flip = pointsFirst(named), headed = /배점/.test(named);
   const order = tok => tok.length % 3 === 0 && (flip || (!headed && pointsMiddle(tok, max))) ? tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]) : tok;
+  for (const src of q > 5 ? [s.replace(IN_TABLE, ` ${MULTI} `), s] : []) for (const size of [5, 10]) {
+    const t = table(everyFive(tokens(src), spec, size), spec, 2); if (t) return { ...t, over: [], extra: 0, table: true };
+  }
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
   for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s, dotted(s)]) {
     const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
@@ -188,6 +206,12 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   // 번호 없이 정답·배점 두 칸만 복사한 표. 한 줄 정답으로 읽으면 배점이 다음 문항의 답이 돼요
   const cells = s.split('\n').map(l => tokens(l).length).filter(Boolean);
   if (looksTable(s) || (q >= 5 && cells.length === q && cells.every(n => n === 2))) return refuse(PAIRUP);
+  // "13524-24135-…"처럼 묶음을 나눈 기호는 빈 문항이 아니에요. 앞의 세 묶음 크기가 같고, 띄어 읽어 문항 수와 꼭 맞을 때만 그렇게 봐요
+  const parts = s.split(/[-_.·;；、]/).map(x => digits(x).replace(/\D/g, '').length);
+  if (parts.length > 3 && parts[0] && parts[0] === parts[1] && parts[1] === parts[2]) {
+    const r = parseKey(s.replace(/[-_.·;；、]/g, ' '), { q, short, nch, max });
+    if (!r.why && !r.table && !r.extra && !r.over.length && Object.values(r.key).filter(Boolean).length + r.multi.length === q) return r;
+  }
   const lm = listMulti(s, q); if (lm === null) return refuse('쉼표가 복수 정답인지 묶음을 나눈 것인지 알 수 없어 채우지 않았습니다. 쉼표를 지우고 다시 붙여 넣으세요');
   const list = lm.replace(WORDS, ' ').replace(/[()[\]|:/&]/g, ' ');
   const key = {}, over = [], multi = []; let p = 1, extra = 0;

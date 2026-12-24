@@ -66,7 +66,8 @@ export function omrscan() {
   ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
     <div class="cetools"><label class="link" tabindex="0" role="button">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
   <div id="printsheet"></div>`;
-  bindResume(omrscan);
+  // 답안을 버려도 이 화면을 다시 그리지 않고 안내 카드만 치웁니다. 다시 그리면 골라 둔 시험지와 적던 정답이 사라집니다.
+  bindResume(() => $('.resumerun')?.remove());
   if (scanDraft) drawReview();
   $('#scango').onclick = async e => {
     const btn = e.currentTarget; if (btn.dataset.busy) return;

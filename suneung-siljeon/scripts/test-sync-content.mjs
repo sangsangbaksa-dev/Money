@@ -38,6 +38,12 @@ result=await sync(['study'],[row('study',theirs,3000)]);
 assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'처음 로그인할 때 계정의 공부 기록 유실');
 m.clear();put('study',mine);put('kvStamp',{study:1000});put('lastSync',1);
 await sync(['study'],[row('study',theirs,3000)]);assert.deepEqual(value('study'),theirs);
+// 맞춰 쓰던 두 기기에서 같은 기능을 따로 처음 쓴 경우: 다른 자료의 기준은 있고 이 자료만 기준이 없습니다. 나중에 저장한 쪽이 앞 기기의 자료를 지우면 안 됩니다.
+for(const stamp of [1000,9000]){
+  m.clear();put('study',mine);put('kvStamp',{study:stamp,cfg:500});put('lastSync',1);put('cfg',cfg);put('kvBase',{cfg:{t:500,d:hash(cfg)}});
+  await sync(['study','cfg'],[row('study',theirs,3000),row('cfg',cfg,500)]);
+  assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'두 기기에서 따로 처음 만든 공부 기록 유실');
+}
 
 // ── 진짜 account.js와 store.js를 가짜 서버에 붙여 봅니다(바깥 요청 없음).
 const { registerHooks } = await import('node:module');
@@ -105,6 +111,11 @@ else {
   assert.deepEqual(await Promise.all([one, two]), [true, true]); clearTimeout(S.syncT);
   assert.deepEqual(db.user_data.find(r => r.key === 'study').value.map(x => x.id), ['a', 'b']);
 
+  // 서버가 답하지 않을 때: 앞의 동기화가 1분을 다 기다리고 끝났으면 로그아웃 확인이 1분을 또 기다리지 않습니다.
+  const timer = globalThis.setTimeout; let waits = 0; globalThis.setTimeout = (f, ms, ...a) => timer(f, ms === 60000 ? (waits++, 20) : ms, ...a);
+  hold = new Promise(() => {}); assert.deepEqual(await Promise.all([S.runSync(), S.runSync()]), [false, false]); assert.equal(waits, 1, '무응답 뒤 또 기다림');
+  hold = null; globalThis.setTimeout = timer; assert.equal(await S.runSync(), true);
+
   // 계정 한도가 찼을 때: 기록은 기기에 남고, 한 줄씩 끝없이 다시 보내지 않으며, 자리가 나면 모두 올라갑니다.
   full = true; posts = 0; S.store.set('records', [...value('records'), ...Array.from({ length: 120 }, (_, i) => rec('n' + i))]); clearTimeout(S.syncT);
   assert.equal(await S.runSync(), false); assert.ok(posts < 12, '요청 ' + posts); assert.equal(value('records').length, 122);
@@ -113,7 +124,9 @@ else {
   // 로그아웃은 이 기기만. 사본은 지워지고, 로그인이 저절로 풀린 때에는 사본이 남아 안내합니다.
   auth.cb('SIGNED_OUT', null); m.delete('sb-oqcousmcmsabxnqigmfo-auth-token'); await wait(5); assert.ok(acct.leftover()); assert.equal(value('records').length, 122);
   auth.cb('SIGNED_IN', { user: auth.user }); await wait(5); clearTimeout(S.syncT);
-  await acct.signOut(); assert.deepEqual(calls, [{ scope: 'local' }]); assert.equal(value('records'), null); assert.ok(!acct.leftover());
+  // 앞 계정의 '양이 많아' 안내는 로그아웃한 뒤 다음 계정에 보이지 않습니다.
+  full = true; S.store.set('records', [...value('records'), rec('last')]); clearTimeout(S.syncT); assert.equal(await S.runSync(), false); assert.ok(S.syncProblem);
+  await acct.signOut(); assert.deepEqual(calls, [{ scope: 'local' }]); assert.equal(value('records'), null); assert.ok(!acct.leftover()); assert.equal(S.syncProblem, '');
 
   // 가입·로그인 오류 문구
   const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../public/js/views/account.js', import.meta.url), 'utf8');

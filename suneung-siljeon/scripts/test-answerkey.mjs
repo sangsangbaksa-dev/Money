@@ -250,4 +250,32 @@ t('붙여 넣은 뒤 표에서 고친 답은 상자에 더 적어도 그대로�
   target[2] = '4'; input.onfocus(); type('13524', 'insertFromPaste'); assert.equal(target[2], '3');
   reset(); assert.equal(input.value, '');
 });
+t('5개마다 시작 번호를 적은 정답은 한 줄로 붙어도 번호가 답으로 밀리지 않음', () => {
+  const a5 = n => [...Array(n)].map((_, i) => '13524'[i % 5]), rows = a => a.reduce((o, v, i) => (i % 5 ? o[o.length - 1].push(v) : o.push([v]), o), []);
+  for (const q of [20, 25, 45]) for (const j of ['', ' ', ', ']) for (const n of ['', '.', '번']) for (const br of [' ', '\n', ' / '])
+    assert.equal(vals(parseKey(rows(a5(q)).map((r, i) => `${i * 5 + 1}${n} ${r.join(j)}`).join(br), { q, max: 50 })), a5(q).join(','), `${q} ${j} ${n} ${br}`);
+  // 우연히 "번호 정답 배점" 세 칸으로도 말이 되는 답
+  const tricky = [...'12343', ...'23142', ...'14253', ...'25134'];
+  assert.equal(vals(parseKey(rows(tricky).map((r, i) => `${i * 5 + 1} ${r.join(' ')}`).join(' '), { q: 20, max: 50 })), tricky.join(','));
+  const m = [...'135241352413524', 12, 3, 240, 5, 18, 40, 7, ...'352413', 28, 110].map(String);
+  assert.equal(vals(parseKey(rows(m).map((r, i) => `${i * 5 + 1}. ${r.join(' ')}`).join(' '), math)), m.join(','));
+  assert.equal(vals(parseKey('1. 13524 6. 13524 11. 13524 16. 12 3 240 5 18 21. 40 7 352 26. 413 28 110', math)), m.join(','));
+});
+t('묶음을 나눈 줄표·마침표는 빈 문항으로 세지 않고, 모르는 문항의 -는 그대로 비움', () => {
+  assert.equal(vals(parseKey('13524-13524-13524-13524', { q: 20 })), [...'13524135241352413524'].join(','));
+  assert.equal(vals(parseKey('1.3.5.2.4\n1.3.5.2.4', { q: 10 })), [...'1352413524'].join(','));
+  assert.equal(vals(parseKey('13524-13524-13524-12-3-240-5-18-40-7-352413-28-110', math)), [...'135241352413524', 12, 3, 240, 5, 18, 40, 7, ...'352413', 28, 110].join(','));
+  assert.equal(vals(parseKey('1352- 13-24', { q: 10 })), '1,3,5,2,,1,3,,2,4');
+  assert.equal(parseKey('13524 1-3524 13524 135241', { q: 20 }).extra, 2); // 빈 문항이 섞인 채 넘치면 예전처럼 알려요
+});
+t('머리글이 칸마다 한 줄씩 복사된 "번호 배점 정답" 표', () => {
+  const r = parseKey('문항번호\n배점\n정답\n' + [...Array(20)].map((_, i) => `${i + 1}\n${i % 2 ? 3 : 2}\n${'13524'[i % 5]}`).join('\n'), { q: 20, max: 50 });
+  assert.equal(r.key[2], '3'); assert.equal(r.key[3], '5'); assert.equal(r.pts[2], 3);
+});
+t('상자를 비우고 다른 시험의 정답을 새로 치면 앞에서 고친 칸이 남지 않음', () => {
+  const input = { value: '' }, target = {}, noop = () => {}, type = v => { input.value = v; input.oninput({ inputType: 'insertText' }); };
+  bindBulk({ input, target, pts: {}, includePoints: true, spec: { q: 5 }, msg: {}, draw: noop, remember: noop });
+  input.onfocus(); type('13524'); target[2] = '4'; input.onfocus(); type(''); assert.equal(target[2], '4');
+  type('23145'); assert.deepEqual(target, { 1: '2', 2: '3', 3: '1', 4: '4', 5: '5' });
+});
 console.log('ANSWERKEY OK');

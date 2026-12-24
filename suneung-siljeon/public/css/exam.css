@@ -191,6 +191,8 @@
 .result .wrong{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-variant-numeric:tabular-nums;gap:2px}
 .result .wrong span{padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
 .result .wrong span:last-child{border-bottom:0}
+/* ①~⑤는 글자 안의 숫자가 작아서 휴대폰에서 안 읽혀요. 글자만 키우고 줄 높이는 그대로 둬요 */
+.result .wrong .cn{font-style:normal;font-size:1.3em;line-height:1;vertical-align:-.08em}
 .rfold{transition:border-color .15s,box-shadow .2s}
 .rfold[open]{border-color:var(--line);box-shadow:var(--sh)}
 .rfold>summary b{font-weight:700;color:var(--ink)}
@@ -427,7 +429,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .sheet .dcol:has(.wr){grid-template-rows:calc(4 * var(--u)) calc(17 * var(--u))}
 .sheet .dcol i{font-style:normal;color:var(--omr)!important;font-size:calc(6.5 * var(--u))!important;min-height:0;line-height:1}
 .sheet .wr{width:calc(12 * var(--u));height:calc(14 * var(--u));border:1px solid var(--omr);font:700 calc(8 * var(--u))/calc(13 * var(--u)) ui-monospace,monospace;margin:0}
-.sheet .dash{flex:none;align-self:start;margin-top:calc(14 * var(--u));width:calc(6 * var(--u));text-align:center;font-size:calc(8 * var(--u));font-weight:700;color:var(--omr);border-right:1px solid var(--hair)}
+.sheet .dash{flex:none;box-sizing:border-box;padding-top:calc(14 * var(--u));width:calc(6 * var(--u));text-align:center;font-size:calc(8 * var(--u));font-weight:700;color:var(--omr);border-right:1px solid var(--hair)}
 /* 감독관 확인 */
 .sheet .sign{display:grid;grid-template-columns:calc(34 * var(--u)) calc(26 * var(--u)) 1fr}
 .sheet .sign>i{font-size:calc(7.2 * var(--u))}
