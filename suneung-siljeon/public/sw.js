@@ -148,7 +148,7 @@ async function activateCaches() {
           if (!await to.match(req)) await to.put(req, await from.match(req));
         }
       } catch { continue; } // 공간이 부족하면 원본을 보존하고 다음 업데이트 때 재시도
-    } else if (!/^(markingday|suneung-siljeon)-v\d+-(core|run)$/.test(key)) continue;
+    } else if (!/^(markingday|suneung-siljeon)-/.test(key)) continue; // 다른 서비스의 캐시는 건드리지 않음
     await caches.delete(key);
   }
   await self.clients.claim();
