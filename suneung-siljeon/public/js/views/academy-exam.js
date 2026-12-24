@@ -3,7 +3,7 @@ import { ask, icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
-import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
+import { fitSheets, scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
 import { ansStr, classNotice, mendExam, mendResult, typeAnalysis, classStats as stats, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
@@ -153,7 +153,7 @@ export async function examPage(ctx) {
     $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글이 복사되었습니다. 이름과 개인 점수는 포함되지 않습니다.'); } catch { toast('복사하지 못했습니다.'); } });
     $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
-  if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
+  if (ctx.tab === 'print') { fitSheets(); $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets')); }
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
 }
 

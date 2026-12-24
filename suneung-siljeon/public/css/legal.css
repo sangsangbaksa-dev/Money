@@ -17,4 +17,4 @@ h3{margin:32px 0 8px;font-size:21px}
 p{margin:0}
 .small{font-size:15px;margin:12px 0 42px}
 @media(max-width:460px){body{font-size:16px}.brand{font-size:18px;gap:7px}.btn{padding:6px 13px}.small{margin-bottom:24px}}
-@media print{.nav{display:none}.doc{padding:0}body{font-size:11pt}h3{break-after:avoid}}
+@media print{:root{color-scheme:light;--paper:white;--ink:#121f43;--body:#41516f;--rule:#dce4f3;--tag:#eaf0ff;--blue:#2448c1}.nav{display:none}.doc{padding:0}body{font-size:11pt}h3{break-after:avoid}}

@@ -397,7 +397,7 @@ export function checkSheet(sess) {
       const b = e.target.closest('[data-a]'); if (b) { d.remove(); if (b.dataset.a !== '1') back(); res(b.dataset.a === '1'); }
     };
     d.cancel = () => { back(); res(false); };
-    document.body.append(d); ($('[data-field]', d) || $('[data-a="1"]', d))?.focus();
+    document.body.append(d); ($('[data-field]', d) || $('[data-a="1"]', d))?.focus({ preventScroll: true });
   });
 }
 export function jumpTo(q) {

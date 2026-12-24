@@ -132,11 +132,11 @@
 .memodot{display:inline-block;width:6px;height:6px;margin-left:4px;border-radius:50%;background:var(--acc);vertical-align:middle}
 
 /* 시험 중 단축키 표 */
-.keysheet { max-width: 340px; }
+.keysheet { max-width: 440px; } /* 340px에선 긴 키(Backspace·Delete·0) 옆 설명이 한두 글자씩 줄바꿈됐어요 */
 .keysheet h3 { margin: 0 0 10px; }
 .keysheet .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
 .keysheet dt, .keysheet dd { margin: 0; }
-.keysheet kbd { display: inline-block; min-width: 1.8em; padding: 2px 7px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: 600 13px/1.4 ui-monospace, monospace; text-align: center; white-space: nowrap; opacity: .85; }
+.keysheet kbd { display: inline-block; min-width: 1.8em; padding: 2px 7px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: 600 12px/1.4 ui-monospace, monospace; text-align: center; white-space: nowrap; opacity: .85; }
 @media (hover: none) and (pointer: coarse) { .examctl .keysbtn { display: none; } }
 
 /* ───────── 다듬기: 아이콘 · 시험 상단 · OMR · 결과 ───────── */
@@ -358,9 +358,10 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .cetools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:2px}
 .cetools .link{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px}
 .cetools .ic{width:16px;height:16px}
-.scanbtns{align-items:center;flex-wrap:wrap}
-.scanor{color:var(--ink3);font-size:13px}
-.scanman{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+/* .form .row(아래 맞춤)·.form label(세로 칸)보다 우선해야 '또는'과 문항 수가 단추와 한 줄 가운데에 놓여요 */
+.form .row.scanbtns{align-items:center;flex-wrap:wrap}
+.scanbtns>.scanor{flex:none;min-width:0;color:var(--ink3);font-size:13px}
+.form .scanman{display:inline-flex;flex:none;min-width:0;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
 .scanman input{width:72px}
 /* AI 탭 */
 .aitiles .qa .ic{color:var(--acctx)}
@@ -721,4 +722,9 @@ body[data-view=exam] .toast{pointer-events:none}
   .omr-name-assist .name-assist-grid{height:2880px}
   .omr-name-assist .ngc{grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr))}
   .omr-name-assist .ngch+.ngch{border-left:0;border-top:1px solid var(--omr)}
+}
+/* 휴대폰 가로(낮은 화면): 시계 막대가 화면 1/3을 차지해 답안지가 몇 줄만 보이던 것. 위아래 여백과 지금 시각 줄을 줄여요 */
+@media (max-height:480px) and (orientation:landscape) and (max-width:999px){
+  body[data-view=exam] .examtop:not(.watch-only){padding-top:6px;padding-bottom:6px;row-gap:6px}
+  body[data-view=exam] .examtop:not(.watch-only) #now{display:none}
 }
