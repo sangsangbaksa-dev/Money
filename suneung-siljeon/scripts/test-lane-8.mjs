@@ -38,8 +38,8 @@ globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visib
 globalThis.window = Object.assign(new EventTarget(), {
   localStorage: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) },
 });
-let channel;
-globalThis.BroadcastChannel = class { constructor() { channel = this; } postMessage() {} };
+const channels = new Map();
+globalThis.BroadcastChannel = class { constructor(name) { channels.set(name, this); } postMessage() {} };
 
 const rec = await import('../public/js/lib/exam-recordings.js');
 const track = rec.recordingFor('kor', 'start');
@@ -89,7 +89,10 @@ const reordered = [...stored]; stored.clear();
 for (const [k, v] of reordered.reverse()) stored.set(k, v);
 const seen = [];
 const off = rec.onRecordingsChange(kind => seen.push(kind));
-await channel.onmessage();
+const first = channels.get('suneung-siljeon-exam-audio').onmessage({data:'changed'});
+const second = channels.get('markingday-exam-audio').onmessage({data:'changed'});
+assert.equal(first, second, '동시에 받은 두 이름의 알림은 한 번만 읽어야 함');
+await first;
 off();
 assert.deepEqual(seen.filter(kind => kind === 'recordings'), []);
 
