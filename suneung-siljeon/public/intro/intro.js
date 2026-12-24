@@ -83,13 +83,19 @@ function prepareInvite() {
   select.addEventListener('change', change);
   const share = $('#set-share');
   share.hidden = typeof navigator.share !== 'function';
-  $('#set-save').addEventListener('click', () => {
+  // 글꼴을 기다려야 하면 저장이 끝난 뒤 결과를 안내합니다. 두 번 누름의 두 번째는 버립니다.
+  $('#set-save').addEventListener('click', async e => {
+    if (e.detail > 1) return;
+    const url = start.href;
+    let ok = true;
     try {
-      saveTrialImage(select.value, seed, null, $('.meet-top img'), $('.meet-buddy'));
-      note.textContent = '초대장 다운로드를 요청했습니다.';
-    } catch {
-      note.textContent = '저장할 수 없습니다. 초대 링크를 복사해 주세요.';
-    }
+      const job = saveTrialImage(select.value, seed, null, $('.meet-top img'), $('.meet-buddy'));
+      if (typeof job?.then === 'function') {
+        note.textContent = '이미지를 준비하고 있습니다.';
+        ok = (await job) !== false;
+      }
+    } catch { ok = false; }
+    if (url === start.href) note.textContent = ok ? '초대장 다운로드를 요청했습니다.' : '저장할 수 없습니다. 초대 링크를 복사해 주세요.';
   });
   for (const button of [copy, share]) button.addEventListener('click', async () => {
     const url = start.href;

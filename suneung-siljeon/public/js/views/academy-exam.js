@@ -3,9 +3,10 @@ import { ask, icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { saveCsv as downloadCsv } from '../core/csv.js';
-import { scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
+import { fitSheets, scanHtml, sheetHtml, wireScan } from './academy-sheet.js';
+import { sameSpots } from '../lib/omrsheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classNotice, mendExam, mendResult, typeAnalysis, classStats as stats, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, mendExam, mendResult, typeAnalysis, classStats as stats, nameLabels, parseAns, parsePoints, parseTags, r1, rankOf, wrongOf } from '../domain/academy.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
@@ -85,7 +86,9 @@ export function examEdit({ org, cls, exam: x0, back }) {
     try { await submit(); } finally { saving = false; }
   };
   const submit = async () => {
-    const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k);
+    const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k), { extra } = keyCheck(f.elements.a.value, n, k);
+    // 정답을 문항 수보다 많이 적었으면 한 칸씩 밀렸을 수 있어요(문항 수를 줄이는 중이면 남는 게 당연해서 안 물어요)
+    if (extra && (!x0 || n >= +x0.n) && !(await ask(`정답이 문항 수(${n})보다 ${extra}개 많습니다. 앞에서부터 ${n}개만 저장되므로 번호가 밀리지 않았는지 확인해 주세요. 이대로 저장하시겠습니까?`, '저장'))) return;
     if (a.length < n || a.some(v => !v)) { if (!(await ask(`정답이 ${a.filter(Boolean).length}/${n}문항만 입력되었습니다. 빈 문항은 모든 학생이 오답 처리됩니다. 이대로 저장하시겠습니까?`, '저장'))) return; }
     while (a.length < n) a.push(0);
     const P = parsePoints(f.elements.p.value, n);
@@ -97,6 +100,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
     const b = $('button.pri', f); b.disabled = true;
+    const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {
       const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) });
       keepTexts(saved.id, qt);
@@ -110,7 +114,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
         catch { b.disabled = false; return toast('시험은 저장되었으나 채점 결과를 불러오지 못했습니다. 저장을 한 번 더 눌러 주세요.'); }
       }
       if (left) { b.disabled = false; return toast(`시험은 저장되었으나 ${left}명을 다시 채점하지 못했습니다. 저장을 한 번 더 눌러 주세요.`); }
-      toast(done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.');
+      toast((done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.') + reprint);
       // 저장하는 동안 뒤로 갔으면 지금 보는 화면을 덮지 않아요
       if (f.isConnected) examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
@@ -153,24 +157,24 @@ export async function examPage(ctx) {
     $('#acnotice')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.text); toast('반 공지 글이 복사되었습니다. 이름과 개인 점수는 포함되지 않습니다.'); } catch { toast('복사하지 못했습니다.'); } });
     $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
-  if (ctx.tab === 'print') $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets'));
+  if (ctx.tab === 'print') { fitSheets(); $('#acdoprint')?.addEventListener('click', () => doPrint('#acsheets')); }
   $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, st.find(s => s.id === b.dataset.one), byR, rs));
 }
 
 function gradeHtml(x, st, byR) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다. 반의 학생 명단을 먼저 등록해 주세요.</p></div>`;
   if (!(x.answers || []).some(v => +v)) return `<div class="card"><p class="muted">정답이 아직 없습니다. "시험 수정"에서 정답을 입력해 주세요.</p></div>`;
-  const done = st.filter(s => byR[s.id]).length;
+  const done = st.filter(s => byR[s.id]).length, L = nameLabels(st);
   return `<div class="card"><div class="dash-title"><h2>답 입력 <small id="acdone">${done}/${st.length}명 채점</small></h2></div>
     <p class="muted">학생이 마킹한 답을 숫자로 이어서 입력합니다. 마킹하지 않은 문항은 0 또는 -로 입력하세요. Enter를 누르면 저장 후 다음 학생으로 이동하며, 위아래 방향키로 줄을 옮길 수 있습니다.</p>
-    <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(s.name)}</b>
-      <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr((r.answers || []).slice(0, x.n))) : ''}" placeholder="${x.n}문항" aria-label="${esc(s.name)} 답">
+    <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(L[s.id])}</b>
+      <input data-i="${i}" inputmode="numeric" autocomplete="off" value="${r ? esc(ansStr((r.answers || []).slice(0, x.n))) : ''}" placeholder="${x.n}문항" aria-label="${esc(L[s.id])} 답">
       <span class="acsc">${r ? `${r1(r.score)}<small>/${r1(r.max)}</small>` : ''}</span></div>`; }).join('')}</div>
     ${pasteHtml(x)}
     <button class="btn pri" id="acsaveall">입력한 것 모두 저장</button></div>`;
 }
 function wireGrade(ctx, x, st, byR) {
-  const rows = $$('.acgr');
+  const rows = $$('.acgr'), nameOf = r => $('b', r).textContent, skip = m => Object.assign(new Error(m), { skip: true });
   const live = row => {
     const all = parseAns($('input', row).value, 999, x.choices), a = all.slice(0, x.n), g = A.grade(x, a), over = all.length - x.n;
     const note = over > 0 ? `${over}개 더 입력` : a.length < x.n ? `${a.length}/${x.n}` : '';
@@ -187,9 +191,11 @@ function wireGrade(ctx, x, st, byR) {
   const saveRow = async row => {
     const inp = $('input', row), v = inp.value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
     if (!v) { if (old) { await A.delResult(old.id); delete byR[s.id]; count(); } inp.defaultValue = ''; return; }
-    const a = parseAns(v, x.n, x.choices);
+    const all = parseAns(v, 999, x.choices), a = all.slice(0, x.n);
     // 한글 자판 등으로 숫자가 하나도 안 들어갔으면 0점으로 저장하지 않아요
-    if (!a.length) throw new Error(`${s.name} 답에 숫자가 없습니다. 숫자로 입력해 주세요.`);
+    if (!a.length) throw skip(`${nameOf(row)} 답에 숫자가 없습니다. 숫자로 입력해 주세요.`);
+    // 한 문항을 더 쳤으면 그 뒤가 모두 밀려 틀린 점수가 돼요. 잘라서 저장하지 않아요
+    if (all.length > x.n) throw skip(`${nameOf(row)} 답이 문항 수보다 ${all.length - x.n}개 많습니다. 더 입력한 답을 지워 주세요.`);
     while (a.length < x.n) a.push(0);
     const kept = old?.answers || [];
     if (old && ansStr(kept.slice(0, x.n)) === ansStr(a)) { inp.defaultValue = v; return; }
@@ -210,20 +216,22 @@ function wireGrade(ctx, x, st, byR) {
   });
   wirePaste(x, st);
   $('#acsaveall')?.addEventListener('click', async e => {
-    const btn = e.target; btn.disabled = true; const bad = []; // 숫자 없는 줄은 건너뛰고 나머지 학생은 계속 저장해요
+    const btn = e.target; btn.disabled = true; const bad = []; // 숫자가 없거나 답이 넘치는 줄은 건너뛰고 나머지 학생은 계속 저장해요
+    // 문항 수보다 적게 적은 답은 빈칸으로 채점돼요. 한 문항을 빠뜨린 실수일 수 있어 저장한 뒤 누구인지 알려요
+    const few = rows.map(r => [nameOf(r), parseAns($('input', r).value, 999, x.choices).length]).filter(([, k]) => k && k < x.n).map(([m, k]) => `${m}(${k}/${x.n})`);
     try {
-      for (const r of rows) { try { await save(r); } catch (er) { if (/숫자/.test(er?.message || '')) bad.push($('b', r).textContent); else throw er; } }
+      for (const r of rows) { try { await save(r); } catch (er) { if (er?.skip) bad.push(nameOf(r)); else throw er; } }
       // 저장하는 동안 고친 칸이 남았으면 화면을 넘기지 않아요
-      const left = rows.filter(r => { const i = $('input', r); return i.value.trim() !== i.defaultValue.trim() && !bad.includes($('b', r).textContent); }).length;
+      const left = rows.filter(r => { const i = $('input', r); return i.value.trim() !== i.defaultValue.trim() && !bad.includes(nameOf(r)); }).length;
       if (left) { toast(`저장하는 동안 고친 답이 ${left}개 있습니다. "입력한 것 모두 저장"을 다시 눌러 주세요.`); btn.disabled = false; return; }
-      if (bad.length) { toast(`나머지는 저장했습니다. ${bad.join(', ')} 답에 숫자가 없어 제외했습니다.`); btn.disabled = false; return; }
-      toast('모두 저장되었습니다.'); if (btn.isConnected) { ctx.tab = 'report'; examPage(ctx); }
+      if (bad.length) { toast(`나머지는 저장했습니다. ${bad.join(', ')} 답은 숫자가 없거나 문항 수보다 많아 제외했습니다.`); btn.disabled = false; return; }
+      toast('모두 저장되었습니다.' + (few.length ? ` 답이 문항 수보다 적은 학생: ${few.slice(0, 3).join(', ')}${few.length > 3 ? ` 외 ${few.length - 3}명` : ''}. 남은 문항은 빈칸으로 채점했습니다.` : '')); if (btn.isConnected) { ctx.tab = 'report'; examPage(ctx); }
     } catch (er) { fail(er); btn.disabled = false; }
   });
 }
 
 function reportHtml(x, st, byR) {
-  const S = stats(x, st, byR);
+  const S = stats(x, st, byR), L = nameLabels(st);
   if (!S.got.length) return `<div class="card"><p class="muted">채점한 학생이 없습니다. 채점 탭에서 답을 입력하면 성적표가 바로 생성됩니다.</p></div>`;
   // 정답을 안 넣은 문항(서술형 등)은 아무도 못 맞혀 0%라 "어려운 문항"에서 빼요
   const keyed = i => +x.answers?.[i] > 0, hard = S.rate.map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 5);
@@ -236,15 +244,15 @@ function reportHtml(x, st, byR) {
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 개인 성적표</small></h3>
     <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
-    ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(g.s.name)}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
+    ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(L[g.s.id])}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${wrongOf(g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
-    ${st.length > S.got.length ? `<p class="muted small">아직 채점하지 않은 학생: ${st.filter(s => !byR[s.id]).map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
+    ${st.length > S.got.length ? `<p class="muted small">아직 채점하지 않은 학생: ${st.filter(s => !byR[s.id]).map(s => esc(L[s.id])).join(', ')}</p>` : ''}</div>`;
 }
 // 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 학생 줄 끝에 점수 빈칸
 function saveCsv(cls, x, st, byR) {
-  const S = stats(x, st, byR), qs = Array.from({ length: x.n }, (_, i) => i);
+  const S = stats(x, st, byR), L = nameLabels(st), qs = Array.from({ length: x.n }, (_, i) => i);
   const head = ['등수', '이름', '점수', '만점', '틀린 문항', ...qs.map(i => `${i + 1}번`)];
-  const row = (rank, s, r) => [rank, s.name, r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? wrongOf(r).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
+  const row = (rank, s, r) => [rank, L[s.id], r ? r1(r.score) : '', r ? r1(r.max) : S.max, r ? wrongOf(r).join(' ') : '', ...qs.map(i => (r && +r.answers[i]) || '')];
   const rows = [head, ...S.got.map(g => row(rankOf(S.got, g.r.score), g.s, g.r)), ...st.filter(s => !byR[s.id]).map(s => row('', s, null)),
     // 맨 아래 두 줄: 정답과 문항별 정답률(원장님이 엑셀에서 문항 분석할 때 씀)
     ['', '정답', '', '', '', ...qs.map(i => +x.answers?.[i] || '')], ['', '정답률(%)', '', '', '', ...qs.map(i => S.rate[i])]];
@@ -275,7 +283,7 @@ function oneReport(ctx, s, byR) {
 
 // 답안지: 학생마다 한 장. 네 모서리 표시(나중에 사진 채점에서 반듯하게 펴는 기준)와 시험·학생 이름이 찍혀 있어요
 function printHtml(org, cls, x, st) {
-  const list = st.length ? st : [{ id: '', name: '' }];
+  const L = nameLabels(st, true), list = st.length ? st.map(s => ({ ...s, name: L[s.id] })) : [{ id: '', name: '' }];
   return `<div class="card"><p class="muted">학생 ${st.length}명의 이름이 한 장씩 인쇄됩니다.${st.length ? '' : ' 명단이 비어 있어 이름 칸이 빈 답안지 한 장만 인쇄됩니다.'} 인쇄 배율은 100%(실제 크기)로 설정해 주세요. 사진 채점은 이 답안지를 인식합니다.</p>
     <button class="btn pri" id="acdoprint">${icon('print')} 답안지 인쇄</button></div>
   <div id="acsheets" class="acsheets">${list.map(s => sheetHtml(org, cls, x, s)).join('')}</div>`;

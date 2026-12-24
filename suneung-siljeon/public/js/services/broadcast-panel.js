@@ -75,7 +75,9 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     const t = announcementTime();
     if (!t || !playing) return;
     const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-    elapsed.textContent = clock(t.elapsed) + ' / ' + clock(Math.ceil(t.total));
+    // 타종 뒤 음성을 아직 읽는 중이면 끝 시각이 늦게 늘어납니다. 그동안 경과가 전체를 넘지 않게 합니다.
+    const total = Math.ceil(t.total);
+    elapsed.textContent = clock(Math.min(t.elapsed, total)) + ' / ' + clock(total);
     play.style.setProperty('--cue-progress', Math.min(100, 100 * t.elapsed / t.total) + '%');
   };
   const end = () => {
@@ -121,7 +123,8 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     }
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
     else if (source !== 'none' && !broadcastLevel()) text = pages ? '시험지 넘김 · 방송 음소거' : '방송 음소거';
-    status.textContent = failure || text;
+    // 음량을 끄는 동안 같은 문구를 다시 쓰면 화면낭독기가 상태를 거듭 읽습니다. 바뀔 때만 씁니다.
+    if (status.textContent !== (failure || text)) status.textContent = failure || text;
     status.dataset.real = !quiet && source === 'recording' && !failure ? '1' : '0';
     play.disabled = loading || (!playing && quiet && !pages);
     play.setAttribute('aria-label', playing ? '미리듣기 정지' : full() + ' ' + labels[menu.value] + ' 미리듣기');
@@ -196,8 +199,11 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     const toggle = q('.bc-switch'), clear = q('.bc-clear');
     const submit = form?.querySelector('[type=submit]');
     const startLabel = submit?.innerHTML;
+    let held;
     function busy(value) {
       loading = value;
+      // 누른 버튼이 잠시 꺼지면 포커스가 페이지 처음으로 빠집니다. 끝나면 그 버튼으로 돌려놓습니다.
+      if (value) held = root.contains(document.activeElement) ? document.activeElement : null;
       choose.disabled = folderChoose.disabled = toggle.disabled = clear.disabled = value;
       if (submit) {
         submit.disabled = value;
@@ -206,6 +212,8 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       }
       root.setAttribute('aria-busy', String(value));
       paint();
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (!value && lost && held?.isConnected && !held.disabled) held.focus({ preventScroll: true });
     }
     async function follow(request) {
       info.textContent = '방송 녹음을 확인하고 있습니다.';
@@ -216,7 +224,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       } catch (e) {
         if (!root.isConnected) return;
         q('.bc-pack').open = true;
-        info.textContent = e.name === 'Error' ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
+        info.textContent = e?.name === 'Error' && e.message ? e.message : '녹음 설정을 저장하지 못했습니다. 브라우저와 저장 공간을 확인해 주세요.';
       } finally { if (root.isConnected) busy(false); }
     }
     function manage(work, message) {
@@ -276,10 +284,16 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   });
   const hide = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', hide);
-  return release = () => {
+  // 화면을 떠날 때 noise.js도 같은 정리를 한 번 더 부릅니다. 두 번째 호출은 건너뛰고, 새 패널의 정리 함수는 지우지 않습니다.
+  let released = false;
+  const own = () => {
+    if (released) return;
+    released = true;
+    if (release === own) release = null;
     (form || root).removeEventListener('pointerdown', prime);
     unsubscribe(); form?.removeEventListener('keydown', prime);
     stop(); paperInput?.removeEventListener('input', changed); form?.removeEventListener('change', change);
-    document.removeEventListener('visibilitychange', hide); release = null;
+    document.removeEventListener('visibilitychange', hide);
   };
+  return release = own;
 }

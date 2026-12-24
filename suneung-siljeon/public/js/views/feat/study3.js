@@ -254,7 +254,7 @@ export function register(api) {
       <div class="card">
         <div class="ch"><h3>날짜별 공부 시간</h3></div>
         <div class="bars st-bars">${days.map(d => `<div class="barc" title="${md(d)} ${hm(dm[d] || 0)}" aria-label="${md(d)} ${hm(dm[d] || 0)}"><i style="height:${Math.round(((dm[d] || 0) / dmax) * 100)}%"></i><span>${DOW[dObj(d).getDay()]}</span></div>`).join('')}</div>
-        ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(r.date.slice(5))} · ${esc(r.subject || '')} ${esc(r.title || '')}</span><b>${num(r.score)}<small>/${num(r.max)}</small></b></div>`).join('')}</div>` : ''}
+        ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(String(r.title || '').includes(r.date) ? r.title : `${r.date.slice(5)} · ${r.subject || ''} ${r.title || ''}`)}</span><b>${num(r.score)}<small>/${num(r.max)}</small></b></div>`).join('')}</div>` : ''}
       </div>
     </section>
     ${(() => { const w = typeof api.weeklyParts === 'function' ? api.weeklyParts() : null; return w ? w.table + w.next : ''; })()}

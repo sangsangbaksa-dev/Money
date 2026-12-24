@@ -28,9 +28,9 @@ export const SUNEUNG_DAY = [
   { key: 'eng', start: '13:10', end: '14:20' },
   { brk: '쉬는 시간', min: 30 },
   { key: 'hist', start: '14:50', end: '15:20' },
-  { brk: '탐구 준비', min: 15 },
+  { brk: '한국사 회수·탐구 배부', min: 15 },
   { key: 'tam1', start: '15:35', end: '16:05' },
-  { brk: '답안지 회수', min: 2 },
+  { brk: '문제지 회수', min: 2 },
   { key: 'tam2', start: '16:07', end: '16:37' },
 ];
 

@@ -203,6 +203,7 @@ export function renderOMR(el, sess, mode) {
   const colHTML = qs => `<div class="colh${colGroup(qs) ? ' grouped' : ''}">${colGroup(qs) ? `<b class="colgroup">${colGroup(qs)}</b>` : ''}<span>문번</span><span>답&emsp;란</span></div>${qs.map(q => `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${bubbles(q, sess)}${hintH(q, sess.strip?.[q])}</div>`).join('')}`;
   const sqHTML = q => `<div class="sqh"><span class="n">${q}</span><span class="bn">번</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output>`;
   let body = '', H = lay.h || 576, showName = true;
+  const TITLE = { x: 28, y: 30, w: 210, h: 62 };
   // 답란 자리: 과목별로 사진과 같은 자리에 놓고, 맞지 않으면(맞춤 시험지 등) 오른쪽부터 차례로 채워요
   const cap = (lay.slots || []).reduce((a, sl) => a + sl[3], 0);
   const fixed = mc.length <= cap && short.length <= (lay.shorts?.length || 0);
@@ -213,17 +214,19 @@ export function renderOMR(el, sess, mode) {
   } else {
     let x0 = 383; const xMax = 712, need = runs.length * 110 + short.length * 55;
     if (need > xMax - x0 + 10) { x0 = 208; showName = false; }
-    let x = x0, y = 80, rowH = 0;
+    let x = x0, y = x0 < TITLE.x + TITLE.w ? TITLE.y + TITLE.h + 4 : 80, rowH = 0; // 답란이 왼쪽까지 넓어지면 제목 칸 아래에서 시작해요
     const place = (w, h, cls, inner) => { if (x + w > xMax + 2 && x > x0) { x = x0; y += rowH + 14; rowH = 0; } body += at(x, y, w, h, cls, inner); x += w + 9; rowH = Math.max(rowH, h); };
     runs.forEach(r => place(101, colH(r.length), 'col', colHTML(r)));
     short.forEach(q => place(47, 213, 'sq', sqHTML(q)));
     H = Math.max(lay.h || 576, Math.ceil(y + rowH + 40));
   }
   if (fixed && lay.box) { const [x, y, w, h] = lay.box; body += at(x, y, w, h, 'sbox ' + (short.length ? 'showto' : sub === 'hist' ? 'blank' : 'tnote'),
-    short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에만 마킹합니다.</p>`
-    : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '탐구는 고른 과목마다 답안지를 한 장씩 사용합니다. 두 과목을 모두 풀어야 끝납니다.' : '사회·과학 두 영역을 모두 풀어야 합니다.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
+    short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에 마킹합니다. 십의 자리에 0을 함께 마킹해도 같은 답으로 채점합니다.</p>`
+    : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '이 연습은 과목마다 답안지를 나눕니다. 실제 2027학년도 답안지는 한 장에 제1선택·제2선택 답란이 함께 있습니다.' : '통합사회와 통합과학은 답안지를 따로 사용합니다. 두 과목을 모두 풀어야 합니다.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
   // 왼쪽 칸: 감독관 전용 공간과 수험생 기재란을 분리하고 수험번호 기재·마킹을 모두 제공해요.
-  let L = at(28, 30, 210, 62, 'sh1', `<small>${is28 ? "2028학년도 연습용 답안지" : "수능실전 연습용 답안지"}</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
+  // 수학은 답란이 제목 옆(x 235)에서 시작하므로 제목 칸을 그 앞에서 끝내요
+  const titleW = Math.min(TITLE.w, ...(fixed ? lay.slots : []).filter(s => s[1] < TITLE.y + TITLE.h).map(s => s[0] - 4 - TITLE.x));
+  let L = at(TITLE.x, TITLE.y, titleW, TITLE.h, 'sh1', `<small>${is28 ? "2028학년도 연습용 답안지" : "수능실전 연습용 답안지"}</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
   const name = `<div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명"${sun ? ' aria-required="true"' : ''}></div>`;
   if (sun) {
     L += at(28, 101, 169, 41, 'sbox supervisor', '<b>결시자 확인 · 감독관용</b><p>수험생은 이 칸을 표기하지 않습니다.</p>');
@@ -333,6 +336,8 @@ export function renderOMR(el, sess, mode) {
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b || (live && sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000)) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
     const group = b.closest('.r,.dcol'); if (group && b.matches('button.b')) markTab(group, b);
+    // 아이폰·아이패드·맥 사파리는 버튼을 눌러도 포커스가 옮겨지지 않아요. 누른 문항을 현재 문항으로 맞춰야 이어서 누른 숫자 키가 다른 문항에 칠해지지 않아요
+    if (live && answer && S.cur !== parseInt(q, 10)) { S.cur = parseInt(q, 10); markCur(false); }
     const i = m.indexOf(v), row = b.closest('.r') || (answer && q.includes('_') ? b.closest('.dcol') : null);
     if (sess.tapes?.[q] || row?.classList.contains('taping')) return;
     // 실전에서는 칠한 답을 수정테이프로 지우고 다시 칠합니다. 이 옵션을 켜면 그동안 그 문항을 건드릴 수 없습니다
@@ -397,7 +402,7 @@ export function checkSheet(sess) {
       const b = e.target.closest('[data-a]'); if (b) { d.remove(); if (b.dataset.a !== '1') back(); res(b.dataset.a === '1'); }
     };
     d.cancel = () => { back(); res(false); };
-    document.body.append(d); ($('[data-field]', d) || $('[data-a="1"]', d))?.focus();
+    document.body.append(d); ($('[data-field]', d) || $('[data-a="1"]', d))?.focus({ preventScroll: true });
   });
 }
 export function jumpTo(q) {

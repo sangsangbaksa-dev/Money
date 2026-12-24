@@ -6,13 +6,38 @@ import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
 
+// 사진 고르기 단추는 label이라 키보드로 눌리지 않아요. Enter·Space로도 파일 창을 열어요 (academy-types.js와 같은 방식)
+export const fileKeys = inp => {
+  const l = inp?.closest('label'); if (!l) return;
+  l.onkeydown = e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (!e.repeat) inp.click(); };
+};
+// 문항 하나를 끝내 목록을 다시 그려도 다른 문항에 적던 답·고른 사진·커서는 그대로 돌려놔요. 다시 그린 뒤에 부를 함수를 돌려줘요
+const cardKey = c => c.dataset.id || c.dataset.pid;
+export function holdTyped() {
+  const a = document.activeElement, ac = a?.closest?.('.note');
+  const held = $$('.note').filter(c => !$('.res', c)?.textContent).map(c => ({ k: cardKey(c), n: $('.retry input', c)?.name, v: $('.retry input', c)?.value, f:$('input[type=file]', c)?.files })).filter(x => x.v || x.f?.length);
+  const at = ac && a.name ? { k: cardKey(ac), n: a.name, s: a.selectionStart, e: a.selectionEnd } : null;
+  return () => {
+    if (!held.length && !at) return;
+    const now = new Map($$('.note').map(c => [cardKey(c), c]));
+    for (const { k, n, v, f } of held) {
+      const c = now.get(k); if (!c) continue;
+      const i = $('.retry input', c), p = $('input[type=file]', c);
+      if (v && i?.name === n) i.value = v; // 정답을 넣은 카드는 칸이 '답 입력'으로 바뀌어요
+      if (f?.length && p) { p.files = f; $('.pname', c).textContent = '사진 선택 완료'; }
+    }
+    const el = at && now.has(at.k) && $(`[name="${at.n}"]`, now.get(at.k)); if (!el) return;
+    el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch {}
+  };
+}
+
 // ───────── 실전쌤: 문제 사진으로 풀이 받기 (수학부터) ─────────
 // 사진은 풀이를 만들 때 서버로 한 번 보내고 끝이에요. 오답노트에는 실전쌤이 쓴 글만 남겨요.
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
     <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 알려 드립니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
-    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
+    <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">${icon('spark')}풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
@@ -34,6 +59,7 @@ const photoLabel = f => {
 let last = null;
 for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { last = null; });
 export function bindPhoto() {
+  fileKeys($('#phimg'));
   $('#phimg').onchange = e => { const f = e.target.files[0]; $('#phname').textContent = f ? photoLabel(f) : ''; };
   $('#aiphoto').onclick = async e => {
     const current = accountGuard(), f = $('#phimg').files[0], mine = ($('#phmine')?.value || '').trim();
@@ -77,8 +103,9 @@ export function photoNoteCard(w) {
   </article>`;
 }
 
+let acted = -Infinity;
 export function bindPhotoNotes(rerender) {
-  const all = photoNotes();
+  const all = photoNotes(); acted = -Infinity;
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
     card.oninput = e => { if (e.target.name === 'memo') setPhotoNote(id, { memo: e.target.value }); };
@@ -100,7 +127,10 @@ export function bindPhotoNotes(rerender) {
         if (!k) { const res = $('.res', card); res.className = 'res no'; res.textContent = '정답은 ①~⑤나 숫자로 넣어 주세요.'; return; }
         setPhotoNote(id, { k, mc: isChoiceAns(raw) }); rerender(); return;
       }
-      if (b.dataset.toggle) { setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open' }); rerender(); }
+      if (b.dataset.toggle) {
+        if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문제까지 옮겨져요
+        setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); rerender(); acted = performance.now();
+      }
       if (b.dataset.del && await ask('이 사진 풀이를 오답노트에서 지우시겠습니까?', '지우기')) { delPhotoNote(id); rerender(); }
     };
   });

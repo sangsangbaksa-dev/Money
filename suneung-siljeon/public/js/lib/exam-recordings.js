@@ -45,7 +45,7 @@ function writeLevel(value) {
   try { window.localStorage.setItem(levelKey, String(value)); return true; } catch { return false; }
 }
 
-let db, opening, initializing, channel, recordingRevision = 0, recordingReadState = 'idle';
+let db, opening, opened = false, initializing, channel, recordingRevision = 0, recordingReadState = 'idle';
 // 이미 읽힌 예전 저장소 응답이 최근 삭제/설정 변경을 덮어쓰지 않게 합니다.
 function invalidateRecordingRead() { recordingRevision++; initializing = null; recordingReadState = 'idle'; }
 const observers = new Set();
@@ -62,12 +62,14 @@ function restoreLevel(legacy) {
   volume = value;
   notify('volume');
 }
+// 불러온 순서와 저장소에서 다시 읽은 순서가 달라도 같은 목록이면 변경으로 보지 않습니다.
+const snapshot = () => [originals, ...[...available].sort((a, b) => a - b)].join();
 async function refresh() {
   restoreLevel();
-  const before = [originals, ...available].join();
+  const before = snapshot();
   invalidateRecordingRead();
   await prepareRecordings();
-  if (before !== [originals, ...available].join()) notify('recordings');
+  if (before !== snapshot()) notify('recordings');
 }
 // 같은 기기의 다른 탭에서 녹음을 지우거나 방송 설정을 바꾼 경우에도 적용합니다.
 if (typeof window !== 'undefined') {
@@ -77,7 +79,8 @@ if (typeof window !== 'undefined') {
   } catch {}
   window.addEventListener?.('storage', e => { if (e.key === levelKey) restoreLevel(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') db ? refresh() : restoreLevel();
+    // 숨어 있는 동안 연결이 끊겼어도 다음 타종 전에 미리 다시 엽니다.
+    if (document.visibilityState === 'visible') opened ? refresh() : restoreLevel();
   });
 }
 const available = new Set();
@@ -91,26 +94,62 @@ export const installed = id => archiveTracks(id).some(n => available.has(n));
 export const archiveComplete = id => { const tracks = archiveTracks(id); return !!tracks.length && tracks.every(n => available.has(n)); };
 export const hasRecording = track => !!track && available.has(track.n);
 
-async function open() {
-  if (db) return db;
-  if (!opening) opening = deviceDatabase('-exam-audio').then(name => new Promise((ok, fail) => {
-    const req = indexedDB.open(name, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('clips');
-    req.onsuccess = () => {
-      req.result.onversionchange = () => { req.result.close(); db = null; invalidateRecordingRead(); available.clear(); };
-      db = req.result;
-      ok(db);
-    };
-    req.onerror = () => fail(req.error);
-    req.onblocked = () => fail(new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
-  })).finally(() => { opening = null; });
-  return opening;
+// 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다.
+function forget(conn) {
+  if (db !== conn) return;
+  db = null;
+  // 읽는 중이면 그 읽기가 스스로 실패를 알립니다. 이미 읽은 목록만 다시 확인하게 합니다.
+  if (recordingReadState === 'ready') invalidateRecordingRead();
+  try { conn.close(); } catch {}
+}
+// 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다.
+// 사파리는 열기 요청에 끝내 답하지 않기도 합니다. 기다림을 끝내고 다음 요청에서 새로 엽니다.
+function open() {
+  if (db) return Promise.resolve(db);
+  return opening ||= new Promise((ok, fail) => {
+    let settled = false;
+    const end = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
+    const timer = setTimeout(() => end(fail, new Error('방송 저장소를 열지 못했습니다. 잠시 후 다시 시도해 주세요.')), 8000);
+    deviceDatabase('-exam-audio').then(name => {
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('clips');
+      req.onsuccess = () => {
+        const conn = req.result;
+        // 늦게 열린 연결은 그사이 다시 연 연결이 있으면 닫아 하나만 남깁니다.
+        if (db && db !== conn) { try { conn.close(); } catch {} return end(ok, db); }
+        conn.onversionchange = () => {
+          const had = available.size;
+          forget(conn); invalidateRecordingRead(); available.clear();
+          if (had) notify('recordings');
+        };
+        conn.onclose = () => forget(conn);
+        opened = true;
+        end(ok, db = conn);
+      };
+      req.onerror = () => end(fail, req.error);
+      req.onblocked = () => end(fail, new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
+    }).catch(e => end(fail, e));
+  }).finally(() => { opening = null; });
+}
+// 끊긴 연결로 요청이 실패하면 새 연결로 한 번만 다시 합니다. 화면 복귀 직후의 타종도 녹음으로 울립니다.
+// 저장은 시작하지 못한 경우에만 다시 합니다.
+async function withStore(mode, work) {
+  for (let again = true; ; again = false) {
+    const conn = await open();
+    let begun = false;
+    try {
+      return await new Promise((ok, fail) => { const tx = conn.transaction('clips', mode); begun = true; work(tx, ok, fail); });
+    } catch (e) {
+      forget(conn);
+      if (!again || (begun && mode === 'readwrite')) throw e;
+    }
+  }
 }
 export function prepareRecordings() {
   if (initializing) return initializing;
   const revision = recordingRevision; recordingReadState = 'checking';
-  const read = open().then(conn => new Promise((ok, fail) => {
-    const tx = conn.transaction('clips'), clips = tx.objectStore('clips');
+  const read = withStore('readonly', (tx, ok, fail) => {
+    const clips = tx.objectStore('clips');
     const keys = clips.getAllKeys(), level = clips.get('volume');
     tx.oncomplete = () => {
       if (revision !== recordingRevision) { ok(prepareRecordings()); return; }
@@ -121,16 +160,14 @@ export function prepareRecordings() {
       ok(); notify('status');
     };
     tx.onabort = () => fail(tx.error);
-  })).catch(() => { if (initializing === read) { initializing = null; recordingReadState = 'unavailable'; notify('status'); } });
+  }).catch(() => { if (initializing === read) { initializing = null; recordingReadState = 'unavailable'; notify('status'); } });
   initializing = read;
   return read;
 }
 
 // 녹음 전체를 다시 저장하지 않고 설정한 항목만 한 트랜잭션으로 갱신합니다.
 async function update(change) {
-  const conn = await open();
-  await new Promise((ok, fail) => {
-    const tx = conn.transaction('clips', 'readwrite');
+  await withStore('readwrite', (tx, ok, fail) => {
     tx.oncomplete = ok;
     tx.onabort = () => fail(tx.error);
     change(tx.objectStore('clips'));
@@ -192,11 +229,12 @@ export function broadcastSource(key, entry, voice = 'on') {
 export async function recordingBytes(track) {
   await prepareRecordings();
   if (!hasRecording(track)) return null;
-  return new Promise((ok, fail) => {
-    const req = db.transaction('clips').objectStore('clips').get(track.n);
+  return withStore('readonly', (tx, ok, fail) => {
+    const req = tx.objectStore('clips').get(track.n);
     // 검증한 원본은 128 kbps입니다. 뒤에 수 분간 이어지는 옛 안내는 디코딩하지 않습니다.
     req.onsuccess = () => ok(req.result?.slice(0, ((track.next?.[1] || track.until || 12) + 1) * 16000));
     req.onerror = () => fail(req.error);
+    tx.onabort = () => fail(tx.error);
   });
 }
 
@@ -216,7 +254,7 @@ async function unpack(file) {
     const n = +String.fromCharCode(...new Uint8Array(data, i + 30, 3));
     const start = i + 30 + u16(i + 26) + u16(i + 28), end = start + u32(i + 18);
     if (used.has(n) && !(pack.id === 36922 && n === 31)) {
-      const raw = new Blob([data.slice(start, end)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const raw = new Blob([new Uint8Array(data, start, end - start)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
       const mp3 = await new Response(raw).arrayBuffer();
       if (mp3.byteLength !== u32(i + 22)) throw Error('녹음을 읽을 수 없습니다.');
       clips.set(n, mp3.slice(0, 45 * 16000));

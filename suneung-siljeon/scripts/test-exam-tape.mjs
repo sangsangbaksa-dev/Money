@@ -98,6 +98,11 @@ try {
     play('kor', { prep: '0', fix: 'free' });
     bubble(1, 2).click(); bubble(1, 3).click();
     check(current().marks[1].join() === '3' && !row(1).classList.contains('taping'), '바로 고치기에서 잠김');
+    // 사파리처럼 눌러도 포커스가 옮겨지지 않는 브라우저: 누른 문항이 현재 문항이 되어 이어 누른 숫자가 그 문항에 칠해져요
+    document.activeElement?.blur?.(); bubble(7, 2).click();
+    check(S.cur === 7 && row(7).classList.contains('cur'), '누른 문항이 현재 문항이 되지 않음: ' + S.cur);
+    press(document.body, '4');
+    check(current().marks[7].join() === '4' && current().marks[1].join() === '3' && S.cur === 8, '누른 뒤 숫자 키가 다른 문항에 칠해짐');
   });
   assert.deepEqual(errors, []);
   console.log('tape OK');

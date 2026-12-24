@@ -24,7 +24,7 @@
 .lf-inline{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink2)}
 .lf-inline select{width:auto;min-height:44px}
 .lf-tiles{margin-bottom:var(--gap);grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.lf-tiles .tile small{display:block;margin:0}
+.lf-tiles .tile>small{display:block;margin:0} /* 숫자 옆 단위(b 안 small)는 줄바꿈하지 않아요 */
 .lf-breath .seg button,.lf-form .seg button{min-height:44px}
 
 /* 1~5 고르기 */
@@ -40,6 +40,7 @@
 /* 그래프 */
 .lf-chart{width:100%;height:auto;display:block}
 .lf-chart text{font-size:11px;fill:var(--ink3)}
+@media (max-width:480px){.lf-chart{overflow:visible}.lf-chart text{font-size:20px}} /* 600칸 그림이 휴대폰에서 절반으로 줄어 글자가 5px가 돼요 */
 .lf-chart .lf-grid{stroke:var(--line);stroke-width:1}
 .lf-ln{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .lf-ln.lf-s1{stroke:var(--acc)}

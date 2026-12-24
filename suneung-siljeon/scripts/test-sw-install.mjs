@@ -37,4 +37,31 @@ await assert.rejects(quota.install(), /quota/);
 assert.equal(quota.skipped(), 0);
 assert.ok(![...quota.buckets.keys()].some(n => n.endsWith('-core') && n !== 'suneung-siljeon-v-old-core'));
 assert.deepEqual([...quota.buckets.get('suneung-siljeon-v-old-core').values()], ['old HTML', 'old JS']);
+// 오프라인에서 약관·개인정보 처리방침·학원 소개를 열면 앱 화면 대신 그 문서가 나옵니다. 연결되면 서버 문서를 먼저 씁니다.
+{
+  const handlers = {}, stored = new Map(); let online = true;
+  const at = req => (typeof req === 'string' ? req : req.url).split('#')[0];
+  const caches = {
+    open: async name => ({ match: async () => undefined, put: async (key, res) => { stored.set(name + ' ' + at(key), await res.text()); } }),
+    match: async (req, { cacheName }) => { const hit = stored.get(cacheName + ' ' + at(req)); return hit === undefined ? undefined : new Response(hit); },
+    delete: async () => true,
+  };
+  const modes = new Set();
+  const get = async req => {
+    if (!online) throw new TypeError('offline');
+    const p = new URL(at(req)).pathname; if (req.cache) modes.add(req.cache);
+    const type = p.endsWith('.js') ? 'application/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.html') ? 'text/html' : 'audio/mpeg';
+    return new Response((stored.size ? 'server ' : '') + p, { status: 200, headers: { 'Content-Type': type } });
+  };
+  const self = { registration: {}, addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting: async () => {} };
+  runInNewContext(code, { self, location: new URL('https://example.test/sw.js'), URL, Request, Response, fetch: get, caches, Promise, console });
+  let done; handlers.install({ waitUntil(v) { done = v; } }); await done;
+  assert.ok(!modes.has('reload'), '바뀌지 않은 파일까지 새 버전마다 다시 내려받으면 안 됩니다.');
+  const open = async p => { let r; handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://example.test' + p }, respondWith(v) { r = v; }, waitUntil() {} }); return (await r).text(); };
+  assert.equal(await open('/terms.html'), 'server /terms.html');
+  online = false;
+  for (const p of ['/terms.html', '/privacy.html', '/academy.html']) assert.ok((await open(p + '?from=home')).endsWith(p), p + ' 대신 다른 화면이 열림');
+  assert.ok((await open('/none.html')).endsWith('/index.html'), '저장하지 않은 주소는 앱 화면');
+  assert.ok([...stored.keys()].some(k => k.endsWith('/css/legal.css')), '약관 화면의 모양 파일도 저장');
+}
 console.log('SW INSTALL OK · 오류 HTML 거부, 파일 모두 준비 후 활성화');

@@ -78,8 +78,23 @@ export const onPulled = fn => pulledFns.add(fn);
 export function syncSoon(ms = 1500) { if (!acct.configured || !acct.currentUser()) return; clearTimeout(syncT); syncT = setTimeout(() => (syncing ? syncSoon(ms) : runSync()), ms); }
 // 성공하면 true. 실패(오프라인 등)면 false라서 로그아웃 전에 확인할 수 있어요
 const pendingAccount = () => Object.keys(mem).some(k => (k === 'records' || k === 'deleted' || k === 'revived' || acct.isSyncKey(k)) && hasMemory(k));
+// 이미 맞추는 중이면 끝난 뒤에 한 번 더 맞춥니다. 그사이 적은 것까지 올라갔는지 확실하게 답해야
+// 로그아웃 전 안내와 "지금 맞추기" 결과가 사실과 같습니다.
+let running = null;
 export async function runSync() {
+  for (let i = 0; syncing && i < 2; i++) await running;
   if (syncing) return false;
+  return (running = syncOnce());
+}
+// 서버가 크기·개수 제한으로 받지 않은 자료가 있을 때의 안내 문구(없으면 '')
+export let syncProblem = '';
+const DATA_NAME = { records: '시험 기록', study: '공부 기록', cards: '암기 카드', notes: '오답노트' };
+const problemOf = keys => {
+  if (!keys?.length) return '';
+  const names = [...new Set(keys.map(k => DATA_NAME[k] || ''))].filter(Boolean);
+  return `${names.length ? names.join('·') : '일부 자료'}의 양이 많아 계정에 저장하지 못했습니다. 이 기기에는 그대로 있습니다. 분석 화면에서 백업을 받은 뒤 오래된 항목을 정리해 주세요.`;
+};
+async function syncOnce() {
   flush();
   // 기기 저장에 실패한 편집을 서버에서 온 옛 값으로 덮지 않고, 로그아웃에도 저장 실패를 전달합니다.
   if (pendingAccount()) return false;
@@ -88,9 +103,11 @@ export async function runSync() {
   try {
     const r = await Promise.race([acct.sync(store, () => active && !pendingAccount()), new Promise((_, no) => { timer = setTimeout(() => no(new Error('sync timeout')), 60000); })]);
     if (r?.skipped) return false;
-    try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {}
+    const told = syncProblem; syncProblem = problemOf(r?.refused);
+    if (!syncProblem) try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {}
     if (r?.changed) pulledFns.forEach(f => { try { f(); } catch {} });
-    return true;
+    if (syncProblem && syncProblem !== told) import('./ui.js').then(m => m.toast(syncProblem)).catch(() => {});
+    return !syncProblem;
   } catch (e) {
     console.warn('sync', e);
     if ((e?.recordSyncStorage || e?.kvSyncStorage) && (e.recordSyncStorage && !e.rollback || Date.now() - warned > 30000)) {

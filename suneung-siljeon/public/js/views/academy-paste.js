@@ -22,8 +22,9 @@ export function wirePaste(x, st) {
   tx.oninput = show;
   go.onclick = () => {
     const { plan } = read(); // 미리보기 뒤에 칸을 고쳤을 수 있어서 누를 때 다시 견줘요
+    const rows = new Map($$('.acgr').map(r => [r.dataset.sid, r])); // 학생이 많아도 줄마다 화면 전체를 다시 찾지 않게
     for (const f of plan.fill) {
-      const row = $$('.acgr').find(r => r.dataset.sid === f.sid), inp = row && $('input', row);
+      const row = rows.get(f.sid), inp = row && $('input', row);
       if (!inp) continue;
       inp.value = f.value; inp.dispatchEvent(new Event('input', { bubbles: true }));
     }

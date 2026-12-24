@@ -135,6 +135,7 @@ button.tile:active,.qa:active{transform:scale(.98)}
 .meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
 .meter.warn i{background:var(--bad)}
 .quick,.plist{display:grid;grid-template-columns:1fr;gap:10px}
+.card>p+.plist{margin-top:12px} /* 인쇄 화면: 안내문과 첫 칸이 붙어 보이던 것 */
 .qa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);transition:transform .08s,border-color .15s}
 .qa .ic{grid-row:span 2;width:40px;height:40px;padding:9px;border-radius:var(--r2);background:var(--accsoft);color:var(--acctx)}
 .qa b{font-size:15px}.qa span{font-size:13px;color:var(--ink2)}
@@ -341,6 +342,21 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
   #printsheet .omr .cols,#printsheet .omr .shorts{break-inside:avoid}#printsheet .omr .sh{break-after:avoid}
   #printsheet .kbd{display:none}
   #printsheet .b.on{background:#fff}
+}
+/* 어두운 모드에서 인쇄해도 종이에는 밝은 색으로: 글자가 흰색에 가깝게 찍혀 안 보이던 것(리포트·성적표·시간 배분표·답안지 둘레).
+   여러 파일의 어두운 색 변수보다 우선하도록 body에 직접 줘요. 학원 화면 인쇄(acprinting)는 따로 맡아요 */
+@media print and (prefers-color-scheme:dark){
+  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){color-scheme:light;
+    --bg:#fff;--card:#fff;--raised:#fff;--soft:#edf1fa;--line:#dfe5f1;--line2:#eceef4;
+    --ink:#121f43;--ink2:#455475;--ink3:#5d6b87;--navy:#13234a;--navy2:#253970;
+    --acc:#4965ed;--acc2:#91baff;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#2852ee;
+    --ok:#137a50;--oksoft:#e7f6ef;--bad:#c9353d;--badsoft:#fdecec;--warn:#9a5b00;--warnsoft:#fff4dc;
+    --sh:none;--sh2:none;--sh-1:none;--hl:none}
+}
+/* 인쇄할 때 종이 여백까지 흰색: html이 어두운 색 체계면 여백이 검게, 밝은 모드도 회색 바탕이 띠로 찍혀요 */
+@media print{
+  html:has(>body:is(.printing,.printing-rp,.printing-report,.ex-printing)){color-scheme:light;background:#fff}
+  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){background:#fff}
 }
 /* 오답노트·공부 보조 */
 .due{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
@@ -801,6 +817,8 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .rptable td.up{color:var(--ok)}.rptable td.dn{color:var(--bad)}
 .rp:has(.rptable){overflow-x:auto}
 @media (max-width:420px){.rptable th,.rptable td{padding:8px 4px}}
+/* 좁은 화면에서 머리글·숫자가 한 글자씩 세로로 끊기던 것: 한 줄로 두고 넘치면 카드 안에서 가로로 밀어요 */
+.rptable :is(thead th,td){white-space:nowrap}
 .rplist{margin:0;padding-left:20px;display:grid;gap:6px}
 .rplist li b{font-weight:600;margin-right:6px}.rplist li span{color:var(--ink2)}
 .rplock{position:relative;display:grid;gap:12px;max-height:220px;overflow:hidden;filter:blur(3px);pointer-events:none;user-select:none}
@@ -886,6 +904,11 @@ body[data-view=welcome] #tabs{display:none}
   .homequick .qa:last-child:nth-child(odd){grid-column:auto}
   .homequick .qa:last-child:nth-child(4n+3){grid-column:span 2}
   .homequick .qa:last-child:nth-child(4n+2){grid-column:span 3}
+  .homequick .qa:last-child:nth-child(4n+1):not(:first-child){grid-column:1/-1} /* 다섯째 칸 하나만 남던 것(학원용이 보이는 계정) */
+}
+@media (min-width:1200px){
+  .homequick.quick:has(>.qa:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .homequick .qa:last-child:nth-child(5):not(:first-child){grid-column:auto}
 }
 /* 디자인 점검: 다크 모드 대비·포커스·빠진 규칙 */
 .btn.ghost{background:transparent}

@@ -14,6 +14,8 @@
 .wk-down{color:var(--bad)}
 .wk-eq{color:var(--ink3)}
 .wk-note{font-size:12px;margin:8px 0 0}
+/* 화면낭독기에만 읽히는 글자(표 이름, 변화 방향, 잠긴 칸 안내) */
+.wk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* 잠긴 자리: 흐린 글자만으로는 깨진 화면처럼 보여서, 칸 바탕을 종이색으로 덮어 "닫힌 칸"으로 보이게 */
 .wk-ph{display:inline-block;filter:blur(4px);opacity:.75;color:var(--ink3);user-select:none;-webkit-user-select:none;pointer-events:none}
@@ -37,7 +39,7 @@
 .wk-why{margin:12px 0 10px;font-size:14px}
 
 /* 좁은 폰(320~390px) 정리: 4칸 표는 페이지가 아니라 .wk-tw 안에서만 옆으로 밀려요 */
-.wk-tw{max-width:100%;min-width:0;overscroll-behavior-x:contain}
+.wk-tw{position:relative;max-width:100%;min-width:0;overscroll-behavior-x:contain}
 .wk-t th:last-child,.wk-t td:last-child{padding-right:0}
 .wk-sg .btn{min-height:var(--tap,44px);min-width:var(--tap,44px)}
 .wk-sum p,.wk-why{overflow-wrap:anywhere}

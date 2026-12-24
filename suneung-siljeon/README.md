@@ -47,10 +47,10 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 
 | 에이전트 | 모델 | 역할 |
 |---|---|---|
-| md-scout | haiku | 고칠 위치와 영향 범위 찾기 (읽기만 함) |
-| md-builder | sonnet | 맡은 레인 파일만 구현 |
-| md-verifier | haiku | 검사·스모크·스크린샷 돌리고 결과 보고 |
-| md-reviewer | opus | 여러 레인을 합쳤거나 데이터·결제·AI를 건드렸을 때만 리뷰 |
+| ss-scout | haiku | 고칠 위치와 영향 범위 찾기 (읽기만 함) |
+| ss-builder | sonnet | 맡은 레인 파일만 구현 |
+| ss-verifier | haiku | 검사·스모크·스크린샷 돌리고 결과 보고 |
+| ss-reviewer | opus | 여러 레인을 합쳤거나 데이터·결제·AI를 건드렸을 때만 리뷰 |
 
 레인은 A 시험, B 학습, C 분석·수익, D 플랫폼 네 개다. `core`, `domain`, `main.js`, `index.html`, `styles.css`, `sw.js` 같은 공용 파일은 메인 세션이 먼저 고치고, 그다음 레인별로 동시에 작업한다. 레인별 파일 목록은 `CLAUDE.md`에 있다.
 
@@ -63,7 +63,7 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 
 ## 학원용
 - 원장이 학원을 만들고 초대 코드로 강사를 받는다. 반·학생 명단 → 시험·정답 → 답 입력 또는 답안지 사진으로 채점 → 반 성적표·학생 성적표 인쇄.
-- 파일: `lib/academy.js`(데이터 API), `lib/omrsheet.js`(답안지 좌표·사진 읽기), `views/academy.js`(학원·반·명단), `views/academy2.js`(시험·채점·성적표·인쇄), `views/academy3.js`(좌표 고정 답안지·사진 채점), `css/academy.css`.
+- 파일: `lib/academy.js`(데이터 API), `lib/omrsheet.js`(답안지 좌표·사진 읽기), `views/academy.js`(학원·반·명단), `views/academy-exam.js`(시험·채점·성적표·인쇄), `views/academy-sheet.js`(좌표 고정 답안지·사진 채점), `css/academy.css`.
 - 켜는 법: 계정을 켠 뒤 Supabase에서 `supabase/migrations/004_academy.sql` 실행. `ac_*` 테이블은 전부 RLS, 권한은 `ac_role`·`ac_class_ok`, 학원 만들기·가입은 RPC `ac_create_org`·`ac_join`.
 - 지킬 것: 학원끼리 데이터 공유 없음. 강사는 맡은 반만 본다. 사진은 기기에서만 읽고 올리지 않는다. 인쇄된 답안지는 좌표로 읽으니 답안지 모양(`omrsheet.js`의 `SHEET`·`layout`·`codeBits`)은 버전 없이 바꾸지 않는다. 아래 코드 네모는 학생 해시 16비트 + 시험 해시 4비트.
 

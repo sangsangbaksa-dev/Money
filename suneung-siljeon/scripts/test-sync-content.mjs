@@ -32,4 +32,79 @@ assert.deepEqual(value('kvBase'),prior,'기기 저장 실패로 이전 비교 �
 localStorage.setItem=set;put('study',mine);put('kvStamp',{study:2000});
 result=await sync(['study'],[row('study',theirs,3000)]);
 assert.equal(result.pushes.length,1);assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'비교 기준 저장 오류 뒤 동시 공부 기록 유실');
-console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호');
+// 가입 전에 쓰던 기기에서 처음 로그인: 나중에 저장한 쪽만 남기지 않고 양쪽 공부 기록을 합칩니다. 한 번이라도 맞춘 기기는 예전 규칙 그대로입니다.
+m.clear();put('study',mine);put('kvStamp',{study:9000});
+result=await sync(['study'],[row('study',theirs,3000)]);
+assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'처음 로그인할 때 계정의 공부 기록 유실');
+m.clear();put('study',mine);put('kvStamp',{study:1000});put('lastSync',1);
+await sync(['study'],[row('study',theirs,3000)]);assert.deepEqual(value('study'),theirs);
+
+// ── 진짜 account.js와 store.js를 가짜 서버에 붙여 봅니다(바깥 요청 없음).
+const { registerHooks } = await import('node:module');
+if (!registerHooks) console.log('  건너뜀: 이 Node에는 registerHooks가 없음');
+else {
+  const db = { records: [], user_data: [] }, calls = [], auth = { user: { id: 'u1', email: 'a@b.kr', user_metadata: {} }, cb: null };
+  let down = true, hold = null;
+  // 서버 제한 흉내: 사진 메모와 기록 'big'은 한 줄이 너무 크고(23514), full이면 계정 전체 한도(008의 P0001)가 참
+  let full = false, posts = 0;
+  const bad = r => (r.key === 'photoNotes' || r.id === 'big' && !r.deleted ? { code: '23514', message: 'new row violates check constraint "value_size"' } : null);
+  globalThis.__sb = { createClient: () => ({
+    from: t => { const k = t === 'records' ? 'id' : 'key', f = {}; let up = null; const o = {
+      select: () => (up ? up() : o), order: () => o, eq: (a, b) => { f[a] = b; return o; }, maybeSingle: async () => ({ data: null, error: null }),
+      range: async (a, b) => { if (hold && t === 'records') await hold; return { data: structuredClone(db[t].slice(a, b + 1)), error: null }; },
+      upsert: rows => { up = async () => { posts++; const e = full ? { code: 'P0001', message: 'storage limit' } : rows.map(bad).find(Boolean); if (e) return { data: null, error: e }; const fresh = rows.filter(r => !db[t].some(x => x[k] === r[k])); db[t].push(...structuredClone(fresh)); return { data: fresh.map(r => ({ [k]: r[k] })), error: null }; }; return o; },
+      update: v => { up = async () => { const r = db[t].find(x => Object.entries(f).every(([a, b]) => x[a] === b)); if (!r) return { data: [], error: null }; const e = bad({ ...r, ...v }); if (e) return { data: null, error: e }; Object.assign(r, structuredClone(v)); return { data: [{ [k]: r[k] }], error: null }; }; return o; } }; return o; },
+    auth: { onAuthStateChange: f => { auth.cb = f; }, getSession: async () => ({ data: { session: { user: auth.user } } }), signOut: async o => { calls.push(o); return {}; } } }) };
+  registerHooks({
+    resolve: (s, c, next) => (s.startsWith('https://esm.sh/') ? { url: s, format: 'module', shortCircuit: true } : next(s, c)),
+    load: (u, c, next) => { if (!u.startsWith('https://esm.sh/')) return next(u, c); if (down) throw new TypeError('Failed to fetch'); return { format: 'module', shortCircuit: true, source: 'export const createClient = () => globalThis.__sb.createClient();' }; } });
+  const events = {}, on = (n, f) => (events[n] ||= []).push(f), fire = n => (events[n] || []).forEach(f => f());
+  localStorage.key = i => [...m.keys()][i] ?? null; Object.defineProperty(localStorage, 'length', { get: () => m.size });
+  globalThis.addEventListener = on; globalThis.dispatchEvent = () => true;
+  let fields = []; const el = { classList: { add() {}, remove() {} }, append() {}, remove() {}, setAttribute() {}, style: {} };
+  globalThis.document = { visibilityState: 'visible', addEventListener: on, querySelector: () => null, querySelectorAll: () => fields, createElement: () => ({ ...el }), body: el };
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true, writable: true });
+  m.clear(); m.set('sb-oqcousmcmsabxnqigmfo-auth-token', JSON.stringify({ user: auth.user }));
+  const acct = await import('../public/js/lib/account.js'), S = await import('../public/js/core/store.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // 인터넷 없이 연 앱: 처음 확인은 실패하고, 연결되면 다시 켜지 않아도 계정을 확인합니다. 적던 칸이 있으면 화면을 옮길 때까지 기다립니다.
+  let told = 0; acct.onAuth(u => { if (u) told++; });
+  await assert.rejects(acct.init()); assert.equal(acct.currentUser(), null); assert.ok(acct.signedIn()); assert.ok(!acct.leftover());
+  down = false; fields = [{ type: 'textarea', value: '쓰던 글', defaultValue: '' }]; fire('online'); await wait(20); assert.equal(acct.currentUser(), null, '적던 글이 있는데 화면을 다시 그림');
+  fields = []; fire('hashchange'); await wait(20); assert.equal(acct.currentUser()?.id, 'u1', '연결된 뒤 계정을 다시 확인하지 않음'); assert.equal(told, 1);
+
+  // 서버가 받지 않는 자료가 하나 있어도 나머지는 모두 올라가고, 못 올린 것은 기기에 남아 다시 시도합니다.
+  const rec = id => ({ id, date: '2026-12-20', score: 80, max: 100 });
+  S.store.set('records', [rec('r1'), rec('big'), rec('r2')]); S.store.set('photoNotes', [{ id: 'p1', memo: '큰 메모' }]); S.store.set('study', old); S.store.set('goals', { targets: { 국어: 90 } }); clearTimeout(S.syncT);
+  assert.equal(await S.runSync(), false); assert.match(S.syncProblem, /시험 기록/); assert.equal(value('lastSync'), null);
+  assert.deepEqual(db.records.map(r => r.id).sort(), ['r1', 'r2']); assert.deepEqual(db.user_data.map(r => r.key).sort(), ['goals', 'study']);
+  assert.deepEqual(value('records').map(r => r.id).sort(), ['big', 'r1', 'r2']); assert.equal(value('photoNotes').length, 1); assert.ok(!value('kvBase').photoNotes && value('kvBase').study);
+  S.store.set('photoNotes', [], {}); m.delete('md.photoNotes'); S.store.set('records', value('records').filter(r => r.id !== 'big')); clearTimeout(S.syncT);
+  assert.equal(await S.runSync(), true); assert.equal(S.syncProblem, ''); assert.ok(value('lastSync'));
+
+  // 이미 맞추는 중에 "지금 맞추기"나 로그아웃을 눌러도 실패로 알리지 않고, 그사이 적은 것까지 올린 뒤 답합니다.
+  let open; hold = new Promise(r => { open = r; }); const one = S.runSync(); await wait(5);
+  S.store.set('study', mine); clearTimeout(S.syncT); const two = S.runSync(); open(); hold = null;
+  assert.deepEqual(await Promise.all([one, two]), [true, true]); clearTimeout(S.syncT);
+  assert.deepEqual(db.user_data.find(r => r.key === 'study').value.map(x => x.id), ['a', 'b']);
+
+  // 계정 한도가 찼을 때: 기록은 기기에 남고, 한 줄씩 끝없이 다시 보내지 않으며, 자리가 나면 모두 올라갑니다.
+  full = true; posts = 0; S.store.set('records', [...value('records'), ...Array.from({ length: 120 }, (_, i) => rec('n' + i))]); clearTimeout(S.syncT);
+  assert.equal(await S.runSync(), false); assert.ok(posts < 12, '요청 ' + posts); assert.equal(value('records').length, 122);
+  full = false; assert.equal(await S.runSync(), true); assert.equal(db.records.length, 122); clearTimeout(S.syncT);
+
+  // 로그아웃은 이 기기만. 사본은 지워지고, 로그인이 저절로 풀린 때에는 사본이 남아 안내합니다.
+  auth.cb('SIGNED_OUT', null); m.delete('sb-oqcousmcmsabxnqigmfo-auth-token'); await wait(5); assert.ok(acct.leftover()); assert.equal(value('records').length, 122);
+  auth.cb('SIGNED_IN', { user: auth.user }); await wait(5); clearTimeout(S.syncT);
+  await acct.signOut(); assert.deepEqual(calls, [{ scope: 'local' }]); assert.equal(value('records'), null); assert.ok(!acct.leftover());
+
+  // 가입·로그인 오류 문구
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../public/js/views/account.js', import.meta.url), 'utf8');
+  const { authMsg } = await import('data:text/javascript,' + encodeURIComponent(src.slice(src.indexOf('export function authMsg'))));
+  for (const [e, want] of [['Load failed', '인터넷'], ['Importing a module script failed.', '인터넷'], ['Failed to fetch', '인터넷'], ['network', '인터넷'], ['Invalid login credentials', '맞지 않습니다'], ['Email address "a@b" is invalid', '이메일 주소'],
+    ['Unable to validate email address: invalid format', '이메일 주소'], ['New password should be different from the old password.', '지금 쓰는 비밀번호와 같습니다'], ['Password should be at least 8 characters.', '8자 이상'], ['Auth session missing!', '재설정 시간'],
+    ['Error sending confirmation email', '메일을 보내지 못했습니다'], ['email rate limit exceeded', '잠시 뒤'], ['For security purposes, you can only request this after 43 seconds.', '잠시 뒤'], ['User already registered', '이미 가입된']])
+    assert.ok(authMsg(new Error(e)).includes(want), `${e} → ${authMsg(new Error(e))}`);
+}
+console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호, 처음 로그인 합치기, 서버 제한, 오프라인 재확인, 로그아웃, 오류 문구');
+process.exit(0);

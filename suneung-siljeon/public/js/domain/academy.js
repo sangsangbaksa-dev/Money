@@ -20,36 +20,24 @@ export const parseAns = (s, n, k = 5) => {
 export const fullAns = (s, n, k = 5) => { const a = parseAns(s, n, k); while (a.length < n) a.push(0); return a; };
 export const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
 
-// 붙여넣기 한 줄 = 학생 한 명: "이름, 학년, 학부모 연락처" (쉼표·탭 모두 돼요)
-// 엑셀에서 복사한 줄은 탭으로만 나눠요("중2, 3반" 같은 칸이 쪼개지지 않게). CSV 따옴표와 맨 앞 번호 칸(1, 2, 3…)은 떼고,
-// 학년 자리에 전화번호만 있으면("김민준, 01012345678") 연락처로 옮겨요.
-const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
-// 탭·쉼표 없이 띄어쓰기로만 적은 줄은 끝의 전화번호와 학년을 떼어 내요
-const TAIL_TEL = /\s+((?:\+82[\s.-]?|0)?\d{1,2}[\s.-]?\d{3,4}[\s.-]?\d{4})$/, TAIL_GRADE = /\s+((?:초|중|고)\s?[1-6](?:학년)?|[1-6]\s?학년|N수|재수)$/;
-const spaced = line => {
-  let name = line, grade = '', contact = '', m;
-  for (;;) {
-    if (!contact && (m = TAIL_TEL.exec(name)) && isTel(m[1])) contact = m[1];
-    else if (!grade && (m = TAIL_GRADE.exec(name))) grade = m[1];
-    else return [name, grade, contact];
-    name = name.slice(0, m.index).trim();
+// 명단 붙여넣기 읽기(머리글·번호 칸·따옴표)는 academy-paste.js에 있어요
+export { oddNames, parseRoster } from './academy-paste.js';
+
+// 같은 이름 학생을 화면·답안지에서 구분할 이름: 학년이 서로 다르면 학년, 아니면 연락처 뒤 4자리, 그것도 같으면 A·B.
+// 이름이 하나뿐이면 이름 그대로예요. { 학생id: '김민준 (중2)' }
+// 나눠 주는 답안지(shared)에는 다른 학생이 볼 수 있으므로 연락처 숫자를 쓰지 않아요
+export function nameLabels(st, shared = false) {
+  const by = new Map(), out = {};
+  for (const s of st || []) { const k = String(s.name || '').replace(/\s+/g, '').toLowerCase(); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+  for (const g of by.values()) {
+    if (g.length < 2) { out[g[0].id] = g[0].name; continue; }
+    const uniq = f => { const v = g.map(f); return v.every(Boolean) && new Set(v).size === g.length ? v : null; };
+    const ids = g.map(s => String(s.id)).sort();
+    const v = uniq(s => String(s.grade || '').trim()) || (!shared && uniq(s => (/\d{4}$/.exec(String(s.parent_contact || '').replace(/\D/g, '')) || [''])[0])) || g.map(s => String.fromCharCode(65 + ids.indexOf(String(s.id)) % 26));
+    g.forEach((s, i) => { out[s.id] = `${s.name} (${v[i]})`; });
   }
-};
-// 머리글 줄 위에 제목이 있으면 거기까지 버려요. 둘째 줄부터는 다른 머리글 칸도 있어야 머리글로 봐요
-const HEAD_REST = /학년|연락처|전화|휴대|학교|번호/;
-const headAt = rows => rows.slice(0, 5).findIndex((c, i) => (HEAD.test(c[0]) && (i === 0 || c.slice(1).some(h => HEAD_REST.test(h)))) || /^(이름|성명|학생명)(\s+(학년|연락처|전화번호|학부모 ?연락처))+$/.test(c[0]));
-// 등록 전에 다시 볼 만한 이름: 숫자가 많거나 너무 길어요
-export const oddNames = list => list.map(s => s.name).filter(n => n.length >= 20 || n.replace(/\D/g, '').length >= 3);
-const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
-const isTel = s => /^[\d\s().+-]+$/.test(s) && s.replace(/\D/g, '').length >= 9;
-const cells = l => { const c = l.split(l.includes('\t') ? '\t' : /[,，]/).map(unq); return c.length > 1 && c[1] && /^(\d{1,3}|번호|no\.?)$/i.test(c[0]) ? c.slice(1) : c; };
-export const parseRoster = txt => {
-  const rows = String(txt || '').split(/\r?\n/).map(cells).filter(c => c[0]);
-  return rows.slice(headAt(rows) + 1).map(c => (c.length === 1 ? spaced(c[0]) : c)).map(([name, grade = '', contact = '']) => {
-    if (!contact && isTel(grade)) [grade, contact] = ['', grade];
-    return { name: name.replace(/\s+/g, ' ').slice(0, 30), grade: grade.slice(0, 20), contact: tidyTel(contact).slice(0, 60) };
-  });
-};
+  return out;
+}
 
 // 배점 칸: 비우면 100점을 나눠요(끝 문항들이 0.1점씩 더 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,
 // 쉼표로 n개면 하나씩. 개수가 안 맞으면 ok:false
@@ -65,14 +53,14 @@ export function parsePoints(raw, n) {
 }
 
 // ───── 문항 유형 ─────
-// "이차함수: 1-4, 9" 줄들 → 문항마다 유형 이름(빈칸이면 ''). "1 - 4", "1~4"도 돼요
+// "이차함수: 1-4, 9" 줄들 → 문항마다 유형 이름(빈칸이면 ''). "1 - 4", "1~4", "1번, 3~4번"도 돼요
 export const TAG_MAX = 30;
 export function parseTags(txt, n) {
   const out = Array(n).fill('');
   for (const line of String(txt || '').split(/\r?\n/)) {
     const m = /^\s*([^:：]{1,40})\s*[:：]\s*(.+)$/.exec(line); if (!m) continue;
     const name = m[1].trim().slice(0, TAG_MAX); if (!name) continue;
-    for (const part of m[2].replace(/\s*([-~])\s*/g, '$1').split(/[,\s]+/)) {
+    for (const part of m[2].replace(/(\d)\s*번/g, '$1').replace(/\s*[-~–—∼〜～]\s*/g, '-').split(/[,\s]+/)) {
       const r = /^(\d{1,3})(?:[-~](\d{1,3}))?$/.exec(part.trim()); if (!r) continue;
       const a = +r[1], b = r[2] ? +r[2] : a;
       for (let q = Math.min(a, b); q <= Math.max(a, b); q++) if (q >= 1 && q <= n) out[q - 1] = name;
@@ -264,7 +252,8 @@ export const smsKind = b => (b <= 90 ? '단문' : b <= 2000 ? '장문' : '너무
 // 01012345678·0212345678처럼 붙은 번호는 엑셀이 숫자로 읽어 앞 0을 지우니 하이픈을 넣어요
 const phone = p => { const t = String(p || '').trim(), d = t.replace(/\D/g, ''); if (!/^0\d{8,10}$/.test(d) || !/^[\d\s-]+$/.test(t)) return t; return d.replace(/^(02|01\d|0\d\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'); };
 // 엑셀이 앞 0을 지운 휴대폰 번호(1012345678)는 0을 다시 붙이고, 붙은 번호는 하이픈을 넣어요. 명단 넣기·고치기에서 써요
-export const tidyTel = p => { const t = String(p || '').trim(); return phone(/^1\d{8,9}$/.test(t) ? '0' + t : t); };
+// +82 10-1234-5678처럼 나라 번호로 적힌 것도 010으로 바꿔요
+export const tidyTel = p => { const t = String(p || '').trim().replace(/^\+\s?82[\s.-]*(?:\(0\))?0?/, '0'); return phone(/^1\d{8,9}$/.test(t) ? '0' + t : t); };
 
 // 학부모 문자 일괄 발송용 표: 문자 서비스(엑셀 업로드)에 바로 올릴 수 있게 이름·연락처·문자 내용.
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터

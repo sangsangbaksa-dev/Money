@@ -79,7 +79,13 @@ export function register(api) {
       $$(`[data-${k}]`).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
     });
     pick('m'); pick('f');
-    $('#lfmDay').onchange = e => { if (isDay(e.target.value)) moodView(e.target.value); };
+    // 고른 기분이나 적던 메모를 저장하기 전에 날짜를 바꾸면 말없이 사라지지 않게 물어봐요
+    const move = async d => {
+      const typed = st.m !== (num(cur.m) || 0) || st.f !== (num(cur.f) || 0) || $$('#lfmSleep, #lfmNote').some(x => x.value !== x.defaultValue);
+      if (typed && !await ask('저장하지 않은 내용이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfmDay'); if (i) i.value = day; return; }
+      moodView(d); window.scrollTo({ top: 0 });
+    };
+    $('#lfmDay').onchange = e => { if (isDay(e.target.value)) move(e.target.value); };
     $('#lfmSave').onclick = () => {
       const sv = $('#lfmSleep').value.trim();
       if (!st.m && !st.f && sv === '') { toast('기분이나 집중도, 잔 시간 중 하나는 골라 주세요'); return; }
@@ -91,7 +97,7 @@ export function register(api) {
     };
     const del = $('#lfmDel');
     if (del) del.onclick = async () => { if (!await ask(`${md(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
-    $$('[data-mday]').forEach(b => b.onclick = () => { moodView(b.dataset.mday); window.scrollTo({ top: 0 }); });
+    $$('[data-mday]').forEach(b => b.onclick = () => move(b.dataset.mday));
   }
 
   function insight(data, sb) {

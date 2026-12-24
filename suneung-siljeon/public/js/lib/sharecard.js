@@ -8,7 +8,7 @@ const pad = n => String(n).padStart(2, '0');
 const mmss = s => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}시간 ${m}분` : `${m}분 ${pad(s % 60)}초`; };
 const ymd = d => { let t = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00`) : new Date(d || Date.now()); if (Number.isNaN(+t)) t = new Date(); return `${t.getFullYear()}. ${t.getMonth() + 1}. ${t.getDate()}.`; };
 const txt = v => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
-const numOr = (v, dash = '-') => { const n = typeof v === 'string' && v.trim() === '' ? NaN : +v; return v == null || !Number.isFinite(n) ? dash : String(Math.round(n * 10) / 10); };
+const numOr = (v, dash = '-') => { const n = typeof v === 'string' && v.trim() === '' ? NaN : +v; return v == null || !Number.isFinite(n) ? dash : String(Math.round(n * 100) / 100); };
 
 // 글자 크기를 min까지 줄여 보고, 그래도 넘치면 끝을 …로 잘라요
 function fit(x, text, max, size, weight, min = 28) {
@@ -21,7 +21,7 @@ function fit(x, text, max, size, weight, min = 28) {
 }
 
 function draw(cv, d) {
-  const x = cv.getContext('2d');
+  const x = cv.getContext('2d'); if (!x) throw new Error('canvas 2d');
   const L = 96, R = W - 96;
   x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
   x.textBaseline = 'alphabetic'; x.textAlign = 'left';

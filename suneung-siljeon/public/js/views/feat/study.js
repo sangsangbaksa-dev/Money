@@ -147,7 +147,7 @@ export function register(api) {
       const s = pset();
       pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
       flashTitle(pDone.t);
-      if (curView() !== 'st-pomo') toast(`${pDone.t}. 뽀모도로에서 이어서 진행합니다.`);
+      if (curView() !== 'st-pomo') toast(`${pDone.t} 뽀모도로에서 이어서 진행합니다.`);
     }
     if (curView() === 'st-pomo') pomoView();
     return true;
@@ -271,7 +271,7 @@ export function register(api) {
     const D = T[planDay];
     app.innerHTML = head('주간 공부 계획표', 'tools') + `
     <section class="card">
-      <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${md(ws)} ~ ${md(addDays(ws, 6))}${planOff === 0 ? ' · 이번 주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
+      <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${[md(ws) + ' ~', md(addDays(ws, 6))].map(t => t.replace(/ /g, '\u00a0')).join(' ')}${planOff === 0 ? ' · 이번\u00a0주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
       ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없습니다. 아래에서 요일을 고르고 과목별 목표 시간을 적어 보세요.</p>'}
       <div class="st-week">${Array.from({ length: 7 }, (_, i) => {
         const d = addDays(ws, i), tg = sum(T[i]) * 60, ac = sum(act[i]), p = pctOf(ac, tg), fut = d > t;

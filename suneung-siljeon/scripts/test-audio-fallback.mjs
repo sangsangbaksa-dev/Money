@@ -35,7 +35,7 @@ function audioNode() {
   const handlers = [];
   return {
     context: ctx,
-    gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; } },
+    gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; } },
     frequency: {}, Q: {}, delayTime: {},
     connect(target) { if (target.output) gains.push(this.gain); },
     disconnect() {},
@@ -83,6 +83,7 @@ globalThis.BroadcastChannel = class { postMessage() {} };
 let unblock, blocked = false;
 const stored = new Map([['volume', 0]]);
 globalThis.indexedDB = {
+  databases: async () => [],
   open() {
     const req = { result: {
       transaction() {
@@ -223,6 +224,43 @@ delayed += 5000;ctx.frozen = null;ctx.state = 'running';ctx.dispatchEvent(new Ev
 // 복구한 뒤에는 새 요청을 다시 재생할 수 있습니다.
 reset();const restarted = announce('kor', cue('start'), options);await turn();assert.ok(announcementTime());silence();await restarted;
 held = false;
+
+// 상태는 running인데 소리 시계만 멈춘 기기에서도 안내가 끝나지 않고 남지 않습니다.
+held = true; reset();
+const frozen = announce('kor', cue('start'), options);
+await turn(); await advance(125); ctx.frozen = ctx.currentTime;
+await advance(10000); await frozen;
+assert.equal(announcementTime(), null); assert.equal(live.size, 0);
+assert.match(notices.at(-1), /기기 소리가 중단/);
+delayed += 10000; ctx.frozen = null; held = false;
+
+// 휴대폰은 손을 뗄 때, 시험 중에는 화면 복귀·통화 종료 때 멈춘 소리를 다시 켭니다.
+let resumed = 0;
+ctx.resume = () => { resumed++; return Promise.reject(Error('gesture')); };
+for (const [target, event] of [[document, 'touchend'], [document, 'click'], [document, 'visibilitychange'], [window, 'pageshow'], [ctx, 'statechange']]) {
+  const before = resumed;
+  ctx.state = 'interrupted'; target.dispatchEvent(new Event(event));
+  assert.ok(resumed > before, event);
+  ctx.state = 'running'; target.dispatchEvent(new Event(event));
+}
+document.visibilityState = 'hidden'; ctx.state = 'interrupted';
+const asleep = resumed; ctx.dispatchEvent(new Event('statechange'));
+assert.equal(resumed, asleep, '숨은 화면에서 소리를 켬');
+document.visibilityState = 'visible'; ctx.state = 'running';
+
+// 막힌 동안의 종소리는 2초 뒤 취소해 한참 뒤 첫 터치에 울리지 않습니다. 정상 상태에서는 그대로 둡니다.
+const { bell, stopBell } = await import('../public/js/lib/noise.js');
+const oscillators = [];
+ctx.createOscillator = () => {
+  const o = { ...audioNode(), start() {}, stop(at) { if (at == null) this.cancelled = true; } };
+  oscillators.push(o); return o;
+};
+for (const state of ['suspended', 'running']) {
+  oscillators.length = 0; ctx.state = state;
+  bell('warn'); await advance(2100);
+  assert.ok(oscillators.length && oscillators.every(o => !!o.cancelled === (state === 'suspended')), state);
+  ctx.state = 'running'; stopBell();
+}
 
 // 오프라인에서 브라우저 음성도 쓸 수 없으면 종료 예고와 짧은 내신 OMR 전환을 한 번만 울립니다.
 offline = true;

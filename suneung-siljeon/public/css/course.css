@@ -4,14 +4,14 @@
 .cfld{display:block;margin:12px 0 4px}
 .cfld b{display:block;font-size:14px;margin-bottom:6px}
 .cdet{margin:12px 0 4px}
-.cdet summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.cdet summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .cgrp{border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px 12px;min-width:0}
 .cgrp legend{font-size:13px;color:var(--ink2);padding:0 4px}
-.cchk{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:32px}
+.cchk{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
 .cchk input{width:18px;height:18px;padding:0;margin:0}
 #cOut>.card,#cOut>.clegend{margin-top:14px}
 .cfoot{margin-top:14px}
-.csems{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}
+.csems{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin:10px 0}
 .csem{background:var(--soft);border-radius:var(--r2);padding:10px;min-width:0}
 .csem>b{display:block;font-size:13px;margin-bottom:6px}
 .csem>div{display:flex;flex-wrap:wrap;gap:5px}

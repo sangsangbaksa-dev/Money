@@ -61,7 +61,7 @@ export function sortBook(rows, by = 'name') {
 export function bookCsvRows(book) {
   const head = ['이름', '학년', ...book.exams.map(x => `${x.exam_date} ${x.title}`), '평균', '등수', '최근 변화', '빠진 시험'];
   const body = book.rows.map(r => [r.s.name, r.s.grade || '', ...r.cells.map(v => (v == null ? '' : v)), r.avg ?? '', r.rank ?? '',
-    r.change == null ? '' : (r.change > 0 ? '+' : '') + r.change, r.miss]);
+    r.change ?? '', r.miss]); // 숫자로 넣어야 엑셀에서 '+5처럼 따옴표가 붙지 않고 정렬돼요
   return [head, ...body, ['반 평균', '', ...book.avg.map(v => v ?? ''), mean(book.avg.filter(v => v != null)) ?? '', '', '', '']];
 }
 

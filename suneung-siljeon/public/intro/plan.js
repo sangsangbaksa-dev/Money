@@ -1,5 +1,5 @@
 import { DAY } from '../js/core/state.js';
-import { SUBJECTS28, validClock as valid, clockMinutes as toMinutes } from '../js/domain/data.js';
+import { SUBJECTS28, validClock, clockMinutes } from '../js/domain/data.js';
 import { publicPage } from './public-page.js';
 import { savePlan } from './plan-image.js';
 
@@ -12,6 +12,10 @@ const supplied = params.get('range');
 let scope = Object.hasOwn(labels, supplied) ? supplied : 'day5';
 const period = () => DAY(scope);
 const standard = () => period()[0].start;
+// 브라우저나 공유 주소가 초까지 붙여도("08:40:00") 시와 분만 씁니다.
+const hm = time => /^\d\d:\d\d(:[0-5]\d(\.\d{1,3})?)?$/.test(time) ? time.slice(0, 5) : '';
+const valid = time => validClock(hm(time));
+const toMinutes = time => clockMinutes(hm(time));
 const pad = k => String(k).padStart(2, '0');
 const clock = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const display = m => (m >= 1440 ? '다음 날 ' : '') + clock(m);
@@ -30,7 +34,7 @@ function schedule() {
   });
   return {
     rows, scope, label: labels[scope], start: clock(start), end: display(cursor),
-    duration: span(cursor - start), custom: input.value !== standard(),
+    duration: span(cursor - start), custom: hm(input.value) !== standard(),
   };
 }
 
@@ -42,10 +46,12 @@ function render() {
   $('#day-url').hidden = true;
   $('#day-error').hidden = ok;
   input.setAttribute('aria-invalid', String(!ok));
+  // 숨긴 오류 문구도 설명으로 읽히므로, 시각이 틀렸을 때만 입력란에 연결합니다.
+  if (ok) input.removeAttribute('aria-describedby'); else input.setAttribute('aria-describedby', 'day-error');
   for (const b of [copy, $('#day-save'), $('#day-print')]) b.disabled = !ok;
   $('#start-title').textContent = SUBJECTS28[period()[0].key].name + ' 시작 시각';
   const practice = new URLSearchParams({ practice: scope });
-  if (ok && input.value !== standard()) practice.set('start', input.value);
+  if (ok && hm(input.value) !== standard()) practice.set('start', hm(input.value));
   $('#practice-range').href = './?' + practice.toString() + '#setup';
   $('#jump-title').textContent = labels[scope] + ' 실전 연습';
   if (!ok) {
@@ -69,13 +75,13 @@ function render() {
 for (const radio of scopes) {
   radio.checked = radio.value === scope;
   radio.onchange = () => {
-    const original = input.value === standard() || !valid(input.value);
+    const original = hm(input.value) === standard() || !valid(input.value);
     scope = radio.value;
     if (original) input.value = standard();
     render();
   };
 }
-input.value = valid(params.get('start')) ? params.get('start') : standard();
+input.value = valid(params.get('start')) ? hm(params.get('start')) : standard();
 input.addEventListener('input', render);
 input.addEventListener('change', render);
 $('#standard').onclick = () => { input.value = standard(); render(); };
@@ -108,12 +114,24 @@ $('#day-print').onclick = () => {
   catch { done(); status.textContent = '이 브라우저에서는 인쇄할 수 없습니다. 이미지 저장을 이용하세요.'; return; }
   if (!('onafterprint' in window)) setTimeout(() => { if (!media?.matches) done(); }, 4000);
 };
-$('#day-save').onclick = () => {
-  if (!plan) return;
+// 글꼴을 기다려야 하면 savePlan이 성공 여부를 Promise로 돌려줍니다. 결과가 나온 뒤에 안내합니다.
+// 빠르게 두 번 누른 두 번째(detail 2)는 버려 같은 파일이 두 번 받아지지 않게 합니다.
+let saving = false;
+$('#day-save').onclick = async e => {
+  if (!plan || printActive || saving || e?.detail > 1) return;
+  const current = plan;
+  let ok = true;
+  saving = true;
   try {
-    savePlan(plan);
-    status.textContent = '이미지 저장이 시작되지 않으면 인쇄를 선택하세요.';
-  } catch { status.textContent = '이미지를 만들지 못했습니다. 인쇄를 선택하세요.'; }
+    const result = savePlan(current);
+    if (typeof result?.then === 'function') {
+      status.textContent = '이미지를 만들고 있습니다.';
+      ok = (await result) !== false;
+    }
+  } catch { ok = false; }
+  saving = false;
+  if (plan !== current || printActive) return;
+  status.textContent = ok ? '이미지 저장이 시작되지 않으면 인쇄를 선택하세요.' : '이미지를 만들지 못했습니다. 인쇄를 선택하세요.';
 };
 copy.onclick = async () => {
   if (!plan) return;

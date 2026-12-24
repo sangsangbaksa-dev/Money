@@ -6,11 +6,12 @@ import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
-import { bindPhotoNotes, photoNoteCard } from './photo.js';
+import { bindPhotoNotes, fileKeys, holdTyped, photoNoteCard } from './photo.js';
 
 // ───────── 오답노트 ─────────
-const PAGE = 30; let shown = PAGE, shownFor = ''; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
+const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
 export function notes(options) {
+  const putBack = holdTyped(); acted = -Infinity;
   const all = wrongItems(), byId = new Map(all.map(w => [w.id, (w.tags = cleanTags(w.tags), w)])); // 태그는 여기서 한 번만 읽어요
   const subs = [...new Set(all.map(w => w.rec.subject))];
   const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', u: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
@@ -50,12 +51,13 @@ export function notes(options) {
   $$('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t) f.t = b.dataset.t; else delete f.t; store.set('noteF', f); notes(); });
   const nm = $('#nmore'); if (nm) nm.onclick = () => { const at = shown; shown += PAGE; notes(); const c = $$('.nlist .note')[at]; $('input,button', c)?.focus({ preventScroll: true }); };
   const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
+  putBack();
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
     const id = card.dataset.id, it = byId.get(id);
     card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
-    const photo = $('input[type=file]', card);
+    const photo = $('input[type=file]', card); fileKeys(photo);
     const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };
     photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진 선택 완료' : ''; };
     card.onclick = async e => {
@@ -72,14 +74,19 @@ export function notes(options) {
           card.classList.add('solved');
           const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
           setTimeout(() => {
-            if (!card.isConnected) return; notes(options);
+            if (!card.isConnected) return;
+            const on = document.activeElement?.closest?.('.note'); notes(options);
+            if (on && on !== card) return; // 벌써 다른 문항을 풀고 있으면 커서와 화면을 옮기지 않아요
             const nx = nid && [...$$('.note')].find(c => c.dataset.id === nid); // 다음 문항으로 바로 이어서 풀기
             if (nx) { nx.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('input[name=ans], [data-try]', nx)?.focus({ preventScroll: true }); }
             else if (fr) toast('이 시험 오답을 모두 풀었습니다.');
           }, 1200);
         }
       }
-      if (b.dataset.toggle) { setNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); notes(options); }
+      if (b.dataset.toggle) {
+        if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문항까지 옮겨져요
+        setNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); notes(options); acted = performance.now();
+      }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
         const current = accountGuard();
@@ -103,14 +110,14 @@ export function notes(options) {
 export function noteCard(w) {
   const isNum = w.short || !/^[1-5]$/.test(String(w.k)), dd = dayDiff(w.due);
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}" style="--sc:${['var(--acc)', 'var(--navy)', 'var(--ok)', 'var(--warn)', 'var(--bad)'][[...String(w.rec.subject)].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]}">
-    <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)} · ${esc(w.rec.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
+    <div class="nh"><span class="qn">${esc(w.q)}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.rec.subject)} ${esc(w.q)}번</b><small>${esc(w.rec.title)}${String(w.rec.title || '').includes(w.rec.date) ? '' : ` · ${esc(w.rec.date)}`}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
     ${w.status === 'open' ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div><p class="res" role="status"></p>`
       : `<p class="res ok">정답 ${circ(w.k, w.short)} · 처음 낸 답 ${circ(w.a, w.short)}</p>`}
     <div class="row"><label>단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label></div>
     <div class="tagbox" data-tags="${esc(w.id)}"></div>
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="왜 틀렸는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
-    <div class="airow"><label class="btn file">${icon('camera')}문제 사진<input type="file" accept="image/*" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}실전쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
+    <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" accept="image/*" hidden></label><span class="pname muted"></span><button class="btn ai" data-ai="1" title="사진을 고르면 단계별 풀이·핵심 개념·함정·연습 문제까지">${icon('spark')}실전쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
     <div class="aiout" ${w.ai ? '' : 'hidden'}>${richQ(w.ai)}</div>
     <div class="aiout simout" ${w.sim ? '' : 'hidden'}>${richQ(w.sim)}</div>
     <button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button>

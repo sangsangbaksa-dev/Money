@@ -1,4 +1,4 @@
-// 구조 검사 (의존성 없음): 레이어 규칙 · sw.js 캐시 목록 · 파일 크기
+// 구조 검사 (의존성 없음): 레이어 규칙 · sw.js 캐시 목록 · 파일 크기 · 화면이 쓰는 파일이 실제로 있는지
 // 쓰는 법: node suneung-siljeon/scripts/check.mjs        검사만 (실패 시 exit 1)
 //          node suneung-siljeon/scripts/check.mjs --fix  sw.js의 FILES 목록을 실제 파일에 맞춰 다시 씀
 import fs from 'fs';
@@ -59,12 +59,12 @@ if (missing.length || stale.length) {
   } else errs.push(`sw.js FILES 불일치. 빠짐: ${missing.join(', ') || '-'} / 없는 파일: ${stale.join(', ') || '-'} (→ --fix)`);
 }
 
-// 2-1) 소개와 시간표도 앱과 함께 저장합니다. 주소에 붙은 버전은 제외합니다.
+// 2-1) public의 문서는 모두 앱과 함께 저장합니다(빠지면 오프라인에서 앱 화면이 대신 열립니다). 주소에 붙은 버전은 제외합니다.
 const cached = new Set([...(sw.match(/const FILES = \[([^\]]*)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(x => x[1]));
 function checkCached(key) {
   if (!cached.has(key)) errs.push('sw.js FILES에 없음: ' + key);
 }
-for (const doc of ['index.html', 'intro.html', '2028.html', 'classroom.html', 'invite.html']) {
+for (const doc of fs.readdirSync(PUB).filter(f => f.endsWith('.html'))) {
   checkCached(doc);
   const html = fs.readFileSync(path.join(PUB, doc), 'utf8');
   for (const [, link, src] of html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"|<(?:script|img)\b[^>]*src="([^"]+)"/g)) {
@@ -95,6 +95,68 @@ checkCached('intro/30s-omr.pdf');
 
 // 3) index.html 진입점
 if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('src="js/main.js"')) errs.push('index.html이 js/main.js를 불러오지 않음');
+
+// 4) 화면이 쓰는 그림·소리·글꼴·스타일·문서가 실제로 있는지 (이름을 바꾸거나 옮길 때 빠지면 그 자리만 조용히 비어 보여요)
+// 확실한 것만 봐요: HTML 속성, CSS url(), manifest, JS 문자열 가운데 public의 폴더 이름으로 시작하는 주소.
+{
+  const EXT = 'png|webp|svg|jpe?g|gif|ico|avif|m?js|css|woff2?|ttf|otf|mp3|m4a|ogg|wav|mp4|webm|pdf|json|wasm|html|webmanifest';
+  const HOME = 'https://suneungsiljeon.vercel.app/', ANY = '\u0001'; // ANY: 템플릿의 ${…} 자리. 그 자리에 무엇이든 맞는 파일이 하나는 있어야 해요
+  const rel = f => path.relative(PUB, f).split(path.sep).join('/');
+  const all = walk(PUB).map(rel), have = new Set(all), dirs = [...new Set(all.filter(f => f.includes('/')).map(f => f.split('/')[0]))];
+  const exists = p => p.includes(ANY) ? all.some(f => new RegExp('^' + p.split(ANY).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+') + '$').test(f)) : have.has(p) || (p === '' || p.endsWith('/')) && all.some(f => f.startsWith(p));
+  const holes = src => { // `${…}`를 ANY 한 글자로. 안에 든 따옴표·중괄호에 속지 않게 짝을 세요
+    let out = '';
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] !== '$' || src[i + 1] !== '{') { out += src[i]; continue; }
+      let depth = 0; do { i++; if (src[i] === '{') depth++; else if (src[i] === '}') depth--; } while (depth && i < src.length);
+      out += ANY;
+    }
+    return out;
+  };
+  // 설명 글에 적힌 파일 이름은 빼요. 앞에 공백이 있는 것만 주석으로 봐서 'https://'와 image/* 는 건드리지 않아요
+  const plainJs = s => s.replace(/(^|\s)\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/.*$/gm, '$1');
+  const plainCss = s => s.replace(/\/\*[\s\S]*?\*\//g, ' '), plainHtml = s => s.replace(/<!--[\s\S]*?-->/g, ' ');
+  const gone = new Set();
+  const see = (from, base, raw) => {
+    let u = raw.trim().replace(/&amp;/g, '&');
+    if (u.startsWith(HOME)) u = u.slice(HOME.length - 1);
+    if (!u || /^(?:[a-z][\w+.-]*:|\/\/|#|\?)/i.test(u)) return; // 다른 사이트·mailto·data:·같은 화면 안 이동
+    u = u.replace(/[?#].*$/s, '');
+    const p = u.startsWith('/') ? u.slice(1) : path.posix.normalize(path.posix.join(base, u)).replace(/^\.\/?/, '');
+    if (!p.startsWith('api/') && !exists(p)) gone.add(`${from}: 없는 파일 ${raw.replaceAll(ANY, '*')}`);
+  };
+  const scanJs = (from, src, dir) => {
+    src = holes(plainJs(src));
+    // 화면 문서는 모두 public 바로 아래에 있으므로 'img/…'는 public 기준, './…'(import·new URL)는 그 모듈 기준이에요
+    for (const [, u] of src.matchAll(new RegExp(`(?<=['"\`(=,\\s])((?:${dirs.join('|')})/[\\w./\u0001-]*\\.(?:${EXT}))(?=[?#'"\`)\\s,])`, 'g'))) see(from, '', u);
+    for (const [, u] of src.matchAll(new RegExp(`['"\`](/?[\\w-]+\\.(?:html|webmanifest))(?=[?#'"\`])`, 'g'))) see(from, '', u);
+    for (const [, u] of src.matchAll(/\b(?:import|from)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) see(from, dir, u);
+    for (const [, u] of src.matchAll(/new URL\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g)) see(from, dir, u);
+    for (const [, name, root] of src.matchAll(/(\w+) = new URL\(\s*['"](\.{1,2}\/[^'"]+\/)['"]\s*,\s*import\.meta\.url\s*\)/g))
+      for (const [, tail] of src.matchAll(new RegExp(`\\b${name} \\+ '([\\w./-]+)'`, 'g'))) see(from, dir, root + tail);
+  };
+  for (const f of all.filter(f => !f.startsWith('vendor/'))) {
+    const src = /\.(?:html|js|css|webmanifest)$/.test(f) ? fs.readFileSync(path.join(PUB, f), 'utf8') : '', dir = path.posix.dirname(f);
+    if (f.endsWith('.html')) {
+      const h = plainHtml(src);
+      for (const [, tag] of h.matchAll(/<([a-z][^<>]*)>/gi)) {
+        for (const [, , u] of tag.matchAll(/\s(?:src|href|poster)=(["'])(.*?)\1/g)) see(f, dir, u);
+        for (const [, , list] of tag.matchAll(/\s(?:srcset|imagesrcset)=(["'])(.*?)\1/g)) list.split(',').forEach(x => see(f, dir, x.trim().split(/\s+/)[0]));
+        const card = tag.match(/\scontent=(["'])(.*?)\1/)?.[2]; if (card?.startsWith(HOME)) see(f, dir, card);
+      }
+      for (const [, js] of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) scanJs(f, js, dir);
+      for (const [, css] of h.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)) for (const [, , u] of plainCss(css).matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)) see(f, dir, u);
+    } else if (f.endsWith('.css')) {
+      const css = plainCss(src);
+      for (const [, , u] of css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)) see(f, dir, u);
+      for (const [, u] of css.matchAll(/@import\s+["']([^"']+)["']/g)) see(f, dir, u);
+    } else if (f.endsWith('.webmanifest')) {
+      const m = JSON.parse(src); for (const x of [...(m.icons || []), ...(m.screenshots || [])]) see(f, dir, x.src);
+      for (const x of m.shortcuts || []) { see(f, dir, x.url); (x.icons || []).forEach(i => see(f, dir, i.src)); }
+    } else if (f.endsWith('.js')) scanJs(f, src, dir);
+  }
+  errs.push(...gone);
+}
 
 warns.forEach(w => console.log('WARN', w));
 errs.forEach(e => console.log('FAIL', e));

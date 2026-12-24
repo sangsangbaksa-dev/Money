@@ -1,4 +1,4 @@
-// 마킹데이 아이콘 세트: 손으로 그린 SVG → Playwright로 PNG 렌더
+// 수능실전 아이콘 세트: 손으로 그린 SVG → Playwright로 PNG 렌더
 const { chromium } = require('playwright');
 const fs = require('fs');
 const OUT = process.argv[2];
@@ -45,7 +45,7 @@ p{margin-top:26px;font-size:24px;line-height:1.5;color:#4a5368;letter-spacing:-.
 .b{width:30px;height:38px;border:2px solid #c63852;border-radius:50%;display:grid;place-items:center;font-size:14px;justify-self:center}
 .b.on{background:#151515;border-color:#151515;color:transparent}
 </style></head><body><div class="bg"></div>
-<div class="l"><div class="brand">${svg()}마킹데이</div>
+<div class="l"><div class="brand">${svg()}수능실전</div>
 <h1>시험 날을<br>미리 한 번<br><em>살아 보기</em></h1>
 <p>실제 수능 시간표 · 수능형 OMR 답안지 · 시험장 소리<br>채점과 오답노트까지 한 번에</p></div>
 <div class="r"><small>1교시 국어 · 남은 시간</small><strong>79:58</strong><div class="bar"><i></i></div>

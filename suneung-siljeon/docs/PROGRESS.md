@@ -4,7 +4,7 @@
 
 ## 0회 · 이름 변경
 - 마킹데이 → 수능실전, 마킹쌤 → 실전쌤. 로고 글자·공유 이미지 4장 다시 그림, 링크 suneungsiljeon.vercel.app (Vercel 프로젝트 이름도 변경).
-- 옛 주소는 살려 두고 새 주소로 넘김(앱은 계정 동기화 뒤, 시험 중이면 끝난 뒤). 저장 키·캐시 이름은 데이터 보존을 위해 유지.
+- 옛 주소는 살려 두고 새 주소로 넘김(앱은 계정 동기화 뒤, 시험 중이면 끝난 뒤). 저장 키(`md.*`)는 데이터 보존을 위해 유지. 캐시·기기 DB는 12-24에 새 이름으로 바꾸고 옛것도 이어서 읽음(`sw.js` activateCaches, `lib/device-db.js`).
 - check·smoke·테스트 16개 통과, 커밋 d4942fb. 실제 운영 반영은 main 병합(승인 필요) 뒤.
 
 ## 1회 · 실전감: 수정테이프 시간
@@ -13,6 +13,6 @@
 - 프리뷰(suneungsiljeon-aq1lhra03) 새 이름 동작 확인. Blender 영상은 서브에이전트가 아직 만드는 중.
 
 ## 승인이 필요한 일 (끝에 한 번에 여쭙기)
-- [ ] 이 브랜치를 main에 반영할 PR 만들기·병합. 12-23 14:3x UTC에 사용자 요청으로 이 브랜치(d5a6bee)를 Vercel 운영에 직접 배포함. main은 아직 옛 코드라 main에 다른 커밋이 들어가면 운영이 옛 이름으로 돌아감. 다른 브랜치 claude/markingday-1223도 sw v157·v158을 써서 합칠 때 번호를 다시 올려야 함
+- [x] main 반영: PR #115(80151f9, 12-23)로 병합됨. 이후 f155c42에서 v156~v293 작업이 빠져 02a6f5f(12-24)에서 되살림. 이 복원은 main에 아직 병합 전
 - [ ] Supabase 대시보드 Auth → URL Configuration: Site URL을 https://suneungsiljeon.vercel.app 으로, Redirect URLs에 새 주소 추가 (가입 확인·비밀번호 재설정 메일 링크용. 직접 바꿀 도구가 없음)
-- [ ] (선택) 폴더 이름 markingday/ → 새 이름. Vercel Root Directory 설정과 같이 바꿔야 해서 병합 시점에 함께
+- [x] 폴더 이름 `markingday/` → `suneung-siljeon/`(91ffb4e). Vercel Root Directory는 아직 `markingday/`라 그 폴더는 파일과 API를 연결하는 껍데기로 남겨 둠(지우지 않음). Root Directory를 바꾸는 일은 승인 필요

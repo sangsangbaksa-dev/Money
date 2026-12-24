@@ -36,10 +36,13 @@ function setupOffline(node, sw) {
         if (navigator.onLine || !(await sw.getRegistration())?.active) await sw.register('sw.js');
         const reg = await sw.ready;
         reg.waiting?.postMessage({ type: 'md-check-update' });
-        return checkCache(reg);
+        return reg;
       };
       const limit = new Promise((_, reject) => { timer = setTimeout(reject, 60000); });
-      const result = await Promise.race([job(), limit]);
+      const reg = await Promise.race([job(), limit]);
+      clearTimeout(timer);
+      // 연결되어 있으면 워커가 빠진 방송 음원을 다 받은 뒤에 답하므로 오래 기다립니다.
+      const result = await checkCache(reg, navigator.onLine ? 45000 : 5000);
       if (!result?.core) {
         msg.textContent = '저장 상태를 확인하지 못했습니다. 사용 중인 다른 수능실전 창을 닫은 뒤 다시 눌러 주세요.';
         return;
@@ -57,12 +60,11 @@ function setupOffline(node, sw) {
 }
 
 // 저장된 구버전이 있고 업데이트를 기다리는 경우도 있으므로 활성 워커에 직접 묻습니다.
-function checkCache(reg) {
+function checkCache(reg, wait) {
   return new Promise(resolve => {
     const channel = new MessageChannel();
     const done = result => { clearTimeout(timer); channel.port1.close(); resolve(result); };
-    // 느린 연결에서 다시 받는 음원도 확인 결과를 기다립니다(전체 작업 제한은 60초).
-    const timer = setTimeout(() => done(null), 55000);
+    const timer = setTimeout(() => done(null), wait);
     channel.port1.onmessage = e => done(e.data);
     if (!reg.active) return done(null);
     try { reg.active.postMessage({ type: 'md-public-cache' }, [channel.port2]); } catch { done(null); }

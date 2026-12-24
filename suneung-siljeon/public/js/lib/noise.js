@@ -13,14 +13,16 @@ let stage, announcing = false;
 const opening = soundGroup(src => stage.stop(src)), sample = soundGroup(src => stage.stop(src));
 export const stopPreview = sample.stop, stopOpening = opening.stop;
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
-const timers = new Set(), bufs = {}, last = {};
+const timers = new Map(), bufs = {}, last = {};
 let levels = {}, running = false, paused = false, beds = false;
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.add(id); return id; };
+// 남은 시간은 시스템 시계(Date.now)가 아니라 setTimeout과 같은 단조 시계로 잽니다. 시계를 뒤로 맞춰도 예약이 수십 분 밀리지 않습니다.
+const clock = () => globalThis.performance?.now?.() ?? Date.now();
+const later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); f(); }, ms); timers.set(id, { f, due: clock() + ms }); return id; };
 
 export function ac() {
   if (!ctx) {
@@ -41,6 +43,8 @@ export function ac() {
       }
       dryBus.connect(comp); comp.connect(master); master.connect(c.destination);
       stage = soundStage(c, dryBus, wetBus, sceneLevel);
+      // 통화·블루투스 전환이 끝나면 화면을 누르지 않아도 다시 켭니다.
+      c.addEventListener?.('statechange', revive);
       if (c.createAnalyser) { meter = c.createAnalyser(); meter.fftSize = 1024; master.connect(meter); }
       seats = [];
       for (let r = 0; r < 6; r++) for (let col = 0; col < 4; col++) {
@@ -55,10 +59,14 @@ export function ac() {
 }
 
 // 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
+// 손가락 터치의 pointerdown은 소리 권한을 주지 않아서 손을 뗄 때(touchend·click)도 다시 시도합니다.
+const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); };
 if (typeof document !== 'undefined') {
   const wake = () => { if (ctx) ac(); };
-  document.addEventListener('pointerdown', wake, true);
-  document.addEventListener('keydown', wake, true);
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
+  // 시험 중에 잠금을 풀고 돌아온 때도 바로 깨웁니다. 답을 누르지 않는 종이 시험에서도 소리가 이어집니다.
+  document.addEventListener('visibilitychange', revive);
+  globalThis.window?.addEventListener?.('pageshow', revive);
 }
 
 
@@ -184,12 +192,20 @@ function startBeds() {
 const RATE = { paper: [10, 30], cough: [120, 300], chair: [45, 120], steps: [90, 210] };
 // 2026-12-15: 단계 = 빈도. freq는 간격 배수(작을수록 자주). 소리 크기 슬라이더는 간격에 영향을 주지 않아요.
 let freq = 1;
-export function setFreq(m) { if (Number.isFinite(+m) && +m > 0) freq = +m; }
+export function setFreq(m) {
+  if (!(Number.isFinite(+m) && +m > 0) || +m === freq) return;
+  // 이미 예약된 다음 소리도 남은 시간을 새 빈도에 맞춥니다. 1단계에서 5단계로 올려도 1단계 간격(기침은 최대 13분)을 다 기다리지 않습니다.
+  const ratio = +m / freq, now = clock();
+  freq = +m;
+  for (const [id, { f, due }] of [...timers]) { clearTimeout(id); timers.delete(id); later(f, Math.max(0, due - now) * ratio); }
+}
+// 브라우저가 소리를 멈춰 둔 동안(터치 전·전화 수신) 예약한 소리는 시계가 멈춰 쌓였다가 깨어날 때 한꺼번에 납니다. 그동안은 건너뜁니다.
+const quiet = () => paused || announcing || ctx?.state === 'suspended' || ctx?.state === 'interrupted';
 function schedule(name) {
   const [a, b] = RATE[name];
   later(() => {
     if (!running) return;
-    if (levels[name] > 0 && !paused && !announcing) { try { spot(name); } catch {} }
+    if (levels[name] > 0 && !quiet()) { try { spot(name); } catch {} }
     schedule(name);
   }, rnd(a, b) * 1000 * freq);
 }
@@ -197,7 +213,7 @@ function writer(seat, index) {
   const loop = () => {
     if (!running) return;
     const count = freq <= .5 ? 3 : freq <= 1 ? 2 : 1;
-    if (index < count && levels.pencil > 0 && !paused && !announcing) {
+    if (index < count && levels.pencil > 0 && !quiet()) {
       try { spot('pencil', rnd(.6, 1), seat); } catch {}
     }
     later(loop, rnd(6, 16) * 1000 * freq * (Math.random() < .25 ? 2.5 : 1));
@@ -232,7 +248,7 @@ function stopScene() {
 }
 export function stopNoise() {
   running = false;
-  timers.forEach(t => clearTimeout(t)); timers.clear();
+  timers.forEach((_, id) => clearTimeout(id)); timers.clear();
   stopScene();
 }
 // 화면이 숨겨지면(다른 앱·탭, 화면 끔) 소리를 멈췄다가 돌아오면 다시 켜요. 진행 중인 시험만 예외(시험장 소리는 계속)
@@ -269,6 +285,7 @@ export function meterLevel() {
 }
 
 const ringing = new Map();
+let lateBell;
 export function stopBell() {
   for (const [src, { volume, at }] of ringing) fadeOut(src, volume, at);
   ringing.clear();
@@ -281,5 +298,8 @@ export function bell(kind, level = 1) {
     const t = ctx.currentTime + .02;
     const seq = { ready: [659, 784], start: [523, 659, 784, 1047], warn: [880, 880], end: [1047, 784, 659, 523] }[kind] || [880];
     seq.forEach((f, i) => tone(ctx, comp, wetBus, f, t + i * .45, 1.3, .22 * level, ringing));
+    // 소리가 막혀 있으면 지난 종이 한참 뒤 첫 터치에 울립니다. 2초 안에 켜지지 않으면 취소합니다.
+    clearTimeout(lateBell);
+    if (ctx.state !== 'running') lateBell = setTimeout(() => { if (ctx.state !== 'running') stopBell(); }, 2000);
   } catch {}
 }

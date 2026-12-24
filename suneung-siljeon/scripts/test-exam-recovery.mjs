@@ -97,6 +97,10 @@ try {
   assert.equal(draft?.fields.ttl, '한국사 이어보기', '나중에 닫은 홈 탭이 새 채점 입력을 덮어씀');
   assert.equal(draft.key[1], '2');
   await visit('setup'); await click('#f [data-go="omrscan"]');
+  assert.equal(await page.locator('#resume').count(), 1, '직접 만든 OMR 화면에 보던 시험으로 돌아갈 길이 없음');
+  // 시험지 연결은 숨긴 파일 칸이라 버튼 모양 label에서 Enter로 열립니다.
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.cetools label[role="button"]').focus(); await page.keyboard.press('Enter'); await chooser;
   await cancelNew('[data-cstart="practice"]', 'omrscan');
   await visit('setup'); await click('#resume'); await view('score');
   assert.equal(await page.inputValue('#ttl'), '한국사 이어보기', '맞춤 OMR 시작 취소 후 채점 내용 유실');

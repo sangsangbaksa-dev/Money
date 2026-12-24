@@ -14,15 +14,17 @@ import { isCurrent, pendingRun } from '../exam/draft.js';
 import { drillData, drillStep, replayStep } from './replay.js';
 
 // ───────── 홈 ─────────
+// 목표일을 정하지 않은 학생에게 보여 줄 2028학년도 수능일(교육부 2025년 6월 발표). 저장하지 않고 화면에만 씁니다.
+const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
 export function home() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), g = goalsData(), last = R[R.length - 1], history = drillData();
   const dueN = wrongSummary(R).due;
-  const dd = g.dday.date ? dayDiff(g.dday.date) : null;
+  const goal = g.dday.date ? g.dday : dayDiff(SUNEUNG28.date) >= 0 ? SUNEUNG28 : null, dd = goal ? dayDiff(goal.date) : null;
   const wk = week(), wsum = wk.reduce((a, x) => a + x.sec, 0), wmax = Math.max(1, ...wk.map(x => x.sec));
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
   const tg = Object.entries(g.targets).filter(([, v]) => v);
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
-  const label = dd === null ? '목표일 정하기' : esc(g.dday.label || '목표일');
+  const label = dd === null ? '목표일 정하기' : esc(goal.label || '목표일');
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const next = homeStep(R, g.targets, dueN, history), active = history.last;
   const fresh = !last && !active, study = studyToday(), sys = store.get('cfg', {})?.sys === 'y27' ? '2027 선택형' : '2028 통합형';

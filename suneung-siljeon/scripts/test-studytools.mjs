@@ -48,6 +48,37 @@ await check('백지 복습: 과목이 다르면 같은 주제 이름도 따로',
   await p.nav('st-blank'); const t = await p.locator('section.card:has(h3:text("다시 써 볼 주제")) li').allInnerTexts();
   assert.equal(t.length, 2, t.join());
 });
+const two = { ...rec, id: 'm1', subject: '수학', title: '수학 실전', total: 30, wrong: [{ q: 7, a: '2', k: '4' }, { q: 22, a: '12', k: '15' }] };
+await check('오답노트: 한 문항을 맞혀도 다른 문항에 적던 답이 남고, 사진은 키보드로 고름', { records: [two] }, async p => {
+  await p.nav('notes'); await p.fill('[data-id="m1:22"] [name=ans]', '1'); await p.click('[data-id="m1:7"] [data-try="4"]');
+  await p.waitForFunction(() => !document.querySelector('[data-id="m1:7"]')); assert.equal(await p.inputValue('[data-id="m1:22"] [name=ans]'), '1');
+  // 파일 창이 열린 칸은 닫히기 전까지 다시 열리지 않아서, 두 번째 글쇠는 화면을 새로 그린 뒤에 눌러요
+  for (const key of ['Enter', 'Space']) { await p.nav('notes'); await p.focus('[data-id="m1:22"] label.file'); await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press(key)]); }
+});
+const twice = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await p.mouse.click(x, y); await p.waitForTimeout(120); await p.mouse.click(x, y); };
+await check('공부: 할 일을 지우거나 체크해도 적던 질문이 남고, 두 번 눌러도 하나만 지움', { todos: { [d(0)]: ['가', '나', '다'].map(t => ({ t, done: false })) } }, async p => {
+  await p.nav('study'); await p.fill('#askq', '조건부확률이 헷갈려요'); await p.fill('#addtodo [name=t]', '영어 단어');
+  await p.click('#todo [data-i="0"]'); assert.equal((await p.ls('todos'))[d(0)][0].done, true);
+  await twice(p, '#todo [data-del="0"]'); assert.deepEqual((await p.ls('todos'))[d(0)].map(x => x.t), ['나', '다']);
+  assert.equal(await p.inputValue('#askq'), '조건부확률이 헷갈려요'); assert.equal(await p.inputValue('#addtodo [name=t]'), '영어 단어');
+  await p.press('#addtodo [name=t]', 'Enter'); assert.equal(await p.inputValue('#addtodo [name=t]'), ''); assert.deepEqual((await p.ls('todos'))[d(0)].map(x => x.t), ['나', '다', '영어 단어']);
+});
+const fcard = (id, x = {}) => ({ id, deck: '', front: 'w' + id, back: '뜻' + id, due: d(0), ivl: 0, ease: 2.5, reps: 0, lapses: 0, ...x });
+await check('암기 카드: 다른 기기에서 이미 외운 카드는 또 채점하지 않음', { cards: { decks: [], cards: [fcard('0'), fcard('1')] } }, async p => {
+  await p.nav('cards'); assert.equal(await p.locator('.fcq').innerText(), 'w0');
+  await p.put('cards', { decks: [], cards: [fcard('0', { due: d(1), ivl: 1, reps: 1 }), fcard('1')] });
+  await p.click('#fcflip'); assert.equal(await p.locator('.fcq').innerText(), 'w1'); assert.equal(await p.locator('[data-g]').count(), 0);
+  await p.click('#fcflip'); await p.click('[data-g="2"]'); assert.deepEqual((await p.ls('cards')).cards.map(c => c.reps), [1, 1]);
+});
+await check('진도: 체크를 잘못 풀어도 다시 켜면 복습 단계가 돌아옴', { syllabus: { books: [{ id: 'b', subj: '수학', name: '교재', units: [{ id: 'u', t: '1단원', done: d(-20), st: 3, next: d(5), last: d(-9) }] }] } }, async p => {
+  await p.nav('syllabus'); await p.click('[data-open]'); const u = async () => (await p.ls('syllabus')).books[0].units[0];
+  await p.click('[data-tog]'); assert.equal((await u()).done, null); await p.click('[data-tog]'); const x = await u(); assert.deepEqual([x.done, x.st, x.next], [d(-20), 3, d(5)]);
+});
+await check('다짐·회고: 저장하지 않은 글이 있으면 날짜를 바꾸기 전에 물어봄', {}, async p => {
+  await p.nav('lf-diary'); await p.fill('#lfdP', '수학 21번'); await p.fill('#lfdDay', d(-1)); await p.click('.dlg [data-a="0"]');
+  assert.equal(await p.inputValue('#lfdP'), '수학 21번'); assert.equal(await p.inputValue('#lfdDay'), d(0));
+  await p.fill('#lfdDay', d(-1)); await p.click('.dlg [data-a="1"]'); assert.equal(await p.inputValue('#lfdP'), ''); assert.equal(await p.inputValue('#lfdDay'), d(-1));
+});
 const running = { start: Date.now(), acc: 0, paused: false, subject: '수학' };
 await check('뽀모도로: 공부 타이머가 도는 중에는 시작도 이어서도 안 함', { studyRun: running }, async p => {
   await p.nav('st-pomo'); await p.click('#st-pgo'); assert.equal(await p.ls('st.pomoRun'), null);

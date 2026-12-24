@@ -11,10 +11,10 @@ a{text-decoration:none;color:inherit}
 .brand{font-size:21px;font-weight:820;color:var(--ink)}
 .btn{padding:7px 18px;min-height:44px;font-size:15px;font-weight:750;background:var(--tag);color:var(--blue);border-radius:12px}
 .doc{padding:clamp(30px,6vw,70px) 0 80px}
-h1,h3{color:var(--ink);line-height:1.35;font-weight:800}
+h1,h2{color:var(--ink);line-height:1.35;font-weight:800}
 h1{font-size:clamp(25px,5.8vw,44px);margin:0;letter-spacing:-.05em}
-h3{margin:32px 0 8px;font-size:21px}
+h2{margin:32px 0 8px;font-size:21px}
 p{margin:0}
 .small{font-size:15px;margin:12px 0 42px}
 @media(max-width:460px){body{font-size:16px}.brand{font-size:18px;gap:7px}.btn{padding:6px 13px}.small{margin-bottom:24px}}
-@media print{.nav{display:none}.doc{padding:0}body{font-size:11pt}h3{break-after:avoid}}
+@media print{:root{color-scheme:light;--paper:white;--ink:#121f43;--body:#41516f;--rule:#dce4f3;--tag:#eaf0ff;--blue:#2448c1}.nav{display:none}.doc{padding:0}body{font-size:11pt}h2,h3{break-after:avoid}}

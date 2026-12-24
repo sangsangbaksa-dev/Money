@@ -1,4 +1,4 @@
-import { runSync, store } from '../core/store.js';
+import { runSync, store, syncProblem } from '../core/store.js';
 import { S } from '../core/state.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
@@ -11,9 +11,13 @@ const acadWant = () => accessView() === 'academy';
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
 // 계정 서버가 연결되면 로그인해야 앱을 써요. 기록은 계정에 저장돼서 어느 기기에서 로그인해도 이어져요.
-let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' : 'up', pending = '';
+// 탭은 화면을 처음 그릴 때 정합니다(mode가 비어 있을 때). 로그인이 풀린 기기에 회원가입부터 보이면 새 계정을 만들어 기기 사본이 지워질 수 있습니다.
+let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' : '', pending = '', unverified = false;
+// 인증·재설정 메일의 링크가 만료됐으면 서버가 주소에 오류를 붙여 돌려보냅니다. 아무 말 없이 가입 화면만 보이지 않게 알려 줍니다.
+let linkFail = acct.configured && !acct.signedIn() && [location.hash.slice(1), location.search].some(s => /(?:^|[?&])error(?:_code)?=/.test(s));
+if (linkFail) try { history.replaceState(history.state, '', location.pathname + '#account'); } catch {}
 // 가입 직후 바로 실전으로 이동해도 다음 이용자에게 인증 대기 이메일을 남기지 않습니다.
-acct.onAuth(u => { if (u) pending = ''; });
+acct.onAuth(u => { if (u) { pending = mode = ''; unverified = linkFail = false; } });
 const terms = '<a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>';
 
 const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
@@ -70,11 +74,12 @@ function authForm() {
           <img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy">
         </div>
         ${n ? `<p class="auth-note">이 기기의 시험 기록 ${n}개가 ${up ? '가입' : '로그인'} 후 내 계정으로 옮겨집니다.</p>` : ''}
+        ${acct.leftover() ? '<p class="auth-note">이 기기에 로그인했던 계정의 기록이 남아 있습니다. 같은 계정으로 로그인하면 그대로 이어지고, 다른 계정으로 로그인하면 이 기기에서 지워집니다.</p>' : ''}
         ${up ? `<fieldset class="kindpick"><legend>계정 종류</legend>
           <label><input type="radio" name="kind" value="student" ${acadWant() ? '' : 'checked'}> 학생</label>
           <label><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> 학원 원장·강사</label></fieldset>
           <label class="access-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>` : ''}
-        <label class="access-field"><span>이메일</span><input name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="name@example.com" required></label>
+        <label class="access-field"><span>이메일</span><input name="email" type="email" autocomplete="${up ? 'email' : 'username'}" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="name@example.com" required></label>
         ${field('pw', '비밀번호', up ? 'new-password' : 'current-password', up ? '8자 이상' : '')}
         ${up ? `${field('pw2', '비밀번호 확인', 'new-password')}
         <label class="access-agree"><input type="checkbox" name="agree" required> <span>${terms}에 동의합니다.</span></label>` : ''}
@@ -89,9 +94,9 @@ function authForm() {
 const sent = email => `<section class="auth"><div class="card auth-card">
   <img src="img/mascot/happy-256.webp?v=154" width="96" height="96" alt="">
   <h1>인증 메일 확인</h1>
-  <p><b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝나고 바로 로그인됩니다.</p>
+  <p>${unverified ? `아직 메일 인증을 하지 않은 계정입니다. <b>${esc(email)}</b> 주소로 받은 인증 메일의` : `<b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의`} 링크를 누르면 가입이 끝나고 바로 로그인됩니다.</p>
   <p class="muted small">메일이 안 보이면 스팸함도 확인해 주세요.</p>
-  <div class="row"><button class="btn pri" id="resend">메일 다시 보내기</button><button class="btn" id="back">다른 이메일로 가입</button></div>
+  <div class="row"><button class="btn pri" id="resend">메일 다시 보내기</button><button class="btn" id="back">${unverified ? '로그인으로 돌아가기' : '다른 이메일로 가입'}</button></div>
 </div></section>`;
 
 const recovery = () => `<form class="card form auth-card" id="newpw">
@@ -124,6 +129,7 @@ export function account() {
   document.body.classList.toggle('guest', loggedOut);
   let body;
   if (!loggedOut) pending = '';
+  if (loggedOut && !mode) mode = linkFail || acct.leftover() ? 'in' : 'up';
   if (!acct.configured) body = local();
   else if (acct.isRecovering()) body = recovery();
   else if (pending && loggedOut) body = sent(pending);
@@ -181,6 +187,7 @@ function syncGuide(f) {
 function bindAuth() {
   const f = $('#auth'); if (!f) return;
   syncGuide(f);
+  if (linkFail) err('메일의 링크를 확인하지 못했습니다. 시간이 지났거나 이미 누른 링크일 수 있습니다. 먼저 로그인해 보고, 되지 않으면 회원가입이나 비밀번호 찾기로 메일을 다시 받아 주세요.');
   f.onchange = e => { if (e.target.name === 'kind') syncGuide(f); };
   f.oninput = e => { if (e.target.getAttribute('aria-invalid') === 'true') err(''); };
   const tabs = $$('[data-mode]', f);
@@ -209,7 +216,7 @@ function bindAuth() {
     button.setAttribute('aria-pressed', String(show));
   };
   f.onsubmit = async e => {
-    e.preventDefault(); err('');
+    e.preventDefault(); err(''); linkFail = false;
     const el = f.elements, email = el.email.value.trim(), pw = el.pw.value, btn = $('button[type=submit]', f);
     if (btn.disabled) return;
     if (!/^\S+@\S+\.\S+$/.test(email)) return err('이메일 주소를 확인해 주세요.', el.email);
@@ -220,9 +227,13 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; if (document.body.dataset.view === 'account') account(); } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; if (document.body.dataset.view === 'account') account(); } }
       else await acct.signIn(email, pw);
-    } catch (x) { err(authMsg(x)); } finally { btn.disabled = false; }
+    } catch (x) {
+      // 가입만 하고 인증 메일을 놓친 사람은 여기서 메일을 다시 받을 수 있어야 합니다.
+      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; account(); }
+      else err(authMsg(x));
+    } finally { btn.disabled = false; }
   };
   const r = $('#reset');
   if (r) r.onclick = async () => {
@@ -251,7 +262,7 @@ function bindRecovery() {
 function bindSent() {
   const rs = $('#resend'); if (!rs) return;
   rs.onclick = async () => { rs.disabled = true; try { await acct.resendSignup(pending); toast('인증 메일을 다시 보냈습니다'); } catch (x) { toast(authMsg(x)); } finally { rs.disabled = false; } };
-  $('#back').onclick = () => { pending = ''; account(); };
+  $('#back').onclick = () => { pending = ''; unverified = false; account(); };
 }
 
 // 카드 만들기·논술·요약·단어장·백지 복습 칸에 쓰다 만 글이 있는지
@@ -271,7 +282,7 @@ function bindSigned() {
     } finally { lo.disabled = false; }
   };
   const sn = $('#syncnow');
-  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') account(); };
+  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : syncProblem || '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') account(); };
   const ks = $('#kindsw');
   if (ks) ks.onclick = async () => {
     const to = acct.kind() === 'academy' ? 'student' : 'academy';
@@ -292,8 +303,14 @@ export function authMsg(err) {
   if (/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않습니다';
   if (/already registered/i.test(m)) return '이미 가입된 이메일입니다. 로그인해 주세요';
   if (/Email not confirmed/i.test(m)) return '아직 메일 인증을 하지 않았습니다. 받은편지함을 확인해 주세요';
+  if (/invalid format|email address .*invalid/i.test(m)) return '사용할 수 없는 이메일 주소입니다. 주소를 확인해 주세요';
+  if (/should be different/i.test(m)) return '지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요';
+  if (/longer than 72/i.test(m)) return '비밀번호가 너무 깁니다. 영문·숫자 기준 72자까지 쓸 수 있습니다';
+  if (/session missing|session_not_found/i.test(m)) return '비밀번호 재설정 시간이 지났습니다. 로그인 화면에서 메일을 다시 받아 주세요';
+  if (/sending .*email/i.test(m)) return '메일을 보내지 못했습니다. 이메일 주소를 확인하고 잠시 뒤 다시 해 주세요';
   if (/Password should|weak/i.test(m)) return '비밀번호는 8자 이상으로, 너무 쉬운 것은 피해 주세요';
   if (/rate limit|too many|security purposes/i.test(m)) return '잠시 뒤 다시 해 주세요. 짧은 시간에 요청이 많았습니다';
-  if (/fetch|network/i.test(m)) return '인터넷 연결을 확인해 주세요';
+  // 아이폰(Safari)은 연결 실패를 'Load failed', 'Importing a module script failed'로 알려 줍니다.
+  if (/fetch|network|load failed|importing|dynamically imported/i.test(m) || globalThis.navigator?.onLine === false) return '인터넷 연결을 확인해 주세요';
   return '문제가 생겼습니다. 잠시 뒤 다시 해 주세요';
 }

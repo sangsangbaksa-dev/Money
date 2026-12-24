@@ -12,8 +12,9 @@ const tokens = s => {
 
 // a: 길이 n(빈칸 0), over: 보기 수보다 큰 숫자를 친 문항 번호, blank: 빈칸으로 친 문항 번호,
 // missing: 아직 안 친 문항 수, extra: 문항 수보다 더 친 개수
+// 문항 수 칸에 0을 잔뜩 쳐도(10000000 등) 입력할 때마다 도는 미리보기가 화면을 멈추지 않게 1000문항까지만 봐요
 export function keyCheck(s, n, k = 5) {
-  n = Math.max(0, n | 0);
+  n = Math.min(1000, Math.max(0, Math.floor(+n) || 0));
   const t = tokens(s), a = [], over = [], blank = [];
   for (let i = 0; i < n; i++) {
     const v = t[i];
@@ -33,14 +34,15 @@ export const keyGroups = (a, size = 5) => {
   return g.join(' · ');
 };
 
-const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + (xs.length > max ? ` 외 ${xs.length - max}개` : '');
+// "3, 5번" · 많으면 "1, 2, …, 8번 외 4문항" (번을 숫자 바로 뒤에 붙여요)
+const nums = (xs, max = 8) => xs.slice(0, max).join(', ') + '번' + (xs.length > max ? ` 외 ${xs.length - max}문항` : '');
 
 // 짧은 경고 문장들. 문제가 없으면 빈 배열
 export function keyWarnings(c, k = 5) {
   const w = [];
   if (c.extra) w.push(`문항 수보다 ${c.extra}개 더 입력되었습니다`);
-  if (c.over.length) w.push(`${nums(c.over)}번은 보기(${k}개)보다 큰 숫자라 빈칸으로 처리됩니다`);
+  if (c.over.length) w.push(`${nums(c.over)}은 보기(${k}개)보다 큰 숫자라 빈칸으로 처리됩니다`);
   const empty = c.blank.length + c.missing;
-  if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}번${c.missing ? ` 등` : ''})` : ''}`);
+  if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}${c.missing ? ` 등` : ''})` : ''}`);
   return w;
 }

@@ -20,6 +20,7 @@ globalThis.fetch = async (u, o) => {
   }
   assert.equal(url.hostname, 'generativelanguage.googleapis.com'); ai++;
   if (reply === 'throw') throw new Error('연결 끊김');
+  if (reply === 'slow') throw new DOMException('시간 초과', 'TimeoutError');
   if (reply === 'empty') return json({ candidates: [] });
   return reply === 'ok' ? json({ candidates: [{ content: { parts: [{ text: '답변' }] } }] }) : json({}, 500);
 };
@@ -66,6 +67,12 @@ await t('AI가 고장이면 사람 몫과 전체 몫을 모두 돌려줘요', as
   reply = 'throw'; assert.deepEqual(await many(3, () => post({ tk: token(6) })), { 502: 3 });
   reply = 'ok'; assert.deepEqual(await many(12, () => post({ tk: token(6) })), { 200: 10, '429:user': 2 });
   assert.deepEqual(await many(12, i => post({ tk: token(70 + i) })), { 200: 10, '429:all': 2 });
+});
+await t('답이 늦어 끊으면 연결 문제와 다르게 알려 주고 횟수를 돌려줘요', async () => {
+  const post = await server(); reply = 'slow'; const slow = await post({ tk: token(8) });
+  assert.equal(slow.status, 502); assert.match(slow.error, /오래 걸려/); assert.match(slow.error, /다시 눌러 주세요/);
+  reply = 'throw'; assert.match((await post({ tk: token(8) })).error, /연결할 수 없습니다/);
+  reply = 'ok'; assert.deepEqual(await many(11, () => post({ tk: token(8) })), { 200: 10, '429:user': 1 });
 });
 await t('AI가 빈 답을 보낸 것은 전체 몫에서 빼요', async () => {
   const post = await server({ AI_DAILY_CAP: '20' }); reply = 'empty'; assert.deepEqual(await many(8, () => post({ tk: token(6) })), { 502: 8 });

@@ -57,7 +57,11 @@ export function register(api) {
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
         : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
       </section>`;
-    const open = d => { diaryView(d); window.scrollTo({ top: 0 }); };
+    // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
+    const open = async d => {
+      if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (i) i.value = day; return; }
+      diaryView(d); window.scrollTo({ top: 0 });
+    };
     const list = () => {
       const box = $('#lfdList'); if (!box) return;
       const q = dState.q.trim(), ql = q.toLowerCase();
@@ -68,7 +72,7 @@ export function register(api) {
       const more = $('#lfdMore'); if (more) more.onclick = () => { dState.n += 30; list(); };
     };
     list();
-    $('#lfdDay').onchange = e => { if (isDay(e.target.value)) diaryView(e.target.value); };
+    $('#lfdDay').onchange = e => { if (isDay(e.target.value)) open(e.target.value); };
     $('#lfdSave').onclick = () => {
       const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
       if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }
@@ -202,9 +206,9 @@ export function register(api) {
   const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync', 'md.owner', 'md.uid', 'md.deleted', 'md.reloadAt', 'md.updated', 'md.kvBase', 'md.revived', 'md.st.pomoNext', 'md.focus', 'md.aiCache', 'md.aiUse', 'md.aiCapHits', 'md.plusTrial', 'md.plusTrialUsed', 'md.ai2.mental', 'md.name']);
   // 진행 중인 시험·타이머와 계정 식별자는 다른 기기에 복원하지 않습니다.
   const backupKey = k => /^md\.[A-Za-z0-9_.-]{1,190}$/.test(k) && !SKIP.has(k) && !/Run$|Draft$/.test(k);
-  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
+  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록', cfg: '시험 설정' };
   const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
-  const keyLabel = k => { const s = k.slice(3); if (Object.hasOwn(NAMES, s)) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
+  const keyLabel = k => { const s = k.slice(3); if (Object.hasOwn(NAMES, s)) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return '기타 설정'; }; // 저장 키 이름은 화면에 그대로 보이지 않게 합니다
 
   function backupView() {
     let snapshot = {}, unreadable = false;

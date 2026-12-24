@@ -84,7 +84,7 @@ function run(D, names, m, quiet) {
     (R.plans.length ? plans : '<section class="card"><p>과목이 너무 적어 조합을 만들 수 없습니다. 과목을 더 입력해 주세요.</p></section>') +
     (R.plans.length === 1 ? '<p class="muted">학교 과목 수와 고를 과목 수가 비슷해서 조합이 하나뿐입니다. 학기마다 고르는 과목 수를 줄이거나 과목을 더 추가해 보세요.</p>' : '') +
     `<section class="card"><h2>대학별 권장 과목${m ? ` · ${esc(m.label)}` : ''}</h2><p class="muted">${esc(D.about || '')}</p>${rows}${miss}</section>` +
-    `<section class="card"><h2>실전쌤에게 질문하기</h2><p class="muted">세 안을 비교해 나에게 맞는 안을 추천받습니다. 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', '어떤 안이 좋은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
+    `<section class="card"><h2>실전쌤에게 질문하기</h2><p class="muted">${R.plans.length > 1 ? `위 ${R.plans.length}개 안을 비교해 나에게 맞는 안을 추천받습니다.` : '이 안이 나에게 맞는지 살펴봅니다.'} 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', R.plans.length > 1 ? '어떤 안이 좋은지 묻기' : '이 안이 괜찮은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
     sunCard;
   $('#cAi').addEventListener('click', async e => {
     // 답을 기다리는 동안 화면을 떠나거나 조합을 다시 만들면 이 칸은 없어져요. 그땐 넣지 않아요

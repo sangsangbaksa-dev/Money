@@ -110,6 +110,7 @@ export function register(api) {
   const sum = (logs, k) => logs.reduce((a, l) => a + l[k], 0);
   const rate = logs => { const n = sum(logs, 'n'); return n ? Math.round(sum(logs, 'ok') / n * 100) : null; };
 
+  let undoAt = -Infinity; // 마지막 기록을 지운 때
   function setsView() {
     const d = loadSets(), wk = addDays(today(), -6);
     const wl = d.sets.flatMap(s => s.logs.filter(l => l.d >= wk));
@@ -146,7 +147,11 @@ export function register(api) {
       const dd = loadSets(), s = dd.sets.find(x => x.id === f.dataset.log); if (!s) return;
       s.logs.push({ d: today(), n, ok }); s.logs = s.logs.slice(-300); saveSets(dd); toast(`${n}문항 중 ${ok}문항 정답 · ${Math.round(ok / n * 100)}%`); setsView();
     });
-    $$('[data-undo]').forEach(b => b.onclick = () => { const dd = loadSets(), s = dd.sets.find(x => x.id === b.dataset.undo); if (!s || !s.logs.length) return; s.logs.pop(); saveSets(dd); toast('마지막 기록을 지웠습니다.'); setsView(); });
+    $$('[data-undo]').forEach(b => b.onclick = e => {
+      if (e.detail && performance.now() - undoAt < 400) return; // 두 번 누르면 기록이 두 개 지워져요
+      const dd = loadSets(), s = dd.sets.find(x => x.id === b.dataset.undo); if (!s || !s.logs.length) return;
+      s.logs.pop(); saveSets(dd); toast('마지막 기록을 지웠습니다.'); setsView(); undoAt = performance.now();
+    });
     $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 삭제하시겠습니까?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));
   }
 
