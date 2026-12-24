@@ -66,7 +66,7 @@ function redrawBoard(list = null) {
 function draw(list = null) {
   const r = rooms.find(x => x.id === cur);
   app.innerHTML = head('스터디방', 'study', r ? '<button class="link" id="sr-ref">새로고침</button>' : '') +
-    (rooms.length > 1 ? `<div class="chips">${rooms.map(x => `<button class="chipb ${x.id === cur ? 'on' : ''}" data-room="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : '') +
+    (rooms.length > 1 ? `<div class="chips">${rooms.map(x => `<button class="chipb ${x.id === cur ? 'on' : ''}" data-room="${esc(x.id)}" aria-pressed="${x.id === cur}">${esc(x.name)}</button>`).join('')}</div>` : '') +
     (r ? boardCard(r, list) : `<section class="card"><h3>친구와 함께 공부하기</h3><p class="muted">방을 만들고 초대 코드를 나눠 주면 최대 20명이 오늘·이번 주 공부 시간 순위를 함께 볼 수 있습니다. 시간은 공부 탭 타이머와 뽀모도로 기록으로 자동 집계됩니다.</p></section>`) +
     `<section class="two">
       <form class="card form" id="sr-new"><h3>방 만들기</h3>
@@ -83,7 +83,7 @@ function draw(list = null) {
     <p class="muted sr-foot">순위는 각자의 타이머 기록으로 정해집니다. 앱을 열어 둔 동안 1분에 한 번 내 시간이 반영됩니다. 참가비와 상금은 없습니다.</p>`;
   $$('[data-room]').forEach(b => b.onclick = () => {
     cur = b.dataset.room; store.set('roomCur', cur);
-    $$('[data-room]').forEach(x => x.classList.toggle('on', x === b)); redrawBoard();
+    $$('[data-room]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); redrawBoard();
   });
   $('#sr-new').onsubmit = e => { e.preventDefault(); const f = e.target.elements; act(() => R.createRoom(f.name.value, f.nick.value), '방이 만들어졌습니다. 코드를 친구에게 보내 주세요.'); };
   $('#sr-join').onsubmit = e => { e.preventDefault(); const f = e.target.elements; const c = R.cleanCode(f.code.value); if (c.length !== 8) return toast(f.code.value.trim().length > 9 ? '붙여 넣은 글에서 초대 코드 8자를 찾지 못했습니다. 코드만 입력해 주세요.' : '코드 8자를 입력해 주세요'); act(async () => { const id = await R.joinRoom(c, f.nick.value); usedInvite(); return id; }, '방에 참여했습니다.'); };
@@ -111,7 +111,7 @@ function boardCard(r, list) {
   const mi = rows ? rows.findIndex(x => x.me) : -1, label = key === 'week' ? '이번 주' : '오늘';
   const standing = mi < 0 ? '' : `<p class="sr-standing" id="sr-standing">${label} ${mi + 1}위${mi ? ` · 1위와 ${hm((rows[0][key] || 0) - (rows[mi][key] || 0))} 차이` : ''}</p>`;
   return `<section class="card sr-board"><div class="ch"><h3>${esc(r.name)}</h3><span class="muted">${rows ? rows.length : '-'}/20명</span></div>
-    <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week">이번 주</button></div>
+    <div class="chips"><button class="chipb ${key === 'today' ? 'on' : ''}" data-mode="today" aria-pressed="${key === 'today'}">오늘</button><button class="chipb ${key === 'week' ? 'on' : ''}" data-mode="week" aria-pressed="${key === 'week'}">이번 주</button></div>
     ${standing}${!rows ? '<p class="muted" id="sr-load">순위를 불러오는 중이에요…</p>' : `<ol class="sr-rank">${rows.map((x, i) => `<li class="goalrow ${x.me ? 'me' : ''}">
       <span><b class="sr-no">${i + 1}</b>${esc(x.nick)}${x.badges ? ` <small title="완주 배지">🏅${x.badges | 0}</small>` : ''}</span>
       <div class="meter"><i style="width:${Math.round((x[key] / top) * 100)}%"></i></div><b>${hm(x[key] || 0)}</b>
@@ -128,10 +128,10 @@ async function bindBoard(r, list) {
   $('#sr-leave').onclick = async () => { if (await ask(`"${r.name}" 방에서 나가시겠습니까? 내 공부 기록은 그대로 남습니다.`, '나가기')) act(() => R.leave(r.id), '방에서 나왔습니다.'); };
   $('#sr-nick').onclick = () => {
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<form class="dlgbox form"><h3>닉네임 바꾸기</h3><label>닉네임 <input name="n" maxlength="12" required></label><p class="note">실명이나 학교 이름은 쓰지 마세요.</p><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">바꾸기</button></div></form>`;
-    document.body.append(d); const inp = $('input', d); inp.value = r.nick; inp.focus();
-    $('[data-x]', d).onclick = () => d.remove();
-    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 입력해 주세요'); d.remove(); act(() => R.setNick(r.id, inp.value), '닉네임이 변경되었습니다.'); };
+    d.innerHTML = `<form class="dlgbox form" role="dialog" aria-modal="true" aria-labelledby="srnickh"><h3 id="srnickh">닉네임 바꾸기</h3><label>닉네임 <input name="n" maxlength="12" required></label><p class="note">실명이나 학교 이름은 쓰지 마세요.</p><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">바꾸기</button></div></form>`;
+    document.body.append(d); const inp = $('input', d); inp.value = r.nick; inp.focus(); d.cancel = () => $('#sr-nick')?.focus({ preventScroll: true }); // 그사이 순위를 다시 그렸어도 지금 화면의 단추로
+    $('[data-x]', d).onclick = () => { d.remove(); d.cancel(); };
+    $('form', d).onsubmit = e => { e.preventDefault(); if (!R.cleanNick(inp.value)) return toast('닉네임은 1~12자로 입력해 주세요'); d.remove(); d.cancel(); act(() => R.setNick(r.id, inp.value), '닉네임이 변경되었습니다.'); };
   };
   $$('[data-kick]').forEach(b => b.onclick = async () => {
     if (!await ask('이 사람을 방에서 내보내시겠습니까? 다시 들어오지 못하게 초대 코드도 새로 바뀝니다.', '내보내기')) return;

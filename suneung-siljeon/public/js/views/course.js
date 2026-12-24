@@ -10,7 +10,7 @@ let DATA = null, loading = null;
 const load = () => (DATA ? Promise.resolve(DATA) : (loading ||= fetch('data/course-reco.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => (DATA = d)).finally(() => { loading = null; })));
 const saved = () => { const s = store.get('course', {}); return isObj(s) ? s : {}; };
 const save = patch => store.set('course', { ...saved(), ...patch });
-const seg = (name, list, on) => `<div class="seg" data-seg="${name}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(v) === String(on) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+const seg = (name, list, on) => `<div class="seg" data-seg="${name}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(v) === String(on) ? 'on' : ''}" aria-pressed="${String(v) === String(on)}">${l}</button>`).join('')}</div>`;
 const srcLink = (s, id) => { const x = s?.[id]; return x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.org)}</a> · ${esc(x.kind)} · 확인 ${esc(x.checked)}` : '출처 미확인'; };
 
 export function course() {
@@ -43,7 +43,7 @@ function draw(D) {
   const showMatch = () => { const m = major(), v = $('#cMajor').value.trim(); $('#cMatch').textContent = !v ? '' : m ? `학과 묶음: ${m.label}` : '맞는 학과 묶음을 찾을 수 없습니다. 대학별 권장 과목은 "미확인"으로 표시됩니다.'; };
   // 적는 대로 저장해요. 다른 탭에 다녀와도 남아 있게
   const keep = () => save(entered(read(names)));
-  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); keep(); }));
+  $$('[data-seg] button').forEach(b => b.addEventListener('click', () => { const box = b.parentElement; box.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); keep(); }));
   $('.course-in').addEventListener('input', keep);
   $('#cMajor').addEventListener('input', showMatch); showMatch();
   $('#cGo').addEventListener('click', () => run(D, names, major()));
