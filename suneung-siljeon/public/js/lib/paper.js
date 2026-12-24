@@ -15,37 +15,64 @@ export function pdfLib() {
 const ST = 'papers', mem = new Map(), initialOwner = accountOwnerTag();
 let legacyAllowed = true;
 globalThis.addEventListener?.('md-wipe', () => { legacyAllowed = false; mem.clear(); });
-let dbP = null;
-function db() {
-  dbP ||= deviceDatabase().then(name => new Promise(res => {
+let conn = null, opening = null;
+// 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다(exam-recordings.js와 같은 방식).
+function forget(d) {
+  if (conn !== d) return;
+  conn = null;
+  try { d.close(); } catch {}
+}
+// 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다. 답이 없으면 기다림을 끝내고 다음 요청에서 새로 엽니다.
+function open() {
+  if (conn) return Promise.resolve(conn);
+  return opening ||= new Promise((ok, fail) => {
+    let settled = false;
+    const end = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
+    const timer = setTimeout(() => end(fail, new Error('paper storage timeout')), 8000);
+    deviceDatabase().then(name => {
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(ST);
+      req.onsuccess = () => {
+        const d = req.result;
+        // 늦게 열린 연결은 그사이 다시 연 연결이 있으면 닫아 하나만 남깁니다.
+        if (conn && conn !== d) { try { d.close(); } catch {} return end(ok, conn); }
+        d.onversionchange = d.onclose = () => forget(d); // 다른 탭이 저장소를 바꾸거나 지울 때 막지 않습니다.
+        end(ok, conn = d);
+      };
+      req.onerror = () => end(fail, req.error);
+      req.onblocked = () => end(fail, new Error('paper storage blocked'));
+    }).catch(e => end(fail, e));
+  }).finally(() => { opening = null; });
+}
+// 끊긴 연결로 요청이 실패하면 새 연결로 한 번만 다시 합니다. 저장은 시작하지 못한 경우에만 다시 합니다.
+// 저장소를 열 수 없으면 none()으로 메모리를 씁니다. 다음 요청에서는 다시 열어 봅니다.
+async function withStore(mode, current, work, none) {
+  for (let again = true; ; again = false) {
+    const d = globalThis.indexedDB ? await open().catch(() => null) : null;
+    if (!current()) throw new Error('paper account changed');
+    if (!d) return none();
+    let begun = false;
     try {
-      if (!globalThis.indexedDB) return res(null);
-      const r = indexedDB.open(name, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(ST);
-      r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
-    } catch { res(null); }
-  }));
-  return dbP;
+      return await new Promise((ok, fail) => { const tx = d.transaction(ST, mode); begun = true; work(tx, ok, fail); });
+    } catch (e) {
+      forget(d);
+      if (!again || (begun && mode === 'readwrite')) throw e;
+    }
+  }
 }
-async function op(mode, fn, current = () => true) {
-  const d = await db();
-  if (!current()) throw new Error('paper account changed');
-  if (!d) return fn(null)?.result;
-  return new Promise((res, rej) => {
-    const t = d.transaction(ST, mode), r = fn(t.objectStore(ST));
-    t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓸 수 없습니다'));
-  });
-}
+const op = (mode, fn, current = () => true) => withStore(mode, current, (t, res, rej) => {
+  const r = fn(t.objectStore(ST));
+  t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓸 수 없습니다'));
+}, () => fn(null)?.result);
 // 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요.
 // 기기에 남았으면 true, 메모리에만 있으면 false를 돌려줘요. 메모리 사본이 있으면 그게 가장 새것이에요.
 export async function savePaper(id, rec, current = accountGuard()) {
   if (!current()) return false;
   const tagged = { ...rec, _mdOwner: accountOwnerTag() };
+  let kept = false;
   try {
-    await op('readwrite', s => s ? s.put(tagged, id) : void mem.set(id, tagged), current);
-    if (!current()) return false;
-    if (!await db()) return false;
-    if (!current()) return false;
+    await op('readwrite', s => { kept = !!s; return s ? s.put(tagged, id) : void mem.set(id, tagged); }, current);
+    if (!current() || !kept) return false;
     mem.delete(id); return true;
   } catch { if (current()) mem.set(id, tagged); return false; }
 }
@@ -70,21 +97,19 @@ export async function saveLinkedPaper(id, rec, current, commitMeta, rollbackMeta
   const tagged = { ...rec, _mdOwner: accountOwnerTag() };
   let wrote = false, rejected = false;
   try {
-    const conn = await db();
-    if (!current()) return { ok: false };
-    if (!conn) { mem.set(id, tagged); return { ok: true, kept: false }; }
-    await new Promise((resolve, reject) => {
-      const tx = conn.transaction(ST, 'readwrite'), req = tx.objectStore(ST).put(tagged, id);
-      tx.oncomplete = resolve; tx.onabort = tx.onerror = () => reject(tx.error || Error('paper storage'));
+    const kept = await withStore('readwrite', current, (tx, resolve, reject) => {
+      const req = tx.objectStore(ST).put(tagged, id);
+      tx.oncomplete = () => resolve(true); tx.onabort = tx.onerror = () => reject(tx.error || Error('paper storage'));
       req.onsuccess = () => {
         try {
           if (!current() || !commitMeta()) { rejected = true; tx.abort(); return; }
           wrote = true;
         } catch { rejected = true; try { tx.abort(); } catch {} }
       };
-    });
+    }, () => { mem.set(id, tagged); return false; });
     if (!current()) return { ok: false };
-    mem.delete(id); return { ok: true, kept: true };
+    if (kept) mem.delete(id);
+    return { ok: true, kept };
   } catch {
     if (rejected || !current()) return { ok: false };
     // 파일 트랜잭션이 마지막에 실패하면 먼저 저장한 설명도 이전 값으로 되돌립니다.

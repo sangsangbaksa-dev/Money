@@ -54,6 +54,8 @@ try {
     if (all.length < 40) errs.push(`등록된 화면이 ${all.length}개뿐`);
     for (const v of all.filter((_, i) => i % of === part)) {
       await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(250);
+      // 학원 화면은 열 때 모듈을 받아요. 다 그려졌는지, 불러오기 실패 안내가 뜨지 않았는지 봐요
+      if (/^ac/.test(v)) { await page.waitForFunction(() => !document.querySelector('#app .acload'), null, { timeout: 15000 }).catch(() => {}); if (await page.$('#app .acload, #lazyre')) errs.push(`view ${v}: 학원 화면 모듈을 불러오지 못함`); }
       const got = await page.evaluate(() => document.body.dataset.view);
       const filled = await page.evaluate(() => document.querySelector('#app').children.length);
       if (!filled) errs.push(`view ${v}: #app 비어 있음`);

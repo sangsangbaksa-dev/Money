@@ -250,3 +250,5 @@
 /* 명단 한 줄 고치기: 넓은 화면은 이름·학년·연락처·저장·취소 한 줄, 폰은 이름·학년 / 연락처 / 저장·취소 */
 .acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px minmax(0,1.3fr) auto auto}
 @media (max-width:640px){.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px}.acform.row[data-edf] [name=p]{grid-column:1/-1}.acform.row[data-edf] .btn{grid-column:auto}}
+/* 같은 이름 학생: 화면은 연락처 뒤 4자리(.acscr), 종이는 A·B(.acpap). 연락처 숫자는 종이에 나오지 않아요 */
+.acpap{display:none}@media print{.acscr{display:none}.acpap{display:inline}}

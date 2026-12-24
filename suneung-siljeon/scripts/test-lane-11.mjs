@@ -98,13 +98,14 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
 }
 // ── 채점 화면에서 뒤로 가기: 방문 기록을 또 쌓지 않고 주소만 채점으로 바꿈 ──
 {
-  const run = hash => {
+  const run = (hash, saved = false) => {
     const log = [];
     const location = { hash }, history = { state: null, replaceState: (s, t, u) => { log.push('replace ' + u); location.hash = u; } };
-    fn('exam/session.js', 'exam', { S: { run: { queue: [{}], i: 1 } }, stopNoise: () => log.push('quiet'), go: v => log.push(`go ${v} ${location.hash}`), location, history })();
+    fn('exam/session.js', 'exam', { S: { run: { queue: [{}], i: 1, done: [{ saved }] } }, ungraded: r => r.done.filter(s => !s.saved), stopNoise: () => log.push('quiet'), go: v => log.push(`go ${v} ${location.hash}`), location, history })();
     return log;
   };
   assert.deepEqual(run('#exam'), ['quiet', 'replace #score', 'go score #score']);
+  assert.deepEqual(run('#exam', true), ['quiet', 'replace #records', 'go score #records'], '채점을 마친 결과에서 뒤로 가면 분석으로 갑니다. #score를 남기면 분석에서 뒤로 나갈 수 없음');
   assert.deepEqual(run('#setup'), ['quiet', 'go score #setup'], '다른 주소는 건드리지 않음');
 }
 // ── 쉬는 시간 화면: 새로고침 뒤 바로 열려도 화면이 꺼지지 않게 함 ──

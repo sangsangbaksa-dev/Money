@@ -33,9 +33,13 @@ export class SyncConflict extends Error {
 }
 // 서버가 크기·개수 제한으로 받지 않은 행인지. 이런 행 하나 때문에 나머지 자료까지 못 올라가면 안 됩니다.
 const refusedRow = e => e?.code === '23514' || /violates check constraint|storage limit/i.test(String(e?.message || ''));
+// 글자 수로 자르다 반쪽만 남은 그림 글자나 빈 글자(\0)가 한 곳이라도 있으면 서버(jsonb)가 묶음 전체를 거절해 동기화가 계속 멈춥니다.
+// 화면에도 깨져 보이는 그 글자만 빼고 올립니다. 이 기기의 값은 다음 동기화에서 서버 값으로 맞춰집니다.
+const tidy = v => typeof v === 'string' ? v.replace(/[\ud800-\udfff\0]/gu, '') : Array.isArray(v) ? v.map(tidy)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [tidy(k), tidy(x)])) : v;
 // 받지 않은 행의 키를 돌려줍니다(없으면 빈 배열). 다른 오류는 그대로 던집니다.
-async function writeVersionedRows({ client, table, key, rows, remote, current = () => true }) {
-  const refused = [];
+async function writeVersionedRows({ client, table, key, rows: raw, remote, current = () => true }) {
+  const refused = [], rows = raw.map(tidy);
   const known = new Map(remote.map(r => [String(r[key]), r.updated_at]));
   const inserts = rows.filter(r => !known.has(String(r[key]))), updates = rows.filter(r => known.has(String(r[key])));
   // 신규 행은 묶어서 넣되, 중간에 다른 기기가 만든 행은 덮어쓰지 않아요.

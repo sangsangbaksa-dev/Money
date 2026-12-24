@@ -1,13 +1,15 @@
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
-import { $, app, esc } from '../core/util.js';
+import { $, app, dayDiff, esc } from '../core/util.js';
 import { goalsData, recs } from '../domain/model.js';
 import { goalRecs, maxOf, sameMax, targetMax } from '../widgets/stats.js';
 
 // ───────── 목표와 D-day ─────────
+// 처음 여는 학생의 날짜 칸은 홈의 D-day와 같은 2028 수능일로 채워 둬요(home.js의 SUNEUNG28과 같은 값). 저장한 적이 있으면 비운 날짜도 그대로 둬요
+const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
 export function goals() {
-  const g = goalsData();
+  const g = goalsData(), dday = store.get('goals', null)?.dday || dayDiff(SUNEUNG28.date) < 0 ? g.dday : SUNEUNG28;
   const mx = Object.create(null), last = Object.create(null), best = Object.create(null);
   const by = Object.create(null); for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
   // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
@@ -19,8 +21,8 @@ export function goals() {
   app.innerHTML = head('목표와 D-day') + `
   <form class="card form" id="gf">
     <h3>D-day</h3>
-    <div class="row"><label>이름 <input name="label" value="${esc(g.dday.label)}" maxlength="16" placeholder="수능"></label>
-    <label>날짜 <input name="date" type="date" value="${esc(g.dday.date)}"></label></div>
+    <div class="row"><label>이름 <input name="label" value="${esc(dday.label)}" maxlength="16" placeholder="수능"></label>
+    <label>날짜 <input name="date" type="date" value="${esc(dday.date)}"></label></div>
     <p class="muted">시험 날짜는 공식 발표를 확인해서 넣어 주세요.</p>
     <h3>과목별 목표 점수</h3>
     <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${top(s)}" inputmode="numeric" value="${esc(g.targets[s])}" placeholder="-">${s in last ? `<small class="gnow">최근 ${last[s]} · 최고 ${best[s]}</small>` : ''}</label>`).join('')}</div>

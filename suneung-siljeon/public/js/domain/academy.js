@@ -25,16 +25,17 @@ export { oddNames, parseRoster } from './academy-paste.js';
 
 // 같은 이름 학생을 화면·답안지에서 구분할 이름: 학년이 서로 다르면 학년, 아니면 연락처 뒤 4자리, 그것도 같으면 A·B.
 // 이름이 하나뿐이면 이름 그대로예요. { 학생id: '김민준 (중2)' }
-// 나눠 주는 답안지(shared)에는 다른 학생이 볼 수 있으므로 연락처 숫자를 쓰지 않아요
+// 나눠 주는 답안지(shared)에는 다른 학생이 볼 수 있으므로 연락처 숫자를 쓰지 않아요. 이름·학년 칸에 잘못 들어간 전화번호도 빼요
+const noTel = t => t.replace(/[\s(]*\+?\d(?:[\s().-]*\d){7,}\)?/g, '').trim();
 export function nameLabels(st, shared = false) {
-  const by = new Map(), out = {};
-  for (const s of st || []) { const k = String(s.name || '').replace(/\s+/g, '').toLowerCase(); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+  const by = new Map(), out = {}, safe = v => (shared ? noTel(String(v || '')) : String(v || '').trim());
+  for (const s of st || []) { const k = safe(s.name).replace(/\s+/g, '').toLowerCase(); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
   for (const g of by.values()) {
-    if (g.length < 2) { out[g[0].id] = g[0].name; continue; }
+    if (g.length < 2) { out[g[0].id] = shared ? safe(g[0].name) : g[0].name; continue; }
     const uniq = f => { const v = g.map(f); return v.every(Boolean) && new Set(v).size === g.length ? v : null; };
     const ids = g.map(s => String(s.id)).sort();
-    const v = uniq(s => String(s.grade || '').trim()) || (!shared && uniq(s => (/\d{4}$/.exec(String(s.parent_contact || '').replace(/\D/g, '')) || [''])[0])) || g.map(s => String.fromCharCode(65 + ids.indexOf(String(s.id)) % 26));
-    g.forEach((s, i) => { out[s.id] = `${s.name} (${v[i]})`; });
+    const v = uniq(s => safe(s.grade)) || (!shared && uniq(s => (/\d{4}$/.exec(String(s.parent_contact || '').replace(/\D/g, '')) || [''])[0])) || g.map(s => String.fromCharCode(65 + ids.indexOf(String(s.id)) % 26));
+    g.forEach((s, i) => { out[s.id] = `${shared ? safe(s.name) : s.name} (${v[i]})`; });
   }
   return out;
 }
@@ -259,7 +260,7 @@ export const tidyTel = p => { const t = String(p || '').trim().replace(/^\+\s?82
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터
 export function parentSmsRows(st, exams, results, opt = {}) {
   const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results, st) }))).filter(r => r.rep.tries.length);
-  return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, phone(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
+  return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, tidyTel(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
 }
 
 // 반 단톡·알림장에 올릴 시험 결과 공지: 개인 점수와 이름은 넣지 않아요. S는 classStats 결과

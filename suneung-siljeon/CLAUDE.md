@@ -2,7 +2,7 @@
 
 수능·내신 실전 연습 PWA. 빌드 없음, 프레임워크 없음, 바닐라 ES 모듈. 배포는 Vercel(`public/` 정적 + `api/ai.js` 서버 함수).
 주소는 `suneungsiljeon.vercel.app`(2026-12 이름 변경 전: 마킹데이, `markingday.vercel.app`). 옛 주소는 그대로 살아 있고, 열면 새 주소로 넘어간다(앱은 계정 동기화가 끝난 뒤, 시험 중이면 끝난 뒤. `main.js`의 `moveHome`).
-사용자 데이터가 걸린 이름은 옛것도 계속 읽는다: 저장 키는 `md.*` 그대로, IndexedDB는 `lib/device-db.js`가 옛 `markingday*` DB가 있으면 그걸 계속 쓰고 없으면 `suneung-siljeon*`, sw 캐시는 옛 소리·글꼴을 새 이름으로 옮긴다, 백업 파일의 `app`은 `suneungsiljeon`·`suneung-siljeon`·`markingday`를 모두 읽는다.
+사용자 데이터가 걸린 이름은 옛것도 계속 읽는다: 저장 키는 `md.*` 그대로, IndexedDB는 `lib/device-db.js`가 자료(녹음·시험지)가 든 쪽을 고른다(옛 `markingday*`가 없거나, 비어 있고 `suneung-siljeon*`에만 자료가 있으면 새것, 그 밖에는 옛것. 어느 쪽도 지우거나 옮기지 않는다), sw 캐시는 옛 소리·글꼴을 새 이름으로 옮긴다, 백업 파일의 `app`은 `suneungsiljeon`·`suneung-siljeon`·`markingday`를 모두 읽는다.
 Vercel Root Directory는 아직 `markingday/`다. 그 폴더는 `suneung-siljeon/`의 파일과 API를 연결하는 껍데기이므로 지우지 않고, `vercel.json`을 고치면 두 곳을 같이 고친다.
 자세한 모듈 지도는 `docs/ARCHITECTURE.md`. 필요할 때만 연다.
 
