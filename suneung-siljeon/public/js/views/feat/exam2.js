@@ -166,12 +166,14 @@ export function register(api) {
     eve: ['수험표', '신분증', '컴퓨터용 사인펜', '수정테이프', '아날로그 시계', '샤프·연필과 지우개', '도시락과 물', '따뜻한 겉옷', '시험장 위치와 가는 길 확인', '알람 두 개 맞추기', '평소 시간에 잠들기'],
     day: ['아침 가볍게 먹기', '수험표·신분증 다시 확인', '반입 금지 물품은 공식 안내대로 정리', '여유 있게 출발하기', '시험 전 화장실 다녀오기', '쉬는 시간에 다음 과목 체크포인트 보기', '과목 끝날 때 마킹 다시 확인'],
   };
-  const DEF_TT = [['06:30', '일어나기'], ['07:20', '집에서 출발'], ['08:40', '1교시 국어'], ['10:30', '2교시 수학'], ['12:10', '점심 시간'], ['13:10', '3교시 영어'], ['14:50', '4교시 한국사'], ['15:35', '4교시 탐구']].map(([time, label]) => ({ time, label }));
+  // 2028부터는 통합사회(15:35)와 통합과학(16:30) 답안지·시각이 따로입니다. 2027까지로 정한 학생에게만 '4교시 탐구' 한 줄을 씁니다.
+  const defTT = () => [['06:30', '일어나기'], ['07:20', '집에서 출발'], ['08:40', '1교시 국어'], ['10:30', '2교시 수학'], ['12:10', '점심 시간'], ['13:10', '3교시 영어'], ['14:50', '4교시 한국사'],
+    ...(obj(store.get('cfg', {})).sys === 'y27' ? [['15:35', '4교시 탐구']] : [['15:35', '4교시 통합사회'], ['16:30', '4교시 통합과학']])].map(([time, label]) => ({ time, label }));
   let ddTab = 'eve';
   const ddState = () => {
     const s = obj(store.get(DD_KEY, {}));
     for (const k of ['eve', 'day']) s[k] = Array.isArray(s[k]) ? s[k].filter(isObj) : DEF[k].map(t => ({ t, done: false }));
-    s.tt = Array.isArray(s.tt) ? s.tt.filter(isObj) : DEF_TT.map(x => ({ ...x }));
+    s.tt = Array.isArray(s.tt) ? s.tt.filter(isObj) : defTT();
     return s;
   };
   const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -209,7 +211,7 @@ export function register(api) {
       box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return; s.tt[+t.dataset.ti][t.dataset.tf] = t.value.slice(0, 30); save(); if (t.dataset.tf === 'time') ddayView(); });
       box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; s.tt.splice(+d.dataset.tdel, 1); save(); ddayView(); });
       $('#exd-tadd').onclick = () => { s.tt.push({ time: '', label: '' }); save(); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
-      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = DEF_TT.map(x => ({ ...x })); save(); ddayView(); } });
+      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = defTT(); save(); ddayView(); } });
     }
     $$('[data-dt]').forEach(b => (b.onclick = () => { ddTab = b.dataset.dt; ddayView(); }));
   }

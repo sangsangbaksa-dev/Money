@@ -157,6 +157,11 @@ await ok('누적 성적표 인쇄 이름', async () => {
   const h = bookHtml(st, { exams: [{ id: 'e1', n: 1, answers: [1], title: 'T1', exam_date: '2026-12-01' }], results: { e1: { a: { score: 10, max: 10 } } } });
   assert.match(h, /<span class="acscr">김민준 \(2222\)<\/span><span class="acpap">김민준 \(A\)<\/span>/);
   assert.doesNotMatch(h.replace(/<span class="acscr">.*?<\/span>/g, ''), /2222|4444/);
+  // 표 위 "떨어진 학생" 줄도 같이 인쇄돼요. 같은 이름은 누구인지 구분하고, 이름 칸에 잘못 들어간 전화번호는 종이에서 빼요
+  const kids = [...st, { id: 'c', name: '박지호 010-5555-6666', grade: '중2', parent_contact: '' }], low = { score: 1, max: 10 }, top = { score: 10, max: 10 };
+  const note = bookHtml(kids, { exams: [{ id: 'e1', title: 'T1', exam_date: '2026-12-01' }, { id: 'e2', title: 'T2', exam_date: '2026-12-08' }], results: { e1: { b: top, c: top }, e2: { b: low, c: low } } }).match(/<p class="acbk-note">.*?<\/p>/)[0];
+  assert.match(note, /2명: <span class="acscr">김민준 \(4444\)<\/span><span class="acpap">김민준 \(B\)<\/span>/);
+  assert.doesNotMatch(note.replace(/<span class="acscr">.*?<\/span>/g, ''), /4444|5555|6666/); assert.match(note, /<span class="acpap">박지호<\/span>/);
 });
 
 console.log(`\n${pass}개 통과`);

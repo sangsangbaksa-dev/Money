@@ -80,9 +80,10 @@ export function syncSoon(ms = 1500) { if (!acct.configured || !acct.currentUser(
 const pendingAccount = () => Object.keys(mem).some(k => (k === 'records' || k === 'deleted' || k === 'revived' || acct.isSyncKey(k)) && hasMemory(k));
 // 이미 맞추는 중이면 끝난 뒤에 한 번 더 맞춥니다. 그사이 적은 것까지 올라갔는지 확실하게 답해야
 // 로그아웃 전 안내와 "지금 맞추기" 결과가 사실과 같습니다.
-let running = null;
+// 앞의 것이 서버가 답하지 않아 1분을 채우고 끝났으면, 1분을 또 기다리지 않고 바로 실패로 답합니다.
+let running = null, noAnswer = false;
 export async function runSync() {
-  for (let i = 0; syncing && i < 2; i++) await running;
+  for (let i = 0; syncing && i < 2; i++) { await running; if (noAnswer) return false; }
   if (syncing) return false;
   return (running = syncOnce());
 }
@@ -98,10 +99,10 @@ async function syncOnce() {
   flush();
   // 기기 저장에 실패한 편집을 서버에서 온 옛 값으로 덮지 않고, 로그아웃에도 저장 실패를 전달합니다.
   if (pendingAccount()) return false;
-  syncing = true;
+  syncing = true; noAnswer = false;
   let active = true, timer;
   try {
-    const r = await Promise.race([acct.sync(store, () => active && !pendingAccount()), new Promise((_, no) => { timer = setTimeout(() => no(new Error('sync timeout')), 60000); })]);
+    const r = await Promise.race([acct.sync(store, () => active && !pendingAccount()), new Promise((_, no) => { timer = setTimeout(() => { noAnswer = true; no(new Error('sync timeout')); }, 60000); })]);
     if (r?.skipped) return false;
     const told = syncProblem; syncProblem = problemOf(r?.refused);
     if (!syncProblem) try { localStorage.setItem('md.lastSync', JSON.stringify(Date.now())); } catch {}
@@ -138,7 +139,7 @@ function flush() {
 }
 function clearMemory() {
   for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; }
-  clearTimeout(syncT); syncT = null; warned = 0;
+  clearTimeout(syncT); syncT = null; warned = 0; syncProblem = ''; // 앞 계정의 안내가 다음 계정에 보이지 않게 해요
 }
 acct.onLocalWipe(clearMemory);
 for (const e of ['md-wipe', 'md-user']) globalThis.addEventListener?.(e, clearMemory);

@@ -64,4 +64,13 @@ assert.deepEqual([...quota.buckets.get('suneung-siljeon-v-old-core').values()], 
   assert.ok((await open('/none.html')).endsWith('/index.html'), '저장하지 않은 주소는 앱 화면');
   assert.ok([...stored.keys()].some(k => k.endsWith('/css/legal.css')), '약관 화면의 모양 파일도 저장');
 }
+// 사진으로 읽은 결과를 확인하는 동안에는 새 버전이 화면을 다시 열어 결과를 지우면 안 됩니다.
+{
+  const src = f => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8'), main = src('main.js');
+  const read = main.match(/const READ = '([^']+)'/)?.[1].split(', ') || [];
+  assert.deepEqual(read, ['.scanrev', '.acscan[data-k]', '#acscanl .acload']);
+  assert.match(main, /const inProgress = [^;]*querySelector\([^;]*\+ READ\)/, '업데이트 전 확인에 READ가 들어가야 합니다.');
+  assert.match(src('exam/scan.js'), /class="card form scanrev"/);
+  for (const re of [/id="acscanl"/, /class="acscan\$\{[^}]*\}" data-k=/, /out\.innerHTML = `<div class="card acload">/]) assert.match(src('views/academy-sheet.js'), re);
+}
 console.log('SW INSTALL OK · 오류 HTML 거부, 파일 모두 준비 후 활성화');

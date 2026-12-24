@@ -11,6 +11,8 @@ export const fileKeys = inp => {
   const l = inp?.closest('label'); if (!l) return;
   l.onkeydown = e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (!e.repeat) inp.click(); };
 };
+// 사진을 못 읽었을 때 다음에 무엇을 하면 되는지까지 알려요 (아이폰 HEIC는 컴퓨터 브라우저가 못 읽는 일이 많아요). 크기 한도는 services/ai.js의 shrinkImage와 같아요
+export const badPhoto = f => (f?.size > 30e6 ? '사진이 너무 큽니다. 30MB보다 작은 사진으로 다시 선택해 주세요.' : '사진을 읽을 수 없습니다. JPG나 PNG 사진으로 다시 선택해 주세요.');
 // 문항 하나를 끝내 목록을 다시 그려도 다른 문항에 적던 답·고른 사진·커서는 그대로 돌려놔요. 다시 그린 뒤에 부를 함수를 돌려줘요
 const cardKey = c => c.dataset.id || c.dataset.pid;
 export function holdTyped() {
@@ -65,7 +67,7 @@ export function bindPhoto() {
     const current = accountGuard(), f = $('#phimg').files[0], mine = ($('#phmine')?.value || '').trim();
     if (!f) return toast(`${PHOTO_SUBJECT} 문제 사진을 먼저 골라 주세요`);
     const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
-    let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast('사진을 읽지 못했습니다'); }
+    let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast(badPhoto(f)); }
     if (!current() || !btn.isConnected) { delete btn.dataset.busy; return; }
     const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
     delete btn.dataset.busy;
