@@ -41,6 +41,7 @@ h2,h3{letter-spacing:-.035em}
 /* 큰 숫자는 세리프로 */
 .tile b,.dday strong,.scorebig strong,.ln-stats .card strong,.st-big,.ai2-score,.lf-stamp>b,.breakv strong{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 .tile b{font-size:38px;line-height:1.05;margin-top:4px}
+.tile.txt b{font-family:var(--font);font-size:20px;font-weight:700;line-height:2} /* 숫자가 아니라 글자가 들어가는 칸 */
 .tile small{font-family:var(--font)}
 .tile span{letter-spacing:0}
 

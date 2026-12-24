@@ -40,18 +40,18 @@ export function welcome() {
     <div>${choices.map(([go, ic, title, lead]) => `<button data-go="${go}">${icon(ic)}<span><b>${title}</b><small>${lead}</small></span>${icon('arrow')}</button>`).join('')}</div>
   </section>
   <section class="lp-sec lp-price"><h2>요금</h2>
-    <p class="lp-sub">실전 연습과 채점, 오답 정리는 무료입니다. 플러스에서는 마킹쌤을 더 자주 쓸 수 있습니다.</p>
+    <p class="lp-sub">실전 연습과 채점, 오답 정리는 무료입니다. 플러스에서는 실전쌤을 더 자주 쓸 수 있습니다.</p>
     <div class="lp-plans">
       <div class="card"><h3>무료</h3><p class="lp-p">0원</p>${list([
         'OMR 실전 연습 · 자동 채점 · 오답노트',
         '시험장 소리 · 안내방송 · 인쇄 OMR',
         '진도·복습, 백지 복습 등 공부 도구',
-        `마킹쌤 하루 <b>${AI_LIMIT}번</b>`,
+        `실전쌤 하루 <b>${AI_LIMIT}번</b>`,
         '종합 성적 리포트는 미리보기까지',
       ])}</div>
       <div class="card on"><h3>플러스</h3><p class="lp-p">출시 예정</p>${list([
         '무료 기능 전부',
-        `마킹쌤 하루 <b>${PLUS_AI}번</b>`,
+        `실전쌤 하루 <b>${PLUS_AI}번</b>`,
         '종합 성적 리포트 PDF 인쇄 · 저장',
       ])}<p class="lp-fine">7일 무료 체험으로 먼저 써 볼 수 있습니다. 체험이 끝나도 기록은 그대로 남습니다.</p><button class="btn pri" data-go="plus">플러스 자세히</button></div>
     </div>

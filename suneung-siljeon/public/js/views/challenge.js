@@ -36,12 +36,12 @@ export function status(c = active(), t = today()) {
   return { c, cells, ok, fail, done: ok === c.days, todaySec: m[t] || 0, goal };
 }
 
-const logEnd = (c, ok, reached) => store.set('st.chalLog', [...list('st.chalLog'), { id: c.id, title: c.title, start: c.start, end: today(), ok, reached }].slice(-20));
+const logEnd = (c, ok, reached) => store.set('st.chalLog', [...list('st.chalLog'), { id: c.id, title: c.title, start: c.start, end: ok ? addDays(c.start, c.days - 1) : today(), ok, reached }].slice(-20));
 // 공부를 저장할 때마다 불러요: 완주면 배지를 주고 끝내요. 알릴 말을 돌려줘요(없으면 '').
 export function checkChallenge() {
   const s = status(); if (!s) return '';
   if (s.done) {
-    store.set('st.badges', [...badges(), { id: s.c.id, title: s.c.title, days: s.c.days, min: s.c.min, start: s.c.start, end: today(), at: Date.now() }].slice(-200));
+    store.set('st.badges', [...badges(), { id: s.c.id, title: s.c.title, days: s.c.days, min: s.c.min, start: s.c.start, end: addDays(s.c.start, s.c.days - 1), at: Date.now() }].slice(-200));
     logEnd(s.c, true, s.ok); store.set('st.chal', null);
     return `${s.c.title} 완주! 배지를 받았습니다`;
   }

@@ -91,8 +91,8 @@ check('링크에는 세트와 과목만 남기고, 같은 점수·시간이면 �
 // 표준 바이트 모드 5-M, 마스크 0으로 독립 생성한 37×37 모듈을 비교합니다.
 test('도전과 시간표 이미지의 QR에 같은 세트·시각을 담습니다.', () => {
   const cases = [
-    ['intro.html?set=321&subject=tam2#trial', '012c380c22bd6a1421dffde8b9a47a46640970fadec6f35ce43b0b5727df0efb'],
-    ['2028.html?range=fourth&start=19%3A00', 'fcc4fdf0cca92a1ac5522c83604da2011feb4a3f6278d94f305dd3ec44509c95'],
+    ['intro.html?set=321&subject=tam2#trial', 'c3c44d4c516d53a65b5f79d446d83549127984c161849924421e82d26b775b0f'],
+    ['2028.html?range=fourth&start=19%3A00', 'd9c34dbd6f8032d479e085486337b157f8dbeaa32caa2ae1fe9b99538eb07ed1'],
   ];
   for (const [route, expected] of cases) {
     const cells = new Uint8Array(37 * 37);
@@ -154,7 +154,7 @@ check('점수가 달라도 친구용 PNG와 기기 공유 내용은 같고, 공�
     await click('qr');
     await cardReady(trial);
     const [download] = await Promise.all([p.waitForEvent('download'), click('invite-save')]);
-    assert.equal(download.suggestedFilename(), 'suneung-siljeon-invite.png');
+    assert.equal(download.suggestedFilename(), 'suneungsiljeon-invite.png');
     await click('back');
     return { data, png: await buffer(await download.createReadStream()) };
   };

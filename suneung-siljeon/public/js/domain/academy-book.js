@@ -1,6 +1,26 @@
 // 학원용 누적 성적표: 한 반의 여러 시험 점수를 학생 × 시험 표 하나로 모아요.
 // 월말 성적표, 원장님 보고, 학부모 상담 준비에 쓰는 표예요. DOM 없음, 테스트는 scripts/test-academy.mjs.
 
+const tenth = v => Math.round(v * 10) / 10;
+// 100점을 0.1점 단위로 나누고, 남는 0.1점은 끝 문항부터 하나씩 얹어요
+export const evenPoints = n => Array.from({ length: n }, (_, i) => (Math.floor(1000 / n) + (i >= n - (1000 % n) ? 1 : 0)) / 10);
+// 예전 방식으로 나눠 끝 배점이 0 이하로 저장된 시험은 읽을 때 다시 나누고, 점수도 틀린 문항으로 다시 더해요
+export function mendExam(x) {
+  const n = +x?.n, p = x?.points;
+  if (!(n > 1) || !Array.isArray(p) || p.length !== n) return x;
+  const b = tenth(100 / n), last = tenth(100 - b * (n - 1));
+  return last <= 0 && p.every((v, i) => +v === (i < n - 1 ? b : last)) ? { ...x, points: evenPoints(n) } : x;
+}
+export function mendResult(x, r) {
+  const m = mendExam(x);
+  if (m === x || !Array.isArray(r?.wrong) || r.score == null || r.score === '' || !Number.isFinite(+r.score)) return r;
+  const w = new Set(r.wrong.map(Number));
+  return { ...r, score: tenth(m.points.reduce((a, v, i) => (w.has(i + 1) ? a : a + v), 0)), max: 100 };
+}
+// 시험 순서는 어디서나 같아야 해요: 날짜 → 시험 이름 → 만든 때 → 번호
+export const byExam = (a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })
+  || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
+
 const pct = r => (+r?.max > 0 && r.score != null && r.score !== '' && Number.isFinite(+r.score) ? Math.round(100 * +r.score / +r.max) : null);
 const mean = a => (a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null);
 export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨어지면 표시해요
@@ -11,9 +31,9 @@ export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨�
 export function gradeBook(st, exams, results) {
   const ids = new Set((st || []).map(s => s.id));
   const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).some(id => ids.has(id)))
-    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true }));
+    .sort(byExam);
   const rows = (st || []).map(s => {
-    const cells = xs.map(x => pct(results[x.id]?.[s.id]));
+    const cells = xs.map(x => pct(mendResult(x, results[x.id]?.[s.id])));
     const took = cells.filter(v => v != null);
     // 처음 본 시험 앞 칸은 반에 들어오기 전이라 결시로 세지 않아요(학부모 리포트와 같은 기준). 한 번도 안 봤으면 모두 결시
     const from = Math.max(0, cells.findIndex(v => v != null));

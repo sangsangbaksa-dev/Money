@@ -3,10 +3,11 @@ import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongItems } from '../domain/model.js';
+import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { hasNext, ungraded } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
-import { renderExamCalendar, renderNextExam } from '../widgets/stats.js';
+import { renderExamCalendar, goalRecs, renderNextExam } from '../widgets/stats.js';
 import { toolCount } from './tools.js';
 import { SYSTEMS, TAMGU } from '../domain/data.js';
 import { isCurrent, pendingRun } from '../exam/draft.js';
@@ -15,7 +16,7 @@ import { drillData, drillStep, replayStep } from './replay.js';
 // ───────── 홈 ─────────
 export function home() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), g = goalsData(), last = R[R.length - 1], history = drillData();
-  const openL = wrongItems().filter(w => w.status === 'open'), dueN = openL.filter(w => w.due <= today()).length;
+  const dueN = wrongSummary(R).due;
   const dd = g.dday.date ? dayDiff(g.dday.date) : null;
   const wk = week(), wsum = wk.reduce((a, x) => a + x.sec, 0), wmax = Math.max(1, ...wk.map(x => x.sec));
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
@@ -67,7 +68,7 @@ export function home() {
     <div class="card">
       <div class="dash-title"><h2>최근 7일 순공</h2><button class="link" data-go="study">기록하기</button></div>
       <div class="dash-total${wsum ? '' : ' learn-empty'}"><b>${wsum ? hm(wsum) : '아직 공부 기록이 없습니다.'}</b><span id="day-info" aria-live="polite"></span></div>
-      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${hm(x.sec)}">
+      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${i === 6 ? '오늘' : dayName(x.d) + '요일'} · ${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${hm(x.sec)}">
         <i><span style="height:${Math.max(0, Math.round(x.sec / wmax * 100))}%"></span></i><small>${i === 6 ? '오늘' : dayName(x.d)}</small>
       </button>`).join('')}</div>
     </div>
@@ -76,7 +77,7 @@ export function home() {
     <button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정 ${icon('arrow')}</span></button>
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
-      ${tg.length ? tg.map(([s, v]) => { const l = latest[s]; const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
+      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
@@ -94,7 +95,7 @@ export function home() {
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
-  $('#now-go').onclick = () => runNext(next, latest[next.sub]);
+  $('#now-go').onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub]).at(-1) : latest[next.sub]);
   const warmup = $('#quick-five');
   if (warmup) warmup.onclick = () => go('drill', { count: 5 });
   $('#review-today').onclick = () => go('notes', { dueToday: true });
@@ -108,14 +109,15 @@ export function home() {
   selectDay(6);
 }
 
-// 지금 할 것 한 가지를 골라요. 순서: 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
-export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day }) {
+// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
+export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [] }) {
+  if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = Object.create(null);
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
   let best = null;
   for (const [sub, t] of Object.entries(targets || {})) {
-    const r = latest[sub], gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
+    const r = goalRecs(sub, recs.filter(x => x && x.subject === sub), t).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
     if (r && Number.isFinite(gap) && gap > 0 && (!best || gap > best.gap)) best = { sub, gap };
   }
   if (best) return { kind: 'goal', ...best, text: `${best.sub} 목표까지 ${best.gap}점`, btn: '한 교시 연습' };
@@ -130,7 +132,7 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day 
 
 function homeStep(records, targets, dueN, history) {
   if (pendingRun() && isCurrent()) {
-    const exam = S.run.queue.slice(S.run.i).some(q => q && !q.brk);
+    const exam = hasNext(S.run);
     return { kind: 'resume', label: '이어서 하기', title: exam ? '진행 중인 시험' : '채점할 답안',
       detail: exam ? '시험 시간은 계속 흐르고 있습니다.' : '제출한 답안의 채점을 마치면 시험 기록에 저장됩니다.', btn: exam ? '시험 이어 보기' : '채점 이어 하기' };
   }
@@ -147,7 +149,7 @@ function runNext(n, rec) {
   if (n.kind === 'resume') {
     if (!pendingRun() || !isCurrent()) return go('setup');
     setSys(S.run.cfg?.sys);
-    return go(S.run.queue.slice(S.run.i).some(q => q && !q.brk) ? 'exam' : 'score');
+    return go(hasNext(S.run) ? 'exam' : 'score');
   }
   if (n.kind === 'review') return go('notes', { dueToday: true });
   if (n.kind === 'replay') return go('drill', { replayId: n.id });
@@ -170,7 +172,7 @@ function runNext(n, rec) {
   } else {
     const choice = subjects[k]?.choices?.indexOf(rec?.choice);
     if (choice >= 0) cfg[k + 'C'] = choice;
-    if (k) store.set('cfg', { ...cfg, sys, scope: 'one', subject: k, cpk: k });
+    if (k) store.set('cfg', { ...cfg, sys, ...(k === 'math' ? { mathLayout: rec?.mathLayout === 'sample28' || !rec ? 'sample28' : 'practice', mathLayoutChosen: !!rec } : {}), scope: 'one', subject: k, cpk: k });
     store.set('lastMode', 'suneung');
   }
   go('setup');
@@ -230,12 +232,12 @@ function plusBar() {
   if (st === 'trial') {
     const d = trialDays();
     if (d <= 1) return bar('무료 체험이 곧 끝납니다', '끝나도 기록과 오답노트는 그대로 남습니다', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
-    return bar(`무료 체험 ${d}일 남음`, `오늘 마킹쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
+    return bar(`무료 체험 ${d}일 남음`, `오늘 실전쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
   }
   if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났습니다', '출시 알림을 신청해 두었습니다', '플러스 보기', ' end')
     : bar('체험이 끝났습니다', '기록은 그대로입니다. 정식 출시 때 알려 드리겠습니다.', '출시 알림 받기', ' end', true);
   const hit = capHits().total;
-  const sub = hit ? `마킹쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔습니다 · 플러스는 하루 ${PLUS_AI}번` : `마킹쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
+  const sub = hit ? `실전쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔습니다 · 플러스는 하루 ${PLUS_AI}번` : `실전쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
   return bar('수능실전 플러스', sub, canTrial() ? '7일 무료' : '자세히');
 }
 export function exams() {

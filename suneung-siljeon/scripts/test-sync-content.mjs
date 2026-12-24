@@ -1,0 +1,35 @@
+// 실제 서버를 사용하지 않는 내용 기반 충돌 감지 검사.
+import assert from 'node:assert/strict';
+import { hash, shape, SPEC } from '../public/js/lib/merge-kv.js';
+import { syncKv } from '../public/js/lib/sync-kv.js';
+const m = new Map(), value = k => JSON.parse(m.get('md.' + k) ?? 'null'), put = (k, v) => m.set('md.' + k, JSON.stringify(v));
+globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+const t = 2000, row = (key, value, updated = t) => ({ key, value, updated_at: new Date(updated).toISOString() });
+const sync = async (keys, rows) => { const pushes = []; const pulled = await syncKv({ keys, rows, uid: 'fake', upsert: async p => pushes.push(...p) }); return { pulled, pushes }; };
+const old = [{ id: 'a', sec: 30 }], mine = [...old, { id: 'b', sec: 60 }], theirs = [...old, { id: 'c', sec: 90 }];
+put('study', mine); put('kvStamp', { study:t }); put('kvBase', { study: { t, h: shape(SPEC.study, old) } });
+let result = await sync(['study'], [row('study', theirs)]);
+assert.equal(result.pushes.length, 1);
+assert.deepEqual(value('study').map(x => x.id).sort(), ['a', 'b', 'c']);
+assert.equal(value('kvBase').study.d, hash(value('study')));
+result = await sync(['study'], [row('study', value('study'), t+123)]);
+assert.equal(result.pushes.length, 0); assert.equal(value('kvStamp').study, t+123);
+const cfg = { sys: 'y28' };
+put('cfg', { sys:'y27' }); put('kvStamp', { cfg:t }); put('kvBase', { cfg:{ t, d:hash(cfg) } });
+result = await sync(['cfg'], [row('cfg', cfg)]);
+assert.deepEqual(result.pushes[0].value, { sys:'y27' });
+put('kvStamp', JSON.parse('{"__proto__":2000}')); put('kvBase', JSON.parse('{"__proto__":{"t":2000}}')); put('__proto__', { enabled:true });
+result = await sync(['__proto__'], [row('__proto__', { enabled:false })]);
+assert.equal(result.pushes.length, 1); assert.ok(Object.hasOwn(value('kvBase'), '__proto__')); assert.ok(Object.hasOwn(value('kvStamp'), '__proto__'));
+m.set('md.cfg', '{ broken json');
+result = await sync(['cfg'], [row('cfg', cfg)]);
+assert.equal(result.pushes.length, 0); assert.deepEqual(value('cfg'), cfg);
+// 동기화 비교 기준 자체의 쿼터 실패: 이전 기준을 삭제하면 다음 양방향 편집이 유실됩니다.
+m.clear();put('study',old);put('kvStamp',{study:1000});put('kvBase',{study:{t:1000,d:hash(old),h:shape(SPEC.study,old)}});
+const prior=value('kvBase'), set=localStorage.setItem;localStorage.setItem=(k,v)=>{if(k==='md.kvBase')throw Error('quota');return set(k,v);};
+await assert.rejects(sync(['study'],[row('study',old,1000)]),e=>e.kvSyncStorage===true);
+assert.deepEqual(value('kvBase'),prior,'기기 저장 실패로 이전 비교 기준 유실');
+localStorage.setItem=set;put('study',mine);put('kvStamp',{study:2000});
+result=await sync(['study'],[row('study',theirs,3000)]);
+assert.equal(result.pushes.length,1);assert.deepEqual(value('study').map(x=>x.id).sort(),['a','b','c'],'비교 기준 저장 오류 뒤 동시 공부 기록 유실');
+console.log('SYNC CONTENT OK · 늦은 stamp, 같은 시각 충돌, 일반 설정, 깨진 로컬 JSON, 특수 키, 비교 기준 쿼터 보호');

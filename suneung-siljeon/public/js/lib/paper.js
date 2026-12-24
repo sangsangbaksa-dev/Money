@@ -1,4 +1,5 @@
 import { deviceDatabase } from './device-db.js';
+import { accountGuard, accountOwnerTag } from './account-task.js';
 // 시험지 파일(PDF·사진): 서버에 올리지 않고 이 기기 안에서만 보관(IndexedDB)하고, pdf.js로 그려서
 // 화면에서 풀기(필기)와 인쇄에 써요. pdf.js는 vendor/pdfjs 에 함께 넣어 두어 오프라인에서도 돼요.
 const BASE = new URL('../../vendor/pdfjs/', import.meta.url).href;
@@ -11,7 +12,9 @@ export function pdfLib() {
 }
 
 // ───── 보관 (IndexedDB, 없으면 이번 방문 동안만 메모리에) ─────
-const ST = 'papers', mem = new Map();
+const ST = 'papers', mem = new Map(), initialOwner = accountOwnerTag();
+let legacyAllowed = true;
+globalThis.addEventListener?.('md-wipe', () => { legacyAllowed = false; mem.clear(); });
 let dbP = null;
 function db() {
   dbP ||= deviceDatabase().then(name => new Promise(res => {
@@ -24,22 +27,100 @@ function db() {
   }));
   return dbP;
 }
-async function op(mode, fn) {
+async function op(mode, fn, current = () => true) {
   const d = await db();
+  if (!current()) throw new Error('paper account changed');
   if (!d) return fn(null)?.result;
   return new Promise((res, rej) => {
     const t = d.transaction(ST, mode), r = fn(t.objectStore(ST));
     t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 공간에 쓸 수 없습니다'));
   });
 }
-// 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요
-export const savePaper = (id, rec) => op('readwrite', s => s ? s.put(rec, id) : void mem.set(id, rec)).then(async () => { if (await db()) mem.delete(id); }, () => void mem.set(id, rec)); // 저장 공간이 없으면 메모리 사본이 유일한 사본이라 지우지 않아요
-export const loadPaper = id => op('readonly', s => s ? s.get(id) : { result: mem.get(id) }).then(r => r ?? mem.get(id), () => mem.get(id));
-export const delPaper = id => op('readwrite', s => s ? s.delete(id) : void mem.delete(id));
-export async function prunePapers(keep) {
-  const ids = await op('readonly', s => s ? s.getAllKeys() : { result: [...mem.keys()] }) || [];
-  for (const id of ids) if (!keep.includes(id)) await delPaper(id);
+// 저장 공간이 모자라거나(큰 PDF·시크릿 모드) 쓰기가 막히면 이번 방문 동안만 메모리에 둬요.
+// 기기에 남았으면 true, 메모리에만 있으면 false를 돌려줘요. 메모리 사본이 있으면 그게 가장 새것이에요.
+export async function savePaper(id, rec, current = accountGuard()) {
+  if (!current()) return false;
+  const tagged = { ...rec, _mdOwner: accountOwnerTag() };
+  try {
+    await op('readwrite', s => s ? s.put(tagged, id) : void mem.set(id, tagged), current);
+    if (!current()) return false;
+    if (!await db()) return false;
+    if (!current()) return false;
+    mem.delete(id); return true;
+  } catch { if (current()) mem.set(id, tagged); return false; }
 }
+export const paperInfo = rec => ({ kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) });
+export function paperInfoMismatch(expected, rec) {
+  if (!expected || !rec) return false;
+  const actual = paperInfo(rec);
+  return !!(expected.kind && expected.kind !== actual.kind ||
+    Number.isFinite(+expected.pages) && +expected.pages > 0 && Number.isFinite(+actual.pages) && +expected.pages !== +actual.pages ||
+    expected.name && String(expected.name).slice(0, 60) !== actual.name);
+}
+// 탭 안에서만 임시 보관한 파일의 정보도 화면에서는 정확히 보여 줍니다.
+export function temporaryPaperInfo(id) {
+  const rec = mem.get(id);
+  return rec && rec._mdOwner === accountOwnerTag() ? paperInfo(rec) : null;
+}
+// 시험지와 OMR 설명을 함께 연결합니다. 파일 쓰기 트랜잭션이 아직 열려 있을 때
+// OMR 설명 저장을 확인하여 실패하면 파일 변경까지 취소합니다. 기기 용량 부족으로
+// 파일이 메모리에만 남는 경우에는 이전 영속 파일/설명을 그대로 두어요.
+export async function saveLinkedPaper(id, rec, current, commitMeta, rollbackMeta) {
+  if (!current()) return { ok: false };
+  const tagged = { ...rec, _mdOwner: accountOwnerTag() };
+  let wrote = false, rejected = false;
+  try {
+    const conn = await db();
+    if (!current()) return { ok: false };
+    if (!conn) { mem.set(id, tagged); return { ok: true, kept: false }; }
+    await new Promise((resolve, reject) => {
+      const tx = conn.transaction(ST, 'readwrite'), req = tx.objectStore(ST).put(tagged, id);
+      tx.oncomplete = resolve; tx.onabort = tx.onerror = () => reject(tx.error || Error('paper storage'));
+      req.onsuccess = () => {
+        try {
+          if (!current() || !commitMeta()) { rejected = true; tx.abort(); return; }
+          wrote = true;
+        } catch { rejected = true; try { tx.abort(); } catch {} }
+      };
+    });
+    if (!current()) return { ok: false };
+    mem.delete(id); return { ok: true, kept: true };
+  } catch {
+    if (rejected || !current()) return { ok: false };
+    // 파일 트랜잭션이 마지막에 실패하면 먼저 저장한 설명도 이전 값으로 되돌립니다.
+    if (wrote && !rollbackMeta()) return { ok: false, rollbackFailed: true };
+    if (!current()) return { ok: false };
+    mem.set(id, tagged); return { ok: true, kept: false };
+  }
+}
+export async function loadPaper(id) {
+  const current = accountGuard(), owner = accountOwnerTag();
+  const rec = mem.has(id) ? mem.get(id) : await op('readonly', s => s ? s.get(id) : { result: undefined }, current).catch(() => undefined);
+  if (!current() || !rec) return undefined;
+  if (Object.hasOwn(rec, '_mdOwner') && rec._mdOwner === owner) return rec;
+  // 구버전의 파일은 로그인 계정을 바꾼 적이 없는 초기 사본만 이어서 채택합니다.
+  if (legacyAllowed && (initialOwner === owner || initialOwner == null) && (!Object.hasOwn(rec, '_mdOwner') || rec._mdOwner == null && initialOwner == null)) {
+    await savePaper(id, rec, current); return current() ? rec : undefined;
+  }
+  return undefined;
+}
+export const delPaper = (id, current = accountGuard()) => {
+  if (!current()) return Promise.resolve();
+  mem.delete(id); return op('readwrite', s => s?.delete(id), current);
+};
+const paperIds = async () => [...new Set([...(await op('readonly', s => s ? s.getAllKeys() : { result: [] }) || []), ...mem.keys()])];
+export const paperCount = () => paperIds().then(l => l.length, () => 0);
+export async function prunePapers(keep) {
+  const current = accountGuard(), ids = await paperIds(), retained = typeof keep === 'function' ? keep : () => keep;
+  for (const id of ids) {
+    if (!current()) return;
+    // 큰 시험지를 읽던 중 다른 OMR이 추가될 수 있어 삭제 직전에 현재 목록을 다시 확인합니다.
+    const unused = () => current() && !retained().includes(id);
+    if (unused()) await delPaper(id, unused).catch(() => {});
+  }
+}
+// 계정 전환에서는 파일 목록을 읽고 하나씩 지우기보다 한 번의 clear 트랜잭션을 먼저 예약합니다.
+export function wipePapers() { legacyAllowed = false; mem.clear(); return op('readwrite', s => s?.clear()); }
 
 // 파일 → 보관용 기록. PDF 1개 또는 사진 여러 장(30장까지)
 export async function readPaperFiles(files) {
@@ -52,11 +133,27 @@ export async function readPaperFiles(files) {
     if (files.length > 1) throw new Error('PDF는 한 개만 올려 주세요');
     const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽을 수 없습니다')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
     try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {}
+    await keepDecoders();
     return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now() };
   }
   if (files.some(f => !/^image\//.test(f.type))) throw new Error('PDF 또는 사진만 올릴 수 있습니다');
   if (files.length > 30) throw new Error('사진은 30장까지 올릴 수 있습니다');
+  await checkImages(files);
   return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now() };
+}
+// 스캔본(JPEG2000·JBIG2)을 그리는 도구는 그 쪽을 처음 그릴 때 받아요. 붙일 때 미리 받아 두면
+// 서비스 워커가 저장해서 오프라인에서도 보여요. 못 받아도 붙이기는 계속해요.
+const keepDecoders = () => Promise.all(['openjpeg.wasm', 'jbig2.wasm'].map(f => fetch(BASE + 'wasm/' + f, { signal: AbortSignal.timeout(8000) }).then(r => r.arrayBuffer()).catch(() => {})));
+// 깨진 사진은 시험 화면이 아니라 붙일 때 알려요. 메모리를 아끼려고 한 장씩 열어 봐요
+async function checkImages(files) {
+  if (!globalThis.Image) return;
+  const bad = [];
+  for (const [i, f] of files.entries()) {
+    const u = URL.createObjectURL(f), im = new Image();
+    await new Promise(res => { im.onload = res; im.onerror = () => { bad.push(`${i + 1}번째(${f.name})`); res(); }; im.src = u; });
+    URL.revokeObjectURL(u);
+  }
+  if (bad.length) throw new Error(`열 수 없는 사진이 있어 붙이지 않았습니다: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ` 외 ${bad.length - 3}장` : ''}. 빼고 다시 올려 주세요`);
 }
 // 암호 걸린 PDF·깨진 파일은 pdf.js가 영어 오류("No password given" 등)를 내요. 쉬운 말로 바꾸고, 못 연 작업은 닫아 워커를 돌려줘요.
 // (문구에 "PDF"를 넣지 않아요: 시험지 붙이기 화면이 그 글자를 보면 인터넷 연결 안내로 바꿔 버려요)
@@ -81,7 +178,7 @@ export async function pager(rec) {
       async draw(i, cv, cssW, dpr = 1) {
         const p = await page(i), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: cssW * dpr / v1.width });
         cv._task?.cancel(); // 같은 캔버스에 겹쳐 그리면 pdf.js가 오류를 내요(확대를 빠르게 누를 때)
-        cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        cv.width = Math.max(1, Math.round(vp.width)); cv.height = Math.max(1, Math.round(vp.height));
         const ctx = cv.getContext('2d'); if (!ctx) return;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
         const t = cv._task = p.render({ canvas: cv, canvasContext: ctx, viewport: vp });
@@ -96,7 +193,7 @@ export async function pager(rec) {
     n: rec.imgs.length,
     async size(i) { const im = await img(i); return { w: im.naturalWidth || 1, h: im.naturalHeight || 1 }; },
     async draw(i, cv, cssW, dpr = 1) {
-      const im = await img(i), w = Math.round(cssW * dpr), h = Math.round(w * (im.naturalHeight || 1) / (im.naturalWidth || 1));
+      const im = await img(i), w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssW * dpr * (im.naturalHeight || 1) / (im.naturalWidth || 1)));
       cv.width = w; cv.height = h; const ctx = cv.getContext('2d'); if (ctx) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(im, 0, 0, w, h); }
     },
     destroy() { Object.values(bmp).forEach(p => p.then(im => URL.revokeObjectURL(im.src)).catch(() => {})); }
@@ -105,7 +202,32 @@ export async function pager(rec) {
 
 // ───── 화면 시험지 + 필기 ─────
 // ink = { [쪽]: [{ t:'pen'|'hl', c, w, p:[x,y,…] }] } 좌표는 쪽 너비 기준 0~1
+const CANVAS_MAX_PIXELS = 8e6, CANVAS_MAX_SIDE = 8192;
 const PENS = { pen: ['#1d2433', '#2457d6', '#d63b3b'], hl: ['rgba(255,214,10,.38)'] };
+// 손상된 획은 다른 정상 획의 그리기·지우기까지 막지 않게 합니다.
+export const validInkStroke = s => !!s && ['pen', 'hl'].includes(s.t) && typeof s.c === 'string' &&
+  Number.isFinite(s.w) && s.w > 0 && s.w <= 1 && Array.isArray(s.p) && s.p.length >= 2 && s.p.length % 2 === 0 &&
+  s.p.every(Number.isFinite);
+// 화면과 인쇄에서 같은 필기 경로를 사용해 짧은 점도 출력합니다.
+function stroke(ctx, s, w) {
+  if (!validInkStroke(s)) return;
+  ctx.strokeStyle = s.c; ctx.lineWidth = s.w * w; ctx.globalCompositeOperation = s.t === 'hl' ? 'multiply' : 'source-over';
+  ctx.beginPath(); ctx.moveTo(s.p[0] * w, s.p[1] * w);
+  for (let k = 2; k < s.p.length; k += 2) ctx.lineTo(s.p[k] * w, s.p[k + 1] * w);
+  if (s.p.length === 2) ctx.lineTo(s.p[0] * w + .1, s.p[1] * w);
+  ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+}
+// 빠르게 그은 긴 선은 샘플 사이도 실제로 그려진 선입니다.
+function nearStroke(s, x, y, radius) {
+  if (!validInkStroke(s)) return false;
+  for (let k = 0; k < s.p.length; k += 2) {
+    const ax = s.p[k], ay = s.p[k + 1], bx = s.p[k + 2] ?? ax, by = s.p[k + 3] ?? ay;
+    const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+    if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < radius + s.w) return true;
+  }
+  return false;
+}
 export async function mountPaper(el, rec, ink, { onInk } = {}) {
   const pg = await pager(rec);
   let tool = globalThis.matchMedia?.('(pointer: coarse)')?.matches ? 'hand' : 'pen', color = PENS.pen[0], zoom = 1, penSeen = false, alive = true;
@@ -123,7 +245,7 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   const box = el.querySelector('.pvpages'), pages = [...el.querySelectorAll('.pp')];
   const done = {};
   // 캔버스 한 장 픽셀 한도: iOS Safari는 한 장 약 1,670만 픽셀·전체 수백 MB를 넘으면 빈 화면이 돼요
-  const MAXPX = 8e6, dpr = (w = widthOf(), h = w * 1.414) => Math.min(2, globalThis.devicePixelRatio || 1, Math.sqrt(MAXPX / Math.max(1, w * h)));
+  const dpr = (w = widthOf(), h = w * 1.414) => Math.min(2, globalThis.devicePixelRatio || 1, CANVAS_MAX_SIDE / w, CANVAS_MAX_SIDE / h, Math.sqrt(CANVAS_MAX_PIXELS / Math.max(1, w * h)));
   const widthOf = () => Math.max(240, (box.clientWidth || 700) - 16) * zoom;
   async function layout() {
     const w = widthOf();
@@ -140,18 +262,12 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   function drop(i) { if (done[i] == null) return; done[i] = null; for (const cv of pages[i].querySelectorAll('canvas')) { cv._task?.cancel(); cv.width = cv.height = 0; } }
   function redraw(i) {
     const d = pages[i], cv = d.querySelector('.ink'), w = parseFloat(d.style.width) || widthOf(), h = parseFloat(d.style.height) || w * 1.414, r = dpr(w, h);
-    cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+    cv.width = Math.max(1, Math.round(w * r)); cv.height = Math.max(1, Math.round(h * r));
     const ctx = cv.getContext('2d'); if (!ctx) return;
     ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h); ctx.lineCap = ctx.lineJoin = 'round';
     for (const s of ink[i] || []) stroke(ctx, s, w);
   }
-  function stroke(ctx, s, w) {
-    ctx.strokeStyle = s.c; ctx.lineWidth = s.w * w; ctx.globalCompositeOperation = s.t === 'hl' ? 'multiply' : 'source-over';
-    ctx.beginPath(); ctx.moveTo(s.p[0] * w, s.p[1] * w);
-    for (let k = 2; k < s.p.length; k += 2) ctx.lineTo(s.p[k] * w, s.p[k + 1] * w);
-    if (s.p.length === 2) ctx.lineTo(s.p[0] * w + .1, s.p[1] * w);
-    ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
-  }
+
   // 넓은 화면에서는 시험지 칸(.paperv)이 스크롤되므로 그 칸을 기준으로 미리 그려요
   let io = null;
   const watch = () => {
@@ -170,9 +286,11 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   box.addEventListener('pointerdown', e => {
     if (e.pointerType === 'pen' && !penSeen) { penSeen = true; el.classList.add('penseen'); }
     const d = e.target.closest?.('.pp'); if (!d || !drawing(e)) return;
+    // 마우스의 메뉴·가운데 버튼은 필기가 아니며, 펜/터치 입력은 그대로 허용합니다.
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (cur) { e.preventDefault(); return; } // 펜으로 쓰는 중 손바닥·다른 손가락은 무시
     const i = +d.dataset.p, [x, y] = pos(e, d);
     e.preventDefault(); try { e.target.setPointerCapture?.(e.pointerId); } catch {}
-    if (cur) return; // 펜으로 쓰는 중 손바닥·다른 손가락은 무시
     if (tool === 'er') { cur = { er: true, i, d, id: e.pointerId }; erase(i, x, y); return; }
     const s = { t: tool, c: tool === 'hl' ? PENS.hl[0] : color, w: tool === 'hl' ? .022 : .0028, p: [x, y] };
     (ink[i] ||= []).push(s); hist.push({ add: [i, s] }); cur = { s, i, d, id: e.pointerId };
@@ -188,20 +306,31 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     ctx.strokeStyle = cur.s.c; ctx.lineWidth = cur.s.w * w; ctx.lineCap = 'round'; ctx.globalCompositeOperation = cur.s.t === 'hl' ? 'multiply' : 'source-over';
     ctx.beginPath(); ctx.moveTo(lx * w, ly * w); ctx.lineTo(x * w, y * w); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
   });
-  const end = e => { if (cur && e.pointerId === cur.id) { if (cur.s?.t === 'hl') redraw(cur.i); cur = null; onInk?.(ink); } };
+  const finishInk = () => {
+    if (!cur) return;
+    if (cur.s && (cur.s.t === 'hl' || cur.s.p.length === 2)) redraw(cur.i);
+    cur = null; onInk?.(ink);
+  };
+  const end = e => { if (cur && e.pointerId === cur.id) finishInk(); };
+  const hidden = () => { if (document.hidden) finishInk(); };
+  // 캡처가 풀리거나 창을 이동하면 일부 획을 남겨 두고 다음 펜 입력을 다시 받습니다.
   // 펜을 쓴 뒤 쪽은 손가락 넘기기(touch-action: pan)라, 펜으로 쓰는 동안에는 화면이 같이 밀리지 않게 막아요(iPad Pencil·S펜)
   box.addEventListener('touchmove', e => { if (cur) e.preventDefault(); }, { passive: false });
-  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end); box.addEventListener('pointerleave', end);
+  for (const type of ['pointerup','pointercancel','pointerleave','lostpointercapture']) box.addEventListener(type, end);
+  globalThis.addEventListener?.('blur', finishInk);
+  document.addEventListener('visibilitychange', hidden);
   function erase(i, x, y) {
-    const l = ink[i] || [], r = .012, before = l.length;
-    ink[i] = l.filter(s => { for (let k = 0; k < s.p.length; k += 2) if (Math.hypot(s.p[k] - x, s.p[k + 1] - y) < r + s.w) { hist.push({ del: [i, s] }); return false; } return true; });
-    if (ink[i].length !== before) redraw(i);
+    const l = ink[i] || [], r = .012, next = l.filter(s => !nearStroke(s, x, y, r));
+    if (next.length === l.length) return;
+    // 지우개를 한 번 움직인 동작 전체를 되돌리고 원래 획의 그리기 순서도 복원합니다.
+    if (!cur.eraseHistory) { hist.push({ erased: [i, l] }); cur.eraseHistory = true; }
+    ink[i] = next; redraw(i);
   }
   el.querySelector('.pvbar').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.t) setTool(b.dataset.t);
     if (b.dataset.c) { color = b.dataset.c; el.querySelectorAll('.pvc').forEach(x => x.classList.toggle('on', x === b)); setTool('pen'); }
-    if (b.dataset.a === 'undo') { const h = hist.pop(); if (!h) return; if (h.add) { const [i, s] = h.add; ink[i] = (ink[i] || []).filter(x => x !== s); redraw(i); } else { const [i, s] = h.del; (ink[i] ||= []).push(s); redraw(i); } onInk?.(ink); }
+    if (b.dataset.a === 'undo') { const h = hist.pop(); if (!h) return; if (h.add) { const [i, s] = h.add; ink[i] = (ink[i] || []).filter(x => x !== s); redraw(i); } else { const [i, before] = h.erased; ink[i] = before; redraw(i); } onInk?.(ink); }
     if (b.dataset.a === 'in' || b.dataset.a === 'out') { zoom = Math.min(2.5, Math.max(.6, zoom + (b.dataset.a === 'in' ? .2 : -.2))); refresh(); }
   });
   function setTool(t) { tool = t; el.dataset.tool = t; el.querySelectorAll('[data-t]').forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-pressed', x.dataset.t === t); }); }
@@ -210,7 +339,7 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   function refresh() { layout().then(() => { if (!alive) return; pages.forEach((_, i) => { if (done[i] != null) { done[i] = ''; redraw(i); paint(i); } }); if (io) watch(); else pages.forEach((_, i) => paint(i)); }); }
   let rt = null; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && refresh(), 200); };
   globalThis.addEventListener?.('resize', onResize);
-  return { n: pg.n, destroy() { alive = false; io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); pg.destroy(); } };
+  return { n: pg.n, destroy() { finishInk(); alive = false; io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); globalThis.removeEventListener?.('blur', finishInk); document.removeEventListener('visibilitychange', hidden); pg.destroy(); } };
 }
 
 // ───── 인쇄용 이미지 (A4 세로 약 150dpi) ─────
@@ -218,12 +347,18 @@ export async function paperImages(rec, ink = null, width = 1240) {
   const pg = await pager(rec), urls = [];
   try {
     for (let i = 0; i < pg.n; i++) {
-      const cv = document.createElement('canvas');
-      await pg.draw(i, cv, width, 1);
+      const cv = document.createElement('canvas'), size = await pg.size(i), ratio = size.h / size.w;
+      if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('시험지 쪽의 크기를 읽을 수 없습니다.');
+      // 긴 스캔본/큰 PDF도 캔버스 픽셀·한 변 한도 안에서 비율 그대로 그립니다.
+      const w = Math.min(width, CANVAS_MAX_SIDE, CANVAS_MAX_SIDE / ratio, Math.sqrt(CANVAS_MAX_PIXELS / ratio));
+      await pg.draw(i, cv, w, 1);
       const ctx = cv.getContext('2d');
-      if (ctx && ink?.[i]?.length) { ctx.lineCap = ctx.lineJoin = 'round'; for (const s of ink[i]) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w * width; ctx.globalCompositeOperation = s.t === 'hl' ? 'multiply' : 'source-over'; ctx.beginPath(); ctx.moveTo(s.p[0] * width, s.p[1] * width); for (let k = 2; k < s.p.length; k += 2) ctx.lineTo(s.p[k] * width, s.p[k + 1] * width); ctx.stroke(); } }
+      if (!ctx || cv.width > CANVAS_MAX_SIDE || cv.height > CANVAS_MAX_SIDE) throw new Error('시험지 쪽이 너무 커 인쇄할 수 없습니다.');
+      if (ink?.[i]?.length) { ctx.lineCap = ctx.lineJoin = 'round'; for (const s of ink[i]) stroke(ctx, s, w); }
       const blob = await new Promise(r => cv.toBlob ? cv.toBlob(r, 'image/png') : r(null));
-      urls.push(blob ? URL.createObjectURL(blob) : cv.toDataURL?.('image/png') || '');
+      const url = blob ? URL.createObjectURL(blob) : cv.toDataURL?.('image/png');
+      if (!url || url === 'data:,') throw new Error('시험지 인쇄 이미지를 만들 수 없습니다.');
+      urls.push(url); cv.width = cv.height = 0;
     }
   } catch (e) { urls.forEach(u => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); }); throw e; } // 중간에 실패하면 이미 만든 이미지 주소를 정리해요
   finally { pg.destroy(); }

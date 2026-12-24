@@ -1,47 +1,73 @@
 // 수능실전 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
-// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), SUPABASE_URL·SUPABASE_ANON_KEY(구독 확인)
+// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값)
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK = 'gemini-3.1-flash-lite';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 300;
 const PLUS_PER_USER = +process.env.AI_PLUS_PER_USER || 40;
-// 결제를 켠 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰으로 구독을 직접 확인해요. 앱이 보낸 '플러스' 말은 믿지 않아요
-const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY || '';
-async function proOf(req) {
-  const m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
-  if (!SB_URL || !SB_KEY || !m) return false;
+const PER_IP = +process.env.AI_PER_IP || 60;
+const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배까지
+// 계정 서버가 있는 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰을 계정 서버에 보내 확인해요. 앱이 보낸 '플러스' 말이나 uid는 믿지 않아요
+// 환경 변수를 안 넣은 배포에서도 로그인한 학생을 손님으로 세지 않게, 없으면 앱과 같은 공개 설정(config.js)을 써요. 빈 값을 넣으면 꺼져요
+const PUB = await import('../public/js/config.js').then(m => m.CONFIG || {}).catch(() => ({}));
+const SB_URL = (process.env.SUPABASE_URL ?? PUB.SUPABASE_URL ?? '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_ANON_KEY ?? PUB.SUPABASE_ANON_KEY ?? '';
+const AUTH_ON = !!(SB_URL && SB_KEY);
+// 확인된 로그인이면 { id: 계정 id, pro }, 아니면 { id: '', pro: false }(게스트). 계정 서버가 답하지 않아 확인을 못 했으면 lost. 토큰 속 id는 계정 서버가 토큰을 받아 준 뒤에만 읽어요
+async function whoIs(req) {
+  const guest = { id: '', pro: false }, lost = { ...guest, lost: true }, m = /^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization || ''));
+  if (!AUTH_ON || !m) return guest;
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/is_pro`, { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${m[1]}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
-    return r.ok && (await r.json()) === true;
-  } catch { return false; }
+    if (!r.ok) return r.status >= 500 ? lost : guest;
+    const pro = (await r.json()) === true, { sub } = JSON.parse(Buffer.from(m[1].split('.')[1] || '', 'base64url').toString('utf8'));
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(sub)) ? { id: String(sub).toLowerCase(), pro } : guest;
+  } catch { return lost; }
 }
 
 // 서버가 켜져 있는 동안만 세는 간단한 카운터예요. 무료 한도를 지키는 1차 방어선이고,
 // 진짜 상한은 Google AI Studio 쪽 무료 한도가 막아 줍니다.
-const box = { day: '', all: 0, by: new Map() };
+// all 전체 · guest 게스트 전체 · by 사람마다 성공한 횟수 · tries 사람마다 실패까지 더한 횟수 · ip 게스트의 인터넷 주소마다
+const box = { day: '', all: 0, guest: 0, by: new Map(), tries: new Map(), ip: new Map() };
 // 같은 질문에는 저장해 둔 답을 돌려줘요. Gemini를 다시 부르지 않고, 하루 횟수도 쓰지 않아요.
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
-const memoSet = (k, out) => { memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
-// 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫을 다 씀) · 'all'(서비스 전체 하루 몫이 참)
-function allow(id, cap = PER_USER) {
+const memoSet = (k, out) => { if (!k) return; memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
+// 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
+// 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
+// 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
+// lost(로그인했지만 지금 확인이 안 되는 사람)는 게스트 몫을 쓰되, 같은 학교 학생끼리 막히지 않게 주소 한도를 따로 넉넉하게 세요
+function allow(who, cap, ip = null, lost = false) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  if (box.day !== d) { box.day = d; box.all = 0; box.by.clear(); }
-  const n = box.by.get(id) || 0;
+  if (box.day !== d) { box.day = d; box.all = box.guest = 0; box.by.clear(); box.tries.clear(); box.ip.clear(); }
+  const n = box.by.get(who) || 0, t = box.tries.get(who) || 0, guest = ip !== null, at = lost ? 'lost ' + ip : ip, a = guest ? box.ip.get(at) || 0 : 0;
   if (box.all >= DAILY_CAP) return 'all';
   if (n >= cap) return 'user';
-  box.by.set(id, n + 1); box.all++;
+  if (t >= cap * TRY_TIMES) return 'fail';
+  if (guest && AUTH_ON && box.guest >= Math.ceil(DAILY_CAP / 2)) return lost ? 'lost' : 'guest';
+  if (guest && a >= (lost ? Math.max(PER_IP, Math.ceil(DAILY_CAP / 3)) : PER_IP)) return lost ? 'lost' : 'ip';
+  box.by.set(who, n + 1); box.tries.set(who, t + 1); box.all++;
+  if (guest) { box.ip.set(at, a + 1); box.guest++; }
   return '';
 }
-// 실패한 요청은 횟수에서 빼요. 성공했을 때만 하루 몫이 줄어요
-function refund(id) {
-  const n = box.by.get(id) || 0;
-  if (n > 0) { box.by.set(id, n - 1); if (box.all > 0) box.all--; }
+// 실패한 요청은 그 사람의 하루 몫에서 빼요. AI 쪽이 고장 나 답을 못 받은 것(down)이면 전체 몫도 돌려줘요.
+// 주소·시도 횟수는 그대로 둬서, 고장 중에 계속 누르는 것은 막아요
+function refund(who, down, guest) {
+  const n = box.by.get(who) || 0; if (n > 0) box.by.set(who, n - 1);
+  if (down && box.all > 0) box.all--;
+  if (down && guest && box.guest > 0) box.guest--;
 }
+const BLOCKED = {
+  all: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요',
+  user: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요',
+  fail: '오늘은 답변하지 못한 요청이 많아 더 사용할 수 없습니다. 내일 다시 이용해 주세요',
+  guest: '오늘은 로그인하지 않은 이용자가 많습니다. 로그인한 뒤 다시 눌러 주세요',
+  lost: '지금 로그인을 확인할 수 없습니다. 잠시 뒤 다시 눌러 주세요',
+  ip: '지금 인터넷 연결에서 오늘 사용할 수 있는 횟수를 모두 사용했습니다. 로그인한 뒤 다시 눌러 주세요',
+};
 
 const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 친절한 과외 선생님이야.
 - 반말 말고 부드러운 존댓말로, 짧고 분명하게 써. 중요한 말은 **굵게** 표시해도 돼.
@@ -49,7 +75,7 @@ const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 �
 - 이름, 학교, 연락처 같은 개인 정보는 묻지도 말고 적지도 마.
 - 공부와 상관없는 요청은 정중하게 거절해.`;
 
-const clip = (s, n) => String(s ?? '').slice(0, n);
+const clip = (s, n) => ['string', 'number', 'boolean'].includes(typeof s) ? String(s).slice(0, n) : '';
 // 재시험 풀이에 "문제를 바꿔/수정" 같은 말이 있으면 문항과 풀이가 서로 안 맞는 것이라 빼요(실제 호출에서 나온 경우)
 const MIDFIX = /수정하거나|수정합니다|수정하겠|변경합니다|변경하겠|단순화하여|(문제|문항)(을|를) (바꿔|바꾸겠|바꿉니다|고쳐|고치겠|고칩니다)|(문제|문항)로 (수정|변경|바꿔|바꾸|고쳐)/;
 const j = v => clip(JSON.stringify(v ?? null), 1500);
@@ -73,9 +99,10 @@ const MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo', 'application/p
 function badScan(p) {
   const f = p.files;
   if (!Array.isArray(f) || !f.length) return '시험지 파일을 올려 주세요';
+  if (f.length > SCAN_IMGS + 1) return SCAN_BIG;
   let imgs = 0, pdfs = 0, total = 0;
   for (const x of f) {
-    if (!x || typeof x !== 'object' || !MAGIC[x.mime]) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
+    if (!x || typeof x !== 'object' || !Object.hasOwn(MAGIC, x.mime)) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없습니다';
     if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF) return SCAN_BIG; } else imgs++;
@@ -93,12 +120,22 @@ function tooBig(req, p) {
   let n = 0;
   const walk = (v, d) => {
     if (n > TEXT_MAX || d > 8) { n = TEXT_MAX + 1; return; }
+    n++; // 숫자·빈 배열·빈 객체가 수십만 개여도 텍스트 한도를 피할 수 없습니다.
     if (typeof v === 'string') n += v.length;
-    else if (Array.isArray(v)) for (const x of v) walk(x, d + 1);
-    else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], d + 1);
+    else if (typeof v === 'number' || typeof v === 'boolean') n += String(v).length;
+    else if (Array.isArray(v)) { for (const x of v) { walk(x, d + 1); if (n > TEXT_MAX) break; } }
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) { n += k.length; walk(v[k], d + 1); if (n > TEXT_MAX) break; }
   };
-  for (const k of Object.keys(p)) if (k !== 'image' && k !== 'files') walk(p[k], 0);
-  if (Array.isArray(p.files)) for (const f of p.files) if (f && typeof f === 'object') for (const k of Object.keys(f)) if (k !== 'data') walk(f[k], 1);
+  for (const k of Object.keys(p)) {
+    n += k.length;
+    if (k !== 'image' && k !== 'files') walk(p[k], 0);
+    if (n > TEXT_MAX) break;
+  }
+  if (Array.isArray(p.files)) for (const f of p.files) {
+    n++;
+    if (f && typeof f === 'object') for (const k of Object.keys(f)) if (k !== 'data') { n += k.length; walk(f[k], 1); if (n > TEXT_MAX) break; }
+    if (n > TEXT_MAX) break;
+  }
   return n > TEXT_MAX ? '보내는 내용이 너무 길어요. 줄여서 다시 눌러 주세요' : '';
 }
 const SCAN_SCHEMA = {
@@ -111,29 +148,30 @@ const SCAN_SCHEMA = {
   },
   required: ['questions'],
 };
-// AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~10점
+// AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~1000점·소수 둘째 자리
 export function cleanScan(o) {
   const qs = new Map();
   for (const x of (Array.isArray(o?.questions) ? o.questions : []).slice(0, 300)) {
-    const n = Math.round(+x?.n);
-    if (!Number.isFinite(n) || n < 1 || n > 100 || qs.has(n)) continue;
+    const n = ['string','number'].includes(typeof x?.n) ? +x.n : NaN;
+    if (!Number.isInteger(n) || n < 1 || n > 100) continue;
     const type = x?.type === 'short' ? 'short' : 'mc';
-    const choices = type === 'mc' ? (+x?.choices === 4 ? 4 : 5) : null;
-    let unsure = !!x?.unsure, answer = String(x?.answer ?? '').trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
+    const choices = type === 'mc' ? (x?.choices === 4 || x?.choices === '4' ? 4 : 5) : null;
+    let unsure = !!x?.unsure || !['mc','short'].includes(x?.type), answer = clip(x?.answer, 20).trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
     if (type === 'mc') { if (!/^[1-5]$/.test(answer) || +answer > choices) { answer = ''; unsure = true; } }
     else if (!/^\d{1,3}$/.test(answer)) { answer = ''; unsure = true; } else answer = String(+answer);
-    const pt = x?.points == null || x.points === '' ? null : +x.points;
-    const points = Number.isFinite(pt) ? Math.round(Math.min(10, Math.max(0, pt)) * 10) / 10 : null;
+    const pt = clip(x?.points, 20).trim();
+    const points = /^\d+(?:\.\d{1,2})?$/.test(pt) && +pt <= 1000 ? +pt : null;
     if (points == null && x?.points != null && x.points !== '') unsure = true;
+    if (qs.has(n)) { const old = qs.get(n); old.unsure = true; if (old.answer !== answer || old.type !== type) old.answer = ''; if (old.points !== points) old.points = null; continue; }
     qs.set(n, { n, type, choices, points, answer, unsure });
   }
   const questions = [...qs.values()].sort((a, b) => a.n - b.n);
-  const m = Math.round(+o?.minutes);
+  const m = ['number','string'].includes(typeof o?.minutes) ? Math.round(+o.minutes) : NaN;
   return { subject: clip(o?.subject, 20).trim(), minutes: Number.isFinite(m) && m >= 5 && m <= 300 ? m : null, questions };
 }
 
 
-// ───────── 마킹쌤 학습 도구 (개념 퀴즈·영단어·시간 배분·시험 불안·서술형 첨삭·요약 노트) ─────────
+// ───────── 실전쌤 학습 도구 (개념 퀴즈·영단어·시간 배분·시험 불안·서술형 첨삭·요약 노트) ─────────
 const SAFE = `실제 기출 문제나 교재 문장을 그대로 베끼지 마세요. 확실하지 않은 사실은 지어내지 말고 모른다고 하세요.`;
 const QUIZ_LV = { easy: '기초(개념 확인)', mid: '보통(수능 3~4점 수준 개념 적용)', hard: '어려움(개념 여러 개를 엮는 응용)' };
 export const CRISIS_RE = /자살|자해|죽고\s*싶|죽어\s*버리|죽을\s*래|죽을까|살기\s*싫|살고\s*싶지\s*않|사라지고\s*싶|없어지고\s*싶|목숨|극단적|손목|뛰어내리|유서|목을\s*매/;
@@ -435,32 +473,39 @@ export default async function handler(req, res) {
   if (!key) return res.status(503).json({ error: 'AI 키가 아직 설정되지 않았습니다' });
 
   let body = req.body;
+  if (typeof body === 'string' && body.length > BODY_MAX) return res.status(413).json({ error: SCAN_BIG });
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
-  if (!body || typeof body !== 'object') return res.status(400).json({ error: '요청을 읽을 수 없습니다' });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: '요청을 읽을 수 없습니다' });
   const { kind, uid = '' } = body;
+  if (typeof kind !== 'string' || !/^[a-z][a-z0-9-]{0,29}$/.test(kind)) return res.status(400).json({ error: '알 수 없는 요청입니다' });
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
+  if ((kind !== 'omrscan' && payload.files != null) || (kind === 'omrscan' && payload.image != null)) return res.status(400).json({ error: '요청 형식에 맞지 않는 파일입니다' });
   const bad = tooBig(req, payload) || (kind === 'omrscan' ? badScan(payload) : badImage(payload));
   if (bad) return res.status(bad === SCAN_BIG || bad.startsWith('보내는 내용') ? 413 : 400).json({ error: bad });
-  const job = build(kind, payload);
-  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : AI_EMPTY[kind] || '알 수 없는 요청입니다' });
+  let job;
+  try { job = build(kind, payload); } catch { return res.status(400).json({ error: '요청을 읽을 수 없습니다' }); }
+  if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : (Object.hasOwn(AI_EMPTY, kind) ? AI_EMPTY[kind] : '알 수 없는 요청입니다') });
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
   const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
-  const ck = createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
+  // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
+  const ck = kind === 'mental' ? null : createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const pro = await proOf(req);
-  const userCap = pro ? PLUS_PER_USER : PER_USER, who = `${clip(uid, 20)}|${ip}`, blocked = allow(who, userCap), day0 = box.day;
-  if (blocked === 'all') return res.status(429).json({ error: '오늘은 AI 이용자가 많아 전체 한도에 도달했습니다. 내일 다시 이용해 주세요', reason: 'all' });
-  if (blocked) return res.status(429).json({ error: '오늘 AI 사용 횟수를 모두 사용했습니다. 내일 다시 이용해 주세요', reason: 'user', cap: userCap });
+  const me = await whoIs(req), userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
+  const blocked = allow(who, userCap, me.id ? null : ip, me.lost), day0 = box.day;
+  // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 해도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
+  const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
+  if (blocked && sos) return res.status(200).json(sos);
+  if (blocked) return res.status(429).json({ error: BLOCKED[blocked], reason: blocked, ...(blocked === 'user' ? { cap: userCap } : {}) });
 
-  // 여기서부터 실패 응답(4xx·5xx)을 보내면 올려 둔 횟수를 되돌려요
-  let refunded = false;
+  // 여기서부터 실패 응답(4xx·5xx)을 보내면 그 사람의 하루 몫을 되돌려요
+  let refunded = false, down = false;
   const send = res.status.bind(res);
-  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who); } return send(c); };
+  res.status = c => { if (c >= 400 && !refunded) { refunded = true; if (box.day === day0) refund(who, down, !me.id); } if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
 
   const generationConfig = { maxOutputTokens: job.max, temperature: job.temp ?? 0.5 };
   if (job.json) generationConfig.responseMimeType = 'application/json';
@@ -488,6 +533,7 @@ export default async function handler(req, res) {
     let r = await call(MODEL);
     // 모델이 없거나, 지금 붐비거나(503) 잠깐 고장(500)이면 대체 모델로 한 번만 다시 불러요
     if (!r.ok && MODEL !== FALLBACK && (r.status === 500 || r.status === 503 || await missing(r))) r = await call(FALLBACK, Math.max(3000, 28000 - (Date.now() - t0)));
+    down = !r.ok;
     if (r.status === 429) return res.status(429).json({ error: '지금 AI 무료 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요', reason: 'all' });
     if (r.status === 400 || r.status === 401 || r.status === 403) return res.status(502).json({ error: 'AI 설정에 문제가 있습니다. 잠시 뒤에 다시 시도해 주세요' });
     if (!r.ok) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다' });
@@ -539,6 +585,7 @@ export default async function handler(req, res) {
     const out = { text: clip(text, kind === 'retest' || kind === 'qtag' ? 4000 : 2000) }; memoSet(ck, out); // 재시험 5문항+풀이는 2000자를 넘을 수 있어요
     return res.status(200).json(out);
   } catch {
+    down = true;
     return res.status(502).json({ error: 'AI에 연결할 수 없습니다' });
   }
 }

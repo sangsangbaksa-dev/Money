@@ -27,7 +27,8 @@ export function bindReflect(btn, out, rec) {
   if (!btn || !out) return;
   btn.onclick = async e => {
     const j = await askAI('reflect', reflectPayload(rec), e.currentTarget);
-    const qs = (j?.questions || []).filter(x => x && x.ask);
+    if (!out.isConnected) return;
+    const qs = (Array.isArray(j?.questions) ? j.questions : []).filter(x => x && x.ask);
     if (!qs.length) return;
     const wq = new Set(rec.wrong.map(w => +w.q)), used = new Set();
     out.hidden = false;

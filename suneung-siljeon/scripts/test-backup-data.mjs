@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { safeBackupTree, validBackupEntry } from '../public/js/lib/backup-data.js';
+assert.ok(validBackupEntry('md.records', [{ id:'a', score: 80 }]));
+assert.ok(validBackupEntry('md.cards', {decks:[],cards:[]}));
+assert.ok(validBackupEntry('md.cards', [{id:'legacy'}]));
+assert.ok(validBackupEntry('md.goals', JSON.parse('{"targets":{"__proto__":70}}')));
+for (const v of [{}, null, [null], [{id:{}}], [{id:Infinity}]]) assert.equal(validBackupEntry('md.records',v),false);
+let nested = 0; for (let i=0;i<70;i++) nested=[nested];
+assert.equal(safeBackupTree(nested),false);
+assert.equal(safeBackupTree(Array(100).fill(1),50),false);
+assert.ok(safeBackupTree(Array(100).fill({q:1,a:'2'}),500));
+console.log('BACKUP DATA OK · 형식·깊이·항목 수 확인');

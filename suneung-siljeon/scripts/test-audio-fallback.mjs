@@ -1,6 +1,7 @@
 // node suneung-siljeon/scripts/test-audio-fallback.mjs
 // 실제 음원·브라우저·기기 저장소 대신 메모리에서 재생 순서와 실패 처리를 검사합니다.
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const timers = new Map();
@@ -117,6 +118,7 @@ const { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence }
 const { broadcastLevel, prepareRecordings, saveLevel } = await import('../public/js/lib/exam-recordings.js');
 const { scriptFor } = await import('../public/js/lib/broadcast.js');
 const cue = id => scriptFor('kor').find(e => e.id === id);
+const baselineListeners = [getEventListeners(document,'visibilitychange').length,getEventListeners(window,'pageshow').length];
 const pages = () => starts.filter(s => s.name.startsWith('page'));
 const cues = () => starts.filter(s => !s.name.startsWith('page'));
 function reset() {
@@ -207,6 +209,19 @@ for (const [event, pause] of [['statechange', 5000], ['visibilitychange', 6100],
   assert.equal(live.size, 0);
   await job;
 }
+// 통화 등으로 계속 중단된 채 다음 statechange가 오지 않으면 시간 제한으로 종료합니다.
+reset();
+const suspended = announce('kor', cue('start'), options);
+await turn();
+await advance(125);ctx.frozen = ctx.currentTime;ctx.state = 'suspended';
+ctx.dispatchEvent(new Event('statechange'));
+await advance(4999);assert.ok(announcementTime());assert.ok(live.size > 0);
+await advance(1);await suspended;
+assert.equal(announcementTime(), null);assert.equal(live.size, 0);
+assert.match(notices.at(-1), /기기 소리가 중단/);
+delayed += 5000;ctx.frozen = null;ctx.state = 'running';ctx.dispatchEvent(new Event('statechange'));
+// 복구한 뒤에는 새 요청을 다시 재생할 수 있습니다.
+reset();const restarted = announce('kor', cue('start'), options);await turn();assert.ok(announcementTime());silence();await restarted;
 held = false;
 
 // 오프라인에서 브라우저 음성도 쓸 수 없으면 종료 예고와 짧은 내신 OMR 전환을 한 번만 울립니다.
@@ -294,4 +309,22 @@ writer.adjustLevel(0);
 await writer.saveLevel();
 assert.equal(stored.get('volume'), 0);
 assert.equal(timers.size, 0);
+assert.deepEqual([getEventListeners(document,'visibilitychange').length,getEventListeners(window,'pageshow').length],baselineListeners,'완료한 방송의 감시 이벤트가 남음');
+// 원본 파일은 넣지 않고 가상 저장 키로 미설치·비활성·개별 안내 없음의 구분을 검증합니다.
+blocked=false;
+const missing=await import('../public/js/lib/exam-recordings.js?availabilityMissing');await missing.prepareRecordings();
+assert.equal(missing.originalAvailability('kor',cue('start')),'archive');
+stored.set(5,new Uint8Array([0]));stored.set('practice',true);
+const off=await import('../public/js/lib/exam-recordings.js?availabilityOff');await off.prepareRecordings();
+assert.equal(off.originalAvailability('kor',cue('start')),'disabled');
+assert.equal(off.broadcastSource('kor',cue('start'),'original'),'none');
+stored.delete('practice');
+const on=await import('../public/js/lib/exam-recordings.js?availabilityOn');await on.prepareRecordings();
+assert.equal(on.originalAvailability('kor',cue('start')),'ready');
+assert.equal(on.originalAvailability('kor',cue('w5')),'cue');
+assert.equal(on.originalAvailability('kor',cue('w10')),'incomplete');
+assert.equal(on.broadcastSource('kor',cue('w10'),'original'),'none');
+assert.equal(on.broadcastSource('kor',cue('w10'),'on'),'bell');
+assert.equal(on.originalAvailability('lang2',cue('start')),'archive');
+stored.delete(5);
 console.log('AUDIO FALLBACK OK');

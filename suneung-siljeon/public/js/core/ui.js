@@ -21,11 +21,12 @@ export const I = {
 export const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 export function ask(msg, ok = '확인', cancel = '취소') {
   return new Promise(res => {
-    const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><p></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
+    const d = document.createElement('div'), prev = document.activeElement; d.className = 'dlg';
+    const back = () => { if (prev?.isConnected && !prev.matches('body,input,textarea,select')) prev.focus({ preventScroll: true }); }; // 닫으면 누르던 단추로
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="askm"><p id="askm"></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
     $('p', d).textContent = msg;
-    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); res(b.dataset.a === '1'); } };
-    d.cancel = () => res(false);
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); back(); res(b.dataset.a === '1'); } };
+    d.cancel = () => { back(); res(false); };
     document.body.append(d); $('[data-a="1"]', d).focus();
   });
 }
@@ -40,6 +41,95 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); f[n].focus();
 });
 export const closeDlg = () => $$('.dlg').forEach(d => { d.remove(); d.cancel?.(); });
-export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
+// 화면 스크롤을 쓰는 시험에서 초점을 가리는 실제 고정 영역입니다.
+// 분할 데스크톱은 답안지 자체가 스크롤되고, 휴대폰에는 시험지/답안지 전환 막대가 더 붙습니다.
+export function examFocusCover(target, header = $('.examtop')) {
+  if (!target?.closest?.('#app') || target.closest('.examtop') || !header || getComputedStyle(header).position !== 'sticky') return null;
+  const h = header.getBoundingClientRect();
+  if (!document.body.classList.contains('haspaper')) return h;
+  const pane = target.closest('#app[data-pane=ans]'), toggle = pane?.querySelector('.pvtoggle');
+  if (!toggle || getComputedStyle(toggle).position !== 'sticky' || !target.closest('#omr,#strip,.omrlock,.submitrow')) return null;
+  pane.style.setProperty('--extop', header.offsetHeight + 'px');
+  const t = toggle.getBoundingClientRect();
+  return t.width && t.height && t.top <= h.bottom + 2
+    ? { top: Math.min(h.top, t.top), left: Math.min(h.left, t.left), right: Math.max(h.right, t.right), bottom: Math.max(h.bottom, t.bottom) } : h;
+}
+// 연달아 뜨면 먼저 뜬 것을 위로 올려 겹치지 않게 해요. 같은 글은 하나만 두고, 셋까지만 보여 줘요
+let examNoticeTimer;
+export function toast(msg, key = "") {
+  const notice = document.body.dataset.view === 'exam' && document.getElementById('exam-notice');
+  if (notice) {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    const urgent = /저장 공간이 부족|저장하지 못|저장할 수 없|임시 저장.*실패/.test(msg);
+    // 시험 중에는 답란 위에 겹치는 알림 대신 시계 아래의 알림을 한 번에 하나만 보여 줍니다.
+    if (notice.dataset.urgent === 'true' && !notice.hidden && !urgent) return;
+    const target = document.activeElement, header = notice.closest('.examtop');
+    const old = examFocusCover(target, header), box = target?.getBoundingClientRect();
+    // 알림으로 고정 시계가 커질 때 읽거나 입력하던 칸만 보이게 유지합니다.
+    // 사용자가 직접 화면 밖으로 스크롤한 초점까지 다시 끌어오지는 않습니다.
+    const visibleFocus = old && box?.width && box.height &&
+      box.right > old.left && box.left < old.right && box.bottom > old.bottom && box.top < innerHeight;
+    clearTimeout(examNoticeTimer); notice.dataset.urgent = String(urgent);
+    notice.textContent = msg; notice.hidden = false;
+    if (visibleFocus) requestAnimationFrame(() => {
+      if (!header.isConnected || document.body.dataset.view !== 'exam' || document.activeElement !== target) return;
+      const h = examFocusCover(target, header), r = target.getBoundingClientRect();
+      if (h && h.bottom > old.bottom + 1 && r.left < h.right && r.right > h.left && r.top < h.bottom + 8 && r.bottom > h.top)
+        window.scrollBy({ top: r.top - h.bottom - 8, behavior: 'instant' });
+    });
+    examNoticeTimer = setTimeout(() => { notice.hidden = true; notice.textContent = ''; delete notice.dataset.urgent; }, urgent ? 7000 : 3500);
+    return;
+  }
+  document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg || typeof key === 'string' && key && x.dataset.toastKey === key) x.remove(); });
+  const t = document.createElement('div'); t.className = 'toast'; if (typeof key === 'string' && key) t.dataset.toastKey = key; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t);
+  const old = [...document.querySelectorAll('.toast')].slice(0, -1); old.slice(0, -2).forEach(x => x.remove());
+  let up = t.offsetHeight + 8; old.slice(-2).reverse().forEach(x => { x.style.marginBottom = up + 'px'; up += x.offsetHeight + 8; });
+  setTimeout(() => t.remove(), 3500);
+}
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
 export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;
+
+// 인쇄창이 비동기인 브라우저에서도 정해진 인쇄 영역을 끝까지 유지합니다.
+// 시간 제한으로 먼저 풀면 사용자에게 보이지 않던 다른 기록까지 인쇄될 수 있어요.
+let activePrint = null;
+export const printInProgress = () => !!activePrint;
+// 개별 리포트처럼 한 요소에 표시를 붙이는 인쇄도 동일한 미리보기 잠금을 사용합니다.
+export function printElementsOnly(elements, mode, marker, delay = 0, cleanup) {
+  const els = [...new Set(elements)].filter(el => el?.isConnected);
+  if (!els.length) return false;
+  if (printInProgress()) { toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.'); return false; }
+  els.forEach(el => el.classList.add(marker));
+  let cleaned = false;
+  const done = () => { if (cleaned) return; cleaned = true; els.forEach(el => el.classList.remove(marker)); cleanup?.(); };
+  if (!printPageOnly(mode, done, delay, () => els.every(el => el.isConnected))) { done(); return false; }
+  return true;
+}
+export const printElementOnly = (el, ...args) => printElementsOnly([el], ...args);
+export function printPageOnly(mode, cleanup, delay = 0, ready = () => true) {
+  if (activePrint) { toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.'); return false; }
+  document.body.classList.add(mode);
+  const media = globalThis.matchMedia?.('print');
+  let sawPrint = !!media?.matches;
+  const mediaChanged = e => { if (e.matches) sawPrint = true; else if (sawPrint) done(); };
+  const done = () => {
+    if (activePrint !== done) return;
+    activePrint = null;
+    window.removeEventListener?.('afterprint', done);
+    media?.removeEventListener?.('change', mediaChanged);
+    document.body.classList.remove(mode); cleanup?.();
+  };
+  activePrint = done;
+  window.addEventListener?.('afterprint', done, { once: true });
+  media?.addEventListener?.('change', mediaChanged);
+  const run = () => {
+    if (activePrint !== done) return false;
+    if (!ready()) { done(); toast('인쇄할 화면이 바뀌었습니다. 다시 열어 인쇄해 주세요.'); return false; }
+    try { window.print(); }
+    catch { done(); toast('이 화면에서는 인쇄가 막혀 있습니다. 웹사이트에서 열어 인쇄해 주세요'); return false; }
+    // 인쇄 미디어가 실제로 유지되는 동안에는 시간만으로 미리보기를 훼손하지 않습니다.
+    if (!('onafterprint' in window)) setTimeout(() => { if (!media?.matches) done(); }, 4000);
+    return true;
+  };
+  if (delay > 0) { setTimeout(run, delay); return true; }
+  return run();
+}
