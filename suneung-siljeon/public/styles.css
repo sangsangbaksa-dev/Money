@@ -235,7 +235,7 @@ p.note{font-size:13px;color:var(--ink2);margin:0 0 8px}
 .kb{display:flex;gap:4px}
 .kb .b{margin:0}
 .ki,.kp{padding:6px 8px;text-align:center}
-.mine{text-align:center;font-weight:700}
+.mine{text-align:center;font-weight:700;font-size:18px;line-height:1.2}
 /* 좁은 화면에서도 '내 답'까지 한 줄에 보이게 */
 @media (max-width:460px){.kh,.kr{grid-template-columns:22px minmax(0,1fr) 40px 40px;gap:4px}.kb{gap:2px}.kb .b.s{width:clamp(25px,7.7vw,30px)}.kr .ki,.kr .kp{padding:6px 2px}}
 .sum{font-size:13px;color:var(--ink2);margin:0}.sum.bad{color:var(--bad)}
