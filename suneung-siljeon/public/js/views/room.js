@@ -94,7 +94,12 @@ function draw(list = null) {
 
 async function act(fn, ok) {
   if (busy) return; busy = true;
-  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(typeof ok === 'function' ? ok() : ok); store.set('roomOn', true); } catch (e) { toast(R.why(e)); busy = false; return; }
+  try { const id = await fn(); if (typeof id === 'string' && id.length > 8) cur = id; toast(typeof ok === 'function' ? ok() : ok); store.set('roomOn', true); } catch (e) {
+    busy = false;
+    if (e?.message !== 'timeout') { toast(R.why(e)); return; }
+    // 답이 늦었을 뿐 서버에서는 끝났을 수 있어요. 바로 다시 누르면 같은 방이 두 개 생기니 목록부터 다시 불러와 보여 줘요
+    toast('응답이 늦어 처리되었는지 확인하지 못했습니다. 다시 불러온 목록에서 먼저 확인해 주세요.');
+  }
   busy = false;
   if (document.body.dataset.view === 'room') room();
 }

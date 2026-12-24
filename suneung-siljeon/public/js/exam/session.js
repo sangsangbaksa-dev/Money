@@ -101,7 +101,8 @@ export function exam(scheduledStart) {
   if (!sess) {
     stopNoise();
     // 채점 화면에서 뒤로 가면 이 주소로 돌아옵니다. 방문 기록을 또 쌓으면 채점 화면에서 뒤로 나갈 수 없어 주소만 바꿉니다.
-    try { if (location.hash === '#exam') history.replaceState(history.state, '', '#score'); } catch {}
+    // 채점이 다 끝났으면 score()가 분석으로 보내므로 주소도 분석으로 맞춥니다. #score로 두면 뒤로 갈 때마다 분석으로 되돌아옵니다.
+    try { if (location.hash === '#exam') history.replaceState(history.state, '', ungraded(S.run).length ? '#score' : '#records'); } catch {}
     return go('score');
   }
   if (sess.brk) return breakView(sess);

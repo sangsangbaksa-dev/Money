@@ -50,7 +50,10 @@ let opening = null;
 export const init = () => (opening ||= open().finally(() => { opening = null; }));
 async function open() {
   const c = await client(); if (!c) return null;
-  const epoch = authEpoch, { data } = await c.auth.getSession();
+  const epoch = authEpoch, { data, error } = await c.auth.getSession();
+  // 로그인 시간이 지난 기기에서 인터넷이나 계정 서버가 답하지 않으면 세션이 빈 채로 와요. 로그아웃이 아니라 아직 확인하지 못한 거예요.
+  // 로그아웃으로 알리면 보던 시험이 계정 화면으로 바뀌므로 실패로 끝내고, 저장된 로그인은 그대로 둔 채 다음에 다시 확인해요(reopen)
+  if (error && !data?.session && !user && savedUser()) throw error;
   if (epoch === authEpoch) setUser(data.session?.user);
   claim();
   await loadProfile();
@@ -64,7 +67,7 @@ function savedUser() {
 }
 // 인터넷 없이 연 앱은 계정을 확인하지 못해 동기화도 멈춰 있어요. 연결되면 앱을 다시 켜지 않아도 이어서 확인해요.
 // 확인이 끝나면 화면을 다시 그리므로, 적던 칸이나 열린 창이 있으면 다음에(화면을 옮기거나 돌아올 때) 해요
-const writing = () => !!document.querySelector('.dlg') || [...document.querySelectorAll('#app textarea, #app input')].some(el => !/^(checkbox|radio|range|file|hidden)$/.test(el.type) && (el === document.activeElement || el.value !== el.defaultValue));
+const writing = () => !!document.querySelector('.dlg') || [...document.querySelectorAll('#app textarea, #app input')].some(el => (el.type === 'file' ? el.files?.length > 0 : !/^(checkbox|radio|range|hidden)$/.test(el.type) && (el === document.activeElement || el.value !== el.defaultValue)));
 async function reopen() {
   if (!configured || user || opening || navigator.onLine === false || document.visibilityState === 'hidden' || !savedUser() || writing()) return;
   const n = emits, u = await init().catch(() => null);

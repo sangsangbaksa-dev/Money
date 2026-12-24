@@ -55,8 +55,9 @@ export function examFocusCover(target, header = $('.examtop')) {
     ? { top: Math.min(h.top, t.top), left: Math.min(h.left, t.left), right: Math.max(h.right, t.right), bottom: Math.max(h.bottom, t.bottom) } : h;
 }
 // 연달아 뜨면 먼저 뜬 것을 위로 올려 겹치지 않게 해요. 같은 글은 하나만 두고, 셋까지만 보여 줘요
+// undo(함수)를 주면 '되돌리기' 단추를 붙이고 7초 동안 띄워요. 글자 자리는 누름을 흘려보내 뒤에 있는 목록을 막지 않아요
 let examNoticeTimer;
-export function toast(msg, key = "") {
+export function toast(msg, key = "", undo) {
   const notice = document.body.dataset.view === 'exam' && document.getElementById('exam-notice');
   if (notice) {
     document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -81,10 +82,21 @@ export function toast(msg, key = "") {
     return;
   }
   document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg || typeof key === 'string' && key && x.dataset.toastKey === key) x.remove(); });
-  const t = document.createElement('div'); t.className = 'toast'; if (typeof key === 'string' && key) t.dataset.toastKey = key; t.setAttribute('role', 'alert'); t.textContent = msg; document.body.append(t);
+  const t = document.createElement('div'); t.className = 'toast'; if (typeof key === 'string' && key) t.dataset.toastKey = key; t.setAttribute('role', 'alert'); t.textContent = msg;
+  const act = typeof undo === 'function'; if (act) undoButton(t, undo);
+  document.body.append(t);
   const old = [...document.querySelectorAll('.toast')].slice(0, -1); old.slice(0, -2).forEach(x => x.remove());
   let up = t.offsetHeight + 8; old.slice(-2).reverse().forEach(x => { x.style.marginBottom = up + 'px'; up += x.offsetHeight + 8; });
-  setTimeout(() => t.remove(), 3500);
+  if (!act) { setTimeout(() => t.remove(), 3500); return; }
+  const gone = () => { if (t.contains(document.activeElement)) setTimeout(gone, 1000); else t.remove(); }; // 단추에 초점이 있으면 기다려요
+  setTimeout(gone, 7000);
+}
+function undoButton(t, undo) {
+  const b = document.createElement('button'), born = performance.now(); b.type = 'button'; b.textContent = '되돌리기'; t.dataset.toastUndo = '1';
+  t.style.pointerEvents = 'none';
+  b.style.cssText = 'pointer-events:auto;margin:-12px -10px -12px 4px;padding:12px 10px;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap';
+  b.onclick = e => { if (e.detail && performance.now() - born < 400) return; t.remove(); undo(); }; // 지우기를 두 번 누른 손이 단추에 닿아도 되돌리지 않아요
+  t.append(b);
 }
 export const head = (title, back = 'home', right = '') => `<header class="head"><button class="iconbtn" data-go="${back}" aria-label="뒤로">${icon('back')}</button><h1>${title}</h1><div>${right}</div></header>`;
 export const pageTitle = (title, sub = '', right = '') => `<header class="ptitle"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;

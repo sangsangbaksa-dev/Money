@@ -71,6 +71,31 @@ export async function checkSoundLayout(browser, base) {
       await page.keyboard.press('Escape');
       await page.waitForSelector('.ss-sheet', { state: 'detached' });
     }
+    // 넓은 화면에서 수학을 고르면 시험 설정 칸만 길어집니다. 연습 도우미가 소리 칸 아래를 채우고 시작 바는 카드와 오른쪽 끝이 맞아야 합니다.
+    // 검사용 브라우저는 스크롤 막대를 숨기므로 같은 폭의 테두리로 대신합니다.
+    const boxes = bar => page.evaluate(async bar => {
+      document.querySelector('.stage-scroll').style.borderRight = bar ? `${bar}px solid transparent` : '';
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+      return { set: box('.stage-layout>:first-child'), audio: box('#setup-audio'), aid: box('.stage-aid'), start: box('.fstart') };
+    }, bar);
+    const near = (a, b, name) => assert.ok(Math.abs(a - b) <= 1, `${name}: ${a} / ${b}`);
+    for (const [width, height] of [[768, 900], [1000, 900], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.selectOption('[name=subject]', 'math');
+      let b = await boxes(10);
+      near(b.aid.left, b.audio.left, `${width} 연습 도우미 왼쪽`);
+      near(b.aid.top - b.audio.bottom, 16, `${width} 연습 도우미 위 간격`);
+      near(b.set.top, b.audio.top, `${width} 두 칸의 윗선`);
+      near(b.start.right, b.audio.right, `${width} 시작 바 오른쪽`);
+      near(b.start.left, b.set.left, `${width} 시작 바 왼쪽`);
+      await page.selectOption('[name=subject]', 'tam2');
+      b = await boxes(0);
+      near(b.aid.left, b.set.left, `${width} 짧은 설정: 연습 도우미 전체 폭`);
+      near(b.aid.right, b.audio.right, `${width} 짧은 설정: 연습 도우미 전체 폭`);
+      near(b.start.right, b.audio.right, `${width} 스크롤 막대 없음: 시작 바 오른쪽`);
+    }
+    await page.setViewportSize({ width: 360, height: 760 });
     await page.tap('#setup-mix');
     await page.tap('.ss-sheet [data-p=loud]');
     await page.locator('#ss-paper').press('Home');

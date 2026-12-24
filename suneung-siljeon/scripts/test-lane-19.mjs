@@ -23,6 +23,8 @@ for (const [m, want] of cases) {
 }
 assert.equal(R.cleanCode(' ab12-cd34x '), 'AB12CD34');
 assert.equal(R.cleanNick('  공부   왕  '), '공부 왕');
+// 12자에서 자를 때 그림 글자가 반쪽만 남으면 서버가 요청을 거절함
+assert.equal(R.cleanNick('가나다라마바사아자차카😀'), '가나다라마바사아자차카'); assert.equal(R.cleanNick('가나다라마바사아자차😀'), '가나다라마바사아자차😀');
 // 복사한 안내 문장째 붙여도 코드만 (방 이름에 8자 영문·숫자가 있어도 맨 뒤 코드)
 assert.equal(R.cleanCode('수능실전 스터디방 "SAT12345 모임" 초대 코드: k7mp2qxa'), 'K7MP2QXA');
 assert.equal(R.cleanCode('ABCD 1234'), 'ABCD1234');
@@ -38,4 +40,29 @@ assert.equal(R.cleanCode('AB12'), 'AB12');
 // 들어가기 칸이 붙여 넣은 문장을 자르지 않아야 함(maxlength가 9여서 "수능실전 스터디방"까지만 들어갔음)
 const { readFileSync } = await import('node:fs'), view = readFileSync(new URL('../public/js/views/room.js', import.meta.url), 'utf8');
 assert.ok(+view.match(/name="code" maxlength="(\d+)"/)[1] >= sent.length * 2);
+
+// 느린 망: 방 만들기 답이 15초를 넘겨도 서버에는 방이 생겨 있음. 실패로만 알리면 다시 눌러 같은 방이 두 개가 되므로 목록을 다시 불러와 보여 줘야 함
+const { registerHooks } = await import('node:module');
+if (!registerHooks) console.log('  건너뜀: 이 Node에는 registerHooks가 없음');
+else {
+  const user = { id: 'u1', user_metadata: {} }, rows = [], toasts = [], realTimeout = globalThis.setTimeout; let slow = true, creates = 0;
+  globalThis.setTimeout = (f, ms, ...a) => realTimeout(f, ms === 15000 ? 30 : Math.min(ms || 0, 5), ...a); // 15초를 줄여서 확인
+  const reply = data => { const o = { select: () => o, eq: () => o, update: () => o, upsert: () => o, delete: () => o, maybeSingle: async () => ({ data: null, error: null }), then: (y, n) => Promise.resolve({ data, error: null }).then(y, n) }; return o; };
+  globalThis.__sb = { from: t => ({ ...reply(t === 'sr_members' ? rows : []), then: undefined }), auth: { onAuthStateChange() {}, getSession: async () => ({ data: { session: { user } }, error: null }) },
+    rpc: (n, p) => { if (n !== 'sr_create') return reply([]); creates++; rows.push({ nick: p.p_nick, room: { id: 'room-000' + creates, name: p.p_name, code: 'K7MP2QXA', owner: 'u1' } }); return slow ? new Promise(() => {}) : reply('room-000' + creates); } };
+  registerHooks({ resolve: (s, c, next) => (s.startsWith('https://esm.sh/') ? { url: s, format: 'module', shortCircuit: true } : next(s, c)),
+    load: (u, c, next) => (u.startsWith('https://esm.sh/') ? { format: 'module', shortCircuit: true, source: 'export const createClient = () => globalThis.__sb;' } : next(u, c)) });
+  const mk = () => ({ dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, append() {}, remove() {}, setAttribute() {}, addEventListener() {}, querySelector: () => mk(), querySelectorAll: () => [], focus() {}, set textContent(v) { toasts.push(v); }, get textContent() { return ''; } });
+  const els = {}, app = mk(), body = Object.assign(mk(), { dataset: { view: 'room' } });
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 }; globalThis.addEventListener ??= () => {};
+  globalThis.document = { body, documentElement: mk(), visibilityState: 'visible', addEventListener() {}, createElement: mk, querySelectorAll: () => [], querySelector: s => (s === '#app' ? app : s === '.dlg' ? null : (els[s] ||= mk())) };
+  const wait = ms => new Promise(r => realTimeout(r, ms)), { room: openRoom } = await import('../public/js/views/room.js'), acct = await import('../public/js/lib/account.js');
+  await acct.init(); await openRoom(); assert.match(app.innerHTML, /친구와 함께 공부하기/);
+  const make = () => els['#sr-new'].onsubmit({ preventDefault() {}, target: { elements: { name: { value: '3반 독서실' }, nick: { value: '콕이' } } } });
+  make(); await wait(120);
+  assert.equal(creates, 1); assert.ok(toasts.some(t => /응답이 늦어/.test(t)), toasts.join('|')); assert.ok(!toasts.some(t => /만들어졌습니다/.test(t)));
+  assert.match(app.innerHTML, /3반 독서실/, '이미 만들어진 방이 화면에 보이지 않음');
+  toasts.length = 0; slow = false; make(); await wait(60); assert.equal(creates, 2); assert.ok(toasts.some(t => /만들어졌습니다/.test(t)), '한 번 늦은 뒤 단추가 잠김');
+}
 console.log('test-lane-19 ok');
+process.exit(0);

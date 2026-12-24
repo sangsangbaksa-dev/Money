@@ -21,11 +21,11 @@ const setup = recId => {
   Object.assign(dom, page(recId));
   const $ = (s, root) => (root ? dom[s] : dom[s]) || null;
   let release; const wait = new Promise(r => { release = r; });
-  const saved = [];
+  const saved = [], document = { body: {} }; document.activeElement = document.body;
   const store = { get: (k, d) => (k === 'records' ? [{ id: 'A' }] : d), set: (k, v) => saved.push([k, v]) };
   const bind = fn('exam/coach.js', 'bindCoach', { $, store, toast: () => {}, isPlus: () => true, askAI: () => wait, rich: t => t, today: () => '2026-12-23',
-    isObj, coachPayload: () => ({}), freeReady: () => true, FREE_DAYS: 7 });
-  return { dom, page, bind, saved, release };
+    isObj, coachPayload: () => ({}), freeReady: () => true, FREE_DAYS: 7, document });
+  return { dom, page, bind, saved, release, document };
 };
 
 { // 다른 시험 결과 화면으로 옮긴 뒤 답이 오면: 기록에는 저장, 지금 화면에는 쓰지 않음
@@ -53,6 +53,22 @@ const setup = recId => {
   t.release({ text: '코칭' }); await click;
   assert.ok(btn.removed);
   assert.equal(out.tabIndex, -1); assert.ok(out.focused, '초점이 body로 떨어지지 않음');
+}
+{ // 기다리는 동안 단원이나 메모를 적고 있었으면 커서를 빼앗지 않음
+  const t = setup('A'), out = t.dom['#coachout'];
+  t.bind({ id: 'A' }); const click = t.dom['#aicoach'].onclick();
+  t.document.activeElement = { id: 'rmemo' };
+  t.release({ text: '코칭' }); await click;
+  assert.equal(out.innerHTML, '코칭'); assert.equal(out.focused, false, '적던 칸의 커서를 빼앗음');
+}
+for (const typing of [false, true]) { // 복기 질문도 같음: 누른 버튼에 있던 초점만 새 질문으로 옮김
+  const btn = el(), out = el({ isConnected: true }), document = { body: {}, activeElement: btn };
+  let release; const wait = new Promise(r => { release = r; });
+  fn('exam/reflect.js', 'bindReflect', { askAI: () => wait, reflectPayload: () => ({}), esc: String, $$: () => [], document })(btn, out, { id: 'A', wrong: [{ q: 3 }] });
+  const click = btn.onclick({ currentTarget: btn });
+  if (typing) document.activeElement = { id: 'rmemo' };
+  release({ questions: [{ q: 3, ask: '왜 골랐나요?' }] }); await click;
+  assert.match(out.innerHTML, /왜 골랐나요/); assert.equal(out.focused, !typing);
 }
 { // 실패(null)면 아무것도 바꾸지 않음
   const t = setup('A'); const rec = { id: 'A' };

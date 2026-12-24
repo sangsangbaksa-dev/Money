@@ -69,7 +69,8 @@ export function kindOf(data, name) {
 export function scoreSummary(records = []) {
   const out = {};
   for (const area of ['국어', '수학', '영어']) {
-    const l = records.filter(r => String(r.subject || '').includes(area) && +r.max > 0).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+    // 뒤집고 나서 날짜로 정렬해야 같은 날 여러 번 본 시험도 나중 것부터 세요
+    const l = records.filter(r => String(r.subject || '').includes(area) && +r.max > 0).reverse().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
     if (l.length) out[area] = { n: l.length, pct: Math.round(l.reduce((s, r) => s + (+r.score / +r.max) * 100, 0) / l.length) };
   }
   const areas = Object.keys(out).sort((a, b) => out[a].pct - out[b].pct);

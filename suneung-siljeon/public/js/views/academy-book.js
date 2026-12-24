@@ -17,9 +17,11 @@ const cell = (v, i, r) => (v != null ? `<td class="${v < 40 ? 'acbk-low' : ''}">
 const chg = v => (v == null ? '-' : v > 0 ? `▲${v}` : v < 0 ? `▼${-v}` : '0');
 
 function tableHtml(book) {
-  const rows = sortBook(book.rows, sortBy), L = nameLabels(book.rows.map(r => r.s));
+  // 같은 이름 학생을 화면에서는 연락처 뒤 4자리로 구분해도, 인쇄한 표에는 연락처 숫자가 나오지 않게 A·B로 바꿔요
+  const rows = sortBook(book.rows, sortBy), all = book.rows.map(r => r.s), L = nameLabels(all), P = nameLabels(all, true);
+  const nm = id => (L[id] === P[id] ? esc(L[id]) : `<span class="acscr">${esc(L[id])}</span><span class="acpap">${esc(P[id])}</span>`);
   return `<div class="acbkw"><table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
-  <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${esc(L[r.s.id])}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
+  <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${nm(r.s.id)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
   <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
 }

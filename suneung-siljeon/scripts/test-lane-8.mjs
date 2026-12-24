@@ -1,5 +1,5 @@
 // node suneung-siljeon/scripts/test-lane-8.mjs
-// 방송 녹음 저장소(IndexedDB) 연결이 끊긴 뒤에도 다시 열어 녹음을 읽는지 메모리에서 확인합니다.
+// 방송 녹음·시험지 저장소(IndexedDB) 연결이 끊긴 뒤에도 다시 열어 읽고 저장하는지 메모리에서 확인합니다.
 import assert from 'node:assert/strict';
 
 const stored = new Map([[5, new ArrayBuffer(40)], ['volume', 40]]);
@@ -143,5 +143,100 @@ for (const databases of ['ok', 'missing', 'fail', 'silent']) {
   assert.equal(await pick({ [OLD]: [5], [NEW]: [5, 7] }, by), OLD, databases);
   assert.equal(await pick({ [OLD]: ['volume'], [NEW]: [5] }, by), NEW, databases);
   assert.equal(await pick({ [OLD]: [], [NEW]: [] }, by), OLD, databases);
+}
+// ── 시험지 저장소(paper.js): 끊긴 연결 다시 열기, 저장 공간 부족 ──
+{
+  const papers = new Map(), links = [];
+  let mode = 'ok', tries = 0, full = false;
+  globalThis.indexedDB = {
+    databases: async () => [],
+    open() {
+      tries++;
+      const req = {};
+      if (mode === 'silent') return req;
+      if (mode === 'fail') { later(() => { req.error = Error('open failed'); req.onerror(); }); return req; }
+      const link = { closed: false, close() { this.closed = true; }, transaction() {
+        if (this.closed) throw Object.assign(Error('connection lost'), { name: 'InvalidStateError' });
+        const tx = { abort() { this.stopped = true; later(() => tx.onabort()); } }, draft = new Map(papers);
+        const run = (work, writes) => {
+          const r = {};
+          later(() => {
+            if (writes && full) { tx.stopped = true; tx.error = Object.assign(Error('quota'), { name: 'QuotaExceededError' }); return tx.onabort(); }
+            r.result = work(); r.onsuccess?.();
+            later(() => { if (tx.stopped) return; papers.clear(); for (const e of draft) papers.set(...e); tx.oncomplete(); });
+          });
+          return r;
+        };
+        tx.objectStore = () => ({ get: k => run(() => draft.get(k)), getAllKeys: () => run(() => [...draft.keys()]), put: (v, k) => run(() => { draft.set(k, v); }, true), delete: k => run(() => { draft.delete(k); }), clear: () => run(() => draft.clear()) });
+        return tx;
+      } };
+      links.push(link); req.result = link;
+      later(() => req.onsuccess());
+      return req;
+    },
+  };
+  const P = await import('../public/js/lib/paper.js');
+  const pdf = name => ({ kind: 'pdf', name, pages: 1 });
+  const link = (id, rec, commit = () => true, rollback = () => true) => P.saveLinkedPaper(id, rec, () => true, commit, rollback);
+
+  // 처음 열기에 실패하면 이번 저장은 메모리에 두고, 다음 요청에서 다시 열어 기기에 저장합니다.
+  mode = 'fail';
+  assert.equal(await P.savePaper('a', pdf('a1')), false);
+  assert.equal((await P.loadPaper('a')).name, 'a1');
+  assert.equal(papers.size, 0);
+  mode = 'ok';
+  assert.equal(await P.savePaper('a', pdf('a2')), true, '처음 열기에 실패한 뒤 시험지를 계속 저장하지 못함');
+  assert.equal(papers.get('a').name, 'a2');
+
+  // 여러 곳에서 함께 써도 연결은 하나입니다.
+  await Promise.all([P.loadPaper('a'), P.paperCount(), P.savePaper('b', pdf('b1'))]);
+  assert.equal(links.length, 1);
+
+  // 백그라운드에서 연결이 끊겨도 불러오기·저장·연결·삭제가 첫 요청에서 다시 됩니다.
+  links.at(-1).closed = true;
+  assert.equal((await P.loadPaper('a'))?.name, 'a2', '연결이 끊긴 뒤 시험지를 불러오지 못함');
+  links.at(-1).closed = true;
+  assert.equal(await P.savePaper('b', pdf('b2')), true);
+  links.at(-1).closed = true;
+  let commits = 0;
+  assert.deepEqual(await link('c', pdf('c1'), () => { commits++; return true; }), { ok: true, kept: true });
+  assert.equal(commits, 1);
+  links.at(-1).onclose();
+  await P.delPaper('b');
+  assert.deepEqual([...papers.keys()].sort(), ['a', 'c']);
+  assert.equal(links.length, 5);
+  assert.ok(links.slice(0, -1).every(x => x.closed));
+
+  // 다른 탭이 저장소를 바꾸려고 하면 연결을 놓아주고, 다음 요청에서 다시 엽니다.
+  links.at(-1).onversionchange();
+  assert.ok(links.at(-1).closed);
+  assert.equal(await P.paperCount(), 2);
+  assert.equal(links.length, 6);
+
+  // 저장 공간이 부족하면 기존 파일은 그대로 두고, 새 시험지는 이 탭에서 계속 볼 수 있습니다.
+  full = true;
+  assert.deepEqual(await link('a', pdf('a3')), { ok: true, kept: false });
+  assert.equal(await P.savePaper('d', pdf('d1')), false);
+  assert.equal(papers.get('a').name, 'a2');
+  assert.equal((await P.loadPaper('a')).name, 'a3');
+  assert.equal((await P.loadPaper('d')).name, 'd1');
+  full = false;
+  assert.deepEqual(await link('a', pdf('a4')), { ok: true, kept: true });
+  assert.equal(papers.get('a').name, 'a4');
+  // 시험지 설명을 저장하지 못하면 파일 변경도 취소합니다.
+  assert.deepEqual(await link('a', pdf('a5'), () => false), { ok: false });
+  assert.equal((await P.loadPaper('a')).name, 'a4');
+
+  // 열기에 답이 없으면 8초 뒤 끝내고, 다음 요청에서 새로 엽니다.
+  links.at(-1).onversionchange(); mode = 'silent';
+  globalThis.setTimeout = (fn, ms) => realTimeout(fn, ms === 8000 ? 20 : ms);
+  assert.equal(await P.loadPaper('a'), undefined);
+  globalThis.setTimeout = realTimeout; mode = 'ok';
+  assert.equal((await P.loadPaper('a')).name, 'a4');
+
+  // 로그아웃할 때 연결이 끊겨 있어도 기기의 시험지 파일을 지웁니다.
+  links.at(-1).closed = true;
+  await P.wipePapers();
+  assert.equal(papers.size, 0);
 }
 console.log('LANE 8 OK');
