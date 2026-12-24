@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>수능실전 학원용 · 이름 찍힌 OMR 답안지와 사진 채점</title>
+<meta name="description" content="반 명단을 붙여넣으면 학생 이름이 찍힌 OMR 답안지를 인쇄하고, 휴대폰으로 찍으면 채점과 성적표까지. 사진은 기기 안에서만 읽습니다.">
+<meta name="theme-color" content="#f5f7fd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1324" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://markingday.vercel.app/academy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수능실전">
+<meta property="og:title" content="수능실전 학원용 · 이름 찍힌 OMR 답안지와 사진 채점">
+<meta property="og:description" content="반 명단 붙여넣기 → 이름 찍힌 답안지 인쇄 → 휴대폰으로 찍으면 채점·성적표.">
+<meta property="og:url" content="https://markingday.vercel.app/academy.html">
+<meta property="og:image" content="https://markingday.vercel.app/icons/og.jpg?v=154">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
+<link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
+<style>
+:root{
+  --bg:#f5f7fd;--card:#fff;--ink:#142044;--ink2:#455475;--ink3:#5d6b87;--line:#dfe5f1;--soft:#edf1fa;
+  --acc:#4965ed;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#324fe5;--omr:#3e9963;--omrbg:#f1f6ec;
+  --r:18px;--sh:0 3px 12px #15285c08;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0d1324;--card:#171f34;--ink:#f0f4ff;--ink2:#bec9e0;--ink3:#a3b1cf;--line:#2d3956;--soft:#222e49;
+  --acc:#8199ff;--accsoft:#263664;--acctx:#a9c1ff;--accbtn:#425de0;--omrbg:#1b2a2a;--sh:none}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);line-height:1.6;word-break:keep-all;
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+a{color:inherit}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--card);padding:8px 12px;border-radius:10px}
+.wrap{max-width:880px;margin:0 auto;padding:0 20px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:900;letter-spacing:-.04em;font-size:18px;text-decoration:none}
+@media(max-width:425px){header.top{flex-wrap:wrap;gap:12px}.top .btn.sm{padding:0 10px;font-size:13px}.top .logo{gap:5px;font-size:16px}.top .logo small{margin-left:0}}
+.logo small{font-weight:700;color:var(--ink3);font-size:13px;margin-left:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 22px;border-radius:14px;
+  background:var(--accbtn);color:#fff;font-weight:800;font-size:16px;text-decoration:none;letter-spacing:-.02em}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,.top a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px;border-radius:12px}
+.btn.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc);margin-left:6px}
+.hero{padding:28px 0 36px}
+.tag{display:inline-block;background:var(--accsoft);color:var(--acctx);font-weight:800;font-size:13px;padding:5px 11px;border-radius:999px}
+h1{font-size:32px;line-height:1.2;font-weight:900;letter-spacing:-.05em;margin:14px 0 12px}
+.lead{color:var(--ink2);font-size:16px;max-width:36em}
+.flow{list-style:none;display:grid;gap:8px;margin:22px 0 26px}
+.flow li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:700;box-shadow:var(--sh)}
+.flow .n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accsoft);color:var(--acctx);font-size:14px;font-weight:900}
+section{padding:34px 0;border-top:1px solid var(--line)}
+h2{font-size:24px;font-weight:900;letter-spacing:-.045em;margin-bottom:6px}
+.sub{color:var(--ink3);margin-bottom:20px}
+.grid{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--sh)}
+.card h3{font-size:17px;font-weight:800;letter-spacing:-.03em;margin-bottom:4px}
+.card p{color:var(--ink2);font-size:15px}
+.step .k{font-size:13px;font-weight:800;color:var(--acctx);margin-bottom:6px}
+.ic{width:38px;height:38px;border-radius:12px;background:var(--soft);display:grid;place-items:center;margin-bottom:12px}
+.ic svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.privacy{background:var(--omrbg);border-color:color-mix(in srgb,var(--omr) 30%,var(--line))}
+.privacy .ic{background:var(--card)}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:800;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink3);font-weight:700}
+details[open] summary::after{content:"−"}
+details p{color:var(--ink2);padding:0 0 16px}
+.cta{text-align:center;padding:44px 0 56px}
+.cta p{color:var(--ink2);margin:8px 0 20px}
+footer{color:var(--ink3);font-size:13px;padding:22px 0 40px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px}
+footer a{text-decoration:none}footer a:hover{text-decoration:underline}
+@media(min-width:640px){
+  h1{font-size:44px}
+  .flow{grid-template-columns:repeat(2,1fr)}
+  .steps{grid-template-columns:repeat(3,1fr)}
+  .steps4{grid-template-columns:repeat(2,1fr)}
+  .feats{grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:860px){.steps4{grid-template-columns:repeat(4,1fr)}}
+ol.steps{list-style:none}
+@media(prefers-reduced-motion:no-preference){.btn{transition:filter .2s}}
+</style>
+<link rel="stylesheet" href="css/brand.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<div class="wrap">
+<header class="top">
+  <a class="logo" href="intro.html"><img src="icons/logo.svg?v=154" width="32" height="32" alt=""><span class="ss-word">수능실전</span><small>학원용</small></a>
+  <a class="btn sm" href="/#academy">학원용 시작하기</a>
+</header>
+
+<main id="main">
+<div class="hero">
+  <span class="tag">학원 원장님 · 강사님을 위한</span>
+  <h1>이름 찍힌 OMR 답안지로<br>모의고사 채점까지 한 번에</h1>
+  <p class="lead">반 명단만 있으면 시작할 수 있습니다. 학생 이름이 미리 찍힌 답안지를 인쇄해 나눠 주고, 걷은 답안지를 휴대폰으로 찍으면 채점과 성적표가 바로 만들어집니다.</p>
+  <ol class="flow">
+    <li><span class="n">1</span>반 명단 붙여넣기</li>
+    <li><span class="n">2</span>이름 찍힌 OMR 답안지 인쇄</li>
+    <li><span class="n">3</span>휴대폰으로 찍으면 채점·성적표</li>
+    <li><span class="n">4</span>약한 유형 보고 맞춤 재시험 인쇄</li>
+  </ol>
+  <a class="btn" href="/#academy">학원용 시작하기</a> <a class="btn ghost" href="/#acdemo">가입 없이 예시 반 보기</a>
+</div>
+
+<section aria-labelledby="how">
+  <h2 id="how">이용 방법</h2>
+  <p class="sub">준비물은 반 명단, 프린터, 휴대폰이면 충분합니다. 아래 순서대로 진행하세요.</p>
+  <ol class="grid steps steps4">
+    <li class="card step"><div class="k">1단계</div><h3>반 만들기</h3><p>"중2 A반"처럼 반 이름을 입력해 반을 만듭니다. 반은 여러 개 만들 수 있습니다.</p></li>
+    <li class="card step"><div class="k">2단계</div><h3>명단 붙여 넣기</h3><p>엑셀이나 메모장에 있는 반 명단을 복사해 그대로 붙여 넣습니다. 학부모 연락처는 학생마다 따로 입력할 수 있습니다.</p></li>
+    <li class="card step"><div class="k">3단계</div><h3>시험 만들고 정답 넣기</h3><p>시험 이름, 문항 수, 정답을 입력합니다. 정답은 숫자만 이어서 입력하면 되고, 배점은 문항마다 다르게 지정할 수 있습니다.</p></li>
+    <li class="card step"><div class="k">4단계</div><h3>답안지 인쇄하고 채점</h3><p>학생마다 이름이 찍힌 OMR 답안지를 인쇄해 배부합니다. 걷은 답안지를 휴대폰으로 촬영하면 학생을 인식해 채점합니다. 학생 답을 번호로 직접 입력할 수도 있습니다.</p></li>
+  </ol>
+</section>
+
+<section aria-labelledby="feat">
+  <h2 id="feat">학원에 필요한 기능만 담았습니다</h2>
+  <p class="sub">원장님 혼자서도, 강사 여러 명이 함께여도 이용할 수 있습니다.</p>
+  <div class="grid feats">
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M18 8v6M15 11h6"/></svg></div><h3>강사 초대</h3><p>함께 일하는 강사님을 초대해 같은 학원 안에서 반과 시험을 나눠 맡을 수 있습니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>반별 권한</h3><p>강사님마다 맡은 반만 보고 채점하도록 반 단위로 권한을 나눌 수 있습니다.</p></div>
+    <div class="card privacy"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18h4M9.5 10.5l2 2 3.5-4"/></svg></div><h3>사진은 기기 안에서만 처리</h3><p>찍은 답안지 사진은 서버로 전송하지 않고, 촬영한 휴대폰 안에서 바로 읽어 채점합니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>반 성적표 · 학생 한 장 성적표</h3><p>반 전체 점수와 문항별 정답률을 한눈에 확인하고, 학생마다 한 장짜리 성적표로 출력할 수 있습니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5v5h5M9 13l4 4M13 13l-4 4"/></svg></div><h3>엑셀로 받기</h3><p>채점 결과를 엑셀 파일로 내려받아 학원에서 쓰던 관리 파일에 그대로 옮길 수 있습니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 21h10a2 2 0 0 0 2-2V9"/></svg></div><h3>여러 반에 같은 시험</h3><p>한 반에 만든 시험을 정답·배점·문항 유형까지 그대로 다른 반에 복사합니다. 새 학기 반 편성 때는 학생 명단도 다른 반으로 옮길 수 있습니다.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 4v16"/></svg></div><h3>엑셀 답 붙여 넣기</h3><p>다른 곳에서 정리한 학생 답이 엑셀에 있으면 이름과 답을 복사해 붙여 넣습니다. 이름으로 학생을 찾아 칸을 채우며, 확인한 뒤 저장합니다.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="types">
+  <h2 id="types">채점이 끝나면 다음 수업이 정해집니다</h2>
+  <p class="sub">학원에서 직접 만든 시험지를 문항 유형 단위로 분석합니다.</p>
+  <div class="grid steps">
+    <div class="card step"><div class="k">유형 붙이기</div><h3>시험지만 올리면 완료</h3><p>시험지 PDF나 사진을 올리면 AI가 문항마다 "이차함수", "확률" 같은 유형을 붙입니다. 스캔본도 가능합니다. 붙은 유형은 선생님이 바로 수정할 수 있습니다.</p></div>
+    <div class="card step"><div class="k">반 분석</div><h3>어느 유형에서 무너졌는지</h3><p>반 전체의 유형별 정답률과, 유형마다 60% 아래인 학생이 몇 명인지 보여 줍니다. 다음 수업에서 먼저 다룰 유형을 알 수 있습니다.</p></div>
+    <div class="card step"><div class="k">맞춤 재시험</div><h3>학생마다 다시 풀 5문항</h3><p>학생이 약했던 유형으로 비슷한 새 문항 5개를 만들어 인쇄합니다. 정답과 풀이는 접혀 있어 인쇄에서 제외됩니다. "다른 문항으로"를 누르면 앞 세트와 겹치지 않는 새 문항이 만들어집니다.</p></div>
+    <div class="card step"><div class="k">오답 쏠림</div><h3>같은 오답을 고른 학생들</h3><p>반 학생 여럿이 같은 오답을 고른 문항을 따로 보여 줍니다. 같은 오해일 가능성이 높아, AI가 왜 그 답을 골랐을지와 수업에서 짚을 내용, 오해를 가려낼 확인 문항 1개를 만들어 줍니다. 확인 문항만 따로 인쇄할 수도 있습니다.</p></div>
+    <div class="card step"><div class="k">정답 점검</div><h3>정답 입력 실수부터 확인</h3><p>점수 높은 학생들이 오히려 더 틀린 문항을 찾아 알려 줍니다. 정답을 잘못 입력했거나 문항에 헷갈리는 부분이 있을 수 있어, 성적표를 나눠 주기 전에 확인할 수 있습니다. 정답을 수정하면 이미 채점한 학생도 다시 채점됩니다. 응시 학생이 10명 이상일 때 제공됩니다.</p></div>
+    <div class="card step"><div class="k">시간 점검</div><h3>끝부분을 찍은 학생</h3><p>마지막 문항들을 한 번호로 몰아 칠했거나 비워 둔 학생을 찾아 줍니다. 점수만으로는 알기 어려운, 시간이 부족했던 학생입니다. 학부모 상담 자료에도 함께 담깁니다.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="parents">
+  <h2 id="parents">상담 전날, 학부모 리포트가 먼저 준비됩니다</h2>
+  <p class="sub">학부모 상담에서 제일 오래 걸리는 건 "그래서 우리 애 뭘 해야 하나요?"에 답할 자료를 만드는 일입니다. 수능실전은 반에서 본 시험을 모아 학생마다 한 장으로 정리합니다.</p>
+  <div class="grid feats">
+    <div class="card step"><div class="k">흐름</div><h3>최근 시험 8개 점수 흐름</h3><p>학생 점수와 반 평균을 한 줄 그래프로 함께 보여 줍니다. 오르는지, 멈췄는지, 내려가는지 한눈에 확인할 수 있습니다.</p></div>
+    <div class="card step"><div class="k">처방</div><h3>다음 4주에 할 일</h3><p>여러 시험에 걸쳐 정답률이 낮은 유형을 골라, 주마다 무엇을 다시 할지 계획을 짜 줍니다. 1주 개념, 2주 맞춤 재시험, 4주 확인 시험 순서입니다.</p></div>
+    <div class="card step"><div class="k">경고</div><h3>40% 아래 학생 우선 안내</h3><p>최근 평균이 고교학점제 공통과목 최소 성취수준인 40% 아래인 학생을 반 목록에서 따로 표시합니다. 목록은 40% 아래, 점수가 내려가는 학생, 평균 낮은 학생 순이라 위에서부터 상담하면 됩니다. 반 전체 리포트를 학생마다 한 장씩 한 번에 인쇄할 수도 있습니다. 여러 학생이 함께 약한 유형과 반 요약은 원장님께 보낼 글로 바로 복사할 수 있습니다.</p></div>
+    <div class="card step"><div class="k">보내기</div><h3>문자 발송용 글까지 제공</h3><p>선생님 한마디를 더하면 학부모에게 보낼 글이 완성됩니다. 복사해 문자나 카톡으로 보내거나 한 장으로 인쇄할 수 있습니다. 반 전체를 한 번에 보내려면 이름·연락처·문자 내용이 담긴 엑셀 파일을 받아 사용 중인 문자 발송 서비스에 올리면 됩니다. 글마다 단문·장문 구분과 byte 수도 함께 표시됩니다. 시험마다 점수·반 평균·틀린 문항만 짧게 보내는 문자 파일과, 이름 없이 반 단톡에 올릴 결과 공지 글도 바로 만들 수 있습니다.</p></div>
+    <div class="card step"><div class="k">누적 성적표</div><h3>월말 성적표를 한 표로</h3><p>반 학생 × 최근 시험 8개 점수를 한 표로 모읍니다. 결시 칸, 반 평균, 등수, 바로 앞 시험보다 10점 넘게 떨어진 학생까지 보여 주며, 엑셀로 받거나 한 장으로 인쇄할 수 있습니다. 원장님 화면의 "반별 현황"에서는 반마다 최근 시험 평균, 떨어진 학생 수, 채점 진행 상황을 한 줄씩 비교합니다.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="faq">
+  <h2 id="faq">자주 묻는 질문</h2>
+  <p class="sub">자주 묻는 질문을 모았습니다.</p>
+  <details><summary>답안지 사진이 서버로 전송되나요?</summary><p>아니요. 사진은 촬영한 기기 안에서 읽고 채점하며, 서버로 전송하지 않습니다.</p></details>
+  <details><summary>시험지 파일은 어디로 전송되나요?</summary><p>유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 AI 서버로 전송됩니다. 학생 답안지 사진과 이름은 전송하지 않습니다. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요.</p></details>
+  <details><summary>시중에서 파는 OMR 카드도 채점되나요?</summary><p>현재는 수능실전에서 인쇄한 답안지만 채점할 수 있습니다.</p></details>
+  <details><summary>학부모에게 수능실전이 직접 연락하나요?</summary><p>아니요. 수능실전은 문자를 발송하지 않습니다. 선생님이 리포트 글을 복사하거나 문자 파일을 받아 학원에서 쓰던 방법으로 보내시면 됩니다. 학부모 연락처는 명단에 입력한 것만 화면에 표시됩니다.</p></details>
+  <details><summary>가격은 어떻게 되나요?</summary><p>현재 시범 운영 기간으로 무료로 이용할 수 있습니다.</p></details>
+</section>
+
+<section class="cta" aria-labelledby="go">
+  <h2 id="go">다음 모의고사부터 바로 써 보세요</h2>
+  <p>반 명단 하나면 첫 답안지를 오늘 바로 인쇄할 수 있습니다.</p>
+  <a class="btn" href="/#academy">학원용 시작하기</a>
+</section>
+</main>
+
+<footer>
+  <span>수능실전</span>
+  <a href="/">앱 열기</a>
+  <a href="/privacy.html">개인정보 처리방침</a>
+  <a href="/terms.html">이용약관</a>
+</footer>
+</div>
+</body>
+</html>

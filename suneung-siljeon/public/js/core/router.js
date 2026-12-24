@@ -1,0 +1,53 @@
+import { S } from './state.js';
+import { store } from './store.js';
+import { closeDlg, icon } from './ui.js';
+import { $, $$ } from './util.js';
+import { stopNoise } from '../lib/noise.js';
+import { silence } from '../lib/exam-audio.js';
+
+// ───────── 라우터와 탭 ─────────
+// 화면 목록은 main.js가 registerViews로 채워요 (라우터가 화면 모듈을 직접 import하면 순환이 커져서)
+const views = {};
+export const registerViews = o => Object.assign(views, o);
+// 화면을 옮길 때마다 부르는 정리 함수 (화면 모듈이 등록). 라우터가 화면 모듈을 import하지 않게 해요
+const leaveHooks = [];
+export const onNavigate = f => leaveHooks.push(f);
+// 기능 모듈이 더한 화면이 어느 탭에 속하는지 (main.js의 addView가 채워요)
+export const tabOf = {};
+export const hasView = v => !!views[v];
+// 들어가기 전에 화면을 바꿔야 할 때(로그인 전 등) main.js가 정해 줘요. 바꿀 화면 이름을 돌려주면 그 화면으로 가요
+let gate = null;
+export const setGate = f => { gate = f; };
+export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['notes', '오답노트', 'notes'], ['study', '공부', 'study'], ['ai', '마킹쌤', 'spark'], ['records', '분석', 'stats']];
+export function go(v, arg) {
+  render(v, arg);
+  // 인증 등으로 화면이 바뀌었을 때, 원래 주소로 다시 덮어쓰지 않습니다.
+  const to = document.body.dataset.view;
+  try { if (to && location.hash.slice(1) !== to) location.hash = to; } catch {}
+}
+export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
+  if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
+  const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
+  if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
+  if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }
+  const leftExam = document.body.dataset.view === 'exam' && v !== 'exam';
+  // 시험 화면을 떠나면 시험장 소리는 무조건 끄고, 채점 화면이 아니면 안내방송도 멈춰요 (종료 방송은 채점 화면에서 끝까지)
+  if (leftExam) { if (v !== 'score') silence(); stopNoise(); }
+  else if (document.body.dataset.view === 'score' && v !== 'score') silence();
+  else if (v !== 'exam' && v !== 'noise' && !(store.get('studyNoise', false) && store.get('studyRun', null))) stopNoise();
+  if (v !== 'exam') { document.body.classList.remove('locked', 'haspaper'); S.paperView?.destroy(); S.paperView = null; }
+  if (v !== 'noise' && S.fTick) { clearInterval(S.fTick); S.fTick = null; }
+  leaveHooks.forEach(f => f(v));
+  closeDlg();
+  document.body.dataset.view = v;
+  const tab = tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  views[v](arg);
+  // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
+  const app = $('#app'); if (app) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); }
+  try { window.scrollTo(0, 0); } catch {}
+}
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
+$('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></div>` +
+  TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');

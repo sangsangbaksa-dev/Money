@@ -1,0 +1,286 @@
+// 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
+// 한 줄 다짐·회고, 성장 카드, 데이터 관리
+export function register(api) {
+  const { store, app, $, $$, esc, head, toast, ask, recs, studyLog, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay } = api;
+
+  const V = (name, fn, ic, title, sub) => {
+    api.addView(name, fn, 'home');
+    api.addTool({ id: name, view: name, group: 'life', icon: ic, title, sub });
+  };
+  V('lf-diary', diaryView, 'lf-book', '한 줄 다짐·회고', '하루 한 줄, 지난달·작년의 나와 비교');
+  V('lf-share', shareView, 'lf-share', '성장 카드', '점수 변화·공부 시간을 이미지로 저장');
+  V('lf-backup', backupView, 'lf-db', '데이터 관리', '백업·복원, 시험 기록 CSV 내보내기');
+
+  // ───────── 공통 도우미 ─────────
+  const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
+  const studyByDay = () => { const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; };
+  const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
+  const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const wd = d => { const [y, m, dd] = d.split('-').map(Number); return WD[new Date(y, m - 1, dd).getDay()]; };
+  const r1 = x => Math.round(x * 10) / 10;
+  const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  const shiftMonth = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(y, m - 1 + n, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return ymd(new Date(t.getFullYear(), t.getMonth(), Math.min(dd, last))); };
+  const empty = text => `<div class="empty lf-empty"><p>${text}</p></div>`;
+  const dayTitle = d => d === today() ? '오늘' : `${md(d)} (${wd(d)})`;
+
+  // ───────── 4. 한 줄 다짐·회고 ─────────
+  const diaryData = () => { const o = obj('lf.diary'); const r = {}; Object.keys(o).forEach(k => { if (isDay(k) && isObj(o[k]) && (o[k].p || o[k].r)) r[k] = { p: String(o[k].p || ''), r: String(o[k].r || '') }; }); return r; };
+  const hl = (s, q) => { const e = esc(s); if (!q) return e; const qe = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return e.replace(new RegExp(qe, 'gi'), m => `<mark>${m}</mark>`); };
+  const dState = { q: '', n: 20 };
+
+  function diaryView(arg) {
+    const data = diaryData();
+    const day = isDay(arg) && dayDiff(arg) <= 0 ? arg : today();
+    const cur = data[day] || {};
+    const back = [['지난주', addDays(day, -7)], ['지난달', shiftMonth(day, -1)], ['작년', shiftMonth(day, -12)]].filter(([, d]) => data[d]);
+    let streak = 0; for (let d = data[today()] ? today() : addDays(today(), -1); data[d]; d = addDays(d, -1)) streak++;
+    const count = Object.keys(data).length;
+    app.innerHTML = head('한 줄 다짐·회고', 'tools') + `
+      <section class="card lf-form">
+        <div class="ch"><h3>${dayTitle(day)}의 한 줄</h3><input type="date" id="lfdDay" class="lf-date" value="${day}" max="${today()}" aria-label="날짜"></div>
+        <label class="lf-field"><span>다짐 · 오늘 꼭 할 한 가지</span><input id="lfdP" maxlength="100" value="${esc(cur.p || '')}" placeholder="예: 수학 21번 유형 3문제는 끝까지 풀기"></label>
+        <label class="lf-field"><span>회고 · 오늘 하루 돌아보기</span><input id="lfdR" maxlength="100" value="${esc(cur.r || '')}" placeholder="예: 시간 배분은 좋았고, 계산 실수가 두 번 있었습니다."></label>
+        <div class="lf-actions">${data[day] ? '<button class="btn" id="lfdDel">지우기</button>' : ''}<button class="btn pri" id="lfdSave">저장하기</button></div>
+        ${streak > 1 ? `<p class="muted lf-small">${streak}일째 이어서 쓰고 있습니다.</p>` : ''}
+      </section>
+      ${back.length ? `<section class="card"><div class="ch"><h3>그때의 나</h3></div><div class="lf-back">${back.map(([l, d]) => `<button class="lf-li" data-dday="${d}"><b>${l} · ${d.slice(0, 4) !== day.slice(0, 4) ? d.slice(0, 4) + '. ' : ''}${md(d)}</b>${data[d].p ? `<span>다짐: ${esc(data[d].p)}</span>` : ''}${data[d].r ? `<span>회고: ${esc(data[d].r)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
+      <section class="card">
+        <div class="ch"><h3>지난 기록 <span class="lf-count">${count}개</span></h3></div>
+        ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
+        : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
+      </section>`;
+    const open = d => { diaryView(d); window.scrollTo({ top: 0 }); };
+    const list = () => {
+      const box = $('#lfdList'); if (!box) return;
+      const q = dState.q.trim(), ql = q.toLowerCase();
+      const keys = Object.keys(data).sort().reverse().filter(d => !q || data[d].p.toLowerCase().includes(ql) || data[d].r.toLowerCase().includes(ql));
+      box.innerHTML = keys.length ? `<ul class="lf-list">${keys.slice(0, dState.n).map(d => `<li><button class="lf-li" data-dday="${d}"><b>${d.slice(0, 4)}. ${md(d)} ${wd(d)}</b>${data[d].p ? `<span>다짐: ${hl(data[d].p, q)}</span>` : ''}${data[d].r ? `<span>회고: ${hl(data[d].r, q)}</span>` : ''}</button></li>`).join('')}</ul>
+        ${keys.length > dState.n ? '<button class="btn lf-more" id="lfdMore">더 보기</button>' : ''}` : `<p class="muted">'${esc(q)}'가 들어간 기록이 없습니다.</p>`;
+      $$('[data-dday]', box).forEach(b => b.onclick = () => open(b.dataset.dday));
+      const more = $('#lfdMore'); if (more) more.onclick = () => { dState.n += 30; list(); };
+    };
+    list();
+    $('#lfdDay').onchange = e => { if (isDay(e.target.value)) diaryView(e.target.value); };
+    $('#lfdSave').onclick = () => {
+      const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
+      if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }
+      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); toast('저장했습니다.'); diaryView(day);
+    };
+    ['#lfdP', '#lfdR'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#lfdSave').click(); });
+    const del = $('#lfdDel');
+    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); diaryView(day); };
+    const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };
+    $$('.lf-back [data-dday]').forEach(b => b.onclick = () => open(b.dataset.dday));
+  }
+
+  // ───────── 5. 성장 카드 ─────────
+  function streakDays() {
+    const set = new Set(studyLog().filter(x => x.sec > 0).map(x => x.date)); recs().forEach(r => set.add(r.date));
+    let d = today(); if (!set.has(d)) d = addDays(d, -1);
+    let n = 0; while (set.has(d)) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  function shareView() {
+    const R = recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const subs = [...new Set(R.map(r => r.subject).filter(Boolean))];
+    const saved = obj('lf.share');
+    const cfg = { name: String(saved.name || '').slice(0, 12), showName: !!saved.showName, theme: saved.theme === 'dark' ? 'dark' : 'light', subj: String(saved.subj || ''), dday: !!saved.dday };
+    if (!subs.includes(cfg.subj)) cfg.subj = R.length ? R[R.length - 1].subject : '';
+    const G = goalsData(); const hasD = isObj(G?.dday) && isDay(G.dday.date) && dayDiff(G.dday.date) >= 0;
+    const canShare = typeof navigator.share === 'function';
+    app.innerHTML = head('성장 카드', 'tools') + `
+      <div class="lf-sharegrid">
+      <section class="card lf-sharewrap">
+        <canvas id="lfCv" width="1080" height="1080" class="lf-canvas" role="img" aria-label="성장 카드 미리보기"></canvas>
+      </section>
+      <section class="card lf-form">
+        <div class="ch"><h3>카드에 담을 것</h3></div>
+        ${subs.length ? `<label class="lf-field"><span>점수 변화를 보여 줄 과목</span><select id="lfcSub">${subs.map(s => `<option value="${esc(s)}" ${s === cfg.subj ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '<p class="muted">시험 기록이 생기면 점수 변화도 카드에 담을 수 있습니다. 지금은 공부 시간과 연속일만 보입니다.</p>'}
+        <div class="seg" role="tablist" aria-label="카드 색">${[['light', '밝게'], ['dark', '어둡게']].map(([k, l]) => `<button role="tab" aria-selected="${cfg.theme === k}" class="${cfg.theme === k ? 'on' : ''}" data-theme="${k}">${l}</button>`).join('')}</div>
+        <label class="lf-check"><input type="checkbox" id="lfcShow" ${cfg.showName ? 'checked' : ''}><span>이름(별명) 넣기</span></label>
+        <input id="lfcName" maxlength="12" value="${esc(cfg.name)}" placeholder="별명 추천 (실명은 피해 주세요)" aria-label="카드에 넣을 별명" ${cfg.showName ? '' : 'hidden'}>
+        ${hasD ? `<label class="lf-check"><input type="checkbox" id="lfcD" ${cfg.dday ? 'checked' : ''}><span>D-day 넣기 (${esc(G.dday.label || '목표일')})</span></label>` : ''}
+        <p class="muted lf-small">카드는 이 기기 안에서만 만들어집니다. 이름을 켜지 않으면 개인정보는 들어가지 않습니다.</p>
+        <div class="lf-actions"><button class="btn" id="lfcSave">PNG 저장</button>${canShare ? '<button class="btn pri" id="lfcShare">공유하기</button>' : ''}</div>
+      </section>
+      </div>`;
+    const cv = $('#lfCv');
+    const read = () => {
+      const c = { ...cfg, subj: $('#lfcSub')?.value || cfg.subj, showName: $('#lfcShow').checked, name: $('#lfcName').value.trim().slice(0, 12), dday: !!$('#lfcD')?.checked };
+      store.set('lf.share', c); return c;
+    };
+    const draw = () => { try { drawCard(cv, read(), R, hasD ? G.dday : null); } catch (e) { console.warn('lf-share', e); } };
+    const sub = $('#lfcSub'); if (sub) sub.onchange = draw;
+    $('#lfcShow').onchange = () => { $('#lfcName').hidden = !$('#lfcShow').checked; draw(); };
+    $('#lfcName').oninput = draw;
+    const dd = $('#lfcD'); if (dd) dd.onchange = draw;
+    $$('[data-theme]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.theme; $$('[data-theme]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); draw(); });
+    const blob = () => new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
+    const fname = () => `suneung-siljeon-${today()}.png`;
+    $('#lfcSave').onclick = async () => { const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; } download(b, fname()); toast('이미지를 저장했습니다.'); };
+    const sh = $('#lfcShare');
+    if (sh) sh.onclick = async () => {
+      const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; }
+      const file = new File([b], fname(), { type: 'image/png' });
+      try {
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: '수능실전 성장 카드' });
+        else { download(b, fname()); toast('이 기기에서는 바로 공유할 수 없어 저장했습니다.'); }
+      } catch (e) { if (e?.name !== 'AbortError') toast('공유하지 못했습니다.'); }
+    };
+    draw();
+    document.fonts?.ready?.then(() => { if (document.body.contains(cv)) draw(); });
+  }
+
+  function drawCard(cv, cfg, R, dday) {
+    const x = cv.getContext('2d'); if (!x) return;
+    const C = cfg.theme === 'dark'
+      ? { bg: '#0d111c', card: '#161c2b', ink: '#eef1f7', ink2: '#a6aec0', line: '#262e42', acc: '#ff8a5c', ok: '#3ccb8f', soft: '#1d2436' }
+      : { bg: '#f5f6fa', card: '#ffffff', ink: '#121a2e', ink2: '#5b6478', line: '#e6e8ef', acc: '#e0582b', ok: '#137a50', soft: '#eef0f6' };
+    const F = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    const font = (w, s) => { x.font = `${w} ${s}px ${F}`; };
+    const rr = (X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
+    const text = (s, X, Y, col, align = 'left') => { x.fillStyle = col; x.textAlign = align; x.fillText(s, X, Y); x.textAlign = 'left'; };
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = C.bg; x.fillRect(0, 0, 1080, 1080);
+    // 머리
+    x.fillStyle = C.acc; rr(80, 86, 12, 52, 6); x.fill();
+    font(800, 54); text('수능실전 성장 기록', 116, 132, C.ink);
+    font(600, 30); text(`${today().replace(/-/g, '.')} 기준${cfg.showName && cfg.name ? ' · ' + cfg.name : ''}`, 116, 182, C.ink2);
+    if (cfg.dday && dday) { const n = dayDiff(dday.date); font(800, 46); text(n === 0 ? 'D-DAY' : `D-${n}`, 1000, 132, C.acc, 'right'); }
+    // 점수 변화
+    const list = R.filter(r => r.subject === cfg.subj && r.max > 0).slice(-6);
+    x.fillStyle = C.card; rr(80, 230, 920, 420, 32); x.fill();
+    font(700, 30); text(list.length ? `${cfg.subj} 최근 ${list.length}회` : '점수 변화', 128, 292, C.ink2);
+    if (list.length) {
+      const pcts = list.map(r => Math.round(r.score / r.max * 100));
+      const first = list[0], last = list[list.length - 1];
+      const diff = pcts[pcts.length - 1] - pcts[0];
+      font(800, 88); text(String(last.score), 128, 392, C.ink);
+      const w = x.measureText(String(last.score)).width;
+      font(700, 34); text(`/ ${last.max}점`, 142 + w, 392, C.ink2);
+      if (list.length > 1) {
+        font(600, 26); text(`첫 기록 ${first.score}점보다`, 952, 292, C.ink2, 'right');
+        font(800, 44); text(diff === 0 ? '그대로' : `${diff > 0 ? '+' : ''}${diff}%p`, 952, 392, diff >= 0 ? C.ok : C.acc, 'right');
+      }
+      const X0 = 150, X1 = 930, Y0 = 590, Y1 = 440;
+      const lo = Math.max(0, Math.min(...pcts) - 10), hi = Math.min(100, Math.max(...pcts) + 10);
+      const px = i => list.length === 1 ? (X0 + X1) / 2 : X0 + (X1 - X0) * i / (list.length - 1);
+      const py = v => Y0 - (Y0 - Y1) * ((v - lo) / Math.max(1, hi - lo));
+      x.strokeStyle = C.line; x.lineWidth = 2; x.beginPath(); x.moveTo(128, Y0 + 2); x.lineTo(952, Y0 + 2); x.stroke();
+      x.strokeStyle = C.acc; x.lineWidth = 6; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); pcts.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v))); x.stroke();
+      pcts.forEach((v, i) => { x.fillStyle = C.card; x.beginPath(); x.arc(px(i), py(v), 11, 0, Math.PI * 2); x.fill(); x.strokeStyle = C.acc; x.lineWidth = 5; x.stroke(); });
+      font(600, 22); list.forEach((r, i) => text(md(r.date), px(i), Y0 + 38, C.ink2, 'center'));
+    } else {
+      font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
+    }
+    // 공부 시간
+    const sb = studyByDay(); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
+    x.fillStyle = C.card; rr(80, 690, 560, 310, 32); x.fill();
+    font(700, 28); text('최근 7일 공부', 128, 750, C.ink2);
+    font(800, 56); text(tot ? hm(tot) : '0분', 128, 822, C.ink);
+    const mx = Math.max(3600, ...secs), bw = 46, gap = 24, bx = 128, by = 950;
+    secs.forEach((s, i) => { const h = Math.max(6, 90 * s / mx); x.fillStyle = s ? C.acc : C.soft; rr(bx + i * (bw + gap), by - h, bw, h, 8); x.fill(); font(600, 20); text(wd(days[i]), bx + i * (bw + gap) + bw / 2, by + 32, C.ink2, 'center'); });
+    // 연속일
+    x.fillStyle = C.card; rr(670, 690, 330, 310, 32); x.fill();
+    font(700, 28); text('연속 공부', 718, 750, C.ink2);
+    const sd = String(streakDays()); font(800, 120); text(sd, 718, 892, C.ink);
+    const sw = x.measureText(sd).width; font(700, 40); text('일', 730 + sw, 892, C.ink2);
+    font(600, 24); text(`시험 기록 ${R.length}회`, 718, 952, C.ink2);
+    font(600, 22); text('suneung-siljeon', 1000, 1048, C.ink2, 'right');
+  }
+
+  // ───────── 6. 데이터 관리 ─────────
+  const SKIP = new Set(['md.proCache', 'md.kvStamp', 'md.lastSync']);
+  const NAMES = { records: '시험 기록', notes: '오답노트', study: '공부 시간', goals: '목표', todos: '할 일', cards: '암기 카드', exams: '시험 일정', customExams: '내 OMR', 'lf.mood': '컨디션 일지', 'lf.diary': '다짐·회고', 'lf.sleep': '생활 리듬', 'lf.breath': '호흡 기록', 'lf.share': '성장 카드 설정', 'lf.backup': '백업 기록' };
+  const mdKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('md.') && !SKIP.has(n)) k.push(n); } } catch {} return k.sort(); };
+  const bytes = n => n < 1024 ? `${n}B` : n < 1048576 ? `${r1(n / 1024)}KB` : `${r1(n / 1048576)}MB`;
+  const keyLabel = k => { const s = k.slice(3); if (NAMES[s]) return NAMES[s]; if (s.startsWith('key.custom.')) return '내 OMR 정답'; return s; };
+
+  function backupView() {
+    const keys = mdKeys();
+    const sizes = keys.map(k => [k, ((localStorage.getItem(k) || '').length + k.length) * 2]);
+    const grouped = {}; sizes.forEach(([k, v]) => { const l = keyLabel(k); grouped[l] = (grouped[l] || 0) + v; });
+    const top = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
+    const used = sizes.reduce((s, [, v]) => s + v, 0);
+    const LIMIT = 5 * 1048576, ratio = used / LIMIT;
+    const B = obj('lf.backup');
+    const ago = num(B.last) ? Math.floor((Date.now() - B.last) / 864e5) : null;
+    const R = recs();
+    app.innerHTML = head('데이터 관리', 'tools') + `
+      ${(ago == null || ago >= 14) && keys.length ? `<section class="card lf-warnbox" role="note"><p><b>${ago == null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${ago}일 전입니다.`}</b> 브라우저 기록을 지우거나 기기를 바꾸면 기록이 사라질 수 있습니다. 가끔 파일로 저장해 두세요.</p></section>` : ''}
+      <div class="lf-two">
+      <section class="card">
+        <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${new Date(B.last).toLocaleDateString('ko-KR')}</span>` : ''}</div>
+        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 스캔한 시험지 이미지는 들어가지 않습니다.</p>
+        <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
+      </section>
+      <section class="card">
+        <div class="ch"><h3>백업에서 복원</h3></div>
+        <p class="muted">파일에 있는 항목이 지금 데이터를 덮어씁니다. 파일에 없는 항목은 그대로 남습니다.</p>
+        <label class="lf-check"><input type="checkbox" id="lfbSafe" ${keys.length ? 'checked' : ''}><span>복원하기 전에 지금 데이터를 먼저 파일로 저장</span></label>
+        <input type="file" id="lfbFile" accept="application/json,.json" hidden>
+        <div class="lf-actions lf-start"><button class="btn" id="lfbPick">백업 파일 고르기</button></div>
+        <div id="lfbMsg" role="status"></div>
+      </section>
+      <section class="card">
+        <div class="ch"><h3>시험 기록 CSV</h3><span class="muted">${R.length}개</span></div>
+        <p class="muted">엑셀이나 구글 시트에서 열 수 있습니다. 날짜, 시험, 과목, 점수, 틀린 문항, 걸린 시간이 담깁니다.</p>
+        <div class="lf-actions lf-start"><button class="btn" id="lfbCsv" ${R.length ? '' : 'disabled'}>CSV 저장</button></div>
+        ${R.length ? '' : '<p class="muted lf-small">시험을 한 번 보고 나면 내보낼 수 있습니다.</p>'}
+      </section>
+      <section class="card">
+        <div class="ch"><h3>저장 공간</h3><span class="muted">${bytes(used)} 사용</span></div>
+        <div class="meter ${ratio > 0.8 ? 'warn' : ''}" role="img" aria-label="저장 공간 약 ${Math.round(ratio * 100)}% 사용"><i style="width:${Math.max(1, Math.min(100, ratio * 100))}%"></i></div>
+        <p class="muted lf-small">브라우저 저장소를 보통 5MB 정도로 보고 어림한 값입니다.</p>
+        <p class="muted lf-small" id="lfbEst"></p>
+        ${top.length ? `<ul class="lf-sizes">${top.slice(0, 6).map(([l, v]) => `<li><span>${esc(l)}</span><b>${bytes(v)}</b></li>`).join('')}</ul>` : '<p class="muted">아직 저장된 데이터가 없습니다.</p>'}
+      </section>
+      </div>`;
+    navigator.storage?.estimate?.().then(e => { const el = $('#lfbEst'); if (el && Number.isFinite(e?.usage)) el.textContent = `시험지 이미지까지 합친 이 앱 전체 사용량: ${bytes(e.usage)}`; }).catch(() => {});
+
+    const exportAll = silent => {
+      const data = {}; mdKeys().forEach(k => { data[k] = localStorage.getItem(k); });
+      const file = { app: 'suneung-siljeon', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(data).length, data };
+      download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `suneung-siljeon-backup-${today()}${silent ? '-before-restore' : ''}.json`);
+      store.set('lf.backup', { ...obj('lf.backup'), last: Date.now() });
+      if (!silent) { toast('백업 파일을 저장했습니다.'); backupView(); }
+    };
+    $('#lfbExport').onclick = () => exportAll(false);
+    $('#lfbPick').onclick = () => $('#lfbFile').click();
+    $('#lfbFile').onchange = async e => {
+      const f = e.target.files?.[0]; e.target.value = '';
+      const msg = $('#lfbMsg'); msg.innerHTML = '';
+      const bad = t => { msg.innerHTML = `<p class="lf-err">${esc(t)}</p>`; };
+      if (!f) return;
+      if (f.size > 20 * 1048576) return bad('파일이 너무 큽니다. 수능실전 백업 파일이 맞는지 확인해 주세요.');
+      let j; try { j = JSON.parse(await f.text()); } catch { return bad('JSON 파일이 아니거나 내용이 깨졌습니다.'); }
+      const src = isObj(j) && ['suneung-siljeon', 'markingday'].includes(j.app) && isObj(j.data) ? j.data
+        : isObj(j) && Object.keys(j).length && Object.keys(j).every(k => k.startsWith('md.')) ? j : null;
+      if (!src) return bad('수능실전 백업 파일이 아닙니다. 이 화면에서 저장한 파일을 골라 주세요.');
+      if (num(j.version) > 1) return bad('더 새로운 버전에서 만든 백업입니다. 앱을 새로 고친 뒤 다시 해 주세요.');
+      const entries = Object.entries(src).filter(([k, v]) => k.startsWith('md.') && !SKIP.has(k) && typeof v === 'string' && k.length < 200);
+      if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
+      const broken = entries.filter(([, v]) => { try { JSON.parse(v); return false; } catch { return true; } });
+      if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
+      let nRec = 0; try { const r = JSON.parse(src['md.records'] || '[]'); nRec = Array.isArray(r) ? r.length : 0; } catch {}
+      const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? new Date(j.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
+      const overlap = entries.filter(([k]) => localStorage.getItem(k) != null).length;
+      if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
+      if ($('#lfbSafe').checked) exportAll(true);
+      let fail = 0;
+      entries.forEach(([k, v]) => { try { store.set(k.slice(3), JSON.parse(v)); if (localStorage.getItem(k) == null) fail++; } catch { fail++; } });
+      if (fail) return bad(`${fail}개 항목을 저장하지 못했습니다. 저장 공간이 부족할 수 있습니다.`);
+      toast('복원했습니다. 화면을 새로 불러옵니다.');
+      setTimeout(() => location.reload(), 1000);
+    };
+    $('#lfbCsv').onclick = () => {
+      // 엑셀 수식 실행을 막으려고 =,+,-,@ 로 시작하는 글은 앞에 ' 를 붙여요
+      const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
+      recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r => rows.push([r.date, r.type === 'naesin' ? '내신' : '수능·모의', r.title, r.subject, r.choice, r.score, r.max, r.right ?? '', r.total, r.wrong.length, r.wrong.map(w => w.q).join(' '), r.used ? Math.round(r.used / 60) : '']));
+      download(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `suneung-siljeon-records-${today()}.csv`);
+      toast('CSV 파일을 저장했습니다.');
+    };
+  }
+}

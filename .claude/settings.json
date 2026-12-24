@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/markingday-precommit.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/suneung-siljeon-precommit.mjs\"",
             "timeout": 60,
             "statusMessage": "수능실전 커밋 전 검사"
           }
