@@ -90,21 +90,21 @@ export function cards() {
     </section>`;
   }
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
-  <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
-  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}">실전쌤</button></div>
+  <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="" aria-pressed="${!deck}">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}" aria-pressed="${x.id === deck}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
+  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
   ${body}`;
   const reset = () => { endQuiz(); fc.q = null; fc.edit = ''; cards(); };
   $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });
   $$('[data-ft]').forEach(b => b.onclick = () => { fc.tab = b.dataset.ft; reset(); });
   $('#fcnew').onclick = () => {
     const dl = document.createElement('div'); dl.className = 'dlg';
-    dl.innerHTML = `<form class="dlgbox form"><h3>새 덱 만들기</h3><input name="n" maxlength="20" placeholder="예: 영단어 Day 1" aria-label="덱 이름"><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">만들기</button></div></form>`;
-    document.body.append(dl); $('input', dl).focus();
-    $('[data-x]', dl).onclick = () => dl.remove();
+    dl.innerHTML = `<form class="dlgbox form" role="dialog" aria-modal="true" aria-labelledby="fcnewh"><h3 id="fcnewh">새 덱 만들기</h3><input name="n" maxlength="20" placeholder="예: 영단어 Day 1" aria-label="덱 이름"><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">만들기</button></div></form>`;
+    document.body.append(dl); $('input', dl).focus(); dl.cancel = () => $('#fcnew')?.focus({ preventScroll: true }); // 닫으면 누르던 단추로
+    $('[data-x]', dl).onclick = () => { dl.remove(); dl.cancel(); };
     $('form', dl).onsubmit = e => {
       e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return toast('덱 이름을 적어 주세요');
       const x = fcData(); if (x.decks.length >= 50) return toast('덱은 50개까지 만들 수 있습니다.');
-      const id = fcId(); x.decks.push({ id, name: n.slice(0, 20) }); fcSave(x); dl.remove(); fc.deck = id; reset();
+      const id = fcId(); x.decks.push({ id, name: n.slice(0, 20) }); fcSave(x); dl.remove(); fc.deck = id; reset(); dl.cancel();
     };
   };
   if (fc.tab === 'study') {

@@ -157,7 +157,7 @@ async function classPage() {
   const o = at.org, c = at.cls;
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 삭제</button></div></header>
-  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}">누적 성적표</button></div>`;
+  <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}" aria-pressed="${at.tab === 'roster'}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}" aria-pressed="${at.tab === 'exams'}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}" aria-pressed="${at.tab === 'parent'}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}" aria-pressed="${at.tab === 'book'}">누적 성적표</button></div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
   const wireNav = () => {
     $('#acback').onclick = leave(() => { at.cls = null; orgPage(); });

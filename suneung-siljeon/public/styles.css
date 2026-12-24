@@ -136,6 +136,8 @@ button.tile:active,.qa:active{transform:scale(.98)}
 .meter.warn i{background:var(--bad)}
 .quick,.plist{display:grid;grid-template-columns:1fr;gap:10px}
 .card>p+.plist{margin-top:12px} /* 인쇄 화면: 안내문과 첫 칸이 붙어 보이던 것 */
+.pryear{display:grid;gap:6px;max-width:320px;margin:16px 0 14px;font-size:13px;font-weight:600;color:var(--ink2)}
+input[type=file]::file-selector-button{margin:0 10px 0 0;padding:7px 12px;border:0;border-radius:9px;background:var(--soft);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .qa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);transition:transform .08s,border-color .15s}
 .qa .ic{grid-row:span 2;width:40px;height:40px;padding:9px;border-radius:var(--r2);background:var(--accsoft);color:var(--acctx)}
 .qa b{font-size:15px}.qa span{font-size:13px;color:var(--ink2)}
@@ -899,16 +901,16 @@ body[data-view=welcome] #tabs{display:none}
 .toolnone{text-align:center;padding:24px 0}
 .qa[hidden],.toolsec[hidden],.toolnone[hidden]{display:none}
 /* 빠른 버튼이 줄을 다 채우지 못하면 마지막 버튼을 늘려 빈칸을 없앰 */
-.homequick .qa:last-child:nth-child(odd){grid-column:span 2}
+:is(.homequick,.aitiles) .qa:last-child:nth-child(odd){grid-column:span 2}
 @media (min-width:640px){
-  .homequick .qa:last-child:nth-child(odd){grid-column:auto}
-  .homequick .qa:last-child:nth-child(4n+3){grid-column:span 2}
-  .homequick .qa:last-child:nth-child(4n+2){grid-column:span 3}
-  .homequick .qa:last-child:nth-child(4n+1):not(:first-child){grid-column:1/-1} /* 다섯째 칸 하나만 남던 것(학원용이 보이는 계정) */
+  :is(.homequick,.aitiles) .qa:last-child:nth-child(odd){grid-column:auto}
+  :is(.homequick,.aitiles) .qa:last-child:nth-child(4n+3){grid-column:span 2}
+  :is(.homequick,.aitiles) .qa:last-child:nth-child(4n+2){grid-column:span 3}
+  :is(.homequick,.aitiles) .qa:last-child:nth-child(4n+1):not(:first-child){grid-column:1/-1} /* 다섯째 칸 하나만 남던 것(학원용이 보이는 계정) */
 }
 @media (min-width:1200px){
-  .homequick.quick:has(>.qa:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
-  .homequick .qa:last-child:nth-child(5):not(:first-child){grid-column:auto}
+  :is(.homequick,.aitiles).quick:has(>.qa:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+  :is(.homequick,.aitiles) .qa:last-child:nth-child(5):not(:first-child){grid-column:auto}
 }
 /* 디자인 점검: 다크 모드 대비·포커스·빠진 규칙 */
 .btn.ghost{background:transparent}
