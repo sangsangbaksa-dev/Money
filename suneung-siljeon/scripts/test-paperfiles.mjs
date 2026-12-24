@@ -506,7 +506,7 @@ async function linkedPaperAccountChange() {
    if(!await attachPaper('c1',[photo('old.png')]))throw Error('fixture');
    const transaction=IDBDatabase.prototype.transaction,desc=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete');let once=false,notify,release;
    const started=new Promise(r=>notify=r),held=new Promise(r=>release=r);
-   IDBDatabase.prototype.transaction=function(...args){const tx=transaction.apply(this,args);if(this.name==='suneung-siljeon'&&args[0]==='papers'&&args[1]==='readwrite'&&!once){once=true;Object.defineProperty(tx,'oncomplete',{set(fn){desc.set.call(tx,ev=>{notify();held.then(()=>fn.call(tx,ev));});}});}return tx;};
+   IDBDatabase.prototype.transaction=function(...args){const tx=transaction.apply(this,args);if(['markingday','suneung-siljeon'].includes(this.name)&&args[0]==='papers'&&args[1]==='readwrite'&&!once){once=true;Object.defineProperty(tx,'oncomplete',{set(fn){desc.set.call(tx,ev=>{notify();held.then(()=>fn.call(tx,ev));});}});}return tx;};
    try{
      const old=attachPaper('c1',[photo('late-old.png')]);await started;
      await wipeLocal();localStorage.setItem('md.owner',JSON.stringify('new-owner'));store.set('customExams',[{...base,name:'새 계정 가상 시험'}]);
