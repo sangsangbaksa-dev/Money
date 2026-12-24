@@ -122,6 +122,8 @@ const archiveTracks = id => [...used].filter(n => id === 36921 ? n < 32 : id ===
 export const installed = id => archiveTracks(id).some(n => available.has(n));
 export const archiveComplete = id => { const tracks = archiveTracks(id); return !!tracks.length && tracks.every(n => available.has(n)); };
 export const hasRecording = track => !!track && available.has(track.n);
+// 원본 일부를 가져와도 다른 과목에서 연습 방송이 사라지지 않도록 교시별로 판단합니다.
+const subjectInstalled = key => Object.values(TRACKS[key] || {}).some(n => available.has(n));
 
 // 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다.
 function forget(conn) {
@@ -237,14 +239,14 @@ export async function forgetRecordings() {
 export function originalAvailability(key, entry) {
   const track = recordingFor(key, entry?.id);
   if (!entry || !track || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
-  if (!installed(key === 'lang2' ? 36922 : 36921)) return recordingReadState === 'ready' ? 'archive' : recordingReadState === 'unavailable' ? 'storage' : 'checking';
+  if (!subjectInstalled(key)) return recordingReadState === 'ready' ? 'archive' : recordingReadState === 'unavailable' ? 'storage' : 'checking';
   if (!originals) return 'disabled';
   return hasRecording(track) ? 'ready' : 'incomplete';
 }
 export function broadcastSource(key, entry, voice = 'on') {
   if (voice === 'off' || !entry || (key === 'eng' && entry.id === 'start')) return 'none';
   if (voice === 'bell' && !entry.bell) return 'none';
-  if (key !== 'naesin' && originals && installed(key === 'lang2' ? 36922 : 36921)) {
+  if (key !== 'naesin' && originals && subjectInstalled(key)) {
     const track = recordingFor(key, entry.id);
     if (!track) return 'none';
     if (!hasRecording(track)) return voice !== 'original' && entry.bell ? 'bell' : 'none';

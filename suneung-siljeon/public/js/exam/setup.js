@@ -146,7 +146,7 @@ export function setup() {
     hint.hidden = !hint.textContent;
     fields.nstep.disabled = fields.noise.value === 'off';
     $('#voice-hint').textContent = ({
-      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더의 방송과 타종 우선 · 교시 원본 없으면 연습 방송',
+      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더/MP3 방송과 타종 우선 · 해당 과목 원본 없으면 연습 방송',
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
       bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
       off: '안내방송 대신 화면으로 안내합니다.',

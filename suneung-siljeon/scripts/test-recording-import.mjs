@@ -27,6 +27,17 @@ try {
     try{const count=await R.importRecordingFiles([fixture(22),fixture(24)]);return {count,installed:R.installed(36921),complete:R.archiveComplete(36921),start:R.hasRecording(R.recordingFor('hist','start')),kor:R.hasRecording(R.recordingFor('kor','start'))};}catch(e){return {error:e.message};}
   });
   assert.deepEqual(before,{count:2,installed:true,complete:false,start:true,kor:false});
+  // A history-only original must not suppress the usual practice broadcast in math.
+  const subjectModes=await p.evaluate(async()=>{
+    const R=await import('/js/lib/exam-recordings.js'),start={id:'start',bell:'start'},pre={id:'pre',bell:'pre'};
+    await R.prepareRecordings();
+    return {mathDefault:R.broadcastSource('math',start,'on'),mathOriginal:R.broadcastSource('math',start,'original'),
+      mathStatus:R.originalAvailability('math',start),histDefault:R.broadcastSource('hist',start,'on'),
+      histMissing:R.broadcastSource('hist',pre,'on'),histOnlyMissing:R.broadcastSource('hist',pre,'original'),
+      histStatus:R.originalAvailability('hist',pre)};
+  });
+  assert.deepEqual(subjectModes,{mathDefault:'practice',mathOriginal:'none',mathStatus:'archive',histDefault:'recording',histMissing:'bell',histOnlyMissing:'none',histStatus:'incomplete'});
+
   assert.match(await p.textContent('.bc-coverage [data-key=hist]'),/2\/6/);
   assert.match(await p.textContent('.bc-coverage [data-key=kor]'),/0\/6/);
   // Individual file input accepts additional verified originals; partial selection preserves prior tracks.
