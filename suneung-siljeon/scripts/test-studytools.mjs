@@ -52,7 +52,8 @@ const two = { ...rec, id: 'm1', subject: '수학', title: '수학 실전', total
 await check('오답노트: 한 문항을 맞혀도 다른 문항에 적던 답이 남고, 사진은 키보드로 고름', { records: [two] }, async p => {
   await p.nav('notes'); await p.fill('[data-id="m1:22"] [name=ans]', '1'); await p.click('[data-id="m1:7"] [data-try="4"]');
   await p.waitForFunction(() => !document.querySelector('[data-id="m1:7"]')); assert.equal(await p.inputValue('[data-id="m1:22"] [name=ans]'), '1');
-  for (const key of ['Enter', 'Space']) { await p.focus('[data-id="m1:22"] label.file'); await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press(key)]); }
+  // 파일 창이 열린 칸은 닫히기 전까지 다시 열리지 않아서, 두 번째 글쇠는 화면을 새로 그린 뒤에 눌러요
+  for (const key of ['Enter', 'Space']) { await p.nav('notes'); await p.focus('[data-id="m1:22"] label.file'); await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press(key)]); }
 });
 const twice = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await p.mouse.click(x, y); await p.waitForTimeout(120); await p.mouse.click(x, y); };
 await check('공부: 할 일을 지우거나 체크해도 적던 질문이 남고, 두 번 눌러도 하나만 지움', { todos: { [d(0)]: ['가', '나', '다'].map(t => ({ t, done: false })) } }, async p => {
