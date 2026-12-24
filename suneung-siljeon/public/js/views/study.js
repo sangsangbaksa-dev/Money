@@ -33,7 +33,7 @@ if (!spaceBound) {
   });
 }
 // 앱을 켜 둔 채 날이 바뀌면 '오늘 복습'·'오늘 할 일'이 어제 것으로 남아요. 다시 볼 때 새로 그려요 (적다 만 칸이나 확인 창이 있으면 그냥 둬요)
-const DAILY = new Set(['study', 'notes', 'cards', 'challenge', 'syllabus', 'st-streak', 'st-pomo', 'st-plan', 'st-wrongq', 'st-report', 'st-blank', 'st-sets', 'st-reflect']);
+const DAILY = new Set(['home', 'study', 'notes', 'cards', 'challenge', 'syllabus', 'st-streak', 'st-pomo', 'st-plan', 'st-wrongq', 'st-report', 'st-blank', 'st-sets', 'st-reflect']);
 let drawnDay = today();
 onNavigate(() => { drawnDay = today(); });
 document.addEventListener('visibilitychange', () => {
@@ -90,6 +90,15 @@ function holdDraft() {
 }
 for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { if ($('#todo')) $$('.askcard textarea, .askcard input, #addtodo input').forEach(el => { el.value = ''; }); });
 let tdDel = -Infinity; // 할 일을 지운 때
+// '되돌리기' 알림은 지운 화면에서만 눌러요. 다른 화면(시험 등)으로 가거나 계정이 바뀌면 거둬요. 같은 화면을 다시 그릴 때는 남겨요
+const dropUndo = () => $$('.toast[data-toast-undo]').forEach(t => t.remove());
+onNavigate(v => { if (v !== document.body.dataset.view) dropUndo(); });
+for (const event of ['md-user', 'md-wipe']) addEventListener(event, dropUndo);
+// 지운 할 일을 있던 날·있던 자리에 다시 넣어요. 그사이 바뀐 목록(체크·추가·다른 기기)은 그대로 두고, 이미 돌아와 있으면 또 넣지 않아요
+function restoreTodo(item, at, had, day) {
+  const list = todayTodos(day); if (list.filter(x => x.t === item.t).length >= had) return;
+  list.splice(at, 0, item); setTodayTodos(list, day);
+}
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today();
@@ -113,7 +122,7 @@ export function study() {
     </div>
     <div class="card">
       <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '실전쌤 계획')}</div>
-      <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="완료 표시"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="지우기">×</button></li>`).join('')}</ul>
+      <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="${esc(x.t)} 완료" aria-pressed="${!!x.done}"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="${esc(x.t)} 지우기">×</button></li>`).join('')}</ul>
       ${td.length ? `<p class="muted" id="tdprog">${td.filter(x => x.done).length}/${td.length} 완료${(m => m ? ` · 남은 ${m}분` : '')(td.filter(x => !x.done).reduce((a, x) => a + (+x.min || 0), 0))}</p>` : ''}
       ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
@@ -147,8 +156,10 @@ export function study() {
     // 그사이 다른 기기에서 목록이 바뀌었으면 순서 말고 화면에 보이던 그 할 일을 찾아요
     const at = +(b.dataset.i ?? b.dataset.del), was = td[at]?.t, k = list[at]?.t === was ? at : list.findIndex(x => x.t === was);
     if (!list[k]) return study();
-    if (b.dataset.i) list[k].done = !td[at].done; else list.splice(k, 1);
-    setTodayTodos(list, t); study(); if (b.dataset.del) tdDel = performance.now();
+    if (b.dataset.i) { list[k].done = !td[at].done; setTodayTodos(list, t); return study(); }
+    const same = accountGuard(), had = list.filter(x => x.t === was).length, [item] = list.splice(k, 1);
+    setTodayTodos(list, t); study(); tdDel = performance.now();
+    toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); study(); });
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); e.target.reset(); study(); };

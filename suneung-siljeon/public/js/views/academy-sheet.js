@@ -4,6 +4,7 @@ import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
 import { ansStr, fullAns, nameLabels, parseAns } from '../domain/academy.js';
+import { fileKeys } from './photo.js';
 
 const mm = v => `${Math.round(v * 100) / 100}mm`;
 const box = (x, y, w, h) => `left:${mm(x)};top:${mm(y)};width:${mm(w)};height:${mm(h)}`;
@@ -25,7 +26,7 @@ export function sheetHtml(org, cls, x, s) {
 
 export const scanHtml = st => `<div class="card"><h2>사진으로 채점</h2>
   <p class="muted">수능실전에서 인쇄한 답안지를 촬영해 올리면 이름과 답을 인식합니다. 사진은 이 기기에서만 처리되며 외부로 전송되지 않습니다.</p>
-  ${st.length ? `<label class="btn pri">${icon('camera')} 답안지 사진 선택<input type="file" id="acscanf" accept="image/*" multiple hidden></label>` : '<p class="muted">학생 명단이 비어 있습니다.</p>'}
+  ${st.length ? `<label class="btn pri" tabindex="0" role="button">${icon('camera')} 답안지 사진 선택<input type="file" id="acscanf" accept="image/*" multiple hidden></label>` : '<p class="muted">학생 명단이 비어 있습니다.</p>'}
   <p class="muted acsmall">여러 장을 한 번에 선택할 수 있습니다. 인식 결과를 확인하고 수정한 뒤 저장하세요.</p></div>
   <div id="acscanl" aria-live="polite"></div>`;
 
@@ -39,25 +40,34 @@ async function pixels(file) {
 
 export function wireScan(ctx, x, st, byR, done) {
   const inp = $('#acscanf'), out = $('#acscanl'); if (!inp || !out) return;
+  fileKeys(inp);
   const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
-  const L = nameLabels(st), count = t => parseAns(t.ans, 999, x.choices).length; // 고치다 한 칸을 지우거나 더 쳤는지 세요
+  // 종이에 찍힌 이름과 같은 구분(A·B)으로 보여 줘야 손에 든 답안지와 견줄 수 있어요
+  const L = nameLabels(st, true), count = t => parseAns(t.ans, 999, x.choices).length; // 고치다 한 칸을 지우거나 더 쳤는지 세요
   // 빈칸이 많은 답안지를 거꾸로 찍어도 이 시험·이 반 학생 번호가 나오는 쪽으로 읽어요
   const xid = hash(x.id, 4), sids = new Set(st.map(p => hash(p.id, 16))), known = (s, e) => e === xid && sids.has(s);
-  const draw = () => {
+  const look = () => {
     const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
-    const need = items.filter(t => t.err || t.warn.length || !t.sid || used[t.sid] > 1).length;
-    out.innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${need ? `확인이 필요한 답안지가 ${need}장 있습니다. 표시된 줄을 확인해 주세요.` : '모두 정상적으로 인식되었습니다. 추가로 확인할 내용이 없습니다.'}</p>${items.map((t, i) => t.err
+    const warn = t => !!(t.warn.length || !t.sid || used[t.sid] > 1), need = items.filter(t => t.err || warn(t)).length;
+    return { warn, sum: need ? `확인이 필요한 답안지가 ${need}장 있습니다. 표시된 줄을 확인해 주세요.` : '모두 정상적으로 인식되었습니다. 추가로 확인할 내용이 없습니다.',
+      why: t => [...t.warn, !t.sid ? '이름을 인식하지 못했습니다. 학생을 선택해 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생의 답안지가 두 장입니다' : ''].filter(Boolean).join(' · ') || '확인할 내용 없음' };
+  };
+  // 학생을 고를 때 목록을 통째로 다시 그리면 초점이 사라져 키보드로 이어서 고를 수 없어요. 표시와 안내 글만 고쳐요
+  const mark = () => { const v = look(); $('p', out).textContent = v.sum; $$('.acscan[data-k]').forEach(r => { const t = items[+r.dataset.k]; r.classList.toggle('warn', v.warn(t)); r.lastElementChild.textContent = v.why(t); }); };
+  const draw = () => {
+    const v = look();
+    out.innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${v.sum}</p>${items.map((t, i) => t.err
       ? `<div class="acscan bad"><b>${esc(t.name)}</b><span>${t.err === true ? '이 사진은 인식할 수 없습니다. 네 모서리가 모두 보이도록 다시 촬영해 올려 주세요.' : esc(t.err)}</span></div>`
-      : `<div class="acscan${t.warn.length || !t.sid || used[t.sid] > 1 ? ' warn' : ''}" data-k="${i}">
+      : `<div class="acscan${v.warn(t) ? ' warn' : ''}" data-k="${i}">
         <select aria-label="${esc(t.name)} 학생 선택">${['<option value="">학생 선택</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(L[s.id])}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
         <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="${esc(t.name)} 읽은 답">
         <span class="acsc"></span>
-        <small>${[...t.warn, !t.sid ? '이름을 인식하지 못했습니다. 학생을 선택해 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생의 답안지가 두 장입니다' : ''].filter(Boolean).map(esc).join(' · ') || '확인할 내용 없음'}</small></div>`).join('')}
+        <small>${esc(v.why(t))}</small></div>`).join('')}
       <button class="btn pri" id="acscansave">확인 완료, 모두 저장</button></div>`;
     $$('.acscan[data-k]').forEach(row => {
       const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
       const live = () => { const g = A.grade(x, fullAns(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>${count(t) === x.n ? '' : ` <em>${count(t)}/${x.n}</em>`}`; };
-      a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; draw(); }; live();
+      a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; mark(); }; live();
     });
     $('#acscansave')?.addEventListener('click', async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
@@ -68,7 +78,8 @@ export function wireScan(ctx, x, st, byR, done) {
       const miss = items.filter(t => !t.err && !t.sid).length, dup = ok.length - new Set(ok.map(t => t.sid)).size;
       // 손으로 고친 점수를 모르고 덮어쓰지 않게, 이미 채점한 학생이 있으면 알려 줘요
       const over = new Set(ok.filter(t => had.has(t.sid)).map(t => t.sid)).size;
-      const warn = [miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
+      const other = ok.filter(t => t.other).length;
+      const warn = [other ? `다른 시험의 답안지로 보이는 ${other}장도 이 시험의 정답으로 채점됩니다.` : '', miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
       if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
       for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); }
         toast(`${new Set(ok.map(t => t.sid)).size}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
@@ -88,7 +99,7 @@ export function wireScan(ctx, x, st, byR, done) {
         const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
         if (hits.length > 1) warn.unshift(`${hits.map(p => L[p.id]).join('·')} 중 누구의 답안지인지 구분하지 못했습니다`);
         if (r.xid !== xid) warn.unshift('다른 시험의 답안지로 보입니다');
-        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), warn });
+        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), warn, other: r.xid !== xid });
       } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
       await new Promise(res => setTimeout(res, 0));
       if (!out.isConnected) return; // 읽는 동안 다른 탭·화면으로 갔어요

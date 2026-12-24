@@ -99,7 +99,6 @@ export function setup() {
     <p class="stage-hint" role="status" id="mix-note" hidden></p>
     ${mode === 'suneung' ? `<p class="stage-hint enote">영어 듣기 25분 동안에는 주변 소리가 멈춥니다. 듣기 음원은 따로 재생하세요.</p>` : ''}
     </section>
-    </div>
     <details class="card stage-aid">
     <summary>${icon('target')}연습 도우미<small>검토 시간 · 돌발 상황 · 구간 목표</small>${icon('arrow')}</summary>
     <div class="stage-options">
@@ -110,11 +109,14 @@ export function setup() {
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>
     </div></details>
+    </div>
   </div>
     <div class="fstart"><div id="exam-summary" aria-live="polite"></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
   </form>`;
   bindResume(setup);
-  const f = $('#f');
+  const f = $('#f'), list = $('.stage-scroll', f);
+  // PC에서는 스크롤 막대가 자리를 차지합니다. 그 폭만큼 시작 바도 들여 카드와 오른쪽 끝을 맞춥니다.
+  new ResizeObserver(() => f.style.setProperty('--stage-bar', `${list.offsetWidth - list.clientWidth}px`)).observe(list);
   $('#to-sound').onclick = () => {
     $('#setup-audio').scrollIntoView({ block: 'start' });
     ($('#setup-broadcast .bc-play:enabled') || $('#setup-mix')).focus({ preventScroll: true });

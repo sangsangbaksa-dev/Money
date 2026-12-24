@@ -8,6 +8,7 @@ import { cleanTags, exportStats, gradeOf, heatData, importStats, maxOf, nextExam
 import { bindReflect } from '../exam/reflect.js';
 import { replayFor, sameExam, latestComparable } from '../lib/exam-record.js';
 import { replayed } from './replay.js';
+import { fileKeys } from './photo.js';
 import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
 import { safeBackupTree } from '../lib/backup-data.js';
@@ -49,7 +50,7 @@ export function records() {
   const timed = cmp.filter(r => r.used > 0), avgUsed = timed.length ? Math.round(timed.reduce((a, r) => a + r.used, 0) / timed.length) : 0;
   const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
-  <div class="chips">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <div class="chips" role="group" aria-label="과목">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === pick}">${esc(s)}</button>`).join('')}</div>
   <section class="grid4">
     <div class="tile"><span>응시</span><b>${rs.length}<small>회</small></b></div>
     <div class="tile"><span>평균${unit}</span><b>${avg}</b></div>
@@ -73,7 +74,7 @@ export function records() {
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().slice(0, shown).map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
     <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeOf(r) && `${esc(gradeOf(r))}등급`, r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${retries.get(r) ? `<button class="btn replay-past" data-replay="${esc(r.id)}">놓친 ${retries.get(r)}칸 다시 마킹</button>` : ''}
@@ -86,7 +87,8 @@ export function records() {
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
   $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = rs.find(x => String(x.id) === el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); }));
-  $$('[data-s]').forEach(b => b.onclick = () => { store.set('recPick', b.dataset.s); records(); });
+  // 과목을 바꾸면 화면을 다시 그리니, 누른 과목 단추로 초점을 돌려놔요
+  $$('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; store.set('recPick', s); records(); $$('[data-s]').find(x => x.dataset.s === s)?.focus({ preventScroll: true }); });
   $$('[data-replay]').forEach(b => b.onclick = () => {
     const r = rs.find(x => String(x.id) === b.dataset.replay);
     if (r) go('drill', { replayId: r.id });
@@ -157,7 +159,7 @@ export function weakplanPayload(R) {
   const days = nx ? nx.dday : g.dday.date && dayDiff(g.dday.date) >= 0 ? dayDiff(g.dday.date) : null;
   return { subjects, bins, days, exam: nx ? String(nx.name).slice(0, 30) : g.dday.date ? g.dday.label : '' };
 }
-export const backupCard = () => `<div class="card tools"><span class="muted">시험 기록과 분석을 따로 보관합니다. 암기 카드 등은 도구의 데이터 관리에서 백업하고 시험지 파일은 원본을 보관하세요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
+export const backupCard = () => `<div class="card tools"><span class="muted">시험 기록과 분석을 따로 보관합니다. 암기 카드 등은 도구의 데이터 관리에서 백업하고 시험지 파일은 원본을 보관하세요.</span><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>`;
 export function bindBackup() {
   const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), photoNotes: photoNotes(), ...exportStats() });
   $('#exp').onclick = () => {
@@ -167,6 +169,7 @@ export function bindBackup() {
     finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
   };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
+  fileKeys($('#imp'));
   $('#imp').onchange = async e => {
     try {
       const input = e.target, f = input.files[0], accountCurrent = accountGuard();

@@ -39,9 +39,10 @@ el('#exg-ren').onclick(); el('#exg-renin').value = '고1 1학기'; el('#exg-reno
 assert.equal(store.get('ex.grade')?.sems[0].name, '고1 1학기', '처음 학기 이름 바꾸기가 저장됨');
 
 // 처음 쓰는 학생의 홈: 목표일을 안 정해도 2028학년도 수능(2027년 11월 18일) D-day가 보이고, 정한 목표일은 그대로 우선합니다.
-const ls = new Map(), nodes = {}, node = () => ({ innerHTML: '', textContent: '', dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, insertAdjacentHTML() {}, querySelectorAll: () => [], elements: {} });
+const ls = new Map(), nodes = {}, node = () => ({ innerHTML: '', textContent: '', dataset: {}, style: {}, closest: () => null, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, insertAdjacentHTML() {}, querySelectorAll: () => [], elements: {} });
 globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k), key: i => [...ls.keys()][i], get length() { return ls.size; } };
 globalThis.document = { ...node(), body: node(), documentElement: node(), querySelector: s => (nodes[s] ||= node()), createElement: node };
+const heard = {}; globalThis.document.addEventListener = (t, f) => (heard[t] ||= []).push(f);
 globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.location = new URL('https://example.test/'); globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const { home } = await import('../public/js/views/home.js');
 const RealDate = Date, at = day => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [day + 'T09:00:00'])); } }; };
@@ -50,6 +51,39 @@ at('2026-12-24'); assert.equal(goal(), '2028 수능 D-329'); assert.equal(ls.has
 at('2027-11-18'); assert.equal(goal(), '2028 수능 D-DAY');
 at('2027-11-19'); assert.equal(goal(), '목표일 정하기');
 at('2026-12-24'); ls.set('md.goals', JSON.stringify({ dday: { label: '6월 모의평가', date: '2027-06-03' }, targets: {} })); assert.equal(goal(), '6월 모의평가 D-161');
+// 목표 화면의 날짜 칸도 홈의 D-day와 같은 날로 채워 두고, 한 번이라도 저장했으면(날짜를 비웠어도) 그 값을 그대로 둡니다.
+const { goals } = await import('../public/js/views/goals.js');
+const form = () => { goals(); const h = nodes['#app'].innerHTML; return [h.match(/name="label" value="([^"]*)"/)[1], h.match(/name="date" type="date" value="([^"]*)"/)[1]]; };
+ls.delete('md.goals'); at('2026-12-24'); assert.deepEqual(form(), ['2028 수능', '2027-11-18']); assert.equal(ls.has('md.goals'), false, '열기만 해서는 저장하지 않음');
+at(form()[1]); assert.equal(goal(), '2028 수능 D-DAY', '홈의 D-day와 같은 날');
+at('2027-11-19'); assert.deepEqual(form(), ['수능', '']);
+at('2026-12-24'); for (const [label, date] of [['6월 모의평가', '2027-06-03'], ['수능', '']]) { ls.set('md.goals', JSON.stringify({ dday: { label, date }, targets: {} })); assert.deepEqual(form(), [label, date]); }
+ls.set('md.goals', JSON.stringify({ targets: { 국어: 90 } })); assert.deepEqual(form(), ['2028 수능', '2027-11-18']);
+
+// 할 일을 지우면 '되돌리기'가 뜨고, 있던 자리로 돌아옵니다.
+const { study } = await import('../public/js/views/study.js');
+let shown = [];
+globalThis.document.createElement = () => { const n = { ...node(), kids: [], remove() { shown = shown.filter(x => x !== n); }, append(...k) { n.kids.push(...k); }, contains: () => false }; return n; };
+const find = globalThis.document.querySelector; globalThis.document.querySelector = s => (s === '.askcard' || s === '.dlg' ? null : find(s));
+globalThis.document.body.append = t => { shown.push(t); }; globalThis.document.querySelectorAll = s => (s === '.toast' ? [...shown] : []);
+const day = '2026-12-24', put = l => { ls.set('md.todos', JSON.stringify({ [day]: l.map(t => ({ t, done: t === '나' })) })); study(); }, left = (d = day) => JSON.parse(ls.get('md.todos'))[d].map(x => x.t + (x.done ? '✓' : '')).join();
+const del = i => nodes['#todo'].onclick({ detail: 0, target: { closest: () => ({ dataset: { del: String(i) } }) } }), undo = (t = shown.at(-1)) => t.kids[0].onclick({ detail: 0 });
+put(['가', '나', '다']); del(1); assert.equal(left(), '가,다'); assert.equal(shown.length, 1); assert.equal(shown[0].kids[0].textContent, '되돌리기');
+undo(); assert.equal(left(), '가,나✓,다', '같은 자리에 체크한 그대로'); assert.equal(shown.length, 0, '누르면 알림이 사라져 두 번 누를 수 없음');
+put(['가', '나', '다']); del(0); del(0); assert.equal(shown.length, 1, '되돌리기 알림은 마지막 것 하나만'); undo(); assert.equal(left(), '나✓,다');
+put(['가', '가', '나']); del(1); undo(); assert.equal(left(), '가,가,나✓', '이름이 같은 할 일');
+// 되돌리기 전에 다른 기기에서 목록이 바뀌어 와도 그 목록에 더하기만 하고, 이미 돌아와 있으면 또 넣지 않습니다.
+put(['가', '나', '다']); del(2); ls.set('md.todos', JSON.stringify({ [day]: [{ t: '새 일', done: false }] })); undo(); assert.equal(left(), '새 일,다');
+put(['가', '나']); del(0); ls.set('md.todos', JSON.stringify({ [day]: [{ t: '나', done: true }, { t: '가', done: false }] })); undo(); assert.equal(left(), '나✓,가');
+// 지운 뒤 자정이 지나도 지운 날의 목록으로 돌아가고 새 날 목록은 그대로입니다.
+put(['가', '나']); del(0); at('2026-12-25'); undo(); assert.equal(left(), '가,나✓'); assert.equal(JSON.parse(ls.get('md.todos'))['2026-12-25'], undefined);
+// 그사이 계정이 바뀌면 앞 사람의 할 일을 넣지 않습니다.
+at(day); put(['가', '나']); del(0); ls.set('md.owner', '"other"'); undo(); assert.equal(left(), '나✓');
+// 앱을 켜 둔 채 날이 바뀌면 홈도 다시 볼 때 한 번만 새로 그립니다(어제의 D-day와 할 일이 남지 않게).
+const { registerViews, render: draw } = await import('../public/js/core/router.js');
+let drawn = 0; registerViews({ home: () => { drawn++; } }); at('2026-12-24'); draw('home'); globalThis.document.visibilityState = 'visible';
+const back = () => { drawn = 0; heard.visibilitychange.forEach(f => f()); return drawn; };
+assert.equal(back(), 0); at('2026-12-25'); assert.equal(back(), 1); assert.equal(back(), 0);
 globalThis.Date = RealDate;
 console.log('test-r3-13 통과');
 process.exit(0); // 계정 모듈의 타이머가 남아 있어 직접 끝냄

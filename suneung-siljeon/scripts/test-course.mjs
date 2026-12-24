@@ -75,6 +75,10 @@ test('makePlans: 학교에 없는 권장 과목을 알려 줌', () => {
   const R = C.makePlans(D, { grade: 1, major: C.matchMajor('의예과', D.majors), offered: ['대수', '미적분Ⅰ', '화학', '생명과학'], records: [] });
   assert.ok(R.missing.includes('미적분Ⅱ'));
 });
+test('scoreSummary: 같은 날 여섯 번 봤으면 가장 먼저 본 시험이 빠져요', () => {
+  const s = C.scoreSummary([0, 100, 100, 100, 100, 100].map(score => ({ subject: '국어', score, max: 100, date: '2026-12-24' })));
+  assert.equal(s.by['국어'].pct, 100); assert.equal(s.by['국어'].n, 5);
+});
 test('scoreSummary: 기록에서 가장 약한 영역', () => {
   const s = C.scoreSummary([{ subject: '국어', score: 80, max: 100, date: '2026-12-01' }, { subject: '수학', score: 40, max: 100, date: '2026-12-02' }]);
   assert.equal(s.weak, '수학'); assert.equal(s.by['수학'].pct, 40);

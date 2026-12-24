@@ -283,8 +283,11 @@ function oneReport(ctx, s, byR) {
 
 // 답안지: 학생마다 한 장. 네 모서리 표시(나중에 사진 채점에서 반듯하게 펴는 기준)와 시험·학생 이름이 찍혀 있어요
 function printHtml(org, cls, x, st) {
-  const L = nameLabels(st, true), list = st.length ? st.map(s => ({ ...s, name: L[s.id] })) : [{ id: '', name: '' }];
+  const L = nameLabels(st, true), own = nameLabels(st), list = st.length ? st.map(s => ({ ...s, name: L[s.id] })) : [{ id: '', name: '' }];
+  // 명단에서는 연락처 뒤 4자리로 구분하는 학생이 답안지에는 A·B로 찍혀요. 바꿔 나눠 주지 않게 누가 A인지 화면에서만 알려 줘요
+  const twins = st.filter(s => /\([A-Z]\)$/.test(L[s.id]) && own[s.id] !== L[s.id]);
   return `<div class="card"><p class="muted">학생 ${st.length}명의 이름이 한 장씩 인쇄됩니다.${st.length ? '' : ' 명단이 비어 있어 이름 칸이 빈 답안지 한 장만 인쇄됩니다.'} 인쇄 배율은 100%(실제 크기)로 설정해 주세요. 사진 채점은 이 답안지를 인식합니다.</p>
+    ${twins.length ? `<p class="acwarn acscr">이름이 같은 학생은 답안지에 A·B로 인쇄됩니다. 배부할 때 확인해 주세요. ${twins.map(s => `${esc(L[s.id])}: 명단의 ${esc(own[s.id])}`).join(' · ')}</p>` : ''}
     <button class="btn pri" id="acdoprint">${icon('print')} 답안지 인쇄</button></div>
   <div id="acsheets" class="acsheets">${list.map(s => sheetHtml(org, cls, x, s)).join('')}</div>`;
 }

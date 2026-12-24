@@ -21,8 +21,6 @@ import { exam } from './exam/session.js';
 import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
-import { academy, resetAcademy } from './views/academy.js';
-import { academyDemo } from './views/academy-demo.js';
 import { aiHub } from './views/ai-hub.js';
 import { course } from './views/course.js';
 import { openCards } from './views/cards.js';
@@ -54,10 +52,24 @@ import { welcome } from './views/welcome.js';
 
 window.addEventListener('error', e => toast('문제가 발생했습니다: ' + (e.message || '알 수 없는 오류')));
 window.addEventListener('unhandledrejection', e => { const m = String(e.reason?.message || e.reason || ''); toast(/failed to fetch|load failed|networkerror/i.test(m) ? '인터넷 연결을 확인해 주세요.' : '문제가 발생했습니다: ' + m); });
+// 학원 화면은 학생이 쓰지 않으므로 처음부터 받지 않고 열 때 받습니다. 서비스 워커 저장본에 들어 있어 인터넷이 없어도 열립니다.
+let acad = null, lazyTurn = 0;
+const resetAcademy = () => acad?.resetAcademy(); // 아직 연 적이 없으면 지울 것도 없습니다.
+const lazy = (title, load, draw) => () => {
+  const my = ++lazyTurn, v = document.body.dataset.view;
+  // 받는 동안 다른 화면으로 옮겼거나 다시 그리기 시작했으면 늦게 온 쪽은 그리지 않습니다.
+  const here = f => m => { if (my === lazyTurn && document.body.dataset.view === v) f(m); };
+  app.innerHTML = head(title) + '<div class="card acload">불러오는 중…</div>';
+  load().then(here(draw), here(() => {
+    app.innerHTML = head(title) + '<div class="card"><p>화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p><button class="btn" id="lazyre">다시 시도</button></div>';
+    $('#lazyre').onclick = () => location.reload(); // 한 번 실패한 모듈은 같은 문서에서 다시 받지 못하는 브라우저가 있습니다.
+  }));
+};
 // 해시(#home 등) → 화면 함수
-registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, academy, room, challenge, course,
+registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, room, challenge, course,
+  academy: lazy('학원용', () => import('./views/academy.js').then(m => (acad = m)), m => m.academy()),
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
-  acdemo: () => academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy')) });
+  acdemo: lazy('예시 반 (가짜 데이터)', () => import('./views/academy-demo.js'), m => m.academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy'))) });
 tabOf.room = tabOf.challenge = 'study';
 addTool({ id: 'room', view: 'room', group: 'study', icon: 'room', title: '스터디방', sub: '초대 코드로 친구와 공부 시간 순위' });
 addTool({ id: 'challenge', view: 'challenge', group: 'study', icon: 'medal', title: '공부 인증 챌린지', sub: '7일 연속 2시간 같은 목표, 완주 배지' });
@@ -127,17 +139,24 @@ function handleAuth(u) {
   }
   // 같은 학생의 초기 세션 확인으로 방금 선택한 과목과 입력이 초기화되면 안 됩니다.
   if (u && !changed && !acct.isRecovering() && acct.kind() !== 'academy' && ['setup', 'drill'].includes(view())) return;
+  // 계정 확인이 늦게 끝나도 같은 사람이면 적던 글과 골라 둔 파일을 지우지 않습니다.
+  if (u && !changed && !acct.isRecovering() && typing()) return;
   // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
   if (!['exam', 'score'].includes(view()) || !u || acct.isRecovering()) render(view());
 }
 acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
-// 커서가 밖에 있어도 적다 만 칸이 있으면 그대로 둬요
-const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])').some(el => el.value !== el.defaultValue);
+// 커서가 밖에 있어도 적다 만 칸이나 골라 둔 파일이 있으면 그대로 둬요
+const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => (el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue));
+const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy', 'drill'].includes(v) && !typing()) render(v); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); });
+// 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
+let homeDay = today();
+onNavigate(() => { homeDay = today(); });
+const newDay = () => { if (document.visibilityState === 'visible' && view() === 'home' && homeDay !== today() && !unsent() && !$('.dlg')) render('home'); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); newDay(); });
 // 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
-setInterval(() => { if (document.visibilityState === 'visible') pushMine(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible') pushMine(); newDay(); }, 60000);
 if (acct.configured) acct.init().then(u => {
   // 초기 세션 이벤트가 늦거나 생략돼도 만료와 계정 종류를 확인합니다.
   if (!checkedSession && (u || lastUid)) handleAuth(u);

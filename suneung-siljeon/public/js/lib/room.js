@@ -3,17 +3,20 @@
 import { configured, currentUser, db } from './account.js';
 
 export const ready = () => configured && !!currentUser();
-// 응답 없이 멈추는 네트워크에서 단추와 화면이 잠긴 채로 남지 않게 15초에서 끊어요
+// 응답 없이 멈추는 네트워크에서 단추와 화면이 잠긴 채로 남지 않게 15초에서 끊어요.
+// 요청은 이미 보냈으니 서버에서는 끝났을 수도 있어요. 화면이 구별할 수 있게 'timeout'으로 알려요
 const run = async q => {
   let timer;
   try {
-    const { data, error } = await Promise.race([q, new Promise((_, no) => { timer = setTimeout(() => no(new Error('network')), 15000); })]);
+    const { data, error } = await Promise.race([q, new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), 15000); })]);
     if (error) throw new Error(error.message);
     return data;
   } finally { clearTimeout(timer); }
 };
 const T = async t => (await db()).from(t);
-export const cleanNick = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
+// 글자 수로 자르다 그림 글자가 반쪽만 남으면 서버가 요청을 통째로 거절해서 그 반쪽은 빼요
+const cut = (v, n) => v.trim().slice(0, n).replace(/[\ud800-\udbff]$/, '').trim();
+export const cleanNick = v => cut(String(v ?? '').replace(/\s+/g, ' '), 12);
 // 초대 코드 8자. 받은 문장이나 주소를 통째로 붙여도 코드만 찾아요.
 //  1) "코드: AB12CD34"나 주소의 ?room= 뒤  2) 서버가 만드는 글자(0·1·I·O 없음)로만 된 8자 덩어리  3) 코드만 띄어 적은 것
 // 코드가 없는 글은 아무 8자나 잘라 보내지 않고 ''를 돌려줘요(틀린 코드는 10분에 10번까지만 받아서)
@@ -47,7 +50,7 @@ export async function myRooms() {
   const rows = await run((await T('sr_members')).select('nick, room:sr_rooms(id, name, code, owner)').eq('user_id', me));
   return (rows || []).filter(r => r.room).map(r => ({ ...r.room, nick: r.nick, mine: r.room.owner === me }));
 }
-export const createRoom = async (name, nick) => run((await db()).rpc('sr_create', { p_name: String(name ?? '').trim().slice(0, 30) || '우리 스터디방', p_nick: cleanNick(nick) }));
+export const createRoom = async (name, nick) => run((await db()).rpc('sr_create', { p_name: cut(String(name ?? ''), 30) || '우리 스터디방', p_nick: cleanNick(nick) }));
 // 틀린 코드면 서버가 null을 줘요(시도 횟수를 세려고 예외 대신)
 export const joinRoom = async (code, nick) => { const id = await run((await db()).rpc('sr_join', { p_code: cleanCode(code), p_nick: cleanNick(nick) })); if (!id) throw new Error('invalid code'); return id; };
 export const newCode = async room => run((await db()).rpc('sr_new_code', { p_room: room }));
