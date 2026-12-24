@@ -4,7 +4,7 @@ import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
   ARCHIVES, importRecordings, importRecordingFiles, installed, archiveComplete, prepareRecordings, broadcastLevel, saveLevel,
-  preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings,
+  preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings, recordingFor, hasRecording,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
 import { stepGain } from '../domain/data.js';
@@ -26,12 +26,13 @@ function packHTML() {
       <button type="button" class="bc-clear">녹음 삭제</button>
     </div>
     <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 원래 목소리와 타종을 유지하면서 현재 연습에 맞는 구간을 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
-    <p>ZIP 파일 또는 압축을 푼 녹음 폴더를 선택하세요. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
+    <p>ZIP 파일, 압축을 푼 폴더 또는 개별 원본 MP3를 선택하세요. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
     <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
       <input type="file" data-broadcast-zip accept=".zip,application/zip" hidden multiple>
       <button type="button" class="btn">ZIP 파일 선택</button>
     </div>
-    <div class="bc-folder"><input type="file" data-broadcast-folder webkitdirectory multiple hidden><button type="button" class="btn">압축 푼 폴더 선택</button><span>교시마다 폴더를 한 번씩 선택하세요.</span></div>
+    <div class="bc-folder"><input type="file" data-broadcast-folder webkitdirectory multiple hidden><button type="button" class="btn">압축 푼 폴더 선택</button><input type="file" data-broadcast-mp3 accept=".mp3,audio/mpeg" multiple hidden><button type="button" class="btn">MP3 파일 선택</button><span>일부 녹음만 불러와도 됩니다. 나머지는 나중에 추가하세요.</span></div>
+    <div class="bc-coverage"><b>과목별 원본 보관 현황 (2021학년도)</b><ul></ul><p>분모는 이 자료에서 지원하는 안내 개수입니다. 2028학년도 실제 방송 원고가 아니며, 지원하지 않는 안내는 화면에 표시합니다.</p></div>
     <small role="status"></small>
   </details>`;
 }
@@ -136,6 +137,12 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 원본 불러오기';
       q('.bc-manage').hidden = !have.length;
       q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
+      const coverage = Object.keys(names).filter(k => k !== 'naesin').map(k => {
+        const tracks = scriptFor(k, field('sys')).map(entry => recordingFor(k, entry.id)).filter(Boolean);
+        const count = tracks.filter(hasRecording).length;
+        return '<li data-key="' + k + '"><span>' + name(k) + '</span><strong>' + count + '/' + tracks.length + '</strong></li>';
+      }).join('');
+      q('.bc-coverage ul').innerHTML = coverage;
     }
   }
   function sync() {
@@ -195,7 +202,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
   };
   sync();
   if (!school) {
-    const file = q('[data-broadcast-zip]'), folder = q('[data-broadcast-folder]'), choose = q('.bc-files button'), folderChoose = q('.bc-folder button'), info = q('.bc-pack > small');
+    const file = q('[data-broadcast-zip]'), folder = q('[data-broadcast-folder]'), mp3 = q('[data-broadcast-mp3]'), choose = q('.bc-files button'), [folderChoose, mp3Choose] = q('.bc-folder').querySelectorAll('button'), info = q('.bc-pack > small');
     const toggle = q('.bc-switch'), clear = q('.bc-clear');
     const submit = form?.querySelector('[type=submit]');
     const startLabel = submit?.innerHTML;
@@ -204,7 +211,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       loading = value;
       // 누른 버튼이 잠시 꺼지면 포커스가 페이지 처음으로 빠집니다. 끝나면 그 버튼으로 돌려놓습니다.
       if (value) held = root.contains(document.activeElement) ? document.activeElement : null;
-      choose.disabled = folderChoose.disabled = toggle.disabled = clear.disabled = value;
+      choose.disabled = folderChoose.disabled = mp3Choose.disabled = toggle.disabled = clear.disabled = value;
       if (submit) {
         submit.disabled = value;
         if (value) submit.textContent = '방송 확인 중';
@@ -230,9 +237,9 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
     function manage(work, message) {
       if (pending) return;
       stop();
-      pending = Promise.resolve().then(work).then(() => {
+      pending = Promise.resolve().then(work).then(result => {
         dropAudioCache();
-        return message;
+        return typeof message === 'function' ? message(result) : message;
       }).finally(() => { pending = null; });
       return follow(pending);
     }
@@ -244,11 +251,14 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       await manage(() => importRecordings(selected), '교시별 녹음을 저장했습니다. 미리듣기로 확인하세요.');
     };
     folderChoose.onclick = () => folder.click();
-    folder.onchange = async () => {
-      if (!folder.files.length) return;
-      const selected = [...folder.files]; folder.value = '';
-      await manage(() => importRecordingFiles(selected), '교시별 원본 MP3를 저장했습니다. 미리듣기로 확인하세요.');
+    mp3Choose.onclick = () => mp3.click();
+    const importMp3 = async input => {
+      if (!input.files.length) return;
+      const selected = [...input.files]; input.value = '';
+      await manage(() => importRecordingFiles(selected), count => '원본 MP3 ' + count + '개를 저장했습니다. 미리듣기로 확인하거나 나머지를 추가하세요.');
     };
+    folder.onchange = () => importMp3(folder);
+    mp3.onchange = () => importMp3(mp3);
     toggle.onclick = () => {
       const on = !preferOriginals();
       manage(() => selectOriginals(on), on ? '불러온 교시에 교육청 녹음을 사용합니다.' : '연습 방송을 사용합니다. 녹음은 기기에 보관됩니다.');

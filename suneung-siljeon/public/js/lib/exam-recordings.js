@@ -206,11 +206,11 @@ export async function forgetRecordings() {
 // 선택한 교시의 녹음이 있을 때는 그 자료에 없는 보조 안내를 다른 목소리로 읽지 않습니다.
 // 미리듣기 안내는 원본 미설치, 기기에 보관만 함, 해당 안내 부재를 구분합니다.
 export function originalAvailability(key, entry) {
-  if (!entry || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
+  const track = recordingFor(key, entry?.id);
+  if (!entry || !track || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
   if (!installed(key === 'lang2' ? 36922 : 36921)) return recordingReadState === 'ready' ? 'archive' : recordingReadState === 'unavailable' ? 'storage' : 'checking';
   if (!originals) return 'disabled';
-  const track = recordingFor(key, entry.id);
-  return !track ? 'cue' : hasRecording(track) ? 'ready' : 'incomplete';
+  return hasRecording(track) ? 'ready' : 'incomplete';
 }
 export function broadcastSource(key, entry, voice = 'on') {
   if (voice === 'off' || !entry || (key === 'eng' && entry.id === 'start')) return 'none';
@@ -269,9 +269,9 @@ async function unpack(file) {
 // 압축 해제 뒤 한글 파일명이 깨지거나 이름을 바꾸더라도 동일 원본만 저장합니다.
 async function unpackDirectory(files) {
   const mp3 = [...files].filter(f => /\.mp3$/i.test(f.name));
-  if (!mp3.length || mp3.length > 80) throw Error('교육청 녹음 MP3가 있는 폴더를 교시별로 선택해 주세요.');
+  if (!mp3.length || mp3.length > 80) throw Error('교육청 원본 MP3를 1~80개 선택하거나 녹음 폴더를 선택해 주세요.');
   if (!globalThis.crypto?.subtle) throw Error('최신 브라우저에서 HTTPS로 접속해 주세요.');
-  const clips = new Map(), seen = new Set(), packs = new Set();
+  const clips = new Map();
   for (const file of mp3) {
     const candidates = RECORDING_FINGERPRINTS.filter(row => row[2] === file.size);
     if (!candidates.length) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
@@ -280,14 +280,10 @@ async function unpackDirectory(files) {
     const row = candidates.find(r => r[3] === hash);
     if (!row) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
     const [pack, n] = row;
-    packs.add(pack); seen.add(hash);
     if (used.has(n) && !(pack === 36922 && n === 31)) clips.set(n, data.slice(0, 45 * 16000));
   }
-  for (const [pack, n, , hash] of RECORDING_FINGERPRINTS) {
-    if (packs.has(pack) && used.has(n) && !(pack === 36922 && n === 31) && !seen.has(hash)) {
-      throw Error('선택한 교시의 MP3가 빠져 있습니다. 압축을 푼 원본 폴더 전체를 선택해 주세요.');
-    }
-  }
+  // 원본의 일부 교시/안내만 있더라도 검증한 파일부터 보관합니다.
+  // 추가 선택은 기존 원본을 지우지 않으며 미설치 안내는 원본 없음으로 표시합니다.
   if (!clips.size) throw Error('재생할 수 있는 원본 방송을 찾지 못했습니다.');
   return clips;
 }
