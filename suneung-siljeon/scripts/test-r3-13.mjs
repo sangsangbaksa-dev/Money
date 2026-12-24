@@ -38,6 +38,23 @@ render();
 el('#exg-ren').onclick(); el('#exg-renin').value = '고1 1학기'; el('#exg-renok').onclick();
 assert.equal(store.get('ex.grade')?.sems[0].name, '고1 1학기', '처음 학기 이름 바꾸기가 저장됨');
 
+// 시험 당일 시간표: 2028은 통합사회 15:35·통합과학 16:30, 2027까지는 '4교시 탐구' 한 줄. 16시에 '일정이 모두 지났다'고 하지 않습니다.
+{
+  const { register: register2 } = await import('../public/js/views/feat/exam2.js');
+  const tab = { dataset: { dt: 'tt' } }, page = { innerHTML: '' }, Real = Date;
+  register2({ ...api, app: page, $$: s => (s === '[data-dt]' ? [tab] : []), recs: () => [], goalsData: () => ({}), today: () => '2026-12-24' });
+  const at4pm = sys => {
+    for (const k in mem) delete mem[k];
+    if (sys) store.set('cfg', { sys });
+    globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : ['2026-12-24T16:00:00'])); } };
+    views['ex-dday'](); tab.onclick(); globalThis.Date = Real;
+    return page.innerHTML;
+  };
+  for (const sys of ['', 'y28']) { const h = at4pm(sys); assert.match(h, /16:30 4교시 통합과학/); assert.match(h, /value="15:35"[\s\S]*?value="4교시 통합사회"/); }
+  const old = at4pm('y27'); assert.match(old, /오늘 일정이 모두 지났습니다/); assert.match(old, /value="4교시 탐구"/); assert.doesNotMatch(old, /통합/);
+  for (const k in mem) delete mem[k];
+}
+
 // 처음 쓰는 학생의 홈: 목표일을 안 정해도 2028학년도 수능(2027년 11월 18일) D-day가 보이고, 정한 목표일은 그대로 우선합니다.
 const ls = new Map(), nodes = {}, node = () => ({ innerHTML: '', textContent: '', dataset: {}, style: {}, closest: () => null, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, insertAdjacentHTML() {}, querySelectorAll: () => [], elements: {} });
 globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k), key: i => [...ls.keys()][i], get length() { return ls.size; } };
@@ -79,11 +96,30 @@ put(['가', '나']); del(0); ls.set('md.todos', JSON.stringify({ [day]: [{ t: '�
 put(['가', '나']); del(0); at('2026-12-25'); undo(); assert.equal(left(), '가,나✓'); assert.equal(JSON.parse(ls.get('md.todos'))['2026-12-25'], undefined);
 // 그사이 계정이 바뀌면 앞 사람의 할 일을 넣지 않습니다.
 at(day); put(['가', '나']); del(0); ls.set('md.owner', '"other"'); undo(); assert.equal(left(), '나✓');
+// 20점짜리 쪽지시험 기록만 있어도 수능 만점까지 목표를 적을 수 있고, 옛 100점 목표와 100점 내신 기록도 그대로 받습니다.
+{
+  const top = (s, records, targets = {}) => { ls.set('md.records', JSON.stringify(records.map((r, i) => ({ id: 'r' + i, date: day, score: 10, ...r })))); ls.set('md.goals', JSON.stringify({ targets })); goals(); return +nodes['#app'].innerHTML.match(new RegExp(`name="t:${s}" type="number" min="0" max="(\\d+)"`))[1]; };
+  assert.equal(top('국어', []), 100); assert.equal(top('국어', [{ subject: '국어', max: 20 }]), 100); assert.equal(top('통합사회', [{ subject: '통합사회', max: 20 }]), 50); assert.equal(top('통합과학', []), 50);
+  assert.equal(top('통합사회', [{ subject: '통합사회', max: 100 }]), 100); assert.equal(top('통합사회', [], { 통합사회: 80 }), 100); ls.delete('md.records');
+  const { badPhoto } = await import('../public/js/views/photo.js'); assert.match(badPhoto({ size: 31e6 }), /30MB보다 작은/); assert.match(badPhoto({ size: 2e6 }), /JPG나 PNG/);
+}
 // 앱을 켜 둔 채 날이 바뀌면 홈도 다시 볼 때 한 번만 새로 그립니다(어제의 D-day와 할 일이 남지 않게).
 const { registerViews, render: draw } = await import('../public/js/core/router.js');
 let drawn = 0; registerViews({ home: () => { drawn++; } }); at('2026-12-24'); draw('home'); globalThis.document.visibilityState = 'visible';
 const back = () => { drawn = 0; heard.visibilitychange.forEach(f => f()); return drawn; };
 assert.equal(back(), 0); at('2026-12-25'); assert.equal(back(), 1); assert.equal(back(), 0);
 globalThis.Date = RealDate;
+// 시험지로 OMR 만들기: 이어서 채점 카드의 단추를 눌러 보던 시험이 없어져도, 골라 둔 시험지와 적던 정답이 있는 화면은 다시 그리지 않습니다.
+{
+  const { S } = await import('../public/js/core/state.js'), { omrscan } = await import('../public/js/exam/scan.js');
+  const app = nodes['#app'], held = {}; let removed = 0;
+  globalThis.document.getElementById = id => (held[id] ||= { ...node(), addEventListener(t, f) { this[t] = f; } });
+  nodes['.resumerun'] = { ...node(), remove() { removed++; } };
+  S.run = { mode: 'naesin', cfg: {}, queue: [], i: 0, done: [{ title: '국어', spec: { min: 50 }, marks: { 1: [3] } }] };
+  omrscan();
+  assert.match(app.innerHTML, /채점하지 않은 답안이 있습니다/); assert.match(app.innerHTML, /id="scanq"/);
+  app.innerHTML += '<!--적던 내용-->'; S.run = null; held.resume.click();
+  assert.ok(app.innerHTML.endsWith('<!--적던 내용-->'), '입력하던 화면을 다시 그리지 않음'); assert.equal(removed, 1, '안내 카드만 치움');
+}
 console.log('test-r3-13 통과');
 process.exit(0); // 계정 모듈의 타이머가 남아 있어 직접 끝냄

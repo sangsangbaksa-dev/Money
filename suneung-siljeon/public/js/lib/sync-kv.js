@@ -86,7 +86,9 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
   const start = readObj('kvStamp'), base = readObj('kvBase'), wrote = Object.create(null), push = [], now = Date.now(), byKey = new Map(rows.map(r => [r.key, r]));
   // 이 기기가 계정과 한 번도 맞춘 적이 없으면(가입 전에 쓰던 기기) 나중에 저장한 쪽이 통째로 이기지 않고 양쪽을 합칩니다.
   // 이긴 쪽만 남기면 다른 쪽의 공부 기록·카드·오답이 모두 사라집니다.
-  const before = new Map(Object.entries(base)), first = read('lastSync') === null;
+  // 맞춘 적은 있는데 이 키만 기준이 없으면, 지난번에는 양쪽 다 없던 자료를 두 기기에서 따로 처음 만든 것입니다. 이때도 합칩니다.
+  // 기준이 하나도 없는 기기(kvBase를 쓰기 전 버전)는 지운 항목이 되살아나지 않게 예전 규칙을 따릅니다.
+  const before = new Map(Object.entries(base)), first = read('lastSync') === null || before.size > 0;
   let pulled = 0;
   for (const k of keys) {
     const r = byKey.get(k), spec = Object.hasOwn(SPEC, k) ? SPEC[k] : null;

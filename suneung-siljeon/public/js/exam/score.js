@@ -347,7 +347,7 @@ export function resultView(rec) {
     }
     if (await canStart(e.currentTarget)) startRun(again.mode, again.cfg);
   });
-  $('#next').onclick = () => (more ? score() : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
+  $('#next').onclick = () => (more ? (score(), window.scrollTo(0, 0)) : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }

@@ -9,7 +9,7 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
   const fill = (text, fresh) => {
     const r = parseKey(text, spec), got = { key: { ...r.key }, pts: includePoints ? { ...r.pts } : {} };
     seen = { key: { ...got.key }, pts: { ...got.pts } };
-    if (fresh) hand = { key: {}, pts: {} };
+    if (fresh || !text.trim()) hand = { key: {}, pts: {} };
     for (const k of ['key', 'pts']) for (const q in hand[k]) if (String(got[k][q] ?? '') === String(hand[k][q])) delete got[k][q];
     for (const [k, to] of [['key', target], ['pts', pts]]) {
       for (const q in last[k]) to[q] = base[k][q];

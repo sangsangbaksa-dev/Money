@@ -6,7 +6,7 @@ import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
-import { bindPhotoNotes, fileKeys, holdTyped, photoNoteCard } from './photo.js';
+import { badPhoto, bindPhotoNotes, fileKeys, holdTyped, photoNoteCard } from './photo.js';
 
 // ───────── 오답노트 ─────────
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
@@ -90,7 +90,7 @@ export function notes(options) {
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
         const current = accountGuard();
-        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!current() || !b.isConnected) return;
         const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit: it.unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
         if (current() && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
@@ -98,7 +98,7 @@ export function notes(options) {
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
         const current = accountGuard();
-        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast('사진을 읽을 수 없습니다.'); } }
+        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!image && !it.unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
         if (!current() || !b.isConnected) return;
         const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit: it.unit, short: !!it.short, ...IMG(image) }, b);

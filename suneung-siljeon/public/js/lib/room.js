@@ -18,13 +18,15 @@ const T = async t => (await db()).from(t);
 const cut = (v, n) => v.trim().slice(0, n).replace(/[\ud800-\udbff]$/, '').trim();
 export const cleanNick = v => cut(String(v ?? '').replace(/\s+/g, ' '), 12);
 // 초대 코드 8자. 받은 문장이나 주소를 통째로 붙여도 코드만 찾아요.
-//  1) "코드: AB12CD34"나 주소의 ?room= 뒤  2) 서버가 만드는 글자(0·1·I·O 없음)로만 된 8자 덩어리  3) 코드만 띄어 적은 것
+//  1) "코드: AB12CD34"나 주소의 ?room= 뒤  2) 서버가 만드는 글자(0·1·I·O 없음)로만 된 8자 덩어리
+//  3) 띄어 적은 코드(AB2C D3EF). 한글이 섞인 글에서는 한글 사이의 숫자를 이어 붙이지 않아요("MATH 3반 245쪽"은 코드가 아니에요)
 // 코드가 없는 글은 아무 8자나 잘라 보내지 않고 ''를 돌려줘요(틀린 코드는 10분에 10번까지만 받아서)
 export const cleanCode = v => {
   const s = String(v ?? '').normalize('NFKC').toUpperCase(), last = l => l[l.length - 1];
+  const made = t => /^[A-HJ-NP-Z2-9]{8}$/.test(t), bare = t => t.replace(/[^A-Z0-9]/g, ''), other = /(?:(?![A-Z])\p{L})+/u;
   const named = last([...s.matchAll(/(?:코드\s*:?\s*|[?&]ROOM=)([A-Z0-9]{8})(?![A-Z0-9])/g)])?.[1];
-  const real = last(s.split(/[^A-Z0-9]+/).filter(t => /^[A-HJ-NP-Z2-9]{8}$/.test(t))), rest = s.replace(/[^A-Z0-9]/g, '');
-  return named || real || (rest.length <= 9 ? rest.slice(0, 8) : '');
+  const real = last(s.split(/[^A-Z0-9]+/).filter(made)), rest = bare(s);
+  return named || real || (other.test(s) ? last(s.split(other).map(bare).filter(made)) || '' : rest.length <= 9 ? rest.slice(0, 8) : '');
 };
 // 친구에게 보낼 문장. 주소를 누르면 들어가기 칸에 코드가 채워져 있어요
 export const inviteText = (room, base) => `수능실전 스터디방 "${room.name}" 초대 코드: ${room.code}\n${new URL(`/?room=${room.code}#room`, base).href}`;

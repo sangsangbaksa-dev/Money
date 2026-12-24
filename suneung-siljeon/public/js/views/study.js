@@ -14,7 +14,7 @@ import { goalRecs } from '../widgets/stats.js';
 import { checkChallenge } from './challenge.js';
 import { pushMine } from './room.js';
 import { accountGuard } from '../lib/account-task.js';
-import { fileKeys } from './photo.js';
+import { badPhoto, fileKeys } from './photo.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
@@ -72,7 +72,7 @@ export function bindAsk() {
     const btn = e.currentTarget, current = accountGuard(); if (btn.disabled) return;
     const question = $('#askq').value.trim(), f = $('#askimg').files[0], subject = $('#asksub').value; store.set('askSub', subject);
     if (!question && !f) return toast('질문을 입력하거나 문제 사진을 선택해 주세요.');
-    let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast('사진을 읽을 수 없습니다.'); } finally { btn.disabled = false; } }
+    let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast(badPhoto(f)); } finally { btn.disabled = false; } }
     if (!current() || !btn.isConnected) return;
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
     if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }

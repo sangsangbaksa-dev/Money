@@ -36,6 +36,8 @@ for (const v of [sent, sent.split('\n')[0], sent.split('\n')[1], sent.toLowerCas
   assert.equal(R.cleanCode(v), 'K7MP2QXA', v);
 // 코드가 없는 글은 아무 8자나 잘라 보내지 않음(틀린 시도 10번 제한에 걸리지 않게)
 for (const v of ['수능실전 스터디방 들어와 https://suneungsiljeon.vercel.app/', '스터디방 같이 하자', 'https://suneungsiljeon.vercel.app/#room']) assert.equal(R.cleanCode(v), '', v);
+for (const v of ['STUDY 2반 10시', 'MATH 3반 245쪽 풀자', '10월 25일 MATH 7시', '2026-12-24 저녁 8시 30분 모임']) assert.equal(R.cleanCode(v), '', v);
+for (const v of ['코드 K7MP 2QXA 야', '1반 K7MP 2QXA', '수능실전 스터디방 "2028반" 초대 코드: K7MP 2QXA']) assert.equal(R.cleanCode(v), 'K7MP2QXA', v);
 assert.equal(R.cleanCode('AB12'), 'AB12');
 // 들어가기 칸이 붙여 넣은 문장을 자르지 않아야 함(maxlength가 9여서 "수능실전 스터디방"까지만 들어갔음)
 const { readFileSync } = await import('node:fs'), view = readFileSync(new URL('../public/js/views/room.js', import.meta.url), 'utf8');
