@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=fileURLToPath(new URL('../public/',import.meta.url)),{chromium}=createRequire(import.meta.url)('playwright');
+const browser=await chromium.launch({args:['--mute-audio']});
+try {
+  const p=await browser.newPage({serviceWorkers:'block'}), errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'application/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root))return r.abort();return r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''}));});
+  await p.goto('http://localhost/#setup');await p.waitForSelector('#f');
+  // Even with no files, cues absent in the supported source should not prompt an impossible import.
+  await p.selectOption('[name=voice]','original');
+  await p.selectOption('.bc-cue','w5');
+  assert.match(await p.textContent('.bc-track small'),/이 안내의 원본 없음/);
+  // These buffers are non-audio fixtures. Only this test digest maps marked sizes to the known hash.
+  // The app must still reject an unrelated or modified MP3 and keep previously stored tracks.
+  const before=await p.evaluate(async()=>{
+    const R=await import('/js/lib/exam-recordings.js'),{RECORDING_FINGERPRINTS:F}=await import('/js/lib/recording-fingerprints.js');
+    await R.prepareRecordings();
+    const digest=crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest=async(alg,data)=>{
+      const b=new Uint8Array(data),row=F.find(x=>x[2]===b.length&&x[1]===b[0]);
+      return row?Uint8Array.from(row[3].match(/../g).map(h=>parseInt(h,16))).buffer:digest(alg,data);
+    };
+    window.fixture=(n,bad=false)=>{const row=F.find(x=>x[1]===n), bytes=new Uint8Array(row[2]);bytes[0]=bad?0:n;return new File([bytes],'선택한-녹음.mp3',{type:'audio/mpeg'});};
+    try{const count=await R.importRecordingFiles([fixture(22),fixture(24)]);return {count,installed:R.installed(36921),complete:R.archiveComplete(36921),start:R.hasRecording(R.recordingFor('hist','start')),kor:R.hasRecording(R.recordingFor('kor','start'))};}catch(e){return {error:e.message};}
+  });
+  assert.deepEqual(before,{count:2,installed:true,complete:false,start:true,kor:false});
+  assert.match(await p.textContent('.bc-coverage [data-key=hist]'),/2\/6/);
+  assert.match(await p.textContent('.bc-coverage [data-key=kor]'),/0\/6/);
+  // Individual file input accepts additional verified originals; partial selection preserves prior tracks.
+  const payload=await p.evaluate(async()=>{const f=fixture(35);return {size:f.size};});
+  const bytes=Buffer.alloc(payload.size);bytes[0]=35;
+  await p.locator('[data-broadcast-mp3]').setInputFiles({name:'5교시 본령.mp3',mimeType:'audio/mpeg',buffer:bytes});
+  await p.waitForFunction(()=>/1개.*저장/.test(document.querySelector('.bc-pack > small').textContent));
+  const after=await p.evaluate(async()=>{
+    const R=await import('/js/lib/exam-recordings.js');
+    const reject=await R.importRecordingFiles([fixture(6),fixture(7,true)]).then(()=>false,()=>true);
+    return {reject,hist:R.hasRecording(R.recordingFor('hist','start')),lang:R.hasRecording(R.recordingFor('lang2','start')),uncommitted:R.hasRecording(R.recordingFor('kor','w10')),packs:[R.archiveComplete(36921),R.archiveComplete(36922)]};
+  });
+  assert.deepEqual(after,{reject:true,hist:true,lang:true,uncommitted:false,packs:[false,false]});
+  assert.match(await p.textContent('.bc-pack summary'),/1~4교시 \(일부\).*5교시 \(일부\)/);
+  assert.match(await p.textContent('.bc-coverage [data-key=lang2]'),/1\/6/);
+  await p.reload();await p.waitForSelector('#f');
+  const restored=await p.evaluate(async()=>{const R=await import('/js/lib/exam-recordings.js');await R.prepareRecordings();return [R.hasRecording(R.recordingFor('hist','start')),R.hasRecording(R.recordingFor('lang2','start'))];});
+  assert.deepEqual(restored,[true,true]);
+  assert.deepEqual(errors,[]);console.log('RECORDING IMPORT OK · verified subsets, incremental files, atomic rejection and persistence');
+}finally{await browser.close();}
