@@ -118,6 +118,9 @@
   .aconeh{flex-wrap:wrap}
 }
 @media screen and (max-width:520px){
+  /* 폰에서는 이름을 윗줄에, 설명을 아랫줄에. 한 줄에 두면 시험 이름이 한 글자씩 세로로 쪼개져요 */
+  button.acrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+  button.acrow :is(b,span){grid-column:1}button.acrow svg{grid-column:2;grid-row:1/span 2}
   .actabs{margin-inline:-2px;gap:6px}
   .actabs button{padding:9px 14px}
   .acscan{grid-template-columns:1fr 70px;gap:6px 8px;padding:12px 0}
@@ -170,7 +173,9 @@
 /* 누적 성적표 */
 .acbk-sort{margin:8px 0}
 .acbk-sort button{padding:6px 12px;min-height:36px;font-size:13px}
-.acbk{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.acbkw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.acbk{display:table;max-width:none}
+#acbk .acrow2>div{display:flex;gap:8px}
 .acbk th,.acbk td{white-space:nowrap;text-align:center}
 .acbk th:first-child,.acbk td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
 .acbk th small{font-weight:400;color:var(--ink3);display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
@@ -178,7 +183,7 @@
 .acbk .acbk-miss{color:var(--ink3);font-size:12px}
 .acbk .acbk-low,.acbk td.acbk-low{color:var(--bad,#d33);font-weight:600}
 .acbk-note{background:var(--soft,rgba(220,50,50,.08));border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
-@media print{body.acprinting .acbk{overflow:visible}body.acprinting .acbk-sort,body.acprinting #acbk .acrow2 div{display:none}body.acprinting #acbk{border:0;box-shadow:none}}
+@media print{body.acprinting .acbkw{overflow:visible}body.acprinting .acbk-sort,body.acprinting #acbk .acrow2 div{display:none}body.acprinting #acbk{border:0;box-shadow:none}}
 /* 처음 쓰는 학원: 시작 순서, 반 화면 다음 할 일 */
 .acstart h3{margin:0 0 2px}
 .acsteps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}

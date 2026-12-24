@@ -1,0 +1,51 @@
+// 실제 Service Worker가 두 버전을 교체하는 동안 시험/채점 자료가 보존되는지 검증합니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fillCandidate } from './candidate-fixture.mjs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright'), root=path.resolve(fileURLToPath(new URL('../public/',import.meta.url)));
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json','.pdf':'application/pdf','.mjs':'application/javascript'};
+let version='old';
+const srv=createServer(async(req,res)=>{try{
+ const name=decodeURIComponent(new URL(req.url,'http://local').pathname),f=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!f.startsWith(root+path.sep))throw Error('outside');
+ let b=await readFile(f);
+ if(name==='/js/config.js')b='export const CONFIG={};';
+ if(name==='/sw.js')b=b.toString().replace(/suneung-siljeon-v\d+/,"suneung-siljeon-fixture-"+version);
+ if(name==='/'||name==='/index.html'||name==='/2028.html')b=b.toString().replace('<head>','<head><meta name="fixture-release" content="'+version+'">');
+ res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});res.end(b);
+}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port+'/';
+const browser=await chromium.launch({args:['--mute-audio']});
+try{
+ const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await ctx.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+ await ctx.addInitScript(()=>{if(!sessionStorage.getItem('ready')){sessionStorage.setItem('ready','1');localStorage.setItem('md.seenWelcome','true');localStorage.setItem('md.mig','1');}});
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
+ await p.goto(base+'#setup');await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','kor');await p.selectOption('[name=omr]','digital');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.locator('#f [type=submit]').click();await p.waitForSelector('#omr');
+ const old=()=>p.evaluate(async()=>({marker:(await (await fetch('/index.html')).text()).match(/name="fixture-release" content="([^"]+)/)?.[1],keys:await caches.keys(),wait:!!(await navigator.serviceWorker.getRegistration())?.waiting}));
+ await p.locator('#omr .b[data-q="1"][data-v="3"]').click();
+ await fillCandidate(p);
+ const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html?set=2028&subject=kor#trial');await trial.waitForSelector('#ss-trial[open]');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ version='new';
+ await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
+ await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
+ let c=await old();assert.equal(c.marker,'old');assert.ok(c.keys.includes('suneung-siljeon-fixture-old-core')&&c.keys.includes('suneung-siljeon-fixture-new-core'));console.log('old held while exam');
+ await p.reload();await p.waitForSelector('#omr');assert.equal(await p.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await p.locator('#nm').inputValue(),'가상수험생');assert.equal((await old()).marker,'old');
+ await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
+ await p.fill('#paste','1'.repeat(45));
+ await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();r.waiting?.postMessage({type:'md-check-update'})});
+ await p.waitForTimeout(1800);assert.equal((await old()).marker,'old');console.log('old held while scoring');
+ await p.locator('#grade-btn').click();await p.waitForSelector('#next');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);
+ await p.goto(base+'#home');await p.waitForTimeout(1800);assert.equal((await old()).marker,'old','다른 탭의 공개 연습이 열린 채 새 버전이 활성화됨');
+ await trial.click('[data-act=close]');await trial.waitForFunction(()=>!document.querySelector('#ss-trial[open]'));
+ await p.waitForFunction(()=>document.querySelector('meta[name="fixture-release"]')?.content==='new',null,{timeout:20000});
+ c=await old();assert.equal(c.marker,'new');assert.ok(!c.keys.includes('suneung-siljeon-fixture-old-core'));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);console.log('new active after grading');
+ await trial.close();await ctx.unrouteAll({behavior:'wait'});await ctx.setOffline(true);await p.goto(base+'2028.html?range=fourth&start=19%3A00');await p.waitForSelector('#agenda-list');assert.equal(await p.locator('#plan-end').textContent(),'21:20');assert.equal(await p.locator('meta[name="fixture-release"]').getAttribute('content'),'new');
+ assert.deepEqual(errors,[]);console.log('SW LIFECYCLE OK');
+}finally{await browser.close();srv.close();}

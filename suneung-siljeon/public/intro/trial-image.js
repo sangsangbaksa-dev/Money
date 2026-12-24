@@ -100,13 +100,13 @@ export function saveTrialImage(subject, seed, summary, logo, buddy) {
   text('답은 같이, 결과는 각자.', 106, 1010, 53, 830, ink, 525);
   text('카메라로 QR을 비추면', 108, 1082, 38, 590, gray, 515);
   text('같은 10문항이 열립니다.', 108, 1134, 38, 590, gray, 515);
-  text('markingday.vercel.app', 108, 1191, 32, 700, blue, 480);
+  text('suneungsiljeon.vercel.app', 108, 1191, 32, 700, blue, 480);
   drawTrial(ctx, 679, 893, 7, seed, subject);
 
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
   if (!a.href.startsWith('data:image/png')) throw new Error('image');
-  a.download = summary ? 'suneung-siljeon-30s.png' : 'suneung-siljeon-invite.png';
+  a.download = summary ? 'suneungsiljeon-30s.png' : 'suneungsiljeon-invite.png';
   document.body.append(a);
   a.click();
   a.remove();

@@ -1,0 +1,195 @@
+// 정답 붙여넣기 테스트: node suneung-siljeon/scripts/test-answerkey.mjs
+import assert from 'node:assert/strict';
+import { keyNote, parseKey } from '../public/js/domain/answer-key.js';
+const t = (n, f) => { f(); console.log('  ok  ', n); };
+const kor = { q: 45 }, math = { q: 30, short: [16, 17, 18, 19, 20, 21, 22, 29, 30] };
+const vals = r => Object.values(r.key).join(',');
+t('한 줄 정답: 붙여 쓰기·띄어쓰기·동그라미', () => {
+  assert.equal(vals(parseKey('13524', { q: 5 })), '1,3,5,2,4');
+  assert.equal(vals(parseKey('13 5 24', { q: 5 })), '1,3,5,2,4');
+  assert.equal(vals(parseKey('①③⑤②④', { q: 5 })), '1,3,5,2,4');
+  assert.equal(vals(parseKey('1,3,5,2,4', { q: 5 })), '1,3,5,2,4');
+});
+t('모르는 문항(-, x, 0)은 비우고 자리는 지킴', () => assert.equal(vals(parseKey('1-5x0', { q: 5 })), '1,,5,,'));
+t('보기에 없는 숫자·넘친 개수 알림', () => {
+  const r = parseKey('1652431', { q: 5, nch: { 3: 4 } });
+  assert.deepEqual(r.over, [2, 3]); assert.equal(r.extra, 2);
+  assert.match(keyNote(r, 5), /2, 3번은 보기에 없는 숫자/); assert.match(keyNote(r, 5), /2개 더/);
+});
+t('수학: 쉼표로 하나씩', () => {
+  const k = [...'135241352413524', 12, 3, 24, 5, 18, 40, 7, ...'352413', 28, 110];
+  const r = parseKey(k.join(','), math);
+  assert.equal(vals(r), k.join(',')); assert.equal(r.extra, 0);
+});
+t('수학: 객관식은 붙여 쓰고 단답형은 띄어쓰기', () => {
+  const r = parseKey('13524 13524 13524 12 3 24 5 18 40 7 352413 28 110', math);
+  assert.equal(r.key[15], '4'); assert.equal(r.key[16], '12'); assert.equal(r.key[22], '7'); assert.equal(r.key[23], '3'); assert.equal(r.key[28], '3'); assert.equal(r.key[29], '28'); assert.equal(r.key[30], '110');
+});
+t('정답표: 번호·정답·배점 (단을 나눠 뒤섞인 순서)', () => {
+  const rows = [...Array(15)].flatMap((_, i) => [i + 1, i + 16, i + 31].map(q => `${q}\t${'①②③④⑤'[q % 5]}\t${q % 9 === 0 ? 3 : 2}`));
+  const r = parseKey('문항번호 정답 배점\n' + rows.join('\n'), kor);
+  assert.equal(r.table, true); assert.equal(Object.keys(r.key).length, 45);
+  assert.equal(r.key[1], '2'); assert.equal(r.key[45], '1'); assert.equal(r.pts[9], 3); assert.equal(r.pts[10], 2);
+  assert.match(keyNote(r, 45), /정답표에서 45문항.*배점 포함/);
+});
+t('정답표: "1번 ③", "1) 3" 처럼 번호와 정답만', () => {
+  const r = parseKey([...Array(20)].map((_, i) => `${i + 1}번 ${'①②③④⑤'[i % 5]}`).join('\n'), { q: 20 });
+  assert.equal(r.table, true); assert.equal(r.key[20], '5'); assert.deepEqual(r.pts, {});
+  assert.equal(parseKey('1) 3 2) 5 3) 1 4) 2 5) 4 6) 4', { q: 25 }).key[6], '4');
+});
+t('정답표: 소수 배점(2028 탐구 1.5점)과 수학 단답형', () => {
+  const r = parseKey([...Array(25)].map((_, i) => `${i + 1} ${i % 5 + 1} ${i % 5 ? 2 : 1.5}`).join(' '), { q: 25 });
+  assert.equal(r.pts[1], 1.5); assert.equal(r.pts[2], 2);
+  const m = parseKey([...Array(30)].map((_, i) => `${i + 1} ${math.short.includes(i + 1) ? (i + 1) * 4 : 3} 4`).join(' '), math);
+  assert.equal(m.key[30], '120'); assert.equal(m.key[1], '3');
+});
+t('한 줄 정답을 정답표로 잘못 읽지 않음', () => {
+  assert.equal(parseKey('1 2 3 4 5 1 2 3 4 5 1 2 3 4 5 1 2 3 4 5', { q: 20 }).table, false);
+  assert.equal(parseKey('3,1,5,2,4,1,3,2,5,4,1,2', { q: 45 }).table, false);
+});
+t('빈 글·글자뿐이면 안내', () => { assert.match(keyNote(parseKey('', kor), 45), /읽을 수 없습니다/); assert.match(keyNote(parseKey('정답', kor), 45), /읽을 수 없습니다/); });
+const rows = (n, at = {}) => [...Array(n)].map((_, i) => `${i + 1}\t${at[i + 1] ?? '①②③④⑤'[i % 5]}\t2`).join('\n');
+const want = (n, blank = []) => [...Array(n)].map((_, i) => blank.includes(i + 1) ? '' : String(i % 5 + 1)).join(',');
+t('제목 줄의 숫자는 답으로 읽지 않음', () => {
+  for (const head of ['2028학년도 수능 수학 영역', '2026년 3월 12일 고3 전국연합학력평가\n제 2 교시 수학 영역 (홀수형)']) {
+    const r = parseKey(`${head}\n문항번호\t정답\t배점\n${rows(20)}`, { q: 20 });
+    assert.equal(r.table, true); assert.equal(vals(r), want(20));
+    assert.equal(vals(parseKey(`${head}\n13524 13524`, { q: 10 })), '1,3,5,2,4,1,3,5,2,4');
+  }
+  for (const s of ['정답: 13524', '국어 정답: 13524', '수학 영역 정답 ① ③ ⑤ ② ④', '홀수형 1 3 5 2 4']) assert.equal(vals(parseKey(s, { q: 5 })), '1,3,5,2,4', s);
+});
+t('2028 예시 자료집 세로 목차와 표를 함께 복사해도 실제 답란만 읽음', () => {
+  // 실제 문제와 정답은 포함하지 않고 공개 자료집 홀수 쪽의 목차와 행 배치만 재현합니다.
+  const side=['Ⅰ','Ⅱ','부록',...'2028학년도수능예시문항문제지・정답표'];
+  const title=['www.kice.re.kr   www.suneung.re.kr','2028학년도 대학수학능력시험 예시문항','정 답 표','<국어> 영역'];
+  const header=['문항      문항      문항','정답 배점  정답 배점  정답 배점','번호      번호      번호'];
+  const answers=Array.from({length:15},(_,i)=>[i+1,i+16,i+31].map(q=>`${q}  ${'①②③④⑤'[(q-1)%5]}  2`).join('    '));
+  const raw=[...side,...title,...header,...answers].join('\n');
+  assert.equal(vals(parseKey(raw,kor)),want(45));
+  const tableLines=[...header,...answers],layout=title.slice();
+  for(let i=0;i<side.length;i++)layout.push((tableLines.shift()||'').padEnd(72,' ')+side[i]);
+  layout.push(...tableLines);
+  assert.equal(vals(parseKey(layout.join('\n'),kor)),want(45));
+  const broken=layout.map(l=>l.endsWith('부록')?l.slice(0,-2)+'기타':l).join('\n');
+  assert.equal(Object.keys(parseKey(broken,kor).key).length,0,'알 수 없는 여백까지 추정해 채우면 안 됨');
+  const sparse=Array.from({length:7},(_,i)=>[i+1,i+8,i+15,i+22].filter(q=>q<=25).map(q=>`${q}  ${'①②③④⑤'[(q-1)%5]}  ${q%2?1.5:2.5}`).join('    '));
+  const tab=[...header,...sparse];
+  const social=[...title.slice(0,-1),'<사회탐구> 영역',...side.map(c=>(tab.shift()||'').padEnd(83,' ')+c),...tab].join('\n');
+  const result=parseKey(social,{q:25});
+  assert.equal(vals(result),want(25));assert.equal(result.pts[1],1.5);assert.equal(result.pts[24],2.5);
+
+});
+t('복수 정답은 그 문항만 비우고 나머지는 제자리', () => {
+  for (const multi of ['①, ③', '①,③', '①③', '1, 3', '1/3', '① 또는 ③', '①, ③ (복수 정답)']) {
+    const r = parseKey(rows(20, { 3: multi }), { q: 20 });
+    assert.equal(vals(r), want(20, [3]), multi); assert.deepEqual(r.multi, [3], multi);
+    assert.match(keyNote(r, 20), /3번은 복수 정답/);
+  }
+  for (const text of ['① ② ①,③ ④ ⑤', '① ② ①, ③ ④ ⑤', '①\n②\n①, ③\n④\n⑤', '12 1/3 45', '1 2 3또는4 4 5']) {
+    const r = parseKey(text, { q: 5 });
+    assert.equal(vals(r), '1,2,,4,5', text); assert.deepEqual(r.multi, [3], text);
+  }
+  assert.equal(vals(parseKey('①, ②, ③, ④, ⑤', { q: 5 })), '1,2,3,4,5');
+  assert.equal(vals(parseKey('1,2,3,4,5 1,2,3,4,5', { q: 10 })), '1,2,3,4,5,1,2,3,4,5');
+});
+t('확신할 수 없으면 채우지 않고 이유를 안내', () => {
+  const bad = [
+    '13524\n모름 3\n13524', // 답 가운데 글자가 섞인 줄
+    '제2교시 수학 영역 1 3 5 2 4', // 숫자 붙은 제목과 답이 한 줄
+    rows(20, { 7: '⑨' }), // 번호를 짝지을 수 없는 표
+    rows(4), // 표의 일부만 붙임
+    '1번 ① 2번 ② 3번 ③',
+  ];
+  for (const text of bad) {
+    const r = parseKey(text, { q: 20 });
+    assert.equal(vals(r), '', text); assert.match(keyNote(r, 20), /채우지 않았습니다/, text);
+  }
+});
+t('표 가운데 버린 줄은 그 번호만 비움', () => {
+  const r = parseKey(rows(20, { 7: '없음' }), { q: 20 });
+  assert.equal(r.table, true); assert.equal(r.key[7], undefined); assert.equal(r.key[8], '3'); assert.equal(Object.keys(r.key).length, 19);
+});
+// 자주 쓰는 모양을 무작위 정답으로 많이 돌려요. 하나라도 밀리거나 거부하면 안 돼요
+let sd = 7; const rnd = n => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) % n;
+const C = '①②③④⑤', by5 = (a, sep, end) => a.map((x, i) => x + ((i + 1) % 5 ? sep : i + 1 < a.length ? end : '')).join('');
+t('무작위 정답: 5개씩 줄바꿈·탭·쉼표·동그라미·빗금', () => {
+  for (const n of [10, 20, 25, 45]) for (let i = 0; i < 300; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), c = a.map(x => C[x - 1]), h = Math.floor(n / 10) * 5;
+    for (const text of [by5(a, ' ', '\n'), by5(a, '\t', '\n'), by5(a, '', ' '), by5(a, '', '\n'), by5(c, ' ', '\n'), by5(c, '', ' '), by5(c, '', ', '), by5(c, '', '/'),
+      c.slice(0, h).join('') + ', ' + c.slice(h).join(''), c.slice(0, h).join(' ') + ', ' + c.slice(h).join(' '), c.slice(0, h).join('') + ' / ' + c.slice(h).join('')]) {
+      const r = parseKey(text, { q: n }); assert.equal(vals(r), a.join(','), JSON.stringify([n, text, r.why]));
+    }
+  }
+});
+t('무작위 정답: 번호 붙은 표는 가로·세로 모두 제자리', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 100; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), five = f => { const o = []; for (let k = 0; k < n; k += 5) o.push(f(k)); return o.join('\n'); }, nums = k => [1, 2, 3, 4, 5].map(x => x + k).join(' ');
+    for (const text of [a.map((x, k) => `${k + 1} ${x} 2`).join('\n'), five(k => `문항 ${nums(k)}\n정답 ${a.slice(k, k + 5).join(' ')}`), five(k => `문항 ${nums(k)}\n정답 ${a.slice(k, k + 5).map(x => C[x - 1]).join(' ')}\n배점 2 2 3 2 2`),
+      five(k => `${nums(k)}\n${a.slice(k, k + 5).join(' ')}`), `문항 ${a.map((_, k) => k + 1).join(' ')} 정답 ${a.join(' ')}`]) {
+      const r = parseKey(text, { q: n }); assert.equal(r.table, true, text); assert.equal(vals(r), a.join(','), text);
+    }
+  }
+  assert.match(parseKey('문항 1 2 3 4 5\n정답 1 3 5 2', { q: 5 }).why, /짝지을 수 없어/);
+});
+t('무작위 정답: 범위(1~5 13524)와 정답 줄이 위에 있는 표', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 100; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), five = f => { const o = []; for (let k = 0; k < n; k += 5) o.push(f(k, a.slice(k, k + 5))); return o; }, nums = k => [1, 2, 3, 4, 5].map(x => x + k).join(' ');
+    for (const text of [five((k, v) => `${k + 1}~${k + 5} ${v.join('')}`).join('\n'), five((k, v) => `${k + 1}~${k + 5} ${v.join('')}`).join(' '), five((k, v) => `${k + 1}-${k + 5} ${v.map(x => C[x - 1]).join('')}`).join('\n'), five((k, v) => `${k + 1}번~${k + 5}번: ${v.join(' ')}`).join('\n'),
+      `1~${n}번 정답\n${by5(a, '', ' ')}`, `1~${n}번 정답: ${by5(a, '', ' ')}`, five((k, v) => `정답 ${v.join(' ')}\n문항 ${nums(k)}`).join('\n')]) assert.equal(vals(parseKey(text, { q: n })), a.join(','), JSON.stringify([n, text]));
+  }
+  assert.match(parseKey('1~5 13524\n6~10 1352', { q: 10 }).why, /짝지을 수 없어/);
+  assert.equal(vals(parseKey('1 3 - 2 4 5 1', { q: 7 })), '1,3,,2,4,5,1');
+});
+t('무작위 정답: 이름 없는 번호 줄, 줄마다 시작 번호, 가운뎃점', () => {
+  for (const n of [10, 20, 45]) for (let i = 0; i < 200; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), o = []; for (let k = 0; k < n; k += 5) o.push([k + 1, a.slice(k, k + 5)]);
+    for (const text of [`${a.map((_, k) => k + 1).join(' ')}\n${a.join(' ')}`, `${a.map((_, k) => k + 1).join('\t')}\n${a.map(x => C[x - 1]).join('\t')}`, o.map(([k, v]) => `${k} ${v.join(' ')}`).join('\n'), o.map(([k, v]) => `${k}. ${v.join('')}`).join('\n'), o.map(([k, v]) => `${k} ${v.map(x => C[x - 1]).join('')}`).join('\n'), a.join('·'), a.map(x => C[x - 1]).join(' · ')]) assert.equal(vals(parseKey(text, { q: n })), a.join(','), JSON.stringify([n, text]));
+  }
+});
+t('무작위 정답: 군데군데 복수 정답이 있거나 덜 적어도 밀리지 않음', () => {
+  for (const [n, q] of [[45, 45], [34, 45], [20, 25], [20, 20]]) for (let i = 0; i < 400; i++) {
+    const a = [...Array(n)].map(() => 1 + rnd(5)), two = new Set([rnd(n), ...(i % 2 ? [rnd(n)] : [])]);
+    const r = parseKey(a.map((x, k) => (two.has(k) ? `${C[x - 1]}, ${C[x % 5]}` : C[x - 1])).join(' '), { q });
+    for (let k = 0; k < n; k++) assert.ok(!r.key[k + 1] || (!two.has(k) && r.key[k + 1] === String(a[k])) || (n + two.size === q), JSON.stringify([n, q, [...two], k, r]));
+  }
+});
+t('수학: 빗금으로 하나씩 나눈 정답', () => {
+  const short = [16, 17, 18, 19, 20, 21, 22, 29, 30];
+  for (let i = 0; i < 200; i++) { const a = [...Array(30)].map((_, k) => (short.includes(k + 1) ? 6 + rnd(120) : 1 + rnd(5))); assert.equal(vals(parseKey(a.join('/'), { q: 30, short })), a.join(',')); }
+});
+t('문제지 전체나 비정상적으로 긴 숫자는 분석하지 않고, 200문항 정답표는 읽음', () => {
+  for (const text of ['1'.repeat(100000), '1 '.repeat(100000), '1/3 '.repeat(100000), '1'.repeat(1025)]) {
+    const r = parseKey(text, { q: 45 }); assert.deepEqual(r.key, {}); assert.deepEqual(r.pts, {}); assert.match(r.why, /너무 깁니다/);
+  }
+  const rows = Array.from({ length: 200 }, (_, i) => `${i+1}\t${i%5+1}\t2`).join('\n');
+  const r = parseKey(rows, { q: 200 }); assert.equal(Object.keys(r.key).length, 200); assert.equal(r.key[200], '5'); assert.equal(r.pts[200], 2);
+});
+t('4자리 단답은 입력으로 인정하지 않음', () => {
+  const r = parseKey('1 1234 2', { q: 3, short: [2] }); assert.equal(r.key[1],'1'); assert.equal(r.key[2],''); assert.equal(r.key[3],'2'); assert.deepEqual(r.over,[2]);
+});
+t('단답형이 섞인 두 수학 배열: 가로·세로·범위와 붙여 쓴 객관식', () => {
+  for (const short of [[16,17,18,19,20,21,22,29,30],[22,23,24,25,26,27,28,29,30]]) {
+    for (let i=0;i<300;i++) {
+      const a=Array.from({length:30},(_,k)=>String(short.includes(k+1)?rnd(1000):rnd(5)+1));
+      const groups=[]; for(let k=0;k<a.length;k+=5) groups.push([k+1,a.slice(k,k+5)]);
+      const compact=[];let run='';for(let k=0;k<a.length;k++){if(short.includes(k+1)){if(run)compact.push(run);run='';compact.push(a[k]);}else run+=a[k];}if(run)compact.push(run);
+      for(const text of [a.join(' '),compact.join(' '),a.map((v,k)=>`${k+1} ${v} 3`).join('\n'),
+        groups.map(([k,v])=>`문항 ${v.map((_,j)=>k+j).join(' ')}\n정답 ${v.join(' ')}`).join('\n'),
+        groups.map(([k,v])=>`${k}~${k+v.length-1} ${v.join(' ')}`).join('\n')]) assert.equal(vals(parseKey(text,{q:30,short})),a.join(','),text);
+    }
+  }
+});
+t('단답형에 붙어 있는 답을 객관식처럼 쪼개 잘못 채우지 않음', () => {
+  const spec = { q:6, short:[4,5,6] };
+  for (const text of ['1~3 123\n4~6 123','문항 1 2 3\n정답 123\n문항 4 5 6\n정답 123','12312345']) assert.deepEqual(parseKey(text,spec).key,{},text);
+  assert.deepEqual(parseKey('123123',spec).key,{1:'1',2:'2',3:'3',4:'123'});
+  assert.equal(vals(parseKey('１２３ １２３ ４５ ６',spec)), '1,2,3,123,45,6');
+});
+t('200문항 가로 표와 명시된 내신 소수 배점', () => {
+  const a=Array.from({length:200},(_,i)=>String(i%5+1));
+  assert.equal(vals(parseKey(`문항 ${a.map((_,i)=>i+1).join(' ')}\n정답 ${a.join(' ')}`,{q:200})),a.join(','));
+  const r = parseKey('문항번호 정답 배점\n1 1 12.25\n2 2 0\n3 3 17.75\n4 4 35\n5 5 35',{q:5});
+  assert.deepEqual(r.pts,{1:12.25,2:0,3:17.75,4:35,5:35});
+  assert.equal(vals(r),'1,2,3,4,5');
+});
+console.log('ANSWERKEY OK');

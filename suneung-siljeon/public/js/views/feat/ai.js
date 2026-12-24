@@ -1,17 +1,17 @@
-// 수능실전 기능 모듈: ai (마킹쌤 학습 도구)
+// 수능실전 기능 모듈: ai (실전쌤 학습 도구)
 // 개념 퀴즈 · 영단어 학습장 · 시간 배분 코치. 서술형 첨삭·요약 노트·불안 상담은 ai2.js
-// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 모두 이 기기(localStorage)에만 저장돼요.
+// 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화돼요.
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>마킹쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
+  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>실전쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
   const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
   const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트'], ['ai-mental', '불안 상담']];
-  const nav = cur => `<nav class="ai2-nav" aria-label="마킹쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+  const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
   const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
   const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
@@ -40,7 +40,7 @@ export function register(api) {
     return `<button class="ai2-ch ${cls}" data-qi="${qi}" data-n="${n}" aria-pressed="${pick === n}" ${graded ? 'disabled' : ''}><i>${n}</i><span>${esc(c)}</span></button>`;
   }).join('');
   async function newQuiz(btn, subject, unit, level) {
-    const seed = qSets().filter(s => s.subject === subject && s.unit === unit && s.level === level).length; // 같은 단원도 매번 새 문제를 받도록
+    const seed = Date.now(); // 지우고 다시 만들어도 저장해 둔 답이 아니라 새 문제를 받도록
     const j = await askAI('quiz', { subject, unit, level, seed }, btn);
     if (!j || !Array.isArray(j.questions) || !j.questions.length) return;
     const set = { id: uid(), at: Date.now(), subject, unit, level, questions: j.questions.slice(0, 5), picks: [], graded: false, score: 0 };
@@ -63,7 +63,7 @@ export function register(api) {
         </div>
         <div class="airow ai2-act">${aiBtn('qmake', '퀴즈 만들기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">마킹쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
+        <p class="ai2-fine">실전쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
       </section>
       <section class="card">
         <div class="ch"><h3>틀린 문제 다시 보기</h3><button class="link" data-to="wrong">${wrongOpen ? `${wrongOpen}문제 보기` : '열기'}</button></div>
@@ -230,16 +230,16 @@ export function register(api) {
   function paceStats(subject) {
     const all = arr(recs()).filter(r => r && r.subject), R = all.filter(r => !subject || r.subject === subject), last = R.slice(-12), limits = {};
     try { Object.values(subjects() || {}).forEach(s => { if (s && s.name && s.min) limits[s.name] = +s.min; }); } catch {}
-    const exams = last.map(r => ({ d: r.date, s: r.subject, sc: `${num(r.score)}/${num(r.max)}`, min: Math.round(num(r.used) / 60), lim: limits[r.subject] || null, w: arr(r.wrong).map(w => +(w && w.q)).filter(Boolean).slice(0, 30) }));
-    const bins = {}, paceSum = {}, paceN = {};
+    const exams = last.map(r => ({ d: r.date, s: r.subject, sc: `${num(r.score)}/${num(r.max)}`, min: Math.round(num(r.used) / 60), lim: r.limit > 0 ? Math.round(r.limit / 60) : r.type === 'suneung' ? limits[r.subject] || null : null, w: arr(r.wrong).map(w => +(w && w.q)).filter(Boolean).slice(0, 30) }));
+    const bins = {}, paceSum = {}, paceN = {}, maxQ = Math.max(10, ...last.flatMap(r => [num(r.total), ...arr(r.wrong).map(w => num(w && w.q))])); // 45문항 시험이면 마지막 구간은 41~45번
     last.forEach(r => {
-      arr(r.wrong).forEach(w => { const q = +(w && w.q); if (!q) return; const b = Math.floor((q - 1) / 10) * 10; const k = `${b + 1}~${b + 10}번`; bins[k] = (bins[k] || 0) + 1; });
+      arr(r.wrong).forEach(w => { const q = +(w && w.q); if (!q) return; const b = Math.floor((q - 1) / 10) * 10; const k = `${b + 1}~${Math.min(b + 10, maxQ)}번`; bins[k] = (bins[k] || 0) + 1; });
       arr(r.pace).forEach(p => { if (!p || p.sec == null) return; const k = `${num(p.s)}~${num(p.e)}번`; paceSum[k] = (paceSum[k] || 0) + num(p.sec); paceN[k] = (paceN[k] || 0) + 1; });
     });
     const pace = Object.fromEntries(Object.keys(paceSum).map(k => [k, Math.round(paceSum[k] / paceN[k])]));
     const withLim = exams.filter(x => x.lim && x.min), useRate = withLim.length ? Math.round((withLim.reduce((a, x) => a + x.min / x.lim, 0) / withLim.length) * 100) : null;
-    const worstBin = Object.entries(bins).sort((a, b) => b[1] - a[1])[0], slowBin = Object.entries(pace).sort((a, b) => b[1] - a[1])[0];
-    const avgMin = exams.length ? Math.round(exams.reduce((a, x) => a + x.min, 0) / exams.length) : 0;
+    const binTop = Object.entries(bins).sort((a, b) => b[1] - a[1]), worstBin = binTop[1]?.[1] === binTop[0]?.[1] && binTop.length > 1 ? ['여러 구간'] : binTop[0], slowBin = Object.entries(pace).sort((a, b) => b[1] - a[1])[0];
+    const timed = exams.filter(x => x.min), avgMin = timed.length ? Math.round(timed.reduce((a, x) => a + x.min, 0) / timed.length) : 0;
     return { n: last.length, exams, bins, pace, useRate, worstBin, slowBin, avgMin, subjects: [...new Set(all.map(r => r.subject))] };
   }
   function paceView(arg) {
@@ -255,15 +255,15 @@ export function register(api) {
         ${st.n ? `<div class="grid4 ai2-tiles">
           <div class="tile"><span>분석할 시험</span><b>${st.n}<small>번</small></b></div>
           <div class="tile"><span>평균 걸린 시간</span><b>${st.avgMin}<small>분</small></b></div>
-          <div class="tile"><span>제한 시간 대비</span><b>${st.useRate == null ? '-' : `${st.useRate}<small>%</small>`}</b></div>
-          <div class="tile"><span>많이 틀린 구간</span><b>${st.worstBin ? esc(st.worstBin[0]) : '-'}</b></div></div>
+          ${st.useRate == null ? '' : `<div class="tile"><span>제한 시간 대비</span><b>${st.useRate}<small>%</small></b></div>`}
+          <div class="tile txt"><span>많이 틀린 구간</span><b>${st.worstBin ? esc(st.worstBin[0]) : '-'}</b></div></div>
           ${Object.keys(st.bins).length ? `<h4 class="ai2-h">구간별 틀린 문항 수 (최근 ${st.n}번)</h4>${Object.entries(st.bins).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, v]) => `<div class="goalrow"><span>${esc(k)}</span><div class="meter"><i style="width:${Math.round((v / maxBin) * 100)}%"></i></div><b>${v}</b></div>`).join('')}` : '<p class="muted">최근 시험에서 틀린 문항이 없습니다.</p>'}
           ${st.slowBin ? `<p class="muted">시간이 가장 오래 걸린 구간은 <b>${esc(st.slowBin[0])}</b>(평균 ${fmt(st.slowBin[1])})입니다. 마킹한 때를 기준으로 어림한 값입니다.</p>` : ''}
           <div class="ai2-form"><label>다음에 볼 과목 ${subjSelect('pnext', sel || store.get('ai2.paceNext', ''), '정하지 않음')}</label></div>
           <div class="airow ai2-act">${aiBtn('pmake', '시간 전략 받기')}</div>${limitNote()}`
         : `<p class="ai2-empty">${sel ? '이 과목의 시험 기록이 없습니다.' : '아직 시험 기록이 없습니다. 모의고사를 한 번 보면 걸린 시간과 틀린 번호로 시간 전략을 짜 드립니다.'}</p><div class="row center"><button class="btn pri" data-go="setup">모의고사 보러 가기</button></div>`}
       </section>
-      ${open ? `<section class="card"><div class="ch"><h3>마킹쌤 시간 전략</h3><span class="muted">${when(open.at)} · ${esc(open.sub || '전체 과목')}</span></div><div class="aiout">${rich(open.text)}</div></section>` : ''}
+      ${open ? `<section class="card"><div class="ch"><h3>실전쌤 시간 전략</h3><span class="muted">${when(open.at)} · ${esc(open.sub || '전체 과목')}</span></div><div class="aiout">${rich(open.text)}</div></section>` : ''}
       ${hist.length > 1 ? `<section class="card"><div class="ch"><h3>지난 전략</h3></div><ul class="ai2-list">${hist.map(h => `<li><button class="ai2-item ${open && h.id === open.id ? 'cur' : ''}" data-open="${esc(h.id)}"><b>${when(h.at)} 전략</b><span>${esc(h.sub || '전체 과목')} · 시험 ${num(h.n)}번 기준</span></button><button class="link danger" data-del="${esc(h.id)}">지우기</button></li>`).join('')}</ul></section>` : ''}`);
     const ps = $('#psub'); if (ps) ps.onchange = () => { store.set('ai2.paceSub', ps.value); render('ai-pacecoach'); };
     root.onclick = async e => {

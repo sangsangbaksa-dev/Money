@@ -1,0 +1,67 @@
+import { validDay } from '../lib/calendar-day.js';
+// ───────── 암기 카드 빠른 퀴즈: 복습 간격 · 문제 만들기 · 하루 목표 (화면·저장과 떨어진 계산만) ─────────
+export const QUIZ_N = 10, QUIZ_GOAL = 2, QUIZ_SEC = 10;
+const n0 = v => (Number.isFinite(+v) ? Math.max(0, +v) : 0);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const plusDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const same = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+// 0 다시 · 1 어려움 · 2 보통 · 3 쉬움 (SM-2를 단순하게). 옛 카드에 칸이 없으면 새 카드로 봐요
+export function spaceCard(c, g, t) {
+  let ivl = n0(c.ivl), ease = +c.ease || 2.5, reps = n0(c.reps), lapses = n0(c.lapses);
+  if (g === 0) { ivl = 0; reps = 0; lapses++; ease -= .2; }
+  else if (g === 1) { ivl = Math.max(1, Math.round(ivl * 1.2)); ease -= .15; reps++; }
+  else if (g === 2) { ivl = !reps ? 1 : reps === 1 ? Math.max(3, ivl + 1) : Math.max(ivl + 1, Math.round(ivl * ease)); reps++; }
+  else { ivl = !reps ? 3 : Math.max(ivl + 2, Math.round(ivl * ease * 1.3)); ease += .15; reps++; }
+  ease = Math.round(Math.min(2.8, Math.max(1.3, ease)) * 100) / 100; ivl = Math.min(365, ivl);
+  return { ...c, ivl, ease, reps, lapses, due: plusDays(t, ivl) };
+}
+// 퀴즈 채점: 틀리면 처음으로. 맞히면 복습할 날이 된 카드만 간격을 늘려요
+// (같은 날 여러 판을 풀었다고 간격이 몇 달로 뛰지 않게)
+export function quizCard(c, ok, t) {
+  if (!ok) return spaceCard(c, 0, t);
+  return !c.due || c.due <= t ? spaceCard(c, 2, t) : c;
+}
+
+// 먼저 낼 순서: 틀려서 처음으로 돌아간 카드 → 복습할 날이 된 카드 → 새 카드 → 아직 날이 안 된 카드
+const rank = (c, t) => (c.due && c.due > t ? 3 : n0(c.reps) ? 1 : n0(c.lapses) ? 0 : 2);
+const shuffle = (a, rnd) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+// dir 'back' = 앞면을 보고 뒷면(뜻) 고르기, 'front' = 뒷면을 보고 앞면(단어) 고르기
+export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random, pool = cards } = {}) {
+  const to = dir === 'front' ? 'front' : 'back', from = to === 'back' ? 'front' : 'back';
+  const full = c => same(c.front) && same(c.back), out = [], used = new Set();
+  const order = shuffle(cards.filter(full), rnd).sort((a, b) => rank(a, t) - rank(b, t) || (rank(a, t) === 3 ? (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) : 0));
+  const all = pool.filter(full);
+  for (const c of order) {
+    if (out.length >= n) break;
+    const ask = same(c[from]); if (used.has(ask)) continue;
+    // 물어보는 말이 같은 카드(뜻이 여럿인 단어)의 답은 틀렸다고 할 수 없으니 보기에서 빼요
+    const seen = new Set(all.filter(x => same(x[from]) === ask).map(x => same(x[to]))), wrong = [];
+    for (const x of shuffle(all, rnd).sort((a, b) => (b.deck === c.deck) - (a.deck === c.deck))) {
+      const k = same(x[to]); if (seen.has(k)) continue;
+      seen.add(k); wrong.push(x[to]); if (wrong.length === 3) break;
+    }
+    if (wrong.length < 3) continue;
+    const opts = shuffle([c[to], ...wrong], rnd);
+    used.add(ask); out.push({ id: c.id, ask: c[from], opts, ans: opts.indexOf(c[to]) });
+  }
+  return out;
+}
+
+// 하루 목표: 끝까지 푼 판만 세요. 공부 시간·공부 인증 챌린지와는 따로예요
+export function quizLog(v) {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {}, days = {};
+  for (const [k, x] of Object.entries(o.days && typeof o.days === 'object' ? o.days : {})) if (validDay(k) && n0(x)) days[k] = Math.round(n0(x));
+  return { dir: o.dir === 'front' ? 'front' : 'back', sec: +o.sec === QUIZ_SEC ? QUIZ_SEC : 0, days };
+}
+export function addRound(v, t) {
+  const o = quizLog(v); if (!validDay(t)) return o; o.days[t] = (o.days[t] || 0) + 1;
+  for (const k of Object.keys(o.days).sort().slice(0, -400)) delete o.days[k];
+  return o;
+}
+// 목표를 채운 날이 며칠 이어졌는지. 오늘 아직 못 채웠으면 어제까지로 세요
+export function quizStreak(v, t, goal = QUIZ_GOAL) {
+  const { days } = quizLog(v); let d = (days[t] || 0) >= goal ? t : plusDays(t, -1), n = 0;
+  while ((days[d] || 0) >= goal) { n++; d = plusDays(d, -1); }
+  return n;
+}

@@ -50,11 +50,11 @@ export function savePlan(plan) {
   text('사회·과학탐구 기준 연습용입니다. 실제 시험장 안내를 확인하세요.', 62, y + 88, 27, 550, muted, 'left', 761);
   if (loaded(buddy)) ctx.drawImage(buddy, 876, y + 46, 139, 105);
   text('QR로 이 시간표 열기', 62, y + 135, 30, 720, blue);
-  text('markingday.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
+  text('suneungsiljeon.vercel.app/2028.html', 376, y + 135, 28, 600, muted, 'left', 437);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
   if (!link.href.startsWith('data:image/png')) throw new Error('image');
-  link.download = `suneung-siljeon-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
+  link.download = `suneungsiljeon-2028-${plan.scope}-${plan.start.replace(':', '')}.png`;
   document.body.append(link);
   link.click();
   link.remove();

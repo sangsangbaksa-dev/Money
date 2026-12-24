@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { pomoLeft, pomoDays, pausePomo, resumePomo, pomoRows } from '../public/js/lib/pomo-clock.js';
+const t=s=>new Date('2026-12-'+s).getTime();
+let r={phase:'focus',subject:'수학',start:t('22T23:45:00'),dur:1500,left:1500,days:{},cycle:1,sid:'first',paused:false};
+r=pausePomo(r,t('22T23:55:00'));assert.equal(r.left,900);
+r=resumePomo(r,t('23T00:30:00'));assert.equal(pomoLeft(r,t('23T00:45:00')),0);
+assert.deepEqual(pomoDays(r,t('23T00:45:00')),{'2026-12-22':600,'2026-12-23':900});
+assert.deepEqual(pomoRows(r,true,t('23T00:45:00')).map(x=>[x.date,x.sec,x.full]),[['2026-12-22',600,false],['2026-12-23',900,true]]);
+const late={phase:'focus',subject:'국어',start:t('22T23:50:00'),dur:1500,left:1500,days:{},sid:'late',paused:false};
+assert.deepEqual(pomoRows(late,true,t('23T12:00:00')).map(x=>x.sec),[600,900]);
+assert.equal(pomoRows(late,true,t('23T12:00:00')).at(-1).at,t('23T00:15:00'));
+const legacy={phase:'focus',start:t('22T23:30:00'),dur:1500,left:900,paused:true,cycle:1};
+assert.deepEqual(pomoDays(legacy,t('23T09:00:00')),{'2026-12-22':600});
+assert.equal(pomoRows(legacy,false,t('23T09:00:00'))[0].at,t('22T23:40:00'));
+assert.equal(pomoRows({...late,start:t('23T12:00:00')},false,t('23T12:00:30')).length,0);
+console.log('POMO CLOCK OK · 자정·일시정지·오래 닫힌 앱·이전 기록 호환');

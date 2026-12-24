@@ -33,6 +33,9 @@ try {
     const { render } = await import('./core/router.js');
     const r = { id: 'r1', date: today(), type: 'suneung', sys: 'y28', subject: '수학', title: '마킹 연습', score: 80, max: 100, right: 25, total: 30, transfer: 74,
       wrong: [4, 7, 9, 16, 23].map(q => ({ q, s: q === 16, a: q === 23 ? '-' : '2', k: '3' })),
+      flag: [4, 6], slow: [{ q: 4, sec: 90, ok: false }, { q: 6, sec: 75, ok: true }],
+      qt: { 4: 90, 6: 75 }, cp: [{ q: 10, min: 20, ok: true }], laps: [{ t: 600, q: 10 }],
+      away: { n: 1, sec: 12 }, events: 1, reserve: 5, limit: 6000,
       // 4번은 잘못 옮긴 답, 23번은 빈칸. 일반 오답·단답형·채점과 다른 기록은 제외합니다.
       mis: [{ q: 23, s: '3', o: '-', lost: 3 }, { q: 4, s: '3', o: '2', lost: 3 },
         { q: 7, s: '4', o: '2', lost: 0 }, { q: 16, s: '3', o: '2', lost: 3 }, { q: 9, s: '3', o: '1', lost: 3 }] };
@@ -80,14 +83,35 @@ try {
   await fresh.route('**/*', local);
   const restore = async (data, id) => {
     await fresh.goto(base + '/#records');
-    await fresh.locator('#imp').setInputFiles({ name: 'suneung-siljeon.json', mimeType: 'application/json', buffer: data });
+    await fresh.locator('#imp').setInputFiles({ name: 'markingday.json', mimeType: 'application/json', buffer: data });
     await fresh.waitForFunction(k => JSON.parse(localStorage.getItem('md.records') || '[]').some(r => r.id === k), id);
     return fresh.evaluate(() => JSON.parse(localStorage.getItem('md.records')));
   };
   const [saved] = await restore(backup, 'r1');
   assert.equal(saved.sys, 'y28');
   assert.equal(saved.transfer, 74);
+  assert.deepEqual(saved.flag, [4, 6]);
+  assert.deepEqual(saved.slow, [{ q: 4, sec: 90, ok: false }, { q: 6, sec: 75, ok: true }]);
+  assert.deepEqual(saved.qt, { 4: 90, 6: 75 });
+  assert.deepEqual(saved.cp, [{ q: 10, min: 20, ok: true }]);
+  assert.deepEqual(saved.laps, [{ t: 600, q: 10 }]);
+  assert.deepEqual(saved.away, { n: 1, sec: 12 });
+  assert.equal(saved.events, 1); assert.equal(saved.reserve, 5); assert.equal(saved.limit, 6000);
   assert.deepEqual(saved.mis.map(m => m.q), [23, 4, 7, 16], '오답과 맞지 않는 9번만 제외합니다.');
+  // 기록 가져오기에서 뒤쪽 항목 저장이 실패하면 먼저 저장했던 시험 기록도 되돌립니다.
+  await fresh.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (window.blockNotes && key === 'md.notes') throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+    window.blockNotes = true;
+  });
+  const extra = { records: [{ ...saved, id: 'extra' }], notes: { 'extra:4': { memo: '새 오답노트' } } };
+  await fresh.locator('#imp').setInputFiles({ name: 'extra.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(extra)) });
+  await fresh.locator('.toast').filter({ hasText: '기존 기록은 유지했습니다' }).waitFor();
+  assert.deepEqual(await fresh.evaluate(() => JSON.parse(localStorage.getItem('md.records'))), [saved]);
+  await fresh.evaluate(() => { window.blockNotes = false; });
   await fresh.click('.rec summary');
   await fresh.click('.rec [data-replay]');
   assert.deepEqual(await fresh.locator('.drillomr .n').allTextContents(), ['4', '23']);
@@ -98,13 +122,16 @@ try {
   const miss = (q, s = '3', o = '2', lost = 3) => ({ q, s, o, lost });
   const school = {
     ...basic, id: 'school', type: 'naesin', sys: 'y28', transfer: -7,
+    flag: [1, '1', 21, '<b>', -1], slow: [{ q: 1, sec: 53, ok: true }, { q: 0, sec: 120 }, { q: 3, sec: -1 }, { q: 4, sec: 'overflow' }],
+    cp: [{ q: 2, min: 10, ok: false }, { q: 21, min: 10, ok: true }, { q: 2, min: '<b>', ok: true }],
+    laps: [{ t: 30, q: null }, { t: 40, q: '<b>' }], away: { n: '<b>', sec: 5 }, events: '<b>', reserve: 5, limit: -1,
     wrong: [wrong('1', '②', '①'), ...[2, 3, 4, 5, 6, 7, 8].map(q => wrong(q)), wrong(9, '3', '5'), wrong(10, '4'),
       wrong(11, '17', '오류', true), wrong(12, '3', '중복'), { q: 13, k: '3', a: '2' }, wrong(14, '7'),
       wrong(15), wrong('15'), wrong(16, '⑤', '-'), wrong(17), wrong(18), wrong(19, '3', ['2'])],
     mis: [null, miss(1, '②', '①', 1.5), miss(2), miss('2'), miss(3, [3]), miss(4, '3', '+2'),
       miss(5, '3', '2', -1), miss(6, '3', '2', 101), miss(7, '3', '2', 'overflow'), miss(8, '3', '2', 0),
-      miss(9), miss(10), miss(11, '17', '오류'), miss(12, '3', '중복'), miss(13), miss(14, '7'), miss(15),
-      miss(16, 5, '-'), miss(17, 3, 3), miss(18, { toString: 3 }), miss(19), miss(0), miss(21), miss(1.5)]
+      miss(9), miss(10), { ...miss(11, '17', '오류'), short:true }, miss(12, '3', '중복'), miss(13), miss(14, '7'), miss(15),
+      miss(16, 5, '-'), miss(17, 3, 3), miss(18, { toString: 3 }), miss(19), { ...miss(20, '2', '3', 0), short:true }, miss(0), miss(21), miss(1.5)]
   };
   const qs = Array.from({ length: 205 }, (_, i) => i + 1);
   const cases = [school, { ...basic, id: 'past', sys: 'y27', mis: [], transfer: null },
@@ -117,8 +144,15 @@ try {
   assert.equal(by.past.sys, 'y27'); assert.equal(by.past.transfer, null); assert.deepEqual(by.past.mis, []);
   assert.equal(by.legacy.sys, undefined); assert.equal(by.legacy.transfer, undefined); assert.equal(by.legacy.mis, undefined);
   assert.equal(by.long.mis.length, 200); assert.equal(by.long.mis.at(-1).q, 200);
+  assert.deepEqual(by.school.flag, [1]);
+  assert.deepEqual(by.school.slow, [{ q: 1, sec: 53, ok: false }]);
+  assert.deepEqual(by.school.cp, [{ q: 2, min: 10, ok: false }]);
+  assert.deepEqual(by.school.laps, [{ t: 30, q: null }]);
+  for (const field of ['away', 'events', 'reserve', 'limit']) assert.equal(by.school[field], undefined);
   assert.equal(by.school.sys, undefined); assert.equal(by.school.transfer, undefined);
-  assert.deepEqual(by.school.mis.map(m => m.q), [1, 8, 11, 12, 13, 16]);
+  assert.deepEqual(by.school.mis.map(m => m.q), [1, 8, 11, 12, 13, 16, 20]);
+  assert.equal(by.school.mis.find(m=>m.q===11).short,true);
+  assert.deepEqual(by.school.mis.find(m=>m.q===20),{...miss(20,'2','3',0),short:true});
   assert.deepEqual(by.school.mis[0], miss(1, '2', '1', 1.5));
   // 수능 수학과 달리 내신 수학 16번은 객관식으로 낼 수 있습니다.
   const item = fresh.locator('.rec').filter({ has: fresh.locator('[data-replay="school"]') });
@@ -185,6 +219,19 @@ try {
     return [same, other, replayStep([rec], day), replayStep([next], day)?.id, replayStep([next, next], day)];
   }, saved);
   assert.deepEqual(states, [true, false, null, saved.id, null]);
+  // 저장 ID가 긴 시험을 백업에서 잘라 버리면 같은 성적이 중복되고 오답노트 연결이 끊어집니다.
+  const longId='1798070400000-01234567-1234-4567-8123-0123456789ab';
+  const longNote=longId+':4', longRecord={...saved,id:longId};
+  const longBackup=Buffer.from(JSON.stringify({records:[longRecord],notes:{[longNote]:{memo:'긴 ID 오답 메모'}}}));
+  const longRows=await restore(longBackup,longId);
+  assert.equal(longRows.filter(r=>r.id===longId).length,1);
+  const importInput=await fresh.locator('#imp').elementHandle();
+  await fresh.locator('#imp').setInputFiles({name:'same.json',mimeType:'application/json',buffer:longBackup});
+  await fresh.waitForFunction(el=>!el.isConnected,importInput);
+  await fresh.locator('.toast').filter({hasText:'불러왔습니다'}).waitFor();
+  const linked=await fresh.evaluate(async id=>{const {wrongItems}=await import('./domain/model.js');const rows=JSON.parse(localStorage.getItem('md.records'));return {count:rows.length, memo:wrongItems().find(w=>w.id===id)?.memo};},longNote);
+  assert.deepEqual(linked,{count:longRows.length,memo:'긴 ID 오답 메모'});
+
   assert.deepEqual(errors, []);
   console.log('MARK REPLAY OK');
 } finally { await browser.close(); }

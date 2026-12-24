@@ -4,7 +4,7 @@ import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { moveList } from '../domain/academy-move.js';
 
-const why = e => (/[가-힣]/.test(e?.message || '') ? e.message : '인터넷 연결을 확인해 주세요.');
+const { why } = A;
 const MAX = 300; // 한 반에 넣을 수 있는 학생 수
 const pick = (attr, body) => `<label class="acsel" style="min-height:44px;cursor:pointer"><input type="checkbox" ${attr} style="width:22px;height:22px;flex:none"><span>${body}</span></label>`;
 

@@ -4,7 +4,8 @@ import { grade } from '../lib/academy.js';
 
 import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail } from './academy-check.js';
 
-export { grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
+import { byExam, evenPoints, mendExam, mendResult } from './academy-book.js';
+export { byExam, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
 export const r1 = v => Math.round(v * 10) / 10;
 
 // ───── 입력 읽기 ─────
@@ -23,20 +24,37 @@ export const ansStr = a => (a || []).map(v => (+v ? v : '-')).join('');
 // 엑셀에서 복사한 줄은 탭으로만 나눠요("중2, 3반" 같은 칸이 쪼개지지 않게). CSV 따옴표와 맨 앞 번호 칸(1, 2, 3…)은 떼고,
 // 학년 자리에 전화번호만 있으면("김민준, 01012345678") 연락처로 옮겨요.
 const HEAD = /^(이름|성명|성 명|학생|학생 ?이름|학생명|name)$/i;
+// 탭·쉼표 없이 띄어쓰기로만 적은 줄은 끝의 전화번호와 학년을 떼어 내요
+const TAIL_TEL = /\s+((?:\+82[\s.-]?|0)?\d{1,2}[\s.-]?\d{3,4}[\s.-]?\d{4})$/, TAIL_GRADE = /\s+((?:초|중|고)\s?[1-6](?:학년)?|[1-6]\s?학년|N수|재수)$/;
+const spaced = line => {
+  let name = line, grade = '', contact = '', m;
+  for (;;) {
+    if (!contact && (m = TAIL_TEL.exec(name)) && isTel(m[1])) contact = m[1];
+    else if (!grade && (m = TAIL_GRADE.exec(name))) grade = m[1];
+    else return [name, grade, contact];
+    name = name.slice(0, m.index).trim();
+  }
+};
+// 머리글 줄 위에 제목이 있으면 거기까지 버려요. 둘째 줄부터는 다른 머리글 칸도 있어야 머리글로 봐요
+const HEAD_REST = /학년|연락처|전화|휴대|학교|번호/;
+const headAt = rows => rows.slice(0, 5).findIndex((c, i) => (HEAD.test(c[0]) && (i === 0 || c.slice(1).some(h => HEAD_REST.test(h)))) || /^(이름|성명|학생명)(\s+(학년|연락처|전화번호|학부모 ?연락처))+$/.test(c[0]));
+// 등록 전에 다시 볼 만한 이름: 숫자가 많거나 너무 길어요
+export const oddNames = list => list.map(s => s.name).filter(n => n.length >= 20 || n.replace(/\D/g, '').length >= 3);
 const unq = s => s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"').trim();
 const isTel = s => /^[\d\s().+-]+$/.test(s) && s.replace(/\D/g, '').length >= 9;
 const cells = l => { const c = l.split(l.includes('\t') ? '\t' : /[,，]/).map(unq); return c.length > 1 && c[1] && /^(\d{1,3}|번호|no\.?)$/i.test(c[0]) ? c.slice(1) : c; };
-export const parseRoster = txt => String(txt || '').split(/\r?\n/).map(cells).filter(c => c[0])
-  .filter((c, i) => !(i === 0 && HEAD.test(c[0])))
-  .map(([name, grade = '', contact = '']) => {
+export const parseRoster = txt => {
+  const rows = String(txt || '').split(/\r?\n/).map(cells).filter(c => c[0]);
+  return rows.slice(headAt(rows) + 1).map(c => (c.length === 1 ? spaced(c[0]) : c)).map(([name, grade = '', contact = '']) => {
     if (!contact && isTel(grade)) [grade, contact] = ['', grade];
     return { name: name.replace(/\s+/g, ' ').slice(0, 30), grade: grade.slice(0, 20), contact: tidyTel(contact).slice(0, 60) };
   });
+};
 
-// 배점 칸: 비우면 100점을 나눠요(끝 문항이 나머지를 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,
+// 배점 칸: 비우면 100점을 나눠요(끝 문항들이 0.1점씩 더 받아 합이 딱 100). 숫자 하나면 모두 같은 점수,
 // 쉼표로 n개면 하나씩. 개수가 안 맞으면 ok:false
 export function parsePoints(raw, n) {
-  const even = () => { const b = r1(100 / n), p = Array(n).fill(b); p[n - 1] = r1(100 - b * (n - 1)); return p; };
+  const even = () => evenPoints(n);
   const t = String(raw ?? '').trim();
   if (!t) return { ok: true, points: even() };
   const ps = t.split(/[,，\s]+/).filter(Boolean).map(Number); // 엑셀에서 복사한 탭·띄어쓰기 구분도 돼요
@@ -83,10 +101,10 @@ export const rankOf = (sorted, score) => {
 
 // 반 성적: 점수순 학생, 평균·최고·최저, 문항별 정답률
 export function classStats(x, st, byR) {
-  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: byR[s.id] })).sort(byScore);
+  const got = st.filter(s => byR[s.id]).map(s => ({ s, r: mendResult(x, byR[s.id]) })).sort(byScore);
   const sc = got.map(g => num(g.r.score)).filter(Number.isFinite), avg = sc.length ? r1(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
   const rate = Array.from({ length: x.n }, (_, i) => (got.length ? Math.round(100 * got.filter(g => isRight(x, g.r, i)).length / got.length) : 0));
-  return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: grade(x, []).max };
+  return { got, avg, hi: sc.length ? Math.max(...sc) : 0, lo: sc.length ? Math.min(...sc) : 0, rate, max: grade(mendExam(x), []).max };
 }
 
 
@@ -122,12 +140,12 @@ const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(10
 export function parentReport(student, exams, results, roster) {
   const sid = student?.id;
   const ids = Array.isArray(roster) ? new Set([...roster.map(s => s?.id), sid]) : null;
-  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id));
+  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, mendResult(x, r)]);
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
   const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(results[x.id][sid]) != null)
-    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
+    .sort(byExam);
   const tries = rows.map(x => {
-    const r = results[x.id][sid], all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
+    const r = mendResult(x, results[x.id][sid]), all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
     return { x, r, pct: pctOf(r), avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
@@ -143,9 +161,9 @@ export function parentReport(student, exams, results, roster) {
   const trend = tries.length < 2 ? 'one' : last - first >= 5 ? 'up' : first - last >= 5 ? 'down' : 'flat';
   const plan = planWeeks(weak, types);
   // 이 반 시험 중 이 학생이 결과가 없는 시험(빠진 시험). 첫 응시 전 시험은 세지 않아요(늦게 들어온 학생)
-  const since = tries[0]?.x.exam_date;
-  const missed = since == null ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && String(x.exam_date) >= String(since) && Object.keys(results?.[x.id] || {}).length)
-    .sort((a, b) => String(a.exam_date).localeCompare(String(b.exam_date)));
+  const since = tries[0]?.x;
+  const missed = !since ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && byExam(x, since) > 0 && Object.keys(results?.[x.id] || {}).length)
+    .sort(byExam);
   // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
   // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.
   const rush = tries.filter(t => rushTail(t.x, of(t.x).map(([id, r]) => ({ s: { id }, r }))).some(o => o.s.id === sid)).length;

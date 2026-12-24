@@ -147,16 +147,24 @@ export function register(api) {
   const night = v => (v < 12 * 60 ? v + 1440 : v);
   const keptBed = (cfg, rec) => { const b = toMin(rec?.bed); if (b == null) return null; return night(b) <= night(toMin(cfg.bed)) + cfg.tol; };
 
+  let sleepDay = ''; // 지금 그려 둔 화면의 날짜
+  const redrawSleep = () => { // 다시 그려도 아직 저장 안 한 목표 칸은 그대로 둬요
+    const c = sleepCfg(), typed = [['#lfsTWake', c.wake], ['#lfsTBed', c.bed], ['#lfsTol', String(c.tol)]].filter(([s, v]) => $(s) && $(s).value !== v).map(([s]) => [s, $(s).value]);
+    sleepView(); typed.forEach(([s, v]) => { $(s).value = v; });
+  };
+  document.addEventListener('visibilitychange', () => { // 켜 둔 채 날짜가 바뀌었으면 새로 그려요 (시각을 적다 만 칸이 있으면 그냥 둬요)
+    if (document.visibilityState === 'visible' && document.body.dataset.view === 'lf-sleep' && sleepDay !== today() && !$$('input[type=time]').some(el => el.validity.badInput)) redrawSleep();
+  });
   function sleepView() {
     const cfg = sleepCfg();
-    const t = today(); const rec = cfg.log[t] || {};
+    const t = sleepDay = today(); const rec = cfg.log[t] || {};
     const days = lastDays(14);
     const rows = days.map(d => ({ d, w: keptWake(cfg, cfg.log[d]), b: keptBed(cfg, cfg.log[d]) }));
     const logged = rows.filter(r => r.w != null), kept = logged.filter(r => r.w).length;
     const bedLogged = rows.filter(r => r.b != null), bedKept = bedLogged.filter(r => r.b).length;
     const pct = logged.length ? Math.round(kept / logged.length * 100) : 0;
-    let streak = 0;
-    for (let i = rows.length - 1; i >= 0; i--) { if (rows[i].w) streak++; else if (i === rows.length - 1 && rows[i].w == null) continue; else break; }
+    // 연속일은 14일 창이 아니라 저장된 기록 전체로 세요. 오늘 아직 안 적었으면 어제부터
+    let streak = 0; for (let d = keptWake(cfg, rec) == null ? addDays(t, -1) : t; keptWake(cfg, cfg.log[d]); d = addDays(d, -1)) streak++;
     const dur = ((toMin(cfg.wake) - toMin(cfg.bed)) + 1440) % 1440;
     const late = rec.wake ? toMin(rec.wake) - toMin(cfg.wake) : 0;
     app.innerHTML = head('생활 리듬', 'tools') + `
@@ -193,13 +201,20 @@ export function register(api) {
       </section>`;
     const saveRec = patch => {
       const o = obj('lf.sleep'); const log = isObj(o.log) ? o.log : {};
-      log[t] = { ...(log[t] || {}), ...patch };
+      const now = today(); // 자정을 넘겼을 수 있어서 저장할 때 다시 읽어요
+      log[now] = { ...(log[now] || {}), ...patch };
+      if (!log[now].wake && !log[now].bed) delete log[now];
       Object.keys(log).sort().slice(0, -120).forEach(k => delete log[k]);
-      store.set('lf.sleep', { ...o, log }); sleepView();
+      store.set('lf.sleep', { ...o, log }); redrawSleep();
     };
     const wn = $('#lfsWakeNow'); if (wn) wn.onclick = () => { saveRec({ wake: nowHM() }); toast('기상 시각을 기록했습니다.'); };
-    $('#lfsWake').onchange = e => { if (toMin(e.target.value) != null) saveRec({ wake: e.target.value }); };
-    $('#lfsBed').onchange = e => { if (toMin(e.target.value) != null) saveRec({ bed: e.target.value }); };
+    // 칸을 비우면 잘못 누른 기록을 지워요. 시각을 반만 적은 상태(badInput)는 기다려요
+    const setAt = (k, e) => {
+      const v = e.target.value; if (toMin(v) != null) return saveRec({ [k]: v });
+      if (v === '' && !e.target.validity.badInput && obj('lf.sleep').log?.[today()]?.[k]) { saveRec({ [k]: undefined }); toast(k === 'wake' ? '오늘 기상 기록을 지웠습니다.' : '오늘 취침 기록을 지웠습니다.'); }
+    };
+    $('#lfsWake').onchange = e => setAt('wake', e);
+    $('#lfsBed').onchange = e => setAt('bed', e);
     $('#lfsSaveCfg').onclick = () => {
       const w = $('#lfsTWake').value, b = $('#lfsTBed').value;
       if (toMin(w) == null || toMin(b) == null) { toast('시각을 모두 정해 주세요'); return; }
@@ -231,7 +246,7 @@ export function register(api) {
         <p class="muted">${P.desc}</p>
         <div class="lf-stage${reduce ? ' lf-still' : ''}">
           ${reduce ? '' : '<div class="lf-orb" id="lfOrb" aria-hidden="true"></div>'}
-          <div class="lf-cue" aria-live="polite"><b id="lfCue">준비</b><span id="lfCount">${P.steps.map(s => s[2]).join('-')}</span><small id="lfRound">${B.rounds}번 반복 · 약 ${mins(B.rounds)}분</small></div>
+          <div class="lf-cue"><b id="lfCue" aria-live="polite">준비</b><span id="lfCount">${P.steps.map(s => s[2]).join('-')}</span><small id="lfRound">${B.rounds}번 반복 · 약 ${mins(B.rounds)}분</small></div>
         </div>
         <div class="lf-actions lf-center">
           <label class="lf-inline">반복<select id="lfRounds">${[3, 4, 6, 8].map(v => `<option value="${v}" ${v === B.rounds ? 'selected' : ''}>${v}번</option>`).join('')}</select></label>

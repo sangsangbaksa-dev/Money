@@ -4,7 +4,7 @@ import { $, $$, app, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { keepTexts, qtexts } from './academy-types.js';
 
-const why = e => (/[가-힣]/.test(e?.message || '') ? e.message : '인터넷 연결을 확인해 주세요.');
+const { why } = A;
 const arr = v => (Array.isArray(v) ? [...v] : []);
 // 새로 만들 시험: id·만든 사람·만든 때는 빼고(새로 생겨요) 반만 바꿔요
 export const copyOf = (x, orgId, classId) => ({
@@ -64,7 +64,7 @@ export async function copyPage(ctx, reopen) {
       ok.forEach(c => { const b = boxes.find(t => t.value === c.id); if (b) { b.checked = false; b.disabled = true; b.nextElementSibling?.insertAdjacentHTML('beforeend', ' <small class="muted">복사 완료</small>'); } });
       const msg = $('#accpmsg');
       if (bad.length) {
-        if (msg) msg.textContent = `${bad.map(([c]) => c.name).join(', ')}에는 복사하지 못했습니다. ${why(bad[0][1])}. 다시 누르면 해당 반만 복사합니다.`;
+        if (msg) msg.textContent = `${bad.map(([c]) => c.name).join(', ')}에는 복사하지 못했습니다. ${why(bad[0][1])} 다시 누르면 해당 반만 복사합니다.`;
         toast(ok.length ? `${ok.length}개 반에 복사되었습니다. ${bad.length}개 반은 복사하지 못했습니다.` : '복사하지 못했습니다. ' + why(bad[0][1]));
       } else { if (msg) msg.textContent = `${ok.length}개 반에 복사되었습니다.`; toast(`${ok.length}개 반에 복사되었습니다.`); }
       msg?.focus();
