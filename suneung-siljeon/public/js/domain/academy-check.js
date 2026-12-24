@@ -62,6 +62,8 @@ export function rushTail(x, got) {
     let len = 0;
     while (len < end && key[end - 1 - len] && a[end - 1 - len] === v) len++;
     if (len < need) continue;
+    // 그 앞에서 다른 답을 하나도 안 칠했으면(백지·결시를 0으로 넣음, 전부 한 번호) 시간 부족이 아니라 따로 볼 일이라 빼요
+    if (!a.some((u, i) => i < end - len && key[i] && u && u !== v)) continue;
     // 그 구간 정답이 대부분 같은 번호라면 몰아 칠한 게 아니라 제대로 푼 것일 수 있어요
     const hit = key.slice(end - len, end).filter(k => k === v).length;
     if (v && hit * 2 >= len) continue;

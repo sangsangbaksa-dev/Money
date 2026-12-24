@@ -7,16 +7,22 @@ export function migrateOld() {
   if (store.get('mig', 0) >= 1) return;
   // 단계마다 따로 감싸서, 하나가 깨져도 나머지는 옮겨요
   const step = f => { try { f(); } catch (e) { console.warn('migrate', e); } };
+  // 저장 공간이 가득 차 기기에 못 쓰면 이번 실행에서만 쓰고, 표시를 남기지 않아 다음에 다시 옮겨요
+  let saved = true;
+  const put = (k, v) => { if (store.set(k, v, { durable: true }) === false) { saved = false; store.set(k, v); } };
   step(() => {
     const dd = store.get('dday', null), g = store.get('goals', null);
     if (isObj(dd) && isDay(dd.date) && !(isObj(g) && isObj(g.dday) && g.dday.date)) {
-      store.set('goals', { dday: { label: String(dd.name || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
+      // 이름이 글자가 아니면(깨진 값) '[object Object]' 대신 기본 이름을 써요
+      const nm = typeof dd.name === 'string' || typeof dd.name === 'number' ? String(dd.name).trim() : '';
+      put('goals', { dday: { label: (nm || '수능').slice(0, 16), date: dd.date }, targets: isObj(g) && isObj(g.targets) ? g.targets : {} });
     }
   });
   step(() => {
     const nt = store.get('notes', {});
     if (isObj(nt)) {
-      const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '실수': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음' };
+      // 앞에서부터 찾아요. '실수'는 '마킹 실수'에도 들어 있으니 맨 끝에 둬야 마킹 실수가 계산 실수로 바뀌지 않아요
+      const CAUSE = { '개념': '개념 부족', '계산': '계산 실수', '시간': '시간 부족', '마킹': '마킹 실수', '찍음': '찍음', '문제': '문제 잘못 읽음', '실수': '계산 실수' };
       let ch = false;
       for (const v of Object.values(nt)) {
         if (!isObj(v) || v.status) continue;
@@ -27,16 +33,17 @@ export function migrateOld() {
         if (c && !Array.isArray(v.tags)) v.tags = [c[1]];
         v.tries = Math.max(0, Math.round(+v.stage || 0)); ch = true;
       }
-      if (ch) store.set('notes', nt);
+      if (ch) put('notes', nt);
     }
   });
   step(() => {
     const R = store.get('records', []);
-    if (Array.isArray(R)) { let ch = false; for (const r of R) if (isObj(r) && isObj(r.conf) && !Array.isArray(r.flag)) { r.flag = Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite); ch = true; } if (ch) store.set('records', R); }
+    if (Array.isArray(R)) { let ch = false; for (const r of R) if (isObj(r) && isObj(r.conf) && !Array.isArray(r.flag)) { r.flag = Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite); ch = true; } if (ch) put('records', R); }
   });
   step(() => {
     const c = store.get('cfg', null);
-    if (isObj(c) && c.noise && !['off', 'custom'].includes(c.noise) && !NOISE_PRESETS[c.noise]) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; store.set('cfg', c); }
+    // hasOwn으로 봐야 'constructor' 같은 값이 프리셋으로 잘못 통과하지 않아요
+    if (isObj(c) && c.noise && !['off', 'custom'].includes(c.noise) && !Object.hasOwn(NOISE_PRESETS, c.noise)) { c.noise = c.noise === 'winter' ? 'loud' : 'normal'; put('cfg', c); }
   });
-  store.set('mig', 1);
+  if (saved) store.set('mig', 1);
 }

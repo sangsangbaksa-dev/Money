@@ -521,6 +521,11 @@ await test('붙여넣기: 탭·쉼표, 한 칸 숫자·칸마다 한 문항, 이
   const p = PA.parsePasted('김민준\t13245\n이서연,1,3,,2,-\n', pst, 5);
   assert.deepEqual(p.rows.map(r => [r.sid, r.ans.join('')]), [['a', '13245'], ['b', '13020']]);
 });
+await test('붙여넣기: 탭 없이 "이름 1 3 2 4 5"처럼 띄어 쓴 답도 이름과 나눠요', () => {
+  const p = PA.parsePasted('김민준 1 3 2 4 5\n이 서연 1 3 - 4 5\n최유나 21345', pst, 5);
+  assert.deepEqual(p.rows.map(r => [r.sid, r.ans.join('')]), [['a', '13245'], ['b', '13045'], ['e', '21345']]);
+  assert.deepEqual(p.unknown, []);
+});
 await test('붙여넣기: 명단에 없는 이름·같은 이름 둘은 넣지 않고 따로 알려요', () => {
   const p = PA.parsePasted('박지호\t11111\n홍길동\t22222\n정답\t12345', pst, 5);
   assert.equal(p.rows.length, 0); assert.deepEqual(p.dup, ['박지호']); assert.deepEqual(p.unknown, ['홍길동']);

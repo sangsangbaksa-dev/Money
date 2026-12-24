@@ -2,7 +2,7 @@ import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 import { saveTrialImage, drawTrial } from './trial-image.js?v=154';
 import { shell, subjects, ready, exam, result, invite, soundLabel, previewLabel } from './trial-view.js?v=154';
 
-const LIMIT = 30000;
+const LIMIT = 30000, ALL_MARKED = '모두 마킹했습니다. 마킹 완료를 누르세요.';
 export const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
 const validSubject = key => subjects.includes(key) ? key : 'kor';
 
@@ -31,11 +31,8 @@ export function initTrial({ stopSound } = {}) {
   document.body.append(dlg);
   const $ = s => dlg.querySelector(s), body = $('.tr-body'), sound = $('[data-act="sound"]');
   let opener, subject, seed, stage, previewing = false, muted = false;
-  let timer, began, wall, answers, picks, rows, current, cell, summary, previous, card;
-  const message = text => {
-    $('.tr-msg').textContent = text;
-    $('.tr-copy')?.scrollIntoView({ block: 'nearest' });
-  };
+  let timer, began, wall, answers, picks, rows, current, cell, summary, previous, card, pressed, busy;
+  const message = text => { $('.tr-msg').textContent = text; $('.tr-copy')?.scrollIntoView({ block: 'nearest' }); };
   const aim = el => el?.focus({ preventScroll: true });
 
   function updateSound() {
@@ -45,20 +42,14 @@ export function initTrial({ stopSound } = {}) {
     sound.hidden = stage === 'result' || stage === 'invite';
     $('[data-act="change"]').hidden = stage !== 'result';
     const sample = $('[data-act="preview"]');
-    if (sample) {
+    if (sample) { // 누른 듣기 버튼이 막히면 포커스가 창 밖으로 빠지므로 소리 버튼으로 옮깁니다(Web Audio가 없는 기기).
       sample.innerHTML = previewLabel(previewing);
-      sample.disabled = muted;
+      if (muted && document.activeElement === sample) sound.focus(); sample.disabled = muted;
     }
   }
 
-  function quiet() {
-    stopTrialAudio();
-    previewing = false;
-  }
-  function stop() {
-    clearInterval(timer);
-    quiet();
-  }
+  function quiet() { stopTrialAudio(); previewing = false; }
+  function stop() { clearInterval(timer); quiet(); }
 
   function show(next, html) {
     stop();
@@ -76,18 +67,13 @@ export function initTrial({ stopSound } = {}) {
     show('ready', ready(subject, seed === today()));
   }
   function audioDone(text, unavailable = false) {
-    previewing = false;
-    if (unavailable) muted = true;
-    updateSound();
-    message(text);
+    previewing = false; muted ||= unavailable;
+    updateSound(); message(text);
   }
   function preview() {
     message('');
     if (previewing) quiet();
-    else {
-      previewing = true;
-      playTrialAudio(subject, true, audioDone);
-    }
+    else { previewing = true; playTrialAudio(subject, true, audioDone); }
     updateSound();
   }
 
@@ -120,6 +106,7 @@ export function initTrial({ stopSound } = {}) {
     const clock = $('.tr-clock'), stamp = '00:' + String(sec).padStart(2, '0');
     if (clock.textContent !== stamp) {
       clock.textContent = stamp;
+      clock.setAttribute('aria-label', `남은 시간 ${sec}초`);
       if (sec === 10 || sec === 5) $('.tr-live').textContent = `${sec}초 남았습니다.`;
       clock.classList.toggle('tr-low', sec <= 5);
     }
@@ -147,16 +134,16 @@ export function initTrial({ stopSound } = {}) {
     submit.disabled = !count;
     const next = picks.indexOf(0, index + 1);
     point(!picks[index] || count === 10 ? index : next >= 0 ? next : picks.indexOf(0), null, keyboard);
-    if (count === 10) {
-      $('.tr-live').textContent = '모두 마킹했습니다. 마킹 완료를 누르세요.';
-      if (keyboard) submit.focus();
-    }
+    const live = $('.tr-live');
+    if (count === 10) { live.textContent = ALL_MARKED; if (keyboard) submit.focus(); }
+    else if (live.textContent === ALL_MARKED) live.textContent = ''; // 다시 10칸을 채우면 또 알립니다.
   }
 
   async function inviteFriend(button, share) {
     // 원래 주소의 매개변수·점수·답은 공유하지 않습니다.
     const url = new URL('intro.html?' + new URLSearchParams({ set: seed, subject }) + '#trial', location.href).href;
     const field = $('.tr-copy input');
+    busy = button;
     try {
       if (share) await shareTrial(url);
       else await navigator.clipboard.writeText(url);
@@ -168,7 +155,21 @@ export function initTrial({ stopSound } = {}) {
       message('링크를 선택했습니다. 직접 복사해 주세요.');
       field.value = url; field.hidden = false;
       field.focus(); field.select(); field.scrollIntoView({ block: 'nearest' });
-    }
+    } finally { if (busy === button) busy = null; }
+  }
+  // 글꼴을 기다려야 하면 저장이 끝난 뒤 결과를 안내합니다. 기다리는 동안 다시 눌러도 한 장만 저장합니다.
+  function saveImage(button, own) {
+    const status = $(own ? '.tr-receipt' : '.tr-msg');
+    const done = ok => {
+      if (busy === button) busy = null;
+      status.textContent = ok === false ? '이미지 저장에 실패했습니다. 화면을 캡처해 주세요.' : (own ? '점수 카드' : '초대장') + ' 다운로드를 요청했습니다.';
+      if (status.isConnected) status.scrollIntoView({ block: 'nearest' });
+    };
+    let job;
+    try { job = saveTrialImage(subject, seed, own ? summary : null, $('.tr-logo img'), $('.tr-buddy')); } catch { return done(false); }
+    if (typeof job?.then !== 'function') return done();
+    busy = button; status.textContent = '이미지를 준비하고 있습니다.';
+    job.then(done, () => done(false));
   }
 
   dlg.addEventListener('change', e => {
@@ -178,14 +179,16 @@ export function initTrial({ stopSound } = {}) {
   });
   dlg.addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b === busy) return;
+    // 두 번 누름의 두 번째가 화면이 바뀐 뒤 그 자리의 새 버튼에 닿으면 무시합니다(시작 직후 마킹, 완료 직후 재도전 등).
+    // 공유·저장은 같은 버튼의 두 번째도 버립니다(공유 창이 열린 중이라는 오류, 이미지 두 장).
+    if (e.detail > 1 && pressed && (pressed === b ? /^(share|save|invite-save)$/.test(b.dataset.act) : !pressed.isConnected || pressed.hidden)) return;
+    pressed = b;
     const act = b.dataset.act;
     if (act === 'close') return close();
     if (act === 'sound') {
-      muted = !muted;
-      if (muted) quiet();
-      updateSound();
-      message(!muted && stage === 'run' ? '다음 도전부터 소리가 납니다.' : '');
+      muted = !muted; if (muted) quiet();
+      updateSound(); message(!muted && stage === 'run' ? '다음 도전부터 소리가 납니다.' : '');
     }
     if (act === 'preview') preview();
     if (act === 'start' || act === 'retry') start();
@@ -201,19 +204,14 @@ export function initTrial({ stopSound } = {}) {
       }
     }
     if (act === 'back') backToCard();
-    if (act === 'save' || act === 'invite-save') {
-      const own = act === 'save', status = $(own ? '.tr-receipt' : '.tr-msg');
-      try {
-        saveTrialImage(subject, seed, own ? summary : null, $('.tr-logo img'), $('.tr-buddy'));
-        status.textContent = (own ? '점수 카드' : '초대장') + ' 다운로드를 요청했습니다.';
-      } catch { status.textContent = '이미지 저장에 실패했습니다. 화면을 캡처해 주세요.'; }
-      status.scrollIntoView({ block: 'nearest' });
-    }
+    if (act === 'save' || act === 'invite-save') saveImage(b, act === 'save');
     if (b.dataset.pick) mark(+b.closest('[data-row]').dataset.row, +b.dataset.pick, e.detail === 0);
   });
 
   dlg.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    // Enter를 누르고 있으면 버튼이 계속 눌려 여러 문항이 한꺼번에 마킹됩니다.
+    if (e.key === 'Enter' && e.repeat && e.target.closest('button')) return e.preventDefault();
     if (e.key === 'Tab') {
       const all = [...dlg.querySelectorAll('button, a, select, input')].filter(el => el.tabIndex >= 0 && !el.disabled && !el.hidden);
       if (e.shiftKey && e.target === all[0]) { e.preventDefault(); all.at(-1).focus(); }
@@ -273,7 +271,9 @@ export function initTrial({ stopSound } = {}) {
     subject = validSubject(params.get('subject'));
     prepare();
   }
-  dlg.addEventListener('cancel', e => { e.preventDefault(); stage === 'invite' ? backToCard() : close(); });
+  // 취소를 막을 수 없는 Esc(사용자 동작 없이 거듭 누름)는 브라우저가 창을 바로 닫으므로 체험도 함께 정리합니다.
+  dlg.addEventListener('cancel', e => { e.preventDefault(); stage === 'invite' && e.cancelable ? backToCard() : close(); });
+  dlg.addEventListener('close', () => { if (stage && !dlg.open) close(); });
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-trial]');
     if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

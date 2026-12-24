@@ -293,7 +293,7 @@ body[data-view=drill] .drillctl .btn{min-height:46px;font-size:14px}
   body[data-view=home] .dash-goal{max-width:none}
   .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere}
   .learn-art{display:none}
-  .learn-copy{width:100%;padding:16px 13px}
+  .learn-copy{width:100%;padding:16px 13px}.learn-focus{background:linear-gradient(116deg,#153cbd,#2852ee)}
   .learn-actions button{width:100%;padding-inline:8px}
   body[data-view=home] :is(.learn-cap,.dash-title,.dash-total,.plusbar){flex-wrap:wrap;gap:4px 8px}
   .learn-cap{padding:6px 0 0}

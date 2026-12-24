@@ -14,6 +14,8 @@
 .wk-down{color:var(--bad)}
 .wk-eq{color:var(--ink3)}
 .wk-note{font-size:12px;margin:8px 0 0}
+/* 화면낭독기에만 읽히는 글자(표 이름, 변화 방향, 잠긴 칸 안내) */
+.wk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* 잠긴 자리: 흐린 글자만으로는 깨진 화면처럼 보여서, 칸 바탕을 종이색으로 덮어 "닫힌 칸"으로 보이게 */
 .wk-ph{display:inline-block;filter:blur(4px);opacity:.75;color:var(--ink3);user-select:none;-webkit-user-select:none;pointer-events:none}

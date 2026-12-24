@@ -43,7 +43,7 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-form .kindpick{align-items:center;margin:0;gap:8px;min-width:0}
 .access-form .kindpick legend{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 .access-form .kindpick label,.access-form .access-agree{display:flex;align-items:center;cursor:pointer;gap:8px;color:var(--ink);
-  min-height:36px;font-weight:530;line-height:1.4;font-size:14px}
+  min-height:44px;font-weight:530;line-height:1.4;font-size:14px}
 .access-form .kindpick label{flex:1 1 116px;justify-content:center;font-weight:660;border:1px solid var(--line);border-radius:11px;min-height:44px;color:var(--ink2);padding-inline:5px}
 .access-form .kindpick label:has(:checked){color:var(--acctx);background:var(--accsoft);border-color:var(--acc)}
 .access-form .kindpick input,.access-form .access-agree input{width:18px;height:18px;flex:none;accent-color:var(--accbtn);margin:0;padding:0}
@@ -110,7 +110,6 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-intro h1{font-size:clamp(21px,6vw,25px)}
   .access-intro p{font-size:14px}
   .access-form .access-field input{min-height:46px}
-  .access-form .access-agree{min-height:40px}
   body.guest #app:has(.access-box)>.foot{margin-top:23px;font-size:12px}
   body.guest #app:has(.access-box)>.foot a{padding-inline:4px}
 }

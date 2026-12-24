@@ -34,7 +34,8 @@ html:has(#ss-trial[open]) { overflow:hidden; overscroll-behavior:none }
 #ss-trial .tr-primary:disabled { color:var(--muted); background:#eaf0fa; opacity:1; box-shadow:none }
 #ss-trial .tr-secondary { color:var(--blue); background:#ebf1ff }
 #ss-trial .tr-msg { color:var(--muted); font-size:13px; line-height:1.45 }
-#ss-trial .tr-msg:empty { display:none }
+/* 빈 안내도 접근성 트리에 남겨야 화면낭독기가 새 문구를 읽습니다. 자리만 차지하지 않게 뺍니다. */
+#ss-trial .tr-msg:empty { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 #ss-trial .tr-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 
 /* 준비 */

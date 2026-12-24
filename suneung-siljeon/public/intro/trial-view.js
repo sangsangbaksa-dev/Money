@@ -90,7 +90,7 @@ export function exam(subject, answers) {
   return `<div class="tr-exam">
     <div class="tr-inset">
       <h2 id="tr-title" class="tr-kicker" tabindex="-1">${title(subject)}</h2>
-      <div class="tr-clock" role="timer" aria-label="남은 시간">00:30</div>
+      <div class="tr-clock" role="timer" aria-label="남은 시간 30초">00:30</div>
       <div class="tr-track" aria-hidden="true"><i></i></div>
       <p class="tr-guide">시험지 답을 옮기세요.<br>같은 칸을 다시 누르면 지워집니다.</p>
       <p class="tr-msg" role="status"></p>

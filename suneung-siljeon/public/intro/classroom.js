@@ -3,12 +3,13 @@ import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 import { ac } from '../js/lib/noise.js';
 import { signal } from '../js/lib/practice-voice.js';
 import { drawCode } from './qr.js';
+import { keepAwake } from '../js/services/device.js';
 
 const $ = s => document.querySelector(s);
 const sound = $('#sound'), preview = $('#preview'), expand = $('#expand'), clock = $('#clock');
 const cancel = $('#cancel'), show = $('#show'), count = $('#count'), bar = $('.bar div');
 const route = $('.code').getAttribute('href');
-let running = false, listening = false, enabled = true, endBell, started, wall, interval, confirmAt = 0, back = 'ready', noticeTimer;
+let running = false, listening = false, enabled = true, endBell, started, wall, interval, confirmAt = 0, back = 'ready', noticeTimer, ringJob = 0;
 const update = publicPage(() => running || listening || !!endBell);
 
 // 첫 세트는 인쇄용 intro/30s-omr.pdf의 시험지 답입니다. 휴대폰은 같은 과목의 새 세트로 연결합니다.
@@ -26,6 +27,7 @@ function notice(text, quiet = false) {
   if (text) noticeTimer = setTimeout(() => { $('#notice').textContent = ''; }, 3200);
 }
 function stop() {
+  ringJob++;
   stopTrialAudio();
   listening = false;
   preview.textContent = '준비 방송 듣기';
@@ -43,6 +45,8 @@ function scene(id) {
   notice('');
   $('#manual').hidden = true;
   document.body.dataset.phase = id;
+  // 타이머와 대조표, QR은 교실 화면에 띄워 두므로 첫 화면이 아닐 때는 화면이 꺼지지 않게 합니다.
+  keepAwake(id !== 'ready');
   for (const panel of document.querySelectorAll('main > section')) panel.hidden = id !== panel.id;
   $('#' + id + ' :is(h1,h2)').focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -51,6 +55,8 @@ function setSound(on) {
   enabled = on;
   sound.setAttribute('aria-pressed', String(on));
   sound.querySelector('span').textContent = on ? '소리 켜짐' : '무음';
+  // 무음이 되며 비활성화될 버튼에 포커스가 있으면 소리 버튼으로 옮겨 키보드 위치를 잃지 않게 합니다.
+  if (!on && document.activeElement === preview) sound.focus();
   preview.disabled = !on;
   if (!on) stop();
 }
@@ -75,10 +81,17 @@ preview.onclick = () => {
 };
 
 // 종료 때는 실전 타종 중 두 번만 재생합니다. 오래 숨겨 뒀던 탭에서 뒤늦게 울리지 않게 합니다.
-function ringEnd() {
+// iOS처럼 소리가 잠시 멈춰 있으면 잠깐 깨워 보고, 그사이 화면을 떠나거나 소리를 끄면 울리지 않습니다.
+async function ringEnd() {
+  const job = ringJob;
   try {
     const ctx = ac();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx) return true;
+    if (ctx.state !== 'running') {
+      await Promise.race([ctx.resume?.()?.catch?.(() => {}), new Promise(r => setTimeout(r, 800))]);
+      if (job !== ringJob) return true;
+      if (ctx.state !== 'running') return false;
+    }
     const output = ctx.createGain(), src = ctx.createBufferSource();
     output.gain.value = .58;
     src.buffer = signal(ctx, { id: 'end', bell: 'end' });
@@ -92,7 +105,8 @@ function ringEnd() {
     };
     endBell = src;
     src.start(0, 0, 1.19);
-  } catch { notice('종료음을 재생할 수 없습니다.'); }
+    return true;
+  } catch { return job !== ringJob; }
 }
 function resetCancel() {
   confirmAt = 0;
@@ -115,8 +129,11 @@ function tick() {
   stop();
   $('#clock h2').textContent = '이제 펜을 내려놓으세요';
   show.hidden = false;
-  if (enabled && !document.hidden && elapsed < 30750) ringEnd();
   notice('30초가 지났습니다. 이제 펜을 내려놓으세요.', true);
+  // 종료음 재생이 실패하면 종료 안내와 실패 알림을 한 번에 보여 줍니다.
+  if (enabled && !document.hidden && elapsed < 30750) ringEnd().then(ok => {
+    if (!ok) notice('30초가 지났습니다. 종료음을 재생할 수 없습니다.');
+  });
 }
 $('#begin').onclick = () => {
   if (running) return;
