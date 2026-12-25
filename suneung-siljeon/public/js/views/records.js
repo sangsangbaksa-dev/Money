@@ -4,7 +4,7 @@ import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, studyLog, todos, week } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
-import { cleanTags, exportStats, gradeOf, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
+import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
 import { sameExam, latestComparable } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
@@ -71,7 +71,7 @@ export function records() {
   <h3 class="mt">시험 기록</h3>
   <div class="nlist">${rs.slice().reverse().slice(0, shown).map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
-    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeOf(r) && `${esc(gradeOf(r))}등급`, r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
+    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeText(r) && esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">${icon('spark')}실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}

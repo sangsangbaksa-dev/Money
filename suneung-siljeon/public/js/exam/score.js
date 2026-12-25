@@ -8,7 +8,7 @@ import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, sho
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
-import { gradeOf, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
+import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { startRun } from './session.js';
 import { canStart, isCurrent, newRecordId, saveRun } from './draft.js';
@@ -28,18 +28,18 @@ export function score() {
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
   const spec = sess.spec, short = spec.short || [], paper = S.run.cfg.omr === 'paper';
-  const suffix = spec.mathLayout === 'sample28' ? 'sample28' : sess.key === 'lang2' ? S.run.cfg.sys || S.SYSK : sess.choice || (sess.key === 'naesin' ? sess.title : '');
+  const suffix = spec.mathLayout === 'sample28' ? 'sample28' : sess.key === 'lang2' ? (S.run.cfg.sys || S.SYSK) + (sess.choice ? '.' + sess.choice : '') : sess.choice || (sess.key === 'naesin' ? sess.title : '');
   const keyId = sess.cid ? `key.custom.${sess.cid}` : `key.${sess.key}.${suffix}`, saved = sess.ce ? { key: sess.ce.key, pts: sess.ce.pts } : null;
   // 같은 과목에서 지난번에 넣은 정답. 다른 시험일 수 있어서 저절로 채우지 않고, 눌렀을 때만 불러와요
   let old = sess.ce ? null : store.get(keyId, null);
   // 예전 5교시 정답은 2027까지 30문항, 2028부터 20문항입니다. 같은 체제에서만 불러옵니다.
-  if (sess.key === 'lang2' && !old) {
+  if (sess.key === 'lang2' && !sess.choice && !old) {
     const was = store.get('key.lang2.', null);
     if (Math.max(Object.keys(was?.pts || {}).length, Object.keys(was?.key || {}).length) === spec.q) old = was;
   }
   if (!isObj(old) || !isObj(old.key) || !Object.values(old.key).some(Boolean)) old = null;
   const day = sess.t0 ? ymd(new Date(sess.t0)) : today(); // 며칠 뒤에 채점해도 시험 본 날로 남겨요
-  app.innerHTML = head(`채점 · ${esc(sess.title)}`, 'home') + `
+  app.innerHTML = head(`채점 · ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' · ' + esc(sess.choice) : ''}`, 'home') + `
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
   ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 필수 기재 사항 확인 필요</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
   <div class="card form">
@@ -51,7 +51,7 @@ export function score() {
     ${!sess.ce ? '<p class="muted" id="point-note">기본 배점은 연습용입니다. 정확한 점수를 위해 정답표의 실제 배점을 붙여 넣거나 아래 배점을 확인하세요.</p>' : ''}
     <div class="keytbl" id="kt"></div>
     <p class="sum" id="sum" role="status"></p>
-    <div class="row"><label>시험 이름 <input id="ttl" value="${esc(day)} ${esc(sess.title)}" maxlength="30"></label>
+    <div class="row"><label>시험 이름 <input id="ttl" value="${esc(day)} ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' ' + esc(sess.choice) : ''}" maxlength="30"></label>
     <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label></div>
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
@@ -321,7 +321,8 @@ export function resultView(rec) {
   <div class="card result">
     <p class="muted">${esc(rec.title)}</p>
     <div class="scorebig${String(rec.score).length > 4 ? ' long' : ''}"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
-    <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeOf(rec) ? `<span class="pill">${gradeOf(rec)}등급</span>` : ''}</div>
+    <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeText(rec) ? `<span class="pill">${gradeText(rec)}</span>` : ''}</div>
+    ${gradeDetail(rec).kind === 'absolute' ? '<p class="muted" id="absolute-grade-note">교육부 2028 공개 절대평가 기준으로 환산한 연습 등급입니다. 실제 시험의 정답·배점을 확인하세요.</p>' : ''}
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
     <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> → 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div>
@@ -330,7 +331,7 @@ export function resultView(rec) {
     ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     ${coachCard(rec)}
-    <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
+    <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeText(rec)} · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 표시됩니다'}</small></label>
     <div class="airow center">${aiBtn('aireview', '실전쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '실전쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
     <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${rec.wrong.length ? `<button class="btn" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : ''}${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>

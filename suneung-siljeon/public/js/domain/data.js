@@ -63,6 +63,8 @@ export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기�
 // 2028학년도 수능부터 (2022 개정 · 통합형). 문항 수·시간·배점 합계는 교육부 2025.1 안내와 평가원 예시문항 기준.
 // 일반 수험생 시간표. 단답형 번호와 문항별 배점 위치는 연습용입니다.
 // https://www.korea.kr/news/policyNewsView.do?newsId=148938778
+// 2028 제2외국어/한문은 아래 아홉 과목 중 하나를 선택합니다.
+export const LANG2_28 = ['독일어','프랑스어','스페인어','중국어','일본어','러시아어','아랍어','베트남어','한문'];
 export const SUBJECTS28 = {
   kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, defaultPts: SUBJECTS.kor.defaultPts },
   math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [16, 17, 18, 19, 20, 21, 22, 29, 30],

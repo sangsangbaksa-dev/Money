@@ -3,7 +3,7 @@ import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
-import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel } from '../domain/data.js';
+import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28 } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
@@ -20,7 +20,7 @@ import { newRecordId, startOwner } from './draft.js';
 
 export function makeSession(key, c) {
   const spec = subjectSpec(S.SYSK, key, c.mathLayout);
-  let choice = key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
+  let choice = key === 'lang2' && c.sys === 'y28' && LANG2_28.includes(c.lang2Choice) ? c.lang2Choice : key === 'kor' ? spec.choices?.[c.korC] : key === 'math' ? spec.choices?.[c.mathC] : spec.tamgu ? c.tam[key === 'tam1' ? 0 : 1] : null;
   if (choice === undefined) choice = null;
   return { key, sys: S.SYSK, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
 }
