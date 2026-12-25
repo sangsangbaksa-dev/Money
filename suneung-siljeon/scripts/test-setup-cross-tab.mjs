@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // 다른 탭에서 보는 예전 체제의 시험을 다시 읽더라도 현재 설정의 2028 체제는 그대로 유지합니다.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';import path from 'node:path';
 const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
@@ -12,7 +13,7 @@ try{
  await current.selectOption('[name=sys]','y28');await current.waitForFunction(()=>document.querySelector('[name=sys]')?.value==='y28');assert.equal(await current.evaluate(async()=>(await import('/js/core/state.js')).S.SYSK),'y28');
  // 기존 교시 키는 그대로이고 다른 탭의 정상 저장만 일어납니다.
  await old.evaluate(async()=>{const {saveRun}=await import('/js/exam/draft.js');saveRun(true);});
- await current.waitForFunction(async()=>(await import('/js/core/state.js')).S.SYSK==='y27');
+ await waitForResolved(current, async()=>(await import('/js/core/state.js')).S.SYSK==='y27');
  assert.equal(await current.inputValue('[name=sys]'),'y28');
  await current.selectOption('[name=subject]','tam1');
  assert.match(await current.locator('#exam-summary').innerText(),/통합사회.*25문항.*40분/s);

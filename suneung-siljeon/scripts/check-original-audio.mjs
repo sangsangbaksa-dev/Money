@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // 선택 검사: 교육청에서 사용자가 받은 원본 ZIP 경로만 인자로 넘깁니다.
 // 원본 파일을 자동으로 내려받거나 저장소에 넣지 않습니다. 임시 브라우저에서만 읽습니다.
 import assert from 'node:assert/strict';
@@ -52,7 +53,7 @@ try{
  assert.equal(result.count,(ids.has(36921)?30:0)+(ids.has(36922)?6:0));
  assert.deepEqual(result.installed,[...ids].sort((a,b)=>a-b));
  assert.equal(new Set(result.checked.map(x=>x.n)).size,result.count); // 두 선택과목에서 준비령을 공유
- await peer.waitForFunction(async ids=>{const R=await import('/js/lib/exam-recordings.js');return ids.every(id=>R.installed(id));},result.installed);
+ await waitForResolved(peer, async ids=>{const R=await import('/js/lib/exam-recordings.js');return ids.every(id=>R.installed(id));},result.installed);
  console.log('ORIGINAL AUDIO DECODE OK',JSON.stringify(result));
  // 페이지 재로드 후에도 실제 녹음으로 재생되는지, 최대 음량에서 책장 소리와 함께 합성한 결과를 검증합니다.
  const scenarios=[...(ids.has(36921)?['kor','math','hist','tam1','tam2'].map(key=>({key,id:'start',voice:'on',paper:1})):[]),...(ids.has(36922)?[{key:'lang2',id:'start',voice:'on',paper:1}]:[])];
@@ -95,7 +96,7 @@ try{
   await R.selectOriginals(true);await R.forgetRecordings();return !R.ARCHIVES.some(a=>R.installed(a.id));
  },ids.has(36921)?'kor':'lang2');
  assert.ok(cleared);
- await peer.waitForFunction(async()=>{const R=await import('/js/lib/exam-recordings.js');return !R.ARCHIVES.some(a=>R.installed(a.id));});
+ await waitForResolved(peer, async()=>{const R=await import('/js/lib/exam-recordings.js');return !R.ARCHIVES.some(a=>R.installed(a.id));});
  console.log('원본 삭제·연습 방송 전환·다른 탭 동기화·잘못된 ZIP 거부 OK');
  await context.close();await checkActualApp(browser);
 }finally{await browser.close();}
@@ -130,7 +131,7 @@ async function checkActualApp(browser){
   await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]',ids.has(36921)?'kor':'lang2');await p.selectOption('[name=voice]','on');
   await p.locator('.bc-cue').selectOption('start');await p.waitForFunction(()=>document.querySelector('.bc-track small').dataset.real==='1');
   assert.equal(await p.locator('.bc-level input').inputValue(),'100');
-  await p.locator('.bc-play').click();await p.waitForFunction(async()=>{const A=await import('/js/lib/exam-audio.js');return (A.announcementTime()?.elapsed||0)>.1;});
+  await p.locator('.bc-play').click();await waitForResolved(p, async()=>{const A=await import('/js/lib/exam-audio.js');return (A.announcementTime()?.elapsed||0)>.1;});
   assert.equal(await p.locator('.bc-track small').getAttribute('data-real'),'1');
   await p.locator('.bc-play').click();assert.equal(await p.locator('.bc-play').getAttribute('aria-pressed'),'false');
   await p.locator('.bc-pack summary').click();await p.locator('.bc-clear').click();await p.locator('.dlg [data-a="1"]').click();

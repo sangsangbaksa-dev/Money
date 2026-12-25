@@ -1,5 +1,6 @@
 // 오답 유형 태그 · 문항 번호별 오답 지도 (stats.js에서 다시 내보내요)
-// widgets끼리는 서로 import하지 않는 규칙이라 필요한 작은 도구만 여기 따로 뒀어요. 저장소 키는 같은 'md.' 접두사.
+// widgets끼리는 서로 import하지 않는 규칙이라 순수 공통 오답 키 도우미만 가져옵니다.
+import { eachWrongNumber, noteState, noteStateById } from '../lib/note-record.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
@@ -25,10 +26,10 @@ const TIPS = {
 };
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이' : '가'; };
 export const cleanTags = v => (Array.isArray(v) ? [...new Set(v.filter(t => TAGS.includes(t)))] : []);
-export const getTags = noteId => { const st = store.get('notes', {}); return isObj(st) && isObj(st[noteId]) ? cleanTags(st[noteId].tags) : []; };
+export const getTags = noteId => { const st = store.get('notes', {}); return cleanTags(noteStateById(st,noteId,readRecs()).tags); };
 export function toggleTag(noteId, tag) {
   if (!TAGS.includes(tag)) return getTags(noteId);
-  const st = store.get('notes', {}), all = isObj(st) ? st : {}, cur = isObj(all[noteId]) ? all[noteId] : {};
+  const st = store.get('notes', {}), all = isObj(st) ? st : {}, cur = noteStateById(all,noteId,readRecs());
   const tags = cleanTags(cur.tags), next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag];
   all[noteId] = { ...cur, tags: next }; // 다른 칸(status·unit·memo·ai…)은 그대로 둬요
   store.set('notes', all);
@@ -46,14 +47,17 @@ export function renderTagPicker(container, noteId, tags) {
   };
 }
 export function tagCounts(subject = '전체', records = readRecs()) {
-  const st = store.get('notes', {}), bySub = Object.create(null), counts = Object.fromEntries(TAGS.map(t => [t, 0]));
-  for (const r of records) if (isObj(r)) bySub[String(r.id)] = r.subject;
+  const st = store.get('notes', {}), counts = Object.fromEntries(TAGS.map(t => [t, 0])), seen = new Set();
   let notes = 0;
-  if (isObj(st)) for (const [id, n] of Object.entries(st)) {
-    const rid = id.slice(0, id.lastIndexOf(':'));
-    if (!isObj(n) || !(rid in bySub) || (subject !== '전체' && bySub[rid] !== subject)) continue;
-    const tags = cleanTags(n.tags); if (!tags.length) continue;
-    notes++; tags.forEach(t => counts[t]++);
+  if (isObj(st) && Object.keys(st).length) for(const r of records){
+    if(!isObj(r)||subject!=='전체'&&r.subject!==subject)continue;
+    eachWrongNumber(r,(_,q,aliases)=>{
+      const id=String(r.id)+':'+q;
+      if(seen.has(id))return;seen.add(id);
+      const tags=cleanTags(noteState(st,id,aliases).tags);
+      if(!tags.length)return;
+      notes++;tags.forEach(t=>counts[t]++);
+    });
   }
   return { counts, notes };
 }

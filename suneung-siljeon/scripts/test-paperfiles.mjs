@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // node scripts/test-paperfiles.mjs
 // 시험지 붙이기: 오프라인 스캔본, 저장 공간 부족, 깨진 사진. 외부 요청은 막고 이 컴퓨터 서버만 써요.
 import assert from 'node:assert/strict';
@@ -402,7 +403,7 @@ async function customDeleteQuota() {
  const r=await page.evaluate(async()=>{const {customExams}=await import('/js/exam/scan.js'),{loadPaper}=await import('/js/lib/paper.js');return {raw:JSON.parse(localStorage.getItem('md.customExams')).length,visible:customExams().length,paper:!!await loadPaper('c1'),key:!!localStorage.getItem('md.key.custom.c1'),notice:[...document.querySelectorAll('.toast')].map(x=>x.textContent)};});
  assert.deepEqual([r.raw,r.visible,r.paper,r.key],[1,1,true,true]);assert.match(r.notice.join(' '),/삭제.*못/);
  await page.evaluate(()=>window.blockCustom=false);await page.click('[data-cdel=c1]');await page.click('.dlg [data-a="1"]');
- await page.waitForFunction(async()=>{const {loadPaper}=await import('/js/lib/paper.js');return !(await loadPaper('c1'));});
+ await waitForResolved(page, async()=>{const {loadPaper}=await import('/js/lib/paper.js');return !(await loadPaper('c1'));});
  assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem('md.customExams')).length,localStorage.getItem('md.key.custom.c1')]),[0,null]);await ctx.close();
 }
 async function customPruneRace() {
@@ -413,10 +414,10 @@ async function customPruneRace() {
  await create('느린 시험 A',{name:'slow.pdf',mimeType:'application/pdf',buffer:scanPdf()});
  await page.waitForFunction(()=>!!window.releaseSlow);
  await create('빠른 시험 B',{name:'fast.png',mimeType:'image/png',buffer:png});
- await page.waitForFunction(async()=>{const {customExams}=await import('/js/exam/scan.js');const b=customExams().find(x=>x.name==='빠른 시험 B');return !!b?.paper;});
+ await waitForResolved(page, async()=>{const {customExams}=await import('/js/exam/scan.js');const b=customExams().find(x=>x.name==='빠른 시험 B');return !!b?.paper;});
  const before=await page.evaluate(async()=>{const {customExams}=await import('/js/exam/scan.js'),{loadPaper}=await import('/js/lib/paper.js');const b=customExams().find(x=>x.name==='빠른 시험 B');return !!await loadPaper(b.id);});
  await page.evaluate(()=>window.releaseSlow());
- await page.waitForFunction(async()=>{const {customExams}=await import('/js/exam/scan.js');return !!customExams().find(x=>x.name==='느린 시험 A')?.paper;});await page.waitForTimeout(350);
+ await waitForResolved(page, async()=>{const {customExams}=await import('/js/exam/scan.js');return !!customExams().find(x=>x.name==='느린 시험 A')?.paper;});await page.waitForTimeout(350);
  const r=await page.evaluate(async()=>{const {customExams}=await import('/js/exam/scan.js'),{loadPaper}=await import('/js/lib/paper.js');const a=customExams().find(x=>x.name==='느린 시험 A'),b=customExams().find(x=>x.name==='빠른 시험 B');return {count:customExams().length,a:!!await loadPaper(a.id),b:!!await loadPaper(b.id),metaB:!!b.paper};});
  await ctx.close();assert.deepEqual({before,...r},{before:true,count:3,a:true,b:true,metaB:true});
 }
@@ -431,7 +432,7 @@ async function customCap() {
  assert.deepEqual([r.count,r.old,r.added,r.paper,r.draft],[30,true,false,true,'새 OMR']);assert.match(r.notice.join(' '),/30개/);
  await page.click('[data-cdel=old0]');await page.click('.dlg [data-a="1"]');await page.waitForSelector('#scname');
  assert.equal(await page.inputValue('#scname'),'새 OMR');await page.click('#scok');
- await page.waitForFunction(async()=>{const {customExams}=await import('/js/exam/scan.js');return customExams().some(x=>x.name==='새 OMR');});
+ await waitForResolved(page, async()=>{const {customExams}=await import('/js/exam/scan.js');return customExams().some(x=>x.name==='새 OMR');});
  assert.equal(await page.evaluate(async()=>(await import('/js/exam/scan.js')).customExams().length),30);await ctx.close();
 }
 

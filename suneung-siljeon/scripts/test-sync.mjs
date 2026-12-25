@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // 계정 동기화 테스트: node suneung-siljeon/scripts/test-sync.mjs
 // 진짜 서버 대신 이 파일 안의 가짜 서버를 두 기기(브라우저 두 개)가 같이 써요. 진짜 서버처럼
 //  · 여러 줄을 한 번에 올릴 때 어떤 줄에 없는 칸은 null로 채우고(supabase-js upsert의 defaultToNull)
@@ -57,7 +58,7 @@ async function device(seed) {
   await ctx.route(/esm\.sh/, r => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE }));
   await ctx.addInitScript(s => { if (localStorage.getItem('md.seenWelcome')) return; for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); }, { seenWelcome: true, mig: 1, owner: 'u1', ...seed });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
-  p.ready = () => p.waitForFunction(async () => !!(await import('/js/lib/account.js')).currentUser(), null, { timeout: 15000 });
+  p.ready = () => waitForResolved(p, async () => !!(await import('/js/lib/account.js')).currentUser(), null, { timeout: 15000 });
   await p.goto(base + '#home'); await p.ready();
   // 앱이 스스로 하는 동기화와 겹치면 끝날 때까지 다시 해요
   p.sync = () => p.evaluate(async () => { const s = await import('/js/core/store.js'); for (let i = 0; i < 40; i++) { if (await s.runSync()) return true; await new Promise(r => setTimeout(r, 50)); } return false; });
