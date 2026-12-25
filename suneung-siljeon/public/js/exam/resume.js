@@ -152,7 +152,10 @@ export function resumeCard() {
   if (hasDraftProblem()) return `<div class="card resumerun" role="status"><p><b>이전 임시 답안을 복원하지 못했습니다</b><small>원본을 이 기기에 보관했습니다. 새 시험을 시작하면 교체됩니다.${canExportDraftProblem() ? ' 원본에는 성명·수험번호가 포함될 수 있으니 개인적으로 보관하세요.' : ''}</small></p>${canExportDraftProblem() ? '<button type="button" class="btn" id="draft-export">임시 답안 원본 저장</button>' : ''}</div>`;
   if (hasNext(r)) {
     const c = r.queue[r.i], ended = !c.brk && validStamp(c.t0) && Date.now() >= c.t0 + c.spec.min * 60000;
-    return `<div class="card resumerun"><p><b>${ended ? '시험 시간이 끝났습니다' : '보던 시험이 있습니다'}</b><small>${esc(c.brk || c.title)} · ${ended ? '남은 답안을 채점할 수 있습니다' : '시험 시간은 계속 흐르고 있습니다'}</small></p><button type="button" class="btn pri" id="resume">${ended ? '채점 이어가기' : '시험으로 돌아가기'}</button></div>`;
+    const continues=ended&&r.queue.slice(r.i+1).some(q=>q&&!q.brk);
+    const detail=continues?'다음 교시의 시간표를 이어서 확인합니다':ended?'남은 답안을 채점할 수 있습니다':'시험 시간은 계속 흐르고 있습니다';
+    const action=continues?'시험 계속하기':ended?'채점 이어가기':'시험으로 돌아가기';
+    return `<div class="card resumerun"><p><b>${ended ? '이번 교시의 시험 시간이 끝났습니다' : '보던 시험이 있습니다'}</b><small>${esc(c.brk || c.title)} · ${detail}</small></p><button type="button" class="btn pri" id="resume">${action}</button></div>`;
   }
   const u = ungraded(r); if (!u.length) return '';
   return `<div class="card resumerun"><p><b>채점하지 않은 답안이 있습니다</b><small>${u.map(s => esc(s.title)).join(' · ')} · 정답을 입력하면 기록에 저장됩니다</small></p><div class="resumeact"><button type="button" class="btn" id="dropun">버리기</button><button type="button" class="btn pri" id="resume">이어서 채점</button></div></div>`;

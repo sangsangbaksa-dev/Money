@@ -7,7 +7,7 @@ import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, wee
 import { hasNext, ungraded } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
-import { renderExamCalendar, goalRecs, renderNextExam } from '../widgets/stats.js';
+import { renderExamCalendar, goalRecs, goalScope, renderNextExam } from '../widgets/stats.js';
 import { toolCount } from './tools.js';
 import { SYSTEMS, TAMGU } from '../domain/data.js';
 import { isCurrent, pendingRun } from '../exam/draft.js';
@@ -25,7 +25,8 @@ export function home() {
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
   const label = dd === null ? '목표일 정하기' : esc(goal.label || '목표일');
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
-  const next = homeStep(R, g.targets, dueN);
+  const scope = goalScope(g.dday, store.get('cfg', {}));
+  const next = homeStep(R, g.targets, dueN, scope);
   const fresh = !last, study = studyToday(), sys = store.get('cfg', {})?.sys === 'y27' ? '2027 선택형' : '2028 통합형';
   app.innerHTML = `
   <header class="dash-head">
@@ -77,7 +78,7 @@ export function home() {
     <button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정 ${icon('arrow')}</span></button>
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
-      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
+      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v, scope).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
@@ -95,7 +96,7 @@ export function home() {
   $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
   const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
-  $('#now-go').onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub]).at(-1) : latest[next.sub]);
+  $('#now-go').onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : latest[next.sub]);
   $('#review-today').onclick = () => go('notes', { dueToday: true });
   bindTasks();
   const selectDay = i => {
@@ -108,14 +109,14 @@ export function home() {
 }
 
 // 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
-export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [] }) {
+export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [], scope = null }) {
   if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = Object.create(null);
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
   let best = null;
   for (const [sub, t] of Object.entries(targets || {})) {
-    const r = goalRecs(sub, recs.filter(x => x && x.subject === sub), t).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
+    const r = goalRecs(sub, recs.filter(x => x && x.subject === sub), t, scope).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
     if (r && Number.isFinite(gap) && gap > 0 && (!best || gap > best.gap)) best = { sub, gap };
   }
   if (best) return { kind: 'goal', ...best, text: `${best.sub} 목표까지 ${best.gap}점`, btn: '한 교시 연습' };
@@ -128,13 +129,13 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day,
   return null;
 }
 
-function homeStep(records, targets, dueN) {
+function homeStep(records, targets, dueN, scope) {
   if (pendingRun() && isCurrent()) {
     const exam = hasNext(S.run);
     return { kind: 'resume', label: '이어서 하기', title: exam ? '진행 중인 시험' : '채점할 답안',
       detail: exam ? '시험 시간은 계속 흐르고 있습니다.' : '제출한 답안의 채점을 마치면 시험 기록에 저장됩니다.', btn: exam ? '시험 이어 보기' : '채점 이어 하기' };
   }
-  const day = today(), step = nextStep({ recs: records, targets, dueN, day });
+  const day = today(), step = nextStep({ recs: records, targets, dueN, day, scope });
   if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
   if (step?.kind === 'stale') return { ...step, label: step.sub, title: `${step.n}일 만의 연습`, detail: '지난 시험과 같은 과목으로 다시 시작하세요.', btn: '한 과목 연습' };

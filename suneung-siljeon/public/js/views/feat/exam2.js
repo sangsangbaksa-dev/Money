@@ -1,6 +1,8 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
 // 화면: ex-target 목표 점수 역산, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
+import { latestComparable, orderedRecords } from '../../lib/exam-record.js';
+import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj } = api;
   const arr = v => (Array.isArray(v) ? v : []);
@@ -22,7 +24,7 @@ export function register(api) {
   const bySubject = () => {
     const m = Object.create(null);
     for (const r of recs()) { const s = String(r.subject || '기타'); (m[s] = m[s] || []).push(r); }
-    for (const s in m) m[s].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    for (const s in m) m[s] = orderedRecords(m[s]);
     return m;
   };
   const lastOf = l => l[l.length - 1];
@@ -40,10 +42,9 @@ export function register(api) {
       return;
     }
     const info = s => {
-      const l = M[s], last = lastOf(l), same = l.filter(r => r.max === last.max), three = same.slice(-3);
-      // 목표의 만점(수능 한국사·탐구 50, 그 밖 100)이 최근 시험과 다르면 가져오지 않아요 (widgets/stats.js targetMax와 같은 규칙)
-      const std = /한국사|통합|물리|화학|생명|지구|윤리|지리|세계사|동아시아|경제|정치|사회/.test(s) ? 50 : 100;
-      const tmax = l.some(r => r.max === std) && +gt[s] <= std ? std : Math.min(...l.filter(r => +gt[s] <= r.max).map(r => r.max));
+      const l = M[s], same = latestComparable(l), last = lastOf(same), three = same.slice(-3);
+      // 같은 과목이라도 시행 연도, 유형, 선택·문항 배열이 다르면 점수를 직접 평균하지 않아요.
+      const tmax = targetMax(s, l, gt[s]);
       const base = T.basis === 'avg3' ? three.reduce((a, r) => a + r.score, 0) / three.length : last.score;
       const goal = has(T.goals[s]) ? +T.goals[s] : has(gt[s]) && tmax === last.max ? +gt[s] : '';
       const pts = [2, 3, 4].includes(+T.pts[s]) ? +T.pts[s] : 3;
@@ -75,7 +76,7 @@ export function register(api) {
           <p class="ex-tres">${res}</p></li>`;
       }).join('');
       $('#ext-pri').innerHTML = todo.length ? `<ol class="ex-pri">${todo.map(x => `<li><b>${esc(x.s)}</b> ${x.pts}점짜리 ${x.need}문항 <span class="muted">(${r1(x.gap)}점)</span></li>`).join('')}</ol><p class="muted">적은 문항으로 목표에 닿는 과목부터 보여 드립니다. 이 과목들의 틀린 문항을 오답노트에서 먼저 다시 풀어 보세요.</p>`
-        : L.some(x => x.goal !== '' && x.gap <= 0) && !L.some(x => x.goal === '') ? '<p class="ex-okt">넣은 목표를 모두 넘었습니다. 목표를 조금 올려 봐도 좋습니다.</p>' : '<p class="muted">목표를 넣으면 몇 문항만 더 맞히면 되는 과목부터 순서대로 보여 드립니다.</p>';
+        : L.every(x => x.goal !== '' && x.goal >= 0 && x.goal <= x.max && x.gap <= 0) ? '<p class="ex-okt">넣은 목표를 모두 넘었습니다. 목표를 조금 올려 봐도 좋습니다.</p>' : L.some(x => x.goal !== '' && x.goal > x.max) ? '<p class="muted">만점보다 높은 목표를 확인해 주세요.</p>' : '<p class="muted">목표를 넣으면 몇 문항만 더 맞히면 되는 과목부터 순서대로 보여 드립니다.</p>';
     };
     draw();
     $$('[data-basis]').forEach(b => (b.onclick = () => { T.basis = b.dataset.basis; save(); targetView(); }));
@@ -167,18 +168,31 @@ export function register(api) {
     day: ['아침 가볍게 먹기', '수험표·신분증 다시 확인', '반입 금지 물품은 공식 안내대로 정리', '여유 있게 출발하기', '시험 전 화장실 다녀오기', '쉬는 시간에 다음 과목 체크포인트 보기', '과목 끝날 때 마킹 다시 확인'],
   };
   // 2028부터는 통합사회(15:35)와 통합과학(16:30) 답안지·시각이 따로입니다. 2027까지로 정한 학생에게만 '4교시 탐구' 한 줄을 씁니다.
-  const defTT = () => [['06:30', '일어나기'], ['07:20', '집에서 출발'], ['08:40', '1교시 국어'], ['10:30', '2교시 수학'], ['12:10', '점심 시간'], ['13:10', '3교시 영어'], ['14:50', '4교시 한국사'],
-    ...(obj(store.get('cfg', {})).sys === 'y27' ? [['15:35', '4교시 탐구']] : [['15:35', '4교시 통합사회'], ['16:30', '4교시 통합과학']])].map(([time, label]) => ({ time, label }));
-  let ddTab = 'eve';
+  const ddSys = () => obj(store.get('cfg', {})).sys === 'y27' ? 'y27' : 'y28';
+  const defTT = (sys = ddSys()) => [['06:30', '일어나기'], ['07:20', '집에서 출발'], ['08:40', '1교시 국어'], ['10:30', '2교시 수학'], ['12:10', '점심 시간'], ['13:10', '3교시 영어'], ['14:50', '4교시 한국사'],
+    ...(sys === 'y27' ? [['15:35', '4교시 탐구']] : [['15:35', '4교시 통합사회'], ['16:30', '4교시 통합과학']])].map(([time, label]) => ({ time, label }));
+  let ddTab = 'eve', ttTimer = null;
   const ddState = () => {
     const s = obj(store.get(DD_KEY, {}));
     for (const k of ['eve', 'day']) s[k] = Array.isArray(s[k]) ? s[k].filter(isObj) : DEF[k].map(t => ({ t, done: false }));
-    s.tt = Array.isArray(s.tt) ? s.tt.filter(isObj) : defTT();
+    const hasTT = Array.isArray(s.tt);
+    if (hasTT) s.tt = s.tt.filter(isObj);
+    const matchesDefault = sys => {
+      const expected = defTT(sys);
+      return hasTT && s.tt.length === expected.length && s.tt.every((r, i) => r.time === expected[i].time && r.label === expected[i].label);
+    };
+    // Old checklist saves stored the default time table even when no row was edited.
+    if (!hasTT || s.ttCustom !== true && (matchesDefault('y27') || matchesDefault('y28'))) {
+      s.tt = defTT(); s.ttCustom = false; s.ttSys = ddSys();
+    } else {
+      s.ttCustom = true;
+    }
     return s;
   };
   const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const toMin = s => (/^\d\d:\d\d$/.test(s || '') ? +s.slice(0, 2) * 60 + +s.slice(3) : null);
   function ddayView() {
+    clearInterval(ttTimer); ttTimer = null;
     const s = ddState(); const save = () => store.set(DD_KEY, s);
     const top = head('시험 전날·당일 체크', 'tools') + seg('dt', [['eve', '전날 준비물'], ['day', '당일 아침'], ['tt', '당일 시간표']], ddTab);
     if (ddTab !== 'tt') {
@@ -200,18 +214,32 @@ export function register(api) {
       $('#exd-def').onclick = () => ask('기본 항목을 되돌리시겠습니까? 내가 넣은 항목은 남기고 체크는 모두 풉니다.', '되돌리기').then(ok => { if (ok) { s[ddTab] = [...DEF[ddTab].map(t => ({ t, done: false })), ...L.filter(i => i.c).map(i => ({ ...i, done: false }))]; save(); ddayView(); } });
     } else {
       const T = s.tt.slice().sort((a, b) => (toMin(a.time) ?? 9999) - (toMin(b.time) ?? 9999));
-      const now = toMin(nowHM()); const next = T.find(r => toMin(r.time) != null && toMin(r.time) > now);
-      const left = next ? toMin(next.time) - now : 0;
-      app.innerHTML = top + `<div class="card ex-nextc">${next ? `<span class="muted">지금 ${nowHM()} · 다음 일정</span><b>${esc(next.time)} ${esc(next.label || '일정')}</b><span class="ex-sub">${left >= 60 ? Math.floor(left / 60) + '시간 ' : ''}${left % 60}분 남았습니다</span>` : `<span class="muted">지금 ${nowHM()}</span><b>오늘 일정이 모두 지났습니다</b>`}</div>
+      const upcoming = () => { const now = toMin(nowHM()); const next = T.find(r => toMin(r.time) != null && toMin(r.time) > now); return { now, next, left: next ? toMin(next.time) - now : 0 }; };
+      const summary = ({ next, left }) => next ? `<span class="muted">지금 ${nowHM()} · 다음 일정</span><b>${esc(next.time)} ${esc(next.label || '일정')}</b><span class="ex-sub">${left >= 60 ? Math.floor(left / 60) + '시간 ' : ''}${left % 60}분 남았습니다</span>` : `<span class="muted">지금 ${nowHM()}</span><b>오늘 일정이 모두 지났습니다</b>`;
+      const state = upcoming(); const { now, next } = state;
+      app.innerHTML = top + `<div class="card ex-nextc">${summary(state)}</div>
         <div class="card"><div class="ch"><h3>당일 시간표 (앱 기준)</h3></div>
           <p class="muted">앱이 쓰는 기준으로 넣어 둔 예시입니다. 실제 입실·시험 시각은 수험표와 공식 안내로 꼭 확인하고 고쳐 주세요.</p>
+          ${s.ttCustom && s.ttSys !== ddSys() ? '<p class="muted">직접 수정한 시간표입니다. 선택한 수능 연도와 일정이 맞는지 확인해 주세요.</p>' : ''}
           ${T.length ? `<ul class="ex-tt" id="exd-tt">${T.map(r => { const i = s.tt.indexOf(r); const past = toMin(r.time) != null && toMin(r.time) <= now; return `<li class="${r === next ? 'ex-now' : past ? 'ex-past' : ''}"><label><span class="ex-sr">시각</span><input type="time" data-ti="${i}" data-tf="time" value="${esc(r.time)}"></label><label class="ex-grow1"><span class="ex-sr">할 일</span><input maxlength="30" data-ti="${i}" data-tf="label" placeholder="할 일" value="${esc(r.label)}"></label><button type="button" class="iconbtn sm" data-tdel="${i}" aria-label="${esc(r.label || '일정')} 지우기">${icon('exTrash')}</button></li>`; }).join('')}</ul>` : '<p class="muted">일정이 없습니다. 추가하거나 예시 시간표를 되돌려 주세요.</p>'}
           <div class="ex-actions"><button type="button" class="btn" id="exd-tadd">${icon('exPlus')}일정 추가</button><button type="button" class="btn" id="exd-tdef">예시 시간표로 되돌리기</button></div></div>`;
-      const box = $('#exd-tt');
-      box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return; s.tt[+t.dataset.ti][t.dataset.tf] = t.value.slice(0, 30); save(); if (t.dataset.tf === 'time') ddayView(); });
-      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; s.tt.splice(+d.dataset.tdel, 1); save(); ddayView(); });
-      $('#exd-tadd').onclick = () => { s.tt.push({ time: '', label: '' }); save(); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
-      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = defTT(); save(); ddayView(); } });
+      const box = $('#exd-tt'), card = $('.ex-nextc');
+      const markCustom = () => { if (!s.ttCustom) s.ttSys = ddSys(); s.ttCustom = true; };
+      const refresh = () => {
+        if (!card?.isConnected) { clearInterval(ttTimer); ttTimer = null; return; }
+        const state = upcoming(), html = summary(state);
+        if (card.innerHTML !== html) card.innerHTML = html;
+        box?.querySelectorAll('li').forEach(li => {
+          const r = s.tt[+li.querySelector('[data-ti]').dataset.ti];
+          li.classList.toggle('ex-now', r === state.next);
+          li.classList.toggle('ex-past', r !== state.next && toMin(r.time) != null && toMin(r.time) <= state.now);
+        });
+      };
+      if (card?.isConnected) ttTimer = setInterval(refresh, 1000);
+      box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return; markCustom(); s.tt[+t.dataset.ti][t.dataset.tf] = t.value.slice(0, 30); save(); if (t.dataset.tf === 'time') ddayView(); else refresh(); });
+      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; markCustom(); s.tt.splice(+d.dataset.tdel, 1); save(); ddayView(); });
+      $('#exd-tadd').onclick = () => { markCustom(); s.tt.push({ time: '', label: '' }); save(); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
+      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = defTT(); s.ttCustom = false; s.ttSys = ddSys(); save(); ddayView(); } });
     }
     $$('[data-dt]').forEach(b => (b.onclick = () => { ddTab = b.dataset.dt; ddayView(); }));
   }

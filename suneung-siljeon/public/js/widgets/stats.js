@@ -2,7 +2,7 @@ import { validDay as isDay } from '../lib/calendar-day.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
-import { sameExam , orderedRecords } from '../lib/exam-record.js';
+import { sameExam, orderedRecords, latestComparable } from '../lib/exam-record.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
@@ -43,7 +43,23 @@ export function targetMax(subject, list, target) {
   return ms.includes(std) && t <= std ? std : ms.find(m => t <= m) ?? null;
 }
 // 목표와 견줄 수 있는 기록 (날짜순)
-export const goalRecs = (subject, list, target) => { const m = targetMax(subject, list, target); return byDate(list).filter(r => maxOf(r) === m); };
+// If the goal is explicitly for 수능, 내신 or another CSAT year cannot silently
+// fulfil that goal merely because both tests have the same maximum score.
+export function goalScope(dday, cfg = {}) {
+  const label = String(dday?.label || '수능');
+  if (!label.includes('수능')) return null;
+  const year = /202([78])/.exec(label);
+  return { sys: year ? 'y2' + year[1] : cfg?.sys === 'y27' ? 'y27' : 'y28', explicit: !!year };
+}
+export function goalRecs(subject, list, target, scope = null) {
+  if (scope) {
+    const csat = list.filter(r => r.type === 'suneung');
+    const current = csat.filter(r => r.sys === scope.sys);
+    list = current.length || scope.explicit ? current : csat.filter(r => !r.sys);
+  }
+  const m = targetMax(subject, list, target);
+  return latestComparable(list.filter(r => maxOf(r) === m));
+}
 
 // ───────── 1. 등급컷 ─────────
 export const getCuts = recId => { const all = store.get('cuts', {}); const c = isObj(all) ? all[recId] : null; return Array.isArray(c) ? c : null; };
