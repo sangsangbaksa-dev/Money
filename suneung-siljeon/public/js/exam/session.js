@@ -42,7 +42,7 @@ export function startRun(mode, c) {
       const clock = day.find(s => s.key === k)?.start || REAL[k];
       return anchor == null ? clockAt(clock) : anchor + (clockMinutes(clock) - clockMinutes(day[0].start)) * 60000;
     };
-    if (Date.now() - at(first.key) >= 5000) toast(`오늘 ${first.spec.period}교시 시작 시각(${hhmm(at(first.key))})이 지났습니다. 설정한 대기 시간으로 연습합니다.`);
+    if (Date.now() - at(first.key) >= 5000) toast(`오늘 ${first.spec.period}교시 시작 시각(${hhmm(at(first.key))})이 지났습니다. 설정한 대기 시간으로 연습합니다.`, 'exam-preflight');
     else { queue.forEach(x => { if (!x.brk) x.at = at(x.key); }); S.run.real = true; }
   }
   S.run.noise = examLevels(c);
@@ -152,7 +152,9 @@ export function exam(scheduledStart) {
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
   const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
   const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
-  const recentNotice = $$('.toast').at(-1)?.textContent;
+  // 이전 공부 화면의 알림은 시험으로 옮기지 않습니다. 시작 전 시험 설정 안내만 이어서 보여 줍니다.
+  const recentNotice = $$('.toast[data-toast-key="exam-preflight"]').at(-1)?.textContent;
+  $$('.toast').forEach(t => t.remove());
   app.innerHTML = `
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>

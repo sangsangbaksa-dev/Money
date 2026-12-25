@@ -30,6 +30,32 @@ t('밤에 멈추고 다음 날 이어서 공부하면 실제로 공부한 날에
   start('2026-12-22 22:00'); pause('2026-12-22 22:30'); resume('2026-12-23 09:00'); at('2026-12-23 11:00');
   study.saveStudy(); assert.deepEqual(saved(), { '2026-12-22': 1800, '2026-12-23': 7200 }); assert.equal(get('studyRun'), null);
 });
+t('자정을 걸쳐 합계가 30초 이상이면 짧은 날짜 조각도 저장', () => {
+  for(const [before,after] of [[25,25],[10,40]]) {
+    mem.clear();start('2026-12-22 23:59');const r=get('studyRun');
+    r.start=r.t0=now+(60-before)*1000;set('studyRun',r);at('2026-12-23 00:00');now+=after*1000;
+    assert.equal(study.saveStudy(),true);assert.deepEqual(saved(),{'2026-12-22':before,'2026-12-23':after});
+  }
+  mem.clear();start('2026-12-22 23:59');const r=get('studyRun');r.start=r.t0=now+45000;set('studyRun',r);at('2026-12-23 00:00');now+=14000;
+  assert.equal(study.saveStudy(),true);assert.equal(get('study'),null);assert.equal(get('studyRun'),null);
+});
+t('날짜별 소수 초는 합계 반올림과 정확히 맞춤', () => {
+  start('2026-12-22 23:59',{paused:true});assert.equal(study.finishStudyTimer('studyRun','수학',{'2026-12-22':25.6,'2026-12-23':24.6}),true);
+  assert.deepEqual(saved(),{'2026-12-22':26,'2026-12-23':24});
+});
+t('시험장 소리 집중 타이머도 자정 양쪽의 짧은 조각을 기록', () => {
+  at('2026-12-22 23:59');now+=35000;set('focus',{start:now,end:now+25*60000,sub:'수학',min:25});
+  at('2026-12-23 00:00');now+=25000;assert.equal(noise.endFocus(false),50);
+  assert.deepEqual(saved(),{'2026-12-22':25,'2026-12-23':25});
+});
+t('공부 화면을 벗어난 25분 집중은 만료 뒤 한 번만 기록하고 다음 타이머를 허용', () => {
+  start('2026-12-22 22:00',{focus:true});at('2026-12-22 22:24');now+=59000;
+  assert.match(M.otherTimer('pomo'),/실행 중/);assert.equal(get('study'),null);
+  at('2026-12-22 22:26');
+  assert.equal(M.otherTimer('pomo'),'');assert.equal(M.otherTimer('noise'),'');
+  assert.equal(get('studyRun'),null);assert.deepEqual(saved(),{'2026-12-22':1500});
+  assert.equal(get('study').length,1);
+});
 t('25분 집중은 켜 둔 채 잊어도 처음 25분만', () => {
   start('2026-12-22 20:00', { focus: true }); at('2026-12-23 08:00');
   assert.equal(M.runningSec(), 1500); assert.equal(M.studyToday(), 0); assert.equal(M.dayTotals(3)['2026-12-22'], 1500);

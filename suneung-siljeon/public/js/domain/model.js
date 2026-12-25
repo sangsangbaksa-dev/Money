@@ -68,9 +68,17 @@ export function runDays(r = store.get('studyRun', null), now = Date.now()) {
   if (r.focus) { let left = FOCUS_SEC; for (const k of Object.keys(m).sort()) { m[k] = Math.min(m[k], left); left -= m[k]; if (!m[k]) delete m[k]; } }
   return m;
 }
+// 공부 화면을 떠나서 끝난 집중도 다른 타이머를 검사할 때 먼저 확정합니다.
+// 보존 동작은 study.js가 등록하고, 이 데이터 모듈은 화면을 import하지 않습니다.
+export const studyFocusExpired = (r, now = Date.now()) => isObj(r) && !!r.focus && !r.paused && !r.pendingSave &&
+  Object.values(runDays(r, now)).reduce((a, s) => a+s, 0) >= FOCUS_SEC;
+let settleStudyFocus;
+export const setStudyFocusFinalizer = fn => { settleStudyFocus = fn; };
 // 타이머 둘을 같이 켜면 같은 시간이 두 번 적혀요. 나(me: study·pomo·noise) 말고 지금 도는 것이 있으면 안내 문구를, 없으면 ''를 돌려줘요
 export function otherTimer(me) {
-  const s = store.get('studyRun', null), p = store.get('st.pomoRun', null), f = store.get('focus', null), now = Date.now();
+  let s = store.get('studyRun', null);
+  const p = store.get('st.pomoRun', null), f = store.get('focus', null), now = Date.now();
+  if (me !== 'study' && studyFocusExpired(s, now)) { settleStudyFocus?.(); s = store.get('studyRun', null); }
   if (me !== 'study' && isObj(s) && !s.paused) return '공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.';
   if (me !== 'pomo' && isObj(p) && p.phase === 'focus' && !p.paused && pomoLeft(p, now) > 0) return '뽀모도로가 실행 중입니다. 먼저 종료해 주세요.';
   if (me !== 'noise' && isObj(f) && now < num(f.end)) return '시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.';

@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, timerRowId, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, timerRowId, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
@@ -199,7 +199,17 @@ export function addStudy(subject, sec, manual = false, date = today()) {
 // 기록과 타이머 종료는 함께 저장합니다. 저장에 실패하면 타이머 원본을 유지하고 완료 시각을 고정합니다.
 export function finishStudyTimer(timerKey, subject, days) {
   const run = store.get(timerKey, null);
-  const rows = Object.keys(days).sort().filter(d => days[d] >= 30).map(d => ({ ...studyRow(subject, days[d], false, d), id: timerRowId(timerKey, run, d) }));
+  const parts = Object.entries(days).filter(([d, sec]) => isDay(d) && Number.isFinite(sec) && sec > 0).sort(([a], [b]) => a.localeCompare(b));
+  const totalMs = parts.reduce((sum, [, sec]) => sum + Math.round(sec * 1000), 0), rows = [];
+  // 30초 기준은 하루 조각이 아닌 한 번의 타이머에 적용합니다.
+  // 누적 반올림으로 자정을 넘긴 날짜별 합도 전체 정수 초와 일치시킵니다.
+  if (totalMs >= 30000) {
+    let elapsed = 0, recorded = 0;
+    for (const [d, sec] of parts) {
+      elapsed += Math.round(sec * 1000); const rounded = Math.round(elapsed / 1000), part = rounded - recorded; recorded = rounded;
+      if (part > 0) rows.push({ ...studyRow(subject, part, false, d), id: timerRowId(timerKey, run, d) });
+    }
+  }
   const ids = new Set(rows.map(r => r.id)); // 일부 원상 복구마저 막혔을 때 재시도해도 같은 시간이 두 번 남지 않습니다.
   const entries = [['md.' + timerKey, 'null']];
   if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-2000))]);
@@ -208,17 +218,30 @@ export function finishStudyTimer(timerKey, subject, days) {
   if (rows.length) studySaved();
   return true;
 }
-export function saveStudy(done) {
+export function saveStudy(done, { quiet = false, refresh = true } = {}) {
   const r = store.get('studyRun', null); if (!r) return false;
   const days = runDays(r), s = Object.values(days).reduce((a, x) => a + x, 0);
-  stopNoise();
+  if (!['exam','score','noise'].includes(document.body.dataset.view)) stopNoise();
   if (!finishStudyTimer('studyRun', r.subject, days)) {
     store.set('studyRun', { ...r, days, acc: s, paused: true, pendingSave: true });
-    toast('공부 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
-    if (document.body.dataset.view === 'study') study();
+    if (!quiet) toast('공부 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+    if (refresh && document.body.dataset.view === 'study') study();
     return false;
   }
-  toast(s < 30 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
-  if (document.body.dataset.view === 'study') study();
+  if (!quiet) toast(Math.round(s * 1000) < 30000 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
+  if (refresh && document.body.dataset.view === 'study') study();
   return true;
 }
+
+// 다른 화면에서도 25분 집중을 실제 종료 시각에 한 번만 확정합니다.
+export function studyFocusCheck(next = document.body.dataset.view) {
+  if (!studyFocusExpired(store.get('studyRun', null))) return false;
+  const quiet = ['exam','score'].includes(next) || ['exam','score'].includes(document.body.dataset.view);
+  return saveStudy(true, { quiet, refresh: false });
+}
+setStudyFocusFinalizer(() => studyFocusCheck());
+onNavigate(next => { if (next !== 'study') studyFocusCheck(next); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && document.body.dataset.view !== 'study') studyFocusCheck();
+});
+setInterval(() => { if (document.body.dataset.view !== 'study') studyFocusCheck(); }, 3000);

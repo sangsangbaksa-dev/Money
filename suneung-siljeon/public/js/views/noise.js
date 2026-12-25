@@ -27,7 +27,7 @@ export function endFocus(done) {
   }
   if (done) bell('end');
   if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
-  toast(sec < 30 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
+  toast(Math.round(sec * 1000) < 30000 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
   return sec;
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
