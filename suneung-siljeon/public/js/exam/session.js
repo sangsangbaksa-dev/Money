@@ -3,7 +3,7 @@ import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
-import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28 } from '../domain/data.js';
+import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28, examDevice } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
@@ -97,6 +97,7 @@ export function bindStrip(el, sess) {
   };
 }
 export function exam(scheduledStart) {
+  delete app.dataset.omrHidden;
   const sess = S.run.queue[S.run.i];
   if (!sess) {
     stopNoise();
@@ -124,7 +125,9 @@ export function exam(scheduledStart) {
   sess.reserve = reserve || null;
   // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
   const analog = true; // 수능 실전 손목시계 · 숫자 표시는 화면낭독용으로만 유지합니다.
-  const watchOnly = !digital && !paperOn;
+  const paperMode = !digital && !paperOn;
+  const tabletToggle = digital && !tr && !paperOn && examDevice() === 'tablet';
+  const watchOnly = paperMode || (tabletToggle && sess.omrHidden === true);
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
@@ -134,8 +137,8 @@ export function exam(scheduledStart) {
   app.innerHTML = `
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${watchOnly ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
-    <div class="examctl"><button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
+    <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
   </div>
@@ -146,8 +149,30 @@ export function exam(scheduledStart) {
   <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
   ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>${sun ? "인적사항은 먼저 작성하고, 문항 답은 마지막에 OMR로 옮겨 적습니다." : "OMR 답안지는 마지막에 옮겨 적습니다."} 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
-  ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
+  ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지에 풀면서 손목시계와 방송을 이용하세요.<br>시험이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  const applyOmrDisplay = (hidden, persist = true) => {
+    if (!tabletToggle) return;
+    const omr = $('#omr'), toggle = $('#omr-display'), header = $('.examtop');
+    sess.omrHidden = !!hidden;
+    omr.hidden = omr.inert = !!hidden;
+    $('#skipsub').hidden = !!hidden; $('#keys').hidden = !!hidden;
+    const size = $('#watch-size'); if (size) size.hidden = !!hidden;
+    header.classList.toggle('watch-only', !!hidden);
+    if (hidden) { app.dataset.omrHidden = 'true'; header.classList.remove('watch-expanded'); size?.setAttribute('aria-expanded','false'); }
+    else delete app.dataset.omrHidden;
+    toggle.setAttribute('aria-expanded', String(!hidden));
+    toggle.textContent = hidden ? 'OMR 다시 보기' : '시계만 보기';
+    if (persist) {
+      saveRun(true);
+      // OMR의 스크롤 위치가 시계 화면까지 이어지면 교시 제목이 잘릴 수 있습니다.
+      if (hidden) window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  };
+  if (tabletToggle) {
+    $('#omr-display').onclick = () => applyOmrDisplay(!sess.omrHidden);
+    applyOmrDisplay(watchOnly, false);
+  }
   if (recentNotice) toast(recentNotice);
   S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·↑↓)를 받지 않게
   if ($('#skipsub')) $('#skipsub').onclick = () => $('#submit')?.focus();
@@ -228,6 +253,7 @@ export function exam(scheduledStart) {
     if (busy) return; busy = true;
     try {
       if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && sess === S.run?.queue[S.run.i]) startTransfer(); return; }
+      if (tabletToggle && sess.omrHidden) applyOmrDisplay(false);
       // 종이 답안지도 확인을 받아요. 묻는 동안 시간이 끝났으면 아래에서 걸러요
       if (digital ? !(await checkSheet(sess)) : !(await ask('시험을 끝내시겠습니까? 끝낸 뒤에는 되돌릴 수 없습니다.', '시험 끝내기'))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
     } finally { busy = false; }

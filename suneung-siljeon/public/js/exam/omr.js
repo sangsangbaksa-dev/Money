@@ -57,7 +57,7 @@ export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).in
 const skipMarkKey = e => e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.repeat && /^[0-9]$/.test(e.key));
 document.addEventListener('keydown', e => {
   if (skipMarkKey(e)) return;
-  if (document.body.dataset.view !== 'exam' || !S.curSess || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return;
+  if (document.body.dataset.view !== 'exam' || !S.curSess || document.querySelector('#app[data-omr-hidden]') || e.target.matches('input,select,textarea') || document.querySelector('.dlg')) return;
   // 제출·시계·도움말 등 다른 컨트롤에 포커스가 있을 때는 Enter/숫자를 답란 단축키로 가로채지 않아요.
   if (e.target.closest?.('button,a,summary,[role=button],[contenteditable=true]') && !e.target.closest?.('#omr .r,#omr .sq,#strip .sr')) return;
   const area = e.target.closest?.('.dcol,.formbox,.ngrid');

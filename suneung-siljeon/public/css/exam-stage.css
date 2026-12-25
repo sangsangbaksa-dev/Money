@@ -194,3 +194,12 @@ body[data-view=exam] .banner[hidden]{display:none}
   body[data-view=exam] .examtop:not(.watch-only) .examctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%}
   body[data-view=exam] .examtop:not(.watch-only) .examctl>button{width:100%;min-width:0;min-height:44px;justify-content:center}
 }
+
+/* 누운 휴대폰에서는 종이 시험의 시계를 화면 중앙에 두고 읽기 쉽게 키웁니다. */
+@media (orientation:landscape) and (max-height:480px) and (pointer:coarse){
+  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .examtop.watch-only{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto;position:relative;top:auto;align-items:center;justify-items:center;min-height:0;padding:12px;gap:10px;text-align:center}
+  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .clock.analog .ana{width:min(44svh,34vw);height:auto;padding:0;margin:auto}
+  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .et-sub{grid-column:1;grid-row:1;text-align:center}
+  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .clock{grid-column:2;grid-row:1}
+  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .examctl{grid-column:3;grid-row:1;justify-self:center;flex-wrap:wrap;justify-content:center;max-width:100%}
+}

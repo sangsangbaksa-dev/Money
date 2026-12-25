@@ -116,3 +116,16 @@ export function shiftedClock(start, minutes) {
   const m = clockMinutes(start) + minutes, day = Math.floor(m / 1440), n = ((m % 1440) + 1440) % 1440;
   return (day > 0 ? '다음 날 ' : '') + String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 }
+
+// 창 크기가 아니라 터치 기능과 실제 화면의 짧은 변으로 기기를 구분합니다.
+// 휴대폰을 가로로 돌려도 같은 기본 모드를 유지합니다.
+export function examDevice(surface = globalThis.screen, touchPoints = globalThis.navigator?.maxTouchPoints, coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches) {
+  if (!(Number(touchPoints) > 0) && !coarse) return 'desktop';
+  const short = Math.min(Number(surface?.width) || Infinity, Number(surface?.height) || Infinity);
+  return short < 600 ? 'phone' : 'tablet';
+}
+export function defaultAnswerMode(device, chosen, previous) {
+  if (['digital','paper'].includes(chosen)) return chosen;
+  if (device === 'phone') return 'paper';
+  return previous === 'paper' ? 'paper' : 'digital';
+}
