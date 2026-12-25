@@ -3,7 +3,7 @@ import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
 import { shortRecord } from '../lib/exam-record.js';
-import { eachWrongNumber, noteState, noteStateById } from '../lib/note-record.js';
+import { eachWrongNumber, noteState, noteStateById, legacyNoteIndex } from '../lib/note-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
 // ───────── 데이터 도우미 ─────────
@@ -21,11 +21,12 @@ export const studyLog = () => { const l = store.get('study', []); return (Array.
 const EMPTY_NOTE = {};
 function eachWrong(records, visit, compact = false) {
   const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, now = today(), hasNotes = Object.keys(st).length > 0;
+  const legacyIndex=hasNotes?legacyNoteIndex(st):null;
   for (const r of records) {
     const prefix = compact && !hasNotes ? '' : r.id + ':'; let defaultDue;
     eachWrongNumber(r,(w,q,aliases)=>{
       const id = prefix ? prefix+q : '';
-      const s = hasNotes ? noteState(st,id,aliases) : EMPTY_NOTE;
+      const s = hasNotes ? noteState(st,id,aliases,legacyIndex) : EMPTY_NOTE;
       const due = isDay(s.due) ? s.due : (defaultDue ??= addDays(isDay(r.date) ? r.date : now, 1));
       visit(r,w,q,id,s,due);
     },hasNotes);

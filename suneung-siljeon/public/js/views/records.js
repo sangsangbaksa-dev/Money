@@ -12,6 +12,8 @@ import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
 import { safeBackupTree } from '../lib/backup-data.js';
 import { accountGuard } from '../lib/account-task.js';
+import { canonicalNoteEntries } from '../lib/note-record.js';
+import { hash } from '../lib/merge-kv.js';
 
 // ───────── 분석 ─────────
 const PAGE = 20; let shown = PAGE, shownFor = ''; // 시험 기록 목록은 나눠서 그려요
@@ -175,27 +177,45 @@ export function bindBackup() {
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => ['string', 'number', 'boolean'].includes(typeof v) ? String(v).slice(0, n) : '';
-      const ids = new Set(recs().map(r => String(r.id)));
-      const inRecs = inR.filter(r => {
+      const existingRecords=recs(), ids = new Set(existingRecords.map(r => String(r.id)));
+      const rawInRecs = inR.filter(r => {
         if (!isObj(r) || !key(r.id) || String(r.id).length > RECORD_ID_MAX) { malformed++; return false; }
         if (!isDay(r.date)) { skip++; return false; }
         const id = String(r.id);
         if (ids.has(id)) { duplicates++; return false; }
         ids.add(id); return true;
-      }).map(cleanRecord);
+      });
+      const inRecs=rawInRecs.map(cleanRecord);
       const staged = [];
       const stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
-      stage('records', recs().concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
+      stage('records', existingRecords.concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
       if (isObj(d.notes)) {
         const add = Object.create(null), cur = store.get('notes', {});
         for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };
-        stage('notes', { ...add, ...(isObj(cur) ? cur : {}) });
+        // Normalize each side before merging: a current legacy alias must
+        // not be hidden by an incoming canonical note for the same question.
+        const validIncoming=inR.filter(r=>isObj(r)&&key(r.id)&&String(r.id).length<=RECORD_ID_MAX&&isDay(r.date));
+        stage('notes', { ...canonicalNoteEntries(add,validIncoming), ...canonicalNoteEntries(isObj(cur)?cur:{},existingRecords) });
       }
       if (Array.isArray(d.study)) {
-        const sid = new Set(studyLog().map(x => String(x.id)));
-        const add = d.study.filter(x => isObj(x) && isDay(x.date) && num(x.sec) > 0).map(x => ({ id: S(key(x.id) ? x.id : Math.random().toString(36).slice(2), 40), date: x.date, subject: S(x.subject || '기타', 20), sec: Math.min(86400, Math.round(num(x.sec))), ...(x.manual ? { manual: 1 } : {}) })).filter(x => !sid.has(x.id) && sid.add(x.id));
+        // ID-less old sessions have no random identity. Allocate deterministic
+        // ordinals per normalized content, preserving genuine identical
+        // sessions and never matching an independently identified session.
+        const fields=x=>({date:x.date,subject:S(x.subject||'기타',20),sec:Math.min(86400,Math.round(num(x.sec))),...(x.manual?{manual:1}:{})});
+        const identify=rows=>{
+          const used=new Set(rows.filter(x=>key(x.id)).map(x=>String(x.id))),counts=new Map();
+          return rows.map(x=>{
+            if(key(x.id))return x;
+            const prefix='legacy-study-'+hash(fields(x))+'-';let i=counts.get(prefix)||0,id;
+            do{id=prefix+(++i);}while(used.has(id));
+            counts.set(prefix,i);used.add(id);return {...x,id};
+          });
+        };
+        const cur=identify(studyLog()),sid=new Set(cur.map(x=>String(x.id)));
+        const incoming=d.study.filter(x=>isObj(x)&&isDay(x.date)&&num(x.sec)>0).map(x=>({...fields(x),...(key(x.id)?{id:S(x.id,40)}:{})})).filter(x=>x.sec>0);
+        const add=identify(incoming).filter(x=>!sid.has(String(x.id))&&sid.add(String(x.id)));
         // 백업의 과거 기록이 배열 뒤에 있다고 최근 기록으로 취급하지 않아요.
-        const all = studyLog().concat(add).sort((a, b) => a.date.localeCompare(b.date));
+        const all=cur.concat(add).sort((a,b)=>a.date.localeCompare(b.date));
         cut = Math.max(0, all.length - 2000);
         stage('study', all.slice(-2000));
       }
