@@ -265,7 +265,7 @@ export function exam(scheduledStart) {
   const audioWarning = $('#audio-warning'), audioMessage = $('#audio-warning-text'), audioResume = $('#audio-resume');
   let audioBlockedAt = null;
   const paintAudioWarning = () => {
-    const wanted = live() && $('.examtop.watch-only') && examAudioWanted(S.run, sess);
+    const wanted = live() && examAudioWanted(S.run, sess);
     const state = wanted ? audioPlaybackState() : 'running';
     if (state === 'running') {
       audioBlockedAt = null;
