@@ -1,4 +1,5 @@
 import { DAY, SUBJ, setSys } from '../core/state.js';
+import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
@@ -14,7 +15,11 @@ import { parseCP, startRun } from './session.js';
 import { canStart } from './draft.js';
 
 // ───────── 시험 설정 ─────────
+let disposeStageLayout;
+function clearStageLayout() { disposeStageLayout?.(); disposeStageLayout = null; }
+onNavigate(clearStageLayout);
 export function setup() {
+  clearStageLayout();
   let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
   const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', lang2Choice: '', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
@@ -123,7 +128,14 @@ export function setup() {
   bindResume(setup);
   const f = $('#f'), list = $('.stage-scroll', f);
   // PC에서는 스크롤 막대가 자리를 차지합니다. 그 폭만큼 시작 바도 들여 카드와 오른쪽 끝을 맞춥니다.
-  new ResizeObserver(() => f.style.setProperty('--stage-bar', `${list.offsetWidth - list.clientWidth}px`)).observe(list);
+  const refreshStageBar = () => { if (list.isConnected) f.style.setProperty('--stage-bar', `${list.offsetWidth - list.clientWidth}px`); };
+  refreshStageBar();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(refreshStageBar);
+    observer.observe(list); disposeStageLayout = () => observer.disconnect();
+  } else {
+    window.addEventListener('resize', refreshStageBar); disposeStageLayout = () => window.removeEventListener('resize', refreshStageBar);
+  }
   $('#to-sound').onclick = () => {
     $('#setup-audio').scrollIntoView({ block: 'start' });
     ($('#setup-broadcast .bc-play:enabled') || $('#setup-mix')).focus({ preventScroll: true });

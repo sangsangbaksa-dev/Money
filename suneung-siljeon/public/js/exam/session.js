@@ -54,6 +54,14 @@ export let startNow = () => {};
 // 실제 수능 시간표 (data.js에 시각이 없는 과목만 여기 값을 써요)
 export const REAL = { kor: '08:40', math: '10:30', eng: '13:10', hist: '14:50', tam1: '15:35', tam2: '16:30', lang2: '17:35' };
 export const LISTEN = 25 * 60; // 영어 듣기 평가 (1~17번) 어림 시간
+// 복귀 안내와 시계의 소리 상태 안내가 같은 조건을 사용하도록 합니다.
+export function examAudioWanted(run, sess, now = Date.now()) {
+  if (!run || !sess || sess.brk || run.muted || (sess.key === 'eng' && now >= sess.t0 && now < sess.t0 + LISTEN * 1000)) return false;
+  const voice = run.cfg.voice || 'on';
+  const voiceWanted = voice !== 'off' && broadcastLevel() > 0 && (voice !== 'original' ||
+    scriptFor(sess.key, run.cfg.sys).some(entry => !(sess.key === 'eng' && entry.id === 'start') && broadcastSource(sess.key, entry, voice) === 'recording'));
+  return voiceWanted || Object.entries(run.noise || {}).some(([k, v]) => k !== 'step' && Number(v) > 0);
+}
 export const clockAt = hm2 => { const [h, m] = String(hm2).split(':').map(Number), d = new Date(Date.now()); d.setHours(h, m, 0, 0); return d.getTime(); };
 export const hhmm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 // "15번 30분, 30번까지 60분" 또는 "15:30,30:60" → [{ q: 15, min: 30 }, …]
@@ -234,11 +242,7 @@ export function exam(scheduledStart) {
   const audioWarning = $('#audio-warning'), audioMessage = $('#audio-warning-text'), audioResume = $('#audio-resume');
   let audioBlockedAt = null;
   const paintAudioWarning = () => {
-    const run = S.run, voice = run?.cfg.voice || 'on';
-    const voiceWanted = voice !== 'off' && broadcastLevel() > 0 && (voice !== 'original' ||
-      scriptFor(key, run?.cfg.sys).some(entry => !(key === 'eng' && entry.id === 'start') && broadcastSource(key, entry, voice) === 'recording'));
-    const wanted = live() && $('.examtop.watch-only') && !run.muted && !listening() &&
-      (voiceWanted || Object.entries(run.noise || {}).some(([k, v]) => k !== 'step' && Number(v) > 0));
+    const wanted = live() && $('.examtop.watch-only') && examAudioWanted(S.run, sess);
     const state = wanted ? audioPlaybackState() : 'running';
     if (state === 'running') {
       audioBlockedAt = null;
@@ -286,8 +290,7 @@ export function exam(scheduledStart) {
   $('#stop').onclick = async () => {
     const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
     if (!(await ask(prev ? `이 교시를 그만두시겠습니까? 이 교시는 저장되지 않고, 앞에서 본 ${prev}과목은 채점할 수 있습니다.` : '시험을 그만두고 홈으로 이동하시겠습니까? 이번 기록은 저장되지 않습니다.', '그만두기')) || sess !== S.run?.queue[S.run.i]) return;
-    if (prev) S.run.i = S.run.queue.length; else S.run = null;
-    saveRun(true); silence(); stopNoise(); go(prev ? 'score' : 'home');
+    stopExam(!!prev);
   };
   let busy = false;
   $('#submit').onclick = async () => {
@@ -349,9 +352,10 @@ export function exam(scheduledStart) {
     $('#pbar').style.width = `${Math.min(100, (el / total) * 100)}%`;
     if (eng) {
       const lis = listening(); $('#lchip').hidden = !lis;
-      if (lis) said.lis = 1;
-      else if (said.lis && !said.lisEnd) {
-        said.lisEnd = 1;
+      if (lis && !said.lis) { said.lis = 1; saveRun(true); }
+      else if (!lis && said.lis && !said.lisEnd) {
+        // 듣기 종료도 실제 시험의 안내 전환이므로 즉시 저장해 복귀 시 중복되지 않게 합니다.
+        said.lisEnd = 1; saveRun(true);
         if (el - LISTEN < 5) banner('듣기 평가가 끝났습니다. 18번부터 이어서 푸세요.');
       }
     }
@@ -385,6 +389,17 @@ export function exam(scheduledStart) {
   };
   runClock(step);
 }
+// 중단 선택도 저장 성공 뒤에만 화면을 이동합니다. 이전 저장본을 지우지
+// 못한 상태에서 홈으로 이동하면 새로고침 때 끝낸 시험이 다시 열립니다.
+function stopExam(keep) {
+  const run = S.run, i = run.i;
+  if (keep) run.i = run.queue.length; else S.run = null;
+  if (saveRun(true)) { silence(); stopNoise(); go(keep ? 'score' : 'home'); return true; }
+  S.run = run; run.i = i;
+  saveRun(true); // 실패가 지속되면 진행 중 답안의 저장 위험도 다시 기록합니다.
+  toast('시험 종료 상태를 저장할 수 없습니다. 시험은 유지됩니다. 저장 공간을 확인한 후 다시 시도하세요.');
+  return false;
+}
 export function breakView(item) {
   stopNoise(); S.curSess = null; document.body.classList.remove('locked');
   keepAwake(true); // 새로고침하거나 다른 화면에 다녀와도 쉬는 시간에 화면이 꺼져 다음 본령을 놓치지 않게
@@ -404,7 +419,7 @@ export function breakView(item) {
     closeDlg(); S.run.i++; exam(manual ? undefined : nextStart);
   };
   $('#skip').onclick = () => advance(true);
-  $('#stop').onclick = async () => { if (await ask('남은 교시는 보지 않고 지금까지 본 교시만 채점하시겠습니까?', '채점하기') && S.run?.queue[S.run.i] === item) { silence(); S.run.i = S.run.queue.length; saveRun(true); go('score'); } };
+  $('#stop').onclick = async () => { if (await ask('남은 교시는 보지 않고 지금까지 본 교시만 채점하시겠습니까?', '채점하기') && S.run?.queue[S.run.i] === item) stopExam(true); };
   runClock(() => {
     paintWakeWarning();
     const now = Date.now();
