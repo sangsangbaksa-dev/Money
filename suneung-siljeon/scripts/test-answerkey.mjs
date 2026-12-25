@@ -278,4 +278,17 @@ t('상자를 비우고 다른 시험의 정답을 새로 치면 앞에서 고친
   input.onfocus(); type('13524'); target[2] = '4'; input.onfocus(); type(''); assert.equal(target[2], '4');
   type('23145'); assert.deepEqual(target, { 1: '2', 2: '3', 3: '1', 4: '4', 5: '5' });
 });
+t('채점 재개: 원래 분석값을 복구해 정답과 배점의 수동 교정을 유지', () => {
+  const input = { value: '1 1 2 2 3 3' }, target = {1:'1',2:'4'}, pts = {1:2,2:4}, noop = () => {};
+  // 구형 입력이 평탄화된 문자열을 다시 해석하기 전에 원래 분석 결과를 우선합니다.
+  const restoredSeen = {key:{1:'1',2:'3'},pts:{1:2,2:3}};
+  const reset = bindBulk({input,target,pts,includePoints:true,spec:{q:3},msg:{},draw:noop,remember:noop,restoredSeen});
+  assert.deepEqual(reset.snapshot(),restoredSeen);
+  input.onfocus();
+  input.value = '1 1 2\n2 3 3\n3 5 2';
+  input.oninput({inputType:'insertText'});
+  assert.equal(target[2],'4'); assert.equal(pts[2],4);
+  assert.equal(target[3],'5'); assert.equal(pts[3],2);
+  input.oninput({inputType:'insertFromPaste'}); assert.equal(target[2],'3'); assert.equal(pts[2],3);
+});
 console.log('ANSWERKEY OK');

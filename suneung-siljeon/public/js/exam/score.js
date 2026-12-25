@@ -100,9 +100,10 @@ export function score() {
   const recoveryText = () => '일부 저장된 채점 입력이 손상되었습니다. 정상 입력은 유지했습니다. ' + (recoveryRows() ? recoveryRows() + ' 확인 필요.' : '시험 이름과 등급을 확인해 주세요.');
   let repairRowsPending = !!recoveryRows();
   if (damaged) $('#keymsg').textContent = recoveryText();
+  let resetKey, resetMine;
   const remember = () => {
     if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return false;
-    sess.gradeDraft = { key, pts, mine, bulkWarnings: { ...bulkWarnings }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
+    sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkWarnings: { ...bulkWarnings }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
     return saveRun(true);
   };
   $('.card.form').addEventListener('input', remember);
@@ -163,8 +164,8 @@ export function score() {
     if (text) bulkWarnings[k] = text; else delete bulkWarnings[k];
     $(k === 'key' ? '#keymsg' : '#minemsg')?.classList.toggle('bulk-warning', !!text);
   };
-  const resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key') });
-  const resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine') }) : null;
+  resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key });
+  resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine }) : null;
   $('#keyclear').onclick = async () => {
     const edited = Object.values(key).some(Boolean) || Object.entries(pts).some(([q, v]) => +v !== spec.defaultPts(+q));
     if (edited && !await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.', '초기화')) return;
