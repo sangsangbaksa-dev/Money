@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
+const browser=await chromium.launch({args:['--mute-audio']});
+try {
+ const c=await browser.newContext({timezoneId:'Asia/Seoul',viewport:{width:390,height:844},serviceWorkers:'block'}),A=await c.newPage(),B=await c.newPage(),errors=[];
+ for(const p of [A,B])p.on('pageerror',e=>errors.push(e.message));
+ await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
+ const rec={id:'fixture-a',date:'2026-12-24',type:'suneung',subject:'국어',title:'가상 시험',score:98,max:100,right:44,total:45,wrong:[]};
+ await A.addInitScript(rec=>{if(localStorage.getItem('md.mig'))return;for(const [k,v] of Object.entries({mig:1,seenWelcome:true,records:[rec]}))localStorage.setItem('md.'+k,JSON.stringify(v));},rec);
+ await A.goto('http://localhost/#records');await A.waitForSelector('#app > *');await B.goto('http://localhost/#records');await B.waitForSelector('#app > *');
+ await A.evaluate(()=>{const original=Storage.prototype.setItem;window.recQuota=true;Storage.prototype.setItem=function(k,v){if(window.recQuota&&k==='md.records')throw new DOMException('fixture quota','QuotaExceededError');return original.call(this,k,v);};});
+ const memo=(p,text)=>p.evaluate(async text=>(await import('/js/domain/model.js')).setMemo('fixture-a',text),text);
+ const data=p=>p.evaluate(async()=>(await import('/js/core/store.js')).store.get('records',[]));
+ const pending=p=>p.evaluate(async()=>(await import('/js/core/store.js')).localChangesPending());
+ const disk=()=>B.evaluate(()=>JSON.parse(localStorage.getItem('md.records')));
+ const unblock=()=>A.evaluate(()=>{window.recQuota=false;document.dispatchEvent(new Event('visibilitychange'));});
+ assert.equal((await memo(A,'이 탭 복기')).status,'pending');
+ await B.evaluate(rec=>{const list=JSON.parse(localStorage.getItem('md.records'));list[0].grade=2;list[0].editAt=Date.now();list.push({...rec,id:'fixture-b',subject:'수학'});localStorage.setItem('md.records',JSON.stringify(list));},rec);
+ const merged=await data(A);assert.equal(merged.length,2);assert.equal(merged[0].memo,'이 탭 복기');assert.equal(merged[0].grade,2);
+ await unblock();assert.equal(await pending(A),false);assert.equal((await disk())[0].memo,'이 탭 복기');assert.equal((await disk())[0].grade,2);
+ await A.evaluate(()=>window.recQuota=true);await memo(A,'내 수정');await memo(B,'다른 탭 수정');
+ assert.equal((await data(A))[0].memo,'내 수정');await unblock();assert.equal(await pending(A),true);assert.equal((await disk())[0].memo,'다른 탭 수정');
+ await A.getByRole('button',{name:'확인하고 다시 저장'}).click();await A.waitForSelector('.dlg');await A.click('.dlg [data-a="1"]');
+ assert.equal(await pending(A),false);assert.equal((await disk())[0].memo,'내 수정');
+ await A.evaluate(()=>window.recQuota=true);await memo(A,'삭제 전 복기');
+ await B.evaluate(()=>{const list=JSON.parse(localStorage.getItem('md.records'));localStorage.setItem('md.records',JSON.stringify(list.filter(r=>r.id!=='fixture-a')));localStorage.setItem('md.deleted',JSON.stringify(['fixture-a']));});
+ assert.equal((await data(A)).find(r=>r.id==='fixture-a').memo,'삭제 전 복기');await unblock();assert.equal(await pending(A),true);
+ const backup=await A.evaluate(async()=>JSON.parse((await import('/js/core/store.js')).store.snapshot()['md.records']));assert.equal(backup.find(r=>r.id==='fixture-a').memo,'삭제 전 복기');
+ await A.getByRole('button',{name:'확인하고 다시 저장'}).click();await A.waitForSelector('.dlg');assert.match(await A.locator('.dlg').innerText(),/삭제한 기록은 되살리지 않고/);await A.click('.dlg [data-a="0"]');assert.equal(await pending(A),true);
+ await A.getByRole('button',{name:'확인하고 다시 저장'}).click();await A.waitForSelector('.dlg');await A.click('.dlg [data-a="1"]');
+ assert.deepEqual((await disk()).map(r=>r.id),['fixture-b']);assert.equal(await pending(A),false);assert.deepEqual(await B.evaluate(()=>JSON.parse(localStorage.getItem('md.deleted'))),['fixture-a']);
+ assert.deepEqual(errors,[]);console.log('RECORD QUOTA CONCURRENT OK · independent memo, grade and new exam; conflict and deletion never revived');
+}finally{await browser.close();}
