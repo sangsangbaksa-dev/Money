@@ -34,4 +34,16 @@ t('이상한 값은 숫자로 바꾸거나 버림', () => {
   assert.deepEqual(o.flag, [7]); assert.equal(o.cp, undefined); assert.equal(o.laps, undefined); assert.deepEqual(o.qt, { 3: 36000 });
   assert.equal(o.mis, undefined); assert.deepEqual(o.pace, [{ s: 0, e: 0, sec: 0 }]); assert.equal(o.edits, 0); assert.equal(o.used, 0);
 });
+t('옛 기록의 문항 수가 없거나 0이면 오답과 진단을 보존하고 분모는 모르는 상태', () => {
+  const wrong=[{q:22,a:'4',k:'7',s:true},{q:201,a:'1',k:'2'}];
+  for(const total of [undefined,0,30]){
+    const row=cleanRecord({...full,total,wrong,qt:{22:42,201:20},flag:[22,201],slow:[{q:22,sec:42}],mis:[]});
+    assert.equal(row.total,total||0);
+    assert.deepEqual(row.wrong,[wrong[0]]);
+    assert.deepEqual(row.qt,{22:42});assert.deepEqual(row.flag,[22]);
+    assert.deepEqual(row.slow,[{q:22,sec:42,ok:false}]);
+  }
+  const small=cleanRecord({...full,total:20,wrong,qt:{22:42},flag:[22],slow:[{q:22,sec:42}]});
+  assert.deepEqual(small.wrong,[]);assert.equal(small.qt,undefined);assert.equal(small.flag,undefined);assert.equal(small.slow,undefined);
+});
 console.log('BACKUP OK');
