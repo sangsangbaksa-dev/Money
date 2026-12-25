@@ -107,6 +107,7 @@ export function soundStage(ctx, dryBus, wetBus, level) {
     };
     src.start(t, offset);
     if (Number.isFinite(len)) src.stop(t + len + .01);
+    return src;
   }
   return { play, stop, adjust, stopAll() { for (const src of live.keys()) stop(src); } };
 }

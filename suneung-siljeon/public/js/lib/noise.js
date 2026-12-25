@@ -15,7 +15,7 @@ export const stopPreview = sample.stop, stopOpening = opening.stop;
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
 const timers = new Map(), bufs = {}, last = {};
 let levels = {}, running = false, paused = false;
-const beds = new Set();
+const beds = new Map();
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
@@ -178,27 +178,38 @@ export function duckNoise(on) {
   stage?.adjust(null, on ? .07 : .32);
 }
 function bed(name, v = 1, group, duration = 3) {
-  const clock = name === 'clock';
+  const clock = name === 'clock', sources = [];
   const place = (b, pan, balance) => {
-    if (!b) return false;
+    if (!b) return;
     const loop = loopPoints(b, clock);
     const offset = clock ? loop.start : rnd(0, loop.end);
-    stage.play(b, { seat: { pan, dist: 1 }, kind: group ? null : name, group, gain: v * balance,
+    const src = stage.play(b, { seat: { pan, dist: 1 }, kind: group ? null : name, group, gain: v * balance,
       hp: clock ? 170 : 42, lp: clock ? 3900 : 4600, offset, loop, dur: group ? duration : undefined });
-    return true;
+    if (src) sources.push(src);
   };
-  if (clock) return place(bufs.clock1, .35, .25);
-  if (bufs.room1 && bufs.room2) {
+  if (clock) place(bufs.clock1, .35, .25);
+  else if (bufs.room1 && bufs.room2) {
     // 실제 파일의 42Hz~4.6kHz 구간 RMS는 room1 -24.8dB, room2 -25.7dB입니다.
     // 약 0.9dB의 차이만 상쇄하여 좌우 소리를 균형 있게 유지합니다.
     place(bufs.room1, -.55, .43);
-    return place(bufs.room2, .55, .48);
-  }
-  return place(bufs.room1 || bufs.room2, 0, .45);
+    place(bufs.room2, .55, .48);
+  } else place(bufs.room1 || bufs.room2, 0, .45);
+  return sources;
 }
+const BED_FILES = { hum: FILES.room, clock: FILES.clock };
 function startBeds() {
   if (!running || paused) return;
-  for (const name of ['hum','clock']) if (!beds.has(name) && bed(name)) beds.add(name);
+  for (const [name, files] of Object.entries(BED_FILES)) {
+    const signature = files.filter(n => bufs[n]).join('|'), previous = beds.get(name);
+    if (!signature || previous?.signature === signature) continue;
+    // 두 번째 공조음이 도착하면 단일 중앙 소리에서 좌우 소리로만 교체합니다.
+    // 이미 재생되는 초침은 끊거나 중복하지 않습니다.
+    const sources = bed(name);
+    if (sources.length) {
+      previous?.sources.forEach(src => stage.stop(src));
+      beds.set(name, { signature, sources });
+    }
+  }
 }
 
 // ───────── 스케줄 ─────────
@@ -244,9 +255,13 @@ export function startNoise(lv) {
   const table = [...seats];
   for (let i = 0; i < 3; i++) writer(table.splice(Math.floor(Math.random() * table.length), 1)[0], i);
   if (levels.paper) warmPages();
-  within(load(['room', 'clock']), 1800).then(() => { if (levels === me) startBeds(); }).catch(() => {});
-  // 늦게 도착하는 원본은 다음에 한 번만 시작합니다. 중단한 시험의 소리를 다시 켜지 않아요.
-  load().then(() => { if (levels === me) startBeds(); }).catch(() => {});
+  load(['room', 'clock']);
+  // 이미 디코딩한 녹음은 바로 재생하고, 나머지도 각 파일의 준비 시각에 맞춥니다.
+  // 다른 긴 요청에 묶이지 않으며 정지한 시험, 숨긴 화면의 소리를 다시 켜지 않습니다.
+  const ready = () => { if (levels === me) startBeds(); };
+  for (const n of [...FILES.room, ...FILES.clock]) pending[n]?.then(ready).catch(() => {});
+  ready();
+  load();
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;
