@@ -1,8 +1,9 @@
 import { go } from '../core/router.js';
+import {validDay} from '../lib/calendar-day.js';
 import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
-import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
+import { $, $$, CIRCLED, app, esc, fmt, pad, ymd } from '../core/util.js';
 import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28, examDevice } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
@@ -43,7 +44,7 @@ export function startRun(mode, c) {
       return anchor == null ? clockAt(clock) : anchor + (clockMinutes(clock) - clockMinutes(day[0].start)) * 60000;
     };
     if (Date.now() - at(first.key) >= 5000) toast(`오늘 ${first.spec.period}교시 시작 시각(${hhmm(at(first.key))})이 지났습니다. 설정한 대기 시간으로 연습합니다.`, 'exam-preflight');
-    else { queue.forEach(x => { if (!x.brk) x.at = at(x.key); }); S.run.real = true; }
+    else { queue.forEach(x => { if (!x.brk) {x.at=at(x.key);x.examDay=ymd(new Date(x.at));} }); S.run.real = true; }
   }
   S.run.noise = examLevels(c);
   if (S.run.noise || c.voice !== 'off') ac(); // 클릭 중 오디오를 열되 준비종을 겹쳐 울리지 않습니다.
@@ -259,6 +260,7 @@ export function exam(scheduledStart) {
   if (tr) $('#tstart').onclick = () => { if (startTransfer()) toast('시험지 답을 보면서 OMR에 직접 마킹하세요.'); else if (Date.now() < sess.t0) toast('본령이 울린 뒤에 옮겨 적을 수 있습니다.'); };
   // 첫 화면을 그리는 시간은 직접 시작한 시험에서 빼고, 정시·이어보기는 원래 시각을 유지합니다.
   sess.t0 ??= sess.at ?? scheduledStart ?? Date.now() + prep * 1000;
+  if(!validDay(sess.examDay))sess.examDay=ymd(new Date(sess.t0));
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
   const audioWarning = $('#audio-warning'), audioMessage = $('#audio-warning-text'), audioResume = $('#audio-resume');
   let audioBlockedAt = null;
@@ -321,7 +323,8 @@ export function exam(scheduledStart) {
   };
   startNow = () => {
     if (!live() || !document.body.classList.contains('locked')) return;
-    sess.t0 = Math.min(sess.t0, Date.now());
+    const earlier=Math.min(sess.t0,Date.now());
+    if(earlier!==sess.t0){sess.t0=earlier;sess.examDay=ymd(new Date(earlier));}
     step(); saveRun(true);
   };
   $('#nowstart').onclick = () => startNow();

@@ -53,16 +53,42 @@ export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known :
 
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
-// 바로 앞에 본 같은 조건의 시험. 밀린 채점처럼 저장 순서와 시험일이 달라도 더 나중에 본 시험을 '지난번'으로 삼지 않습니다.
-export function previousExam(list, rec) {
-  const at = list.findIndex(r => String(r.id) === String(rec.id)), day = String(rec.date);
-  return list.filter((r, i) => i !== at && sameExam(r, rec) && (String(r.date) < day || (String(r.date) === day && (at < 0 || i < at))))
-    .sort((a, b) => String(a.date).localeCompare(String(b.date))).at(-1);
+// A result may be saved much later than the actual exam. Modern records have
+// an explicit start timestamp; the earlier 13-digit generated ID prefix is a
+// reasonable fallback. Legacy random IDs don't claim a time they never had.
+export const validExamAt=v=>Number.isSafeInteger(v)&&v>0&&v<=8640000000000000;
+export function recordExamAt(r){
+  if(validExamAt(r?.examAt))return r.examAt;
+  const m=String(r?.id??'').match(/^(\d{13})(?:[-a-zA-Z]|$)/);
+  const n=m?+m[1]:null;
+  return validExamAt(n)&&n>=946684800000&&n<4133980800000?n:null;
+}
+export function orderedRecords(list){
+  const sorted=list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  // Sort known times within each date while legacy rows retain their slots.
+  // This avoids a non-transitive comparator when unknown times are mixed in.
+  for(let from=0;from<sorted.length;){
+    let to=from+1;while(to<sorted.length&&String(sorted[to].date)===String(sorted[from].date))to++;
+    if(to-from>1){
+      const slots=[],known=[];
+      for(let i=from;i<to;i++){const at=recordExamAt(sorted[i]);if(at!==null){slots.push(i);known.push({r:sorted[i],at});}}
+      known.sort((a,b)=>a.at-b.at);slots.forEach((i,k)=>sorted[i]=known[k].r);
+    }
+    from=to;
+  }
+  return sorted;
+}
+// 바로 앞에 본 같은 조건의 시험. 늦은 채점은 응시 순서를 바꾸지 않습니다.
+export function previousExam(list,rec){
+  const exists=list.some(r=>String(r.id)===String(rec.id));
+  const ordered=orderedRecords(exists?list:[...list,rec]);
+  const at=ordered.findIndex(r=>String(r.id)===String(rec.id));
+  return ordered.slice(0,at).filter(r=>sameExam(r,rec)).at(-1);
 }
 // 번호·시간·원점수를 비교할 때는 최신 시험과 배열/조건이 같은 기록만 사용합니다.
 export function latestComparable(list) {
-  const sorted = list.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))), last = sorted.at(-1);
-  return last ? sorted.filter(r => sameExam(r, last)) : [];
+  const sorted=orderedRecords(list),last=sorted.at(-1);
+  return last?sorted.filter(r=>sameExam(r,last)):[];
 }
 
 // 백업의 답은 시험지·OMR에 실제로 남을 수 있는 값만 비교합니다. 배열이나 객체는 답으로 바꾸지 않습니다.

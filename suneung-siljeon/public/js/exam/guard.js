@@ -1,7 +1,8 @@
+import {validDay} from '../lib/calendar-day.js';
 import { go, onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
-import { $, fmt } from '../core/util.js';
+import { $, fmt, ymd } from '../core/util.js';
 import { announce, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import { ac, bell, previewSound, stopBell, stopNoise } from '../lib/noise.js';
 import { nzStart } from '../services/sound.js';
@@ -206,6 +207,7 @@ export function finishSession() {
   if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);
   // 쉬는 시간 화면이 저장되기 전에 앱이 닫혀도 실제 제출 시각을 되살립니다.
   const finished = Date.now();
+  if(!validDay(sess.examDay))sess.examDay=ymd(new Date(sess.t0));
   sess.endedAt = Math.min(finished, sess.t0 + sess.spec.min * 60000);
   sess.used = Math.min(sess.spec.min * 60, Math.max(0, (finished - sess.t0) / 1000));
   if (sess.tr) sess.transfer = sess.tx ? Math.round(Math.max(0, sess.used - Math.max(0, sess.tx - sess.t0) / 1000)) : null;

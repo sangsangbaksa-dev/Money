@@ -2,7 +2,7 @@ import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
-import { shortRecord } from '../lib/exam-record.js';
+import { shortRecord, orderedRecords } from '../lib/exam-record.js';
 import { eachWrongNumber, noteState, noteStateById, legacyNoteIndex } from '../lib/note-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
@@ -11,7 +11,7 @@ export { isDay };
 export const num = v => (v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v) ? +v : 0);
 export const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // 옛 기록·불러온 백업에 빠진 칸이 있어도 화면이 깨지지 않게 기본값을 채워요
-export const recs = () => { const R = store.get('records', []); return (Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, subject: typeof r.subject === 'string' && r.subject.trim() ? r.subject : '기타', date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(w => isObj(w) && ['string', 'number'].includes(typeof w.q) && Number.isFinite(+w.q) && w.q !== '') : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))), ...(!Array.isArray(r.flag) && isObj(r.conf) ? { flag: Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite) } : {}) })); };
+export const recs = () => { const R = store.get('records', []); return orderedRecords((Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, subject: typeof r.subject === 'string' && r.subject.trim() ? r.subject : '기타', date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(w => isObj(w) && ['string', 'number'].includes(typeof w.q) && Number.isFinite(+w.q) && w.q !== '') : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))), ...(!Array.isArray(r.flag) && isObj(r.conf) ? { flag: Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite) } : {}) }))); };
 export const goalsData = () => {
   const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
   return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.assign(Object.create(null), Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v)).map(([k, v]) => [k, +v]))) };

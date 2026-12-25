@@ -6,7 +6,7 @@ import { $, $$, addDays, app, circ, esc, fmt, rich, today, ymd } from '../core/u
 import { bindBulk } from './score-input.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
-import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
+import { goalsData, isObj, isDay, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
@@ -47,7 +47,8 @@ export function score() {
     if (Math.max(Object.keys(was?.pts || {}).length, Object.keys(was?.key || {}).length) === spec.q) old = was;
   }
   if (!isObj(old) || !isObj(old.key) || !Object.values(old.key).some(Boolean)) old = null;
-  const day = sess.t0 ? ymd(new Date(sess.t0)) : today(); // 며칠 뒤에 채점해도 시험 본 날로 남겨요
+  const day = isDay(sess.examDay)?sess.examDay:sess.t0?ymd(new Date(sess.t0)):today(); // 실제 응시 날짜를 보존해 시간대 변경에도 유지
+  sess.examDay=day;
   app.innerHTML = head(`채점 · ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' · ' + esc(sess.choice) : ''}`, 'home') + `
   ${draftWarningMarkup()}
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
@@ -256,7 +257,7 @@ export function score() {
       const a = normAns(mine[q]), k = normAns(key[q]);
       if (validMark(a, spec, q) && validMark(k, spec, q) && sameAns(a, k)) { got += pointCents(pts[q]); right++; } else wrong.push({ q, a: a || '-', k: k || '?', s: short.includes(q) });
     }
-    const rec = { id: sess.recordId, date: day, type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
+    const rec = { id: sess.recordId, date: day, ...(Number.isSafeInteger(sess.t0)&&sess.t0>0?{examAt:sess.t0}:{}), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: got / 100, max, right, total: spec.q, wrong,
       grade: +grade || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
     if (rec.type === 'suneung') rec.sys = S.run.cfg?.sys === 'y27' ? 'y27' : 'y28';
