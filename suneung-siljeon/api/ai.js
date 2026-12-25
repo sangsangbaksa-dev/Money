@@ -100,6 +100,7 @@ function badScan(p) {
   const f = p.files;
   if (!Array.isArray(f) || !f.length) return '시험지 파일을 올려 주세요';
   if (f.length > SCAN_IMGS + 1) return SCAN_BIG;
+  if (p.questionFileCount != null && (!Number.isInteger(p.questionFileCount) || p.questionFileCount < 1 || p.questionFileCount > f.length || !!p.keyFiles !== (p.questionFileCount < f.length))) return '시험지와 정답지 파일 구분을 확인해 주세요';
   let imgs = 0, pdfs = 0, total = 0;
   for (const x of f) {
     if (!x || typeof x !== 'object' || !Object.hasOwn(MAGIC, x.mime)) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
@@ -325,7 +326,8 @@ export function build(kind, p) {
   if (kind === 'omrscan') {
     const parts = p.files.map(x => ({ inline_data: { mime_type: x.mime, data: x.data } }));
     const kt = clip(p.keyText, 3000).trim();
-    parts.push({ text: `첨부한 파일은 학생이 직접 올린 시험지${p.keyFiles ? '와 정답지' : ''}예요.${kt ? `\n학생이 적은 정답:\n${kt}` : ''}
+    const count = p.questionFileCount, split = Number.isInteger(count) && count >= 1 && count <= p.files.length ? `\n파일 순서: 앞 ${count}개는 시험지, 나머지 ${p.files.length - count}개는 정답지입니다.` : '';
+    parts.push({ text: `첨부한 파일은 학생이 직접 올린 시험지${p.keyFiles ? '와 정답지' : ''}예요.${split}${kt ? `\n학생이 적은 정답:\n${kt}` : ''}
 이 시험의 답안지(OMR)를 만들 수 있게 구조만 읽어 주세요. 문제를 풀지 말고, 정답은 정답지나 학생이 적은 정답에서만 가져오세요.
 - subject: 과목 이름 추정(20자 이내)
 - minutes: 시험지에 시험 시간이 적혀 있으면 분, 없으면 null
@@ -489,7 +491,7 @@ export default async function handler(req, res) {
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
-  const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles } : null;
+  const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
   // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
   const ck = kind === 'mental' ? null : createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');

@@ -22,6 +22,7 @@ globalThis.fetch = async (u, o) => {
   if (reply === 'throw') throw new Error('연결 끊김');
   if (reply === 'slow') throw new DOMException('시간 초과', 'TimeoutError');
   if (reply === 'empty') return json({ candidates: [] });
+  if (reply === 'scan') return json({candidates:[{content:{parts:[{text:JSON.stringify({subject:'가상 시험',minutes:50,questions:[{n:1,type:'mc',choices:5,points:100,answer:'1'}]})}]}}]});
   return reply === 'ok' ? json({ candidates: [{ content: { parts: [{ text: '답변' }] } }] }) : json({}, 500);
 };
 // 서버를 새로 켠 것처럼 횟수가 0인 함수를 하나 만들어요
@@ -125,5 +126,19 @@ await t('환경 변수를 안 넣어도 공개 설정(config.js)의 계정 서�
   if (CFG_HOST === 'none') return;
   const post = await server({ SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined }), c = await many(70, i => post({ tk: token(500 + i), ip: '9.9.9.9' }));
   assert.deepEqual(c, { 200: 70 }); // 같은 와이파이의 로그인한 학생 70명이 서로 막지 않음
+});
+await t('시험지·정답지 파일 순서와 경계는 검증하고 캐시에서도 구분', async () => {
+  const { build } = await import('../api/ai.js');
+  const files=[{mime:'image/png',data:'iVBORw0KGgoAAA=='},{mime:'application/pdf',data:'JVBERA=='},{mime:'image/jpeg',data:'/9j/AAA='}];
+  const payload={files,keyFiles:true,questionFileCount:1,keyText:'1'};
+  const req=build('omrscan',payload);assert.deepEqual(req.parts.slice(0,3).map(x=>x.inline_data.mime_type),files.map(f=>f.mime));
+  assert.match(req.parts[3].text,/앞 1개는 시험지, 나머지 2개는 정답지/);
+  const post=await server();reply='scan';
+  const send=q=>post({body:{kind:'omrscan',uid:'fixture',payload:{...payload,...q}}});
+  for(const bad of [{questionFileCount:0},{questionFileCount:4},{questionFileCount:1.5},{keyFiles:false}])assert.equal((await send(bad)).status,400);
+  assert.equal(ai,0);
+  assert.equal((await send({})).status,200);
+  assert.equal((await send({})).cached,true);assert.equal(ai,1);
+  assert.equal((await send({questionFileCount:2})).status,200);assert.equal(ai,2);
 });
 console.log('AISERVER OK');
