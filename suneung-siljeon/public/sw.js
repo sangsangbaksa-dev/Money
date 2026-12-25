@@ -8,7 +8,7 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'suneung-siljeon-v352', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
+const V = 'suneung-siljeon-v353', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'suneung-siljeon-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
@@ -77,7 +77,40 @@ async function preBroadcast() {
   }
   await Promise.all(Array.from({ length: 4 }, next));
 }
-const prePdf = () => caches.open(PDFJS).then(c => Promise.all(PDFJS_PRE.map(f => c.match(abs(f)).then(hit => hit || fetch(abs(f)).then(r => good(r) && c.put(abs(f), r)))))).catch(() => {});
+// An HTTP 200 HTML error page must not become a permanent PDF.js asset.
+// Validate the cached hit too, so profiles affected by an older worker heal.
+function pdfGood(file, res) {
+  if (!good(res)) return false;
+  const pathname = new URL(typeof file === 'string' ? file : file.url, location).pathname;
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const binary = type === 'application/octet-stream' || type === 'binary/octet-stream';
+  if (/\.m?js$/.test(pathname)) return /^(?:application|text)\/(?:javascript|ecmascript)$/.test(type);
+  if (pathname.endsWith('.wasm')) return type === 'application/wasm' || binary;
+  if (pathname.endsWith('.bcmap')) return binary;
+  if (pathname.endsWith('.icc')) return binary || ['application/vnd.iccprofile','application/x-iccprofile'].includes(type);
+  if (pathname.endsWith('.pfb')) return binary || ['application/x-font-type1','application/font-type1'].includes(type);
+  if (pathname.endsWith('.ttf')) return binary || ['font/ttf','application/x-font-ttf','application/font-sfnt','application/x-font-truetype'].includes(type);
+  return /\/(?:LICENSE[^/]*|VERSION)$/.test(pathname) && type === 'text/plain';
+}
+async function pdfCached(cache, key) {
+  const hit = await cache.match(key);
+  if (pdfGood(key, hit)) return hit;
+  if (hit) await cache.delete(key).catch(() => {});
+  return null;
+}
+const prePdf = async () => {
+  try {
+    const cache = await caches.open(PDFJS);
+    await Promise.all(PDFJS_PRE.map(async f => {
+      try {
+        const key = abs(f);
+        if (await pdfCached(cache, key)) return;
+        const res = await fetch(fresh(f));
+        if (pdfGood(key, res)) await cache.put(key, res);
+      } catch {}
+    }));
+  } catch {}
+};
 async function install() {
   const core = await caches.open(CORE);
   let i = 0;
@@ -146,7 +179,8 @@ async function activateCaches() {
       try {
         const from = await caches.open(key), to = await caches.open(target);
         for (const req of await from.keys()) {
-          if (!await to.match(req)) await to.put(req, await from.match(req));
+          const copy = await from.match(req);
+          if (!await to.match(req) && (target !== PDFJS || pdfGood(req, copy))) await to.put(req, copy);
         }
       } catch { continue; } // 공간이 부족하면 원본을 보존하고 다음 업데이트 때 재시도
     } else if (!/^(markingday|suneung-siljeon)-/.test(key)) continue; // 다른 서비스의 캐시는 건드리지 않음
@@ -168,7 +202,13 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   if (u.pathname.includes('/vendor/pdfjs/')) {
-    e.respondWith(caches.match(req, { cacheName: PDFJS }).then(hit => hit || fetch(req).then(res => { if (good(res)) e.waitUntil(save(PDFJS, req, res)); return res; })));
+    e.respondWith(caches.open(PDFJS).then(async cache => {
+      const hit = await pdfCached(cache, req);
+      if (hit) return hit;
+      const res = await fetch(new Request(req, { cache: 'no-cache' }));
+      if (pdfGood(req, res)) e.waitUntil(save(PDFJS, req, res));
+      return res;
+    }));
     return;
   }
   // 소음 녹음: 저장본 먼저, 없으면 받아서 저장 (정상 200만)
