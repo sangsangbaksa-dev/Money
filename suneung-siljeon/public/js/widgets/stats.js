@@ -2,7 +2,7 @@ import { validDay as isDay } from '../lib/calendar-day.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
-import { sameExam } from '../lib/exam-record.js';
+import { sameExam , orderedRecords } from '../lib/exam-record.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
@@ -22,7 +22,7 @@ const TAM = new Set([...TAMGU['사회탐구'], ...TAMGU['과학탐구'], '통합
 const ORDER = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '제2외국어/한문'];
 const isTam = s => TAM.has(s);
 const subOrder = s => { const i = ORDER.indexOf(s); return i >= 0 ? i : isTam(s) ? 4 : ORDER.length; };
-const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? R.filter(isObj) : []; };
+const readRecs = () => { const R = store.get('records', []); return Array.isArray(R) ? orderedRecords(R.filter(isObj)) : []; };
 // 앱이 시작할 때 core 저장소를 넘겨 줘요(계정 동기화·저장 공간 부족 안내를 같이 타도록)
 export const useStore = s => { if (s?.get && s?.set) store = s; };
 export { TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap } from './stats-parts.js';

@@ -1,5 +1,5 @@
 import { cleanDiagnostics } from './record-diagnostics.js';
-import { cleanMarking } from './exam-record.js';
+import { cleanMarking, validExamAt } from './exam-record.js';
 // 백업 파일에서 읽은 시험 기록 하나를 믿을 수 있는 모양으로 바꿔요.
 // 파일은 그대로 믿지 않아요: 아는 칸만 받고, 숫자·글자로 바꾸고, 길이를 잘라요. 새 칸을 기록에 더하면 여기에도 더해요
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -19,6 +19,7 @@ export function cleanRecord(r) {
     wrong: rows(r.wrong, 200, w => isQ(w.q) && +w.q <= Math.min(200, Math.max(0, Math.round(num(r.total)))), w => ({ q: +w.q, a: S(w.a, 12) || '-', k: S(w.k, 12) || '?', ...(w.s != null ? { s: !!w.s } : {}) })),
     pace: Array.isArray(r.pace) ? rows(r.pace, 20, () => true, p => ({ s: num(p.s), e: num(p.e), sec: p.sec == null ? null : num(p.sec) })) : null,
   };
+  if(validExamAt(r.examAt))o.examAt=r.examAt;
   if (o.type === 'suneung' && ['y27', 'y28'].includes(r.sys)) o.sys = r.sys;
   if (o.sys === 'y28' && o.subject === '수학' && r.mathLayout === 'sample28') o.mathLayout = r.mathLayout;
   const put = (k, v) => { if (Array.isArray(v) ? v.length : v) o[k] = v; };

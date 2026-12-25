@@ -6,7 +6,7 @@ import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, study
 import { aiBtn, aiLeft, askAI, isPlus } from '../services/ai.js';
 import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
-import { sameExam, latestComparable } from '../lib/exam-record.js';
+import { sameExam, latestComparable, orderedRecords } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
 import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
@@ -188,7 +188,7 @@ export function bindBackup() {
       const inRecs=rawInRecs.map(cleanRecord);
       const staged = [];
       const stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
-      stage('records', existingRecords.concat(inRecs).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)));
+      stage('records',orderedRecords(existingRecords.concat(inRecs)));
       if (isObj(d.notes)) {
         const add = Object.create(null), cur = store.get('notes', {});
         for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };

@@ -1,5 +1,6 @@
 // 계정 · 구독 · 클라우드 동기화 (Supabase)
 import { CONFIG } from '../config.js';
+import {orderedRecords} from './exam-record.js';
 import { mergeRecord } from './merge-record.js';
 import { wipePapers } from './paper.js';
 import { SyncConflict, syncKv, writeKvRows, writeRecordRows } from './sync-kv.js';
@@ -229,7 +230,7 @@ async function syncRecords(store, actor, current, page) {
     if (up) editUp.push(rec);
   }
   for (const r of local) if (!merged.has(r.id)) merged.set(r.id, r);
-  const out = [...merged.values()].filter(r => !gone.has(r.id)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+  const out=orderedRecords([...merged.values()].filter(r=>!gone.has(r.id)).sort((a,b)=>(a.date+a.id).localeCompare(b.date+b.id)));
   // deleted도 꼭 적어요: 지운 기록과 한 번에 올리면 빠진 칸이 null로 채워져 서버가 전부 거절해요
   const up = local.filter(r => (!remote.has(r.id) || remote.get(r.id).deleted) && !gone.has(r.id)).concat(editUp.filter(r => !gone.has(r.id))).map(r => ({ id: r.id, user_id: actor, data: r, deleted: false }));
   // 목록을 받는 동안 사용자가 백업에서 되살렸다면 오래된 삭제 요청을 보내지 않습니다.
@@ -253,7 +254,7 @@ async function syncRecords(store, actor, current, page) {
   const freshMap = new Map(out.filter(r => !nowDeleted.has(r.id) && !(loc.has(r.id) && !nowM.has(r.id)))
     .map(r => [r.id, loc.has(r.id) && nowM.has(r.id) && JSON.stringify(nowM.get(r.id)) !== JSON.stringify(loc.get(r.id)) ? nowM.get(r.id) : r]));
   for (const r of nowR) if (!nowDeleted.has(r.id) && (lateBack.has(r.id) || (!loc.has(r.id) && !merged.has(r.id)))) freshMap.set(r.id, r);
-  const fresh = [...freshMap.values()].sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
+  const fresh=orderedRecords([...freshMap.values()].sort((a,b)=>(a.date+a.id).localeCompare(b.date+b.id)));
   // 기기에 새 기록과 삭제/복원 표시를 함께 반영합니다. 한 항목만 실패해도 표시부터
   // 지워 버리거나 메모리에만 성적을 남기지 않고, 다음 동기화에서 다시 처리할 수 있습니다.
   const changes = [], stage = (k, next, prev) => {

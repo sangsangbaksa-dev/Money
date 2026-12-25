@@ -1,3 +1,4 @@
+import {validDay} from '../lib/calendar-day.js';
 import { inspectCandidate } from './candidate.js';
 import { validInkStroke } from '../lib/paper.js';
 import { go } from '../core/router.js';
@@ -101,6 +102,7 @@ export function restoreRun(x, onInvalid = () => {}) {
       if (q.end != null) { q.end = stamp(q.end); if (!validStamp(q.end)) return invalid(); }
       continue;
     }
+    if(q.examDay!=null&&!validDay(q.examDay))delete q.examDay;
     if (!q.saved) for (const k of ['t0','at','tx']) if (q[k] != null) {
       q[k] = stamp(q[k]); if (!validStamp(q[k])) return invalid();
     }
