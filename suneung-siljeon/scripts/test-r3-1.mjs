@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../public/intro/trial.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('./retired-marking/intro/trial.css', import.meta.url), 'utf8');
 const empty = css.match(/\.tr-msg:empty\s*\{([^}]*)\}/)?.[1] ?? '';
 assert.ok(empty, '.tr-msg:empty 규칙이 있어야 합니다');
 assert.doesNotMatch(empty, /display\s*:\s*none|visibility\s*:\s*hidden/, '빈 안내를 접근성 트리에서 빼면 새 문구를 못 읽습니다');
@@ -39,7 +39,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.location = { hash: '#trial', href: 'https://example.test/intro.html#trial' };
 globalThis.history = { state: null };
 
-const { initTrial } = await import('../public/intro/trial.js');
+const { initTrial } = await import('./retired-marking/intro/trial.js');
 initTrial();
 const sample = el('[data-act="preview"]'), sound = el('[data-act="sound"]');
 sample.dataset.act = 'preview';

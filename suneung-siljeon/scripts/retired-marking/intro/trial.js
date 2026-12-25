@@ -1,4 +1,4 @@
-import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
+import { playTrialAudio, stopTrialAudio } from '../../../public/intro/trial-audio.js';
 import { saveTrialImage, drawTrial } from './trial-image.js?v=154';
 import { shell, subjects, ready, exam, result, invite, soundLabel, previewLabel } from './trial-view.js?v=154';
 

@@ -25,7 +25,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.location = { hash: '#trial', href: 'https://example.test/intro.html?set=20261223&subject=kor#trial' };
 globalThis.history = { state: null };
 
-const { initTrial } = await import('../public/intro/trial.js');
+const { initTrial } = await import('./retired-marking/intro/trial.js');
 initTrial();
 const save = { dataset: { act: 'save' }, isConnected: true };
 const press = (detail = 1) => handlers.click({ detail, target: { closest: () => save } });

@@ -39,7 +39,7 @@ globalThis.location = { search: '' };
 Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async () => {} } }, configurable: true });
 
 el('subject').value = 'kor'; // 진짜 select는 첫 과목이 기본값입니다.
-await import('../public/intro/studio.js');
+await import('./retired-marking/intro/studio.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await wait(20);
 const note = el('note');

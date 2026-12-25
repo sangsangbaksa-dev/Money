@@ -11,7 +11,7 @@ const stub = () => ({ innerHTML: '', classList: { toggle() {}, add() {}, remove(
 globalThis.document ??= { querySelector: stub, querySelectorAll: () => [], getElementById: stub, addEventListener() {}, documentElement: stub(), body: stub() };
 globalThis.window ??= { addEventListener() {} };
 const js = new URL('../public/js/', import.meta.url).href;
-const { drillData } = await import(js + 'views/replay.js');
+const { drillData } = await import('./retired-marking/views/replay.js');
 const { mem } = await import(js + 'core/store.js');
 const load = v => { for (const k of Object.keys(mem)) delete mem[k]; disk.set('md.drill', JSON.stringify(v)); return drillData(); };
 

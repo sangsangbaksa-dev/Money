@@ -1,8 +1,8 @@
 import { drawCode } from './qr.js';
-import { artSave } from './trial-image.js?v=154';
+import { artSave } from './art-save.js';
 
 // 기기 안에서만 만드는 세로형 시간표입니다. 이름, 날짜별 기록, 현재 주소를 담지 않습니다.
-// 저장 방식과 반환값은 trial-image.js의 artSave와 같습니다.
+// 저장 방식과 반환값은 art-save.js의 artSave와 같습니다.
 export function savePlan(plan) {
   const canvas = document.createElement('canvas');
   const n = plan.rows.filter(row => row.spec).length;
