@@ -1,3 +1,4 @@
+import { waitForWaitingWorker } from './wait-sw.mjs';
 // A real service worker update must wait for memory-only edits on any open app screen.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import path from 'node:path';
 const {chromium}=createRequire(import.meta.url)('playwright'),root=path.resolve(fileURLToPath(new URL('../public/',import.meta.url)));
@@ -22,7 +23,7 @@ try{
  await p.evaluate(async()=>{const {store}=await import('/js/core/store.js');window.oldSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='md.cards')throw Error('fixture quota');return window.oldSet.call(this,k,v);};store.set('cards',[{id:'held',front:'가상 최신 입력',back:'답'}]);window.changes=0;navigator.serviceWorker.addEventListener('controllerchange',()=>window.changes++);});
  assert.ok(await p.locator('#local-save-warning').isVisible());
  version='new';await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
- await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
+ await waitForWaitingWorker(p);
  // The new worker polls all currently open clients. Even on the home screen, one with unsaved memory must refuse.
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();r.waiting?.postMessage({type:'md-check-update'});});
  await p.waitForTimeout(1600);

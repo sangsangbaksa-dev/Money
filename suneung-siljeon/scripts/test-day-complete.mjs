@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // 2028 공개 시간표(안)에 맞춘 실제 앱의 7과목 OMR·출제/채점·복구 종합 시나리오.
 // 실제 개인 정보, 음성 파일이나 정답 데이터는 사용하지 않습니다.
 import assert from 'node:assert/strict';
@@ -52,7 +53,7 @@ try {
   const results=[];
   for(const [i,[key,title,start,end]] of schedule.entries()){
     await to(start);
-    await p.waitForFunction(async ({k,mode})=>{const {S}=await import('/core/state.js');return S.run?.queue[S.run.i]?.key===k&&document.querySelector(mode==='paper'?'#remain':mode==='transfer'?'#strip .sb[data-q="1"]':'#omr .b[data-q="1"]')},{k:key,mode});
+    await waitForResolved(p, async ({k,mode})=>{const {S}=await import('/core/state.js');return S.run?.queue[S.run.i]?.key===k&&!!document.querySelector(mode==='paper'?'#remain':mode==='transfer'?'#strip .sb[data-q="1"]':'#omr .b[data-q="1"]')},{k:key,mode});
     const sess=await p.evaluate(async()=>{const {S}=await import('/core/state.js');const s=S.run.queue[S.run.i];return {title:s.title,recordId:s.recordId,q:s.spec.q,max:s.spec.max,short:s.spec.short||[],firstPts:s.spec.defaultPts(1),t0:s.t0};});
     assert.equal(sess.title,title);
     assert.equal(sess.t0,at(start).getTime(),key+' 본령 시각');

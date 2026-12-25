@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
 import { shortRecord } from '../lib/exam-record.js';
+import { eachWrongNumber, noteState, noteStateById } from '../lib/note-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
 // ───────── 데이터 도우미 ─────────
@@ -21,16 +22,13 @@ const EMPTY_NOTE = {};
 function eachWrong(records, visit, compact = false) {
   const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, now = today(), hasNotes = Object.keys(st).length > 0;
   for (const r of records) {
-    const seen = new Set(), limit = num(r.total) > 0 ? Math.min(200, num(r.total)) : 200, prefix = compact && !hasNotes ? '' : r.id + ':'; let defaultDue;
-    for (const w of Array.isArray(r.wrong) ? r.wrong : []) {
-      const q = ['number','string'].includes(typeof w?.q) ? +w.q : NaN;
-      if (!Number.isInteger(q) || q < 1 || q > limit || seen.has(q)) continue;
-      seen.add(q);
-      const id = prefix ? prefix + q : '', oldId = prefix && q !== w.q ? prefix + w.q : id;
-      const s = hasNotes ? (isObj(st[id]) ? st[id] : oldId !== id && isObj(st[oldId]) ? st[oldId] : EMPTY_NOTE) : EMPTY_NOTE;
+    const prefix = compact && !hasNotes ? '' : r.id + ':'; let defaultDue;
+    eachWrongNumber(r,(w,q,aliases)=>{
+      const id = prefix ? prefix+q : '';
+      const s = hasNotes ? noteState(st,id,aliases) : EMPTY_NOTE;
       const due = isDay(s.due) ? s.due : (defaultDue ??= addDays(isDay(r.date) ? r.date : now, 1));
-      visit(r, w, q, id, s, due);
-    }
+      visit(r,w,q,id,s,due);
+    },hasNotes);
   }
 }
 export function wrongItems(records = recs()) {
@@ -55,7 +53,7 @@ export function wrongSummary(records = recs(), groups = false, day = today()) {
   }, true);
   return out;
 }
-export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...(st[id] || {}), ...patch }; store.set('notes', st); }
+export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...noteStateById(st,id,store.get('records',[])), ...patch }; store.set('notes', st); }
 // 지금 도는 공부 타이머를 날짜별 초로 나눠요 { '2026-12-23': 1800 }. 자정을 넘기면 그 시각에서 갈라요.
 // r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 25분 집중은 처음 25분까지만 세요
 export const FOCUS_SEC = 1500;

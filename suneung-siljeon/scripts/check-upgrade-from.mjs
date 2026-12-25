@@ -1,3 +1,4 @@
+import { waitForWaitingWorker } from './wait-sw.mjs';
 // 실행 예: SUNEUNG_LEGACY_PUBLIC=/path/to/old/public node scripts/check-upgrade-from.mjs
 // 배포 직전 실제 구버전 → 현재 버전 Service Worker와 시험 자료 호환 검증.
 import assert from 'node:assert/strict';
@@ -95,7 +96,7 @@ try {
   }
   version='new';
   await p.evaluate(async()=>{await(await navigator.serviceWorker.getRegistration()).update()});
-  await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting,null,{timeout:30000});
+  await waitForWaitingWorker(p);
   const marker=()=>p.evaluate(()=>document.querySelector('meta[name=fixture-release]').content);
   assert.equal(await marker(),'old','시험 도중 구버전 교체');
   if(phase==='score'){

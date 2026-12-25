@@ -1,3 +1,4 @@
+import { waitForResolved } from './wait-resolved.mjs';
 // 로그인 모드 흐름 테스트: 가입 → 기기 기록 옮기기 → 로그아웃 안내 → 다시 로그인. 가짜 계정 서버만 쓰고 바깥 요청은 모두 막아요
 // 실행: suneung-siljeon/ 에서 `node scripts/test-account.mjs`
 import assert from 'node:assert/strict';
@@ -57,7 +58,7 @@ try {
   await go('account').catch(() => {}); if (await p.$('.dlg [data-a="1"]')) await p.click('.dlg [data-a="1"]'); await view('account');
   await putFile(); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m2 = await p.textContent('.dlg'); ok('보던 시험·쓰던 글·시험지 파일이 있으면 함께 알림', /이 기기에만 있는 보던 시험, 쓰던 글, 넣어 둔 시험지 파일, 시험 불안 상담 기록도/.test(m2), m2);
   await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#auth'); ok('로그아웃하면 기기에서 지워짐', !(await ls('md.records')) && !(await ls('md.ai2.mental')) && !(await ls('md.examRun')));
-  await p.waitForFunction(async () => !(await (await import('/js/lib/paper.js')).loadPaper('t1')), null, { timeout: 5000 }); ok('로그아웃하면 시험지 파일도 지워짐', !(await hasFile()));
+  await waitForResolved(p, async () => !(await (await import('/js/lib/paper.js')).loadPaper('t1')), null, { timeout: 5000 }); ok('로그아웃하면 시험지 파일도 지워짐', !(await hasFile()));
   const rest = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('md.')).map(k => k.slice(3))); ok('쓰던 글은 지워지고 화면 설정과 이 기기의 체험 날짜만 남음', Object.keys(LEFT).every(k => !rest.includes(k)) && Object.keys(STAY).every(k => rest.includes(k)), rest.join());
   await p.click('[data-mode=in]'); await p.fill('[name=email]', 'a@b.kr'); await p.fill('[name=pw]', 'abcd1234'); await p.click('#auth button[type=submit]');
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem('md.records') || '[]')).length === 2, null, { timeout: 8000 }); ok('다시 로그인하면 기록이 돌아옴', true);
