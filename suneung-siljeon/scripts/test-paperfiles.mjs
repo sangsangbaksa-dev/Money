@@ -498,6 +498,35 @@ async function mismatchedPaper() {
  await ctx.close();
 }
 
+async function sameNameRevision() {
+ const {ctx,page}=await open();
+ const r=await page.evaluate(async()=>{
+   const {attachPaper}=await import('/js/exam/paperfiles.js'),{loadPaper,paperInfo,paperInfoState}=await import('/js/lib/paper.js'),{store}=await import('/js/core/store.js'),{customExams}=await import('/js/exam/scan.js');
+   const photo=async color=>{const c=document.createElement('canvas');c.width=c.height=40;c.getContext('2d').fillStyle=color;c.getContext('2d').fillRect(0,0,40,40);return new File([await new Promise(r=>c.toBlob(r))],'same.png',{type:'image/png'});};
+   if(!await attachPaper('c1',[await photo('red')]))throw Error('old attach');
+   const first=customExams()[0].paper;
+   if(!await attachPaper('c1',[await photo('blue')]))throw Error('new attach');
+   const second=customExams()[0].paper,rec=await loadPaper('c1');
+   store.set('customExams',customExams().map(x=>({...x,paper:first})));
+   return {first,second,actual:paperInfo(rec),different:paperInfoState(first,rec),same:paperInfoState(second,rec),legacy:paperInfoState({kind:second.kind,name:second.name,pages:second.pages},rec)};
+ });
+ assert.equal(r.first.name,r.second.name);assert.equal(r.first.pages,r.second.pages);assert.notEqual(r.first.revision,r.second.revision);
+ assert.equal(r.actual.revision,r.second.revision);assert.deepEqual([r.different,r.same,r.legacy],['different','same','unverified']);
+ await start(page);await page.waitForSelector('.pp .pgc');await page.waitForSelector('#paper-identity',{state:'visible'});
+ assert.match(await page.textContent('#paper-identity'),/연결 정보.*다릅니다/);
+ assert.equal(await page.evaluate(async()=>(await import('/js/core/state.js')).S.run.queue[0].ce.paper.revision),r.second.revision);
+ await page.reload();await page.waitForSelector('.pp .pgc');assert.match(await page.textContent('#paper-identity'),/연결 정보.*다릅니다/);
+ // Prior strokes from a different revision cannot be drawn over replacement.
+ const ink={0:[{t:'pen',c:'#1d2433',w:.004,p:[.1,.1,.3,.3]}]};
+ await page.evaluate(async({first,ink})=>{
+   const {S}=await import('/js/core/state.js'),{saveRun}=await import('/js/exam/draft.js'),{go}=await import('/js/core/router.js');
+   const sess=S.run.queue[0];sess.ce.paper=first;sess.ink=ink;saveRun(true);go('home');go('exam');
+ },{first:r.first,ink});
+ await page.waitForFunction(()=>document.querySelector('#pv')?.textContent.includes('기존 필기'));
+ assert.equal(await page.locator('.pp .ink').count(),0);
+ assert.deepEqual(await page.evaluate(async()=>(await import('/js/core/state.js')).S.run.queue[0].ink),ink);
+ await ctx.close();
+}
 async function linkedPaperAccountChange() {
  const {ctx,page}=await open();
  const r=await page.evaluate(async()=>{
@@ -520,7 +549,7 @@ async function linkedPaperAccountChange() {
 
 const failed = [];
 try {
-  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진·인쇄 오류', photos], ['동시 시험지 교체', replacement], ['필기 점·지우개·인쇄', inkDot], ['필기 되돌리기', inkUndo], ['세로로 긴 시험지 인쇄', inkPrintTall], ['필기만 존재하는 손상 시험 시간', inkTimeDamage], ['손상 시험지 필기', badInk], ['마우스 우클릭 필기 방지', mouseInk], ['휴대폰 시험지 답란 초점', paperStickyFocus], ['휴대폰 시험지 없음/손상시 답안지 전환', unavailablePaper], ['손상 전체/쪽별 필기 보존 및 인쇄', badInkPage], ['삭제 저장 실패 시험지 보호', customDeleteQuota], ['동시 맞춤 시험 생성 시험지 보호', customPruneRace], ['OMR 보관 한도 기존 데이터 보호', customCap], ['시험지 저장 설명 쿼터 실패 복구', paperMetadataQuota], ['펜 포인터 캡처 손실 후 계속 쓰기', inkLostCapture], ['다른 기기 시험지 설명 불일치 표시', mismatchedPaper], ['연결 파일 쓰는 중 계정 변경', linkedPaperAccountChange]]) {
+  for (const [name, fn] of [['오프라인 스캔본', offline], ['저장 공간 부족', quota], ['깨진 사진·인쇄 오류', photos], ['동시 시험지 교체', replacement], ['필기 점·지우개·인쇄', inkDot], ['필기 되돌리기', inkUndo], ['세로로 긴 시험지 인쇄', inkPrintTall], ['필기만 존재하는 손상 시험 시간', inkTimeDamage], ['손상 시험지 필기', badInk], ['마우스 우클릭 필기 방지', mouseInk], ['휴대폰 시험지 답란 초점', paperStickyFocus], ['휴대폰 시험지 없음/손상시 답안지 전환', unavailablePaper], ['손상 전체/쪽별 필기 보존 및 인쇄', badInkPage], ['삭제 저장 실패 시험지 보호', customDeleteQuota], ['동시 맞춤 시험 생성 시험지 보호', customPruneRace], ['OMR 보관 한도 기존 데이터 보호', customCap], ['시험지 저장 설명 쿼터 실패 복구', paperMetadataQuota], ['펜 포인터 캡처 손실 후 계속 쓰기', inkLostCapture], ['다른 기기 시험지 설명 불일치 표시', mismatchedPaper], ['동일 파일명·쪽수 연결 충돌과 기존 필기 보존',sameNameRevision], ['연결 파일 쓰는 중 계정 변경', linkedPaperAccountChange]]) {
     try { await fn(); console.log('ok', name); } catch (e) { failed.push(name); console.log('FAIL', name, e.message.split('\n')[0]); }
   }
   assert.deepEqual(errors, []);

@@ -8,7 +8,7 @@ import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { broadcastLevel, broadcastSource } from '../lib/exam-recordings.js';
 import { ac, audioPlaybackState, stopNoise, warmPages } from '../lib/noise.js';
-import { loadPaper, mountPaper, paperInfo, paperInfoMismatch } from '../lib/paper.js';
+import { loadPaper, mountPaper, paperInfo, paperInfoState } from '../lib/paper.js';
 import { keepAwake, wakeLockState } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
 import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
@@ -170,7 +170,7 @@ export function exam(scheduledStart) {
   <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : digital ? '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.' : '본령 전입니다. 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
   ${spec.note ? `<p class="note">${spec.note}${eng && !spec.note.includes('음원') ? ' · 듣기 음원은 따로 재생하세요' : ''}</p>` : ''}
   ${paperOn ? `<div class="pvtoggle" role="group" aria-label="보기"><button type="button" data-pane="paper">시험지</button><button type="button" data-pane="ans">답안지</button></div>
-  <section class="expaper" aria-label="시험지"><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
+  <section class="expaper" aria-label="시험지"><p id="paper-identity" class="paper-identity" role="status" hidden></p><p class="pvlock">본령이 울리면 시험지가 열립니다</p><div class="paperv" id="pv"><p class="muted pvload">시험지를 여는 중…</p></div></section>` : ''}
   ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>${sun ? "인적사항은 먼저 작성하고, 문항 답은 마지막에 OMR로 옮겨 적습니다." : "OMR 답안지는 마지막에 옮겨 적습니다."} 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지에 풀면서 손목시계와 방송을 이용하세요.<br>시험이 끝나면 답을 입력해 채점합니다.</p></div>`}
@@ -228,12 +228,23 @@ export function exam(scheduledStart) {
     loadPaper(sess.ce.id).then(rec => {
       if (!pv.isConnected) return;
       if (!rec) { paperFailed(NOPAPER, '이 기기에 시험지 파일이 없습니다. 답안지는 계속 사용할 수 있습니다.'); return; }
-      if (paperInfoMismatch(sess.ce.paper, rec)) {
-        const info = paperInfo(rec);
+      const identity=paperInfoState(sess.ce.paper,rec),info=paperInfo(rec);
+      const showIdentity=message=>{const el=$('#paper-identity');if(el){el.textContent=message;el.hidden=false;}};
+      if(identity==='different'){
+        const message=`이 기기의 시험지(${info.name||'연결 파일'}) 연결 정보가 다른 기기와 다릅니다. 시험지와 정답을 확인해 주세요.`;
+        showIdentity(message);
+        const hasInk=sess.ink!=null&&Object.values(sess.ink).some(strokes=>!Array.isArray(strokes)||strokes.length);
+        if(hasInk){
+          // Never paint saved handwriting over an independently linked file.
+          // Keep the original strokes/metadata in the draft untouched.
+          paperFailed('기존 필기가 있는 시험지와 연결 파일이 다릅니다. 원래 시험지를 다시 연결하면 필기를 볼 수 있습니다. 답안지는 계속 사용할 수 있습니다.',message);
+          return;
+        }
         // 동기화된 다른 기기의 설명을 덮어쓰지 않고 이번 시험의 실제 로컬 파일만 표시합니다.
-        sess.ce = { ...sess.ce, paper: info }; saveRun(true);
-        toast(`이 기기의 시험지(${info.name || '연결 파일'}) 정보가 다른 기기와 다릅니다. 시험지와 정답을 확인해 주세요.`);
-      }
+        sess.ce={...sess.ce,paper:info};sess.paperIdentityWarning=message;saveRun(true);toast(message);
+      }else if(identity==='unverified'){
+        showIdentity('이전 시험지 연결이라 파일 내용의 일치를 확인할 수 없습니다. 표시된 시험지와 정답을 확인해 주세요.');
+      }else if(typeof sess.paperIdentityWarning==='string'&&sess.paperIdentityWarning)showIdentity(sess.paperIdentityWarning);
       return mountPaper(pv, rec, sess.ink ||= {}, { onInk: () => { if (pv.isConnected && S.run?.queue[S.run.i] === sess) saveRun(true); } }).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
     }).catch(() => { paperFailed('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.', '시험지를 열 수 없습니다. 답안지는 계속 사용할 수 있습니다.'); });
   } else delete app.dataset.pane;

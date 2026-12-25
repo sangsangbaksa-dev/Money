@@ -76,14 +76,21 @@ export async function savePaper(id, rec, current = accountGuard()) {
     mem.delete(id); return true;
   } catch { if (current()) mem.set(id, tagged); return false; }
 }
-export const paperInfo = rec => ({ kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60) });
-export function paperInfoMismatch(expected, rec) {
-  if (!expected || !rec) return false;
-  const actual = paperInfo(rec);
-  return !!(expected.kind && expected.kind !== actual.kind ||
+// The random link identity is not a file hash or content. It is the same
+// in the local record and its synced description, and changes on re-link.
+const paperRevision=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+const validRevision=v=>typeof v==='string'&&/^[a-z0-9-]{16,64}$/i.test(v);
+export const paperInfo = rec => ({ kind: rec.kind, pages: rec.pages, name: String(rec.name || '').slice(0, 60), ...(validRevision(rec.revision)?{revision:rec.revision}:{}) });
+export function paperInfoState(expected, rec) {
+  if(!expected||!rec)return 'unverified';
+  const actual=paperInfo(rec);
+  if(expected.kind && expected.kind !== actual.kind ||
     Number.isFinite(+expected.pages) && +expected.pages > 0 && Number.isFinite(+actual.pages) && +expected.pages !== +actual.pages ||
-    expected.name && String(expected.name).slice(0, 60) !== actual.name);
+    expected.name && String(expected.name).slice(0, 60) !== actual.name)return 'different';
+  if(!validRevision(expected.revision)||!actual.revision)return 'unverified';
+  return expected.revision===actual.revision?'same':'different';
 }
+export const paperInfoMismatch=(expected,rec)=>paperInfoState(expected,rec)==='different';
 // 탭 안에서만 임시 보관한 파일의 정보도 화면에서는 정확히 보여 줍니다.
 export function temporaryPaperInfo(id) {
   const rec = mem.get(id);
@@ -159,12 +166,12 @@ export async function readPaperFiles(files) {
     const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽을 수 없습니다')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
     try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {}
     await keepDecoders();
-    return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now() };
+    return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now(), revision:paperRevision() };
   }
   if (files.some(f => !/^image\//.test(f.type))) throw new Error('PDF 또는 사진만 올릴 수 있습니다');
   if (files.length > 30) throw new Error('사진은 30장까지 올릴 수 있습니다');
   await checkImages(files);
-  return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now() };
+  return { kind: 'img', name: files[0].name, imgs: files.map(f => new Blob([f], { type: f.type })), pages: files.length, at: Date.now(), revision:paperRevision() };
 }
 // 스캔본(JPEG2000·JBIG2)을 그리는 도구는 그 쪽을 처음 그릴 때 받아요. 붙일 때 미리 받아 두면
 // 서비스 워커가 저장해서 오프라인에서도 보여요. 못 받아도 붙이기는 계속해요.

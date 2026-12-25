@@ -2,7 +2,7 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, toast, printInProgress, printPageOnly } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { delPaper, loadPaper, paperImages, paperInfo, paperInfoMismatch, readPaperFiles, saveLinkedPaper } from '../lib/paper.js';
+import { delPaper, loadPaper, paperImages, paperInfo, paperInfoState, readPaperFiles, saveLinkedPaper } from '../lib/paper.js';
 import { renderOMR } from './omr.js';
 import { customExams, customSpec, storedCustomExams } from './scan.js';
 import { accountGuard } from '../lib/account-task.js';
@@ -69,13 +69,14 @@ async function printSheetsNow(ce, { paper = false, omr = false, ink = null } = {
   ps.innerHTML = `${paper ? '<div class="ppwrap"></div>' : ''}${omr ? '<div class="pomr"></div>' : ''}`;
   if (paper) {
     const rec = await loadPaper(ce.id).catch(() => null); if (!current() || !ps.isConnected) return; if (!rec) { ps.innerHTML = ''; return toast(NOPAPER); }
-    if (paperInfoMismatch(ce.paper, rec)) {
-      const info = paperInfo(rec);
-      const ok = await ask(`다른 기기의 시험지 설명과 이 기기 파일 정보가 다릅니다. 현재 파일 ${info.name || '시험지'}(${info.pages}쪽)을 인쇄할까요?`, '현재 파일 인쇄');
+    const identity=paperInfoState(ce.paper,rec),info=paperInfo(rec);
+    if(identity==='different'||identity==='unverified'&&!!(ce.paper?.revision||info.revision)){
+      const msg=identity==='different'?'다른 기기의 시험지 설명과 이 기기 파일 연결 정보가 다릅니다.':'시험지 연결의 일치를 확인할 수 없습니다.';
+      const ok=await ask(`${msg} 현재 파일 ${info.name||'시험지'}(${info.pages}쪽)을 인쇄할까요?`,'현재 파일 인쇄');
       if (!current() || !ps.isConnected) return;
       if (!ok) { ps.innerHTML = ''; return; }
     }
-    toast('시험지를 인쇄용으로 준비하고 있습니다.');
+    toast(identity==='unverified'?'이전 시험지 연결은 파일 내용 일치를 확인할 수 없습니다. 인쇄할 시험지를 확인해 주세요.':'시험지를 인쇄용으로 준비하고 있습니다.');
     try { const urls = await paperImages(rec, ink); if (!current() || !ps.isConnected) { urls.forEach(u => URL.revokeObjectURL(u)); return; } S.printUrls = urls; } catch (err) { ps.innerHTML = ''; if (!current()) return; return toast(/^시험지 (쪽|인쇄 이미지)/.test(err?.message || '') ? err.message : '시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 시도하세요.'); }
     $('.ppwrap', ps).innerHTML = S.printUrls.map((u, i) => `<img class="ppg" src="${esc(u)}" alt="시험지 ${i + 1}쪽">`).join('');
     await Promise.all($$('img', ps).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
