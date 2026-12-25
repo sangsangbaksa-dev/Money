@@ -15,6 +15,7 @@ export function register(api) {
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
   const subjOf = x => String(x.subject || x.subj || '기타');
   const curView = () => document.body.dataset.view;
+  const quietExam = () => ['exam','score'].includes(curView());
 
   // ── 아이콘 ──
   api.addIcon('flame', '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2.2-4.8.3 1.6 1 2.6 2 3.1C11 8.8 11 6 12 3z"/>');
@@ -124,7 +125,7 @@ export function register(api) {
   }
   function transition(pending) {
     if (pending.stop) return { run: null, next: null };
-    if (pending.auto && !(pending.phase === 'focus' && studying())) return { run: newRun(pending.phase, pending.cycle), next: null };
+    if (pending.auto && !quietExam() && !(pending.phase === 'focus' && studying())) return { run: newRun(pending.phase, pending.cycle), next: null };
     return { run: null, next: { phase: pending.phase, cycle: pending.cycle } };
   }
   // 순공 기록과 다음 단계가 모두 기기에 남은 경우에만 타이머를 넘겨요.
@@ -137,16 +138,18 @@ export function register(api) {
     }
     if (!store.restore(entries, { flushMemory: false }).ok) {
       store.set('st.pomoRun', { ...frozen, pendingSave: pending });
-      toast('집중 기록을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+      if (!quietExam()) toast('집중 기록을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
       if (curView() === 'st-pomo') pomoView();
       return false;
     }
-    if (pending.stop) { pDone = null; if (rows.length) toast(`${r.subject} ${hm(rows.reduce((s,x)=>s+x.sec,0))} 기록했습니다.`); }
+    if (pending.stop) { pDone = null; if (rows.length && !quietExam()) toast(`${r.subject} ${hm(rows.reduce((s,x)=>s+x.sec,0))} 기록했습니다.`); }
     else {
       const s = pset();
       pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
-      flashTitle(pDone.t);
-      if (curView() !== 'st-pomo') toast(`${pDone.t} 뽀모도로에서 이어서 진행합니다.`);
+      if (!quietExam()) {
+        flashTitle(pDone.t);
+        if (curView() !== 'st-pomo') toast(`${pDone.t} 뽀모도로에서 이어서 진행합니다.`);
+      }
     }
     if (curView() === 'st-pomo') pomoView();
     return true;
@@ -161,7 +164,7 @@ export function register(api) {
   function flashTitle(msg) {
     if (!titleT) titleOrig = document.title;
     let n = 0; clearInterval(titleT);
-    titleT = setInterval(() => { document.title = n % 2 ? titleOrig : `${msg} · ${titleOrig}`; if (++n > 11) { clearInterval(titleT); titleT = null; document.title = titleOrig; } }, 1000);
+    titleT = setInterval(() => { if (quietExam()) { clearInterval(titleT); titleT = null; return; } document.title = n % 2 ? titleOrig : `${msg} · ${titleOrig}`; if (++n > 11) { clearInterval(titleT); titleT = null; document.title = titleOrig; } }, 1000);
   }
   for (const event of ['md-user','md-wipe']) addEventListener(event, () => {
     pDone = null; clearInterval(pTick); pTick = null;

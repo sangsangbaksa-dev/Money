@@ -29,10 +29,12 @@ export function resumePomo(r,now=Date.now()){
   const p=pausePomo(r,now);return {...p,start:now,paused:false,pausedAt:null};
 }
 export function pomoRows(r, full, now=Date.now()) {
-  const frozen=pausePomo(r,now), days=Object.entries(frozen.days).filter(([,s])=>s>0).sort(), total=days.reduce((s,[,v])=>s+v,0);
-  if(total<60)return [];
-  const rounded=days.map(([d,s])=>[d,Math.round(s)]).filter(([,s])=>s>0);
-  // 1분 미만으로 자정에 걸친 조각은 기존 기록 방식대로 옆 날짜에 합쳐요.
-  for(let i=0;rounded.length>1&&i<rounded.length;){if(rounded[i][1]<60){rounded[i>0?i-1:i+1][1]+=rounded[i][1];rounded.splice(i,1);if(i>0)i--;}else i++;}
+  const frozen=pausePomo(r,now), days=Object.entries(frozen.days).filter(([,s])=>s>0).sort();
+  if(days.reduce((sum,[,v])=>sum+Math.round(v*1000),0)<60000)return [];
+  // 1분 최소 기준은 전체 집중에 적용합니다. 자정의 짧은 조각을 다른 날로 옮기지 않습니다.
+  let elapsed=0,recorded=0;
+  const rounded=days.map(([d,s])=>{
+    elapsed+=Math.round(s*1000);const total=Math.round(elapsed/1000),part=total-recorded;recorded=total;return [d,part];
+  }).filter(([,s])=>s>0);
   return rounded.map(([date,sec],i)=>({id:'pomo-'+pomoId(frozen)+'-'+date,date,subject:r.subject||'기타',sec,full:!!full&&i===rounded.length-1,at:i===rounded.length-1?frozen.pausedAt:new Date(date+'T23:59:59.999').getTime()}));
 }
