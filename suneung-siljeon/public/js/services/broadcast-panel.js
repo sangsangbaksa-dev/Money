@@ -3,7 +3,7 @@ import { ask, toast } from '../core/ui.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
-  ARCHIVES, importRecordings, importRecordingFiles, installed, archiveComplete, prepareRecordings, broadcastLevel, saveLevel,
+  ARCHIVES, importRecordings, importVerifiedRecordingFiles, installed, archiveComplete, prepareRecordings, broadcastLevel, saveLevel,
   preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings, recordingFor, hasRecording,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
@@ -256,7 +256,12 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
     const importMp3 = async input => {
       if (!input.files.length) return;
       const selected = [...input.files]; input.value = '';
-      await manage(() => importRecordingFiles(selected), count => '원본 MP3 ' + count + '개를 저장했습니다. 미리듣기로 확인하거나 나머지를 추가하세요.');
+      await manage(() => importVerifiedRecordingFiles(selected, ({ count, unmatched }) =>
+        root.isConnected && ask(`검증된 원본 MP3 ${count}개만 저장하시겠습니까? 원본을 확인하지 못한 ${unmatched}개는 저장하거나 사용하지 않습니다. 기존 녹음은 유지됩니다.`,
+          '검증된 원본만 저장', '취소')),
+        result => result.cancelled ? '원본 저장을 취소했습니다. 기존 녹음은 유지됩니다.'
+          : '원본 MP3 ' + result.count + '개를 저장했습니다.' + (result.unmatched ? ' 확인하지 못한 ' + result.unmatched + '개는 제외했습니다.' : '') +
+            (result.unsupported ? ' 지원 범위 밖 ' + result.unsupported + '개는 제외했습니다.' : '') + ' 미리듣기로 확인하거나 나머지를 추가하세요.');
     };
     folder.onchange = () => importMp3(folder);
     mp3.onchange = () => importMp3(mp3);

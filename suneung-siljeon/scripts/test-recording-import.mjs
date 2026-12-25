@@ -53,6 +53,23 @@ try {
   assert.deepEqual(after,{reject:true,hist:true,lang:true,uncommitted:false,packs:[false,false]});
   assert.match(await p.textContent('.bc-pack summary'),/1~4교시 \(일부\).*5교시 \(일부\)/);
   assert.match(await p.textContent('.bc-coverage [data-key=lang2]'),/1\/6/);
+  // A folder can contain genuine tracks alongside unrelated MP3s. Do not silently store either until the user confirms.
+  const mixedSize=await p.evaluate(()=>fixture(6).size),good=Buffer.alloc(mixedSize);good[0]=6;
+  const mixed=[{name:'2차-검증.mp3',mimeType:'audio/mpeg',buffer:good},{name:'다른-파일.mp3',mimeType:'audio/mpeg',buffer:Buffer.from([8,7,6])}];
+  await p.locator('[data-broadcast-mp3]').setInputFiles(mixed);
+  await p.waitForFunction(()=>document.querySelector('.dlg')||document.querySelector('.bc-pack > small').textContent.includes('다른 MP3'));
+  assert.equal(await p.locator('.dlg').count(),1,'혼합 폴더에 검증된 원본만 저장할 수 있는 확인 선택이 없음');
+  assert.match(await p.locator('.dlg').innerText(),/1개.*1개/s);
+  await p.locator('.dlg [data-a="0"]').click();
+  await p.waitForFunction(()=>/취소.*기존/.test(document.querySelector('.bc-pack > small').textContent));
+  assert.equal(await p.evaluate(async()=>{const R=await import('/js/lib/exam-recordings.js');return R.hasRecording(R.recordingFor('kor','w10'));}),false);
+  await p.locator('[data-broadcast-mp3]').setInputFiles(mixed);
+  await p.locator('.dlg [data-a="1"]').click();
+  await p.waitForFunction(()=>/1개.*저장.*1개.*제외/.test(document.querySelector('.bc-pack > small').textContent));
+  assert.deepEqual(await p.evaluate(async()=>{const R=await import('/js/lib/exam-recordings.js');return [R.hasRecording(R.recordingFor('kor','w10')),R.hasRecording(R.recordingFor('hist','start')),R.hasRecording(R.recordingFor('lang2','start'))];}),[true,true,true]);
+  await p.locator('[data-broadcast-mp3]').setInputFiles([mixed[1]]);
+  await p.waitForFunction(()=>/원본 방송을 찾지 못/.test(document.querySelector('.bc-pack > small').textContent));
+  assert.equal(await p.locator('.dlg').count(),0);
   await p.reload();await p.waitForSelector('#f');
   const restored=await p.evaluate(async()=>{const R=await import('/js/lib/exam-recordings.js');await R.prepareRecordings();return [R.hasRecording(R.recordingFor('hist','start')),R.hasRecording(R.recordingFor('lang2','start'))];});
   assert.deepEqual(restored,[true,true]);

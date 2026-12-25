@@ -298,25 +298,33 @@ async function unpack(file) {
 
 // 사용자가 직접 받은 MP3 폴더도 검증합니다. 파일명 대신 전체 원본의 크기와 SHA-256을 대조하므로
 // 압축 해제 뒤 한글 파일명이 깨지거나 이름을 바꾸더라도 동일 원본만 저장합니다.
-async function unpackDirectory(files) {
+async function unpackDirectory(files, allowPartial = false) {
   const mp3 = [...files].filter(f => /\.mp3$/i.test(f.name));
   if (!mp3.length || mp3.length > 80) throw Error('교육청 원본 MP3를 1~80개 선택하거나 녹음 폴더를 선택해 주세요.');
   if (!globalThis.crypto?.subtle) throw Error('최신 브라우저에서 HTTPS로 접속해 주세요.');
   const clips = new Map();
+  let unmatched = 0, unsupported = 0;
+  const unverified = () => {
+    if (!allowPartial) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
+    unmatched++;
+  };
   for (const file of mp3) {
     const candidates = RECORDING_FINGERPRINTS.filter(row => row[2] === file.size);
-    if (!candidates.length) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
-    const data = await file.arrayBuffer(), bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    if (!candidates.length) { unverified(); continue; }
+    let data, bytes;
+    try { data = await file.arrayBuffer(); bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data)); }
+    catch (e) { if (!allowPartial) throw e; unverified(); continue; }
     const hash = Array.from(bytes, v => v.toString(16).padStart(2, '0')).join('');
     const row = candidates.find(r => r[3] === hash);
-    if (!row) throw Error('교육청 원본과 다른 MP3가 포함되어 있습니다.');
+    if (!row) { unverified(); continue; }
     const [pack, n] = row;
     if (used.has(n) && !(pack === 36922 && n === 31)) clips.set(n, data.slice(0, 45 * 16000));
+    else unsupported++;
   }
   // 원본의 일부 교시/안내만 있더라도 검증한 파일부터 보관합니다.
   // 추가 선택은 기존 원본을 지우지 않으며 미설치 안내는 원본 없음으로 표시합니다.
   if (!clips.size) throw Error('재생할 수 있는 원본 방송을 찾지 못했습니다.');
-  return clips;
+  return allowPartial ? { clips, unmatched, unsupported } : clips;
 }
 async function storeClips(clips) {
   await update(os => {
@@ -329,6 +337,15 @@ async function storeClips(clips) {
 }
 export async function importRecordingFiles(files) {
   return storeClips(await unpackDirectory(files));
+}
+// 여러 폴더 파일 중 원본임을 확인할 수 없는 파일은 별도로 셉니다.
+// 사용자가 검증한 파일만 저장한다고 명시적으로 선택하기 전에는 기존 원본도 수정하지 않습니다.
+export async function importVerifiedRecordingFiles(files, confirmPartial) {
+  const { clips, unmatched, unsupported } = await unpackDirectory(files, true);
+  if (unmatched && (typeof confirmPartial !== 'function' || !await confirmPartial({ count: clips.size, unmatched, unsupported }))) {
+    return { count: 0, unmatched, unsupported, cancelled: true };
+  }
+  return { count: await storeClips(clips), unmatched, unsupported, cancelled: false };
 }
 export async function importRecordings(files) {
   if (!files.length || files.length > ARCHIVES.length || new Set(files.map(f => f.size)).size !== files.length) {
