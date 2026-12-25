@@ -105,11 +105,19 @@ export function omrscan() {
 function renderCustomList() {
   const host=$('#scanlist'); if (!host) return;
   const list=customExams();
-  host.innerHTML = `${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
+  host.innerHTML = `${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><div class="cestarts"><button type="button" class="btn pri sm" data-cstart="${esc(x.id)}">화면 OMR</button><button type="button" class="btn sm" data-cpaperstart="${esc(x.id)}" title="인쇄한 시험지로 풀고 시계만 보기">종이·시계</button><button type="button" class="btn sm" data-cdel="${esc(x.id)}">삭제</button></div>
     <div class="cetools"><label class="link" tabindex="0" role="button">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}`;
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
-    const current = accountGuard(), st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
-    if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce || !await canStart(st) || !current()) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
+    const current = accountGuard(), st = e.target.closest('[data-cstart],[data-cpaperstart]'), dl = e.target.closest('[data-cdel]');
+    if (st) {
+      const paperOnly=Object.hasOwn(st.dataset,'cpaperstart'),id=paperOnly?st.dataset.cpaperstart:st.dataset.cstart;
+      const ce=customExams().find(x=>x.id===id);if(!ce||!await canStart(st)||!current())return;
+      const cfg=store.get('cfg',{});store.set('lastMode','naesin');
+      // Explicit per-exam choice, not the saved regular exam preference. A
+      // paper-only run uses the printed sheet, not the linked PDF viewer.
+      const runCe=paperOnly?{...ce,paper:undefined}:ce;
+      startRun('naesin',{sys:'y28',noise:'normal',prep:0,clock:'analog',coach:'off',events:'off',voice:'on',...cfg,ce:runCe,omr:paperOnly?'paper':'digital'});
+    }
     if (dl && await ask('이 OMR을 삭제하시겠습니까? 이 기기에 보관한 시험지도 함께 삭제됩니다. 지난 시험 기록은 유지됩니다.', '삭제')) {
       if (!current()) return;
       const id = dl.dataset.cdel, key = 'key.custom.' + id;
