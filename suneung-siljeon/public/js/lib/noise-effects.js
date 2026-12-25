@@ -22,7 +22,9 @@ export function soundGroup(stopSource = s => s.stop()) {
         sources.delete(s);
         if (!sources.size) done();
       }, { once: true });
-      if (sources.size) await ended;
+      const scheduled = sources.size > 0;
+      if (scheduled) await ended;
+      return scheduled;
     } finally { if (current === group) stop(); }
   };
   return { play, stop };
