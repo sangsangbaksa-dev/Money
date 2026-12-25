@@ -1,4 +1,4 @@
-import { go } from '../core/router.js';
+import { go, onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
@@ -15,6 +15,7 @@ import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent,
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 채점 ─────────
 // 같은 #score 주소에서 교시와 결과만 바뀌는 경우도 제목과 초점을 함께 옮긴다.
@@ -379,7 +380,10 @@ function plusNudge(rec) {
 const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n) && isObj(n[id]) && n[id].unit) || ''); };
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
 const pastUnits = subject => [...new Set(wrongItems().filter(w => w.rec.subject === subject && w.unit).map(w => w.unit))].slice(0, 40);
+let clearMemoStatusWatch=()=>{};
+onNavigate(()=>clearMemoStatusWatch());
 export function resultView(rec) {
+  clearMemoStatusWatch();
   const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
@@ -419,8 +423,28 @@ export function resultView(rec) {
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
     if (r === 'saved') toast('결과 카드가 저장되었습니다.'); else if (r === 'shared') toast('결과 카드를 전송했습니다.'); else if (r === 'fail') toast('카드를 만들 수 없습니다.'); };
-  { const m = $('#rmemo'); let t; const save = () => { clearTimeout(t); const v = m.value.trim().slice(0, 120); if (v === (rec.memo || '')) return; setMemo(rec.id, v); rec.memo = v; const st = $('#rmemost'); if (st) st.textContent = v ? '저장됨' : '메모를 삭제했습니다'; };
-    m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
+  {
+    const m=$('#rmemo'),st=$('#rmemost'),current=accountGuard();
+    let expected={memo:rec.memo||'',memoAt:num(rec.memoAt)};
+    const save=()=>{
+      if(!current()||!m.isConnected||!st.isConnected)return;
+      const v=m.value.trim().slice(0,120),result=setMemo(rec.id,v,expected);
+      let message;
+      if(result.status==='missing')message='시험 기록이 삭제되었습니다. 입력한 메모를 복사해 보관해 주세요.';
+      else if(result.status==='stale')message='다른 화면에서 메모가 바뀌었습니다. 현재 입력을 복사해 기록을 다시 확인해 주세요.';
+      else{
+        expected={memo:result.memo,memoAt:result.memoAt};rec.memo=result.memo;rec.memoAt=result.memoAt;
+        message=result.status==='pending'?'기기 저장 대기 중 · 이 탭을 닫지 마세요.':v?'저장됨':'메모를 삭제했습니다';
+      }
+      if(st.textContent!==message)st.textContent=message;
+    };
+    // A 120-character note is small; save immediately, not in an account-
+    // blind timer that can outlive the result view or a sign-in change.
+    m.oninput=save;m.onchange=save;m.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save();m.blur();}};
+    const onSaved=()=>{if(current()&&m.isConnected&&st.textContent.startsWith('기기 저장 대기'))save();};
+    globalThis.addEventListener('md-local-saved',onSaved);
+    clearMemoStatusWatch=()=>{globalThis.removeEventListener('md-local-saved',onSaved);clearMemoStatusWatch=()=>{};};
+  }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   $$('[data-unit]', app).forEach(el => (el.onchange = () => setNote(el.dataset.unit, { unit: el.value.trim().slice(0, 30) })));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
