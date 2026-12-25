@@ -6,6 +6,7 @@ import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, examDevice, defaultAnswerMode,
 import { goalsData, lastPace, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
+import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
@@ -114,7 +115,7 @@ export function setup() {
     </div></details>
     </div>
   </div>
-    <div class="fstart"><div id="exam-summary" aria-live="polite"></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
+    <div class="fstart"><div class="stage-start-info"><div id="exam-summary" aria-live="polite"></div><p id="exam-audio-readiness" class="stage-audio-readiness" role="status" hidden></p></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
   </form>`;
   bindResume(setup);
   const f = $('#f'), list = $('.stage-scroll', f);
@@ -143,6 +144,29 @@ export function setup() {
     if (field && typeof v !== 'object' && (!field.options || [...field.options].some(o => o.value === String(v)))) field.value = v;
   }
   if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
+  // 시작 버튼 옆에는 미리듣기 과목이 아니라 실제 응시 범위의 핵심 방송 파일 존재 여부를 알립니다.
+  const paintAudioReadiness = () => {
+    const el = $('#exam-audio-readiness'); if (!el || !f.isConnected) return;
+    const fields = f.elements, voice = fields.voice.value;
+    let text = '', caution = false;
+    if (voice !== 'off' && !broadcastLevel()) { text = '방송 음량 0% · 화면 안내'; caution = true; }
+    else if (voice === 'bell') text = '방송 · 타종만';
+    else if (voice !== 'off' && mode === 'naesin') text = voice === 'original' ? '내신 원본 없음 · 화면 안내' : '내신 연습 방송';
+    else if (voice !== 'off') {
+      const ids = fields.scope.value === 'one' ? [fields.subject.value] : DAY(fields.scope.value).filter(x => x.key).map(x => x.key);
+      // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
+      const states = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => originalAvailability(key, e)));
+      const ready = states.filter(v => v === 'ready').length, total = states.length, ratio = `${ready}/${total}`;
+      if (states.includes('checking')) text = '핵심 원본 파일 확인 중';
+      else if (states.includes('storage')) { text = '원본 저장소 확인 실패 · '+(voice === 'original' ? '화면 안내' : '대체 안내'); caution = true; }
+      else if (states.includes('disabled')) { text = '원본 사용 꺼짐 · '+(voice === 'original' ? '화면 안내' : '연습 방송'); caution = voice === 'original'; }
+      else if (ready === total) text = `핵심 원본 파일 ${ratio} · 2021 녹음`;
+      else { text = `핵심 원본 파일 ${ratio} · ${voice === 'original' ? '화면 안내 포함' : ready ? '대체 안내 포함' : '연습 방송'}`; caution = voice === 'original'; }
+      el.title = '본령·종료령 원본 파일 보관 상태(영어 본령 듣기 음원 제외). 실제 2021학년도 녹음으로 재생을 보장하지 않습니다.';
+    }
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text; el.classList.toggle('caution', caution);
+  };
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
     hint.textContent = fields.omr.value === 'paper'
@@ -167,7 +191,7 @@ export function setup() {
     fields.nstep.options[0].text = fields.nstep.disabled ? '끄기' : `기본 ${step}단계`;
     if (mode === 'naesin') {
       $('#exam-summary').innerHTML = `<span>${esc(fields.nsub.value.trim() || '내신')}</span><span>${esc(fields.nq.value || 25)}문항 · ${esc(fields.nmin.value || 50)}분</span>`;
-      return;
+      paintAudioReadiness(); return;
     }
     const scope = fields.scope.value, one = scope === 'one';
     f.classList.toggle('scope-one', one);
@@ -200,6 +224,7 @@ export function setup() {
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
     $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>`;
     $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
+    paintAudioReadiness();
   };
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
   const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
@@ -246,7 +271,7 @@ export function setup() {
   for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
-  mountBroadcast($('#setup-broadcast'), { form: f, mode });
+  mountBroadcast($('#setup-broadcast'), { form: f, mode, onState: paintAudioReadiness });
   ['scope', 'subject', 'nsub'].forEach(k => f.elements[k]?.addEventListener(k === 'nsub' ? 'input' : 'change', paintLast)); paintLast();
   let starting = false;
   f.onsubmit = async e => {

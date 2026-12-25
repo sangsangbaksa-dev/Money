@@ -37,7 +37,7 @@ function packHTML() {
   </details>`;
 }
 
-export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
+export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }) {
   release?.();
   const school = mode === 'naesin';
   root.className = 'bc-panel';
@@ -144,6 +144,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung' }) {
       }).join('');
       q('.bc-coverage ul').innerHTML = coverage;
     }
+    onState?.();
   }
   function sync() {
     stop(); failure = '';
