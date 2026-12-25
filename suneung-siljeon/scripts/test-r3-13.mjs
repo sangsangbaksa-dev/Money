@@ -113,12 +113,12 @@ globalThis.Date = RealDate;
 {
   const { S } = await import('../public/js/core/state.js'), { omrscan } = await import('../public/js/exam/scan.js');
   const app = nodes['#app'], held = {}; let removed = 0;
-  globalThis.document.getElementById = id => (held[id] ||= { ...node(), addEventListener(t, f) { this[t] = f; } });
+  globalThis.document.getElementById = id => (held[id] ||= { ...node(), isConnected: true, addEventListener(t, f) { this[t] = f; } });
   nodes['.resumerun'] = { ...node(), remove() { removed++; } };
   S.run = { mode: 'naesin', cfg: {}, queue: [], i: 0, done: [{ title: '국어', spec: { min: 50 }, marks: { 1: [3] } }] };
   omrscan();
   assert.match(app.innerHTML, /채점하지 않은 답안이 있습니다/); assert.match(app.innerHTML, /id="scanq"/);
-  app.innerHTML += '<!--적던 내용-->'; S.run = null; held.resume.click();
+  app.innerHTML += '<!--적던 내용-->'; S.run = null; held.resume.click({ currentTarget: held.resume });
   assert.ok(app.innerHTML.endsWith('<!--적던 내용-->'), '입력하던 화면을 다시 그리지 않음'); assert.equal(removed, 1, '안내 카드만 치움');
 }
 console.log('test-r3-13 통과');
