@@ -145,9 +145,11 @@ try {
       if(mode==='paper')assert.equal(await p.locator('[data-m="23"]').inputValue(),'123','종이 단답형 복원');
     }
     await p.click('#grade-btn');await p.waitForSelector('.scorebig');
+    assert.ok((await p.title()).includes('채점 결과 · '+r.subject));assert.equal(await p.evaluate(()=>document.activeElement.tagName),'H1');
     assert.equal((await read('records')).length,i+1,r.subject+' 성적 저장');
     await p.click('#next');
     await view(i===results.length-1?'records':'score');
+    if(i<results.length-1){assert.ok((await p.title()).includes('채점 · '+results[i+1].subject));assert.equal(await p.evaluate(()=>document.activeElement.tagName),'H1');}
   }
   assert.equal(await read('examRun'),null,'마지막 교시 채점 후 답안 정리');
   const records=await read('records');

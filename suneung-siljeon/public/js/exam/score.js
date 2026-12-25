@@ -17,6 +17,13 @@ import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
 
 // ───────── 채점 ─────────
+// 같은 #score 주소에서 교시와 결과만 바뀌는 경우도 제목과 초점을 함께 옮긴다.
+function focusGradeTitle(rec = null) {
+  const h = $('#app .head h1'); if (!h) return;
+  const title = h.textContent.trim(); document.title = `${title} · 수능실전`;
+  if (rec) h.setAttribute('aria-label', `${title} ${rec.score}/${rec.max}점`);
+  h.tabIndex = -1; h.focus({ preventScroll: true });
+}
 export function myAnswer(sess, q) {
   if ((sess.spec.short || []).includes(q)) return shortVal(sess, q);
   const m = sess.marks[q] || [];
@@ -193,7 +200,7 @@ export function score() {
         sess.saved = false; if (oldDraft) sess.gradeDraft = oldDraft;
         toast('채점 상태를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); return;
       }
-      if (S.run.done.some(s => !s.saved)) { score(); window.scrollTo(0, 0); }
+      if (S.run.done.some(s => !s.saved)) { score(); focusGradeTitle(); window.scrollTo(0, 0); }
       else { S.run = null; go('home'); }
     } finally { grading = false; }
   });
@@ -229,7 +236,7 @@ export function score() {
       if (!saveRun(true)) { delete sess.recordId; toast('임시 답안을 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.'); return; }
     }
     const existing = recs().find(r => r.id === sess.recordId);
-    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing); window.scrollTo(0, 0); return; }
+    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing); focusGradeTitle(existing); window.scrollTo(0, 0); return; }
     store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
@@ -263,7 +270,7 @@ export function score() {
       toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
       return;
     }
-    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec); window.scrollTo(0, 0);
+    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec); focusGradeTitle(rec); window.scrollTo(0, 0);
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();
@@ -350,7 +357,7 @@ export function resultView(rec) {
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
   const prev = previousExam(same, rec);
   const diff = prev ? Math.round((rec.score - prev.score) * 100) / 100 : null;
-  app.innerHTML = head('채점 결과', 'records') + `
+  app.innerHTML = head(`채점 결과 · ${esc(rec.subject)}`, 'records') + `
   <div class="card result">
     <p class="muted">${esc(rec.title)}</p>
     <div class="scorebig${String(rec.score).length > 4 ? ' long' : ''}"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
@@ -379,7 +386,7 @@ export function resultView(rec) {
     }
     if (await canStart(e.currentTarget)) startRun(again.mode, { ...again.cfg, omr: again.cfg.omr === 'transfer' ? 'digital' : again.cfg.omr });
   });
-  $('#next').onclick = () => (more ? (score(), window.scrollTo(0, 0)) : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
+  $('#next').onclick = () => (more ? (score(), focusGradeTitle(), window.scrollTo(0, 0)) : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
@@ -388,7 +395,7 @@ export function resultView(rec) {
     m.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); }; m.onchange = save; m.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(); m.blur(); } }; }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   $$('[data-unit]', app).forEach(el => (el.onchange = () => setNote(el.dataset.unit, { unit: el.value.trim().slice(0, 30) })));
-  renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) d.open = true; });
+  renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
   bindCoach(rec);
   bindReflect($('#aireflect'), $('#rflout'), rec);
   const reviewOut = $('#revout');
