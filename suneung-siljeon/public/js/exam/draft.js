@@ -4,7 +4,8 @@ import { ask, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
 const key = 'md.examRun';
-let snapshot, lastSave = 0, warned = false, unsaved = false, problem = false, exportable = false;
+let snapshot, lastSave = 0, lastWrittenAt = null, warned = false, unsaved = false, problem = false, exportable = false;
+const HEARTBEAT_MS = 60000;
 
 // 한 교시의 저장 ID는 임시 답안과 성적에 공통으로 남깁니다.
 export const newRecordId = (stamp = Date.now()) => {
@@ -93,14 +94,30 @@ function retainedInk(previous, id, k, value) {
   }
   return Object.keys(pages).length ? pages : undefined;
 }
+// 'at'만 바뀐 타이머 틱은 생존 확인 주기까지 다시 쓰지 않습니다.
+// 마지막에 실제 기록한 본문과 비교하므로 답안·방송 상태·필기 등 변경은 이전처럼 보존합니다.
+function sameRunBody(a, b) {
+  if (a === b) return true;
+  const prefix = /^\{\"at\":\d+,\"run\":/;
+  return typeof a === 'string' && typeof b === 'string' && prefix.test(a) && prefix.test(b) &&
+    a.slice(a.indexOf(',\"run\":')) === b.slice(b.indexOf(',\"run\":'));
+}
 export function saveRun(force) {
   const now = Date.now();
-  if (!force && now - lastSave < 2000) return false;
+  if (!force && now >= lastSave && now - lastSave < 2000) return false;
   lastSave = now;
   if (!isCurrent() || (hasDraftProblem() && !pendingRun())) return false;
   try {
-    const pack = f => JSON.stringify(pendingRun() ? { at: now, run: { ...S.run, speaking: false } } : null, f);
+    // 두 탭에서 같은 시각에 같은 답안을 복원해도 강제 인계 저장이 동일 문자열이면
+    // 브라우저는 storage 이벤트를 내지 않습니다. 실제 시각과 1ms만 구분해 기존 탭을 중지시킵니다.
+    const previousAt = typeof snapshot === 'string' ? /^\{"at":(\d+),"run":/.exec(snapshot)?.[1] : null;
+    const stamp = force && previousAt != null && Number(previousAt) === now ? now + 1 : now;
+    const pack = f => JSON.stringify(pendingRun() ? { at: stamp, run: { ...S.run, speaking: false } } : null, f);
     let value = pack(), warning = false;
+    if (!force && !unsaved && lastWrittenAt != null && now >= lastWrittenAt && now - lastWrittenAt < HEARTBEAT_MS && sameRunBody(snapshot, value)) {
+      // 읽기가 막혔다면 기존 저장본이 있는지 확신할 수 없어 이번 저장을 시도합니다.
+      try { if (localStorage.getItem(key) === snapshot) return true; } catch {}
+    }
     // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
     try { localStorage.setItem(key, value); } catch {
       const previous = new Map(); let retained = false;
@@ -119,7 +136,7 @@ export function saveRun(force) {
         localStorage.setItem(key, value); warning = 'answers';
       }
     }
-    snapshot = value; unsaved = !!warning; problem = exportable = false;
+    snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false;
     if (warning && warned !== warning) toast(warning === 'partial'
       ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
       : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');
