@@ -7,6 +7,17 @@ export function writtenDigits(sess) {
   const a = Array.isArray(sess.idText) ? sess.idText : [];
   return Array.from({ length: 8 }, (_, k) => digit(a[k]));
 }
+// The 2027 elective printed in setup determines which answer key is used.
+export function candidateChoiceIssue(sess) {
+  const choices=sess.spec?.choices;
+  if(!Array.isArray(choices)||!choices.length)return null;
+  const expected=choices.indexOf(sess.choice)+1, marks=sess.marks?.choice;
+  if(expected<1)return {field:'choice',text:'시험 설정에서 선택한 과목을 확인할 수 없습니다'};
+  if(!Array.isArray(marks)||marks.length!==1||!Number.isInteger(marks[0])||marks[0]<1||marks[0]>choices.length)
+    return {field:'choice',text:'선택과목을 한 개 정확히 마킹하세요'};
+  if(marks[0]!==expected)return {field:'choice',text:`설정한 선택과목(${sess.choice})과 마킹한 과목(${choices[marks[0]-1]})이 다릅니다`};
+  return null;
+}
 export function candidateIssues(sess) {
   const issues = [], text = writtenDigits(sess);
   if (!hasText(sess.name)) issues.push({ field: 'nm', text: '성명을 기재하세요' });
@@ -22,6 +33,7 @@ export function candidateIssues(sess) {
     issues.push({ field: 'wid' + text.findIndex((v, k) => v !== marks[k]), text: '기재한 수험번호와 마킹한 번호가 다릅니다' });
   }
   if (!hasText(sess.hw)) issues.push({ field: 'hw', text: '필적확인란에 문구를 기재하세요' });
+  const choice=candidateChoiceIssue(sess);if(choice)issues.push(choice);
   return issues;
 }
 // 손상된 개인정보를 문자로 강제 변환하지 않습니다. 정상 기재 숫자·마킹과
