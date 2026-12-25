@@ -336,7 +336,7 @@ export function exam(scheduledStart) {
       const text = `종료 ${txTime} 전입니다. 지금 OMR에 옮겨 적으세요.`;
       say(current ?? { id: 'transfer', text, bell: 'warn' }, text);
     } else if (current?.id === 'w10' || current?.id === 'w5') {
-      say(current, !digital && current.id === 'w10' ? `${current.text} 지금 답안지에 마킹을 시작하세요.` : undefined);
+      say(current);
     }
     if (reserve) { // 검토 시간을 남기려면 지금쯤 몇 번까지 풀었어야 하는지
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');

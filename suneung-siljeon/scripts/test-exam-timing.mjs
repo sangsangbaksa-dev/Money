@@ -93,6 +93,7 @@ try {
     advance(600);
     advance(300);
     advance(4200);
+    check($('#banner').textContent.includes('시험 종료 10분 전') && !$('#banner').textContent.includes('마킹을 시작'), '종이 시험 종료 안내가 임의의 마킹 지시를 추가함');
     advance(300);
     advance(300);
     cues('kor.pre,kor.ready,kor.start,kor.w10,kor.w5,kor.end');

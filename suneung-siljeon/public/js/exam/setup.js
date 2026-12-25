@@ -104,14 +104,14 @@ export function setup() {
     ${mode === 'suneung' ? `<p class="stage-hint enote">영어 듣기 25분 동안에는 주변 소리가 멈춥니다. 듣기 음원은 따로 재생하세요.</p>` : ''}
     </section>
     <details class="card stage-aid">
-    <summary>${icon('target')}연습 도우미<small>검토 시간 · 돌발 상황 · 구간 목표</small>${icon('arrow')}</summary>
+    <summary>${icon('target')}연습 도우미<small id="aid-summary">검토 시간 · 돌발 상황 · 구간 목표</small>${icon('arrow')}</summary>
     <div class="stage-options">
-    <div class="row"><label>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
+    <div class="row"><label data-omr-setting>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
     <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">감독관 확인, 옆자리 소음</option></select></label></div>
-    <label>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
-    <label>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
+    <label data-omr-setting>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
+    <label data-omr-setting>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
-    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>
+    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted" id="cp-note">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>
     </div></details>
     </div>
   </div>
@@ -169,8 +169,14 @@ export function setup() {
   };
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
-    hint.textContent = fields.omr.value === 'paper'
-      ? '손목시계와 방송만으로 종이 시험에 응시하고, 끝난 뒤 답을 입력해 채점합니다.'
+    const paper = fields.omr.value === 'paper';
+    // 종이 시험에서는 화면 OMR에 의존하는 옵션을 표시하지 않습니다.
+    // 값은 유지해 화면 OMR로 돌아올 때 원래 선택을 복원합니다.
+    $$('[data-omr-setting]', f).forEach(el => el.hidden = paper);
+    $('#aid-summary').textContent = paper ? '돌발 상황 · 구간 목표' : '검토 시간 · 돌발 상황 · 구간 목표';
+    $('#cp-note').textContent = paper ? '설정한 시간에 목표 문항 번호를 알려드립니다.' : '정한 시각까지 그 번호를 못 풀었으면 시험 중 알림';
+    hint.textContent = paper
+      ? '손목시계와 방송만으로 종이 시험에 응시하고, 끝난 뒤 필요하면 답을 입력해 채점합니다.'
       : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
 
     fields.nstep.disabled = fields.noise.value === 'off';
@@ -190,7 +196,7 @@ export function setup() {
     }
     fields.nstep.options[0].text = fields.nstep.disabled ? '끄기' : `기본 ${step}단계`;
     if (mode === 'naesin') {
-      $('#exam-summary').innerHTML = `<span>${esc(fields.nsub.value.trim() || '내신')}</span><span>${esc(fields.nq.value || 25)}문항 · ${esc(fields.nmin.value || 50)}분</span>`;
+      $('#exam-summary').innerHTML = `<span>${esc(fields.nsub.value.trim() || '내신')}</span><span>${esc(fields.nq.value || 25)}문항 · ${esc(fields.nmin.value || 50)}분 · ${paper ? 'OMR 없음' : 'OMR'}</span>`;
       paintAudioReadiness(); return;
     }
     const scope = fields.scope.value, one = scope === 'one';
