@@ -99,11 +99,11 @@ function backupAnswer(value, omr = false) {
   return /^(?:[①-⑤]|\d{1,3}|-)$/.test(s) ? normAns(s) : null;
 }
 
-export function cleanMarking(raw, rec) {
+export function cleanMarking(raw, rec, questionLimit = rec.total) {
   if (raw.transfer === null || (Number.isInteger(raw.transfer) && raw.transfer >= 0 && raw.transfer <= 36000)) rec.transfer = raw.transfer;
   if (!Array.isArray(raw.mis)) return rec;
-  const wrong = markingByQuestion(raw.wrong, rec.total), mis = [];
-  for (const [q, m] of markingByQuestion(raw.mis, rec.total)) {
+  const wrong = markingByQuestion(raw.wrong, questionLimit), mis = [];
+  for (const [q, m] of markingByQuestion(raw.mis, questionLimit)) {
     if (!m || !Number.isFinite(m.lost) || m.lost < 0 || m.lost > Math.min(rec.max, Number.MAX_SAFE_INTEGER)) continue;
     const s = backupAnswer(m.s), o = backupAnswer(m.o, true), w = wrong.get(q);
     if (!s || !o || s === o || sameAns(s, o) || w === null) continue;

@@ -36,5 +36,26 @@ try{
  assert.equal((await get(c.p)).items[0].memo,old.memo,'existing alias should win incoming canonical');
  await c.p.reload();await c.p.waitForSelector('#imp',{state:'attached'});assert.equal((await get(c.p)).items[0].memo,old.memo);
  assert.deepEqual(c.errors,[]);
+
+ // Real round trip: old record with missing/zero question count still has
+ // a live wrong-note and review history. Export the app's own v2 bytes.
+ for(const total of [undefined,0]){
+   const r={...rec,id:'legacy-unknown',total,wrong:[{q:'22',a:'4',k:'7',s:true}]};
+   const original=await make({records:[r],notes:{'legacy-unknown:22':old},study:[]});
+   const before=await get(original.p);assert.equal(before.items.length,1);
+   const dl=original.p.waitForEvent('download');await original.p.click('#exp');
+   const {readFile}=await import('node:fs/promises');
+   const exported=JSON.parse(await readFile(await (await dl).path(),'utf8'));
+   const restored=await make({});
+   await upload(restored.p,exported);
+   const after=await get(restored.p);assert.deepEqual(after.items,before.items);
+   assert.deepEqual(after.tags,before.tags);assert.equal(after.notes['legacy-unknown:22'].solved,old.solved);
+   const saved=await restored.p.evaluate(()=>JSON.parse(localStorage.getItem('md.records'))[0]);
+   assert.equal(saved.total,0);assert.equal(saved.wrong[0].q,22);
+   await restored.p.reload();await restored.p.waitForSelector('#imp',{state:'attached'});
+   assert.deepEqual((await get(restored.p)).items,before.items);
+   assert.deepEqual(original.errors,[]);assert.deepEqual(restored.errors,[]);
+   await original.p.close();await restored.p.close();
+ }
  console.log('ANALYSIS BACKUP LEGACY OK · repeated old backup idempotent, distinct equal sessions, canonical note state retained');
 }finally{await browser.close();}
