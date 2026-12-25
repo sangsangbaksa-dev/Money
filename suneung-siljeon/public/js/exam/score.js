@@ -167,24 +167,38 @@ export function score() {
   };
   resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key });
   resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine }) : null;
+  const keyEdited = () => Object.values(key).some(Boolean) || Object.entries(pts).some(([q,v])=>+v!==spec.defaultPts(+q)) || !!$('#paste').value.trim() || !!bulkWarnings.key;
+  const mineEdited = () => Object.values(mine).some(Boolean) || !!$('#mine')?.value.trim() || !!bulkWarnings.mine;
+  const gradeStamp = () => JSON.stringify({key,pts,mine,bulkWarnings,fields:fields.map(id=>$('#'+id).value)});
+  function gradeEditGuard(){
+    const run=S.run,stamp=gradeStamp();
+    return ()=>{
+      if(!kt.isConnected||sess.saved||S.run!==run||!run?.done.includes(sess)||!isCurrent()||gradeStamp()!==stamp){
+        if(kt.isConnected)toast('채점 입력이 변경되었습니다. 현재 답안을 다시 확인해 주세요.');
+        return false;
+      }
+      return true;
+    };
+  }
   $('#keyclear').onclick = async () => {
-    const edited = Object.values(key).some(Boolean) || Object.entries(pts).some(([q, v]) => +v !== spec.defaultPts(+q));
-    if (edited && !await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.', '초기화')) return;
-    if (!kt.isConnected || sess.saved || !isCurrent()) return;
+    const allowed=gradeEditGuard();
+    if (keyEdited()&&!await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.','초기화')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) { key[q] = ''; pts[q] = spec.defaultPts(q); }
     resetKey(); msg.textContent = '정답과 배점을 초기화했습니다. 내 답은 유지했습니다.'; draw(); remember(); $('#paste').focus();
   };
   $('#mineclear')?.addEventListener('click', async () => {
-    if (Object.values(mine).some(Boolean) && !await ask('입력한 내 답을 지우시겠습니까? 정답과 배점은 남습니다.', '지우기')) return;
-    if (!kt.isConnected || sess.saved || !isCurrent()) return;
+    const allowed=gradeEditGuard();
+    if (mineEdited()&&!await ask('입력한 내 답을 지우시겠습니까? 정답과 배점은 남습니다.','지우기')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) mine[q] = '';
     resetMine(); $('#minemsg').textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
   });
-  $('#oldkey')?.addEventListener('click', e => {
+  $('#oldkey')?.addEventListener('click', async e => {
+    const button=e.currentTarget,allowed=gradeEditGuard();
+    if(keyEdited()&&!await ask('이번 시험에 입력한 정답과 일부 배점이 지난번 시험 자료로 바뀝니다. 내 답은 남습니다. 지난번 정답을 불러오시겠습니까?','불러오기')||!allowed()||!button.isConnected)return;
     damaged = false;
     for (let q = 1; q <= spec.q; q++) { key[q] = gradeValue(old.key[q] ?? '', foldAnswer); pts[q] = gradeValue(old.pts?.[q] ?? pts[q], foldNumeric); }
     repairRowsPending = !!recoveryRows();
-    resetKey(); e.currentTarget.remove(); $('#keymsg').textContent = damaged ? recoveryText() : '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
+    resetKey(); button.remove(); $('#keymsg').textContent = damaged ? recoveryText() : '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
   });
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();
