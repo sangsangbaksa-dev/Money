@@ -22,6 +22,7 @@ export function setup() {
   if (cfg.mathLayout !== 'practice' || !cfg.mathLayoutChosen) cfg.mathLayout = 'sample28';
   if (!validClock(cfg.customStart)) cfg.customStart = '08:40';
   cfg.clock = 'analog';
+  if (!['digital', 'paper'].includes(cfg.omr)) cfg.omr = 'digital';
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
@@ -43,11 +44,7 @@ export function setup() {
     const start = url.searchParams.get('start'), shifted = many && validClock(start);
     cfg = { ...cfg, sys: 'y28', mathLayout: 'sample28', mathLayoutChosen: false, scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0', ...(shifted ? { customStart: start } : {}) };
     url.searchParams.delete('start');
-    // 공개 체험의 명시적인 링크에서만 옮기기 모드를 미리 선택합니다. 설정에서 바꿀 수 있습니다.
-    if (url.searchParams.get('omr') === 'transfer') {
-      cfg.omr = 'transfer';
-      url.searchParams.delete('omr');
-    }
+    url.searchParams.delete('omr');
     url.searchParams.delete('practice');
     history.replaceState(history.state, '', url);
   }
@@ -82,7 +79,7 @@ export function setup() {
     <label>과목 이름 <input name="nsub" maxlength="20"></label>
     <div class="row"><label>객관식 문항 수 <input name="nq" type="number" min="5" max="40" inputmode="numeric"></label>
     <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150" inputmode="numeric"></label></div>`}
-    <div class="row"><label>답안지 <select name="omr" aria-describedby="omr-hint"><option value="digital">디지털 OMR</option><option value="transfer">OMR 옮기기</option><option value="paper">종이 답안지</option></select></label>
+    <div class="row"><label>답안지 <select name="omr" aria-describedby="omr-hint"><option value="digital">디지털 OMR</option><option value="paper">종이 답안지</option></select></label>
     <label>시험장 시계 <select name="clock"><option value="analog">아날로그 손목시계</option></select></label></div>
     <p class="stage-hint" id="omr-hint" hidden></p>
     <p class="lastline" id="lastline" hidden></p>
@@ -142,7 +139,7 @@ export function setup() {
   if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
-    hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.', transfer: '시험지에 고른 답을 OMR로 옮깁니다. 채점 후 잘못 옮긴 객관식만 다시 연습할 수 있습니다.' }[fields.omr.value] || '';
+    hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.' }[fields.omr.value] || '';
     hint.hidden = !hint.textContent;
     fields.nstep.disabled = fields.noise.value === 'off';
     $('#voice-hint').textContent = ({

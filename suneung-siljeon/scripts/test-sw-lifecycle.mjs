@@ -30,7 +30,7 @@ try{
  const old=()=>p.evaluate(async()=>({marker:(await (await fetch('/index.html')).text()).match(/name="fixture-release" content="([^"]+)/)?.[1],keys:await caches.keys(),wait:!!(await navigator.serviceWorker.getRegistration())?.waiting}));
  await p.locator('#omr .b[data-q="1"][data-v="3"]').click();
  await fillCandidate(p);
- const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html?set=2028&subject=kor#trial');await trial.waitForSelector('#ss-trial[open]');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);await trial.click('#ambience summary');await trial.click('#ambient');
  version='new';
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
@@ -43,7 +43,7 @@ try{
  await p.locator('#grade-btn').click();await p.waitForSelector('#next');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);
  await p.goto(base+'#home');await p.waitForTimeout(1800);assert.equal((await old()).marker,'old','다른 탭의 공개 연습이 열린 채 새 버전이 활성화됨');
- await trial.click('[data-act=close]');await trial.waitForFunction(()=>!document.querySelector('#ss-trial[open]'));
+ await trial.click('#ambient');await trial.waitForFunction(()=>document.querySelector('#ambient').getAttribute('aria-pressed')==='false');
  await p.waitForFunction(()=>document.querySelector('meta[name="fixture-release"]')?.content==='new',null,{timeout:20000});
  c=await old();assert.equal(c.marker,'new');assert.ok(!c.keys.includes('suneung-siljeon-fixture-old-core'));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);console.log('new active after grading');
  await trial.close();await ctx.unrouteAll({behavior:'wait'});await ctx.setOffline(true);await p.goto(base+'2028.html?range=fourth&start=19%3A00');await p.waitForSelector('#agenda-list');assert.equal(await p.locator('#plan-end').textContent(),'21:20');assert.equal(await p.locator('meta[name="fixture-release"]').getAttribute('content'),'new');

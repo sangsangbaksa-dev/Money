@@ -58,23 +58,14 @@ try {
   assert.deepEqual(direct.school, [4, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30]);
   assert.deepEqual(direct.repeats, []);
   const before = await read();
-  await page.click('#now-go');
-  const nums = () => page.locator('.drillomr .n').allTextContents();
-  assert.deepEqual(await nums(), ['4', '23']);
-  assert.deepEqual(await page.locator('.danswers b').allTextContents(), ['③', '③']);
-  await page.keyboard.press('2'); await page.keyboard.press('3');
-  await page.click('#dwrong');
-  assert.deepEqual(await nums(), ['4']);
-  await page.keyboard.press('3');
-  await page.click('.drillres [data-go="home"]');
-  assert.doesNotMatch(await page.textContent('#learn-next'), /놓친/);
-  assert.deepEqual(await read(), before, '재연습이 원본 기록을 바꿨습니다.');
+  assert.doesNotMatch(await page.textContent('#learn-next'), /놓친|마킹/);
+  assert.equal(await page.locator('[data-go=drill], .mark-replay').count(),0);
+  assert.deepEqual(await read(), before, '홈 표시가 원본 기록을 바꾸지 않습니다.');
   await page.click('.dash-stats [data-go="records"]');
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
   const backup = await buffer(await file.createReadStream());
   await page.click('.rec summary');
-  await page.click('.rec [data-replay]');
-  assert.deepEqual(await nums(), ['4', '23'], '수동 재연습이 사라졌습니다.');
+  assert.equal(await page.locator('.rec [data-replay]').count(),0,'기존 기록에서도 재연습이 사라져야 합니다.');
 
   // 백업 파일 그대로 빈 브라우저에 불러와도 같은 문항으로 이어져야 합니다.
   const fresh = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -113,8 +104,7 @@ try {
   assert.deepEqual(await fresh.evaluate(() => JSON.parse(localStorage.getItem('md.records'))), [saved]);
   await fresh.evaluate(() => { window.blockNotes = false; });
   await fresh.click('.rec summary');
-  await fresh.click('.rec [data-replay]');
-  assert.deepEqual(await fresh.locator('.drillomr .n').allTextContents(), ['4', '23']);
+  assert.equal(await fresh.locator('.rec [data-replay]').count(),0);
 
   // 다른 기기에서 온 예전 백업 배열과 변형된 입력을 섞습니다. 한 줄이 잘못돼도 정상 기록은 남깁니다.
   const basic = { date: saved.date, subject: '수학', type: 'suneung', title: '과거 시험', total: 20, max: 100 };
@@ -154,28 +144,11 @@ try {
   assert.equal(by.school.mis.find(m=>m.q===11).short,true);
   assert.deepEqual(by.school.mis.find(m=>m.q===20),{...miss(20,'2','3',0),short:true});
   assert.deepEqual(by.school.mis[0], miss(1, '2', '1', 1.5));
-  // 수능 수학과 달리 내신 수학 16번은 객관식으로 낼 수 있습니다.
-  const item = fresh.locator('.rec').filter({ has: fresh.locator('[data-replay="school"]') });
-  await item.locator('summary').click();
-  await item.locator('[data-replay]').click();
-  assert.deepEqual(await fresh.locator('.drillomr .n').allTextContents(), ['1', '16']);
-  assert.deepEqual(await fresh.locator('.danswers b').allTextContents(), ['②', '⑤']);
-
-  // 마지막 교시에 옮겨 적기 실수가 없으면 오늘 남은 시험을 최근 것부터 하나씩 권합니다.
-  await fresh.evaluate(async rec => {
-    const { render } = await import('./core/router.js');
-    const { today, addDays } = await import('./core/util.js');
-    const a = { ...rec, date: today() }, b = { ...a, id: 'r2', subject: '영어', total: 45 };
-    localStorage.setItem('md.records', JSON.stringify([a, b, { ...b, id: 'r3', mis: [] }, { ...b, id: 'r4', date: addDays(today(), 1) }]));
-    render('home');
-  }, saved);
-  for (const subject of ['영어', '수학']) {
-    assert.equal(await fresh.textContent('.learn-label span'), subject + ' · 마킹 점검');
-    await fresh.click('#now-go');
-    await fresh.keyboard.press('3'); await fresh.keyboard.press('3');
-    await fresh.click('.drillres [data-go="home"]');
-  }
-  assert.doesNotMatch(await fresh.textContent('#learn-next'), /놓친/);
+  // 과거 기록은 남기고 재연습 버튼과 홈 추천은 제거합니다.
+  assert.equal(await fresh.locator('[data-replay], .mark-replay').count(),0);
+  await fresh.goto(base+'/#drill');
+  await fresh.waitForFunction(()=>document.body.dataset.view==='setup');
+  assert.equal(await fresh.locator('[name=omr] option[value=transfer]').count(),0);
   for (const [total, sys] of [[30, 'y27'], [20, 'y28']]) {
     await fresh.evaluate(async total => {
       const { render } = await import('./core/router.js');

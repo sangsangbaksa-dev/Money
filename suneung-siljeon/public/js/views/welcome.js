@@ -10,7 +10,7 @@ export function welcome() {
   const member = !required || signedIn();
   const choices = [
     ['setup', 'exam', '실전 연습', '수능 시간표 또는 내신'],
-    ['drill', 'pen', '마킹만 연습', '5칸부터 시작하는 OMR'],
+    ['records', 'stats', '성적 분석', '과목별 기록과 점수 변화'],
     ['tools', 'notes', '학습 도구', '진도·복습부터 시간 배분까지'],
   ];
   const list = l => `<ul class="lp-list">${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
@@ -22,18 +22,15 @@ export function welcome() {
   <section class="install-hero" aria-labelledby="install-title">
     <div>
       <p>2028학년도 수능 · 내신</p>
-      <h1 id="install-title">본령이 울릴 때부터<br><span>마지막 한 칸까지.</span></h1>
-      <a href="intro.html#trial" class="btn pri big">30초 마킹 도전 ${icon('arrow')}</a>
-      <small>가입 없이 10문항을 옮겨 보세요.</small>
+      <h1 id="install-title">본령이 울릴 때부터<br><span>시험이 끝날 때까지.</span></h1>
+      <a href="./#setup" class="btn pri big">실전 모의고사 시작 ${icon('arrow')}</a>
+      <small>시험 설정부터 시작하세요.</small>
     </div>
-    <img src="img/kok-classroom-720.webp" srcset="img/kok-classroom-720.webp 720w, img/kok-classroom.webp 1240w"
-      sizes="(max-width:600px) 100vw, (max-width:1000px) 48vw, 470px" width="720" height="720" alt="시험장 시계 옆에서 손을 흔드는 펭귄 콕이" fetchpriority="high">
+    <img src="img/exam-morning.webp" width="1536" height="1024" alt="고사실 시계와 시험 책상" fetchpriority="high">
   </section>
   <nav class="install-more" aria-label="가입 없이 이용하기">
     <a href="intro.html#room">${icon('sound')}시험장 소리</a>
     <a href="2028.html">${icon('study')}2028 시간표</a>
-    <a href="intro.html#check">${icon('pen')}콕이의 실수 찾기</a>
-    <a href="classroom.html">${icon('grid')}교실용 도전</a>
   </nav>
   <section class="install-choices">
     <h2>${member ? '오늘의 연습' : '무료 가입 후 시작하기'}</h2>

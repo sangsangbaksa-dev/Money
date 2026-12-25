@@ -11,8 +11,6 @@ import { nzStart } from '../services/sound.js';
 import { QUIZ_GOAL, quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
 import { goalRecs } from '../widgets/stats.js';
-import { checkChallenge } from './challenge.js';
-import { pushMine } from './room.js';
 import { accountGuard } from '../lib/account-task.js';
 import { badPhoto, fileKeys } from './photo.js';
 
@@ -128,7 +126,7 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 퀴즈 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}/${QUIZ_GOAL}판` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button><button class="qa" data-go="room">${icon('room')}<b>스터디방</b><span>초대 코드로 친구와 오늘·이번 주 공부 시간 순위</span></button><button class="qa" data-go="challenge">${icon('medal')}<b>공부 인증 챌린지</b><span>7일 연속 2시간 같은 목표 · 타이머로 자동 체크 · 완주 배지</span></button><button class="qa" data-go="st-reflect">${icon('s2-note')}<b>하루 돌아보기</b><span>알게 된 것·헷갈린 것·내일 할 것 세 줄</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 퀴즈 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}/${QUIZ_GOAL}판` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">
@@ -192,7 +190,6 @@ export function study() {
 export function noiseOn() { const lv = { ...(store.get('noiseLv', null) || NOISE_PRESETS.quiet) }; delete lv.name; nzStart(lv); }
 const studyRow = (subject, sec, manual, date) => ({ id: Date.now() + Math.random().toString(36).slice(2, 5), date, subject, sec: Math.round(sec), ...(manual ? { manual: 1 } : {}) });
 function studySaved() {
-  const m = checkChallenge(); if (m) setTimeout(() => toast(m), 1600); pushMine();
 }
 export function addStudy(subject, sec, manual = false, date = today()) {
   if (sec < 30) return false;

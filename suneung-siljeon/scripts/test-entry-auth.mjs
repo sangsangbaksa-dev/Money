@@ -123,7 +123,7 @@ async function submit(p, signup = false, address = email) {
 async function transfer(p) {
   await view(p, 'setup');
   assert.deepEqual(await p.locator('#f').evaluate(f =>
-    ['sys', 'scope', 'subject', 'omr'].map(k => f.elements[k].value)), ['y28', 'one', 'tam1', 'transfer']);
+    ['sys', 'scope', 'subject', 'omr'].map(k => f.elements[k].value)), ['y28', 'one', 'tam1', 'digital']);
   assert.equal(new URL(p.url()).search, '', '사용한 과목과 옮기기 옵션은 주소에서 제거');
 }
 

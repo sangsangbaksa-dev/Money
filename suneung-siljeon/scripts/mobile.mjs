@@ -18,32 +18,8 @@ export async function checkMobile(browser, base) {
     page.on('pageerror', e => errors.push(e.message));
     const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, page.url());
     await page.goto(base);
-    await page.waitForSelector('#crows button');
-    await fits();
-    const correct = await page.locator('#crows b').allTextContents();
-    assert.equal(correct.length, 5);
-    assert.equal(await page.locator('#crows .miss').count(), 2);
-    for (const [i, k] of correct.entries()) await page.tap(`#crows [data-row="${i}"][data-value="${k}"]`);
-    assert.match(await page.textContent('#feedback'), /모두 정확/);
-    await page.tap('#reset');
-    assert.equal(await page.locator('#crows .miss').count(), 2);
-
-    // 소리 없이 30초 체험을 마치고, 틀린 한 칸과 과목별 실전 링크를 확인합니다.
-    await page.locator('[data-trial]').first().tap();
-    const trial = page.locator('#ss-trial[open]');
-    await trial.locator('select').selectOption('tam1');
-    await trial.locator('[data-act=sound]').tap();
-    await trial.locator('[data-act=start]').tap();
-    const answers = await trial.locator('.tr-row b').allTextContents();
-    assert.equal(answers.length, 10);
-    const tap = (i, k) => trial.locator(`[data-row="${i}"] [data-pick="${k}"]`).tap();
-    for (const [i, k] of answers.entries()) await tap(i, i ? k : +k % 5 + 1);
-    await trial.locator('[data-act=finish]').tap();
-    assert.equal(await trial.locator('.tr-points b').textContent(), '9');
-    assert.equal(await trial.locator('.tr-actions a').getAttribute('href'), './?practice=tam1&omr=transfer#setup');
-    await fits();
-    await trial.locator('[data-act=close]').tap();
-    await page.waitForFunction(() => location.hash !== '#trial');
+    await page.waitForSelector('#periods a'); await fits();
+    assert.equal(await page.locator('[data-trial],#crows,#together').count(),0);
     assert.equal(await page.evaluate(() => localStorage.getItem('md.seenWelcome')), null);
 
     await page.evaluate(() => localStorage.setItem('md.lastMode', JSON.stringify('naesin')));
@@ -161,19 +137,17 @@ export async function checkPublicOffline(browser, base) {
     await ctx.unrouteAll({ behavior: 'wait' });
     await ctx.setOffline(true);
     await page.goto(base + 'intro.html?set=2028&subject=kor#trial');
-    await page.click('[data-act=sound]');
-    await page.click('[data-act=start]');
-    assert.equal((await page.locator('.tr-row b').allTextContents()).join(''), '4532521431');
-    await page.click('[data-act=close]');
+    await page.waitForFunction(()=>!location.hash);
+    assert.equal(await page.locator('[data-trial],#ss-trial').count(),0);
+    await page.waitForSelector('#periods a');
     await page.goto(base + '2028.html?range=fourth&start=19%3A00');
     await page.waitForSelector('#day-start');
     assert.equal(await page.inputValue('#day-start'), '19:00');
     assert.match(await page.locator('body').innerText(), /21:20/);
     await page.goto(base + 'classroom.html');
-    await page.click('#sound');
-    await page.click('#begin');
-    await page.waitForSelector('#clock:not([hidden])');
-    assert.equal(await page.evaluate(async () => (await (await fetch('intro/30s-omr.pdf')).blob()).slice(0, 5).text()), '%PDF-');
+    await page.waitForURL('**/intro.html');
+    await page.waitForSelector('#periods a');
+    assert.equal(await page.locator('[data-trial],#ss-trial').count(),0);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }

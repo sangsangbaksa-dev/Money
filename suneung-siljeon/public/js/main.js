@@ -25,7 +25,6 @@ import { aiHub } from './views/ai-hub.js';
 import { course } from './views/course.js';
 import { openCards } from './views/cards.js';
 import { goals } from './views/goals.js';
-import { drill } from './views/drill.js';
 import * as F_ai from './views/feat/ai.js';
 import * as F_ai2 from './views/feat/ai2.js';
 import * as F_exam from './views/feat/exam.js';
@@ -45,8 +44,6 @@ import { print } from './views/print.js';
 import { records } from './views/records.js';
 import { report } from './views/report.js';
 import { study } from './views/study.js';
-import { challenge, checkChallenge } from './views/challenge.js';
-import { pushMine, room } from './views/room.js';
 import { addTool, tools } from './views/tools.js';
 import { welcome } from './views/welcome.js';
 
@@ -66,13 +63,10 @@ const lazy = (title, load, draw) => () => {
   }));
 };
 // 해시(#home 등) → 화면 함수
-registerViews({ tools, drill, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, room, challenge, course,
+registerViews({ tools, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, course,
   academy: lazy('학원용', () => import('./views/academy.js').then(m => (acad = m)), m => m.academy()),
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
   acdemo: lazy('예시 반 (가짜 데이터)', () => import('./views/academy-demo.js'), m => m.academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy'))) });
-tabOf.room = tabOf.challenge = 'study';
-addTool({ id: 'room', view: 'room', group: 'study', icon: 'room', title: '스터디방', sub: '초대 코드로 친구와 공부 시간 순위' });
-addTool({ id: 'challenge', view: 'challenge', group: 'study', icon: 'medal', title: '공부 인증 챌린지', sub: '7일 연속 2시간 같은 목표, 완주 배지' });
 addTool({ id: 'course', view: 'course', group: 'study', title: '고교학점제 과목 선택', sub: '학기별 과목 조합 · 수능 겹침 · 대학 권장 과목', icon: 'grid' });
 useStore(store); useStoreParts(store);
 migrateOld();
@@ -89,7 +83,7 @@ const fixIds = list => {
 };
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, printInProgress, printPageOnly, go, render, toast, ask, askAI, aiBtn, rich, richQ,
-  recs, revive, wrongItems, studyLog, dayTotals, liveStudyRows, otherTimer, checkChallenge, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  recs, revive, wrongItems, studyLog, dayTotals, liveStudyRows, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
@@ -138,7 +132,7 @@ function handleAuth(u) {
     return go(takeAccess(acct.kind()));
   }
   // 같은 학생의 초기 세션 확인으로 방금 선택한 과목과 입력이 초기화되면 안 됩니다.
-  if (u && !changed && !acct.isRecovering() && acct.kind() !== 'academy' && ['setup', 'drill'].includes(view())) return;
+  if (u && !changed && !acct.isRecovering() && acct.kind() !== 'academy' && view() === 'setup') return;
   // 계정 확인이 늦게 끝나도 같은 사람이면 적던 글과 골라 둔 파일을 지우지 않습니다.
   if (u && !changed && !acct.isRecovering() && typing()) return;
   // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
@@ -149,18 +143,17 @@ acct.onAuth(handleAuth);
 // 커서가 밖에 있어도 적다 만 칸이나 골라 둔 파일이 있으면 그대로 둬요
 const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => (el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue));
 const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy', 'drill'].includes(v) && !typing()) render(v); });
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
 // 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
 let homeDay = today();
 onNavigate(() => { homeDay = today(); });
 const newDay = () => { if (document.visibilityState === 'visible' && view() === 'home' && homeDay !== today() && !unsent() && !$('.dlg')) render('home'); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); pushMine(); newDay(); });
-// 스터디방에 들어가 있으면 내 공부 시간을 1분마다 올려요(바뀐 게 없으면 안 보내요)
-setInterval(() => { if (document.visibilityState === 'visible') pushMine(); newDay(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); newDay(); });
+// 날짜가 변하면 홈의 날짜를 갱신합니다.
+setInterval(() => { newDay(); }, 60000);
 if (acct.configured) acct.init().then(u => {
   // 초기 세션 이벤트가 늦거나 생략돼도 만료와 계정 종류를 확인합니다.
   if (!checkedSession && (u || lastUid)) handleAuth(u);
-  if (u) pushMine();
   moveHome();
 }).catch(() => {});
 // 새 주소는 별도 브라우저 저장소입니다. 동기화되지 않은 자료·사진·음원을 두고 자동으로 떠나지 않습니다.
