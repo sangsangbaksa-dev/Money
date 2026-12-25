@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
+const browser=await chromium.launch({args:['--mute-audio']});
+try {
+ const c=await browser.newContext({timezoneId:'Asia/Seoul',viewport:{width:390,height:844},serviceWorkers:'block'}),A=await c.newPage(),B=await c.newPage(),errors=[];
+ for(const p of [A,B])p.on('pageerror',e=>errors.push(e.message));
+ await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
+ const base={decks:[],cards:[{id:'base',front:'기존',back:'기존 뜻',deck:'',due:'2026-12-26',ivl:0,ease:2.5,reps:0,lapses:0}]};
+ await A.addInitScript(base=>{if(localStorage.getItem('md.mig'))return;for(const [k,v] of Object.entries({mig:1,seenWelcome:true,cards:base}))localStorage.setItem('md.'+k,JSON.stringify(v));},base);
+ await A.goto('http://localhost/#cards');await A.waitForSelector('#app > *');await B.goto('http://localhost/#cards');await B.waitForSelector('#app > *');
+ await A.evaluate(()=>{const original=Storage.prototype.setItem;window.cardQuota=true;Storage.prototype.setItem=function(k,v){if(window.cardQuota&&k==='md.cards')throw new DOMException('fixture quota','QuotaExceededError');return original.call(this,k,v);};});
+ const add=(p,front)=>p.evaluate(async front=>(await import('/js/views/cards.js')).fcAdd([{front,back:'가상 의미'}]),front);
+ const data=p=>p.evaluate(async()=>(await import('/js/views/cards.js')).fcData());
+ const pending=p=>p.evaluate(async()=>(await import('/js/core/store.js')).localChangesPending());
+ const disk=()=>B.evaluate(()=>JSON.parse(localStorage.getItem('md.cards')));
+ assert.equal(await add(A,'새 카드 A'),1);assert.equal(await pending(A),true);assert.equal((await disk()).cards.length,1);
+ assert.equal(await add(B,'새 카드 B'),1);
+ assert.deepEqual((await data(A)).cards.map(c=>c.front).sort(),['기존','새 카드 A','새 카드 B'].sort());
+ assert.equal(await pending(A),true);
+ await A.evaluate(()=>{window.cardQuota=false;document.dispatchEvent(new Event('visibilitychange'));});
+ assert.equal(await pending(A),false);assert.deepEqual((await disk()).cards.map(c=>c.front).sort(),['기존','새 카드 A','새 카드 B'].sort());
+ const edit=(p,value)=>p.evaluate(async value=>{const {fcData,fcSave}=await import('/js/views/cards.js');const d=fcData();d.cards.find(c=>c.id==='base').front=value;fcSave(d);},value);
+ await A.evaluate(()=>window.cardQuota=true);await edit(A,'A 수정');await edit(B,'B 수정');
+ assert.equal((await data(A)).cards.find(c=>c.id==='base').front,'A 수정');
+ await A.evaluate(()=>{window.cardQuota=false;document.dispatchEvent(new Event('visibilitychange'));});
+ assert.equal(await pending(A),true);assert.equal((await disk()).cards.find(c=>c.id==='base').front,'B 수정');
+ await A.getByRole('button',{name:'확인하고 다시 저장'}).click();await A.waitForSelector('.dlg');await A.click('.dlg [data-a="0"]');
+ assert.equal(await pending(A),true);assert.equal((await disk()).cards.find(c=>c.id==='base').front,'B 수정');
+ await A.getByRole('button',{name:'확인하고 다시 저장'}).click();await A.waitForSelector('.dlg');await A.click('.dlg [data-a="1"]');
+ assert.equal(await pending(A),false);assert.equal((await disk()).cards.find(c=>c.id==='base').front,'A 수정');
+ await A.evaluate(()=>window.cardQuota=true);await add(A,'이전 계정 입력');
+ await B.evaluate(()=>{localStorage.setItem('md.owner',JSON.stringify('other-fixture-owner'));localStorage.setItem('md.cards',JSON.stringify({decks:[],cards:[]}));});
+ assert.deepEqual((await data(A)).cards,[]);assert.equal(await pending(A),false);
+ assert.deepEqual(errors,[]);console.log('CARD QUOTA CONCURRENT OK · two tabs independent additions, conflicting edit and owner isolation');
+}finally{await browser.close();}
