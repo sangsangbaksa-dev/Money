@@ -49,9 +49,14 @@ export function exportDraftProblem() {
 
 // 시험 설정과 맞춤 OMR 양쪽에서 이전 시험을 지우기 전에 확인합니다.
 export async function canStart(trigger) {
+  const run = S.run, revision = snapshot;
+  const current = () => trigger.isConnected && S.run === run && revision === snapshot && isCurrent();
+  const changed = () => { toast('다른 탭에서 시험 답안이 변경되었습니다. 새 시험을 시작하기 전에 다시 확인해 주세요.'); return false; };
+  if (!current()) return changed();
   if (hasDraftProblem() && !await ask('이전 임시 답안을 복원하지 못했습니다. 새 시험을 시작하면 보관 중인 원본이 교체됩니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
+  if (!current()) return changed();
   if (pendingRun() && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
-  return trigger.isConnected && isCurrent();
+  return current() || changed();
 }
 
 export function startOwner() {

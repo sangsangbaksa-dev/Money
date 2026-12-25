@@ -1,8 +1,16 @@
 import { keyNote, parseKey } from '../domain/answer-key.js';
 
 // 붙여 넣은 상자와 표를 함께 유지합니다. 지운 부분은 붙여 넣기 전에 있던 값으로 되돌아갑니다.
-export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {} }) {
-  let base = {}, last = {}, seen = { key: {}, pts: {} }, hand = { key: {}, pts: {} }, applied = input.value;
+export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {}, restoredSeen = null }) {
+  let base = {}, last = {}, hand = { key: {}, pts: {} }, applied = input.value;
+  // 복원한 상자는 이전에 분석한 채점값과 직접 수정된 표를 구분해야 합니다.
+  // 여러 줄 표의 원래 분석 결과는 평탄화된 상자와 다를 수 있으므로 별도로 보존합니다.
+  const map = o => o && typeof o === 'object' && !Array.isArray(o);
+  const clean = o => Object.fromEntries(Object.entries(map(o) ? o : {})
+    .filter(([q,v]) => /^[1-9]\d*$/.test(q) && +q >= 1 && +q <= spec.q && (typeof v === 'string' && v.length <= 20 || typeof v === 'number' && Number.isFinite(v))));
+  const original = input.value ? parseKey(input.value, spec) : { key: {}, pts: {} };
+  const saved = map(restoredSeen) && map(restoredSeen.key) && map(restoredSeen.pts) ? restoredSeen : original;
+  let seen = { key: clean(saved.key), pts: includePoints ? clean(saved.pts) : {} };
   // hand: 붙여 넣은 뒤 표에서 직접 고친 칸. 상자에 글자를 더 쳐도 옛 답으로 되돌리지 않습니다.
   const edited = (k, now) => Object.fromEntries(Object.entries(seen[k]).filter(([q, v]) => String(now[q] ?? '') !== String(v)));
   const mark = () => { base = { key: { ...target }, pts: { ...pts } }; last = {}; hand = { key: edited('key', target), pts: edited('pts', pts) }; };
@@ -36,5 +44,7 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     // 한 줄 입력칸의 줄바꿈이 제거되기 전에 원래 표로 분석하고, 화면에는 같은 값을 띄웁니다.
     e.preventDefault(); input.value = v.replace(/\s+/g, ' ').trim(); fill(v, true);
   };
-  return () => { input.value = ''; applied = ''; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
+  const reset = () => { input.value = ''; applied = ''; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
+  reset.snapshot = () => applied === input.value ? { key: { ...seen.key }, pts: { ...seen.pts } } : null;
+  return reset;
 }

@@ -3,12 +3,13 @@ import { validInkStroke } from '../lib/paper.js';
 import { go } from '../core/router.js';
 import { normAns } from '../lib/exam-record.js';
 import { S, setSys } from '../core/state.js';
-import { ask } from '../core/ui.js';
+import { ask, toast } from '../core/ui.js';
 import { store } from '../core/store.js';
 import { esc } from '../core/util.js';
 import { naesinSpec, subjectSpec } from '../domain/data.js';
-import { ownRun, saveRun, startOwner, hasDraftProblem, canExportDraftProblem, exportDraftProblem } from './draft.js';
+import { isCurrent, ownRun, saveRun, startOwner, hasDraftProblem, canExportDraftProblem, exportDraftProblem } from './draft.js';
 import { customSpec } from './scan.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 보던 시험·채점 안 한 답안 되살리기 ─────────
 // 진행 중인 시간표는 6시간, 시작한 시험의 채점할 답안은 14일 동안 남겨 둬요.
@@ -156,6 +157,26 @@ export function resumeCard() {
 }
 export function bindResume(redraw) {
   document.getElementById('draft-export')?.addEventListener('click', () => exportDraftProblem());
-  document.getElementById('resume')?.addEventListener('click', () => { if (!S.run) return redraw(); setSys(S.run.cfg.sys); go(hasNext(S.run) ? 'exam' : 'score'); });
-  document.getElementById('dropun')?.addEventListener('click', async () => { if (await ask('채점하지 않은 답안을 버리시겠습니까? 되돌릴 수 없습니다.', '버리기')) { S.run = null; saveRun(true); redraw(); } });
+  const shown = S.run, account = accountGuard();
+  const current = button => button.isConnected && account() && shown === S.run && isCurrent();
+  const changed = button => {
+    if (button.isConnected && account()) redraw();
+    toast('시험 답안이 변경되었습니다. 보존된 답안을 다시 확인해 주세요.');
+  };
+  document.getElementById('resume')?.addEventListener('click', e => {
+    if (!shown || !current(e.currentTarget)) return changed(e.currentTarget);
+    setSys(shown.cfg.sys); go(hasNext(shown) ? 'exam' : 'score');
+  });
+  document.getElementById('dropun')?.addEventListener('click', async e => {
+    const button = e.currentTarget;
+    if (!shown || !current(button)) return changed(button);
+    if (!await ask('채점하지 않은 답안을 버리시겠습니까? 되돌릴 수 없습니다.', '버리기')) return;
+    if (!current(button)) return changed(button);
+    S.run = null;
+    if (!saveRun(true)) {
+      S.run = shown; saveRun(true);
+      toast('답안을 버리지 못했습니다. 다시 시도하기 전까지 기존 답안을 유지합니다.');
+    }
+    redraw();
+  });
 }
