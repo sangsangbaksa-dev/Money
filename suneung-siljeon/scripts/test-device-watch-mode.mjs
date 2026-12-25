@@ -55,7 +55,17 @@ try{
    const pad=await pageFor('tablet',w,h);assert.equal(await pad.inputValue('[name=omr]'),'digital');
    await pad.locator('#f [type=submit]').tap();await pad.waitForSelector('#omr');await fillCandidate(pad);
    await pad.locator('#omr .b[data-q="1"][data-v="3"]').tap();const before=await read(pad);
-   await pad.locator('#omr-display').tap();assert.equal(await pad.locator('#omr').isVisible(),false);assert.ok(await pad.locator('.watch-only').isVisible());
+   await pad.locator('#watch-size').tap();
+   assert.equal(await pad.locator('#watch-size').getAttribute('aria-expanded'),'true');
+   assert.equal(await pad.locator('#watch-size').getAttribute('aria-label'),'손목시계 축소');
+   await pad.locator('#omr-display').tap();assert.equal(await pad.locator('#omr').isVisible(),false);
+   // Without a reload, the hidden full screen resets the smaller watch and its labels.
+   await pad.locator('#omr-display').tap();
+   assert.equal(await pad.locator('.watch-expanded').count(),0);
+   assert.equal(await pad.locator('#watch-size').getAttribute('aria-expanded'),'false');
+   assert.equal(await pad.locator('#watch-size').getAttribute('aria-label'),'손목시계 확대');
+   assert.equal(await pad.locator('#watch-size').getAttribute('title'),'손목시계 확대');
+   await pad.locator('#omr-display').tap();assert.ok(await pad.locator('.watch-only').isVisible());
    assert.equal(await pad.locator('#omr-display').getAttribute('aria-expanded'),'false');
    assert.ok(await pad.evaluate(()=>document.querySelector('.examtop').getBoundingClientRect().top>=-1),'전환 뒤 교시 제목이 화면 위로 잘림');await audit(pad,'태블릿 시계 '+w);
    await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('?');assert.equal(await pad.locator('.keysheet').count(),0,'숨긴 OMR에서 단축키 팝업');await pad.keyboard.press('2');assert.deepEqual((await read(pad)).marks,before.marks,'숨긴 OMR에 키보드 답안 입력');

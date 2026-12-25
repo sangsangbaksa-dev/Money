@@ -8,7 +8,7 @@ import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
 import { breakTimes } from './timing.js';
-import { saveRun } from './draft.js';
+import { isCurrent, saveRun } from './draft.js';
 import { settleTapes } from './omr.js';
 import { candidateIssues } from './candidate.js';
 export { saveRun };
@@ -196,9 +196,11 @@ export function suddenEvent(sess, loud) {
   }
 }
 export function finishSession() {
+  const sess = S.run?.queue[S.run.i];
+  // 본령 전에는 제출할 수 없지만 준비 타이머는 계속 흘러야 합니다.
+  if (!sess || sess.brk || S.run.done.includes(sess) || !isCurrent() ||
+      !Number.isFinite(sess.t0) || Date.now() < sess.t0) return;
   clearInterval(S.tick); S.tick = null; stopBell(); stopNoise(); closeDlg();
-  if (!S.run) return;
-  const sess = S.run.queue[S.run.i]; if (!sess || sess.brk || S.run.done.includes(sess)) return;
   awayBack(sess, true);
   settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000), true);
   if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);

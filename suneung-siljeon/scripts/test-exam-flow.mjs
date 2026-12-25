@@ -112,9 +112,15 @@ try {
     await leave(); now += 5 * 3600e3; await back(); advance(1); await settle();
     check(view() === 'score' && done() === 'kor', '보던 교시가 채점 목록에서 빠짐');
 
-    // 6. 종이 답안지는 확인을 받고 끝냅니다. 본령 전에도 같습니다.
+    // 6. 본령 전 제출은 막고, 실제 응시 뒤 종이 답안지는 확인을 받고 끝냅니다.
     for (const prep of ['0', '300']) {
       await play({ scope: 'one', prep });
+      if (+prep) {
+        check($('#submit').disabled, '본령 전 제출 버튼이 활성화됨');
+        $('#submit').click(); await settle();
+        check(!$('.dlg') && view() === 'exam' && !S.run.done.length, '본령 전 제출 확인 또는 완료 발생');
+        advance(+prep); await settle();
+      }
       $('#submit').click(); await settle();
       check(!!$('.dlg') && view() === 'exam' && !S.run.done.length, `확인 없이 끝남 (준비 ${prep}초)`);
       $('.dlg [data-a="0"]')?.click(); await settle();

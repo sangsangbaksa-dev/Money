@@ -17,7 +17,7 @@ import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
-import { bindDraftWarning, draftWarningMarkup, newRecordId, startOwner } from './draft.js';
+import { bindDraftWarning, draftWarningMarkup, isCurrent, newRecordId, startOwner } from './draft.js';
 
 export function makeSession(key, c) {
   const spec = subjectSpec(S.SYSK, key, c.mathLayout);
@@ -175,6 +175,13 @@ export function exam(scheduledStart) {
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지에 풀면서 손목시계와 방송을 이용하세요.<br>시험이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  const setWatchExpanded = (expanded) => {
+    const header = $('.examtop'), size = $('#watch-size'); if (!header || !size) return;
+    header.classList.toggle('watch-expanded', expanded);
+    size.setAttribute('aria-expanded', String(expanded));
+    size.title = expanded ? '손목시계 축소' : '손목시계 확대';
+    size.setAttribute('aria-label', size.title);
+  };
   const applyOmrDisplay = (hidden, persist = true) => {
     if (!tabletToggle) return;
     const omr = $('#omr'), toggle = $('#omr-display'), header = $('.examtop');
@@ -183,7 +190,7 @@ export function exam(scheduledStart) {
     $('#skipsub').hidden = !!hidden; $('#keys').hidden = !!hidden;
     const size = $('#watch-size'); if (size) size.hidden = !!hidden;
     header.classList.toggle('watch-only', !!hidden);
-    if (hidden) { app.dataset.omrHidden = 'true'; header.classList.remove('watch-expanded'); size?.setAttribute('aria-expanded','false'); }
+    if (hidden) { app.dataset.omrHidden = 'true'; setWatchExpanded(false); }
     else delete app.dataset.omrHidden;
     toggle.setAttribute('aria-expanded', String(!hidden));
     toggle.textContent = hidden ? 'OMR 다시 보기' : '시계만 보기';
@@ -283,12 +290,7 @@ export function exam(scheduledStart) {
   const watch = $('#watch-size');
   if (watch) {
     watch.onkeydown = e => e.stopPropagation(); // 시계를 확대할 때 답안지 키보드 마킹을 건드리지 않아요.
-    watch.onclick = () => {
-      const expanded = $('.examtop').classList.toggle('watch-expanded');
-      watch.setAttribute('aria-expanded', String(expanded));
-      watch.title = expanded ? '손목시계 축소' : '손목시계 확대';
-      watch.setAttribute('aria-label', watch.title);
-    };
+    watch.onclick = () => setWatchExpanded(!$('.examtop').classList.contains('watch-expanded'));
   }
   $('#stop').onclick = async () => {
     const prev = ungraded(S.run).length; // 하루 전체에서 앞 교시를 이미 봤으면 그 답안은 채점하러 가요
@@ -296,13 +298,14 @@ export function exam(scheduledStart) {
     stopExam(!!prev);
   };
   let busy = false;
+  const canSubmit = () => live() && isCurrent() && Number.isFinite(sess.t0) && Date.now() >= sess.t0;
   $('#submit').onclick = async () => {
-    if (busy) return; busy = true;
+    if (busy || !canSubmit()) return; busy = true;
     try {
-      if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && sess === S.run?.queue[S.run.i]) startTransfer(); return; }
+      if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && canSubmit()) startTransfer(); return; }
       if (tabletToggle && sess.omrHidden) applyOmrDisplay(false);
       // 종이 답안지도 확인을 받아요. 묻는 동안 시간이 끝났으면 아래에서 걸러요
-      if (digital ? !(await checkSheet(sess)) : !(await ask('시험을 끝내시겠습니까? 끝낸 뒤에는 되돌릴 수 없습니다.', '시험 끝내기'))) return; if (sess !== S.run?.queue[S.run.i]) return; silence(); finishSession();
+      if (digital ? !(await checkSheet(sess)) : !(await ask('시험을 끝내시겠습니까? 끝낸 뒤에는 되돌릴 수 없습니다.', '시험 끝내기'))) return; if (!canSubmit()) return; silence(); finishSession();
     } finally { busy = false; }
   };
   startNow = () => {
@@ -330,6 +333,7 @@ export function exam(scheduledStart) {
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
     const current = cue(el), left = total - el;
+    $('#submit').disabled = el < 0;
     // 타종·안내가 울리는 경계에는 2초 저장 제한을 적용하지 않습니다.
     // 재생 직후 새로고침해도 같은 안내가 다시 울리지 않도록 먼저 남겨요.
     if (current) saveRun(true);
