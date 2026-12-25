@@ -55,19 +55,38 @@ export function notes(options) {
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
-    const id = card.dataset.id, it = byId.get(id);
-    card.oninput = e => { if (e.target.name === 'unit') setNote(id, { unit: e.target.value.trim() }); if (e.target.name === 'memo') setNote(id, { memo: e.target.value }); };
+    const id = card.dataset.id, it = byId.get(id), ownerCurrent=accountGuard();
+    const freshItem=()=>{
+      if(!ownerCurrent()||!card.isConnected)return null;
+      const records=store.get('records',[]);
+      const rec=Array.isArray(records)?records.find(r=>isObj(r)&&String(r.id)===String(it.rec.id)):null;
+      return rec?wrongItems([rec]).find(w=>w.id===id):null;
+    };
+    const sameQuestion=w=>!!w&&String(w.k)===String(it.k)&&String(w.a)===String(it.a)&&w.short===it.short;
+    const sameReview=w=>sameQuestion(w)&&w.status===it.status&&w.tries===it.tries&&w.due===it.due;
+    const refreshIfStale=()=>{
+      if(ownerCurrent()&&card.isConnected){notes(options);toast('다른 화면에서 복습 기록이 바뀌었습니다. 현재 문항을 다시 확인해 주세요.');}
+    };
+    card.oninput = e => {
+      if(!['unit','memo'].includes(e.target.name)||!sameQuestion(freshItem()))return;
+      if(e.target.name==='unit')setNote(id,{unit:e.target.value.trim()});
+      else setNote(id,{memo:e.target.value});
+    };
     const photo = $('input[type=file]', card); fileKeys(photo);
     const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };
     photo.onchange = () => { $('.pname', card).textContent = photo.files[0] ? '사진 선택 완료' : ''; };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
-        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (it.status === 'done' || card.dataset.busy) return; if (!v) return toast('답을 먼저 적어 주세요');
+        if(card.dataset.busy)return;
+        const latest=freshItem();
+        if(!sameReview(latest))return refreshIfStale();
+        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (latest.status === 'done') return; if (!v) return toast('답을 먼저 적어 주세요');
         card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
         const ok = sameAns(v, it.k);
-        const gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
-        setNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++; if (ok) it.status = 'done';
+        const gap = [1, 2, 4, 7][Math.min(Math.max(0,Math.floor(latest.tries)), 3)],due=addDays(today(),gap);
+        setNote(id, { tries: Math.max(0,Math.floor(latest.tries)) + 1, ...(ok ? { status: 'done', solved: today() } : { due }) });
+        it.tries=Math.max(0,Math.floor(latest.tries))+1;if(ok)it.status='done';else it.due=due;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? '정답입니다. 해결로 옮겼습니다.' : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. 풀이를 메모해 두면 ${gap}일 뒤에 다시 안내합니다.`;
         if (ok) {
@@ -85,6 +104,7 @@ export function notes(options) {
       }
       if (b.dataset.toggle) {
         if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문항까지 옮겨져요
+        if(!sameReview(freshItem()))return refreshIfStale();
         setNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); notes(options); acted = performance.now();
       }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
@@ -92,9 +112,9 @@ export function notes(options) {
         const unit = $('[name=unit]', card).value.trim(); // 클릭 시점의 단원으로 검증하고 요청해요.
         const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
-        if (!current() || !b.isConnected) return;
+        if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
         const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
-        if (current() && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
@@ -102,9 +122,9 @@ export function notes(options) {
         const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!image && !unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
-        if (!current() || !b.isConnected) return;
+        if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
         const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit, short: !!it.short, ...IMG(image) }, b);
-        if (current() && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
     };
   });
