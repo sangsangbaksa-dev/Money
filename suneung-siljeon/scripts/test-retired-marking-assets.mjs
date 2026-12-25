@@ -1,10 +1,17 @@
 // Retired drills are not shipped or cached. Public plan-image sharing remains available offline.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {createServer} from 'node:http';import {access,readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {buffer} from 'node:stream/consumers';import path from 'node:path';
 const {chromium}=createRequire(import.meta.url)('playwright'),root=path.resolve(fileURLToPath(new URL('../public/',import.meta.url)));
-const retired=['intro/trial.js','intro/trial-view.js','intro/trial-image.js','intro/trial.css','intro/studio.js','intro/studio.css','intro/invite.css','js/views/replay.js'];
+const retired=['intro/trial.js','intro/trial-view.js','intro/trial-image.js','intro/trial.css','intro/studio.js','intro/studio.css','intro/invite.css','js/views/replay.js','intro/classroom.js','css/classroom.css','intro/30s-omr.pdf'];
 const sw=await readFile(path.join(root,'sw.js'),'utf8');
 for(const f of retired){await assert.rejects(access(path.join(root,f)),{code:'ENOENT'});assert.ok(!sw.includes("'"+f+"'"),f+' still cached');}
 assert.ok(sw.includes("'intro/art-save.js'"));
+const text=async p=>readFile(path.join(root,p),'utf8');
+assert.match(await text('classroom.html'),/url=intro\.html/);
+assert.match(await text('js/core/router.js'),/drill: 'setup'/);
+assert.doesNotMatch(await text('styles.css'),/\.drillintro\b/);
+assert.doesNotMatch(await text('css/learn-home.css'),/\.drillintro\b|\[data-view=drill\]/);
+for(const f of ['GROWTH.md','MARKETING-2028.md'])assert.match(await text('../docs/'+f),/보존용 과거 기획 \(현행 아님/);
+assert.match(await text('../docs/PRODUCT-2028.md'),/고3 수험생/);
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json','.pdf':'application/pdf','.mjs':'application/javascript'};
 const srv=createServer(async(req,res)=>{try{
  const name=decodeURIComponent(new URL(req.url,'http://local').pathname),f=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!f.startsWith(root+path.sep))throw Error('outside');

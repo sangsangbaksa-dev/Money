@@ -59,7 +59,7 @@ Object.defineProperty(globalThis, 'navigator', { value: {
   wakeLock: { request: async () => { awake.push(true); const l = new EventTarget(); l.release = async () => { awake.push(false); }; return l; } },
 }, configurable: true });
 
-await import('../public/intro/classroom.js?r2-4');
+await import('./intro/classroom.js?r2-4');
 const notice = el('#notice');
 const begin = () => { skew = 0; el('#begin').onclick(); };
 
@@ -67,7 +67,7 @@ const begin = () => { skew = 0; el('#begin').onclick(); };
 begin();
 await wait(20);
 assert.deepEqual(awake, [true], '진행 중 화면 꺼짐 방지');
-const ctx = (await import('../public/js/lib/noise.js')).ac();
+const ctx = (await import('../../public/js/lib/noise.js')).ac();
 ctx.state = 'interrupted';
 const before = started;
 skew = 30050;

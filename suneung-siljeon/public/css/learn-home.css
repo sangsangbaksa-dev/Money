@@ -1,10 +1,10 @@
 /* 학생 홈. 시험 화면의 답안지 색상은 바꾸지 않아요. */
-body:is([data-view=home],[data-view=drill]){
+body[data-view=home]{
   --bg:#f5f7fc;--ink:#121f43;--ink2:#425473;--ink3:#546784;--line:#dfe6f2;--soft:#f0f4fb;
   --acc:#2852ee;--accbtn:#2852ee;--acctx:#2149d0;--accsoft:#eaf0ff;--learn-coral:#ab480d;--learn-paper:#fff0e4;
 }
 @media(prefers-color-scheme:dark){
-  body:is([data-view=home],[data-view=drill]){
+  body[data-view=home]{
     --bg:#0d1324;--ink:#f1f5ff;--ink2:#c6d1e7;--ink3:#adbbd7;--line:#2d3c58;--soft:#202c45;
     --acc:#92afff;--accbtn:#345fed;--acctx:#aac2ff;--accsoft:#24396b;--learn-coral:#ffaea6;--learn-paper:#462e37;
   }
@@ -132,162 +132,10 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   .learn-picks button:hover{border-color:var(--acc);background:var(--card)}
   .learn-cap button:hover{text-decoration:underline}
 }
-/* 채점 결과와 지난 시험에서 같은 위치의 OMR 칸으로 돌아가는 버튼 */
-.mark-replay{
-  display:flex;align-items:center;justify-content:space-between;gap:14px;
-  text-align:left;padding:17px 20px;border-radius:16px;border:1px solid color-mix(in srgb,var(--acc) 22%,var(--card));background:var(--accsoft);
-}
-.mark-replay b{font-size:16px;letter-spacing:-.025em;color:var(--ink)}
-.mark-replay p{margin:4px 0 0;font-size:13.5px;line-height:1.55;color:var(--ink2)}
-.mark-replay .btn{flex:none;background:var(--accbtn);color:white;border-color:transparent;font-weight:750}
 [data-view=score] .result .wrong{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));column-gap:12px}
-[data-view=records] .mark-replay{margin:var(--gap) 0}
-.rec .replay-past{min-height:44px;background:var(--accsoft);color:var(--acctx);margin:4px 0 12px}
-@media(max-width:540px){
-  .mark-replay{flex-direction:column;align-items:stretch;gap:12px;padding:14px}
-}
-/* 문항 수 선택 */
-body[data-view=drill] .head{grid-template-columns:minmax(62px,1fr) auto minmax(62px,1fr);gap:6px}
-body[data-view=drill] .head .iconbtn{justify-self:start;min-height:44px;min-width:44px}
-body[data-view=drill] .head>div{justify-self:end;text-align:right}
-body[data-view=drill] .dclock{white-space:nowrap;min-width:0;font-size:16px;color:var(--acctx)}
-body[data-view=drill] .drillintro{gap:var(--gap)}
-.drillintro>h2{font-size:18px;margin-top:8px}
-.dprompt{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 30px;border-radius:var(--r3);color:white;background:linear-gradient(123deg,#153ba9,#265cf6)}
-.dprompt h2{font-size:26px;letter-spacing:-.04em}
-.dprompt p{font-size:15px;color:#f0f5ff;line-height:1.6;margin:7px 0 0;max-width:440px}
-.dexample,.dexample span{display:flex;align-items:center;gap:8px}
-.dexample{padding:14px 18px;border-radius:15px;color:#172c58;background:#fff;box-shadow:0 10px 16px #13286833;transform:rotate(4deg)}
-.dexample b{font-size:26px}
-.dexample .ic{color:#265cf6}
-.dexample i{display:grid;place-items:center;width:20px;height:26px;font-style:normal;font-size:12px;border:1.5px solid #d9544a;color:#be352f;border-radius:50%}
-.dexample i:nth-child(2){color:transparent;border-color:#101c38;background:#101c38}
-.dhistory{display:flex;gap:7px 16px;align-items:baseline;flex-wrap:wrap;padding:15px 18px;border-radius:15px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums}
-.dhistory b{color:var(--acctx)}
-.dhistory span{color:var(--ink);font-weight:660}
-.dhistory small{color:var(--ink2);font-size:13px}
-.drillintro .dsizes{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0}
-.drillintro .dsz{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:17px;gap:4px;align-content:start;grid-template-rows:auto auto 1fr auto}
-.dsz strong{font-size:31px;line-height:1.2;letter-spacing:-.045em;color:var(--acctx);font-weight:820;margin-bottom:12px;font-variant-numeric:tabular-nums}
-.dsz strong small{font-size:14px;margin-left:3px}
-.dsz span{font-size:12.5px;line-height:1.5}
-.dsz em{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:12px;font-size:13px}
-.dsz em .ic{width:16px;height:16px}
-@media(hover:hover){
-  .drillintro .dsz:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:var(--sh2)}
-}
-@media(max-width:930px),(min-width:1000px) and (max-width:1150px){
-  .drillintro .dsz{padding:14px 11px}
-  .dsz strong{font-size:26px}
-  .dsz b{font-size:15px}
-}
-@media(max-width:675px){
-  .dprompt{display:block;padding:20px}
-  .dprompt h2{font-size:21px}
-  .dprompt p{font-size:14px}
-  .dexample{display:none}
-  .dhistory{font-size:14px;gap:4px 8px;padding:12px 14px}
-  .drillintro .dsizes{grid-template-columns:minmax(0,1fr);gap:8px}
-  .drillintro .dsz{grid-template-columns:62px 1fr auto;grid-template-rows:auto auto;align-items:center;gap:2px 7px;padding:13px 14px}
-  .dsz strong{grid-column:1;grid-row:1 / 3;margin:0}
-  .dsz b,.dsz span{grid-column:2}
-  .dsz em{grid-column:3;grid-row:1 / 3;margin:0}
-  .dsz span{font-size:12px}
-}
-@media(max-width:410px){
-  .drillintro .dsz{padding:12px;grid-template-columns:52px 1fr auto;gap:1px 6px}
-  .dsz strong{font-size:23px}
-  .dsz em{font-size:12px;text-align:right;max-width:80px}
-  .dsz em .ic{width:14px}
-  body[data-view=drill] .dclock{font-size:14px}
-}
-/* 마킹 중에는 시험지 답과 채운 칸 수를 답안지 가까이에 고정해요. */
-.dboard{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px;max-width:960px;margin:0 auto}
-.dboard .dkey{
-  display:grid;gap:9px;position:sticky;top:max(5px,env(safe-area-inset-top));z-index:4;margin:0;
-  padding:13px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 13px #0719410b;
-}
-.dkey small{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.35;font-size:14px;font-weight:720;color:var(--ink)}
-.dkey strong{font-size:14px;color:var(--acctx);font-variant-numeric:tabular-nums}
-.dkey small em{display:none}
-@media(min-width:690px) and (pointer:fine){
-  .dboard:not(.dshort) .dkey small em{display:inline;font-size:13px;font-weight:550;font-style:normal;color:var(--ink2)}
-  .dshort .dguide::after{content:"숫자 키 1~5로도 마킹할 수 있습니다.";display:block;margin-top:12px;font-size:13px;color:var(--ink3)}
-}
-.dkey .danswers{position:relative;gap:5px 7px;max-height:min(28svh,230px);overflow:auto;overscroll-behavior:contain}
-.dkey .danswers span{display:inline-flex;align-items:center;gap:2px;line-height:1.3;border-radius:7px;background:var(--soft);padding:4px 6px;letter-spacing:0}
-.dkey .danswers .next{background:var(--accsoft);color:var(--acctx)}
-.danswers b{font-size:18px;font-weight:600;display:inline-block;text-align:center;width:1.13em}
-.danswers b.filled{color:var(--ink3);box-shadow:inset 0 -2px var(--ink3)}
-.danswers i{padding-right:3px;min-width:18px;line-height:1;font-size:11px;color:var(--ink2)}
-.dguide{margin:2px 0 0;color:var(--ink2);font-size:13px;line-height:1.6}
-.dshort{max-width:480px}
-.dshort .danswers b{font-size:25px;width:1.25em}
-.dshort .danswers span{padding:8px 10px}
-.dshort .danswers i{font-size:14px}
-.dboard .drillomr{--omr:#be3940;--omrbg:#fffdfa;--omrline:#ef9e9c;--mark:#101c38;border-color:#e9827e;border-radius:13px;padding:13px}
-.dboard .drillomr .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,206px),1fr));gap:10px;align-items:start}
-.dboard .drillomr .col{border:1px solid #e78884}
-.dboard .drillomr .omrtitle{font-size:14px;margin-bottom:10px}
-.dboard .colh,.dboard .r{grid-template-columns:34px repeat(5,minmax(0,1fr))}
-.dboard .colh span:last-child{grid-column:2 / -1}
-.dboard .r{padding:0;min-height:38px;scroll-margin-top:min(35svh,275px);scroll-margin-bottom:96px}
-.dboard .r .n{color:#18294b;font-size:13px;text-align:center;font-weight:680}
-.dboard .r .b{
-  position:relative;display:grid;place-items:center;margin:0;width:100%;height:100%;min-height:38px;font-size:12px;color:var(--omr);
-  border:0;border-radius:0;background:transparent;box-shadow:none;touch-action:manipulation;
-}
-.dboard .r .b::after{display:none}
-.dboard .r .b::before{content:"";position:absolute;inset:0;margin:auto;border:1.4px solid #ce4b48;border-radius:50%;width:23px;height:28px}
-.dboard .r .b.on::before{border-color:var(--mark);background:var(--mark)}
-.dboard .r .b:focus-visible{outline:2px solid #1a56d7;outline-offset:-3px}
-.dboard .drillomr .omrfoot{font-size:12px;line-height:1.55;letter-spacing:-.01em;color:#944138;text-wrap:balance}
-.dshort .r .b{min-height:51px;font-size:14px}
-.dshort .r .b::before{width:28px;height:34px}
-@media(hover:hover){
-  .dboard .r .b:hover{background:#fff1ef}
-}
-@media(pointer:coarse){
-  .dboard:not(.dshort) .r .b{min-height:44px}
-}
-@media(min-width:690px){
-  .dshort{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);max-width:830px;gap:22px}
-  .dshort .dkey{padding:24px;gap:16px}
-  .dshort .dkey small,.dshort .dkey strong{font-size:17px}
-  .dshort .danswers{gap:8px}
-  .dshort .danswers b{font-size:24px}
-  .dshort .dguide{font-size:15px}
-  .dshort .r .b{min-height:56px}
-}
-@media(max-width:675px){
-  .dboard{gap:10px}
-  .dboard .dkey{padding:10px 11px;gap:6px}
-  .dboard .drillomr{padding:9px}
-  .dboard:not(.dshort) .danswers{gap:4px}
-  .dboard:not(.dshort) .danswers span{gap:1px;padding:2px 4px}
-  .dboard:not(.dshort) .danswers b{font-size:17px}
-}
-@media(max-height:500px){
-  .dboard .dkey{padding:7px 12px;gap:5px}
-  .dboard .danswers{max-height:70px}
-  .dboard .dguide{display:none}
-}
-/* 연습 결과 */
-body[data-view=drill] .drillres{max-width:630px;margin:28px auto 0;padding:34px 20px;gap:12px}
-body[data-view=drill] .drillres .dbig{font-family:var(--font);color:var(--ink);font-size:clamp(30px,6vw,54px);letter-spacing:-.05em;line-height:1.15}
-body[data-view=drill] .drillctl .btn{min-height:46px;font-size:14px}
-.drillres .dtrace{display:flex;justify-content:center;gap:2px;width:min(100%,430px)}
-.dtrace i{height:13px;max-width:14px;flex:1;border-radius:4px;background:var(--acc)}
-.dtrace i:nth-child(5n+6){margin-left:4px}
-.dtrace .miss{background:repeating-linear-gradient(-45deg,var(--bad) 0 4px,var(--badsoft) 4px 6px)}
-@media(max-width:480px){
-  .drillres .drillctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
-  .drillres .drillctl .btn{padding-inline:5px}
-  .drillres .drillctl .btn:first-child:nth-last-child(3){grid-column:1 / -1}
-}
-/* 휴대폰에서 화면을 확대해도 목표일과 계정, 다섯 개의 답이 가로로 잘리지 않게 해요. */
+/* 작은 화면의 홈 목표일·계정·기록이 잘리지 않게 해요. */
 @media(max-width:319px){
-  body:is([data-view=home],[data-view=drill]) #app{--px:8px}
+  body[data-view=home] #app{--px:8px}
   body[data-view=home] .dash-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
   .dash-head>div{grid-column:1 / -1}
   body[data-view=home] .dash-goal{max-width:none}
@@ -305,35 +153,9 @@ body[data-view=drill] .drillctl .btn{min-height:46px;font-size:14px}
   .dash-week small{font-size:11px}
   .dash-grid .nextcard{flex-wrap:wrap}
   .dash-grid .nextex b{white-space:normal;overflow-wrap:anywhere}
-
-  body[data-view=drill] .head{grid-template-columns:44px minmax(0,1fr);gap:0 7px;margin-bottom:12px}
-  body[data-view=drill] .head h1{font-size:17px;text-align:left;white-space:normal;word-break:keep-all}
-  body[data-view=drill] .head>div{grid-column:2;justify-self:start}
-  body[data-view=drill] .head:has(.dclock) .iconbtn{grid-row:1 / 3}
-  .dprompt{padding:15px 12px}
-  .dprompt h2{font-size:19px}
-  .drillintro .dsz{grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto auto auto;gap:3px 6px;padding:12px 9px}
-  .drillintro .dsz em{grid-column:2;grid-row:3;max-width:none;text-align:left}
-  .dboard .dkey{padding:7px;gap:5px}
-  .dboard .danswers{gap:4px}
-  .dboard .danswers span{gap:2px;padding:4px}
-  .dboard .danswers span:only-child{width:100%;justify-content:center}
-  .dboard .danswers i{font-size:12px;white-space:nowrap}
-  .dboard .danswers b{font-size:clamp(18px,9.5vw,24px);width:1.05em}
-  .dboard .drillomr{padding:5px}
-  .dboard .drillomr .omrtitle{font-size:13px;letter-spacing:0;padding-block:3px 6px;margin-bottom:6px}
-  .dboard .drillomr .omrtitle em{display:inline-block}
-  .dboard .colh,.dboard .r{grid-template-columns:26px repeat(5,minmax(0,1fr))}
-  .dboard .r .b{min-height:44px}
-  .dboard .r .b::before{box-sizing:border-box;width:min(82%,28px);height:clamp(27px,14vw,34px)}
-  body[data-view=drill] .drillres{grid-template-columns:minmax(0,1fr);margin-top:14px;padding:20px 10px}
-  body[data-view=drill] .drillres .dbig{font-size:clamp(22px,11.5vw,30px)}
-  .drillres .dtrace:has(i:nth-child(11)){display:grid;grid-template-columns:repeat(10,minmax(0,13px));row-gap:3px}
-  .drillres .dtrace i:nth-child(10n+1){margin-left:0}
-  .drillres .drillctl{grid-template-columns:minmax(0,1fr);margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce){
-  .learn-focus #now-go,.learn-picks button,.drillintro .dsz{transition:none;transform:none}
+  .learn-focus #now-go,.learn-picks button{transition:none;transform:none}
 }
 
 /* 실전 응시 중심: 세 가지 요약 지표. 콕이 마스코트는 유지합니다. */

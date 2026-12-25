@@ -1,5 +1,7 @@
 # 수능실전 · 콕이와 함께하는 30초 마킹 연습
 
+> **보존용 과거 기획 (현행 아님, 2026-12-25 변경).** 30초·10문항 마킹/도전, 해당 친구 초대 및 교실 마킹 타이머는 폐지되었습니다. 이 문서는 과거 결정과 근거를 보관하는 용도이며, 이 기능의 재도입·홍보·외부 게시 지시가 아닙니다. 현재 제품 방향은 [수능실전 운영 방향](PRODUCT-2028.md)을 따릅니다.
+
 **점수 빼고, 도전만.** 모의고사 전, 친구와 [같은 열 칸](https://suneungsiljeon.vercel.app/intro.html#together)을 옮깁니다. 내 결과를 보여 주지 않아도 친구를 초대할 수 있습니다.
 
 [혼자 30초 도전](https://suneungsiljeon.vercel.app/intro.html#trial) · [친구 먼저 초대](https://suneungsiljeon.vercel.app/intro.html#together) · [교실에서 다 같이](https://suneungsiljeon.vercel.app/classroom.html)

@@ -1,9 +1,9 @@
-import { publicPage } from './public-page.js';
-import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
-import { ac } from '../js/lib/noise.js';
-import { signal } from '../js/lib/practice-voice.js';
-import { drawCode } from './qr.js';
-import { keepAwake } from '../js/services/device.js';
+import { publicPage } from '../../../public/intro/public-page.js';
+import { playTrialAudio, stopTrialAudio } from '../../../public/intro/trial-audio.js';
+import { ac } from '../../../public/js/lib/noise.js';
+import { signal } from '../../../public/js/lib/practice-voice.js';
+import { drawCode } from '../../../public/intro/qr.js';
+import { keepAwake } from '../../../public/js/services/device.js';
 
 const $ = s => document.querySelector(s);
 const sound = $('#sound'), preview = $('#preview'), expand = $('#expand'), clock = $('#clock');
