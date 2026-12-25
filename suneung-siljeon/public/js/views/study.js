@@ -8,7 +8,7 @@ import { carryTodos, goalsData, isObj, liveStudyRows, num, otherTimer, recs, run
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
-import { QUIZ_GOAL, quizLog } from '../domain/cardquiz.js';
+import { quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
 import { goalRecs } from '../widgets/stats.js';
 import { accountGuard } from '../lib/account-task.js';
@@ -126,7 +126,7 @@ export function study() {
       <p class="aiout" id="plannote" hidden></p>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 퀴즈 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}/${QUIZ_GOAL}판` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
   ${askCardHTML()}
   <section class="two">
     <div class="card">

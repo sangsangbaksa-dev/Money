@@ -336,6 +336,5 @@ body[data-view=drill] .drillctl .btn{min-height:46px;font-size:14px}
   .learn-focus #now-go,.learn-picks button,.drillintro .dsz{transition:none;transform:none}
 }
 
-/* 실전 응시 중심: 마스코트 없이 추천 시험 정보를 카드 전체 폭으로 보여 줍니다. */
-body[data-view=home] .learn-copy{width:100%;padding:27px 5%;}
+/* 실전 응시 중심: 세 가지 요약 지표. 콕이 마스코트는 유지합니다. */
 body[data-view=home] .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -41,12 +41,13 @@ class Ctx {
   createAnalyser() { return new Node(this); }
   createBuffer(c, l, s) { return new Buf(c, l, s); }
   createBufferSource() { return new Src(this); }
+  decodeAudioData(a, ok) { const b = new Buf(1, this.sampleRate * 4, this.sampleRate); ok(b); return Promise.resolve(b); }
   createOscillator() { const o = new Src(this); o.frequency = new Param(); return o; }
   resume() { return Promise.resolve(); }
 }
 globalThis.document = doc;
 globalThis.window = { AudioContext: Ctx };
-globalThis.fetch = () => Promise.reject(new Error('offline'));   // 녹음 대신 합성음으로
+globalThis.fetch = () => Promise.reject(new Error('offline'));   // 원본 없으면 무음
 
 const N = await import('../public/js/lib/noise.js');
 const tick = () => new Promise(r => realSet(r, 0)), wait = ms => new Promise(r => realSet(r, ms));
@@ -75,6 +76,21 @@ const count = pending.size;
 for (const bad of [0, -1, NaN, 'x', Infinity]) N.setFreq(bad);
 assert.equal(pending.size, count, '잘못된 빈도에 예약이 바뀜');
 N.stopNoise(); N.setFreq(1); await tick();
+
+// 녹음이 준비되기 전에는 합성 바탕음을 만들지 않습니다.
+N.startNoise(lv); await tick(); assert.equal(playing.size,0); N.stopNoise();
+let release;
+const delayed = new Promise(resolve => { release = resolve; });
+globalThis.fetch = async url => {
+  if (!/room1\.mp3$|clock1\.mp3$/.test(String(url))) return {ok:false};
+  await delayed;
+  return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)};
+};
+N.startNoise(lv); await wait(1900);
+assert.equal(playing.size,0,'실제 녹음 대기 중 무음 유지');
+release(); await tick(); await tick();
+assert.equal(playing.size,2,'늦게 도착한 바탕음이 정확히 한 번 재생');
+N.stopNoise(); await tick(); assert.equal(playing.size,0);
 
 // 2) 켜고 끄기를 여러 번 반복해도 바탕음은 두 개(공조음·초침)만 남습니다.
 N.setFreq(1);

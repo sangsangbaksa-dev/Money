@@ -41,7 +41,7 @@ assert.equal(scriptFor('eng').find(e => e.id === 'start').bell, null);
 assert.ok(recordingFor('kor', 'end').bellEnd < 6.45);
 assert.equal(SUBJECTS28.lang2.start, '17:35');
 const seats = Array.from({ length: 22 }, (_, i) => ({ dist: 1 + i % 3 }));
-const turns = [], paper = { page1: {} };
+const turns = [], paper = { page1: {}, page2: {} };
 openBooklets(seats, paper, .35, (_, cue) => turns.push(cue), 0);
 assert.equal(new Set(turns.map(cue => cue.seat)).size, seats.length);
 assert.ok(turns.at(-1).at - turns[0].at > 1.4);
