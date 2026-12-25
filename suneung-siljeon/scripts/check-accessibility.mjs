@@ -12,7 +12,7 @@ const {chromium}=createRequire(import.meta.url)('playwright'), root=path.resolve
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.json':'application/json','.mp3':'audio/mpeg','.webmanifest':'application/manifest+json'};
 const srv=createServer(async(req,res)=>{try{
  const name=decodeURIComponent(new URL(req.url,'http://local').pathname),f=path.resolve(root,'.'+(name==='/'?'/index.html':name));if(!f.startsWith(root+path.sep))throw Error('outside');
- let b=await readFile(f);if(name==='/js/config.js')b=b.toString().replace(/(SUPABASE_(?:URL|ANON_KEY):\s*)'[^']*'/g,"$1''");
+ const b=name==='/js/config.js'?'export const CONFIG={};':await readFile(f);
  res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(b);
 }catch{res.writeHead(404);res.end();}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${srv.address().port}/`;
@@ -37,9 +37,9 @@ try{
    },process.env.AUDIT_WCAG22==='1');
    const layout=await p.evaluate(()=>{const overflow=Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth;return {overflow, ...(overflow>1?{elements:[...document.querySelectorAll('body *')].filter(x=>{const b=x.getBoundingClientRect();return b.width>0&&b.right>innerWidth+2&&!x.closest('.omrscroll,.chartscroll,.tablewrap,.scroll')}).slice(0,8).map(x=>x.tagName+'.'+(typeof x.className==='string'?x.className.slice(0,80):''))}: {})};});
    const r={width,height,colorScheme,page,actual:await p.evaluate(()=>document.body.dataset.view||location.pathname),layout,violations};results.push(r); console.log(JSON.stringify(r));
-   if(shots&&['seed-home','seed-notes','seed-records','seed-cards','exam-math','#setup','trial-running','invite.html'].includes(page))await p.screenshot({path:path.join(shots,colorScheme+'-'+page.replace(/[^a-z0-9-]/g,'')+'.png')});
+   if(shots&&['seed-home','seed-notes','seed-records','seed-cards','exam-math','#setup','exam-break','setup-mixer'].includes(page))await p.screenshot({path:path.join(shots,colorScheme+'-'+page.replace(/[^a-z0-9-]/g,'')+'.png')});
   }
-  for(const page of ['#home','#setup','#study','#notes','#records','#report','#cards','#goals','#noise','#course','#account','#drill','#print','intro.html','2028.html','invite.html']){
+  for(const page of ['#home','#setup','#study','#notes','#records','#report','#cards','#goals','#noise','#course','#account','#print','intro.html','2028.html']){
    await p.goto(base+page);await p.waitForLoadState('domcontentloaded');
    if(page.startsWith('#'))await p.waitForFunction(()=>document.body.dataset.view&&document.querySelector('#app > *'));
    await inspect(page);
@@ -55,8 +55,10 @@ try{
   for(const view of ['home','notes','records','report','study','goals','cards']){await p.goto(base+'#'+view);await p.waitForFunction(v=>document.body.dataset.view===v,view);await inspect('seed-'+view);}
   await p.locator('#fcflip').click();await inspect('cards-flipped');await p.locator('[data-ft="manage"]').click();await inspect('cards-manage');
   await p.locator('[data-ft="ai"]').click();await inspect('cards-ai');
-  await fresh('#drill');await p.locator('[data-dn]').first().click();await inspect('drill-running');
-  await p.goto(base+'#setup');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');
+  await fresh('#setup');
+  await p.locator('#setup-mix').click();await inspect('setup-mixer');await p.locator('#ss-cancel').click();
+  await p.locator('.stage-aid summary').click();await inspect('setup-aid');await p.locator('.stage-aid summary').click();
+  await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');
   await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]','off');await p.locator('#f [type=submit]').click();
   await p.waitForSelector('#omr');await inspect('exam-math');
   await p.locator('.omr-name-assist summary').click();await inspect('exam-name-assist');await p.locator('.omr-name-assist summary').click();
@@ -68,13 +70,11 @@ try{
    await p.waitForSelector('#omr');await inspect('exam-'+subject);
    await fillCandidate(p); await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
   }
-  await fresh('#setup');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');await p.selectOption('[name=omr]','transfer');await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]','off');
-  await p.locator('#f [type=submit]').click();await p.waitForSelector('#omr .identity-only');await inspect('exam-transfer-identity');
-  await p.locator('#tstart').click();await p.waitForSelector('#omr .sq');await inspect('exam-transfer-open');
-  await fresh('intro.html#trial');await p.waitForSelector('#ss-trial[open]');await inspect('trial-setup');
-  await p.locator('[data-act="sound"]').click();await p.locator('[data-act="start"]').click();await inspect('trial-running');
-  for(let i=0;i<10;i++)await p.keyboard.press('2');
-  await p.locator('[data-act="finish"]').click();await inspect('trial-result');
+  await fresh('#setup');await p.selectOption('[name=scope]','day');await p.selectOption('[name=omr]','paper');await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]','off');
+  await p.locator('#f [type=submit]').click();await p.waitForSelector('#remain');await inspect('exam-paper');
+  await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('.breakv');await inspect('exam-break');
+  await p.locator('#stop').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');await inspect('exam-paper-score');
+  await p.fill('#paste','1'.repeat(45));await p.fill('#mine','1'.repeat(45));await p.locator('#grade-btn').click();await p.waitForSelector('.scorebig');await inspect('exam-result');
   await ctx.close();
  }
  const total=results.reduce((n,r)=>n+r.violations.reduce((m,v)=>m+v.nodes.length,0),0);
