@@ -25,6 +25,7 @@ try {
   await p.click('#now-go');await p.waitForSelector('#f');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','kor');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.locator('#f [type=submit]').click();
   await p.waitForSelector('#omr');await fillCandidate(p);
   await p.locator('#omr .b[data-q="1"][data-v="3"]').click();await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
+  assert.match(await p.locator('#point-note').textContent(),/연습용.*실제 배점/);
   await p.fill('#paste','3'+'1'.repeat(44));await p.click('#grade-btn');await p.waitForSelector('#next');
   assert.equal(await p.locator('#mark-replay,.mark-replay').count(),0);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);
   assert.deepEqual(errors,[]);await p.close();

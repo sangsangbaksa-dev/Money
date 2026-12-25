@@ -3,7 +3,7 @@ import { DAY, S, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, icon, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
-import { naesinSpec, subjectSpec, validClock, clockMinutes } from '../domain/data.js';
+import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
@@ -320,7 +320,7 @@ export function breakView(item) {
   const next = S.run.queue.slice(S.run.i + 1).find(x => !x.brk);
   const { end, nextStart } = breakTimes(S.run, item, next);
   const wait = (nextStart - end) / 60000;
-  app.innerHTML = `<div class="breakv card"><p class="lab">${esc(item.brk)}</p>
+  app.innerHTML = `<div class="breakv card"><p class="lab">${esc(breakLabel(item.brk))}</p>
     <div><div class="muted">다음 본령까지</div><strong id="br" role="timer" aria-label="다음 본령까지">${fmt((nextStart - Date.now()) / 1000)}</strong></div>
     <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}
       ${wait > 0 ? `<br><span class="muted">본령 ${wait}분 전에 시험 화면이 열립니다.</span>` : ''}</p>

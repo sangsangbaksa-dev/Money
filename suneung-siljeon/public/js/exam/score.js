@@ -48,6 +48,7 @@ export function score() {
     <div class="keyline"><small class="muted" id="keymsg" role="status">${sess.gradeDraft ? '입력하던 내용을 불러왔습니다' : ''}</small>${old && !sess.gradeDraft ? `<button type="button" class="btn sm" id="oldkey">지난번 ${esc(sess.title)} 정답 불러오기</button>` : ''}<button type="button" class="btn sm" id="keyclear">정답·배점 초기화</button></div>
     ${paper ? `<label>내 답 한 번에 입력 <input id="mine" maxlength="8000" placeholder="같은 형식"></label><div class="keyline"><button type="button" class="btn sm" id="mineclear">내 답 지우기</button></div>` : ''}
     <button type="button" class="skipsub" id="skipgrade">채점 버튼으로 건너뛰기</button>
+    ${!sess.ce ? '<p class="muted" id="point-note">기본 배점은 연습용입니다. 정확한 점수를 위해 정답표의 실제 배점을 붙여 넣거나 아래 배점을 확인하세요.</p>' : ''}
     <div class="keytbl" id="kt"></div>
     <p class="sum" id="sum" role="status"></p>
     <div class="row"><label>시험 이름 <input id="ttl" value="${esc(day)} ${esc(sess.title)}" maxlength="30"></label>

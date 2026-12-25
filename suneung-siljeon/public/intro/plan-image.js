@@ -35,7 +35,7 @@ export function savePlan(plan) {
     text('수능실전', loaded(symbol) ? 130 : 62, 79, 38, 820, '#fff');
     text(`2028 수능 연습 시간표  ·  ${plan.label}`, 749, 78, 32, 670, '#fff', 'right', 425);
     text(`${plan.start} → ${plan.end}`, 58, 194, 78, 820, '#fff', 'left', 702);
-    text(`${plan.custom ? '내 연습 시각' : '일반 수험생 기준'}  ·  쉬는 시간 포함 ${plan.duration}`, 62, 265, 33, 630, '#e8efff', 'left', 695);
+    text(`${plan.custom ? '내 연습 시각' : '일반 수험생 기준'}  ·  교시 사이 준비 포함 ${plan.duration}`, 62, 265, 33, 630, '#e8efff', 'left', 695);
     const query = new URLSearchParams({ range: plan.scope, start: plan.start });
     drawCode(ctx, 795, 54, 5, '2028.html?' + query);
     let y = 357;
