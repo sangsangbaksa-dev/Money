@@ -12,7 +12,8 @@ export const FC_MAX = 2000, FC_GR = ['다시', '어려움', '보통', '쉬움'];
 export const fcData = () => {
   const d = store.get('cards', null), arr = v => (Array.isArray(v) ? v.filter(isObj) : []);
   const decks = arr(d?.decks).filter(x => x.id != null).map(x => ({ ...x, id: String(x.id), name: String(x.name ?? '') }));
-  const cards = arr(d?.cards).map((c, i) => ({ ...c, id: c.id != null && c.id !== '' ? String(c.id) : `i${i}`, deck: c.deck == null ? '' : String(c.deck), front: String(c.front ?? ''), back: String(c.back ?? ''), due: isDay(c.due) ? c.due : today() }));
+  // 이전 전체 백업은 카드 배열 자체를 저장했습니다. 새 카드 추가로 덮어쓰지 않도록 그대로 읽어요.
+  const cards = arr(Array.isArray(d) ? d : d?.cards).map((c, i) => ({ ...c, id: c.id != null && c.id !== '' ? String(c.id) : `i${i}`, deck: c.deck == null ? '' : String(c.deck), front: String(c.front ?? ''), back: String(c.back ?? ''), due: isDay(c.due) ? c.due : today() }));
   return { decks, cards };
 };
 export const fcSave = d => store.set('cards', d);
