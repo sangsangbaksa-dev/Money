@@ -101,6 +101,12 @@
 .comparisons .prejb{font-family:inherit;font-weight:600;min-height:44px;width:100%;text-align:left}
 @media (hover:hover){.review-grid button:hover{border-color:var(--accbtn)}}
 @media(max-width:400px){.dlgbox.sheet-review{padding:14px;gap:9px}.review-grid{gap:4px}.review-grid b{font-size:16px}}
+@media(max-width:300px){
+  .submitrow:has(#review-sheet:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dlg:has(.sheet-review){padding:6px}
+  .dlgbox.sheet-review{padding:10px}
+}
 @media(max-height:480px){.dlgbox.sheet-review{display:block}.sheet-review .review-count{margin:10px 0}.review-grid{overflow:visible}}
 
 /* 제출 전 점검: 빈 문항 · 중복 번호를 누르면 그 문항으로 */
