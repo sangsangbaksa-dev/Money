@@ -32,11 +32,12 @@ class Ctx {
   createStereoPanner() { const n = new Node(this); n.pan = new Param(); return n; }
   createBuffer(c, l, s) { return new Buf(c, l, s); }
   createBufferSource() { return new Src(this); }
+  decodeAudioData(a, ok) { const b = new Buf(1, this.sampleRate * 4, this.sampleRate); ok(b); return Promise.resolve(b); }
   resume() { return new Promise(() => {}); }   // 터치 전이라 깨어나지 않음
 }
 globalThis.document = doc;
 globalThis.window = { AudioContext: Ctx };
-globalThis.fetch = () => Promise.reject(new Error('offline'));
+globalThis.fetch = async () => ({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});
 
 const N = await import('../public/js/lib/noise.js');
 const wait = ms => new Promise(r => realSet(r, ms));

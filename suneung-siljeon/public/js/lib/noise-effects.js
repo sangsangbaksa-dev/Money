@@ -124,6 +124,8 @@ export function openBooklets(seats, bufs, level, play, lag = 0) {
   // 첫 무리에서 바로 옆자리 한 장이 또렷하게 들리고 멀리서는 가벼운 마찰음만 남습니다.
   const nearest = order.findIndex(s => s.dist < 1.6);
   if (nearest > 2) [order[nearest], order[2]] = [order[2], order[nearest]];
+  // 한 가지 녹음만 준비됐을 때 수십 번 겹치지 않습니다. 확보된 실제 소리만 사용합니다.
+  if (pages.length === 1) order.splice(6);
   const first = Math.floor(Math.random() * pages.length);
   order.forEach((seat, i) => {
     const t = .19 + (i / order.length) ** 2.1 * 1.86 + rnd(0, .12);

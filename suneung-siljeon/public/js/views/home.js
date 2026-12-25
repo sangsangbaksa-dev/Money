@@ -36,7 +36,7 @@ export function home() {
   <section class="learn-launch" aria-label="오늘의 연습">
     <article class="learn-focus" aria-labelledby="learn-next">
       <div class="learn-copy">
-        <p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : next.kind === 'resume' ? 'study' : 'pen')}<span>${esc(next.label)}</span></p>
+        <p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : next.kind === 'resume' ? 'study' : 'exam')}<span>${esc(next.label)}</span></p>
         <h2 id="learn-next">${esc(next.title)}</h2>
         <p class="learn-detail">${esc(next.detail)}</p>
         <div class="learn-actions">
@@ -44,6 +44,7 @@ export function home() {
         </div>
       </div>
 
+      <div class="learn-art" aria-hidden="true"><img src="img/mascot/cheer-256.webp?v=154" width="256" height="256" alt="" loading="eager"></div>
     </article>
     <div class="learn-modes">
       <div class="learn-cap"><h2>실전 모의고사</h2><button data-go="noise">${icon('sound')}시험장 소리</button></div>

@@ -2,9 +2,9 @@ import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, esc, rich, today } from '../core/util.js';
-import { addRound, makeQuiz, QUIZ_GOAL, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStreak } from '../domain/cardquiz.js';
+import { addRound, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
 
-// ───────── 암기 카드: 빠른 퀴즈 (cards.js의 탭 하나) ─────────
+// ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
 // box = { cards: 고른 덱, all: 전체 카드, load, save, redraw, add }. 카드 읽기·저장은 cards.js가 넘겨줘요
 let z = null, box = null, clock = 0, hop = 0, drawn = -Infinity;
 // 화면이 바뀐 직후의 누름은 두 번 누른 것으로 보고 넘겨요. 키보드(detail 0)는 그대로 받아요
@@ -15,13 +15,13 @@ export const endQuiz = () => { stop(); z = null; };
 onNavigate(endQuiz); // 다른 화면으로 가면 시계를 멈추고 그 판은 끝. 이미 푼 문제는 저장돼 있어요
 
 const make = () => makeQuiz(box.cards, { dir: log().dir, t: today(), pool: box.all });
-const goalText = () => { const v = log(), n = v.days[today()] || 0, s = quizStreak(v, today()); return `오늘 ${n}/${QUIZ_GOAL}판${s ? ` · 퀴즈 목표 ${s}일 연속` : ''}`; };
+const goalText = () => `오늘 복습 ${log().days[today()] || 0}회`;
 const chips = (k, now, list) => list.map(([v, l]) => `<button type="button" class="chipb ${v === now ? 'on' : ''}" aria-pressed="${v === now}" data-fq="${k}" data-v="${v}">${l}</button>`).join('');
 
 function startHTML() {
   const v = log(), n = make().length;
-  return `<div class="card fqstart"><div class="ch"><h3>빠른 퀴즈</h3><span class="muted">${goalText()}</span></div>
-    <p class="muted">카드로 4지선다 ${QUIZ_N}문제를 냅니다. 틀린 카드는 오늘 복습으로 돌아가고 다음 판에 먼저 나옵니다.</p>
+  return `<div class="card fqstart"><div class="ch"><h3>개념 확인</h3><span class="muted">${goalText()}</span></div>
+    <p class="muted">카드로 4지선다 ${QUIZ_N}문제를 냅니다. 틀린 카드는 오늘 복습으로 돌아가고 다음 복습에 먼저 나옵니다.</p>
     <div class="fqset"><b>문제</b><div class="chips">${chips('dir', v.dir, [['back', '뜻 고르기'], ['front', '단어 고르기']])}</div></div>
     <div class="fqset"><b>제한 시간</b><div class="chips">${chips('sec', v.sec, [[0, '없음'], [QUIZ_SEC, `문제당 ${QUIZ_SEC}초`]])}</div></div>
     ${n >= MIN ? `<button class="btn pri big" id="fqgo">${n}문제 시작</button>` : `<p class="muted">답이 서로 다른 카드가 ${MIN}장 이상 있어야 시작할 수 있습니다.</p><button class="btn big" id="fqadd">카드 추가</button>`}</div>`;
@@ -43,11 +43,11 @@ function playHTML() {
   </div>`;
 }
 function endHTML() {
-  const no = z.log.filter(x => !x.ok), n = log().days[today()] || 0;
+  const no = z.log.filter(x => !x.ok);
   return `<div class="card fqend"><h3>${z.log.length}문제 중 ${z.log.length - no.length}문제 정답</h3>
-    <p class="muted">${n === QUIZ_GOAL ? `오늘 목표 ${QUIZ_GOAL}판을 채웠습니다. ` : ''}${goalText()}</p>
+    <p class="muted">${goalText()}</p>
     ${no.length ? `<h3>틀린 카드</h3><ul class="fclist">${no.map(x => `<li><div><b>${esc(x.front)}</b><span>${esc(x.back)}</span></div></li>`).join('')}</ul>` : ''}
-    <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn pri" id="fqgo">한 판 더</button></div></div>`;
+    <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn pri" id="fqgo">다시 복습</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
 export function quizTab(b) { box = b; return `<div id="fq">${html()}</div>`; }

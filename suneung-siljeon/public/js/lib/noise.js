@@ -6,15 +6,16 @@
 //
 // 6줄 × 4열 교실에 24자리를 두고, 소리마다 자리를 골라 거리와 방향을 준다.
 // 오디오를 못 쓰는 브라우저면 모든 함수가 조용히 넘어가요 (시험은 그대로 진행).
-// 녹음이 늦어지면 공조음과 초침, 시험지 넘김은 기기에서 만든 소리로 대신합니다.
-import { FILES, loopPoints, roomIR, synthHum, synthPages, synthTick, tone } from './noise-synth.js';
+// 녹음이 없으면 합성 소리를 대신 내지 않습니다. 실제 녹음이 도착한 종류만 재생합니다.
+import { FILES, loopPoints, roomIR, tone } from './noise-synth.js';
 import { openBooklets, soundGroup, soundStage, fadeOut } from './noise-effects.js';
 let stage, announcing = false;
 const opening = soundGroup(src => stage.stop(src)), sample = soundGroup(src => stage.stop(src));
 export const stopPreview = sample.stop, stopOpening = opening.stop;
 let ctx = null, meter = null, meterBuf = null, master, comp, dryBus, wetBus, seats = [];
 const timers = new Map(), bufs = {}, last = {};
-let levels = {}, running = false, paused = false, beds = false;
+let levels = {}, running = false, paused = false;
+const beds = new Set();
 const NAMES = ['hum', 'paper', 'pencil', 'cough', 'chair', 'steps', 'clock'];
 export const DEFAULT_MASTER = .3;   // 5단계 = data.js NOISE_MASTER (2026-12-13 Waldo: 실제 시험장보다 커서 .8→.3)
 const lvl = v => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0);
@@ -100,17 +101,12 @@ function within(task, ms) {
   const timeout = new Promise(resolve => { timer = setTimeout(resolve, ms); });
   return Promise.race([task, timeout]).finally(() => clearTimeout(timer));
 }
-function sheets() {
-  // 한 장만 도착했을 때도 같은 녹음이 22번 겹치지 않게 빈 자리만 채웁니다.
-  return [bufs.page1, bufs.page2, bufs.page3].filter(Boolean).length >= 2 ? bufs : { ...synthPages(ctx), ...bufs };
-}
 export function openingPages(level) {
   if (!level || !ac()) return;
   const start = ctx.currentTime;
   // 늦게 도착한 음원을 기다리다 본령과 어긋나지 않도록 첫 반응 시각까지만 기다립니다.
   return opening.play(within(warmPages(), 160), group => {
-    const paper = sheets();
-    openBooklets(seats, paper, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), ctx.currentTime - start);
+    openBooklets(seats, bufs, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), ctx.currentTime - start);
   });
 }
 function get(kind, files = FILES[kind], source = bufs) {
@@ -129,7 +125,8 @@ function pencil(hit, v) {
   if (Math.random() < .1) hit(get('click'), { gain: v * .77, at: dur / rate + rnd(.3, 1) });
 }
 function paper(hit, v) {
-  const b = get('paper', ['page1', 'page2', 'page3']) || get('paper', FILES.paper, synthPages(ctx));
+  const b = get('paper', ['page1', 'page2', 'page3']) || get('paper');
+  if (!b) return;
   hit(b, { gain: v * .96, offset: rnd(.03, .24), rate: rnd(.91, 1.11), hp: 240, dur: rnd(1.52, 2.34) });
   if (Math.random() < .24) hit(bufs.page4, { gain: v * .43, hp: 350, at: rnd(1.42, 1.91) });
 }
@@ -170,21 +167,25 @@ export function duckNoise(on) {
 function bed(name, v = 1, group, duration = 3) {
   const clock = name === 'clock';
   const place = (b, pan, balance) => {
+    if (!b) return false;
     const loop = loopPoints(b, clock);
     const offset = clock ? loop.start : rnd(0, loop.end);
     stage.play(b, { seat: { pan, dist: 1 }, kind: group ? null : name, group, gain: v * balance,
       hp: clock ? 170 : 42, lp: clock ? 3900 : 4600, offset, loop, dur: group ? duration : undefined });
+    return true;
   };
-  if (clock) place(bufs.clock1 || synthTick(ctx), .35, .25);
-  else if (bufs.room1 && bufs.room2) {
-    // 왼쪽 녹음이 더 크므로 양쪽에서 비슷한 세기로 들리게 맞춥니다.
-    place(bufs.room1, -.55, .37);
-    place(bufs.room2, .55, .49);
-  } else place(bufs.room1 || bufs.room2 || synthHum(ctx), 0, .45);
+  if (clock) return place(bufs.clock1, .35, .25);
+  if (bufs.room1 && bufs.room2) {
+    // 실제 파일의 42Hz~4.6kHz 구간 RMS는 room1 -24.8dB, room2 -25.7dB입니다.
+    // 약 0.9dB의 차이만 상쇄하여 좌우 소리를 균형 있게 유지합니다.
+    place(bufs.room1, -.55, .43);
+    return place(bufs.room2, .55, .48);
+  }
+  return place(bufs.room1 || bufs.room2, 0, .45);
 }
 function startBeds() {
-  if (beds || !running || paused) return;
-  bed('hum'); bed('clock'); beds = true;
+  if (!running || paused) return;
+  for (const name of ['hum','clock']) if (!beds.has(name) && bed(name)) beds.add(name);
 }
 
 // ───────── 스케줄 ─────────
@@ -231,7 +232,8 @@ export function startNoise(lv) {
   for (let i = 0; i < 3; i++) writer(table.splice(Math.floor(Math.random() * table.length), 1)[0], i);
   if (levels.paper) warmPages();
   within(load(['room', 'clock']), 1800).then(() => { if (levels === me) startBeds(); }).catch(() => {});
-  load();
+  // 늦게 도착하는 원본은 다음에 한 번만 시작합니다. 중단한 시험의 소리를 다시 켜지 않아요.
+  load().then(() => { if (levels === me) startBeds(); }).catch(() => {});
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;
@@ -244,7 +246,7 @@ export function setMaster(v) {
 }
 function stopScene() {
   stopPreview(); stopOpening();
-  stage?.stopAll(); beds = false;
+  stage?.stopAll(); beds.clear();
 }
 export function stopNoise() {
   running = false;
