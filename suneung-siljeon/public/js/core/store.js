@@ -7,7 +7,7 @@ export const store = {
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
       if (!hasMemory(k)) was[k] = seen(k);
-      mem[k] = v;
+      mem[k] = v; syncExitListener();
       if (Date.now() - warned > 30000) { // 한 번만 알리면 그 뒤에 적은 것이 사라지는 줄 몰라요
         warned = Date.now();
         import('./ui.js').then(m => m.toast('저장 공간이 부족해 이 기기에 저장할 수 없습니다. 기록 화면에서 백업을 받아 두세요')).catch(() => {});
@@ -61,6 +61,7 @@ export const store = {
       return { ok: false, rollback };
     }
     for (const [k] of all) { const name = k.slice(3); delete mem[name]; delete was[name]; changed(name); }
+    syncExitListener();
     return { ok: true };
   },
 };
@@ -123,11 +124,28 @@ async function syncOnce() {
 let warned = 0;
 export const mem = Object.create(null);
 const was = Object.create(null);
+// 시험 임시답안 외에 공부·암기 등도 공간 부족으로 메모리에 남을 수 있습니다.
+// 저장이 해결되면 종료 경고를 즉시 해제하고 일반 탐색에는 영향을 주지 않습니다.
+let exitListener = false;
+function guardLocalExit(e) {
+  flush();
+  if (Object.keys(mem).some(hasMemory)) { e.preventDefault(); e.returnValue = ''; }
+}
+function syncExitListener() {
+  const needed = Object.keys(mem).length > 0;
+  if (needed === exitListener) return;
+  exitListener = needed;
+  if (needed) globalThis.addEventListener?.('beforeunload', guardLocalExit);
+  else globalThis.removeEventListener?.('beforeunload', guardLocalExit);
+}
+globalThis.document?.addEventListener?.('visibilitychange', () => {
+  if (globalThis.document.visibilityState === 'visible' && Object.keys(mem).length) flush();
+});
 const seen = k => { try { return JSON.stringify([localStorage.getItem('md.' + k), localStorage.getItem('md.owner')]); } catch { return ''; } };
 function hasMemory(k) {
   if (!Object.hasOwn(mem, k)) return false;
   if (seen(k) === was[k]) return true;
-  delete mem[k]; delete was[k]; return false;
+  delete mem[k]; delete was[k]; syncExitListener(); return false;
 }
 function flush() {
   for (const k of Object.keys(mem)) try {
@@ -136,9 +154,11 @@ function flush() {
     delete mem[k]; delete was[k];
     if (same) changed(k);
   } catch {}
+  syncExitListener();
 }
 function clearMemory() {
   for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; }
+  syncExitListener();
   clearTimeout(syncT); syncT = null; warned = 0; syncProblem = ''; // 앞 계정의 안내가 다음 계정에 보이지 않게 해요
 }
 acct.onLocalWipe(clearMemory);
