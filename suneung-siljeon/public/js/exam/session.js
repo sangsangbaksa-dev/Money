@@ -8,7 +8,7 @@ import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
 import { ac, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper, paperInfo, paperInfoMismatch } from '../lib/paper.js';
-import { keepAwake } from '../services/device.js';
+import { keepAwake, wakeLockState } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
 import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHands, showKeys, skipPast, suddenEvent } from './guard.js';
 import { breakTimes, cueClock, eventDue } from './timing.js';
@@ -96,6 +96,16 @@ export function bindStrip(el, sess) {
     t.value = v; if (!sess.tx) { S.cur = +t.dataset.q; markCur(false); } set(t.dataset.q, v);
   };
 }
+// 휴대폰을 실제 손목시계처럼 쓰는 동안 브라우저가 자동 잠금을 막지 못하면 알립니다.
+function paintWakeWarning() {
+  const el = $('#wake-warning'); if (!el) return;
+  const state = wakeLockState(), watch = $('.examtop.watch-only') || $('.breakv');
+  const text = !watch ? '' : state === 'unsupported'
+    ? '이 브라우저는 화면 꺼짐 방지를 지원하지 않습니다. 기기의 자동 잠금 설정을 확인하세요.'
+    : state === 'unavailable' ? '화면 꺼짐 방지를 켜지 못했습니다. 기기의 자동 잠금 설정을 확인하세요.' : '';
+  if (el.textContent !== text) el.textContent = text;
+  el.hidden = !text;
+}
 export function exam(scheduledStart) {
   delete app.dataset.omrHidden;
   const sess = S.run.queue[S.run.i];
@@ -141,6 +151,7 @@ export function exam(scheduledStart) {
     <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
+    <p id="wake-warning" class="wake-warning" role="status" hidden></p>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : digital ? '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.' : '본령 전입니다. 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
@@ -279,6 +290,7 @@ export function exam(scheduledStart) {
   const dw = { q: 0, at: 0 }; // 지금 문항에 머문 시작 시각
   const step = () => {
     if (!$('#remain')) return;
+    paintWakeWarning();
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
     const current = cue(el), left = total - el;
@@ -350,6 +362,7 @@ export function breakView(item) {
     <div><div class="muted">다음 본령까지</div><strong id="br" role="timer" aria-label="다음 본령까지">${fmt((nextStart - Date.now()) / 1000)}</strong></div>
     <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}
       ${wait > 0 ? `<br><span class="muted">본령 ${wait}분 전에 시험 화면이 열립니다.</span>` : ''}</p>
+    <p id="wake-warning" class="wake-warning" role="status" hidden></p>
     ${next ? `<div class="coach"><b>${/쉬는|점심/.test(item.brk) ? '쉬는 시간 루틴' : '다음 과목 준비'}</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
     <div class="row"><button class="btn" id="stop">그만하고 채점</button><button class="btn pri" id="skip">${wait > 0 ? '다음 과목 준비' : '바로 다음 과목'}</button></div></div>`;
   const advance = manual => {
@@ -360,6 +373,7 @@ export function breakView(item) {
   $('#skip').onclick = () => advance(true);
   $('#stop').onclick = async () => { if (await ask('남은 교시는 보지 않고 지금까지 본 교시만 채점하시겠습니까?', '채점하기') && S.run?.queue[S.run.i] === item) { silence(); S.run.i = S.run.queue.length; saveRun(true); go('score'); } };
   runClock(() => {
+    paintWakeWarning();
     const now = Date.now();
     if (now >= end) advance(false);
     else $('#br').textContent = fmt((nextStart - now) / 1000);
