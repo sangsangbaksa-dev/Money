@@ -17,7 +17,7 @@ import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
-import { newRecordId, startOwner } from './draft.js';
+import { bindDraftWarning, draftWarningMarkup, newRecordId, startOwner } from './draft.js';
 
 export function makeSession(key, c) {
   const spec = subjectSpec(S.SYSK, key, c.mathLayout);
@@ -161,6 +161,7 @@ export function exam(scheduledStart) {
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
+    ${draftWarningMarkup()}
     <div id="audio-warning" class="wake-warning audio-warning" hidden><span id="audio-warning-text" role="status"></span><button type="button" class="btn" id="audio-resume">소리 다시 켜기</button></div>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
@@ -314,7 +315,7 @@ export function exam(scheduledStart) {
     $('#lap').textContent = `랩 ${sess.laps.length}`; toast(`랩 ${sess.laps.length} · ${fmt(el - (sess.laps.at(-2)?.t || 0))}`);
     try { navigator.vibrate?.(15); } catch {}
   };
-  keepAwake(true);
+  bindDraftWarning(); keepAwake(true);
   // 이미 한 안내(종료 10분·5분 전, 듣기 끝)는 교시에 남겨 둬요. 나갔다 돌아와도 다시 울리지 않게
   const said = (sess.said ??= {});
   // 바로 시작도 새 시험이면 본령을 울립니다. 지난 본령은 화면 복귀·새로고침 때 반복하지 않습니다.
@@ -411,8 +412,10 @@ export function breakView(item) {
     <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}
       ${wait > 0 ? `<br><span class="muted">본령 ${wait}분 전에 시험 화면이 열립니다.</span>` : ''}</p>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
+    ${draftWarningMarkup()}
     ${next ? `<div class="coach"><b>${/쉬는|점심/.test(item.brk) ? '쉬는 시간 루틴' : '다음 과목 준비'}</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
     <div class="row"><button class="btn" id="stop">그만하고 채점</button><button class="btn pri" id="skip">${wait > 0 ? '다음 과목 준비' : '바로 다음 과목'}</button></div></div>`;
+  bindDraftWarning();
   const advance = manual => {
     if (S.run?.queue[S.run.i] !== item) return;
     if (manual) silence();
