@@ -18,6 +18,7 @@ try{
   const initial=await state(),id=initial.queue[0].recordId;
   if(prep!=='0'){
     assert.equal(await p.locator('#phase').textContent(),'본령까지');
+    assert.equal(await p.locator('#remain').getAttribute('aria-label'),'본령까지 남은 시간');
     assert.equal(await p.locator('#submit').isDisabled(),true);
     // DOM event injection and direct finish helper must still refuse pre-start completion.
     await p.evaluate(async()=>{const b=document.querySelector('#submit');b.dispatchEvent(new MouseEvent('click',{bubbles:true}));(await import('/js/exam/guard.js')).finishSession();});
@@ -26,6 +27,7 @@ try{
     if(manual)await p.click('#nowstart');else await p.clock.fastForward(61_000);
     await p.waitForFunction(()=>document.getElementById('phase').textContent==='남은 시간'&&!document.getElementById('submit').disabled);
   }else assert.equal(await p.locator('#submit').isEnabled(),true);
+  assert.equal(await p.locator('#remain').getAttribute('aria-label'),'남은 시험 시간');
   await p.locator('#submit').tap();await p.locator('.dlg [data-a="1"]').tap();await p.waitForSelector('#paste');
   const finished=await state();assert.equal(finished.done[0].recordId,id);assert.ok(finished.done[0].endedAt>=finished.done[0].t0);assert.ok(finished.done[0].used>=0);assert.deepEqual(errors,[]);
   console.log('  ok',mode,prep,manual?'지금 시작':'시간 경과');

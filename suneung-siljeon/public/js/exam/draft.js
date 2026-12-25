@@ -1,5 +1,6 @@
 // 기기에만 남기는 시험 임시 저장본. 다른 계정이나 다른 탭의 답안을 덮어쓰지 않습니다.
 import { S } from '../core/state.js';
+import { store } from '../core/store.js';
 import { ask, examFocusCover, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
@@ -55,7 +56,20 @@ export async function canStart(trigger) {
   if (!current()) return changed();
   if (hasDraftProblem() && !await ask('이전 임시 답안을 복원하지 못했습니다. 새 시험을 시작하면 보관 중인 원본이 교체됩니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   if (!current()) return changed();
-  if (pendingRun() && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
+  let storedPending = false;
+  try {
+    const saved = JSON.parse(snapshot)?.run;
+    if (saved && ownRun(saved) && Array.isArray(saved.queue) && Array.isArray(saved.done)) {
+      // A committed record (or explicit deletion) is not an ungraded draft;
+      // the last cleanup write may have failed after the record was saved.
+      const rows = store.get('records', []), deleted = store.get('deleted', []);
+      const ids = new Set([...(Array.isArray(rows) ? rows.map(r => r?.id) : []), ...(Array.isArray(deleted) ? deleted : [])]);
+      storedPending = pendingRun({ ...saved, done: saved.done.filter(s => !s?.recordId || !ids.has(s.recordId)) });
+    }
+  } catch {}
+  // Defensive: even if a view lost its in-memory run, the durable pending
+  // snapshot remains authoritative for destructive replacement confirmation.
+  if (!hasDraftProblem() && (pendingRun() || storedPending) && !await ask('새 시험을 시작하면 진행 중인 시험과 채점하지 않은 답안이 사라집니다. 새 시험을 시작하시겠습니까?', '새 시험 시작')) return false;
   return current() || changed();
 }
 

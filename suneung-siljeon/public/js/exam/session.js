@@ -148,6 +148,7 @@ export function exam(scheduledStart) {
   const paperMode = !digital && !paperOn;
   const tabletToggle = digital && !tr && !paperOn && examDevice() === 'tablet';
   const watchOnly = paperMode || (tabletToggle && sess.omrHidden === true);
+  const initialAt=Date.now(),initialWait=Math.max(0,Math.ceil(((sess.t0??begin??(initialAt+prep*1000))-initialAt)/1000));
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
   const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
@@ -159,7 +160,7 @@ export function exam(scheduledStart) {
   app.innerHTML = `
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">남은 시간</span><strong id="remain" role="timer" aria-label="남은 시험 시간">${fmt(total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">${initialWait?'본령까지':'남은 시간'}</span><strong id="remain" role="timer" aria-label="${initialWait?'본령까지 남은 시간':'남은 시험 시간'}">${fmt(initialWait||total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
@@ -346,6 +347,8 @@ export function exam(scheduledStart) {
     paintWakeWarning();
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
+    const clockLabel=el<0?'본령까지 남은 시간':'남은 시험 시간';
+    if($('#remain').getAttribute('aria-label')!==clockLabel)$('#remain').setAttribute('aria-label',clockLabel);
     const current = cue(el), left = total - el;
     $('#submit').disabled = el < 0;
     // 타종·안내가 울리는 경계에는 2초 저장 제한을 적용하지 않습니다.

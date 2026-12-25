@@ -12,6 +12,7 @@ import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicke
 import { shortVal } from './omr.js';
 import { candidateChoiceIssue } from './candidate.js';
 import { startRun } from './session.js';
+import { hasNext } from './resume.js';
 import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
@@ -33,6 +34,8 @@ export function myAnswer(sess, q) {
   const n = m[0]; return Number.isInteger(n) && n >= 1 && n <= (sess.spec.nch?.[q] === 4 ? 4 : 5) ? String(n) : '오류';
 }
 export function score() {
+  // A stale #score URL must never grade earlier periods while another period is live.
+  if (hasNext(S.run)) return go(isCurrent() ? 'exam' : 'setup');
   if (!S.run || !S.run.done.length) return go('records');
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
@@ -422,7 +425,12 @@ export function resultView(rec) {
     }
     if (await canStart(e.currentTarget)) startRun(again.mode, { ...again.cfg, omr: again.cfg.omr === 'transfer' ? 'digital' : again.cfg.omr });
   });
-  $('#next').onclick = () => (more ? (score(), focusGradeTitle(), window.scrollTo(0, 0)) : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
+  $('#next').onclick = () => {
+    if (!isCurrent()) return go('setup');
+    if (hasNext(S.run)) return go('exam');
+    if (more || S.run?.done.some(s => !s.saved)) { score(); focusGradeTitle(); window.scrollTo(0, 0); }
+    else { S.run = null; store.set('recPick', rec.subject); go('records'); }
+  }; // 분석은 방금 본 과목으로 열어요
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
     let r = 'fail';
     try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }

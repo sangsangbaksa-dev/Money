@@ -10,7 +10,7 @@ import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
 import { quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
-import { goalRecs } from '../widgets/stats.js';
+import { goalRecs, goalScope } from '../widgets/stats.js';
 import { accountGuard } from '../lib/account-task.js';
 import { badPhoto, fileKeys } from './photo.js';
 
@@ -51,7 +51,8 @@ export function askCardHTML() {
 }
 export async function runPlan(btn) {
     const g = goalsData(), R = recs(), by = Object.create(null), latest = Object.create(null); R.forEach(x => (by[x.subject] ||= []).push(x));
-    for (const s in by) { const r = goalRecs(s, by[s], g.targets[s]).at(-1) || by[s].at(-1); latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
+    const scope = goalScope(g.dday, store.get('cfg', {}));
+    for (const s in by) { const r = g.targets[s] > 0 ? goalRecs(s, by[s], g.targets[s], scope).at(-1) : by[s].at(-1); if (r) latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
     const weak = wrongSummary(R, true).units;
     const log = studyLog(), pomo = store.get('st.pomo', []), wkBy = Object.create(null);
     [...log, ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...liveStudyRows(log,pomo)].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
