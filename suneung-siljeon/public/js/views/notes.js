@@ -89,19 +89,21 @@ export function notes(options) {
       }
       if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
+        const unit = $('[name=unit]', card).value.trim(); // 클릭 시점의 단원으로 검증하고 요청해요.
         const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!current() || !b.isConnected) return;
-        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit: it.unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
+        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
         if (current() && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;
+        const unit = $('[name=unit]', card).value.trim(); // 클릭 시점의 단원으로 검증하고 요청해요.
         const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
-        if (!image && !it.unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
+        if (!image && !unit) return toast('문제 사진을 선택하거나 단원을 입력해 주세요. 비슷한 문제를 만들어 드립니다.');
         if (!current() || !b.isConnected) return;
-        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit: it.unit, short: !!it.short, ...IMG(image) }, b);
+        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit, short: !!it.short, ...IMG(image) }, b);
         if (current() && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
     };
