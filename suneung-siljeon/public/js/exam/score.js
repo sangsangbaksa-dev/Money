@@ -46,7 +46,7 @@ export function score() {
     <p class="muted">정답을 한 줄로 입력하거나 정답표를 그대로 복사해 붙여 넣으세요.${short.length ? ' 단답형은 띄어쓰기로 구분합니다.' : ''}${spec.mathLayout === 'sample28' ? ' 2028 공개 예시 배열(22~30번 단답형)로 채점합니다.' : ''} 아래 표에서 하나씩 고를 수도 있습니다.${paper ? ' 내 답도 같은 방식으로 입력합니다.' : ''}</p>
     <label>정답 한 번에 입력 <input id="paste" maxlength="8000" autocomplete="off" placeholder="${short.length ? '예: 13524 13524 13524 12 3 24' : '예: 13524 12345'}"></label>
     <div class="keyline"><small class="muted" id="keymsg" role="status">${sess.gradeDraft ? '입력하던 내용을 불러왔습니다' : ''}</small>${old && !sess.gradeDraft ? `<button type="button" class="btn sm" id="oldkey">지난번 ${esc(sess.title)} 정답 불러오기</button>` : ''}<button type="button" class="btn sm" id="keyclear">정답·배점 초기화</button></div>
-    ${paper ? `<label>내 답 한 번에 입력 <input id="mine" maxlength="8000" placeholder="같은 형식"></label><div class="keyline"><button type="button" class="btn sm" id="mineclear">내 답 지우기</button></div>` : ''}
+    ${paper ? `<label>내 답 한 번에 입력 <input id="mine" maxlength="8000" autocomplete="off" aria-describedby="mine-hint" placeholder="예: 12-45"></label><small class="muted" id="mine-hint">풀지 못한 문항은 - 로 남기세요. 단답형 답은 띄어 씁니다.</small><div class="keyline"><small class="muted" id="minemsg" role="status"></small><button type="button" class="btn sm" id="mineclear">내 답 지우기</button></div>` : ''}
     <button type="button" class="skipsub" id="skipgrade">채점 버튼으로 건너뛰기</button>
     ${!sess.ce ? '<p class="muted" id="point-note">기본 배점은 연습용입니다. 정확한 점수를 위해 정답표의 실제 배점을 붙여 넣거나 아래 배점을 확인하세요.</p>' : ''}
     <div class="keytbl" id="kt"></div>
@@ -56,6 +56,9 @@ export function score() {
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
   const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
+  const bulkWarnings = Object.fromEntries(Object.entries(isObj(draft?.bulkWarnings) ? draft.bulkWarnings : {}).filter(([k,v]) => (k === 'key' || (paper && k === 'mine')) && typeof v === 'string' && v.length <= 500));
+  if (bulkWarnings.key) { $('#keymsg').textContent = bulkWarnings.key; $('#keymsg').classList.add('bulk-warning'); }
+  if (bulkWarnings.mine) { $('#minemsg').textContent = bulkWarnings.mine; $('#minemsg').classList.add('bulk-warning'); }
   let damaged = false;
   const scalar = v => typeof v === 'string' || typeof v === 'number';
   // 손상된 정답·배점을 빈 칸이나 숫자로 오인해 채점하지 않도록 표시합니다.
@@ -87,7 +90,7 @@ export function score() {
   if (damaged) $('#keymsg').textContent = recoveryText();
   const remember = () => {
     if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return;
-    sess.gradeDraft = { key, pts, mine, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
+    sess.gradeDraft = { key, pts, mine, bulkWarnings: { ...bulkWarnings }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
     saveRun(true);
   };
   $('.card.form').addEventListener('input', remember);
@@ -144,8 +147,12 @@ export function score() {
   kt.oninput = individual;
   kt.addEventListener('compositionend', e => { individual(e); remember(); });
   const msg = $('#keymsg'), args = { pts, spec, msg, draw, remember };
-  const resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true });
-  const resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, includePoints: false }) : null;
+  const warn = k => text => {
+    if (text) bulkWarnings[k] = text; else delete bulkWarnings[k];
+    $(k === 'key' ? '#keymsg' : '#minemsg')?.classList.toggle('bulk-warning', !!text);
+  };
+  const resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key') });
+  const resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine') }) : null;
   $('#keyclear').onclick = async () => {
     const edited = Object.values(key).some(Boolean) || Object.entries(pts).some(([q, v]) => +v !== spec.defaultPts(+q));
     if (edited && !await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.', '초기화')) return;
@@ -157,7 +164,7 @@ export function score() {
     if (Object.values(mine).some(Boolean) && !await ask('입력한 내 답을 지우시겠습니까? 정답과 배점은 남습니다.', '지우기')) return;
     if (!kt.isConnected || sess.saved || !isCurrent()) return;
     for (let q = 1; q <= spec.q; q++) mine[q] = '';
-    resetMine(); msg.textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
+    resetMine(); $('#minemsg').textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
   });
   $('#oldkey')?.addEventListener('click', e => {
     damaged = false;
@@ -182,6 +189,10 @@ export function score() {
     if (max <= 0) { toast('배점 합계가 0점입니다. 배점을 확인하세요.'); $('#kt [data-p]')?.focus(); return; }
     grading = true;
     try {
+      const warned = [bulkWarnings.key && '정답', bulkWarnings.mine && '내 답'].filter(Boolean);
+      if (warned.length && !await ask(`붙여넣기 경고가 남아 있습니다: ${warned.join(' · ')}. 아래 표의 답안과 배점이 정확한지 확인하셨습니까?`, '확인하고 채점', '표 확인')) {
+        $(bulkWarnings.key ? '#paste' : '#mine')?.focus(); return;
+      }
       if (max !== spec.max && !await ask(`입력한 배점 합계가 기준 만점(${spec.max}점)과 다릅니다. ${max}점 만점으로 저장하시겠습니까?`, `${max}점 만점`, '배점 수정')) return;
       const empty = Array.from({ length: spec.q }, (_, i) => i + 1).filter(q => !key[q]);
       if (empty.length && !await ask(`정답이 비어 있는 문항이 있습니다(${empty.slice(0, 5).join(', ')}번${empty.length > 5 ? ` 외 ${empty.length - 5}개` : ''}). 빈 문항을 오답으로 처리하시겠습니까?`, '그대로 채점')) return;
@@ -290,7 +301,7 @@ export function examExtras(rec, part) {
     t += `<div class="xbox lapres"><p class="xh">랩 ${rec.laps.length}개</p>${segs.map((x, i) => `<div class="goalrow"><span>${x.end ? '마지막' : `랩 ${i + 1}`}${x.q ? ` <small>~${esc(x.q)}번</small>` : ''}</span><div class="meter"><i style="width:${Math.round((x.d / mx) * 100)}%"></i></div><b>${fmt(x.d)}</b></div>`).join('')}</div>`;
   }
   const fx = [];
-  if (isObj(rec.away) && rec.away.n) fx.push(`<p class="xwarn">화면 이탈 ${rec.away.n}번 · 모두 ${fmt(rec.away.sec)}</p><small>실제 시험장에서는 휴대폰을 볼 수 없습니다. 다음에는 끝까지 화면을 유지하세요</small>`);
+  if (isObj(rec.away) && rec.away.n) fx.push(`<p class="xwarn">화면 이탈 ${rec.away.n}번 · 모두 ${fmt(rec.away.sec)}</p><small>화면이 꺼졌거나 다른 화면을 본 시간을 합산한 값입니다. 실제 풀이를 멈춘 시간과는 다를 수 있습니다.</small>`);
   if (rec.events) fx.push(`<p>돌발 상황 ${rec.events}번 속에서도 끝까지 풀었습니다</p>`);
   if (rec.reserve) { const left = Math.max(0, num(rec.limit) - num(rec.used)); fx.push(`<p>검토 ${rec.reserve}분 목표 · 남긴 시간 ${fmt(left)} ${left >= rec.reserve * 60 ? '<span class="pill up">지킴</span>' : '<span class="pill down">부족</span>'}</p>`); }
   if (fx.length) t += `<div class="xbox focusres"><p class="xh">집중 · 시간 관리</p>${fx.join('')}</div>`;

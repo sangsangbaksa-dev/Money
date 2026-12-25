@@ -38,7 +38,7 @@ export function awayBack(s, quiet) {
   s.awayAt = null;
   if (until <= start) return;
   const sec = Math.max(1, Math.round((until - start) / 1000)); s.away.n++; s.away.sec += sec;
-  if (!quiet) toast(`시험 중에 화면을 ${fmt(sec)} 벗어났습니다 · 실제 시험장에서는 휴대폰을 볼 수 없습니다`);
+  if (!quiet) toast(`화면을 ${fmt(sec)} 벗어났습니다. 시험 시간은 계속 흐르고 있었습니다.`);
 }
 // 한 교시의 방송·주변음·음소거를 함께 관리합니다. 영어 듣기에는 외부 음원을 재생합니다.
 export function examSound(sess, key, listenSec) {
@@ -157,7 +157,7 @@ document.addEventListener('keydown', e => {
 });
 export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
-  if (document.querySelector('.dlg')) return;
+  if (document.querySelector('.dlg,.examtop.watch-only')) return;
   const previous = document.activeElement;
   const d = document.createElement('div'); d.className = 'dlg';
   d.innerHTML = `<div class="dlgbox keysheet" role="dialog" aria-modal="true" aria-labelledby="keysh"><h3 id="keysh">시험 중 단축키</h3><dl class="keys">${EXAM_KEYS.map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><small class="muted">입력 칸에 글을 쓰는 중에는 단축키가 동작하지 않습니다</small><div class="dlgact"><button class="btn pri" data-a="1">닫기</button></div></div>`;
