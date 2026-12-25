@@ -89,6 +89,14 @@ try {
     $('#mute').click();
     check(audio.ambient && !audio.active, '음소거 해제 시 지난 방송 재생');
     cues('kor.start');
+    // 실제 70분 장시간 검증에서 정각 안내가 울리는 구간의 마지막 저장이 2초 제한으로 늦었습니다.
+    // 바로 새로고침해도 방금 재생한 안내 상태가 저장되어 있어야 합니다.
+    play('kor');
+    advance(4199.5);
+    advance(.6);
+    cues('kor.start,kor.w10');
+    check(JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].said.w10===1, '10분 전 방송 직후 상태가 저장 제한에 걸림');
+    restore(); advance(.1); cues('kor.start,kor.w10');
     play('kor', { prep: 'pre' });
     advance(600);
     advance(300);

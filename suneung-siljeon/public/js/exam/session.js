@@ -324,6 +324,9 @@ export function exam(scheduledStart) {
     if (paperOn) app.style.setProperty('--extop', $('.examtop').offsetHeight + 'px'); // 휴대폰: 시험지/답안지 전환·도구막대가 시계 바로 아래 붙게
     const el = (Date.now() - sess.t0) / 1000;
     const current = cue(el), left = total - el;
+    // 타종·안내가 울리는 경계에는 2초 저장 제한을 적용하지 않습니다.
+    // 재생 직후 새로고침해도 같은 안내가 다시 울리지 않도록 먼저 남겨요.
+    if (current) saveRun(true);
     settleTapes(sess, Math.min(Date.now(), sess.t0 + total * 1000));
     if (left <= 0) {
       if (current?.id === 'end') say(current); else silence();
