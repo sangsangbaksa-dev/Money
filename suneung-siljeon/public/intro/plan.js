@@ -1,5 +1,5 @@
 import { DAY } from '../js/core/state.js';
-import { SUBJECTS28, validClock, clockMinutes } from '../js/domain/data.js';
+import { SUBJECTS28, validClock, clockMinutes, breakLabel } from '../js/domain/data.js';
 import { publicPage } from './public-page.js';
 import { savePlan } from './plan-image.js';
 
@@ -30,7 +30,7 @@ function schedule() {
     const min = spec ? spec.min : item.min;
     const a = cursor, b = cursor += min;
     const interval = display(a) + ' – ' + (a < 1440 ? display(b) : clock(b));
-    return { spec, min, interval, brk: item.brk };
+    return { spec, min, interval, brk: breakLabel(item.brk) };
   });
   return {
     rows, scope, label: labels[scope], start: clock(start), end: display(cursor),
@@ -64,7 +64,7 @@ function render() {
   }
   plan = schedule();
   $('#plan-end').textContent = plan.end;
-  $('#duration').textContent = '쉬는 시간 포함 ' + plan.duration;
+  $('#duration').textContent = '교시 사이 준비 포함 ' + plan.duration;
   $('#origin').textContent = plan.custom ? '내 연습 시각 기준' : '시간표(안) · 일반 수험생';
   $('#agenda-list').innerHTML = plan.rows.map(({ spec, brk, min, interval }) => spec ?
     `<div class="subject-row"><span>${spec.period}교시</span><b>${spec.name}</b>

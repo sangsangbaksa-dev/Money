@@ -25,6 +25,7 @@ try {
     finishSession();
   });
   await page.locator('.breakv').waitFor();
+  assert.equal(await page.locator('.breakv .lab').innerText(),'휴식·다음 교시 준비');
   for (const [width,height] of [[1920,1080],[1440,900],[1280,720],[768,1024],[390,844],[320,480]]) {
     await page.setViewportSize({width,height});
     for (const colorScheme of ['light','dark']) {

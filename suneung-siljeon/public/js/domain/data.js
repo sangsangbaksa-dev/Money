@@ -103,6 +103,10 @@ export function subjectSpec(sys, key, mathLayout) {
     defaultPts: n => n <= 3 ? 2 : n <= 13 || (n >= 22 && n <= 25) ? 3 : 4 };
 }
 
+// 한 교시 종료부터 다음 본령까지의 간격은 순수 휴식만이 아니라 입실·준비를 포함합니다.
+export const breakLabel = name => name === '쉬는 시간' ? '휴식·다음 교시 준비'
+  : name === '점심 시간' ? '점심·다음 교시 준비' : name;
+
 // 공개 시간표의 시각은 분 단위로 옮깁니다. 실제 시작은 사용자가 시험 시작을 누른 뒤에만 예약합니다.
 export const validClock = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 export const clockMinutes = v => +v.slice(0, 2) * 60 + +v.slice(3);

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 const js = new URL('../public/js/', import.meta.url);
 const { cueClock, eventDue, breakTimes } = await import(new URL('exam/timing.js', js));
 const { scriptFor } = await import(new URL('lib/broadcast.js', js));
+const { breakLabel } = await import(new URL('domain/data.js', js));
 
 // ── 방송 시각: 본령·10분 전·5분 전·종료령, 늦게 깨어나면 지난 방송은 건너뜀 ──
 {
@@ -114,7 +115,7 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
   const show = brk => {
     const item = { brk, min: 15 }, now = Date.now();
     fn('exam/session.js', 'breakView', { S: { run: { queue: [item, next], i: 0 } }, stopNoise() {}, keepAwake: on => awake.push(on), document: { body: { classList: { remove() {} } } },
-      breakTimes: () => ({ end: now + 60000, nextStart: now + 60000 }), app, fmt: String, esc: String, hhmm: String, BREAK_TIPS: { tam1: ['준비'] }, $: () => ({}), runClock() {} })(item);
+      breakTimes: () => ({ end: now + 60000, nextStart: now + 60000 }), app, fmt: String, esc: String, hhmm: String, breakLabel, BREAK_TIPS: { tam1: ['준비'] }, $: () => ({}), runClock() {} })(item);
     return app.innerHTML;
   };
   assert.match(show('쉬는 시간'), /<b>쉬는 시간 루틴<\/b>/);

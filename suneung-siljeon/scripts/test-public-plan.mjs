@@ -43,7 +43,7 @@ try {
     assert.equal(await p.inputValue('#day-start'), start);
     assert.equal(await p.textContent('#plan-end'), end);
     const duration = { day5: '9시간 25분', day: '8시간 30분', fourth: '2시간 20분' };
-    assert.equal(await p.textContent('#duration'), '쉬는 시간 포함 ' + duration[range]);
+    assert.equal(await p.textContent('#duration'), '교시 사이 준비 포함 ' + duration[range]);
     assert.equal((await intervals()).length, { day5: 7, day: 6, fourth: 3 }[range]);
     const standard = range === 'fourth' ? '14:50' : '08:40';
     const params = new URLSearchParams({ practice: range }); if (start !== standard) params.set('start', start);
@@ -58,6 +58,7 @@ try {
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, height]);
     const texts = await p.evaluate(() => window.drawn);
     assert.ok((await intervals()).every(t => texts.includes(t)), '이미지에 교시별 시간이 누락됨');
+    assert.ok((await p.locator('.break-row').allTextContents()).every(t=>texts.some(s=>String(s).replace(/\s+/g,'')===t.replace(/\s+/g,''))), '이미지에 교시 사이 준비 표시 누락');
     assert.doesNotMatch(texts.join(' '), /private|source=|localhost/);
   }
 
@@ -80,6 +81,10 @@ try {
     '15:35 – 16:15', '16:30 – 17:10', '17:35 – 18:05']);
   assert.deepEqual(await p.locator('.subject-row small').allTextContents(), ['45문항 · 80분', '30문항 · 100분',
     '45문항 · 70분', '20문항 · 30분', '25문항 · 40분', '25문항 · 40분', '20문항 · 30분']);
+  assert.deepEqual(await p.locator('.break-row').allTextContents(),[
+    '휴식·다음 교시 준비 · 30분','점심·다음 교시 준비 · 60분','휴식·다음 교시 준비 · 30분',
+    '한국사 회수·통합사회 배부 · 15분','통합사회 회수·통합과학 배부 · 15분','휴식·다음 교시 준비 · 25분']);
+  assert.match(await p.locator('.plan-caption').innerText(),/식사 50분/);
   await image('day5-0840', 1754);
   await p.emulateMedia({ media: 'print' });
   assert.equal(await p.locator('.settings:visible, .jump-in:visible, #guide:visible').count(), 0);
