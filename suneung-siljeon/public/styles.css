@@ -927,3 +927,10 @@ body[data-view=welcome] #tabs{display:none}
   body:not([data-view=exam]) #app :is(.btn,.chipb,.link,button:not(.b)){white-space:normal;height:auto}
   body:not([data-view=exam]) #app :is(.row,.nh,.retry,.airow,.ch){flex-wrap:wrap}
 }
+
+/* 기기 저장 오류가 계속될 때만 표시. 시험 화면에는 별도 시험 저장 안내가 있습니다. */
+.local-save-warning{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;max-width:760px;width:calc(100% - 24px);margin:12px auto 0;padding:10px 12px;border-radius:12px;background:var(--warnsoft);color:var(--warn);font-size:14px;text-align:center}
+.local-save-warning span{min-width:0;overflow-wrap:anywhere}
+.local-save-warning .btn{min-height:44px;white-space:normal}
+body[data-view=exam] .local-save-warning,body.printing .local-save-warning{display:none!important}
+@media(min-width:1000px){.local-save-warning{width:min(944px,calc(100vw - 308px));max-width:none;margin-left:max(260px,calc(50vw - 520px + 110px));margin-right:40px;margin-top:24px}}

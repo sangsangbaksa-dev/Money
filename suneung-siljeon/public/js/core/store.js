@@ -133,13 +133,23 @@ function guardLocalExit(e) {
 }
 function syncExitListener() {
   const needed = Object.keys(mem).length > 0;
+  const banner = globalThis.document?.getElementById?.('local-save-warning');
+  const retry = globalThis.document?.getElementById?.('local-save-retry');
+  if (banner) {
+    const focused = retry && document.activeElement === retry;
+    banner.hidden = !needed;
+    if (retry) retry.onclick = () => flush();
+    if (!needed && focused) {
+      const heading = document.querySelector('#app h1'); if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+    }
+  }
   if (needed === exitListener) return;
   exitListener = needed;
   if (needed) globalThis.addEventListener?.('beforeunload', guardLocalExit);
   else globalThis.removeEventListener?.('beforeunload', guardLocalExit);
 }
 globalThis.document?.addEventListener?.('visibilitychange', () => {
-  if (globalThis.document.visibilityState === 'visible' && Object.keys(mem).length) flush();
+  if (Object.keys(mem).length) flush();
 });
 const seen = k => { try { return JSON.stringify([localStorage.getItem('md.' + k), localStorage.getItem('md.owner')]); } catch { return ''; } };
 function hasMemory(k) {
