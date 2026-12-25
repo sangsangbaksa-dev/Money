@@ -16,7 +16,9 @@ async function check(name, data, fn) {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await localMode(ctx);
     await ctx.addInitScript(s => { if (sessionStorage.getItem('seeded')) return; for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); }, { seenWelcome: true, mig: 1, ...data });
     const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(3000); p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base + '#home'); await p.waitForSelector('body[data-view] #app > *');
+    // CI의 병렬 브라우저 준비는 느릴 수 있으므로 최초 앱 진입에만 별도 시간을 허용합니다. 실제 조작 검사는 3초 그대로.
+    await p.goto(base + '#home', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await p.waitForSelector('body[data-view] #app > *', { timeout: 10000 });
     p.nav = async v => { for (const h of ['home', v]) { await p.evaluate(h => { location.hash = h; }, h); await p.waitForFunction(h => document.body.dataset.view === h, h); } };
     p.ls = k => p.evaluate(k => JSON.parse(localStorage.getItem('md.' + k)), k);
     p.put = (k, v) => p.evaluate(([k, v]) => localStorage.setItem('md.' + k, JSON.stringify(v)), [k, v]);

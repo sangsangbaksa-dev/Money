@@ -17,7 +17,8 @@ import * as acct from './lib/account.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
 import { restoreRun } from './exam/resume.js';
-import { exam } from './exam/session.js';
+import { exam, examAudioWanted } from './exam/session.js';
+import { audioPlaybackState } from './lib/noise.js';
 import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
@@ -184,8 +185,11 @@ function resumeRun(notify) {
     if (view() === 'exam') {
       // 휴대폰 복귀 안내가 늦게 도착해 더 최근의 방송·저장 안내를 덮지 않도록 합니다.
       const notice = $('#exam-notice');
-      if (notice && !notice.hidden) return;
-      return toast(`보던 시험으로 돌아왔습니다.${r.noise || (r.cfg.voice && r.cfg.voice !== 'off') ? ' 화면을 한 번 누르면 소리가 다시 켜집니다.' : ''}`);
+      if ((notice && !notice.hidden) || $('.examtop.watch-only') || !examAudioWanted(r, r.queue[r.i])) return;
+      const state = audioPlaybackState();
+      if (state === 'running') return;
+      if (state === 'unsupported' || state === 'closed') return toast('보던 시험으로 돌아왔습니다. 시험장 소리를 재생할 수 없어 화면으로 안내합니다.');
+      return toast('보던 시험으로 돌아왔습니다. 화면을 한 번 누르면 소리가 다시 켜집니다.');
     }
     if (view() === 'score' && live) return toast('시험 시간이 끝나 채점 화면으로 이동했습니다.');
     if (!['home', 'setup'].includes(view())) return;

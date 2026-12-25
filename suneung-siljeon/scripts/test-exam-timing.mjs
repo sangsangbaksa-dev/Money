@@ -126,6 +126,9 @@ try {
     check(!audio.ambient, '25분 전 배경음 재개');
     advance(1);
     check(audio.ambient && $('#lchip').hidden, '25분 후 배경음 미복원');
+    check(JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].said.lisEnd===1, '영어 듣기 종료 상태가 저장 제한에 걸림');
+    restore(); advance(.1);
+    check(!$('#banner').textContent.includes('듣기 평가가 끝났습니다') || $('#banner').hidden, '듣기 종료 안내를 새로고침 시 반복');
     cues('eng.ready,eng.lis');
     play('eng');
     check(!audio.active && !audio.ambient, '영어 바로 시작에서 안내 겹침');

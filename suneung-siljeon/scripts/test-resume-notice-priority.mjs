@@ -11,6 +11,11 @@ try{
  await p.evaluate(async()=>{const {toast}=await import('/js/core/ui.js');toast('원본 방송을 읽지 못해 화면으로 안내합니다.');window.fireResumeNotice();});
  assert.equal(await p.locator('#exam-notice').textContent(),'원본 방송을 읽지 못해 화면으로 안내합니다.');
  await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;window.fireResumeNotice();});
- assert.match(await p.locator('#exam-notice').textContent(),/보던 시험으로 돌아왔습니다/);
+ assert.equal(await p.locator('#exam-notice').isVisible(),false,'소리를 끈 시계 시험에 지연 복귀 알림이 다시 나타남');
+ // 디지털 시험에서 소리 재활성화 안내가 필요한 경우는 여전히 지원합니다.
+ const stop=async()=>{await p.click('#stop');await p.click('.dlg [data-a="1"]');await p.waitForFunction(()=>document.body.dataset.view==='home');};
+ const openDigital=async song=>{await p.goto('http://localhost/#setup');await p.waitForSelector('#f');await p.selectOption('[name=omr]','digital');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]',song);await p.selectOption('[name=voice]','bell');await p.selectOption('[name=noise]','off');await p.click('#f [type=submit]');await p.waitForSelector('#omr');await p.reload();await p.waitForSelector('#omr');await p.waitForFunction(()=>typeof window.fireResumeNotice==='function');};
+ await stop();await openDigital('kor');await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;window.fireResumeNotice();});assert.match(await p.locator('#exam-notice').textContent(),/소리/);
+ await stop();await openDigital('eng');await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;window.fireResumeNotice();});assert.equal(await p.locator('#exam-notice').isVisible(),false,'영어 듣기 중 복귀 안내가 소리를 켜라고 함');
  assert.deepEqual(errors,[]);console.log('RESUME NOTICE PRIORITY OK');
 }finally{await browser.close();}
