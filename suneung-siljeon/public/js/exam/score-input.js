@@ -26,7 +26,7 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     last = got; applied = input.value;
     const preserved = Object.keys(target).some(q => target[q] && !Object.hasOwn(got.key, q));
     const trouble = !!(r.why || r.over.length || r.extra || r.multi?.length || !Object.keys(r.key).length || preserved);
-    const answered = Object.values(r.key).filter(Boolean).length, blank = Object.keys(r.key).length - answered;
+    const answered = Object.values(r.key).filter(Boolean).length, blank = Math.max(0,spec.q - answered);
     const few = a => a.slice(0, 5).join(', ') + (a.length > 5 ? ` 외 ${a.length - 5}개` : '');
     const mineNote = r.why ? r.why.replaceAll('정답', '내 답') : !Object.keys(r.key).length ? '내 답을 읽을 수 없습니다. 예: 12-45' : [`내 답 ${answered}문항 입력 · 미응답 ${blank}칸`, r.multi?.length && `${few(r.multi)}번 중복 표시는 미응답으로 두었습니다`, r.over.length && `${few(r.over)}번은 보기 또는 답의 범위를 확인하세요`, r.extra && `문항 수(${spec.q})보다 ${r.extra}개 더 입력되었습니다`].filter(Boolean).join(' · ');
     const note = includePoints ? keyNote(r, spec.q) : mineNote;

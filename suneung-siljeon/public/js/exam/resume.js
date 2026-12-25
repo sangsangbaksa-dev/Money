@@ -12,7 +12,8 @@ import { customSpec } from './scan.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 보던 시험·채점 안 한 답안 되살리기 ─────────
-// 진행 중인 시간표는 6시간, 시작한 시험의 채점할 답안은 14일 동안 남겨 둬요.
+// 진행 중인 시간표는 6시간, 시작한 시험의 채점할 답안은 학생이 직접 저장하거나 버릴 때까지 남겨 둬요.
+// 오래전에 저장한 일정은 채점으로만 복원하며 새 교시를 자동 시작하지 않습니다.
 const LIVE_MS = 6 * 3600e3, KEEP_MS = 14 * 864e5;
 export const hasNext = r => !!r && Array.isArray(r.queue) && r.queue.slice(r.i).some(x => x && !x.brk);
 export const ungraded = r => (r?.done || []).filter(s => !s.saved);
@@ -69,7 +70,6 @@ export function restoreRun(x, onInvalid = () => {}) {
   const invalid = () => { onInvalid(); return null; };
   if (!ownRun(r)) return null;
   if (!validStamp(at)) return invalid();
-  if (!(age < KEEP_MS)) return null;
   if (!Array.isArray(r?.queue) || r.queue.some(q => !object(q)) || !Number.isInteger(r.i) || r.i < 0 || r.i > r.queue.length) return invalid();
   if (!r.cfg || typeof r.cfg !== 'object' || Array.isArray(r.cfg) || !['suneung','naesin'].includes(r.mode)) return invalid();
   if (r.done != null && !Array.isArray(r.done)) return invalid();
@@ -83,7 +83,7 @@ export function restoreRun(x, onInvalid = () => {}) {
   for (const q of r.done) if (typeof q.recordId === 'string' && q.recordId && committed.has(q.recordId)) { q.saved = true; delete q.gradeDraft; }
   // 시각을 정해 둔 시간표는 6시간 넘게 닫아 두어도 아직 끝나지 않은 교시가 있으면 그 교시부터 이어 봅니다.
   // 이미 지난 교시는 시험 화면이 건너뜁니다.
-  const upcoming = r.queue.slice(r.i).some(q => !q.brk && !q.saved && validStamp(stamp(q.at)) && stamp(q.at) + Number(q.spec?.min) * 60000 > Date.now());
+  const upcoming = age < KEEP_MS && r.queue.slice(r.i).some(q => !q.brk && !q.saved && validStamp(stamp(q.at)) && stamp(q.at) + Number(q.spec?.min) * 60000 > Date.now());
   if (!(age < LIVE_MS) && !upcoming) {
     const q = r.queue[r.i], start = stamp(q?.t0);
     // 오래 닫아 둔 시험은 남은 교시를 새로 시작하지 않되, 이미 시작한 교시의

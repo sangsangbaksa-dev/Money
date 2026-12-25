@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';import path from 'node:path';import {readFile} from 'node:fs/promises';
 const root=fileURLToPath(new URL('../public/',import.meta.url)),{chromium}=createRequire(import.meta.url)('playwright'),browser=await chromium.launch();
 try{
- for(const mode of ['time','missing','missingLap','hole','tape','expired','saved']){
+ for(const mode of ['time','missing','missingLap','hole','tape','expiredInconsistent','saved']){
   const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',acceptDownloads:true}),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'application/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root))return r.abort();return r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''}));});
   await p.addInitScript(()=>{if(!localStorage.getItem('md.mig')){localStorage.setItem('md.mig','1');localStorage.setItem('md.seenWelcome','true');}});
@@ -16,7 +16,8 @@ try{
    if(mode==='missingLap'){delete s.t0;s.marks={};s.tm={};s.tf={};s.edits=0;s.laps=[{t:3,q:null}];}
    if(mode==='hole')d.run.queue.unshift(null);
    if(mode==='tape'){s.t0=String(s.t0);s.tapes={1:{at:String(Date.now()+800),value:'4'},2:{at:'bad',value:5},3:{at:1,value:4},4:{at:Date.now()+800,erase:true,value:5},5:{at:Date.now()+800,erase:false,value:0}};}
-   if(mode==='expired')d.at=Date.now()-15*86400000;
+   // A timestamp earlier than the exam start is corrupt, not a valid aged draft.
+   if(mode==='expiredInconsistent')d.at=Date.now()-15*86400000;
    if(mode==='saved'){d.run.i=1;d.run.done=[s];s.saved=true;d.run.done[0].saved=true;}
    const raw=JSON.stringify(d);localStorage.setItem('md.examRun',raw);return raw;
   },mode);
@@ -31,7 +32,7 @@ try{
     const run=await p.evaluate(async()=>(await import('/js/core/state.js')).S.run);assert.equal(typeof run.queue[0].t0,'number');
   }else{
     await p.evaluate(()=>location.hash='setup');await p.waitForSelector('#f');
-    const damaged=['time','missing','missingLap','hole'].includes(mode);assert.equal(await p.locator('#draft-export').count(),damaged?1:0);
+    const damaged=['time','missing','missingLap','hole','expiredInconsistent'].includes(mode);assert.equal(await p.locator('#draft-export').count(),damaged?1:0);
     if(damaged){
       assert.equal(await p.evaluate(()=>localStorage.getItem('md.examRun')),original);
       assert.match(await p.locator('.resumerun').textContent(),/복원하지 못했습니다/);
@@ -44,5 +45,5 @@ try{
   }
   assert.deepEqual(errors,[]);await p.close();
  }
- console.log('DRAFT DAMAGE OK · 원본 다운로드/교체 확인, 정상 만료, 저장 완료, 손상 테이프 복구');
+ console.log('DRAFT DAMAGE OK · 원본 다운로드/교체 확인, 오래된 손상 시각 보호, 저장 완료, 손상 테이프 복구');
 }finally{await browser.close();}
