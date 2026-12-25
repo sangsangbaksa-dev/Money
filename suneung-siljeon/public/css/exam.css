@@ -579,6 +579,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 .keyline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:-4px}
 .keyline:not(:has(button)):has(small:empty){display:none}
 .keyline small{font-size:13px}
+.keyline small.bulk-warning{color:var(--warn);background:var(--warnsoft);padding:6px 8px;border-radius:6px;line-height:1.5;overflow-wrap:anywhere}
 /* 휴대폰에서 150% 넘게 확대했을 때: 음소거 단추가 시계를 덮지 않고, 배점 칸을 누를 수 있게 */
 @media (max-width:250px){.examtop{grid-template-columns:1fr auto!important}.examtop .et-sub{display:none!important}.kr{grid-template-columns:1fr 1fr 1fr!important}.kr .kb{grid-column:1/-1;order:9}}
 

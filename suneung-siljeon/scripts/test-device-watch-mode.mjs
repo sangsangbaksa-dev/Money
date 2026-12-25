@@ -58,14 +58,14 @@ try{
    await pad.locator('#omr-display').tap();assert.equal(await pad.locator('#omr').isVisible(),false);assert.ok(await pad.locator('.watch-only').isVisible());
    assert.equal(await pad.locator('#omr-display').getAttribute('aria-expanded'),'false');
    assert.ok(await pad.evaluate(()=>document.querySelector('.examtop').getBoundingClientRect().top>=-1),'전환 뒤 교시 제목이 화면 위로 잘림');await audit(pad,'태블릿 시계 '+w);
-   await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('2');assert.deepEqual((await read(pad)).marks,before.marks,'숨긴 OMR에 키보드 답안 입력');
+   await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('?');assert.equal(await pad.locator('.keysheet').count(),0,'숨긴 OMR에서 단축키 팝업');await pad.keyboard.press('2');assert.deepEqual((await read(pad)).marks,before.marks,'숨긴 OMR에 키보드 답안 입력');
    assert.ok(await pad.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'시계 화면 넘침');
    const clock=(await pad.locator('.watch-only .ana').boundingBox());assert.ok(clock.width>=Math.min(w,h)*.28, '태블릿 시계가 지나치게 작음: '+clock.width);
    if(process.env.WATCH_SHOTS)await pad.screenshot({path:'/tmp/waldo-watch-'+w+'.png'});
    await pad.reload();await pad.waitForSelector('.watch-only');assert.equal(await pad.locator('#omr').isVisible(),false);
    const after=await read(pad);assert.deepEqual([after.t0,after.id,after.marks],[before.t0,before.id,before.marks]);
    await pad.locator('#omr-display').tap();await pad.waitForSelector('#omr .b.on[data-q="1"]');
-   await audit(pad,'태블릿 OMR '+w);assert.equal(await pad.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await pad.locator('#nm').inputValue(),'가상수험생');
+   await audit(pad,'태블릿 OMR '+w);await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('?');await pad.locator('.keysheet').waitFor();await pad.locator('.keysheet [data-a="1"]').click();assert.equal(await pad.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await pad.locator('#nm').inputValue(),'가상수험생');
    await pad.locator('#omr-display').tap();await pad.locator('#submit').tap();await pad.locator('.dlg [data-a="1"]').tap();await pad.waitForSelector('#paste');
    assert.equal(await pad.locator('#mine').count(),0,'화면만 전환했는데 채점 방식 변경');
    await pad.fill('#paste','3'+'1'.repeat(44));await pad.click('#grade-btn');await pad.waitForSelector('.scorebig');
