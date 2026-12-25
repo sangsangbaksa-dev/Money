@@ -266,6 +266,9 @@ article.note .nh b{display:inline-flex;align-items:center;gap:6px}
 .cerow{display:flex;align-items:center;gap:8px}
 .cerow span{flex:1;display:grid;gap:2px;min-width:0}
 .cerow small{font-size:12px}
+.cerow>span{min-width:0;overflow-wrap:anywhere}
+.cestarts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media(max-width:440px){.cerow>span,.cestarts{flex-basis:100%}}
 
 /* ───── 화면 시험지 (PDF·사진) + 필기 ───── */
 .expaper{position:relative;margin-bottom:12px}
