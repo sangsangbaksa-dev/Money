@@ -53,7 +53,7 @@ export function score() {
   ${draftWarningMarkup()}
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
   ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 필수 기재 사항 확인 필요</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
-  ${paper && !sess.ce ? `<section class="card paper-grade-exit" aria-label="시계·방송 시험 종료 선택"><p>시계·방송으로만 시험을 봤다면 채점을 미루거나, 이 과목은 점수 기록 없이 끝낼 수 있습니다.</p><div class="row"><button type="button" class="btn" id="grade-later">나중에 채점</button><button type="button" class="btn" id="grade-skip">이 과목 채점 건너뛰기</button>${skipAll ? `<button type="button" class="btn" id="grade-skip-all">남은 ${completedPaper.length}과목 채점 건너뛰기</button>` : ''}</div></section>` : ''}
+  ${paper ? `<section class="card paper-grade-exit" aria-label="시계·방송 시험 종료 선택"><p>시계·방송으로만 시험을 봤다면 채점을 미루거나, 이 과목은 점수 기록 없이 끝낼 수 있습니다.</p><div class="row"><button type="button" class="btn" id="grade-later">나중에 채점</button><button type="button" class="btn" id="grade-skip">이 과목 채점 건너뛰기</button>${skipAll ? `<button type="button" class="btn" id="grade-skip-all">남은 ${completedPaper.length}과목 채점 건너뛰기</button>` : ''}</div></section>` : ''}
   <div class="card form">
     <p class="muted">정답을 한 줄로 입력하거나 정답표를 그대로 복사해 붙여 넣으세요.${short.length ? ' 단답형은 띄어쓰기로 구분합니다.' : ''}${spec.mathLayout === 'sample28' ? ' 2028 공개 예시 배열(22~30번 단답형)로 채점합니다.' : ''} 아래 표에서 하나씩 고를 수도 있습니다.${paper ? ' 내 답도 같은 방식으로 입력합니다.' : ''}</p>
     <label>정답 한 번에 입력 <input id="paste" maxlength="8000" autocomplete="off" placeholder="${short.length ? '예: 13524 13524 13524 12 3 24' : '예: 13524 12345'}"></label>
