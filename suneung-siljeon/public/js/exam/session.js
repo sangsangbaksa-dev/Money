@@ -147,9 +147,11 @@ export function exam(scheduledStart) {
   ${tr ? stripHTML(sess) + `<div id="omrlock" class="omrlock card"${sess.tx ? ' hidden' : ''}><p>${sun ? "인적사항은 먼저 작성하고, 문항 답은 마지막에 OMR로 옮겨 적습니다." : "OMR 답안지는 마지막에 옮겨 적습니다."} 시험지에 답을 고르고, 다 풀면 옮겨 적기를 시작하세요. 종료 ${txTime} 전에 자동으로 열립니다.</p><button class="btn pri" id="tstart">OMR 옮겨 적기 시작</button></div>` : ''}
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지와 답안지(또는 인쇄용 OMR)에 푸세요.<br>시간이 끝나면 답을 입력해 채점합니다.</p></div>`}
-  <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  <div class="submitrow">${digital ? `<button type="button" class="btn big" id="review-sheet" aria-haspopup="dialog" aria-keyshortcuts="R" title="답안 검토 (R 키)"${tr && !sess.tx ? ' hidden' : ''}>답안 검토</button>` : ''}<button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
   if (recentNotice) toast(recentNotice);
   S.curSess = null; // 종이 답안지·쉬는 시간에 지난 교시 답안지가 단축키(1~5·↑↓)를 받지 않게
+  const review = $('#review-sheet');
+  if (review) review.onclick = () => { if (!$('.dlg')) checkSheet(sess, review); };
   if ($('#skipsub')) $('#skipsub').onclick = () => $('#submit')?.focus();
   if (digital && (!tr || sess.tx || sun)) renderOMR($('#omr'), sess, S.run.mode);
   if (digital && tr && !sess.tx && sun) $('#strip')?.before($('#omr'));
@@ -185,7 +187,7 @@ export function exam(scheduledStart) {
   const startTransfer = () => {
     const o = $('#omr'); if (sess.tx || !o || Date.now() < sess.t0 || Date.now() >= sess.t0 + total * 1000) return false;
     const active = document.activeElement, keep = o.contains(active) && /^(nm|hw|school|wid[0-7])$/.test(active?.id || '') ? active.id : null;
-    sess.tx = Date.now(); $('#omrlock').hidden = true; $('#skipsub').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
+    sess.tx = Date.now(); review.hidden = false; $('#omrlock').hidden = true; $('#skipsub').after(o); o.hidden = false; renderOMR(o, sess, S.run.mode); saveRun(true);
     try { if (keep) document.getElementById(keep)?.focus(); else o.scrollIntoView?.({ block: 'start' }); } catch {}
     return true;
   };

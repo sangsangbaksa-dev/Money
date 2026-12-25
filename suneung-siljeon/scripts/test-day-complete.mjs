@@ -53,7 +53,7 @@ try {
   for(const [i,[key,title,start,end]] of schedule.entries()){
     await to(start);
     await p.waitForFunction(async ({k,mode})=>{const {S}=await import('/core/state.js');return S.run?.queue[S.run.i]?.key===k&&document.querySelector(mode==='paper'?'#remain':mode==='transfer'?'#strip .sb[data-q="1"]':'#omr .b[data-q="1"]')},{k:key,mode});
-    const sess=await p.evaluate(async()=>{const {S}=await import('/core/state.js');const s=S.run.queue[S.run.i];return {title:s.title,recordId:s.recordId,q:s.spec.q,max:s.spec.max,short:s.spec.short||[],firstPts:s.spec.defaultPts(1),t0:s.t0};});
+    const sess=await p.evaluate(async()=>{const {S}=await import('/core/state.js');const s=S.run.queue[S.run.i];return {title:s.title,recordId:s.recordId,q:s.spec.q,max:s.spec.max,short:s.spec.short||[],firstPts:s.spec.defaultPts(1),secondPts:s.spec.defaultPts(2),t0:s.t0};});
     assert.equal(sess.title,title);
     assert.equal(sess.t0,at(start).getTime(),key+' 본령 시각');
     if(key==='math') assert.deepEqual(sess.short,[22,23,24,25,26,27,28,29,30]);
@@ -155,7 +155,7 @@ try {
     const got=records[i];assert.equal(got.id,r.recordId);assert.equal(got.subject,r.subject);assert.equal(got.total,r.q);
     assert.equal(got.max,r.max);assert.equal(got.right,r.q-1);assert.equal(got.score,r.max-r.firstPts);assert.equal(got.wrong.length,1);assert.equal(got.wrong[0].q,1);
     assert.equal(got.date,examDay);
-    if(mode==='transfer'){assert.equal(got.transfer,600);assert.deepEqual(got.mis,[{q:1,s:'1',o:'2',lost:r.firstPts},{q:2,s:'2',o:'1',lost:0}]);}
+    if(mode==='transfer'){assert.equal(got.transfer,600);assert.deepEqual(got.mis,[{q:1,s:'1',o:'2',lost:r.firstPts},{q:2,s:'2',o:'1',lost:0,gained:r.secondPts}]);}
     assert.ok(!JSON.stringify(got).includes('가상수험생'),'성적에 이름 남음');
   }
   const reportOrder=await p.locator('.rctbl tbody th').allTextContents();

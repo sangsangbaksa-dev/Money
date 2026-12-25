@@ -9,7 +9,8 @@ export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
 import { gradeOf, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
-import { shortVal } from './omr.js';
+import { myAnswer } from './sheet-review.js';
+export { myAnswer };
 import { startRun } from './session.js';
 import { canStart, isCurrent, newRecordId, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
@@ -17,12 +18,6 @@ import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
 
 // ───────── 채점 ─────────
-export function myAnswer(sess, q) {
-  if ((sess.spec.short || []).includes(q)) return shortVal(sess, q);
-  const m = sess.marks[q] || [];
-  if (m.length !== 1) return m.length ? '중복' : null;
-  const n = m[0]; return Number.isInteger(n) && n >= 1 && n <= (sess.spec.nch?.[q] === 4 ? 4 : 5) ? String(n) : '오류';
-}
 export function score() {
   if (!S.run || !S.run.done.length) return go('records');
   const sess = S.run.done.find(s => !s.saved);
@@ -220,10 +215,18 @@ export function score() {
     const qt = qtimes(sess.tf).filter(([q]) => q <= spec.q);
     if (qt.length) rec.qt = Object.fromEntries(qt.map(([q, s]) => [q, Math.round(s)]));
     rec.limit = spec.min * 60; if (sess.reserve) rec.reserve = sess.reserve; // 제한 시간(초)은 늘 남겨요. 리포트의 '시간이 빠듯했던 시험'이 이걸 봐요
-    if (sess.tr) { // 시험지 답과 OMR 답이 다른 문항 · 시험지 답이 정답이었으면 옮겨 적다 놓친 점수
+    if (sess.tr) {
       rec.transfer = sess.transfer ?? null; rec.mis = [];
-      for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
-        if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? pointCents(pts[q]) / 100 : 0, ...(short.includes(q) ? { short: true } : {}) }); }
+      const missed = new Set(wrong.map(w => w.q));
+      for (let q = 1; q <= spec.q; q++) {
+        const s = normAns(sess.strip?.[q]), o = normAns(mine[q]);
+        if (s === o || sameAns(s, o)) continue;
+        const ptsQ = pointCents(pts[q]) / 100;
+        const lost = validMark(s, spec, q) && sameAns(s, key[q]) ? ptsQ : 0;
+        // 시험지에 답을 남기지 않고 OMR에만 쓴 경우는 답을 고친 것으로 세지 않습니다.
+        const gained = validMark(s, spec, q) && !missed.has(q) ? ptsQ : 0;
+        rec.mis.push({ q, s: s || '-', o: o || '-', lost, ...(gained ? { gained } : {}), ...(short.includes(q) ? { short: true } : {}) });
+      }
     }
     if (!store.set('records', [...recs(), rec], { durable: true })) {
       remember();
@@ -276,9 +279,15 @@ export function examExtras(rec, part) {
     h += `<div class="xbox flagres"><p class="xh">☆ 체크한 문항 ${rec.flag.length}개 중 ${good.length}개 맞음</p>${bad.length ? `<p>헷갈려서 틀린 문항 · ${L(bad)}</p>` : ''}${good.length ? `<p>찍어서 맞은 문항 · ${L(good)}<small>맞았어도 풀이를 다시 확인하세요</small></p>` : ''}</div>`;
   }
   if (Array.isArray(rec.mis)) {
-    const lost = Math.round(rec.mis.reduce((a, m) => a + (+m.lost || 0), 0) * 100) / 100;
-    const short = m => shortRecord(rec, m.q, rec.wrong.find(w => +w.q === +m.q)?.s ?? (m.short === true ? true : undefined));
-    h += `<div class="xbox transres"><p class="xh">OMR 옮겨 적기 ${rec.transfer != null ? fmt(rec.transfer) : '하지 않음'}</p>${rec.mis.length ? `<p class="xwarn">옮겨 적다 틀린 문항 ${rec.mis.length}개${lost ? ` · 놓친 점수 ${lost}점` : ''}</p><div class="wrong">${rec.mis.map(m => `<span><b>${m.q}</b>번 · 시험지 ${circ(m.s, short(m))} → OMR ${m.o === '-' ? '빈칸' : circ(m.o, short(m))}</span>`).join('')}</div>` : '<p>시험지 답을 OMR에 모두 그대로 옮겼습니다</p>'}</div>`;
+    const sum = field => rec.mis.reduce((a, m) => a + pointCents(m[field]), 0) / 100;
+    const lost = sum('lost'), gained = sum('gained');
+    const changes = rec.mis.map(m => {
+      const short = shortRecord(rec, m.q, rec.wrong.find(w => +w.q === +m.q)?.s ?? (m.short === true ? true : undefined));
+      const answer = v => v === '-' ? '빈칸' : circ(v, short);
+      const delta = pointCents(m.gained) - pointCents(m.lost);
+      return `<span><b>${esc(m.q)}</b>번 · 시험지 ${answer(m.s)} → OMR ${answer(m.o)}${delta ? `<small>${delta > 0 ? '+' : ''}${delta / 100}점</small>` : ''}</span>`;
+    }).join('');
+    h += `<div class="xbox transres"><p class="xh">OMR 옮겨 적기 ${rec.transfer != null ? fmt(rec.transfer) : '하지 않음'}</p>${changes ? `<p>시험지와 다른 답 ${rec.mis.length}개${lost ? ` · 놓친 점수 ${lost}점` : ''}${gained ? ` · 고쳐서 얻은 점수 ${gained}점` : ''}</p><div class="wrong">${changes}</div>` : '<p>시험지와 OMR의 답이 같습니다.</p>'}</div>`;
   }
   if (Array.isArray(rec.slow) && rec.slow.length) {
     const sl = rec.slow.filter(x => isObj(x) && Number.isFinite(+x.q)), mx = Math.max(1, ...sl.map(x => num(x.sec))), bad = sl.filter(x => !x.ok).length;
@@ -328,7 +337,7 @@ export function resultView(rec) {
     <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : '<p class="perfect">만점</p>'}
     ${plusNudge(rec)}
     ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
-    ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
+    ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `시험지와 다른 답 ${rec.mis.length}개` : '시험지와 다른 답 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     ${coachCard(rec)}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeOf(rec)}등급 · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 표시됩니다'}</small></label>

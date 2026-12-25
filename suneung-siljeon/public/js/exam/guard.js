@@ -153,9 +153,13 @@ document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing) return;
   if (document.body.dataset.view !== 'exam' || e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.dlg')) return;
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
+  else if (/^[rRㄱ]$/.test(e.key) && !e.repeat) {
+    const review = $('#review-sheet');
+    if (review?.getClientRects().length) { e.preventDefault(); review.click(); }
+  }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
-export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['R', '디지털 OMR 답안 검토 (Esc로 닫기)'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg')) return;
   const previous = document.activeElement;

@@ -85,7 +85,9 @@ export function cleanMarking(raw, rec) {
     if (w?.s === false && (!/^[1-5-]$/.test(s) || !/^(?:[1-5-]|중복)$/.test(o))) continue;
     // 시험지에서 정답을 골랐다는 근거가 있을 때만 놓친 점수를 복원합니다.
     if (m.lost > 0 && (!w || !sameAns(s, backupAnswer(w.k)))) continue;
-    mis.push({ q, s, o, lost: m.lost, ...(m.short === true && w?.s !== false ? { short: true } : {}) });
+    const gained = !w && !m.lost && /^\d+$/.test(s) && /^\d+$/.test(o) && Number.isFinite(m.gained)
+      && m.gained > 0 && m.gained <= rec.score && pointCents(m.gained) / 100 === m.gained ? m.gained : 0;
+    mis.push({ q, s, o, lost: m.lost, ...(gained ? { gained } : {}), ...(m.short === true && w?.s !== false ? { short: true } : {}) });
   }
   if (mis.length || !raw.mis.length) rec.mis = mis;
   return rec;
