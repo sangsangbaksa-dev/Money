@@ -98,15 +98,26 @@ function restoreTodo(item, at, had, day) {
   list.splice(at, 0, item); setTodayTodos(list, day);
 }
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
+// Refresh only the read-only statistics, not the surrounding draft inputs,
+// todos, AI output or actionable saved-record list.
+function liveTotals() {
+  const log=studyLog(),t=today(),pomo=store.get('st.pomo',[]),todayBy=Object.create(null);
+  const add=(subject,sec)=>{if(sec>0)todayBy[subject||'기타']=(todayBy[subject||'기타']||0)+sec;};
+  [...log,...(Array.isArray(pomo)?pomo:[])].forEach(x=>isObj(x)&&x.date===t&&add(x.subject,num(x.sec)));
+  for(const x of liveStudyRows(log,pomo))if(x.date===t)add(x.subject,x.sec);
+  const wk=week(),wmax=Math.max(1,...wk.map(x=>x.sec)),entries=Object.entries(todayBy).sort((a,b)=>b[1]-a[1]);
+  return {
+    title:'오늘 순공 '+hm(studyToday()),
+    subs:entries.length?entries.map(([s,v])=>`<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${v/entries[0][1]*100}%"></i></div><b>${hm(v)}</b></div>`).join(''):'<p class="muted">오늘 기록이 아직 없습니다.</p>',
+    bars:wk.map(x=>`<div class="barc" title="${hm(x.sec)}"><i style="height:${Math.round(x.sec/wmax*100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')
+  };
+}
 export function study() {
   const r = store.get('studyRun', null), log = studyLog(), t = today(), current = accountGuard(),snapshot=JSON.stringify(r);
   const stillShown=()=>current()&&document.body.dataset.view==='study'&&JSON.stringify(store.get('studyRun',null))===snapshot;
   const refreshTimer=()=>{if(current()&&document.body.dataset.view==='study'){study();toast('다른 화면에서 공부 타이머가 바뀌었습니다. 현재 타이머를 다시 확인해 주세요.');}};
   const subj = r?.subject || store.get('studySub', '수학');
-  const todayBy = Object.create(null); const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
-  const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
-  for (const x of liveStudyRows(log,pomo)) if (x.date === t) addBy(x.subject, x.sec); // 위의 '오늘 순공'과 같은 기준(뽀모도로·도는 타이머 포함)
-  const wk = week(), wmax = Math.max(1, ...wk.map(x => x.sec)), td = todayTodos();
+  const stats = liveTotals(), td = todayTodos();
   const putBack = holdDraft();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
   <section class="two">
@@ -132,12 +143,12 @@ export function study() {
   ${askCardHTML()}
   <section class="two">
     <div class="card">
-      <div class="ch"><h3>오늘 순공 ${hm(studyToday())}</h3><button class="link" id="add">직접 추가</button></div>
-      ${Object.keys(todayBy).length ? Object.entries(todayBy).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${(v / Math.max(...Object.values(todayBy))) * 100}%"></i></div><b>${hm(v)}</b></div>`).join('') : '<p class="muted">오늘 기록이 아직 없습니다.</p>'}
+      <div class="ch"><h3 id="study-today-title">${stats.title}</h3><button class="link" id="add">직접 추가</button></div>
+      <div id="study-sub-totals">${stats.subs}</div>
       ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
     <div class="card"><h3>최근 7일</h3>
-      <div class="bars">${wk.map(x => `<div class="barc" title="${hm(x.sec)}"><i style="height:${Math.round((x.sec / wmax) * 100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')}</div>
+      <div class="bars" id="study-week-bars">${stats.bars}</div>
     </div>
   </section>`;
   putBack();
@@ -190,12 +201,25 @@ export function study() {
     if (!store.set('study', latest.filter((_, i) => i !== matches[0]), { durable: true })) return toast('기록을 지우지 못했습니다. 저장 공간을 확인해 주세요.');
     study();
   });
+  let checkedAt=Date.now(),priorStats=stats;
+  const updateTotals=()=>{
+    const at=Date.now();
+    if(at>=checkedAt&&at-checkedAt<2000)return;
+    checkedAt=at;
+    if(!current()||document.body.dataset.view!=='study'||!$('#study-today-title'))return;
+    const next=liveTotals();
+    if(next.title!==priorStats.title)$('#study-today-title').textContent=next.title;
+    if(next.subs!==priorStats.subs)$('#study-sub-totals').innerHTML=next.subs;
+    if(next.bars!==priorStats.bars)$('#study-week-bars').innerHTML=next.bars;
+    priorStats=next;
+  };
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
     if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0 && !x.pendingSave) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
+    updateTotals();
   };
   if (S.sTick) clearInterval(S.sTick);
   S.sTick = setInterval(upd, 500); upd();
