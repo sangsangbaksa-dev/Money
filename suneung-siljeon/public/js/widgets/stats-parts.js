@@ -1,6 +1,6 @@
 // 오답 유형 태그 · 문항 번호별 오답 지도 (stats.js에서 다시 내보내요)
 // widgets끼리는 서로 import하지 않는 규칙이라 순수 공통 오답 키 도우미만 가져옵니다.
-import { eachWrongNumber, noteState, noteStateById } from '../lib/note-record.js';
+import { eachWrongNumber, noteState, noteStateById, legacyNoteIndex } from '../lib/note-record.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
@@ -49,12 +49,13 @@ export function renderTagPicker(container, noteId, tags) {
 export function tagCounts(subject = '전체', records = readRecs()) {
   const st = store.get('notes', {}), counts = Object.fromEntries(TAGS.map(t => [t, 0])), seen = new Set();
   let notes = 0;
+  const legacyIndex=legacyNoteIndex(st);
   if (isObj(st) && Object.keys(st).length) for(const r of records){
     if(!isObj(r)||subject!=='전체'&&r.subject!==subject)continue;
     eachWrongNumber(r,(_,q,aliases)=>{
       const id=String(r.id)+':'+q;
       if(seen.has(id))return;seen.add(id);
-      const tags=cleanTags(noteState(st,id,aliases).tags);
+      const tags=cleanTags(noteState(st,id,aliases,legacyIndex).tags);
       if(!tags.length)return;
       notes++;tags.forEach(t=>counts[t]++);
     });
