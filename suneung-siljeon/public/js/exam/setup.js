@@ -54,6 +54,9 @@ export function setup() {
     history.replaceState(history.state, '', url);
   }
   setSys(cfg.sys);
+  // 다른 탭에서 진행 중인 시험을 복원해도 이 설정 창의 고른 체제는 바뀌지 않습니다.
+  const subjectsForSetup = () => SUBJ(cfg.sys);
+  const dayForSetup = scope => DAY(scope, cfg.sys);
   const ranges = { day: '1~4교시' };
   if (cfg.sys === 'y28') Object.assign(ranges, { day5: '1~5교시', fourth: '4교시 연속' });
   ranges.one = '한 교시만';
@@ -75,11 +78,11 @@ export function setup() {
     ${mode === 'suneung' ? `
     <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${k === 'y27' ? '2027까지 · 2015 개정 선택형' : s.label}</option>`).join('')}</select></label>
     <div class="row"><label>시험 범위 <select name="scope">${Object.entries(ranges).map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}</select></label>
-    <label class="one">과목 <select name="subject">${Object.entries(SUBJ()).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name}</option>`).join('')}</select></label>
+    <label class="one">과목 <select name="subject">${Object.entries(subjectsForSetup()).map(([k, s]) => `<option value="${k}">${s.period}교시 ${s.name}</option>`).join('')}</select></label>
     <label class="day">시작 시각 <select name="real"><option value="0">직접 시작</option><option value="1">${cfg.sys === "y28" ? "2028 공개 시간표(안)대로" : "실제 시간표대로"}</option><option value="custom">연습 시각 지정</option></select></label></div>
     <label id="custom-start" hidden>첫 교시 시작 시각 <input name="customStart" type="time" required disabled aria-describedby="custom-start-note"><small class="muted" id="custom-start-note">오늘 이 시각에 맞춰 시작합니다. 이미 지났으면 직접 시작합니다.</small></label>
-    ${SUBJ().kor.choices ? `<div class="row"><label>국어 선택 <select name="korC">${SUBJ().kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
-    <label>수학 선택 <select name="mathC">${SUBJ().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
+    ${subjectsForSetup().kor.choices ? `<div class="row"><label>국어 선택 <select name="korC">${subjectsForSetup().kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
+    <label>수학 선택 <select name="mathC">${subjectsForSetup().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
     <div class="row"><label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label><label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label></div>` : ''}
     ${cfg.sys === 'y28' ? `<label id="math-layout" hidden>수학 답안지 배열 <select name="mathLayout" disabled aria-describedby="math-layout-note"><option value="sample28">2028 공개 예시 · 22~30번 단답형</option><option value="practice">기존 배열 연습 · 16~22, 29~30번 단답형</option></select><small id="math-layout-note" class="muted">예시문항의 배열입니다. 실제 수능의 문항별 형식은 확정 안내를 확인하세요.</small></label>` : ''}
     ${cfg.sys === 'y28' ? `<label id="lang2-option" hidden>5교시 선택과목 <select name="lang2Choice" disabled aria-describedby="lang2-note"><option value="">미선택 · 일반 연습</option>${LANG2_28.map(n=>`<option value="${n}">${n}</option>`).join('')}</select><small id="lang2-note" class="muted">선택하면 다른 외국어 시험과 정답·성적을 나누어 관리합니다.</small></label>` : ''}
@@ -153,7 +156,7 @@ export function setup() {
     else if (voice === 'bell') text = '방송 · 타종만';
     else if (voice !== 'off' && mode === 'naesin') text = voice === 'original' ? '내신 원본 없음 · 화면 안내' : '내신 연습 방송';
     else if (voice !== 'off') {
-      const ids = fields.scope.value === 'one' ? [fields.subject.value] : DAY(fields.scope.value).filter(x => x.key).map(x => x.key);
+      const ids = fields.scope.value === 'one' ? [fields.subject.value] : dayForSetup(fields.scope.value).filter(x => x.key).map(x => x.key);
       // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
       const states = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => originalAvailability(key, e)));
       const ready = states.filter(v => v === 'ready').length, total = states.length, ratio = `${ready}/${total}`;
@@ -202,7 +205,7 @@ export function setup() {
     const scope = fields.scope.value, one = scope === 'one';
     f.classList.toggle('scope-one', one);
     $$('.day', f).forEach(x => (x.style.display = one ? 'none' : ''));
-    const key = fields.subject.value, spec = SUBJ()[key], day = DAY(scope).filter(x => x.key);
+    const key = fields.subject.value, spec = subjectsForSetup()[key], day = dayForSetup(scope).filter(x => x.key);
     const subjects = one ? [key] : day.map(x => x.key);
     const custom = !one && fields.real.value === 'custom';
     $('#custom-start').hidden = !custom; fields.customStart.disabled = !custom;
@@ -225,7 +228,7 @@ export function setup() {
     };
     const desc = one ? `${spec.q}문항 · ${spec.min}분` : rangesText[scope];
     const sample = subjects.includes('math') && fields.mathLayout?.value === 'sample28' ? '<small>수학 · 공개 예시문항 답안지</small>' : '';
-    const fifth = SUBJ().lang2;
+    const fifth = subjectsForSetup().lang2;
     const timetableNote = !one && fields.sys.value === 'y28'
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
     $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>`;
@@ -233,7 +236,7 @@ export function setup() {
     paintAudioReadiness();
   };
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
-  const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? SUBJ()[f.elements.subject.value]?.name : '';
+  const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? subjectsForSetup()[f.elements.subject.value]?.name : '';
   const paintLast = () => {
     const n = subName(), el = $('#lastline'), all = n ? recs().filter(x => x.subject === n) : [], r = all[all.length - 1];
     el.hidden = !r; if (!r) return;
@@ -243,7 +246,7 @@ export function setup() {
   };
   // 교시를 바꿔도 작성하던 목표는 원래 과목에 남겨 둡니다.
   let ck;
-  const paceName = () => mode === 'naesin' ? subName() : SUBJ()[ck]?.name;
+  const paceName = () => mode === 'naesin' ? subName() : subjectsForSetup()[ck]?.name;
   const paintPace = () => { const n = paceName(); $('#cpfill').hidden = !n || !lastPace(n); };
   const saveCp = () => {
     const t = f.elements.cpt.value.trim(), all = cpAll();
@@ -259,7 +262,7 @@ export function setup() {
   const syncGoals = keys => {
     const field = f.elements.cpk, current = ck || cfg.cpk;
     if ([...field.options].map(o => o.value).join() === keys.join()) return;
-    field.replaceChildren(...keys.map(k => new Option(SUBJ()[k].name, k)));
+    field.replaceChildren(...keys.map(k => new Option(subjectsForSetup()[k].name, k)));
     field.value = keys.includes(current) ? current : keys[0];
     selectGoal(field.value);
   };

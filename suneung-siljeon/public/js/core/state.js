@@ -13,15 +13,17 @@ export const S = {
   curSess: null,
 };
 // 수능 체제 (y28 = 2028~ 통합형, y27 = ~2027 선택과목)
-export const setSys = k => (S.SYSK = typeof k === 'string' && Object.hasOwn(SYSTEMS, k) ? k : 'y28');
-export const SUBJ = () => SYSTEMS[S.SYSK].SUBJECTS;
+const systemKey = k => typeof k === 'string' && Object.hasOwn(SYSTEMS, k) ? k : 'y28';
+export const setSys = k => (S.SYSK = systemKey(k));
+export const SUBJ = (sys = S.SYSK) => SYSTEMS[systemKey(sys)].SUBJECTS;
 // 여러 과목을 잇는 연습에도 설정 요약과 실행 큐가 같은 시간표를 씁니다.
-export function DAY(scope) {
-  const day = SYSTEMS[S.SYSK].DAY;
-  if (S.SYSK !== 'y28') return day;
+export function DAY(scope, sys = S.SYSK) {
+  sys = systemKey(sys);
+  const day = SYSTEMS[sys].DAY;
+  if (sys !== 'y28') return day;
   if (scope === 'fourth') return day.slice(day.findIndex(x => x.key === 'hist'));
   if (scope === 'day5') {
-    const { start, end } = SUBJ().lang2;
+    const { start, end } = SUBJ(sys).lang2;
     return [...day, { brk: '쉬는 시간', min: 25 }, { key: 'lang2', start, end }];
   }
   return day;
