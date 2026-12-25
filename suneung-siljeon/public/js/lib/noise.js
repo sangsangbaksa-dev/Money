@@ -59,6 +59,12 @@ export function ac() {
   return ctx;
 }
 
+// 재생 허용 상태만 확인합니다. 음원 디코딩·스피커 실제 출력까지 보장하지 않습니다.
+export function audioPlaybackState() {
+  if (ctx) return ctx.state || 'waiting';
+  return typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext) ? 'waiting' : 'unsupported';
+}
+
 // 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
 // 손가락 터치의 pointerdown은 소리 권한을 주지 않아서 손을 뗄 때(touchend·click)도 다시 시도합니다.
 const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); };

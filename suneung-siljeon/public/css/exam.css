@@ -753,3 +753,7 @@ body[data-view=exam] #app[data-omr-hidden=true] .examtop .clock.analog :is(#phas
 .paper-grade-exit p{margin:0 0 10px;color:var(--ink2);line-height:1.5;font-size:14px;word-break:keep-all}
 .paper-grade-exit .row{flex-wrap:wrap}
 .paper-grade-exit .row>.btn{flex:1 1 132px;min-height:44px;white-space:normal}
+
+.audio-warning{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.audio-warning .btn{min-height:44px;white-space:normal}
+.audio-warning .btn[hidden]{display:none!important}

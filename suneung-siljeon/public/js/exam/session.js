@@ -6,7 +6,8 @@ import { $, $$, CIRCLED, app, esc, fmt, pad } from '../core/util.js';
 import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28, examDevice } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
-import { ac, stopNoise, warmPages } from '../lib/noise.js';
+import { broadcastLevel, broadcastSource } from '../lib/exam-recordings.js';
+import { ac, audioPlaybackState, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper, paperInfo, paperInfoMismatch } from '../lib/paper.js';
 import { keepAwake, wakeLockState } from '../services/device.js';
 import { examLevels } from '../services/sound.js';
@@ -152,6 +153,7 @@ export function exam(scheduledStart) {
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
+    <div id="audio-warning" class="wake-warning audio-warning" hidden><span id="audio-warning-text" role="status"></span><button type="button" class="btn" id="audio-resume">소리 다시 켜기</button></div>
   </div>
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="lockmsg" class="lockmsg" hidden><span>${sess.at ? `${S.run.cfg.real === "custom" ? "연습 시간표" : S.run.cfg.sys === "y28" ? "2028 공개 시간표(안)" : "실제 시간표"}에 따라 ${hhmm(sess.at)}에 시작합니다. 지금 시작하면 이번 과목만 앞당깁니다.` : digital ? '본령 전입니다. 문항에 답을 표시하거나 지금 시작을 누르면 바로 시작합니다.' : '본령 전입니다. 지금 시작을 누르면 바로 시작합니다.'}</span><button class="btn" id="nowstart">지금 시작</button></div>
@@ -229,6 +231,34 @@ export function exam(scheduledStart) {
   // 첫 화면을 그리는 시간은 직접 시작한 시험에서 빼고, 정시·이어보기는 원래 시각을 유지합니다.
   sess.t0 ??= sess.at ?? scheduledStart ?? Date.now() + prep * 1000;
   const { live, listening, syncNoise, banner, say, warm } = examSound(sess, key, LISTEN);
+  const audioWarning = $('#audio-warning'), audioMessage = $('#audio-warning-text'), audioResume = $('#audio-resume');
+  let audioBlockedAt = null;
+  const paintAudioWarning = () => {
+    const run = S.run, voice = run?.cfg.voice || 'on';
+    const voiceWanted = voice !== 'off' && broadcastLevel() > 0 && (voice !== 'original' ||
+      scriptFor(key, run?.cfg.sys).some(entry => !(key === 'eng' && entry.id === 'start') && broadcastSource(key, entry, voice) === 'recording'));
+    const wanted = live() && $('.examtop.watch-only') && !run.muted && !listening() &&
+      (voiceWanted || Object.entries(run.noise || {}).some(([k, v]) => k !== 'step' && Number(v) > 0));
+    const state = wanted ? audioPlaybackState() : 'running';
+    if (state === 'running') {
+      audioBlockedAt = null;
+      const focused = document.activeElement === audioResume;
+      audioWarning.hidden = true;
+      if (focused) $('#mute')?.focus({ preventScroll: true });
+      return;
+    }
+    audioBlockedAt ??= Date.now();
+    if (Date.now() - audioBlockedAt < 750) return; // 잠깐 준비되는 정상 소리에는 안내를 띄우지 않아요.
+    const retry = !['unsupported', 'closed'].includes(state);
+    const message = state === 'unsupported' ? '이 브라우저에서 시험장 소리를 재생할 수 없습니다. 화면 안내를 확인하세요.'
+      : state === 'closed' ? '오디오 연결이 종료되었습니다. 화면 안내를 확인하세요.'
+      : state === 'waiting' ? '시험장 소리를 재생할 준비가 필요합니다. 소리를 켜 주세요.'
+      : '브라우저에서 시험장 소리가 일시 중단되었습니다. 다시 켜 주세요.';
+    if (audioMessage.textContent !== message) audioMessage.textContent = message;
+    audioResume.hidden = !retry; audioWarning.hidden = false;
+  };
+  audioResume.onclick = () => { ac(); paintAudioWarning(); };
+
   if (sess.tapeRecoveryWarning) {
     delete sess.tapeRecoveryWarning;
     toast('일부 수정테이프 상태를 되살리지 못했습니다. 기존 마킹을 유지했습니다.'); saveRun(true);
@@ -299,7 +329,7 @@ export function exam(scheduledStart) {
       if (current?.id === 'end') say(current); else silence();
       finishSession(); return;
     }
-    const nzOn = syncNoise();
+    const nzOn = syncNoise(); paintAudioWarning();
     setHands(daySec(el)); if (analog) $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`;
     else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
     if (el < 0) {
