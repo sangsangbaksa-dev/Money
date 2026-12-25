@@ -176,7 +176,10 @@ export function register(api) {
   api.addView('st-pomo', pomoView, 'study');
   function pomoView() {
     if (pomoCheck()) return; // 방금 끝났으면 pomoCheck가 이 화면을 다시 그렸어요
-    const r = prun(), s = pset(), nx = store.get('st.pomoNext', null), t = today();
+    const r = prun(), s = pset(), nx = store.get('st.pomoNext', null), t = today(),screenOwner=accountGuard();
+    const snapshot=JSON.stringify([r,nx]);
+    const stillShown=()=>screenOwner()&&curView()==='st-pomo'&&JSON.stringify([prun(),store.get('st.pomoNext',null)])===snapshot;
+    const refreshTimer=()=>{if(screenOwner()&&curView()==='st-pomo'){pomoView();toast('다른 화면에서 타이머가 바뀌었습니다. 현재 타이머를 확인해 주세요.');}};
     const tl = pomoLog().filter(x => x.date === t), tSec = tl.reduce((a, x) => a + x.sec, 0), tCnt = tl.filter(x => x.full).length;
     const phase = r ? r.phase : (isObj(nx) && PNAME[nx.phase] ? nx.phase : 'focus'), cycle = r ? r.cycle : (isObj(nx) && num(nx.cycle)) || 1;
     const pname = PNAME[phase];
@@ -217,22 +220,22 @@ export function register(api) {
     pDone && ($('#st-pdx').onclick = () => { pDone = null; pomoView(); });
     $$('[data-ps]').forEach(b => b.onclick = () => { store.set('st.pomoSet', { ...pset(), subject: b.dataset.ps }); pomoView(); });
     if (!r) {
-      $('#st-pgo').onclick = () => { if (phase === 'focus' && studying()) return; pDone = null; if (pomoStart(phase, cycle)) pomoView(); };
-      $('#st-pskip') && ($('#st-pskip').onclick = () => { pDone = null; store.set('st.pomoNext', { phase: 'focus', cycle: cycle + 1 }); pomoView(); });
+      $('#st-pgo').onclick = () => { if(!stillShown()||prun())return refreshTimer();if(phase==='focus'&&studying())return;if(!stillShown())return refreshTimer();pDone = null; if (pomoStart(phase, cycle)) pomoView(); };
+      $('#st-pskip') && ($('#st-pskip').onclick = () => { if(!stillShown()||prun())return refreshTimer();pDone = null; store.set('st.pomoNext', { phase: 'focus', cycle: cycle + 1 }); pomoView(); });
     } else {
       $('#st-ppause').onclick = () => {
-        const x = prun(); if (!x) return pomoView(); if (x.pendingSave || x.paused && x.phase === 'focus' && studying()) return;
+        if(!stillShown())return refreshTimer();const x = prun(); if (!x) return refreshTimer(); if (x.pendingSave || x.paused && x.phase === 'focus' && studying()) return;if(!stillShown())return refreshTimer();
         store.set('st.pomoRun', x.paused ? resumePomo(x) : pausePomo(x)); pomoView();
       };
       $('#st-pstop').onclick = async () => {
-        const current = accountGuard(), x = prun(); if (!x) return pomoView();
+        if(!stillShown())return refreshTimer();const current = accountGuard(), x = prun(); if (!x) return refreshTimer();
         if (x.pendingSave) return finishPomo(x, x.pendingSave);
         const at = Date.now(), done = x.dur - leftOf(x);
         if (x.phase === 'focus' && done >= 60) {
           if (!(await ask(`${hm(done)} 집중했습니다. 여기까지 기록하고 멈추시겠습니까?`, '기록하고 멈추기', '계속하기'))) return;
         } else if (!(await ask('타이머를 멈추시겠습니까?', '멈추기', '계속하기'))) return;
         // 묻는 사이 완료됐거나 다른 계정·단계로 옮겨졌으면 제출하지 않습니다.
-        const latest = prun(); if (!current() || !latest || pomoId(latest) !== pomoId(x) || latest.start !== x.start) return;
+        const latest = prun(); if (!current() || !latest || pomoId(latest) !== pomoId(x) || latest.start !== x.start||!stillShown())return refreshTimer();
         finishPomo(x, { at, full:false, stop:true });
       };
     }
