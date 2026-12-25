@@ -1,5 +1,6 @@
 // Real elapsed-time, disposable guest exam. No Date.now override, no user data.
 import assert from 'node:assert/strict';
+import { waitForWaitingWorker } from '../wait-sw.mjs';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -47,7 +48,7 @@ try{
  log('background resumed',await read());
  for(const min of [30,35,40,45,50,55,60,65]){
    await waitUntil(min*60+1);
-   if(min===40){release='new';await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);log('update waiting during exam');}
+   if(min===40){release='new';await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});await waitForWaitingWorker(p, 120000);log('update waiting during exam',{worker:await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return {waiting:r.waiting?.state,active:r.active?.state}})});}
    if(min===45){await ctx.unrouteAll({behavior:'wait'});await ctx.setOffline(true);await p.reload();await p.waitForSelector('.watch-only');log('offline-reloaded while update waits');}
    if(min===50){await ctx.setOffline(false);await ctx.route('**/*',local);log('online second time');}
    const s=await read();assert.equal(s.id,first.id);assert.equal(s.t0,t0);assert.equal(s.records,0);assert.equal(s.said.lisEnd,1);assert.equal(s.listening,false);assert.ok(s.savedAt>=Date.now()-70000);assert.deepEqual(errors,[]);

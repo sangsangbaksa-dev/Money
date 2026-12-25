@@ -1,5 +1,6 @@
 // 실제 Service Worker가 두 버전을 교체하는 동안 시험/채점 자료가 보존되는지 검증합니다.
 import assert from 'node:assert/strict';
+import { waitForWaitingWorker } from './wait-sw.mjs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -33,7 +34,7 @@ try{
  const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);await trial.click('#ambience summary');await trial.click('#ambient');
  version='new';
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
- await p.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,null,{timeout:20000});
+ await waitForWaitingWorker(p);
  let c=await old();assert.equal(c.marker,'old');assert.ok(c.keys.includes('suneung-siljeon-fixture-old-core')&&c.keys.includes('suneung-siljeon-fixture-new-core'));console.log('old held while exam');
  await p.reload();await p.waitForSelector('#omr');assert.equal(await p.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await p.locator('#nm').inputValue(),'가상수험생');assert.equal((await old()).marker,'old');
  await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
