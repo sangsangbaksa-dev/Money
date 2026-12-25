@@ -36,10 +36,11 @@ export const fileB64 = f => new Promise((res, rej) => { const r = new FileReader
 export async function packScan(files) {
   const imgs = files.filter(f => /^image\//.test(f.type)), pdfs = files.filter(f => f.type === 'application/pdf');
   if (imgs.length + pdfs.length < files.length) throw new Error('JPG·PNG 사진이나 PDF만 올릴 수 있습니다.');
-  if (imgs.length > 6 || pdfs.length > 1 || pdfs.some(f => f.size >= 3 * 1024 * 1024)) throw new Error(SCAN_BIG);
+  if (pdfs.length > 1) throw new Error('시험지와 정답지를 합쳐 PDF는 한 개만 올릴 수 있습니다. 다른 파일은 사진 또는 정답 직접 입력을 이용하세요.');
+  if (imgs.length > 6 || pdfs.some(f => f.size >= 3 * 1024 * 1024)) throw new Error(SCAN_BIG);
   const out = [];
-  for (const f of pdfs) out.push({ mime: 'application/pdf', data: await fileB64(f) });
-  for (const f of imgs) out.push({ mime: 'image/jpeg', data: await shrinkScan(f) });
+  // 시험지 다음 정답지 순서를 파일 형식에 관계없이 유지합니다.
+  for (const f of files) out.push(f.type === 'application/pdf' ? { mime: 'application/pdf', data: await fileB64(f) } : { mime: 'image/jpeg', data: await shrinkScan(f) });
   if (out.reduce((a, x) => a + x.data.length, 0) > SCAN_MAX) throw new Error(SCAN_BIG);
   return out;
 }
@@ -51,39 +52,45 @@ for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event,
   const review = document.getElementById('scanrev'); if (review) review.innerHTML = '';
 });
 export function omrscan() {
-  const list = customExams();
   // 직접 만든 시험은 이 화면에서 시작합니다. 시험 중 뒤로 가기로 돌아왔을 때 보던 시험으로 돌아갈 길을 먼저 보여 줍니다.
   app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + resumeCard() + `
   <div class="card form scanup" id="scanup">
     <p class="muted">내 시험지와 정답을 올리면 실전쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
-    <label>정답지 (선택) <small class="muted">사진이나 PDF</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
+    <label>정답지 (선택) <small class="muted">사진이나 PDF · 두 칸 합쳐 PDF 1개, 사진 6장까지</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
     <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않습니다. 실전쌤이 읽을 때만 전송하며, 시험지는 화면에서 풀고 인쇄할 수 있도록 이 기기에만 보관합니다.</p>
     <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
-  ${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
-    <div class="cetools"><label class="link" tabindex="0" role="button">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}
+  <div id="scanlist"></div>
   <div id="printsheet"></div>`;
   // 답안을 버려도 이 화면을 다시 그리지 않고 안내 카드만 치웁니다. 다시 그리면 골라 둔 시험지와 적던 정답이 사라집니다.
   bindResume(() => $('.resumerun')?.remove());
   if (scanDraft) drawReview();
+  renderCustomList();
+  // 새 파일이나 답안을 고르면 진행 중인 읽기 결과는 더 이상 이 입력의 결과가 아닙니다.
+  const changed = () => { scanGeneration++; };
+  $('#scanq').onchange = $('#scank').onchange = $('#scant').oninput = changed;
   $('#scango').onclick = async e => {
     const btn = e.currentTarget; if (btn.dataset.busy) return;
-    const qfiles = [...$('#scanq').files], files = [...qfiles, ...$('#scank').files], keyText = $('#scant').value.trim();
+    const qInput = $('#scanq'), kInput = $('#scank'), textInput = $('#scant'), qfiles = [...qInput.files], kfiles = [...kInput.files], files = [...qfiles, ...kfiles], rawText = textInput.value, keyText = rawText.trim();
+    const sameFiles = (input, before) => input.files.length === before.length && [...input.files].every((f,i) => f === before[i]);
+    const sameInputs = () => sameFiles(qInput,qfiles) && sameFiles(kInput,kfiles) && textInput.value === rawText;
     if (!$('#scanq').files.length) return toast('시험지 파일을 선택하세요.');
     const current = accountGuard(), generation = ++scanGeneration, keyFiles = $('#scank').files.length > 0; btn.dataset.busy = '1';
     try {
     let parts; try { parts = await packScan(files); } catch (err) { return toast(err.message || SCAN_BIG); }
-    if (!current() || generation !== scanGeneration || !btn.isConnected) return;
-    const j = await askAI('omrscan', { files: parts, keyText, keyFiles }, btn);
+    if (!current() || generation !== scanGeneration || !btn.isConnected || !sameInputs()) return;
+    const j = await askAI('omrscan', { files: parts, keyText, keyFiles, questionFileCount: qfiles.length }, btn);
     parts = null;
-    if (!current() || generation !== scanGeneration || !j || !Array.isArray(j.questions)) return;
+    if (!current()) return;
+    if (generation !== scanGeneration || !sameInputs()) { if (btn.isConnected && j) toast('선택한 파일이나 정답이 바뀌어 이전 읽기 결과는 적용하지 않았습니다.'); return; }
+    if (!j || !Array.isArray(j.questions)) return;
     scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
     if (!btn.isConnected) return;
     // 실패한 요청의 파일은 지우지 않아 그대로 재시도할 수 있습니다.
-    $('#scanq').value = ''; $('#scank').value = '';
+    qInput.value = ''; kInput.value = '';
     drawReview();
     } finally { delete btn.dataset.busy; }
   };
@@ -93,6 +100,13 @@ export function omrscan() {
     scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
     $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
   };
+}
+// 목록만 갱신합니다. 다른 파일 선택이나 검토 중 입력은 그대로 남겨요.
+function renderCustomList() {
+  const host=$('#scanlist'); if (!host) return;
+  const list=customExams();
+  host.innerHTML = `${list.length ? `<div class="card"><h3>내가 만든 OMR</h3><div class="celist">${list.map(x => `<div class="cerow"><span><b>${esc(x.name)}</b><small class="muted">${+x.q}문항 · ${+x.min}분 · ${customSpec(x).max}점${x.paper ? ` · 시험지 ${+x.paper.pages}쪽` : ''}</small></span><button class="btn pri sm" data-cstart="${esc(x.id)}">시작</button><button class="btn sm" data-cdel="${esc(x.id)}">삭제</button>
+    <div class="cetools"><label class="link" tabindex="0" role="button">${icon('exam')}${x.paper ? '시험지 바꾸기' : '시험지 PDF 연결'}<input type="file" data-cpaper="${esc(x.id)}" accept="application/pdf,image/*" multiple hidden></label>${x.paper ? `<button type="button" class="link" data-cpr="paper" data-id="${esc(x.id)}">${icon('print')}시험지 인쇄</button>` : ''}<button type="button" class="link" data-cpr="omr" data-id="${esc(x.id)}">${icon('print')}OMR 인쇄</button>${x.paper ? `<button type="button" class="link" data-cpr="both" data-id="${esc(x.id)}">${icon('print')}시험지+OMR</button>` : ''}</div></div>`).join('')}</div></div>` : ''}`;
   const cl = $('.celist'); if (cl) cl.onclick = async e => {
     const current = accountGuard(), st = e.target.closest('[data-cstart]'), dl = e.target.closest('[data-cdel]');
     if (st) { const ce = customExams().find(x => x.id === st.dataset.cstart); if (!ce || !await canStart(st) || !current()) return; const cfg = store.get('cfg', {}); store.set('lastMode', 'naesin'); startRun('naesin', { sys: 'y28', omr: 'digital', noise: 'normal', prep: 0, clock: 'remain', coach: 'off', events: 'off', voice: 'on', ...cfg, ce }); }
@@ -105,7 +119,7 @@ export function omrscan() {
       const removed = store.restore(entries, { flushMemory: false });
       if (!removed.ok) return toast(removed.rollback ? 'OMR을 삭제하지 못했습니다. 시험지와 정답은 유지했습니다. 저장 공간을 확인하세요.' : '삭제 저장과 일부 복구에 실패했습니다. 시험지 파일은 유지했으니 앱을 닫지 말고 확인하세요.');
       if (hadKey) try { localStorage.removeItem('md.' + key); } catch {}
-      delPaper(id).catch(() => {}); omrscan();
+      delPaper(id).catch(() => {}); renderCustomList();
     }
     const pr = e.target.closest('[data-cpr]'); if (pr) { const ce = customExams().find(x => x.id === pr.dataset.id); if (ce) printSheets(ce, { paper: pr.dataset.cpr !== 'omr', omr: pr.dataset.cpr !== 'paper' }); }
   };
@@ -120,7 +134,7 @@ export function omrscan() {
     const current = accountGuard(), id = inp.dataset.cpaper, files = [...inp.files], byKey = document.activeElement === inp.closest('label'); inp.value = '';
     const ok = await attachPaper(id, files); if (!ok || !current()) return;
     toast('시험지가 연결되었습니다 · 시작하면 화면에서 풀 수 있습니다.'); if (!$('#scanup')) return;
-    const stay = byKey && document.activeElement?.closest?.('.celist'); omrscan();
+    const stay = byKey && document.activeElement?.closest?.('.celist'); renderCustomList();
     // 목록을 다시 그리면 키보드 초점이 사라지므로 같은 시험의 버튼으로 돌려놓아요
     if (stay) [...document.querySelectorAll('[data-cpaper]')].find(x => x.dataset.cpaper === id)?.closest('label').focus({ preventScroll: true });
   };
@@ -195,11 +209,12 @@ export function drawReview() {
     const okBtn = $('#scok'); if (okBtn) okBtn.disabled = true;
     if (!store.set('customExams', list, { durable: true })) { if (okBtn) okBtn.disabled = false; return toast('OMR을 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 확인을 누르세요.'); }
     const pf = d.paperFiles; scanGeneration++; scanDraft = null;
+    el.innerHTML = ''; renderCustomList();
     let withPaper = false;
     if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); } catch {} } // 왜 못 붙였는지는 attachPaper가 알려요
     if (!current()) return;
     prunePapers(() => customExams().map(x => x.id)).catch(() => {});
     toast(`"${ce.name}" OMR이 저장되었습니다${withPaper ? ' · 시험지도 화면에서 풀 수 있습니다' : ''} · 시작을 누르면 바로 시험을 볼 수 있습니다.`);
-    if ($('#scanup')) omrscan();
+    if ($('#scanup')) renderCustomList();
   };
 }
