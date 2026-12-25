@@ -373,8 +373,7 @@ export function checkSheet(sess) {
   if (Object.keys(sess.tapes || {}).length) { toast('수정테이프로 지우는 중인 문항이 있습니다. 수정이 끝난 뒤 제출하세요.'); return false; }
   const w = [], required = S.run.mode === 'suneung' ? candidateIssues(sess) : [];
   if (S.run.mode === 'suneung') {
-    if (hasForm(sess) && (sess.marks.form || []).length !== 1) w.push('문형(홀수형/짝수형)을 마킹하지 않았습니다');
-    if (sess.spec.choices && (sess.marks.choice || []).length !== 1) w.push('선택과목을 마킹하지 않았습니다');
+    if (hasForm(sess) && ((sess.marks.form || []).length !== 1 || ![1,2].includes(sess.marks.form?.[0]))) w.push('문형(홀수형/짝수형)을 마킹하지 않았습니다');
   }
   const empty = [], dup = [], gap = [], invalid = [];
   for (let q = 1; q <= sess.spec.q; q++) {
@@ -396,7 +395,7 @@ export function checkSheet(sess) {
     const d = document.createElement('div'); d.className = 'dlg';
     d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3>${required.length ? `<div class="pre required"><p>필수 기재 사항</p>${required.map(r => `<button type="button" class="btn" data-field="${r.field}">${esc(r.text)} · 이동</button>`).join('')}</div>` : ''}<p class="prew">${sum.map(esc).join('<br>')}</p>${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('잘못된 마킹', invalid, 'dup')}${qs('단답형 자리 오류', gap, 'dup')}<small class="muted">번호를 누르면 해당 문항으로 이동</small><div class="dlgact"><button class="btn" data-a="0">계속 풀기</button>${required.length ? '<button class="btn pri" disabled aria-disabled="true">필수 사항을 먼저 입력</button>' : '<button class="btn pri" data-a="1">그대로 제출</button>'}</div></div>`;
     d.onclick = e => {
-      const f = e.target.closest('[data-field]'); if (f) { const k=f.dataset.field; const target = /^id\d$/.test(k) ? $(`#omr .b[data-q="${k}"]`) : $(`#${k}`); d.remove(); res(false); target?.scrollIntoView({block:'center'}); target?.focus(); return; }
+      const f = e.target.closest('[data-field]'); if (f) { const k=f.dataset.field; const target=k==='choice'?($(`#omr .b[data-q="choice"][data-v="${sess.spec.choices?.indexOf(sess.choice)+1}"]`)||$('#omr .b[data-q="choice"]'))?.closest('.chip'):/^id\d$/.test(k)?$(`#omr .b[data-q="${k}"]`):$(`#${k}`); d.remove(); res(false); target?.scrollIntoView({block:'center'}); target?.focus(); return; }
       const j = e.target.closest('[data-j]');
       if (j) { d.remove(); res(false); jumpTo(+j.dataset.j); return; }
       const b = e.target.closest('[data-a]'); if (b) { d.remove(); if (b.dataset.a !== '1') back(); res(b.dataset.a === '1'); }
