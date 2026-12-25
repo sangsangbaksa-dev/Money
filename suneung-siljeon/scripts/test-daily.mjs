@@ -27,7 +27,7 @@ try {
       const go = async (start, min) => { const p = await page({ 'st.pomoSet': { focus: min } }, start); await p.go('st-pomo'); await p.click('#st-pgo'); await p.clock.fastForward((min * 60 + 5) * 1000); await p.waitForFunction(() => (JSON.parse(localStorage.getItem('md.st.pomo')) || []).length); return (await p.ls('st.pomo')).map(x => [x.date, x.sec, x.full]); };
       const [a, b, c] = await Promise.all([go('2026-12-31T23:20:00+09:00', 50), go('2026-12-31T23:35:30+09:00', 25), go('2026-12-31T20:00:00+09:00', 25)]);
       ok('자정을 넘긴 집중은 날짜별로 나누고 횟수는 한 번', a.length === 2 && a[0][0] === '2026-12-31' && Math.abs(a[0][1] - 2400) < 15 && !a[0][2] && a[1][0] === '2027-01-01' && a[0][1] + a[1][1] === 3000 && a[1][2], JSON.stringify(a));
-      ok('1분이 안 되는 쪽은 나누지 않음', b.length === 1 && b[0][0] === '2026-12-31' && b[0][1] === 1500 && b[0][2], JSON.stringify(b));
+      ok('1분 미만 날짜 조각도 실제 날짜별 보존', b.length === 2 && b[0][0] === '2026-12-31' && Math.abs(b[0][1] - 1470) <= 2 && !b[0][2] && b[1][0] === '2027-01-01' && b[0][1] + b[1][1] === 1500 && b[1][2], JSON.stringify(b));
       ok('하루 안에 끝난 집중은 그대로', c.length === 1 && c[0][0] === '2026-12-31' && c[0][1] === 1500, JSON.stringify(c));
     })(),
     (async () => {

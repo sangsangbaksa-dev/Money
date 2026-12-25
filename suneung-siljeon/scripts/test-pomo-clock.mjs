@@ -13,4 +13,9 @@ const legacy={phase:'focus',start:t('22T23:30:00'),dur:1500,left:900,paused:true
 assert.deepEqual(pomoDays(legacy,t('23T09:00:00')),{'2026-12-22':600});
 assert.equal(pomoRows(legacy,false,t('23T09:00:00'))[0].at,t('22T23:40:00'));
 assert.equal(pomoRows({...late,start:t('23T12:00:00')},false,t('23T12:00:30')).length,0);
+const short={...late,start:t('22T23:59:35'),sid:'short'};
+assert.deepEqual(pomoRows(short,false,t('23T00:00:45')).map(x=>[x.date,x.sec]),[['2026-12-22',25],['2026-12-23',45]]);
+assert.equal(pomoRows(short,false,t('23T00:00:34')).length,0);
+const fractions={...late,start:t('22T23:59:35')-600,sid:'fraction'};
+assert.deepEqual(pomoRows(fractions,false,t('23T00:00:34')+600).map(x=>[x.date,x.sec]),[['2026-12-22',26],['2026-12-23',34]]);
 console.log('POMO CLOCK OK · 자정·일시정지·오래 닫힌 앱·이전 기록 호환');

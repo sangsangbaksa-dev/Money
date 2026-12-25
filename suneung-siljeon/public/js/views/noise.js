@@ -15,26 +15,26 @@ import { STUDY_SUBS, finishStudyTimer, tabTitle } from './study.js';
 // 진행 중인 집중 타이머는 store 'focus' = { start, end, min, ramp, sub } (다른 화면에 다녀와도 이어져요)
 export const focusRun = () => { const f = store.get('focus', null); return isObj(f) && Number.isFinite(+f.end) && Number.isFinite(+f.start) ? f : null; };
 export const rampStep = f => Math.min(5, 1 + Math.floor(((Date.now() - f.start) / Math.max(1, f.end - f.start)) * 5));
-export function endFocus(done) {
+export function endFocus(done, { quiet = false } = {}) {
   const f = focusRun(); if (!f) return 0;
   const t1 = Math.min(Date.now(), f.pendingEnd || f.end), days = focusDays(f, t1), sec = Object.values(days).reduce((a,b)=>a+b,0);
   if (S.fTick) { clearInterval(S.fTick); S.fTick = null; }
   if (!finishStudyTimer('focus', f.sub || '기타', days)) {
     store.set('focus', { ...f, pendingEnd: t1 });
     if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
-    toast('집중 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 기록해 주세요.');
+    if (!quiet) toast('집중 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 기록해 주세요.');
     return null;
   }
-  if (done) bell('end');
+  if (done && !quiet) bell('end');
   if (document.body.dataset.view === 'noise') { stopNoise(); keepAwake(false); }
-  toast(Math.round(sec * 1000) < 30000 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
+  if (!quiet) toast(Math.round(sec * 1000) < 30000 ? '30초보다 짧아 기록하지 않았습니다.' : done ? `${f.min}분 집중 끝 · 순공 ${hm(sec)} 기록했습니다.` : `순공 ${hm(sec)} 기록했습니다.`);
   return sec;
 }
 // 다른 화면에 있는 동안 시간이 다 됐으면 끝난 것으로 기록해요
 // 화면을 옮길 때: 집중 타이머 화면이 아니면 화면 꺼짐 방지를 끄고, 끝난 집중 타이머를 기록해요
 onNavigate(v => { if (v !== 'noise') disposeStudio?.(); if (v !== 'exam' && !(v === 'noise' && focusRun())) keepAwake(false); focusCheck(v); });
 // 시험 화면으로 들어가거나 나올 때는 지난 집중 타이머 종소리를 울리지 않아요(기록만)
-export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && !f.pendingEnd && Date.now() >= f.end) endFocus(!quiet); }
+export function focusCheck(v) { const f = focusRun(); const quiet = ['exam', 'score'].includes(v) || ['exam', 'score'].includes(document.body.dataset.view); if (f && !f.pendingEnd && Date.now() >= f.end) endFocus(!quiet, { quiet }); }
 
 // 다른 화면에 오래 머물러도 집중이 끝난 실제 시간에 기록하고, 시험 중에는 종소리를 섞지 않습니다.
 setInterval(() => { if (document.body.dataset.view !== 'noise') focusCheck(document.body.dataset.view); }, 3000);
