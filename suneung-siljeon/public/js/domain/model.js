@@ -158,7 +158,21 @@ export function lastPace(subject) {
   return out.join(', ');
 }
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
-export function setMemo(id, v) { const R = store.get('records', []); if (!Array.isArray(R)) return; const r = R.find(x => isObj(x) && String(x.id) === String(id)); if (r) { r.memo = v || undefined; r.memoAt = Math.max(Date.now(), num(r.memoAt) + 1); store.set('records', R); } }
+export function setMemo(id, v, expected = null) {
+  const R=store.get('records',[]);
+  if(!Array.isArray(R))return {status:'missing'};
+  const i=R.findIndex(x=>isObj(x)&&String(x.id)===String(id));if(i<0)return {status:'missing'};
+  const r=R[i],before={memo:r.memo||'',memoAt:num(r.memoAt)};
+  if(expected&&(expected.memo!==before.memo||expected.memoAt!==before.memoAt))return {status:'stale'};
+  const text=String(v||'').trim().slice(0,120);
+  const memoAt=text===before.memo?before.memoAt:Math.max(Date.now(),before.memoAt+1);
+  const next=text===before.memo?R:R.map((x,j)=>i===j?{...x,memo:text||undefined,memoAt}:x);
+  const onDisk=()=>{
+    try {const raw=JSON.parse(localStorage.getItem('md.records'));const saved=Array.isArray(raw)?raw.find(x=>isObj(x)&&String(x.id)===String(id)):null;return !!saved&&(saved.memo||'')===text&&num(saved.memoAt)===memoAt;}catch{return false;}
+  };
+  if(!onDisk()&&!store.set('records',next,{durable:true}))store.set('records',next); // memory + existing exit protection
+  return {status:onDisk()?'saved':'pending',memo:text,memoAt};
+}
 // 백업에서 되살린 기록: 지운 목록에서 빼고, 서버에서 지워졌더라도 다음 동기화 때 다시 올리게 적어 둬요
 export function revive(ids, write = store.set) {
   const list = k => { const v = store.get(k, []); return Array.isArray(v) ? v : []; }, s = new Set(ids.map(String));
