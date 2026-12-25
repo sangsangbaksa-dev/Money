@@ -27,22 +27,15 @@ const field = (name, label, auto, hint = '') => `<div class="access-field">
   <button type="button" aria-pressed="false" aria-label="${label} 표시" data-password="${name}">${eye}</button></div></div>`;
 const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
-// 가입하기 전에 체험으로 돌아갈 때도 선택한 과목을 유지합니다. 답안이나 기록은 보내지 않습니다.
 function accessGuide(academy) {
-  const practice = new URLSearchParams(location.search).get('practice');
-  const retry = accessView() === 'setup' && ['kor', 'math', 'hist', 'tam1', 'tam2', 'lang2'].includes(practice);
-  const query = retry ? `?subject=${practice}` : '';
-  return academy
-    ? { href: 'classroom.html', quick: '교실용 체험', title: '교실용 30초 타이머', text: '가입 없이 QR로 한 반이 함께 연습' }
-    : { href: `intro.html${query}#trial`, quick: '30초 체험', title: '30초 마킹 도전',
-      text: `가입 없이 ${retry ? practiceLabel() + ' ' : ''}10문항 연습` };
+  return academy ? { href: "academy.html", quick: "학원용 안내", title: "학원용 채점·기록", text: "반 관리와 성적표" }
+    : { href: "2028.html", quick: "2028 시간표", title: "수능 시간표", text: "과목 및 종료 시각 확인" };
 }
-
 function authForm() {
   const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
   const next = {
-    setup: subject ? `2028 ${subject} 연습` : '시험 설정', drill: '마킹 연습', tools: '도구 모음', print: '인쇄용 OMR',
-    ai: '실전쌤', room: '스터디방', challenge: '공부 인증', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
+    setup: subject ? `2028 ${subject} 연습` : '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
+    ai: '실전쌤', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
   }[accessView()];
   const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면으로 이동합니다.` : up ? '시험 기록과 오답을 한곳에 모아 보세요.' : '시험 기록과 오답을 불러옵니다.';
   const pose = up ? 'cheer' : 'base';
@@ -53,7 +46,7 @@ function authForm() {
   <section class="access-box">
     <div class="access-poster">
       <div><p class="access-caption">2028학년도 수능 실전 연습</p>
-      <h2>마지막 한 칸까지<br><em>내 답을 그대로.</em></h2></div>
+      <h2>시험 시작부터<br><em>성적 기록까지.</em></h2></div>
       <picture class="access-buddy">
         <source media="(max-width:759px)" srcset="img/mascot/${pose}-128.webp?v=154">
         <img src="img/mascot/${pose}-512.webp?v=154" width="512" height="512" alt="" fetchpriority="high">

@@ -24,6 +24,7 @@ export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['not
 // 주소가 먼저 바뀐 뒤(뒤로 가기, 주소로 열기) 그 화면을 그리는 중인지.
 // 이때 화면이 다른 곳으로 다시 보내면 방문 기록을 쌓지 않고 주소만 바꿔요. 쌓으면 뒤로 가기가 두 화면 사이를 맴돌아요
 let arrived = false;
+const retired = { drill: 'setup', room: 'study', challenge: 'study' };
 export function go(v, arg) {
   const replace = arrived;
   render(v, arg);
@@ -32,6 +33,7 @@ export function go(v, arg) {
   try { if (to && location.hash.slice(1) !== to) { if (replace) history.replaceState(history.state, '', '#' + to); else location.hash = to; } } catch {}
 }
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
+  if (Object.hasOwn(retired, v)) { v = retired[v]; try { history.replaceState(history.state, '', '#' + v); } catch {} }
   const was = arrived, here = was || location.hash.slice(1) === v;
   if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
@@ -63,7 +65,7 @@ function nameScreen(moved) {
   const h = $('#app h1') || $('#app .et-sub b'), t = h?.textContent.trim(); document.title = t && document.body.dataset.view !== 'home' ? `${t} · 수능실전` : APP_NAME;
   const a = document.activeElement; if (moved && h && (!a || a === document.body)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && views[v] && document.body.dataset.view !== v) render(v); });
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && (views[v] || Object.hasOwn(retired, v)) && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
 $('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></div>` +
   TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');

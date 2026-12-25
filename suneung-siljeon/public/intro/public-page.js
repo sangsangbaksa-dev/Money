@@ -22,7 +22,7 @@ export function publicPage(busy = () => false) {
 // 앱을 설치하지 않은 첫 방문자는 직접 요청한 경우에만 음원과 앱 파일을 내려받습니다.
 function setupOffline(node, sw) {
   node.innerHTML = `<summary>인터넷 없이 연습할 수 있나요?</summary>
-    <p>미리 저장하면 이 브라우저에서 30초 도전, 2028 시간표, 교실용 타이머와 연습지를 열 수 있습니다. 첫 저장에는 약 7MB가 필요합니다. 원하는 시간표는 링크를 복사해 두세요.</p>
+    <p>미리 저장하면 이 브라우저에서 실전 시험, 2028 시간표와 채점 화면를 열 수 있습니다. 첫 저장에는 약 7MB가 필요합니다. 원하는 시간표는 링크를 복사해 두세요.</p>
     <button class="btn compact ink" type="button">오프라인 연습 준비</button>
     <span role="status"></span>`;
   node.hidden = false;
@@ -47,8 +47,8 @@ function setupOffline(node, sw) {
         msg.textContent = '저장 상태를 확인하지 못했습니다. 사용 중인 다른 수능실전 창을 닫은 뒤 다시 눌러 주세요.';
         return;
       }
-      msg.textContent = result.audio ? '준비됐습니다. 이 브라우저에서 도전과 시간표를 오프라인으로 열 수 있습니다.'
-        : '도전과 시간표를 저장했습니다. 일부 소리는 인터넷 연결이 필요합니다.';
+      msg.textContent = result.audio ? '준비됐습니다. 이 브라우저에서 실전 시험과 시간표를 오프라인으로 열 수 있습니다.'
+        : '실전 시험과 시간표를 저장했습니다. 일부 소리는 인터넷 연결이 필요합니다.';
       btn.textContent = result.audio ? '저장 상태 확인' : '빠진 소리 다시 받기';
     } catch {
       msg.textContent = '저장 상태를 확인하지 못했습니다. 인터넷 연결과 브라우저의 저장 공간을 확인하세요.';

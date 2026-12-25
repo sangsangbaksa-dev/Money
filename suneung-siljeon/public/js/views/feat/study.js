@@ -141,7 +141,6 @@ export function register(api) {
       if (curView() === 'st-pomo') pomoView();
       return false;
     }
-    if (rows.length) { const m = api.checkChallenge(); if (m) setTimeout(() => toast(m), 1600); }
     if (pending.stop) { pDone = null; if (rows.length) toast(`${r.subject} ${hm(rows.reduce((s,x)=>s+x.sec,0))} 기록했습니다.`); }
     else {
       const s = pset();

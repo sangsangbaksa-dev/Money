@@ -100,8 +100,8 @@ try {
   await p.goto(page + '?range=fourth&start=19%3A00&source=private#private');
   await verify('fourth', '19:00', '21:20');
   const links = await p.locator('.guide-links a').evaluateAll(list => list.map(a => a.href));
-  assert.ok(links.includes(base + '/?practice=fourth&omr=transfer#setup'));
-  assert.ok(links.includes(base + '/intro.html#trial'));
+  assert.ok(links.includes(base + '/?practice=fourth#setup'));
+  assert.ok(!links.some(x=>x.includes('#trial')||x.includes('omr=transfer')));
   await p.fill('#day-start', '23:30'); await verify('fourth', '23:30', '다음 날 01:50');
   assert.deepEqual(await intervals(), ['23:30 – 다음 날 00:00', '다음 날 00:15 – 00:55', '다음 날 01:10 – 01:50']);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

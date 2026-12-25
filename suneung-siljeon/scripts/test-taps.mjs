@@ -71,21 +71,8 @@ const ROOM = `export const ready = () => true, why = () => '오류', cleanCode =
 export const myRooms = async () => [{ id: 'r1', name: '방', code: 'ABCDEFGH', nick: '나', mine: true }, { id: 'r2', name: '둘', code: 'HGFEDCBA', nick: '나', mine: false }];
 export const board = () => new Promise(r => { window.__board = () => r([{ me: true, nick: '나', today: 60, week: 120, badges: 0, mid: 1 }]); });
 export const pushDays = async () => true, setBadges = async () => {}, createRoom = async () => 'x', joinRoom = async () => 'x', newCode = async () => {}, leave = async () => {}, setNick = async () => {}, kick = async () => {};`;
-await check('스터디방: 순위가 오거나 단추를 눌러도 적던 값과 초점이 남음', {}, async p => {
-  await p.open('room'); await p.waitForFunction(() => window.__board);
-  await p.fill('#sr-new [name=name]', '독서실'); await p.fill('#sr-join [name=code]', 'AB12');
-  const same = async () => { assert.equal(await p.inputValue('#sr-new [name=name]'), '독서실'); assert.equal(await p.inputValue('#sr-join [name=code]'), 'AB12'); };
-  await p.evaluate(() => window.__board()); await p.waitForSelector('.sr-rank'); await same();
-  assert.equal(await p.evaluate(() => document.activeElement.name), 'code');
-  await p.click('[data-mode=week]'); await same(); assert.match(await p.locator('#sr-standing').innerText(), /이번 주/);
-  await p.click('[data-room=r2]'); await same(); assert.equal(await p.locator('.sr-board h3').innerText(), '둘');
-  await p.evaluate(() => window.__board()); await p.waitForSelector('.sr-rank'); await p.click('#sr-ref'); await same();
-}, ctx => ctx.route(/\/js\/lib\/room\.js$/, r => r.fulfill({ contentType: 'text/javascript', body: ROOM })));
-await check('챌린지: 늦게 확인해도 배지 끝 날짜는 마지막 날', { 'st.chal': { id: 'z', start: d(-9), days: 7, min: 1, title: '7일' }, study: Array.from({ length: 7 }, (_, i) => ({ id: 's' + i, date: d(i - 9), subject: '수학', sec: 600 })) }, async p => {
-  await p.open('challenge'); const b = (await p.ls('st.badges'))[0]; assert.equal(b.end, d(-3));
-});
 await check('소개 페이지: 빈도만 바뀌고 음량은 그대로, 콘솔 오류 없음', {}, async p => {
-  await p.goto(base + 'intro.html'); await p.waitForSelector('[data-trial]');
+  await p.goto(base + 'intro.html'); await p.waitForSelector('#listen');
   await p.click('#ambience summary');
   assert.deepEqual(await p.locator('#seg button').allInnerTexts(), ['드물게', '보통', '자주']);
   assert.equal(await p.getAttribute('#seg', 'aria-label'), '주변 소리 빈도');

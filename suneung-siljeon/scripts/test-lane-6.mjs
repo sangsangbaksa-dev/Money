@@ -132,7 +132,7 @@ ok(threw, '84바이트를 넘으면 RangeError');
 // 공개 페이지: 검색·공유 주소가 새 주소이고, 공유 이미지가 실제로 있으며, 이름 뒤 조사가 맞는지 봅니다.
 const pub = new URL('../public/', import.meta.url), read = f => fs.readFileSync(new URL(f, pub), 'utf8');
 const sitemap = read('sitemap.xml');
-for (const f of ['intro.html', '2028.html', 'classroom.html', 'invite.html', 'academy.html', 'privacy.html', 'terms.html']) {
+for (const f of ['intro.html', '2028.html', 'academy.html', 'privacy.html', 'terms.html']) {
   const html = read(f);
   ok(html.includes(`rel="canonical" href="${BASE}${f}"`), f + ' 대표 주소');
   ok(/name="description"\s+content="[^"]{20,}"/.test(html), f + ' 설명');
@@ -141,9 +141,11 @@ for (const f of ['intro.html', '2028.html', 'classroom.html', 'invite.html', 'ac
   const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
   if (image) ok(image.startsWith(BASE) && fs.existsSync(new URL(image.slice(BASE.length).split('?')[0], pub)), f + ' 공유 이미지');
 }
-// 인쇄용 연습지의 링크도 새 주소입니다(PDF 링크 글자는 8진수로 적힐 수 있습니다).
-const pdf = fs.readFileSync(new URL('intro/30s-omr.pdf', pub), 'latin1').replace(/\\(\d{3})/g, (_, o) => String.fromCharCode(parseInt(o, 8)));
-ok(pdf.includes(BASE + 'intro.html?set=202801&subject=kor#trial') && !pdf.includes('markingday'), '연습지 링크');
+// 폐지된 공개 도전은 검색에서 제외되고 소개로 이동합니다.
+for (const f of ['classroom.html','invite.html']) {
+  const html = read(f); ok(!sitemap.includes(f) && html.includes('url=intro.html'), f + ' 폐지 주소 이동');
+}
+ok(!fs.existsSync(new URL('intro/30s-omr.pdf',pub)), '폐지된 연습지 제공하지 않음');
 
 console.log(fail ? `실패 ${fail}건` : `QR과 공개 주소 확인 통과 (${routes.length}개 주소)`);
 process.exit(fail ? 1 : 0);

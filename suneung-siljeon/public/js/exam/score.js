@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, esc, fmt, rich, today, ymd } from '../core/util.js';
 import { bindBulk } from './score-input.js';
-import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, replayFor, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
+import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
@@ -315,7 +315,6 @@ export function resultView(rec) {
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
   const prev = previousExam(same, rec);
-  const replay = more ? [] : replayFor(rec);
   const diff = prev ? Math.round((rec.score - prev.score) * 100) / 100 : null;
   app.innerHTML = head('채점 결과', 'records') + `
   <div class="card result">
@@ -324,7 +323,6 @@ export function resultView(rec) {
     <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeOf(rec) ? `<span class="pill">${gradeOf(rec)}등급</span>` : ''}</div>
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
     <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
-    ${replay.length ? `<section class="mark-replay"><div><b>옮겨 적을 때 놓친 ${replay.length}칸</b><p>시험지에서 맞힌 답을 원래 번호에 다시 옮깁니다. 시험 점수는 그대로입니다.</p></div><button class="btn" id="mark-replay">다시 마킹</button></section>` : ''}
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> → 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div>
     <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : '<p class="perfect">만점</p>'}
     ${plusNudge(rec)}
@@ -338,14 +336,13 @@ export function resultView(rec) {
   </div>`;
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
-  $('#mark-replay')?.addEventListener('click', () => go('drill', { replayId: rec.id }));
   $('#again')?.addEventListener('click', async e => {
     if (!isCurrent()) {
       go('setup');
       toast('다른 탭에서 시작한 시험이 있습니다. 이어서 보거나 새로 시작하세요.');
       return;
     }
-    if (await canStart(e.currentTarget)) startRun(again.mode, again.cfg);
+    if (await canStart(e.currentTarget)) startRun(again.mode, { ...again.cfg, omr: again.cfg.omr === 'transfer' ? 'digital' : again.cfg.omr });
   });
   $('#next').onclick = () => (more ? (score(), window.scrollTo(0, 0)) : (S.run = null, store.set('recPick', rec.subject), go('records'))); // 분석은 방금 본 과목으로 열어요
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;

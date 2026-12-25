@@ -45,7 +45,9 @@ try {
   const to=hm=>toTime(at(hm));
   const reload=async name=>{await p.reload({waitUntil:'domcontentloaded'});await view(name);};
   await p.goto(base+'/#setup'); await view('setup');
-  await p.locator('#f button[type="submit"]').click();
+  // 이전 버전에서 시작한 옮겨 적기 시험은 여전히 완료할 수 있습니다. 새 설정에는 선택지가 없습니다.
+  if(mode==='transfer') await p.evaluate(async()=>{const {startRun}=await import('/exam/session.js');startRun('suneung',{sys:'y28',scope:'day5',subject:'kor',mathLayout:'sample28',omr:'transfer',real:'1',prep:'0',noise:'off',voice:'off',fix:'free'});});
+  else await p.locator('#f button[type="submit"]').click();
   await view('exam');
   const results=[];
   for(const [i,[key,title,start,end]] of schedule.entries()){

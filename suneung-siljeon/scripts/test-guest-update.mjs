@@ -35,16 +35,13 @@ try {
   await p.waitForFunction(() => navigator.serviceWorker.controller && !document.querySelector('#offline button').disabled);
   await p.evaluate(() => { window.controllerChanges = 0; navigator.serviceWorker.addEventListener('controllerchange', () => window.controllerChanges++); });
   assert.ok(await p.evaluate(n => caches.has(n + '-core'), previous));
-  await p.locator('[data-trial]').first().click();
-  await p.click('#ss-trial [data-act=sound]');
-  await p.click('#ss-trial [data-act=start]');
-  await p.keyboard.press('3');
-  const picked = await p.locator('.tr-count b').textContent();
+  await p.click('#ambience summary'); await p.click('#ambient');
+  await p.waitForFunction(() => document.querySelector('#ambient').getAttribute('aria-pressed')==='true');
   old = false;
   await p.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting, null, { timeout: 20000 });
   assert.equal(await p.evaluate(() => window.controllerChanges), 0);
-  assert.equal(await p.locator('.tr-count b').textContent(), picked);
+  assert.equal(await p.getAttribute('#ambient','aria-pressed'), 'true');
   // 새 배포 뒤에도 이전 워커가 관리하는 창은 이전 HTML·스크립트만 함께 써야 합니다.
   const other = await ctx.newPage();
   await other.goto(base + '2028.html');
@@ -52,9 +49,7 @@ try {
   const oldScript = await other.evaluate(async () => (await fetch('/intro/plan.js')).text());
   assert.ok(oldScript.includes('// test-build:old'));
   await other.close();
-  await p.click('#ss-trial [data-act=finish]');
-  assert.equal(await p.evaluate(() => window.controllerChanges), 0, '결과 확인 중도 열려 있는 도전입니다.');
-  await p.click('#ss-trial [data-act=close]');
+  await p.click('#ambient'); // 소리 듣기를 멈추면 새 워커를 적용합니다.
   await p.waitForFunction(() => window.controllerChanges === 1);
   assert.ok(await p.evaluate(n => caches.has(n + '-core'), revision));
   await ctx.unrouteAll({ behavior: 'wait' }); await ctx.setOffline(true);
@@ -63,12 +58,11 @@ try {
   assert.equal(await p.locator('meta[name=test-build]').getAttribute('content'), 'new');
   assert.ok((await p.evaluate(async () => (await fetch('/intro/plan.js')).text())).includes('// test-build:new'));
   await p.goto(base + 'invite.html?subject=math');
-  await p.waitForFunction(() => !document.querySelector('#save').disabled);
-  assert.equal(await p.inputValue('#subject'), 'math');
-  assert.ok(await p.locator('#art').isVisible(), '초대장 편집기가 오프라인에서도 이미지까지 열립니다.');
+  await p.waitForURL('**/intro.html');
+  await p.waitForSelector('#listen');
   await p.goto(base + 'intro.html?set=2028&subject=kor#trial');
-  await p.click('#ss-trial [data-act=sound]'); await p.click('#ss-trial [data-act=start]');
-  assert.equal(await p.locator('.tr-row b').count(), 10);
+  await p.waitForFunction(()=>location.hash === '');
+  assert.equal(await p.locator('[data-trial], #ss-trial').count(),0);
   assert.deepEqual(errors, []);
-  console.log('GUEST UPDATE OK · 체험 중 대기, 결과 확인 후 활성화, 오프라인 시간표와 도전');
+  console.log('GUEST UPDATE OK · 소리 미리 듣기 중 대기, 중지 후 활성화, 오프라인 시간표와 소개');
 } finally { await browser.close(); srv.close(); }

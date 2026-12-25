@@ -5,8 +5,9 @@ import { $$, app, esc } from '../core/util.js';
 
 const GROUPS = [['study', '공부 관리'], ['exam', '실전·성적'], ['ai', '실전쌤 AI'], ['life', '마음·생활']];
 const TOOLS = [];
+const secondary = new Set(['lf-mood','lf-sleep','lf-breath','lf-diary','lf-share','st-reflect','st-streak','ai-mental','course','st-words']);
 export const toolCount = () => TOOLS.length;
-export const addTool = t => { if (t && t.view && !TOOLS.some(x => x.id === t.id)) TOOLS.push(t); };
+export const addTool = t => { if (t && t.view && !secondary.has(t.view) && !TOOLS.some(x => x.id === t.id)) TOOLS.push(t); };
 
 // 최근 연 도구 4개를 맨 위에 보여 줘요 (store 'toolsRecent' = [id, ...])
 const recent = () => { const l = store.get('toolsRecent', []); return (Array.isArray(l) ? l : []).map(id => TOOLS.find(t => t.id === id)).filter(Boolean).slice(0, 4); };
@@ -15,7 +16,7 @@ const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '
 export function tools() {
   const R = recent();
   app.innerHTML = pageTitle('도구 모음', `시험 준비에 필요한 도구 ${TOOLS.length}가지를 한곳에 모았습니다`) +
-    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 호흡) · Enter로 열기" aria-label="도구 찾기">` +
+    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 오답) · Enter로 열기" aria-label="도구 찾기">` +
     (R.length ? `<section class="toolsec"><h2>최근에 쓴 도구</h2><div class="quick tools">${R.map(card).join('')}</div></section>` : '') +
     GROUPS.map(([g, label]) => {
       const l = TOOLS.filter(t => t.group === g); if (!l.length) return '';
