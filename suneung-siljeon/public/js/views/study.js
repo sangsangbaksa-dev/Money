@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, timerRowId, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { nzStart } from '../services/sound.js';
@@ -99,7 +99,9 @@ function restoreTodo(item, at, had, day) {
 }
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
-  const r = store.get('studyRun', null), log = studyLog(), t = today(), current = accountGuard();
+  const r = store.get('studyRun', null), log = studyLog(), t = today(), current = accountGuard(),snapshot=JSON.stringify(r);
+  const stillShown=()=>current()&&document.body.dataset.view==='study'&&JSON.stringify(store.get('studyRun',null))===snapshot;
+  const refreshTimer=()=>{if(current()&&document.body.dataset.view==='study'){study();toast('다른 화면에서 공부 타이머가 바뀌었습니다. 현재 타이머를 다시 확인해 주세요.');}};
   const subj = r?.subject || store.get('studySub', '수학');
   const todayBy = Object.create(null); const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
   const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
@@ -141,11 +143,11 @@ export function study() {
   putBack();
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
   const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
-  const begin = focus => { if (busy()) return; store.set('studyRun', { subject: subj, start: Date.now(), t0: Date.now(), acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  const begin = focus => { if(!stillShown()||store.get('studyRun',null))return refreshTimer();if(busy())return;if(!stillShown()||store.get('studyRun',null))return refreshTimer();const at=Date.now();store.set('studyRun', { sid:newTimerId(),subject: subj, start:at,t0:at, acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
   if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
   else {
-    $('#pause').onclick = () => { const x = store.get('studyRun', null); if (!x) return study(); if (x.paused && busy()) return; if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
-    $('#save').onclick = () => saveStudy();
+    $('#pause').onclick = () => { if(!stillShown())return refreshTimer();const x = store.get('studyRun', null); if (!x||x.pendingSave) return refreshTimer(); if (x.paused && busy()) return;if(!stillShown())return refreshTimer(); if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
+    $('#save').onclick = () => stillShown()?saveStudy():refreshTimer();
   }
   $('#snz').onchange = e => { store.set('studyNoise', e.target.checked); e.target.checked && r && !r.paused ? noiseOn() : stopNoise(); };
   $('#todo').onclick = e => {

@@ -3,13 +3,14 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, $$, app, esc, fmt, hm } from '../core/util.js';
-import { focusDays, isObj, otherTimer } from '../domain/model.js';
+import { focusDays, isObj, otherTimer, newTimerId } from '../domain/model.js';
 import { bell, meterLevel, stopNoise } from '../lib/noise.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { keepAwake } from '../services/device.js';
 import { glyph, mountMixer, savedMix, selectButton } from '../services/noise-mixer.js';
 import { nzStart } from '../services/sound.js';
 import { STUDY_SUBS, finishStudyTimer, tabTitle } from './study.js';
+import {accountGuard} from '../lib/account-task.js';
 
 // ───────── 시험장 소리 · 집중 타이머 ─────────
 // 진행 중인 집중 타이머는 store 'focus' = { start, end, min, ramp, sub } (다른 화면에 다녀와도 이어져요)
@@ -124,7 +125,7 @@ export function noise() {
   const lv = savedMix();
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };
   if (![25, 50, 80, 100].includes(fc.min)) fc.min = 50;
-  const f = focusRun(), ramp = !!f?.ramp && !f?.pendingEnd;
+  const f=focusRun(),ramp=!!f?.ramp&&!f?.pendingEnd,current=accountGuard(),snapshot=JSON.stringify(f);
   app.innerHTML = head('시험장 소리') + `<div class="ss-studio">
     <div class="ss-left">${focusPanel(fc, f)}<div id="studio-broadcast"></div></div>
     <section class="card ss-mixer" aria-label="시험장 소리 설정"></section>
@@ -171,11 +172,13 @@ export function noise() {
   choose('[data-fs]', 'sub', b => b.dataset.fs);
   $('#framp').onchange = e => { fc.ramp = e.target.checked; store.set('focusCfg', fc); };
   $('#ftog').onclick = () => {
-    if (focusRun()) { endFocus(false); return noise(); }
+    if(!current()||document.body.dataset.view!=='noise')return;
+    if(JSON.stringify(focusRun())!==snapshot){noise();toast('다른 화면에서 집중 타이머가 바뀌었습니다. 현재 타이머를 확인해 주세요.');return;}
+    if (f) { endFocus(false); return noise(); }
     if (store.get('studyRun', null)) return toast('공부 탭의 타이머가 실행 중입니다. 먼저 저장해 주세요.');
     const busy = otherTimer('noise'); if (busy) return toast(busy);
     const start = Date.now();
-    store.set('focus', { start, end: start + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
+    store.set('focus', { sid:newTimerId(),start, end: start + fc.min * 60000, min: fc.min, ramp: !!fc.ramp, sub: fc.sub });
     bell('start'); noise();
   };
   if (f && !f.pendingEnd) { setOn(true); keepAwake(true); }

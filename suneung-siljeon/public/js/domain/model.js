@@ -83,7 +83,8 @@ export function otherTimer(me) {
   if (me !== 'noise' && isObj(f) && now < num(f.end)) return '시험장 소리의 집중 타이머가 실행 중입니다. 먼저 종료해 주세요.';
   return '';
 }
-export const timerRowId = (key, run, day) => `timer-${key}-${Math.round(num(run?.t0) || num(run?.start))}-${day}`;
+export const newTimerId=()=>globalThis.crypto?.randomUUID?.().replaceAll('-','').slice(0,12)??(Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,12);
+export const timerRowId = (key, run, day) => `timer-${key}-${typeof run?.sid==='string'&&/^[a-z0-9]{12}$/i.test(run.sid)?run.sid:Math.round(num(run?.t0) || num(run?.start))}-${day}`;
 // 저장 도중 일부 기록만 남은 경우도 실행 중 시간과 중복하지 않습니다.
 export function unrecordedRunDays(r = store.get('studyRun', null), log = studyLog()) {
   const days = runDays(r);
