@@ -2,7 +2,7 @@ import { DAY, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
+import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, examDevice, defaultAnswerMode, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
@@ -22,7 +22,11 @@ export function setup() {
   if (cfg.mathLayout !== 'practice' || !cfg.mathLayoutChosen) cfg.mathLayout = 'sample28';
   if (!validClock(cfg.customStart)) cfg.customStart = '08:40';
   cfg.clock = 'analog';
-  if (!['digital', 'paper'].includes(cfg.omr)) cfg.omr = 'digital';
+  const device = examDevice(), modeKey = 'suneung-siljeon-answer-mode-' + device;
+  let chosenMode;
+  try { chosenMode = localStorage.getItem(modeKey); } catch {}
+  cfg.omr = defaultAnswerMode(device, chosenMode, cfg.omr);
+
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
@@ -64,6 +68,9 @@ export function setup() {
     <section class="card stage-options" aria-labelledby="scope-title">
     <div class="stage-tools stage-jump"><h2 id="scope-title">${icon('exam')}시험 설정</h2>
       <button type="button" id="to-sound" aria-controls="setup-audio">${icon('sound')}시험장 소리${icon('arrow')}</button></div>
+    <label>시험 화면 <select name="omr" aria-describedby="omr-hint"><option value="digital">OMR 있는 시험</option><option value="paper">시계·방송만 (OMR 없음)</option></select></label>
+    <p class="stage-hint" id="omr-hint"></p>
+    <input type="hidden" name="clock" value="analog">
     ${mode === 'suneung' ? `
     <label>수능 체제 <select name="sys">${Object.entries(SYSTEMS).map(([k, s]) => `<option value="${k}">${k === 'y27' ? '2027까지 · 2015 개정 선택형' : s.label}</option>`).join('')}</select></label>
     <div class="row"><label>시험 범위 <select name="scope">${Object.entries(ranges).map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}</select></label>
@@ -80,9 +87,7 @@ export function setup() {
     <label>과목 이름 <input name="nsub" maxlength="20"></label>
     <div class="row"><label>객관식 문항 수 <input name="nq" type="number" min="5" max="40" inputmode="numeric"></label>
     <label>시험 시간(분) <input name="nmin" type="number" min="10" max="150" inputmode="numeric"></label></div>`}
-    <div class="row"><label>답안지 <select name="omr" aria-describedby="omr-hint"><option value="digital">디지털 OMR</option><option value="paper">종이 답안지</option></select></label>
-    <label>시험장 시계 <select name="clock"><option value="analog">아날로그 손목시계</option></select></label></div>
-    <p class="stage-hint" id="omr-hint" hidden></p>
+
     <p class="lastline" id="lastline" hidden></p>
     </section>
     <section class="card stage-options" id="setup-audio" aria-labelledby="audio-title">
@@ -140,8 +145,10 @@ export function setup() {
   if (f.elements.tam0) { f.elements.tam0.value = cfg.tam[0]; f.elements.tam1.value = cfg.tam[1]; }
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
-    hint.textContent = { paper: '종이에 풀고 시험이 끝나면 답을 입력합니다.' }[fields.omr.value] || '';
-    hint.hidden = !hint.textContent;
+    hint.textContent = fields.omr.value === 'paper'
+      ? '손목시계와 방송만으로 종이 시험에 응시하고, 끝난 뒤 답을 입력해 채점합니다.'
+      : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
+
     fields.nstep.disabled = fields.noise.value === 'off';
     $('#voice-hint').textContent = ({
       on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더/MP3 방송과 타종 우선 · 해당 과목 원본 없으면 연습 방송',
@@ -191,7 +198,7 @@ export function setup() {
     const fifth = SUBJ().lang2;
     const timetableNote = !one && fields.sys.value === 'y28'
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
-    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')}</span>`;
+    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>`;
     $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
   };
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
@@ -233,6 +240,9 @@ export function setup() {
     if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
+  f.elements.omr.addEventListener('change', () => {
+    if (['digital','paper'].includes(f.elements.omr.value)) try { localStorage.setItem(modeKey,f.elements.omr.value); } catch {}
+  });
   for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();

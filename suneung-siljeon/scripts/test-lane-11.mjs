@@ -102,7 +102,9 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
   const run = (hash, saved = false) => {
     const log = [];
     const location = { hash }, history = { state: null, replaceState: (s, t, u) => { log.push('replace ' + u); location.hash = u; } };
-    fn('exam/session.js', 'exam', { S: { run: { queue: [{}], i: 1, done: [{ saved }] } }, ungraded: r => r.done.filter(s => !s.saved), stopNoise: () => log.push('quiet'), go: v => log.push(`go ${v} ${location.hash}`), location, history })();
+    const app = { dataset: { omrHidden: 'true' } };
+    fn('exam/session.js', 'exam', { app, S: { run: { queue: [{}], i: 1, done: [{ saved }] } }, ungraded: r => r.done.filter(s => !s.saved), stopNoise: () => log.push('quiet'), go: v => log.push(`go ${v} ${location.hash}`), location, history })();
+    assert.equal(app.dataset.omrHidden, undefined, '종료된 시험의 OMR 숨김 상태를 비웁니다');
     return log;
   };
   assert.deepEqual(run('#exam'), ['quiet', 'replace #score', 'go score #score']);

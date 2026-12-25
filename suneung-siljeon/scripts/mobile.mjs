@@ -27,6 +27,8 @@ export async function checkMobile(browser, base) {
     assert.equal(await page.inputValue('select[name=subject]'), 'math');
     assert.equal(await page.inputValue('select[name=scope]'), 'one');
     assert.equal(await page.inputValue('select[name=mathLayout]'), 'sample28');
+    assert.equal(await page.inputValue('select[name=omr]'), 'paper');
+    await page.selectOption('select[name=omr]', 'digital');
     await page.selectOption('select[name=noise]', 'off');
     await page.tap('#f button[type=submit]');
     await page.tap('#omr .b[data-q="1"][data-v="2"]');
