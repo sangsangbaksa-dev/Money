@@ -1,5 +1,6 @@
 // 진도·복습: 교재와 단원을 적어 두고, 끝낸 단원을 1·3·7·14·30일 뒤에 다시 보게 해요.
 // 저장: store 'syllabus' = { books: [{ id, subj, name, units: [{ id, t, done: 'YYYY-MM-DD'|null, st: 0~5, next: 'YYYY-MM-DD'|null, last }] }] }
+import { accountGuard } from '../../lib/account-task.js';
 export function register(api) {
   const { store, app, $, $$, esc, head, toast, ask, today, addDays, dayDiff, isObj, isDay, newId, fixIds } = api;
   const IV = [1, 3, 7, 14, 30];
@@ -8,7 +9,7 @@ export function register(api) {
 
   api.addIcon('ln-path', '<path d="M4 19h4a3 3 0 0 0 3-3V8a3 3 0 0 1 3-3h6"/><circle cx="5" cy="19" r="1.6"/><path d="m17 2 3 3-3 3"/>');
 
-  const cleanUnit = u => ({ id: u.id == null ? '' : String(u.id), t: String(u.t || '').slice(0, 80), done: isDay(u.done) ? u.done : null, st: Math.max(0, Math.min(IV.length, +u.st || 0)), next: isDay(u.next) ? u.next : null, last: isDay(u.last) ? u.last : null });
+  const cleanUnit = u => ({ id: u.id == null ? '' : String(u.id), t: String(u.t || '').slice(0, 80), done: isDay(u.done) ? u.done : null, st: Math.max(0, Math.min(IV.length, Math.floor(+u.st || 0))), next: isDay(u.next) ? u.next : null, last: isDay(u.last) ? u.last : null });
   const load = () => {
     const d = store.get(KEY, {});
     let dirty = false;
@@ -22,7 +23,7 @@ export function register(api) {
     return { books };
   };
   const save = d => store.set(KEY, d);
-  const dueList = (d = load()) => { const t = today(); const out = []; d.books.forEach(b => b.units.forEach(u => { if (u.done && u.next && u.next <= t) out.push({ b, u }); })); return out.sort((x, y) => x.u.next.localeCompare(y.u.next)); };
+  const dueList = (d = load()) => { const t = today(); const out = []; d.books.forEach(b => b.units.forEach(u => { if (u.done && u.next && u.next <= t && u.last !== t) out.push({ b, u }); })); return out.sort((x, y) => x.u.next.localeCompare(y.u.next)); };
   api.syllabusDue = () => dueList().length;
 
   // 단원 끝냄 → 첫 복습은 하루 뒤
@@ -33,8 +34,8 @@ export function register(api) {
   const shaky = u => { const t = today(); u.st = 0; u.last = t; u.next = addDays(t, IV[0]); };
   // 체크를 잘못 풀었다가 그날 다시 켜면 쌓아 둔 복습 단계를 되살려요
   const undone = new Map();
-  const undo = u => { undone.set(u.id, { day: today(), done: u.done, st: u.st, next: u.next, last: u.last }); u.done = null; u.st = 0; u.next = null; u.last = null; };
-  const redo = u => { const b = undone.get(u.id); undone.delete(u.id); if (b?.day !== today()) return finish(u); u.done = b.done; u.st = b.st; u.next = b.next; u.last = b.last; };
+  const undo = (u,key) => { undone.set(key, { current:accountGuard(),day: today(), done: u.done, st: u.st, next: u.next, last: u.last }); u.done = null; u.st = 0; u.next = null; u.last = null; };
+  const redo = (u,key) => { const b = undone.get(key); undone.delete(key); if (b?.day !== today()||!b.current()) return finish(u); u.done = b.done; u.st = b.st; u.next = b.next; u.last = b.last; };
 
   const parseUnits = (txt, n) => {
     const lines = String(txt || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 120);
@@ -49,7 +50,7 @@ export function register(api) {
   let openBook = null, acted = -Infinity;
 
   function view() {
-    const d = load(), due = dueList(d), t = today();
+    const d = load(), due = dueList(d), t = today(),current=accountGuard();
     const nexts = d.books.map(b => ({ b, u: b.units.find(u => !u.done) })).filter(x => x.u);
     const doneToday = d.books.reduce((a, b) => a + b.units.filter(u => u.last === t).length, 0);
     const soon = d.books.reduce((a, b) => a + b.units.filter(u => u.next && u.next > t && dayDiff(u.next) <= 7).length, 0);
@@ -98,30 +99,43 @@ export function register(api) {
     kept.forEach(([k, v]) => { $('#ln-add').elements[k].value = v; });
 
     const find = (d2, key) => { const [bid, id] = key.split('|'); const b = d2.books.find(x => x.id === bid); return { b, u: b?.units.find(x => x.id === id) }; };
+    const reviewStamp=u=>u?JSON.stringify([u.t,u.done,u.st,u.next,u.last]):null;
+    const refresh=()=>{if(current()){view();toast('다른 화면에서 단원 진도가 바뀌었습니다. 현재 복습 일정을 확인해 주세요.');}};
+    const eligible=(sel,u,el)=>sel==='data-fin'?!u.done:sel==='data-tog'?Boolean(u.done)!==el.checked:
+      !!u.done&&!!u.next&&u.next<=today()&&u.last!==today();
     const act = (sel, fn, msg) => $$(`[${sel}]`).forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'click', e => {
+      if(!current()||!el.isConnected)return;
       // 두 번 누르면 새로 올라온 다음 단원까지 처리되니 잠깐은 무시해요 (키보드는 detail이 0)
       if (e.detail && performance.now() - acted < 400) return;
-      const d2 = load(), { b, u } = find(d2, el.getAttribute(sel)); if (!u) return; fn(u, el); save(d2); if (msg) toast(typeof msg === 'function' ? msg(u, b) : msg); view();
+      const key=el.getAttribute(sel),d2=load(),{b,u}=find(d2,key);
+      if(!u||reviewStamp(u)!==reviewStamp(find(d,key).u)||!eligible(sel,u,el))return refresh();
+      fn(u,el,key);save(d2);if(msg)toast(typeof msg==='function'?msg(u,b):msg);view();
       if (el.type !== 'checkbox') acted = performance.now();
     }));
     act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤입니다.` : '이 단원의 복습을 모두 마쳤습니다.'));
     act('data-shaky', shaky, '내일 다시 안내합니다.');
     act('data-fin', finish, '첫 복습은 내일입니다.');
-    act('data-tog', (u, el) => (el.checked ? redo(u) : undo(u)));
+    act('data-tog', (u,el,key) => (el.checked ? redo(u,key) : undo(u,key)));
     $$('[data-open]').forEach(el => el.onclick = () => { openBook = openBook === el.dataset.open ? null : el.dataset.open; view(); });
     $$('[data-del]').forEach(el => el.onclick = async () => {
+      if(!current()||!el.isConnected)return;
       const b = load().books.find(x => x.id === el.dataset.del); if (!b) return;
       if (!(await ask(`'${b.name}' 교재와 단원 기록을 삭제하시겠습니까?`, '지우기'))) return;
-      const d2 = load(); d2.books = d2.books.filter(x => x.id !== b.id); save(d2); openBook = null; if (el.isConnected) view();
+      if(!current()||!el.isConnected)return;
+      const d2=load(),latest=d2.books.find(x=>x.id===b.id);
+      if(!latest||JSON.stringify(latest)!==JSON.stringify(b))return refresh();
+      d2.books=d2.books.filter(x=>x.id!==b.id);save(d2);openBook=null;view();
     });
     $$('[data-addu]').forEach(el => el.onclick = () => {
-      const d2 = load(), b = d2.books.find(x => x.id === el.dataset.addu); if (!b) return;
+      if(!current()||!el.isConnected)return;
       const t2 = prompt('더할 단원 이름 (여러 개는 쉼표로)');
+      if(!current()||!el.isConnected)return;
+      const d2=load(),b=d2.books.find(x=>x.id===el.dataset.addu);if(!b)return refresh();
       const add = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 30).map(s => cleanUnit({ id: newId(), t: s }));
       if (!add.length) return; b.units.push(...add); save(d2); view();
     });
     $('#ln-add').onsubmit = e => {
-      e.preventDefault();
+      e.preventDefault();if(!current()||!e.target.isConnected)return;
       const f = new FormData(e.target), name = String(f.get('name') || '').trim();
       const units = parseUnits(f.get('units'), f.get('n'));
       if (!name) return;
