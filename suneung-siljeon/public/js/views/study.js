@@ -99,7 +99,7 @@ function restoreTodo(item, at, had, day) {
 }
 const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 0; (d && Array.isArray(d.books) ? d.books : []).forEach(b => (Array.isArray(b?.units) ? b.units : []).forEach(u => { if (u && u.done && typeof u.next === 'string' && u.next <= t) n++; })); return n; };
 export function study() {
-  const r = store.get('studyRun', null), log = studyLog(), t = today();
+  const r = store.get('studyRun', null), log = studyLog(), t = today(), current = accountGuard();
   const subj = r?.subject || store.get('studySub', '수학');
   const todayBy = Object.create(null); const addBy = (s, sec) => { if (sec > 0) todayBy[s || '기타'] = (todayBy[s || '기타'] || 0) + sec; };
   const pomo = store.get('st.pomo', []); [...log, ...(Array.isArray(pomo) ? pomo : [])].forEach(x => isObj(x) && x.date === t && addBy(x.subject, num(x.sec)));
@@ -176,7 +176,18 @@ export function study() {
       if (!addStudy(fd.get('s'), min * 60, true)) return toast('저장 공간을 확보한 뒤 다시 추가해 주세요.'); d.remove(); toast('기록되었습니다.'); study();
     };
   };
-  $$('[data-dl]').forEach(b => b.onclick = async () => { if (await ask('이 공부 기록을 삭제하시겠습니까?', '지우기')) { const id = b.dataset.dl, di = +b.dataset.di; store.set('study', studyLog().filter((x, i) => (id ? String(x.id ?? '') !== id : i !== di))); study(); } });
+  $$('[data-dl]').forEach(b => b.onclick = async () => {
+    if (!current() || !await ask('이 공부 기록을 삭제하시겠습니까?', '지우기') || !current() || !b.isConnected) return;
+    const id = b.dataset.dl, di = +b.dataset.di, latest = studyLog();
+    // 구형 기록은 ID가 없으므로 목록이 변경된 뒤에는 인덱스로 다른 기록을 지우면 안 됩니다.
+    const matches = id ? latest.map((x, i) => String(x.id ?? '') === id ? i : -1).filter(i => i >= 0)
+      : JSON.stringify(log) === JSON.stringify(latest) ? [di] : [];
+    if (matches.length !== 1 || !latest[matches[0]] || JSON.stringify(latest[matches[0]]) !== JSON.stringify(log[di])) {
+      study(); return toast('공부 기록이 변경되었습니다. 삭제할 기록을 다시 확인해 주세요.');
+    }
+    if (!store.set('study', latest.filter((_, i) => i !== matches[0]), { durable: true })) return toast('기록을 지우지 못했습니다. 저장 공간을 확인해 주세요.');
+    study();
+  });
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();

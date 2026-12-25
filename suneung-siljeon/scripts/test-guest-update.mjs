@@ -1,5 +1,6 @@
 // 실제 서비스 워커 두 버전으로 공개 도전 중 새 버전이 기다렸다가 적용되는지 검사합니다.
 import assert from 'node:assert/strict';
+import { waitForWaitingWorker } from './wait-sw.mjs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -39,7 +40,7 @@ try {
   await p.waitForFunction(() => document.querySelector('#ambient').getAttribute('aria-pressed')==='true');
   old = false;
   await p.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-  await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting, null, { timeout: 20000 });
+  await waitForWaitingWorker(p);
   assert.equal(await p.evaluate(() => window.controllerChanges), 0);
   assert.equal(await p.getAttribute('#ambient','aria-pressed'), 'true');
   // 새 배포 뒤에도 이전 워커가 관리하는 창은 이전 HTML·스크립트만 함께 써야 합니다.

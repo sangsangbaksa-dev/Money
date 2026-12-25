@@ -1,6 +1,7 @@
 import { store } from '../core/store.js';
 import { ask, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, dayDiff, esc, rich, today } from '../core/util.js';
+import { accountGuard } from '../lib/account-task.js';
 import { spaceCard } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
@@ -33,7 +34,7 @@ export const fcIvl = n => (n ? `${n}일` : '오늘');
 export let fc = { deck: '', tab: 'study', q: null, day: '', i: 0, show: false, edit: '', ai: null, find: '' };
 export function openCards() { fc.q = null; fc.show = false; fc.edit = ''; cards(); }
 export function cards() {
-  const d = fcData(); if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
+  const d = fcData(), current = accountGuard(); if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
   const deck = fc.deck, dn = id => d.decks.find(x => x.id === id)?.name || '기본';
   const inDeck = d.cards.filter(c => !deck || c.deck === deck), due = inDeck.filter(c => c.due <= today());
   const deckOpts = sel => `<option value="">기본</option>${d.decks.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
@@ -111,8 +112,15 @@ export function cards() {
   if (fc.tab === 'study') {
     $('#fcflip') && ($('#fcflip').onclick = () => { fc.show = !fc.show; cards(); });
     $('#fcagain') && ($('#fcagain').onclick = () => { fc.q = null; cards(); });
+    const reviewed = d.cards.find(c => c.id === fc.q?.[fc.i]), reviewDay = fc.day;
     $$('[data-g]').forEach(b => b.onclick = () => {
-      const x = fcData(), k = x.cards.findIndex(c => c.id === fc.q[fc.i]); if (k < 0) return;
+      if (!current() || !b.isConnected) return;
+      const x = fcData(), k = x.cards.findIndex(c => c.id === reviewed?.id);
+      // 답을 띄운 뒤 다른 탭에서 채점·수정·삭제된 카드는 예전 평점으로 덮지 않습니다.
+      if (k < 0 || !reviewed || reviewDay !== today() || fc.q?.[fc.i] !== reviewed.id
+          || x.cards[k].due > today() || JSON.stringify(x.cards[k]) !== JSON.stringify(reviewed)) {
+        fc.show = false; cards(); return toast('카드가 변경되었습니다. 다시 확인해 주세요.');
+      }
       const g = +b.dataset.g; x.cards[k] = fcGrade(x.cards[k], g); fcSave(x);
       if (g === 0) fc.q.push(x.cards[k].id);
       fc.i++; fc.show = false; cards();
