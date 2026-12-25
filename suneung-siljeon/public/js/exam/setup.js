@@ -2,7 +2,7 @@ import { DAY, SUBJ, setSys } from '../core/state.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { NOISE_PRESETS, SYSTEMS, TAMGU, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
+import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
 import { goalsData, lastPace, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
@@ -15,7 +15,7 @@ import { canStart } from './draft.js';
 // ───────── 시험 설정 ─────────
 export function setup() {
   let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
-  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', lang2Choice: '', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
   const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
   let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
   if (!Object.hasOwn(SYSTEMS, cfg.sys)) cfg.sys = 'y28';
@@ -74,6 +74,7 @@ export function setup() {
     <label>수학 선택 <select name="mathC">${SUBJ().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
     <div class="row"><label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label><label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label></div>` : ''}
     ${cfg.sys === 'y28' ? `<label id="math-layout" hidden>수학 답안지 배열 <select name="mathLayout" disabled aria-describedby="math-layout-note"><option value="sample28">2028 공개 예시 · 22~30번 단답형</option><option value="practice">기존 배열 연습 · 16~22, 29~30번 단답형</option></select><small id="math-layout-note" class="muted">예시문항의 배열입니다. 실제 수능의 문항별 형식은 확정 안내를 확인하세요.</small></label>` : ''}
+    ${cfg.sys === 'y28' ? `<label id="lang2-option" hidden>5교시 선택과목 <select name="lang2Choice" disabled aria-describedby="lang2-note"><option value="">미선택 · 일반 연습</option>${LANG2_28.map(n=>`<option value="${n}">${n}</option>`).join('')}</select><small id="lang2-note" class="muted">선택하면 다른 외국어 시험과 정답·성적을 나누어 관리합니다.</small></label>` : ''}
     <div class="stage-schedule" id="exam-schedule"></div>
     ` : `
     <label>과목 이름 <input name="nsub" maxlength="20"></label>
@@ -169,6 +170,7 @@ export function setup() {
     const custom = !one && fields.real.value === 'custom';
     $('#custom-start').hidden = !custom; fields.customStart.disabled = !custom;
     if (fields.mathLayout) { const show = subjects.includes('math'); $('#math-layout').hidden = !show; fields.mathLayout.disabled = !show; }
+    if (fields.lang2Choice) { const show = subjects.includes('lang2'); $('#lang2-option').hidden = !show; fields.lang2Choice.disabled = !show; }
     const entry = scriptFor(subjects[0], fields.sys.value).find(x => x.id === 'in');
     const choice = fields.prep.querySelector('[value=in]');
     choice.disabled = choice.hidden = !entry;
@@ -179,7 +181,7 @@ export function setup() {
     const slot = day.find(x => x.key === key) || spec;
     let start = one ? slot.start : day[0].start, end = one ? slot.end : day.at(-1).end;
     if (custom && validClock(fields.customStart.value)) { start = fields.customStart.value; end = shiftedClock(start, clockMinutes(day.at(-1).end) - clockMinutes(day[0].start)); }
-    const name = one ? `${spec.period}교시 ${spec.name}` : ranges[scope];
+    const name = one ? `${spec.period}교시 ${key === 'lang2' && fields.lang2Choice?.value || spec.name}` : ranges[scope];
     const rangesText = {
       day: fields.sys.value === 'y28' ? '국어부터 통합과학까지' : '국어부터 탐구까지',
       day5: '국어부터 제2외국어/한문까지', fourth: '한국사 · 통합사회 · 통합과학',
@@ -231,7 +233,7 @@ export function setup() {
     if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
-  for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
+  for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode });
