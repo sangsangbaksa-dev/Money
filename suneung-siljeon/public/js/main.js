@@ -4,7 +4,7 @@ import { rememberAccess, restorePractice, takeAccess } from './core/entry.js';
 import { createOriginMover } from './core/origin-move.js';
 import { accountGuard } from './lib/account-task.js';
 import { S, SUBJ } from './core/state.js';
-import { onPulled, runSync, store, syncSoon } from './core/store.js';
+import { localChangesPending, onPulled, runSync, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, printInProgress, printPageOnly, toast } from './core/ui.js';
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
@@ -160,7 +160,7 @@ if (acct.configured) acct.init().then(u => {
 // 새 주소는 별도 브라우저 저장소입니다. 동기화되지 않은 자료·사진·음원을 두고 자동으로 떠나지 않습니다.
 const moveHome = createOriginMover({
   location,
-  busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun()
+  busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun() || localChangesPending()
     || ['exam','score','setup','drill','omrscan'].includes(view()) || typing() || !!document.querySelector('.dlg')
     || ['studyRun','st.pomoRun','focus'].some(k => !!store.get(k, null)),
   actor: () => acct.currentUser()?.id ?? null,
@@ -239,7 +239,7 @@ if ('serviceWorker' in navigator) {
     el.type === 'checkbox' ? el.checked : el.type !== 'radio' && !!el.value);
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
-  const inProgress = () => editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
+  const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
     || !!document.querySelector('#dclock, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
@@ -251,7 +251,7 @@ if ('serviceWorker' in navigator) {
       }
       return reloadNow();
     }
-    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
+    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
     pending = true;
   };
   window.addEventListener('hashchange', () => { if (pending && !registration?.waiting && !inProgress()) reloadNow(); });
@@ -262,6 +262,11 @@ if ('serviceWorker' in navigator) {
     const check = () => { activate(); r.update?.().catch(() => {}); };
     check();
     window.addEventListener('hashchange', activate);
+    window.addEventListener('md-local-saved', () => {
+      if (inProgress()) return;
+      if (registration?.waiting) activate();
+      else if (pending) reloadNow();
+    });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener?.('controllerchange', () => {

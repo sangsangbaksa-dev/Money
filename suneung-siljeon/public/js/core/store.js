@@ -123,13 +123,14 @@ async function syncOnce() {
 }
 let warned = 0;
 export const mem = Object.create(null);
+export const localChangesPending = () => Object.keys(mem).some(hasMemory);
 const was = Object.create(null);
 // 시험 임시답안 외에 공부·암기 등도 공간 부족으로 메모리에 남을 수 있습니다.
 // 저장이 해결되면 종료 경고를 즉시 해제하고 일반 탐색에는 영향을 주지 않습니다.
 let exitListener = false;
 function guardLocalExit(e) {
   flush();
-  if (Object.keys(mem).some(hasMemory)) { e.preventDefault(); e.returnValue = ''; }
+  if (localChangesPending()) { e.preventDefault(); e.returnValue = ''; }
 }
 function syncExitListener() {
   const needed = Object.keys(mem).length > 0;
@@ -146,7 +147,13 @@ function syncExitListener() {
   if (needed === exitListener) return;
   exitListener = needed;
   if (needed) globalThis.addEventListener?.('beforeunload', guardLocalExit);
-  else globalThis.removeEventListener?.('beforeunload', guardLocalExit);
+  else {
+    globalThis.removeEventListener?.('beforeunload', guardLocalExit);
+    // 기다리던 업데이트는 모든 메모리 입력이 저장된 뒤 재확인합니다.
+    if (globalThis.dispatchEvent && typeof Event === 'function') queueMicrotask(() => {
+      if (!localChangesPending()) globalThis.dispatchEvent(new Event('md-local-saved'));
+    });
+  }
 }
 globalThis.document?.addEventListener?.('visibilitychange', () => {
   if (Object.keys(mem).length) flush();
