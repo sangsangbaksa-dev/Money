@@ -301,12 +301,12 @@ export function setup() {
     starting = true; saveCp();
     if (f.elements.real?.value === 'custom' && !f.elements.customStart.disabled && !validClock(f.elements.customStart.value)) { starting = false; toast('연습 시작 시각을 입력해 주세요.'); return; }
     if (!await canStart(f)) { starting = false; return; }
-    if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽을 수 없습니다 · 예: 15번 30분, 30번 60분');
+    if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽을 수 없습니다 · 예: 15번 30분, 30번 60분', 'exam-preflight');
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {
       const fill = (k, def, lo, hi) => { const n = Math.round(+d[k]); if (d[k] !== '' && n >= lo && n <= hi) { d[k] = n; return false; } d[k] = def; return true; };
       const a = fill('nq', 25, 5, 40), b = fill('nmin', 50, 10, 150);
-      if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 입력했습니다.`);
+      if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 입력했습니다.`, 'exam-preflight');
     }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c);
