@@ -1,6 +1,6 @@
 // 두 기기 데이터 합치기 테스트: node suneung-siljeon/scripts/test-mergekv.mjs
 import assert from 'node:assert/strict';
-import { hash, merge3, shape, SPEC } from '../public/js/lib/merge-kv.js';
+import { hash, merge3, shape, shapeForBase, SPEC } from '../public/js/lib/merge-kv.js';
 import { decide, mergeStamp } from '../public/js/lib/sync-kv.js';
 const t = (n, f) => { f(); console.log('  ok  ', n); };
 const cp = v => JSON.parse(JSON.stringify(v));
@@ -58,4 +58,21 @@ t('무엇을 할지: 맞춘 뒤 바뀐 쪽만 보고, 시계가 틀려도 같음
   assert.equal(decide({ has: true, remote: false, lt: 0, rt: 0 }), 'give'); assert.equal(decide({ has: false, remote: true, lt: 0, rt: 5 }), 'take'); assert.equal(decide({ has: false, remote: false, lt: 0, rt: 0 }), 'same');
 });
 t('올리는 동안 또 바뀐 키는 다음에 올라감', () => assert.deepEqual(mergeStamp({ a: 1, b: 9 }, { a: 5, b: 5, c: 5 }, { a: 1, b: 1 }), { a: 5, b: 9, c: 5 }));
+t('같은 오답노트의 메모·단원과 복습 상태는 독립적으로 합치되 복습 결과는 한 묶음',()=>{
+  const id='r:1',base={[id]:{memo:'',unit:'수열',status:'open',tries:0,due:'2026-12-24'}};
+  const a={[id]:{...base[id],status:'done',tries:1,solved:'2026-12-25'}};
+  const b={[id]:{...base[id],memo:'인수분해 복습',unit:'미적분'}};
+  assert.deepEqual(go('notes',base,a,b)[id],{...a[id],memo:'인수분해 복습',unit:'미적분'});
+  const c={[id]:{...base[id],status:'open',tries:2,due:'2026-12-27'}};
+  assert.deepEqual(go('notes',base,a,c)[id],a[id]);
+  assert.deepEqual(go('notes',base,{},base),{});
+  assert.deepEqual(go('notes',base,{},b),b);
+  // Previous versions saved only the whole note hash; detect an unchanged note
+  // and never turn deletion into a resurrection during the shape migration.
+  const legacy={[id]:hash(base[id])};
+  assert.deepEqual(shapeForBase(SPEC.notes,base,legacy),legacy);
+  assert.deepEqual(merge3(SPEC.notes,{},base,legacy,true),{});
+  assert.deepEqual(merge3(SPEC.notes,base,b,legacy,true),b);
+  assert.deepEqual(merge3(SPEC.notes,a,b,legacy,false),b,'without old field hashes the conservative previous rule remains');
+});
 console.log('MERGEKV OK');

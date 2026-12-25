@@ -3,16 +3,18 @@
 //  · 한쪽만 바꾼 항목 → 바꾼 쪽 (지운 것도 바꾼 것)
 //  · 양쪽 다 바꾼 항목 → 더 나중에 저장한 기기 쪽. 한쪽이 지웠으면 고친 쪽을 남겨요
 // 여기 없는 키(설정 등)는 합치지 않고 나중에 저장한 쪽을 통째로 써요
-const LIST = { list: null }, MAP = { map: null }; // 아이디 있는 줄 목록 · 날짜나 번호로 찾는 묶음
+const LIST = { list: null }, MAP = { map: null }, NOTE = { note: true }; // 아이디 있는 줄 목록 · 날짜나 번호로 찾는 묶음
 export const SPEC = {
   study: LIST, 'st.pomo': LIST, exams: LIST, photoNotes: LIST, customExams: LIST, blank: LIST,
-  notes: MAP, todos: MAP, cuts: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
+  notes: { map: NOTE }, todos: MAP, cuts: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
   cards: { in: { decks: LIST, cards: LIST } }, 'st.words': { in: { decks: { list: { in: { cards: LIST } } } } },
   syllabus: { in: { books: { list: { in: { units: LIST } } } } }, psets: { in: { sets: LIST } },
   goals: { in: { targets: MAP } }, cardQuiz: { in: { days: MAP } }, 'lf.sleep': { in: { log: MAP } },
 };
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
+// 복습 상태·다음 날짜·시도 횟수·해결일은 한 차례 복습의 결과로 함께 움직입니다.
+const REVIEW = new Set(['status','due','tries','solved']);
 // 서버(jsonb)는 칸 순서를 바꿔 돌려주므로 이름순으로 늘어놓고 비교해요
 const canon = v => (Array.isArray(v) ? `[${v.map(x => canon(x === undefined ? null : x)).join()}]` : isObj(v) ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join()}}` : JSON.stringify(v) ?? 'null');
 export function hash(v) {
@@ -30,21 +32,36 @@ function parts(spec, v) {
     return v.map(x => { const k = isObj(x) && x.id != null && x.id !== '' ? 'i' + x.id : 'h' + hash(x), n = (seen[k] = (own(seen, k) || 0) + 1); return [n > 1 ? `${k}#${n}` : k, x, spec.list]; });
   }
   if (!isObj(v)) return null;
-  return Object.keys(v).filter(k => v[k] !== undefined).map(k => [k, v[k], spec.in ? own(spec.in, k) : null]);
+  if (spec.note) {
+    const keys = Object.keys(v).filter(k => v[k] !== undefined), fields = keys.filter(k => !REVIEW.has(k)).map(k => ['f:'+k, v[k], null]);
+    const review = keys.filter(k => REVIEW.has(k));
+    if (review.length) fields.push(['r:',Object.fromEntries(review.map(k => [k,v[k]])),null]);
+    return fields;
+  }
+  return Object.keys(v).filter(k => v[k] !== undefined).map(k => [k, v[k], spec.in ? own(spec.in, k) : spec.map ?? null]);
 }
 // 다음에 비교할 때 쓸 모양: 끝 항목은 짧은 글자, 묶음은 { 이름: … }
 export function shape(spec, v) {
   const p = parts(spec, v); if (!p) return hash(v);
   return Object.fromEntries(p.map(([k, x, s]) => [k, shape(s, x)]));
 }
+// Older clients stored a single note hash. No per-field common ancestor can
+// be reconstructed from it; use the previous exact whole-note comparison once.
+// When either side equals that hash we still preserve the edited other side.
+export function shapeForBase(spec,v,base) {
+  if(spec?.note && typeof base === 'string')return hash(v);
+  const p=parts(spec,v);if(!p)return hash(v);
+  return Object.fromEntries(p.map(([k,x,s])=>[k,shapeForBase(s,x,own(base,k))]));
+}
 export function merge3(spec, mine, theirs, base, mineNewer) {
+  if(spec?.note&&typeof base==='string')return merge3(null,mine,theirs,base,mineNewer);
   const m = parts(spec, mine), t = parts(spec, theirs);
   if (!m || !t) {
     const h = hash(mine), g = hash(theirs);
     return h === g || g === base ? mine : h === base ? theirs : mineNewer ? mine : theirs;
   }
   const M = new Map(m.map(x => [x[0], x])), T = new Map(t.map(x => [x[0], x])), out = new Map();
-  const keep = (k, [, v, s], b) => b === undefined || JSON.stringify(shape(s, v)) !== JSON.stringify(b); // 상대가 지운 항목: 새것이거나 고친 것이면 남겨요
+  const keep = (k, [, v, s], b) => b === undefined || hash(shapeForBase(s,v,b)) !== hash(b); // 상대가 지운 항목: 새것이거나 고친 것이면 남겨요
   for (const [k, x] of M) {
     const b = isObj(base) ? own(base, k) : undefined, y = T.get(k);
     if (y) out.set(k, merge3(x[2], x[1], y[1], b, mineNewer)); else if (keep(k, x, b)) out.set(k, x[1]);
@@ -55,5 +72,6 @@ export function merge3(spec, mine, theirs, base, mineNewer) {
     if (!M.has(k) && keep(k, y, isObj(base) ? own(base, k) : undefined)) { out.set(k, y[1]); order.splice(prev === null ? 0 : order.indexOf(prev) + 1, 0, k); }
     if (out.has(k)) prev = k;
   }
+  if(spec.note)return Object.fromEntries(order.flatMap(k=>k==='r:'?Object.entries(out.get(k)??{}):[[k.slice(2),out.get(k)]]));
   return 'list' in spec ? order.map(k => out.get(k)) : Object.fromEntries(order.map(k => [k, out.get(k)]));
 }
