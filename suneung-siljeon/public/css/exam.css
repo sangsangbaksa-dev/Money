@@ -746,3 +746,6 @@ body[data-view=exam] #app[data-omr-hidden=true] .examctl{display:flex;flex-wrap:
 body[data-view=exam] #app[data-omr-hidden=true] #omr-display{display:inline-flex;min-height:44px;align-items:center;justify-content:center}
 body[data-view=exam] #app[data-omr-hidden=true] .examtop .clock.analog :is(#phase,#remain){display:none}
 #omr-display{min-height:44px;white-space:nowrap}
+
+.wake-warning{grid-column:1/-1;max-width:100%;margin:0;padding:8px 10px;border-radius:8px;background:var(--warnsoft);color:var(--warn);font-size:13px;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.wake-warning[hidden]{display:none!important}

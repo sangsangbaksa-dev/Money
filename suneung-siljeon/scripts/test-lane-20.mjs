@@ -17,13 +17,13 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { wa
 const tick = () => new Promise(r => setTimeout(r, 0));
 const setVis = v => { vis = v; if (v === 'hidden') [...held].forEach(l => l.release()); listeners.visibilitychange.forEach(f => f()); };
 
-const { keepAwake } = await import('../public/js/services/device.js');
+const { keepAwake, wakeLockState } = await import('../public/js/services/device.js');
 
 // 1. 켜고 끄기
 await keepAwake(true);
-assert.equal(held.size, 1, '켜면 잠금 하나');
+assert.equal(held.size, 1, '켜면 잠금 하나');assert.equal(wakeLockState(),'active');
 await keepAwake(false);
-assert.equal(held.size, 0, '끄면 잠금 없음');
+assert.equal(held.size, 0, '끄면 잠금 없음');assert.equal(wakeLockState(),'off');
 
 // 2. 동시에 두 번 켜도 잠금은 하나
 await Promise.all([keepAwake(true), keepAwake(true)]);
@@ -31,7 +31,7 @@ assert.equal(held.size, 1, '중복 요청은 하나만 남김');
 
 // 3. 숨겼다가 다시 보이면 다시 켬
 setVis('hidden'); await tick();
-assert.equal(held.size, 0, '숨기면 브라우저가 풂');
+assert.equal(held.size, 0, '숨기면 브라우저가 풂');assert.equal(wakeLockState(),'hidden');
 setVis('visible'); await tick(); await tick();
 assert.equal(held.size, 1, '다시 보이면 재획득');
 
@@ -42,7 +42,7 @@ assert.equal(held.size, 1, '보이는 중 해제 뒤 재획득');
 // 5. 재획득이 거절되면 멈추고, 끈 뒤에는 다시 켜지 않음
 deny = true; const before = requests;
 [...held][0].release(); await tick(); await tick();
-assert.equal(held.size, 0); assert.equal(requests, before + 1, '거절되면 한 번만 시도');
+assert.equal(held.size, 0); assert.equal(wakeLockState(),'unavailable'); assert.equal(requests, before + 1, '거절되면 한 번만 시도');
 deny = false;
 await keepAwake(false);
 setVis('hidden'); setVis('visible'); await tick();
@@ -63,4 +63,10 @@ assert.equal(held.size, 1, '다시 보이면 새로 한 번 켬');
 await keepAwake(false);
 assert.equal(held.size, 0);
 
+// 8. 요청이 뒤늦게 끝났는데 그 사이 화면이 숨겨지면 잠금이 남으면 안 됩니다.
+const old=navigator.wakeLock.request;let releaseRequest;
+navigator.wakeLock.request=()=>new Promise(r=>{releaseRequest=r;});
+const pending=keepAwake(true);assert.equal(wakeLockState(),'pending');setVis('hidden');releaseRequest(new Lock());await pending;assert.equal(held.size,0);assert.equal(wakeLockState(),'hidden');
+navigator.wakeLock.request=old;setVis('visible');await tick();assert.equal(wakeLockState(),'active');await keepAwake(false);
+const supported=navigator.wakeLock;delete navigator.wakeLock;await keepAwake(true);assert.equal(wakeLockState(),'unsupported');navigator.wakeLock=supported;await keepAwake(false);
 console.log('test-lane-20 OK');
