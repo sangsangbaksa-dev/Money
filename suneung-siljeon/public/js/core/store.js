@@ -1,9 +1,20 @@
 import * as acct from '../lib/account.js';
+import { hash, merge3, shape, SPEC } from '../lib/merge-kv.js';
 
 export const store = {
   get: (k, d) => { if (hasMemory(k)) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v, { durable = false } = {}) => {
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; delete was[k]; flush(); } catch {
+    if(k==='notes'&&Object.hasOwn(mem,k)){
+      const before=mem[k];
+      if(hasMemory(k)){
+        if(before!==mem[k])v=merge3(SPEC.notes,v,mem[k],shape(SPEC.notes,before),true);
+        if(conflicts[k]){
+          if(durable)return false;
+          mem[k]=v;syncExitListener();changed(k);return;
+        }
+      }
+    }
+    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; delete was[k]; delete conflicts[k]; flush(); } catch {
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
       if (!hasMemory(k)) was[k] = seen(k);
@@ -42,7 +53,10 @@ export const store = {
     try {
       // 백업에 없는 메모리 편집은 복원 뒤 새로고침해도 남아야 합니다.
       const touched = new Set(entries.map(([k]) => k));
-      for (const k of Object.keys(mem)) if (flushMemory && !touched.has('md.' + k) && hasMemory(k)) all.push(['md.' + k, JSON.stringify(mem[k])]);
+      for (const k of Object.keys(mem)) if(hasMemory(k)){
+        if(conflicts[k]&&(flushMemory||touched.has('md.'+k)))throw new Error('pending storage conflict');
+        if(flushMemory&&!touched.has('md.'+k))all.push(['md.'+k,JSON.stringify(mem[k])]);
+      }
       for (const [k, raw] of all) {
         if (!k.startsWith('md.') || typeof raw !== 'string' || before.has(k)) throw new Error('invalid key');
         JSON.parse(raw);
@@ -60,7 +74,7 @@ export const store = {
       }
       return { ok: false, rollback };
     }
-    for (const [k] of all) { const name = k.slice(3); delete mem[name]; delete was[name]; changed(name); }
+    for (const [k] of all) { const name = k.slice(3); delete mem[name]; delete was[name]; delete conflicts[name]; changed(name); }
     syncExitListener();
     return { ok: true };
   },
@@ -124,7 +138,7 @@ async function syncOnce() {
 let warned = 0;
 export const mem = Object.create(null);
 export const localChangesPending = () => Object.keys(mem).some(hasMemory);
-const was = Object.create(null);
+const was = Object.create(null), conflicts = Object.create(null);
 // 시험 임시답안 외에 공부·암기 등도 공간 부족으로 메모리에 남을 수 있습니다.
 // 저장이 해결되면 종료 경고를 즉시 해제하고 일반 탐색에는 영향을 주지 않습니다.
 let exitListener = false;
@@ -139,7 +153,10 @@ function syncExitListener() {
   if (banner) {
     const focused = retry && document.activeElement === retry;
     banner.hidden = !needed;
-    if (retry) retry.onclick = () => flush();
+    const conflict=!!conflicts.notes;
+    const status=banner.querySelector?.('[role=status]');
+    if(status)status.textContent=conflict?'다른 탭에서도 같은 오답노트 항목을 수정했습니다. 이 탭의 변경은 보존 중입니다. 백업 또는 확인 후 저장해 주세요.':'일부 변경사항을 기기에 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보해 주세요.';
+    if (retry) { retry.textContent=conflict?'확인하고 다시 저장':'다시 저장'; retry.onclick = retryLocal; }
     if (!needed && focused) {
       const heading = document.querySelector('#app h1'); if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
     }
@@ -160,21 +177,52 @@ globalThis.document?.addEventListener?.('visibilitychange', () => {
 });
 const seen = k => { try { return JSON.stringify([localStorage.getItem('md.' + k), localStorage.getItem('md.owner')]); } catch { return ''; } };
 function hasMemory(k) {
-  if (!Object.hasOwn(mem, k)) return false;
-  if (seen(k) === was[k]) return true;
-  delete mem[k]; delete was[k]; syncExitListener(); return false;
+  if (!Object.hasOwn(mem,k)) return false;
+  const observed=seen(k);
+  if(observed===was[k])return true;
+  // An owner change is never merged across accounts.
+  if(k==='notes'){
+    let basePair,newPair;
+    try{basePair=JSON.parse(was[k]);newPair=JSON.parse(observed);}catch{}
+    if(Array.isArray(basePair)&&Array.isArray(newPair)&&basePair[1]===newPair[1]){
+      // Keep independent changes to separate notes or separate fields. For
+      // overlapping edits, retain this tab's version in memory but do not
+      // overwrite the other tab without its owner's explicit choice.
+      const readMap=raw=>{if(raw==null)return {};const v=JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid notes');return v;};
+      try{
+        const base=readMap(basePair[0]),remote=readMap(newPair[0]),mine=mem[k];
+        const a=merge3(SPEC.notes,mine,remote,shape(SPEC.notes,base),true),b=merge3(SPEC.notes,mine,remote,shape(SPEC.notes,base),false);
+        mem[k]=a;was[k]=observed;
+        if(hash(a)!==hash(b))conflicts[k]=true;
+      }catch{conflicts[k]=true;}
+      syncExitListener();return true;
+    }
+  }
+  delete mem[k];delete was[k];delete conflicts[k];syncExitListener();return false;
+}
+async function retryLocal() {
+  if(hasMemory('notes')&&conflicts.notes){
+    const revision=was.notes,digest=hash(mem.notes);
+    const {ask,toast}=await import('./ui.js');
+    if(!await ask('같은 오답노트 항목을 다른 탭에서도 수정했습니다. 이 탭의 편집을 우선하여 저장하시겠습니까? 취소하면 현재 편집을 그대로 보관합니다.','이 탭 편집 저장'))return;
+    if(!hasMemory('notes')||was.notes!==revision||seen('notes')!==revision||hash(mem.notes)!==digest){
+      toast('오답노트가 다시 변경되었습니다. 다시 확인해 주세요.');return;
+    }
+    delete conflicts.notes;
+  }
+  flush();
 }
 function flush() {
-  for (const k of Object.keys(mem)) try {
-    const same = seen(k) === was[k];
-    if (same) localStorage.setItem('md.' + k, JSON.stringify(mem[k]));
-    delete mem[k]; delete was[k];
-    if (same) changed(k);
-  } catch {}
+  for(const k of Object.keys(mem))try{
+    if(!hasMemory(k)||conflicts[k])continue;
+    if(seen(k)!==was[k])continue;
+    localStorage.setItem('md.'+k,JSON.stringify(mem[k]));
+    delete mem[k];delete was[k];delete conflicts[k];changed(k);
+  }catch{}
   syncExitListener();
 }
 function clearMemory() {
-  for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; }
+  for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; delete conflicts[k]; }
   syncExitListener();
   clearTimeout(syncT); syncT = null; warned = 0; syncProblem = ''; // 앞 계정의 안내가 다음 계정에 보이지 않게 해요
 }

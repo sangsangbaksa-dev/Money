@@ -1,6 +1,6 @@
 // 기록(records) 말고 나머지 md.* 데이터의 계정 동기화. 키 하나가 서버 user_data의 한 줄이에요
 // md.kvStamp = 이 기기에서 마지막으로 저장한 때, md.kvBase = 서버와 마지막으로 맞춘 때(t)와 그때 모양(h)
-import { hash, merge3, shape, SPEC } from './merge-kv.js';
+import { hash, merge3, shape, shapeForBase, SPEC } from './merge-kv.js';
 
 const read = k => { try { return JSON.parse(localStorage.getItem('md.' + k)); } catch { return null; } };
 const readObj = k => { const v = read(k); return Object.assign(Object.create(null), v && typeof v === 'object' && !Array.isArray(v) ? v : {}); };
@@ -98,7 +98,7 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     const lt = start[k] || 0, rt = r ? Date.parse(r.updated_at) : 0, b = base[k];
     const lh = has ? hash(local) : null, rh = r ? hash(r.value) : null;
     // 시계가 같거나 저장 공간 부족으로 stamp를 못 적어도 데이터 자체의 변경을 찾습니다.
-    const differs = (value, digest) => b?.d !== undefined ? digest !== b.d : b?.h !== undefined ? hash(shape(spec, value)) !== hash(b.h) : undefined;
+    const differs = (value, digest) => b?.d !== undefined ? digest !== b.d : b?.h !== undefined ? hash(shapeForBase(spec, value, b.h)) !== hash(b.h) : undefined;
     let how = has && r && lh === rh ? 'same' : decide({ has, remote: !!r, lt, rt, base: b, spec,
       mineChanged: has ? differs(local, lh) : undefined, theirsChanged: r ? differs(r.value, rh) : undefined });
     if (!b && spec && has && r && lh !== rh && (first || mergeMissingBase.has(k))) how = 'merge';

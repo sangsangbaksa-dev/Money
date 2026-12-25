@@ -130,6 +130,13 @@ try {
     assert.deepEqual((await agree('study')).map(x => x.id).sort(), ['laptop', 'phone', 's1']); assert.deepEqual((await agree('cards')).cards.map(x => [x.id, x.ivl]), [['1', 3], ['2', 8]]);
     const n = await agree('notes'); assert.deepEqual([n['r2:7'].memo, n['r3:7'].memo], ['휴대폰', '노트북']); assert.deepEqual(await agree('todos'), { '2026-12-20': [{ t: 'x', done: true }], '2026-12-21': [{ t: 'y', done: false }] });
   });
+  await t('같은 오답노트의 해결 이력과 다른 기기의 메모를 모두 보존',async()=>{
+    await edit(A,'notes',"({...v,'r2:7':{status:'open',tries:0,memo:'',unit:'수열',due:'2026-12-24'}})");await both();
+    await edit(A,'notes',"({...v,'r2:7':{...v['r2:7'],status:'done',tries:1,solved:'2026-12-25'}})");
+    await edit(B,'notes',"({...v,'r2:7':{...v['r2:7'],memo:'복습 메모',unit:'미적분'}})");
+    await both();
+    assert.deepEqual((await agree('notes'))['r2:7'],{status:'done',tries:1,solved:'2026-12-25',memo:'복습 메모',unit:'미적분',due:'2026-12-24'});
+  });
   await t('시계가 1시간 느린 기기에서 바꾼 것도 올라감', async () => {
     await B.evaluate(() => { const now = Date.now; Date.now = () => now() - 3600000; }); await edit(B, 'goals', "({ dday: { label: '기말', date: '2026-12-30' }, targets: { 국어: 91 } })"); await both();
     assert.equal((await agree('goals')).dday.label, '기말'); await edit(B, 'goals', "({ ...v, targets: { 국어: 95 } })"); await both(); assert.equal((await agree('goals')).targets.국어, 95);
