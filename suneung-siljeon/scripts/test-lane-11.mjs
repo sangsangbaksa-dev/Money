@@ -113,16 +113,19 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
 }
 // ── 쉬는 시간 화면: 새로고침 뒤 바로 열려도 화면이 꺼지지 않게 함 ──
 {
-  const awake = [], app = { innerHTML: '' }, next = { key: 'tam1', title: '통합사회', spec: { period: 4 } };
+  const awake = [], bindings = [], app = { innerHTML: '' }, next = { key: 'tam1', title: '통합사회', spec: { period: 4 } };
   const show = brk => {
     const item = { brk, min: 15 }, now = Date.now();
     fn('exam/session.js', 'breakView', { S: { run: { queue: [item, next], i: 0 } }, stopNoise() {}, keepAwake: on => awake.push(on), document: { body: { classList: { remove() {} } } },
-      breakTimes: () => ({ end: now + 60000, nextStart: now + 60000 }), app, fmt: String, esc: String, hhmm: String, breakLabel, BREAK_TIPS: { tam1: ['준비'] }, $: () => ({}), runClock() {} })(item);
+      breakTimes: () => ({ end: now + 60000, nextStart: now + 60000 }), app, fmt: String, esc: String, hhmm: String, breakLabel, BREAK_TIPS: { tam1: ['준비'] }, $: () => ({}), runClock() {},
+      draftWarningMarkup: () => '<p id="draft-warning" hidden></p>', bindDraftWarning: () => bindings.push(brk) })(item);
     return app.innerHTML;
   };
   assert.match(show('쉬는 시간'), /<b>쉬는 시간 루틴<\/b>/);
   assert.match(show('한국사 회수·통합사회 배부'), /<b>다음 과목 준비<\/b>/, '문·답지 교체 시간을 쉬는 시간이라고 적지 않음');
   assert.deepEqual(awake, [true, true]);
+  assert.deepEqual(bindings, ['쉬는 시간','한국사 회수·통합사회 배부']);
+  assert.match(app.innerHTML, /id="draft-warning"/);
 }
 // ── 이어보기: 시각을 정한 시간표는 6시간 넘게 닫아도 남은 교시를 이어 봄 ──
 {

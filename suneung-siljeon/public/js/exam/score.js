@@ -11,7 +11,7 @@ import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState }
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 import { startRun } from './session.js';
-import { canStart, draftAtRisk, isCurrent, newRecordId, saveRun } from './draft.js';
+import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { shareCard } from '../lib/sharecard.js';
@@ -49,6 +49,7 @@ export function score() {
   if (!isObj(old) || !isObj(old.key) || !Object.values(old.key).some(Boolean)) old = null;
   const day = sess.t0 ? ymd(new Date(sess.t0)) : today(); // 며칠 뒤에 채점해도 시험 본 날로 남겨요
   app.innerHTML = head(`채점 · ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' · ' + esc(sess.choice) : ''}`, 'home') + `
+  ${draftWarningMarkup()}
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
   ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 필수 기재 사항 확인 필요</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
   ${paper && !sess.ce ? `<section class="card paper-grade-exit" aria-label="시계·방송 시험 종료 선택"><p>시계·방송으로만 시험을 봤다면 채점을 미루거나, 이 과목은 점수 기록 없이 끝낼 수 있습니다.</p><div class="row"><button type="button" class="btn" id="grade-later">나중에 채점</button><button type="button" class="btn" id="grade-skip">이 과목 채점 건너뛰기</button>${skipAll ? `<button type="button" class="btn" id="grade-skip-all">남은 ${completedPaper.length}과목 채점 건너뛰기</button>` : ''}</div></section>` : ''}
@@ -65,6 +66,7 @@ export function score() {
     <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label></div>
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
+  bindDraftWarning();
   const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
   const bulkWarnings = Object.fromEntries(Object.entries(isObj(draft?.bulkWarnings) ? draft.bulkWarnings : {}).filter(([k,v]) => (k === 'key' || (paper && k === 'mine')) && typeof v === 'string' && v.length <= 500));
   if (bulkWarnings.key) { $('#keymsg').textContent = bulkWarnings.key; $('#keymsg').classList.add('bulk-warning'); }
@@ -205,6 +207,7 @@ export function score() {
       for (const [s] of drafts) { s.saved = true; delete s.gradeDraft; }
       if (!saveRun(true)) {
         for (const [s, draft] of drafts) { s.saved = false; if (draft) s.gradeDraft = draft; }
+        saveRun(true); // 복원된 최신 입력도 여전히 저장 불가이면 위험 안내를 유지합니다.
         toast('채점 상태를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); return;
       }
       if (run.done.some(s => !s.saved)) { score(); focusGradeTitle(); window.scrollTo(0, 0); }

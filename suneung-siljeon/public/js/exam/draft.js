@@ -1,6 +1,6 @@
 // 기기에만 남기는 시험 임시 저장본. 다른 계정이나 다른 탭의 답안을 덮어쓰지 않습니다.
 import { S } from '../core/state.js';
-import { ask, toast } from '../core/ui.js';
+import { ask, examFocusCover, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 
 const key = 'md.examRun';
@@ -66,6 +66,31 @@ export function isCurrent() {
 }
 
 export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
+// 일시 알림이 사라져도 저장 장애가 해결되기 전에는 학생이 알 수 있게 합니다.
+export const draftWarningMarkup = () => '<div id="draft-warning" class="wake-warning audio-warning" hidden><span role="status">답안 또는 일부 필기를 임시 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보해 주세요.</span><button type="button" class="btn" id="draft-retry">다시 저장</button></div>';
+export function paintDraftWarning() {
+  const warning = globalThis.document?.getElementById?.('draft-warning');
+  if (!warning) return;
+  const show = !!draftAtRisk();
+  if (warning.hidden === !show) return;
+  const target = document.activeElement, header = warning.closest('.examtop');
+  const old = header && examFocusCover(target, header), rect = target?.getBoundingClientRect?.();
+  const visible = old && rect?.width && rect.height && rect.left < old.right && rect.right > old.left &&
+    rect.top < innerHeight && rect.bottom > old.bottom;
+  warning.hidden = !show;
+  if (show && visible) requestAnimationFrame(() => {
+    if (!header.isConnected || document.activeElement !== target) return;
+    const h = examFocusCover(target, header), r = target.getBoundingClientRect();
+    if (h && h.bottom > old.bottom + 1 && r.left < h.right && r.right > h.left && r.top < h.bottom + 8)
+      window.scrollBy({top:r.top-h.bottom-8,behavior:'instant'});
+  });
+  if (!show && warning.contains(target)) (document.getElementById('paste') || document.getElementById('stop'))?.focus({preventScroll:true});
+}
+export function bindDraftWarning() {
+  const button = globalThis.document?.getElementById?.('draft-retry');
+  if (button) button.onclick = () => { saveRun(true); paintDraftWarning(); };
+  paintDraftWarning();
+}
 // 답안 또는 일부 필기가 저장되지 않았으면 탭 종료 전 재시도하고 경고합니다.
 globalThis.addEventListener?.('beforeunload', e => {
   if (!draftAtRisk()) return;
@@ -140,12 +165,12 @@ export function saveRun(force) {
     if (warning && warned !== warning) toast(warning === 'partial'
       ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
       : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');
-    warned = warning;
+    warned = warning; paintDraftWarning();
     return true;
   } catch {
     unsaved = pendingRun();
     if (warned !== 'failed') toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요.', 'exam-draft-space');
-    warned = 'failed';
+    warned = 'failed'; paintDraftWarning();
     return false;
   }
 }
