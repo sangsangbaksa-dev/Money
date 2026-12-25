@@ -749,3 +749,7 @@ body[data-view=exam] #app[data-omr-hidden=true] .examtop .clock.analog :is(#phas
 
 .wake-warning{grid-column:1/-1;max-width:100%;margin:0;padding:8px 10px;border-radius:8px;background:var(--warnsoft);color:var(--warn);font-size:13px;line-height:1.5;text-align:center;overflow-wrap:anywhere}
 .wake-warning[hidden]{display:none!important}
+
+.paper-grade-exit p{margin:0 0 10px;color:var(--ink2);line-height:1.5;font-size:14px;word-break:keep-all}
+.paper-grade-exit .row{flex-wrap:wrap}
+.paper-grade-exit .row>.btn{flex:1 1 132px;min-height:44px;white-space:normal}
