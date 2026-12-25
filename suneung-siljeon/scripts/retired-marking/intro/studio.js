@@ -1,6 +1,6 @@
-import { drawCode } from './qr.js';
-import { publicPage } from './public-page.js';
-import { SUBJECTS28 } from '../js/domain/data.js';
+import { drawCode } from '../../../public/intro/qr.js';
+import { publicPage } from '../../../public/intro/public-page.js';
+import { SUBJECTS28 } from '../../../public/js/domain/data.js';
 import { subjects } from './trial-view.js?v=154';
 import { artSave } from './trial-image.js?v=154';
 publicPage();

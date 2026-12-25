@@ -17,7 +17,7 @@ globalThis.document = {
   getElementById: () => null,
   fonts: { check: () => ready, load: () => new Promise(r => release.push(r)) },
 };
-const { saveTrialImage } = await import('../public/intro/trial-image.js?v=154');
+const { saveTrialImage } = await import('./retired-marking/intro/trial-image.js?v=154');
 const { savePlan } = await import('../public/intro/plan-image.js');
 const done = () => { ready = true; release.splice(0).forEach(r => r([])); };
 

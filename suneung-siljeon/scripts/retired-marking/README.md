@@ -1,0 +1,2 @@
+# Retired marking-day drills
+The user retired the public 30-second drill and invitation studio in favor of 수능실전. These snapshots remain only as regression fixtures for historical behavior; they are **not** part of public/, the offline cache, or production navigation. Old links still redirect to the normal practice setup/public page. Existing user records and their compatibility readers remain unchanged.

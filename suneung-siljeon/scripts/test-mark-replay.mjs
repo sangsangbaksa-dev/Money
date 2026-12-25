@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buffer } from 'node:stream/consumers';
+import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/js/', import.meta.url));
@@ -19,6 +20,7 @@ try {
     if (pathname === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><nav id="tabs"></nav><main id="app"></main><script type="module" src="/main.js"></script>' });
     const contentType = 'application/javascript';
     if (pathname === '/config.js') return r.fulfill({ contentType, body: 'export const CONFIG = {};' });
+    if (pathname === '/views/replay.js') return r.fulfill({ contentType, body: readFileSync(new URL('./retired-marking/views/replay.js', import.meta.url),'utf8').replaceAll('../../../public/js/','../') });
     const file = path.resolve(root, '.' + pathname);
     return file.startsWith(root) && file.endsWith('.js') ? r.fulfill({ path: file, contentType }) : r.abort();
   };

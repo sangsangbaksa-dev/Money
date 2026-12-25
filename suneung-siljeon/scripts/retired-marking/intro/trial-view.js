@@ -1,4 +1,4 @@
-import { SUBJECTS28 } from '../js/domain/data.js';
+import { SUBJECTS28 } from '../../../public/js/domain/data.js';
 
 // 3교시 영어는 본령 없이 듣기로 시작합니다. 본령이 있고 1~10번이 모두 객관식인 영역만 제공합니다.
 export const subjects = ['kor', 'math', 'hist', 'tam1', 'tam2', 'lang2'].filter(key => {

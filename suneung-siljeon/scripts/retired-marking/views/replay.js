@@ -1,9 +1,9 @@
 // 마킹 연습 추천. 답안이나 점수를 따로 복사하지 않고 지금 열린 기기의 기록만 읽어요.
-import { store } from '../core/store.js';
-import { today } from '../core/util.js';
-import { isObj, num } from '../domain/model.js';
-import { replayFor } from '../lib/exam-record.js';
-import { onAuth, userId } from '../lib/account.js';
+import { store } from '../../../public/js/core/store.js';
+import { today } from '../../../public/js/core/util.js';
+import { isObj, num } from '../../../public/js/domain/model.js';
+import { replayFor } from '../../../public/js/lib/exam-record.js';
+import { onAuth, userId } from '../../../public/js/lib/account.js';
 
 // 이 탭에서 오늘 마친 연습만 기억해요. 같은 계정의 정보 갱신은 그대로 둬요.
 const practiced = new Set();

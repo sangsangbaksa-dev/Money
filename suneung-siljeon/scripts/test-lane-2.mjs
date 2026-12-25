@@ -23,7 +23,7 @@ globalThis.document = {
   },
 };
 
-const { saveTrialImage } = await import('../public/intro/trial-image.js?v=154');
+const { saveTrialImage } = await import('./retired-marking/intro/trial-image.js?v=154');
 const { savePlan } = await import('../public/intro/plan-image.js');
 const tick = ms => new Promise(r => setTimeout(r, ms));
 
