@@ -101,11 +101,24 @@ function within(task, ms) {
   const timeout = new Promise(resolve => { timer = setTimeout(resolve, ms); });
   return Promise.race([task, timeout]).finally(() => clearTimeout(timer));
 }
+async function openingReady() {
+  const loading = warmPages();
+  const have = () => FILES.paper.some(n => bufs[n]);
+  await within(loading, 160);
+  if (have()) return;
+  // 첫 방문에서 160ms 안에 디코딩을 마치지 못하면, 실제 녹음이 도착하는 동안
+  // 약 1초만 더 기다립니다. 안내방송과 시험 시계는 별도로 진행합니다.
+  const first = Promise.any(FILES.paper.map(n => Promise.resolve(pending[n]).then(() => {
+    if (!bufs[n]) throw new Error('page unavailable');
+  }))).catch(() => {});
+  await within(first, 900);
+  // 동시에 도착하는 녹음을 조금 더 받아 한 가지 소리를 반복하지 않도록 합니다.
+  if (have()) await within(loading, 60);
+}
 export function openingPages(level) {
   if (!level || !ac()) return;
   const start = ctx.currentTime;
-  // 늦게 도착한 음원을 기다리다 본령과 어긋나지 않도록 첫 반응 시각까지만 기다립니다.
-  return opening.play(within(warmPages(), 160), group => {
+  return opening.play(openingReady(), group => {
     openBooklets(seats, bufs, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), ctx.currentTime - start);
   });
 }
@@ -267,7 +280,8 @@ try {
 const NEED = { hum: ['room'], clock: ['clock'], pencil: ['pencil', 'click'], paper: ['paper'], cough: ['cough', 'sniff'], chair: ['chair', 'knock'], steps: ['step'] };
 export async function previewSound(name, gain = .8, duration = 3) {
   const v = lvl(gain);
-  if (!v || !Object.hasOwn(NEED, name) || !ac()) { stopPreview(); return; }
+  if (!v || !Object.hasOwn(NEED, name)) { stopPreview(); return; }
+  if (!ac()) { stopPreview(); return false; }
   return sample.play(within(load(NEED[name]), 2500), group => {
     if (name === 'hum' || name === 'clock') bed(name, v, group, Math.max(1, Math.min(30, Number(duration) || 3)));
     else spot(name, v, { pan: rnd(-.4, .4), dist: 1.2 }, group);

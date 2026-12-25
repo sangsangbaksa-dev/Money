@@ -123,7 +123,8 @@ export function mountMixer(root, { lv, active, ramp = false, save, use }) {
     btn.setAttribute('aria-label', NOISE_LABELS[btn.dataset.t] + ' 미리듣기 정지');
     try {
       silence(); setMaster(stepGain());
-      await previewSound(btn.dataset.t, lv[btn.dataset.t]);
+      const played = await previewSound(btn.dataset.t, lv[btn.dataset.t]);
+      if (played === false && preview === current) toast('녹음을 불러오지 못했습니다. 연결 또는 소리 설정을 확인해 주세요.');
     } catch { if (preview === current) toast('소리를 재생할 수 없습니다.'); }
     finally { if (preview === current) stopSample(); }
   };
