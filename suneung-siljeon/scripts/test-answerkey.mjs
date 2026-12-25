@@ -292,3 +292,47 @@ t('채점 재개: 원래 분석값을 복구해 정답과 배점의 수동 교�
   input.oninput({inputType:'insertFromPaste'}); assert.equal(target[2],'3'); assert.equal(pts[2],3);
 });
 console.log('ANSWERKEY OK');
+
+t('같은 만점인 두 열 또는 합계 불일치로 순서를 모르는 2028 한국사 표는 자동 채우지 않음',()=>{
+  const answers=[2,1,1,3,4,1,1,1,5,2,2,2,2,3,2,5,2,3,5,3],points=answers.map((_,i)=>i%2+2),spec={q:20,max:50};
+  assert.equal(answers.reduce((n,x)=>n+x,0),50);
+  const body=(reverse=false,circle=false)=>answers.map((a,i)=>[i+1,...(reverse?[points[i],circle?C[a-1]:a]:[circle?C[a-1]:a,points[i]])].join('\t')).join('\n');
+  for(const text of [body(),body(true),flat(body()),flat(body(true))]){
+    const r=parseKey(text,spec);assert.deepEqual(r.key,{});assert.deepEqual(r.pts,{});assert.match(keyNote(r,20),/열 순서를 구분할 수 없어.*머리글/);
+  }
+  for(const [header,reverse] of [['번호 정답 배점',false],['번호 배점 정답',true]]){
+    for(const text of [header+'\n'+body(reverse),flat(header+'\n'+body(reverse)),body(reverse,true)]){
+      const r=parseKey(text,spec);assert.equal(vals(r),answers.join(','));assert.deepEqual(Object.values(r.pts),points);
+    }
+  }
+  const same=answers.map((_,i)=>[i+1,points[i],points[i]].join(' ')).join('\n');
+  assert.equal(vals(parseKey(same,spec)),points.join(','));
+  const neither=answers.map((_,i)=>[i+1,2,3].join(' ')).join('\n');
+  assert.match(parseKey(neither,spec).why,/열 순서/);
+  // A rejected ambiguity warns and preserves unrelated manually entered cells.
+  const input={value:''},target={1:'4'},pts={1:3},msg={},noop=()=>{};let warning;
+  bindBulk({input,target,pts,spec,includePoints:true,msg,draw:noop,remember:noop,setWarning:x=>warning=x});
+  input.onfocus();input.value=flat(body(true));input.oninput({inputType:'insertFromPaste'});
+  assert.deepEqual(target,{1:'4'});assert.deepEqual(pts,{1:3});assert.match(warning,/열 순서/);
+});
+
+t('번호 있는 답안표의 빈 수학 단답형 셀은 다음 문항 번호가 아닌 미응답으로 남음',()=>{
+  const a=[5,2,5,2,4,1,4,2,5,4,4,2,1,5,3,2,4,4,1,4,2,979,805,'','',137,211,805,479,825];
+  const spec={q:30,max:100,short:[22,23,24,25,26,27,28,29,30]};
+  const text='문항번호 정답\n'+a.map((v,i)=>[i+1,v].join('\t')).join('\n');
+  const r=parseKey(text,spec);assert.equal(vals(r),a.join(','));assert.equal(r.key[24],'');assert.equal(r.key[25],'');assert.equal(r.key[26],'137');
+  for(const header of ['번호 정답 배점','번호 배점 정답']){
+    const first=header.indexOf('배점')<header.indexOf('정답'),p=a.map((_,i)=>i<10?3:3.5);
+    const txt=header+'\n'+a.map((v,i)=>[i+1,...(first?[p[i],v]:[v,p[i]])].join('\t')).join('\n');
+    const v=parseKey(txt,spec);assert.equal(vals(v),a.join(','));assert.deepEqual(Object.values(v.pts),p);
+    const bad=header+'\n'+a.map((v,i)=>[i+1,...(first?[i===8?'':p[i],v]:[v,i===8?'':p[i]])].join('\t')).join('\n');
+    assert.match(parseKey(bad,spec).why,/빈 칸이나 배점/);
+  }
+  const input={value:''},target={},pts={},msg={},noop=()=>{};let warning='';
+  bindBulk({input,target,pts,spec,includePoints:false,msg,draw:noop,remember:noop,setWarning:x=>warning=x});
+  input.onfocus();input.onpaste({clipboardData:{getData:()=>text},preventDefault(){}});
+  assert.equal(target[24],'');assert.equal(target[25],'');assert.equal(target[26],'137');assert.match(msg.textContent,/28문항 입력 · 미응답 2칸/);assert.equal(warning,'');
+  // A short list counts every unfilled question, not just parsed blank tokens.
+  input.onfocus();input.value='12345';input.oninput({inputType:'insertFromPaste'});
+  assert.match(msg.textContent,/5문항 입력 · 미응답 25칸/);
+});

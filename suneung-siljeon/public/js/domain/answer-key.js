@@ -163,6 +163,50 @@ function everyFive(tok, { q, short }, size) {
   return p === q + 1 ? out : [];
 }
 
+// Tabs are cell boundaries, including an empty trailing answer. Do not flatten
+// a numbered table with missing cells: the next question number is not an answer.
+// If the position of a missing point cell is unknown, refuse the table.
+function numberedEmptyRows(raw,spec){
+  const header=raw.find(l=>/문항|문번|번호/.test(l)&&/정답|내\s*답|답안/.test(l));
+  const markedPoints=!!header&&/배점/.test(header);
+  const rows=raw.filter(l=>/^\s*\d{1,3}(?:\s*번)?(?:[).:]?)(?:\s|$)/.test(l));
+  const rowCells=l=>l.includes('\t')?l.trimStart().split('\t').map(x=>x.trim()):l.trim().split(/\s+/);
+  const parsed=rows.map(rowCells);
+  const hasEmpty=parsed.some(c=>c.length===1||c.some(x=>x===''));
+  const hasTab=rows.some(l=>l.includes('\t'));
+  const min=Math.min(6,spec.q);
+  if(rows.length<min||(!header&&!hasTab)||!hasEmpty)return undefined;
+  // A headerless mixed list of answers may contain tabs too. Only treat
+  // it as numbered rows when those first cells are a coherent sequence.
+  if(!header&&!parsed.every((c,i)=>i===0||+c[0]===+parsed[i-1][0]+1))return undefined;
+  // A multi-column layout is not a single-question row. When real blank
+  // tab cells appear in it, decline rather than shifting into another row.
+  if(!hasTab&&parsed.some(c=>c.length>3))return undefined;
+  const points=markedPoints||parsed.some(c=>c.length===3);
+  const cols=points?3:2,flip=points&&pointsFirst(raw.join('\n'));
+  if(points&&!markedPoints&&!/\d+(?:\.\d+)?[ \t]*점/.test(raw.join('\n')))return null;
+  const key={},pts={},multi=[];
+  for(let i=0;i<rows.length;i++){
+    let cells=parsed[i],n=cells.length;
+    if(n===1&&!points)cells=[cells[0],''];
+    if(cells.length!==cols)return null;
+    const q=+(cells[0].replace(/\s*(?:번)?[).:]?$/,''));
+    if(!Number.isInteger(q)||q<1||q>spec.q||Object.hasOwn(key,q))return null;
+    const a0=cells[flip?2:1],p0=points?cells[flip?1:2]:null;
+    const a=digits(a0);
+    if(a===''||/^[-xX?]$/.test(a)||a==='0'&&!spec.short.includes(q))key[q]='';
+    else if(/^\d{1,3}$/.test(a)&&(spec.short.includes(q)||(+a>=1&&+a<=(spec.nch?.[q]||5))))key[q]=String(+a);
+    else if(a0.replace(IN_TABLE,MULTI)===MULTI){key[q]='';multi.push(q);}
+    else return null;
+    if(points){
+      const b=p0.replace(/^\(?(\d+(?:\.\d{1,2})?)\s*점\)?$/,'$1');
+      if(!/^\d+(?:\.\d{1,2})?$/.test(b)||+b<(spec.explicitPoints?0:.01)||+b>(spec.explicitPoints?1000:10))return null;
+      pts[q]=+b;
+    }
+  }
+  return {key,pts,multi,over:[],extra:0,table:true};
+}
+
 // spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수}, max: 만점(배점 칸을 가려낼 때만 써요) }
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
@@ -182,6 +226,9 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
+  const structured=numberedEmptyRows(raw,spec);
+  if(structured===null)return refuse('번호가 있는 표의 빈 칸이나 배점 열을 구분할 수 없어 채우지 않았습니다. 머리글과 빈 칸을 유지하거나 빈 답은 -로 표시해 다시 붙여 넣으세요');
+  if(structured)return structured;
   const rg = ranges(raw, spec), byRange = rg && table(tokens(rg), spec, 2); if (byRange) return { ...byRange, over: [], extra: 0, table: true };
   if (rg !== '') return refuse(PAIRUP);
   const horizontal = sideways(raw, spec); if (horizontal === null) return refuse(PAIRUP);
@@ -190,14 +237,33 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   if (raw.some(l => runs(tokens(l.match(NUMS)?.[1] || '')))) return refuse(PAIRUP);
   // 한 줄로 붙은 표는 unlabel이 머리글을 떼어 내니 원래 줄에서 머리글을 찾아요
   const named = raw.filter((l, i) => !junk(lines[i])).join('\n'), flip = pointsFirst(named), headed = /배점/.test(named);
-  const order = tok => tok.length % 3 === 0 && (flip || (!headed && pointsMiddle(tok, max))) ? tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]) : tok;
+  const explicitOrder=headed||flip||/\d+(?:\.\d+)?[ \t]*점/.test(named);
+  const swap = tok => tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]);
+  const order = tok => tok.length % 3 === 0 && (flip || (!explicitOrder && pointsMiddle(tok, max))) ? swap(tok) : tok;
   for (const src of q > 5 ? [s.replace(IN_TABLE, ` ${MULTI} `), s] : []) for (const size of [5, 10]) {
     const t = table(everyFive(tokens(src), spec, size), spec, 2); if (t) return { ...t, over: [], extra: 0, table: true };
   }
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
   for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s, dotted(s)]) {
     const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
-    const t = table(order(tok), spec, 3) || table(tok, spec, 2);
+    let triple=table(order(tok),spec,3);
+    // No heading/point marker: when both column orders are legal and the
+    // scores don't identify one, guessing can silently grade the wrong key.
+    // Keep the documented default order for callers with no known max;
+    // real exam specs have one and must refuse genuine ambiguity.
+    if(!explicitOrder&&max>0&&tok.length%3===0){
+      const normal=table(tok,spec,3),reversed=table(swap(tok),spec,3);
+      if(normal&&reversed){
+        const different=Object.keys(normal.key).some(n=>normal.key[n]!==reversed.key[n]||normal.pts[n]!==reversed.pts[n]);
+        if(different){
+          const matches=t=>Object.keys(t.key).length===q&&Math.abs(Object.values(t.pts).reduce((n,v)=>n+v,0)-max)<.001;
+          const a=matches(normal),b=matches(reversed);
+          if(a===b)return refuse('정답과 배점의 열 순서를 구분할 수 없어 채우지 않았습니다. 번호·정답·배점 또는 번호·배점·정답 머리글까지 함께 붙여 넣으세요');
+          triple=a?normal:reversed;
+        }
+      }else if(normal||reversed)triple=normal||reversed;
+    }
+    const t = triple || table(tok, spec, 2);
     if (t) return { ...t, over: [], extra: 0, table: true };
   }
   // 한 줄 정답은 순서가 전부라, 답 뒤에 숫자 있는 줄을 버리면 뒤가 밀려요
