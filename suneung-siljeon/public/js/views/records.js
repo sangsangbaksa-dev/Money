@@ -2,7 +2,7 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, studyLog, todos, week } from '../domain/model.js';
+import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, studyLog, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { bindReflect } from '../exam/reflect.js';
@@ -216,7 +216,7 @@ export function bindBackup() {
       stage('records',orderedRecords(existingRecords.concat(inRecs)));
       if (isObj(d.notes)) {
         const add = Object.create(null), cur = store.get('notes', {});
-        for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}) };
+        for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}), ...(v.own ? { own: 1 } : {}) };
         // Normalize each side before merging: a current legacy alias must
         // not be hidden by an incoming canonical note for the same question.
         const validIncoming=inR.filter(r=>isObj(r)&&key(r.id)&&String(r.id).length<=RECORD_ID_MAX&&isDay(r.date));
@@ -241,8 +241,8 @@ export function bindBackup() {
         const add=identify(incoming).filter(x=>!sid.has(String(x.id))&&sid.add(String(x.id)));
         // 백업의 과거 기록이 배열 뒤에 있다고 최근 기록으로 취급하지 않아요.
         const all=cur.concat(add).sort((a,b)=>a.date.localeCompare(b.date));
-        cut = Math.max(0, all.length - 2000);
-        stage('study', all.slice(-2000));
+        cut = Math.max(0, all.length - STUDY_MAX);
+        stage('study', all.slice(-STUDY_MAX));
       }
       if (isObj(d.goals)) {
         const current = goalsData(), dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
@@ -270,7 +270,7 @@ export function bindBackup() {
       revive(inRecs.map(r => r.id), stage);
       const restored = store.restore(staged);
       if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
-      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 2000개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
       const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
       toast(note ? `${result} ${note}` : result, 'record-backup'); records();
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }

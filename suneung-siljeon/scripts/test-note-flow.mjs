@@ -40,11 +40,14 @@ try {
       const before=await top(p,34);await p.waitForSelector(card(7),{state:'detached'});await p.waitForTimeout(700);
       assert.ok(Math.abs(await top(p,34)-before)<=2,`보던 카드가 움직였어요: ${before} -> ${await top(p,34)}`);
     })(),
-    (async()=>{ // 정답이 비어 있으면 답 버튼 없이 해결 버튼만
+    (async()=>{ // 정답이 비어 있으면 답 버튼 대신 직접 표시: 틀리면 다음 날, 맞히면 한 번 더
       const p=await open();
       assert.equal(await p.locator(card(45)+' [data-try], '+card(45)+' [name=ans]').count(),0);
       assert.match(await p.locator(card(45)).innerText(),/정답이 입력되지 않은 문항/);
-      await p.click(card(45)+' [data-toggle]');
+      await p.click(card(45)+' [data-self="0"]');
+      let n=(await notes(p))['a:45'];assert.equal(n.tries,1);assert.equal(n.status||'open','open');assert.match(await p.locator(card(45)+' .res').innerText(),/1일 뒤/);
+      await p.waitForTimeout(900);await p.click(card(45)+' [data-self="1"]');n=(await notes(p))['a:45'];assert.equal(n.tries,2);assert.equal(n.status||'open','open');
+      await p.reload();await p.waitForSelector('[data-st="open"]');await p.click('[data-st="open"]');await p.click(card(45)+' details.more > summary');await p.click(card(45)+' [data-toggle]');
       assert.equal((await notes(p))['a:45'].status,'done');
     })(),
   ]);

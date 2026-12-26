@@ -86,6 +86,16 @@ await test('사진 채점: 인식하지 못한 사진이 있으면 저장되지 
   assert.match(made.map(e => e.textContent).join(), /인식하지 못한 사진 1장은 저장되지 않습니다/); assert.deepEqual(log, [], '묻는 동안에는 저장하지 않음'); P.keepDraft(x.id, { scan: [] });
 });
 
+await test('사진 채점: 방금 이 화면에서 저장한 학생의 점수도 다른 답안지로 바꾸기 전에 물어봄', async () => {
+  const log = [], v = scan({ saveResult: async r => { log.push(r.roster_id); if (r.roster_id === 'a') throw new Error('new row violates row-level security policy for table "ac_results"'); return r; } });
+  const sel = fakeEl({ value: '' }), row = fakeEl({ dataset: { k: '0' }, lastElementChild: fakeEl(), querySelector: q => (q === 'select' ? sel : q === '.acpeek' ? null : fakeEl()) }), all = document.querySelectorAll, made = [], make = document.createElement;
+  document.querySelectorAll = q => (q === '.acscan[data-k]' ? [row] : []); await v.save(); assert.equal(v.left(), 'a');
+  sel.value = 'b'; sel.onchange(); log.length = 0; // 이름을 잘못 읽은 답안지로 보고 이미 저장한 학생을 골랐어요
+  document.createElement = () => { const say = fakeEl(), e = fakeEl({ querySelector: () => say, querySelectorAll: () => [fakeEl(), fakeEl()] }); made.push(say); return e; };
+  v.save().catch(() => {}); await new Promise(ok => setTimeout(ok, 5)); document.createElement = make; document.querySelectorAll = all;
+  assert.match(made.map(e => e.textContent).join(), /이미 채점한 학생 1명/); assert.deepEqual(log, []); P.keepDraft(x.id, { scan: [] });
+});
+
 // ── 답 입력 "모두 저장" ──
 await test('모두 저장: 명단에서 지워진 학생이 있어도 나머지는 저장하고 누구인지 알림', async () => {
   P.keepDraft(x.id, { rows: {} }); toasts.length = 0; let next = 0, press; const log = [];

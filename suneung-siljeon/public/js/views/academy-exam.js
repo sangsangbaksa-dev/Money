@@ -73,7 +73,7 @@ export function examEdit({ org, cls, exam: x0, back }, io = A) {
   const show = () => {
     const n = +f.elements.n.value || 0, k = +f.elements.k.value, c = keyCheck(f.elements.a.value, n, k), w = keyWarnings(c, k);
     $('#acxa').textContent = `${c.typed}/${n}문항 입력${c.typed ? ' · ' + keyGroups(c.a) : ''}`;
-    if (looksShortAnswer(f.elements.a.value, n)) w.unshift(SHORT);
+    if (looksShortAnswer(keyText(f.elements.a.value), n)) w.unshift(SHORT); // 저장할 때와 같은 기준(번호가 있는 정답표는 번호를 떼고 봐요)
     const el = $('#acxw'); el.textContent = w.join(' · '); el.hidden = !w.length;
     // 배점 합계가 100점이 아니면 보여 줘요
     const P = parsePoints(f.elements.p.value, n), sum = r1(P.points.reduce((s, v) => s + v, 0)), h = $('#acxp');

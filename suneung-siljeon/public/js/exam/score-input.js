@@ -63,7 +63,8 @@ export const padMarkup = () => `<div class="minepad" id="minepad" role="group" a
 export function bindPad({ spec, mine, changed }) {
   const short = spec.short || [];
   let q = 1;
-  while (q < spec.q && mine[q]) q++;
+  const first = () => { q = 1; while (q < spec.q && mine[q]) q++; }; // 비어 있는 첫 번호
+  first();
   const paint = () => {
     const isShort = short.includes(q), v = String(mine[q] ?? '');
     $('#padq').textContent = `${q}번`;
@@ -87,6 +88,7 @@ export function bindPad({ spec, mine, changed }) {
   $('#padnum').onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); $('#padok').click(); if (short.includes(q)) $('#padnum').focus(); } };
   $('#padnum').oninput = e => e.stopPropagation();
   paint();
+  paint.first = first; // 내 답을 모두 지우면 1번부터 다시 넣어요
   return paint;
 }
 
