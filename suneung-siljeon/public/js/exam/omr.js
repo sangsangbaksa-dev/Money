@@ -1,13 +1,15 @@
 import { S } from '../core/state.js';
-import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
-import { toast, examFocusCover } from '../core/ui.js';
+import { ask, toast, examFocusCover } from '../core/ui.js';
 import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
 import { TAMGU } from '../domain/data.js';
 import { initName, nameGrid } from './namegrid.js';
 import { startNow } from './session.js';
-import { candidateIssues, writtenDigits, bindWrittenId, hasForm } from './candidate.js';
+import { ID_DIGITS, candidateIssues, fillCandidate, identityGaps, practicedIdentity, writtenDigits, bindWrittenId, hasForm } from './candidate.js';
+import { userName } from '../lib/account.js';
 import { saveRun } from './draft.js';
+import { FORM, realForm } from './omr-form.js';
+import { followNext, isLoupe, mountView, penButtons, releaseView, wirePen } from './omr-view.js';
 
 // ───────── OMR ─────────
 const TAPE_MS = 6000; // 수정테이프로 한 칸을 지우고 다시 칠하는 데 드는 어림 시간
@@ -47,9 +49,10 @@ export function bubbles(q, sess) {
 }
 // 숫자 칸 버튼을 화면낭독기가 읽을 이름 (예: 수험번호 3번째 자리)
 const digitName = (q, label) => /^id(\d)$/.test(q) ? `수험번호 ${+q[2] + 1}번째 자리` : /^(\d+)_(\d)$/.test(q) ? `${q.split('_')[0]}번 ${['백', '십', '일'][+q.split('_')[1]]}의 자리` : ({ g: '학년', c0: '반 십의 자리', c1: '반 일의 자리', n0: '번호 십의 자리', n1: '번호 일의 자리' })[q] || label || '숫자';
-export function digitCol(q, sess, label) {
-  const m = sess.marks[q] || [];
-  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<input class="wr" id="w${q}" data-id-text="${q.slice(2)}" inputmode="numeric" maxlength="8" value="${writtenDigits(sess)[+q.slice(2)]}" aria-label="수험번호 ${+q.slice(2) + 1}번째 숫자 기재">` : ''}${[0,1,2,3,4,5,6,7,8,9].map(d => `<button type="button" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-pressed="${m.includes(d)}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
+// 수능 답안지에는 자리마다 있는 숫자만 인쇄돼 있습니다(수험번호 일부 자리, 단답형 백의 자리 0).
+export function digitCol(q, sess, label, real = false) {
+  const m = sess.marks[q] || [], ds = !real ? '0123456789' : /^id\d$/.test(q) ? ID_DIGITS[+q[2]] : /_0$/.test(q) ? '123456789' : '0123456789';
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<input class="wr" id="w${q}" data-id-text="${q.slice(2)}" inputmode="numeric" maxlength="8" value="${writtenDigits(sess)[+q.slice(2)]}" aria-label="수험번호 ${+q.slice(2) + 1}번째 숫자 기재">` : ''}${[...ds].map(Number).map(d => `<button type="button" style="--d:${d}" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-pressed="${m.includes(d)}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
 }
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };
@@ -134,7 +137,7 @@ export function markCur(scroll = true) {
       // 상단에 고정된 손목시계(확대·알림 포함)가 실제로 답란을 덮는 화면에서만
       // 스크롤 여유를 확보합니다. 왼쪽에 시계가 있는 넓은 화면은 그대로 둡니다.
       const header = $('.examtop'), h = header?.getBoundingClientRect(), b = r.getBoundingClientRect();
-      if (h && !document.body.classList.contains('haspaper') && getComputedStyle(header).position === 'sticky' && h.right > b.left && h.left < b.right)
+      if (h && !isLoupe() && !document.body.classList.contains('haspaper') && getComputedStyle(header).position === 'sticky' && h.right > b.left && h.left < b.right)
         r.style.scrollMarginTop = Math.ceil(h.height + 14) + 'px';
       else r.style.removeProperty('scroll-margin-top');
       r.scrollIntoView?.({ block: 'nearest' });
@@ -160,48 +163,18 @@ export function omrSub(sess) {
   if (k === 'tam1' || k === 'tam2') { const t = sess.choice || sess.spec?.name || ''; return TAMGU['과학탐구'].includes(t) || /과학/.test(t) ? 'sci' : TAMGU['사회탐구'].includes(t) || /사회/.test(t) ? 'soc' : 'tam'; }
   return k === 'lang2' ? 'lang' : 'etc';
 }
-let releaseOmrZoom;
-onNavigate(() => releaseOmrZoom?.());
-export function renderOMR(el, sess, mode) {
-  if (el.id === 'omr') { releaseOmrZoom?.(); S.curSess = sess; S.cur = 1; }
-  const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hint = live && sess.tr;
-  const hintH = (q, v) => (hint ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${short.includes(q) ? esc(v ?? '') : circ(v ?? '')}</em>` : '');
-  // 답안지 모양: 보내 준 모의평가 답안지 사진의 비율(가로 737 : 세로 576)과 칸 위치를 그대로 따라 코드로 새로 그렸어요.
-  // 좌표 단위 u = 답안지 너비의 1/737. 기관 이름·공식 문구는 쓰지 않고 수능실전 문구로 바꿨어요
-  const sub = omrSub(sess), period = spec.period && !spec.naesin ? spec.period : 0, sun = mode === 'suneung';
-  const sys = sess.sys || (live ? S.run?.cfg?.sys : null), is28 = sun && sys === 'y28';
-  const identityOnly = live && sun && sess.tr && !sess.tx;
-  const ttl = is28 && ['tam1','tam2'].includes(sess.key) ? esc(spec.name + ' 영역') : OMR_T[sub] || esc(sess.title), baseLay = OMR_LAY[sub] || OMR_LAY.std;
-  // 평가원 2027 실시요강 견본(38~43쪽)의 공통 인적사항 영역과 과목별 답란 배치를 참고했습니다.
-  // 통합형 2028은 공식 확정 답안지가 아닌 해당 문항 수에 맞춘 연습 양식입니다.
-  const lay = !sun ? baseLay : {
-    ...baseLay, note: [249, 38, 459], forms: [174, 245, 51],
-    slots: sub === 'math' ? [[235, 69, 101, 10], [345, 69, 101, 5], [503, 323, 95, 6]]
-      : sub === 'kor' && spec.choices ? [[270, 69, 102, 20], [381, 69, 102, 14], [534, 69, 102, 11]]
-      : sub === 'hist' ? [[275, 69, 102, 20]]
-      : ['tam','soc','sci'].includes(sub) ? [[270, 69, 102, 20], [577, 69, 102, 5]]
-      : sub === 'lang' ? [[270, 69, 102, 20], [420, 69, 102, 10]]
-      : [[270, 69, 102, 20], [420, 69, 102, 20], [570, 69, 102, 20]],
-    ...(sub === 'math' ? { h: 600, rh: 21, box: [451, 69, 112, 236], shorts: [[575, 69, 55, 236], [640, 69, 55, 236], [235, 323, 45, 238], [288, 323, 45, 238], [341, 323, 45, 238], [394, 323, 45, 238], [447, 323, 45, 238], [611, 323, 45, 238], [665, 323, 45, 238]] }
-      : sub === 'hist' ? { box: [436, 69, 200, 464] } : ['tam','soc','sci'].includes(sub) ? { box: [403, 69, 149, 464] } : {}),
-  };
-  if (sun && spec.mathLayout === 'sample28') {
-    // 공개 예시의 1~21번 객관식, 22~30번 단답형 순서에 맞춘 자체 연습 양식.
-    lay.slots = [[235, 69, 140, 7], [391, 69, 140, 7], [547, 69, 140, 7]];
-    lay.box = [235, 255, 452, 52];
-    lay.shorts = Array.from({ length: 9 }, (_, i) => [235 + 52 * i, 323, 47, 238]);
-  }
+// 학교 시험과 시험지로 만든 답안지. 좌표 단위 u = 답안지 너비의 1/737
+function schoolSheet(sess, sub, hint, live) {
+  const spec = sess.spec, short = spec.short || [], ttl = OMR_T[sub] || esc(sess.title), lay = OMR_LAY[sub] || OMR_LAY.std;
   const at = (x, y, w, h, cls, inner, extra = '') => `<div class="sx ${cls}" style="--x:${x};--y:${y};--w:${w};${h != null ? `--h:${h};` : ''}"${extra}>${inner}</div>`;
-  const RH = 22.3, HDR = sun && (spec.choices || ['tam1','tam2'].includes(sess.key)) ? 29 : 22; // 답란 한 줄 높이, 머리 칸 높이
-  const mc = [], runs = [];
+  const RH = 22.3, HDR = 22, mc = [], runs = []; // 답란 한 줄 높이, 머리 칸 높이
   for (let q = 1; q <= spec.q; q++) if (!short.includes(q)) mc.push(q);
   // 이어지는 번호끼리 묶고, 한 칸(열)에는 per문항까지
   const per = sub === 'math' ? 9 : 20;
   for (const q of mc) { const r = runs.at(-1); if (r && r.at(-1) === q - 1 && r.length < per) r.push(q); else runs.push([q]); }
   const colH = n => HDR + n * (lay.rh || RH);
-  const colGroup = qs => sun && spec.choices ? (qs[0] >= (spec.choiceFrom || Infinity) ? '선 택 과 목' : '공 통 과 목') : sun && ['tam1','tam2'].includes(sess.key) ? (spec.tamgu ? (sess.key === 'tam2' ? '제 2 선 택' : '제 1 선 택') : esc(sess.title)) : '';
-  const colHTML = qs => `<div class="colh${colGroup(qs) ? ' grouped' : ''}">${colGroup(qs) ? `<b class="colgroup">${colGroup(qs)}</b>` : ''}<span>문번</span><span>답&emsp;란</span></div>${qs.map(q => `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${bubbles(q, sess)}${hintH(q, sess.strip?.[q])}</div>`).join('')}`;
-  const sqHTML = q => `<div class="sqh"><span class="n">${q}</span><span class="bn">번</span>${hintH(q, sess.strip?.[q])}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output>`;
+  const colHTML = qs => `<div class="colh"><span>문번</span><span>답&emsp;란</span></div>${qs.map(q => `<div class="r ${q % 5 === 0 ? 'five' : ''}"><span class="n">${q}</span>${bubbles(q, sess)}${hint(q)}</div>`).join('')}`;
+  const sqHTML = q => `<div class="sqh"><span class="n">${q}</span><span class="bn">번</span>${hint(q)}</div><div class="sd">${['백', '십', '일'].map((l, k) => digitCol(`${q}_${k}`, sess, l)).join('')}</div><output id="o${q}">${shortVal(sess, q) ?? '-'}</output>`;
   let body = '', H = lay.h || 576, showName = true;
   const TITLE = { x: 28, y: 30, w: 210, h: 62 };
   // 답란 자리: 과목별로 사진과 같은 자리에 놓고, 맞지 않으면(맞춤 시험지 등) 오른쪽부터 차례로 채워요
@@ -215,92 +188,48 @@ export function renderOMR(el, sess, mode) {
     let x0 = 383; const xMax = 712, need = runs.length * 110 + short.length * 55;
     if (need > xMax - x0 + 10) { x0 = 208; showName = false; }
     let x = x0, y = x0 < TITLE.x + TITLE.w ? TITLE.y + TITLE.h + 4 : 80, rowH = 0; // 답란이 왼쪽까지 넓어지면 제목 칸 아래에서 시작해요
-    const place = (w, h, cls, inner) => { if (x + w > xMax + 2 && x > x0) { x = x0; y += rowH + 14; rowH = 0; } body += at(x, y, w, h, cls, inner); x += w + 9; rowH = Math.max(rowH, h); };
+    const place = (w, h, cls, inner) => { if (x + w > xMax + 2 && x > x0) { x = x0; y += rowH + 14; rowH = 0; } const box = at(x, y, w, h, cls, inner); if (cls === 'col') body += box; else body += box; x += w + 9; rowH = Math.max(rowH, h); };
     runs.forEach(r => place(101, colH(r.length), 'col', colHTML(r)));
-    short.forEach(q => place(47, 213, 'sq', sqHTML(q)));
+    short.forEach((q, i) => place(47, 213, 'sq', sqHTML(q)));
     H = Math.max(lay.h || 576, Math.ceil(y + rowH + 40));
   }
-  if (fixed && lay.box) { const [x, y, w, h] = lay.box; body += at(x, y, w, h, 'sbox ' + (short.length ? 'showto' : sub === 'hist' ? 'blank' : 'tnote'),
-    short.length ? `<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에 마킹합니다. 십의 자리에 0을 함께 마킹해도 같은 답으로 채점합니다.</p>`
-    : sub === 'hist' ? '' : `<p>※ ${spec.tamgu ? '이 연습은 과목마다 답안지를 나눕니다. 실제 2027학년도 답안지는 한 장에 제1선택·제2선택 답란이 함께 있습니다.' : '통합사회와 통합과학은 답안지를 따로 사용합니다. 두 과목을 모두 풀어야 합니다.'}</p>`, sub === 'hist' ? ' aria-hidden="true"' : ''); }
-  // 왼쪽 칸: 감독관 전용 공간과 수험생 기재란을 분리하고 수험번호 기재·마킹을 모두 제공해요.
+  if (fixed && lay.box) { const [x, y, w, h] = lay.box; body += at(x, y, w, h, 'sbox ' + (short.length ? 'showto' : sub === 'hist' ? 'blank' : 'tnote'), short.length ? '<b>단답형 답란 마킹 방법</b><p>백·십·일의 자리에 맞춰 마킹합니다. 한 자리 답은 일의 자리에 마킹합니다.</p>' : '', ' aria-hidden="true"'); }
   // 수학은 답란이 제목 옆(x 235)에서 시작하므로 제목 칸을 그 앞에서 끝내요
   const titleW = Math.min(TITLE.w, ...(fixed ? lay.slots : []).filter(s => s[1] < TITLE.y + TITLE.h).map(s => s[0] - 4 - TITLE.x));
-  let L = at(TITLE.x, TITLE.y, titleW, TITLE.h, 'sh1', `<small>${is28 ? "2028학년도 연습용 답안지" : "수능실전 연습용 답안지"}</small><div class="sh2">${period ? `<b class="per">${period}</b><em>교시</em>` : ''}<strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`);
-  const name = `<div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명"${sun ? ' aria-required="true"' : ''}></div>`;
-  if (sun) {
-    L += at(28, 101, 169, 41, 'sbox supervisor', '<b>결시자 확인 · 감독관용</b><p>수험생은 이 칸을 표기하지 않습니다.</p>');
-    L += at(28, 146, 176, 24, 'snote', '※ 문제지에 안내된 필적 확인 문구를 아래 칸에 옮겨 적습니다.');
-    L += at(28, 172, 169, 38, 'hwbox', `<i>필&ensp;적<br>확인란</i><div class="hwin"><b class="hwq">연습 문구: ${HANDWRITE}</b><input id="hw" maxlength="60" aria-label="필적확인 문구" aria-required="true" value="${esc(sess.hw || '')}"></div>`);
-    L += at(28, 214, 138, 23, 'namebox candidate-name', name);
-    L += at(28, 237, 138, 257, 'idbox', `<i class="bh">수&ensp;험&ensp;번&ensp;호</i><div class="digits">${[...Array(8)].map((_, k) => digitCol(`id${k}`, sess, '') + (k === 3 ? '<span class="dash">-</span>' : '')).join('')}</div>`);
-  } else {
-    L += at(28, 101, 169, 41, 'namebox', `<div class="nr"><i>학교(학원)</i><input id="school" maxlength="30" aria-label="학교 또는 학원" value="${esc(sess.school ?? '')}"></div>${name}`);
-    L += at(28, 172, 138, 310, 'idbox', `<i class="bh">학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div>`);
-  }
-  L += at(28, 508, 169, 43, 'sign', `<i>감독관<br>확&ensp;인</i><span>서명<br>또는<br>날인</span><p>감독관이 기재 사항을 확인하는 칸입니다.</p>`);
-  // 문형·선택과목은 사진의 빈자리(가운데 아래)에 둬요
-  let F = '';
-  if (sun && hasForm(sess)) F += `<div class="formbox"><i>문형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`;
-  if (sun && spec.choices) F += `<div class="formbox"><i>선택과목</i>${spec.choices.map((t, k) => chipMark('choice', k + 1, t, sess)).join('')}</div>`;
-  if (sun && spec.tamgu) F += `<div class="formbox"><i>${sess.key === 'tam2' ? '제2선택' : '제1선택'} 과목</i><b class="tg">${esc(sess.choice || '')}</b></div>`;
-  const nm = !sun && showName ? at(...lay.name, 'ngwrap', nameGrid()) : '';
-  const helper = live && sun ? `<details class="omr-name-assist"><summary>성명 자모 입력 연습 · 선택</summary><div class="sheet name-assist-grid">${nameGrid()}</div></details>` : '';
-  const fm = F ? at(...(sun || showName ? lay.forms : [28, 486, 169]), null, 'forms', F) : '';
+  const L = at(TITLE.x, TITLE.y, titleW, TITLE.h, 'sh1', `<small>수능실전 연습용 답안지</small><div class="sh2"><strong class="stt${ttl.length <= 6 ? ' sp' : ''}">${ttl}</strong></div>`)
+    + at(28, 101, 169, 41, 'namebox', `<div class="nr"><i>학교(학원)</i><input id="school" maxlength="30" aria-label="학교 또는 학원" value="${esc(sess.school ?? '')}"></div><div class="nr"><i>성&emsp;명</i><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명"></div>`)
+    + at(28, 172, 138, 310, 'idbox', `<i class="bh">학년 · 반 · 번호</i><div class="digits">${digitCol('g', sess, '학년')}${digitCol('c0', sess, '반')}${digitCol('c1', sess, '')}${digitCol('n0', sess, '번호')}${digitCol('n1', sess, '')}</div>`)
+    + at(28, 508, 169, 43, 'sign', `<i>감독관<br>확&ensp;인</i><span>서명<br>또는<br>날인</span><p>감독관이 기재 사항을 확인하는 칸입니다.</p>`);
   const tm = lay.tm.map(([x, k]) => at(x, 18, k * 12, 11, 'tmg', '<i></i>'.repeat(k), ' aria-hidden="true"')).join('');
-  // 옮기기 연습도 실제 시험처럼 본령 전에 인적사항을 작성할 수 있게 합니다.
-  // 답란은 옮기기 시작 시까지 DOM에 만들지 않으므로 미리 마킹할 수 없습니다.
-  el.innerHTML = identityOnly ? `<details class="candidate-fold" open><summary>수험생 정보 먼저 작성</summary><div class="omrscroll"><div class="omr sheet identity-only" data-sub="${sub}">${L}${fm}</div></div>${helper}</details>`
-    : `<div class="omrscroll"><div class="omr sheet${hint ? ' tr' : ''}" data-sub="${sub}" style="aspect-ratio:737/${H};--print-width:${Math.min(246, 190*737/H).toFixed(2)}mm">${tm}
-    ${L}${nm}${fm}${at(lay.note[0], lay.note[1], lay.note[2], null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
-    ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div></div><p class="kbd">숫자 1~5로 객관식 마킹 · ↑↓로 문항 이동${short.length ? ' · 단답형은 Enter로 자리 선택' : ''}</p>${live ? '<p class="swipehint">성명·수험번호 기재와 마킹·필적확인란을 먼저 확인하세요.</p>' : ''}${helper}`;
-  if (live && !identityOnly && !sess.ce?.paper) {
-    const sc = $('.omrscroll', el);
-    sc.id = 'exam-sheet-scroll';
-    sc.insertAdjacentHTML('beforebegin', '<div class="omr-size"><button type="button" class="btn" id="omr-size" aria-pressed="false" aria-controls="exam-sheet-scroll">답안지 확대</button><span id="omr-size-hint">작은 마킹 칸을 크게 볼 수 있습니다.</span><div class="omr-pan" hidden role="group" aria-label="답안지 가로 이동"><button type="button" class="btn" id="omr-left" aria-controls="exam-sheet-scroll">← 왼쪽</button><button type="button" class="btn" id="omr-right" aria-controls="exam-sheet-scroll">오른쪽 →</button></div></div>');
-    const toggle = $('#omr-size', el), label = $('#omr-size-hint', el), run = S.run;
-    const pan = $('.omr-pan', el), left = $('#omr-left', el), right = $('#omr-right', el);
-    const syncPan = () => {
-      const max = sc.scrollWidth - sc.clientWidth;
-      pan.hidden = !sc.classList.contains('omr-zoom') || max <= 1;
-      left.disabled = sc.scrollLeft <= 1;
-      right.disabled = sc.scrollLeft >= max - 1;
-    };
-    const move = direction => { sc.scrollLeft += direction * Math.max(160, sc.clientWidth * .65); syncPan(); };
-    left.onclick = () => move(-1); right.onclick = () => move(1);
-    sc.addEventListener('scroll', syncPan);
-    const setZoom = on => {
-      sc.classList.toggle('omr-zoom', on);
-      toggle.setAttribute('aria-pressed', String(on));
-      label.textContent = on ? '확대 중 · 가로로 이동할 수 있습니다. 다시 누르면 답안지 전체가 보입니다.' : '작은 마킹 칸을 크게 볼 수 있습니다.';
-      syncPan();
-    };
-    // 작은 데스크톱에서는 실제 답안지의 비율은 그대로 두고 터치·마우스 표기 칸을
-    // 충분히 크게 보여줍니다. 사용자가 직접 선택한 크기는 이어 보기에도 유지합니다.
-    const auto = () => matchMedia('(min-width:1000px)').matches && !matchMedia('(pointer:coarse)').matches && sc.clientWidth < 1280;
-    const syncZoom = () => {
-      if (!sc.isConnected || S.run !== run) { releaseOmrZoom?.(); return; }
-      setZoom(typeof run?.omrZoom === 'boolean' ? run.omrZoom : auto());
-    };
-    const release = () => { window.removeEventListener('resize', syncZoom); sc.removeEventListener('scroll', syncPan); if (releaseOmrZoom === release) releaseOmrZoom = null; };
-    releaseOmrZoom = release;
-    window.addEventListener('resize', syncZoom);
-    syncZoom();
-    toggle.onclick = () => {
-      const on = toggle.getAttribute('aria-pressed') !== 'true';
-      // 이미 칠한 답안과 입력 요소를 그대로 둔 채 용지 크기만 바꿉니다.
-      setZoom(on);
-      if (run && S.run === run) { run.omrZoom = on; saveRun(true); }
-    };
+  return `<div class="omr sheet${live && sess.tr ? ' tr' : ''}" data-sub="${sub}" style="--ar:${(737 / H).toFixed(4)};aspect-ratio:737/${H};--print-width:${Math.min(246, 190 * 737 / H).toFixed(2)}mm">${tm}${L}${showName ? at(...lay.name, 'ngwrap', nameGrid()) : ''}${at(...lay.note, null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
+    ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div>`;
+}
+export function renderOMR(el, sess, mode, keep) {
+  if (el.id === 'omr') { releaseView(); S.curSess = sess; S.cur = 1; }
+  const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hinted = live && sess.tr;
+  const hint = q => (hinted ? `<em class="hint" id="h${q}" title="시험지에 고른 답">${short.includes(q) ? esc(sess.strip?.[q] ?? '') : circ(sess.strip?.[q] ?? '')}</em>` : '');
+  const sub = omrSub(sess), sun = mode === 'suneung', is28 = sun && (sess.sys || (live ? S.run?.cfg?.sys : null)) === 'y28';
+  const kbd = `<p class="kbd">숫자 1~5로 객관식 마킹 · ↑↓로 문항 이동${short.length ? ' · 단답형은 Enter로 자리 선택' : ''}</p>`;
+  if (sun) {
+    // 옮겨 적기 연습도 실제 시험처럼 본령 전에 인적사항을 먼저 적습니다. 답란은 옮기기를 시작할 때 만들어 미리 마킹할 수 없습니다.
+    const only = live && sess.tr && !sess.tx ? 'id' : '', title = spec.tamgu ? '탐구영역' : is28 && ['tam1', 'tam2'].includes(sess.key) ? spec.name + '영역' : (OMR_T[sub] || sess.title).replace(' 영역', '영역');
+    const form = realForm(sess, { sub, title, year: is28 ? 2028 : 2027, hint, only, val: q => shortVal(sess, q) });
+    const paper = `<div class="omr sheet real${only ? ' identity-only' : ''}${hinted ? ' tr' : ''}" data-sub="${spec.tamgu ? 'tam' : sub}" style="--ar:${(FORM.W / FORM.H).toFixed(4)};${only ? '' : `aspect-ratio:${FORM.W}/${FORM.H};`}--print-width:246mm">${form}</div>`;
+    el.innerHTML = only ? `<details class="candidate-fold" open><summary>수험생 정보 먼저 작성</summary><div class="omr-size">${penButtons}<p class="omr-phrase">필적 확인 문구 <b>${HANDWRITE}</b></p></div><div class="omrscroll">${paper}</div></details>` : `<div class="omrscroll">${paper}</div>${kbd}`;
+    if (only) wirePen(el, sess);
+    else if (live) mountView(el, sess, { phrase: HANDWRITE, keep });
+  } else {
+    el.innerHTML = `<div class="omrscroll">${schoolSheet(sess, sub, hint, live)}</div>${kbd}`;
+    if (live) mountView(el, sess, { keep });
   }
-  if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r,.dcol"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } const sc = $('.omrscroll', el); sc.scrollLeft = sun ? 0 : sc.scrollWidth;
+  if (live) { for (const q of Object.keys(sess.tapes || {})) { const r = $(`.b[data-q="${CSS.escape(q)}"]`, el)?.closest(".r,.dcol"); if (r) { r.classList.add('taping'); r.setAttribute('aria-busy', 'true'); } } 
     $$('.sq', el).forEach(r => { r.tabIndex = -1; r.setAttribute('aria-label', $('.sqh .n', r).textContent + '번 단답형'); });
-  } // 화면보다 넓으면 답란부터 보여요
-  if (el.id === 'omr') setTimeout(() => markCur(false)); // 첫 문항 강조만 하고 인적사항을 건너뛰지 않아요.
+  }
+  if (el.id === 'omr') setTimeout(() => markCur(false)); // 첫 문항 강조만 합니다.
   const saveIdentity = () => { if (live) saveRun(true); };
   initName(el, name => { sess.name = name; saveIdentity(); });
   bindWrittenId(el, sess, saveIdentity, toast);
-  const hw = $('#hw', el); if (hw) hw.oninput = e => { sess.hw = e.target.value; saveIdentity(); };
+  const hw = $('#hw', el); if (hw) hw.oninput = () => { if (/\n/.test(hw.value)) hw.value = hw.value.replace(/\s*\n\s*/g, ' '); sess.hw = hw.value; saveIdentity(); };
   const school = $('#school', el); if (school) school.oninput = e => { sess.school = e.target.value; saveIdentity(); };
   // Tab은 문항(또는 자리) 줄마다 한 번만 서고, 줄 안에서는 ←→로 옮겨요 (Home·End도 돼요)
   const markTab = (row, target) => $$('button.b', row).forEach(b => b.tabIndex = b === target ? 0 : -1);
@@ -317,7 +246,7 @@ export function renderOMR(el, sess, mode) {
     if (col && /^[0-9]$/.test(e.key)) {
       e.preventDefault(); e.stopPropagation();
       if (row.classList.contains('taping') || sess.tapes?.[e.target.dataset.q]) return;
-      bs[+e.key]?.click(); bs[+e.key]?.focus(); return;
+      const b = bs.find(x => x.dataset.v === e.key); b?.click(); b?.focus(); return; // 자리마다 인쇄된 숫자가 달라 순서가 아닌 값으로 찾습니다
     }
     if (col && /^(Backspace|Delete)$/.test(e.key)) {
       e.preventDefault(); e.stopPropagation();
@@ -361,6 +290,7 @@ export function renderOMR(el, sess, mode) {
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
     if (live) saveRun(true);
+    if (live && answer && m.length && !/_[01]$/.test(q)) followNext(+sq);
   }
 }
 export function shortVal(sess, q) {
@@ -368,11 +298,30 @@ export function shortVal(sess, q) {
   for (let k = 0; k < 3; k++) { const m = sess.marks[`${q}_${k}`] || []; if (m.length > 1) return '중복'; if (m.length) { if (!Number.isInteger(m[0]) || m[0] < 0 || m[0] > 9) return '오류'; s += m[0]; } else if (s) return '오류'; }
   return s === '' ? null : String(+s);
 }
-export function checkSheet(sess) {
+// 인적사항이 비었으면 제출할 때 한 번만 묻습니다. 하루 시험에서는 첫 교시에 고른 대로 이어 갑니다.
+async function offerFill(sess) {
+  const run = S.run;
+  const gaps = run.mode === 'suneung' && identityGaps(sess);
+  if (!gaps || run.autoFill === false) return true;
+  if (!run.autoFill) {
+    const yes = await ask(`답안지에 빈칸이 있습니다: ${gaps}. 자동 기입을 원하십니까?`, '예, 자동 기입', '아니요', null);
+    if (yes === null || S.run !== run || run.queue[run.i] !== sess) return false;
+    run.autoFill = yes;
+    if (!yes) { saveRun(true); return true; }
+  }
+  run.autoNumber = fillCandidate(sess, { name: userName(), hand: HANDWRITE, number: run.autoNumber });
+  saveRun(true);
+  const el = $('#omr'), sc = $('#exam-sheet-scroll'); if (el && !el.hidden) renderOMR(el, sess, run.mode, sc && { left: sc.scrollLeft, top: sc.scrollTop });
+  return true;
+}
+export async function checkSheet(sess) {
   settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000));
   if (Object.keys(sess.tapes || {}).length) { toast('수정테이프로 지우는 중인 문항이 있습니다. 수정이 끝난 뒤 제출하세요.'); return false; }
-  const w = [], required = S.run.mode === 'suneung' ? candidateIssues(sess) : [];
-  if (S.run.mode === 'suneung') {
+  if (!await offerFill(sess)) return false;
+  // 성명·필적·수험번호는 연습하던 학생에게 알려 주기만 하고 제출은 막지 않습니다.
+  const issues = S.run.mode === 'suneung' ? candidateIssues(sess) : [], tried = practicedIdentity(sess);
+  const w = [], optional = tried ? issues : [];
+  if (S.run.mode === 'suneung' && tried) {
     if (hasForm(sess) && ((sess.marks.form || []).length !== 1 || ![1,2].includes(sess.marks.form?.[0]))) w.push('문형(홀수형/짝수형)을 마킹하지 않았습니다');
   }
   const empty = [], dup = [], gap = [], invalid = [];
@@ -385,7 +334,7 @@ export function checkSheet(sess) {
   }
   if (gap.length) w.push(`단답형 ${gap.length}문항의 마킹 자리 또는 숫자를 확인하세요`);
   if (invalid.length) w.push(`객관식 ${invalid.length}문항의 잘못된 마킹을 확인하세요`);
-  if (!required.length && !w.length && !empty.length && !dup.length) return true;
+  if (!optional.length && !w.length && !empty.length && !dup.length) return true;
   // 제출 전 점검: 빈 문항 · 중복 마킹을 번호로 보여 주고, 누르면 해당 문항으로 이동
   const qs = (t, list, c) => (list.length ? `<div class="pre ${c}"><p>${t} <b>${list.length}</b></p><div class="prej">${list.map(q => `<button type="button" class="prejb" data-j="${q}">${q}</button>`).join('')}</div></div>` : '');
   const noForm = w[0]?.startsWith('문형');
@@ -394,16 +343,16 @@ export function checkSheet(sess) {
     const previous = document.activeElement === document.body ? $('#submit') : document.activeElement;
     const back = () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3>${required.length ? `<div class="pre required"><p>필수 기재 사항</p>${required.map(r => `<button type="button" class="btn" data-field="${r.field}">${esc(r.text)} · 이동</button>`).join('')}</div>` : ''}<p class="prew">${sum.map(esc).join('<br>')}</p>${noForm ? '<div class="pre"><div class="prej"><button type="button" class="btn" data-form>문형 마킹 · 이동</button></div></div>' : ''}${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('잘못된 마킹', invalid, 'dup')}${qs('단답형 자리 오류', gap, 'dup')}${empty.length || dup.length || invalid.length || gap.length ? '<small class="muted">번호를 누르면 해당 문항으로 이동</small>' : ''}<div class="dlgact"><button class="btn" data-a="0">계속 풀기</button>${required.length ? '<button class="btn pri" disabled aria-disabled="true">필수 사항을 먼저 입력</button>' : '<button class="btn pri" data-a="1">그대로 제출</button>'}</div></div>`;
+    d.innerHTML = `<div class="dlgbox precheck" role="dialog" aria-modal="true" aria-labelledby="preh"><h3 id="preh">제출 전 점검</h3>${optional.length ? `<div class="pre optional"><p>인적사항 연습에서 빠진 칸 (비워도 제출됩니다)</p>${optional.map(r => `<button type="button" class="btn" data-field="${r.field}">${esc(r.text)} · 이동</button>`).join('')}</div>` : ''}<p class="prew">${sum.map(esc).join('<br>')}</p>${noForm ? '<div class="pre"><div class="prej"><button type="button" class="btn" data-form>문형 마킹 · 이동</button></div></div>' : ''}${qs('빈 문항', empty, 'empty')}${qs('중복 마킹', dup, 'dup')}${qs('잘못된 마킹', invalid, 'dup')}${qs('단답형 자리 오류', gap, 'dup')}${empty.length || dup.length || invalid.length || gap.length ? '<small class="muted">번호를 누르면 해당 문항으로 이동</small>' : ''}<div class="dlgact"><button class="btn" data-a="0">계속 풀기</button><button class="btn pri" data-a="1">그대로 제출</button></div></div>`;
     d.onclick = e => {
-      const f = e.target.closest('[data-field]'); if (f) { const k=f.dataset.field; const target=k==='choice'?($(`#omr .b[data-q="choice"][data-v="${sess.spec.choices?.indexOf(sess.choice)+1}"]`)||$('#omr .b[data-q="choice"]'))?.closest('.chip'):/^id\d$/.test(k)?$(`#omr .b[data-q="${k}"]`):$(`#${k}`); d.remove(); res(false); target?.scrollIntoView({block:'center'}); target?.focus(); return; }
+      const f = e.target.closest('[data-field]'); if (f) { const k=f.dataset.field; const target=/^id\d$/.test(k)?$(`#omr .b[data-q="${k}"]`):$(`#${k}`); d.remove(); res(false); target?.scrollIntoView({block:'center'}); target?.focus(); return; }
       if (e.target.closest('[data-form]')) { const chip = $('#omr .b[data-q="form"]')?.closest('.chip'); d.remove(); res(false); chip?.scrollIntoView({ block: 'center' }); chip?.focus(); return; }
       const j = e.target.closest('[data-j]');
       if (j) { d.remove(); res(false); jumpTo(+j.dataset.j); return; }
       const b = e.target.closest('[data-a]'); if (b) { d.remove(); if (b.dataset.a !== '1') back(); res(b.dataset.a === '1'); }
     };
     d.cancel = () => { back(); res(false); };
-    document.body.append(d); ($('.required [data-field]', d) || $('[data-a="1"]', d))?.focus({ preventScroll: true });
+    document.body.append(d); ($('.optional [data-field]', d) || $('[data-a="1"]', d))?.focus({ preventScroll: true });
   });
 }
 export function jumpTo(q) {

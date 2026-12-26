@@ -1,10 +1,10 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
-// 화면: ex-target 목표 점수 역산, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
+// 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
 import { latestComparable, orderedRecords } from '../../lib/exam-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
-  const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj } = api;
+  const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj, isDay, dayText } = api;
   const arr = v => (Array.isArray(v) ? v : []);
   const obj = v => (isObj(v) ? v : {});
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -28,9 +28,9 @@ export function register(api) {
     return m;
   };
   const lastOf = l => l[l.length - 1];
-  const recLabel = r => `${r.date.slice(2).replace(/-/g, '.')} ${r.title || r.subject || '시험'}${r.choice ? ' (' + r.choice + ')' : ''}`;
+  const recLabel = r => `${dayText(r.date)} ${r.title || r.subject || '시험'}${r.choice ? ' (' + r.choice + ')' : ''}`;
 
-  // ═════════ 3. 목표 점수 역산 ═════════
+  // ═════════ 3. 목표까지 몇 문항 ═════════
   const TARGET_KEY = 'ex.target';
   function targetView() {
     const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
@@ -38,7 +38,7 @@ export function register(api) {
     const M = bySubject(); const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
     let gt = {}; try { gt = obj(obj(goalsData()).targets); } catch {}
     if (!subs.length) {
-      app.innerHTML = head('목표 점수 역산', 'tools') + empty('아직 시험 기록이 없습니다. 한 번 풀고 채점하면 과목별로 목표까지 몇 문항이 남았는지 계산해 드립니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
+      app.innerHTML = head('목표까지 몇 문항', 'tools') + empty('아직 시험 기록이 없습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
       return;
     }
     const info = s => {
@@ -51,7 +51,7 @@ export function register(api) {
       const gap = goal === '' ? null : goal - base;
       return { s, last, n: same.length, base, goal, pts, gap, max: last.max, need: gap == null || gap <= 0 ? 0 : Math.ceil(gap / pts - 1e-9) };
     };
-    app.innerHTML = head('목표 점수 역산', 'tools') + `
+    app.innerHTML = head('목표까지 몇 문항', 'tools') + `
       ${seg('basis', [['last', '최근 1회 기준'], ['avg3', '최근 3회 평균 기준']], T.basis)}
       <div class="card"><div class="ch"><h3>먼저 챙길 과목</h3></div><div id="ext-pri"></div></div>
       <div class="card"><div class="ch"><h3>과목별 목표</h3></div><ul class="ex-tlist" id="ext-list"></ul>
@@ -75,8 +75,8 @@ export function register(api) {
             <label>주로 놓치는 배점<select data-pts="${esc(x.s)}">${[2, 3, 4].map(p => `<option value="${p}" ${p === x.pts ? 'selected' : ''}>${p}점</option>`).join('')}</select></label></div>
           <p class="ex-tres">${res}</p></li>`;
       }).join('');
-      $('#ext-pri').innerHTML = todo.length ? `<ol class="ex-pri">${todo.map(x => `<li><b>${esc(x.s)}</b> ${x.pts}점짜리 ${x.need}문항 <span class="muted">(${r1(x.gap)}점)</span></li>`).join('')}</ol><p class="muted">적은 문항으로 목표에 닿는 과목부터 보여 드립니다. 이 과목들의 틀린 문항을 오답노트에서 먼저 다시 풀어 보세요.</p>`
-        : L.every(x => x.goal !== '' && x.goal >= 0 && x.goal <= x.max && x.gap <= 0) ? '<p class="ex-okt">넣은 목표를 모두 넘었습니다. 목표를 조금 올려 봐도 좋습니다.</p>' : L.some(x => x.goal !== '' && x.goal > x.max) ? '<p class="muted">만점보다 높은 목표를 확인해 주세요.</p>' : '<p class="muted">목표를 넣으면 몇 문항만 더 맞히면 되는 과목부터 순서대로 보여 드립니다.</p>';
+      $('#ext-pri').innerHTML = todo.length ? `<ol class="ex-pri">${todo.map(x => `<li><b>${esc(x.s)}</b> ${x.pts}점짜리 ${x.need}문항 <span class="muted">(${r1(x.gap)}점)</span></li>`).join('')}</ol><p class="muted">더 맞혀야 할 문항이 적은 순서입니다.</p>`
+        : L.every(x => x.goal !== '' && x.goal >= 0 && x.goal <= x.max && x.gap <= 0) ? '<p class="ex-okt">넣은 목표를 모두 넘었습니다.</p>' : L.some(x => x.goal !== '' && x.goal > x.max) ? '<p class="muted">만점보다 높은 목표를 확인해 주세요.</p>' : '<p class="muted">목표 점수를 넣어 주세요.</p>';
     };
     draw();
     $$('[data-basis]').forEach(b => (b.onclick = () => { T.basis = b.dataset.basis; save(); targetView(); }));
@@ -125,7 +125,7 @@ export function register(api) {
     const R = recs().filter(r => r.wrong.length).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const top = head('실수 유형 체크', 'tools') + seg('mt', [['tag', '기록별 체크'], ['stat', '유형 통계'], ['list', '체크리스트']], misTab);
     const bindTabs = () => $$('[data-mt]').forEach(b => (b.onclick = () => { misTab = b.dataset.mt; mistakeView(); }));
-    if (!R.length && misTab !== 'list') { app.innerHTML = top + empty('틀린 문항이 있는 시험 기록이 아직 없습니다. 시험을 보고 채점하면 여기서 틀린 이유를 붙일 수 있습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>'); bindTabs(); return; }
+    if (!R.length && misTab !== 'list') { app.innerHTML = top + empty('틀린 문항이 있는 시험 기록이 아직 없습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>'); bindTabs(); return; }
     if (misTab === 'tag') {
       const rec = R.find(r => String(r.id) === String(misRec)) || R[0]; misRec = rec.id; const cnt = () => { const t = tally([rec]); return `${t.all}문항 중 ${t.tagged}문항에 이유를 붙였습니다.`; };
       app.innerHTML = top + `<div class="card"><label class="ex-block">시험 기록<select id="exm-rec">${R.map(r => `<option value="${esc(r.id)}" ${r.id === rec.id ? 'selected' : ''}>${esc(recLabel(r))} · 틀림 ${r.wrong.length}</option>`).join('')}</select></label>
@@ -145,15 +145,15 @@ export function register(api) {
       const topType = Object.entries(t.c).sort((a, b) => b[1] - a[1])[0][0];
       app.innerHTML = top + (t.tagged ? `<div class="card"><div class="ch"><h3>쌓인 실수 유형</h3><span class="muted">${t.tagged}/${t.all}문항</span></div>
           <ul class="ex-hbars">${TYPES.map(([k, l]) => `<li><span>${l}</span><div class="ex-hbar" role="img" aria-label="${l} ${t.c[k]}문항"><i style="width:${(t.c[k] / mx) * 100}%"></i></div><b>${t.c[k]}</b><span class="ex-sub">${Math.round((t.c[k] / t.tagged) * 100)}%</span></li>`).join('')}</ul>
-          <p class="ex-note">가장 많은 건 <b>${TLABEL[topType]}</b>입니다. 체크리스트 탭에서 이걸 막는 습관 목록을 만들 수 있습니다.</p>
+          <p class="ex-note">가장 많은 건 <b>${TLABEL[topType]}</b>입니다. </p>
           <button type="button" class="btn" data-mt="list">체크리스트 만들러 가기</button></div>
         <div class="card"><div class="ch"><h3>최근 시험별</h3></div><div class="ex-tablewrap"><table class="ex-table ex-small"><thead><tr><th>시험</th>${TYPES.map(([k]) => `<th class="ex-num">${TSHORT[k]}</th>`).join('')}</tr></thead><tbody>${R.slice(0, 8).map(r => { const c = tally([r]).c; return `<tr><td>${esc(recLabel(r))}</td>${TYPES.map(([k]) => `<td class="ex-num">${c[k] || '·'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`
-        : empty('아직 이유를 붙인 문항이 없습니다. 기록별 체크 탭에서 틀린 문항마다 이유를 골라 주세요.', '<button type="button" class="btn pri" data-mt="tag">이유 붙이러 가기</button>'));
+        : empty('아직 이유를 붙인 문항이 없습니다.', '<button type="button" class="btn pri" data-mt="tag">이유 붙이러 가기</button>'));
     } else {
       const items = m.check.items; const done = items.filter(i => i.done).length;
       app.innerHTML = top + `<div class="card"><div class="ch"><h3>다음 시험 전 체크리스트</h3>${items.length ? `<span class="muted">${done}/${items.length}</span>` : ''}</div>
-        ${items.length ? `<div class="meter ex-meter"><i style="width:${(done / items.length) * 100}%"></i></div><ul class="ex-checks" id="exm-checks">${items.map((it, i) => `<li><button type="button" class="ex-cb ${it.done ? 'on' : ''}" role="checkbox" aria-checked="${!!it.done}" data-ci="${i}">${icon('exCheck')}<span>${esc(it.t)}</span>${it.type && TLABEL[it.type] ? `<em>${TLABEL[it.type]}</em>` : ''}</button><button type="button" class="iconbtn sm" data-cdel="${i}" aria-label="${esc(it.t)} 지우기">${icon('exTrash')}</button></li>`).join('')}</ul>${m.check.made ? `<p class="muted">${esc(m.check.made)}에 만든 목록입니다.</p>` : ''}`
-        : `<p class="muted">${R.length ? '많이 나온 실수 유형을 바탕으로 시험 전에 확인할 습관 목록을 만들어 드립니다.' : '시험 기록이 쌓이면 실수 유형에 맞춰 목록을 만들어 드립니다. 지금은 직접 항목을 넣어도 됩니다.'}</p>`}
+        ${items.length ? `<div class="meter ex-meter"><i style="width:${(done / items.length) * 100}%"></i></div><ul class="ex-checks" id="exm-checks">${items.map((it, i) => `<li><button type="button" class="ex-cb ${it.done ? 'on' : ''}" role="checkbox" aria-checked="${!!it.done}" data-ci="${i}">${icon('exCheck')}<span>${esc(it.t)}</span>${it.type && TLABEL[it.type] ? `<em>${TLABEL[it.type]}</em>` : ''}</button><button type="button" class="iconbtn sm" data-cdel="${i}" aria-label="${esc(it.t)} 지우기">${icon('exTrash')}</button></li>`).join('')}</ul>${m.check.made ? `<p class="muted">${isDay(m.check.made) ? dayText(m.check.made) : esc(m.check.made)}에 만든 목록입니다.</p>` : ''}`
+        : `<p class="muted">${R.length ? '많이 나온 실수 유형으로 목록을 만들 수 있습니다.' : '직접 항목을 넣어 주세요.'}</p>`}
         <form class="ex-addform" id="exm-add"><label class="ex-grow1"><span class="ex-sr">새 항목</span><input maxlength="60" placeholder="직접 추가 (예: 수학 22번은 마지막에)"></label><button class="btn" type="submit">추가</button></form>
         <div class="ex-actions">${R.length ? `<button type="button" class="btn pri" id="exm-make">${items.some(i => i.type) ? '내 실수로 다시 만들기' : '내 실수로 만들기'}</button>` : ''}${done ? '<button type="button" class="btn" id="exm-uncheck">체크 모두 풀기</button>' : ''}</div></div>`;
       $('#exm-make') && ($('#exm-make').onclick = async () => {
@@ -262,7 +262,7 @@ export function register(api) {
   function compareView() {
     const M = bySubject(); const subs = Object.keys(M).filter(s => M[s].length >= 2).sort((x, y) => (lastOf(M[y]).date > lastOf(M[x]).date ? 1 : -1));
     if (!subs.length) {
-      app.innerHTML = head('시험 비교', 'tools') + empty('같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다. 한 번 더 풀어 보고 와 주세요.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
+      app.innerHTML = head('시험 비교', 'tools') + empty('같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
       return;
     }
     if (!subs.includes(cmp.s)) cmp = { s: subs[0], a: '', b: '' };
@@ -283,8 +283,8 @@ export function register(api) {
     app.innerHTML = head('시험 비교', 'tools') + `
       <div class="ex-chiprow" aria-label="과목">${subs.map(s => `<button type="button" class="chipb ${s === cmp.s ? 'on' : ''}" data-cs="${esc(s)}" aria-pressed="${s === cmp.s}">${esc(s)} <span class="ex-cnt">${M[s].length}</span></button>`).join('')}</div>
       <div class="card"><div class="ex-pick"><label>A 시험<select id="exc-a">${opt(cmp.a)}</select></label><button type="button" class="iconbtn ex-swap" id="exc-swap" aria-label="A와 B 바꾸기">${icon('exCompare')}</button><label>B 시험<select id="exc-b">${opt(cmp.b)}</select></label></div></div>
-      <div class="card"><div class="ch"><h3>나란히 보기</h3></div><div class="ex-tablewrap"><table class="ex-table ex-cmp"><thead><tr><th></th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
-        ${row('날짜', esc(A.date.slice(2).replace(/-/g, '.')), esc(B.date.slice(2).replace(/-/g, '.')), null)}
+      <div class="card"><div class="ex-tablewrap"><table class="ex-table ex-cmp"><thead><tr><th></th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
+        ${row('날짜', dayText(A.date), dayText(B.date), null)}
         ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
         ${row('맞은 수', A.right == null ? '-' : `${num(A.right)}/${num(A.total)}`, B.right == null ? '-' : `${num(B.right)}/${num(B.total)}`, A.right == null || B.right == null ? null : num(B.right) - num(A.right), true)}
@@ -293,7 +293,7 @@ export function register(api) {
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
-        <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다. 같은 번호대에서 계속 틀린다면 그 자리에 자주 나오는 유형을 따로 연습해 보세요.</p></div>
+        <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.</p></div>
       ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
     $$('[data-cs]').forEach(b => (b.onclick = () => { cmp = { s: b.dataset.cs, a: '', b: '' }; compareView(); }));
     $('#exc-a').onchange = e => { if (e.target.value === cmp.b) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.a = e.target.value; compareView(); };

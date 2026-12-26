@@ -280,11 +280,12 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   }
   const lm = listMulti(s, q); if (lm === null) return refuse('쉼표가 복수 정답인지 묶음을 나눈 것인지 알 수 없어 채우지 않았습니다. 쉼표를 지우고 다시 붙여 넣으세요');
   const list = lm.replace(WORDS, ' ').replace(/[()[\]|:/&]/g, ' ');
-  const key = {}, over = [], multi = []; let p = 1, extra = 0;
+  const key = {}, over = [], multi = []; let p = 1, extra = 0, split = 0;
   const put = v => {
     if (p > q) { extra++; return; }
     const a = digits(v), max = spec.nch[p] || 5;
     if (v === MULTI) { key[p] = ''; multi.push(p); }
+    else if (/^\d{5,}$/.test(a)) { key[p] = ''; over.push(p); } // 한 칸에 못 들어가는 덩어리
     else if (!/^\d{1,4}$/.test(a)) key[p] = ''; // -, x, ? = 모르는 문항
     else if (spec.short.includes(p)) { if (/^\d{1,3}$/.test(a)) key[p] = String(+a); else { key[p] = ''; over.push(p); } }
     else if (+a >= 1 && +a <= max) key[p] = String(+a);
@@ -296,6 +297,8 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
     for (const w of words) {
       const startedAt = p; let r = digits(w);
       // 객관식 자리에 "13524"처럼 붙여 쓴 덩어리는 한 글자에 한 문항. 단답형 자리에 닿으면 남은 글자가 그 답이에요
+      // 따로 띄어 적은 두세 자리(단답형으로 보이는 답)가 객관식 자리에서 쪼개지면 그 번호를 남겨요
+      if (!split && r.length > 1 && r.length < 4 && p <= q && !spec.short.includes(p)) split = p;
       while (r.length > 1 && p <= q && !spec.short.includes(p) && /^[\d\-xX?]+$/.test(r)) { put(r[0]); r = r.slice(1); }
       if (spec.short.includes(p) && /^\d{4,}$/.test(r) && (p !== startedAt || words.length === 1)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (r) put(r);
@@ -303,7 +306,21 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   } else for (const c of digits(list).replace(/[,，\s]/g, '')) put(c);
   // 답이 문항 수의 두 배 이상이면 번호나 배점이 답 사이에 섞인 것이에요. 앞에서부터 채우면 모두 밀려요
   if (q >= 5 && extra >= q) return refuse('숫자가 문항 수의 두 배 이상이라 채우지 않았습니다. 번호나 배점, 다른 시험의 답이 섞이지 않았는지 확인하세요');
-  return { key, pts: {}, over, extra, table: false, multi };
+  return { key, pts: {}, over, extra, table: false, multi, ...(split ? { split } : {}) };
+}
+
+// 수학처럼 단답형 번호가 두 가지인 과목에서, 붙여 넣은 답이 고른 배열(spec)과 맞는지 봐요.
+// 다른 배열(other)로만 딱 맞으면 { swap: true, at }, 어긋나면 { at: 처음 안 맞는 번호 } 또는 { extra }, 괜찮으면 null
+export function layoutCheck(text, spec, other) {
+  if (!String(text ?? '').trim()) return null;
+  const a = parseKey(text, spec), b = parseKey(text, other);
+  const fits = r => !r.why && !r.over.length && !r.extra && Object.keys(r.key).length === spec.q;
+  const diff = () => { for (let q = 1; q <= spec.q; q++) if ((a.key[q] ?? '') !== (b.key[q] ?? '')) return q; return 0; };
+  if (fits(a)) return fits(b) && diff() ? { at: diff() } : null; // 둘 다 되는데 답이 다르면 어느 쪽인지 알 수 없어요
+  // 번호 붙은 표는 고른 배열로 하나도 못 읽을 수 있어서, 두 배열의 단답형 자리가 처음 갈리는 번호를 알려 줘요
+  if (fits(b)) { let at = 1; while (at < spec.q && spec.short.includes(at) === other.short.includes(at)) at++; return { swap: true, at }; }
+  const bad = [Object.keys(a.key).length !== spec.q && a.split, a.over[0]].filter(Boolean);
+  return bad.length ? { at: Math.min(...bad) } : a.extra ? { extra: a.extra } : null;
 }
 
 // 읽은 결과를 한 줄로 알려 줘요. 문제가 없으면 읽은 개수만

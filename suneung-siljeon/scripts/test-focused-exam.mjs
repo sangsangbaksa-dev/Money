@@ -18,11 +18,12 @@ try {
   if(process.env.SS_SCREENSHOTS)await p.screenshot({path:`/tmp/ss303-landing-${width}.png`,fullPage:true});
   await p.locator('.hero a[href="./#setup"]').click();await p.waitForSelector('#f');
   assert.deepEqual(await p.locator('[name=omr] option').evaluateAll(es=>es.map(e=>e.value)),['digital','paper']);
-  await p.goto('http://localhost/#home');await p.waitForSelector('#now-go');
+  await p.goto('http://localhost/#home');await p.waitForSelector('#quick-go');
   assert.equal(await p.locator('[data-go=drill],[data-go=room],[data-go=challenge]').count(),0);
-  assert.doesNotMatch(await p.locator('#learn-next').innerText(),/마킹|워밍업/);
+  assert.equal(await p.locator('#learn-next').count(),0,'기록이 없으면 바로 시작만 보입니다');
+  assert.deepEqual(await p.locator('[data-pick]').evaluateAll(es=>es.map(e=>e.dataset.pick)),['day','kor','math','eng','hist','tam1','tam2','lang2']);
   if(process.env.SS_SCREENSHOTS)await p.screenshot({path:`/tmp/ss303-home-${width}.png`,fullPage:true});
-  await p.click('#now-go');await p.waitForSelector('#f');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','kor');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.locator('#f [type=submit]').click();
+  await p.locator('.start-go [data-go=setup]').click();await p.waitForSelector('#f');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','kor');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.locator('#f [type=submit]').click();
   await p.waitForSelector('#omr');await fillCandidate(p);
   await p.locator('#omr .b[data-q="1"][data-v="3"]').click();await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
   assert.match(await p.locator('#point-note').textContent(),/연습용.*실제 배점/);

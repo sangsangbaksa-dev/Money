@@ -59,8 +59,8 @@ export function omrscan() {
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF · 두 칸 합쳐 PDF 1개, 사진 6장까지</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
-    <p class="scanpriv">${icon('spark')}파일은 서버에 저장하지 않습니다. 실전쌤이 읽을 때만 전송하며, 시험지는 화면에서 풀고 인쇄할 수 있도록 이 기기에만 보관합니다.</p>
-    <div class="row scanbtns"><button class="btn ai pri" id="scango">${icon('spark')}실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
+    <p class="scanpriv">읽는 동안만 Google의 AI로 보내고 서버에는 저장하지 않습니다. 시험지는 이 기기에만 보관합니다. 이름과 수험번호는 가리고 올려 주세요.</p>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
   <div id="scanlist"></div>

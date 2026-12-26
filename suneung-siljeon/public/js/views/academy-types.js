@@ -13,7 +13,8 @@ const setQtexts = (id, list) => { const all = store.get('acq', {}); delete all[i
 
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형별 한 줄. 예: 이차함수: 1-4, 9</small>
   <textarea name="tg" rows="4" placeholder="이차함수: 1-4, 9&#10;도형의 넓이: 5-8&#10;확률: 10">${esc(tagsText(x.tags))}</textarea></label>
-  <label class="btn" tabindex="0" role="button">${icon('spark')} 시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
+  <label class="btn" tabindex="0" role="button">시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
+  <p class="muted small">올린 시험지는 유형을 읽으려고 Google AI로 보냅니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
   <p class="muted small" id="actagmsg" role="status" aria-live="polite">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
 
 // PDF 글자를 문항 번호(1. 2. … 또는 1) 2) …)로 차례대로 잘라요. 스캔본처럼 글자가 없으면 빈 배열
@@ -133,7 +134,7 @@ export function typeHtml(x, st, byR) {
     <div class="actypes">${A.types.map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${span(T.qs.map(i => i + 1))}번${T.rate < WEAK ? ' · 취약' : ''}${T.low ? ` · 취약 학생 ${T.low}명` : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>
     ${A.untagged ? `<p class="muted small">유형이 없는 문항 ${A.untagged}개는 집계에서 제외했습니다.</p>` : ''}
     ${A.nokey ? `<p class="muted small">정답이 없는 문항 ${A.nokey}개는 집계에서 제외했습니다.</p>` : ''}
-    ${weak ? `<button class="btn" data-rt="all">${icon('spark')} 반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
+    ${weak ? `<button class="btn" data-rt="all">반 전체 보충 문항 만들기 (${esc(worst.t)})</button>` : ''}</div>
   <div class="card"><h3>학생별 보완 유형</h3>
     <table class="actable"><thead><tr><th>이름</th><th>점수</th><th>취약 유형</th><th></th></tr></thead><tbody>
     ${A.people.map(p => `<tr><td>${esc(L[p.s.id])}</td><td>${Number.isFinite(toNum(p.r.score)) ? r1(toNum(p.r.score)) : '-'}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>

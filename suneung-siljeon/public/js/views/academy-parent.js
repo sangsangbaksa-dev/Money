@@ -3,11 +3,16 @@
 import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, WEAK, nameLabels, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind } from '../domain/academy.js';
+import { FLOOR, WEAK, nameLabels, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind, tidyTel } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
 const TREND = { up: '오르는 중', down: '내려가는 중', flat: '비슷하게 유지', one: '시험 1번' };
+// 이번에 문자 앱·공유 창을 연 학생. 실제로 보냈는지는 앱이 알 수 없어서 '열었음'까지만 적고, 저장하지 않아요
+const opened = new Map();
+// 연락처 칸에서 첫 전화번호 하나만. "010-1234-5678 (02-123-4567)"처럼 두 개를 적어도 이어 붙이지 않아요
+const TEL = /(?<!\d)(?:\+\s?82[\s.-]*(?:\(0\))?0?|0|1(?=0))\d{1,2}\)?[\s.-]*\d{3,4}[\s.-]*\d{4}/;
+const telOf = v => tidyTel((TEL.exec(String(v || '')) || [''])[0]).replace(/\D/g, '');
 
 // 반의 채점한 최근 시험과 결과를 불러요: { exams, results: {examId: {rosterId: result}} }
 // ex는 최신순. 미리 만들어 둔 채점 전 시험이 앞에 있으면 그만큼 더 뒤에서 채워요(전엔 그 칸만큼 시험이 빠졌어요)
@@ -46,7 +51,7 @@ export function parentListHtml(st, data) {
     ${down ? `<p class="muted">점수가 내려가는 학생이 ${down}명 더 있습니다.</p>` : ''}
     ${weakLine(classConsult(rows).weak)}
     <table class="actable"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
-    ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(L[s.id])}</button></td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
+    ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(L[s.id])}</button>${opened.has(s.id) ? `<small class="muted acsent">${opened.get(s.id)}</small>` : ''}</td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
     <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
 }
@@ -119,6 +124,7 @@ export function parentOne(ctx, s, data, back, st) {
   if (!s) return toast('이 학생을 명단에서 찾을 수 없습니다. 화면을 다시 열어 주세요.');
   const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results, st); // st 있으면 반 평균은 지금 명단만
   const teacher = ctx.teacher || '';
+  const tel = telOf(s.parent_contact);
   const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;
   const body = !rep.tries.length ? `<div class="card"><p class="muted">${esc(s.name)} 학생은 아직 채점한 시험이 없습니다.</p></div>` : `
   ${reportCard(ctx, s, rep, 'acpr1')}
@@ -127,11 +133,22 @@ export function parentOne(ctx, s, data, back, st) {
     <label>선생님 한마디 <small class="muted">생략 가능</small><textarea id="acnote" rows="2" maxlength="300" placeholder="예: 요즘 숙제를 꼬박꼬박 해 와서 다음 시험이 기대됩니다."></textarea></label>
     <textarea id="acmsg" rows="10" readonly></textarea>
     <p class="muted small" id="acmsgb"></p>
-    <div class="acrow2"><button class="btn pri" id="accopy">글 복사</button>${s.parent_contact ? `<span class="muted small">학부모 연락처: ${esc(s.parent_contact)}</span>` : ''}</div>
-    <p class="muted small">수능실전은 문자를 직접 발송하지 않습니다. 복사하여 학원에서 사용하는 문자·카카오톡으로 보내 주세요.</p></div>`;
-  app.innerHTML = head + body;
+    <div class="acsendrow"><button class="btn pri" id="accopy">글 복사</button>${globalThis.navigator?.share ? '<button class="btn" id="acshare">공유</button>' : ''}${tel ? '<a class="btn" id="acsmsgo">문자 앱 열기</a>' : ''}</div>
+    <p class="acsent" id="acsentnow" role="status">${opened.get(s.id) || ''}</p>
+    ${s.parent_contact ? `<p class="muted small">학부모 연락처: ${esc(s.parent_contact)}</p>` : ''}
+    <p class="muted small">수능실전은 문자를 보내지 않습니다. 내용을 확인한 뒤 선생님 휴대폰에서 직접 보내 주세요.</p></div>`;
+  // 상담 순서(목록 순서)에서 다음 학생
+  const order = rep.tries.length && st ? consultOrder(st.map(p => ({ s: p, rep: parentReport(p, data.exams, data.results, st) }))).filter(r => r.rep.tries.length).map(r => r.s) : [];
+  const at = order.findIndex(p => p.id === s.id), next = at >= 0 ? order[at + 1] : null;
+  app.innerHTML = head + body + (next ? '<button class="btn" id="acnext">다음 학생</button>' : '');
+  $('#acnext')?.addEventListener('click', () => { parentOne(ctx, next, data, back, st); globalThis.scrollTo?.(0, 0); });
+  const used = how => { opened.set(s.id, how); const el = $('#acsentnow'); if (el) el.textContent = how; };
+  $('#acshare')?.addEventListener('click', async () => { try { await navigator.share({ text: $('#acmsg').value }); used('공유 창을 열었음'); } catch { /* 공유 창을 닫은 거예요 */ } });
+  $('#acsmsgo')?.addEventListener('click', () => used('문자 앱을 열었음'));
   $('#acback').onclick = back;
-  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = by > 2000 ? `${by.toLocaleString()}byte · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.` : `${smsKind(by)} 문자 ${by.toLocaleString()}byte`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim(); };
+  const fill = () => { const note = $('#acnote')?.value || ''; if ($('#acmsg')) $('#acmsg').value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes($('#acmsg')?.value), $b = $('#acmsgb'); if ($b) $b.textContent = by > 2000 ? `${by.toLocaleString()}byte · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.` : `${smsKind(by)} 문자 ${by.toLocaleString()}byte`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim();
+    // 아이폰과 안드로이드 모두 받는 모양이 '?&body='예요
+    const a = $('#acsmsgo'); if (a) a.href = `sms:${tel}?&body=${encodeURIComponent($('#acmsg').value)}`; };
   fill(); $('#acnote')?.addEventListener('input', fill);
   $('#accopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#acmsg').value); toast('복사되었습니다.'); } catch { $('#acmsg').select(); toast('글을 길게 눌러 복사해 주세요.'); } });
   $('#acprp').onclick = () => printOnly($('#acpr1'));

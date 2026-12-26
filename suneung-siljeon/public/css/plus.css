@@ -1,40 +1,13 @@
-/* 수능실전 플러스: 플러스 화면의 "더 얻는 것"·비교표·FAQ, 홈 플러스 줄의 상태별 모양
+/* 이용 요금 화면, 결과 화면의 플러스 안내
    색·둥글기·선은 모두 theme.css 변수. 그라데이션·빛 번짐 없이 납작하게. */
 .pgh{margin:0}
-
-/* 더 얻는 것 */
-.pgain{list-style:none;margin:0;padding:0;display:grid}
-.pgain li{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line)}
-.pgain li:first-child{border-top:0;padding-top:2px}
-.pgain b{font-size:14.5px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
-.pgain span{font-size:13.5px;line-height:1.6;color:var(--ink2)}
-.pgain small{display:inline-block;margin-left:6px;padding:1px 8px;border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:999px;background:var(--accsoft);color:var(--acctx);font-size:11.5px;font-weight:700;line-height:1.5;vertical-align:1px}
-.pgain li.now{padding-left:12px;border-left:3px solid var(--acc)}
+.plan p{margin:0}
+.planaca{margin:16px 4px}.planaca a{display:inline-flex;align-items:center;min-height:44px}
+.ptable tr.now th{box-shadow:inset 3px 0 0 var(--acc)}
 
 /* 무료와 플러스 비교 (기본 규칙은 styles.css): 플러스 칸은 연한 빨강 바탕, 머리 위에 빨간 선 하나 */
-.ptable td:last-child,.ptable thead th:last-child{background:color-mix(in srgb,var(--accsoft) 70%,transparent)}
-.ptable thead th:last-child{box-shadow:inset 0 2px 0 var(--acc)}
-
-/* 자주 묻는 것 */
-.pfaq{display:grid}
-.pfaq details{border-top:1px solid var(--line)}
-.pfaq details:first-child{border-top:0}
-.pfaq summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:14.5px;color:var(--ink);letter-spacing:-.02em;list-style-position:inside}
-.pfaq summary::marker{color:var(--ink3)}
-.pfaq details[open] summary::marker{color:var(--acctx)}
-.pfaq p{margin:0 0 14px;font-size:13.5px;line-height:1.65;color:var(--ink2)}
-/* 손가락: 표시(▸)가 사라지지 않게 display는 그대로 두고 높이만 */
-@media (pointer:coarse){.pfaq summary{min-height:var(--tap,44px);padding:12px 0;box-sizing:border-box}}
-
-/* 홈 플러스 줄 (기본 규칙은 styles.css) */
-.plusbar em{background:var(--card)}
-/* 체험이 끝난 상태는 빨강을 빼고 조용하게 */
-.plusbar.end{background:var(--soft)}
-.plusbar.end em{color:var(--ink);border-color:var(--line)}
-
-/* 소개 화면 요금 카드: 가격 숫자는 테마처럼 세리프, 고른 카드는 잉크 선 */
-.lp-p{font-weight:800;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.045em}
-.lp-plans .card.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.plan .ptable td:last-child,.plan .ptable thead th:last-child{background:color-mix(in srgb,var(--accsoft) 70%,transparent)}
+.plan .ptable thead th:last-child{box-shadow:inset 0 2px 0 var(--acc)}
 
 /* 결과 화면 플러스 안내: 틀린 문항 아래 작은 카드. 왼쪽 빨간 선 하나, 납작하게 */
 .rplus{display:grid;gap:6px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r2);background:var(--card);text-align:left}
@@ -49,15 +22,9 @@
 .planact .btn,.rplusact .btn{flex:1 1 auto;min-height:var(--tap,44px);margin-top:0;white-space:normal;text-align:center;line-height:1.3;padding-top:8px;padding-bottom:8px}
 /* 비교표: 긴 낱말이 칸을 밀지 않게 */
 .ptable th,.ptable td{overflow-wrap:anywhere}
-/* FAQ 줄은 마우스에서도 44px 높이 */
-.pfaq summary{min-height:var(--tap,44px);box-sizing:border-box}
 @media (max-width:390px){
   .ptable{font-size:13px}
   .ptable th,.ptable td{padding:9px 6px}
   .ptable th:first-child{width:40%}
-  .pgain small{margin-left:0;margin-top:4px}
-  .plusbar{padding:10px 12px;gap:10px}
-  .plusbar em{padding:7px 8px}
   .rplus{padding:12px}
-  .lp-p{font-size:28px}
 }

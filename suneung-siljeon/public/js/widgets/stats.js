@@ -219,6 +219,14 @@ export function nextExam() {
   const t = ymd(), x = examList().find(e => e.date >= t);
   return x ? { ...x, dday: dayDiff(x.date) } : null;
 }
+// 전국연합학력평가 고3 예정일. 교육청이 바꿀 수 있어 화면에는 '예정'으로 적고, 학생이 시험 일정에 넣은 날짜를 먼저 씁니다.
+const MOCK_PLAN = [['3월 학력평가', '2027-03-24'], ['5월 학력평가', '2027-05-11'], ['7월 학력평가', '2027-07-08'], ['10월 학력평가', '2027-10-19']];
+export function nextMock() {
+  const t = ymd(), own = examList().find(e => e.date >= t && /학력\s*평가|학평/.test(e.name));
+  if (own) return { name: own.name, date: own.date, dday: dayDiff(own.date) };
+  const x = MOCK_PLAN.find(([, date]) => date >= t);
+  return x ? { name: x[0], date: x[1], dday: dayDiff(x[1]), plan: true } : null;
+}
 // 과목마다 최근 3회 평균(만점 대비 %)이 가장 낮은 과목. 과목이 2개 이상일 때만.
 function weakest(records = readRecs()) {
   const by = Object.create(null);
@@ -232,8 +240,8 @@ export function renderNextExam(container) {
   const x = nextExam();
   if (!x) { container.innerHTML = ''; return; }
   const w = weakest(), soon = x.dday <= 7;
-  const tip = w ? `약한 과목 <b>${esc(w.s)}</b>(최근 평균 ${w.p}%)부터 오답노트로 복습해 보세요` : soon ? '시험 시간에 맞춰 실전 연습을 한 번 더 해 보세요' : '';
-  container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${x.dday > 0 ? `${x.dday}일 남았습니다 · ` : '오늘입니다 · '}${tip}</small>` : ''}`;
+  const tip = w ? `약한 과목 <b>${esc(w.s)}</b> (최근 평균 ${w.p}%)` : '';
+  container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${tip}</small>` : ''}`;
 }
 export function renderExamCalendar(container) {
   const t = ymd(), all = examList(), up = all.filter(e => e.date >= t), past = all.filter(e => e.date < t).reverse();

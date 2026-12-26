@@ -80,11 +80,10 @@ try {
       assert.ok((await run()).queue.find(s=>s.key===key).tx,key+' 자동 옮기기 시작');
     }
     if(mode!=='paper') await p.evaluate(({q,short})=>{
-      for(const form of ['form','choice'])document.querySelector(`#omr .b[data-q="${form}"][data-v="1"]`)?.closest('.chip')?.click();
       for(let n=1;n<=q;n++){
         if(short.includes(n)){
-          const digits=n%2 ? [1,2,3] : [0,0,3];
-          for(let k=0;k<3;k++)document.querySelector(`#omr .b[data-q="${n}_${k}"][data-v="${digits[k]}"]`).click();
+          const digits=n%2 ? [1,2,3] : [null,0,3]; // 백의 자리에는 0이 인쇄되어 있지 않습니다
+          for(let k=0;k<3;k++)if(digits[k]!=null)document.querySelector(`#omr .b[data-q="${n}_${k}"][data-v="${digits[k]}"]`).click();
         }else document.querySelector(`#omr .b[data-q="${n}"][data-v="${n===1?2:1}"]`).click();
       }
     },sess);

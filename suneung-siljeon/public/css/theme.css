@@ -60,6 +60,9 @@ input,select,textarea{border-radius:14px;background:var(--card);border-color:var
 input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--ink) 10%,transparent)}
 :focus-visible{outline-color:var(--accbtn)}
 
+/* 나란히 놓은 입력칸과 고르기 칸의 높이를 맞춰요 */
+#app :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select){min-height:48px}
+
 /* 모바일 하단 탭과 데스크톱 사이드바 */
 #tabs{background:var(--card);border-color:var(--line);box-shadow:none}
 #tabs a{color:var(--ink3);border-radius:12px}

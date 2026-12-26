@@ -22,12 +22,20 @@ const EMPTY_NOTE = {};
 function eachWrong(records, visit, compact = false) {
   const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, now = today(), hasNotes = Object.keys(st).length > 0;
   const legacyIndex=hasNotes?legacyNoteIndex(st):null;
+  // 예전 '오답 복습 큐' 일정(st.review)은 읽기만 해요. 오답노트에서 다시 정한 문항(own)은 오답노트를 따라요
+  const q0 = store.get('st.review', {}), queue = isObj(q0) && Object.keys(q0).length ? q0 : null;
   for (const r of records) {
-    const prefix = compact && !hasNotes ? '' : r.id + ':'; let defaultDue;
+    const prefix = compact && !hasNotes && !queue ? '' : r.id + ':'; let defaultDue;
     eachWrongNumber(r,(w,q,aliases)=>{
       const id = prefix ? prefix+q : '';
-      const s = hasNotes ? noteState(st,id,aliases,legacyIndex) : EMPTY_NOTE;
-      const due = isDay(s.due) ? s.due : (defaultDue ??= addDays(isDay(r.date) ? r.date : now, 1));
+      let s = hasNotes ? noteState(st,id,aliases,legacyIndex) : EMPTY_NOTE;
+      let due = isDay(s.due) ? s.due : (defaultDue ??= addDays(isDay(r.date) ? r.date : now, 1));
+      const old = queue && !s.own && s.status !== 'done' ? queue[id] : null;
+      // 큐를 졸업한 문항(v 2가 없는 4단계 포함)은 해결로, 뒤로 미룬 문항은 그 날짜까지 기다려요
+      if (isObj(old)) {
+        if (num(old.s) > 4 || (num(old.s) === 4 && old.v !== 2)) s = { ...s, status: 'done' };
+        else if (isDay(old.next) && old.next > due) due = old.next;
+      }
       visit(r,w,q,id,s,due);
     },hasNotes);
   }
@@ -54,23 +62,25 @@ export function wrongSummary(records = recs(), groups = false, day = today()) {
   }, true);
   return out;
 }
-export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}; st[id] = { ...noteStateById(st,id,store.get('records',[])), ...patch }; store.set('notes', st); }
+export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, own = 'status' in patch || 'due' in patch || 'tries' in patch; st[id] = { ...noteStateById(st,id,store.get('records',[])), ...patch, ...(own ? { own: 1 } : {}) }; store.set('notes', st); }
 // 지금 도는 공부 타이머를 날짜별 초로 나눠요 { '2026-12-23': 1800 }. 자정을 넘기면 그 시각에서 갈라요.
-// r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 25분 집중은 처음 25분까지만 세요
+// r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 집중 타이머는 정한 시간까지만 세요
 export const FOCUS_SEC = 1500;
+// 집중 타이머 길이(초). min이 없는 옛 타이머는 25분이에요
+export const focusSec = r => (num(r?.min) > 0 ? num(r.min) * 60 : FOCUS_SEC);
 export function runDays(r = store.get('studyRun', null), now = Date.now()) {
   if (!isObj(r)) return {};
   const m = {}, add = (k, s) => { if (s > 0) m[k] = (m[k] || 0) + s; }, st = +r.start, t0 = +r.t0;
   if (isObj(r.days)) { for (const k in r.days) if (isDay(k)) add(k, num(r.days[k])); }
   else add(ymd(new Date(t0 > 0 ? t0 : st > 0 ? st : now)), num(r.acc));
   if (!r.paused && st > 0) for (let a = st; a < now;) { const d = new Date(a), k = ymd(d); d.setHours(24, 0, 0, 0); const b = Math.min(now, d.getTime()); add(k, (b - a) / 1000); a = b; }
-  if (r.focus) { let left = FOCUS_SEC; for (const k of Object.keys(m).sort()) { m[k] = Math.min(m[k], left); left -= m[k]; if (!m[k]) delete m[k]; } }
+  if (r.focus) { let left = focusSec(r); for (const k of Object.keys(m).sort()) { m[k] = Math.min(m[k], left); left -= m[k]; if (!m[k]) delete m[k]; } }
   return m;
 }
 // 공부 화면을 떠나서 끝난 집중도 다른 타이머를 검사할 때 먼저 확정합니다.
 // 보존 동작은 study.js가 등록하고, 이 데이터 모듈은 화면을 import하지 않습니다.
 export const studyFocusExpired = (r, now = Date.now()) => isObj(r) && !!r.focus && !r.paused && !r.pendingSave &&
-  Object.values(runDays(r, now)).reduce((a, s) => a+s, 0) >= FOCUS_SEC;
+  Object.values(runDays(r, now)).reduce((a, s) => a+s, 0) >= focusSec(r);
 let settleStudyFocus;
 export const setStudyFocusFinalizer = fn => { settleStudyFocus = fn; };
 // 타이머 둘을 같이 켜면 같은 시간이 두 번 적혀요. 나(me: study·pomo·noise) 말고 지금 도는 것이 있으면 안내 문구를, 없으면 ''를 돌려줘요
@@ -191,3 +201,6 @@ export function addPhotoNote(n) {
 }
 export function setPhotoNote(id, patch) { store.set('photoNotes', photoNotes().map(x => (x.id === id ? { ...x, ...patch } : x))); }
 export function delPhotoNote(id) { store.set('photoNotes', photoNotes().filter(x => x.id !== id)); }
+
+// 내신 연습은 나중에 엽니다. 그때까지 메뉴만 숨기고, 이미 남긴 내신 기록과 시험지로 만든 OMR은 그대로 쓸 수 있습니다.
+export const naesinOpen = () => store.get('naesinPreview', false) === true;

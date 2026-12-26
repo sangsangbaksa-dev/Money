@@ -36,6 +36,7 @@ try{
  assert.deepEqual(summary.saved,['rec3']);assert.match(summary.notice,/형식.*3개/);assert.match(summary.notice,/이미.*1개/);assert.match(summary.notice,/새 시험 기록.*없/);
  // 실제 다운로드는 성공하고 브라우저에 남은 임시 URL은 회수됩니다.
  await page.evaluate(()=>{const revoke=URL.revokeObjectURL;window.revoked=[];URL.revokeObjectURL=u=>{window.revoked.push(u);return revoke.call(URL,u);};});
+ await page.click('.rbackup summary');
  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#exp')]);
  assert.match(download.suggestedFilename(),/suneungsiljeon-.*\.json$/);await page.waitForFunction(()=>window.revoked.length===1);
  await page.evaluate(()=>location.hash='lf-backup');await page.waitForSelector('#lfbExport');await page.uncheck('#lfbSafe');

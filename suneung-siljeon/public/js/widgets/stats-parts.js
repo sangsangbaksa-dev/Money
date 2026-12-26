@@ -64,7 +64,7 @@ export function tagCounts(subject = '전체', records = readRecs()) {
 }
 export function renderTagStats(container, subject = '전체', records) {
   const { counts, notes } = tagCounts(subject, Array.isArray(records) ? records : readRecs());
-  if (!notes) { container.innerHTML = `<div class="tagst"><p class="muted">오답노트에서 틀린 이유를 고르면 ${subject === '전체' ? '' : `${esc(subject)} `}실수 유형을 모아 보여 드립니다.</p></div>`; return; }
+  if (!notes) { container.innerHTML = `<div class="tagst"><p class="muted">${subject === '전체' ? '' : `${esc(subject)} `}오답에 틀린 이유를 고르면 유형별로 모입니다.</p></div>`; return; }
   const list = TAGS.map(t => [t, counts[t]]).sort((a, b) => b[1] - a[1]), top = list.filter(x => x[1] === list[0][1]).map(x => x[0]);
   container.innerHTML = `<div class="tagst"><p class="tagtake"><b>${esc(top.join('·'))}</b>${josa(top[top.length - 1])} 가장 많습니다.</p>
     <ol class="tagtips" aria-label="많이 나온 실수와 고치는 법">${list.filter(x => x[1] > 0).slice(0, 3).map(([t, n]) => `<li><b>${esc(t)}<small> ${n}문항</small></b><span>${esc(TIPS[t])}</span></li>`).join('')}</ol>
@@ -118,20 +118,6 @@ export function heatData(records, subject) {
   return { n: rs.length, cells, timed, slowWrong: timed.slowWrong, top: cells.filter(c => c.w).sort((a, b) => b.w - a.w || b.rate - a.rate || a.q - b.q).slice(0, 5) };
 }
 const level = rate => (rate <= 0 ? 0 : Math.min(5, Math.ceil(rate * 5)));
-// 10문항씩 묶은 구간별 오답률: 어느 구간(후반 고난도 등)에서 자주 무너지는지
-const SEC_TIP = ['앞 번호 쉬운 문항부터 실수 없이 확실히 가져가세요.', '중반 문항은 풀이 시간을 재며 연습해 보세요.', '후반 고난도 구간에 시간을 남기도록 앞을 빠르게 풀어 보세요.'];
-function secHtml(cells) {
-  const secs = [];
-  for (let i = 0; i < cells.length; i += 10) {
-    const g = cells.slice(i, i + 10), n = g.reduce((a, c) => a + c.n, 0), w = g.reduce((a, c) => a + c.w, 0);
-    secs.push({ a: g[0].q, b: g[g.length - 1].q, rate: n ? w / n : 0, w });
-  }
-  if (secs.length < 2 || !secs.some(x => x.w)) return '';
-  const pc = x => Math.round(x.rate * 100), worst = secs.reduce((m, x) => (x.rate > m.rate ? x : m)), wi = secs.indexOf(worst), same = secs.filter(x => pc(x) === pc(worst)); // 오답률이 같은 구간이 여럿이면 하나만 짚지 않아요
-  const tip = SEC_TIP[wi === 0 ? 0 : wi === secs.length - 1 ? 2 : 1];
-  return `<div class="heatsec"><p class="heatsecmsg">${same.length > 1 ? `<b>${same.map(x => `${x.a}~${x.b}번`).join(', ')}</b> 구간 오답률이 ${pc(worst)}%로 같습니다.` : `<b>${worst.a}~${worst.b}번</b> 구간 오답률이 가장 높습니다 (${pc(worst)}%). ${esc(tip)}`}</p>
-    <div class="secbars">${secs.map(x => { const p = Math.round(x.rate * 100); return `<div class="secbar ${same.includes(x) ? 'worst' : ''}" aria-label="${x.a}~${x.b}번 오답률 ${p}%"><i style="height:${Math.max(4, p)}%"></i><span>${x.a}~${x.b}</span><b>${p}%</b></div>`; }).join('')}</div></div>`;
-}
 function slowHtml(list) {
   if (!list?.length) return '';
   const t = Math.round(list.reduce((a, c) => a + c.avg, 0) / list.length), r = Math.round(list.reduce((a, c) => a + c.rate, 0) / list.length * 100);
@@ -139,12 +125,11 @@ function slowHtml(list) {
 }
 export function renderHeatmap(container, records, subject, data = heatData(records, subject)) {
   const { n, cells, top, slowWrong } = data;
-  if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 쌓이면 번호별로 얼마나 자주 틀리는지 보여 드립니다.</p></div>`; return; }
+  if (!n) { container.innerHTML = `<div class="heatw"><p class="muted">${esc(subject)} 기록이 아직 없습니다.</p></div>`; return; }
   container.innerHTML = `<div class="heatw">
     <p class="muted">${esc(subject)} ${n}회 기준 · 진할수록 자주 틀린 번호</p>
     <div class="heat" role="list">${cells.map(c => `<span role="listitem" class="hc l${level(c.rate)}" title="${c.q}번 · ${c.n}회 중 ${c.w}회 틀림 (${Math.round(c.rate * 100)}%)${c.avg !== undefined ? ` · 평균 ${fmtSec(c.avg)}` : ''}" aria-label="${c.q}번 ${c.n}회 중 ${c.w}회 틀림${c.avg !== undefined ? `, 평균 ${fmtSec(c.avg)}` : ''}">${c.q}</span>`).join('')}</div>
     ${slowHtml(slowWrong)}
-    ${secHtml(cells)}
     <div class="heatleg" aria-hidden="true"><span>안 틀림</span>${[0, 1, 2, 3, 4, 5].map(l => `<i class="hc l${l}"></i>`).join('')}<span>매번 틀림</span></div>
     <h3 class="mt">가장 자주 틀리는 번호</h3>
     ${top.length ? `<ol class="heattop">${top.map(c => `<li><b>${c.q}번</b><span>${c.n}회 중 ${c.w}회 · ${Math.round(c.rate * 100)}%</span></li>`).join('')}</ol>` : '<p class="muted">아직 틀린 번호가 없습니다. 지금처럼만 진행하면 됩니다.</p>'}

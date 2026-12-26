@@ -9,12 +9,20 @@ body[data-view=home]{
     --acc:#92afff;--accbtn:#345fed;--acctx:#aac2ff;--accsoft:#24396b;
   }
 }
+/* 수능과 다음 학력평가까지 남은 날 */
+.dash-head .dash-days{order:3;flex:1 0 100%;margin:0;display:flex;gap:8px;min-width:0}
+.dash-days .dash-mock{flex:0 1 36%;min-width:0;display:grid;justify-items:start;align-content:center;gap:1px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);text-align:left}
+.dash-mock span{font-size:13.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;word-break:keep-all}
+.dash-mock small{font-size:12px;color:var(--ink2)}
+.dash-mock b{font-size:24px;line-height:1.15;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+@media screen and (min-width:700px){.dash-days .dash-mock{flex-basis:28%;padding:14px 22px}.dash-mock span{font-size:16px}.dash-mock small{font-size:13px}.dash-mock b{font-size:32px}}
+
 /* 머리말: 날짜와 제목 한 줄, 그 아래 D-day 띠. 입시 사이트처럼 남은 날이 먼저 보여요 */
 body[data-view=home] .dash-head{flex-wrap:wrap;gap:12px 10px;margin-bottom:14px}
 body[data-view=home] .dash-head p{color:var(--ink2);font-weight:650;font-size:13px;margin:0 0 2px}
 body[data-view=home] .dash-head h1{font-weight:850;font-size:24px}
 body[data-view=home] .dash-account{width:44px}
-body[data-view=home] .dash-goal{order:3;flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 12px;justify-content:stretch;min-height:68px;padding:12px 20px;text-align:left;color:var(--bg);background:var(--mark);border:0;border-radius:var(--r)}
+body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 12px;justify-content:stretch;min-height:68px;padding:12px 20px;text-align:left;color:var(--bg);background:var(--mark);border:0;border-radius:var(--r)}
 .dash-goal>.ic:first-child{display:none}
 .dash-goal span{grid-area:1/1;font-size:16px;font-weight:750;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .dash-goal::after{content:attr(data-date);grid-area:2/1;font-size:12.5px;font-weight:550;opacity:.75;line-height:1.3}
@@ -29,39 +37,49 @@ body[data-view=home] .dash-goal{order:3;flex:1 0 100%;display:grid;grid-template
 }
 .homequick a.qa{color:var(--ink);text-decoration:none}
 
-/* 오늘 할 일 하나 + 모의고사 시작: 한 장에 이어 붙여요 */
-.learn-launch{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,31%,310px);background:var(--card);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;box-shadow:var(--sh2);margin-bottom:12px}
-.learn-focus{position:relative;min-width:0;container:lesson / inline-size;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:24px 20px 24px 34px}
-/* 답안지 가장자리의 타이밍 마크 */
-.learn-focus::before{content:"";position:absolute;left:12px;top:18px;bottom:18px;width:8px;background:repeating-linear-gradient(var(--mark) 0 5px,#0000 5px 13px);opacity:.85}
-.learn-copy{min-width:0;flex:1}
-.learn-focus p{margin:0}
-.learn-label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:750;color:var(--omrred);overflow-wrap:anywhere}
-.learn-label .ic{width:18px;height:18px;flex:none}
-.learn-label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.learn-focus h2{font-size:30px;font-size:clamp(24px,7cqw,40px);line-height:1.2;letter-spacing:-.052em;margin:8px 0 6px;font-weight:850;overflow-wrap:anywhere;text-wrap:balance}
-.learn-detail{font-size:14.5px;line-height:1.55;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
-.learn-actions{margin-top:16px}
-.learn-focus #now-go{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:10px 22px;border-radius:14px;background:var(--accbtn);color:#fff;font-size:16px;font-weight:800;box-shadow:0 10px 22px -12px var(--accbtn);transition:transform .2s var(--ease),filter .2s}
-.learn-focus #now-go .ic{width:18px;height:18px;stroke-width:2.2}
-.learn-focus #now-go:focus-visible{outline:3px solid var(--acctx);outline-offset:3px}
-.learn-art{flex:none;width:clamp(92px,28cqw,190px);align-self:flex-end;margin-bottom:-6px;pointer-events:none;user-select:none}
-.learn-art img{display:block;width:100%;height:auto}
-.learn-modes{min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line);padding:12px 18px 18px}
-.learn-cap,.learn-cap button,.learn-picks button{display:flex;align-items:center}
-.learn-cap{justify-content:space-between;gap:6px}
-.learn-cap h2{font-size:16px;font-weight:800}
-.learn-cap button{font-size:13px;font-weight:720;gap:4px;color:var(--ink2);min-height:44px}
-.learn-cap .ic{width:16px;height:16px}
-.learn-picks{display:grid;flex:1;grid-template-rows:1fr 1fr;gap:8px}
-.learn-picks button{gap:11px;text-align:left;min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;transition:background .2s,border-color .2s,transform .2s var(--ease)}
-.learn-picks button:active{transform:scale(.98)}
-.learn-picks .ic:first-child{width:36px;height:36px;border-radius:11px;background:var(--soft);color:var(--ink);padding:8px;flex:none}
-.learn-picks .ic:last-child{width:17px;height:17px;margin-left:auto;color:var(--ink3);flex:none}
-.learn-picks b,.learn-picks small{display:block}
-.learn-picks span{min-width:0}
-.learn-picks b{font-size:16px;line-height:1.35;font-weight:780;letter-spacing:-.035em}
-.learn-picks small{font-size:12.5px;margin-top:2px;color:var(--ink2)}
+/* 이어서 할 일 한 줄. 할 일이 있을 때만 시험 시작 위에 놓입니다 */
+.next-row{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-bottom:12px;padding:14px 16px 14px 18px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mark);border-radius:var(--r2)}
+.next-row>div{flex:1 1 200px;min-width:0}
+.next-row p{margin:0}
+.learn-label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--omrred);overflow-wrap:anywhere}
+.learn-label .ic{width:16px;height:16px;flex:none}
+.next-row h2{margin:2px 0;font-size:19px;line-height:1.35;font-weight:800;letter-spacing:-.03em;overflow-wrap:anywhere}
+.learn-detail{font-size:14px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
+.next-row #now-go{flex:none;min-height:46px;padding:8px 18px;border:1.5px solid var(--mark);border-radius:12px;color:var(--ink);font-size:15px;font-weight:750}
+
+/* 시험 고르고 바로 시작. 고른 과목은 답안지처럼 까맣게 칠합니다 */
+.start-panel{margin-bottom:var(--gap);padding:20px 16px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--sh2)}
+.dash-days{position:relative}
+.start-buddy{position:absolute;bottom:calc(100% - 7px);right:56px;width:78px;height:78px}
+.start-buddy img,.start-buddy .m3d{display:block;width:100%;height:100%;object-fit:contain}
+.start-buddy .m3d{position:absolute;inset:0;cursor:pointer;touch-action:manipulation}
+.start-cap{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:12px}
+.start-cap h2{margin:0;font-size:22px;font-weight:850;letter-spacing:-.04em}
+.start-cap p{margin:0;font-size:13px;color:var(--ink2)}
+.start-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+.start-picks button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;min-width:0}
+.start-picks i{flex:none;display:grid;place-items:center;width:25px;height:36px;border:1.5px solid var(--omrred);border-radius:50%;color:var(--omrred);font-style:normal;font-size:13px;font-weight:700;transition:background .12s,border-color .12s,color .12s}
+.start-picks button[aria-pressed=true] i{background:var(--mark);border-color:var(--mark);color:var(--mark)}
+.start-picks span{min-width:0}
+.start-picks b,.start-picks small{display:block;line-height:1.35}
+.start-picks b{font-size:16px;font-weight:650;letter-spacing:-.03em;word-break:keep-all;overflow-wrap:anywhere}
+.start-picks button[aria-pressed=true] b{font-weight:850}
+.start-picks small{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.start-picks button:focus-visible{outline:3px solid var(--acctx);outline-offset:-3px;border-radius:10px}
+.start-go{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-top:14px}
+.start-go #quick-go{flex:1 0 100%;min-height:56px;border-radius:14px;background:var(--accbtn);color:#fff;font-size:18px;font-weight:800}
+.start-go #quick-go:focus-visible,.next-row #now-go:focus-visible{outline:3px solid var(--acctx);outline-offset:3px}
+.start-go p{flex:1 0 100%;margin:6px 0 0;font-size:14px;color:var(--ink2);word-break:keep-all}
+.start-go .link{min-height:44px}
+@media screen and (min-width:700px){
+  .start-panel{padding:24px 26px 16px}
+  .start-buddy{right:64px;width:104px;height:104px;bottom:calc(100% - 9px)}
+  .start-cap h2{font-size:26px}
+  .start-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .start-picks button{min-height:72px}
+  .start-go #quick-go{flex:0 0 240px}
+  .start-go p{flex:1 1 200px;margin:0}
+}
 
 /* 오늘 수치 세 칸 */
 body[data-view=home] .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:var(--sh);margin-bottom:var(--gap)}
@@ -103,24 +121,11 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa b{word-break:keep-all}
 }
 
-@media screen and (max-width:730px){
-  .learn-launch{grid-template-columns:minmax(0,1fr)}
-  .learn-modes{border-left:0;border-top:1px solid var(--line);padding:4px 14px 14px;gap:2px}
-  .learn-picks{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
-}
 @media screen and (max-width:500px){
-  .learn-focus{padding:18px 12px 18px 30px}
-  .learn-focus::before{left:11px;top:14px;bottom:14px}
-  .learn-art{width:96px}
+  body[data-view=home] .dash-goal{padding:12px 14px}
+  .dash-goal b{font-size:32px}
   .learn-label{font-size:13px}
   .learn-detail{font-size:13.5px}
-  .learn-actions{margin-top:12px}
-  .learn-cap{padding:0 2px}
-  .learn-picks button{padding:11px 10px;gap:8px;min-height:62px}
-  .learn-picks .ic:first-child{width:32px;height:32px;padding:6px;border-radius:10px}
-  .learn-picks .ic:last-child{display:none}
-  .learn-picks b{font-size:15px}
-  .learn-picks small{font-size:11.5px}
   body[data-view=home] .dash-stats{padding:10px 0}
   body[data-view=home] .dash-stats button{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding:0 4px}
   body[data-view=home] .dash-stats .ic{display:none}
@@ -128,16 +133,9 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   body[data-view=home] .dash-stats b{font-size:20px}
 }
 @media screen and (max-width:359px){
-  .learn-art{display:none}
-  .learn-picks button{padding:10px 7px;gap:5px}
-  .learn-picks .ic:first-child{width:27px;height:27px;padding:5px}
-  .learn-picks small{font-size:11px}
-  .dash-goal b{font-size:34px}
+  .dash-goal b{font-size:28px}
 }
 @media(hover:hover){
-  .learn-focus #now-go:hover{filter:brightness(1.08);transform:translateY(-2px)}
-  .learn-picks button:hover{border-color:var(--ink)}
-  .learn-cap button:hover{text-decoration:underline}
   :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick,body[data-view=tools] .quick.tools) .qa:hover{background:var(--soft);transform:none;box-shadow:none}
 }
 [data-view=score] .result .wrong{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));column-gap:12px}
@@ -146,10 +144,7 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   body[data-view=home] #app{--px:8px}
   body[data-view=home] .dash-goal{padding:10px 12px}
   .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere;max-width:100%}
-  .learn-focus{padding:14px 10px 14px 24px}.learn-focus::before{left:8px}
-  .learn-focus #now-go{width:100%;padding-inline:8px}
-  body[data-view=home] :is(.learn-cap,.dash-title,.dash-total,.plusbar){flex-wrap:wrap;gap:4px 8px}
-  .learn-picks{grid-template-columns:minmax(0,1fr)}
+  body[data-view=home] :is(.dash-title,.dash-total){flex-wrap:wrap;gap:4px 8px}
   body[data-view=home] .dash-stats b{font-size:16px}
   body[data-view=home] .dash-grid>.card{padding:12px 9px}
   .dash-week{margin-inline:-5px;gap:0}
@@ -157,19 +152,19 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   body[data-view=home] .dash-grid .nextcard{flex-wrap:wrap}
   .dash-grid .nextex b{white-space:normal;overflow-wrap:anywhere}
 }
-@media(prefers-reduced-motion:reduce){
-  .learn-focus #now-go,.learn-picks button{transition:none;transform:none}
-}
 
-/* 도구 모음: 묶음마다 한 면, 도구는 선으로 나눈 줄. 19개가 카드 벽이 되지 않게 */
+/* 도구 모음: 묶음마다 한 면, 도구는 가로줄로만 나눠요 */
 body[data-view=tools] .quick.tools{gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
 body[data-view=tools] .quick.tools .qa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:1px;align-items:center;align-content:center;min-height:64px;padding:11px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none;transform:none;margin:0 0 -1px}
-body[data-view=tools] .quick.tools .qa[hidden]{display:none}
 body[data-view=tools] .quick.tools .qa .ic{grid-row:span 2;margin:0}
 body[data-view=tools] .quick.tools .qa:focus-visible{box-shadow:inset 0 0 0 2px var(--acctx)}
-@media screen and (min-width:640px){body[data-view=tools] .quick.tools .qa{border-right:1px solid var(--line)}}
 /* 줄로 바꾼 도구는 설명을 끝까지 보여요 */
 :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick,body[data-view=tools] .quick.tools) .qa span{display:block;overflow:visible;overflow-wrap:anywhere;word-break:keep-all}
 body[data-view=tools] .quick.tools.tools{grid-template-columns:minmax(0,1fr)}
 @media screen and (min-width:640px){body[data-view=tools] .quick.tools.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media screen and (min-width:1000px){body[data-view=tools] .quick.tools.tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
+body[data-view=tools] .tooldata{margin-top:28px}
+/* 실전쌤: 분석·계획 세 가지는 한 면에 줄로 */
+body[data-view=ai] .aiacts{padding-block:4px}
+.aiact{padding:14px 0}.aiact+.aiact{border-top:1px solid var(--line)}
+.aiact .ch{margin-bottom:6px}.aiact p{margin:0}.aiact .aiout{margin-top:10px}

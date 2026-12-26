@@ -50,7 +50,7 @@ try {
   await run('생활 리듬: 화면으로 돌아오면 날짜를 바꾸고 적던 목표는 유지', {}, `${day(1)}T23:30:00`, 'lf-sleep', async p => {
     await p.fill('#lfsTWake', '07:10');
     await p.clock.setFixedTime(new Date(`${day(0)}T06:20:00`)); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    assert.match(await p.textContent('#app .ch h3'), /12\/23/); assert.equal(await p.inputValue('#lfsTWake'), '07:10');
+    assert.match(await p.textContent('#app .ch h3'), /12월 23일/); assert.equal(await p.inputValue('#lfsTWake'), '07:10');
   });
 
   const log = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [day(i), { wake: '06:20' }]));

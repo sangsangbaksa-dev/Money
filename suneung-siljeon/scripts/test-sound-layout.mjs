@@ -12,6 +12,7 @@ export async function checkSoundLayout(browser, base) {
     await localMode(ctx);
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('md.naesinPreview', 'true'));
     await page.goto(base + '#setup', { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForSelector('#f');
 

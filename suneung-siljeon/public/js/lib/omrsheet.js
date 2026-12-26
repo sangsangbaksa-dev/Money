@@ -2,6 +2,9 @@
 // 사진은 이 기기에서만 읽어요. 서버로 보내지 않아요.
 export const SHEET = { W: 190, H: 267, MK: 6, BW: 4.2, BH: 6, CODE: 20, CS: 3.4 };
 const MARKS = [[6, 6], [184, 6], [6, 261], [184, 261]]; // 왼위, 오른위, 왼아래, 오른아래 (가운데 좌표)
+// 빈칸으로 읽은 문항에 종이보다 뚜렷한 자국이 있는지 보는 값. 더 옅은 것까지 재서(lo~hi) 가장 진한 칸이 다음 칸보다 얼마나 진한지 견줘요.
+// 잡음·그늘·흐린 초점·흑백 인쇄를 섞은 답안지에서 빈칸의 차이는 최대 0.09(첫째-둘째), 0.14(둘째-셋째)였고, 검정 25% 진하기 자국은 0.3 넘게 나왔어요
+const FAINT = { lo: 12, hi: 48, one: 0.14, two: 0.2 };
 
 export function layout(n, k) {
   const cols = Math.min(4, Math.ceil(n / 25)), per = Math.ceil(n / cols), colW = 176 / cols;
@@ -136,7 +139,11 @@ export function readSheet(img, n, k, ok) {
       // 한 문항 안에서 가장 옅은 칸을 바탕으로 빼서 번짐·그늘을 지워요(칸이 2개 이상일 때만)
       const f = raw.map(v => Math.round(Math.max(0, raw.length > 2 ? v - base * 0.8 : v) * 1000) / 1000); fills.push(f);
       const o = f.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]), [top, sec] = [o[0][0], o[1] ? o[1][0] : 0];
-      if (top < 0.3) answers.push(0);
+      if (top < 0.3) {
+        answers.push(0);
+        const s = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3, FAINT.lo, FAINT.hi)).sort((a, b) => b - a);
+        if (s[0] - s[1] > FAINT.one || s[1] - s[2] > FAINT.two) flags.push({ q: q.n, why: '흐림' });
+      }
       else if (sec >= 0.3 && sec > top * 0.6) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
       else { answers.push(o[0][1]); if (top < 0.5) flags.push({ q: q.n, why: '흐림' }); else sure++; }
     }

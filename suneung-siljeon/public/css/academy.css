@@ -81,11 +81,35 @@
 .acbb{display:grid;place-items:center;border:.3mm solid #c0392b;border-radius:2.1mm;font-style:normal;font-size:2.6mm;color:#c0392b}
 .ac5{border-top:.25mm dashed #e6a39a}
 .acfoot2{text-align:center;color:#c0392b;font-size:2.6mm;line-height:4mm}
-.acscan{display:grid;grid-template-columns:minmax(110px,1fr) minmax(140px,2fr) 70px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.acscan{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,3fr) 80px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .acscan small{grid-column:1/-1;color:var(--ink3)}
 .acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr}.acscan.bad span{color:var(--bad)}
 .acscan select,.acscan input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
 .acsmall{font-size:13px}
+.acpeek{grid-column:1/-1;justify-self:start;min-height:44px}
+/* 사진으로 읽은 답안지 확인 */
+.acview{padding:4px 0 14px;border-bottom:1px solid var(--line);display:grid;gap:10px;min-width:0}
+.acview h4{margin:6px 0 0;font-size:15px}
+.acview svg{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+.acview rect.got{fill:none;stroke:#1d5fe0;stroke-width:.7}
+.acview rect.ask{fill:none;stroke:#d9480f;stroke-width:.8}
+.acchecks{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.accheck{display:grid;gap:6px;align-content:start;min-width:0}
+.accheck b{color:var(--bad)}
+.acpick{display:flex;gap:4px}
+.acpick button{flex:1 1 0;min-width:0;min-height:44px;font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0;cursor:pointer;white-space:nowrap}
+.acpick button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acshot{max-width:520px}
+.accells{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}
+.accells label{display:grid;gap:2px;text-align:center;min-width:0}
+.accells small{color:var(--ink3);font-size:12px}
+.accells input{width:100%;min-height:44px;box-sizing:border-box;text-align:center;font:inherit;font-size:17px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0}
+.acview :disabled{opacity:.45;cursor:default}
+.accells label.on input{border-color:var(--bad);border-width:2px}
+.accells input:focus-visible,.acpick button:focus-visible{outline:3px solid var(--accbtn,var(--acc));outline-offset:2px}
+.acsent{margin:0;font-size:13px;color:var(--ink3)}
+.acsendrow{display:flex;gap:8px;flex-wrap:wrap}
+.acsendrow .btn{min-height:44px;text-decoration:none}
 @media print{
   body.acprinting #app>*:not(.acpr),body.acprinting #tabs,body.acprinting .toast{display:none!important}
   body.acprinting #app{margin:0;padding:0;max-width:none}
@@ -126,10 +150,11 @@
   button.acrow :is(b,span){grid-column:1}button.acrow svg{grid-column:2;grid-row:1/span 2}
   .actabs{margin-inline:-2px;gap:6px}
   .actabs button{padding:9px 14px}
-  .acscan{grid-template-columns:1fr 70px;gap:6px 8px;padding:12px 0}
+  .acscan{grid-template-columns:1fr auto;gap:6px 8px;padding:12px 0}
   .acscan select{grid-column:1/-1}
-  .acscan input{grid-column:1;grid-row:2}
-  .acscan .acsc{grid-column:2;grid-row:2}
+  .acscan input{grid-column:1/-1;font-size:16px;font-variant-numeric:tabular-nums}
+  .acscan .acpeek{grid-column:1;grid-row:3}
+  .acscan .acsc{grid-column:2;grid-row:3;align-self:center}
   .acscan.bad{grid-template-columns:1fr}
   .acsel select{flex:1 1 100%;width:100%}
   .acstats div{padding:8px}.acstats b{font-size:18px}
@@ -141,7 +166,7 @@
 }
 @media screen and (min-width:900px){
   .acgr{grid-template-columns:minmax(90px,160px) 1fr 110px}
-  .acscan{grid-template-columns:minmax(140px,1fr) minmax(200px,2fr) 90px}
+  .acscan{grid-template-columns:minmax(140px,1fr) minmax(0,3fr) 90px}
 }
 @media (prefers-reduced-motion:reduce){.actabs{scroll-behavior:auto}.actabs button{transition:none}}
 /* 유형 분석 */

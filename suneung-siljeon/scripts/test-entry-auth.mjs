@@ -88,6 +88,7 @@ const check = (label, route, options, run) => test(label, async () => {
     await ctx.route('**/*', r => {
       const req = r.request(), get = req.method() === 'GET', { origin, pathname } = new URL(req.url());
       if (get && req.url() === sdk) return r.fulfill(script('export const createClient = () => window.mock.client;'));
+      if (get && req.url() === 'https://fixture.invalid/auth/v1/settings') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ external: {} }) });
       if (!get || origin !== base) {
         if (!['stylesheet', 'font'].includes(req.resourceType())) errors.push('차단한 요청 ' + req.method() + ' ' + origin);
         return r.abort();

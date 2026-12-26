@@ -52,7 +52,7 @@ export function register(api) {
       const m = Object.create(null);
       arr(store.get('blank', [])).filter(x => isObj(x) && isDay(x.d) && x.topic).forEach(x => { const k = String(x.topic).slice(0, 60); if (!m[k] || m[k].d <= x.d) m[k] = x; });
       const low = Object.values(m).filter(x => n0(x.score) < 70).sort((p, q) => n0(p.score) - n0(q.score)).slice(0, 2);
-      if (low.length) out.push({ t: '백지 다시 쓰기', d: `${low.map(x => `'${esc(String(x.topic).slice(0, 60))}'(${Math.round(n0(x.score))}%)`).join(', ')}를 교재 덮고 한 번 더 써 보세요. 70%를 넘기면 목록에서 빠집니다.`, go: 'st-blank' });
+      if (low.length) out.push({ t: '백지 다시 쓰기', d: `${low.map(x => `'${esc(String(x.topic).slice(0, 60))}'(${Math.round(n0(x.score))}%)`).join(', ')}를 교재 덮고 한 번 더 씁니다. 70%를 넘기면 목록에서 빠집니다.`, go: 'st-blank' });
     });
     safe(() => { // 2) 정답률이 떨어진 문제집
       const d = store.get('psets', {}); let worst = null;
@@ -61,18 +61,18 @@ export function register(api) {
         const now = r(a, addDays(a, 6)), was = r(pa, addDays(pa, 6));
         if (now != null && was != null && was - now >= 8 && (!worst || was - now > worst.drop)) worst = { name: String(s.name || '문제집').slice(0, 40), now, was, drop: was - now };
       });
-      if (worst) out.push({ t: '문제집 속도 줄이기', d: `${esc(worst.name)} 정답률이 지난주 ${worst.was}%에서 이번 주 ${worst.now}%로 떨어졌습니다. 새 문항보다 이번 주 틀린 문항을 먼저 다시 풀어 보세요.`, go: 'st-sets' });
+      if (worst) out.push({ t: '문제집 속도 줄이기', d: `${esc(worst.name)} 정답률이 지난주 ${worst.was}%에서 이번 주 ${worst.now}%로 떨어졌습니다. 새 문항보다 이번 주 틀린 문항을 먼저 다시 풉니다.`, go: 'st-sets' });
     });
     safe(() => { // 3) 시험에서 가장 약한 과목 (최근 2주)
       const by = Object.create(null);
       api.recs().filter(r => inR(r.date, pa, today()) && r.max > 0).forEach(r => { const k = String(r.subject || '시험').slice(0, 20); (by[k] = by[k] || []).push(r.score / r.max * 100); });
       const w = Object.entries(by).map(([k, l]) => [k, avg(l)]).sort((p, q) => p[1] - q[1])[0];
-      if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작해 보세요.`, go: 'notes' });
-      else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풀어 보면 지금 실력을 알 수 있습니다.', go: 'home' });
+      if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작합니다.`, go: 'notes' });
+      else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풉니다.', go: 'home' });
     });
     if (out.length < 3 && cur.min < same.min && same.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주${same === prev ? '' : ' 같은 요일까지'}보다 ${hm(same.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
     if (out.length < 3 && cur.rf < 4) out.push({ t: '하루 돌아보기 4일', d: `이번 주 돌아본 날이 ${cur.rf}일입니다. 자기 전 세 줄만 적어도 헷갈린 것이 쌓이지 않습니다.`, go: 'st-reflect' });
-    if (out.length < 3) { const due = safe(() => (typeof api.syllabusDue === 'function' ? n0(api.syllabusDue()) : 0), 0); if (due) out.push({ t: '밀린 복습', d: `오늘까지 복습할 단원이 ${due}개 있습니다. 진도보다 복습을 먼저 끝내 보세요.`, go: 'syllabus' }); }
+    if (out.length < 3) { const due = safe(() => (typeof api.syllabusDue === 'function' ? n0(api.syllabusDue()) : 0), 0); if (due) out.push({ t: '밀린 복습', d: `오늘까지 복습할 단원이 ${due}개 있습니다. 진도보다 복습을 먼저 끝냅니다.`, go: 'syllabus' }); }
     return out.slice(0, 3);
   }
 
@@ -90,7 +90,7 @@ export function register(api) {
       ? (cur.min ? `이번 주는 ${cur.days ? `${cur.days}일 동안 ` : ''}${hm(cur.min)} 공부했습니다${extra ? ` · ${extra}` : ''}.` : `이번 주 공부 시간 기록은 아직 없고, ${extra} 기록이 있습니다.`) + cmp
       : '이번 주 기록이 아직 없습니다. 공부 시간을 재거나 시험·백지·문제집을 기록하면 여기에 모입니다.';
     const blur = '<span class="wk-ph" aria-hidden="true">00시간 00분</span><span class="wk-sr">플러스에서 보입니다</span>';
-    const rows = ROWS.map(([name, txt, val, unit]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
+    const rows = ROWS.filter(([, , val]) => val(cur) || (prev && val(prev))).map(([name, txt, val, unit]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
     const sg = plus ? suggest(cur, prev, a, pa, same) : [];
     const sugHtml = plus
       ? (sg.length ? `<ol class="wk-sg">${sg.map(x => `<li><div><b>${x.t}</b><p>${x.d}</p></div><button class="btn" data-go="${esc(x.go)}" aria-label="${x.t} 열기">열기</button></li>`).join('')}</ol>`
@@ -98,7 +98,7 @@ export function register(api) {
       : `<ol class="wk-sg wk-lock" aria-hidden="true">${['백지 점수가 낮은 주제', '정답률이 떨어진 문제집', '가장 약한 과목'].map(t => `<li><div><b>${t}</b><p class="wk-ph">지난주와 비교해서 다음 주에 먼저 할 일을 골라 드립니다.</p></div></li>`).join('')}</ol>`;
 
     const table = `<section class="card"><div class="ch"><h3>이번 주와 지난주 (${md(a)} ~ ${md(b)})</h3>${plus ? '' : '<span class="muted">지난주 칸은 플러스</span>'}</div>
-      <div class="wk-tw"><table class="wk-t"><caption class="wk-sr">이번 주와 지난주 기록 비교</caption><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${rows ? `<div class="wk-tw"><table class="wk-t"><caption class="wk-sr">이번 주와 지난주 기록 비교</caption><thead><tr><th scope="col">항목</th><th scope="col">이번 주</th><th scope="col">지난주</th><th scope="col">변화</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">두 주 모두 기록이 없습니다.</p>'}
       <p class="muted wk-note">${plus ? '이번 주는 월요일부터 오늘까지, 지난주는 월요일부터 일요일까지 한 주 전체 기록입니다. 변화는 두 칸의 차이입니다.' : '월요일부터 오늘까지 기록입니다.'}</p></section>`;
     const next = `<section class="card"><div class="ch"><h3>다음 주에 할 일</h3></div>${sugHtml}
       ${plus ? '' : '<p class="muted wk-why">지난주와 비교한 변화와 내 기록에 맞춘 다음 주 할 일 3가지는 플러스에서 보입니다.</p><button class="btn" data-go="plus" data-plusk="weekly">플러스로 전체 보기</button>'}</section>`;

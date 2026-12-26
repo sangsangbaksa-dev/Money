@@ -3,7 +3,8 @@ import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
-import { ansStr, fullAns, nameLabels, parseAns } from '../domain/academy.js';
+import { ansStr, blankNote, fullAns, nameLabels, parseAns } from '../domain/academy.js';
+import { openSheet, snapshot } from './academy-review.js';
 import { fileKeys } from './photo.js';
 
 const mm = v => `${Math.round(v * 100) / 100}mm`;
@@ -38,22 +39,40 @@ async function pixels(file) {
   return g.getImageData(0, 0, c.width, c.height);
 }
 
-export function wireScan(ctx, x, st, byR, done) {
-  const inp = $('#acscanf'), out = $('#acscanl'); if (!inp || !out) return;
-  fileKeys(inp);
+// opt.demo: 예시 반(저장 안 함), opt.shots: 파일 대신 바로 읽을 사진 [{ name, pixels() }]
+export function wireScan(ctx, x, st, byR, done, opt = {}) {
+  const inp = $('#acscanf'), out = $('#acscanl'); if (!out || (!inp && !opt.shots)) return;
+  if (inp) fileKeys(inp);
+  // 사진은 저장하기 전까지 이 화면에만 둬요. 목록이 화면에서 사라지면(저장·탭 이동·뒤로) 바로 버려요
+  const urls = [];
+  if (globalThis.MutationObserver) {
+    const mo = new MutationObserver(() => { if (out.isConnected) return; mo.disconnect(); urls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+    mo.observe($('#app'), { childList: true, subtree: true });
+  }
   const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
   // 종이에 찍힌 이름과 같은 구분(A·B)으로 보여 줘야 손에 든 답안지와 견줄 수 있어요
   const L = nameLabels(st, true), count = t => parseAns(t.ans, 999, x.choices).length; // 고치다 한 칸을 지우거나 더 쳤는지 세요
   // 빈칸이 많은 답안지를 거꾸로 찍어도 이 시험·이 반 학생 번호가 나오는 쪽으로 읽어요
   const xid = hash(x.id, 4), sids = new Set(st.map(p => hash(p.id, 16))), known = (s, e) => e === xid && sids.has(s);
+  // 아직 확인하지 않은 의심 문항과 빈칸. 선생님이 답을 고치거나 사진에서 고른 문항(seen)은 빠져요
+  const open = t => {
+    const a = fullAns(t.ans, x.n, x.choices), same = count(t) === x.n;
+    const flags = (t.flags || []).filter(f => !t.seen.has(f.q) && !(same && a[f.q - 1] !== t.read[f.q - 1]));
+    const blanks = a.flatMap((v, i) => (v || t.seen.has(i + 1) || flags.some(f => f.q === i + 1) ? [] : [i + 1]));
+    return { flags, blanks };
+  };
   const look = () => {
     const used = {}; items.forEach(t => { if (t.sid) used[t.sid] = (used[t.sid] || 0) + 1; });
-    const warn = t => !!(t.warn.length || !t.sid || used[t.sid] > 1), need = items.filter(t => t.err || warn(t)).length;
-    return { warn, sum: need ? `확인이 필요한 답안지가 ${need}장 있습니다. 표시된 줄을 확인해 주세요.` : '모두 정상적으로 인식되었습니다. 추가로 확인할 내용이 없습니다.',
-      why: t => [...t.warn, !t.sid ? '이름을 인식하지 못했습니다. 학생을 선택해 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생의 답안지가 두 장입니다' : ''].filter(Boolean).join(' · ') || '확인할 내용 없음' };
+    const notes = t => { const o = open(t); const c = count(t); return [...t.warn, ...o.flags.map(f => `${f.q}번 ${f.why}`), c === x.n ? blankNote(o.blanks) : `답이 ${c}개입니다(${x.n}문항)`].filter(Boolean); };
+    const warn = t => !!(notes(t).length || !t.sid || used[t.sid] > 1), need = items.filter(t => t.err || warn(t)).length;
+    items.forEach(t => { if (!t.err && notes(t).length) t.had = true; }); // 사진에서 의심한 적이 있는 답안지
+    return { warn, sum: need ? `확인이 필요한 답안지가 ${need}장 있습니다. 표시된 줄을 확인해 주세요.` : items.some(t => t.had) ? '확인이 필요한 답안지가 없습니다.' : '모두 정상적으로 인식되었습니다. 추가로 확인할 내용이 없습니다.',
+      why: t => [...notes(t), !t.sid ? '이름을 인식하지 못했습니다. 학생을 선택해 주세요' : '', t.sid && used[t.sid] > 1 ? '같은 학생의 답안지가 두 장입니다' : ''].filter(Boolean).join(' · ') || (t.had ? '확인함' : '확인할 내용 없음') };
   };
   // 학생을 고를 때 목록을 통째로 다시 그리면 초점이 사라져 키보드로 이어서 고를 수 없어요. 표시와 안내 글만 고쳐요
   const mark = () => { const v = look(); $('p', out).textContent = v.sum; $$('.acscan[data-k]').forEach(r => { const t = items[+r.dataset.k]; r.classList.toggle('warn', v.warn(t)); r.lastElementChild.textContent = v.why(t); }); };
+  let shown = null; // 사진을 펼친 줄은 하나만
+  const close = () => { if (!shown) return; shown.panel.remove(); shown.btn.textContent = '답안지 보기'; shown.btn.setAttribute('aria-expanded', 'false'); shown.t.sync = null; shown = null; };
   const draw = () => {
     const v = look();
     out.innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${v.sum}</p>${items.map((t, i) => t.err
@@ -62,15 +81,23 @@ export function wireScan(ctx, x, st, byR, done) {
         <select aria-label="${esc(t.name)} 학생 선택">${['<option value="">학생 선택</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(L[s.id])}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
         <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="${esc(t.name)} 읽은 답">
         <span class="acsc"></span>
+        ${t.img ? '<button type="button" class="btn acpeek" aria-expanded="false">답안지 보기</button>' : ''}
         <small>${esc(v.why(t))}</small></div>`).join('')}
       <button class="btn pri" id="acscansave">확인 완료, 모두 저장</button></div>`;
     $$('.acscan[data-k]').forEach(row => {
       const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
       const live = () => { const g = A.grade(x, fullAns(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>${count(t) === x.n ? '' : ` <em>${count(t)}/${x.n}</em>`}`; };
-      a.oninput = () => { t.ans = a.value; live(); }; sel.onchange = () => { t.sid = sel.value; mark(); }; live();
+      a.oninput = () => { t.ans = a.value; live(); mark(); t.sync?.(); }; sel.onchange = () => { t.sid = sel.value; mark(); }; live();
+      const peek = $('.acpeek', row);
+      if (peek) peek.onclick = () => {
+        const mine = shown?.t === t; close(); if (mine) return;
+        const panel = document.createElement('div'); panel.className = 'acview'; row.after(panel);
+        shown = { t, panel, btn: peek }; peek.textContent = '답안지 닫기'; peek.setAttribute('aria-expanded', 'true');
+        t.sync = openSheet(panel, t, x, open(t), () => { a.value = t.ans; live(); mark(); });
+      };
     });
     $('#acscansave')?.addEventListener('click', async e => {
-      const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
+      const btn = e.currentTarget; if (opt.demo) return toast('예시 반에서는 저장되지 않습니다.'); if (btn.disabled) return; btn.disabled = true;
       try {
       const ok = items.filter(t => !t.err && t.sid), off = ok.filter(t => count(t) !== x.n); if (!ok.length) return toast('저장할 답안지가 없습니다. 먼저 학생을 선택해 주세요.');
       // 고치다가 한 칸이 빠지거나 늘면 그 뒤 문항이 모두 밀려요
@@ -86,24 +113,29 @@ export function wireScan(ctx, x, st, byR, done) {
       } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
     });
   };
+  const readAll = async shots => {
+    out.innerHTML = `<div class="card acload">답안지 ${shots.length}장을 인식하는 중…</div>`;
+    if (inp) inp.disabled = true; // 읽는 중에 또 고르면 두 묶음이 섞여요
+    try { for (const f of shots) {
+      try {
+        // 답안지 아래 번호는 16칸이라 드물게 두 학생 번호가 같을 수 있어요. 그땐 고르지 않고 선생님께 물어봐요
+        const px = await f.pixels(), r = readSheet(px, x.n, x.choices, known), hits = st.filter(p => hash(p.id, 16) === r.sid), s = hits.length === 1 ? hits[0] : null;
+        const warn = [];
+        if (r.xid !== xid) warn.push('다른 시험의 답안지로 보입니다');
+        if (hits.length > 1) warn.push(`${hits.map(p => L[p.id]).join(', ')} 중 누구의 답안지인지 구분하지 못했습니다`);
+        const img = await snapshot(px, r.corners).catch(() => null); if (img) urls.push(img);
+        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), read: r.answers, flags: r.flags, seen: new Set(), warn, img, other: r.xid !== xid });
+      } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
+      await new Promise(res => setTimeout(res, 0));
+      if (!out.isConnected) return urls.splice(0).forEach(u => URL.revokeObjectURL(u)); // 읽는 동안 다른 탭·화면으로 갔어요
+    } } finally { if (inp) inp.disabled = false; }
+    shown = null; draw();
+  };
+  if (opt.shots) return readAll(opt.shots);
   inp.onchange = async () => {
     const all = [...inp.files], files = all.slice(0, 60); inp.value = '';
     if (!files.length || !out.isConnected) return;
     if (all.length > 60) toast(`한 번에 60장까지 인식할 수 있습니다. 남은 ${all.length - 60}장은 다시 선택해 주세요.`);
-    out.innerHTML = `<div class="card acload">답안지 ${files.length}장을 인식하는 중…</div>`;
-    inp.disabled = true; // 읽는 중에 또 고르면 두 묶음이 섞여요
-    try { for (const f of files) {
-      try {
-        // 답안지 아래 번호는 16칸이라 드물게 두 학생 번호가 같을 수 있어요. 그땐 고르지 않고 선생님께 물어봐요
-        const r = readSheet(await pixels(f), x.n, x.choices, known), hits = st.filter(p => hash(p.id, 16) === r.sid), s = hits.length === 1 ? hits[0] : null;
-        const warn = r.flags.map(g => `${g.q}번 ${g.why}`);
-        if (hits.length > 1) warn.unshift(`${hits.map(p => L[p.id]).join('·')} 중 누구의 답안지인지 구분하지 못했습니다`);
-        if (r.xid !== xid) warn.unshift('다른 시험의 답안지로 보입니다');
-        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), warn, other: r.xid !== xid });
-      } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
-      await new Promise(res => setTimeout(res, 0));
-      if (!out.isConnected) return; // 읽는 동안 다른 탭·화면으로 갔어요
-    } } finally { inp.disabled = false; }
-    draw();
+    await readAll(files.map(f => ({ name: f.name, pixels: () => pixels(f) })));
   };
 }

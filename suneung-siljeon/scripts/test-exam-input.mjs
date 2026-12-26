@@ -50,9 +50,9 @@ try {
     };
 
     play('hist', { scope: 'fourth', real: '1' });
-    press(bubble('id0', 0), '7');
+    press(bubble('id0', 1), '7');
     press(bubble('id0', 7), '7', { repeat: true });
-    check(bubble('id0',7).tabIndex===0 && bubble('id0',0).tabIndex===-1,'수험번호 숫자 선택 후 Tab 정거장이 갱신되지 않음');
+    check(bubble('id0',7).tabIndex===0 && bubble('id0',1).tabIndex===-1 && !bubble('id0',0),'수험번호 숫자 선택 후 Tab 정거장이 갱신되지 않음');
     press(bubble('id0',7),'Backspace');check(current().marks.id0.length===0,'수험번호 자리 지우기 실패');
     press(bubble('id0',7),'7');
     for (const flag of ['ctrlKey', 'metaKey', 'altKey']) {
@@ -63,8 +63,6 @@ try {
     bubble('id0',8).click();bubble('id0',7).click();check(current().edits===0,'수험번호 정정을 문항 답 수정 횟수에 포함함');
     bubble('form', 2).closest('.chip').click();
     press(bubble('form', 2).closest('.chip'), '1');
-    const name = $('.ngrid i');
-    press(name, 'ArrowDown'); press(name, '1');
     $('#nm').value = '연습'; $('#nm').dispatchEvent(new Event('input'));
     check(locked() && current().t0 === at(14, 50) && !current().tm && S.cur === 1, '수험번호·성명·문형 입력 중 한국사 본령 변경');
     bubble(1, 3).click();
@@ -75,8 +73,7 @@ try {
     check(S.run.queue.find(s => s.key === 'tam1').at === at(15, 35), '한국사를 일찍 시작한 뒤 통합사회 정시 시작 변경');
 
     play('math', { sys: 'y27', mathC: 1 });
-    bubble('choice', 2).click();
-    check(locked() && current().marks.choice[0] === 2, '선택과목 마킹 중 본령 변경');
+    check(!bubble('choice', 1) && locked(), '실제 답안지에 없는 선택과목 마킹란');
     const q = current().spec.short[0] + '_2';
     press(bubble(q, 0), '8', { ctrlKey: true });
     check(locked() && !current().marks[q]?.length, '단답형에서 조합키가 답안으로 처리됨');

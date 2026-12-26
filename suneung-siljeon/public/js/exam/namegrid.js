@@ -34,13 +34,9 @@ export function initName(el, onName = () => {}) {
   nm.onchange = nm.oninput = save;
   if (!grid) return;
   let name = splitName('');
-  const assist = grid.closest('.name-assist-grid');
-  const heads = assist ? [...grid.querySelectorAll('.ngw')] : [];
-  heads.forEach((head, i) => { head.innerHTML = `<span>${i + 1}번째 글자</span><b></b>`; });
   const tabStop = (group, index) => [...group.children].forEach((i, k) => i.tabIndex = k === index ? 0 : -1);
   const paint = () => {
     grid.querySelectorAll('i').forEach(i => { const on = name.pick[+i.dataset.c][+i.dataset.p] === +i.dataset.k; i.classList.toggle('on', on); i.setAttribute('aria-pressed', on); });
-    heads.forEach((head, i) => { head.querySelector('b').textContent = toSyl(name.pick[i]) || name.other[i] || '—'; });
   };
   const fromText = () => {
     name = splitName(nm.value);
