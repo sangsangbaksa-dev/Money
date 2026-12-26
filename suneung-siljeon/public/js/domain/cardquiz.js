@@ -14,10 +14,19 @@ export function spaceCard(c, g, t) {
   else if (g === 2) { ivl = !reps ? 1 : reps === 1 ? Math.max(3, ivl + 1) : Math.max(ivl + 1, Math.round(ivl * ease)); reps++; }
   else { ivl = !reps ? 3 : Math.max(ivl + 2, Math.round(ivl * ease * 1.3)); ease += .15; reps++; }
   ease = Math.round(Math.min(2.8, Math.max(1.3, ease)) * 100) / 100; ivl = Math.min(365, ivl);
-  return { ...c, ivl, ease, reps, lapses, due: plusDays(t, ivl) };
+  return { ...c, ...(fresh(c) ? { first: t } : {}), ivl, ease, reps, lapses, due: plusDays(t, ivl) }; // first = 처음 본 날(하루 새 카드 장수 세기)
 }
 // 오늘 복습 순서: 밀린 지 오래된 복습 카드 → 오늘 차례인 복습 카드 → 새 카드(넣은 순서). 중간에 그만둬도 잊어 가는 카드부터 보게 해요
 const fresh = c => !n0(c.reps) && !n0(c.lapses);
+// 하루에 새로 볼 카드 장수. 0은 제한 없음, 정한 적이 없으면 20장
+export const NEW_LIMITS = [10, 20, 30, 50, 0], newLimit = v => (NEW_LIMITS.includes(v) ? v : 20);
+// 오늘 볼 카드: 복습할 카드는 모두, 새 카드는 넣은 순서대로 하루 장수까지. wait = 내일부터 나올 새 카드
+// 덱 하나만 골라도(cards) 오늘 처음 본 카드는 모든 덱(all)에서 세요
+export function todayCards(cards, t, limit, all = cards) {
+  let left = limit ? Math.max(0, limit - all.filter(c => c.first === t).length) : Infinity, wait = 0;
+  const due = cards.filter(c => c.due <= t && (!fresh(c) || (left > 0 ? left-- : (wait++, false))));
+  return { due, wait };
+}
 export const studyOrder = cards => [...cards].sort((a, b) => fresh(a) - fresh(b) || (fresh(a) || a.due === b.due ? 0 : a.due < b.due ? -1 : 1));
 // 붙여 넣은 줄에서 같은 덱에 이미 있는 카드와 서로 겹치는 줄(앞뒤가 모두 같은 것)을 빼요. 뜻이 다른 같은 단어는 남겨요
 export function newRows(rows, cards, deck) {

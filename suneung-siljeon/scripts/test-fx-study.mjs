@@ -8,7 +8,7 @@ const el = (o = {}) => ({ textContent: '', value: '', dataset: {}, style: {}, is
 // #app에 그린 글에 있는 id·data 단추만 찾아 주는 작은 화면
 let html = '', seen = {};
 const app = el({ querySelector: () => null }); Object.defineProperty(app, 'innerHTML', { get: () => html, set: v => { html = v; seen = {}; } });
-const one = s => { if (s === '#app') return app; const m = /^#([\w-]+)$/.exec(s); if (!m) return null; if (!html.includes(`id="${m[1]}"`)) return s === '#tabs' ? el() : null; return (seen[s] ||= el()); };
+const one = s => { if (s === '#app') return app; if (s === '.fclist') return html.includes('class="fclist"') ? el() : null; const m = /^#([\w-]+)$/.exec(s); if (!m) return null; if (!html.includes(`id="${m[1]}"`)) return s === '#tabs' ? el() : null; return (seen[s] ||= el()); };
 const many = s => { const m = /^\[(data-[\w-]+)\]$/.exec(s); if (!m) return []; const k = m[1].slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase());
   return (seen[s] ||= [...html.matchAll(new RegExp(`${m[1]}="([^"]*)"`, 'g'))].map(x => el({ dataset: { [k]: x[1] }, getAttribute: () => x[1] }))); };
 globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; } };
@@ -49,6 +49,35 @@ await test('카드 채점 되돌리기: 간격과 순서가 누르기 전으로,
 await test('카드 채점 뒤 다른 기기에서 바뀐 카드는 되돌리지 않음', () => {
   const d = get('cards'); d.cards[1].back = '고친 뜻'; put('cards', d); one('#fcundo').onclick();
   assert.deepEqual(get('cards'), d); assert.equal(one('#fcundo'), null);
+});
+// ── 새 카드 하루 장수: 붙여 넣은 300장이 그날 모두 나오지 않게 ──
+await test('새 카드 하루 장수: 복습 카드는 모두, 새 카드는 정한 장수만', () => {
+  const list = [...Array.from({ length: 300 }, (_, i) => card('n' + i)), ...Array.from({ length: 35 }, (_, i) => card('r' + i, { reps: 2, ivl: 3, due: day(-1) })), card('l', { lapses: 1 }), card('later', { reps: 1, ivl: 5, due: day(5) })];
+  const a = Q.todayCards(list, T, 20); assert.equal(a.due.length, 56); assert.equal(a.wait, 280); assert.ok(a.due.some(c => c.id === 'n19')); assert.ok(!a.due.some(c => c.id === 'n20'), '넣은 순서대로');
+  assert.deepEqual([Q.todayCards(list, T, 0).due.length, Q.todayCards(list, T, 0).wait], [336, 0], '제한 없음은 예전 그대로');
+  // 오늘 처음 본 카드는 '다시'를 눌러 남아 있어도 새 카드 자리를 차지하고, 다음 날에는 다시 20장
+  const seen = list.map((c, i) => (i < 5 ? Q.spaceCard(c, i % 2 ? 2 : 0, T) : c)), b = Q.todayCards(seen, T, 20);
+  assert.equal(b.due.filter(c => /^n/.test(c.id) && !c.lapses).length, 15); assert.equal(b.due.filter(c => c.lapses && c.id !== 'l').length, 3, '틀린 카드는 오늘 다시');
+  assert.equal(Q.todayCards(seen, day(1), 20).due.filter(c => /^n/.test(c.id) && !c.reps && !c.lapses).length, 20);
+  // 덱을 골라도 하루 장수는 모든 덱을 합쳐 세요
+  const two = [...Array.from({ length: 30 }, (_, i) => card('a' + i, { deck: 'a' })).map((c, i) => (i < 12 ? Q.spaceCard(c, 2, T) : c)), ...Array.from({ length: 30 }, (_, i) => card('b' + i, { deck: 'b' }))];
+  const inB = Q.todayCards(two.filter(c => c.deck === 'b'), T, 20, two); assert.deepEqual([inB.due.length, inB.wait], [8, 22]);
+  assert.deepEqual([null, 0, 20, 15, '30', 50].map(Q.newLimit), [20, 0, 20, 20, 20, 50]);
+});
+await test('암기 카드 화면: 오늘 장수·내일부터 나올 장수·장수 바꾸기, 공부 화면이 쓰는 fcDue와 같은 수', () => {
+  put('cards', { decks: [], cards: [...Array.from({ length: 300 }, (_, i) => card('n' + i)), card('r', { reps: 2, ivl: 3, due: day(-2) })] }); body.dataset.view = 'cards'; C.openCards();
+  assert.equal(C.fcDue().length, 21); assert.match(html, /오늘 복습 21장/); assert.match(html, /1 \/ 21</); assert.match(html, /새 카드 280장은 내일부터 하루 20장씩/); assert.equal(shown(), 'wr');
+  one('#fcflip').onclick(); press(2); one('#fcflip').onclick(); press(2); assert.equal(C.fcDue().length, 19); assert.match(html, /3 \/ 21</); assert.match(html, /새 카드 280장은/);
+  C.openCards(); assert.match(html, /1 \/ 19</, '다시 열어도 하루 장수가 새로 채워지지 않음');
+  const pick = one('#fcquota'); pick.value = '50'; pick.onchange(); assert.equal(get('cardNew'), 50); assert.equal(C.fcDue().length, 49); assert.match(html, /새 카드 250장은 내일부터 하루 50장씩/);
+  one('#fcquota').value = '0'; one('#fcquota').onchange(); assert.equal(C.fcDue().length, 299); assert.doesNotMatch(html, /내일부터/); delete mem['md.cardNew'];
+});
+await test('새 카드 하루 장수: 되돌리면 자리도 돌아오고, 다 보면 남은 새 카드를 알림', () => {
+  put('cards', { decks: [], cards: Array.from({ length: 22 }, (_, i) => card('n' + i)) }); C.openCards();
+  one('#fcflip').onclick(); press(2); assert.equal(C.fcDue().length, 19); one('#fcundo').onclick(); assert.equal(C.fcDue().length, 20); assert.equal('first' in get('cards').cards[0], false); press(2);
+  for (let i = 1; i < 20; i++) { one('#fcflip').onclick(); press(3); }
+  assert.match(html, /오늘 복습 완료 20장/); assert.match(html, /새 카드 2장은 내일부터/); assert.equal(one('#fcagain'), null); assert.equal(C.fcDue().length, 0);
+  many('[data-ft]').find(b => b.dataset.ft === 'manage').onclick(); assert.match(html, /새 카드 · 내일부터/);
 });
 // ── 기능 모듈(study3·learn): main.js가 주는 api를 흉내 내요 ──
 const views = {}, wrong = [{ id: 'r1:7', q: 7, a: '2', k: '4', status: 'open', rec: { subject: '국어', title: '실전', date: day(-9) } }], U = await import('../public/js/core/util.js');
