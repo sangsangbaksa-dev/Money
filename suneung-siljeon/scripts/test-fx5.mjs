@@ -36,7 +36,9 @@ await test('홈: 기록이 1~2개면 방금 본 과목을 한 번 더 권하고,
   assert.equal(next([]), null, '기록이 없으면 권하지 않음');
   assert.deepEqual([next([rec()]).kind, next([rec()]).sub, next([rec()]).n], ['more', '국어', 1]);
   assert.equal(next([rec(), rec({ id: 2 })]).n, 2); assert.deepEqual([next([rec(), rec({ id: 2, subject: '수학' })]).sub, next([rec(), rec({ id: 2, subject: '수학' })]).n], ['수학', 1]);
-  assert.equal(next([rec(), rec({ id: 2 }), rec({ id: 3 })]), null, '3개부터는 권하지 않음');
+  assert.equal(next([rec(), rec({ id: 2 }), rec({ id: 3 })]), null, '같은 과목 3개부터는 권하지 않음');
+  const day1 = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학'].map((subject, id) => rec({ id, subject })); // 하루에 전 과목
+  assert.deepEqual([next(day1).kind, next(day1).sub, next(day1).n], ['more', '통합과학', 1]); assert.equal(next([...day1, rec({ id: 7, date: day(-1), subject: '수학' }), rec({ id: 8, date: day(-2), subject: '영어' })]), null, '시험 본 날이 사흘이면 권하지 않음');
   assert.equal(next([rec()], { dueN: 2 }).kind, 'review'); assert.equal(next([rec()], { targets: { '국어': 90 } }).kind, 'goal'); assert.equal(next([rec({ date: day(-9) })]).kind, 'stale');
 });
 await test('홈: 두 번째 시험 카드가 보이고, 버튼은 지난번 과목으로 설정 화면만 열며 수학 배열은 건드리지 않음', () => {

@@ -117,7 +117,7 @@ export function home() {
   selectDay(6);
 }
 
-// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목 → 기록이 1~2개면 같은 과목 한 번 더.
+// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목 → 시험 본 날이 이틀까지면 같은 과목 한 번 더.
 export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [], scope = null }) {
   if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
@@ -137,7 +137,9 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day,
   if (old) return { kind: 'stale', ...old, text: `${old.sub} 시험 본 지 ${old.n}일`, btn: '한 번 풀어 보기' };
   // 막 시작한 학생: 방금 본 과목을 한 번 더. 분석은 같은 과목 3번째 기록부터 구간을 보여 줘요(records.js의 thin)
   const last = recs.filter(r => r && r.subject).at(-1);
-  if (last && recs.length <= 2) { const n = recs.filter(r => r?.subject === last.subject).length; return { kind: 'more', sub: last.subject, n, text: `${last.subject} ${n + 1}번째 시험`, btn: '한 과목 연습' }; }
+  const n = last ? recs.filter(r => r?.subject === last.subject).length : 0;
+  // 하루 전 과목을 보면 기록이 한꺼번에 여러 개 생겨서, 기록 수가 아니라 시험 본 날로 세요
+  if (last && n <= 2 && new Set(recs.map(r => r?.date)).size <= 2) return { kind: 'more', sub: last.subject, n, text: `${last.subject} ${n + 1}번째 시험`, btn: '한 과목 연습' };
   return null;
 }
 
