@@ -8,7 +8,7 @@ import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
 
 const TABS = [['book', '누적 성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
-let tab = 'book';
+const asked = new URLSearchParams(globalThis.location?.search || '').get('demo'); let tab = TABS.some(([k]) => k === asked) ? asked : 'book'; // 소개 페이지에서 '사진 채점'을 바로 열 때(?demo=scan)
 
 // back: 둘러보기를 연 화면으로 돌아가는 함수
 // start: '내 반 만들러 가기'(없으면 back). 가입 전 손님은 학원용 시작(가입) 화면으로 가요
@@ -20,7 +20,7 @@ export function academyDemo(back, start = back, focus) {
   const again = id => () => academyDemo(back, start, `[data-pr="${id}"], [data-bkpr="${id}"]`);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1 tabindex="-1">예시 반 (가짜 데이터)</h1><div></div></header>
   <div class="card acnext"><p><b>둘러보기용 예시 반입니다.</b> 학생 8명이 3주 동안 시험 3회를 응시한 예시이며, 이 화면에서는 어떤 버튼을 눌러도 저장되지 않습니다.</p>
-    <p class="muted small">${tab === 'scan' ? '앱이 화면에 그린 가상 답안지 3장을 사진 채점과 같은 방식으로 지금 읽습니다.' : '이름을 누르면 해당 학생의 학부모 리포트를 볼 수 있습니다. 한예린은 2주차에 등록한 학생, 정우진은 마지막 시험에 결시한 학생입니다.'}</p></div>
+    <p class="muted small">${tab === 'scan' ? '앱이 화면에 그린 가상 답안지 3장을 사진 채점과 같은 방식으로 지금 읽습니다.' : '이름을 누르면 해당 학생의 학부모 리포트를 볼 수 있습니다. 한예린은 2주차에 등록한 학생, 정우진은 마지막 시험의 점수 기록이 없는 학생입니다.'}</p></div>
   <div class="actabs" role="group" aria-label="보기">${TABS.map(([k, t]) => `<button type="button" data-demotab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
   <div id="acdemo">${tab === 'book' ? bookHtml(st, data) : tab === 'parent' ? parentListHtml(st, data) : '<div id="acscanl" aria-live="polite"></div>'}</div>
   <div class="card"><p>내 반도 이렇게 확인하려면 반을 만들고 명단을 붙여 넣은 뒤 시험을 채점하세요.</p><button class="btn pri" id="acdemoback">내 반 만들기</button></div>`;

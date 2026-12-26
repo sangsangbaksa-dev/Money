@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>수능실전 학원용 · 이름 찍힌 OMR 답안지와 사진 채점</title>
-<meta name="description" content="학생 이름이 찍힌 OMR 답안지를 인쇄하고 휴대폰으로 찍으면 채점하고 반 성적표와 학부모 리포트를 만듭니다. 시범 운영 기간 무료, 가입 없이 예시 반을 둘러볼 수 있습니다.">
+<title>학원 OMR 채점 | 이름 찍힌 답안지 인쇄와 휴대폰 채점 · 수능실전 학원용</title>
+<meta name="description" content="학생 이름이 찍힌 OMR 답안지를 인쇄하고 휴대폰으로 찍으면 채점하고 반 성적표와 학부모 리포트를 만듭니다. 시범 운영 기간 무료이며, 가입하기 전에 예시 반에서 사진 채점을 해 볼 수 있습니다.">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/academy.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
-<meta property="og:title" content="수능실전 학원용 · 이름 찍힌 OMR 답안지와 사진 채점">
+<meta property="og:title" content="학원 OMR 채점 · 이름 찍힌 답안지 인쇄와 휴대폰 채점">
 <meta property="og:description" content="이름 찍힌 답안지를 인쇄해 나눠 주고, 걷어서 휴대폰으로 찍으면 채점과 성적표까지 됩니다.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/academy.html">
 <meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/og.jpg?v=156">
@@ -30,7 +31,7 @@
 @media(prefers-color-scheme:dark){:root{--page:#0f1626;--soft:#161f36;--ink:#f0f4ff;--ink2:#bec9e0;--ink3:#a3b1cf;--line:#2d3956;--acc:#a9c1ff;--blue:#1f3fb4;--red:#ff9aac}}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-all;letter-spacing:-.018em;
+body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-all;overflow-wrap:break-word;letter-spacing:-.018em;
   font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
 a{color:inherit}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--page);padding:8px 12px}
@@ -70,12 +71,22 @@ h3{font-size:19px;font-weight:720;letter-spacing:-.03em;line-height:1.45}
 section{padding-block:clamp(56px,7vw,96px)}
 section.tint{background:var(--soft)}
 .intro{color:var(--ink2);font-size:17px;margin-top:14px;max-width:38em}
-.swap{width:100%;border-collapse:collapse;margin-top:30px;font-size:17px}
-.swap th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
-.swap td{padding:16px 16px 16px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2);width:42%}
-.swap td+td{color:var(--ink);font-weight:680;width:auto}
-.swap tr:last-child td{border-bottom:1px solid var(--line)}
-.swap.data{margin-top:0}.swap.data td,.swap.data td+td{color:var(--ink2);font-weight:500;width:50%;padding-block:12px}
+.lack{margin-top:26px;color:var(--ink2);font-size:16px}.lack b{color:var(--ink)}
+.calc{display:grid;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
+.calc label{font-weight:680;font-size:16px}
+.calc .f{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:500;color:var(--ink2)}
+.calc input{width:100%;min-width:0;min-height:54px;padding:0 14px;font-family:inherit;font-size:20px;font-weight:700;letter-spacing:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--page);border:1.5px solid var(--ink3);border-radius:12px}
+.calc input[aria-invalid]{border-color:var(--red)}
+.calc .res,.calc .err,.calc .hint{grid-column:1/-1}
+.calc .err{color:var(--red);font-weight:650}
+.calc .res b{display:block;font-size:clamp(30px,4vw,44px);line-height:1.25;letter-spacing:-.05em;font-variant-numeric:tabular-nums;min-height:1.25em}
+.calc .res span{display:block;color:var(--ink2);font-size:17px;min-height:1.65em;font-variant-numeric:tabular-nums}
+.calc .hint{color:var(--ink3);font-size:15px}
+.calc .opt{grid-column:1/-1}.calc .opt .f{max-width:13em}
+.data{width:100%;border-collapse:collapse;font-size:17px}
+.data th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
+.data td{padding:12px 16px 12px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2);width:50%}
+.data tr:last-child td{border-bottom:1px solid var(--line)}
 .steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px;margin-top:36px}
 .steps li{counter-increment:s;border-top:2px solid var(--ink);padding-top:16px}
 .steps li::before{content:counter(s);display:grid;place-items:center;width:26px;height:35px;border-radius:50%;background:#151922;color:#fff;font-weight:750;font-size:15px;margin-bottom:14px;font-variant-numeric:tabular-nums}
@@ -85,7 +96,15 @@ section.tint{background:var(--soft)}
 .rows>div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 24px;padding-block:18px;border-top:1px solid var(--line)}
 .rows>div:last-child{border-bottom:1px solid var(--line)}
 .rows dt{font-weight:720;font-size:17px;letter-spacing:-.03em;line-height:1.5}
+.rows dt a{color:var(--acc);text-underline-offset:4px}
 .rows dd{margin-top:0}
+.fit>div{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.fit b{display:block;font-weight:720;font-size:17px;letter-spacing:-.03em}
+.fit p{color:var(--ink2);font-size:16px}
+.fit .yn{display:flex;gap:24px}
+.fit label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:650;font-size:16px}
+.fit input{width:20px;height:20px;accent-color:var(--acc)}
+#fit-out{min-height:3.3em}#fit-out a{color:var(--acc);text-underline-offset:4px}
 .tint .rows>div,.tint details{border-color:color-mix(in srgb,var(--line) 80%,var(--ink3))}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
@@ -110,10 +129,20 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .steps li{display:grid;grid-template-columns:42px minmax(0,1fr);border-top:1px solid var(--line);padding-block:18px}
   .steps li::before{grid-row:1/3;margin:2px 0 0}
   .rows>div{grid-template-columns:minmax(0,1fr)}
-  .swap{font-size:16px}
   .cta .btn{flex:1}.cta .btnrow{width:100%}
+  .calc{gap:12px 10px}.calc label{font-size:14px}.calc input{padding:0 10px}
 }
 @media screen and (max-width:425px){.top .btn.line{display:none}.logo small{display:none}}
+@media screen and (max-width:319px){.btn{padding:10px 12px;white-space:normal;text-align:center}h1{font-size:clamp(25px,13vw,36px)}h2{font-size:24px}.calc{grid-template-columns:minmax(0,1fr)}.sheet{overflow-x:auto}details p{padding-right:0}}
+/* 화면이 어두워도 종이에는 흰 바탕에 검은 글씨로 나옵니다. */
+@media print{
+  :root{--page:#fff;--soft:#fff;--ink:#111;--ink2:#333;--ink3:#444;--line:#bbb;--acc:#162f7c;color-scheme:light}
+  .skip,.top .btnrow,.hero .btnrow,.cta,footer a{display:none}
+  .hero,.hero p{background:none;color:inherit}.hero .wrap,section{padding-block:5mm}
+  .sheet{transform:none;border:1px solid #bbb}.sheet tbody tr,.sheet tfoot{animation:none!important}
+  .steps li::before{background:none;color:inherit;border:1.5px solid #111}
+  .steps li,.rows>div{break-inside:avoid}
+}
 @media(prefers-reduced-motion:no-preference){
   .sheet tbody tr{animation:row .45s cubic-bezier(.2,.7,.1,1) both;animation-delay:calc(var(--n)*90ms + .2s)}
   .sheet tfoot{animation:row .45s .85s both}
@@ -121,6 +150,24 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 }
 </style>
 <link rel="stylesheet" href="css/brand.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"답안지 사진이 서버로 전송되나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 사진은 촬영한 기기 안에서 읽고 채점하며, 서버로 전송하지 않습니다."}},
+{"@type":"Question","name":"시험지 파일은 어디로 전송되나요?","acceptedAnswer":{"@type":"Answer","text":"유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 Google AI로 전송됩니다. Google은 받은 내용을 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 학생 답안지 사진과 명단은 보내지 않습니다. 시험지에 학생 이름이 적혀 있으면 그 쪽은 빼고 올려 주세요. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요."}},
+{"@type":"Question","name":"학생도 앱을 설치하거나 가입해야 하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 학생은 인쇄한 OMR 답안지에 컴퓨터용 사인펜으로 마킹하면 됩니다. 촬영과 채점은 선생님 휴대폰에서 합니다."}},
+{"@type":"Question","name":"선생님은 무엇을 설치하나요?","acceptedAnswer":{"@type":"Answer","text":"설치할 것은 없습니다. 휴대폰과 컴퓨터의 인터넷 브라우저에서 같은 계정으로 엽니다. 컴퓨터에서 답안지를 인쇄하고 휴대폰으로 찍어 채점해도 같은 반에 저장됩니다."}},
+{"@type":"Question","name":"스캐너나 복합기가 있어야 하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 휴대폰으로 찍거나 찍어 둔 사진 여러 장을 올려 채점합니다. 답안지를 인쇄할 프린터는 필요합니다."}},
+{"@type":"Question","name":"답안지는 시험마다 새로 인쇄하나요?","acceptedAnswer":{"@type":"Answer","text":"네. 답안지에는 어느 학생의 어느 시험인지 구분하는 표시가 들어 있어 시험마다 학생 수만큼 인쇄합니다. 인쇄한 뒤에 문항 수를 바꾸면 칸의 위치가 달라질 수 있어 다시 인쇄해야 합니다."}},
+{"@type":"Question","name":"시중에서 파는 OMR 카드도 채점되나요?","acceptedAnswer":{"@type":"Answer","text":"현재는 수능실전에서 인쇄한 답안지만 채점할 수 있습니다."}},
+{"@type":"Question","name":"서술형이나 단답형이 섞인 시험도 되나요?","acceptedAnswer":{"@type":"Answer","text":"사진 채점은 4지선다와 5지선다 객관식만 읽습니다. 한 시험에 100문항까지 넣을 수 있습니다. 서술형 점수를 따로 더하는 기능은 없으며, 정답을 비워 둔 문항은 모두 오답으로 계산되므로 객관식 문항 수에 맞춰 시험을 만드세요."}},
+{"@type":"Question","name":"답을 잘못 읽으면 어떻게 하나요?","acceptedAnswer":{"@type":"Answer","text":"저장하기 전에 학생마다 읽은 답이 답안지 사진 위에 표시됩니다. 비었거나 흐리거나 두 번 칠한 문항은 그 줄을 크게 잘라 보여 주므로, 사진을 보고 답을 고친 뒤 저장합니다. 네 모서리가 잘린 사진은 다시 찍어야 합니다."}},
+{"@type":"Question","name":"한 반에 몇 명까지 넣을 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"300명까지 넣을 수 있습니다. 명단은 엑셀이나 메모장에서 복사해 붙여 넣습니다."}},
+{"@type":"Question","name":"학부모에게 수능실전이 직접 연락하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 수능실전은 문자를 발송하지 않습니다. 선생님이 리포트 글을 복사하거나 문자 파일을 받아 학원에서 쓰던 방법으로 보내시면 됩니다. 학부모 연락처는 명단에 입력한 것만 화면에 표시됩니다."}},
+{"@type":"Question","name":"학생 정보를 넣기 전에 동의를 받아야 하나요?","acceptedAnswer":{"@type":"Answer","text":"네. 학원이 학생과 보호자에게 이용 목적을 알리고 필요한 동의를 받은 뒤 넣어야 합니다. 학부모 연락처는 비워 두어도 채점과 성적표에는 문제가 없습니다. 처음에는 연습 이름으로 해 보세요."}},
+{"@type":"Question","name":"그만 쓸 때 성적 자료를 가져갈 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"반 성적표와 누적 성적표를 엑셀 파일로 받을 수 있습니다. 반을 삭제하면 그 반의 명단과 시험, 채점 결과가 함께 삭제되며 되돌릴 수 없으니 먼저 파일로 받아 두세요."}},
+{"@type":"Question","name":"가격은 어떻게 되나요?","acceptedAnswer":{"@type":"Answer","text":"현재 시범 운영 기간으로 무료로 이용할 수 있습니다. 결제 수단은 등록하지 않습니다. 시범 운영 뒤의 가격은 아직 정하지 않았습니다."}}
+]}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로</a>
@@ -135,52 +182,76 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <h1>답안지 채점과<br>학부모 상담 자료</h1>
     <p>학생 이름이 찍힌 OMR 답안지를 인쇄해 나눠 줍니다. 걷은 답안지를 휴대폰으로 찍으면 채점하고, 반 성적표와 학부모 리포트를 만듭니다.</p>
     <div class="btnrow"><a class="btn" href="/#acdemo">예시 반 보기</a><a class="btn line" href="/#academy">학원용 시작</a></div>
-    <p class="note">시범 운영 기간에는 무료이고 결제 수단을 받지 않습니다. 예시 반은 가입하지 않아도 열립니다.</p>
+    <p class="note">예시 반은 가입하지 않아도 열립니다. 가상 답안지 3장을 읽는 <a href="/?demo=scan#acdemo">사진 채점</a>도 해 볼 수 있습니다. 시범 운영 기간에는 무료이고 결제 수단을 받지 않습니다.</p>
   </div>
   <div class="sheet"><table>
-      <caption>중2 A반 수학</caption>
+      <caption>고2 A반 영어</caption>
       <thead><tr><th scope="col">이름</th><th scope="col">1회</th><th scope="col">2회</th><th scope="col">3회</th><th scope="col">평균</th></tr></thead>
       <tbody>
         <tr style="--n:0"><th scope="row">강민서</th><td>72</td><td>78</td><td>81</td><td>77.0</td></tr>
         <tr style="--n:1"><th scope="row">김도윤</th><td>88</td><td>85</td><td>91</td><td>88.0</td></tr>
         <tr style="--n:2"><th scope="row">박서아</th><td>64</td><td>70</td><td class="down">58</td><td>64.0</td></tr>
-        <tr style="--n:3"><th scope="row">이준호</th><td>55</td><td class="none">결시</td><td>62</td><td>58.5</td></tr>
+        <tr style="--n:3"><th scope="row">이준호</th><td>55</td><td class="none">기록 없음</td><td>62</td><td>58.5</td></tr>
         <tr style="--n:4"><th scope="row">정하린</th><td>93</td><td>90</td><td>94</td><td>92.3</td></tr>
       </tbody>
       <tfoot><tr><th scope="row">반 평균</th><td>74.4</td><td>80.8</td><td>77.2</td><td>76.0</td></tr></tfoot>
     </table><small>예시로 만든 반입니다. 앞 시험보다 10점 넘게 떨어진 점수는 빨간색입니다.</small></div>
 </div></div>
 
-<section aria-labelledby="before"><div class="wrap">
-  <h2 id="before">시험 뒤 정리</h2>
-  <p class="intro">시험지와 수업 방식은 그대로 둡니다.</p>
-  <table class="swap">
-    <thead><tr><th scope="col">손으로 할 때</th><th scope="col">수능실전을 쓸 때</th></tr></thead>
-    <tbody>
-      <tr><td>답안지를 한 장씩 대조해 채점</td><td>휴대폰으로 찍으면 누구 답안지인지 읽고 채점</td></tr>
-      <tr><td>점수를 엑셀에 옮겨 적고 평균 계산</td><td>반 성적표와 문항별 정답률을 엑셀로 받기</td></tr>
-      <tr><td>오답이 많은 단원을 눈으로 찾기</td><td>문항 유형별 정답률과 학생별 약한 유형 표시</td></tr>
-      <tr><td>상담 전날 학생마다 자료 만들기</td><td>점수 흐름과 4주 계획이 들어간 학부모 리포트 한 장</td></tr>
-    </tbody>
-  </table>
+<section aria-labelledby="fit"><div class="wrap split">
+  <div><h2 id="fit">우리 학원에 맞나요</h2><p class="intro">고른 답은 저장하거나 전송하지 않습니다.</p></div>
+  <div>
+    <form class="rows fit" id="fit-form">
+      <div role="radiogroup" aria-labelledby="fit-mc" aria-describedby="fit-mc-why"><p><b id="fit-mc">시험이 대부분 객관식인가요?</b><span id="fit-mc-why">보기가 4개나 5개인 문항만 사진으로 읽습니다.</span></p><span class="yn"><label><input type="radio" name="mc" value="y">예</label><label><input type="radio" name="mc" value="n">아니요</label></span></div>
+      <div role="radiogroup" aria-labelledby="fit-twice" aria-describedby="fit-twice-why"><p><b id="fit-twice">한 달에 두 번 이상 시험을 보나요?</b><span id="fit-twice-why">시험마다 정답을 넣고 답안지를 새로 인쇄합니다.</span></p><span class="yn"><label><input type="radio" name="twice" value="y">예</label><label><input type="radio" name="twice" value="n">아니요</label></span></div>
+      <div role="radiogroup" aria-labelledby="fit-printer" aria-describedby="fit-printer-why"><p><b id="fit-printer">학원에 프린터가 있나요?</b><span id="fit-printer-why">수능실전에서 인쇄한 답안지만 읽습니다. 시중 OMR 카드는 읽지 못합니다.</span></p><span class="yn"><label><input type="radio" name="printer" value="y">예</label><label><input type="radio" name="printer" value="n">아니요</label></span></div>
+    </form>
+    <p class="lack" id="fit-out" role="status"><span data-fit="ask">셋 다 ‘예’면 맞는 편입니다. 하나라도 ‘아니요’면 지금은 맞지 않습니다.</span><span data-fit="no" hidden></span><span data-fit="yes" hidden>맞는 편입니다. 예시 반의 <a href="/?demo=scan#acdemo">사진 채점</a>에서 답안지를 어떻게 읽는지 먼저 확인하세요.</span></p>
+  </div>
 </div></section>
 
-<section class="tint" aria-labelledby="how"><div class="wrap">
-  <h2 id="how">이용 방법</h2>
-  <p class="intro">반 명단, 프린터, 휴대폰을 준비합니다.</p>
+<section class="tint" aria-labelledby="time"><div class="wrap split">
+  <div><h2 id="time">한 달 채점 시간</h2><p class="intro">지금 답안지를 손으로 채점하는 데 쓰는 시간입니다. 우리 학원 숫자로 바꿔 넣으세요.</p></div>
+  <form class="calc" id="grade-time" novalidate>
+    <label>시험 보는 학생<span class="f"><input name="students" type="number" inputmode="numeric" min="1" max="5000" step="1" value="60">명</span></label>
+    <label>한 달 시험<span class="f"><input name="exams" type="number" inputmode="numeric" min="1" max="100" step="1" value="4">회</span></label>
+    <label>한 장 채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
+    <p class="err" id="gt-err" data-err role="alert" hidden></p>
+    <p class="res" role="status"><b data-out>한 달 8시간</b><span data-sum>60명 × 4회 × 2분 = 480분</span></p>
+    <label class="opt">찍고 확인하는 시간(한 장)<span class="f"><input name="check" type="number" inputmode="numeric" min="1" max="3600" step="any">초</span></label>
+    <p class="res" role="status"><span id="gt-diff" data-diff>수능실전으로 한 장을 찍고 확인하는 데 걸린 시간을 재서 넣으면 손으로 채점할 때와 비교합니다.</span></p>
+    <p class="hint">처음에 든 숫자는 예시입니다. 점수를 엑셀에 옮기거나 상담 자료를 만드는 시간, 답안지를 인쇄하고 정답을 넣는 시간은 빠져 있습니다. 찍고 확인하는 시간은 학원마다 다르니 아래 순서로 직접 재 보세요. 입력한 숫자는 저장하거나 전송하지 않습니다.</p>
+    <noscript><p class="hint">숫자를 바꿔 계산하려면 자바스크립트가 필요합니다.</p></noscript>
+  </form>
+</div></section>
+
+<section aria-labelledby="how"><div class="wrap">
+  <h2 id="how">혼자 해 보는 순서</h2>
+  <p class="intro">15분쯤 잡고 최근에 본 시험 하나로 해 봅니다. 휴대폰과 프린터, 사인펜, 시험 정답이 있으면 됩니다.</p>
   <ol class="steps">
-    <li><h3>반 만들기</h3><p>"중2 A반"처럼 반 이름을 넣습니다. 여러 반을 만들 수 있습니다.</p></li>
-    <li><h3>명단 붙여 넣기</h3><p>엑셀이나 메모장에 있는 명단을 복사해 붙여 넣습니다. 학부모 연락처는 학생마다 따로 넣을 수 있습니다.</p></li>
-    <li><h3>시험과 정답 넣기</h3><p>시험 이름, 문항 수, 정답을 넣습니다. 채점은 객관식(보기 4개, 5개)만 됩니다. 수학 단답형과 서술형은 채점하지 않습니다.</p></li>
-    <li><h3>답안지 인쇄와 채점</h3><p>이름이 찍힌 답안지를 나눠 주고, 걷어서 휴대폰으로 찍습니다. 비우거나 흐리게 칠한 문항은 사진을 보며 확인합니다.</p></li>
+    <li><h3>예시 반에서 사진 채점</h3><p>가입 없이 학생 8명의 가짜 반이 열립니다. <a href="/?demo=scan#acdemo">사진 채점</a> 탭에서 흐리게 칠한 칸과 두 번 칠한 칸이 있는 가상 답안지 3장을 읽고, 확인할 문항을 사진으로 봅니다. 성적표와 학부모 리포트도 있습니다.</p></li>
+    <li><h3>내 시험 정답 넣기</h3><p>무료로 가입해 반을 만들고 연습 이름 3명을 넣습니다. 시험 이름과 문항 수를 정하고 정답은 숫자만 이어서 씁니다.</p></li>
+    <li><h3>답안지 3장 인쇄</h3><p>배율 100%로 인쇄하면 이름이 한 장씩 찍혀 나옵니다. 사인펜으로 직접 칠해 둡니다.</p></li>
+    <li><h3>찍어서 채점</h3><p>세 장을 휴대폰으로 찍어 올리고, 읽은 답이 칠한 답과 같은지 확인한 뒤 저장합니다. 비우거나 흐리게 칠한 문항은 사진을 보며 확인합니다. 저장하기 전에 화면이 닫혀도 채점하던 답은 그 기기에 남아 있어 이어서 합니다.</p></li>
   </ol>
+  <p class="lack">실제 반을 넣을 때는 엑셀이나 메모장의 명단을 복사해 붙여 넣습니다. 학생 답이 이미 엑셀에 있으면 이름과 답을 붙여 넣어 채점할 수도 있습니다.</p>
+</div></section>
+
+<section class="tint" aria-labelledby="lack"><div class="wrap split">
+  <div><h2 id="lack">아직 안 되는 것</h2><p class="intro">이 가운데 꼭 필요한 것이 있으면 지금은 맞지 않습니다.</p></div>
+  <dl class="rows">
+    <div><dt>시중 OMR 카드</dt><dd>수능실전에서 인쇄한 답안지만 읽습니다.</dd></div>
+    <div><dt>서술형, 단답형</dt><dd>채점은 객관식(보기 4개, 5개)만 됩니다. 수학 단답형과 서술형은 채점하지 않으며, 서술형 점수를 따로 더하는 기능도 없습니다.</dd></div>
+    <div><dt>문자 자동 발송</dt><dd>보낼 글과 문자용 엑셀 파일까지 만듭니다. 보내는 일은 쓰시던 방법으로 직접 합니다.</dd></div>
+    <div><dt>출결과 수납</dt><dd>학원 관리 기능은 없습니다. 시험 채점과 상담 자료만 다룹니다.</dd></div>
+  </dl>
 </div></section>
 
 <section aria-labelledby="types"><div class="wrap split">
   <div><h2 id="types">채점 뒤에 보는 것</h2><p class="intro">학원에서 만든 시험지도 문항 유형별로 나눠 봅니다.</p></div>
   <dl class="rows">
-    <div><dt>유형 붙이기</dt><dd>시험지 PDF나 사진을 올리면 AI가 문항마다 "이차함수", "확률" 같은 유형을 붙입니다. 선생님이 고칠 수 있습니다.</dd></div>
-    <div><dt>유형별 정답률</dt><dd>반 전체 정답률과 함께, 유형마다 60% 아래인 학생이 몇 명인지 나옵니다.</dd></div>
+    <div><dt>다음 수업 계획</dt><dd>정답률이 낮은 문항부터 다음 수업에서 짚을 순서와 시간 배분을 표로 만듭니다. AI 없이 정답률로 정하고, 수업 시간은 30분부터 100분까지 네 가지에서 고릅니다. 정답률이 80% 이상인 문항은 틀린 학생만 따로 볼 문항으로 나눕니다.</dd></div>
+    <div><dt>유형별 정답률</dt><dd>시험지 PDF나 사진을 올리면 AI가 문항마다 "빈칸 추론", "순서와 삽입" 같은 유형을 붙이고 선생님이 고칩니다. 유형마다 반 정답률과 60% 아래인 학생 수가 나옵니다.</dd></div>
     <div><dt>맞춤 재시험</dt><dd>학생이 약한 유형으로 새 문항 5개를 만들어 인쇄합니다. 계정당 하루 10번까지이고, 유형 자동 지정과 오답 풀이도 같은 10번에 들어갑니다.</dd></div>
     <div><dt>같은 오답</dt><dd>여러 학생이 같은 번호를 잘못 고른 문항을 모읍니다. 왜 그 답을 골랐을지와 확인 문항 1개를 AI가 만들어 줍니다.</dd></div>
     <div><dt>정답 점검</dt><dd>점수가 높은 학생이 오히려 더 틀린 문항을 알려 줍니다. 정답을 고치면 이미 채점한 답안도 다시 채점합니다. 응시 학생이 10명 이상일 때 나옵니다.</dd></div>
@@ -195,25 +266,32 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <div><dt>다음 4주 계획</dt><dd>여러 시험에서 정답률이 낮았던 유형을 골라 주마다 할 일을 적습니다. 1주 개념, 2주 비슷한 문항 다시 풀기, 4주 확인 시험 순서입니다.</dd></div>
     <div><dt>먼저 상담할 학생</dt><dd>최근 평균이 고교학점제 공통과목 최소 성취수준인 40%보다 낮은 학생을 맨 위에 두고, 점수가 내려가는 학생과 평균이 낮은 학생이 뒤를 잇습니다.</dd></div>
     <div><dt>문자 보내기</dt><dd>학부모에게 보낼 글을 복사해 문자나 카톡으로 보냅니다. 반 전체에 보낼 때는 이름과 연락처, 내용이 든 엑셀 파일을 받아 쓰던 문자 발송 서비스에 올립니다. 단문인지 장문인지와 byte 수도 표시됩니다.</dd></div>
-    <div><dt>누적 성적표</dt><dd>최근 시험 8개의 점수, 결시, 반 평균, 등수를 표 하나로 봅니다. 엑셀로 받거나 한 장으로 인쇄합니다.</dd></div>
+    <div><dt>누적 성적표</dt><dd>최근 시험 8개의 점수와 반 평균, 등수를 표 하나로 봅니다. 엑셀로 받거나 한 장으로 인쇄합니다.</dd></div>
   </dl>
 </div></section>
 
 <section aria-labelledby="feat"><div class="wrap split">
   <div><h2 id="feat">여러 강사가 함께 쓸 때</h2></div>
   <dl class="rows">
-    <div><dt>강사 초대</dt><dd>같은 학원 안에서 반과 시험을 나눠 맡습니다.</dd></div>
-    <div><dt>반별 권한</dt><dd>강사는 맡은 반만 보고 채점합니다. 반 담당은 원장이 바꿉니다.</dd></div>
+    <div><dt>강사 초대</dt><dd>강사는 맡은 반만 보고 채점합니다. 반 담당은 원장이 바꿉니다.</dd></div>
     <div><dt>반별 현황</dt><dd>원장 화면에서 반마다 최근 시험 평균, 점수가 떨어진 학생 수, 채점 진행 상황을 봅니다.</dd></div>
     <div><dt>시험 복사</dt><dd>한 반에 만든 시험을 정답, 배점, 유형까지 다른 반에 복사합니다. 학생 명단도 복사할 수 있습니다.</dd></div>
-    <div><dt>엑셀 답 붙여 넣기</dt><dd>학생 답이 엑셀에 있으면 이름과 답을 복사해 붙여 넣습니다. 이름으로 학생을 찾아 칸을 채우고, 확인한 뒤 저장합니다.</dd></div>
+  </dl>
+</div></section>
+
+<section class="tint" aria-labelledby="give"><div class="wrap split">
+  <div><h2 id="give">학생에게 줄 자료</h2><p class="intro">세 가지 모두 가입하지 않아도 열립니다.</p></div>
+  <dl class="rows">
+    <div><dt><a href="handout.html">학생 안내지</a></dt><dd>집에서 모의고사를 시험 시간대로 푸는 방법과 2028 시간표를 A4 한 장에 담았습니다. 학원 이름과 한마디를 넣어 인쇄합니다.</dd></div>
+    <div><dt><a href="omr.html">수능 연습용 답안지</a></dt><dd>국어, 수학, 영어, 한국사, 탐구, 제2외국어/한문을 2028학년도와 2027학년도까지의 배열로 인쇄합니다. 학생이 집에서 쓰는 답안지이며 사진 채점용이 아닙니다.</dd></div>
+    <div><dt><a href="sound.html">수능 타종 소리</a></dt><dd>예비령부터 종료령까지 교시별 종과 연습용 안내를 들려줄 수 있습니다.</dd></div>
   </dl>
 </div></section>
 
 <section aria-labelledby="data"><div class="wrap split">
   <div><h2 id="data">서버에 저장하는 것</h2></div>
   <div>
-    <table class="swap data">
+    <table class="data">
       <thead><tr><th scope="col">저장함</th><th scope="col">저장하지 않음</th></tr></thead>
       <tbody>
         <tr><td>학원, 반, 선생님 이름</td><td>답안지 사진</td></tr>
@@ -224,6 +302,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       </tbody>
     </table>
     <p class="intro">유형을 읽으려고 올리는 시험지는 Google AI로 보냅니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
+    <p class="intro">저장은 Supabase가, 웹사이트 운영은 Vercel이 맡으며 두 회사의 서버는 해외에 있을 수 있습니다. 반을 지우면 그 반의 명단과 시험, 채점 결과도 함께 지워지고 되돌릴 수 없습니다.</p>
   </div>
 </div></section>
 
@@ -231,16 +310,24 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <h2 id="faq">자주 묻는 질문</h2>
   <div>
     <details><summary>답안지 사진이 서버로 전송되나요?</summary><p>아니요. 사진은 촬영한 기기 안에서 읽고 채점하며, 서버로 전송하지 않습니다.</p></details>
-    <details><summary>시험지 파일은 어디로 전송되나요?</summary><p>유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 Google AI로 전송됩니다. 학생 답안지 사진과 명단은 보내지 않습니다. 시험지에 학생 이름이 적혀 있으면 그 쪽은 빼고 올려 주세요. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요.</p></details>
+    <details><summary>시험지 파일은 어디로 전송되나요?</summary><p>유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 Google AI로 전송됩니다. Google은 받은 내용을 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 학생 답안지 사진과 명단은 보내지 않습니다. 시험지에 학생 이름이 적혀 있으면 그 쪽은 빼고 올려 주세요. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요.</p></details>
     <details><summary>학생도 앱을 설치하거나 가입해야 하나요?</summary><p>아니요. 학생은 인쇄한 OMR 답안지에 컴퓨터용 사인펜으로 마킹하면 됩니다. 촬영과 채점은 선생님 휴대폰에서 합니다.</p></details>
+    <details><summary>선생님은 무엇을 설치하나요?</summary><p>설치할 것은 없습니다. 휴대폰과 컴퓨터의 인터넷 브라우저에서 같은 계정으로 엽니다. 컴퓨터에서 답안지를 인쇄하고 휴대폰으로 찍어 채점해도 같은 반에 저장됩니다.</p></details>
+    <details><summary>스캐너나 복합기가 있어야 하나요?</summary><p>아니요. 휴대폰으로 찍거나 찍어 둔 사진 여러 장을 올려 채점합니다. 답안지를 인쇄할 프린터는 필요합니다.</p></details>
+    <details><summary>답안지는 시험마다 새로 인쇄하나요?</summary><p>네. 답안지에는 어느 학생의 어느 시험인지 구분하는 표시가 들어 있어 시험마다 학생 수만큼 인쇄합니다. 인쇄한 뒤에 문항 수를 바꾸면 칸의 위치가 달라질 수 있어 다시 인쇄해야 합니다.</p></details>
     <details><summary>시중에서 파는 OMR 카드도 채점되나요?</summary><p>현재는 수능실전에서 인쇄한 답안지만 채점할 수 있습니다.</p></details>
+    <details><summary>서술형이나 단답형이 섞인 시험도 되나요?</summary><p>사진 채점은 4지선다와 5지선다 객관식만 읽습니다. 한 시험에 100문항까지 넣을 수 있습니다. 서술형 점수를 따로 더하는 기능은 없으며, 정답을 비워 둔 문항은 모두 오답으로 계산되므로 객관식 문항 수에 맞춰 시험을 만드세요.</p></details>
+    <details><summary>답을 잘못 읽으면 어떻게 하나요?</summary><p>저장하기 전에 학생마다 읽은 답이 답안지 사진 위에 표시됩니다. 비었거나 흐리거나 두 번 칠한 문항은 그 줄을 크게 잘라 보여 주므로, 사진을 보고 답을 고친 뒤 저장합니다. 네 모서리가 잘린 사진은 다시 찍어야 합니다.</p></details>
+    <details><summary>한 반에 몇 명까지 넣을 수 있나요?</summary><p>300명까지 넣을 수 있습니다. 명단은 엑셀이나 메모장에서 복사해 붙여 넣습니다.</p></details>
     <details><summary>학부모에게 수능실전이 직접 연락하나요?</summary><p>아니요. 수능실전은 문자를 발송하지 않습니다. 선생님이 리포트 글을 복사하거나 문자 파일을 받아 학원에서 쓰던 방법으로 보내시면 됩니다. 학부모 연락처는 명단에 입력한 것만 화면에 표시됩니다.</p></details>
-    <details><summary>가격은 어떻게 되나요?</summary><p>현재 시범 운영 기간으로 무료로 이용할 수 있습니다. 결제 수단은 등록하지 않습니다.</p></details>
+    <details><summary>학생 정보를 넣기 전에 동의를 받아야 하나요?</summary><p>네. 학원이 학생과 보호자에게 이용 목적을 알리고 필요한 동의를 받은 뒤 넣어야 합니다. 학부모 연락처는 비워 두어도 채점과 성적표에는 문제가 없습니다. 처음에는 연습 이름으로 해 보세요.</p></details>
+    <details><summary>그만 쓸 때 성적 자료를 가져갈 수 있나요?</summary><p>반 성적표와 누적 성적표를 엑셀 파일로 받을 수 있습니다. 반을 삭제하면 그 반의 명단과 시험, 채점 결과가 함께 삭제되며 되돌릴 수 없으니 먼저 파일로 받아 두세요.</p></details>
+    <details><summary>가격은 어떻게 되나요?</summary><p>현재 시범 운영 기간으로 무료로 이용할 수 있습니다. 결제 수단은 등록하지 않습니다. 시범 운영 뒤의 가격은 아직 정하지 않았습니다.</p></details>
   </div>
 </div></section>
 
 <section class="cta" aria-labelledby="go"><div class="wrap">
-  <div><h2 id="go">첫 답안지 인쇄</h2><p>반 명단이 있으면 바로 인쇄할 수 있습니다.</p></div>
+  <div><h2 id="go">첫 답안지 인쇄</h2><p>반 명단이 있으면 바로 인쇄할 수 있습니다. 먼저 보기만 하려면 예시 반을 엽니다.</p></div>
   <div class="btnrow"><a class="btn" href="/#academy">학원용 시작</a><a class="btn line" href="/#acdemo">예시 반 보기</a></div>
 </div></section>
 </main>
@@ -248,8 +335,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <footer class="wrap">
   <span>수능실전</span>
   <a href="/">앱 열기</a>
+  <a href="handout.html">학생 안내지</a>
+  <a href="omr.html">OMR 답안지 인쇄</a>
+  <a href="2028.html">2028 시간표</a>
   <a href="/privacy.html">개인정보 처리방침</a>
   <a href="/terms.html">이용약관</a>
 </footer>
+<script type="module" src="intro/grade-time.js"></script>
 </body>
 </html>

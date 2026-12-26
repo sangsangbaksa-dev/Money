@@ -1,4 +1,4 @@
-// 반 성적표의 점검 카드 세 개: "정답을 다시 확인해 볼 문항", "오답이 한 답에 몰린 문항", "끝부분을 몰아 칠했거나 비운 학생".
+// 반 성적표의 점검 카드 세 개(와 그 아래 "다음 수업 계획", academy-lesson.js): "정답을 다시 확인해 볼 문항", "오답이 한 답에 몰린 문항", "끝부분을 몰아 칠했거나 비운 학생".
 // 정답 확인: 점수 높은 학생들이 오히려 더 틀린 문항은 정답을 잘못 넣었거나 문항에 오류가 있을 수 있어요.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
@@ -6,12 +6,15 @@ import { icon, toast, printInProgress, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
 import { keyCheck, rushTail, wrongCrowd } from '../domain/academy.js';
+import { textOf } from '../domain/academy-lesson.js';
 import { qtexts } from './academy-types.js';
+import { lessonHtml, wireLesson } from './academy-lesson.js';
 
 const SHOW = 5, NAMES = 6;
-// 서버는 8자 넘는 문항 글만 받아요
-const hasText = (texts, q) => String(texts[q - 1] || '').trim().length >= 8;
-const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
+const hasText = (texts, q) => !!textOf(texts, q);
+// L: 같은 이름 학생을 구분한 이름표(없으면 이름 그대로)
+const nm = (s, L) => esc(L?.[s.id] ?? s.name);
+const names = (c, L) => c.who.slice(0, NAMES).map(s => nm(s, L)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
 
 export function keyHtml(x, S) {
   const K = keyCheck(x, S.got).slice(0, SHOW);
@@ -21,27 +24,28 @@ export function keyHtml(x, S) {
     <p class="muted small">정답을 잘못 입력했거나 문항에 혼동하기 쉬운 부분이 있을 수 있습니다. 정답을 수정하면 이미 채점한 학생도 새 정답으로 다시 채점됩니다.</p>
     <button class="btn" id="ackeyedit">정답 고치러 가기</button></div>`;
 }
-export function rushHtml(x, S) {
+export function rushHtml(x, S, L) {
   const R = rushTail(x, S.got);
   if (!R.length) return '';
   return `<div class="card"><h3>끝부분을 몰아 칠했거나 비운 학생 <small class="muted">시간이 부족했을 가능성</small></h3>
-    <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${esc(r.s.name)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
+    <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${nm(r.s, L)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
     ${R.length > 10 ? `<p class="muted small">외 ${R.length - 10}명</p>` : ''}
     <p class="muted small">점수만으로는 알기 어려운 부분입니다. 다음 시험 전에 문항별 시간 배분을 학생과 함께 정해 보세요.</p></div>`;
 }
 export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
-export function crowdHtml(x, S) {
-  const C = wrongCrowd(x, S.got).slice(0, SHOW);
-  if (!C.length) return '';
+export function crowdHtml(x, S, L) {
+  const C = wrongCrowd(x, S.got).slice(0, SHOW), lesson = lessonHtml(x, S);
+  if (!C.length) return lesson;
   const texts = qtexts(x.id);
   return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오개념일 가능성</small></h3>
-    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
+    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c, L)}</small>
       ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오개념의 원인과 확인 문항도 만들어 드립니다.' : ''}</p></div>`;
+    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 시험 수정에서 시험지 PDF나 사진을 올리면 AI가 오개념의 원인과 확인 문항도 만들 수 있습니다.' : ''}</p></div>${lesson}`;
 }
 
 export function wireCrowd(ctx, x, S) {
+  wireLesson(ctx, x, S);
   const C = wrongCrowd(x, S.got), texts = qtexts(x.id);
   $$('[data-mr]').forEach(b => b.onclick = async () => {
     const c = C.find(o => o.q === +b.dataset.mr), host = $('#acmr' + b.dataset.mr);

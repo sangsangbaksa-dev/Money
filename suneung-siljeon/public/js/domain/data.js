@@ -67,6 +67,8 @@ export const NOISE_LABELS = { hum: '실내 공조음', paper: '시험지 넘기�
 export const LANG2_28 = ['독일어','프랑스어','스페인어','중국어','일본어','러시아어','아랍어','베트남어','한문'];
 export const SUBJECTS28 = {
   kor: { name: '국어', period: 1, q: 45, min: 80, max: 100, defaultPts: SUBJECTS.kor.defaultPts },
+  // 새 시험의 기본 배열은 여기가 아니라 시험 설정(exam/setup.js)의 mathLayout 'sample28'(22~30번 단답형)이에요.
+  // 이 배열은 mathLayout이 적히지 않은 옛 기록·정답을 읽는 기준이라 바꾸면 옛 기록의 단답형 표시와 옮겨 적기 채점이 달라져요
   math: { name: '수학', period: 2, q: 30, min: 100, max: 100, short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
           defaultPts: n => (n <= 3 ? 2 : [4,5,6,7,8,9,16,17,18,19,23,24,25,26].includes(n) ? 3 : 4) },
   eng: SUBJECTS.eng,

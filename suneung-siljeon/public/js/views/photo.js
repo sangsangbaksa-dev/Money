@@ -3,7 +3,8 @@ import { $, $$, addDays, circ, dayDiff, dayText, esc, rich, richQ, today } from 
 import { store } from '../core/store.js';
 import { addPhotoNote, delPhotoNote, isObj, photoNotes, setPhotoNote } from '../domain/model.js';
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
-import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
+import { MK, IMG, aiKey, askAI, hash, shrinkImage } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
 
@@ -16,11 +17,26 @@ export const logReview = (id, ok, back) => store.set('st.reviewLog', [...reviewL
 // { done, gap, due, patch }: 답을 확인한 뒤 무엇을 저장할지. patch는 오답노트 항목에 덮어써요
 export function reviewStep(id, w, ok) {
   const tries = Math.max(0, Math.floor(w.tries) || 0), td = today(), gap = GAPS[Math.min(tries, 3)];
-  const last = reviewLog().filter(x => x.id === id).pop(), had = !!last?.ok;
+  // 기록이 1000개를 넘어 지워졌으면 예전 '오답 복습 큐'(st.review)에서 맞힌 단계를 이어받아요
+  const queue = store.get('st.review', {}), old = isObj(queue) && isObj(queue[id]) ? queue[id] : null;
+  const last = reviewLog().filter(x => x.id === id).pop() || (old && { ok: +old.s > 0, d: old.last || '' }), had = !!last?.ok;
   const done = ok && had && last.d < td && w.due <= td;
   const due = done || (ok && had) ? w.due : addDays(td, gap);
   logReview(id, ok);
   return { done, gap, due, patch: { tries: tries + 1, ...(done ? { status: 'done', solved: td } : { due }) } };
+}
+// 잘못 누른 결과 되돌리기: 이 문항의 복습 상태와 방금 남긴 기록을 누르기 전으로 돌려놔요. 그사이 다른 화면에서 바뀌었으면 그대로 둬요
+// was: 누르기 전 상태, read·write: 저장된 항목 읽기·쓰기
+const STEP = ['status', 'due', 'tries', 'solved', 'own'], stepOf = n => JSON.stringify(STEP.map(k => n?.[k] ?? null));
+export function offerUndo({ id, ok, was, read, write, redraw }) {
+  const now = stepOf(read()), same = accountGuard(), view = document.body.dataset.view;
+  toast(ok ? '맞힘으로 기록했습니다.' : '틀림으로 기록했습니다.', 'noteundo', () => {
+    const cur = same() && read(); if (!cur || stepOf(cur) !== now) return toast('복습 결과가 그사이 바뀌어 되돌릴 수 없습니다.');
+    const next = { ...cur }; for (const k of STEP) if (was?.[k] === undefined) delete next[k]; else next[k] = was[k];
+    write(next);
+    const L = reviewLog(), k = L.findLastIndex(x => x.id === id && !x.back && !!x.ok === ok); if (k >= 0) L.splice(k, 1); store.set('st.reviewLog', L);
+    if (document.body.dataset.view === view) redraw(); // 그사이 시험이나 다른 화면으로 옮겼으면 그 화면을 덮지 않아요
+  });
 }
 export const okText = s => (s.done ? '정답입니다. 해결로 옮겼습니다.' : `정답입니다. ${dayText(s.due)}에 한 번 더 맞히면 해결로 옮깁니다.`);
 
@@ -77,15 +93,27 @@ export function holdTyped() {
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
-    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 받습니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
+    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 받습니다. "풀이 받기"를 누르면 사진을 Google의 AI로 보냅니다. 수능실전에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다.</p>
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
     <div class="aiout simout" id="phsim" hidden></div>
+    <div class="airow" id="phbad" hidden><button class="link" id="phbadb">답이 이상함</button><span class="muted" id="phbadn" role="status"></span></div>
     <div class="airow" id="phsave" hidden><span class="muted" id="phnokey" hidden>풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.</span>
       <input id="phkey" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 직접 넣기" style="width:140px" hidden><button class="btn pri" id="phkeep">${icon('notes')}오답노트에 저장</button></div>
   </section>`;
+}
+
+// "답이 이상함": 저장해 둔 답을 지우고, 같은 사진을 다시 보낼 때 몇 번째인지(again)를 붙여 서버도 새로 풀게 해요
+// 이름이 Draft로 끝나는 키는 계정에 올리지 않아요(lib/account.js). 사진은 남기지 않고 짧은 표시만 둬요
+const BAD = 'ai2.photoBadDraft', badMap = () => { const o = store.get(BAD, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+const shotKey = image => `${hash(image)}:${image.length}`;
+export const photoPayload = (image, mine = '') => { const again = Math.min(9, +badMap()[shotKey(image)] || 0); return { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...(again ? { again } : {}), ...IMG(image) }; };
+export function markPhotoBad(payload) {
+  const all = badMap(), k = shotKey(payload.image), cache = store.get('aiCache', {}); all[k] = (+all[k] || 0) + 1;
+  const ks = Object.keys(all); while (ks.length > 50) delete all[ks.shift()];
+  store.set(BAD, all); delete cache[aiKey('photosolve', payload)]; store.set('aiCache', cache);
 }
 
 // 고른 사진 이름·크기 안내. 이름은 textContent로만 넣어서 특수문자가 있어도 안전해요
@@ -96,6 +124,8 @@ const photoLabel = f => {
   return `${name} (${size}) · 다른 사진을 고르려면 다시 누르세요`;
 };
 
+// 이어 물은 것과 답은 풀이 끝에 붙여 같이 남겨요. 너무 길어지면 더 붙이지 않아요
+export const addFollow = (ai, q, a) => { const t = `${ai}\n\n**이어서 물은 것**: ${q}\n${a}`; return t.length > 9000 ? ai : t; };
 // 풀이를 받는 중에 다른 탭에 다녀오면 화면이 새로 그려져서, 마지막 풀이는 바깥에 둬요
 let last = null;
 for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { last = null; });
@@ -108,23 +138,28 @@ export function bindPhoto() {
     const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
     let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast(badPhoto(f)); }
     if (!current() || !btn.isConnected) { delete btn.dataset.busy; return; }
-    const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
+    const sentAs = photoPayload(image, mine), j = await askAI('photosolve', sentAs, btn);
     delete btn.dataset.busy;
     if (!current() || !j?.text || !$('#phout')) return;
-    const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
+    const out = $('#phout'), sim = $('#phsim'), save = $('#phsave'), bad = $('#phbad'), badb = $('#phbadb');
     last = parsePhoto(j.text);
-    out.hidden = false;
-    if (!last) { out.innerHTML = rich(j.text.startsWith(NOT_READ) ? `${NOT_READ}. 문제가 잘 보이게 다시 찍어 주세요.` : j.text); sim.hidden = save.hidden = true; return; }
+    out.hidden = false; bad.hidden = !last; badb.disabled = false; $('#phbadn').textContent = '';
+    badb.onclick = () => { markPhotoBad(sentAs); badb.disabled = true; $('#phbadn').textContent = '표시했습니다. 같은 사진으로 풀이 받기를 다시 누르면 새로 풉니다. 표시는 이 기기에만 저장합니다.'; };
+    if (!last) { out.innerHTML = rich(j.text.startsWith(NOT_READ) ? `${NOT_READ}. 문제가 잘 보이게 다시 찍어 주세요.` : j.text); sim.hidden = save.hidden = true; followBox(out, null); return; }
     out.innerHTML = (last.title ? `<b>${esc(last.title)}</b><br>` : '') + rich(last.solve);
     sim.hidden = !last.sim; sim.innerHTML = last.sim ? `<b>비슷한 문제</b><br>${richQ(last.sim)}` : '';
+    const cur = last; // 저장한 뒤에 이어 물은 답도 오답노트에 같이 남겨요
+    followBox(out, { subject: PHOTO_SUBJECT, topic: cur.title, prev: cur.solve }, (q, a) => { cur.solve = addFollow(cur.solve, q, a); if (cur.id) setPhotoNote(cur.id, { ai: cur.solve }); });
+    $('#phnokey').textContent = last.warn ? '풀이의 값과 정답이 서로 다릅니다. 직접 확인한 정답을 넣으면 다시 풀기가 켜집니다.' : '풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.';
     save.hidden = false; $('#phnokey').hidden = $('#phkey').hidden = !!last.k; $('#phkey').value = ''; const k = $('#phkeep'); k.disabled = false; k.innerHTML = `${icon('notes')}오답노트에 저장`;
   };
   $('#phkeep').onclick = e => {
     if (!last) return;
     const typed = last.k ? '' : $('#phkey').value.trim(), k = last.k || normPhotoAns(typed);
     if (typed && !k) return toast('정답은 ①~⑤나 숫자로 넣어 주세요');
-    if (!addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim })) return toast('사진 풀이는 100개까지 보관합니다. 오답노트에서 해결하거나 지운 뒤 다시 저장해 주세요');
-    last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
+    const id = addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim });
+    if (!id) return toast('사진 풀이는 100개까지 보관합니다. 오답노트에서 해결하거나 지운 뒤 다시 저장해 주세요');
+    last.id = id; last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
     toast('오답노트의 "사진 풀이"에 넣었습니다');
   };
 }
@@ -178,18 +213,29 @@ export function bindPhotoNotes(rerender) {
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
     bindShot(card);
+    // 다른 탭이나 기기에서 먼저 복습한 문제를 한 번 더 세면 간격이 두 단계 뛰어요
+    const read = () => photoNotes().find(w => w.id === id), changed = () => {
+      const n = read(); if (n && n.status === it.status && n.tries === it.tries && n.due === it.due && n.k === it.k) return false;
+      if (card.isConnected) { rerender(); toast('다른 화면에서 복습 기록이 바뀌었습니다. 현재 문항을 다시 확인해 주세요.'); } return true;
+    };
     card.oninput = e => { if (e.target.name === 'memo') { setPhotoNote(id, { memo: e.target.value }); paintSum(card, { ...it, memo: e.target.value, pid: 1 }); } };
+    // 저장해 둔 풀이를 펼치면 그 아래에서도 이어 물을 수 있어요
+    const sol = $('details.sol', card), solOut = sol && $('.aiout', sol);
+    if (sol) sol.ontoggle = () => { if (sol.open && it.ai && !$('.aifollow', sol)) followBox(solOut, { subject: it.subject, topic: it.title, prev: it.ai }, (q, a) => { it.ai = addFollow(it.ai, q, a); setPhotoNote(id, { ai: it.ai }); }); };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
         if (card.dataset.busy || card.classList.contains('solved')) return;
         const raw = b.dataset.try ?? $('input[name=ans]', card).value.trim(), v = normPhotoAns(raw) || raw;
         if (!v) { const r0 = $('.res', card); r0.className = 'res no'; r0.textContent = '답을 넣어 주세요.'; return; }
+        if (changed()) return;
+        const was = read();
         card.dataset.busy = '1'; setTimeout(() => { delete card.dataset.busy; }, 800);
         const ok = sameAns(v, it.k);
         inkAnswer(card, b, ok);
         const step = reviewStep(id, it, ok);
-        setPhotoNote(id, step.patch); it.tries = step.patch.tries; it.due = step.due;
+        setPhotoNote(id, step.patch); it.tries = step.patch.tries; if (step.done) it.status = 'done'; else it.due = step.due;
+        offerUndo({ id, ok, was, read, write: n => setPhotoNote(id, { ...n, solved: n.solved ?? '' }), redraw: rerender });
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? okText(step) : `오답입니다. 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
         if (ok) { card.classList.add('solved'); afterSolved(card, rerender); }
@@ -201,6 +247,7 @@ export function bindPhotoNotes(rerender) {
       }
       if (b.dataset.toggle) {
         if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문제까지 옮겨져요
+        if (changed()) return;
         if (it.status !== 'open') logReview(id, false, true); // 되돌리면 처음부터
         setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); rerender(); acted = performance.now();
       }

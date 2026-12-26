@@ -209,7 +209,7 @@ export function register(api) {
       const now = today(); // 자정을 넘겼을 수 있어서 저장할 때 다시 읽어요
       log[now] = { ...(log[now] || {}), ...patch };
       if (!log[now].wake && !log[now].bed) delete log[now];
-      Object.keys(log).sort().slice(0, -120).forEach(k => delete log[k]);
+      Object.keys(log).sort().slice(0, -400).forEach(k => delete log[k]); // 연속일을 이 기록으로 세요
       store.set('lf.sleep', { ...o, log }); redrawSleep();
     };
     const wn = $('#lfsWakeNow'); if (wn) wn.onclick = () => { saveRec({ wake: nowHM() }); toast('기상 시각을 기록했습니다.'); };

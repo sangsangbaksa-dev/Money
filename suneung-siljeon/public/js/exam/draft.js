@@ -3,6 +3,7 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, examFocusCover, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
+import { putLocal } from '../lib/sync-kv.js';
 
 const key = 'md.examRun';
 let snapshot, lastSave = 0, lastWrittenAt = null, warned = false, unsaved = false, problem = false, exportable = false;
@@ -163,7 +164,7 @@ export function saveRun(force) {
       try { if (localStorage.getItem(key) === snapshot) return true; } catch {}
     }
     // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
-    try { localStorage.setItem(key, value); } catch {
+    try { putLocal(key, value); } catch {
       const previous = new Map(); let retained = false;
       try {
         for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);

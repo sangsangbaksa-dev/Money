@@ -213,7 +213,8 @@ export function register(api) {
     if (has0(r.raw) && has0(r.avg) && has(r.sd) && +r.sd > 0) o.z = (+r.raw - +r.avg) / +r.sd;
     if (has(r.rank) && has(r.n) && +r.n > 0 && +r.rank > 0 && +r.rank <= +r.n) {
       o.pct = (+r.rank / +r.n) * 100;
-      if (cutsValid(cuts)) { const p = cuts.pct.slice(0, cuts.n - 1).map(Number); const i = p.findIndex(x => o.pct <= x + 1e-9); o.grade = i < 0 ? cuts.n : i + 1; }
+      // 등급별 누적 인원은 수강자 수 × 누적 비율을 반올림한 수예요(학생부 기재요령). 178명의 10%는 17.8명이라 18등까지 1등급
+      if (cutsValid(cuts)) { const p = cuts.pct.slice(0, cuts.n - 1).map(Number); const i = p.findIndex(x => +r.rank <= Math.round(+r.n * x / 100 + 1e-9)); o.grade = i < 0 ? cuts.n : i + 1; }
     }
     return o;
   };
@@ -253,7 +254,7 @@ export function register(api) {
         <button type="button" class="btn ex-full" id="exg-addrow">${icon('exPlus')}과목 추가</button>
       </div>
       <div class="card"><div class="ch"><h3>등급 기준 (직접 입력)</h3></div>
-        <p class="muted">등급은 여기 넣은 누적 비율로만 계산합니다. 2025학년도 고1부터는 5등급(10·34·66·90%), 그 전 입학생은 9등급(4·11·23·40·60·77·89·96%)이 기본입니다. 학교 안내와 다르면 직접 고쳐 주세요. 비워 두면 등급은 계산하지 않습니다. 동점자 처리는 학교 기준을 따라 주세요.</p>
+        <p class="muted">등급은 여기 넣은 누적 비율로만 계산하며, 등급별 누적 인원은 수강자 수에 비율을 곱해 반올림합니다. 2025학년도 고1부터는 5등급(10·34·66·90%), 그 전 입학생은 9등급(4·11·23·40·60·77·89·96%)이 기본입니다. 학교 안내와 다르면 직접 고쳐 주세요. 비워 두면 등급은 계산하지 않습니다. 동점자 처리는 학교 기준을 따라 주세요.</p>
         <label class="ex-inline">등급 수<select id="exg-n"><option value="5" ${cuts.n === 5 ? 'selected' : ''}>5등급</option><option value="9" ${cuts.n === 9 ? 'selected' : ''}>9등급</option></select></label>
         <button type="button" class="link" id="exg-std">${cuts.n}등급 기본 비율로 채우기</button>
         <div class="ex-cuts">${Array.from({ length: cuts.n - 1 }, (_, i) => `<label>${i + 1}등급: 상위<span class="ex-pin"><input type="number" inputmode="decimal" min="0" max="100" step="0.1" data-cut="${i}" value="${esc(cuts.pct[i] ?? '')}" aria-label="${i + 1}등급 누적 비율(%)"><span>%까지</span></span></label>`).join('')}</div>

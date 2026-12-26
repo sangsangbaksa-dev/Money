@@ -21,6 +21,9 @@ export const goalsData = () => {
   const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
   return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.assign(Object.create(null), Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v)).map(([k, v]) => [k, +v]))) };
 };
+// 공부 기록 한도. 하루 5번이면 3년 넘게 들어가요. 저장(views/study.js)과 백업 불러오기(views/records.js)가 같은 값을 써야 자료가 잘리지 않아요
+// 가득 차면 이 기기에서 약 1.8MB(브라우저 한도 5MB), 계정에서 약 0.8MB(한 항목 한도 1MB)예요. 더 늘리면 동기화가 거절될 수 있어요
+export const STUDY_MAX = 6000;
 export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && ['string', 'number'].includes(typeof x.sec) && x.sec !== '' && Number.isFinite(+x.sec) && +x.sec > 0).map(x => ({ ...x, sec: +x.sec })); };
 // 기록마다 기본 복습일을 한 번만 계산하고 같은 번호가 겹친 옛 기록은 한 문항으로 봅니다.
 const EMPTY_NOTE = {};
@@ -67,6 +70,9 @@ export function wrongSummary(records = recs(), groups = false, day = today()) {
   }, true);
   return out;
 }
+// 저장된 오답노트 항목 하나를 그대로 읽고 써요(잘못 누른 복습 되돌리기)
+export const readNote = id => noteStateById(store.get('notes', {}), id, store.get('records', []));
+export const writeNote = (id, note) => { const st = store.get('notes', {}); store.set('notes', { ...(isObj(st) ? st : {}), [id]: note }); };
 export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, own = 'status' in patch || 'due' in patch || 'tries' in patch; st[id] = { ...noteStateById(st,id,store.get('records',[])), ...patch, ...(own ? { own: 1 } : {}) }; store.set('notes', st); }
 // 지금 도는 공부 타이머를 날짜별 초로 나눠요 { '2026-12-23': 1800 }. 자정을 넘기면 그 시각에서 갈라요.
 // r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 집중 타이머는 정한 시간까지만 세요

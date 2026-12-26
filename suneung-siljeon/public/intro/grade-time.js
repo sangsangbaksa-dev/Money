@@ -1,0 +1,80 @@
+// 학원 소개의 채점 시간 계산과 "우리 학원에 맞나요". 넣은 숫자와 고른 답을 저장하거나 보내지 않습니다.
+import { publicPage } from './public-page.js';
+
+const LIMIT = { students: [1, 5000], exams: [1, 100], minutes: [0.1, 120] };
+
+export const hours = total => {
+  const h = Math.floor(total / 60), m = total % 60;
+  return h ? `${h.toLocaleString('ko-KR')}시간${m ? ` ${m}분` : ''}` : `${m}분`;
+};
+
+// 잘못된 칸이 있으면 그 칸 이름을, 아니면 식과 결과를 돌려줍니다.
+export function gradeTime(input) {
+  const v = {};
+  for (const [k, [lo, hi]] of Object.entries(LIMIT)) {
+    const raw = String(input[k] ?? '').trim(), n = Number(raw);
+    if (!raw || !Number.isFinite(n) || n < lo || n > hi || (k !== 'minutes' && !Number.isInteger(n))) return { bad: k };
+    v[k] = n;
+  }
+  const total = Math.max(1, Math.round(v.students * v.exams * v.minutes));
+  return { total, sum: `${v.students}명 × ${v.exams}회 × ${v.minutes}분 = ${total.toLocaleString('ko-KR')}분`, text: `한 달 ${hours(total)}` };
+}
+
+// 재 본 시간(한 장, 초)이 있을 때만 손으로 채점하는 시간과 비교합니다. 비어 있으면 null입니다.
+export function checkTime(input, hand) {
+  const raw = String(input.check ?? '').trim(), sec = Number(raw);
+  if (!raw) return null;
+  if (!Number.isFinite(sec) || sec < 1 || sec > 3600) return { bad: 'check' };
+  const total = Math.max(1, Math.round(input.students * input.exams * sec / 60)), gap = hand - total;
+  return { total, text: `찍고 확인하는 시간은 한 달 ${hours(total)}입니다. ${gap ? `손으로 채점할 때보다 ${hours(Math.abs(gap))} ${gap > 0 ? '적습니다' : '많습니다'}.` : '손으로 채점할 때와 같습니다.'}` };
+}
+
+const HELP = { students: '학생 수는 1부터 5000까지 정수로 넣어 주세요.', exams: '시험 횟수는 1부터 100까지 정수로 넣어 주세요.', minutes: '채점 시간은 0.1부터 120까지 분으로 넣어 주세요.', check: '찍고 확인하는 시간은 1부터 3600까지 초로 넣어 주세요.' };
+
+export function wireGradeTime(form) {
+  const out = form.querySelector('[data-out]'), sum = form.querySelector('[data-sum]'), err = form.querySelector('[data-err]');
+  const diff = form.querySelector('[data-diff]'), ask = diff?.textContent;
+  const show = () => {
+    const boxes = [...form.querySelectorAll('input')], v = Object.fromEntries(boxes.map(b => [b.name, b.value])), r = gradeTime(v), c = r.bad ? null : checkTime(v, r.total);
+    for (const b of boxes) {
+      const why = b.name === r.bad ? err : b.name === c?.bad ? diff : null;
+      if (why) { b.setAttribute('aria-invalid', 'true'); b.setAttribute('aria-describedby', why.id); }
+      else { b.removeAttribute('aria-invalid'); b.removeAttribute('aria-describedby'); }
+    }
+    err.hidden = !r.bad; err.textContent = r.bad ? HELP[r.bad] : '';
+    out.textContent = r.bad ? '' : r.text; sum.textContent = r.bad ? '' : r.sum;
+    if (diff) diff.textContent = c ? c.text || HELP[c.bad] : ask;
+  };
+  form.addEventListener('input', show);
+  form.addEventListener('submit', e => e.preventDefault());
+  show(); // 뒤로 가기로 돌아와 칸에 숫자가 남아 있을 때
+}
+
+// "우리 학원에 맞나요": '아니요'를 고른 질문마다 지금 맞지 않는 까닭을 적습니다.
+const FIT = {
+  mc: '단답형과 서술형은 손으로 채점해야 하고, 그 점수를 더하는 기능도 없습니다.',
+  twice: '시험이 드물면 정답을 넣고 답안지를 인쇄하는 시간이 손으로 채점하는 시간보다 길 수 있습니다.',
+  printer: '시험마다 학생 수만큼 인쇄해야 해서 프린터가 없으면 쓰기 어렵습니다.',
+};
+// v: { mc, twice, printer } 값은 'y', 'n' 또는 빈 값
+export function fitAnswer(v) {
+  const keys = Object.keys(FIT), no = keys.filter(k => v[k] === 'n');
+  if (no.length) return { show: 'no', text: `지금은 맞지 않습니다. ${no.map(k => FIT[k]).join(' ')}` };
+  return { show: keys.every(k => v[k] === 'y') ? 'yes' : 'ask' };
+}
+
+export function wireFit(form, out) {
+  const show = () => {
+    const picked = [...form.querySelectorAll('input')].filter(i => i.checked), r = fitAnswer(Object.fromEntries(picked.map(i => [i.name, i.value])));
+    for (const s of out.querySelectorAll('[data-fit]')) { s.hidden = s.dataset.fit !== r.show; if (s.dataset.fit === 'no') s.textContent = r.text || ''; }
+  };
+  form.addEventListener('change', show);
+  form.addEventListener('submit', e => e.preventDefault());
+  show(); // 뒤로 가기로 돌아와 고른 답이 남아 있을 때
+}
+
+if (typeof document !== 'undefined') {
+  const fit = document.getElementById('fit-form'), form = document.getElementById('grade-time');
+  if (fit) wireFit(fit, document.getElementById('fit-out'));
+  if (form) { wireGradeTime(form); publicPage(); } // publicPage: 학원 소개를 열어 두어도 앱이 새 버전으로 바뀔 수 있게 답합니다
+}

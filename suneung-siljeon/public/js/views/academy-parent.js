@@ -3,7 +3,7 @@
 import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, WEAK, nameLabels, classConsult, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind, tidyTel } from '../domain/academy.js';
+import { FLOOR, WEAK, nameLabels, classConsult, classReports, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind, tidyTel } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
@@ -42,7 +42,7 @@ export function parentListHtml(st, data) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다.</p></div>`;
   if (!data.exams.length) return `<div class="card"><p class="muted">채점한 시험이 생기면 학부모 리포트를 만들 수 있습니다.</p></div>`;
   // 상담 먼저 할 학생이 위로 오게 정렬해요 (40% 아래 → 내려가는 중 → 평균 낮은 순)
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results, st) })));
+  const rows = consultOrder(classReports(st, data.exams, data.results));
   const risk = rows.filter(r => r.rep.floor).length, down = rows.filter(r => !r.rep.floor && r.rep.trend === 'down').length;
   const graded = rows.filter(r => r.rep.tries.length).length, L = nameLabels(st); // 같은 이름 학생의 리포트를 바꿔 보내지 않게 목록에서 구분해요
   return `<div class="card"><div class="acrow2"><h2>학부모 리포트</h2>${graded ? '<div><button class="btn" id="acsms">문자 파일 저장</button> <button class="btn" id="acprall">반 전체 인쇄</button></div>' : ''}</div>
@@ -105,7 +105,7 @@ function summaryCard(c) {
 
 // 반 전체 리포트: 상담 순서대로 학생마다 한 장씩 모아 인쇄해요
 function parentAll(ctx, st, data, back) {
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, data.exams, data.results, st) }))).filter(r => r.rep.tries.length);
+  const rows = consultOrder(classReports(st, data.exams, data.results)).filter(r => r.rep.tries.length);
   app.innerHTML = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(ctx.cls.name)} 전체 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>
     <p class="muted">${rows.length}명 · 상담 순서대로 정렬되어 있습니다. 인쇄하면 학생별로 한 장씩 출력됩니다.</p>
     ${summaryCard(classConsult(rows))}
@@ -138,7 +138,7 @@ export function parentOne(ctx, s, data, back, st) {
     ${s.parent_contact ? `<p class="muted small">학부모 연락처: ${esc(s.parent_contact)}</p>` : ''}
     <p class="muted small">수능실전은 문자를 보내지 않습니다. 내용을 확인한 뒤 선생님 휴대폰에서 직접 보내 주세요.</p></div>`;
   // 상담 순서(목록 순서)에서 다음 학생
-  const order = rep.tries.length && st ? consultOrder(st.map(p => ({ s: p, rep: parentReport(p, data.exams, data.results, st) }))).filter(r => r.rep.tries.length).map(r => r.s) : [];
+  const order = rep.tries.length && st ? consultOrder(classReports(st, data.exams, data.results)).filter(r => r.rep.tries.length).map(r => r.s) : [];
   const at = order.findIndex(p => p.id === s.id), next = at >= 0 ? order[at + 1] : null;
   app.innerHTML = head + body + (next ? '<button class="btn" id="acnext">다음 학생</button>' : '');
   $('#acnext')?.addEventListener('click', () => { parentOne(ctx, next, data, back, st); globalThis.scrollTo?.(0, 0); });

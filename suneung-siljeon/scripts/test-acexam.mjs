@@ -70,6 +70,11 @@ const jobs = {
     const b = p.locator('#acregrade'); ok('점수가 안 맞으면 알려 줌', (await b.count()) === 1);
     if (await b.count()) { await b.click(); await p.waitForTimeout(350); ok('버튼으로 다시 채점', (await scores(p)) === '100,100' && !(await b.count()), await scores(p)); }
   },
+  async '다시 채점이 방금 고친 답을 되돌리지 않음'() {
+    const p = await open([res(0, K, 40, [1]), res(1, K, 40, [1])]), v = '2' + K.slice(1);
+    await p.rows.nth(0).fill(v); await p.rows.nth(1).click(); await p.waitForTimeout(250); await p.click('#acregrade'); await p.waitForTimeout(350);
+    const r = await p.db('ac_results'); ok('고친 답은 그대로, 다른 학생만 다시 채점', r[0].answers.join('') === v && r.map(q => q.score).join() === '95,100', r.map(q => q.answers.join('') + q.score).join());
+  },
   async '문항 수를 줄였다 되돌리기'() {
     const p = await open(R()); await p.edit(); await p.fill('#acx [name=n]', '2'); await p.saveForm();
     ok('채점 결과가 있으면 줄이기 전에 물어봄', /20문항에서 2문항/.test(await p.dlg()), await p.dlg());
@@ -99,7 +104,7 @@ const jobs = {
     ok('옛 배점으로 돌아가지 않음', (await p.inputValue('#acx [name=p]')) === v && !/배점 합계 125점/.test(await p.textContent('#acx')), await p.inputValue('#acx [name=p]'));
   },
   async '모두 저장 중에 고친 답'() {
-    const p = await open(); await p.set('__slow', 250); for (let j = 0; j < 3; j++) await p.rows.nth(j).fill('1'.repeat(20));
+    const p = await open(); await p.set('__slow', 250); for (let j = 0; j < 3; j++) await p.rows.nth(j).fill('1'.repeat(19)); // 다 적은 줄은 자동으로 저장되니 한 문항씩 덜 적어요
     await p.click('#acsaveall'); await p.waitForTimeout(400); await p.rows.nth(0).fill(K); await p.waitForTimeout(900);
     ok('고친 답이 남으면 화면을 넘기지 않음', (await p.rows.count()) === 5 && (await p.rows.nth(0).inputValue()) === K, await p.toasts());
     ok('모두 저장되었다고 하지 않음', !/모두 저장되었습니다/.test(await p.toasts()));
@@ -113,6 +118,41 @@ const jobs = {
     ok('나머지 학생은 저장하고 누구를 뺐는지 알림', (await p.db('ac_results')).length === 2 && /나머지는 저장했습니다/.test(await p.toasts()), await p.toasts());
     await p.rows.nth(0).fill(K); await p.click('#acsaveall'); await p.waitForTimeout(400);
     ok('답이 모자란 학생을 저장 뒤에 알림', (await p.db('ac_results')).length === 3 && /19\/20/.test(await p.toasts()), await p.toasts());
+  },
+  async '화면이 닫혀도 저장하지 않은 답이 남음'() {
+    const p = await open([res(0, K, 100)]), draft = () => p.evaluate(() => localStorage.getItem('md.acGradeDraft'));
+    const away = async () => { for (const v of ['acdemo', 'academy']) { await p.evaluate(v => { location.hash = '#' + v; }, v); await p.waitForFunction(v => document.body.dataset.view === v, v); } await p.waitForSelector('[data-x=e1]'); };
+    await p.rows.nth(1).fill(K.slice(0, 19)); await p.rows.nth(2).fill(K.slice(0, 7)); await away();
+    ok('시험 목록에서 저장하지 않은 답을 알림', /저장하지 않은 답 2명/.test(await p.textContent('[data-x=e1]')), await p.textContent('[data-x=e1]'));
+    await p.click('[data-x=e1]'); await p.waitForSelector('#acdraft:not([hidden])');
+    ok('다시 열면 적던 답이 그대로', (await p.rows.nth(1).inputValue()) === K.slice(0, 19) && (await p.rows.nth(2).inputValue()) === K.slice(0, 7) && (await p.rows.nth(0).inputValue()) === K);
+    await p.click('#acsaveall'); await p.waitForSelector('#acallone'); ok('저장하면 적어 둔 것이 비워짐', (await p.db('ac_results')).length === 3 && (await draft()) === '{}', await draft());
+    await p.click('[data-xt=grade]'); await p.waitForSelector('.acgr input'); await p.rows.nth(3).fill(K.slice(0, 5)); await p.click('#acback'); await p.click('.dlg [data-a="1"]'); await p.waitForSelector('[data-x=e1]');
+    ok('저장하지 않고 이동하면 되살아나지 않음', !/저장하지 않은 답/.test(await p.textContent('[data-x=e1]')) && (await draft()) === '{}', await draft());
+  },
+  async '다 적은 줄은 칸을 떠나면 저장'() {
+    const p = await open(), state = j => p.locator('.acgr .acsc').nth(j).innerText(); await p.set('__slow', 300);
+    await p.rows.nth(0).fill(K); await p.rows.nth(1).click(); ok('저장하는 동안 줄에 표시', /저장 중/.test(await state(0)), await state(0));
+    await p.waitForTimeout(500); ok('Enter 없이 저장', (await scores(p)) === '100' && /저장됨/.test(await state(0)), await state(0));
+    await p.rows.nth(1).fill(K.slice(0, 12)); await p.rows.nth(2).click(); await p.waitForTimeout(400); ok('덜 적은 줄은 저장하지 않음', (await scores(p)) === '100' && /12\/20[\s\S]*저장 전/.test(await state(1)), await state(1));
+    await p.evaluate(() => { window.__fail = (op, t) => op === 'upsert' && t === 'ac_results'; }); await p.rows.nth(2).fill(K); await p.rows.nth(3).click(); await p.waitForTimeout(400);
+    ok('실패한 줄에 다시 저장 단추', /저장 실패/.test(await state(2)), await state(2)); await p.set('__fail', null); await p.locator('[data-re]').click(); await p.waitForTimeout(500);
+    ok('그 줄만 다시 저장', (await scores(p)) === '100,100' && /저장됨/.test(await state(2)) && /저장 전/.test(await state(1)), await scores(p));
+    await p.rows.nth(1).fill(''); await p.rows.nth(4).fill(K); await p.click('[data-xt=report]'); await p.waitForSelector('#acallone'); ok('마지막 줄을 적고 바로 성적표를 눌러도 묻지 않고 반영', (await p.locator('.actable tbody tr').count()) === 3);
+  },
+  async '답을 지우고 저장'() {
+    const p = await open(R()); await p.rows.nth(0).fill(''); await p.rows.nth(0).press('Enter'); await p.waitForSelector('.toast button'); ok('한 줄은 지우고 되돌리기를 보여 줌', (await p.db('ac_results')).length === 2);
+    await p.waitForTimeout(450); await p.click('.toast button'); await p.waitForFunction(() => document.querySelector('#acdone').textContent.startsWith('3/'));
+    ok('되돌리면 답과 점수가 돌아옴', (await p.rows.nth(0).inputValue()) === K && (await p.db('ac_results')).length === 3);
+    await p.rows.nth(1).fill(''); await p.click('#acsaveall'); ok('모두 저장은 지우기 전에 물어봄', /1명\(나래솔\)/.test(await p.dlg()), await p.dlg());
+    await p.click('.dlg [data-a="0"]'); ok('취소하면 그대로', (await p.db('ac_results')).length === 3);
+  },
+  async '개인 성적표 모두 인쇄와 답안지 고르기'() {
+    const p = await open(R(), { answers: [...[...K].map(Number).slice(0, 19), 0] }); await p.click('[data-xt=report]'); await p.waitForSelector('#acallone');
+    ok('정답이 없는 문항을 알림', /정답이 없는 문항: 20번/.test(await p.textContent('#app'))); await p.click('#acallone'); await p.waitForSelector('#acones');
+    ok('채점한 학생마다 한 장', (await p.locator('#acones > .acone').count()) === 3 && /19\/19/.test(await p.textContent('#acones')));
+    await p.click('#acback'); await p.click('[data-xt=print]'); await p.waitForSelector('#acwho'); await p.selectOption('#acwho', 'todo'); ok('채점 전 학생만', (await p.locator('.acsheet2').count()) === 2);
+    await p.selectOption('#acwho', 's4'); ok('한 명만', (await p.locator('.acsheet2').count()) === 1 && /마루한/.test(await p.textContent('.acsheet2'))); await p.selectOption('#acwho', 'blank'); ok('이름 없는 여분', (await p.textContent('.acsheet2 .acname b')).trim() === '');
   },
 };
 try {

@@ -25,3 +25,7 @@
 /* 좁은 화면에서는 기록 글을 다음 줄로 내려 이름이 보이게 해요 */
 @media screen and (max-width:520px){.s2-sh{grid-template-columns:auto minmax(0,1fr)}.s2-sh em{grid-column:1/-1}.s2-sh b{white-space:normal}}
 @media (min-width:640px){.quick.fcentry{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
+/* 암기 카드: 하루에 새로 볼 장수 (views/cards.js) */
+.fcquota{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:640px;margin:12px auto 0;font-size:14px}
+.fcquota select{width:auto;padding:8px 10px}
+.fcquota p{flex:1 0 100%;margin:0;text-align:center}

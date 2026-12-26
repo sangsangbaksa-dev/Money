@@ -117,7 +117,7 @@ export function home() {
   selectDay(6);
 }
 
-// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목.
+// 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목 → 시험 본 날이 이틀까지면 같은 과목 한 번 더.
 export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [], scope = null }) {
   if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
@@ -135,6 +135,11 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day,
     if (Number.isFinite(n) && n > 7 && (!old || n > old.n)) old = { sub, n };
   }
   if (old) return { kind: 'stale', ...old, text: `${old.sub} 시험 본 지 ${old.n}일`, btn: '한 번 풀어 보기' };
+  // 막 시작한 학생: 방금 본 과목을 한 번 더. 분석은 같은 과목 3번째 기록부터 구간을 보여 줘요(records.js의 thin)
+  const last = recs.filter(r => r && r.subject).at(-1);
+  const n = last ? recs.filter(r => r?.subject === last.subject).length : 0;
+  // 하루 전 과목을 보면 기록이 한꺼번에 여러 개 생겨서, 기록 수가 아니라 시험 본 날로 세요
+  if (last && n <= 2 && new Set(recs.map(r => r?.date)).size <= 2) return { kind: 'more', sub: last.subject, n, text: `${last.subject} ${n + 1}번째 시험`, btn: '한 과목 연습' };
   return null;
 }
 
@@ -146,6 +151,7 @@ function homeStep(records, targets, dueN, scope) {
   if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
   if (step?.kind === 'stale') return { ...step, label: step.sub, title: `${step.n}일 만의 연습`, detail: '지난 시험과 같은 과목으로 다시 시작하세요.', btn: '한 과목 연습' };
+  if (step?.kind === 'more') return { ...step, label: step.sub, title: step.n > 1 ? '세 번째 시험' : '두 번째 시험', detail: '같은 구성의 시험 3회부터 분석에서 자주 틀리는 구간을 볼 수 있습니다.' };
   return { kind: 'exam' };
 }
 
@@ -176,7 +182,8 @@ function runNext(n, rec) {
   } else {
     const choice = subjects[k]?.choices?.indexOf(rec?.choice);
     if (choice >= 0) cfg[k + 'C'] = choice;
-    if (k) store.set('cfg', { ...cfg, sys, ...(k === 'math' ? { mathLayout: rec?.mathLayout === 'sample28' || !rec ? 'sample28' : 'practice', mathLayoutChosen: !!rec } : {}), scope: 'one', subject: k, cpk: k });
+    // 수학 배열은 건드리지 않아요. 배열이 안 적힌 기록(옛 기록·기출 배열)에 맞추면 그 뒤 새 시험까지 모두 옛 배열로 시작해요
+    if (k) store.set('cfg', { ...cfg, sys, scope: 'one', subject: k, cpk: k });
     store.set('lastMode', 'suneung');
   }
   go('setup');

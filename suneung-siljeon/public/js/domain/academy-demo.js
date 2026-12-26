@@ -3,10 +3,10 @@
 import { grade } from '../lib/academy.js';
 
 const N = 20, KEY = [3, 1, 4, 2, 5, 2, 3, 1, 5, 4, 1, 3, 2, 4, 5, 3, 2, 1, 4, 5];
-const TAGS = ['일차함수', '연립방정식', '도형의 닮음', '확률'];
-// 문항 1~5 일차함수, 6~10 연립방정식, 11~15 도형의 닮음, 16~20 확률
+const TAGS = ['주제와 제목', '어법', '빈칸 추론', '순서와 삽입'];
+// 고2 영어 독해. 문항 1~5 주제와 제목, 6~10 어법, 11~15 빈칸 추론, 16~20 순서와 삽입
 const tagOf = i => TAGS[Math.floor(i / 5)];
-const EXAMS = [['1주차 단원평가', 14], ['2주차 단원평가', 7], ['3주차 단원평가', 0]];
+const EXAMS = [['1주차 모의고사', 14], ['2주차 모의고사', 7], ['3주차 모의고사', 0]];
 
 // 이름, 시험마다 틀린 문항 수(null은 그 시험 결과 없음), 약한 유형 순서
 // 한예린은 2주째에 들어온 학생, 정우진은 마지막 시험을 빠진 학생, 최하은은 마지막에 크게 떨어진 학생,
@@ -33,9 +33,9 @@ function answersFor(wrong, order, e) {
 
 // 돌려주는 것: { org, cls, roster, data: { exams(최신순), results: {examId: {rosterId: result}} } }
 export function demoClass(now = new Date()) {
-  const roster = KIDS.map(([name], i) => ({ id: `demo-s${i + 1}`, name, grade: '중2', parent_contact: '', user_id: null }));
+  const roster = KIDS.map(([name], i) => ({ id: `demo-s${i + 1}`, name, grade: '고2', parent_contact: '', user_id: null }));
   const exams = EXAMS.map(([title, back], e) => ({
-    id: `demo-x${e + 1}`, class_id: 'demo-c', org_id: 'demo-o', title, subject: '수학', exam_date: day(now, back),
+    id: `demo-x${e + 1}`, class_id: 'demo-c', org_id: 'demo-o', title, subject: '영어', exam_date: day(now, back),
     n: N, choices: 5, answers: [...KEY], points: Array(N).fill(5), tags: KEY.map((_, i) => tagOf(i)),
   }));
   const results = {};
@@ -47,5 +47,5 @@ export function demoClass(now = new Date()) {
       results[x.id][sid] = { id: `demo-r${e + 1}-${i + 1}`, roster_id: sid, answers, ...grade(x, answers) };
     });
   });
-  return { org: { id: 'demo-o', name: '예시 학원', role: 'owner' }, cls: { id: 'demo-c', name: '예시 반', grade: '중2' }, roster, data: { exams: [...exams].reverse(), results } };
+  return { org: { id: 'demo-o', name: '예시 학원', role: 'owner' }, cls: { id: 'demo-c', name: '예시 반', grade: '고2' }, roster, data: { exams: [...exams].reverse(), results } };
 }

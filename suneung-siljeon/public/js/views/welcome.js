@@ -11,7 +11,7 @@ export function welcome() {
   const choices = [
     ['setup', 'exam', '실전 연습', '전과목 또는 한 과목'],
     ['records', 'stats', '성적 분석', '과목별 기록과 점수 변화'],
-    ['tools', 'notes', '학습 도구', '진도·복습부터 시간 배분까지'],
+    ['tools', 'notes', '학습 도구', '진도 관리와 시간 배분표'],
   ];
   app.innerHTML = `
   <header class="access-nav">
@@ -23,13 +23,15 @@ export function welcome() {
       <p>2028학년도 수능</p>
       <h1 id="install-title">수능 시간표대로<br>푸는 모의고사</h1>
       <a href="./#setup" class="btn pri big">실전 모의고사 시작 ${icon('arrow')}</a>
-      <small>OMR 마킹 · 시험장 소리 · 자동 채점 · 오답노트</small>
+      <small>OMR에 마킹하고 정답표 사진이나 번호 입력으로 채점합니다.</small>
     </div>
     <img src="img/exam-morning.webp" width="1536" height="1024" alt="고사실 시계와 시험 책상" fetchpriority="high">
   </section>
   <nav class="install-more" aria-label="가입 없이 이용하기">
-    <a href="intro.html#room">${icon('sound')}시험장 소리</a>
+    <a href="sound.html">${icon('sound')}수능 타종 소리</a>
+    <a href="omr.html">${icon('print')}OMR 답안지 인쇄</a>
     <a href="2028.html">${icon('study')}2028 시간표</a>
+    <a href="academy.html">${icon('grid')}학원용 안내</a>
   </nav>
   <section class="install-choices">
     <h2>${member ? '바로 가기' : '무료 가입 후 시작하기'}</h2>

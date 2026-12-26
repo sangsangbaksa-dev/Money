@@ -38,7 +38,14 @@ await ok('빈 클릭이 앞 재시험 결과를 버리지 않음', async () => {
   await bZ.onclick(); // 명단에 없는 학생 버튼: 요청 없이 끝나요
   release(); await pA;
   assert.match(host.innerHTML, /가 맞춤 재시험/);
-  assert.match(host.innerHTML, /새 문항/);
+  assert.match(host.innerHTML, /새 문항/); assert.ok(!host.innerHTML.includes('확인 필요'));
+});
+// 1-2) 검산을 못 한 재시험은 문항보다 먼저 눈에 띄게 알리고, 그 줄은 학생 종이에 인쇄하지 않아요(css/academy.css)
+await ok('검산 못 한 재시험 안내가 문항 위에 나옴', async () => {
+  const x = { id: 'e2', n: 2, subject: '영어', title: '단원평가', answers: [1, 2], tags: ['관계사', '관계사'] }, host = els['#acrt'] = fakeEl(), b = fakeEl({ dataset: { rt: 'a' } });
+  many['[data-rt]'] = [b]; globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ text: '1. I met a girl _____ sings.\n---\n1번 정답 ①', check: 'unchecked' }) });
+  T.wireType({ org: { name: '학원' }, cls: { name: '1반', grade: '' } }, x, [{ id: 'a', name: '가' }], { a: { answers: [3, 3], score: 0 } }, noop); await b.onclick();
+  const h = host.innerHTML; assert.match(h, /I met a girl _____ sings/); assert.ok(h.indexOf('acrtcheck') > 0 && h.indexOf('확인 필요') < h.indexOf('acrtq')); assert.match(await import('node:fs').then(f => f.readFileSync(new URL('../public/css/academy.css', import.meta.url), 'utf8')), /@media print\{[^}]*\.acrtcheck/);
 });
 
 // 2) 학부모 리포트: 문자 글 길이 안내, 유형 막대 취약 표시

@@ -4,9 +4,10 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { nzStart } from '../services/sound.js';
 import { quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
@@ -48,6 +49,7 @@ export function askCardHTML() {
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">물어보기</button></div>
+    <p class="muted small">물어보기를 누르면 질문과 사진을 Google의 AI로 보냅니다. 이름이 보이지 않게 올려 주세요.</p>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
@@ -67,6 +69,7 @@ export async function runPlan(btn) {
 }
 export function bindAsk() {
   fileKeys($('#askimg'));
+  followBox($('#askout'), { subject: $('#asksub').value, topic: '', prev: store.get('lastAsk', '') }); // 전에 받은 답이 보이면 거기에도 이어 물을 수 있어요
   $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진 선택 완료' : ''; };
   $('#aiask').onclick = async e => {
     // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
@@ -76,7 +79,7 @@ export function bindAsk() {
     let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast(badPhoto(f)); } finally { btn.disabled = false; } }
     if (!current() || !btn.isConnected) return;
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
-    if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
+    if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); followBox(o, { subject, topic: question || '사진 속 문제', prev: j.text }); }
   };
 }
 // 집중이 끝나거나 할 일을 체크해 화면을 다시 그려도, 실전쌤에게 적던 질문·고른 사진과 할 일 칸의 글은 남겨요
@@ -180,7 +183,7 @@ export function study() {
     if (b.dataset.i) { list[k].done = !td[at].done; setTodayTodos(list, t); return study(); }
     const same = accountGuard(), had = list.filter(x => x.t === was).length, [item] = list.splice(k, 1);
     setTodayTodos(list, t); study(); tdDel = performance.now();
-    toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); study(); });
+    toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); if (document.body.dataset.view === 'study') study(); });
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); e.target.reset(); study(); };
@@ -240,7 +243,7 @@ function studySaved() {
 }
 export function addStudy(subject, sec, manual = false, date = today()) {
   if (sec < 30) return false;
-  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-2000), { durable: true })) return false;
+  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-STUDY_MAX), { durable: true })) return false;
   studySaved(); return true;
 }
 // 기록과 타이머 종료는 함께 저장합니다. 저장에 실패하면 타이머 원본을 유지하고 완료 시각을 고정합니다.
@@ -259,7 +262,7 @@ export function finishStudyTimer(timerKey, subject, days) {
   }
   const ids = new Set(rows.map(r => r.id)); // 일부 원상 복구마저 막혔을 때 재시도해도 같은 시간이 두 번 남지 않습니다.
   const entries = [['md.' + timerKey, 'null']];
-  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-2000))]);
+  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-STUDY_MAX))]);
   const result = store.restore(entries, { flushMemory: false });
   if (!result.ok) return false;
   if (rows.length) studySaved();

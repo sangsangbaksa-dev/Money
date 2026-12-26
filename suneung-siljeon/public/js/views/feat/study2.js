@@ -161,7 +161,7 @@ export function register(api) {
       toast('마지막 기록을 지웠습니다.', 'undo', () => {
         const d2 = loadSets(), s2 = d2.sets.find(x => x.id === s.id), now = s2?.logs[at]; if (!same() || !s2) return;
         if (!now || now.d !== log.d || now.n !== log.n || now.ok !== log.ok) { s2.logs.splice(at, 0, log); saveSets(d2); } // 그사이 같은 기록을 다시 적었으면 또 넣지 않아요
-        setsView();
+        if (document.body.dataset.view === 'st-sets') setsView();
       });
     });
     $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 삭제하시겠습니까?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));
@@ -169,7 +169,12 @@ export function register(api) {
 
   // ───────── 하루 돌아보기 ─────────
   const loadRef = () => { const v = store.get('reflect', {}); return isObj(v) ? v : {}; };
-  const saveRef = r => { const keys = Object.keys(r).filter(isDay).sort(); const out = {}; keys.slice(-120).forEach(k => (out[k] = r[k])); store.set('reflect', out); };
+  // 최근 120일은 늘 남기고, 그 앞은 글이 아주 많지 않으면(30만 자) 400일까지 남겨요. 120일에서 자르면 이어 쓴 날수도 120에서 멈춰요
+  const saveRef = r => {
+    const out = {}; let left = 3e5;
+    Object.keys(r).filter(isDay).sort().slice(-400).reverse().every((k, i) => { left -= JSON.stringify(r[k]).length; if (i >= 120 && left < 0) return false; out[k] = r[k]; return true; });
+    store.set('reflect', out);
+  };
   const refStreak = r => { let n = 0, d = today(); if (!r[d]) d = addDays(d, -1); while (isObj(r[d])) { n++; d = addDays(d, -1); } return n; };
 
   const REF = ['learn', 'stuck', 'next'], refText = v => JSON.stringify(REF.map(k => String(v?.[k] ?? '')));
