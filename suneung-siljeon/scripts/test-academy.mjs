@@ -307,14 +307,14 @@ await test('classConsult: 반 상담 요약', () => {
   assert.deepEqual(c.weak[0], { t: '확률', k: 2 });
   assert.equal(D.classConsult([]).avg, null);
 });
-await test('parentReport.missed: 첫 응시 뒤 빠진 시험만', () => {
+await test('parentReport.missed: 첫 응시 뒤 기록이 없는 시험만, 안 봤다고 단정하지 않음', () => {
   const X = (id, d) => ({ id, title: id, exam_date: d, n: 1, answers: [1], tags: [''] });
   const ex = [X('a', '2026-11-01'), X('b', '2026-11-08'), X('c', '2026-11-15'), X('d', '2026-11-22')];
   const R = { answers: [1], score: 100, max: 100 };
   const res = { a: { o: R }, b: { s: R, o: R }, c: { o: R }, d: { s: R, o: R } };
   const rep = D.parentReport({ id: 's' }, ex, res);
   assert.deepEqual(rep.missed.map(x => x.id), ['c']);
-  assert.ok(D.consultPoints(rep).some(t => t.includes('시험 1번에 응시하지 않았습니다')));
+  assert.ok(D.consultPoints(rep).some(t => t.includes('시험 1번의 채점 기록이 없습니다'))); assert.ok(!D.consultPoints(rep).some(t => /응시하지 않|결시/.test(t)));
   assert.deepEqual(D.parentReport({ id: 'z' }, ex, res).missed, []);
 });
 await test('classConsultText: 원장님 보고 글', () => {
@@ -401,7 +401,7 @@ await test('rushTail·keyCheck: 문항 수·점수가 비어 있어도 엉뚱하
 });
 
 const BK = await import('../public/js/domain/academy-book.js');
-await test('gradeBook: 날짜순 시험, 결시·평균·등수·최근 변화·크게 떨어짐', () => {
+await test('gradeBook: 날짜순 시험, 기록 없음·평균·등수·최근 변화·크게 떨어짐', () => {
   const st = [{ id: 'a', name: '나윤' }, { id: 'b', name: '가람' }, { id: 'c', name: '다솜' }];
   const ex = [{ id: 'x2', title: '2차', exam_date: '2026-12-10' }, { id: 'x1', title: '1차', exam_date: '2026-12-01' }, { id: 'x3', title: '빈 시험', exam_date: '2026-12-15' }];
   const res = { x1: { a: { score: 80, max: 100 }, b: { score: 9, max: 10 } }, x2: { a: { score: 60, max: 100 }, b: { score: 95, max: 100 } }, x3: {} };
@@ -423,7 +423,7 @@ await test('gradeBook: 명단·시험이 비어도 깨지지 않아요', () => {
   assert.equal(BK.bookCsvRows(bk).length, 2);
 });
 
-await test('classSummary: 최근 시험 평균과 앞 시험 대비 변화, 결시', () => {
+await test('classSummary: 최근 시험 평균과 앞 시험 대비 변화, 기록 없는 학생', () => {
   const st = [{ id: 'a', name: '나윤' }, { id: 'b', name: '가람' }];
   const ex = [{ id: 'x2', title: '2차', exam_date: '2026-12-10' }, { id: 'x1', title: '1차', exam_date: '2026-12-01' }];
   const s = BK.classSummary(st, ex, { x1: { a: { score: 80, max: 100 }, b: { score: 90, max: 100 } }, x2: { a: { score: 60, max: 100 } } });
@@ -441,7 +441,7 @@ await test('gradeBook: 마지막 시험을 빠진 학생은 최근 변화를 계
 });
 
 // academy-book 12-20
-await test('gradeBook: 늦게 들어온 학생은 들어오기 전 시험을 결시로 세지 않아요', () => {
+await test('gradeBook: 늦게 들어온 학생은 처음 기록 전 시험을 기록 없음으로 세지 않아요', () => {
   const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
   const ex = [{ id: 'x1', exam_date: '2026-12-01' }, { id: 'x2', exam_date: '2026-12-05' }, { id: 'x3', exam_date: '2026-12-09' }];
   const bk = BK.gradeBook(st, ex, { x1: { a: { score: 90, max: 100 } }, x2: { a: { score: 80, max: 100 } }, x3: { a: { score: 70, max: 100 }, b: { score: 60, max: 100 } } });
@@ -651,7 +651,7 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
     ], '2026-12-20');
     const L = t.split('\n');
     assert.equal(L.length, 3);
-    assert.equal(L[1], '중2 A반: 최근 12-18 단원평가 평균 72점 (▲3) · 채점 18/20명 · 떨어진 학생 2명 · 결시 2명 · 새 시험 1개 채점 전');
+    assert.equal(L[1], '중2 A반: 최근 12-18 단원평가 평균 72점 (▲3) · 채점 18/20명 · 떨어진 학생 2명 · 기록 없음 2명 · 새 시험 1개 채점 전');
     assert.equal(L[2], '중3 B반: 채점한 시험 없음 · 학생 5명');
   });
 }
@@ -675,7 +675,7 @@ await test('classSummary 채점: 같은 날이거나 앞선 빈 시험은 새 �
   await test('반 공지 글: 이름 없이 평균과 많이 틀린 문항만', () => {
     const x = { title: '단원평가', n: 4, answers: [1, 2, 0, 4] };
     const t = D3.classNotice(x, { got: [{}, {}, {}], avg: 62.5, max: 100, rate: [90, 30, 0, 55] });
-    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('응시 3명 · 반 평균 62.5점'));
+    assert.ok(t.includes('[단원평가] 결과 안내') && t.includes('채점한 학생 3명 · 반 평균 62.5점'));
     assert.ok(!D3.classNotice(x, { got: [{}, {}], avg: 70, max: 100, rate: [90, 30, 0, 55] }).includes('평균'), '2명이면 평균 빼요');
     assert.ok(t.includes('많이 틀린 문항: 2번, 4번'), t);
     assert.ok(!t.includes('3번'), '정답 없는 문항은 빼요');

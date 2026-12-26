@@ -172,7 +172,7 @@ async function classPage() {
   } catch (e) { if (!stale(my)) loadFail(e, classPage); return; }
   if (stale(my)) return;
   ex = [...ex].sort((a, b) => byExam(b, a)); // 최신 시험이 위로
-  const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'book' ? bookHtml(st, pr) : at.tab === 'roster' ? `
+  const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'book' ? bookHtml(st, pr, ex) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
     ${rosterTable(st)}
   </div>

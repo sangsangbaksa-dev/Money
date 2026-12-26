@@ -56,7 +56,7 @@ await ok('점수 없는 학생 0점으로 표시하지 않음', () => {
   const h = T.typeHtml(x, st, byR);
   assert.match(h, /<td>가<\/td><td>85\.3<\/td>/);
   assert.match(h, /<td>나<\/td><td>-<\/td>/);
-  assert.match(h, /아직 채점하지 않은 학생 1명/);
+  assert.match(h, /채점 기록이 없는 학생 1명/);
 });
 
 // 4) 유형·정답·채점이 비었을 때 안내 카드

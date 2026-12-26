@@ -25,8 +25,8 @@ export function register(api) {
   api.addView('ai-quiz', quizView, 'ai');
   api.addView('ai-vocab', vocabView, 'ai');
   api.addView('ai-pacecoach', paceView, 'ai');
-  api.addTool({ id: 'ai-quiz', view: 'ai-quiz', group: 'ai', icon: 'aiquiz', title: '개념 퀴즈', sub: '과목·단원·난이도를 고르면 객관식 5문제로 개념을 확인합니다' });
-  api.addTool({ id: 'ai-vocab', view: 'ai-vocab', group: 'ai', icon: 'aivocab', title: '영단어 학습장', sub: '주제나 지문에서 수능 핵심 어휘 10개를 뽑아 외웁니다' });
+  api.addTool({ id: 'ai-quiz', view: 'ai-quiz', group: 'ai', icon: 'aiquiz', title: '개념 퀴즈', sub: '과목·단원·난이도를 고르면 객관식 문제로 개념을 확인합니다' });
+  api.addTool({ id: 'ai-vocab', view: 'ai-vocab', group: 'ai', icon: 'aivocab', title: '영단어 학습장', sub: '주제나 지문에서 수능 핵심 어휘를 10개까지 뽑아 외웁니다' });
   api.addTool({ id: 'ai-pacecoach', view: 'ai-pacecoach', group: 'ai', icon: 'aipace', title: '시간 배분 코치', sub: '내 시험 기록의 시간·오답 분포로 다음 시험 시간 전략을 짭니다' });
 
   // ───────── 1. 개념 퀴즈 ─────────
@@ -35,6 +35,13 @@ export function register(api) {
   const lvName = v => (LV.find(x => x[0] === v) || LV[1])[1];
   const qSets = () => arr(store.get(QK, [])).filter(s => s && s.id && Array.isArray(s.questions)).map(s => ({ ...s, questions: s.questions.filter(q => q && typeof q === 'object') }));
   const qWrong = () => arr(store.get(QW, [])).filter(w => w && w.id && w.q && Array.isArray(w.choices));
+  // "답이 이상함"으로 표시한 문제. 이름이 Draft로 끝나는 키는 계정에 올리지 않아서(lib/account.js) 이 기기에만 남아요. 서버로도 보내지 않아요
+  // 표시한 문제는 채점과 틀린 문제 모음에서 빠지고, 새 퀴즈에 또 나와도 걸러요
+  const QB = 'ai2.quizBadDraft', badKey = q => String(q ?? '').toLowerCase().replace(/[\s.,?!'\"“”‘’]/g, '').slice(0, 160);
+  const badList = () => arr(store.get(QB, [])).filter(v => typeof v === 'string'), isBad = q => badList().includes(badKey(q));
+  const setBad = (q, on) => { const k = badKey(q), l = badList().filter(v => v !== k); store.set(QB, (on ? [k, ...l] : l).slice(0, 200)); };
+  const tally = s => { const l = s.questions.map((q, i) => ({ q, ok: arr(s.picks)[i] === q.answer })).filter(x => !isBad(x.q.q)); return { n: l.length, right: l.filter(x => x.ok).length }; };
+  const wrongOn = () => qWrong().filter(w => !isBad(w.q));
   const choiceBtns = (qi, q, pick, graded) => arr(q.choices).map((c, ci) => {
     const n = ci + 1, cls = graded ? (n === q.answer ? 'ok' : n === pick ? 'bad' : '') : pick === n ? 'on' : '';
     return `<button class="ai2-ch ${cls}" data-qi="${qi}" data-n="${n}" aria-pressed="${pick === n}" ${graded ? 'disabled' : ''}><i>${n}</i><span>${esc(c)}</span></button>`;
@@ -43,7 +50,8 @@ export function register(api) {
     const seed = Date.now(); // 지우고 다시 만들어도 저장해 둔 답이 아니라 새 문제를 받도록
     const j = await askAI('quiz', { subject, unit, level, seed }, btn);
     if (!j || !Array.isArray(j.questions) || !j.questions.length) return;
-    const set = { id: uid(), at: Date.now(), subject, unit, level, questions: j.questions.slice(0, 5), picks: [], graded: false, score: 0 };
+    const questions = j.questions.filter(q => q && !isBad(q.q)).slice(0, 5); if (!questions.length) return toast('이상하다고 표시한 문제만 다시 나왔습니다. 단원을 바꿔 다시 눌러 주세요.');
+    const set = { id: uid(), at: Date.now(), subject, unit, level, questions, picks: [], graded: false, score: 0, ...(j.check ? { unchecked: true } : {}) }; // unchecked: 서버가 정답 검산을 못 마침
     keep(QK, [set, ...qSets()], 20);
     if (document.body.dataset.view === 'ai-quiz') go('ai-quiz', set.id); // 기다리는 사이 다른 화면으로 갔으면 끌고 오지 않아요
   }
@@ -52,10 +60,10 @@ export function register(api) {
     if (arg === 'wrong') return quizWrongView();
     const sets = qSets(), cur = arg ? sets.find(s => s.id === arg) : null;
     if (cur) return quizPlay(cur);
-    const pref = { subject: '수학', unit: '', level: 'mid', ...(store.get('ai2.quizPref', {}) || {}) }, wrongOpen = qWrong().filter(w => !w.done).length;
+    const pref = { subject: '수학', unit: '', level: 'mid', ...(store.get('ai2.quizPref', {}) || {}) }, wrongOpen = wrongOn().filter(w => !w.done).length;
     const root = frame('개념 퀴즈', 'ai-quiz', `
       <section class="card">
-        <div class="ch"><h3>새 퀴즈 만들기</h3><span class="muted">객관식 5문제</span></div>
+        <div class="ch"><h3>새 퀴즈 만들기</h3><span class="muted">객관식 최대 5문제</span></div>
         <div class="ai2-form">
           <label>과목 ${subjSelect('qsub', pref.subject)}</label>
           <label>단원·개념 <input id="qunit" maxlength="40" value="${esc(pref.unit)}" placeholder="예: 조건부확률, 광합성, 관계대명사" autocomplete="off"></label>
@@ -63,7 +71,7 @@ export function register(api) {
         </div>
         <div class="airow ai2-act">${aiBtn('qmake', '퀴즈 만들기')}</div>
         ${limitNote()}
-        <p class="ai2-fine">실전쌤이 새로 만든 연습 문제입니다. 실제 기출과 다르고 가끔 틀릴 수 있으니, 해설이 이상하면 교과서로 확인해 주세요.</p>
+        <p class="ai2-fine">실전쌤이 새로 만든 연습 문제입니다. 만든 뒤 한 번 더 풀어 답이 맞지 않는 문제는 뺍니다. 그래도 틀릴 수 있으니 해설이 이상하면 교과서로 확인해 주세요.</p>
       </section>
       <section class="card">
         <div class="ch"><h3>틀린 문제 다시 보기</h3><button class="link" data-to="wrong">${wrongOpen ? `${wrongOpen}문제 보기` : '열기'}</button></div>
@@ -71,7 +79,7 @@ export function register(api) {
       </section>
       <section class="card">
         <div class="ch"><h3>지난 퀴즈</h3>${sets.length ? `<span class="muted">${sets.length}개</span>` : ''}</div>
-        ${sets.length ? `<ul class="ai2-list">${sets.map(s => `<li><button class="ai2-item" data-to="${esc(s.id)}"><b>${esc(s.subject)} · ${esc(s.unit)}</b><span>${when(s.at)} · ${lvName(s.level)} · ${s.graded ? `${num(s.score)}/${s.questions.length}점` : '푸는 중'}</span></button><button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.unit)} 퀴즈 지우기">지우기</button></li>`).join('')}</ul>`
+        ${sets.length ? `<ul class="ai2-list">${sets.map(s => `<li><button class="ai2-item" data-to="${esc(s.id)}"><b>${esc(s.subject)} · ${esc(s.unit)}</b><span>${when(s.at)} · ${lvName(s.level)} · ${s.graded ? `${tally(s).right}/${tally(s).n}점` : '푸는 중'}</span></button><button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.unit)} 퀴즈 지우기">지우기</button></li>`).join('')}</ul>`
         : '<p class="ai2-empty">아직 만든 퀴즈가 없습니다. 오늘 배운 단원으로 첫 퀴즈를 만들어 보세요.</p>'}
       </section>`);
     $('#qunit').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#qmake').click(); } };
@@ -90,17 +98,19 @@ export function register(api) {
 
   function quizPlay(set) {
     const save = () => keep(QK, qSets().map(s => (s.id === set.id ? set : s)), 20);
-    const picks = arr(set.picks), g = !!set.graded, N = set.questions.length;
+    const picks = arr(set.picks), g = !!set.graded, N = set.questions.length, T = tally(set);
     const root = frame('개념 퀴즈', 'ai-quiz', `
       <section class="card ai2-quizhead">
         <div><b>${esc(set.subject)} · ${esc(set.unit)}</b><span class="muted">${lvName(set.level)} · ${N}문제</span></div>
-        ${g ? `<strong class="ai2-score">${num(set.score)}<small>/${N}</small></strong>` : `<span class="muted" id="qprog" aria-live="polite">${picks.filter(Boolean).length}/${N} 풀었습니다</span>`}
+        ${g ? `<strong class="ai2-score">${T.right}<small>/${T.n}</small></strong>` : `<span class="muted" id="qprog" aria-live="polite">${picks.filter(Boolean).length}/${N} 풀었습니다</span>`}
       </section>
-      ${set.questions.map((q, i) => `<section class="card ai2-q ${g ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}">
+      ${set.unchecked ? '<p class="ai2-fine ai2-mt0">시간이 부족해 정답 검산을 마치지 못한 퀴즈입니다. 해설이 이상하면 교과서로 확인해 주세요.</p>' : ''}
+      ${set.questions.map((q, i) => { const bad = g && isBad(q.q); return `<section class="card ai2-q ${bad ? 'ai2-done' : g ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}">
         <p class="ai2-qt"><span class="ai2-qn">${i + 1}</span><span>${rich(q.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="${i + 1}번 보기">${choiceBtns(i, q, picks[i], g)}</div>
-        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았습니다' : picks[i] ? `내 답 ${picks[i]}번 · 정답 ${q.answer}번` : `안 풀었습니다 · 정답 ${q.answer}번`}</b><p>${rich(q.explain)}</p></div>` : ''}
-      </section>`).join('')}
+        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았습니다' : picks[i] ? `내 답 ${picks[i]}번 · 정답 ${q.answer}번` : `안 풀었습니다 · 정답 ${q.answer}번`}</b><p>${rich(q.explain)}</p>
+          <p class="ai2-badrow"><button class="link" data-bad="${i}">${bad ? '표시 취소' : '답이 이상함'}</button>${bad ? '<span class="muted">채점에서 뺐습니다. 이 기기에서는 다시 나오지 않습니다.</span>' : ''}</p></div>` : ''}
+      </section>`; }).join('')}
       <div class="ai2-bar">${g ? `<button class="btn" data-go="ai-quiz">퀴즈 목록</button><button class="btn" data-to="wrong">틀린 문제 모음</button><button class="btn pri" id="qagain">같은 단원 새 문제</button>`
       : `<button class="btn" data-go="ai-quiz">나중에 풀기</button><button class="btn pri" id="qgrade">채점하기</button>`}</div>
       ${g ? limitNote() : ''}`);
@@ -123,12 +133,13 @@ export function register(api) {
         toast(wrong.length ? `${set.score}/${N} · 틀린 ${wrong.length}문제는 틀린 문제 모음에 넣었습니다` : '전부 맞았습니다. 잘했습니다');
         return render('ai-quiz', set.id);
       }
+      if (t.dataset.bad && g) { const q = set.questions[+t.dataset.bad].q; setBad(q, !isBad(q)); render('ai-quiz', set.id); return $(`[data-bad="${t.dataset.bad}"]`)?.focus({ preventScroll: true }); }
       if (t.id === 'qagain') return newQuiz(t, set.subject, set.unit, set.level);
     };
   }
 
   function quizWrongView() {
-    const all = qWrong(), showDone = !!store.get('ai2.quizShowDone', false), list = all.filter(w => showDone || !w.done);
+    const all = wrongOn(), showDone = !!store.get('ai2.quizShowDone', false), list = all.filter(w => showDone || !w.done);
     const root = frame('틀린 문제 다시 보기', 'ai-quiz', `
       <section class="card"><p class="muted ai2-mt0">퀴즈에서 틀린 문제입니다. 다시 풀고 확인한 뒤, 알게 되면 <b>정리했습니다</b>를 누릅니다.</p>
         <label class="ai2-check"><input type="checkbox" id="qwdone" ${showDone ? 'checked' : ''}> 정리한 문제도 보기</label></section>
@@ -137,7 +148,7 @@ export function register(api) {
         <p class="ai2-qt"><span>${rich(w.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="보기">${w.choices.map((c, ci) => `<button class="ai2-ch" data-try="${ci + 1}" aria-pressed="false"><i>${ci + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>
         <div class="ai2-exp" hidden><b></b><p>${rich(w.explain)}</p><p class="muted">처음 고른 답: ${w.mine ? `${esc(w.mine)}번` : '안 풀었음'}</p></div>
-        <div class="ai2-bar sm"><button class="link danger" data-wdel="${esc(w.id)}">지우기</button><button class="btn" data-wdone="${esc(w.id)}">${w.done ? '다시 풀 목록에 넣기' : '정리했습니다'}</button></div>
+        <div class="ai2-bar sm"><button class="link danger" data-wdel="${esc(w.id)}">지우기</button><button class="link" data-wbad="${esc(w.id)}">답이 이상함</button><button class="btn" data-wdone="${esc(w.id)}">${w.done ? '다시 풀 목록에 넣기' : '정리했습니다'}</button></div>
       </section>`).join('')
       : `<section class="card"><p class="ai2-empty">${all.length ? '틀린 문제를 모두 정리했습니다. 잘했습니다.' : '아직 틀린 문제가 없습니다. 퀴즈를 풀면 틀린 문제가 여기에 모입니다.'}</p><div class="row center"><button class="btn pri" data-go="ai-quiz">퀴즈 풀러 가기</button></div></section>`}`);
     $('#qwdone').onchange = e => { store.set('ai2.quizShowDone', e.target.checked); render('ai-quiz', 'wrong'); };
@@ -151,6 +162,7 @@ export function register(api) {
         return;
       }
       if (t.dataset.wdone) { store.set(QW, qWrong().map(w => (w.id === t.dataset.wdone ? { ...w, done: !w.done } : w))); return render('ai-quiz', 'wrong'); }
+      if (t.dataset.wbad) { const w = all.find(x => x.id === t.dataset.wbad); if (!w) return; setBad(w.q, true); toast('이 문제를 뺐습니다. 이 기기에서는 다시 나오지 않습니다.'); return render('ai-quiz', 'wrong'); }
       if (t.dataset.wdel) { if (!(await ask('이 문제를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QW, qWrong().filter(w => w.id !== t.dataset.wdel)); return render('ai-quiz', 'wrong'); }
     };
   }
@@ -167,7 +179,7 @@ export function register(api) {
       <section class="card">
         <div class="ch"><h3>단어 뽑기</h3><span class="muted" id="vlen"></span></div>
         <textarea id="vtext" rows="5" maxlength="2000" aria-label="주제나 영어 지문" placeholder="주제(예: 환경, 행동경제학)를 적거나 영어 지문을 붙여 넣어 주세요.">${esc(store.get('ai2.vocabDraft', ''))}</textarea>
-        <div class="airow ai2-act">${aiBtn('vmake', '핵심 어휘 10개 뽑기')}</div>
+        <div class="airow ai2-act">${aiBtn('vmake', '핵심 어휘 뽑기')}</div>
         ${limitNote()}
       </section>
       ${total ? `<section class="grid4 ai2-tiles"><div class="tile"><span>단어장</span><b>${lists.length}<small>개</small></b></div><div class="tile"><span>모은 단어</span><b>${total}</b></div><div class="tile"><span>외운 단어</span><b>${known}</b></div><div class="tile"><span>남은 단어</span><b>${total - known}</b></div></section>` : ''}

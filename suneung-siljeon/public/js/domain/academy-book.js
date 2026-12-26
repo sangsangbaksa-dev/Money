@@ -35,17 +35,24 @@ export function gradeBook(st, exams, results) {
   const rows = (st || []).map(s => {
     const cells = xs.map(x => pct(mendResult(x, results[x.id]?.[s.id])));
     const took = cells.filter(v => v != null);
-    // 처음 본 시험 앞 칸은 반에 들어오기 전이라 결시로 세지 않아요(학부모 리포트와 같은 기준). 한 번도 안 봤으면 모두 결시
+    // 결과가 없는 칸은 안 본 것인지 아직 채점하지 않은 것인지 알 수 없어요. 결시라고 쓰지 않고 '기록 없음'으로만 세요.
+    // 첫 기록 앞 칸은 늦게 들어온 학생일 수 있어 세지 않아요(학부모 리포트와 같은 기준). 기록이 하나도 없으면 모두 기록 없음
     const from = Math.max(0, cells.findIndex(v => v != null));
-    // 최근 변화는 반의 마지막 두 시험을 둘 다 본 학생만 계산해요(빠진 시험을 건너뛰어 비교하지 않게)
+    // 최근 변화는 반의 마지막 두 시험을 둘 다 본 학생만 계산해요(기록이 없는 시험을 건너뛰어 비교하지 않게)
     const k = cells.length, change = k > 1 && cells[k - 1] != null && cells[k - 2] != null ? cells[k - 1] - cells[k - 2] : null;
     return { s, cells, from, avg: mean(took), took: took.length, miss: cells.length - from - took.length, change, drop: change != null && -change > DROP };
   });
   const ranked = rows.filter(r => r.avg != null).sort((a, b) => b.avg - a.avg);
   for (const r of rows) r.rank = r.avg == null ? null : ranked.findIndex(o => o.avg === r.avg) + 1;
   const avg = xs.map((x, i) => mean(rows.map(r => r.cells[i]).filter(v => v != null)));
-  const sat = xs.map((x, i) => rows.filter(r => r.cells[i] != null).length); // 시험마다 본 학생 수
+  const sat = xs.map((x, i) => rows.filter(r => r.cells[i] != null).length); // 시험마다 채점한 학생 수
   return { exams: xs, rows, avg, sat, drops: rows.filter(r => r.drop) };
+}
+
+// 아직 한 명도 채점하지 않은 시험(오래된 순). exams는 결과를 불러온 시험이라, 그중 가장 오래된 것보다 뒤의 시험만 알 수 있어요
+export function ungraded(all, exams, results) {
+  const since = [...(exams || [])].filter(Boolean).sort(byExam)[0]; if (!since) return [];
+  return (all || []).filter(x => x && String(x.exam_date) > String(since.exam_date) && !Object.keys(results?.[x.id] || {}).length).sort(byExam);
 }
 
 // 표 정렬: name(가나다), avg(평균 높은 순, 안 본 학생은 끝), change(많이 떨어진 순)
@@ -57,20 +64,20 @@ export function sortBook(rows, by = 'name') {
   return [...rows].sort(f);
 }
 
-// 엑셀용 표: 이름, 학년, 시험들(백분율, 안 본 시험은 빈칸), 평균, 등수, 최근 변화, 빠진 시험
+// 엑셀용 표: 이름, 학년, 시험들(백분율, 기록이 없으면 빈칸), 평균, 등수, 최근 변화, 기록 없는 시험 수
 export function bookCsvRows(book) {
-  const head = ['이름', '학년', ...book.exams.map(x => `${x.exam_date} ${x.title}`), '평균', '등수', '최근 변화', '빠진 시험'];
+  const head = ['이름', '학년', ...book.exams.map(x => `${x.exam_date} ${x.title}`), '평균', '등수', '최근 변화', '기록 없는 시험'];
   const body = book.rows.map(r => [r.s.name, r.s.grade || '', ...r.cells.map(v => (v == null ? '' : v)), r.avg ?? '', r.rank ?? '',
     r.change ?? '', r.miss]); // 숫자로 넣어야 엑셀에서 '+5처럼 따옴표가 붙지 않고 정렬돼요
   return [head, ...body, ['반 평균', '', ...book.avg.map(v => v ?? ''), mean(book.avg.filter(v => v != null)) ?? '', '', '', '']];
 }
 
-// 원장님용 반 한 줄 요약: 최근 시험 반 평균과 바로 앞 시험 대비 변화, 크게 떨어진 학생, 최근 시험을 빠진 학생 수
+// 원장님용 반 한 줄 요약: 최근 시험 반 평균과 바로 앞 시험 대비 변화, 크게 떨어진 학생, 최근 시험 기록이 없는 학생 수
 // all: 그 반의 시험 전체(채점 전 시험 포함). 주면 채점 현황(seen/pending)도 계산해요
 export function classSummary(st, exams, results, all = exams) {
   const bk = gradeBook(st, exams, results), n = bk.exams.length;
   const last = n ? bk.exams[n - 1] : null;
-  // 변화는 두 시험을 모두 본 학생끼리만 비교해요(결시·새 학생 때문에 평균이 흔들리지 않게)
+  // 변화는 두 시험을 모두 본 학생끼리만 비교해요(기록이 없는 학생·새 학생 때문에 평균이 흔들리지 않게)
   const both = n > 1 ? bk.rows.filter(r => r.cells[n - 1] != null && r.cells[n - 2] != null) : [];
   return {
     students: (st || []).length, graded: n,
@@ -100,7 +107,7 @@ export function summaryText(sums, day = '') {
     if (!s.last) return `${name}: 채점한 시험 없음 · 학생 ${s.students}명`;
     const bits = [`최근 ${String(s.last.date).slice(5)} ${s.last.title} 평균 ${s.last.avg ?? '-'}점${sign(s.change)}`, `채점 ${s.seen}/${s.students}명`];
     if (s.drops.length) bits.push(`떨어진 학생 ${s.drops.length}명`);
-    if (s.missedLast) bits.push(`결시 ${s.missedLast}명`);
+    if (s.missedLast) bits.push(`기록 없음 ${s.missedLast}명`);
     if (s.pending) bits.push(`새 시험 ${s.pending}개 채점 전`);
     return `${name}: ${bits.join(' · ')}`;
   };
