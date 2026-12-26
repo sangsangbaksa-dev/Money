@@ -30,7 +30,7 @@ export function wireSheets(form, doc = document, print = () => window.print()) {
     if (!keys.includes(shown) && keys.length) shown = keys[0];
     const now = sheetSpec(year, shown) || sheetSpec(year, 'kor');
     view.innerHTML = svg(now);
-    name.textContent = `${now.name} 답안지, ${now.q}문항`;
+    name.textContent = `${now.name} 답안지, ${now.pair ? '과목마다 ' : ''}${now.q}문항`;
     // 고른 과목이 없으면 인쇄 자리는 마지막 것을 그대로 둡니다. 브라우저 메뉴로 인쇄해도 빈 종이가 나오지 않습니다.
     if (pages.length) sheets.innerHTML = pages.map(svg).join('');
     status.textContent = text; go.disabled = !pages.length;

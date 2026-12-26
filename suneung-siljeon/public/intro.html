@@ -5,7 +5,7 @@
 <script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>수능실전 | 실감 나는 2028 수능 모의고사</title>
-<meta name="description" content="집에서도 시험장처럼 실감 나게 보는 수능 모의고사. 수능 시간표와 아날로그 시계, 시험장 소리에 맞춰 풀고 OMR 답안지에 마킹한 뒤 바로 채점합니다.">
+<meta name="description" content="가지고 있는 모의고사를 2028 수능 시간표와 시험장 소리에 맞춰 풉니다. 수능 답안지 배치의 OMR에 마킹하고 정답표 사진이나 PDF, 번호 입력으로 채점합니다. 가입과 응시는 무료입니다.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1628" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
@@ -13,17 +13,17 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
 <meta property="og:title" content="수능실전 | 실감 나는 2028 수능 모의고사">
-<meta property="og:description" content="실제처럼 시험 보고, 시간과 성적을 기록하세요.">
+<meta property="og:description" content="가지고 있는 모의고사를 수능 시각과 종소리에 맞춰 풀고, OMR에 마킹한 뒤 채점합니다.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/intro.html">
-<meta property="og:image" content="https://suneungsiljeon.vercel.app/img/exam-morning.webp">
-<meta property="og:image:width" content="1536">
-<meta property="og:image:height" content="1024">
-<meta property="og:image:alt" content="수능실전 시험장과 아날로그 손목시계">
+<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="고사실 책상 위의 답안지와 컴퓨터용 사인펜, 아날로그 손목시계">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="수능실전 | 실감 나는 2028 수능 모의고사">
-<meta name="twitter:description" content="실제처럼 시험 보고, 시간과 성적을 기록하세요.">
-<meta name="twitter:image" content="https://suneungsiljeon.vercel.app/img/exam-morning.webp">
+<meta name="twitter:description" content="가지고 있는 모의고사를 수능 시각과 종소리에 맞춰 풀고, OMR에 마킹한 뒤 채점합니다.">
+<meta name="twitter:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
 <link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
@@ -36,10 +36,10 @@
 <link rel="stylesheet" href="intro/hero.css?v=366">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"수능실전","url":"https://suneungsiljeon.vercel.app/","inLanguage":"ko-KR","applicationCategory":"EducationalApplication","operatingSystem":"Web","description":"2028학년도 수능 실전 모의고사, 시험장 소리, 아날로그 시계, 채점과 성적 기록"}
+{"@context":"https://schema.org","@type":"WebApplication","name":"수능실전","url":"https://suneungsiljeon.vercel.app/","inLanguage":"ko-KR","applicationCategory":"EducationalApplication","operatingSystem":"Web","isAccessibleForFree":true,"description":"가지고 있는 모의고사를 2028 수능 시간표와 시험장 소리에 맞춰 풀고, OMR 답안지에 마킹해 채점과 오답 기록까지 하는 연습 앱"}
 </script>
 <link rel="stylesheet" href="css/brand.css">
-<style>.fine .teacher{color:var(--accent);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}.fine+.fine{margin-top:0}</style>
+<style>.fine .teacher{color:inherit;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}.fine+.fine{margin-top:0}.review .section-copy>p:not(.eyebrow){max-width:44em}.review .section-copy .text-link{margin-right:22px}</style>
 </head>
 <body>
 <a class="skip" href="#main">본문으로</a>
@@ -60,12 +60,13 @@
     <div class="wrap hero-in">
       <div class="hero-copy">
         <h1 id="hero-title">수능 시간표대로<br>푸는 모의고사</h1>
-        <p class="lead">안내방송과 본령이 나오고, 실제 수능 답안지와 같은 배치의 OMR에 마킹합니다. 정답을 넣으면 채점하고, 틀린 문항은 오답노트에 모아 둡니다.</p>
+        <p class="lead">가지고 있는 모의고사를 안내방송과 종소리에 맞춰 풉니다. 실제 수능 답안지와 같은 배치의 OMR에 마킹하고, 정답표 사진을 올리거나 정답을 직접 넣어 채점합니다.</p>
         <div class="actions">
           <a class="btn go" href="./#setup" data-app>모의고사 시작</a>
           <a class="btn ghost" href="#day">시간표 보기</a>
         </div>
-        <p class="fine">가입과 응시는 무료입니다. 문제지는 가지고 있는 것을 쓰세요.</p>
+        <p class="fine">가입과 응시는 무료입니다. 처음이면 가입 화면이 먼저 열립니다.</p>
+        <p class="fine">학원에서 반 시험을 채점한다면 <a class="teacher" href="academy.html">학원용 안내</a>를 보세요.</p>
       </div>
       <div class="stage-wrap">
         <div class="stage" id="stage" role="img" aria-label="시험 예시. 08시 40분 본령이 울리고, 답안지에 마킹하고, 채점해서 국어 84점을 받은 뒤 네 번의 점수가 그래프로 이어집니다."></div>
@@ -125,13 +126,16 @@
     <div class="section-copy">
       <h2>시험장 소리</h2>
       <p>준비 방송이 나오고 본령이 울리면 문제지를 넘깁니다. 시험 중에는 필기 소리와 종이 넘기는 소리가 들리고, 얼마나 자주 들릴지는 직접 정합니다.</p>
+      <a class="text-link" href="sound.html">교시별 타종 소리</a>
     </div>
   </section>
 
   <section class="review" id="after">
     <div class="wrap">
       <div class="section-copy">
-        <h2>채점이 끝나면</h2>
+        <h2>채점과 기록</h2>
+        <p>정답은 정답표 사진이나 PDF에서 읽어 오거나, 숫자만 이어서 직접 씁니다. 종이에 풀고 직접 매겼다면 틀린 번호만 눌러도 됩니다. 채점하면 점수와 틀린 문항, 걸린 시간이 남습니다.</p>
+        <a class="text-link" href="omr.html">종이 답안지 인쇄</a>
       </div>
       <div class="recaps">
         <article data-play>
@@ -164,11 +168,20 @@
     <div class="section-copy"><h2>자주 묻는 질문</h2></div>
     <div class="answers">
       <details open><summary>어디까지 무료인가요?</summary>
-        <p>시험장 소리 듣기와 2028 시간표는 가입 없이 이용할 수 있습니다. 무료로 가입하면 실전 연습, OMR 채점과 인쇄, 오답노트, 시험 기록 저장, 성적 리포트, 실전쌤 하루 10회를 이용할 수 있습니다. 지금은 유료 상품이 없습니다.</p>
+        <p><a href="2028.html">2028 시간표</a>와 <a href="sound.html">타종 소리</a>, <a href="omr.html">OMR 답안지 인쇄</a>는 가입 없이 이용할 수 있습니다. 무료로 가입하면 실전 연습과 채점, 오답노트, 시험 기록 저장, 성적 리포트를 이용할 수 있고, AI에 묻는 실전쌤은 하루 10회까지 쓸 수 있습니다. 지금은 유료 상품이 없습니다.</p>
       </details>
       <details><summary>문제지와 정답도 제공하나요?</summary>
-        <p>실전 연습에는 본인의 문제지와 정답을 준비하세요. 종이로 풀거나 가지고 있는 PDF를 열 수 있습니다. 정답은 정답표 PDF나 사진으로 넣거나 직접 입력합니다.</p>
+        <p>실전 연습에는 본인의 문제지와 정답을 준비하세요. 종이로 풀거나 가지고 있는 PDF를 열 수 있습니다.</p>
         <p><a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">2028 수능 예시문항 안내 자료집</a>은 제주진로진학지원센터 게시글의 세 번째 첨부 파일에 있습니다.</p>
+      </details>
+      <details><summary>정답표를 사진으로 찍어 채점할 수 있나요?</summary>
+        <p>네. 채점 화면에서 정답표 사진(6장까지)이나 PDF(3MB 미만)를 고르면 정답을 읽어 표에 넣고, 배점이 적혀 있으면 배점도 넣습니다. 잘못 읽을 수 있으니 정답표와 비교한 뒤 채점하세요. 파일은 읽는 동안만 Google의 AI로 보내고 서버에 저장하지 않으며, 실전쌤 이용 횟수 1회를 씁니다.</p>
+      </details>
+      <details><summary>종이 답안지로 풀어도 되나요?</summary>
+        <p>네. 시험 설정에서 시험 화면을 ‘시계·방송만’으로 고르면 휴대폰은 시계와 종소리만 맡고, 답은 종이에 칠합니다. 답안지는 <a href="omr.html">OMR 답안지 인쇄</a>에서 과목별로 뽑습니다. 끝나면 내 답을 번호로 넣거나 틀린 번호만 골라 채점합니다.</p>
+      </details>
+      <details><summary>화면 OMR은 실제 답안지와 같은가요?</summary>
+        <p>평가원이 공개한 2027학년도 연습용 답안지에서 칸의 위치를 옮겼습니다. 2028학년도 답안지는 아직 공개되지 않아 같은 양식에 문항 수만 맞춥니다. 휴대폰에서는 위에 답안지 한 장이 모두 보이고, 아래에서 크게 본 답안지를 밀어 가며 칠합니다.</p>
       </details>
       <details id="ambience"><summary>시험장 소리를 바꿀 수 있나요?</summary>
         <p>시험 설정에서 ‘방송과 타종’, ‘타종만’, ‘화면 안내만’ 중 하나를 선택하세요. 주변 소리는 실제 녹음으로 재생하며, 파일이 없으면 인위적인 소음으로 대신하지 않습니다. 기본 방송은 연습용입니다. 기기에 직접 가져온 원본 방송을 사용할 수 있습니다.</p>
@@ -181,6 +194,9 @@
           <button class="btn compact ink" id="ambient" type="button" aria-pressed="false">주변 소리 듣기</button>
         </div>
         <small id="ambient-status" role="status">필기와 종이 넘기는 소리를 미리 들어 보세요.</small>
+      </details>
+      <details><summary>학원에서도 쓸 수 있나요?</summary>
+        <p>학원용이 따로 있습니다. 학생 이름이 찍힌 답안지를 인쇄해 나눠 주고, 걷은 답안지를 휴대폰으로 찍어 채점합니다. 가상 답안지를 읽는 사진 채점과 성적표는 가입하지 않아도 예시 반에서 볼 수 있습니다. <a href="academy.html">학원용 안내</a></p>
       </details>
       <details id="offline" hidden></details>
     </div>
@@ -196,7 +212,7 @@
 </main>
 <footer class="wrap legal">
   <div><b><span class="ss-word">수능실전</span></b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
-  <nav aria-label="안내"><a href="omr.html">OMR 답안지 인쇄</a><a href="sound.html">수능 타종 소리</a><a href="academy.html">학원 선생님용</a><a href="#after">채점·분석</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
+  <nav aria-label="안내"><a href="omr.html">OMR 답안지 인쇄</a><a href="sound.html">수능 타종 소리</a><a href="academy.html">학원 선생님용</a><a href="2028.html">2028 시간표</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
 </footer>
 <script type="module" src="intro/intro.js?v=366"></script>
 </body>

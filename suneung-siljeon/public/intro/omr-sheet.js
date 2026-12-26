@@ -14,7 +14,7 @@ export function sheetSpec(year, key) {
   const s = subjectSpec(year, key, 'sample28'), short = s.short || [], from = s.choiceFrom || Infinity;
   const marks = Array.from({ length: s.q }, (_, i) => i + 1).filter(n => !short.includes(n));
   return { year, key, name: s.tamgu ? '탐구' : s.name, period: s.period, q: s.q, min: s.min, marks, short, choices: s.choices || [], from,
-    form: ['kor', 'math', 'eng', 'hist'].includes(key), pickName: !!s.tamgu || key === 'lang2' };
+    form: ['kor', 'math', 'eng', 'hist'].includes(key), pair: !!s.tamgu, pickName: key === 'lang2' }; // pair: 한 장에 두 과목 답란(2027까지의 탐구)
 }
 export const sheetSpecs = year => (KEYS[year] || []).map(k => sheetSpec(year, k));
 
@@ -27,6 +27,8 @@ export function sheetPages({ year, keys, copies }) {
 // ───── 그리기: 단위는 mm. A4 가로에서 여백 8mm를 뺀 281 × 194 안에 들어갑니다 ─────
 export const W = 281, H = 192;
 const ONES = '한 자리 답은 일의 자리에 칠합니다. 십의 자리에 0을 함께 칠해도 같은 답입니다.';
+// 인쇄된 숫자는 앱 답안지와 같습니다(exam/candidate.js의 ID_DIGITS, exam/omr.js의 단답형). 백의 자리에는 0이 없습니다.
+export const ID_PRINT = ['123456789', '0123456789', '012345', '0123456789', '0123456789', '0123456789', '012', '0123456789'];
 const RED = '#c8394b', PALE = '#fdf0f1', INK = '#232a40', LEFT = 60, X = 66;
 const r1 = n => Math.round(n * 100) / 100;
 const text = (x, y, s, size, more = '') => `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}"${more}>${s}</text>`;
@@ -73,7 +75,7 @@ function shortBlock(p, q, x, y, w) {
   p.fill(x, y, w, 6); p.box(x, y, w, 6); p.text(x + w / 2, y + 4.4, `${q}번`, 3.5, mid + bold + ink);
   ['백', '십', '일'].forEach((t, k) => p.text(xs[k], y + 9.9, t, 2.8, mid));
   p.line(x, y + 11.3, x + w, y + 11.3);
-  for (let d = 0; d < 10; d++) p.row(xs, y + 11.5 + pitch * (d + .5), String(d).repeat(3));
+  for (let d = 0; d < 10; d++) { const at = d ? xs : xs.slice(1); p.row(at, y + 11.5 + pitch * (d + .5), String(d).repeat(at.length)); }
   p.box(x, y, w, end - y, true);
 }
 const noteBox = (p, x, y, w, title, rows) => {
@@ -94,7 +96,7 @@ function leftPanel(p, s) {
   p.fill(0, 54, LEFT, 6); p.box(0, 54, LEFT, 6); p.text(LEFT / 2, 58.3, '수험번호', 3.1, mid + bold);
   const xs = Array.from({ length: 8 }, (_, i) => 4.2 + i * 7 + (i > 3 ? 2.6 : 0)), pitch = 7.4;
   xs.forEach(x => p.box(x - 3.1, 61.5, 6.2, 7.5)); p.line(29.1, 65.2, 30.7, 65.2, true);
-  for (let d = 0; d < 10; d++) p.row(xs, 71 + pitch * (d + .5), String(d).repeat(8));
+  for (let d = 0; d < 10; d++) { const at = xs.filter((_, i) => ID_PRINT[i].includes(d)); p.row(at, 71 + pitch * (d + .5), String(d).repeat(at.length)); }
   p.box(0, 54, LEFT, 91.5, true);
   let y = 148;
   const chips = (label, names, size) => {
@@ -104,7 +106,7 @@ function leftPanel(p, s) {
   };
   if (s.form) chips(['문형'], ['홀수형', '짝수형'], 3.2);
   if (s.choices.length) chips(['선택', '과목'], s.choices, s.choices.length > 2 ? 2.55 : 3);
-  if (s.pickName) { cell(y, 11, ['선택', '과목명']); y += 13; }
+  for (const t of s.pair ? ['제1선택', '제2선택'] : s.pickName ? ['선택'] : []) { cell(y, 11, [t, '과목명']); y += 13; }
   ['검은색 컴퓨터용 사인펜으로 칠합니다.', '고칠 때는 흰색 수정테이프를 씁니다.'].forEach((t, i) => p.text(0, y + 4 + i * 4.4, t, 2.8));
   p.text(0, H - 1.2, 'suneungsiljeon.vercel.app/omr.html', 2.7);
 }
@@ -116,27 +118,35 @@ export function sheetSVG(s) {
   leftPanel(p, s);
   p.text(W, 4, NOTICE, 3.2, ' text-anchor="end"' + bold);
   if (s.short.length) {
-    // 수학: 위에 객관식, 아래에 단답형
-    const w = 22, cs = s.short.filter(q => q < s.from), ps = s.short.filter(q => q >= s.from), sy = 98;
+    const cs = s.short.filter(q => q < s.from), ps = s.short.filter(q => q >= s.from);
     if (picked.length) {
-      const cw = 48, px = W - cw;
-      chunk(common, [5, 5, 5]).forEach((qs, i) => column(p, qs, X + i * (cw + 5), top, cw, 8.4, '공통과목'));
-      column(p, picked, px, top, cw, 8.4, '선택과목');
-      p.text(X, sy - 3, '공통과목 단답형', 3.2, bold); p.text(X + 27, sy - 3, ONES, 3, ink); p.text(px, sy - 3, '선택과목 단답형', 3.2, bold);
-      cs.forEach((q, i) => shortBlock(p, q, X + i * (w + 1.4), sy, w)); ps.forEach((q, i) => shortBlock(p, q, px + i * (w + 4), sy, w));
+      // 2027까지: 앱 답안지처럼 위에 1~15번과 16, 17번, 아래에 18~22번과 선택과목 23~30번
+      const w = 19, cw = 46, px = 184, right = [237, 262], sy = 101;
+      chunk(common, [10, 5]).forEach((qs, i) => column(p, qs, X + i * (cw + 1), top, cw, 7.6, '공통과목'));
+      noteBox(p, 164, top, 68, '단답형 칠하는 법', ['한 자리 답은 일의 자리에 칠합니다.', '십의 자리에 0을 함께 칠해도 같은', '답입니다.', '예: 98은 십의 자리 9, 일의 자리 8']);
+      right.forEach((x, i) => shortBlock(p, cs[i], x, top, w));
+      p.text(X, sy - 1.4, '공통과목 단답형', 3.2, bold); p.text(right[0], sy - 1.4, '선택과목 단답형', 3.2, bold);
+      cs.slice(2).forEach((q, i) => shortBlock(p, q, X + i * 23.7, sy, w));
+      column(p, picked, px, sy, 48, 8.4, '선택과목');
+      ps.forEach((q, i) => shortBlock(p, q, right[i], sy, w));
     } else {
+      // 2028: 위에 객관식, 아래에 단답형
+      const w = 22, sy = 98;
       chunk(common, [7, 7, 7]).forEach((qs, i) => column(p, qs, X + i * 77, top, 61, 9.6));
       p.text(X, sy - 5, '단답형', 3.4, bold); p.text(X + 14, sy - 5, ONES, 3, ink);
       cs.forEach((q, i) => shortBlock(p, q, X + i * ((W - X - w) / 8), sy, w));
     }
+  } else if (s.pair) {
+    // 한 장의 왼쪽이 제1선택, 오른쪽이 제2선택
+    ['제1선택', '제2선택'].forEach((t, i) => column(p, s.marks, X + i * 159, top, 56, 8.15, t));
+    noteBox(p, X + 64, top, 87, '탐구 두 과목', ['수험표에 적힌 순서대로 제1선택부터 칠합니다.', '제1선택 시간이 끝나면 그 답란은 고치지 않습니다.', '한 과목만 보면 제1선택에 칠합니다.']);
   } else {
     const cw = 56, gap = 23.5, at = i => X + i * (cw + gap), pitch = 8.15;
     const cols = [...chunk(common, [20, 20]), ...(picked.length ? [picked] : chunk(common.slice(40), [20]))];
     const ends = cols.map((qs, i) => column(p, qs, at(i), top, cw, pitch, s.choices.length ? (qs[0] >= s.from ? '선택과목' : '공통과목') : '', s.key === 'eng' ? LISTEN : 0));
     if (s.key === 'eng') noteBox(p, at(2), ends[2] + 8, cw, '듣기', ['1번부터 17번까지 듣기 문항입니다.', '굵은 선 아래부터 읽기 문항입니다.']);
-    if (s.key === 'tam1' && s.year === 'y28' || s.key === 'tam2') noteBox(p, at(2), top, cw, '탐구 답안지', ['통합사회와 통합과학은 답안지가', '따로 있습니다. 한 장씩 인쇄합니다.']);
-    if (s.key === 'tam1' && s.year === 'y27') noteBox(p, at(1), top, cw + 20, '탐구 답안지', ['고른 과목마다 한 장씩 씁니다.', '실제 2027학년도 답안지는 한 장에', '두 과목의 답란이 함께 있습니다.']);
+    if (s.key === 'tam1' || s.key === 'tam2') noteBox(p, at(2), top, cw, '탐구 답안지', ['통합사회와 통합과학은 답안지가', '따로 있습니다. 한 장씩 인쇄합니다.']);
     if (s.key === 'lang2') noteBox(p, at(cols.length), top, cw, '제2외국어/한문 답안지', ['아홉 과목에서 고른 한 과목의', '이름을 왼쪽 칸에 적습니다.']);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-.3 -.3 ${W + .6} ${H + .6}" role="img" aria-label="${YEARS[s.year]} ${s.name} 연습용 답안지, ${s.q}문항" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${p.out()}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-.3 -.3 ${W + .6} ${H + .6}" role="img" aria-label="${YEARS[s.year]} ${s.name} 연습용 답안지, ${s.pair ? '과목마다 ' : ''}${s.q}문항" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${p.out()}</svg>`;
 }
