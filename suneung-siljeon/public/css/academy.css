@@ -75,8 +75,8 @@
 .acsheet2{position:relative;flex:none;background:#fff;color:#111;border:1px solid #ccc;margin:0 auto;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .acsheet2>*{position:absolute;box-sizing:border-box;margin:0}
 .acmk2,.acbit{background:#000}
-.acsh2{display:flex;justify-content:space-between;gap:12px;border-bottom:.5mm solid #111}
-.acsh2 h2{margin:1mm 0;font-size:5.5mm;color:#111}.acsh2 p,.acsh2 small{margin:0;color:#444;font-size:3.2mm}
+.acsh2{display:flex;justify-content:space-between;gap:12px;border-bottom:.5mm solid #111;overflow:hidden}
+.acsh2 h2{margin:1mm 0;font-size:5.5mm;line-height:1.25;color:#111}.acsh2 p,.acsh2 small{margin:0;color:#444;font-size:3.2mm}
 .acsh2 .acname{border:.4mm solid #111;padding:1.5mm 3mm;min-width:45mm;height:20mm}.acsh2 .acname b{display:block;font-size:6mm}
 .acqn{display:grid;place-items:center end;padding-right:1mm;font-weight:700;font-size:3.2mm;color:#c0392b}
 .acbb{display:grid;place-items:center;border:.3mm solid #c0392b;border-radius:2.1mm;font-style:normal;font-size:2.6mm;color:#c0392b}
@@ -226,7 +226,7 @@
   body.acprinting .acpr .acbk th:first-child,body.acprinting .acpr .acbk td:first-child{position:static;background:none}
   body.acprinting .acpr .acbk tfoot{display:table-row-group}
   body.acprinting .acpr .acbk tfoot tr:first-child th{border-top:.4mm solid #000}
-  body.acprinting .acpr .acbk-miss{color:#555;font-size:7.5pt}
+  body.acprinting .acpr .acbk-miss{color:#555;font-size:7.5pt}body.acprinting .acpr .acbk td.acbk-miss{white-space:normal}
   body.acprinting .acpr .acbk-low{color:#000;font-weight:800;text-decoration:underline}
   body.acprinting .acpr tr.risk td:first-child{box-shadow:none;font-weight:800}
   /* 학부모 리포트 한 장 */

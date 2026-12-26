@@ -32,9 +32,17 @@ export function register(api) {
 
   // ═════════ 3. 목표 점수 역산 ═════════
   const TARGET_KEY = 'ex.target';
+  // 그 과목에 있는 배점만 보여 줘요(2028 통합사회·통합과학은 1.5·2·2.5점, 국어·영어·한국사는 2·3점). 내신처럼 배점을 모르면 2·3·4점
+  const ptsOf = (s, r) => {
+    let S = {}; try { S = obj(api.subjects()); } catch {}
+    const v = r.type === 'naesin' ? null : Object.values(S).find(x => isObj(x) && x.name === s && +x.max === +r.max && typeof x.defaultPts === 'function');
+    const l = v ? [...new Set(Array.from({ length: num(v.q) }, (_, i) => +v.defaultPts(i + 1)))].filter(p => p > 0).sort((a, b) => a - b) : [];
+    return l.length ? l : [2, 3, 4];
+  };
   function targetView() {
-    const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last';
-    const save = () => store.set(TARGET_KEY, T);
+    const read = () => { const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last'; return T; };
+    let T = read();
+    const edit = fn => { T = read(); fn(T); store.set(TARGET_KEY, T); }; // 저장할 때 다시 읽어요. 다른 탭에서 넣은 목표를 덮지 않게
     const M = bySubject(); const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
     let gt = {}; try { gt = obj(obj(goalsData()).targets); } catch {}
     if (!subs.length) {
@@ -47,9 +55,9 @@ export function register(api) {
       const tmax = targetMax(s, l, gt[s]);
       const base = T.basis === 'avg3' ? three.reduce((a, r) => a + r.score, 0) / three.length : last.score;
       const goal = has(T.goals[s]) ? +T.goals[s] : has(gt[s]) && tmax === last.max ? +gt[s] : '';
-      const pts = [2, 3, 4].includes(+T.pts[s]) ? +T.pts[s] : 3;
+      const list = ptsOf(s, last), pts = list.includes(+T.pts[s]) ? +T.pts[s] : list.includes(3) ? 3 : list[Math.floor(list.length / 2)];
       const gap = goal === '' ? null : goal - base;
-      return { s, last, n: same.length, base, goal, pts, gap, max: last.max, need: gap == null || gap <= 0 ? 0 : Math.ceil(gap / pts - 1e-9) };
+      return { s, last, n: same.length, base, goal, pts, list, gap, max: last.max, need: gap == null || gap <= 0 ? 0 : Math.ceil(gap / pts - 1e-9) };
     };
     app.innerHTML = head('목표 점수 역산', 'tools') + `
       ${seg('basis', [['last', '최근 1회 기준'], ['avg3', '최근 3회 평균 기준']], T.basis)}
@@ -67,25 +75,25 @@ export function register(api) {
         if (x.goal === '') res = '<span class="muted">목표 점수를 넣어 주세요</span>';
         else if (x.goal > x.max) res = `<span class="ex-warnt">만점(${x.max}점)보다 높습니다</span>`;
         else if (x.gap <= 0) res = `<span class="ex-okt"><b>목표 도달</b> · ${r1(-x.gap)}점 여유가 있습니다</span>`;
-        else res = `<b class="ex-big">${x.need}문항</b> 더 맞히면 됩니다<span class="ex-sub">${r1(x.gap)}점 차이 · 2점짜리면 ${Math.ceil(x.gap / 2)}개, 3점 ${Math.ceil(x.gap / 3)}개, 4점 ${Math.ceil(x.gap / 4)}개${x.last.wrong.length ? ` · 지난번 틀린 ${x.last.wrong.length}문항 중에서 찾아보세요` : ''}</span>`;
+        else res = `<b class="ex-big">${x.need}문항</b> 더 맞히면 됩니다<span class="ex-sub">${r1(x.gap)}점 차이 · ${x.list.map((p, i) => `${p}점${i ? '' : '짜리면'} ${Math.ceil(x.gap / p - 1e-9)}개`).join(', ')}${x.last.wrong.length ? ` · 지난번 틀린 ${x.last.wrong.length}문항 중에서 찾아보세요` : ''}</span>`;
         return `<li class="ex-trow">
           <div class="ex-thead">${rank[x.s] ? `<span class="ex-rank">${rank[x.s]}순위</span>` : ''}<b>${esc(x.s)}</b><span class="muted">${T.basis === 'avg3' ? `최근 ${Math.min(3, x.n)}회 평균` : '최근'} ${r1(x.base)}/${x.max}점</span></div>
           <div class="ex-bar" aria-hidden="true"><i style="width:${pct}%"></i>${gp != null ? `<em style="left:${gp}%"></em>` : ''}</div>
-          <div class="ex-tin"><label>목표 점수<input type="number" inputmode="numeric" min="0" max="${x.max}" data-goal="${esc(x.s)}" value="${x.goal === '' ? '' : x.goal}"></label>
-            <label>주로 놓치는 배점<select data-pts="${esc(x.s)}">${[2, 3, 4].map(p => `<option value="${p}" ${p === x.pts ? 'selected' : ''}>${p}점</option>`).join('')}</select></label></div>
+          <div class="ex-tin"><label>목표 점수<input type="number" inputmode="decimal" min="0" max="${x.max}" step="any" data-goal="${esc(x.s)}" value="${x.goal === '' ? '' : x.goal}"></label>
+            <label>주로 놓치는 배점<select data-pts="${esc(x.s)}">${x.list.map(p => `<option value="${p}" ${p === x.pts ? 'selected' : ''}>${p}점</option>`).join('')}</select></label></div>
           <p class="ex-tres">${res}</p></li>`;
       }).join('');
       $('#ext-pri').innerHTML = todo.length ? `<ol class="ex-pri">${todo.map(x => `<li><b>${esc(x.s)}</b> ${x.pts}점짜리 ${x.need}문항 <span class="muted">(${r1(x.gap)}점)</span></li>`).join('')}</ol><p class="muted">적은 문항으로 목표에 닿는 과목부터 보여 드립니다. 이 과목들의 틀린 문항을 오답노트에서 먼저 다시 풀어 보세요.</p>`
         : L.every(x => x.goal !== '' && x.goal >= 0 && x.goal <= x.max && x.gap <= 0) ? '<p class="ex-okt">넣은 목표를 모두 넘었습니다. 목표를 조금 올려 봐도 좋습니다.</p>' : L.some(x => x.goal !== '' && x.goal > x.max) ? '<p class="muted">만점보다 높은 목표를 확인해 주세요.</p>' : '<p class="muted">목표를 넣으면 몇 문항만 더 맞히면 되는 과목부터 순서대로 보여 드립니다.</p>';
     };
     draw();
-    $$('[data-basis]').forEach(b => (b.onclick = () => { T.basis = b.dataset.basis; save(); targetView(); }));
+    $$('[data-basis]').forEach(b => (b.onclick = () => { edit(T => { T.basis = b.dataset.basis; }); targetView(); }));
     list.addEventListener('change', e => {
       const t = e.target; let key;
-      if (t.dataset.goal != null) { T.goals[t.dataset.goal] = t.value === '' ? '' : clamp(num(t.value), 0, 1000); key = `[data-pts="${cssq(t.dataset.goal)}"]`; }
-      else if (t.dataset.pts != null) { T.pts[t.dataset.pts] = +t.value; key = `[data-pts="${cssq(t.dataset.pts)}"]`; }
+      if (t.dataset.goal != null) { edit(T => { T.goals[t.dataset.goal] = t.value === '' ? '' : clamp(num(t.value), 0, 1000); }); key = `[data-pts="${cssq(t.dataset.goal)}"]`; }
+      else if (t.dataset.pts != null) { edit(T => { T.pts[t.dataset.pts] = +t.value; }); key = `[data-pts="${cssq(t.dataset.pts)}"]`; }
       else return;
-      save(); draw(); $(key, list)?.focus();
+      draw(); $(key, list)?.focus();
     });
   }
 
@@ -116,8 +124,12 @@ export function register(api) {
   };
   let misTab = 'tag', misRec = '';
   const misState = () => { const m = obj(store.get(MIS_KEY, {})); m.tags = obj(m.tags); m.check = obj(m.check); m.check.items = arr(m.check.items).filter(isObj); return m; };
+  // 화면을 그린 뒤 다른 탭이나 기기에서 목록이 바뀌었을 수 있어서, 고칠 줄은 번호가 아니라 내용으로 다시 찾아요
+  const same = (a, b) => isObj(a) && isObj(b) && a.t === b.t && a.time === b.time && a.label === b.label;
+  const at = (list, it, i) => (same(list[i], it) ? i : list.findIndex(x => same(x, it)));
   function mistakeView() {
-    const m = misState(); const save = () => store.set(MIS_KEY, m);
+    let m = misState();
+    const edit = fn => { m = misState(); fn(m); store.set(MIS_KEY, m); }; // 저장할 때 다시 읽어 바꿀 곳만 고쳐요
     const notes = obj(store.get('notes', {}));
     const noteType = (recId, q) => { const tags = arr(obj(notes[`${recId}:${q}`]).tags); const hit = TYPES.find(([, l]) => tags.includes(l)); return hit ? hit[0] : ''; };
     const typeOf = (recId, q) => { const t = obj(m.tags[recId])[q]; return t === '-' ? '' : t && TLABEL[t] ? t : noteType(recId, q); };
@@ -136,7 +148,7 @@ export function register(api) {
       $('#exm-list').addEventListener('click', e => {
         const b = e.target.closest('[data-t]'); if (!b) return;
         const q = b.dataset.q, k = b.dataset.t; const cur = typeOf(rec.id, q);
-        m.tags[rec.id] = obj(m.tags[rec.id]); m.tags[rec.id][q] = cur === k ? '-' : k; save();
+        edit(m => { m.tags[rec.id] = { ...obj(m.tags[rec.id]), [q]: cur === k ? '-' : k }; });
         $$(`[data-q="${cssq(q)}"]`, $('#exm-list')).forEach(x => { const on = x.dataset.t === m.tags[rec.id][q]; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
         $('#exm-cnt').textContent = cnt();
       });
@@ -160,15 +172,15 @@ export function register(api) {
         if (items.some(i => i.type) && !(await ask('지금 목록을 새로 만든 목록으로 바꾸시겠습니까? 직접 넣은 항목은 남겨 두겠습니다.', '바꾸기'))) return;
         const t = tally(R); const order = Object.entries(t.c).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
         const use = order.length ? order : ['read', 'mark', 'time'];
-        m.check.items = [...use.flatMap(k => CHECKS[k].map(x => ({ t: x, type: k, done: false }))), ...items.filter(i => !i.type)];
-        m.check.made = today(); save(); toast(order.length ? '많이 나온 실수 유형으로 목록을 만들었습니다' : '이유를 붙인 문항이 없어서 기본 목록으로 만들었습니다'); if (document.body.dataset.view === 'ex-mistake') mistakeView();
+        edit(m => { m.check.items = [...use.flatMap(k => CHECKS[k].map(x => ({ t: x, type: k, done: false }))), ...m.check.items.filter(i => !i.type)]; m.check.made = today(); }); toast(order.length ? '많이 나온 실수 유형으로 목록을 만들었습니다' : '이유를 붙인 문항이 없어서 기본 목록으로 만들었습니다'); if (document.body.dataset.view === 'ex-mistake') mistakeView();
       });
-      $('#exm-uncheck') && ($('#exm-uncheck').onclick = () => { items.forEach(i => (i.done = false)); save(); mistakeView(); });
-      $('#exm-add').onsubmit = e => { e.preventDefault(); const v = $('input', e.target).value.trim(); if (!v) return; items.push({ t: v.slice(0, 60), done: false }); m.check.items = items; save(); mistakeView(); $('#exm-add input')?.focus(); };
+      $('#exm-uncheck') && ($('#exm-uncheck').onclick = () => { edit(m => m.check.items.forEach(i => (i.done = false))); mistakeView(); });
+      $('#exm-add').onsubmit = e => { e.preventDefault(); const v = $('input', e.target).value.trim(); if (!v) return; edit(m => m.check.items.push({ t: v.slice(0, 60), done: false })); mistakeView(); $('#exm-add input')?.focus(); };
       $('#exm-checks')?.addEventListener('click', e => {
         const c = e.target.closest('[data-ci]'), d = e.target.closest('[data-cdel]');
-        if (c) { const i = c.dataset.ci; items[+i].done = !items[+i].done; save(); mistakeView(); $(`[data-ci="${i}"]`)?.focus(); }
-        if (d) removeAt(() => { const now = misState(); return [now.check.items, () => { store.set(MIS_KEY, now); mistakeView(); }]; }, +d.dataset.cdel);
+        if (c) { const i = +c.dataset.ci, it = items[i]; let j = i; edit(m => { j = at(m.check.items, it, i); if (j >= 0) m.check.items[j].done = !it.done; }); mistakeView(); $(`[data-ci="${j}"]`)?.focus(); }
+        const j = d ? at(misState().check.items, items[+d.dataset.cdel], +d.dataset.cdel) : -1; if (d && j < 0) return mistakeView();
+        if (d) removeAt(() => { const now = misState(); return [now.check.items, () => { store.set(MIS_KEY, now); mistakeView(); }]; }, j);
       });
     }
     bindTabs();
@@ -206,7 +218,7 @@ export function register(api) {
   const toMin = s => (/^\d\d:\d\d$/.test(s || '') ? +s.slice(0, 2) * 60 + +s.slice(3) : null);
   function ddayView() {
     clearInterval(ttTimer); ttTimer = null;
-    const s = ddState(); const save = () => store.set(DD_KEY, s);
+    const s = ddState(), edit = fn => { const now = ddState(); fn(now, now[ddTab]); store.set(DD_KEY, now); }; // 저장할 때 다시 읽어 바꿀 곳만 고쳐요
     const top = head('시험 전날·당일 체크', 'tools') + seg('dt', [['eve', '전날 준비물'], ['day', '당일 아침'], ['tt', '당일 시간표']], ddTab);
     if (ddTab !== 'tt') {
       const L = s[ddTab]; const done = L.filter(i => i.done).length;
@@ -219,12 +231,12 @@ export function register(api) {
         <p class="muted ex-foot">반입할 수 있는 물품과 규칙은 해마다 바뀔 수 있습니다. 시험 전에 수험표와 공식 안내를 꼭 확인해 주세요.</p></div>`;
       $('#exd-list')?.addEventListener('click', e => {
         const c = e.target.closest('[data-ci]'), d = e.target.closest('[data-cdel]');
-        if (c) { const i = c.dataset.ci; L[+i].done = !L[+i].done; save(); ddayView(); $(`[data-ci="${i}"]`)?.focus(); }
-        if (d) { const i = +d.dataset.cdel, it = L[i]; ask(`'${it.t}' 항목을 지우시겠습니까?`, '지우기').then(ok => { if (ok) { L.splice(i, 1); save(); ddayView(); } }); }
+        if (c) { const i = +c.dataset.ci, it = L[i]; let j = i; edit((_, l) => { j = at(l, it, i); if (j >= 0) l[j].done = !it.done; }); ddayView(); $(`[data-ci="${j}"]`)?.focus(); }
+        if (d) { const i = +d.dataset.cdel, it = L[i]; ask(`'${it.t}' 항목을 지우시겠습니까?`, '지우기').then(ok => { if (ok) { edit((_, l) => { const j = at(l, it, i); if (j >= 0) l.splice(j, 1); }); ddayView(); } }); }
       });
-      $('#exd-add').onsubmit = e => { e.preventDefault(); const v = $('input', e.target).value.trim(); if (!v) return; L.push({ t: v.slice(0, 40), done: false, c: 1 }); save(); ddayView(); $('#exd-add input')?.focus(); };
-      $('#exd-reset').onclick = () => ask('체크 표시를 모두 푸시겠습니까? 항목은 그대로 남습니다.', '초기화').then(ok => { if (ok) { L.forEach(i => (i.done = false)); save(); ddayView(); toast('체크를 초기화했습니다'); } });
-      $('#exd-def').onclick = () => ask('기본 항목을 되돌리시겠습니까? 내가 넣은 항목은 남기고 체크는 모두 풉니다.', '되돌리기').then(ok => { if (ok) { s[ddTab] = [...DEF[ddTab].map(t => ({ t, done: false })), ...L.filter(i => i.c).map(i => ({ ...i, done: false }))]; save(); ddayView(); } });
+      $('#exd-add').onsubmit = e => { e.preventDefault(); const v = $('input', e.target).value.trim(); if (!v) return; edit((_, l) => l.push({ t: v.slice(0, 40), done: false, c: 1 })); ddayView(); $('#exd-add input')?.focus(); };
+      $('#exd-reset').onclick = () => ask('체크 표시를 모두 푸시겠습니까? 항목은 그대로 남습니다.', '초기화').then(ok => { if (ok) { edit((_, l) => l.forEach(i => (i.done = false))); ddayView(); toast('체크를 초기화했습니다'); } });
+      $('#exd-def').onclick = () => ask('기본 항목을 되돌리시겠습니까? 내가 넣은 항목은 남기고 체크는 모두 풉니다.', '되돌리기').then(ok => { if (ok) { edit((now, l) => { now[ddTab] = [...DEF[ddTab].map(t => ({ t, done: false })), ...l.filter(i => i.c).map(i => ({ ...i, done: false }))]; }); ddayView(); } });
     } else {
       const T = s.tt.slice().sort((a, b) => (toMin(a.time) ?? 9999) - (toMin(b.time) ?? 9999));
       const upcoming = () => { const now = toMin(nowHM()); const next = T.find(r => toMin(r.time) != null && toMin(r.time) > now); return { now, next, left: next ? toMin(next.time) - now : 0 }; };
@@ -237,7 +249,7 @@ export function register(api) {
           ${T.length ? `<ul class="ex-tt" id="exd-tt">${T.map(r => { const i = s.tt.indexOf(r); const past = toMin(r.time) != null && toMin(r.time) <= now; return `<li class="${r === next ? 'ex-now' : past ? 'ex-past' : ''}"><label><span class="ex-sr">시각</span><input type="time" data-ti="${i}" data-tf="time" value="${esc(r.time)}"></label><label class="ex-grow1"><span class="ex-sr">할 일</span><input maxlength="30" data-ti="${i}" data-tf="label" placeholder="할 일" value="${esc(r.label)}"></label><button type="button" class="iconbtn sm" data-tdel="${i}" aria-label="${esc(r.label || '일정')} 지우기">${icon('exTrash')}</button></li>`; }).join('')}</ul>` : '<p class="muted">일정이 없습니다. 추가하거나 예시 시간표를 되돌려 주세요.</p>'}
           <div class="ex-actions"><button type="button" class="btn" id="exd-tadd">${icon('exPlus')}일정 추가</button><button type="button" class="btn" id="exd-tdef">예시 시간표로 되돌리기</button></div></div>`;
       const box = $('#exd-tt'), card = $('.ex-nextc');
-      const markCustom = () => { if (!s.ttCustom) s.ttSys = ddSys(); s.ttCustom = true; };
+      const markCustom = x => { if (!x.ttCustom) x.ttSys = ddSys(); x.ttCustom = true; };
       const refresh = () => {
         if (!card?.isConnected) { clearInterval(ttTimer); ttTimer = null; return; }
         const state = upcoming(), html = summary(state);
@@ -249,10 +261,15 @@ export function register(api) {
         });
       };
       if (card?.isConnected) ttTimer = setInterval(refresh, 1000);
-      box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return; markCustom(); s.tt[+t.dataset.ti][t.dataset.tf] = t.value.slice(0, 30); save(); if (t.dataset.tf === 'time') ddayView(); else refresh(); });
-      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; markCustom(); removeAt(() => { const now = ddState(); return [now.tt, () => { now.ttCustom = true; now.ttSys ||= ddSys(); store.set(DD_KEY, now); ddayView(); }]; }, +d.dataset.tdel); });
-      $('#exd-tadd').onclick = () => { markCustom(); s.tt.push({ time: '', label: '' }); save(); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
-      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = defTT(); s.ttCustom = false; s.ttSys = ddSys(); save(); ddayView(); } });
+      box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return;
+        const i = +t.dataset.ti, was = s.tt[i], v = t.value.slice(0, 30); let j = -1;
+        edit(now => { j = at(now.tt, was, i); if (j >= 0) { now.tt[j][t.dataset.tf] = v; markCustom(now); } });
+        if (j !== i || t.dataset.tf === 'time') return ddayView(); // 다른 탭에서 줄이 바뀌었으면 새로 그려요
+        was[t.dataset.tf] = v; markCustom(s); refresh();
+      });
+      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; const j = at(ddState().tt, s.tt[+d.dataset.tdel], +d.dataset.tdel); if (j < 0) return ddayView(); removeAt(() => { const now = ddState(); return [now.tt, () => { markCustom(now); now.ttSys ||= ddSys(); store.set(DD_KEY, now); ddayView(); }]; }, j); });
+      $('#exd-tadd').onclick = () => { edit(now => { markCustom(now); now.tt.push({ time: '', label: '' }); }); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
+      $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { edit(now => { now.tt = defTT(); now.ttCustom = false; now.ttSys = ddSys(); }); ddayView(); } });
     }
     $$('[data-dt]').forEach(b => (b.onclick = () => { ddTab = b.dataset.dt; ddayView(); }));
   }

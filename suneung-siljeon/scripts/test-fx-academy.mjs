@@ -1,6 +1,7 @@
 // 학원 채점 하루 흐름: 정답표 읽기, 정답 없는 문항, 답안지 골라 인쇄, 저장 전 답 지키기, 사진 채점 빈칸·남은 학생, 명단 다시 붙여 넣기
 // 브라우저 없이 가짜 DOM으로 봐요. 실행: suneung-siljeon/ 에서 `node scripts/test-fx-academy.mjs`
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const noop = () => {}, els = {}, toasts = [], mem = {};
 const cls = () => { const c = new Set(); return { add: k => c.add(k), remove: k => c.delete(k), toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: k => c.has(k) }; };
@@ -56,6 +57,16 @@ await test('답안지: 모두·채점 전·한 명·이름 없는 여분', () =>
   const h = S.printHtml({ name: '학원' }, { name: 'A반' }, x, st, byR);
   assert.match(h, /<option value="todo">채점 전 학생 1명</); assert.equal((h.match(/class="acsheet2"/g) || []).length, 3);
   assert.doesNotMatch(S.printHtml({ name: '학원' }, { name: 'A반' }, x, st, {}), /value="todo"/);
+});
+
+await test('답안지: A4 한 장(여백 포함) 크기와 같고, 어떤 문항 수에서도 칸이 종이·머리글·아래 표시와 겹치지 않음', () => {
+  const css = readFileSync(new URL('../public/css/academy.css', import.meta.url), 'utf8'), [, my, mx] = /@page acp\{size:A4 portrait;margin:(\d+)mm (\d+)mm\}/.exec(css), { W, H, MK, BW, BH, CS } = omr.SHEET;
+  assert.deepEqual([210 - 2 * mx, 297 - 2 * my], [W, H]); assert.match(css, /\.acsh2\{[^}]*overflow:hidden/, '긴 시험 이름이 첫 문항 칸을 덮지 않게');
+  for (let n = 1; n <= 100; n++) for (const k of [4, 5]) {
+    const L = omr.layout(n, k), at = new Set();
+    for (const q of L.q) { assert.ok(q.y - BH / 2 >= 43 && q.y + BH / 2 <= L.code[0][1] - CS / 2, `${n}문항 ${q.n}번 위아래`); assert.ok(q.lx >= 6 + MK / 2 && q.b.at(-1)[0] + BW / 2 <= W - 9, `${n}문항 ${q.n}번 좌우`); at.add(q.lx + ',' + q.y); }
+    assert.equal(at.size, n); const xs = [...new Set(L.q.map(q => q.lx))]; for (let i = 1; i < xs.length; i++) assert.ok(L.q.find(q => q.lx === xs[i - 1]).b.at(-1)[0] + BW / 2 < xs[i], `${n}문항 옆 칸과 겹침`);
+  }
 });
 
 // ── 저장하기 전 답 ──
