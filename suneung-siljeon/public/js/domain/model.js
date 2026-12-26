@@ -12,6 +12,11 @@ export const num = v => (v !== '' && ['string', 'number'].includes(typeof v) && 
 export const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // 옛 기록·불러온 백업에 빠진 칸이 있어도 화면이 깨지지 않게 기본값을 채워요
 export const recs = () => { const R = store.get('records', []); return orderedRecords((Array.isArray(R) ? R : []).filter(isObj).map(r => ({ ...r, subject: typeof r.subject === 'string' && r.subject.trim() ? r.subject : '기타', date: isDay(r.date) ? r.date : today(), wrong: Array.isArray(r.wrong) ? r.wrong.filter(w => isObj(w) && ['string', 'number'].includes(typeof w.q) && Number.isFinite(+w.q) && w.q !== '') : [], used: num(r.used), score: num(r.score), max: num(r.max) || 100, total: Math.min(200, Math.max(0, Math.round(num(r.total)))), ...(!Array.isArray(r.flag) && isObj(r.conf) ? { flag: Object.keys(r.conf).filter(q => r.conf[q]).map(Number).filter(Number.isFinite) } : {}) }))); };
+// 잠깐 눌러 보고 끝낸 시험처럼, 학생이 통계에서 빼기로 한 기록. 기록과 오답노트는 그대로 둬요
+export const statSkip = () => { const m = store.get('statSkip', {}); return isObj(m) ? m : {}; };
+export const isSkipped = r => { const m = statSkip(), id = String(r.id); return Object.hasOwn(m, id) && m[id] === true; };
+export const statRecs = () => recs().filter(r => !isSkipped(r));
+export function setSkip(id, on) { const { [String(id)]: _, ...rest } = statSkip(); store.set('statSkip', on ? { ...rest, [String(id)]: true } : rest); }
 export const goalsData = () => {
   const g = store.get('goals', null), d = isObj(g) && isObj(g.dday) ? g.dday : {}, t = isObj(g) && isObj(g.targets) ? g.targets : {};
   return { dday: { label: String(d.label ?? '수능').slice(0, 16), date: isDay(d.date) ? d.date : '' }, targets: Object.assign(Object.create(null), Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && ['string', 'number'].includes(typeof v) && Number.isFinite(+v)).map(([k, v]) => [k, +v]))) };

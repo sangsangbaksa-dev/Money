@@ -1,0 +1,110 @@
+/* 화면 크기마다 기능을 찾기 쉽게 정리해요. 휴대폰(~699) · 패드(700~999) · 노트북(1000~) */
+
+/* ── 메뉴: 넓은 화면은 왼쪽 메뉴에 도구와 계정까지 */
+#tabs a.side{display:none}
+@media screen and (min-width:700px){
+  #tabs a.side:not(.far){display:flex}
+}
+@media screen and (min-width:1000px){
+  #tabs a.side.far{display:flex}
+  #tabs a:not(.side)+a.side{margin-top:18px}
+  #tabs a:not(.side)+a.side::after{content:"";position:absolute;left:8px;right:8px;top:-12px;height:1px;background:var(--line)}
+  /* 메뉴 순서: 도구 모음, 암기 카드, 시험지 OMR, 계정 */
+  #tabs a.side[data-go=account]{order:1}
+}
+
+/* ── 도구 모음: 찾기 칸, 휴대폰은 두 칸 */
+.toolfind{position:relative;display:block;margin:0 0 20px}
+.toolfind .ic{position:absolute;left:16px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:var(--ink3);pointer-events:none}
+#app .toolfind input{width:100%;min-height:52px;padding-left:46px;font-size:16px;background:var(--card)}
+#toolall[hidden]{display:none}
+.toolrare>summary{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:700;color:var(--ink2);cursor:pointer;list-style:none}
+.toolrare>summary::-webkit-details-marker{display:none}
+.toolrare>summary::after,.statfold>summary::after{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s var(--ease)}
+.toolrare[open]>summary::after,.statfold[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+@media screen and (min-width:360px) and (max-width:639px){
+  body[data-view=tools] .quick.tools.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-view=tools] .quick.tools .qa{grid-template-rows:auto;column-gap:10px;min-height:60px;padding:10px 12px}
+  body[data-view=tools] #toolall .quick.tools .qa:nth-child(odd):not(:last-child){border-right:1px solid var(--line)}
+  body[data-view=tools] #toolall .quick.tools .qa:last-child:nth-child(odd){grid-column:1/-1}
+  body[data-view=tools] .quick.tools .qa .ic{grid-row:auto;width:34px;height:34px;padding:8px}
+  body[data-view=tools] .quick.tools .qa b{font-size:14px;line-height:1.35;word-break:keep-all}
+  body[data-view=tools] #toolall .quick.tools .qa span{display:none}
+  body[data-view=tools] #toolhits .quick.tools.tools{grid-template-columns:minmax(0,1fr)}
+
+  /* 홈의 학습 도구도 두 칸으로 */
+  body[data-view=home] .homequick.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-view=home] .homequick.quick .qa{grid-template-rows:auto;column-gap:10px;min-height:60px;padding:10px 12px}
+  body[data-view=home] .homequick.quick .qa+.qa{border-top:0}
+  body[data-view=home] .homequick.quick .qa:nth-child(n+3){border-top:1px solid var(--line)}
+  body[data-view=home] .homequick.quick .qa:nth-child(even){border-left:1px solid var(--line)}
+  body[data-view=home] .homequick.quick .qa:last-child:nth-child(odd){grid-column:1/-1}
+  body[data-view=home] .homequick.quick .qa .ic{grid-row:auto;width:34px;height:34px;padding:8px}
+  body[data-view=home] .homequick.quick .qa b{font-size:14px;line-height:1.35;word-break:keep-all}
+  body[data-view=home] .homequick.quick .qa span{display:none}
+}
+
+/* ── 공부: 바로 가기는 타이머 옆 칸 아래로. 넓은 화면에 빈자리가 남지 않아요 */
+[data-view=study] .sside>.quick.fcentry{margin:0}
+@media screen and (min-width:700px) and (max-width:1199px){[data-view=study] .sside>.quick.fcentry{grid-template-columns:minmax(0,1fr)}}
+
+/* ── 실전쌤: 노트북은 사진 풀이와 질문을 나란히, 분석 세 가지도 세 칸 */
+.airow>.muted:empty{display:none}
+.aipair{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);margin-bottom:var(--gap)}
+.aipair>.card{margin:0;min-width:0}
+@media screen and (max-width:699px){
+  .photocard #phmine{flex:1 1 0;min-width:0}
+  .photocard #aiphoto,.askcard #aiask{margin-left:auto}
+}
+@media screen and (min-width:1000px){
+  .aipair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aipair:has(.aiout:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .aipair>.card{display:flex;flex-direction:column;gap:10px;margin:0;min-width:0}
+  .aipair>.card>*{margin:0}
+  .aipair .airow{margin-top:auto}
+  .aipair #askq{flex:1 0 auto}
+  body[data-view=ai] .aiacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
+  body[data-view=ai] .aiact{padding:18px 20px}
+  body[data-view=ai] .aiact+.aiact{border-top:0;border-left:1px solid var(--line)}
+  body[data-view=ai] .aiacts:has(.aiout:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  body[data-view=ai] .aiacts:has(.aiout:not([hidden])) .aiact+.aiact{border-left:0;border-top:1px solid var(--line)}
+}
+
+/* ── 오답노트: 복습 날짜 표시는 늘 날짜 줄 오른쪽에. 카드 높이를 줄여요 */
+.nlist>article.note.card{position:relative;padding-top:8px;padding-bottom:0}
+.nlist>article.note .nfrom{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;min-height:28px;margin-bottom:2px;padding-right:72px}
+.nlist>article.note .nmain{grid-template-columns:40px minmax(0,1fr);grid-template-areas:"no retry"}
+.nlist>article.note .nmain>.due{position:absolute;top:10px;right:12px;width:auto;min-width:0;margin:0;padding:3px 8px;font-size:11px;line-height:1.5;white-space:nowrap;border-radius:99px}
+.nlist>article.note .nwrap>.shot{margin-top:0}
+.nlist>article.note .nwrap>.shot .btn{padding:0 8px;margin-left:-8px;background:none;border-color:transparent;box-shadow:none;font-size:13px;color:var(--ink2)}
+.nlist>article.note .nwrap>.shot .btn .ic{width:18px;height:18px}
+
+/* ── 분석: 점수 → 할 일 → 시험 기록 → 상세 통계 → 성적표 → 도구 */
+.early{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:var(--gap);border-left:5px solid var(--omrred)}
+body[data-view=records] #app .early{padding:14px 16px}
+.early p{flex:1 1 220px;margin:0;font-size:14px;line-height:1.6;color:var(--ink2)}
+.early b{color:var(--ink)}
+body[data-view=records] #app .reclist{grid-template-columns:minmax(0,1fr);margin-bottom:var(--gap)}
+body[data-view=records] #app .reclist>.rec{margin:0;padding:0 18px;border:0;border-radius:0;box-shadow:none;background:none;transform:none}
+body[data-view=records] #app .reclist>.rec+.rec{border-top:1px solid var(--line)}
+body[data-view=records] .reclist .rec>summary{min-height:56px}
+body[data-view=records] .reclist .rec[open]{padding-bottom:12px}
+body[data-view=records] .reclist>#rmore{border-radius:0;min-height:52px}
+.skipped{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;margin-right:4px;border-radius:99px;background:var(--soft);color:var(--ink2)}
+.recfoot{display:flex;justify-content:space-between;gap:12px}
+.statfold{margin-bottom:var(--gap)}
+.statfold>summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}
+.statfold>summary::-webkit-details-marker{display:none}
+.statfold>summary b{font-size:17px;font-weight:800}
+.statfold>summary span{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
+.statfold>.two{margin-bottom:var(--gap)}
+body[data-view=records] .statfold .heatcard{margin-bottom:0}
+@media screen and (max-width:699px){
+  .statfold:not([open])>summary{padding:0 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+}
+body[data-view=records] #app .rtools{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:0;background:var(--line);overflow:hidden}
+body[data-view=records] #app .rtools button{min-height:56px;padding:8px 18px;border:0;background:var(--card);font-size:15px}
+@media screen and (min-width:1000px){body[data-view=records] #app .rtools{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.nextsteps .wrongnums{font-size:18px;line-height:1.6;font-weight:700}
+.rctyped{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--ink3)}
+.rcard .rcpick select{width:auto;max-width:min(260px,62vw);min-width:0}
