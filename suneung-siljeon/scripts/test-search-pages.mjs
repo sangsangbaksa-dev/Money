@@ -100,7 +100,7 @@ assert.deepEqual([at('y28', 'math').marks, at('y28', 'math').short, at('y28', 'm
 assert.deepEqual([at('y27', 'math').marks, at('y27', 'math').short, at('y27', 'math').choices], [[...range(1, 15), ...range(23, 28)], [...range(16, 22), 29, 30], ['확률과 통계', '미적분', '기하']]);
 assert.deepEqual([at('y27', 'kor').choices.length, at('y27', 'kor').from, at('y28', 'kor').choices.length], [2, 35, 0]);
 assert.ok(at('y27', 'tam1').pickName && !at('y27', 'tam1').form && !at('y28', 'tam1').pickName);
-for (const y of ['y28', 'y27']) assert.ok(at(y, 'lang2').pickName && !at(y, 'lang2').form && !at(y, 'lang2').short.length); // 5교시: 문형 없이 고른 과목 이름을 적습니다. 5지선다는 2028 예시문항 자료집 부록과 2027 시행세부계획에서 확인
+for (const y of ['y28', 'y27']) assert.ok(at(y, 'lang2').pickName && !at(y, 'lang2').form && !at(y, 'lang2').short.length); // 5교시: 문형 없이 고른 과목 이름을 적습니다. 5지선다는 2028 예시문항 자료집 7쪽 표와 2027 시행세부계획에서 확인
 for (const bad of [['y27', 'tam2'], ['y29', 'kor'], ['y28', 'naesin'], ['toString', 'kor'], ['y28', undefined]]) assert.equal(sheetSpec(...bad), undefined);
 for (const y of ['y28', 'y27']) for (const s of sheetSpecs(y)) {
   const app = subjectSpec(y, s.key, 'sample28'), v = sheetSVG(s), id = `${y} ${s.key}`;
