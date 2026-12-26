@@ -14,7 +14,7 @@ const setQtexts = (id, list) => { const all = store.get('acq', {}); delete all[i
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형별 한 줄. 예: 이차함수: 1-4, 9</small>
   <textarea name="tg" rows="4" placeholder="이차함수: 1-4, 9&#10;도형의 넓이: 5-8&#10;확률: 10">${esc(tagsText(x.tags))}</textarea></label>
   <label class="btn" tabindex="0" role="button">시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
-  <p class="muted small">올린 시험지는 유형을 읽으려고 Google AI로 보냅니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
+  <p class="muted small">파일을 고르면 시험지 내용을 바로 Google의 AI로 보내 유형을 읽습니다. Google은 받은 내용을 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
   <p class="muted small" id="actagmsg" role="status" aria-live="polite">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
 
 // PDF 글자를 문항 번호(1. 2. … 또는 1) 2) …)로 차례대로 잘라요. 스캔본처럼 글자가 없으면 빈 배열
@@ -177,7 +177,7 @@ export function wireType(ctx, x, st, byR, goEdit) {
       ${j.check === 'unchecked' ? '<div class="acwarn acrtcheck" role="note"><b>확인 필요</b> 정답 검산을 마치지 못한 문항입니다. 나눠 주기 전에 직접 풀어 정답을 확인해 주세요.</div>' : ''}
       <div class="acrtq">${esc(qs.trim())}</div>
       <details><summary>정답과 풀이 (인쇄 시 제외)</summary><div class="acrtq">${esc(ans.trim())}</div></details>
-      <p class="muted small">AI가 만든 문항입니다. 학생에게 나눠 주기 전에 선생님께서 한 번 풀어 확인해 주세요.</p></div>`;
+      <p class="muted small">AI가 만든 문항입니다. 학생에게 나눠 주기 전에 선생님께서 한 번 풀어 확인해 주세요. 한국사·사회처럼 사실을 묻는 문항은 이름과 순서를 교과서와 비교해 주세요.</p></div>`;
     $('#acrtp').scrollIntoView({ behavior: 'smooth' });
     $('#acrtnew').onclick = () => { if (v >= 9) return toast('다른 문항은 10세트까지 만들 수 있습니다.'); sets.set(key, v + 1); if (b.isConnected) b.click(); };
     // 인쇄 CSS는 #app 바로 아래 .acpr만 남겨요. 문항 카드는 #acrt 안에 있어서 둘 다 표시해야 빈 종이가 안 나와요

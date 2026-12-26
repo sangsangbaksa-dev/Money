@@ -12,8 +12,8 @@ const KINDS = {
 export const keySourceMarkup = () => `<div class="keysrc"><div class="seg gradeseg" role="group" aria-label="정답 넣는 방법">
     <button type="button" data-src="type" class="on" aria-pressed="true">직접 입력</button>${Object.entries(KINDS).map(([k, x]) => `<button type="button" data-src="${k}" aria-pressed="false">${x.label}</button>`).join('')}</div>
     <div class="keyfile" id="keyfile" hidden><p class="muted" id="keyfile-tip"></p>
-      <label class="btn pri keypick"><span></span><input type="file" id="keyfile-in"></label>
-      <small class="muted">읽는 동안만 Google의 AI로 보내고 서버에는 저장하지 않습니다. 실전쌤 이용 횟수 1회를 씁니다.</small></div>
+      <small class="muted">파일을 고르면 바로 Google의 AI로 보냅니다. 수능실전 서버에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 실전쌤 이용 횟수 1회를 씁니다.</small>
+      <label class="btn pri keypick"><span></span><input type="file" id="keyfile-in"></label></div>
     <p class="keyread" id="keyread" role="status" hidden></p></div>`;
 
 // AI가 읽은 문항을 정답표 글로 바꿉니다. 손으로 붙여 넣은 표와 같은 길로 읽혀, 배점과 배열 확인도 똑같이 거칩니다.

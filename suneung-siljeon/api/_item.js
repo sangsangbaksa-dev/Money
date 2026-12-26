@@ -46,16 +46,23 @@ export function twoRight(x, unit = '') {
 }
 
 // ───────── 3) 지어낸 사료 ─────────
-export const isFact = s => /한국사|역사|세계사|동아시아|사회|윤리|지리|정치|경제|(?<![문화어작용방수기])법|문화/.test(String(s ?? ''));
-const isPast = s => /한국사|역사|세계사|동아시아/.test(String(s ?? ''));
+// 줄여 적은 과목 이름(생윤·사문·한지)도 봐요. '동사'는 영어 문법 말이기도 해서 과목 이름이 그것뿐일 때만 동아시아사로 봐요
+export const isFact = s => /한국사|역사|세계사|동아시아|사회|윤리|지리|정치|경제|사탐|^\s*동사\s*$|(?<![가-힣])(?:국사|생윤|윤사|사문|정법|한지|세지|세사|통사)(?![가-힣])|(?<![문화어작용방수기])법|문화/.test(String(s ?? ''));
+const isPast = s => /한국사|역사|세계사|동아시아|^\s*동사\s*$|(?<![가-힣])(?:국사|세사)(?![가-힣])/.test(String(s ?? ''));
 export const FACT = '사건·인물·단체·책의 이름과 연도는 교과서에 나오는 확실한 것만 써요. 조금이라도 헷갈리는 이름은 빼요. 사료, 선언문, 신문 기사를 옮겨 적은 것처럼 지어내지 않아요. 따옴표로 긴 글을 인용하거나 (중략)을 쓰지 말고, 사실을 설명하는 문장으로 물어요. 적힌 단원 밖의 사건을 묻지 않아요(동학 농민 운동이면 을미의병은 묻지 않아요).';
 // 따옴표는 여는 것과 닫는 것을 차례대로 짝지어요. "가"와 "나" 사이의 글을 인용으로 보지 않게요
 const longQuote = q => [...q.matchAll(/“([^”\n]*)”|"([^"\n]*)"|「([^」\n]*)」|『([^』\n]*)』/g)].some(m => (m[1] ?? m[2] ?? m[3] ?? m[4]).length >= 40);
 const fakeQuote = (q, subject) => (isFact(subject) && /[([]\s*(?:중략|전략|후략|하략)\s*[)\]]/.test(q)) || (isPast(subject) && longQuote(q));
 
+// "시몬oseki 조약"처럼 한 낱말 안에서 한글이 로마자로 이어지면 이름이 깨진 거예요. 영어·수학에는 "동사 run", "함수 sin"이 붙어 나올 수 있어서 사실을 묻는 과목만 봐요
+const broken = (x, subject) => isFact(subject) && [x.q, ...(x.choices || [])].some(t => /[가-힣][a-z]{2,}/.test(String(t)));
+
+// "보기에서 모두 고른 것은?"인데 ㄱ·ㄴ 목록이 없는 문항
+const noList = q => /보기\s*[>〉》]?\s*에서[^?\n]{0,12}(?:모두|있는 대로)[^?\n]{0,6}고른/.test(q) && !/[ㄱㄴ]\s*[.,)：:]/.test(q);
+
 // 검산에 보내기 전에 고칠 것은 고치고, 못 쓸 문항은 버려요(null)
 export function ready(x, meta) {
-  const y = fixBlank(x); return !y || twoRight(y, meta.unit) || fakeQuote(y.q, meta.subject) ? null : y;
+  const y = fixBlank(x); return !y || twoRight(y, meta.unit) || fakeQuote(y.q, meta.subject) || broken(y, meta.subject) || noList(y.q) ? null : y;
 }
 
 // ───────── 4) 풀이 ─────────

@@ -243,6 +243,15 @@ export function renderNextExam(container) {
   const tip = w ? `약한 과목 <b>${esc(w.s)}</b> (최근 평균 ${w.p}%)` : '';
   container.innerHTML = `<div class="nextex"><span class="muted">다음 시험</span><b>${esc(x.name)}</b><span class="pill ${soon ? 'soon' : ''}">${ddLabel(x.dday)}</span></div>${tip ? `<small class="nextrev">${tip}</small>` : ''}`;
 }
+// 시험 일정 하나 넣기(일정 화면과 채점 결과가 같이 써요). 넣었으면 '', 못 넣었으면 까닭
+export function addExam(name, date, memo = '') {
+  if (!isDay(date)) return '날짜를 골라 주세요';
+  if (date < ymd()) return '오늘이나 그 뒤 날짜를 골라 주세요'; // 화면을 켜 둔 채 자정을 넘겨도 어제 날짜는 막아요
+  const l = store.get('exams', []), list = (Array.isArray(l) ? l : []).filter(isObj);
+  if (list.length >= 100) return '시험 일정은 100개까지 보관합니다. 이전 일정을 확인하여 지운 뒤 추가해 주세요.';
+  list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, date, memo });
+  return store.set('exams', list, { durable: true }) === false ? '시험 일정을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 추가해 주세요.' : '';
+}
 export function renderExamCalendar(container) {
   const t = ymd(), all = examList(), up = all.filter(e => e.date >= t), past = all.filter(e => e.date < t).reverse();
   const item = e => { const d = dayDiff(e.date); return `<li class="exi ${d < 0 ? 'past' : ''}" data-id="${esc(e.id ?? '')}" data-k="${esc(e.date + '|' + e.name)}">
@@ -266,13 +275,8 @@ export function renderExamCalendar(container) {
     e.preventDefault();
     const name = form.elements.name.value.trim().slice(0, 20), date = form.elements.date.value, memo = form.elements.memo.value.trim().slice(0, 40);
     if (!name) { msg.textContent = '시험 이름을 적어 주세요'; return; }
-    if (!isDay(date)) { msg.textContent = '날짜를 골라 주세요'; return; }
-    if (date < ymd()) { msg.textContent = '오늘이나 그 뒤 날짜를 골라 주세요'; return; } // 화면을 켜 둔 채 자정을 넘겨도 어제 날짜는 막아요
-    const l = store.get('exams', []);
-    const list = (Array.isArray(l) ? l : []).filter(isObj);
-    if (list.length >= 100) { msg.textContent = '시험 일정은 100개까지 보관합니다. 이전 일정을 확인하여 지운 뒤 추가해 주세요.'; return; }
-    list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, date, memo });
-    if (store.set('exams', list, { durable: true }) === false) { msg.textContent = '시험 일정을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 추가해 주세요.'; return; }
+    const why = addExam(name, date, memo);
+    if (why) { msg.textContent = why; return; }
     renderExamCalendar(container);
   };
   container.querySelectorAll('.exi').forEach(li => li.onclick = e => {

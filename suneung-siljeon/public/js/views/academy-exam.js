@@ -46,23 +46,24 @@ export async function regrade(x, io = A) {
 }
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
 // io: 저장·불러오기(테스트에서 바꿔 넣어요)
-export function examEdit({ org, cls, exam: x0, back }, io = A) {
-  x0 &&= mendExam(x0);
-  const x = x0 || { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() };
+// from: 다음 시험을 만들 때 과목·문항 수·보기 수·배점을 가져올 지난 시험. 이름·날짜·정답은 비워 둬요
+export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
+  x0 &&= mendExam(x0); from &&= mendExam(from);
+  const x = x0 || (from ? { title: '', subject: from.subject || '', n: from.n, choices: from.choices, answers: [], points: from.points || [], exam_date: '' } : { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() });
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
   // 새 시험이거나 100점을 똑같이 나눈 시험이면, 문항 수가 바뀔 때 배점을 다시 나눠요
-  const auto = !x0 || (even && r1(+x.points[0] * x.points.length) === 100) || String(x0.points) === String(parsePoints('', x0.n).points);
+  const auto = !x.points?.length || (even && r1(+x.points[0] * x.points.length) === 100) || String(x.points) === String(parsePoints('', x.n).points);
   app.innerHTML = hdr(x0 ? '시험 수정' : '새 시험') + `
   <form class="card acform" id="acx">
     <label>시험 이름<input name="t" maxlength="60" required value="${esc(x.title)}" placeholder="예: 12월 2주 단원평가"></label>
-    <div class="acgrid3"><label>과목<input name="s" maxlength="20" value="${esc(x.subject)}" placeholder="수학"></label>
-      <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"></label>
+    <div class="acgrid3"><label>과목<input name="s" maxlength="20" value="${esc(x.subject)}" placeholder="영어"></label>
+      <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"${from ? ' required' : ''}></label>
       <label>문항 수<input name="n" type="number" min="1" max="100" value="${x.n}" required></label></div>
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
     <label>정답 <small class="muted">객관식(보기 4개, 5개)만 채점, 수학 단답형 제외. 숫자만 이어서 입력하거나 번호가 있는 정답표(1. ③ 2. ⑤)를 붙여 넣기</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
     <p class="small danger" id="acxw" role="status" hidden></p>
-    <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
+    <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 || !auto ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
     <p class="muted small" id="acxp" role="status" hidden></p>
     ${tagField(x)}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
