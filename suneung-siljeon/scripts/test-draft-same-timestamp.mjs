@@ -6,7 +6,7 @@ try{
  const c=await browser.newContext({viewport:{width:390,height:844},screen:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
  await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
  const a=await c.newPage(),b=await c.newPage(),errors=[];for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
- await a.goto('http://localhost/#setup');await a.waitForSelector('#f');await a.selectOption('[name=scope]','one');await a.selectOption('[name=voice]','off');await a.selectOption('[name=noise]','off');await a.click('#f [type=submit]');await a.waitForSelector('.watch-only');
+ await a.goto('http://localhost/#setup');await a.waitForSelector('#f');await a.selectOption('[name=omr]','paper');await a.selectOption('[name=scope]','one');await a.selectOption('[name=voice]','off');await a.selectOption('[name=noise]','off');await a.click('#f [type=submit]');await a.waitForSelector('.watch-only');
  const before=await a.evaluate(async()=>{const {saveRun}=await import('/js/exam/draft.js');const {S}=await import('/js/core/state.js');const time=Date.now();Date.now=()=>time;S.run.queue[0].awayAt=null;saveRun(true);return {time,raw:localStorage.getItem('md.examRun')};});
  await b.addInitScript(time=>{Date.now=()=>time;},before.time);
  await b.goto('http://localhost/#exam');await b.waitForSelector('.watch-only');

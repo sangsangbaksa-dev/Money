@@ -5,7 +5,7 @@ const browser=await chromium.launch({args:['--mute-audio']});
 try{
  const p=await browser.newPage({viewport:{width:390,height:844},screen:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
- await p.goto('http://localhost/#setup');await p.waitForSelector('#f');await p.selectOption('[name=scope]','one');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.click('#f [type=submit]');await p.waitForSelector('.watch-only');
+ await p.goto('http://localhost/#setup');await p.waitForSelector('#f');await p.selectOption('[name=omr]','paper');await p.selectOption('[name=scope]','one');await p.selectOption('[name=voice]','off');await p.selectOption('[name=noise]','off');await p.click('#f [type=submit]');await p.waitForSelector('.watch-only');
  const data=await p.evaluate(async()=>{
    const {S}=await import('/js/core/state.js'),{saveRun}=await import('/js/exam/draft.js');
    const date=Date.now,set=Storage.prototype.setItem,get=Storage.prototype.getItem;let now=date(),writes=0;Date.now=()=>now;Storage.prototype.setItem=function(k,v){if(k==='md.examRun')writes++;return set.call(this,k,v);};

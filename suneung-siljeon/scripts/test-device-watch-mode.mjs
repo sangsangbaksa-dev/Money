@@ -8,9 +8,9 @@ assert.equal(examDevice({width:390,height:844},1,false),'phone');
 assert.equal(examDevice({width:844,height:390},1,false),'phone');
 assert.equal(examDevice({width:768,height:1024},1,true),'tablet');
 assert.equal(examDevice({width:390,height:844},0,false),'desktop');
-assert.equal(defaultAnswerMode('phone',null,'digital'),'paper');
-assert.equal(defaultAnswerMode('phone','digital','paper'),'digital');
-assert.equal(defaultAnswerMode('tablet',null,'digital'),'digital');
+assert.equal(defaultAnswerMode(null),'digital');
+assert.equal(defaultAnswerMode('digital'),'digital');
+assert.equal(defaultAnswerMode('paper'),'paper');
 const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
 const browser=await chromium.launch({args:['--mute-audio']});
 const pageFor=async(kind,width,height)=>{
@@ -31,7 +31,12 @@ const audit=async(p,label)=>{
 const read=async p=>p.evaluate(()=>{const q=JSON.parse(localStorage.getItem('md.examRun')).run.queue[0];return {t0:q.t0,id:q.recordId,marks:q.marks,hidden:q.omrHidden};});
 try{
  const phone=await pageFor('phone',390,844);
- assert.equal(await phone.inputValue('[name=omr]'),'paper','휴대폰 처음 기본 화면');
+ assert.equal(await phone.inputValue('[name=omr]'),'digital','휴대폰도 처음부터 OMR');
+ // 옛 버전이 남긴 'OMR 없음'(기기 값, 계정으로 옮겨 온 설정)은 따르지 않고, 홈에서 바로 시작해도 답안지가 나옵니다
+ await phone.evaluate(()=>{localStorage.setItem('suneung-siljeon-answer-mode-phone','paper');const c=JSON.parse(localStorage.getItem('md.cfg'));c.omr='paper';localStorage.setItem('md.cfg',JSON.stringify(c));localStorage.setItem('md.seenWelcome','true');});
+ await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('#omr .omr.sheet');assert.ok(await phone.locator('#omr').isVisible());
+ await phone.evaluate(()=>localStorage.removeItem('md.examRun'));await phone.goto('http://localhost/#setup');await phone.reload();await phone.waitForSelector('#f');
+ await phone.selectOption('[name=omr]','paper');
  assert.match(await phone.locator('#exam-summary').innerText(),/OMR 없음/);await audit(phone,'휴대폰 설정');
  await phone.locator('#f [type=submit]').tap();await phone.waitForSelector('.examtop.watch-only');
  assert.equal(await phone.locator('#omr').count(),0);assert.ok(await phone.locator('.ana').isVisible());await audit(phone,'휴대폰 시계');
@@ -45,7 +50,7 @@ try{
  assert.equal(await phone.locator('#omr-display').count(),0);
  assert.deepEqual(phone.errors,[]);await phone.close();
  for(const [w,h] of [[844,390],[320,568]]){
-   const small=await pageFor('phone',w,h);assert.equal(await small.inputValue('[name=omr]'),'paper');await audit(small,'작은 화면 설정 '+w);
+   const small=await pageFor('phone',w,h);await small.selectOption('[name=omr]','paper');await audit(small,'작은 화면 설정 '+w);
    await small.locator('#f [type=submit]').tap();await small.waitForSelector('.watch-only');assert.equal(await small.locator('#omr').count(),0);await audit(small,'작은 화면 시계 '+w);
    if(w>h){const face=await small.locator('.watch-only .ana').boundingBox();assert.ok(face.width>=h*.4,'가로 휴대폰 시계가 작음');assert.ok(Math.abs(face.x+face.width/2-w/2)<16,'가로 휴대폰 시계가 중앙에서 벗어남');}
    if(process.env.WATCH_SHOTS)await small.screenshot({path:'/tmp/waldo-watch-small-'+w+'.png'});await small.close();

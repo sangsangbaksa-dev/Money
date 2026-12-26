@@ -126,8 +126,6 @@ export function examDevice(surface = globalThis.screen, touchPoints = globalThis
   const short = Math.min(Number(surface?.width) || Infinity, Number(surface?.height) || Infinity);
   return short < 600 ? 'phone' : 'tablet';
 }
-export function defaultAnswerMode(device, chosen, previous) {
-  if (['digital','paper'].includes(chosen)) return chosen;
-  if (device === 'phone') return 'paper';
-  return previous === 'paper' ? 'paper' : 'digital';
-}
+// 모든 기기에서 OMR이 기본입니다. 이 기기에서 직접 'OMR 없음'을 고른 때만 뺍니다.
+// 계정으로 옮겨 온 설정은 다른 기기에서 고른 값이라 따르지 않습니다.
+export const defaultAnswerMode = chosen => (chosen === 'paper' ? 'paper' : 'digital');
