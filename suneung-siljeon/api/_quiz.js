@@ -2,7 +2,7 @@
 // 부르는 차례: 만들기 1번 → 검산 1번(과목 상관없이). 남은 문항이 3개 미만이고 시간이 있을 때만 다시 만들기 1번 + 검산 1번
 import { SWAP, bare, choice, frac, placeOf, runSet } from './_check.js';
 import { deep, piSign } from './_answer.js';
-import { FACT, FORMULA, alike, isFact } from './_item.js';
+import { FACT, FORMULA, alike, allDiffer, isFact } from './_item.js';
 import { isMath, line } from './_kinds.js';
 import { dropEcho, fixEnd, trimVoice } from './_voice.js';
 
@@ -38,9 +38,9 @@ JSON으로만 답하세요: {"questions":[{"q":"","work":"","value":"","choices"
 export function cleanQuiz(o, p) {
   const math = isMath(p?.subject), out = [], seen = new Set();
   for (const x of (Array.isArray(o?.questions) ? (math ? deep(o.questions, piSign) : o.questions) : []).slice(0, 12)) {
-    const q = frac(x?.q).slice(0, 500).trim(), choices = (Array.isArray(x?.choices) ? x.choices : []).map(choice), work = frac(x?.work).trim(), explain = fixEnd(trimVoice(dropEcho(frac(x?.explain)))).slice(0, 500);
-    if (!q || !explain || choices.length !== 5 || !choices.every(Boolean) || new Set(choices.map(bare)).size !== 5 || seen.has(bare(q)) || SWAP.test(work)) continue;
-    const answer = placeOf(frac(x?.value), choices, Math.round(+x?.answer)); if (answer < 1) continue;
+    const q = frac(x?.q).trim(), choices = (Array.isArray(x?.choices) ? x.choices : []).map(choice), work = frac(x?.work).trim(), explain = fixEnd(trimVoice(dropEcho(frac(x?.explain)))).slice(0, 500);
+    if (!q || q.length >= 995 || !explain || choices.length !== 5 || !choices.every(Boolean) || !allDiffer(choices, q) || seen.has(bare(q)) || SWAP.test(work)) continue;
+    const answer = placeOf(frac(x?.value), choices, Math.round(+x?.answer), q); if (answer < 1) continue;
     const said = /정답은?\s*:?\s*([①-⑤]|[1-5]번)/.exec(explain)?.[1], no = said ? '①②③④⑤'.indexOf(said) + 1 || +said[0] : 0; if (no && no !== answer) continue;
     // 계산 과목인데 해설에 식이 하나도 없으면 풀이를 앞에 붙이고, 둘이 같은 말이면 풀이만 써요. 흠이 있는 풀이는 _item.js의 bestExplain이 다른 것(more)으로 바꿔요
     const w = fixEnd(line(work, 400)), add = math && FORMULA.test(w) && !FORMULA.test(explain), first = !add ? explain : alike(w, explain) ? w : `${w}\n${explain}`;

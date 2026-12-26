@@ -1,4 +1,6 @@
 // 학원 소개의 채점 시간 계산. 원장이 넣은 숫자만 곱하고, 저장하거나 보내지 않습니다.
+import { publicPage } from './public-page.js';
+
 const LIMIT = { students: [1, 5000], exams: [1, 100], minutes: [0.1, 120] };
 
 export const hours = total => {
@@ -38,5 +40,5 @@ export function wireGradeTime(form) {
 
 if (typeof document !== 'undefined') {
   const form = document.getElementById('grade-time');
-  if (form) wireGradeTime(form);
+  if (form) { wireGradeTime(form); publicPage(); } // publicPage: 학원 소개를 열어 두어도 앱이 새 버전으로 바뀔 수 있게 답합니다
 }

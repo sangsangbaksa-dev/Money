@@ -1,7 +1,7 @@
 // 정답 검산 (퀴즈·재시험·비슷한 문제·확인 문항·연습 문제가 함께 씀)
 // 앞에서 고른 정답은 알려 주지 않고 문제와 보기만 보내 처음부터 다시 풀게 한 뒤, 두 답을 서버가 견줘요
-import { deep, pickCheck, readJson, sameValue, tidy } from './_answer.js';
-import { bare, bestExplain, isFact, ready, spread } from './_item.js';
+import { deep, pickCheck, readJson, sameValue, tidy, toNum } from './_answer.js';
+import { bare, bestExplain, isFact, placeSame, ready, spread } from './_item.js';
 import { clip, isMath, line } from './_kinds.js';
 export { bare } from './_item.js';
 
@@ -12,18 +12,22 @@ const CHECK = (off, fact) => obj({ items: list(obj({ n: INT, work: STR, value: S
 
 // 'n분의 m'처럼 말로 쓴 분수(가끔 '9지분의 4' 같은 오타도 나와요)를 m/n으로 통일해요
 export const frac = t => clip(t, 1000).replace(/(\d+)\s*[가-힣]?분의\s*(\d+)/g, '$2/$1');
-export const choice = c => line(frac(c).replace(/^\s*(?:[①-⑤]|\(?[1-5][).]\s)/, ''), 120);
+// 보기 앞의 번호를 떼요. "4. 19 혁명"의 4는 번호가 아니라 날짜예요
+export const choice = c => line(frac(c).replace(/^\s*(?:[①-⑤]|(?![2-5]\. ?\d{1,2} ?(?:혁명|운동|민주|만세|독립|선언|전쟁|부정|의거|항쟁))\(?[1-5][).]\s)/, ''), 200);
 // 풀이 도중에 문제를 바꾼 흔적. 앞에 적힌 문제와 풀이가 서로 안 맞아요
 export const SWAP = /(문제|문항|보기|선택지|숫자|조건|상수|계수)(을|를) (다시 )?(바꿔|바꾸|바꿉|고쳐|고치|고칩|수정|변경|조정)|(문제|문항)로 (수정|변경|바꿔|바꾸|고쳐)|보기에 없|수정하거나|수정합니다|수정하겠|변경합니다|변경하겠|단순화하여/;
 // 풀이에서 나온 값이 몇 번 보기인지. 0 보기에 없거나 같은 보기가 둘 · -1 글자만으로는 알 수 없음
-export function placeOf(value, choices, n) {
+export function placeOf(value, choices, n, q = '') {
   if (!tidy(value)) return 0;
-  const c = pickCheck(value, choices, n), v = bare(choice(value));
+  const no = /^\(?([1-5])\)?번$/.exec(tidy(value))?.[1]; if (no && !choices.some(x => /\d번$/.test(tidy(x)))) return +no === n ? n : 0; // 값 대신 보기 번호를 적은 것
+  const c = pickCheck(value, choices, n), v = bare(choice(value)), twin = c.why === 'dup' && Number.isFinite(toNum(value)), hits = twin ? choices.filter(x => sameValue(value, x)) : []; // twin 1/2과 0.5처럼 값이 같은 보기가 둘
+  if (twin && hits.every((x, i) => hits.every((y, k) => k <= i || !sameValue(x, y)))) return -1; // 값에 단위를 빼고 적어서 5 g과 5 kg 둘에 걸린 것
+  const exact = twin ? [] : placeSame(choice(value), choices, q); if (exact.length === 1) return exact[0]; // 글자까지 같은 보기가 하나면 그것
   if (c.why) return c.why === 'ok' ? n : c.why === 'other' ? c.at : 0;
   const at = f => choices.map((x, i) => (f(bare(x)) ? i + 1 : 0)).filter(Boolean), same = at(x => x === v);
   if (same.length) return same.length === 1 ? same[0] : 0;
   const near = at(x => (x.length >= 4 && v.includes(x)) || (v.length >= 4 && x.includes(v))); // "전주 화약입니다"처럼 말이 덧붙은 값
-  return near.length === 1 ? near[0] : -1;
+  return near.length === 1 && (near[0] === n || !v.includes(bare(choices[n - 1] ?? ' '))) ? near[0] : -1; // "who(that은 안 됨)"처럼 고른 보기의 말도 함께 있으면 바꾸지 않아요
 }
 
 // 해설에만 나온 낱말. 오타를 찾게 섞어서 보내되, 답을 짐작할 수 있는 말(문제나 보기에 나온 말)은 빼요
@@ -89,7 +93,7 @@ export async function verify(meta, qs, call, left) {
     if (it.choices) {
       const right = [...new Set((Array.isArray(x?.right) ? x.right : []).map(v => Math.round(+v)))]; let at = right.length === 1 ? right[0] : 0;
       // 풀이의 값이 보기에 없는데 가까운 번호를 고른 것, 번호를 잘못 옮긴 것까지 가려요
-      if (at) { const v = placeOf(frac(x?.value), it.choices, at); if (v >= 0 && tidy(x?.value)) at = v; }
+      if (at) { const v = placeOf(frac(x?.value), it.choices, at, it.q); if (v >= 0 && tidy(x?.value)) at = v; }
       ok = at === it.answer;
     } else ok = sameValue(frac(x?.value), it.value);
     works[n - 1] = frac(x?.work).trim();

@@ -161,7 +161,7 @@ export function register(api) {
       toast('마지막 기록을 지웠습니다.', 'undo', () => {
         const d2 = loadSets(), s2 = d2.sets.find(x => x.id === s.id), now = s2?.logs[at]; if (!same() || !s2) return;
         if (!now || now.d !== log.d || now.n !== log.n || now.ok !== log.ok) { s2.logs.splice(at, 0, log); saveSets(d2); } // 그사이 같은 기록을 다시 적었으면 또 넣지 않아요
-        setsView();
+        if (document.body.dataset.view === 'st-sets') setsView();
       });
     });
     $$('[data-sdel]').forEach(b => b.onclick = () => ask('이 문제집과 풀이 기록을 삭제하시겠습니까?').then(ok => { if (!ok) return; const dd = loadSets(); dd.sets = dd.sets.filter(x => x.id !== b.dataset.sdel); saveSets(dd); setsView(); }));

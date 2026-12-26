@@ -1,6 +1,7 @@
 // 학원 도구: 시험지 유형 이름(qtag)·같은 오답 풀이(misread)·맞춤 재시험(retest) (api/ai.js가 씀)
 import { SWAP, bare, choice, frac, placeOf, runSet } from './_check.js';
 import { deep, piSign } from './_answer.js';
+import { allDiffer } from './_item.js';
 import { clip, isMath } from './_kinds.js';
 import { subjectNote } from './_quiz.js';
 import { mimeOf } from './_scan.js';
@@ -67,9 +68,9 @@ export const RETEST_ERR = '정답이 확실한 문항을 만들지 못했습니�
 export function cleanRetest(o, p) {
   const greek = /수학/.test(String(p.subject)) ? t => t.replace(/알파(?!벳)/g, 'α').replace(/베타/g, 'β') : t => t, seen = new Set(), t = (v, n) => greek(clip(v, n).replace(/\\/g, '').trim()); // 한글로 풀어 쓴 알파·베타는 기호로
   return (Array.isArray(o?.questions) ? (isMath(p.subject) ? deep(o.questions, piSign) : o.questions) : []).slice(0, 8).map(x => {
-    const choices = (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => t(choice(c), 80)), n = Math.round(+x?.answer || 0), at = placeOf(frac(clip(x?.value, 120)), choices, n);
-    return { q: t(x?.q, 400), choices, answer: at < 0 ? n : at, explain: fixEnd(t(x?.work, 300).replace(/\s+/g, ' ')) };
-  }).filter(x => x.q && x.choices.length === 5 && x.choices.every(Boolean) && new Set(x.choices.map(bare)).size === 5 && x.answer >= 1 && x.answer <= 5 && !SWAP.test(x.explain) && !seen.has(bare(x.q)) && seen.add(bare(x.q)));
+    const choices = (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => t(choice(c), 200)), n = Math.round(+x?.answer || 0), at = placeOf(frac(clip(x?.value, 220)), choices, n, x?.q);
+    return { q: t(x?.q, 1001), choices, answer: at < 0 ? n : at, explain: fixEnd(t(x?.work, 300).replace(/\s+/g, ' ')) };
+  }).filter(x => x.q && x.q.length <= 1000 && x.choices.length === 5 && x.choices.every(Boolean) && allDiffer(x.choices, x.q) && x.answer >= 1 && x.answer <= 5 && !SWAP.test(x.explain) && !seen.has(bare(x.q)) && seen.add(bare(x.q)));
 }
 const NO = '①②③④⑤', FEW = 3, FULL = 5;
 // 학생에게 인쇄해 주는 문항이라, 다시 풀어 답이 맞는 것만 보내요. 화면은 --- 앞을 문항, 뒤를 정답으로 읽어요

@@ -12,7 +12,11 @@ try{
  await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;});assert.ok(await warning.isVisible());
  await p.locator('#draft-retry').tap();assert.ok(await warning.isVisible());
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('draft-retry').getBoundingClientRect().height>=44));
- await p.locator('#submit').tap();await p.locator('.dlg [data-a="1"]').tap();await p.waitForSelector('#paste');await warning.waitFor({state:'visible',timeout:2000});
+ // 2026-12-26에 한 번, 누른 뒤 확인 창이 안 떠 실패했습니다. 다시 나면 누름이 단추에 닿았는지(taps), 단추가 꺼져 있었는지, 답안이 이 탭의 것인지(current) 로그에 남깁니다. 검사 기준은 그대로입니다.
+ await p.evaluate(()=>{window.taps=[];for(const n of ['touchend','click'])document.addEventListener(n,e=>window.taps.push([n,Math.round(performance.now()),e.target.id||e.target.className||e.target.tagName]),true);});
+ await p.locator('#submit').tap();
+ await p.locator('.dlg [data-a="1"]').tap().catch(async e=>{console.log('확인 창 없음',JSON.stringify(await p.evaluate(async()=>{const b=document.getElementById('submit'),r=b?.getBoundingClientRect();return {taps:window.taps,view:document.body.dataset.view,phase:document.getElementById('phase')?.textContent,disabled:b?.disabled,top:r&&Math.round(r.top),current:(await import('/js/exam/draft.js')).isCurrent()};})));throw e;});
+ await p.waitForSelector('#paste');await warning.waitFor({state:'visible',timeout:2000});
  await p.fill('#paste','1'.repeat(45));await p.fill('#mine','2'.repeat(45));assert.ok(await warning.isVisible());
  if(process.env.AXE_FILE){await p.addScriptTag({path:process.env.AXE_FILE});const issues=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return r.violations.map(v=>v.id);});assert.deepEqual(issues,[]);}
  await p.evaluate(()=>{Storage.prototype.setItem=window.oldSet;});await p.locator('#draft-retry').tap();assert.equal(await warning.isVisible(),false);

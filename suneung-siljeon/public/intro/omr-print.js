@@ -1,5 +1,6 @@
 // OMR 답안지 인쇄 페이지의 고르기·미리보기·인쇄. 고른 것은 저장하거나 보내지 않습니다.
-import { openPrint, publicPage, wireCopy } from './public-page.js';
+import { openPrint, wireCopy } from './print-help.js';
+import { publicPage } from './public-page.js';
 import { sheetPages, sheetSpec, sheetSVG } from './omr-sheet.js';
 
 // 인쇄한 다음 할 일. 앱의 시험 설정은 2028학년도로 열리므로 앞 학년도 시험지는 체제를 바꾸라고 적습니다.

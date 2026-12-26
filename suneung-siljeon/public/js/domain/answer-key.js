@@ -139,6 +139,7 @@ function table(tok, spec, step) {
     const q = tok[i], a = digits(tok[i + 1]);
     if (!/^\d{1,3}$/.test(q) || +q < 1 || +q > spec.q || key[+q] != null) return null;
     if (a === MULTI) { key[+q] = ''; multi.push(+q); }
+    else if (/^[-xX?]$/.test(a)) key[+q] = '';
     else {
       if (!/^\d{1,3}$/.test(a)) return null;
       if (!spec.short.includes(+q) && !(+a >= 1 && +a <= (spec.nch?.[+q] || 5))) return null;
@@ -209,6 +210,14 @@ function numberedEmptyRows(raw,spec){
   return {key,pts,multi,over:[],extra:0,table:true};
 }
 
+// 한 줄에 "번호 답" 하나씩 적고 안 푼 문항은 x·-·?로 적거나 비워 둔 것("1-3 / 2-x / 3)5 / 4) ").
+// 빈 자리를 건너뛰고 숫자만 이으면 다음 줄의 번호가 답이 되어 뒤가 밀려요. 번호가 하나씩 커지고 빈 줄이 있을 때만 번호와 답을 갈라 줘요
+function oneByOne(raw,spec){
+  const has=raw.filter(l=>/[①-⑤\d]/.test(l)),rows=has.map(l=>/^\s*(\d{1,3})\s*번?\s*[).:\-]?(?:\s*([①-⑤]|(?<!\d)\d{1,3})|\s*[-xX?])?\s*$/.exec(l));
+  if(rows.length<Math.min(6,spec.q)||rows.some((m,i)=>!m||i>0&&+m[1]!==+rows[i-1][1]+1)||!rows.some(m=>m[2])||rows.every(m=>m[2]))return undefined;
+  return numberedEmptyRows(['번호\t정답',...rows.map(m=>m[1]+'\t'+(m[2]??''))],spec);
+}
+
 // spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수}, max: 만점(배점 칸을 가려낼 때만 써요) }
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
 // multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
@@ -222,13 +231,13 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
   if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
   // "1~45번 정답" 같은 제목 줄은 지워요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
-  const all = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/), pairs = all.some(l => /^\s*2\s*번?\s*-\s*[\d①-⑤]{1,3}\s*$/.test(l));
+  const all = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/), pairs = all.some(l => /^\s*2\s*번?\s*-\s*(?:[\d①-⑤]{1,3}|[-xX?])?\s*$/.test(l)); // 2번을 안 푼 표(2-x)도
   const starts = new Set(all.map(l => +(l.match(/^\s*(\d{1,3})\s*번?\s*[~∼～-]\s*\d/)?.[1] || 0))), goesOn = n => pairs || starts.has(+n + 1);
   const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) ? m : ''))), lines = raw.map(unlabel);
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
-  const structured=numberedEmptyRows(raw,spec);
+  const structured=oneByOne(raw,spec)||numberedEmptyRows(raw,spec);
   if(structured===null)return refuse('번호가 있는 표의 빈 칸이나 배점 열을 구분할 수 없어 채우지 않았습니다. 머리글과 빈 칸을 유지하거나 빈 답은 -로 표시해 다시 붙여 넣으세요');
   if(structured)return structured;
   const rg = ranges(raw, spec), byRange = rg && table(tokens(rg), spec, 2); if (byRange) return { ...byRange, over: [], extra: 0, table: true };
@@ -247,7 +256,7 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   }
   // 배점 있는 표인데 번호·정답만으로도 말이 되는 경우는 없어서(번호가 겹침) 3칸을 먼저 봐요
   for (const src of [s.replace(IN_TABLE, ` ${MULTI} `), s, dotted(s)]) {
-    const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g) || [];
+    const tok = src.match(/[①-⑤\u0001]|\d+(?:\.\d+)?|(?<![\dA-Za-z])[xX?](?![\dA-Za-z])|(?<=(?:[).:]|번)\s*)-(?=\s|$)/g) || []; // x·?·-도 칸 하나로 세요. 건너뛰면 다음 번호가 답이 돼요
     let triple=table(order(tok),spec,3);
     // No heading/point marker: when both column orders are legal and the
     // scores don't identify one, guessing can silently grade the wrong key.

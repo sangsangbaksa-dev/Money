@@ -118,6 +118,21 @@ await test('오답노트: 그사이 다른 탭에서 복습했으면 되돌리�
 });
 
 
+await test('오답노트: 자정과 해가 바뀌어도 복습 날짜가 이어지고, 예전 큐의 맞힌 날이 오늘이면 하루에 두 단계 뛰지 않음', () => {
+  const RealDate = Date, at = t => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return +new RealDate(t); } }; };
+  try {
+    put('records', [{ ...oneRec, date: '2026-12-20' }]); at('2026-12-31T23:59:30+09:00'); assert.equal(review(7, true).done, false); assert.equal(item(7).due, '2027-01-01');
+    assert.equal(review(7, true).done, false); assert.equal(item(7).due, '2027-01-01'); // 같은 날 두 번 눌러도 해결로 넘어가지 않음
+    at('2027-01-01T00:00:10+09:00'); assert.equal(review(7, true).done, true); undo(); assert.equal(item(7).status, 'open'); assert.equal(item(7).due, '2027-01-01'); assert.equal(get('st.reviewLog').length, 2);
+    put('st.review', { 'r1:8': { s: 2, next: '2027-01-01', n: 2, last: '2027-01-01', v: 2 }, 'r1:9': { s: 2, next: '2027-01-01', n: 2, last: '2026-12-31', v: 2 } });
+    assert.equal(review(8, true).done, false); assert.equal(review(9, true).done, true);
+  } finally { globalThis.Date = RealDate; }
+});
+await test('오답노트: 다른 화면으로 옮긴 뒤 되돌리기를 누르면 기록만 되돌리고 화면은 그대로', () => {
+  put('records', [oneRec]); let drawn = 0; const w = item(7), was = M.readNote(w.id); body.dataset.view = 'notes'; M.setNote(w.id, Ph.reviewStep(w.id, w, false).patch);
+  Ph.offerUndo({ id: w.id, ok: false, was, read: () => M.readNote(w.id), write: n => M.writeNote(w.id, n), redraw: () => { drawn++; } });
+  body.dataset.view = 'exam'; undo(); body.dataset.view = ''; assert.equal(item(7).tries, 0); assert.equal(drawn, 0); // 시험을 시작한 뒤 누르면 답안지가 오답노트로 바뀌던 것
+});
 await test('틀린 번호만 채점한 문항: 정답을 몰라도 또 틀림·다시 맞힘으로 복습 간격이 이어짐', async () => {
   const { noteCard } = await import('../public/js/views/notes.js'); put('records', [{ ...oneRec, wrong: [{ q: 7, a: '-', k: '?', s: false }] }]);
   const h = noteCard({ ...item(7), tags: [] }); assert.match(h, /data-self="0">또 틀림/); assert.match(h, /data-self="1">다시 맞힘/); assert.doesNotMatch(h, /data-try|name="ans"/); // 예전 큐에서 되던 것인데 합친 뒤 '해결'만 남아 있었어요
