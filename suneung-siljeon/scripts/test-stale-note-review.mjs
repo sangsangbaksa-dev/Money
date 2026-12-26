@@ -27,5 +27,17 @@ try {
  await A.click('[data-toggle]');assert.deepEqual(await get(),open);
  await A.locator('[data-st="open"]').click();await A.waitForSelector('[data-try="1"]');
  await B.evaluate(()=>localStorage.setItem('md.records','[]'));await A.click('[data-try="1"]');assert.deepEqual(await get(),open);
+ // 잘못 누른 결과 되돌리기: 날짜·횟수·복습 기록이 누르기 전으로
+ const read=k=>A.evaluate(k=>JSON.parse(localStorage.getItem('md.'+k)),k);
+ await A.evaluate(()=>{const rec={id:'u1',date:'2026-12-20',type:'suneung',subject:'국어',title:'가상 시험',score:98,max:100,right:44,total:45,wrong:[{q:7,a:'1',k:'2',s:false}]},p={id:'p1',subject:'수학',title:'가상 문제',date:'2026-12-20',k:'3',mc:true,ai:'풀이',status:'open',tries:0,due:'2026-12-21'};
+  for(const [k,v] of Object.entries({records:[rec],notes:{},'st.reviewLog':[],photoNotes:[p],noteF:{st:'open'}}))localStorage.setItem('md.'+k,JSON.stringify(v));});
+ await A.goto('http://localhost/#notes');await A.reload();await A.waitForSelector('[data-id="u1:7"] [data-try="1"]');
+ await A.click('[data-id="u1:7"] [data-try="1"]');assert.equal((await read('notes'))['u1:7'].tries,1);
+ await A.waitForTimeout(450);await A.click('.toast button');assert.deepEqual((await read('notes'))['u1:7'],{});assert.deepEqual(await read('st.reviewLog'),[]);await A.waitForSelector('[data-id="u1:7"] [data-try="1"]');
+ // 사진 풀이: 다른 탭에서 먼저 복습한 문제를 한 번 더 세지 않음
+ await B.goto('http://localhost/#notes');await B.reload();
+ for(const p of [A,B]){await p.click('[data-st="photo"]');await p.waitForSelector('[data-pid="p1"] [data-try="1"]');}
+ await B.click('[data-pid="p1"] [data-try="1"]');assert.equal((await read('photoNotes'))[0].tries,1);
+ await A.click('[data-pid="p1"] [data-try="1"]');await A.getByText('다른 화면에서 복습 기록이 바뀌었습니다.',{exact:false}).waitFor();assert.equal((await read('photoNotes'))[0].tries,1);
  assert.deepEqual(errors,[]);console.log('STALE NOTE REVIEW OK · two tabs progress, correct gap, normal repeat, solved and deleted protections');
 }finally{await browser.close();}

@@ -56,7 +56,7 @@ export function notes(options) {
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
-    const id = card.dataset.id, it = byId.get(id), ownerCurrent=accountGuard();
+    const id = card.dataset.id, it = byId.get(id), noKey = String(it?.k) === '?', ownerCurrent=accountGuard();
     const freshItem=()=>{
       if(!ownerCurrent()||!card.isConnected)return null;
       const records=store.get('records',[]);
@@ -79,20 +79,20 @@ export function notes(options) {
     const ansIn = $('input[name=ans]', card); if (ansIn) ansIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-chk]', card)?.click(); } };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.try || b.dataset.chk !== undefined) {
+      if (b.dataset.try || b.dataset.chk !== undefined || b.dataset.self) {
         if(card.dataset.busy||card.classList.contains('solved'))return;
         const latest=freshItem();
         if(!sameReview(latest))return refreshIfStale();
-        const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (latest.status === 'done') return; if (!v) return toast('답을 먼저 적어 주세요');
+        const self = b.dataset.self, v = self ?? b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (latest.status === 'done') return; if (!v) return toast('답을 먼저 적어 주세요');
         card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
-        const ok = sameAns(v, it.k);
+        const ok = self ? self === '1' : sameAns(v, it.k); // 정답을 모르는 문항(틀린 번호만 채점)은 시험지에서 다시 풀고 직접 표시해요
         const was = readNote(id), step = reviewStep(id, latest, ok);
         setNote(id, step.patch);
         offerUndo({ id, ok, was, read: () => readNote(id), write: n => writeNote(id, n), redraw: () => notes(options) });
         it.tries=step.patch.tries;if(step.done)it.status='done';else it.due=step.due;
         inkAnswer(card, b, ok);
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? okText(step) : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
+        res.innerHTML = self ? (step.done ? '해결로 옮겼습니다.' : ok ? `${dayText(step.due)}에 한 번 더 맞히면 해결로 옮깁니다.` : `${step.gap}일 뒤에 다시 나옵니다.`) : ok ? okText(step) : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
         if (ok) {
           card.classList.add('solved');
           const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
@@ -118,7 +118,7 @@ export function notes(options) {
         const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
-        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
+        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: noKey && it.a === '-' ? '모름' : String(it.a), answer: noKey ? '모름' : String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
         if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); followBox(o, { subject: it.rec.subject, topic: `${it.q}번 문항, 단원 ${unit || '모름'}`, prev: j.text }); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
@@ -128,7 +128,7 @@ export function notes(options) {
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!image && !unit) return toast('문제 사진을 찍거나 단원을 입력해 주세요.');
         if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
-        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: String(it.k), unit, short: !!it.short, ...IMG(image) }, b);
+        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: noKey ? '모름' : String(it.k), unit, short: !!it.short, ...IMG(image) }, b);
         if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
       } finally { delete b.dataset.busy; } }
     };
@@ -140,12 +140,12 @@ export function noteCard(w) {
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}">
     <p class="nfrom"><b>${esc(title || w.rec.subject + ' 시험')}</b> ${esc(from)}</p>
     <div class="nwrap"><div class="nmain"><div class="nh nno"><span class="qn" aria-hidden="true">${esc(w.q)}</span><b>${esc(w.rec.subject)}<i class="vh"> ${esc(w.q)}번</i></b></div>
-    ${w.status === 'open' && noKey ? '<div class="retry nokey"><span class="muted">정답이 입력되지 않은 문항</span><button class="btn" data-toggle="1">해결</button></div>'
+    ${w.status === 'open' && noKey ? '<div class="retry key nokey"><span class="muted">정답이 입력되지 않은 문항</span><button class="btn" data-self="0">또 틀림</button><button class="btn" data-self="1">다시 맞힘</button></div>'
       : w.status === 'open' ? `<div class="retry">${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
       : [1,2,3,4,5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div>`
-      : `<p class="res ok">정답 ${circ(w.k, w.short)} · 처음 낸 답 ${circ(w.a, w.short)}</p>`}
+      : `<p class="res ok">${noKey ? '해결한 문항' : `정답 ${circ(w.k, w.short)} · 처음 낸 답 ${circ(w.a, w.short)}`}</p>`}
     ${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
-    ${w.status === 'open' && !noKey ? '<p class="res" role="status"></p>' : ''}
+    ${w.status === 'open' ? '<p class="res" role="status"></p>' : ''}
     ${w.status === 'open' ? shotHTML() : ''}
     ${foldHTML('', esc(sumText(w)), `
     <label class="unit">단원 <input name="unit" list="units" value="${esc(w.unit)}" placeholder="예: 수열의 극한" maxlength="30"></label>
@@ -154,6 +154,6 @@ export function noteCard(w) {
     <div class="airow">${w.status === 'open' ? '' : shotHTML()}<button class="btn ai" data-ai="1" title="문제 사진을 찍으면 단계별 풀이까지 받습니다">실전쌤 해설</button><button class="btn ai" data-sim="1">${icon('spark')}비슷한 문제</button></div>
     <div class="aiout" ${w.ai ? '' : 'hidden'}>${richQ(w.ai)}</div>
     <div class="aiout simout" ${w.sim ? '' : 'hidden'}>${richQ(w.sim)}</div>
-    ${w.status === 'open' && noKey ? '' : `<div class="nfoot"><button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button></div>`}`)}</div>
+    <div class="nfoot"><button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button></div>`)}</div>
   </article>`;
 }

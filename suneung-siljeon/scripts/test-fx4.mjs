@@ -109,6 +109,13 @@ await test('오답노트: 그사이 다른 탭에서 복습했으면 되돌리�
 });
 
 
+await test('틀린 번호만 채점한 문항: 정답을 몰라도 또 틀림·다시 맞힘으로 복습 간격이 이어짐', async () => {
+  const { noteCard } = await import('../public/js/views/notes.js'); put('records', [{ ...oneRec, wrong: [{ q: 7, a: '-', k: '?', s: false }] }]);
+  const h = noteCard({ ...item(7), tags: [] }); assert.match(h, /data-self="0">또 틀림/); assert.match(h, /data-self="1">다시 맞힘/); assert.doesNotMatch(h, /data-try|name="ans"/); // 예전 큐에서 되던 것인데 합친 뒤 '해결'만 남아 있었어요
+  assert.equal(review(7, true).done, false); assert.equal(item(7).due, day(1)); put('st.reviewLog', [{ d: day(-1), ok: true, id: 'r1:7' }]); put('notes', { 'r1:7': { tries: 1, due: day(0), own: 1 } });
+  assert.equal(review(7, true).done, true); assert.doesNotMatch(noteCard({ ...item(7), tags: [] }), /정답 \?|낸 답 -/);
+});
+
 // ── 공부 기록 한도 ──
 const St = await import('../public/js/views/study.js'), { hash } = await import('../public/js/lib/merge-kv.js');
 await test('공부 기록: 2000개를 넘겨도 옛 기록이 지워지지 않고, 한도까지 써도 저장 공간과 계정 한도 안', () => {
