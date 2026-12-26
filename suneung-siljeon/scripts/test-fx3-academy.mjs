@@ -77,6 +77,15 @@ await test('사진 채점: 연결이 끊기면 남은 답안지를 계속 보내
   await v.save(); assert.deepEqual(log, ['a', 'b']); assert.equal(v.left(), 'bc'); assert.match(toasts.join(), /1명을 저장했습니다. 답안지 2장은 저장하지 못했습니다. 인터넷 연결을 확인/); assert.equal(v.done(), 0); P.keepDraft(x.id, { scan: [] });
 });
 
+await test('사진 채점: 인식하지 못한 사진이 있으면 저장되지 않는다고 저장 전에 알림', async () => {
+  const log = [], v = scan({ saveResult: async r => { log.push(r.roster_id); return r; } }), made = [], make = document.createElement;
+  els['#acscanf'].files = [{ name: '흐린 사진.jpg' }]; globalThis.createImageBitmap = async () => { throw new Error('decode'); };
+  await els['#acscanf'].onchange(); assert.match(v.html(), /읽은 답안지 4장/); assert.match(v.html(), /acscan bad/);
+  document.createElement = () => { const say = fakeEl(), e = fakeEl({ querySelector: () => say, querySelectorAll: () => [fakeEl(), fakeEl()] }); made.push(say); return e; };
+  v.save().catch(() => {}); await new Promise(ok => setTimeout(ok, 5)); document.createElement = make;
+  assert.match(made.map(e => e.textContent).join(), /인식하지 못한 사진 1장은 저장되지 않습니다/); assert.deepEqual(log, [], '묻는 동안에는 저장하지 않음'); P.keepDraft(x.id, { scan: [] });
+});
+
 // ── 답 입력 "모두 저장" ──
 await test('모두 저장: 명단에서 지워진 학생이 있어도 나머지는 저장하고 누구인지 알림', async () => {
   P.keepDraft(x.id, { rows: {} }); toasts.length = 0; let next = 0, press; const log = [];
@@ -86,6 +95,18 @@ await test('모두 저장: 명단에서 지워진 학생이 있어도 나머지�
   G.wireGrade(x, st, {}, () => { next++; }, { saveResult: async r => { log.push(r.roster_id); if (r.roster_id === 'a') throw new Error('insert or update on table "ac_results" violates foreign key constraint'); return r; } }); document.querySelectorAll = all;
   for (const r of rows) r.i.value = '12345';
   await press(); assert.deepEqual(log, ['a', 'b', 'c']); assert.equal(next, 0, '실패한 학생이 있으면 성적표로 넘어가지 않음'); assert.match(toasts.join(), /저장하지 못한 학생: 김민준\./);
+});
+
+await test('명단에서 지운 학생의 적다 만 답은 채점 탭을 열면 정리되어 시험 목록에 계속 뜨지 않음', () => {
+  P.keepDraft(x.id, { rows: { gone: ['12', ''], a: ['12345', ''] } }); assert.equal(P.draftCount(x.id), 2);
+  const rows = st.map(s => { const i = fakeEl({ value: s.id === 'a' ? '12345' : '', defaultValue: s.id === 'a' ? '12345' : '' }), b = fakeEl({ textContent: s.name }), sc = fakeEl(); return fakeEl({ dataset: { sid: s.id }, i, querySelector: q => (q === 'input' ? i : q === 'b' ? b : q === '.acsc' ? sc : null) }); });
+  const all = document.querySelectorAll; document.querySelectorAll = q => (q === '.acgr' ? rows : []); G.wireGrade(x, st, { a: { id: 'r', ...res(x, [1, 2, 3, 4, 5]) } }, noop, {}); document.querySelectorAll = all;
+  assert.equal(P.draftCount(x.id), 0); assert.equal(rows[0].i.value, '12345');
+});
+await test('반 성적표 점검 카드: 같은 이름 학생을 목록과 같은 이름표로 구분', async () => {
+  const C = await import('../public/js/views/academy-crowd.js'), twin = [{ id: 'a', name: '김민준', grade: '중1' }, { id: 'b', name: '김민준', grade: '중2' }, { id: 'c', name: '이서연', grade: '중2' }];
+  const y = exam({ n: 10, answers: [1, 2, 3, 4, 5, 1, 2, 3, 4, 5], points: Array(10).fill(10) }), by = { a: res(y, [1, 2, 3, 4, 5, 1, 2, 2, 2, 2]), b: res(y, [1, 2, 3, 4, 5, 3, 3, 3, 3, 3]), c: res(y, [2, 2, 3, 4, 5, 1, 2, 3, 4, 3]) };
+  const Z = D.classStats(y, twin, by), L = D.nameLabels(twin); assert.match(C.rushHtml(y, Z, L), /김민준 \(중2\)<\/b> 6번부터 5문항/); assert.match(C.crowdHtml(y, Z, L), /김민준 \(중2\), 이서연|이서연, 김민준 \(중2\)/);
 });
 
 await test('오류 말: 연결 끊김, 지워진 학생·시험, 그 밖의 서버 문제를 나눔', () => {

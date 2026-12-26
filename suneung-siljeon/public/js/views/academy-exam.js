@@ -187,8 +187,8 @@ function reportHtml(x, st, byR) {
     ${none.length ? `<p class="muted small">정답이 없는 문항: ${span(none)}번. 모든 학생이 0점으로 채점되며 틀린 문항과 정답률에서는 제외됩니다. <button class="link" id="acnokey">정답 입력</button></p>` : ''}</div>
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${!keyed(i) ? 'nokey' : r < 50 ? 'low' : ''}" title="${i + 1}번 ${keyed(i) ? r + '%' : '정답 없음'}"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
   ${keyHtml(x, S)}
-  ${crowdHtml(x, S)}
-  ${rushHtml(x, S)}
+  ${crowdHtml(x, S, L)}
+  ${rushHtml(x, S, L)}
   <div class="card"><h3>학생별 <small class="muted">이름을 누르면 개인 성적표</small></h3>
     <button class="btn" id="acallone">개인 성적표 모두 인쇄</button> <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
