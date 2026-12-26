@@ -22,9 +22,13 @@ export function mendResult(x, r) {
 // 여러 시험을 모으는 표(누적 성적표·학부모 리포트·문자)에서 읽을 때: 정답을 고친 뒤 다시 채점이 절반만 저장됐으면
 // 어떤 학생은 옛 정답 점수, 어떤 학생은 새 정답 점수라 평균과 등수가 섞여요. 학생이 고른 답이 남아 있으니 지금 정답으로 다시 세요.
 // 답이 남아 있지 않은 옛 기록이나 정답을 아직 넣지 않은 시험은 저장된 점수 그대로예요
+const lived = new WeakMap(); // 결과 하나를 학생 수만큼 되풀이해 세지 않게 적어 둬요(반 300명이면 수만 번)
 export function liveResult(x, r) {
+  if (!r || typeof r !== 'object') return r;
+  const was = lived.get(r); if (was && was.x === x) return was.out;
   const m = mendExam(x), keyed = Array.isArray(m?.answers) && m.answers.some(v => +v > 0) && Array.isArray(m?.points) && m.points.length >= +m.n;
-  return keyed && Array.isArray(r?.answers) && r.answers.length ? { ...r, ...grade(m, r.answers) } : mendResult(x, r);
+  const out = keyed && Array.isArray(r.answers) && r.answers.length ? { ...r, ...grade(m, r.answers) } : mendResult(x, r);
+  lived.set(r, { x, out }); return out;
 }
 // 시험 순서는 어디서나 같아야 해요: 날짜 → 시험 이름 → 만든 때 → 번호
 export const byExam = (a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })

@@ -130,6 +130,11 @@ await test('비울 사본이 없으면 전처럼 메모리에 남기고 백업�
   assert.match(toasts.join(), /도구의 데이터 관리에서 백업/); assert.equal(JSON.parse(store.snapshot()['md.todos'])['2027-01-01'][0].t, '영어 독해 3지문 다시 풀기', '백업에는 새 값');
   room = Infinity; store.set('x', 1); assert.equal(localChangesPending(), false); assert.equal(get('todos')['2027-01-01'][0].t, '영어 독해 3지문 다시 풀기');
 });
+await test('계정에서 자료를 받을 때 공간이 모자라도 실전쌤 답 사본을 비우고 받음', async () => {
+  const { syncKv } = await import('../public/js/lib/sync-kv.js'); put('aiCache', { a: { at: 1, j: { text: '가'.repeat(3000) } } }); room = size(mem) + 100;
+  const value = { '2027-01-01': [{ t: '다른 기기에서 적은 할 일 '.repeat(20), done: false }] }; await syncKv({ rows: [{ key: 'todos', value, updated_at: '2027-01-01T01:00:00Z' }], keys: ['todos'], uid: 'u', upsert: async () => [] });
+  assert.deepEqual(get('todos'), value); assert.equal('md.aiCache' in mem, false);
+});
 await test('실전쌤 답 사본을 남길 공간이 없으면 조용히 건너뜀(나갈 때 막지 않음)', async () => {
   put('aiCache', { a: 1 }); room = size(mem) + 20; store.set('aiCache', { a: 1, b: '가'.repeat(100) }); await new Promise(ok => setTimeout(ok, 5));
   assert.equal(localChangesPending(), false); assert.deepEqual(toasts, []); assert.deepEqual(store.get('aiCache', {}), {});

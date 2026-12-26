@@ -1,15 +1,7 @@
 import * as acct from '../lib/account.js';
 import { hash, merge3, shape, SPEC } from '../lib/merge-kv.js';
+import { CACHE_KEY as CACHE, putLocal as put } from '../lib/sync-kv.js';
 
-// 실전쌤 답 사본(aiCache)은 다시 받을 수 있어요. 저장 공간이 모자라면 이것부터 비우고 한 번 더 써서 기록·답안을 지켜요
-const CACHE = 'md.aiCache';
-const put = (key, raw) => {
-  try { localStorage.setItem(key, raw); } catch (e) {
-    if (localStorage.getItem(CACHE) === null) throw e;
-    localStorage.removeItem(CACHE);
-    if (key !== CACHE) localStorage.setItem(key, raw);
-  }
-};
 export const store = {
   get: (k, d) => { if (hasMemory(k)) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
   set: (k, v, { durable = false } = {}) => {

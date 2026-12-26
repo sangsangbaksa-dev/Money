@@ -182,7 +182,7 @@ async function classPage() {
   <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button> <button class="btn" id="acaddnew" hidden></button> <button class="btn" id="acfilltel" hidden></button></div>` : `
-  <div class="card"><div class="acrow2"><h2>시험 <small>${ex.length}개</small></h2><div><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a> <button class="btn pri" id="acnewx">새 시험</button></div></div>
+  <div class="card"><div class="dash-title acrow2"><h2>시험 <small>${ex.length}개</small></h2><div><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a> <button class="btn pri" id="acnewx">새 시험</button></div></div>
     ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date, draftCount(x.id) && `저장하지 않은 답 ${draftCount(x.id)}명`].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
