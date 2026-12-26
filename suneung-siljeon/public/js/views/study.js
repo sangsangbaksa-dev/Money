@@ -49,6 +49,7 @@ export function askCardHTML() {
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">물어보기</button></div>
+    <p class="muted small">물어보기를 누르면 질문과 사진을 Google의 AI로 보냅니다. 이름이 보이지 않게 올려 주세요.</p>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
