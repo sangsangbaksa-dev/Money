@@ -6,7 +6,7 @@ import { saveCsv as downloadCsv } from '../core/csv.js';
 import { onesHtml, printHtml, scanHtml, wirePrint, wireScan } from './academy-sheet.js';
 import { sameSpots } from '../lib/omrsheet.js';
 import { keepTexts, tagField, typeHtml, wireTagField, wireType } from './academy-types.js';
-import { ansStr, classNotice, mendExam, mendResult, classStats as stats, missOf, nameLabels, noKeyOf, parseAns, parsePoints, parseTags, r1, rankOf, span, wrongOf } from '../domain/academy.js';
+import { ansStr, classNotice, liveResult, mendExam, mendResult, classStats as stats, missOf, nameLabels, noKeyOf, parseAns, parsePoints, parseTags, r1, rankOf, span, wrongOf } from '../domain/academy.js';
 import { gradeHtml, pendingSaves, wireGrade } from './academy-grade.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
@@ -33,14 +33,15 @@ addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); }); /
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
 // 저장된 점수가 지금 정답·배점과 안 맞는 학생인지 봐요. 채점은 문항 수까지만 해요
 const stale = (x, r) => { const g = A.grade(x, r.answers); return r1(+r.score) !== g.score || r1(+r.max) !== g.max || String(wrongOf(r)) !== String(g.wrong); };
-// 안 맞는 학생만 다시 채점해서 저장해요. 한 명이 실패해도 나머지는 계속해요
-async function regrade(x, rs) {
-  let done = 0, left = 0;
-  for (const r of rs.filter(r => stale(x, r))) {
-    const ans = [...(r.answers || [])]; while (ans.length < x.n) ans.push(0);
-    try { await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: r.roster_id, answers: ans, ...A.grade(x, ans) }); done++; } catch { left++; }
+// 안 맞는 학생만 다시 채점해서 저장해요. 한 명이 실패해도 나머지는 계속해요. short: 답이 문항 수보다 적어 뒤를 빈칸으로 채점한 학생 수
+// 저장된 답은 그때그때 서버에서 새로 받아요. 화면을 열 때 받은 답으로 저장하면 그 뒤에 고친 답이 옛 답으로 돌아가요
+export async function regrade(x, io = A) {
+  let done = 0, left = 0, short = 0;
+  for (const r of (await io.results(x.id)).filter(r => stale(x, r))) {
+    const ans = [...(r.answers || [])], few = ans.length < x.n; while (ans.length < x.n) ans.push(0);
+    try { await io.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: r.roster_id, answers: ans, ...A.grade(x, ans) }); done++; short += few; } catch { left++; }
   }
-  return { done, left };
+  return { done, left, short };
 }
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
 export function examEdit({ org, cls, exam: x0, back }) {
@@ -115,14 +116,17 @@ export function examEdit({ org, cls, exam: x0, back }) {
       // 시험은 저장됐어요. 여기서 나가도 '저장하지 않았습니다'라고 묻지 않게 적어 둬요
       $$('input:not([type=file]), textarea', f).forEach(i => { i.defaultValue = i.value; });
       // 저장할 때마다 저장된 점수를 지금 정답과 견줘 다른 학생만 다시 저장해요. 지난번에 못 한 학생도 여기서 이어져요
-      let done = 0, left = 0;
+      let done = 0, left = 0, short = 0;
+      const n0 = +x0?.n;
       if (x0) {
         x0 = saved; p0 = f.elements.p.value; typed = false;
-        try { ({ done, left } = await regrade(saved, await A.results(saved.id))); }
+        try { ({ done, left, short } = await regrade(saved)); }
         catch { b.disabled = false; return toast('시험은 저장되었으나 채점 결과를 불러오지 못했습니다. 저장을 한 번 더 눌러 주세요.'); }
       }
       if (left) { b.disabled = false; return toast(`시험은 저장되었으나 ${left}명을 다시 채점하지 못했습니다. 저장을 한 번 더 눌러 주세요.`); }
-      toast((done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.') + reprint);
+      // 문항을 늘리면 이미 채점한 학생의 새 문항은 답이 없어 모두 틀린 것으로 계산돼요. 점수가 내려간 까닭을 알려요
+      const more = short && n > n0 ? ` ${n0 + 1}번부터는 ${short}명의 답이 없어 오답으로 계산했습니다. 채점 탭에서 입력해 주세요.` : '';
+      toast((done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.') + more + reprint);
       // 저장하는 동안 뒤로 갔으면 지금 보는 화면을 덮지 않아요
       if (f.isConnected) examPage({ org, cls, exam: saved, back });
     } catch (er) { fail(er); b.disabled = false; }
@@ -143,7 +147,8 @@ export async function examPage(ctx) {
   try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; rs = rs.map(r => mendResult(ctx.exam, r)); }
   catch (e) { if (my === seq) { const box = $('.acload'); if (box) { box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(why(e))}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = () => examPage(ctx); } else fail(e); } return; }
   if (my !== seq || !location.hash.startsWith('#academy')) return;
-  const byR = Object.fromEntries(rs.map(r => [r.roster_id, r]));
+  // 성적표·문자·유형 분석은 다시 채점이 덜 끝났어도 지금 정답으로 센 점수를 써요. 채점 탭은 저장된 그대로 보여 줘요
+  const byR = Object.fromEntries(rs.map(r => [r.roster_id, ctx.tab === 'grade' ? r : liveResult(x, r)]));
   const off = ctx.tab === 'grade' || ctx.tab === 'report' ? rs.filter(r => stale(x, r)).length : 0;
   const offHtml = off ? `<div class="card"><p class="danger">점수가 지금 정답·배점과 맞지 않는 학생이 ${off}명 있습니다.</p><button class="btn" id="acregrade">다시 채점</button></div>` : '';
   app.innerHTML = top + offHtml + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st, byR));
@@ -152,7 +157,8 @@ export async function examPage(ctx) {
   $('#accopy').onclick = leave(() => copyPage(ctx, () => examPage(ctx)));
   $$('[data-xt]').forEach(b => b.onclick = leave(() => { ctx.tab = b.dataset.xt; examPage(ctx); }));
   $('#acregrade')?.addEventListener('click', leave(async () => {
-    const btn = $('#acregrade'); btn.disabled = true; const { done, left } = await regrade(x, rs);
+    const btn = $('#acregrade'); btn.disabled = true; let r; try { r = await regrade(x); } catch (e) { btn.disabled = false; return fail(e); }
+    const { done, left } = r;
     toast(left ? `${done}명을 다시 채점했습니다. ${left}명은 저장하지 못했으니 한 번 더 눌러 주세요.` : `${done}명을 다시 채점했습니다.`);
     if (btn.isConnected) examPage(ctx);
   }));

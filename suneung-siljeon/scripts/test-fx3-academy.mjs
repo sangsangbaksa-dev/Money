@@ -1,0 +1,101 @@
+// 학원 채점이 절반만 저장됐을 때: 다시 채점, 사진 채점 저장, 성적표·리포트 값, 문항 수 변경, 안내지 연결
+// 브라우저 없이 가짜 DOM으로 봐요. 실행: suneung-siljeon/ 에서 `node scripts/test-fx3-academy.mjs`
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const noop = () => {}, els = {}, toasts = [], mem = {};
+const cls = () => { const c = new Set(); return { add: k => c.add(k), remove: k => c.delete(k), toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: k => c.has(k) }; };
+const fakeEl = (o = {}) => ({ innerHTML: '', textContent: '', value: '', defaultValue: '', hidden: false, isConnected: true, classList: cls(), style: {}, dataset: {},
+  setAttribute: noop, removeAttribute: noop, append: noop, remove: noop, addEventListener: noop, focus: noop, querySelector: () => null, querySelectorAll: () => [], ...o });
+globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; } };
+globalThis.document = { querySelector: s => els[s] || (s === '#tabs' ? fakeEl() : null), querySelectorAll: () => [], getElementById: id => els['#' + id] || null, createElement: () => fakeEl(), addEventListener: noop, body: fakeEl({ append: t => toasts.push(t.textContent) }), documentElement: fakeEl(), head: fakeEl(), visibilityState: 'visible' };
+els['#app'] = fakeEl();
+Object.assign(globalThis, { window: globalThis, location: { hash: '', href: 'http://x/', pathname: '/', search: '', origin: 'http://x' }, addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }) });
+
+const D = await import('../public/js/domain/academy.js'), BD = await import('../public/js/domain/academy-book.js');
+const S = await import('../public/js/views/academy-sheet.js'), P = await import('../public/js/views/academy-paste.js'), G = await import('../public/js/views/academy-grade.js');
+const X = await import('../public/js/views/academy-exam.js'), A = await import('../public/js/lib/academy.js');
+let pass = 0, bad = 0; const test = async (name, f) => { try { await f(); pass++; console.log('  ok   ' + name); } catch (e) { bad++; console.log('  FAIL ' + name + '\n       ' + String(e?.message || e).split('\n').slice(0, 6).join('\n       ')); } };
+
+const st = ['a', 'b', 'c'].map((id, i) => ({ id, name: ['김민준', '박서준', '이서연'][i], grade: '중2', parent_contact: '010-1111-222' + i }));
+const exam = (o = {}) => ({ id: 'ex-1', org_id: 'o', n: 5, choices: 5, answers: [1, 2, 3, 4, 5], points: [20, 20, 20, 20, 20], tags: [], title: '단원평가', subject: '수학', exam_date: '2026-12-20', ...o });
+const res = (x, a) => ({ answers: a, ...A.grade(x, a) });
+
+// ── 다시 채점 ──
+await test('다시 채점: 화면을 연 뒤에 고친 답을 옛 답으로 되돌리지 않고, 그사이 지운 결과를 되살리지 않음', async () => {
+  const x = exam(), old = exam({ answers: [2, 2, 3, 4, 5] }), log = [];
+  // 서버에는 화면을 연 뒤 a가 새 답으로 바뀌었고(점수도 맞음), c의 결과는 지워졌어요
+  const rows = [{ id: 'ra', roster_id: 'a', ...res(x, [1, 2, 3, 4, 5]) }, { id: 'rb', roster_id: 'b', ...res(old, [1, 2, 3, 4, 1]) }];
+  const r = await X.regrade(x, { results: async id => { assert.equal(id, 'ex-1'); return rows; }, saveResult: async v => { log.push([v.roster_id, v.answers.join(''), v.score]); return v; } });
+  assert.deepEqual(log, [['b', '12341', 80]]); assert.deepEqual(r, { done: 1, left: 0, short: 0 });
+});
+await test('다시 채점: 문항을 늘렸을 때 뒤가 빈칸이 된 학생 수를 셈, 줄였다 되돌린 답은 세지 않음', async () => {
+  const x = exam({ n: 6, answers: [1, 2, 3, 4, 5, 1], points: [10, 10, 10, 10, 10, 50] }), x5 = exam();
+  const rows = [{ roster_id: 'a', ...res(x5, [1, 2, 3, 4, 5]) }, { roster_id: 'b', ...res(x5, [1, 2, 3, 4, 5, 2]) }, { roster_id: 'c', ...res(x, [1, 2, 3, 4, 5, 1]) }], got = [];
+  let fail = true; const io = { results: async () => rows, saveResult: async v => { if (fail && v.roster_id === 'b') throw new Error('Failed to fetch'); got.push(v.roster_id + v.score); return v; } };
+  assert.deepEqual(await X.regrade(x, io), { done: 1, left: 1, short: 1 }); assert.deepEqual(got, ['a50']);
+  fail = false; got.length = 0; await X.regrade(x, io); assert.deepEqual(got, ['a50', 'b50']);
+});
+
+// ── 절반만 다시 채점된 시험의 성적표 ──
+await test('정답을 고친 뒤 다시 채점이 절반만 저장돼도 누적 성적표·리포트·문자는 모두 지금 정답 기준', () => {
+  const was = exam({ answers: [2, 2, 3, 4, 5] }), x = exam(), all = [1, 2, 3, 4, 5];
+  const data = { [x.id]: { a: res(x, all), b: res(was, all), c: res(was, [2, 2, 3, 4, 5]) } }; // b·c는 아직 옛 정답 점수(80·100)
+  const bk = BD.gradeBook(st, [x], data);
+  assert.deepEqual(bk.rows.map(r => r.cells[0]), [100, 100, 80]); assert.deepEqual(bk.rows.map(r => r.rank), [1, 1, 3]); assert.deepEqual(bk.avg, [93]);
+  const rep = D.parentReport(st[1], [x], data, st); assert.equal(rep.tries[0].pct, 100); assert.equal(rep.tries[0].avg, 93); assert.deepEqual(rep.tries[0].r.wrong, []);
+  assert.match(D.parentSmsRows(st, [x], data).find(r => r[0] === '박서준')[3], /단원평가 100\/100점/);
+});
+await test('답이 남아 있지 않은 옛 기록과 정답을 넣지 않은 시험은 저장된 점수 그대로', () => {
+  assert.equal(BD.liveResult(exam(), { score: 70, max: 100, wrong: [1], answers: [] }).score, 70);
+  assert.equal(BD.liveResult(exam({ answers: [] }), { score: 70, max: 100, wrong: [1], answers: [1, 2, 3, 4, 5] }).score, 70);
+  assert.equal(BD.liveResult(exam({ points: [] }), { score: 70, max: 100, wrong: [1], answers: [1, 2, 3, 4, 5] }).score, 70);
+  assert.equal(BD.liveResult(exam(), undefined), undefined);
+  assert.equal(BD.liveResult(exam(), { score: null, max: 0, wrong: [], answers: [1, 2, 3, 4, 1] }).score, 80);
+});
+
+// ── 사진 채점 저장 ──
+const x = exam(), scan = io => { // 저장하지 않은 답안지 셋이 남아 있는 사진 채점 화면
+  P.keepDraft(x.id, { rows: {}, scan: ['a', 'b', 'c'].map((sid, i) => ({ name: `${i}.jpg`, sid, ans: '1234' + (i + 1), warn: [], other: false })) }); toasts.length = 0;
+  let html = '', save = null, done = 0; const by = {}, inp = fakeEl({ files: [], closest: () => fakeEl() });
+  const out = fakeEl({ querySelector: s => (s === 'p' ? fakeEl() : null) }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; } });
+  const btn = fakeEl({ addEventListener: (_, f) => { save = () => f({ currentTarget: btn }); } });
+  Object.assign(els, { '#acscanf': inp, '#acscanl': out, '#acscansave': btn });
+  S.wireScan({}, x, st, by, () => { done++; }, io);
+  return { by, html: () => html, save: () => save(), done: () => done, left: () => P.draftOf(x.id).scan.map(t => t.sid).join('') };
+};
+await test('사진 채점: 한 학생이 실패해도 나머지는 저장하고, 실패한 답안지만 남겨 다시 저장', async () => {
+  const log = []; let gone = true;
+  const v = scan({ saveResult: async r => { log.push(r.roster_id); if (gone && r.roster_id === 'a') throw new Error('new row violates row-level security policy for table "ac_results"'); return r; } });
+  assert.match(v.html(), /읽은 답안지 3장/); await v.save();
+  assert.deepEqual(log, ['a', 'b', 'c']); assert.deepEqual(Object.keys(v.by), ['b', 'c']); assert.equal(v.left(), 'a'); assert.match(v.html(), /읽은 답안지 1장/); assert.equal(v.done(), 0);
+  assert.match(toasts.join(), /2명을 저장했습니다. 답안지 1장은 저장하지 못했습니다\(김민준\)/); assert.match(toasts.join(), /삭제된 학생·시험/); assert.doesNotMatch(toasts.join(), /잠시 뒤 다시/);
+  gone = false; log.length = 0; await v.save(); assert.deepEqual(log, ['a'], '저장한 답안지를 또 보내지 않음'); assert.equal(v.done(), 1); assert.equal(v.left(), '');
+});
+await test('사진 채점: 연결이 끊기면 남은 답안지를 계속 보내지 않고 모두 남김', async () => {
+  const log = []; const v = scan({ saveResult: async r => { log.push(r.roster_id); if (log.length > 1) throw new TypeError('Failed to fetch'); return r; } });
+  await v.save(); assert.deepEqual(log, ['a', 'b']); assert.equal(v.left(), 'bc'); assert.match(toasts.join(), /1명을 저장했습니다. 답안지 2장은 저장하지 못했습니다. 인터넷 연결을 확인/); assert.equal(v.done(), 0); P.keepDraft(x.id, { scan: [] });
+});
+
+// ── 답 입력 "모두 저장" ──
+await test('모두 저장: 명단에서 지워진 학생이 있어도 나머지는 저장하고 누구인지 알림', async () => {
+  P.keepDraft(x.id, { rows: {} }); toasts.length = 0; let next = 0, press; const log = [];
+  const rows = st.map(s => { const i = fakeEl(), b = fakeEl({ textContent: s.name }), sc = fakeEl(); return fakeEl({ dataset: { sid: s.id }, i, querySelector: q => (q === 'input' ? i : q === 'b' ? b : q === '.acsc' ? sc : null) }); });
+  const all = document.querySelectorAll, btn = (els['#acsaveall'] = fakeEl({ addEventListener: (_, f) => { press = () => f({ target: btn }); } }));
+  document.querySelectorAll = q => (q === '.acgr' ? rows : []);
+  G.wireGrade(x, st, {}, () => { next++; }, { saveResult: async r => { log.push(r.roster_id); if (r.roster_id === 'a') throw new Error('insert or update on table "ac_results" violates foreign key constraint'); return r; } }); document.querySelectorAll = all;
+  for (const r of rows) r.i.value = '12345';
+  await press(); assert.deepEqual(log, ['a', 'b', 'c']); assert.equal(next, 0, '실패한 학생이 있으면 성적표로 넘어가지 않음'); assert.match(toasts.join(), /저장하지 못한 학생: 김민준\./);
+});
+
+await test('오류 말: 연결 끊김, 지워진 학생·시험, 그 밖의 서버 문제를 나눔', () => {
+  assert.match(A.why(new TypeError('Failed to fetch')), /인터넷 연결/); assert.equal(A.offline(new Error('Load failed')), true); assert.equal(A.offline(new Error('permission denied')), false);
+  for (const m of ['violates foreign key constraint "x"', 'new row violates row-level security policy', 'JSON object requested, multiple (or no) rows returned', 'Cannot coerce the result to a single JSON object']) assert.match(A.why(new Error(m)), /새로 고침/);
+  assert.match(A.why(new Error('internal error')), /잠시 뒤/);
+});
+await test('반 화면의 시험 카드에 학생 안내지 연결 하나, 주소에 학원 이름을 붙이지 않음', () => {
+  const s = readFileSync(new URL('../public/js/views/academy.js', import.meta.url), 'utf8'), links = s.match(/<a [^>]*handout\.html[^>]*>[^<]*/g) || [];
+  assert.equal(links.length, 1); assert.match(links[0], /href="handout\.html"/); assert.match(links[0], /target="_blank" rel="noopener"/);
+});
+console.log(bad ? `FX3 ACADEMY ${bad} FAILED` : `FX3 ACADEMY OK (${pass})`);
+process.exit(bad ? 1 : 0);
