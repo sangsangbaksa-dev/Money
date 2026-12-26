@@ -1,5 +1,6 @@
 import * as acct from '../lib/account.js';
 import { hash, merge3, shape, SPEC } from '../lib/merge-kv.js';
+import { CACHE_KEY as CACHE, putLocal as put } from '../lib/sync-kv.js';
 
 export const store = {
   get: (k, d) => { if (hasMemory(k)) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem('md.' + k)) ?? d; } catch { return mem[k] ?? d; } },
@@ -14,14 +15,15 @@ export const store = {
         }
       }
     }
-    try { localStorage.setItem('md.' + k, JSON.stringify(v)); delete mem[k]; delete was[k]; delete conflicts[k]; flush(); } catch {
+    try { put('md.' + k, JSON.stringify(v)); delete mem[k]; delete was[k]; delete conflicts[k]; flush(); } catch {
+      if ('md.' + k === CACHE) return !durable; // 사본은 못 남겨도 잃는 기록이 없으니 경고하지 않아요
       // 시험 기록은 임시 답안을 지우기 전에 기기에 썼는지 확인합니다.
       if (durable) return false;
       if (!hasMemory(k)) was[k] = seen(k);
       mem[k] = v; syncExitListener();
       if (Date.now() - warned > 30000) { // 한 번만 알리면 그 뒤에 적은 것이 사라지는 줄 몰라요
         warned = Date.now();
-        import('./ui.js').then(m => m.toast('저장 공간이 부족해 이 기기에 저장할 수 없습니다. 기록 화면에서 백업을 받아 두세요')).catch(() => {});
+        import('./ui.js').then(m => m.toast('저장 공간이 부족해 이 기기에 저장할 수 없습니다. 도구의 데이터 관리에서 백업을 받아 두세요.')).catch(() => {});
       }
     }
     changed(k);
@@ -63,7 +65,7 @@ export const store = {
         before.set(k, localStorage.getItem(k));
       }
       for (const [k, raw] of all) {
-        localStorage.setItem(k, raw);
+        put(k, raw);
         written.push(k);
       }
     } catch {
@@ -216,7 +218,7 @@ function flush() {
   for(const k of Object.keys(mem))try{
     if(!hasMemory(k)||conflicts[k])continue;
     if(seen(k)!==was[k])continue;
-    localStorage.setItem('md.'+k,JSON.stringify(mem[k]));
+    put('md.'+k,JSON.stringify(mem[k]));
     delete mem[k];delete was[k];delete conflicts[k];changed(k);
   }catch{}
   syncExitListener();

@@ -154,7 +154,7 @@ export const stems = qs => String(qs).split('\n').map(l => l.match(/^\s*\d+\.\s+
 
 export function wireType(ctx, x, st, byR, goEdit) {
   $('#actagedit')?.addEventListener('click', goEdit);
-  const A = analyse(x, st, byR), texts = qtexts(x.id);
+  const A = analyse(x, st, byR), texts = qtexts(x.id), L = nameLabels(st, true); // 나눠 주는 종이라 같은 이름은 연락처 없이 A·B로
   $$('[data-rt]').forEach(b => b.onclick = async () => {
     const key = x.id + ':' + b.dataset.rt, v = sets.get(key) || 0;
     const all = b.dataset.rt === 'all', p = A.people.find(q => q.s.id === b.dataset.rt);
@@ -171,7 +171,7 @@ export function wireType(ctx, x, st, byR, goEdit) {
     let [qs, ans = ''] = body.split(/\n\s*-{3,}\s*\n/);
     if (!ans) { const k = qs.search(/\n\s*\[?(정답|답과 풀이|정답과 풀이|해설)/); if (k > 0) { ans = qs.slice(k); qs = qs.slice(0, k); } }
     seen.set(key, [...(seen.get(key) || []), ...stems(qs)].slice(-10));
-    host.innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(p.s.name)} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
+    host.innerHTML = `<div class="card acone acrt" id="acrtp"><div class="aconeh"><div><small>${esc(ctx.org.name)} · ${esc(ctx.cls.name)}</small><h2>${all ? '반 보충 문항' : `${esc(L[p.s.id])} 맞춤 재시험`}</h2><p>${esc(x.title)} · 유형: ${types.map(esc).join(', ')}</p></div>
       <div class="acrow2"><button class="btn" id="acrtnew">다른 문항으로</button><button class="btn" id="acrtprint">${icon('print')} 인쇄</button></div></div>
       <div class="acrtq">${esc(qs.trim())}</div>
       <details><summary>정답과 풀이 (인쇄 시 제외)</summary><div class="acrtq">${esc(ans.trim())}</div></details>

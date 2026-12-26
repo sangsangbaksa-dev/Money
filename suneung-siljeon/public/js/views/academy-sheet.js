@@ -97,7 +97,7 @@ export function blankNote(ans, x) {
   return { all: false, text: no.length ? `빈칸 ${no.length}문항(${span(no)}번)` : '' };
 }
 
-export function wireScan(ctx, x, st, byR, done) {
+export function wireScan(ctx, x, st, byR, done, io = A) { // io: 저장(테스트에서 바꿔 넣어요)
   const inp = $('#acscanf'), out = $('#acscanl'); if (!inp || !out) return;
   fileKeys(inp);
   const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
@@ -149,14 +149,25 @@ export function wireScan(ctx, x, st, byR, done) {
       const ok = items.filter(t => !t.err && t.sid), off = ok.filter(t => count(t) !== x.n); if (!ok.length) return toast('저장할 답안지가 없습니다. 먼저 학생을 선택해 주세요.');
       // 고치다가 한 칸이 빠지거나 늘면 그 뒤 문항이 모두 밀려요
       if (off.length) return toast(`${off.slice(0, 3).map(t => L[t.sid]).join(', ')}${off.length > 3 ? ` 외 ${off.length - 3}명` : ''} 답이 ${x.n}문항이 아닙니다. 마킹하지 않은 문항은 -로 입력해 주세요.`);
-      const miss = items.filter(t => !t.err && !t.sid).length, dup = ok.length - new Set(ok.map(t => t.sid)).size;
+      const miss = items.filter(t => !t.err && !t.sid).length, lost = items.filter(t => t.err).length, dup = ok.length - new Set(ok.map(t => t.sid)).size;
       // 손으로 고친 점수를 모르고 덮어쓰지 않게, 이미 채점한 학생이 있으면 알려 줘요
       const over = new Set(ok.filter(t => had.has(t.sid)).map(t => t.sid)).size;
       const other = ok.filter(t => t.other).length, empty = ok.filter(t => blankNote(t.ans, x).all).length;
-      const warn = [other ? `다른 시험의 답안지로 보이는 ${other}장도 이 시험의 정답으로 채점됩니다.` : '', empty ? `칠한 칸을 찾지 못한 ${empty}장은 0점으로 저장됩니다.` : '', miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
+      const warn = [other ? `다른 시험의 답안지로 보이는 ${other}장도 이 시험의 정답으로 채점됩니다.` : '', empty ? `칠한 칸을 찾지 못한 ${empty}장은 0점으로 저장됩니다.` : '', miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', lost ? `인식하지 못한 사진 ${lost}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
       if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
-      for (const t of ok) { const a = fullAns(t.ans, x.n, x.choices); byR[t.sid] = await A.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); }
-        keepDraft(x.id, { scan: [] }); toast(`${new Set(ok.map(t => t.sid)).size}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
+      // 한 장이 실패해도(그사이 명단에서 지운 학생 등) 나머지는 저장하고, 저장한 답안지는 목록에서 빼요. 연결이 끊겼으면 거기서 멈춰요
+      const sent = new Set(), bad = []; let err = null;
+      for (const t of ok) {
+        const a = fullAns(t.ans, x.n, x.choices);
+        try { byR[t.sid] = await io.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); sent.add(t); }
+        catch (er) { err = er; if (A.offline(er)) break; bad.push(L[t.sid]); }
+      }
+      const people = new Set([...sent].map(t => t.sid)).size;
+      if (err) {
+        items.splice(0, items.length, ...items.filter(t => !sent.has(t))); keep(); if (out.isConnected) draw();
+        return toast(`${people ? `${people}명을 저장했습니다. ` : ''}답안지 ${ok.length - sent.size}장은 저장하지 못했습니다${bad.length ? `(${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' 등' : ''})` : ''}. ${A.why(err)}`);
+      }
+      keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
       } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
     });
   };

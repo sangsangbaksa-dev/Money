@@ -4,8 +4,17 @@ import { hash, merge3, shape, shapeForBase, SPEC } from './merge-kv.js';
 
 const read = k => { try { return JSON.parse(localStorage.getItem('md.' + k)); } catch { return null; } };
 const readObj = k => { const v = read(k); return Object.assign(Object.create(null), v && typeof v === 'object' && !Array.isArray(v) ? v : {}); };
+// 실전쌤 답 사본(aiCache)은 다시 받을 수 있어요. 저장 공간이 모자라면 이것부터 비우고 한 번 더 써서 기록·답안을 지켜요
+export const CACHE_KEY = 'md.aiCache';
+export function putLocal(key, raw) {
+  try { localStorage.setItem(key, raw); } catch (e) {
+    if (localStorage.getItem(CACHE_KEY) === null) throw e;
+    localStorage.removeItem(CACHE_KEY);
+    if (key !== CACHE_KEY) localStorage.setItem(key, raw);
+  }
+}
 const write = (k, v) => {
-  try { localStorage.setItem('md.' + k, JSON.stringify(v)); }
+  try { putLocal('md.' + k, JSON.stringify(v)); }
   catch { const error = new Error('kv sync local save failed'); error.kvSyncStorage = true; throw error; }
 };
 

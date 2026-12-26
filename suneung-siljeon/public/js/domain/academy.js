@@ -5,8 +5,8 @@ import { grade } from '../lib/academy.js';
 import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail } from './academy-check.js';
 
 import { digitOf } from './academy-key.js';
-import { byExam, evenPoints, mendExam, mendResult } from './academy-book.js';
-export { byExam, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
+import { byExam, evenPoints, liveResult, mendExam, mendResult } from './academy-book.js';
+export { byExam, liveResult, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
 export const r1 = v => Math.round(v * 10) / 10;
 
 // ───── 입력 읽기 ─────
@@ -133,12 +133,12 @@ const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(10
 export function parentReport(student, exams, results, roster) {
   const sid = student?.id;
   const ids = Array.isArray(roster) ? new Set([...roster.map(s => s?.id), sid]) : null;
-  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, mendResult(x, r)]);
+  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]);
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
-  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(results[x.id][sid]) != null)
+  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(liveResult(x, results[x.id][sid])) != null)
     .sort(byExam);
   const tries = rows.map(x => {
-    const r = mendResult(x, results[x.id][sid]), all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
+    const r = liveResult(x, results[x.id][sid]), all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
     return { x, r, pct: pctOf(r), avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)

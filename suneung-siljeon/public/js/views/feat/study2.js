@@ -171,7 +171,12 @@ export function register(api) {
 
   // ───────── 하루 돌아보기 ─────────
   const loadRef = () => { const v = store.get('reflect', {}); return isObj(v) ? v : {}; };
-  const saveRef = r => { const keys = Object.keys(r).filter(isDay).sort(); const out = {}; keys.slice(-120).forEach(k => (out[k] = r[k])); store.set('reflect', out); };
+  // 최근 120일은 늘 남기고, 그 앞은 글이 아주 많지 않으면(30만 자) 400일까지 남겨요. 120일에서 자르면 이어 쓴 날수도 120에서 멈춰요
+  const saveRef = r => {
+    const out = {}; let left = 3e5;
+    Object.keys(r).filter(isDay).sort().slice(-400).reverse().every((k, i) => { left -= JSON.stringify(r[k]).length; if (i >= 120 && left < 0) return false; out[k] = r[k]; return true; });
+    store.set('reflect', out);
+  };
   const refStreak = r => { let n = 0, d = today(); if (!r[d]) d = addDays(d, -1); while (isObj(r[d])) { n++; d = addDays(d, -1); } return n; };
 
   const REF = ['learn', 'stuck', 'next'], refText = v => JSON.stringify(REF.map(k => String(v?.[k] ?? '')));
