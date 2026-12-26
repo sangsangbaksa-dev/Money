@@ -2,7 +2,7 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, toast } from '../core/ui.js';
 import { $, app, dayDiff, esc } from '../core/util.js';
-import { goalsData, recs } from '../domain/model.js';
+import { goalsData, recs, statRecs } from '../domain/model.js';
 import { goalRecs, goalScope, maxOf } from '../widgets/stats.js';
 import { latestComparable } from '../lib/exam-record.js';
 
@@ -12,7 +12,7 @@ const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
 export function goals() {
   const g = goalsData(), dday = store.get('goals', null)?.dday || dayDiff(SUNEUNG28.date) < 0 ? g.dday : SUNEUNG28;
   const mx = Object.create(null), last = Object.create(null), best = Object.create(null);
-  const by = Object.create(null); for (const r of recs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
+  const by = Object.create(null); for (const r of statRecs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
   // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
   const scope = goalScope(g.dday, store.get('cfg', {}));
   for (const s in by) { const g0 = g.targets[s], l = g0 > 0 ? goalRecs(s, by[s], g0, scope) : latestComparable(by[s]); if (l.length) { const u = l.length < by[s].length ? `/${maxOf(l[0])}` : ''; last[s] = +l.at(-1).score + u; best[s] = Math.max(...l.map(r => +r.score)) + u; } }

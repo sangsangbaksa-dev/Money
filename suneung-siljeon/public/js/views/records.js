@@ -2,9 +2,10 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, num, photoNotes, recs, revive, setGrade, studyLog, todos, week, STUDY_MAX } from '../domain/model.js';
+import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setGrade, setSkip, studyLog, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
+import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
 import { sameExam, latestComparable, orderedRecords } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
@@ -27,7 +28,9 @@ export function records() {
     return bindBackup();
   }
   if (pick !== shownFor) { shownFor = pick; shown = PAGE; }
-  const rs = R.filter(r => r.subject === pick), tgt = goalsData().targets[pick];
+  // all = 이 과목의 모든 기록(목록에 보임), rs = 그중 통계에 넣는 기록. 다 뺐으면 전체로 보여 주고 안내해요
+  const all = R.filter(r => r.subject === pick), kept = all.filter(r => !isSkipped(r)), rs = kept.length ? kept : all, tgt = goalsData().targets[pick];
+  const SR = R.filter(r => !isSkipped(r)), early = kept.length && endedEarly(kept[kept.length - 1]) ? kept[kept.length - 1] : null;
   const latest = rs[rs.length - 1], similar = latestComparable(rs);
   const cmp = similar, full = maxOf(latest), mixed = cmp.length < rs.length, unit = mixed ? ` (${full}점 만점)` : '';
   const tgtMax = targetMax(pick, rs, tgt), goal = tgtMax === full ? tgt : null;
@@ -50,8 +53,17 @@ export function records() {
   // 3회가 안 되면 구간·유형 통계는 뜻이 없어서 점수, 틀린 번호, 다음 할 일만 보여 줘요
   const thin = rs.length < 3 || cmp.length < 2;
   const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적으면 약한 단원도 보입니다.'].filter(Boolean).join(' ');
+  const detail = thin ? '' : `<details class="statfold"${globalThis.innerWidth < 700 ? '' : ' open'}><summary><b>상세 통계</b><span>구간별 오답률 · 오답 유형 · 번호별 지도</span></summary>
+  <section class="two">
+    <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter${pct(b) >= 30 ? ' warn' : ''}"><i style="width:${pct(b)}%"></i></div><b>${pct(b)}%</b></div>`).join('')}
+      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow unitrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
+    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '오답 원인 분석')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
+  </section>
+  <section class="card heatcard"><h3>번호별 오답 지도</h3><div id="heat"></div></section></details>`;
   app.innerHTML = pageTitle('분석') + `
   <div class="chips" role="group" aria-label="과목">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === pick}">${esc(s)}</button>`).join('')}</div>
+  ${early ? `<div class="card early"><p><b>${esc(early.date)} 시험은 ${early.used >= 60 ? `${Math.floor(early.used / 60)}분 ` : ''}${Math.round(early.used % 60)}초 만에 끝났습니다.</b> 눌러 보기만 했다면 통계에서 빼 주세요. 기록은 남습니다.</p><button class="btn" data-skip="${esc(early.id)}">통계에서 빼기</button></div>` : ''}
+  ${kept.length ? '' : '<p class="muted rec-scope">이 과목의 기록을 모두 통계에서 뺐습니다. 아래 숫자는 뺀 기록으로 계산한 값입니다.</p>'}
   <section class="card flow${thin ? ' thin' : ''}">
     <div class="ch"><h3>${esc(pick)} 점수 흐름</h3>${goal ? `<button class="link" data-go="goals">목표 ${goal}점</button>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>
     <div class="flowbody">
@@ -70,26 +82,21 @@ export function records() {
     <div class="insight"><div class="ch"><b>많이 틀린 곳</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
     <div class="insight aiwp"><div class="ch"><b>다음 시험 전략</b>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   </section>
-  <section class="two">
-    <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter${pct(b) >= 30 ? ' warn' : ''}"><i style="width:${pct(b)}%"></i></div><b>${pct(b)}%</b></div>`).join('')}
-      <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow unitrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
-    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '오답 원인 분석')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
-  </section>
-  <section class="card heatcard"><h3>번호별 오답 지도</h3><div id="heat"></div></section>
 `}
-  <button class="card rlink" data-go="report"><b>종합 성적 리포트</b><span>과목별 흐름, 자주 틀리는 구간, 다음 시험 할 일을 A4 한 장으로</span></button>
-  ${toolRows()}
-  <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
-  <div class="nlist">${rs.slice().reverse().slice(0, shown).map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${deltaPill(rs, r)}</strong></summary>
+  <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r => `
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r) ? '' : deltaPill(rs, r)}</strong></summary>
     <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeText(r) && esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
-    <button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></details>`).join('')}${rs.length > shown ? `<button class="btn" id="rmore">${Math.min(PAGE, rs.length - shown)}개 더 보기 · 남은 ${rs.length - shown}개</button>` : ''}</div>` + backupCard();
-  if (!thin) { renderHeatmap($('#heat'), cmp, pick, heat); renderTagStats($('#tagst'), pick, R); }
+    <div class="recfoot"><button class="link" data-skip="${esc(r.id)}">${isSkipped(r) ? '통계에 다시 넣기' : '통계에서 빼기'}</button><button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></div></details>`).join('')}${all.length > shown ? `<button class="btn" id="rmore">${Math.min(PAGE, all.length - shown)}개 더 보기 · 남은 ${all.length - shown}개</button>` : ''}</div>
+  ${detail}
+  <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
+  <h3 class="mt">성적 도구</h3>
+  ${toolRows()}` + backupCard();
+  if (!thin) { renderHeatmap($('#heat'), cmp, pick, heat); renderTagStats($('#tagst'), pick, SR); }
   renderReportCard($('#rcard'), R);
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
@@ -101,6 +108,11 @@ export function records() {
     const open = $$('details.rec').find(d => $('[data-cut]', d).dataset.cut === String(r.id));
     if (open) { open.open = true; scrollTo(0, y); open.querySelector('summary').focus({ preventScroll: true }); }
   }); }));
+  $$('[data-skip]').forEach(b => b.onclick = () => {
+    const id = b.dataset.skip, off = isSkipped({ id }), y = scrollY;
+    setSkip(id, !off); records(); scrollTo(0, y);
+    toast(off ? '통계에 다시 넣었습니다' : '통계에서 뺐습니다 · 시험 기록에서 다시 넣을 수 있습니다');
+  });
   // 과목을 바꾸면 화면을 다시 그리니, 누른 과목 단추로 초점을 돌려놔요
   $$('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; store.set('recPick', s); records(); $$('[data-s]').find(x => x.dataset.s === s)?.focus({ preventScroll: true }); });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
@@ -113,12 +125,13 @@ export function records() {
       if (!b.isConnected || owner !== localStorage.getItem('md.owner')) return toast('계정 또는 화면이 바뀌어 삭제를 중단했습니다.');
       const all = recs();
       if (!all.some(r => String(r.id) === id)) return records();
-      const dl = store.get('deleted', []), rv = store.get('revived', []), n = store.get('notes', {}), cuts = store.get('cuts', {});
+      const dl = store.get('deleted', []), rv = store.get('revived', []), n = store.get('notes', {}), cuts = store.get('cuts', {}), skip = store.get('statSkip', {});
       const staged = [], stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
       stage('records', all.filter(r => String(r.id) !== id));
       // 백업으로 가져온 기록 ID에 ':'가 들어 있어도 다른 기록의 오답을 지우지 않습니다.
       if (isObj(n)) stage('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !(k.startsWith(id + ':') && /^\d+$/.test(k.slice(id.length + 1))))));
       if (isObj(cuts) && Object.hasOwn(cuts, id)) stage('cuts', Object.fromEntries(Object.entries(cuts).filter(([k]) => k !== id)));
+      if (isObj(skip) && Object.hasOwn(skip, id)) stage('statSkip', Object.fromEntries(Object.entries(skip).filter(([k]) => k !== id)));
       if (Array.isArray(rv) && rv.some(x => String(x) === id)) stage('revived', rv.filter(x => String(x) !== id));
       // 아직 서버에 반영되지 않은 삭제 ID를 자르지 않습니다. 모두 기기에 쓴 뒤 동기화해요.
       stage('deleted', [...new Set((Array.isArray(dl) ? dl : []).map(String).concat(id))]);
@@ -132,11 +145,11 @@ export function records() {
     const o = $('#dxout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
   if (!thin) $('#aimis').onclick = async e => {
-    const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget);
+    const j = await askAI('mistakes', mistakesPayload(SR), e.currentTarget);
     const o = $('#misout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
   if (!thin) $('#aiwp').onclick = async e => {
-    const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget);
+    const j = await askAI('weakplan', weakplanPayload(SR), e.currentTarget);
     const o = $('#wpout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
   bindBackup();
@@ -175,7 +188,7 @@ function nextSteps(r) {
   return `<section class="card nextsteps"><h3>틀린 번호</h3><p class="wrongnums">${qs ? esc(qs) : '없음'}</p><p class="muted">같은 구성의 시험 3회부터 자주 틀리는 구간과 유형을 보여 줍니다.</p>
     <div class="row">${qs ? `<button class="btn pri" data-renote="${esc(r.id)}">오답 다시 풀기</button>` : ''}<button class="btn${qs ? '' : ' pri'}" data-go="setup">다음 시험</button></div></section>`;
 }
-const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
+const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['report', '종합 성적 리포트'], ['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
 // 예전 분석 백업 파일은 데이터 관리에서 읽지 못해서, 접어 둔 칸에 그대로 남겨요
 export const backupCard = () => `<div class="rbackup"><button class="link" data-go="lf-backup">백업과 복원은 데이터 관리에서</button><details><summary>시험 기록만 따로 백업</summary><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></details></div>`;
 export function bindBackup() {

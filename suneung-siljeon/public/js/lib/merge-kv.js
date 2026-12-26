@@ -6,7 +6,7 @@
 const LIST = { list: null }, MAP = { map: null }, NOTE = { note: true }; // 아이디 있는 줄 목록 · 날짜나 번호로 찾는 묶음
 export const SPEC = {
   study: LIST, 'st.pomo': LIST, exams: LIST, photoNotes: LIST, customExams: LIST, blank: LIST,
-  notes: { map: NOTE }, todos: MAP, cuts: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
+  notes: { map: NOTE }, todos: MAP, cuts: MAP, statSkip: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
   cards: { in: { decks: LIST, cards: LIST } }, 'st.words': { in: { decks: { list: { in: { cards: LIST } } } } },
   syllabus: { in: { books: { list: { in: { units: LIST } } } } }, psets: { in: { sets: LIST } },
   goals: { in: { targets: MAP } }, cardQuiz: { in: { days: MAP } }, 'lf.sleep': { in: { log: MAP } },
