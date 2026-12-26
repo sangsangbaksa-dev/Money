@@ -109,6 +109,17 @@ await test('반 성적표 점검 카드: 같은 이름 학생을 목록과 같�
   const Z = D.classStats(y, twin, by), L = D.nameLabels(twin); assert.match(C.rushHtml(y, Z, L), /김민준 \(중2\)<\/b> 6번부터 5문항/); assert.match(C.crowdHtml(y, Z, L), /김민준 \(중2\), 이서연|이서연, 김민준 \(중2\)/);
 });
 
+await test('새 시험: 응답만 끊겨 실패로 보인 뒤 다시 저장해도 같은 시험이 두 개 생기지 않음', async () => {
+  const box = v => fakeEl({ value: v, defaultValue: v }), btn = fakeEl(), form = fakeEl({ isConnected: false, elements: { t: box('12월 2주'), s: box('수학'), d: box('2026-12-26'), n: box('5'), k: box('5'), a: box('12345'), p: box(''), tg: box('') }, querySelector: q => (q === 'button.pri' ? btn : null) });
+  for (const k of ['#acxa', '#acxw', '#acxp', '#acback']) els[k] = fakeEl(); els['#acx'] = form;
+  const db = [], log = []; let cutOff = true; // 첫 저장은 서버에 들어간 뒤 응답이 끊겨요
+  const io = { exams: async () => db, results: async () => [], saveExam: async v => { log.push(v.id || '새로'); let r = db.find(e => e.id === v.id); if (!r) db.push(r = { id: 'n' + db.length }); Object.assign(r, v); if (cutOff) { cutOff = false; throw new Error('Failed to fetch'); } return r; } };
+  X.examEdit({ org: { id: 'o' }, cls: { id: 'c1' }, back: noop }, io); const send = () => form.onsubmit({ preventDefault: noop });
+  toasts.length = 0; await send(); assert.match(toasts.join(), /인터넷 연결/); assert.equal(btn.disabled, false); await send();
+  assert.deepEqual(log, ['새로', 'n0']); assert.equal(db.length, 1); assert.deepEqual(db[0].points, [20, 20, 20, 20, 20]); assert.equal(db[0].class_id, 'c1');
+  X.examEdit({ org: { id: 'o' }, cls: { id: 'c1' }, back: noop }, io); await send(); assert.equal(db.length, 2, '실패한 적이 없으면 같은 이름 시험도 새로 만듦(전과 같음)');
+});
+
 await test('오류 말: 연결 끊김, 지워진 학생·시험, 그 밖의 서버 문제를 나눔', () => {
   assert.match(A.why(new TypeError('Failed to fetch')), /인터넷 연결/); assert.equal(A.offline(new Error('Load failed')), true); assert.equal(A.offline(new Error('permission denied')), false);
   for (const m of ['violates foreign key constraint "x"', 'new row violates row-level security policy', 'JSON object requested, multiple (or no) rows returned', 'Cannot coerce the result to a single JSON object']) assert.match(A.why(new Error(m)), /새로 고침/);

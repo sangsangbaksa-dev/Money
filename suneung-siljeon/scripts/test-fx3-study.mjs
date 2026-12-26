@@ -10,7 +10,7 @@ const size = o => Object.entries(o).reduce((n, [k, v]) => n + k.length + v.lengt
 globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), removeItem: k => { delete mem[k]; }, key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; },
   setItem: (k, v) => { if (size({ ...mem, [k]: String(v) }) > room) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); mem[k] = String(v); } };
 const el = (o = {}) => ({ textContent: '', value: '', dataset: {}, style: {}, isConnected: true, hidden: false, elements: {}, validity: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
-  addEventListener: noop, setAttribute: noop, append: noop, remove: noop, focus: noop, click: noop, querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, ...o });
+  addEventListener: noop, setAttribute: noop, append: noop, remove: noop, focus: noop, click: noop, closest: () => null, querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, ...o });
 let html = '', seen = {};
 const app = el(); Object.defineProperty(app, 'innerHTML', { get: () => html, set: v => { html = v; seen = {}; } });
 const one = s => { if (s === '#app') return app; if (s === '#tabs') return el(); const m = /^#([\w-]+)$/.exec(s); return m && html.includes(`id="${m[1]}"`) ? (seen[s] ||= el()) : null; };
@@ -85,6 +85,34 @@ await test('하루 돌아보기: 글이 아주 많으면 최근 120일은 남기
 await test('생활 리듬: 기상 목표를 150일 지키면 연속 150일', () => {
   put('lf.sleep', { wake: '06:30', bed: '23:30', tol: 15, log: long(149, { wake: '06:20' }) }); const [y, m, d] = U.addDays('2026-12-27', 149).split('-').map(Number); at(y, m - 1, d, 6, 25); show('lf-sleep');
   one('#lfsWakeNow').onclick(); assert.equal(Object.keys(get('lf.sleep').log).length, 150); assert.match(html, /연속으로 지킨 날<\/span><b>150</);
+});
+
+// ── 내보내기 → 가져오기 ──
+let file = null; globalThis.URL.createObjectURL = b => { file = b; return 'blob:x'; }; globalThis.URL.revokeObjectURL = noop;
+const full = () => { // 앱이 실제로 쓰는 키와 모양
+  at(2027, 0, 1, 10); const id = '1766900000000-ab';
+  put('records', [{ id, date: '2026-12-31', examAt: 1767157200000, type: 'suneung', title: '2026-12-31 수학', subject: '수학', choice: null, score: 88, max: 100, right: 27, total: 30, wrong: [{ q: 15, a: '3', k: '2', s: false }, { q: 22, a: '-', k: '12', s: true }], grade: 2, used: 5800, edits: 3, pace: [{ s: 1, e: 10, sec: 900 }], sys: 'y28', mathLayout: 'sample28', limit: 6000, memo: '계산', memoAt: 5, qt: { 1: 30 } }]);
+  put('notes', { [id + ':15']: { status: 'open', unit: '수열', memo: '첫째 항', tries: 2, due: '2027-01-02', ai: '풀이', sim: '문제\n---\n정답 3', tags: ['계산 실수'] }, [id + ':22']: { status: 'done', solved: '2027-01-01', unit: '', memo: '', tries: 1 } });
+  put('study', [{ id: 's1', date: '2026-12-31', subject: '수학', sec: 600 }, { id: 's2', date: '2027-01-01', subject: '영어', sec: 1200, manual: 1 }]);
+  put('goals', { dday: { label: '2028 수능', date: '2027-11-18' }, targets: { 수학: 92 } }); put('todos', { '2027-01-01': [{ t: '기출 20문항', done: true, min: 40 }] });
+  put('photoNotes', [{ id: 'ph1', subject: '기타', title: '적분', date: '2026-12-31', k: '3', mc: true, ai: '풀이', sim: '', memo: '', status: 'open', tries: 1, due: '2027-01-02', solved: '' }]);
+  put('exams', [{ id: 'e1', name: '3월 학력평가', date: '2027-03-25', memo: '' }]); put('cuts', { [id]: [92, 85, 76, 65, 52, 38, 25, 15] });
+};
+const same = (a, b, name) => assert.deepEqual(a, b, name);
+await test('전체 백업을 저장했다가 빈 기기에서 복원하면 모든 자료가 그대로(이름이 한글인 지난 정답 포함)', async () => {
+  (await import('../public/js/views/feat/life2.js')).register(api); full();
+  put('cards', { decks: [], cards: [{ id: 'c1', deck: '', front: 'a', back: 'b', due: '2027-01-02', ivl: 1, ease: 2.5, reps: 1, lapses: 0, first: '2027-01-01' }] }); put('st.pomo', [{ id: 'p', date: '2026-12-31', subject: '국어', sec: 1500, full: true, at: 1 }]);
+  put('reflect', { '2026-12-31': { learn: '배움', stuck: '', next: '' } }); put('key.math.sample28', { key: { 1: '3' }, pts: { 1: 2 } }); put('key.tam1.생활과 윤리', { key: { 1: '4' }, pts: { 1: 2 } }); put('key.naesin.수학 기말고사', { key: { 1: '5' }, pts: { 1: 4 } });
+  put('aiCache', { x: 1 }); put('fcDraft', '적다 만 글'); const before = { ...mem }; show('lf-backup'); one('#lfbExport').onclick(); const text = await file.text();
+  clear(); show('lf-backup'); one('#lfbSafe').checked = false; await one('#lfbFile').onchange({ target: one('#lfbFile'), ...(one('#lfbFile').files = [{ size: text.length, text: async () => text }], {}) });
+  for (const k of Object.keys(before)) { if (['md.aiCache', 'md.fcDraft', 'md.lf.backup', 'md.kvStamp'].includes(k)) continue; assert.equal(mem[k], before[k], k); }
+  assert.equal('md.fcDraft' in mem, false);
+});
+await test('분석 백업을 저장했다가 빈 기기에서 불러오면 기록·오답·공부·목표·할 일·사진 풀이·일정·등급컷이 그대로', async () => {
+  const R = await import('../public/js/views/records.js'); full(); const want = Object.fromEntries(['records', 'notes', 'study', 'goals', 'todos', 'photoNotes', 'exams', 'cuts'].map(k => [k, get(k)]));
+  html = 'id="exp" id="cp" id="imp"'; seen = {}; R.bindBackup(); one('#exp').onclick(); const text = await file.text(); clear(); at(2027, 0, 1, 11);
+  html = 'id="exp" id="cp" id="imp"'; const inp = one('#imp'); inp.files = [{ size: text.length, text: async () => text }]; await inp.onchange({ target: inp });
+  want.notes[want.records[0].id + ':22'] = { ...want.notes[want.records[0].id + ':22'], ai: '', sim: '', tags: [] }; for (const k in want) same(get(k), want[k], k);
 });
 
 // ── 저장 공간이 찼을 때 ──

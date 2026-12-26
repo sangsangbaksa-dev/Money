@@ -44,7 +44,8 @@ export async function regrade(x, io = A) {
   return { done, left, short };
 }
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
-export function examEdit({ org, cls, exam: x0, back }) {
+// io: 저장·불러오기(테스트에서 바꿔 넣어요)
+export function examEdit({ org, cls, exam: x0, back }, io = A) {
   x0 &&= mendExam(x0);
   const x = x0 || { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() };
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
@@ -88,6 +89,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
   $('#acback').onclick = leave(() => (x0 ? examPage({ org, cls, exam: x0, back }) : back()));
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
+  let again = false; // 새 시험 저장이 실패로 끝난 적이 있음(응답만 끊기고 서버에는 만들어졌을 수 있어요)
   let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게
   f.onsubmit = async e => {
     e.preventDefault();
@@ -105,13 +107,16 @@ export function examEdit({ org, cls, exam: x0, back }) {
     const points = P.points;
     // 채점한 학생이 있는 시험의 문항 수를 줄일 때는 한 번 더 물어봐요
     if (x0 && n < +x0.n) {
-      let had; try { had = (await A.results(x0.id)).length; } catch (er) { return fail(er); }
+      let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
     const b = $('button.pri', f); b.disabled = true;
     const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {
-      const saved = await A.saveExam({ ...(x0 ? { id: x0.id } : { org_id: org.id, class_id: cls.id }), title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) });
+      const it = { title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) };
+      // 다시 누른 새 시험이 서버에 이미 있으면 하나 더 만들지 않고 그 시험에 이어서 저장해요
+      const made = !x0 && again ? (await io.exams(cls.id)).find(e => e.title === it.title && e.exam_date === it.exam_date && +e.n === n && String(e.answers) === String(a)) : null;
+      const saved = await io.saveExam({ ...(x0 || made ? { id: (x0 || made).id } : { org_id: org.id, class_id: cls.id }), ...it });
       keepTexts(saved.id, qt);
       // 시험은 저장됐어요. 여기서 나가도 '저장하지 않았습니다'라고 묻지 않게 적어 둬요
       $$('input:not([type=file]), textarea', f).forEach(i => { i.defaultValue = i.value; });
@@ -120,7 +125,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
       const n0 = +x0?.n;
       if (x0) {
         x0 = saved; p0 = f.elements.p.value; typed = false;
-        try { ({ done, left, short } = await regrade(saved)); }
+        try { ({ done, left, short } = await regrade(saved, io)); }
         catch { b.disabled = false; return toast('시험은 저장되었으나 채점 결과를 불러오지 못했습니다. 저장을 한 번 더 눌러 주세요.'); }
       }
       if (left) { b.disabled = false; return toast(`시험은 저장되었으나 ${left}명을 다시 채점하지 못했습니다. 저장을 한 번 더 눌러 주세요.`); }
@@ -129,7 +134,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
       toast((done ? `저장되었습니다. ${done}명을 새 정답으로 다시 채점했습니다.` : '저장되었습니다.') + more + reprint);
       // 저장하는 동안 뒤로 갔으면 지금 보는 화면을 덮지 않아요
       if (f.isConnected) examPage({ org, cls, exam: saved, back });
-    } catch (er) { fail(er); b.disabled = false; }
+    } catch (er) { again = true; fail(er); b.disabled = false; }
   };
 }
 

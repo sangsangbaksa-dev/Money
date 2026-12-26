@@ -130,14 +130,16 @@ async function orgPage() {
       $('#acsumcp')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(ev.currentTarget.dataset.text); toast('반별 현황이 복사되었습니다. 원장님 메모나 단체 대화방에 붙여 넣으세요.'); } catch { toast('복사하지 못했습니다. 표를 직접 선택해 복사해 주세요.'); } });
     } catch { if (!stale(my2)) { toast('반별 현황을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'); busy(b, false); } }
   });
+  let again = false; // 응답만 끊겨 실패로 보여도 반은 만들어졌을 수 있어, 다시 누르면 반 목록을 새로 받아 같은 이름을 확인해요
   $('#acnewc').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
     const name = f.elements.n.value.trim().replace(/\s+/g, ' '), grade = f.elements.g.value.trim();
     if (!name) return toast('반 이름을 입력해 주세요.');
     busy(b, true);
+    if (again) try { cls = await A.classes(o.id); } catch (er) { fail(er); return busy(b, false); }
     // 같은 이름 반이 이미 있으면 한 번 물어봐요 (답안지·성적표에서 헷갈려요)
     if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있습니다. 같은 이름으로 또 만드시겠습니까?`, '만들기')) return busy(b, false);
-    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
+    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { again = true; fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
   };
   $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사되었습니다)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보내시겠습니까? 담당 반은 원장님이 계속 볼 수 있습니다.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
@@ -180,7 +182,7 @@ async function classPage() {
   <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button> <button class="btn" id="acaddnew" hidden></button> <button class="btn" id="acfilltel" hidden></button></div>` : `
-  <div class="card"><div class="dash-title"><h2>시험 <small>${ex.length}개</small></h2><div class="row"><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a><button class="btn pri" id="acnewx">새 시험</button></div></div>
+  <div class="card"><div class="acrow2"><h2>시험 <small>${ex.length}개</small></h2><div><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a> <button class="btn pri" id="acnewx">새 시험</button></div></div>
     ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date, draftCount(x.id) && `저장하지 않은 답 ${draftCount(x.id)}명`].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
