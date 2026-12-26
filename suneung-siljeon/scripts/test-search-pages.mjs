@@ -1,12 +1,18 @@
-// 검색으로 들어오는 공개 페이지(OMR 답안지 인쇄, 2028 시간표, 학원 소개): node scripts/test-search-pages.mjs (브라우저 없이 돕니다)
+// 검색으로 들어오는 공개 페이지(OMR 답안지 인쇄, 2028 시간표, 타종 소리, 학원 소개)와 학생 안내지: node scripts/test-search-pages.mjs (브라우저 없이 돕니다)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SUBJECTS, SUBJECTS28 } from '../public/js/domain/data.js';
+import { NOISE_LABELS, shiftedClock, subjectSpec, SUBJECTS, SUBJECTS28, SUNEUNG_DAY28 } from '../public/js/domain/data.js';
+import { scriptFor } from '../public/js/lib/broadcast.js';
 import { gradeTime, hours, wireGradeTime } from '../public/intro/grade-time.js';
+import { sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
+import { plan, wireSheets } from '../public/intro/omr-print.js';
+import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
+import { cueOf } from '../public/intro/sound-page.js';
 
 const BASE = 'https://suneungsiljeon.vercel.app/', pub = new URL('../public/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, pub), 'utf8'), has = f => fs.existsSync(new URL(f, pub));
-const PAGES = ['omr.html', '2028.html', 'academy.html'], html = Object.fromEntries(PAGES.map(f => [f, read(f)]));
+const PAGES = ['omr.html', '2028.html', 'sound.html', 'academy.html'], HAND = 'handout.html'; // 안내지는 학원이 여는 페이지라 검색에 내지 않습니다
+const html = Object.fromEntries([...PAGES, HAND].map(f => [f, read(f)]));
 const plain = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const body = s => plain(s.slice(s.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, ''));
 const reg = read('js/main.js').split('registerViews({')[1].split('addTool(')[0]; // 첫 줄은 이름만, 다음 줄부터는 '이름: 함수'
@@ -15,6 +21,7 @@ const VIEWS = new Set([...reg.split('\n')[0].matchAll(/(\w+)(?=[:,])/g), ...reg.
 for (const f of PAGES) {
   const s = html[f];
   // 검색 정보
+  assert.doesNotMatch(s, /noindex/, f);
   assert.ok(s.includes(`<link rel="canonical" href="${BASE}${f}">`), f + ' 대표 주소');
   assert.ok(s.includes(`<meta property="og:url" content="${BASE}${f}">`), f + ' 공유 주소');
   assert.ok(read('sitemap.xml').includes(`<loc>${BASE}${f}</loc>`), f + ' sitemap');
@@ -33,6 +40,11 @@ for (const f of PAGES) {
   assert.ok(shown.length >= 4, f + ' 질문 수');
   assert.deepEqual(ld[0].mainEntity.map(q => [q.name, q.acceptedAnswer.text]), shown, f + ' 화면과 JSON-LD의 질문');
 
+}
+for (const f of [...PAGES, HAND]) {
+  const s = html[f];
+  // 스타일·스크립트·그림 파일이 있습니다.
+  for (const [, u] of s.matchAll(/<(?:link|script|img)\b[^>]*\b(?:href|src)="([^"]+)"/g)) if (!/^https?:/.test(u)) assert.ok(has(u.split('?')[0]), `${f} 자산 ${u}`);
   // 링크: 파일과 같은 문서 안의 위치가 있고, 앱 링크는 앱이 아는 과목과 화면입니다.
   const ids = new Set([...s.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
   for (const [, raw] of s.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
@@ -51,33 +63,113 @@ for (const f of PAGES) {
   assert.doesNotMatch(s.replace(/<(?:style|script)[\s\S]*?<\/(?:style|script)>/g, ''), /나만의|한눈에|한곳에서|손쉽게|한 번에|완벽/, f + ' 상투어');
 }
 
-// 답안지 인쇄: 수능 PDF 5개가 실제로 있고, 숨긴 내신용은 내세우지 않습니다.
-const omr = html['omr.html'], files = [...omr.matchAll(/href="(pdf\/[^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(files, ['kor', 'math', 'eng', 'hist', 'tamgu'].map(k => `pdf/suneung-${k}.pdf`));
-for (const f of files) {
-  const fd = fs.openSync(new URL(f, pub)), b = Buffer.alloc(5); fs.readSync(fd, b, 0, 5, 0); fs.closeSync(fd);
-  assert.equal(b.toString(), '%PDF-', f);
-}
-assert.doesNotMatch(omr, /naesin|내신/);
+// ───── 답안지 인쇄 ─────
+const omr = html['omr.html'];
+assert.doesNotMatch(omr, /href="pdf\/|내신|마킹데이/); // 옛 이름과 옛 배열로 된 PDF를 주지 않습니다
 assert.match(omr, /한국교육과정평가원의 공식 답안지가 아닙니다/);
 // 바깥에서 받는 글꼴·스크립트·이미지가 없습니다.
-assert.doesNotMatch(omr, /<(?:script|img)\b[^>]*src="https?:|<link\b[^>]*rel="(?:stylesheet|preconnect|preload)"[^>]*href="https?:|@import/);
-// 문항 수와 시간은 앱 데이터와 같습니다.
-const row = name => plain(omr.match(new RegExp(`<li><h3>${name}</h3>[\\s\\S]*?</li>`))[0]);
-for (const k of ['kor', 'math', 'eng', 'hist']) {
-  const { name, q, min } = SUBJECTS28[k];
-  assert.ok(row(name).includes(`${q}문항, ${min}분`), name);
-  if (k !== 'math') assert.deepEqual([SUBJECTS[k].q, SUBJECTS[k].min], [q, min], name + ' 두 학년도 같음');
+for (const f of ['omr.html', 'sound.html', HAND]) assert.doesNotMatch(html[f], /<(?:script|img)\b[^>]*src="https?:|<link\b[^>]*rel="(?:stylesheet|preconnect|preload)"[^>]*href="https?:|@import/, f);
+// 문항 배열: 과목·학년도별 문항 수, 객관식·단답형 번호
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), at = (y, k) => sheetSpec(y, k);
+assert.deepEqual(sheetSpecs('y28').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['통합사회', 25], ['통합과학', 25]]);
+assert.deepEqual(sheetSpecs('y27').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['탐구', 20]]);
+assert.deepEqual([at('y28', 'math').marks, at('y28', 'math').short, at('y28', 'math').choices], [range(1, 21), range(22, 30), []]);
+assert.deepEqual([at('y27', 'math').marks, at('y27', 'math').short, at('y27', 'math').choices], [[...range(1, 15), ...range(23, 28)], [...range(16, 22), 29, 30], ['확률과 통계', '미적분', '기하']]);
+assert.deepEqual([at('y27', 'kor').choices.length, at('y27', 'kor').from, at('y28', 'kor').choices.length], [2, 35, 0]);
+assert.ok(at('y27', 'tam1').pickName && !at('y27', 'tam1').form && !at('y28', 'tam1').pickName);
+for (const bad of [['y27', 'tam2'], ['y29', 'kor'], ['y28', 'lang2'], ['toString', 'kor'], ['y28', undefined]]) assert.equal(sheetSpec(...bad), undefined);
+for (const y of ['y28', 'y27']) for (const s of sheetSpecs(y)) {
+  const app = subjectSpec(y, s.key, 'sample28'), v = sheetSVG(s), id = `${y} ${s.key}`;
+  assert.deepEqual([s.q, s.min, s.short], [app.q, app.min, app.short || []], id + ' 앱 배열과 같음');
+  assert.deepEqual([...s.marks, ...s.short].sort((a, b) => a - b), range(1, s.q), id + ' 빠진 번호 없음');
+  // 그림에 문항 번호가 하나씩, 칸은 객관식 5개, 단답형 30개, 수험번호 80개, 문형·선택과목 칸만큼 있습니다.
+  const nums = [...v.matchAll(/font-weight="700" fill="#232a40">(\d+)(번?)</g)];
+  assert.deepEqual(nums.filter(m => !m[2]).map(m => +m[1]), s.marks, id + ' 객관식 번호');
+  assert.deepEqual(nums.filter(m => m[2]).map(m => +m[1]), s.short, id + ' 단답형 번호');
+  const ovals = [...v.matchAll(/M(-?[\d.]+) (-?[\d.]+)a1\.75 2\.9 0 1 0 3\.5 0/g)].map(m => [+m[1], +m[2]]);
+  assert.equal(ovals.length, s.marks.length * 5 + s.short.length * 30 + 80 + (s.form ? 2 : 0) + s.choices.length, id + ' 칸 수');
+  // 칸이 종이 안에 있고 서로 겹치지 않습니다.
+  for (const [x, cy] of ovals) assert.ok(x >= 0 && x + 3.5 <= 281 && cy - 2.9 >= 0 && cy + 2.9 <= 192, `${id} 종이 밖 ${x},${cy}`);
+  ovals.forEach(([x, cy], i) => ovals.slice(i + 1).forEach(([x2, y2]) => assert.ok(Math.abs(x - x2) >= 3.6 || Math.abs(cy - y2) >= 6, `${id} 겹침 ${x},${cy}`)));
+  assert.ok(v.includes('수능실전 · 연습용, 실제 시험 답안지가 아닙니다') && !/마킹데이|평가원|NaN|undefined/.test(v), id);
 }
-assert.ok(row('탐구').includes(`각각 ${SUBJECTS28.tam1.q}문항, ${SUBJECTS28.tam1.min}분`));
-assert.equal(SUBJECTS.tam1.q, 20); assert.equal(SUBJECTS28.tam2.q, 25);
-assert.deepEqual(SUBJECTS.math.short, [16, 17, 18, 19, 20, 21, 22, 29, 30]);
-// 교시 시각은 2028 시간표 페이지와 같습니다.
-for (const t of [...html['2028.html'].matchAll(/<span class="interval">([\d:]+) – ([\d:]+)<\/span>/g)].slice(0, 6)) assert.ok(omr.includes(`${t[1]}~${t[2]}`), t[0]);
+// 여러 과목은 시험 순서대로, 과목마다 같은 장수씩 이어집니다.
+const pick = (year, keys, copies) => sheetPages({ year, keys, copies }).map(s => s.key).join();
+assert.equal(pick('y28', ['tam2', 'kor'], '1'), 'kor,tam2');
+assert.equal(pick('y27', ['math', 'tam1', 'tam2'], '2'), 'math,math,tam1,tam1');
+assert.equal(pick('y28', [], 3), ''); assert.equal(sheetPages({ year: 'y28', keys: ['kor'], copies: 999 }).length, 10);
+assert.equal(plan({ year: 'y28', keys: ['kor', 'math'], copies: 2 }).text, '국어, 수학 모두 4장');
+assert.ok(omr.includes(`role="status">${plan({ year: 'y28', keys: ['kor'], copies: 1 }).text}<`), '처음 보이는 안내');
+// 고르는 칸의 문항 수와 시간은 앱 자료와 같습니다.
+const boxes28 = [...omr.matchAll(/<input type="checkbox" name="subject" value="(\w+)"(?: data-year="(y\d\d)")?[^>]*><span><b>([^<]+)<\/b><small>(\d+)문항, (\d+)분</g)].map(m => ({ k: m[1], y: m[2], v: [m[3], +m[4], +m[5]] }));
+for (const y of ['y28', 'y27']) assert.deepEqual(boxes28.filter(b => !b.y || b.y === y).map(b => b.v), sheetSpecs(y).map(s => [s.name, s.q, s.min]), y + ' 고르기');
+assert.match(omr, /2027학년도까지 16~22번과 29~30번, 2028학년도 공개 예시문항은 22~30번/);
+// 인쇄하면 답안지만 나옵니다.
+assert.match(omr, /@page\{size:A4 landscape;margin:8mm\}/); assert.match(omr, /body>\*:not\(#sheets\)\{display:none!important\}/); assert.match(omr, /\n<div id="sheets"/);
 
-// 세 페이지가 서로 이어집니다.
-assert.ok(html['2028.html'].includes('href="omr.html"') && html['academy.html'].includes('href="omr.html"'));
-assert.ok(omr.includes('href="2028.html"') && omr.includes('href="academy.html"'));
+// 고르기 화면: 학년도를 바꾸면 탐구가 바뀌고, 하나도 안 고르면 인쇄를 막습니다.
+const label = () => ({ hidden: false }), sub = (value, year, checked = false) => { const l = label(); return { name: 'subject', value, checked, disabled: false, dataset: { year }, closest: () => l, l }; };
+{
+  const subs = [sub('kor', undefined, true), sub('math'), sub('eng'), sub('hist'), sub('tam1', 'y28'), sub('tam2', 'y28'), sub('tam1', 'y27')], on = {}, ids = {};
+  const doc = { getElementById: k => (ids[k] ||= { attrs: {}, setAttribute(n, v) { this.attrs[n] = v; } }) }, form = { querySelectorAll: () => subs, elements: { year: { value: 'y28' }, copies: { value: '1' } }, addEventListener: (t, fn) => { on[t] = fn; } };
+  let printed = 0; wireSheets(form, doc, () => { printed++; });
+  const count = () => (ids.sheets.innerHTML.match(/<svg/g) || []).length, change = target => on.change({ target }), submit = () => on.submit({ preventDefault() {} });
+  assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2028학년도 국어/); assert.ok(subs[6].l.hidden && !subs[4].l.hidden);
+  subs[5].checked = true; change(subs[5]);
+  assert.equal(count(), 2); assert.equal(ids['preview-name'].textContent, '통합과학 답안지, 25문항'); assert.equal(ids['make-app'].attrs.href, './?practice=tam2#setup');
+  form.elements.year.value = 'y27'; change({ name: 'year' });
+  assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2027학년도까지 국어/); assert.ok(subs[4].l.hidden && subs[4].disabled && !subs[6].l.hidden); assert.equal(ids['make-app'].attrs.href, './#setup');
+  submit(); assert.equal(printed, 1);
+  subs[0].checked = false; change(subs[0]);
+  assert.equal(ids['make-print'].disabled, true); assert.match(ids['make-status'].textContent, /과목을 하나 이상/); assert.equal(count(), 1); submit(); assert.equal(printed, 1);
+}
+
+// ───── 타종 소리 ─────
+const sound = html['sound.html'], day = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', ...SUBJECTS28.lang2 }];
+const trs = [...sound.match(/<tbody>([\s\S]*?)<\/tbody>/)[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(m => m[1]);
+assert.equal(trs.length, day.length);
+day.forEach(({ key, start, end }, i) => {
+  const off = id => scriptFor(key, 'y28').find(x => x.id === id).off / 60;
+  assert.deepEqual(trs[i].match(/\d\d:\d\d/g), [shiftedClock(start, off('pre')), shiftedClock(start, off('ready')), start, end], key + ' 타종 시각');
+  assert.equal([...trs[i].matchAll(/data-play="(\w+):/g)].every(m => m[1] === key), true);
+});
+assert.ok(!sound.includes('data-play="eng:start"') && /13:10<\/b>종 없음/.test(sound)); // 영어 본령은 종이 없습니다
+// 버튼마다 재생할 파일이 있고 이름이 있습니다.
+const plays = [...sound.matchAll(/data-play="([^"]+)" data-name="([^"]+)" aria-pressed="false"/g)];
+assert.equal(plays.length, (sound.match(/data-play=/g) || []).length); assert.equal(plays.length, 4 + 27 + 4 + 7);
+for (const [, play] of plays) {
+  const cue = cueOf(play);
+  if (cue.room) { assert.ok(Object.hasOwn(NOISE_LABELS, cue.room), play); continue; }
+  assert.ok(cue.subject ? cue.urls.length : cue.entry.bell, play);
+  for (const u of cue.urls) assert.ok(fs.existsSync(new URL(u)), `${play} ${u}`);
+}
+// 무엇이 녹음이고 무엇이 만든 소리인지 적습니다.
+for (const re of [/평가원의 공식 방송이 아닙니다/, /녹음이 아니라 브라우저가 계산해 만드는 소리/, /합성 음성\(Supertonic 3\)/, /공개 음원\(CC0\)/]) assert.match(sound, re);
+
+// ───── 학생 안내지 ─────
+const hand = html[HAND];
+assert.match(hand, /<meta name="robots" content="noindex">/); assert.ok(!read('sitemap.xml').includes(HAND));
+assert.deepEqual([...hand.matchAll(/<tr><td>(\d)교시<\/td><th scope="row">([^<]+)<\/th><td>([\d:]+)~([\d:]+)<\/td><td>(\d+)문항<\/td><td>(\d+)분/g)].map(m => m.slice(1)),
+  day.map(({ key, start, end }) => { const s = SUBJECTS28[key]; return [String(s.period), s.name, start, end, String(s.q), String(s.min)]; }), '안내지 시간표');
+assert.match(hand, /@page\{size:A4 portrait/); assert.match(qrSVG(START), /<path d="(?:M\d+ \d+h1v1h-1z){300,}"/);
+assert.doesNotMatch(read('intro/handout.js'), /localStorage|sessionStorage|fetch\(|sendBeacon|innerHTML = [^q]/); // 넣은 글을 저장·전송·HTML로 쓰지 않습니다
+assert.doesNotMatch(hand, /<form[^>]*\baction=/);
+{
+  const names = [{}, {}], ids = {}, on = {}, el = { academy: { value: '' }, word: { value: '' } };
+  const doc = { getElementById: k => (ids[k] ||= k === 'handout-form' ? { elements: el, addEventListener: (t, fn) => { on[t] = fn; } } : {}), querySelectorAll: () => names };
+  let printed = 0; wireHandout(doc, () => { printed++; });
+  assert.ok(names[0].hidden && ids['h-word'].hidden);
+  el.academy.value = ' 가나 <b>학원 '; el.word.value = '토요일에 만나요'; on.input();
+  assert.deepEqual([names[0].textContent, names[1].hidden, ids['h-word'].hidden, ids['h-word-text'].textContent], ['가나 <b>학원', false, false, '토요일에 만나요']);
+  on.submit({ preventDefault() {} }); assert.equal(printed, 1);
+}
+
+// 페이지가 서로 이어집니다.
+for (const [f, to] of [['omr.html', ['sound.html', '2028.html', 'academy.html']], ['sound.html', ['omr.html', '2028.html', 'academy.html']], ['2028.html', ['omr.html', 'sound.html', 'academy.html']], ['academy.html', ['omr.html', 'sound.html', '2028.html', HAND]], [HAND, ['omr.html', 'academy.html']]])
+  for (const t of to) assert.ok(html[f].includes(`href="${t}"`), `${f} → ${t}`);
+// 학원 소개는 채점 시간 계산, 해 보는 순서, 안 되는 것, 질문 순서이고 새 기능을 적습니다.
+assert.deepEqual([...html['academy.html'].matchAll(/<section[^>]*aria-labelledby="(\w+)"/g)].map(m => m[1]).filter(k => ['time', 'how', 'lack', 'faq'].includes(k)), ['time', 'how', 'lack', 'faq']);
+assert.match(html['academy.html'], /<dt>다음 수업 계획<\/dt>/); assert.match(html['academy.html'], /채점하던 답은 그 기기에 남아/);
 
 // 채점 시간 계산: 넣은 숫자만 곱합니다.
 assert.deepEqual(gradeTime({ students: '60', exams: '4', minutes: '2' }), { total: 480, sum: '60명 × 4회 × 2분 = 480분', text: '한 달 8시간' });
