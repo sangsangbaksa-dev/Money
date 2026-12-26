@@ -35,4 +35,16 @@ for (const [name, spec] of Object.entries(specs)) for (let round = 0; round < 12
   t(`${name} · 사진 한 문항 빠짐`, () => ask(rows.filter(x => x.n !== hole), less, [hole])); t(`${name} · 사진 한 문항 빠짐, 배점 없음`, () => ask(rows.filter(x => x.n !== hole).map(x => ({ ...x, points: 0 })), less, [hole]));
   if (!spec.short?.includes(hole)) t(`${name} · 사진 한 문항 이상한 답`, () => ask(rows.map(x => (x.n === hole ? { ...x, answer: '7' } : x)), less, [hole]));
 }
+// 안 푼 문항을 x나 -로 적은 표: 비워 두거나 못 읽는다고 알려야 하고, 뒤 문항이 한 칸씩 밀리면 안 돼요
+// ("1-1, 2-x, 3-3, 4-x"는 x를 건너뛰면 1·2·3·4가 다시 짝이 맞아 2번 답이 3으로 읽혔어요)
+for (const [name, spec] of Object.entries(specs)) for (const sep of ['-', ')', '.', ':', '번', '번-', ' - ', ') ', '. ', ' ', '\t']) for (const none of ['x', 'X', '-', '?', '']) for (const count of [1, 2, 3, 4]) t(`${name} · 번호${JSON.stringify(sep)}답, 안 푼 문항 ${count}개 ${none || '빈칸'}`, () => {
+  const a = Array.from({ length: spec.q }, (_, i) => (spec.short?.includes(i + 1) ? String(rnd(1000)) : String(1 + rnd(5)))), holes = new Set(count === 2 ? [2, 4] : Array.from({ length: count }, () => 1 + rnd(Math.min(spec.q, 7))));
+  const r = parseKey(a.map((v, i) => `${i + 1}${sep}${holes.has(i + 1) ? none : v}`).join('\n'), { ...spec, nch: {} }); if (r.why) return; // 채우지 않고 알리는 것은 괜찮아요
+  const got = a.map((v, i) => r.key[i + 1] ?? ''), want = a.map((v, i) => (holes.has(i + 1) ? '' : v)); assert.deepEqual(got, want);
+});
+for (const [name, spec] of Object.entries(specs)) for (const sep of [') ', '. ', '번 ', ' ', ')']) for (const none of ['x', '?', '-']) for (const per of [5, 100]) if (sep !== ' ' || none !== '-') t(`${name} · 한 줄에 여러 문항 번호${JSON.stringify(sep)}답, 안 푼 문항 ${none}`, () => {
+  const a = Array.from({ length: spec.q }, (_, i) => (spec.short?.includes(i + 1) ? String(rnd(1000)) : String(1 + rnd(5)))), holes = new Set([2, 4]);
+  const r = parseKey(a.map((v, i) => `${i + 1}${sep}${holes.has(i + 1) ? none : v}${(i + 1) % per ? '  ' : '\n'}`).join(''), { ...spec, nch: {} }); if (r.why) return;
+  assert.deepEqual(a.map((v, i) => r.key[i + 1] ?? ''), a.map((v, i) => (holes.has(i + 1) ? '' : v)));
+});
 console.log(`${pass} ok, ${fail} fail`); process.exit(fail ? 1 : 0);
