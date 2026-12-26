@@ -134,7 +134,7 @@ export function register(api) {
     const { run, next } = transition(pending), entries = [['md.st.pomoRun', JSON.stringify(run)], ['md.st.pomoNext', JSON.stringify(next)]];
     if (rows.length) {
       const ids = new Set(rows.map(x => x.id));
-      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-1500))]);
+      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-3000))]); // 하루 8번씩 1년치. 앞을 자르면 최장 기록과 공부한 날이 줄어요
     }
     if (!store.restore(entries, { flushMemory: false }).ok) {
       store.set('st.pomoRun', { ...frozen, pendingSave: pending });
