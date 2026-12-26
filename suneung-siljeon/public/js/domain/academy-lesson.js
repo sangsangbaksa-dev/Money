@@ -24,10 +24,13 @@ export function lessonPlan(x, S, min = 50) {
   for (const o of pick) if (!items.includes(o)) items.push(o, ...pick.filter(p => p !== o && o.type && p.type === o.type));
   return { min, n: got.length, items, used, close: Math.max(0, min - used), home: low.slice(k).sort((a, b) => a.q - b.q), solo: rest.filter(o => o.rate >= EASY), check };
 }
-// AI에 보내는 것: 과목·학년·숫자·유형 이름만. 학생 이름과 시험지 글은 넣지 않아요
-export const lessonPayload = (P, x, grade = '') => ({
+// AI 메모는 문항 글이 있어야 쓸 수 있어요(번호와 유형만으로는 "개념 점검" 같은 빈말만 나와요). 서버는 8자 넘는 글만 받아요
+export const textOf = (texts, q) => { const t = String(texts?.[q - 1] || '').replace(/\s+/g, ' ').trim(); return t.length >= 8 ? t.slice(0, 260) : ''; };
+export const memoItems = (P, texts) => P.items.filter(o => textOf(texts, o.q));
+// AI에 보내는 것: 과목·학년·숫자·유형 이름과 시험지 문항 글. 학생 이름은 넣지 않아요
+export const lessonPayload = (P, x, grade = '', texts = []) => ({
   subject: x.subject || '', grade, n: P.n, min: P.min,
-  items: P.items.map(({ q, rate, type, ans, pick, share, min }) => ({ q, rate, type, min, ...(pick ? { ans, pick, share } : {}) })), home: P.home.slice(0, 20).map(({ q, rate, type }) => ({ q, rate, type })),
+  items: memoItems(P, texts).map(({ q, rate, type, ans, pick, share, min }) => ({ q, t: textOf(texts, q), rate, type, min, ...(pick ? { ans, pick, share } : {}) })), home: P.home.slice(0, 20).map(({ q, rate, type }) => ({ q, rate, type })),
 });
 // AI 메모를 번호로 맞춰 붙여요. 없는 번호는 버리고, 메모가 없는 문항은 기본 말 그대로
 export function withMemo(P, j) {

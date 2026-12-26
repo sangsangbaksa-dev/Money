@@ -152,7 +152,7 @@ export function trimText(text, max, cut) {
 
 // ───────── 5) 풀이와 정답이 맞는지 ─────────
 const CIR = '①②③④⑤';
-const tidy = v => plainMath(v).replace(/[*`\s]/g, '').replace(/[−–—]/g, '-').replace(/^(?:[A-Za-z]|답|정답)[=:：]/, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(?:입니다|이에요|예요|이다)?[.。]?$/, '');
+export const tidy = v => plainMath(v).replace(/[*`\s]/g, '').replace(/[−–—]/g, '-').replace(/^(?:[A-Za-z]|답|정답)[=:：]/, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(?:입니다|이에요|예요|이다)?[.。]?$/, '');
 export const toNum = v => {
   const t = tidy(v).replace(/(?:cm|mm|km|kg|개|명|점|원|번|도|°|%|가지|m|g)$/, ''), f = /^(-?)\(?(-?\d+(?:\.\d+)?)\)?\/\(?(-?\d+(?:\.\d+)?)\)?$/.exec(t);
   if (f) return +f[3] ? (f[1] ? -1 : 1) * f[2] / f[3] : NaN;
@@ -171,10 +171,26 @@ export function pickCheck(value, choices, n) {
 const rowOf = (s, name) => { const m = [...s.matchAll(new RegExp(String.raw`^[ \t*]*${name}[ \t*]*[:：][ \t*]*(.+)$`, 'gm'))].at(-1); return m ? m[1].replace(/\*+\s*$/, '').trim() : ''; };
 const choicesOf = s => { const m = [...s.matchAll(/①([^①-⑤]*)②([^①-⑤]*)③([^①-⑤]*)④([^①-⑤]*)⑤([^\n①-⑤]*)/g)].at(-1); return m ? m.slice(1).map(x => x.trim()) : null; };
 // 줄 맨 앞의 마지막 "정답": { n: 보기 번호 } 또는 { v: 숫자 }
+const ANSWER = /^([ \t>*-]*(?:최종[ \t]*)?정답[ \t*]*(?:은|는|[:：])?[ \t*]*)([①-⑤]|\(?[1-5]\)?[ \t]*번|\([1-5]\)|-?\d[\d,]*(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+)?)/gm;
 function answerOf(s) {
-  const m = [...s.matchAll(/^[ \t>*-]*(?:최종[ \t]*)?정답[ \t*]*(?:은|는|[:：])?[ \t*]*([①-⑤]|\(?[1-5]\)?[ \t]*번|-?\d[\d,]*(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+)?)/gm)].at(-1); if (!m) return null;
-  const c = CIR.indexOf(m[1]); if (c >= 0) return { n: c + 1 };
-  return /번$/.test(m[1]) ? { n: +m[1].match(/[1-5]/)[0] } : { v: m[1].replace(/,/g, '') };
+  const m = [...s.matchAll(ANSWER)].at(-1); if (!m) return null;
+  const c = CIR.indexOf(m[2]); if (c >= 0) return { n: c + 1 };
+  return /번$|^\(/.test(m[2]) ? { n: +m[2].match(/[1-5]/)[0] } : { v: m[2].replace(/,/g, '') };
+}
+// "정답: 3"이 3번 보기인지 값 3인지 가려요. 풀이에서 나온 값(v)이 있으면 그것과 맞는 쪽, 없으면 보기에 그 값이 있는지로 봐요
+function pickNo(a, list, v) {
+  if (!a?.v || !list) return a;
+  const at = w => list.findIndex(c => same(w, c)) + 1, no = /^[1-5]$/.test(a.v) ? +a.v : 0, byVal = at(a.v), out = v ? at(v) : 0;
+  if (out && (out === no || out === byVal)) return { n: out };
+  if (v && out) return a; // 번호로 봐도 값으로 봐도 풀이와 다름
+  return no && !byVal ? { n: no } : byVal && (!no || no === byVal) ? { n: byVal } : a;
+}
+// 정답 줄을 "정답: ③ (9/11)"처럼 번호와 값으로 보여 줘요. 긴 보기는 번호만
+// plain: 숫자 값만 붙여요. 사진 풀이의 정답 줄은 앱(domain/photo.js)이 다시 읽는데 "③ (x<2 또는 x>3)"은 답이 둘인 줄 알고 비워요
+function showNo(s, n, list, plain = false) {
+  const m = [...s.matchAll(ANSWER)].at(-1); if (!m || !n) return s;
+  const at = m.index + m[1].length, rest = s.slice(at + m[2].length), c = (list?.[n - 1] || '').replace(/[.,;]$/, ''), row = rest.split('\n')[0];
+  return s.slice(0, at) + CIR[n - 1] + (c && c.length <= 20 && (!plain || /^-?\d+(?:\.\d+)?(?:\/\d+)?$/.test(c)) && !/^[ \t]*[(（]/.test(row) && !row.includes(c) ? ` (${c})` : '') + rest;
 }
 export const NOTE = {
   other: '확인 필요: 풀이에서 나온 값과 고른 정답이 서로 다릅니다. 직접 계산해서 확인해 주세요.',
@@ -184,32 +200,32 @@ export const NOTE = {
 const drop = s => s.replace(/^[ \t*]*(?:검산[ \t*]*[:：].*|보기[ \t*]*[:：][^\n]*①.*)(?:\n|$)/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 // 문제 하나의 풀이(s)와 보기(list)를 봐요
 function judge(s, list) {
-  const a = answerOf(s), v = rowOf(s, '검산'); if (!a || !v) return '';
-  if (a.n) return pickCheck(v, list, a.n).why;
+  const v = rowOf(s, '검산'), a = pickNo(answerOf(s), list, v); if (!a || !v) return '';
+  if (a.n || list) return pickCheck(v, list, a.n || 0).why;
   return Number.isFinite(toNum(v)) && Math.abs(toNum(v) - toNum(a.v)) > 1e-6 ? 'other' : '';
 }
 const BAD = new Set(['other', 'none', 'dup']);
 // 새로 만든 문제: "문제 → --- → 풀이·검산·정답". 풀다가 문제를 바꾼다는 말이 있으면 앞에 보인 문제와 풀이가 서로 안 맞아요
 const SWAP = /(문제|문항|보기|선택지)(을|를) (바꿔|바꾸겠|바꿉니다|고쳐|고치겠|고칩니다|수정|변경)/;
 function practice(s) {
-  const [q, ...r] = s.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), sol = r.join('\n'), bad = !!sol && (SWAP.test(sol) || BAD.has(judge(sol, choicesOf(q))));
-  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(sol)}` : s.trim(), bad, open: !sol };
+  const [q, ...r] = s.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), sol = r.join('\n'), list = choicesOf(q), bad = !!sol && (SWAP.test(sol) || BAD.has(judge(sol, list)));
+  const a = sol && list ? pickNo(answerOf(sol), list, rowOf(sol, '검산')) : null;
+  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(a?.n ? showNo(sol, a.n, list) : sol)}` : s.trim(), bad, open: !sol };
 }
 // 글로 받은 풀이를 확인하고, 확인용 줄(검산·보기)은 지워요. why가 있으면 한 번 더 풀거나 안내를 붙여요
 export function checkSolve(kind, text, key = '') {
   if (kind === 'similar') { const p = practice(text); return { text: p.text, why: p.bad ? 'practice' : p.open ? 'open' : '' }; }
   if (kind === 'photosolve') {
     const [head, ...r] = text.split(/\n[ \t]*={2,}[ \t]*(?:\n|$)/), rest = r.join('\n').trim();
-    const j = judge(head, choicesOf(rowOf(head, '보기'))), why = BAD.has(j) ? (j === 'none' ? 'none' : 'other') : '';
+    const list = choicesOf(rowOf(head, '보기')), a = pickNo(answerOf(head), list, rowOf(head, '검산')), j = judge(head, list), why = BAD.has(j) ? (j === 'none' ? 'none' : 'other') : '';
     const sim = rest ? practice(rest) : null;
-    return { text: drop(head) + (why ? `\n${NOTE[why]}` : '') + (sim && !sim.open ? `\n===\n${sim.text}` : ''), why, ans: answerOf(head) };
+    return { text: drop(list && a?.n ? showNo(head, a.n, list, true) : head) + (why ? `\n${NOTE[why]}` : '') + (sim && !sim.open ? `\n===\n${sim.text}` : ''), why, ans: a };
   }
   // explain: 채점에 쓴 정답(key)과도 견줘요
   const i = text.search(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), head = i < 0 ? text : text.slice(0, i), tail = i < 0 ? '' : text.slice(i);
   const core = head.split(/\n[ \t*#]*4\.[ \t]*비슷한/)[0]; // 연습 문제의 정답을 원래 문제의 정답으로 읽지 않게
-  const list = choicesOf(rowOf(core, '보기')), j = judge(core, list), k = String(key).trim(); let a = answerOf(core);
-  // 객관식인데 번호 대신 값을 적었으면 보기에서 번호를 찾아요. 못 찾으면 견주지 않아요
-  if (a?.v && list) { const n = list.findIndex(c => same(a.v, c)) + 1; a = n ? { n } : null; }
+  const list = choicesOf(rowOf(core, '보기')), j = judge(core, list), k = String(key).trim(); let a = pickNo(answerOf(core), list, rowOf(core, '검산'));
+  if (a?.v && list) a = null; // 객관식인데 몇 번인지 알 수 없으면 견주지 않아요
   const off = a && /^\d{1,4}$/.test(k) && (a.n ? /^[1-5]$/.test(k) && a.n !== +k : toNum(a.v) !== +k && (+k > 5 || /^[1-5]$/.test(a.v))), why = off ? 'key' : BAD.has(j) ? (j === 'none' ? 'none' : 'other') : '';
   const show = a?.n ? CIR[a.n - 1] : a?.v, keyShow = a?.n ? CIR[+k - 1] : k;
   const note = why === 'key' ? `확인 필요: 이 풀이의 답(${show})이 채점에 쓴 정답(${keyShow})과 다릅니다. 정답표와 해설지를 먼저 확인해 주세요.` : NOTE[why];

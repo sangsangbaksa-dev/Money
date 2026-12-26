@@ -39,9 +39,9 @@ t('정답이 의심스러운 문항·정답 없는 문항·모두 맞힌 문항�
   const all = fixture([10, 10]), Q = lessonPlan(all.x, all.S); assert.deepEqual([Q.items, Q.home, Q.solo, Q.check], [[], [], [], []]);
   assert.deepEqual(lessonPlan(x, { got: [], rate: [] }).items, []); assert.deepEqual(lessonPlan(x, { got: S.got.slice(0, 1), rate: S.rate }).check, []);
 });
-t('AI에 보내는 것에는 학생 이름이 없고, 메모는 번호가 맞는 문항에만 붙음', () => {
-  const { x, S } = fixture([4, 5, 9], { wrong: { 0: 3 }, tags: ['함수', '', '집합'] }), P = lessonPlan(x, S), p = lessonPayload(P, x, '고1');
-  assert.ok(!/가상학생|시험/.test(JSON.stringify(p))); assert.deepEqual(p.items[0], { q: 1, rate: 40, type: '함수', min: 6, ans: 1, pick: 3, share: 60 });
+t('AI에 보내는 것에는 학생 이름이 없고 문항 글이 있는 문항만 들어감. 메모는 번호가 맞는 문항에만 붙음', () => {
+  const { x, S } = fixture([4, 5, 9], { wrong: { 0: 3 }, tags: ['함수', '', '집합'] }), P = lessonPlan(x, S), p = lessonPayload(P, x, '고1', ['1. 함수 f(x)의 최솟값은?\n① 1' + '가'.repeat(400), '짧은 글']);
+  assert.ok(!/가상학생|시험/.test(JSON.stringify(p))); assert.equal(p.items.length, 1); /* 글이 없거나 8자보다 짧은 문항은 보내지 않아요 */ assert.equal(p.items[0].t.length, 260); assert.deepEqual({ ...p.items[0], t: '' }, { q: 1, t: '', rate: 40, type: '함수', min: 6, ans: 1, pick: 3, share: 60 }); assert.deepEqual(lessonPayload(P, x).items, []);
   const M = withMemo(P, { open: '여는 말', items: [{ q: 1, say: '함수의 뜻' }, { q: 77, say: '없음' }, null, { q: 2 }], home: '' }); assert.equal(M.items[0].say, '함수의 뜻'); assert.equal(M.items[1].say, P.items[1].say); assert.equal(P.items[0].say.includes('이유'), true); assert.equal(withMemo(P, null).items.length, P.items.length);
   const s = lessonText(M, x.title); assert.match(s, /^가상 <시험> 다음 수업 계획 \(50분\)\n여는 말\n1\. 1번 함수, 정답률 40%, 6분: 함수의 뜻/); assert.match(s, /마무리와 질문 \d+분/); assert.match(s, /틀린 학생만 개별 확인: 3번/);
 });

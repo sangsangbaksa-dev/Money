@@ -184,3 +184,11 @@ body[data-view=ai] .askcard .airow .btn.ai{background:var(--ink);color:var(--bg)
 /* 다음 수업 계획의 시간 고르기 */
 #acles .ch select{width:auto;min-height:44px}
 #aclesb td:last-child{min-width:140px}
+#aclesm2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+#aclesm2 p{margin:0}
+#aclesm2 .link{min-height:44px}
+
+/* 답이 이상함 표시 */
+.ai2-badrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0 0}
+.ai2-badrow .link,#phbad .link,.ai2-bar.sm .link{min-height:44px;padding:0}
+#phbad .muted{font-size:13px}
