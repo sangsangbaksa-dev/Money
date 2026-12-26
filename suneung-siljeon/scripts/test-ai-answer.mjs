@@ -2,6 +2,7 @@
 // 실행: suneung-siljeon/ 에서 `node scripts/test-ai-answer.mjs`
 import assert from 'node:assert/strict';
 const { plainMath, plainText, readJson, readAnswer, wholeSentences, trimText, pickCheck, toNum, checkSolve, CUT_NOTE, NOTE } = await import('../api/_answer.js');
+const photo = await import('../public/js/domain/photo.js');
 let pass = 0; const t = (name, fn) => { fn(); pass++; console.log(`  ok   ${name}`); };
 const R = String.raw;
 
@@ -57,7 +58,7 @@ t('풀이 값과 보기 견주기', () => {
 });
 const PH = (v, ans, prac = '검산: 7\n정답: ②') => `문제: 최솟값\n**1. 단계별 풀이**: 1) 계산\n**2. 핵심 개념**: 꼭짓점\n검산: ${v}\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n**정답**: ${ans}\n===\n새 문제 ① 5 ② 7 ③ 9 ④ 11 ⑤ 13\n---\n1) 계산\n${prac}`;
 t('사진 풀이: 확인용 줄은 지우고, 어긋나면 알림', async () => {
-  const ok = checkSolve('photosolve', PH('12', '③')); assert.equal(ok.why, ''); assert.ok(!/검산|보기:/.test(ok.text)); assert.ok(/\*\*정답\*\*: ③\n===\n새 문제/.test(ok.text) && /정답: ②$/.test(ok.text));
+  const ok = checkSolve('photosolve', PH('12', '③')); assert.equal(ok.why, ''); assert.ok(!/검산|보기:/.test(ok.text)); assert.ok(/\*\*정답\*\*: ③ \(12\)\n===\n새 문제/.test(ok.text) && /정답: ② \(7\)$/.test(ok.text));
   const bad = checkSolve('photosolve', PH('14', '③')); assert.equal(bad.why, 'other'); assert.ok(bad.text.includes(NOTE.other)); assert.ok(bad.text.indexOf(NOTE.other) < bad.text.indexOf('==='));
   assert.equal(checkSolve('photosolve', PH('13', '③')).why, 'none');
   const p = checkSolve('photosolve', PH('12', '③', '검산: 9\n정답: ②')); assert.equal(p.why, ''); assert.ok(p.text.split('---')[1].includes(NOTE.practice));
@@ -76,5 +77,19 @@ t('비슷한 문제: 정답 부분이 없거나 어긋난 것', () => {
   assert.equal(checkSolve('similar', '문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n검산: 4\n정답: ④').why, '');
   const b = checkSolve('similar', '문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n풀이\n검산: 4\n정답: ②'); assert.equal(b.why, 'practice'); assert.ok(b.text.split('\n---\n')[1].startsWith(NOTE.practice));
   assert.equal(checkSolve('similar', '문제만 있음').why, 'open'); assert.equal(checkSolve('similar', '문제\n---\n값이 없으므로 보기를 수정하면 4\n정답: 4').why, 'practice');
+});
+t('객관식 정답을 번호로 적은 숫자: 풀이의 값과 맞으면 ③으로 보여 줌', () => {
+  const Q = '주머니에서 꺼낸 공이 흰 공일 확률은?\n① 7/11 ② 8/11 ③ 9/11 ④ 10/11 ⑤ 1', s = (v, a, q = Q) => checkSolve('similar', `${q}\n---\n1) 여사건을 써요.\n검산: ${v}\n정답: ${a}`);
+  // 실제 호출: 풀이 끝값 9/11, 보기 ③이 9/11, 정답 줄은 "정답: 3"
+  const real = s('9/11', '3'); assert.equal(real.why, ''); assert.ok(real.text.endsWith('정답: ③ (9/11)') && !real.text.includes('확인 필요'));
+  assert.equal(s('9/11', '3번').text.split('\n').at(-1), '정답: ③ (9/11)'); assert.equal(s('9/11', '(3)').why, ''); assert.equal(s('9/11', '9/11').text.split('\n').at(-1), '정답: ③ (9/11)');
+  assert.equal(s('8/11', '3').why, 'practice'); assert.equal(s('5/11', '3').why, 'practice'); // 정말 어긋난 것은 그대로 알려요
+  // 보기에 3이라는 값도 있으면 풀이의 값과 맞는 쪽으로
+  const T = '값은?\n① 1 ② 3 ③ 5 ④ 7 ⑤ 9'; assert.equal(s('5', '3', T).text.split('\n').at(-1), '정답: ③ (5)'); assert.equal(s('3', '3', T).text.split('\n').at(-1), '정답: ② (3)'); assert.equal(s('7', '3', T).why, 'practice');
+  const noCheck = (a, q) => checkSolve('similar', `${q}\n---\n근거\n정답: ${a}`).text.split('\n').at(-1); assert.equal(noCheck('3', Q), '정답: ③ (9/11)'); assert.equal(noCheck('3', T), '정답: 3'); // 가릴 근거가 없으면 그대로
+  assert.equal(noCheck('2', '알맞은 것은?\n① whose ② which ③ what ④ that ⑤ whom'), '정답: ② (which)'); assert.equal(noCheck('②', '옳은 것은?\n① 가 ② 스무 글자가 넘는 아주 긴 보기 문장은 번호만 보여 줘요 ③ 다 ④ 라 ⑤ 마'), '정답: ②');
+  assert.equal(checkSolve('similar', '자연수 a의 값은?\n---\n검산: 24\n정답: 24').text, '자연수 a의 값은?\n---\n정답: 24');
+  assert.equal(checkSolve('photosolve', PH('12', '3')).why, ''); assert.match(checkSolve('photosolve', PH('12', '3')).text, /\*\*정답\*\*: ③ \(12\)/); const { parsePhoto } = photo, ineq = checkSolve('photosolve', '문제: 부등식\n1) 풀이\n검산: x<2 또는 x>3\n보기: ① x<2 ② x>3 ③ 2<x<3 ④ x<2 또는 x>3 ⑤ 없다\n**정답**: ④'); assert.ok(ineq.text.endsWith('**정답**: ④')); assert.equal(parsePhoto(ineq.text).k, '4'); assert.equal(parsePhoto(checkSolve('photosolve', PH('12', '3')).text).k, '3'); // 앱이 정답을 다시 읽을 수 있어야 해요
+  assert.equal(checkSolve('explain', '풀이\n검산: 12\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n정답: 3', '3').why, '');
 });
 console.log(`AI ANSWER OK (${pass})`);

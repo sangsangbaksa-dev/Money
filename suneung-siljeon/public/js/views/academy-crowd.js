@@ -6,12 +6,12 @@ import { icon, toast, printInProgress, printElementOnly } from '../core/ui.js';
 import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
 import { keyCheck, rushTail, wrongCrowd } from '../domain/academy.js';
+import { textOf } from '../domain/academy-lesson.js';
 import { qtexts } from './academy-types.js';
 import { lessonHtml, wireLesson } from './academy-lesson.js';
 
 const SHOW = 5, NAMES = 6;
-// 서버는 8자 넘는 문항 글만 받아요
-const hasText = (texts, q) => String(texts[q - 1] || '').trim().length >= 8;
+const hasText = (texts, q) => !!textOf(texts, q);
 const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
 
 export function keyHtml(x, S) {
@@ -39,7 +39,7 @@ export function crowdHtml(x, S) {
   return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오개념일 가능성</small></h3>
     <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
       ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오개념의 원인과 확인 문항도 만들어 드립니다.' : ''}</p></div>${lesson}`;
+    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 시험 수정에서 시험지 PDF나 사진을 올리면 AI가 오개념의 원인과 확인 문항도 만들 수 있습니다.' : ''}</p></div>${lesson}`;
 }
 
 export function wireCrowd(ctx, x, S) {

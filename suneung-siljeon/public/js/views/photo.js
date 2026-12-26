@@ -2,7 +2,8 @@ import { ask, icon, toast } from '../core/ui.js';
 import { $, $$, addDays, circ, dayDiff, esc, rich, richQ, today } from '../core/util.js';
 import { addPhotoNote, delPhotoNote, photoNotes, setPhotoNote } from '../domain/model.js';
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
-import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
+import { store } from '../core/store.js';
+import { MK, IMG, aiKey, askAI, hash, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
@@ -51,9 +52,21 @@ export function photoCardHTML() {
       <button class="btn ai" id="aiphoto">${icon('spark')}풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
     <div class="aiout simout" id="phsim" hidden></div>
+    <div class="airow" id="phbad" hidden><button class="link" id="phbadb">답이 이상함</button><span class="muted" id="phbadn" role="status"></span></div>
     <div class="airow" id="phsave" hidden><span class="muted" id="phnokey" hidden>풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.</span>
       <input id="phkey" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 직접 넣기" style="width:140px" hidden><button class="btn pri" id="phkeep">${icon('notes')}오답노트에 저장</button></div>
   </section>`;
+}
+
+// "답이 이상함": 저장해 둔 답을 지우고, 같은 사진을 다시 보낼 때 몇 번째인지(again)를 붙여 서버도 새로 풀게 해요
+// 이름이 Draft로 끝나는 키는 계정에 올리지 않아요(lib/account.js). 사진은 남기지 않고 짧은 표시만 둬요
+const BAD = 'ai2.photoBadDraft', badMap = () => { const o = store.get(BAD, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+const shotKey = image => `${hash(image)}:${image.length}`;
+export const photoPayload = (image, mine = '') => { const again = Math.min(9, +badMap()[shotKey(image)] || 0); return { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...(again ? { again } : {}), ...IMG(image) }; };
+export function markPhotoBad(payload) {
+  const all = badMap(), k = shotKey(payload.image), cache = store.get('aiCache', {}); all[k] = (+all[k] || 0) + 1;
+  const ks = Object.keys(all); while (ks.length > 50) delete all[ks.shift()];
+  store.set(BAD, all); delete cache[aiKey('photosolve', payload)]; store.set('aiCache', cache);
 }
 
 // 고른 사진 이름·크기 안내. 이름은 textContent로만 넣어서 특수문자가 있어도 안전해요
@@ -78,12 +91,13 @@ export function bindPhoto() {
     const btn = e.currentTarget; if (btn.dataset.busy) return; btn.dataset.busy = '1'; // 사진 줄이는 동안 연타 막기
     let image; try { image = await shrinkImage(f); } catch { delete btn.dataset.busy; return toast(badPhoto(f)); }
     if (!current() || !btn.isConnected) { delete btn.dataset.busy; return; }
-    const j = await askAI('photosolve', { subject: PHOTO_SUBJECT, ...(mine ? { mine } : {}), ...IMG(image) }, btn);
+    const sentAs = photoPayload(image, mine), j = await askAI('photosolve', sentAs, btn);
     delete btn.dataset.busy;
     if (!current() || !j?.text || !$('#phout')) return;
-    const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
+    const out = $('#phout'), sim = $('#phsim'), save = $('#phsave'), bad = $('#phbad'), badb = $('#phbadb');
     last = parsePhoto(j.text);
-    out.hidden = false;
+    out.hidden = false; bad.hidden = !last; badb.disabled = false; $('#phbadn').textContent = '';
+    badb.onclick = () => { markPhotoBad(sentAs); badb.disabled = true; $('#phbadn').textContent = '표시했습니다. 같은 사진으로 풀이 받기를 다시 누르면 새로 풉니다. 표시는 이 기기에만 저장합니다.'; };
     if (!last) { out.innerHTML = rich(j.text.startsWith(NOT_READ) ? `${NOT_READ}. 문제가 잘 보이게 다시 찍어 주세요.` : j.text); sim.hidden = save.hidden = true; followBox(out, null); return; }
     out.innerHTML = (last.title ? `<b>${esc(last.title)}</b><br>` : '') + rich(last.solve);
     sim.hidden = !last.sim; sim.innerHTML = last.sim ? `<b>비슷한 문제</b><br>${richQ(last.sim)}` : '';

@@ -2,7 +2,10 @@
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
 import { checkSolve, pickCheck, plainText, readAnswer, readJson, trimText } from './_answer.js';
-import { MORE_EMPTY, buildMore, cleanLesson, isMath } from './_kinds.js';
+import { MORE_EMPTY, buildMore, cleanLesson, clip, isMath, line } from './_kinds.js';
+import { QUIZ_EMPTY, QUIZ_ERR, cleanQuiz, quizJob, runQuiz } from './_quiz.js';
+import { SYSTEM, areaNote, dropEcho, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
+import { inPassage, isPassage } from './_words.js';
 // 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루, 기본 300), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값)
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -71,15 +74,6 @@ const BLOCKED = {
   ip: '지금 인터넷 연결에서 오늘 사용할 수 있는 횟수를 모두 사용했습니다. 로그인한 뒤 다시 눌러 주세요',
 };
 
-const SYSTEM = `너는 한국 고등학생의 수능·내신 공부를 돕는 친절한 과외 선생님이야.
-- 반말 말고 부드러운 존댓말로, 짧고 분명하게 써. 중요한 말은 **굵게** 표시해도 돼.
-- 문제 사진이 없으면 문제 내용을 지어내지 마. 번호·정답·학생 답·단원·메모만으로 할 수 있는 말을 해.
-- 수식은 LaTeX($, \\frac)로 쓰지 말고 x^2, 1/2, √3, ∫, ≤ 같은 보통 글자로 써.
-- 이름, 학교, 연락처 같은 개인 정보는 묻지도 말고 적지도 마.
-- 학생이 스스로를 해치고 싶다는 뜻을 보이면 공부 이야기를 멈추고, 자살예방상담전화 109와 청소년상담 1388, 곁의 어른에게 지금 알리라고 먼저 안내해.
-- 공부와 상관없는 요청은 정중하게 거절해.`;
-
-const clip = (s, n) => ['string', 'number', 'boolean'].includes(typeof s) ? String(s).slice(0, n) : '';
 // 재시험 풀이에 "문제를 바꿔/수정" 같은 말이 있으면 문항과 풀이가 서로 안 맞는 것이라 빼요(실제 호출에서 나온 경우)
 const MIDFIX = /수정하거나|수정합니다|수정하겠|변경합니다|변경하겠|단순화하여|(문제|문항)(을|를) (바꿔|바꾸겠|바꿉니다|고쳐|고치겠|고칩니다)|(문제|문항)로 (수정|변경|바꿔|바꾸|고쳐)/;
 const j = v => clip(JSON.stringify(v ?? null), 1500);
@@ -178,42 +172,28 @@ export function cleanScan(o) {
 
 // ───────── 실전쌤 학습 도구 (개념 퀴즈·영단어·시간 배분·시험 불안·서술형 첨삭·요약 노트) ─────────
 const SAFE = `실제 기출 문제나 교재 문장을 그대로 베끼지 마세요. 확실하지 않은 사실은 지어내지 말고 모른다고 하세요.`;
-const QUIZ_LV = { easy: '기초(개념 확인)', mid: '보통(수능 3~4점 수준 개념 적용)', hard: '어려움(개념 여러 개를 엮는 응용)' };
 export const CRISIS_RE = /자살|자해|죽고\s*싶|죽어\s*버리|죽을\s*래|죽을까|살기\s*싫|살고\s*싶지\s*않|사라지고\s*싶|없어지고\s*싶|목숨|극단적|손목|뛰어내리|유서|목을\s*매/;
 export const CRISIS_NOTE = '**지금 많이 힘들다면 혼자 견디지 말아 주세요.** 자살예방상담전화 **109**나 청소년상담 **1388**에 전화하면 상담 선생님과 바로 이야기할 수 있어요. 위급하면 **112**나 **119**에 연락하고, 곁에 있는 어른에게도 꼭 알려 주세요.';
 const S = (type, extra = {}) => ({ type, ...extra });
 const AI_SCHEMA = {
-  // 퀴즈·재시험: 풀이(work) → 나온 값(value) → 보기 번호(answer) 차례로 쓰게 해서 정답이 틀리는 일을 줄여요. AI는 이 차례대로 써요
-  quiz: S('OBJECT', { properties: { questions: S('ARRAY', { items: S('OBJECT', { properties: { q: S('STRING'), choices: S('ARRAY', { items: S('STRING') }), work: S('STRING'), value: S('STRING'), answer: S('INTEGER'), explain: S('STRING') }, required: ['q', 'choices', 'work', 'value', 'answer', 'explain'] }) }) }, required: ['questions'] }),
+  // 재시험: 풀이(work) → 나온 값(value) → 보기 번호(answer) 차례로 쓰게 해서 정답이 틀리는 일을 줄여요. AI는 이 차례대로 써요. 개념 퀴즈는 _quiz.js
   vocab: S('OBJECT', { properties: { words: S('ARRAY', { items: S('OBJECT', { properties: { word: S('STRING'), meaning: S('STRING'), example: S('STRING'), exampleKo: S('STRING') }, required: ['word', 'meaning', 'example', 'exampleKo'] }) }) }, required: ['words'] }),
   essay: S('OBJECT', { properties: { criteria: S('ARRAY', { items: S('OBJECT', { properties: { name: S('STRING'), level: S('STRING', { enum: ['좋음', '보통', '부족'] }), comment: S('STRING') }, required: ['name', 'level', 'comment'] }) }), good: S('ARRAY', { items: S('STRING') }), fix: S('ARRAY', { items: S('STRING') }), rewrite: S('STRING') }, required: ['criteria', 'good', 'fix', 'rewrite'] }),
   summary: S('OBJECT', { properties: { title: S('STRING'), points: S('ARRAY', { items: S('STRING') }), traps: S('ARRAY', { items: S('STRING') }) }, required: ['title', 'points', 'traps'] }),
   retest: S('OBJECT', { properties: { questions: S('ARRAY', { items: S('OBJECT', { properties: { q: S('STRING'), choices: S('ARRAY', { items: S('STRING') }), work: S('STRING'), value: S('STRING'), answer: S('INTEGER') }, required: ['q', 'choices', 'work', 'value', 'answer'] }) }) }, required: ['questions'] }),
 };
-const line = (v, n) => clip(v, n).replace(/\s+/g, ' ').trim();
 const strs = (a, max, n) => (Array.isArray(a) ? a : []).map(x => line(x, n)).filter(Boolean).slice(0, max);
 // 풀이에서 나온 값과 고른 보기 번호를 견줘요. 값이 다른 보기와 같으면 번호를 잘못 옮긴 것이라 그 번호로 고치고, 보기에 없는 값이거나 같은 보기가 둘이면 0(버릴 문항)
 const fixPick = (value, choices, n) => { const c = pickCheck(clip(value, 120), choices, n); return c.why === 'other' ? c.at : c.why === 'none' || c.why === 'dup' ? 0 : n; };
 // AI가 준 JSON을 그대로 믿지 않고 모양을 다시 확인해요. 문제가 있으면 { error } 를 돌려줘요
-export function cleanAI(kind, o) {
+export function cleanAI(kind, o, p = {}) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return { error: 'AI 답변 형식이 올바르지 않습니다. 다시 눌러 주세요' };
-  if (kind === 'quiz') {
-    // 'n분의 m'처럼 말로 쓴 분수(가끔 '9지분의 4' 같은 오타도 나와요)를 m/n으로 통일해요
-    const frac = t => String(t ?? '').replace(/(\d+)\s*[가-힣]?분의\s*(\d+)/g, '$2/$1');
-    (Array.isArray(o.questions) ? o.questions : []).forEach(x => { if (x && typeof x === 'object') { x.q = frac(x.q); x.explain = frac(x.explain); if (Array.isArray(x.choices)) x.choices = x.choices.map(frac); } });
-    const questions = (Array.isArray(o.questions) ? o.questions : []).map(x => {
-      const choices = Array.isArray(x?.choices) ? x.choices.map(c => line(String(c ?? '').replace(/^\s*(?:[①-⑤]|\(?[1-5][).]\s)/, ''), 120)) : [];
-      const answer = fixPick(frac(x?.value), choices, Math.round(+x?.answer));
-      return { q: clip(x?.q, 500).trim(), choices, answer, explain: clip(x?.explain, 500).trim() };
-    }).filter(x => x.q && x.choices.length === 5 && x.choices.every(Boolean) && new Set(x.choices).size === 5 && x.answer >= 1 && x.answer <= 5 && x.explain).slice(0, 5);
-    if (questions.length < 3) return { error: 'AI가 퀴즈를 만들지 못했습니다. 다시 눌러 주세요' };
-    return { out: { questions } };
-  }
   if (kind === 'vocab') {
-    const seen = new Set(), words = [];
+    // 지문을 붙여 넣었으면 그 지문에 나온 단어만 남겨요(파생어를 더해 오는 일이 있어요)
+    const seen = new Set(), words = [], from = isPassage(p.text) ? clip(p.text, 2000) : '';
     for (const x of Array.isArray(o.words) ? o.words : []) {
       const word = line(x?.word, 40), key = word.toLowerCase();
-      if (!/^[A-Za-z][A-Za-z' -]*[A-Za-z]$/.test(word) || seen.has(key)) continue;
+      if (!/^[A-Za-z][A-Za-z' -]*[A-Za-z]$/.test(word) || seen.has(key) || (from && !inPassage(word, from))) continue;
       const w = { word, meaning: line(x?.meaning, 80), example: line(x?.example, 200), exampleKo: line(x?.exampleKo, 200) };
       if (!w.meaning || !w.example) continue;
       seen.add(key); words.push(w);
@@ -236,35 +216,22 @@ export function cleanAI(kind, o) {
   }
   return { error: '알 수 없는 요청입니다' };
 }
-export const AI_JSON_ERR = { quiz: 'AI 퀴즈를 읽을 수 없습니다. 다시 눌러 주세요', vocab: 'AI 단어장을 읽을 수 없습니다. 다시 눌러 주세요', essay: 'AI 첨삭을 읽을 수 없습니다. 다시 눌러 주세요', summary: 'AI 요약을 읽을 수 없습니다. 다시 눌러 주세요' };
-export const AI_EMPTY = { quiz: '과목과 단원을 골라 주세요', vocab: '주제나 영어 지문을 적어 주세요', pacecoach: '시간을 분석할 시험 기록이 없습니다', mental: '걱정되는 마음을 조금 적어 주세요', essay: '문제와 내 답안을 모두 적어 주세요', summary: '요약할 내용을 10자 넘게 붙여 주세요' };
+export const AI_JSON_ERR = { vocab: 'AI 단어장을 읽을 수 없습니다. 다시 눌러 주세요', essay: 'AI 첨삭을 읽을 수 없습니다. 다시 눌러 주세요', summary: 'AI 요약을 읽을 수 없습니다. 다시 눌러 주세요' };
+export const AI_EMPTY = { quiz: QUIZ_EMPTY, vocab: '주제나 영어 지문을 적어 주세요', pacecoach: '시간을 분석할 시험 기록이 없습니다', mental: '걱정되는 마음을 조금 적어 주세요', essay: '문제와 내 답안을 모두 적어 주세요', summary: '요약할 내용을 10자 넘게 붙여 주세요' };
 
+// 시간은 서버가 분으로 바꿔 보내요. 초로 보내면 "2700초를 2100초로"처럼 답해요
+const TIME_RULE = '시간은 "45분", "1분 30초"처럼 말하고, 전체를 초로 바꿔 쓰지 않아요.';
+const paceText = o => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 12).map(([k, v]) => [k, Number.isFinite(+v) ? minText(v) : '-'])) : null);
 function buildTools(kind, p) {
-  if (kind === 'quiz') {
-    const subject = line(p.subject, 20), unit = line(p.unit, 40);
-    if (!subject || !unit) return null;
-    const lv = QUIZ_LV[p.level] || QUIZ_LV.mid;
-    return {
-      parts: [{ text: `과목: ${subject}\n단원·개념: ${unit}\n난이도: ${lv}\n\n이 단원의 핵심 개념을 확인하는 새 객관식 문제 5개를 만들어 주세요. 고등학교 교육과정 안에서, 서로 다른 개념이나 관점을 묻게 해 주세요.
-- 보기는 꼭 5개, 정답은 하나뿐이어야 해요. 보기 앞에 번호(①, 1.)는 붙이지 마세요.
-- 분수는 4/9처럼 숫자와 /로 쓰세요. '9분의 4'처럼 말로 쓰지 마세요.
-- work: 문제를 직접 풀어 본 계산이나 정답인 근거를 두 줄 안으로 먼저 써요.
-- value: work에서 나온 답을 보기에 적은 내용과 똑같이 써요(번호 말고). 보기에 없으면 보기를 고쳐요.
-- answer: value와 같은 보기의 번호(1~5). 정답 번호는 문제마다 고루 섞어요.
-- explain은 정답인 이유와 헷갈리기 쉬운 오답 하나가 틀린 이유를 150자 이내로.
-- 계산 문제는 숫자를 다시 계산해서 정답이 맞는지 확인하세요. 단원 이름이 교육과정에 없거나 무엇인지 모르겠으면 그 과목의 가장 가까운 기본 개념으로 내세요.
-${SAFE}
-JSON으로만 답하세요: {"questions":[{"q":"문제","choices":["보기1","보기2","보기3","보기4","보기5"],"work":"풀이","value":"보기3","answer":3,"explain":"해설"}]}` }],
-      max: 3600, json: true, schema: AI_SCHEMA.quiz, temp: 0.8, think: isMath(subject) ? 'low' : '',
-    };
-  }
+  if (kind === 'quiz') return quizJob(p);
   if (kind === 'vocab') {
     const text = clip(p.text, 2000).trim();
     if (text.length < 2) return null;
+    const passage = isPassage(text);
     return {
-      parts: [{ text: `학생이 적은 주제 또는 영어 지문:\n"""\n${text}\n"""\n\n${text.length > 60 ? '이 지문에서' : '이 주제로 수능 영어 지문에 자주 나올 만한'} 수능 수준 핵심 영어 어휘 10개를 골라 주세요(너무 쉬운 중학 단어는 빼고).
-- word: 영어 단어나 짧은 숙어(기본형)
-- meaning: 한국어 뜻(문맥에 맞는 뜻 먼저, 40자 이내)
+      parts: [{ text: `학생이 적은 ${passage ? '영어 지문' : '주제'}:\n"""\n${text}\n"""\n\n${passage ? '이 지문에 실제로 나온 낱말 가운데 수능 수준 핵심 어휘를 12개까지 골라 주세요(너무 쉬운 중학 단어는 빼고). 지문에 없는 낱말은 넣지 않아요. 지문에 endorse만 있으면 endorsement 같은 파생어로 바꾸지 말고 endorse를 써요. 알맞은 낱말이 적으면 적은 대로 둬요.' : '이 주제로 수능 영어 지문에 자주 나올 만한 수능 수준 핵심 영어 어휘 10개를 골라 주세요(너무 쉬운 중학 단어는 빼고).'}
+- word: 영어 단어나 짧은 숙어(기본형. 복수는 단수로, 과거형은 원형으로)
+- meaning: 한국어 뜻(문맥에 맞는 뜻 먼저, 40자 이내). 국어사전에 있는 말로 쓰고, 다 쓴 뒤 빠진 글자나 오타가 없는지 다시 읽어요.
 - example: 그 단어를 쓴 새 영어 예문 한 문장(지문 문장을 그대로 베끼지 말고)
 - exampleKo: 예문의 자연스러운 한국어 해석
 ${SAFE}
@@ -276,12 +243,12 @@ JSON으로만 답하세요: {"words":[{"word":"","meaning":"","example":"","exam
     const exams = (Array.isArray(p.exams) ? p.exams : []).slice(-12);
     if (!exams.length) return null;
     return {
-      parts: [{ text: `학생의 최근 모의고사 시간 기록 요약이에요 (개인 정보 없음).\n시험별(날짜·과목·점수·걸린 분·제한 분·틀린 번호): ${j(exams)}\n10문항 구간별 틀린 수: ${j(p.bins)}\n구간별 평균 걸린 시간(초, 마킹 기준 어림): ${j(p.pace)}\n다음에 볼 과목: ${line(p.next, 20) || '정하지 않음'}\n\n이 숫자만 근거로 다음 시험의 시간 배분 전략을 짜 주세요.
+      parts: [{ text: `학생의 최근 모의고사 시간 기록 요약이에요 (개인 정보 없음).\n시험별(날짜·과목·점수·걸린 분·제한 분·틀린 번호): ${j(exams)}\n10문항 구간별 틀린 수: ${j(p.bins)}\n구간별 평균 걸린 시간(마킹 기준 어림): ${j(paceText(p.pace))}\n다음에 볼 과목: ${line(p.next, 20) || '정하지 않음'}\n\n이 숫자만 근거로 다음 시험의 시간 배분 전략을 짜 주세요.
 **1. 지금 시간 쓰는 습관**: 숫자로 보이는 특징 2가지.
 **2. 다음 시험 시간표**: 구간별로 몇 분까지 쓸지, 검토·마킹 시간 포함.
 **3. 버릴 문제 기준**: 몇 분 넘게 막히면 넘길지.
 **4. 연습 방법**: 이번 주에 할 시간 훈련 2가지.
-기록에 없는 사실은 지어내지 말고, 기록이 적으면 그렇다고 말해 주세요. 공식 시험 시간을 모르면 학생 기록의 제한 시간을 쓰세요. 450자 안팎.` }],
+기록에 없는 사실은 지어내지 말고, 기록이 적으면 그렇다고 말해 주세요. 공식 시험 시간을 모르면 학생 기록의 제한 시간을 쓰세요. ${TIME_RULE} ${areaNote('', 0)} 450자 안팎.` }],
       max: 1000,
     };
   }
@@ -290,7 +257,7 @@ JSON으로만 답하세요: {"words":[{"word":"","meaning":"","example":"","exam
     if (!text) return null;
     const crisis = CRISIS_RE.test(text);
     return {
-      parts: [{ text: `시험을 앞둔 학생이 걱정을 털어놓았어요.\n"""\n${text}\n"""\n\n${crisis ? '이 글에는 스스로를 해치는 생각이 보여요. **맨 먼저** 학생의 마음을 진지하게 받아 주고, 자살예방상담전화 109와 청소년상담 1388에 지금 연락할 수 있다는 것, 믿을 수 있는 어른에게 바로 알리라는 것을 안내하세요. 공부 조언은 하지 말고 짧고 따뜻하게 쓰세요.' : `먼저 한두 문장으로 학생의 마음에 공감해 주세요. 그다음 **지금 바로 해 볼 수 있는 구체적인 대처 3가지**를 1), 2), 3)으로 짧게 써 주세요(호흡·생각 정리·시험 당일 루틴처럼 실제로 할 수 있는 것). 마지막에 응원 한 줄. 글에 스스로를 해치려는 생각이 조금이라도 보이면 대처법 대신 맨 먼저 109·1388 상담 전화와 믿을 수 있는 어른에게 알리라는 안내를 해 주세요.`}
+      parts: [{ text: `시험을 앞둔 학생이 걱정을 털어놓았어요.\n"""\n${text}\n"""\n\n${crisis ? '이 글에는 스스로를 해치는 생각이 보여요. **맨 먼저** 학생의 마음을 진지하게 받아 주고, 자살예방상담전화 109와 청소년상담 1388에 지금 연락할 수 있다는 것, 믿을 수 있는 어른에게 바로 알리라는 것을 안내하세요. 공부 조언은 하지 말고 짧고 따뜻하게 쓰세요.' : `먼저 한두 문장으로 학생의 마음에 공감해 주세요. 그다음 **지금 바로 해 볼 수 있는 구체적인 대처 3가지**를 1), 2), 3)으로 짧게 써 주세요(호흡·생각 정리·시험 당일 루틴처럼 실제로 할 수 있는 것). 마지막은 구호 대신 차분한 격려 한 문장으로 끝내요. 글에 스스로를 해치려는 생각이 조금이라도 보이면 대처법 대신 맨 먼저 109·1388 상담 전화와 믿을 수 있는 어른에게 알리라는 안내를 해 주세요.`}
 - 의학적 진단이나 병명을 말하지 말고, 약을 권하지 마세요.
 - 걱정이 몇 주 넘게 이어지거나 잠·식사가 크게 흔들리면 학교 상담 선생님이나 전문가와 이야기해 보라고 부드럽게 권하세요.
 - 모르는 건 지어내지 마세요. 350자 안팎.` }],
@@ -329,10 +296,23 @@ JSON으로만 답하세요: {"title":"","points":["","","","",""],"traps":["",""
   return null;
 }
 
+// "41~45번 20%" 같은 구간 이름에서 마지막 문항 번호
+// 시험까지 남은 날(0~365). 날짜가 없으면 null
+const daysOf = p => (p.days != null && p.days !== '' && Number.isFinite(+p.days) ? Math.max(0, Math.min(365, Math.round(+p.days))) : null);
+// 오개념 풀이(misread)에 담을 내용. 답에 그대로 옮겨 쓰면 지워요
+const MISREAD = [
+  '첫 칸에는 학생이 어떤 개념이나 조건을 잘못 봤을지 한두 가지를 문항의 식이나 낱말을 들어 써요',
+  '확실하지 않은 일이니 "~로 본 것 같습니다"처럼 추측으로 써요',
+  '둘째 칸에는 선생님이 칠판에 그대로 옮겨 적을 수 있는 식이나 문장을 한두 줄로 써요',
+  '셋째 칸에는 같은 오해가 있으면 틀리는 새 객관식 문항 하나를 보기 ①~⑤까지 써요. 원래 문항은 베끼지 않아요',
+  '셋째 칸의 문항은 쓰기 전에 직접 풀어서 맞는 보기가 정확히 하나인지 확인해요',
+];
+const lastQ = bins => Math.max(0, ...(Array.isArray(bins) ? bins : []).map(b => +(/~\s*(\d+)번/.exec(String(b))?.[1] || 0)));
 // 풀이를 다 쓴 뒤 나온 값을 적고, 그다음 정답을 고르게 해요. 검산·보기 줄은 서버가 견준 뒤 지워요(_answer.js의 checkSolve)
 const CHECK = '검산: (풀이 끝에 나온 값이나 답의 내용만. 보기 번호는 쓰지 말아요)';
 const SHOWN = '보기: (객관식이면 사진의 보기를 ① … ② … ③ … ④ … ⑤ … 한 줄로 그대로. 단답형이면 이 줄은 빼요)';
-const NEWQ = m => `연습 문제의 풀이를 짧게 먼저 쓰고, ${m ? '"검산: (나온 값만)" 줄을 쓴 다음, ' : ''}맨 끝 줄에 "정답: (번호나 숫자)"를 써요. 연습 문제는 쓰기 전에 끝까지 풀어 보고 답이 보기에 정확히 하나 있는지 확인한 것만 내요. 풀이 도중에 문제나 보기를 바꾸지 않아요.`;
+const FORM = { mc: '①~⑤ 중 하나', short: '숫자 하나' };
+const NEWQ = (m, form = '') => `연습 문제의 풀이를 짧게 먼저 쓰고, ${m ? '"검산: (나온 값만)" 줄을 쓴 다음, ' : ''}맨 끝 줄에 "정답: (${FORM[form] || '객관식이면 ①~⑤ 중 하나, 단답형이면 숫자 하나'})"를 써요. 풀이에는 식이나 근거를 써요. 연습 문제는 쓰기 전에 끝까지 풀어 보고 답이 보기에 정확히 하나 있는지 확인한 것만 내요. 풀이 도중에 문제나 보기를 바꾸지 않아요.`;
 export function build(kind, p) {
   if (Object.hasOwn(MORE_EMPTY, kind)) return buildMore(kind, p);
   if (Object.hasOwn(AI_EMPTY, kind)) return buildTools(kind, p);
@@ -365,13 +345,13 @@ ${m ? `${CHECK}\n${SHOWN}\n` : ''}정답: (객관식이면 ①~⑤ 중 하나, �
     return { parts, max: p.image ? 1800 : 900, think: p.image && m ? 'low' : '' };
   }
   if (kind === 'diagnose') {
-    return { parts: [{ text: `과목: ${clip(p.subject, 30)}\n최근 점수(날짜 점수 소요시간): ${j(p.scores)}\n목표 점수: ${j(p.target)}\n문항 구간별 오답률: ${j(p.bins)}\n오답노트 약한 단원(단원, 개수): ${j(p.units)}\n이번 주 순공: ${clip(p.study, 20)}\n\n이 기록으로 지금 약점을 3가지 이내로 진단하고, 다음 일주일 동안 할 일을 구체적으로 3개 제안해 주세요. 350자 안팎.` }], max: 800 };
+    return { parts: [{ text: `과목: ${clip(p.subject, 30)}\n최근 점수(날짜 점수 소요시간): ${j(p.scores)}\n목표 점수: ${j(p.target)}\n문항 구간별 오답률: ${j(p.bins)}\n오답노트 약한 단원(단원, 개수): ${j(p.units)}\n이번 주 순공: ${clip(p.study, 20)}\n${areaNote(p.subject, lastQ(p.bins))}\n\n이 기록으로 지금 약점을 3가지 이내로 진단하고, 다음 일주일 동안 할 일을 구체적으로 3개 제안해 주세요. ${TIME_RULE} 350자 안팎.` }], max: 800 };
   }
   if (kind === 'similar') {
     const t = `${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}${p.unit ? ` · 단원 ${clip(p.unit, 30)}` : ''}에서 ${+p.q || '?'}번을 틀렸어요(정답 ${clip(p.answer, 10)}).
 ${p.image ? '첨부한 사진의 문제와 같은 개념·비슷한 난이도로' : '이 단원의 수능형으로'} 새 연습 문제 1개를 만들어 주세요. 실제 기출을 그대로 베끼지 말고 숫자와 상황을 바꿔 주세요.
 ${p.short ? '답이 자연수 하나인 단답형으로.' : '①~⑤ 다섯 선택지 객관식으로.'}
-형식: 먼저 문제만 쓰고, 그다음 줄에 --- 만 쓰고, 그 아래에 ${NEWQ(isMath(p.subject))}`;
+형식: 먼저 문제만 쓰고, 그다음 줄에 --- 만 쓰고, 그 아래에 ${NEWQ(isMath(p.subject), p.short ? 'short' : 'mc')}`;
     const parts = [{ text: t }];
     if (p.image) parts.unshift({ inline_data: { mime_type: mimeOf(p), data: p.image } });
     return { parts, max: 1100, think: isMath(p.subject) ? 'low' : '' };
@@ -394,17 +374,20 @@ ${SHOWN}
     return { parts: [{ inline_data: { mime_type: mimeOf(p), data: p.image } }, { text: t }], max: 2200, temp: 0.3, think: 'low' };
   }
   if (kind === 'review') {
-    return { parts: [{ text: `방금 본 모의고사 결과예요.\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}\n점수: ${+p.score || 0}/${+p.max || 100}, 맞은 문항 ${+p.right || 0}/${+p.total || 0}\n걸린 시간: ${clip(p.used, 10)}${p.limit ? ` / 제한 ${clip(p.limit, 10)}` : ''}, 답 고친 횟수 ${+p.edits || 0}\n틀린 문항: ${j(p.wrong)}\n구간별 걸린 시간: ${j(p.pace)}\n지난번 점수: ${clip(p.prev, 15) || '없음'}, 목표: ${clip(p.target, 10) || '없음'}\n\n총평을 써 주세요: 잘한 점 1개, 틀린 번호 분포로 본 약점, 시간 운영 조언, 다음 시험 전까지 할 일 3개. 300자 안팎.` }], max: 700 };
+    const wrong = (Array.isArray(p.wrong) ? p.wrong : []).slice(0, 45).map(w => clip(w, 40)), total = Math.max(0, Math.min(200, Math.round(+p.total) || 0)), bins = {};
+    for (const w of wrong) { const q = parseInt(w, 10), s = Math.floor((q - 1) / 10) * 10; if (q > 0) { const k = `${s + 1}~${Math.min(s + 10, total || s + 10)}번`; bins[k] = (bins[k] || 0) + 1; } }
+    const redo = wrong.slice(0, 2).map(w => parseInt(w, 10)).filter(q => q > 0).map(q => `${q}번`).join(', ');
+    return { parts: [{ text: `방금 본 모의고사 결과예요.\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}\n점수: ${+p.score || 0}/${+p.max || 100}, 맞은 문항 ${+p.right || 0}/${+p.total || 0}\n걸린 시간: ${clip(p.used, 10)}${p.limit ? ` / 제한 ${clip(p.limit, 10)}` : ''}(분:초), 답 고친 횟수 ${+p.edits || 0}\n틀린 문항: ${j(wrong)}\n10문항 구간별 틀린 수: ${j(bins)}\n구간별 걸린 시간(분:초): ${j(p.pace)}\n지난번 점수: ${clip(p.prev, 15) || '없음'}, 목표: ${clip(p.target, 10) || '없음'}\n${areaNote(p.subject, total, clip(p.choice, 20))}\n\n위 숫자만 근거로 총평을 써 주세요: 잘한 점 1개, 틀린 번호가 몰린 구간으로 본 약점, 시간 운영 조언, 다음 시험 전까지 할 일 3개. 문항 내용은 모르니 틀린 까닭을 단정하지 말고, 할 일은 ${redo ? `"${redo} 시간을 재지 않고 다시 풀기"처럼 ` : ''}바로 할 수 있게 써요. ${TIME_RULE} 300자 안팎.` }], max: 700 };
   }
   if (kind === 'ask') {
-    const t = `과목: ${clip(p.subject, 20)}\n질문: ${clip(p.question, 600) || '(사진 속 문제를 풀어 주세요)'}\n${p.image ? '첨부 사진은 학생이 보낸 문제나 필기예요. 정답만 주지 말고 단계별로 풀이해 주세요.' : '개념을 고등학생 눈높이로 예시와 함께 설명해 주세요.'} 500자 안팎.`;
+    const t = `과목: ${clip(p.subject, 20)}\n질문: ${clip(p.question, 600) || '(사진 속 문제를 풀어 주세요)'}\n${p.image ? '첨부 사진은 학생이 보낸 문제나 필기예요. 정답만 주지 말고 단계별로 풀이해 주세요.' : '개념을 고등학생 눈높이로 예시와 함께 설명해 주세요. 정의나 결론부터 쓰고, 예시는 숫자나 문장을 넣어 하나만 들어요.'} 500자 안팎.`;
     const parts = [{ text: t }];
     if (p.image) parts.unshift({ inline_data: { mime_type: mimeOf(p), data: p.image } });
     return { parts, max: 1200, think: p.image || isMath(p.subject) ? 'low' : '' };
   }
   if (kind === 'plan') {
     return {
-      parts: [{ text: `D-day: ${clip(p.dday, 30)}\n목표 점수: ${j(p.targets)}\n최근 점수: ${j(p.latest)}\n아직 못 푼 오답(과목·단원, 개수): ${j(p.weak)}\n지난 7일 과목별 공부(분): ${j(p.week)}\n오늘 이미 적은 할 일: ${j(p.done)}\n\n오늘 할 공부를 3~6개 짜 주세요. 이미 적은 할 일과 겹치지 않게, 약한 곳과 덜 공부한 과목을 먼저 넣고, 각 항목은 30자 이내의 구체적인 행동으로 써 주세요.\nJSON으로만 답하세요: {"items":[{"t":"할 일","min":분}],"note":"한두 문장 조언"}` }],
+      parts: [{ text: `D-day: ${clip(p.dday, 30)}\n목표 점수: ${j(p.targets)}\n최근 점수: ${j(p.latest)}\n아직 못 푼 오답(과목·단원, 개수): ${j(p.weak)}\n지난 7일 과목별 공부(분): ${j(p.week)}\n오늘 이미 적은 할 일: ${j(p.done)}\n\n오늘 할 공부를 3~6개 짜 주세요. 이미 적은 할 일과 겹치지 않게, 약한 곳과 덜 공부한 과목을 먼저 넣고, 각 항목은 30자 이내의 구체적인 행동으로, 명사형으로 끝내요(예: 수학 오답 5문항 다시 풀기). note는 왜 이 순서인지 해요체 한두 문장으로 쓰고, 인사나 응원은 넣지 않아요.\nJSON으로만 답하세요: {"items":[{"t":"할 일","min":분}],"note":""}` }],
       max: 700, json: true,
     };
   }
@@ -415,7 +398,7 @@ ${SHOWN}
     };
   }
   if (kind === 'mistakes') {
-    return { parts: [{ text: `오답노트 기록이에요 (개인 정보 없음).\n틀린 이유별 문항 수: ${j(p.tags)}\n과목별 틀린 번호(최근 시험): ${j(p.wrong)}\n최근 점수: ${j(p.scores)}\n\n자주 반복되는 오답 원인을 가장 중요한 것부터 3개 골라 주세요. 각각 1) 원인 2) 왜 그렇게 보는지(위 숫자 근거) 3) 바로 할 수 있는 구체적인 고치는 법 하나를 써 주세요. 기록에 없는 사실은 지어내지 마세요. 300자 안팎.` }], max: 800 };
+    return { parts: [{ text: `오답노트 기록이에요 (개인 정보 없음).\n틀린 이유별 문항 수: ${j(p.tags)}\n과목별 틀린 번호(최근 시험): ${j(p.wrong)}\n최근 점수: ${j(p.scores)}\n\n자주 반복되는 오답 원인을 가장 중요한 것부터 3개 골라 주세요. 각각 1) 원인 2) 왜 그렇게 보는지(위 숫자 근거) 3) 바로 할 수 있는 구체적인 고치는 법 하나를 써 주세요. 기록에 없는 사실은 지어내지 마세요. ${areaNote('', 0)} 300자 안팎.` }], max: 800 };
   }
   if (kind === 'reflect') {
     const wrong = (Array.isArray(p.wrong) ? p.wrong : []).slice(0, 20).map(w => ({ q: +w?.q || 0, mine: clip(w?.mine, 10), answer: clip(w?.answer, 10), why: clip(w?.why, 40) })).filter(w => w.q);
@@ -426,22 +409,21 @@ ${SHOWN}
     };
   }
   if (kind === 'weakplan') {
-    const days = Number.isFinite(+p.days) && p.days !== null && p.days !== '' ? Math.max(0, Math.min(365, Math.round(+p.days))) : null;
-    const show = days == null ? 7 : Math.max(1, Math.min(7, days));
-    return { parts: [{ text: `과목별 최근 점수와 흐름: ${j(p.subjects)}\n10문항 구간별 오답률: ${j(p.bins)}\n다음 시험까지: ${days == null ? '날짜 없음(7일 계획으로)' : `${days}일`}${p.exam ? ` (${clip(p.exam, 30)})` : ''}\n\n1) 가장 약한 과목·구간을 약한 순서로 3개까지 순위를 매기고 근거를 한 줄씩 써 주세요.\n2) 다음 시험까지 날짜별 계획을 최대 ${show}일치만 써 주세요(1일차, 2일차…). 날마다 약한 곳 먼저, 시험 전날은 가볍게 정리. 400자 안팎.` }], max: 1000 };
+    const D = planDays(daysOf(p)), known = Object.entries(p.bins && typeof p.bins === 'object' ? p.bins : {}).slice(0, 8).map(([k, v]) => [clip(k, 20), areaNote(k, lastQ(v))]).filter(([, t]) => t.startsWith('문항 구간'));
+    return { parts: [{ text: `과목별 최근 점수와 흐름: ${j(p.subjects)}\n10문항 구간별 오답률: ${j(p.bins)}\n${daysOf(p) != null && p.exam ? `다음 시험: ${clip(p.exam, 30)}\n` : ''}${D.note}\n${known.length ? known.map(([k, t]) => `${k} ${t}`).join('\n') + '\n나머지 과목은 ' : ''}${areaNote('', 0)}\n\n1) 가장 약한 과목·구간을 약한 순서로 3개까지 쓰고 근거를 한 줄씩 붙여 주세요. 번호는 1, 2, 3으로만 써요.\n2) 날짜별 계획을 하루에 한 줄씩 써 주세요. 줄 머리는 이 이름을 그대로 써요: ${D.label.join(', ')}. 날마다 약한 곳을 먼저 넣고, 무엇을 몇 문항 또는 몇 분 할지 적어요.\n400자 안팎.` }], max: 1000 };
   }
   if (kind === 'coach') {
     const n = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
     const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
+    const pace = arr(p.pace, 12).map(x => ({ from: n(x?.s, 200), to: n(x?.e, 200), time: x?.sec == null ? null : minText(n(x.sec, 36000)) }));
     const sum = {
-      subject: clip(p.subject, 20), score: n(p.score, 1000), max: n(p.max, 1000) || 100, grade: n(p.grade, 9) || null, usedSec: n(p.used, 36000), limitSec: n(p.limit, 36000), medianSecPerQ: n(p.median, 3600),
+      subject: clip(p.subject, 20), score: n(p.score, 1000), max: n(p.max, 1000) || 100, grade: n(p.grade, 9) || null, used: minText(n(p.used, 36000)), limit: n(p.limit, 36000) ? minText(n(p.limit, 36000)) : null, medianPerQuestion: n(p.median, 3600) ? minText(n(p.median, 3600)) : null,
       wrong: arr(p.wrong, 40).map(q => n(q, 200)).filter(Boolean),
-      timeTraps: arr(p.trap, 5).map(x => ({ q: n(x?.q, 200), sec: n(x?.sec, 3600) })).filter(x => x.q),
-      slow: arr(p.slow, 5).map(x => ({ q: n(x?.q, 200), sec: n(x?.sec, 3600), correct: !!x?.ok })).filter(x => x.q),
-      pace: arr(p.pace, 12).map(x => ({ from: n(x?.s, 200), to: n(x?.e, 200), sec: x?.sec == null ? null : n(x.sec, 36000) })),
-      mistakeTypes: arr(p.tags, 20).map(t => clip(t, 12)),
+      timeTraps: arr(p.trap, 5).map(x => ({ q: n(x?.q, 200), time: minText(n(x?.sec, 3600)) })).filter(x => x.q),
+      slow: arr(p.slow, 5).map(x => ({ q: n(x?.q, 200), time: minText(n(x?.sec, 3600)), correct: !!x?.ok })).filter(x => x.q),
+      pace, mistakeTypes: arr(p.tags, 20).map(t => clip(t, 12)),
     };
-    return { parts: [{ text: `방금 본 시험 요약이에요 (개인 정보 없음).\n${JSON.stringify(sum)}\n\n이 숫자만 근거로 다음 세 가지를 써 주세요. 1) 이번 시험 한 줄 진단 2) 다음 시험 시간 전략 3가지(몇 분, 몇 번 문항처럼 구체적으로) 3) 복습 우선순위 3개. 쉬운 해요체 한국어로, 마크다운 기호 없이 번호만 쓰고, 400자 안팎으로 짧게. 없는 사실은 지어내지 마세요.` }], max: 700 };
+    return { parts: [{ text: `방금 본 시험 요약이에요 (개인 정보 없음).\n${JSON.stringify(sum)}\n(used 걸린 시간, limit 제한 시간, medianPerQuestion 한 문항에 보통 쓴 시간, timeTraps 틀렸는데 오래 걸린 문항, slow 오래 걸린 문항, pace 구간별 걸린 시간)\n${areaNote(sum.subject, pace.at(-1)?.to)}\n\n이 숫자만 근거로 다음 세 가지를 써 주세요. 1) 이번 시험 한 줄 진단 2) 다음 시험 시간 전략 3가지(몇 분, 몇 번 문항처럼 구체적으로) 3) 복습 우선순위 3개. 영어로 된 이름(timeTraps 등)은 답에 쓰지 않아요. ${TIME_RULE} 마크다운 기호 없이 번호만 쓰고, 400자 안팎으로 짧게. 없는 사실은 지어내지 마세요.` }], max: 700 };
   }
   const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
   // 학원 시험지 분석: 문항 글을 받아 문항마다 유형(단원·개념) 이름을 붙여요. 결과는 "번호|유형" 줄로
@@ -458,7 +440,18 @@ ${SHOWN}
     const q = clip(p.q, 700).trim(), pick = Math.round(+p.pick), right = Math.round(+p.right), C = '①②③④⑤';
     if (q.length < 8 || !(pick >= 1 && pick <= 5) || !(right >= 1 && right <= 5) || pick === right) return null;
     const n = Math.max(0, Math.min(999, Math.round(+p.n) || 0)), k = Math.max(0, Math.min(n, Math.round(+p.k) || 0));
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}${p.type ? `, 유형: ${clip(p.type, 16)}` : ''}\n학원 시험 문항이에요(보기가 잘려 있을 수 있어요).\n${q}\n\n정답은 ${C[right - 1]}번인데 반 ${n}명 중 ${k}명이 ${C[pick - 1]}번을 골랐어요. 선생님이 다음 수업에서 짚어 줄 수 있게, 선생님에게 쓰는 말로 아래 제목 그대로 짧게 써 주세요. 인사말 없이 1번 제목부터 시작해요.\n1. 왜 ${C[pick - 1]}번에 끌렸을까: 가장 그럴듯한 오해 1~2개. 추측이라는 걸 드러내요.\n2. 수업에서 짚을 말: 칠판에 쓸 한두 줄.\n3. 확인 문항: 같은 오해를 가려내는 새 객관식 1문항(보기 ①~⑤, 원래 문항 베끼지 않기). 먼저 직접 풀어 보고 정답이 정확히 하나인지 확인해요.\n그다음 줄에 --- 만 쓰고, 그 아래에 확인 문항의 한 줄 풀이를 쓴 다음, ${isMath(p.subject) ? '"검산: (나온 값만)" 줄을 쓰고, ' : ''}맨 끝 줄에 "정답: (번호)"를 써요.\n수식은 LaTeX 없이 글자로(1/9, x^2), 그리스 문자는 α, β 기호로. 굵은 글씨 없이 500자 안팎.` }], max: 1300, temp: 0.4, think: isMath(p.subject) ? 'low' : '' };
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}${p.type ? `, 유형: ${clip(p.type, 16)}` : ''}\n학원 시험 문항이에요(보기가 잘려 있을 수 있어요).\n${q}\n\n정답은 ${C[right - 1]}번인데 반 ${n}명 중 ${k}명이 ${C[pick - 1]}번을 골랐어요. 선생님이 다음 수업에서 짚어 줄 수 있게 선생님에게 쓰는 글이에요.
+
+담을 내용(이 설명은 답에 옮겨 쓰지 않아요)
+${MISREAD.map(t => `- ${t}`).join('\n')}
+
+답은 아래 틀에 내용만 채워서 쓰고, 제목은 그대로 둬요. 인사말 없이 1번 제목부터 시작해요. 수식은 LaTeX 없이 글자로(1/9, x^2), 그리스 문자는 α, β 기호로, 굵은 글씨 없이 500자 안팎.
+1. 왜 ${C[pick - 1]}번에 끌렸을까:
+2. 수업에서 짚을 말:
+3. 확인 문항:
+---
+(확인 문항의 한 줄 풀이)
+${isMath(p.subject) ? '검산: (나온 값만)\n' : ''}정답: (①~⑤ 중 하나)` }], max: 1300, temp: 0.4, think: isMath(p.subject) ? 'low' : '' };
   }
   // 학원 학생 맞춤 재시험: 약한 유형의 비슷한 새 문항 5개
   if (kind === 'retest') {
@@ -514,11 +507,19 @@ function shape(kind, o, p) {
     if (qs.length < 3) return { error: JSON_ERR.retest };
     return { out: { text: qs.map((x, i) => `${i + 1}. ${x.q}\n${x.ch.map((c, k) => `${C[k]} ${c}`).join('\n')}`).join('\n\n') + '\n---\n' + qs.map((x, i) => `${i + 1}번 정답 ${C[x.a - 1]}  ${x.w}`).join('\n') } };
   }
-  if (Object.hasOwn(AI_JSON_ERR, kind)) return cleanAI(kind, o);
-  return { out: { items: (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t), note: clip(o.note, 300) } };
+  if (kind === 'quiz') { const questions = cleanQuiz(o, p).slice(0, 5); return questions.length ? { out: { questions, check: 'unchecked' } } : { error: QUIZ_ERR }; }
+  if (Object.hasOwn(AI_JSON_ERR, kind)) return cleanAI(kind, o, p);
+  return { out: { items: (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t), note: ordinal(trimVoice(clip(o.note, 300))) } };
 }
 // 화면에 보낼 글자 수 한도. 넘으면 끝난 문장까지만 보내고 잘렸다고 적어요. coach는 화면(exam/coach.js)이 2000자까지 저장해요
 const TEXT_LIMIT = { photosolve: 4500, explain: 4000, qtag: 6000, coach: 1900 }, SOLVE = new Set(['photosolve', 'explain', 'similar']);
+// 말투와 표기 다듬기: 앞뒤 인사·응원, 옮겨 쓴 지시문, 초로 쓴 시험 시간, 영어 서수, 계획의 날짜 이름
+const TIMED = new Set(['coach', 'pacecoach', 'review', 'diagnose', 'weakplan', 'mistakes']);
+function polish(kind, text, p) {
+  let t = kind === 'mental' ? text : trimVoice(dropEcho(text, kind === 'misread' ? MISREAD.flatMap(x => x.split('. ')) : []));
+  if (TIMED.has(kind)) t = ordinal(secToMin(t));
+  return kind === 'weakplan' ? fixPlanDays(t, daysOf(p)) : t;
+}
 // AI 답 하나를 정리해요: { out } 보낼 답 · { error, code } 실패 · again 다시 부르면 나아질 답 · why 풀이와 정답이 어긋난 까닭 · ans 풀이의 정답
 export function settle(kind, a, p, job) {
   const cut = a.end === 'cut';
@@ -526,10 +527,10 @@ export function settle(kind, a, p, job) {
   if (job.json) {
     // 시험지 OMR은 뒤쪽 문항이 조용히 빠지면 안 돼서 잘린 답을 쓰지 않아요
     const o = cut && kind === 'omrscan' ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] };
-    return r.error ? { error: r.error, code: 502, again: !o || ['quiz', 'retest', 'lesson'].includes(kind) } : { out: r.out };
+    return r.error ? { error: r.error, code: 502, again: !o || ['retest', 'lesson'].includes(kind) } : { out: r.out };
   }
   if (kind === 'qtag') return { out: { text: cut || a.text.length > TEXT_LIMIT.qtag ? a.text.slice(0, TEXT_LIMIT.qtag).replace(/\n[^\n]*$/, '') : a.text } }; // 줄마다 읽는 답이라 끊긴 줄만 버려요
-  const solve = SOLVE.has(kind) && (kind !== 'explain' || !!p.image), t = trimText(plainText(a.text), TEXT_LIMIT[kind] || 2400, cut);
+  const solve = SOLVE.has(kind) && (kind !== 'explain' || !!p.image), t = trimText(polish(kind, plainText(a.text), p), TEXT_LIMIT[kind] || 2400, cut);
   const c = solve ? checkSolve(kind, t.text, p.answer) : kind === 'misread' ? { ...checkSolve('similar', t.text), again: false } : { text: t.text, why: '' };
   if (c.why === 'open') { if (kind === 'similar') return { error: '문제를 끝까지 만들지 못했습니다. 다시 눌러 주세요', code: 502, again: true }; c.why = ''; }
   return { out: { text: c.text, ...(t.cut ? { cut: true } : {}), ...(c.why ? { check: c.why } : {}) }, why: c.why, ans: c.ans, again: solve && (t.cut || !!c.why) };
@@ -586,7 +587,7 @@ export default async function handler(req, res) {
 
   const left = () => 28000 - (Date.now() - t0);
   let calls = 0;
-  const mkBody = (m, o) => {
+  const mkBody = (m, o, job) => {
     const v3 = /gemini-(?:[3-9]|\d\d)/.test(m), gc = { maxOutputTokens: Math.round(job.max * (o.more ? 1.5 : 1)) + ROOM[o.think] };
     // 3.x는 temperature를 보내지 말라는 공식 안내를 따라요. 글자를 그대로 옮기는 일(copy)만 낮게 둬요
     if (!v3 || job.copy) gc.temperature = job.temp ?? 0.5;
@@ -596,21 +597,21 @@ export default async function handler(req, res) {
     return JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: job.parts }], generationConfig: gc });
   };
   // 모델 하나를 불러 { status, text, end } 로 정리해요. gone 이 모델을 쓸 수 없음 · daily 하루 한도
-  const read = async (m, o) => {
+  const read = async (m, o, j = job) => {
     calls++;
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: mkBody(m, o), signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))),
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: mkBody(m, o, j), signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))),
     });
     if (r.ok) return { status: 200, m, ...readAnswer(await r.json()) };
     let t = ''; try { t = typeof r.text === 'function' ? await r.text() : JSON.stringify(await r.json()); } catch {}
-    if (r.status === 400 && o.think && /thinking/i.test(t)) return read(m, { ...o, think: '' }); // 생각 단계를 고를 수 없는 모델
+    if (r.status === 400 && o.think && /thinking/i.test(t)) return read(m, { ...o, think: '' }, j); // 생각 단계를 고를 수 없는 모델
     return { status: r.status, m, gone: r.status === 404 || ([400, 403].includes(r.status) && /not found|not supported|is not available|unsupported model/i.test(t)), daily: /PerDay/i.test(t) };
   };
   // 무료 한도는 모델마다 따로 세요. 기본 모델이 한도(429)에 닿았거나, 없거나, 붐비면(500·503) 대체 모델로 한 번 더 불러요
-  const answer = async o => {
-    const a = await read(MODEL, o);
+  const answer = async (o, j) => {
+    const a = await read(MODEL, o, j);
     if (a.status === 200 || MODEL === FALLBACK || !(a.gone || [429, 500, 503].includes(a.status))) return { ...a, limit: a.status === 429 };
-    const b = await read(FALLBACK, o), full = [a, b].filter(x => x.status === 429);
+    const b = await read(FALLBACK, o, j), full = [a, b].filter(x => x.status === 429);
     return { ...b, limit: b.status !== 200 && full.length > 0 && [a, b].every(x => x.gone || x.status === 429), daily: full.length > 0 && full.every(x => x.daily) };
   };
 
@@ -624,7 +625,10 @@ export default async function handler(req, res) {
     if (kind === 'mental' && a.end === 'blocked') { giveBack(); return send(200).json({ text: CRISIS_NOTE, crisis: true, cached: true }); }
     // 시험 불안 상담에서 위기 신호가 보이면, AI 답과 상관없이 상담 연락처를 맨 앞에 붙여요
     if (job.crisis && a.text) return res.status(200).json({ text: CRISIS_NOTE + '\n\n' + trimText(plainText(a.text), 1600, a.end === 'cut').text, crisis: true });
-    let r = settle(kind, a, payload, job);
+    // 개념 퀴즈는 다시 풀어 답이 맞는 문항만 남겨요. 더 부른 만큼 전체 몫에도 세요
+    const extra = async j => { if (box.day === day0) box.all++; const b = await answer({ think: j.think || '' }, j).catch(() => null); return b?.status === 200 ? b : null; };
+    const quiz = kind === 'quiz' && a.text ? await runQuiz(payload, a, extra, left) : null;
+    let r = quiz ? { ...quiz, code: 502 } : settle(kind, a, payload, job);
     // 잘렸거나 풀이와 정답이 어긋나면, 시간이 남을 때 더 생각하게 해서 한 번만 다시 불러요. 전체 몫에도 한 번 더 세요
     if (r.again && left() > 10000) {
       if (box.day === day0) box.all++;
@@ -634,9 +638,9 @@ export default async function handler(req, res) {
         r = s;
       }
     }
-    res.setHeader('X-AI', `${a.m} calls=${calls} end=${a.end}`); // 배포 확인용. 개인 정보 없음
+    res.setHeader('X-AI', `${a.m} calls=${calls} end=${a.end}${quiz ? ` quiz=${quiz.log}` : ''}`); // 배포 확인용. 개인 정보 없음
     if (!r.out) return res.status(r.code).json({ error: r.error });
-    if (!r.why && !r.out.cut) memoSet(ck, r.out); // 확인이 필요한 답과 잘린 답은 저장하지 않아요
+    if (!r.why && !r.out.cut && !r.out.check) memoSet(ck, r.out); // 확인이 필요한 답과 잘린 답은 저장하지 않아요
     return res.status(200).json(r.out);
   } catch (e) {
     down = true;
