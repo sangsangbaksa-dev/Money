@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><title>AI 호출 점검</title>
+<body style="font:15px/1.6 sans-serif;max-width:900px;margin:20px auto"><h1>AI 호출 점검 (임시, 병합하지 않음)</h1>
+<textarea id="q" rows="8" style="width:100%" aria-label="요청 목록"></textarea><button id="go">실행</button><div id="out"></div>
+<script>
+const L=[
+{"kind":"follow","payload":{"subject":"수학","topic":"x^2-4x+3의 최솟값","prev":"1) x^2-4x+3을 봅니다. 2) (x-2)^2-1로 바꿉니다. 3) 최솟값은 -1입니다. 정답: -1","q":"2)번 단계가 이해가 안 돼요"}},
+{"kind":"follow","payload":{"subject":"수학","topic":"x^2-4x+3의 최솟값","prev":"1) x^2-4x+3을 봅니다. 2) (x-2)^2-1로 바꿉니다. 3) 최솟값은 -1입니다. 정답: -1","q":"최솟값은 1 아닌가요?"}},
+{"kind":"similar","payload":{"subject":"수학","q":12,"answer":"3","unit":"조건부확률"}},
+{"kind":"quiz","payload":{"subject":"수학","unit":"지수함수와 로그함수","level":"hard","seed":1}},
+{"kind":"retest","payload":{"subject":"수학","grade":"고1","types":["이차함수 최대최소"]}},
+{"kind":"lesson","payload":{"subject":"수학","grade":"고1","n":20,"min":50,"items":[{"q":12,"rate":25,"type":"이차함수","ans":3,"pick":4,"share":45,"min":7},{"q":7,"rate":40,"type":"확률","min":5}],"home":[{"q":3,"rate":60,"type":"집합"}]}},
+{"kind":"ask","payload":{"subject":"수학","question":"부분적분 공식을 유도하고 xe^x를 0부터 1까지 적분해 주세요"}}
+];
+const $=id=>document.getElementById(id);$('q').value=JSON.stringify(L);
+$('go').onclick=async()=>{const go=$('go'),out=$('out');go.disabled=true;out.innerHTML='';for(const [i,x] of JSON.parse($('q').value).entries()){const d=document.createElement('section'),t=performance.now();let r,b;try{r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...x,uid:'chk'+i})});b=await r.text();}catch(e){b=String(e)}
+const h=document.createElement('h2');h.textContent=`${i+1}. ${x.kind} ${r?.status} ${((performance.now()-t)/1000).toFixed(1)}초 ${r?.headers.get('x-ai')||''}`;const p=document.createElement('pre');p.style.whiteSpace='pre-wrap';try{p.textContent=JSON.parse(b).text||JSON.stringify(JSON.parse(b),null,1)}catch{p.textContent=b.slice(0,600)}d.append(h,p);out.append(d);await new Promise(r=>setTimeout(r,4500));}const e=document.createElement('p');e.textContent='점검 끝';out.append(e);go.disabled=false};
+</script>
