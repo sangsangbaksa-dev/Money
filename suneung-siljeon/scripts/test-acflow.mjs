@@ -40,7 +40,7 @@ try {
   await p.locator('#acx button').last().click(); await p.waitForSelector('.acgr input'); const ins = p.locator('.acgr input');
   for (const [i, v] of ['1352421354', '1352421355', '13524'].entries()) await ins.nth(i).fill(v);
   await down(true); await p.click('#acsaveall'); await p.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /인터넷 연결/.test(t.textContent))); ok('끊겼을 때 쉬운 말로 알림', true);
-  await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('저장 안 한 답이 있으면 나가기 전에 물어봄', /답안 3개를/.test(await p.textContent('.dlg')));
+  await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('다 적은 줄은 칸을 떠날 때 저장됐고, 덜 적은 줄이 남아 있으면 나가기 전에 물어봄', /답안 1개를/.test(await p.textContent('.dlg')));
   await p.click('.dlg [data-a="0"]'); ok('취소하면 입력한 답이 그대로', (await ins.nth(1).inputValue()) === '1352421355');
   await down(false); await p.click('#acsaveall'); await has('응시 3명'); assert.deepEqual((await saved()).sort((a, b) => a - b), [50, 90, 100]); ok('다시 저장하면 점수가 맞음', true);
   await p.click('#acback'); await p.click('[data-tab=book]'); await has('누적 성적표 시험 1개'); ok('저장한 뒤에는 묻지 않고 나가고, 누적 성적표에 반영', /반 평균 80/.test(await text()), await text());

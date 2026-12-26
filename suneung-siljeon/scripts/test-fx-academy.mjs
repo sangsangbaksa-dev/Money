@@ -78,6 +78,47 @@ await test('다시 연 채점 화면: 저장된 답이 그대로인 학생만 �
   clear(); assert.equal(rows[0].i.value, ''); assert.equal(box.hidden, true); P.keepDraft(x.id, { rows: {} });
 });
 
+// ── 채점 줄 자동 저장 ──
+const G = await import('../public/js/views/academy-grade.js'), tick = () => new Promise(ok => setTimeout(ok, 0));
+const gradeRows = (io, by = {}, exam = x) => { // 채점 화면의 줄 세 개. 칸을 떠나는 것(blur)과 저장 응답을 테스트가 정해요
+  P.keepDraft(exam.id, { rows: {} }); mem['md.acGradeDraft'] = '{}';
+  const rows = st.map(s => { const r = by[s.id], v = r ? D.ansStr(r.answers.slice(0, exam.n)) : '', re = fakeEl(); let html = '';
+    const i = fakeEl({ value: v, defaultValue: v }), b = fakeEl({ textContent: s.name + s.id }), sc = { get innerHTML() { return html; }, set innerHTML(t) { html = t; } };
+    return fakeEl({ dataset: { sid: s.id }, i, sc, re, querySelector: q => (q === 'input' ? i : q === 'b' ? b : q === '.acsc' ? sc : q === '[data-re]' && /data-re/.test(html) ? re : null) }); });
+  const all = document.querySelectorAll, btn = (els['#acsaveall'] = fakeEl({ addEventListener: (_, f) => { btn.click = () => f({ target: btn }); } })); let next = 0;
+  document.querySelectorAll = q => (q === '.acgr' ? rows : []); els['#acdone'] = fakeEl();
+  G.wireGrade(exam, st, by, () => { next++; }, io); document.querySelectorAll = all;
+  const type = (k, v) => { rows[k].i.value = v; rows[k].i.oninput(); }, leave = async k => { rows[k].i.onblur(); await tick(); };
+  return { rows, type, leave, btn, state: k => (/저장됨|저장 중|저장 전|저장 실패/.exec(rows[k].sc.innerHTML) || [''])[0], next: () => next, draft: () => Object.keys(P.draftOf(exam.id).rows) };
+};
+const server = () => { const log = []; let fail = false, hold = null; return { log, fail: v => { fail = v; }, hold: () => { let go; hold = new Promise(ok => { go = ok; }); return () => { hold = null; go(); }; },
+  saveResult: async r => { log.push(`${r.roster_id}:${r.answers.join('')}`); if (hold) await hold; if (fail) throw new Error('Failed to fetch'); return { id: 'r-' + r.roster_id, ...r }; }, delResult: async id => { log.push('del ' + id); } }; };
+await test('답을 모두 적은 줄은 칸을 떠나면 저장, 덜 적었거나 넘친 줄과 지운 줄은 그대로', async () => {
+  const io = server(), by = { c: { id: 'r-c', ...res([1, 2, 3, 0, 0]) } }, g = gradeRows(io, by);
+  g.type(0, '1234'); await g.leave(0); assert.deepEqual(io.log, []); assert.equal(g.state(0), '저장 전'); assert.match(g.rows[0].sc.innerHTML, /4\/5/); assert.deepEqual(g.draft(), ['a']);
+  g.type(0, '123450'); await g.leave(0); assert.deepEqual(io.log, []); assert.match(g.rows[0].sc.innerHTML, /1개 더 입력/);
+  g.type(0, '1234-'); await g.leave(0); assert.deepEqual(io.log, ['a:12340']); assert.equal(g.state(0), '저장됨'); assert.equal(by.a.score, 60); assert.deepEqual(g.draft(), []); assert.equal(els['#acdone'].textContent, '2/3명 채점');
+  await g.leave(0); await g.leave(1); assert.equal(io.log.length, 1, '바뀐 것이 없으면 다시 보내지 않음');
+  g.type(2, ''); await g.leave(2); assert.equal(io.log.length, 1, '지운 답은 자동으로 지우지 않음'); assert.equal(g.state(2), '저장 전');
+});
+await test('저장에 실패한 줄만 표시하고 그 줄만 다시 저장', async () => {
+  const io = server(), g = gradeRows(io); io.fail(true); toasts.length = 0;
+  g.type(0, '11111'); await g.leave(0); g.type(1, '22222'); io.fail(false); await g.leave(1);
+  assert.deepEqual([g.state(0), g.state(1)], ['저장 실패', '저장됨']); assert.match(toasts.join(), /인터넷 연결을 확인/); assert.deepEqual(g.draft(), ['a'], '실패한 답은 이 기기에 남음');
+  g.rows[0].re.onclick(); await tick(); assert.equal(g.state(0), '저장됨'); assert.deepEqual(io.log, ['a:11111', 'b:22222', 'a:11111']); assert.deepEqual(g.draft(), []);
+});
+await test('Enter로 저장한 줄을 또 보내지 않고, 저장 중에 고치다 만 답을 빈칸으로 저장하지 않음', async () => {
+  const io = server(), g = gradeRows(io), go = io.hold(); g.type(0, '11111');
+  g.rows[0].i.onkeydown({ key: 'Enter', preventDefault: noop }); await g.leave(0); assert.deepEqual(io.log, ['a:11111']); assert.equal(g.state(0), '저장 중');
+  g.type(0, '11112'); await g.leave(0); g.type(0, '111'); go(); await tick(); await tick();
+  assert.deepEqual(io.log, ['a:11111'], '덜 적은 111을 11100으로 저장하지 않음'); assert.equal(g.state(0), '저장 전'); assert.equal(g.rows[0].i.value, '111');
+});
+await test('모두 저장: 자동 저장이 끝나길 기다렸다가 남은 줄만 보내고 성적표로, 나가기 전에도 기다림', async () => {
+  const io = server(), g = gradeRows(io), go = io.hold(); g.type(0, '11111'); g.rows[0].i.onblur(); g.type(1, '222');
+  let left = false; const w = G.pendingSaves().then(() => { left = true; }); const done = g.btn.click(); await tick(); assert.equal(g.next(), 0); assert.equal(left, false);
+  go(); await done; await w; assert.deepEqual(io.log, ['a:11111', 'b:22200']); assert.equal(g.next(), 1); assert.equal(left, true); assert.equal(G.pendingSaves(), null);
+});
+
 // ── 사진 채점 ──
 const PX = 4, paper = (html, marked) => { // 인쇄한 답안지를 그대로 그려요(칸 테두리는 빨강이라 사진의 빨강 채널에서는 하얘요)
   const w = 190 * PX, h = 267 * PX, W = w + 80, H = h + 80, data = new Uint8ClampedArray(W * H * 4).fill(255); let q = 0;
