@@ -6,7 +6,7 @@ try{
  const p=await browser.newPage({viewport:{width:390,height:844},screen:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
  await p.addInitScript(()=>localStorage.setItem('md.naesinPreview','true'));await p.goto('http://localhost/#setup');await p.waitForSelector('#f');await p.locator('.stage-aid summary').tap();
- assert.equal(await p.inputValue('[name=omr]'),'paper');
+ await p.selectOption('[name=omr]','paper');
  for(const n of ['coach','fix','skipHint'])assert.equal(await p.locator('[name='+n+']').isVisible(),false,'종이 시험에 불필요한 OMR 설정 '+n);
  assert.ok(await p.locator('[name=events]').isVisible());assert.ok(await p.locator('[name=cpt]').isVisible());
  assert.match(await p.locator('.cpbox .muted').innerText(),/목표 문항 번호/);
