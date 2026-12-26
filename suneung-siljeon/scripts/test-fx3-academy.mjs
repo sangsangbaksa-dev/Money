@@ -70,7 +70,7 @@ await test('사진 채점: 한 학생이 실패해도 나머지는 저장하고,
   assert.match(v.html(), /읽은 답안지 3장/); await v.save();
   assert.deepEqual(log, ['a', 'b', 'c']); assert.deepEqual(Object.keys(v.by), ['b', 'c']); assert.equal(v.left(), 'a'); assert.match(v.html(), /읽은 답안지 1장/); assert.equal(v.done(), 0);
   assert.match(toasts.join(), /2명을 저장했습니다. 답안지 1장은 저장하지 못했습니다\(김민준\)/); assert.match(toasts.join(), /삭제된 학생·시험/); assert.doesNotMatch(toasts.join(), /잠시 뒤 다시/);
-  gone = false; log.length = 0; await v.save(); assert.deepEqual(log, ['a'], '저장한 답안지를 또 보내지 않음'); assert.equal(v.done(), 1); assert.equal(v.left(), '');
+  gone = false; log.length = 0; toasts.length = 0; await v.save(); assert.equal(toasts.at(-1), '1명이 저장되었습니다.', '되살린 답안지만 저장할 때는 걸린 시간을 적지 않음'); assert.deepEqual(log, ['a'], '저장한 답안지를 또 보내지 않음'); assert.equal(v.done(), 1); assert.equal(v.left(), '');
 });
 await test('사진 채점: 연결이 끊기면 남은 답안지를 계속 보내지 않고 모두 남김', async () => {
   const log = []; const v = scan({ saveResult: async r => { log.push(r.roster_id); if (log.length > 1) throw new TypeError('Failed to fetch'); return r; } });
