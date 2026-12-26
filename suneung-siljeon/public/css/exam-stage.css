@@ -10,6 +10,9 @@ body[data-view=setup] #app{max-width:1120px;--stage-floor:calc(78px + env(safe-a
 @media(min-width:1000px){
   body[data-view=setup] #app{--stage-floor:18px;--stage-top:32px}
 }
+@media screen and (min-width:700px) and (max-width:999px){
+  body:not(.guest)[data-view=setup] #app{--stage-floor:18px;padding-bottom:18px}
+}
 @media(max-width:739px){
   body[data-view=setup] #app{--stage-top:16px}
 }
