@@ -1,162 +1,175 @@
 /* 학생 홈. 시험 화면의 답안지 색상은 바꾸지 않아요. */
 body[data-view=home]{
   --bg:#f5f7fc;--ink:#121f43;--ink2:#425473;--ink3:#546784;--line:#dfe6f2;--soft:#f0f4fb;
-  --acc:#2852ee;--accbtn:#2852ee;--acctx:#2149d0;--accsoft:#eaf0ff;--learn-coral:#ab480d;--learn-paper:#fff0e4;
+  --acc:#2852ee;--accbtn:#2852ee;--acctx:#2149d0;--accsoft:#eaf0ff;
 }
 @media(prefers-color-scheme:dark){
   body[data-view=home]{
     --bg:#0d1324;--ink:#f1f5ff;--ink2:#c6d1e7;--ink3:#adbbd7;--line:#2d3c58;--soft:#202c45;
-    --acc:#92afff;--accbtn:#345fed;--acctx:#aac2ff;--accsoft:#24396b;--learn-coral:#ffaea6;--learn-paper:#462e37;
+    --acc:#92afff;--accbtn:#345fed;--acctx:#aac2ff;--accsoft:#24396b;
   }
 }
-body[data-view=home] .dash-head p{color:var(--acctx);font-weight:720;margin-bottom:4px}
-body[data-view=home] .dash-head h1{font-weight:850}
-body[data-view=home] .dash-head button{box-shadow:0 2px 4px #10204403}
-body[data-view=home] .dash-goal{max-width:48%}
-.dash-goal b{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 머리말: 날짜와 제목 한 줄, 그 아래 D-day 띠. 입시 사이트처럼 남은 날이 먼저 보여요 */
+body[data-view=home] .dash-head{flex-wrap:wrap;gap:12px 10px;margin-bottom:14px}
+body[data-view=home] .dash-head p{color:var(--ink2);font-weight:650;font-size:13px;margin:0 0 2px}
+body[data-view=home] .dash-head h1{font-weight:850;font-size:24px}
+body[data-view=home] .dash-account{width:44px}
+body[data-view=home] .dash-goal{order:3;flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 12px;justify-content:stretch;min-height:68px;padding:12px 20px;text-align:left;color:var(--bg);background:var(--mark);border:0;border-radius:var(--r)}
+.dash-goal>.ic:first-child{display:none}
+.dash-goal span{grid-area:1/1;font-size:16px;font-weight:750;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.dash-goal::after{content:attr(data-date);grid-area:2/1;font-size:12.5px;font-weight:550;opacity:.75;line-height:1.3}
+.dash-goal b{grid-area:1/2/3/3;font-size:40px;line-height:1;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dash-goal>.ic:last-child:not(:first-child){grid-area:1/2/3/3;width:20px;height:20px}
+@media(prefers-color-scheme:dark){body[data-view=home] .dash-goal{background:var(--soft);color:var(--ink)}}
+@media screen and (min-width:700px){
+  body[data-view=home] .dash-head h1{font-size:30px}
+  body[data-view=home] .dash-goal{min-height:88px;padding:16px 28px}
+  .dash-goal span{font-size:20px}.dash-goal b{font-size:56px}
+  .dash-goal::after{font-size:14px}
+}
 .homequick a.qa{color:var(--ink);text-decoration:none}
-.learn-launch{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,31%,310px);gap:var(--gap)}
-.learn-focus{
-  position:relative;isolation:isolate;overflow:hidden;min-width:0;border-radius:var(--r3);color:white;container:lesson / inline-size;
-  display:flex;align-items:center;background:linear-gradient(116deg,#153cbd 0%,#2852ee 58%,#6e9aff);
-}
-.learn-focus::before{
-  content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);
-  background-size:28px 28px;mask-image:linear-gradient(124deg,transparent 35%,#000b 78%);
-}
-.learn-copy{position:relative;width:59%;min-width:0;padding:27px 2px 27px 5%;z-index:1}
+
+/* 오늘 할 일 하나 + 모의고사 시작: 한 장에 이어 붙여요 */
+.learn-launch{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,31%,310px);background:var(--card);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;box-shadow:var(--sh2);margin-bottom:12px}
+.learn-focus{position:relative;min-width:0;container:lesson / inline-size;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:24px 20px 24px 34px}
+/* 답안지 가장자리의 타이밍 마크 */
+.learn-focus::before{content:"";position:absolute;left:12px;top:18px;bottom:18px;width:8px;background:repeating-linear-gradient(var(--mark) 0 5px,#0000 5px 13px);opacity:.85}
+.learn-copy{min-width:0;flex:1}
 .learn-focus p{margin:0}
-.learn-label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:690;color:#e9f2ff;letter-spacing:-.02em;overflow-wrap:anywhere}
-.learn-label .ic{width:18px;height:18px}
+.learn-label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:750;color:var(--omrred);overflow-wrap:anywhere}
+.learn-label .ic{width:18px;height:18px;flex:none}
 .learn-label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.learn-focus h2{font-size:30px;font-size:clamp(23px,5.8cqw,36px);line-height:1.2;letter-spacing:-.052em;margin:11px 0 8px;font-weight:850;overflow-wrap:anywhere;text-wrap:balance}
-.learn-detail{font-size:15px;line-height:1.56;color:#f1f6ff;letter-spacing:-.017em;overflow-wrap:anywhere;text-wrap:pretty}
-.learn-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:22px}
-.learn-focus #now-go{
-  display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;padding:10px 20px;
-  border-radius:13px;background:#fff;color:#133db7;letter-spacing:-.03em;font-size:16px;
-  font-weight:820;box-shadow:0 6px 18px #102d9326;transition:transform .2s var(--ease),background .2s;
-}
+.learn-focus h2{font-size:30px;font-size:clamp(24px,7cqw,40px);line-height:1.2;letter-spacing:-.052em;margin:8px 0 6px;font-weight:850;overflow-wrap:anywhere;text-wrap:balance}
+.learn-detail{font-size:14.5px;line-height:1.55;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
+.learn-actions{margin-top:16px}
+.learn-focus #now-go{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:10px 22px;border-radius:14px;background:var(--accbtn);color:#fff;font-size:16px;font-weight:800;box-shadow:0 10px 22px -12px var(--accbtn);transition:transform .2s var(--ease),filter .2s}
 .learn-focus #now-go .ic{width:18px;height:18px;stroke-width:2.2}
-.learn-actions #quick-five{min-height:44px;padding-inline:5px;font-size:14px;font-weight:690;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#cfddff9e}
-.learn-actions button:focus-visible{outline:3px solid white;outline-offset:4px}
-.learn-art{position:absolute;inset:50% 4.5% auto auto;transform:translateY(-50%);width:36%;max-width:202px;pointer-events:none;user-select:none}
-.learn-art::before{content:"";position:absolute;inset:8% 2% -3%;border-radius:50%;background:linear-gradient(155deg,#f8fbff,#d6e7ff);
-  box-shadow:0 0 0 12px #ffffff21,0 0 0 32px #ffffff0d}
-.learn-art img{position:relative;display:block;width:100%;height:auto;filter:drop-shadow(0 9px 10px #1031983a)}
-.learn-art[data-pose=happy]::after{content:"";position:absolute;top:4%;right:2%;width:16%;aspect-ratio:1;background:#ffba63;
-  clip-path:polygon(50% 0,63% 36%,100% 50%,63% 64%,50% 100%,37% 64%,0 50%,37% 36%)}
-.learn-modes{
-  min-width:0;display:flex;flex-direction:column;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--sh);padding:14px 19px 18px;
-}
+.learn-focus #now-go:focus-visible{outline:3px solid var(--acctx);outline-offset:3px}
+.learn-art{flex:none;width:clamp(92px,28cqw,190px);align-self:flex-end;margin-bottom:-6px;pointer-events:none;user-select:none}
+.learn-art img{display:block;width:100%;height:auto}
+.learn-modes{min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line);padding:12px 18px 18px}
 .learn-cap,.learn-cap button,.learn-picks button{display:flex;align-items:center}
 .learn-cap{justify-content:space-between;gap:6px}
-.learn-cap h2{font-size:17px;font-weight:800;letter-spacing:-.04em}
-.learn-cap button{font-size:13px;font-weight:720;gap:4px;color:var(--acctx);min-height:44px}
+.learn-cap h2{font-size:16px;font-weight:800}
+.learn-cap button{font-size:13px;font-weight:720;gap:4px;color:var(--ink2);min-height:44px}
 .learn-cap .ic{width:16px;height:16px}
-.learn-picks{display:grid;flex:1;grid-template-rows:1fr 1fr;gap:9px}
-.learn-picks button{gap:11px;text-align:left;min-width:0;border:1px solid transparent;border-radius:14px;background:var(--bg);padding:13px;transition:background .2s,border-color .2s}
-.learn-picks .ic:first-child{width:38px;height:38px;border-radius:12px;background:var(--accsoft);color:var(--acctx);padding:8px}
-.learn-picks button:last-child .ic:first-child{background:var(--learn-paper);color:var(--learn-coral)}
-.learn-picks .ic:last-child{width:17px;height:17px;margin-left:auto;color:var(--ink2)}
+.learn-picks{display:grid;flex:1;grid-template-rows:1fr 1fr;gap:8px}
+.learn-picks button{gap:11px;text-align:left;min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;transition:background .2s,border-color .2s,transform .2s var(--ease)}
+.learn-picks button:active{transform:scale(.98)}
+.learn-picks .ic:first-child{width:36px;height:36px;border-radius:11px;background:var(--soft);color:var(--ink);padding:8px;flex:none}
+.learn-picks .ic:last-child{width:17px;height:17px;margin-left:auto;color:var(--ink3);flex:none}
 .learn-picks b,.learn-picks small{display:block}
+.learn-picks span{min-width:0}
 .learn-picks b{font-size:16px;line-height:1.35;font-weight:780;letter-spacing:-.035em}
-.learn-picks small{font-size:12.5px;font-weight:530;letter-spacing:-.02em;margin-top:3px;color:var(--ink2)}
-@container lesson (max-width:510px){
-  .learn-art{width:37%;right:4%}
-  .learn-copy{padding:22px 0 22px 5%;width:57%}
-  .learn-detail{font-size:14px}
-  .learn-actions{gap:6px;margin-top:18px}
-  .learn-focus #now-go{min-height:45px;font-size:15px;padding:10px 14px;gap:8px}
-}
-@container lesson (max-width:400px){
-  .learn-art{width:38%;right:3.5%}
-  .learn-art::before{box-shadow:0 0 0 8px #ffffff21,0 0 0 20px #ffffff0d}
-  .learn-copy{padding:20px 0 20px 5.5%;width:57%}
-  .learn-focus h2{font-size:clamp(20px,6.5cqw,25px);margin:8px 0}
-  .learn-detail,.learn-label{font-size:13px}
-  .learn-label .ic{width:15px;height:15px}
-  .learn-actions{gap:0 4px;margin-top:15px}
-  .learn-focus #now-go{font-size:14px;padding:9px 11px;gap:6px}
-  .learn-actions #quick-five{font-size:13px}
-}
-@container lesson (max-width:360px){
-  .learn-actions:has(#quick-five) #now-go{padding-inline:7px;font-size:13px}
-  .learn-actions:has(#quick-five) .ic{display:none}
-  .learn-actions #quick-five{padding-inline:1px;margin-left:3px}
-}
-/* 순공과 과제 */
-body[data-view=home] .dash-stats{box-shadow:var(--sh)}
-body[data-view=home] .dash-stats button{min-height:48px}
-body[data-view=home] .dash-stats b{font-weight:760;font-variant-numeric:tabular-nums}
-body[data-view=home] .dash-stats button:nth-child(2) .ic{color:var(--learn-coral);background:var(--learn-paper)}
-body[data-view=home] .dash-stats button:nth-child(3) .ic{color:var(--ok);background:var(--oksoft)}
+.learn-picks small{font-size:12.5px;margin-top:2px;color:var(--ink2)}
+
+/* 오늘 수치 세 칸 */
+body[data-view=home] .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:var(--sh);margin-bottom:var(--gap)}
+body[data-view=home] .dash-stats button{min-height:52px}
+body[data-view=home] .dash-stats button+button{border-left:1px solid var(--line)}
+body[data-view=home] .dash-stats b{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+body[data-view=home] .dash-stats .ic{background:var(--soft);color:var(--ink)}
+
+/* 할 일·순공, 일정·목표: 두 칸씩 한 면에 선으로 나눠요 */
+body[data-view=home] .dash-grid{gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;box-shadow:var(--sh)}
+body[data-view=home] .dash-grid>.card{border:0;border-radius:0;box-shadow:none;background:none;margin:0;transform:none}
+body[data-view=home] .dash-grid>.card+.card{border-top:1px solid var(--line)}
+@media screen and (min-width:700px){body[data-view=home] .dash-grid>.card+.card{border-top:0;border-left:1px solid var(--line)}}
+body[data-view=home] .dash-grid .nextcard::before{display:none}
+body[data-view=home] .dash-grid .nextcard{padding-left:22px}
 body[data-view=home] #task-add input{border-color:var(--line)}
+body[data-view=home] #task-add button{background:var(--mark);color:var(--bg)}
 body[data-view=home] #task-count{font-variant-numeric:tabular-nums}
-body[data-view=home] .dash-title .link{min-height:44px}
-body[data-view=home] .dash-total.learn-empty{margin:12px 0 18px;flex-wrap:wrap}
-body[data-view=home] .dash-total.learn-empty b{font-size:14px;color:var(--ink2);font-weight:520;letter-spacing:-.015em}
+body:is([data-view=home],[data-view=records]) :is(.dash-title,.ch,.rec) .link{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+body[data-view=home] .dash-total.learn-empty{margin:8px 0 12px;flex-wrap:wrap}
+body[data-view=home] .dash-total.learn-empty b{font-size:14px;color:var(--ink2);font-weight:520}
 body[data-view=home] .dash-week.learn-empty button{min-height:52px;align-items:center;border-radius:11px;gap:3px;padding:7px 0}
 body[data-view=home] .dash-week.learn-empty i{width:10px;height:10px;border-radius:50%;background:var(--line)}
 body[data-view=home] .dash-week.learn-empty span{min-height:0}
 body[data-view=home] .dash-week.learn-empty [aria-pressed=true]{background:var(--accsoft)}
 body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var(--acc)}
-@media(max-width:730px){
+
+/* 학습 도구(홈·실전쌤): 휴대폰은 한 면에 줄로, 넓은 화면은 한 줄에 나란히(개수가 달라도 빈칸이 없어요) */
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick){display:flex;flex-direction:column;gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;box-shadow:var(--sh)}
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:1px;align-items:center;min-height:64px;padding:11px 16px;border:0;border-radius:0;box-shadow:none;background:none;transform:none}
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa+.qa{border-top:1px solid var(--line)}
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa .ic{grid-row:span 2;margin:0}
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa:focus-visible{box-shadow:inset 0 0 0 2px var(--acctx)}
+@media screen and (min-width:700px){
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick){flex-direction:row}
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa{flex:1 1 0;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;align-content:start;align-items:start;row-gap:6px;padding:16px 14px}
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa+.qa{border-top:0;border-left:1px solid var(--line)}
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa .ic{grid-row:auto;margin-bottom:4px}
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick) .qa b{word-break:keep-all}
+}
+
+@media screen and (max-width:730px){
   .learn-launch{grid-template-columns:minmax(0,1fr)}
-  .learn-modes{padding:6px 14px 14px;gap:3px}
+  .learn-modes{border-left:0;border-top:1px solid var(--line);padding:4px 14px 14px;gap:2px}
   .learn-picks{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
 }
-@media(max-width:500px){
-  .learn-modes{padding:6px 11px 12px}
-  .learn-cap{padding:0 4px}
-  .learn-cap h2{font-size:16px}
-  .learn-picks button{padding:12px 10px;gap:8px}
+@media screen and (max-width:500px){
+  .learn-focus{padding:18px 12px 18px 30px}
+  .learn-focus::before{left:11px;top:14px;bottom:14px}
+  .learn-art{width:96px}
+  .learn-label{font-size:13px}
+  .learn-detail{font-size:13.5px}
+  .learn-actions{margin-top:12px}
+  .learn-cap{padding:0 2px}
+  .learn-picks button{padding:11px 10px;gap:8px;min-height:62px}
   .learn-picks .ic:first-child{width:32px;height:32px;padding:6px;border-radius:10px}
   .learn-picks .ic:last-child{display:none}
   .learn-picks b{font-size:15px}
   .learn-picks small{font-size:11.5px}
-  body[data-view=home] .dash-stats{padding:12px 2px;row-gap:13px}
-  body[data-view=home] .dash-stats b{font-size:15px}
+  body[data-view=home] .dash-stats{padding:10px 0}
+  body[data-view=home] .dash-stats button{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding:0 4px}
+  body[data-view=home] .dash-stats .ic{display:none}
   body[data-view=home] .dash-stats span{font-size:12px}
+  body[data-view=home] .dash-stats b{font-size:20px}
 }
-@media(max-width:355px){
+@media screen and (max-width:359px){
+  .learn-art{display:none}
   .learn-picks button{padding:10px 7px;gap:5px}
   .learn-picks .ic:first-child{width:27px;height:27px;padding:5px}
   .learn-picks small{font-size:11px}
-  body[data-view=home] .dash-stats button{padding:0 8px;gap:2px 5px}
-  body[data-view=home] .dash-stats .ic{width:30px;height:30px;padding:6px}
+  .dash-goal b{font-size:34px}
 }
 @media(hover:hover){
-  .learn-focus #now-go:hover{background:#f1f6ff;transform:translateY(-2px)}
-  .learn-actions #quick-five:hover{text-decoration-color:white}
-  .learn-picks button:hover{border-color:var(--acc);background:var(--card)}
+  .learn-focus #now-go:hover{filter:brightness(1.08);transform:translateY(-2px)}
+  .learn-picks button:hover{border-color:var(--ink)}
   .learn-cap button:hover{text-decoration:underline}
+  :is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick,body[data-view=tools] .quick.tools) .qa:hover{background:var(--soft);transform:none;box-shadow:none}
 }
 [data-view=score] .result .wrong{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));column-gap:12px}
-/* 작은 화면의 홈 목표일·계정·기록이 잘리지 않게 해요. */
-@media(max-width:319px){
+/* 아주 좁은 화면(확대 포함)에서도 잘리지 않게 해요. */
+@media screen and (max-width:319px){
   body[data-view=home] #app{--px:8px}
-  body[data-view=home] .dash-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
-  .dash-head>div{grid-column:1 / -1}
-  body[data-view=home] .dash-goal{max-width:none}
-  .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere}
-  .learn-art{display:none}
-  .learn-copy{width:100%;padding:16px 13px}.learn-focus{background:linear-gradient(116deg,#153cbd,#2852ee)}
-  .learn-actions button{width:100%;padding-inline:8px}
+  body[data-view=home] .dash-goal{padding:10px 12px}
+  .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  .learn-focus{padding:14px 10px 14px 24px}.learn-focus::before{left:8px}
+  .learn-focus #now-go{width:100%;padding-inline:8px}
   body[data-view=home] :is(.learn-cap,.dash-title,.dash-total,.plusbar){flex-wrap:wrap;gap:4px 8px}
-  .learn-cap{padding:6px 0 0}
-  .learn-picks,.homequick.quick:not(.fcentry){grid-template-columns:minmax(0,1fr)}
-  .homequick .qa:last-child:nth-child(odd){grid-column:auto}
-  body[data-view=home] .dash-stats button{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding-inline:3px}
-  .dash-grid .card{padding:12px 9px}
+  .learn-picks{grid-template-columns:minmax(0,1fr)}
+  body[data-view=home] .dash-stats b{font-size:16px}
+  body[data-view=home] .dash-grid>.card{padding:12px 9px}
   .dash-week{margin-inline:-5px;gap:0}
   .dash-week small{font-size:11px}
-  .dash-grid .nextcard{flex-wrap:wrap}
+  body[data-view=home] .dash-grid .nextcard{flex-wrap:wrap}
   .dash-grid .nextex b{white-space:normal;overflow-wrap:anywhere}
 }
 @media(prefers-reduced-motion:reduce){
   .learn-focus #now-go,.learn-picks button{transition:none;transform:none}
 }
 
-/* 실전 응시 중심: 세 가지 요약 지표. 콕이 마스코트는 유지합니다. */
-body[data-view=home] .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 도구 모음: 묶음마다 한 면, 도구는 선으로 나눈 줄. 19개가 카드 벽이 되지 않게 */
+body[data-view=tools] .quick.tools{gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
+body[data-view=tools] .quick.tools .qa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:1px;align-items:center;align-content:center;min-height:64px;padding:11px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none;transform:none;margin:0 0 -1px}
+body[data-view=tools] .quick.tools .qa[hidden]{display:none}
+body[data-view=tools] .quick.tools .qa .ic{grid-row:span 2;margin:0}
+body[data-view=tools] .quick.tools .qa:focus-visible{box-shadow:inset 0 0 0 2px var(--acctx)}
+@media screen and (min-width:640px){body[data-view=tools] .quick.tools .qa{border-right:1px solid var(--line)}}
+/* 줄로 바꾼 도구는 설명을 끝까지 보여요 */
+:is(body[data-view=home] .homequick.quick,body[data-view=ai] .aitiles.quick,body[data-view=tools] .quick.tools) .qa span{display:block;overflow:visible;overflow-wrap:anywhere;word-break:keep-all}
+body[data-view=tools] .quick.tools.tools{grid-template-columns:minmax(0,1fr)}
+@media screen and (min-width:640px){body[data-view=tools] .quick.tools.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media screen and (min-width:1000px){body[data-view=tools] .quick.tools.tools{grid-template-columns:repeat(3,minmax(0,1fr))}}

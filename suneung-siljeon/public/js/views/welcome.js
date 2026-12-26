@@ -21,10 +21,10 @@ export function welcome() {
   </header>
   <section class="install-hero" aria-labelledby="install-title">
     <div>
-      <p>2028학년도 수능 · 내신</p>
-      <h1 id="install-title">본령이 울릴 때부터<br><span>시험이 끝날 때까지.</span></h1>
+      <p>2028학년도 수능, 내신</p>
+      <h1 id="install-title">수능 시간표대로<br>푸는 모의고사</h1>
       <a href="./#setup" class="btn pri big">실전 모의고사 시작 ${icon('arrow')}</a>
-      <small>시험 설정부터 시작하세요.</small>
+      <small>OMR 마킹 · 시험장 소리 · 자동 채점 · 오답노트</small>
     </div>
     <img src="img/exam-morning.webp" width="1536" height="1024" alt="고사실 시계와 시험 책상" fetchpriority="high">
   </section>
@@ -33,7 +33,7 @@ export function welcome() {
     <a href="2028.html">${icon('study')}2028 시간표</a>
   </nav>
   <section class="install-choices">
-    <h2>${member ? '오늘의 연습' : '무료 가입 후 시작하기'}</h2>
+    <h2>${member ? '바로 가기' : '무료 가입 후 시작하기'}</h2>
     <div>${choices.map(([go, ic, title, lead]) => `<button data-go="${go}">${icon(ic)}<span><b>${title}</b><small>${lead}</small></span>${icon('arrow')}</button>`).join('')}</div>
   </section>
   <section class="lp-sec lp-price"><h2>요금</h2>

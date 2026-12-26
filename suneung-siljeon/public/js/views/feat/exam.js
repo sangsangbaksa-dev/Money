@@ -35,6 +35,19 @@ export function register(api) {
   const lastOf = l => l[l.length - 1];
 
   // ═════════ 1. 시간 배분 플래너 ═════════
+  // 휴지통을 빠르게 두 번 눌러도 하나만 지우고, 되돌리기 알림을 붙여요
+  let lastDel = -1e9;
+  // open()은 [목록, 저장하고 다시 그리기]예요. 되돌릴 때 새로 읽어서 그 사이에 고친 것은 남겨요
+  const removeAt = (open, i) => {
+    if (performance.now() - lastDel < 400) return;
+    lastDel = performance.now();
+    const [list, done] = open(), [gone] = list.splice(i, 1); done();
+    const view = document.body.dataset.view;
+    toast('삭제했습니다', '', () => {
+      if (document.body.dataset.view !== view) return toast('화면이 바뀌어 되돌리지 않았습니다');
+      const [now, redo] = open(); now.splice(Math.min(i, now.length), 0, gone); redo();
+    });
+  };
   const PACE_KEY = 'ex.pace';
   let paceDraft = null;
   const presets = () => {
@@ -132,16 +145,28 @@ export function register(api) {
     drawSegs(); refresh();
 
     const field = (id, k, isNum) => $(id).addEventListener('input', e => { d[k] = isNum ? num(e.target.value) : e.target.value; refresh(); });
-    field('#exp-name', 'name'); field('#exp-subj', 'subj'); field('#exp-total', 'total', 1); field('#exp-q', 'q', 1); field('#exp-buf', 'buf', 1); field('#exp-start', 'start'); field('#exp-parts', 'parts', 1);
+    field('#exp-name', 'name'); field('#exp-subj', 'subj');
+    // 저장한 계획을 연 채 과목을 바꾸면 새 계획이에요. 원래 계획을 덮어쓰지 않아요
+    $('#exp-subj').addEventListener('change', () => {
+      const saved = plans.find(p => p.id === d.id);
+      if (!saved || saved.subj === d.subj) return;
+      d.id = ''; if (d.name === saved.name) $('#exp-name').value = d.name = (d.subj || '시험') + ' 시간 배분';
+      // 화면을 다시 그리면 바로 누른 저장 버튼이 바뀌어 첫 클릭이 사라져요. 달라진 곳만 고쳐요
+      $('#exp-save').textContent = '계획 저장'; $('.ex-cur')?.classList.remove('ex-cur');
+      $$('[data-pre]').forEach(b => b.classList.toggle('on', P[+b.dataset.pre].name === d.subj));
+    }); field('#exp-total', 'total', 1); field('#exp-q', 'q', 1); field('#exp-buf', 'buf', 1); field('#exp-start', 'start'); field('#exp-parts', 'parts', 1);
     $('#exp-mode').onchange = e => { d.mode = e.target.value; };
     segBox.addEventListener('input', e => { const t = e.target; if (!t.dataset.si) return; d.segs[+t.dataset.si][t.dataset.sf] = num(t.value); refresh(); });
     segBox.addEventListener('change', e => { const t = e.target; if (t.dataset.sf !== 'to') return; const ri = $$('[data-sf="to"]', segBox).indexOf(t); drawSegs(); $$('[data-sf="min"]', segBox)[ri]?.focus(); });
-    segBox.addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b || d.segs.length < 2) return; d.segs.splice(+b.dataset.sdel, 1); drawSegs(); refresh(); $$('[data-sdel]', segBox)[Math.min(+b.dataset.sdel, d.segs.length - 1)]?.focus(); });
+    segBox.addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b || d.segs.length < 2) return; const at = +b.dataset.sdel; removeAt(() => [d.segs, () => { if (paceDraft !== d) return; drawSegs(); refresh(); $$('[data-sdel]', segBox)[Math.min(at, d.segs.length - 1)]?.focus(); }], at); });
     $('#exp-add').onclick = () => { const last = lastOf(d.segs); if (num(last?.to) >= 200) return toast('200번까지만 나눌 수 있습니다'); d.segs.push({ to: Math.min(200, Math.max(num(last?.to) + 5, num(d.q))), min: 10 }); drawSegs(); refresh(); $$('[data-sf="to"]', segBox).pop()?.focus(); };
     $('#exp-auto').onclick = () => { d.segs = autoSegs(num(d.q), Math.max(1, num(d.total) - num(d.buf)), num(d.parts) || 4, d.mode); drawSegs(); refresh(); toast('구간을 새로 나눴습니다'); };
-    $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = d.id; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); $$('[data-pre]')[+b.dataset.pre]?.focus(); }));
+    $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = p.name === d.subj ? d.id : ''; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); $$('[data-pre]')[+b.dataset.pre]?.focus(); }));
     $('#exp-save').onclick = () => {
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
+      if (d.segs.some(s => num(s.min) < 0)) return toast('구간 시간은 0분 이상으로 입력해 주세요');
+      const saved = plans.find(p => p.id === d.id);
+      if (saved && saved.subj !== d.subj) d.id = '';
       const all = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
       if (!d.id) d.id = uid();
       d.name = String(d.name || '').trim().slice(0, 40) || (d.subj || '시험') + ' 시간 배분';

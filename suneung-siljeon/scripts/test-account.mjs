@@ -57,6 +57,12 @@ try {
   await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
   await go('account').catch(() => {}); if (await p.$('.dlg [data-a="1"]')) await p.click('.dlg [data-a="1"]'); await view('account');
   await putFile(); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m2 = await p.textContent('.dlg'); ok('보던 시험·쓰던 글·시험지 파일이 있으면 함께 알림', /이 기기에만 있는 보던 시험, 쓰던 글, 넣어 둔 시험지 파일, 시험 불안 상담 기록도/.test(m2), m2);
+  // 하루 돌아보기·한 줄 회고에 적다 만 글만 있어도 알려요. 날짜만 남은 빈 초안은 세지 않아요
+  for (const [k, v, has] of [['reflectDraft', { d: day, learn: '적던 글', stuck: '', next: '', base: '["","",""]', old: [] }, true], ['diaryDraft', { [day]: { p: '', r: '적던 회고', base: '["",""]' } }, true], ['reflectDraft', { d: day, learn: '', stuck: '', next: '', base: '["a","",""]', old: [] }, false]]) {
+    await p.click('.dlg [data-a="0"]'); await p.waitForSelector('.dlg', { state: 'detached' });
+    await p.evaluate(([k, v]) => { for (const x of ['ai2.essayDraft', 'fcDraft', 'reflectDraft', 'diaryDraft']) localStorage.removeItem('md.' + x); localStorage.setItem('md.' + k, JSON.stringify(v)); }, [k, v]);
+    await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m = await p.textContent('.dlg'); ok(`${k} ${has ? '있음' : '빈 칸'}`, m.includes('쓰던 글') === has, m);
+  }
   await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#auth'); ok('로그아웃하면 기기에서 지워짐', !(await ls('md.records')) && !(await ls('md.ai2.mental')) && !(await ls('md.examRun')));
   await waitForResolved(p, async () => !(await (await import('/js/lib/paper.js')).loadPaper('t1')), null, { timeout: 5000 }); ok('로그아웃하면 시험지 파일도 지워짐', !(await hasFile()));
   const rest = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('md.')).map(k => k.slice(3))); ok('쓰던 글은 지워지고 화면 설정과 이 기기의 체험 날짜만 남음', Object.keys(LEFT).every(k => !rest.includes(k)) && Object.keys(STAY).every(k => rest.includes(k)), rest.join());

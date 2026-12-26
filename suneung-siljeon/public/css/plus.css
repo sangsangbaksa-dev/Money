@@ -33,7 +33,7 @@
 .plusbar.end em{color:var(--ink);border-color:var(--line)}
 
 /* 소개 화면 요금 카드: 가격 숫자는 테마처럼 세리프, 고른 카드는 잉크 선 */
-.lp-p{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.1;letter-spacing:-.02em}
+.lp-p{font-weight:800;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.045em}
 .lp-plans .card.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 
 /* 결과 화면 플러스 안내: 틀린 문항 아래 작은 카드. 왼쪽 빨간 선 하나, 납작하게 */

@@ -67,6 +67,7 @@ export async function checkMobile(browser, base) {
     await page.tap('#review-today');
     await page.waitForSelector('body[data-view=notes]');
     assert.equal(await page.locator('.nlist article').count(), 2);
+    await page.locator('.nlist details.more > summary').first().tap();
     await page.locator('.nlist [data-toggle]').first().tap();
     assert.equal(await page.locator('.nlist article').count(), 1);
     assert.equal(await page.getAttribute('.seg .on', 'data-st'), 'due');

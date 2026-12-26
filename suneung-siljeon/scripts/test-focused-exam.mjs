@@ -16,7 +16,7 @@ try {
   assert.doesNotMatch(await p.locator('body').innerText(),/30초 마킹|10문항 마킹|친구 초대|마킹 연습/);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'landing overflow');
   if(process.env.SS_SCREENSHOTS)await p.screenshot({path:`/tmp/ss303-landing-${width}.png`,fullPage:true});
-  await p.locator('.mast a[href="./#setup"]').click();await p.waitForSelector('#f');
+  await p.locator('.hero a[href="./#setup"]').click();await p.waitForSelector('#f');
   assert.deepEqual(await p.locator('[name=omr] option').evaluateAll(es=>es.map(e=>e.value)),['digital','paper']);
   await p.goto('http://localhost/#home');await p.waitForSelector('#now-go');
   assert.equal(await p.locator('[data-go=drill],[data-go=room],[data-go=challenge]').count(),0);

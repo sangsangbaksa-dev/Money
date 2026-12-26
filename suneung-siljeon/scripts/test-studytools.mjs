@@ -42,8 +42,8 @@ await check('오답 복습: 옛 졸업 기록은 되살아나지 않음', { reco
 });
 await check('주간 리포트: 버튼으로 해결하면 세고, 되돌리면 뺌', { records: [rec], noteF: { st: 'open' } }, async p => {
   const count = async () => { await p.nav('st-report'); return (await p.locator('.st-rtiles .tile').nth(3).locator('b').innerText()).replace(/\s+/g, '').split('개')[0]; };
-  await p.nav('notes'); await p.click('[data-toggle]'); assert.equal(await count(), '1');
-  await p.nav('notes'); await p.click('[data-st=done]'); await p.click('[data-toggle]'); assert.equal(await count(), '0');
+  await p.nav('notes'); await p.click('details.more > summary'); await p.click('[data-toggle]'); assert.equal(await count(), '1');
+  await p.nav('notes'); await p.click('[data-st=done]'); await p.click('details.more > summary'); await p.click('[data-toggle]'); assert.equal(await count(), '0');
   await p.put('notes', { 'r1:7': { status: 'open', solved: d(0) } }); assert.equal(await count(), '0'); // 예전에 남은 표시
 });
 await check('백지 복습: 과목이 다르면 같은 주제 이름도 따로', { blank: [{ id: 'a', d: d(-2), subj: '수학', topic: '1단원', score: 30 }, { id: 'b', d: d(-1), subj: '영어', topic: '1단원', score: 40 }] }, async p => {
@@ -58,7 +58,7 @@ await check('오답노트: 한 문항을 맞혀도 다른 문항에 적던 답�
   // 창을 기다리는 준비(브라우저에 알리기)가 끝나기 전에 글쇠가 먼저 가면 창을 놓치므로, 먼저 기다리기 시작하고 초점을 확인한 다음 눌러요
   const pick = '[data-id="m1:22"] label.file';
   for (const key of ['Enter', 'Space']) {
-    await p.nav('notes'); const opened = p.waitForEvent('filechooser'); opened.catch(() => {});
+    await p.nav('notes'); if (!await p.locator('[data-id="m1:22"] details.more[open]').count()) await p.click('[data-id="m1:22"] details.more > summary'); const opened = p.waitForEvent('filechooser'); opened.catch(() => {});
     await p.focus(pick); assert.ok(await p.evaluate(s => document.activeElement?.matches(s), pick), `${key}: 사진 단추에 초점이 없음`);
     await p.keyboard.press(key); await opened;
   }

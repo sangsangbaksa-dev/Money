@@ -15,13 +15,19 @@ export const fileKeys = inp => {
 export const badPhoto = f => (f?.size > 30e6 ? '사진이 너무 큽니다. 30MB보다 작은 사진으로 다시 선택해 주세요.' : '사진을 읽을 수 없습니다. JPG나 PNG 사진으로 다시 선택해 주세요.');
 // 문항 하나를 끝내 목록을 다시 그려도 다른 문항에 적던 답·고른 사진·커서는 그대로 돌려놔요. 다시 그린 뒤에 부를 함수를 돌려줘요
 const cardKey = c => c.dataset.id || c.dataset.pid;
+// 접힌 '정리하기' 한 줄. 첫 줄은 어느 시험의 문항인지, 둘째 줄은 이미 적어 둔 것
+export const foldHTML = (meta, sum, body) => `<details class="more"><summary><span class="nsum"><small>${meta}</small><em ${sum ? '' : 'hidden'}>${sum}</em></span><span class="nmore">정리하기</span></summary><div class="nbody">${body}</div></details>`;
+export const sumText = w => [w.unit, ...(w.tags || []), w.memo && `메모: ${w.memo}`, w.ai && !w.pid && '해설', w.sim && '비슷한 문제'].filter(Boolean).join(' · ');
+export function paintSum(card, w) { const el = $('.nsum em', card); if (!el || !w) return; el.textContent = sumText(w); el.hidden = !el.textContent; }
 export function holdTyped() {
   const a = document.activeElement, ac = a?.closest?.('.note');
+  const opened = new Set($$('.note').filter(c => $('details.more', c)?.open).map(cardKey)); // 펼쳐 둔 문항은 다시 그려도 그대로
   const held = $$('.note').filter(c => !$('.res', c)?.textContent).map(c => ({ k: cardKey(c), n: $('.retry input', c)?.name, v: $('.retry input', c)?.value, f:$('input[type=file]', c)?.files })).filter(x => x.v || x.f?.length);
   const at = ac && a.name ? { k: cardKey(ac), n: a.name, s: a.selectionStart, e: a.selectionEnd } : null;
   return () => {
-    if (!held.length && !at) return;
     const now = new Map($$('.note').map(c => [cardKey(c), c]));
+    for (const k of opened) { const d = now.has(k) && $('details.more', now.get(k)); if (d) d.open = true; }
+    if (!held.length && !at) return;
     for (const { k, n, v, f } of held) {
       const c = now.get(k); if (!c) continue;
       const i = $('.retry input', c), p = $('input[type=file]', c);
@@ -93,16 +99,43 @@ export function bindPhoto() {
 // 오답노트 "사진 풀이" 칸
 export function photoNoteCard(w) {
   const dd = dayDiff(w.due), isNum = !(w.mc && /^[1-5]$/.test(w.k)), show = v => (isNum ? esc(v) : circ(v));
-  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-pid="${esc(w.id)}" style="--sc:var(--navy)">
-    <div class="nh"><span class="qn">${icon('camera')}</span><div><b><i class="sdot" aria-hidden="true"></i>${esc(w.subject)} 사진 문제</b><small>${esc(w.title || '실전쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}</small></div>${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
-    ${w.status === 'open' && w.k ? `<div class="retry"><span class="muted">다시 풀어 보기</span>${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
-      : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div><p class="res"></p>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
-      : w.status === 'open' ? `<div class="retry"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div><p class="res"></p>` : ''}
+  const retry = w.status === 'open' && w.k ? `<div class="retry">${isNum ? `<input name="ans" inputmode="numeric" placeholder="답 입력" aria-label="답"><button class="btn pri" data-chk="">확인</button>`
+      : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
+      : w.status === 'open' ? `<div class="retry key"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div>` : '<p class="res"></p>';
+  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-pid="${esc(w.id)}">
+    <div class="nwrap"><div class="nmain"><div class="nh nno"><span class="qn">${icon('camera')}</span><b>${esc(w.subject)}<i class="vh"> 사진 문제</i></b></div>${retry}${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
+    ${w.status === 'open' ? '<p class="res" role="status"></p>' : ''}
+    ${foldHTML(`${esc(w.title || '실전쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}`, esc(sumText({ ...w, pid: 1 })), `
     <details class="sol"><summary>실전쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
     ${w.sim ? `<div class="aiout simout"><b>비슷한 문제</b><br>${richQ(w.sim)}</div>` : ''}
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="어디서 막혔는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
-    <div class="row"><button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button><button class="link" data-del="1">지우기</button></div>
+    <div class="row nfoot"><button class="link" data-toggle="1">${w.status === 'open' ? '풀지 않고 해결로 옮기기' : '다시 풀 문항으로 되돌리기'}</button><button class="link danger" data-del="1">지우기</button></div>`)}</div>
   </article>`;
+}
+
+// 누른 버블을 사인펜으로 칠하거나(정답), 빨갛게 흔들어요(오답)
+export function inkAnswer(card, b, ok) {
+  if (b.dataset.try === undefined) return;
+  $$('[data-try]', card).forEach(x => x.classList.remove('on', 'miss'));
+  void b.offsetWidth; b.classList.add(ok ? 'on' : 'miss');
+}
+
+// 맞힌 카드는 잠깐 뒤에 목록에서 정리해요. 그 카드에 글을 적는 중이면 다 적고 나올 때까지 기다리고,
+// 다시 그린 뒤에도 보고 있던 카드가 같은 자리에 있게 맞춰요. then에는 그사이 손으로 스크롤했는지와 쓰던 카드를 알려 줘요
+export function afterSolved(card, rerender, then) {
+  const y0 = scrollY;
+  setTimeout(function run() {
+    if (!card.isConnected) return;
+    const a = document.activeElement;
+    if (a?.matches?.('.note.solved input, .note.solved textarea')) return a.addEventListener('blur', () => setTimeout(run, 300), { once: true });
+    const on = a?.closest?.('.note'), moved = Math.abs(scrollY - y0) > 4;
+    const anchor = on && !on.classList.contains('solved') ? on : $$('.note:not(.solved)').find(c => c.getBoundingClientRect().top >= 0);
+    const key = anchor && cardKey(anchor), top = anchor?.getBoundingClientRect().top;
+    rerender();
+    const kept = key && $$('.note').find(c => cardKey(c) === key);
+    if (kept) scrollBy({ top: kept.getBoundingClientRect().top - top, behavior: 'instant' });
+    then?.({ on, moved });
+  }, 1200);
 }
 
 let acted = -Infinity;
@@ -110,7 +143,7 @@ export function bindPhotoNotes(rerender) {
   const all = photoNotes(); acted = -Infinity;
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
-    card.oninput = e => { if (e.target.name === 'memo') setPhotoNote(id, { memo: e.target.value }); };
+    card.oninput = e => { if (e.target.name === 'memo') { setPhotoNote(id, { memo: e.target.value }); paintSum(card, { ...it, memo: e.target.value, pid: 1 }); } };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {
@@ -119,10 +152,11 @@ export function bindPhotoNotes(rerender) {
         if (!v) { const r0 = $('.res', card); r0.className = 'res no'; r0.textContent = '답을 넣어 주세요.'; return; }
         card.dataset.busy = '1'; setTimeout(() => { delete card.dataset.busy; }, 800);
         const ok = sameAns(v, it.k), gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
+        inkAnswer(card, b, ok);
         setPhotoNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? '맞았습니다. 해결로 옮겼습니다.' : `아직입니다. 실전쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${gap}일 뒤에 다시 보여 드리겠습니다.`;
-        if (ok) { card.classList.add('solved'); setTimeout(() => card.isConnected && rerender(), 1200); }
+        if (ok) { card.classList.add('solved'); afterSolved(card, rerender); }
       }
       if (b.dataset.key !== undefined) {
         const raw = $('input[name=key]', card).value, k = normPhotoAns(raw);

@@ -27,8 +27,8 @@ try{
  const original=await stats();
  assert.deepEqual([original.summary.total,original.summary.done,original.summary.open],[3,2,1]);
  assert.equal(original.tags.notes,3);assert.equal(original.tags.counts['찍음'],0);assert.equal(original.tags.counts['문제 잘못 읽음'],0);
- await one.locator('[name=memo]').fill('새 메모');
- await two.locator('[data-tag="계산 실수"]').click();
+ await one.locator('summary').click();await one.locator('[name=memo]').fill('새 메모');
+ await two.locator("summary").click();await two.locator('[data-tag="계산 실수"]').click();
  const after=await stats();
  assert.deepEqual(after.summary,original.summary);
  assert.deepEqual(after.items[0],{...original.items[0],memo:'새 메모'});

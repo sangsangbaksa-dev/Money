@@ -1,0 +1,123 @@
+/* 오답노트·공부·암기 카드. 답안지처럼 한 장에 줄을 그어 문항을 쌓아요. 색은 모두 테마 변수 */
+
+/* 오답 목록: 문항마다 카드를 따로 두지 않고 한 장에 */
+#app .nlist{gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.nlist>article.note.card{container-type:inline-size;display:block;padding:12px 14px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none;min-width:0}
+.nlist>article.note.solved{opacity:.72}
+.nlist>article.note:focus{outline:none}
+.nlist>article.note:focus-visible{outline:2px solid var(--accbtn);outline-offset:-2px}
+.nlist>#nmore{grid-column:1/-1;border-radius:0;min-height:52px}
+.nlist>.card.empty{grid-column:1/-1;border:0;box-shadow:none;border-radius:0}
+
+.nmain{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"no retry due";align-items:center;gap:8px}
+.nmain>.nno{grid-area:no;display:grid;justify-items:center;gap:0;min-width:0}
+.nno .qn{width:auto;height:auto;background:none;border-radius:0;color:var(--omrred);font-size:22px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.nno .qn .ic{width:22px;height:22px}
+.nno b{font-size:11px;font-weight:700;color:var(--ink3);max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;font-style:normal}
+.nmain>.retry{grid-area:retry;flex-wrap:nowrap;justify-content:flex-start;gap:clamp(1px,1.6cqw,10px);min-width:0}
+.nmain>.retry input{flex:1 1 0;width:0;min-width:0;max-width:160px;min-height:44px;padding:8px 12px}
+.nmain>.retry>.btn{flex:none;min-height:44px;padding:0 14px}
+.nmain>.retry.nokey .muted{flex:1;min-width:0;font-size:13px;white-space:normal}
+.nmain>.retry.key{flex-wrap:wrap;gap:6px}
+.nmain>.retry.key .muted{flex-basis:100%;font-size:12px}
+.nmain>p.res{grid-area:retry;margin:0;font-size:14px}
+.nmain>.due{grid-area:due;justify-self:end;min-width:44px;text-align:center;padding:4px 6px;font-size:11px}
+.due.ok{background:var(--oksoft);color:var(--ok)}
+.nwrap>.res{margin:8px 0 0 48px}
+.nwrap>.res:empty{display:none}
+
+/* 답안지 버블: 누르면 사인펜으로 칠해져요 */
+.note .retry .b.s{width:40px;height:40px;margin:0;flex:none;background:transparent;border-color:var(--omrred);color:var(--omrred);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.note .retry .b.s::after{inset:-4px} /* 손가락이 닿는 칸은 44px 넘게 */
+.note .retry .b.s.on{background:var(--mark);border-color:var(--mark);color:var(--card)}
+.note .retry .b.s.miss{border-width:2.5px;background:var(--badsoft)}
+@media (prefers-reduced-motion:no-preference){
+  .note .retry .b.s.on{animation:inkFill .42s var(--ease)}
+  .note .retry .b.s.miss{animation:inkMiss .34s}
+}
+@keyframes inkFill{0%{box-shadow:inset 0 0 0 0 var(--mark);background:transparent;transform:scale(.86)}60%{transform:scale(1.12)}100%{box-shadow:inset 0 0 0 20px var(--mark);transform:scale(1)}}
+@keyframes inkMiss{25%{transform:translateX(-4px)}60%{transform:translateX(3px)}}
+
+/* 접힌 '정리하기' */
+details.more>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding-left:48px;cursor:pointer;list-style:none;-webkit-user-select:none;user-select:none}
+details.more>summary::-webkit-details-marker{display:none}
+.nsum{display:grid;flex:1;min-width:0}
+.nsum small,.nsum em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nsum small{font-size:12px;color:var(--ink3)}
+.nsum em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink2)}
+.nsum em[hidden]{display:none}
+.nmore{flex:none;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--ink2)}
+.nmore::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease)}
+details.more[open]>summary .nmore::after{transform:translateY(1px) rotate(225deg)}
+.nbody{display:grid;gap:12px;padding:12px 0 8px;border-top:1px dashed var(--line);margin-top:4px}
+.nbody>*{min-width:0;margin:0}
+.nbody>.aiout[hidden]{display:none}
+.nbody>.tagbox:empty{display:none}
+.nbody details.sol{border-top:0;padding-top:0}
+.nfoot{display:flex;justify-content:space-between;gap:12px}
+.nfoot .link{min-height:44px}
+@media (prefers-reduced-motion:no-preference){details.more[open]>.nbody{animation:mdRise .28s var(--ease)}}
+
+/* 좁은 칸에서는 '복습 밀림' 표를 날짜 줄로 내려요. 버블에 닿지 않게 */
+@container (max-width:339px){
+  .nwrap{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:6px;align-items:center}
+  .nmain{display:contents}
+  .nmain>.nno{grid-area:1/1}
+  .nmain>.retry,.nmain>p.res{grid-area:1/2}
+  .nwrap>.res{grid-area:2/1/3/3}
+  .nwrap>details.more{grid-area:3/2;min-width:0}
+  .nmain>.due{grid-area:3/1;align-self:start;justify-self:center;min-width:0;width:40px;margin-top:6px;padding:2px 0;font-size:10px;line-height:1.3;white-space:normal;word-break:keep-all;border-radius:8px}
+  details.more>summary{padding-left:0}
+  .nbody{margin-left:-46px}
+}
+
+@media screen and (max-width:420px){
+  .nlist>article.note.card{padding:12px 8px 4px 6px}
+  .nmain{gap:4px}
+}
+@media screen and (min-width:700px){
+  #app .nlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nlist>article.note.card:nth-child(odd){border-right:1px solid var(--line)}
+}
+
+/* 공부: 타이머가 주인공 */
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);margin-bottom:var(--gap);align-items:start}
+.sside{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);min-width:0}
+.timerc .subs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%;margin:0}
+.timerc .subs .chipb{min-width:0;padding:0 2px;white-space:nowrap}
+.timerc .ring{width:min(264px,66vw,38vh);min-width:200px}
+.timerc .ring circle.rt,.timerc .ring circle.rp{stroke-width:11;stroke-linecap:butt}
+/* 시험장 시계처럼 60눈금. 진행한 만큼 사인펜으로 채워져요 */
+.timerc .ring svg{-webkit-mask:repeating-conic-gradient(from -1deg,#000 0 2deg,#0000 2deg 6deg);mask:repeating-conic-gradient(from -1deg,#000 0 2deg,#0000 2deg 6deg)}
+.timerc .ring .rt{stroke:var(--line)}
+.timerc .ring .rp{stroke:var(--mark)}
+.timerc .ring .rm{stroke:var(--ink3);stroke-width:4;stroke-dasharray:2 28;stroke-dashoffset:1}
+.timerc .ring strong{font-family:var(--font);font-weight:800;font-size:clamp(44px,13vw,60px);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.timerc .ring small{font-size:13px;font-weight:600}
+.timerc>.row .btn{min-height:52px;font-size:16px}
+.timerc .switch{min-height:32px}
+.slog .mt{margin-top:18px}
+.slog .bars{height:84px}
+.sside .card{margin:0;min-width:0}
+.tdnone{margin:0 0 12px;font-size:14px}
+.sside .todo:empty{display:none}
+
+/* 바로 가기 네 개는 한 장에 줄로 */
+[data-view=study] .quick.fcentry{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+[data-view=study] .quick.fcentry .qa{border:0;border-radius:0;box-shadow:none;min-height:64px;padding:12px 16px;transform:none}
+
+@media screen and (max-width:699px){
+  [data-view=study] #app .ptitle{margin-bottom:14px}
+  [data-view=study] #app .ptitle p{display:none}
+  .timerc{gap:12px}
+  .card.timerc{padding:16px 12px}
+}
+@media screen and (min-width:700px){
+  .sgrid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+  .sgrid>.timerc{position:sticky;top:16px;gap:20px;padding:28px 20px}
+  .timerc .ring{width:min(100%,300px,44vh)}
+  [data-view=study] .quick.fcentry{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.timerc>.row{display:flex;gap:8px}
+.timerc>.row>.btn{flex:1}

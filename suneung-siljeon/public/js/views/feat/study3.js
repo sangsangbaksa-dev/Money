@@ -125,6 +125,8 @@ export function register(api) {
     $('#st-dnew').onsubmit = e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) return; const d = W(); if (d.decks.length >= 50) return toast('덱은 50개까지 만들 수 있습니다.'); const id = newId(); d.decks.push({ id, name: n.slice(0, 30), cards: [] }); d.cur = id; saveW(d); wMode = 'deck'; wordsView(); };
   }
   function wordsDeck(deck) {
+    // 카드를 지워 다시 그려도 추가 칸에 적던 글은 남겨요
+    const kept = ['#st-cadd', '#st-cbulk'].flatMap(s => ($(s) && $(s).dataset.dk === deck.id ? [...new FormData($(s))].map(([k, v]) => [s, k, v]) : []));
     const n = deck.cards.length, k = deck.cards.filter(known).length, p = n ? Math.round((k / n) * 100) : 0;
     app.innerHTML = head(esc(deck.name), 'tools', `<button class="link" id="st-wl">덱 목록</button>`) + `
     <section class="card">
@@ -135,9 +137,9 @@ export function register(api) {
     <section class="two">
       <div class="card">
         <div class="ch"><h3>카드 추가</h3></div>
-        <form id="st-cadd" class="st-cadd"><label>앞면<input name="f" maxlength="120" placeholder="예: abandon" required></label><label>뒷면<textarea name="b" maxlength="400" rows="2" placeholder="예: 버리다, 포기하다" required></textarea></label><button class="btn pri">추가</button></form>
+        <form id="st-cadd" class="st-cadd" data-dk="${esc(deck.id)}"><label>앞면<input name="f" maxlength="120" placeholder="예: abandon" required></label><label>뒷면<textarea name="b" maxlength="400" rows="2" placeholder="예: 버리다, 포기하다" required></textarea></label><button class="btn pri">추가</button></form>
         <details class="st-det"><summary>여러 장 한 번에 넣기</summary>
-          <form id="st-cbulk"><textarea name="t" rows="5" aria-label="여러 장 넣기" placeholder="한 줄에 하나씩, 앞과 뒤를 - 또는 탭으로 나눠 적어 주세요.&#10;abandon - 버리다&#10;임진왜란 - 1592년"></textarea><button class="btn st-mt">한 번에 추가</button></form>
+          <form id="st-cbulk" data-dk="${esc(deck.id)}"><textarea name="t" rows="5" aria-label="여러 장 넣기" placeholder="한 줄에 하나씩, 앞과 뒤를 - 또는 탭으로 나눠 적어 주세요.&#10;abandon - 버리다&#10;임진왜란 - 1592년"></textarea><button class="btn st-mt">한 번에 추가</button></form>
         </details>
       </div>
       <div class="card">
@@ -145,6 +147,7 @@ export function register(api) {
         ${n ? `<input id="st-cfind" type="search" placeholder="카드 찾기" aria-label="카드 찾기"><ul class="st-clist" id="st-clist">${deck.cards.slice().reverse().map(c => `<li data-txt="${esc((c.f + ' ' + c.b).toLowerCase())}"><div><b>${esc(c.f)}</b><span>${esc(c.b)}</span></div><em class="${known(c) ? 'ok' : ''}">${known(c) ? '외움' : `${num(c.box)}/3`}</em><button class="st-x" data-cdel="${esc(c.id)}" aria-label="${esc(c.f)} 카드 지우기">×</button></li>`).join('')}</ul>` : '<p class="muted">카드가 없습니다. 앞면과 뒷면을 적어 추가해 보세요.</p>'}
       </div>
     </section>`;
+    kept.forEach(([s, k, v]) => { const form = $(s); form.elements[k].value = v; if (v && s === '#st-cbulk') form.closest('details').open = true; });
     const upd = fn => { const d = W(), dk = d.decks.find(x => x.id === deck.id); if (!dk) return; fn(dk); saveW(d); wordsDeck(dk); };
     $('#st-wl').onclick = () => { wMode = 'list'; wordsView(); };
     const begin = onlyLeft => { const cs = (W().decks.find(x => x.id === deck.id)?.cards || []).filter(c => !onlyLeft || !known(c)); wQueue = cs.sort((a, b) => num(a.box) - num(b.box) || num(a.seen) - num(b.seen)).map(c => c.id); wFlip = false; wStat = { ok: 0, no: 0 }; wMode = 'study'; wordsView(); };
@@ -154,7 +157,7 @@ export function register(api) {
       e.preventDefault(); const f = e.target.elements.f.value.trim(), b = e.target.elements.b.value.trim(); if (!f || !b) return;
       if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있습니다.');
       if (deck.cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어입니다.');
-      upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했습니다.');
+      e.target.reset(); upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했습니다.');
     };
     $('#st-cbulk').onsubmit = e => {
       e.preventDefault();
@@ -164,7 +167,7 @@ export function register(api) {
       const dup = lines.length - fresh.length;
       if (!fresh.length) return toast('이미 있는 단어입니다.');
       const room = Math.max(0, 2000 - n), add = fresh.slice(0, room);
-      upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
+      e.target.reset(); upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
       toast((fresh.length > add.length ? `${add.length}장을 추가했습니다. ${fresh.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌습니다.` : `${add.length}장을 추가했습니다.`) + (dup ? ` 겹치는 ${dup}줄은 뺐습니다.` : ''));
     };
     $('#st-ddel').onclick = async () => { if (!(await ask(`'${deck.name}' 덱과 카드 ${n}장을 모두 삭제하시겠습니까?`, '지우기'))) return; const d = W(); d.decks = d.decks.filter(x => x.id !== deck.id); d.cur = ''; saveW(d); wMode = 'list'; wordsView(); };
@@ -193,6 +196,8 @@ export function register(api) {
     <div class="row st-wqbtn">${wFlip ? '<button class="btn st-bad" id="st-wno">모름</button><button class="btn pri" id="st-wok">맞힘</button>' : '<button class="btn pri" id="st-wshow">뒷면 보기</button>'}</div>
     <p class="muted st-foot st-kbd">키보드: 스페이스로 뒤집기, ← 모름, → 맞힘</p>`;
     const flip = () => { wFlip = !wFlip; wordsView(); $('#st-flip')?.focus(); };
+    // '뒷면 보기'를 두 번 누르면 같은 자리에 나온 '맞힘'까지 눌려요. 방금 그린 화면은 잠깐 누름을 받지 않아요
+    const drawn = performance.now(), tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
     const mark = ok => {
       const d = W(), dk = d.decks.find(x => x.id === deck.id), cc = dk?.cards.find(x => x.id === c.id); if (!cc) return;
       cc.seen = Date.now(); wQueue.shift();
@@ -202,8 +207,8 @@ export function register(api) {
     };
     $('#st-flip').onclick = flip;
     $('#st-wshow') && ($('#st-wshow').onclick = flip);
-    $('#st-wok') && ($('#st-wok').onclick = () => mark(true));
-    $('#st-wno') && ($('#st-wno').onclick = () => mark(false));
+    $('#st-wok') && ($('#st-wok').onclick = tap(() => mark(true)));
+    $('#st-wno') && ($('#st-wno').onclick = tap(() => mark(false)));
     $('#st-wend').onclick = () => { wMode = 'deck'; wordsView(); };
     keyAct = { flip, mark };
   }

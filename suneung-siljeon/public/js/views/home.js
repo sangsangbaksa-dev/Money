@@ -3,8 +3,8 @@ import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, recs, setTodayTodos, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
-import { hasNext, ungraded } from '../exam/resume.js';
+import { carryTodos, goalsData, isDay, recs, setTodayTodos, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { hasNext, resumeState } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
 import { renderExamCalendar, goalRecs, goalScope, renderNextExam } from '../widgets/stats.js';
@@ -23,6 +23,7 @@ export function home() {
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
   const tg = Object.entries(g.targets).filter(([, v]) => v);
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
+  const dateText = goal && isDay(goal.date) ? (([y, m, d]) => `${y}. ${+m}. ${+d}. (${dayName(new Date(y, m - 1, d))})`)(goal.date.split('-')) : '목표 시험 날짜를 넣으면 남은 날을 셉니다';
   const label = dd === null ? '목표일 정하기' : esc(goal.label || '목표일');
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const scope = goalScope(g.dday, store.get('cfg', {}));
@@ -31,7 +32,7 @@ export function home() {
   app.innerHTML = `
   <header class="dash-head">
     <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 실전 연습</h1></div>
-    <button class="dash-goal" data-go="goals">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
+    <button class="dash-goal" data-go="goals" data-date="${esc(dateText)}">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
     <button class="dash-account" data-go="account" aria-label="계정과 설정">${icon('user')}</button>
   </header>
   <section class="learn-launch" aria-label="오늘의 연습">
@@ -130,16 +131,14 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day,
 }
 
 function homeStep(records, targets, dueN, scope) {
-  if (pendingRun() && isCurrent()) {
-    const exam = hasNext(S.run);
-    return { kind: 'resume', label: '이어서 하기', title: exam ? '진행 중인 시험' : '채점할 답안',
-      detail: exam ? '시험 시간은 계속 흐르고 있습니다.' : '제출한 답안의 채점을 마치면 시험 기록에 저장됩니다.', btn: exam ? '시험 이어 보기' : '채점 이어 하기' };
-  }
+  // 시간이 남았는지, 쉬는 시간인지, 채점만 남았는지는 시험 탭과 같은 판정을 써요
+  const run = pendingRun() && isCurrent() ? resumeState(S.run) : null;
+  if (run) return { kind: 'resume', label: '이어서 하기', title: run.title, detail: run.detail, btn: run.btn };
   const day = today(), step = nextStep({ recs: records, targets, dueN, day, scope });
   if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
   if (step?.kind === 'stale') return { ...step, label: step.sub, title: `${step.n}일 만의 연습`, detail: '지난 시험과 같은 과목으로 다시 시작하세요.', btn: '한 과목 연습' };
-  return { kind: 'exam', label: '실전 모의고사', title: '시험을 시작할까요?', detail: '과목과 시간을 고르고 실제 시험처럼 응시하세요.', btn: '시험 설정' };
+  return { kind: 'exam', label: '실전 모의고사', title: '시험 한 교시 응시', detail: '과목과 시간을 고른 뒤 실제 시험처럼 풉니다.', btn: '시험 설정' };
 }
 
 function runNext(n, rec) {

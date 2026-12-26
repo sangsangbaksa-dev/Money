@@ -55,7 +55,7 @@ try {
     const {store}=await import('/js/core/store.js');
     store.set('records',[{id:'mock',date:'2026-12-24',subject:'수학',type:'suneung',title:'가상 시험',score:70,max:100,total:30,wrong:[{q:7,a:'1',k:'2'}]}]);
   });
-  await go('notes'); await page.waitForSelector('.note [name=unit]');
+  await go('notes'); await page.click('details.more > summary'); await page.waitForSelector('.note [name=unit]');
   const unit=page.locator('.note [name=unit]');
   await unit.fill('수열'); await page.click('[data-sim]');
   await page.waitForFunction(()=>document.querySelector('.simout')?.textContent.includes('가상의 응답 1'));

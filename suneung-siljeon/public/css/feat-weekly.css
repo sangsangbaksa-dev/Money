@@ -22,13 +22,13 @@
 .wk-t td:has(.wk-ph){background:var(--soft)}
 .wk-t td:has(.wk-ph)+td:has(.wk-ph){border-left:1px solid var(--line)}
 
-/* 다음 주에 할 일: 번호는 OMR 칸처럼 동그라미 안 세리프 숫자 */
+/* 다음 주에 할 일: 번호는 OMR 칸처럼 동그라미 안 숫자 */
 .wk-sg{list-style:none;margin:0;padding:0;counter-reset:wk}
 .wk-sg li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);counter-increment:wk}
 .wk-sg li:first-child{border-top:0;padding-top:4px}
 .wk-sg li>div{min-width:0}
 .wk-sg b{display:flex;align-items:center;gap:8px;color:var(--ink);letter-spacing:-.02em}
-.wk-sg b::before{content:counter(wk);flex:none;display:inline-grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--acc);border-radius:50%;color:var(--acctx);font:400 15px/1 var(--serif)}
+.wk-sg b::before{content:counter(wk);flex:none;display:inline-grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:1.5px solid var(--acc);border-radius:50%;color:var(--acctx);font:800 13px/1 var(--font)}
 .wk-sg p{margin:4px 0 0 30px;font-size:14px;line-height:1.6;color:var(--ink2);overflow-wrap:anywhere}
 .wk-sg .btn{flex:none}
 

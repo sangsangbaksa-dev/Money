@@ -25,7 +25,7 @@ export const fcGrade = (c, g) => spaceCard(c, g, today()); // 0 다시 · 1 어�
 export function fcAdd(list, deck = '') {
   const d = fcData(), room = FC_MAX - d.cards.length;
   const add = list.map(x => ({ front: String(x.front || '').trim().slice(0, 200), back: String(x.back || '').trim().slice(0, 400) })).filter(x => x.front && x.back);
-  if (add.length > room) toast(`카드는 ${FC_MAX}장까지 저장할 수 있습니다. ${Math.max(0, room)}장만 추가했습니다.`);
+  if (add.length > room) toast(room > 0 ? `카드는 ${FC_MAX}장까지 저장할 수 있습니다. ${room}장만 추가했습니다.` : `카드는 ${FC_MAX}장까지 저장할 수 있습니다. 카드를 지운 뒤 다시 추가해 주세요.`);
   const ok = add.slice(0, Math.max(0, room));
   d.cards.push(...ok.map(x => ({ id: fcId(), deck, ...x, due: today(), ivl: 0, ease: 2.5, reps: 0, lapses: 0 })));
   fcSave(d); return ok.length;
@@ -91,10 +91,13 @@ export function cards() {
         <div class="row"><button class="btn" id="fcdrop">버리기</button><button class="btn pri" id="fcput">고른 카드 추가</button></div></div>` : ''}
     </section>`;
   }
+  // 목록 단추(고치기·지우기)를 눌러 다시 그려도 카드 추가 칸에 적던 글은 남겨요
+  const kept = ['fcadd', 'fcbulk'].flatMap(id => $$(`#${id} textarea, #${id} select`).filter(e => (e.options ? !e.options[e.selectedIndex]?.defaultSelected : e.value)).map(e => [id, e.name, e.value]));
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="" aria-pressed="${!deck}">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}" aria-pressed="${x.id === deck}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
   ${body}`;
+  kept.forEach(([id, name, v]) => { const e = $(`#${id} [name=${name}]`); if (e) e.value = v; });
   const reset = () => { endQuiz(); fc.q = null; fc.edit = ''; cards(); };
   $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });
   $$('[data-ft]').forEach(b => b.onclick = () => { fc.tab = b.dataset.ft; reset(); });
@@ -131,7 +134,7 @@ export function cards() {
     $('#fcadd').onsubmit = e => {
       e.preventDefault(); const el = e.target.elements;
       if (!el.front.value.trim() || !el.back.value.trim()) return toast('앞면과 뒷면을 모두 적어 주세요');
-      if (fcAdd([{ front: el.front.value, back: el.back.value }], el.deck.value)) { toast('카드를 추가했습니다.'); fc.q = null; cards(); $('#fcadd textarea')?.focus(); }
+      if (fcAdd([{ front: el.front.value, back: el.back.value }], el.deck.value)) { toast('카드를 추가했습니다.'); e.target.reset(); fc.q = null; cards(); $('#fcadd textarea')?.focus(); }
     };
     $('#fcbulk').onsubmit = e => {
       e.preventDefault(); let skip = 0;
@@ -143,8 +146,9 @@ export function cards() {
       if (!rows.length) return toast('한 줄에 "앞 | 뒤" 형식으로 붙여 넣어 주세요');
       if (!rows.some(x => x.front.trim() && x.back.trim())) return toast('앞면과 뒷면을 모두 적어 주세요');
       const n = fcAdd(rows, e.target.elements.deck.value); if (!n) return; // 가득 차서 못 넣었으면 붙여 넣은 글을 지우지 않아요
-      fc.q = null; cards();
-      toast(`${n}장 추가했습니다.${skip ? ` ${skip}줄은 형식이 달라 제외했습니다.` : ''}`);
+      const cut = n < rows.filter(x => x.front.trim() && x.back.trim()).length; // 한도 안내는 fcAdd가 이미 띄웠어요
+      e.target.reset(); fc.q = null; cards();
+      if (!cut) toast(`${n}장 추가했습니다.${skip ? ` ${skip}줄은 형식이 달라 제외했습니다.` : ''}`);
     };
     const ul = $('.fclist'), ff = $('#fcfind');
     if (ff) ff.oninput = () => {
@@ -188,7 +192,8 @@ export function cards() {
       $('#fcput').onclick = () => {
         const pick = $$('[data-pk]').filter(b => b.checked).map(b => fc.ai[+b.dataset.pk]);
         if (!pick.length) return toast('추가할 카드를 골라 주세요');
-        const n = fcAdd(pick, $('#fcaideck').value); fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); toast(`실전쌤 카드 ${n}장을 추가했습니다.`);
+        const n = fcAdd(pick, $('#fcaideck').value); if (!n) return; // 가득 차서 못 넣었으면 미리 보기를 그대로 둬요
+        fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); if (n === pick.length) toast(`실전쌤 카드 ${n}장을 추가했습니다.`);
       };
     }
   }

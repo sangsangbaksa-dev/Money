@@ -50,24 +50,30 @@ export function records() {
   const tip = [!top ? '' : worst.length > 2 ? `한 구간에 몰리지 않고 여러 구간에서 비슷하게 틀립니다 (${nm} 오답률 ${top}%).` : `${nm} 구간에서 가장 많이 틀립니다 (오답률 ${top}%).`, units[0] ? `오답노트에서 가장 많이 나온 단원은 "${esc(units[0][0])}"입니다.` : '틀린 문항에 단원을 적어 두면 약한 단원도 찾아 드립니다.'].filter(Boolean).join(' ');
   app.innerHTML = pageTitle('분석', '과목별 점수 흐름과 약한 곳') + `
   <div class="chips" role="group" aria-label="과목">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === pick}">${esc(s)}</button>`).join('')}</div>
-  <section class="grid4">
-    <div class="tile"><span>응시</span><b>${rs.length}<small>회</small></b></div>
-    <div class="tile"><span>평균${unit}</span><b>${avg}</b></div>
-    <div class="tile"><span>최고${unit}</span><b>${best}</b></div>
-    <div class="tile"><span>평균 소요</span><b>${avgUsed ? fmt(avgUsed) : '-'}</b></div>
+  <section class="card flow">
+    <div class="ch"><h3>${esc(pick)} 점수 흐름</h3>${goal ? `<button class="link" data-go="goals">목표 ${goal}점</button>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>
+    <div class="flowbody">
+      <div class="flownow"><span>최근 점수</span><p><b data-roll>${esc(latest.score)}</b><small>/${esc(full)}</small>${deltaPill(rs, latest)}</p>${goal ? `<p class="flowgap">${+goal > latest.score ? `목표까지 ${r2(goal - latest.score)}점` : '목표 달성'}</p>` : ''}</div>
+      <div class="flowchart">${similar.length !== rs.length ? '<p class="muted">최근 시험과 유형·체제·선택과목·문항 수·만점이 같은 기록만 비교합니다.</p>' : ''}${trendLine(similar, goal)}${chart(similar, goal)}</div>
+    </div>
+    <div class="grid4">
+      <div class="tile"><span>응시</span><b>${rs.length}<small>회</small></b></div>
+      <div class="tile"><span>평균${unit}</span><b>${dec(avg)}</b></div>
+      <div class="tile"><span>최고${unit}</span><b>${dec(best)}</b></div>
+      <div class="tile"><span>평균 소요</span><b>${avgUsed ? fmt(avgUsed) : '-'}</b></div>
+    </div>
   </section>
   ${mixed ? `<p class="muted rec-scope">점수·소요 시간·문항별 분석은 최근 시험과 같은 체제·유형·배열 ${cmp.length}회 기준입니다. 전체 ${rs.length}회 기록은 아래에서 볼 수 있습니다.</p>` : ''}
-  <div class="card insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
-  <div class="card insight aiwp"><div class="ch"><b>취약 단원 · 다음 시험 전략</b>${aiBtn('aiwp', '실전쌤 전략 짜기')}</div><p class="muted">과목별 점수 흐름과 구간 오답률로 약한 곳 순위와 시험까지 날짜별 계획을 짜 드립니다 · 오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+  <section class="card aibox">
+    <div class="insight"><div class="ch"><b>한 줄 진단</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
+    <div class="insight aiwp"><div class="ch"><b>다음 시험 전략</b>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">약한 곳의 순서와 시험일까지의 날짜별 계획을 만듭니다. 오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+  </section>
   <section class="two">
-    <div class="card"><div class="ch"><h3>점수 흐름</h3>${goal ? `<span class="muted">목표 ${goal}점</span>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>${similar.length !== rs.length ? '<p class="muted">최근 시험과 유형·체제·선택과목·문항 수·만점이 같은 기록만 비교합니다.</p>' : ''}${trendLine(similar, goal)}${chart(similar, goal)}</div>
     <div class="card"><h3>문항 구간별 오답률</h3>${bins.map(b => `<div class="goalrow"><span>${b.s}~${b.e}번</span><div class="meter warn"><i style="width:${Math.round(b.rate * 100)}%"></i></div><b>${Math.round(b.rate * 100)}%</b></div>`).join('')}
       <h3 class="mt">약한 단원</h3>${units.length ? units.map(([u, n]) => `<div class="goalrow unitrow"><span>${esc(u)}</span><div class="meter warn"><i style="width:${(n / units[0][1]) * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="muted">오답노트에서 단원을 적으면 여기에 모입니다.</p>'}</div>
+    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '오답 원인 분석')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
   </section>
-  <section class="two">
-    <div class="card"><h3>번호별 오답 지도</h3><div id="heat"></div></div>
-    <div class="card"><div class="ch"><h3>오답 유형</h3>${aiBtn('aimis', '실전쌤 오답 원인')}</div><div id="tagst"></div><div class="aiout" id="misout" hidden></div></div>
-  </section>
+  <section class="card heatcard"><h3>번호별 오답 지도</h3><div id="heat"></div></section>
   <button class="card rlink" data-go="report"><b>종합 성적 리포트</b><span>과목별 흐름, 자주 틀리는 구간, 다음 시험 할 일을 A4 한 장으로${isPlus() ? '' : ' · 플러스'}</span></button>
   <div class="rcprint"><div class="ch"><h3 class="mt">모의고사 성적표</h3><button class="btn" id="rcpr">${icon('print')}인쇄</button></div><div id="rcard"></div></div>
   <h3 class="mt">시험 기록</h3>
@@ -83,7 +89,13 @@ export function records() {
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
-  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = rs.find(x => String(x.id) === el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => { setGrade(r.id, g); records(); }); }));
+  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = rs.find(x => String(x.id) === el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
+    setGrade(r.id, g);
+    // 다시 그리면 접히니까, 저장 결과가 보이게 같은 기록을 다시 펼쳐요
+    const y = scrollY; records();
+    const open = $$('details.rec').find(d => $('[data-cut]', d).dataset.cut === String(r.id));
+    if (open) { open.open = true; scrollTo(0, y); open.querySelector('summary').focus({ preventScroll: true }); }
+  }); }));
   // 과목을 바꾸면 화면을 다시 그리니, 누른 과목 단추로 초점을 돌려놔요
   $$('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; store.set('recPick', s); records(); $$('[data-s]').find(x => x.dataset.s === s)?.focus({ preventScroll: true }); });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
@@ -251,14 +263,15 @@ export function bindBackup() {
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }
   };
 }
-const r2 = v => Math.round(v * 100) / 100, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);
+const dec = v => String(v).replace(/\.\d+$/, '<i class="dec">$&</i>');
+const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10, sg = d => (d > 0 ? '+' : d < 0 ? '-' : '±') + Math.abs(d);
 // 최근 3회 평균과 그 앞 3회 평균 비교 (기록이 4개 미만이면 숨겨요)
 function trendLine(rs, tgt) {
   const ok = rs.filter(r => Number.isFinite(+r.score));
   if (ok.length < 4) return '';
   const avgOf = a => a.reduce((t, r) => t + +r.score, 0) / a.length;
-  const cur = r2(avgOf(ok.slice(-3))), prev = r2(avgOf(ok.slice(-6, -3))), d = r2(cur - prev);
-  const gap = +tgt > 0 ? r2(+tgt - cur) : null;
+  const cur = r1(avgOf(ok.slice(-3))), prev = r1(avgOf(ok.slice(-6, -3))), d = r1(cur - prev);
+  const gap = +tgt > 0 ? r1(+tgt - cur) : null;
   const goal = gap === null ? '' : gap <= 0 ? ' · 목표 달성' : ` · 목표까지 ${gap}점`;
   return `<p class="trendln">최근 3회 평균 ${cur} · 이전 ${ok.length >= 6 ? 3 : ok.length - 3}회보다 <b class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</b>${goal}</p>`;
 }
@@ -273,7 +286,8 @@ function deltaPill(rs, r) {
 export function chart(rs, tgt) {
   if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려집니다.</p>`;
   // 만점이 다른 시험이 섞이거나 목표가 첫 시험 만점보다 높아도 점과 목표선이 그래프 밖으로 나가지 않게 가장 큰 값에 맞춰요
-  const tg = +tgt > 0 ? +tgt : 0, W = 340, H = 170, L = 30, T = 18, B = 24, n = rs.length;
+  const wide = typeof matchMedia === 'function' && matchMedia('screen and (min-width:700px)').matches;
+  const tg = +tgt > 0 ? +tgt : 0, W = wide ? 520 : 340, H = wide ? 220 : 180, L = 30, T = 18, B = 24, n = rs.length;
   const max = rs.reduce((m, r) => Math.max(m, +r.max || 100, +r.score || 0), Math.max(1, tg));
   const x = i => L + (i * (W - L - 14)) / (n - 1), y = v => T + (1 - v / max) * (H - T - B);
   // 한 화면에 수천 개 점을 그리지 않고 구간별 최저·최고를 실제 순서로 남겨요.
@@ -291,9 +305,9 @@ export function chart(rs, tgt) {
   const pts = indices.map(i => `${x(i)},${y(rs[i].score)}`).join(' ');
   return `${n > 120 ? `<p class="muted">전체 ${n}회 · 구간별 최고·최저 점수로 표시</p>` : ''}<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="점수 흐름">
     ${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - 6}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end">${Math.round(max * f * 10) / 10}</text>`).join('')}
-    ${tg ? `<line x1="${L}" x2="${W - 6}" y1="${y(tg)}" y2="${y(tg)}" class="tgt"/>` : ''}
+    ${tg ? `<line x1="${L}" x2="${W - 6}" y1="${y(tg)}" y2="${y(tg)}" class="tgt"/><text x="${L + 4}" y="${y(tg) - 5}" class="tgtl">목표 ${esc(tg)}</text>` : ''}
     <polygon points="${L},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="area"/>
-    <polyline points="${pts}" class="line"/>
-    ${indices.map(i => { const r = rs[i]; return `<circle cx="${x(i)}" cy="${y(r.score)}" r="3.5" class="dot"/>${n <= 8 || i === n - 1 ? `<text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${esc(r.score)}</text>` : ''}`; }).join('')}
+    <polyline points="${pts}" class="line draw" pathLength="1"/>
+    ${indices.map(i => { const r = rs[i]; return `<circle cx="${x(i)}" cy="${y(r.score)}" r="${i === n - 1 ? 5.5 : 3.5}" class="dot${i === n - 1 ? ' last' : ''}"/>${n <= 8 || i === n - 1 ? `<text x="${x(i)}" y="${y(r.score) - 9}" text-anchor="middle" class="val">${esc(r.score)}</text>` : ''}`; }).join('')}
   </svg>`;
 }

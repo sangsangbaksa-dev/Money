@@ -163,14 +163,14 @@
 .omrtitle{letter-spacing:.08em;border-bottom-width:1.5px}
 .col{border-width:1px;border-radius:2px;overflow:hidden}
 .colh{letter-spacing:.08em;padding:3px 0}
-.r{border-bottom-color:color-mix(in srgb,var(--omrline) 55%,#fff);transition:background-color .18s var(--ease,ease)}
+.r{border-bottom-color:color-mix(in srgb,var(--omrline) 55%,#fff);transition:background-color .12s var(--ease,ease)}
 .r.five{border-bottom-width:1.5px}
 .r.cur{background:color-mix(in srgb,#ffd65a 30%,#fff);box-shadow:inset 3px 0 0 var(--omr)}
 .n{letter-spacing:-.02em}
 .b{border-width:1.25px;font-weight:600;font-variant-numeric:tabular-nums;transition:background-color .12s var(--ease,ease),border-color .12s,color .12s,transform .12s var(--ease,ease),box-shadow .12s}
 @media (hover:hover){.b:not(.on):hover{background:color-mix(in srgb,var(--omr) 9%,#fff)}}
 .b:active{transform:scale(.9)}
-.b.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 0 .5px var(--mark);animation:mark .16s var(--ease,ease)}
+.b.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 0 .5px var(--mark);animation:mark .12s var(--ease,ease)}
 @keyframes mark{from{transform:scale(.78);opacity:.4}}
 .b.s.on{animation:none}
 .sq{border-radius:2px}
@@ -178,15 +178,30 @@
 
 /* 결과: 절제된 축하 */
 .result{position:relative;overflow:hidden;gap:12px}
-.result::before{content:"";position:absolute;left:50%;top:-120px;width:420px;height:260px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 16%,transparent),transparent);pointer-events:none}
 .result>*{position:relative}
 .result>.muted:first-child{margin:2px 0 0;font-size:13px;font-weight:600;letter-spacing:.01em}
-.scorebig{display:flex;align-items:baseline;justify-content:center;gap:2px;line-height:1;padding:6px 0 2px;animation:rise .5s var(--ease,ease) both}
+.scorebig{display:flex;align-items:baseline;justify-content:center;gap:2px;line-height:1;padding:6px 0 2px}
 .scorebig strong{font-size:76px;line-height:.95;letter-spacing:-.05em;font-feature-settings:"tnum" 1;background:none;-webkit-text-fill-color:currentColor;color:var(--ink)}
 .scorebig span{font-size:17px;font-weight:600;color:var(--ink3)}
 @keyframes rise{from{opacity:0;transform:translateY(8px) scale(.98)}}
 .result .pills{gap:6px;animation:rise .5s .08s var(--ease,ease) both}
 .result .pill{font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 14%,transparent)}
+/* 점수 아래 빨간 두 줄과 문항별 채점. 연출은 다 합쳐 1.2초 안에 끝나요 */
+.scorebig{position:relative;width:max-content;max-width:100%;margin:0 auto;padding-bottom:16px}
+.scorebig::before,.scorebig::after{content:"";position:absolute;left:-6px;right:-6px;bottom:6px;height:3px;border-radius:3px;background:var(--omrred);transform:rotate(-1deg)}
+.scorebig::after{left:2px;right:-10px;bottom:0;height:2px}
+.marksheet{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));width:100%;max-width:520px;margin:4px auto;border-block:1px solid var(--line);padding:8px 0;row-gap:4px}
+.marksheet span{position:relative;display:grid;place-items:center;aspect-ratio:1;font-size:13px;font-weight:700;color:var(--mark);font-variant-numeric:tabular-nums}
+.marksheet svg{position:absolute;inset:6%;width:88%;height:88%;fill:none;stroke:var(--omrred);stroke-width:2;stroke-linecap:round;pointer-events:none;overflow:visible}
+.marksheet .x svg{stroke-width:2.6;opacity:.8}
+@media screen and (min-width:720px){.marksheet span{aspect-ratio:auto;height:44px}.marksheet svg{inset:2px 0;width:100%;height:40px}}
+@media (prefers-reduced-motion:no-preference){
+  .marksheet.play path{stroke-dasharray:1;animation:pen .22s var(--d) var(--ease,ease) both}
+  .scorebig.play::before{animation:underline .2s .9s var(--ease,ease) both}
+  .scorebig.play::after{animation:underline .2s .98s var(--ease,ease) both}
+}
+@keyframes pen{from{stroke-dashoffset:1;opacity:0}1%{opacity:1}to{stroke-dashoffset:0}}
+@keyframes underline{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 .perfect{letter-spacing:-.02em;animation:rise .5s .12s var(--ease,ease) both}
 .result .wrong{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-variant-numeric:tabular-nums;gap:2px}
 .result .wrong span{padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
@@ -204,9 +219,9 @@
 
 @media (prefers-reduced-motion:reduce){
   .b,.b:active,.r,.prog i{transition:none;transform:none}
-  .b.on,.scorebig,.result .pills,.perfect{animation:none}
+  .b.on,.result .pills,.perfect{animation:none}
 }
-@media print{.result::before{display:none}.scorebig strong{background:none;color:#000}}
+@media print{.scorebig strong{background:none;color:#000}}
 
 /* 설정: 구역 제목 · 아래 고정 시작 버튼 */
 .fsec{margin:8px 0 -4px;padding-top:12px;border-top:1px solid var(--line2);font-size:15px;font-weight:800;color:var(--ink);letter-spacing:-.01em;display:grid;gap:2px}
@@ -761,3 +776,9 @@ body[data-view=exam] #app[data-omr-hidden=true] .examtop .clock.analog :is(#phas
 .audio-warning{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .audio-warning .btn{min-height:44px;white-space:normal}
 .audio-warning .btn[hidden]{display:none!important}
+
+/* 정답 입력 표: 칸 폭이 좁아서 보이는 크기는 두고 누르는 높이만 44px로 */
+.kr .kb .b.s{position:relative;height:38px}
+.kr .kb .b.s::after{content:"";position:absolute;inset:-4.5px -1px}
+/* 손가락으로 누르는 기기: 시험 상단 단추는 44px 이상 */
+@media screen and (pointer:coarse){body[data-view=exam] .examtop .examctl>button,body[data-view=exam] .examtop .examctl #stop{min-height:44px;min-width:44px}}

@@ -36,6 +36,8 @@ export function setup() {
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
+  // 탐구 두 과목이 같게 저장돼 있으면 제2선택을 다른 과목으로 바꿔요(기록이 섞여요)
+  if (cfg.tam[0] === cfg.tam[1]) cfg.tam = [cfg.tam[0], Object.values(TAMGU).flat().find(x => x !== cfg.tam[0])];
   if (!(+cfg.nq > 0)) cfg.nq = 25;
   if (!(+cfg.nmin > 0)) cfg.nmin = 50;
   cfg.nsub ??= '수학';
@@ -67,12 +69,16 @@ export function setup() {
   ranges.one = '한 교시만';
   if (!Object.hasOwn(ranges, cfg.scope)) cfg.scope = 'day';
   const tamOpts = Object.entries(TAMGU).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option>${x}</option>`).join('')}</optgroup>`).join('');
-  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('spark')}시험지로 OMR 만들기</button>`;
+  const scan = `<button type="button" class="btn scanentry" data-go="omrscan" title="실전쌤이 시험지와 정답을 읽어 OMR을 만듭니다.">${icon('exam')}시험지로 OMR 만들기</button>`;
+  // 교시 줄에 적을 실제 시작 시각 (과목 정보에는 없어서 시간표에서 가져와요)
+  const times = Object.fromEntries(dayForSetup(cfg.sys === 'y28' ? 'day5' : 'day').filter(x => x.key).map(x => [x.key, x.start]));
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
   ${pageTitle('시험 보기', '', scan)}${resumeCard()}
   <div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
     `<button type="button" data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>
+  ${mode === 'suneung' ? `<div class="period-board" role="group" aria-label="교시 고르기">${Object.entries(subjectsForSetup()).map(([k, s]) =>
+    `<button type="button" data-period="${k}" aria-pressed="false"><small>${s.period}교시</small><b>${s.name.replace('/한문', '')}</b><span>${times[k] || s.start || ''}</span></button>`).join('')}</div>` : ''}
     <div class="stage-layout">
     <section class="card stage-options" aria-labelledby="scope-title">
     <div class="stage-tools stage-jump"><h2 id="scope-title">${icon('exam')}시험 설정</h2>
@@ -101,7 +107,7 @@ export function setup() {
     </section>
     <section class="card stage-options" id="setup-audio" aria-labelledby="audio-title">
     <div class="stage-tools"><h2 id="audio-title">${icon('sound')}시험장 소리</h2>
-      <button type="button" id="setup-mix" aria-haspopup="dialog">주변음 조절${icon('arrow')}</button></div>
+      <button type="button" id="setup-mix" aria-haspopup="dialog">주변음 조절</button></div>
     <div id="setup-broadcast"></div>
     <div class="row"><label>안내방송 <select name="voice" aria-describedby="voice-hint"><option value="on">${mode === 'naesin' ? '연습 방송' : '원본 우선'}</option><option value="original">실제 녹음만</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
     <label>본령 전 대기 <select name="prep"><option value="0">바로 시작</option><option value="60">1분</option><option value="300">5분</option>${mode === 'suneung' ? '<option value="pre">예비령부터</option><option value="in">입실 안내부터</option>' : ''}</select></label></div>
@@ -123,7 +129,7 @@ export function setup() {
     </div></details>
     </div>
   </div>
-    <div class="fstart"><div class="stage-start-info"><div id="exam-summary" aria-live="polite"></div><p id="exam-audio-readiness" class="stage-audio-readiness" role="status" hidden></p></div><button class="btn pri big" type="submit">시험 시작${icon('arrow')}</button></div>
+    <div class="fstart"><div class="stage-start-info"><div id="exam-summary" aria-live="polite"></div><p id="exam-audio-readiness" class="stage-audio-readiness" role="status" hidden></p></div><button class="btn pri big" type="submit">시험 시작</button></div>
   </form>`;
   bindResume(setup);
   const f = $('#f'), list = $('.stage-scroll', f);
@@ -182,8 +188,15 @@ export function setup() {
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text; el.classList.toggle('caution', caution);
   };
+  let tamWas = cfg.tam || [];
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
+    // 탐구 두 칸에 같은 과목을 고르면 서로 맞바꿔요
+    if (fields.tam0) {
+      const now = [fields.tam0.value, fields.tam1.value];
+      if (now[0] === now[1]) { const i = now[0] !== tamWas[0] ? 1 : 0; fields['tam' + i].value = tamWas[1 - i]; }
+      tamWas = [fields.tam0.value, fields.tam1.value];
+    }
     const paper = fields.omr.value === 'paper';
     // 종이 시험에서는 화면 OMR에 의존하는 옵션을 표시하지 않습니다.
     // 값은 유지해 화면 OMR로 돌아올 때 원래 선택을 복원합니다.
@@ -196,7 +209,7 @@ export function setup() {
 
     fields.nstep.disabled = fields.noise.value === 'off';
     $('#voice-hint').textContent = ({
-      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '원본 ZIP/폴더/MP3 방송과 타종 우선 · 해당 과목 원본 없으면 연습 방송',
+      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본(ZIP/폴더/MP3)이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
       bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
       off: '안내방송 대신 화면으로 안내합니다.',
@@ -220,6 +233,11 @@ export function setup() {
     const key = fields.subject.value, spec = subjectsForSetup()[key], day = dayForSetup(scope).filter(x => x.key);
     const subjects = one ? [key] : day.map(x => x.key);
     const custom = !one && fields.real.value === 'custom';
+    // 교시 줄: 한 교시만 보면 그 칸을 칠하고, 이어 보면 들어가는 교시에 밑줄을 그어요
+    $$('[data-period]', f).forEach(b => {
+      b.setAttribute('aria-pressed', String(one && b.dataset.period === key));
+      b.classList.toggle('in', !one && subjects.includes(b.dataset.period));
+    });
     $('#custom-start').hidden = !custom; fields.customStart.disabled = !custom;
     if (fields.mathLayout) { const show = subjects.includes('math'); $('#math-layout').hidden = !show; fields.mathLayout.disabled = !show; }
     if (fields.lang2Choice) { const show = subjects.includes('lang2'); $('#lang2-option').hidden = !show; fields.lang2Choice.disabled = !show; }
@@ -243,7 +261,8 @@ export function setup() {
     const fifth = subjectsForSetup().lang2;
     const timetableNote = !one && fields.sys.value === 'y28'
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
-    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${esc(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>`;
+    const big = text => esc(text).replace(/\d+(?=문항|분|과목)/g, '<b>$&</b>');
+    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${big(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>${start && end ? `<span class="es-time">${esc(start)} – ${esc(end)}</span>` : ''}`;
     $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
     paintAudioReadiness();
   };
@@ -278,6 +297,10 @@ export function setup() {
     field.value = keys.includes(current) ? current : keys[0];
     selectGoal(field.value);
   };
+  $$('[data-period]', f).forEach(b => b.onclick = () => {
+    f.elements.scope.value = 'one'; f.elements.subject.value = b.dataset.period;
+    for (const k of ['scope', 'subject']) f.elements[k].dispatchEvent(new Event('change', { bubbles: true }));
+  });
   if (mode === 'naesin') selectGoal('naesin');
   f.elements.cpk?.addEventListener('change', e => selectGoal(e.target.value));
   f.elements.nsub?.addEventListener('input', paintPace);
@@ -289,7 +312,7 @@ export function setup() {
   f.elements.omr.addEventListener('change', () => {
     if (['digital','paper'].includes(f.elements.omr.value)) try { localStorage.setItem(modeKey,f.elements.omr.value); } catch {}
   });
-  for (const k of ['scope', 'subject', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
+  for (const k of ['scope', 'subject', 'tam0', 'tam1', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode, onState: paintAudioReadiness });

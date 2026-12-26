@@ -24,6 +24,7 @@
 .lf-inline{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink2)}
 .lf-inline select{width:auto;min-height:44px}
 .lf-tiles{margin-bottom:var(--gap);grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.lf-tiles .tile{align-content:start}
 .lf-tiles .tile>small{display:block;margin:0} /* 숫자 옆 단위(b 안 small)는 줄바꿈하지 않아요 */
 .lf-breath .seg button,.lf-form .seg button{min-height:44px}
 

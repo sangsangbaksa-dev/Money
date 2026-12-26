@@ -1,0 +1,33 @@
+/* 모션. 화면을 옮겼을 때(#app.enter) 한 번만 움직이고, 같은 화면을 다시 그릴 때는 조용해요. 시험 화면은 제외 */
+@keyframes mdRise{from{opacity:0;transform:translateY(10px)}}
+@keyframes rollUp{from{transform:translateY(105%);opacity:0}}
+@keyframes growX{from{transform:scaleX(0)}}
+@keyframes growY{from{transform:scaleY(0)}}
+@keyframes drawLine{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes markIn{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
+@keyframes popIn{from{opacity:0;transform:scale(.6)}}
+
+.roll{display:inline-flex;overflow:hidden;white-space:pre;vertical-align:bottom}
+.roll>span{display:inline-block;animation:rollUp .55s var(--ease) both}
+.roll>.still{animation:none}
+
+@media(prefers-reduced-motion:no-preference){
+  body:not([data-view=exam]) #app.enter{
+    &>*{animation:mdRise .36s var(--ease) both}
+    &>:nth-child(2){animation-delay:.04s}
+    &>:nth-child(3){animation-delay:.08s}
+    &>:nth-child(4){animation-delay:.12s}
+    &>:nth-child(n+5){animation-delay:.16s}
+    & :is(.meter,.goalrow) i{transform-origin:0 50%;animation:growX .8s .2s var(--ease) both}
+    & .dash-week i>span,& .barc i{transform-origin:50% 100%;animation:growY .6s .2s var(--ease) both}
+    & .dash-week button:nth-child(2) i>span,& .barc:nth-child(2) i{animation-delay:.25s}
+    & .dash-week button:nth-child(3) i>span,& .barc:nth-child(3) i{animation-delay:.3s}
+    & .dash-week button:nth-child(4) i>span,& .barc:nth-child(4) i{animation-delay:.35s}
+    & .dash-week button:nth-child(5) i>span,& .barc:nth-child(5) i{animation-delay:.4s}
+    & .dash-week button:nth-child(6) i>span,& .barc:nth-child(6) i{animation-delay:.45s}
+    & .dash-week button:nth-child(7) i>span,& .barc:nth-child(7) i{animation-delay:.5s}
+    & svg .draw{stroke-dasharray:1;animation:drawLine 1s .2s var(--ease) both}
+    & svg .dot{transform-box:fill-box;transform-origin:center;animation:popIn .3s .9s var(--ease) both}
+  }
+}
+@media(prefers-reduced-motion:reduce){.roll>span{animation:none}}
