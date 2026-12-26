@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>학원 OMR 채점 | 이름 찍힌 답안지 인쇄와 휴대폰 채점 · 수능실전 학원용</title>
 <meta name="description" content="학생 이름이 찍힌 OMR 답안지를 인쇄하고 휴대폰으로 찍으면 채점하고 반 성적표와 학부모 리포트를 만듭니다. 시범 운영 기간 무료, 가입 없이 예시 반을 둘러볼 수 있습니다.">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/academy.html">
@@ -30,7 +31,7 @@
 @media(prefers-color-scheme:dark){:root{--page:#0f1626;--soft:#161f36;--ink:#f0f4ff;--ink2:#bec9e0;--ink3:#a3b1cf;--line:#2d3956;--acc:#a9c1ff;--blue:#1f3fb4;--red:#ff9aac}}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-all;letter-spacing:-.018em;
+body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-all;overflow-wrap:break-word;letter-spacing:-.018em;
   font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
 a{color:inherit}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--page);padding:8px 12px}
@@ -120,6 +121,16 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .calc{gap:12px 10px}.calc label{font-size:14px}.calc input{padding:0 10px}
 }
 @media screen and (max-width:425px){.top .btn.line{display:none}.logo small{display:none}}
+@media screen and (max-width:319px){.btn{padding:10px 12px;white-space:normal;text-align:center}h1{font-size:clamp(25px,13vw,36px)}h2{font-size:24px}.calc{grid-template-columns:minmax(0,1fr)}.sheet{overflow-x:auto}details p{padding-right:0}}
+/* 화면이 어두워도 종이에는 흰 바탕에 검은 글씨로 나옵니다. */
+@media print{
+  :root{--page:#fff;--soft:#fff;--ink:#111;--ink2:#333;--ink3:#444;--line:#bbb;--acc:#162f7c;color-scheme:light}
+  .skip,.top .btnrow,.hero .btnrow,.cta,footer a{display:none}
+  .hero,.hero p{background:none;color:inherit}.hero .wrap,section{padding-block:5mm}
+  .sheet{transform:none;border:1px solid #bbb}.sheet tbody tr,.sheet tfoot{animation:none!important}
+  .steps li::before{background:none;color:inherit;border:1.5px solid #111}
+  .steps li,.rows>div{break-inside:avoid}
+}
 @media(prefers-reduced-motion:no-preference){
   .sheet tbody tr{animation:row .45s cubic-bezier(.2,.7,.1,1) both;animation-delay:calc(var(--n)*90ms + .2s)}
   .sheet tfoot{animation:row .45s .85s both}
@@ -132,6 +143,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 {"@type":"Question","name":"답안지 사진이 서버로 전송되나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 사진은 촬영한 기기 안에서 읽고 채점하며, 서버로 전송하지 않습니다."}},
 {"@type":"Question","name":"시험지 파일은 어디로 전송되나요?","acceptedAnswer":{"@type":"Answer","text":"유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 AI 서버로 전송됩니다. 학생 답안지 사진과 이름은 전송하지 않습니다. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요."}},
 {"@type":"Question","name":"학생도 앱을 설치하거나 가입해야 하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 학생은 인쇄한 OMR 답안지에 컴퓨터용 사인펜으로 마킹하면 됩니다. 촬영과 채점은 선생님 휴대폰에서 합니다."}},
+{"@type":"Question","name":"스캐너나 복합기가 있어야 하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 휴대폰으로 찍거나 찍어 둔 사진 여러 장을 올려 채점합니다. 답안지를 인쇄할 프린터는 필요합니다."}},
 {"@type":"Question","name":"시중에서 파는 OMR 카드도 채점되나요?","acceptedAnswer":{"@type":"Answer","text":"현재는 수능실전에서 인쇄한 답안지만 채점할 수 있습니다."}},
 {"@type":"Question","name":"서술형이나 단답형이 섞인 시험도 되나요?","acceptedAnswer":{"@type":"Answer","text":"사진 채점은 4지선다와 5지선다 객관식만 읽습니다. 한 시험에 100문항까지 넣을 수 있습니다. 서술형 점수를 따로 더하는 기능은 없으며, 정답을 비워 둔 문항은 모두 오답으로 계산되므로 객관식 문항 수에 맞춰 시험을 만드세요."}},
 {"@type":"Question","name":"답을 잘못 읽으면 어떻게 하나요?","acceptedAnswer":{"@type":"Answer","text":"저장하기 전에 학생마다 읽은 답이 화면에 나오고, 확인이 필요한 답안지는 따로 표시됩니다. 그 자리에서 답을 고친 뒤 저장합니다. 네 모서리가 잘린 사진은 다시 찍어야 합니다."}},
@@ -241,7 +253,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <div><h2 id="give">학생에게 줄 자료</h2><p class="intro">세 가지 모두 가입하지 않아도 열립니다.</p></div>
   <dl class="rows">
     <div><dt><a href="handout.html">학생 안내지</a></dt><dd>집에서 모의고사를 시험 시간대로 푸는 방법과 2028 시간표를 A4 한 장에 담았습니다. 학원 이름과 한마디를 넣어 인쇄합니다.</dd></div>
-    <div><dt><a href="omr.html">수능 연습용 답안지</a></dt><dd>국어, 수학, 영어, 한국사, 탐구를 2028학년도와 2027학년도까지의 배열로 인쇄합니다. 학생이 집에서 쓰는 답안지이며 사진 채점용이 아닙니다.</dd></div>
+    <div><dt><a href="omr.html">수능 연습용 답안지</a></dt><dd>국어, 수학, 영어, 한국사, 탐구, 제2외국어/한문을 2028학년도와 2027학년도까지의 배열로 인쇄합니다. 학생이 집에서 쓰는 답안지이며 사진 채점용이 아닙니다.</dd></div>
     <div><dt><a href="sound.html">수능 타종 소리</a></dt><dd>예비령부터 종료령까지 교시별 종과 연습용 안내를 들려줄 수 있습니다.</dd></div>
   </dl>
 </div></section>
@@ -252,6 +264,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <details><summary>답안지 사진이 서버로 전송되나요?</summary><p>아니요. 사진은 촬영한 기기 안에서 읽고 채점하며, 서버로 전송하지 않습니다.</p></details>
     <details><summary>시험지 파일은 어디로 전송되나요?</summary><p>유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용(오해 풀이는 그 문항 하나)이 AI 서버로 전송됩니다. 학생 답안지 사진과 이름은 전송하지 않습니다. AI가 만든 재시험 문항은 배부하기 전에 선생님이 한 번 풀어 봐 주세요.</p></details>
     <details><summary>학생도 앱을 설치하거나 가입해야 하나요?</summary><p>아니요. 학생은 인쇄한 OMR 답안지에 컴퓨터용 사인펜으로 마킹하면 됩니다. 촬영과 채점은 선생님 휴대폰에서 합니다.</p></details>
+    <details><summary>스캐너나 복합기가 있어야 하나요?</summary><p>아니요. 휴대폰으로 찍거나 찍어 둔 사진 여러 장을 올려 채점합니다. 답안지를 인쇄할 프린터는 필요합니다.</p></details>
     <details><summary>시중에서 파는 OMR 카드도 채점되나요?</summary><p>현재는 수능실전에서 인쇄한 답안지만 채점할 수 있습니다.</p></details>
     <details><summary>서술형이나 단답형이 섞인 시험도 되나요?</summary><p>사진 채점은 4지선다와 5지선다 객관식만 읽습니다. 한 시험에 100문항까지 넣을 수 있습니다. 서술형 점수를 따로 더하는 기능은 없으며, 정답을 비워 둔 문항은 모두 오답으로 계산되므로 객관식 문항 수에 맞춰 시험을 만드세요.</p></details>
     <details><summary>답을 잘못 읽으면 어떻게 하나요?</summary><p>저장하기 전에 학생마다 읽은 답이 화면에 나오고, 확인이 필요한 답안지는 따로 표시됩니다. 그 자리에서 답을 고친 뒤 저장합니다. 네 모서리가 잘린 사진은 다시 찍어야 합니다.</p></details>

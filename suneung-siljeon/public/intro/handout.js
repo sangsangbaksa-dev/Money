@@ -1,4 +1,5 @@
 // 학원이 학생에게 나눠 주는 안내지. 넣은 학원 이름과 한마디는 이 화면에만 쓰고 저장하거나 보내지 않습니다.
+import { openPrint, wireCopy } from './public-page.js';
 import { drawCode } from './qr.js';
 
 export const START = '#setup'; // QR로 여는 자리. 앱의 시험 보기 화면입니다.
@@ -11,7 +12,7 @@ export function qrSVG(route) {
 }
 
 export function wireHandout(doc = document, print = () => window.print()) {
-  const form = doc.getElementById('handout-form'), box = doc.getElementById('h-word'), status = doc.getElementById('handout-status');
+  const form = doc.getElementById('handout-form'), box = doc.getElementById('h-word');
   doc.getElementById('h-qr').innerHTML = qrSVG(START);
   const show = () => {
     const name = form.elements.academy.value.trim(), word = form.elements.word.value.trim();
@@ -22,9 +23,9 @@ export function wireHandout(doc = document, print = () => window.print()) {
   form.addEventListener('input', show);
   form.addEventListener('submit', e => {
     e.preventDefault(); show();
-    try { print(); } catch { status.textContent = '인쇄 창을 열 수 없습니다. Safari나 Chrome에서 이 페이지를 다시 열어 주세요.'; }
+    openPrint(doc.getElementById('print-help'), print);
   });
   show();
 }
 
-if (typeof document !== 'undefined' && document.getElementById('handout-form')) wireHandout();
+if (typeof document !== 'undefined' && document.getElementById('handout-form')) { wireHandout(); wireCopy(document.getElementById('print-help')); }

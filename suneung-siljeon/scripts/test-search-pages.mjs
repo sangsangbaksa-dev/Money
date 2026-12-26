@@ -5,8 +5,9 @@ import { NOISE_LABELS, shiftedClock, subjectSpec, SUBJECTS, SUBJECTS28, SUNEUNG_
 import { scriptFor } from '../public/js/lib/broadcast.js';
 import { gradeTime, hours, wireGradeTime } from '../public/intro/grade-time.js';
 import { sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
-import { plan, wireSheets } from '../public/intro/omr-print.js';
+import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
+import { openPrint, wireCopy } from '../public/intro/public-page.js';
 import { cueOf } from '../public/intro/sound-page.js';
 
 const BASE = 'https://suneungsiljeon.vercel.app/', pub = new URL('../public/', import.meta.url);
@@ -17,6 +18,25 @@ const plain = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+
 const body = s => plain(s.slice(s.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, ''));
 const reg = read('js/main.js').split('registerViews({')[1].split('addTool(')[0]; // 첫 줄은 이름만, 다음 줄부터는 '이름: 함수'
 const VIEWS = new Set([...reg.split('\n')[0].matchAll(/(\w+)(?=[:,])/g), ...reg.matchAll(/^\s*(\w+): lazy/gm)].map(m => m[1]));
+
+function jpgSize(f) {
+  const b = fs.readFileSync(new URL(f, pub));
+  assert.equal(b.readUInt16BE(0), 0xffd8, f + ' JPG');
+  for (let i = 2; i < b.length; i += 2 + b.readUInt16BE(i + 2)) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; }
+}
+
+// sitemap: 검색에 낼 문서만, 고친 날과 함께, 한 번씩 적습니다. 검색에서 뺀 문서는 넣지 않습니다.
+const urls = [...read('sitemap.xml').matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d\d-\d\d)<\/lastmod><\/url>/g)].map(m => [m[1], m[2]]);
+assert.equal(urls.length, (read('sitemap.xml').match(/<url>/g) || []).length); assert.equal(new Set(urls.map(u => u[0])).size, urls.length);
+for (const [u, d] of urls) {
+  const f = u.slice(BASE.length) || 'index.html', s = read(f);
+  assert.ok(u.startsWith(BASE) && s.includes(`<link rel="canonical" href="${u}">`), u + ' 대표 주소'); assert.doesNotMatch(s, /content="noindex/, u);
+  assert.ok(Date.parse(d) <= Date.now() + 864e5 && d >= '2026-12-26', u + ' 고친 날');
+}
+for (const f of fs.readdirSync(pub).filter(f => f.endsWith('.html') && f !== 'index.html')) assert.equal(/<meta name="robots" content="noindex">/.test(read(f)), !urls.some(u => u[0] === BASE + f), f + ' 검색 노출과 sitemap');
+assert.match(read('robots.txt'), /^User-agent: \*\nAllow: \/\nSitemap: https:\/\/suneungsiljeon\.vercel\.app\/sitemap\.xml\s*$/);
+// 옛 이름과 옛 배열로 된 PDF는 링크가 없고 검색에도 내지 않습니다.
+assert.ok(JSON.parse(fs.readFileSync(new URL('../vercel.json', pub), 'utf8')).headers.find(h => h.source === '/pdf/(.*)').headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
 
 for (const f of PAGES) {
   const s = html[f];
@@ -31,6 +51,9 @@ for (const f of PAGES) {
   assert.ok(desc.length >= 60 && desc.length <= 160, `${f} 설명 ${desc.length}자`);
   const og = s.match(/property="og:image" content="([^"]+)"/)[1];
   assert.ok(og.startsWith(BASE) && has(og.slice(BASE.length).split('?')[0]), f + ' 공유 이미지');
+  // 공유 이미지는 메신저가 두루 읽는 JPG이고, 적어 둔 크기가 파일과 같습니다.
+  assert.deepEqual(jpgSize(og.slice(BASE.length).split('?')[0]), ['width', 'height'].map(k => +s.match(new RegExp(`og:image:${k}" content="(\\d+)"`))[1]), f + ' 공유 이미지 크기');
+  assert.match(s, /property="og:image:alt" content="[^"]+"/, f); assert.match(s, /name="color-scheme" content="light dark"/, f);
 
   // FAQPage에는 화면에 있는 질문과 답만, 빠짐없이 같은 글로 들어갑니다.
   const ld = [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
@@ -71,13 +94,14 @@ assert.match(omr, /한국교육과정평가원의 공식 답안지가 아닙니�
 for (const f of ['omr.html', 'sound.html', HAND]) assert.doesNotMatch(html[f], /<(?:script|img)\b[^>]*src="https?:|<link\b[^>]*rel="(?:stylesheet|preconnect|preload)"[^>]*href="https?:|@import/, f);
 // 문항 배열: 과목·학년도별 문항 수, 객관식·단답형 번호
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), at = (y, k) => sheetSpec(y, k);
-assert.deepEqual(sheetSpecs('y28').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['통합사회', 25], ['통합과학', 25]]);
-assert.deepEqual(sheetSpecs('y27').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['탐구', 20]]);
+assert.deepEqual(sheetSpecs('y28').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['통합사회', 25], ['통합과학', 25], ['제2외국어/한문', 20]]);
+assert.deepEqual(sheetSpecs('y27').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['탐구', 20], ['제2외국어/한문', 30]]);
 assert.deepEqual([at('y28', 'math').marks, at('y28', 'math').short, at('y28', 'math').choices], [range(1, 21), range(22, 30), []]);
 assert.deepEqual([at('y27', 'math').marks, at('y27', 'math').short, at('y27', 'math').choices], [[...range(1, 15), ...range(23, 28)], [...range(16, 22), 29, 30], ['확률과 통계', '미적분', '기하']]);
 assert.deepEqual([at('y27', 'kor').choices.length, at('y27', 'kor').from, at('y28', 'kor').choices.length], [2, 35, 0]);
 assert.ok(at('y27', 'tam1').pickName && !at('y27', 'tam1').form && !at('y28', 'tam1').pickName);
-for (const bad of [['y27', 'tam2'], ['y29', 'kor'], ['y28', 'lang2'], ['toString', 'kor'], ['y28', undefined]]) assert.equal(sheetSpec(...bad), undefined);
+for (const y of ['y28', 'y27']) assert.ok(at(y, 'lang2').pickName && !at(y, 'lang2').form && !at(y, 'lang2').short.length); // 5교시: 문형 없이 고른 과목 이름을 적습니다. 5지선다는 2028 예시문항 자료집 7쪽 표와 2027 시행세부계획에서 확인
+for (const bad of [['y27', 'tam2'], ['y29', 'kor'], ['y28', 'naesin'], ['toString', 'kor'], ['y28', undefined]]) assert.equal(sheetSpec(...bad), undefined);
 for (const y of ['y28', 'y27']) for (const s of sheetSpecs(y)) {
   const app = subjectSpec(y, s.key, 'sample28'), v = sheetSVG(s), id = `${y} ${s.key}`;
   assert.deepEqual([s.q, s.min, s.short], [app.q, app.min, app.short || []], id + ' 앱 배열과 같음');
@@ -103,14 +127,14 @@ assert.ok(omr.includes(`role="status">${plan({ year: 'y28', keys: ['kor'], copie
 // 고르는 칸의 문항 수와 시간은 앱 자료와 같습니다.
 const boxes28 = [...omr.matchAll(/<input type="checkbox" name="subject" value="(\w+)"(?: data-year="(y\d\d)")?[^>]*><span><b>([^<]+)<\/b><small>(\d+)문항, (\d+)분</g)].map(m => ({ k: m[1], y: m[2], v: [m[3], +m[4], +m[5]] }));
 for (const y of ['y28', 'y27']) assert.deepEqual(boxes28.filter(b => !b.y || b.y === y).map(b => b.v), sheetSpecs(y).map(s => [s.name, s.q, s.min]), y + ' 고르기');
-assert.match(omr, /2027학년도까지 16~22번과 29~30번, 2028학년도 공개 예시문항은 22~30번/);
+assert.match(omr, /2027학년도까지 16~22번과 29~30번, 2028학년도 공개 예시문항은 22~30번/); assert.match(omr, /제2외국어\/한문은 30문항에서 20문항으로/);
 // 인쇄하면 답안지만 나옵니다.
 assert.match(omr, /@page\{size:A4 landscape;margin:8mm\}/); assert.match(omr, /body>\*:not\(#sheets\)\{display:none!important\}/); assert.match(omr, /\n<div id="sheets"/);
 
 // 고르기 화면: 학년도를 바꾸면 탐구가 바뀌고, 하나도 안 고르면 인쇄를 막습니다.
 const label = () => ({ hidden: false }), sub = (value, year, checked = false) => { const l = label(); return { name: 'subject', value, checked, disabled: false, dataset: { year }, closest: () => l, l }; };
 {
-  const subs = [sub('kor', undefined, true), sub('math'), sub('eng'), sub('hist'), sub('tam1', 'y28'), sub('tam2', 'y28'), sub('tam1', 'y27')], on = {}, ids = {};
+  const subs = [sub('kor', undefined, true), sub('math'), sub('eng'), sub('hist'), sub('tam1', 'y28'), sub('tam2', 'y28'), sub('tam1', 'y27'), sub('lang2', 'y28'), sub('lang2', 'y27')], on = {}, ids = {};
   const doc = { getElementById: k => (ids[k] ||= { attrs: {}, setAttribute(n, v) { this.attrs[n] = v; } }) }, form = { querySelectorAll: () => subs, elements: { year: { value: 'y28' }, copies: { value: '1' } }, addEventListener: (t, fn) => { on[t] = fn; } };
   let printed = 0; wireSheets(form, doc, () => { printed++; });
   const count = () => (ids.sheets.innerHTML.match(/<svg/g) || []).length, change = target => on.change({ target }), submit = () => on.submit({ preventDefault() {} });
@@ -120,9 +144,19 @@ const label = () => ({ hidden: false }), sub = (value, year, checked = false) =>
   form.elements.year.value = 'y27'; change({ name: 'year' });
   assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2027학년도까지 국어/); assert.ok(subs[4].l.hidden && subs[4].disabled && !subs[6].l.hidden); assert.equal(ids['make-app'].attrs.href, './#setup');
   submit(); assert.equal(printed, 1);
+  assert.equal(ids['make-next'].textContent, NEXT.y27); assert.match(NEXT.y27, /수능 체제를 2027까지로/);
   subs[0].checked = false; change(subs[0]);
   assert.equal(ids['make-print'].disabled, true); assert.match(ids['make-status'].textContent, /과목을 하나 이상/); assert.equal(count(), 1); submit(); assert.equal(printed, 1);
+  // 제2외국어/한문을 고른 채 학년도를 바꾸면 그 학년도의 답안지로 이어집니다.
+  subs[8].checked = true; change(subs[8]);
+  assert.equal(ids['preview-name'].textContent, '제2외국어/한문 답안지, 30문항'); assert.equal(count(), 1);
+  form.elements.year.value = 'y28'; subs[4].checked = subs[5].checked = false; change({ name: 'year' });
+  assert.ok(subs[7].checked && !subs[7].l.hidden && subs[8].l.hidden); assert.equal(ids['preview-name'].textContent, '제2외국어/한문 답안지, 20문항');
+  assert.equal(ids['make-app'].attrs.href, './?practice=lang2#setup'); assert.equal(ids['make-next'].textContent, NEXT.y28);
 }
+assert.ok(omr.includes(`<p id="make-next">${NEXT.y28}</p>`), '처음 보이는 다음 할 일');
+// 화면이 넓어도 인쇄 단추 바로 아래에 시험 설정으로 가는 길이 있습니다.
+assert.ok(omr.indexOf('id="make-print"') < omr.indexOf('id="make-app"') && omr.indexOf('id="make-app"') < omr.indexOf('</form>'));
 
 // ───── 타종 소리 ─────
 const sound = html['sound.html'], day = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', ...SUBJECTS28.lang2 }];
@@ -162,6 +196,33 @@ assert.doesNotMatch(hand, /<form[^>]*\baction=/);
   el.academy.value = ' 가나 <b>학원 '; el.word.value = '토요일에 만나요'; on.input();
   assert.deepEqual([names[0].textContent, names[1].hidden, ids['h-word'].hidden, ids['h-word-text'].textContent], ['가나 <b>학원', false, false, '토요일에 만나요']);
   on.submit({ preventDefault() {} }); assert.equal(printed, 1);
+}
+
+// ───── 찾아온 사람이 할 일 ─────
+// 답안지, 소리, 시간표는 머리글과 마지막 자리에서 시험 보기로, 학원 소개는 첫 화면에서 예시 반과 가입으로 갑니다.
+for (const f of ['omr.html', 'sound.html', '2028.html']) assert.match(html[f].match(/<header[\s\S]*?<\/header>/)[0], /<a class="btn[^"]*" href="\.\/#setup" data-app>/, f + ' 머리글');
+for (const f of ['omr.html', 'sound.html']) assert.match(html[f].match(/<section class="cta"[\s\S]*?<\/section>/)[0], /<div class="btnrow"><a class="btn" href="\.\/(?:\?practice=\w+)?#setup" data-app>/, f + ' 마지막 자리');
+assert.match(html['academy.html'].match(/<div class="hero">[\s\S]*?<div class="sheet">/)[0], /href="\/#acdemo"[\s\S]*href="\/#academy"/);
+// 시간표의 오프라인 질문도 다른 질문과 같은 목록에 있고 따로 꾸미지 않습니다.
+assert.match(html['2028.html'].match(/<div class="plan-faq">[\s\S]*?<\/div>/)[0], /<details id="offline" hidden><\/details>/);
+assert.doesNotMatch(read('intro/plan.css'), /#offline/);
+// 기출로 연습하는 답의 숫자는 앱 자료와 같습니다.
+const same = k => ['q', 'min'].every(p => SUBJECTS[k][p] === SUBJECTS28[k][p]);
+assert.ok(['kor', 'eng', 'hist', 'math'].every(same) && !['tam1', 'lang2'].some(same)); assert.notDeepEqual(at('y27', 'math').short, at('y28', 'math').short);
+assert.match(html['2028.html'], /국어, 영어, 한국사는 문항 수와 시간이 2028학년도와 같습니다/); assert.match(read('js/exam/setup.js'), /수능 체제 <select name="sys">[\s\S]{0,120}'2027까지/);
+
+// 인쇄가 되지 않는 앱 안의 브라우저: 인쇄가 시작됐다는 신호가 없을 때만 주소 복사를 보여 줍니다.
+for (const f of ['omr.html', HAND]) { assert.ok(html[f].includes(`<b>suneungsiljeon.vercel.app/${f}</b>`), f); assert.match(html[f], /id="print-help" hidden/); }
+{
+  const t = new EventTarget(), wait = ms => new Promise(r => setTimeout(r, ms)), help = { hidden: true };
+  globalThis.addEventListener = t.addEventListener.bind(t); globalThis.removeEventListener = t.removeEventListener.bind(t);
+  openPrint(help, () => t.dispatchEvent(new Event('beforeprint')), 5); await wait(30); assert.equal(help.hidden, true);
+  openPrint(help, () => {}, 5); await wait(30); assert.equal(help.hidden, false);
+  help.hidden = true; openPrint(help, () => { throw Error('막힘'); }, 5); assert.equal(help.hidden, false);
+  delete globalThis.addEventListener; delete globalThis.removeEventListener;
+  const btn = {}, note = {}, box = { querySelector: q => ({ button: btn, b: { textContent: 'suneungsiljeon.vercel.app/omr.html' } })[q] || note }, got = [];
+  wireCopy(box, async u => { got.push(u); }); await btn.onclick(); assert.deepEqual(got, [BASE + 'omr.html']); assert.match(note.textContent, /복사했습니다/);
+  wireCopy(box, async () => { throw Error('막힘'); }); await btn.onclick(); assert.match(note.textContent, /길게 눌러/);
 }
 
 // 페이지가 서로 이어집니다.

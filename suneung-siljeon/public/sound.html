@@ -15,10 +15,10 @@
 <meta property="og:title" content="수능 타종 소리 듣기 · 예비령부터 종료령까지">
 <meta property="og:description" content="교시별 종과 연습용 안내방송, 시험장 주변 소리를 가입 없이 듣습니다.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/sound.html">
-<meta property="og:image" content="https://suneungsiljeon.vercel.app/img/exam-morning.webp">
-<meta property="og:image:width" content="1536">
-<meta property="og:image:height" content="1024">
-<meta property="og:image:alt" content="고사실 시계와 시험 책상">
+<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="답안지와 사인펜, 손목시계가 놓인 시험 책상">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="intro/page.css">
 <link rel="stylesheet" href="css/brand.css">
 <style>
+html{scroll-padding-top:72px} /* 위에 붙는 재생 안내가 고른 버튼을 가리지 않게 합니다 */
 .play{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid color-mix(in srgb,var(--acc) 45%,transparent);border-radius:12px;background:none;color:var(--acc);font:inherit;font-weight:700;font-size:15px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 .play::before{content:"";flex:none;width:9px;height:11px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
 .play[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--page)}
@@ -49,6 +50,9 @@
   .times th,.times td{padding:6px 2px}
   .times .play{width:100%;padding:0;font-size:14px}.times .play::before{display:none}
 }
+@media screen and (max-width:359px){.times th:first-child{width:27%}}
+@media screen and (max-width:319px){.bells li{grid-template-columns:minmax(0,1fr);gap:8px}.scroll{overflow-x:auto}.times{min-width:276px}}
+@media print{#now,.bells .play,#bells .play::before{display:none}.bells li{grid-template-columns:minmax(0,1fr);padding-block:8px}.times .play{min-height:0;padding:0;border:0;color:inherit}.times tr,.bells li{break-inside:avoid}}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
@@ -56,7 +60,7 @@
 {"@type":"Question","name":"종은 한 교시에 몇 번 울리나요?","acceptedAnswer":{"@type":"Answer","text":"예비령, 준비령, 본령, 종료령 네 번입니다. 3교시 영어는 본령 종이 없고 듣기평가 안내방송으로 시작합니다. 2027학년도 수능 시행세부계획 기준입니다."}},
 {"@type":"Question","name":"예비령은 몇 시에 울리나요?","acceptedAnswer":{"@type":"Answer","text":"2027학년도 수능에서는 1교시 08:25, 2교시 10:20, 3교시 13:00, 4교시 한국사 14:40이었습니다. 2028학년도 타종 시각은 2027년 3월 공고될 시행기본계획에서 확인해야 합니다."}},
 {"@type":"Question","name":"소리가 나지 않습니다.","acceptedAnswer":{"@type":"Answer","text":"휴대폰의 무음 모드를 끄고 음량을 올린 뒤 다시 누르세요. 다른 앱 안에서 열었다면 Safari나 Chrome에서 여세요."}},
-{"@type":"Question","name":"시험 시간에 맞춰 저절로 울리게 할 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"무료로 가입한 뒤 시험 보기에서 과목을 고르고, 본령 전 대기를 \"예비령부터\"로 바꿔 시작합니다. 예비령부터 종료령까지 종과 안내가 시각에 맞춰 나옵니다."}}
+{"@type":"Question","name":"시험 시간에 맞춰 저절로 울리게 할 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"무료로 가입한 뒤 시험 보기에서 과목을 고르고, 본령 전 대기를 \"예비령부터\"로 바꿔 시작합니다. 예비령부터 종료령까지 종과 안내가 시각에 맞춰 나옵니다. 앱을 설치하지 않고 브라우저에서 바로 쓸 수 있습니다."}}
 ]}
 </script>
 </head>
@@ -64,7 +68,7 @@
 <a class="skip" href="#bells">종소리로 이동</a>
 <header class="wrap top">
   <a class="logo" href="intro.html"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>
-  <div class="btnrow"><a class="btn sm line" href="2028.html">2028 시간표</a></div>
+  <div class="btnrow"><a class="btn sm line" href="2028.html">2028 시간표</a><a class="btn sm" href="./#setup" data-app>시험 보기</a></div>
 </header>
 
 <main id="main">
@@ -86,8 +90,8 @@
   <noscript><p class="intro">소리를 들으려면 자바스크립트가 필요합니다.</p></noscript>
 
   <h2 id="times-title" style="margin-top:56px">교시별 타종 시각</h2>
-  <p class="intro">시각을 누르면 그 교시의 종과 안내방송이 이어서 나옵니다.</p>
-  <table class="times" aria-labelledby="times-title">
+  <p class="intro">시각을 누르면 그 교시의 종과 안내방송이 이어서 나옵니다. 시험을 보는 동안 시각에 맞춰 저절로 울리게 하려면 <a href="./#setup" data-app>시험 보기</a>에서 과목을 고릅니다.</p>
+  <div class="scroll"><table class="times" aria-labelledby="times-title">
     <thead><tr><th scope="col">교시</th><th scope="col">예비령</th><th scope="col">준비령</th><th scope="col">본령</th><th scope="col">종료령</th></tr></thead>
     <tbody>
       <tr><th scope="row"><small>1교시</small>국어</th><td><button type="button" class="play" data-play="kor:pre" data-name="1교시 국어 예비령" aria-pressed="false"><span class="vh">국어 예비령 </span>08:25</button></td><td><button type="button" class="play" data-play="kor:ready" data-name="1교시 국어 준비령" aria-pressed="false"><span class="vh">국어 준비령 </span>08:35</button></td><td><button type="button" class="play" data-play="kor:start" data-name="1교시 국어 본령" aria-pressed="false"><span class="vh">국어 본령 </span>08:40</button></td><td><button type="button" class="play" data-play="kor:end" data-name="1교시 국어 종료령" aria-pressed="false"><span class="vh">국어 종료령 </span>10:00</button></td></tr>
@@ -98,7 +102,7 @@
       <tr><th scope="row"><small>4교시</small>통합과학</th><td><button type="button" class="play" data-play="tam2:pre" data-name="4교시 통합과학 예비령" aria-pressed="false"><span class="vh">통합과학 예비령 </span>16:20</button></td><td><button type="button" class="play" data-play="tam2:ready" data-name="4교시 통합과학 준비령" aria-pressed="false"><span class="vh">통합과학 준비령 </span>16:25</button></td><td><button type="button" class="play" data-play="tam2:start" data-name="4교시 통합과학 본령" aria-pressed="false"><span class="vh">통합과학 본령 </span>16:30</button></td><td><button type="button" class="play" data-play="tam2:end" data-name="4교시 통합과학 종료령" aria-pressed="false"><span class="vh">통합과학 종료령 </span>17:10</button></td></tr>
       <tr><th scope="row"><small>5교시</small>제2외국어</th><td><button type="button" class="play" data-play="lang2:pre" data-name="5교시 제2외국어/한문 예비령" aria-pressed="false"><span class="vh">제2외국어/한문 예비령 </span>17:25</button></td><td><button type="button" class="play" data-play="lang2:ready" data-name="5교시 제2외국어/한문 준비령" aria-pressed="false"><span class="vh">제2외국어/한문 준비령 </span>17:30</button></td><td><button type="button" class="play" data-play="lang2:start" data-name="5교시 제2외국어/한문 본령" aria-pressed="false"><span class="vh">제2외국어/한문 본령 </span>17:35</button></td><td><button type="button" class="play" data-play="lang2:end" data-name="5교시 제2외국어/한문 종료령" aria-pressed="false"><span class="vh">제2외국어/한문 종료령 </span>18:05</button></td></tr>
     </tbody>
-  </table>
+  </table></div>
   <p class="src">본령과 종료령은 2028학년도 시간표(안)의 시작, 종료 시각입니다. 예비령과 준비령은 2027학년도 수능의 간격에 맞춰 연습용으로 정했습니다. 확정된 시각은 2027년 3월 공고될 시행기본계획에서 확인하세요. 참고 자료 <a href="https://www.goe.go.kr/resource/goe/na/bbs_2675/2026/07/4a580487-f61a-43df-8675-ab378e391777.pdf" target="_blank" rel="noopener noreferrer">2027학년도 수능 시행세부계획</a>, <a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">2028 예시문항 자료집과 시간표(안)</a></p>
 
   <h2 style="margin-top:56px">종 없이 나오는 안내</h2>
@@ -141,7 +145,7 @@
     <details><summary>종은 한 교시에 몇 번 울리나요?</summary><p>예비령, 준비령, 본령, 종료령 네 번입니다. 3교시 영어는 본령 종이 없고 듣기평가 안내방송으로 시작합니다. 2027학년도 수능 시행세부계획 기준입니다.</p></details>
     <details><summary>예비령은 몇 시에 울리나요?</summary><p>2027학년도 수능에서는 1교시 08:25, 2교시 10:20, 3교시 13:00, 4교시 한국사 14:40이었습니다. 2028학년도 타종 시각은 2027년 3월 공고될 시행기본계획에서 확인해야 합니다.</p></details>
     <details><summary>소리가 나지 않습니다.</summary><p>휴대폰의 무음 모드를 끄고 음량을 올린 뒤 다시 누르세요. 다른 앱 안에서 열었다면 Safari나 Chrome에서 여세요.</p></details>
-    <details><summary>시험 시간에 맞춰 저절로 울리게 할 수 있나요?</summary><p>무료로 가입한 뒤 시험 보기에서 과목을 고르고, 본령 전 대기를 "예비령부터"로 바꿔 시작합니다. 예비령부터 종료령까지 종과 안내가 시각에 맞춰 나옵니다.</p></details>
+    <details><summary>시험 시간에 맞춰 저절로 울리게 할 수 있나요?</summary><p>무료로 가입한 뒤 시험 보기에서 과목을 고르고, 본령 전 대기를 "예비령부터"로 바꿔 시작합니다. 예비령부터 종료령까지 종과 안내가 시각에 맞춰 나옵니다. 앱을 설치하지 않고 브라우저에서 바로 쓸 수 있습니다.</p></details>
   </div>
 </div></section>
 
@@ -154,6 +158,8 @@
 <footer class="wrap">
   <span>수능실전은 실제 시험 기관과 관련이 없는 연습용 서비스입니다.</span>
   <a href="intro.html">소개</a>
+  <a href="2028.html">2028 시간표</a>
+  <a href="omr.html">OMR 답안지 인쇄</a>
   <a href="academy.html">학원용</a>
   <a href="privacy.html">개인정보 처리방침</a>
   <a href="terms.html">이용약관</a>
