@@ -121,6 +121,7 @@ await t('정답표 읽기: 유형을 잘못 적어도 단답형 답을 버리지
 await t('이름 가운데가 로마자로 깨진 문항과 ㄱ·ㄴ 목록이 없는 "모두 고른 것" 문항은 버림. 영어·수학의 붙여 쓴 말은 그대로', async () => {
   const c = ['한성 조약', '텐진 조약', '시몬oseki 조약', '전주 화약', '강화도 조약'], q = '폐정 개혁을 합의한 조약은?', r = (x, subject) => I.ready({ answer: 4, ...x }, { subject, unit: '' });
   assert.equal(r({ q, choices: c }, '한국사'), null); assert.ok(r({ q, choices: c.map(v => v.replace('oseki', '')) }, '한국사')); assert.equal(r({ q: '시장 경제의 특징으로 옳은 것을 보기에서 모두 고른 것은?', choices: c }, '통합사회'), null);
+  assert.equal(r({ q: '위험을 관리하는 방법 중 하나인 _____ 에 대한 설명으로 옳은 것은?', choices: c }, '통합사회'), null); assert.ok(r({ q: '_____ 에 들어갈 말로 옳은 것은?', choices: c.slice(0, 2).concat('가', '나', '다') }, '통합사회')); assert.ok(r({ q: 'I met a man _____ lives here.', choices: ['who', 'which', 'whose', 'whom', 'what'] }, '영어'));
   assert.ok(r({ q: '옳은 것을 보기에서 모두 고른 것은?\nㄱ. 가격이 오른다. ㄴ. 수요가 준다.', choices: ['ㄱ', 'ㄴ', 'ㄱ, ㄴ', 'ㄷ', 'ㄹ'] }, '통합사회')); assert.ok(r({ q: '동사run의 과거형은?', choices: ['ran', 'run', 'runs', 'runned', 'running'] }, '영어')); assert.ok(r({ q: '함수sin의 주기는?', choices: ['1', '2', '3', '4', '5'] }, '수학'));
 });
 console.log(fail ? `AI ITEM 실패 ${fail}` : `AI ITEM OK (${pass})`); if (fail) process.exit(1);
