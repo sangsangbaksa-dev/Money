@@ -60,9 +60,12 @@ const broken = (x, subject) => isFact(subject) && [x.q, ...(x.choices || [])].so
 // "보기에서 모두 고른 것은?"인데 ㄱ·ㄴ 목록이 없는 문항
 const noList = q => /보기\s*[>〉》]?\s*에서[^?\n]{0,12}(?:모두|있는 대로)[^?\n]{0,6}고른/.test(q) && !/[ㄱㄴ]\s*[.,)：:]/.test(q);
 
+// 빈칸을 채우라는 말이 없는데 _____가 끼어 있는 문항. 영어는 빈칸만 두고 묻기도 해서 빼요
+const strayBlank = (q, subject) => !/영어/.test(String(subject ?? '')) && /_{3,}/.test(q) && !/빈\s*칸|들어갈|채우|완성|알맞은|□|괄호/.test(q);
+
 // 검산에 보내기 전에 고칠 것은 고치고, 못 쓸 문항은 버려요(null)
 export function ready(x, meta) {
-  const y = fixBlank(x); return !y || twoRight(y, meta.unit) || fakeQuote(y.q, meta.subject) || broken(y, meta.subject) || noList(y.q) ? null : y;
+  const y = fixBlank(x); return !y || twoRight(y, meta.unit) || fakeQuote(y.q, meta.subject) || broken(y, meta.subject) || noList(y.q) || strayBlank(y.q, meta.subject) ? null : y;
 }
 
 // ───────── 4) 풀이 ─────────
