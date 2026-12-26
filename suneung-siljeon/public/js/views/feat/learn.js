@@ -109,7 +109,10 @@ export function register(api) {
       if (e.detail && performance.now() - acted < 400) return;
       const key=el.getAttribute(sel),d2=load(),{b,u}=find(d2,key);
       if(!u||reviewStamp(u)!==reviewStamp(find(d,key).u)||!eligible(sel,u,el))return refresh();
-      fn(u,el,key);save(d2);if(msg)toast(typeof msg==='function'?msg(u,b):msg);view();
+      const was={done:u.done,st:u.st,next:u.next,last:u.last};
+      fn(u,el,key);save(d2);const now=reviewStamp(u);
+      // 잘못 누른 '헷갈림'은 쌓아 둔 단계를 처음으로 돌려요. 바로 되돌릴 수 있게 해요
+      if(msg)toast(typeof msg==='function'?msg(u,b):msg,'lnundo',()=>{const d3=load(),x=find(d3,key).u;if(document.body.dataset.view!=='syllabus')return;if(!current()||reviewStamp(x)!==now)return refresh();Object.assign(x,was);save(d3);view();});view();
       if (el.type !== 'checkbox') acted = performance.now();
     }));
     act('data-rev', reviewed, u => (u.next ? `다음 복습은 ${dayDiff(u.next)}일 뒤입니다.` : '이 단원의 복습을 모두 마쳤습니다.'));

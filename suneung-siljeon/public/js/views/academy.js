@@ -5,7 +5,8 @@ import { $, $$, app, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { configured, currentUser, kind, setKind } from '../lib/account.js';
 import { examEdit, examPage } from './academy-exam.js';
-import { confirmDups, dupNames, dupText, rosterTable, wireRoster } from './academy-roster.js';
+import { confirmDups, dupNames, dupText, fillTel, rosterPlan, rosterTable, wireRoster } from './academy-roster.js';
+import { draftCount } from './academy-paste.js';
 import { moveHtml, wireMove } from './academy-move.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
@@ -178,9 +179,9 @@ async function classPage() {
   ${moveHtml(st)}
   <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 중2, 010-0000-0000&#10;이서연, 중2"></textarea>
-    <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button></div>` : `
+    <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button> <button class="btn" id="acaddnew" hidden></button> <button class="btn" id="acfilltel" hidden></button></div>` : `
   <div class="card"><div class="dash-title"><h2>시험 <small>${ex.length}개</small></h2><button class="btn pri" id="acnewx">새 시험</button></div>
-    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
+    ${ex.length ? `<div class="aclist">${ex.map(x => `<button class="acrow" data-x="${esc(x.id)}"><b>${esc(x.title)}</b><span>${[x.subject, `${x.n}문항`, x.exam_date, draftCount(x.id) && `저장하지 않은 답 ${draftCount(x.id)}명`].filter(Boolean).map(esc).join(' · ')}</span>${icon('arrow')}</button>`).join('')}</div>` : `<p class="muted">시험을 만들고 정답을 입력하면 답안지 인쇄와 채점을 할 수 있습니다.</p>`}
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
   wireNav();
@@ -194,16 +195,28 @@ async function classPage() {
     ta.value = draftOf(c.id);
     // 이름 칸이 빈 줄(예: ", 중2")은 들어가지 않아요. 몇 줄인지 미리 알려 줘요
     const skipped = (txt, n) => Math.max(0, txt.split(/\r?\n/).filter(l => l.trim()).length - n);
-    ta.oninput = () => { at.draft = { id: c.id, text: ta.value }; const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (l.length ? ` · 첫 학생: ${l[0].name} / ${l[0].grade || '학년 없음'} / ${l[0].contact || '연락처 없음'}` : '') + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') + (oddNames(l).length ? ` · 숫자가 많거나 너무 긴 이름 ${oddNames(l).length}명(${oddNames(l).slice(0, 3).join(', ')})이 있습니다` : '') : ''; };
+    ta.oninput = () => { at.draft = { id: c.id, text: ta.value }; const l = parseRoster(ta.value), d = dupNames(st, l), sk = skipped(ta.value, l.length); $('#acprev').textContent = l.length || sk ? `${l.length}명을 등록합니다` + (l.length ? ` · 첫 학생: ${l[0].name} / ${l[0].grade || '학년 없음'} / ${l[0].contact || '연락처 없음'}` : '') + (sk ? ` · 이름이 없거나 제목인 ${sk}줄은 제외합니다` : '') + (d.any ? ` · 확인해 주세요: ${dupText(d)}` : '') + (oddNames(l).length ? ` · 숫자가 많거나 너무 긴 이름 ${oddNames(l).length}명(${oddNames(l).slice(0, 3).join(', ')})이 있습니다` : '') : '';
+      // 이미 있는 학생이 섞인 명단이면, 새 학생만 넣거나 빈 연락처만 채울 수 있게 단추를 보여 줘요
+      const P = rosterPlan(st, l), nb = $('#acaddnew'), fb = $('#acfilltel');
+      nb.hidden = !(P.some && P.fresh.length); nb.textContent = `반에 없는 ${P.fresh.length}명만 등록`;
+      fb.hidden = !P.fill.length; fb.textContent = `비어 있는 연락처 ${P.fill.length}명 채우기`; };
     if (ta.value) ta.oninput();
-    $('#acadd').onclick = async e => {
+    $('#acfilltel').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
+      const { done, left } = await fillTel(rosterPlan(st, parseRoster(ta.value)).fill);
+      toast(left ? `연락처 ${done}명을 채웠습니다. ${left}명은 저장하지 못했으니 한 번 더 눌러 주세요.` : `학부모 연락처 ${done}명을 채웠습니다.`);
+      if (at.cls?.id === c.id && btn.isConnected) classPage(); // 붙여 넣은 글은 남겨 새 학생도 이어서 등록할 수 있게 해요
+    };
+    let again = false; // 응답이 끊겨 실패로 보여도 서버에는 들어갔을 수 있어, 다시 누르면 명단을 새로 받아 겹치는지 봐요
+    $('#acadd').onclick = $('#acaddnew').onclick = async e => {
+      const btn = e.currentTarget, only = btn.id === 'acaddnew'; if (btn.disabled) return; btn.disabled = true;
       try {
-      const list = parseRoster(ta.value); if (!list.length) return toast('등록할 학생이 없습니다.');
+      if (again) st = await A.roster(c.id);
+      const all = parseRoster(ta.value), list = only ? rosterPlan(st, all).fresh : all; if (!list.length) return toast('등록할 학생이 없습니다.');
       if (st.length + list.length > 300) return toast('한 반에는 300명까지 등록할 수 있습니다.');
       if (!await confirmDups(st, list)) return;
       const sent = ta.value, r = await A.addStudents(o.id, c.id, list); if (draftOf(c.id) === sent) at.draft = null; toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); if (at.cls?.id === c.id) classPage();
-      } catch (er) { fail(er); } finally { btn.disabled = false; }
+      } catch (er) { again = true; fail(er); } finally { btn.disabled = false; }
     };
   }
   $('#acnewx')?.addEventListener('click', () => examEdit({ org: o, cls: c, back: classPage }));

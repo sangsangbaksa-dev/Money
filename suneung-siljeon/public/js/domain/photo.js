@@ -70,8 +70,10 @@ export function parsePhoto(text) {
   // 구분 줄도 "비슷한 문제" 제목도 없는데 서로 다른 정답이 여럿 보이면, 뒤엣것이 연습 문제 정답일 수 있어요.
   // 그럴 땐 틀린 정답을 저장하느니 비워 두고 사용자가 넣게 해요.
   const seen = new Set(pool.map(x => readAns(x) || `?${x[1]}${restOf(x)}`)); // 못 읽은 답도 다른 답으로 쳐요
-  const k = a && (split || seen.size <= 1) ? readAns(a) : '';
-  return { title, solve, k, mc: !!k && (isChoiceAns(a[1]) || /^\s*번/.test(a.input.slice(a.index + a[0].length))), sim };
+  // 서버가 "확인 필요"를 붙인 풀이(풀이의 값과 정답이 다름)는 정답을 저장하지 않고 사용자가 넣게 해요
+  const warn = /^[ \t*]*확인 필요[ \t]*[:：]/m.test(solve);
+  const k = a && !warn && (split || seen.size <= 1) ? readAns(a) : '';
+  return { title, solve, warn, k, mc: !!k && (isChoiceAns(a[1]) || /^\s*번/.test(a.input.slice(a.index + a[0].length))), sim };
 }
 
 // 저장된 사진 풀이를 읽을 때 빠진 칸을 채워요 (옛 데이터·다른 기기에서 온 데이터도 깨지지 않게)

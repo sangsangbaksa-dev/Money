@@ -7,6 +7,7 @@ import { NOISE_PRESETS } from '../domain/data.js';
 import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { nzStart } from '../services/sound.js';
 import { quizLog } from '../domain/cardquiz.js';
 import { fcData, fcDue } from './cards.js';
@@ -65,6 +66,7 @@ export async function runPlan(btn) {
 }
 export function bindAsk() {
   fileKeys($('#askimg'));
+  followBox($('#askout'), { subject: $('#asksub').value, topic: '', prev: store.get('lastAsk', '') }); // 전에 받은 답이 보이면 거기에도 이어 물을 수 있어요
   $('#askimg').onchange = e => { $('#askname').textContent = e.target.files[0] ? '사진 선택 완료' : ''; };
   $('#aiask').onclick = async e => {
     // e.currentTarget은 await 뒤에 비어요. 버튼을 먼저 잡아 두고, 사진 줄이는 동안 두 번 눌러 두 번 묻지 않게 막아요
@@ -74,7 +76,7 @@ export function bindAsk() {
     let image = null; if (f) { btn.disabled = true; try { image = await shrinkImage(f); } catch { return toast(badPhoto(f)); } finally { btn.disabled = false; } }
     if (!current() || !btn.isConnected) return;
     const j = await askAI('ask', { subject, question, ...IMG(image) }, btn);
-    if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); }
+    if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); followBox(o, { subject, topic: question || '사진 속 문제', prev: j.text }); }
   };
 }
 // 25분 집중이 끝나거나 할 일을 체크해 화면을 다시 그려도, 실전쌤에게 적던 질문·고른 사진과 할 일 칸의 글은 남겨요

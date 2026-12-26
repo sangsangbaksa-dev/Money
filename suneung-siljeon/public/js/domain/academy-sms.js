@@ -1,11 +1,11 @@
 // 시험 한 번의 결과를 학부모에게 보낼 문자 (화면 없음, 순수 함수)
 // 학원에서 시험마다 보내는 "오늘 시험 결과" 문자: 점수, 반 평균, 틀린 문항. 엑셀로 받아 쓰던 문자 서비스에 올려요.
-import { r1, smsBytes, smsKind, tidyTel, wrongOf } from './academy.js';
+import { missOf, r1, smsBytes, smsKind, tidyTel, wrongOf } from './academy.js';
 
 // x: 시험, s: 학생, r: 결과, S: classStats 결과, opt: { org, teacher }
 export function examSmsText(x, s, r, S, opt = {}) {
   // 정답을 넣지 않은 문항(서술형 등)은 채점에서 모두 오답으로 남아요. 학부모께는 정답 있는 문항만 알려요(반 공지와 같게)
-  const all = wrongOf(r), w = Array.isArray(x.answers) ? all.filter(q => +x.answers[q - 1] > 0) : all, head = opt.org ? `[${opt.org}] ` : '';
+  const all = wrongOf(r), w = missOf(x, r), head = opt.org ? `[${opt.org}] ` : '';
   const L = [`${head}${s.name} 학생 ${x.title} 결과입니다.`];
   L.push(`점수 ${r1(+r.score || 0)}점 / ${r1(+r.max || 0)}점` + (S.got.length >= 3 ? ` (반 평균 ${S.avg}점)` : ''));
   L.push(w.length ? `틀린 문항: ${w.slice(0, 12).join(', ')}번${w.length > 12 ? ` 외 ${w.length - 12}개` : ''}` : all.length ? '정답이 입력된 문항은 모두 맞혔습니다.' : '모두 맞혔습니다.');

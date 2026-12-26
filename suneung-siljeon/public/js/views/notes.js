@@ -4,6 +4,7 @@ import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, dayDiff, esc, richQ, today } from '../core/util.js';
 import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
 import { afterSolved, badPhoto, bindPhotoNotes, fileKeys, foldHTML, holdTyped, inkAnswer, paintSum, photoNoteCard, sumText } from './photo.js';
@@ -117,7 +118,7 @@ export function notes(options) {
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
         if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
         const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: String(it.a), answer: String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
-        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
+        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); followBox(o, { subject: it.rec.subject, topic: `${it.q}번 문항, 단원 ${unit || '모름'}`, prev: j.text }); }
       } finally { delete b.dataset.busy; } }
       if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
         let image = null;

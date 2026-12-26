@@ -82,8 +82,10 @@
 .ac5{border-top:.25mm dashed #e6a39a}
 .acfoot2{text-align:center;color:#c0392b;font-size:2.6mm;line-height:4mm}
 .acscan{display:grid;grid-template-columns:minmax(110px,1fr) minmax(140px,2fr) 70px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.acscan small{grid-column:1/-1;color:var(--ink3)}
-.acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr}.acscan.bad span{color:var(--bad)}
+.acscan small{grid-column:1/3;grid-row:2;color:var(--ink3)}
+.acscan .acrm{grid-column:3;grid-row:2;justify-self:end;min-height:44px}
+.acnote2{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--accsoft);font-size:14px}
+.acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr auto}.acscan.bad span{grid-column:1/-1;color:var(--bad)}.acscan.bad .acrm{grid-column:2;grid-row:1}
 .acscan select,.acscan input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
 .acsmall{font-size:13px}
 @media print{
@@ -130,7 +132,9 @@
   .acscan select{grid-column:1/-1}
   .acscan input{grid-column:1;grid-row:2}
   .acscan .acsc{grid-column:2;grid-row:2}
-  .acscan.bad{grid-template-columns:1fr}
+  .acscan small{grid-column:1;grid-row:3}
+  .acscan .acrm{grid-column:2;grid-row:3}
+  .acscan.bad{grid-template-columns:1fr auto}
   .acsel select{flex:1 1 100%;width:100%}
   .acstats div{padding:8px}.acstats b{font-size:18px}
   .actable{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;font-size:13px}

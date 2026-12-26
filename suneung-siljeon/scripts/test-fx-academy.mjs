@@ -1,0 +1,132 @@
+// 학원 채점 하루 흐름: 정답표 읽기, 정답 없는 문항, 답안지 골라 인쇄, 저장 전 답 지키기, 사진 채점 빈칸·남은 학생, 명단 다시 붙여 넣기
+// 브라우저 없이 가짜 DOM으로 봐요. 실행: suneung-siljeon/ 에서 `node scripts/test-fx-academy.mjs`
+import assert from 'node:assert/strict';
+
+const noop = () => {}, els = {}, toasts = [], mem = {};
+const cls = () => { const c = new Set(); return { add: k => c.add(k), remove: k => c.delete(k), toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: k => c.has(k) }; };
+const fakeEl = (o = {}) => ({ innerHTML: '', textContent: '', value: '', defaultValue: '', hidden: false, isConnected: true, classList: cls(), style: {}, dataset: {},
+  setAttribute: noop, removeAttribute: noop, append: noop, remove: noop, addEventListener: noop, focus: noop, querySelector: () => null, querySelectorAll: () => [], ...o });
+globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }, key: i => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; } };
+globalThis.document = { querySelector: s => els[s] || (s === '#tabs' ? fakeEl() : null), querySelectorAll: () => [], getElementById: id => els['#' + id] || null, createElement: () => fakeEl(), addEventListener: noop, body: fakeEl({ append: t => toasts.push(t.textContent) }), documentElement: fakeEl(), head: fakeEl(), visibilityState: 'visible' };
+els['#app'] = fakeEl();
+Object.assign(globalThis, { window: globalThis, location: { hash: '', href: 'http://x/', pathname: '/', search: '', origin: 'http://x' }, addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }) });
+
+const D = await import('../public/js/domain/academy.js'), K = await import('../public/js/domain/academy-key.js');
+const S = await import('../public/js/views/academy-sheet.js'), P = await import('../public/js/views/academy-paste.js'), R = await import('../public/js/views/academy-roster.js');
+const { isSyncKey } = await import('../public/js/lib/account.js'), { grade } = await import('../public/js/lib/academy.js');
+const omr = await import('../public/js/lib/omrsheet.js');
+let pass = 0; const test = async (name, f) => { await f(); pass++; console.log('  ok   ' + name); };
+
+// ── 정답 칸 ──
+await test('전각 숫자와 여러 꼴의 동그라미 숫자', () => {
+  assert.deepEqual(D.parseAns('１２３－４', 10), [1, 2, 3, 0, 4]); // 예전에는 모두 건너뛰어 빈 답이었어요
+  assert.deepEqual(D.parseAns('①❷➂⑷⓹−？', 10), [1, 2, 3, 4, 5, 0, 0]);
+  assert.deepEqual(D.parseAns('13524 2-1x5 김', 20), [1, 3, 5, 2, 4, 2, 0, 1, 0, 5]);
+  assert.deepEqual(D.parseAns('1６', 5, 5), [1, 0], '보기보다 큰 숫자는 빈칸');
+});
+await test('번호가 있는 정답표를 붙여 넣으면 번호는 빼고 답만', () => {
+  const a = s => K.keyCheck(s, 5).a.join('');
+  assert.equal(a('1. ③ 2. ⑤ 3. ① 4. ② 5. ④'), '35124'); // 예전에는 1,3,2,5,3…으로 읽혔어요
+  assert.equal(a('문항 1 2 3 4 5\t정답 ③ ⑤ ① ② ④'), '35124');
+  assert.equal(a('1③4②2⑤5④3①'), '35124', '세로로 긁어 번호 순서가 섞인 표');
+  assert.equal(D.parseAns(K.keyText('1. ③ 2. ⑤ 3. ①'), 5).join(''), '351');
+});
+await test('정답표가 아닌 글은 적은 그대로', () => {
+  for (const s of ['13524', '①③②', '1②', '1. ③ 2. ⑤ 2. ①', '1. ③ 2. ⑤ 21. 34 5', '10. 20.', '']) assert.equal(K.keyText(s), s);
+});
+
+// ── 정답 없는 문항 ──
+const st = [{ id: 'a', name: '김민준', grade: '중2', parent_contact: '010-1111-2222' }, { id: 'b', name: '김민준', grade: '중2', parent_contact: '010-3333-4444' }, { id: 'c', name: '이서연', grade: '중2', parent_contact: '' }];
+const x = { id: 'ex-1', org_id: 'o', n: 5, choices: 5, answers: [1, 2, 3, 0, 0], points: [20, 20, 20, 20, 20], tags: [], title: '단원평가', subject: '수학', exam_date: '2026-12-20' };
+const res = a => ({ answers: a, ...grade(x, a) }), byR = { a: res([1, 2, 3, 4, 5]), b: res([1, 5, 3, 0, 0]) };
+await test('개인 성적표: 정답 없는 문항은 틀린 문항·맞힌 문항 수에서 빼고 알려 줌', () => {
+  assert.deepEqual(D.noKeyOf(x), [4, 5]); assert.deepEqual(D.missOf(x, byR.a), []); assert.deepEqual(D.missOf(x, byR.b), [2]);
+  assert.equal(byR.a.score, 60, '점수 계산은 예전 그대로');
+  const h = S.onesHtml({ org: { name: '학원' }, cls: { name: 'A반' }, exam: x, roster: st }, st.slice(0, 2), byR, D.classStats(x, st, byR)), [one, two] = h.split('<div class="card acone">').slice(1);
+  assert.match(one, /맞힌 문항<\/small><b>3\/3</); assert.match(one, /정답이 입력된 문항은 모두 맞혔습니다/); assert.match(one, /4, 5번은 정답이 입력되지 않아/);
+  assert.match(two, /맞힌 문항<\/small><b>2\/3</); assert.equal((two.match(/<tr><td>/g) || []).length, 1);
+  assert.match(one, /김민준 \(A\)/); assert.doesNotMatch(h, /2222|4444/); // 나눠 주는 종이에 연락처 숫자가 없음
+});
+
+// ── 답안지 골라 인쇄 ──
+await test('답안지: 모두·채점 전·한 명·이름 없는 여분', () => {
+  const ids = who => S.sheetsFor(st, byR, who).map(s => s.id).join();
+  assert.equal(ids(''), 'a,b,c'); assert.equal(ids('todo'), 'c'); assert.equal(ids('b'), 'b'); assert.equal(ids('blank'), '');
+  assert.equal(S.sheetsFor([], {}, '').length, 1, '명단이 비면 빈 답안지 한 장');
+  const h = S.printHtml({ name: '학원' }, { name: 'A반' }, x, st, byR);
+  assert.match(h, /<option value="todo">채점 전 학생 1명</); assert.equal((h.match(/class="acsheet2"/g) || []).length, 3);
+  assert.doesNotMatch(S.printHtml({ name: '학원' }, { name: 'A반' }, x, st, {}), /value="todo"/);
+});
+
+// ── 저장하기 전 답 ──
+await test('저장하지 않은 답: 이 기기에만, 최근 시험 5개까지, 비우면 사라짐', () => {
+  assert.equal(isSyncKey('acGradeDraft'), false);
+  for (let i = 0; i < 7; i++) { P.keepDraft('e' + i, { rows: { a: ['1', ''] } }); mem['md.acGradeDraft'] = mem['md.acGradeDraft'].replace(/"t":\d{10,}/, `"t":${i + 1}`); }
+  assert.deepEqual(Object.keys(JSON.parse(mem['md.acGradeDraft'])).sort(), ['e2', 'e3', 'e4', 'e5', 'e6']);
+  P.keepDraft('e6', { scan: [{ sid: 'a', ans: '1' }, { sid: 'b', ans: '1' }, { sid: '', ans: '2' }] }); assert.equal(P.draftCount('e6'), 3);
+  P.keepDraft('e6', { rows: {} }); P.keepDraft('e6', { scan: [] }); assert.equal(P.draftCount('e6'), 0); assert.equal('e6' in JSON.parse(mem['md.acGradeDraft']), false);
+  mem['md.acGradeDraft'] = '"깨진 값"'; assert.equal(P.draftCount('e1'), 0); mem['md.acGradeDraft'] = '{"e1":{"rows":[1],"scan":3}}'; assert.equal(P.draftCount('e1'), 0);
+});
+await test('다시 연 채점 화면: 저장된 답이 그대로인 학생만 되살리고, 바뀐 학생은 저장된 답', () => {
+  assert.deepEqual(P.pickDraft({ a: ['12345', ''], b: ['11111', '22222'], c: ['55555', '44444'], z: ['1', ''], y: '깨짐' }, { a: '', b: '33333', c: '44444', y: '' }), { back: { a: '12345', c: '55555' }, late: ['b'] });
+  P.keepDraft(x.id, { rows: { a: ['12345', ''], b: ['1', '2'] } });
+  const box = (els['#acdraft'] = fakeEl({ hidden: true })), rows = ['a', 'b'].map(sid => { const i = fakeEl(); return fakeEl({ dataset: { sid }, i, querySelector: s => (s === 'input' ? i : null) }); }), seen = []; let clear;
+  els['#acdraftx'] = fakeEl({ addEventListener: (_, f) => { clear = f; } });
+  P.restoreRows(x.id, rows, r => seen.push(r.dataset.sid), noop);
+  assert.deepEqual([rows[0].i.value, rows[1].i.value, box.hidden], ['12345', '', false]); assert.deepEqual(seen, ['a']);
+  assert.match(box.innerHTML, /저장하지 않은 답 1개를/); assert.match(box.innerHTML, /학생 1명은 저장된 답으로/);
+  clear(); assert.equal(rows[0].i.value, ''); assert.equal(box.hidden, true); P.keepDraft(x.id, { rows: {} });
+});
+
+// ── 사진 채점 ──
+const PX = 4, paper = (html, marked) => { // 인쇄한 답안지를 그대로 그려요(칸 테두리는 빨강이라 사진의 빨강 채널에서는 하얘요)
+  const w = 190 * PX, h = 267 * PX, W = w + 80, H = h + 80, data = new Uint8ClampedArray(W * H * 4).fill(255); let q = 0;
+  for (const [, c, l, t, bw, bh, txt] of html.matchAll(/<(?:b|i|span) class="(acmk2|acbb|acbit|acqn)" style="left:([\d.]+)mm;top:([\d.]+)mm;width:([\d.]+)mm;height:([\d.]+)mm">([^<]*)</g)) {
+    if (c === 'acqn') { q = +txt; continue; }
+    if (c === 'acbb' && !marked(q, +txt)) continue;
+    for (let y = Math.round(t * PX); y < (+t + +bh) * PX; y++) for (let k = Math.round(l * PX); k < (+l + +bw) * PX; k++) data.fill(20, ((y + 40) * W + k + 40) * 4, ((y + 40) * W + k + 40) * 4 + 3);
+  }
+  return { width: W, height: H, data };
+};
+const scan = async (photos, by = {}) => { // photos: 그림 자료들. 화면에 그린 글을 돌려줘요
+  let html = '', i = 0; const inp = fakeEl({ files: photos.map((_, k) => ({ name: `${k}.jpg` })), closest: () => fakeEl() }), sum = fakeEl();
+  const out = fakeEl({ querySelector: s => (s === 'p' ? sum : null) }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; } });
+  Object.assign(els, { '#acscanf': inp, '#acscanl': out }); globalThis.createImageBitmap = async () => ({ width: 100, height: 100 });
+  document.createElement = () => fakeEl({ getContext: () => ({ drawImage: noop, getImageData: () => photos[i++] }) });
+  S.wireScan({}, x, st, by, noop); const first = html; if (photos.length) await inp.onchange(); return { first, html, inp };
+};
+const sheet = s => S.sheetHtml({ name: '학원' }, { name: 'A반' }, x, s);
+await test('칠한 칸이 하나도 없으면 확인할 답안지로 알리고, 빈칸 번호와 답안지 없는 학생을 보여 줌', async () => {
+  const { html } = await scan([paper(sheet(st[0]), () => false), paper(sheet(st[2]), (q, v) => q < 4 && v === 2)]);
+  assert.match(html, /확인이 필요한 답안지가 1장/); // 예전에는 "모두 정상적으로 인식"이었어요
+  assert.match(html, /class="acscan warn" data-k="0"[\s\S]*칠한 칸을 찾지 못했습니다/); assert.match(html, /class="acscan" data-k="1"[\s\S]*빈칸 2문항\(4, 5번\)/);
+  assert.match(html, /답안지가 아직 없는 학생 1명: 김민준 \(B\)/);
+});
+await test('저장하지 않고 닫은 답안지는 다시 열면 그대로, 지운 학생의 것은 다시 고르게', async () => {
+  assert.equal(P.draftCount(x.id), 2);
+  const { first } = await scan([]); assert.match(first, /읽은 답안지 2장/); assert.match(first, /value="222--"/);
+  const d = P.draftOf(x.id).scan; P.keepDraft(x.id, { scan: [{ ...d[1], sid: '없는 학생' }] });
+  assert.match((await scan([])).first, /이름을 인식하지 못했습니다/); P.keepDraft(x.id, { scan: [] });
+});
+await test('못 읽은 사진은 답으로 남기지 않고, 목록에서 뺄 수 있음', async () => {
+  const blank = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(255) };
+  const { html } = await scan([blank]); assert.match(html, /class="acscan bad"><b>0\.jpg<\/b><button[^>]*data-rmi="0"/); assert.match(html, /네 모서리/);
+  assert.doesNotMatch(html, /data-k=/); assert.equal(P.draftCount(x.id), 0);
+});
+await test('이름 없는 여분 답안지는 답만 읽고 학생을 고르게 함', async () => {
+  const { html } = await scan([paper(sheet({ id: '', name: '' }), (q, v) => v === 1)]);
+  assert.match(html, /value="11111"/); assert.match(html, /학생을 선택해 주세요/); assert.doesNotMatch(html, / selected>/); P.keepDraft(x.id, { scan: [] });
+});
+
+// ── 명단 다시 붙여 넣기 ──
+await test('이미 있는 학생이 섞인 명단: 새 학생만, 빈 연락처만', () => {
+  const list = D.parseRoster('김민준, 중2, 010-9999-9999\n이 서연, 중2, 010-5555-6666\n박지호, 중2, 010-7777-8888'), p = R.rosterPlan(st, list);
+  assert.deepEqual(p.fresh.map(s => s.name), ['박지호']); assert.equal(p.some, true);
+  assert.deepEqual(p.fill, [{ id: 'c', name: '이서연', parent_contact: '010-5555-6666' }], '같은 이름이 둘인 학생은 채우지 않음');
+  assert.deepEqual(R.rosterPlan([{ id: 'c', name: '이서연', parent_contact: '010-1' }], list).fill, [], '적혀 있는 연락처는 바꾸지 않음');
+  assert.deepEqual(R.rosterPlan([], list), { fresh: list, fill: [], some: false });
+  assert.deepEqual(R.rosterPlan([st[2]], [...list, { name: '이서연', contact: '010-0000-0000' }]).fill, [], '붙여 넣은 명단에 이름이 둘이면 채우지 않음');
+});
+assert.equal(omr.SHEET.W, 190);
+console.log(`FX ACADEMY OK (${pass})`);
+process.exit(0);

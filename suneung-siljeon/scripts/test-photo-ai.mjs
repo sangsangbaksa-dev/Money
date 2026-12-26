@@ -39,6 +39,13 @@ await check('사진 풀이: 받는 중 홈에 다녀와도 저장되고, 두 번
   assert.deepEqual(lists, [1]);
 });
 
+await check('이어 묻기: 풀이 아래에서 한 번 더 묻고, 저장한 풀이에도 같이 남음', { text: '문제: 더하기\n1) 세요\n**정답**: 3\n===\n새 문제\n---\n풀이' }, async p => {
+  await p.to('ai'); await p.setInputFiles('#phimg', { name: 'q.png', mimeType: 'image/png', buffer: PNG }); await p.click('#aiphoto'); await p.answer();
+  const box = p.locator('#phout + .aifollow'); await box.locator('input').fill('1)번을 더 알려 주세요'); await box.locator('button').click(); await p.answer();
+  assert.equal(await box.locator('.aifqa').count(), 1); assert.equal(await box.locator('input').inputValue(), '');
+  await p.click('#phkeep'); const [n] = await p.ls('photoNotes'); assert.match(n.ai, /이어서 물은 것\*\*: 1\)번을 더 알려 주세요/); assert.equal(n.k, '3');
+});
+
 const essay = { criteria: [{ name: '근거', level: '보통', comment: '더 필요' }], good: [], fix: [], rewrite: '' };
 const writeEssay = async p => { await p.to('ai-essay'); await p.fill('#eq', '첫 문제'); await p.fill('#ea', '첫 번째 답안을 열 자 넘게 씁니다'); await p.click('#emake'); await p.sent(); };
 await check('첨삭: 기다리며 새로 쓴 글은 남고 답은 기록에 저장', essay, async p => {

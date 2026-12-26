@@ -4,16 +4,16 @@ import { grade } from '../lib/academy.js';
 
 import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail } from './academy-check.js';
 
+import { digitOf } from './academy-key.js';
 import { byExam, evenPoints, mendExam, mendResult } from './academy-book.js';
 export { byExam, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
 export const r1 = v => Math.round(v * 10) / 10;
 
 // ───── 입력 읽기 ─────
-// "13524 21..." 같은 글자 → [1,3,5,2,4,...] (숫자 말고는 건너뛰고, 0·-·.은 빈칸)
+// "13524 21..." 같은 글자 → [1,3,5,2,4,...] (숫자 말고는 건너뛰고, 0·-·.은 빈칸). 전각 숫자·①②③도 읽어요(digitOf)
 export const parseAns = (s, n, k = 5) => {
   const out = [];
-  // 한글·PDF 정답표의 ①②③도 1·2·3으로 읽어요
-  for (let ch of String(s || '')) { if (out.length >= n) break; const c = ch.codePointAt(0); if (c >= 0x2460 && c <= 0x2468) ch = String(c - 0x245f); if (/[1-9]/.test(ch)) out.push(+ch <= k ? +ch : 0); else if (/[0.\-_xX?]/.test(ch)) out.push(0); }
+  for (const ch of String(s || '')) { if (out.length >= n) break; const v = digitOf(ch); if (v >= 0) out.push(v <= k ? v : 0); }
   return out;
 };
 // 모자라는 칸은 빈칸(0)으로 채워 길이 n
@@ -78,6 +78,10 @@ export function tagsText(tags) {
 // ───── 결과 읽기 ─────
 // 서버에 저장된 틀린 문항은 숫자만 믿어요(화면에 그대로 넣기 때문)
 export const wrongOf = r => (Array.isArray(r?.wrong) ? r.wrong : []).map(Number).filter(q => Number.isInteger(q) && q > 0);
+// 학생·학부모에게 보여 줄 틀린 문항: 정답을 넣지 않은 문항(서술형 등)은 아무도 맞힐 수 없으니 빼요. 점수 계산은 wrongOf 그대로예요
+export const missOf = (x, r) => (Array.isArray(x?.answers) ? wrongOf(r).filter(q => +x.answers[q - 1] > 0) : wrongOf(r));
+// 정답을 아직 넣지 않은 문항 번호
+export const noKeyOf = x => Array.from({ length: Math.max(0, +x?.n || 0) }, (_, i) => i + 1).filter(q => !(+x.answers?.[q - 1] > 0));
 // 점수 읽기: 문자열("85")도 숫자로, 없거나 숫자가 아니면 NaN(0점으로 치지 않아요)
 export const num = v => (v == null || v === '' ? NaN : +v);
 const byScore = (a, b) => { const p = num(a.r?.score), q = num(b.r?.score); return (Number.isFinite(q) ? q : -Infinity) - (Number.isFinite(p) ? p : -Infinity) || 0; };

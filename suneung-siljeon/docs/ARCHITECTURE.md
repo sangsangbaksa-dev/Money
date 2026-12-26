@@ -64,18 +64,19 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `domain/academy-book.js` | 109 | evenPoints, mendExam, mendResult, byExam, DROP, gradeBook, sortBook, bookCsvRows, classSummary, summaryText | - |
 | `domain/academy-check.js` | 78 | isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail | - |
 | `domain/academy-demo.js` | 52 | demoClass | lib/academy |
-| `domain/academy-key.js` | 49 | keyCheck, keyGroups, keyWarnings | - |
+| `domain/academy-key.js` | 71 | digitOf, keyText, keyCheck, keyGroups, keyWarnings | - |
+| `domain/academy-lesson.js` | 42 | LESSON_MINS, EASY, lessonPlan, lessonPayload, withMemo, qList, lessonText | core/util, domain/academy-check |
 | `domain/academy-move.js` | 19 | moveList | - |
 | `domain/academy-paste.js` | 225 | cellsToAns, parsePasted, planFill, pasteSummary, parseRoster, oddNames | domain/academy |
 | `domain/academy-sms.js` | 24 | examSmsText, examSmsRows | domain/academy |
-| `domain/academy.js` | 277 | r1, parseAns, fullAns, ansStr, nameLabels, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, num, rankOf, classStats, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, classConsultText, consultPoints, smsBytes, smsKind, tidyTel, parentSmsRows, classNotice | lib/academy, domain/academy-check, domain/academy-book |
+| `domain/academy.js` | 281 | r1, parseAns, fullAns, ansStr, nameLabels, parsePoints, TAG_MAX, parseTags, span, tagsText, wrongOf, missOf, noKeyOf, num, rankOf, classStats, WEAK, typeAnalysis, FLOOR, parentReport, planWeeks, parentText, consultOrder, consultWhy, classConsult, classConsultText, consultPoints, smsBytes, smsKind, tidyTel, parentSmsRows, classNotice | lib/academy, domain/academy-check, domain/academy-key, domain/academy-book |
 | `domain/answer-key.js` | 318 | parseKey, keyNote | - |
-| `domain/cardquiz.js` | 68 | QUIZ_N, plusDays, spaceCard, quizCard, makeQuiz, quizLog, addRound, quizStreak | lib/calendar-day |
+| `domain/cardquiz.js` | 76 | QUIZ_N, plusDays, spaceCard, studyOrder, newRows, quizCard, makeQuiz, quizLog, addRound, quizStreak | lib/calendar-day |
 | `domain/course.js` | 195 | PREREQ, DEEP_MATH, parseOffered, matchMajor, recoFor, recoSubjects, suneungSet, catalogNames, kindOf, scoreSummary, semestersFor, makePlans | - |
 | `domain/data.js` | 132 | TAMGU, SUBJECTS, SUNEUNG_DAY, naesinSpec, NOISE_PRESETS, NOISE_MASTER, stepGain, stepRate, NOISE_LABELS, LANG2_28, SUBJECTS28, SUNEUNG_DAY28, SYSTEMS, subjectSpec, breakLabel, validClock, clockMinutes, shiftedClock, examDevice, defaultAnswerMode | - |
 | `domain/migrate.js` | 50 | migrateOld | core/store, domain/data, domain/model |
 | `domain/model.js` | 194 | num, isObj, recs, goalsData, studyLog, wrongItems, wrongSummary, setNote, FOCUS_SEC, runDays, studyFocusExpired, setStudyFocusFinalizer, otherTimer, newTimerId, timerRowId, unrecordedRunDays, focusDays, liveStudyRows, runningSec, dayTotals, studyToday, week, todos, todayTodos, setTodayTodos, carryTodos, lastPace, setMemo, revive, setGrade, photoNotes, addPhotoNote, setPhotoNote, delPhotoNote | lib/calendar-day, core/store, core/util, domain/photo, lib/exam-record, lib/note-record, lib/pomo-clock |
-| `domain/photo.js` | 85 | PHOTO_SUBJECT, PHOTO_MAX, NOT_READ, isChoiceAns, normPhotoAns, parsePhoto, cleanPhotoNotes | lib/calendar-day |
+| `domain/photo.js` | 87 | PHOTO_SUBJECT, PHOTO_MAX, NOT_READ, isChoiceAns, normPhotoAns, parsePhoto, cleanPhotoNotes | lib/calendar-day |
 | `exam/candidate.js` | 82 | eightDigits, writtenDigits, candidateChoiceIssue, candidateIssues, inspectCandidate, hasForm, bindWrittenId | - |
 | `exam/coach.js` | 56 | coachCard, coachPayload, bindCoach | core/store, core/ui, core/util, core/state, domain/model, services/ai |
 | `exam/draft.js` | 196 | newRecordId, pendingRun, ownRun, readDraft, flagDraftProblem, hasDraftProblem, canExportDraftProblem, exportDraftProblem, canStart, startOwner, isCurrent, draftAtRisk, draftWarningMarkup, paintDraftWarning, bindDraftWarning, saveRun | core/state, core/store, core/ui, lib/account |
@@ -89,7 +90,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `exam/score-input.js` | 51 | bindBulk | domain/answer-key |
 | `exam/score.js` | 484 | myAnswer, score, pace, qtimes, slowest, qtView, examExtras, fold, resultView | core/router, core/motion, core/state, core/store, core/ui, core/util, exam/score-input, lib/exam-record, domain/model, services/ai, widgets/stats, exam/omr, exam/candidate, exam/session, exam/resume, exam/draft, exam/coach, exam/reflect, lib/sharecard, lib/account-task |
 | `exam/session.js` | 465 | makeSession, startRun, startNow, REAL, LISTEN, examAudioWanted, clockAt, hhmm, parseCP, reached, stripHTML, bindStrip, exam, breakView, BREAK_TIPS | core/router, lib/calendar-day, core/state, core/store, core/ui, core/util, domain/data, lib/broadcast, lib/exam-audio, lib/exam-recordings, lib/noise, lib/paper, services/device, services/sound, exam/guard, exam/timing, exam/omr, exam/paperfiles, exam/resume, exam/scan, exam/draft |
-| `exam/setup.js` | 333 | setup | core/state, core/router, core/store, core/ui, core/util, domain/data, domain/model, widgets/stats, lib/broadcast, lib/exam-recordings, services/broadcast-panel, exam/resume, services/noise-mixer, exam/session, exam/draft |
+| `exam/setup.js` | 338 | setup | core/state, core/router, core/store, core/ui, core/util, domain/data, domain/model, widgets/stats, lib/broadcast, lib/exam-recordings, services/broadcast-panel, exam/resume, services/noise-mixer, exam/session, exam/draft |
 | `exam/timing.js` | 50 | cueClock, eventDue, breakTimes | lib/broadcast |
 | `lib/academy.js` | 96 | ready, why, myOrgs, createOrg, joinOrg, members, removeMember, makeInvite, invites, classes, addClass, setTeacher, delClass, roster, addStudents, editStudent, delStudent, exams, exam, saveExam, delExam, results, saveResult, delResult, grade | lib/account |
 | `lib/account-task.js` | 10 | accountOwnerTag, accountGuard | - |
@@ -122,48 +123,50 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `services/ai.js` | 126 | AI_LIMIT, plusState, isPlus, aiCap, trialDays, trialUsed, canTrial, capHits, paywall, aiReset, aiUsed, capMsg, uid, aiLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task |
 | `services/broadcast-panel.js` | 316 | mountBroadcast | core/router, core/ui, lib/broadcast, lib/exam-audio, lib/exam-recordings, lib/noise, domain/data, services/sound |
 | `services/device.js` | 36 | keepAwake, wakeLockState | - |
+| `services/followup.js` | 44 | FOLLOW_MAX, followPayload, followBox | core/ui, core/util, lib/account-task, services/ai |
 | `services/noise-mixer.js` | 178 | glyph, selectButton, savedMix, mountMixer, openExamMixer | core/router, core/store, core/ui, core/util, domain/data, lib/exam-audio, lib/noise, services/sound |
 | `services/sound.js` | 20 | examLevels, nzStart, nzFreq | core/store, domain/data, lib/noise |
 | `views/academy-book.js` | 91 | bookHtml, wireBook, orgSummaryHtml | core/ui, core/util, core/csv, views/academy-parent, lib/academy, core/pool, domain/academy, domain/academy-book |
 | `views/academy-copy.js` | 74 | copyOf, copyPage | core/ui, core/util, lib/academy, views/academy-types |
-| `views/academy-crowd.js` | 66 | keyHtml, rushHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, views/academy-types |
+| `views/academy-crowd.js` | 68 | keyHtml, rushHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, views/academy-types, views/academy-lesson |
 | `views/academy-demo.js` | 40 | academyDemo | core/ui, core/util, domain/academy-demo, views/academy-book, views/academy-parent |
-| `views/academy-exam.js` | 297 | examEdit, examPage | core/ui, core/util, lib/academy, core/csv, views/academy-sheet, lib/omrsheet, views/academy-types, domain/academy, views/academy-crowd, views/academy-copy, views/academy-paste, domain/academy-sms, domain/academy-key |
+| `views/academy-exam.js` | 295 | examEdit, examPage | core/ui, core/util, lib/academy, core/csv, views/academy-sheet, lib/omrsheet, views/academy-types, domain/academy, views/academy-crowd, views/academy-copy, views/academy-paste, domain/academy-sms, domain/academy-key |
+| `views/academy-lesson.js` | 49 | lessonHtml, wireLesson | core/ui, core/util, services/ai, domain/academy-lesson |
 | `views/academy-move.js` | 78 | moveHtml, wireMove | core/ui, core/util, lib/academy, domain/academy-move |
 | `views/academy-parent.js` | 139 | loadClassResults, parentListHtml, wireParent, parentOne | core/ui, core/util, lib/academy, domain/academy, core/csv |
-| `views/academy-paste.js` | 35 | pasteHtml, wirePaste | core/util, core/ui, domain/academy-paste |
-| `views/academy-roster.js` | 91 | rosterTable, dupNames, dupText, confirmDups, wireRoster | core/ui, core/util, lib/academy, domain/academy |
-| `views/academy-sheet.js` | 110 | fitSheets, sheetHtml, scanHtml, wireScan | core/ui, core/util, lib/academy, lib/omrsheet, domain/academy, views/photo |
+| `views/academy-paste.js` | 78 | draftOf, keepDraft, draftCount, pickDraft, restoreRows, pasteHtml, wirePaste | core/store, core/util, core/ui, domain/academy-paste |
+| `views/academy-roster.js` | 108 | rosterTable, dupNames, dupText, rosterPlan, fillTel, confirmDups, wireRoster | core/ui, core/util, lib/academy, core/pool, domain/academy |
+| `views/academy-sheet.js` | 190 | fitSheets, sheetHtml, sheetsFor, printHtml, wirePrint, onesHtml, scanHtml, blankNote, wireScan | core/ui, core/util, lib/academy, lib/omrsheet, domain/academy, views/academy-paste, views/photo |
 | `views/academy-types.js` | 186 | qtexts, tagField, readTagLines, wireTagField, keepTexts, typeHtml, stems, wireType | core/store, core/ui, core/util, lib/paper, services/ai, domain/academy |
-| `views/academy.js` | 234 | resetAcademy, academy | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
-| `views/account.js` | 318 | account, authMsg | core/store, core/state, core/ui, core/util, lib/account, lib/paper, core/theme, exam/resume, core/entry |
-| `views/ai-hub.js` | 35 | aiHub | core/ui, core/util, domain/model, services/ai, views/records, views/photo, views/study |
+| `views/academy.js` | 247 | resetAcademy, academy | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-paste, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
+| `views/account.js` | 320 | account, authMsg | core/store, core/state, core/ui, core/util, lib/account, lib/paper, core/theme, exam/resume, core/entry |
+| `views/ai-hub.js` | 41 | aiHub | core/store, core/ui, core/util, domain/model, services/ai, services/followup, views/records, views/photo, views/study |
 | `views/card-quiz.js` | 107 | endQuiz, quizTab, bindQuiz | core/router, core/store, core/ui, core/util, domain/cardquiz |
-| `views/cards.js` | 206 | FC_MAX, fcData, fcSave, fcN, fcId, fcDue, fcGrade, fcAdd, fcIvl, fc, openCards, cards | core/store, core/ui, core/util, lib/account-task, domain/cardquiz, domain/model, services/ai, views/card-quiz, views/study |
+| `views/cards.js` | 221 | FC_MAX, fcData, fcSave, fcN, fcId, fcDue, fcGrade, fcAdd, fcIvl, fc, openCards, cards | core/store, core/ui, core/util, lib/account-task, domain/cardquiz, domain/model, services/ai, views/card-quiz, views/study |
 | `views/challenge.js` | 97 | PRESETS, badges, active, status, checkChallenge, challenge | core/store, core/ui, core/util, domain/model |
 | `views/course.js` | 104 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
 | `views/feat/ai.js` | 284 | register | - |
 | `views/feat/ai2.js` | 197 | register | - |
-| `views/feat/exam.js` | 305 | register | - |
+| `views/feat/exam.js` | 307 | register | - |
 | `views/feat/exam2.js` | 304 | register | lib/exam-record, widgets/stats |
-| `views/feat/learn.js` | 151 | register | lib/account-task |
+| `views/feat/learn.js` | 154 | register | lib/account-task |
 | `views/feat/life.js` | 313 | register | - |
-| `views/feat/life2.js` | 320 | register | lib/backup-data, lib/account-task, core/csv |
+| `views/feat/life2.js` | 333 | register | lib/backup-data, lib/account-task, core/csv |
 | `views/feat/study.js` | 322 | register | lib/pomo-clock, lib/account-task |
-| `views/feat/study2.js` | 232 | register | lib/account-task |
-| `views/feat/study3.js` | 274 | register | - |
+| `views/feat/study2.js` | 264 | register | lib/account-task |
+| `views/feat/study3.js` | 283 | register | lib/account-task |
 | `views/feat/weekly.js` | 119 | register | - |
 | `views/goals.js` | 43 | goals | core/router, core/store, core/ui, core/util, domain/model, widgets/stats, lib/exam-record |
 | `views/home.js` | 229 | home, nextStep, exams | core/router, core/store, core/ui, core/state, core/util, domain/model, exam/resume, lib/account, services/ai, widgets/stats, views/tools, domain/data, exam/draft |
 | `views/noise.js` | 198 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/model, lib/noise, services/broadcast-panel, services/device, services/noise-mixer, services/sound, views/study, lib/account-task |
-| `views/notes.js` | 156 | notes, noteCard | lib/account-task, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/score, views/photo |
-| `views/photo.js` | 174 | fileKeys, badPhoto, foldHTML, sumText, paintSum, holdTyped, photoCardHTML, bindPhoto, photoNoteCard, inkAnswer, afterSolved, bindPhotoNotes | core/ui, core/util, domain/model, domain/photo, services/ai, exam/score, lib/account-task |
+| `views/notes.js` | 157 | notes, noteCard | lib/account-task, core/store, core/ui, core/util, domain/model, services/ai, services/followup, widgets/stats, exam/score, views/photo |
+| `views/photo.js` | 184 | fileKeys, badPhoto, foldHTML, sumText, paintSum, holdTyped, photoCardHTML, addFollow, bindPhoto, photoNoteCard, inkAnswer, afterSolved, bindPhotoNotes | core/ui, core/util, domain/model, domain/photo, services/ai, services/followup, exam/score, lib/account-task |
 | `views/plus.js` | 75 | plus | core/router, core/store, core/ui, core/util, lib/account, domain/model, services/ai |
 | `views/print.js` | 30 | print | core/ui, core/util, domain/data, exam/omr |
 | `views/records.js` | 314 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, exam/reflect, lib/exam-record, views/photo, lib/clean-record, domain/photo, lib/backup-data, lib/account-task, lib/note-record, lib/merge-kv |
 | `views/report.js` | 54 | report | core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, lib/exam-record |
 | `views/room.js` | 151 | pushMine, room | core/origin-move, core/store, core/ui, core/util, domain/model, lib/account, lib/room, views/challenge |
-| `views/study.js` | 285 | tabTitle, STUDY_SUBS, askCardHTML, runPlan, bindAsk, study, noiseOn, addStudy, finishStudyTimer, saveStudy, studyFocusCheck | core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/sound, domain/cardquiz, views/cards, widgets/stats, lib/account-task, views/photo |
+| `views/study.js` | 286 | tabTitle, STUDY_SUBS, askCardHTML, runPlan, bindAsk, study, noiseOn, addStudy, finishStudyTimer, saveStudy, studyFocusCheck | core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/followup, services/sound, domain/cardquiz, views/cards, widgets/stats, lib/account-task, views/photo |
 | `views/tools.js` | 46 | toolCount, addTool, tools | core/store, core/ui, core/util |
 | `views/welcome.js` | 58 | welcome | core/store, core/util, core/ui, lib/account, services/ai |
 | `widgets/stats-parts.js` | 153 | useStoreParts, TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap | lib/note-record |

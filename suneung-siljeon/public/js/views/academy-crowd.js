@@ -1,4 +1,4 @@
-// 반 성적표의 점검 카드 세 개: "정답을 다시 확인해 볼 문항", "오답이 한 답에 몰린 문항", "끝부분을 몰아 칠했거나 비운 학생".
+// 반 성적표의 점검 카드 세 개(와 그 아래 "다음 수업 계획", academy-lesson.js): "정답을 다시 확인해 볼 문항", "오답이 한 답에 몰린 문항", "끝부분을 몰아 칠했거나 비운 학생".
 // 정답 확인: 점수 높은 학생들이 오히려 더 틀린 문항은 정답을 잘못 넣었거나 문항에 오류가 있을 수 있어요.
 // 여러 학생이 같은 오답을 골랐다면 같은 오해일 가능성이 커요. 시험지 문항 글이 이 기기에 있으면
 // AI가 왜 그 답에 끌렸을지, 수업에서 짚을 말, 오해를 가려낼 확인 문항 1개를 만들어 줘요.
@@ -7,6 +7,7 @@ import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { askAI } from '../services/ai.js';
 import { keyCheck, rushTail, wrongCrowd } from '../domain/academy.js';
 import { qtexts } from './academy-types.js';
+import { lessonHtml, wireLesson } from './academy-lesson.js';
 
 const SHOW = 5, NAMES = 6;
 // 서버는 8자 넘는 문항 글만 받아요
@@ -32,16 +33,17 @@ export function rushHtml(x, S) {
 export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
 export function crowdHtml(x, S) {
-  const C = wrongCrowd(x, S.got).slice(0, SHOW);
-  if (!C.length) return '';
+  const C = wrongCrowd(x, S.got).slice(0, SHOW), lesson = lessonHtml(x, S);
+  if (!C.length) return lesson;
   const texts = qtexts(x.id);
   return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오개념일 가능성</small></h3>
     <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
       ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
-    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오개념의 원인과 확인 문항도 만들어 드립니다.' : ''}</p></div>`;
+    <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 유형 분석 탭에서 시험지 파일을 넣으면 이 기기에서 AI가 오개념의 원인과 확인 문항도 만들어 드립니다.' : ''}</p></div>${lesson}`;
 }
 
 export function wireCrowd(ctx, x, S) {
+  wireLesson(ctx, x, S);
   const C = wrongCrowd(x, S.got), texts = qtexts(x.id);
   $$('[data-mr]').forEach(b => b.onclick = async () => {
     const c = C.find(o => o.q === +b.dataset.mr), host = $('#acmr' + b.dataset.mr);

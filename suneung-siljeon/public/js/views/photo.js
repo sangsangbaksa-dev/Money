@@ -3,6 +3,7 @@ import { $, $$, addDays, circ, dayDiff, esc, rich, richQ, today } from '../core/
 import { addPhotoNote, delPhotoNote, photoNotes, setPhotoNote } from '../domain/model.js';
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
 import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
 
@@ -63,6 +64,8 @@ const photoLabel = f => {
   return `${name} (${size}) · 다른 사진을 고르려면 다시 누르세요`;
 };
 
+// 이어 물은 것과 답은 풀이 끝에 붙여 같이 남겨요. 너무 길어지면 더 붙이지 않아요
+export const addFollow = (ai, q, a) => { const t = `${ai}\n\n**이어서 물은 것**: ${q}\n${a}`; return t.length > 9000 ? ai : t; };
 // 풀이를 받는 중에 다른 탭에 다녀오면 화면이 새로 그려져서, 마지막 풀이는 바깥에 둬요
 let last = null;
 for (const event of ['md-user', 'md-wipe']) addEventListener(event, () => { last = null; });
@@ -81,17 +84,21 @@ export function bindPhoto() {
     const out = $('#phout'), sim = $('#phsim'), save = $('#phsave');
     last = parsePhoto(j.text);
     out.hidden = false;
-    if (!last) { out.innerHTML = rich(j.text.startsWith(NOT_READ) ? `${NOT_READ}. 문제가 잘 보이게 다시 찍어 주세요.` : j.text); sim.hidden = save.hidden = true; return; }
+    if (!last) { out.innerHTML = rich(j.text.startsWith(NOT_READ) ? `${NOT_READ}. 문제가 잘 보이게 다시 찍어 주세요.` : j.text); sim.hidden = save.hidden = true; followBox(out, null); return; }
     out.innerHTML = (last.title ? `<b>${esc(last.title)}</b><br>` : '') + rich(last.solve);
     sim.hidden = !last.sim; sim.innerHTML = last.sim ? `<b>비슷한 문제</b><br>${richQ(last.sim)}` : '';
+    const cur = last; // 저장한 뒤에 이어 물은 답도 오답노트에 같이 남겨요
+    followBox(out, { subject: PHOTO_SUBJECT, topic: cur.title, prev: cur.solve }, (q, a) => { cur.solve = addFollow(cur.solve, q, a); if (cur.id) setPhotoNote(cur.id, { ai: cur.solve }); });
+    $('#phnokey').textContent = last.warn ? '풀이의 값과 정답이 서로 다릅니다. 직접 확인한 정답을 넣으면 다시 풀기가 켜집니다.' : '풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.';
     save.hidden = false; $('#phnokey').hidden = $('#phkey').hidden = !!last.k; $('#phkey').value = ''; const k = $('#phkeep'); k.disabled = false; k.innerHTML = `${icon('notes')}오답노트에 저장`;
   };
   $('#phkeep').onclick = e => {
     if (!last) return;
     const typed = last.k ? '' : $('#phkey').value.trim(), k = last.k || normPhotoAns(typed);
     if (typed && !k) return toast('정답은 ①~⑤나 숫자로 넣어 주세요');
-    if (!addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim })) return toast('사진 풀이는 100개까지 보관합니다. 오답노트에서 해결하거나 지운 뒤 다시 저장해 주세요');
-    last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
+    const id = addPhotoNote({ subject: PHOTO_SUBJECT, title: last.title, k, mc: last.k ? last.mc : isChoiceAns(typed), ai: last.solve, sim: last.sim });
+    if (!id) return toast('사진 풀이는 100개까지 보관합니다. 오답노트에서 해결하거나 지운 뒤 다시 저장해 주세요');
+    last.id = id; last = null; e.currentTarget.disabled = true; e.currentTarget.textContent = '저장했습니다';
     toast('오답노트의 "사진 풀이"에 넣었습니다');
   };
 }
@@ -144,6 +151,9 @@ export function bindPhotoNotes(rerender) {
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
     card.oninput = e => { if (e.target.name === 'memo') { setPhotoNote(id, { memo: e.target.value }); paintSum(card, { ...it, memo: e.target.value, pid: 1 }); } };
+    // 저장해 둔 풀이를 펼치면 그 아래에서도 이어 물을 수 있어요
+    const sol = $('details.sol', card), solOut = sol && $('.aiout', sol);
+    if (sol) sol.ontoggle = () => { if (sol.open && it.ai && !$('.aifollow', sol)) followBox(solOut, { subject: it.subject, topic: it.title, prev: it.ai }, (q, a) => { it.ai = addFollow(it.ai, q, a); setPhotoNote(id, { ai: it.ai }); }); };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.try || b.dataset.chk !== undefined) {

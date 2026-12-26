@@ -16,6 +16,14 @@ export function spaceCard(c, g, t) {
   ease = Math.round(Math.min(2.8, Math.max(1.3, ease)) * 100) / 100; ivl = Math.min(365, ivl);
   return { ...c, ivl, ease, reps, lapses, due: plusDays(t, ivl) };
 }
+// 오늘 복습 순서: 밀린 지 오래된 복습 카드 → 오늘 차례인 복습 카드 → 새 카드(넣은 순서). 중간에 그만둬도 잊어 가는 카드부터 보게 해요
+const fresh = c => !n0(c.reps) && !n0(c.lapses);
+export const studyOrder = cards => [...cards].sort((a, b) => fresh(a) - fresh(b) || (fresh(a) || a.due === b.due ? 0 : a.due < b.due ? -1 : 1));
+// 붙여 넣은 줄에서 같은 덱에 이미 있는 카드와 서로 겹치는 줄(앞뒤가 모두 같은 것)을 빼요. 뜻이 다른 같은 단어는 남겨요
+export function newRows(rows, cards, deck) {
+  const key = c => same(c.front) + '\n' + same(c.back), seen = new Set(cards.filter(c => (c.deck || '') === deck).map(key));
+  return rows.filter(r => { const k = key(r); if (seen.has(k)) return false; seen.add(k); return true; });
+}
 // 퀴즈 채점: 틀리면 처음으로. 맞히면 복습할 날이 된 카드만 간격을 늘려요
 // (같은 날 여러 판을 풀었다고 간격이 몇 달로 뛰지 않게)
 export function quizCard(c, ok, t) {

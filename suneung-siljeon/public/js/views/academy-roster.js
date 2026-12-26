@@ -2,6 +2,7 @@
 import { ask, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
+import { mapLimit } from '../core/pool.js';
 import { nameLabels, tidyTel } from '../domain/academy.js';
 
 const SEARCH_FROM = 10; // 학생이 이보다 많으면 이름 찾기 칸을 보여요
@@ -31,6 +32,22 @@ export function dupNames(st, list) {
 export function dupText(d) {
   const cut = a => a.slice(0, 8).join(', ') + (a.length > 8 ? ` 외 ${a.length - 8}명` : '');
   return [d.inClass.length ? `이미 반에 있는 이름: ${cut(d.inClass)}` : '', d.inPaste.length ? `붙여 넣은 명단 안에서 겹치는 이름: ${cut(d.inPaste)}` : ''].filter(Boolean).join(' / ');
+}
+
+// 새 학생이 들어와 명단 전체를 다시 붙여 넣었을 때: 반에 없는 학생(fresh)과, 이미 있는 학생 가운데 학부모 연락처가 비어 있어 채울 수 있는 학생(fill)
+// 이름이 같은 학생이 반이나 붙여 넣은 명단에 둘이면 누구인지 알 수 없어 채우지 않아요. 적혀 있는 연락처는 바꾸지 않아요
+export function rosterPlan(st, list) {
+  const by = (a, k) => a.filter(s => norm(s.name) === k), fresh = list.filter(s => !by(st, norm(s.name)).length), fill = [];
+  for (const s of list) {
+    const k = norm(s.name), me = by(st, k);
+    if (me.length === 1 && by(list, k).length === 1 && s.contact && !String(me[0].parent_contact || '').trim()) fill.push({ id: me[0].id, name: me[0].name, parent_contact: s.contact });
+  }
+  return { fresh, fill, some: fresh.length < list.length };
+}
+// 빈 연락처 채우기. 한 명이 실패해도 나머지는 계속해요 → { done, left }
+export async function fillTel(fill) {
+  const r = await mapLimit(fill, 4, f => A.editStudent(f.id, { parent_contact: f.parent_contact }).then(() => true, () => false));
+  return { done: r.filter(Boolean).length, left: r.filter(v => !v).length };
 }
 
 // 넣기 전에 겹치는 이름이 있으면 물어봐요. 그래도 넣을지 true/false

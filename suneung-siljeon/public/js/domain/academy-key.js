@@ -1,14 +1,36 @@
-// 시험 정답 칸 미리보기: 저장 전에 실수를 보이게 해요 (parseAns와 같은 규칙으로 읽어요)
-// 숫자·①~⑨는 답, 0 . - _ x ? 는 빈칸, 나머지 글자(띄어쓰기 등)는 건너뛰어요.
-const tokens = s => {
-  const out = [];
-  for (let ch of String(s || '')) {
-    const c = ch.codePointAt(0);
-    if (c >= 0x2460 && c <= 0x2468) ch = String(c - 0x245f);
-    if (/[1-9]/.test(ch)) out.push(+ch); else if (/[0.\-_xX?]/.test(ch)) out.push(0);
-  }
-  return out;
+// 시험 정답 칸 읽기와 미리보기: 저장 전에 실수를 보이게 해요
+// 글자 하나 → 답 1~9, 빈칸 0(0 . - _ x ?), 답이 아닌 글자 -1(띄어쓰기 등은 건너뛰어요).
+// 전각 숫자(１２３)와 ① ⑴ ⓵ ❶ ➀ ➊ 꼴 숫자, 엑셀의 긴 빼기(−)도 보통 글자로 읽어요
+const ROUND = [0x2460, 0x2474, 0x24f5, 0x2776, 0x2780, 0x278a];
+export const digitOf = ch => {
+  let c = String(ch || ' ').codePointAt(0);
+  for (const b of ROUND) if (c >= b && c <= b + 8) return c - b + 1;
+  c = c === 0x2212 ? 45 : c > 0xff00 && c < 0xff5f ? c - 0xfee0 : c;
+  const t = String.fromCodePoint(c);
+  return /[1-9]/.test(t) ? +t : /[0.\-_xX?]/.test(t) ? 0 : -1;
 };
+const round = ch => ROUND.some(b => ch.codePointAt(0) >= b && ch.codePointAt(0) <= b + 8);
+// 정답표를 문항 번호째 붙여 넣은 글("1. ③ 2. ⑤", 번호 줄 아래 답 줄)이면 번호를 떼고 답만 순서대로 돌려줘요.
+// 번호와 동그라미 답이 세 문항 이상 짝이 맞고 번호가 겹치지 않을 때만 바꾸고, 조금이라도 이상하면 적은 그대로 읽어요
+export function keyText(s) {
+  const t = String(s || ''), out = [];
+  if (!/\d/.test(t) || ![...t].some(round)) return t;
+  let nums = [], ans = [];
+  let pairs = 0;
+  const close = () => {
+    if (nums.length !== ans.length || nums.some((q, i) => out[q - 1] !== undefined || nums.indexOf(q) !== i)) return false;
+    nums.forEach((q, i) => { out[q - 1] = ans[i]; }); pairs += nums.length; nums = []; ans = []; return true;
+  };
+  for (const m of t.matchAll(/\d+|[^\d]/gu)) {
+    if (/^\d+$/.test(m[0])) {
+      if (ans.length && !close()) return t;
+      if (+m[0] < 1 || +m[0] > 200) return t;
+      nums.push(+m[0]);
+    } else if (round(m[0])) ans.push(digitOf(m[0]));
+  }
+  return close() && pairs > 2 ? Array.from(out, v => v || 0).join('') : t;
+}
+const tokens = s => [...keyText(s)].map(digitOf).filter(v => v >= 0);
 
 // a: 길이 n(빈칸 0), over: 보기 수보다 큰 숫자를 친 문항 번호, blank: 빈칸으로 친 문항 번호,
 // missing: 아직 안 친 문항 수, extra: 문항 수보다 더 친 개수

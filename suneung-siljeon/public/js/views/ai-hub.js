@@ -1,7 +1,9 @@
+import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, app, rich } from '../core/util.js';
 import { recs, wrongItems } from '../domain/model.js';
 import { MK, aiBtn, aiLeft, askAI } from '../services/ai.js';
+import { followBox } from '../services/followup.js';
 import { mistakesPayload, weakplanPayload } from './records.js';
 import { bindPhoto, photoCardHTML } from './photo.js';
 import { askCardHTML, bindAsk, runPlan } from './study.js';
@@ -26,8 +28,8 @@ export function aiHub() {
   <section class="card"><div class="ch"><h3>오늘 공부 계획</h3>${aiBtn('aiplan', '실전쌤 계획')}</div><p class="muted">D-day·목표·약점을 보고 오늘 할 일을 짜서 공부 탭 할 일에 넣습니다.</p><p class="aiout" id="plannote" hidden></p></section>
   ${askCardHTML()}`;
   const need = () => { if (R.length) return true; toast('시험 기록이 아직 없습니다. 시험을 한 번 보고 나면 쓸 수 있습니다'); return false; };
-  $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); } };
-  $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); } };
+  $('#aimis').onclick = async e => { if (!need()) return; const j = await askAI('mistakes', mistakesPayload(R), e.currentTarget); if (j?.text) { const o = $('#misout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); followBox(o, { topic: '오답 원인 분석', prev: j.text }); } };
+  $('#aiwp').onclick = async e => { if (!need()) return; const j = await askAI('weakplan', weakplanPayload(R), e.currentTarget); if (j?.text) { const o = $('#wpout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); followBox(o, { topic: '약점 보완 전략', prev: j.text }); } };
   $('#aiplan').onclick = async e => { const n = await runPlan(e.currentTarget); if (n) toast(`오늘 할 일에 ${n}개를 넣었습니다 · 공부 탭에서 볼 수 있습니다`); };
   bindPhoto();
   bindAsk();

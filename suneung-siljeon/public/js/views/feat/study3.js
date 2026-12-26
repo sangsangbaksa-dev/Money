@@ -1,3 +1,4 @@
+import { accountGuard } from '../../lib/account-task.js';
 // 수능실전 기능 모듈: study3 (공부 관리 2, study.js에서 나눔)
 // 화면: st-wrongq 오답 복습 큐 · st-words 암기장 · st-report 주간 리포트
 // 저장 키: st.review st.reviewLog st.words (읽기: st.pomo)
@@ -86,12 +87,20 @@ export function register(api) {
       // 두 번 누르면 새로 나온 다음 문제까지 처리돼요. 방금 그린 문제는 잠깐 누름을 받지 않아요
       const drawn = performance.now(), tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
       const mark = ok => {
-        const R = rv(), prev = isObj(R[cur.w.id]) ? R[cur.w.id] : { s: 0, n: 0 };
+        const id = cur.w.id, R = rv(), was = isObj(R[id]) ? R[id] : null, prev = was || { s: 0, n: 0 };
+        // 다른 탭이나 기기에서 이미 복습한 문제를 한 번 더 세면 간격이 두 단계 뛰어요
+        if (JSON.stringify(was) !== JSON.stringify(cur.r)) { wqView(); return toast('다른 화면에서 복습 결과가 바뀌었습니다. 현재 복습 일정을 확인해 주세요.'); }
         const s = ok ? Math.min(num(prev.s), INT.length) : 0, ns = ok ? s + 1 : 0, gap = ok ? INT[Math.min(s, INT.length - 1)] : 1;
-        R[cur.w.id] = { s: ns, next: addDays(today(), gap), n: num(prev.n) + 1, last: today(), v: 2 };
+        const now = R[id] = { s: ns, next: addDays(today(), gap), n: num(prev.n) + 1, last: today(), v: 2 }, same = accountGuard();
         store.set('st.review', R);
-        const L = arr('st.reviewLog'); L.push({ d: today(), ok, id: cur.w.id }); store.set('st.reviewLog', L.slice(-1000));
-        toast(ok ? (ns > INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.');
+        const L = arr('st.reviewLog'); L.push({ d: today(), ok, id }); store.set('st.reviewLog', L.slice(-1000));
+        toast(ok ? (ns > INT.length ? '이 문제는 복습을 졸업했습니다.' : `${gap}일 뒤에 다시 보여 드립니다.`) : '내일 다시 보여 드립니다.', 'wqundo', () => {
+          // 잘못 눌렀을 때: 이 문제의 복습 단계와 오늘 기록을 누르기 전으로 돌려놔요
+          const R2 = rv(); if (!same() || JSON.stringify(R2[id]) !== JSON.stringify(now)) return toast('복습 결과가 그사이 바뀌어 되돌릴 수 없습니다.');
+          if (was) R2[id] = was; else delete R2[id]; store.set('st.review', R2);
+          const L2 = arr('st.reviewLog'), k = L2.findLastIndex(x => x.id === id && x.ok === ok); if (k >= 0) L2.splice(k, 1); store.set('st.reviewLog', L2);
+          if (curView() === 'st-wrongq') wqView();
+        });
         wqView(); $('#st-wqok')?.focus();
       };
       $('#st-wqok').onclick = tap(() => mark(true));
