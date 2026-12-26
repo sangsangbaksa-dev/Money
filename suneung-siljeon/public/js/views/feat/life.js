@@ -89,8 +89,9 @@ export function register(api) {
     $('#lfmSave').onclick = () => {
       const sv = $('#lfmSleep').value.trim();
       if (!st.m && !st.f && sv === '') { toast('기분이나 집중도, 잔 시간 중 하나는 골라 주세요'); return; }
-      const s = sv === '' ? null : Math.min(16, Math.max(0, r1(parseFloat(sv))));
-      if (sv !== '' && !Number.isFinite(s)) { toast('잔 시간은 숫자로 적어 주세요'); return; }
+      const s = sv === '' ? null : r1(parseFloat(sv));
+      if ($('#lfmSleep').validity.badInput || (sv !== '' && !Number.isFinite(s))) { toast('잔 시간은 숫자로 적어 주세요'); return; }
+      if (s != null && (s < 0 || s > 16)) { toast('잔 시간은 0시간부터 16시간까지 적어 주세요.'); return; }
       const all = obj('lf.mood');
       all[day] = { m: st.m || null, f: st.f || null, s, n: $('#lfmNote').value.trim().slice(0, 60) };
       store.set('lf.mood', all); toast('저장했습니다.'); moodView(day);

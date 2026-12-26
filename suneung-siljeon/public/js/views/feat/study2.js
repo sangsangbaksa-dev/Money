@@ -1,5 +1,6 @@
 import { accountGuard } from '../../lib/account-task.js';
 // 공부 흐름: 백지 복습 · 문제집 풀이 기록 · 하루 돌아보기
+// 적던 글(기기에만): 'blankDraft'의 miss·score, 'reflectDraft' = { d, learn, stuck, next }
 // 저장: 'blank' = [{ id, d, subj, topic, text, score, miss }], 'blankDraft' = { subj, topic, t0, text, stage }
 //       'psets' = { sets: [{ id, subj, name, total, logs: [{ d, n, ok }] }] }
 //       'reflect' = { 'YYYY-MM-DD': { learn, stuck, next, moved } }
@@ -32,6 +33,7 @@ export function register(api) {
   // 주제별 가장 최근 점수 → 70% 아래면 다시 써 볼 주제
   const retry = log => { const m = {}; log.forEach(x => { const k = `${x.subj}\n${x.topic}`; if (!m[k] || m[k].d <= x.d) m[k] = x; }); return Object.values(m).filter(x => x.score < 70).sort((a, b) => a.score - b.score); };
 
+  const scoreOf = d => (d.score == null ? 60 : clamp(d.score, 0, 100));
   function blankView() {
     const log = blankLog(), dr = draftOf(), re = retry(log);
     const avg = log.length ? Math.round(log.slice(-10).reduce((a, x) => a + x.score, 0) / Math.min(10, log.length)) : 0;
@@ -47,15 +49,17 @@ export function register(api) {
     else if (dr.stage !== 'check') main = `
     <section class="card"><div class="ch"><h3>${esc(dr.topic)}</h3><span class="muted">${esc(dr.subj)} · ${startTime(dr.t0)}</span></div>
       <p class="muted">정의, 공식, 예시, 헷갈렸던 점까지 떠오르는 대로 적으세요. 교재는 아직 보지 않습니다.</p>
-      <textarea id="s2btext" class="s2-paper" rows="12" placeholder="아는 만큼 적어 보세요">${esc(dr.text || '')}</textarea>
+      <textarea id="s2btext" class="s2-paper" rows="12" maxlength="4000" placeholder="아는 만큼 적어 보세요">${esc(dr.text || '')}</textarea>
+      <p class="muted s2-count" id="s2bn">${(dr.text || '').length}/4000자</p>
       <div class="row"><button class="btn" id="s2bcancel">그만두기</button><button class="btn pri" id="s2bdone">작성 완료 · 교재와 맞춰 보기</button></div></section>`;
     else main = `
     <section class="card"><div class="ch"><h3>${esc(dr.topic)} · 맞춰 보기</h3></div>
       <p class="muted">이제 교재를 펴고 내가 쓴 것과 비교합니다. 빠뜨린 것과 틀린 것을 아래에 적어 두면 다음에 다시 쓸 때 볼 수 있습니다.</p>
       <div class="s2-mine">${esc(dr.text || '(비어 있음)').replace(/\n/g, '<br>')}</div>
       <form class="ln-form" id="s2bsave">
-        <label><span>떠올린 정도 <b id="s2bsc">60%</b></span><input type="range" name="score" min="0" max="100" step="10" value="60"></label>
-        <label><span>빠뜨린 것·틀린 것 <em class="muted">한 줄에 하나</em></span><textarea name="miss" rows="4" placeholder="예: 주기 공식에서 절댓값을 빠뜨림"></textarea></label>
+        <label><span>떠올린 정도 <b id="s2bsc">${scoreOf(dr)}%</b></span><input type="range" name="score" min="0" max="100" step="10" value="${scoreOf(dr)}"></label>
+        <label><span>빠뜨린 것·틀린 것 <em class="muted">한 줄에 하나</em></span><textarea name="miss" rows="4" maxlength="1000" placeholder="예: 주기 공식에서 절댓값을 빠뜨림">${esc(dr.miss || '')}</textarea></label>
+        <p class="muted s2-count" id="s2mn">${String(dr.miss || '').length}/1000자</p>
         <button class="btn pri big">저장</button>
       </form></section>`;
 
@@ -77,13 +81,17 @@ export function register(api) {
     if (f) f.onsubmit = e => { e.preventDefault(); const el = f.elements; const topic = el.topic.value.trim(); if (!topic) return; store.set('blankDraft', { subj: el.subj.value, topic: topic.slice(0, 60), t0: Date.now(), text: '', stage: 'write' }); blankView(); };
     const ta = $('#s2btext');
     if (ta) {
-      ta.oninput = () => { const d = draftOf(); if (d) { d.text = ta.value.slice(0, 4000); store.set('blankDraft', d); } };
+      ta.oninput = () => { $('#s2bn').textContent = `${ta.value.length}/4000자`; const d = draftOf(); if (d) { d.text = ta.value.slice(0, 4000); store.set('blankDraft', d); } };
       $('#s2bcancel').onclick = () => ask('이 백지를 그만두시겠습니까? 적은 내용은 지워집니다.').then(ok => { if (ok) { store.set('blankDraft', null); blankView(); } });
       $('#s2bdone').onclick = () => { const d = draftOf(); if (!d) return; d.text = ta.value.slice(0, 4000); if (!d.text.trim()) return toast('한 줄이라도 적어 보세요'); d.stage = 'check'; store.set('blankDraft', d); blankView(); };
     }
     const sv = $('#s2bsave');
     if (sv) {
-      sv.elements.score.oninput = e => { $('#s2bsc').textContent = e.target.value + '%'; };
+      sv.oninput = () => {
+        const sc = sv.elements.score.value, miss = sv.elements.miss.value, d = draftOf();
+        $('#s2bsc').textContent = sc + '%'; $('#s2mn').textContent = `${miss.length}/1000자`;
+        if (d) store.set('blankDraft', { ...d, miss: miss.slice(0, 1000), score: +sc });
+      };
       sv.onsubmit = e => {
         e.preventDefault(); const d = draftOf(); if (!d) return;
         const rec = { id: newId(), d: today(), subj: SUBS.includes(d.subj) ? d.subj : '기타', topic: d.topic, text: d.text, score: clamp(sv.elements.score.value, 0, 100), miss: sv.elements.miss.value.slice(0, 1000) };
@@ -194,11 +202,15 @@ export function register(api) {
     ${past.length ? `<section class="card"><div class="ch"><h3>지난 돌아보기</h3></div><div class="s2-past">${past.map(k => { const x = isObj(r[k]) ? r[k] : {}; return `<details><summary>${md(k)}${x.stuck ? ` · 헷갈림 ${lines(x.stuck).length}` : ''}</summary>
       ${x.learn ? `<p><b>알게 된 것</b> ${esc(x.learn).replace(/\n/g, '<br>')}</p>` : ''}${x.stuck ? `<p><b>헷갈린 것</b> ${esc(x.stuck).replace(/\n/g, '<br>')}</p>` : ''}${x.next ? `<p><b>다음 날 할 것</b> ${esc(x.next).replace(/\n/g, '<br>')}</p>` : ''}</details>`; }).join('')}</div></section>` : ''}`;
 
-    $('#s2ref').onsubmit = e => {
+    // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 기기에만 담아 둬요
+    const rf = $('#s2ref'), kept = store.get('reflectDraft', null);
+    if (isObj(kept) && kept.d === t) ['learn', 'stuck', 'next'].forEach(k => { rf.elements[k].value = String(kept[k] ?? ''); });
+    rf.oninput = () => store.set('reflectDraft', { d: t, learn: rf.elements.learn.value, stuck: rf.elements.stuck.value, next: rf.elements.next.value });
+    rf.onsubmit = e => {
       e.preventDefault(); const el = e.target.elements;
       const v = { learn: el.learn.value.trim().slice(0, 600), stuck: el.stuck.value.trim().slice(0, 600), next: el.next.value.trim().slice(0, 600) };
       if (!v.learn && !v.stuck && !v.next) return toast('한 칸이라도 적어 주세요');
-      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); toast('오늘 돌아보기를 저장했습니다.'); reflectView();
+      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); store.set('reflectDraft', null); toast('오늘 돌아보기를 저장했습니다.'); reflectView();
     };
     const cb = $('#s2carry');
     if (cb) cb.onclick = () => {

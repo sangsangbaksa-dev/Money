@@ -302,7 +302,7 @@ export function register(api) {
         ${hasPlan ? `<p class="muted st-note">${planNote(T, act, ws)}</p>` : ''}
       </div>
     </section>
-    <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다. 지금 돌고 있는 공부 타이머는 저장한 뒤에 들어갑니다.</p>`;
+    <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다. 지금 돌고 있는 타이머의 시간도 함께 셉니다.</p>`;
     let dirty = false; $('#st-pf').oninput = () => (dirty = true); // 요일·주를 바꾸기 전에 저장하고, 저장 버튼이 못 받는 값이면 물어봐요
     const leave = async go => { const good = $('#st-pf').checkValidity(); if (dirty && !good && !(await ask('저장할 수 없는 값이 있습니다. 버리고 넘어가시겠습니까?', '버리기'))) return; if (dirty && good) save(); go(); planView(); };
     $('#st-wprev').onclick = () => leave(() => planOff--); $('#st-wnext').onclick = () => { if (planOff < 0) leave(() => planOff++); };
@@ -311,7 +311,7 @@ export function register(api) {
     const saveT = nt => store.set('st.plan', { t: nt });
     const save = () => { const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했습니다.`); };
     $('#st-pf').onsubmit = e => { e.preventDefault(); save(); planView(); };
-    $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?', '복사하기'))) return; const nt = planT(); for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄습니다.'); planView(); };
+    $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?', '복사하기'))) return; const nt = planT(); nt[planDay] = o; for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄습니다.'); planView(); }; // 주말에 적은 값도 그날에 남겨요
   }
   function planNote(T, act, ws) {
     const t = today(); let lag = null, lagV = 0;

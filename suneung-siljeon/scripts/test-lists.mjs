@@ -21,7 +21,7 @@ try {
   await p.goto(base + '#home'); await p.waitForSelector('body[data-view] #app > *');
   await go('notes'); ok('오답 80개 중 30개만 먼저 그림', await cards() === 30 && /30개 더 보기 · 남은 50개/.test(await p.textContent('#nmore')));
   await p.click('#nmore'); ok('더 보기를 누르면 이어서 나오고 초점이 새 카드로 감', await cards() === 60 && await p.evaluate(() => [...document.querySelectorAll('.nlist .note')].indexOf(document.activeElement.closest('.note')) === 30));
-  await p.locator('.nlist .note').nth(40).locator('[data-toggle]').click(); ok('해결해도 펼친 수가 그대로', await cards() === 60);
+  await p.locator('.nlist .note').nth(40).locator('details.more > summary').click(); await p.locator('.nlist .note').nth(40).locator('[data-toggle]').click(); ok('해결해도 펼친 수가 그대로', await cards() === 60);
   await p.click('[data-s="수학"]'); ok('과목을 바꾸면 처음부터', await cards() === 30);
   await p.click('#nmore'); ok('다 나오면 단추가 없음', (await cards()) >= 39 && !(await p.$('#nmore')));
   await go('records'); ok('등급컷 칸은 펼치기 전에는 없음', !(await p.$('.cutf')));

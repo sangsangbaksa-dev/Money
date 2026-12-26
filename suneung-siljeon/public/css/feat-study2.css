@@ -21,4 +21,7 @@
 .s2-past summary{cursor:pointer;font-weight:600}
 .s2-past p{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--ink2)}
 .s2-past p b{color:var(--ink);margin-right:6px;font-size:13px}
+.s2-count{margin:-6px 0 8px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+/* 좁은 화면에서는 기록 글을 다음 줄로 내려 이름이 보이게 해요 */
+@media screen and (max-width:520px){.s2-sh{grid-template-columns:auto minmax(0,1fr)}.s2-sh em{grid-column:1/-1}.s2-sh b{white-space:normal}}
 @media (min-width:640px){.quick.fcentry{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}

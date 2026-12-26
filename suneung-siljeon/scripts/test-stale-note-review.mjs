@@ -23,7 +23,7 @@ try {
  await A.waitForTimeout(900);await A.click('[data-try="1"]');assert.equal((await get()).tries,4,'normal repeated wrong attempt remains valid');
  await A.waitForTimeout(900);await set({status:'done',solved:'2026-12-26'});const done=await get();
  await A.click('[data-try="1"]');await A.waitForFunction(()=>!document.querySelector('[data-id="synthetic:7"]'));assert.deepEqual(await get(),done);
- await A.locator('[data-st="done"]').click();await A.waitForSelector('[data-toggle]');await set({status:'open',solved:''});const open=await get();
+ await A.locator('[data-st="done"]').click();await A.click('details.more > summary');await A.waitForSelector('[data-toggle]');await set({status:'open',solved:''});const open=await get();
  await A.click('[data-toggle]');assert.deepEqual(await get(),open);
  await A.locator('[data-st="open"]').click();await A.waitForSelector('[data-try="1"]');
  await B.evaluate(()=>localStorage.setItem('md.records','[]'));await A.click('[data-try="1"]');assert.deepEqual(await get(),open);

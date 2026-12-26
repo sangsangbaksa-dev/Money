@@ -1,4 +1,5 @@
 import { go, onNavigate } from '../core/router.js';
+import { roll } from '../core/motion.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
@@ -272,7 +273,7 @@ export function score() {
       if (!saveRun(true)) { delete sess.recordId; toast('임시 답안을 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.'); return; }
     }
     const existing = recs().find(r => r.id === sess.recordId);
-    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing); focusGradeTitle(existing); window.scrollTo(0, 0); return; }
+    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing, true); focusGradeTitle(existing); window.scrollTo(0, 0); return; }
     store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
@@ -306,7 +307,7 @@ export function score() {
       toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
       return;
     }
-    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec); focusGradeTitle(rec); window.scrollTo(0, 0);
+    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec, true); focusGradeTitle(rec); window.scrollTo(0, 0);
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();
@@ -367,7 +368,7 @@ export function examExtras(rec, part) {
   }
   const fx = [];
   if (isObj(rec.away) && rec.away.n) fx.push(`<p class="xwarn">화면 이탈 ${rec.away.n}번 · 모두 ${fmt(rec.away.sec)}</p><small>화면이 꺼졌거나 다른 화면을 본 시간을 합산한 값입니다. 실제 풀이를 멈춘 시간과는 다를 수 있습니다.</small>`);
-  if (rec.events) fx.push(`<p>돌발 상황 ${rec.events}번 속에서도 끝까지 풀었습니다</p>`);
+  if (rec.events) fx.push(`<p>돌발 상황 ${rec.events}번</p>`);
   if (rec.reserve) { const left = Math.max(0, num(rec.limit) - num(rec.used)); fx.push(`<p>검토 ${rec.reserve}분 목표 · 남긴 시간 ${fmt(left)} ${left >= rec.reserve * 60 ? '<span class="pill up">지킴</span>' : '<span class="pill down">부족</span>'}</p>`); }
   if (fx.length) t += `<div class="xbox focusres"><p class="xh">집중 · 시간 관리</p>${fx.join('')}</div>`;
   if (Array.isArray(rec.cp) && rec.cp.length) t += `<div class="xbox cpres"><p class="xh">구간 목표 ${rec.cp.length}개 중 ${rec.cp.filter(c => c.ok).length}개 지킴</p><div class="pills">${rec.cp.map(c => `<span class="pill ${c.ok ? 'up' : 'down'}">${c.q}번 ${c.min}분 ${c.ok ? '통과' : '늦음'}</span>`).join('')}</div></div>`;
@@ -389,7 +390,15 @@ const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n)
 const pastUnits = subject => [...new Set(wrongItems().filter(w => w.rec.subject === subject && w.unit).map(w => w.unit))].slice(0, 40);
 let clearMemoStatusWatch=()=>{};
 onNavigate(()=>clearMemoStatusWatch());
-export function resultView(rec) {
+// 답안지 순서대로 맞은 문항은 동그라미, 틀린 문항은 빗금. 새로 채점했을 때만 한 번 그려져요(css/exam.css)
+function markSheet(rec, fresh) {
+  const n = Math.min(200, num(rec.total)), miss = new Set(rec.wrong.map(w => +w.q));
+  if (!n) return '';
+  const step = Math.min(40, 800 / n), nums = [...miss].sort((a, b) => a - b);
+  return `<div class="marksheet${fresh ? ' play' : ''}" role="img" aria-label="${n}문항 중 ${num(rec.right)}문항 정답${nums.length ? `, 틀린 번호 ${esc(nums.join(', '))}` : ''}">${Array.from({ length: n }, (_, i) =>
+    `<span class="${miss.has(i + 1) ? 'x' : 'o'}" style="--d:${Math.round(i * step)}ms" aria-hidden="true">${i + 1}<svg viewBox="0 0 36 36"><path pathLength="1" d="${miss.has(i + 1) ? 'M30 4 6 32' : 'M20 4C29 5 33 11 32 19S26 32 17 32 4 26 4 18 9 3 22 5'}"/></svg></span>`).join('')}</div>`;
+}
+export function resultView(rec, fresh = false) {
   clearMemoStatusWatch();
   const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
@@ -399,9 +408,10 @@ export function resultView(rec) {
   app.innerHTML = head(`채점 결과 · ${esc(rec.subject)}`, 'records') + `
   <div class="card result">
     <p class="muted">${esc(rec.title)}</p>
-    <div class="scorebig${String(rec.score).length > 4 ? ' long' : ''}"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
+    <div class="scorebig${String(rec.score).length > 4 ? ' long' : ''}${fresh ? ' play' : ''}"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
     <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeText(rec) ? `<span class="pill">${gradeText(rec)}</span>` : ''}</div>
     ${gradeDetail(rec).kind === 'absolute' ? '<p class="muted" id="absolute-grade-note">교육부 2028 공개 절대평가 기준으로 환산한 연습 등급입니다. 실제 시험의 정답·배점을 확인하세요.</p>' : ''}
+    ${markSheet(rec, fresh)}
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
     <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> → 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div>
@@ -415,6 +425,7 @@ export function resultView(rec) {
     <div class="airow center">${aiBtn('aireview', '실전쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '실전쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
     <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${rec.wrong.length ? `<button class="btn" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : ''}${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
   </div>`;
+  if (fresh) roll($('.scorebig strong'), 80);
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
   $('#again')?.addEventListener('click', async e => {

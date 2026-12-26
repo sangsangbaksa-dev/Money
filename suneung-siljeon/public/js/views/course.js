@@ -6,6 +6,7 @@ import { catalogNames, makePlans, matchMajor, parseOffered, suneungSet } from '.
 import { isObj, recs } from '../domain/model.js';
 import { aiBtn, askAI } from '../services/ai.js';
 
+const TEXT_MAX = 20000; // 편성표를 통째로 붙여 넣어도 들어가는 길이
 let DATA = null, loading = null;
 const load = () => (DATA ? Promise.resolve(DATA) : (loading ||= fetch('data/course-reco.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => (DATA = d)).finally(() => { loading = null; })));
 const saved = () => { const s = store.get('course', {}); return isObj(s) ? s : {}; };
@@ -32,7 +33,7 @@ function draw(D) {
     <label class="cfld"><b>희망 학과</b><input id="cMajor" maxlength="30" placeholder="예: 컴퓨터공학과, 간호학과, 경영학과" value="${esc(s.major || '')}"></label>
     <p class="muted" id="cMatch"></p>
     <label class="cfld"><b>학기마다 직접 고르는 과목 수</b><select id="cPer">${[3, 4, 5, 6].map(n => `<option ${+(s.per || 4) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label class="cfld"><b>학교가 여는 선택 과목</b><textarea id="cText" rows="4" placeholder="학교 교육과정 편성표의 과목 이름 붙여 넣기 (줄바꿈이나 쉼표로 구분)">${esc(s.text || '')}</textarea></label>
+    <label class="cfld"><b>학교가 여는 선택 과목</b><textarea id="cText" rows="4" maxlength="${TEXT_MAX}" placeholder="학교 교육과정 편성표의 과목 이름 붙여 넣기 (줄바꿈이나 쉼표로 구분)">${esc(s.text || '')}</textarea></label>
     <details class="cdet"${checks.size ? ' open' : ''}><summary>목록에서 체크하기</summary><p class="muted">${esc(D.catalog?.note || '')}</p>${groups}</details>
     <p class="muted">붙여 넣은 과목과 체크한 과목을 합쳐 사용합니다. 둘 다 비어 있으면 위 목록 전체에서 선택합니다.</p>
     <button class="btn pri big" id="cGo">조합 만들기</button>
@@ -58,7 +59,7 @@ function read(names) {
   return { g: +segv('g') || 1, track: segv('track'), major: $('#cMajor').value.trim(), per: +$('#cPer').value || 4, text, checks, offered };
 }
 
-const entered = f => ({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, 3000), checks: f.checks });
+const entered = f => ({ g: f.g, track: f.track, major: f.major, per: f.per, text: f.text.slice(0, TEXT_MAX), checks: f.checks });
 
 function run(D, names, m, quiet) {
   const f = read(names);

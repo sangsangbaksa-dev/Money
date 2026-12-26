@@ -57,10 +57,15 @@ export function register(api) {
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
         : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
       </section>`;
+    // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 날짜별로 기기에만 담아 둬요
+    const drafts = () => obj('diaryDraft'), dropDraft = () => { const m = drafts(); delete m[day]; store.set('diaryDraft', m); };
+    const kept = drafts()[day];
+    if (isObj(kept)) { $('#lfdP').value = String(kept.p ?? ''); $('#lfdR').value = String(kept.r ?? ''); }
+    $$('#lfdP, #lfdR').forEach(x => { x.oninput = () => store.set('diaryDraft', { ...drafts(), [day]: { p: $('#lfdP').value, r: $('#lfdR').value } }); });
     // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
     const open = async d => {
       if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (i) i.value = day; return; }
-      diaryView(d); window.scrollTo({ top: 0 });
+      dropDraft(); diaryView(d); window.scrollTo({ top: 0 });
     };
     const list = () => {
       const box = $('#lfdList'); if (!box) return;
@@ -76,11 +81,11 @@ export function register(api) {
     $('#lfdSave').onclick = () => {
       const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
       if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }
-      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); toast('저장했습니다.'); diaryView(day);
+      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); dropDraft(); toast('저장했습니다.'); diaryView(day);
     };
     ['#lfdP', '#lfdR'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#lfdSave').click(); });
     const del = $('#lfdDel');
-    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); diaryView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); dropDraft(); diaryView(day); };
     const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };
     $$('.lf-back [data-dday]').forEach(b => b.onclick = () => open(b.dataset.dday));
   }

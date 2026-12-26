@@ -72,7 +72,8 @@ try {
     await p.click('.rec summary'); await p.fill('.cutf [name=c1]', '92'); await p.click('.cutf [type=submit]');
     const g = () => p.evaluate(() => JSON.parse(localStorage.getItem('md.records'))[0].grade);
     ok('1등급 컷만 저장해도 등급 유지', (await g()) === 2, await g());
-    await p.click('.rec summary');
+    // 등급컷을 저장하면 보던 기록이 펼쳐진 채로 남습니다
+    ok('등급컷 저장 뒤 기록이 펼쳐져 있음', await p.locator('.rec[open]').count() === 1);
     const ci=p.locator('.cutf [name=c1]');await ci.focus();await p.keyboard.press('Control+A');await p.keyboard.press('e');
     ok('읽을 수 없는 숫자 입력은 기존 등급컷을 지우지 않음',await ci.evaluate(e=>e.validity.badInput)&&await p.locator('.cutf [type=submit]').isDisabled()&&JSON.parse(await p.evaluate(()=>localStorage.getItem('md.cuts'))).a[0]===92);
     await ci.fill('92');await p.click('.cutf [data-clear]');

@@ -101,6 +101,19 @@ export function register(api) {
     time: ['시간 배분 체크포인트 표 미리 정하기', '정한 시간 넘으면 표시하고 넘어가기', '쉬운 문항부터 먼저 확보하기'],
     concept: ['틀린 문항 개념을 오답노트에서 다시 풀기', '헷갈린 개념을 한 줄로 정리해 시험 전에 읽기'],
   };
+  // 휴지통을 빠르게 두 번 눌러도 하나만 지우고, 되돌리기 알림을 붙여요
+  let lastDel = -1e9;
+  // open()은 [목록, 저장하고 다시 그리기]예요. 되돌릴 때 새로 읽어서 그 사이에 고친 것은 남겨요
+  const removeAt = (open, i) => {
+    if (performance.now() - lastDel < 400) return;
+    lastDel = performance.now();
+    const [list, done] = open(), [gone] = list.splice(i, 1); done();
+    const view = document.body.dataset.view;
+    toast('삭제했습니다', '', () => {
+      if (document.body.dataset.view !== view) return toast('화면이 바뀌어 되돌리지 않았습니다');
+      const [now, redo] = open(); now.splice(Math.min(i, now.length), 0, gone); redo();
+    });
+  };
   let misTab = 'tag', misRec = '';
   const misState = () => { const m = obj(store.get(MIS_KEY, {})); m.tags = obj(m.tags); m.check = obj(m.check); m.check.items = arr(m.check.items).filter(isObj); return m; };
   function mistakeView() {
@@ -114,7 +127,7 @@ export function register(api) {
     const bindTabs = () => $$('[data-mt]').forEach(b => (b.onclick = () => { misTab = b.dataset.mt; mistakeView(); }));
     if (!R.length && misTab !== 'list') { app.innerHTML = top + empty('틀린 문항이 있는 시험 기록이 아직 없습니다. 시험을 보고 채점하면 여기서 틀린 이유를 붙일 수 있습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>'); bindTabs(); return; }
     if (misTab === 'tag') {
-      const rec = R.find(r => r.id === misRec) || R[0]; misRec = rec.id; const cnt = () => { const t = tally([rec]); return `${t.all}문항 중 ${t.tagged}문항에 이유를 붙였습니다.`; };
+      const rec = R.find(r => String(r.id) === String(misRec)) || R[0]; misRec = rec.id; const cnt = () => { const t = tally([rec]); return `${t.all}문항 중 ${t.tagged}문항에 이유를 붙였습니다.`; };
       app.innerHTML = top + `<div class="card"><label class="ex-block">시험 기록<select id="exm-rec">${R.map(r => `<option value="${esc(r.id)}" ${r.id === rec.id ? 'selected' : ''}>${esc(recLabel(r))} · 틀림 ${r.wrong.length}</option>`).join('')}</select></label>
         <p class="muted" id="exm-cnt" aria-live="polite">${cnt()}</p></div>
         <div class="card"><p class="muted">문항마다 가장 큰 이유 하나를 골라 주세요. 다시 누르면 선택이 풀립니다.</p><ul class="ex-mlist" id="exm-list">${rec.wrong.map(w => { const cur = typeOf(rec.id, w.q); return `<li><div class="ex-mq"><b>${esc(w.q)}번</b><span class="muted">내 답 ${esc(w.a)} · 정답 ${esc(w.k)}</span></div><div class="ex-mchips" role="radiogroup" aria-label="${esc(w.q)}번 실수 유형">${TYPES.map(([k, l]) => `<button type="button" class="chipb ${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-q="${esc(w.q)}" data-t="${k}">${l}</button>`).join('')}</div></li>`; }).join('')}</ul>
@@ -155,7 +168,7 @@ export function register(api) {
       $('#exm-checks')?.addEventListener('click', e => {
         const c = e.target.closest('[data-ci]'), d = e.target.closest('[data-cdel]');
         if (c) { const i = c.dataset.ci; items[+i].done = !items[+i].done; save(); mistakeView(); $(`[data-ci="${i}"]`)?.focus(); }
-        if (d) { items.splice(+d.dataset.cdel, 1); save(); mistakeView(); }
+        if (d) removeAt(() => { const now = misState(); return [now.check.items, () => { store.set(MIS_KEY, now); mistakeView(); }]; }, +d.dataset.cdel);
       });
     }
     bindTabs();
@@ -237,7 +250,7 @@ export function register(api) {
       };
       if (card?.isConnected) ttTimer = setInterval(refresh, 1000);
       box?.addEventListener('change', e => { const t = e.target; if (t.dataset.ti == null) return; markCustom(); s.tt[+t.dataset.ti][t.dataset.tf] = t.value.slice(0, 30); save(); if (t.dataset.tf === 'time') ddayView(); else refresh(); });
-      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; markCustom(); s.tt.splice(+d.dataset.tdel, 1); save(); ddayView(); });
+      box?.addEventListener('click', e => { const d = e.target.closest('[data-tdel]'); if (!d) return; markCustom(); removeAt(() => { const now = ddState(); return [now.tt, () => { now.ttCustom = true; now.ttSys ||= ddSys(); store.set(DD_KEY, now); ddayView(); }]; }, +d.dataset.tdel); });
       $('#exd-tadd').onclick = () => { markCustom(); s.tt.push({ time: '', label: '' }); save(); ddayView(); $$('#exd-tt input[data-tf="time"]').pop()?.focus(); };
       $('#exd-tdef').onclick = () => ask('시간표를 예시로 되돌리시겠습니까? 고친 내용은 사라집니다.', '되돌리기').then(ok => { if (ok) { s.tt = defTT(); s.ttCustom = false; s.ttSys = ddSys(); save(); ddayView(); } });
     }
@@ -254,10 +267,12 @@ export function register(api) {
     }
     if (!subs.includes(cmp.s)) cmp = { s: subs[0], a: '', b: '' };
     const L = M[cmp.s];
-    if (!L.find(r => r.id === cmp.a)) cmp.a = L[L.length - 2].id;
-    if (!L.find(r => r.id === cmp.b) || cmp.b === cmp.a) cmp.b = (lastOf(L).id !== cmp.a ? lastOf(L) : L.find(r => r.id !== cmp.a)).id;
-    const A = L.find(r => r.id === cmp.a), B = L.find(r => r.id === cmp.b);
-    const opt = sel => L.slice().reverse().map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(recLabel(r))} · ${num(r.score)}점</option>`).join('');
+    // 옛 기록은 id가 숫자일 수 있어서 글자로 맞춰 비교해요 (고르는 칸의 값은 늘 글자)
+    const idOf = r => String(r.id), byId = id => L.find(r => idOf(r) === id);
+    if (!byId(cmp.a)) cmp.a = idOf(L[L.length - 2]);
+    if (!byId(cmp.b) || cmp.b === cmp.a) cmp.b = idOf(idOf(lastOf(L)) !== cmp.a ? lastOf(L) : L.find(r => idOf(r) !== cmp.a));
+    const A = byId(cmp.a), B = byId(cmp.b);
+    const opt = sel => L.slice().reverse().map(r => `<option value="${esc(r.id)}" ${String(r.id) === sel ? 'selected' : ''}>${esc(recLabel(r))} · ${num(r.score)}점</option>`).join('');
     const pct = r => (r.max ? (num(r.score) / r.max) * 100 : 0);
     const row = (label, a, b, d, good, unit = '') => `<tr><th scope="row">${label}</th><td class="ex-num">${a}</td><td class="ex-num">${b}</td><td class="ex-num ${d == null || Math.abs(d) < 0.05 ? '' : (d > 0) === good ? 'ex-okt' : 'ex-bad'}">${d == null ? '-' : sign(d) + unit}</td></tr>`;
     const wa = new Set(A.wrong.map(w => String(w.q))), wb = new Set(B.wrong.map(w => String(w.q)));

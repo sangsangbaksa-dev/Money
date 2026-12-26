@@ -43,7 +43,8 @@ function markTab(tab) {
 export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
   if (Object.hasOwn(retired, v)) { v = retired[v]; try { history.replaceState(history.state, '', '#' + v); } catch {} }
   const was = arrived, here = was || location.hash.slice(1) === v;
-  if (!views[v] || (v === 'exam' && !S.run)) v = 'home';
+  // 없는 화면이나 끝난 시험 주소면 홈으로. 주소도 같이 맞춰야 뒤로 가기가 한 번 헛돌지 않아요 (로그인 확인용 주소는 그대로 둬요)
+  if (!views[v] || (v === 'exam' && !S.run)) { if (v === 'exam' && location.hash.slice(1) === v) try { history.replaceState(history.state, '', '#home'); } catch {} v = 'home'; }
   const g = gate?.(v); if (g && g !== v && views[g]) { v = g; try { if (location.hash.slice(1) !== v && !location.hash.includes('=')) history.replaceState(null, '', '#' + v); } catch {} }
   if (v !== 'exam' && S.tick) { clearInterval(S.tick); S.tick = null; }
   if (v !== 'study' && S.sTick) { clearInterval(S.sTick); S.sTick = null; }

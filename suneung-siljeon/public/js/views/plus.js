@@ -29,10 +29,10 @@ export function plus() {
     !acct.hasCheckout() && ['체험 종료 후 결제 여부', '결제 정보를 받지 않으므로 7일이 지나면 자동으로 무료로 전환됩니다.'],
     !pay && ['가격', '아직 정하지 않았습니다. 출시 때 이 화면에서 먼저 알려 드립니다.'],
   ].filter(Boolean);
-  app.innerHTML = pageTitle('수능실전 플러스', '실전 연습은 무료 그대로, 분석과 실전쌤을 더 많이') + `
+  app.innerHTML = pageTitle('수능실전 플러스', '실전 연습은 무료입니다. 플러스는 실전쌤 횟수와 성적 리포트를 더합니다.') + `
   <section class="card plan">
     <p class="planst">${st === 'pro' ? '플러스 이용 중' : st === 'trial' ? `무료 체험 중 · ${trialDays()}일 남음` : '지금은 무료로 쓰고 있습니다'}</p>
-    <h3 class="pgh">${st === 'free' ? '플러스로 더 얻는 것' : '플러스로 쓰고 있는 것'}</h3>
+    <h3 class="pgh">${st === 'free' ? '플러스 추가 기능' : '이용 중인 기능'}</h3>
     <ul class="pgain">${gains.map(([k, t, d]) => `<li${k === recent ? ' class="now"' : ''}><b>${t}${k === recent ? ' <small>방금 찾던 기능</small>' : ''}</b><span>${d}</span></li>`).join('')}</ul>
   </section>
   <section class="card plan">
@@ -56,7 +56,7 @@ export function plus() {
     ${pay ? '<p class="muted small">언제든 구독 관리에서 해지할 수 있습니다. 해지해도 기록과 오답노트는 그대로 남습니다.</p>' : ''}
   </section>
   <section class="card plan">
-    <h3 class="pgh">자주 묻는 것</h3>
+    <h3 class="pgh">자주 묻는 질문</h3>
     <div class="pfaq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
   </section>
   <section class="card plan">

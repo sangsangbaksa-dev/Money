@@ -121,10 +121,10 @@ export function study() {
   const stats = liveTotals(), td = todayTodos();
   const putBack = holdDraft();
   app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
-  <section class="two">
+  <section class="sgrid">
     <div class="card timerc">
-      <div class="chips center">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''} aria-pressed="${s === subj}">${s}</button>`).join('')}</div>
-      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="rp" pathLength="100"/></svg>
+      <div class="chips center subs">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''} aria-pressed="${s === subj}">${s}</button>`).join('')}</div>
+      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="rp" pathLength="100"/><circle cx="60" cy="60" r="44" class="rm" pathLength="360"/></svg>
         <div><strong id="sw">00:00</strong><small>${r?.focus ? '25분 집중' : '스톱워치'}${r?.pendingSave ? ' · 저장 대기' : r?.paused ? ' · 멈춤' : ''}</small></div></div>
       <div class="row center">
         ${!r ? `<button class="btn" id="focus">25분 집중</button><button class="btn pri" id="go">시작</button>`
@@ -132,26 +132,25 @@ export function study() {
       </div>
       <label class="switch"><input type="checkbox" id="snz" ${store.get('studyNoise', false) ? 'checked' : ''}> 공부하는 동안 시험장 소리 켜기</label>
     </div>
+    <div class="sside">
     <div class="card">
       <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '실전쌤 계획')}</div>
-      <ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="${esc(x.t)} 완료" aria-pressed="${!!x.done}"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="${esc(x.t)} 지우기">×</button></li>`).join('')}</ul>
+      ${td.length ? '' : '<p class="muted tdnone">아직 할 일이 없습니다. 아래에서 추가해 주세요.</p>'}<ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="${esc(x.t)} 완료" aria-pressed="${!!x.done}"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="${esc(x.t)} 지우기">×</button></li>`).join('')}</ul>
       ${td.length ? `<p class="muted" id="tdprog">${td.filter(x => x.done).length}/${td.length} 완료${(m => m ? ` · 남은 ${m}분` : '')(td.filter(x => !x.done).reduce((a, x) => a + (+x.min || 0), 0))}</p>` : ''}
       ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
     </div>
-  </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
-  ${askCardHTML()}
-  <section class="two">
-    <div class="card">
+    <div class="card slog">
       <div class="ch"><h3 id="study-today-title">${stats.title}</h3><button class="link" id="add">직접 추가</button></div>
       <div id="study-sub-totals">${stats.subs}</div>
+      <h3 class="mt">최근 7일</h3>
+      <div class="bars" id="study-week-bars">${stats.bars}</div>
       ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
-    <div class="card"><h3>최근 7일</h3>
-      <div class="bars" id="study-week-bars">${stats.bars}</div>
     </div>
-  </section>`;
+  </section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
+  ${askCardHTML()}`;
   putBack();
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
   const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
@@ -266,7 +265,7 @@ export function saveStudy(done, { quiet = false, refresh = true } = {}) {
     if (refresh && document.body.dataset.view === 'study') study();
     return false;
   }
-  if (!quiet) toast(Math.round(s * 1000) < 30000 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중 끝. 5분 쉬어 가세요' : `${r.subject} ${hm(s)} 저장했습니다.`);
+  if (!quiet) toast(Math.round(s * 1000) < 30000 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중이 끝났습니다. 5분 쉬어 가세요.' : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (refresh && document.body.dataset.view === 'study') study();
   return true;
 }

@@ -15,8 +15,8 @@ const card = t => `<button class="qa" data-q="${esc((t.title + ' ' + (t.sub || '
 
 export function tools() {
   const R = recent();
-  app.innerHTML = pageTitle('도구 모음', `시험 준비에 필요한 도구 ${TOOLS.length}가지를 한곳에 모았습니다`) +
-    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 오답) · Enter로 열기" aria-label="도구 찾기">` +
+  app.innerHTML = pageTitle('도구 모음', `공부 관리, 실전·성적, 실전쌤 도구 ${TOOLS.length}개`) +
+    `<input class="toolsearch" type="search" placeholder="도구 찾기 (예: 시간, 오답)" aria-label="도구 찾기">` +
     (R.length ? `<section class="toolsec"><h2>최근에 쓴 도구</h2><div class="quick tools">${R.map(card).join('')}</div></section>` : '') +
     GROUPS.map(([g, label]) => {
       const l = TOOLS.filter(t => t.group === g); if (!l.length) return '';

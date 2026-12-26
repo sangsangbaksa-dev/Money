@@ -29,4 +29,6 @@
 .ln-form{display:grid;gap:12px}
 .ln-form label>span{display:block;font-size:13px;color:var(--ink2);margin-bottom:6px}
 .ln-form .row{align-items:end}
+.ln-form label>span em,.st-det em{font-style:normal}
+@media screen and (max-width:520px){.ln-bh{grid-template-columns:auto minmax(0,1fr)}.ln-bh b{white-space:normal}.ln-bh em{grid-column:1/-1}}
 @media (max-width:520px){.ln-list li{flex-direction:column;align-items:stretch}.ln-act>*{flex:1}}

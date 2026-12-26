@@ -1,6 +1,8 @@
 import { NOISE_PRESETS, stepGain, stepRate, SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
 import { publicPage } from './public-page.js';
+import { initStage } from './stage.js';
+import { initToday } from './today.js';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 
 const $ = s => document.querySelector(s);
@@ -16,7 +18,9 @@ $('#periods').innerHTML = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', 
     <time>${start} – ${end}</time><small>${subject.q}문항 · ${subject.min}분</small>${arrow}
   </a>`;
 }).join('');
-// 첫 화면은 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
+initToday();
+initStage($('#stage'));
+// 듣기 단추는 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
 const listen = $('#listen'), scene = $('#scene'), ambient = $('#ambient'), note = $('#ambient-status');
 const defaultScene = scene.textContent, initialNote = note.textContent;
 let playing = '', run = 0, stopAt = 0, preset = NOISE_PRESETS.normal;

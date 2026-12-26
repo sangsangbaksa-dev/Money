@@ -22,7 +22,7 @@ export function publicPage(busy = () => false) {
 // 앱을 설치하지 않은 첫 방문자는 직접 요청한 경우에만 음원과 앱 파일을 내려받습니다.
 function setupOffline(node, sw) {
   node.innerHTML = `<summary>인터넷 없이 연습할 수 있나요?</summary>
-    <p>미리 저장하면 이 브라우저에서 실전 시험, 2028 시간표와 채점 화면를 열 수 있습니다. 첫 저장에는 약 7MB가 필요합니다. 원하는 시간표는 링크를 복사해 두세요.</p>
+    <p>미리 저장하면 이 브라우저에서 실전 시험, 2028 시간표와 채점 화면을 열 수 있습니다. 첫 저장에는 약 7MB가 필요합니다. 원하는 시간표는 링크를 복사해 두세요.</p>
     <button class="btn compact ink" type="button">오프라인 연습 준비</button>
     <span role="status"></span>`;
   node.hidden = false;

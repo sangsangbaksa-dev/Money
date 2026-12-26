@@ -264,7 +264,7 @@ article.note.solved{opacity:.5}
 article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);display:grid;gap:6px}
 .airow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .airow .file{min-height:38px;font-size:14px}
-.aiout{background:linear-gradient(135deg,color-mix(in srgb,var(--navy) 8%,var(--card)),color-mix(in srgb,var(--acc) 6%,var(--card)));border:1px solid color-mix(in srgb,#6d5dfc 25%,transparent);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.65;margin:0}
+.aiout{background:linear-gradient(135deg,color-mix(in srgb,var(--navy) 8%,var(--card)),color-mix(in srgb,var(--acc) 6%,var(--card)));border:1px solid color-mix(in srgb,#6d5dfc 25%,transparent);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.65;margin:0;min-width:0;overflow-wrap:anywhere}
 .aiout[hidden]{display:none}
 .file{cursor:pointer}
 
@@ -363,7 +363,7 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 /* 오답노트·공부 보조 */
 .due{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
 .due.now{background:var(--accsoft);color:var(--acctx)}
-.askcard{display:grid;gap:10px;margin-bottom:var(--gap)}
+.askcard{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:var(--gap)}
 .askcard .ch{margin:0}.askcard select{width:auto;max-width:50%;padding:7px 10px}
 details.sol{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 details.sol summary{cursor:pointer;font-weight:700;color:var(--acctx);padding:4px 0}
@@ -395,7 +395,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fclist{list-style:none;margin:10px 0 0;padding:0;display:grid}
 .fclist>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft)}
 .fclist>li:last-child{border-bottom:0}
-.fclist>li>div{display:grid;gap:2px;min-width:0}
+.fclist>li>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;overflow-wrap:anywhere}
 .fclist b{font-weight:700}
 .fclist li span{color:var(--ink2);font-size:14px}
 .fclist small.muted{font-size:12px;margin:0}

@@ -21,7 +21,7 @@ body[data-view=setup] .scanentry{width:auto;gap:6px;margin:0;min-height:44px;pad
 body[data-view=setup] .scanentry .ic{width:18px}
 .stage-mode{margin:0 0 18px}
 .stage-mode button{font-size:15px;min-height:44px}
-.stage-mode button.on{color:white;background:var(--navy2);box-shadow:0 2px 5px #0a226416}
+.stage-mode button.on{color:var(--bg);background:var(--ink);box-shadow:none}
 .stage-form,.stage-layout,.stage-options{display:grid;min-width:0;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stage-form .stage-options{align-content:start;gap:17px;container-type:inline-size}
 .stage-tools{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-block:-7px}
@@ -48,12 +48,20 @@ body[data-view=setup] .scanentry .ic{width:18px}
 .stage-form select:disabled{color:var(--ink3);background:var(--soft)}
 .stage-form .stage-hint{margin:-5px 0 0;color:var(--ink3);font-size:13px;word-break:keep-all}
 .stage-form .stage-hint[hidden],.stage-form .lastline[hidden]{display:none}
-.stage-schedule{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(114deg,#162b59,#21488e);color:white;border-radius:15px;padding:18px 16px;display:grid;gap:4px}
-.stage-schedule:after{content:"";position:absolute;z-index:-1;width:132px;height:132px;top:-26px;right:-12px;border-radius:50%;background:repeating-conic-gradient(#a6caff88 0 1deg,transparent 1deg 6deg);mask:radial-gradient(circle,transparent 59%,#000 60% 66%,transparent 67%);opacity:.68}
-.stage-schedule:before{content:"";position:absolute;z-index:-1;width:145px;height:145px;top:-33px;right:-19px;background:linear-gradient(30deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) right center / 50% 54% no-repeat,linear-gradient(90deg,transparent 49%,#bad7ff60 49% 51%,transparent 51%) center 20% / 40% 38% no-repeat;border-radius:50%;border:1px solid #a9ceff50}
-.stage-schedule strong{font-size:clamp(24px,3vw,31px);font-weight:730;line-height:1.18;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
-.stage-schedule span{font-size:14px;color:#e1edff;font-weight:650}
-.stage-schedule small{color:#d6e6ff;font-size:12px;word-break:keep-all;padding-top:6px}
+.stage-schedule{display:grid;gap:4px;padding:14px 0 2px;border-top:1px solid var(--line)}
+.stage-schedule strong{font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--mark)}
+.stage-schedule span{font-size:15px;color:var(--ink2);font-weight:700;font-variant-numeric:tabular-nums}
+.stage-schedule small{color:var(--ink3);font-size:12px;word-break:keep-all;padding-top:4px}
+/* 교시 줄: 시간표처럼 한 면에 구분선으로 나눠요 */
+.period-board{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.period-board button{flex:1 1 22%;display:grid;justify-items:center;align-content:center;gap:2px;min-height:68px;min-width:0;padding:8px 2px;background:var(--card);color:var(--ink)}
+.period-board small,.period-board span{font-size:11px;font-weight:600;color:var(--ink3);font-variant-numeric:tabular-nums}
+.period-board b{font-size:15px;font-weight:800;letter-spacing:-.03em;word-break:keep-all}
+.period-board button.in{box-shadow:inset 0 -4px 0 var(--mark)}
+.period-board button[aria-pressed=true]{background:var(--mark);color:var(--card)}
+.period-board button[aria-pressed=true] :is(small,span){color:var(--card)}
+.period-board button:focus-visible{outline:2px solid var(--acctx);outline-offset:-4px}
+@media screen and (min-width:740px){.period-board button{flex-basis:0}}
 .stage-aid.card{padding:0}
 .stage-aid summary{display:flex;list-style:none;gap:10px;align-items:center;padding:18px 22px;font-weight:740;cursor:pointer;font-size:16px}
 .stage-aid summary::-webkit-details-marker{display:none}
@@ -68,8 +76,12 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
 .stage-audio-readiness{margin:4px 0 0;font-size:12px;line-height:1.35;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
 .stage-audio-readiness.caution{color:var(--warn);font-weight:600}
 .stage-audio-readiness[hidden]{display:none}
-#exam-summary span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#exam-summary span+span{color:var(--ink2);font-weight:500;font-size:13px}
+#exam-summary{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+#exam-summary span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#exam-summary span+span{color:var(--ink2);font-weight:600;font-size:13px}
+#exam-summary b{font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+#exam-summary .es-time{order:-1;flex-basis:100%;color:var(--ink);font-size:21px;font-weight:800;letter-spacing:-.03em;line-height:1.25;font-variant-numeric:tabular-nums}
+@media(max-height:700px){#exam-summary .es-time{font-size:17px}}
 .stage-form .fstart .btn{width:auto;flex:0 0 36%;gap:14px;min-height:50px;font-size:17px;white-space:nowrap}
 @media(min-width:740px){
   .stage-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -91,13 +103,12 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
   body[data-view=setup] .scanentry{font-size:12px;padding:0 10px}
   .stage-form,.stage-layout{gap:12px}
   .stage-mode{margin-bottom:12px}
+  .period-board{margin-bottom:12px}
   .stage-form .stage-options{padding:17px;gap:14px}
   .stage-form .row{gap:8px}
   .stage-form :is(input,select)[name]{font-size:14px;padding-inline:8px}
   .stage-aid summary{padding:16px;gap:7px;font-size:15px}
   .stage-aid summary small{font-size:11px}
-  .stage-schedule{padding:15px}
-  .stage-schedule:before,.stage-schedule:after{opacity:.43}
   .stage-form .fstart .btn{font-size:15px;gap:6px;padding:0 14px;min-height:46px}
   body[data-view=setup] .stage-form .fstart{padding:9px 10px 9px 14px;gap:6px}
   #exam-summary{font-size:13px}
@@ -108,7 +119,6 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
   .stage-options .row:has(select[name=scope]) label:not(.one),
   .scope-one .stage-options .row:has(select[name=scope]) label.one{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center}
   .stage-options .row:has(select[name=scope]) select{padding-inline:7px}
-  .stage-schedule:before,.stage-schedule:after{opacity:.4}
 }
 @container(max-width:308px){
   .stage-options .row:has(select[name=omr]),.stage-options .row:has(select[name=korC]),.stage-options .row:has(select[name=tam0]){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
@@ -130,7 +140,8 @@ body[data-view=setup] .stage-form .fstart{position:static;display:flex;align-ite
   body[data-view=setup] #app{--stage-top:16px}
   body[data-view=setup] .ptitle,.stage-mode{margin-bottom:12px}
   .stage-form .stage-options{padding:18px;gap:13px}
-  .stage-schedule{padding-block:14px}
+  .stage-schedule{padding-top:12px}
+  .period-board button{min-height:60px}
 }
 /* 가로로 돌린 휴대폰에서는 시작 바도 함께 스크롤합니다. */
 @media(max-height:539px){

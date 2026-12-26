@@ -176,3 +176,14 @@
   .st-wqbtn{max-width:720px;margin-left:auto;margin-right:auto}
   .st-wq .st-wqbtn{max-width:none}
 }
+
+/* 뽀모도로 시계: 공부 탭과 같은 60눈금과 숫자 */
+.st-ring svg{-webkit-mask:repeating-conic-gradient(from -1deg,#000 0 2deg,#0000 2deg 6deg);mask:repeating-conic-gradient(from -1deg,#000 0 2deg,#0000 2deg 6deg)}
+.ring.st-ring circle{stroke-width:11;stroke-linecap:butt}
+.ring.st-ring .rt{stroke:var(--line)}
+.ring.st-ring .rp{stroke:var(--mark)}
+.st-pomo.rest .ring.st-ring .rp{stroke:var(--ok)}
+.ring.st-ring strong{font-family:var(--font);font-size:52px;letter-spacing:-.045em}
+.st-sm em,.st-det em,.st-pf em{font-style:normal}
+.st-psub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%}
+.st-psub .chipb{min-width:0;padding:0 2px;white-space:nowrap}

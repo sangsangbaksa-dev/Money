@@ -9,8 +9,8 @@ import { askCardHTML, bindAsk, runPlan } from './study.js';
 export function aiHub() {
   const R = recs(), open = wrongItems().filter(w => w.status === 'open').length;
   const tile = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
-  app.innerHTML = pageTitle('실전쌤', `시험지 변환부터 오답 분석, 공부 계획까지 한곳에서 · 오늘 ${aiLeft()}번 남음`) + `
-  <section class="card mkhero"><img src="${MK('cheer')}" alt="실전쌤" width="120" height="120"><div><b>안녕하세요, 실전쌤입니다</b><p>시험지를 OMR로 바꾸고, 틀린 이유를 찾고, 오늘 할 공부를 같이 짭니다. 사진만 올려도 풀이를 알려 드립니다.</p></div></section>
+  app.innerHTML = pageTitle('실전쌤', `시험지 채점, 문제 풀이, 오답 분석, 공부 계획 · 오늘 ${aiLeft()}번 남음`) + `
+  <section class="card mkhero"><img src="${MK('cheer')}" alt="실전쌤" width="120" height="120"><p>문제 사진을 올리면 풀이를 알려 드립니다. 시험 기록이 있으면 틀린 이유를 찾고 오늘 할 공부를 짭니다.</p></section>
   <section class="quick aitiles">
     ${tile('omrscan', 'spark', '시험지로 OMR 만들기', '시험지·정답을 올리면 OMR과 자동 채점')}
     ${tile('omrscan', 'exam', 'PDF 시험지로 풀기 · 인쇄', 'PDF를 올리면 화면에서 필기하며 풀고, 시험지와 OMR을 인쇄합니다')}
