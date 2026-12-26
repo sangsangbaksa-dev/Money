@@ -6,7 +6,7 @@ import { checkSolve, deep, plainText, readAnswer, readJson, trimText } from './_
 import { MORE_EMPTY, buildMore, cleanLesson, clip, isMath, j } from './_kinds.js';
 import { LONE, practiceJob, prove, redo } from './_practice.js';
 import { QUIZ_ERR, runQuiz } from './_quiz.js';
-import { BODY_MAX, SCAN_BIG, badImage, badScan, cleanScan, mimeOf, scanJob, tooBig } from './_scan.js';
+import { BODY_MAX, SCAN_BIG, badImage, badScan, cleanScan, mimeOf, scanJob, tooBig, keyScan } from './_scan.js';
 import { AI_EMPTY, AI_JSON_ERR, CRISIS_NOTE, buildTools, cleanAI } from './_tools.js';
 import { SYSTEM, TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
 export { cleanScan } from './_scan.js';
@@ -125,7 +125,7 @@ export function build(kind, p) {
     const wrong = (Array.isArray(p.wrong) ? p.wrong : []).slice(0, 20).map(w => ({ q: +w?.q || 0, mine: clip(w?.mine, 10), answer: clip(w?.answer, 10), why: clip(w?.why, 40) })).filter(w => w.q);
     if (!wrong.length) return null;
     return {
-      parts: [{ text: `방금 본 시험에서 틀린 문항이에요 (개인 정보 없음).\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}, 점수 ${+p.score || 0}/${+p.max || 100}\n틀린 문항(번호·내 답·정답·학생이 고른 이유): ${j(wrong)}\n\n학생이 스스로 틀린 이유를 깨닫도록 소크라테스식 복기 질문을 꼭 3개 만들어 주세요. 정답이나 풀이를 알려 주지 말고, 그 순간 무엇을 보고 왜 그 답을 골랐는지 되돌아보게 묻는 질문이어야 해요. 각 질문은 위 틀린 번호 하나에 붙이고, 80자 이내로 쓰세요.\nJSON으로만 답하세요: {"questions":[{"q":번호,"ask":"질문"}]}` }],
+      parts: [{ text: `방금 본 시험에서 틀린 문항이에요 (개인 정보 없음).\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}, 점수 ${+p.score || 0}/${+p.max || 100}\n틀린 문항(번호·내 답·정답·학생이 고른 이유, 빈 값은 입력하지 않은 것): ${j(wrong)}\n\n학생이 스스로 틀린 이유를 깨닫도록 소크라테스식 복기 질문을 꼭 3개 만들어 주세요. 정답이나 풀이를 알려 주지 말고, 그 순간 무엇을 보고 왜 그 답을 골랐는지 되돌아보게 묻는 질문이어야 해요. 각 질문은 위 틀린 번호 하나에 붙이고, 80자 이내로 쓰세요.\nJSON으로만 답하세요: {"questions":[{"q":번호,"ask":"질문"}]}` }],
       max: 600, json: true,
     };
   }
@@ -242,7 +242,7 @@ export default async function handler(req, res) {
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
-  const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null } : null;
+  const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null, keyOnly: keyScan(payload.keyOnly) } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
   // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
   const ck = kind === 'mental' ? null : createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');

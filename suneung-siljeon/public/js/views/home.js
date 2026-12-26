@@ -3,14 +3,14 @@ import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, isDay, recs, setTodayTodos, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, naesinOpen, recs, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { hasNext, resumeState } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
-import { AI_LIMIT, PLUS_AI, canTrial, capHits, plusState, trialDays, trialUsed } from '../services/ai.js';
-import { renderExamCalendar, goalRecs, goalScope, renderNextExam } from '../widgets/stats.js';
-import { toolCount } from './tools.js';
+import { renderExamCalendar, goalRecs, goalScope, nextMock, renderNextExam } from '../widgets/stats.js';
 import { SYSTEMS, TAMGU } from '../domain/data.js';
 import { isCurrent, pendingRun } from '../exam/draft.js';
+import { quickPicks, quickStart } from '../exam/setup.js';
+import { mascot3d } from '../widgets/mascot3d.js';
 
 // ───────── 홈 ─────────
 // 목표일을 정하지 않은 학생에게 보여 줄 2028학년도 수능일(교육부 2025년 6월 발표). 저장하지 않고 화면에만 씁니다.
@@ -27,46 +27,46 @@ export function home() {
   const label = dd === null ? '목표일 정하기' : esc(goal.label || '목표일');
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const scope = goalScope(g.dday, store.get('cfg', {}));
+  const picks = quickPicks(), mock = nextMock(), shortDay = d => { const [y, m, n] = d.split('-').map(Number); return `${m}. ${n}. (${dayName(new Date(y, m - 1, n))})`; };
   const next = homeStep(R, g.targets, dueN, scope);
-  const fresh = !last, study = studyToday(), sys = store.get('cfg', {})?.sys === 'y27' ? '2027 선택형' : '2028 통합형';
-  app.innerHTML = `
-  <header class="dash-head">
-    <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 실전 연습</h1></div>
-    <button class="dash-goal" data-go="goals" data-date="${esc(dateText)}">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
-    <button class="dash-account" data-go="account" aria-label="계정과 설정">${icon('user')}</button>
-  </header>
-  <section class="learn-launch" aria-label="오늘의 연습">
-    <article class="learn-focus" aria-labelledby="learn-next">
-      <div class="learn-copy">
-        <p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : next.kind === 'resume' ? 'study' : 'exam')}<span>${esc(next.label)}</span></p>
-        <h2 id="learn-next">${esc(next.title)}</h2>
-        <p class="learn-detail">${esc(next.detail)}</p>
-        <div class="learn-actions">
-          <button type="button" id="now-go">${esc(next.btn)} ${icon('arrow')}</button>
-        </div>
-      </div>
-
-      <div class="learn-art" aria-hidden="true"><img src="img/mascot/cheer-256.webp?v=154" width="256" height="256" alt="" loading="eager"></div>
-    </article>
-    <div class="learn-modes">
-      <div class="learn-cap"><h2>실전 모의고사</h2><button data-go="noise">${icon('sound')}시험장 소리</button></div>
-      <div class="learn-picks">
-        <button data-mode="suneung">${icon('exam')}<span><b>수능 연습</b><small>${sys}</small></span>${icon('arrow')}</button>
-        <button data-mode="naesin">${icon('cards')}<span><b>내신 연습</b><small>문항 수 · 시간</small></span>${icon('arrow')}</button>
-      </div>
-    </div>
-  </section>
-  <section class="dash-stats" aria-label="학습 요약">
-    <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${fresh && !study ? '시간 측정' : hm(study)}</b></button>
-    <button id="review-today">${icon('notes')}<span>오늘 복습</span><b>${!last ? '오답노트' : `${dueN}<small>문항</small>`}</b></button>
-    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last ? `${esc(last.score)}<small>/${esc(last.max)}</small>` : '기록 보기'}</b></button>
-  </section>
-  <section class="dash-grid">
-    <div class="card">
+  // 시험·공부·목표 기록이 하나도 없으면 0만 가득한 칸은 감추고 시험 시작만 또렷하게 보여 줘요
+  const study = studyToday(), fresh = !last && !wsum && !study && !tg.length && !studyLog().length;
+  const taskCard = `<div class="card">
       <div class="dash-title"><h2>오늘 할 일 <small id="task-count" aria-live="polite"></small></h2><button class="link" data-go="study">관리</button></div>
       <form id="task-add"><input name="task" maxlength="60" placeholder="예) 영어 듣기 15분" aria-label="새 할 일" required><button aria-label="할 일 추가">+</button></form>
       <div id="task-list"></div>
+    </div>`;
+  const nextCard = `<button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정</span></button>`;
+  app.innerHTML = `
+  <header class="dash-head">
+    <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 실전 연습</h1></div>
+    <div class="dash-days"><div class="start-buddy" aria-hidden="true"><img src="img/mascot/mark-256.webp" width="256" height="256" alt=""></div><button class="dash-goal" data-go="goals" data-date="${esc(dateText)}">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
+    ${mock ? `<button class="dash-mock" data-go="exams"><span>${esc(mock.name)}</span><small>${esc(shortDay(mock.date))}${mock.plan ? ' 예정' : ''}</small><b>${mock.dday ? 'D-' + mock.dday : 'D-DAY'}</b></button>` : ''}</div>
+    <button class="dash-account" data-go="account" aria-label="계정과 설정">${icon('user')}</button>
+  </header>
+  ${next.kind === 'exam' ? '' : `<section class="next-row" aria-labelledby="learn-next">
+    <div><p class="learn-label">${icon(next.kind === 'review' ? 'notes' : next.kind === 'goal' ? 'target' : 'study')}<span>${esc(next.label)}</span></p>
+      <h2 id="learn-next">${esc(next.title)}</h2><p class="learn-detail">${esc(next.detail)}</p></div>
+    <button type="button" id="now-go">${esc(next.btn)}</button>
+  </section>`}
+  <section class="start-panel" aria-labelledby="start-title">
+    <div class="start-cap"><h2 id="start-title">실전 모의고사</h2><p>${picks.sys === 'y27' ? '2027 수능까지의 선택형' : '2028 수능 통합형'}</p></div>
+    <div class="start-picks" role="group" aria-labelledby="start-title">
+      <button type="button" data-pick="day" aria-pressed="false"><i aria-hidden="true">전</i><span><b>전과목</b><small>1~4교시</small></span></button>
+      ${picks.subjects.map(x => `<button type="button" data-pick="${x.key}" aria-pressed="false"><i aria-hidden="true">${x.period}</i><span><b>${esc(x.name)}</b><small>${x.q}문항 ${x.min}분</small></span></button>`).join('')}
     </div>
+    <div class="start-go"><button type="button" id="quick-go">시험 시작</button>
+      <p id="start-sum" role="status"></p>
+      <button type="button" class="link" data-go="setup">자세한 설정</button><button type="button" class="link" data-go="noise">시험장 소리</button></div>
+  </section>
+  ${fresh ? `<section class="dash-grid">${taskCard}${nextCard}</section>` : `
+  <section class="dash-stats" aria-label="학습 요약">
+    <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${hm(study)}</b></button>
+    <button id="review-today">${icon('notes')}<span>오늘 복습</span><b>${dueN}<small>문항</small></b></button>
+    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last ? `${esc(last.score)}<small>/${esc(last.max)}</small>` : '-'}</b></button>
+  </section>
+  <section class="dash-grid">
+    ${taskCard}
     <div class="card">
       <div class="dash-title"><h2>최근 7일 순공</h2><button class="link" data-go="study">기록하기</button></div>
       <div class="dash-total${wsum ? '' : ' learn-empty'}"><b>${wsum ? hm(wsum) : '아직 공부 기록이 없습니다.'}</b><span id="day-info" aria-live="polite"></span></div>
@@ -76,15 +76,15 @@ export function home() {
     </div>
   </section>
   <section class="dash-grid">
-    <button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정 ${icon('arrow')}</span></button>
+    ${nextCard}
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
       ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v, scope).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
         return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
-  </section>
-  <div class="dash-title"><h2>학습 도구</h2><button class="link" data-go="tools">전체 ${toolCount()}개 보기</button></div>
+  </section>`}
+  <div class="dash-title"><h2>학습 도구</h2><button class="link" data-go="tools">도구 모음</button></div>
   <section class="quick homequick">
     <button class="qa" data-go="omrscan">${icon('exam')}<b>시험지로 OMR 만들기</b><span>시험지 파일과 정답으로 자동 채점</span></button>
     <a class="qa" href="2028.html">${icon('study')}<b>2028 수능 시간표</b><span>쉬는 시간을 포함한 종료 시각 계산</span></a>
@@ -92,14 +92,22 @@ export function home() {
     ${acct.kind() === 'student' ? '' : `<button class="qa" data-go="academy">${icon('grid')}<b>학원용</b><span>반 명단·답안지 인쇄·채점·성적표</span></button>`}
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
   </section>
-  ${plusBar()}
   <p class="foot"><a href="intro.html">수능실전 소개</a> · 수능실전은 연습용 앱입니다. 실제 시험 기관과 관련이 없습니다. ${acct.configured ? '기록은 내 계정에 저장됩니다.' : '기록은 이 기기에 저장됩니다.'}</p>`;
-  $$('[data-mode]').forEach(b => b.onclick = () => { store.set('lastMode', b.dataset.mode); go('setup'); });
-  const pb = $('#plusbar'); if (pb) pb.onclick = () => { if (pb.dataset.wait) { store.set('plusWait', today()); toast('출시하면 앱에서 먼저 알려 드리겠습니다'); home(); } else go('plus'); };
+  let pick = picks.pick;
+  const paintPick = () => {
+    $$('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
+    const x = picks.subjects.find(s => s.key === pick);
+    $('#start-sum').textContent = x ? `${x.period}교시 ${x.name}만 봅니다.` : '국어부터 4교시까지 쉬는 시간을 지키며 이어서 봅니다.';
+  };
+  $$('[data-pick]').forEach(b => b.onclick = () => { pick = b.dataset.pick; paintPick(); });
+  paintPick();
+  mascot3d($('.start-buddy'), { pen: true, pose: '' });
+  $('#quick-go').onclick = e => quickStart(pick, e.currentTarget);
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
-  $('#now-go').onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : latest[next.sub]);
-  $('#review-today').onclick = () => go('notes', { dueToday: true });
+  const nowGo = $('#now-go'); if (nowGo) nowGo.onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : latest[next.sub]);
+  const rv = $('#review-today'); if (rv) rv.onclick = () => go('notes', { dueToday: true });
   bindTasks();
+  if (fresh) return;
   const selectDay = i => {
     const {d, sec} = wk[i];
     $('#day-info').textContent = `${i === 6 ? '오늘' : (d.getMonth()+1) + '월 ' + d.getDate() + '일'}${wsum ? ' · ' + hm(sec) : ''}`;
@@ -138,7 +146,7 @@ function homeStep(records, targets, dueN, scope) {
   if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
   if (step?.kind === 'stale') return { ...step, label: step.sub, title: `${step.n}일 만의 연습`, detail: '지난 시험과 같은 과목으로 다시 시작하세요.', btn: '한 과목 연습' };
-  return { kind: 'exam', label: '실전 모의고사', title: '시험 한 교시 응시', detail: '과목과 시간을 고른 뒤 실제 시험처럼 풉니다.', btn: '시험 설정' };
+  return { kind: 'exam' };
 }
 
 function runNext(n, rec) {
@@ -148,7 +156,6 @@ function runNext(n, rec) {
     return go(hasNext(S.run) ? 'exam' : 'score');
   }
   if (n.kind === 'review') return go('notes', { dueToday: true });
-  if (n.kind === 'exam') return go('setup');
   // 내신과 수능에 이름이 같은 과목이 있어요. 마지막 시험의 종류와 체제를 먼저 확인해요.
   const c = store.get('cfg', {}), cfg = c && typeof c === 'object' && !Array.isArray(c) ? { ...c } : {};
   const elective = Object.values(TAMGU).flat().includes(n.sub);
@@ -163,6 +170,8 @@ function runNext(n, rec) {
     tam[i] = n.sub; cfg.tam = tam; k = i === 1 ? 'tam2' : 'tam1';
   }
   if (rec?.type === 'naesin' || (!k && rec?.type !== 'suneung')) {
+    // 내신 메뉴를 숨긴 동안에는 내 시험지로 만든 OMR 목록으로 보냅니다.
+    if (!naesinOpen()) return go('omrscan');
     store.set('cfg', { ...cfg, nsub: n.sub }); store.set('lastMode', 'naesin');
   } else {
     const choice = subjects[k]?.choices?.indexOf(rec?.choice);
@@ -181,7 +190,7 @@ function bindTasks() {
     $('#task-count').textContent = items.length ? `${items.filter(x => x.done).length} / ${items.length}` : '';
     list.innerHTML = items.map((x, i) => `<label><input type="checkbox" data-i="${i}" ${x.done ? 'checked' : ''}>
       <span>${esc(x.t)}${x.min ? ' · ' + esc(x.min) + '분' : ''}</span></label>`).join('') ||
-      '<p class="muted">오늘 끝낼 일 한 가지를 적어 보세요.</p>';
+      '<p class="muted">아직 할 일이 없습니다.</p>';
     const c = carryTodos();
     if (c.items.length) list.insertAdjacentHTML('beforeend', `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>`);
     $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); paint(); toast('가져왔습니다'); });
@@ -206,23 +215,7 @@ function bindTasks() {
   };
   paint();
 }
-// 플러스 안내 한 줄: 상태(무료·체험 중·체험 끝)에 따라 문구가 바뀌어요. 플러스 이용 중이면 안 보여요
-function plusBar() {
-  const st = plusState(); if (st === 'pro') return '';
-  const bar = (t, sub, em, cls = '', wait = false) => `<button class="plusbar${cls}" id="plusbar"${wait ? ' data-wait="1"' : ''}><span><b>${t}</b> ${sub}</span><em>${em}</em></button>`;
-  const u = store.get('aiUse', { d: '', n: 0 }), usedToday = u.d === today() ? u.n : 0, waiting = !!store.get('plusWait', '');
-  if (st === 'trial') {
-    const d = trialDays();
-    if (d <= 1) return bar('무료 체험이 곧 끝납니다', '끝나도 기록과 오답노트는 그대로 남습니다', waiting ? '1일 남음' : '출시 알림 받기', ' end', !waiting);
-    return bar(`무료 체험 ${d}일 남음`, `오늘 실전쌤 ${usedToday}/${PLUS_AI}번 · 성적 리포트 PDF 저장 가능`, '플러스 보기');
-  }
-  if (trialUsed() && !acct.hasCheckout()) return waiting ? bar('체험이 끝났습니다', '출시 알림을 신청해 두었습니다', '플러스 보기', ' end')
-    : bar('체험이 끝났습니다', '기록은 그대로입니다. 정식 출시 때 알려 드리겠습니다.', '출시 알림 받기', ' end', true);
-  const hit = capHits().total;
-  const sub = hit ? `실전쌤 한도(하루 ${AI_LIMIT}번)에 ${hit}번 막혔습니다 · 플러스는 하루 ${PLUS_AI}번` : `실전쌤 하루 ${PLUS_AI}번 · 성적 리포트 PDF`;
-  return bar('수능실전 플러스', sub, canTrial() ? '7일 무료' : '자세히');
-}
 export function exams() {
-  app.innerHTML = head('시험 일정') + `<div class="card"><p class="muted">모의고사·학력평가·내신 날짜를 넣으면 D-day를 세어 드립니다. 날짜는 학교·평가원 공지를 확인해 주세요.</p><div id="excal"></div></div>`;
+  app.innerHTML = head('시험 일정') + `<div class="card"><p class="muted">날짜는 학교나 평가원 공지로 확인하세요.</p><div id="excal"></div></div>`;
   renderExamCalendar($('#excal'));
 }

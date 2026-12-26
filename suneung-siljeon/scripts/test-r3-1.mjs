@@ -11,7 +11,7 @@ assert.doesNotMatch(empty, /display\s*:\s*none|visibility\s*:\s*hidden/, '빈 �
 
 // 고른 버튼을 색으로만 알리지 않게: class의 on과 aria-pressed가 같은 조건이어야 합니다
 const view = n => readFileSync(new URL(`../public/js/views/${n}.js`, import.meta.url), 'utf8');
-const PICKS = { academy: 4, 'academy-exam': 1, notes: 8, cards: 6, study: 1, room: 3, course: 1 };
+const PICKS = { academy: 4, 'academy-exam': 1, notes: 8, cards: 6, study: 2, room: 3, course: 1 };
 for (const [n, count] of Object.entries(PICKS)) {
   const tags = [...view(n).matchAll(/<button [^`]*?class="(?:chipb )?\$\{(.+?) \? '(on)?' : '(?:on)?'\}"[^`]*?>/g)];
   assert.equal(tags.length, count, `${n}.js 고르는 버튼 수`);

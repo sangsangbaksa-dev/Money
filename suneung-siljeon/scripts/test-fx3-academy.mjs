@@ -61,7 +61,7 @@ const x = exam(), scan = io => { // 저장하지 않은 답안지 셋이 남아 
   const out = fakeEl({ querySelector: s => (s === 'p' ? fakeEl() : null) }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; } });
   const btn = fakeEl({ addEventListener: (_, f) => { save = () => f({ currentTarget: btn }); } });
   Object.assign(els, { '#acscanf': inp, '#acscanl': out, '#acscansave': btn });
-  S.wireScan({}, x, st, by, () => { done++; }, io);
+  S.wireScan({}, x, st, by, () => { done++; }, { io });
   return { by, html: () => html, save: () => save(), done: () => done, left: () => P.draftOf(x.id).scan.map(t => t.sid).join('') };
 };
 await test('사진 채점: 한 학생이 실패해도 나머지는 저장하고, 실패한 답안지만 남겨 다시 저장', async () => {

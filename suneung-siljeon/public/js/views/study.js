@@ -2,9 +2,9 @@ import { onNavigate, render } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
-import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
+import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
@@ -16,6 +16,8 @@ import { accountGuard } from '../lib/account-task.js';
 import { badPhoto, fileKeys } from './photo.js';
 
 // ───────── 공부: 순공 시간 + 오늘 할 일 ─────────
+const FOCUS_MINS = [25, 50, 80];
+const focusMin = () => { const m = store.get('studyMin', 25); return FOCUS_MINS.includes(m) ? m : 25; };
 // 탭 제목에 남은·지난 시간을 보여 줘요. 원래 제목은 처음 한 번만 담아 두고, 화면을 떠나면 되돌려요
 const baseTitle = document.title;
 export const tabTitle = t => { document.title = t ? `${t} · 수능실전` : baseTitle; };
@@ -32,7 +34,7 @@ if (!spaceBound) {
   });
 }
 // 앱을 켜 둔 채 날이 바뀌면 '오늘 복습'·'오늘 할 일'이 어제 것으로 남아요. 다시 볼 때 새로 그려요 (적다 만 칸이나 확인 창이 있으면 그냥 둬요)
-const DAILY = new Set(['home', 'study', 'notes', 'cards', 'challenge', 'syllabus', 'st-streak', 'st-pomo', 'st-plan', 'st-wrongq', 'st-report', 'st-blank', 'st-sets', 'st-reflect']);
+const DAILY = new Set(['home', 'study', 'notes', 'cards', 'challenge', 'syllabus', 'st-streak', 'st-pomo', 'st-plan', 'st-report', 'st-blank', 'st-sets', 'st-reflect']);
 let drawnDay = today();
 onNavigate(() => { drawnDay = today(); });
 document.addEventListener('visibilitychange', () => {
@@ -46,7 +48,7 @@ export function askCardHTML() {
   return `<section class="card askcard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">실전쌤에게 물어보기</h3><select id="asksub" aria-label="과목">${STUDY_SUBS.map(s => `<option ${s === store.get('askSub', '수학') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <textarea id="askq" rows="2" aria-label="실전쌤에게 물어볼 내용" maxlength="600" placeholder="예: 조건부확률과 독립사건의 차이를 알려 주세요. 사진을 붙이면 그 문제를 풀어 드립니다."></textarea>
-    <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">${icon('spark')}물어보기</button></div>
+    <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}사진<input type="file" id="askimg" accept="image/*" hidden></label><span class="muted" id="askname"></span><button class="btn ai" id="aiask">물어보기</button></div>
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
@@ -79,7 +81,7 @@ export function bindAsk() {
     if (current() && j?.text) { store.set('lastAsk', j.text); const o = $('#askout'); if (!o) return; o.hidden = false; o.innerHTML = rich(j.text); followBox(o, { subject, topic: question || '사진 속 문제', prev: j.text }); }
   };
 }
-// 25분 집중이 끝나거나 할 일을 체크해 화면을 다시 그려도, 실전쌤에게 적던 질문·고른 사진과 할 일 칸의 글은 남겨요
+// 집중이 끝나거나 할 일을 체크해 화면을 다시 그려도, 실전쌤에게 적던 질문·고른 사진과 할 일 칸의 글은 남겨요
 function holdDraft() {
   const card = $('#todo') && $('.askcard'), q = card && $('#askq', card), t = $('#addtodo input')?.value || '', a = document.activeElement, on = a?.id || a?.name;
   const keep = card && (q.value || $('#askimg', card).files?.length || $('#aiask', card).disabled) ? card : null;
@@ -122,24 +124,26 @@ export function study() {
   const subj = r?.subject || store.get('studySub', '수학');
   const stats = liveTotals(), td = todayTodos();
   const putBack = holdDraft();
-  app.innerHTML = pageTitle('공부', '순공 시간을 측정하고 오늘 할 일을 관리합니다.') + `
+  app.innerHTML = pageTitle('공부') + `
   <section class="sgrid">
     <div class="card timerc">
       <div class="chips center subs">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''} aria-pressed="${s === subj}">${s}</button>`).join('')}</div>
       <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="rp" pathLength="100"/><circle cx="60" cy="60" r="44" class="rm" pathLength="360"/></svg>
-        <div><strong id="sw">00:00</strong><small>${r?.focus ? '25분 집중' : '스톱워치'}${r?.pendingSave ? ' · 저장 대기' : r?.paused ? ' · 멈춤' : ''}</small></div></div>
+        <div><strong id="sw">00:00</strong><small>${r?.focus ? `${focusSec(r) / 60}분 집중` : '스톱워치'}${r?.pendingSave ? ' · 저장 대기' : r?.paused ? ' · 멈춤' : ''}</small></div></div>
+      ${r ? '' : `<div class="seg" id="fmins" role="group" aria-label="집중 시간">${FOCUS_MINS.map(m => `<button type="button" data-min="${m}" class="${m === focusMin() ? 'on' : ''}" aria-pressed="${m === focusMin()}">${m}분</button>`).join('')}</div>`}
       <div class="row center">
-        ${!r ? `<button class="btn" id="focus">25분 집중</button><button class="btn pri" id="go">시작</button>`
+        ${!r ? `<button class="btn pri" id="focus">${focusMin()}분 집중</button><button class="btn" id="go">스톱워치 시작</button>`
         : `<button class="btn" id="pause" ${r.pendingSave ? 'disabled' : ''}>${r.paused ? '이어서' : '일시정지'}</button><button class="btn pri" id="save">${r.pendingSave ? '다시 저장' : '끝내고 저장'}</button>`}
       </div>
       <label class="switch"><input type="checkbox" id="snz" ${store.get('studyNoise', false) ? 'checked' : ''}> 공부하는 동안 시험장 소리 켜기</label>
+      <button type="button" class="link pomolink" data-go="st-pomo">쉬는 시간까지 넣어 반복하기 (뽀모도로)</button>
     </div>
     <div class="sside">
     <div class="card">
       <div class="ch"><h3>오늘 할 일</h3>${aiBtn('aiplan', '실전쌤 계획')}</div>
-      ${td.length ? '' : '<p class="muted tdnone">아직 할 일이 없습니다. 아래에서 추가해 주세요.</p>'}<ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="${esc(x.t)} 완료" aria-pressed="${!!x.done}"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="${esc(x.t)} 지우기">×</button></li>`).join('')}</ul>
+      ${td.length ? '' : '<p class="muted tdnone">아직 할 일이 없습니다.</p>'}<ul class="todo" id="todo">${td.map((x, i) => `<li class="${x.done ? 'done' : ''}"><button class="ck" data-i="${i}" aria-label="${esc(x.t)} 완료" aria-pressed="${!!x.done}"></button><span>${esc(x.t)}${x.min ? ` <small>${esc(x.min)}분</small>` : ''}</span><button class="x" data-del="${i}" aria-label="${esc(x.t)} 지우기">×</button></li>`).join('')}</ul>
       ${td.length ? `<p class="muted" id="tdprog">${td.filter(x => x.done).length}/${td.length} 완료${(m => m ? ` · 남은 ${m}분` : '')(td.filter(x => !x.done).reduce((a, x) => a + (+x.min || 0), 0))}</p>` : ''}
-      ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${c.day.slice(5).replace('-', '/')}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
+      ${(c => c.items.length ? `<button type="button" class="btn carry" id="carry">${shortDay(c.day)}에 못 한 ${c.items.length}개 가져오기</button>` : '')(carryTodos())}<form class="addrow" id="addtodo"><input name="t" maxlength="60" placeholder="예: 수학 기출 20문항" aria-label="할 일"><button class="btn">추가</button></form>
       <p class="aiout" id="plannote" hidden></p>
     </div>
     <div class="card slog">
@@ -147,17 +151,23 @@ export function study() {
       <div id="study-sub-totals">${stats.subs}</div>
       <h3 class="mt">최근 7일</h3>
       <div class="bars" id="study-week-bars">${stats.bars}</div>
-      ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${esc(x.date.slice(5))} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
+      ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${dayText(x.date)} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
     </div>
   </section>
-  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '단원을 끝내면 1·3·7·14·30일 뒤 복습 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어·개념을 카드로 만들어 간격 반복으로 암기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 아는 만큼 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
+  <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '끝낸 단원의 복습 날짜 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어와 개념을 카드로 만들기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
   ${askCardHTML()}`;
   putBack();
   $$('[data-sub]').forEach(b => b.onclick = () => { store.set('studySub', b.dataset.sub); study(); });
   const busy = () => { const m = otherTimer('study'); if (m) toast(m); return m; };
-  const begin = focus => { if(!stillShown()||store.get('studyRun',null))return refreshTimer();if(busy())return;if(!stillShown()||store.get('studyRun',null))return refreshTimer();const at=Date.now();store.set('studyRun', { sid:newTimerId(),subject: subj, start:at,t0:at, acc: 0, paused: false, focus }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
-  if (!r) { $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true); }
+  const begin = focus => { const min = focusMin(); if(!stillShown()||store.get('studyRun',null))return refreshTimer();if(busy())return;if(!stillShown()||store.get('studyRun',null))return refreshTimer();const at=Date.now();store.set('studyRun', { sid:newTimerId(),subject: subj, start:at,t0:at, acc: 0, paused: false, focus, ...(focus ? { min } : {}) }); bell('ready'); if (store.get('studyNoise', false)) noiseOn(); study(); };
+  if (!r) {
+    $('#go').onclick = () => begin(false); $('#focus').onclick = () => begin(true);
+    $$('[data-min]').forEach(b => b.onclick = () => {
+      store.set('studyMin', +b.dataset.min); $('#focus').textContent = `${b.dataset.min}분 집중`;
+      $$('[data-min]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  }
   else {
     $('#pause').onclick = () => { if(!stillShown())return refreshTimer();const x = store.get('studyRun', null); if (!x||x.pendingSave) return refreshTimer(); if (x.paused && busy()) return;if(!stillShown())return refreshTimer(); if (x.paused) { x.days = runDays(x); x.paused = false; x.start = Date.now(); if (store.get('studyNoise', false)) noiseOn(); } else { x.days = runDays(x); x.acc = runningSec(); x.paused = true; stopNoise(); } store.set('studyRun', x); study(); }; // 멈춘 동안에는 시험장 소리도 쉬어요
     $('#save').onclick = () => stillShown()?saveStudy():refreshTimer();
@@ -218,7 +228,7 @@ export function study() {
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
     const s = runningSec();
-    if (x?.focus) { const left = 1500 - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / 1500) * 100); if (left <= 0 && !x.pendingSave) { if ((Date.now() - x.start) / 1000 + num(x.acc) < 1503) bell('end'); saveStudy(true); } }
+    if (x?.focus) { const goal = focusSec(x), left = goal - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / goal) * 100); if (left <= 0 && !x.pendingSave) { if ((Date.now() - x.start) / 1000 + num(x.acc) < goal + 3) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');
     updateTotals();
@@ -267,12 +277,12 @@ export function saveStudy(done, { quiet = false, refresh = true } = {}) {
     if (refresh && document.body.dataset.view === 'study') study();
     return false;
   }
-  if (!quiet) toast(Math.round(s * 1000) < 30000 ? '30초보다 짧아 저장하지 않았습니다.' : done ? '25분 집중이 끝났습니다. 5분 쉬어 가세요.' : `${r.subject} ${hm(s)} 저장했습니다.`);
+  if (!quiet) toast(Math.round(s * 1000) < 30000 ? '30초보다 짧아 저장하지 않았습니다.' : done ? `${focusSec(r) / 60}분 집중이 끝났습니다.` : `${r.subject} ${hm(s)} 저장했습니다.`);
   if (refresh && document.body.dataset.view === 'study') study();
   return true;
 }
 
-// 다른 화면에서도 25분 집중을 실제 종료 시각에 한 번만 확정합니다.
+// 다른 화면에서도 집중 타이머를 실제 종료 시각에 한 번만 확정합니다.
 export function studyFocusCheck(next = document.body.dataset.view) {
   if (!studyFocusExpired(store.get('studyRun', null))) return false;
   const quiet = ['exam','score'].includes(next) || ['exam','score'].includes(document.body.dataset.view);

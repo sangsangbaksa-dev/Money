@@ -72,6 +72,14 @@ const SCAN_SCHEMA = {
   },
   required: ['questions'],
 };
+// 채점용 정답표만 읽을 때 받는 값. 과목 이름은 짧게, 번호는 범위 안의 것만 받아요
+export function keyScan(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const q = Number.isInteger(x.q) && x.q >= 1 && x.q <= 100 ? x.q : 0;
+  if (!q) return null;
+  const name = v => clip(v, 20).replace(/[\r\n]+/g, ' ').trim();
+  return { subject: name(x.subject) || '이', choice: name(x.choice), q, short: (Array.isArray(x.short) ? x.short : []).slice(0, 100).filter(n => Number.isInteger(n) && n >= 1 && n <= q) };
+}
 // AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~1000점·소수 둘째 자리
 export function cleanScan(o) {
   const qs = new Map();
@@ -95,6 +103,15 @@ export function cleanScan(o) {
 }
 export function scanJob(p) {
   const parts = p.files.map(x => ({ inline_data: { mime_type: x.mime, data: x.data } }));
+  const only = keyScan(p.keyOnly);
+  if (only) {
+    parts.push({ text: `첨부한 파일은 학생이 직접 올린 정답표예요. ${only.subject} 시험${only.choice && only.choice !== only.subject ? `(선택과목: ${only.choice})` : ''} 1~${only.q}번의 정답과 배점을 그대로 옮겨 적어 주세요.${only.short.length ? ` 단답형은 ${only.short.join(', ')}번이에요.` : ' 모두 객관식이에요.'}
+- 문제를 풀지 말고 파일에 적힌 정답만 가져오세요. 여러 과목이나 여러 유형이 있으면 이 시험의 칸만 읽으세요. 홀수형과 짝수형이 나뉘어 있으면 홀수형을 읽으세요.
+- questions: 문항마다 n(번호), type('mc' 또는 'short'), choices(객관식은 5), points(배점이 적혀 있으면 그 숫자, 없으면 null), answer(객관식은 1~5 숫자 하나, 단답형은 0~999 정수), unsure(확실히 읽지 못했거나 정답이 둘 이상이면 true)
+읽을 수 없는 번호는 answer를 빈 문자열로 두고 unsure를 true로 하세요. 지어내지 마세요.
+JSON으로만 답하세요: {"questions":[{"n":1,"type":"mc","choices":5,"points":2,"answer":"3","unsure":false}]}` });
+    return { parts, max: 8000, json: true, schema: SCAN_SCHEMA, temp: 0, copy: true };
+  }
   const kt = clip(p.keyText, 3000).trim();
   const count = p.questionFileCount, split = Number.isInteger(count) && count >= 1 && count <= p.files.length ? `\n파일 순서: 앞 ${count}개는 시험지, 나머지 ${p.files.length - count}개는 정답지입니다.` : '';
   parts.push({ text: `첨부한 파일은 학생이 직접 올린 시험지${p.keyFiles ? '와 정답지' : ''}예요.${split}${kt ? `\n학생이 적은 정답:\n${kt}` : ''}

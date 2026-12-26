@@ -1,4 +1,4 @@
-// 학습 도구 회귀 테스트: 오답 복습 14일 단계, 오답 정리 수, 백지 복습 묶음, 뽀모도로 이중 기록, 계획표 저장
+// 학습 도구 회귀 테스트: 오답 복습 날짜, 오답 정리 수, 백지 복습 묶음, 뽀모도로 이중 기록, 계획표 저장
 // 바깥 요청은 모두 막아요. 실행: suneung-siljeon/ 에서 `node scripts/test-studytools.mjs`
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -26,22 +26,30 @@ async function check(name, data, fn) {
   } catch (e) { failed++; console.log(`  FAIL ${name}: ${e.message.split('\n').slice(0, 4).join(' ')}`); } finally { await ctx.close(); }
 }
 const rec = { id: 'r1', date: d(-20), at: 1, type: 'suneung', title: '국어 실전', subject: '국어', score: 90, max: 100, right: 43, total: 45, wrong: [{ q: 7, a: '2', k: '4' }], used: 4000 };
-const tip = p => p.locator('.st-wq > p.muted.st-sm').last().innerText();
-
-await check('오답 복습: 안내한 날짜대로 다시 나오고 14일 뒤에 맞히면 졸업', { records: [rec] }, async p => {
-  await p.nav('st-wrongq');
-  for (const gap of [1, 3, 7, 14]) {
-    assert.match(await tip(p), new RegExp(`${gap}일 뒤`)); await p.waitForTimeout(420); await p.click('#st-wqok');
-    const R = await p.ls('st.review'); assert.equal(R['r1:7'].next, d(gap));
-    R['r1:7'].next = d(0); await p.put('st.review', R); await p.nav('st-wrongq');
-  }
-  assert.match(await tip(p), /맞히면 복습을 졸업/); await p.waitForTimeout(420); await p.click('#st-wqok'); assert.equal(await p.locator('#st-wqok').count(), 0);
+// 복습 날짜는 오답노트 하나예요. 예전 복습 큐(st.review)는 읽기만 해요
+const answer = async p => { await p.nav('notes'); await p.click('[data-id="r1:7"] [data-try="4"]'); };
+await check('오답노트: 한 번 맞히면 다음 복습일에 한 번 더 맞혀야 해결', { records: [rec] }, async p => {
+  await answer(p); let n = (await p.ls('notes'))['r1:7']; assert.equal(n.status, undefined); assert.equal(n.due, d(1));
+  await p.waitForSelector('[data-id="r1:7"]', { state: 'detached' }); assert.equal((await p.ls('st.reviewLog')).length, 1);
+  // 복습일 전에 또 맞혀도 해결이 아니에요
+  await p.click('[data-st=open]'); await p.click('[data-id="r1:7"] [data-try="4"]'); n = (await p.ls('notes'))['r1:7']; assert.equal(n.status, undefined); assert.equal(n.due, d(1));
+  // 하루가 지난 것처럼: 첫 채점은 어제, 복습일은 오늘
+  await p.put('notes', { 'r1:7': { ...n, due: d(0) } }); await p.put('st.reviewLog', [{ d: d(-1), ok: true, id: 'r1:7' }]);
+  await p.nav('home'); await p.nav('notes'); await p.click('[data-st=due]'); await p.click('[data-id="r1:7"] [data-try="4"]');
+  assert.equal((await p.ls('notes'))['r1:7'].status, 'done');
 });
-await check('오답 복습: 옛 졸업 기록은 되살아나지 않음', { records: [rec], 'st.review': { 'r1:7': { s: 4, next: d(-1), n: 4, last: d(-15) } } }, async p => {
-  await p.nav('st-wrongq'); assert.equal(await p.locator('#st-wqok').count(), 0); assert.match(await p.locator('.grid4').innerText(), /1\s*\/ 1/);
+await check('오답노트: 큐를 졸업했거나 미룬 문항은 밀린 것으로 나오지 않음', { records: [{ ...rec, wrong: [7, 8, 9].map(q => ({ q, a: '2', k: '4' })) }], 'st.review': { 'r1:7': { s: 4, next: d(-1), n: 4, last: d(-15) }, 'r1:8': { s: 2, next: d(5), n: 2, last: d(-2), v: 2 } } }, async p => {
+  await p.evaluate(() => { location.hash = 'st-wrongq'; }); await p.waitForFunction(() => document.body.dataset.view === 'notes');
+  assert.deepEqual(await p.locator('.nlist .note').evaluateAll(l => l.map(x => x.dataset.id)), ['r1:9']);
+  assert.match(await p.locator('[data-st=done]').innerText(), /1/);
+  const sum = await p.evaluate(async () => (await import('/js/domain/model.js')).wrongSummary()); assert.deepEqual([sum.done, sum.open, sum.due], [1, 2, 1]);
+  assert.equal(await p.ls('notes'), null); assert.equal(Object.keys(await p.ls('st.review')).length, 2);
+  // 되돌리면 오답노트 일정을 따라요
+  await p.click('[data-st=done]'); await p.click('details.more > summary'); await p.click('[data-toggle]');
+  assert.equal((await p.ls('notes'))['r1:7'].status, 'open'); assert.match(await p.locator('[data-st=done]').innerText(), /0/);
 });
 await check('주간 리포트: 버튼으로 해결하면 세고, 되돌리면 뺌', { records: [rec], noteF: { st: 'open' } }, async p => {
-  const count = async () => { await p.nav('st-report'); return (await p.locator('.st-rtiles .tile').nth(3).locator('b').innerText()).replace(/\s+/g, '').split('개')[0]; };
+  const count = async () => { await p.nav('st-report'); if (!await p.locator('.st-rnote').count()) return '0'; return (await p.locator('.st-rnote b').innerText()).replace(/\s+/g, '').split('개')[0]; };
   await p.nav('notes'); await p.click('details.more > summary'); await p.click('[data-toggle]'); assert.equal(await count(), '1');
   await p.nav('notes'); await p.click('[data-st=done]'); await p.click('details.more > summary'); await p.click('[data-toggle]'); assert.equal(await count(), '0');
   await p.put('notes', { 'r1:7': { status: 'open', solved: d(0) } }); assert.equal(await count(), '0'); // 예전에 남은 표시

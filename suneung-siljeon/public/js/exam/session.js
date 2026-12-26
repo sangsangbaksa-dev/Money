@@ -161,7 +161,7 @@ export function exam(scheduledStart) {
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
     <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">${initialWait?'본령까지':'남은 시간'}</span><strong id="remain" role="timer" aria-label="${initialWait?'본령까지 남은 시간':'남은 시험 시간'}">${fmt(initialWait||total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
-    <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 구간 시간을 기록합니다 (L 키)">랩${sess.laps.length ? ` ${sess.laps.length}` : ''}</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
+    <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 푼 번호와 시간을 남깁니다 (L 키)">여기까지</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
     <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
@@ -331,9 +331,25 @@ export function exam(scheduledStart) {
   $('#nowstart').onclick = () => startNow();
   $('#lap').onclick = () => {
     const el = (Date.now() - sess.t0) / 1000; if (el < 0) return toast('본령 뒤에 눌러 주세요.');
-    sess.laps.push({ t: Math.round(el), q: reached(sess) || null });
-    $('#lap').textContent = `랩 ${sess.laps.length}`; toast(`랩 ${sess.laps.length} · ${fmt(el - (sess.laps.at(-2)?.t || 0))}`);
+    // 시간은 누른 순간으로 잡고, 화면 답안지가 없으면 번호만 물어봐요
+    const lap = { t: Math.round(el), q: reached(sess) || null };
+    sess.laps.push(lap); saveRun(true);
+    const note = () => toast(`${lap.q ? `${lap.q}번까지 · ` : ''}${fmt(lap.t - (sess.laps.at(-2)?.t || 0))}`);
     try { navigator.vibrate?.(15); } catch {}
+    if (lap.q || digital) return note();
+    closeDlg();
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<form class="dlgbox lapbox" role="dialog" aria-modal="true" aria-labelledby="laph"><h3 id="laph">푼 마지막 번호</h3><input id="lapq" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="푼 문항 번호"><div class="dlgact"><button type="button" class="btn" data-x>번호 없이</button><button type="submit" class="btn pri">저장</button></div></form>`;
+    const close = () => { d.remove(); note(); $('#lap')?.focus({ preventScroll: true }); };
+    d.cancel = close;
+    d.onclick = e => { if (e.target.closest('[data-x]')) close(); };
+    d.firstElementChild.onsubmit = e => {
+      e.preventDefault();
+      const q = Number($('#lapq', d).value.normalize('NFKC'));
+      if (Number.isInteger(q) && q >= 1 && q <= spec.q) { lap.q = q; saveRun(true); }
+      close();
+    };
+    document.body.append(d); $('#lapq', d).focus();
   };
   bindDraftWarning(); keepAwake(true);
   // 이미 한 안내(종료 10분·5분 전, 듣기 끝)는 교시에 남겨 둬요. 나갔다 돌아와도 다시 울리지 않게

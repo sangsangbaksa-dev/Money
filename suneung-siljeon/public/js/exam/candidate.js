@@ -7,33 +7,31 @@ export function writtenDigits(sess) {
   const a = Array.isArray(sess.idText) ? sess.idText : [];
   return Array.from({ length: 8 }, (_, k) => digit(a[k]));
 }
-// The 2027 elective printed in setup determines which answer key is used.
-export function candidateChoiceIssue(sess) {
-  const choices=sess.spec?.choices;
-  if(!Array.isArray(choices)||!choices.length)return null;
-  const expected=choices.indexOf(sess.choice)+1, marks=sess.marks?.choice;
-  if(expected<1)return {field:'choice',text:'시험 설정에서 선택한 과목을 확인할 수 없습니다'};
-  if(!Array.isArray(marks)||marks.length!==1||!Number.isInteger(marks[0])||marks[0]<1||marks[0]>choices.length)
-    return {field:'choice',text:'선택과목을 한 개 정확히 마킹하세요'};
-  if(marks[0]!==expected)return {field:'choice',text:`설정한 선택과목(${sess.choice})과 마킹한 과목(${choices[marks[0]-1]})이 다릅니다`};
-  return null;
+// 실제 답안지의 수험번호 자리마다 인쇄된 숫자. 없는 숫자는 마킹할 수 없습니다.
+export const ID_DIGITS = ['123456789', '0123456789', '012345', '0123456789', '0123456789', '0123456789', '012', '0123456789'];
+// 성명과 필적은 자판으로 적거나 손글씨로 쓸 수 있습니다.
+const filled = (sess, k) => hasText(sess[k]) || !!sess.idInk?.[k === 'name' ? 'nm' : 'hw']?.length;
+// 성명·필적·수험번호·문형 중 하나라도 손댔는지. 안 했으면 인적사항 연습을 안 하는 학생이에요
+export function practicedIdentity(sess) {
+  return filled(sess, 'name') || filled(sess, 'hw') || writtenDigits(sess).some(Boolean)
+    || Object.entries(sess.marks || {}).some(([k, v]) => /^(id[0-7]|form)$/.test(k) && v?.length);
 }
 export function candidateIssues(sess) {
   const issues = [], text = writtenDigits(sess);
-  if (!hasText(sess.name)) issues.push({ field: 'nm', text: '성명을 기재하세요' });
-  const firstEmpty = text.indexOf('');
+  if (!filled(sess, 'name')) issues.push({ field: 'nm', text: '성명을 기재하세요' });
+  const firstEmpty = text.indexOf(''), absent = text.findIndex((d, k) => d && !ID_DIGITS[k].includes(d));
   if (firstEmpty !== -1) issues.push({ field: 'wid' + firstEmpty, text: '수험번호 8자리를 모두 기재하세요' });
   const marks = Array.from({ length: 8 }, (_, k) => {
     const m = sess.marks?.[`id${k}`];
     return Array.isArray(m) && m.length === 1 && Number.isInteger(m[0]) && m[0] >= 0 && m[0] <= 9 ? String(m[0]) : '';
   });
   const firstMark = marks.indexOf('');
-  if (firstMark !== -1) issues.push({ field: 'id' + firstMark, text: '수험번호 8자리를 모두 마킹하세요' });
+  if (absent !== -1) issues.push({ field: 'wid' + absent, text: `수험번호 ${absent + 1}번째 자리의 숫자를 확인하세요. 답안지에는 ${ID_DIGITS[absent][0]}~${ID_DIGITS[absent].at(-1)}만 있습니다` });
+  else if (firstMark !== -1) issues.push({ field: 'id' + firstMark, text: '수험번호 8자리를 모두 마킹하세요' });
   if (firstEmpty === -1 && firstMark === -1 && text.join('') !== marks.join('')) {
     issues.push({ field: 'wid' + text.findIndex((v, k) => v !== marks[k]), text: '기재한 수험번호와 마킹한 번호가 다릅니다' });
   }
-  if (!hasText(sess.hw)) issues.push({ field: 'hw', text: '필적확인란에 문구를 기재하세요' });
-  const choice=candidateChoiceIssue(sess);if(choice)issues.push(choice);
+  if (!filled(sess, 'hw')) issues.push({ field: 'hw', text: '필적확인란에 문구를 기재하세요' });
   return issues;
 }
 // 손상된 개인정보를 문자로 강제 변환하지 않습니다. 정상 기재 숫자·마킹과
@@ -48,7 +46,29 @@ export function inspectCandidate(sess) {
     if (!Array.isArray(a) || a.length > 8 || a.some(v => v != null && v !== '' && !digit(v))) damaged = true;
     sess.idText = writtenDigits(sess);
   }
+  const ink = sess.idInk, line = p => Array.isArray(p) && p.length >= 2 && p.length % 2 === 0 && p.every(Number.isFinite);
+  if (ink != null && !(typeof ink === 'object' && Object.entries(ink).every(([k, v]) => /^(hw|nm)$/.test(k) && Array.isArray(v) && v.every(line)))) { delete sess.idInk; damaged = true; }
   if (damaged) sess.candidateRecoveryWarning = true;
+}
+// 제출할 때 '자동 기입'을 고르면 빈 인적사항만 채웁니다. 이미 적거나 칠한 칸은 틀렸더라도 그대로 두고, 제출 전 점검에서 알려 줍니다.
+const marked = (sess, k) => { const m = sess.marks?.[k]; return Array.isArray(m) && m.length > 0; };
+const markedDigit = (sess, k) => { const m = sess.marks?.[`id${k}`]; return Array.isArray(m) && m.length === 1 ? digit(m[0]) : ''; };
+export function identityGaps(sess) {
+  const id = Array.from({ length: 8 }, (_, k) => k);
+  return [!filled(sess, 'name') && '성명', writtenDigits(sess).some(d => !d) && '수험번호', id.some(k => !marked(sess, `id${k}`)) && '수험번호 마킹',
+    hasForm(sess) && !marked(sess, 'form') && '문형', !filled(sess, 'hw') && '필적 확인란'].filter(Boolean).join(', ');
+}
+export function fillCandidate(sess, { name = '', hand = '', number = '' } = {}, random = Math.random) {
+  if (!filled(sess, 'name')) sess.name = String(name).trim().slice(0, 10) || '수험생';
+  const text = writtenDigits(sess), given = eightDigits(number);
+  // 수험번호를 하나도 적지 않았으면 같은 날 앞 교시에 쓴 번호를 이어서 씁니다.
+  const reuse = given.length === 8 && !text.some((d, k) => d || marked(sess, `id${k}`));
+  sess.idText = text.map((d, k) => d || markedDigit(sess, k) || (reuse ? given[k] : ID_DIGITS[k][Math.floor(random() * ID_DIGITS[k].length)]));
+  sess.marks ||= {};
+  sess.idText.forEach((d, k) => { if (!marked(sess, `id${k}`) && ID_DIGITS[k].includes(d)) sess.marks[`id${k}`] = [+d]; });
+  if (!filled(sess, 'hw')) sess.hw = hand;
+  if (hasForm(sess) && !marked(sess, 'form')) sess.marks.form = [+sess.idText[7] % 2 ? 1 : 2];
+  return sess.idText.join('');
 }
 export const hasForm = sess => ['kor', 'math', 'eng', 'hist'].includes(sess.key);
 // 작성란과 마킹란은 독립적입니다. 붙여넣기는 기재 숫자만 채웁니다.

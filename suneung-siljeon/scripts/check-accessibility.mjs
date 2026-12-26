@@ -61,7 +61,6 @@ try{
   await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]','math');
   await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]','off');await p.locator('#f [type=submit]').click();
   await p.waitForSelector('#omr');await inspect('exam-math');
-  await p.locator('.omr-name-assist summary').click();await inspect('exam-name-assist');await p.locator('.omr-name-assist summary').click();
   await fillCandidate(p); await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');await inspect('exam-score');
   for(const subject of ['kor','eng','hist','tam1','tam2','lang2']){
    await fresh('#setup');

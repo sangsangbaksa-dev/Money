@@ -11,7 +11,7 @@ import { exam } from './session.js';
 import { breakTimes } from './timing.js';
 import { isCurrent, saveRun } from './draft.js';
 import { settleTapes } from './omr.js';
-import { candidateIssues } from './candidate.js';
+import { candidateIssues, practicedIdentity } from './candidate.js';
 export { saveRun };
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
@@ -156,7 +156,7 @@ document.addEventListener('keydown', e => {
   if (/^[lLㅣ]$/.test(e.key) && !e.repeat) { e.preventDefault(); $('#lap')?.click(); }
   else if (e.key === '?' && !e.repeat) { e.preventDefault(); showKeys(); }
 });
-export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '랩 기록 (구간 시간)'], ['?', '이 단축키 표 열기']];
+export const EXAM_KEYS = [['1 ~ 5', '객관식 마킹 후 다음 문항으로'], ['↓ · Enter', '다음 문항 (단답형 Enter는 자리 선택, 버튼에서는 Enter로 선택)'], ['0 ~ 9 · ←→', '단답형 숫자 마킹·자리 이동(↑↓로 자리 안 숫자 이동)'], ['↑', '이전 문항'], ['Backspace · Delete', '현재 문항 마킹 지우기 · 숫자 칸에서는 그 자리만 지우기'], ['0 (객관식)', '객관식 마킹 지우기'], ['N', '다음 빈 문항으로 이동'], ['L', '여기까지 (구간 시간)'], ['?', '이 단축키 표 열기']];
 export function showKeys() {
   if (document.querySelector('.dlg,.examtop.watch-only')) return;
   const previous = document.activeElement;
@@ -204,7 +204,8 @@ export function finishSession() {
   clearInterval(S.tick); S.tick = null; stopBell(); stopNoise(); closeDlg();
   awayBack(sess, true);
   settleTapes(sess, Math.min(Date.now(), sess.t0 + sess.spec.min * 60000), true);
-  if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = candidateIssues(sess).map(x => x.text);
+  // 인적사항 연습을 시작한 학생에게만 빠진 칸을 알려 줘요. 선택과목이 어긋난 것은 늘 알려요
+  if (S.run.mode === 'suneung' && S.run.cfg.omr !== 'paper') sess.identityIncomplete = practicedIdentity(sess) ? candidateIssues(sess).map(x => x.text) : [];
   // 쉬는 시간 화면이 저장되기 전에 앱이 닫혀도 실제 제출 시각을 되살립니다.
   const finished = Date.now();
   if(!validDay(sess.examDay))sess.examDay=ymd(new Date(sess.t0));

@@ -157,6 +157,24 @@ export async function setPassword(password) {
   if (error) throw error;
   recovering = false;
 }
+// 간편 로그인. 계정 서버에서 켜 둔 곳만 누를 수 있게 열린 목록을 먼저 물어봅니다.
+export const SOCIAL = { google: '구글', kakao: '카카오톡', facebook: '페이스북' };
+let social = null;
+export function socialOn() {
+  if (!configured) return Promise.resolve({});
+  return (social ||= fetch(CONFIG.SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: CONFIG.SUPABASE_ANON_KEY } })
+    .then(r => { if (!r.ok) throw new Error('settings'); return r.json(); })
+    .then(j => Object.fromEntries(Object.keys(SOCIAL).map(k => [k, j?.external?.[k] === true])))
+    .catch(() => { social = null; return {}; }));
+}
+export async function signInSocial(provider) {
+  if (!Object.hasOwn(SOCIAL, provider)) throw new Error('provider');
+  const c = await client();
+  const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+}
+// 가입할 때 적은 이름. 간편 로그인은 그쪽에서 받은 이름입니다.
+export const userName = () => { const m = user?.user_metadata || {}; return String(m.name || m.full_name || '').trim().slice(0, 20); };
 export async function signIn(email, password) {
   const c = await client();
   const { error } = await c.auth.signInWithPassword({ email, password });

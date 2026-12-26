@@ -5,12 +5,12 @@ export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">${icon('spark')}<span>실전쌤은 하루에 쓸 수 있는 횟수가 정해져 있습니다. 오늘 <b>${aiLeft()}번</b> 남았습니다. 똑같은 요청은 횟수를 쓰지 않습니다.</span></p>`;
+  const limitNote = () => `<p class="ai2-limit">오늘 <b>${aiLeft()}번</b> 남음</p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));
   const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
-  const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트'], ['ai-mental', '불안 상담']];
+  const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트']];
   const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
   const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
   const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };

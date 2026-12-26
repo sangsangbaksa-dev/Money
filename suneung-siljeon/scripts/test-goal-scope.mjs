@@ -38,7 +38,7 @@ await check('홈·목표와 연습 연결에서 내신/2027 기록이 2028 수�
 });
 await check('명시적 수능 목표에 현재 체제 기록이 없으면 다른 연도나 내신으로 대체하지 않음', {cfg:{sys:'y28'},goals,records:[old,c]}, async p=>{
   assert.match(await p.locator('.goalrow').filter({hasText:'수학'}).innerText(),/-\/80/);
-  assert.doesNotMatch(await p.locator('#learn-next').innerText(),/목표까지/);
+  assert.doesNotMatch(await p.locator('#app').innerText(),/목표까지/);
   await p.nav('goals');
   assert.equal(await p.locator('label').filter({has:p.locator('[name="t:수학"]')}).locator('.gnow').count(),0);
 });

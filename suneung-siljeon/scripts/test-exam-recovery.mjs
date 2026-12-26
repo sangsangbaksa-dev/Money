@@ -29,6 +29,7 @@ try {
     return r.fulfill({ path: file, contentType });
   });
   const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('md.naesinPreview', 'true'));
   await page.addInitScript(() => {
     if (localStorage.getItem('md.mig')) return;
     const cfg = { sys: 'y28', scope: 'fourth', subject: 'hist', omr: 'digital', real: '0', prep: '0', noise: 'off', voice: 'off' };

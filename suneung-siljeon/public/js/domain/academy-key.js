@@ -68,3 +68,13 @@ export function keyWarnings(c, k = 5) {
   if (empty && c.typed) w.push(`빈칸 ${empty}문항${c.blank.length ? ` (${nums(c.blank)}${c.missing ? ` 등` : ''})` : ''}`);
   return w;
 }
+
+// 객관식만 채점해요. "12 24 162"처럼 띄어 쓴 단답형 답은 한 글자씩 쪼개져 여러 문항의 답이 되므로 저장 전에 알아채요.
+// 객관식 답은 붙여 쓰거나 같은 개수로 끊어 쓰니까, 묶음 길이가 들쭉날쭉하거나 문항마다 두 글자 넘게 적었으면 단답형으로 봐요
+export function looksShortAnswer(s, n) {
+  const len = String(s || '').split(/[\s,;/]+/).map(t => tokens(t).length).filter(Boolean);
+  if (len.length < 2) return false;
+  if (len.length === +n && len.some(v => v > 1)) return true;
+  const head = len.slice(0, -1);
+  return head.some(v => v !== head[0]) || len.at(-1) > head[0];
+}

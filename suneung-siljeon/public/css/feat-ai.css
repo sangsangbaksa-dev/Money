@@ -31,8 +31,7 @@
 .ai2-opts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px}
 
 /* 안내 문구 */
-.ai2-limit{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:var(--r2);background:var(--soft);font-size:13px;line-height:1.55;color:var(--ink2)}
-.ai2-limit .ic{width:16px;height:16px;flex:0 0 auto;margin-top:2px;color:var(--acctx)}
+.ai2-limit{margin:8px 0 0;font-size:13px;color:var(--ink2)}
 .ai2-limit b{color:var(--ink)}
 .ai2-fine{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--ink3)}
 .ai2-empty{margin:4px 0;padding:18px 8px;text-align:center;color:var(--ink2);font-size:14px;line-height:1.6}
@@ -133,8 +132,7 @@
 .ai2-help{padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.6}
 .ai2-help b{display:block;margin-bottom:4px}
 .ai2-help p{margin:0;color:var(--ink2)}
-.ai2-help a{padding:10px 5px;font-weight:800;color:var(--acctx);text-underline-offset:3px}
-.ai2-crisis{border-color:var(--bad)}
+.ai2-help a{padding:10px 5px;margin:0 -5px;font-weight:800;color:var(--acctx);text-underline-offset:3px}
 .ai2-bt{margin:0;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink2);min-height:1.6em}
 
 /* 키보드 포커스 */
@@ -159,18 +157,8 @@
 }
 @media (prefers-reduced-motion:reduce){.ai2 *{transition:none!important}}
 
-/* 확대 화면에서는 콕이 아래로 안내문을 내립니다. */
-@media screen and (max-width:319px){
-  body[data-view=ai] .mkhero{flex-direction:column;gap:8px;padding:14px 12px;text-align:center}
-  body[data-view=ai] .mkhero img{width:80px;height:80px}
-}
 
 /* 실전쌤 화면: 소개는 한 줄로, 검정 버튼은 묻기 칸 하나만 */
-body[data-view=ai] .mkhero{padding:14px 18px;gap:14px}
-body[data-view=ai] .mkhero img{width:76px;height:76px;flex:none}
-body[data-view=ai] .mkhero p{margin:0;font-size:14px;line-height:1.6;color:var(--ink2);min-width:0}
-body[data-view=ai] .btn.ai{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
-body[data-view=ai] .askcard .airow .btn.ai{background:var(--ink);color:var(--bg);box-shadow:none}
 
 /* 이어 묻기: 답 바로 아래 한 줄 */
 .aifollow{margin:10px 0 0;min-width:0}

@@ -28,7 +28,7 @@ at(2026, 11, 31, 23, 50);
 const U = await import('../public/js/core/util.js'), { store, localChangesPending } = await import('../public/js/core/store.js'), M = await import('../public/js/domain/model.js');
 const Q = await import('../public/js/domain/cardquiz.js'), P = await import('../public/js/lib/pomo-clock.js'), St = await import('../public/js/views/study.js'), Ch = await import('../public/js/views/challenge.js');
 const { subjectSpec } = await import('../public/js/domain/data.js'), { shortRecord } = await import('../public/js/lib/exam-record.js');
-const views = {}, api = { store, app, $: one, $$: () => [], esc: U.esc, icon: () => '', head: t => t, ask: async () => true, toast: t => toasts.push(t), ...M, today: U.today, ymd: U.ymd, addDays: U.addDays, dayDiff: U.dayDiff, hm: U.hm, fmt: U.fmt, pad: U.pad,
+const views = {}, api = { store, app, $: one, $$: () => [], esc: U.esc, icon: () => '', head: t => t, ask: async () => true, toast: t => toasts.push(t), ...M, today: U.today, ymd: U.ymd, addDays: U.addDays, dayDiff: U.dayDiff, dayText: U.dayText, shortDay: U.shortDay, hm: U.hm, fmt: U.fmt, pad: U.pad,
   md: s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`, isPlus: () => true, newId: () => 'x', fixIds: () => false, addIcon: noop, addTool: noop, addView: (n, f) => { views[n] = f; } };
 for (const f of ['study', 'study2', 'life', 'weekly']) (await import(`../public/js/views/feat/${f}.js`)).register(api);
 const show = v => { body.dataset.view = v; views[v](); return html; };

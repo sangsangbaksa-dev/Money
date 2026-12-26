@@ -130,17 +130,8 @@
 .tagtips li span{color:var(--ink2);line-height:1.5}
 
 /* 구간별 오답률 */
-.heatsec{margin:12px 0 0;display:grid;gap:8px}
-.heatsecmsg{margin:0;font-size:13px;line-height:1.55;color:var(--ink2)}
-.heatsecmsg b{color:var(--bad)}
 .heatslow{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--ink2)}
 .heatslow b{color:var(--bad)}
-.secbars{display:flex;gap:6px;align-items:stretch}
-.secbar{flex:1;min-width:0;display:grid;grid-template-rows:44px auto auto;justify-items:center;gap:2px;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
-.secbar i{align-self:end;width:70%;max-width:36px;border-radius:5px 5px 2px 2px;background:color-mix(in srgb,var(--bad) 35%,var(--soft))}
-.secbar.worst i{background:var(--bad)}
-.secbar.worst b{color:var(--bad)}
-.secbar b{font-size:12px;color:var(--ink2)}
 
 /* 다음 시험: 남은 날 · 복습할 과목 */
 #nextex{display:grid;gap:4px;min-width:0}
@@ -155,7 +146,6 @@
 .heatw .heatleg{margin-top:0}
 .heatw h3.mt{margin:6px 0 0;font-size:15px}
 .heat{gap:5px}
-.secbar span{font-size:11px;color:var(--ink3)}
 .tagst{display:grid;gap:8px}
 .tagst>.muted{margin:0;font-size:13px;line-height:1.55}
 .tagst .goalrow{margin:4px 0}
@@ -187,8 +177,6 @@
 .heatleg i{width:14px;height:14px;border-radius:4px}
 .heattop li{align-items:baseline;border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
 .heattop li:last-child{border-bottom:0}
-.secbar i{border-radius:4px 4px 2px 2px;transition:height .4s var(--ease,ease)}
-.secbar b{font-weight:700}
 
 /* 오답 유형 막대 · 팁 */
 .tagst .goalrow{align-items:center}
@@ -212,7 +200,7 @@
   .hc{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 80%,transparent)}
   .tagtips li{background:var(--soft)}
 }
-@media (prefers-reduced-motion:reduce){.hc,.secbar i,.nextcard,.nextcard .link svg{transition:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.hc,.nextcard,.nextcard .link svg{transition:none;transform:none}}
 @media print{.rcwrap{border:0}}
 
 /* 홈 히어로: 인사 · 큰 D-day · 하나의 주 행동 */
@@ -294,7 +282,6 @@ body[data-view=records] .aibox{padding-block:6px;margin-bottom:var(--gap)}
 .aibox .insight+.insight{border-top:1px solid var(--line)}
 .aibox .insight .ch{margin-bottom:6px}
 .aibox .insight p{font-size:14px;line-height:1.6;color:var(--ink2)}
-body[data-view=records] .btn.ai{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
 
 /* 오답 지도는 가로 한 장. 넓은 화면에선 지도와 자주 틀린 번호를 나란히 */
 body[data-view=records] .heatcard{margin-bottom:var(--gap)}
@@ -304,3 +291,20 @@ body[data-view=records] .heatcard{margin-bottom:var(--gap)}
   .heatcard .heatw>h3{grid-column:2;grid-row:1;margin:0}
   .heatcard .heatw>h3+*{grid-column:2;grid-row:2/span 5}
 }
+
+/* 분석: 3회 전 다음 할 일, 성적 도구 줄, 백업 줄 */
+.wrongnums{margin:0 0 6px;font-size:24px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nextsteps .row{display:flex;flex-wrap:wrap;gap:8px}
+.rtools{display:grid;padding-block:2px}
+.rtools button{min-height:48px;text-align:left;font-weight:650;color:var(--ink)}
+.rtools button+button{border-top:1px solid var(--line)}
+.rbackup{margin-top:8px;font-size:14px;color:var(--ink2)}
+.rbackup>.link{display:flex;align-items:center;min-height:44px}
+.rbackup summary{display:list-item;cursor:pointer;line-height:44px}
+body[data-view=records] .flow.thin{padding-bottom:16px}
+.rbackup .row{display:flex;flex-wrap:wrap;gap:8px}
+/* 인쇄용 OMR: 과목 이름만 줄로 */
+body[data-view=print] .plist{gap:0}
+body[data-view=print] .plist .qa{display:flex;align-items:center;min-height:48px;padding:8px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none;transform:none;text-align:left}
+body[data-view=print] .plist .qa[hidden]{display:none}
+@media screen and (min-width:640px){body[data-view=print] .plist{column-gap:24px}}

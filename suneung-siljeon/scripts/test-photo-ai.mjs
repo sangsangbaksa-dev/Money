@@ -70,19 +70,11 @@ await check('요약: 기다리며 새로 붙인 글은 남음', sum, async p => 
   assert.equal((await p.ls('ai2.summary')).length, 1); assert.match(await toasts(p), /내 요약 노트/);
 });
 
-await check('상담: 적던 글은 다른 화면에 다녀와도 남음', {}, async p => {
-  await p.to('ai-mental'); await p.fill('#mtext', '시험이 걱정돼요'); await p.to('home'); await p.to('ai-mental');
-  assert.equal(await p.inputValue('#mtext'), '시험이 걱정돼요'); assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('시험이 걱정돼요'), '상담 글은 보내기 전에 기기에 남기지 않아요');
-});
-await check('상담: 기다리며 새로 쓴 글은 남음 (화면에 다녀온 뒤에도)', { text: '괜찮아요' }, async p => {
-  await p.to('ai-mental'); await p.fill('#mtext', '처음 걱정'); await p.click('#mmake'); await p.sent();
-  await p.to('home'); await p.to('ai-mental'); await p.fill('#mtext', '새로 생긴 걱정'); await p.answer();
-  assert.equal(await p.inputValue('#mtext'), '새로 생긴 걱정');
-  assert.equal((await p.ls('ai2.mental'))[0].text, '처음 걱정'); assert.match(await toasts(p), /지난 상담/);
-});
-await check('상담: 보낸 글 그대로면 칸과 임시 저장을 비움', { text: '괜찮아요' }, async p => {
-  await p.to('ai-mental'); await p.fill('#mtext', '처음 걱정'); await p.click('#mmake'); await p.answer();
-  assert.equal(await p.inputValue('#mtext'), '');
+await check('불안 안내: 글을 받는 칸이 없고 상담 전화가 보이며, 예전 상담은 남음', { }, async p => {
+  await p.evaluate(() => localStorage.setItem('md.ai2.mental', JSON.stringify([{ id: 'm1', at: Date.now(), text: '예전 걱정', reply: '예전 답' }])));
+  await p.to('ai-mental');
+  assert.equal(await p.locator('#app textarea').count(), 0); assert.equal(await p.locator('#app a[href="tel:1388"]').count(), 1);
+  assert.match(await p.textContent('#app'), /예전 걱정/);
 });
 await browser.close(); srv.close();
 if (failed) process.exit(1);

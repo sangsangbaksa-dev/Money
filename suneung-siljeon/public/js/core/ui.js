@@ -19,14 +19,15 @@ export const I = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
 export const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-export function ask(msg, ok = '확인', cancel = '취소') {
+// onEsc: Esc로 닫았을 때 돌려줄 값. '아니요'와 '그만두기'를 나눠야 하는 창에서 null을 넣습니다.
+export function ask(msg, ok = '확인', cancel = '취소', onEsc = false) {
   return new Promise(res => {
     const d = document.createElement('div'), prev = document.activeElement; d.className = 'dlg';
     const back = () => { if (prev?.isConnected && !prev.matches('body,input,textarea,select')) prev.focus({ preventScroll: true }); }; // 닫으면 누르던 단추로
     d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="askm"><p id="askm"></p><div class="dlgact">${cancel ? `<button class="btn" data-a="0">${cancel}</button>` : ''}<button class="btn pri" data-a="1">${ok}</button></div></div>`;
     $('p', d).textContent = msg;
     d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); back(); res(b.dataset.a === '1'); } };
-    d.cancel = () => { back(); res(false); };
+    d.cancel = () => { back(); res(onEsc); };
     document.body.append(d); $('[data-a="1"]', d).focus({ preventScroll: true }); // 긴 대화상자도 제목부터 보이게
   });
 }

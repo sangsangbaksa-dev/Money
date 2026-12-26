@@ -75,8 +75,9 @@ try {
  await p.locator('.dlg').filter({hasText:'106.25점 만점'}).waitFor(); await p.click('.dlg [data-a="0"]');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')||'[]').length),0);
  await p.click('#grade-btn'); await p.click('.dlg [data-a="1"]'); await p.waitForFunction(()=>JSON.parse(localStorage.getItem('md.records')||'[]').length===1);
+ await p.click('.rf-ans > summary');
  await p.locator('.result .wrong span').filter({hasText:'22번'}).waitFor();
- assert.match(await p.locator('.result .wrong span').filter({hasText:'22번'}).textContent(),/내 답 3 → 정답 2/);
+ assert.match(await p.locator('.result .wrong span').filter({hasText:'22번'}).textContent(),/내 답 3 · 정답 2/);
  const labels=await p.evaluate(async()=>{
    const {noteCard}=await import('/js/views/notes.js'),{examExtras}=await import('/js/exam/score.js');
    const r=JSON.parse(localStorage.getItem('md.records'))[0],w=r.wrong.find(x=>x.q===22);

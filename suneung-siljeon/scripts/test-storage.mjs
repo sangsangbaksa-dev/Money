@@ -97,7 +97,7 @@ try {
     (async () => {
       const ph = { id: 'p1', date: day(3), due: day(2), status: 'open', tries: 1, title: '문제', subject: '사진 문제', k: '3', mc: true, ai: '풀이', sim: '', memo: '메모', solved: '' };
       const p = await page({ records: [rec(1)], study: [{ id: 's1', date: day(0), subject: '수학', sec: 7200, manual: 1 }, { id: 's2', date: day(0), subject: '국어', sec: 600 }], photoNotes: [ph] });
-      await p.go('records'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('#exp')]), file = JSON.parse(await readFile(await d.path(), 'utf8'));
+      await p.go('records'); await p.click('.rbackup summary'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('#exp')]), file = JSON.parse(await readFile(await d.path(), 'utf8'));
       const q = await page({ records: [rec(2)] }); await q.go('records'); for (let i = 0; i < 2; i++) { await q.setInputFiles('#imp', J(file)); await q.waitForFunction(() => /불러왔습니다/.test(document.body.textContent)); await q.waitForTimeout(150); }
       const st = await q.ls('study'), pn = await q.ls('photoNotes');
       ok('간단 백업에 사진 풀이와 직접 추가 표시가 남음(두 번 넣어도 하나)', pn.length === 1 && pn[0].memo === '메모' && st.length === 2 && st.find(x => x.id === 's1').manual === 1 && !st.find(x => x.id === 's2').manual, JSON.stringify([pn, st]));
