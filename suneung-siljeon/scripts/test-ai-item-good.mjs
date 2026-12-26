@@ -2,7 +2,8 @@
 // 과목마다 있을 법한 문항을 넣고, 검산이 맞게 답했을 때 문항·보기·정답·풀이가 그대로 남는지 하나씩 견줘요. AI는 부르지 않아요
 // 실행: suneung-siljeon/ 에서 `node scripts/test-ai-item-good.mjs`
 import assert from 'node:assert/strict';
-const { runQuiz, cleanQuiz } = await import('../api/_quiz.js'), { runRetest } = await import('../api/_academy.js'), I = await import('../api/_item.js'), { placeOf } = await import('../api/_check.js'), { sameValue } = await import('../api/_answer.js');
+Object.assign(process.env, { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' });
+const { runQuiz } = await import('../api/_quiz.js'), { runRetest } = await import('../api/_academy.js'), I = await import('../api/_item.js'), { placeOf } = await import('../api/_check.js'), { sameValue } = await import('../api/_answer.js');
 let pass = 0, fail = 0; const t = async (name, fn) => { try { await fn(); pass++; console.log(`  ok   ${name}`); } catch (e) { fail++; console.log(`  FAIL ${name}: ${String(e.message).split('\n').slice(0, 8).join(' | ')}`); } };
 // [과목, 단원, 문제, 보기 5개, 정답 번호, 풀이]
 const GOOD = [
@@ -73,6 +74,20 @@ await t('재시험: 다섯 문항씩 섞어도 정답 번호와 풀이가 짝이
     qs.forEach((x, i) => { const it = items.find(y => x.includes(y.q)); assert.ok(it, x); assert.equal(x.split('\n').find(l => l.startsWith(keys[i][2])).slice(2), it.choices[it.answer - 1]); assert.equal(keys[i][3], it.explain); });
   }
 });
+// 비슷한 문제·확인 문항처럼 글로 받는 문항도 같은 규칙을 거쳐요
+const { settle } = await import('../api/ai.js'), { prove, practiceJob } = await import('../api/_practice.js'), { academyJob } = await import('../api/_academy.js'), N = '①②③④⑤';
+for (const row of GOOD) {
+  const [subject, unit, q, choices, answer, explain] = row, it = asItem(row), body = `${q}\n${choices.map((c, i) => `${N[i]} ${c}`).join(' ')}`, sol = m => `풀이: ${explain}\n${m ? `검산: ${choices[answer - 1]}\n` : ''}정답: ${N[answer - 1]}`;
+  const run = async (kind, text, p, job) => prove(kind, p, settle(kind, { text, end: 'ok' }, p, job), null, checker([it]), () => 20000);
+  await t(`비슷한 문제: ${subject} · ${q.slice(0, 24)}`, async () => {
+    const p = { subject, unit, q: 3, answer: '2' }, r = await run('similar', `${body}\n---\n${sol(/수학|과학|화학|물리/.test(subject))}`, p, practiceJob('similar', p)); assert.ok(r.out, `버려짐 ${r.log}`); assert.equal(r.out.check, undefined, r.out.text);
+    assert.ok(r.out.text.startsWith(body), '문제가 달라짐: ' + r.out.text.slice(0, 200)); assert.ok(r.out.text.includes(explain), '풀이가 달라짐: ' + r.out.text.split('---')[1]); assert.match(r.out.text, new RegExp(`정답: ${N[answer - 1]}`));
+  });
+  await t(`확인 문항: ${subject} · ${q.slice(0, 24)}`, async () => {
+    const p = { subject, type: unit, grade: '고2', q: '원래 문항 글이에요. 고르시오.', pick: 1, right: 2, n: 20, k: 8 }, r = await run('misread', `1. 왜 ①번에 끌렸을까: 조건을 놓친 것 같습니다.\n2. 수업에서 짚을 말: 조건부터 표시합니다.\n3. 확인 문항:\n${body}\n---\n${sol(/수학|과학|화학|물리/.test(subject))}`, p, academyJob('misread', p)); assert.ok(r.out, r.log); assert.equal(r.out.check, undefined, `${r.log} ${r.out.text}`);
+    assert.ok(r.out.text.includes(body), '문항이 달라짐: ' + r.out.text); assert.ok(r.out.text.includes(explain), '풀이가 달라짐: ' + r.out.text.split('---')[1]); assert.match(r.out.text, new RegExp(`정답: ${N[answer - 1]}`));
+  });
+}
 await t('빈칸: 이미 표시가 있는 글은 그대로 두고, 표시가 없는 것만 고치거나 버림', () => {
   const f = q => I.fixBlank({ q, choices: ['바람', '구름', '하늘', '바다', '들판'], answer: 1 })?.q ?? null;
   for (const q of ['빈칸에 들어갈 말은? 조선 후기에 (빈칸)이 시행되었다.', '빈칸에 들어갈 말은? 나는 (?)을 보았다.', '다음 ( ? )에 들어갈 말은? 나는 ( ? )을 보았다.', '빈칸에 들어갈 말은? 나는 〈   〉을 보았다.', '빈칸에 들어갈 말은? 나는 ‘   ’을 보았다.', '빈칸 A에 들어갈 말은? A는 차갑다.', '빈칸 ①에 들어갈 말은? 나는 ①을 보았다.', '빈칸 (1)에 들어갈 말은? 나는 (1)을 보았다.', '빈칸 ㉠, ㉡에 들어갈 말은? ㉠은 희고 ㉡은 검다.', '빈칸 (가)에 들어갈 말은? (가)는 희다.']) assert.equal(f(q), q);
