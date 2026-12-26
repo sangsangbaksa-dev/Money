@@ -105,6 +105,8 @@ await t('비슷한 문제: 머리말과 제목 줄을 지우고 pi·파이는 π
 await t('검산을 못 하면 접힌 풀이 속이 아니라 문제 바로 위에 적음. 확인 문항은 인쇄되는 부분 밖(맨 위)에 적음', async () => {
   const warn = '확인 필요: 이 문제는 정답을 검산하지 못했습니다', down = [no(503), no(503)], { parsePhoto } = await import('../public/js/domain/photo.js');
   const s = await post('similar', { subject: '수학', q: 1, answer: '3', unit: '함수' }, [ok('f(2)의 값은?\n① 1 ② 2 ③ 7 ④ 4 ⑤ 5\n---\n2×3+1=7\n검산: 7\n정답: ③'), ...down]); assert.equal(s.body.check, 'unchecked'); assert.ok(s.body.text.startsWith(warn)); assert.ok(!s.body.text.split('\n---\n')[1].includes(warn));
+  // 검산도 못 했는데 풀이가 헤맨 글이면 표시를 붙여 보여 주지 않고 실패로 알려요
+  const lost = await post('similar', { subject: '수학', q: 1, answer: '3', unit: '주기' }, [ok('실근의 합이 2π일 때 k의 값은?\n① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\nk = 1이어야 해요. 조건에 맞지 않아요. 다시 계산하면, k = 2일 때를 확인해요.\n검산: 3\n정답: ③'), ...down]); assert.equal(lost.status, 502); assert.match(lost.body.error, /정답이 확실한 문제를 만들지 못했습니다/);
   const p = parsePhoto((await post('photosolve', { subject: '수학', mime: 'image/jpeg', image: '/9j/AAAA' }, [ok('문제: 최솟값\n**1. 단계별 풀이**: 1) 계산\n**2. 핵심 개념**: 꼭짓점\n검산: 12\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n**정답**: ③\n===\n새 문제의 값은?\n① 5 ② 7 ③ 9 ④ 11 ⑤ 13\n---\n1) 계산\n검산: 7\n정답: ②'), ...down])).body.text); assert.ok(p.sim.startsWith(warn), p.sim); assert.match(p.sim, /\n새 문제의 값은\?/); assert.deepEqual([p.k, p.warn], ['3', false]);
   const m = await post('misread', { subject: '수학', grade: '고1', type: '이차부등식', q: '이차부등식 x^2-5x+6<0의 해는? ① x<2 ② x>3 ③ 2<x<3', right: 3, pick: 2, k: 6, n: 15 }, [ok('1. 왜 ②번에 끌렸을까:\n부호를 반대로 본 것 같습니다.\n2. 수업에서 짚을 말:\n2<x<3\n3. 확인 문항:\nx^2-x-2<0의 해는?\n① x<-1 ② -1<x<2 ③ x>2 ④ x<-1 또는 x>2 ⑤ 해가 없다\n---\n풀이: 인수분해해요.\n검산: -1<x<2\n정답: ②'), ...down]); assert.ok(m.body.text.startsWith(warn)); assert.ok(!m.body.text.split(/^\s*3\.\s*확인 문항\s*:?\s*/m)[1].includes('확인 필요')); // academy-crowd.js가 인쇄하는 부분
 });
@@ -115,5 +117,10 @@ await t('정답표 읽기: 유형을 잘못 적어도 단답형 답을 버리지
   const r = await post('omrscan', f, [ok({ questions: [x(1, 'mc', '3'), x(2, 'short', '④'), x(3, 'mc', '12'), x(4, 'short', '007'), x(5, 'mc', '1')] })]); assert.deepEqual(r.body.questions.map(q => [q.n, q.type, q.answer, q.unsure]), [[1, 'mc', '3', false], [2, 'short', '4', false], [3, 'short', '12', false], [4, 'short', '7', false]]); assert.match(ask(0), /선택과목: 기하[\s\S]*단답형은 3, 4번/);
   // 화면(exam/score-file.js)이 읽는 모양. 배열을 잘못 골랐어도 적힌 답이 남아서 layoutCheck가 알아채요
   const w = await post('omrscan', { files: [{ mime: 'image/jpeg', data: '/9j/' + 'B'.repeat(8) }], keyOnly: { subject: '수학', choice: '', q: 3, short: [3] } }, [ok({ questions: [x(1, 'mc', '3'), x(2, 'mc', '24'), x(3, 'short', '')] })]); assert.deepEqual(w.body.questions.map(q => q.answer), ['3', '24', '']); assert.equal(w.body.questions[2].unsure, true);
+});
+await t('이름 가운데가 로마자로 깨진 문항과 ㄱ·ㄴ 목록이 없는 "모두 고른 것" 문항은 버림. 영어·수학의 붙여 쓴 말은 그대로', async () => {
+  const c = ['한성 조약', '텐진 조약', '시몬oseki 조약', '전주 화약', '강화도 조약'], q = '폐정 개혁을 합의한 조약은?', r = (x, subject) => I.ready({ answer: 4, ...x }, { subject, unit: '' });
+  assert.equal(r({ q, choices: c }, '한국사'), null); assert.ok(r({ q, choices: c.map(v => v.replace('oseki', '')) }, '한국사')); assert.equal(r({ q: '시장 경제의 특징으로 옳은 것을 보기에서 모두 고른 것은?', choices: c }, '통합사회'), null);
+  assert.ok(r({ q: '옳은 것을 보기에서 모두 고른 것은?\nㄱ. 가격이 오른다. ㄴ. 수요가 준다.', choices: ['ㄱ', 'ㄴ', 'ㄱ, ㄴ', 'ㄷ', 'ㄹ'] }, '통합사회')); assert.ok(r({ q: '동사run의 과거형은?', choices: ['ran', 'run', 'runs', 'runned', 'running'] }, '영어')); assert.ok(r({ q: '함수sin의 주기는?', choices: ['1', '2', '3', '4', '5'] }, '수학'));
 });
 console.log(fail ? `AI ITEM 실패 ${fail}` : `AI ITEM OK (${pass})`); if (fail) process.exit(1);

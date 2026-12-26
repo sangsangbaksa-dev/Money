@@ -1,7 +1,7 @@
 // 사진 풀이·오답 해설·비슷한 문제의 요청 글 (api/ai.js가 씀). 새로 만드는 연습 문제는 모두 "문제 → --- → 풀이·검산·정답" 차례예요
 import { NOTE, PRAC } from './_answer.js';
 import { verify } from './_check.js';
-import { mendSolution, ready } from './_item.js';
+import { mendSolution, ready, talky } from './_item.js';
 import { clip, isMath, line } from './_kinds.js';
 import { subjectNote } from './_quiz.js';
 import { mimeOf } from './_scan.js';
@@ -93,7 +93,9 @@ export async function prove(kind, p, r, remake, call, left) {
   }
   if (ok) return { ...r, log };
   const main = LONE.has(kind); // 표시(check)를 붙인 답은 저장하지 않아서, 다시 누르면 새로 만들어요
-  if (ok === null) return { ...r, log, out: { ...r.out, text: warned(kind, r.out.text, r.item.q), ...(main ? { check: 'unchecked' } : {}) } };
+  // 검산도 못 했는데 풀이가 '다시 계산하면'처럼 헤맨 글이면 표시를 붙여도 보여 줄 수 없어요. 어긋난 문제와 똑같이 빼요
+  const lost = ok === null && talky(r.out.text.slice(Math.max(0, r.out.text.lastIndexOf(r.item.q))));
+  if (ok === null && !lost) return { ...r, log, out: { ...r.out, text: warned(kind, r.out.text, r.item.q), ...(main ? { check: 'unchecked' } : {}) } };
   const text = without[kind](r.out.text);
   return text === null ? { log, error: SIM_ERR, code: 502 } : { ...r, log, out: { ...r.out, text, ...(main ? { check: 'dropped' } : {}) } };
 }
