@@ -82,6 +82,7 @@ section.tint{background:var(--soft)}
 .calc .res b{display:block;font-size:clamp(30px,4vw,44px);line-height:1.25;letter-spacing:-.05em;font-variant-numeric:tabular-nums;min-height:1.25em}
 .calc .res span{display:block;color:var(--ink2);font-size:17px;min-height:1.65em;font-variant-numeric:tabular-nums}
 .calc .hint{color:var(--ink3);font-size:15px}
+.calc .opt{grid-column:1/-1}.calc .opt .f{max-width:13em}
 .data{width:100%;border-collapse:collapse;font-size:17px}
 .data th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
 .data td{padding:12px 16px 12px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2);width:50%}
@@ -97,6 +98,13 @@ section.tint{background:var(--soft)}
 .rows dt{font-weight:720;font-size:17px;letter-spacing:-.03em;line-height:1.5}
 .rows dt a{color:var(--acc);text-underline-offset:4px}
 .rows dd{margin-top:0}
+.fit>div{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.fit b{display:block;font-weight:720;font-size:17px;letter-spacing:-.03em}
+.fit p{color:var(--ink2);font-size:16px}
+.fit .yn{display:flex;gap:24px}
+.fit label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:650;font-size:16px}
+.fit input{width:20px;height:20px;accent-color:var(--acc)}
+#fit-out{min-height:3.3em}#fit-out a{color:var(--acc);text-underline-offset:4px}
 .tint .rows>div,.tint details{border-color:color-mix(in srgb,var(--line) 80%,var(--ink3))}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
@@ -177,7 +185,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <p class="note">예시 반은 가입하지 않아도 열립니다. 가상 답안지 3장을 읽는 <a href="/?demo=scan#acdemo">사진 채점</a>도 해 볼 수 있습니다. 시범 운영 기간에는 무료이고 결제 수단을 받지 않습니다.</p>
   </div>
   <div class="sheet"><table>
-      <caption>중2 A반 수학</caption>
+      <caption>고2 A반 영어</caption>
       <thead><tr><th scope="col">이름</th><th scope="col">1회</th><th scope="col">2회</th><th scope="col">3회</th><th scope="col">평균</th></tr></thead>
       <tbody>
         <tr style="--n:0"><th scope="row">강민서</th><td>72</td><td>78</td><td>81</td><td>77.0</td></tr>
@@ -190,6 +198,18 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     </table><small>예시로 만든 반입니다. 앞 시험보다 10점 넘게 떨어진 점수는 빨간색입니다.</small></div>
 </div></div>
 
+<section aria-labelledby="fit"><div class="wrap split">
+  <div><h2 id="fit">우리 학원에 맞나요</h2><p class="intro">고른 답은 저장하거나 전송하지 않습니다.</p></div>
+  <div>
+    <form class="rows fit" id="fit-form">
+      <div role="radiogroup" aria-labelledby="fit-mc" aria-describedby="fit-mc-why"><p><b id="fit-mc">시험이 대부분 객관식인가요?</b><span id="fit-mc-why">보기가 4개나 5개인 문항만 사진으로 읽습니다.</span></p><span class="yn"><label><input type="radio" name="mc" value="y">예</label><label><input type="radio" name="mc" value="n">아니요</label></span></div>
+      <div role="radiogroup" aria-labelledby="fit-twice" aria-describedby="fit-twice-why"><p><b id="fit-twice">한 달에 두 번 이상 시험을 보나요?</b><span id="fit-twice-why">시험마다 정답을 넣고 답안지를 새로 인쇄합니다.</span></p><span class="yn"><label><input type="radio" name="twice" value="y">예</label><label><input type="radio" name="twice" value="n">아니요</label></span></div>
+      <div role="radiogroup" aria-labelledby="fit-printer" aria-describedby="fit-printer-why"><p><b id="fit-printer">학원에 프린터가 있나요?</b><span id="fit-printer-why">수능실전에서 인쇄한 답안지만 읽습니다. 시중 OMR 카드는 읽지 못합니다.</span></p><span class="yn"><label><input type="radio" name="printer" value="y">예</label><label><input type="radio" name="printer" value="n">아니요</label></span></div>
+    </form>
+    <p class="lack" id="fit-out" role="status"><span data-fit="ask">셋 다 ‘예’면 맞는 편입니다. 하나라도 ‘아니요’면 지금은 맞지 않습니다.</span><span data-fit="no" hidden></span><span data-fit="yes" hidden>맞는 편입니다. 예시 반의 <a href="/?demo=scan#acdemo">사진 채점</a>에서 답안지를 어떻게 읽는지 먼저 확인하세요.</span></p>
+  </div>
+</div></section>
+
 <section class="tint" aria-labelledby="time"><div class="wrap split">
   <div><h2 id="time">한 달 채점 시간</h2><p class="intro">지금 답안지를 손으로 채점하는 데 쓰는 시간입니다. 우리 학원 숫자로 바꿔 넣으세요.</p></div>
   <form class="calc" id="grade-time" novalidate>
@@ -198,7 +218,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <label>한 장 채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
     <p class="err" id="gt-err" data-err role="alert" hidden></p>
     <p class="res" role="status"><b data-out>한 달 8시간</b><span data-sum>60명 × 4회 × 2분 = 480분</span></p>
-    <p class="hint">처음에 든 숫자는 예시입니다. 점수를 엑셀에 옮기거나 상담 자료를 만드는 시간은 넣지 않았습니다. 수능실전으로 바꾸면 얼마나 걸리는지는 학원마다 다르니 아래 순서로 직접 재 보고 비교하세요. 입력한 숫자는 저장하거나 전송하지 않습니다.</p>
+    <label class="opt">찍고 확인하는 시간(한 장)<span class="f"><input name="check" type="number" inputmode="numeric" min="1" max="3600" step="any">초</span></label>
+    <p class="res" role="status"><span id="gt-diff" data-diff>수능실전으로 한 장을 찍고 확인하는 데 걸린 시간을 재서 넣으면 손으로 채점할 때와 비교합니다.</span></p>
+    <p class="hint">처음에 든 숫자는 예시입니다. 점수를 엑셀에 옮기거나 상담 자료를 만드는 시간, 답안지를 인쇄하고 정답을 넣는 시간은 빠져 있습니다. 찍고 확인하는 시간은 학원마다 다르니 아래 순서로 직접 재 보세요. 입력한 숫자는 저장하거나 전송하지 않습니다.</p>
     <noscript><p class="hint">숫자를 바꿔 계산하려면 자바스크립트가 필요합니다.</p></noscript>
   </form>
 </div></section>
@@ -229,7 +251,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <div><h2 id="types">채점 뒤에 보는 것</h2><p class="intro">학원에서 만든 시험지도 문항 유형별로 나눠 봅니다.</p></div>
   <dl class="rows">
     <div><dt>다음 수업 계획</dt><dd>정답률이 낮은 문항부터 다음 수업에서 짚을 순서와 시간 배분을 표로 만듭니다. AI 없이 정답률로 정하고, 수업 시간은 30분부터 100분까지 네 가지에서 고릅니다. 정답률이 80% 이상인 문항은 틀린 학생만 따로 볼 문항으로 나눕니다.</dd></div>
-    <div><dt>유형별 정답률</dt><dd>시험지 PDF나 사진을 올리면 AI가 문항마다 "이차함수", "확률" 같은 유형을 붙이고 선생님이 고칩니다. 유형마다 반 정답률과 60% 아래인 학생 수가 나옵니다.</dd></div>
+    <div><dt>유형별 정답률</dt><dd>시험지 PDF나 사진을 올리면 AI가 문항마다 "빈칸 추론", "순서와 삽입" 같은 유형을 붙이고 선생님이 고칩니다. 유형마다 반 정답률과 60% 아래인 학생 수가 나옵니다.</dd></div>
     <div><dt>맞춤 재시험</dt><dd>학생이 약한 유형으로 새 문항 5개를 만들어 인쇄합니다. 계정당 하루 10번까지이고, 유형 자동 지정과 오답 풀이도 같은 10번에 들어갑니다.</dd></div>
     <div><dt>같은 오답</dt><dd>여러 학생이 같은 번호를 잘못 고른 문항을 모읍니다. 왜 그 답을 골랐을지와 확인 문항 1개를 AI가 만들어 줍니다.</dd></div>
     <div><dt>정답 점검</dt><dd>점수가 높은 학생이 오히려 더 틀린 문항을 알려 줍니다. 정답을 고치면 이미 채점한 답안도 다시 채점합니다. 응시 학생이 10명 이상일 때 나옵니다.</dd></div>
@@ -280,6 +302,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       </tbody>
     </table>
     <p class="intro">유형을 읽으려고 올리는 시험지는 Google AI로 보냅니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
+    <p class="intro">저장은 Supabase가, 웹사이트 운영은 Vercel이 맡으며 두 회사의 서버는 해외에 있을 수 있습니다. 반을 지우면 그 반의 명단과 시험, 채점 결과도 함께 지워지고 되돌릴 수 없습니다.</p>
   </div>
 </div></section>
 
