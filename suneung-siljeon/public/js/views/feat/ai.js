@@ -104,7 +104,7 @@ export function register(api) {
         <div><b>${esc(set.subject)} · ${esc(set.unit)}</b><span class="muted">${lvName(set.level)} · ${N}문제</span></div>
         ${g ? `<strong class="ai2-score">${T.right}<small>/${T.n}</small></strong>` : `<span class="muted" id="qprog" aria-live="polite">${picks.filter(Boolean).length}/${N} 풀었습니다</span>`}
       </section>
-      ${set.unchecked ? '<p class="ai2-fine ai2-mt0">시간이 부족해 정답 검산을 마치지 못한 퀴즈입니다. 해설이 이상하면 교과서로 확인해 주세요.</p>' : ''}
+      ${set.unchecked ? '<p class="warn" role="note"><b>확인 필요</b> 시간이 부족해 정답 검산을 마치지 못한 퀴즈입니다. 정답이나 해설이 이상하면 교과서로 확인해 주세요.</p>' : ''}
       ${set.questions.map((q, i) => { const bad = g && isBad(q.q); return `<section class="card ai2-q ${bad ? 'ai2-done' : g ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}">
         <p class="ai2-qt"><span class="ai2-qn">${i + 1}</span><span>${rich(q.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="${i + 1}번 보기">${choiceBtns(i, q, picks[i], g)}</div>
@@ -128,7 +128,7 @@ export function register(api) {
         if (blank && !(await ask(`아직 ${blank}문제를 안 풀었습니다. 그래도 채점하시겠습니까?`, '채점하기', '더 풀기'))) return;
         set.graded = true; set.score = set.questions.filter((q, i) => picks[i] === q.answer).length; save();
         const wrong = set.questions.map((q, i) => ({ q, i })).filter(x => picks[x.i] !== x.q.answer)
-          .map(x => ({ id: uid(), at: Date.now(), subject: set.subject, unit: set.unit, q: x.q.q, choices: x.q.choices, answer: x.q.answer, explain: x.q.explain, mine: picks[x.i] || 0, done: false }));
+          .map(x => ({ id: uid(), at: Date.now(), subject: set.subject, unit: set.unit, q: x.q.q, choices: x.q.choices, answer: x.q.answer, explain: x.q.explain, mine: picks[x.i] || 0, done: false, ...(set.unchecked ? { unchecked: true } : {}) }));
         if (wrong.length) keep(QW, [...wrong, ...qWrong()], 200);
         toast(wrong.length ? `${set.score}/${N} · 틀린 ${wrong.length}문제는 틀린 문제 모음에 넣었습니다` : '전부 맞았습니다. 잘했습니다');
         return render('ai-quiz', set.id);
@@ -147,7 +147,7 @@ export function register(api) {
         <p class="ai2-tag">${esc(w.subject)} · ${esc(w.unit)} · ${when(w.at)}${w.done ? ' · 정리함' : ''}</p>
         <p class="ai2-qt"><span>${rich(w.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="보기">${w.choices.map((c, ci) => `<button class="ai2-ch" data-try="${ci + 1}" aria-pressed="false"><i>${ci + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>
-        <div class="ai2-exp" hidden><b></b><p>${rich(w.explain)}</p><p class="muted">처음 고른 답: ${w.mine ? `${esc(w.mine)}번` : '안 풀었음'}</p></div>
+        <div class="ai2-exp" hidden><b></b>${w.unchecked ? '<p class="warn">확인 필요: 정답 검산을 마치지 못한 문제입니다.</p>' : ''}<p>${rich(w.explain)}</p><p class="muted">처음 고른 답: ${w.mine ? `${esc(w.mine)}번` : '안 풀었음'}</p></div>
         <div class="ai2-bar sm"><button class="link danger" data-wdel="${esc(w.id)}">지우기</button><button class="link" data-wbad="${esc(w.id)}">답이 이상함</button><button class="btn" data-wdone="${esc(w.id)}">${w.done ? '다시 풀 목록에 넣기' : '정리했습니다'}</button></div>
       </section>`).join('')
       : `<section class="card"><p class="ai2-empty">${all.length ? '틀린 문제를 모두 정리했습니다. 잘했습니다.' : '아직 틀린 문제가 없습니다. 퀴즈를 풀면 틀린 문제가 여기에 모입니다.'}</p><div class="row center"><button class="btn pri" data-go="ai-quiz">퀴즈 풀러 가기</button></div></section>`}`);

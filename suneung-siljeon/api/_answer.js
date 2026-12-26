@@ -85,7 +85,7 @@ function tex(s, math) {
 // $…$ 는 앞뒤가 붙어 있고 뒤에 숫자가 오지 않을 때만 수식으로 봐요("$5 and $10" 같은 값은 그대로)
 const INLINE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?![\s$])([^$\n]{1,400}?)(?<!\s)\$(?!\d)/g;
 export function plainMath(v) {
-  const s = String(v ?? '');
+  const s = String(v ?? '').replace(/<u>(?:\s|&nbsp;)*<\/u>/g, '____').replace(/\\underline\s*\{(?:\s|~|\\[,;: ]|\\q?quad|\\[hv]space\*?\s*\{[^{}]*\}|\\h?phantom\s*\{[^{}]*\})*\}/g, '____').replace(/(?<![A-Za-z\d}])(?:\\?_){2,}/g, m => '_'.repeat(Math.max(4, m.replace(/\\/g, '').length))).replace(/\\[hv]space\*?\s*\{[^{}]*\}/g, ' '); // 빈칸(밑줄)은 지우지 않아요
   if (!/[\\$]|[\^_]\{/.test(s)) return s;
   let out = '', at = 0;
   for (const m of s.matchAll(INLINE)) { out += tex(s.slice(at, m.index), false) + tex(m[1] ?? m[2] ?? m[3] ?? m[4], true).trim(); at = m.index + m[0].length; }
@@ -93,6 +93,9 @@ export function plainMath(v) {
 }
 // 화면(rich)은 **굵게**만 알아요. 제목 기호(###)는 굵은 글씨로 바꿔요
 export const plainText = v => plainMath(v).replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t]*#*$/gm, (m, t) => (t.includes('**') ? t : `**${t}**`));
+
+// "2pi", "파이/3"처럼 글자로 쓴 원주율을 π로(계산 과목에만 써요). "파이 2개"나 영어 낱말 속 pi는 그대로 둬요
+export const piSign = v => String(v ?? '').replace(/(?<![A-Za-z])pi(?![A-Za-z])/g, 'π').replace(/(?<=[\d=/+\-×·*√<>≤≥][ ]?|원주율[ ]?)파이(?![가-힣]*(?:썬|프))|(?<![가-힣])파이(?=[ ]?[/×·*+\-=<>≤≥^)]| ?라디안)/g, 'π');
 
 // ───────── 2) JSON 읽기 ─────────
 // "\frac"을 한 번만 적으면 JSON이 \f(쪽 넘김)로 읽어요. 수식 이름이 이어질 때만 되돌려요
@@ -152,7 +155,7 @@ export function trimText(text, max, cut) {
 
 // ───────── 5) 풀이와 정답이 맞는지 ─────────
 const CIR = '①②③④⑤';
-export const tidy = v => plainMath(v).replace(/[*`\s]/g, '').replace(/[−–—]/g, '-').replace(/^(?:[A-Za-z]|답|정답)[=:：]/, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(?:입니다|이에요|예요|이다)?[.。]?$/, '');
+export const tidy = v => plainMath(v).replace(/[*`\s]/g, '').replace(/(?<![A-Za-z])pi(?![A-Za-z])|(?<![가-힣])파이(?![가-힣])/g, 'π').replace(/[−–—]/g, '-').replace(/^(?:[A-Za-z]|답|정답)[=:：]/, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(?:입니다|이에요|예요|이다)?[.。]?$/, '');
 export const toNum = v => {
   const t = tidy(v).replace(/(?:cm|mm|km|kg|개|명|점|원|번|도|°|%|가지|m|g)$/, ''), f = /^(-?)\(?(-?\d+(?:\.\d+)?)\)?\/\(?(-?\d+(?:\.\d+)?)\)?$/.exec(t);
   if (f) return +f[3] ? (f[1] ? -1 : 1) * f[2] / f[3] : NaN;
@@ -198,6 +201,9 @@ export const NOTE = {
   practice: '확인 필요: 이 문제의 풀이와 정답이 서로 다릅니다. 직접 풀어 본 뒤 비교해 주세요.',
   unsure: '확인 필요: 이 문제는 정답을 검산하지 못했습니다. 직접 풀어 본 뒤 비교해 주세요.',
 };
+// "지수함수의 새로운 문제를 만들어요." 같은 머리말과 "[연습 문제]" 같은 제목 줄
+const LEAD = /^[ \t*#>]*[^\n.?!]{0,80}(?:문제|문항)(?:를|을)?[^\n.?!]{0,30}(?:만들(?:어요|었어요|게요|겠습니다|어 ?(?:보았|봤|볼|드)[^\n.?!]{0,8})|드릴게요|드려요|준비했어요|낼게요|풀어 ?(?:봐요|보세요|볼게요))[.!:]*\**\s+(?=\S)|^[ \t*#>]*[[<【]?(?:새(?:로운)? ?|비슷한 ?|변형 ?|수능형 ?)?(?:연습 ?)?(?:문제|문항)(?: ?1)?[\]>】]?[ \t*]*(?:[:：][ \t*]*|\n\s*)(?=\S)/;
+const dropLead = s => { let t = s.trim(); for (let i = 0; i < 2; i++) t = t.replace(LEAD, ''); return t; };
 const drop = s => s.replace(/^[ \t*]*(?:검산[ \t*]*[:：].*|보기[ \t*]*[:：][^\n]*①.*)(?:\n|$)/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 // 문제 하나의 풀이(s)와 보기(list)를 봐요
 function judge(s, list) {
@@ -209,9 +215,9 @@ const BAD = new Set(['other', 'none', 'dup']);
 // 새로 만든 문제: "문제 → --- → 풀이·검산·정답". 풀다가 문제를 바꾼다는 말이 있으면 앞에 보인 문제와 풀이가 서로 안 맞아요
 const SWAP = /(문제|문항|보기|선택지)(을|를) (바꿔|바꾸겠|바꿉니다|고쳐|고치겠|고칩니다|수정|변경)/;
 function practice(s) {
-  const [q, ...r] = s.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), sol = r.join('\n'), list = choicesOf(q), bad = !!sol && (SWAP.test(sol) || BAD.has(judge(sol, list)));
+  const [q0, ...r] = s.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), q = dropLead(q0), sol = r.join('\n'), list = choicesOf(q), bad = !!sol && (SWAP.test(sol) || BAD.has(judge(sol, list)));
   const a = sol && list ? pickNo(answerOf(sol), list, rowOf(sol, '검산')) : null;
-  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(a?.n ? showNo(sol, a.n, list) : sol)}` : s.trim(), bad, open: !sol, item: bad ? null : itemOf(q, sol, list) };
+  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(a?.n ? showNo(sol, a.n, list) : sol)}` : q.trim(), bad, open: !sol, item: bad ? null : itemOf(q, sol, list) };
 }
 // 새로 만든 문제를 검산(_check.js)에 보낼 모양: { q, choices, answer } 또는 단답형 { q, value }. 보기나 정답을 읽을 수 없으면 null
 function itemOf(s, sol, list) {

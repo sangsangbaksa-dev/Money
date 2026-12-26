@@ -81,14 +81,16 @@ export function keyScan(x) {
   return { subject: name(x.subject) || '이', choice: name(x.choice), q, short: (Array.isArray(x.short) ? x.short : []).slice(0, 100).filter(n => Number.isInteger(n) && n >= 1 && n <= q) };
 }
 // AI가 준 구조를 믿지 않고 다시 확인해요: 최대 100문항, 선지 4·5개, 배점 0~1000점·소수 둘째 자리
-export function cleanScan(o) {
+export function cleanScan(o, keyOnly) {
+  const only = keyScan(keyOnly), max = only ? only.q : 100;
   const qs = new Map();
   for (const x of (Array.isArray(o?.questions) ? o.questions : []).slice(0, 300)) {
     const n = ['string','number'].includes(typeof x?.n) ? +x.n : NaN;
-    if (!Number.isInteger(n) || n < 1 || n > 100) continue;
-    const type = x?.type === 'short' ? 'short' : 'mc';
+    if (!Number.isInteger(n) || n < 1 || n > max) continue;
+    // 정답표만 읽을 때: 답이 1~5가 아닌 수면 유형을 객관식으로 적었어도 단답형으로 읽어요. 앱이 고른 배열이 틀렸는지(layoutCheck) 보려면 적힌 답이 남아 있어야 해요
+    const kind = only && x?.type === 'mc' && /^\s*(?:\d{2,3}|[06-9])\s*$/.test(clip(x?.answer, 20)) ? 'short' : x?.type, type = kind === 'short' ? 'short' : 'mc';
     const choices = type === 'mc' ? (x?.choices === 4 || x?.choices === '4' ? 4 : 5) : null;
-    let unsure = !!x?.unsure || !['mc','short'].includes(x?.type), answer = clip(x?.answer, 20).trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
+    let unsure = !!x?.unsure || !['mc','short'].includes(kind), answer = clip(x?.answer, 20).trim().replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1);
     if (type === 'mc') { if (!/^[1-5]$/.test(answer) || +answer > choices) { answer = ''; unsure = true; } }
     else if (!/^\d{1,3}$/.test(answer)) { answer = ''; unsure = true; } else answer = String(+answer);
     const pt = clip(x?.points, 20).trim();

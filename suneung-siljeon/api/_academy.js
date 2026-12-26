@@ -1,6 +1,8 @@
 // 학원 도구: 시험지 유형 이름(qtag)·같은 오답 풀이(misread)·맞춤 재시험(retest) (api/ai.js가 씀)
 import { SWAP, bare, choice, frac, placeOf, runSet } from './_check.js';
+import { deep, piSign } from './_answer.js';
 import { clip, isMath } from './_kinds.js';
+import { subjectNote } from './_quiz.js';
 import { mimeOf } from './_scan.js';
 import { fixEnd } from './_voice.js';
 
@@ -36,7 +38,7 @@ export function academyJob(kind, p, made = []) {
     return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}${p.type ? `, 유형: ${clip(p.type, 16)}` : ''}\n학원 시험 문항이에요(보기가 잘려 있을 수 있어요).\n${q}\n\n정답은 ${C[right - 1]}번인데 반 ${n}명 중 ${k}명이 ${C[pick - 1]}번을 골랐어요. 선생님이 다음 수업에서 짚어 줄 수 있게 선생님에게 쓰는 글이에요.
 
 담을 내용(이 설명은 답에 옮겨 쓰지 않아요)
-${MISREAD.map(t => `- ${t}`).join('\n')}${isMath(p.subject) ? '\n- 검산 칸에는 그 풀이에서 나온 값만 써요. 보기 번호는 쓰지 않아요' : ''}
+${MISREAD.map(t => `- ${t}`).join('\n')}${subjectNote(clip(p.subject, 20)).replace(/\n/g, '\n- ')}${isMath(p.subject) ? '\n- 검산 칸에는 그 풀이에서 나온 값만 써요. 보기 번호는 쓰지 않아요' : ''}
 
 답은 아래 틀에 내용만 채워서 쓰고, 제목은 그대로 둬요. 인사말 없이 1번 제목부터 시작해요. 수식은 LaTeX 없이 글자로(1/9, x^2), 그리스 문자는 α, β 기호로, 굵은 글씨 없이 500자 안팎.
 1. 왜 ${C[pick - 1]}번에 끌렸을까:
@@ -54,7 +56,7 @@ ${isMath(p.subject) ? '검산:\n' : ''}정답:` }], max: 1300, temp: 0.4, think:
     const v = Math.min(9, Math.max(0, parseInt(p.v, 10) || 0)); // 다시 만들기 횟수
     // 앞 세트 문항 첫 줄들. AI는 앞 세트를 기억하지 못해서, 겹치지 않게 하려면 직접 보여 줘야 해요
     const avoid = [...(v ? arr(p.avoid, 10) : []), ...made].map(t => clip(t, 160).replace(/\s+/g, ' ').trim()).filter(Boolean);
-    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 6개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 6문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).${v ? ` 이번이 ${v + 1}번째 세트라 앞에 만든 세트와 겹치지 않게 다른 상황·숫자·물음으로 내요.` : ''}${avoid.length ? `\n앞에서 만든 문항(같은 식·같은 물음을 다시 쓰지 말고, 이 유형의 다른 물음으로):\n${avoid.map(t => `- ${t}`).join('\n')}\n\n지킬 것:` : ''}\n- 문항마다 q → work → value → choices → answer 차례로 써요.\n- q는 조건을 빠짐없이 적어 답이 하나로 정해지게 하고, 답이 되는 말은 문항 글에 쓰지 않아요.\n- work에는 보기를 만들기 전에 직접 끝까지 푼 풀이를 2~3줄로 쓰고, value에는 거기서 나온 답만 써요(번호 말고).\n- choices는 보기 5개(①~⑤ 기호 없이 내용만). value를 글자 그대로 하나 넣고 나머지 네 개는 확실히 틀린 답으로 채워요. answer는 value와 같은 보기의 번호(1~5).\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 그리스 문자는 α, β처럼 기호로 쓰고 한글로 풀어 쓰지 않아요. 굵은 글씨·꾸밈 말 없이.` }], max: 4200, json: true, schema: RETEST, temp: v ? 0.7 : 0.4, think: isMath(p.subject) ? 'low' : '' };
+    return { parts: [{ text: `과목: ${clip(p.subject, 20) || '모름'}, 학년: ${clip(p.grade, 10) || '모름'}\n학원 선생님이 나눠 줄 재시험지를 만들어요. 학생에게 말을 걸지 말고 시험지 문장(~하시오, ~은?)으로만 써요.\n이 학생이 약했던 유형: ${types.join(', ')}\n${samples.length ? `학생이 틀린 원래 문항(참고만, 그대로 베끼지 말 것):\n${samples.map((t, i) => `${i + 1}) ${t}`).join('\n')}\n` : ''}\n이 유형을 다시 연습할 새 객관식 문항 6개를 만들어 주세요. 원래 문항과 같은 개념·비슷한 난이도로, 숫자와 상황은 바꿔요. 6문항은 서로 다른 상황·물음으로 내요(같은 문장에 숫자만 바꾸지 않기).${v ? ` 이번이 ${v + 1}번째 세트라 앞에 만든 세트와 겹치지 않게 다른 상황·숫자·물음으로 내요.` : ''}${avoid.length ? `\n앞에서 만든 문항(같은 식·같은 물음을 다시 쓰지 말고, 이 유형의 다른 물음으로):\n${avoid.map(t => `- ${t}`).join('\n')}\n\n지킬 것:` : ''}\n- 문항마다 q → work → value → choices → answer 차례로 써요.\n- q는 조건을 빠짐없이 적어 답이 하나로 정해지게 하고, 답이 되는 말은 문항 글에 쓰지 않아요.\n- work에는 보기를 만들기 전에 직접 끝까지 푼 풀이를 2~3줄로 쓰고, value에는 거기서 나온 답만 써요(번호 말고).\n- choices는 보기 5개(①~⑤ 기호 없이 내용만). value를 글자 그대로 하나 넣고 나머지 네 개는 확실히 틀린 답으로 채워요. answer는 value와 같은 보기의 번호(1~5).\n- 수식은 LaTeX($, \\frac) 없이 1/9, x^2 처럼 글자로 써요. 그리스 문자는 α, β처럼 기호로 쓰고 한글로 풀어 쓰지 않아요. 굵은 글씨·꾸밈 말 없이.\n- work에는 고쳐 쓴 흔적이나 혼잣말을 남기지 않고, 보기 번호를 쓰지 않아요.${subjectNote(String(p.subject || '')).replace(/\n/g, '\n- ')}` }], max: 4200, json: true, schema: RETEST, temp: v ? 0.7 : 0.4, think: isMath(p.subject) ? 'low' : '' };
   }
 
   return null;
@@ -64,7 +66,7 @@ ${isMath(p.subject) ? '검산:\n' : ''}정답:` }], max: 1300, temp: 0.4, think:
 export const RETEST_ERR = '정답이 확실한 문항을 만들지 못했습니다. 유형 이름을 조금 더 구체적으로 적고 다시 눌러 주세요';
 export function cleanRetest(o, p) {
   const greek = /수학/.test(String(p.subject)) ? t => t.replace(/알파(?!벳)/g, 'α').replace(/베타/g, 'β') : t => t, seen = new Set(), t = (v, n) => greek(clip(v, n).replace(/\\/g, '').trim()); // 한글로 풀어 쓴 알파·베타는 기호로
-  return (Array.isArray(o?.questions) ? o.questions : []).slice(0, 8).map(x => {
+  return (Array.isArray(o?.questions) ? (isMath(p.subject) ? deep(o.questions, piSign) : o.questions) : []).slice(0, 8).map(x => {
     const choices = (Array.isArray(x?.choices) ? x.choices : []).slice(0, 5).map(c => t(choice(c), 80)), n = Math.round(+x?.answer || 0), at = placeOf(frac(clip(x?.value, 120)), choices, n);
     return { q: t(x?.q, 400), choices, answer: at < 0 ? n : at, explain: fixEnd(t(x?.work, 300).replace(/\s+/g, ' ')) };
   }).filter(x => x.q && x.choices.length === 5 && x.choices.every(Boolean) && new Set(x.choices.map(bare)).size === 5 && x.answer >= 1 && x.answer <= 5 && !SWAP.test(x.explain) && !seen.has(bare(x.q)) && seen.add(bare(x.q)));
