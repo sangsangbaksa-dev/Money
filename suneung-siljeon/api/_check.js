@@ -19,6 +19,7 @@ export const SWAP = /(문제|문항|보기|선택지|숫자|조건|상수|계수
 // 풀이에서 나온 값이 몇 번 보기인지. 0 보기에 없거나 같은 보기가 둘 · -1 글자만으로는 알 수 없음
 export function placeOf(value, choices, n, q = '') {
   if (!tidy(value)) return 0;
+  const no = /^\(?([1-5])\)?번$/.exec(tidy(value))?.[1]; if (no && !choices.some(x => /\d번$/.test(tidy(x)))) return +no === n ? n : 0; // 값 대신 보기 번호를 적은 것
   const c = pickCheck(value, choices, n), v = bare(choice(value)), twin = c.why === 'dup' && Number.isFinite(toNum(value)), hits = twin ? choices.filter(x => sameValue(value, x)) : []; // twin 1/2과 0.5처럼 값이 같은 보기가 둘
   if (twin && hits.every((x, i) => hits.every((y, k) => k <= i || !sameValue(x, y)))) return -1; // 값에 단위를 빼고 적어서 5 g과 5 kg 둘에 걸린 것
   const exact = twin ? [] : placeSame(choice(value), choices, q); if (exact.length === 1) return exact[0]; // 글자까지 같은 보기가 하나면 그것

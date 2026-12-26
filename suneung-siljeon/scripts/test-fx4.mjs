@@ -118,6 +118,16 @@ await test('오답노트: 그사이 다른 탭에서 복습했으면 되돌리�
 });
 
 
+await test('오답노트: 자정과 해가 바뀌어도 복습 날짜가 이어지고, 예전 큐의 맞힌 날이 오늘이면 하루에 두 단계 뛰지 않음', () => {
+  const RealDate = Date, at = t => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return +new RealDate(t); } }; };
+  try {
+    put('records', [{ ...oneRec, date: '2026-12-20' }]); at('2026-12-31T23:59:30+09:00'); assert.equal(review(7, true).done, false); assert.equal(item(7).due, '2027-01-01');
+    assert.equal(review(7, true).done, false); assert.equal(item(7).due, '2027-01-01'); // 같은 날 두 번 눌러도 해결로 넘어가지 않음
+    at('2027-01-01T00:00:10+09:00'); assert.equal(review(7, true).done, true); undo(); assert.equal(item(7).status, 'open'); assert.equal(item(7).due, '2027-01-01'); assert.equal(get('st.reviewLog').length, 2);
+    put('st.review', { 'r1:8': { s: 2, next: '2027-01-01', n: 2, last: '2027-01-01', v: 2 }, 'r1:9': { s: 2, next: '2027-01-01', n: 2, last: '2026-12-31', v: 2 } });
+    assert.equal(review(8, true).done, false); assert.equal(review(9, true).done, true);
+  } finally { globalThis.Date = RealDate; }
+});
 await test('오답노트: 다른 화면으로 옮긴 뒤 되돌리기를 누르면 기록만 되돌리고 화면은 그대로', () => {
   put('records', [oneRec]); let drawn = 0; const w = item(7), was = M.readNote(w.id); body.dataset.view = 'notes'; M.setNote(w.id, Ph.reviewStep(w.id, w, false).patch);
   Ph.offerUndo({ id: w.id, ok: false, was, read: () => M.readNote(w.id), write: n => M.writeNote(w.id, n), redraw: () => { drawn++; } });
