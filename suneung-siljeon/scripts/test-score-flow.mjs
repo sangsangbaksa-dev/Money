@@ -62,7 +62,7 @@ try {
 
   // 화면 답안지: 인적사항 없이 제출하고, 다른 배열 정답을 넣으면 바꿔서 채점해요
   p = await open({ cfg: { ...quiet, subject: 'math', omr: 'digital' } });
-  await p.evaluate(() => localStorage.setItem('suneung-siljeon-answer-mode-phone', 'digital'));
+  await p.evaluate(() => localStorage.setItem('suneung-siljeon-omr-choice-phone', 'digital'));
   await p.selectOption('[name=omr]', 'digital'); await start(p);
   const first = await p.locator('#omr .b[data-q="1"][data-v="1"]').boundingBox();
   assert.ok(first.y + first.height < 844, '1번 문항이 첫 화면에 보여야 해요: ' + first.y);
@@ -93,6 +93,7 @@ try {
 
   // 종이 시험: 번호별 큰 버튼으로 내 답, 틀린 번호만 채점
   p = await open({ cfg: { ...quiet, omr: 'paper' } });
+  await p.selectOption('[name=omr]', 'paper');
   await start(p);
   await p.click('#lap'); await p.fill('#lapq', '12'); await p.click('.lapbox [type=submit]');
   assert.equal((await get(p, 'examRun')).run.queue[0].laps[0].q, 12);
