@@ -138,7 +138,7 @@ export function typeHtml(x, st, byR) {
     <table class="actable"><thead><tr><th>이름</th><th>점수</th><th>취약 유형</th><th></th></tr></thead><tbody>
     ${A.people.map(p => `<tr><td>${esc(L[p.s.id])}</td><td>${Number.isFinite(toNum(p.r.score)) ? r1(toNum(p.r.score)) : '-'}</td><td>${p.weak.length ? p.weak.map(w => `${esc(w.t)} <small class="muted">${w.mine}%</small>`).join(', ') : '<span class="muted">없음</span>'}</td>
       <td>${p.weak.length ? `<button class="link" data-rt="${esc(p.s.id)}">맞춤 재시험</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>${st.length > A.got.length ? `<p class="muted small">아직 채점하지 않은 학생 ${st.length - A.got.length}명은 제외했습니다.</p>` : ''}<p class="muted small">취약 유형은 정답률이 ${WEAK}% 미만인 유형 중 낮은 2개입니다.</p></div>
+    </tbody></table>${st.length > A.got.length ? `<p class="muted small">채점 기록이 없는 학생 ${st.length - A.got.length}명은 제외했습니다.</p>` : ''}<p class="muted small">취약 유형은 정답률이 ${WEAK}% 미만인 유형 중 낮은 2개입니다.</p></div>
   <div id="acrt"></div>`;
 }
 
