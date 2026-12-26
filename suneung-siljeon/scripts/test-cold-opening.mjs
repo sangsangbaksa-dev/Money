@@ -38,7 +38,8 @@ try {
       if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});
       if(/\/sounds\/page[1-4]\.mp3$/.test(u.pathname)){
         if(scenario==='missing')return r.fulfill({status:503,body:''});
-        if(scenario==='cold'||scenario==='muted')await new Promise(resolve=>setTimeout(resolve,750));
+        // 음소거는 소리가 도착하기 전에 눌러야 하므로, 검사가 느린 컴퓨터에서도 먼저 눌리게 조금 더 늦춥니다
+        if(scenario==='cold'||scenario==='muted')await new Promise(resolve=>setTimeout(resolve,scenario==='muted'?1400:750));
       }
       const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();
     });

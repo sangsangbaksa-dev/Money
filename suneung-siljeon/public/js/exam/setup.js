@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, examDevice, defaultAnswerMode, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
-import { goalsData, lastPace, recs } from '../domain/model.js';
+import { goalsData, lastPace, naesinOpen, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
@@ -18,12 +18,13 @@ import { canStart } from './draft.js';
 let disposeStageLayout;
 function clearStageLayout() { disposeStageLayout?.(); disposeStageLayout = null; }
 onNavigate(clearStageLayout);
-export function setup() {
-  clearStageLayout();
-  let mode = store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
-  const CFG0 = { sys: 'y28', nstep: '', scope: 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', lang2Choice: '', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
-  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
-  let cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+// 저장된 설정을 읽어 빠지거나 깨진 칸을 채웁니다. 설정 화면과 홈의 바로 시작이 같은 값을 씁니다.
+function savedConfig() {
+  // 처음 온 학생(저장된 설정도 기록도 없음)은 하루 전체 대신 국어 한 교시부터예요
+  const fresh = !store.get('cfg', null) && !recs().length;
+  const CFG0 = { sys: 'y28', nstep: '', scope: fresh ? 'one' : 'day', subject: 'kor', korC: 0, mathC: 1, mathLayout: 'sample28', lang2Choice: '', customStart: '08:40', tam: ['생활과 윤리', '사회·문화'], omr: 'digital', noise: 'normal', prep: 0, clock: 'analog', coach: 'off', events: 'off', fix: 'free', skipHint: 'off', voice: 'on', nq: 25, nmin: 50, nsub: '수학' };
+  const cfg = { ...CFG0, ...obj(store.get('cfg', CFG0)) };
   if (!Object.hasOwn(SYSTEMS, cfg.sys)) cfg.sys = 'y28';
   if (cfg.mathLayout !== 'practice' || !cfg.mathLayoutChosen) cfg.mathLayout = 'sample28';
   if (!validClock(cfg.customStart)) cfg.customStart = '08:40';
@@ -33,7 +34,6 @@ export function setup() {
   try { chosenMode = localStorage.getItem(modeKey); } catch {}
   cfg.omr = defaultAnswerMode(device, chosenMode, cfg.omr);
 
-  const cpAll = () => obj(store.get('cp', {})) || {};
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];
   // 탐구 두 과목이 같게 저장돼 있으면 제2선택을 다른 과목으로 바꿔요(기록이 섞여요)
@@ -47,6 +47,35 @@ export function setup() {
     if (![1, 2, 3, 4, 5].includes(+cfg.nstep)) cfg.nstep = String(NOISE_PRESETS[cfg.noise].step);
     cfg.noise = 'normal';
   }
+  return { cfg, modeKey, device };
+}
+// 홈에서 과목만 고르고 바로 시작합니다. 나머지는 저장된 설정 그대로이고, 시계만 지금부터 셉니다.
+export function quickConfig(pick) {
+  const { cfg } = savedConfig(), subjects = SUBJ(cfg.sys), one = Object.hasOwn(subjects, pick);
+  return { ...cfg, scope: one ? 'one' : 'day', ...(one ? { subject: pick, cpk: pick } : {}) };
+}
+export function quickPicks() {
+  const { cfg } = savedConfig(), day = DAY('day', cfg.sys);
+  const subjects = Object.entries(SUBJ(cfg.sys)).map(([key, s]) => ({ key, name: s.tamgu && cfg.sys === 'y27' ? cfg.tam[key === 'tam1' ? 0 : 1] : s.name.replace('/한문', ''), period: s.period, min: s.min, q: s.q }));
+  return { sys: cfg.sys, subjects, day: day.filter(x => x.key).length, pick: cfg.scope === 'one' && Object.hasOwn(SUBJ(cfg.sys), cfg.subject) ? cfg.subject : 'day' };
+}
+let quick = false;
+export async function quickStart(pick, trigger) {
+  if (quick) return;
+  quick = true;
+  try {
+    const cfg = quickConfig(pick);
+    if (!await canStart(trigger)) return;
+    store.set('lastMode', 'suneung'); store.set('cfg', cfg);
+    startRun('suneung', { ...cfg, real: '0' });
+  } finally { quick = false; }
+}
+export function setup() {
+  clearStageLayout();
+  const school = naesinOpen();
+  let mode = school && store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
+  const { cfg: saved, modeKey, device } = savedConfig(); let cfg = saved;
+  const cpAll = () => obj(store.get('cp', {})) || {};
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
   const url = new URL(location.href), pick = url.searchParams.get('practice');
   const many = ['day', 'day5', 'fourth'].includes(pick);
@@ -54,7 +83,7 @@ export function setup() {
     mode = 'suneung';
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
     const start = url.searchParams.get('start'), shifted = many && validClock(start);
-    cfg = { ...cfg, sys: 'y28', mathLayout: 'sample28', mathLayoutChosen: false, scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0', ...(shifted ? { customStart: start } : {}) };
+    cfg = { ...cfg, sys: 'y28', scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0', ...(shifted ? { customStart: start } : {}) };
     url.searchParams.delete('start');
     url.searchParams.delete('omr');
     url.searchParams.delete('practice');
@@ -75,8 +104,8 @@ export function setup() {
   app.innerHTML = `<form class="form stage-form" id="f">
   <div class="stage-scroll">
   ${pageTitle('시험 보기', '', scan)}${resumeCard()}
-  <div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
-    `<button type="button" data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>
+  ${school ? `<div class="seg stage-mode" role="group" aria-label="시험 종류">${[['suneung', '수능 실전'], ['naesin', '내신']].map(([key, label]) =>
+    `<button type="button" data-m="${key}" class="${mode === key ? 'on' : ''}" aria-pressed="${mode === key}">${label}</button>`).join('')}</div>` : ''}
   ${mode === 'suneung' ? `<div class="period-board" role="group" aria-label="교시 고르기">${Object.entries(subjectsForSetup()).map(([k, s]) =>
     `<button type="button" data-period="${k}" aria-pressed="false"><small>${s.period}교시</small><b>${s.name.replace('/한문', '')}</b><span>${times[k] || s.start || ''}</span></button>`).join('')}</div>` : ''}
     <div class="stage-layout">
@@ -95,7 +124,7 @@ export function setup() {
     ${subjectsForSetup().kor.choices ? `<div class="row"><label>국어 선택 <select name="korC">${subjectsForSetup().kor.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label>
     <label>수학 선택 <select name="mathC">${subjectsForSetup().math.choices.map((c, i) => `<option value="${i}">${c}</option>`).join('')}</select></label></div>
     <div class="row"><label>탐구 제1선택 <select name="tam0">${tamOpts}</select></label><label>탐구 제2선택 <select name="tam1">${tamOpts}</select></label></div>` : ''}
-    ${cfg.sys === 'y28' ? `<label id="math-layout" hidden>수학 답안지 배열 <select name="mathLayout" disabled aria-describedby="math-layout-note"><option value="sample28">2028 공개 예시 · 22~30번 단답형</option><option value="practice">기존 배열 연습 · 16~22, 29~30번 단답형</option></select><small id="math-layout-note" class="muted">예시문항의 배열입니다. 실제 수능의 문항별 형식은 확정 안내를 확인하세요.</small></label>` : ''}
+    ${cfg.sys === 'y28' ? `<label id="math-layout" hidden>수학 문제지 종류 <select name="mathLayout" disabled aria-describedby="math-layout-note"><option value="practice">기출·사설 문제지 (단답 16~22, 29~30번)</option><option value="sample28">2028 예시 문항 (단답 22~30번)</option></select><small id="math-layout-note" class="muted">풀 문제지에 맞춰 고릅니다. 실제 2028 수능의 배열은 확정 전입니다.</small></label>` : ''}
     ${cfg.sys === 'y28' ? `<label id="lang2-option" hidden>5교시 선택과목 <select name="lang2Choice" disabled aria-describedby="lang2-note"><option value="">미선택 · 일반 연습</option>${LANG2_28.map(n=>`<option value="${n}">${n}</option>`).join('')}</select><small id="lang2-note" class="muted">선택하면 다른 외국어 시험과 정답·성적을 나누어 관리합니다.</small></label>` : ''}
     <div class="stage-schedule" id="exam-schedule"></div>
     ` : `
@@ -112,6 +141,7 @@ export function setup() {
     <div class="row"><label>안내방송 <select name="voice" aria-describedby="voice-hint"><option value="on">${mode === 'naesin' ? '연습 방송' : '원본 우선'}</option><option value="original">실제 녹음만</option><option value="bell">타종만</option><option value="off">화면 안내만</option></select></label>
     <label>본령 전 대기 <select name="prep"><option value="0">바로 시작</option><option value="60">1분</option><option value="300">5분</option>${mode === 'suneung' ? '<option value="pre">예비령부터</option><option value="in">입실 안내부터</option>' : ''}</select></label></div>
     <p class="stage-hint" id="voice-hint"></p>
+    <p class="stage-hint" id="original-count"></p>
     <div class="row"><label>주변 소리 <select name="noise" aria-describedby="mix-note"><option value="off">끄기</option><option value="normal">기본 음량</option><option value="custom">내 소리</option></select></label>
     <label>소음 빈도 <select name="nstep"><option value="">설정대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <p class="stage-hint" role="status" id="mix-note" hidden></p>
@@ -168,7 +198,8 @@ export function setup() {
   // 시작 버튼 옆에는 미리듣기 과목이 아니라 실제 응시 범위의 핵심 방송 파일 존재 여부를 알립니다.
   const paintAudioReadiness = () => {
     const el = $('#exam-audio-readiness'); if (!el || !f.isConnected) return;
-    const fields = f.elements, voice = fields.voice.value;
+    const fields = f.elements, voice = fields.voice.value, count = $('#original-count');
+    if (count) count.textContent = '';
     let text = '', caution = false;
     if (voice !== 'off' && !broadcastLevel()) { text = '방송 음량 0% · 화면 안내'; caution = true; }
     else if (voice === 'bell') text = '방송 · 타종만';
@@ -177,12 +208,14 @@ export function setup() {
       const ids = fields.scope.value === 'one' ? [fields.subject.value] : dayForSetup(fields.scope.value).filter(x => x.key).map(x => x.key);
       // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
       const states = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => originalAvailability(key, e)));
-      const ready = states.filter(v => v === 'ready').length, total = states.length, ratio = `${ready}/${total}`;
+      const ready = states.filter(v => v === 'ready').length, total = states.length;
+      if (count && !states.includes('checking')) count.textContent = `본령·종료령 원본 파일 ${ready}/${total}`;
       if (states.includes('checking')) text = '핵심 원본 파일 확인 중';
       else if (states.includes('storage')) { text = '원본 저장소 확인 실패 · '+(voice === 'original' ? '화면 안내' : '대체 안내'); caution = true; }
       else if (states.includes('disabled')) { text = '원본 사용 꺼짐 · '+(voice === 'original' ? '화면 안내' : '연습 방송'); caution = voice === 'original'; }
-      else if (ready === total) text = `핵심 원본 파일 ${ratio} · 2021 녹음`;
-      else { text = `핵심 원본 파일 ${ratio} · ${voice === 'original' ? '화면 안내 포함' : ready ? '대체 안내 포함' : '연습 방송'}`; caution = voice === 'original'; }
+      else if (ready === total) text = '원본 방송으로 진행합니다 (2021 녹음)';
+      else if (voice === 'original') { text = ready ? '원본 없는 안내는 화면 안내' : '원본 파일 없음 · 화면 안내'; caution = true; }
+      else text = ready ? '원본 없는 안내는 연습용 방송' : '연습용 방송으로 진행합니다';
       el.title = '본령·종료령 원본 파일 보관 상태(영어 본령 듣기 음원 제외). 실제 2021학년도 녹음으로 재생을 보장하지 않습니다.';
     }
     if (el.textContent !== text) el.textContent = text;

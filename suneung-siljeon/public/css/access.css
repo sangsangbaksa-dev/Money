@@ -19,12 +19,12 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-poster:before{content:"";position:absolute;pointer-events:none;z-index:-1;inset:20% 0 0;
   background-image:linear-gradient(#5787ed22 1px,transparent 1px),linear-gradient(90deg,#5787ed22 1px,transparent 1px);
   background-size:32px 32px;mask-image:linear-gradient(175deg,transparent 0%,#0008 55%,#000)}
-.access-caption:after{content:"";height:15px;width:12px;flex:none;margin-inline:65px 20px;border-radius:50%;background:var(--access-orange);transform:rotate(-8deg);
-  box-shadow:19px 0 0 -2px var(--access-paper),19px 0 0 #a1b4e7,-19px 0 0 -2px var(--access-paper),-19px 0 0 #a1b4e7,-38px 0 0 -2px var(--access-paper),-38px 0 0 #a1b4e7,-57px 0 0 -2px var(--access-paper),-57px 0 0 #a1b4e7}
 .access-caption{display:flex;align-items:center;justify-content:space-between;margin:0 0 15px;color:#2145be;font-size:14px;font-weight:710;letter-spacing:-.01em}
 .access-poster h2{font-size:clamp(33px,3.45vw,47px);line-height:1.19;letter-spacing:-.052em;font-weight:810}
 .access-poster em{font-style:normal;color:var(--access-blue)}
 .access-buddy{display:block;align-self:center;width:94%;max-width:clamp(244px,37vh,324px)}
+.access-buddy,.access-mini{position:relative}
+:is(.access-buddy,.access-mini) .m3d{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
 .access-buddy img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 12px #224aaf1c)}
 .access-sample{justify-content:space-between;gap:12px;color:var(--access-ink);background:white;border-radius:18px;
   box-shadow:0 6px 18px #214f9c10;padding:15px 18px 15px 22px;transition:box-shadow .2s}
@@ -37,7 +37,7 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-tabs button{flex:1;min-height:44px;color:var(--ink2);font-weight:640;font-size:16px;border-radius:11px}
 .access-tabs button[aria-selected=true]{background:var(--card);color:var(--acctx);font-weight:780;box-shadow:0 2px 5px #152b6512}
 .access-form #access-panel{display:grid;gap:14px}
-.access-intro>img{display:none}
+.access-intro>.access-mini{display:none}
 .access-intro h1{font-size:clamp(24px,2.2vw,31px);line-height:1.3;font-weight:800;letter-spacing:-.045em}
 .access-intro p{color:var(--ink2);font-size:15px;line-height:1.5;margin:5px 0 2px}
 .access-form .kindpick{align-items:center;margin:0;gap:8px;min-width:0}
@@ -90,7 +90,6 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-box{gap:32px}
   .access-poster{padding-inline:24px;border-radius:23px}
   .access-poster h2{font-size:clamp(29px,3.65vw,33px)}
-  .access-caption:after{margin-inline:53px 16px;transform:rotate(-8deg) scale(.83)}
   .access-sample{padding:14px 15px}
   .access-sample small{font-size:13px}
   .access-sample .ic{width:38px;height:38px;padding:9px}
@@ -106,7 +105,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-form{gap:16px;margin:0;max-width:none}
   .access-form #access-panel{gap:12px}
   .access-intro{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .access-intro>img{display:block;width:clamp(50px,16vw,70px);height:auto;flex:none}
+  .access-intro>.access-mini{display:block;width:clamp(50px,18vw,76px);aspect-ratio:1;flex:none}
   .access-intro h1{font-size:clamp(21px,6vw,25px)}
   .access-intro p{font-size:14px}
   .access-form .access-field input{min-height:46px}
@@ -115,7 +114,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
 }
 @media(max-width:374px){
   body.guest[data-view=account] #app:has(.access-box){padding-inline:14px}
-  .access-intro>img{width:48px}
+  .access-intro>.access-mini{width:48px}
   .access-intro p{font-size:13px}
   .access-nav{padding-bottom:10px}
   .access-demo{padding-inline:9px}
@@ -124,7 +123,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
 }
 @media(max-width:319px){
   body.guest[data-view=account] #app:has(.access-box){padding-inline:10px}
-  .access-intro>img{display:none}
+  .access-intro>.access-mini{display:none}
   .access-nav .access-demo{justify-content:center}
   .access-nav .access-demo,.access-nav .btn{flex-grow:1}
   .access-nav .access-name{margin-right:auto}
@@ -137,7 +136,6 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
 @media(prefers-color-scheme:dark){
   .access-poster{background:linear-gradient(148deg,#182e5b,#234794 72%,#1d386e);color:#fff}
   .access-caption,.access-poster em{color:#bcd3ff}
-  .access-caption:after{--access-paper:#1c366d}
   .access-buddy img{filter:drop-shadow(0 12px 8px #0b1c481e)}
   .access-sample:focus-visible{outline-color:#fff}
 }
@@ -201,6 +199,19 @@ body[data-view=welcome] .access-nav .btn{min-height:44px;text-decoration:none;pa
   .install-choices .ic:first-child{width:32px;height:32px;padding:6px}
   .install-choices small{font-size:12px}
   .install-choices b{font-size:15px}
-  .lp-plans .card{min-width:0;padding:14px 10px}
-  .lp-plans .btn.pri{padding-inline:6px;font-size:14px}
 }
+
+/* 간편 로그인: 폼 맨 아래. 각 회사의 로그인 단추 색을 따릅니다 */
+.access-social{display:grid;gap:10px;margin-top:6px;padding-top:16px;border-top:1px solid var(--line)}
+.access-social h2{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+.access-social>div{display:grid;gap:8px}
+.access-social button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#1f1f1f;font-size:15px;font-weight:650}
+.access-social button svg{width:20px;height:20px;flex:none}
+.access-social [data-social=kakao]{background:#fee500;border-color:#fee500;color:#191600}
+.access-social [data-social=facebook]{background:#1467d8;border-color:#1467d8;color:#fff}
+.access-social button:disabled{background:var(--soft);border-color:var(--line);color:var(--ink2);opacity:1;cursor:default}
+.access-social button:disabled svg{filter:grayscale(1);opacity:.6}
+.access-social small{font-size:12.5px;font-weight:500}
+.access-social p{margin:0;font-size:13px;line-height:1.55;color:var(--ink2);word-break:keep-all}
+
+.access-mini img{width:100%;height:100%;object-fit:contain}

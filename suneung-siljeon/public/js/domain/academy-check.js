@@ -75,3 +75,13 @@ export function rushTail(x, got) {
   if (got.length >= 2 && [...same.values()].some(c => c * 2 > got.length)) return [];
   return out.sort((p, q) => q.len - p.len);
 }
+
+// 사진으로 읽은 답에서 빈칸인 문항을 한 줄로. 셋 넘게 이어지면 "21~30번"처럼 묶어요. 빈칸이 없으면 ''
+export function blankNote(qs) {
+  const out = [];
+  for (let i = 0; i < qs.length; i++) {
+    let j = i; while (j + 1 < qs.length && qs[j + 1] === qs[j] + 1) j++;
+    if (j - i >= 2) { out.push(`${qs[i]}~${qs[j]}`); i = j; } else out.push(`${qs[i]}`);
+  }
+  return out.length ? `${out.join(', ')}번 빈칸` : '';
+}

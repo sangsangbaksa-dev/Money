@@ -32,9 +32,9 @@ try {
       ok('하루 안에 끝난 집중은 그대로', c.length === 1 && c[0][0] === '2026-12-31' && c[0][1] === 1500, JSON.stringify(c));
     })(),
     (async () => {
-      const p = await page({ records: [rec('r0', { wrong: [3, 7, 9].map(q => ({ q, a: '1', k: '2' })) })] }); await p.go('st-wrongq'); await p.clock.runFor(600);
-      await p.dblclick('#st-wqok'); const one = (await p.ls('st.reviewLog')).length; await p.clock.runFor(600); await p.click('#st-wqok');
-      ok('다시 맞힘을 두 번 눌러도 한 문제만', one === 1 && (await p.ls('st.reviewLog')).length === 2, String(one));
+      const p = await page({ records: [rec('r0', { wrong: [3, 7, 9].map(q => ({ q, a: '1', k: '2' })) })] }); await p.go('notes'); await p.clock.runFor(600);
+      await p.dblclick('.nlist .note [data-try="2"]'); const one = (await p.ls('st.reviewLog')).length; await p.clock.runFor(2000); await p.click('.nlist .note [data-try="2"]');
+      ok('답을 두 번 눌러도 한 문제만', one === 1 && (await p.ls('st.reviewLog')).length === 2, String(one));
     })(),
     (async () => {
       const p = await page({ records: [rec('a', { subject: '사회', score: 15, max: 20 })], goals: { dday: { label: '수능', date: '' }, targets: { 사회: 90 } } }); await p.go('goals');

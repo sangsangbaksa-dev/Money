@@ -1,0 +1,140 @@
+/* 수능 답안지. 평가원 연습용 답안지에서 잰 좌표(용지 1382 × 1065)를 --p 단위로 그대로 옮깁니다. */
+.omr.sheet.real{--p:calc(100cqw / 1382);--line:max(1px,calc(1.6 * var(--p)));--hair:color-mix(in srgb,var(--omr) 55%,#fff);--tint:color-mix(in srgb,var(--omr) 11%,#fff);--ink:#1a1c22;border-radius:2px;line-height:1.2;letter-spacing:-.02em;word-break:keep-all}
+.real .sx{left:calc(var(--x) * var(--p));top:calc(var(--y) * var(--p));width:calc(var(--w) * var(--p));height:calc(var(--h) * var(--p));box-sizing:border-box}
+.real i{font-style:normal}
+.real :is(.namebox,.idbox,.hwbox,.supervisor,.sign,.formbox,.col,.sq,.sbox){border:var(--line) solid var(--omr);border-radius:calc(7 * var(--p));background:#fff;padding:0;overflow:clip}
+.real .ftime i{position:absolute;left:calc(var(--x) * var(--p));top:calc(var(--y) * var(--p));width:calc(var(--w) * var(--p));height:calc(var(--h) * var(--p));background:#17181c}
+.real .ftime i.e{background:var(--omr)}
+
+/* 표제 */
+.real .fyear{font-size:calc(25 * var(--p));font-weight:600;line-height:calc(30 * var(--p));white-space:nowrap;letter-spacing:-.035em}
+.real .sh1 .sh2{margin:0;height:100%;gap:calc(8 * var(--p));align-items:center}
+.real.sheet .per{width:calc(52 * var(--p));height:calc(52 * var(--p));border:max(1.5px,calc(2.6 * var(--p))) solid var(--omr);font:800 calc(37 * var(--p))/1 var(--font);background:none}
+.real .sh2 em{font-size:calc(21 * var(--p));font-weight:600;margin:0 calc(8 * var(--p)) 0 0;align-self:center;white-space:nowrap}
+.real .stt{font-size:calc(40 * var(--p));font-weight:800;letter-spacing:.32em;white-space:nowrap;margin-right:-.32em}
+.real[data-sub=tam] .stt[data-len="4"]{letter-spacing:.5em;margin-right:-.5em}
+.real .stt[data-len="5"]{letter-spacing:.09em}.real .stt[data-len="6"]{letter-spacing:.02em;font-size:calc(35 * var(--p))}
+.real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.05em;font-size:calc(31 * var(--p));margin:0}
+.real .snote{font-size:calc(14 * var(--p));line-height:calc(15.4 * var(--p));letter-spacing:.03em;color:var(--omr);white-space:nowrap}
+.real.sheet .snote.top{color:var(--ink);font-size:calc(17 * var(--p));line-height:calc(21.4 * var(--p));font-weight:500;letter-spacing:-.045em}
+.real .snote.top p{margin:0}.real .snote.top u{font-weight:800;text-underline-offset:.15em}
+
+/* 결시자 확인 · 감독관 확인 */
+.real .supervisor{display:grid;grid-template:calc(29 * var(--p)) 1fr/1fr calc(78 * var(--p));color:var(--omr)}
+.real .supervisor b{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:calc(9 * var(--p));margin:0;padding:0;border-bottom:var(--line) solid var(--hair);background:var(--tint);font-size:calc(20 * var(--p));letter-spacing:.06em}
+.real .supervisor small{font-size:calc(14 * var(--p));letter-spacing:-.03em;font-weight:600}
+.real .supervisor p{margin:0;padding:0 0 0 calc(11 * var(--p));align-self:center;font-size:calc(17 * var(--p));line-height:calc(21 * var(--p));letter-spacing:-.005em;color:inherit}
+.real .supervisor span{display:grid;place-items:center;border-left:max(1px,var(--p)) solid var(--hair)}
+.real .sign{display:grid;grid-template-columns:calc(65 * var(--p)) calc(75 * var(--p)) 1fr;color:var(--omr)}
+.real .sign>i{display:grid;align-content:center;padding:0;border-right:max(1px,var(--p)) solid var(--hair);background:var(--tint);font-size:calc(19 * var(--p));line-height:calc(27 * var(--p));font-weight:700;text-align:center}
+.real .sign>i small{font-size:calc(11 * var(--p));line-height:calc(14 * var(--p));letter-spacing:-.08em}
+.real .sign>span{position:relative;display:grid;place-content:center;border-right:max(1px,var(--p)) solid var(--hair);font-size:calc(15.5 * var(--p));line-height:calc(18 * var(--p));color:inherit}
+.real .sign>span::before,.real .sign>span::after{content:"";position:absolute;top:32%;bottom:32%;left:calc(9 * var(--p));width:calc(6 * var(--p));border-left:max(1px,var(--p)) solid var(--omr);border-radius:50%}
+.real .sign>span::after{left:auto;right:calc(9 * var(--p));transform:scaleX(-1)}
+.real .sign p{margin:0;padding:0 calc(3 * var(--p)) 0 calc(9 * var(--p));align-self:center;color:inherit;font-size:calc(17.5 * var(--p));line-height:calc(22 * var(--p));letter-spacing:-.02em}
+
+/* 필적 확인란 · 성명 */
+.real .hwbox{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:calc(65 * var(--p)) 1fr;gap:0;min-width:0}
+.real .hwbox>i,.real .nr i{display:grid;place-items:center;text-align:center;border-right:max(1px,var(--p)) solid var(--hair);background:var(--tint);color:var(--omr);font-size:calc(20 * var(--p));line-height:calc(28 * var(--p));font-weight:700;letter-spacing:0;padding:0}
+.real .hwin,.real .nmin{position:relative;display:block;min-width:0;height:100%;padding:0}
+.real .hwin::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:max(1px,var(--p)) dashed var(--hair);pointer-events:none;z-index:1}
+.real .hwin textarea,.real .nmin input{display:block;box-sizing:border-box;width:100%;height:100%;min-height:0!important;margin:0;border:0;border-radius:0;background:none;box-shadow:none;resize:none;overflow:hidden;color:#15161a;font-family:var(--font);font-weight:500}
+.real .hwin textarea{padding:0 calc(8 * var(--p));font-size:calc(22 * var(--p));line-height:calc(35 * var(--p));letter-spacing:-.01em}
+.real .nmin input{padding:0 calc(10 * var(--p));font-size:calc(23 * var(--p));text-align:left}
+.real .candidate-name{border-radius:calc(7 * var(--p)) calc(7 * var(--p)) 0 0;border-bottom:0}
+.real.sheet .candidate-name{grid-template-rows:minmax(0,1fr)}
+.real .candidate-name .nr{height:100%;grid-template-rows:minmax(0,1fr);grid-template-columns:calc(65 * var(--p)) 1fr}
+.real .ink-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.real .ink-layer path{fill:none;stroke:#15161a;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+[data-pen] .ink-layer{pointer-events:auto;touch-action:none;cursor:crosshair}
+[data-pen] .real [data-ink]{box-shadow:inset 0 0 0 2px var(--acc)}
+
+/* 수험번호 */
+.real .idbox{display:grid;grid-template-rows:calc(26 * var(--p)) 1fr;border-radius:0 0 calc(7 * var(--p)) calc(7 * var(--p))}
+.real .bh{display:flex;align-items:center;justify-content:center;font-size:calc(19 * var(--p));font-weight:600;letter-spacing:.62em;padding-left:.62em;border-bottom:max(1px,var(--p)) solid var(--omr);background:var(--tint)}
+.real .idbox .digits{position:relative;display:grid;grid-template-columns:repeat(4,1fr) calc(25.6 * var(--p)) repeat(4,1fr);height:100%}
+.real .idbox .digits::before{content:"";position:absolute;inset:calc(5 * var(--p)) 0 auto;height:calc(38 * var(--p));border:max(1px,var(--p)) solid var(--omr);border-width:max(1px,var(--p)) 0;pointer-events:none}
+.real .idbox .digits::after{content:"";position:absolute;inset:calc(47 * var(--p)) 0 auto;border-top:max(1px,var(--p)) solid var(--omr);pointer-events:none}
+.real .idbox .dcol{position:relative;display:block;padding:0;border-right:max(1px,var(--p)) dashed var(--hair);min-width:0}
+.real .idbox .dcol:nth-child(even){border-right-style:solid}.real .idbox .dcol:nth-child(8){border-right-style:dashed}.real .idbox .dcol:is(:nth-child(6),:nth-child(8)){border-right-style:dashed}.real .idbox .dcol:is(:nth-child(7)){border-right-style:solid}.real .idbox .dcol:last-child{border-right:0}
+.real .dcol>i{display:none}
+/* 앱 공통 입력칸 높이(48px)가 답안지 안의 작은 칸에 걸리면 아래 동그라미를 덮습니다 */
+#app .omr.sheet input{min-height:0}
+.real.sheet input.wr{position:absolute;z-index:3;inset:calc(6 * var(--p)) 0 auto;width:100%;height:calc(36 * var(--p));min-height:0;margin:0;padding:0;border:0;background:none;text-align:center;font:600 calc(23 * var(--p))/1 var(--font);color:#15161a}
+.real .dash{position:relative;display:block;width:auto;padding:0;border-right:max(1px,var(--p)) solid var(--hair);font-size:calc(17 * var(--p));color:var(--omr)}
+.real .dash i{position:absolute;left:22%;right:22%;top:calc(24 * var(--p));border-top:max(1px,calc(1.2 * var(--p))) solid var(--omr)}.real .dash i+i{top:calc(250 * var(--p))}
+
+/* 동그라미 */
+.real.sheet :is(.b,.b.d){width:calc(11.5 * var(--p));height:calc(18 * var(--p));margin:0;border:max(.7px,calc(1.1 * var(--p))) solid var(--ob);border-radius:calc(6 * var(--p));font-size:calc(12.5 * var(--p));font-weight:500;letter-spacing:0}
+.real.sheet .b.on{background:var(--mark);border-color:var(--mark);color:var(--mark);box-shadow:0 0 0 calc(1.2 * var(--p)) var(--mark)}
+.real .b.d{position:absolute;left:50%;transform:translateX(-50%)}
+.real .idbox .b.d{top:calc((53.4 + 42.06 * var(--d)) * var(--p))}
+.real .b.d::after{inset:calc(-12 * var(--p)) calc(-6.8 * var(--p))}
+.real .r .b::after{inset:calc(-12 * var(--p)) calc(-6.8 * var(--p))}
+
+/* 문형 */
+.real .forms{display:block}
+.real .formbox{display:block;position:relative;height:100%}
+.real.sheet[data-sub] .formbox>i{height:calc(47 * var(--p));display:grid;place-items:center;border-bottom:max(1px,var(--p)) solid var(--hair);background:var(--tint);font-size:calc(21 * var(--p));font-weight:700;letter-spacing:0}
+.real.sheet .chip{position:absolute;left:0;right:0;top:calc(66 * var(--p));display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:calc(4 * var(--p));min-height:0;height:calc(38 * var(--p));padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:calc(17 * var(--p));font-weight:600;letter-spacing:-.06em;color:var(--omr)}
+.real.sheet .chip+.chip{top:calc(129 * var(--p))}
+.real .chip .b::after{inset:calc(-10 * var(--p))}
+
+/* 객관식 답란 */
+.real.sheet .sx.sx.col{display:grid;grid-template-rows:calc(var(--hd) * var(--p));grid-auto-rows:calc(42.1 * var(--p));align-content:start}
+.real.sheet .colh{display:grid;grid-template-columns:calc(var(--n) * var(--p)) 1fr;padding:0;background:var(--tint);border-bottom:max(1px,var(--p)) solid var(--omr);color:var(--omr);font-size:calc(20 * var(--p));font-weight:600;letter-spacing:0}
+.real.sheet .colh span:first-child{border-right:max(1px,var(--p)) solid var(--hair);font-size:calc(18 * var(--p));letter-spacing:-.06em}
+.real.sheet .colh span:last-child{letter-spacing:2.2em;padding-left:2.1em}
+.real.sheet .colh.grouped{grid-template-rows:calc(26 * var(--p)) 1fr;font-size:calc(18 * var(--p))}
+.real.sheet .low .colh.grouped{grid-template-rows:calc(23 * var(--p)) 1fr}
+.real .common{display:grid;place-items:center;pointer-events:none;background:var(--tint);color:var(--omr);font-size:calc(21 * var(--p));font-weight:600;letter-spacing:1.45em;padding-left:1.45em}
+.real.sheet .colgroup{align-self:stretch;grid-column:1/-1;display:grid;place-items:center;border-bottom:max(1px,var(--p)) solid var(--hair);font-size:calc(20 * var(--p));font-weight:700;letter-spacing:.12em;color:inherit}
+.real.sheet .pick .colgroup{color:var(--ink)}
+.real.sheet .r{position:relative;display:grid;grid-template-columns:calc(var(--n) * var(--p)) repeat(5,calc(25.2 * var(--p)));justify-items:center;align-items:center;padding:0;border:0;min-height:0}
+.real.sheet .r>.b:first-of-type{margin:0}
+.real.sheet .r .b{translate:calc(6.5 * var(--p)) 0}
+.real.sheet .r.five:not(:last-child){border-bottom:max(1px,var(--p)) solid var(--omr)}
+.real.sheet .r>:is(.n,.n0){place-self:stretch;display:grid;place-items:center;border-right:max(1px,var(--p)) solid var(--hair);box-shadow:none;background:var(--tint);color:var(--omr);font-size:calc(18.5 * var(--p));font-weight:450;letter-spacing:-.03em}
+.real.sheet .r.five>:is(.n,.n0){font-size:calc(21 * var(--p));font-weight:700}
+.real.sheet .r.cur{background:#fff5d2}.real.sheet .r.cur>.n{background:color-mix(in srgb,var(--omr) 24%,#fff)}
+.real.sheet .r .hint{position:absolute;right:calc(2 * var(--p));top:50%;transform:translateY(-50%);font-size:calc(15 * var(--p));font-weight:700}
+.real .joinl{border-radius:calc(7 * var(--p)) 0 calc(7 * var(--p)) calc(7 * var(--p))}
+.real .joinr{border-radius:0 calc(7 * var(--p)) calc(7 * var(--p)) 0}.real .joinm{border-radius:0}
+.real :is(.joinr,.joinm){border-left:0}
+.real .side .b{cursor:default;opacity:.75}
+
+/* 단답형 */
+.real .sx.sq{display:block}
+.real.sheet .sqh{position:relative;display:flex;align-items:center;justify-content:center;height:calc(23 * var(--p));padding:0;background:var(--tint);border-bottom:max(1px,var(--p)) solid var(--hair);color:var(--omr);font-size:calc(19 * var(--p));font-weight:600}
+.real.sheet .sqh .n,.real .sqh .bn{font-size:calc(19 * var(--p));font-weight:600;box-shadow:none;color:inherit}
+.real .sqh .hint{position:absolute;right:calc(3 * var(--p));font-size:calc(14 * var(--p));font-weight:700}
+.real .sd{display:grid;grid-template-columns:repeat(3,1fr);height:calc(439 * var(--p));padding:0}
+.real .sq .dcol{position:relative;display:block;border-right:max(1px,var(--p)) dashed var(--hair);padding:0}
+.real .sq .dcol:last-child{border-right:0}
+.real .sq .dcol>i{display:grid;box-sizing:border-box;width:100%;place-items:center;height:calc(20 * var(--p));min-height:0;border-bottom:max(1px,var(--p)) solid var(--hair);background:var(--tint)!important;color:var(--omr)!important;font-size:calc(15 * var(--p))!important;font-weight:500}
+.real .sq .b.d{top:calc((29 + 42.1 * var(--d)) * var(--p))}
+.real .sq output{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.real.sheet .dcol.taping::after{top:calc(22 * var(--p));font-size:max(9px,calc(13 * var(--p)))}
+
+/* 안내 칸 */
+.real.sheet .sbox:not(.supervisor){color:var(--ink);font-size:calc(17.5 * var(--p));line-height:calc(27 * var(--p));letter-spacing:-.02em}
+.real .sbox:not(.supervisor) p{margin:0;position:relative}
+.real.sheet .tnote{display:block;padding:calc(34 * var(--p)) calc(12 * var(--p));background:var(--tint);color:var(--ink);text-align:justify;word-break:normal}
+.real .no{padding-left:calc(18 * var(--p))}
+.real .no::before{content:attr(data-no);position:absolute;left:0}
+.real.sheet .sbox.hint2:not(.supervisor){padding:calc(6 * var(--p)) calc(3 * var(--p));color:var(--omr);font-size:calc(16.5 * var(--p));line-height:calc(23 * var(--p));letter-spacing:-.05em;text-align:left}
+.real .hint2 .no{padding-left:calc(14 * var(--p))}.real .hint2 .no+.no{margin-top:calc(22 * var(--p))}
+.real.sheet .sbox.rules{padding:calc(16 * var(--p)) calc(11 * var(--p))}
+.real.sheet .rules b{display:block;margin:0 0 calc(12 * var(--p));padding:0;border:0;color:var(--ink);font-size:calc(20 * var(--p));text-align:center}
+.real .rules p{margin-bottom:calc(20 * var(--p))!important}.real .rules p:has(+.strong){margin-bottom:calc(8 * var(--p))!important}.real .rules .strong{font-weight:750}
+.real.sheet .sbox.showto:not(.supervisor){padding:0 calc(14 * var(--p));line-height:calc(23.5 * var(--p));font-size:calc(17 * var(--p))}
+.real.sheet .showto>b:first-child{display:grid;place-items:center;height:calc(43 * var(--p));margin:0 calc(-14 * var(--p)) calc(14 * var(--p));padding:0;border-bottom:max(1px,var(--p)) solid var(--omr);background:var(--tint);color:var(--ink);font-size:calc(19 * var(--p));font-weight:600}
+.real .showto p{margin-bottom:calc(14 * var(--p))!important}
+.real .dot{padding-left:calc(14 * var(--p))}.real .dot::before{content:"·";position:absolute;left:0;font-weight:800}
+.real .showto u{text-decoration:none;border:max(1px,var(--p)) solid var(--ink);padding:0 calc(4 * var(--p))}
+.real.sheet .showto .ex{display:inline-grid;place-items:center;width:calc(12 * var(--p));height:calc(17 * var(--p));margin:0;padding:0;border:max(1px,var(--p)) solid var(--ink);border-radius:calc(6 * var(--p));font-size:calc(11.5 * var(--p));font-weight:500;line-height:1;color:var(--ink);vertical-align:-.1em}
+.real .sfoot{display:grid;place-items:center end;font-size:calc(19 * var(--p));font-weight:700;color:var(--omr)}
+.real .sfoot.start{place-items:center start}
+
+/* 옮겨 적기 전에는 답안지의 왼쪽(인적사항)만 보입니다. */
+.omr.sheet.real.identity-only{--p:calc(100cqw / 440);aspect-ratio:440/1020!important;width:min(100%,520px)!important;margin:auto}

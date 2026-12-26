@@ -1,7 +1,7 @@
 // 수능실전 기능 모듈: life (마음·생활)
 // 컨디션 일지, 생활 리듬, 긴장 풀기 호흡 (한 줄 다짐·회고, 성장 카드, 데이터 관리는 life2.js). 아이콘 6개는 전부 여기서 등록해요.
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, studyLog, today, addDays, dayDiff, hm, pad, num, isObj, isDay } = api;
+  const { store, app, $, $$, esc, head, toast, ask, studyLog, today, addDays, dayDiff, hm, pad, num, isObj, isDay, shortDay } = api;
 
   api.addIcon('lf-mood', '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/>');
   api.addIcon('lf-moon', '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>');
@@ -22,7 +22,6 @@ export function register(api) {
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
   const studyByDay = () => { if (api.dayTotals) return api.dayTotals(400); const m = {}; studyLog().forEach(x => { m[x.date] = (m[x.date] || 0) + x.sec; }); return m; }; // 초 단위, 홈과 같은 기준(포모도로 포함)
   const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
-  const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const wd = d => { const [y, m, dd] = d.split('-').map(Number); return WD[new Date(y, m - 1, dd).getDay()]; };
   const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
@@ -30,7 +29,7 @@ export function register(api) {
   const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? (+m[1]) * 60 + (+m[2]) : null; };
   const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const empty = text => `<div class="empty lf-empty"><p>${text}</p></div>`;
-  const dayTitle = d => d === today() ? '오늘' : `${md(d)} (${wd(d)})`;
+  const dayTitle = d => d === today() ? '오늘' : `${shortDay(d)} (${wd(d)})`;
 
   // ───────── 1. 컨디션 일지 ─────────
   const MOOD = ['', '아주 나쁨', '나쁨', '보통', '좋음', '아주 좋음'];
@@ -71,8 +70,8 @@ export function register(api) {
         ${barChart(days, days.map(d => (sb[d] || 0) / 3600), days.map(d => hasSleep(data[d]) ? +data[d].s : null))}
       </section>
       ${insight(data, sb)}
-      <section class="card"><div class="ch"><h3>최근 기록</h3></div><ul class="lf-list">${Object.keys(data).sort().reverse().slice(0, 10).map(d => `<li><button class="lf-li" data-mday="${d}"><b>${md(d)} ${wd(d)}</b><span>기분 ${num(data[d].m) || '-'} · 집중 ${num(data[d].f) || '-'} · 수면 ${hasSleep(data[d]) ? +data[d].s : '-'}시간 · 공부 ${hm(sb[d] || 0)}</span>${data[d].n ? `<small>${esc(data[d].n)}</small>` : ''}</button></li>`).join('')}</ul></section>`
-      : `<section class="card">${empty('아직 기록이 없습니다. 하루 10초면 됩니다. 일주일만 모아도 잠과 공부 시간의 관계가 보이기 시작합니다.')}</section>`}`;
+      <section class="card"><div class="ch"><h3>최근 기록</h3></div><ul class="lf-list">${Object.keys(data).sort().reverse().slice(0, 10).map(d => `<li><button class="lf-li" data-mday="${d}"><b>${shortDay(d)} ${wd(d)}</b><span>기분 ${num(data[d].m) || '-'} · 집중 ${num(data[d].f) || '-'} · 수면 ${hasSleep(data[d]) ? +data[d].s : '-'}시간 · 공부 ${hm(sb[d] || 0)}</span>${data[d].n ? `<small>${esc(data[d].n)}</small>` : ''}</button></li>`).join('')}</ul></section>`
+      : `<section class="card">${empty('아직 기록이 없습니다.')}</section>`}`;
 
     const pick = k => $$(`[data-${k}]`).forEach(b => b.onclick = () => {
       st[k] = +b.dataset[k];
@@ -97,13 +96,13 @@ export function register(api) {
       store.set('lf.mood', all); toast('저장했습니다.'); moodView(day);
     };
     const del = $('#lfmDel');
-    if (del) del.onclick = async () => { if (!await ask(`${md(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${shortDay(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
     $$('[data-mday]').forEach(b => b.onclick = () => move(b.dataset.mday));
   }
 
   function insight(data, sb) {
     const ds = Object.keys(data).filter(d => hasSleep(data[d]));
-    if (ds.length < 5) return `<section class="card lf-note"><p class="muted">수면 기록이 5일 넘게 모이면, 충분히 잔 날과 아닌 날의 공부 시간을 비교해 드립니다. (지금 ${ds.length}일)</p></section>`;
+    if (ds.length < 5) return `<section class="card lf-note"><p class="muted">수면 기록이 5일 모이면 공부 시간과 비교합니다. 지금 ${ds.length}일입니다.</p></section>`;
     const good = ds.filter(d => +data[d].s >= 7), bad = ds.filter(d => +data[d].s < 7);
     const sA = avg(good.map(d => sb[d] || 0)), sB = avg(bad.map(d => sb[d] || 0));
     const fA = avg(good.map(d => num(data[d].f)).filter(Boolean)), fB = avg(bad.map(d => num(data[d].f)).filter(Boolean));
@@ -122,11 +121,11 @@ export function register(api) {
     const y = v => T + (H - T - B) * (1 - (v - 1) / 4);
     let g = '';
     for (let v = 1; v <= 5; v++) g += `<line class="lf-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-    days.forEach((d, i) => { if (i % 7 === 1 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${md(d)}</text>`; });
+    days.forEach((d, i) => { if (i % 7 === 1 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 ? 'end' : 'middle'}">${shortDay(d)}</text>`; });
     series.forEach((s, k) => {
       let path = '', pen = false;
       s.forEach((v, i) => { if (v == null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-      g += `<path class="lf-ln lf-s${k + 1}" d="${path}"/>` + s.map((v, i) => v == null ? '' : `<circle class="lf-pt lf-s${k + 1}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${md(days[i])} ${k ? '집중도' : '기분'} ${v}</title></circle>`).join('');
+      g += `<path class="lf-ln lf-s${k + 1}" d="${path}"/>` + s.map((v, i) => v == null ? '' : `<circle class="lf-pt lf-s${k + 1}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${shortDay(days[i])} ${k ? '집중도' : '기분'} ${v}</title></circle>`).join('');
     });
     return `<svg class="lf-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 30일 기분과 집중도 그래프">${g}</svg>`;
   }
@@ -139,11 +138,11 @@ export function register(api) {
     const y = v => T + (H - T - B) * (1 - v / max);
     let g = '';
     for (let v = 0; v <= max; v += max / 4) g += `<line class="lf-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}h</text>`;
-    bars.forEach((v, i) => { if (v > 0) g += `<rect class="lf-bar" x="${(x(i) - bw * 0.32).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(1, y(0) - y(v)).toFixed(1)}" rx="2"><title>${md(days[i])} 공부 ${r1(v)}시간</title></rect>`; });
-    days.forEach((d, i) => { if (i % 7 === 1 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${md(d)}</text>`; });
+    bars.forEach((v, i) => { if (v > 0) g += `<rect class="lf-bar" x="${(x(i) - bw * 0.32).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(1, y(0) - y(v)).toFixed(1)}" rx="2"><title>${shortDay(days[i])} 공부 ${r1(v)}시간</title></rect>`; });
+    days.forEach((d, i) => { if (i % 7 === 1 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 ? 'end' : 'middle'}">${shortDay(d)}</text>`; });
     let path = '', pen = false;
     line.forEach((v, i) => { if (v == null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-    g += `<path class="lf-ln lf-s1" d="${path}"/>` + line.map((v, i) => v == null ? '' : `<circle class="lf-pt lf-s1" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${md(days[i])} 수면 ${v}시간</title></circle>`).join('');
+    g += `<path class="lf-ln lf-s1" d="${path}"/>` + line.map((v, i) => v == null ? '' : `<circle class="lf-pt lf-s1" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${shortDay(days[i])} 수면 ${v}시간</title></circle>`).join('');
     return `<svg class="lf-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 30일 수면 시간과 공부 시간 그래프">${g}</svg>`;
   }
 
@@ -176,25 +175,25 @@ export function register(api) {
     const late = rec.wake ? toMin(rec.wake) - toMin(cfg.wake) : 0;
     app.innerHTML = head('생활 리듬', 'tools') + `
       <section class="card">
-        <div class="ch"><h3>오늘 ${md(t)} (${wd(t)})</h3><span class="muted">목표 기상 ${cfg.wake} · 취침 ${cfg.bed}</span></div>
+        <div class="ch"><h3>오늘 ${shortDay(t)} (${wd(t)})</h3><span class="muted">목표 기상 ${cfg.wake} · 취침 ${cfg.bed}</span></div>
         <div class="lf-row2">
           <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 입력하지 않았습니다.'}</b>
             <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 기상</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
           <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택 입력'}</b>
             <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${rec.bed || ''}" aria-label="어젯밤 잠든 시각"></div></div>
         </div>
-        ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰습니다. 이 리듬을 유지해 보세요.' : `목표보다 ${late}분 늦었습니다. 내일은 알람을 조금 앞당겨 보세요.`}</p>` : ''}
+        ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰습니다.' : `목표보다 ${late}분 늦었습니다.`}</p>` : ''}
       </section>
-      <section class="grid4 lf-tiles">
+      ${logged.length || bedLogged.length ? `<section class="grid4 lf-tiles">
         <div class="tile"><span>14일 기상 목표</span><b>${logged.length ? pct + '%' : '-'}</b><small>${kept}/${logged.length}일 지킴</small></div>
         <div class="tile"><span>연속으로 지킨 날</span><b>${streak}<small>일</small></b></div>
         <div class="tile"><span>14일 취침 목표</span><b>${bedLogged.length ? Math.round(bedKept / bedLogged.length * 100) + '%' : '-'}</b><small>${bedKept}/${bedLogged.length}일 지킴</small></div>
         <div class="tile"><span>목표 수면</span><b>${hm(dur * 60)}</b></div>
-      </section>
+      </section>` : ''}
       <section class="card">
         <div class="ch"><h3>최근 14일 기상</h3><span class="lf-legend"><i class="lf-dot ok"></i>지킴 <i class="lf-dot miss"></i>늦음 <i class="lf-dot none"></i>기록 없음</span></div>
-        ${logged.length ? `<ol class="lf-days">${rows.map(r => `<li class="${r.w == null ? 'none' : r.w ? 'ok' : 'miss'}"><span>${wd(r.d)}</span><i aria-hidden="true"></i><small>${esc(cfg.log[r.d]?.wake || '-')}</small><em class="lf-sr">${md(r.d)} ${r.w == null ? '기록 없음' : r.w ? '지킴' : '늦음'}</em></li>`).join('')}</ol>`
-        : empty('아침에 "지금 기상"를 누르면 기록이 시작됩니다. 같은 시각에 일어나는 날이 늘수록 아침 집중이 편해집니다.')}
+        ${logged.length ? `<ol class="lf-days">${rows.map(r => `<li class="${r.w == null ? 'none' : r.w ? 'ok' : 'miss'}"><span>${wd(r.d)}</span><i aria-hidden="true"></i><small>${esc(cfg.log[r.d]?.wake || '-')}</small><em class="lf-sr">${shortDay(r.d)} ${r.w == null ? '기록 없음' : r.w ? '지킴' : '늦음'}</em></li>`).join('')}</ol>`
+        : empty('일어나서 "지금 기상"을 누르면 기록됩니다.')}
       </section>
       <section class="card">
         <div class="ch"><h3>목표 시각</h3></div>
@@ -203,7 +202,6 @@ export function register(api) {
           <label class="lf-field"><span>취침</span><input type="time" id="lfsTBed" value="${cfg.bed}"></label>
           <label class="lf-field"><span>여유</span><select id="lfsTol">${[10, 15, 20, 30].map(v => `<option value="${v}" ${v === cfg.tol ? 'selected' : ''}>${v}분까지 지킴</option>`).join('')}</select></label>
         </div>
-        <p class="muted lf-small">기본값(기상 6:30)은 시험 날 첫 시험부터 머리가 깨어 있도록 앱이 추천하는 값일 뿐, 정해진 기준은 아닙니다. 내 일정에 맞게 바꿔 쓰세요.</p>
         <div class="lf-actions"><button class="btn pri" id="lfsSaveCfg">목표 저장</button></div>
       </section>`;
     const saveRec = patch => {
@@ -261,13 +259,13 @@ export function register(api) {
         </div>
         <p class="muted lf-small lf-centertx">어지럽거나 숨이 차면 바로 멈추고 편하게 숨 쉬세요.</p>
       </section>
-      <section class="grid4 lf-tiles">
+      ${total ? `<section class="grid4 lf-tiles">
         <div class="tile"><span>오늘</span><b>${num(B.log[t])}<small>회</small></b></div>
         <div class="tile"><span>지금까지</span><b>${total}<small>회</small></b></div>
-      </section>
+      </section>` : ''}
       <section class="card"><div class="ch"><h3>최근 7일</h3></div>
         ${total ? `<div class="lf-week">${days.map(d => { const v = num(B.log[d]); return `<div><i style="height:${Math.min(100, v * 25)}%" aria-hidden="true"></i><span>${wd(d)}</span><small>${v}회</small></div>`; }).join('')}</div>`
-        : empty('시험 전날 밤이나 시험장에 들어가기 전에 한 번씩 해 보세요. 끝까지 마치면 횟수가 쌓입니다.')}
+        : empty('아직 마친 호흡이 없습니다.')}
       </section>`;
     $$('[data-pat]').forEach(b => b.onclick = () => { store.set('lf.breath', { ...obj('lf.breath'), pat: b.dataset.pat }); breathView(); });
     $('#lfRounds').onchange = e => { store.set('lf.breath', { ...obj('lf.breath'), rounds: +e.target.value }); $('#lfRound').textContent = `${e.target.value}번 반복 · 약 ${mins(+e.target.value)}분`; };

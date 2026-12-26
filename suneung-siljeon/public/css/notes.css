@@ -66,7 +66,8 @@ details.more[open]>summary .nmore::after{transform:translateY(1px) rotate(225deg
   .nmain>.nno{grid-area:1/1}
   .nmain>.retry,.nmain>p.res{grid-area:1/2}
   .nwrap>.res{grid-area:2/1/3/3}
-  .nwrap>details.more{grid-area:3/2;min-width:0}
+  .nwrap>.shot{grid-area:3/2;margin-left:0}
+  .nwrap>details.more{grid-area:4/2;min-width:0}
   .nmain>.due{grid-area:3/1;align-self:start;justify-self:center;min-width:0;width:40px;margin-top:6px;padding:2px 0;font-size:10px;line-height:1.3;white-space:normal;word-break:keep-all;border-radius:8px}
   details.more>summary{padding-left:0}
   .nbody{margin-left:-46px}
@@ -121,3 +122,26 @@ details.more[open]>summary .nmore::after{transform:translateY(1px) rotate(225deg
 }
 .timerc>.row{display:flex;gap:8px}
 .timerc>.row>.btn{flex:1}
+
+/* 어느 시험의 몇 번인지, 그리고 문제 사진 */
+.nfrom{margin:0 0 6px 48px;font-size:12px;line-height:1.5;color:var(--ink3);overflow-wrap:anywhere}
+.nfrom b{font-size:13px;color:var(--ink2)}
+.shot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0 48px}
+.shot .btn{min-height:44px}
+.shot .pname:empty{display:none}
+.shotimg{display:block;flex-basis:100%;max-width:100%;max-height:320px;object-fit:contain;border:1px solid var(--line);border-radius:10px}
+.shotimg[hidden]{display:none}
+.nsum small[hidden]{display:none}
+@media screen and (max-width:420px){.nfrom,.shot{margin-left:44px}}
+.airow .shot{margin:0}
+/* 사진도 적어 둔 것도 없으면 '정리하기'를 사진 단추와 같은 줄에 둬요 */
+.note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open]){width:fit-content;margin:-44px 0 0 auto;position:relative}
+.note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open])>summary{padding-left:8px}
+
+/* 공부: 집중 시간 고르기, 뽀모도로로 가는 링크 */
+.timerc #fmins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:0}
+.timerc #fmins button{min-height:44px}
+.timerc .pomolink{align-self:center;min-height:44px}
+.fcold{margin:var(--gap) 0 0;text-align:center}
+.fcold .link{min-height:44px}
+[data-view=st-report] .st-sum .btn{margin-top:12px}

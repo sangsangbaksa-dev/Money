@@ -7,7 +7,7 @@ import { S, SUBJ } from './core/state.js';
 import { localChangesPending, onPulled, runSync, store, syncSoon } from './core/store.js';
 import { applyTheme } from './core/theme.js';
 import { ask, head, I, icon, pageTitle, printInProgress, printPageOnly, toast } from './core/ui.js';
-import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, today, ymd } from './core/util.js';
+import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, shortDay, longDay, dayText, today, ymd } from './core/util.js';
 import { dayTotals, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, revive, setTodayTodos, studyLog, studyToday, todayTodos, wrongItems } from './domain/model.js';
 import { aiBtn, aiCap, aiLeft, askAI, isPlus, MK, uid } from './services/ai.js';
 import { gradeOf, useStore } from './widgets/stats.js';
@@ -84,11 +84,11 @@ const fixIds = list => {
 };
 const API = {
   store, app, $, $$, esc, icon, head, pageTitle, printInProgress, printPageOnly, go, render, toast, ask, askAI, aiBtn, rich, richQ,
-  recs, revive, wrongItems, studyLog, dayTotals, liveStudyRows, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
+  recs, revive, wrongItems, studyLog, dayTotals, liveStudyRows, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, shortDay, longDay, dayText, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
-  md: s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`, // 'YYYY-MM-DD' → '12월 5일'
+  md: shortDay,
   addView(name, fn, tab = 'home') { if (hasView(name)) throw new Error('view exists: ' + name); registerViews({ [name]: fn }); tabOf[name] = tab; },
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },

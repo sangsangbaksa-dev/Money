@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { candidateIssues, hasForm } from '../public/js/exam/candidate.js';
 import { fillCandidate } from './candidate-fixture.mjs';
-const m = { name:'가상수험생',hw:'연습 문구',idText:[...'12345678'],marks:Object.fromEntries(Array.from({length:8},(_,i)=>['id'+i,[i+1]])) };
+const m = { name:'가상수험생',hw:'연습 문구',idText:[...'12345618'],marks:Object.fromEntries([...'12345618'].map((d,i)=>['id'+i,[+d]])) };
 assert.deepEqual(candidateIssues(m),[]);assert.equal(candidateIssues({...m,name:''}).length,1);
-assert.ok(candidateIssues({...m,idText:[...'12345679']}).some(i=>i.text.includes('다릅니다')));
+assert.ok(candidateIssues({...m,idText:[...'12345619']}).some(i=>i.text.includes('다릅니다')));
 assert.ok(candidateIssues({...m,hw:''}).some(i=>i.field==='hw'));
 assert.equal(hasForm({key:'tam1'}),false);assert.equal(hasForm({key:'lang2'}),false);assert.equal(hasForm({key:'kor'}),true);
 const { chromium }=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
@@ -39,17 +39,41 @@ try {
    return {n:spec.q,nums,overlaps,outside,ids:root.querySelectorAll('[data-id-text]').length,mark:root.querySelectorAll('[data-q^="id"]').length,form:!!root.querySelector('[data-q="form"]')};
   });
   assert.deepEqual(result.nums,Array.from({length:result.n},(_,i)=>i+1),`${sys}/${subject}: 문항 누락`);
-  assert.equal(result.ids,8);assert.equal(result.mark,80);assert.equal(await p.locator('#omr .fl').count(),0);assert.equal(await p.locator('.clock.analog .ana .watch-case').count(),1);assert.ok((await p.locator('#remain').boundingBox()).width<=1.1);assert.equal(result.form,['kor','math','eng','hist'].includes(subject));
+  assert.equal(result.ids,8);assert.equal(result.mark,68,`${sys}/${subject}: 수험번호 자리마다 인쇄된 숫자`);assert.equal(await p.locator('#omr .fl').count(),0);assert.equal(await p.locator('.clock.analog .ana .watch-case').count(),1);assert.ok((await p.locator('#remain').boundingBox()).width<=1.1);assert.equal(result.form,['kor','math','eng','hist'].includes(subject));
   assert.deepEqual(result.overlaps,[],`${sys}/${subject}: 겹침`);assert.deepEqual(result.outside,[],`${sys}/${subject}: 잘림`);
  }
  await start('kor','y28','practice');
- for(const width of [390,320,195,768,1280]){
-  await p.setViewportSize({width,height:800});
-  const fit=await p.evaluate(()=>{const title=document.querySelector('#omr .sh1'),r=title.getBoundingClientRect(),name=document.querySelector('#nm').getBoundingClientRect();return {window:document.documentElement.scrollWidth<=innerWidth+1,card:document.querySelector('#omr .omrscroll').clientWidth,visible:name.width>0,title:r.width>0&&r.height>0&&r.top<=name.top&&title.textContent.includes('2028학년도 연습용 답안지')};});
-  assert.ok(fit.window&&fit.visible&&fit.title,`${width}: 가로 넘침 또는 성명·2028 연습 답안지 표제 숨김`);
+ // 어느 화면에서도 답안지는 한 장의 배치 그대로입니다. 좁은 화면은 전체 모습을 위에 두고 크게 본 답안지를 밀어 봅니다.
+ const layout=()=>p.evaluate(()=>{const s=document.querySelector('#omr .omr.sheet').getBoundingClientRect(),k=1382/s.width;return ['.hwbox','.namebox','.idbox','.forms','.col','.b[data-q="1"][data-v="5"]','.b[data-q="45"][data-v="5"]'].map(q=>{const r=document.querySelector('#omr .omr.sheet '+q).getBoundingClientRect();return [(r.left-s.left)*k,(r.top-s.top)*k].map(Math.round);});});
+ let paper;
+ for(const [width,height] of [[1280,800],[390,844],[320,568],[768,1024],[844,390]]){
+  await p.setViewportSize({width,height});await p.waitForTimeout(80);
+  const loupe=width<1000,now=await layout();paper??=now;
+  now.flat().forEach((v,i)=>assert.ok(Math.abs(v-paper.flat()[i])<=3,`${width}: 답안지 배치가 달라짐 ${JSON.stringify([now,paper])}`));
+  assert.equal(await p.evaluate(()=>document.body.classList.contains('loupe')),loupe,`${width}: 크게 보기`);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width}: 가로 넘침`);
+  const low=await p.evaluate(()=>document.querySelector('#submit').getBoundingClientRect().bottom+scrollY);assert.ok(low<=height+1,`${width}: 답안지와 제출 단추가 한 화면에 들어오지 않음 ${low}`);
+  const seen=sel=>p.evaluate(s=>{const r=document.querySelector(s).getBoundingClientRect(),v=document.querySelector('#exam-sheet-scroll').getBoundingClientRect();return r.left>=v.left-1&&r.right<=v.right+1&&r.top>=v.top-1&&r.bottom<=v.bottom+1;},sel);
+  if(!loupe){assert.ok(await seen('#nm')&&await seen('#omr .b[data-q="1"][data-v="5"]')&&await seen('#omr .b[data-q="45"][data-v="5"]'),`${width}: 한 장이 다 보이지 않음`);continue;}
+  assert.ok(await p.locator('.omr-map').isVisible(),`${width}: 전체 모습`);
+  const target=await p.locator('#omr .b[data-q="1"][data-v="1"]').evaluate(b=>{const r=b.getBoundingClientRect(),g=b.nextElementSibling.getBoundingClientRect();return [g.left-r.left,b.closest('.r').getBoundingClientRect().height];});
+  assert.ok(target[0]>=24&&target[1]>=40,`${width}: 마킹 간격이 좁음 ${target}`);
+  await p.click('[data-jump=id]');await p.waitForTimeout(60);assert.ok(await p.evaluate(()=>{const r=document.querySelector('.hwbox').getBoundingClientRect(),v=document.querySelector('#exam-sheet-scroll').getBoundingClientRect();return r.left>=v.left-1&&r.top>=v.top-1&&r.top+30<v.bottom;}),`${width}: 수험생 정보로 이동`);
+  await p.locator('[data-jump]').nth(1).click();await p.waitForTimeout(60);assert.ok(await seen('#omr .b[data-q="1"][data-v="5"]'),`${width}: 1번으로 이동`);
  }
- // 좁은 화면에서도 맞춤 시험의 긴 영문 이름은 표제 안에서 줄바꿈됩니다.
- await p.setViewportSize({width:195,height:800});
+ // 휴대폰에서 한 단을 끝까지 마킹하면 다음 문항이 따라옵니다.
+ await p.setViewportSize({width:390,height:844});
+ for(let q=1;q<=12;q++)await p.click(`#omr .b[data-q="${q}"][data-v="${q%5+1}"]`);
+ assert.equal(await p.locator('#omr .r .b.on').count(),12);
+ // 성명·필적란에 손이나 펜으로 씁니다. 획은 진행 중인 답안에만 남습니다.
+ await p.click('[data-jump=id]');await p.click('#omr-pen');
+ for(const k of ['hw','nm']){const r=await p.locator(`[data-ink=${k}]`).boundingBox();await p.mouse.move(r.x+r.width*.2,r.y+r.height*.5);await p.mouse.down();for(let i=1;i<12;i++)await p.mouse.move(r.x+r.width*(.2+i*.03),r.y+r.height*(.5+(i%2?.15:-.15)));await p.mouse.up();}
+ assert.equal(await p.locator('.ink-layer path').count(),2,'손글씨가 답안지에 남지 않음');
+ assert.deepEqual(await p.evaluate(async()=>{const {S}=await import('/js/core/state.js'),{identityGaps}=await import('/js/exam/candidate.js');return [Object.keys(S.curSess.idInk).sort(),identityGaps(S.curSess)];}),[['hw','nm'],'수험번호, 수험번호 마킹, 문형']);
+ assert.equal(await p.evaluate(async()=>(await import('/js/core/state.js')).S.curSess.ink),undefined,'시험지 필기와 같은 자리에 저장하면 안 됨');
+ await p.click('#omr-wipe');assert.equal(await p.locator('.ink-layer path').count(),0);await p.click('#omr-pen');
+ // 맞춤 시험의 긴 영문 이름은 컴퓨터 답안지의 표제 안에서 줄바꿈됩니다.
+ await p.setViewportSize({width:1280,height:800});
  await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js');startRun('naesin',{sys:'y28',ce:{id:'fixture',name:'ABCDEFGHIJKLMNOPQRST',min:50,q:10,short:[],nch:{},pts:{},key:{},at:Date.now()},prep:'0',omr:'digital',noise:'off',voice:'off'});});
  await p.waitForSelector('#omr .sheet');
  const longTitle=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),title=document.querySelector('#omr .sh1 .stt'),r=title.getBoundingClientRect();return {text:title.textContent,right:r.right,sheetRight:sheet.right,overflow:title.scrollWidth-title.clientWidth};});
@@ -58,78 +82,48 @@ try {
  // 작은 노트북에서도 시계 패널이 답안 폭을 빼앗아 마킹 칸이 지나치게 작아지면 안 됩니다.
  await p.setViewportSize({width:1024,height:768});
  const laptop=await p.evaluate(()=>{const sheet=document.querySelector('#omr .sheet').getBoundingClientRect(),top=document.querySelector('.examtop').getBoundingClientRect();return {sheet:sheet.width,scroll:document.querySelector('#exam-sheet-scroll').clientWidth,top:top.width,height:top.height,overflow:document.documentElement.scrollWidth-innerWidth};});
- assert.ok(laptop.sheet>=1280&&laptop.scroll>=850&&laptop.top>=laptop.scroll&&laptop.height<180&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
- // 시계가 위에 고정되는 좁은 데스크톱에서 이전 문항으로 이동해도 답란이 시계 아래에 숨으면 안 됩니다.
- const visible=await p.evaluate(async()=>{
-   const row=document.querySelector('#omr [data-q="1"]').closest('.r'),header=document.querySelector('.examtop');
-   const {S}=await import('/js/core/state.js'),{markCur}=await import('/js/exam/omr.js');
-   window.scrollTo(0,Math.max(0,row.getBoundingClientRect().top+window.scrollY-50));
-   const before={row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom};
-   S.cur=1;markCur(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-   return {before,row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom};
- });
- assert.ok(visible.before.row<visible.before.header&&visible.row>=visible.header-2,`현재 답란이 고정 시계에 가려짐: ${JSON.stringify(visible)}`);
- await p.click('#watch-size');
- const expandedVisibility=await p.evaluate(async()=>{
-   const row=document.querySelector('#omr [data-q="1"]').closest('.r'),header=document.querySelector('.examtop');
-   const {S}=await import('/js/core/state.js'),{markCur}=await import('/js/exam/omr.js');
-   window.scrollTo(0,Math.max(0,row.getBoundingClientRect().top+window.scrollY-50));
-   S.cur=1;markCur();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-   return {row:row.getBoundingClientRect().top,header:header.getBoundingClientRect().bottom,overflow:document.documentElement.scrollWidth-innerWidth};
- });
- assert.ok(expandedVisibility.row>=expandedVisibility.header-2&&expandedVisibility.overflow<=1,`확대 시계가 답란을 가림: ${JSON.stringify(expandedVisibility)}`);
+ assert.ok(laptop.sheet>=720&&laptop.sheet<=laptop.scroll+1&&laptop.top<=210&&laptop.overflow<=1,`1024px 화면의 작은 답란 또는 과도한 시계 패널: ${JSON.stringify(laptop)}`);
+ // 휴대폰에서 시계를 키우거나 문항으로 이동해도 답란이 시계 아래에 숨으면 안 됩니다.
+ await p.setViewportSize({width:390,height:844});
+ for(const big of [false,true]){
+  if(big)await p.click('#watch-size');
+  const now=await p.evaluate(async()=>{const {jumpTo}=await import('/js/exam/omr.js');jumpTo(30);await new Promise(r=>setTimeout(r,250));jumpTo(1);await new Promise(r=>setTimeout(r,250));
+   const row=document.querySelector('#omr [data-q="1"]').closest('.r').getBoundingClientRect(),h=document.querySelector('.examtop').getBoundingClientRect();return {row:row.top,header:h.bottom,overflow:document.documentElement.scrollWidth-innerWidth};});
+  assert.ok(now.row>=now.header-2&&now.overflow<=1,`시계가 답란을 가림: ${JSON.stringify({big,...now})}`);
+ }
  await p.click('#watch-size');
  await p.setViewportSize({width:1920,height:1080});
  const controls=await p.evaluate(()=>[...document.querySelectorAll('.examctl button')].map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
  assert.ok(controls.length===4&&Math.abs(controls[0].y-controls[1].y)<2&&Math.abs(controls[2].y-controls[3].y)<2&&controls[2].y>controls[0].y&&controls.every(b=>Math.abs(b.w-controls[0].w)<2),`넓은 화면의 시계 제어단추 정렬: ${JSON.stringify(controls)}`);
  await p.setViewportSize({width:1280,height:800});
  // 제출 전 점검을 취소하면 열기 직전의 포커스가 사라지지 않습니다.
- await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();await p.keyboard.press('Escape');
+ // 성명만 적으면 빠진 칸은 알려 주되 제출은 막지 않아요.
+ await p.fill('#nm','가상');
+ await p.locator('#submit').press('Enter');await p.waitForSelector('#askm');
+ assert.equal(await p.locator('#askm').innerText(),'답안지에 빈칸이 있습니다: 수험번호, 수험번호 마킹, 문형, 필적 확인란. 자동 기입을 원하십니까?');await p.click('.dlg [data-a="0"]');await p.locator('.precheck .optional').waitFor();await p.keyboard.press('Escape');
  assert.equal(await p.evaluate(()=>document.activeElement.id),'submit');assert.equal(await p.locator('.precheck').count(),0);
- await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();await p.click('.precheck [data-a="0"]');
+ await p.locator('#submit').press('Enter');await p.locator('.precheck .optional').waitFor();await p.click('.precheck [data-a="0"]');
  assert.equal(await p.evaluate(()=>document.activeElement.id),'submit');assert.equal(await p.locator('.precheck').count(),0);
- await p.locator('#submit').press('Enter');await p.locator('.required').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),0);
- await p.locator('.dlg [data-field="nm"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'nm');
- // 선택 자모 연습에서 혼합 성명 및 네 글자 뒤의 성명을 지우지 않습니다.
- await p.fill('#nm','김A민홍길동');await p.click('.omr-name-assist summary');
- const jamo=(c,part,k)=>p.locator(`#omr .ngrid i[data-c="${c}"][data-p="${part}"][data-k="${k}"]`);
- await jamo(0,0,7).click();assert.equal(await p.locator('#nm').inputValue(),'빔A민홍길동');
- assert.deepEqual(await p.locator('.name-assist-grid .ngw b').allTextContents(),['빔','A','민','홍']);
- await p.keyboard.press('ArrowDown');
- assert.equal(await p.locator('#omr .ngrid i[data-c="0"][data-p="0"][tabindex="0"]').count(),1);
- assert.equal(await p.evaluate(()=>document.activeElement.dataset.k),'8');
- await p.fill('#nm','가나다라마바사');await jamo(0,0,0).click();await jamo(0,1,0).click();
- assert.equal(await p.locator('#nm').inputValue(),'나다라마바사');
- await jamo(0,0,0).click();await jamo(0,1,0).click();
- assert.equal(await p.locator('#nm').inputValue(),'가나다라마바사');
- assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].name),'가나다라마바사');
- for(const width of [195,320,390,1024]){
-   await p.setViewportSize({width,height:width===195?422:800});
-   assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.name-assist-grid .ngj i')].every(e=>{const r=e.getBoundingClientRect();return r.width>=24&&r.height>=24})&&document.documentElement.scrollWidth<=innerWidth+1),'성명 자모 선택 칸이 너무 작거나 페이지가 넘침: '+width);
- }
- await p.setViewportSize({width:1280,height:800});
- await p.click('.omr-name-assist summary');
+ await p.locator('#submit').press('Enter');await p.locator('.precheck .optional').waitFor();assert.equal(await p.locator('.dlg [data-a="1"]').count(),1);
+ await p.locator('.dlg [data-field="hw"]').click();assert.equal(await p.evaluate(()=>document.activeElement.id),'hw');
  await fillCandidate(p);
  const pasteId=(i,t)=>p.evaluate(({i,t})=>{const data=new DataTransfer();data.setData('text/plain',t);document.querySelector('#wid'+i).dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));},{i,t});
  const readId=()=>p.evaluate(()=>[...document.querySelectorAll('#omr [data-id-text]')].map(e=>e.value).join(''));
  await p.fill('#wid0','9');await p.fill('#wid0','X');assert.equal(await p.locator('#wid0').inputValue(),'9','숫자가 아닌 입력이 기존 번호를 지움');
- await pasteId(4,'１２３４-５６７８');assert.equal(await readId(),'12345678','중간 칸에서 8자리 전체 붙여넣기 실패');
- await pasteId(0,'2028학년도 수험번호 12345678');assert.equal(await readId(),'12345678','넘치는 숫자를 잘못 잘라 붙임');
+ await pasteId(4,'１２３４-５６１８');assert.equal(await readId(),'12345618','중간 칸에서 8자리 전체 붙여넣기 실패');
+ await pasteId(0,'2028학년도 수험번호 12345618');assert.equal(await readId(),'12345618','넘치는 숫자를 잘못 잘라 붙임');
  assert.match(await p.locator('#exam-notice').textContent(),/수험번호는 8자리/);
  assert.equal(await p.locator('#omr .b[data-q="id0"][data-v="1"]').getAttribute('aria-pressed'),'true','기재 번호 붙여넣기가 마킹 번호를 변경');
- await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.required').waitFor();assert.match(await p.locator('.required').innerText(),/다릅니다/);
+ await p.locator('#wid7').fill('9');await p.locator('#submit').click();await p.locator('.precheck .optional').waitFor();assert.match(await p.locator('.precheck .optional').innerText(),/다릅니다/);
  await p.locator('.dlg [data-field="wid7"]').click();await p.locator('#wid7').fill('8');
- // 개인정보가 점수 기록에 들어가지 않는지와 필수 입력이 실제로 제출을 막는지 확인합니다.
+ // 개인정보가 점수 기록에 들어가지 않는지와 답만으로 제출되는지 확인합니다.
  await p.locator('#submit').click();await p.locator('.dlg [data-a="1"]').click();await p.waitForSelector('#paste');
  await p.fill('#paste','1'.repeat(45));await p.click('#grade-btn');await p.waitForSelector('#next');
  const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records'))[0]);
- assert.ok(record);assert.ok(!JSON.stringify(record).includes('가상수험생')&&!JSON.stringify(record).includes('12345678'));
+ assert.ok(record);assert.ok(!JSON.stringify(record).includes('가상수험생')&&!JSON.stringify(record).includes('12345618'));
  // 실물 비율 기본값과 필요할 때의 큰 마킹 모드. 같은 DOM·답안·복원 상태를 확인합니다.
  await p.setViewportSize({width:1024,height:768});await start('math','y28','sample28');await p.waitForSelector('#omr-size');
- const autoZoom=p.locator('#omr-size');
- assert.equal(await autoZoom.getAttribute('aria-pressed'),'true','작은 데스크톱 자동 확대');
- assert.match(await p.textContent('#omr-size-hint'),/확대 중/);
- await autoZoom.click();
+ assert.equal(await p.getAttribute('#omr-size','aria-pressed'),'false','처음에는 답안지 전체를 보여야 합니다');
  const norm=await p.locator('#omr .omr.sheet').boundingBox();
  await p.fill('#nm','확대 연습');await p.fill('#wid0','1');
  await p.locator('#omr .b[data-q="id0"][data-v="1"]').click();
@@ -139,23 +133,12 @@ try {
  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
  assert.equal(await p.evaluate(()=>document.activeElement.id),'omr-size');
  await p.waitForSelector('#omr-right');assert.equal(await p.locator('#omr-left').isDisabled(),true);
- await p.click('#omr-right');assert.ok(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft>0));assert.equal(await p.locator('#omr-right').isDisabled(),true);
- await p.click('#omr-left');assert.equal(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft),0);assert.equal(await p.locator('#omr-left').isDisabled(),true);
+ await p.click('#omr-right');assert.ok(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft>0));for(let i=0;i<4&&!await p.locator('#omr-right').isDisabled();i++){await p.click('#omr-right');await p.waitForTimeout(60);}assert.equal(await p.locator('#omr-right').isDisabled(),true);
+ for(let i=0;i<4&&!await p.locator('#omr-left').isDisabled();i++){await p.click('#omr-left');await p.waitForTimeout(60);}assert.equal(await p.evaluate(()=>document.querySelector('#exam-sheet-scroll').scrollLeft),0);assert.equal(await p.locator('#omr-left').isDisabled(),true);
 
  const big=await p.locator('#omr .omr.sheet').boundingBox();
  assert.ok(big.width>=1280&&big.width>norm.width&&Math.abs(big.width/big.height-norm.width/norm.height)<0.01);
  assert.ok(await p.evaluate(()=>{const sc=document.querySelector('#exam-sheet-scroll');return sc.scrollWidth>sc.clientWidth&&document.documentElement.scrollWidth<=innerWidth+1;}));
- // Tab으로 앞 문항 열로 옮겼을 때 고정 시계 뒤에 가려져 있던 실제 회귀.
- const focusVisibility=await p.evaluate(async()=>{
-   const b=document.querySelector('#omr .b[data-q="1"][data-v="1"]'),h=document.querySelector('.examtop');
-   window.scrollTo(0,b.getBoundingClientRect().top+window.scrollY-30);
-   const before=b.getBoundingClientRect().bottom<h.getBoundingClientRect().bottom;
-   b.focus({preventScroll:true});
-   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-   return {before,visible:b.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1,focus:document.activeElement===b};
- });
- assert.deepEqual(focusVisibility,{before:true,visible:true,focus:true});
-
  await p.locator('#omr .b[data-q="30_2"][data-v="9"]').click();
  assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
  await p.reload();await p.waitForSelector('#omr-size');
@@ -177,8 +160,8 @@ try {
  assert.deepEqual(hands,['rotate(260.3 50 50)','rotate(243 50 50)','rotate(180 50 50)']);
 
  await p.setViewportSize({width:320,height:640});await start('kor','y27','practice');await p.waitForTimeout(350);
- const landing=await p.evaluate(()=>({y:window.scrollY,name:document.querySelector('#nm').getBoundingClientRect().top,top:document.querySelector('.examtop').getBoundingClientRect().bottom}));
- assert.ok(landing.y<10&&landing.name>=landing.top,`인적사항을 건너뛰는 첫 화면: ${JSON.stringify(landing)}`);
+ const landing=await p.evaluate(()=>({y:window.scrollY,first:document.querySelector('#omr .b[data-q="1"]').getBoundingClientRect().top,top:document.querySelector('.examtop').getBoundingClientRect().bottom}));
+ assert.ok(landing.y<10&&landing.first>=landing.top,`1번을 건너뛰는 첫 화면: ${JSON.stringify(landing)}`);
  const small=(await p.locator('.clock.ana,.clock .ana').boundingBox()).width;
  await p.click('#watch-size');assert.equal(await p.locator('#watch-size').getAttribute('aria-expanded'),'true');
  assert.ok((await p.locator('.clock .ana').boundingBox()).width>small*2);
@@ -191,7 +174,7 @@ try {
  // 옮겨 적기 모드도 본령 전 인적사항을 작성할 수 있으며, 실제 문항 답란은 아직 없어야 합니다.
  await p.evaluate(async()=>{const {startRun}=await import('/js/exam/session.js');startRun('suneung',{sys:'y28',scope:'one',subject:'math',mathLayout:'sample28',omr:'transfer',prep:'60',voice:'off',noise:'off'});});
  await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#omr .r,#omr .sq').count(),0);assert.equal(await p.locator('#omr-size').count(),0);
- assert.equal(await p.locator('#omr .b[data-q^="id"]').count(),80);assert.equal(await p.locator('#tstart').isDisabled(),true);
+ assert.equal(await p.locator('#omr .b[data-q^="id"]').count(),68);assert.equal(await p.locator('#tstart').isDisabled(),true);
  await fillCandidate(p);
  assert.ok(await p.evaluate(()=>document.body.classList.contains('locked')),'인적사항 마킹만으로 시험이 시작됐습니다');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'인적사항 가로 넘침');
@@ -202,7 +185,7 @@ try {
  assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'9');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].strip[22]),'9','시험지 답안 즉시 저장 누락');
  await p.click('#tstart');await p.waitForSelector('#omr .sq');
- await p.setViewportSize({width:1024,height:768});await p.waitForFunction(()=>document.querySelector('#omr-size').getAttribute('aria-pressed')==='true');
+ await p.setViewportSize({width:1024,height:768});assert.equal(await p.getAttribute('#omr-size','aria-pressed'),'false');
  await p.setViewportSize({width:320,height:640});
  assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].tx),'옮기기 시작 상태 즉시 저장 누락');
  assert.equal(await p.locator('#omr .identity-only').count(),0);assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);

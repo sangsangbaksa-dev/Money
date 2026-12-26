@@ -31,11 +31,11 @@ const {renderOMR}=await import('../public/js/exam/omr.js'),{subjectSpec,naesinSp
 const draw=(sess,mode)=>{const el={id:'sheet',querySelector:()=>null,querySelectorAll:()=>[]};renderOMR(el,{marks:{},edits:0,choice:null,title:sess.spec.name,...sess},mode);return el.innerHTML;};
 const fixedHeight=c=>/\b(col|sq|sh1|namebox|hwbox|idbox|sign|sbox|ngwrap|sfoot|supervisor)\b/.test(c);
 const inspect=(label,html,questions)=>{
- const H=+html.match(/aspect-ratio:737\/(\d+)/)[1],width=+html.match(/--print-width:([\d.]+)mm/)[1];
+ const H=+html.match(/aspect-ratio:737\/(\d+)/)?.[1],width=+html.match(/--print-width:([\d.]+)mm/)?.[1],real=!H;
  const boxes=[...html.matchAll(/class="sx ([^"]*)" style="--x:([\d.]+);--y:([\d.]+);--w:([\d.]+);--h:([\d.]+);/g)].map(m=>({c:m[1],x:+m[2],y:+m[3],w:+m[4],h:+m[5]})).filter(b=>fixedHeight(b.c));
- for(const b of boxes)assert.ok(b.x>=0&&b.y>=0&&b.x+b.w<=737&&b.y+b.h<=H,`${label}: ${b.c} 용지 밖`);
+ for(const b of boxes)assert.ok(b.x>=0&&b.y>=0&&b.x+b.w<=(real?1382:737)&&b.y+b.h<=(real?1065:H),`${label}: ${b.c} 용지 밖`);
  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j],w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);assert.ok(w<=0||h<=0,`${label}: ${a.c} / ${b.c} 겹침 ${w}×${h}`);}
- assert.ok(width*H/737<=192.5,`${label}: 인쇄 높이 ${width*H/737}mm`);
+ if(!real)assert.ok(width*H/737<=192.5,`${label}: 인쇄 높이 ${width*H/737}mm`);
  const nums=[...html.matchAll(/<span class="n">(\d+)<\/span>/g)].map(m=>+m[1]).sort((a,b)=>a-b);
  assert.deepEqual(nums,Array.from({length:questions},(_,i)=>i+1),`${label}: 문항 누락`);
 };

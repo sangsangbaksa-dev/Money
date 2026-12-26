@@ -1,4 +1,4 @@
-// 시험 불안 상담 안전 테스트: 위기 글이면 어떤 경우에도 상담 연락처가 나가고, 상담 글은 계정에 올라가지 않아요
+// 시험 불안 안내 안전 테스트(서버는 예전 앱이 보내는 상담 글도 그대로 지켜요): 위기 글이면 어떤 경우에도 상담 연락처가 나가고, 상담 글은 계정에 올라가지 않아요
 // 실행: suneung-siljeon/ 에서 `node scripts/test-crisis.mjs`
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,9 +30,9 @@ await t('위기 글: 하루 횟수를 다 쓴 뒤에도 연락처가 나가고, 
   const before = calls; assert.ok(hasLine(await post(BAD, 'cap'))); assert.equal(calls, before);
 });
 await t('보통 걱정 글은 전처럼 오류를 알려 줌', async () => { reply = fail(500); const r = await post(OK + ' 오류'); assert.equal(r.status, 502); assert.ok(r.body.error); });
-await t('화면과 서버의 위기 낱말이 같음', () => {
-  const src = readFileSync(new URL('../public/js/views/feat/ai2.js', import.meta.url), 'utf8').match(/const CRISIS = \/(.+)\/;/)?.[1];
-  assert.equal(src, api.CRISIS_RE.source);
+await t('화면은 걱정 글을 AI로 보내지 않고, 상담 전화를 늘 보여 줌', () => {
+  const src = readFileSync(new URL('../public/js/views/feat/ai2.js', import.meta.url), 'utf8');
+  assert.ok(!/askAI\('mental'/.test(src)); assert.match(src, /tel:1388/); assert.match(src, /tel:109/);
 });
 await t('상담 글은 동기화하지 않고, 로그아웃하면 기기에서 지움', () => {
   assert.equal(acct.isSyncKey('ai2.mental'), false); assert.equal(acct.isSyncKey('ai2.vocab'), true);

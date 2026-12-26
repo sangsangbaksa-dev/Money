@@ -3,6 +3,7 @@ import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewS
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
 import { initToday } from './today.js';
+import { mascot3d } from '../js/widgets/mascot3d.js';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 
 const $ = s => document.querySelector(s);
@@ -101,3 +102,6 @@ window.addEventListener('pagehide', stopSound);
 const update = publicPage(() => !!playing);
 // 예전에 공유한 체험 주소는 현재 소개로 정규화합니다.
 if (['#trial', '#check', '#together'].includes(location.hash)) { const url = new URL(location.href); url.hash = ''; url.searchParams.delete('set'); url.searchParams.delete('subject'); history.replaceState(history.state, '', url); }
+
+// D-day 옆의 펭귄. 누르면 뛰고, 마우스를 따라 봅니다.
+mascot3d(document.querySelector('.count-buddy'), { pose: 'wave' });

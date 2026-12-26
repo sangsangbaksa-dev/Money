@@ -1,5 +1,5 @@
 // 수능실전 기능 모듈: exam (실전·성적)
-// 화면: ex-pace 시간 배분 플래너, ex-grade 내신 성적 계산기 (나머지 ex-target·ex-mistake·ex-dday·ex-compare는 exam2.js)
+// 화면: ex-pace 시간 배분표, ex-grade 내신 성적 계산기 (나머지 ex-target·ex-mistake·ex-dday·ex-compare는 exam2.js)
 // 아이콘과 exam 도구 목록(6개 전부)은 목록 순서를 지키려고 여기서 한꺼번에 등록해요.
 // 저장 키: ex.pace, ex.grade
 export function register(api) {
@@ -24,9 +24,9 @@ export function register(api) {
 
   api.addView('ex-pace', paceView, 'setup');
   api.addView('ex-grade', gradeView, 'records');
-  api.addTool({ id: 'ex-pace', view: 'ex-pace', group: 'exam', icon: 'exPace', title: '시간 배분 플래너', sub: '몇 분까지 몇 번, 체크포인트 표' });
+  api.addTool({ id: 'ex-pace', view: 'ex-pace', group: 'exam', icon: 'exPace', title: '시간 배분표', sub: '몇 분까지 몇 번' });
   api.addTool({ id: 'ex-dday', view: 'ex-dday', group: 'exam', icon: 'exBag', title: '시험 전날·당일 체크', sub: '준비물과 당일 시간표' });
-  api.addTool({ id: 'ex-target', view: 'ex-target', group: 'exam', icon: 'target', title: '목표 점수 역산', sub: '필요한 추가 정답 수 계산' });
+  api.addTool({ id: 'ex-target', view: 'ex-target', group: 'exam', icon: 'target', title: '목표까지 몇 문항', sub: '과목별로 더 맞혀야 할 문항' });
   api.addTool({ id: 'ex-mistake', view: 'ex-mistake', group: 'exam', icon: 'exFlag', title: '실수 유형 체크', sub: '틀린 이유 모아 보고 체크리스트로' });
   api.addTool({ id: 'ex-compare', view: 'ex-compare', group: 'exam', icon: 'exCompare', title: '시험 비교', sub: '두 시험을 나란히 놓고 봅니다' });
   api.addTool({ id: 'ex-grade', view: 'ex-grade', group: 'exam', icon: 'exCalc', title: '내신 성적 계산기', sub: 'Z점수와 단위수 가중 평균' });
@@ -91,14 +91,14 @@ export function register(api) {
     const last = rows.length ? lastOf(rows).el : 0, buf = num(d.buf);
     const bufRow = buf > 0 ? `<tr class="ex-buf"><td>-</td><td><b>${last + buf}분</b>${st ? `<span class="ex-sub">${clock(st, last + buf)}</span>` : ''}</td><td>마킹·검토 ${buf}분<span class="ex-sub">${last}분부터 답안지 옮기기와 다시 보기</span></td><td class="ex-num">-</td></tr>` : '';
     return `${forPrint ? `<h2>${esc(d.name || '시간 배분')}</h2><p>${esc(d.subj || '')} · 시험 ${num(d.total)}분 · ${num(d.q)}문항${st ? ' · 시작 ' + esc(st) : ''}</p>` : ''}
-      <div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>#</th><th>경과${st ? '·시각' : ''}</th><th>체크포인트</th><th class="ex-num">문항당</th></tr></thead><tbody>${body}${bufRow}</tbody></table></div>`;
+      <div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>#</th><th>경과${st ? '·시각' : ''}</th><th>끝낼 번호</th><th class="ex-num">문항당</th></tr></thead><tbody>${body}${bufRow}</tbody></table></div>`;
   }
   function paceView() {
     const plans = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
     if (api.fixIds(plans)) store.set(PACE_KEY, { plans });
     if (!paceDraft) paceDraft = newPlan();
     const d = paceDraft, P = presets();
-    app.innerHTML = head('시간 배분 플래너', 'tools') + `
+    app.innerHTML = head('시간 배분표', 'tools') + `
       <div class="card"><div class="ch"><h3>시험 정하기</h3></div>
         ${P.length ? `<div class="ex-chiprow" aria-label="과목 빠르게 고르기">${P.map((p, i) => `<button type="button" class="chipb ${p.name === d.subj ? 'on' : ''}" data-pre="${i}">${esc(p.name)} ${p.min}분</button>`).join('')}</div>` : ''}
         <div class="ex-form">
@@ -114,16 +114,16 @@ export function register(api) {
         <button type="button" class="btn ex-full" id="exp-auto">이 설정으로 구간 다시 나누기</button>
       </div>
       <div class="card"><div class="ch"><h3>구간별 목표 시간</h3><button type="button" class="link" id="exp-add">구간 추가</button></div>
-        <p class="muted">각 구간이 끝나는 번호와 쓸 시간을 고쳐 보세요. 아래 표가 바로 바뀝니다.</p>
+        <p class="muted">구간이 끝나는 번호와 쓸 시간을 고치면 아래 표가 바뀝니다.</p>
         <div id="exp-segs" class="ex-segs"></div>
         <p id="exp-sum" class="ex-note" aria-live="polite"></p>
       </div>
-      <div class="card"><div class="ch"><h3>체크포인트 표</h3></div>
+      <div class="card"><div class="ch"><h3>몇 분까지 몇 번</h3></div>
         <div id="exp-table"></div>
         <div class="ex-actions"><button type="button" class="btn pri" id="exp-save">${d.id ? '계획 덮어쓰기' : '계획 저장'}</button><button type="button" class="btn" id="exp-print">${icon('print')}인쇄</button>${d.id ? '<button type="button" class="btn" id="exp-new">새 계획</button>' : ''}</div>
       </div>
       <div class="card"><div class="ch"><h3>저장한 계획</h3></div>
-        ${plans.length ? `<ul class="ex-list" id="exp-plans">${plans.map(p => `<li class="${p.id === d.id ? 'ex-cur' : ''}"><div><b>${esc(p.name)}</b><span class="muted">${esc(p.subj)} · ${num(p.total)}분 · ${num(p.q)}문항 · 구간 ${arr(p.segs).length}개</span></div><div class="ex-rowbtn"><button type="button" class="btn" data-load="${esc(p.id)}">불러오기</button><button type="button" class="iconbtn" data-pdel="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">${icon('exTrash')}</button></div></li>`).join('')}</ul>` : '<p class="muted">아직 저장한 계획이 없습니다. 과목별로 하나씩 만들어 두면 시험 전에 바로 꺼내 볼 수 있습니다.</p>'}
+        ${plans.length ? `<ul class="ex-list" id="exp-plans">${plans.map(p => `<li class="${p.id === d.id ? 'ex-cur' : ''}"><div><b>${esc(p.name)}</b><span class="muted">${esc(p.subj)} · ${num(p.total)}분 · ${num(p.q)}문항 · 구간 ${arr(p.segs).length}개</span></div><div class="ex-rowbtn"><button type="button" class="btn" data-load="${esc(p.id)}">불러오기</button><button type="button" class="iconbtn" data-pdel="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">${icon('exTrash')}</button></div></li>`).join('')}</ul>` : '<p class="muted">아직 저장한 계획이 없습니다.</p>'}
       </div>
       <div class="ex-print" id="exp-print-area"></div>`;
 
@@ -135,7 +135,7 @@ export function register(api) {
     const refresh = () => {
       const rows = paceRows(d), buf = num(d.buf), segSum = rows.reduce((a, r) => a + r.min, 0), used = segSum + buf, total = num(d.total);
       const lastTo = rows.length ? lastOf(rows).to : 0; const msgs = [`구간 합 ${segSum}분 + 검토 ${buf}분 = <b>${used}분</b> / 시험 ${total}분`];
-      if (used > total) msgs.push(`<span class="ex-bad">${used - total}분 넘칩니다. 어느 구간을 줄여 보세요.</span>`);
+      if (used > total) msgs.push(`<span class="ex-bad">${used - total}분 넘칩니다. 어느 구간을 줄여 주세요.</span>`);
       else if (used < total) msgs.push(`<span class="ex-warnt">${total - used}분이 남습니다. 어려운 구간이나 검토에 더 써도 됩니다.</span>`);
       if (rows.length && lastTo !== num(d.q)) msgs.push(`<span class="ex-warnt">마지막 구간이 ${lastTo}번에서 끝납니다. 문항 수는 ${num(d.q)}개입니다.</span>`);
       const sum = $('#exp-sum'), sh = msgs.join('<br>'); if (sum.innerHTML !== sh) sum.innerHTML = sh; // 같은 안내를 입력마다 다시 읽지 않게
@@ -181,7 +181,7 @@ export function register(api) {
     $('#exp-print').onclick = () => {
       if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
-      $('#exp-print-area').innerHTML = paceTable(d, true) + '<p class="ex-printnote">수능실전 시간 배분 플래너로 만든 표입니다.</p>';
+      $('#exp-print-area').innerHTML = paceTable(d, true) + '<p class="ex-printnote">수능실전 시간 배분표</p>';
       printPageOnly('ex-printing');
     };
     $('#exp-plans')?.addEventListener('click', e => {
@@ -248,7 +248,7 @@ export function register(api) {
       <div class="ex-chiprow" aria-label="학기">${g.sems.map(s => `<button type="button" class="chipb ${s.id === g.cur ? 'on' : ''}" data-sem="${esc(s.id)}" aria-pressed="${s.id === g.cur}">${esc(s.name)}</button>`).join('')}<button type="button" class="chipb ex-addchip" id="exg-addsem">${icon('exPlus')}학기 추가</button></div>
       <div class="grid4 ex-tiles" id="exg-sum"></div>
       <div class="card"><div class="ch" id="exg-semhead"><h3>${esc(sem.name)} 과목</h3><div class="ex-rowbtn"><button type="button" class="link" id="exg-ren">이름 바꾸기</button>${g.sems.length > 1 ? '<button type="button" class="link danger" id="exg-delsem">학기 지우기</button>' : ''}</div></div>
-        ${sem.rows.length ? '' : '<p class="muted">성적표에 나온 단위수, 원점수, 과목 평균, 표준편차를 넣으면 Z점수를 계산합니다. 석차와 수강자 수를 넣으면 상위 몇 %인지도 알려 드립니다.</p>'}
+        ${sem.rows.length ? '' : '<p class="muted">성적표의 단위수, 원점수, 평균, 표준편차를 넣으면 Z점수를 계산합니다.</p>'}
         <div id="exg-rows" class="ex-grows">${sem.rows.map(rowHtml).join('')}</div>
         <button type="button" class="btn ex-full" id="exg-addrow">${icon('exPlus')}과목 추가</button>
       </div>
@@ -259,7 +259,7 @@ export function register(api) {
         <div class="ex-cuts">${Array.from({ length: cuts.n - 1 }, (_, i) => `<label>${i + 1}등급: 상위<span class="ex-pin"><input type="number" inputmode="decimal" min="0" max="100" step="0.1" data-cut="${i}" value="${esc(cuts.pct[i] ?? '')}" aria-label="${i + 1}등급 누적 비율(%)"><span>%까지</span></span></label>`).join('')}</div>
         <p class="ex-note" id="exg-cutmsg" aria-live="polite"></p>
       </div>
-      ${g.sems.length > 1 ? `<div class="card"><div class="ch"><h3>학기별 한눈에</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>학기</th><th class="ex-num">단위수</th><th class="ex-num">평균 Z</th><th class="ex-num">평균 원점수</th><th class="ex-num">평균 등급</th></tr></thead><tbody id="exg-all"></tbody></table></div></div>` : ''}
+      ${g.sems.length > 1 ? `<div class="card"><div class="ch"><h3>학기별 평균</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>학기</th><th class="ex-num">단위수</th><th class="ex-num">평균 Z</th><th class="ex-num">평균 원점수</th><th class="ex-num">평균 등급</th></tr></thead><tbody id="exg-all"></tbody></table></div></div>` : ''}
       <p class="muted ex-foot">Z점수 = (원점수 − 평균) ÷ 표준편차입니다. 0이면 평균, +1이면 평균보다 표준편차 하나만큼 높습니다. 평균 Z·원점수·등급은 단위수로 가중한 값입니다.</p>`;
 
     const box = $('#exg-rows');
@@ -272,7 +272,8 @@ export function register(api) {
         const h = parts.join(' · '); if (el.innerHTML !== h) el.innerHTML = h; // 바뀐 줄만 고쳐 써야 화면낭독기가 모든 과목 결과를 다시 읽지 않아요
       });
       const s = semSummary(sem, cuts);
-      $('#exg-sum').innerHTML = `<div class="tile"><span>단위수 합</span><b>${s.unit || '-'}</b></div><div class="tile"><span>가중 평균 Z</span><b>${fmtZ(s.z)}</b></div><div class="tile"><span>가중 평균 원점수</span><b>${s.raw == null ? '-' : r1(s.raw)}</b></div><div class="tile"><span>가중 평균 등급</span><b>${s.grade == null ? '-' : r2(s.grade).toFixed(2)}</b></div>`;
+      $('#exg-sum').hidden = !s.unit; // 넣은 과목이 없으면 '-'만 있는 칸을 감춰요
+      $('#exg-sum').innerHTML = !s.unit ? '' : `<div class="tile"><span>단위수 합</span><b>${s.unit}</b></div><div class="tile"><span>가중 평균 Z</span><b>${fmtZ(s.z)}</b></div><div class="tile"><span>가중 평균 원점수</span><b>${s.raw == null ? '-' : r1(s.raw)}</b></div><div class="tile"><span>가중 평균 등급</span><b>${s.grade == null ? '-' : r2(s.grade).toFixed(2)}</b></div>`;
       const any = cuts.pct.slice(0, cuts.n - 1).some(has);
       const cm = $('#exg-cutmsg'), cmh = cutsValid(cuts) ? `입력한 ${cuts.n}등급 기준으로 계산하고 있습니다.` : any ? '<span class="ex-warnt">비율은 0보다 크고 100보다 작게, 1등급부터 커지는 순서로 모두 채워 주세요.</span>' : ''; if (cm.innerHTML !== cmh) cm.innerHTML = cmh;
       const all = $('#exg-all'); if (all) all.innerHTML = g.sems.map(x => { const m = semSummary(x, cuts); return `<tr class="${x.id === sem.id ? 'ex-cur' : ''}"><td>${esc(x.name)}</td><td class="ex-num">${m.unit || '-'}</td><td class="ex-num">${fmtZ(m.z)}</td><td class="ex-num">${m.raw == null ? '-' : r1(m.raw)}</td><td class="ex-num">${m.grade == null ? '-' : r2(m.grade).toFixed(2)}</td></tr>`; }).join('');

@@ -11,7 +11,7 @@ import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crow
 import { copyPage } from './academy-copy.js';
 import { pasteHtml, wirePaste } from './academy-paste.js';
 import { examSmsRows } from '../domain/academy-sms.js';
-import { keyCheck, keyGroups, keyWarnings } from '../domain/academy-key.js';
+import { keyCheck, keyGroups, keyWarnings, looksShortAnswer } from '../domain/academy-key.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
 
@@ -20,8 +20,9 @@ const { why } = A;
 const edited = sel => $$(sel).filter(i => i.value.trim() !== i.defaultValue.trim()).length;
 const unsaved = () => { const n = edited('.acgr input') + $$('.acscan[data-k]').length; return n ? `답안 ${n}개를` : edited('#acx input:not([type=file]), #acx textarea') ? '입력한 시험 내용을' : ''; };
 const leave = f => async () => { const what = unsaved(); if (!what || await ask(`${what} 아직 저장하지 않았습니다. 저장하지 않고 이동하면 사라집니다.`, '저장하지 않고 이동')) f(); };
-addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); }); // 새로고침·창 닫기 전에도 한 번 물어봐요
+addEventListener('beforeunload', e => { if (!$('#acdemo') && unsaved()) e.preventDefault(); }); // 예시 반은 빼요. 새로고침·창 닫기 전에도 한 번 물어봐요
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
+const SHORT = '단답형 답이 섞인 것 같습니다. 객관식만 채점하므로 단답형 문항은 문항 수에서 빼고, 객관식 답은 붙여 쓰거나 5개씩 띄어 써 주세요.';
 const meta = x => [x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ');
 // 저장된 점수가 지금 정답·배점과 안 맞는 학생인지 봐요. 채점은 문항 수까지만 해요
 const stale = (x, r) => { const g = A.grade(x, r.answers); return r1(+r.score) !== g.score || r1(+r.max) !== g.max || String(wrongOf(r)) !== String(g.wrong); };
@@ -48,7 +49,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
       <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"></label>
       <label>문항 수<input name="n" type="number" min="1" max="100" value="${x.n}" required></label></div>
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-    <label>정답 <small class="muted">숫자만 이어서 입력, 띄어쓰기 무관</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
+    <label>정답 <small class="muted">객관식(보기 4개, 5개)만 채점, 수학 단답형 제외</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
     <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
@@ -62,6 +63,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   const show = () => {
     const n = +f.elements.n.value || 0, k = +f.elements.k.value, c = keyCheck(f.elements.a.value, n, k), w = keyWarnings(c, k);
     $('#acxa').textContent = `${c.typed}/${n}문항 입력${c.typed ? ' · ' + keyGroups(c.a) : ''}`;
+    if (looksShortAnswer(f.elements.a.value, n)) w.unshift(SHORT);
     const el = $('#acxw'); el.textContent = w.join(' · '); el.hidden = !w.length;
     // 배점 합계가 100점이 아니면 보여 줘요
     const P = parsePoints(f.elements.p.value, n), sum = r1(P.points.reduce((s, v) => s + v, 0)), h = $('#acxp');
@@ -87,6 +89,7 @@ export function examEdit({ org, cls, exam: x0, back }) {
   };
   const submit = async () => {
     const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(f.elements.a.value, n, k), { extra } = keyCheck(f.elements.a.value, n, k);
+    if (looksShortAnswer(f.elements.a.value, n)) return toast(SHORT);
     // 정답을 문항 수보다 많이 적었으면 한 칸씩 밀렸을 수 있어요(문항 수를 줄이는 중이면 남는 게 당연해서 안 물어요)
     if (extra && (!x0 || n >= +x0.n) && !(await ask(`정답이 문항 수(${n})보다 ${extra}개 많습니다. 앞에서부터 ${n}개만 저장되므로 번호가 밀리지 않았는지 확인해 주세요. 이대로 저장하시겠습니까?`, '저장'))) return;
     if (a.length < n || a.some(v => !v)) { if (!(await ask(`정답이 ${a.filter(Boolean).length}/${n}문항만 입력되었습니다. 빈 문항은 모든 학생이 오답 처리됩니다. 이대로 저장하시겠습니까?`, '저장'))) return; }

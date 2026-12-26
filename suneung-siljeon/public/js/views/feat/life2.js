@@ -4,7 +4,7 @@ import { csvText } from '../../core/csv.js';
 // 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
 export function register(api) {
-  const { store, app, $, $$, esc, head, toast, ask, recs, goalsData, today, ymd, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
+  const { store, app, $, $$, esc, head, toast, ask, recs, goalsData, today, ymd, shortDay, longDay, dayText, addDays, dayDiff, hm, num, isObj, isDay, revive } = api;
 
   const V = (name, fn, ic, title, sub) => {
     api.addView(name, fn, 'home');
@@ -17,14 +17,13 @@ export function register(api) {
   // ───────── 공통 도우미 ─────────
   const obj = k => { const v = store.get(k, {}); return isObj(v) ? v : {}; };
   const lastDays = n => { const t = today(); return Array.from({ length: n }, (_, i) => addDays(t, i - n + 1)); };
-  const md = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const wd = d => { const [y, m, dd] = d.split('-').map(Number); return WD[new Date(y, m - 1, dd).getDay()]; };
   const r1 = x => Math.round(x * 10) / 10;
   const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   const shiftMonth = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(y, m - 1 + n, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return ymd(new Date(t.getFullYear(), t.getMonth(), Math.min(dd, last))); };
   const empty = text => `<div class="empty lf-empty"><p>${text}</p></div>`;
-  const dayTitle = d => d === today() ? '오늘' : `${md(d)} (${wd(d)})`;
+  const dayTitle = d => d === today() ? '오늘' : `${dayText(d)} (${wd(d)})`;
 
   // ───────── 4. 한 줄 다짐·회고 ─────────
   const diaryData = () => { const o = obj('lf.diary'); const r = {}; Object.keys(o).forEach(k => { if (isDay(k) && isObj(o[k]) && (o[k].p || o[k].r)) r[k] = { p: String(o[k].p || ''), r: String(o[k].r || '') }; }); return r; };
@@ -51,11 +50,11 @@ export function register(api) {
         <div class="lf-actions">${data[day] ? '<button class="btn" id="lfdDel">지우기</button>' : ''}<button class="btn pri" id="lfdSave">저장하기</button></div>
         ${streak > 1 ? `<p class="muted lf-small">${streak}일째 이어서 쓰고 있습니다.</p>` : ''}
       </section>
-      ${back.length ? `<section class="card"><div class="ch"><h3>그때의 나</h3></div><div class="lf-back">${back.map(([l, d]) => `<button class="lf-li" data-dday="${d}"><b>${l} · ${d.slice(0, 4) !== day.slice(0, 4) ? d.slice(0, 4) + '. ' : ''}${md(d)}</b>${data[d].p ? `<span>다짐: ${esc(data[d].p)}</span>` : ''}${data[d].r ? `<span>회고: ${esc(data[d].r)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
+      ${back.length ? `<section class="card"><div class="ch"><h3>그때의 나</h3></div><div class="lf-back">${back.map(([l, d]) => `<button class="lf-li" data-dday="${d}"><b>${l} · ${dayText(d)}</b>${data[d].p ? `<span>다짐: ${esc(data[d].p)}</span>` : ''}${data[d].r ? `<span>회고: ${esc(data[d].r)}</span>` : ''}</button>`).join('')}</div></section>` : ''}
       <section class="card">
         <div class="ch"><h3>지난 기록 <span class="lf-count">${count}개</span></h3></div>
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
-        : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
+        : empty('한 달 뒤 같은 날짜에 이 글이 다시 나옵니다.')}
       </section>`;
     // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 날짜별로 기기에만 담아 둬요
     // 적는 사이 다른 기기에서 그날 글이 바뀌었으면(base가 다름) 저장된 글을 보이고, 적던 글은 was로 옮겨 따로 보여 줘요
@@ -73,7 +72,7 @@ export function register(api) {
       const end = () => { const m = { ...drafts()[day] }; delete m.was; putDraft('base' in m && m); $('#lfdWas')?.remove(); };
       $('#lfdWdrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) end(); };
       $('#lfdWuse').onclick = () => { $('#lfdP').value = String(was.p ?? ''); $('#lfdR').value = String(was.r ?? ''); keep(); end(); $('#lfdP').focus(); };
-    } else if (other) $('.lf-form').insertAdjacentHTML('beforeend', `<button class="link" id="lfdOther">${md(other)}에 적다 만 글이 있습니다</button>`);
+    } else if (other) $('.lf-form').insertAdjacentHTML('beforeend', `<button class="link" id="lfdOther">${dayText(other)}에 적다 만 글이 있습니다</button>`);
     if ($('#lfdOther')) $('#lfdOther').onclick = () => open(other);
     // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
     const open = async d => {
@@ -84,7 +83,7 @@ export function register(api) {
       const box = $('#lfdList'); if (!box) return;
       const q = dState.q.trim(), ql = q.toLowerCase();
       const keys = Object.keys(data).sort().reverse().filter(d => !q || data[d].p.toLowerCase().includes(ql) || data[d].r.toLowerCase().includes(ql));
-      box.innerHTML = keys.length ? `<ul class="lf-list">${keys.slice(0, dState.n).map(d => `<li><button class="lf-li" data-dday="${d}"><b>${d.slice(0, 4)}. ${md(d)} ${wd(d)}</b>${data[d].p ? `<span>다짐: ${hl(data[d].p, q)}</span>` : ''}${data[d].r ? `<span>회고: ${hl(data[d].r, q)}</span>` : ''}</button></li>`).join('')}</ul>
+      box.innerHTML = keys.length ? `<ul class="lf-list">${keys.slice(0, dState.n).map(d => `<li><button class="lf-li" data-dday="${d}"><b>${dayText(d)} ${wd(d)}</b>${data[d].p ? `<span>다짐: ${hl(data[d].p, q)}</span>` : ''}${data[d].r ? `<span>회고: ${hl(data[d].r, q)}</span>` : ''}</button></li>`).join('')}</ul>
         ${keys.length > dState.n ? '<button class="btn lf-more" id="lfdMore">더 보기</button>' : ''}` : `<p class="muted">'${esc(q)}'가 들어간 기록이 없습니다.</p>`;
       $$('[data-dday]', box).forEach(b => b.onclick = () => open(b.dataset.dday));
       const more = $('#lfdMore'); if (more) more.onclick = () => { dState.n += 30; list(); };
@@ -98,7 +97,7 @@ export function register(api) {
     };
     ['#lfdP', '#lfdR'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#lfdSave').click(); });
     const del = $('#lfdDel');
-    if (del) del.onclick = async () => { if (!await ask(`${md(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); dropDraft(); diaryView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${dayText(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); dropDraft(); diaryView(day); };
     const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };
     $$('.lf-back [data-dday]').forEach(b => b.onclick = () => open(b.dataset.dday));
   }
@@ -176,7 +175,7 @@ export function register(api) {
     // 머리
     x.fillStyle = C.acc; rr(80, 86, 12, 52, 6); x.fill();
     font(800, 54); text('수능실전 성장 기록', 116, 132, C.ink);
-    font(600, 30); text(`${today().replace(/-/g, '.')} 기준${cfg.showName && cfg.name ? ' · ' + cfg.name : ''}`, 116, 182, C.ink2);
+    font(600, 30); text(`${longDay(today())} 기준${cfg.showName && cfg.name ? ' · ' + cfg.name : ''}`, 116, 182, C.ink2);
     if (cfg.dday && dday) { const n = dayDiff(dday.date); font(800, 46); text(n === 0 ? 'D-DAY' : `D-${n}`, 1000, 132, C.acc, 'right'); }
     // 점수 변화
     const list = R.filter(r => r.subject === cfg.subj && r.max > 0).slice(-6);
@@ -200,7 +199,7 @@ export function register(api) {
       x.strokeStyle = C.line; x.lineWidth = 2; x.beginPath(); x.moveTo(128, Y0 + 2); x.lineTo(952, Y0 + 2); x.stroke();
       x.strokeStyle = C.acc; x.lineWidth = 6; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); pcts.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v))); x.stroke();
       pcts.forEach((v, i) => { x.fillStyle = C.card; x.beginPath(); x.arc(px(i), py(v), 11, 0, Math.PI * 2); x.fill(); x.strokeStyle = C.acc; x.lineWidth = 5; x.stroke(); });
-      font(600, 22); list.forEach((r, i) => text(md(r.date), px(i), Y0 + 38, C.ink2, 'center'));
+      font(600, 22); list.forEach((r, i) => text(shortDay(r.date), px(i), Y0 + 38, C.ink2, 'center'));
     } else {
       font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
     }
@@ -244,7 +243,7 @@ export function register(api) {
       ${(ago == null || ago >= 14) && keys.length ? `<section class="card lf-warnbox" role="note"><p><b>${ago == null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${ago}일 전입니다.`}</b> 브라우저 기록을 지우거나 기기를 바꾸면 기록이 사라질 수 있습니다. 가끔 파일로 저장해 두세요.</p></section>` : ''}
       <div class="lf-two">
       <section class="card">
-        <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${new Date(B.last).toLocaleDateString('ko-KR')}</span>` : ''}</div>
+        <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${dayText(ymd(new Date(B.last)))}</span>` : ''}</div>
         <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 진행 중인 시험·타이머, 상담 글, AI 임시 저장값과 스캔한 시험지 이미지는 들어가지 않습니다.</p>
         ${unreadable ? '<p class="lf-err" role="alert">이 기기의 데이터를 모두 읽지 못했습니다. 앱을 닫지 말고 저장 공간과 브라우저 설정을 확인하세요.</p>' : ''}
         <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
@@ -303,7 +302,7 @@ export function register(api) {
       const broken = entries.filter(([k, v]) => { try { return !validBackupEntry(k, JSON.parse(v)); } catch { return true; } });
       if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
       let nRec = 0; try { const r = JSON.parse(src['md.records'] || '[]'); nRec = Array.isArray(r) ? r.length : 0; } catch {}
-      const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? new Date(j.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
+      const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? dayText(ymd(new Date(j.exportedAt)))+' '+new Date(j.exportedAt).toTimeString().slice(0, 5) : '알 수 없음';
       let current;
       try { current = store.snapshot(backupKey); } catch { return bad('현재 데이터를 읽지 못해 복원할 수 없습니다.'); }
       const overlap = entries.filter(([k]) => Object.hasOwn(current, k)).length;

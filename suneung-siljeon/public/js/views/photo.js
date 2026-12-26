@@ -1,10 +1,43 @@
 import { ask, icon, toast } from '../core/ui.js';
-import { $, $$, addDays, circ, dayDiff, esc, rich, richQ, today } from '../core/util.js';
-import { addPhotoNote, delPhotoNote, photoNotes, setPhotoNote } from '../domain/model.js';
+import { $, $$, addDays, circ, dayDiff, dayText, esc, rich, richQ, today } from '../core/util.js';
+import { store } from '../core/store.js';
+import { addPhotoNote, delPhotoNote, isObj, photoNotes, setPhotoNote } from '../domain/model.js';
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
 import { MK, IMG, askAI, shrinkImage } from '../services/ai.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
+
+// ── 복습 날짜 (오답노트 하나로) ──
+// 채점 기록(st.reviewLog)의 마지막이 '맞음'이면 한 번 맞힌 문항이에요. 다음 복습일에 또 맞혀야 해결이에요
+const GAPS = [1, 2, 4, 7];
+const reviewLog = () => { const v = store.get('st.reviewLog', []); return Array.isArray(v) ? v.filter(isObj) : []; };
+// back: 해결한 문항을 되돌린 표시. 복습 횟수에는 넣지 않아요
+export const logReview = (id, ok, back) => store.set('st.reviewLog', [...reviewLog(), { d: today(), ok, id, ...(back ? { back: 1 } : {}) }].slice(-1000));
+// { done, gap, due, patch }: 답을 확인한 뒤 무엇을 저장할지. patch는 오답노트 항목에 덮어써요
+export function reviewStep(id, w, ok) {
+  const tries = Math.max(0, Math.floor(w.tries) || 0), td = today(), gap = GAPS[Math.min(tries, 3)];
+  const last = reviewLog().filter(x => x.id === id).pop(), had = !!last?.ok;
+  const done = ok && had && last.d < td && w.due <= td;
+  const due = done || (ok && had) ? w.due : addDays(td, gap);
+  logReview(id, ok);
+  return { done, gap, due, patch: { tries: tries + 1, ...(done ? { status: 'done', solved: td } : { due }) } };
+}
+export const okText = s => (s.done ? '정답입니다. 해결로 옮겼습니다.' : `정답입니다. ${dayText(s.due)}에 한 번 더 맞히면 해결로 옮깁니다.`);
+
+// 문제를 보면서 풀 수 있게 사진을 바로 찍어요. 사진은 화면에만 보이고 저장하지 않아요
+export const shotHTML = () => `<div class="shot"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진 찍기<input type="file" accept="image/*" hidden></label><span class="pname muted"></span><img class="shotimg" alt="찍은 문제 사진" hidden></div>`;
+export function bindShot(card) {
+  const inp = $('.shot input[type=file]', card); if (!inp) return null;
+  fileKeys(inp);
+  inp.onchange = () => {
+    const img = $('.shotimg', card), f = inp.files[0];
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.hidden = !f; if (f) img.src = URL.createObjectURL(f); else img.removeAttribute('src');
+    img.onerror = () => { img.hidden = true; };
+    $('.pname', card).textContent = f ? '사진 선택 완료' : '';
+  };
+  return inp;
+}
 
 // 사진 고르기 단추는 label이라 키보드로 눌리지 않아요. Enter·Space로도 파일 창을 열어요 (academy-types.js와 같은 방식)
 export const fileKeys = inp => {
@@ -16,7 +49,7 @@ export const badPhoto = f => (f?.size > 30e6 ? '사진이 너무 큽니다. 30MB
 // 문항 하나를 끝내 목록을 다시 그려도 다른 문항에 적던 답·고른 사진·커서는 그대로 돌려놔요. 다시 그린 뒤에 부를 함수를 돌려줘요
 const cardKey = c => c.dataset.id || c.dataset.pid;
 // 접힌 '정리하기' 한 줄. 첫 줄은 어느 시험의 문항인지, 둘째 줄은 이미 적어 둔 것
-export const foldHTML = (meta, sum, body) => `<details class="more"><summary><span class="nsum"><small>${meta}</small><em ${sum ? '' : 'hidden'}>${sum}</em></span><span class="nmore">정리하기</span></summary><div class="nbody">${body}</div></details>`;
+export const foldHTML = (meta, sum, body) => `<details class="more"><summary><span class="nsum"><small ${meta ? '' : 'hidden'}>${meta}</small><em ${sum ? '' : 'hidden'}>${sum}</em></span><span class="nmore">정리하기</span></summary><div class="nbody">${body}</div></details>`;
 export const sumText = w => [w.unit, ...(w.tags || []), w.memo && `메모: ${w.memo}`, w.ai && !w.pid && '해설', w.sim && '비슷한 문제'].filter(Boolean).join(' · ');
 export function paintSum(card, w) { const el = $('.nsum em', card); if (!el || !w) return; el.textContent = sumText(w); el.hidden = !el.textContent; }
 export function holdTyped() {
@@ -32,7 +65,7 @@ export function holdTyped() {
       const c = now.get(k); if (!c) continue;
       const i = $('.retry input', c), p = $('input[type=file]', c);
       if (v && i?.name === n) i.value = v; // 정답을 넣은 카드는 칸이 '답 입력'으로 바뀌어요
-      if (f?.length && p) { p.files = f; $('.pname', c).textContent = '사진 선택 완료'; }
+      if (f?.length && p) { p.files = f; p.onchange ? p.onchange() : ($('.pname', c).textContent = '사진 선택 완료'); }
     }
     const el = at && now.has(at.k) && $(`[name="${at.n}"]`, now.get(at.k)); if (!el) return;
     el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch {}
@@ -44,10 +77,10 @@ export function holdTyped() {
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
-    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 알려 드립니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
+    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 받습니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
-      <button class="btn ai" id="aiphoto">${icon('spark')}풀이 받기</button></div>
+      <button class="btn ai" id="aiphoto">풀이 받기</button></div>
     <div class="aiout" id="phout" hidden></div>
     <div class="aiout simout" id="phsim" hidden></div>
     <div class="airow" id="phsave" hidden><span class="muted" id="phnokey" hidden>풀이에서 정답을 못 찾았습니다. 정답을 넣으면 다시 풀기가 켜집니다.</span>
@@ -103,9 +136,10 @@ export function photoNoteCard(w) {
       : [1, 2, 3, 4, 5].map(v => `<button class="b s" data-try="${v}" aria-label="${v} · 선택">${v}</button>`).join('')}</div>` : w.k ? `<p class="res ok">정답 ${show(w.k)}</p>`
       : w.status === 'open' ? `<div class="retry key"><span class="muted">정답을 넣으면 다시 풀기가 켜집니다</span><input name="key" inputmode="decimal" maxlength="8" placeholder="정답(①~⑤·숫자)" aria-label="정답 넣기"><button class="btn" data-key="">넣기</button></div>` : '<p class="res"></p>';
   return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-pid="${esc(w.id)}">
+    <p class="nfrom"><b>${esc(w.title || '실전쌤 풀이')}</b> ${dayText(w.date)} 사진 문제${w.tries ? `, ${w.tries}번 다시 풂` : ''}</p>
     <div class="nwrap"><div class="nmain"><div class="nh nno"><span class="qn">${icon('camera')}</span><b>${esc(w.subject)}<i class="vh"> 사진 문제</i></b></div>${retry}${w.status === 'open' ? `<span class="due ${dd <= 0 ? 'now' : ''}">${dd < 0 ? '복습 밀림' : dd === 0 ? '오늘 복습' : `${dd}일 뒤`}</span>` : '<span class="due ok">해결</span>'}</div>
-    ${w.status === 'open' ? '<p class="res" role="status"></p>' : ''}
-    ${foldHTML(`${esc(w.title || '실전쌤 풀이')} · ${esc(w.date)}${w.tries ? ` · ${w.tries}번 다시 풂` : ''}`, esc(sumText({ ...w, pid: 1 })), `
+    ${w.status === 'open' ? '<p class="res" role="status"></p>' + shotHTML() : ''}
+    ${foldHTML('', esc(sumText({ ...w, pid: 1 })), `
     <details class="sol"><summary>실전쌤 풀이 보기</summary><div class="aiout">${rich(w.ai)}</div></details>
     ${w.sim ? `<div class="aiout simout"><b>비슷한 문제</b><br>${richQ(w.sim)}</div>` : ''}
     <label class="memo">메모 <textarea name="memo" rows="2" placeholder="어디서 막혔는지, 다음엔 어떻게 풀지" maxlength="400">${esc(w.memo)}</textarea></label>
@@ -143,6 +177,7 @@ export function bindPhotoNotes(rerender) {
   const all = photoNotes(); acted = -Infinity;
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
+    bindShot(card);
     card.oninput = e => { if (e.target.name === 'memo') { setPhotoNote(id, { memo: e.target.value }); paintSum(card, { ...it, memo: e.target.value, pid: 1 }); } };
     card.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -151,11 +186,12 @@ export function bindPhotoNotes(rerender) {
         const raw = b.dataset.try ?? $('input[name=ans]', card).value.trim(), v = normPhotoAns(raw) || raw;
         if (!v) { const r0 = $('.res', card); r0.className = 'res no'; r0.textContent = '답을 넣어 주세요.'; return; }
         card.dataset.busy = '1'; setTimeout(() => { delete card.dataset.busy; }, 800);
-        const ok = sameAns(v, it.k), gap = [1, 2, 4, 7][Math.min(it.tries, 3)];
+        const ok = sameAns(v, it.k);
         inkAnswer(card, b, ok);
-        setPhotoNote(id, { tries: it.tries + 1, ...(ok ? { status: 'done', solved: today() } : { due: addDays(today(), gap) }) }); it.tries++;
+        const step = reviewStep(id, it, ok);
+        setPhotoNote(id, step.patch); it.tries = step.patch.tries; it.due = step.due;
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = ok ? '맞았습니다. 해결로 옮겼습니다.' : `아직입니다. 실전쌤 풀이의 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${gap}일 뒤에 다시 보여 드리겠습니다.`;
+        res.innerHTML = ok ? okText(step) : `오답입니다. 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
         if (ok) { card.classList.add('solved'); afterSolved(card, rerender); }
       }
       if (b.dataset.key !== undefined) {
@@ -165,6 +201,7 @@ export function bindPhotoNotes(rerender) {
       }
       if (b.dataset.toggle) {
         if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문제까지 옮겨져요
+        if (it.status !== 'open') logReview(id, false, true); // 되돌리면 처음부터
         setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); rerender(); acted = performance.now();
       }
       if (b.dataset.del && await ask('이 사진 풀이를 오답노트에서 지우시겠습니까?', '지우기')) { delPhotoNote(id); rerender(); }

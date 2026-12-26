@@ -2,10 +2,10 @@
 // 테스트: node scripts/test-academy.mjs
 import { grade } from '../lib/academy.js';
 
-import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail } from './academy-check.js';
+import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote } from './academy-check.js';
 
 import { byExam, evenPoints, mendExam, mendResult } from './academy-book.js';
-export { byExam, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail };
+export { byExam, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote };
 export const r1 = v => Math.round(v * 10) / 10;
 
 // ───── 입력 읽기 ─────
@@ -172,7 +172,7 @@ export function planWeeks(weak, types = []) {
   }
   return [
     { w: 1, focus: a, todo: `${a} 개념을 다시 정리하고 틀린 문항을 다시 풉니다` },
-    { w: 2, focus: b || a, todo: b ? `${b} 개념을 다시 정리하고, ${a} 비슷한 문항 5개로 맞춤 재시험을 봅니다` : `${a} 비슷한 문항 5개로 맞춤 재시험을 보고, 틀리면 바로 풀이를 확인합니다` },
+    { w: 2, focus: b || a, todo: b ? `${b} 개념을 다시 정리하고, ${a} 비슷한 문항을 다시 풉니다` : `${a} 비슷한 문항을 다시 풀고, 틀리면 바로 풀이를 확인합니다` },
     { w: 3, focus: [a, b, c].filter(Boolean).join(' · '), todo: '약한 유형을 섞어서 시간을 재고 풉니다' },
     { w: 4, focus: '확인 시험', todo: '학원 시험으로 약한 유형 정답률이 60%를 넘었는지 확인합니다' },
   ];
@@ -191,7 +191,8 @@ export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } 
   L.push('', '다음 4주 계획');
   rep.plan.forEach(p => L.push(`${p.w}주: ${p.todo}`));
   if (note.trim()) L.push('', note.trim());
-  L.push('', `${cls ? cls + ' ' : ''}${teacher ? teacher + ' 선생님' : ''}`.trim());
+  const who = String(teacher || '').replace(/\s*선생님\s*$/, '').trim(); // 이름에 '선생님'을 적어 둔 계정은 두 번 붙이지 않아요
+  L.push('', `${cls ? cls + ' ' : ''}${who ? who + ' 선생님' : ''}`.trim());
   return L.join('\n').trim();
 }
 
