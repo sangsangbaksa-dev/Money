@@ -172,7 +172,9 @@ function numberedEmptyRows(raw,spec){
   const rows=raw.filter(l=>/^\s*\d{1,3}(?:\s*번)?(?:[).:]?)(?:\s|$)/.test(l));
   const rowCells=l=>l.includes('\t')?l.trimStart().split('\t').map(x=>x.trim()):l.trim().split(/\s+/);
   const parsed=rows.map(rowCells);
-  const hasEmpty=parsed.some(c=>c.length===1||c.some(x=>x===''));
+  // 빈 답을 -나 x로 적은 줄. "1 - 3"(1번 답 3)과 헷갈리지 않게, 줄마다 칸 수가 같고 번호가 하나씩 커지며 그런 줄이 절반보다 적을 때만 봐요
+  const dash=parsed.filter(c=>c.slice(1).some(x=>/^[-xX?]$/.test(x))).length;
+  const hasEmpty=parsed.some(c=>c.length===1||c.some(x=>x===''))||dash>0&&dash*2<parsed.length&&parsed.every((c,i)=>c.length===parsed[0].length&&(!i||parseInt(c[0])===parseInt(parsed[i-1][0])+1));
   const hasTab=rows.some(l=>l.includes('\t'));
   const min=Math.min(6,spec.q);
   if(rows.length<min||(!header&&!hasTab)||!hasEmpty)return undefined;

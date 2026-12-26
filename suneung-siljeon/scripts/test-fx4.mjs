@@ -60,6 +60,15 @@ await test('수학 정답표에 못 읽은 번호가 있어도 문제지 배열�
 });
 
 
+await test('정답표 붙여 넣기: 안내대로 빈 답을 -로 적으면 그 문항만 비우고 나머지를 읽음', () => {
+  const ans = Array.from({ length: 45 }, (_, i) => String(i % 5 + 1)), blank = i => (i === 4 ? '-' : ans[i]); // '빈 답은 -로 표시해 다시 붙여 넣으세요'를 따라 해도 또 거절하던 것
+  const full = (r, n) => { assert.equal(r.why, undefined); assert.equal(r.key[5], ''); assert.equal(Object.values(r.key).filter(Boolean).length, 44); assert.equal(r.key[6], ans[5]); assert.equal(Object.keys(r.pts).length, n); };
+  full(parseKey('번호\t정답\t배점\n' + ans.map((_, i) => `${i + 1}\t${blank(i)}\t2`).join('\n'), kor), 45);
+  full(parseKey(ans.map((_, i) => `${i + 1}\t${blank(i)}`).join('\n'), kor), 0); full(parseKey('문항 정답\n' + ans.map((_, i) => `${i + 1} ${blank(i)}`).join('\n'), kor), 0);
+  // "1 - 3"은 1번 답이 3이라는 뜻이에요
+  assert.deepEqual(parseKey(ans.map((v, i) => `${i + 1} - ${v}`).join('\n'), kor).key[5], ans[4]);
+});
+
 // ── 채점 화면 ──
 const { score } = await import('../public/js/exam/score.js'), { restoreRun } = await import('../public/js/exam/resume.js'), { shortVal } = await import('../public/js/exam/omr.js');
 const tick = () => new Promise(r => setTimeout(r)), answer = async yes => { await tick(); const d = toasts.filter(t => t.className === 'dlg').pop(); d?.onclick?.({ target: { closest: () => ({ dataset: { a: yes ? '1' : '0' } }) } }); await tick(); return d; };
