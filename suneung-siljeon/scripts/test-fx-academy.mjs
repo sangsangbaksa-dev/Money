@@ -140,12 +140,12 @@ const PX = 4, paper = (html, marked) => { // 인쇄한 답안지를 그대로 �
   }
   return { width: W, height: H, data };
 };
-const scan = async (photos, by = {}) => { // photos: 그림 자료들. 화면에 그린 글을 돌려줘요
+const scan = async (photos, by = {}, opt = {}) => { // photos: 그림 자료들. 화면에 그린 글을 돌려줘요
   let html = '', i = 0; const inp = fakeEl({ files: photos.map((_, k) => ({ name: `${k}.jpg` })), closest: () => fakeEl() }), sum = fakeEl();
   const out = fakeEl({ querySelector: s => (s === 'p' ? sum : null) }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; } });
   Object.assign(els, { '#acscanf': inp, '#acscanl': out }); globalThis.createImageBitmap = async () => ({ width: 100, height: 100 });
   document.createElement = () => fakeEl({ getContext: () => ({ drawImage: noop, getImageData: () => photos[i++] }) });
-  S.wireScan({}, x, st, by, noop); const first = html; if (photos.length) await inp.onchange(); return { first, html, inp };
+  S.wireScan({}, x, st, by, noop, opt); const first = html; if (photos.length) await inp.onchange(); return { first, html, inp };
 };
 const sheet = s => S.sheetHtml({ name: '학원' }, { name: 'A반' }, x, s);
 await test('칠한 칸이 하나도 없으면 확인할 답안지로 알리고, 빈칸 번호와 답안지 없는 학생을 보여 줌', async () => {
@@ -159,6 +159,15 @@ await test('저장하지 않고 닫은 답안지는 다시 열면 그대로, 지
   const { first } = await scan([]); assert.match(first, /읽은 답안지 2장/); assert.match(first, /value="222--"/);
   const d = P.draftOf(x.id).scan; P.keepDraft(x.id, { scan: [{ ...d[1], sid: '없는 학생' }] });
   assert.match((await scan([])).first, /이름을 인식하지 못했습니다/); P.keepDraft(x.id, { scan: [] });
+});
+await test('사진 채점 저장 알림: 첫 사진을 고른 때부터 저장까지 걸린 시간을 적고 어디에도 남기지 않음', async () => {
+  let save = null; const btn = els['#acscansave'] = fakeEl({ addEventListener: (_, f) => { save = () => f({ currentTarget: btn }); } }), now = Date.now, t0 = now(), sent = [], said = [], old = document.body.append; let clock = t0;
+  document.body.append = t => said.push(t.textContent); Date.now = () => clock;
+  try {
+    const { inp } = await scan([paper(sheet(st[0]), (q, v) => v === 1), paper(sheet(st[2]), (q, v) => v === 2)], {}, { io: { saveResult: async r => { sent.push(r); return r; } } });
+    clock += 370e3; assert.ok(inp); await save();
+  } finally { Date.now = now; document.body.append = old; delete els['#acscansave']; }
+  assert.equal(said.at(-1), '2명이 저장되었습니다. 6분 10초 걸렸습니다.'); assert.deepEqual(Object.keys(sent[0]).sort(), ['answers', 'exam_id', 'max', 'org_id', 'roster_id', 'score', 'wrong'], '서버에 시간을 보내지 않음'); P.keepDraft(x.id, { scan: [] });
 });
 await test('못 읽은 사진은 답으로 남기지 않고, 목록에서 뺄 수 있음', async () => {
   const blank = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(255) };

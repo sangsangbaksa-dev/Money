@@ -94,6 +94,9 @@ async function pixels(file) {
 // 칠한 칸을 하나도 못 찾은 답안지. 백지일 수도 있지만 흐리게 찍힌 사진일 때가 많아요
 const NONE = '칠한 칸을 찾지 못했습니다. 백지가 아니면 밝은 곳에서 다시 촬영해 주세요';
 
+// 첫 사진을 고른 때부터 저장까지 걸린 시간. 저장 알림에만 적고 어디에도 남기지 않아요
+export const tookText = ms => { const s = Math.max(1, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return [h && `${h}시간`, m && `${m}분`, !h && s % 60 && `${s % 60}초`].filter(Boolean).join(' ') + ' 걸렸습니다.'; };
+
 // opt.demo: 예시 반(저장 안 함), opt.shots: 파일 대신 바로 읽을 사진 [{ name, pixels() }], opt.io: 저장(테스트에서 바꿔 넣어요)
 export function wireScan(ctx, x, st, byR, done, opt = {}) {
   const inp = $('#acscanf'), out = $('#acscanl'), io = opt.io || A; if (!out || (!inp && !opt.shots)) return;
@@ -105,6 +108,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
     mo.observe($('#app'), { childList: true, subtree: true });
   }
   const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
+  let from = 0; // 첫 사진을 고른 때
   // 종이에 찍힌 이름과 같은 구분(A·B)으로 보여 줘야 손에 든 답안지와 견줄 수 있어요
   const L = nameLabels(st, true), count = t => parseAns(t.ans, 999, x.choices).length; // 고치다 한 칸을 지우거나 더 쳤는지 세요
   const none = t => !fullAns(t.ans, x.n, x.choices).some(Boolean);
@@ -192,7 +196,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
         sent.forEach(t => had.add(t.sid)); items.splice(0, items.length, ...items.filter(t => !sent.has(t))); keep(); if (out.isConnected) draw();
         return toast(`${people ? `${people}명을 저장했습니다. ` : ''}답안지 ${ok.length - sent.size}장은 저장하지 못했습니다${bad.length ? `(${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' 등' : ''})` : ''}. ${A.why(err)}`);
       }
-      keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
+      keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.${from && ok.some(t => t.shot) ? ' ' + tookText(Date.now() - from) : ''}`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
       } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
     });
   };
@@ -208,7 +212,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
         if (r.xid !== xid) warn.push('다른 시험의 답안지로 보입니다');
         if (hits.length > 1) warn.push(`${hits.map(p => L[p.id]).join(', ')} 중 누구의 답안지인지 구분하지 못했습니다`);
         const img = await snapshot(px, r.corners).catch(() => null); if (img) urls.push(img);
-        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), read: r.answers, flags: r.flags, seen: new Set(), warn, img, other: r.xid !== xid }); keep();
+        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), read: r.answers, flags: r.flags, seen: new Set(), warn, img, other: r.xid !== xid, shot: true }); keep();
       } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
       await new Promise(res => setTimeout(res, 0));
       if (!out.isConnected) return urls.splice(0).forEach(u => URL.revokeObjectURL(u)); // 읽는 동안 다른 탭·화면으로 갔어요
@@ -226,6 +230,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
   inp.onchange = async () => {
     const all = [...inp.files], files = all.slice(0, 60); inp.value = '';
     if (!files.length || !out.isConnected) return;
+    from ||= Date.now(); // 되살린 답안지만 저장하면 0이라 시간을 적지 않아요
     if (all.length > 60) toast(`한 번에 60장까지 인식할 수 있습니다. 남은 ${all.length - 60}장은 다시 선택해 주세요.`);
     await readAll(files.map(f => ({ name: f.name, pixels: () => pixels(f) })));
   };

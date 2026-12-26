@@ -23,6 +23,7 @@ import { hasNext } from './resume.js';
 import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
+import { bindNextDate, nextDateBtn, nextDateForm } from './next-date.js';
 import { shareCard } from '../lib/sharecard.js';
 import { accountGuard } from '../lib/account-task.js';
 
@@ -573,7 +574,7 @@ export function resultView(rec, fresh = false, basis = '') {
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeText(rec)} · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 표시됩니다'}</small></label>
     <div class="airow center">${aiBtn('aireview', '실전쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '실전쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
-    <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}${step === 'notes' ? nextBtn : notesBtn}</div>
+    <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}${more ? '' : nextDateBtn}${step === 'notes' ? nextBtn : notesBtn}</div>${more ? '' : nextDateForm()}
   </div>`;
   if (fresh) roll($('.scorebig strong'), 80);
   $('#tocut')?.addEventListener('click', () => { const d = $('.rf-cut'); d.open = true; d.querySelector('summary').focus({ preventScroll: true }); d.scrollIntoView({ block: 'start' }); });
@@ -623,6 +624,7 @@ export function resultView(rec, fresh = false, basis = '') {
   $$('[data-unit]', app).forEach(el => (el.onchange = () => setNote(el.dataset.unit, { unit: el.value.trim().slice(0, 30) })));
   renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
   bindCoach(rec);
+  bindNextDate(rec.subject);
   bindReflect($('#aireflect'), $('#rflout'), rec);
   const reviewOut = $('#revout');
   $('#aireview').onclick = async e => {
