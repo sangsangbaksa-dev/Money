@@ -40,7 +40,8 @@ form{display:grid;gap:20px}form .lab{display:block;margin-bottom:8px}form .help 
 .word p{white-space:pre-line;overflow-wrap:anywhere}.word b{display:block;margin-top:6px;text-align:right}
 .a4 .foot{margin-top:16px;font-size:12px;line-height:1.5;color:#4d5a78}
 @media screen and (max-width:920px){.make{grid-template-columns:minmax(0,1fr)}}
-@media screen and (max-width:425px){.a4{font-size:14px}.ready{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.day th,.day td{padding-inline:2px;font-size:13px}}
+@media screen and (max-width:425px){.a4{padding:16px 14px;font-size:14px}.ready{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.day th,.day td{padding-inline:2px;font-size:13px}.day th{white-space:normal}.day{overflow-x:auto}}
+@media screen and (max-width:319px){.ready{grid-template-columns:minmax(0,1fr)}.qr{width:104px}}
 @page{size:A4 portrait;margin:12mm 13mm}
 @media print{
   html,body{background:#fff}

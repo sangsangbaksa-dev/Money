@@ -2,6 +2,12 @@
 import { publicPage } from './public-page.js';
 import { sheetPages, sheetSpec, sheetSVG } from './omr-sheet.js';
 
+// 인쇄한 다음 할 일. 앱의 시험 설정은 2028학년도로 열리므로 앞 학년도 시험지는 체제를 바꾸라고 적습니다.
+export const NEXT = {
+  y28: '가지고 있는 시험지를 교시 시간에 맞춰 풀고 채점합니다. 무료 가입이 필요합니다.',
+  y27: '시험 설정에서 수능 체제를 2027까지로 바꾸면 시험지와 문항 수, 시간이 맞습니다. 무료 가입이 필요합니다.',
+};
+
 // 폼에서 읽은 값으로 인쇄할 장과 안내 글을 정합니다.
 export function plan(state) {
   const pages = sheetPages(state), names = [...new Set(pages.map(s => s.name))];
@@ -9,12 +15,14 @@ export function plan(state) {
 }
 
 export function wireSheets(form, doc = document, print = () => window.print()) {
-  const el = k => doc.getElementById(k), view = el('preview'), sheets = el('sheets'), status = el('make-status'), go = el('make-print'), name = el('preview-name'), app = el('make-app');
+  const el = k => doc.getElementById(k), view = el('preview'), sheets = el('sheets'), status = el('make-status'), go = el('make-print'), name = el('preview-name'), app = el('make-app'), next = el('make-next');
   const subjects = [...form.querySelectorAll('input[name=subject]')], cache = new Map();
   const svg = s => { const k = s.year + s.key; if (!cache.has(k)) cache.set(k, sheetSVG(s)); return cache.get(k); };
   let shown = 'kor';
   const show = changed => {
     const year = form.elements.year.value, copies = form.elements.copies.value;
+    // 제2외국어/한문은 학년도마다 칸이 따로라, 학년도를 바꾸면 고른 표시를 옮깁니다.
+    if (changed?.name === 'year') { const pair = subjects.filter(b => b.value === 'lang2'), on = pair.some(b => b.checked && !b.disabled); for (const b of pair) b.checked = on; }
     // 다른 학년도에 없는 과목은 감추고 고르지 않은 것으로 칩니다. 표시는 남겨 두어 되돌리면 그대로입니다.
     for (const b of subjects) { const off = !sheetSpec(year, b.value) || (b.dataset.year && b.dataset.year !== year); b.disabled = off; b.closest('label').hidden = off; }
     const keys = subjects.filter(b => b.checked && !b.disabled).map(b => b.value), { pages, text } = plan({ year, keys, copies });
@@ -28,6 +36,7 @@ export function wireSheets(form, doc = document, print = () => window.print()) {
     status.textContent = text; go.disabled = !pages.length;
     app.setAttribute('href', year === 'y28' ? `./?practice=${now.key}#setup` : './#setup');
     app.textContent = year === 'y28' ? `${now.name} 시험 설정` : '시험 설정';
+    next.textContent = NEXT[year];
   };
   form.addEventListener('change', e => show(e.target));
   form.addEventListener('submit', e => {

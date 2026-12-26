@@ -1,0 +1,49 @@
+// 공개 페이지 다섯 장을 실제 브라우저에서 봅니다: 좁은 화면에서 옆으로 밀리지 않는지, 휴대폰 순서, 답안지 인쇄, 밝은 종이.
+// 화면 폭 180은 360px 휴대폰을 200%로 확대한 크기입니다. 밀리면 알려만 줍니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright'), root = fileURLToPath(new URL('../public/', import.meta.url));
+const browser = await chromium.launch({ args: ['--mute-audio'] });
+try {
+  const p = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 360, height: 780 } }), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.route('**/*', r => {
+    const u = new URL(r.request().url()), f = path.resolve(root, '.' + u.pathname);
+    return u.origin === 'http://localhost' && f.startsWith(root) ? r.fulfill({ path: f }).catch(() => r.fulfill({ status: 404, body: '' })) : r.abort();
+  });
+  const over = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  for (const page of ['omr', 'sound', 'handout', 'academy', '2028']) {
+    await p.setViewportSize({ width: 360, height: 780 }); await p.goto(`http://localhost/${page}.html`);
+    for (const width of [360, 320]) { await p.setViewportSize({ width, height: 780 }); assert.ok(await over() <= 1, `${page} ${width}px에서 ${await over()}px 밀림`); }
+    await p.setViewportSize({ width: 180, height: 390 }); if (await over() > 1) console.log(`참고: ${page} 200% 확대에서 ${await over()}px 밀림`);
+  }
+
+  // 시간표: 휴대폰은 시간표가 먼저, 넓은 화면은 설정과 나란히. 오프라인 질문도 다른 질문과 같은 모양입니다.
+  const top = s => p.locator(s).evaluate(el => Math.round(el.getBoundingClientRect().top + scrollY));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto('http://localhost/2028.html');
+  assert.ok(await top('.agenda') < await top('.settings') && await top('.settings') < await top('.jump-in'));
+  await p.setViewportSize({ width: 1280, height: 900 }); assert.equal(await top('.agenda'), await top('.settings'));
+  await p.locator('#offline summary').waitFor();
+  const look = s => p.locator(s).evaluate(el => { const a = getComputedStyle(el), b = getComputedStyle(el, '::before'), c = getComputedStyle(el, '::after'); return [a.color, a.fontSize, a.fontWeight, b.content, c.width, c.color]; });
+  assert.deepEqual(await look('#offline summary'), await look('.plan-faq details:first-child summary'));
+
+  // 답안지: 제2외국어/한문을 고르고 학년도를 바꾼 뒤 인쇄하면 답안지만, 고른 장수대로 나옵니다.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto('http://localhost/omr.html');
+  await p.evaluate(() => { window.calls = 0; window.print = () => { window.calls++; }; });
+  await p.locator('input[name=subject][value=kor]').uncheck(); await p.locator('input[value=lang2][data-year=y28]').check();
+  await p.selectOption('#make-copies', '2'); assert.match(await p.locator('#preview-name').innerText(), /제2외국어\/한문 답안지, 20문항/);
+  await p.locator('input[name=year][value=y27]').check(); assert.match(await p.locator('#preview-name').innerText(), /30문항/);
+  await p.click('#make-print'); assert.equal(await p.evaluate(() => window.calls), 1);
+  await p.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  assert.equal(await p.locator('#sheets svg:visible').count(), 2); assert.equal(await p.locator('main:visible, header:visible, footer:visible').count(), 0);
+
+  // 화면이 어두워도 종이에는 흰 바탕에 어두운 글씨로 나옵니다.
+  for (const page of ['sound', 'academy']) {
+    await p.goto(`http://localhost/${page}.html`);
+    const [bg, ink] = await p.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.hero h1')).color]);
+    assert.deepEqual([bg, ink], ['rgb(255, 255, 255)', 'rgb(17, 17, 17)'], page + ' 인쇄 색');
+  }
+  assert.deepEqual(errors, []); console.log('PUBLIC VIEWS OK');
+} finally { await browser.close(); }

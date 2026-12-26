@@ -3,7 +3,7 @@
 import { subjectSpec } from '../js/domain/data.js';
 
 export const YEARS = { y28: '2028학년도', y27: '2027학년도까지' };
-const KEYS = { y28: ['kor', 'math', 'eng', 'hist', 'tam1', 'tam2'], y27: ['kor', 'math', 'eng', 'hist', 'tam1'] };
+const KEYS = { y28: ['kor', 'math', 'eng', 'hist', 'tam1', 'tam2', 'lang2'], y27: ['kor', 'math', 'eng', 'hist', 'tam1', 'lang2'] };
 export const LISTEN = 17; // 영어 듣기 마지막 문항
 export const MAX_COPIES = 10;
 export const NOTICE = '수능실전 · 연습용, 실제 시험 답안지가 아닙니다';
@@ -14,7 +14,7 @@ export function sheetSpec(year, key) {
   const s = subjectSpec(year, key, 'sample28'), short = s.short || [], from = s.choiceFrom || Infinity;
   const marks = Array.from({ length: s.q }, (_, i) => i + 1).filter(n => !short.includes(n));
   return { year, key, name: s.tamgu ? '탐구' : s.name, period: s.period, q: s.q, min: s.min, marks, short, choices: s.choices || [], from,
-    form: ['kor', 'math', 'eng', 'hist'].includes(key), pickName: !!s.tamgu };
+    form: ['kor', 'math', 'eng', 'hist'].includes(key), pickName: !!s.tamgu || key === 'lang2' };
 }
 export const sheetSpecs = year => (KEYS[year] || []).map(k => sheetSpec(year, k));
 
@@ -86,7 +86,9 @@ function leftPanel(p, s) {
   const title = `${s.name} 영역`, cell = (y, h, label) => { p.fill(0, y, 14, h); p.box(0, y, LEFT, h); p.line(14, y, 14, y + h); label.forEach((t, i) => p.text(7, y + h / 2 + 1.1 + (i - (label.length - 1) / 2) * 4, t, 2.9, mid)); };
   p.box(0, 0, LEFT, 24, true);
   p.text(4, 6.5, `${s.year === 'y28' ? '2028학년도' : '2027학년도까지'} 연습용 답안지`, 3.1);
-  p.text(4, 18.5, `${s.period}교시`, 4.6, bold); p.text(20, 19, title, title.length < 6 ? 8 : title.length < 7 ? 6.6 : 5.7, bold);
+  p.text(4, 18.5, `${s.period}교시`, 4.6, bold); 
+  if (s.key === 'lang2') { p.text(20, 14.4, s.name, 5.2, bold); p.text(20, 20.6, '영역', 5.2, bold); } // 이름이 길어 두 줄로 씁니다
+  else p.text(20, 19, title, title.length < 6 ? 8 : title.length < 7 ? 6.6 : 5.7, bold);
   cell(27, 10, ['성명']); cell(39, 13, ['필적', '확인']);
   // 수험번호: 적는 칸 8개와 자리마다 0~9
   p.fill(0, 54, LEFT, 6); p.box(0, 54, LEFT, 6); p.text(LEFT / 2, 58.3, '수험번호', 3.1, mid + bold);
@@ -133,7 +135,8 @@ export function sheetSVG(s) {
     const ends = cols.map((qs, i) => column(p, qs, at(i), top, cw, pitch, s.choices.length ? (qs[0] >= s.from ? '선택과목' : '공통과목') : '', s.key === 'eng' ? LISTEN : 0));
     if (s.key === 'eng') noteBox(p, at(2), ends[2] + 8, cw, '듣기', ['1번부터 17번까지 듣기 문항입니다.', '굵은 선 아래부터 읽기 문항입니다.']);
     if (s.key === 'tam1' && s.year === 'y28' || s.key === 'tam2') noteBox(p, at(2), top, cw, '탐구 답안지', ['통합사회와 통합과학은 답안지가', '따로 있습니다. 한 장씩 인쇄합니다.']);
-    if (s.pickName) noteBox(p, at(1), top, cw + 20, '탐구 답안지', ['고른 과목마다 한 장씩 씁니다.', '실제 2027학년도 답안지는 한 장에', '두 과목의 답란이 함께 있습니다.']);
+    if (s.key === 'tam1' && s.year === 'y27') noteBox(p, at(1), top, cw + 20, '탐구 답안지', ['고른 과목마다 한 장씩 씁니다.', '실제 2027학년도 답안지는 한 장에', '두 과목의 답란이 함께 있습니다.']);
+    if (s.key === 'lang2') noteBox(p, at(cols.length), top, cw, '제2외국어/한문 답안지', ['아홉 과목에서 고른 한 과목의', '이름을 왼쪽 칸에 적습니다.']);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-.3 -.3 ${W + .6} ${H + .6}" role="img" aria-label="${YEARS[s.year]} ${s.name} 연습용 답안지, ${s.q}문항" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${p.out()}</svg>`;
 }
