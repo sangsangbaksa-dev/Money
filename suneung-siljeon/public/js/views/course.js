@@ -1,6 +1,6 @@
 // 고교학점제 과목 선택: 학교가 여는 과목·희망 학과로 학기별 과목 조합 2~3안, 수능 겹침, 대학별 권장 과목(출처 있는 것만)
 import { store } from '../core/store.js';
-import { pageTitle, toast } from '../core/ui.js';
+import { head, toast } from '../core/ui.js';
 import { $, $$, app, esc, rich } from '../core/util.js';
 import { catalogNames, makePlans, matchMajor, parseOffered, suneungSet } from '../domain/course.js';
 import { isObj, recs } from '../domain/model.js';
@@ -15,7 +15,7 @@ const seg = (name, list, on) => `<div class="seg" data-seg="${name}">${list.map(
 const srcLink = (s, id) => { const x = s?.[id]; return x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.org)}</a> · ${esc(x.kind)} · 확인 ${esc(x.checked)}` : '출처 미확인'; };
 
 export function course() {
-  app.innerHTML = pageTitle('고교학점제 과목 선택') + `<p class="muted" id="cLoad">과목 자료를 불러오는 중입니다…</p>`;
+  app.innerHTML = head('고교학점제 과목 선택', 'tools') + `<p class="muted" id="cLoad">과목 자료를 불러오는 중입니다…</p>`;
   load().then(d => { if (document.body.dataset.view === 'course') draw(d); }).catch(() => {
     const p = $('#cLoad'); if (!p) return;
     p.innerHTML = '과목 자료를 불러올 수 없습니다. 인터넷에 연결한 뒤 다시 불러와 주세요. <button class="btn" id="cRetry">다시 불러오기</button>';
@@ -26,7 +26,7 @@ export function course() {
 function draw(D) {
   const s = saved(), names = catalogNames(D), checks = new Set(Array.isArray(s.checks) ? s.checks : []);
   const groups = (D.catalog?.groups || []).map(g => `<fieldset class="cgrp"><legend>${esc(g.area)} · ${esc(g.kind)}</legend>${g.names.map(n => `<label class="cchk"><input type="checkbox" value="${esc(n)}" ${checks.has(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</fieldset>`).join('');
-  app.innerHTML = pageTitle('고교학점제 과목 선택') + `
+  app.innerHTML = head('고교학점제 과목 선택', 'tools') + `
   <section class="card course-in">
     <h2>지금 학년</h2>${seg('g', [[1, '1학년'], [2, '2학년'], [3, '3학년']], s.g || 1)}
     <h2>희망 계열</h2>${seg('track', [['nat', '자연·공학·의약'], ['hum', '인문·사회·상경'], ['', '미정']], s.track ?? '')}

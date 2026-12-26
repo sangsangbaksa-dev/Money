@@ -107,14 +107,14 @@ function authForm() {
         <label class="access-field"><span>이메일</span><input name="email" type="email" autocomplete="${up ? 'email' : 'username'}" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="name@example.com" required></label>
         ${field('pw', '비밀번호', up ? 'new-password' : 'current-password', up ? '8자 이상' : '')}
         ${up ? `${field('pw2', '비밀번호 확인', 'new-password')}
-        <label class="access-agree"><input type="checkbox" name="agree" required> <span>${terms}에 동의합니다.</span></label>` : ''}
+        <label class="access-agree"><input type="checkbox" name="agree" required> <span>만 14세 이상이며, ${terms}에 동의합니다.</span></label>` : ''}
         <p class="auth-err" id="autherr" role="alert" hidden></p>
         <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
         ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
         <section class="access-social" aria-labelledby="social-title">
           <h2 id="social-title">간편 로그인</h2>
           <div>${Object.entries(acct.SOCIAL).map(([k, label]) => `<button type="button" data-social="${k}" disabled>${LOGO[k]}<span>${label}</span><small>확인 중</small></button>`).join('')}</div>
-          <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : `처음 누르면 가입까지 되며 ${terms}에 동의한 것으로 봅니다.`}</p>
+          <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : `처음 누르면 가입까지 되며, 만 14세 이상이고 ${terms}에 동의한 것으로 봅니다.`}</p>
         </section>
       </div>
     </form>
@@ -267,7 +267,7 @@ function bindAuth() {
     if (pw.length < 8) return err('비밀번호는 8자 이상으로 입력해 주세요.', el.pw);
     if (mode === 'up') {
       if (pw !== el.pw2.value) return err('비밀번호 확인이 다릅니다.', el.pw2);
-      if (!el.agree.checked) return err('약관에 동의해야 가입할 수 있습니다.', el.agree);
+      if (!el.agree.checked) return err('만 14세 이상이고 약관에 동의해야 가입할 수 있습니다.', el.agree);
     }
     btn.disabled = true;
     try {
@@ -300,7 +300,7 @@ function bindSocial(f) {
   });
   for (const b of buttons) b.onclick = async () => {
     const agree = f.elements.agree;
-    if (agree && !agree.checked) return err('약관에 동의해야 가입할 수 있습니다.', agree);
+    if (agree && !agree.checked) return err('만 14세 이상이고 약관에 동의해야 가입할 수 있습니다.', agree);
     buttons.forEach(x => { x.dataset.off = x.disabled ? '1' : ''; x.disabled = true; });
     try {
       sessionStorage.setItem(SOCIAL_KEY, JSON.stringify({ kind: f.elements.kind?.value || (acadWant() ? 'academy' : 'student') }));

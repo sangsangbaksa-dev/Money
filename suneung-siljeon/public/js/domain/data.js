@@ -105,6 +105,13 @@ export function subjectSpec(sys, key, mathLayout) {
     defaultPts: n => n <= 3 ? 2 : n <= 13 || (n >= 22 && n <= 25) ? 3 : 4 };
 }
 
+// 정해진 시간의 4분의 1도 안 쓰고 끝낸 수능 과목인지 (눌러 보기만 한 시험을 알아보는 데 써요)
+export function endedEarly(r) {
+  if (r?.type !== 'suneung' || !(r.used > 0)) return false;
+  const spec = Object.values((SYSTEMS[r.sys === 'y27' ? 'y27' : 'y28']).SUBJECTS).find(s => s.name === r.subject);
+  return !!spec && r.used < spec.min * 15;
+}
+
 // 한 교시 종료부터 다음 본령까지의 간격은 순수 휴식만이 아니라 입실·준비를 포함합니다.
 export const breakLabel = name => name === '쉬는 시간' ? '휴식·다음 교시 준비'
   : name === '점심 시간' ? '점심·다음 교시 준비' : name;

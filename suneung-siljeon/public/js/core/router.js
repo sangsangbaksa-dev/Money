@@ -25,6 +25,9 @@ export const TABS = [['home', '홈', 'home'], ['setup', '시험', 'exam'], ['not
 // 주소가 먼저 바뀐 뒤(뒤로 가기, 주소로 열기) 그 화면을 그리는 중인지.
 // 이때 화면이 다른 곳으로 다시 보내면 방문 기록을 쌓지 않고 주소만 바꿔요. 쌓으면 뒤로 가기가 두 화면 사이를 맴돌아요
 let arrived = false;
+// 넓은 화면의 왼쪽 메뉴에만 더 보이는 곳. 패드는 자리가 좁아 앞의 둘만 (css/tidy.css)
+const SIDE = [['tools', '도구 모음', 'grid'], ['account', '계정·설정', 'user'], ['cards', '암기 카드', 'cards'], ['omrscan', '시험지 OMR', 'exam']];
+const sideOf = v => { const w = globalThis.innerWidth, at = SIDE.findIndex(t => t[0] === v); return at >= 0 && (w >= 1000 || (w >= 700 && at < 2)); };
 const retired = { drill: 'setup', room: 'study', challenge: 'study' };
 export function go(v, arg) {
   const replace = arrived;
@@ -36,7 +39,7 @@ export function go(v, arg) {
 let entering = 0;
 // 고른 탭 뒤에 칠한 표시를 옮겨요 (css/theme.css의 #tabs[data-i])
 function markTab(tab) {
-  const bar = $('#tabs'), i = TABS.findIndex(t => t[0] === tab); if (!bar?.style?.setProperty) return;
+  const bar = $('#tabs'), i = TABS.concat(SIDE).findIndex(t => t[0] === tab); if (!bar?.style?.setProperty) return;
   if (i < 0) { delete bar.dataset.i; return; }
   bar.dataset.i = i; bar.style.setProperty('--i', i);
 }
@@ -58,7 +61,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   leaveHooks.forEach(f => f(v));
   closeDlg();
   document.body.dataset.view = v;
-  const tab = tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
+  const tab = sideOf(v) ? v : tabOf[v] || { academy: 'home', course: 'home', noise: 'home', drill: 'home', tools: 'home', print: 'home', goals: 'home', exams: 'home', account: 'home', plus: 'home', welcome: 'home', report: 'records', score: 'setup', omrscan: 'ai', cards: 'study' }[v] || v;
   $$('#tabs a').forEach(a => { const on = a.dataset.go === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   markTab(tab);
   arrived = here; try { views[v](arg); } finally { arrived = was; }
@@ -78,4 +81,5 @@ function nameScreen(moved) {
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && (views[v] || Object.hasOwn(retired, v)) && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
 $('#tabs').innerHTML = `<button type="button" class="brand" data-go="home" aria-label="수능실전 홈"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></button>` +
-  TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');
+  TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('') +
+  SIDE.map(([v, l, ic], i) => `<a href="#${v}" data-go="${v}" class="side${i > 1 ? ' far' : ''}">${icon(ic)}<span>${l}</span></a>`).join('');

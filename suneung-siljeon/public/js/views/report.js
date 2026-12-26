@@ -1,14 +1,14 @@
 import { store } from '../core/store.js';
 import { icon, pageTitle, printPageOnly } from '../core/ui.js';
 import { $, app, dayText, esc, today } from '../core/util.js';
-import { goalsData, num, recs, wrongSummary } from '../domain/model.js';
+import { goalsData, num, statRecs, wrongSummary } from '../domain/model.js';
 import { isPlus, paywall } from '../services/ai.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import { latestComparable } from '../lib/exam-record.js';
 
 // ── 종합 성적 리포트 (A4 한 장) ──
 export function report() {
-  const R = recs().sort((a, b) => a.date.localeCompare(b.date)), on = isPlus();
+  const R = statRecs().sort((a, b) => a.date.localeCompare(b.date)), on = isPlus();
   if (!R.length) { app.innerHTML = pageTitle('종합 성적 리포트') + `<div class="card empty"><p>채점한 시험이 있어야 리포트를 만들 수 있습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`; return; }
   const subs = [...new Set(R.map(r => r.subject))], tg = goalsData().targets;
   const groups = subs.map(sb => ({ sb, all: R.filter(r => r.subject === sb) })).map(g => ({ ...g, rs: latestComparable(g.all) }));
