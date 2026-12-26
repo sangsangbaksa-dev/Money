@@ -21,8 +21,8 @@ export function welcome() {
   </header>
   <section class="install-hero" aria-labelledby="install-title">
     <div>
-      <p>2028학년도 수능 · 내신</p>
-      <h1 id="install-title">수능·내신 시험을<br><span>시간 재고 풀고 채점합니다.</span></h1>
+      <p>2028학년도 수능, 내신</p>
+      <h1 id="install-title">수능 시간표대로<br>푸는 모의고사</h1>
       <a href="./#setup" class="btn pri big">실전 모의고사 시작 ${icon('arrow')}</a>
       <small>OMR 마킹 · 시험장 소리 · 자동 채점 · 오답노트</small>
     </div>

@@ -1,6 +1,6 @@
 import { accountGuard } from '../../lib/account-task.js';
 // 공부 흐름: 백지 복습 · 문제집 풀이 기록 · 하루 돌아보기
-// 적던 글(기기에만): 'blankDraft'의 miss·score, 'reflectDraft' = { d, learn, stuck, next }
+// 적던 글(기기에만): 'blankDraft'의 miss·score, 'reflectDraft' = { d, learn, stuck, next, base(적기 시작할 때 저장돼 있던 글), old: [{ d, learn, stuck, next }] }
 // 저장: 'blank' = [{ id, d, subj, topic, text, score, miss }], 'blankDraft' = { subj, topic, t0, text, stage }
 //       'psets' = { sets: [{ id, subj, name, total, logs: [{ d, n, ok }] }] }
 //       'reflect' = { 'YYYY-MM-DD': { learn, stuck, next, moved } }
@@ -174,8 +174,25 @@ export function register(api) {
   const saveRef = r => { const keys = Object.keys(r).filter(isDay).sort(); const out = {}; keys.slice(-120).forEach(k => (out[k] = r[k])); store.set('reflect', out); };
   const refStreak = r => { let n = 0, d = today(); if (!r[d]) d = addDays(d, -1); while (isObj(r[d])) { n++; d = addDays(d, -1); } return n; };
 
+  const REF = ['learn', 'stuck', 'next'], refText = v => JSON.stringify(REF.map(k => String(v?.[k] ?? '')));
+  // 적던 글. 날이 바뀌었거나 다른 기기에서 오늘 글이 바뀌었으면 칸에 넣지 않고 old로 옮겨 따로 보여 줘요
+  const refDraft = (saved, t) => {
+    const v = store.get('reflectDraft', null); if (!isObj(v)) return { old: [] };
+    const old = (Array.isArray(v.old) ? v.old : []).filter(x => isObj(x) && isDay(x.d));
+    if (!isDay(v.d)) return { old };
+    if (v.d === t && v.base === refText(saved)) return { ...v, old };
+    if (REF.some(k => String(v[k] ?? '').trim())) old.push({ d: v.d, learn: v.learn, stuck: v.stuck, next: v.next });
+    const next = { old: old.slice(-7) }; store.set('reflectDraft', next); return next;
+  };
+  // 두 글을 이어 붙여요. 한 칸이라도 600자를 넘으면 잘라 내지 않고 null
+  const refJoin = (a, b) => {
+    const out = {}; for (const k of REF) { const x = String(a?.[k] ?? '').trim(), y = String(b?.[k] ?? '').trim(); out[k] = !y || x.includes(y) ? x : x ? x + '\n' + y : y; }
+    return REF.some(k => out[k].length > 600) ? null : out;
+  };
+
   function reflectView() {
     const r = loadRef(), t = today(), cur = isObj(r[t]) ? r[t] : {};
+    const draft = refDraft(cur, t), left = draft.old[0];
     const yk = Object.keys(r).filter(k => isDay(k) && k < t).sort().pop();
     const y = yk && isObj(r[yk]) && dayDiff(yk) >= -3 ? r[yk] : null;
     const carry = y && !y.moved ? lines(y.next) : [];
@@ -192,6 +209,9 @@ export function register(api) {
     ${carry.length ? `<section class="card"><div class="ch"><h3>${md(yk)}에 적은 내일 할 것</h3></div>
       <ul class="s2-carry">${carry.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <button class="btn pri" id="s2carry">오늘 할 일에 넣기</button></section>` : ''}
+    ${left ? `<section class="card" id="s2left"><div class="ch"><h3>${md(left.d)}에 적다 만 글</h3></div>
+      ${REF.map((k, i) => String(left[k] ?? '').trim() ? `<p><b>${['알게 된 것', '헷갈린 것', '다음 날 할 것'][i]}</b> ${esc(left[k]).replace(/\n/g, '<br>')}</p>` : '').join('')}
+      <div class="row"><button class="btn" id="s2lkeep">${left.d === t ? '오늘 칸에 이어 붙이기' : `${md(left.d)} 기록에 저장`}</button><button class="link danger" id="s2ldrop">버리기</button></div></section>` : ''}
     <section class="card"><div class="ch"><h3>오늘 (${md(t)})</h3></div>
       <form class="ln-form" id="s2ref">
         <label><span>오늘 새로 알게 된 것</span><textarea name="learn" rows="3" maxlength="600" placeholder="예: 로그함수 그래프는 밑이 1보다 작으면 감소">${esc(cur.learn || '')}</textarea></label>
@@ -203,14 +223,26 @@ export function register(api) {
       ${x.learn ? `<p><b>알게 된 것</b> ${esc(x.learn).replace(/\n/g, '<br>')}</p>` : ''}${x.stuck ? `<p><b>헷갈린 것</b> ${esc(x.stuck).replace(/\n/g, '<br>')}</p>` : ''}${x.next ? `<p><b>다음 날 할 것</b> ${esc(x.next).replace(/\n/g, '<br>')}</p>` : ''}</details>`; }).join('')}</div></section>` : ''}`;
 
     // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 기기에만 담아 둬요
-    const rf = $('#s2ref'), kept = store.get('reflectDraft', null);
-    if (isObj(kept) && kept.d === t) ['learn', 'stuck', 'next'].forEach(k => { rf.elements[k].value = String(kept[k] ?? ''); });
-    rf.oninput = () => store.set('reflectDraft', { d: t, learn: rf.elements.learn.value, stuck: rf.elements.stuck.value, next: rf.elements.next.value });
+    const rf = $('#s2ref'), oldNow = () => { const v = store.get('reflectDraft', null); return isObj(v) && Array.isArray(v.old) ? v.old : []; };
+    const typed = () => Object.fromEntries(REF.map(k => [k, rf.elements[k].value]));
+    if (draft.d) REF.forEach(k => { rf.elements[k].value = String(draft[k] ?? ''); });
+    rf.oninput = () => store.set('reflectDraft', { d: t, ...typed(), base: refText(cur), old: oldNow() });
+    if (left) {
+      const done = () => { const v = store.get('reflectDraft', null); store.set('reflectDraft', { ...(isObj(v) ? v : {}), old: oldNow().slice(1) }); reflectView(); };
+      $('#s2lkeep').onclick = () => {
+        const rr = loadRef(), v = refJoin(left.d === t ? typed() : rr[left.d], left);
+        if (!v) return toast('한 칸이 600자를 넘어 합칠 수 없습니다. 필요한 부분만 옮겨 적어 주세요');
+        if (left.d === t) { REF.forEach(k => { rf.elements[k].value = v[k]; }); rf.oninput(); }
+        else { rr[left.d] = { ...(isObj(rr[left.d]) ? rr[left.d] : {}), ...v }; saveRef(rr); toast(`${md(left.d)} 기록에 저장했습니다`); }
+        done();
+      };
+      $('#s2ldrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) done(); };
+    }
     rf.onsubmit = e => {
       e.preventDefault(); const el = e.target.elements;
       const v = { learn: el.learn.value.trim().slice(0, 600), stuck: el.stuck.value.trim().slice(0, 600), next: el.next.value.trim().slice(0, 600) };
       if (!v.learn && !v.stuck && !v.next) return toast('한 칸이라도 적어 주세요');
-      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); store.set('reflectDraft', null); toast('오늘 돌아보기를 저장했습니다.'); reflectView();
+      const rr = loadRef(); rr[t] = { ...(isObj(rr[t]) ? rr[t] : {}), ...v }; saveRef(rr); store.set('reflectDraft', oldNow().length ? { old: oldNow() } : null); toast('오늘 돌아보기를 저장했습니다.'); reflectView();
     };
     const cb = $('#s2carry');
     if (cb) cb.onclick = () => {

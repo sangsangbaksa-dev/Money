@@ -10,13 +10,13 @@
   background:linear-gradient(115deg,#13295b,#25479a 62%,#436fcc);
 }
 .ss-classroom{position:absolute;right:0;top:0;width:min(58%,232px);z-index:-1;pointer-events:none}
-.ss-studio .ss-clock{display:block;width:53%;aspect-ratio:auto;margin:0 0 22px;text-align:left}
-.ss-studio .ss-clock span{display:block;font-size:clamp(12px,4.65cqi,14px);font-weight:600;color:#deebff}
-.ss-studio .ss-clock strong{
+.ss-studio div.ss-clock{display:block;width:53%;aspect-ratio:auto;margin:0 0 22px;text-align:left}
+.ss-studio div.ss-clock span{display:block;font-size:clamp(12px,4.65cqi,14px);font-weight:600;color:#deebff}
+.ss-studio div.ss-clock strong{
   display:block;margin:6px 0 15px;font:750 clamp(34px,15.5cqi,55px)/1 var(--font);
   font-feature-settings:"tnum" 1;letter-spacing:-.045em
 }
-.ss-studio .ss-clock svg{display:block;width:100%;height:5px;transform:none;position:static;stroke:#ffffff40;stroke-linecap:round;stroke-width:3}
+.ss-studio div.ss-clock svg{display:block;width:100%;height:5px;transform:none;position:static;stroke:#ffffff40;stroke-linecap:round;stroke-width:3}
 .ss-studio #frp{stroke:#adddff;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .5s linear}
 .ss-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .ss-studio .ss-actions .btn{min-width:0;padding:0 6px;min-height:47px;font-size:15px;letter-spacing:-.025em}

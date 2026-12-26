@@ -65,7 +65,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
   $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
-  const app = $('#app'); if (app) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); playScreen(app); clearTimeout(entering); entering = setTimeout(() => app.classList.remove('enter'), 1600); }
+  const app = $('#app'); if (app) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); if (v !== 'exam') playScreen(app); clearTimeout(entering); entering = setTimeout(() => app.classList.remove('enter'), 1600); }
   try { window.scrollTo(0, 0); } catch {}
   nameScreen(from && v !== from); if (from && v !== from) setTimeout(() => { if (document.body.dataset.view === v) nameScreen(true); }, 400); // 자료를 받아 한 번 더 그리는 화면도 있어요
 }

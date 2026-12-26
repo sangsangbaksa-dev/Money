@@ -58,10 +58,23 @@ export function register(api) {
         : empty('하루 한 줄이면 충분합니다. 아침엔 다짐을, 밤엔 회고를 적어 보세요. 한 달 뒤 같은 날짜에 지금의 글을 다시 보여 드립니다.')}
       </section>`;
     // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 날짜별로 기기에만 담아 둬요
-    const drafts = () => obj('diaryDraft'), dropDraft = () => { const m = drafts(); delete m[day]; store.set('diaryDraft', m); };
-    const kept = drafts()[day];
-    if (isObj(kept)) { $('#lfdP').value = String(kept.p ?? ''); $('#lfdR').value = String(kept.r ?? ''); }
-    $$('#lfdP, #lfdR').forEach(x => { x.oninput = () => store.set('diaryDraft', { ...drafts(), [day]: { p: $('#lfdP').value, r: $('#lfdR').value } }); });
+    // 적는 사이 다른 기기에서 그날 글이 바뀌었으면(base가 다름) 저장된 글을 보이고, 적던 글은 was로 옮겨 따로 보여 줘요
+    const base = JSON.stringify([cur.p || '', cur.r || '']), some = v => isObj(v) && [v.p, v.r].some(x => String(x ?? '').trim());
+    const drafts = () => obj('diaryDraft'), putDraft = v => { const m = drafts(); if (v) m[day] = v; else delete m[day]; store.set('diaryDraft', m); };
+    const dropDraft = () => { const was = drafts()[day]?.was; putDraft(was && { was }); };
+    let kept = drafts()[day];
+    if (isObj(kept) && 'base' in kept && kept.base !== base) { kept = some(kept) ? { was: { p: kept.p, r: kept.r } } : kept.was && { was: kept.was }; putDraft(kept); }
+    if (isObj(kept) && 'base' in kept) { $('#lfdP').value = String(kept.p ?? ''); $('#lfdR').value = String(kept.r ?? ''); }
+    const keep = () => { const was = drafts()[day]?.was; putDraft({ p: $('#lfdP').value, r: $('#lfdR').value, base, ...(was && { was }) }); };
+    $$('#lfdP, #lfdR').forEach(x => { x.oninput = keep; });
+    const was = kept?.was, other = Object.keys(drafts()).filter(d => d !== day && isDay(d) && dayDiff(d) <= 0 && (some(drafts()[d]) || some(drafts()[d]?.was))).sort().pop();
+    if (some(was)) {
+      $('.lf-form').insertAdjacentHTML('beforeend', `<div id="lfdWas"><p class="muted lf-small">이 기기에서 적다 만 글: ${esc([was.p, was.r].filter(Boolean).join(' / '))}</p><div class="lf-actions"><button class="btn" id="lfdWdrop">버리기</button><button class="btn" id="lfdWuse">이 글로 바꾸기</button></div></div>`);
+      const end = () => { const m = { ...drafts()[day] }; delete m.was; putDraft('base' in m && m); $('#lfdWas')?.remove(); };
+      $('#lfdWdrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) end(); };
+      $('#lfdWuse').onclick = () => { $('#lfdP').value = String(was.p ?? ''); $('#lfdR').value = String(was.r ?? ''); keep(); end(); $('#lfdP').focus(); };
+    } else if (other) $('.lf-form').insertAdjacentHTML('beforeend', `<button class="link" id="lfdOther">${md(other)}에 적다 만 글이 있습니다</button>`);
+    if ($('#lfdOther')) $('#lfdOther').onclick = () => open(other);
     // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
     const open = async d => {
       if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (i) i.value = day; return; }

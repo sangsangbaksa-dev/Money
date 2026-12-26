@@ -188,10 +188,15 @@ export function setup() {
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text; el.classList.toggle('caution', caution);
   };
+  let tamWas = cfg.tam || [];
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
-    // 한쪽 탐구에서 고른 과목은 다른 쪽에서 못 골라요
-    if (fields.tam0) for (const [a, b] of [[fields.tam0, fields.tam1], [fields.tam1, fields.tam0]]) for (const o of a.options) o.disabled = o.value === b.value;
+    // 탐구 두 칸에 같은 과목을 고르면 서로 맞바꿔요
+    if (fields.tam0) {
+      const now = [fields.tam0.value, fields.tam1.value];
+      if (now[0] === now[1]) { const i = now[0] !== tamWas[0] ? 1 : 0; fields['tam' + i].value = tamWas[1 - i]; }
+      tamWas = [fields.tam0.value, fields.tam1.value];
+    }
     const paper = fields.omr.value === 'paper';
     // 종이 시험에서는 화면 OMR에 의존하는 옵션을 표시하지 않습니다.
     // 값은 유지해 화면 OMR로 돌아올 때 원래 선택을 복원합니다.
@@ -204,7 +209,7 @@ export function setup() {
 
     fields.nstep.disabled = fields.noise.value === 'off';
     $('#voice-hint').textContent = ({
-      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
+      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본(ZIP/폴더/MP3)이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
       bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
       off: '안내방송 대신 화면으로 안내합니다.',

@@ -150,8 +150,10 @@ export function register(api) {
     $('#exp-subj').addEventListener('change', () => {
       const saved = plans.find(p => p.id === d.id);
       if (!saved || saved.subj === d.subj) return;
-      d.id = ''; if (d.name === saved.name) d.name = (d.subj || '시험') + ' 시간 배분';
-      paceView();
+      d.id = ''; if (d.name === saved.name) $('#exp-name').value = d.name = (d.subj || '시험') + ' 시간 배분';
+      // 화면을 다시 그리면 바로 누른 저장 버튼이 바뀌어 첫 클릭이 사라져요. 달라진 곳만 고쳐요
+      $('#exp-save').textContent = '계획 저장'; $('.ex-cur')?.classList.remove('ex-cur');
+      $$('[data-pre]').forEach(b => b.classList.toggle('on', P[+b.dataset.pre].name === d.subj));
     }); field('#exp-total', 'total', 1); field('#exp-q', 'q', 1); field('#exp-buf', 'buf', 1); field('#exp-start', 'start'); field('#exp-parts', 'parts', 1);
     $('#exp-mode').onchange = e => { d.mode = e.target.value; };
     segBox.addEventListener('input', e => { const t = e.target; if (!t.dataset.si) return; d.segs[+t.dataset.si][t.dataset.sf] = num(t.value); refresh(); });

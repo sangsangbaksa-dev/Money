@@ -266,8 +266,10 @@ function bindSent() {
   $('#back').onclick = () => { pending = ''; unverified = false; account(); refocus('#auth h1'); };
 }
 
-// 카드 만들기·논술·요약·단어장·백지 복습 칸에 쓰다 만 글이 있는지
-const hasDraft = () => Object.keys(localStorage).some(k => { if (!/^md\..+Draft$/.test(k)) return false; const v = store.get(k.slice(3), ''); return [v, v?.text, v?.answer, v?.question].some(x => typeof x === 'string' && x.trim()); });
+// 카드 만들기·논술·요약·단어장·백지 복습·하루 돌아보기·한 줄 회고 칸에 쓰다 만 글이 있는지. 과목·날짜 같은 값은 세지 않아요
+const DRAFT_TEXT = ['text', 'answer', 'question', 'miss', 'learn', 'stuck', 'next', 'p', 'r'];
+const written = v => typeof v === 'string' ? !!v.trim() : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => x && typeof x === 'object' ? written(x) : DRAFT_TEXT.includes(k) && written(x));
+const hasDraft = () => Object.keys(localStorage).some(k => /^md\..+Draft$/.test(k) && written(store.get(k.slice(3), '')));
 function bindSigned() {
   const lo = $('#logout');
   if (lo) lo.onclick = async () => {
