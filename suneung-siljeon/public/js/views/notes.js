@@ -2,12 +2,12 @@ import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, circ, dayDiff, dayText, esc, richQ, today } from '../core/util.js';
-import { isObj, photoNotes, setNote, wrongItems } from '../domain/model.js';
+import { isObj, photoNotes, readNote, setNote, writeNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
 import { sameAns } from '../exam/score.js';
-import { afterSolved, badPhoto, bindPhotoNotes, bindShot, foldHTML, holdTyped, inkAnswer, logReview, okText, paintSum, photoNoteCard, reviewStep, shotHTML, sumText } from './photo.js';
+import { afterSolved, badPhoto, bindPhotoNotes, bindShot, foldHTML, holdTyped, inkAnswer, logReview, offerUndo, okText, paintSum, photoNoteCard, reviewStep, shotHTML, sumText } from './photo.js';
 
 // ───────── 오답노트 ─────────
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
@@ -86,8 +86,9 @@ export function notes(options) {
         const v = b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (latest.status === 'done') return; if (!v) return toast('답을 먼저 적어 주세요');
         card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
         const ok = sameAns(v, it.k);
-        const step = reviewStep(id, latest, ok);
+        const was = readNote(id), step = reviewStep(id, latest, ok);
         setNote(id, step.patch);
+        offerUndo({ id, ok, was, read: () => readNote(id), write: n => writeNote(id, n), redraw: () => notes(options) });
         it.tries=step.patch.tries;if(step.done)it.status='done';else it.due=step.due;
         inkAnswer(card, b, ok);
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;

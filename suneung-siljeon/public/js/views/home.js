@@ -176,7 +176,8 @@ function runNext(n, rec) {
   } else {
     const choice = subjects[k]?.choices?.indexOf(rec?.choice);
     if (choice >= 0) cfg[k + 'C'] = choice;
-    if (k) store.set('cfg', { ...cfg, sys, ...(k === 'math' ? { mathLayout: rec?.mathLayout === 'sample28' || !rec ? 'sample28' : 'practice', mathLayoutChosen: !!rec } : {}), scope: 'one', subject: k, cpk: k });
+    // 수학 배열은 건드리지 않아요. 배열이 안 적힌 기록(옛 기록·기출 배열)에 맞추면 그 뒤 새 시험까지 모두 옛 배열로 시작해요
+    if (k) store.set('cfg', { ...cfg, sys, scope: 'one', subject: k, cpk: k });
     store.set('lastMode', 'suneung');
   }
   go('setup');

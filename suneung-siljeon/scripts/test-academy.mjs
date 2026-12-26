@@ -254,6 +254,14 @@ await test('parentReport: 시험 없음·40% 아래·약한 유형 없음', () =
   const top = D.parentReport({ id: 's2' }, ex, results);
   assert.equal(top.weak.length, 0); assert.equal(top.plan.length, 4);
 });
+await test('classReports: 300명 반도 시험별 반 평균을 한 번만 세고, 한 명씩 본 결과와 같음', () => {
+  let reads = 0; const st = Array.from({ length: 300 }, (_, i) => ({ id: 's' + i, name: '가상' + i })), xs = [1, 2, 3].map(k => X('m' + k, `2026-11-0${k}`, Array.from({ length: 20 }, (_, i) => (i * k) % 5 + 1), Array(20).fill('함수')));
+  const all = Object.fromEntries(xs.map(x => [x.id, Object.fromEntries(st.filter((_, i) => i % 7).map((s, i) => [s.id, res(x.answers.map((v, q) => (i % 11 === 0 && q > 14 ? 3 : (i + q) % 4 ? v : v % 5 + 1)), x)]))]));
+  const some = [st[1], st[12], st[299]]; const one = some.map(s => D.parentReport(s, xs, all, st)), rows = D.classReports(st, xs, all);
+  assert.deepEqual(some.map(s => rows.find(r => r.s === s).rep), one); assert.equal(rows.length, 300);
+  const spy = { ...all, m1: new Proxy(all.m1, { ownKeys: t => { reads++; return Reflect.ownKeys(t); } }) }; D.classReports(st, xs, spy);
+  assert.ok(reads <= 45, `반 전체를 ${reads}번 훑음`); // 결시 학생마다 결과가 있는지 보는 것만 남아요(학생마다 다시 세면 300번 가까이)
+});
 await test('classStats·typeAnalysis', () => {
   const st = [{ id: 's1' }, { id: 's2' }, { id: 's3' }], S = D.classStats(ex[0], st, results.b);
   assert.equal(S.got.length, 2); assert.equal(S.avg, 40); assert.deepEqual(S.rate, [100, 100, 50, 50, 100]); assert.equal(D.rankOf(S.got, 30), 2);

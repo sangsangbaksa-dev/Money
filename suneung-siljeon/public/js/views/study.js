@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
@@ -242,7 +242,7 @@ function studySaved() {
 }
 export function addStudy(subject, sec, manual = false, date = today()) {
   if (sec < 30) return false;
-  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-2000), { durable: true })) return false;
+  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-STUDY_MAX), { durable: true })) return false;
   studySaved(); return true;
 }
 // 기록과 타이머 종료는 함께 저장합니다. 저장에 실패하면 타이머 원본을 유지하고 완료 시각을 고정합니다.
@@ -261,7 +261,7 @@ export function finishStudyTimer(timerKey, subject, days) {
   }
   const ids = new Set(rows.map(r => r.id)); // 일부 원상 복구마저 막혔을 때 재시도해도 같은 시간이 두 번 남지 않습니다.
   const entries = [['md.' + timerKey, 'null']];
-  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-2000))]);
+  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-STUDY_MAX))]);
   const result = store.restore(entries, { flushMemory: false });
   if (!result.ok) return false;
   if (rows.length) studySaved();

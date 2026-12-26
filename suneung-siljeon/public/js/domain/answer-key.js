@@ -319,6 +319,8 @@ export function layoutCheck(text, spec, other) {
   if (fits(a)) return fits(b) && diff() ? { at: diff() } : null; // 둘 다 되는데 답이 다르면 어느 쪽인지 알 수 없어요
   // 번호 붙은 표는 고른 배열로 하나도 못 읽을 수 있어서, 두 배열의 단답형 자리가 처음 갈리는 번호를 알려 줘요
   if (fits(b)) { let at = 1; while (at < spec.q && spec.short.includes(at) === other.short.includes(at)) at++; return { swap: true, at }; }
+  // 못 읽은 번호가 있는 정답표도, 고른 배열로는 한 줄도 못 읽고 다른 배열로만 읽히면 배열이 다른 거예요
+  if (a.why && b.table) return { swap: true, at: Object.keys(b.key).map(Number).find(q => spec.short.includes(q) !== other.short.includes(q)) || 1 };
   const bad = [Object.keys(a.key).length !== spec.q && a.split, a.over[0]].filter(Boolean);
   return bad.length ? { at: Math.min(...bad) } : a.extra ? { extra: a.extra } : null;
 }
