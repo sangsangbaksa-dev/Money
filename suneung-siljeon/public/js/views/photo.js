@@ -29,13 +29,13 @@ export function reviewStep(id, w, ok) {
 // was: 누르기 전 상태, read·write: 저장된 항목 읽기·쓰기
 const STEP = ['status', 'due', 'tries', 'solved', 'own'], stepOf = n => JSON.stringify(STEP.map(k => n?.[k] ?? null));
 export function offerUndo({ id, ok, was, read, write, redraw }) {
-  const now = stepOf(read()), same = accountGuard();
+  const now = stepOf(read()), same = accountGuard(), view = document.body.dataset.view;
   toast(ok ? '맞힘으로 기록했습니다.' : '틀림으로 기록했습니다.', 'noteundo', () => {
     const cur = same() && read(); if (!cur || stepOf(cur) !== now) return toast('복습 결과가 그사이 바뀌어 되돌릴 수 없습니다.');
     const next = { ...cur }; for (const k of STEP) if (was?.[k] === undefined) delete next[k]; else next[k] = was[k];
     write(next);
     const L = reviewLog(), k = L.findLastIndex(x => x.id === id && !x.back && !!x.ok === ok); if (k >= 0) L.splice(k, 1); store.set('st.reviewLog', L);
-    redraw();
+    if (document.body.dataset.view === view) redraw(); // 그사이 시험이나 다른 화면으로 옮겼으면 그 화면을 덮지 않아요
   });
 }
 export const okText = s => (s.done ? '정답입니다. 해결로 옮겼습니다.' : `정답입니다. ${dayText(s.due)}에 한 번 더 맞히면 해결로 옮깁니다.`);

@@ -118,6 +118,11 @@ await test('오답노트: 그사이 다른 탭에서 복습했으면 되돌리�
 });
 
 
+await test('오답노트: 다른 화면으로 옮긴 뒤 되돌리기를 누르면 기록만 되돌리고 화면은 그대로', () => {
+  put('records', [oneRec]); let drawn = 0; const w = item(7), was = M.readNote(w.id); body.dataset.view = 'notes'; M.setNote(w.id, Ph.reviewStep(w.id, w, false).patch);
+  Ph.offerUndo({ id: w.id, ok: false, was, read: () => M.readNote(w.id), write: n => M.writeNote(w.id, n), redraw: () => { drawn++; } });
+  body.dataset.view = 'exam'; undo(); body.dataset.view = ''; assert.equal(item(7).tries, 0); assert.equal(drawn, 0); // 시험을 시작한 뒤 누르면 답안지가 오답노트로 바뀌던 것
+});
 await test('틀린 번호만 채점한 문항: 정답을 몰라도 또 틀림·다시 맞힘으로 복습 간격이 이어짐', async () => {
   const { noteCard } = await import('../public/js/views/notes.js'); put('records', [{ ...oneRec, wrong: [{ q: 7, a: '-', k: '?', s: false }] }]);
   const h = noteCard({ ...item(7), tags: [] }); assert.match(h, /data-self="0">또 틀림/); assert.match(h, /data-self="1">다시 맞힘/); assert.doesNotMatch(h, /data-try|name="ans"/); // 예전 큐에서 되던 것인데 합친 뒤 '해결'만 남아 있었어요

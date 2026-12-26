@@ -7,7 +7,7 @@ import { gradeTime, hours, wireGradeTime } from '../public/intro/grade-time.js';
 import { ID_PRINT, sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
 import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
-import { openPrint, wireCopy } from '../public/intro/public-page.js';
+import { openPrint, wireCopy } from '../public/intro/print-help.js';
 import { cueOf } from '../public/intro/sound-page.js';
 
 const BASE = 'https://suneungsiljeon.vercel.app/', pub = new URL('../public/', import.meta.url);
@@ -282,6 +282,17 @@ for (const f of ['omr.html', HAND]) { assert.ok(html[f].includes(`<b>suneungsilj
   wireCopy(box, async u => { got.push(u); }); await btn.onclick(); assert.deepEqual(got, [BASE + 'omr.html']); assert.match(note.textContent, /복사했습니다/);
   wireCopy(box, async () => { throw Error('막힘'); }); await btn.onclick(); assert.match(note.textContent, /길게 눌러/);
 }
+
+// v368을 설치한 사람이 새 페이지를 열면 페이지와 새 파일은 서버에서, 그때 이미 있던 파일은 v368 저장본에서 옵니다(sw.js).
+// 옛 저장본에 없는 이름을 부르면 페이지 전체가 멈추므로(답안지 미리보기가 비고 인쇄 단추가 안 눌림), 옛 파일에서는 그때도 있던 이름만 씁니다.
+const V368 = { './public-page.js': ['publicPage'], './qr.js': ['drawCode'], './trial-audio.js': ['playTrialAudio', 'stopTrialAudio'], '../js/domain/data.js': ['subjectSpec'], '../js/lib/noise.js': ['ac', 'previewSound', 'stopPreview'], '../js/lib/noise-synth.js': ['roomIR'], '../js/lib/practice-voice.js': ['followURL', 'practiceURL', 'signal'] };
+const NEW = ['omr-print.js', 'omr-sheet.js', 'print-help.js', 'sound-page.js', 'handout.js', 'grade-time.js'];
+for (const f of NEW) for (const [, names, from] of read('intro/' + f).matchAll(/^import \{([^}]+)\} from '([^']+)';/gm)) {
+  if (NEW.includes(from.slice(2))) continue;
+  assert.ok(V368[from], `${f} → ${from}: 옛 저장본에 있는 파일인지 확인하고 표에 적어 주세요`); for (const n of names.split(',').map(x => x.trim())) assert.ok(V368[from].includes(n), `${f}이 옛 ${from}에 없는 ${n}을 부름`);
+}
+// 공개 페이지를 열어 둔 탭도 새 버전으로 바꿔도 되는지 묻는 말에 답합니다. 답하지 않으면 그 탭을 닫을 때까지 앱이 옛 버전에 머뭅니다.
+for (const f of ['omr-print.js', 'sound-page.js', 'handout.js', 'grade-time.js']) assert.match(read('intro/' + f), /publicPage\(/, f);
 
 // 페이지가 서로 이어집니다.
 for (const [f, to] of [['omr.html', ['sound.html', '2028.html', 'academy.html']], ['sound.html', ['omr.html', '2028.html', 'academy.html']], ['2028.html', ['omr.html', 'sound.html', 'academy.html']], ['academy.html', ['omr.html', 'sound.html', '2028.html', HAND]], [HAND, ['omr.html', 'academy.html']]])

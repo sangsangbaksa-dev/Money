@@ -1,5 +1,6 @@
 // 학원이 학생에게 나눠 주는 안내지. 넣은 학원 이름과 한마디는 이 화면에만 쓰고 저장하거나 보내지 않습니다.
-import { openPrint, wireCopy } from './public-page.js';
+import { openPrint, wireCopy } from './print-help.js';
+import { publicPage } from './public-page.js';
 import { drawCode } from './qr.js';
 
 export const START = '#setup'; // QR로 여는 자리. 앱의 시험 보기 화면입니다.
@@ -28,4 +29,4 @@ export function wireHandout(doc = document, print = () => window.print()) {
   show();
 }
 
-if (typeof document !== 'undefined' && document.getElementById('handout-form')) { wireHandout(); wireCopy(document.getElementById('print-help')); }
+if (typeof document !== 'undefined' && document.getElementById('handout-form')) { wireHandout(); wireCopy(document.getElementById('print-help')); publicPage(); } // publicPage: 이 탭을 열어 두어도 앱이 새 버전으로 바뀔 수 있게 답합니다

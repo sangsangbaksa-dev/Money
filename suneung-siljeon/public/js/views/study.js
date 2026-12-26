@@ -182,7 +182,7 @@ export function study() {
     if (b.dataset.i) { list[k].done = !td[at].done; setTodayTodos(list, t); return study(); }
     const same = accountGuard(), had = list.filter(x => x.t === was).length, [item] = list.splice(k, 1);
     setTodayTodos(list, t); study(); tdDel = performance.now();
-    toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); study(); });
+    toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); if (document.body.dataset.view === 'study') study(); });
   };
   $('#carry')?.addEventListener('click', () => { setTodayTodos([...todayTodos(), ...carryTodos().items]); study(); });
   $('#addtodo').onsubmit = e => { e.preventDefault(); const v = e.target.elements.t.value.trim(); if (!v) return; setTodayTodos([...todayTodos(), { t: v, done: false }]); e.target.reset(); study(); };
