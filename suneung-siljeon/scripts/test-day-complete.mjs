@@ -37,6 +37,7 @@ try {
   await p.addInitScript(omr=>{
     if(localStorage.getItem('md.mig'))return;
     const cfg={sys:'y28',scope:'day5',subject:'kor',mathLayout:'sample28',omr,real:'1',prep:'0',noise:'off',voice:'off',fix:'free'};
+    if(omr==='paper')localStorage.setItem('suneung-siljeon-omr-choice-desktop','paper');
     for(const [k,v] of Object.entries({mig:1,seenWelcome:true,cfg}))localStorage.setItem('md.'+k,JSON.stringify(v));
   },mode);
   const read=k=>p.evaluate(k=>JSON.parse(localStorage.getItem('md.'+k)),k);
