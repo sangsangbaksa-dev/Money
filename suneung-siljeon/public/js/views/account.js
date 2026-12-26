@@ -7,6 +7,7 @@ import { paperCount } from '../lib/paper.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
 import { hasNext, ungraded } from '../exam/resume.js';
 import { accessView, practiceLabel } from '../core/entry.js';
+import { mascot3d } from '../widgets/mascot3d.js';
 const acadWant = () => accessView() === 'academy';
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
@@ -17,7 +18,33 @@ let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' :
 let linkFail = acct.configured && !acct.signedIn() && [location.hash.slice(1), location.search].some(s => /(?:^|[?&])error(?:_code)?=/.test(s));
 if (linkFail) try { history.replaceState(history.state, '', location.pathname + '#account'); } catch {}
 // 가입 직후 바로 실전으로 이동해도 다음 이용자에게 인증 대기 이메일을 남기지 않습니다.
-acct.onAuth(u => { if (u) { pending = mode = ''; unverified = linkFail = false; } });
+// 간편 로그인은 다른 사이트를 다녀오므로, 고른 계정 종류를 이 탭에만 잠깐 적어 둡니다.
+const SOCIAL_KEY = 'ss-social';
+const socialTrip = () => { try { return JSON.parse(sessionStorage.getItem(SOCIAL_KEY)); } catch { return null; } };
+const endTrip = () => { try { sessionStorage.removeItem(SOCIAL_KEY); } catch {} };
+const socialFail = linkFail && !!socialTrip(); if (linkFail) endTrip();
+acct.onAuth(u => {
+  if (!u) return;
+  pending = mode = ''; unverified = linkFail = false; stopWaiting();
+  const trip = socialTrip(); endTrip();
+  if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(() => { if (trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
+});
+// 인증 메일을 다른 기기에서 눌러도 이 화면이 스스로 로그인하도록 가끔 다시 확인합니다.
+// 비밀번호는 이 화면이 떠 있는 동안 메모리에만 두고, 로그인하거나 화면을 떠나거나 10분이 지나면 지웁니다.
+let waiting = null;
+function stopWaiting() { if (waiting) clearInterval(waiting.timer); waiting = null; }
+async function checkVerified() {
+  const w = waiting;
+  if (!w || w.busy || document.visibilityState !== 'visible') return;
+  if (Date.now() > w.until || document.body.dataset.view !== 'account' || !pending || acct.signedIn()) return stopWaiting();
+  w.busy = true;
+  try { await acct.signIn(w.email, w.pw); } catch (x) { if (!/not confirmed|fetch|network|rate limit|too many/i.test(String(x?.message))) stopWaiting(); } finally { w.busy = false; }
+}
+function startWaiting(email, pw) {
+  stopWaiting();
+  waiting = { email, pw, until: Date.now() + 6e5, busy: false, timer: setInterval(checkVerified, 20000) };
+}
+document.addEventListener('visibilitychange', checkVerified);
 const terms = '<a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>';
 
 const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
@@ -25,6 +52,11 @@ const field = (name, label, auto, hint = '') => `<div class="access-field">
   <label for="access-${name}">${label}${hint ? ` <small>${hint}</small>` : ''}</label>
   <div class="access-pass"><input id="access-${name}" name="${name}" type="password" autocomplete="${auto}" minlength="8" required>
   <button type="button" aria-pressed="false" aria-label="${label} 표시" data-password="${name}">${eye}</button></div></div>`;
+const LOGO = {
+  google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.5c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.400-1 7.200-2.600l-3.500-2.800c-1 .7-2.200 1.100-3.700 1.100-2.900 0-5.300-1.900-6.200-4.500H2.200V17A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.800 14.200a6.600 6.600 0 0 1 0-4.300V7H2.200a11 11 0 0 0 0 10l3.600-2.800Z"/><path fill="#EA4335" d="M12 5.400c1.600 0 3.100.6 4.200 1.600l3.100-3.100A11 11 0 0 0 2.200 7l3.600 2.900C6.700 7.300 9.100 5.400 12 5.400Z"/></svg>',
+  kakao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.500C6.500 3.500 2 7 2 11.300c0 2.800 1.900 5.200 4.700 6.600l-1 3.500c-.1.400.300.700.600.500l4.200-2.800 1.500.1c5.500 0 10-3.500 10-7.900S17.500 3.500 12 3.500Z"/></svg>',
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.700 22v-8.200h2.900l.5-3.400h-3.400V8.200c0-1 .5-1.900 2-1.900h1.500V3.400S15.800 3.200 14.500 3.200c-2.800 0-4.500 1.700-4.500 4.700v2.500H6.900v3.400H10V22h3.700Z"/></svg>',
+};
 const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
 function accessGuide(academy) {
@@ -64,7 +96,7 @@ function authForm() {
         <div class="access-intro">
           <div><h1>${up ? '수능실전 시작하기' : '수능실전 로그인'}</h1>
           <p data-student="${esc(sub)}" aria-live="polite"></p></div>
-          <img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy">
+          <span class="access-mini"><img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy"></span>
         </div>
         ${n ? `<p class="auth-note">이 기기의 시험 기록 ${n}개가 ${up ? '가입' : '로그인'} 후 내 계정으로 옮겨집니다.</p>` : ''}
         ${acct.leftover() ? '<p class="auth-note">이 기기에 로그인했던 계정의 기록이 남아 있습니다. 같은 계정으로 로그인하면 그대로 이어지고, 다른 계정으로 로그인하면 이 기기에서 지워집니다.</p>' : ''}
@@ -79,6 +111,11 @@ function authForm() {
         <p class="auth-err" id="autherr" role="alert" hidden></p>
         <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
         ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
+        <section class="access-social" aria-labelledby="social-title">
+          <h2 id="social-title">간편 로그인</h2>
+          <div>${Object.entries(acct.SOCIAL).map(([k, label]) => `<button type="button" data-social="${k}" disabled>${LOGO[k]}<span>${label}</span><small>확인 중</small></button>`).join('')}</div>
+          <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : `처음 누르면 가입까지 되며 ${terms}에 동의한 것으로 봅니다.`}</p>
+        </section>
       </div>
     </form>
   </section>`;
@@ -87,7 +124,7 @@ function authForm() {
 const sent = email => `<section class="auth"><div class="card auth-card">
   <img src="img/mascot/happy-256.webp?v=154" width="96" height="96" alt="">
   <h1>인증 메일 확인</h1>
-  <p>${unverified ? `아직 메일 인증을 하지 않은 계정입니다. <b>${esc(email)}</b> 주소로 받은 인증 메일의` : `<b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의`} 링크를 누르면 가입이 끝나고 바로 로그인됩니다.</p>
+  <p>${unverified ? `아직 메일 인증을 하지 않은 계정입니다. <b>${esc(email)}</b> 주소로 받은 인증 메일의` : `<b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의`} 링크를 누르면 가입이 끝나고, 이 화면도 로그인된 첫 화면으로 바뀝니다.</p>
   <p class="muted small">메일이 안 보이면 스팸함도 확인해 주세요.</p>
   <div class="row"><button class="btn pri" id="resend">메일 다시 보내기</button><button class="btn" id="back">${unverified ? '로그인으로 돌아가기' : '다른 이메일로 가입'}</button></div>
 </div></section>`;
@@ -100,12 +137,12 @@ const recovery = () => `<form class="card form auth-card" id="newpw">
   <button class="btn pri" type="submit">비밀번호 바꾸기</button></form>`;
 
 function signedIn(u) {
-  const last = +store.get('lastSync', 0) || 0, name = u.user_metadata?.name || '';
+  const last = +store.get('lastSync', 0) || 0, name = acct.userName();
   const academy = acct.kind() === 'academy';
   const kind = academy ? '학원 계정' : acct.kind() === 'student' ? '학생 계정' : '계정 종류 미설정';
   return `<section class="card auth-profile">
     <div class="auth-person"><img src="img/mascot/base-128.webp?v=154" alt="" width="64" height="64">
-      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 수능실전 플러스 이용 중' : ' · 무료'}</p>
+      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 플러스 이용 중' : ''}</p>
         <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
       <button class="link" id="logout">로그아웃</button></div>
     ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
@@ -188,7 +225,12 @@ function syncGuide(f) {
 function bindAuth() {
   const f = $('#auth'); if (!f) return;
   syncGuide(f);
-  if (linkFail) err('메일의 링크를 확인하지 못했습니다. 시간이 지났거나 이미 누른 링크일 수 있습니다. 먼저 로그인해 보고, 되지 않으면 회원가입이나 비밀번호 찾기로 메일을 다시 받아 주세요.');
+  bindSocial(f);
+  // 비밀번호를 적는 동안 펭귄이 눈을 가립니다. 글자를 보이게 하면 살짝 내다봅니다.
+  const buddy = mascot3d($$('.access-buddy,.access-mini').find(x => x.offsetWidth), { pose: 'wave' });
+  const eyes = () => { const a = document.activeElement; buddy.act(/^pw2?$/.test(a?.name || '') ? (a.type === 'text' ? 'peek' : 'hide') : ''); };
+  f.addEventListener('focusin', eyes); f.addEventListener('focusout', () => setTimeout(eyes));
+  if (linkFail) err(socialFail ? '간편 로그인을 마치지 못했습니다. 다시 누르거나 이메일로 로그인해 주세요.' : '메일의 링크를 확인하지 못했습니다. 시간이 지났거나 이미 누른 링크일 수 있습니다. 먼저 로그인해 보고, 되지 않으면 회원가입이나 비밀번호 찾기로 메일을 다시 받아 주세요.');
   f.onchange = e => { if (e.target.name === 'kind') syncGuide(f); };
   f.oninput = e => { if (e.target.getAttribute('aria-invalid') === 'true') err(''); };
   const tabs = $$('[data-mode]', f);
@@ -215,6 +257,7 @@ function bindAuth() {
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
     button.setAttribute('aria-pressed', String(show));
+    if (show) buddy.act('peek');
   };
   f.onsubmit = async e => {
     e.preventDefault(); err(''); linkFail = false;
@@ -228,11 +271,11 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; if (document.body.dataset.view === 'account') { account(); refocus('.auth h1'); } } }
+      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; startWaiting(email, pw); if (document.body.dataset.view === 'account') { account(); refocus('.auth h1'); } } }
       else await acct.signIn(email, pw);
     } catch (x) {
       // 가입만 하고 인증 메일을 놓친 사람은 여기서 메일을 다시 받을 수 있어야 합니다.
-      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; account(); refocus('.auth h1'); }
+      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; startWaiting(email, pw); account(); refocus('.auth h1'); }
       else err(authMsg(x));
     } finally { btn.disabled = false; }
   };
@@ -243,6 +286,26 @@ function bindAuth() {
     if (r.disabled) return;
     r.disabled = true; // 여러 번 눌러 메일이 겹쳐 가거나 요청 한도에 걸리지 않게
     try { await acct.resetPassword(email); toast('비밀번호 재설정 메일을 보냈습니다'); } catch (x) { err(authMsg(x)); } finally { r.disabled = false; }
+  };
+}
+
+function bindSocial(f) {
+  const buttons = $$('[data-social]', f);
+  acct.socialOn().then(on => {
+    if (!f.isConnected) return;
+    for (const b of buttons) {
+      b.disabled = !on[b.dataset.social];
+      const note = $('small', b); note.textContent = b.disabled ? '준비 중' : ''; note.hidden = !b.disabled;
+    }
+  });
+  for (const b of buttons) b.onclick = async () => {
+    const agree = f.elements.agree;
+    if (agree && !agree.checked) return err('약관에 동의해야 가입할 수 있습니다.', agree);
+    buttons.forEach(x => { x.dataset.off = x.disabled ? '1' : ''; x.disabled = true; });
+    try {
+      sessionStorage.setItem(SOCIAL_KEY, JSON.stringify({ kind: f.elements.kind?.value || (acadWant() ? 'academy' : 'student') }));
+      await acct.signInSocial(b.dataset.social);
+    } catch (x) { endTrip(); err(authMsg(x)); buttons.forEach(x => { x.disabled = !!x.dataset.off; }); }
   };
 }
 
@@ -263,7 +326,7 @@ function bindRecovery() {
 function bindSent() {
   const rs = $('#resend'); if (!rs) return;
   rs.onclick = async () => { rs.disabled = true; try { await acct.resendSignup(pending); toast('인증 메일을 다시 보냈습니다'); } catch (x) { toast(authMsg(x)); } finally { rs.disabled = false; } };
-  $('#back').onclick = () => { pending = ''; unverified = false; account(); refocus('#auth h1'); };
+  $('#back').onclick = () => { stopWaiting(); pending = ''; unverified = false; account(); refocus('#auth h1'); };
 }
 
 // 카드 만들기·논술·요약·단어장·백지 복습·하루 돌아보기·한 줄 회고 칸에 쓰다 만 글이 있는지. 과목·날짜 같은 값은 세지 않아요

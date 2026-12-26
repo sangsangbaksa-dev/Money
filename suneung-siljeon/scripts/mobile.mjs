@@ -36,10 +36,8 @@ export async function checkMobile(browser, base) {
     await page.tap('#omr .b[data-q="22_2"][data-v="3"]');
     await page.waitForSelector('#omr .b.on[data-q="22_2"]');
     await fits();
-    assert.ok(await page.evaluate(() => {
-      const sheet = document.querySelector('#omr .omrscroll');
-      return sheet.scrollWidth <= sheet.clientWidth;
-    }));
+    // 휴대폰은 답안지 한 장의 전체 모습을 위에 두고, 크게 본 답안지에서 마킹합니다.
+    assert.ok(await page.evaluate(() => document.body.classList.contains('loupe') && document.querySelector('.omr-map').getBoundingClientRect().height > 100));
     await fillCandidate(page); await page.tap('#submit');
     await page.tap('.dlg [data-a="1"]');
     await page.waitForSelector('#paste');
@@ -52,9 +50,7 @@ export async function checkMobile(browser, base) {
     await page.reload();
     await page.waitForSelector('#task-list input:checked');
     assert.equal(await page.textContent('#task-list span'), task);
-    await page.tap('[data-day="0"]');
-    assert.equal(await page.getAttribute('[data-day="0"]', 'aria-pressed'), 'true');
-    await fits();
+    await fits(); // 기록이 없는 홈에는 순공 그래프가 없어요
     await page.tap('#tabs [data-go="study"]');
     await page.waitForSelector('#todo li.done');
     await page.evaluate(() => {
@@ -63,7 +59,10 @@ export async function checkMobile(browser, base) {
         id: 'test-' + i, date: '2020-01-01', subject, title: subject, wrong: [{ q: 1, a: '1', k: '2' }],
       }))));
     });
-    await page.tap('#tabs [data-go="home"]');
+    await page.tap('#tabs [data-go="home"]:not(.brand)');
+    await page.tap('[data-day="0"]');
+    assert.equal(await page.getAttribute('[data-day="0"]', 'aria-pressed'), 'true');
+    await fits();
     await page.tap('#review-today');
     await page.waitForSelector('body[data-view=notes]');
     assert.equal(await page.locator('.nlist article').count(), 2);
@@ -86,13 +85,23 @@ export async function checkTablet(browser, base, [width, height]) {
     await page.goto(base + '#setup'); await page.waitForSelector('#f');
     await page.selectOption('#f [name=scope]', 'one'); await page.selectOption('#f [name=subject]', 'math');
     await page.click('#f button[type=submit]'); await page.waitForSelector('#omr .sq .b');
-    const r = await page.evaluate(async () => {
-      const { jumpTo } = await import('/js/exam/omr.js'); for (const q of [15, 28, 1]) { jumpTo(q); await new Promise(f => setTimeout(f, 60)); }
+    const read = () => page.evaluate(() => {
       const v = document.querySelector('.omrscroll').getBoundingClientRect(), bs = [...document.querySelectorAll('#omr .r .b,#omr .sq .b')].map(b => b.getBoundingClientRect());
-      return { off: bs.filter(b => b.left < v.left - 1 || b.right > v.right + 1).length, w: Math.min(...bs.map(b => b.width)), slid: [...document.querySelectorAll('#omr .col')].some(c => c.scrollTop), wide: document.documentElement.scrollWidth > innerWidth };
+      const [one, two] = [1, 2].map(n => document.querySelector(`#omr .b[data-q="1"][data-v="${n}"]`).getBoundingClientRect());
+      return { off: bs.filter(b => b.left < v.left - 1 || b.right > v.right + 1 || b.bottom > innerHeight + 1).length, gap: two.left - one.left, wide: document.documentElement.scrollWidth > innerWidth, loupe: document.body.classList.contains('loupe') };
     });
-    assert.equal(r.off, 0, `태블릿 ${width}: 답란 동그라미 ${r.off}개가 화면 밖`); assert.ok(r.w >= 22, `태블릿 ${width}: 동그라미 폭 ${r.w}px`);
-    assert.equal(r.slid, false, `태블릿 ${width}: 답란 칸이 밀림`); assert.equal(r.wide, false, `태블릿 ${width}: 가로 넘침`); assert.deepEqual(errors, []);
+    let r = await read();
+    // 세로 태블릿은 크게 보기로 마킹하고, 가로 태블릿은 답안지 한 장이 다 보이며 필요하면 확대합니다.
+    if (r.loupe) for (const q of [15, 28, 1]) {
+      await page.evaluate(async q => (await import('/js/exam/omr.js')).jumpTo(q), q); await page.waitForTimeout(500);
+      const on = await page.evaluate(q => { const r = (document.querySelector(`#omr .b[data-q="${q}"]`) || document.querySelector(`#omr .b[data-q="${q}_0"]`)).getBoundingClientRect(), v = document.querySelector('.omrscroll').getBoundingClientRect(); return r.left >= v.left && r.right <= v.right && r.bottom > v.top && r.top < v.bottom; }, q);
+      assert.ok(on, `태블릿 ${width}: ${q}번으로 이동`);
+    } else {
+      assert.equal(r.off, 0, `태블릿 ${width}: 답란 동그라미 ${r.off}개가 화면 밖`);
+      const small = r.gap; await page.tap('#omr-size'); r = await read(); assert.ok(r.gap > small * 1.4, `태블릿 ${width}: 확대 ${r.gap}px`);
+    }
+    assert.ok(r.gap >= 22, `태블릿 ${width}: 동그라미 간격 ${r.gap}px`);
+    assert.equal(r.wide, false, `태블릿 ${width}: 가로 넘침`); assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 }
 

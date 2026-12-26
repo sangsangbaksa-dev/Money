@@ -4,14 +4,20 @@ import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, esc, fmt, rich, today, ymd } from '../core/util.js';
-import { bindBulk } from './score-input.js';
+import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './score-input.js';
+import { bindKeySource, keySourceMarkup } from './score-file.js';
+import { layoutCheck } from '../domain/answer-key.js';
+import { subjectSpec } from '../domain/data.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, isDay, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
-import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, canTrial, capHits, plusState } from '../services/ai.js';
+import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
-import { candidateChoiceIssue } from './candidate.js';
+
+// 자주 쓰는 시험 이름. 연도는 학생이 직접 적어요
+const NAMES = ['6월 모평', '9월 모평', '수능 기출', '3월 학평', '사설'];
+const LAYOUT_NAME = { sample28: '2028 예시', practice: '기출' };
 import { startRun } from './session.js';
 import { hasNext } from './resume.js';
 import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun } from './draft.js';
@@ -21,6 +27,7 @@ import { shareCard } from '../lib/sharecard.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 채점 ─────────
+let regrade;
 // 같은 #score 주소에서 교시와 결과만 바뀌는 경우도 제목과 초점을 함께 옮긴다.
 function focusGradeTitle(rec = null) {
   const h = $('#app .head h1'); if (!h) return;
@@ -41,7 +48,7 @@ export function score() {
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
   const spec = sess.spec, short = spec.short || [], paper = S.run.cfg.omr === 'paper';
-  const choiceIssue=!paper&&S.run.mode==='suneung'?candidateChoiceIssue(sess):null;
+  const choiceIssue=!paper&&S.run.mode==='suneung'?(spec.choices?.length && !spec.choices.includes(sess.choice) ? { text: '시험 설정에서 선택한 과목을 확인할 수 없습니다' } : null):null;
   const completedPaper = paper && S.run.i >= S.run.queue.length ? S.run.done.filter(s => !s.saved) : [];
   const skipAll = completedPaper.length > 1 && completedPaper.every(s => !s.ce);
   const suffix = spec.mathLayout === 'sample28' ? 'sample28' : sess.key === 'lang2' ? (S.run.cfg.sys || S.SYSK) + (sess.choice ? '.' + sess.choice : '') : sess.choice || (sess.key === 'naesin' ? sess.title : '');
@@ -54,24 +61,35 @@ export function score() {
     if (Math.max(Object.keys(was?.pts || {}).length, Object.keys(was?.key || {}).length) === spec.q) old = was;
   }
   if (!isObj(old) || !isObj(old.key) || !Object.values(old.key).some(Boolean)) old = null;
+  // 2028 수학은 배열이 두 가지라, 붙여 넣은 답이 어느 쪽인지 확인해요
+  const other = sess.key === 'math' && !sess.ce && S.run.mode === 'suneung' && S.run.cfg.sys !== 'y27'
+    ? subjectSpec('y28', 'math', spec.mathLayout === 'sample28' ? 'practice' : 'sample28') : null;
+  const picks = new Set((Array.isArray(sess.gradeDraft?.wrong) ? sess.gradeDraft.wrong : []).filter(q => Number.isInteger(q) && q >= 1 && q <= spec.q));
   const day = isDay(sess.examDay)?sess.examDay:sess.t0?ymd(new Date(sess.t0)):today(); // 실제 응시 날짜를 보존해 시간대 변경에도 유지
   sess.examDay=day;
   app.innerHTML = head(`채점 · ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' · ' + esc(sess.choice) : ''}`, 'home') + `
   ${draftWarningMarkup()}
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
-  ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 필수 기재 사항 확인 필요</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
+  ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 인적사항 확인</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
   ${paper || choiceIssue ? `<section class="card paper-grade-exit" aria-label="채점 종료 선택"><p>${choiceIssue?esc(choiceIssue.text)+' · 과목 정보가 일치하지 않습니다. 점수 기록 없이 종료하거나 채점을 미룰 수 있습니다.':'시계·방송으로만 시험을 봤다면 채점을 미루거나, 이 과목은 점수 기록 없이 끝낼 수 있습니다.'}</p><div class="row"><button type="button" class="btn" id="grade-later">나중에 채점</button><button type="button" class="btn" id="grade-skip">이 과목 채점 건너뛰기</button>${skipAll ? `<button type="button" class="btn" id="grade-skip-all">남은 ${completedPaper.length}과목 채점 건너뛰기</button>` : ''}</div></section>` : ''}
   <div class="card form">
-    <p class="muted">정답을 한 줄로 입력하거나 정답표를 그대로 복사해 붙여 넣으세요.${short.length ? ' 단답형은 띄어쓰기로 구분합니다.' : ''}${spec.mathLayout === 'sample28' ? ' 2028 공개 예시 배열(22~30번 단답형)로 채점합니다.' : ''} 아래 표에서 하나씩 고를 수도 있습니다.${paper ? ' 내 답도 같은 방식으로 입력합니다.' : ''}</p>
+    <label>시험 이름 <input id="ttl" value="${esc(day)} ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' ' + esc(sess.choice) : ''}" maxlength="30"></label>
+    <div class="namechips" role="group" aria-label="자주 쓰는 이름">${NAMES.map(n => `<button type="button" class="btn" data-name="${n}">${n}</button>`).join('')}</div>
+    ${sess.ce ? '' : `<div class="seg gradeseg" role="group" aria-label="채점 방법"><button type="button" data-gm="key">정답 입력</button><button type="button" data-gm="wrong">틀린 번호만 고르기</button></div>`}
+    <div id="wrongmode" class="gradepane" hidden><p class="muted">종이에 채점했다면 틀린 번호만 누릅니다. 못 푼 번호도 함께 누릅니다.</p>${wrongPickMarkup(spec, picks)}<p class="sum" id="wrongsum" role="status"></p><label>직접 매긴 점수 (선택) <input id="ownscore" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="비우면 배점으로 계산"></label></div>
+    <div id="keymode" class="gradepane">
+    ${sess.ce ? '' : keySourceMarkup()}
+    <p class="muted">정답을 한 줄로 입력하거나 정답표를 그대로 복사해 붙여 넣으세요.${short.length ? ' 단답형은 띄어쓰기로 구분합니다.' : ''}${other ? (spec.mathLayout === 'sample28' ? ' 2028 예시 배열(22~30번 단답형)로 채점합니다.' : ' 기출 배열(16~22번, 29~30번 단답형)로 채점합니다.') : ''} 아래 표에서 하나씩 고를 수도 있습니다.</p>
     <label>정답 한 번에 입력 <input id="paste" maxlength="8000" autocomplete="off" placeholder="${short.length ? '예: 13524 13524 13524 12 3 24' : '예: 13524 12345'}"></label>
     <div class="keyline"><small class="muted" id="keymsg" role="status">${sess.gradeDraft ? '입력하던 내용을 불러왔습니다' : ''}</small>${old && !sess.gradeDraft ? `<button type="button" class="btn sm" id="oldkey">지난번 ${esc(sess.title)} 정답 불러오기</button>` : ''}<button type="button" class="btn sm" id="keyclear">정답·배점 초기화</button></div>
-    ${paper ? `<label>내 답 한 번에 입력 <input id="mine" maxlength="8000" autocomplete="off" aria-describedby="mine-hint" placeholder="예: 12-45"></label><small class="muted" id="mine-hint">풀지 못한 문항은 - 로 남기세요. 단답형 답은 띄어 씁니다.</small><div class="keyline"><small class="muted" id="minemsg" role="status"></small><button type="button" class="btn sm" id="mineclear">내 답 지우기</button></div>` : ''}
+    <div class="layoutmsg" id="layoutmsg" role="alert" hidden><p></p><button type="button" class="btn pri" id="layoutswap">배열을 바꿔 채점</button></div>
+    ${paper ? `${padMarkup()}<label>내 답 한 번에 입력 <input id="mine" maxlength="8000" autocomplete="off"${short.length ? '' : ' inputmode="numeric"'} aria-describedby="mine-hint" placeholder="예: 12-45"></label><small class="muted" id="mine-hint">풀지 못한 문항은 - 로 남기세요. 단답형 답은 띄어 씁니다.</small><div class="keyline"><small class="muted" id="minemsg" role="status"></small><button type="button" class="btn sm" id="mineclear">내 답 지우기</button></div>` : ''}
     <button type="button" class="skipsub" id="skipgrade">채점 버튼으로 건너뛰기</button>
     ${!sess.ce ? '<p class="muted" id="point-note">기본 배점은 연습용입니다. 정확한 점수를 위해 정답표의 실제 배점을 붙여 넣거나 아래 배점을 확인하세요.</p>' : ''}
     <div class="keytbl" id="kt"></div>
     <p class="sum" id="sum" role="status"></p>
-    <div class="row"><label>시험 이름 <input id="ttl" value="${esc(day)} ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' ' + esc(sess.choice) : ''}" maxlength="30"></label>
-    <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label></div>
+    </div>
+    <label>등급 (선택) <input id="grade" type="number" min="1" max="9" placeholder="1~9" inputmode="numeric"></label>
     <button class="btn pri big" id="grade-btn">채점하고 저장</button>
   </div>`;
   bindDraftWarning();
@@ -92,7 +110,10 @@ export function score() {
     mine[q] = gradeValue(paper ? draft?.mine?.[q] ?? '' : myAnswer(sess, q) ?? '', foldAnswer);
   }
   // 점수로 확정하기 전까지는 현재 기기의 시험 임시 저장본에만 둡니다.
-  const fields = ['ttl', 'grade', 'paste', ...(paper ? ['mine'] : [])];
+  const fields = ['ttl', 'grade', 'paste', 'ownscore', ...(paper ? ['mine'] : [])];
+  let gradeMode = !sess.ce && draft?.mode === 'wrong' ? 'wrong' : 'key';
+  const layout = {}; // { key, mine }: 고른 배열과 안 맞는 붙여 넣기. seen: 그 뒤 표에서 직접 고침
+  for (const k of ['key', 'mine']) if (isObj(draft?.layout?.[k])) layout[k] = draft.layout[k];
   for (const id of fields) if (draft?.fields?.[id] != null) {
     const v = draft.fields[id];
     if (scalar(v)) $('#' + id).value = v; else damaged = true;
@@ -108,13 +129,15 @@ export function score() {
   const recoveryText = () => '일부 저장된 채점 입력이 손상되었습니다. 정상 입력은 유지했습니다. ' + (recoveryRows() ? recoveryRows() + ' 확인 필요.' : '시험 이름과 등급을 확인해 주세요.');
   let repairRowsPending = !!recoveryRows();
   if (damaged) $('#keymsg').textContent = recoveryText();
-  let resetKey, resetMine;
+  let resetKey, resetMine, repad = null;
   const remember = () => {
     if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return false;
-    sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkWarnings: { ...bulkWarnings }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
+    sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkWarnings: { ...bulkWarnings }, mode: gradeMode, wrong: [...picks], layout: { ...layout }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
     return saveRun(true);
   };
   $('.card.form').addEventListener('input', remember);
+  // 번호가 밀렸다고 알린 뒤 표를 직접 고치면, 막지 않고 채점 전에 한 번 묻기만 해요
+  const checked = k => { if (layout[k] && !layout[k].seen) { layout[k].seen = true; paintLayout(); } };
   const totalPoints = () => pointsTotal(pts, spec.q);
   const sum = () => {
     const t = totalPoints(), n = Object.values(key).filter(Boolean).length, invalid = Object.values(pts).some(v => !validPoints(v));
@@ -135,6 +158,7 @@ export function score() {
           <input data-p="${q}" value="${esc(pts[q])}" inputmode="decimal" class="kp" aria-label="${q}번 배점">
           ${paper ? `<input data-m="${q}" value="${esc(mine[q])}" inputmode="numeric" class="ki" aria-label="${q}번 내 답">` : `<span class="mine">${circ(mine[q], isS) || '·'}</span>`}</div>`; }).join('');
     sum();
+    repad?.();
   };
   kt.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
@@ -144,7 +168,7 @@ export function score() {
     $$('button.b', b.parentElement).forEach(x => {
       const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); x.tabIndex = on ? 0 : -1;
     });
-    sum(); remember(); b.focus({ preventScroll: true });
+    checked('key'); sum(); remember(); b.focus({ preventScroll: true });
   };
   // 정답 칸은 문항마다 Tab 한 번, 칸 사이는 ←→로 옮겨요
   kt.addEventListener('keydown', e => {
@@ -163,7 +187,8 @@ export function score() {
       const start = t.selectionStart, end = t.selectionEnd; t.value = v;
       if (start != null && end != null) t.setSelectionRange(start, end);
     }
-    if (t.dataset.k) key[t.dataset.k] = v.trim(); if (t.dataset.p) pts[t.dataset.p] = v; if (t.dataset.m) mine[t.dataset.m] = v.trim(); sum();
+    if (t.dataset.k) checked('key'); if (t.dataset.m) checked('mine');
+    if (t.dataset.k) key[t.dataset.k] = v.trim(); if (t.dataset.p) pts[t.dataset.p] = v; if (t.dataset.m) { mine[t.dataset.m] = v.trim(); repad?.(); } sum();
   };
   kt.oninput = individual;
   kt.addEventListener('compositionend', e => { individual(e); remember(); });
@@ -172,8 +197,97 @@ export function score() {
     if (text) bulkWarnings[k] = text; else delete bulkWarnings[k];
     $(k === 'key' ? '#keymsg' : '#minemsg')?.classList.toggle('bulk-warning', !!text);
   };
-  resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key });
-  resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine }) : null;
+  const layoutText = k => {
+    const x = layout[k]; if (!x) return '';
+    const who = k === 'mine' ? '내 답' : '정답';
+    if (x.swap) return `이 ${who}은 ${LAYOUT_NAME[other.mathLayout || 'practice']} 배열입니다. ${x.at}번부터 지금 배열과 다릅니다.`;
+    return `${x.at ? `${x.at}번부터 ${who} 번호가 맞지 않습니다.` : `${who}이 ${Number(x.extra)}개 더 많습니다.`} 단답형을 띄어 적었는지, 빠진 문항이 없는지 확인해 주세요.${x.seen ? '' : ' 고치기 전에는 채점하지 않습니다.'}`;
+  };
+  const paintLayout = () => {
+    const k = layout.key ? 'key' : 'mine', box = $('#layoutmsg');
+    box.hidden = !other || !layout[k];
+    if (box.hidden) return;
+    $('p', box).textContent = layoutText(k);
+    $('#layoutswap').hidden = !layout.key?.swap && !layout.mine?.swap;
+  };
+  const read = k => text => {
+    const found = other && layoutCheck(text, spec, other);
+    if (found) layout[k] = found; else delete layout[k];
+    paintLayout();
+  };
+  resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key, onRead: read('key') });
+  resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine, onRead: read('mine') }) : null;
+  // 붙여 넣은 원래 표는 배열을 바꿀 때 다시 읽어야 해서 따로 들고 있어요. 칸 전체가 그 글일 때만 써요(앞부분을 직접 친 경우는 칸의 글 그대로)
+  const raws = {}, flat = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+  const whole = (k, el) => (el && raws[k] != null && flat(raws[k]) === flat(el.value) ? raws[k] : el?.value ?? '');
+  for (const [id, k] of [['paste', 'key'], ['mine', 'mine']]) {
+    const el = $('#' + id); if (!el) continue;
+    el.addEventListener('paste', e => { const v = e.clipboardData?.getData('text') || ''; if (v && v.length <= 8000) raws[k] = v; });
+  }
+  if (!sess.ce) bindKeySource({ spec, title: sess.title, choice: sess.choice, fill: text => { raws.key = text; resetKey.apply(text); } });
+  paintLayout();
+  if (paper) repad = bindPad({ spec, mine, changed: q => { const el = $(`#kt [data-m="${q}"]`); if (el) el.value = mine[q]; remember(); } });
+  $('#layoutswap').onclick = () => {
+    const to = spec.mathLayout === 'sample28' ? 'practice' : 'sample28';
+    $('#paste').onchange?.(); $('#mine')?.onchange?.();
+    const texts = { paste: whole('key', $('#paste')), mine: whole('mine', $('#mine')) };
+    const lost = [], lostKey = [];
+    // 붙여 넣은 글에서 읽은 값 말고 표에서 직접 넣은 정답·배점·내 답은 번호대로 가져가요
+    const seenKey = resetKey.snapshot() || {}, seenMine = resetMine?.snapshot() || {}, hand = { key: {}, pts: {}, mine: {} };
+    const own = (from, seen, to, miss) => { for (let q = 1; q <= spec.q; q++) {
+      const v = String(from[q] ?? ''); if (!v || v === String(seen?.[q] ?? '')) continue;
+      if (other.short.includes(q) || /^([1-5]|-)$/.test(v)) to[q] = v; else miss.push(q);
+    } };
+    own(key, seenKey.key, hand.key, lostKey); if (paper) own(mine, seenMine.key, hand.mine, lost);
+    for (let q = 1; q <= spec.q; q++) if (String(pts[q]) !== String(seenKey.pts?.[q] ?? spec.defaultPts(q))) hand.pts[q] = pts[q];
+    // 화면 답안지에 칠한 답은 문항 번호대로 옮겨요. 객관식 칸에 못 담는 단답형 답은 알려 드려요
+    if (!paper) for (let q = 1; q <= spec.q; q++) {
+      const was = short.includes(q), is = other.short.includes(q);
+      if (was === is) continue;
+      if (was) {
+        const v = shortVal(sess, q);
+        for (let d = 0; d < 3; d++) delete sess.marks[`${q}_${d}`];
+        if (v != null && /^[1-5]$/.test(String(v))) sess.marks[q] = [+v]; else if (v != null) lost.push(q);
+      } else {
+        const m = sess.marks[q] || [];
+        delete sess.marks[q];
+        if (m.length === 1) sess.marks[`${q}_2`] = [m[0]]; else if (m.length) lost.push(q);
+      }
+      if (sess.strip && !is && !/^[1-5]$/.test(sess.strip[q] ?? '1')) delete sess.strip[q];
+    }
+    sess.spec = other;
+    S.run.cfg = { ...S.run.cfg, mathLayout: to };
+    store.set('cfg', { ...store.get('cfg', {}), mathLayout: to, mathLayoutChosen: true });
+    sess.gradeDraft = { ...hand, mode: gradeMode, wrong: [...picks], fields: { ttl: $('#ttl').value, grade: $('#grade').value, ownscore: $('#ownscore').value, paste: '', mine: '' } };
+    saveRun(true);
+    score();
+    // 다시 그린 화면에 붙여 넣은 글을 새 배열로 읽어요
+    document.dispatchEvent(new CustomEvent('md-regrade', { detail: { ...texts, hand } }));
+    const missed = [lostKey.length && `${lostKey.join(', ')}번 정답`, lost.length && `${lost.join(', ')}번 내 답`].filter(Boolean);
+    if (missed.length) toast(`${missed.join(', ')}은 새 배열로 옮기지 못했습니다. 다시 확인해 주세요.`);
+  };
+  regrade?.abort(); regrade = new AbortController();
+  document.addEventListener('md-regrade', e => { if (e.detail.mine) resetMine?.apply(e.detail.mine); if (e.detail.paste) resetKey.apply(e.detail.paste);
+    Object.assign(key, e.detail.hand.key); Object.assign(pts, e.detail.hand.pts); Object.assign(mine, paper ? e.detail.hand.mine : {}); draw(); remember(); }, { signal: regrade.signal });
+  // 틀린 번호만 고르는 채점
+  const std = () => !sess.ce && Object.entries(pts).every(([q, v]) => +v === spec.defaultPts(+q));
+  const ownScore = () => foldNumeric($('#ownscore').value).trim();
+  const lostPoints = () => [...picks].reduce((a, q) => a + pointCents(pts[q]), 0);
+  const paintWrong = () => {
+    const got = Math.max(0, pointCents(totalPoints()) - lostPoints()) / 100;
+    $('#wrongsum').textContent = `틀린 ${picks.size}문항 · ${ownScore() ? `직접 입력한 ${ownScore()}점` : `${got}점 / ${totalPoints()}점 (${std() ? '연습용 기본 배점으로 계산, 문제지 배점과 다를 수 있음' : '입력한 배점으로 계산'})`}`;
+  };
+  const setMode = m => {
+    gradeMode = m;
+    $('#wrongmode').hidden = m !== 'wrong'; $('#keymode').hidden = m === 'wrong';
+    $$('[data-gm]').forEach(b => { b.classList.toggle('on', b.dataset.gm === m); b.setAttribute('aria-pressed', String(b.dataset.gm === m)); });
+    if (m === 'wrong') paintWrong();
+  };
+  $$('[data-gm]').forEach(b => b.onclick = () => { setMode(b.dataset.gm); remember(); });
+  bindWrongPick(picks, () => { paintWrong(); remember(); });
+  $('#ownscore').oninput = paintWrong;
+  setMode(gradeMode);
+  $$('[data-name]').forEach(b => b.onclick = () => { $('#ttl').value = `${b.dataset.name} ${sess.title}`.slice(0, 30); remember(); });
   const keyEdited = () => Object.values(key).some(Boolean) || Object.entries(pts).some(([q,v])=>+v!==spec.defaultPts(+q)) || !!$('#paste').value.trim() || !!bulkWarnings.key;
   const mineEdited = () => Object.values(mine).some(Boolean) || !!$('#mine')?.value.trim() || !!bulkWarnings.mine;
   const gradeStamp = () => JSON.stringify({key,pts,mine,bulkWarnings,fields:fields.map(id=>$('#'+id).value)});
@@ -191,12 +305,14 @@ export function score() {
     const allowed=gradeEditGuard();
     if (keyEdited()&&!await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.','초기화')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) { key[q] = ''; pts[q] = spec.defaultPts(q); }
+    delete layout.key; delete raws.key; paintLayout();
     resetKey(); msg.textContent = '정답과 배점을 초기화했습니다. 내 답은 유지했습니다.'; draw(); remember(); $('#paste').focus();
   };
   $('#mineclear')?.addEventListener('click', async () => {
     const allowed=gradeEditGuard();
     if (mineEdited()&&!await ask('입력한 내 답을 지우시겠습니까? 정답과 배점은 남습니다.','지우기')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) mine[q] = '';
+    delete layout.mine; delete raws.mine; paintLayout();
     resetMine(); $('#minemsg').textContent = '내 답을 비웠습니다.'; draw(); remember(); $('#mine').focus();
   });
   $('#oldkey')?.addEventListener('click', async e => {
@@ -205,7 +321,7 @@ export function score() {
     damaged = false;
     for (let q = 1; q <= spec.q; q++) { key[q] = gradeValue(old.key[q] ?? '', foldAnswer); pts[q] = gradeValue(old.pts?.[q] ?? pts[q], foldNumeric); }
     repairRowsPending = !!recoveryRows();
-    resetKey(); button.remove(); $('#keymsg').textContent = damaged ? recoveryText() : '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
+    delete layout.key; paintLayout(); resetKey(); button.remove(); $('#keymsg').textContent = damaged ? recoveryText() : '지난번 정답을 불러왔습니다. 같은 시험인지 확인하세요'; draw(); remember(); $('#paste').focus({ preventScroll: true });
   });
   draw();
   $('#skipgrade').onclick = () => $('#grade-btn').focus();
@@ -242,7 +358,11 @@ export function score() {
   $('#grade-btn').onclick = async () => {
     if (grading || sess.saved) return;
     if(choiceIssue&&!spec.choices?.includes(sess.choice)){toast('설정한 선택과목을 확인할 수 없어 점수를 저장하지 않습니다. 채점을 건너뛰어 주세요.');return;}
-    const issue = gradeDraftIssue({ key, mine, pts }, spec, paper);
+    const only = gradeMode === 'wrong';
+    const shifted = only ? null : ['key', 'mine'].find(k => layout[k] && !layout[k].seen);
+    if (shifted) { toast(layoutText(shifted)); $('#layoutmsg').scrollIntoView({ block: 'center' }); return; }
+    const own = only ? ownScore() : '';
+    const issue = only ? gradeDraftIssue({ key: {}, mine: {}, pts }, spec, false) : gradeDraftIssue({ key, mine, pts }, spec, paper);
     if (issue) {
       const { q, field } = issue;
       toast(`${q}번 ${field === 'p' ? '배점은 0 이상의 숫자로(소수 둘째 자리까지)' : short.includes(q) ? '단답형은 0~999의 정수로' : '답은 보기 번호로'} 입력해 주세요.`);
@@ -252,18 +372,27 @@ export function score() {
     if (gradeField.validity.badInput || grade && !/^[1-9]$/.test(grade)) { toast('등급은 1~9의 정수로 입력하거나 비워 두세요.'); gradeField.focus(); return; }
     const max = totalPoints();
     if (max <= 0) { toast('배점 합계가 0점입니다. 배점을 확인하세요.'); $('#kt [data-p]')?.focus(); return; }
+    if (own && !(validPoints(own) && +own <= max)) { toast(`점수는 0부터 ${max}까지의 숫자로 입력해 주세요.`); $('#ownscore').focus(); return; }
+    // 점수와 틀린 번호가 어긋나면 맞은 개수와 오답노트가 틀리게 남아요
+    if (own && +own < max && !picks.size) { toast(`${own}점이면 틀린 문항이 있습니다. 틀린 번호를 골라 주세요.`); $('#wrongpick button')?.focus(); return; }
+    if (own && +own === max && picks.size) { toast(`만점인데 틀린 번호가 ${picks.size}개 있습니다. 점수나 번호를 고쳐 주세요.`); $('#ownscore').focus(); return; }
     grading = true;
     try {
-      if(choiceIssue&&!await ask(`설정한 과목(${sess.choice||'미확인'})으로 실제로 풀었는지 확인해 주세요. 이 과목으로만 연습 채점합니다. 선택과목이 다르면 채점하지 않고 끝내세요.`,'설정 과목으로 채점','돌아가기'))return;
+      if (only) {
+        if (!picks.size && !await ask('틀린 번호를 고르지 않았습니다. 모두 맞은 것으로 저장하시겠습니까?', '저장', '돌아가기')) return;
+      } else {
       const warned = [bulkWarnings.key && '정답', bulkWarnings.mine && '내 답'].filter(Boolean);
       if (warned.length && !await ask(`붙여넣기 경고가 남아 있습니다: ${warned.join(' · ')}. 아래 표의 답안과 배점이 정확한지 확인하셨습니까?`, '확인하고 채점', '표 확인')) {
         $(bulkWarnings.key ? '#paste' : '#mine')?.focus(); return;
       }
+      const moved = ['key', 'mine'].find(k => layout[k]);
+      if (moved && !await ask(layoutText(moved) + ' 아래 표의 번호와 답이 모두 맞습니까?', '맞음, 채점', '표 확인')) { kt.scrollIntoView(); return; }
       if (max !== spec.max && !await ask(`입력한 배점 합계가 기준 만점(${spec.max}점)과 다릅니다. ${max}점 만점으로 저장하시겠습니까?`, `${max}점 만점`, '배점 수정')) return;
       const empty = Array.from({ length: spec.q }, (_, i) => i + 1).filter(q => !key[q]);
       if (empty.length && !await ask(`정답이 비어 있는 문항이 있습니다(${empty.slice(0, 5).join(', ')}번${empty.length > 5 ? ` 외 ${empty.length - 5}개` : ''}). 빈 문항을 오답으로 처리하시겠습니까?`, '그대로 채점')) return;
       // 종이에 푼 시험은 내 답을 따로 적어요. 잊고 누르면 0점 기록이 평균에 섞여요
       if (paper && !Object.values(mine).some(Boolean) && !await ask('내 답이 비어 있습니다. 이대로 채점하면 0점으로 저장됩니다.', '그대로 채점', '내 답 입력')) { $('#mine')?.focus(); return; }
+      }
     } finally { grading = false; }
     if (!kt.isConnected || !S.run?.done.includes(sess) || !isCurrent()) return;
     // 이전 버전에서 이어 온 답안에도 저장 전에 안정적인 ID를 남깁니다.
@@ -274,12 +403,17 @@ export function score() {
     }
     const existing = recs().find(r => r.id === sess.recordId);
     if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing, true); focusGradeTitle(existing); window.scrollTo(0, 0); return; }
-    store.set(keyId, { key, pts });
+    if (!only) store.set(keyId, { key, pts });
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
       const a = normAns(mine[q]), k = normAns(key[q]);
-      if (validMark(a, spec, q) && validMark(k, spec, q) && sameAns(a, k)) { got += pointCents(pts[q]); right++; } else wrong.push({ q, a: a || '-', k: k || '?', s: short.includes(q) });
+      // 틀린 번호만 고른 채점은 모르는 답을 지어내지 않고 비워 둬요
+      const ok = only ? !picks.has(q) : validMark(a, spec, q) && validMark(k, spec, q) && sameAns(a, k);
+      if (ok) { got += pointCents(pts[q]); right++; }
+      else wrong.push({ q, a: a || '-', k: (only && sameAns(a, k) ? '' : k) || '?', s: short.includes(q) });
     }
+    if (own) got = pointCents(own);
+    const basis = !only ? '' : own ? '직접 입력한 점수입니다.' : std() ? '연습용 기본 배점으로 계산한 점수입니다. 문제지 배점과 다를 수 있습니다.' : '입력한 배점으로 계산한 점수입니다.';
     const rec = { id: sess.recordId, date: day, ...(Number.isSafeInteger(sess.t0)&&sess.t0>0?{examAt:sess.t0}:{}), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: got / 100, max, right, total: spec.q, wrong,
       grade: +grade || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
@@ -307,7 +441,7 @@ export function score() {
       toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
       return;
     }
-    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec, true); focusGradeTitle(rec); window.scrollTo(0, 0);
+    sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec, true, basis); focusGradeTitle(rec); window.scrollTo(0, 0);
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();
@@ -363,8 +497,14 @@ export function examExtras(rec, part) {
   }
   if (Array.isArray(rec.laps) && rec.laps.length) {
     const used = num(rec.used), pts = [...rec.laps, ...(used > (rec.laps.at(-1)?.t || 0) ? [{ t: used, end: 1 }] : [])];
-    const segs = pts.map((l, i) => ({ d: Math.max(0, num(l.t) - num(pts[i - 1]?.t)), q: l.q, end: l.end })), mx = Math.max(1, ...segs.map(x => x.d));
-    t += `<div class="xbox lapres"><p class="xh">랩 ${rec.laps.length}개</p>${segs.map((x, i) => `<div class="goalrow"><span>${x.end ? '마지막' : `랩 ${i + 1}`}${x.q ? ` <small>~${esc(x.q)}번</small>` : ''}</span><div class="meter"><i style="width:${Math.round((x.d / mx) * 100)}%"></i></div><b>${fmt(x.d)}</b></div>`).join('')}</div>`;
+    // '여기까지'를 누른 번호로 구간 이름을 붙여요. 번호를 안 남긴 구간은 차례로만 적어요
+    let last = 0;
+    const segs = pts.map((l, i) => {
+      const from = last + 1; if (l.q > last) last = +l.q;
+      const name = l.end ? (last ? '나머지 시간' : '마지막') : l.q >= from ? `${from}~${+l.q}번` : l.q ? `${+l.q}번까지` : `구간 ${i + 1}`;
+      return { d: Math.max(0, num(l.t) - num(pts[i - 1]?.t)), name };
+    }), mx = Math.max(1, ...segs.map(x => x.d));
+    t += `<div class="xbox lapres"><p class="xh">구간별로 쓴 시간</p>${segs.map(x => `<div class="goalrow"><span>${x.name}</span><div class="meter"><i style="width:${Math.round((x.d / mx) * 100)}%"></i></div><b>${fmt(x.d)}</b></div>`).join('')}</div>`;
   }
   const fx = [];
   if (isObj(rec.away) && rec.away.n) fx.push(`<p class="xwarn">화면 이탈 ${rec.away.n}번 · 모두 ${fmt(rec.away.sec)}</p><small>화면이 꺼졌거나 다른 화면을 본 시간을 합산한 값입니다. 실제 풀이를 멈춘 시간과는 다를 수 있습니다.</small>`);
@@ -383,7 +523,7 @@ function plusNudge(rec) {
   const capped = capHits().today > 0 || !aiLeft(), n = recs().length;
   if (!capped && n < 3) return '';
   const why = capped ? `오늘 무료 실전쌤 ${AI_LIMIT}번을 모두 사용했습니다. 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.` : `시험 기록이 ${n}번 쌓였습니다. 플러스는 실전쌤을 하루 ${PLUS_AI}번까지 사용해 오답을 그날 모두 정리할 수 있습니다.`;
-  return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 실전쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">${canTrial() ? '플러스 7일 무료로 보기' : '플러스 보기'}</button><button class="btn" id="rplusx">닫기</button></div></div>`;
+  return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 실전쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">플러스 보기</button><button class="btn" id="rplusx">닫기</button></div></div>`;
 }
 const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n) && isObj(n[id]) && n[id].unit) || ''); };
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
@@ -398,34 +538,44 @@ function markSheet(rec, fresh) {
   return `<div class="marksheet${fresh ? ' play' : ''}" role="img" aria-label="${n}문항 중 ${num(rec.right)}문항 정답${nums.length ? `, 틀린 번호 ${esc(nums.join(', '))}` : ''}">${Array.from({ length: n }, (_, i) =>
     `<span class="${miss.has(i + 1) ? 'x' : 'o'}" style="--d:${Math.round(i * step)}ms" aria-hidden="true">${i + 1}<svg viewBox="0 0 36 36"><path pathLength="1" d="${miss.has(i + 1) ? 'M30 4 6 32' : 'M20 4C29 5 33 11 32 19S26 32 17 32 4 26 4 18 9 3 22 5'}"/></svg></span>`).join('')}</div>`;
 }
-export function resultView(rec, fresh = false) {
+export function resultView(rec, fresh = false, basis = '') {
   clearMemoStatusWatch();
   const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
   const prev = previousExam(same, rec);
   const diff = prev ? Math.round((rec.score - prev.score) * 100) / 100 : null;
+  // 다음에 할 일 하나만 위에 크게 두고, 나머지는 아래에 모아요
+  const step = more ? 'next' : rec.wrong.length ? 'notes' : 'next';
+  const nextBtn = `<button class="btn${step === 'next' ? ' pri' : ''}" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button>`;
+  const notesBtn = rec.wrong.length ? `<button class="btn${step === 'notes' ? ' pri' : ''}" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : '';
+  const unknown = w => w.a === '-' && w.k === '?'; // 번호만 아는 문항
+  const known = rec.wrong.filter(w => !unknown(w));
   app.innerHTML = head(`채점 결과 · ${esc(rec.subject)}`, 'records') + `
   <div class="card result">
     <p class="muted">${esc(rec.title)}</p>
     <div class="scorebig${String(rec.score).length > 4 ? ' long' : ''}${fresh ? ' play' : ''}"><strong>${rec.score}</strong><span>/ ${rec.max}점</span></div>
-    <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeText(rec) ? `<span class="pill">${gradeText(rec)}</span>` : ''}</div>
+    <div class="pills">${diff !== null ? `<span class="pill ${diff >= 0 ? 'up' : 'down'}">지난번보다 ${diff >= 0 ? '+' : ''}${diff}점</span>` : ''}${tgt ? `<span class="pill">목표 ${tgt}점${rec.score >= tgt ? ' 달성' : `까지 ${Math.round((tgt - rec.score) * 100) / 100}점`}</span>` : ''}${gradeText(rec) ? `<span class="pill">${gradeText(rec)}</span>` : '<button type="button" class="linkbtn" id="tocut">등급컷 입력</button>'}</div>
+    ${basis ? `<p class="muted" id="score-basis">${basis}</p>` : ''}
     ${gradeDetail(rec).kind === 'absolute' ? '<p class="muted" id="absolute-grade-note">교육부 2028 공개 절대평가 기준으로 환산한 연습 등급입니다. 실제 시험의 정답·배점을 확인하세요.</p>' : ''}
     ${markSheet(rec, fresh)}
+    ${rec.wrong.length ? `<p class="wrongnums"><b>틀린 번호</b> ${rec.wrong.map(w => w.q).join(', ')}</p>` : rec.score >= rec.max ? '<p class="perfect">만점</p>' : ''}
+    <div class="row nextstep">${step === 'notes' ? notesBtn : nextBtn}</div>
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
-    <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}${rec.wrong.length ? ` · 틀린 ${rec.wrong.length}문항` : ''}</p>
-    ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p><div class="wrong">${rec.wrong.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> → 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div>
-    <details class="whyres"${rec.wrong.length <= 6 ? ' open' : ''}><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : '<p class="perfect">만점</p>'}
+    <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}</p>
+    ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p>${known.length ? `<details class="rfold rf-ans"${known.length <= 6 ? ' open' : ''}><summary><b>내 답과 정답</b></summary><div class="wrong">${known.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> · 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div></details>` : ''}
+    <details class="whyres"><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : ''}
     ${plusNudge(rec)}
-    ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '랩', rec.pace && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
+    ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '구간별 시간', rec.pace && !rec.laps?.length && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     ${coachCard(rec)}
     <details class="rfold rf-cut"><summary><b>등급컷</b><small>${gradeOf(rec) ? `${gradeText(rec)} · 컷 고치기` : '컷을 입력하면 등급을 확인할 수 있습니다'}</small></summary><div class="rfoldb"><div id="cutbox"></div></div></details>
     <label class="rmemo">시험 기록 메모 <input id="rmemo" maxlength="120" placeholder="컨디션, 실수 원인 (예: 잠 부족 · 18번 계산 실수)" value="${esc(rec.memo || '')}"><small class="muted" id="rmemost" aria-live="polite">${rec.memo ? '저장됨' : '분석의 시험 기록에 함께 표시됩니다'}</small></label>
     <div class="airow center">${aiBtn('aireview', '실전쌤 시험 총평')}${rec.wrong.length ? aiBtn('aireflect', '실전쌤 복기 질문') : ''}</div><div class="aiout" id="revout" hidden></div><div class="aiout reflect" id="rflout" hidden></div>
-    <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${rec.wrong.length ? `<button class="btn" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : ''}${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}<button class="btn pri" id="next">${more ? '다음 과목 채점' : '분석 보기'}</button></div>
+    <div class="row"><button class="btn" id="sharecard">결과 카드 저장·공유</button>${again ? '<button class="btn" id="again">같은 설정으로 다시</button>' : ''}${step === 'notes' ? nextBtn : notesBtn}</div>
   </div>`;
   if (fresh) roll($('.scorebig strong'), 80);
+  $('#tocut')?.addEventListener('click', () => { const d = $('.rf-cut'); d.open = true; d.querySelector('summary').focus({ preventScroll: true }); d.scrollIntoView({ block: 'start' }); });
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
   $('#again')?.addEventListener('click', async e => {
@@ -476,7 +626,7 @@ export function resultView(rec, fresh = false) {
   const reviewOut = $('#revout');
   $('#aireview').onclick = async e => {
     const limit = num(rec.limit) || (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
-    const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => `${w.q}번(내 답 ${w.a}, 정답 ${w.k})`), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
+    const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => (unknown(w) ? `${w.q}번` : `${w.q}번(${[w.a !== '-' && `내 답 ${w.a}`, w.k !== '?' && `정답 ${w.k}`].filter(Boolean).join(', ')}${w.a === '-' ? ', 못 품' : ''})`)), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
     // 다음 과목·다른 결과 화면에 이전 시험의 늦은 총평을 잘못 띄우지 않습니다.
     if (j?.text && reviewOut?.isConnected) { reviewOut.hidden = false; reviewOut.innerHTML = rich(j.text); }
   };

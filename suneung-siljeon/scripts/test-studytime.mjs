@@ -61,6 +61,7 @@ t('25분 집중은 켜 둔 채 잊어도 처음 25분만', () => {
   assert.equal(M.runningSec(), 1500); assert.equal(M.studyToday(), 0); assert.equal(M.dayTotals(3)['2026-12-22'], 1500);
   study.saveStudy(true); assert.deepEqual(saved(), { '2026-12-22': 1500 });
 });
+t('50분 집중은 처음 50분까지만, min이 없는 옛 타이머는 25분', () => { start('2026-12-22 10:00', { focus: true, min: 50 }); at('2026-12-22 12:00'); assert.deepEqual(M.runDays(), { '2026-12-22': 3000 }); });
 t('25분 집중이 자정을 걸치면 앞날부터 25분', () => { start('2026-12-22 23:50', { focus: true }); at('2026-12-23 07:00'); assert.deepEqual(M.runDays(), { '2026-12-22': 600, '2026-12-23': 900 }); });
 t('예전 버전에서 시작한 타이머(days 없음)도 이어짐', () => {
   at('2026-12-23 10:00'); set('studyRun', { subject: '국어', start: now, t0: new RealDate('2026-12-23T08:00:00').getTime(), acc: 1800, paused: false }); at('2026-12-23 10:30');

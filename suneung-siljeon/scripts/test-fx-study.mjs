@@ -82,20 +82,10 @@ await test('새 카드 하루 장수: 되돌리면 자리도 돌아오고, 다 �
 // ── 기능 모듈(study3·learn): main.js가 주는 api를 흉내 내요 ──
 const views = {}, wrong = [{ id: 'r1:7', q: 7, a: '2', k: '4', status: 'open', rec: { subject: '국어', title: '실전', date: day(-9) } }], U = await import('../public/js/core/util.js');
 const api = { store: { get: (k, d) => get(k) ?? d, set: put }, app, $: one, $$: many, esc: U.esc, icon: () => '', head: t => t, ask: async () => true, toast: (text, key, undo) => toasts.push({ text, undo }),
-  recs: () => [], wrongItems: () => wrong, studyLog: () => [], studyToday: () => 0, today: U.today, addDays: U.addDays, dayDiff: U.dayDiff, hm: U.hm, num: v => +v || 0, isObj: v => !!v && typeof v === 'object' && !Array.isArray(v), isDay: v => /^\d{4}-\d\d-\d\d$/.test(v), CIRCLED: U.CIRCLED, md: s => s, newId: () => 'x', fixIds: () => false, liveStudyRows: () => [], addIcon: noop, addTool: noop, addView: (n, f) => { views[n] = f; } };
+  recs: () => [], wrongItems: () => wrong, studyLog: () => [], studyToday: () => 0, today: U.today, addDays: U.addDays, dayDiff: U.dayDiff, dayText: U.dayText, shortDay: U.shortDay, hm: U.hm, num: v => +v || 0, isObj: v => !!v && typeof v === 'object' && !Array.isArray(v), isDay: v => /^\d{4}-\d\d-\d\d$/.test(v), CIRCLED: U.CIRCLED, md: s => s, newId: () => 'x', fixIds: () => false, liveStudyRows: () => [], addIcon: noop, addTool: noop, addView: (n, f) => { views[n] = f; } };
 globalThis.FormData = class { [Symbol.iterator]() { return [][Symbol.iterator](); } };
 (await import('../public/js/views/feat/study3.js')).register(api); (await import('../public/js/views/feat/learn.js')).register(api);
 const open = v => { body.dataset.view = v; views[v](); };
-await test('오답 복습 큐: 잘못 누른 결과를 되돌리면 단계와 오늘 기록이 그대로', () => {
-  const was = { s: 3, next: T, n: 3, last: day(-7), v: 2 }; put('st.review', { 'r1:7': was }); put('st.reviewLog', []); open('st-wrongq');
-  one('#st-wqno').onclick({ detail: 0 }); assert.equal(get('st.review')['r1:7'].s, 0); lastUndo()();
-  assert.deepEqual(get('st.review'), { 'r1:7': was }); assert.deepEqual(get('st.reviewLog'), []); assert.ok(one('#st-wqok'), '문제가 다시 나옴');
-  put('st.review', {}); open('st-wrongq'); one('#st-wqok').onclick({ detail: 0 }); lastUndo()(); assert.deepEqual(get('st.review'), {}, '처음 하는 복습은 기록이 없던 때로');
-});
-await test('오답 복습 큐: 다른 탭에서 먼저 복습한 문제를 또 세지 않음', () => {
-  open('st-wrongq'); const done = { 'r1:7': { s: 1, next: day(1), n: 1, last: T, v: 2 } }; put('st.review', done);
-  one('#st-wqok').onclick({ detail: 0 }); assert.deepEqual(get('st.review'), done); assert.match(toasts.at(-1).text, /다른 화면에서/); assert.equal(one('#st-wqok'), null);
-});
 await test('진도·복습: 헷갈림을 잘못 눌러도 쌓아 둔 단계를 되돌림', () => {
   const unit = { id: 'u', t: '삼각함수', done: day(-11), st: 2, next: T, last: day(-7) }; put('syllabus', { books: [{ id: 'b', subj: '수학', name: '교재', units: [unit] }] }); open('syllabus');
   const units = () => get('syllabus').books[0].units[0], hit = s => many(`[${s}]`)[0].listeners.click({ detail: 0 });

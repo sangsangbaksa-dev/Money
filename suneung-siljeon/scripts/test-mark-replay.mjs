@@ -28,7 +28,7 @@ try {
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/#home');
-  await page.waitForSelector('#now-go');
+  await page.waitForSelector('#quick-go');
   const read = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('md.'))));
   await page.evaluate(async () => {
     const { today } = await import('./core/util.js');
@@ -60,10 +60,11 @@ try {
   assert.deepEqual(direct.school, [4, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30]);
   assert.deepEqual(direct.repeats, []);
   const before = await read();
-  assert.doesNotMatch(await page.textContent('#learn-next'), /놓친|마킹/);
+  assert.doesNotMatch(await page.textContent('#app'), /놓친 문항|마킹 연습/);
   assert.equal(await page.locator('[data-go=drill], .mark-replay').count(),0);
   assert.deepEqual(await read(), before, '홈 표시가 원본 기록을 바꾸지 않습니다.');
   await page.click('.dash-stats [data-go="records"]');
+  await page.click('.rbackup summary');
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
   const backup = await buffer(await file.createReadStream());
   await page.click('.rec summary');

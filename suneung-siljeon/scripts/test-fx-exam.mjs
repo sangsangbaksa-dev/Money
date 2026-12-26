@@ -22,7 +22,7 @@ let pass = 0; const test = async (name, f) => { await f(); pass++; console.log('
 const views = {}, W = q => ({ q, a: '1', k: '2' }), rec = (id, subject, score, max, x = {}) => ({ id, subject, score, max, date: '2026-12-2' + id.slice(-1), type: 'suneung', title: '실전', wrong: [W(1), W(2), W(3)], total: 25, right: 22, ...x });
 let R = [rec('r1', '통합사회', 40, 50), rec('r2', '국어', 80, 100)];
 const api = { store: { get: (k, d) => get(k) ?? d, set: put }, app, $: one, $$: many, esc: U.esc, icon: () => '', head: t => t, ask: async () => true, toast: (text, key, undo) => toasts.push({ text, undo }), printInProgress: () => false, printPageOnly: noop,
-  recs: () => R, goalsData: () => ({ targets: {} }), today: () => '2026-12-26', fmt: String, num: M.num, isObj: M.isObj, newId: () => 'n' + Math.random().toString(36).slice(2), fixIds: () => false, subjects: () => SUBJECTS28, addIcon: noop, addTool: noop, addView: (n, f) => { views[n] = f; } };
+  recs: () => R, goalsData: () => ({ targets: {} }), today: () => '2026-12-26', dayText: U.dayText, shortDay: U.shortDay, fmt: String, num: M.num, isObj: M.isObj, newId: () => 'n' + Math.random().toString(36).slice(2), fixIds: () => false, subjects: () => SUBJECTS28, addIcon: noop, addTool: noop, addView: (n, f) => { views[n] = f; } };
 (await import('../public/js/views/feat/exam.js')).register(api); (await import('../public/js/views/feat/exam2.js')).register(api);
 const open = v => { body.dataset.view = v; views[v](); }, near = d => ({ target: { closest: s => (d[s] ? { dataset: d[s] } : null) } });
 

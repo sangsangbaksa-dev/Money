@@ -36,8 +36,9 @@ export function pickDraft(rows, now) {
 // 채점 화면을 열 때 되살린 답을 칸에 넣고 알려요. rows: 채점 줄, live: 점수 다시 계산, keep: 지금 칸대로 다시 적어 두기
 export function restoreRows(id, rows, live, keep) {
   const inp = r => $('input', r), box = $('#acdraft');
-  const { back, late } = pickDraft(draftOf(id).rows, Object.fromEntries(rows.map(r => [r.dataset.sid, inp(r).defaultValue]))), mine = rows.filter(r => Object.hasOwn(back, r.dataset.sid));
-  if (!mine.length && !late.length) return;
+  const was = draftOf(id).rows, { back, late } = pickDraft(was, Object.fromEntries(rows.map(r => [r.dataset.sid, inp(r).defaultValue]))), mine = rows.filter(r => Object.hasOwn(back, r.dataset.sid));
+  // 되살릴 것이 없으면 적어 둔 것도 지워요. 명단에서 지운 학생이나 이미 저장된 답이 남으면 시험 목록에 '저장하지 않은 답'이 계속 떠요
+  if (!mine.length && !late.length) { if (Object.keys(was).length) keep(); return; }
   for (const r of mine) { inp(r).value = back[r.dataset.sid]; live(r); }
   keep(); if (!box) return;
   box.innerHTML = [mine.length ? `저장하지 않은 답 ${mine.length}개를 다시 불러왔습니다. 확인한 뒤 저장해 주세요. <button type="button" class="link" id="acdraftx">불러온 답 지우기</button>` : '',

@@ -77,5 +77,5 @@ function nameScreen(moved) {
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && (views[v] || Object.hasOwn(retired, v)) && document.body.dataset.view !== v) render(v); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
-$('#tabs').innerHTML = `<div class="brand"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></div>` +
+$('#tabs').innerHTML = `<button type="button" class="brand" data-go="home" aria-label="수능실전 홈"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></button>` +
   TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('');

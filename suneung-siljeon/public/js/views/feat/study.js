@@ -1,11 +1,11 @@
 import { pomoLeft, pomoId, pausePomo, resumePomo, pomoRows } from '../../lib/pomo-clock.js';
 import { accountGuard } from '../../lib/account-task.js';
 // 수능실전 기능 모듈: study (공부 관리 1)
-// 화면: st-streak 연속 공부 · st-pomo 뽀모도로 · st-plan 주간 계획표 (오답 복습 큐·암기장·주간 리포트는 study3.js)
+// 화면: st-streak 연속 공부 · st-pomo 뽀모도로 · st-plan 주간 계획표 (암기장·주간 리포트는 study3.js)
 // 저장 키: st.streak st.pomoSet st.pomoRun st.pomoNext st.pomo st.plan
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask } = api;
-  const { studyLog, studyToday, today, addDays, hm, fmt, num, isObj, isDay, md } = api;
+  const { studyLog, studyToday, today, addDays, hm, fmt, num, isObj, isDay, shortDay } = api;
 
   const SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
   const DOW = '일월화수목금토';
@@ -32,7 +32,7 @@ export function register(api) {
   const weekStart = (s = today()) => addDays(s, -((dObj(s).getDay() + 6) % 7));
 
   api.addTool({ id: 'st-streak', view: 'st-streak', group: 'study', icon: 'flame', title: '연속 공부 기록', sub: '연속일·잔디·오늘 목표' });
-  api.addTool({ id: 'st-pomo', view: 'st-pomo', group: 'study', icon: 'tomato', title: '뽀모도로 타이머', sub: '집중 25분, 쉬기 5분' });
+  api.addTool({ id: 'st-pomo', view: 'st-pomo', group: 'study', icon: 'tomato', title: '뽀모도로', sub: '집중과 쉬는 시간 반복' });
   api.addTool({ id: 'st-plan', view: 'st-plan', group: 'study', icon: 'calweek', title: '주간 공부 계획표', sub: '요일별 목표와 실제 비교' });
 
   // ═════════ 1. 연속 공부 기록 ═════════
@@ -60,13 +60,14 @@ export function register(api) {
     const met30 = Array.from({ length: 30 }, (_, i) => addDays(t, -i)).filter(d => (m[d] || 0) >= gs).length;
     const months = [];
     for (let w = 0; w < 12; w++) { const d = cells[w * 7], p = w ? cells[(w - 1) * 7] : ''; months.push(!p || p.slice(5, 7) !== d.slice(5, 7) ? `${+d.slice(5, 7)}월` : ''); }
+    const none = !total && !ts; // 기록이 없으면 0만 있는 칸과 빈 잔디는 그리지 않아요
     app.innerHTML = head('연속 공부 기록', 'tools') + `
-    <section class="grid4">
+    ${none ? '' : `<section class="grid4">
       <div class="tile"><span>연속 공부</span><b>${cur}<small>일</small></b></div>
       <div class="tile"><span>최장 기록</span><b>${best}<small>일</small></b></div>
       <div class="tile"><span>공부한 날</span><b>${total}<small>일</small></b></div>
       <div class="tile"><span>30일 중 목표 달성</span><b>${met30}<small>일</small></b></div>
-    </section>
+    </section>`}
     <section class="two">
       <div class="card">
         <div class="ch"><h3>오늘 목표</h3><span class="st-badge ${ts >= gs ? 'ok' : ''}">${ts >= gs ? '달성' : `${pct}%`}</span></div>
@@ -79,7 +80,7 @@ export function register(api) {
           <div class="st-presets">${[60, 120, 180, 300, 480].map(v => `<button type="button" class="chipb ${v === goal ? 'on' : ''}" data-g="${v}" aria-pressed="${v === goal}">${hm(v * 60)}</button>`).join('')}</div>
         </form>
       </div>
-      <div class="card">
+      ${none ? '<div class="card st-empty"><p>아직 공부 기록이 없습니다.</p><div class="row"><button class="btn pri" data-go="study">공부 타이머 열기</button></div></div>' : `<div class="card">
         <div class="ch"><h3>최근 12주</h3><span class="muted st-sm">진할수록 목표에 가까움</span></div>
         <div class="st-grass-wrap">
           <div class="st-gdays" aria-hidden="true">${['월', '', '수', '', '금', '', '일'].map(x => `<span>${x}</span>`).join('')}</div>
@@ -87,23 +88,22 @@ export function register(api) {
             <div class="st-gmonths" aria-hidden="true">${months.map(x => `<span>${x}</span>`).join('')}</div>
             <div class="st-grass" aria-label="최근 12주 공부 잔디">${cells.map(d => {
               const s = m[d] || 0, fut = d > t;
-              return `<button type="button" class="st-g l${fut ? 'x' : lv(s)} ${d === t ? 'now' : ''}" data-d="${d}" ${fut ? 'disabled tabindex="-1"' : ''} aria-label="${md(d)} ${s ? hm(s) : '기록 없음'}"></button>`;
+              return `<button type="button" class="st-g l${fut ? 'x' : lv(s)} ${d === t ? 'now' : ''}" data-d="${d}" ${fut ? 'disabled tabindex="-1"' : ''} aria-label="${shortDay(d)} ${s ? hm(s) : '기록 없음'}"></button>`;
             }).join('')}</div>
           </div>
         </div>
         <div class="st-legend" aria-hidden="true"><span>적음</span>${[0, 1, 2, 3, 4].map(i => `<i class="st-g l${i}"></i>`).join('')}<span>목표 달성</span></div>
         <p class="st-gpick muted" id="st-gpick" aria-live="polite">칸을 누르면 그날 공부 시간이 보입니다.</p>
-      </div>
+      </div>`}
     </section>
-    ${!total && !ts ? `<div class="card st-empty"><p>아직 공부 기록이 없습니다. 공부 탭의 타이머나 뽀모도로로 시간을 재면 여기에 쌓입니다.</p><div class="row"><button class="btn" data-go="study">공부 타이머</button><button class="btn pri" data-go="st-pomo">뽀모도로 시작</button></div></div>` : ''}
-    <p class="muted st-foot">10분 이상 공부한 날을 공부한 날로 계산합니다. 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다.</p>`;
+    <p class="muted st-foot">10분 이상 공부한 날을 공부한 날로 계산합니다.</p>`;
     const save = v => { store.set('st.streak', { goal: Math.min(960, Math.max(10, Math.round(num(v)) || 180)) }); streakView(); toast('하루 목표를 바꿨습니다.'); };
     $('#st-goalf').onsubmit = e => { e.preventDefault(); save($('#st-goal').value); };
     $$('[data-g]').forEach(b => b.onclick = () => save(b.dataset.g));
     $$('.st-grass [data-d]').forEach(b => b.onclick = () => {
       $$('.st-grass .sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
       const d = b.dataset.d, s = m[d] || 0;
-      $('#st-gpick').textContent = `${md(d)}(${DOW[dObj(d).getDay()]}) · ${s ? hm(s) : '공부 기록 없음'}${s >= gs ? ' · 목표 달성' : ''}`;
+      $('#st-gpick').textContent = `${shortDay(d)}(${DOW[dObj(d).getDay()]}) · ${s ? hm(s) : '공부 기록 없음'}${s >= gs ? ' · 목표 달성' : ''}`;
     });
   }
 
@@ -134,7 +134,7 @@ export function register(api) {
     const { run, next } = transition(pending), entries = [['md.st.pomoRun', JSON.stringify(run)], ['md.st.pomoNext', JSON.stringify(next)]];
     if (rows.length) {
       const ids = new Set(rows.map(x => x.id));
-      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-1500))]);
+      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-3000))]); // 하루 8번씩 1년치. 앞을 자르면 최장 기록과 공부한 날이 줄어요
     }
     if (!store.restore(entries, { flushMemory: false }).ok) {
       store.set('st.pomoRun', { ...frozen, pendingSave: pending });
@@ -145,7 +145,7 @@ export function register(api) {
     if (pending.stop) { pDone = null; if (rows.length && !quietExam()) toast(`${r.subject} ${hm(rows.reduce((s,x)=>s+x.sec,0))} 기록했습니다.`); }
     else {
       const s = pset();
-      pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작해 보세요.' };
+      pDone = r.phase === 'focus' ? { t: `${r.subject} 집중 ${Math.round(r.dur / 60)}분을 마쳤습니다.`, s: pending.phase === 'long' ? `${s.long}분 길게 쉬세요.` : `${s.brk}분 쉬세요.` } : { t: '쉬는 시간이 끝났습니다.', s: '다음 집중을 시작하세요.' };
       if (!quietExam()) {
         flashTitle(pDone.t);
         if (curView() !== 'st-pomo') toast(`${pDone.t} 뽀모도로에서 이어서 진행합니다.`);
@@ -200,8 +200,8 @@ export function register(api) {
       </div>
       <div class="card">
         <div class="ch"><h3>오늘 뽀모도로</h3></div>
-        <div class="st-kv"><div><span>완료</span><b>${tCnt}회</b></div><div><span>집중 시간</span><b>${hm(tSec)}</b></div></div>
-        <div class="st-dots" aria-label="오늘 완료 ${tCnt}회">${tCnt ? Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('') : '<span class="muted st-sm">아직 없습니다. 첫 집중을 시작해 보세요.</span>'}</div>
+        ${tl.length ? `<div class="st-kv"><div><span>완료</span><b>${tCnt}회</b></div><div><span>집중 시간</span><b>${hm(tSec)}</b></div></div>
+        <div class="st-dots" aria-label="오늘 완료 ${tCnt}회">${Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('')}</div>` : '<p class="muted st-sm">오늘 기록이 아직 없습니다.</p>'}
         ${tl.length ? `<div class="st-plist">${tl.slice(-6).reverse().map(x => `<div><span>${new Date(num(x.at) || Date.now()).toTimeString().slice(0, 5)} · ${esc(subjOf(x))}</span><b>${hm(x.sec)}${x.full ? '' : ' <small>중간 저장</small>'}</b></div>`).join('')}</div>` : ''}
         <details class="st-det" ${r ? '' : 'open'}><summary>시간 설정</summary>
           <form id="st-pset" class="st-psetf">
@@ -216,7 +216,7 @@ export function register(api) {
         </details>
       </div>
     </section>
-    <p class="muted st-foot">소리 없이 화면으로만 알립니다. 다른 화면에 가거나 폰을 잠가도 시작한 시각 기준으로 시간이 맞게 흐릅니다. 뽀모도로 기록은 연속 공부·계획표·리포트에 함께 들어갑니다.</p>`;
+    <p class="muted st-foot">소리 없이 화면으로만 알립니다. 폰을 잠가도 시간은 계속 흐릅니다.</p>`;
     pDone && ($('#st-pdx').onclick = () => { pDone = null; pomoView(); });
     $$('[data-ps]').forEach(b => b.onclick = () => { store.set('st.pomoSet', { ...pset(), subject: b.dataset.ps }); pomoView(); });
     if (!r) {
@@ -276,8 +276,8 @@ export function register(api) {
     const D = T[planDay];
     app.innerHTML = head('주간 공부 계획표', 'tools') + `
     <section class="card">
-      <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${[md(ws) + ' ~', md(addDays(ws, 6))].map(t => t.replace(/ /g, '\u00a0')).join(' ')}${planOff === 0 ? ' · 이번\u00a0주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
-      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없습니다. 아래에서 요일을 고르고 과목별 목표 시간을 적어 보세요.</p>'}
+      <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${[shortDay(ws) + ' ~', shortDay(addDays(ws, 6))].map(t => t.replace(/ /g, '\u00a0')).join(' ')}${planOff === 0 ? ' · 이번\u00a0주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
+      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없습니다. 요일을 고르고 과목별 목표 시간을 적어 주세요.</p>'}
       <div class="st-week">${Array.from({ length: 7 }, (_, i) => {
         const d = addDays(ws, i), tg = sum(T[i]) * 60, ac = sum(act[i]), p = pctOf(ac, tg), fut = d > t;
         return `<button class="st-wd ${i === planDay ? 'on' : ''} ${d === t ? 'now' : ''}" data-pd="${i}" aria-pressed="${i === planDay}" aria-label="${dName(i)}요일, 목표 ${hm(tg)}, 실제 ${hm(ac)}">
@@ -298,11 +298,10 @@ export function register(api) {
         ${hasPlan || totA ? SUBS.filter(s => tgtW(s) || actW(s)).map(s => {
           const tg = tgtW(s), ac = actW(s), p = pctOf(ac, tg);
           return `<div class="st-prow"><span>${s}</span><div class="meter st-meter ${tg && p < 50 && planOff < 0 ? 'warn' : ''}"><i style="width:${tg ? Math.min(100, p) : 100}%"></i></div><b>${tg ? `${p}%` : '계획 밖'}<small>${hm(ac)} / ${tg ? hm(tg) : '-'}</small></b></div>`;
-        }).join('') : '<p class="muted">계획을 세우고 공부하면 과목별 달성률이 여기에 보입니다.</p>'}
+        }).join('') : '<p class="muted">아직 달성률이 없습니다.</p>'}
         ${hasPlan ? `<p class="muted st-note">${planNote(T, act, ws)}</p>` : ''}
       </div>
-    </section>
-    <p class="muted st-foot">실제 시간은 공부 탭 기록과 뽀모도로 기록을 합쳐서 계산합니다. 지금 돌고 있는 타이머의 시간도 함께 셉니다.</p>`;
+    </section>`;
     let dirty = false; $('#st-pf').oninput = () => (dirty = true); // 요일·주를 바꾸기 전에 저장하고, 저장 버튼이 못 받는 값이면 물어봐요
     const leave = async go => { const good = $('#st-pf').checkValidity(); if (dirty && !good && !(await ask('저장할 수 없는 값이 있습니다. 버리고 넘어가시겠습니까?', '버리기'))) return; if (dirty && good) save(); go(); planView(); };
     $('#st-wprev').onclick = () => leave(() => planOff--); $('#st-wnext').onclick = () => { if (planOff < 0) leave(() => planOff++); };

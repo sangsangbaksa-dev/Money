@@ -12,7 +12,9 @@ import { lessonHtml, wireLesson } from './academy-lesson.js';
 
 const SHOW = 5, NAMES = 6;
 const hasText = (texts, q) => !!textOf(texts, q);
-const names = c => c.who.slice(0, NAMES).map(s => esc(s.name)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
+// L: 같은 이름 학생을 구분한 이름표(없으면 이름 그대로)
+const nm = (s, L) => esc(L?.[s.id] ?? s.name);
+const names = (c, L) => c.who.slice(0, NAMES).map(s => nm(s, L)).join(', ') + (c.who.length > NAMES ? ` 외 ${c.who.length - NAMES}명` : '');
 
 export function keyHtml(x, S) {
   const K = keyCheck(x, S.got).slice(0, SHOW);
@@ -22,22 +24,22 @@ export function keyHtml(x, S) {
     <p class="muted small">정답을 잘못 입력했거나 문항에 혼동하기 쉬운 부분이 있을 수 있습니다. 정답을 수정하면 이미 채점한 학생도 새 정답으로 다시 채점됩니다.</p>
     <button class="btn" id="ackeyedit">정답 고치러 가기</button></div>`;
 }
-export function rushHtml(x, S) {
+export function rushHtml(x, S, L) {
   const R = rushTail(x, S.got);
   if (!R.length) return '';
   return `<div class="card"><h3>끝부분을 몰아 칠했거나 비운 학생 <small class="muted">시간이 부족했을 가능성</small></h3>
-    <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${esc(r.s.name)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
+    <ul class="accrowd">${R.slice(0, 10).map(r => `<li><b>${nm(r.s, L)}</b> ${r.from}번부터 ${r.len}문항 ${r.v ? `모두 ${CIRCLED[r.v] || r.v}` : '비움'}</li>`).join('')}</ul>
     ${R.length > 10 ? `<p class="muted small">외 ${R.length - 10}명</p>` : ''}
     <p class="muted small">점수만으로는 알기 어려운 부분입니다. 다음 시험 전에 문항별 시간 배분을 학생과 함께 정해 보세요.</p></div>`;
 }
 export const wireKey = onEdit => $('#ackeyedit')?.addEventListener('click', onEdit);
 
-export function crowdHtml(x, S) {
+export function crowdHtml(x, S, L) {
   const C = wrongCrowd(x, S.got).slice(0, SHOW), lesson = lessonHtml(x, S);
   if (!C.length) return lesson;
   const texts = qtexts(x.id);
   return `<div class="card"><h3>오답이 한 답에 몰린 문항 <small class="muted">같은 오개념일 가능성</small></h3>
-    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c)}</small>
+    <ul class="accrowd">${C.map(c => `<li><b>${c.q}번</b> ${c.n}명 중 ${c.k}명(${c.share}%)이 같은 오답을 선택했습니다. 고른 답 ${CIRCLED[c.pick] || c.pick} · 정답 ${CIRCLED[c.ans] || c.ans}<br><small class="muted">${names(c, L)}</small>
       ${hasText(texts, c.q) ? `<div><button class="btn sm" data-mr="${c.q}">왜 이 답을 골랐을까</button></div><div class="acmr" id="acmr${c.q}" hidden></div>` : ''}</li>`).join('')}</ul>
     <p class="muted small">수업에서 그 답을 선택한 이유를 먼저 물어보면 어디서 혼동했는지 빠르게 파악할 수 있습니다.${C.some(c => !hasText(texts, c.q)) ? ' 시험 수정에서 시험지 PDF나 사진을 올리면 AI가 오개념의 원인과 확인 문항도 만들 수 있습니다.' : ''}</p></div>${lesson}`;
 }

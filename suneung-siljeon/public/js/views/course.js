@@ -15,7 +15,7 @@ const seg = (name, list, on) => `<div class="seg" data-seg="${name}">${list.map(
 const srcLink = (s, id) => { const x = s?.[id]; return x ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.org)}</a> · ${esc(x.kind)} · 확인 ${esc(x.checked)}` : '출처 미확인'; };
 
 export function course() {
-  app.innerHTML = pageTitle('고교학점제 과목 선택', '학교가 여는 과목과 희망 학과로 학기별 조합을 만들어 봅니다.') + `<p class="muted" id="cLoad">과목 자료를 불러오는 중입니다…</p>`;
+  app.innerHTML = pageTitle('고교학점제 과목 선택') + `<p class="muted" id="cLoad">과목 자료를 불러오는 중입니다…</p>`;
   load().then(d => { if (document.body.dataset.view === 'course') draw(d); }).catch(() => {
     const p = $('#cLoad'); if (!p) return;
     p.innerHTML = '과목 자료를 불러올 수 없습니다. 인터넷에 연결한 뒤 다시 불러와 주세요. <button class="btn" id="cRetry">다시 불러오기</button>';
@@ -26,7 +26,7 @@ export function course() {
 function draw(D) {
   const s = saved(), names = catalogNames(D), checks = new Set(Array.isArray(s.checks) ? s.checks : []);
   const groups = (D.catalog?.groups || []).map(g => `<fieldset class="cgrp"><legend>${esc(g.area)} · ${esc(g.kind)}</legend>${g.names.map(n => `<label class="cchk"><input type="checkbox" value="${esc(n)}" ${checks.has(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</fieldset>`).join('');
-  app.innerHTML = pageTitle('고교학점제 과목 선택', '학교가 여는 과목과 희망 학과로 학기별 조합을 만들어 봅니다.') + `
+  app.innerHTML = pageTitle('고교학점제 과목 선택') + `
   <section class="card course-in">
     <h2>지금 학년</h2>${seg('g', [[1, '1학년'], [2, '2학년'], [3, '3학년']], s.g || 1)}
     <h2>희망 계열</h2>${seg('track', [['nat', '자연·공학·의약'], ['hum', '인문·사회·상경'], ['', '미정']], s.track ?? '')}
@@ -83,7 +83,7 @@ function run(D, names, m, quiet) {
   $('#cOut').innerHTML = scoreCard +
     `<p class="clegend"><span class="csub sun">수능 범위</span><span class="csub core">핵심</span><span class="csub rec">권장</span> 표시는 아래 대학 자료 기준입니다.</p>` +
     (R.plans.length ? plans : '<section class="card"><p>과목이 너무 적어 조합을 만들 수 없습니다. 과목을 더 입력해 주세요.</p></section>') +
-    (R.plans.length === 1 ? '<p class="muted">학교 과목 수와 고를 과목 수가 비슷해서 조합이 하나뿐입니다. 학기마다 고르는 과목 수를 줄이거나 과목을 더 추가해 보세요.</p>' : '') +
+    (R.plans.length === 1 ? '<p class="muted">학교 과목 수와 고를 과목 수가 비슷해서 조합이 하나뿐입니다. 학기마다 고르는 과목 수를 줄이거나 과목을 더 추가해 주세요.</p>' : '') +
     `<section class="card"><h2>대학별 권장 과목${m ? ` · ${esc(m.label)}` : ''}</h2><p class="muted">${esc(D.about || '')}</p>${rows}${miss}</section>` +
     `<section class="card"><h2>실전쌤에게 질문하기</h2><p class="muted">${R.plans.length > 1 ? `위 ${R.plans.length}개 안을 비교해 나에게 맞는 안을 추천받습니다.` : '이 안이 나에게 맞는지 살펴봅니다.'} 하루 AI 횟수를 1번 사용합니다.</p>${aiBtn('cAi', R.plans.length > 1 ? '어떤 안이 좋은지 묻기' : '이 안이 괜찮은지 묻기')}<div id="cAiOut" class="cai"></div></section>` +
     sunCard;

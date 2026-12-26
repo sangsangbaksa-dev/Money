@@ -2,6 +2,7 @@
 // 학생 화면 디자인 점검: 폭 6개 × 밝은/어두운 모드에서 가로 넘침·화면 밖 요소·어두운 모드에 남은 흰 바탕,
 // 노트북 낮은 화면(1280×720)에서 시험 시계·답안지, 2028 수학 답안지(1~21 객관식, 22~30 단답형) 칸 겹침,
 // 인쇄(A4 한 쪽·어두운 모드 글자색). 학원 화면과 공개 페이지는 다른 검사가 맡아요
+import { declineFill } from './candidate-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile, mkdir } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { localMode } from './mobile.mjs';
@@ -92,7 +93,7 @@ try {
     // 시계 막대가 화면 높이의 1/3을 넘지 않고(휴대폰 가로), 제출 전 점검 창은 제목부터 보여요
     ok(`${width}×${height} 시계 막대 높이`, await p.evaluate(() => document.querySelector('.examtop').offsetHeight < innerHeight / 3 || innerWidth >= 1000));
     if (shots) await p.screenshot({ path: `${shots}/exam-${width}x${height}.png` });
-    await p.click('#submit'); await p.waitForSelector('.precheck');
+    await p.click('#submit'); await declineFill(p); await p.waitForSelector('.precheck');
     ok(`${width}×${height} 제출 전 점검 제목이 보임`, await p.evaluate(() => { const b = document.querySelector('#preh').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }));
     await ctx.close();
   }

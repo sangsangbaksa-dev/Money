@@ -1,6 +1,6 @@
 import { store } from '../core/store.js';
 import { ask, pageTitle, toast } from '../core/ui.js';
-import { $, $$, addDays, app, dayDiff, esc, rich, today } from '../core/util.js';
+import { $, $$, addDays, app, dayDiff, dayText, esc, rich, today } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
@@ -36,6 +36,8 @@ export function fcAdd(list, deck = '') {
 }
 export const fcIvl = n => (n ? `${n}일` : '오늘');
 export let fc = { deck: '', tab: 'study', q: null, day: '', i: 0, show: false, edit: '', ai: null, find: '', last: null };
+// 예전 '단어·개념 암기장'은 기록이 있는 사람에게만 문을 남겨 둬요
+const oldWords = () => { const w = store.get('st.words', null), n = isObj(w) && Array.isArray(w.decks) ? w.decks.filter(isObj).length : 0; return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : ''; };
 export function openCards() { fc.q = null; fc.show = false; fc.edit = ''; cards(); }
 export function cards() {
   const d = fcData(), current = accountGuard(); if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
@@ -46,7 +48,7 @@ export function cards() {
   const found = () => { const f = fc.find.trim().toLowerCase(); return inDeck.filter(c => !f || c.id === fc.edit || (c.front + ' ' + c.back).toLowerCase().includes(f)).reverse(); };
   const rows = () => found().slice(0, 200).map(c => fc.edit === c.id
     ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><textarea name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
-    : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${c.due > today() ? `다음 ${esc(c.due.slice(5))}` : now.has(c.id) ? '다음 오늘' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`).join('');
+    : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${c.due > today() ? `다음 ${dayText(c.due)}` : now.has(c.id) ? '다음 오늘' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`).join('');
   const more = () => found().length > 200 ? '<p class="muted">최근 200장만 표시합니다. 찾기로 범위를 좁혀 보세요.</p>' : !inDeck.length ? '<p class="muted">아직 카드가 없습니다.</p>' : '';
   let body = '';
   if (fc.tab === 'study') {
@@ -55,10 +57,10 @@ export function cards() {
     while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i] && c.due <= today())) { fc.q.splice(fc.i, 1); fc.show = false; }
     const cur = d.cards.find(c => c.id === fc.q[fc.i]);
     const undo = fc.last ? '<p class="muted center"><button class="link" id="fcundo">방금 채점한 카드로 돌아가기</button></p>' : '';
-    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다. 외울 내용을 카드로 만들면 잊을 때쯤 다시 안내합니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '실전쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
+    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '실전쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
     else if (!cur) {
       const next = inDeck.map(c => c.due).filter(x => x > today()).sort()[0];
-      body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 완료 ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드 없음</h3>'}<p class="muted">${next ? `다음 복습은 ${esc(next.slice(5).replace('-', '/'))} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}${undo}</div>`;
+      body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 완료 ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드 없음</h3>'}<p class="muted">${next ? `다음 복습은 ${dayText(next)} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}${undo}</div>`;
     } else body = `<div class="card fccard">
       <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
@@ -89,7 +91,7 @@ export function cards() {
     const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
     body = `<section class="card">
       <div class="ch"><h3>실전쌤 카드 만들기</h3><span class="muted">오늘 실전쌤 ${aiLeft()}번 남음</span></div>
-      <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿔 드립니다. 한 번에 15장까지 만들 수 있으며, 같은 글은 저장해 둔 결과를 다시 사용합니다.</p>
+      <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿉니다. 한 번에 15장까지 만들 수 있으며, 같은 글은 저장해 둔 결과를 다시 사용합니다.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
       <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(draft)}</textarea>
       <div class="airow"><span class="muted" id="fclen">${draft.length}/1500</span>${aiBtn('fcai', '카드 만들기')}</div>
@@ -103,7 +105,7 @@ export function cards() {
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="" aria-pressed="${!deck}">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}" aria-pressed="${x.id === deck}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
-  ${body}`;
+  ${body}${oldWords()}`;
   kept.forEach(([id, name, v]) => { const e = $(`#${id} [name=${name}]`); if (e) e.value = v; });
   const reset = () => { endQuiz(); fc.q = null; fc.edit = ''; cards(); };
   $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });

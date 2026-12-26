@@ -11,7 +11,7 @@ a{color:inherit}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--page);padding:8px 12px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .wrap{max-width:1120px;margin:0 auto;padding-inline:max(20px,4.4vw)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:68px}
 .logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:800;font-size:20px;text-decoration:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border:0;border-radius:14px;background:var(--ink);color:var(--page);font:inherit;letter-spacing:inherit;font-weight:720;font-size:17px;text-decoration:none;white-space:nowrap;cursor:pointer}
 .btn.sm{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px}
@@ -46,6 +46,7 @@ fieldset{border:0;min-width:0}
 legend,.lab{font-weight:720;font-size:17px;letter-spacing:-.03em}
 .help{color:var(--ink3);font-size:15px;margin-top:8px}
 input[type=text],select{width:100%;min-height:50px;padding:0 14px;font:inherit;font-size:17px;letter-spacing:inherit;color:var(--ink);background:var(--page);border:1.5px solid var(--ink3);border-radius:12px}
+.noprint{margin-top:12px;padding:14px 16px;border:1.5px solid var(--acc);border-radius:12px;font-size:15px}.noprint b{overflow-wrap:anywhere}.noprint .btn{margin-top:10px}.noprint span{display:block;color:var(--ink2)}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
 summary::-webkit-details-marker{display:none}
@@ -61,4 +62,13 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 @media screen and (max-width:739px){
   .rows>div{grid-template-columns:minmax(0,1fr)}
   .cta .btn{flex:1}.cta .btnrow{width:100%}
+}
+/* 좁은 휴대폰의 머리글에는 할 일 버튼 하나만 둡니다. 나머지 링크는 아래쪽에 있습니다. */
+@media screen and (max-width:425px){.top .btn.line:not(:only-child){display:none}}
+@media screen and (max-width:319px){.btn{padding:10px 12px;white-space:normal;text-align:center}.hero .wrap{padding-block:24px}h1{font-size:clamp(25px,13vw,34px)}h2{font-size:24px}details p{padding-right:0}}
+/* 화면이 어두워도 종이에는 흰 바탕에 검은 글씨로 나옵니다. */
+@media print{
+  :root{--page:#fff;--soft:#fff;--ink:#111;--ink2:#333;--ink3:#444;--line:#bbb;--acc:#162f7c;color-scheme:light}
+  .skip,.top .btnrow,.cta,footer a{display:none}
+  .hero,.hero p{background:none;color:inherit}.hero .wrap,section{padding-block:5mm}
 }

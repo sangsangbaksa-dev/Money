@@ -43,7 +43,7 @@ try {
     const saved = JSON.parse(await p.evaluate(() => localStorage.getItem('md.goals'))).targets;
     ok('특수 이름도 일반 과목처럼 목표 저장', names.every(name => Object.hasOwn(saved, name) && saved[name] === 75), saved);
     await nav(p, 'records'); await p.locator('.chipb[data-s="constructor"]').click();
-    ok('특수 이름 과목의 분석이 열림', (await txt(p, '.tile'))[0] === '응시1회', await txt(p, '.tile'));
+    ok('특수 이름 과목의 분석이 열림', (await txt(p, '.flow h3'))[0] === 'constructor 점수 흐름' && (await txt(p, '.rec')).length === 1, await txt(p, '.flow h3'));
     await nav(p, 'st-report');
     ok('특수 이름의 공부시간도 정확히 표시', (await txt(p, '.st-prow')).some(s => s.includes('constructor') && s.includes('30분')), await txt(p, '.st-prow'));
     await p.context().close();
@@ -60,7 +60,7 @@ try {
     ok('인쇄 대화상자가 닫히기 전에 성적표 전용 양식이 풀리지 않음',await p.evaluate(()=>document.body.classList.contains('printing-report')));
     await p.emulateMedia({ media: 'print' });
     const v = await p.evaluate(() => ({ h: document.querySelector('.rcard').getBoundingClientRect().height, text: document.querySelector('#app').innerText }));
-    ok('인쇄에 성적표만 나옴', v.h > 100 && v.text.includes('모의고사 성적표') && v.text.includes('가상 성적표 이름') && !/시험 기록|한 줄 진단|백업|성명 입력/.test(v.text), v);
+    ok('인쇄에 성적표만 나옴', v.h > 100 && v.text.includes('모의고사 성적표') && v.text.includes('가상 성적표 이름') && !/시험 기록|많이 틀린 곳|백업|성명 입력/.test(v.text), v);
     await p.emulateMedia({ media: 'screen' });
     await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
     ok('인쇄 종료 시 성적표 상태 정리',!(await p.evaluate(()=>document.body.classList.contains('printing-report'))));
@@ -138,7 +138,8 @@ try {
   });
   await step('옛 기록과 시간 배분', async () => {
     const old = rec('b', 2, '국어', 80, 100, 25, 0, { type: 'naesin' }); delete old.used; delete old.right;
-    const p = await open({ records: [rec('a', 5, '국어', 80, 100, 25, 3000, { type: 'naesin' }), old] }, 'records');
+    const older = { ...old, id: 'c', date: day(8) }; // 구간·시간 통계는 3회부터 보여요
+    const p = await open({ records: [rec('a', 5, '국어', 80, 100, 25, 3000, { type: 'naesin' }), old, older] }, 'records');
     const t = await txt(p, '.tile'), m = await txt(p, '.rec p.muted');
     ok('평균 소요는 시간이 있는 기록만', /50:00$/.test(t[3]), t);
     ok('없는 값은 빈칸 없이 뺌', m.every(s => !/^\/|· 0:00|^ *·/.test(s)), m);

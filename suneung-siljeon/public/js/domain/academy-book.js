@@ -1,6 +1,8 @@
 // 학원용 누적 성적표: 한 반의 여러 시험 점수를 학생 × 시험 표 하나로 모아요.
 // 월말 성적표, 원장님 보고, 학부모 상담 준비에 쓰는 표예요. DOM 없음, 테스트는 scripts/test-academy.mjs.
 
+import { grade } from '../lib/academy.js';
+
 const tenth = v => Math.round(v * 10) / 10;
 // 100점을 0.1점 단위로 나누고, 남는 0.1점은 끝 문항부터 하나씩 얹어요
 export const evenPoints = n => Array.from({ length: n }, (_, i) => (Math.floor(1000 / n) + (i >= n - (1000 % n) ? 1 : 0)) / 10);
@@ -16,6 +18,17 @@ export function mendResult(x, r) {
   if (m === x || !Array.isArray(r?.wrong) || r.score == null || r.score === '' || !Number.isFinite(+r.score)) return r;
   const w = new Set(r.wrong.map(Number));
   return { ...r, score: tenth(m.points.reduce((a, v, i) => (w.has(i + 1) ? a : a + v), 0)), max: 100 };
+}
+// 여러 시험을 모으는 표(누적 성적표·학부모 리포트·문자)에서 읽을 때: 정답을 고친 뒤 다시 채점이 절반만 저장됐으면
+// 어떤 학생은 옛 정답 점수, 어떤 학생은 새 정답 점수라 평균과 등수가 섞여요. 학생이 고른 답이 남아 있으니 지금 정답으로 다시 세요.
+// 답이 남아 있지 않은 옛 기록이나 정답을 아직 넣지 않은 시험은 저장된 점수 그대로예요
+const lived = new WeakMap(); // 결과 하나를 학생 수만큼 되풀이해 세지 않게 적어 둬요(반 300명이면 수만 번)
+export function liveResult(x, r) {
+  if (!r || typeof r !== 'object') return r;
+  const was = lived.get(r); if (was && was.x === x) return was.out;
+  const m = mendExam(x), keyed = Array.isArray(m?.answers) && m.answers.some(v => +v > 0) && Array.isArray(m?.points) && m.points.length >= +m.n;
+  const out = keyed && Array.isArray(r.answers) && r.answers.length ? { ...r, ...grade(m, r.answers) } : mendResult(x, r);
+  lived.set(r, { x, out }); return out;
 }
 // 시험 순서는 어디서나 같아야 해요: 날짜 → 시험 이름 → 만든 때 → 번호
 export const byExam = (a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })
@@ -33,7 +46,7 @@ export function gradeBook(st, exams, results) {
   const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).some(id => ids.has(id)))
     .sort(byExam);
   const rows = (st || []).map(s => {
-    const cells = xs.map(x => pct(mendResult(x, results[x.id]?.[s.id])));
+    const cells = xs.map(x => pct(liveResult(x, results[x.id]?.[s.id])));
     const took = cells.filter(v => v != null);
     // 결과가 없는 칸은 안 본 것인지 아직 채점하지 않은 것인지 알 수 없어요. 결시라고 쓰지 않고 '기록 없음'으로만 세요.
     // 첫 기록 앞 칸은 늦게 들어온 학생일 수 있어 세지 않아요(학부모 리포트와 같은 기준). 기록이 하나도 없으면 모두 기록 없음

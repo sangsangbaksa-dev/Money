@@ -61,12 +61,14 @@ await t('JSON이 잘리면: 카드는 끝까지 적힌 것만, 시험지 OMR은 
   const bad = await post('omrscan', { files: [{ mime: 'image/jpeg', data: '/9j/BBBB' }] }, [ok(half, 'MAX_TOKENS'), ok(half, 'MAX_TOKENS')]); assert.equal(bad.status, 502); assert.match(bad.body.error, /길어/);
 });
 const solve = (v, ans) => `문제: 최솟값\n**1. 단계별 풀이**: 1) 계산\n**2. 핵심 개념**: 꼭짓점\n검산: ${v}\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n**정답**: ${ans}\n===\n새 문제 ① 5 ② 7 ③ 9 ④ 11 ⑤ 13\n---\n1) 계산\n검산: 7\n정답: ②`;
+// 검산 답: 문항마다 맞는 보기 번호와 값
+const V = (...a) => ok(JSON.stringify({ items: a.map(([right, value], i) => ({ n: i + 1, work: '다시 풂', value, right: [right], fit: true })) }));
 await t('사진 풀이: 풀이와 정답이 어긋나면 한 번만 다시 풀고, 그래도 어긋나면 확인 안내', async () => {
   const p = () => ({ subject: '수학', mime: 'image/jpeg', image: '/9j/' + 'a'.repeat(4 * ++seq) });
-  const one = await post('photosolve', p(), [ok(solve('12', '③'))]); assert.equal(one.body.check, undefined); assert.ok(!/검산|보기:/.test(one.body.text));
-  const two = await post('photosolve', p(), [ok(solve('14', '③')), ok(solve('14', '④'))]); assert.equal(two.body.check, undefined); assert.match(two.body.text, /\*\*정답\*\*: ④ \(14\)/); assert.deepEqual(sent[1].generationConfig.thinkingConfig, { thinkingLevel: 'medium' });
-  const three = await post('photosolve', p(), [ok(solve('13', '③')), ok(solve('13', '③'))]); assert.equal(three.body.check, 'none'); assert.match(three.body.text, /확인 필요/);
-  const four = await post('photosolve', p(), [ok(solve('14', '③')), no(503), no(503)]); assert.equal(four.status, 200); assert.equal(four.body.check, 'other'); // 다시 부르기가 안 되면 먼저 받은 답에 안내를 붙여요
+  const one = await post('photosolve', p(), [ok(solve('12', '③')), V([2, '7'])]); assert.equal(one.body.check, undefined); assert.ok(!/검산|보기:/.test(one.body.text));
+  const two = await post('photosolve', p(), [ok(solve('14', '③')), ok(solve('14', '④')), V([2, '7'])]); assert.equal(two.body.check, undefined); assert.match(two.body.text, /\*\*정답\*\*: ④ \(14\)/); assert.deepEqual(sent[1].generationConfig.thinkingConfig, { thinkingLevel: 'medium' });
+  const three = await post('photosolve', p(), [ok(solve('13', '③')), ok(solve('13', '③')), V([2, '7'])]); assert.equal(three.body.check, 'none'); assert.match(three.body.text, /확인 필요/);
+  const four = await post('photosolve', p(), [ok(solve('14', '③')), no(503), no(503), V([2, '7'])]); assert.equal(four.status, 200); assert.equal(four.body.check, 'other'); // 다시 부르기가 안 되면 먼저 받은 답에 안내를 붙여요
 });
 await t('오답 해설: 채점에 쓴 정답과 두 번 다 다르면 정답표를 확인하라고 알림', async () => {
   const s = n => `**1. 단계별 풀이**: 계산\n검산: 12\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n정답: ${n}\n---\n정답: ①`, p = a => ({ subject: '수학', q: 3, mine: '1', answer: a, ...IMG, memo: 'm' + ++seq });
@@ -77,13 +79,13 @@ await t('오답 해설: 채점에 쓴 정답과 두 번 다 다르면 정답표�
 const item = (value, answer, n = ++seq) => ({ q: `문제 ${n}`, choices: ['8', '10', '12', '14', '16'], work: '계산', value, answer, explain: '해설' });
 await t('재시험: 번호를 잘못 옮긴 정답은 고치고, 보기에 없는 값은 버림', async () => {
   const qs = [item('12', 3), item('14', 3), item('13', 3), item('$10$', 2), item('8', 1)];
-  const s = await post('retest', { subject: '수학', types: ['함수' + ++seq] }, [ok(JSON.stringify({ questions: qs }))]); assert.match(s.body.text, /2번 정답 ④/); assert.equal((s.body.text.match(/번 정답/g) || []).length, 4);
-  const bad = [item('13', 3), item('15', 3), item('12', 3)], again = await post('retest', { subject: '수학', types: ['함수' + ++seq] }, [ok(JSON.stringify({ questions: bad })), ok(JSON.stringify({ questions: qs }))]); assert.equal(again.status, 200);
-  const en = [1, 2, 3].map(i => ({ q: 'She paid $5 for the ___.', choices: ['book', 'books', 'booked', 'booking', 'to book'], work: '단수 명사', value: 'book', answer: 1, n: i })); assert.match((await post('retest', { subject: '영어', types: ['명사' + ++seq] }, [ok(JSON.stringify({ questions: en }))])).body.text, /paid \$5 for/);
+  const s = await post('retest', { subject: '수학', types: ['함수' + ++seq] }, [ok(JSON.stringify({ questions: qs })), V([3, '12'], [4, '14'], [2, '10'], [1, '8'])]); assert.match(s.body.text, /2번 정답 ④/); assert.equal((s.body.text.match(/번 정답/g) || []).length, 4);
+  const bad = [item('13', 3), item('15', 3), item('12', 3)], again = await post('retest', { subject: '수학', types: ['함수' + ++seq] }, [ok(JSON.stringify({ questions: bad })), V([3, '12']), ok(JSON.stringify({ questions: qs })), V([3, '12'], [4, '14'], [2, '10'], [1, '8'])]); assert.equal(again.status, 200);
+  const en = [1, 2, 3].map(i => ({ q: `She paid $5 for the ___. (${i})`, choices: ['book', 'books', 'booked', 'booking', 'to book'], work: '단수 명사', value: 'book', answer: 1 })); assert.match((await post('retest', { subject: '영어', types: ['명사' + ++seq] }, [ok(JSON.stringify({ questions: en })), V([1, 'book'], [1, 'book'], [1, 'book'])])).body.text, /paid \$5 for/);
 });
 await t('비슷한 문제: 정답 부분이 없으면 다시 부르고, 그래도 없으면 실패로 알림', async () => {
   const p = () => ({ subject: '수학', q: ++seq, answer: '3', unit: '함수' });
-  assert.equal((await post('similar', p(), [ok('문제만 있음'), ok('문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n풀이\n검산: 4\n정답: ④')])).body.text, '문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n풀이\n정답: ④ (4)');
+  assert.equal((await post('similar', p(), [ok('문제만 있음'), ok('문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n풀이\n검산: 4\n정답: ④'), V([4, '4'])])).body.text, '문제 ① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\n풀이\n정답: ④ (4)');
   assert.equal((await post('similar', p(), [ok('문제만'), ok('문제만')])).status, 502);
 });
 await t('이어 묻기: 직전 질문·답과 이번 질문만 보내고, 연락처는 가림', async () => {

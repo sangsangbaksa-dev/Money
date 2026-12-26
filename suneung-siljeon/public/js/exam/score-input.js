@@ -1,7 +1,9 @@
 import { keyNote, parseKey } from '../domain/answer-key.js';
+// 이 파일은 화면 없이 도는 검사에서도 불러서, 화면을 바로 건드리는 core/util.js는 가져오지 않아요
+const $ = s => document.querySelector(s);
 
 // 붙여 넣은 상자와 표를 함께 유지합니다. 지운 부분은 붙여 넣기 전에 있던 값으로 되돌아갑니다.
-export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {}, restoredSeen = null }) {
+export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {}, restoredSeen = null, onRead = () => {} }) {
   let base = {}, last = {}, hand = { key: {}, pts: {} }, applied = input.value;
   // 복원한 상자는 이전에 분석한 채점값과 직접 수정된 표를 구분해야 합니다.
   // 여러 줄 표의 원래 분석 결과는 평탄화된 상자와 다를 수 있으므로 별도로 보존합니다.
@@ -32,6 +34,7 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     const note = includePoints ? keyNote(r, spec.q) : mineNote;
     msg.textContent = text.trim() ? note + (preserved ? ' · 읽지 않은 기존 입력은 유지했습니다.' : '') : '';
     setWarning(text.trim() && trouble ? msg.textContent : '');
+    onRead(text);
     draw(); remember();
   };
   mark(); input.onfocus = mark;
@@ -45,6 +48,56 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     e.preventDefault(); input.value = v.replace(/\s+/g, ' ').trim(); fill(v, true);
   };
   const reset = () => { input.value = ''; applied = ''; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
+  // 줄바꿈이 있는 원래 표 그대로 다시 읽어요 (배열을 바꿨을 때)
+  reset.apply = text => { mark(); input.value = text.replace(/\s+/g, ' ').trim(); fill(text, true); };
   reset.snapshot = () => applied === input.value ? { key: { ...seen.key }, pts: { ...seen.pts } } : null;
   return reset;
+}
+
+// 내 답을 번호마다 큰 버튼으로 넣어요. 하나 누르면 다음 번호로 넘어가요
+export const padMarkup = () => `<div class="minepad" id="minepad" role="group" aria-label="내 답 번호별 입력">
+  <p class="padnow" role="status"><b id="padq"></b> 내 답 <span id="padv"></span></p>
+  <div class="padbtns" id="padbtns">${[1, 2, 3, 4, 5].map(v => `<button type="button" class="btn" data-pad="${v}">${v}</button>`).join('')}</div>
+  <div class="padshort" id="padshort" hidden><input id="padnum" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="단답형 내 답"><button type="button" class="btn" id="padok">입력</button></div>
+  <div class="padnav"><button type="button" class="btn" id="padprev">이전 번호</button><button type="button" class="btn" id="padskip">못 푼 문항</button></div></div>`;
+export function bindPad({ spec, mine, changed }) {
+  const short = spec.short || [];
+  let q = 1;
+  while (q < spec.q && mine[q]) q++;
+  const paint = () => {
+    const isShort = short.includes(q), v = String(mine[q] ?? '');
+    $('#padq').textContent = `${q}번`;
+    $('#padv').textContent = !v ? '없음' : v === '-' ? '못 품' : isShort ? v : '①②③④⑤'[v - 1] || v;
+    $('#padbtns').hidden = isShort; $('#padshort').hidden = !isShort;
+    document.querySelectorAll('#padbtns [data-pad]').forEach(b => { b.hidden = +b.dataset.pad > (spec.nch?.[q] === 4 ? 4 : 5); b.setAttribute('aria-pressed', String(v === b.dataset.pad)); });
+    if (isShort) $('#padnum').value = v === '-' ? '' : v;
+  };
+  const put = v => {
+    mine[q] = v; changed(q);
+    if (q < spec.q) q++;
+    paint();
+  };
+  $('#minepad').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pad) put(b.dataset.pad);
+    else if (b.id === 'padskip') put('-');
+    else if (b.id === 'padprev') { q = Math.max(1, q - 1); paint(); }
+    else if (b.id === 'padok') { const v = $('#padnum').value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3); put(v ? String(+v) : '-'); }
+  };
+  $('#padnum').onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); $('#padok').click(); if (short.includes(q)) $('#padnum').focus(); } };
+  $('#padnum').oninput = e => e.stopPropagation();
+  paint();
+  return paint;
+}
+
+// 종이에 채점한 학생용: 틀린 번호만 눌러요
+export const wrongPickMarkup = (spec, picks) => `<div class="wrongpick" id="wrongpick" role="group" aria-label="틀린 번호 고르기">${Array.from({ length: spec.q }, (_, i) =>
+  `<button type="button" data-w="${i + 1}" aria-pressed="${picks.has(i + 1)}" aria-label="${i + 1}번 틀림">${i + 1}</button>`).join('')}</div>`;
+export function bindWrongPick(picks, changed) {
+  $('#wrongpick').onclick = e => {
+    const b = e.target.closest('[data-w]'); if (!b) return;
+    const q = +b.dataset.w;
+    if (!picks.delete(q)) picks.add(q);
+    b.setAttribute('aria-pressed', String(picks.has(q))); changed();
+  };
 }

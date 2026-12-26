@@ -56,7 +56,7 @@ try {
     const leave = async () => { go('home'); await settle(); };
     const back = async () => { S.run = restoreRun(JSON.parse(localStorage.getItem('md.examRun'))); go('exam'); await settle(); };
     const submit = async () => {
-      if ($('#hw')) { const fill=(el,v)=>{if(el){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}}; fill($('#nm'),'가상수험생');fill($('#hw'),'가상 필적');for(let i=0;i<8;i++){fill($('#wid'+i),String(i+1));const b=$(`#omr .b[data-q="id${i}"][data-v="${i+1}"]`);if(b&&!b.classList.contains('on'))b.click();} }
+      if ($('#hw')) { const fill=(el,v)=>{if(el){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}}; fill($('#nm'),'가상수험생');fill($('#hw'),'가상 필적');for(let i=0;i<8;i++){const d='12345618'[i];fill($('#wid'+i),d);const b=$(`#omr .b[data-q="id${i}"][data-v="${d}"]`);if(b&&!b.classList.contains('on'))b.click();} $('#omr .b[data-q="form"][data-v="2"]')?.click(); }
       $('#submit').click(); await settle(); if ($('.dlg')) await yes(); };
 
     // 1. 국어만 내고 쉬는 시간에 나갔다가 5시간 뒤에 돌아옵니다.

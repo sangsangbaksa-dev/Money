@@ -70,6 +70,11 @@ const jobs = {
     const b = p.locator('#acregrade'); ok('점수가 안 맞으면 알려 줌', (await b.count()) === 1);
     if (await b.count()) { await b.click(); await p.waitForTimeout(350); ok('버튼으로 다시 채점', (await scores(p)) === '100,100' && !(await b.count()), await scores(p)); }
   },
+  async '다시 채점이 방금 고친 답을 되돌리지 않음'() {
+    const p = await open([res(0, K, 40, [1]), res(1, K, 40, [1])]), v = '2' + K.slice(1);
+    await p.rows.nth(0).fill(v); await p.rows.nth(1).click(); await p.waitForTimeout(250); await p.click('#acregrade'); await p.waitForTimeout(350);
+    const r = await p.db('ac_results'); ok('고친 답은 그대로, 다른 학생만 다시 채점', r[0].answers.join('') === v && r.map(q => q.score).join() === '95,100', r.map(q => q.answers.join('') + q.score).join());
+  },
   async '문항 수를 줄였다 되돌리기'() {
     const p = await open(R()); await p.edit(); await p.fill('#acx [name=n]', '2'); await p.saveForm();
     ok('채점 결과가 있으면 줄이기 전에 물어봄', /20문항에서 2문항/.test(await p.dlg()), await p.dlg());

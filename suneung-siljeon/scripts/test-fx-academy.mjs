@@ -150,8 +150,8 @@ const scan = async (photos, by = {}) => { // photos: 그림 자료들. 화면에
 const sheet = s => S.sheetHtml({ name: '학원' }, { name: 'A반' }, x, s);
 await test('칠한 칸이 하나도 없으면 확인할 답안지로 알리고, 빈칸 번호와 답안지 없는 학생을 보여 줌', async () => {
   const { html } = await scan([paper(sheet(st[0]), () => false), paper(sheet(st[2]), (q, v) => q < 4 && v === 2)]);
-  assert.match(html, /확인이 필요한 답안지가 1장/); // 예전에는 "모두 정상적으로 인식"이었어요
-  assert.match(html, /class="acscan warn" data-k="0"[\s\S]*칠한 칸을 찾지 못했습니다/); assert.match(html, /class="acscan" data-k="1"[\s\S]*빈칸 2문항\(4, 5번\)/);
+  assert.match(html, /확인이 필요한 답안지가 2장/); // 빈칸이 있는 답안지는 모두 사진으로 확인하게 해요(v368)
+  assert.match(html, /class="acscan warn" data-k="0"[\s\S]*칠한 칸을 찾지 못했습니다/); assert.match(html, /class="acscan warn" data-k="1"[\s\S]*4, 5번 빈칸/);
   assert.match(html, /답안지가 아직 없는 학생 1명: 김민준 \(B\)/);
 });
 await test('저장하지 않고 닫은 답안지는 다시 열면 그대로, 지운 학생의 것은 다시 고르게', async () => {

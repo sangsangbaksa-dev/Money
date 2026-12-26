@@ -40,7 +40,8 @@ form{display:grid;gap:20px}form .lab{display:block;margin-bottom:8px}form .help 
 .word p{white-space:pre-line;overflow-wrap:anywhere}.word b{display:block;margin-top:6px;text-align:right}
 .a4 .foot{margin-top:16px;font-size:12px;line-height:1.5;color:#4d5a78}
 @media screen and (max-width:920px){.make{grid-template-columns:minmax(0,1fr)}}
-@media screen and (max-width:425px){.a4{font-size:14px}.ready{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.day th,.day td{padding-inline:2px;font-size:13px}}
+@media screen and (max-width:425px){.a4{padding:16px 14px;font-size:14px}.ready{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.day th,.day td{padding-inline:2px;font-size:13px}.day th{white-space:normal}.day{overflow-x:auto}}
+@media screen and (max-width:319px){.ready{grid-template-columns:minmax(0,1fr)}.qr{width:104px}}
 @page{size:A4 portrait;margin:12mm 13mm}
 @media print{
   html,body{background:#fff}
@@ -70,7 +71,7 @@ form{display:grid;gap:20px}form .lab{display:block;margin-bottom:8px}form .help 
       <div><label class="lab" for="h-say">학생에게 한마디 (선택)</label><input id="h-say" name="word" type="text" maxlength="100" aria-describedby="h-say-help">
         <p class="help" id="h-say-help">예: 토요일 아침에 국어부터 한 과목만 풀어 오세요.</p></div>
       <button class="btn" type="submit">안내지 인쇄</button>
-      <p class="help" id="handout-status" role="status"></p>
+      <div class="noprint" id="print-help" hidden><p>인쇄 창이 열리지 않았으면 지금 쓰는 앱 안에서는 인쇄할 수 없는 것입니다. 아래 주소를 Safari나 Chrome에서 여세요.</p><p><b>suneungsiljeon.vercel.app/handout.html</b></p><button class="btn sm line" type="button">주소 복사</button><span role="status"></span></div>
       <p class="help">넣은 글은 이 화면에서만 씁니다. 저장하거나 전송하지 않으므로 창을 닫으면 지워집니다.</p>
       <p class="help">학생이 직접 가입해야 하므로 만 14세 이상 학생에게 나눠 주세요. 답안지도 함께 주려면 <a href="omr.html">OMR 답안지 인쇄</a>에서 과목별로 뽑습니다.</p>
       <noscript><p class="help">학원 이름과 QR을 넣으려면 자바스크립트가 필요합니다.</p></noscript>

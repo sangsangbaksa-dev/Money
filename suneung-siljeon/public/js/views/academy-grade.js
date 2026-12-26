@@ -99,11 +99,13 @@ export function wireGrade(x, st, byR, next, io = A) {
   $('#acsaveall')?.addEventListener('click', async e => {
     const gone = rows.filter(r => !$('input', r).value.trim() && byR[r.dataset.sid]).map(nameOf);
     if (gone.length && !await ask(`답을 지운 학생 ${gone.length}명(${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ' 등' : ''})의 채점 결과가 삭제됩니다. 저장하시겠습니까?`, '저장')) return;
-    const btn = e.target; btn.disabled = true; const bad = []; // 숫자가 없거나 답이 넘치는 줄은 건너뛰고 나머지 학생은 계속 저장해요
+    const btn = e.target; btn.disabled = true; const bad = [], lose = []; let why = ''; // 숫자가 없거나 답이 넘치는 줄은 건너뛰고 나머지 학생은 계속 저장해요
     // 문항 수보다 적게 적은 답은 빈칸으로 채점돼요. 한 문항을 빠뜨린 실수일 수 있어 저장한 뒤 누구인지 알려요
     const few = rows.map(r => [nameOf(r), parseAns($('input', r).value, 999, x.choices).length]).filter(([, k]) => k && k < x.n).map(([m, k]) => `${m}(${k}/${x.n})`);
     try {
-      bulk = true; for (const r of rows) { try { await save(r); } catch (er) { if (er?.skip) bad.push(nameOf(r)); else throw er; } }
+      bulk = true; for (const r of rows) { try { await save(r); } catch (er) { if (er?.skip) bad.push(nameOf(r)); else if (A.offline(er)) throw er; else { lose.push(nameOf(r)); why = A.why(er); } } }
+      // 그사이 명단에서 지운 학생처럼 한 명만 안 되는 경우: 나머지는 모두 저장하고 누구인지 알려요
+      if (lose.length) { toast(`나머지는 저장했습니다. 저장하지 못한 학생: ${lose.slice(0, 3).join(', ')}${lose.length > 3 ? ` 외 ${lose.length - 3}명` : ''}. ${why}`); btn.disabled = false; return; }
       // 저장하는 동안 고친 칸이 남았으면 화면을 넘기지 않아요
       const left = rows.filter(r => dirty(r) && !bad.includes(nameOf(r))).length;
       if (left) { toast(`저장하는 동안 고친 답이 ${left}개 있습니다. "입력한 것 모두 저장"을 다시 눌러 주세요.`); btn.disabled = false; return; }

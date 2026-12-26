@@ -8,7 +8,7 @@ import { askAI } from '../services/ai.js';
 export function reflectPayload(rec) {
   const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {};
   return { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max,
-    wrong: rec.wrong.slice(0, 20).map(w => { const n = isObj(st[`${rec.id}:${w.q}`]) ? st[`${rec.id}:${w.q}`] : {}; return { q: w.q, mine: String(w.a ?? ''), answer: String(w.k ?? ''), why: (Array.isArray(n.tags) ? n.tags : []).join(', ') }; }) };
+    wrong: rec.wrong.slice(0, 20).map(w => { const n = isObj(st[`${rec.id}:${w.q}`]) ? st[`${rec.id}:${w.q}`] : {}; return { q: w.q, mine: w.a === '-' && w.k === '?' ? '' : String(w.a ?? ''), answer: w.k === '?' ? '' : String(w.k ?? ''), why: (Array.isArray(n.tags) ? n.tags : []).join(', ') }; }) };
 }
 export function saveReflect(rec, q, ask, ans) {
   const id = `${rec.id}:${q}`, st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, cur = String((isObj(st[id]) && st[id].memo) || '');

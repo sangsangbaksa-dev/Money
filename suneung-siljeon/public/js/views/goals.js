@@ -28,7 +28,6 @@ export function goals() {
     <label>날짜 <input name="date" type="date" value="${esc(dday.date)}"></label></div>
     <p class="muted">시험 날짜는 공식 발표를 확인해서 넣어 주세요.</p>
     <h3>과목별 목표 점수</h3>
-    <p class="muted">목표가 수능이면 선택한 시험 체제의 기록을 비교합니다. 동일 시험 유형의 최근·최고 점수만 보여 드립니다.</p>
     <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${top(s)}" step="any" inputmode="decimal" value="${esc(g.targets[s])}" placeholder="-">${s in last ? `<small class="gnow">최근 ${last[s]} · 최고 ${best[s]}</small>` : ''}</label>`).join('')}</div>
     <button class="btn pri big" type="submit">저장</button>
   </form>`;

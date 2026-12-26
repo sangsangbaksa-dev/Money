@@ -2,17 +2,18 @@
 
 빌드 없는 PWA. 정적 파일은 `public/`, Gemini AI 서버 함수는 `api/ai.js`.
 
-- 환경 변수: `GEMINI_API_KEY` (필수, Vercel에서 직접 입력), `GEMINI_MODEL`, `AI_PER_USER`, `AI_DAILY_CAP`, `AI_PER_IP`(로그인 안 한 요청의 인터넷 주소당 하루, 기본 60) (선택)
+- 환경 변수: `GEMINI_API_KEY` (필수, Vercel에서 직접 입력), `GEMINI_MODEL`, `AI_PER_USER`, `AI_DAILY_CAP`(전체 하루 요청, 기본 300), `AI_MORE_CAP`(정답 검산·다시 만들기로 더 부르는 하루 횟수, 기본 `AI_DAILY_CAP`과 같음), `AI_PER_IP`(로그인 안 한 요청의 인터넷 주소당 하루, 기본 60) (선택)
 - 수능 체제: 2028 수능부터(2022 개정 통합형)와 2027 수능까지(2015 개정) 선택. 2028 교시 시각·문항별 배점 위치는 공식 발표 전 추정.
 - 로컬 실행: `cd public && python3 -m http.server 8000`
 - 모듈 지도는 `docs/ARCHITECTURE.md`, 작업 규칙은 `CLAUDE.md`.
 
 ## 플러스 (수익화)
 - 무료: 마킹 연습·시험 진행·채점·기록 전부, 실전쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
-- 플러스: 7일 무료 체험. 실전쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
+- 플러스(결제를 켠 뒤): 실전쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
 - 결제 흐름은 코드로 다 이어져 있어요: 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
 - 켜는 법: Supabase에 마이그레이션 실행 → 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) → Stripe에 월 구독 결제 링크·고객 포털 만들기 → `config.js`에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL` → Vercel 환경 변수에도 `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
-- 안 켜면(지금) 7일 체험과 출시 알림(`plusWait`, 이 기기에만 저장)만 보여요.
+- 안 켜면(지금) 파는 상품이 없으니 모든 기능을 열어요(`plusState()`가 `open`). 실전쌤만 서버 한도대로 하루 10번이에요. 정하지 않은 가격이나 출시 알림을 화면에 약속하지 않아요.
+- 켜기 전에 `terms.html`의 요금 항목과 `privacy.html`의 결제·맡기는 곳을 실제 조건으로 먼저 고쳐요.
 - 서버도 구독을 직접 확인해요: 로그인한 앱은 토큰을 보내고, `api/ai.js`가 Supabase `is_pro()`로 물어봐서 플러스면 하루 40번, 아니면 10번까지 열어 줘요. Vercel 환경 변수 `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 없으면 `public/js/config.js`의 공개 값을 써요.
 - 남은 일: AI 시험 코치의 '무료 주 1회'는 아직 기기에만 기록돼요(서버는 하루 횟수로만 막음).
 
@@ -35,6 +36,11 @@ lib/      noise · broadcast · paper · account (앱을 모르는 엔진)
 - 라우터는 화면 파일을 직접 불러오지 않는다. 화면은 `registerViews`로 등록하고, 화면을 떠날 때 정리할 일은 `onNavigate`에 건다.
 - 파일은 250줄 안팎으로 유지한다. 300줄을 넘으면 검사에서 경고가 뜬다.
 - 모듈을 추가·이동하면 `public/sw.js`의 캐시 목록(FILES)과 버전(V)도 같이 바꾼다.
+
+## 3D 펭귄
+- `widgets/penguin.js`가 모형, `widgets/mascot3d.js`가 움직임과 켜고 끄는 조건입니다. 홈·로그인·소개 페이지에만 쓰고 시험 화면에는 쓰지 않습니다.
+- 그림(webp)이 먼저 보이고, 움직임 줄이기·데이터 절약·WebGL 없음·내려받기 실패일 때는 그림이 그대로 남습니다.
+- `public/vendor/three/three.min.js`는 three.js 0.188.0에서 `entry.js`에 적은 것만 모은 파일입니다. 다시 만들 때: `npm i three@0.188.0 esbuild@0.28.2` 뒤 `npx esbuild entry.js --bundle --minify --format=esm --legal-comments=inline --outfile=three.min.js`
 
 ## 검사
 - `node scripts/check.mjs`: 층 규칙, 빠진 import, sw.js 캐시 목록 검사. `--fix`를 붙이면 캐시 목록을 자동으로 맞춘다.
