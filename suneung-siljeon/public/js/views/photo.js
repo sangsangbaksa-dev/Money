@@ -93,7 +93,7 @@ export function holdTyped() {
 export function photoCardHTML() {
   return `<section class="card photocard" id="photocard">
     <div class="ch"><h3 class="mkh"><img src="${MK('base', 128)}" alt="" width="34" height="34">문제 사진으로 풀이 받기</h3><span class="muted">${PHOTO_SUBJECT}만 됩니다</span></div>
-    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 받습니다. 사진은 풀이를 만들 때만 보내고 저장하지 않습니다.</p>
+    <p class="muted">${PHOTO_SUBJECT} 문제 사진 1장을 올리면 단계별 풀이, 핵심 개념, 비슷한 문제 1개를 받습니다. "풀이 받기"를 누르면 사진을 Google의 AI로 보냅니다. 수능실전에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다.</p>
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">풀이 받기</button></div>

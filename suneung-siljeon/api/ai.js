@@ -11,7 +11,7 @@ import { AI_EMPTY, AI_JSON_ERR, CRISIS_NOTE, buildTools, cleanAI } from './_tool
 import { SYSTEM, TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
 export { cleanScan } from './_scan.js';
 export { CRISIS_RE } from './_tools.js';
-// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값)
+// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값), AI_STUDENT_OFF('1'이면 학원용이 아닌 AI를 모두 끔)
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK = 'gemini-3.1-flash-lite';
@@ -21,6 +21,10 @@ const DAILY_CAP = +process.env.AI_DAILY_CAP || 300;
 const MORE_CAP = +process.env.AI_MORE_CAP || DAILY_CAP;
 const PLUS_PER_USER = +process.env.AI_PLUS_PER_USER || 40;
 const PER_IP = +process.env.AI_PER_IP || 60;
+// 학생이 쓰는 AI를 끄는 스위치. '1'일 때만 끄고, 값이 없으면 아무것도 달라지지 않아요.
+// 토큰 속 계정 종류(user_metadata.kind)는 본인이 고를 수 있어 믿지 않아요. 학원 화면에서만 보내는 요청이고 로그인이 확인된 것만 열어 둬요
+const STUDENT_OFF = (process.env.AI_STUDENT_OFF || '').trim() === '1', ACADEMY = new Set(['qtag', 'misread', 'retest', 'lesson']);
+const OFF_MSG = '실전쌤은 지금 점검 중입니다. 채점과 오답노트는 그대로 쓸 수 있습니다.';
 const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배까지
 // 계정 서버가 있는 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰을 계정 서버에 보내 확인해요. 앱이 보낸 '플러스' 말이나 uid는 믿지 않아요
 // 환경 변수를 안 넣은 배포에서도 로그인한 학생을 손님으로 세지 않게, 없으면 앱과 같은 공개 설정(config.js)을 써요. 빈 값을 넣으면 꺼져요
@@ -240,6 +244,10 @@ export default async function handler(req, res) {
   let job;
   try { job = build(kind, payload); } catch { return res.status(400).json({ error: '요청을 읽을 수 없습니다' }); }
   if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : Object.hasOwn(AI_EMPTY, kind) ? AI_EMPTY[kind] : Object.hasOwn(MORE_EMPTY, kind) ? MORE_EMPTY[kind] : '알 수 없는 요청입니다' });
+  // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 하거나 꺼져 있어도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
+  const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
+  const off = () => (sos ? res.status(200).json(sos) : res.status(503).json({ error: OFF_MSG, reason: 'off' }));
+  if (STUDENT_OFF && !ACADEMY.has(kind)) return off();
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
@@ -250,10 +258,10 @@ export default async function handler(req, res) {
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const me = await whoIs(req), userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
+  const me = await whoIs(req);
+  if (STUDENT_OFF && AUTH_ON && !me.id && !me.lost) return off(); // 횟수를 세기 전이라 하루 몫이 줄지 않아요
+  const userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
   const blocked = allow(who, userCap, me.id ? null : ip, me.lost), day0 = box.day;
-  // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 해도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
-  const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
   if (blocked && sos) return res.status(200).json(sos);
   if (blocked) return res.status(429).json({ error: BLOCKED[blocked], reason: blocked, ...(blocked === 'user' ? { cap: userCap } : {}) });
 
@@ -263,7 +271,10 @@ export default async function handler(req, res) {
   res.status = c => { if (c >= 400) giveBack(); if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
 
   const left = () => 28000 - (Date.now() - t0);
+  // 원가 계산용으로 이 요청이 쓴 토큰을 더해요. out에는 생각에 쓴 토큰도 들어가요(값을 같이 받아요)
   let calls = 0;
+  const tok = { in: 0, out: 0, m: new Set() };
+  const count = (m, u) => { const n = v => Math.max(0, Math.round(+v) || 0); if (!u || typeof u !== 'object') return; tok.in += n(u.promptTokenCount) + n(u.toolUsePromptTokenCount); tok.out += n(u.candidatesTokenCount) + n(u.thoughtsTokenCount); tok.m.add(m); };
   const mkBody = (m, o, job) => {
     const v3 = /gemini-(?:[3-9]|\d\d)/.test(m), gc = { maxOutputTokens: Math.round(job.max * (o.more ? 1.5 : 1)) + ROOM[o.think] };
     // 3.x는 temperature를 보내지 말라는 공식 안내를 따라요. 글자를 그대로 옮기는 일(copy)만 낮게 둬요
@@ -279,7 +290,7 @@ export default async function handler(req, res) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: mkBody(m, o, j), signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))),
     });
-    if (r.ok) return { status: 200, m, ...readAnswer(await r.json()) };
+    if (r.ok) { const d = await r.json(); count(m, d?.usageMetadata); return { status: 200, m, ...readAnswer(d) }; }
     let t = ''; try { t = typeof r.text === 'function' ? await r.text() : JSON.stringify(await r.json()); } catch {}
     if (r.status === 400 && o.think && /thinking/i.test(t)) return read(m, { ...o, think: '' }, j); // 생각 단계를 고를 수 없는 모델
     return { status: r.status, m, gone: r.status === 404 || ([400, 403].includes(r.status) && /not found|not supported|is not available|unsupported model/i.test(t)), daily: /PerDay/i.test(t) };
@@ -317,12 +328,15 @@ export default async function handler(req, res) {
     // 새로 만든 연습 문제는 답을 가리고 다시 풀어 봐요. 어긋나면 한 번 다시 만들고(그 문제가 답의 알맹이일 때만), 그래도 어긋나면 빼요
     const remake = async q => { const b = await extra({ ...job, parts: [...job.parts.slice(0, -1), { text: redo(q) + job.parts.at(-1).text }] }); return b && settle(kind, b, payload, job); };
     if (r.item !== undefined) r = await prove(kind, payload, r, again || !LONE.has(kind) ? null : remake, extra, left);
-    res.setHeader('X-AI', `${a.m} calls=${calls} end=${a.end}${r.log ? ` check=${r.log}` : ''}`); // 배포 확인용(남긴 문항/만든 문항). 개인 정보 없음
+    res.setHeader('X-AI', `${a.m} calls=${calls} end=${a.end}${r.log ? ` check=${r.log}` : ''} tok=${tok.in}/${tok.out}`); // 배포 확인용(check 남긴 문항/만든 문항, tok 입력/출력 토큰). 개인 정보 없음
     if (!r.out) return res.status(r.code).json({ error: r.error });
     if (!r.why && !r.out.cut && !r.out.check) memoSet(ck, r.out); // 확인이 필요한 답과 잘린 답은 저장하지 않아요
     return res.status(200).json(r.out);
   } catch (e) {
     down = true;
     return res.status(502).json({ error: e?.name === 'TimeoutError' ? 'AI 답변이 오래 걸려 중단했습니다. 내용을 줄이거나 잠시 뒤 다시 눌러 주세요' : 'AI에 연결할 수 없습니다. 잠시 뒤 다시 눌러 주세요' });
+  } finally {
+    // 요청 하나에 한 줄. 문제·답·아이디·주소는 넣지 않아요
+    if (calls) console.log(JSON.stringify({ kind, model: [...tok.m].join('+') || MODEL, calls, in: tok.in, out: tok.out }));
   }
 }

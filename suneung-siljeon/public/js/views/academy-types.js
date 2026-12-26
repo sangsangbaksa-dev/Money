@@ -14,7 +14,7 @@ const setQtexts = (id, list) => { const all = store.get('acq', {}); delete all[i
 export const tagField = x => `<div class="actag"><label>문항 유형 <small class="muted">유형별 한 줄. 예: 이차함수: 1-4, 9</small>
   <textarea name="tg" rows="4" placeholder="이차함수: 1-4, 9&#10;도형의 넓이: 5-8&#10;확률: 10">${esc(tagsText(x.tags))}</textarea></label>
   <label class="btn" tabindex="0" role="button">시험지 PDF·사진으로 유형 자동 지정<input type="file" id="actagpdf" accept="application/pdf,image/jpeg,image/png" multiple hidden></label>
-  <p class="muted small">올린 시험지는 유형을 읽으려고 Google AI로 보냅니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
+  <p class="muted small">파일을 고르면 시험지 내용을 바로 Google의 AI로 보내 유형을 읽습니다. Google은 받은 내용을 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
   <p class="muted small" id="actagmsg" role="status" aria-live="polite">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
 
 // PDF 글자를 문항 번호(1. 2. … 또는 1) 2) …)로 차례대로 잘라요. 스캔본처럼 글자가 없으면 빈 배열

@@ -7,7 +7,8 @@ const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k).filter(x => x && t
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0));
 // 학생이 질문에 적은 전화번호·메일은 AI에 보내기 전에 가려요
 export const hide = s => String(s ?? '').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(메일)').replace(/(?<!\d)01[016-9][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)/g, '(전화번호)');
-export const isMath = s => /수학|물리|화학|생명|지구|과학|확률|통계|미적|기하|대수/.test(String(s ?? ''));
+// 학생과 선생님이 줄여 적는 이름(수1·수Ⅱ·수상·확통·물1·생1·과탐·통과)도 수학·과학으로 봐요. 다른 낱말의 일부(점수1, 분수)는 빼요
+export const isMath = s => /수학|물리|화학|생명|지구|과학|과탐|확률|통계|확통|미적|기하|대수(?!능)|(?<![가-힣])(?:[수물화생지]\s?[12ⅠⅡ](?!\d)|(?:수[상하]|통과)(?![가-힣]))/.test(String(s ?? ''));
 
 export const FOLLOW_Q = 300, FOLLOW_PREV = 2400;
 export const MORE_EMPTY = { follow: '이어서 물을 내용을 적어 주세요', lesson: '시험지 문항 글이 있어야 AI 메모를 쓸 수 있습니다. 시험 수정에서 시험지를 올려 주세요' };
