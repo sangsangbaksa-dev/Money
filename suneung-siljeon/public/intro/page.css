@@ -46,6 +46,7 @@ fieldset{border:0;min-width:0}
 legend,.lab{font-weight:720;font-size:17px;letter-spacing:-.03em}
 .help{color:var(--ink3);font-size:15px;margin-top:8px}
 input[type=text],select{width:100%;min-height:50px;padding:0 14px;font:inherit;font-size:17px;letter-spacing:inherit;color:var(--ink);background:var(--page);border:1.5px solid var(--ink3);border-radius:12px}
+.noprint{margin-top:12px;padding:14px 16px;border:1.5px solid var(--acc);border-radius:12px;font-size:15px}.noprint b{overflow-wrap:anywhere}.noprint .btn{margin-top:10px}.noprint span{display:block;color:var(--ink2)}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
 summary::-webkit-details-marker{display:none}

@@ -7,6 +7,7 @@ import { gradeTime, hours, wireGradeTime } from '../public/intro/grade-time.js';
 import { sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
 import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
+import { openPrint, wireCopy } from '../public/intro/public-page.js';
 import { cueOf } from '../public/intro/sound-page.js';
 
 const BASE = 'https://suneungsiljeon.vercel.app/', pub = new URL('../public/', import.meta.url);
@@ -209,6 +210,20 @@ assert.doesNotMatch(read('intro/plan.css'), /#offline/);
 const same = k => ['q', 'min'].every(p => SUBJECTS[k][p] === SUBJECTS28[k][p]);
 assert.ok(['kor', 'eng', 'hist', 'math'].every(same) && !['tam1', 'lang2'].some(same)); assert.notDeepEqual(at('y27', 'math').short, at('y28', 'math').short);
 assert.match(html['2028.html'], /국어, 영어, 한국사는 문항 수와 시간이 2028학년도와 같습니다/); assert.match(read('js/exam/setup.js'), /수능 체제 <select name="sys">[\s\S]{0,120}'2027까지/);
+
+// 인쇄가 되지 않는 앱 안의 브라우저: 인쇄가 시작됐다는 신호가 없을 때만 주소 복사를 보여 줍니다.
+for (const f of ['omr.html', HAND]) { assert.ok(html[f].includes(`<b>suneungsiljeon.vercel.app/${f}</b>`), f); assert.match(html[f], /id="print-help" hidden/); }
+{
+  const t = new EventTarget(), wait = ms => new Promise(r => setTimeout(r, ms)), help = { hidden: true };
+  globalThis.addEventListener = t.addEventListener.bind(t); globalThis.removeEventListener = t.removeEventListener.bind(t);
+  openPrint(help, () => t.dispatchEvent(new Event('beforeprint')), 5); await wait(30); assert.equal(help.hidden, true);
+  openPrint(help, () => {}, 5); await wait(30); assert.equal(help.hidden, false);
+  help.hidden = true; openPrint(help, () => { throw Error('막힘'); }, 5); assert.equal(help.hidden, false);
+  delete globalThis.addEventListener; delete globalThis.removeEventListener;
+  const btn = {}, note = {}, box = { querySelector: q => ({ button: btn, b: { textContent: 'suneungsiljeon.vercel.app/omr.html' } })[q] || note }, got = [];
+  wireCopy(box, async u => { got.push(u); }); await btn.onclick(); assert.deepEqual(got, [BASE + 'omr.html']); assert.match(note.textContent, /복사했습니다/);
+  wireCopy(box, async () => { throw Error('막힘'); }); await btn.onclick(); assert.match(note.textContent, /길게 눌러/);
+}
 
 // 페이지가 서로 이어집니다.
 for (const [f, to] of [['omr.html', ['sound.html', '2028.html', 'academy.html']], ['sound.html', ['omr.html', '2028.html', 'academy.html']], ['2028.html', ['omr.html', 'sound.html', 'academy.html']], ['academy.html', ['omr.html', 'sound.html', '2028.html', HAND]], [HAND, ['omr.html', 'academy.html']]])

@@ -27,7 +27,7 @@
 .hour-head,.agenda h2,.jump-in{justify-content:space-between}
 .hour-head button,.plan-tools button,.guide-links a{color:var(--accent);font-size:15px;font-weight:660;min-height:44px}
 .hour-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.hour-pick input,#day-url{background:var(--page);font:inherit;color:inherit;border-radius:11px;border:1px solid var(--border);padding:10px 14px;width:100%;min-width:0}
+.hour-pick input,#day-url{background:var(--page);font:inherit;color:inherit;border-radius:11px;border:1px solid var(--quiet);padding:10px 14px;width:100%;min-width:0}
 .hour-pick input{font-size:20px;font-weight:670;height:54px;line-height:1.5;font-variant-numeric:tabular-nums}
 .hour-pick input::-webkit-calendar-picker-indicator{cursor:pointer;width:18px;height:18px}
 .hour-pick input:focus-visible,#day-url:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

@@ -1,5 +1,5 @@
 // OMR 답안지 인쇄 페이지의 고르기·미리보기·인쇄. 고른 것은 저장하거나 보내지 않습니다.
-import { publicPage } from './public-page.js';
+import { openPrint, publicPage, wireCopy } from './public-page.js';
 import { sheetPages, sheetSpec, sheetSVG } from './omr-sheet.js';
 
 // 인쇄한 다음 할 일. 앱의 시험 설정은 2028학년도로 열리므로 앞 학년도 시험지는 체제를 바꾸라고 적습니다.
@@ -42,12 +42,12 @@ export function wireSheets(form, doc = document, print = () => window.print()) {
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (go.disabled) return;
-    try { print(); } catch { status.textContent = '인쇄 창을 열 수 없습니다. Safari나 Chrome에서 이 페이지를 다시 열어 주세요.'; }
+    openPrint(el('print-help'), print);
   });
   show(); // 뒤로 가기로 돌아와 고른 것이 남아 있을 때
 }
 
 if (typeof document !== 'undefined') {
   const form = document.getElementById('make-form');
-  if (form) { wireSheets(form); publicPage(); }
+  if (form) { wireSheets(form); wireCopy(document.getElementById('print-help')); publicPage(); }
 }

@@ -41,7 +41,7 @@
 @supports selector(:has(*)){.pick input:focus-visible{outline:none}}
 .pick b{display:block;font-size:16px;line-height:1.4}.pick small{display:block;color:var(--ink3);font-size:14px;line-height:1.4}
 .copies{display:flex;align-items:center;justify-content:space-between;gap:16px}.copies select{width:7em}
-.go .btn{width:100%}.go p{margin-top:10px;color:var(--ink2);font-size:15px}
+.go>.btn{width:100%}.go p{margin-top:10px;color:var(--ink2);font-size:15px}
 .next{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}.next p{margin-top:4px;color:var(--ink2);font-size:15px}.next .btn{margin-top:14px}
 .paper{position:sticky;top:16px}
 .paper h3{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.paper h3 span{color:var(--ink3);font-size:15px;font-weight:500}
@@ -116,6 +116,7 @@
       <select id="make-copies" name="copies"><option value="1" selected>1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option><option value="5">5장</option><option value="6">6장</option><option value="7">7장</option><option value="8">8장</option><option value="9">9장</option><option value="10">10장</option></select></div>
     <div class="go"><button class="btn" id="make-print" type="submit">답안지 인쇄</button>
       <p id="make-status" role="status">국어 1장</p>
+      <div class="noprint" id="print-help" hidden><p>인쇄 창이 열리지 않았으면 지금 쓰는 앱 안에서는 인쇄할 수 없는 것입니다. 아래 주소를 Safari나 Chrome에서 여세요.</p><p><b>suneungsiljeon.vercel.app/omr.html</b></p><button class="btn sm line" type="button">주소 복사</button><span role="status"></span></div>
       <p>PDF 파일도 인쇄 창에서 저장합니다. <a href="#print-how">저장하는 방법</a></p>
       <noscript><p>답안지를 그리려면 자바스크립트가 필요합니다. 브라우저 설정에서 켠 뒤 다시 열어 주세요.</p></noscript></div>
     <div class="next"><h3>인쇄한 답안지로 시험 보기</h3>

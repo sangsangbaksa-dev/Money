@@ -86,7 +86,7 @@ function leftPanel(p, s) {
   const title = `${s.name} 영역`, cell = (y, h, label) => { p.fill(0, y, 14, h); p.box(0, y, LEFT, h); p.line(14, y, 14, y + h); label.forEach((t, i) => p.text(7, y + h / 2 + 1.1 + (i - (label.length - 1) / 2) * 4, t, 2.9, mid)); };
   p.box(0, 0, LEFT, 24, true);
   p.text(4, 6.5, `${s.year === 'y28' ? '2028학년도' : '2027학년도까지'} 연습용 답안지`, 3.1);
-  p.text(4, 18.5, `${s.period}교시`, 4.6, bold); 
+  p.text(4, 18.5, `${s.period}교시`, 4.6, bold);
   if (s.key === 'lang2') { p.text(20, 14.4, s.name, 5.2, bold); p.text(20, 20.6, '영역', 5.2, bold); } // 이름이 길어 두 줄로 씁니다
   else p.text(20, 19, title, title.length < 6 ? 8 : title.length < 7 ? 6.6 : 5.7, bold);
   cell(27, 10, ['성명']); cell(39, 13, ['필적', '확인']);

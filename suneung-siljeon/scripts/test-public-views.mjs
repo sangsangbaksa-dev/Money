@@ -36,6 +36,7 @@ try {
   await p.selectOption('#make-copies', '2'); assert.match(await p.locator('#preview-name').innerText(), /제2외국어\/한문 답안지, 20문항/);
   await p.locator('input[name=year][value=y27]').check(); assert.match(await p.locator('#preview-name').innerText(), /30문항/);
   await p.click('#make-print'); assert.equal(await p.evaluate(() => window.calls), 1);
+  await p.locator('#print-help').waitFor(); // 인쇄가 시작됐다는 신호가 없으면 주소 복사가 나옵니다
   await p.emulateMedia({ media: 'print', colorScheme: 'dark' });
   assert.equal(await p.locator('#sheets svg:visible').count(), 2); assert.equal(await p.locator('main:visible, header:visible, footer:visible').count(), 0);
 
