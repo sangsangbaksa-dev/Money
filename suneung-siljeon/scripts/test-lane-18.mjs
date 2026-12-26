@@ -21,6 +21,9 @@ let n = 0; const ok = (name, f) => { f(); n++; console.log('ok', name); };
 ok('예시 반: 학생 8명, 시험 3개, 최신순, 결과는 grade()와 같음', () => {
   const d = D.demoClass(new Date(2026, 11, 23, 23, 59));
   assert.equal(d.roster.length, 8); assert.equal(d.data.exams.length, 3);
+  // 5지선다만 읽으므로 예시도 고등 영어로 보여 줍니다
+  assert.ok(d.cls.grade === '고2' && d.roster.every(s => s.grade === '고2') && d.data.exams.every(x => x.subject === '영어' && x.choices === 5));
+  assert.deepEqual([...new Set(d.data.exams[0].tags)], ['주제와 제목', '어법', '빈칸 추론', '순서와 삽입']);
   const dates = d.data.exams.map(x => x.exam_date);
   assert.deepEqual(dates, [...dates].sort().reverse());
   assert.equal(dates[0], '2026-12-23'); assert.equal(dates[2], '2026-12-09');
@@ -37,7 +40,7 @@ ok('예시 반: 화면 설명(늦게 들어온 학생·결시·급락·40% 아�
   const d = D.demoClass(new Date(2026, 2, 1)); // 달이 바뀌는 날짜에서도
   const by = Object.fromEntries(d.roster.map(s => [s.name, A.parentReport(s, d.data.exams, d.data.results, d.roster)]));
   assert.equal(by['한예린'].tries.length, 2); assert.deepEqual(by['한예린'].missed, []);
-  assert.deepEqual(by['정우진'].missed.map(x => x.title), ['3주차 단원평가']);
+  assert.deepEqual(by['정우진'].missed.map(x => x.title), ['3주차 모의고사']);
   assert.equal(by['강지민'].floor, true); assert.ok(by['강지민'].now < A.FLOOR);
   assert.equal(Object.values(by).filter(r => r.floor).length, 1);
   assert.equal(by['최하은'].trend, 'down');

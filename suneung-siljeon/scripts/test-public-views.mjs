@@ -52,6 +52,14 @@ try {
   assert.equal((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length, 1, '안내지 쪽수');
   await p.emulateMedia({ media: 'print', colorScheme: 'dark' });
 
+  // 학원 소개: 세 질문에 답하면 한 줄만 보이고, 모두 '예'일 때만 사진 채점 링크가 나옵니다. 재 본 시간은 넣었을 때만 비교합니다.
+  await p.emulateMedia({ media: null }); await p.setViewportSize({ width: 390, height: 844 }); await p.goto('http://localhost/academy.html');
+  const pick = (k, v) => p.check(`#fit-form input[name=${k}][value=${v}]`), fit = () => p.locator('#fit-out').innerText();
+  assert.match(await fit(), /^셋 다/); await pick('mc', 'n'); assert.match(await fit(), /^지금은 맞지 않습니다/); assert.equal(await p.locator('#fit-out a').isVisible(), false);
+  for (const k of ['mc', 'twice', 'printer']) await pick(k, 'y'); assert.match(await fit(), /^맞는 편입니다/); assert.equal(await p.locator('#fit-out a').isVisible(), true);
+  await p.fill('.calc [name=check]', '30'); assert.match(await p.locator('#gt-diff').innerText(), /6시간 적습니다/); assert.ok(await over() <= 1);
+  await p.emulateMedia({ media: 'print', colorScheme: 'dark' });
+
   // 화면이 어두워도 종이에는 흰 바탕에 어두운 글씨로 나옵니다.
   for (const page of ['sound', 'academy']) {
     await p.goto(`http://localhost/${page}.html`);

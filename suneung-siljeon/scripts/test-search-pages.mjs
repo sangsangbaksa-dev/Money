@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOISE_LABELS, shiftedClock, subjectSpec, SUBJECTS, SUBJECTS28, SUNEUNG_DAY28 } from '../public/js/domain/data.js';
 import { scriptFor } from '../public/js/lib/broadcast.js';
-import { gradeTime, hours, wireGradeTime } from '../public/intro/grade-time.js';
+import { checkTime, fitAnswer, gradeTime, hours, wireFit, wireGradeTime } from '../public/intro/grade-time.js';
 import { ID_PRINT, sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
 import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
@@ -306,8 +306,8 @@ for (const f of ['omr-print.js', 'sound-page.js', 'handout.js', 'grade-time.js']
 // 페이지가 서로 이어집니다.
 for (const [f, to] of [['omr.html', ['sound.html', '2028.html', 'academy.html']], ['sound.html', ['omr.html', '2028.html', 'academy.html']], ['2028.html', ['omr.html', 'sound.html', 'academy.html']], ['academy.html', ['omr.html', 'sound.html', '2028.html', HAND]], [HAND, ['omr.html', 'academy.html']]])
   for (const t of to) assert.ok(html[f].includes(`href="${t}"`), `${f} → ${t}`);
-// 학원 소개는 채점 시간 계산, 해 보는 순서, 안 되는 것, 질문 순서이고 새 기능을 적습니다.
-assert.deepEqual([...html['academy.html'].matchAll(/<section[^>]*aria-labelledby="(\w+)"/g)].map(m => m[1]).filter(k => ['time', 'how', 'lack', 'faq'].includes(k)), ['time', 'how', 'lack', 'faq']);
+// 학원 소개는 맞는지 묻는 질문, 채점 시간 계산, 해 보는 순서, 안 되는 것, 질문 순서이고 새 기능을 적습니다.
+assert.deepEqual([...html['academy.html'].matchAll(/<section[^>]*aria-labelledby="(\w+)"/g)].map(m => m[1]).filter(k => ['fit', 'time', 'how', 'lack', 'faq'].includes(k)), ['fit', 'time', 'how', 'lack', 'faq']);
 assert.match(html['academy.html'], /<dt>다음 수업 계획<\/dt>/); assert.match(html['academy.html'], /채점하던 답은 그 기기에 남아/);
 
 // 채점 시간 계산: 넣은 숫자만 곱합니다.
@@ -326,5 +326,47 @@ wireGradeTime({ querySelector: q => el[q.match(/data-(\w+)/)[1]], querySelectorA
 assert.equal(el.err.hidden, false); assert.equal(el.out.textContent, ''); assert.equal(boxes[2].a['aria-describedby'], 'gt-err');
 boxes[2].value = '2'; on.input();
 assert.equal(el.err.hidden, true); assert.equal(el.out.textContent, '한 달 8시간'); assert.deepEqual(boxes[2].a, {});
+// 재 본 시간은 비워 두고, 넣었을 때만 비교합니다. 더 오래 걸리면 그대로 많다고 적습니다.
+assert.match(ac, /<input name="check"(?![^>]*value=)[^>]*>초/);
+assert.equal(checkTime({ students: '60', exams: '4', check: ' ' }, 480), null);
+assert.deepEqual(checkTime({ students: '60', exams: '4', check: '30' }, 480), { total: 120, text: '찍고 확인하는 시간은 한 달 2시간입니다. 손으로 채점할 때보다 6시간 적습니다.' });
+assert.match(checkTime({ students: 60, exams: 4, check: 150 }, 480).text, /10시간입니다\. 손으로 채점할 때보다 2시간 많습니다\.$/); assert.match(checkTime({ students: 60, exams: 4, check: 120 }, 480).text, /때와 같습니다/);
+for (const check of ['0', '-3', '3601', 'abc']) assert.deepEqual(checkTime({ students: 60, exams: 4, check }, 480), { bad: 'check' }, check);
+{
+  const bs = [box('students', '60'), box('exams', '4'), box('minutes', '2'), box('check', '')], e = { out: {}, sum: {}, err: { id: 'gt-err' }, diff: { id: 'gt-diff', textContent: '처음 글' } }, ev = {};
+  wireGradeTime({ querySelector: q => e[q.match(/data-(\w+)/)[1]], querySelectorAll: () => bs, addEventListener: (t, fn) => { ev[t] = fn; } });
+  assert.equal(e.diff.textContent, '처음 글'); bs[3].value = '30'; ev.input(); assert.match(e.diff.textContent, /6시간 적습니다/);
+  bs[3].value = '0'; ev.input(); assert.equal(bs[3].a['aria-describedby'], 'gt-diff'); assert.match(e.diff.textContent, /3600까지/); assert.equal(e.out.textContent, '한 달 8시간'); assert.equal(e.err.hidden, true);
+  bs[3].value = ''; ev.input(); assert.equal(e.diff.textContent, '처음 글'); assert.deepEqual(bs[3].a, {});
+}
+
+// 우리 학원에 맞나요: 첫 화면 바로 아래. 질문과 기준은 자바스크립트가 없어도 읽을 수 있고, 하나라도 '아니요'면 까닭을 적습니다.
+const fitBox = ac.match(/<form class="rows fit" id="fit-form">([\s\S]*?)<\/form>\s*<p[^>]*id="fit-out"[^>]*>([\s\S]*?)<\/p>/), asks = ['mc', 'twice', 'printer'];
+assert.ok(ac.indexOf('aria-labelledby="fit"') > ac.indexOf('class="hero"') && ac.indexOf('aria-labelledby="fit"') < ac.indexOf('aria-labelledby="time"'));
+assert.deepEqual([...fitBox[1].matchAll(/type="radio" name="(\w+)" value="(\w)"/g)].map(m => m[1] + m[2]), asks.flatMap(k => [k + 'y', k + 'n'])); assert.doesNotMatch(fitBox[1], /hidden|checked/);
+assert.match(fitBox[2], /^<span data-fit="ask">[^<]*아니요[^<]*맞지 않습니다\.<\/span>/); assert.match(fitBox[2], /data-fit="yes" hidden>[\s\S]*href="\/\?demo=scan#acdemo"/);
+assert.deepEqual(fitAnswer({}), { show: 'ask' }); assert.deepEqual(fitAnswer({ mc: 'y', twice: 'y' }), { show: 'ask' }); assert.deepEqual(fitAnswer({ mc: 'y', twice: 'y', printer: 'y' }), { show: 'yes' });
+for (const [k, re] of [['mc', /서술형/], ['twice', /시험이 드물면/], ['printer', /프린터가 없으면/]]) { const r = fitAnswer({ mc: 'y', twice: 'y', printer: 'y', [k]: 'n' }); assert.equal(r.show, 'no'); assert.match(r.text, /^지금은 맞지 않습니다\. /); assert.match(r.text, re); }
+{
+  const inputs = asks.flatMap(name => ['y', 'n'].map(value => ({ name, value, checked: false }))), spans = ['ask', 'no', 'yes'].map(k => ({ dataset: { fit: k }, hidden: k !== 'ask' })), ev = {}, seen = () => spans.filter(s => !s.hidden).map(s => s.dataset.fit);
+  const pick = (n, v) => { for (const i of inputs) if (i.name === n) i.checked = i.value === v; ev.change(); };
+  wireFit({ querySelectorAll: () => inputs, addEventListener: (t, fn) => { ev[t] = fn; } }, { querySelectorAll: () => spans }); assert.deepEqual(seen(), ['ask']);
+  pick('printer', 'n'); assert.deepEqual(seen(), ['no']); assert.match(spans[1].textContent, /프린터/); pick('mc', 'y'); pick('twice', 'y'); assert.deepEqual(seen(), ['no']); pick('printer', 'y'); assert.deepEqual(seen(), ['yes']); assert.equal(spans[1].textContent, '');
+}
+assert.doesNotMatch(read('intro/grade-time.js'), /fetch\(|localStorage|sendBeacon/);
+// 첫 대상은 5지선다인 영어입니다. 예시 표와 예시 반의 과목이 같습니다.
+assert.match(ac, /<caption>고2 A반 영어<\/caption>/); assert.doesNotMatch(ac, /중2|이차함수/); assert.match(read('js/domain/academy-demo.js'), /subject: '영어'/);
+// 저장을 맡는 회사는 처리방침과 같고, 반을 지우면 명단, 시험, 채점 결과가 함께 지워집니다.
+{
+  const kept = ac.match(/<h2 id="data">[\s\S]*?<\/section>/)[0], sql = fs.readFileSync(new URL('../supabase/migrations/004_academy.sql', pub), 'utf8');
+  for (const n of ['Supabase', 'Vercel', '해외에 있을 수 있습니다']) assert.ok(kept.includes(n) && read('privacy.html').includes(n), n);
+  assert.match(kept, /반을 지우면 그 반의 명단과 시험, 채점 결과도 함께/); assert.equal((sql.match(/class_id uuid not null references public\.ac_classes\(id\) on delete cascade/g) || []).length, 2); assert.match(sql, /exam_id uuid not null references public\.ac_exams\(id\) on delete cascade/);
+}
+// 등급컷 질문: 두 페이지의 답이 같고, 앱의 이름과 같습니다.
+{
+  const cut = f => plain(html[f].match(/<summary>학력평가 날 등급컷도 나오나요\?<\/summary>\s*<p>([\s\S]*?)<\/p>/)[1]);
+  assert.equal(cut('2028.html'), cut(INTRO)); assert.match(cut(INTRO), /^자동으로 나오지 않습니다\./); assert.match(read('js/exam/score.js'), /<summary><b>등급컷<\/b>/);
+  for (const n of ['영어', '한국사', '제2외국어/한문']) assert.ok(cut(INTRO).includes(n)); assert.match(read('js/widgets/stats.js'), /const ABS28 = \{\s*영어:[^\n]*\s*한국사:[^\n]*\s*'제2외국어\/한문':/);
+}
 console.log('SEARCH PAGES OK');
 process.exit(0); // 앱 모듈이 켜 둔 타이머 때문에 끝나지 않는 것을 막습니다
