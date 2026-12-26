@@ -70,11 +70,6 @@ h3{font-size:19px;font-weight:720;letter-spacing:-.03em;line-height:1.45}
 section{padding-block:clamp(56px,7vw,96px)}
 section.tint{background:var(--soft)}
 .intro{color:var(--ink2);font-size:17px;margin-top:14px;max-width:38em}
-.swap{width:100%;border-collapse:collapse;margin-top:30px;font-size:17px}
-.swap th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
-.swap td{padding:16px 16px 16px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2);width:42%}
-.swap td+td{color:var(--ink);font-weight:680;width:auto}
-.swap tr:last-child td{border-bottom:1px solid var(--line)}
 .lack{margin-top:26px;color:var(--ink2);font-size:16px}.lack b{color:var(--ink)}
 .calc{display:grid;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
 .calc label{font-weight:680;font-size:16px}
@@ -95,6 +90,7 @@ section.tint{background:var(--soft)}
 .rows>div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 24px;padding-block:18px;border-top:1px solid var(--line)}
 .rows>div:last-child{border-bottom:1px solid var(--line)}
 .rows dt{font-weight:720;font-size:17px;letter-spacing:-.03em;line-height:1.5}
+.rows dt a{color:var(--acc);text-underline-offset:4px}
 .rows dd{margin-top:0}
 .tint .rows>div,.tint details{border-color:color-mix(in srgb,var(--line) 80%,var(--ink3))}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
@@ -120,7 +116,6 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .steps li{display:grid;grid-template-columns:42px minmax(0,1fr);border-top:1px solid var(--line);padding-block:18px}
   .steps li::before{grid-row:1/3;margin:2px 0 0}
   .rows>div{grid-template-columns:minmax(0,1fr)}
-  .swap{font-size:16px}
   .cta .btn{flex:1}.cta .btnrow{width:100%}
   .calc{gap:12px 10px}.calc label{font-size:14px}.calc input{padding:0 10px}
 }
@@ -175,21 +170,6 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     </table><small>예시로 만든 반입니다. 앞 시험보다 10점 넘게 떨어진 점수는 빨간색입니다.</small></div>
 </div></div>
 
-<section aria-labelledby="before"><div class="wrap">
-  <h2 id="before">시험 뒤 정리</h2>
-  <p class="intro">시험지와 수업 방식은 그대로 둡니다.</p>
-  <table class="swap">
-    <thead><tr><th scope="col">손으로 할 때</th><th scope="col">수능실전을 쓸 때</th></tr></thead>
-    <tbody>
-      <tr><td>답안지를 한 장씩 대조해 채점</td><td>휴대폰으로 찍으면 누구 답안지인지 읽고 채점</td></tr>
-      <tr><td>점수를 엑셀에 옮겨 적고 평균 계산</td><td>반 성적표와 문항별 정답률을 엑셀로 받기</td></tr>
-      <tr><td>오답이 많은 단원을 눈으로 찾기</td><td>문항 유형별 정답률과 학생별 약한 유형 표시</td></tr>
-      <tr><td>상담 전날 학생마다 자료 만들기</td><td>점수 흐름과 4주 계획이 들어간 학부모 리포트 한 장</td></tr>
-    </tbody>
-  </table>
-  <p class="lack"><b>아직 안 되는 것</b> 시중 OMR 카드 채점, 서술형 채점, 학부모에게 문자 자동 발송, 출결과 수납 관리는 없습니다.</p>
-</div></section>
-
 <section class="tint" aria-labelledby="time"><div class="wrap split">
   <div><h2 id="time">한 달 채점 시간</h2><p class="intro">지금 답안지를 손으로 채점하는 데 쓰는 시간입니다. 우리 학원 숫자로 바꿔 넣으세요.</p></div>
   <form class="calc" id="grade-time" novalidate>
@@ -210,14 +190,25 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <li><h3>예시 반 보기</h3><p>학생 8명이 시험 3회를 본 가짜 반입니다. <a href="/#acdemo">누적 성적표와 학부모 리포트</a>를 가입 없이 봅니다.</p></li>
     <li><h3>내 시험 정답 넣기</h3><p>무료로 가입해 반을 만들고 연습 이름 3명을 넣습니다. 시험 이름과 문항 수를 정하고 정답은 숫자만 이어서 씁니다.</p></li>
     <li><h3>답안지 3장 인쇄</h3><p>배율 100%로 인쇄하면 이름이 한 장씩 찍혀 나옵니다. 사인펜으로 직접 칠해 둡니다.</p></li>
-    <li><h3>찍어서 채점</h3><p>세 장을 휴대폰으로 찍어 올리고, 읽은 답이 칠한 답과 같은지 확인한 뒤 저장합니다. 반 성적표가 바로 나옵니다.</p></li>
+    <li><h3>찍어서 채점</h3><p>세 장을 휴대폰으로 찍어 올리고, 읽은 답이 칠한 답과 같은지 확인한 뒤 저장합니다. 저장하기 전에 화면이 닫혀도 채점하던 답은 그 기기에 남아 있어 이어서 합니다.</p></li>
   </ol>
   <p class="lack">실제 반을 넣을 때는 엑셀이나 메모장의 명단을 복사해 붙여 넣습니다. 학생 답이 이미 엑셀에 있으면 이름과 답을 붙여 넣어 채점할 수도 있습니다.</p>
 </div></section>
 
-<section class="tint" aria-labelledby="types"><div class="wrap split">
+<section class="tint" aria-labelledby="lack"><div class="wrap split">
+  <div><h2 id="lack">아직 안 되는 것</h2><p class="intro">이 가운데 꼭 필요한 것이 있으면 지금은 맞지 않습니다.</p></div>
+  <dl class="rows">
+    <div><dt>시중 OMR 카드</dt><dd>수능실전에서 인쇄한 답안지만 읽습니다.</dd></div>
+    <div><dt>서술형, 단답형</dt><dd>4지선다와 5지선다 객관식만 채점합니다. 서술형 점수를 따로 더하는 기능도 없습니다.</dd></div>
+    <div><dt>문자 자동 발송</dt><dd>보낼 글과 문자용 엑셀 파일까지 만듭니다. 보내는 일은 쓰시던 방법으로 직접 합니다.</dd></div>
+    <div><dt>출결과 수납</dt><dd>학원 관리 기능은 없습니다. 시험 채점과 상담 자료만 다룹니다.</dd></div>
+  </dl>
+</div></section>
+
+<section aria-labelledby="types"><div class="wrap split">
   <div><h2 id="types">채점 뒤에 보는 것</h2><p class="intro">학원에서 만든 시험지도 문항 유형별로 나눠 봅니다.</p></div>
   <dl class="rows">
+    <div><dt>다음 수업 계획</dt><dd>정답률이 낮은 문항부터 다음 수업에서 짚을 순서와 시간 배분을 표로 만듭니다. AI 없이 정답률로 정하고, 수업 시간은 30분부터 100분까지 네 가지에서 고릅니다. 정답률이 80% 이상인 문항은 틀린 학생만 따로 볼 문항으로 나눕니다.</dd></div>
     <div><dt>유형별 정답률</dt><dd>시험지 PDF나 사진을 올리면 AI가 문항마다 "이차함수", "확률" 같은 유형을 붙이고 선생님이 고칩니다. 유형마다 반 정답률과 60% 아래인 학생 수가 나옵니다.</dd></div>
     <div><dt>맞춤 재시험</dt><dd>학생이 약한 유형으로 새 문항 5개를 만들어 인쇄합니다. AI로 만드는 횟수는 하루 한도가 있습니다.</dd></div>
     <div><dt>같은 오답</dt><dd>여러 학생이 같은 번호를 잘못 고른 문항을 모읍니다. 왜 그 답을 골랐을지와 확인 문항 1개를 AI가 만들어 줍니다.</dd></div>
@@ -226,7 +217,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   </dl>
 </div></section>
 
-<section aria-labelledby="parents"><div class="wrap split">
+<section class="tint" aria-labelledby="parents"><div class="wrap split">
   <div><h2 id="parents">학부모 리포트</h2><p class="intro">반에서 본 시험을 모아 학생마다 한 장으로 정리합니다.</p></div>
   <dl class="rows">
     <div><dt>점수 흐름</dt><dd>최근 시험 8개의 학생 점수와 반 평균을 그래프 하나에 그립니다.</dd></div>
@@ -237,12 +228,21 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   </dl>
 </div></section>
 
-<section class="tint" aria-labelledby="feat"><div class="wrap split">
+<section aria-labelledby="feat"><div class="wrap split">
   <div><h2 id="feat">여러 강사가 함께 쓸 때</h2></div>
   <dl class="rows">
     <div><dt>강사 초대</dt><dd>강사는 맡은 반만 보고 채점합니다. 반 담당은 원장이 바꿉니다.</dd></div>
     <div><dt>반별 현황</dt><dd>원장 화면에서 반마다 최근 시험 평균, 점수가 떨어진 학생 수, 채점 진행 상황을 봅니다.</dd></div>
     <div><dt>시험 복사</dt><dd>한 반에 만든 시험을 정답, 배점, 유형까지 다른 반에 복사합니다. 학생 명단도 복사할 수 있습니다.</dd></div>
+  </dl>
+</div></section>
+
+<section class="tint" aria-labelledby="give"><div class="wrap split">
+  <div><h2 id="give">학생에게 줄 자료</h2><p class="intro">세 가지 모두 가입하지 않아도 열립니다.</p></div>
+  <dl class="rows">
+    <div><dt><a href="handout.html">학생 안내지</a></dt><dd>집에서 모의고사를 시험 시간대로 푸는 방법과 2028 시간표를 A4 한 장에 담았습니다. 학원 이름과 한마디를 넣어 인쇄합니다.</dd></div>
+    <div><dt><a href="omr.html">수능 연습용 답안지</a></dt><dd>국어, 수학, 영어, 한국사, 탐구를 2028학년도와 2027학년도까지의 배열로 인쇄합니다. 학생이 집에서 쓰는 답안지이며 사진 채점용이 아닙니다.</dd></div>
+    <div><dt><a href="sound.html">수능 타종 소리</a></dt><dd>예비령부터 종료령까지 교시별 종과 연습용 안내를 들려줄 수 있습니다.</dd></div>
   </dl>
 </div></section>
 
@@ -262,7 +262,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 </div></section>
 
 <section class="cta" aria-labelledby="go"><div class="wrap">
-  <div><h2 id="go">첫 답안지 인쇄</h2><p>반 명단이 있으면 바로 인쇄할 수 있습니다. 학생에게 나눠 줄 수능 연습용 답안지는 <a href="omr.html">OMR 답안지 인쇄</a>에 있습니다.</p></div>
+  <div><h2 id="go">첫 답안지 인쇄</h2><p>반 명단이 있으면 바로 인쇄할 수 있습니다. 먼저 보기만 하려면 예시 반을 엽니다.</p></div>
   <div class="btnrow"><a class="btn" href="/#academy">학원용 시작</a><a class="btn line" href="/#acdemo">예시 반 보기</a></div>
 </div></section>
 </main>
@@ -270,6 +270,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <footer class="wrap">
   <span>수능실전</span>
   <a href="/">앱 열기</a>
+  <a href="handout.html">학생 안내지</a>
   <a href="omr.html">OMR 답안지 인쇄</a>
   <a href="2028.html">2028 시간표</a>
   <a href="/privacy.html">개인정보 처리방침</a>

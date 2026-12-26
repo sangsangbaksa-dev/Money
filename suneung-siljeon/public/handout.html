@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>학생 안내지 인쇄 · 수능실전 학원용</title>
+<meta name="description" content="집에서 모의고사를 시험 시간대로 푸는 방법을 A4 한 장으로 인쇄해 학생에게 나눠 줍니다.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
+<link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="css/brand.css">
+<style>
+.head{padding-block:clamp(24px,4vw,44px) 0}
+.make{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:32px clamp(28px,4vw,56px);align-items:start;padding-block:32px 64px}
+form{display:grid;gap:20px}form .lab{display:block;margin-bottom:8px}form .help b{color:var(--ink2)}
+/* 안내지는 화면이 어두워도 종이처럼 흰 바탕입니다. */
+.a4{background:#fff;color:#16203c;border:1px solid var(--line);border-radius:6px;padding:clamp(18px,4vw,44px);font-size:15px;line-height:1.55}
+.a4 .who{font-weight:700;font-size:15px;color:#2e49cc}
+.a4 h2{font-size:clamp(23px,3.2vw,32px);letter-spacing:-.045em}
+.a4 .lead{margin-top:8px;color:#3c4a6b}
+.a4 h3{font-size:16px;margin-bottom:6px}
+.ready{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:20px;align-items:start;margin-top:20px;padding-top:16px;border-top:2px solid #16203c}
+.ready ul{padding-left:1.15em}
+.qr{text-align:center;font-size:13px;line-height:1.4;color:#3c4a6b}.qr svg{display:block;width:100%;height:auto}
+.do{list-style:none;counter-reset:s;margin-top:18px}
+.do li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 8px;padding-block:11px;border-top:1px solid #cfd7e8}
+.do li::before{content:counter(s);grid-row:1/3;display:grid;place-items:center;width:23px;height:32px;border:1.6px solid #16203c;border-radius:50%;font-weight:750;font-size:14px}
+.do h3{margin:0}
+.day{margin-top:18px;padding-top:14px;border-top:2px solid #16203c}
+.day table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.day th,.day td{padding:5px 4px;text-align:left;border-top:1px solid #cfd7e8;font-weight:400;white-space:nowrap}
+.day tbody th{font-weight:700}.day td:nth-last-child(-n+2){text-align:right}
+.word{margin-top:18px;padding:14px 16px;border:1.6px solid #16203c;border-radius:8px}
+.word p{white-space:pre-line;overflow-wrap:anywhere}.word b{display:block;margin-top:6px;text-align:right}
+.a4 .foot{margin-top:16px;font-size:12px;line-height:1.5;color:#4d5a78}
+@media screen and (max-width:920px){.make{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:425px){.a4{font-size:14px}.ready{grid-template-columns:minmax(0,1fr) 104px;gap:14px}.day th,.day td{padding-inline:2px;font-size:13px}}
+@page{size:A4 portrait;margin:12mm 13mm}
+@media print{
+  html,body{background:#fff}
+  .skip,.top,.head,form,footer{display:none!important}
+  .wrap{max-width:none;padding:0;margin:0}.make{display:block;padding:0}
+  .a4{border:0;border-radius:0;padding:0;font-size:10pt;line-height:1.45}
+  .a4 h2{font-size:20pt}.a4 .who,.a4 h3{font-size:11pt}
+  .ready{grid-template-columns:minmax(0,1fr) 30mm;margin-top:4mm;padding-top:3.5mm}.do,.day,.word{margin-top:4mm}
+  .do li{padding-block:2mm}.day th,.day td{padding-block:.8mm}.a4 .foot{margin-top:3.5mm;font-size:8pt}
+  .ready,.do li,.day,.word{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#handout-form">입력으로 이동</a>
+<header class="wrap top">
+  <a class="logo" href="academy.html"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>
+  <div class="btnrow"><a class="btn sm line" href="academy.html">학원용 안내</a></div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="head"><h1>학생 안내지</h1>
+    <p class="intro">학생이 집에서 모의고사를 시험 시간대로 푸는 방법을 A4 한 장에 적었습니다. 학원 이름을 넣어 인쇄해 나눠 줍니다.</p></div>
+  <div class="make">
+    <form id="handout-form" autocomplete="off">
+      <div><label class="lab" for="h-academy">학원 이름</label><input id="h-academy" name="academy" type="text" maxlength="30"></div>
+      <div><label class="lab" for="h-say">학생에게 한마디 (선택)</label><input id="h-say" name="word" type="text" maxlength="100" aria-describedby="h-say-help">
+        <p class="help" id="h-say-help">예: 토요일 아침에 국어부터 한 과목만 풀어 오세요.</p></div>
+      <button class="btn" type="submit">안내지 인쇄</button>
+      <p class="help" id="handout-status" role="status"></p>
+      <p class="help">넣은 글은 이 화면에서만 씁니다. 저장하거나 전송하지 않으므로 창을 닫으면 지워집니다.</p>
+      <p class="help">학생이 직접 가입해야 하므로 만 14세 이상 학생에게 나눠 주세요. 답안지도 함께 주려면 <a href="omr.html">OMR 답안지 인쇄</a>에서 과목별로 뽑습니다.</p>
+      <noscript><p class="help">학원 이름과 QR을 넣으려면 자바스크립트가 필요합니다.</p></noscript>
+    </form>
+
+    <article class="a4" aria-label="안내지 미리보기">
+      <p class="who" data-academy hidden></p>
+      <h2>집에서 모의고사를 시험 시간대로 푸는 법</h2>
+      <p class="lead">가지고 있는 모의고사를 실제 수능의 시각과 종소리에 맞춰 풉니다.</p>
+      <div class="ready">
+        <div><h3>준비물</h3>
+          <ul><li>모의고사 시험지와 정답</li><li>연습용 답안지. 학원에서 받거나 suneungsiljeon.vercel.app/omr.html 에서 인쇄</li><li>컴퓨터용 사인펜</li><li>종소리를 낼 휴대폰</li></ul></div>
+        <div class="qr"><div id="h-qr"></div>수능실전 열기</div>
+      </div>
+      <ol class="do">
+        <li><h3>주소 열기</h3><p>휴대폰 카메라로 QR을 비추거나 suneungsiljeon.vercel.app 을 입력합니다. 처음이면 무료로 가입합니다.</p></li>
+        <li><h3>과목 고르기</h3><p>'시험 보기'에서 과목을 고르고 시험 화면은 '시계·방송만'으로 둡니다. 본령 전 대기를 '예비령부터'로 바꾸면 이름과 수험번호를 쓰는 시간도 연습합니다.</p></li>
+        <li><h3>종소리에 맞춰 풀기</h3><p>소리를 켜고 휴대폰을 책상에 세워 둡니다. 본령이 울리면 시작하고, 마킹까지 종료령 전에 끝냅니다. 영어 듣기 음원은 따로 준비합니다.</p></li>
+        <li><h3>채점과 오답</h3><p>끝나면 내 답과 정답을 넣어 채점합니다. 틀린 문항은 오답노트에 남습니다.</p></li>
+      </ol>
+      <div class="day"><h3 id="h-day">2028학년도 수능 시간표(안)</h3>
+        <table aria-labelledby="h-day"><tbody>
+        <tr><td>1교시</td><th scope="row">국어</th><td>08:40~10:00</td><td>45문항</td><td>80분</td></tr>
+        <tr><td>2교시</td><th scope="row">수학</th><td>10:30~12:10</td><td>30문항</td><td>100분</td></tr>
+        <tr><td>3교시</td><th scope="row">영어</th><td>13:10~14:20</td><td>45문항</td><td>70분</td></tr>
+        <tr><td>4교시</td><th scope="row">한국사</th><td>14:50~15:20</td><td>20문항</td><td>30분</td></tr>
+        <tr><td>4교시</td><th scope="row">통합사회</th><td>15:35~16:15</td><td>25문항</td><td>40분</td></tr>
+        <tr><td>4교시</td><th scope="row">통합과학</th><td>16:30~17:10</td><td>25문항</td><td>40분</td></tr>
+        <tr><td>5교시</td><th scope="row">제2외국어/한문</th><td>17:35~18:05</td><td>20문항</td><td>30분</td></tr>
+        </tbody></table></div>
+      <div class="word" id="h-word" hidden><p id="h-word-text"></p><b data-academy hidden></b></div>
+      <p class="foot">시간표는 평가원 예시문항 자료집에 실린 안이며 2027년 3월 공고될 시행기본계획에서 확정됩니다. 연습용 답안지는 평가원 공식 답안지가 아닙니다. 수능실전은 시험 문제를 제공하지 않으며 실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap">
+  <span>수능실전 학원용</span>
+  <a href="academy.html">학원용 안내</a>
+  <a href="omr.html">OMR 답안지 인쇄</a>
+  <a href="privacy.html">개인정보 처리방침</a>
+</footer>
+<script type="module" src="intro/handout.js"></script>
+</body>
+</html>

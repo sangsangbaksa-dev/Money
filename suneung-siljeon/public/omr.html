@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>수능 OMR 답안지 인쇄 | 과목별 연습용 PDF 5장 · 수능실전</title>
-<meta name="description" content="수능 연습용 OMR 답안지를 A4 가로 PDF로 받아 인쇄합니다. 가입 없이 국어, 수학, 영어, 한국사, 탐구 5장을 열 수 있고 과목별 문항 수와 시험 시간, 인쇄 배율, 마킹 방법을 함께 적었습니다.">
+<title>수능 OMR 답안지 인쇄 | 2028, 2027 과목별 연습용 · 수능실전</title>
+<meta name="description" content="수능 연습용 OMR 답안지를 A4 가로로 바로 인쇄합니다. 2028학년도와 2027학년도까지의 문항 배열을 고르고 국어, 수학, 영어, 한국사, 탐구를 필요한 장수만큼 뽑거나 PDF로 저장합니다. 가입하지 않아도 됩니다.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/omr.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
-<meta property="og:title" content="수능 OMR 답안지 인쇄 · 연습용 PDF 5장">
-<meta property="og:description" content="국어, 수학, 영어, 한국사, 탐구 연습용 답안지를 가입 없이 A4로 인쇄합니다.">
+<meta property="og:title" content="수능 OMR 답안지 인쇄 · 과목별 연습용">
+<meta property="og:description" content="학년도와 과목, 장수를 고르면 연습용 답안지를 A4로 인쇄합니다. 가입하지 않아도 됩니다.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/omr.html">
 <meta property="og:image" content="https://suneungsiljeon.vercel.app/img/exam-morning.webp">
 <meta property="og:image:width" content="1536">
@@ -24,110 +24,55 @@
 <link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
+<link rel="modulepreload" href="intro/omr-print.js">
+<link rel="modulepreload" href="intro/omr-sheet.js">
+<link rel="modulepreload" href="js/domain/data.js">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="css/brand.css">
 <style>
-/* 변수와 버튼은 academy.html과 같습니다. 바깥 글꼴은 받지 않고 기기에 있는 한글 글꼴을 씁니다. */
-:root{--page:#fff;--soft:#f3f6fd;--ink:#142044;--ink2:#455475;--ink3:#5d6b87;--line:#dfe5f1;--acc:#2e49cc;--blue:#2049e0}
-@media(prefers-color-scheme:dark){:root{--page:#0f1626;--soft:#161f36;--ink:#f0f4ff;--ink2:#bec9e0;--ink3:#a3b1cf;--line:#2d3956;--acc:#a9c1ff;--blue:#1f3fb4}}
-*{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%}
-body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-all;overflow-wrap:break-word;letter-spacing:-.018em;
-  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
-a{color:inherit}
-.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--page);padding:8px 12px}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.wrap{max-width:1120px;margin:0 auto;padding-inline:max(20px,4.4vw)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
-.logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:800;font-size:20px;text-decoration:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border-radius:14px;background:var(--ink);color:var(--page);font-weight:720;font-size:17px;text-decoration:none;white-space:nowrap}
-.btn.sm{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px}
-.btn.line{background:none;color:inherit;border:1.5px solid color-mix(in srgb,currentColor 38%,transparent)}
-.btnrow{display:flex;flex-wrap:wrap;gap:10px}
-.link{display:inline-flex;align-items:center;min-height:44px;color:var(--acc);font-weight:660;font-size:15px;text-underline-offset:4px}
-:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
-h1,h2{line-height:1.2;font-weight:800;letter-spacing:-.05em;text-wrap:balance}
-h1{font-size:clamp(34px,4.7vw,56px)}
-h2{font-size:clamp(26px,3vw,36px)}
-h3{font-size:19px;font-weight:720;letter-spacing:-.03em;line-height:1.45}
-.hero{background:var(--blue);color:#fff}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,4vw,60px);align-items:center;padding-block:clamp(36px,5vw,64px)}
-.hero p{color:#e3eaff;font-size:clamp(16px,1.5vw,19px);margin-top:18px;max-width:28em}
-.hero .note{font-size:15px;margin-top:12px}
-.hero .btnrow{margin-top:26px}
-.hero .btn,.cta .btn{background:#fff;color:#1a3dc0}.hero .btn.line,.cta .btn.line{background:none;color:#fff}
-.hero :focus-visible,.cta :focus-visible{outline-color:#fff}
-/* 답안지 조각 그림: 실제 PDF의 축소판이 아니라 칠한 모양의 예입니다. */
-.mini{background:#fffefa;color:#1b2440;border-radius:5px;padding:18px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;justify-self:center;width:min(100%,400px)}
-.mini div{display:flex;align-items:center;justify-content:space-between;gap:4px;border-top:1px solid #2c7a4738;padding-block:6px}
-.mini b{width:22px;font-size:14px;color:#2c7a47;font-variant-numeric:tabular-nums}
-.mini i{display:grid;place-items:center;width:17px;height:25px;border:1.3px solid #2c7a47;border-radius:50%;font:600 11px/1 system-ui,sans-serif;color:#2c7a47}
-.mini i.on{background:#151922;border-color:#151922;color:#151922}
-section{padding-block:clamp(48px,6vw,80px)}
-section.tint{background:var(--soft)}
-.intro{color:var(--ink2);font-size:17px;margin-top:12px;max-width:38em}
-.files{list-style:none;margin-top:28px;border-bottom:1px solid var(--line)}
-.files li{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 7em 8.5em;align-items:center;gap:6px 24px;padding-block:14px;border-top:1px solid var(--line)}
-.files p{color:var(--ink2);font-size:16px}
-.files small{display:block;color:var(--ink3);font-size:14px}
-.split{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:28px clamp(28px,5vw,72px);align-items:start}
-.rows>div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 24px;padding-block:16px;border-top:1px solid var(--line)}
-.rows>div:last-child{border-bottom:1px solid var(--line)}
-.rows dt{font-weight:720;font-size:17px;letter-spacing:-.03em;line-height:1.5}
-.rows dd{color:var(--ink2);font-size:16px}
-.tint .rows>div,.tint details{border-color:color-mix(in srgb,var(--line) 80%,var(--ink3))}
+.make{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:28px clamp(28px,4vw,56px);align-items:start}
+.make fieldset+fieldset,.make .copies,.make .go{margin-top:26px}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.pick{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
+.pick:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--page))}
+.pick:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.pick input{flex:none;width:20px;height:20px;accent-color:var(--acc)}.pick input:focus-visible{outline:none}
+.pick b{display:block;font-size:16px;line-height:1.4}.pick small{display:block;color:var(--ink3);font-size:14px;line-height:1.4}
+.copies{display:flex;align-items:center;justify-content:space-between;gap:16px}.copies select{width:7em}
+.go .btn{width:100%}.go p{margin-top:10px;color:var(--ink2);font-size:15px}
+.paper{position:sticky;top:16px}
+.paper h3{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.paper h3 span{color:var(--ink3);font-size:15px;font-weight:500}
+#preview{margin-top:12px;padding:clamp(8px,1.6vw,18px);background:#fff;border:1px solid var(--line);border-radius:6px}
+#preview:empty::before{content:"";display:block;aspect-ratio:281.6/192.6}
+#preview svg{display:block;width:100%;height:auto}
+#sheets{display:none}
 .marks{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:28px}
 .marks svg{display:block;width:44px;height:62px;margin-bottom:12px;color:var(--ink)}
 .marks b{display:block;font-size:17px}
 .marks p{color:var(--ink2);font-size:15px}
-.src{color:var(--ink3);font-size:14px;margin-top:20px}.src a{text-underline-offset:3px}
-details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
-summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gradient(currentColor,currentColor) 50%/16px 2px no-repeat,linear-gradient(currentColor,currentColor) 50%/2px 16px no-repeat}
-details[open] summary::after{background-size:16px 2px,0 0}
-details p{color:var(--ink2);padding:0 28px 20px 0}
-.cta{background:var(--blue);color:#fff}
-.cta .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
-.cta p{color:#e3eaff;margin-top:8px;max-width:34em}
-footer{color:var(--ink3);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding-block:28px 40px}
-footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}footer a:hover{text-decoration:underline}
-@media screen and (max-width:920px){
-  .split{grid-template-columns:minmax(0,1fr)}
-  .files li{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}
-  .files .link{grid-column:2;grid-row:2}
-}
-@media screen and (max-width:739px){
-  .hero .wrap{grid-template-columns:minmax(0,1fr)}
-  .files li{grid-template-columns:minmax(0,1fr) auto;gap:2px 16px}
-  .files p{grid-column:1;grid-row:2}
-  .files .btn{grid-column:2;grid-row:1/3}
-  .files .link{grid-column:1/-1;grid-row:3}
-  .rows>div{grid-template-columns:minmax(0,1fr)}
-  .marks{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cta .btn{flex:1}.cta .btnrow{width:100%}
-}
-@media screen and (max-width:425px){.mini{padding:14px;gap:0 14px}.mini i{width:15px;height:22px}.mini b{width:18px}}
-/* 이 안내를 인쇄하면 과목 표와 인쇄·마킹 안내만 남습니다. 답안지는 PDF에서 인쇄합니다. */
+@media screen and (max-width:920px){.make{grid-template-columns:minmax(0,1fr)}.paper{position:static}}
+@media screen and (max-width:739px){.marks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 인쇄하면 고른 답안지만 한 장에 하나씩 나옵니다. */
+@page{size:A4 landscape;margin:8mm}
 @media print{
-  :root{--page:#fff;--soft:#fff;--ink:#142044;--ink2:#33415e;--ink3:#4b5872;--line:#c8d0e0;--blue:#fff}
-  @page{size:A4;margin:14mm}
-  .top .btnrow,.hero .btnrow,.mini,.files a,.faq,.cta,.skip,footer a{display:none}
-  .hero,.hero p{color:var(--ink)}.hero .wrap{display:block;padding-block:4mm}
-  body{font-size:11pt}section{padding-block:5mm}
-  .files li,.rows>div,.marks li{break-inside:avoid}h2{break-after:avoid}
+  html,body{background:#fff}
+  body>*:not(#sheets){display:none!important}
+  #sheets{display:block}
+  #sheets svg{display:block;width:100%;height:auto;max-height:193mm;break-inside:avoid;break-after:page}
+  #sheets svg:last-child{break-after:auto}
 }
 </style>
-<link rel="stylesheet" href="css/brand.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"평가원 공식 답안지인가요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 수능실전이 따로 만든 연습용 양식입니다. 공식 양식은 한국교육과정평가원이 공개하는 대학수학능력시험 실시요강의 답안지 연습용 자료에서 확인할 수 있습니다."}},
-{"@type":"Question","name":"2028학년도 수능 답안지도 이 모양인가요?","acceptedAnswer":{"@type":"Answer","text":"알 수 없습니다. 2026년 12월 24일까지 공개된 2028학년도 답안지 도안을 찾지 못했습니다. 이 PDF는 칸을 칠하는 연습과 시간 배분 연습에 쓰세요."}},
+{"@type":"Question","name":"2028학년도 수능 답안지도 이 모양인가요?","acceptedAnswer":{"@type":"Answer","text":"알 수 없습니다. 2026년 12월 24일까지 공개된 2028학년도 답안지 도안을 찾지 못했습니다. 문항 수는 발표된 시험 체제에, 수학의 객관식과 단답형 번호는 공개 예시문항에 맞췄습니다. 칸을 칠하는 연습과 시간 배분 연습에 쓰세요."}},
 {"@type":"Question","name":"어떤 펜으로 칠하나요?","acceptedAnswer":{"@type":"Answer","text":"수능 답안지에는 검은색 컴퓨터용 사인펜을 씁니다. 잘못 칠한 칸은 흰색 수정테이프로 고칠 수 있습니다. 2027학년도 수능 시행세부계획 기준입니다."}},
-{"@type":"Question","name":"인쇄한 답안지를 휴대폰으로 찍으면 채점되나요?","acceptedAnswer":{"@type":"Answer","text":"이 PDF는 사진 채점용이 아닙니다. 종이로 푼 답은 앱에 번호로 넣어 채점합니다. 사진 채점은 학원용에서 학생 이름을 찍어 인쇄한 답안지로 합니다."}}
+{"@type":"Question","name":"인쇄한 답안지를 휴대폰으로 찍으면 채점되나요?","acceptedAnswer":{"@type":"Answer","text":"이 답안지는 사진 채점용이 아닙니다. 종이로 푼 답은 앱에 번호로 넣어 채점합니다. 사진 채점은 학원용에서 학생 이름을 찍어 인쇄한 답안지로 합니다."}}
 ]}
 </script>
 </head>
 <body>
-<a class="skip" href="#files">답안지 목록으로</a>
+<a class="skip" href="#make">답안지 고르기로</a>
 <header class="wrap top">
   <a class="logo" href="intro.html"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>
   <div class="btnrow"><a class="btn sm line" href="2028.html">2028 시간표</a></div>
@@ -135,55 +80,58 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 
 <main id="main">
 <div class="hero"><div class="wrap">
-  <div>
-    <h1>수능 OMR 답안지 인쇄</h1>
-    <p>국어, 수학, 영어, 한국사, 탐구 연습용 답안지입니다. A4 가로 한 장씩 PDF로 열어 인쇄합니다. 가입하지 않아도 됩니다.</p>
-    <div class="btnrow"><a class="btn" href="#files">답안지 고르기</a><a class="btn line" href="#print-how">인쇄 설정</a></div>
-    <p class="note">수능실전이 만든 연습용 양식이며 한국교육과정평가원의 공식 답안지가 아닙니다. 실제 답안지와 크기, 색, 문구가 다를 수 있습니다.</p>
-  </div>
-  <div class="mini" aria-hidden="true">
-    <div><b>1</b><i>1</i><i>2</i><i class="on">3</i><i>4</i><i>5</i></div><div><b>6</b><i>1</i><i class="on">2</i><i>3</i><i>4</i><i>5</i></div>
-    <div><b>2</b><i class="on">1</i><i>2</i><i>3</i><i>4</i><i>5</i></div><div><b>7</b><i>1</i><i>2</i><i>3</i><i>4</i><i class="on">5</i></div>
-    <div><b>3</b><i>1</i><i>2</i><i>3</i><i>4</i><i class="on">5</i></div><div><b>8</b><i>1</i><i>2</i><i class="on">3</i><i>4</i><i>5</i></div>
-    <div><b>4</b><i>1</i><i class="on">2</i><i>3</i><i>4</i><i>5</i></div><div><b>9</b><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div>
-    <div><b>5</b><i>1</i><i>2</i><i>3</i><i class="on">4</i><i>5</i></div><div><b>10</b><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div>
-  </div>
+  <h1>수능 OMR 답안지 인쇄</h1>
+  <p>학년도와 과목, 장수를 고르면 연습용 답안지를 A4 가로로 인쇄합니다. 가입하지 않아도 됩니다.</p>
+  <p class="note">수능실전이 만든 연습용 양식이며 한국교육과정평가원의 공식 답안지가 아닙니다. 실제 답안지와 크기, 색, 문구가 다를 수 있습니다.</p>
 </div></div>
 
-<section id="files" aria-labelledby="files-title"><div class="wrap">
-  <h2 id="files-title">과목별 답안지</h2>
-  <p class="intro">문항 수와 시간은 2028학년도 수능 기준입니다. 시각은 공개된 시간표(안)입니다.</p>
-  <ul class="files">
-    <li><h3>국어</h3><p>45문항, 80분<small>1교시 08:40~10:00</small></p><a class="btn sm" href="pdf/suneung-kor.pdf" target="_blank" rel="noopener">PDF 열기<span class="vh"> 국어 답안지, 새 탭</span></a><a class="link" href="./?practice=kor#setup" data-app>국어 시험 설정</a></li>
-    <li><h3>수학</h3><p>30문항, 100분<small>2교시 10:30~12:10</small></p><a class="btn sm" href="pdf/suneung-math.pdf" target="_blank" rel="noopener">PDF 열기<span class="vh"> 수학 답안지, 새 탭</span></a><a class="link" href="./?practice=math#setup" data-app>수학 시험 설정</a></li>
-    <li><h3>영어</h3><p>45문항, 70분<small>3교시 13:10~14:20</small></p><a class="btn sm" href="pdf/suneung-eng.pdf" target="_blank" rel="noopener">PDF 열기<span class="vh"> 영어 답안지, 새 탭</span></a><a class="link" href="./?practice=eng#setup" data-app>영어 시험 설정</a></li>
-    <li><h3>한국사</h3><p>20문항, 30분<small>4교시 14:50~15:20</small></p><a class="btn sm" href="pdf/suneung-hist.pdf" target="_blank" rel="noopener">PDF 열기<span class="vh"> 한국사 답안지, 새 탭</span></a><a class="link" href="./?practice=hist#setup" data-app>한국사 시험 설정</a></li>
-    <li><h3>탐구</h3><p>통합사회와 통합과학 각각 25문항, 40분<small>4교시 15:35~16:15, 16:30~17:10</small></p><a class="btn sm" href="pdf/suneung-tamgu.pdf" target="_blank" rel="noopener">PDF 열기<span class="vh"> 탐구 답안지, 새 탭</span></a><a class="link" href="./?practice=fourth#setup" data-app>4교시 시험 설정</a></li>
-  </ul>
+<section id="make" aria-labelledby="make-title"><div class="wrap make">
+  <form id="make-form" autocomplete="off">
+    <h2 id="make-title" class="vh">답안지 고르기</h2>
+    <fieldset aria-describedby="year-help"><legend>시험지의 학년도</legend>
+      <div class="picks">
+        <label class="pick"><input type="radio" name="year" value="y28" checked><span><b>2028학년도</b></span></label>
+        <label class="pick"><input type="radio" name="year" value="y27"><span><b>2027학년도까지</b></span></label>
+      </div>
+      <p class="help" id="year-help">수학 단답형은 2027학년도까지 16~22번과 29~30번, 2028학년도 공개 예시문항은 22~30번입니다. 탐구는 2027학년도까지 과목마다 20문항, 2028학년도는 25문항입니다.</p>
+    </fieldset>
+    <fieldset><legend>과목</legend>
+      <div class="picks">
+        <label class="pick"><input type="checkbox" name="subject" value="kor" checked><span><b>국어</b><small>45문항, 80분</small></span></label>
+        <label class="pick"><input type="checkbox" name="subject" value="math"><span><b>수학</b><small>30문항, 100분</small></span></label>
+        <label class="pick"><input type="checkbox" name="subject" value="eng"><span><b>영어</b><small>45문항, 70분</small></span></label>
+        <label class="pick"><input type="checkbox" name="subject" value="hist"><span><b>한국사</b><small>20문항, 30분</small></span></label>
+        <label class="pick"><input type="checkbox" name="subject" value="tam1" data-year="y28"><span><b>통합사회</b><small>25문항, 40분</small></span></label>
+        <label class="pick"><input type="checkbox" name="subject" value="tam2" data-year="y28"><span><b>통합과학</b><small>25문항, 40분</small></span></label>
+        <label class="pick" hidden><input type="checkbox" name="subject" value="tam1" data-year="y27" disabled><span><b>탐구</b><small>20문항, 30분</small></span></label>
+      </div>
+    </fieldset>
+    <div class="copies"><label class="lab" for="make-copies">과목마다 장수</label>
+      <select id="make-copies" name="copies"><option value="1" selected>1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option><option value="5">5장</option><option value="6">6장</option><option value="7">7장</option><option value="8">8장</option><option value="9">9장</option><option value="10">10장</option></select></div>
+    <div class="go"><button class="btn" id="make-print" type="submit">답안지 인쇄</button>
+      <p id="make-status" role="status">국어 1장</p>
+      <p>PDF 파일도 인쇄 창에서 저장합니다. <a href="#print-how">저장하는 방법</a></p>
+      <noscript><p>답안지를 그리려면 자바스크립트가 필요합니다. 브라우저 설정에서 켠 뒤 다시 열어 주세요.</p></noscript></div>
+  </form>
+  <div class="paper"><h3>미리보기 <span id="preview-name">국어 답안지, 45문항</span></h3>
+    <div id="preview"></div>
+    <a class="link" id="make-app" href="./?practice=kor#setup" data-app>국어 시험 설정</a>
+    <p class="help">인쇄한 답안지로 교시 시간을 재며 풀려면 시험 설정으로 갑니다. 무료 가입이 필요합니다.</p>
+  </div>
 </div></section>
 
 <section class="tint" id="print-how" aria-labelledby="print-title"><div class="wrap split">
   <h2 id="print-title">인쇄 설정</h2>
   <dl class="rows">
-    <div><dt>용지</dt><dd>A4, 가로 방향</dd></div>
-    <div><dt>배율</dt><dd>100% 또는 '실제 크기'로 둡니다. 프린터가 가장자리를 찍지 못해 테두리가 잘리면 '용지에 맞춤'으로 바꿉니다. 칸이 조금 작아져도 연습에는 문제가 없습니다.</dd></div>
+    <div><dt>용지</dt><dd>A4, 가로 방향입니다. 인쇄 창에 세로로 나오면 방향을 가로로 바꿉니다.</dd></div>
+    <div><dt>배율</dt><dd>100% 또는 '기본값'으로 둡니다. 테두리가 잘리면 '용지에 맞춤'으로 바꿉니다. 칸이 조금 작아져도 연습에는 문제가 없습니다.</dd></div>
     <div><dt>면</dt><dd>단면으로 인쇄합니다. 사인펜 잉크가 뒷면에 비칠 수 있습니다.</dd></div>
-    <div><dt>장수</dt><dd>한 과목에 한 장입니다. 통합사회와 통합과학은 답안지가 따로 있으므로 탐구는 두 장을 인쇄합니다.</dd></div>
-    <div><dt>휴대폰</dt><dd>PDF를 연 뒤 공유 메뉴에서 인쇄를 고르거나, 파일로 저장해 프린터가 있는 곳에서 엽니다.</dd></div>
+    <div><dt>PDF로 저장</dt><dd>컴퓨터와 안드로이드 Chrome은 인쇄 창의 프린터 자리에서 'PDF로 저장'을 고릅니다. 아이폰과 아이패드는 인쇄 화면의 공유 단추를 누른 뒤 '파일에 저장'을 고릅니다.</dd></div>
+    <div><dt>인쇄 창이 안 뜰 때</dt><dd>카카오톡이나 네이버 같은 앱 안에서 열면 인쇄가 되지 않을 수 있습니다. 주소를 복사해 Safari나 Chrome에서 여세요.</dd></div>
   </dl>
 </div></section>
 
-<section aria-labelledby="year-title"><div class="wrap split">
-  <div><h2 id="year-title">학년도마다 다른 칸</h2><p class="intro">가지고 있는 시험지의 학년도를 먼저 확인합니다.</p></div>
-  <dl class="rows">
-    <div><dt>국어, 영어, 한국사</dt><dd>2027학년도와 2028학년도의 문항 수와 시험 시간이 같습니다.</dd></div>
-    <div><dt>수학 단답형</dt><dd>2027학년도까지는 16~22번과 29~30번, 2028학년도 공개 예시문항은 22~30번이 단답형입니다. 답안지의 단답형 자리가 시험지와 맞는지 확인하고 쓰세요.</dd></div>
-    <div><dt>탐구 문항 수</dt><dd>2027학년도까지는 과목마다 20문항, 2028학년도 통합사회와 통합과학은 각각 25문항입니다. 답안지의 마지막 번호를 확인하고 쓰세요.</dd></div>
-    <div><dt>학년도별 답안지</dt><dd>무료로 가입하면 <a href="./#print" data-app>인쇄용 OMR 메뉴</a>에서 2027학년도와 2028학년도 배열을 골라 인쇄할 수 있습니다.</dd></div>
-  </dl>
-</div></section>
-
-<section class="tint" aria-labelledby="mark-title"><div class="wrap">
+<section aria-labelledby="mark-title"><div class="wrap">
   <h2 id="mark-title">마킹 방법</h2>
   <p class="intro">검은색 컴퓨터용 사인펜으로 한 문항에 한 칸만 칠합니다.</p>
   <ol class="marks">
@@ -195,20 +143,20 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <p class="src">수학 단답형의 정답이 한 자리 수이면 십의 자리에 0을 칠해도 인정됩니다. 참고 자료 <a href="https://www.goe.go.kr/resource/goe/na/bbs_2675/2026/07/4a580487-f61a-43df-8675-ab378e391777.pdf" target="_blank" rel="noopener noreferrer">2027학년도 수능 시행세부계획</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=148938778" target="_blank" rel="noopener noreferrer">2028학년도 시험 체제</a>, <a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">2028 예시문항 자료집과 시간표(안)</a></p>
 </div></section>
 
-<section class="faq" aria-labelledby="faq"><div class="wrap split">
+<section class="tint" aria-labelledby="faq"><div class="wrap split">
   <h2 id="faq">자주 묻는 질문</h2>
   <div>
     <details><summary>평가원 공식 답안지인가요?</summary><p>아니요. 수능실전이 따로 만든 연습용 양식입니다. 공식 양식은 한국교육과정평가원이 공개하는 대학수학능력시험 실시요강의 답안지 연습용 자료에서 확인할 수 있습니다.</p></details>
-    <details><summary>2028학년도 수능 답안지도 이 모양인가요?</summary><p>알 수 없습니다. 2026년 12월 24일까지 공개된 2028학년도 답안지 도안을 찾지 못했습니다. 이 PDF는 칸을 칠하는 연습과 시간 배분 연습에 쓰세요.</p></details>
+    <details><summary>2028학년도 수능 답안지도 이 모양인가요?</summary><p>알 수 없습니다. 2026년 12월 24일까지 공개된 2028학년도 답안지 도안을 찾지 못했습니다. 문항 수는 발표된 시험 체제에, 수학의 객관식과 단답형 번호는 공개 예시문항에 맞췄습니다. 칸을 칠하는 연습과 시간 배분 연습에 쓰세요.</p></details>
     <details><summary>어떤 펜으로 칠하나요?</summary><p>수능 답안지에는 검은색 컴퓨터용 사인펜을 씁니다. 잘못 칠한 칸은 흰색 수정테이프로 고칠 수 있습니다. 2027학년도 수능 시행세부계획 기준입니다.</p></details>
-    <details><summary>인쇄한 답안지를 휴대폰으로 찍으면 채점되나요?</summary><p>이 PDF는 사진 채점용이 아닙니다. 종이로 푼 답은 앱에 번호로 넣어 채점합니다. 사진 채점은 학원용에서 학생 이름을 찍어 인쇄한 답안지로 합니다.</p></details>
+    <details><summary>인쇄한 답안지를 휴대폰으로 찍으면 채점되나요?</summary><p>이 답안지는 사진 채점용이 아닙니다. 종이로 푼 답은 앱에 번호로 넣어 채점합니다. 사진 채점은 학원용에서 학생 이름을 찍어 인쇄한 답안지로 합니다.</p></details>
     <p class="intro">학원에서 반 시험을 채점한다면 <a href="academy.html">학원용 안내</a>에서 이름 찍힌 답안지와 사진 채점을 볼 수 있습니다.</p>
   </div>
 </div></section>
 
 <section class="cta" aria-labelledby="go"><div class="wrap">
-  <div><h2 id="go">시험 시간에 맞춘 연습</h2><p>인쇄한 답안지로 교시 시간을 재며 풉니다. 시험장 소리와 안내방송, 아날로그 시계가 나오고 끝나면 답을 넣어 채점합니다. 무료 가입이 필요합니다.</p></div>
-  <div class="btnrow"><a class="btn" href="./?practice=kor#setup" data-app>국어 시험 설정</a><a class="btn line" href="2028.html">2028 시간표</a></div>
+  <div><h2 id="go">시험 시각에 맞춘 연습</h2><p>답안지를 책상에 놓고 예비령부터 종료령까지 종소리에 맞춰 풉니다. 종소리는 가입하지 않아도 들을 수 있습니다.</p></div>
+  <div class="btnrow"><a class="btn" href="sound.html">수능 타종 소리</a><a class="btn line" href="2028.html">2028 시간표</a></div>
 </div></section>
 </main>
 
@@ -219,6 +167,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <a href="privacy.html">개인정보 처리방침</a>
   <a href="terms.html">이용약관</a>
 </footer>
-<script type="module">import { publicPage } from './intro/public-page.js'; publicPage();</script>
+<div id="sheets" aria-hidden="true"></div>
+<script type="module" src="intro/omr-print.js"></script>
 </body>
 </html>
