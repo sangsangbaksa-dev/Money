@@ -3,15 +3,24 @@
 import { toNum } from './_answer.js';
 
 export const bare = s => String(s).toLowerCase().replace(/[\s,'"‘’“”?()·]|\.(?!\d)/g, '');
+// 보기끼리 견줄 때 쓰는 모양. its와 it's, 2(x+1)과 2x+1, Co와 CO는 서로 다른 보기라 괄호·쉼표·대문자를 지우지 않아요. 띄어쓰기를 묻는 문항은 띄어쓰기도 봐요
+const shapeOf = (s, gap) => String(s).trim().replace(/[‘’]/g, "'").replace(/^["'“”]+|["'“”]+$|[.。]$/g, '').replace(/\s+/g, gap ? ' ' : '');
+export const isGap = q => /띄어/.test(String(q ?? ''));
+export const placeSame = (v, choices, q) => { const k = shapeOf(v, isGap(q)); return choices.map((c, i) => (shapeOf(c, isGap(q)) === k ? i + 1 : 0)).filter(Boolean); };
+export const allDiffer = (choices, q) => new Set(choices.map(c => shapeOf(c, isGap(q)))).size === choices.length;
 const lit = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ───────── 1) 빈칸 ─────────
-// 빈칸으로 볼 수 있는 표시: ____, (   ), [   ], □, ○○, (A), (가), ㉠
-const MARK = /_{2,}|＿+|(?<!\w)_(?!\w)|[([{（〔【]\s*[)\]}）〕】]|[□☐▢◯]|[○●]{2,}|…{2,}|-{4,}|[([]\s*(?:[A-E]|[가-마])\s*[)\]]|[㉠-㉭ⓐ-ⓩ]/;
+// 빈칸으로 볼 수 있는 표시: ____, (   ), [   ], (?), □, ○○, (A), (가), ㉠
+const MARK = /_{2,}|[([]\s*\?\s*[)\]]|〈\s*〉|<\s{2,}>|‘\s+’|“\s+”|＿+|(?<!\w)_(?!\w)|[([{（〔【]\s*[)\]}）〕】]|[□☐▢◯]|[○●]{2,}|…{2,}|-{4,}|[([]\s*(?:[A-E]|[가-마])\s*[)\]]|[㉠-㉭ⓐ-ⓩ]/;
 const LABEL = /빈\s*칸\s*(?:[([]?\s*(?:[㉠-㉭ⓐ-ⓩ]|[A-E](?![A-Za-z])|(?<=[([]\s*)[가-마](?=\s*[)\]]))\s*[)\]]?\s*(?:,|와|과|·)?\s*)*/g; // "빈칸 (가)에"의 (가)는 이름이지 빈칸이 아니에요
+const NAMED = /빈\s*칸\s*((?:(?:[A-EX-Z](?![A-Za-z])|[①-⑤]|\([1-5]\))\s*(?:,|와|과|·)?\s*)+)/g; // "빈칸 A, B에", "빈칸 ①에"
 const JOSA = '(?:은|는|이|가|을|를|의|에|에서|에게|로|으로|와|과|도|만|라는|이라는|라고|이라고|이다|이며|이고|였다|이었다|입니다)';
 const BLANK = '_____';
-export const hasBlank = q => MARK.test(String(q).replace(LABEL, ' '));
+export function hasBlank(q) {
+  const s = String(q), names = [...s.matchAll(NAMED)].flatMap(m => m[1].match(/[A-EX-Z①-⑤]|\([1-5]\)/g) || []), rest = s.replace(NAMED, ' ').replace(LABEL, ' ');
+  return MARK.test(rest) || names.some(n => new RegExp(/[A-Z]/.test(n) ? `(?<=[a-z가-힣,;]\\s*)${n}(?![A-Za-z])|(?<![A-Za-z])${n}(?=[가-힣])` : lit(n)).test(rest)); // "He studied hard, A he passed"처럼 이름만 적은 빈칸
+}
 // "빈칸"을 묻는데 빈칸이 없는 문항. 정답이 글에 낱말로 딱 한 번 적혀 있으면 그 자리를 비우고, 아니면 버려요(null)
 export function fixBlank(x) {
   const said = /빈\s*칸/.test(x.q) || (/괄호/.test(x.q) && !/[([]/.test(x.q)), asks = said || /들어갈|알맞은 (?:말|낱말|단어|표현|형태|동사|전치사|접속사|관계)/.test(x.q);
@@ -37,10 +46,12 @@ export function twoRight(x, unit = '') {
 }
 
 // ───────── 3) 지어낸 사료 ─────────
-export const isFact = s => /한국사|역사|세계사|동아시아|사회|윤리|지리|정치|경제|(?<!문)법|문화/.test(String(s ?? ''));
+export const isFact = s => /한국사|역사|세계사|동아시아|사회|윤리|지리|정치|경제|(?<![문화어작])법|문화/.test(String(s ?? ''));
 const isPast = s => /한국사|역사|세계사|동아시아/.test(String(s ?? ''));
 export const FACT = '사건·인물·단체·책의 이름과 연도는 교과서에 나오는 확실한 것만 써요. 조금이라도 헷갈리는 이름은 빼요. 사료, 선언문, 신문 기사를 옮겨 적은 것처럼 지어내지 않아요. 따옴표로 긴 글을 인용하거나 (중략)을 쓰지 말고, 사실을 설명하는 문장으로 물어요. 적힌 단원 밖의 사건을 묻지 않아요(동학 농민 운동이면 을미의병은 묻지 않아요).';
-const fakeQuote = (q, subject) => (isFact(subject) && /[([]\s*(?:중략|전략|후략|하략)\s*[)\]]/.test(q)) || (isPast(subject) && /[“"「『][^”"」』\n]{40,}[”"」』]/.test(q));
+// 따옴표는 여는 것과 닫는 것을 차례대로 짝지어요. "가"와 "나" 사이의 글을 인용으로 보지 않게요
+const longQuote = q => [...q.matchAll(/“([^”\n]*)”|"([^"\n]*)"|「([^」\n]*)」|『([^』\n]*)』/g)].some(m => (m[1] ?? m[2] ?? m[3] ?? m[4]).length >= 40);
+const fakeQuote = (q, subject) => (isFact(subject) && /[([]\s*(?:중략|전략|후략|하략)\s*[)\]]/.test(q)) || (isPast(subject) && longQuote(q));
 
 // 검산에 보내기 전에 고칠 것은 고치고, 못 쓸 문항은 버려요(null)
 export function ready(x, meta) {
@@ -49,7 +60,8 @@ export function ready(x, meta) {
 
 // ───────── 4) 풀이 ─────────
 // 풀다가 고쳐 쓴 흔적이나 혼잣말. "잘못 계산하면 5가 나와요"처럼 오답을 설명하는 말은 걸리지 않게 해요
-const TALK = /아니라[^.\n]*아니라|(?:^|[\s(,.])(?:아니,|아니다,|잠깐|잠시만|음[,.…]|(?:흠|아차|어라)(?![가-힣]))|다시 (?:계산|풀어|풀|구하|구해|세어|세|생각|검토)(?:하면|해 ?보면|해 ?보니|보면|보니|면|해야|하자)|(?:계산|풀이)(?:이|가)? 틀렸|잘못 (?:계산|생각|구|세|적|썼|봤)(?:했|었|았|네|음|은 것)|착각했|정정(?:하면|합니다|해요)|재계산|재검토|(?:맞나|인가|일까|아닌가|되나|맞을까)\?|이상하(?:다|네|므로)|\b(?:[Ww]ait|[Hh]mm|[Aa]ctually|[Ll]et me)\b/;
+// 바르게 쓴 말도 있어요: "1882년이 아니라 1884년이고, 온건 개화파가 아니라 급진 개화파", "물체가 잠깐 멈춰요", "부호가 양, 음, 양", "잘못 계산했을 때", let me know, wait for
+const TALK = /아니라[^.,\n]{0,12}아니라|(?:^|[\s(,.])(?:아니,|아니다,|(?:잠깐|잠시)만?(?:요|[,.!…])|(?:흠|아차|어라)(?![가-힣]))|(?:^|[.!?\n]\s*)음[,.…]|다시 (?:계산|풀어|풀|구하|구해|세어|세|생각|검토)(?:하면|해 ?보면|해 ?보니|보면|보니|면|해야|하자)|(?:계산|풀이)(?:이|가)? 틀렸(?!을|다면|던)|잘못 (?:(?:계산|생각|구|세|적|썼|봤)(?:했|었|았)(?!을|다면|던)|(?:계산|생각|구|세|적|썼|봤)(?:네|음|은 것))|착각했(?!을|다면|던)|정정(?:하면|합니다|해요)|재계산|재검토|(?:맞나|인가|일까|아닌가|되나|맞을까)\?(?!["'”’])|이상하(?:다|네|므로)|\b[Hh]mm\b|\b[Ww]ait[,.!…]|(?:^|[.!?\n]\s*)(?:Actually,|Let me (?:re|check|think|see|try|verify|calc))/;
 export const talky = t => TALK.test(String(t ?? ''));
 const sentences = t => String(t).split(/(?<=[.!?。])\s+|\n+/).map(s => s.trim()).filter(Boolean);
 // 숫자만으로 된 식의 값. 읽을 수 없으면 NaN
@@ -107,7 +119,7 @@ const rand = seed => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul
 // 순서에 뜻이 있는 보기(크기 순 숫자, ㄱ·ㄴ 조합, 모두/없다, 순서 배열)와 번호로 보기를 가리키는 글은 그대로 둬요
 export function movable(x) {
   const c = x.choices || []; if (c.length !== 5) return false;
-  if (/[①-⑤]|[1-5]\s*번(?!째)|(?:첫|두|세|네|다섯) ?번째 (?:보기|선택지)|마지막 (?:보기|선택지)/.test(`${x.q}\n${x.explain || ''}\n${c.join('\n')}`)) return false;
+  if (/[①-⑤]|[1-5]\s*번(?!째)|(?:보기|선택지)\s*\(?[1-5](?!\d)|(?<!\d)[1-5]\)\s*(?:은|는|이|가|을|를|의|도|처럼)(?![가-힣])|(?:첫|두|세|네|다섯) ?번째 (?:보기|선택지)|마지막 (?:보기|선택지)/.test(`${x.q}\n${x.explain || ''}\n${c.join('\n')}`)) return false;
   if (c.filter(v => Number.isFinite(toNum(v)) || /^[-−(√]?\s*[\dπ√]/.test(v)).length >= 3) return false;
   return !c.some(v => /(?:^|[\s,·])[ㄱ-ㅎ](?=$|[\s,·])|[ⓐ-ⓩ㉠-㉭]/.test(v) || /모두|전부|^위의? |^(?:정답|해당)|^[([]?[A-E가-마][)\]]?\s*[-–→]/.test(v) || (v.length <= 14 && /없(?:다|음|습니다|어요)/.test(v)));
 }

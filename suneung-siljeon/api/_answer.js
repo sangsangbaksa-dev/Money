@@ -161,7 +161,8 @@ export const toNum = v => {
   if (f) return +f[3] ? (f[1] ? -1 : 1) * f[2] / f[3] : NaN;
   return /^-?\d+(?:\.\d+)?$/.test(t) ? +t : NaN;
 };
-export const sameValue = (a, b) => { const x = tidy(a), y = tidy(b); if (!x || !y) return false; if (x === y) return true; const m = toNum(a), n = toNum(b); return Number.isFinite(m) && Number.isFinite(n) && Math.abs(m - n) < 1e-6; };
+const unitOf = t => /\d(cm|mm|km|kg|m|g|%)$/.exec(t)?.[1] || ''; // 5 g과 5 kg은 다른 값이에요
+export const sameValue = (a, b) => { const x = tidy(a), y = tidy(b); if (!x || !y) return false; if (x === y) return true; const u = unitOf(x), w = unitOf(y); if (u && w && u !== w) return false; const m = toNum(a), n = toNum(b); return Number.isFinite(m) && Number.isFinite(n) && Math.abs(m - n) < 1e-6; };
 // 풀이에서 나온 값과 고른 보기가 같은지. ok · other(다른 보기와 같음) · dup(같은 값의 보기가 둘) · none(보기에 없는 값) · ''(알 수 없음)
 export function pickCheck(value, choices, n) {
   if (!tidy(value) || choices?.length !== 5) return { why: '' };
