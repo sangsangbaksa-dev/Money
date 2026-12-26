@@ -59,7 +59,7 @@ export function examEdit({ org, cls, exam: x0, back }, io = A) {
       <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"></label>
       <label>문항 수<input name="n" type="number" min="1" max="100" value="${x.n}" required></label></div>
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-    <label>정답 <small class="muted">객관식(보기 4개, 5개)만 채점. 숫자만 이어서 입력하거나 번호가 있는 정답표(1. ③ 2. ⑤)를 붙여 넣기</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
+    <label>정답 <small class="muted">객관식(보기 4개, 5개)만 채점, 수학 단답형 제외. 숫자만 이어서 입력하거나 번호가 있는 정답표(1. ③ 2. ⑤)를 붙여 넣기</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
     <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>

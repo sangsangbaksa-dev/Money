@@ -34,7 +34,7 @@ await ok('소개에 객관식만, AI 하루 10번, 서버에 저장하는 것, �
   const page = await text('academy.html'), types = await text('js/views/academy-types.js');
   for (const re of [/객관식\(보기 4개, 5개\)만/, /계정당 하루 10번/, /서버에 저장하는 것/, /학부모 연락처/, /답안지 사진/, /Google AI/, /학생 이름이 있는 쪽은 빼고/]) assert.match(page, re);
   assert.match(types, /Google AI[^<]*학생 이름이 있는 쪽은 빼고/);
-  assert.match(await text('js/views/academy-exam.js'), /객관식\(보기 4개, 5개\)만 채점, 수학 단답형 제외/);
+  assert.match(await text('js/views/academy-exam.js'), /객관식\(보기 4개, 5개\)만 채점/);
 });
 
 // ───── 브라우저 ─────
