@@ -97,7 +97,7 @@ export const plainText = v => plainMath(v).replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t
 // ───────── 2) JSON 읽기 ─────────
 // "\frac"을 한 번만 적으면 JSON이 \f(쪽 넘김)로 읽어요. 수식 이름이 이어질 때만 되돌려요
 const back = s => s.replace(/\f(?=rac|orall)/g, '\\f').replace(/\t(?=imes|heta|ext|riangle|herefore|an[^a-z]|o[^a-z])/g, '\\t').replace(/\x08(?=eta|ar\W|inom|oxed|egin|ecause)/g, '\\b').replace(/\r(?=ight|ho\W)/g, '\\r').replace(/\n(?=eq\W|otin\W|abla\W)/g, '\\n');
-const deep = (v, f, d = 0) => (typeof v === 'string' ? f(v) : d > 6 || !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(x => deep(x, f, d + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f, d + 1)])));
+export const deep = (v, f, d = 0) => (typeof v === 'string' ? f(v) : d > 6 || !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(x => deep(x, f, d + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f, d + 1)])));
 // 잘린 JSON에서 끝까지 적힌 항목만 살려요({"cards":[{…},{…},{"fro → 앞 두 장)
 function salvage(t) {
   const st = []; let str = false, end = -1, tail = '';
@@ -158,11 +158,11 @@ export const toNum = v => {
   if (f) return +f[3] ? (f[1] ? -1 : 1) * f[2] / f[3] : NaN;
   return /^-?\d+(?:\.\d+)?$/.test(t) ? +t : NaN;
 };
-const same = (a, b) => { const x = tidy(a), y = tidy(b); if (!x || !y) return false; if (x === y) return true; const m = toNum(a), n = toNum(b); return Number.isFinite(m) && Number.isFinite(n) && Math.abs(m - n) < 1e-6; };
+export const sameValue = (a, b) => { const x = tidy(a), y = tidy(b); if (!x || !y) return false; if (x === y) return true; const m = toNum(a), n = toNum(b); return Number.isFinite(m) && Number.isFinite(n) && Math.abs(m - n) < 1e-6; };
 // 풀이에서 나온 값과 고른 보기가 같은지. ok · other(다른 보기와 같음) · dup(같은 값의 보기가 둘) · none(보기에 없는 값) · ''(알 수 없음)
 export function pickCheck(value, choices, n) {
   if (!tidy(value) || choices?.length !== 5) return { why: '' };
-  const hit = choices.map((c, i) => (same(value, c) ? i + 1 : 0)).filter(Boolean);
+  const hit = choices.map((c, i) => (sameValue(value, c) ? i + 1 : 0)).filter(Boolean);
   if (hit.length > 1) return { why: 'dup' };
   if (hit[0] === n) return { why: 'ok' };
   if (hit.length) return { why: 'other', at: hit[0] };
@@ -180,7 +180,7 @@ function answerOf(s) {
 // "정답: 3"이 3번 보기인지 값 3인지 가려요. 풀이에서 나온 값(v)이 있으면 그것과 맞는 쪽, 없으면 보기에 그 값이 있는지로 봐요
 function pickNo(a, list, v) {
   if (!a?.v || !list) return a;
-  const at = w => list.findIndex(c => same(w, c)) + 1, no = /^[1-5]$/.test(a.v) ? +a.v : 0, byVal = at(a.v), out = v ? at(v) : 0;
+  const at = w => list.findIndex(c => sameValue(w, c)) + 1, no = /^[1-5]$/.test(a.v) ? +a.v : 0, byVal = at(a.v), out = v ? at(v) : 0;
   if (out && (out === no || out === byVal)) return { n: out };
   if (v && out) return a; // 번호로 봐도 값으로 봐도 풀이와 다름
   return no && !byVal ? { n: no } : byVal && (!no || no === byVal) ? { n: byVal } : a;
@@ -196,6 +196,7 @@ export const NOTE = {
   other: '확인 필요: 풀이에서 나온 값과 고른 정답이 서로 다릅니다. 직접 계산해서 확인해 주세요.',
   none: '확인 필요: 풀이에서 나온 값이 보기에 없습니다. 계산이 틀렸을 수 있으니 직접 확인해 주세요.',
   practice: '확인 필요: 이 문제의 풀이와 정답이 서로 다릅니다. 직접 풀어 본 뒤 비교해 주세요.',
+  unsure: '확인 필요: 이 문제는 정답을 검산하지 못했습니다. 직접 풀어 본 뒤 비교해 주세요.',
 };
 const drop = s => s.replace(/^[ \t*]*(?:검산[ \t*]*[:：].*|보기[ \t*]*[:：][^\n]*①.*)(?:\n|$)/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 // 문제 하나의 풀이(s)와 보기(list)를 봐요
@@ -210,24 +211,31 @@ const SWAP = /(문제|문항|보기|선택지)(을|를) (바꿔|바꾸겠|바꿉
 function practice(s) {
   const [q, ...r] = s.split(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), sol = r.join('\n'), list = choicesOf(q), bad = !!sol && (SWAP.test(sol) || BAD.has(judge(sol, list)));
   const a = sol && list ? pickNo(answerOf(sol), list, rowOf(sol, '검산')) : null;
-  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(a?.n ? showNo(sol, a.n, list) : sol)}` : s.trim(), bad, open: !sol };
+  return { text: sol ? `${q.trim()}\n---\n${bad ? NOTE.practice + '\n' : ''}${drop(a?.n ? showNo(sol, a.n, list) : sol)}` : s.trim(), bad, open: !sol, item: bad ? null : itemOf(q, sol, list) };
 }
+// 새로 만든 문제를 검산(_check.js)에 보낼 모양: { q, choices, answer } 또는 단답형 { q, value }. 보기나 정답을 읽을 수 없으면 null
+function itemOf(s, sol, list) {
+  const q = s.split(/^[ \t*#]*(?:\d\.[ \t*]*)?(?:확인 문항|비슷한 (?:연습 )?문제)[ \t*]*[:：]?[ \t*]*/m).at(-1).trim(), a = pickNo(answerOf(sol), list, rowOf(sol, '검산')), at = q.lastIndexOf('①'), explain = drop(sol);
+  if (list) return a?.n && at > 0 ? { q: q.slice(0, at).trim(), choices: list.map(c => c.replace(/\*+/g, '').trim()), answer: a.n, explain } : null;
+  return a?.v && at < 0 && q ? { q, choices: null, value: a.v, explain } : null;
+}
+export const PRAC = /\n[ \t*#]*(?:4\.[ \t*]*비슷한|비슷한 (?:연습 )?문제[ \t*]*[:：])/; // 오답 해설에서 연습 문제가 시작되는 곳
 // 글로 받은 풀이를 확인하고, 확인용 줄(검산·보기)은 지워요. why가 있으면 한 번 더 풀거나 안내를 붙여요
 export function checkSolve(kind, text, key = '') {
-  if (kind === 'similar') { const p = practice(text); return { text: p.text, why: p.bad ? 'practice' : p.open ? 'open' : '' }; }
+  if (kind === 'similar') { const p = practice(text); return { text: p.text, why: p.bad ? 'practice' : p.open ? 'open' : '', item: p.item }; }
   if (kind === 'photosolve') {
     const [head, ...r] = text.split(/\n[ \t]*={2,}[ \t]*(?:\n|$)/), rest = r.join('\n').trim();
     const list = choicesOf(rowOf(head, '보기')), a = pickNo(answerOf(head), list, rowOf(head, '검산')), j = judge(head, list), why = BAD.has(j) ? (j === 'none' ? 'none' : 'other') : '';
     const sim = rest ? practice(rest) : null;
-    return { text: drop(list && a?.n ? showNo(head, a.n, list, true) : head) + (why ? `\n${NOTE[why]}` : '') + (sim && !sim.open ? `\n===\n${sim.text}` : ''), why, ans: a };
+    return { text: drop(list && a?.n ? showNo(head, a.n, list, true) : head) + (why ? `\n${NOTE[why]}` : '') + (sim && !sim.open ? `\n===\n${sim.text}` : ''), why, ans: a, item: sim && !sim.open ? sim.item : undefined };
   }
   // explain: 채점에 쓴 정답(key)과도 견줘요
   const i = text.search(/\n[ \t]*-{3,}[ \t]*(?:\n|$)/), head = i < 0 ? text : text.slice(0, i), tail = i < 0 ? '' : text.slice(i);
-  const core = head.split(/\n[ \t*#]*4\.[ \t]*비슷한/)[0]; // 연습 문제의 정답을 원래 문제의 정답으로 읽지 않게
+  const core = head.split(PRAC)[0]; // 연습 문제의 정답을 원래 문제의 정답으로 읽지 않게
   const list = choicesOf(rowOf(core, '보기')), j = judge(core, list), k = String(key).trim(); let a = pickNo(answerOf(core), list, rowOf(core, '검산'));
   if (a?.v && list) a = null; // 객관식인데 몇 번인지 알 수 없으면 견주지 않아요
   const off = a && /^\d{1,4}$/.test(k) && (a.n ? /^[1-5]$/.test(k) && a.n !== +k : toNum(a.v) !== +k && (+k > 5 || /^[1-5]$/.test(a.v))), why = off ? 'key' : BAD.has(j) ? (j === 'none' ? 'none' : 'other') : '';
   const show = a?.n ? CIR[a.n - 1] : a?.v, keyShow = a?.n ? CIR[+k - 1] : k;
   const note = why === 'key' ? `확인 필요: 이 풀이의 답(${show})이 채점에 쓴 정답(${keyShow})과 다릅니다. 정답표와 해설지를 먼저 확인해 주세요.` : NOTE[why];
-  return { text: (note ? note + '\n\n' : '') + drop(head) + drop(tail).replace(/^-{3,}/, '\n---'), why, ans: a };
+  return { text: (note ? note + '\n\n' : '') + drop(head) + drop(tail).replace(/^-{3,}/, '\n---'), why, ans: a, item: PRAC.test(head) && tail ? practice(text.slice(head.search(PRAC))).item : undefined };
 }

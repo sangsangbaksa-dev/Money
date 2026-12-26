@@ -7,7 +7,7 @@ globalThis.fetch = async (u, o) => { assert.equal(new URL(String(u)).hostname, '
 const ok = (v, finishReason = 'STOP') => new Response(JSON.stringify({ candidates: [{ finishReason, content: { parts: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] } }] })), no = status => new Response('{}', { status });
 const { default: h, build } = await import('../api/ai.js');
 const post = async (kind, payload, replies) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid: 'u' + ++seq } }, res); out.left = queue.length; return out; };
-const ask = i => sent[i].contents[0].parts.at(-1).text, text = (kind, p, reply) => post(kind, { ...p, seq: ++seq }, [ok(reply)]).then(r => r.body.text);
+const ask = i => sent[i].contents[0].parts.at(-1).text, text = (kind, p, ...reply) => post(kind, { ...p, seq: ++seq }, reply.map(x => ok(x))).then(r => r.body.text);
 let pass = 0, fail = 0; const t = async (name, fn) => { try { await fn(); pass++; console.log(`  ok   ${name}`); } catch (e) { fail++; console.log(`  FAIL ${name}: ${String(e.message).split('\n').slice(0, 4).join(' ')}`); } };
 
 // ───── 1. 개념 퀴즈 ─────
@@ -18,7 +18,7 @@ const good = i => M(`2^x=${2 ** (i + 1)}일 때 x의 값은?`, ['1', '2', '3', '
 const SUM13 = v => M('4^x-2^(x+1)+3, 0<=x<=2 의 최댓값과 최솟값의 합은?', ['5', '6', '7', '8', '9'], v, 3), MOVE5 = M('a^x를 y축 대칭 후 m 평행이동하면 (1/3)^(x-2)일 때 a+m은?', ['4/3', '5/3', '2', '7/3', '8/3'], '5', 3), PQ = M('log_2 x와 log_2(8-x)의 그래프에서 PQ의 최댓값은?', ['1', '2', '3', '4', '6'], '3', 3);
 await t('풀이 → 값 → 보기 → 정답 차례로 쓰게 하고, 검산에는 정답을 알려 주지 않음', async () => {
   const r = await post('quiz', math(), [ok({ questions: [0, 1, 2, 3, 4].map(good) }), ok({ items: [1, 2, 3, 4, 5].map(n => V(n, [n], String(n))) })]);
-  assert.equal(r.body.questions.length, 5); assert.equal(r.body.check, undefined); assert.equal(sent.length, 2); assert.match(r.headers['X-AI'], /calls=2 .*quiz=5\/5/);
+  assert.equal(r.body.questions.length, 5); assert.equal(r.body.check, undefined); assert.equal(sent.length, 2); assert.match(r.headers['X-AI'], /calls=2 .*check=5\/5/);
   assert.deepEqual(Object.keys(sent[0].generationConfig.responseSchema.properties.questions.items.properties), ['q', 'work', 'value', 'choices', 'answer', 'explain']);
   assert.ok(/2\^x=8일 때/.test(ask(1)) && !/"answer"|explain|정답은|t로 놓고/.test(ask(1))); assert.deepEqual(sent[1].generationConfig.thinkingConfig, { thinkingLevel: 'medium' });
   assert.deepEqual(Object.keys(r.body.questions[0]), ['q', 'choices', 'answer', 'explain']);
@@ -56,13 +56,13 @@ await t('해설에 풀이가 없으면 풀이를 붙이고, 번호가 어긋난 
 });
 
 // ───── 2·7. 비슷한 문제, 오개념 풀이 ─────
-await t('비슷한 문제: "정답: 3"이 보기 번호면 확인 필요를 붙이지 않고 한 번만 부름', async () => {
-  const r = await post('similar', { subject: '수학', q: ++seq, answer: '2', unit: '여사건의 확률' }, [ok('흰 공이 나올 확률은?\n① 7/11 ② 8/11 ③ 9/11 ④ 10/11 ⑤ 1\n---\n1) 1-2/11=9/11이에요.\n검산: 9/11\n정답: 3')]); assert.equal(sent.length, 1); assert.equal(r.body.check, undefined); assert.ok(r.body.text.endsWith('정답: ③ (9/11)') && !r.body.text.includes('확인 필요'));
+await t('비슷한 문제: "정답: 3"이 보기 번호면 확인 필요를 붙이지 않고 다시 만들지 않음', async () => {
+  const r = await post('similar', { subject: '수학', q: ++seq, answer: '2', unit: '여사건의 확률' }, [ok('흰 공이 나올 확률은?\n① 7/11 ② 8/11 ③ 9/11 ④ 10/11 ⑤ 1\n---\n1) 1-2/11=9/11이에요.\n검산: 9/11\n정답: 3'), ok({ items: [V(1, [3], '9/11')] })]); assert.equal(sent.length, 2); assert.equal(r.body.check, undefined); assert.ok(r.body.text.endsWith('정답: ③ (9/11)') && !r.body.text.includes('확인 필요'));
 });
 const MIS = { subject: '수학', grade: '고1', type: '이차부등식', q: '이차부등식 x^2-5x+6<0의 해는? ① x<2 ② x>3 ③ 2<x<3 ④ x<2 또는 x>3 ⑤ 해가 없다', right: 3, pick: 4, k: 6, n: 15 };
 await t('오개념 풀이: 지시문을 틀과 나누고, 옮겨 쓴 지시문은 지움', async () => {
   const p = build('misread', MIS).parts[0].text; assert.match(p, /1\. 왜 ④번에 끌렸을까:\n2\. 수업에서 짚을 말:\n3\. 확인 문항:\n---/); assert.ok(!/칠판에 쓸 한두 줄|드러내요/.test(p));
-  const copied = p.split('\n').find(l => l.startsWith('- 확실하지')).slice(2), r = await text('misread', MIS, `1. 왜 ④번에 끌렸을까: 가장 그럴듯한 오해 1~2개. 추측이라는 걸 드러내요.\n부등호를 반대로 본 것 같아요. ${copied}.\n2. 수업에서 짚을 말: 칠판에 쓸 한두 줄.\n(x-2)(x-3)<0이면 2<x<3\n3. 확인 문항: x^2-x-2<0의 해는? ① x<-1 ② -1<x<2 ③ x>2 ④ x<-1 또는 x>2 ⑤ 해가 없다\n---\n(x-2)(x+1)<0이에요.\n검산: -1<x<2\n정답: 2`);
+  const copied = p.split('\n').find(l => l.startsWith('- 확실하지')).slice(2), r = await text('misread', MIS, `1. 왜 ④번에 끌렸을까: 가장 그럴듯한 오해 1~2개. 추측이라는 걸 드러내요.\n부등호를 반대로 본 것 같아요. ${copied}.\n2. 수업에서 짚을 말: 칠판에 쓸 한두 줄.\n(x-2)(x-3)<0이면 2<x<3\n3. 확인 문항: x^2-x-2<0의 해는? ① x<-1 ② -1<x<2 ③ x>2 ④ x<-1 또는 x>2 ⑤ 해가 없다\n---\n(x-2)(x+1)<0이에요.\n검산: -1<x<2\n정답: 2`, { items: [V(1, [2], '-1<x<2')] });
   assert.ok(!/그럴듯한 오해|드러내요|칠판에 쓸|추측으로 써요/.test(r), r); assert.match(r, /끌렸을까:\n부등호를 반대로 본 것 같아요\.\n2\. 수업에서 짚을 말:\n\(x-2\)/); assert.match(r, /정답: ② \(-1<x<2\)$/);
 });
 

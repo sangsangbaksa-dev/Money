@@ -2,6 +2,7 @@
 import { plainMath } from './_answer.js';
 export const clip = (s, n) => (['string', 'number', 'boolean'].includes(typeof s) ? String(s).slice(0, n) : '');
 export const line = (v, n) => clip(v, n).replace(/\s+/g, ' ').trim();
+export const j = v => clip(JSON.stringify(v ?? null), 1500);
 const arr = (a, k) => (Array.isArray(a) ? a : []).slice(0, k).filter(x => x && typeof x === 'object');
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0));
 // 학생이 질문에 적은 전화번호·메일은 AI에 보내기 전에 가려요
