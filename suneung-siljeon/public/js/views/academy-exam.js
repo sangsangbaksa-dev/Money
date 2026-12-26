@@ -176,7 +176,7 @@ function reportHtml(x, st, byR) {
   if (!S.got.length) return `<div class="card"><p class="muted">채점한 학생이 없습니다. 채점 탭에서 답을 입력하면 성적표가 바로 생성됩니다.</p></div>`;
   // 정답을 안 넣은 문항(서술형 등)은 아무도 못 맞혀 0%라 "어려운 문항"에서 빼요
   const keyed = i => +x.answers?.[i] > 0, none = noKeyOf(x), hard = S.rate.map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 5);
-  return `<div class="card"><div class="acstats">${[['응시', `${S.got.length}명`], ['평균', `${S.avg}점`], ['최고', `${S.hi}점`], ['최저', `${S.lo}점`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+  return `<div class="card"><div class="acstats">${[['채점', `${S.got.length}명`], ['평균', `${S.avg}점`], ['최고', `${S.hi}점`], ['최저', `${S.lo}점`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <p class="muted small">만점 ${S.max}점${hard.length ? ` · 정답률이 낮은 문항: ${hard.map(([r, q]) => `${q}번(${r}%)`).join(', ')}` : ''}</p>
     ${none.length ? `<p class="muted small">정답이 없는 문항: ${span(none)}번. 모든 학생이 0점으로 채점되며 틀린 문항과 정답률에서는 제외됩니다. <button class="link" id="acnokey">정답 입력</button></p>` : ''}</div>
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${!keyed(i) ? 'nokey' : r < 50 ? 'low' : ''}" title="${i + 1}번 ${keyed(i) ? r + '%' : '정답 없음'}"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
@@ -188,7 +188,7 @@ function reportHtml(x, st, byR) {
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(L[g.s.id])}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${missOf(x, g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
-    ${st.length > S.got.length ? `<p class="muted small">아직 채점하지 않은 학생: ${st.filter(s => !byR[s.id]).map(s => esc(L[s.id])).join(', ')}</p>` : ''}</div>`;
+    ${st.length > S.got.length ? `<p class="muted small">채점 기록이 없는 학생 ${st.length - S.got.length}명: ${st.filter(s => !byR[s.id]).map(s => esc(L[s.id])).join(', ')}. 성적표·문자·공지의 반 평균과 등수는 채점한 ${S.got.length}명으로 계산합니다.</p>` : ''}</div>`;
 }
 // 반 성적을 엑셀에서 바로 열리는 CSV로(BOM을 붙여야 한글이 안 깨져요). 채점 안 한 학생은 학생 줄 끝에 점수 빈칸
 function saveCsv(cls, x, st, byR) {

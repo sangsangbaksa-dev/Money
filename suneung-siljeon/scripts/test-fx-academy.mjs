@@ -159,6 +159,25 @@ await test('이름 없는 여분 답안지는 답만 읽고 학생을 고르게 
   assert.match(html, /value="11111"/); assert.match(html, /학생을 선택해 주세요/); assert.doesNotMatch(html, / selected>/); P.keepDraft(x.id, { scan: [] });
 });
 
+// ── 누적 성적표: 기록이 없는 칸 ──
+const B = await import('../public/js/views/academy-book.js'), BD = await import('../public/js/domain/academy-book.js');
+await test('누적 성적표: 결시라고 단정하지 않고 "기록 없음", 한 명도 채점하지 않은 시험은 "채점 전"', () => {
+  const X = (id, d, t) => ({ id, exam_date: d, title: t, n: 5, answers: [1, 2, 3, 4, 5] }), S = v => ({ score: v, max: 100, answers: [] });
+  const ex = [X('x5', '2026-12-24', '월말평가'), X('x4', '2026-12-20', '4주차'), X('x3', '2026-12-13', '3주차'), X('x2', '2026-12-06', '2주차'), X('x0', '2026-11-01', '옛 시험')];
+  const data = { exams: [ex[1], ex[3]], results: { x4: { a: S(80) }, x2: { a: S(60), b: S(90), gone: S(10) } } }, h = B.bookHtml(st, data, ex);
+  assert.doesNotMatch(h, /결시|들어오기 전/); assert.equal((h.match(/<td class="acbk-miss">기록 없음<\/td>/g) || []).length, 3, 'b의 4주차, 기록이 없는 c의 두 칸');
+  assert.match(h, /채점 전 시험 2개: 12-13 3주차, 12-24 월말평가/, '옛 시험은 불러오지 않았으니 적지 않음'); assert.match(h, /시험을 보지 않았거나 아직 채점하지 않은/);
+  assert.match(h, /<th>채점<\/th><th class="acbk-miss">2\/3<\/th><th class="acbk-miss">1\/3<\/th>/);
+  // 평균·등수는 기록이 있는 시험만으로 세고, 0점으로 치지 않아요
+  const bk = BD.gradeBook(st, data.exams, data.results), [a, b, c] = bk.rows; assert.deepEqual([a.avg, b.avg, c.avg, a.rank, b.rank, c.rank], [70, 90, null, 2, 1, null]); assert.deepEqual(bk.avg, [75, 80]);
+  assert.equal(BD.bookCsvRows(bk)[0].at(-1), '기록 없는 시험'); assert.equal(BD.bookCsvRows(bk)[2][3], '', '빈칸으로');
+  assert.doesNotMatch(B.bookHtml(st, data), /채점 전 시험/); assert.match(B.bookHtml(st, { exams: [], results: {} }, ex), /채점한 시험이 아직 없습니다/);
+});
+await test('개인 성적표: 채점이 덜 끝난 반이면 평균과 등수가 몇 명 기준인지 적음', () => {
+  const one = by => S.onesHtml({ org: { name: '학원' }, cls: { name: 'A반' }, exam: x, roster: st }, [st[0]], by, D.classStats(x, st, by));
+  assert.match(one(byR), /채점한 학생 2명으로 계산/); assert.doesNotMatch(one({ ...byR, c: res([1, 2, 3, 0, 0]) }), /명으로 계산/);
+});
+
 // ── 명단 다시 붙여 넣기 ──
 await test('이미 있는 학생이 섞인 명단: 새 학생만, 빈 연락처만', () => {
   const list = D.parseRoster('김민준, 중2, 010-9999-9999\n이 서연, 중2, 010-5555-6666\n박지호, 중2, 010-7777-8888'), p = R.rosterPlan(st, list);

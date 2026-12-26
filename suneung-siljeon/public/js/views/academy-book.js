@@ -7,13 +7,13 @@ import { loadClassResults, parentOne } from './academy-parent.js';
 import * as A from '../lib/academy.js';
 import { mapLimit } from '../core/pool.js';
 import { nameLabels } from '../domain/academy.js';
-import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText } from '../domain/academy-book.js';
+import { DROP, bookCsvRows, classSummary, gradeBook, sortBook, summaryText, ungraded } from '../domain/academy-book.js';
 
 const SORTS = [['name', '이름순'], ['avg', '평균 높은 순'], ['change', '많이 떨어진 순']];
 let sortBy = 'name';
 
-// 본 학생 k/m의 m은 그 시험 때 반에 있던 학생(들어오기 전 학생은 빼요). 반에 들어오기 전 시험은 "-", 들어온 뒤 빠진 시험만 "결시"로 보여요
-const cell = (v, i, r) => (v != null ? `<td class="${v < 40 ? 'acbk-low' : ''}">${v}</td>` : i < r.from ? '<td class="acbk-miss" title="반에 들어오기 전 시험">-</td>' : '<td class="acbk-miss">결시</td>');
+// 채점 k/m의 m은 첫 기록 전인 학생을 뺀 수예요. 첫 기록 전 시험은 "-", 그 뒤에 결과가 없으면 "기록 없음"이에요(안 봤는지 채점 전인지는 알 수 없어요)
+const cell = (v, i, r) => (v != null ? `<td class="${v < 40 ? 'acbk-low' : ''}">${v}</td>` : i < r.from ? '<td class="acbk-miss" title="첫 기록 전 시험">-</td>' : '<td class="acbk-miss">기록 없음</td>');
 const chg = v => (v == null ? '-' : v > 0 ? `▲${v}` : v < 0 ? `▼${-v}` : '0');
 
 // 같은 이름 학생을 화면에서는 연락처 뒤 4자리로 구분해도, 인쇄한 종이에는 연락처 숫자가 나오지 않게 A·B로 바꿔요
@@ -27,19 +27,21 @@ function tableHtml(book) {
   return `<div class="acbkw"><table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
   <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${nm(r.s.id)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
-  <tr><th>본 학생</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
+  <tr><th>채점</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
 }
 
-export function bookHtml(st, data) {
+// ex: 이 반의 시험 전체. 주면 아직 한 명도 채점하지 않은 시험을 알려 줘요
+export function bookHtml(st, data, ex = []) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다. 명단을 등록하고 시험을 채점하면 이곳에 정리됩니다.</p></div>`;
   const book = gradeBook(st, data?.exams, data?.results);
   if (!book.exams.length) return `<div class="card"><h2>누적 성적표</h2><p class="muted">채점한 시험이 아직 없습니다. 시험·채점 탭에서 점수를 입력하면 시험별로 정리됩니다.</p></div>`;
-  const miss = book.rows.filter(r => r.miss).length, nm = namer(book);
+  const miss = book.rows.filter(r => r.miss).length, nm = namer(book), todo = ungraded(ex, data.exams, data.results);
   return `<div class="card" id="acbk"><div class="acrow2"><h2>누적 성적표 <small>시험 ${book.exams.length}개</small></h2>
     <div><button class="btn" id="acbkcsv">엑셀 저장</button> <button class="btn" id="acbkpr">${icon('print')} 인쇄</button></div></div>
     <p class="muted small">점수는 100점 기준으로 환산하며, 채점한 최근 시험 8개까지 표시합니다. 이름을 누르면 해당 학생의 학부모 리포트가 열립니다.</p>
     ${book.drops.length ? `<p class="acbk-note">바로 앞 시험보다 ${DROP}점 넘게 떨어진 학생 ${book.drops.length}명: ${book.drops.map(r => nm(r.s.id)).join(', ')}. 상담 전에 먼저 확인하세요.</p>` : ''}
-    ${miss ? `<p class="muted small">반에 들어온 뒤 한 번 이상 결시한 학생이 ${miss}명 있습니다. 결시한 칸은 "결시", 등록 전 시험은 "-"로 표시됩니다.</p>` : ''}
+    ${miss ? `<p class="muted small">점수 기록이 없는 칸이 있는 학생이 ${miss}명 있습니다. "기록 없음"은 시험을 보지 않았거나 아직 채점하지 않은 경우이며, 평균과 등수는 기록이 있는 시험만으로 계산합니다. 첫 기록 전 시험은 "-"로 표시합니다.</p>` : ''}
+    ${todo.length ? `<p class="muted small">채점 전 시험 ${todo.length}개: ${todo.slice(-5).map(x => `${esc(String(x.exam_date).slice(5))} ${esc(x.title)}`).join(', ')}${todo.length > 5 ? ` 외 ${todo.length - 5}개` : ''}. 표에는 넣지 않았습니다.</p>` : ''}
     <div class="actabs acbk-sort" role="group" aria-label="정렬">${SORTS.map(([k, t]) => `<button class="${k === sortBy ? 'on' : ''}" data-bks="${k}" aria-pressed="${k === sortBy}">${t}</button>`).join('')}</div>
     <div id="acbkt">${tableHtml(book)}</div></div>`;
 }
@@ -61,7 +63,7 @@ export function wireBook(ctx, st, data, back) {
   $('#acbkpr').onclick = () => printElementOnly(box, 'acprinting', 'acpr', 50);
 }
 
-// 채점 칸: 최근 채점한 시험을 본 학생 k/명단 m, 그 뒤에 만들어 두고 채점 안 한 시험이 있으면 짧게 알려요
+// 채점 칸: 최근 시험을 채점한 학생 k/명단 m, 그 뒤에 만들어 두고 채점 안 한 시험이 있으면 짧게 알려요
 const gradeCell = s => {
   const note = s.pending ? `<br><small class="acbk-low">새 시험${s.pending > 1 ? ` ${s.pending}개` : ''} 채점 전</small>` : '';
   if (!s.last) return '<td>-</td>';
@@ -84,7 +86,7 @@ export async function orgSummaryHtml(cls) {
     <td><button class="link" data-cls="${esc(c.id)}">${esc(c.name)}</button></td><td>${s.students}</td>
     <td>${s.last ? `${esc(String(s.last.date).slice(5))} ${esc(s.last.title)}` : '<span class="muted">채점 전</span>'}</td>
     <td><b>${s.last?.avg ?? '-'}</b></td><td class="${s.change != null && s.change <= -5 ? 'acbk-low' : ''}">${chg(s.change)}</td>${gradeCell(s)}
-    <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 결시` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`)).join('')}</tbody></table></div>
+    <td>${[s.drops.length ? `${s.drops.length}명 떨어짐` : '', s.missedLast ? `${s.missedLast}명 기록 없음` : ''].filter(Boolean).join(' · ') || '-'}</td></tr>`)).join('')}</tbody></table></div>
     <p><button class="btn" id="acsumcp" data-text="${esc(text)}">글 복사</button></p>
-    <p class="muted small">반별로 채점한 최근 시험 2개를 비교합니다. 채점 칸은 최근 시험에 응시한 학생 수와 명단 학생 수입니다. 반 이름을 누르면 해당 반의 누적 성적표로 이동합니다.</p>`;
+    <p class="muted small">반별로 채점한 최근 시험 2개를 비교합니다. 채점 칸은 최근 시험을 채점한 학생 수와 명단 학생 수입니다. 반 이름을 누르면 해당 반의 누적 성적표로 이동합니다.</p>`;
 }
