@@ -2,7 +2,7 @@
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
 import { MISREAD, RETEST_ERR, academyJob, runRetest } from './_academy.js';
-import { checkSolve, deep, plainText, readAnswer, readJson, trimText } from './_answer.js';
+import { checkSolve, deep, piSign, plainText, readAnswer, readJson, trimText } from './_answer.js';
 import { MORE_EMPTY, buildMore, cleanLesson, clip, isMath, j } from './_kinds.js';
 import { LONE, practiceJob, prove, redo } from './_practice.js';
 import { QUIZ_ERR, runQuiz } from './_quiz.js';
@@ -170,7 +170,7 @@ const END_ERR = {
 };
 // JSON으로 받은 답을 kind마다 화면이 쓰는 모양으로 바꿔요. { out } 또는 { error }
 function shape(kind, o, p) {
-  if (kind === 'omrscan') { const out = cleanScan(o); return out.questions.length ? { out } : { error: 'AI가 문항을 찾지 못했습니다. 더 선명한 사진으로 다시 올려 주세요' }; }
+  if (kind === 'omrscan') { const out = cleanScan(o, p.keyOnly); return out.questions.length ? { out } : { error: 'AI가 문항을 찾지 못했습니다. 더 선명한 사진으로 다시 올려 주세요' }; }
   if (kind === 'lesson') return cleanLesson(o, p);
   if (kind === 'reflect') {
     const questions = (Array.isArray(o.questions) ? o.questions : []).slice(0, 3).map(x => ({ q: Math.max(0, Math.round(+x?.q || 0)), ask: clip(x?.ask, 160).trim() })).filter(x => x.ask);
@@ -192,6 +192,7 @@ const TIMED = new Set(['coach', 'pacecoach', 'review', 'diagnose', 'weakplan', '
 function polish(kind, text, p) {
   let t = kind === 'mental' ? text : trimVoice(dropEcho(text, kind === 'misread' ? MISREAD.flatMap(x => x.split('. ')) : []));
   if (TIMED.has(kind)) t = ordinal(secToMin(t));
+  if (kind === 'photosolve' || isMath(p.subject)) t = piSign(t);
   if (!SOLVE.has(kind) || !/국어|언어/.test(String(p.subject))) t = fixEnd(t); // 국어 문항은 일부러 틀리게 쓴 말을 묻기도 해요
   return kind === 'weakplan' ? fixPlanDays(t, daysOf(p)) : t;
 }

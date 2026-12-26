@@ -172,7 +172,9 @@ function numberedEmptyRows(raw,spec){
   const rows=raw.filter(l=>/^\s*\d{1,3}(?:\s*번)?(?:[).:]?)(?:\s|$)/.test(l));
   const rowCells=l=>l.includes('\t')?l.trimStart().split('\t').map(x=>x.trim()):l.trim().split(/\s+/);
   const parsed=rows.map(rowCells);
-  const hasEmpty=parsed.some(c=>c.length===1||c.some(x=>x===''));
+  // 빈 답을 -나 x로 적은 줄. "1 - 3"(1번 답 3)과 헷갈리지 않게, 줄마다 칸 수가 같고 번호가 하나씩 커지며 그런 줄이 절반보다 적을 때만 봐요
+  const dash=parsed.filter(c=>c.slice(1).some(x=>/^[-xX?]$/.test(x))).length;
+  const hasEmpty=parsed.some(c=>c.length===1||c.some(x=>x===''))||dash>0&&dash*2<parsed.length&&parsed.every((c,i)=>c.length===parsed[0].length&&(!i||parseInt(c[0])===parseInt(parsed[i-1][0])+1));
   const hasTab=rows.some(l=>l.includes('\t'));
   const min=Math.min(6,spec.q);
   if(rows.length<min||(!header&&!hasTab)||!hasEmpty)return undefined;
@@ -319,6 +321,8 @@ export function layoutCheck(text, spec, other) {
   if (fits(a)) return fits(b) && diff() ? { at: diff() } : null; // 둘 다 되는데 답이 다르면 어느 쪽인지 알 수 없어요
   // 번호 붙은 표는 고른 배열로 하나도 못 읽을 수 있어서, 두 배열의 단답형 자리가 처음 갈리는 번호를 알려 줘요
   if (fits(b)) { let at = 1; while (at < spec.q && spec.short.includes(at) === other.short.includes(at)) at++; return { swap: true, at }; }
+  // 못 읽은 번호가 있는 정답표도, 고른 배열로는 한 줄도 못 읽고 다른 배열로만 읽히면 배열이 다른 거예요
+  if (a.why && b.table) return { swap: true, at: Object.keys(b.key).map(Number).find(q => spec.short.includes(q) !== other.short.includes(q)) || 1 };
   const bad = [Object.keys(a.key).length !== spec.q && a.split, a.over[0]].filter(Boolean);
   return bad.length ? { at: Math.min(...bad) } : a.extra ? { extra: a.extra } : null;
 }

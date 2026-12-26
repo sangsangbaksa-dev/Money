@@ -187,7 +187,7 @@
 .actype em{font-style:normal;font-weight:700;text-align:right}
 .actype.low em{color:var(--bad)}
 .acrtq{white-space:pre-wrap;line-height:1.75;margin:12px 0}
-@media print{.acrt details,#acrtprint,#acrtnew{display:none!important}}
+@media print{.acrt details,.acrtcheck,#acrtprint,#acrtnew{display:none!important}}
 @media(max-width:520px){.actype{grid-template-columns:1fr 48px}.actype i{grid-column:1/-1;grid-row:2}}
 /* 학부모 리포트 */
 .acwarn{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d33) 10%,var(--card));border:1px solid color-mix(in srgb,var(--bad,#d33) 35%,var(--line));font-size:14px}

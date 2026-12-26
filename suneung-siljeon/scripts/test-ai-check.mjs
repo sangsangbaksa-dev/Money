@@ -26,7 +26,7 @@ await t('비슷한 문제: 두 번 다 어긋나면 틀린 문제를 보여 주�
   const self = await post('similar', sim(), [ok(WRONG.replace('검산: 9/10', '검산: 1')), ok(RIGHT), V([[3, '3/4']])]); assert.equal(self.status, 200); assert.equal(sent.length, 3); // 풀이의 값부터 어긋났으면 검산을 부르지 않고 바로 다시 만들어요
 });
 await t('비슷한 문제: 검산을 못 했으면 못 했다고 적음. 단답형은 값으로 견줌', async () => {
-  const r = await post('similar', sim(), [ok(RIGHT), no(429), no(429)]); assert.equal(r.status, 200); assert.equal(r.body.check, 'unchecked'); assert.match(r.body.text, /\n---\n확인 필요: 이 문제는 정답을 검산하지 못했습니다/);
+  const r = await post('similar', sim(), [ok(RIGHT), no(429), no(429)]); assert.equal(r.status, 200); assert.equal(r.body.check, 'unchecked'); assert.match(r.body.text, /^확인 필요: 이 문제는 정답을 검산하지 못했습니다[^\n]*\n\n동전 2개[\s\S]*\n---\n1\) 1-1\/4/);
   const S = a => `x^2=${a * a}을 만족하는 자연수 x는?\n---\n풀이예요.\n검산: ${a}\n정답: ${a}`, s = await post('similar', { ...sim(), short: true }, [ok(S(12)), V([[[], '12']])]); assert.ok(s.body.text.endsWith('정답: 12')); assert.match(ask(1), /보기가 없는 문제는 빈 배열로/);
   assert.equal((await post('similar', { ...sim(), short: true }, [ok(S(12)), V([[[], '13']]), ok(S(12)), V([[[], '14']])])).status, 502);
 });
@@ -82,7 +82,7 @@ await t('퀴즈: 글에 답이 드러난 문항은 다른 문항이 넉넉하면
 });
 await t('퀴즈: 이에요·예요는 규칙으로, 글자가 빠진 낱말은 검산이 알려 준 대로 고침. 뜻이 바뀌는 고침은 쓰지 않음', async () => {
   const typos = [{ wrong: '집소와', right: '집강소와' }, { wrong: '탐오', right: '탐관오리' }, { wrong: '공주', right: '전주' }, { wrong: '고부', right: '고부군' }, { wrong: '실천', right: '실천 못' }];
-  const r = await post('quiz', kr(), [ok({ questions: KQ }), V([[1, '집강소'], [1, '고부'], [1, '갑신정변'], [1, '우금치']], typos)]), e = r.body.questions.map(x => x.explain); assert.deepEqual(e, ['농민군은 집강소와 함께 폐정 개혁을 실천했어요.', '반란이 시작된 곳은 고부예요. 탐관오리의 수탈이 원인이었어요.', '공주 우금치에서 졌어요.']); assert.equal(r.body.questions[1].choices[0], '고부');
+  const r = await post('quiz', kr(), [ok({ questions: KQ }), V([[1, '집강소'], [1, '고부'], [1, '갑신정변'], [1, '우금치']], typos)]), e = r.body.questions.map(x => x.explain); assert.deepEqual(e, ['농민군은 집강소와 함께 폐정 개혁을 실천했어요.', '반란이 시작된 곳은 고부예요. 탐관오리의 수탈이 원인이었어요.', '공주 우금치에서 졌어요.']); assert.equal(r.body.questions[1].choices[r.body.questions[1].answer - 1], '고부');
   const words = /이 낱말들도 함께 봐요: ([^\n]+)/.exec(ask(1))[1]; assert.ok(/집소와/.test(words) && /탐오의/.test(words) && !/우금치|고부/.test(words), words); // 보기나 문제에 있는 말은 답을 짐작하게 해서 빼요
   const { fixEnd } = await import('../api/_voice.js'); for (const [a, b] of [['차이에요', '차이예요'], ['역사이에요', '역사예요'], ['하나이에요', '하나예요'], ['값예요.', '값이에요.'], ['거에요', '거예요'], ['아니예요', '아니에요'], ['고양이에요', '고양이에요'], ['2/11이에요', '2/11이에요'], ["'고부이에요'는 틀린 맞춤법", "'고부이에요'는 틀린 맞춤법"]]) assert.equal(fixEnd(a), b);
 });

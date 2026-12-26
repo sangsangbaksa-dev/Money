@@ -130,16 +130,24 @@ export const FLOOR = 40;
 const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(100 * num(r.score) / +r.max) : null);
 // roster(선택): 지금 반 명단. 주면 반 평균·몰아 칠함 비교를 지금 명단 학생으로만 해요(누적 성적표 평균과 같게).
 // 안 주면 예전처럼 그 시험을 본 모든 학생으로 계산해요.
-export function parentReport(student, exams, results, roster) {
+// memo(선택): 한 반을 이어서 볼 때 시험별 반 평균과 몰아 칠한 학생을 한 번만 세게 하는 Map. 같은 시험·결과·명단으로 부르는 동안에만 같이 써요
+export function parentReport(student, exams, results, roster, memo = null) {
   const sid = student?.id;
-  const ids = Array.isArray(roster) ? new Set([...roster.map(s => s?.id), sid]) : null;
-  const of = x => Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]);
+  const inClass = Array.isArray(roster) && (memo ? memo.ids ||= new Set(roster.map(s => s?.id)) : new Set(roster.map(s => s?.id)));
+  // 명단에 없는 학생은 그 학생까지 넣어 따로 세요
+  const ids = !inClass || inClass.has(sid) ? inClass : new Set([...inClass, sid]), keep = memo && ids === inClass ? memo : new Map();
+  const of = x => {
+    if (keep.has(x)) return keep.get(x);
+    const all = Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
+    const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
+    keep.set(x, v); return v;
+  };
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
   const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(liveResult(x, results[x.id][sid])) != null)
     .sort(byExam);
   const tries = rows.map(x => {
-    const r = liveResult(x, results[x.id][sid]), all = of(x).map(([, v]) => pctOf(v)).filter(v => v != null);
-    return { x, r, pct: pctOf(r), avg: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0 };
+    const r = liveResult(x, results[x.id][sid]);
+    return { x, r, pct: pctOf(r), avg: of(x).avg };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
   const by = new Map();
@@ -159,9 +167,11 @@ export function parentReport(student, exams, results, roster) {
     .sort(byExam);
   // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
   // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.
-  const rush = tries.filter(t => rushTail(t.x, of(t.x).map(([id, r]) => ({ s: { id }, r }))).some(o => o.s.id === sid)).length;
+  const rush = tries.filter(t => of(t.x).rush.has(sid)).length;
   return { student, tries, types, weak, strong, now, trend, floor: now != null && now < FLOOR, plan, missed, rush };
 }
+// 반 학생 모두의 리포트 [{ s, rep }]. 시험별 반 평균을 학생마다 다시 세지 않아요
+export const classReports = (st, exams, results) => { const memo = new Map(); return st.map(s => ({ s, rep: parentReport(s, exams, results, st, memo) })); };
 // 4주 계획: 1주 가장 약한 유형 개념 다시, 2주 두 번째, 3주 섞어서, 4주 확인 시험. 약한 유형이 없으면 실력 올리기
 export function planWeeks(weak, types = []) {
   const [a, b, c] = weak.map(w => w.t);
@@ -264,7 +274,7 @@ export const tidyTel = p => { const t = String(p || '').trim().replace(/^\+\s?82
 // 학부모 문자 일괄 발송용 표: 문자 서비스(엑셀 업로드)에 바로 올릴 수 있게 이름·연락처·문자 내용.
 // 채점한 시험이 있는 학생만, 상담 먼저 할 학생부터
 export function parentSmsRows(st, exams, results, opt = {}) {
-  const rows = consultOrder(st.map(s => ({ s, rep: parentReport(s, exams, results, st) }))).filter(r => r.rep.tries.length);
+  const rows = consultOrder(classReports(st, exams, results)).filter(r => r.rep.tries.length);
   return [['이름', '학부모 연락처', '상담 이유', '문자 내용', '문자 길이'], ...rows.map(({ s, rep }) => { const t = parentText(rep, opt), b = smsBytes(t); return [s.name, tidyTel(s.parent_contact), consultWhy(rep), t, `${smsKind(b)} ${b}byte`]; })];
 }
 

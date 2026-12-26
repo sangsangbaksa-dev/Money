@@ -8,7 +8,7 @@ import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
 
 const TABS = [['book', '누적 성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
-let tab = 'book';
+const asked = new URLSearchParams(globalThis.location?.search || '').get('demo'); let tab = TABS.some(([k]) => k === asked) ? asked : 'book'; // 소개 페이지에서 '사진 채점'을 바로 열 때(?demo=scan)
 
 // back: 둘러보기를 연 화면으로 돌아가는 함수
 // start: '내 반 만들러 가기'(없으면 back). 가입 전 손님은 학원용 시작(가입) 화면으로 가요

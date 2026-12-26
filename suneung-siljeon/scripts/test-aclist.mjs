@@ -44,8 +44,8 @@ try {
   ok('학부모 리포트도 100점을 넘지 않음', D.parentReport(st[0], [X], R).tries[0].pct < 100);
 
   // 같은 날 시험 둘
-  const mk = (id, title) => ({ id, title, exam_date: '2026-12-10', n: 1, answers: [1], points: [100] }), two = [mk('p', '1차'), mk('q', '2차')];
-  const res = s => ({ a: { answers: [1], score: s, max: 100, wrong: [] } }), RR = { p: res(90), q: res(50) };
+  const mk = (id, title) => ({ id, title, exam_date: '2026-12-10', n: 10, answers: Array(10).fill(1), points: Array(10).fill(10) }), two = [mk('p', '1차'), mk('q', '2차')];
+  const res = s => ({ a: { answers: Array.from({ length: 10 }, (_, i) => (i < s / 10 ? 1 : 2)), score: s, max: 100, wrong: [] } }), RR = { p: res(90), q: res(50) };
   const seen = xs => { const r = D.parentReport(st[0], xs, RR); return [r.tries.map(t => t.x.title).join(), r.trend, D.consultWhy(r), gradeBook(st, xs, RR).rows[0].change].join('|'); };
   ok('같은 날 시험은 서버 순서를 뒤집어도 결과가 같음', seen(two) === seen([...two].reverse()), seen(two) + ' / ' + seen([...two].reverse()));
   ok('성적표와 리포트가 같은 순서', seen([...two].reverse()).startsWith('1차,2차|down|') && seen(two).endsWith('|-40'), seen([...two].reverse()));

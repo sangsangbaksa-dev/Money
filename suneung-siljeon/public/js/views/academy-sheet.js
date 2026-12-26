@@ -189,7 +189,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       }
       const people = new Set([...sent].map(t => t.sid)).size;
       if (err) {
-        items.splice(0, items.length, ...items.filter(t => !sent.has(t))); keep(); if (out.isConnected) draw();
+        sent.forEach(t => had.add(t.sid)); items.splice(0, items.length, ...items.filter(t => !sent.has(t))); keep(); if (out.isConnected) draw();
         return toast(`${people ? `${people}명을 저장했습니다. ` : ''}답안지 ${ok.length - sent.size}장은 저장하지 못했습니다${bad.length ? `(${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' 등' : ''})` : ''}. ${A.why(err)}`);
       }
       keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요

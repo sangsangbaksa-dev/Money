@@ -1,5 +1,5 @@
 import {validDay} from '../lib/calendar-day.js';
-import { inspectCandidate } from './candidate.js';
+import { ID_DIGITS, inspectCandidate } from './candidate.js';
 import { validInkStroke } from '../lib/paper.js';
 import { go } from '../core/router.js';
 import { normAns } from '../lib/exam-record.js';
@@ -127,6 +127,11 @@ export function restoreRun(x, onInvalid = () => {}) {
     if (q === r.queue[r.i] && !q.saved &&
       (q.t0 == null && hasExamWork(q) || q.expiredForGrade && (!validStamp(q.t0) || q.t0 > at))) return invalid();
     q.spec = spec;
+    // 예전 답안지에서 칠한 숫자 가운데 지금 답안지에 인쇄돼 있지 않은 것(단답형 백의 자리 0, 수험번호 일부)은 보이지 않아 고칠 수 없어요
+    if (r.mode === 'suneung' && q === r.queue[r.i] && !q.saved) for (const [k, m] of Object.entries(q.marks)) {
+      const id = /^id([0-7])$/.exec(k), ok = v => (id ? ID_DIGITS[+id[1]].includes(v) : v !== 0);
+      if ((id || /^\d+_0$/.test(k)) && !m.every(ok)) q.marks[k] = m.filter(ok);
+    }
     inspectCandidate(q);
     cleanTapes(q, spec);
     inspectInk(q);

@@ -27,7 +27,8 @@ await t('퀴즈: 표시한 문제는 채점과 틀린 문제 모음에서 빠지
 });
 await t('퀴즈: 표시한 문제가 새로 받은 퀴즈에 또 나오면 거름. 검산 못 한 퀴즈는 한 줄로 알림', async () => {
   seed(); views['ai-quiz']('a'); await press({ bad: '0' }); ans = { questions: [{ ...Q(1), q: '문제 1번의  값은? ' }, Q(4), Q(5)], check: 'unchecked' }; await press({}, 'qagain');
-  const s = store.get('ai2.quiz')[0]; assert.deepEqual(s.questions.map(q => q.answer), [4, 5]); assert.equal(s.unchecked, true); assert.ok(!JSON.stringify(sent.at(-1)).includes('문제 1번')); assert.match(app.innerHTML, /정답 검산을 마치지 못한 퀴즈입니다/); assert.match(app.innerHTML, /2문제/);
+  const s = store.get('ai2.quiz')[0]; assert.deepEqual(s.questions.map(q => q.answer), [4, 5]); assert.equal(s.unchecked, true); assert.ok(!JSON.stringify(sent.at(-1)).includes('문제 1번')); assert.match(app.innerHTML, /정답 검산을 마치지 못한 퀴즈입니다/); assert.ok(/class="warn"[^>]*><b>확인 필요/.test(app.innerHTML) && app.innerHTML.indexOf('확인 필요') < app.innerHTML.indexOf('ai2-qt')); // 문제보다 먼저, 눈에 띄는 글씨로 assert.match(app.innerHTML, /2문제/);
+  store.set('ai2.quizWrong', [{ id: 'w', at: 1, subject: '수학', unit: '함수', ...Q(3), mine: 5, done: false, unchecked: true }]); views['ai-quiz']('wrong'); assert.match(app.innerHTML, /class="warn">확인 필요: 정답 검산을 마치지 못한 문제/); views['ai-quiz'](s.id);
   ans = { questions: [Q(1)] }; await press({}, 'nothing'); views['ai-quiz']('a'); await press({}, 'qagain'); assert.match(toasts.at(-1), /표시한 문제만/); assert.equal(store.get('ai2.quiz').length, 2);
   ans = { questions: [Q(4)] }; await press({}, 'qagain'); assert.ok(!app.innerHTML.includes('검산을 마치지')); seed({ graded: false }); views['ai-quiz']('a'); assert.ok(!app.innerHTML.includes('답이 이상함')); // 채점 전에는 답을 짐작할 수 있어 보이지 않아요
 });

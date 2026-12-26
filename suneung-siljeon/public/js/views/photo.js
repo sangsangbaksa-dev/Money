@@ -17,11 +17,26 @@ export const logReview = (id, ok, back) => store.set('st.reviewLog', [...reviewL
 // { done, gap, due, patch }: 답을 확인한 뒤 무엇을 저장할지. patch는 오답노트 항목에 덮어써요
 export function reviewStep(id, w, ok) {
   const tries = Math.max(0, Math.floor(w.tries) || 0), td = today(), gap = GAPS[Math.min(tries, 3)];
-  const last = reviewLog().filter(x => x.id === id).pop(), had = !!last?.ok;
+  // 기록이 1000개를 넘어 지워졌으면 예전 '오답 복습 큐'(st.review)에서 맞힌 단계를 이어받아요
+  const queue = store.get('st.review', {}), old = isObj(queue) && isObj(queue[id]) ? queue[id] : null;
+  const last = reviewLog().filter(x => x.id === id).pop() || (old && { ok: +old.s > 0, d: old.last || '' }), had = !!last?.ok;
   const done = ok && had && last.d < td && w.due <= td;
   const due = done || (ok && had) ? w.due : addDays(td, gap);
   logReview(id, ok);
   return { done, gap, due, patch: { tries: tries + 1, ...(done ? { status: 'done', solved: td } : { due }) } };
+}
+// 잘못 누른 결과 되돌리기: 이 문항의 복습 상태와 방금 남긴 기록을 누르기 전으로 돌려놔요. 그사이 다른 화면에서 바뀌었으면 그대로 둬요
+// was: 누르기 전 상태, read·write: 저장된 항목 읽기·쓰기
+const STEP = ['status', 'due', 'tries', 'solved', 'own'], stepOf = n => JSON.stringify(STEP.map(k => n?.[k] ?? null));
+export function offerUndo({ id, ok, was, read, write, redraw }) {
+  const now = stepOf(read()), same = accountGuard();
+  toast(ok ? '맞힘으로 기록했습니다.' : '틀림으로 기록했습니다.', 'noteundo', () => {
+    const cur = same() && read(); if (!cur || stepOf(cur) !== now) return toast('복습 결과가 그사이 바뀌어 되돌릴 수 없습니다.');
+    const next = { ...cur }; for (const k of STEP) if (was?.[k] === undefined) delete next[k]; else next[k] = was[k];
+    write(next);
+    const L = reviewLog(), k = L.findLastIndex(x => x.id === id && !x.back && !!x.ok === ok); if (k >= 0) L.splice(k, 1); store.set('st.reviewLog', L);
+    redraw();
+  });
 }
 export const okText = s => (s.done ? '정답입니다. 해결로 옮겼습니다.' : `정답입니다. ${dayText(s.due)}에 한 번 더 맞히면 해결로 옮깁니다.`);
 
@@ -198,6 +213,11 @@ export function bindPhotoNotes(rerender) {
   $$('[data-pid]').forEach(card => {
     const id = card.dataset.pid, it = all.find(w => w.id === id); if (!it) return;
     bindShot(card);
+    // 다른 탭이나 기기에서 먼저 복습한 문제를 한 번 더 세면 간격이 두 단계 뛰어요
+    const read = () => photoNotes().find(w => w.id === id), changed = () => {
+      const n = read(); if (n && n.status === it.status && n.tries === it.tries && n.due === it.due && n.k === it.k) return false;
+      if (card.isConnected) { rerender(); toast('다른 화면에서 복습 기록이 바뀌었습니다. 현재 문항을 다시 확인해 주세요.'); } return true;
+    };
     card.oninput = e => { if (e.target.name === 'memo') { setPhotoNote(id, { memo: e.target.value }); paintSum(card, { ...it, memo: e.target.value, pid: 1 }); } };
     // 저장해 둔 풀이를 펼치면 그 아래에서도 이어 물을 수 있어요
     const sol = $('details.sol', card), solOut = sol && $('.aiout', sol);
@@ -208,11 +228,14 @@ export function bindPhotoNotes(rerender) {
         if (card.dataset.busy || card.classList.contains('solved')) return;
         const raw = b.dataset.try ?? $('input[name=ans]', card).value.trim(), v = normPhotoAns(raw) || raw;
         if (!v) { const r0 = $('.res', card); r0.className = 'res no'; r0.textContent = '답을 넣어 주세요.'; return; }
+        if (changed()) return;
+        const was = read();
         card.dataset.busy = '1'; setTimeout(() => { delete card.dataset.busy; }, 800);
         const ok = sameAns(v, it.k);
         inkAnswer(card, b, ok);
         const step = reviewStep(id, it, ok);
-        setPhotoNote(id, step.patch); it.tries = step.patch.tries; it.due = step.due;
+        setPhotoNote(id, step.patch); it.tries = step.patch.tries; if (step.done) it.status = 'done'; else it.due = step.due;
+        offerUndo({ id, ok, was, read, write: n => setPhotoNote(id, { ...n, solved: n.solved ?? '' }), redraw: rerender });
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = ok ? okText(step) : `오답입니다. 정답은 ${it.mc && /^[1-5]$/.test(it.k) ? circ(it.k) : esc(it.k)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
         if (ok) { card.classList.add('solved'); afterSolved(card, rerender); }
@@ -224,6 +247,7 @@ export function bindPhotoNotes(rerender) {
       }
       if (b.dataset.toggle) {
         if (e.detail && performance.now() - acted < 400) return; // 두 번 누르면 그 자리에 올라온 다음 문제까지 옮겨져요
+        if (changed()) return;
         if (it.status !== 'open') logReview(id, false, true); // 되돌리면 처음부터
         setPhotoNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); rerender(); acted = performance.now();
       }
