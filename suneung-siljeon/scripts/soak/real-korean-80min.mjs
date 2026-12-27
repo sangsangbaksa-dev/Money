@@ -19,6 +19,7 @@ try{
  await ctx.addInitScript(()=>{if(!sessionStorage.getItem('ready')){sessionStorage.setItem('ready','1');localStorage.setItem('md.seenWelcome','true');localStorage.setItem('md.mig','1');}
   const originalSet=Storage.prototype.setItem;globalThis.draftWrites=0;Storage.prototype.setItem=function(k,v){if(this===localStorage&&k==='md.examRun')draftWrites++;return originalSet.call(this,k,v);};
   const files=new WeakMap(),buffers=new WeakMap(),native=globalThis.fetch;
+  const slice=ArrayBuffer.prototype.slice;ArrayBuffer.prototype.slice=function(...args){const b=slice.apply(this,args),f=files.get(this);if(f)files.set(b,f);return b;};
   globalThis.fetch=async(...args)=>{const r=await native(...args),u=new URL(typeof args[0]==='string'?args[0]:args[0].url||String(args[0]),location.href);if(!/\/sounds\/(?:room[12]|clock1|page[1-4])\.mp3$/.test(u.pathname))return r;const read=r.arrayBuffer.bind(r);r.arrayBuffer=async()=>{const a=await read();files.set(a,u.pathname.split('/').at(-1));return a;};return r;};
   const decode=BaseAudioContext.prototype.decodeAudioData;BaseAudioContext.prototype.decodeAudioData=function(data,ok,no){const f=files.get(data),tag=b=>{if(f)buffers.set(b,f);return b;};return decode.call(this,data,ok?b=>ok(tag(b)):undefined,no).then(tag);};
   globalThis.audioStarts=[];const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){const f=buffers.get(this.buffer);if(f)audioStarts.push({f,loop:this.loop,time:performance.now()});return start.apply(this,args);};

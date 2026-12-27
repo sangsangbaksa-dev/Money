@@ -230,6 +230,8 @@ async function builtIn(job, key, entry, onlyBell) {
 async function run(job, key, entry, voice, paper) {
   const { ctx } = job;
   const first = entry.id === 'start' && key !== 'eng' && paper > 0;
+  // 방송 디코딩을 기다린 시간도 첫 장의 허용 지연에 포함합니다.
+  const openingDeadline = first && (globalThis.performance?.now?.() ?? Date.now()) + 1650 - job.openingLag;
   if (first && ctx) warmPages();
   if (voice !== 'off' && broadcastLevel()) await within(prepareRecordings(), 250);
   if (current !== job) return;
@@ -273,7 +275,7 @@ async function run(job, key, entry, voice, paper) {
   if (!broadcastLevel()) source = 'none';
   if (first || source !== 'none') duckNoise(true);
   job.originalScale = first && source === 'recording' ? 1 - .22 * Math.max(0, Math.min(1, paper)) : 1;
-  const pages = first && openingPages(paper);
+  const pages = first && openingPages(paper, openingDeadline);
   let announcement;
   if (source === 'recording') {
     // 타종과 음성은 같은 파일에 있습니다. 음높이와 재생 속도를 그대로 유지합니다.
@@ -296,12 +298,12 @@ export function announcementTime() {
   return { elapsed: Math.max(0, ctx.currentTime - started), total: until - started };
 }
 
-export function announce(key, entry, { voice = 'on', paper = 0, onFallback } = {}) {
+export function announce(key, entry, { voice = 'on', paper = 0, openingLag = 0, onFallback } = {}) {
   silence(); stopPreview();
   const ctx = ac();
   let done;
   const finished = new Promise(resolve => { done = resolve; });
-  const job = current = { ctx, onFallback, sources: new Set(), done };
+  const job = current = { ctx, onFallback, openingLag: Math.max(0, Number(openingLag) || 0), sources: new Set(), done };
   watchPlayback(job, finished);
   run(job, key, entry, voice, paper).catch(() => {
     if (current === job) onFallback?.('안내방송을 재생하지 못했습니다. 소리 설정을 확인해 주세요.');
