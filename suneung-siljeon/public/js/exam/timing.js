@@ -1,4 +1,5 @@
 import { offsetOf, prepSeconds } from '../lib/broadcast.js';
+import {ID_DIGITS,hasForm} from './candidate.js';
 
 // 탭이 오래 멈춰 있다가 깨어나도 현재 시각에 맞는 방송만 한 번 울립니다.
 // 초 단위 타이머 지연은 허용하되, 몇 분 지난 '10분 전'이 뒤늦게 나오면 안 됩니다.
@@ -57,10 +58,37 @@ export function relativeScheduleEnd(run, savedAt) {
   const stamp = v => typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
   const valid = v => Number.isFinite(v) && v >= 0 && v <= 8640000000000000;
   const minutes = x => Number.isFinite(x?.spec?.min) && x.spec.min > 0 && x.spec.min <= 300 ? x.spec.min : null;
+  if(!valid(savedAt))return null;
   let prev, start, last;
   if (!q[initial].brk) {
-    start = stamp(q[initial].t0);
-    if (!valid(start) || start > savedAt) return null; // 본령 전·시작 시각 없음은 기존 만료 규칙
+    const active=q[initial];
+    start=stamp(active.t0);
+    if(!valid(start))return null;
+    if(start>savedAt){
+      // A real preparation screen stores the already planned bell time.
+      // Accept that exact future anchor only within its configured lead;
+      // never calculate a replacement start from the current clock.
+      const prep=run.cfg.prep,knownPrep=['60','300','pre','in'].includes(prep)||prep===60||prep===300;
+      const knownSubject=['kor','math','eng','hist','tam1','tam2','lang2'].includes(active.key)&&['y27','y28'].includes(run.cfg.sys);
+      const lead=knownPrep&&knownSubject?prepSeconds(active.key,run.cfg)*1000:0;
+      const values=x=>x!=null&&Object.values(x).some(v=>Array.isArray(v)?v.length>0:v!=null&&v!=='');
+      const marks=active.marks;
+      // Candidate number/form are explicitly editable before the bell. Their
+      // physical digit positions are the same as the real OMR rendering.
+      // Actual answer keys (even empty), unknown keys and malformed candidate
+      // values cannot prove a preparation-only anchor.
+      const candidateMark=(key,v)=>{
+        const id=/^id([0-7])$/.exec(key),allowed=id?ID_DIGITS[+id[1]]:key==='form'&&hasForm(active)?'12':'';
+        if(!allowed||!Array.isArray(v)||v.length>1)return false;
+        if(!v.length)return true;
+        const digit=v[0],normalized=typeof digit==='number'&&Number.isInteger(digit)?String(digit):typeof digit==='string'&&/^[0-9０-９]$/.test(digit)?digit.normalize('NFKC'):'';
+        return normalized.length===1&&allowed.includes(normalized);
+      };
+      const work=active.said?.start||active.endedAt!=null||active.tx!=null||Number(active.used)>0||Number(active.edits)>0||Number(active.events)>0||
+        marks!=null&&(typeof marks!=='object'||Array.isArray(marks)||Object.entries(marks).some(([key,v])=>!candidateMark(key,v)))||
+        values(active.strip)||values(active.ink)||values(active.laps)||values(active.tapes)||values(active.tm)||values(active.tf);
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(savedAt)||!Number.isFinite(lead)||lead<=0||start-savedAt>lead||work)return null;
+    }
   }
   for (let i = initial; i < q.length; i++) {
     const item = q[i];
