@@ -93,9 +93,11 @@ export async function checkTablet(browser, base, [width, height]) {
     let r = await read();
     // 세로 태블릿은 크게 보기로 마킹하고, 가로 태블릿은 답안지 한 장이 다 보이며 필요하면 확대합니다.
     if (r.loupe) for (const q of [15, 28, 1]) {
-      await page.evaluate(async q => (await import('/js/exam/omr.js')).jumpTo(q), q); await page.waitForTimeout(500);
-      const on = await page.evaluate(q => { const r = (document.querySelector(`#omr .b[data-q="${q}"]`) || document.querySelector(`#omr .b[data-q="${q}_0"]`)).getBoundingClientRect(), v = document.querySelector('.omrscroll').getBoundingClientRect(); return r.left >= v.left && r.right <= v.right && r.bottom > v.top && r.top < v.bottom; }, q);
-      assert.ok(on, `태블릿 ${width}: ${q}번으로 이동`);
+      await page.evaluate(async q => (await import('/js/exam/omr.js')).jumpTo(q), q);
+      // Wait for the real animated scroll destination, not a fixed 500ms CPU-dependent delay.
+      // The same viewport predicate must succeed; actual failed navigation still fails.
+      try { await page.waitForFunction(q => { const r = (document.querySelector(`#omr .b[data-q="${q}"]`) || document.querySelector(`#omr .b[data-q="${q}_0"]`)).getBoundingClientRect(), v = document.querySelector('.omrscroll').getBoundingClientRect(); return r.left >= v.left && r.right <= v.right && r.bottom > v.top && r.top < v.bottom; }, q, { timeout: 5000 }); }
+      catch (e) { throw new Error(`태블릿 ${width}: ${q}번으로 이동`, { cause: e }); }
     } else {
       assert.equal(r.off, 0, `태블릿 ${width}: 답란 동그라미 ${r.off}개가 화면 밖`);
       const small = r.gap; await page.tap('#omr-size'); r = await read(); assert.ok(r.gap > small * 1.4, `태블릿 ${width}: 확대 ${r.gap}px`);
