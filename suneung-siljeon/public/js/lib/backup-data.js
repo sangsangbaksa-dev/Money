@@ -1,4 +1,5 @@
 import { validDay } from './calendar-day.js';
+import {recordScoreEvidence} from './exam-record.js';
 // 백업 파일은 브라우저에서 읽지만 파일의 형식까지 믿지는 않습니다.
 // 중첩 깊이와 전체 항목을 제한해 잘못 만들어진 JSON이 화면·동기화 계산을 멈추지 않게 합니다.
 const numeric = v => ['string','number'].includes(typeof v) && v !== '' && Number.isFinite(+v);
@@ -23,7 +24,7 @@ export function validBackupEntry(key, value) {
   if (key === 'md.cards' && !object(value) && !Array.isArray(value)) return false;
   // 덮어쓰는 전체 백업에서 시험 목록 자체가 깨졌으면 일부를 몰래 지우지 않아요.
   if (key === 'md.records' && value.some(r => !object(r) || !(typeof r.id === 'string' && r.id || typeof r.id === 'number' && Number.isFinite(r.id)) ||
-    (r.date != null && r.date !== '' && !validDay(r.date)) || (r.score != null && !numeric(r.score)) || (r.max != null && !numeric(r.max)))) return false;
+    (r.date != null && r.date !== '' && !validDay(r.date)) || recordScoreEvidence(r).status==='invalid')) return false;
   if (key === 'md.study' && value.some(r => !object(r) || !validDay(r.date) || !numeric(r.sec) || +r.sec <= 0)) return false;
   if (key === 'md.exams' && value.some(r => !object(r) || !validDay(r.date) || typeof r.name !== 'string' || !r.name.trim())) return false;
   if (key === 'md.goals' && object(value.dday) && value.dday.date != null && value.dday.date !== '' && !validDay(value.dday.date)) return false;

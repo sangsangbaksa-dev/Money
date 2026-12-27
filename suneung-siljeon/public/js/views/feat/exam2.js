@@ -1,7 +1,7 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
 // 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
-import { latestComparable, orderedRecords } from '../../lib/exam-record.js';
+import { latestComparable, orderedRecords,hasVerifiedScore } from '../../lib/exam-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj, isDay, dayText } = api;
@@ -23,7 +23,7 @@ export function register(api) {
   // ───────── 공통: 과목별 기록 ─────────
   const bySubject = () => {
     const m = Object.create(null);
-    for (const r of recs()) { const s = String(r.subject || '기타'); (m[s] = m[s] || []).push(r); }
+    for(const r of recs().filter(hasVerifiedScore)){const s = String(r.subject || '기타'); (m[s] = m[s] || []).push(r); }
     for (const s in m) m[s] = orderedRecords(m[s]);
     return m;
   };

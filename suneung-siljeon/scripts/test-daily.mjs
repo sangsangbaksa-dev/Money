@@ -40,7 +40,7 @@ try {
       const p = await page({ records: [rec('a', { subject: '사회', score: 15, max: 20 })], goals: { dday: { label: '수능', date: '' }, targets: { 사회: 90 } } }); await p.go('goals');
       await p.fill('#gf [name=date]', '2027-11-18'); await p.click('#gf [type=submit]'); await p.waitForFunction(() => document.body.dataset.view === 'home'); const g = await p.ls('goals');
       ok('만점이 작은 기록이 있어도 D-day와 목표가 저장됨', g.dday.date === '2027-11-18' && g.targets['사회'] === 90, JSON.stringify(g));
-      await p.go('st-streak'); await p.fill('#st-goal', '45'); await p.click('#st-goalf .btn'); await p.go('st-plan'); await p.fill('#st-pf [name="수학"]', '45'); await p.press('#st-pf [name="수학"]', 'Enter');
+      await p.go('st-streak'); await p.fill('#st-goal', '45'); await p.click('#st-goalf .btn'); await p.go('st-plan'); await p.fill('#st-pf [name="수학"]', '45'); await p.press('#st-pf [name="수학"]', 'Enter');await p.waitForFunction(()=>document.querySelector('#st-pf')?.getAttribute('aria-busy')!=='true');
       ok('45분 같은 목표도 저장됨', (await p.ls('st.streak')).goal === 45 && Object.values((await p.ls('st.plan')).t).some(d => d['수학'] === 45));
     })(),
     (async () => {

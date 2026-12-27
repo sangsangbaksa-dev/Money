@@ -1,3 +1,4 @@
+import {hasVerifiedScore,SCORE_UNCONFIRMED} from '../../lib/exam-record.js';
 // 수능실전 기능 모듈: study3 (공부 관리 2, study.js에서 나눔)
 // 화면: st-words 암기장(예전 기록이 있는 사람만) · st-report 주간 리포트. st-wrongq는 오답노트로 보내요
 // 저장 키: st.words (읽기: st.pomo st.reviewLog)
@@ -198,7 +199,7 @@ export function register(api) {
       ${s1 || unknown || e1.length ? `<div class="card">
         ${s1 || unknown ? `<div class="ch"><h3>날짜별 공부 시간</h3></div>
         <div class="bars st-bars">${days.map(d => `<div class="barc" title="${shortDay(d)} ${c?.unknown(d)?(dm[d]?'확인 '+hm(dm[d]):'시간 미확인'):hm(dm[d] || 0)}" aria-label="${shortDay(d)} ${c?.unknown(d)?(dm[d]?'확인 '+hm(dm[d]):'시간 미확인'):hm(dm[d] || 0)}"><i style="height:${Math.round(((dm[d] || 0) / dmax) * 100)}%"></i><span>${DOW[dObj(d).getDay()]}</span></div>`).join('')}</div>` : ''}
-        ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(String(r.title || '').includes(r.date) ? r.title : `${dayText(r.date)} ${String(r.title || '').includes(r.subject) ? r.title : `${r.subject || ''} ${r.title || ''}`}`)}</span><b>${num(r.score)}<small>/${num(r.max)}</small></b></div>`).join('')}</div>` : ''}
+        ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(String(r.title || '').includes(r.date) ? r.title : `${dayText(r.date)} ${String(r.title || '').includes(r.subject) ? r.title : `${r.subject || ''} ${r.title || ''}`}`)}</span><b>${hasVerifiedScore(r)?`${r.score}<small>/${r.max}</small>`:`<small>${SCORE_UNCONFIRMED}</small>`}</b></div>`).join('')}</div>` : ''}
       </div>` : ''}
     </section>
     ${(() => { const w = typeof api.weeklyParts === 'function' ? api.weeklyParts() : null; return w ? w.table + w.next : ''; })()}

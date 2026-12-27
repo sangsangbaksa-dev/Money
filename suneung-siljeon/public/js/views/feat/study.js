@@ -263,12 +263,29 @@ export function register(api) {
 
   // ═════════ 3. 주간 공부 계획표 ═════════
   // st.plan = { t: { 0(월)~6(일): { 과목: 분 } } } 매주 반복되는 계획이에요
-  const planT = () => { const p = obj('st.plan'), t = isObj(p.t) ? p.t : {}, o = {}; for (let i = 0; i < 7; i++) { const d = isObj(t[i]) ? t[i] : {}; o[i] = {}; SUBS.forEach(s => { const v = Math.round(num(d[s])); if (v > 0) o[i][s] = Math.min(900, v); }); } return o; };
+  // Read the unprojected plan: malformed or unavailable storage is not an
+  // empty plan. Unknown fields and other weekdays are never normalized away.
+  const validPlan=p=>isObj(p)&&(!Object.hasOwn(p,'t')||isObj(p.t));
+  function rawPlan(){
+    try{
+      if(typeof localStorage!=='undefined'){const raw=localStorage.getItem('md.st.plan');if(raw!==null&&!validPlan(JSON.parse(raw)))return null;}
+      if(typeof store.snapshot==='function'){const snap=store.snapshot(k=>k==='md.st.plan');if(Object.hasOwn(snap,'md.st.plan')){const p=JSON.parse(snap['md.st.plan']);return validPlan(p)?p:null;}}
+      const p=store.get('st.plan',{});return validPlan(p)?p:null;
+    }catch{return null;}
+  }
+  function planField(p,d,s){
+    if(!p)return null;const days=p.t||{},row=Object.hasOwn(days,d)?days[d]:{};
+    if(!isObj(row))return null;
+    if(!Object.hasOwn(row,s))return {value:0,stamp:'absent'};
+    const raw=row[s];if(!(typeof raw==='number'||typeof raw==='string'&&raw.trim()))return null;
+    const v=Number(raw);return Number.isInteger(v)&&v>=0&&v<=900?{value:v,stamp:JSON.stringify([raw])}:null;
+  }
+  const planT = p=>Object.fromEntries(Array.from({length:7},(_,i)=>[i,Object.fromEntries(SUBS.map(s=>[s,planField(p,i,s)?.value||0]).filter(([,v])=>v>0))]));
   let planDay = (dObj(today()).getDay() + 6) % 7, planOff = 0;
   const dName = i => DOW[(i + 1) % 7];
   api.addView('st-plan', planView, 'study');
   function planView() {
-    const T = planT(), ws = addDays(weekStart(), planOff * 7), t = today(), log = allLog();
+    const opening=rawPlan(),T=planT(opening),shownDay=planDay,shownOff=planOff,owner=accountGuard(), ws = addDays(weekStart(), planOff * 7), t = today(), log = allLog();
     const act = {}; // act[i][과목] = 초
     for (let i = 0; i < 7; i++) act[i] = {};
     log.forEach(x => { const i = Math.round((dObj(x.date) - dObj(ws)) / 864e5); if (i >= 0 && i < 7) { const s = SUBS.includes(x.subject) ? x.subject : '기타'; act[i][s] = (act[i][s] || 0) + x.sec; } });
@@ -277,11 +294,12 @@ export function register(api) {
     const actW = s => Object.values(act).reduce((a, d) => a + (d[s] || 0), 0);
     const totT = SUBS.reduce((a, s) => a + tgtW(s), 0), totA = SUBS.reduce((a, s) => a + actW(s), 0);
     const hasPlan = totT > 0, pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-    const D = T[planDay];
+    const D = T[shownDay],damaged=!opening||Array.from({length:7},(_,i)=>i).some(i=>SUBS.some(s=>!planField(opening,i,s)));
     app.innerHTML = head('주간 공부 계획표', 'tools') + `
     <section class="card">
       <div class="st-wkh"><button class="iconbtn" id="st-wprev" aria-label="지난주">${icon('back')}</button><h3>${[shortDay(ws) + ' ~', shortDay(addDays(ws, 6))].map(t => t.replace(/ /g, '\u00a0')).join(' ')}${planOff === 0 ? ' · 이번\u00a0주' : ''}</h3><button class="iconbtn" id="st-wnext" aria-label="다음 주" ${planOff >= 0 ? 'disabled' : ''}>${icon('arrow')}</button></div>
-      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : '<p class="muted">아직 계획이 없습니다. 요일을 고르고 과목별 목표 시간을 적어 주세요.</p>'}
+      ${damaged?'<p class="muted" role="status">일부 계획 원본을 확인할 수 없습니다. 손상된 항목은 덮어쓰지 않습니다.</p>':''}
+      ${hasPlan ? `<p class="st-big">${pctOf(totA, totT)}% <small>달성 · ${hm(totA)} / ${hm(totT)}</small></p><div class="meter st-meter"><i style="width:${Math.min(100, pctOf(totA, totT))}%"></i></div>` : damaged?'':'<p class="muted">아직 계획이 없습니다. 요일을 고르고 과목별 목표 시간을 적어 주세요.</p>'}
       <div class="st-week">${Array.from({ length: 7 }, (_, i) => {
         const d = addDays(ws, i), tg = sum(T[i]) * 60, ac = sum(act[i]), p = pctOf(ac, tg), fut = d > t;
         return `<button class="st-wd ${i === planDay ? 'on' : ''} ${d === t ? 'now' : ''}" data-pd="${i}" aria-pressed="${i === planDay}" aria-label="${dName(i)}요일, 목표 ${hm(tg)}, 실제 ${hm(ac)}">
@@ -296,6 +314,7 @@ export function register(api) {
         <form id="st-pf" class="st-pf">${SUBS.map(s => `<label><span>${s}</span><input type="number" name="${s}" min="0" max="900" step="1" inputmode="numeric" value="${D[s] || ''}" placeholder="0" aria-label="${s} 목표 분"><em>${act[planDay][s] ? `실제 ${hm(act[planDay][s])}` : ''}</em></label>`).join('')}
           <div class="row"><button type="button" class="btn" id="st-pcopy">평일 모두에 복사</button><button class="btn pri">저장</button></div>
         </form>
+        <p id="st-plan-status" class="muted" role="status" hidden></p>
       </div>
       <div class="card">
         <div class="ch"><h3>과목별 달성률</h3></div>
@@ -306,15 +325,71 @@ export function register(api) {
         ${hasPlan ? `<p class="muted st-note">${planNote(T, act, ws)}</p>` : ''}
       </div>
     </section>`;
-    let dirty = false; $('#st-pf').oninput = () => (dirty = true); // 요일·주를 바꾸기 전에 저장하고, 저장 버튼이 못 받는 값이면 물어봐요
-    const leave = async go => { const good = $('#st-pf').checkValidity(); if (dirty && !good && !(await ask('저장할 수 없는 값이 있습니다. 버리고 넘어가시겠습니까?', '버리기'))) return; if (dirty && good) save(); go(); planView(); };
-    $('#st-wprev').onclick = () => leave(() => planOff--); $('#st-wnext').onclick = () => { if (planOff < 0) leave(() => planOff++); };
-    $$('[data-pd]').forEach(b => b.onclick = () => leave(() => (planDay = +b.dataset.pd)));
-    const readF = () => { const f = $('#st-pf').elements, o = {}; SUBS.forEach(s => { const v = Math.round(num(f[s].value)); if (v > 0) o[s] = Math.min(900, v); }); return o; };
-    const saveT = nt => store.set('st.plan', { t: nt });
-    const save = () => { const nt = planT(); nt[planDay] = readF(); saveT(nt); toast(`${dName(planDay)}요일 목표를 저장했습니다.`); };
-    $('#st-pf').onsubmit = e => { e.preventDefault(); save(); planView(); };
-    $('#st-pcopy').onclick = async () => { const o = readF(); if (!(await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?', '복사하기'))) return; const nt = planT(); nt[planDay] = o; for (let i = 0; i < 5; i++) nt[i] = { ...o }; saveT(nt); toast('평일 목표를 똑같이 맞췄습니다.'); planView(); }; // 주말에 적은 값도 그날에 남겨요
+    const form=$('#st-pf'),status=$('#st-plan-status');
+    const current=()=>owner()&&form.isConnected&&curView()==='st-plan'&&planDay===shownDay&&planOff===shownOff;
+    let dirty=false,busy=false;form.oninput=()=>{dirty=true;};
+    const fail=msg=>{if(current()){status.hidden=false;status.textContent=msg;toast(msg);}return false;};
+    const readF=()=>Object.fromEntries(SUBS.map(s=>[s,Math.round(num(form.elements[s].value))]).filter(([,v])=>v>0));
+    const fingerprint=()=>JSON.stringify(SUBS.map(s=>form.elements[s].value));
+    const observed=(p,intents)=>intents.map(x=>planField(p,x.day,x.sub)?.stamp??null);
+    const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const guardAction=async work=>{if(busy||!current())return;busy=true;form.setAttribute('aria-busy','true');try{await work();}finally{busy=false;if(form.isConnected)form.removeAttribute('aria-busy');}};
+    // Serialize writes from participating tabs when Web Locks exists. Re-read
+    // only the touched fields; unrelated fields can change without blocking.
+    const commit=async(intents,seen,typed)=>{
+      const write=()=>{
+        if(!current()||fingerprint()!==typed)return fail('입력한 목표가 바뀌었습니다. 다시 확인해 주세요.');
+        const latest=rawPlan(),stamps=observed(latest,intents);
+        if(!latest||stamps.includes(null))return fail('계획 원본 확인이 필요합니다. 입력한 목표는 화면에 남겨 두었습니다.');
+        if(!equal(stamps,seen))return fail('다른 화면에서 목표가 다시 바뀌었습니다. 입력한 값은 그대로 두었습니다.');
+        const next={...latest,t:{...(latest.t||{})}};let changed=false;
+        for(const x of intents){
+          if(planField(latest,x.day,x.sub).value===x.value)continue;
+          const row={...(next.t[x.day]||{})};if(x.value)row[x.sub]=x.value;else delete row[x.sub];next.t[x.day]=row;changed=true;
+        }
+        if(changed&&!store.set('st.plan',next,{durable:true}))return fail('목표를 저장하지 못했습니다. 이 화면에서 다시 저장해 주세요.');
+        const saved=rawPlan();
+        if(!saved||intents.some(x=>planField(saved,x.day,x.sub)?.value!==x.value))return fail('저장된 목표를 확인하지 못했습니다. 입력한 값은 그대로 두었습니다.');
+        return true;
+      };
+      try{return globalThis.navigator?.locks?.request?await navigator.locks.request('md-weekly-plan-write',write):write();}
+      catch{return fail('목표를 저장하지 못했습니다. 입력한 값은 화면에 남겨 두었습니다.');}
+    };
+    const save=async()=>{
+      if(!current()||!form.checkValidity())return fail('저장할 수 없는 값이 있습니다. 0~900분의 정수로 입력해 주세요.');
+      const input=readF(),typed=fingerprint(),intents=SUBS.filter(s=>(input[s]||0)!==(D[s]||0)).map(sub=>({day:shownDay,sub,value:input[sub]||0}));
+      if(!intents.length){if(!opening)return fail('계획 원본 확인이 필요합니다. 입력한 목표는 화면에 남겨 두었습니다.');return true;}
+      const base=observed(opening,intents),latest=rawPlan(),seen=observed(latest,intents);
+      if(!latest||base.includes(null)||seen.includes(null))return fail('계획 원본 확인이 필요합니다. 입력한 목표는 화면에 남겨 두었습니다.');
+      const conflicts=intents.filter((x,i)=>seen[i]!==base[i]&&planField(latest,x.day,x.sub).value!==x.value);
+      if(conflicts.length){
+        const details=conflicts.map(x=>`${x.sub} 현재 ${planField(latest,x.day,x.sub).value}분 → 입력 ${x.value}분`).join(', ');
+        if(!await ask(`다른 화면에서 목표가 바뀌었습니다. ${details}. 입력한 값으로 바꾸시겠습니까?`,'바꾸기'))return false;
+      }
+      if(!await commit(intents,seen,typed))return false;
+      dirty=false;toast(`${dName(shownDay)}요일 목표를 저장했습니다.`);return true;
+    };
+    const leave=async go=>{
+      const typed=fingerprint();
+      if(dirty&&!form.checkValidity()){
+        if(!await ask('저장할 수 없는 값이 있습니다. 버리고 넘어가시겠습니까?','버리기'))return;
+        if(!current()||fingerprint()!==typed)return;
+      }else if(dirty&&!await save())return;
+      if(current()){go();planView();}
+    };
+    $('#st-wprev').onclick=()=>guardAction(()=>leave(()=>planOff--));$('#st-wnext').onclick=()=>{if(shownOff<0)guardAction(()=>leave(()=>planOff++));};
+    $$('[data-pd]').forEach(b=>b.onclick=()=>guardAction(()=>leave(()=>planDay=+b.dataset.pd)));
+    form.onsubmit=e=>{e.preventDefault();guardAction(async()=>{if(await save()&&current())planView();});};
+    $('#st-pcopy').onclick=()=>guardAction(async()=>{
+      if(!form.checkValidity())return fail('저장할 수 없는 값이 있습니다. 0~900분의 정수로 입력해 주세요.');
+      const input=readF(),typed=fingerprint(),days=[...new Set([0,1,2,3,4,shownDay])],intents=days.flatMap(day=>SUBS.map(sub=>({day,sub,value:input[sub]||0})));
+      const base=observed(opening,intents),latest=rawPlan(),seen=observed(latest,intents);
+      if(!latest||base.includes(null)||seen.includes(null))return fail('복사할 계획 원본을 확인할 수 없습니다. 입력한 값은 화면에 남겨 두었습니다.');
+      if(!equal(base,seen))return fail('다른 화면에서 복사 대상 목표가 바뀌었습니다. 입력값을 저장하거나 현재 계획을 다시 확인해 주세요.');
+      if(!await ask('지금 적은 목표를 월~금 모두에 똑같이 넣으시겠습니까?','복사하기'))return;
+      if(await commit(intents,seen,typed)&&current()){dirty=false;toast('평일 목표를 똑같이 맞췄습니다.');planView();}
+    }); // 주말에 적은 값도 그날에 남겨요
+
   }
   function planNote(T, act, ws) {
     const t = today(); let lag = null, lagV = 0;

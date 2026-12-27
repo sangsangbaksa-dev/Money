@@ -1,3 +1,4 @@
+import {hasVerifiedScore,SCORE_UNCONFIRMED} from '../lib/exam-record.js';
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
@@ -65,7 +66,7 @@ export function home() {
   <section class="dash-stats" aria-label="학습 요약">
     <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${todayUnknown?(study?'확인 '+hm(study):'시간 미확인'):hm(study)}</b></button>
     <button id="review-today">${icon('notes')}<span>오늘 복습</span><b>${dueN}<small>문항</small></b></button>
-    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last ? `${esc(last.score)}<small>/${esc(last.max)}</small>` : '-'}</b></button>
+    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last?hasVerifiedScore(last)?`${esc(last.score)}<small>/${esc(last.max)}</small>`:`<small>${SCORE_UNCONFIRMED}</small>`:'-'}</b></button>
   </section>
   <section class="dash-grid">
     ${taskCard}

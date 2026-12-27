@@ -1,15 +1,15 @@
 import { store } from '../core/store.js';
 import { icon, pageTitle, printPageOnly } from '../core/ui.js';
 import { $, app, dayText, esc, today } from '../core/util.js';
-import { goalsData, num, statRecs, wrongSummary } from '../domain/model.js';
+import { goalsData, num, statRecs, recs, wrongSummary } from '../domain/model.js';
 import { isPlus, paywall } from '../services/ai.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
-import { latestComparable } from '../lib/exam-record.js';
+import { latestComparable,hasVerifiedScore,SCORE_UNCONFIRMED } from '../lib/exam-record.js';
 
 // ── 종합 성적 리포트 (A4 한 장) ──
 export function report() {
-  const R = statRecs().sort((a, b) => a.date.localeCompare(b.date)), on = isPlus();
-  if (!R.length) { app.innerHTML = pageTitle('종합 성적 리포트') + `<div class="card empty"><p>채점한 시험이 있어야 리포트를 만들 수 있습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`; return; }
+  const unknown=recs().filter(r=>!hasVerifiedScore(r)).length,R=statRecs().sort((a, b) => a.date.localeCompare(b.date)), on = isPlus();
+  if (!R.length) { app.innerHTML = pageTitle('종합 성적 리포트') + `<div class="card empty"><p>${unknown?SCORE_UNCONFIRMED+' 기록만 있습니다. 시험 기록에서 원본을 확인해 주세요.':'채점한 시험이 있어야 리포트를 만들 수 있습니다.'}</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`; return; }
   const subs = [...new Set(R.map(r => r.subject))], tg = goalsData().targets;
   const groups = subs.map(sb => ({ sb, all: R.filter(r => r.subject === sb) })).map(g => ({ ...g, rs: latestComparable(g.all) }));
   const comparable = groups.flatMap(g => g.rs), mixed = comparable.length < R.length;
@@ -34,7 +34,7 @@ export function report() {
     over && `시간이 빠듯했던 시험 ${over}번: 검토 시간 코치 켜고 풀기`,
   ].filter(Boolean);
   app.innerHTML = pageTitle('종합 성적 리포트', `시험 ${R.length}번 · ${dayText(R[0].date)}부터 ${dayText(R[R.length - 1].date)}까지`, `<button class="btn${on ? ' pri' : ''}" id="rpprint">${icon('print')}${on ? 'PDF로 저장·인쇄' : '인쇄 (플러스)'}</button>`) + `
-  <div class="rprint">
+  <div class="rprint">${unknown?`<p class="muted">${SCORE_UNCONFIRMED} ${unknown}회는 점수 통계에서 제외했습니다.</p>`:''}
   <section class="card rp"><h3>과목별 점수</h3><table class="ptable rptable"><thead><tr><th>과목</th><th>횟수</th><th>평균</th><th>최고</th><th>최근</th><th>처음 대비</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="muted small">전체 평균 ${Math.round(R.reduce((a, r) => a + pct(r), 0) / R.length)}% · 만점 대비 백분율입니다. 최근 시험과 문항 구성이 같은 기록끼리만 계산합니다.</p></section>
   <div class="${on ? 'rpmore' : 'rplock'}">

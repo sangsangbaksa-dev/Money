@@ -145,11 +145,12 @@ await check('뽀모도로: 자동 종료 상태 쓰기만 실패해도 기록은
 });
 await check('계획표: 요일이나 주를 바꿔도 적은 목표가 남음', {}, async p => {
   await p.nav('st-plan'); const day = +(await p.locator('.st-wd.on').getAttribute('data-pd')), other = (day + 1) % 7;
-  await p.fill('#st-pf [name=국어]', '60'); await p.click(`[data-pd="${other}"]`); assert.equal((await p.ls('st.plan')).t[day].국어, 60);
-  await p.fill('#st-pf [name=수학]', '30'); await p.click('#st-wprev'); assert.equal((await p.ls('st.plan')).t[other].수학, 30);
+  const settled=()=>p.waitForFunction(()=>document.querySelector('#st-pf')?.getAttribute('aria-busy')!=='true');
+  await p.fill('#st-pf [name=국어]', '60'); await p.click(`[data-pd="${other}"]`); await settled(); assert.equal((await p.ls('st.plan')).t[day].국어, 60);
+  await p.fill('#st-pf [name=수학]', '30'); await p.click('#st-wprev'); await settled(); assert.equal((await p.ls('st.plan')).t[other].수학, 30);
   await p.fill('#st-pf [name=영어]', '950'); await p.click(`[data-pd="${day}"]`); // 받을 수 없는 값이면 물어봐요
-  await p.click('.dlg [data-a="0"]'); assert.equal(await p.inputValue('#st-pf [name=영어]'), '950');
-  await p.click(`[data-pd="${day}"]`); await p.click('.dlg [data-a="1"]'); assert.equal((await p.ls('st.plan')).t[other].영어, undefined);
+  await p.click('.dlg [data-a="0"]'); await settled(); assert.equal(await p.inputValue('#st-pf [name=영어]'), '950');
+  await p.click(`[data-pd="${day}"]`); await p.click('.dlg [data-a="1"]'); await settled(); assert.equal((await p.ls('st.plan')).t[other].영어, undefined);
   assert.equal(await p.inputValue('#st-pf [name=국어]'), '60');
 });
 await browser.close(); srv.close();

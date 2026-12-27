@@ -1,3 +1,4 @@
+import {hasVerifiedScore} from '../lib/exam-record.js';
 // 고교학점제 과목 선택: 학교가 여는 과목·희망 학과·수능실전 성적으로 학기별 과목 조합 2~3안을 만들어요 (화면 없음, 순수 계산)
 // data = public/data/course-reco.json (대학별 권장 과목은 출처 있는 것만, 없으면 '미확인')
 
@@ -70,7 +71,7 @@ export function scoreSummary(records = []) {
   const out = {};
   for (const area of ['국어', '수학', '영어']) {
     // 뒤집고 나서 날짜로 정렬해야 같은 날 여러 번 본 시험도 나중 것부터 세요
-    const l = records.filter(r => String(r.subject || '').includes(area) && +r.max > 0).reverse().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+    const l = records.filter(r => String(r.subject||'').includes(area)&&hasVerifiedScore(r)).reverse().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
     if (l.length) out[area] = { n: l.length, pct: Math.round(l.reduce((s, r) => s + (+r.score / +r.max) * 100, 0) / l.length) };
   }
   const areas = Object.keys(out).sort((a, b) => out[a].pct - out[b].pct);
