@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>원장님께 보여 줄 한 장 · 수능실전 학원용</title>
+<meta name="description" content="수능실전 학원용으로 되는 것과 아직 안 되는 것, 혼자 해 보는 순서를 A4 한 장으로 인쇄합니다.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon.ico?v=154" sizes="48x48">
+<link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="css/brand.css">
+<style>
+.head{padding-block:clamp(24px,4vw,44px) 0}
+.make{display:grid;grid-template-columns:minmax(0,.55fr) minmax(0,1.45fr);gap:28px clamp(28px,4vw,56px);align-items:start;padding-block:28px 64px}
+.side{display:grid;gap:14px;justify-items:start}.side .noprint{margin-top:0}.side a{text-underline-offset:4px}
+/* 화면이 어두워도 종이처럼 흰 바탕입니다. */
+.a4{background:#fff;color:#16203c;border:1px solid var(--line);border-radius:6px;padding:clamp(18px,4vw,44px);font-size:15px;line-height:1.55}
+.a4 .who{display:flex;align-items:center;gap:7px;font-weight:750;font-size:16px;color:#2e49cc}
+.a4 h2{margin-top:6px;font-size:clamp(24px,3.2vw,32px);letter-spacing:-.045em}
+.a4 .lead{margin-top:8px}.a4 .fit{margin-top:6px;color:#3c4a6b}
+.a4 h3{font-size:16px}
+.a4 ul,.a4 ol{list-style:none}
+.a4 .part{margin-top:18px;padding:12px 0 0;border-top:2px solid #16203c}
+.yes{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:0 24px;align-items:start}
+.a4 li{display:grid;grid-template-columns:8em minmax(0,1fr);gap:0 12px;padding-block:7px;border-top:1px solid #cfd7e8}.a4 li:first-child{border-top:0}
+.a4 li b,.a4 .url b{font-weight:720}
+.qr{text-align:center;font-size:13px;line-height:1.4;color:#3c4a6b}.qr svg{display:block;width:100%;height:auto}.qr b{display:block;color:#16203c;font-size:14px}
+.do{counter-reset:s}
+.a4 .do li{counter-increment:s;grid-template-columns:20px 11em minmax(0,1fr)}
+.do li::before{content:counter(s);display:grid;place-items:center;width:20px;height:26px;border:1.5px solid #16203c;border-radius:50%;font-weight:750;font-size:13px}
+.keep{width:100%;margin-top:4px;border-collapse:collapse}
+.keep th,.keep td{padding:5px 12px 5px 0;text-align:left;vertical-align:top;font-weight:400}.keep th{width:8em;font-weight:720}
+.keep tr+tr>*{border-top:1px solid #cfd7e8}
+.a4 .foot{margin-top:6px;font-size:13px;line-height:1.5;color:#3c4a6b;overflow-wrap:anywhere}
+.memo{display:flex;align-items:flex-end;gap:12px;margin-top:22px;font-weight:720}.memo::after{content:"";flex:1;border-bottom:1px solid #7d88a3}
+@media screen and (max-width:920px){.make{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:560px){
+  .a4{padding:18px 16px}.yes{grid-template-columns:minmax(0,1fr)}.qr{width:148px;margin:10px auto 0}
+  .a4 li{grid-template-columns:minmax(0,1fr)}.a4 .do li{grid-template-columns:20px minmax(0,1fr)}.do li::before{grid-row:1/3}
+  .keep th,.keep td{display:block;width:auto;padding-right:0}.keep td{border-top:0!important;padding-top:0}
+}
+@page{size:A4 portrait;margin:12mm 14mm}
+@media print{
+  html,body{background:#fff}
+  .skip,.top,.head,.side,footer{display:none!important}
+  .wrap{max-width:none;padding:0;margin:0}.make{display:block;padding:0}
+  .a4{border:0;border-radius:0;padding:0;font-size:10pt;line-height:1.4}
+  .a4 .who{font-size:11pt}.a4 h2{margin-top:1mm;font-size:20pt}.a4 .lead{margin-top:2mm;font-size:10.5pt}.a4 .fit{margin-top:1mm}.a4 h3{font-size:11.5pt}
+  .a4 .part{margin-top:3.2mm;padding-top:2mm;border-top-width:1.5pt;break-inside:avoid}
+  .yes{grid-template-columns:minmax(0,1fr) 34mm;gap:0 7mm}.qr{font-size:8.5pt}.qr b{font-size:9pt}
+  .a4 li{padding-block:.9mm;gap:0 3mm}.a4 .do li{grid-template-columns:5mm 40mm minmax(0,1fr)}.do li::before{width:4.6mm;height:5.2mm;font-size:9pt}.keep{margin-top:0}.keep th,.keep td{padding-block:.8mm}
+  .a4 .foot{margin-top:1mm;font-size:8.5pt;line-height:1.45}.memo{margin-top:8mm}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="wrap top">
+  <a class="logo" href="academy.html"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>
+  <div class="btnrow"><a class="btn sm line" href="academy.html">학원용 안내</a></div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="head"><h1>원장님께 보여 줄 한 장</h1>
+    <p class="intro">학원용으로 되는 것과 아직 안 되는 것을 A4 한 장에 적었습니다.</p></div>
+  <div class="make">
+    <div class="side">
+      <button class="btn" id="flyer-print" type="button">한 장 인쇄</button>
+      <div class="noprint" id="print-help" hidden><p>인쇄 창이 열리지 않았으면 지금 쓰는 앱 안에서는 인쇄할 수 없는 것입니다. 아래 주소를 Safari나 Chrome에서 여세요.</p><p><b>suneungsiljeon.vercel.app/academy-flyer.html</b></p><button class="btn sm line" type="button">주소 복사</button><span role="status"></span></div>
+      <p class="help">맨 아래 메모 줄은 인쇄한 뒤 손으로 적는 자리입니다.</p>
+      <p class="help">학생에게 나눠 줄 종이는 <a href="handout.html">학생 안내지</a>에서 따로 인쇄합니다.</p>
+      <noscript><p class="help">QR을 넣으려면 자바스크립트가 필요합니다.</p></noscript>
+    </div>
+
+    <article class="a4" aria-label="인쇄할 한 장">
+      <p class="who"><img src="icons/logo.svg?v=154" width="22" height="22" alt="">수능실전 학원용</p>
+      <h2>답안지 채점과 학부모 상담 자료</h2>
+      <p class="lead">학생 이름이 찍힌 OMR 답안지를 인쇄해 나눠 줍니다. 걷은 답안지를 휴대폰으로 찍으면 채점하고, 반 성적표와 학부모 리포트를 만듭니다. 시범 운영 기간에는 무료이고 결제 수단을 받지 않습니다.</p>
+      <p class="fit">시험이 대부분 객관식이고 한 달에 두 번 이상 시험을 보며 프린터가 있는 학원에 맞는 편입니다.</p>
+
+      <section class="part yes" aria-labelledby="f-yes">
+        <div><h3 id="f-yes">되는 것</h3>
+          <ul>
+            <li><b>사진 채점</b>보기가 4개나 5개인 객관식을 한 시험에 100문항까지 읽습니다. 비었거나 흐리거나 두 번 칠한 문항은 사진을 보며 고칩니다.</li>
+            <li><b>성적표</b>최근 시험 8개의 점수와 반 평균, 등수를 표 하나로 보고 엑셀로 받거나 인쇄합니다.</li>
+            <li><b>학부모 리포트</b>학생마다 점수 흐름과 다음 4주 계획을 한 장으로 정리합니다. 보낼 글은 복사해서 씁니다.</li>
+          </ul></div>
+        <div class="qr"><div id="f-qr"></div><b>예시 반에서 사진 채점</b>가입하지 않아도 열립니다</div>
+      </section>
+
+      <section class="part" aria-labelledby="f-no">
+        <h3 id="f-no">아직 안 되는 것</h3>
+        <ul>
+          <li><b>시중 OMR 카드</b>수능실전에서 인쇄한 답안지만 읽습니다.</li>
+          <li><b>서술형, 단답형</b>채점하지 않습니다. 서술형 점수를 따로 더하는 기능도 없습니다.</li>
+          <li><b>문자 자동 발송</b>보낼 글과 문자용 엑셀 파일까지 만듭니다. 보내는 일은 직접 합니다.</li>
+          <li><b>출결과 수납</b>학원 관리 기능은 없습니다. 시험 채점과 상담 자료만 다룹니다.</li>
+        </ul>
+      </section>
+
+      <section class="part" aria-labelledby="f-do">
+        <h3 id="f-do">혼자 해 보는 순서 (15분쯤)</h3>
+        <ol class="do">
+          <li><b>예시 반에서 사진 채점</b><span>QR을 비추면 열리는 가짜 반에서 가상 답안지 3장을 읽어 봅니다.</span></li>
+          <li><b>내 시험 정답 넣기</b><span>무료로 가입해 반과 연습 이름 3명, 시험의 문항 수와 정답을 넣습니다.</span></li>
+          <li><b>답안지 3장 인쇄</b><span>배율 100%로 인쇄하고 사인펜으로 직접 칠합니다.</span></li>
+          <li><b>찍어서 채점</b><span>휴대폰으로 찍고, 읽은 답이 칠한 답과 같은지 확인한 뒤 저장합니다.</span></li>
+        </ol>
+      </section>
+
+      <section class="part" aria-labelledby="f-keep">
+        <h3 id="f-keep">서버에 저장하는 것</h3>
+        <table class="keep" aria-labelledby="f-keep"><tbody>
+          <tr><th scope="row">저장함</th><td>학원, 반, 선생님 이름. 학생 이름, 학년, 학부모 연락처(비워 두어도 됩니다). 시험 이름, 정답, 배점, 문항 유형. 학생이 고른 답, 점수, 틀린 문항. 시험지에서 읽은 문항 글 앞부분(문항마다 260자까지)</td></tr>
+          <tr><th scope="row">저장하지 않음</th><td>답안지 사진. 올린 시험지 파일. 학부모 글의 선생님 한마디</td></tr>
+        </tbody></table>
+        <p class="foot">유형 자동 붙이기, 맞춤 재시험, 오답 쏠림 오해 풀이를 누를 때만 시험지 내용을 Google AI로 보내며, Google은 받은 내용을 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 답안지 사진과 명단은 보내지 않습니다. 저장은 Supabase가, 웹사이트 운영은 Vercel이 맡으며 두 회사의 서버는 해외에 있을 수 있습니다. 실제 학생 정보는 학생과 보호자에게 이용 목적을 알리고 필요한 동의를 받은 뒤 넣습니다. 반을 지우면 그 반의 명단과 시험, 채점 결과도 함께 지워집니다.</p>
+      </section>
+
+      <div class="part url">
+        <p>학원용 안내 <b>suneungsiljeon.vercel.app/academy.html</b></p>
+        <p>예시 반 사진 채점 <b>suneungsiljeon.vercel.app/?demo=scan#acdemo</b></p>
+        <p class="memo">메모</p>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap">
+  <span>수능실전 학원용</span>
+  <a href="academy.html">학원용 안내</a>
+  <a href="handout.html">학생 안내지</a>
+  <a href="privacy.html">개인정보 처리방침</a>
+</footer>
+<script type="module" src="intro/academy-flyer.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { validDay as isDay } from '../lib/calendar-day.js';
 import {accountGuard} from '../lib/account-task.js';
 import {RECORD_ID_MAX} from '../lib/clean-record.js';
+import { canAddCal, saveIcs } from '../lib/ics.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
@@ -315,8 +316,8 @@ export function renderExamCalendar(container) {
   const t = ymd(), all = examList(), up = all.filter(e => e.date >= t), past = all.filter(e => e.date < t).reverse();
   const item = e => { const d = dayDiff(e.date); return `<li class="exi ${d < 0 ? 'past' : ''}" data-id="${esc(e.id ?? '')}" data-k="${esc(e.date + '|' + e.name)}">
       <span class="exdd ${d >= 0 && d <= 7 ? 'soon' : ''}">${ddLabel(d)}</span>
-      <div class="exbody"><b>${esc(e.name)}</b><small>${esc(e.date)}${e.memo ? ` · ${esc(e.memo)}` : ''}</small></div>
-      <span class="exdel"><button type="button" class="link danger" data-ask="1">지우기</button><span class="exconf" hidden><span>지우시겠습니까?</span><button type="button" class="link danger" data-del="1">지우기</button><button type="button" class="link" data-no="1">취소</button></span></span></li>`; };
+      <div class="exbody"><b>${esc(e.name)}</b><small>${esc(e.date)}${e.memo ? ` · ${esc(e.memo)}` : ''}</small><span class="exics" role="status"></span></div>
+      <span class="exdel">${canAddCal(e, t) ? `<button type="button" class="link" data-ics="1" aria-label="${esc(e.name)} 휴대폰 달력에 넣기">달력에 넣기</button>` : ''}<button type="button" class="link danger" data-ask="1">지우기</button><span class="exconf" hidden><span>지우시겠습니까?</span><button type="button" class="link danger" data-del="1">지우기</button><button type="button" class="link" data-no="1">취소</button></span></span></li>`; };
   container.innerHTML = `<div class="excal">
     <form class="exadd" novalidate>
       <div class="chips exchips">${EXAM_PRESETS.map(p => `<button type="button" class="chipb" data-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div>
@@ -347,6 +348,7 @@ export function renderExamCalendar(container) {
   container.querySelectorAll('.exi').forEach((li,index) => li.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const conf = li.querySelector('.exconf'), ask = li.querySelector('[data-ask]');
+    if (b.dataset.ics) li.querySelector('.exics').textContent = current() ? saveIcs(displayed[index]) : '계정이나 화면이 바뀌었습니다. 시험 일정을 다시 열어 주세요.';
     if (b.dataset.ask) { conf.hidden = false; ask.hidden = true; }
     if (b.dataset.no) { conf.hidden = true; ask.hidden = false; }
     if (b.dataset.del) {
