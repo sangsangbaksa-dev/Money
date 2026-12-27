@@ -1,10 +1,10 @@
-import {hasVerifiedScore,SCORE_UNCONFIRMED} from '../lib/exam-record.js';
+import {hasVerifiedScore,SCORE_UNCONFIRMED,sameExam} from '../lib/exam-record.js';
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, isDay, naesinOpen, recs, setTodayTodos, studyLog, studyCoverage, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isSkipped, naesinOpen, recs, setTodayTodos, studyLog, studyCoverage, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { hasNext, resumeState } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { renderExamCalendar, goalRecs, goalScope, nextMock, renderNextExam } from '../widgets/stats.js';
@@ -18,6 +18,7 @@ import { mascot3d } from '../widgets/mascot3d.js';
 const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
 export function home() {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), g = goalsData(), last = R[R.length - 1];
+  const scores=R.filter(r=>!isSkipped(r)&&hasVerifiedScore(r));
   const dueN = wrongSummary(R).due;
   const goal = g.dday.date ? g.dday : dayDiff(SUNEUNG28.date) >= 0 ? SUNEUNG28 : null, dd = goal ? dayDiff(goal.date) : null;
   const wk = week(), wsum = wk.reduce((a, x) => a + x.sec, 0), wmax = Math.max(1, ...wk.map(x => x.sec));
@@ -30,7 +31,7 @@ export function home() {
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const scope = goalScope(g.dday, store.get('cfg', {}));
   const picks = quickPicks(), mock = nextMock(), shortDay = d => { const [y, m, n] = d.split('-').map(Number); return `${m}. ${n}. (${dayName(new Date(y, m - 1, n))})`; };
-  const next = homeStep(R, g.targets, dueN, scope);
+  const next = homeStep(R,scores,g.targets,dueN,scope);
   // 시험·공부·목표 기록이 하나도 없으면 0만 가득한 칸은 감추고 시험 시작만 또렷하게 보여 줘요
   const study = studyToday(), fresh = !coverage.incomplete && !last && !wsum && !study && !tg.length && !studyLog().length;
   const taskCard = `<div class="card">
@@ -66,7 +67,7 @@ export function home() {
   <section class="dash-stats" aria-label="학습 요약">
     <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${todayUnknown?(study?'확인 '+hm(study):'시간 미확인'):hm(study)}</b></button>
     <button id="review-today">${icon('notes')}<span>오늘 복습</span><b>${dueN}<small>문항</small></b></button>
-    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last?hasVerifiedScore(last)?`${esc(last.score)}<small>/${esc(last.max)}</small>`:`<small>${SCORE_UNCONFIRMED}</small>`:'-'}</b></button>
+    <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last?hasVerifiedScore(last)?`${esc(last.score)}<small>/${esc(last.max)}</small>${isSkipped(last)?'<small>통계 제외</small>':''}`:`<small>${SCORE_UNCONFIRMED}</small>`:'-'}</b></button>
   </section>
   <section class="dash-grid">
     ${taskCard}
@@ -82,8 +83,9 @@ export function home() {
     ${nextCard}
     <div class="card">
       <div class="dash-title"><h2>목표 점수</h2><button class="link" data-go="goals">${tg.length ? '바꾸기' : '정하기'}</button></div>
-      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, R.filter(r => r.subject === s), v, scope).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
-        return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>`; }).join('')
+      ${tg.length ? tg.map(([s, v]) => { const l = goalRecs(s, scores.filter(r => r.subject === s), v, scope).at(-1); const p = l ? (+v > 0 ? Math.max(0, Math.min(100, ((+l.score || 0) / +v) * 100)) : 0) : 0;
+        const noEvidence=!l&&R.some(r=>r.subject===s);
+        return `<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${l ? esc(l.score) : '-'}<small>/${esc(v)}</small></b></div>${noEvidence?'<p class="muted small">목표와 비교할 확인된 성적이 없습니다. 통계 제외·미확인 또는 다른 시험 구성의 기록은 반영하지 않습니다.</p>':''}`; }).join('')
       : `<p class="muted">목표를 정하면 최근 점수와 비교할 수 있습니다.</p>`}
     </div>
   </section>`}
@@ -107,7 +109,7 @@ export function home() {
   mascot3d($('.start-buddy'), { pen: true, pose: '' });
   $('#quick-go').onclick = e => quickStart(pick, e.currentTarget);
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
-  const nowGo = $('#now-go'); if (nowGo) nowGo.onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, R.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : latest[next.sub]);
+  const nowGo = $('#now-go'); if (nowGo) nowGo.onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, scores.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : next.kind==='more'?scores.find(r=>r.id===next.recordId):latest[next.sub]);
   const rv = $('#review-today'); if (rv) rv.onclick = () => go('notes', { dueToday: true });
   bindTasks();
   if (fresh) return;
@@ -121,14 +123,14 @@ export function home() {
 }
 
 // 지금 할 것 한 가지를 골라요. 순서: 채점 안 한 답안 → 복습 기한 지난 오답 → 목표와 가장 먼 과목 → 오래 안 푼 과목 → 시험 본 날이 이틀까지면 같은 과목 한 번 더.
-export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day, wait = [], scope = null }) {
+export function nextStep({ recs = [], scoreRecords = recs.filter(hasVerifiedScore), targets = {}, dueN = 0, subjKey = {}, day, wait = [], scope = null }) {
   if (wait.length) return { kind: 'grade', text: `채점하지 않은 답안이 있습니다 (${wait.slice(0, 2).join(', ')}${wait.length > 2 ? ` 외 ${wait.length - 2}과목` : ''})`, btn: '이어서 채점' };
   if (dueN > 0) return { kind: 'review', text: '복습 기한이 지난 오답이 있습니다', btn: `복습할 오답 ${dueN}개` };
   const latest = Object.create(null);
   recs.forEach(r => { if (r && r.subject) latest[r.subject] = r; });
   let best = null;
   for (const [sub, t] of Object.entries(targets || {})) {
-    const r = goalRecs(sub, recs.filter(x => x && x.subject === sub), t, scope).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
+    const r = goalRecs(sub, scoreRecords.filter(x => x && x.subject === sub), t, scope).at(-1), gap = r ? Math.round((+t - (+r.score || 0)) * 10) / 10 : 0;
     if (r && Number.isFinite(gap) && gap > 0 && (!best || gap > best.gap)) best = { sub, gap };
   }
   if (best) return { kind: 'goal', ...best, text: `${best.sub} 목표까지 ${best.gap}점`, btn: '한 교시 연습' };
@@ -139,22 +141,26 @@ export function nextStep({ recs = [], targets = {}, dueN = 0, subjKey = {}, day,
   }
   if (old) return { kind: 'stale', ...old, text: `${old.sub} 시험 본 지 ${old.n}일`, btn: '한 번 풀어 보기' };
   // 막 시작한 학생: 방금 본 과목을 한 번 더. 분석은 같은 과목 3번째 기록부터 구간을 보여 줘요(records.js의 thin)
-  const last = recs.filter(r => r && r.subject).at(-1);
-  const n = last ? recs.filter(r => r?.subject === last.subject).length : 0;
-  // 하루 전 과목을 보면 기록이 한꺼번에 여러 개 생겨서, 기록 수가 아니라 시험 본 날로 세요
-  if (last && n <= 2 && new Set(recs.map(r => r?.date)).size <= 2) return { kind: 'more', sub: last.subject, n, text: `${last.subject} ${n + 1}번째 시험`, btn: '한 과목 연습' };
+  const verified=scoreRecords.filter(r=>r?.subject&&hasVerifiedScore(r)),last=verified.at(-1);
+  const n=last?verified.filter(r=>sameExam(r,last)).length:0;
+  // 실제 응시 이력은 남기되, 같은 조건의 확인된 점수만 비교 횟수로 셉니다.
+  // 하루 전 과목을 보면 기록이 한꺼번에 여러 개 생겨서, 첫 이틀만 권합니다.
+  if(last&&n<=2&&new Set(recs.map(r=>r?.date)).size<=2){
+    const mixed=recs.filter(r=>r?.subject===last.subject).length!==n;
+    return {kind:'more',sub:last.subject,n,mixed,recordId:last.id,text:mixed?`${last.subject} 비교할 시험 더 보기`:`${last.subject} ${n+1}번째 시험`,btn:'한 과목 연습'};
+  }
   return null;
 }
 
-function homeStep(records, targets, dueN, scope) {
+function homeStep(records, scores, targets, dueN, scope) {
   // 시간이 남았는지, 쉬는 시간인지, 채점만 남았는지는 시험 탭과 같은 판정을 써요
   const run = pendingRun() && isCurrent() ? resumeState(S.run) : null;
   if (run) return { kind: 'resume', label: '이어서 하기', title: run.title, detail: run.detail, btn: run.btn };
-  const day = today(), step = nextStep({ recs: records, targets, dueN, day, scope });
+  const day = today(), step = nextStep({ recs: records, scoreRecords:scores, targets, dueN, day, scope });
   if (step?.kind === 'review') return { ...step, label: '오답노트', title: `오늘 복습 ${dueN}문항`, detail: '다시 풀고 틀린 이유를 확인하세요.', btn: '복습 시작' };
   if (step?.kind === 'goal') return { ...step, label: step.sub, title: `목표까지 ${step.gap}점`, detail: '한 과목에 집중해서 실전처럼 연습하세요.', btn: '한 과목 연습' };
   if (step?.kind === 'stale') return { ...step, label: step.sub, title: `${step.n}일 만의 연습`, detail: '지난 시험과 같은 과목으로 다시 시작하세요.', btn: '한 과목 연습' };
-  if (step?.kind === 'more') return { ...step, label: step.sub, title: step.n > 1 ? '세 번째 시험' : '두 번째 시험', detail: '같은 구성의 시험 3회부터 분석에서 자주 틀리는 구간을 볼 수 있습니다.' };
+  if(step?.kind==='more')return {...step,label:step.sub,title:step.mixed?'비교할 시험 더 보기':step.n>1?'세 번째 시험':'두 번째 시험',detail:step.mixed?`같은 구성의 확인된 점수 ${step.n}회 · 3회부터 분석에서 자주 틀리는 구간을 볼 수 있습니다.`:'같은 구성의 시험 3회부터 분석에서 자주 틀리는 구간을 볼 수 있습니다.'};
   return { kind: 'exam' };
 }
 

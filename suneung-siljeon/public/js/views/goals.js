@@ -12,7 +12,7 @@ import { latestComparable } from '../lib/exam-record.js';
 const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
 export function goals() {
   const g = goalsData(), dday = store.get('goals', null)?.dday || dayDiff(SUNEUNG28.date) < 0 ? g.dday : SUNEUNG28;
-  const mx = Object.create(null), last = Object.create(null), best = Object.create(null);
+  const mx = Object.create(null), last = Object.create(null), best = Object.create(null),history=recs();
   const by = Object.create(null); for (const r of statRecs()) { if (+r.max > 0) mx[r.subject] = Math.max(mx[r.subject] || 0, +r.max); if (Number.isFinite(+r.score)) (by[r.subject] ||= []).push(r); }
   // 만점이 다른 시험(한국사 50점·내신 100점)이 섞이면 목표와 만점이 같은 것만 보여 줘요
   const scope = goalScope(g.dday, store.get('cfg', {}));
@@ -21,7 +21,7 @@ export function goals() {
   for (const s in mx) if (mx[s] < 50) delete mx[s];
   for (const s of ['한국사', '통합사회', '통합과학']) mx[s] ||= 50;
   const top = s => (+g.targets[s] > (mx[s] || 100) ? Math.max(100, +g.targets[s]) : mx[s] || 100);
-  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...(store.get('cfg', {})?.sys === 'y27' ? [] : ['통합사회', '통합과학']), ...recs().map(r => r.subject).filter(s => typeof s === 'string' && s)])];
+  const subs = [...new Set(['국어', '수학', '영어', '한국사', ...(store.get('cfg', {})?.sys === 'y27' ? [] : ['통합사회', '통합과학']), ...history.map(r => r.subject).filter(s => typeof s === 'string' && s)])];
   app.innerHTML = head('목표와 D-day') + `
   <form class="card form" id="gf">
     <h3>D-day</h3>
@@ -29,7 +29,7 @@ export function goals() {
     <label>날짜 <input name="date" type="date" value="${esc(dday.date)}"></label></div>
     <p class="muted">시험 날짜는 공식 발표를 확인해서 넣어 주세요.</p>
     <h3>과목별 목표 점수</h3>
-    <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${top(s)}" step="any" inputmode="decimal" value="${esc(g.targets[s])}" placeholder="-">${s in last ? `<small class="gnow">최근 ${last[s]} · 최고 ${best[s]}</small>` : ''}</label>`).join('')}</div>
+    <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${top(s)}" step="any" inputmode="decimal" value="${esc(g.targets[s])}" placeholder="-">${s in last ? `<small class="gnow">최근 ${last[s]} · 최고 ${best[s]}</small>` : history.some(r=>r.subject===s)?'<small class="muted gmissing">비교할 확인된 성적 없음</small>':''}</label>`).join('')}</div>
     <button class="btn pri big" type="submit">저장</button>
   </form>`;
   const form = $('#gf'), ownerCurrent = accountGuard();
