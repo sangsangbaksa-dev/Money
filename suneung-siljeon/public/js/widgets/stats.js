@@ -287,8 +287,9 @@ export function nextMock() {
 }
 // 과목마다 최근 3회 평균(만점 대비 %)이 가장 낮은 과목. 과목이 2개 이상일 때만.
 function weakest(records = readRecs()) {
-  const by = Object.create(null);
-  for (const r of records) if(r.subject&&hasVerifiedScore(r)&&isDay(r.date)) (by[r.subject] ||= []).push(r);
+  const by=Object.create(null),excluded=store.get('statSkip',{});
+  const skipped=r=>isObj(excluded)&&Object.hasOwn(excluded,String(r.id))&&excluded[String(r.id)]===true;
+  for(const r of records)if(!skipped(r)&&r.subject&&hasVerifiedScore(r)&&isDay(r.date))(by[r.subject]||=[]).push(r);
   const avg = Object.entries(by).map(([s, l]) => { const last = l.sort((a, b) => a.date.localeCompare(b.date)).slice(-3); return { s, p: Math.round(last.reduce((a, r) => a + Math.min(100, (+r.score / +r.max) * 100), 0) / last.length) }; });
   if (avg.length < 2) return null;
   const m = avg.reduce((a, b) => (b.p < a.p ? b : a));

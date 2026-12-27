@@ -1,9 +1,37 @@
-import { accountGuard } from '../../lib/account-task.js';
+import { accountGuard, accountOwnerTag } from '../../lib/account-task.js';
 // 공부 흐름: 백지 복습 · 문제집 풀이 기록 · 하루 돌아보기
 // 적던 글(기기에만): 'blankDraft'의 miss·score, 'reflectDraft' = { d, learn, stuck, next, base(적기 시작할 때 저장돼 있던 글), old: [{ d, learn, stuck, next }] }
 // 저장: 'blank' = [{ id, d, subj, topic, text, score, miss }], 'blankDraft' = { subj, topic, t0, text, stage }
 //       'psets' = { sets: [{ id, subj, name, total, logs: [{ d, n, ok }] }] }
 //       'reflect' = { 'YYYY-MM-DD': { learn, stuck, next, moved } }
+// A stale blank-sheet editor is never allowed to modify the primary draft.
+// Keep its complete work under a unique local-only key, with tab/memory
+// fallback and truthful warnings if device storage is unavailable.
+const blankPrefix='md.blankRecovery-',blankMemory=new Map();
+const blankKey=id=>blankPrefix+id+'Draft';
+const validBlankRecovery=r=>r&&typeof r.id==='string'&&Number.isSafeInteger(r.revision)&&r.revision>0&&(r.owner===null||typeof r.owner==='string')&&r.draft&&typeof r.draft.topic==='string'&&typeof r.draft.text==='string';
+const exactIn=(storage,r)=>{try{return storage.getItem(blankKey(r.id))===JSON.stringify(r);}catch{return false;}};
+export function blankRecoveryRows(){
+  const rows=new Map(),read=storage=>{try{for(let i=0;i<storage.length;i++){const k=storage.key(i);if(!k?.startsWith(blankPrefix)||!k.endsWith('Draft'))continue;try{const r=JSON.parse(storage.getItem(k));if(validBlankRecovery(r)&&k===blankKey(r.id)&&(rows.get(r.id)?.revision||0)<=r.revision)rows.set(r.id,r);}catch{}}}catch{}};
+  try{read(localStorage);}catch{}try{read(sessionStorage);}catch{}for(const r of blankMemory.values())if((rows.get(r.id)?.revision||0)<=r.revision)rows.set(r.id,r);
+  return [...rows.values()].filter(r=>r.owner===accountOwnerTag());
+}
+const blankScope=r=>{try{if(exactIn(localStorage,r))return 'device';}catch{}try{if(exactIn(sessionStorage,r))return 'tab';}catch{}return 'memory';};
+function keepBlankRecovery(id,draft){
+  const previous=blankRecoveryRows().find(r=>r.id===id),r=JSON.parse(JSON.stringify({id,owner:accountOwnerTag(),revision:(previous?.revision||0)+1,draft}));
+  blankMemory.set(id,r);let saved=false;try{localStorage.setItem(blankKey(id),JSON.stringify(r));saved=exactIn(localStorage,r);}catch{}
+  if(!saved){try{sessionStorage.setItem(blankKey(id),JSON.stringify(r));saved=exactIn(sessionStorage,r);}catch{}}else{try{sessionStorage.removeItem(blankKey(id));}catch{}}
+  if(saved)blankMemory.delete(id);return r;
+}
+function dropBlankRecovery(r){
+  if(!r||r.owner!==accountOwnerTag()||JSON.stringify(blankRecoveryRows().find(x=>x.id===r.id))!==JSON.stringify(r))return false;
+  try{for(const storage of [localStorage,sessionStorage]){const raw=storage.getItem(blankKey(r.id));if(raw!==null){const old=JSON.parse(raw);if(!validBlankRecovery(old)||old.id!==r.id||old.owner!==r.owner||old.revision>r.revision)return false;}}for(const storage of [localStorage,sessionStorage])storage.removeItem(blankKey(r.id));}catch{return false;}
+  blankMemory.delete(r.id);return true;
+}
+globalThis.addEventListener?.('beforeunload',e=>{if(blankRecoveryRows().some(r=>blankScope(r)!=='device')){e.preventDefault();e.returnValue='';}});
+globalThis.addEventListener?.('storage',e=>{if(e.key==='md.owner'||e.key===null){const panel=globalThis.document?.getElementById('s2brecovery');if(panel){panel.hidden=true;panel.replaceChildren();}}});
+globalThis.addEventListener?.('md-wipe',()=>{blankMemory.clear();try{for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k?.startsWith(blankPrefix)&&k.endsWith('Draft'))sessionStorage.removeItem(k);}}catch{}});
+
 export function register(api) {
   const { store, app, $, $$, esc, head, toast, ask, today, addDays, dayDiff, isObj, isDay, newId, fixIds, todayTodos, setTodayTodos, shortDay } = api;
   const SUBS = ['국어', '수학', '영어', '한국사', '탐구', '기타'];
@@ -16,14 +44,23 @@ export function register(api) {
   api.addIcon('s2-note', '<path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/>');
 
   // ───────── 백지 복습 ─────────
+  const readExact=(name,valid,empty)=>{
+    const key='md.'+name;
+    try{const raw=localStorage.getItem(key),snap=store.snapshot(k=>k===key);if((Object.hasOwn(snap,key)?snap[key]:null)!==raw)return {ok:false};const value=raw===null?empty:JSON.parse(raw);return valid(value)?{ok:true,raw,value}:{ok:false};}catch{return {ok:false};}
+  };
+  const primary=()=>readExact('blankDraft',x=>x===null||isObj(x)&&typeof x.topic==='string'&&!!x.topic&&typeof (x.text??'')==='string',null);
+  const rawBlank=()=>readExact('blank',Array.isArray,[]);
+  const writeExact=(name,read,expected,value)=>{
+    const latest=read();if(!latest.ok||latest.raw!==expected||!store.set(name,value,{durable:true}))return false;
+    const after=read();return after.ok&&after.raw===JSON.stringify(value)?after.raw:false;
+  };
   const blankLog = () => {
-    const v = store.get('blank', []);
-    const log = (Array.isArray(v) ? v : []).filter(x => isObj(x) && isDay(x.d) && x.topic)
-      .map(x => ({ ...x, topic: String(x.topic).slice(0, 60), subj: SUBS.includes(x.subj) ? x.subj : '기타', score: clamp(x.score, 0, 100), miss: String(x.miss || ''), text: String(x.text || '') }));
-    if (fixIds(log)) store.set('blank', log);
+    const ledger=rawBlank(),v=ledger.ok?ledger.value:store.get('blank',[]);
+    const indexed=(Array.isArray(v)?v:[]).map((x,i)=>({x,i})).filter(({x})=>isObj(x)&&isDay(x.d)&&x.topic);
+    const log=indexed.map(({x})=>({...x,topic:String(x.topic).slice(0,60),subj:SUBS.includes(x.subj)?x.subj:'기타',score:clamp(x.score,0,100),miss:String(x.miss||''),text:String(x.text||'')}));
+    if(fixIds(log)&&ledger.ok){const next=[...v];indexed.forEach(({x,i},j)=>{if(String(x.id??'')!==log[j].id)next[i]={...x,id:log[j].id};});writeExact('blank',rawBlank,ledger.raw,next);}
     return log;
   };
-  const draftOf = () => { const v = store.get('blankDraft', null); return isObj(v) && v.topic ? { ...v, topic: String(v.topic), subj: String(v.subj || '기타'), text: String(v.text || '') } : null; };
   const startTime = t0 => (Number.isFinite(+t0) && +t0 > 0 ? new Date(+t0).toTimeString().slice(0, 5) + ' 시작' : '쓰는 중');
   const unitTopics = () => {
     const d = store.get('syllabus', {}); const out = [];
@@ -34,8 +71,10 @@ export function register(api) {
   const retry = log => { const m = {}; log.forEach(x => { const k = `${x.subj}\n${x.topic}`; if (!m[k] || m[k].d <= x.d) m[k] = x; }); return Object.values(m).filter(x => x.score < 70).sort((a, b) => a.score - b.score); };
 
   const scoreOf = d => (d.score == null ? 60 : clamp(d.score, 0, 100));
+  const blankRecord=d=>({id:d.id,d:d.savedDay,subj:SUBS.includes(d.subj)?d.subj:'기타',topic:d.topic,text:d.text,score:scoreOf(d),miss:String(d.miss||'')});
+  const sameBlankRecord=(a,b)=>JSON.stringify(['id','d','subj','topic','text','score','miss'].map(k=>a?.[k]))===JSON.stringify(['id','d','subj','topic','text','score','miss'].map(k=>b?.[k]));
   function blankView() {
-    const log = blankLog(), dr = draftOf(), re = retry(log);
+    const log=blankLog(),shownLedger=rawBlank(),loaded=primary(),dr=loaded.ok&&loaded.value?{...loaded.value,text:loaded.value.text||'',subj:String(loaded.value.subj||'기타')}:null,re=retry(log);
     const avg = log.length ? Math.round(log.slice(-10).reduce((a, x) => a + x.score, 0) / Math.min(10, log.length)) : 0;
     let main;
     if (!dr) main = `
@@ -60,7 +99,7 @@ export function register(api) {
         <label><span>떠올린 정도 <b id="s2bsc">${scoreOf(dr)}%</b></span><input type="range" name="score" min="0" max="100" step="10" value="${scoreOf(dr)}"></label>
         <label><span>빠뜨린 것·틀린 것 <em class="muted">한 줄에 하나</em></span><textarea name="miss" rows="4" maxlength="1000" placeholder="예: 주기 공식에서 절댓값을 빠뜨림">${esc(dr.miss || '')}</textarea></label>
         <p class="muted s2-count" id="s2mn">${String(dr.miss || '').length}/1000자</p>
-        <button class="btn pri big">저장</button>
+        <div class="row"><button type="button" class="btn" id="s2bcancel">그만두기</button><button class="btn pri big">저장</button></div>
       </form></section>`;
 
     app.innerHTML = head('백지 복습') + `
@@ -71,39 +110,81 @@ export function register(api) {
       <div class="card"><small>오늘 쓴 백지</small><strong>${log.filter(x => x.d === today()).length}<em>장</em></strong></div>
     </section>` : ''}
     ${main}
+    <section class="card" id="s2bstatus" hidden><p role="status" id="s2bmsg"></p><button class="btn" id="s2brefresh">현재 저장된 백지 보기</button></section><section class="card" id="s2brecovery" hidden></section>
     ${re.length ? `<section class="card"><div class="ch"><h3>다시 써 볼 주제</h3></div><ul class="ln-list">${re.slice(0, 8).map(x => `<li><div><b>${esc(x.topic)}</b><span>${esc(x.subj)} · ${shortDay(x.d)} · ${x.score}%${x.miss ? ` · 빠뜨린 것 ${lines(x.miss).length}개` : ''}</span></div>
       <div class="ln-act"><button class="btn" data-again="${esc(x.id)}">다시 쓰기</button></div></li>`).join('')}</ul></section>` : ''}
     ${log.length ? `<section class="card"><div class="ch"><h3>지난 백지</h3></div><ul class="ln-list">${log.slice(-12).reverse().map(x => `<li><div><b>${esc(x.topic)} · ${x.score}%</b><span>${esc(x.subj)} · ${shortDay(x.d)}${x.miss ? ` · ${esc(lines(x.miss).slice(0, 2).join(', '))}` : ''}</span></div>
       <div class="ln-act"><button class="btn" data-bdel="${esc(x.id)}">지우기</button></div></li>`).join('')}</ul></section>` : ''}`;
 
-    const f = $('#s2bstart');
-    if (f) f.onsubmit = e => { e.preventDefault(); const el = f.elements; const topic = el.topic.value.trim(); if (!topic) return; store.set('blankDraft', { subj: el.subj.value, topic: topic.slice(0, 60), t0: Date.now(), text: '', stage: 'write' }); blankView(); };
-    const ta = $('#s2btext');
-    if (ta) {
-      ta.oninput = () => { $('#s2bn').textContent = `${ta.value.length}/4000자`; const d = draftOf(); if (d) { d.text = ta.value.slice(0, 4000); store.set('blankDraft', d); } };
-      $('#s2bcancel').onclick = () => ask('이 백지를 그만두시겠습니까? 적은 내용은 지워집니다.').then(ok => { if (ok) { store.set('blankDraft', null); blankView(); } });
-      $('#s2bdone').onclick = () => { const d = draftOf(); if (!d) return; d.text = ta.value.slice(0, 4000); if (!d.text.trim()) return toast('한 줄이라도 적어 주세요'); d.stage = 'check'; store.set('blankDraft', d); blankView(); };
+    const marker=$('#s2bstatus'),owner=accountGuard();
+    const live=()=>marker.isConnected&&owner();
+    let expected=loaded.ok?loaded.raw:undefined,working=dr?{...dr,id:dr.id||newId()}:null,archiveId=newId(),archived=null;
+    const message=text=>{if(live()){marker.hidden=!text;$('#s2bmsg').textContent=text;}};
+    const clearArchive=()=>{if(archived&&dropBlankRecovery(archived))archived=null;};
+    const recover=next=>{
+      archived=keepBlankRecovery(archiveId,next);
+      const scope=blankScope(archived),place=scope==='device'?'이 기기에 복구 글을 보관했습니다.':scope==='tab'?'이 탭에만 보관했습니다. 닫기 전에 복사하세요.':'메모리에만 보관했습니다. 새로고침하거나 닫기 전에 복사하세요.';
+      message(`백지가 다른 화면에서 변경되었거나 저장하지 못했습니다. 현재 저장본은 덮어쓰지 않았습니다. ${place}`);renderRecoveries();
+    };
+    const persist=next=>{
+      if(!live())return false;working=next;
+      const raw=writeExact('blankDraft',primary,expected,next);
+      if(raw===false){recover(next);return false;}
+      expected=raw;clearArchive();message('');renderRecoveries();return true;
+    };
+    const clearPrimary=()=>{
+      if(!live())return false;
+      const raw=writeExact('blankDraft',primary,expected,null);if(raw===false)return false;
+      expected=raw;clearArchive();return true;
+    };
+    function renderRecoveries(){
+      if(!live())return;
+      const box=$('#s2brecovery'),rows=blankRecoveryRows();box.hidden=!rows.length;
+      box.innerHTML=rows.length?`<h3>저장하지 못한 백지</h3><p class="muted">현재 백지를 끝낸 뒤 복구 글을 이어서 쓸 수 있습니다. 다른 글과 자동으로 합치지 않습니다.</p>${rows.map((r,i)=>`<div class="card"><b>${esc(r.draft.subj||'기타')} · ${esc(r.draft.topic)}</b><p class="muted">${blankScope(r)==='device'?'이 기기에 보관':blankScope(r)==='tab'?'이 탭에만 보관 · 닫기 전 복사':'메모리에만 보관 · 새로고침 전 복사'}</p><textarea readonly rows="4" aria-label="복구 백지 글">${esc([`${r.draft.subj||'기타'} · ${r.draft.topic}`,r.draft.text,r.draft.stage==='check'?`검토 점수: ${scoreOf(r.draft)}%`:'',r.draft.miss?`빠뜨린 것: ${r.draft.miss}`:''].filter(Boolean).join('\n'))}</textarea><div class="row"><button class="btn" data-blank-copy="${i}">복사할 글 선택</button><button class="btn" data-blank-use="${i}">이 백지 이어 쓰기</button><button class="link" data-blank-drop="${i}">버리기</button></div></div>`).join('')}`:'';
+      const exact=r=>live()&&JSON.stringify(blankRecoveryRows().find(x=>x.id===r?.id))===JSON.stringify(r);
+      $$('[data-blank-copy]',box).forEach(b=>b.onclick=()=>{const r=rows[+b.dataset.blankCopy],t=b.closest('.card').querySelector('textarea');if(exact(r)){t.focus();t.select();}});
+      $$('[data-blank-use]',box).forEach(b=>b.onclick=async()=>{
+        const r=rows[+b.dataset.blankUse];let latest=primary();if(!exact(r))return toast('복구 글이 변경되었습니다. 다시 확인해 주세요.');
+        if(!latest.ok||latest.value!==null)return toast('현재 저장된 백지를 먼저 끝내 주세요. 복구 글은 유지됩니다.');
+        let draft={...r.draft},ledger=rawBlank();if(!ledger.ok)return toast('백지 기록 원본을 확인할 수 없습니다. 복구 글은 유지됩니다.');
+        const matches=ledger.value.filter(x=>x&&String(x.id)===String(draft.id));
+        if(matches.length&&!(matches.length===1&&draft.savedDay&&sameBlankRecord(matches[0],blankRecord(draft)))){
+          if(!await ask('이전 백지는 이미 기록으로 저장되었습니다. 복구 글은 기존 기록을 바꾸지 않고 새 백지로 이어 쓰시겠습니까?','새 백지로 이어 쓰기'))return;
+          if(!exact(r))return toast('복구 글이 변경되었습니다. 다시 확인해 주세요.');
+          latest=primary();ledger=rawBlank();if(!latest.ok||latest.value!==null||!ledger.ok)return toast('다른 백지가 변경되었습니다. 복구 글은 유지됩니다.');
+          let fresh=null;for(let i=0;i<8;i++){const id=newId();if(!ledger.value.some(x=>x&&String(x.id)===String(id))){fresh=id;break;}}if(!fresh)return toast('새 백지 번호를 만들지 못했습니다. 복구 글은 유지됩니다.');draft.id=fresh;delete draft.savedDay;
+        }
+        if(!writeExact('blankDraft',primary,latest.raw,draft))return toast('복구 글을 옮기지 못했습니다. 원본은 유지됩니다.');
+        dropBlankRecovery(r);blankView();
+      });
+      $$('[data-blank-drop]',box).forEach(b=>b.onclick=async()=>{const r=rows[+b.dataset.blankDrop];if(exact(r)&&await ask('이 복구 백지만 버리시겠습니까?','버리기')&&exact(r)){if(!dropBlankRecovery(r))toast('복구 글을 지우지 못했습니다.');if(archived?.id===r.id)archived=null;renderRecoveries();}});
     }
-    const sv = $('#s2bsave');
-    if (sv) {
-      sv.oninput = () => {
-        const sc = sv.elements.score.value, miss = sv.elements.miss.value, d = draftOf();
-        $('#s2bsc').textContent = sc + '%'; $('#s2mn').textContent = `${miss.length}/1000자`;
-        if (d) store.set('blankDraft', { ...d, miss: miss.slice(0, 1000), score: +sc });
-      };
-      sv.onsubmit = e => {
-        e.preventDefault(); const d = draftOf(); if (!d) return;
-        const rec = { id: newId(), d: today(), subj: SUBS.includes(d.subj) ? d.subj : '기타', topic: d.topic, text: d.text, score: clamp(sv.elements.score.value, 0, 100), miss: sv.elements.miss.value.slice(0, 1000) };
-        store.set('blank', [...blankLog(), rec].slice(-200)); store.set('blankDraft', null);
-        toast(rec.score < 70 ? '저장했습니다. 다시 써 볼 주제에 넣어 둡니다.' : '저장했습니다.'); blankView();
+    $('#s2brefresh').onclick=()=>{if(live())blankView();};renderRecoveries();if(!loaded.ok)message('현재 임시 백지 원본을 확인할 수 없습니다. 기존 원본을 덮어쓰지 않습니다.');
+    const start=(subj,topic)=>{const d={id:newId(),subj,topic:topic.slice(0,60),t0:Date.now(),text:'',stage:'write'};if(persist(d))blankView();};
+    const f=$('#s2bstart');
+    if(f)f.onsubmit=e=>{e.preventDefault();const topic=f.elements.topic.value.trim();if(topic)start(f.elements.subj.value,topic);};
+    const ta=$('#s2btext');
+    if(ta){
+      ta.oninput=()=>{if(!live())return;$('#s2bn').textContent=`${ta.value.length}/4000자`;persist({...working,text:ta.value.slice(0,4000)});};
+      $('#s2bdone').onclick=()=>{if(!live())return;const next={...working,text:ta.value.slice(0,4000),stage:'check'};if(!next.text.trim())return toast('한 줄이라도 적어 주세요');if(persist(next))blankView();};
+    }
+    const cancel=$('#s2bcancel');if(cancel)cancel.onclick=async()=>{const raw=expected,shown=JSON.stringify(working);if(!await ask('이 백지를 그만두시겠습니까? 임시 내용은 지워지고 이미 저장한 기록은 유지됩니다.')||!live())return;if(raw!==expected||shown!==JSON.stringify(working))return toast('확인 중 백지가 변경되었습니다.');if(!clearPrimary()){recover(working);return;}blankView();};
+    const sv=$('#s2bsave');
+    if(sv){
+      const checked=()=>({...working,stage:'check',miss:sv.elements.miss.value.slice(0,1000),score:clamp(sv.elements.score.value,0,100)});
+      sv.oninput=()=>{if(!live())return;const next=checked();$('#s2bsc').textContent=next.score+'%';$('#s2mn').textContent=`${next.miss.length}/1000자`;persist(next);};
+      sv.onsubmit=e=>{
+        e.preventDefault();if(!live())return;
+        const next={...checked(),savedDay:working.savedDay||today()};if(!persist(next))return;
+        const rec=blankRecord(next),ledger=rawBlank();
+        const matches=ledger.ok?ledger.value.filter(r=>r&&String(r.id)===String(rec.id)):[];
+        if(!ledger.ok||matches.length>1||matches.length===1&&!sameBlankRecord(matches[0],rec)||matches.length===0&&!writeExact('blank',rawBlank,ledger.raw,[...ledger.value,rec]))return message('백지 기록을 저장하지 못했습니다. 작성한 글은 임시 저장본에 유지합니다. 다시 시도해 주세요.');
+        if(!clearPrimary())return message('기록은 저장했습니다. 임시 백지를 정리하지 못했습니다. 다시 저장해도 같은 기록을 중복 추가하지 않습니다.');
+        toast(rec.score<70?'저장했습니다. 다시 써 볼 주제에 넣어 둡니다.':'저장했습니다.');blankView();
       };
     }
-    $$('[data-again]').forEach(b => b.onclick = () => {
-      if (draftOf()) return toast('쓰던 백지를 먼저 끝내 주세요');
-      const x = blankLog().find(y => y.id === b.dataset.again); if (!x) return;
-      store.set('blankDraft', { subj: x.subj, topic: x.topic, t0: Date.now(), text: '', stage: 'write' }); blankView(); scrollTo(0, 0);
-    });
-    $$('[data-bdel]').forEach(b => b.onclick = () => ask('이 백지 기록을 삭제하시겠습니까?').then(ok => { if (ok) { store.set('blank', blankLog().filter(y => y.id !== b.dataset.bdel)); blankView(); } }));
+    $$('[data-again]').forEach(b=>b.onclick=()=>{const latest=primary();if(!live()||!latest.ok||latest.value)return toast('쓰던 백지를 먼저 끝내 주세요');const x=blankLog().find(y=>y.id===b.dataset.again);if(x)start(x.subj,x.topic);});
+    $$('[data-bdel]').forEach(b=>b.onclick=async()=>{const rows=shownLedger.ok?shownLedger.value.filter(x=>x&&String(x.id)===b.dataset.bdel):[];if(rows.length!==1||!await ask('이 백지 기록을 삭제하시겠습니까?')||!live())return;const cur=rawBlank(),matches=cur.ok?cur.value.filter(x=>x&&String(x.id)===b.dataset.bdel):[];if(matches.length!==1||JSON.stringify(matches[0])!==JSON.stringify(rows[0])||!writeExact('blank',rawBlank,cur.raw,cur.value.filter(x=>x!==matches[0])))return toast('기록이 변경되었거나 저장하지 못했습니다.');blankView();});
   }
 
   // ───────── 문제집 풀이 기록 ─────────
