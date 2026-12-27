@@ -1,6 +1,7 @@
 import {hasVerifiedScore,invalidRecordScoreCount,recordCountEvidence} from '../../lib/exam-record.js';
 import { validBackupEntry } from '../../lib/backup-data.js';
 import { accountGuard } from '../../lib/account-task.js';
+import {recordWrongNumbers} from '../../lib/note-record.js';
 import { csvText } from '../../core/csv.js';
 // 수능실전 기능 모듈: life 두 번째 묶음 (마음·생활). 아이콘은 life.js에서 등록해요.
 // 한 줄 다짐·회고, 성장 카드, 데이터 관리
@@ -395,7 +396,7 @@ export function register(api) {
       </section>
       <section class="card">
         <div class="ch"><h3>시험 기록 CSV</h3><span class="muted">${R.length}개</span></div>
-        <p class="muted">엑셀이나 구글 시트에서 열 수 있습니다. 날짜, 시험, 과목, 점수, 틀린 문항, 걸린 시간이 담깁니다.</p>
+        <p class="muted">엑셀이나 구글 시트에서 열 수 있습니다. 날짜, 시험, 과목, 점수, 틀린 문항, 걸린 시간이 담깁니다. 확인할 수 있는 오답 번호만 중복 없이 내보냅니다.</p>
         <div class="lf-actions lf-start"><button class="btn" id="lfbCsv" ${R.length ? '' : 'disabled'}>CSV 저장</button></div>
         ${R.length ? '' : '<p class="muted lf-small">시험을 한 번 보고 나면 내보낼 수 있습니다.</p>'}
       </section>
@@ -460,7 +461,7 @@ export function register(api) {
     };
     $('#lfbCsv').onclick = () => {
       const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
-      recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r=>{const count=recordCountEvidence(r);rows.push([r.date,r.type==='naesin'?'내신':'수능·모의',r.title,r.subject,r.choice,r.score,r.max,count.right??'',count.total??'',r.wrong.length,r.wrong.map(w=>w.q).join(' '),r.used?Math.round(r.used/60):'']);});
+      recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r=>{const count=recordCountEvidence(r),wrong=recordWrongNumbers(r),unknownWrong=!wrong.length&&(r.wrong.length>0||count.right!==null&&count.right<count.total);rows.push([r.date,r.type==='naesin'?'내신':'수능·모의',r.title,r.subject,r.choice,r.score,r.max,count.right??'',count.total??'',unknownWrong?'':wrong.length,wrong.join(' '),r.used?Math.round(r.used/60):'']);});
       download(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }), `suneungsiljeon-records-${today()}.csv`);
       toast('CSV 파일을 저장했습니다.');
     };
