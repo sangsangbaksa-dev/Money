@@ -8,7 +8,7 @@ import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
-import { sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED } from '../lib/exam-record.js';
+import { sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
 import { isKey as key } from '../lib/clean-record.js';
 import {planAnalysisRecords,linkedAnalysisNote} from '../lib/analysis-record-import.js';
@@ -89,7 +89,7 @@ export function records() {
   <h3 class="mt">시험 기록</h3>
   <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r => `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${hasVerifiedScore(r)?`${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r)?'':deltaPill(rs,r)}`:`<small>${SCORE_UNCONFIRMED}</small>`}</strong></summary>
-    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), hasVerifiedScore(r)&&gradeText(r)&&esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
+    <p class="muted">${[recordCountEvidence(r).status==='verified'?`${esc(recordCountEvidence(r).right)}/${esc(recordCountEvidence(r).total)} 맞음`:COUNT_UNCONFIRMED, r.used > 0 && fmt(r.used), hasVerifiedScore(r)&&gradeText(r)&&esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
@@ -241,7 +241,7 @@ export function bindBackup() {
       input.value = '';
       if (!f) return;
       if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요', 'record-backup');
-      let skip=0,malformed=0,scoreInvalid=0,scoreUnknown=0,duplicates=0,identityConflicts=0,linkedSkipped=0,cut=0,lost=0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
+      let skip=0,malformed=0,scoreInvalid=0,scoreUnknown=0,countUnknown=0,duplicates=0,identityConflicts=0,linkedSkipped=0,cut=0,lost=0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
       const d = JSON.parse(await f.text());
       if (!input.isConnected || !accountCurrent()) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.', 'record-backup');
       if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.', 'record-backup');
@@ -261,7 +261,7 @@ export function bindBackup() {
         cutsSourceBlocked=isObj(d.cuts)&&!readable('cuts',isObj);
       const existingRecords=recs(),raw=ledger.rows;
       const plan=recordsSourceBlocked?{add:[],eligible:new Map(),badDates:0,malformed:0,duplicates:0,conflicts:0}:planAnalysisRecords(raw,inR),inRecs=plan.add;
-      skip=plan.badDates;malformed=plan.malformed;scoreInvalid=plan.scoreInvalid||0;scoreUnknown=plan.scoreUnknown||0;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
+      skip=plan.badDates;malformed=plan.malformed;scoreInvalid=plan.scoreInvalid||0;scoreUnknown=plan.scoreUnknown||0;countUnknown=plan.countUnknown||0;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
       const staged=[];
       const stage=(k,v)=>staged.push(['md.'+k,JSON.stringify(v)]);
       if(inRecs.length)stage('records',raw.concat(inRecs));
@@ -365,7 +365,7 @@ export function bindBackup() {
       revive(inRecs.map(r => r.id), stage);
       const restored=store.restore(staged,{flushMemory:!(examSourceBlocked||recordsSourceBlocked||notesSourceBlocked||cutsSourceBlocked)});
       if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
-      const note = [recordsSourceBlocked&&'시험 기록 원본을 읽을 수 없어 기존 기록과 연결된 오답노트·등급컷 가져오기를 보류했습니다',notesSourceBlocked&&'오답노트 원본을 읽을 수 없어 기존 내용을 유지했습니다',cutsSourceBlocked&&'등급컷 원본을 읽을 수 없어 기존 내용을 유지했습니다',studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`,scoreInvalid&&`점수·만점이 유효하지 않은 시험 기록 ${scoreInvalid}개는 불러오지 않았습니다. 원본 파일을 확인해 주세요`,scoreUnknown&&`점수/만점 확인 필요 ${scoreUnknown}개는 기록과 오답노트를 보관하고 점수 통계에서 제외했습니다`, duplicates&&`이미 있는 시험 기록 ${duplicates}개는 유지했습니다`,identityConflicts&&`시험 ID가 같지만 내용이 다른 ${identityConflicts}개 묶음은 기존 기록을 유지하고 원본 파일에서 다시 확인하도록 보류했습니다`,linkedSkipped&&`형식 또는 시험·오답 번호가 확인되지 않은 오답노트·등급컷 ${linkedSkipped}개는 연결하지 않았습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSourceBlocked&&'시험 일정 원본을 읽을 수 없어 기존 원본은 유지하고 가져오기를 보류했습니다', examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const note = [recordsSourceBlocked&&'시험 기록 원본을 읽을 수 없어 기존 기록과 연결된 오답노트·등급컷 가져오기를 보류했습니다',notesSourceBlocked&&'오답노트 원본을 읽을 수 없어 기존 내용을 유지했습니다',cutsSourceBlocked&&'등급컷 원본을 읽을 수 없어 기존 내용을 유지했습니다',studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`,scoreInvalid&&`점수·만점이 유효하지 않은 시험 기록 ${scoreInvalid}개는 불러오지 않았습니다. 원본 파일을 확인해 주세요`,scoreUnknown&&`점수/만점 확인 필요 ${scoreUnknown}개는 기록과 오답노트를 보관하고 점수 통계에서 제외했습니다`, countUnknown&&`맞은 문항 수 확인 필요 ${countUnknown}개는 점수와 오답을 보관했습니다`,duplicates&&`이미 있는 시험 기록 ${duplicates}개는 유지했습니다`,identityConflicts&&`시험 ID가 같지만 내용이 다른 ${identityConflicts}개 묶음은 기존 기록을 유지하고 원본 파일에서 다시 확인하도록 보류했습니다`,linkedSkipped&&`형식 또는 시험·오답 번호가 확인되지 않은 오답노트·등급컷 ${linkedSkipped}개는 연결하지 않았습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSourceBlocked&&'시험 일정 원본을 읽을 수 없어 기존 원본은 유지하고 가져오기를 보류했습니다', examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
       const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
       toast(note ? `${result} ${note}` : result, 'record-backup'); records();
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }

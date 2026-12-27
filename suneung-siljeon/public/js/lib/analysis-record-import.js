@@ -1,7 +1,7 @@
 // Analysis backup: a matching record ID is not proof of matching exam data.
 // Preserve the current record and never attach another exam's note/cut.
 import {cleanRecord,RECORD_ID_MAX,isKey} from './clean-record.js';
-import {validExamAt,normAns,recordScoreEvidence} from './exam-record.js';
+import {validExamAt,normAns,recordScoreEvidence,recordCountEvidence} from './exam-record.js';
 import {validDay} from './calendar-day.js';
 const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const numeric=v=>['number','string'].includes(typeof v)&&String(v).trim()!==''&&Number.isFinite(+v);
@@ -12,7 +12,7 @@ function identity(r){
   const x=cleanRecord(r),wrong=new Map(),types=new Map();
   for(const w of x.wrong){const pair=JSON.stringify([answer(w.a),answer(w.k)]),set=wrong.get(w.q)||new Set();set.add(pair);wrong.set(w.q,set);}
   for(const w of Array.isArray(r.wrong)?r.wrong:[]){const q=Number(w?.q);if(wrong.has(q)&&typeof w?.s==='boolean'){const seen=types.get(q)||new Set();seen.add(w.s);types.set(q,seen);}}
-  const body=JSON.stringify([x.id,x.date,x.type,x.title,x.subject,x.choice,x.sys??'',x.mathLayout??'',x.score,x.max,x.total,[...wrong].sort(([a],[b])=>a-b).map(([q,v])=>[q,[...v].sort()])]);
+  const body=JSON.stringify([x.id,x.date,x.type,x.title,x.subject,x.choice,x.sys??'',x.mathLayout??'',x.score,x.max,x.total,recordCountEvidence(r).total===null&&r.total!=null&&r.total!==''&&r.total!==0&&r.total!=='0'?r.total:null,[...wrong].sort(([a],[b])=>a-b).map(([q,v])=>[q,[...v].sort()])]);
   // Mutable memo/grade/coaching/edit timestamps are not exam identity.
   // Derived right counts and optional legacy timestamps/type flags may be
   // absent, but two different known values are not treated as a match.
@@ -24,7 +24,7 @@ function matching(proofs){
   return [...kinds.values()].every(s=>s.size<=1);
 }
 export function planAnalysisRecords(current,incoming){
-  const existing=new Map(),groups=new Map(),blocked=new Set(),eligible=new Map(),add=[];let badDates=0,malformed=0,scoreInvalid=0,scoreUnknown=0,duplicates=0,conflicts=0;
+  const existing=new Map(),groups=new Map(),blocked=new Set(),eligible=new Map(),add=[];let badDates=0,malformed=0,scoreInvalid=0,scoreUnknown=0,countUnknown=0,duplicates=0,conflicts=0;
   for(const r of current||[])if(validId(r)){const id=String(r.id),rows=existing.get(id)||[];rows.push(r);existing.set(id,rows);}
   for(const r of incoming||[]){
     if(!validId(r)){malformed++;continue;}const id=String(r.id);
@@ -36,12 +36,12 @@ export function planAnalysisRecords(current,incoming){
   for(const [id,rows] of groups){
     const cur=existing.get(id)||[],first=rows[0],proofs=[...rows.map(r=>r.proof),...cur.map(identity)];
     if(blocked.has(id)||cur.length>1||!matching(proofs)){conflicts++;continue;}
-    if(cur.length===1)duplicates+=rows.length;else{add.push(cleanRecord(first.raw));if(recordScoreEvidence(first.raw).status==='unknown')scoreUnknown++;duplicates+=rows.length-1;}
+    if(cur.length===1)duplicates+=rows.length;else{add.push(cleanRecord(first.raw));if(recordScoreEvidence(first.raw).status==='unknown')scoreUnknown++;if(recordCountEvidence(first.raw).status==='unknown')countUnknown++;duplicates+=rows.length-1;}
     // A malformed duplicate question with inconsistent answer/key pairs
     // cannot be a source for a note even when both copies preserve it.
     const wrong=new Set([...first.proof.wrong].filter(([,v])=>v.size===1).map(([q])=>q));eligible.set(id,{raw:first.raw,wrong});
   }
-  return {add,eligible,badDates,malformed,scoreInvalid,scoreUnknown,duplicates,conflicts};
+  return {add,eligible,badDates,malformed,scoreInvalid,scoreUnknown,countUnknown,duplicates,conflicts};
 }
 export function linkedAnalysisNote(eligible,key){
   if(typeof key!=='string'||key.length>80)return false;const sep=key.lastIndexOf(':'),suffix=key.slice(sep+1),q=Number(suffix);

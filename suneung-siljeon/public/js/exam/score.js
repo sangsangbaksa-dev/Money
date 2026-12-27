@@ -9,10 +9,11 @@ import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './
 import { bindKeySource, keySourceMarkup } from './score-file.js';
 import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
-import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger } from '../lib/exam-record.js';
+import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
+import {eachWrongNumber} from '../lib/note-record.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 
@@ -579,14 +580,17 @@ let clearMemoStatusWatch=()=>{};
 onNavigate(()=>clearMemoStatusWatch());
 // 답안지 순서대로 맞은 문항은 동그라미, 틀린 문항은 빗금. 새로 채점했을 때만 한 번 그려져요(css/exam.css)
 function markSheet(rec, fresh) {
-  const n = Math.min(200, num(rec.total)), miss = new Set(rec.wrong.map(w => +w.q));
-  if (!n) return '';
+  const count=recordCountEvidence(rec),n=count.total,miss=new Set();
+  if(count.right===null)return '';
+  eachWrongNumber(rec,(_,q)=>miss.add(q),false);
+  if(miss.size!==n-count.right)return '<p class="muted">문항별 채점 결과를 확인할 수 없습니다.</p>';
   const step = Math.min(40, 800 / n), nums = [...miss].sort((a, b) => a - b);
-  return `<div class="marksheet${fresh ? ' play' : ''}" role="img" aria-label="${n}문항 중 ${num(rec.right)}문항 정답${nums.length ? `, 틀린 번호 ${esc(nums.join(', '))}` : ''}">${Array.from({ length: n }, (_, i) =>
+  return `<div class="marksheet${fresh ? ' play' : ''}" role="img" aria-label="${n}문항 중 ${count.right}문항 정답${nums.length ? `, 틀린 번호 ${esc(nums.join(', '))}` : ''}">${Array.from({ length: n }, (_, i) =>
     `<span class="${miss.has(i + 1) ? 'x' : 'o'}" style="--d:${Math.round(i * step)}ms" aria-hidden="true">${i + 1}<svg viewBox="0 0 36 36"><path pathLength="1" d="${miss.has(i + 1) ? 'M30 4 6 32' : 'M20 4C29 5 33 11 32 19S26 32 17 32 4 26 4 18 9 3 22 5'}"/></svg></span>`).join('')}</div>`;
 }
 export function resultView(rec, fresh = false, basis = '') {
   clearMemoStatusWatch();
+  const count=recordCountEvidence(rec);
   const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
@@ -609,7 +613,7 @@ export function resultView(rec, fresh = false, basis = '') {
     ${rec.wrong.length ? `<p class="wrongnums"><b>틀린 번호</b> ${rec.wrong.map(w => w.q).join(', ')}</p>` : rec.score >= rec.max ? '<p class="perfect">만점</p>' : ''}
     <div class="row nextstep">${step === 'notes' ? notesBtn : nextBtn}</div>
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
-    <p class="rsum">${rec.right} / ${rec.total} 문항 맞음 · 걸린 시간 ${fmt(rec.used)}</p>
+    <p class="rsum">${count.right===null?COUNT_UNCONFIRMED:`${count.right} / ${count.total} 문항 맞음`} · 걸린 시간 ${fmt(rec.used)}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p>${known.length ? `<details class="rfold rf-ans"${known.length <= 6 ? ' open' : ''}><summary><b>내 답과 정답</b></summary><div class="wrong">${known.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> · 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div></details>` : ''}
     <details class="whyres"><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : ''}
     ${plusNudge(rec)}
@@ -641,7 +645,7 @@ export function resultView(rec, fresh = false, basis = '') {
   }; // 분석은 방금 본 과목으로 열어요
   $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
     let r = 'fail';
-    try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
+    try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right:count.right,total:count.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
     if (r === 'saved') toast('결과 카드가 저장되었습니다.'); else if (r === 'shared') toast('결과 카드를 전송했습니다.'); else if (r === 'fail') toast('카드를 만들 수 없습니다.'); };
   {
     const m=$('#rmemo'),st=$('#rmemost'),current=accountGuard();
@@ -674,7 +678,7 @@ export function resultView(rec, fresh = false, basis = '') {
   const reviewOut = $('#revout');
   $('#aireview').onclick = async e => {
     const limit = num(rec.limit) || (S.run?.done.find(s => s.title === rec.subject)?.spec.min || 0) * 60;
-    const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right: rec.right, total: rec.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => (unknown(w) ? `${w.q}번` : `${w.q}번(${[w.a !== '-' && `내 답 ${w.a}`, w.k !== '?' && `정답 ${w.k}`].filter(Boolean).join(', ')}${w.a === '-' ? ', 못 품' : ''})`)), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
+    const j = await askAI('review', { subject: rec.subject, choice: rec.choice || '', score: rec.score, max: rec.max, right:count.right,total:count.total, used: fmt(rec.used), limit: limit ? fmt(limit) : '', edits: rec.edits || 0, wrong: rec.wrong.slice(0, 30).map(w => (unknown(w) ? `${w.q}번` : `${w.q}번(${[w.a !== '-' && `내 답 ${w.a}`, w.k !== '?' && `정답 ${w.k}`].filter(Boolean).join(', ')}${w.a === '-' ? ', 못 품' : ''})`)), prev: prev ? `${prev.score}/${prev.max}` : '', target: tgt || '', pace: (rec.pace || []).map(p => `${p.s}~${p.e}번 ${p.sec == null ? '-' : fmt(p.sec)}`) }, e.currentTarget);
     // 다음 과목·다른 결과 화면에 이전 시험의 늦은 총평을 잘못 띄우지 않습니다.
     if (j?.text && reviewOut?.isConnected) { reviewOut.hidden = false; reviewOut.innerHTML = rich(j.text); }
   };

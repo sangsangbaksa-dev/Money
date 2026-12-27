@@ -1,3 +1,4 @@
+import {recordCountEvidence} from './exam-record.js';
 // 시험 결과 카드: 1080x1350 PNG를 그려서 공유하거나 저장해요 (의존성 없음)
 // shareCard({ subject, title, choice, score, max, right, total, used, date })
 // 돌려주는 값: 'shared' | 'saved' | 'cancel' | 'fail'
@@ -48,8 +49,8 @@ function draw(cv, d) {
   x.fillStyle = C.acc; x.fillRect(L, 760, 120, 10);
 
   // 정보 줄
-  const tot = +d.total, rt = Math.max(0, Math.round(+d.right || 0));
-  const rows = [['맞힌 문항', tot > 0 && Number.isFinite(tot) ? `${Math.min(rt, tot)} / ${tot}문항` : null], ['걸린 시간', +d.used > 0 && Number.isFinite(+d.used) ? mmss(d.used) : null]].filter(r => r[1]);
+  const count=recordCountEvidence(d);
+  const rows = [['맞힌 문항', count.right===null?'확인 필요':`${count.right} / ${count.total}문항`], ['걸린 시간', +d.used > 0 && Number.isFinite(+d.used) ? mmss(d.used) : null]].filter(r => r[1]);
   let y = 880;
   for (const [k, v] of rows) {
     x.fillStyle = C.line; x.fillRect(L, y - 66, R - L, 2);
