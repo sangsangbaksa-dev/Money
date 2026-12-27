@@ -356,6 +356,23 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 @media (min-width:1000px){body.offline #tabs::before{position:static;transform:none;align-self:flex-start;margin:0 0 8px 10px}}
 
 /* 암기 카드 */
+.fcdeck:has(#fcdecksel){flex-wrap:nowrap;align-items:center}
+#fcdecksel{flex:1 1 0;min-width:0;max-width:22rem;text-overflow:ellipsis}
+.fcdeck #fcnew{flex:none}
+.fcdeck+.seg button{padding-inline:3px}
+@media (pointer:coarse){.fckey{display:none}}
+@media (max-width:340px){.fcdeck+.seg button{font-size:13px}}
+@media (max-height:640px){
+  .fcdeck,.fcdeck+.seg{margin-bottom:10px}
+  .fccard:has(#fcflip){gap:10px}
+  #fcflip{min-height:144px;padding:16px 12px;gap:10px}
+}
+@media (max-height:500px){
+  .ptitle:has(+.fcdeck){margin-block:0 10px;align-items:center}
+  .ptitle:has(+.fcdeck)>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px}
+  .fccard:has(#fcflip){padding-block:12px}
+  #fcflip{min-height:104px;padding-block:10px}
+}
 .quick.fcentry{grid-template-columns:1fr;margin-bottom:var(--gap)}
 .fccard{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fccard>.ch{margin:0}
@@ -400,7 +417,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fqopts .fqok:disabled{background:var(--oksoft);color:var(--ok);border-color:var(--ok)}
 .fqopts .fqno:disabled{background:var(--badsoft);color:var(--bad);border-color:var(--bad)}
 .fqopts .fqok i,.fqopts .fqno i{color:inherit}
-.fqopts .fqoff:disabled{opacity:.6}
+.fqopts .fqoff:disabled{color:var(--ink2)}
 .fqfoot{display:grid;gap:12px;align-content:start;min-height:92px}
 .fqres{display:flex;gap:8px;align-items:baseline;min-height:24px;font-size:15px}
 .fqres .ok{color:var(--ok)}

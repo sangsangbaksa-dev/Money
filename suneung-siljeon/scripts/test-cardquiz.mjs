@@ -1,6 +1,6 @@
 // 암기 카드 빠른 퀴즈 테스트: node suneung-siljeon/scripts/test-cardquiz.mjs
 import assert from 'node:assert/strict';
-import { addRound, makeQuiz, plusDays, quizCard, quizLog, quizStreak, spaceCard } from '../public/js/domain/cardquiz.js';
+import { addRound, cardParts, makeQuiz, newRows, plusDays, quizCard, quizLog, quizStreak, spaceCard } from '../public/js/domain/cardquiz.js';
 const t = (n, f) => { f(); console.log('  ok  ', n); };
 const T = '2026-12-31';
 const rng = s => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -27,6 +27,49 @@ t('카드가 모자라면 만들 수 있는 만큼만', () => {
 t('뜻이 여럿인 단어: 다른 뜻을 오답 보기로 내지 않음', () => {
   const c = [mk(1, { front: 'bank', back: '은행' }), mk(2, { front: 'Bank ', back: '강둑' }), ...many.slice(5, 12)];
   for (let s = 1; s < 80; s++) { const q = makeQuiz(c, { t: T, rnd: rng(s) }); assert.equal(q.filter(x => /bank/i.test(x.ask)).length, 1); for (const x of q) if (/bank/i.test(x.ask)) assert.ok(!(x.opts.includes('은행') && x.opts.includes('강둑'))); }
+});
+t('강조와 거듭제곱 구분, 줄바꿈·꺾쇠 원문 유지', () => {
+  assert.deepEqual(cardParts('**강조**와\n「**중요 개념**」 <항목>'), [
+    { text: '강조', bold: true }, { text: '와\n「', bold: false },
+    { text: '중요 개념', bold: true }, { text: '」 <항목>', bold: false }
+  ]);
+  for (const text of ['x**2 + y**2', '(x + 1)**2 - (y - 1)**2', 'x ** 2 + y ** 2', '**열린 표시', '한 줄**\n**두 줄']) {
+    assert.deepEqual(cardParts(text), [{ text, bold: false }]);
+  }
+  assert.deepEqual(cardParts(null), []);
+});
+t('눈에 같은 질문은 한 번만, 다른 덱의 맞는 뜻도 오답에서 제외', () => {
+  const questions = [mk(40, { front: '**눈**', back: '雪' }), mk(41, { front: ' 눈\u200B ', back: '目' })];
+  const pool = [...questions, mk(42, { front: '눈'.normalize('NFD'), back: '시력' }), ...many.slice(0, 3),
+    mk(43, { front: '시야', back: '**시력**' }), mk(44, { front: '기관', back: '\u2060目' })];
+  for (let i = 1; i <= 24; i++) {
+    const list = makeQuiz(questions, { pool, t: T, rnd: rng(i) });
+    assert.equal(list.length, 1);
+    const [q] = list, original = questions.find(c => c.id === q.id);
+    assert.equal(q.ask, original.front); assert.equal(q.opts[q.ans], original.back);
+    assert.deepEqual(q.opts.filter((_, k) => k !== q.ans).sort(), ['뜻0', '뜻1', '뜻2']);
+  }
+});
+t('보이는 글자가 같은 보기와 빈 카드는 양방향에서 제외, 원문은 유지', () => {
+  for (const dir of ['front', 'back']) {
+    const ask = dir === 'front' ? 'back' : 'front';
+    const cards = ['산', '산'.normalize('NFD'), '**산**', '\u200b산', '바다', '하늘', '\u200b', '강'].map((v, j) =>
+      Object.freeze(mk(j, { [dir]: v, [ask]: j === 7 ? '\uFEFF\u2060' : '질문' + j })));
+    assert.deepEqual(makeQuiz(cards, { dir, t: T }), []);
+    const extra = mk(11, { [dir]: 'x**2' }), q = makeQuiz([extra], { dir, t: T, pool: cards });
+    assert.equal(q.length, 1); assert.equal(q[0].opts[q[0].ans], 'x**2');
+  }
+  assert.equal(newRows([mk(1, { front: '**word1**' })], [mk(1)], '').length, 1);
+});
+t('해당 덱에서 보기가 충분하면 다른 덱을 섞지 않음', () => {
+  const pool = [...many.slice(0, 4), ...many.slice(4).map(c => ({ ...c, deck: '다른 덱' }))];
+  for (const q of makeQuiz(pool.slice(0, 4), { t: T, pool })) assert.deepEqual(q.opts.sort(), ['뜻0', '뜻1', '뜻2', '뜻3']);
+});
+t('2천 장에서 답이 세 종류뿐이면 보기 조합을 반복하지 않음', () => {
+  const cards = Array.from({ length: 2000 }, (_, i) => mk(i, { back: '답' + (i % 3) }));
+  let calls = 0;
+  assert.deepEqual(makeQuiz(cards, { t: T, rnd: () => (calls++, .5) }), []);
+  assert.ok(calls <= cards.length);
 });
 t('틀린 카드가 다음 판에 먼저, 날이 안 된 카드는 마지막', () => {
   const c = many.map((x, i) => (i < 3 ? quizCard(x, false, T) : i < 6 ? { ...x, reps: 2, ivl: 4 } : i < 12 ? { ...x, due: plusDays(T, i), reps: 1 } : x));

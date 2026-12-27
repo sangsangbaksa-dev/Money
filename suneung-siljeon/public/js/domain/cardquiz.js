@@ -6,6 +6,21 @@ const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')
 export const plusDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
 const same = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
+// 수식의 거듭제곱(x**2 + y**2)은 그대로 두고, **강조**만 따로 표시합니다.
+export function cardParts(value) {
+  const s = String(value ?? ''), parts = [];
+  let start = 0;
+  for (const m of s.matchAll(/(?<![\p{L}\p{N}_)\]}*])\*\*([^\s*](?:[^\r\n*]*[^\s*])?)\*\*(?!\*)/gu)) {
+    if (start < m.index) parts.push({ text: s.slice(start, m.index), bold: false });
+    parts.push({ text: m[1], bold: true });
+    start = m.index + m[0].length;
+  }
+  if (start < s.length) parts.push({ text: s.slice(start), bold: false });
+  return parts;
+}
+// 출제할 때만 화면에 보이는 글자를 비교합니다. 저장 원문과 가져오기의 중복 기준은 유지합니다.
+const visible = s => same(cardParts(s).map(p => p.text).join('').replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFC'));
+
 // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움 (SM-2를 단순하게). 옛 카드에 칸이 없으면 새 카드로 봐요
 export function spaceCard(c, g, t) {
   let ivl = n0(c.ivl), ease = +c.ease || 2.5, reps = n0(c.reps), lapses = n0(c.lapses);
@@ -46,16 +61,26 @@ const shuffle = (a, rnd) => { const b = a.slice(); for (let i = b.length - 1; i 
 // dir 'back' = 앞면을 보고 뒷면(뜻) 고르기, 'front' = 뒷면을 보고 앞면(단어) 고르기
 export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random, pool = cards } = {}) {
   const to = dir === 'front' ? 'front' : 'back', from = to === 'back' ? 'front' : 'back';
-  const full = c => same(c.front) && same(c.back), out = [], used = new Set();
+  const keys = new Map(), answers = new Map(), choices = new Set();
+  for (const c of new Set([...pool, ...cards])) {
+    const ask = visible(c[from]), answer = visible(c[to]);
+    if (ask && answer) keys.set(c, { ask, answer });
+  }
+  const full = c => keys.has(c), all = pool.filter(full), out = [], used = new Set();
+  for (const c of all) choices.add(keys.get(c).answer);
+  // 같은 질문에 맞는 답을 다른 덱에서 가져와 오답으로 내지 않습니다.
+  for (const { ask, answer } of keys.values()) {
+    if (!answers.has(ask)) answers.set(ask, new Set());
+    if (choices.has(answer)) answers.get(ask).add(answer);
+  }
   const order = shuffle(cards.filter(full), rnd).sort((a, b) => rank(a, t) - rank(b, t) || (rank(a, t) === 3 ? (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) : 0));
-  const all = pool.filter(full);
   for (const c of order) {
     if (out.length >= n) break;
-    const ask = same(c[from]); if (used.has(ask)) continue;
-    // 물어보는 말이 같은 카드(뜻이 여럿인 단어)의 답은 틀렸다고 할 수 없으니 보기에서 빼요
-    const seen = new Set(all.filter(x => same(x[from]) === ask).map(x => same(x[to]))), wrong = [];
+    const { ask } = keys.get(c), correct = answers.get(ask);
+    if (used.has(ask) || choices.size - correct.size < 3) continue;
+    const seen = new Set(correct), wrong = [];
     for (const x of shuffle(all, rnd).sort((a, b) => (b.deck === c.deck) - (a.deck === c.deck))) {
-      const k = same(x[to]); if (seen.has(k)) continue;
+      const k = keys.get(x).answer; if (seen.has(k)) continue;
       seen.add(k); wrong.push(x[to]); if (wrong.length === 3) break;
     }
     if (wrong.length < 3) continue;

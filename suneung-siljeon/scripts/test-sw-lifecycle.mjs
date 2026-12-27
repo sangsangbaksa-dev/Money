@@ -44,9 +44,17 @@ try{
  await p.locator('#grade-btn').click();await p.waitForSelector('#next');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);
  await p.goto(base+'#home');await p.waitForTimeout(1800);assert.equal((await old()).marker,'old','다른 탭의 공개 연습이 열린 채 새 버전이 활성화됨');
+ // 다른 탭의 연습이 끝나도 이 탭에서 푸는 문제가 남아 있으면 기다립니다.
+ await p.evaluate(()=>localStorage.setItem('md.cards',JSON.stringify({decks:[],cards:Array.from({length:12},(_,i)=>({id:'c'+i,front:'문제 '+i,back:'답 '+i,deck:''}))})));
+ await p.goto(base+'#cards');await p.click('[data-ft="quiz"]');await p.press('#fqgo','Enter');
+ const question=await p.locator('.fqask .fcq').textContent();
  await trial.click('#ambient');await trial.waitForFunction(()=>document.querySelector('#ambient').getAttribute('aria-pressed')==='false');
+ await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();r.waiting?.postMessage({type:'md-check-update'})});
+ await p.waitForTimeout(1800);assert.equal((await old()).marker,'old','퀴즈를 푸는 동안 새 버전이 활성화됨');
+ assert.equal(await p.locator('.fqask .fcq').textContent(),question);await p.click('#fqstop');await p.goto(base+'#home');
  await p.waitForFunction(()=>document.querySelector('meta[name="fixture-release"]')?.content==='new',null,{timeout:20000});
  c=await old();assert.equal(c.marker,'new');assert.ok(!c.keys.includes('suneung-siljeon-fixture-old-core'));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);console.log('new active after grading');
  await trial.close();await ctx.unrouteAll({behavior:'wait'});await ctx.setOffline(true);await p.goto(base+'2028.html?range=fourth&start=19%3A00');await p.waitForSelector('#agenda-list');assert.equal(await p.locator('#plan-end').textContent(),'21:20');assert.equal(await p.locator('meta[name="fixture-release"]').getAttribute('content'),'new');
+ await p.goto(base+'#cards');await p.reload();await p.click('[data-ft="manage"]');await p.fill('#fcfind','문제 11');assert.equal(await p.locator('.fclist li').count(),1);
  assert.deepEqual(errors,[]);console.log('SW LIFECYCLE OK');
 }finally{await browser.close();srv.close();}
