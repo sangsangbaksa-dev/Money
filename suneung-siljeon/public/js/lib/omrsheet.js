@@ -83,7 +83,7 @@ function blobs(D, th, w, h) {
 // 사진을 거꾸로·옆으로 찍어도 읽어요: 모서리 네 개를 돌려 맞춰 보고(왼위·오른위·왼아래·오른아래 순서)
 const TURN = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2]]; // 그대로, 180도, 90도
 const NOMARK = '답안지 네 모서리의 검은 네모를 찾을 수 없습니다. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
-const NOFIT = '답안지의 칸 위치를 확인할 수 없어 채점하지 않았습니다. 종이를 평평하게 펴고, 네 모서리의 검은 네모를 가리지 않은 채 밝은 곳에서 위에서 똑바로 다시 촬영해 주세요.';
+const NOFIT = '답안지의 칸 위치를 확인할 수 없어 채점하지 않았습니다. 종이를 평평하게 펴고 네 모서리의 검은 네모가 모두 보이게, 밝은 곳에서 초점을 맞춰 위에서 다시 촬영해 주세요.';
 // 후보 4개를 골라 답안지 모양으로 맞춰 보고, 네모 안은 까맣고 바로 바깥은 하얀지로 점수를 매겨요. 점수가 높은 몇 벌을 돌려줘요
 function cornerSets(c, D, w, h) {
   c = c.sort((a, b) => b.area - a.area).slice(0, 22);
@@ -126,7 +126,7 @@ function cornerSets(c, D, w, h) {
 // 모서리만 믿으면 종이가 휘었거나 다른 검은 것을 모서리로 잡았을 때 옆 칸을 읽어요. 그래서 인쇄된 칸 테두리가 정말 그 자리에 있는지 보고,
 // 어긋난 만큼 옮겨요. 테두리는 빨강 채널에서 사라지니 초록 채널로 봐요(흑백 인쇄는 어느 채널이든 보여요).
 const RING = [[-1.95, -1], [-1.95, 0], [-1.95, 1], [1.95, -1], [1.95, 0], [1.95, 1], [0, -2.85], [0, 2.85], [-1.35, -2.35], [1.35, -2.35], [-1.35, 2.35], [1.35, 2.35]];
-const RINGMIN = 0.1; // 테두리가 이보다 옅으면 칸 자리를 확인하지 못한 것으로 봐요
+const RINGMIN = 0.1; // 테두리가 이보다 옅으면 칸 자리를 확인하지 못한 것으로 봐요(아는 학생·시험 번호가 읽혔으면 0.05까지)
 const GAPY = [-2.6, -1.3, 0, 1.3, 2.6];
 // 한 문항의 표본점을 사진 픽셀로(문항 가운데에서 반듯하게 펴서). ring은 칸마다 12점, gap은 칸 사이 흰 종이
 function spots(H, q) {
@@ -189,7 +189,8 @@ function readCode(D, w, h, H, L, ex, ey, ok) {
       v = v * 2 + (s > 0.47 ? 1 : 0); on += s > 0.47; sure += s > 0.47 ? (s - 0.47) * 2 : 0.47 - s; // 네모를 비켜 가서 모두 흰 칸으로 읽히는 자리가 이기지 않게
       if (s > 0.25 && s < 0.7) dim++;
     }
-    const good = !!(ok && ok(v >> 4, v & 15)); if (!id || good > id.good || (good === id.good && sure > id.sure)) id = { v, sure, good, clear: !dim && on >= 3 };
+    const good = dim < 4 && !!(ok && ok(v >> 4, v & 15)); // 흐릿한 칸이 많은 자리는 우연히 다른 학생 번호가 될 수 있어요
+    if (!id || good > id.good || (good === id.good && sure > id.sure)) id = { v, sure, good, clear: !dim && on >= 3 };
   };
   for (const [x, y] of [[ex, ey], [0, 0]]) for (const dx of [0, -0.7, 0.7, -1.4, 1.4]) for (const dy of [0, -0.8, 0.8, -1.6, 1.6]) one(x + dx, y + dy);
   return id;
@@ -222,7 +223,7 @@ export function readSheet(img, n, k, ok) {
   // 보기 4개로 인쇄한 뒤 시험을 5개로 바꾼 답안지: 마지막 칸만 없고 번호가 맞고 첫 칸 왼쪽에 칸이 없으면 자리는 맞아요
   const four = k > 4 && id.good && col(k - 1) < 0.5 && col(k - 2) > 0.5 && mid(A.D.map((o, i) => ringOf(G, w, h, A.S[i], { dx: o.dx - 6, dy: o.dy }, 0))) < usual * 0.5;
   if (four) rings.forEach((l, i) => { rowOk[i] = mid(l) >= usual * 0.45; });
-  if (usual < RINGMIN || col(0) < 0.5 || (col(k - 1) < 0.5 && !four) || far || rowOk.filter(v => !v).length > n * 0.3) {
+  if (usual < (id.good ? RINGMIN / 2 : RINGMIN) || col(0) < 0.5 || (col(k - 1) < 0.5 && !four) || far || rowOk.filter(v => !v).length > n * 0.3) {
     // 테두리가 아예 안 보이는 사진(아주 연하게 인쇄한 종이)은 네 모서리와 번호 칸이 모두 또렷할 때만 모서리 자리 그대로 읽어요
     const plain = usual < 0.03 && found.score > 1.3 && [found, { c4: TURN[1].map(i => c4[i]) }].map(o => ({ c4: o.c4, H: homography(MARKS, o.c4.map(p => [p.x, p.y])) })).map(o => ({ ...o, id: readCode(D, w, h, o.H, L, 0, 0, ok) })).filter(o => o.id.clear).sort((a, b) => b.id.good - a.id.good)[0];
     if (!plain) throw new Error(NOFIT);
@@ -231,10 +232,12 @@ export function readSheet(img, n, k, ok) {
   // 칸 안을 촘촘히 찍어 '얼마나 어두운지'를 부드럽게 셈: 아주 옅은 건 0, 연필 정도면 1.
   // 바탕 밝기는 칸 바로 옆 종이에서 재요(왼쪽과 오른쪽을 이어서). 그림자 끝이 문항을 가로질러도 그늘을 자국으로 세지 않아요
   const px = (l, u, v) => { const x = Math.round(u), y = Math.round(v); return x >= 0 && y >= 0 && x < w && y < h ? l[y * w + x] : 255; };
-  const side = (s, o, i) => { const v = GAPY.map((_, j) => px(r, s.gap[(i * 5 + j) * 2] + s.J[0] * o.dx + s.J[1] * o.dy, s.gap[(i * 5 + j) * 2 + 1] + s.J[2] * o.dx + s.J[3] * o.dy)).sort((a, b) => a - b); return (v[2] + v[3]) / 2; };
+  const side = (s, o, i) => { const l = []; for (let j = 0; j < 5; j++) for (const e of [-0.3, 0, 0.3]) l.push(px(r, s.gap[(i * 5 + j) * 2] + s.J[0] * (o.dx + e) + s.J[1] * o.dy, s.gap[(i * 5 + j) * 2 + 1] + s.J[2] * (o.dx + e) + s.J[3] * o.dy)); l.sort((a, b) => a - b); return (l[6] + l[7] + l[8] + l[9] + l[10]) / 5; };
+  // 칸 사이 밝기가 거의 곧은 선이면 그 선을 바탕으로 써서 사진 잡음을 줄여요. 그림자 끝이 지나가면(선에서 6% 넘게 벗어나면) 잰 값 그대로
+  const even = g => { const m = g.reduce((a, b) => a + b) / g.length, c = (g.length - 1) / 2; let t = 0, u = 0; g.forEach((v, i) => { t += (i - c) * (v - m); u += (i - c) ** 2; }); const l = g.map((_, i) => m + (i - c) * t / u); return g.every((v, i) => Math.abs(v - l[i]) < m * 0.06) ? l : g; };
   const answers = [], flags = [], fills = [];
   L.q.forEach((q, qi) => {
-    const s = A.S[qi], o = A.D[qi], gaps = Array.from({ length: k + 1 }, (_, i) => side(s, o, i));
+    const s = A.S[qi], o = A.D[qi], gaps = even(Array.from({ length: k + 1 }, (_, i) => side(s, o, i)));
     const fill = (v, lo, hi) => { let on = 0, all = 0; const [cx, cy] = q.b[v], l = gaps[v], g = gaps[v + 1];
       for (let i = -4; i <= 4; i++) for (let j = -5; j <= 5; j++) { const dx = i / 4, dy = j / 5; if (dx * dx + dy * dy > 1) continue;
         const [a, b] = H(cx + o.dx + dx * 1.5, cy + o.dy + dy * 2.3), bg = Math.max(30, l + (g - l) * (0.5 + dx * 0.25)), d = (bg - px(r, a, b)) / bg * 255; all++; on += d <= lo ? 0 : d >= hi ? 1 : (d - lo) / (hi - lo); }

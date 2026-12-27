@@ -24,8 +24,8 @@ function canvas() {
   const num = (s, cx, cy, size, t, rgb) => { const ch = size * 0.72, cw = size * 0.46, gap = size * 0.56; [...String(s)].forEach((d, i, all) => { const x0 = cx + (i - (all.length - 1) / 2) * gap - cw / 2, y0 = cy - ch / 2, P = DIG[+d]; for (let j = 1; j < P.length; j++) line(x0 + P[j - 1][0] * cw, y0 + P[j - 1][1] * ch, x0 + P[j][0] * cw, y0 + P[j][1] * ch, t, rgb); }); };
   return { g, area, rect, line, num };
 }
-function printed(n, k, bits, mono, r) {
-  const c = canvas(), L = layout(n, k), RED = mono ? [112, 112, 112] : [192, 57, 43], PINK = mono ? [185, 185, 185] : [230, 163, 154], BLK = mono ? [38, 38, 38] : [28, 28, 30], { MK, CS, BW, BH } = SHEET;
+function printed(n, k, bits, mono, r, pale) {
+  const c = canvas(), L = layout(n, k), RED = pale ? [226, 150, 142] : mono ? [112, 112, 112] : [192, 57, 43], PINK = mono ? [185, 185, 185] : [230, 163, 154], BLK = mono ? [38, 38, 38] : [28, 28, 30], { MK, CS, BW, BH } = SHEET;
   for (const [x, y] of L.marks) c.rect(x - MK / 2, y - MK / 2, x + MK / 2, y + MK / 2, BLK);
   L.code.forEach(([x, y], i) => bits[i] && c.rect(x - CS / 2, y - CS / 2, x + CS / 2, y + CS / 2, BLK));
   // 머리글: 시험 이름과 이름 칸(글자 대신 획)
@@ -149,14 +149,18 @@ const S = {
   '모서리 살짝 가림': r => ({ thumb: r.in(8.2, 9.5) }),
   '모서리 많이 가림': r => ({ thumb: r.in(4, 6.5) }),
   '모서리 잘림': r => ({ fill: 1.0, shift: [r.pick([-1, 1]) * r.in(0.07, 0.12), 0] }),
+  '연한 인쇄': () => ({ pale: 1 }),
+  '흐림+낮은 해상도': r => ({ long: 960, blur: r.in(0.9, 1.4), jpeg: 6 }),
+  '백지': () => ({ blank: 1, dbl: 0 }),
+  '100문항': r => ({ form: [100, r.pick([4, 5])], tilt: r.in(5, 15) }),
   '겹친 나쁜 조건': r => ({ tilt: r.in(10, 22), roll: r.in(-12, 12), curl: r.pick([-1, 1]) * r.in(2, 6), shadow: r.in(0.3, 0.55), grad: 0.5, blur: r.in(0.6, 1.1), noise: 5, jpeg: 4, warm: r() < 0.5, mono: r() < 0.5, how: r() < 0.5 ? { pencil: 1 } : { off: 0.6 } }),
 };
 // 자주 틀리던 조건은 여러 장, 읽지 못하면 다시 찍어 달라고 해야 하는 조건은 REFUSE
 const HARD = /^(기울기|그림자|흑백\+|많이 휜|모서리 (많이|잘림)|겹친)/, REFUSE = /^(많이 휜|모서리 (많이|잘림))/, FAINTLY = /^(덜 칠한|체크)/;
 const FORMS = [[20, 5], [25, 4], [25, 5], [30, 5], [45, 5], [30, 4], [45, 4], [20, 4]];
 export function one(name, seed) {
-  const r = rng(hash(name, 24) * 1009 + seed), o = { ...base(r), ...S[name](r) }, [n, k] = FORMS[seed % FORMS.length], sid = 'st' + seed, xid = 'ex' + seed;
-  const { c, L } = printed(n, k, codeBits(sid, xid), o.mono, r), want = [], kind = [];
+  const r = rng(hash(name, 24) * 1009 + seed), o = { ...base(r), ...S[name](r) }, [n, k] = o.form || FORMS[seed % FORMS.length], sid = 'st' + seed, xid = 'ex' + seed;
+  const { c, L } = printed(n, k, codeBits(sid, xid), o.mono, r, o.pale), want = [], kind = [];
   for (const q of L.q) {
     const v = r.int(1, k), u = r(), how = o.how || {}, at = i => q.b[i - 1];
     if (u < (o.blank ?? 0.06)) { want.push(0); kind.push('blank'); if (o.erase && r() < o.erase) erased(c, r, ...at(v)); continue; }
