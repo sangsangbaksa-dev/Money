@@ -224,7 +224,12 @@ export function setup() {
       else if (states.includes('disabled')) { text = '원본 사용 꺼짐 · '+(voice === 'original' ? '화면 안내' : '연습 방송'); caution = voice === 'original'; }
       else if (ready === total) text = '원본 방송으로 진행합니다 (2021 녹음)';
       else if (voice === 'original') { text = ready ? '원본 없는 안내는 화면 안내' : '원본 파일 없음 · 화면 안내'; caution = true; }
-      else text = ready ? '원본 없는 안내는 연습용 방송' : '연습용 방송으로 진행합니다';
+      else if (states.includes('incomplete')) {
+        // 설치한 교시는 다른 목소리를 섞지 않습니다. 빠진 안내는 타종 또는 화면 안내이며,
+        // 전혀 설치하지 않은 교시의 연습 방송과 구분합니다.
+        text = '원본 일부 없음 · 연습 타종/화면 안내' + (states.includes('archive') ? ' · 미설치 교시는 연습 방송' : '');
+        caution = true;
+      } else text = ready ? '미설치 교시는 연습 방송' : '연습용 방송으로 진행합니다';
       el.title = '본령·종료령 원본 파일 보관 상태(영어 본령 듣기 음원 제외). 실제 2021학년도 녹음으로 재생을 보장하지 않습니다.';
     }
     if (el.textContent !== text) el.textContent = text;

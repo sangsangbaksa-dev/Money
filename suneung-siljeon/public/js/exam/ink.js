@@ -7,13 +7,13 @@ const strokes = (sess, k) => (Array.isArray(sess.idInk?.[k]) ? sess.idInk[k] : [
 const paint = (svg, list) => { svg.innerHTML = list.map(p => `<path d="${path(p)}"/>`).join(''); };
 
 export function clearInk(el, sess, save) {
-  delete sess.idInk; $$('.ink-layer', el).forEach(svg => paint(svg, [])); save();
+  delete sess.idInk; $$('.ink-layer', el).forEach(svg => { svg.dispatchEvent(new Event('md-ink-clear')); paint(svg, []); }); save();
 }
 export function bindInk(el, sess, save) {
   $$('[data-ink]', el).forEach(box => {
     const k = box.dataset.ink, [w, h] = SIZE[k];
     box.insertAdjacentHTML('beforeend', `<svg class="ink-layer" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"></svg>`);
-    const svg = box.lastElementChild; let now = null, line = null, surface = null;
+    const svg = box.lastElementChild; let now = null, line = null, surface = null, pointer = null;
     paint(svg, strokes(sess, k));
     const add = e => {
       // 현재 획은 처음 닿은 화면 좌표계에 맞춰요. 새 긴급 안내가 시계 높이를
@@ -25,13 +25,23 @@ export function bindInk(el, sess, save) {
     };
     svg.onpointerdown = e => {
       if (now || strokes(sess, k).reduce((n, p) => n + p.length, 0) > MAX) return;
+      const initial = svg.getBoundingClientRect(); if (!initial.width || !initial.height) return;
       e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
-      surface = svg.getBoundingClientRect(); now = []; svg.setAttribute('data-ink-active', ''); line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); svg.append(line); add(e);
+      surface = initial; pointer = e.pointerId; now = []; svg.setAttribute('data-ink-active', ''); line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); svg.append(line); add(e);
     };
-    svg.onpointermove = e => { if (now) for (const p of e.getCoalescedEvents?.() || [e]) add(p); };
-    svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = () => {
-      if (!now) return;
-      const ink = sess.idInk ||= {}; (ink[k] = strokes(sess, k)).push(now); now = null; surface = null; svg.removeAttribute('data-ink-active'); save();
+    // A second finger (or palm) must not add points or end the pen's stroke.
+    svg.onpointermove = e => {
+      if (!now || e.pointerId !== pointer) return;
+      const samples = e.getCoalescedEvents?.(); for (const p of samples?.length ? samples : [e]) add(p);
     };
+    svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = e => {
+      if (!now || e.pointerId !== pointer) return;
+      const ink = sess.idInk ||= {}; (ink[k] = strokes(sess, k)).push(now); now = null; line = null; surface = null; pointer = null; svg.removeAttribute('data-ink-active'); save();
+    };
+    svg.addEventListener('md-ink-clear', () => {
+      // Erasing while another finger is still down cancels that unfinished stroke.
+      const active = pointer; now = null; line = null; surface = null; pointer = null; svg.removeAttribute('data-ink-active');
+      if(active!==null)try{if(svg.hasPointerCapture(active))svg.releasePointerCapture(active);}catch{}
+    });
   });
 }

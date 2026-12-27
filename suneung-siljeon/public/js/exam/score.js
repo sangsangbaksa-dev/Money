@@ -10,7 +10,7 @@ import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
-import { goalsData, isObj, isDay, num, recs, setGrade, setMemo, setNote, wrongItems } from '../domain/model.js';
+import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
@@ -624,7 +624,7 @@ export function resultView(rec, fresh = false, basis = '') {
   }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
   $$('[data-unit]', app).forEach(el => (el.onchange = () => setNote(el.dataset.unit, { unit: el.value.trim().slice(0, 30) })));
-  renderCutEditor($('#cutbox'), rec, g => { setGrade(rec.id, g); rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
+  renderCutEditor($('#cutbox'), rec, g => { rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
   bindCoach(rec);
   bindNextDate(rec.subject);
   bindReflect($('#aireflect'), $('#rflout'), rec);

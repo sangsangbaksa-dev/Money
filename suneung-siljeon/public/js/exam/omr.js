@@ -69,6 +69,10 @@ document.addEventListener('keydown', e => {
   const short = S.curSess.spec.short || [];
   const step = d => { S.cur = Math.min(S.curSess.spec.q, Math.max(1, S.cur + d)); };
   const onStrip = S.curSess.tr && !S.curSess.tx;
+  // 휴대폰 시험지 탭은 답안지를 CSS로 숨깁니다. 화면에 실제로 나온 답란만 단축키를 받도록 합니다.
+  // 가로 태블릿처럼 바깥 요소가 display:contents인 화면도 실제 문항 버튼으로 판단합니다.
+  const answerControl = $(onStrip ? '#strip .sr :is(.sb,.si)' : '#omr :is(.r,.sq) .b');
+  if (!answerControl?.getClientRects().length || getComputedStyle(answerControl).visibility !== 'visible') return;
   if (!onStrip && e.target.closest?.('#strip')) return; // 열린 OMR과 시험지의 단축키를 섞지 않아요.
   if (/^[1-5]$/.test(e.key) && !short.includes(S.cur)) {
     // 4지선다 문항에서 5를 누르면 칠할 칸이 없어요. 넘어가 버리면 칠한 줄 알고 지나가니 그 문항에 머물러요
