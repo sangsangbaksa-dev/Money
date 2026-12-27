@@ -19,7 +19,7 @@ import { score } from './exam/score.js';
 import { restoreRun } from './exam/resume.js';
 import { exam, examAudioWanted } from './exam/session.js';
 import { audioPlaybackState } from './lib/noise.js';
-import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem } from './exam/draft.js';
+import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem, paintGradeRecoveries } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { aiHub } from './views/ai-hub.js';
@@ -198,6 +198,7 @@ function resumeRun(notify) {
 }
 resumeRun(true);
 render();
+paintGradeRecoveries();
 const inExam = () => view() === 'exam' || view() === 'score';
 // 채점 입력은 입력할 때마다 저장합니다. 이미 채점한 결과 탭은 새 시험의 저장본을 건드리지 않습니다.
 addEventListener('pagehide', () => { if (S.run && view() === 'exam') saveRun(true); });

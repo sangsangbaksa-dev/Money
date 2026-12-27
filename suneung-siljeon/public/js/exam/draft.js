@@ -6,6 +6,7 @@ import { store } from '../core/store.js';
 import { ask, examFocusCover, toast } from '../core/ui.js';
 import { required, userId } from '../lib/account.js';
 import { putLocal } from '../lib/sync-kv.js';
+import { accountOwnerTag } from '../lib/account-task.js';
 
 const key = 'md.examRun';
 let snapshot, lastSave = 0, lastWrittenAt = null, warned = false, unsaved = false, problem = false, exportable = false;
@@ -16,6 +17,71 @@ export const newRecordId = (stamp = Date.now()) => {
   const suffix = globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 24) ?? (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
   return stamp + '-' + suffix;
 };
+// Failed grading writes are independent from the shared active exam. Keep an
+// exact, tab-local copy before a storage event can dispose of the stale form.
+// Never resume/merge it automatically into another tab's newer exam.
+const GRADE_RECOVERY_PREFIX='md.gradeRecovery-', gradeRecoveryMemory=new Map();
+const gradeRecoveryKey=id=>GRADE_RECOVERY_PREFIX+id+'Draft';
+const recoveryOwner=()=>required?JSON.stringify([userId(),accountOwnerTag()]):accountOwnerTag();
+const validGradeRecovery=d=>d&&typeof d.id==='string'&&typeof d.subject==='string'&&typeof d.day==='string'&&typeof d.revision==='number'&&d.draft&&typeof d.draft==='object'&&(d.owner===null||typeof d.owner==='string');
+function recoveryInTab(d){
+  try{return sessionStorage.getItem(gradeRecoveryKey(d.id))===JSON.stringify(d);}catch{return false;}
+}
+export function gradeRecoveries(){
+  const rows=new Map();
+  try{for(let i=0;i<sessionStorage.length;i++){
+    const k=sessionStorage.key(i);if(!k?.startsWith(GRADE_RECOVERY_PREFIX)||!k.endsWith('Draft'))continue;
+    try{const d=JSON.parse(sessionStorage.getItem(k));if(validGradeRecovery(d)&&k===gradeRecoveryKey(d.id))rows.set(d.id,d);}catch{}
+  }}catch{}
+  for(const d of gradeRecoveryMemory.values())rows.set(d.id,d);
+  return [...rows.values()].filter(d=>d.owner===recoveryOwner()&&(!required||!!userId()));
+}
+export function rememberGradeRecovery(id, details){
+  const old=gradeRecoveries().find(d=>d.id===id);
+  // Clone the live maps: later typing must never mutate an already archived revision.
+  const d=JSON.parse(JSON.stringify({...details,id,owner:recoveryOwner(),revision:(old?.revision||0)+1}));
+  gradeRecoveryMemory.set(id,d);
+  try{sessionStorage.setItem(gradeRecoveryKey(id),JSON.stringify(d));if(recoveryInTab(d))gradeRecoveryMemory.delete(id);}catch{}
+  paintGradeRecoveries();
+}
+export function clearGradeRecovery(id,expected){
+  const d=gradeRecoveries().find(x=>x.id===id);
+  if(!d||expected&&JSON.stringify(d)!==JSON.stringify(expected))return false;
+  try{sessionStorage.removeItem(gradeRecoveryKey(id));if(sessionStorage.getItem(gradeRecoveryKey(id))!==null)return false;}catch{
+    // A memory-only current revision can be discarded explicitly only if no
+    // older copy is still readable. Otherwise retain visible recovery.
+    try{if(sessionStorage.getItem(gradeRecoveryKey(id))!==null)return false;}catch{return false;}
+  }
+  gradeRecoveryMemory.delete(id);paintGradeRecoveries();return true;
+}
+const recoveryText=d=>JSON.stringify({subject:d.subject,day:d.day,system:d.system,recordId:d.recordId,gradeDraft:d.draft},null,2);
+export function paintGradeRecoveries(){
+  const doc=globalThis.document,root=doc?.getElementById('app');if(!root)return;
+  let panel=doc.getElementById('grade-recovery');const rows=gradeRecoveries();
+  if(!rows.length){panel?.remove();return;}
+  if(!panel){panel=doc.createElement('aside');panel.id='grade-recovery';panel.className='local-save-warning';panel.setAttribute('aria-label','채점 입력 임시 복구');root.before(panel);}
+  // Keep recovery details closed by default. No other account can read them.
+  panel.replaceChildren();
+  const heading=doc.createElement('span');heading.setAttribute('role','status');heading.textContent='시험에 저장하지 못한 채점 입력이 있습니다. 다른 탭의 답안과 합치지 않습니다. 탭을 닫기 전에 복사하거나 파일로 보관하세요.';panel.append(heading);
+  for(const d of rows){
+    const details=doc.createElement('details');details.style.width='100%';const summary=doc.createElement('summary');summary.textContent=`${d.day} ${d.subject} · ${recoveryInTab(d)?'이 탭에만 보관 (닫으면 사라짐)':'메모리에만 보관 (새로고침하면 사라짐)'}`;details.append(summary);
+    const textarea=doc.createElement('textarea');textarea.readOnly=true;textarea.rows=6;textarea.style.width='100%';textarea.setAttribute('aria-label','복구 채점 입력 원본');textarea.value=recoveryText(d);details.append(textarea);
+    const button=(label,action)=>{const b=doc.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=action;details.append(b);return b;};
+    const current=()=>gradeRecoveries().some(x=>JSON.stringify(x)===JSON.stringify(d));
+    button('복구 글 복사',async()=>{if(!current())return;try{await navigator.clipboard.writeText(recoveryText(d));if(current())toast('복구 글을 복사했습니다.');}catch{if(current()){textarea.focus();textarea.select();toast('복구 글을 선택했습니다. 복사한 뒤 보관하세요.');}}});
+    button('복구 글 선택',()=>{if(current()){textarea.focus();textarea.select();}});
+    button('복구 파일 저장',()=>{if(!current())return;const link=doc.createElement('a'),url=URL.createObjectURL(new Blob([recoveryText(d)],{type:'application/json'}));link.href=url;link.download='suneungsiljeon-grade-recovery.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+    button('복구 글 버리기',async()=>{if(current()&&await ask('이 임시 복구 글을 버리시겠습니까? 다른 탭의 답안에는 반영되지 않으며 되돌릴 수 없습니다.','버리기')&&current()&&!clearGradeRecovery(d.id,d))toast('복구 글을 지우지 못했습니다.');});
+    panel.append(details);
+  }
+}
+globalThis.addEventListener?.('beforeunload',e=>{if(gradeRecoveries().length){e.preventDefault();e.returnValue='';}});
+globalThis.addEventListener?.('storage',e=>{if(e.key==='md.owner'||e.key===null)paintGradeRecoveries();});
+globalThis.addEventListener?.('md-user',paintGradeRecoveries);
+globalThis.addEventListener?.('md-wipe',()=>{
+  gradeRecoveryMemory.clear();try{for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k?.startsWith(GRADE_RECOVERY_PREFIX)&&k.endsWith('Draft'))sessionStorage.removeItem(k);}}catch{}paintGradeRecoveries();
+});
+
 export const pendingRun = (r = S.run) =>
   !!r && (r.queue.slice(r.i).some(q => q && !q.brk) || r.done.some(q => !q.saved));
 
