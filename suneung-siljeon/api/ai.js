@@ -13,7 +13,7 @@ import { AI_EMPTY, AI_JSON_ERR, CRISIS_NOTE, buildTools, cleanAI } from './_tool
 import { TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
 export { cleanScan } from './_scan.js';
 export { CRISIS_RE } from './_tools.js';
-// 선택 환경 변수: AI_PROVIDER(없으면 gemini, anthropic이면 ANTHROPIC_API_KEY와 선택 ANTHROPIC_MODEL·ANTHROPIC_FALLBACK_MODEL을 씀. 키가 없거나 모르는 이름이면 AI를 안 켠 것과 같음), GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값), AI_STUDENT_OFF('1'이면 학원용이 아닌 AI를 모두 끔)
+// 선택 환경 변수: AI_PROVIDER(없으면 gemini, anthropic이면 ANTHROPIC_API_KEY와 선택 ANTHROPIC_MODEL·ANTHROPIC_FALLBACK_MODEL, 조직 단위 키면 ANTHROPIC_WORKSPACE_ID를 씀. 키가 없거나 모르는 이름이면 AI를 안 켠 것과 같음), GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값), AI_STUDENT_OFF('1'이면 학원용이 아닌 AI를 모두 끔)
 
 // 서버가 켜질 때 한 번 골라요. 모르는 이름이면 null
 const AI = pickProvider(), MODEL = AI?.model || '', FALLBACK = AI?.fallback || '';

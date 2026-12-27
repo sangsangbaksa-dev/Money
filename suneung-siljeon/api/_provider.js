@@ -79,7 +79,7 @@ const anthropic = {
     return JSON.stringify(b);
   },
   request(m, o, job, key) {
-    return ['https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': A_VERSION }, body: anthropic.body(m, o, job) }];
+    return ['https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'anthropic-version': A_VERSION, ...(process.env.ANTHROPIC_WORKSPACE_ID ? { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } : {}) }, body: anthropic.body(m, o, job) }];
   },
   // 거절(refusal)은 200으로 와요. 반쯤 쓴 글이 있어도 버려요. bad 는 답이 JSON 모양에 끝내 맞지 않은 것이라 다시 부르면 나아질 수 있어요
   answer(d) {

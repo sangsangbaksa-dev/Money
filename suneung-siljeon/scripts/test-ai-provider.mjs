@@ -84,7 +84,7 @@ const goodSchema = (s, at) => {
   if (s.type === 'array') goodSchema(s.items, at + '[]');
 };
 const goodBody = (s, name) => {
-  const b = s.body; assert.equal(s.url, 'https://api.anthropic.com/v1/messages', name); assert.deepEqual(s.headers, { 'content-type': 'application/json', 'x-api-key': 'a-test', 'anthropic-version': '2026-10-21' });
+  const b = s.body; assert.equal(s.url, 'https://api.anthropic.com/v1/messages', name); assert.deepEqual(s.headers, { 'content-type': 'application/json', authorization: 'Bearer a-test', 'anthropic-version': '2026-10-21' });
   for (const k of Object.keys(b)) assert.ok(['model', 'max_tokens', 'system', 'messages', 'thinking', 'output_config'].includes(k), `${name} ${k}`); // temperature 등은 400
   assert.ok(Number.isInteger(b.max_tokens) && b.max_tokens > 1000 && b.max_tokens <= 64000, name); assert.ok(typeof b.system === 'string' && b.system.length > 50);
   assert.equal(b.messages.length, 1); assert.equal(b.messages[0].role, 'user'); assert.ok(b.messages[0].content.length);

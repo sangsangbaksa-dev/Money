@@ -139,13 +139,14 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
     $$('.acscan[data-k]').forEach(r => { const t = items[+r.dataset.k]; r.classList.toggle('warn', v.warn(t)); r.lastElementChild.textContent = v.why(t); });
   };
   const rm = i => `<button type="button" class="link acrm" data-rmi="${i}" aria-label="${esc(items[i].name)} 목록에서 빼기">빼기</button>`;
+  let again = null; // 다시 올리는 파일 창. 붙잡아 두지 않으면 고르는 사이에 사라질 수 있어요
   let shown = null; // 사진을 펼친 줄은 하나만
   const close = () => { if (!shown) return; shown.panel.remove(); shown.btn.textContent = '답안지 보기'; shown.btn.setAttribute('aria-expanded', 'false'); shown.t.sync = null; shown = null; };
   const draw = () => {
     if (shown) { shown.t.sync = null; shown = null; } // 목록을 다시 그리면 펼친 사진도 같이 사라져요
     const v = look();
     out.innerHTML = !items.length ? '' : `<div class="card"><h3>읽은 답안지 ${items.length}장</h3><p class="muted acsmall">${v.sum}</p>${items.map((t, i) => t.err
-      ? `<div class="acscan bad"><b>${esc(t.name)}</b>${rm(i)}<span>${t.err === true ? '이 사진은 인식할 수 없습니다. 네 모서리가 모두 보이도록 다시 촬영해 올려 주세요.' : esc(t.err)}</span></div>`
+      ? `<div class="acscan bad"><b>${esc(t.name)}</b>${rm(i)}<span>${t.err === true ? '이 사진은 인식할 수 없습니다. 네 모서리가 모두 보이도록 다시 촬영해 올려 주세요.' : esc(t.err)}</span>${opt.shots ? '' : `<button type="button" class="btn acre" data-rei="${i}">다시 찍은 사진 올리기</button>`}</div>`
       : `<div class="acscan${v.warn(t) ? ' warn' : ''}" data-k="${i}">
         <select aria-label="${esc(t.name)} 학생 선택">${['<option value="">학생 선택</option>', ...st.map(s => `<option value="${esc(s.id)}"${s.id === t.sid ? ' selected' : ''}>${esc(L[s.id])}${byR[s.id] ? ' (채점함)' : ''}</option>`)].join('')}</select>
         <input inputmode="numeric" autocomplete="off" value="${esc(t.ans)}" aria-label="${esc(t.name)} 읽은 답">
@@ -171,6 +172,18 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       const i = +b.dataset.rmi, [t] = items.splice(i, 1); draw(); keep();
       const next = $$('[data-rmi]'); (next[i] || next.at(-1) || inp?.closest('label'))?.focus?.();
       toast('답안지를 목록에서 뺐습니다.', 'acscanrm', () => { if (!out.isConnected) return; items.splice(i, 0, t); draw(); keep(); });
+    });
+    // 읽지 못한 사진은 그 줄에서 바로 새 사진으로 바꿔요
+    $$('[data-rei]').forEach(b => b.onclick = () => {
+      const t = items[+b.dataset.rei], pick = again = document.createElement('input'); pick.type = 'file'; pick.accept = 'image/*';
+      pick.onchange = async () => {
+        const f = pick.files[0]; if (!f || !out.isConnected) return;
+        b.disabled = true; b.textContent = '인식하는 중…'; from ||= Date.now();
+        const v = await readOne({ name: f.name, pixels: () => pixels(f) }), at = items.indexOf(t); if (!v || at < 0) return;
+        items[at] = v; draw(); keep(); (v.err ? $(`[data-rei="${at}"]`) : $(`.acscan[data-k="${at}"] select`))?.focus?.();
+        toast(v.err ? '이 사진도 인식하지 못했습니다. 안내를 확인하고 다시 촬영해 주세요.' : '새 사진으로 바꿨습니다.');
+      };
+      pick.click();
     });
     $('#acscansave')?.addEventListener('click', async e => {
       const btn = e.currentTarget; if (opt.demo) return toast('예시 반에서는 저장되지 않습니다.'); if (btn.disabled) return; btn.disabled = true;
@@ -200,20 +213,26 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
     });
   };
+  // 사진 한 장을 읽어 목록 한 줄로 만들어요. 읽는 동안 다른 화면으로 갔으면 null
+  const readOne = async f => {
+    try {
+      // 답안지 아래 번호는 16칸이라 드물게 두 학생 번호가 같을 수 있어요. 그땐 고르지 않고 선생님께 물어봐요
+      const px = await f.pixels(), r = readSheet(px, x.n, x.choices, known), hits = st.filter(p => hash(p.id, 16) === r.sid), s = hits.length === 1 ? hits[0] : null;
+      const warn = [];
+      if (r.xid !== xid) warn.push('다른 시험의 답안지로 보입니다');
+      if (hits.length > 1) warn.push(`${hits.map(p => L[p.id]).join(', ')} 중 누구의 답안지인지 구분하지 못했습니다`);
+      const img = await snapshot(px, r.corners).catch(() => null);
+      if (!out.isConnected) { if (img) URL.revokeObjectURL(img); return null; }
+      if (img) urls.push(img);
+      return { name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), read: r.answers, flags: r.flags, seen: new Set(), warn, img, other: r.xid !== xid, shot: true };
+    } catch (er) { return { name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }; }
+  };
   const readAll = async shots => {
     out.innerHTML = `<div class="card acload">답안지 ${shots.length}장을 인식하는 중…</div>`;
     if (inp) inp.disabled = true; // 읽는 중에 또 고르면 두 묶음이 섞여요
     try { for (const [i, f] of shots.entries()) {
       const bar = i && i % 5 === 0 && $('.acload', out); if (bar) bar.textContent = `답안지 ${shots.length}장을 인식하는 중… ${i}장 완료`;
-      try {
-        // 답안지 아래 번호는 16칸이라 드물게 두 학생 번호가 같을 수 있어요. 그땐 고르지 않고 선생님께 물어봐요
-        const px = await f.pixels(), r = readSheet(px, x.n, x.choices, known), hits = st.filter(p => hash(p.id, 16) === r.sid), s = hits.length === 1 ? hits[0] : null;
-        const warn = [];
-        if (r.xid !== xid) warn.push('다른 시험의 답안지로 보입니다');
-        if (hits.length > 1) warn.push(`${hits.map(p => L[p.id]).join(', ')} 중 누구의 답안지인지 구분하지 못했습니다`);
-        const img = await snapshot(px, r.corners).catch(() => null); if (img) urls.push(img);
-        items.push({ name: f.name, sid: s ? s.id : '', ans: ansStr(r.answers), read: r.answers, flags: r.flags, seen: new Set(), warn, img, other: r.xid !== xid, shot: true }); keep();
-      } catch (er) { items.push({ name: f.name, err: /[가-힣]/.test(er?.message || '') ? er.message : true }); }
+      const v = await readOne(f); if (v) { items.push(v); if (!v.err) keep(); }
       await new Promise(res => setTimeout(res, 0));
       if (!out.isConnected) return urls.splice(0).forEach(u => URL.revokeObjectURL(u)); // 읽는 동안 다른 탭·화면으로 갔어요
     } } finally { if (inp) inp.disabled = false; }
