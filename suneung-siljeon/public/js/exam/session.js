@@ -7,7 +7,7 @@ import { $, $$, CIRCLED, app, esc, fmt, pad, ymd } from '../core/util.js';
 import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28, examDevice } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
-import { foldNumeric } from '../lib/exam-record.js';
+import { foldNumeric, shortAnswerToken } from '../lib/exam-record.js';
 import { broadcastLevel, broadcastSource } from '../lib/exam-recordings.js';
 import { ac, audioPlaybackState, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper, paperInfo, paperInfoState } from '../lib/paper.js';
@@ -79,11 +79,12 @@ export const reached = sess => Math.max(0, ...Object.entries(sess.marks).filter(
 export function stripHTML(sess) {
   const short = sess.spec.short || [], s = sess.strip || {};
   return `<div class="strip card" id="strip"><p class="sth"><b>시험지</b> 푼 답을 여기에 표시합니다 · 채점은 OMR에 옮겨 적은 답으로만 진행됩니다</p><div class="srows">${[...Array(sess.spec.q)].map((_, k) => { const q = k + 1;
-    return `<div class="sr" data-r="${q}"><span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] || '')}" inputmode="numeric" maxlength="3" aria-label="${q}번 시험지 답">`
+    return `<div class="sr" data-r="${q}"><span class="n">${q}</span>${short.includes(q) ? `<input class="si" data-q="${q}" value="${esc(s[q] ?? '')}" inputmode="numeric" aria-label="${q}번 시험지 답">`
       : (sess.spec.nch?.[q] === 4 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]).map(v => `<button type="button" class="sb ${+s[q] === v ? 'on' : ''}" data-q="${q}" data-v="${v}" aria-pressed="${+s[q] === v}" aria-label="${q}번 문항 ${CIRCLED[v]}번">${CIRCLED[v]}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 export function bindStrip(el, sess) {
   const ended = () => sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000;
+  const current=()=>el.isConnected&&S.run?.queue[S.run.i]===sess&&isCurrent();
   const set = (q, v) => {
     sess.strip ||= {}; if (v === '' || v == null) delete sess.strip[q]; else sess.strip[q] = v;
     if (v !== '' && v != null && document.body.classList.contains('locked')) {
@@ -94,17 +95,27 @@ export function bindStrip(el, sess) {
     saveRun(true);
   };
   el.onclick = e => {
-    const b = e.target.closest('.sb'); if (!b || ended()) return;
+    const b = e.target.closest('.sb'); if (!b || ended() || !current()) return;
     const q = b.dataset.q, v = +b.dataset.v, on = +sess.strip?.[q] === v;
     if (!sess.tx) { S.cur = +q; markCur(false); }
     $$(`.sb[data-q="${q}"]`, el).forEach(x => { const v = !on && x === b; x.classList.toggle('on', v); x.setAttribute('aria-pressed', v); });
     set(q, on ? '' : v);
   };
+  const composing=new WeakSet();
+  const commitShort=t=>{
+    const q=t.dataset.q,previous=String(sess.strip?.[q]??'');
+    if(ended()||!current()){t.value=previous;return;}
+    const v=shortAnswerToken(t.value);
+    if(v===null){t.value=previous;toast('단답형은 0~999의 숫자만 입력해 주세요. 이전 답을 유지했습니다.','strip-short-token');return;}
+    t.value=v;
+    if(v===previous)return; // compositionend + input must not move timestamps twice
+    if(!sess.tx){S.cur=+q;markCur(false);}set(q,v);
+  };
+  el.addEventListener('compositionstart',e=>{if(e.target.matches('.si'))composing.add(e.target);});
+  el.addEventListener('compositionend',e=>{if(e.target.matches('.si')){composing.delete(e.target);commitShort(e.target);}});
   el.oninput = e => {
-    const t = e.target; if (!t.matches('.si')) return;
-    if (ended()) { t.value = sess.strip?.[t.dataset.q] ?? ''; return; }
-    const v = t.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3);
-    t.value = v; if (!sess.tx) { S.cur = +t.dataset.q; markCur(false); } set(t.dataset.q, v);
+    const t=e.target;if(!t.matches('.si')||e.isComposing||composing.has(t))return;
+    commitShort(t);
   };
 }
 // 휴대폰을 실제 손목시계처럼 쓰는 동안 브라우저가 자동 잠금을 막지 못하면 알립니다.
