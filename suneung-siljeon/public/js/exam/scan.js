@@ -3,7 +3,7 @@ import { ask, head, icon, toast } from '../core/ui.js';
 import { $, app, esc } from '../core/util.js';
 import { isObj } from '../domain/model.js';
 import { delPaper, prunePapers, temporaryPaperInfo } from '../lib/paper.js';
-import { askAI } from '../services/ai.js';
+import { aiOff, askAI } from '../services/ai.js';
 import { attachPaper, printSheets } from './paperfiles.js';
 import { normAns } from './score.js';
 import { startRun } from './session.js';
@@ -52,6 +52,13 @@ for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event,
   for (const id of ['scanq','scank','scant']) { const field = document.getElementById(id); if (field) field.value = ''; }
   const review = document.getElementById('scanrev'); if (review) review.innerHTML = '';
 });
+// 직접 입력한 정답("1번 3, 2번 5" 또는 "35124 …")을 { 번호: 답 }으로 바꿔요. 조금이라도 애매하면 null이에요. 답이 밀려 들어가면 안 돼요
+export function typedKey(text, n) {
+  const s = String(text ?? '').replace(/[①-⑤]/g, c => ' ' + ('①②③④⑤'.indexOf(c) + 1) + ' '), key = {};
+  if (/^[\s,.]*[1-5][1-5\s,.]*$/.test(s)) { const a = s.match(/[1-5]/g); if (a.length > n || (a.length > 2 && a.length % 2 === 0 && a.every((v, i) => i % 2 || +v === i / 2 + 1))) return null; /* "1 3 2 5 3 1"은 번호와 답일 수 있어요 */ a.forEach((v, i) => { key[i + 1] = v; }); return key; }
+  const rest = s.replace(/(?<!\d)(\d{1,3})\s*(?:번|[).:])\s*(\d{1,3})(?!\d)/g, (m, q, v) => { if (+q < 1 || +q > n || key[+q]) return m; key[+q] = String(+v); return ''; });
+  return Object.keys(key).length && !/[^\s,./]/.test(rest) ? key : null;
+}
 export function omrscan() {
   // 직접 만든 시험은 이 화면에서 시작합니다. 시험 중 뒤로 가기로 돌아왔을 때 보던 시험으로 돌아갈 길을 먼저 보여 줍니다.
   app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + resumeCard() + `
@@ -62,6 +69,7 @@ export function omrscan() {
     <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
     <p class="scanpriv">"실전쌤으로 읽기"를 누르면 Google의 AI로 보냅니다. 시험지는 이 기기에만 보관하고 수능실전 서버에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 이름과 수험번호는 가리고 올려 주세요.</p>
     <div class="row scanbtns"><button class="btn ai pri" id="scango">실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
+    <p class="muted" id="scanoff" role="status" hidden>지금은 실전쌤이 시험지를 읽을 수 없습니다. 문항 수를 적고 "실전쌤 없이 직접 만들기"를 누르면 정답을 직접 넣을 수 있습니다. 고른 시험지와 입력한 정답은 그대로 이어집니다.</p>
   </div>
   <div id="scanrev"></div>
   <div id="scanlist"></div>
@@ -87,6 +95,7 @@ export function omrscan() {
     parts = null;
     if (!current()) return;
     if (generation !== scanGeneration || !sameInputs()) { if (btn.isConnected && j) toast('선택한 파일이나 정답이 바뀌어 이전 읽기 결과는 적용하지 않았습니다.'); return; }
+    if (!j && aiOff() && $('#scanoff')) $('#scanoff').hidden = false;
     if (!j || !Array.isArray(j.questions)) return;
     scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
     if (!btn.isConnected) return;
@@ -97,8 +106,10 @@ export function omrscan() {
   };
   $('#scanman').onclick = () => {
     scanGeneration++;
-    const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];
-    scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
+    const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files], typed = $('#scant').value.trim();
+    const key = typedKey(typed, n) || {};
+    if (typed && !Object.keys(key).length) toast('입력한 정답을 표에 옮기지 못했습니다. 문항 수를 확인하거나 아래 표에서 직접 넣어 주세요.');
+    scanDraft = { manual: true, name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: +key[i + 1] > 5 || key[i + 1] === '0' ? 'short' : 'mc', choices: 5, points: '', answer: key[i + 1] || '', unsure: false })), paperFiles: qfiles };
     $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
   };
 }
@@ -152,8 +163,8 @@ export function drawReview() {
   const d = scanDraft, el = $('#scanrev'); if (!el) return;
   const unsure = d.rows.filter(r => r.unsure).length;
   el.innerHTML = `<div class="card form scanrev">
-    <h3>실전쌤이 읽은 결과 확인</h3>
-    <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 실전쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
+    <h3>${d.manual ? '문항과 정답 직접 넣기' : '실전쌤이 읽은 결과 확인'}</h3>
+    <p class="muted">${d.manual ? '번호마다 유형과 정답을 넣으세요. ' : ''}${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 실전쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
     <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
     <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
     ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">

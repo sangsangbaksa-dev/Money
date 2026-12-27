@@ -2,7 +2,7 @@ import { store } from '../core/store.js';
 import { icon, pageTitle, toast } from '../core/ui.js';
 import { $, app, rich } from '../core/util.js';
 import { statRecs, wrongItems } from '../domain/model.js';
-import { aiBtn, aiLeft, askAI } from '../services/ai.js';
+import { aiBtn, askAI, leftNote } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { mistakesPayload, weakplanPayload } from './records.js';
 import { bindPhoto, photoCardHTML } from './photo.js';
@@ -12,7 +12,7 @@ export function aiHub() {
   const R = statRecs(), open = wrongItems().filter(w => w.status === 'open').length;
   const link = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
   const act = (title, btn, desc, out) => `<div class="aiact"><div class="ch"><h3>${title}</h3>${btn}</div><p class="muted">${desc}</p>${out}</div>`;
-  app.innerHTML = pageTitle('실전쌤', `오늘 ${aiLeft()}번 남음`) + `
+  app.innerHTML = pageTitle('실전쌤', leftNote()) + `
   <div class="aipair">${photoCardHTML()}${askCardHTML()}</div>
   <section class="card aiacts">
     ${act('오답 원인 분석', aiBtn('aimis', '분석하기'), R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾습니다.` : '시험을 한 번 보면 쓸 수 있습니다.', '<div class="aiout" id="misout" hidden></div>')}

@@ -1,6 +1,6 @@
 import { $, $$, esc } from '../core/util.js';
 import { toast } from '../core/ui.js';
-import { askAI } from '../services/ai.js';
+import { aiOff, askAI } from '../services/ai.js';
 import { packScan } from './scan.js';
 import { validMark } from '../lib/exam-record.js';
 
@@ -31,6 +31,7 @@ export function keyTable(questions, spec, other = null) {
     unsure: rows.filter(x => x.unsure).map(x => x.n),
   };
 }
+const OFF_KEY = '<b>지금은 파일에서 정답을 읽을 수 없습니다.</b> 정답표를 보면서 아래 칸에 정답을 한 줄로 입력하거나 표에서 하나씩 고르면 바로 채점할 수 있습니다.';
 const few = a => a.slice(0, 8).join(', ') + (a.length > 8 ? ` 외 ${a.length - 8}개` : '');
 
 export function bindKeySource({ spec, other, title, choice, fill, guard = () => () => true }) {
@@ -54,7 +55,13 @@ export function bindKeySource({ spec, other, title, choice, fill, guard = () => 
       const parts = await packScan(files);
       if (!allowed()) return;
       const j = await askAI('omrscan', { files: parts, keyOnly: { subject: title, choice: choice || '', q: spec.q, short: spec.short || [] } });
-      if (!box.isConnected || !j || !allowed()) return;
+      if (!box.isConnected) return;
+      if (!j) {
+        // 실전쌤이 꺼져 있으면 파일은 읽을 수 없어요. 직접 입력 칸으로 옮기고 방법을 남겨 둬요. 이미 넣은 정답은 그대로예요
+        if (aiOff()) { show('type'); read.hidden = false; read.innerHTML = OFF_KEY; read.scrollIntoView({ block: 'center' }); }
+        return;
+      }
+      if (!allowed()) return;
       const t = keyTable(j.questions, spec, other);
       if (t.few) return toast(`${t.count ? `정답을 ${t.count}문항만 읽어 표에 넣지 않았습니다.` : '정답을 읽지 못했습니다.'} 정답표가 또렷하게 나온 사진으로 다시 올리거나 직접 입력해 주세요.`);
       const basic = fill(t.text) !== false; show('type');

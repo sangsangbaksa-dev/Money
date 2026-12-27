@@ -6,7 +6,7 @@ export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
 
   // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit">오늘 <b>${aiLeft()}번</b> 남음</p>`;
+  const limitNote = () => `<p class="ai2-limit">${api.aiOff?.() ? '실전쌤은 지금 점검 중' : `오늘 <b>${aiLeft()}번</b> 남음`}</p>`;
   const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const arr = v => (Array.isArray(v) ? v : []);
   const keep = (k, list, max) => store.set(k, list.slice(0, max));

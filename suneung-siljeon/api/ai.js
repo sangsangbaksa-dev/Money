@@ -1,21 +1,22 @@
-// 수능실전 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
-// 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
+// 수능실전 AI 서버 함수 (Vercel). 기본은 구글 Gemini API이고, 회사마다 다른 부분은 _provider.js에 있어요.
+// 키는 Vercel 환경 변수 GEMINI_API_KEY(또는 고른 회사의 키)에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
 import {isIP} from 'node:net';
 import { MISREAD, RETEST_ERR, academyJob, runRetest } from './_academy.js';
-import { checkSolve, deep, piSign, plainText, readAnswer, readJson, trimText } from './_answer.js';
+import { checkSolve, deep, piSign, plainText, readJson, trimText } from './_answer.js';
 import { MORE_EMPTY, buildMore, cleanLesson, clip, isMath, j } from './_kinds.js';
 import { LONE, practiceJob, prove, redo } from './_practice.js';
+import { pickProvider } from './_provider.js';
 import { QUIZ_ERR, runQuiz } from './_quiz.js';
 import { BODY_MAX, SCAN_BIG, badImage, badScan, cleanScan, mimeOf, scanJob, tooBig, keyScan } from './_scan.js';
 import { AI_EMPTY, AI_JSON_ERR, CRISIS_NOTE, buildTools, cleanAI } from './_tools.js';
-import { SYSTEM, TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
+import { TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, planDays, secToMin, trimVoice } from './_voice.js';
 export { cleanScan } from './_scan.js';
 export { CRISIS_RE } from './_tools.js';
-// 선택 환경 변수: GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값), AI_STUDENT_OFF('1'이면 학원용이 아닌 AI를 모두 끔)
+// 선택 환경 변수: AI_PROVIDER(없으면 gemini, anthropic이면 ANTHROPIC_API_KEY와 선택 ANTHROPIC_MODEL·ANTHROPIC_FALLBACK_MODEL을 씀. 키가 없거나 모르는 이름이면 AI를 안 켠 것과 같음), GEMINI_MODEL(기본 gemini-3.5-flash-lite, 없으면 gemini-3.1-flash-lite로 한 번 다시 시도), AI_PER_USER(사람당 하루, 기본 10), AI_DAILY_CAP(전체 하루 요청 수, 기본 300), AI_MORE_CAP(검산·다시 만들기로 더 부르는 하루 횟수, 기본 AI_DAILY_CAP과 같음), AI_PLUS_PER_USER(플러스 사람당 하루, 기본 40), AI_PER_IP(로그인 확인이 안 된 요청의 인터넷 주소당 하루, 기본 60), SUPABASE_URL·SUPABASE_ANON_KEY(로그인·구독 확인, 없으면 public/js/config.js 값), AI_STUDENT_OFF('1'이면 학원용이 아닌 AI를 모두 끔)
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK = 'gemini-3.1-flash-lite';
+// 서버가 켜질 때 한 번 골라요. 모르는 이름이면 null
+const AI = pickProvider(), MODEL = AI?.model || '', FALLBACK = AI?.fallback || '';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 300;
 // 학생이 누른 요청과 서버가 더 부르는 검산을 따로 세요. 검산 때문에 학생들의 전체 몫이 빨리 줄지 않고, 검산 몫이 다 차면 검산 없이 답해요
@@ -240,7 +241,7 @@ function polish(kind, text, p) {
 // AI 답 하나를 정리해요: { out } 보낼 답 · { error, code } 실패 · again 다시 부르면 나아질 답 · why 풀이와 정답이 어긋난 까닭 · ans 풀이의 정답 · item 검산할 연습 문제(_practice.js의 prove)
 export function settle(kind, a, p, job) {
   const cut = a.end === 'cut';
-  if (!a.text) return { error: END_ERR[a.end] || END_ERR.empty, code: a.end === 'blocked' ? 422 : 502, again: cut || a.end === 'copy' };
+  if (!a.text) return { error: END_ERR[a.end] || END_ERR.empty, code: a.end === 'blocked' ? 422 : 502, again: cut || a.end === 'copy' || a.end === 'bad' };
   if (job.json) {
     // 시험지 OMR은 뒤쪽 문항이 조용히 빠지면 안 돼서 잘린 답을 쓰지 않아요
     const o = cut && kind === 'omrscan' ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] };
@@ -258,14 +259,12 @@ export function resetAt(now = new Date()) {
   const la = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(now), kr = new Date(+now + 9 * 3600e3).getUTCHours(), at = (kr - la + 24) % 24;
   return `${kr >= at ? '내일' : '오늘'} 오후 ${at - 12}시`;
 }
-// 생각(thinking)에 쓴 토큰도 출력 한도에서 빠져요. 그만큼 한도를 더 줘서 답이 잘리지 않게 해요
-const ROOM = { '': 800, low: 3000, medium: 6000 };
 
 export default async function handler(req, res) {
   const t0 = Date.now(); // 로그인 확인까지 넣어 28초쯤에 끝내요. 앱은 30초에 기다리기를 멈춰요
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST 요청만 사용할 수 있습니다' });
-  const key = process.env.GEMINI_API_KEY;
+  const key = AI?.key();
   if (!key) return res.status(503).json({ error: '지금은 실전쌤을 사용할 수 없습니다. 잠시 뒤 다시 눌러 주세요' });
 
   let body = req.body;
@@ -281,6 +280,8 @@ export default async function handler(req, res) {
   let job;
   try { job = build(kind, payload); } catch { return res.status(400).json({ error: '요청을 읽을 수 없습니다' }); }
   if (!job) return res.status(400).json({ error: kind === 'reflect' ? '복기할 틀린 문항이 없습니다' : Object.hasOwn(AI_EMPTY, kind) ? AI_EMPTY[kind] : Object.hasOwn(MORE_EMPTY, kind) ? MORE_EMPTY[kind] : '알 수 없는 요청입니다' });
+  const cannot = AI.refuse(job); // 고른 AI가 받지 못하는 파일. 횟수를 세기 전에 알려요
+  if (cannot) return res.status(400).json({ error: cannot });
   // 위기 신호가 보이는 상담 글에는 횟수가 끝났거나 AI가 답을 못 하거나 꺼져 있어도 오류 대신 상담 연락처를 보내요(횟수는 세지 않아요)
   const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
   const off = () => (sos ? res.status(200).json(sos) : res.status(503).json({ error: OFF_MSG, reason: 'off' }));
@@ -334,27 +335,16 @@ export default async function handler(req, res) {
   // 원가 계산용으로 이 요청이 쓴 토큰을 더해요. out에는 생각에 쓴 토큰도 들어가요(값을 같이 받아요)
   let calls = 0;
   const tok = { in: 0, out: 0, m: new Set() };
-  const count = (m, u) => { const n = v => Math.max(0, Math.round(+v) || 0); if (!u || typeof u !== 'object') return; tok.in += n(u.promptTokenCount) + n(u.toolUsePromptTokenCount); tok.out += n(u.candidatesTokenCount) + n(u.thoughtsTokenCount); tok.m.add(m); };
-  const mkBody = (m, o, job) => {
-    const v3 = /gemini-(?:[3-9]|\d\d)/.test(m), gc = { maxOutputTokens: Math.round(job.max * (o.more ? 1.5 : 1)) + ROOM[o.think] };
-    // 3.x는 temperature를 보내지 말라는 공식 안내를 따라요. 글자를 그대로 옮기는 일(copy)만 낮게 둬요
-    if (!v3 || job.copy) gc.temperature = job.temp ?? 0.5;
-    if (job.json) gc.responseMimeType = 'application/json';
-    if (job.schema) gc.responseSchema = job.schema;
-    if (/2\.5/.test(m)) gc.thinkingConfig = { thinkingBudget: 0 }; else if (v3 && o.think) gc.thinkingConfig = { thinkingLevel: o.think };
-    return JSON.stringify({ system_instruction: { parts: [{ text: job.sys || SYSTEM }] }, contents: [{ role: 'user', parts: job.parts }], generationConfig: gc });
-  };
-  // 모델 하나를 불러 { status, text, end } 로 정리해요. gone 이 모델을 쓸 수 없음 · daily 하루 한도
+  const count = (m, u) => { if (!u) return; tok.in += u.in; tok.out += u.out; tok.m.add(m); };
+  // 모델 하나를 불러 { status, text, end } 로 정리해요. gone 이 모델을 쓸 수 없음 · daily 하루 한도 · file 올린 파일을 열지 못함
   const read = async (m, o, j = job) => {
     if(!sameDay())return {status:503,m,unsent:true};
     calls++;
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: mkBody(m, o, j), signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))),
-    });
-    if (r.ok) { const d = await r.json(); count(m, d?.usageMetadata); return { status: 200, m, ...readAnswer(d) }; }
+    const [url, init] = AI.request(m, o, j, key), r = await fetch(url, { ...init, signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))) });
+    if (r.ok) { const d = await r.json(); count(m, AI.usage(d)); return { status: 200, m, ...AI.answer(d) }; }
     let t = ''; try { t = typeof r.text === 'function' ? await r.text() : JSON.stringify(await r.json()); } catch {}
-    if (r.status === 400 && o.think && /thinking/i.test(t) && sameDay()) return read(m, { ...o, think: '' }, j); // 생각 단계를 고를 수 없는 모델
-    return { status: r.status, m, gone: r.status === 404 || ([400, 403].includes(r.status) && /not found|not supported|is not available|unsupported model/i.test(t)), daily: /PerDay/i.test(t) };
+    const { again, ...bad } = AI.fail(r.status, t, o, j);
+    return again && sameDay() ? read(m, { ...o, ...again }, j) : { ...bad, m };
   };
   // 무료 한도는 모델마다 따로 세요. 기본 모델이 한도(429)에 닿았거나, 없거나, 붐비면(500·503) 대체 모델로 한 번 더 불러요
   const answer = async (o, j) => {
@@ -368,6 +358,7 @@ export default async function handler(req, res) {
     const a = await answer({ think: job.think || '' });
     down = a.status !== 200;
     if (a.limit) return res.status(429).json({ error: a.daily ? `오늘 서비스 전체에서 쓸 수 있는 AI 사용량이 모두 소진되었습니다. ${resetAt()} 이후 다시 눌러 주세요. 내 사용 횟수는 줄지 않았습니다` : '지금 AI 요청이 몰려 답변하지 못했습니다. 잠시 뒤에 다시 눌러 주세요. 사용 횟수는 줄지 않았습니다', reason: 'all' });
+    if (a.file) return res.status(422).json({ error: 'AI가 올린 파일을 열지 못했습니다. 암호가 걸렸거나 쪽수가 많은 PDF라면 필요한 쪽만 사진으로 다시 올려 주세요. 사용 횟수는 줄지 않았습니다' });
     if (a.status === 400 || a.status === 401 || a.status === 403) return res.status(502).json({ error: '서비스의 AI 연결 설정에 문제가 있어 답변하지 못했습니다. 잠시 뒤 다시 눌러 주세요. 사용 횟수는 줄지 않았습니다' });
     if (down) return res.status(502).json({ error: 'AI가 지금 답변하지 못했습니다. 잠시 뒤 다시 눌러 주세요' });
     // 상담 글이 안전 기준에 걸렸으면 위기일 수 있어서 오류 대신 상담 연락처를 보내요

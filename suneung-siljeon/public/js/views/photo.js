@@ -3,7 +3,7 @@ import { $, $$, addDays, circ, dayDiff, dayText, esc, rich, richQ, today } from 
 import { store } from '../core/store.js';
 import { addPhotoNote, delPhotoNote, isObj, photoNotes, setPhotoNote } from '../domain/model.js';
 import { NOT_READ, PHOTO_SUBJECT, isChoiceAns, normPhotoAns, parsePhoto } from '../domain/photo.js';
-import { MK, IMG, aiKey, askAI, hash, shrinkImage } from '../services/ai.js';
+import { MK, IMG, aiKey, aiOff, askAI, hash, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { sameAns } from '../exam/score.js';
 import { accountGuard } from '../lib/account-task.js';
@@ -97,6 +97,7 @@ export function photoCardHTML() {
     <div class="airow"><label class="btn file" tabindex="0" role="button">${icon('camera')}문제 사진<input type="file" id="phimg" accept="image/*" hidden></label><span class="muted" id="phname"></span>
       <input id="phmine" inputmode="numeric" maxlength="5" placeholder="내 답(선택)" aria-label="내가 고른 답" style="width:110px">
       <button class="btn ai" id="aiphoto">풀이 받기</button></div>
+    <p class="muted" id="phoff" role="status" hidden>지금은 사진 풀이를 받을 수 없습니다. 고른 사진은 그대로 두었습니다. 시험에서 틀린 문항은 채점 화면에서 내 답과 정답을 직접 입력하면 오답노트에 모입니다.</p>
     <div class="aiout" id="phout" hidden></div>
     <div class="aiout simout" id="phsim" hidden></div>
     <div class="airow" id="phbad" hidden><button class="link" id="phbadb">답이 이상함</button><span class="muted" id="phbadn" role="status"></span></div>
@@ -140,6 +141,7 @@ export function bindPhoto() {
     if (!current() || !btn.isConnected) { delete btn.dataset.busy; return; }
     const sentAs = photoPayload(image, mine), j = await askAI('photosolve', sentAs, btn);
     delete btn.dataset.busy;
+    if (current() && $('#phoff')) $('#phoff').hidden = !!j || !aiOff();
     if (!current() || !j?.text || !$('#phout')) return;
     const out = $('#phout'), sim = $('#phsim'), save = $('#phsave'), bad = $('#phbad'), badb = $('#phbadb');
     last = parsePhoto(j.text);

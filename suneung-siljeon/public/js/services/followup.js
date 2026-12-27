@@ -1,7 +1,7 @@
 import { toast } from '../core/ui.js';
 import { $, esc, rich } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
-import { aiLeft, askAI } from './ai.js';
+import { aiLeft, aiOff, askAI, leftNote } from './ai.js';
 
 // ───────── 이어 묻기: 실전쌤 답 아래에 한 줄 묻기 칸을 붙여요 ─────────
 // 쓰는 법(어느 화면에서나 한 줄): followBox($('#askout'), { subject, topic: 처음 질문, prev: 받은 답 })
@@ -13,7 +13,7 @@ export const followPayload = (c, q, log = []) => ({
   subject: String(c.subject || '').slice(0, 20), topic: String(c.topic || '').slice(0, 400), prev: String(c.prev || '').split(/\n={2,}\n/)[0].slice(0, 2400), q: String(q).slice(0, FOLLOW_MAX),
   ...(log.length ? { hist: log.slice(-2).map(x => ({ q: x.q.slice(0, 200), a: x.a.slice(0, 700) })) } : {}),
 });
-const leftText = () => { const n = aiLeft(); return n ? `오늘 ${n}번 남음. 이어 묻기도 횟수에 포함됩니다` : '오늘 횟수를 모두 사용했습니다'; };
+const leftText = () => { if (aiOff()) return leftNote(); const n = aiLeft(); return n ? `오늘 ${n}번 남음. 이어 묻기도 횟수에 포함됩니다` : '오늘 횟수를 모두 사용했습니다'; };
 let seq = 0;
 
 // onAnswer(q, a): 답을 받을 때마다 불러요(오답노트에 같이 저장하는 등)
