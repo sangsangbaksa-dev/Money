@@ -22,7 +22,10 @@ try {
     if(voice==='mute')await p.addInitScript(()=>{
       // 브라우저가 음원을 확인하는 동안 사용자가 음소거하는 경우.
       const decode=AudioContext.prototype.decodeAudioData;
-      AudioContext.prototype.decodeAudioData=function(bytes){return new Promise((ok,fail)=>setTimeout(()=>decode.call(this,bytes).then(ok,fail),800));};
+      // Keep the decode genuinely in flight until the mute interaction finishes.
+      // A fixed 800ms delay could expire before Playwright clicks on a busy runner.
+      let release;const gate=new Promise(ok=>{release=ok;});window.releaseMuteDecode=release;window.muteDecodeStarted=0;window.muteDecodePending=0;
+      AudioContext.prototype.decodeAudioData=function(bytes){window.muteDecodeStarted++;window.muteDecodePending++;return gate.then(()=>decode.call(this,bytes)).finally(()=>{window.muteDecodePending--;});};
     });
     await p.goto('http://localhost/#setup');await p.waitForSelector('#app');
     await p.evaluate(async mode=>{
@@ -64,7 +67,12 @@ try {
     await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]',voice==='missing'?'lang2':'kor');await p.selectOption('[name=prep]','0');await p.selectOption('[name=noise]','off');await p.selectOption('[name=voice]',voice==='mute'?'on':['missing','disabled','short-original','loading','storage','partial'].includes(voice)?'original':['short-on','partial-on'].includes(voice)?'on':voice);
     await p.click('#f [type=submit]');await p.waitForSelector('#exam-notice',{state:'attached'});
     const notice=p.locator('#exam-notice');
-    if(voice==='mute')await p.click('#mute');
+    if(voice==='mute'){
+      await p.waitForFunction(()=>window.muteDecodeStarted>0&&window.muteDecodePending>0);
+      assert.equal(await notice.isVisible(),false,'음소거 전에 지연된 디코딩이 이미 실패했습니다');
+      await p.click('#mute');assert.equal(await p.locator('#mute').getAttribute('aria-pressed'),'true');
+      await p.evaluate(()=>window.releaseMuteDecode());await p.waitForFunction(()=>window.muteDecodePending===0);
+    }
     if(['on','original','missing','disabled','short-on','short-original','loading','storage','partial','partial-on'].includes(voice)){
       await notice.waitFor({state:'visible'});
       assert.match(await notice.textContent(),{on:/연습 타종으로 안내/,original:/원본 녹음을 재생하지 못했습니다.*화면 안내/,missing:/이 교시 원본 녹음을 찾지 못해.*화면/,disabled:/교육청 녹음 사용이 꺼져.*화면/,'short-on':/연습 타종으로 안내/,'short-original':/원본 녹음을 재생하지 못했습니다.*화면 안내/,loading:/확인.*지연/,storage:/녹음 저장소를 읽지 못/,partial:/원본 녹음을 재생하지 못했습니다.*화면 안내/,'partial-on':/연습 타종으로 안내/}[voice]);

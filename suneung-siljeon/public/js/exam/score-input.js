@@ -1,4 +1,5 @@
 import { keyNote, parseKey } from '../domain/answer-key.js';
+import { shortAnswerToken } from '../lib/exam-record.js';
 // 이 파일은 화면 없이 도는 검사에서도 불러서, 화면을 바로 건드리는 core/util.js는 가져오지 않아요
 const $ = s => document.querySelector(s);
 
@@ -64,12 +65,12 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
 export const padMarkup = () => `<div class="minepad" id="minepad" role="group" aria-label="내 답 번호별 입력">
   <p class="padnow" role="status"><b id="padq"></b> 내 답 <span id="padv"></span></p>
   <div class="padbtns" id="padbtns">${[1, 2, 3, 4, 5].map(v => `<button type="button" class="btn" data-pad="${v}">${v}</button>`).join('')}</div>
-  <div class="padshort" id="padshort" hidden><input id="padnum" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="단답형 내 답"><button type="button" class="btn" id="padok">입력</button></div>
+  <div class="padshort" id="padshort" hidden><input id="padnum" inputmode="numeric" autocomplete="off" aria-label="단답형 내 답" aria-describedby="padnum-msg"><button type="button" class="btn" id="padok">입력</button></div><small id="padnum-msg" role="status" hidden></small>
   <div class="padnav"><button type="button" class="btn" id="padprev">이전 번호</button><button type="button" class="btn" id="padskip">못 푼 문항</button></div></div>`;
 export function bindPad({ spec, mine, changed }) {
   const short = spec.short || [];
-  let q = 1;
-  const first = () => { q = 1; while (q < spec.q && mine[q]) q++; }; // 비어 있는 첫 번호
+  let q = 1,edit=null,composing=false;
+  const first = () => { edit=null;composing=false;q = 1; while (q < spec.q && mine[q]) q++; }; // 비어 있는 첫 번호
   first();
   const paint = () => {
     const isShort = short.includes(q), v = String(mine[q] ?? '');
@@ -77,10 +78,15 @@ export function bindPad({ spec, mine, changed }) {
     $('#padv').textContent = !v ? '없음' : v === '-' ? '못 품' : isShort ? v : '①②③④⑤'[v - 1] || v;
     $('#padbtns').hidden = isShort; $('#padshort').hidden = !isShort;
     document.querySelectorAll('#padbtns [data-pad]').forEach(b => { b.hidden = +b.dataset.pad > (spec.nch?.[q] === 4 ? 4 : 5); b.setAttribute('aria-pressed', String(v === b.dataset.pad)); });
-    if (isShort) $('#padnum').value = v === '-' ? '' : v;
+    if (isShort) {
+      const input=$('#padnum'),text=edit?.q===q?edit.text:v === '-' ? '' : v;
+      if(!composing&&input.value!==text)input.value=text;
+      if(edit?.q!==q)message('');
+    }else message('');
   };
+  const message=(text,invalid=!!text)=>{const msg=$('#padnum-msg'),input=$('#padnum');msg.textContent=text;msg.hidden=!text;input.setAttribute('aria-invalid',String(invalid));};
   const put = v => {
-    mine[q] = v; changed(q);
+    edit=null;composing=false;message('');mine[q] = v; changed(q);
     if (q < spec.q) q++;
     paint();
   };
@@ -88,13 +94,22 @@ export function bindPad({ spec, mine, changed }) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pad) put(b.dataset.pad);
     else if (b.id === 'padskip') put('-');
-    else if (b.id === 'padprev') { q = Math.max(1, q - 1); paint(); }
-    else if (b.id === 'padok') { const v = $('#padnum').value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 3); put(v ? String(+v) : '-'); }
+    else if (b.id === 'padprev') { edit=null;composing=false;message('');q = Math.max(1, q - 1); paint(); }
+    else if (b.id === 'padok') {
+      if(composing)return;
+      const input=$('#padnum'),v=shortAnswerToken(input.value);
+      if(v===null){edit={q,text:input.value};message('0~999의 숫자만 입력해 주세요.');input.focus();return;}
+      put(v||'-');
+    }
   };
-  $('#padnum').onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); $('#padok').click(); if (short.includes(q)) $('#padnum').focus(); } };
-  $('#padnum').oninput = e => e.stopPropagation();
+  $('#padnum').onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing && !composing) { e.preventDefault(); $('#padok').click(); if (short.includes(q)) $('#padnum').focus(); } };
+  $('#padnum').addEventListener('compositionstart',()=>{composing=true;});
+  $('#padnum').addEventListener('compositionend',e=>{composing=false;edit={q,text:e.target.value};message(shortAnswerToken(edit.text)===null?'0~999의 숫자만 입력해 주세요.':'');});
+  $('#padnum').oninput = e => {e.stopPropagation();edit={q,text:e.target.value};if(!composing&&!e.isComposing)message(shortAnswerToken(edit.text)===null?'0~999의 숫자만 입력해 주세요.':'');};
   paint();
   paint.first = first; // 내 답을 모두 지우면 1번부터 다시 넣어요
+  paint.pending=()=>{if(!short.includes(q))return false;const v=shortAnswerToken($('#padnum').value),before=String(mine[q]??'');return composing||!!edit&&(v===null||v!==(before==='-'?'':before));};
+  paint.focusPending=()=>{message('번호별 내 답을 입력하거나 못 푼 문항으로 기록해 주세요.',shortAnswerToken($('#padnum').value)===null);$('#padnum').focus();};
   return paint;
 }
 

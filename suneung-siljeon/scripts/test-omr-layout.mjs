@@ -207,6 +207,8 @@ try {
  await p.reload();await p.waitForSelector('#omr .identity-only');assert.equal(await p.locator('#nm').inputValue(),'가상수험생');
  assert.equal(await p.locator('#omr .b.on[data-q^="id"]').count(),8);
  await p.click('#nowstart');await p.locator('#strip .si[data-q="22"]').fill('９a');
+ assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'','혼합 단답형을 숫자로 바꾸면 안 됨');
+ await p.locator('#strip .si[data-q="22"]').fill('９');
  assert.equal(await p.locator('#strip .si[data-q="22"]').inputValue(),'9');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].strip[22]),'9','시험지 답안 즉시 저장 누락');
  await p.click('#tstart');await p.waitForSelector('#omr .sq');

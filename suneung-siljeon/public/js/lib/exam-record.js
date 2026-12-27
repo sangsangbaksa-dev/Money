@@ -2,6 +2,9 @@ import { subjectSpec } from '../domain/data.js';
 
 // 전체 정답표와 개별 칸은 전각 숫자·소수점처럼 의미가 같은 기호만 ASCII로 맞춥니다.
 export const foldNumeric = v => typeof v === 'string' ? v.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replaceAll('．', '.').replaceAll('－', '-') : v;
+// Exact single short-answer token: only ASCII/fullwidth digits, or explicit blank.
+// Unlike general answer-table parsing, never extract digits from mixed text.
+export const shortAnswerToken = v => typeof v==='string'&&/^[0-9０-９]{0,3}$/.test(v)?foldNumeric(v):null;
 export const foldAnswer = v => typeof v === 'string' || typeof v === 'number' ? foldNumeric(String(v)).replace(/[①-⑤]/g, c => '①②③④⑤'.indexOf(c) + 1) : v;
 // 둘 다 숫자일 때만 같은 답으로 봐요 (빈 정답 '?'는 늘 틀림)
 export const normAns = v => typeof v === 'string' || typeof v === 'number' ? foldAnswer(String(v)).trim() : '';

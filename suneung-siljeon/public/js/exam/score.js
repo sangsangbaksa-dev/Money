@@ -185,7 +185,7 @@ export function score() {
     e.preventDefault(); bs.forEach((b, i) => b.tabIndex = i === to ? 0 : -1); bs[to].focus();
   });
   // 입력칸에서 Ctrl+Enter를 누르면 바로 채점해요
-  $('.card.form').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('input')) { e.preventDefault(); e.target.dispatchEvent(new Event('change')); $('#grade-btn').click(); } });
+  $('.card.form').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey) && e.target.matches('input')) { e.preventDefault(); e.target.dispatchEvent(new Event('change')); $('#grade-btn').click(); } });
   const individual = e => {
     const t = e.target;
     if (!t.matches('input[data-k],input[data-p],input[data-m]')) return;
@@ -337,6 +337,7 @@ export function score() {
   let grading = false;
   $('#grade-later')?.addEventListener('click', () => {
     if (grading || sess.saved || !isCurrent()) return;
+    if(gradeMode==='key'&&repad?.pending()){repad.focusPending();return;}
     if (remember() && !draftAtRisk()) go('home');
     else toast('채점 입력을 임시 저장하지 못했습니다. 저장 공간을 확인해 주세요.');
   });
@@ -365,7 +366,7 @@ export function score() {
   $('#grade-skip')?.addEventListener('click', () => skipPaper(false));
   $('#grade-skip-all')?.addEventListener('click', () => skipPaper(true));
   const gradeCurrent=()=>gradeOwner()&&kt.isConnected&&S.run===gradeRun&&S.run.done.includes(sess)&&isCurrent()&&!sess.saved;
-  const gradeInput=()=>JSON.stringify([gradeMode,key,pts,mine,[...picks],fields.map(id=>$('#'+id)?.value)]);
+  const gradeInput=()=>JSON.stringify([gradeMode,key,pts,mine,[...picks],fields.map(id=>$('#'+id)?.value),gradeMode==='key'&&!!repad?.pending()]);
   const ledgerNow=()=>({ledger:rawRecordLedger(store),deleted:store.get('deleted',[])});
   const stateFor=({ledger,deleted})=>gradeCommitState(gradeRun,sess,ledger,deleted);
   const keepDraft=msg=>{if(gradeCurrent()){remember();toast(msg);}};
@@ -374,6 +375,7 @@ export function score() {
     if (grading || !gradeCurrent()) return;
     if(choiceIssue&&!spec.choices?.includes(sess.choice)){toast('설정한 선택과목을 확인할 수 없어 점수를 저장하지 않습니다. 채점을 건너뛰어 주세요.');return;}
     const only = gradeMode === 'wrong';
+    if(!only&&repad?.pending()){repad.focusPending();return;}
     const shifted = only ? null : ['key', 'mine'].find(k => layout[k] && !layout[k].seen);
     if (shifted) { toast(layoutText(shifted)); $('#layoutmsg').scrollIntoView({ block: 'center' }); return; }
     const own = only ? ownScore() : '';
