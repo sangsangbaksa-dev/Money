@@ -91,8 +91,21 @@ export function examSound(sess, key, listenSec) {
     const paper = ambient ? run.noise.paper : 0;
     if (voice !== 'off' || (entry.id === 'start' && paper)) announce(key, entry, { voice, paper, openingLag: entry.id === 'start' ? Date.now() - sess.t0 : 0, onFallback: (note, code) => {
       // 미리듣기뿐 아니라 실제 시험에서도 원본 재생 실패나 대체 방송을 구분합니다.
-      // 이미 다른 교시로 넘어갔거나 음소거했다면 지난 안내를 띄우지 않습니다.
-      if (!live() || run.muted) return;
+      if (run.muted || S.run !== run) return;
+      if (!live()) {
+        // 종료령은 비동기로 확인하는 동안 이미 쉬는 시간/채점 화면이 열립니다.
+        // 바로 끝난 같은 교시의 화면에서만 실패 이유를 남기고 다음 실제 교시에 가져가지 않습니다.
+        const view = document.body.dataset.view, item = run.queue[run.i];
+        const associated = entry.id === 'end' && run.done.at(-1) === sess && run.queue[run.i - 1] === sess &&
+          (view === 'exam' && item?.brk && $('.breakv') || view === 'score' && run.i >= run.queue.length);
+        if (!associated) return;
+        const notice = $('#end-audio-notice');
+        if (notice?.isConnected) {
+          notice.hidden = false;
+          notice.textContent = '종료령 · ' + sess.title + ' · ' + note;
+        }
+        return;
+      }
       // 원본이 없는 교시라도 매번 타종 때 같은 알림으로 시험을 방해하지 않아요.
       if (code && unavailableNotices.has(code)) return;
       if (code) unavailableNotices.add(code);
