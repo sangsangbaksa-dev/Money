@@ -5,12 +5,13 @@ import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
+import { cleanTags, cutsValid, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
 import { sameExam, latestComparable, orderedRecords } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
-import { cleanRecord, RECORD_ID_MAX, isKey as key } from '../lib/clean-record.js';
+import { isKey as key } from '../lib/clean-record.js';
+import {planAnalysisRecords,linkedAnalysisNote} from '../lib/analysis-record-import.js';
 import { cleanPhotoNotes, PHOTO_MAX } from '../domain/photo.js';
 import { safeBackupTree } from '../lib/backup-data.js';
 import { accountGuard } from '../lib/account-task.js';
@@ -215,7 +216,7 @@ export function bindBackup() {
       input.value = '';
       if (!f) return;
       if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요', 'record-backup');
-      let skip = 0, malformed = 0, duplicates = 0, cut = 0, lost = 0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
+      let skip=0,malformed=0,duplicates=0,identityConflicts=0,linkedSkipped=0,cut=0,lost=0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
       const d = JSON.parse(await f.text());
       if (!input.isConnected || !accountCurrent()) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.', 'record-backup');
       if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.', 'record-backup');
@@ -223,24 +224,28 @@ export function bindBackup() {
       if (!Array.isArray(inR)) throw 0;
       // 백업 파일은 그대로 믿지 않아요: 형식이 맞는 줄만 받고, 숫자·글자로 바꾸고, 길이를 잘라요
       const S = (v, n = 60) => ['string', 'number', 'boolean'].includes(typeof v) ? String(v).slice(0, n) : '';
-      const existingRecords=recs(), ids = new Set(existingRecords.map(r => String(r.id)));
-      const rawInRecs = inR.filter(r => {
-        if (!isObj(r) || !key(r.id) || String(r.id).length > RECORD_ID_MAX) { malformed++; return false; }
-        if (!isDay(r.date)) { skip++; return false; }
-        const id = String(r.id);
-        if (ids.has(id)) { duplicates++; return false; }
-        ids.add(id); return true;
-      });
-      const inRecs=rawInRecs.map(cleanRecord);
-      const staged = [];
-      const stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
-      stage('records',orderedRecords(existingRecords.concat(inRecs)));
-      if (isObj(d.notes)) {
+      // A damaged current source is recovery evidence, not an empty value.
+      // Do not attach incoming record links until the current source is readable.
+      const readable=(key,shape)=>{try{
+        const k='md.'+key,disk=localStorage.getItem(k);
+        if(disk!==null&&!shape(JSON.parse(disk)))return false;
+        const snapshot=store.snapshot(x=>x===k);return !Object.hasOwn(snapshot,k)||shape(JSON.parse(snapshot[k]));
+      }catch{return false;}};
+      const recordsSourceBlocked=!readable('records',Array.isArray),
+        notesSourceBlocked=isObj(d.notes)&&!readable('notes',isObj),
+        cutsSourceBlocked=isObj(d.cuts)&&!readable('cuts',isObj);
+      const existingRecords=recs(),raw=store.get('records',[]);
+      const plan=recordsSourceBlocked?{add:[],eligible:new Map(),badDates:0,malformed:0,duplicates:0,conflicts:0}:planAnalysisRecords(Array.isArray(raw)?raw:existingRecords,inR),inRecs=plan.add;
+      skip=plan.badDates;malformed=plan.malformed;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
+      const staged=[];
+      const stage=(k,v)=>staged.push(['md.'+k,JSON.stringify(v)]);
+      if(inRecs.length){const all=Array.isArray(raw)?raw.concat(inRecs):existingRecords.concat(inRecs);stage('records',all.every(isObj)?orderedRecords(all):all);}
+      if (isObj(d.notes)&&!recordsSourceBlocked&&!notesSourceBlocked) {
         const add = Object.create(null), cur = store.get('notes', {});
-        for (const [k, v] of Object.entries(d.notes)) if (isObj(v) && k.length <= 80) add[k] = { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}), ...(v.own ? { own: 1 } : {}) };
+        for(const [k,v] of Object.entries(d.notes)){if(!isObj(v)||!linkedAnalysisNote(plan.eligible,k)){linkedSkipped++;continue;}add[k]= { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}), ...(v.own ? { own: 1 } : {}) };}
         // Normalize each side before merging: a current legacy alias must
         // not be hidden by an incoming canonical note for the same question.
-        const validIncoming=inR.filter(r=>isObj(r)&&key(r.id)&&String(r.id).length<=RECORD_ID_MAX&&isDay(r.date));
+        const validIncoming=[...plan.eligible.values()].map(v=>v.raw);
         stage('notes', { ...canonicalNoteEntries(add,validIncoming), ...canonicalNoteEntries(isObj(cur)?cur:{},existingRecords) });
       }
       // The recovery extension is authoritative, not the normalized v2
@@ -330,11 +335,12 @@ export function bindBackup() {
         const room = Math.max(0, PHOTO_MAX - cur.length); lost = Math.max(0, add.length - room);
         if (room && add.length) stage('photoNotes', [...add.slice(-room), ...cur]);
       }
-      const { examSkipped = 0 } = importStats(d, stage) || {};
+      const safeStats=isObj(d.cuts)?{...d,cuts:recordsSourceBlocked||cutsSourceBlocked?undefined:Object.fromEntries(Object.entries(d.cuts).filter(([id,v])=>{if(plan.eligible.has(id)&&Array.isArray(v)&&cutsValid(v))return true;linkedSkipped++;return false;}))}:d;
+      const {examSkipped=0,examSourceBlocked=false}=importStats(safeStats,stage)||{};
       revive(inRecs.map(r => r.id), stage);
-      const restored = store.restore(staged);
+      const restored=store.restore(staged,{flushMemory:!(examSourceBlocked||recordsSourceBlocked||notesSourceBlocked||cutsSourceBlocked)});
       if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
-      const note = [studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const note = [recordsSourceBlocked&&'시험 기록 원본을 읽을 수 없어 기존 기록과 연결된 오답노트·등급컷 가져오기를 보류했습니다',notesSourceBlocked&&'오답노트 원본을 읽을 수 없어 기존 내용을 유지했습니다',cutsSourceBlocked&&'등급컷 원본을 읽을 수 없어 기존 내용을 유지했습니다',studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates&&`이미 있는 시험 기록 ${duplicates}개는 유지했습니다`,identityConflicts&&`시험 ID가 같지만 내용이 다른 ${identityConflicts}개 묶음은 기존 기록을 유지하고 원본 파일에서 다시 확인하도록 보류했습니다`,linkedSkipped&&`형식 또는 시험·오답 번호가 확인되지 않은 오답노트·등급컷 ${linkedSkipped}개는 연결하지 않았습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSourceBlocked&&'시험 일정 원본을 읽을 수 없어 기존 원본은 유지하고 가져오기를 보류했습니다', examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
       const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
       toast(note ? `${result} ${note}` : result, 'record-backup'); records();
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }
