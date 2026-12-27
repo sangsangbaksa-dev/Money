@@ -142,6 +142,9 @@ function next() {
   z.i++; z.pick = null; showQuestion();
 }
 export function bindQuiz() {
+  // 제한 시간이나 자동 이동이 새 덱 대화상자 뒤에서 진행되지 않도록 합니다.
+  const newDeck = $('#fcnew');
+  if (newDeck) newDeck.disabled = !!z && !z.end;
   const on = (s, f) => {
     const el = typeof s === 'string' ? $(s) : s;
     if (el) el.onclick = e => { if (el.isConnected && currentQuiz()) f(e); };
@@ -161,6 +164,8 @@ export function bindQuiz() {
   });
 }
 document.addEventListener('keydown', e => {
+  // Enter를 누른 채 답을 고르면 초점이 옮겨진 ‘다음 문제’도 연달아 눌릴 수 있습니다.
+  if (e.repeat && e.key === 'Enter' && e.target.closest?.('#fq button')) return e.preventDefault();
   if (!z || z.end || z.pick != null || document.body.dataset.view !== 'cards' || !$('#fq') || $('.dlg') || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,select,textarea,[contenteditable]')) return;
   if (/^[1-4]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) pick(+e.key - 1); }
 });

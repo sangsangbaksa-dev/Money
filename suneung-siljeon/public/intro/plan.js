@@ -1,3 +1,4 @@
+import { addDays, today } from '../js/core/util.js';
 import { DAY } from '../js/core/state.js';
 import { SUBJECTS28, validClock, clockMinutes, breakLabel } from '../js/domain/data.js';
 import { publicPage } from './public-page.js';
@@ -36,7 +37,7 @@ function schedule() {
   });
   return {
     rows, scope, label: labels[scope], start: clock(start), end: display(cursor),
-    duration: span(cursor - start), custom: hm(input.value) !== standard(),
+    minutes: cursor - start, duration: span(cursor - start), custom: hm(input.value) !== standard(),
   };
 }
 
@@ -50,7 +51,7 @@ function render() {
   input.setAttribute('aria-invalid', String(!ok));
   // 숨긴 오류 문구도 설명으로 읽히므로, 시각이 틀렸을 때만 입력란에 연결합니다.
   if (ok) input.removeAttribute('aria-describedby'); else input.setAttribute('aria-describedby', 'day-error');
-  for (const b of [copy, $('#day-save'), $('#day-print')]) b.disabled = !ok;
+  for (const b of actions) b.disabled = !ok;
   $('#start-title').textContent = SUBJECTS28[period()[0].key].name + ' 시작 시각';
   const practice = new URLSearchParams({ practice: scope });
   const launch = $('#practice-range');
@@ -76,6 +77,7 @@ function render() {
     return;
   }
   plan = schedule();
+  if (!panel.hidden) calendarDate();
   $('#plan-end').textContent = plan.end;
   $('#duration').textContent = '교시 사이 준비 포함 ' + plan.duration;
   $('#origin').textContent = relativeNow ? '지금 시각 기준 · 직접 시작' : plan.custom ? '내 연습 시각 기준' : '시간표(안) · 일반 수험생';
@@ -104,7 +106,7 @@ $('#start-now').onclick = () => { relativeNow = true; input.value = nowClock(); 
 $('#day-print').onclick = () => {
   if (!plan || printActive) return;
   printActive = true;
-  const controls = [...scopes, input, $('#standard'), $('#start-now'), copy, $('#day-save'), $('#day-print')];
+  const controls = [...scopes, input, $('#standard'), $('#start-now'), ...actions];
   const disabled = controls.map(el => el.disabled), focused = document.activeElement;
   controls.forEach(el => { el.disabled = true; });
   const media = globalThis.matchMedia?.('print'); let sawPrint = !!media?.matches;
@@ -164,6 +166,50 @@ copy.onclick = async () => {
     status.textContent = '선택한 주소를 복사하세요.';
   }
 };
+
+// 파일을 연 기기의 시각을 그대로 쓰는 일정입니다. 날짜는 링크나 연습 기록에 남기지 않습니다.
+const date = $('#practice-date'), panel = $('#calendar-panel'), toggle = $('#day-calendar');
+function calendarDate() {
+  const first = plan.start > nowClock() ? today() : addDays(today(), 1);
+  if (!date.dataset.chosen) date.value = first;
+  date.min = first;
+}
+toggle.onclick = () => {
+  panel.hidden = !panel.hidden;
+  toggle.setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) { calendarDate(); date.focus({ preventScroll: true }); }
+};
+date.oninput = () => { date.dataset.chosen = '1'; status.textContent = ''; };
+panel.onsubmit = e => {
+  e.preventDefault();
+  if (!plan || printActive) return;
+  // 열어 둔 사이에 시작 시각이 지났으면 날짜를 확인받고, 지난 일정은 만들지 않습니다.
+  const chosen = date.value;
+  calendarDate();
+  if (date.value !== chosen || !date.reportValidity()) {
+    status.textContent = '시작 시각이 지났습니다. 연습 날짜를 다시 확인하세요.';
+    return;
+  }
+  const { scope, label, start, minutes } = plan;
+  const at = chosen.replaceAll('-', '') + 'T' + start.replace(':', '') + '00';
+  const link = 'https://suneungsiljeon.vercel.app/?' + new URLSearchParams({ practice: scope, start }) + '#setup';
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  // RFC 5545. 설명의 링크는 공백으로 이어 한 줄을 75바이트 안에 둡니다.
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SuneungSiljeon//Practice//KO',
+    'BEGIN:VEVENT', 'UID:' + at + '-' + scope + '@suneungsiljeon.vercel.app', 'DTSTAMP:' + stamp,
+    'DTSTART:' + at, 'DURATION:PT' + minutes + 'M', 'SUMMARY:수능실전 ' + label + ' 모의고사',
+    'DESCRIPTION:시험 설정 열기\\n', ' ' + link, 'URL:' + link, 'CLASS:PRIVATE',
+    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+    a.download = '수능실전-' + chosen + '-' + label + '.ics';
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    a.click();
+    status.textContent = '내려받은 .ics 파일을 캘린더에서 여세요. 일정에 시험 설정 링크가 들어 있습니다.';
+  } catch { status.textContent = '일정 파일을 만들지 못했습니다. 시간표 링크를 복사해 보세요.'; }
+};
+const actions = [copy, $('#day-save'), $('#day-print'), toggle, date, panel.querySelector('button')];
 
 render();
 $('.settings').removeAttribute('inert');

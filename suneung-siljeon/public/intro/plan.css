@@ -38,7 +38,11 @@
 .finish-time strong{font-size:clamp(38px,4.4vw,60px);line-height:1.2;display:block;letter-spacing:-.045em;color:var(--accent);font-weight:790;margin:4px 0;font-variant-numeric:tabular-nums}
 .finish-time p{font-size:15px}
 #day-save{width:100%;gap:8px}
-.plan-tools{justify-content:center;gap:26px;margin-top:9px}
+.plan-tools{justify-content:center;flex-wrap:wrap;gap:0 clamp(14px,4vw,24px);margin-top:9px}
+#calendar-panel{padding-top:14px;margin-top:8px;border-top:1px solid var(--line)}
+#calendar-panel label{display:block;font-weight:660;margin-bottom:8px}
+#practice-date{font-size:16px;height:48px;padding:8px}
+#calendar-note{margin:8px 0 0;color:var(--secondary);font-size:14px;line-height:1.5}
 .plan-tools button{color:var(--secondary)}
 #export-status{font-size:14px;text-align:center;color:var(--quiet)}
 #export-status:not(:empty),#day-url{margin-top:8px}

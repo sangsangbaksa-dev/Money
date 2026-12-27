@@ -150,11 +150,20 @@ try {
       assert.ok(await page.getByRole('table', { name: '학부모 상담 순서' }).isVisible());
       const viewport = page.viewportSize(), title = page.locator('#app h1');
       await page.setViewportSize({ width: 195, height: 450 });
+      // 실제 공유·클립보드 호출 없이 응답이 다른 학생 화면보다 늦는 순서를 만듭니다.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: () => new Promise(resolve => { window.endShare = resolve; }) });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => new Promise((_, reject) => { window.failCopy = reject; }) } });
+      });
       await names.first().press('Enter');
       const current = await title.innerText();
       assert.ok(await title.evaluate(el => el === document.activeElement && el.scrollWidth <= el.clientWidth));
       assert.ok((await page.locator('#acback').boundingBox()).height >= 40);
+      await page.locator('#acshare').press('Enter');
+      await page.locator('#accopy').press('Enter');
       await page.locator('#acnext').press('Enter');
+      await page.evaluate(() => { window.endShare(); window.failCopy(); });
+      assert.equal(await page.locator('#acsentnow').innerText(), '', '앞 학생의 공유 표시가 넘어가지 않음');
       assert.notEqual(await title.innerText(), current);
       assert.ok(await title.evaluate(el => el === document.activeElement), '다음 학생 이름으로 초점 이동');
       const msg = page.getByRole('textbox', { name: '학부모에게 보낼 글' });
@@ -163,7 +172,17 @@ try {
       await scores.press('ArrowRight');
       await page.waitForFunction(() => document.querySelector('#acpr1 table').scrollLeft > 0);
       await page.setViewportSize(viewport);
-      await page.click('#acback');
+      await page.click('#acdemoreturn');
+      assert.ok(await names.first().evaluate(el => el === document.activeElement));
+      assert.equal(await page.locator('tr:has(.acsent) [data-pr]').innerText(), await names.first().innerText());
+      await names.last().click();
+      assert.equal(await page.locator('#acnext').count(), 0);
+      assert.ok(await page.locator('#acdemoback').isVisible(), '마지막 학생도 내 반 만들기 가능');
+      await page.click('#acdemoback');
+      await page.waitForSelector('#auth');
+      await page.evaluate(() => { location.hash = 'acdemo'; });
+      await page.click('[data-demotab=parent]');
+      assert.equal(await page.locator('#acdemo .acsent').count(), 0, '새 체험에는 예전 공유 표시가 남지 않음');
     }
     await page.click('#acback');
     await page.waitForURL(landing);

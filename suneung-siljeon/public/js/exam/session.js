@@ -127,6 +127,14 @@ export function bindStrip(el, sess) {
     commitShort(t);
   };
 }
+// 시계를 읽을 때마다 글자 노드를 새로 만들면 전체 OMR까지 다시 배치될 수 있습니다.
+function clockText(el, text) {
+  if (el.textContent === text) return;
+  const node = el.firstChild;
+  if (node?.nodeType === 3 && !node.nextSibling) node.data = text;
+  else el.textContent = text;
+}
+
 // 휴대폰을 실제 손목시계처럼 쓰는 동안 브라우저가 자동 잠금을 막지 못하면 알립니다.
 function paintWakeWarning() {
   const el = $('#wake-warning'); if (!el) return;
@@ -450,18 +458,20 @@ export function exam(scheduledStart) {
       finishSession(); return;
     }
     const nzOn = syncNoise(); paintAudioWarning();
-    setHands(daySec(el)); if (analog) $('#now').textContent = `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`;
-    else $('#now').textContent = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+    setHands(daySec(el));
+    clockText($('#now'), analog ? `종료 ${hm3(st ? daySec(total) : daySec(el) + total - el)}`
+      : new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }));
+    clockText($('#phase'), el < 0 ? '본령까지' : '남은 시간');
+    clockText($('#remain'), fmt(el < 0 ? -el : left));
     if (el < 0) {
       if (tr && !sess.tx) $('#tstart').disabled = true;
       if (current) say(current);
-      $('#phase').textContent = '본령까지'; $('#remain').textContent = fmt(-el); document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
+      document.body.classList.add('locked'); $('#lockmsg').hidden = false; return;
     }
     if (!current && document.body.classList.contains('locked')) silence();
     document.body.classList.remove('locked'); $('#lockmsg').hidden = true;
     if (tr && !sess.tx) $('#tstart').disabled = false;
     if (current?.id === 'start') say(current);
-    $('#phase').textContent = '남은 시간'; $('#remain').textContent = fmt(left);
     $('#remain').classList.toggle('hot', left <= 600);
     $('#pbar').style.width = `${Math.min(100, (el / total) * 100)}%`;
     if (eng) {
@@ -492,7 +502,7 @@ export function exam(scheduledStart) {
     }
     if (reserve && observedProgress()) { // OMR progress is observable only while the OMR is in use
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
-      p.hidden = false; p.textContent = goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`;
+      p.hidden = false; clockText(p, goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`);
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
     } else $('#pace').hidden=true;
     if (S.run.cfg.skipHint === 'on' && observedProgress() && !listening() && S.curSess === sess && S.cur) { // 한 문항에 오래 머물면 한 번만 알려요
@@ -542,7 +552,7 @@ export function breakView(item) {
     paintWakeWarning();
     const now = Date.now();
     if (now >= end) advance(false);
-    else $('#br').textContent = fmt((nextStart - now) / 1000);
+    else clockText($('#br'), fmt((nextStart - now) / 1000));
   }, 500);
 }
 // 쉬는 시간에 다음 교시를 준비하는 짧은 루틴

@@ -41,6 +41,15 @@ try{
  // 이전 버전에서 직접 선택한 기기 설정은 홈 바로 시작에도 복원합니다.
  await phone.evaluate(()=>{localStorage.removeItem('md.examRun');localStorage.setItem('suneung-siljeon-answer-mode-phone','digital');});
  await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('#omr');assert.equal(await phone.locator('.examtop.watch-only').count(),0);
+ // 초가 바뀌어도 시계 문구 노드는 보존해 OMR 전체에 새 진입 효과나 스타일 계산을 유발하지 않습니다.
+ assert.equal(await phone.locator('#app.enter').count(),0);
+ const clock=await phone.evaluateHandle(()=>{
+   const phase=document.querySelector('#phase').firstChild,remain=document.querySelector('#remain').firstChild;
+   return {phase,remain,start:remain.textContent};
+ });
+ await phone.waitForFunction(c=>document.querySelector('#remain').textContent!==c.start,clock,{timeout:6000});
+ assert.equal(await clock.evaluate(c=>c.remain===document.querySelector('#remain').firstChild&&c.phase===document.querySelector('#phase').firstChild),true);
+ await clock.dispose();
  await phone.evaluate(()=>{localStorage.removeItem('md.examRun');localStorage.removeItem('suneung-siljeon-answer-mode-phone');});await phone.goto('http://localhost/#setup');await phone.reload();await phone.waitForSelector('#f');
  await phone.selectOption('[name=omr]','paper');
  assert.match(await phone.locator('#exam-summary').innerText(),/OMR 없음/);await audit(phone,'휴대폰 설정');

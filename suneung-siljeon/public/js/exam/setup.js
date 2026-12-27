@@ -4,10 +4,10 @@ import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
-import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, examDevice, defaultAnswerMode, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
+import { NOISE_PRESETS, SYSTEMS, subjectSpec, TAMGU, LANG2_28, examDevice, defaultAnswerMode, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
 import { goalsData, lastPace, naesinOpen, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
-import {hasVerifiedScore,SCORE_UNCONFIRMED} from '../lib/exam-record.js';
+import {hasVerifiedScore,SCORE_UNCONFIRMED,sameExam} from '../lib/exam-record.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
@@ -325,10 +325,22 @@ export function setup() {
     $('#exam-schedule').innerHTML = `<strong>${relativeStart && !one && fields.real.value === '0' ? '직접 시작 · 시험 시작 버튼 기준' : start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
     paintAudioReadiness();
   };
-  // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)
-  const subName = () => mode === 'naesin' ? (f.elements.nsub.value.trim() || '내신') : f.elements.scope.value === 'one' ? subjectsForSetup()[f.elements.subject.value]?.name : '';
+  // 기록의 과목명만으로는 내신과 수능, 선택 과목이나 시험 시간이 다른 시험을 구별할 수 없습니다.
+  const matchingRecords = () => {
+    const fields = f.elements, school = mode === 'naesin';
+    const spec = school ? { name: fields.nsub.value.trim() || '내신', q: +fields.nq.value, min: +fields.nmin.value, max: 100 }
+      : subjectSpec(cfg.sys, ck, fields.mathLayout?.value);
+    if (!spec || !current()) return [];
+    const choice = spec.tamgu ? fields[ck === 'tam1' ? 'tam0' : 'tam1'].value
+      : ck === 'lang2' ? fields.lang2Choice?.value : spec.choices?.[fields[ck + 'C']?.value];
+    const exam = { type: mode, sys: school ? null : cfg.sys, subject: spec.tamgu ? choice : spec.name,
+      choice, mathLayout: spec.mathLayout, total: spec.q, max: spec.max };
+    return recs().filter(r => r.limit === spec.min * 60 && sameExam(exam, r));
+  };
   const paintLast = () => {
-    const n = subName(), el = $('#lastline'), all = n ? recs().filter(x => x.subject === n) : [], r = all[all.length - 1];
+    const all = matchingRecords(), el = $('#lastline');
+    $('#cpfill').hidden = !lastPace(all);
+    const r = mode === 'naesin' || f.elements.scope.value === 'one' ? all.at(-1) : null, n = r?.subject;
     el.hidden=!r;if(!r)return;if(!hasVerifiedScore(r)){el.innerHTML=`<b>지난번 ${esc(n)}</b> · ${SCORE_UNCONFIRMED}`;return;}
     const goal = +goalsData().targets[n] || 0, tg = targetMax(n, all, goal) === maxOf(r) ? goal : 0, // 만점이 다른 목표와는 견주지 않습니다
        gap = tg ? Math.round((tg - r.score) * 10) / 10 : null;
@@ -348,8 +360,6 @@ export function setup() {
     return !message;
   };
   cp.addEventListener('input', () => goalError(''));
-  const paceName = () => mode === 'naesin' ? subName() : subjectsForSetup()[ck]?.name;
-  const paintPace = () => { const n = paceName(); $('#cpfill').hidden = !n || !lastPace(n); };
   const saveCp = (check = false) => {
     if (!current()) return false;
     const text = cp.value.trim(), key = ck;
@@ -382,7 +392,7 @@ export function setup() {
   const selectGoal = key => {
     if (ck === key) return;
     ck = key;
-    cp.value = baseGoal = goalText(cpAll(), ck); goalError(''); paintPace();
+    cp.value = baseGoal = goalText(cpAll(), ck); goalError(''); paintLast();
   };
   const checkGoals = () => {
     if (!saveCp(true)) return false;
@@ -418,9 +428,8 @@ export function setup() {
   });
   if (mode === 'naesin') selectGoal('naesin');
   f.elements.cpk?.addEventListener('change', e => selectGoal(e.target.value));
-  f.elements.nsub?.addEventListener('input', paintPace);
   $('#cpfill').onclick = () => {
-    const p = lastPace(paceName());
+    const p = lastPace(matchingRecords());
     if (p) { cp.value = p; if (saveCp()) toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
@@ -429,7 +438,8 @@ export function setup() {
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode, onState: paintAudioReadiness });
-  ['scope', 'subject', 'nsub'].forEach(k => f.elements[k]?.addEventListener(k === 'nsub' ? 'input' : 'change', paintLast)); paintLast();
+  for (const k of ['scope', 'korC', 'mathC', 'tam0', 'tam1', 'mathLayout', 'lang2Choice']) f.elements[k]?.addEventListener('change', paintLast);
+  for (const k of ['nsub', 'nq', 'nmin']) f.elements[k]?.addEventListener('input', paintLast);
   let starting = false;
   f.onsubmit = async e => {
     e.preventDefault();

@@ -142,11 +142,37 @@ try {
   assert.equal(await p.getAttribute('#practice-range', 'href'), null);
   assert.equal(await p.getAttribute('#practice-range', 'aria-disabled'), 'true');
   assert.deepEqual(await intervals(), []);
-  for (const id of ['day-save', 'day-copy', 'day-print']) assert.ok(await p.isDisabled('#' + id));
+  for (const id of ['day-save', 'day-copy', 'day-print', 'day-calendar']) assert.ok(await p.isDisabled('#' + id));
   await p.click('#standard'); await verify('fourth', '14:50', '17:10');
   assert.ok(await p.isEnabled('#day-save'));
   await p.goto(page + '?range=fourth&start=14%3A60'); await verify('fourth', '14:50', '17:10');
   await p.goto(page + '?range=none&start=24%3A00'); await verify('day5', '08:40', '18:05');
+  // 날짜는 파일에만, 설정 링크에는 연습 범위와 시각만 담습니다.
+  for (const [range, start, minutes] of [['day5', '23:55', 565], ['day', '08:40', 510], ['fourth', '14:50', 140]]) {
+    await p.goto(page + '?range=' + range + '&start=' + start + '&ignored=hidden#x');
+    await p.click('#day-calendar');
+    assert.equal(await p.inputValue('#practice-date'), start === '23:55' ? '2026-12-23' : '2026-12-24');
+    assert.equal(await p.getAttribute('#day-calendar', 'aria-expanded'), 'true');
+    await p.fill('#practice-date', '2026-12-22');
+    assert.equal(await p.locator('#practice-date').evaluate(el => el.validity.rangeUnderflow), true);
+    await p.fill('#practice-date', '2028-02-29');
+    const [file] = await Promise.all([p.waitForEvent('download'), p.click('#calendar-panel button')]);
+    assert.match(file.suggestedFilename(), /^수능실전-2028-02-29-.*\.ics$/);
+    const raw = (await buffer(await file.createReadStream())).toString();
+    assert.ok(raw.split('\r\n').every(line => Buffer.byteLength(line) <= 75 && !/[\r\n]/.test(line)));
+    const lines = raw.replaceAll('\r\n ', '').split('\r\n');
+    assert.equal(lines[0], 'BEGIN:VCALENDAR');
+    assert.equal(lines.at(-2), 'END:VCALENDAR');
+    assert.ok(lines.includes('DTSTART:20280229T' + start.replace(':', '') + '00'));
+    assert.ok(lines.includes('DURATION:PT' + minutes + 'M'));
+    const link = 'https://suneungsiljeon.vercel.app/?practice=' + range + '&start=' + encodeURIComponent(start) + '#setup';
+    assert.ok(lines.includes('URL:' + link));
+    assert.ok(lines.includes('DESCRIPTION:시험 설정 열기\\n' + link));
+    assert.doesNotMatch(raw, /ignored|hidden|VALARM|ATTENDEE|ORGANIZER/);
+    assert.equal(new URL(p.url()).searchParams.has('date'), false);
+    await p.click('#day-calendar');
+    assert.equal(await p.isVisible('#calendar-panel'), false);
+  }
   assert.deepEqual(errors, []);
-  console.log('2028 공개 시간표 확인 완료 · 3개 범위, 자정 경과, 초기화, 링크, 인쇄, PNG');
+  console.log('2028 공개 시간표 확인 완료 · 3개 범위, 자정 경과, 초기화, 링크, 인쇄, PNG, 캘린더');
 } finally { await browser.close(); }

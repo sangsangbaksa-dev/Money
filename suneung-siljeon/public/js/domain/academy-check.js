@@ -2,6 +2,20 @@
 
 export const isRight = (x, r, i) => !!(+x.answers?.[i]) && +r?.answers?.[i] === +x.answers[i];
 
+// 같은 횟수면 먼저 나온 번호와 관계없이 작은 번호를 고릅니다.
+function commonWrong(rows, i, ans) {
+  const counts = new Map();
+  let pick = 0, k = 0;
+  for (const { r } of rows) {
+    const v = +r?.answers?.[i];
+    if (!v || v === ans) continue;
+    const n = (counts.get(v) || 0) + 1;
+    counts.set(v, n);
+    if (n > k || (n === k && v < pick)) { pick = v; k = n; }
+  }
+  return { pick, k };
+}
+
 // 오답 쏠림: 틀린 학생 여럿이 같은 오답을 골랐다면 같은 오해일 가능성이 커요(정답률만으로는 안 보여요).
 // got: classStats의 got. 한 오답을 2명 이상, 응시자의 30% 이상이 고른 문항만, 많이 몰린 순으로
 export const CROWD = 30;
@@ -11,10 +25,7 @@ export function wrongCrowd(x, got) {
   for (let i = 0; i < x.n; i++) {
     const ans = +x.answers?.[i];
     if (!ans) continue;
-    const c = new Map();
-    for (const g of got) { const v = +g.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
-    let pick = 0, k = 0;
-    for (const [v, m] of c) if (m > k || (m === k && v < pick)) { pick = v; k = m; }
+    const { pick, k } = commonWrong(got, i, ans);
     const share = Math.round(100 * k / n);
     if (k >= 2 && share >= CROWD) out.push({ q: i + 1, ans, pick, k, n, share, who: got.filter(g => +g.r?.answers?.[i] === pick).map(g => g.s) });
   }
@@ -31,17 +42,14 @@ export function keyCheck(x, got) {
   const m = Math.max(2, Math.round(n * 0.27)), top = got.slice(0, m), low = got.slice(-m);
   // 위·아래 점수가 겹치면(동점이 많으면) 나눈 게 의미가 없어요
   if ((+top[m - 1].r?.score || 0) <= (+low[0].r?.score || 0)) return out;
-  const right = (g, i) => g.filter(o => isRight(x, o.r, i)).length, pct = (g, i) => Math.round(100 * right(g, i) / g.length);
+  const right = (g, i) => g.filter(o => isRight(x, o.r, i)).length, pct = count => Math.round(100 * count / m);
   for (let i = 0; i < x.n; i++) {
     const ans = +x.answers?.[i];
     if (!ans) continue;
-    const c = new Map();
-    for (const o of top) { const v = +o.r?.answers?.[i]; if (v && v !== ans) c.set(v, (c.get(v) || 0) + 1); }
-    let pick = 0, k = 0;
-    for (const [v, t] of c) if (t > k || (t === k && v < pick)) { pick = v; k = t; }
+    const { pick, k } = commonWrong(top, i, ans);
     // 우연히 하위권 한두 명이 맞힌 정도로는 알리지 않아요: 하위권이 2명 이상 더 맞히고, 상위권이 2명 이상 틀려야 해요
     const tr = right(top, i), lr = right(low, i), same = k >= 2 && k * 2 >= m;
-    if (lr - tr >= 2 && m - tr >= 2) out.push({ q: i + 1, ans, hi: pct(top, i), lo: pct(low, i), m, pick: same ? pick : 0, k: same ? k : 0 });
+    if (lr - tr >= 2 && m - tr >= 2) out.push({ q: i + 1, ans, hi: pct(tr), lo: pct(lr), m, pick: same ? pick : 0, k: same ? k : 0 });
   }
   return out.sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.q - b.q);
 }

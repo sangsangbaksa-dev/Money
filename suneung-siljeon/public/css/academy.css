@@ -242,7 +242,7 @@
 #acdemo #acscansave{margin-top:8px}
 #acdemo #acdemoretry{min-height:44px}
 #acdemo .acrm{width:44px}
-@media screen and (max-width:440px){.actabs.acdemo-tabs button{font-size:14px;padding-inline:clamp(6px,2vw,9px);flex:1 0 auto}}
+@media screen and (max-width:440px){.actabs.acdemo-tabs button,.acdemo-nav button{font-size:14px;padding-inline:clamp(6px,2vw,9px);flex:1 0 auto}}
 @media screen and (max-width:260px){
   .head:is(.acdemo-head,.acpr-head){grid-template-columns:40px minmax(0,1fr)}
   .acpr-head #acback{min-height:44px}

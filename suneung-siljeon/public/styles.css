@@ -348,6 +348,23 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 @media (min-width:1000px){body.offline #tabs::before{position:static;transform:none;align-self:flex-start;margin:0 0 8px 10px}}
 
 /* 암기 카드 */
+.fcdeck:has(#fcdecksel){flex-wrap:nowrap;align-items:center}
+#fcdecksel{flex:1 1 0;min-width:0;max-width:22rem;text-overflow:ellipsis}
+.fcdeck #fcnew{flex:none}
+.fcdeck+.seg button{padding-inline:3px}
+@media (pointer:coarse){.fckey{display:none}}
+@media (max-width:340px){.fcdeck+.seg button{font-size:13px}}
+@media (max-height:640px){
+  .fcdeck,.fcdeck+.seg{margin-bottom:10px}
+  .fccard:has(#fcflip){gap:10px}
+  #fcflip{min-height:144px;padding:16px 12px;gap:10px}
+}
+@media (max-height:500px){
+  .ptitle:has(+.fcdeck){margin-block:0 10px;align-items:center}
+  .ptitle:has(+.fcdeck)>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px}
+  .fccard:has(#fcflip){padding-block:12px}
+  #fcflip{min-height:104px;padding-block:10px}
+}
 .quick.fcentry{grid-template-columns:1fr;margin-bottom:var(--gap)}
 .fccard{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fccard>.ch{margin:0}
@@ -645,10 +662,6 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px color-mix(in srgb,v
 .retry .b{margin:0}
 /* 채점 결과의 틀린 문항: 안쪽 스크롤 대신(키보드로 못 내리고 중간이 잘려 보임) 여러 칸으로 펼쳐요 */
 .result .wrong{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));column-gap:14px;font-size:13px}
-/* 화면 전환 모션: 같은 화면 안에서 칩·필터만 눌러도 전체가 다시 그려져 카드들이 6px씩 계단처럼 튀어 보였어요.
-   위치 이동과 시차는 빼고, 짧은 옅은 페이드만 남겨요 */
-@keyframes viewfade{from{opacity:.55}to{opacity:1}}
-body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){animation:viewfade .14s var(--ease-out) both;animation-delay:0ms}
 /* 대화상자: 배경막까지 커졌다 작아지던 것을 페이드만, 상자만 살짝 떠오르게 */
 @keyframes dlgfade{from{opacity:0}}
 .dlg{animation:dlgfade .14s ease-out}

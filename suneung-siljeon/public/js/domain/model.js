@@ -196,15 +196,22 @@ export function carryTodos() {
   }
   return { day: '', items: [] };
 }
-// 같은 과목 최근 기록의 문항별 시간으로 구간 목표 문구 만들기 (예: '10번 18분, 15번 27분')
-export function lastPace(subject) {
-  const r = recs().filter(x => x.subject === subject && isObj(x.qt) && Object.keys(x.qt).length >= 5).pop();
-  if (!r) return '';
-  const qs = Object.entries(r.qt).map(([q, s]) => [+q, num(s)]).filter(([q]) => q > 0).sort((a, b) => a[0] - b[0]);
-  const n = r.total || qs[qs.length - 1][0], marks = [...new Set([Math.round(n / 2), Math.round(n * 3 / 4)])].filter(q => q > 0 && q < n);
-  let acc = 0; const out = [];
-  for (const [q, s] of qs) { acc += s; if (marks.includes(q)) out.push(`${q}번 ${Math.max(1, Math.ceil(acc / 60))}분`); }
-  return out.join(', ');
+// 같은 시험으로 좁힌 최근 기록에서 시간 근거가 있는 구간만 제안합니다.
+export function lastPace(rows) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const { qt, total, limit } = rows[i];
+    if (!isObj(qt) || Object.keys(qt).length < 5) continue;
+    const half = Math.round(total / 2), end = Math.round(total * 3 / 4), out = [];
+    let sec = 0;
+    for (let q = 1; q <= end; q++) {
+      if (!Number.isSafeInteger(qt[q]) || qt[q] < 0) break;
+      sec += qt[q];
+      const min = Math.ceil(sec / 60);
+      if ((q === half || q === end) && min > 0 && min * 60 < limit) out.push(`${q}번 ${min}분`);
+    }
+    if (out.length) return out.join(', ');
+  }
+  return '';
 }
 // 시험 기록 메모 (컨디션·실수 원인) · 빈 글이면 칸을 비워요
 export function setMemo(id, v, expected = null) {

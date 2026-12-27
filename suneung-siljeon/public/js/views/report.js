@@ -36,7 +36,7 @@ function nextStep({ open, done, plan }) {
     title = `${dayText(date)} ${subject}`;
     const sample = qs.slice(0, 3).join('번, ') + '번';
     detail = `${st === 'due' ? '복습할' : '미해결'} ${qs.length}문항 · ${sample}${qs.length > 3 ? ' 외 ' + (qs.length - 3) + '문항' : ''}`;
-    button = `<button class="btn pri" id="rp-review" aria-describedby="rp-label rp-title rp-detail">${st === 'due' ? '다시 풀기' : '미리 풀기'}</button>`;
+    button = `<button class="btn pri" id="rp-review" data-go="notes" aria-describedby="rp-label rp-title rp-detail">${st === 'due' ? '다시 풀기' : '미리 풀기'}</button>`;
   } else if (!open) {
     label = '다음 연습';
     title = done ? `오답 ${done}문항 해결` : '리포트에 남은 오답 없음';
@@ -65,13 +65,23 @@ function openReview(plan) {
 // ── 종합 성적 리포트 (A4 한 장) ──
 export function report() {
   const all=recs(),included=all.filter(r=>!isSkipped(r)),unknown=included.filter(r=>!hasVerifiedScore(r)).length,skipped=all.length-included.length;
-  const R=included.filter(hasVerifiedScore).sort((a,b)=>a.date.localeCompare(b.date)),W=R.length?reviewSummary(included,all):wrongSummary(included),on=isPlus();
-  const scope=[unknown?`${SCORE_UNCONFIRMED} ${unknown}회는 점수·추이 및 실수 점수 통계에서 제외했으며 확인 가능한 오답은 포함합니다.`:'',skipped?`직접 통계에서 제외한 ${skipped}회는 리포트의 모든 집계에서 제외했습니다.`:''].filter(Boolean).join(' ');
+  const R=included.filter(hasVerifiedScore).sort((a,b)=>a.date.localeCompare(b.date)),W=reviewSummary(included,all),on=isPlus();
+  // 이 버튼은 오답노트의 이전 필터 대신 리포트에 표시한 시험과 복습일을 사용합니다.
+  const bindReview = () => $('#rp-review')?.addEventListener('click', e => { e.stopPropagation(); openReview(W.plan); });
   if(!R.length){
-    const message=!all.length?'채점한 시험이 있어야 리포트를 만들 수 있습니다.':!included.length?'모든 시험 기록을 통계에서 제외했습니다. 시험 기록에서 다시 넣을 수 있습니다.':`${SCORE_UNCONFIRMED} 기록은 있지만 현재 점수 통계에 쓸 수 있는 시험은 없습니다. 시험 기록에서 원본을 확인해 주세요.`;
-    app.innerHTML=pageTitle('종합 성적 리포트')+`<div class="card empty"><p>${message}</p>${scope?`<p class="muted">${scope}</p>`:''}${W.total?`<p>정리 안 한 오답 <b>${W.open}문항</b> · 해결한 오답 ${W.done}문항</p><button class="btn pri" data-go="notes">오답노트 보기</button>`:''}<button class="btn${W.total?'':' pri'}" data-go="${all.length?'records':'setup'}">${all.length?'시험 기록 보기':'시험 보러 가기'}</button></div>`;
+    const message=!all.length?'채점한 시험이 있어야 리포트를 만들 수 있습니다.':!included.length?'모든 시험 기록을 통계에서 제외했습니다. 시험 기록에서 다시 넣을 수 있습니다.':'현재 점수 통계에 쓸 수 있는 시험은 없습니다.';
+    const scope = [unknown && `${SCORE_UNCONFIRMED} ${unknown}회`, skipped && `직접 통계에서 제외한 ${skipped}회`].filter(Boolean).join(' · ');
+    const action = W.total && !W.plan ? '<button class="btn pri" data-go="notes">오답노트 보기</button>' : '';
+    app.innerHTML = pageTitle('종합 성적 리포트') + (W.plan ? nextStep(W) : '') + `
+      <div class="card empty">
+        <p>${message}</p>${scope ? `<p class="muted">${scope}</p>` : ''}
+        ${W.total ? `<p>정리 안 한 오답 <b>${W.open}문항</b> · 해결한 오답 ${W.done}문항</p>${action}` : ''}
+        <button class="btn${W.total ? '' : ' pri'}" data-go="${all.length ? 'records' : 'setup'}">${all.length ? '시험 기록 보기' : '시험 보러 가기'}</button>
+      </div>`;
+    bindReview();
     return;
   }
+  const scope=[unknown?`${SCORE_UNCONFIRMED} ${unknown}회는 점수·추이 및 실수 점수 통계에서 제외했으며 확인 가능한 오답은 포함합니다.`:'',skipped?`직접 통계에서 제외한 ${skipped}회는 리포트의 모든 집계에서 제외했습니다.`:''].filter(Boolean).join(' ');
   const subs = [...new Set(R.map(r => r.subject))], tg = goalsData().targets;
   const groups = subs.map(sb => ({ sb, all: R.filter(r => r.subject === sb) })).map(g => ({ ...g, rs: latestComparable(g.all) }));
   const comparable = groups.flatMap(g => g.rs), mixed = comparable.length < R.length;
@@ -109,7 +119,7 @@ export function report() {
   ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보입니다.</b> 시험 ${R.length}번 기록으로 만든 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있습니다.</p><button class="btn pri" data-go="plus" id="rpgo">플러스 보기</button></div>`}
   <p class="muted small rpfoot">수능실전 종합 성적 리포트, ${dayText(today())} 기준</p>
   </div>`;
-  $('#rp-review')?.addEventListener('click', () => openReview(W.plan));
+  bindReview();
   $('#rpgo')?.addEventListener('click', () => store.set('plusAsk', { k: 'report', at: Date.now() }));
   $('#rpprint').onclick = () => {
     if (!on) return paywall('종합 성적 리포트 PDF 저장·인쇄는', 'report');

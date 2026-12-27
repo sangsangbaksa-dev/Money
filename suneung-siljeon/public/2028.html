@@ -98,8 +98,17 @@
       </button>
       <div class="plan-tools">
         <button id="day-print" type="button">인쇄</button>
-        <button id="day-copy" type="button">시간표 링크 복사</button>
+        <button id="day-copy" type="button">링크 복사</button>
+        <button id="day-calendar" type="button" aria-controls="calendar-panel" aria-expanded="false">캘린더</button>
       </div>
+      <form id="calendar-panel" hidden>
+        <label for="practice-date">연습 날짜</label>
+        <div class="hour-pick">
+          <input id="practice-date" type="date" required max="9999-12-31" aria-describedby="calendar-note" autocomplete="off">
+          <button class="btn paper" type="submit">일정 저장</button>
+        </div>
+        <p id="calendar-note">시험 설정 링크가 담긴 일정 파일(.ics)을 받습니다.</p>
+      </form>
       <div id="export-status" role="status"></div>
       <input id="day-url" aria-label="복사할 시간표 주소" type="text" readonly hidden>
     </section>

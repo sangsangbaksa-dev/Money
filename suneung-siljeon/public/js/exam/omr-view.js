@@ -62,7 +62,9 @@ export function mountView(el, sess, { phrase, keep }) {
   const shade = host.attachShadow({ mode: 'closed' }), view = document.createElement('div');
   shade.innerHTML = '<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="css/exam.css"><link rel="stylesheet" href="css/omr-form.css"><style>:host{display:block}.omr.sheet{width:100%!important;pointer-events:none;box-shadow:none;border-radius:0}input,textarea{pointer-events:none}</style>';
   shade.append(view);
-  let frame = 0;
+  // 축소본보다 먼저 손으로 쓸 수 있게 원본과 같은 가로세로 비율로 자리를 잡습니다.
+  map.style.aspectRatio = sheet.style.aspectRatio;
+  let frame = 0, firstDraw = 0;
   const draw = () => {
     frame = 0; if (!sheet.isConnected || !isLoupe()) return;
     const c = sheet.cloneNode(true), from = $$('input,textarea', sheet);
@@ -70,7 +72,17 @@ export function mountView(el, sess, { phrase, keep }) {
     $$('[id]', c).forEach(x => x.removeAttribute('id')); $$('button', c).forEach(b => b.tabIndex = -1); $$('.cur', c).forEach(x => x.classList.remove('cur'));
     view.replaceChildren(c);
   };
-  const later = () => { frame ||= requestAnimationFrame(draw); };
+  const later = () => {
+    if (frame || firstDraw || !isLoupe()) return;
+    if (view.firstChild) frame = requestAnimationFrame(draw);
+    else {
+      // 수백 개의 답란을 한 번 더 그리기 전에 첫 화면과 본령 직후의 소리·입력을 처리합니다.
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        firstDraw = setTimeout(() => { firstDraw = 0; draw(); }, 80);
+      });
+    }
+  };
   const watch = new MutationObserver(later); watch.observe(sheet, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'd'] });
   sheet.addEventListener('input', later);
 
@@ -113,7 +125,7 @@ export function mountView(el, sess, { phrase, keep }) {
   toggle.onclick = () => { const on = toggle.getAttribute('aria-pressed') !== 'true'; setZoom(on); if (run && S.run === run) { run.omrZoom = on; save(); } };
 
   if (ink) wirePen(el, sess, () => isLoupe() ? jump('id') : $('.hwbox', el).scrollIntoView({ block: 'nearest', inline: 'nearest' }));
-  const off = () => { watch.disconnect(); paper.disconnect(); document.body.classList.remove('loupe'); cancelAnimationFrame(frame); window.removeEventListener('resize', resize); sc.removeEventListener('scroll', sync); if (release === off) release = null; };
+  const off = () => { watch.disconnect(); paper.disconnect(); document.body.classList.remove('loupe'); cancelAnimationFrame(frame); clearTimeout(firstDraw); window.removeEventListener('resize', resize); sc.removeEventListener('scroll', sync); if (release === off) release = null; };
   release = off;
   window.addEventListener('resize', resize); sc.addEventListener('scroll', sync, { passive: true });
   resize();

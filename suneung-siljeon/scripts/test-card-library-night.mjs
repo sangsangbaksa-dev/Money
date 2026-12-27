@@ -121,6 +121,7 @@ try {
   await b.goto(p.url());
   await b.click('[data-ft="manage"]');
   const change = data => b.evaluate(x => localStorage.setItem('md.cards', JSON.stringify(x)), data);
+  const refresh = () => p.evaluate(async () => (await import('/js/core/router.js')).render('cards'));
   const confirm = async page => {
     await page.click('.dlg [data-a="1"]');
     await page.waitForSelector('.dlg', { state: 'detached' });
@@ -173,7 +174,7 @@ try {
   assert.deepEqual(await saved(), { decks: [seed.decks[1]], cards: [elsewhere] });
   console.log('  ok   카드 변경·덱 교체·추가 시 삭제 중단, 관련 없는 덱의 새 카드는 보존');
 
-  await change(seed); await p.click('[data-dk=""]');
+  await change(seed); await refresh();
   await p.click(edit);
   await p.fill('[data-sv] [name=front]', '수정한 앞면');
   await p.fill(back, '수정한 뒷면');
@@ -205,7 +206,7 @@ try {
   await p.click('[data-cx]');
   console.log('  ok   다른 카드 추가·삭제·일괄 추가 중 편집 초안 유지, 화면 갱신 전의 변경 보호');
 
-  await change(seed); await p.click('[data-dk=""]');
+  await change(seed); await refresh();
   await p.click(edit); await p.selectOption('[data-sv] select', 'd2');
   const oneDeck = { ...seed, decks: [seed.decks[0]] };
   await change(oneDeck); await p.click(save);

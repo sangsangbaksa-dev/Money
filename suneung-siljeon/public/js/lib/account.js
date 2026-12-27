@@ -130,6 +130,7 @@ async function loadProfile() {
   const confirmedFree = request === planRequests && res.data?.plan === 'free';
   profile = { plan, pro_until, _uid: id, confirmedFree };
   try { localStorage.setItem('md.proCache', JSON.stringify({ plan, pro_until })); } catch {}
+  globalThis.dispatchEvent?.(new Event('md-plan'));
 }
 
 export const currentUser = () => user;

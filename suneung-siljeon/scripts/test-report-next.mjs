@@ -87,6 +87,27 @@ try {
   assert.equal(await p.locator('body').getAttribute('data-view'), 'report');
   await put({ statSkip: {} });
 
+  // 점수가 비어도 이 시험의 오답만 엽니다. 이전 필터와 제외한 시험은 그대로 둡니다.
+  const single = { ...exam(0, '국어', 26, 8), score: null };
+  await put({ statSkip: { x: true }, noteF: seed.noteF });
+  await show([single, skipped]);
+  assert.match(await card.innerText(), /국어 시험[\s\S]*1문항 · 8번/);
+  assert.equal(await p.locator('.rptable, #rpprint').count(), 0);
+  await review.focus(); await p.keyboard.press('Enter');
+  assert.deepEqual(await ids(), ['0:8']);
+  assert.deepEqual(await read('noteF'), seed.noteF);
+  assert.deepEqual(await read('records'), [single, skipped]);
+  await show([single, skipped], { '0:8': { due: '2027-01-02' } });
+  assert.equal(await review.innerText(), '미리 풀기');
+  await put({ notes: { '0:8': { status: 'done' } } });
+  await review.click();
+  assert.equal(await p.locator('body').getAttribute('data-view'), 'report');
+  assert.equal(await review.count(), 0);
+  assert.equal(await p.locator('#app [data-go=notes]').innerText(), '오답노트 보기');
+  await show([single, { ...single, id: '0' }]);
+  assert.equal(await review.count(), 0);
+  await put({ statSkip: {} });
+
   await show([a], { 'a:6': { due: '2027-01-01' } });
   assert.match(await card.innerText(), /다음 복습 · 2027\. 1\. 1\.[\s\S]*미리 풀기/);
   await review.click();

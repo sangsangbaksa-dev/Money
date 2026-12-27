@@ -1,4 +1,4 @@
-import { go } from '../core/router.js';
+import { go, onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, toast } from '../core/ui.js';
 import { hm, today } from '../core/util.js';
@@ -12,7 +12,9 @@ export const AI_LIMIT = 10, PLUS_AI = 40;
 // 하루 횟수는 서버(api/ai.js)가 구독으로만 정해요. 앱이 서버보다 많이 약속하면 안 돼요
 export const plusState = () => (acct.isPro() ? 'pro' : acct.hasCheckout() ? 'free' : 'open');
 export const isPlus = () => plusState() !== 'free';
-export const aiCap = () => (acct.isPro() ? PLUS_AI : AI_LIMIT);
+// 같은 플러스라도 구독 종료 시각이 바뀌면 이전 이용 기간의 한도를 적용하지 않습니다.
+const quotaPlan = () => acct.isPro() ? acct.proUntil() || 'pro' : 'free';
+export const aiCap = () => usage().cap;
 // 무료 실전쌤 하루 한도에 막힌 횟수 {d: 마지막 날, n: 그날 횟수, t: 누적}. 플러스 화면에서 "내가 얻는 것"을 보여 줄 때 써요
 export const capHits = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); return { today: c.d === today() ? num(c.n) : 0, total: num(c.t) || num(c.n) }; };
 const noteCapHit = () => { const c = store.get('aiCapHits', { d: '', n: 0, t: 0 }); store.set('aiCapHits', { d: today(), n: (c.d === today() ? num(c.n) : 0) + 1, t: (num(c.t) || num(c.n)) + 1 }); };
@@ -27,7 +29,15 @@ export function aiReset(now = new Date()) {
   const s = Math.max(60, (new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1e3);
   return `오늘 밤 12시(${hm(s)} 뒤)`;
 }
-export const aiUsed = () => { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? num(u.n) : 0; };
+const quotaCount = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+function usage(plan = quotaPlan()) {
+  const nominal = plan === 'free' ? AI_LIMIT : PLUS_AI;
+  const u = store.get('aiUse', {});
+  if (u.d !== today()) return { cap: nominal, used: 0 };
+  const used = quotaCount(num(u.n)), reported = u.forPlan === plan ? quotaCount(u.cap) : 0;
+  return { cap: reported && reported <= used ? Math.min(nominal, reported) : nominal, used };
+}
+export const aiUsed = () => usage().used;
 // 무료 한도에 막힌 순간: 오늘 몇 번 썼는지, 언제 다시 쓰는지, 플러스면 오늘 몇 번 더 쓰는지를 숫자로 보여 줘요
 export function capMsg(used, now = new Date()) {
   const more = Math.max(0, PLUS_AI - used);
@@ -35,7 +45,29 @@ export function capMsg(used, now = new Date()) {
     + (more ? `수능실전 플러스는 하루 ${PLUS_AI}번이라 지금 바로 ${more}번 더 질문할 수 있습니다.` : `수능실전 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.`);
 }
 export const uid = () => { let u = store.get('uid', ''); if (!u) { u = Math.random().toString(36).slice(2, 12); store.set('uid', u); } return u; };
-export function aiLeft() { const u = store.get('aiUse', { d: '', n: 0 }); return u.d === today() ? Math.max(0, aiCap() - u.n) : aiCap(); }
+export const aiLeft = () => { const { cap, used } = usage(); return Math.max(0, cap - used); };
+export const followHint = (n = aiLeft()) => n ? `오늘 ${n}번 남음. 이어 묻기도 횟수에 포함됩니다` : '오늘 횟수를 모두 사용했습니다';
+// 적던 질문과 풀이를 그대로 두고, 같은 화면에 보이는 횟수만 함께 바꿉니다.
+let usageTimer;
+function refreshLeft() {
+  clearTimeout(usageTimer);
+  const labels = globalThis.document?.querySelectorAll?.('[data-ai-left]');
+  if (!labels?.length) return;
+  const n = aiLeft();
+  for (const label of labels) {
+    const text = label.dataset.aiLeft === 'follow' ? followHint(n) : String(n);
+    if (label.textContent !== text) label.textContent = text;
+  }
+  if (document.hidden || !document.defaultView) return;
+  const midnight = new Date().setHours(24, 0, 0, 0), expiry = Date.parse(acct.proUntil());
+  const next = expiry > Date.now() ? Math.min(expiry, midnight) : midnight;
+  usageTimer = setTimeout(refreshLeft, Math.max(0, next - Date.now()) + 50);
+}
+onNavigate(() => queueMicrotask(refreshLeft));
+globalThis.document?.addEventListener?.('visibilitychange', refreshLeft);
+globalThis.addEventListener?.('focus', refreshLeft);
+globalThis.addEventListener?.('md-plan', refreshLeft);
+globalThis.addEventListener?.('storage', e => { if (e.key === 'md.aiUse' || e.key === 'md.proCache') refreshLeft(); });
 // 같은 질문은 저장해 둔 답을 바로 보여 줘요 (7일, 최근 40개). 하루 횟수도 쓰지 않아요.
 export const hash = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 export const aiKey = (kind, payload) => kind + ':' + hash(JSON.stringify(payload)) + ':' + String(payload.image?.length || 0);
@@ -127,11 +159,16 @@ export async function askAI(kind, payload, btn) {
     if(!checkLive())return null;
     // Recheck durable storage after the previous same-request tab releases.
     const cached=cachedReply(ck,proof);if(cached)return cached;
-    if (!aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else if (isPlus()) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else { noteCapHit(); offer(capMsg(Math.max(AI_LIMIT, aiUsed())), 'ai'); } return null; }
+    if (!aiLeft()) {
+      if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`);
+      else if (isPlus() || aiCap() !== AI_LIMIT || aiUsed() >= PLUS_AI) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`);
+      else { noteCapHit(); offer(capMsg(aiUsed()), 'ai'); }
+      return null;
+    }
     const tk = await interruptible(acct.accessToken(),signal);
     if (!checkLive()) return null;
     const headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
-    const requestDay=today();
+    const requestDay = today(), requestPlan = quotaPlan(), requestCap = usage(requestPlan).cap;
     const r = await interruptible(fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload:snapshot, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) }),signal);
     const j = await interruptible(r.json().catch(() => null),signal);
     if (!checkLive()) return null;
@@ -140,15 +177,26 @@ export async function askAI(kind, payload, btn) {
     // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
     // 무료 사용자에게는 숫자와 다시 쓰는 시각이 들어간 플러스 안내 창을 보여 줘요. 전체 한도('all')면 짧은 알림 그대로예요
     if (r.status === 429 && j.reason === 'user') {
-      let used=aiCap();
+      // 응답을 기다리는 동안 구독이 바뀔 수 있습니다. 이전 서버에는 요청 당시 한도를 씁니다.
+      const cap = quotaCount(j.cap) || requestCap;
+      let used = cap;
       const saved=await commitReply(current,controller?.signal,()=>{
         if(requestDay!==today())return true;
-        const u=store.get('aiUse',{d:'',n:0});used=Math.max(aiCap(),u.d===requestDay?num(u.n):0);
-        return store.set('aiUse',{d:requestDay,n:used},{durable:true})===true;
+        used = Math.max(cap, aiUsed());
+        const row = { d: requestDay, n: used };
+        // 같은 요금제의 서버 한도가 더 작을 때만 기록합니다. 요금제가 바뀌면 실제 사용량을 이어 씁니다.
+        if (cap < requestCap && requestPlan === quotaPlan()) Object.assign(row, { forPlan: requestPlan, cap });
+        return store.set('aiUse', row, { durable: true }) === true;
       });
       if(!current())return null;
       if(!saved)toast('AI 이용 횟수를 이 기기에 저장하지 못했습니다. 서버 한도가 적용됩니다.');
-      if (requestDay===today()&&!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
+      if (requestDay !== today() || (requestCap < aiCap() && used < aiCap())) {
+        toast('이용할 수 있는 횟수가 바뀌었습니다. 다시 시도해 주세요.');
+        return null;
+      }
+      if (!isPlus() && cap === AI_LIMIT && used < PLUS_AI && acct.kind() !== 'academy') {
+        noteCapHit(); offer(capMsg(used), 'ai'); return null;
+      }
     }
     if (!r.ok) throw Object.assign(new Error(j.error || '실전쌤이 답변하지 못했습니다'), { http: 1 });
     if (typeof j !== 'object' || Array.isArray(j) || !Object.keys(j).length) throw Object.assign(new Error('답변이 비어 있습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
@@ -156,8 +204,9 @@ export async function askAI(kind, payload, btn) {
       let counted=true;
       // A late previous-day response does not consume the new day's count.
       if(!j.cached&&requestDay===today()){
-        const u=store.get('aiUse',{d:'',n:0}),n=u.d===requestDay&&Number.isSafeInteger(u.n)&&u.n>=0?u.n:0;
-        counted=store.set('aiUse',{d:requestDay,n:n+1},{durable:true})===true;
+        // 같은 시각 보낸 다른 요청의 한도 응답에 마지막 성공이 이미 반영됐을 수 있습니다.
+        const { used: n, cap } = usage(requestPlan);
+        if (n < cap) counted = store.set('aiUse', { d: requestDay, n: n + 1 }, { durable: true }) === true;
       }
       if(proof){
         const raw=store.get('aiCache',{}),now=raw&&typeof raw==='object'&&!Array.isArray(raw)?{...raw}:{};
@@ -187,6 +236,7 @@ export async function askAI(kind, payload, btn) {
   } finally {
     clearTimeout(timeout);
     for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.removeEventListener?.(event, cancel);
+    if (current()) refreshLeft();
     if (!ok) thought(!current());
     if (btn) { btn.disabled = false; btn.innerHTML = label; }
   }

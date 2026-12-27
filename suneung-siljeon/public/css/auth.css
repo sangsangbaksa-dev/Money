@@ -8,7 +8,11 @@ body.guest #app{padding-bottom:40px}
 .auth-card>img{display:block;margin:0 auto 6px}
 .auth-card h1{text-align:center;font-size:24px;margin-top:16px}
 .auth .auth-card{overflow-wrap:anywhere;text-align:center}
-.auth .auth-card .row{display:grid;gap:8px;margin-top:22px}
+.auth .auth-card .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:0 4px;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.auth .auth-card .link{min-height:44px;padding-inline:6px}
+.auth .auth-card p{text-wrap:balance}
+@media(max-height:620px){.auth{margin-top:6px}.auth-card>img{width:60px;height:60px}}
+.auth .auth-card .btn{width:100%;margin-top:8px}
 .auth-card label small{font-weight:400}
 .auth-err{margin:0;padding:10px 12px;border-radius:var(--r2);background:var(--badsoft);color:#a51f2d;font-size:14px;font-weight:600}
 @media(prefers-color-scheme:dark){.auth-err{color:#ffabae}}

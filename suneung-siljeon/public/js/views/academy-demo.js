@@ -15,8 +15,18 @@ const TABS = [['book', '성적표'], ['parent', '학부모 리포트'], ['scan',
 export function academyDemo(back, start = back) {
   const d = demoClass(), { roster: st } = d;
   let session = {};
-  const ctx = { org: d.org, cls: d.cls, teacher: '예시' };
   const asked = new URLSearchParams(globalThis.location?.search).get('demo');
+  const requested = start !== back && TABS.some(([k]) => k === asked);
+  const enter = () => {
+    if (requested) try {
+      const url = new URL(location.href);
+      url.searchParams.delete('demo');
+      history.replaceState(history.state, '', url);
+    } catch { /* 주소를 바꿀 수 없어도 다음 화면을 엽니다. */ }
+    start();
+  };
+  const demo = { opened: new Map(), start: signedIn() || start === back ? null : enter };
+  const ctx = { org: d.org, cls: d.cls, teacher: '예시', demo };
   const action = start === back || kind() === 'academy' ? '학원 관리' : signedIn() ? '홈으로' : '내 반 만들기';
   const preview = results => {
     if (!results) return '';
@@ -34,7 +44,7 @@ export function academyDemo(back, start = back) {
       : session.rows && !session.results ? '사진 채점에서 검토를 마칠 때까지 원래 예시 점수를 표시합니다.'
       : tab === 'parent' ? '이름을 누르면 학생별 상담 자료가 열립니다.' : '고2 영어 · 학생 8명 · 시험 3회';
     const content = tab === 'book' ? preview(session.results) + bookHtml(st, data)
-      : tab === 'parent' ? parentListHtml(st, data)
+      : tab === 'parent' ? parentListHtml(st, data, demo.opened)
       : '<h2 class="vh">사진 채점</h2><div id="acscanl" aria-live="polite"></div><button class="link" id="acdemoretry">처음부터 다시 읽기</button>';
     app.innerHTML = `<header class="head acdemo-head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>
       <h1 tabindex="-1">예시 반</h1><button class="btn${tab === 'scan' ? '' : ' pri'}" id="acdemoback">${action}</button></header>
@@ -42,14 +52,14 @@ export function academyDemo(back, start = back) {
     <div class="actabs acdemo-tabs" role="group" aria-label="보기">${TABS.map(([k, t]) => `<button type="button" data-demotab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     <div id="acdemo">${content}</div>`;
     $('#acback').onclick = back;
-    $('#acdemoback').onclick = start;
+    $('#acdemoback').onclick = enter;
     $$('[data-demotab]').forEach(b => b.onclick = () => {
       const next = b.dataset.demotab;
       if (next !== tab) show(next, `[data-demotab="${next}"]`);
     });
     ((focus && $(focus)) || $('#app h1'))?.focus();
     if (tab === 'scan') {
-      $('#acdemoretry').onclick = () => { session = {}; show('scan'); globalThis.scrollTo?.(0, 0); };
+      $('#acdemoretry').onclick = () => { session = {}; demo.opened = new Map(); show('scan'); globalThis.scrollTo?.(0, 0); };
       return demoScan(d, session, () => { show('book'); globalThis.scrollTo?.(0, 0); });
     }
     // 저장·인쇄와 정렬은 실제 반에서만 동작합니다. 체험에서는 학생 이름만 누를 수 있습니다.
@@ -60,5 +70,5 @@ export function academyDemo(back, start = back) {
       parentOne(ctx, st.find(s => s.id === id), data, again, st);
     });
   };
-  show(TABS.some(([k]) => k === asked) ? asked : 'book');
+  show(requested ? asked : 'book');
 }

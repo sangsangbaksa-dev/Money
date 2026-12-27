@@ -94,6 +94,31 @@ try {
   const cps = await p.evaluate(() => JSON.parse(localStorage.getItem('md.examRun')).run.queue[0].cps);
   assert.deepEqual(cps, [{ q: 15, min: 30 }, { q: 30, min: 60 }]);
   await ctx.close();
+  // 과목명이 같아도 내신 점수와 구간 시간이 수능 수학에 섞이면 안 됩니다.
+  const practice = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+  practice.on('pageerror', e => errors.push(e.message));
+  await practice.route('**/*', local);
+  await practice.addInitScript(() => {
+    if (location.protocol !== 'http:') return;
+    localStorage.setItem('md.cfg', JSON.stringify({ sys: 'y28', scope: 'one', subject: 'math', mathLayout: 'sample28' }));
+    const math = { id: 'exam', date: '2026-12-20', subject: '수학', type: 'suneung', sys: 'y28', mathLayout: 'sample28',
+      score: 100, max: 100, total: 30, right: 30, wrong: [], used: 3600, limit: 6000,
+      qt: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, 120])) };
+    const school = { id: 'school', date: '2026-12-22', subject: '수학', type: 'naesin', score: 80, max: 100,
+      total: 5, right: 4, wrong: [{ q: 3 }], used: 300, limit: 600, qt: { 1: 60, 2: 60, 3: 60, 4: 60, 5: 60 } };
+    const damaged = { id: 'old', date: '2026-12-25', subject: '수학', qt: { a: 1, b: 2, c: 3, d: 4, e: 5 } };
+    localStorage.setItem('md.records', JSON.stringify([math, school, damaged]));
+  });
+  await practice.goto(base + '/#setup');
+  await practice.click('.stage-aid summary');
+  assert.match(await practice.innerText('#lastline'), /100\/100점/);
+  await practice.selectOption('[name=mathLayout]', 'practice');
+  assert.equal(await practice.isVisible('#lastline'), false);
+  assert.equal(await practice.isVisible('#cpfill'), false);
+  await practice.selectOption('[name=mathLayout]', 'sample28');
+  await practice.click('#cpfill');
+  assert.equal(await practice.inputValue(input), '15번 30분, 23번 46분');
+  await practice.close();
   // 저장된 로그인 정보로 먼저 화면을 연 뒤 같은 학생의 계정 확인이 끝나는 경우입니다.
   for (const view of ['setup', 'ex-pace']) {
     const page = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' });

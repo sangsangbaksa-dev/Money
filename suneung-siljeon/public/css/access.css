@@ -1,11 +1,11 @@
 /* 공개 입구와 회원가입. 인증 대기·복구·계정 설정은 기존 화면을 사용합니다. */
-body.guest[data-view=account]:has(.access-box){background:var(--card)}
+body.guest[data-view=account].auth-entry{background:var(--card)}
 body[data-view=account],body[data-view=welcome]{--access-blue:#2852ee;--access-paper:#f3f6ff;--access-ink:#121f43}
-body.guest[data-view=account] #app:has(.access-box){
+body.guest[data-view=account].auth-entry #app{
   max-width:1144px; min-height:100vh;min-height:100svh;padding:0 clamp(20px,4.4vw,56px) max(16px,env(safe-area-inset-bottom));
   display:grid;grid-template-rows:auto 1fr auto;align-items:center
 }
-body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
+body.guest[data-view=account].auth-entry #app.enter>*{animation:none}
 .access-nav,.access-name,.access-demo,.access-sample{display:flex;align-items:center;text-decoration:none}
 .access-nav{padding:calc(18px + env(safe-area-inset-top)) 0 24px;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .access-name{color:var(--ink);font-size:22px;gap:9px;letter-spacing:-.055em;font-weight:850;min-height:44px}
@@ -65,13 +65,13 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-form .btn:focus-visible,.access-form button:focus-visible{outline:3px solid var(--acctx);outline-offset:3px}
 .access-sample:focus-visible{outline:3px solid var(--access-blue);outline-offset:4px}
 .access-form .auth-note{margin:0!important}
-body.guest #app:has(.access-box)>.foot{margin:28px 0 0;color:var(--ink3);line-height:2;font-size:13px;text-align:center}
-body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-decoration:none}
+body.auth-entry[data-view=account] #app>.foot{margin:28px 0 0;color:var(--ink3);line-height:2;font-size:13px;text-align:center}
+body.auth-entry[data-view=account] #app>.foot a{padding:9px;color:var(--ink2);text-decoration:none}
 @media (hover:hover){
   .access-sample:hover{box-shadow:0 10px 24px #14398622}
   .access-sample:hover svg,.access-demo:hover svg,.access-form .btn:hover svg{transform:translateX(3px)}
   .access-tabs button:hover,.access-pass button:hover{color:var(--acctx)}
-  body.guest #app:has(.access-box)>.foot a:hover{text-decoration:underline}
+  body.auth-entry[data-view=account] #app>.foot a:hover{text-decoration:underline}
 }
 @media (min-width:760px){
   .access-nav .access-demo{display:none}
@@ -83,7 +83,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-form #access-panel{gap:10px}
   #auth .access-field input{min-height:44px;padding-block:9px}
   .access-buddy{max-width:255px}
-  body.guest #app:has(.access-box)>.foot{margin-top:14px}
+  body.auth-entry[data-view=account] #app>.foot{margin-top:14px}
 }
 @media (max-width:910px) and (min-width:760px){
   .access-box{gap:32px}
@@ -94,7 +94,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-sample .ic{width:38px;height:38px;padding:9px}
 }
 @media (max-width:759px){
-  body.guest[data-view=account] #app:has(.access-box){max-width:510px;align-content:start;grid-template-rows:auto auto auto}
+  body.guest[data-view=account].auth-entry #app{max-width:510px;align-content:start;grid-template-rows:auto auto auto}
   .access-demo{border-radius:12px;min-height:44px;font-size:14px;padding-inline:12px;background:var(--accsoft)}
   .access-nav{padding:calc(11px + env(safe-area-inset-top)) 0 15px}
   .access-name{font-size:20px;gap:7px}
@@ -107,11 +107,11 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-intro>.access-mini{display:block;width:clamp(50px,18vw,76px);aspect-ratio:1;flex:none}
   .access-intro h1{font-size:clamp(21px,6vw,25px)}
   .access-intro p{font-size:14px}
-  body.guest #app:has(.access-box)>.foot{margin-top:23px;font-size:12px}
-  body.guest #app:has(.access-box)>.foot a{padding-inline:4px}
+  body.auth-entry[data-view=account] #app>.foot{margin-top:23px;font-size:12px}
+  body.auth-entry[data-view=account] #app>.foot a{padding-inline:4px}
 }
 @media(max-width:374px){
-  body.guest[data-view=account] #app:has(.access-box){padding-inline:14px}
+  body.guest[data-view=account].auth-entry #app{padding-inline:14px}
   .access-intro>.access-mini{width:48px}
   .access-intro p{font-size:13px}
   .access-nav{padding-bottom:10px}
@@ -129,7 +129,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-intro p{margin:2px 0 0;font-size:13px}
 }
 @media(max-width:319px){
-  body.guest[data-view=account] #app:has(.access-box){padding-inline:10px}
+  body.guest[data-view=account].auth-entry #app{padding-inline:10px}
   .access-intro>.access-mini{display:none}
   .access-nav .access-demo{justify-content:center}
   .access-nav .access-demo,.access-nav .btn{flex-grow:1}
@@ -138,7 +138,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-form .btn.pri{padding-inline:4px;gap:4px}
   .access-form .access-field input{min-width:0}
   .access-form .access-agree{font-size:13px;align-items:flex-start}
-  body.guest #app:has(.access-box)>.foot a{display:inline-block}
+  body.auth-entry[data-view=account] #app>.foot a{display:inline-block}
 }
 @media(prefers-color-scheme:dark){
   .access-poster{background:linear-gradient(148deg,#182e5b,#234794 72%,#1d386e);color:#fff}

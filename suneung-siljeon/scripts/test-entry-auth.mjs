@@ -51,6 +51,7 @@ function fixture({ cached, session, eventFirst, login = 'student', pending, work
     },
     async signInWithPassword({ email }) {
       calls.push('login');
+      if (email === 'unverified@example.invalid') return { error: { message: 'Email not confirmed' } };
       if (email === 'wrong@example.invalid') return { error: { message: 'Invalid login credentials' } };
       send('SIGNED_IN', login);
       return { data: { session: current } };
@@ -258,8 +259,12 @@ check('지금부터 연습은 로그인 후에도 직접 시작', '?practice=fou
   assert.equal(new URL(p.url()).search, '');
 });
 check('인증 메일 대기·재발송 후 같은 탭 복귀와 외부 로그아웃', practice, { pending: true }, async p => {
+  const hasFormStyle = () => p.evaluate(() => document.body.classList.contains('auth-entry'));
+  assert.equal(await hasFormStyle(), true);
   await submit(p, true);
   await p.click('#resend');
+  assert.equal(await hasFormStyle(), false, '인증 대기 화면에는 가입 폼 전용 스타일을 해제');
+  assert.match(await p.innerText('#mail-status'), /다시 보냈습니다/);
   assert.deepEqual(await calls(p), ['signup:student', 'resend']);
   await view(p, 'account');
   await signal(p, 'SIGNED_IN', 'student');
@@ -268,9 +273,49 @@ check('인증 메일 대기·재발송 후 같은 탭 복귀와 외부 로그아
   await view(p, 'account');
   assert.equal(await p.locator('#resend').count(), 0, '이전 가입자의 인증 메일 대기가 남음');
   assert.equal(await p.inputValue('body.guest #auth [name=email]'), '');
+  assert.equal(await hasFormStyle(), true, '로그아웃하면 비회원 폼 전용 스타일 복원');
   await signal(p, 'SIGNED_IN', 'academy');
   await view(p, 'academy');
   await p.waitForSelector('.achero'); // 학원 화면 모듈은 열 때 받습니다.
+});
+check('다른 기기에서 메일 확인 후 로그인하면 고른 시험으로 복귀', practice, { pending: true }, async p => {
+  await p.setViewportSize({ width: 320, height: 568 });
+  await submit(p, true);
+  assert.match(await p.innerText('.auth-card'), /2028 통합사회 연습/);
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H1');
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.deepEqual(await calls(p), ['signup:student']);
+  await p.press('#verified-login', 'Enter');
+  assert.equal(await selected(p), 'in');
+  assert.equal(await p.inputValue('#auth [name=email]'), email);
+  assert.equal(await p.inputValue('#auth [name=pw]'), '');
+  assert.equal(await p.evaluate(() => document.activeElement.name), 'pw');
+  await p.fill('#auth [name=pw]', pw);
+  await p.press('#auth [name=pw]', 'Enter');
+  await transfer(p);
+  assert.deepEqual(await calls(p), ['signup:student', 'login']);
+});
+check('등록 메일 변경 시 직접 고른 학원 계정만 유지', '#account', { pending: true }, async p => {
+  await p.check('[name=kind][value=academy]');
+  await submit(p, true);
+  assert.match(await p.innerText('.auth-card'), /학원 관리/);
+  await p.click('#back');
+  assert.equal(await selected(p), 'up');
+  assert.ok(await p.isChecked('[name=kind][value=academy]'));
+  for (const name of ['email', 'pw', 'pw2']) assert.equal(await p.inputValue('[name=' + name + ']'), '');
+  assert.ok(!await p.isChecked('[name=agree]'));
+  assert.equal(await p.evaluate(() => document.activeElement.name), 'email');
+  assert.deepEqual(await calls(p), ['signup:academy']);
+});
+check('미인증 로그인에서도 이메일을 바꿀 수 있음', '?auth=login#home', {}, async p => {
+  await submit(p, false, 'unverified@example.invalid');
+  await p.click('#back');
+  assert.equal(await selected(p), 'in');
+  assert.equal(await p.inputValue('[name=email]'), '');
+  await submit(p);
+  await view(p, 'home');
+  assert.deepEqual(await calls(p), ['login', 'login']);
 });
 check('복구는 실전 진입보다 먼저 처리', practice, {}, async p => {
   await p.setViewportSize({ width: 820, height: 1180 });
@@ -292,6 +337,20 @@ check('복구 중 세션 종료 시 비밀번호 변경 화면 해제', '#accoun
   await p.waitForSelector('#newpw');
   await signal(p, 'SIGNED_OUT');
   assert.equal(await p.locator('body.guest #auth').count(), 1);
+});
+check('예시 리포트에서 가입하면 예시 정보 없이 학원용으로 이동', '?demo=parent&ref=lesson#acdemo', {}, async p => {
+  await p.locator('[data-pr]').first().click();
+  await p.fill('#acnote', '시범 상담문만');
+  await p.click('#acdemoback');
+  await view(p, 'account');
+  assert.ok(await p.isChecked('[name=kind][value=academy]'));
+  assert.equal(await p.inputValue('#auth [name=name]'), '');
+  assert.equal(new URL(p.url()).search, '?ref=lesson');
+  await submit(p, true);
+  await view(p, 'academy');
+  await p.waitForSelector('.achero');
+  assert.deepEqual(await calls(p), ['signup:academy']);
+  assert.ok(await p.evaluate(() => !/시범 상담문만|demo-s\d|예시 학원/.test(JSON.stringify([localStorage, sessionStorage]))));
 });
 check('학원 가입 시 학원 계정 선택과 학생 화면 제한', '#academy', {}, async p => {
   assert.ok(await p.isChecked('[name=kind][value=academy]'));

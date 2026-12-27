@@ -6,7 +6,7 @@ import { required, userId } from '../lib/account.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { cardLibrary } from './card-library.js';
+import { bindCardChoices, cardLibrary, deckBar, editingChanged, rememberDrafts } from './card-library.js';
 import { bindQuiz, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
@@ -37,7 +37,7 @@ export function fcAdd(list, deck = '') {
   fcSave(d); return ok.length;
 }
 export const fcIvl = n => (n ? `${n}일` : '오늘');
-const blank = () => ({ deck: '', tab: 'study', q: null, day: '', i: 0, show: false, edit: null, ai: null, find: '', page: 0, last: null });
+const blank = () => ({ deck: '', tab: 'study', q: null, day: '', i: 0, show: false, edit: null, drafts: {}, ai: null, find: '', page: 0, last: null });
 export let fc = blank();
 let sameOwner = accountGuard();
 
@@ -80,11 +80,26 @@ export function openCards() {
   if (required && owner && owner !== JSON.stringify(userId())) return clearCards();
   if (!cardReady()) sameOwner = accountGuard();
   fc.q = null; fc.show = false;
-  if (!$('.fcedit [data-sv]')) fc.edit = null;
+  if (!$('.fcdeck')) { fc.edit = null; fc.drafts = {}; }
   cards();
+}
+function showFace() {
+  cards();
+  const face = $('#fcflip');
+  if (!face) return ($('#fcagain') || $('#fcundo'))?.focus();
+  face.focus({ preventScroll: true });
+  if (!face.getBoundingClientRect) return;
+  const grades = $('.fcbtns')?.getBoundingClientRect(), limit = ($('#tabs')?.getBoundingClientRect().top || innerHeight) - 10;
+  // 뒤집는 애니메이션 중에는 회전하지 않는 채점 버튼을 기준으로 높이를 잽니다.
+  const top = grades ? grades.top - parseFloat(getComputedStyle(face.parentElement).rowGap) - face.offsetHeight : face.getBoundingClientRect().top;
+  const bottom = grades?.bottom ?? top + face.offsetHeight;
+  const start = top + (grades && bottom - top > limit - 10 ? $('.fca', face).offsetTop : 0);
+  const delta = Math.min(start - 10, Math.max(0, bottom - limit));
+  if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
 }
 export function cards() {
   if (!cardReady()) return;
+  rememberDrafts(fc);
   const d = fcData(), current = sameOwner;
   if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
   const sameDeck = (x, id) => !id || unchanged(d.decks, x.decks, id);
@@ -112,8 +127,8 @@ export function cards() {
     } else body = `<div class="card fccard">
       <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
-      <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">눌러서 답 보기 · Space</span>'}</button>
-      ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center">키보드 1~4로도 선택할 수 있습니다.</p>` : undo}
+      <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite" aria-expanded="${fc.show}"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">답 보기<span class="fckey"> · Space</span></span>'}</button>
+      ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center fckey">키보드 1~4로도 선택할 수 있습니다.</p>` : undo}
     </div>`;
     // 하루 장수를 넘은 새 카드는 사라진 것이 아니라 내일부터 나온다고 알려 줘요
     if (wait || inDeck.some(c => c.first === today() || (!c.reps && !c.lapses))) body += `<div class="fcquota"><label for="fcquota">하루에 새로 볼 카드</label><select id="fcquota">${NEW_LIMITS.map(n => `<option value="${n}" ${n === fcCap() ? 'selected' : ''}>${n ? `${n}장` : '제한 없음'}</option>`).join('')}</select>${wait ? `<p class="muted">${fcWait()}</p>` : ''}</div>`;
@@ -134,18 +149,15 @@ export function cards() {
         <div class="row"><button class="btn" id="fcdrop">버리기</button><button class="btn pri" id="fcput">고른 카드 추가</button></div></div>` : ''}
     </section>`;
   }
-  // 목록 단추(고치기·지우기)를 눌러 다시 그려도 카드 추가 칸에 적던 글은 남겨요
-  const kept = ['fcadd', 'fcbulk'].flatMap(id => $$(`#${id} textarea, #${id} select`).filter(e => (e.options ? !e.options[e.selectedIndex]?.defaultSelected : e.value)).map(e => [id, e.name, e.value]));
-  app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? esc(dn(deck)) + ' ' : '전체 '}${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
-  <div class="chips fcdeck"><button class="chipb ${!deck ? 'on' : ''}" data-dk="" aria-pressed="${!deck}">전체</button>${d.decks.map(x => `<button class="chipb ${x.id === deck ? 'on' : ''}" data-dk="${esc(x.id)}" aria-pressed="${x.id === deck}">${esc(x.name)}</button>`).join('')}<button class="chipb" id="fcnew">+ 새 덱</button></div>
-  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습 ${due.length}</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
+  app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? '총' : '전체'} ${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
+  ${deckBar(d.decks, deck)}
+  <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
   ${body}${oldWords()}`;
-  kept.forEach(([id, name, v]) => { const e = $(`#${id} [name=${name}]`); if (e) e.value = v; });
-  const reset = () => { endQuiz(); fc.q = null; fc.edit = null; fc.page = 0; cards(); };
-  $$('[data-dk]').forEach(b => b.onclick = () => { fc.deck = b.dataset.dk; reset(); });
-  $$('[data-ft]').forEach(b => b.onclick = () => { fc.tab = b.dataset.ft; reset(); });
+  const reset = () => { endQuiz(); fc.q = null; fc.page = 0; cards(); };
+  bindCardChoices(fc, reset);
   $('#fcnew').onclick = event => {
     const trigger = event.currentTarget;
+    if (trigger.disabled || trigger.hidden || !active(trigger)) return;
     const dl = document.createElement('div'); dl.className = 'dlg';
     dl.innerHTML = `<form class="dlgbox form" role="dialog" aria-modal="true" aria-labelledby="fcnewh"><h3 id="fcnewh">새 덱 만들기</h3><input name="n" maxlength="20" placeholder="예: 영단어 Day 1" aria-label="덱 이름"><div class="dlgact"><button type="button" class="btn" data-x>취소</button><button class="btn pri">만들기</button></div></form>`;
     document.body.append(dl); $('input', dl).focus(); dl.cancel = () => $('#fcnew')?.focus({ preventScroll: true }); // 닫으면 누르던 단추로
@@ -158,9 +170,9 @@ export function cards() {
     };
   };
   if (fc.tab === 'study') {
-    $('#fcflip') && ($('#fcflip').onclick = () => { fc.show = !fc.show; cards(); });
+    $('#fcflip') && ($('#fcflip').onclick = () => { fc.show = !fc.show; showFace(); });
     $('#fcquota') && ($('#fcquota').onchange = () => { store.set('cardNew', newLimit(+$('#fcquota').value)); fc.q = null; cards(); $('#fcquota')?.focus({ preventScroll: true }); });
-    $('#fcagain') && ($('#fcagain').onclick = () => { fc.q = null; cards(); });
+    $('#fcagain') && ($('#fcagain').onclick = () => { fc.q = null; showFace(); });
     // 잘못 누른 채점 되돌리기: 채점하기 전 카드로 돌려놓고 답을 띄워 다시 고르게 해요. 그사이 바뀐 카드는 건드리지 않아요
     $('#fcundo') && ($('#fcundo').onclick = () => {
       const l = fc.last, x = fcData(), k = x.cards.findIndex(c => c.id === l?.was.id); fc.last = null;
@@ -168,7 +180,7 @@ export function cards() {
       x.cards[k] = l.was; fcSave(x);
       if (l.again && fc.q.at(-1) === l.was.id) fc.q.pop(); // '다시'를 눌러 맨 뒤에 붙인 것
       fc.i = l.i; if (fc.q[l.i] !== l.was.id) fc.q.splice(l.i, 0, l.was.id);
-      fc.show = true; cards();
+      fc.show = true; showFace();
     });
     const reviewed = d.cards.find(c => c.id === fc.q?.[fc.i]), reviewDay = fc.day;
     $$('[data-g]').forEach(b => b.onclick = () => {
@@ -177,12 +189,12 @@ export function cards() {
       // 답을 띄운 뒤 다른 탭에서 채점·수정·삭제된 카드는 예전 평점으로 덮지 않습니다.
       if (k < 0 || !reviewed || reviewDay !== today() || fc.q?.[fc.i] !== reviewed.id
           || x.cards[k].due > today() || JSON.stringify(x.cards[k]) !== JSON.stringify(reviewed)) {
-        fc.show = false; cards(); return toast('카드가 변경되었습니다. 다시 확인해 주세요.');
+        fc.show = false; showFace(); return toast('카드가 변경되었습니다. 다시 확인해 주세요.');
       }
       const g = +b.dataset.g, was = x.cards[k]; x.cards[k] = fcGrade(was, g); fcSave(x);
       fc.last = { was, now: JSON.stringify(x.cards[k]), i: fc.i, again: g === 0, current };
       if (g === 0) fc.q.push(x.cards[k].id);
-      fc.i++; fc.show = false; cards();
+      fc.i++; fc.show = false; showFace();
       if (fc.i >= fc.q.length) toast('오늘 복습을 모두 마쳤습니다.');
     });
   } else if (fc.tab === 'quiz') bindQuiz();
@@ -222,6 +234,7 @@ export function cards() {
       const b = e.target.closest('[data-ed],[data-cx],[data-del]'); if (!b) return;
       if (b.dataset.ed != null) {
         const id = b.dataset.ed;
+        if (editingChanged(fc.edit) && (!(await ask('수정 중인 내용을 버리고 다른 카드를 고치시겠습니까?', '버리기', '계속 수정')) || !active(b))) return;
         if (!unchanged(d.cards, fcData().cards, id, true)) return conflict();
         // 다른 카드를 추가하거나 지워도 비교 기준은 편집 시작 시점입니다.
         fc.edit = { id, cards: d.cards.filter(c => c.id === id), decks: d.decks };
@@ -249,6 +262,7 @@ export function cards() {
       if (!active(trigger)) return;
       const x = fcData();
       if (!sameDeck(x, deck) || JSON.stringify(inDeck) !== JSON.stringify(x.cards.filter(c => c.deck === deck))) return conflict();
+      if (fc.edit?.cards[0].deck === deck) fc.edit = null;
       x.decks = x.decks.filter(k => k.id !== deck); x.cards = x.cards.filter(c => c.deck !== deck); fcSave(x); fc.deck = ''; reset();
     });
   } else {

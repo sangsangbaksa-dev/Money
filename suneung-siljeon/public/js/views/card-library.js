@@ -1,6 +1,59 @@
-import { $, dayText, esc, today } from '../core/util.js';
+import { $, $$, dayText, esc, today } from '../core/util.js';
 
 const PAGE = 50;
+
+export function deckBar(decks, selected) {
+  const all = [{ id: '', name: '전체' }, ...decks];
+  const compact = decks.length > 2 || decks.some(d => [...d.name].length > 8);
+  const choices = compact
+    ? `<select id="fcdecksel" aria-label="덱 선택">${all.map(d => `<option value="${esc(d.id)}" ${d.id === selected ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`
+    : all.map(d => `<button class="chipb ${d.id === selected ? 'on' : ''}" data-dk="${esc(d.id)}" aria-pressed="${d.id === selected}">${esc(d.name)}</button>`).join('');
+  return `<div class="chips fcdeck">${choices}<button class="chipb" id="fcnew">+ 새 덱</button></div>`;
+}
+
+export function bindCardChoices(fc, reset) {
+  const selectDeck = id => {
+    if (id === fc.deck) return;
+    fc.deck = id; reset();
+    ($('#fcdecksel') || $$('[data-dk]').find(b => b.dataset.dk === fc.deck))?.focus({ preventScroll: true });
+  };
+  const menu = $('#fcdecksel');
+  if (menu) menu.onchange = () => selectDeck(menu.value);
+  $$('[data-dk]').forEach(b => b.onclick = () => selectDeck(b.dataset.dk));
+  $$('[data-ft]').forEach(b => b.onclick = () => {
+    if (b.dataset.ft === fc.tab) return;
+    fc.tab = b.dataset.ft; reset();
+    $$('.seg [data-ft]').find(t => t.dataset.ft === fc.tab)?.focus({ preventScroll: true });
+  });
+}
+
+// 입력한 글이 있으면 저장할 덱도 함께 보관합니다. 빈 폼은 새로 선택한 덱을 따릅니다.
+const fields = form => Object.fromEntries($$('textarea,select', form).map(el => [el.name, el.value]));
+export function rememberDrafts(fc) {
+  for (const id of ['fcadd', 'fcbulk']) {
+    const form = $('#' + id);
+    if (form) fc.drafts[id] = $$('textarea', form).some(el => el.value) ? fields(form) : null;
+  }
+  const editor = $('.fcedit [data-sv]');
+  if (editor && editor.dataset.sv === fc.edit?.id) fc.edit.values = fields(editor);
+}
+
+export function editingChanged(edit) {
+  const form = $('.fcedit [data-sv]');
+  if (!edit || !form) return false;
+  return Object.entries(fields(form)).some(([key, value]) => edit.cards[0][key] !== value);
+}
+
+function fillDraft(form, draft) {
+  if (!form || !draft) return;
+  for (const el of $$('textarea,select', form)) {
+    // 다른 기기에서 덱이 삭제된 경우 기본 덱으로 바뀐 채 저장되지 않도록 합니다.
+    if (el.name === 'deck' && ![...el.options].some(o => o.value === draft.deck)) {
+      const option = new Option('덱 다시 선택', draft.deck); option.disabled = true; el.add(option);
+    }
+    el.value = draft[el.name];
+  }
+}
 
 function cardList(fc, inDeck, row) {
   const q = fc.find.trim().toLowerCase();
@@ -12,7 +65,9 @@ function cardList(fc, inDeck, row) {
     const a = i * PAGE + 1, b = Math.min(n, (i + 1) * PAGE);
     return `<option value="${i}" ${i === fc.page ? 'selected' : ''}>${a === b ? a : `${a}~${b}`}</option>`;
   }).join('');
-  const rows = found.slice(fc.page * PAGE, (fc.page + 1) * PAGE).map(row).join('');
+  const visible = found.slice(fc.page * PAGE, (fc.page + 1) * PAGE);
+  if (fc.edit && !visible.some(c => c.id === fc.edit.id)) visible.unshift(fc.edit.cards[0]);
+  const rows = visible.map(row).join('');
   const footer = !n ? `<p class="muted">${inDeck.length ? '앞면이나 뒷면의 다른 단어로 검색해 주세요.' : '아직 카드가 없습니다.'}</p>`
     : pages < 2 ? '' : `<div class="row"><button class="btn" data-step="-1" ${fc.page ? '' : 'disabled'}>이전</button><button class="btn" data-step="1" ${fc.page + 1 < pages ? '' : 'disabled'}>다음</button></div>`;
   return { title, ranges, rows, footer };
@@ -47,13 +102,15 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now }) {
 
   function bind() {
     const ul = $('.fclist'), ff = $('#fcfind'), page = $('#fcpage'), more = $('#fcmore');
-    // 목록 밖으로 밀린 편집 칸은 맨 앞에 두고, 검색 결과 수에는 더하지 않습니다.
+    for (const id of ['fcadd', 'fcbulk']) fillDraft($('#' + id), fc.drafts[id]);
+    // 검색할 때는 편집 중인 입력 칸을 새로 만들지 않고 그대로 옮깁니다.
     const restore = keep => {
       if (!keep) return;
       const slot = $('li.fcedit', ul);
       if (slot) slot.replaceWith(keep); else ul.prepend(keep);
     };
     if (editor && editor.dataset.sv === fc.edit?.id) restore(editor.closest('li'));
+    else fillDraft($('[data-sv]', ul), fc.edit?.values);
     // 한글을 조합하는 검색 칸은 그대로 두고 목록만 바꿉니다.
     const list = () => {
       const keep = $('li.fcedit', ul), { title, ranges, rows, footer } = cardList(fc, inDeck, row);

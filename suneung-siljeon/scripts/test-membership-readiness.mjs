@@ -20,8 +20,8 @@ try {
   const errors = [], unexpected = [];
   const freePlan = { data: { plan: 'free', pro_until: null } };
   const unavailable = { error: { message: '가상 네트워크 오류' } };
-  let reply = freePlan;
-  await context.exposeFunction('readTestPlan', () => reply);
+  let reply = freePlan, profileReads = 0;
+  await context.exposeFunction('readTestPlan', () => { profileReads++; return reply; });
   await context.route('**/*', async route => {
     const u = new URL(route.request().url());
     if (u.hostname === 'esm.sh') return route.fulfill({
@@ -268,14 +268,107 @@ try {
     assert.equal(await p.evaluate(async k => (await import('/js/lib/account.js')).isSyncKey(k), k), false);
   }
   assert.doesNotMatch(JSON.stringify(backup.data), /sample@example\.test|가상수험생|가상 필적확인 문구|12345618/);
+  // 고정 응답만 사용합니다. 화면을 떠나지 않아도 두 안내와 입력 내용이 맞아야 합니다.
+  const endpoint = site + '/api/ai', renewed = pro(end + 86400e3);
+  const checkLeft = async left => {
+    assert.equal(await p.innerText('.ptitle p'), '오늘 ' + left + '번 남음');
+    const hint = left ? '오늘 ' + left + '번 남음' : '오늘 횟수를 모두 사용했습니다';
+    assert.ok((await p.innerText('.aifollow small')).startsWith(hint));
+  };
+  reply = freePlan;
+  await refresh();
+  await go('ai');
+  await p.evaluate(() => { window.MK_THINK_MS = 0; });
+  await p.route(endpoint, route => route.fulfill({ json: { text: '가상 풀이' } }), { times: 1 });
+  await p.fill('#askq', '가상 질문');
+  await p.click('#aiask');
+  await p.waitForSelector('.aifollow small');
+  await checkLeft(5);
+  await p.click('#aiask');
+  await p.waitForSelector('#aiask:not([disabled])');
+  await checkLeft(5); // 같은 답을 다시 보면 횟수를 쓰지 않습니다.
+
+  const pending = [];
+  await p.route(endpoint, async route => {
+    const hold = pending.shift();
+    assert.ok(hold, '예정하지 않은 요청이 없어야 합니다.');
+    await route.fulfill(await hold);
+  });
+  const deferReply = async (button, result) => {
+    let resume;
+    pending.push(new Promise(ok => { resume = () => ok(result); }));
+    await Promise.all([p.waitForRequest(endpoint), p.click(button)]);
+    return async () => { resume(); await p.waitForSelector(button + ':not([disabled])'); };
+  };
+  const limitDuringChange = async (cap, next, left) => {
+    const text = '이용 횟수 확인 ' + cap;
+    await p.fill('#askq', text);
+    const finish = await deferReply('#aiask', { status: 429, json: { reason: 'user', cap, error: '가상 한도' } });
+    reply = next;
+    await refresh();
+    await finish();
+    await checkLeft(left);
+    assert.equal(await p.inputValue('#askq'), text);
+    assert.equal(await p.locator('.dlg').count(), 0);
+  };
+  // 일반 한도보다 낮은 서버 한도는 같은 이용 기간에 적용하고, 갱신하면 실제 사용량만 이어받습니다.
+  await limitDuringChange(6, freePlan, 0);
+  assert.deepEqual(await state(), ['free', 6, 0]);
+  await p.click('#aiask'); // 소진한 뒤에는 추가 요청이나 구독 권유를 보내지 않습니다.
+  await p.waitForSelector('#aiask:not([disabled])');
+  assert.equal(await p.locator('.dlg').count(), 0);
+  // 결제 확인을 연달아 누른 뒤 다른 화면에서 질문을 쓰는 동안 구독이 활성화됩니다.
+  await go('plus');
+  const readsBefore = profileReads;
+  let confirmPlan;
+  reply = new Promise(ok => { confirmPlan = ok; });
+  await p.evaluate(() => {
+    window.planEvents = [];
+    addEventListener('md-plan', e => window.planEvents.push(e.constructor === Event && !('detail' in e)));
+  });
+  await p.dblclick('#paid');
+  await p.waitForSelector('#paid:disabled');
+  await go('ai');
+  await p.fill('#askq', '확인 중인 질문');
+  await p.fill('.aifollow input', '이어 묻던 질문');
+  await checkLeft(0);
+  confirmPlan(renewed);
+  await p.waitForFunction(() => document.querySelector('[data-ai-left]')?.textContent === '34');
+  await checkLeft(34);
+  assert.equal(await p.inputValue('#askq'), '확인 중인 질문');
+  assert.equal(await p.inputValue('.aifollow input'), '이어 묻던 질문');
+  assert.ok(await p.locator('.aifollow input').evaluate(el => el === document.activeElement));
+  assert.equal(profileReads, readsBefore + 1, '중복 클릭해도 구독 상태는 한 번만 조회합니다.');
+  assert.deepEqual(await p.evaluate(() => window.planEvents), [true], '내용 없는 이벤트 한 번으로 갱신합니다.');
+  reply = renewed;
+  assert.deepEqual(await state(), ['pro', 40, 34]);
+  await limitDuringChange(10, renewed, 0);
+  reply = pro(end + 2 * 86400e3);
+  await refresh();
+  assert.deepEqual(await state(), ['pro', 40, 30]);
+  reply = freePlan;
+  await refresh();
+  // 마지막 한 건의 성공보다 다음 요청의 한도 안내가 먼저 와도 중복 집계하지 않습니다.
+  await p.evaluate(() => localStorage.setItem('md.aiUse', JSON.stringify({ d: '2026-12-28', n: 9 })));
+  await p.fill('.aifollow input', '가상 추가 질문');
+  const finishLast = await deferReply('.aifollow button', { json: { text: '가상 마지막 풀이' } });
+  await limitDuringChange(10, renewed, 30);
+  await finishLast();
+  await p.waitForSelector('.aifqa');
+  await checkLeft(30);
+  await limitDuringChange(40, freePlan, 0);
+  reply = renewed;
+  await refresh();
+  assert.deepEqual(await state(), ['pro', 40, 0], '구독을 복원해도 이미 쓴 40회를 되돌리지 않습니다.');
+
   await p.evaluate(async () => (await import('/js/lib/account.js')).signOut());
   assert.ok(await p.evaluate(async () => {
     const acct = await import('/js/lib/account.js');
-    return !acct.currentUser() && !acct.isPro() && !acct.checkoutUrl() && !localStorage.getItem('md.proCache');
-  }), '로그아웃 뒤에는 이전 구독과 결제 링크가 남지 않아야 합니다.');
+    return !acct.currentUser() && !acct.isPro() && !acct.checkoutUrl() && !localStorage.getItem('md.proCache') && !localStorage.getItem('md.aiUse');
+  }), '로그아웃 뒤에는 이전 구독, 사용 횟수와 결제 링크가 남지 않아야 합니다.');
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  console.log('MEMBERSHIP OK · 무료 응시·복원·채점, 결제 링크 최소화·중복 방지, 탭 간 구독 확인·오류·만료·갱신, 기록·백업 및 로그아웃');
+  console.log('MEMBERSHIP OK · 무료 응시·복원·채점, 결제 링크 최소화·중복 방지, 탭 간 구독 확인·오류·만료·갱신, 기록·백업·잔여 횟수 및 로그아웃');
 } finally {
   await browser.close();
 }

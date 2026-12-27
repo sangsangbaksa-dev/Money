@@ -1,24 +1,18 @@
-import {gradeRecoveries} from '../exam/draft.js';
-import {memoDrafts} from '../lib/note-memo-recovery.js';
-import { runSync, store, syncProblem } from '../core/store.js';
-import { S } from '../core/state.js';
 import { onNavigate } from '../core/router.js';
-import { ask, head, toast } from '../core/ui.js';
+import { toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
-import { plusState } from '../services/ai.js';
-import { paperCount } from '../lib/paper.js';
-import { setTheme, themeOf, THEMES } from '../core/theme.js';
-import { hasNext, ungraded } from '../exam/resume.js';
 import { accessView, practiceLabel } from '../core/entry.js';
 import { mascot3d } from '../widgets/mascot3d.js';
+import { settings, bindSettings } from './account-settings.js';
+
 const acadWant = () => accessView() === 'academy';
 const formKind = f => f.elements.kind?.value || f.dataset.kind || (acadWant() ? 'academy' : 'student');
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
 // 계정 서버가 연결되면 로그인해야 앱을 써요. 기록은 계정에 저장돼서 어느 기기에서 로그인해도 이어져요.
 // 탭은 화면을 처음 그릴 때 정합니다(mode가 비어 있을 때). 로그인이 풀린 기기에 회원가입부터 보이면 새 계정을 만들어 기기 사본이 지워질 수 있습니다.
-let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' : '', pending = '', unverified = false;
+let mode = new URLSearchParams(location.search).get('auth') === 'login' ? 'in' : '', pending;
 // 인증·재설정 메일의 링크가 만료됐으면 서버가 주소에 오류를 붙여 돌려보냅니다. 아무 말 없이 가입 화면만 보이지 않게 알려 줍니다.
 let linkFail = acct.configured && !acct.signedIn() && [location.hash.slice(1), location.search].some(s => /(?:^|[?&])error(?:_code)?=/.test(s));
 if (linkFail) try { history.replaceState(history.state, '', location.pathname + '#account'); } catch {}
@@ -30,26 +24,13 @@ const endTrip = () => { try { sessionStorage.removeItem(SOCIAL_KEY); } catch {} 
 const socialFail = linkFail && !!socialTrip(); if (linkFail) endTrip();
 acct.onAuth(u => {
   if (!u) return;
-  pending = mode = ''; unverified = linkFail = false; stopWaiting();
+  pending = null; mode = ''; linkFail = false;
   const trip = socialTrip(); endTrip();
   if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(() => { if (trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
 });
-// 인증 메일을 다른 기기에서 눌러도 이 화면이 스스로 로그인하도록 가끔 다시 확인합니다.
-// 비밀번호는 이 화면이 떠 있는 동안 메모리에만 두고, 로그인하거나 화면을 떠나거나 10분이 지나면 지웁니다.
-let waiting = null;
-function stopWaiting() { if (waiting) clearInterval(waiting.timer); waiting = null; }
-async function checkVerified() {
-  const w = waiting;
-  if (!w || w.busy || document.visibilityState !== 'visible') return;
-  if (Date.now() > w.until || document.body.dataset.view !== 'account' || !pending || acct.signedIn()) return stopWaiting();
-  w.busy = true;
-  try { await acct.signIn(w.email, w.pw); } catch (x) { if (!/not confirmed|fetch|network|rate limit|too many/i.test(String(x?.message))) stopWaiting(); } finally { w.busy = false; }
-}
-function startWaiting(email, pw) {
-  stopWaiting();
-  waiting = { email, pw, until: Date.now() + 6e5, busy: false, timer: setInterval(checkVerified, 20000) };
-}
-document.addEventListener('visibilitychange', checkVerified);
+// 인증을 기다리는 동안 비밀번호를 보관하거나 대신 로그인을 반복하지 않습니다.
+// 같은 브라우저는 인증 이벤트로 이어지고 다른 기기에서 인증한 경우 이메일만 다시 채웁니다.
+onNavigate(to => { if (to !== 'account') pending = null; });
 const terms = '<a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>';
 
 const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
@@ -68,12 +49,15 @@ function accessGuide(academy) {
   return academy ? { href: 'academy.html', title: '학원용 안내', text: '가입 없이 예시 반 둘러보기', feature: '반별 채점과 성적표' }
     : { href: '2028.html', title: '2028 시간표', text: '가입 없이 과목별 종료 시각 확인', feature: 'OMR 채점과 오답노트' };
 }
-function authForm() {
-  const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
-  const next = {
-    setup: subject || '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
+function destination() {
+  return {
+    setup: practiceLabel() || '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
     ai: '실전쌤', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
   }[accessView()];
+}
+
+function authForm() {
+  const n = acct.legacyCount(), up = mode === 'up', next = destination();
   const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면이 열립니다.` : up ? '시험 기록과 오답을 계정에 저장합니다.' : '시험 기록과 오답을 불러옵니다.';
   const pose = up ? 'cheer' : 'base';
   return `<header class="access-nav">
@@ -125,13 +109,21 @@ function authForm() {
   </section>`;
 }
 
-const sent = email => `<section class="auth"><div class="card auth-card">
-  <img src="img/mascot/happy-256.webp?v=154" width="96" height="96" alt="">
-  <h1>인증 메일 확인</h1>
-  <p>${unverified ? `아직 메일 인증을 하지 않은 계정입니다. <b>${esc(email)}</b> 주소로 받은 인증 메일의` : `<b>${esc(email)}</b> 주소로 인증 메일을 보냈습니다. 메일의`} 링크를 누르면 가입이 끝나고, 이 화면도 로그인된 첫 화면으로 바뀝니다.</p>
-  <p class="muted small">메일이 안 보이면 스팸함도 확인해 주세요.</p>
-  <div class="row"><button class="btn pri" id="resend">메일 다시 보내기</button><button class="btn" id="back">${unverified ? '로그인으로 돌아가기' : '다른 이메일로 가입'}</button></div>
-</div></section>`;
+function sent({ email, kind }) {
+  const next = kind === 'academy' ? '학원 관리' : destination();
+  return `<section class="auth"><div class="card auth-card">
+    <img src="img/mascot/happy-256.webp?v=154" width="80" height="80" alt="">
+    <h1>인증 메일 확인</h1>
+    <p><b>${esc(email)}</b><br>받은 메일에서 인증 링크를 눌러 주세요.</p>
+    <p class="muted small" id="mail-status" role="status">메일이 안 보이면 스팸함도 확인해 주세요.</p>
+    <div class="row">
+      <button class="link" id="resend">메일 다시 받기</button>
+      <button class="link" id="back">이메일 변경</button>
+    </div>
+    <p class="small">다른 기기에서 인증을 마쳤나요?<br>${next ? `로그인하면 ${esc(next)} 화면이 열립니다.` : '여기서 로그인해 주세요.'}</p>
+    <button class="btn pri" id="verified-login">인증 후 로그인</button>
+  </div></section>`;
+}
 
 const recovery = () => `<form class="card form auth-card" id="newpw">
   <h1>새 비밀번호 정하기</h1>
@@ -140,78 +132,23 @@ const recovery = () => `<form class="card form auth-card" id="newpw">
   <p class="auth-err" id="autherr" role="alert" hidden></p>
   <button class="btn pri" type="submit">비밀번호 바꾸기</button></form>`;
 
-const accessLink = '<a class="link" id="account-access" href="#plus" data-go="plus">이용 범위</a>';
-let expiryTimer;
-onNavigate(() => clearTimeout(expiryTimer));
-document.addEventListener('visibilitychange', updateAccess);
-window.addEventListener('storage', e => { if (e.key === 'md.proCache') updateAccess(); });
-
-// 이전 캐시는 구독 기한을 알 수 없습니다. 관리 링크는 남기고 이용 중이라고 단정하지 않습니다.
-// 이용 기간이 끝나도 열린 대화상자와 키보드 초점을 유지합니다.
-function updateAccess() {
-  clearTimeout(expiryTimer);
-  const link = $('#account-access');
-  if (!link) return;
-  const state = plusState(), end = Date.parse(acct.proUntil());
-  const active = state === 'pro' && Number.isFinite(end) && end > Date.now();
-  const badge = $('#account-pro');
-  if (badge) badge.textContent = active ? ' · 플러스 이용 중' : '';
-  if (state === 'open') link.textContent = '무료 이용 범위';
-  else if (state === 'free') link.textContent = '무료·플러스 비교';
-  else if (state === 'pro' && acct.portalUrl()) link.textContent = active ? '이용 범위·구독 관리' : '플러스·구독 관리';
-  else link.textContent = '플러스 이용 범위';
-  if (active) expiryTimer = setTimeout(updateAccess, Math.min(2 ** 31 - 1, Math.max(1, end - Date.now())));
-}
-
-function signedIn(u) {
-  const last = +store.get('lastSync', 0) || 0, name = acct.userName();
-  const academy = acct.kind() === 'academy';
-  const kind = academy ? '학원 계정' : acct.kind() === 'student' ? '학생 계정' : '계정 종류 미설정';
-  return `<section class="card auth-profile">
-    <div class="auth-person"><img src="img/mascot/base-128.webp?v=154" alt="" width="64" height="64">
-      <div><p>${kind}${academy ? '' : '<span id="account-pro"></span>'}</p>
-        <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
-      <button class="link" id="logout">로그아웃</button></div>
-    ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
-      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p>' + accessLink}
-    <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="link" id="kindsw">${academy ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></div>
-    <p class="muted small" id="synced">${last ? `마지막 동기화 · ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 계정과 맞추지 않았습니다.'}</p></section>`;
-}
-
-const local = () => `<div class="card auth-profile"><h3>이 기기에 저장 중</h3><p class="muted">계정 서버가 아직 연결되지 않아서 기록은 이 브라우저에만 저장됩니다. 다른 기기로 옮길 때는 분석 화면의 백업을 써 주세요.</p><div class="row"><button class="btn" data-go="records">백업하러 가기</button>${accessLink}</div></div>`;
-
 export function account() {
-  const u = acct.currentUser();
   const loggedOut = acct.configured && !acct.signedIn();
   document.body.classList.toggle('guest', loggedOut);
-  let body;
-  if (!loggedOut) pending = '';
+  if (!loggedOut) pending = null;
   if (loggedOut && !mode) mode = linkFail || acct.leftover() ? 'in' : 'up';
-  if (!acct.configured) body = local();
-  else if (acct.isRecovering()) body = recovery();
-  else if (pending && loggedOut) body = sent(pending);
-  else if (loggedOut) body = authForm();
-  else if (u) body = signedIn(u);
-  else body = '<div class="card"><p class="muted">계정을 확인하고 있습니다. 인터넷이 끊겨 있으면 이 기기에 있는 기록으로 계속 쓸 수 있습니다.</p></div>';
-  const cur = themeOf();
-  const theme = loggedOut ? '' : `<div class="card"><h3>화면 테마</h3><p class="muted">시스템을 고르면 휴대폰·컴퓨터 설정을 따릅니다. OMR 답안지는 어느 테마에서나 실제 종이처럼 밝게 보입니다.</p>
-    <div class="seg" style="margin-bottom:0" role="radiogroup" aria-label="화면 테마">${THEMES.map(([k, n]) => `<button type="button" class="${k === cur ? 'on' : ''}" role="radio" aria-checked="${k === cur}" tabindex="${k === cur ? 0 : -1}" data-theme="${k}">${n}</button>`).join('')}</div></div>`;
-  app.innerHTML = (loggedOut ? '' : head('계정·설정')) + body + theme + `<p class="foot"><a href="intro.html">수능실전 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
-  const radios = $$('.seg [data-theme]');
-  radios.forEach((b, i) => {
-    b.onclick = () => {
-      setTheme(b.dataset.theme);
-      radios.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.tabIndex = on ? 0 : -1; x.setAttribute('aria-checked', on); });
-    };
-    b.onkeydown = e => {
-      const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-      if (!delta) return;
-      e.preventDefault();
-      const to = radios[(i + delta + radios.length) % radios.length];
-      to.click(); to.focus();
-    };
+  const reset = acct.configured && acct.isRecovering();
+  // 인증 폼 여부를 본문에서 찾는 CSS는 시험 시계가 바뀔 때도 큰 답안지를 다시 검사합니다.
+  document.body.classList.toggle('auth-entry', loggedOut && !reset && !pending);
+  const body = reset ? recovery() : !loggedOut ? '' : pending ? sent(pending) : authForm();
+  app.innerHTML = (loggedOut ? body : settings(body)) + `<p class="foot"><a href="intro.html">수능실전 소개</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="terms.html">이용약관</a></p>`;
+  if (!loggedOut) bindSettings({
+    onLogout() { mode = 'in'; return acct.signOut(); },
+    refresh(selector) { account(); if (selector) refocus(selector); },
+    authMsg,
   });
-  bindAuth(); bindRecovery(); bindSent(); bindSigned(); updateAccess();
+  if (reset) bindRecovery();
+  else if (loggedOut) pending ? bindSent() : bindAuth();
 }
 
 // 누른 단추가 다시 그려지며 초점이 사라졌을 때만 돌려놓습니다. 제목으로 옮기면 화면낭독기가 바뀐 화면을 읽습니다.
@@ -248,6 +185,18 @@ function syncGuide(f) {
   prompt.textContent = academy ? '학원 계정으로 반과 채점 기록을 관리합니다.' : prompt.dataset.student;
 }
 
+function switchForm(next, kind, email, focus) {
+  mode = next; pending = null;
+  account();
+  const form = $('#auth');
+  if (!form) return;
+  form.elements.email.value = email;
+  if (form.elements.kind) form.elements.kind.value = kind;
+  else form.dataset.kind = kind;
+  syncGuide(form);
+  $(focus, form)?.focus();
+}
+
 function bindAuth() {
   const f = $('#auth'); if (!f) return;
   syncGuide(f);
@@ -263,15 +212,7 @@ function bindAuth() {
   for (const tab of tabs) {
     tab.onclick = () => {
       if (mode === tab.dataset.mode || $('button[type=submit]', f).disabled) return;
-      const email = f.elements.email.value, kind = formKind(f);
-      mode = tab.dataset.mode;
-      account();
-      const next = $('#auth');
-      next.elements.email.value = email;
-      if (next.elements.kind) next.elements.kind.value = kind;
-      else next.dataset.kind = kind;
-      syncGuide(next);
-      $(`[data-mode="${mode}"]`, next).focus({ preventScroll: true });
+      switchForm(tab.dataset.mode, formKind(f), f.elements.email.value, '[aria-selected=true]');
     };
     tab.onkeydown = e => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -298,13 +239,18 @@ function bindAuth() {
     }
     btn.disabled = true;
     try {
-      if (mode === 'up') { if (await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value) && !acct.signedIn()) { pending = email; unverified = false; startWaiting(email, pw); if (document.body.dataset.view === 'account') { account(); refocus('.auth h1'); } } }
-      else await acct.signIn(email, pw);
+      if (mode === 'up') {
+        if (!await acct.signUp(email, pw, el.name.value.trim(), el.kind?.value)) return;
+      } else return await acct.signIn(email, pw);
     } catch (x) {
-      // 가입만 하고 인증 메일을 놓친 사람은 여기서 메일을 다시 받을 수 있어야 합니다.
-      if (/Email not confirmed/i.test(String(x?.message)) && document.body.dataset.view === 'account') { pending = email; unverified = true; startWaiting(email, pw); account(); refocus('.auth h1'); }
-      else err(authMsg(x));
+      if (!/Email not confirmed/i.test(String(x?.message))) {
+        if (f.isConnected) err(authMsg(x));
+        return;
+      }
     } finally { btn.disabled = false; }
+    if (!f.isConnected || acct.signedIn()) return;
+    pending = { email, kind: formKind(f) };
+    account(); window.scrollTo(0, 0); refocus('.auth h1');
   };
   const r = $('#reset');
   if (r) r.onclick = async () => {
@@ -349,44 +295,17 @@ function bindRecovery() {
 }
 
 function bindSent() {
-  const rs = $('#resend'); if (!rs) return;
-  rs.onclick = async () => { rs.disabled = true; try { await acct.resendSignup(pending); toast('인증 메일을 다시 보냈습니다'); } catch (x) { toast(authMsg(x)); } finally { rs.disabled = false; } };
-  $('#back').onclick = () => { stopWaiting(); pending = ''; unverified = false; account(); refocus('#auth h1'); };
-}
-
-// 카드 만들기·논술·요약·단어장·백지 복습·하루 돌아보기·한 줄 회고 칸에 쓰다 만 글이 있는지. 과목·날짜 같은 값은 세지 않아요
-const DRAFT_TEXT = ['text', 'answer', 'question', 'miss', 'learn', 'stuck', 'next', 'p', 'r'];
-const written = v => typeof v === 'string' ? !!v.trim() : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => x && typeof x === 'object' ? written(x) : DRAFT_TEXT.includes(k) && written(x));
-const hasDraft = () => Object.keys(localStorage).some(k => /^md\..+Draft$/.test(k) && written(store.get(k.slice(3), '')));
-function bindSigned() {
-  const lo = $('#logout');
-  if (lo) lo.onclick = async () => {
-    if (lo.disabled) return;
-    lo.disabled = true; // 두 번 눌러 확인 창이 겹치지 않게
-    try {
-      const ok = await runSync();
-      const msg = ok ? '로그아웃하시겠습니까? 기록은 계정에 저장돼 있고, 이 기기에서는 지워집니다.' : `${syncProblem || '아직 계정에 올리지 못한 기록이 있을 수 있습니다(인터넷 연결 확인).'} 그래도 로그아웃하면 이 기기의 기록이 지워집니다.`;
-      // 계정에 없고 이 기기에만 있는 것은 로그아웃하면 되살릴 수 없으니 먼저 알려요
-      const only = [hasNext(S.run) ? '보던 시험' : ungraded(S.run).length ? '채점하지 않은 답안' : '', store.get('studyRun', null) || store.get('st.pomoRun', null) ? '저장하지 않은 공부 타이머' : '',
-        hasDraft()||memoDrafts().length ? '쓰던 글' : '', gradeRecoveries().length ? '임시 채점 복구 글' : '', await paperCount() ? '넣어 둔 시험지 파일' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join(', ');
-      if (await ask(msg + (only ? ` 이 기기에만 있는 ${only}도 지워지며 되돌릴 수 없습니다.` : ''), '로그아웃')) { mode = 'in'; await acct.signOut(); }
-    } finally { lo.disabled = false; }
+  const { email, kind } = pending;
+  const rs = $('#resend'), status = $('#mail-status');
+  rs.onclick = async () => {
+    if (rs.disabled) return;
+    rs.disabled = true;
+    try { await acct.resendSignup(email); status.textContent = '인증 메일을 다시 보냈습니다. 가장 최근에 온 메일을 열어 주세요.'; }
+    catch (x) { status.textContent = authMsg(x); }
+    finally { rs.disabled = false; }
   };
-  const sn = $('#syncnow');
-  if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : syncProblem || '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') { account(); refocus('#syncnow'); } };
-  const ks = $('#kindsw');
-  if (ks) ks.onclick = async () => {
-    const to = acct.kind() === 'academy' ? 'student' : 'academy';
-    const msg = to === 'academy' ? '학원 계정으로 바꾸시겠습니까? 학원 관리 화면만 보입니다. 학생 기록은 그대로 남고, 다시 바꾸면 볼 수 있습니다.' : '학생 계정으로 바꾸시겠습니까? 학원 관리 화면은 닫힙니다. 학원 데이터는 그대로 남고, 다시 바꾸면 볼 수 있습니다.';
-    if (!await ask(msg, '바꾸기')) return;
-    ks.disabled = true;
-    try { await acct.setKind(to); toast(to === 'academy' ? '학원 계정으로 바꿨습니다' : '학생 계정으로 바꿨습니다'); if (document.body.dataset.view === 'account') account(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
-  };
-  const cp = $('#chpw');
-  if (cp) cp.onclick = async () => {
-    const email = acct.currentUser()?.email;
-    if (email && await ask(`${email}로 비밀번호 바꾸는 메일을 보내시겠습니까?`, '메일 보내기')) { try { await acct.resetPassword(email); toast('메일을 보냈습니다'); } catch (x) { toast(authMsg(x)); } }
-  };
+  $('#verified-login').onclick = () => switchForm('in', kind, email, '[name=pw]');
+  $('#back').onclick = () => switchForm(mode, kind, '', '[name=email]');
 }
 
 export function authMsg(err) {
