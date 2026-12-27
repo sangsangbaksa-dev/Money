@@ -32,19 +32,19 @@ const shortBox = (q, x, top, sess, hint, val) => at(x, top, x + 78, top + 462, '
 
 const EXAMPLE = v => `<b class="ex">${v}</b>`;
 const shortGuide = (x, y, r, b) => at(x, y, r, b, 'sbox showto', `<b>※ 단답형 답란 표기방법</b>
-  <p class="dot">십진법에 의하되, 반드시 자리에 맞추어 표기</p>
-  <p class="dot">정답이 한 자리인 경우 일의 자리에만 표기하거나, 십의 자리에 ${EXAMPLE(0)}을 표기하고 일의 자리에 표기</p>
+  <p class="dot">십진법에 따라 반드시 각 자리에 맞춰 표기</p>
+  <p class="dot">한 자리 정답은 일의 자리만 표기하거나 십의 자리에 ${EXAMPLE(0)}, 일의 자리에 정답 표기</p>
   <p>※ 예시</p>
-  <p class="dot"><u>정답 100</u> → 백의 자리 ${EXAMPLE(1)}, 십의 자리 ${EXAMPLE(0)}, 일의 자리 ${EXAMPLE(0)}</p>
-  <p class="dot"><u>정답 98</u> → 십의 자리 ${EXAMPLE(9)}, 일의 자리 ${EXAMPLE(8)}</p>
-  <p class="dot"><u>정답 5</u> → 일의 자리 ${EXAMPLE(5)} 또는 십의 자리 ${EXAMPLE(0)}, 일의 자리 ${EXAMPLE(5)}</p>`);
+  <p class="dot"><u>정답 100</u> → 백 ${EXAMPLE(1)}, 십 ${EXAMPLE(0)}, 일 ${EXAMPLE(0)}</p>
+  <p class="dot"><u>정답 98</u> → 십 ${EXAMPLE(9)}, 일 ${EXAMPLE(8)}</p>
+  <p class="dot"><u>정답 5</u> → 일 ${EXAMPLE(5)} 또는 십 ${EXAMPLE(0)}, 일 ${EXAMPLE(5)}</p>`);
 
 const TAM_NOTE = `<b>〈유 의 사 항〉</b>
-  <p class="no" data-no="1.">탐구 영역 시간별(30분)로 해당 선택과목이 아닌 본인의 다른 선택과목 문제지를 보거나 동시에 본인이 선택한 2과목의 문제지를 보는 것은 부정행위에 해당되어 모든 시험이 무효 처리됩니다.</p>
-  <p class="no" data-no="2.">탐구 영역 시간별(30분)로 종료령이 울린 후에도 계속해서 종료된 과목의 답안을 작성하거나 수정하는 것은 부정행위에 해당되어 모든 시험이 무효 처리됩니다.</p>
-  <p class="no strong" data-no="※">탐구 영역 2개 과목 선택자의 경우, 제2선택 과목 시험시간 중 종료된 제1선택 과목 답안 작성 및 수정 불가</p>
-  <p class="no" data-no="3.">탐구 영역 선택과목 수에 관계없이 제1선택 답란부터 수험표에 표기된 순서대로 답안지에 표기해야 합니다.</p>
-  <p class="no strong" data-no="※">탐구 영역 1개 과목 선택자는 제1선택 과목 답안지에 답안 작성</p>`;
+  <p class="no" data-no="1.">탐구 영역 각 30분 동안 해당 과목 외의 문제지를 보거나 2과목 문제지를 함께 보면 부정행위로 모든 시험이 무효 처리됩니다.</p>
+  <p class="no" data-no="2.">종료령 이후 종료된 과목의 답안을 작성·수정하면 부정행위로 모든 시험이 무효 처리됩니다.</p>
+  <p class="no strong" data-no="※">2과목 선택자는 제2선택 시험 중 제1선택 답안 작성·수정 금지</p>
+  <p class="no" data-no="3.">선택과목 수와 관계없이 수험표 순서대로 제1선택 답란부터 표기해야 합니다.</p>
+  <p class="no strong" data-no="※">1과목 선택자는 제1선택 답란에 답안 작성</p>`;
 
 function answers(kind, sess, hint, val) {
   const spec = sess.spec, short = spec.short || [], mc = range(1, spec.q).filter(q => !short.includes(q)), o = { sess, hint };
@@ -70,22 +70,22 @@ function answers(kind, sess, hint, val) {
   return column(mc.slice(0, 20), 528, o) + column(mc.slice(20, 40), 805, o) + column(mc.slice(40), 1083, o);
 }
 // 문형이 없는 영역은 견본처럼 문형 자리에 안내를 적습니다.
-const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox tnote hint2', '<p class="no" data-no="※">제2외국어/한문 영역은 문형(홀수형/짝수형)구분 없음</p>')
-  : kind === 'tam' && spec.tamgu ? at(319, 490, 424, 782, 'sbox tnote hint2', '<p class="no" data-no="※">탐구 영역은 문형(홀수형/짝수형)구분 없음</p><p class="no" data-no="※">수험표에 부착된 스티커의 선택과목 순서대로 답란에 표기</p>') : '';
+const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox tnote hint2', '<p class="no" data-no="※">문형(홀수형·짝수형) 구분 없음</p>')
+  : kind === 'tam' && spec.tamgu ? at(319, 490, 424, 782, 'sbox tnote hint2', '<p class="no" data-no="※">문형(홀수형·짝수형) 구분 없음</p><p class="no" data-no="※">수험표 스티커의 선택과목 순서대로 답란에 표기</p>') : '';
 
 function identity(kind, sess, title, year) {
   const spec = sess.spec, right = SHEETS[kind].right;
-  let h = at(80, 68, 445, 98, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
-    + at(80, 110, right + 14, 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
-    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜을 사용하여 수험번호란과 옆란을 표기</p><span><i class="b"></i></span>`)
-    + at(84, 260, right, 292, 'snote', `※ 문제지 표지에 안내된 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 반드시 기재하여야 합니다.`)
+  let h = at(80, 68, 473, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
+    + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
+    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생 표기 금지)</small></b><p>검은색 컴퓨터용 사인펜<br>수험번호란·옆란 표기</p><span><i class="b"></i></span>`)
+    + at(84, 260, right, 292, 'snote', `※ 문제지 표지의 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 꼭 기재하세요.`)
     + at(80, 294, right, 366, 'hwbox', `<i>필&emsp;적<br>확인란</i><div class="hwin" data-ink="hw"><textarea id="hw" rows="2" maxlength="60" aria-label="필적확인 문구" aria-required="true">${esc(sess.hw || '')}</textarea></div>`)
     + at(80, 374, 310, 416, 'namebox candidate-name', `<div class="nr"><i>성 명</i><div class="nmin" data-ink="nm"><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명" aria-required="true"></div></div>`)
     + at(80, 416, 310, 903, 'idbox', `<i class="bh">수 험 번 호</i><div class="digits">${range(0, 7).map(k => digitCol(`id${k}`, sess, '', true) + (k === 3 ? '<span class="dash"><i></i><i></i></span>' : '')).join('')}</div>`)
     + sideNote(kind, spec)
-    + at(80, 913, right, 1011, 'sign', `<i>감독관<br>확&emsp;인<small>(수험생은 표기<br>하지 말 것.)</small></i><span>서 명<br>또는<br>날 인</span><p>${hasForm(sess) ? '본인 여부, 수험번호 및 문형의 표기가 정확한지 확인, 옆란에 서명 또는 날인' : '본인 여부, 수험번호의 표기가 정확한지 확인, 옆란에 서명 또는 날인'}</p>`);
+    + at(80, 913, right, 1011, 'sign', `<i>감독관<br>확&emsp;인<small>(수험생<br>표기 금지)</small></i><span>서 명<br>또는<br>날 인</span><p>본인 여부 확인<br>${hasForm(sess) ? '수험번호·문형' : '수험번호'}<br>표기 정확성 확인<br>옆란 서명/날인</p>`);
   if (hasForm(sess)) h += at(332, 442, 411, 628, 'forms', `<div class="formbox"><i>문 형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`)
-    + at(332, 654, 411, 761, 'sbox tnote hint2', '<p class="no" data-no="※">문제지 문형을 확인 후 표기</p>');
+    + at(332, 654, 411, 761, 'sbox tnote hint2 form-note', '<p>※<br>문제지<br>문형대로<br>표기</p>');
   return h;
 }
 // 판독기가 읽는 검은 표시. 마킹하는 동그라미가 있는 세로줄마다 위쪽에 하나씩 있습니다.
@@ -99,7 +99,9 @@ function timing(kind, right, sess) {
   return `<div class="ftime" aria-hidden="true">${top.map(x => box(x, 31, 10, 19)).join('')}${box(64, 1023, 10, 17)}${box(1325, 1023, 10, 17)}${range(0, nth - 1).map(i => box(1325, 981 - 21.1 * i, 10, 17)).join('')}${
     range(0, nth - 1).map(i => box(246 + 50.4 * i, 8, 38, 5, 'e') + box(8, 542 + 50.4 * i, 4, 38, 'e') + box(1386, 542 + 50.4 * i, 4, 38, 'e')).join('')}</div>`;
 }
-const NOTE = '<p>※ 답안지 작성(표기)은 <u>반드시 검은색 컴퓨터용 사인펜만을 사용</u>하고, 연필 또는 샤프 등의 필기구를 절대 사용하지 마십시오.</p><p>※ 뒷면의 &lt;수험생 준수사항&gt;을 숙지하여야 하며, 이를 준수하지 않을 경우 불이익을 받을 수 있습니다.</p>';
+// The two-line instruction area is fixed by the practice sheet layout. Keep
+// the same caution in concise Korean so text never covers the answer bubbles.
+const NOTE = '<p>※ <u>검은색 컴퓨터용 사인펜만 사용</u>하십시오. 연필·샤프 사용 금지.</p><p>※ 뒷면의 수험생 준수사항을 확인하십시오. 위반 시 불이익을 받을 수 있습니다.</p>';
 
 /** 수능 답안지의 안쪽. only='id'면 왼쪽 인적사항만 그립니다(옮겨 적기 전). */
 export function realForm(sess, { sub, title, year, hint, val, only }) {

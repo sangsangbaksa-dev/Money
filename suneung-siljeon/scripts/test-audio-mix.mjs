@@ -15,14 +15,34 @@ try {
     await p.goto('http://localhost/');
     const result=await p.evaluate(async ({key,ambient})=>{
       const sr=24000;let ctx, sources=[], seed=451;
+      const pageBytes=new WeakMap(), decodedPages=new Set(), fetchLocal=window.fetch.bind(window);
+      window.fetch=async(input,...args)=>{
+        const response=await fetchLocal(input,...args), name=new URL(typeof input==='string'?input:input.url||String(input),location.href).pathname;
+        if(/\/sounds\/page[1-4]\.mp3$/.test(name)){
+          const bytes=response.arrayBuffer.bind(response);
+          response.arrayBuffer=async()=>{const data=await bytes();pageBytes.set(data,name);return data;};
+        }
+        return response;
+      };
+
       Math.random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
       window.AudioContext=class extends OfflineAudioContext {
         constructor(){super(2,sr*20,sr);ctx=this;}
         resume(){return Promise.resolve();}
+        decodeAudioData(data,ok,no){
+          const name=pageBytes.get(data),mark=b=>{if(name&&b?.duration>0)decodedPages.add(name);return b;};
+          return super.decodeAudioData(data,ok?b=>ok(mark(b)):undefined,no).then(mark);
+        }
         createBufferSource(){const s=super.createBufferSource(), start=s.start.bind(s);s.start=(t,o,d)=>{sources.push({t:t||0,duration:s.buffer?.duration||0});start(t,o,d);};return s;}
       };
       const N=await import('/js/lib/noise.js'), A=await import('/js/lib/exam-audio.js'), B=await import('/js/lib/broadcast.js');
       N.setMaster(.3); A.setBroadcastLevel(100);
+      // This is the fully loaded peak-mix test, not the cold-opening deadline
+      // test. Decode all four CC0 page clips before the opening clock starts.
+      // Warming must not schedule sound; missing media remains a test failure.
+      await N.warmPages();
+      if(decodedPages.size!==4||sources.length!==0)throw Error('첫 장 음원 4개 준비 실패 '+JSON.stringify([...decodedPages]));
+
       if (ambient) {
         N.startNoise({hum:1,clock:1,paper:1,pencil:1,cough:1,chair:1,steps:1});
         const beds=performance.now()+2400;

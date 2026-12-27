@@ -25,7 +25,7 @@ const srv = createServer(async (req, res) => {
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${srv.address().port}/`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
 try {
   const ctx = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
@@ -51,10 +51,23 @@ try {
   assert.ok(oldScript.includes('// test-build:old'));
   await other.close();
   await p.click('#ambient'); // 소리 듣기를 멈추면 새 워커를 적용합니다.
-  await p.waitForFunction(() => window.controllerChanges === 1);
-  assert.ok(await p.evaluate(n => caches.has(n + '-core'), revision));
+  // controllerchange can fire while the new worker is still activating
+  // (old core cleanup and claim are still pending). Test the completed update,
+  // not the browser's transition period, before disabling the network.
+  await p.waitForFunction(() => window.controllerChanges === 1 && navigator.serviceWorker.controller?.state === 'activated');
+  const activated = await p.evaluate(async ({revision, previous}) => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return { state: reg.active?.state, sameController: reg.active === navigator.serviceWorker.controller,
+      current: await caches.has(revision + '-core'), old: await caches.has(previous + '-core'),
+      planner: await (await caches.match('/2028.html', { cacheName: revision + '-core' }))?.text() };
+  }, { revision, previous });
+  assert.equal(activated.state, 'activated'); assert.equal(activated.sameController, true);
+  assert.equal(activated.current, true); assert.equal(activated.old, false);
+  assert.match(activated.planner, /<meta name="test-build" content="new">/);
   await ctx.unrouteAll({ behavior: 'wait' }); await ctx.setOffline(true);
-  await p.goto(base + '2028.html?range=fourth&start=19%3A00');
+  const offlinePage = await p.goto(base + '2028.html?range=fourth&start=19%3A00');
+  assert.equal(offlinePage.status(), 200);
+  assert.equal(offlinePage.fromServiceWorker(), true);
   assert.equal(await p.inputValue('#day-start'), '19:00');
   assert.equal(await p.locator('meta[name=test-build]').getAttribute('content'), 'new');
   assert.ok((await p.evaluate(async () => (await fetch('/intro/plan.js')).text())).includes('// test-build:new'));
