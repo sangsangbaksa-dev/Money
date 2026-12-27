@@ -187,7 +187,14 @@ export function study() {
     // 그사이 다른 기기에서 목록이 바뀌었으면 순서 말고 화면에 보이던 그 할 일을 찾아요
     const at = +(b.dataset.i ?? b.dataset.del), was = td[at]?.t, k = list[at]?.t === was ? at : list.findIndex(x => x.t === was);
     if (!list[k]) return study();
-    if (b.dataset.i) { list[k].done = !td[at].done; setTodayTodos(list, t); return study(); }
+    if (b.dataset.i) {
+      const keepFocus = e.detail === 0 && document.activeElement === b;
+      list[k].done = !td[at].done; setTodayTodos(list, t); study();
+      // A full redraw removes the focused checkbox. Keep keyboard/assistive focus
+      // on the same day's updated task, not the first control at the top of the page.
+      if (keepFocus && today() === t && todayTodos(t)[k]?.t === was) $(`#todo [data-i="${k}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     const same = accountGuard(), had = list.filter(x => x.t === was).length, [item] = list.splice(k, 1);
     setTodayTodos(list, t); study(); tdDel = performance.now();
     toast('할 일을 지웠습니다.', 'undo', () => { if (!same()) return; restoreTodo(item, k, had, t); if (document.body.dataset.view === 'study') study(); });
