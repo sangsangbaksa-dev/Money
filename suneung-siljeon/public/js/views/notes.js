@@ -1,9 +1,9 @@
-import {memoDrafts,rememberMemoDraft,forgetMemoDraft,memoDraftScope} from '../lib/note-memo-recovery.js';
+import {memoDrafts,rememberMemoDraft,forgetMemoDraft,memoDraftScope,draftField,noteEditIdentity,noteEditValue,bindUnitDraft} from '../lib/note-memo-recovery.js';
 import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, circ, dayDiff, dayText, esc, richQ, today } from '../core/util.js';
-import { isObj, num, photoNotes, readNote, setNote, writeNote, wrongItems } from '../domain/model.js';
+import { isObj, num, photoNotes, readNote, setNote, writeNote, wrongItems, currentWrongItem } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
@@ -11,12 +11,7 @@ import { sameAns } from '../exam/score.js';
 import { afterSolved, badPhoto, bindPhotoNotes, bindShot, foldHTML, holdTyped, inkAnswer, logReview, offerUndo, okText, paintSum, photoNoteCard, reviewStep, shotHTML, sumText } from './photo.js';
 
 // ───────── 오답노트 ─────────
-const memoIdentity=w=>w?JSON.stringify([String(w.rec.id),w.q,w.rec.subject||'기타',w.rec.type??'',w.rec.sys??'',w.rec.choice??'',w.rec.mathLayout??'',w.rec.date??'',w.rec.examAt??null,w.rec.title??'',Math.min(200,Math.max(0,Math.round(num(w.rec.total)))),String(w.a),String(w.k),!!w.short]):'';
-const memoValue=w=>typeof w?.memo==='string'?w.memo:null;
-function currentMemoItem(recordId,id){
-  const rows=store.get('records',[]),matching=Array.isArray(rows)?rows.filter(r=>isObj(r)&&String(r.id)===recordId):[];
-  return matching.length===1?wrongItems(matching).find(w=>w.id===id):null;
-}
+const memoIdentity=noteEditIdentity,memoValue=w=>noteEditValue(w,'memo'),currentMemoItem=currentWrongItem;
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
 export function notes(options) {
   const putBack = holdTyped(); acted = -Infinity;
@@ -64,10 +59,10 @@ export function notes(options) {
   function renderMemoRecovery(){
     const box=$('#note-memo-recovery');if(!box||!recoveryOwner())return;
     const drafts=memoDrafts();box.hidden=!drafts.length;
-    box.innerHTML=drafts.length?`<h3>저장하지 못한 메모</h3><p class="muted">다른 화면에서 메모가 바뀌었거나 저장하지 못했습니다. 현재 메모는 덮어쓰지 않았습니다. 복구할 글을 확인해 주세요.</p>${drafts.map(d=>{
-      const current=currentMemoItem(d.recordId,d.noteId),matches=memoIdentity(current)===d.identity,scope=memoDraftScope(d);
+    box.innerHTML=drafts.length?`<h3>저장하지 못한 ${drafts.some(d=>draftField(d)==='unit')?'메모·단원':'메모'}</h3><p class="muted">다른 화면에서 입력이 바뀌었거나 저장하지 못했습니다. 현재 입력은 덮어쓰지 않았습니다. 복구할 글을 확인해 주세요.</p>${drafts.map(d=>{
+      const field=draftField(d),kind=field==='unit'?'단원':'메모',current=currentMemoItem(d.recordId,d.noteId),matches=!!d.identity&&memoIdentity(current)===d.identity,scope=memoDraftScope(d);
       const location=scope==='device'?'이 기기에만 복구 글 저장됨 (계정 동기화 안 됨)':scope==='tab'?'이 탭에만 임시 보관 중입니다. 탭을 닫으면 사라질 수 있으니 닫기 전에 복사하거나 저장을 다시 시도하세요.':'메모리에만 임시 보관 중입니다. 새로고침하거나 탭을 닫기 전에 복사하거나 저장을 다시 시도하세요.';
-      return `<div class="card"><b>${esc(d.label)}</b><p class="muted" data-memo-scope="${scope}" ${scope==='device'?'':'role="status"'}>${location}</p><p data-memo-copy-text="${esc(d.id)}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text||'(메모 비우기)')}</p>${matches?`<p class="muted">현재 저장된 메모: ${esc(memoValue(current)||'(없음)')}</p>`:'<p class="muted">현재 문항 정보가 바뀌었거나 없어 자동으로 연결할 수 없습니다.</p>'}<div class="row">${matches?`<button class="btn" data-memo-apply="${esc(d.id)}">이 메모로 저장</button>`:''}${d.text?`<button class="btn" data-memo-copy="${esc(d.id)}">복사</button>`:''}<button class="link" data-memo-discard="${esc(d.id)}">복구 글 지우기</button></div></div>`;
+      return `<div class="card"><b>${esc(d.label)} · ${kind}</b><p class="muted" data-memo-scope="${scope}" ${scope==='device'?'':'role="status"'}>${location}</p><p data-memo-copy-text="${esc(d.id)}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text||`(${kind} 비우기)`)}</p>${matches?`<p class="muted">현재 저장된 ${kind}: ${esc(noteEditValue(current,field)||'(없음)')}</p>`:'<p class="muted">현재 문항 정보가 바뀌었거나 없어 자동으로 연결할 수 없습니다.</p>'}<div class="row">${matches?`<button class="btn" data-memo-apply="${esc(d.id)}">이 ${kind}${field==='unit'?'으로':'로'} 저장</button>`:''}${d.text?`<button class="btn" data-memo-copy="${esc(d.id)}">복사</button>`:''}<button class="link" data-memo-discard="${esc(d.id)}">복구 글 지우기</button></div></div>`;
     }).join('')}`:'';
     $$('[data-memo-apply],[data-memo-discard],[data-memo-copy]',box).forEach(b=>b.onclick=async()=>{
       const d=memoDrafts().find(x=>x.id===(b.dataset.memoApply||b.dataset.memoDiscard||b.dataset.memoCopy));if(!d||!recoveryOwner())return;
@@ -80,15 +75,15 @@ export function notes(options) {
         return;
       }
       if(b.dataset.memoDiscard){
-        if(await ask('이 복구 메모를 지우시겠습니까?','지우기')&&recoveryOwner()){if(!forgetMemoDraft(d))toast('복구 메모가 바뀌었습니다. 다시 확인해 주세요.');renderMemoRecovery();}return;
+        if(await ask('이 복구 글을 지우시겠습니까?','지우기')&&recoveryOwner()){if(!forgetMemoDraft(d))toast('복구 글이 바뀌었습니다. 다시 확인해 주세요.');renderMemoRecovery();}return;
       }
-      const item=currentMemoItem(d.recordId,d.noteId),before=memoValue(item);
-      if(memoIdentity(item)!==d.identity||before===null)return renderMemoRecovery();
-      if(before!==d.text&&!await ask(`현재 저장된 메모: ${before||'(없음)'}\n이 메모를 복구 메모로 바꾸시겠습니까?`,'바꾸기'))return;
+      const field=draftField(d),kind=field==='unit'?'단원':'메모',item=currentMemoItem(d.recordId,d.noteId),before=noteEditValue(item,field);
+      if(!d.identity||memoIdentity(item)!==d.identity||before===null)return renderMemoRecovery();
+      if(before!==d.text&&!await ask(`현재 저장된 ${kind}: ${before||'(없음)'}\n이 ${kind}${field==='unit'?'을':'를'} 복구 글로 바꾸시겠습니까?`,'바꾸기'))return;
       const current=currentMemoItem(d.recordId,d.noteId);
-      if(!recoveryOwner()||!box.isConnected||memoIdentity(current)!==d.identity||memoValue(current)!==before||JSON.stringify(memoDrafts().find(x=>x.id===d.id))!==JSON.stringify(d)){if(recoveryOwner()&&box.isConnected)renderMemoRecovery();return toast('문항 또는 메모가 그사이 바뀌었습니다. 복구 글은 유지됩니다.');}
-      if(!setNote(d.noteId,{memo:d.text},{durable:true}))return toast('메모를 저장하지 못했습니다. 복구 글은 유지됩니다.');
-      forgetMemoDraft(d);notes(options);toast('메모를 저장했습니다.');
+      if(!recoveryOwner()||!box.isConnected||memoIdentity(current)!==d.identity||noteEditValue(current,field)!==before||JSON.stringify(memoDrafts().find(x=>x.id===d.id))!==JSON.stringify(d)){if(recoveryOwner()&&box.isConnected)renderMemoRecovery();return toast('문항 또는 저장된 글이 그사이 바뀌었습니다. 복구 글은 유지됩니다.');}
+      if(!setNote(d.noteId,{[field]:d.text},{durable:true}))return toast(`${kind}${field==='unit'?'을':'를'} 저장하지 못했습니다. 복구 글은 유지됩니다.`);
+      forgetMemoDraft(d);notes(options);toast(`${kind}${field==='unit'?'을':'를'} 저장했습니다.`);
     });
   }
   renderMemoRecovery();
@@ -108,10 +103,9 @@ export function notes(options) {
       if(ownerCurrent()&&card.isConnected){notes(options);toast('다른 화면에서 복습 기록이 바뀌었습니다. 현재 문항을 다시 확인해 주세요.');}
     };
     let expectedMemo=memoValue(it),activeDraft=null;const identity=memoIdentity(it);
+    const unit=$('input[name=unit]',card);if(unit)bindUnitDraft(unit,{item:it,recordId:String(it.rec.id),noteId:id,read:()=>currentWrongItem(String(it.rec.id),id),write:text=>setNote(id,{unit:text},{durable:true}),update:()=>{renderMemoRecovery();paintSum(card,freshItem());},warn:toast});
     card.oninput = e => {
-      if(!['unit','memo'].includes(e.target.name)||!ownerCurrent()||!card.isConnected)return;
-      const latest=freshItem();
-      if(e.target.name==='unit'){if(sameQuestion(latest))setNote(id,{unit:e.target.value.trim()});paintSum(card,freshItem());return;}
+      if(e.target.name!=='memo'||!ownerCurrent()||!card.isConnected)return;
       const text=e.target.value,item=currentMemoItem(String(it.rec.id),id),remote=memoValue(item);
       if(memoIdentity(item)===identity&&remote!==null&&(remote===text||remote===expectedMemo&&setNote(id,{memo:text},{durable:true}))){
         expectedMemo=text;

@@ -366,7 +366,7 @@ export function renderExamCalendar(container) {
 export const exportStats = () => ({ cuts: store.get('cuts', {}), exams: examList() });
 export function importStats(d, write = store.set) {
   if (!isObj(d)) return;
-  let examSkipped = 0, examSourceBlocked=false;
+  let examSkipped=0,examSourceBlocked=false,examConflicts=0,examExistingChanged=0,examExistingAmbiguous=0,examDuplicates=0,examMalformed=0,examAdded=0;
   if (isObj(d.cuts)) {
     const cur = store.get('cuts', {}), add = Object.create(null);
     for (const [k, v] of Object.entries(d.cuts)) if (k.length <= RECORD_ID_MAX && Array.isArray(v) && cutsValid(v)) add[k] = normCuts(v);
@@ -376,20 +376,37 @@ export function importStats(d, write = store.set) {
     const cur=examLedger();
     if(cur===null)examSourceBlocked=true;
     else{
-      const ids = new Set(cur.filter(isObj).map(x => String(x.id)));
-      const add = d.exams.filter(x => isObj(x) && isDay(x.date) && typeof x.name === 'string' && x.name.trim() &&
-        (typeof x.id === 'string' || typeof x.id === 'number' && Number.isFinite(x.id)) && String(x.id).length > 0 && String(x.id).length <= 64 &&
-        !ids.has(String(x.id)) && ids.add(String(x.id)))
-        .map(x => ({ id: String(x.id), name: x.name.slice(0, 20), date: x.date, memo: String(x.memo ?? '').slice(0, 40) }));
+      // A calendar ID alone is not proof of the exam date. Compare every
+      // incoming occurrence before choosing anything; file order must never
+      // select between contradictory schedules. An older backup of an
+      // existing event is a separate case: keep the current original.
+      const eventId=x=>isObj(x)&&(typeof x.id==='string'||typeof x.id==='number'&&Number.isFinite(x.id))&&String(x.id).length>0&&String(x.id).length<=64?String(x.id):null;
+      const valid=x=>eventId(x)!==null&&isDay(x.date)&&typeof x.name==='string'&&x.name.trim()&&(x.memo==null||typeof x.memo==='string'||typeof x.memo==='boolean'||typeof x.memo==='number'&&Number.isFinite(x.memo));
+      const groups=new Map(),existing=new Map(),add=[];
+      for(const x of cur){const id=eventId(x);if(id!==null){const rows=existing.get(id)||[];rows.push(x);existing.set(id,rows);}}
+      for(const x of d.exams){const id=eventId(x);if(!valid(x))examMalformed++;if(id!==null){const rows=groups.get(id)||[];rows.push(x);groups.set(id,rows);}}
+      for(const [id,rows] of groups){
+        const first=rows[0],same=rows.every(x=>valid(x)&&eventBasis(x)===eventBasis(first));
+        if(!same){if(rows.length>1&&rows.some(valid))examConflicts++;continue;}
+        const current=existing.get(id)||[];
+        if(current.length){
+          if(current.length>1)examExistingAmbiguous++;
+          else if(valid(current[0])&&eventBasis(current[0])===eventBasis(first))examDuplicates+=rows.length;
+          else examExistingChanged++;
+          continue;
+        }
+        examDuplicates+=rows.length-1;
+        add.push({id,name:first.name.slice(0,20),date:first.date,memo:String(first.memo??'').slice(0,40)});
+      }
       // Keep every existing row, including unrecognized recovery evidence.
       // Fill available slots with upcoming valid events first.
       const day = ymd(), room = Math.max(0, 100 - cur.length);
       const upcoming = add.filter(x => x.date >= day).sort((a,b) => a.date.localeCompare(b.date));
       const past = add.filter(x => x.date < day).sort((a,b) => b.date.localeCompare(a.date));
       const chosen = upcoming.concat(past).slice(0, room);
-      examSkipped = add.length - chosen.length;
+      examSkipped=add.length-chosen.length;examAdded=chosen.length;
       if(chosen.length)write('exams', cur.concat(chosen));
     }
   }
-  return { examSkipped, examSourceBlocked };
+  return {examSkipped,examSourceBlocked,examConflicts,examExistingChanged,examExistingAmbiguous,examDuplicates,examMalformed,examAdded};
 }
