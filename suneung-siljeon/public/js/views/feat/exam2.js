@@ -1,7 +1,8 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
 // 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
-import { latestComparable, orderedRecords,hasVerifiedScore } from '../../lib/exam-record.js';
+import { latestComparable, orderedRecords,hasVerifiedScore,sameExam } from '../../lib/exam-record.js';
+import {eachWrongNumber} from '../../lib/note-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj, isDay, dayText } = api;
@@ -292,8 +293,13 @@ export function register(api) {
     const opt = sel => L.slice().reverse().map(r => `<option value="${esc(r.id)}" ${String(r.id) === sel ? 'selected' : ''}>${esc(recLabel(r))} · ${num(r.score)}점</option>`).join('');
     const pct = r => (r.max ? (num(r.score) / r.max) * 100 : 0);
     const row = (label, a, b, d, good, unit = '') => `<tr><th scope="row">${label}</th><td class="ex-num">${a}</td><td class="ex-num">${b}</td><td class="ex-num ${d == null || Math.abs(d) < 0.05 ? '' : (d > 0) === good ? 'ex-okt' : 'ex-bad'}">${d == null ? '-' : sign(d) + unit}</td></tr>`;
-    const wa = new Set(A.wrong.map(w => String(w.q))), wb = new Set(B.wrong.map(w => String(w.q)));
+    // The same bounded, canonical question identities as the wrong-note list.
+    // A leading zero or a duplicated legacy row is not a separate mistake.
+    const wrongNumbers=r=>{const out=new Set();eachWrongNumber(r,(_,q)=>out.add(q),false);return out;};
+    const wa=wrongNumbers(A),wb=wrongNumbers(B);
     const both = [...wa].filter(q => wb.has(q)), onlyA = [...wa].filter(q => !wb.has(q)), onlyB = [...wb].filter(q => !wa.has(q));
+    const knownTotal=Number.isInteger(A.total)&&A.total>0&&Number.isInteger(B.total)&&B.total>0,comparableWrong=knownTotal&&sameExam(A,B);
+    const changedWrong=wa.size!==A.wrong.length||wb.size!==B.wrong.length;
     const qs = l => (l.length ? `<div class="ex-qs">${l.sort((x, y) => x - y).map(q => `<span>${esc(q)}</span>`).join('')}</div>` : '<p class="muted">없습니다</p>');
     const sameMax = A.max === B.max;
     const paceOk = Array.isArray(A.pace) && Array.isArray(B.pace) && A.pace.length && B.pace.length;
@@ -305,12 +311,12 @@ export function register(api) {
         ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
         ${row('맞은 수', A.right == null ? '-' : `${num(A.right)}/${num(A.total)}`, B.right == null ? '-' : `${num(B.right)}/${num(B.total)}`, A.right == null || B.right == null ? null : num(B.right) - num(A.right), true)}
-        ${row('틀린 수', A.wrong.length, B.wrong.length, B.wrong.length - A.wrong.length, false)}
+        ${row('틀린 수',wa.size,wb.size,comparableWrong?wb.size-wa.size:null,false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
-        <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.</p></div>
+        <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.${!comparableWrong?' 시험 조건이 다르거나 문항 수가 확인되지 않아 번호 겹침은 단순 참고이며 틀린 수 차이는 계산하지 않습니다.':''}${changedWrong?' 중복되거나 범위를 벗어난 번호는 제외했습니다.':''}${!knownTotal?' 문항 수 미확인 기록은 1~200번의 확인 가능한 번호만 표시합니다.':''}</p></div>
       ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
     $$('[data-cs]').forEach(b => (b.onclick = () => { cmp = { s: b.dataset.cs, a: '', b: '' }; compareView(); }));
     $('#exc-a').onchange = e => { if (e.target.value === cmp.b) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.a = e.target.value; compareView(); };
