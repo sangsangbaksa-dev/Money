@@ -2,9 +2,9 @@ import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
-import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid } from '../domain/cardquiz.js';
+import { addRound, cardParts, cardSearchKey, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid, repeatedIds } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
-import { cardBottom } from './card-library.js';
+import { cardBottom } from './card-forms.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
 // 카드 앞뒷면과 퀴즈의 문제·보기·결과에서 같은 방식으로 강조와 줄바꿈을 표시합니다.
@@ -39,11 +39,56 @@ const sameCard = (q, c, dir) => q.id === c.id && c[dir] === q.opts[q.ans] && c[d
 const goalText = () => `오늘 복습 ${log().days[today()] || 0}회`;
 const chips = (k, now, list) => list.map(([v, l]) => `<button type="button" class="chipb ${v === now ? 'on' : ''}" aria-pressed="${v === now}" data-fq="${k}" data-v="${v}">${l}</button>`).join('');
 
+function quizCount(cards, dir, t) {
+  if (!cards.length || box.all.length < MIN) return 0;
+  return makeQuiz(cards, { dir, t, pool: box.all }).length;
+}
+function blockedQuizHelp(dir, t) {
+  const { cards, all } = box, other = dir === 'back' ? 'front' : 'back';
+  const min = `퀴즈는 ${MIN}문제부터 시작합니다.`;
+  if (!all.length) return `서로 다른 질문과 답을 카드 ${MIN}장에 한 쌍씩 적으면 시작할 수 있습니다.`;
+
+  // 막힌 경우에만 반대 방향과 전체 카드를 확인합니다. 질문이나 보기가 부족하면 추첨을 생략합니다.
+  const blocked = repeatedIds(all);
+  const valid = rows => rows.filter(c => !blocked.has(c.id))
+    .map(c => ({ front: cardSearchKey(c.front), back: cardSearchKey(c.back) })).filter(c => c.front && c.back);
+  const here = valid(cards), pool = cards.length === all.length ? here : valid(all);
+  const count = (rows, key) => new Set(rows.map(c => c[key])).size;
+  const questions = count(here, other), answers = count(pool, dir);
+  const allQuestions = here === pool ? questions : count(pool, other);
+  if (answers >= MIN && allQuestions >= MIN) {
+    if (here.length >= MIN && (here === pool || count(here, dir) >= MIN)) {
+      const n = quizCount(cards, other, t);
+      if (n >= MIN) return `${min} ‘${other === 'front' ? '단어 고르기' : '뜻 고르기'}’로 바꾸면 ${n}문제를 풀 수 있습니다.`;
+    }
+    if (allQuestions > questions) {
+      const n = quizCount(all, dir, t);
+      if (n >= MIN) return `${cards.length ? min : '이 덱은 비어 있습니다.'} ‘전체’를 고르면 ${n}문제를 풀 수 있습니다.`;
+    }
+  }
+
+  if (!cards.length) return `이 덱은 비어 있습니다. 질문과 답이 겹치지 않는 카드를 ${MIN}장 이상 추가해 주세요.`;
+  const held = cards.filter(c => blocked.has(c.id)).length;
+  if (held) return `카드 번호가 중복된 ${held}장은 출제에서 제외했습니다.`;
+  if (here.length < cards.length) return '앞면이나 뒷면이 빈 카드는 제외됩니다. 카드 관리에서 내용을 채워 주세요.';
+  if (cards.length < MIN && questions === cards.length) {
+    const more = answers === cards.length && cards.length === all.length ? ` ${MIN - cards.length}장 더` : '';
+    return `${min} 질문과 답이 겹치지 않는 카드를${more} 추가해 주세요.`;
+  }
+  if (questions < MIN) {
+    const side = other === 'front' ? '앞면' : '뒷면';
+    return `${side}이 같은 카드는 한 문제로 셉니다. 서로 다른 ${side}이 ${MIN}개 이상 필요합니다.`;
+  }
+  if (answers < MIN) {
+    const side = dir === 'back' ? '뜻' : '단어';
+    return `전체 카드에서 보기에 쓸 수 있는 ${side}${dir === 'back' ? '이' : '가'} ${answers}개입니다. 서로 다른 ${side} ${MIN}개가 필요합니다.`;
+  }
+  return `정답이 여러 개라 오답 보기 3개를 만들 수 없는 질문이 있습니다. 출제 가능한 질문이 ${MIN}개 이상 필요합니다.`;
+}
 function startHTML() {
-  const v = log(), n = makeQuiz(box.cards, { dir: v.dir, t: today(), pool: box.all }).length;
-  const help = n >= MIN ? `한 번에 최대 ${QUIZ_N}문제를 풉니다. 틀린 카드는 오늘 복습에 남습니다.`
-    : `서로 다른 질문이 ${MIN}개 이상 필요합니다. 질문마다 정답과 겹치지 않는 보기 3개가 있어야 합니다.`;
-  return `<div class="card fqstart"><div class="ch"><h3>개념 확인</h3><span class="muted">${goalText()}</span></div>
+  const v = log(), t = today(), n = quizCount(box.cards, v.dir, t);
+  const help = n >= MIN ? `한 번에 최대 ${QUIZ_N}문제를 풉니다. 틀린 카드는 오늘 복습에 남습니다.` : blockedQuizHelp(v.dir, t);
+  return `<div class="card fqstart"><div class="ch"><h3 tabindex="-1">개념 확인</h3><span class="muted">${goalText()}</span></div>
     <p class="muted">${help}</p>
     <div class="fqset"><b>문제</b><div class="chips">${chips('dir', v.dir, [['back', '뜻 고르기'], ['front', '단어 고르기']])}</div></div>
     <div class="fqset"><b>제한 시간</b><div class="chips">${chips('sec', v.sec, [[0, '없음'], [QUIZ_SEC, `문제당 ${QUIZ_SEC}초`]])}</div></div>
@@ -87,13 +132,15 @@ function endHTML() {
     <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn${no.length ? '' : ' pri'}" id="fqgo">새 퀴즈</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
-// 같은 퀴즈 결과를 동기화로 다시 그릴 때 펼친 답과 읽던 위치를 유지합니다.
-function keepRecap() {
-  if (!z?.end || !$('#fq .fqend')) return;
-  const round = z, y = scrollY, controls = '#fq .fqend :is(button, summary)';
+// 같은 퀴즈를 동기화로 다시 그릴 때 초점과 읽던 위치를 유지합니다.
+function keepQuizPlace() {
+  if (!z || (z.end && !$('#fq .fqend'))) return;
+  const round = z, { i, pick, end } = z, y = scrollY;
+  const controls = '#fq :is(button, summary, [tabindex="-1"])';
   const open = $$('#fq .fqend details').map(el => el.open), focus = $$(controls).indexOf(document.activeElement);
+  if (!y && focus < 0 && !open.some(Boolean)) return;
   queueMicrotask(() => {
-    if (round !== z || !currentQuiz()) return;
+    if (round !== z || i !== z.i || pick !== z.pick || end !== z.end || !currentQuiz()) return;
     $$('#fq .fqend details').forEach((el, i) => { el.open = open[i]; });
     if (focus >= 0) $$(controls)[focus]?.focus({ preventScroll: true });
     window.scrollTo({ top: y, behavior: 'instant' });
@@ -101,14 +148,14 @@ function keepRecap() {
 }
 export function quizTab(b) {
   if (box && !box.current()) endQuiz();
-  else keepRecap();
+  else keepQuizPlace();
   box = { ...b, current: accountGuard() };
   return `<div id="fq">${html()}</div>`;
 }
 
-function paint(focus) {
+function paint(focus, protect = true) {
   const el = $('#fq'); if (!el) return stop();
-  el.innerHTML = html(); bindQuiz(); drawn = performance.now();
+  el.innerHTML = html(); bindQuiz(); drawn = protect ? performance.now() : -Infinity;
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
 function begin(retry = false) {
@@ -175,7 +222,7 @@ function showResult(nextButton, resize = false) {
   foot.classList.toggle('islong', long);
   if (long) foot.style.setProperty('--fq-bottom', `${innerHeight - limit}px`);
   else foot.style.removeProperty('--fq-bottom');
-  if (!resize) nextButton.focus({ preventScroll: true });
+  if (!resize && document.activeElement !== nextButton) nextButton.focus({ preventScroll: true });
   else if (long && sameWidth && area.top < 10) return; // 모바일 주소창이 나타나도 읽던 줄을 유지합니다.
   if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
 }
@@ -224,15 +271,17 @@ export function bindQuiz() {
   };
   $$('[data-fq]').forEach(b => on(b, () => {
     const k = b.dataset.fq, v = b.dataset.v;
-    store.set('cardQuiz', { ...log(), [k]: k === 'sec' ? +v : v }); paint(`[data-fq="${k}"][data-v="${v}"]`);
+    store.set('cardQuiz', { ...log(), [k]: k === 'sec' ? +v : v });
+    // 방향이나 시간을 바꾼 직후에는 기다리지 않고 시작할 수 있습니다.
+    paint(`[data-fq="${k}"][data-v="${v}"]`, false);
   }));
   $$('[data-pick]').forEach(b => on(b, tap(() => pick(+b.dataset.pick))));
   on('#fqgo', tap(begin)); on('#fqretry', tap(() => begin(true)));
   on('#fqnext', tap(next)); on('#fqadd', () => box.add());
-  on('#fqset', () => { resetRound(); paint(); });
+  on('#fqset', () => { resetRound(); paint('.fqstart h3'); });
   on('#fqstop', () => {
     const n = z.log.length, correct = z.log.filter(Boolean).length;
-    resetRound(); box.redraw();
+    resetRound(); box.redraw(); $('.fqstart h3')?.focus();
     if (n) toast(`${n}문제 중 ${correct}문제를 맞혔습니다. 오늘 복습 횟수는 그대로입니다.`);
   });
 }

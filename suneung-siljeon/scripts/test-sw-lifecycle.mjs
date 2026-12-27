@@ -63,7 +63,11 @@ try{
  await held('공부 화면에서 카드 초안이 남아 있는 동안 새 버전이 활성화됨');
  await p.goto(base+'#cards');
  await p.click('.seg [data-ft="manage"]');assert.equal(await p.inputValue('#fcbulk textarea'),draft);
- await p.fill('#fcbulk textarea','');await p.click('[data-ed="c11"]');
+ await p.fill('#fcbulk textarea','');await p.click('#fcnew');
+ await p.fill('.dlg input[name=n]','영어 단어');await p.focus('.dlg .pri');
+ await held('덱 이름을 적고 저장 단추로 이동했을 때 새 버전이 활성화됨');
+ assert.equal(await p.inputValue('.dlg input[name=n]'),'영어 단어');await p.keyboard.press('Escape');
+ await p.click('[data-ed="c11"]');
  await p.selectOption('.fcedit select','d');await p.locator('.fcedit select').blur();
  await held('덱만 수정하는 동안 새 버전이 활성화됨');
  assert.equal(await p.inputValue('.fcedit select'),'d');await p.click('.fcedit [data-cx]');await p.goto(base+'#home');

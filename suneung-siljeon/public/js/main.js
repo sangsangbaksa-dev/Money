@@ -144,7 +144,8 @@ acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
 // 커서가 밖에 있어도 적다 만 칸이나 골라 둔 파일이 있으면 그대로 둬요
 const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => (el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue));
-const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
+// 덱 이름 창은 #app 밖에 있어 단추에 초점이 가면 unsent()가 입력을 감지하지 못합니다.
+const typing = () => !!$('#fcnewh') || document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
 // 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
 let homeDay = today();

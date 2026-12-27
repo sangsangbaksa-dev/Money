@@ -359,6 +359,11 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fcdeck:has(#fcdecksel){flex-wrap:nowrap;align-items:center}
 #fcdecksel{flex:1 1 0;min-width:0;max-width:22rem;text-overflow:ellipsis}
 .fcdeck #fcnew{flex:none}
+.fcdeckname{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:-6px 0 10px;color:var(--ink2);font-size:14px}
+.fcdeckname span{overflow-wrap:anywhere}
+#fcrename{min-height:44px;white-space:nowrap}
+#fcname-error,.fcfield-error{margin:0;font-size:14px;line-height:1.5;color:var(--bad);word-break:keep-all}
+.fcfield-error{margin-top:-6px}
 .fcdeck+.seg button{padding-inline:3px}
 @media (pointer:coarse){.fckey{display:none}}
 @media (max-width:340px){.fcdeck+.seg button{font-size:13px}}

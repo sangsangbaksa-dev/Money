@@ -40,7 +40,7 @@ const fresh = c => !n0(c.reps) && !n0(c.lapses);
 // 하루에 새로 볼 카드 장수. 0은 제한 없음, 정한 적이 없으면 20장
 export const NEW_LIMITS = [10, 20, 30, 50, 0], newLimit = v => (NEW_LIMITS.includes(v) ? v : 20);
 // 같은 ID가 여러 번 나오는 백업도 원문은 유지합니다. 한 장을 특정할 수 없으면 채점하지 않습니다.
-function repeatedIds(cards) {
+export function repeatedIds(cards) {
   const seen = new Set(), blocked = new Set();
   for (const { id } of cards) {
     if (id == null) continue;

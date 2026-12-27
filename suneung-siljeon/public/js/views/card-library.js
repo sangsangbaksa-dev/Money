@@ -1,8 +1,38 @@
 import { $, $$, dayText, esc, today } from '../core/util.js';
 import { cardSearchKey, newRows } from '../domain/cardquiz.js';
-import { isObj } from '../domain/model.js';
+import { isDay, isObj } from '../domain/model.js';
+import { applyCardEdit } from '../domain/cardedit.js';
+import { bindCardForm, cardBottom, fields, fillDraft } from './card-forms.js';
 
 const PAGE = 50;
+
+export function normalizeCards(d) {
+  const arr = v => (Array.isArray(v) ? v.filter(isObj) : []);
+  const decks = arr(d?.decks).filter(x => x.id != null).map(x => ({ ...x, id: String(x.id), name: String(x.name ?? '') }));
+  // 이전 전체 백업은 카드 배열 자체를 저장했습니다. 새 카드 추가로 덮어쓰지 않도록 그대로 읽어요.
+  const cards = arr(Array.isArray(d) ? d : d?.cards).map((c, i) => ({ ...c, id: c.id != null && c.id !== '' ? String(c.id) : `i${i}`, deck: c.deck == null ? '' : String(c.deck), front: String(c.front ?? ''), back: String(c.back ?? ''), due: isDay(c.due) ? c.due : today() }));
+  return { ...(isObj(d) ? d : {}), decks, cards };
+}
+
+export function bindDeckName(dl, before, submit) {
+  const input = $('input', dl), note = $('#fcname-error', dl);
+  document.body.append(dl); input.value = before?.name ?? ''; input.focus(); input.select();
+  // 한 줄 입력창에서 빠진 예전 이름의 줄바꿈도 수정하지 않으면 보존합니다.
+  const initial = input.value;
+  const close = () => { dl.remove(); dl.cancel(); };
+  $('[data-x]', dl).onclick = close;
+  let composing = false;
+  input.addEventListener('compositionstart', () => { composing = true; });
+  input.addEventListener('compositionend', () => { composing = false; });
+  input.oninput = () => { input.removeAttribute('aria-invalid'); note.hidden = true; };
+  $('form', dl).onsubmit = e => {
+    e.preventDefault(); if (!dl.isConnected || composing) return;
+    const error = submit(input.value, initial);
+    if (!dl.isConnected) return;
+    if (!error) return close();
+    note.textContent = error; note.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus();
+  };
+}
 
 // 예전 암기장에 덱이 남아 있을 때만 연결합니다.
 export function oldWords(words) {
@@ -40,12 +70,6 @@ export function planBulk(text, cards, deck, limit) {
   return { add, rest: left.map(r => r.raw).join('\n'), report: [counts.join(' · '), ...reasons] };
 }
 
-// 하단 메뉴 위의 오프라인 표시(26px)와 내용 사이에 10px 여백을 둡니다.
-export function cardBottom() {
-  const nav = $('#tabs')?.getBoundingClientRect().top;
-  return (nav || innerHeight) - (nav && document.body.classList.contains('offline') ? 36 : 10);
-}
-
 export function showBulkResult(lines) {
   const result = $('#fcbulk-result');
   result.hidden = false;
@@ -81,7 +105,6 @@ export function bindCardChoices(fc, reset) {
 }
 
 // 입력한 글이 있으면 저장할 덱도 함께 보관합니다. 빈 폼은 새로 선택한 덱을 따릅니다.
-const fields = form => Object.fromEntries($$('textarea,select', form).map(el => [el.name, el.value]));
 export function rememberDrafts(fc, leaving = false) {
   for (const id of ['fcadd', 'fcbulk']) {
     const form = $('#' + id);
@@ -125,17 +148,6 @@ export function resumeCardDraft(fc, current) {
   });
 }
 
-function fillDraft(form, draft) {
-  if (!form || !draft) return;
-  for (const el of $$('textarea,select', form)) {
-    // 다른 기기에서 덱이 삭제된 경우 기본 덱으로 바뀐 채 저장되지 않도록 합니다.
-    if (el.name === 'deck' && ![...el.options].some(o => o.value === draft.deck)) {
-      const option = new Option('덱 다시 선택', draft.deck); option.disabled = true; el.add(option);
-    }
-    el.value = draft[el.name];
-  }
-}
-
 function cardList(fc, inDeck, row, keys) {
   const q = cardSearchKey(fc.find);
   const found = inDeck.filter(c => {
@@ -168,18 +180,19 @@ function focusAt(field, anchor) {
 export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
   const deck = fc.deck, editor = fc.edit && $('.fcedit [data-sv]');
   const row = c => fc.edit?.id === c.id
-    ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><small class="muted" id="fcpinned" hidden>수정 중인 카드</small><textarea aria-label="앞면" name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea aria-label="뒷면" name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
+    ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><small class="muted" id="fcpinned" hidden>수정 중인 카드</small><textarea aria-label="앞면" name="front" rows="2"></textarea><textarea aria-label="뒷면" name="back" rows="2"></textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
     : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${blocked.has(c.id) ? '번호 중복으로 복습 제외' : c.due > today() ? `다음 복습 ${dayText(c.due)}` : now.has(c.id) ? '오늘 복습' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`;
   // 같은 덱에서 한 글자씩 검색할 때는 앞면과 뒷면을 다시 정리하지 않습니다.
   const keys = new Map(), results = () => cardList(fc, inDeck, row, keys);
   const { title, ranges, rows, footer, pinned } = results();
   const searchable = inDeck.length > 8 || fc.find;
   const hasList = inDeck.length || fc.find || fc.edit;
-  const html = `<section class="two">
+  const html = `${deck ? `<div class="fcdeckname"><span>${esc(dn(deck))}</span><button type="button" id="fcrename" class="link" aria-label="덱 이름 변경">이름 변경</button></div>` : ''}
+  <section class="two">
     <form class="card form" id="fcadd"><div class="ch"><h3>카드 추가</h3>
       ${hasList ? `<button class="link" id="fcjump" type="button">${searchable ? '카드 찾기' : '목록 보기'}</button>` : ''}</div>
-      <label>앞면 <textarea name="front" rows="2" maxlength="200" placeholder="예: photosynthesis"></textarea></label>
-      <label>뒷면 <textarea name="back" rows="2" maxlength="400" placeholder="예: 광합성 · Plants use photosynthesis."></textarea></label>
+      <label>앞면 <textarea name="front" rows="2" placeholder="예: photosynthesis"></textarea></label>
+      <label>뒷면 <textarea name="back" rows="2" placeholder="예: 광합성 · Plants use photosynthesis."></textarea></label>
       <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn pri">추가</button></div>
     </form>
     <form class="card form" id="fcbulk"><h3>한 번에 붙여 넣기</h3><p class="muted">한 줄에 한 장씩, "앞 | 뒤" 또는 탭으로 구분해 주세요. 엑셀에서 두 칸을 복사해도 됩니다.</p>
@@ -201,6 +214,7 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
   function bind() {
     const ul = $('.fclist'), ff = $('#fcfind'), page = $('#fcpage'), more = $('#fcmore');
     for (const id of ['fcadd', 'fcbulk']) fillDraft($('#' + id), fc.drafts[id]);
+    bindCardForm($('#fcadd'));
     $('#fcbulk').oninput = () => { const result = $('#fcbulk-result'); result.hidden = true; result.textContent = ''; };
     if (hasList) {
       $('#fcjump').onclick = () => focusAt(ff || $('#fccount'), $('#fccount'));
@@ -217,11 +231,17 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
     };
     const current = editor && editor.dataset.sv === fc.edit?.id;
     restore(current ? editor.closest('li') : null, pinned);
-    if (!current) {
+    if (current) {
+      for (const option of $('select', editor).options) {
+        if (option.value && !option.disabled) option.textContent = dn(option.value, option.textContent);
+      }
+    } else if (fc.edit) {
       const form = $('[data-sv]', ul);
-      // textarea가 바꾼 줄바꿈은 사용자 수정이 아닙니다. 저장 충돌 검사용 원문은 그대로 둡니다.
-      if (form && !fc.edit.initial) fc.edit.initial = fields(form);
-      fillDraft(form, fc.edit?.values);
+      // 첫 빈 줄은 HTML 파서가 지웁니다. 원문을 직접 채운 뒤 표시값을 따로 기억합니다.
+      fillDraft(form, fc.edit.cards[0]);
+      fc.edit.initial ??= fields(form);
+      fillDraft(form, fc.edit.values);
+      bindCardForm(form, fc.edit.initial);
     }
     // 한글을 조합하는 검색 칸은 그대로 두고 목록만 바꿉니다.
     const list = () => {
@@ -247,6 +267,14 @@ export function unchanged(before, after, id, edit = false) {
   const a = before.filter(c => c.id === id), b = after.filter(c => c.id === id);
   if (a.length !== 1 || b.length !== 1) return false;
   return edit ? ['front', 'back', 'deck'].every(k => a[0][k] === b[0][k]) : JSON.stringify(a[0]) === JSON.stringify(b[0]);
+}
+
+export function updatedCard(raw, edit, id, values) {
+  const x = normalizeCards(raw);
+  if (!edit || edit.id !== id || !unchanged(edit.cards, x.cards, id, true)
+      || (values.deck && !unchanged(edit.decks, x.decks, values.deck)))
+    return { error: '카드나 덱이 변경되었습니다. 작성한 내용을 복사한 뒤 취소를 눌러 다시 확인해 주세요.' };
+  return applyCardEdit(raw, x.cards, edit, values);
 }
 
 export function focusCardFace() {
