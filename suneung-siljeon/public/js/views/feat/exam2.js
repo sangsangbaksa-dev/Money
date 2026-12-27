@@ -1,7 +1,7 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
 // 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
-import { latestComparable, orderedRecords,hasVerifiedScore,sameExam } from '../../lib/exam-record.js';
+import { latestComparable, orderedRecords,hasVerifiedScore,sameExam,recordCountEvidence,COUNT_UNCONFIRMED } from '../../lib/exam-record.js';
 import {eachWrongNumber} from '../../lib/note-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
@@ -298,7 +298,7 @@ export function register(api) {
     const wrongNumbers=r=>{const out=new Set();eachWrongNumber(r,(_,q)=>out.add(q),false);return out;};
     const wa=wrongNumbers(A),wb=wrongNumbers(B);
     const both = [...wa].filter(q => wb.has(q)), onlyA = [...wa].filter(q => !wb.has(q)), onlyB = [...wb].filter(q => !wa.has(q));
-    const knownTotal=Number.isInteger(A.total)&&A.total>0&&Number.isInteger(B.total)&&B.total>0,comparableWrong=knownTotal&&sameExam(A,B);
+    const ca=recordCountEvidence(A),cb=recordCountEvidence(B),knownTotal=ca.total!==null&&cb.total!==null,comparableWrong=knownTotal&&sameExam(A,B);
     const changedWrong=wa.size!==A.wrong.length||wb.size!==B.wrong.length;
     const qs = l => (l.length ? `<div class="ex-qs">${l.sort((x, y) => x - y).map(q => `<span>${esc(q)}</span>`).join('')}</div>` : '<p class="muted">없습니다</p>');
     const sameMax = A.max === B.max;
@@ -310,7 +310,7 @@ export function register(api) {
         ${row('날짜', dayText(A.date), dayText(B.date), null)}
         ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
-        ${row('맞은 수', A.right == null ? '-' : `${num(A.right)}/${num(A.total)}`, B.right == null ? '-' : `${num(B.right)}/${num(B.total)}`, A.right == null || B.right == null ? null : num(B.right) - num(A.right), true)}
+        ${row('맞은 수',ca.right===null?COUNT_UNCONFIRMED:`${ca.right}/${ca.total}`,cb.right===null?COUNT_UNCONFIRMED:`${cb.right}/${cb.total}`,ca.right!==null&&cb.right!==null&&comparableWrong?cb.right-ca.right:null,true)}
         ${row('틀린 수',wa.size,wb.size,comparableWrong?wb.size-wa.size:null,false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>

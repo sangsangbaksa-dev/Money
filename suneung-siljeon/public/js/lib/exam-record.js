@@ -81,6 +81,19 @@ export const hasVerifiedScore=r=>recordScoreEvidence(r).status==='verified';
 export const invalidRecordScoreCount=rows=>Array.isArray(rows)?rows.filter(r=>r&&typeof r==='object'&&!Array.isArray(r)&&recordScoreEvidence(r).status==='invalid').length:0;
 export const SCORE_UNCONFIRMED='점수/만점 확인 필요';
 
+// Count evidence is independent from the score and wrong-note list. Legacy
+// records may have no denominator or right count, and zero is a real count.
+const countInteger=v=>{
+  if(typeof v==='string'&&!/^\d+$/.test(v.trim())||!['number','string'].includes(typeof v))return null;
+  const n=Number(v);return Number.isSafeInteger(n)?n:null;
+};
+export function recordCountEvidence(r){
+  const n=countInteger(r?.total),v=countInteger(r?.right),total=n!==null&&n>0&&n<=200?n:null;
+  const right=total!==null&&v!==null&&v>=0&&v<=total?v:null;
+  return {status:right===null?'unknown':'verified',total,right};
+}
+export const COUNT_UNCONFIRMED='맞은 문항 수 확인 필요';
+
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
 // A result may be saved much later than the actual exam. Modern records have

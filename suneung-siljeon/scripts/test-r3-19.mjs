@@ -35,4 +35,9 @@ const drawn = [];
 mk({ getContext: () => new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'fillText' ? s => drawn.push(s) : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) }), toBlob: f => f(null) });
 await shareCard({ score: 87.25, max: 100, right: 40, total: 45, used: 4500 });
 assert.ok(drawn.includes('87.25') && drawn.includes('/ 100점') && drawn.includes('40 / 45문항'), JSON.stringify(drawn));
+// Missing or impossible right counts never become zero or a clamped total.
+for(const right of [undefined,true,3.5,46,-1]){
+  drawn.length=0;await shareCard({score:95,max:100,right,total:45});assert.ok(drawn.includes('확인 필요')&&!drawn.some(x=>typeof x==='string'&&x.endsWith('/ 45문항')),JSON.stringify(drawn));
+}
+drawn.length=0;await shareCard({score:0,max:100,right:0,total:45});assert.ok(drawn.includes('0 / 45문항'));
 console.log('test-r3-19 ok');

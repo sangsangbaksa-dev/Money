@@ -1,4 +1,4 @@
-import {hasVerifiedScore,invalidRecordScoreCount} from '../../lib/exam-record.js';
+import {hasVerifiedScore,invalidRecordScoreCount,recordCountEvidence} from '../../lib/exam-record.js';
 import { validBackupEntry } from '../../lib/backup-data.js';
 import { accountGuard } from '../../lib/account-task.js';
 import { csvText } from '../../core/csv.js';
@@ -460,7 +460,7 @@ export function register(api) {
     };
     $('#lfbCsv').onclick = () => {
       const rows = [['날짜', '종류', '시험', '과목', '선택과목', '점수', '만점', '맞은 문항', '전체 문항', '틀린 문항 수', '틀린 문항 번호', '걸린 시간(분)']];
-      recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r => rows.push([r.date, r.type === 'naesin' ? '내신' : '수능·모의', r.title, r.subject, r.choice, r.score, r.max, r.right ?? '', r.total, r.wrong.length, r.wrong.map(w => w.q).join(' '), r.used ? Math.round(r.used / 60) : '']));
+      recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach(r=>{const count=recordCountEvidence(r);rows.push([r.date,r.type==='naesin'?'내신':'수능·모의',r.title,r.subject,r.choice,r.score,r.max,count.right??'',count.total??'',r.wrong.length,r.wrong.map(w=>w.q).join(' '),r.used?Math.round(r.used/60):'']);});
       download(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }), `suneungsiljeon-records-${today()}.csv`);
       toast('CSV 파일을 저장했습니다.');
     };

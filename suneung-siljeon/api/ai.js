@@ -136,10 +136,13 @@ export function build(kind, p) {
     return { parts: [{ text: `과목: ${clip(p.subject, 30)}\n최근 점수(날짜 점수 소요시간): ${j(p.scores)}\n목표 점수: ${j(p.target)}\n문항 구간별 오답률: ${j(p.bins)}\n오답노트 약한 단원(단원, 개수): ${j(p.units)}\n이번 주 순공: ${clip(p.study, 20)}\n${areaNote(p.subject, lastQ(p.bins))}\n\n이 기록으로 지금 약점을 3가지 이내로 진단하고, 다음 일주일 동안 할 일을 구체적으로 3개 제안해 주세요. ${TIME_RULE} 350자 안팎.` }], max: 800 };
   }
   if (kind === 'review') {
-    const wrong = (Array.isArray(p.wrong) ? p.wrong : []).slice(0, 45).map(w => clip(w, 40)), total = Math.max(0, Math.min(200, Math.round(+p.total) || 0)), bins = {};
+    const count=v=>(typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v.trim()))&&Number.isSafeInteger(+v)?+v:null;
+    const n=count(p.total),right=count(p.right),total=n!==null&&n>=1&&n<=200?n:0;
+    const rightText=total&&right!==null&&right>=0&&right<=total?`${right}/${total}`:total?`확인 필요 (전체 ${total}문항)`:'확인 필요';
+    const wrong = (Array.isArray(p.wrong) ? p.wrong : []).slice(0, 45).map(w => clip(w, 40)), bins = {};
     for (const w of wrong) { const q = parseInt(w, 10), s = Math.floor((q - 1) / 10) * 10; if (q > 0) { const k = `${s + 1}~${Math.min(s + 10, total || s + 10)}번`; bins[k] = (bins[k] || 0) + 1; } }
     const redo = wrong.slice(0, 2).map(w => parseInt(w, 10)).filter(q => q > 0).map(q => `${q}번`).join(', ');
-    return { parts: [{ text: `방금 본 모의고사 결과예요.\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}\n점수: ${+p.score || 0}/${+p.max || 100}, 맞은 문항 ${+p.right || 0}/${+p.total || 0}\n걸린 시간: ${clip(p.used, 10)}${p.limit ? ` / 제한 ${clip(p.limit, 10)}` : ''}(분:초), 답 고친 횟수 ${+p.edits || 0}\n틀린 문항: ${j(wrong)}\n10문항 구간별 틀린 수: ${j(bins)}\n구간별 걸린 시간(분:초): ${j(p.pace)}\n지난번 점수: ${clip(p.prev, 15) || '없음'}, 목표: ${clip(p.target, 10) || '없음'}\n${areaNote(p.subject, total, clip(p.choice, 20))}\n\n위 숫자만 근거로 총평을 써 주세요: 잘한 점 1개, 틀린 번호가 몰린 구간으로 본 약점, 시간 운영 조언, 다음 시험 전까지 할 일 3개. 문항 내용은 모르니 틀린 까닭을 단정하지 말고, 할 일은 ${redo ? `"${redo} 시간을 재지 않고 다시 풀기"처럼 ` : ''}바로 할 수 있게 써요. ${TIME_RULE} 300자 안팎.` }], max: 700 };
+    return { parts: [{ text: `방금 본 모의고사 결과예요.\n과목: ${clip(p.subject, 20)}${p.choice ? `(${clip(p.choice, 20)})` : ''}\n점수: ${+p.score || 0}/${+p.max || 100}, 맞은 문항 ${rightText}\n걸린 시간: ${clip(p.used, 10)}${p.limit ? ` / 제한 ${clip(p.limit, 10)}` : ''}(분:초), 답 고친 횟수 ${+p.edits || 0}\n틀린 문항: ${j(wrong)}\n10문항 구간별 틀린 수: ${j(bins)}\n구간별 걸린 시간(분:초): ${j(p.pace)}\n지난번 점수: ${clip(p.prev, 15) || '없음'}, 목표: ${clip(p.target, 10) || '없음'}\n${areaNote(p.subject, total, clip(p.choice, 20))}\n\n위 숫자만 근거로 총평을 써 주세요: 잘한 점 1개, 틀린 번호가 몰린 구간으로 본 약점, 시간 운영 조언, 다음 시험 전까지 할 일 3개. 문항 내용은 모르니 틀린 까닭을 단정하지 말고, 할 일은 ${redo ? `"${redo} 시간을 재지 않고 다시 풀기"처럼 ` : ''}바로 할 수 있게 써요. ${TIME_RULE} 300자 안팎.` }], max: 700 };
   }
   if (kind === 'ask') {
     const t = `과목: ${clip(p.subject, 20)}\n질문: ${clip(p.question, 600) || '(사진 속 문제를 풀어 주세요)'}\n${p.image ? '첨부 사진은 학생이 보낸 문제나 필기예요. 정답만 주지 말고 단계별로 풀이해 주세요.' : '개념을 고등학생 눈높이로 예시와 함께 설명해 주세요. 정의나 결론부터 쓰고, 예시는 숫자나 문장을 넣어 하나만 들어요.'} 500자 안팎.`;
