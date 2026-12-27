@@ -3,7 +3,7 @@
 import { ac, duckNoise, openingPages, stopOpening, stopPreview, warmPages } from './noise.js';
 import { roomIR } from './noise-synth.js';
 import { hush, setSpeechVolume, speak } from './broadcast.js';
-import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
+import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingDecodeRevision, recordingFor } from './exam-recordings.js';
 import { practiceURL, followURL, signal } from './practice-voice.js';
 
 let current, speaker, originalOutput;
@@ -130,7 +130,7 @@ export function dropAudioCache() {
   for (const item of prepared.values()) item.abort.abort();
   prepared.clear();
 }
-onRecordingsChange(kind => { if (kind === 'status') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
+onRecordingsChange(kind => { if (kind === 'status' || kind === 'rechecked') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
 
 // 저장소가 열리지 않거나 디코딩이 지연돼도 타종과 첫 장 넘김을 계속 기다리지 않습니다.
 async function within(promise, ms) {
@@ -143,11 +143,13 @@ async function within(promise, ms) {
 function decoded(ctx, url, track) {
   const id = url || track?.n;
   if (!id) return Promise.resolve(null);
+  const revision = track ? recordingDecodeRevision() : null;
   const hit = prepared.get(id);
-  if (hit?.ctx === ctx) return hit.promise;
+  if (hit?.ctx === ctx && hit.revision === revision) return hit.promise;
+  if (hit) { hit.abort.abort(); prepared.delete(id); }
   if (prepared.size >= 2) prepared.delete(prepared.keys().next().value);
   const abort = new AbortController();
-  const item = { ctx, abort };
+  const item = { ctx, abort, revision };
   prepared.set(id, item);
   async function load() {
     let bytes;
@@ -160,7 +162,7 @@ function decoded(ctx, url, track) {
   }
   // 요청을 취소해도 이미 시작된 디코딩은 멈추지 않으므로 전체 대기 시간을 제한합니다.
   item.promise = within(load(), 5000).then(buffer => {
-    if (buffer && !abort.signal.aborted) return buffer;
+    if (buffer && !abort.signal.aborted && (!track || revision === recordingDecodeRevision())) return buffer;
     abort.abort();
     if (prepared.get(id) === item) prepared.delete(id);
     return null;
@@ -228,6 +230,8 @@ async function builtIn(job, key, entry, onlyBell) {
 async function run(job, key, entry, voice, paper) {
   const { ctx } = job;
   const first = entry.id === 'start' && key !== 'eng' && paper > 0;
+  // 방송 디코딩을 기다린 시간도 첫 장의 허용 지연에 포함합니다.
+  const openingDeadline = first && (globalThis.performance?.now?.() ?? Date.now()) + 1650 - job.openingLag;
   if (first && ctx) warmPages();
   if (voice !== 'off' && broadcastLevel()) await within(prepareRecordings(), 250);
   if (current !== job) return;
@@ -255,8 +259,10 @@ async function run(job, key, entry, voice, paper) {
   let buffer;
   const originalOffset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
   if (source === 'recording') {
+    const revision = recordingDecodeRevision();
     buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
     if (current !== job) return;
+    if (revision !== recordingDecodeRevision()) buffer = null;
     // 디코딩이 성공했어도 잘린 파일이 재생 시작점보다 짧으면 실제로 아무 소리도 나지 않습니다.
     const until = voice === 'bell' ? track?.bellEnd : track?.until;
     if (buffer && Math.min(until || buffer.duration, buffer.duration) - originalOffset <= .06) buffer = null;
@@ -269,7 +275,7 @@ async function run(job, key, entry, voice, paper) {
   if (!broadcastLevel()) source = 'none';
   if (first || source !== 'none') duckNoise(true);
   job.originalScale = first && source === 'recording' ? 1 - .22 * Math.max(0, Math.min(1, paper)) : 1;
-  const pages = first && openingPages(paper);
+  const pages = first && openingPages(paper, openingDeadline);
   let announcement;
   if (source === 'recording') {
     // 타종과 음성은 같은 파일에 있습니다. 음높이와 재생 속도를 그대로 유지합니다.
@@ -292,12 +298,12 @@ export function announcementTime() {
   return { elapsed: Math.max(0, ctx.currentTime - started), total: until - started };
 }
 
-export function announce(key, entry, { voice = 'on', paper = 0, onFallback } = {}) {
+export function announce(key, entry, { voice = 'on', paper = 0, openingLag = 0, onFallback } = {}) {
   silence(); stopPreview();
   const ctx = ac();
   let done;
   const finished = new Promise(resolve => { done = resolve; });
-  const job = current = { ctx, onFallback, sources: new Set(), done };
+  const job = current = { ctx, onFallback, openingLag: Math.max(0, Number(openingLag) || 0), sources: new Set(), done };
   watchPlayback(job, finished);
   run(job, key, entry, voice, paper).catch(() => {
     if (current === job) onFallback?.('안내방송을 재생하지 못했습니다. 소리 설정을 확인해 주세요.');

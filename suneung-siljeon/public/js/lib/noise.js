@@ -78,14 +78,53 @@ if (typeof document !== 'undefined') {
 
 
 // 녹음 파일 불러오기 (처음 한 번만). 못 받은 게 있으면 다음에 다시 시도. 절대 reject하지 않아요.
-function decode(a) {
+function decodeWith(decoder, a) {
   return new Promise((ok, no) => {
-    try { const p = ctx.decodeAudioData(a, ok, no); p?.then?.(ok, no); } catch (e) { no(e); }
+    try { const p = decoder.decodeAudioData(a, ok, no); p?.then?.(ok, no); } catch (e) { no(e); }
   });
 }
 // kinds: 받을 종류(FILES의 키). 없으면 전부. 파일마다 따로 받아서, 들어보기는 그 소리만 받아요.
 // (서비스 워커가 처음 받은 녹음을 저장해 두어 다음부터는 오프라인에서도 나요.)
 const pending = {};
+// 네 개의 작은 CC0 시험지 파일만 먼저 받습니다. 원시 바이트를 재사용하므로
+// 설정 화면에서 실시간 AudioContext를 열거나 음원을 재생하지 않습니다.
+const pageBytes = new Map(), pagePrefetched = new Set(), pagePrepared = new Map();
+let pageDecoder;
+function offlineDecoder() {
+  if (pageDecoder !== undefined) return pageDecoder;
+  // OfflineAudioContext는 출력 장치가 없으며 재생 작업을 시작하지 않습니다.
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  try { pageDecoder = Offline ? new Offline(1, 1, 44100) : null; } catch { pageDecoder = null; }
+  return pageDecoder;
+}
+function soundBytes(n, base) {
+  return fetch(new URL(n + '.mp3', base), { signal: globalThis.AbortSignal?.timeout?.(7000) })
+    .then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); });
+}
+function pageData(n, base) {
+  if (pageBytes.has(n)) return pageBytes.get(n);
+  const task = Promise.resolve().then(() => soundBytes(n, base)).catch(e => {
+    if (pageBytes.get(n) === task) pageBytes.delete(n);
+    throw e;
+  });
+  pageBytes.set(n, task);
+  return task;
+}
+export function prefetchPages() {
+  if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || typeof fetch !== 'function') return;
+  const base = new URL('../../sounds/', import.meta.url);
+  for (const n of FILES.paper) if (!bufs[n] && !pending[n] && !pagePrefetched.has(n)) {
+    pagePrefetched.add(n);
+    const raw = pageData(n, base), decoder = offlineDecoder();
+    if (!decoder) { raw.catch(() => {}); continue; }
+    // 원본 바이트는 복사본 디코딩이 실패할 경우 실제 오디오 연결에서 다시 쓸 수 있습니다.
+    const prepared = raw.then(bytes => decodeWith(decoder, bytes.slice(0))).then(b => {
+      if (b) { if (!bufs[n]) bufs[n] = b; pageBytes.delete(n); }
+      return b;
+    }).catch(() => null).finally(() => pagePrepared.delete(n));
+    pagePrepared.set(n, prepared);
+  }
+}
 function load(kinds) {
   if (!ac()) return Promise.resolve();
   if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return Promise.resolve();
@@ -95,10 +134,22 @@ function load(kinds) {
   return Promise.all(names.map(n => {
     if (bufs[n]) return null;
     if (pending[n]) return pending[n];
+    const page = FILES.paper.includes(n);
     let p;
-    try { p = fetch(new URL(n + '.mp3', base), { signal: globalThis.AbortSignal?.timeout?.(7000) }); } catch { return null; }
-    return (pending[n] = Promise.resolve(p).then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); })
-      .then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {}).finally(() => { delete pending[n]; }));
+    try { p = page ? pageData(n, base) : soundBytes(n, base); } catch { return null; }
+    const prep = page && pagePrepared.get(n);
+    return (pending[n] = Promise.resolve(p).then(bytes => {
+      if (!prep) return decodeWith(ctx, bytes);
+      // 미지원뿐 아니라 오프라인 디코딩이 멈춘 경우도 실제 연결에서 복구합니다.
+      // 먼저 끝난 정상 버퍼만 쓰고, 이미 준비되어 있으면 재디코딩하지 않습니다.
+      return Promise.any([prep.then(b => { if (!b) throw Error('predecode'); return b; }),
+        within(prep, 850).then(b => b || decodeWith(ctx, bytes))]);
+    }).then(b => { if (b) bufs[n] = b; }).catch(() => {})
+      .finally(() => {
+        if (page && pageBytes.get(n) === p) pageBytes.delete(n);
+        if (prep && pagePrepared.get(n) === prep) pagePrepared.delete(n);
+        delete pending[n];
+      }));
   })).catch(() => {});
 }
 export const warmPages = () => load(['paper']);
@@ -113,19 +164,24 @@ async function openingReady() {
   await within(loading, 160);
   if (have()) return;
   // 첫 방문에서 160ms 안에 디코딩을 마치지 못하면, 실제 녹음이 도착하는 동안
-  // 약 1초만 더 기다립니다. 안내방송과 시험 시계는 별도로 진행합니다.
+  // 디코딩이 느린 기기도 고려해 전체 약 1.55초까지만 기다립니다.
+  // 안내방송과 시험 시계는 별도로 진행하며, 그 이후 도착한 소리는 첫 장에 사용하지 않습니다.
   const first = Promise.any(FILES.paper.map(n => Promise.resolve(pending[n]).then(() => {
     if (!bufs[n]) throw new Error('page unavailable');
   }))).catch(() => {});
-  await within(first, 900);
+  await within(first, 1390);
   // 동시에 도착하는 녹음을 조금 더 받아 한 가지 소리를 반복하지 않도록 합니다.
   if (have()) await within(loading, 60);
 }
-export function openingPages(level) {
-  if (!level || !ac()) return;
+export function openingPages(level, deadline = clock() + 1650) {
+  if (!level || !ac() || clock() > deadline) return;
   const start = ctx.currentTime;
   return opening.play(openingReady(), group => {
-    openBooklets(seats, bufs, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), ctx.currentTime - start);
+    // 이벤트 루프에 작업이 밀려도 본령과 무관한 늦은 첫 장을 틀지 않습니다.
+    const now = clock();
+    if (now > deadline) return;
+    const lag = Math.max(ctx.currentTime - start, (now - (deadline - 1650)) / 1000);
+    openBooklets(seats, bufs, lvl(level), (b, opts) => stage.play(b, { ...opts, group }), lag);
   });
 }
 function get(kind, files = FILES[kind], source = bufs) {

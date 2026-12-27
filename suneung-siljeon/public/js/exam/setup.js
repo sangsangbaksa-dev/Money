@@ -9,6 +9,8 @@ import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
+import { examLevels } from '../services/sound.js';
+import { prefetchPages } from '../lib/noise.js';
 import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
@@ -207,9 +209,11 @@ export function setup() {
     else if (voice !== 'off') {
       const ids = fields.scope.value === 'one' ? [fields.subject.value] : dayForSetup(fields.scope.value).filter(x => x.key).map(x => x.key);
       // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
-      const states = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => originalAvailability(key, e)));
+      const entries = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => [key,e]));
+      const states = entries.map(([key,e])=>originalAvailability(key,e));
+      const stored = entries.map(([key,e])=>originalAvailability(key,e,{storedOnly:true}));
       const ready = states.filter(v => v === 'ready').length, total = states.length;
-      if (count && !states.includes('checking')) count.textContent = `본령·종료령 원본 파일 ${ready}/${total}`;
+      if (count && !stored.some(v => v === 'checking' || v === 'storage')) count.textContent = `본령·종료령 원본 파일 ${stored.filter(v=>v==='ready').length}/${total}`;
       if (states.includes('checking')) text = '핵심 원본 파일 확인 중';
       else if (states.includes('storage')) { text = '원본 저장소 확인 실패 · '+(voice === 'original' ? '화면 안내' : '대체 안내'); caution = true; }
       else if (states.includes('disabled')) { text = '원본 사용 꺼짐 · '+(voice === 'original' ? '화면 안내' : '연습 방송'); caution = voice === 'original'; }
@@ -241,6 +245,8 @@ export function setup() {
       : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
 
     fields.nstep.disabled = fields.noise.value === 'off';
+    // 소리가 켜진 설정에서만 다운로드합니다. 디코딩과 오디오 활성화는 실제 사용자 입력 뒤에 처리합니다.
+    if (examLevels({ noise: fields.noise.value })?.paper > 0) prefetchPages();
     $('#voice-hint').textContent = ({
       on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본(ZIP/폴더/MP3)이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',

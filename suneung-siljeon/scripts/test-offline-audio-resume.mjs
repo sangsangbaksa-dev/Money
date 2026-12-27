@@ -22,6 +22,8 @@ try{
  await ctx.addInitScript(()=>{
    if(!sessionStorage.getItem('ready')){sessionStorage.setItem('ready','1');localStorage.setItem('md.seenWelcome','true');localStorage.setItem('md.mig','1');}
    const files=new WeakMap(),buffers=new WeakMap(),native=globalThis.fetch;
+   // Offline predecode uses a copied buffer; retain the fixture's source label.
+   const slice=ArrayBuffer.prototype.slice;ArrayBuffer.prototype.slice=function(...args){const b=slice.apply(this,args),f=files.get(this);if(f)files.set(b,f);return b;};
    globalThis.fetch=async(...args)=>{
      const r=await native(...args),u=new URL(typeof args[0]==='string'?args[0]:args[0].url||String(args[0]),location.href);
      if(!/\/sounds\/(?:room[12]|clock1|page[1-4])\.mp3$/.test(u.pathname))return r;

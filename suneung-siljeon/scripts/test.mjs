@@ -11,7 +11,10 @@ const all = ['check.mjs', 'smoke.mjs', ...readdirSync(dir).filter(f => /^test-.*
 const [part, parts] = (process.env.SUNEUNG_TEST_SHARD || '1/1').split('/').map(Number);
 const jobs = all.filter((_, i) => i % parts === part - 1);
 // 오래 걸리는 것부터 시작해야 전체가 빨리 끝나요 (걸린 시간은 결과 옆에 나와요)
-const SLOW = ['test-photo-ai.mjs', 'smoke.mjs'], order = [...jobs].sort((a, b) => SLOW.includes(b) - SLOW.includes(a));
+const SLOW = ['test-photo-ai.mjs', 'smoke.mjs'];
+// 실제 타종 시각을 재는 테스트는 다른 Chromium 인스턴스와 경쟁하지 않도록 합니다.
+const realtime = jobs.filter(f => f === 'test-cold-opening.mjs');
+const order = jobs.filter(f => !realtime.includes(f)).sort((a, b) => SLOW.includes(b) - SLOW.includes(a));
 const run = f => new Promise(res => {
   const t0 = Date.now();
   const p = spawn(process.execPath, [path.join(dir, f)]); let out = '';
@@ -22,6 +25,7 @@ const run = f => new Promise(res => {
 // 브라우저 검사 여러 개가 메모리를 많이 쓰므로 기본 최대 4개만 실행합니다. 필요하면 환경 변수로 1~8개를 고릅니다.
 const done = new Map(), worker = async () => { while (order.length) { const f = order.shift(); done.set(f, await run(f)); } };
 const parallel = Math.max(1, Math.min(8, Math.floor(Number(process.env.SUNEUNG_TEST_JOBS)) || Math.min(4, availableParallelism())));
+for (const f of realtime) done.set(f, await run(f));
 await Promise.all(Array.from({ length: parallel }, worker));
 const rs = jobs.map(f => done.get(f));
 for (const r of rs) { console.log(r.ok ? 'OK  ' : 'FAIL', r.f, r.sec + '초'); if (!r.ok) console.log(r.out.trim().split('\n').slice(-25).join('\n')); }
