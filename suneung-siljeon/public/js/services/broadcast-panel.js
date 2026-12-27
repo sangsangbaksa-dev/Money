@@ -289,6 +289,12 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
   }
   const unsubscribe = onRecordingsChange(kind => {
     if (!root.isConnected) return;
+    if (kind === 'rechecked') {
+      // 파일 목록이 같을 때도 다른 탭에서 재저장했을 수 있습니다.
+      // 실제 목록 변경으로 간주하거나 미리듣기를 끊지 않고 이전 시험재생 결과만 초기화합니다.
+      if (!playing) failure = '';
+      paint(); return;
+    }
     if (kind !== 'status') failure = '';
     if (kind === 'recordings') sync(); else paint();
   });

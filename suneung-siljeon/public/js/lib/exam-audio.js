@@ -3,7 +3,7 @@
 import { ac, duckNoise, openingPages, stopOpening, stopPreview, warmPages } from './noise.js';
 import { roomIR } from './noise-synth.js';
 import { hush, setSpeechVolume, speak } from './broadcast.js';
-import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingFor } from './exam-recordings.js';
+import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingDecodeRevision, recordingFor } from './exam-recordings.js';
 import { practiceURL, followURL, signal } from './practice-voice.js';
 
 let current, speaker, originalOutput;
@@ -130,7 +130,7 @@ export function dropAudioCache() {
   for (const item of prepared.values()) item.abort.abort();
   prepared.clear();
 }
-onRecordingsChange(kind => { if (kind === 'status') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
+onRecordingsChange(kind => { if (kind === 'status' || kind === 'rechecked') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
 
 // 저장소가 열리지 않거나 디코딩이 지연돼도 타종과 첫 장 넘김을 계속 기다리지 않습니다.
 async function within(promise, ms) {
@@ -143,11 +143,13 @@ async function within(promise, ms) {
 function decoded(ctx, url, track) {
   const id = url || track?.n;
   if (!id) return Promise.resolve(null);
+  const revision = track ? recordingDecodeRevision() : null;
   const hit = prepared.get(id);
-  if (hit?.ctx === ctx) return hit.promise;
+  if (hit?.ctx === ctx && hit.revision === revision) return hit.promise;
+  if (hit) { hit.abort.abort(); prepared.delete(id); }
   if (prepared.size >= 2) prepared.delete(prepared.keys().next().value);
   const abort = new AbortController();
-  const item = { ctx, abort };
+  const item = { ctx, abort, revision };
   prepared.set(id, item);
   async function load() {
     let bytes;
@@ -160,7 +162,7 @@ function decoded(ctx, url, track) {
   }
   // 요청을 취소해도 이미 시작된 디코딩은 멈추지 않으므로 전체 대기 시간을 제한합니다.
   item.promise = within(load(), 5000).then(buffer => {
-    if (buffer && !abort.signal.aborted) return buffer;
+    if (buffer && !abort.signal.aborted && (!track || revision === recordingDecodeRevision())) return buffer;
     abort.abort();
     if (prepared.get(id) === item) prepared.delete(id);
     return null;
@@ -255,8 +257,10 @@ async function run(job, key, entry, voice, paper) {
   let buffer;
   const originalOffset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
   if (source === 'recording') {
+    const revision = recordingDecodeRevision();
     buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
     if (current !== job) return;
+    if (revision !== recordingDecodeRevision()) buffer = null;
     // 디코딩이 성공했어도 잘린 파일이 재생 시작점보다 짧으면 실제로 아무 소리도 나지 않습니다.
     const until = voice === 'bell' ? track?.bellEnd : track?.until;
     if (buffer && Math.min(until || buffer.duration, buffer.duration) - originalOffset <= .06) buffer = null;

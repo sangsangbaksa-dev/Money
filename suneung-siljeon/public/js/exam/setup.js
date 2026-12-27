@@ -207,9 +207,11 @@ export function setup() {
     else if (voice !== 'off') {
       const ids = fields.scope.value === 'one' ? [fields.subject.value] : dayForSetup(fields.scope.value).filter(x => x.key).map(x => x.key);
       // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
-      const states = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => originalAvailability(key, e)));
+      const entries = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => [key,e]));
+      const states = entries.map(([key,e])=>originalAvailability(key,e));
+      const stored = entries.map(([key,e])=>originalAvailability(key,e,{storedOnly:true}));
       const ready = states.filter(v => v === 'ready').length, total = states.length;
-      if (count && !states.includes('checking')) count.textContent = `본령·종료령 원본 파일 ${ready}/${total}`;
+      if (count && !stored.some(v => v === 'checking' || v === 'storage')) count.textContent = `본령·종료령 원본 파일 ${stored.filter(v=>v==='ready').length}/${total}`;
       if (states.includes('checking')) text = '핵심 원본 파일 확인 중';
       else if (states.includes('storage')) { text = '원본 저장소 확인 실패 · '+(voice === 'original' ? '화면 안내' : '대체 안내'); caution = true; }
       else if (states.includes('disabled')) { text = '원본 사용 꺼짐 · '+(voice === 'original' ? '화면 안내' : '연습 방송'); caution = voice === 'original'; }

@@ -52,6 +52,8 @@ function writeLevel(value) {
 let db, opening, opened = false, initializing, queuedRefresh, recordingRevision = 0, recordingReadState = 'idle';
 // 이미 읽힌 예전 저장소 응답이 최근 삭제/설정 변경을 덮어쓰지 않게 합니다.
 function invalidateRecordingRead() { recordingRevision++; initializing = null; recordingReadState = 'idle'; }
+// 같은 번호로 다시 가져온 파일도 이전에 디코딩한 음원과 다른 세대입니다.
+export const recordingDecodeRevision = () => recordingRevision;
 const observers = new Set();
 export function onRecordingsChange(fn) { observers.add(fn); return () => observers.delete(fn); }
 function notify(kind) { for (const fn of observers) { try { fn(kind); } catch {} } }
@@ -68,21 +70,27 @@ function restoreLevel(legacy) {
 }
 // 불러온 순서와 저장소에서 다시 읽은 순서가 달라도 같은 목록이면 변경으로 보지 않습니다.
 const snapshot = () => [originals, ...[...available].sort((a, b) => a - b)].join();
-async function refresh() {
+async function refresh(fromChangeMessage = false) {
   restoreLevel();
   const before = snapshot();
-  invalidateRecordingRead();
+  if (!fromChangeMessage) invalidateRecordingRead();
   await prepareRecordings();
+  // 다른 탭에서 같은 파일 번호를 다시 저장해도 이전 미리듣기 오류는 더 이상 유효하지 않습니다.
+  // 단순 화면 복귀나 읽기 실패는 실제 교체를 확인했다는 뜻이 아닙니다.
+  if (recordingReadState !== 'ready') return;
   if (before !== snapshot()) notify('recordings');
+  else if (fromChangeMessage) notify('rechecked'); // 목록은 같아도 같은 번호의 파일이 교체되었을 수 있습니다.
 }
 // 이름 변경 전 열린 탭과 직전 새 이름의 탭 모두 같은 DB를 사용할 수 있습니다.
 // 두 알림을 받아도 한 번만 확인하고, 수신한 알림을 다시 발송하지 않습니다.
 const channels = [];
 function queueRefresh() {
+  // 디바운스 중에도 다른 탭에서 교체한 이전 음원은 재사용하지 않습니다.
+  invalidateRecordingRead();
   if (queuedRefresh) return queuedRefresh;
   queuedRefresh = new Promise(ok => setTimeout(ok, 16)).then(() => {
     queuedRefresh = null; // a later real change may arrive during the read
-    return refresh();
+    return refresh(true);
   });
   return queuedRefresh;
 }
@@ -236,11 +244,11 @@ export async function forgetRecordings() {
 
 // 선택한 교시의 녹음이 있을 때는 그 자료에 없는 보조 안내를 다른 목소리로 읽지 않습니다.
 // 미리듣기 안내는 원본 미설치, 기기에 보관만 함, 해당 안내 부재를 구분합니다.
-export function originalAvailability(key, entry) {
+export function originalAvailability(key, entry, { storedOnly = false } = {}) {
   const track = recordingFor(key, entry?.id);
   if (!entry || !track || key === 'naesin' || (key === 'eng' && entry.id === 'start')) return 'cue';
   if (!subjectInstalled(key)) return recordingReadState === 'ready' ? 'archive' : recordingReadState === 'unavailable' ? 'storage' : 'checking';
-  if (!originals) return 'disabled';
+  if (!originals && !storedOnly) return 'disabled';
   return hasRecording(track) ? 'ready' : 'incomplete';
 }
 export function broadcastSource(key, entry, voice = 'on') {

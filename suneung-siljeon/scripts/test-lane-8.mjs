@@ -95,6 +95,7 @@ assert.equal(first, second, '동시에 받은 두 이름의 알림은 한 번만
 await first;
 off();
 assert.deepEqual(seen.filter(kind => kind === 'recordings'), []);
+assert.deepEqual(seen.filter(kind => kind === 'rechecked'), ['rechecked'], '중복 알림은 한 번만 재확인');
 
 // 열기 요청에 답이 없으면 8초 뒤 끝내고, 다음 요청에서 새로 엽니다.
 const realTimeout = globalThis.setTimeout;

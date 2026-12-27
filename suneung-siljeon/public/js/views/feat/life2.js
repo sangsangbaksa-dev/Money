@@ -103,20 +103,29 @@ export function register(api) {
   }
 
   // ───────── 5. 성장 카드 ─────────
-  function streakDays() {
+  function streakDays(R) {
     // 공부 시간은 홈과 같은 기준(공부 탭 + 뽀모도로 + 도는 타이머)
-    const set = new Set(Object.entries(api.dayTotals(3650)).filter(([, s]) => s > 0).map(([d]) => d)); recs().forEach(r => set.add(r.date));
-    let d = today(); if (!set.has(d)) d = addDays(d, -1);
-    let n = 0; while (set.has(d)) { n++; d = addDays(d, -1); }
-    return n;
+    const set = new Set(Object.entries(api.dayTotals(3650)).filter(([, s]) => s > 0).map(([d]) => d)); R.forEach(r=>{if(isDay(r.date)&&r.date<=today())set.add(r.date);});
+    let d=today();const coverage=api.studyCoverage?.(addDays(d,-3649),d);
+    if(!set.has(d)){if(coverage?.unknown(d))return null;d=addDays(d,-1);}
+    let n=0;while(set.has(d)){n++;d=addDays(d,-1);}
+    // Known active days prove continuity; an uncertain gap does not prove
+    // that the streak ended there.
+    return coverage?.unknown(d)?null:n;
+  }
+  const cardRecords=()=>recs().slice().sort((a,b)=>a.date.localeCompare(b.date));
+  function studyCardSnapshot(R){
+    const days=lastDays(7),sb=api.dayTotals(7),raw=days.map(d=>num(sb[d])),coverage=api.studyCoverage?.(days[0],days.at(-1));
+    return {days,secs:raw.map(s=>Math.round(s/60)*60),total:Math.round(raw.reduce((a,b)=>a+b,0)/60)*60,
+      unknown:days.filter(d=>coverage?.unknown(d)),streak:streakDays(R)};
   }
   function shareView() {
-    const R = recs().slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const owner=accountGuard(),day=today(),R=cardRecords(),recordsSnapshot=JSON.stringify(R);
     const subs = [...new Set(R.map(r => r.subject).filter(Boolean))];
     const saved = obj('lf.share');
     const cfg = { name: String(saved.name || '').slice(0, 12), showName: !!saved.showName, theme: saved.theme === 'dark' ? 'dark' : 'light', subj: String(saved.subj || ''), dday: !!saved.dday };
     if (!subs.includes(cfg.subj)) cfg.subj = R.length ? R[R.length - 1].subject : '';
-    const G = goalsData(); const hasD = isObj(G?.dday) && isDay(G.dday.date) && dayDiff(G.dday.date) >= 0;
+    const G = goalsData(),goalSnapshot=JSON.stringify(G?.dday); const hasD = isObj(G?.dday) && isDay(G.dday.date) && dayDiff(G.dday.date) >= 0;
     const canShare = typeof navigator.share === 'function';
     app.innerHTML = head('성장 카드', 'tools') + `
       <div class="lf-sharegrid">
@@ -134,12 +143,14 @@ export function register(api) {
         <div class="lf-actions"><button class="btn" id="lfcSave">PNG 저장</button>${canShare ? '<button class="btn pri" id="lfcShare">공유하기</button>' : ''}</div>
       </section>
       </div>`;
-    const cv = $('#lfCv');
+    const cv = $('#lfCv'),current=()=>owner()&&cv.isConnected&&document.body.dataset.view==='lf-share';
+    let revision=0,drawn=false,studySnapshot=null;
+    const fresh=()=>current()&&today()===day&&JSON.stringify(cardRecords())===recordsSnapshot&&JSON.stringify(goalsData()?.dday)===goalSnapshot&&JSON.stringify(studyCardSnapshot(R))===studySnapshot;
     const read = () => {
       const c = { ...cfg, subj: $('#lfcSub')?.value || cfg.subj, showName: $('#lfcShow').checked, name: $('#lfcName').value.trim().slice(0, 12), dday: !!$('#lfcD')?.checked };
       store.set('lf.share', c); return c;
     };
-    const draw = () => { try { drawCard(cv, read(), R, hasD ? G.dday : null); } catch (e) { console.warn('lf-share', e); } };
+    const draw = () => {if(!current())return;revision++;drawn=false;try{const evidence=studyCardSnapshot(R);studySnapshot=JSON.stringify(evidence);drawn=drawCard(cv,read(),R,hasD?G.dday:null,evidence)===true;}catch(e){console.warn('lf-share',e);}};
     const sub = $('#lfcSub'); if (sub) sub.onchange = draw;
     $('#lfcShow').onchange = () => { $('#lfcName').hidden = !$('#lfcShow').checked; draw(); };
     $('#lfcName').oninput = draw;
@@ -147,10 +158,18 @@ export function register(api) {
     $$('[data-theme]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.theme; $$('[data-theme]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); draw(); });
     const blob = () => new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
     const fname = () => `suneungsiljeon-${today()}.png`;
-    $('#lfcSave').onclick = async () => { const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; } download(b, fname()); toast('이미지를 저장했습니다.'); };
+    const prepared=async()=>{
+      if(!fresh()){if(current()){shareView();toast('공부·시험 기록 또는 날짜가 바뀌었습니다. 새 카드를 확인해 주세요.');}return null;}
+      if(!drawn){toast('이미지를 만들지 못했습니다.');return null;}
+      const rev=revision,b=await blob();
+      if(!current())return null;
+      if(!fresh()||rev!==revision){if(!fresh())shareView();toast('카드가 바뀌었습니다. 확인한 뒤 다시 눌러 주세요.');return null;}
+      if(!b){toast('이미지를 만들지 못했습니다.');return null;}return b;
+    };
+    $('#lfcSave').onclick = async () => { const b=await prepared();if(!b)return; download(b, fname()); toast('이미지를 저장했습니다.'); };
     const sh = $('#lfcShare');
     if (sh) sh.onclick = async () => {
-      const b = await blob(); if (!b) { toast('이미지를 만들지 못했습니다.'); return; }
+      const b=await prepared();if(!b)return;
       const file = new File([b], fname(), { type: 'image/png' });
       try {
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: '수능실전 성장 카드' });
@@ -161,7 +180,7 @@ export function register(api) {
     document.fonts?.ready?.then(() => { if (document.body.contains(cv)) draw(); });
   }
 
-  function drawCard(cv, cfg, R, dday) {
+  function drawCard(cv, cfg, R, dday,evidence) {
     const x = cv.getContext('2d'); if (!x) return;
     const C = cfg.theme === 'dark'
       ? { bg: '#0d111c', card: '#161c2b', ink: '#eef1f7', ink2: '#a6aec0', line: '#262e42', acc: '#ff8a5c', ok: '#3ccb8f', soft: '#1d2436' }
@@ -204,19 +223,22 @@ export function register(api) {
       font(600, 32); text('아직 시험 기록이 없습니다.', 128, 450, C.ink2);
     }
     // 공부 시간
-    const sb = api.dayTotals(7); const days = lastDays(7); const secs = days.map(d => sb[d] || 0); const tot = secs.reduce((a, b) => a + b, 0);
+    const {days,secs,total:tot,unknown,streak}=evidence;
     x.fillStyle = C.card; rr(80, 690, 560, 310, 32); x.fill();
     font(700, 28); text('최근 7일 공부', 128, 750, C.ink2);
-    font(800, 56); text(tot ? hm(tot) : '0분', 128, 822, C.ink);
+    font(800,unknown.length?44:56);text(unknown.length?(tot?'확인 '+hm(tot):'시간 미확인'):hm(tot),128,822,C.ink);
+    if(unknown.length){font(600,20);text('일부 기록 미확인 · ? 표시',128,852,C.ink2);}
+    cv.setAttribute('aria-label','성장 카드 미리보기 · 최근 7일 '+(unknown.length?(tot?'확인 '+hm(tot):'시간 미확인'):hm(tot))+' · 연속 공부 '+(streak===null?'미확인':streak+'일'));
     const mx = Math.max(3600, ...secs), bw = 46, gap = 24, bx = 128, by = 950;
-    secs.forEach((s, i) => { const h = Math.max(6, 90 * s / mx); x.fillStyle = s ? C.acc : C.soft; rr(bx + i * (bw + gap), by - h, bw, h, 8); x.fill(); font(600, 20); text(wd(days[i]), bx + i * (bw + gap) + bw / 2, by + 32, C.ink2, 'center'); });
+    secs.forEach((s, i) => { const h = Math.max(6, 90 * s / mx); x.fillStyle = s ? C.acc : C.soft; rr(bx + i * (bw + gap), by - h, bw, h, 8); x.fill(); font(600, 20); text(wd(days[i])+(unknown.includes(days[i])?'?':''), bx + i * (bw + gap) + bw / 2, by + 32, C.ink2, 'center'); });
     // 연속일
     x.fillStyle = C.card; rr(670, 690, 330, 310, 32); x.fill();
     font(700, 28); text('연속 공부', 718, 750, C.ink2);
-    const sd = String(streakDays()); font(800, 120); text(sd, 718, 892, C.ink);
-    const sw = x.measureText(sd).width; font(700, 40); text('일', 730 + sw, 892, C.ink2);
+    if(streak===null){font(800,48);text('미확인',718,892,C.ink);}
+    else{const sd=String(streak);font(800,120);text(sd,718,892,C.ink);
+      const sw=x.measureText(sd).width;font(700,40);text('일',730+sw,892,C.ink2);}
     font(600, 24); text(`시험 기록 ${R.length}회`, 718, 952, C.ink2);
-    font(600, 22); text('suneungsiljeon', 1000, 1048, C.ink2, 'right');
+    font(600, 22); text('suneungsiljeon', 1000, 1048, C.ink2, 'right');return true;
   }
 
   // ───────── 6. 데이터 관리 ─────────
