@@ -80,7 +80,15 @@ export function toast(msg, key = "", undo) {
       if (h && h.bottom > old.bottom + 1 && r.left < h.right && r.right > h.left && r.top < h.bottom + 8 && r.bottom > h.top)
         window.scrollBy({ top: r.top - h.bottom - 8, behavior: 'instant' });
     });
-    examNoticeTimer = setTimeout(() => { notice.hidden = true; notice.textContent = ''; delete notice.dataset.urgent; }, urgent ? 7000 : 3500);
+    const hide = () => {
+      // 좁은 화면에서 시계 아래 알림이 닫히면 답안지가 위로 움직입니다.
+      // 입력 중인 손글씨 획은 같은 좌표에 유지하고, 펜을 뗀 직후 알림을 닫습니다.
+      if (notice.isConnected && document.querySelector('#omr .ink-layer[data-ink-active]')) {
+        examNoticeTimer = setTimeout(hide, 100); return;
+      }
+      notice.hidden = true; notice.textContent = ''; delete notice.dataset.urgent;
+    };
+    examNoticeTimer = setTimeout(hide, urgent ? 7000 : 3500);
     return;
   }
   document.querySelectorAll('.toast').forEach(x => { if (x.textContent === msg || typeof key === 'string' && key && x.dataset.toastKey === key) x.remove(); });
