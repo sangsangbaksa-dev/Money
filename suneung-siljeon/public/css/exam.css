@@ -657,6 +657,8 @@ body[data-view=exam] #app[data-omr-hidden=true] .examtop .clock.analog :is(#phas
 
 .audio-warning{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .audio-warning .btn{min-height:44px;white-space:normal}
+/* 저장 실패 복구 단추는 터치 중에도 접근 가능한 크기를 유지합니다. */
+.audio-warning .btn:not(:disabled):active{transform:none}
 .audio-warning .btn[hidden]{display:none!important}
 
 /* 정답 입력 표: 칸 폭이 좁아서 보이는 크기는 두고 누르는 높이만 44px로 */

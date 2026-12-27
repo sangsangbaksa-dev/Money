@@ -28,13 +28,13 @@ export function register(api) {
     safe(() => { const d = store.get('psets', {}); arr(isObj(d) ? d.sets : []).filter(isObj).forEach(s => arr(s.logs).forEach(l => { if (isObj(l) && inR(l.d, a, b)) { const n = Math.max(0, n0(l.n)); pn += n; pok += Math.min(n, Math.max(0, n0(l.ok))); } })); });
     const rf = safe(() => { const r = store.get('reflect', {}); return isObj(r) ? Object.keys(r).filter(k => inR(k, a, b) && isObj(r[k])).length : 0; }, 0);
     const un = safe(() => { const d = store.get('syllabus', {}); let c = 0; arr(isObj(d) ? d.books : []).filter(isObj).forEach(bk => arr(bk.units).forEach(u => { if (isObj(u) && inR(u.done, a, b)) c++; })); return c; }, 0);
-    return { min: Math.round(sec / 60), days, ex: ex.length, exPct, bl: bl.length, blAvg: avg(bl), pn, pRate: pn ? Math.round(pok / pn * 100) : null, rf, un };
+    return { min: Math.round(sec / 60), days, studyUnknown:!!api.studyCoverage?.(a,b).incomplete, ex: ex.length, exPct, bl: bl.length, blAvg: avg(bl), pn, pRate: pn ? Math.round(pok / pn * 100) : null, rf, un };
   }
 
   // 표의 줄: [이름, 값 → 글자, 비교할 숫자, 높을수록 좋은지]
   const ROWS = [
-    ['공부 시간', s => hm(s.min), s => s.min, '분'],
-    ['공부한 날', s => `${s.days}일`, s => s.days, '일'],
+    ['공부 시간', s => s.studyUnknown?(s.min?'확인 '+hm(s.min):'시간 미확인'):hm(s.min), s => s.min, '분'],
+    ['공부한 날', s => s.studyUnknown?'확인 '+s.days+'일':`${s.days}일`, s => s.days, '일'],
     ['시험 기록', s => `${s.ex}번${s.exPct != null ? ` · 평균 ${s.exPct}%` : ''}`, s => s.ex, '번'],
     ['백지 복습', s => `${s.bl}장${s.blAvg != null ? ` · 평균 ${s.blAvg}%` : ''}`, s => s.bl, '장'],
     ['문제집', s => `${s.pn}문항${s.pRate != null ? ` · 정답률 ${s.pRate}%` : ''}`, s => s.pn, '문항'],
@@ -70,7 +70,7 @@ export function register(api) {
       if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작합니다.`, go: 'notes' });
       else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풉니다.', go: 'home' });
     });
-    if (out.length < 3 && cur.min < same.min && same.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주${same === prev ? '' : ' 같은 요일까지'}보다 ${hm(same.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
+    if (out.length < 3 && !cur.studyUnknown&&!prev.studyUnknown&&!same.studyUnknown&&cur.min < same.min && same.min >= 60) { const goal = Math.ceil(prev.min / 7 / 10) * 10; out.push({ t: '공부 시간 되찾기', d: `이번 주 공부 시간이 지난주${same === prev ? '' : ' 같은 요일까지'}보다 ${hm(same.min - cur.min)} 적습니다. 다음 주는 하루 ${hm(goal)}을 목표로 잡아 보세요.`, go: 'study' }); }
     if (out.length < 3 && cur.rf < 4) out.push({ t: '하루 돌아보기 4일', d: `이번 주 돌아본 날이 ${cur.rf}일입니다. 자기 전 세 줄만 적어도 헷갈린 것이 쌓이지 않습니다.`, go: 'st-reflect' });
     if (out.length < 3) { const due = safe(() => (typeof api.syllabusDue === 'function' ? n0(api.syllabusDue()) : 0), 0); if (due) out.push({ t: '밀린 복습', d: `오늘까지 복습할 단원이 ${due}개 있습니다. 진도보다 복습을 먼저 끝냅니다.`, go: 'syllabus' }); }
     return out.slice(0, 3);
@@ -81,16 +81,16 @@ export function register(api) {
 
   function parts() {
     const a = monday(), b = addDays(a, 6), pa = addDays(a, -7), pb = addDays(a, -1), plus = !!safe(() => api.isPlus(), false);
-    const cur = stats(a, b), prev = plus ? stats(pa, pb) : null;
+    const cur = stats(a, today()), prev = plus ? stats(pa, pb) : null;
     const el = wday(today()); // 월요일부터 며칠째(0~6)
     const same = prev && el < 6 ? stats(pa, addDays(pa, el)) : prev, sw = same === prev ? '지난주' : '지난주 같은 요일까지';
     const extra = [cur.ex && `시험 ${cur.ex}번`, cur.bl && `백지 ${cur.bl}장`, cur.pn && `문제집 ${cur.pn}문항`, cur.rf && `하루 돌아보기 ${cur.rf}일`, cur.un && `진도 ${cur.un}단원`].filter(Boolean).join(' · ');
-    const cmp = same ? (cur.min === same.min ? ` 공부 시간은 ${sw}와 같습니다.` : ` ${sw}보다 ${hm(Math.abs(cur.min - same.min))} ${cur.min > same.min ? '더' : '덜'} 했습니다.`) : '';
-    const summary = cur.min || extra
+    const cmp = same && (cur.studyUnknown||same.studyUnknown)?' 공부 시간 기록 일부 미확인으로 비교를 보류합니다.':same ? (cur.min === same.min ? ` 공부 시간은 ${sw}와 같습니다.` : ` ${sw}보다 ${hm(Math.abs(cur.min - same.min))} ${cur.min > same.min ? '더' : '덜'} 했습니다.`) : '';
+    const summary = cur.studyUnknown?(cur.min?'이번 주 확인 '+hm(cur.min):'공부 시간 미확인')+' · 일부 기록 미확인. 비교를 보류합니다.':cur.min || extra
       ? (cur.min ? `이번 주는 ${cur.days ? `${cur.days}일 동안 ` : ''}${hm(cur.min)} 공부했습니다${extra ? ` · ${extra}` : ''}.` : `이번 주 공부 시간 기록은 아직 없고, ${extra} 기록이 있습니다.`) + cmp
       : '이번 주 기록이 아직 없습니다. 공부 시간을 재거나 시험·백지·문제집을 기록하면 여기에 모입니다.';
     const blur = '<span class="wk-ph" aria-hidden="true">00시간 00분</span><span class="wk-sr">플러스에서 보입니다</span>';
-    const rows = ROWS.filter(([, , val]) => val(cur) || (prev && val(prev))).map(([name, txt, val, unit]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
+    const rows = ROWS.map((r,i)=>[...r,i]).filter(([, , val,,i]) => val(cur) || (prev && val(prev)) || i<2&&(cur.studyUnknown||prev?.studyUnknown)).map(([name, txt, val, unit,i]) => `<tr><th scope="row">${name}</th><td>${txt(cur)}</td>${plus ? `<td>${txt(prev)}</td><td>${i<2&&(cur.studyUnknown||prev.studyUnknown)?'비교 보류':diff(val(cur), val(prev), unit)}</td>` : `<td>${blur}</td><td>${blur}</td>`}</tr>`).join('');
     const sg = plus ? suggest(cur, prev, a, pa, same) : [];
     const sugHtml = plus
       ? (sg.length ? `<ol class="wk-sg">${sg.map(x => `<li><div><b>${x.t}</b><p>${x.d}</p></div><button class="btn" data-go="${esc(x.go)}" aria-label="${x.t} 열기">열기</button></li>`).join('')}</ol>`

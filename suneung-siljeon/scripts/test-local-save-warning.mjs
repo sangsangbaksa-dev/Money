@@ -4,7 +4,7 @@ const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath
 const browser=await chromium.launch({args:['--mute-audio']});
 try{
  for(const [w,h,theme] of [[320,568,'dark'],[390,844,'light'],[1280,800,'dark']]){
-  const p=await browser.newPage({viewport:{width:w,height:h},colorScheme:theme,serviceWorkers:'block'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const p=await browser.newPage({viewport:{width:w,height:h},colorScheme:theme,serviceWorkers:'block',reducedMotion:'reduce'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
   await p.goto('http://localhost/#home');await p.waitForSelector('#app > *');
   const warning=p.locator('#local-save-warning');assert.equal(await warning.isVisible(),false);

@@ -5,7 +5,7 @@
 import { store } from '../core/store.js';
 import { ask, head, I, toast } from '../core/ui.js';
 import { $, $$, addDays, app, esc, hm, today } from '../core/util.js';
-import { dayTotals, isDay, isObj, num } from '../domain/model.js';
+import { dayTotals, studyCoverage, isDay, isObj, num } from '../domain/model.js';
 
 I.medal ||= '<circle cx="12" cy="15" r="6"/><path d="M8.5 3h7l-2 6.5h-3z"/><path d="m12 12.5.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z"/>';
 
@@ -25,11 +25,11 @@ export function active() {
 // 날짜마다 ok(목표 채움) · miss(못 채움) · today(오늘, 진행 중) · future
 export function status(c = active(), t = today()) {
   if (!c) return null;
-  const m = dayTotals(Math.max(1, diff(c.start, t) + 1)), goal = c.min * 60, cells = [];
+  const m = dayTotals(Math.max(1, diff(c.start, t) + 1)), goal = c.min * 60, cells = [],coverage=studyCoverage(c.start,t);
   let ok = 0, fail = -1;
   for (let i = 0; i < c.days; i++) {
     const d = addDays(c.start, i), sec = m[d] || 0;
-    const st = d > t ? 'future' : sec >= goal ? 'ok' : d === t ? 'today' : 'miss';
+    const st = d > t ? 'future' : coverage.unknown(d)?'unknown':sec >= goal ? 'ok' : d === t ? 'today' : 'miss';
     if (st === 'ok') ok++; if (st === 'miss' && fail < 0) fail = i;
     cells.push({ d, sec, st });
   }
@@ -77,7 +77,8 @@ function runCard(s) {
   return `<section class="card"><div class="ch"><h3>${esc(c.title)}</h3><span class="muted">${day}/${c.days}일째</span></div>
     ${fail >= 0 ? `<p class="warn">${fail + 1}일째(${esc(cells[fail].d.slice(5))})에 ${hm(goal)}을 못 채워서 끊겼습니다. 다시 시작해 보세요.</p>`
       : `<div class="goalrow"><span>오늘</span><div class="meter"><i style="width:${pct}%"></i></div><b>${hm(todaySec)} / ${hm(goal)}</b></div>`}
-    <ol class="ch-days">${cells.map((x, i) => `<li class="${x.st}" title="${esc(x.d)} · ${hm(x.sec)}"><small>${i + 1}</small>${x.st === 'ok' ? '✓' : x.st === 'miss' ? '×' : x.st === 'today' ? `${Math.min(99, Math.round((x.sec / goal) * 100))}%` : ''}</li>`).join('')}</ol>
+    ${cells.some(x=>x.st==='unknown')?'<p class="muted" role="status">공부 기록 일부 미확인 · 해당 날짜의 목표 달성 판정을 보류합니다.</p>':''}
+    <ol class="ch-days">${cells.map((x, i) => `<li class="${x.st}" title="${esc(x.d)} · ${hm(x.sec)}"><small>${i + 1}</small>${x.st === 'ok' ? '✓' : x.st === 'miss' ? '×' : x.st==='unknown'?'?': x.st === 'today' ? `${Math.min(99, Math.round((x.sec / goal) * 100))}%` : ''}</li>`).join('')}</ol>
     <p class="muted">채운 날 ${ok}일 · 남은 날 ${cells.filter(x => x.st === 'future' || x.st === 'today').length}일</p>
     <div class="row">${fail >= 0 ? '<button class="btn pri" id="ch-again">오늘부터 다시</button>' : '<button class="btn pri" data-go="study">타이머 켜기</button>'}<button class="link danger" id="ch-stop">그만두기</button></div></section>`;
 }

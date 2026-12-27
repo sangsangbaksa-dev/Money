@@ -5,7 +5,7 @@ import { isOldOrigin, NEW } from '../core/origin-move.js';
 import { store } from '../core/store.js';
 import { ask, head, I, toast } from '../core/ui.js';
 import { $, $$, addDays, app, esc, hm, today } from '../core/util.js';
-import { dayTotals } from '../domain/model.js';
+import { dayTotals, studyCoverage } from '../domain/model.js';
 import { configured, signedIn } from '../lib/account.js';
 import * as R from '../lib/room.js';
 import { badges, checkChallenge } from './challenge.js';
@@ -19,7 +19,10 @@ let cur = store.get('roomCur', '') || '', mode = 'today', rooms = null, busy = f
 // 앱 어디서든 부르는 내 시간 올리기 (방에 들어가 있을 때만)
 export function pushMine(force = false) {
   if (!R.ready() || !store.get('roomOn', false)) return Promise.resolve(false);
-  return R.pushDays(dayTotals(8, { ranked: true }), force).catch(() => false);
+  const coverage=studyCoverage(addDays(today(),-7),today());
+  const rows=Object.fromEntries(Object.entries(dayTotals(8,{ranked:true})).filter(([d])=>!coverage.unknown(d)));
+  if(!Object.keys(rows).length)return Promise.resolve(false);
+  return R.pushDays(rows, force).catch(() => false);
 }
 
 // 초대 주소(?room=코드)로 들어왔으면 그 코드. 방에 들어간 뒤에는 주소에서 지워요

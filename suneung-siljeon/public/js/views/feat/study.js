@@ -1,3 +1,4 @@
+import {rawStudyLedger,appendStudyLedger} from '../../lib/study-ledger.js';
 import { pomoLeft, pomoId, pausePomo, resumePomo, pomoRows } from '../../lib/pomo-clock.js';
 import { accountGuard } from '../../lib/account-task.js';
 // 수능실전 기능 모듈: study (공부 관리 1)
@@ -23,8 +24,8 @@ export function register(api) {
   api.addIcon('calweek', '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3"/><path d="M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>');
 
   // ── 공통: 공부 기록 (공부 탭 기록 + 뽀모도로 기록) ──
-  const pomoLog = () => arr('st.pomo').filter(x => isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec }));
-  const allLog = () => studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
+  const pomoLog = () => api.studyEvidence?api.studyEvidence()[1].rows:arr('st.pomo').filter(x => isDay(x.date) && Number.isFinite(+x.sec)).map(x => ({ ...x, sec: +x.sec }));
+  const allLog = () => api.studyActivityRows?api.studyActivityRows():studyLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) }))
     .concat(pomoLog().map(x => ({ date: x.date, sec: x.sec, subject: subjOf(x) })), api.liveStudyRows());
   function byDay(log = allLog()) { const m = {}; log.forEach(x => (m[x.date] = (m[x.date] || 0) + x.sec)); return m; }
   const todaySec = () => studyToday(); // 뽀모도로 포함
@@ -132,13 +133,11 @@ export function register(api) {
   function finishPomo(r, pending) {
     const frozen = pausePomo(r, pending.at), rows = r.phase === 'focus' ? pomoRows(frozen, pending.full, pending.at) : [];
     const { run, next } = transition(pending), entries = [['md.st.pomoRun', JSON.stringify(run)], ['md.st.pomoNext', JSON.stringify(next)]];
-    if (rows.length) {
-      const ids = new Set(rows.map(x => x.id));
-      entries.unshift(['md.st.pomo', JSON.stringify([...arr('st.pomo').filter(x => !ids.has(x.id)), ...rows].slice(-3000))]); // 하루 8번씩 1년치. 앞을 자르면 최장 기록과 공부한 날이 줄어요
-    }
-    if (!store.restore(entries, { flushMemory: false }).ok) {
+    const raw=rows.length?rawStudyLedger(store,'st.pomo'):[],nextRows=appendStudyLedger(raw,rows,3000);
+    if(nextRows&&nextRows.length!==raw.length)entries.unshift(['md.st.pomo',JSON.stringify(nextRows)]);
+    if (!nextRows||!store.restore(entries, { flushMemory: false }).ok) {
       store.set('st.pomoRun', { ...frozen, pendingSave: pending });
-      if (!quietExam()) toast('집중 기록을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+      if (!quietExam()) toast('집중 기록을 아직 저장하지 못했습니다. 집중 기록 원본과 기록 한도·저장 공간을 확인한 뒤 다시 저장해 주세요.');
       if (curView() === 'st-pomo') pomoView();
       return false;
     }

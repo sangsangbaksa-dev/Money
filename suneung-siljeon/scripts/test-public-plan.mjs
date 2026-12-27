@@ -45,8 +45,7 @@ try {
     const duration = { day5: '9시간 25분', day: '8시간 30분', fourth: '2시간 20분' };
     assert.equal(await p.textContent('#duration'), '교시 사이 준비 포함 ' + duration[range]);
     assert.equal((await intervals()).length, { day5: 7, day: 6, fourth: 3 }[range]);
-    const standard = range === 'fourth' ? '14:50' : '08:40';
-    const params = new URLSearchParams({ practice: range }); if (start !== standard) params.set('start', start);
+    const params = new URLSearchParams({ practice: range, start });
     assert.equal(await p.locator('#practice-range').evaluate(a => a.href), base + '/?' + params.toString() + '#setup');
   }
   async function image(name, height) {
@@ -136,6 +135,8 @@ try {
   await p.fill('#day-start', '');
   assert.ok(await p.isVisible('#day-error'));
   assert.equal(await p.getAttribute('#day-start', 'aria-invalid'), 'true');
+  assert.equal(await p.getAttribute('#practice-range', 'href'), null);
+  assert.equal(await p.getAttribute('#practice-range', 'aria-disabled'), 'true');
   assert.deepEqual(await intervals(), []);
   for (const id of ['day-save', 'day-copy', 'day-print']) assert.ok(await p.isDisabled('#' + id));
   await p.click('#standard'); await verify('fourth', '14:50', '17:10');

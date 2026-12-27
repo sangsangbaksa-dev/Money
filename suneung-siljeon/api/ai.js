@@ -38,9 +38,30 @@ async function whoIs(req) {
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/is_pro`, { method: 'POST', headers: { apikey: SB_KEY, authorization: `Bearer ${m[1]}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) });
     if (!r.ok) return r.status >= 500 ? lost : guest;
-    const pro = (await r.json()) === true, { sub } = JSON.parse(Buffer.from(m[1].split('.')[1] || '', 'base64url').toString('utf8'));
+    const pro = await r.json();
+    if(typeof pro!=='boolean')return lost;
+    const { sub } = JSON.parse(Buffer.from(m[1].split('.')[1] || '', 'base64url').toString('utf8'));
     return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(sub)) ? { id: String(sub).toLowerCase(), pro } : guest;
   } catch { return lost; }
+}
+
+// Caller-token RLS provides the membership evidence. Self-editable account
+// metadata is not proof of an academy owner/teacher role.
+async function memberOfAcademy(req,id){
+  const m=/^Bearer ([\w.-]{20,4000})$/.exec(String(req.headers.authorization||''));
+  if(!AUTH_ON||!id||!m)return null;
+  try{
+    const url=new URL(SB_URL+'/rest/v1/ac_members');
+    url.searchParams.set('select','user_id,role');
+    url.searchParams.set('user_id','eq.'+id);
+    url.searchParams.set('role','in.(owner,teacher)');
+    url.searchParams.set('limit','1');
+    const r=await fetch(url.href,{headers:{apikey:SB_KEY,authorization:'Bearer '+m[1]},signal:AbortSignal.timeout(3000)});
+    if(!r.ok)return null;
+    const rows=await r.json();
+    if(!Array.isArray(rows)||rows.some(x=>!x||typeof x.user_id!=='string'||x.user_id.toLowerCase()!==id||!['owner','teacher'].includes(x.role)))return null;
+    return rows.length>0;
+  }catch{return null;}
 }
 
 // 서버가 켜져 있는 동안만 세는 간단한 카운터예요. 무료 한도를 지키는 1차 방어선이고,
@@ -248,18 +269,32 @@ export default async function handler(req, res) {
   const sos = job.crisis ? { text: CRISIS_NOTE, crisis: true, cached: true } : null;
   const off = () => (sos ? res.status(200).json(sos) : res.status(503).json({ error: OFF_MSG, reason: 'off' }));
   if (STUDENT_OFF && !ACADEMY.has(kind)) return off();
+  let me=null;
+  // Verify the current membership before cache, quota, or AI use. A
+  // revoked membership or an unavailable check cannot reuse a prior memo.
+  if(ACADEMY.has(kind)){
+    me=await whoIs(req);
+    if(!AUTH_ON||!me.id){
+      if(STUDENT_OFF)return off();
+      return res.status(!AUTH_ON||me.lost?503:401).json({error:!AUTH_ON?'계정이 연결된 버전에서만 학원 기능을 이용할 수 있습니다.':me.lost?'지금 로그인을 확인할 수 없습니다. 잠시 뒤 다시 눌러 주세요':'로그인 후 학원 기능을 이용해 주세요',reason:!AUTH_ON?'off':me.lost?'lost':'auth'});
+    }
+    const member=await memberOfAcademy(req,me.id);
+    if(member!==true){
+      if(STUDENT_OFF)return off();
+      return res.status(member===null?503:403).json({error:member===null?'지금 학원 소속을 확인할 수 없습니다. 잠시 뒤 다시 눌러 주세요':'등록된 학원의 원장 또는 담당 선생님만 이 기능을 이용할 수 있습니다.',reason:member===null?'lost':'academy'});
+    }
+  }
 
   // 캐시 키에는 사진 원본 대신 사진의 해시만 넣어요 (메모리 절약)
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
   const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null, keyOnly: keyScan(payload.keyOnly) } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
   // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
-  const ck = kind === 'mental' ? null : createHash('sha256').update(MODEL + '|' + kind + '|' + JSON.stringify(keyPayload)).digest('hex');
+  const ck = kind === 'mental' ? null : createHash('sha256').update(JSON.stringify([MODEL,kind,ACADEMY.has(kind)?me.id:null,keyPayload])).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const me = await whoIs(req);
-  if (STUDENT_OFF && AUTH_ON && !me.id && !me.lost) return off(); // 횟수를 세기 전이라 하루 몫이 줄지 않아요
+  me??=await whoIs(req);
   const userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
   const blocked = allow(who, userCap, me.id ? null : ip, me.lost), day0 = box.day;
   if (blocked && sos) return res.status(200).json(sos);

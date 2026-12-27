@@ -33,7 +33,7 @@ export function keyTable(questions, spec, other = null) {
 }
 const few = a => a.slice(0, 8).join(', ') + (a.length > 8 ? ` 외 ${a.length - 8}개` : '');
 
-export function bindKeySource({ spec, other, title, choice, fill }) {
+export function bindKeySource({ spec, other, title, choice, fill, guard = () => () => true }) {
   const box = $('#keyfile'), input = $('#keyfile-in'), pick = $('.keypick'), read = $('#keyread');
   if (!box) return;
   let src = 'type', busy = false;
@@ -48,11 +48,13 @@ export function bindKeySource({ spec, other, title, choice, fill }) {
   input.onchange = async e => {
     e.stopPropagation();
     const files = [...input.files]; if (!files.length || busy) return;
+    const allowed = guard();
     busy = true; input.disabled = true; pick.classList.add('off'); $('span', pick).textContent = '정답을 읽는 중';
     try {
       const parts = await packScan(files);
+      if (!allowed()) return;
       const j = await askAI('omrscan', { files: parts, keyOnly: { subject: title, choice: choice || '', q: spec.q, short: spec.short || [] } });
-      if (!box.isConnected || !j) return;
+      if (!box.isConnected || !j || !allowed()) return;
       const t = keyTable(j.questions, spec, other);
       if (t.few) return toast(`${t.count ? `정답을 ${t.count}문항만 읽어 표에 넣지 않았습니다.` : '정답을 읽지 못했습니다.'} 정답표가 또렷하게 나온 사진으로 다시 올리거나 직접 입력해 주세요.`);
       const basic = fill(t.text) !== false; show('type');

@@ -8,7 +8,7 @@ assert.equal(examDevice({width:390,height:844},1,false),'phone');
 assert.equal(examDevice({width:844,height:390},1,false),'phone');
 assert.equal(examDevice({width:768,height:1024},1,true),'tablet');
 assert.equal(examDevice({width:390,height:844},0,false),'desktop');
-assert.equal(defaultAnswerMode(null),'digital');
+assert.equal(defaultAnswerMode(null,'desktop'),'digital');assert.equal(defaultAnswerMode(null,'tablet'),'digital');assert.equal(defaultAnswerMode(null,'phone'),'paper');assert.equal(defaultAnswerMode('digital','phone'),'digital');
 assert.equal(defaultAnswerMode('digital'),'digital');
 assert.equal(defaultAnswerMode('paper'),'paper');
 const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
@@ -31,10 +31,10 @@ const audit=async(p,label)=>{
 const read=async p=>p.evaluate(()=>{const q=JSON.parse(localStorage.getItem('md.examRun')).run.queue[0];return {t0:q.t0,id:q.recordId,marks:q.marks,hidden:q.omrHidden};});
 try{
  const phone=await pageFor('phone',390,844);
- assert.equal(await phone.inputValue('[name=omr]'),'digital','휴대폰도 처음부터 OMR');
- // 옛 버전이 남긴 'OMR 없음'(기기 값, 계정으로 옮겨 온 설정)은 따르지 않고, 홈에서 바로 시작해도 답안지가 나옵니다
- await phone.evaluate(()=>{localStorage.setItem('suneung-siljeon-answer-mode-phone','paper');const c=JSON.parse(localStorage.getItem('md.cfg'));c.omr='paper';localStorage.setItem('md.cfg',JSON.stringify(c));localStorage.setItem('md.seenWelcome','true');});
- await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('#omr .omr.sheet');assert.ok(await phone.locator('#omr').isVisible());
+ assert.equal(await phone.inputValue('[name=omr]'),'paper','휴대폰은 기본 시계·방송');
+ // 계정에서 옮긴 OMR 값과 이전 키는 명시적인 현재 기기 선택이 아닙니다. 홈 바로 시작도 휴대폰 기본 시계로 시작합니다.
+ await phone.evaluate(()=>{localStorage.setItem('suneung-siljeon-answer-mode-phone','digital');const c=JSON.parse(localStorage.getItem('md.cfg'))||{};c.omr='digital';localStorage.setItem('md.cfg',JSON.stringify(c));localStorage.setItem('md.seenWelcome','true');});
+ await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('.examtop.watch-only');assert.equal(await phone.locator('#omr').count(),0);
  await phone.evaluate(()=>localStorage.removeItem('md.examRun'));await phone.goto('http://localhost/#setup');await phone.reload();await phone.waitForSelector('#f');
  await phone.selectOption('[name=omr]','paper');
  assert.match(await phone.locator('#exam-summary').innerText(),/OMR 없음/);await audit(phone,'휴대폰 설정');
@@ -80,7 +80,30 @@ try{
    await pad.reload();await pad.waitForSelector('.watch-only');assert.equal(await pad.locator('#omr').isVisible(),false);
    const after=await read(pad);assert.deepEqual([after.t0,after.id,after.marks],[before.t0,before.id,before.marks]);
    await pad.locator('#omr-display').tap();await pad.waitForSelector('#omr .b.on[data-q="1"]');
-   await audit(pad,'태블릿 OMR '+w);await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('?');await pad.locator('.keysheet').waitFor();await pad.locator('.keysheet [data-a="1"]').click();assert.equal(await pad.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await pad.locator('#nm').inputValue(),'가상수험생');
+   await audit(pad,'태블릿 OMR '+w);
+   // 화면 전체를 무리하게 줄이지 않고 같은 인쇄 좌표를 확대합니다.
+   // 실제 24px 터치 영역의 바깥값도 옆 답으로 잘못 기록되지 않아야 합니다.
+   const sizing=await pad.evaluate(()=>{
+     const sc=document.querySelector('#exam-sheet-scroll'),sheet=sc.querySelector('.sheet'),a=sheet.querySelector('.r .b'),b=a.nextElementSibling,
+       r=a.getBoundingClientRect(),n=b.getBoundingClientRect(),w=sheet.querySelector('#wid0').getBoundingClientRect();
+     return {loupe:document.body.classList.contains('loupe'),pitch:n.left-r.left,idWidth:w.width,idHeight:w.height,room:sc.clientHeight,scroll:sc.scrollWidth>sc.clientWidth};
+   });
+   assert.ok(sizing.loupe&&sizing.pitch>=24&&sizing.idWidth>=24&&sizing.idHeight>=24&&sizing.room>=150&&sizing.scroll,JSON.stringify(sizing));
+   await pad.locator('[data-jump=q1]').tap();
+   for(const [v,dx] of [[2,-11],[4,11]]){
+     const b=pad.locator('#omr .b[data-q="2"][data-v="'+v+'"]');await b.scrollIntoViewIfNeeded();
+     const r=await b.boundingBox();await pad.touchscreen.tap(r.x+r.width/2+dx,r.y+r.height/2);
+     assert.deepEqual((await read(pad)).marks['2'],[v],'인접 마킹으로 잘못 기록됨');
+   }
+   // 원래 채점 기대값을 그대로 유지합니다.
+   await pad.locator('#omr .b[data-q="2"][data-v="4"]').tap();
+   assert.ok(!(await read(pad)).marks['2']?.length,'같은 답을 다시 눌러 지우기');
+   await pad.locator('[data-jump=id]').tap();
+   const input=pad.locator('#wid0');await input.scrollIntoViewIfNeeded();await input.tap();
+   assert.equal(await pad.evaluate(()=>document.activeElement.id),'wid0');
+   assert.ok(await pad.evaluate(()=>{const s=document.querySelector('#exam-sheet-scroll');return s.scrollLeft<s.scrollWidth-s.clientWidth;}),'수험번호로 가로 이동');
+   await pad.locator('[data-jump=q1]').tap();
+await pad.evaluate(()=>document.activeElement.blur());await pad.keyboard.press('?');await pad.locator('.keysheet').waitFor();await pad.locator('.keysheet [data-a="1"]').click();assert.equal(await pad.locator('#omr .b.on[data-q="1"]').getAttribute('data-v'),'3');assert.equal(await pad.locator('#nm').inputValue(),'가상수험생');
    await pad.locator('#omr-display').tap();await pad.locator('#submit').tap();await pad.locator('.dlg [data-a="1"]').tap();await pad.waitForSelector('#paste');
    assert.equal(await pad.locator('#mine').count(),0,'화면만 전환했는데 채점 방식 변경');
    await pad.fill('#paste','3'+'1'.repeat(44));await pad.click('#grade-btn');await pad.waitForSelector('.scorebig');

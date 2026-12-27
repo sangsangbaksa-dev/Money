@@ -1,3 +1,4 @@
+import {rawStudyLedger,studyLedgerEvidence} from '../lib/study-ledger.js';
 import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
@@ -137,15 +138,29 @@ export const runningSec = () => Object.values(runDays()).reduce((a, s) => a + s,
 // 날짜별 공부 시간(초): 공부 탭 기록 + 뽀모도로 기록(st.pomo) + 지금 도는 타이머. 옛 기록도 빠진 칸을 걸러서 읽어요.
 // 스터디방 순위와 공부 인증 챌린지가 같은 숫자를 써요. n일 전까지만 셉니다(오늘 포함).
 // ranked: 순위용이면 '직접 추가'(manual) 기록은 빼요. 챌린지는 넣어요. 표시가 없는 옛 기록은 그대로 셉니다.
-export function dayTotals(n = 8, { ranked = false } = {}) {
-  const t = today(), from = addDays(t, -(n - 1)), m = {};
-  const pomo = store.get('st.pomo', []);
-  const add = x => { if (isObj(x) && !(ranked && x.manual) && isDay(x.date) && x.date >= from && x.date <= t && Number.isFinite(+x.sec) && +x.sec > 0) m[x.date] = (m[x.date] || 0) + +x.sec; };
-  const log = studyLog(); log.forEach(add); (Array.isArray(pomo) ? pomo : []).forEach(add);
-  liveStudyRows(log, pomo).forEach(add);
-  m[t] = m[t] || 0;
-  for (const k in m) m[k] = Math.min(86400, Math.round(m[k]));
-  return m;
+export function studyEvidence(){
+  return ['study','st.pomo'].map(k=>studyLedgerEvidence(rawStudyLedger(store,k),isDay));
+}
+export function studyCoverage(from,to=today()){
+  const evidence=studyEvidence(),allUnknown=evidence.some(e=>e.allUnknown),days=new Set(evidence.flatMap(e=>[...e.unknownDays]).filter(d=>d>=from&&d<=to));
+  return {incomplete:allUnknown||days.size>0,unknown:d=>allUnknown||days.has(d)};
+}
+export function studyActivityRows({from='',to=today(),ranked=false}={}){
+  const [study,pomo]=studyEvidence(),rows=[],groups=new Map();
+  for(const x of [...study.rows,...pomo.rows,...liveStudyRows(studyLog(),store.get('st.pomo',[]))]){
+    if(!isDay(x.date)||x.date<from||x.date>to||ranked&&x.manual||!Number.isFinite(x.sec)||x.sec<=0)continue;
+    const l=groups.get(x.date)||[];l.push(x);groups.set(x.date,l);
+  }
+  for(const l of groups.values()){
+    const sum=l.reduce((n,x)=>n+x.sec,0),target=Math.min(86400,Math.round(sum));let acc=0,done=0;
+    for(const x of l){acc+=x.sec;const next=Math.round(acc/sum*target),sec=next-done;done=next;if(sec>0)rows.push({...x,subject:x.subject||'기타',sec});}
+  }
+  return rows;
+}
+export function dayTotals(n=8,{ranked=false}={}){
+  const t=today(),from=addDays(t,-(n-1)),m={};
+  for(const x of studyActivityRows({from,to:t,ranked}))m[x.date]=(m[x.date]||0)+x.sec;
+  m[t]=m[t]||0;return m;
 }
 // 오늘 순공(초): dayTotals와 같은 기준이라 홈·공부 탭·챌린지·순위 숫자가 맞아요. 직접 추가도 넣어요.
 export function studyToday() { return dayTotals(1)[today()] || 0; }

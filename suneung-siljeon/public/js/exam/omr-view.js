@@ -11,7 +11,9 @@ onNavigate(() => release?.());
 export const releaseView = () => release?.();
 const scroller = () => $('#exam-sheet-scroll');
 export const isLoupe = () => document.body.classList.contains('loupe');
-const narrow = matchMedia('(max-width:999px),(max-height:500px)');
+// Printed bubbles are only ~25 reference units apart. On touch screens the
+// interactive paper needs enough physical CSS pixels, not only the viewport width.
+const narrow = matchMedia('(max-width:999px),(max-height:500px),(pointer:coarse) and (max-width:1599px),(pointer:coarse) and (max-height:1150px)');
 const box = (sc, t) => { const a = sc.getBoundingClientRect(), b = t.getBoundingClientRect(); return { l: b.left - a.left + sc.scrollLeft, t: b.top - a.top + sc.scrollTop, w: b.width, h: b.height }; };
 const show = (sc, t, smooth) => { const b = box(sc, t); sc.scrollTo({ left: Math.max(0, b.l - 10), top: Math.max(0, b.t - 6), behavior: smooth ? 'smooth' : 'instant' }); };
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

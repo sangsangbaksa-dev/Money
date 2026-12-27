@@ -7,7 +7,7 @@ const browser=await chromium.launch({args:['--mute-audio']});
 try{
  const errors=[];
  async function page(w,h,mode,paper=false){
-  const p=await browser.newPage({viewport:{width:w,height:h},screen:{width:w,height:h},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+  const p=await browser.newPage({viewport:{width:w,height:h},screen:{width:w,height:h},hasTouch:true,isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
   await p.addInitScript(({mode,paper})=>{if(localStorage.getItem('md.mig'))return;const cfg={sys:'y28',omr:mode,noise:'off',voice:'off',prep:0};const customExams=[{id:'synthetic',name:'내가 만든 매우 긴 시험지 제목',q:5,min:10,key:{1:'2',2:'1',3:'1',4:'1',5:'1'},pts:{1:20,2:20,3:20,4:20,5:20},...(paper?{paper:{pages:1}}:{})}];for(const [k,v] of Object.entries({mig:1,seenWelcome:true,cfg,customExams}))localStorage.setItem('md.'+k,JSON.stringify(v));},{mode,paper});
