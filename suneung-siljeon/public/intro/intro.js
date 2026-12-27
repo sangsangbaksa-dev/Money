@@ -23,7 +23,9 @@ initToday();
 initStage($('#stage'));
 // 듣기 단추는 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
 const listen = $('#listen'), scene = $('#scene'), ambient = $('#ambient'), note = $('#ambient-status');
-const defaultScene = scene.textContent, initialNote = note.textContent;
+const quick = $('#quick-listen'), status = $('#quick-status'), initialNote = note.textContent;
+const previews = [[quick, status], [listen, scene]];
+let source;
 let playing = '', run = 0, stopAt = 0, preset = NOISE_PRESETS.normal;
 $('#wave').innerHTML = Array.from({ length: 38 }, (_, i) => {
   const height = 4 + 6 * Math.sin(i * .37) ** 2 + 20 * Math.abs(Math.sin(i * .21) * Math.cos(i * 1.38));
@@ -36,35 +38,45 @@ function stopSound() {
   if (playing === 'preview') { stopTrialAudio(); stopPreview(); }
   else { stopNoise(); setMaster(DEFAULT_MASTER); }
   playing = '';
-  listen.setAttribute('aria-pressed', 'false');
-  scene.textContent = defaultScene;
+  if (source) {
+    source.setAttribute('aria-pressed', 'false');
+    quick.querySelector('span').textContent = '방송 듣기';
+    source = null;
+    for (const [, el] of previews) el.textContent = el.dataset.idle;
+  }
   ambient.setAttribute('aria-pressed', 'false');
   ambient.textContent = '주변 소리 듣기';
   note.textContent = initialNote;
   queueMicrotask(update);
 }
-listen.onclick = () => {
-  if (playing === 'preview') return stopSound();
+for (const [button, message] of previews) {
+  message.dataset.idle = message.textContent;
+  button.onclick = () => playBroadcast(button, message);
+}
+function playBroadcast(button, message) {
+  if (source === button) return stopSound();
   stopSound();
   playing = 'preview';
   const id = ++run;
-  listen.setAttribute('aria-pressed', 'true');
-  scene.textContent = '1교시 준비 방송';
+  source = button;
+  button.setAttribute('aria-pressed', 'true');
+  if (button === quick) quick.querySelector('span').textContent = '듣기 중지';
+  message.textContent = '1교시 준비 방송';
   const finish = err => {
     if (run !== id) return;
     stopSound();
-    if (err) scene.textContent = '소리를 다시 시도하세요';
+    if (err) message.textContent = '재생할 수 없습니다. 다시 눌러 주세요.';
   };
   // 바탕음은 방송 사이에도 낮게 이어지며 체험이나 다른 화면으로 넘어가면 함께 꺼집니다.
   previewSound('hum', .55, 20).catch(() => {});
   playTrialAudio('kor', true, err => {
     if (run !== id) return;
     if (err) return finish(err);
-    scene.textContent = '본령과 책장 넘김';
+    message.textContent = '본령과 책장 넘김';
     playTrialAudio('kor', false, finish);
   });
   stopAt = setTimeout(() => finish(true), 21000);
-};
+}
 
 function roomDemo() {
   if (!ac()) { note.textContent = '이 브라우저에서는 소리를 재생할 수 없습니다.'; return; }
@@ -92,9 +104,9 @@ ambient.onclick = () => {
 $('#ambience').addEventListener('toggle', e => { if (playing === 'room' && !e.target.open) stopSound(); });
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver(entries => {
-    for (const e of entries) if (!e.isIntersecting && e.target === (playing === 'preview' ? listen : ambient)) stopSound();
+    for (const e of entries) if (!e.isIntersecting && e.target === (source || ambient)) stopSound();
   });
-  observer.observe(listen);
+  for (const [button] of previews) observer.observe(button);
   observer.observe(ambient);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });

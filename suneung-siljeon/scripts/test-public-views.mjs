@@ -25,6 +25,22 @@ try {
   const box = s => p.locator(s).evaluate(el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
   assert.ok((await box('.hero .go')).bottom <= 844, '첫 화면 밖의 시작 단추'); assert.ok((await box('.hero .teacher')).top >= (await box('.hero .go')).bottom);
 
+  // 처음 듣기와 본문 듣기가 같은 음원을 사용합니다. 스크롤하거나 직접 멈추면 안내가 돌아옵니다.
+  const quick = p.locator('#quick-listen'), status = p.locator('#quick-status'), hint = await status.innerText();
+  assert.ok((await box('#quick-listen')).bottom <= 844);
+  await quick.press('Enter');
+  assert.equal(await quick.getAttribute('aria-pressed'), 'true');
+  assert.match(await status.innerText(), /준비 방송/);
+  await quick.press('Space');
+  assert.equal(await status.innerText(), hint);
+  await quick.click();
+  await p.locator('#listen').scrollIntoViewIfNeeded();
+  await p.waitForSelector('#quick-listen[aria-pressed=false]');
+  await p.click('#listen');
+  assert.equal(await p.getAttribute('#listen', 'aria-pressed'), 'true');
+  await p.click('#listen');
+  assert.equal(await status.innerText(), hint);
+
   // 시간표: 휴대폰은 시간표가 먼저, 넓은 화면은 설정과 나란히. 오프라인 질문도 다른 질문과 같은 모양입니다.
   const top = s => p.locator(s).evaluate(el => Math.round(el.getBoundingClientRect().top + scrollY));
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto('http://localhost/2028.html');
