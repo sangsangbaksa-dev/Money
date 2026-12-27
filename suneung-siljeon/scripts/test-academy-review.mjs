@@ -85,6 +85,18 @@ async function noise() {
     const r = await read(await shot(false, .18), { noise: 6 });
     assert.deepEqual(r.answers, want); assert.deepEqual(r.flags.map(f => `${f.q}${f.why}`), key.map((_, i) => i).filter(i => i % 4 === 1).map(i => `${i + 1}흐림`));
   });
+  // 인쇄 모양(글꼴·테두리)은 진짜 그대로 두고 종이를 기울이고 그늘을 드리워요. 다른 답으로 읽는 일은 없어야 해요
+  await ok('비스듬히 찍거나 그늘이 가로질러도 다른 답으로 읽지 않음 (컬러·흑백 10가지)', async () => {
+    const POSE = { '앞으로 기울임': ['rotateX(22deg)'], '옆으로 기울임': ['rotateY(20deg) rotateZ(-6deg)'], '비뚤게': ['rotateZ(14deg)'], '그림자 끝': ['rotateX(10deg) rotateZ(5deg)', 'linear-gradient(115deg,rgba(0,0,0,.5) 46%,transparent 50%)'], '거꾸로': ['rotateZ(180deg) rotateX(12deg)', 'linear-gradient(10deg,rgba(60,30,0,.35),transparent)'] };
+    for (const gray of [false, true]) for (const [name, [turn, shade]] of Object.entries(POSE)) {
+      await p.evaluate(({ turn, shade }) => {
+        const b = document.querySelector('#box'); b.style.padding = '150px'; b.style.perspective = '1700px'; b.firstElementChild.style.transform = turn; b.querySelector('.shade')?.remove();
+        const d = document.createElement('div'); d.className = 'shade'; d.style.cssText = `position:absolute;inset:0;background:${shade || 'none'}`; b.append(d);
+      }, { turn, shade });
+      const r = await read(await shot(gray, 0), { noise: 5, blur: .5 }), odd = new Set(r.flags.map(f => f.q)), tag = JSON.stringify({ name, gray, f: r.flags });
+      assert.deepEqual(r.answers.filter((_, i) => !odd.has(i + 1)), want.filter((_, i) => !odd.has(i + 1)), tag); assert.ok(odd.size <= 4, tag);
+    }
+  });
   await p.context().close();
 }
 
