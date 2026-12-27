@@ -47,3 +47,19 @@ export function breakTimes(run, item, next) {
   const end = item.end ??= next?.at ? next.at - lead : start + Math.max(0, item.min * 60000 - lead);
   return { end, nextStart: next?.at ?? end + lead };
 }
+
+// 구간 시간은 실제로 누른 두 시각 사이입니다. 시작 번호는 직전 구간의
+// 번호가 확인된 경우에만 표현합니다. 번호 없이 누른 랩을 건너뛰어
+// 이전의 번호로 새 구간 범위를 추정하지 않습니다.
+export function lapLabels(laps) {
+  let previous=0,seenNumber=false; // only the actual start of the exam has a known zero boundary
+  return laps.map((lap,i)=>{
+    if(lap?.end)return seenNumber?'나머지 시간':'마지막';
+    const raw=lap?.q,q=typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):NaN;
+    const known=Number.isSafeInteger(q)&&q>0;
+    const name=!known?`구간 ${i+1}`:previous!==null&&q>previous?`${previous+1}~${q}번`:`${q}번까지`;
+    previous=known?q:null;
+    if(known)seenNumber=true;
+    return name;
+  });
+}

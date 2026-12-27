@@ -1,3 +1,4 @@
+import { lapLabels } from './timing.js';
 import {gradeCommitState,gradeCommitReceipt} from './grade-commit.js';
 import { go, onNavigate } from '../core/router.js';
 import { roll } from '../core/motion.js';
@@ -545,13 +546,8 @@ export function examExtras(rec, part) {
   }
   if (Array.isArray(rec.laps) && rec.laps.length) {
     const used = num(rec.used), pts = [...rec.laps, ...(used > (rec.laps.at(-1)?.t || 0) ? [{ t: used, end: 1 }] : [])];
-    // '여기까지'를 누른 번호로 구간 이름을 붙여요. 번호를 안 남긴 구간은 차례로만 적어요
-    let last = 0;
-    const segs = pts.map((l, i) => {
-      const from = last + 1; if (l.q > last) last = +l.q;
-      const name = l.end ? (last ? '나머지 시간' : '마지막') : l.q >= from ? `${from}~${+l.q}번` : l.q ? `${+l.q}번까지` : `구간 ${i + 1}`;
-      return { d: Math.max(0, num(l.t) - num(pts[i - 1]?.t)), name };
-    }), mx = Math.max(1, ...segs.map(x => x.d));
+    const names=lapLabels(pts);
+    const segs=pts.map((l,i)=>({d:Math.max(0,num(l?.t)-num(pts[i-1]?.t)),name:names[i]})),mx=Math.max(1,...segs.map(x=>x.d));
     t += `<div class="xbox lapres"><p class="xh">구간별로 쓴 시간</p>${segs.map(x => `<div class="goalrow"><span>${x.name}</span><div class="meter"><i style="width:${Math.round((x.d / mx) * 100)}%"></i></div><b>${fmt(x.d)}</b></div>`).join('')}</div>`;
   }
   const fx = [];
