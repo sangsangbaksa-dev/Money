@@ -51,7 +51,12 @@ html{scroll-padding-top:72px} /* 위에 붙는 재생 안내가 고른 버튼을
   .times .play{width:100%;padding:0;font-size:14px}.times .play::before{display:none}
 }
 @media screen and (max-width:359px){.times th:first-child{width:27%}}
-@media screen and (max-width:319px){.bells li{grid-template-columns:minmax(0,1fr);gap:8px}.scroll{overflow-x:auto}.times{min-width:276px}}
+@media screen and (max-width:319px){
+  .bells li{grid-template-columns:minmax(0,1fr);gap:8px}
+  .scroll{overflow-x:auto}.times{min-width:276px}
+  .times .play{position:relative} /* 숨긴 과목 이름도 표 안에서 함께 스크롤합니다. */
+  .room .play{white-space:normal;overflow-wrap:anywhere}
+}
 @media print{#now,.bells .play,#bells .play::before{display:none}.bells li{grid-template-columns:minmax(0,1fr);padding-block:8px}.times .play{min-height:0;padding:0;border:0;color:inherit}.times tr,.bells li{break-inside:avoid}}
 </style>
 <script type="application/ld+json">

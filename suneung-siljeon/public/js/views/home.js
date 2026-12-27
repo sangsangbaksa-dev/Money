@@ -31,6 +31,7 @@ export function home() {
   const left = dd === null ? '' : dd > 0 ? 'D-' + dd : dd === 0 ? 'D-DAY' : 'D+' + -dd;
   const scope = goalScope(g.dday, store.get('cfg', {}));
   const picks = quickPicks(), mock = nextMock(), shortDay = d => { const [y, m, n] = d.split('-').map(Number); return `${m}. ${n}. (${dayName(new Date(y, m - 1, n))})`; };
+  const paperLabel = picks.voice === 'off' ? '시계만' : picks.voice === 'bell' ? '시계·타종만' : '시계·방송만';
   const next = homeStep(R,scores,g.targets,dueN,scope);
   // 시험·공부·목표 기록이 하나도 없으면 0만 가득한 칸은 감추고 시험 시작만 또렷하게 보여 줘요
   const study = studyToday(), fresh = !coverage.incomplete && !last && !wsum && !study && !tg.length && !studyLog().length;
@@ -58,7 +59,12 @@ export function home() {
       <button type="button" data-pick="day" aria-pressed="false"><i aria-hidden="true">전</i><span><b>전과목</b><small>1~4교시</small></span></button>
       ${picks.subjects.map(x => `<button type="button" data-pick="${x.key}" aria-pressed="false"><i aria-hidden="true">${x.period}</i><span><b>${esc(x.name)}</b><small>${x.q}문항 ${x.min}분</small></span></button>`).join('')}
     </div>
-    <div class="start-go"><button type="button" id="quick-go">시험 시작</button>
+    <div class="start-go">
+      <div class="start-mode" role="radiogroup" aria-label="시험 화면">
+        <label><input type="radio" name="quick-omr" value="digital" ${picks.omr === 'digital' ? 'checked' : ''}>화면 OMR</label>
+        <label><input type="radio" name="quick-omr" value="paper" ${picks.omr === 'paper' ? 'checked' : ''}>${paperLabel}</label>
+      </div>
+      <button type="button" aria-describedby="start-sum" id="quick-go">시험 시작</button>
       <p id="start-sum" role="status"></p>
       <button type="button" class="link" data-go="setup">자세한 설정</button><button type="button" class="link" data-go="noise">시험장 소리</button></div>
   </section>
@@ -98,16 +104,22 @@ export function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
   </section>
   <p class="foot"><a href="intro.html">수능실전 소개</a> · 수능실전은 연습용 앱입니다. 실제 시험 기관과 관련이 없습니다. ${acct.configured ? '기록은 내 계정에 저장됩니다.' : '기록은 이 기기에 저장됩니다.'}</p>`;
-  let pick = picks.pick;
+  let pick = picks.pick, omr = picks.omr;
   const paintPick = () => {
     $$('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
     const x = picks.subjects.find(s => s.key === pick);
-    $('#start-sum').textContent = x ? `${x.period}교시 ${x.name}만 봅니다.` : '국어부터 4교시까지 쉬는 시간을 지키며 이어서 봅니다.';
+    const scope = x ? `${x.period}교시 ${x.name}` : '1~4교시 연속 · 쉬는 시간 포함';
+    $('#start-sum').textContent = `${scope} · ${omr === 'paper' ? 'OMR 없음' : '화면 OMR'}${picks.voice === 'off' ? ' · 방송 꺼짐' : ''}`;
   };
   $$('[data-pick]').forEach(b => b.onclick = () => { pick = b.dataset.pick; paintPick(); });
+  $$('.start-mode input').forEach(input => input.onchange = () => {
+    omr = input.value;
+    picks.rememberMode(omr);
+    paintPick();
+  });
   paintPick();
   mascot3d($('.start-buddy'), { pen: true, pose: '' });
-  $('#quick-go').onclick = e => quickStart(pick, e.currentTarget);
+  $('#quick-go').onclick = e => quickStart(pick, e.currentTarget, omr);
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
   const nowGo = $('#now-go'); if (nowGo) nowGo.onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, scores.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : next.kind==='more'?scores.find(r=>r.id===next.recordId):latest[next.sub]);
   const rv = $('#review-today'); if (rv) rv.onclick = () => go('notes', { dueToday: true });

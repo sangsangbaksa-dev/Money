@@ -196,16 +196,26 @@ export async function signOut() {
 }
 export async function refreshProfile() { await loadProfile(); return isPro(); }
 
+function paymentUrl(value) {
+  if (typeof value !== 'string' || !/^https:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? null : url;
+  } catch { return null; }
+}
+// 판매 준비 중에도 기존 구독자는 유효한 관리 페이지를 그대로 이용합니다.
+export const portalUrl = () => paymentUrl(CONFIG.PORTAL_URL)?.href || null;
+export const priceLabel = () => typeof CONFIG.PRICE_LABEL === 'string' ? CONFIG.PRICE_LABEL.trim() : '';
+// 가입, 가격 표시, 결제와 구독 관리가 모두 준비될 때까지 무료 기능을 열어 둡니다.
+const checkout = () => configured && priceLabel() && portalUrl() ? paymentUrl(CONFIG.CHECKOUT_URL) : null;
+export const hasCheckout = () => !!checkout();
 export function checkoutUrl() {
-  if (!CONFIG.CHECKOUT_URL || !user) return null;
-  const u = new URL(CONFIG.CHECKOUT_URL);
+  const u = checkout();
+  if (!u || !user) return null;
   u.searchParams.set('client_reference_id', user.id);
   if (user.email) u.searchParams.set('prefilled_email', user.email);
   return u.toString();
 }
-export const portalUrl = () => CONFIG.PORTAL_URL || null;
-export const priceLabel = () => CONFIG.PRICE_LABEL || '';
-export const hasCheckout = () => !!CONFIG.CHECKOUT_URL;
 
 // ── 동기화: 기록은 id 단위로 합치고, 나머지 데이터(노트·목표·공부 기록 등)는 키마다 최신 것이 이긴다.
 // 서버 쪽은 RLS로 본인 행만 읽고 쓸 수 있다.

@@ -76,6 +76,22 @@ try {
   await open({ CHECKOUT_URL: '잘못된 주소' });
   assert.equal(await p.locator('#buy').count(), 0);
   const checkout = { CHECKOUT_URL: 'https://pay.test/subscription', PORTAL_URL: 'https://pay.test/manage', PRICE_LABEL: '월 구독 <테스트>' };
+  const access = () => p.evaluate(async () => {
+    const account = await import('./js/lib/account.js'), ai = await import('./js/services/ai.js');
+    return [ai.plusState(), ai.isPlus(), ai.aiCap(), account.hasCheckout(), account.checkoutUrl()];
+  });
+  // 결제 준비가 덜 된 동안 PDF와 주간 비교는 열어 두되 실전쌤의 무료 한도는 유지합니다.
+  const badUrls = [undefined, '', 'http://pay.test/path', '잘못된 주소', 'https://', 'https:///pay.test', 'https://pay.test/a b'];
+  for (const [key, values] of [['PRICE_LABEL', [undefined, '', '  \t ', 100]], ['CHECKOUT_URL', badUrls], ['PORTAL_URL', badUrls]]) {
+    for (const value of values) {
+      await open({ ...checkout, [key]: value });
+      assert.deepEqual(await access(), ['open', true, 10, false, null], key + ' 설정 오류');
+      assert.equal(await plan.locator('#buy,#paid,#portal').count(), 0);
+      assert.equal(await plan.locator('[data-go=report],[data-go=st-report]').count(), 2);
+    }
+  }
+  await p.click('.plan [data-go=report]');
+  await p.waitForSelector('#rpprint.pri');
   await open(checkout, { plusAsk: { k: 'weekly', at: +now + 864e5 } });
   assert.equal(await plan.locator('.now').count(), 0);
   await open({}, { plusAsk: { k: 'report', at: +now } });
@@ -119,6 +135,17 @@ try {
   assert.equal(await p.locator('.plan .pri').getAttribute('data-go'), 'report');
   assert.match(await plan.innerText(), /오늘 30회/);
   await layout('pro');
+  // 신규 판매를 중지해도 기존 구독자는 관리할 수 있고, 관리 주소 오류로 권한이 사라지지 않습니다.
+  await open({ CHECKOUT_URL: '', PRICE_LABEL: '' });
+  assert.deepEqual(await access(), ['pro', true, 40, false, null]);
+  assert.equal(await p.getAttribute('#portal', 'href'), checkout.PORTAL_URL);
+  for (const value of badUrls) {
+    await open({ ...checkout, PORTAL_URL: value });
+    assert.deepEqual(await access(), ['pro', true, 40, false, null]);
+    assert.equal(await plan.locator('#buy,#paid,#portal').count(), 0);
+    assert.match(await plan.innerText(), /구독 관리 페이지를 열 수 없습니다/);
+  }
+  await open(checkout);
   await p.click('.plan .pri');
   await p.waitForSelector('#rpprint.pri');
   await open();
@@ -139,5 +166,5 @@ try {
   await p.waitForSelector('body[data-view=account] #logout');
   assert.equal(await p.locator('.plan').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PLUS OK · 무료 이용, 기록 범위, 남은 횟수, 결제 복귀, 중복 확인 방지, 구독 관리 및 24개 화면');
+  console.log('PLUS OK · 무료 이용, 기록 범위, 남은 횟수, 부분 설정, 결제 복귀, 중복 확인 방지, 구독 관리 및 24개 화면');
 } finally { await browser.close(); }

@@ -37,11 +37,9 @@ function compare(first) {
 
 function billing(pro) {
   if (!pro && !acct.currentUser()) return '<button class="btn pri" id="login" data-go="account">계정 확인</button>';
-  let url;
-  try { url = new URL(pro ? acct.portalUrl() : acct.checkoutUrl()); } catch {}
-  if (url?.protocol !== 'https:') return `<p>${pro ? '구독 관리' : '결제'} 페이지를 열 수 없습니다.</p>`;
-  const price = acct.priceLabel();
-  return `<div class="planact"><a class="btn${pro ? '' : ' pri'}" id="${pro ? 'portal' : 'buy'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${pro ? '구독 관리' : '플러스 시작' + (price ? ` (${esc(price)})` : '')}</a>
+  const url = pro ? acct.portalUrl() : acct.checkoutUrl();
+  if (!url) return `<p>${pro ? '구독 관리' : '결제'} 페이지를 열 수 없습니다.</p>`;
+  return `<div class="planact"><a class="btn${pro ? '' : ' pri'}" id="${pro ? 'portal' : 'buy'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${pro ? '구독 관리' : `플러스 시작 (${esc(acct.priceLabel())})`}</a>
     ${pro ? '' : '<button class="btn" id="paid">결제 확인</button>'}</div>
     <p class="muted small" role="status">${pro ? '구독 관리에서 해지해도 시험 기록과 오답노트는 남습니다.' : '새 창에서 금액과 결제 주기를 확인하세요. 결제 후 이 화면으로 돌아오면 구독 상태를 확인합니다.'}</p>`;
 }

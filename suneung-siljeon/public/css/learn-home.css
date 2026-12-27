@@ -66,10 +66,15 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 .start-picks button[aria-pressed=true] b{font-weight:850}
 .start-picks small{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .start-picks button:focus-visible{outline:3px solid var(--acctx);outline-offset:-3px;border-radius:10px}
-.start-go{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-top:14px}
+.start-go{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:14px}
+.start-mode{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}
+.start-mode label{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 112px;min-height:46px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink2);font-size:15px;font-weight:600}
+.start-mode input{width:18px;height:18px;flex:none;padding:0;margin:0;accent-color:var(--accbtn)}
+.start-mode label:has(:checked){background:var(--accsoft);border-color:var(--acctx);color:var(--acctx);font-weight:800}
+.start-mode label:has(:focus-visible){outline:2px solid var(--acctx);outline-offset:2px}
 .start-go #quick-go{flex:1 0 100%;min-height:56px;border-radius:14px;background:var(--accbtn);color:#fff;font-size:18px;font-weight:800}
 .start-go #quick-go:focus-visible,.next-row #now-go:focus-visible{outline:3px solid var(--acctx);outline-offset:3px}
-.start-go p{flex:1 0 100%;margin:6px 0 0;font-size:14px;color:var(--ink2);word-break:keep-all}
+.start-go p{flex:1 0 100%;margin:0;font-size:14px;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
 .start-go .link{min-height:44px}
 @media screen and (min-width:700px){
   .start-panel{padding:24px 26px 16px}
@@ -77,8 +82,10 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
   .start-cap h2{font-size:26px}
   .start-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
   .start-picks button{min-height:72px}
-  .start-go #quick-go{flex:0 0 240px}
-  .start-go p{flex:1 1 200px;margin:0}
+  .start-mode{flex-basis:50%}
+  .start-mode label{min-height:56px}
+  .start-go #quick-go{flex:0 0 34%}
+  .start-go p{flex:1 1 50%}
 }
 
 /* 오늘 수치 세 칸 */
@@ -141,6 +148,7 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
 [data-view=score] .result .wrong{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));column-gap:12px}
 /* 아주 좁은 화면(확대 포함)에서도 잘리지 않게 해요. */
 @media screen and (max-width:319px){
+  .start-picks{grid-template-columns:minmax(0,1fr)}
   body[data-view=home] #app{--px:8px}
   body[data-view=home] .dash-goal{padding:10px 12px}
   .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere;max-width:100%}

@@ -22,6 +22,7 @@ let disposeStageLayout;
 function clearStageLayout() { disposeStageLayout?.(); disposeStageLayout = null; }
 onNavigate(clearStageLayout);
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+const validMode = mode => mode === 'digital' || mode === 'paper';
 // 저장된 설정을 읽어 빠지거나 깨진 칸을 채웁니다. 설정 화면과 홈의 바로 시작이 같은 값을 씁니다.
 function savedConfig() {
   // 처음 온 학생(저장된 설정도 기록도 없음)은 하루 전체 대신 국어 한 교시부터예요
@@ -37,7 +38,7 @@ function savedConfig() {
   try {
     chosenMode = localStorage.getItem(modeKey);
     // v368 이전에 이 기기에서 직접 고른 답안지 모드도 보존합니다. 동기화된 cfg.omr는 무시합니다.
-    if (!['digital','paper'].includes(chosenMode)) chosenMode = localStorage.getItem('suneung-siljeon-answer-mode-' + device);
+    if (!validMode(chosenMode)) chosenMode = localStorage.getItem('suneung-siljeon-answer-mode-' + device);
   } catch {}
   cfg.omr = defaultAnswerMode(chosenMode, device);
 
@@ -54,24 +55,30 @@ function savedConfig() {
     if (![1, 2, 3, 4, 5].includes(+cfg.nstep)) cfg.nstep = String(NOISE_PRESETS[cfg.noise].step);
     cfg.noise = 'normal';
   }
-  return { cfg, modeKey, device };
+  const rememberMode = mode => {
+    if (validMode(mode)) try { localStorage.setItem(modeKey, mode); } catch {}
+  };
+  return { cfg, rememberMode, device };
 }
-// 홈에서 과목만 고르고 바로 시작합니다. 나머지는 저장된 설정 그대로이고, 시계만 지금부터 셉니다.
+// 홈에서 과목과 시험 화면을 고릅니다. 나머지는 저장된 설정 그대로이고, 시계만 지금부터 셉니다.
 export function quickConfig(pick) {
   const { cfg } = savedConfig(), subjects = SUBJ(cfg.sys), one = Object.hasOwn(subjects, pick);
   return { ...cfg, scope: one ? 'one' : 'day', ...(one ? { subject: pick, cpk: pick } : {}) };
 }
 export function quickPicks() {
-  const { cfg } = savedConfig(), day = DAY('day', cfg.sys);
+  const { cfg, rememberMode } = savedConfig();
   const subjects = Object.entries(SUBJ(cfg.sys)).map(([key, s]) => ({ key, name: s.tamgu && cfg.sys === 'y27' ? cfg.tam[key === 'tam1' ? 0 : 1] : s.name.replace('/한문', ''), period: s.period, min: s.min, q: s.q }));
-  return { sys: cfg.sys, subjects, day: day.filter(x => x.key).length, pick: cfg.scope === 'one' && Object.hasOwn(SUBJ(cfg.sys), cfg.subject) ? cfg.subject : 'day' };
+  const pick = cfg.scope === 'one' && Object.hasOwn(SUBJ(cfg.sys), cfg.subject) ? cfg.subject : 'day';
+  return { sys: cfg.sys, subjects, pick, omr: cfg.omr, voice: cfg.voice, rememberMode };
 }
 let quick = false;
-export async function quickStart(pick, trigger) {
+export async function quickStart(pick, trigger, omr) {
   if (quick) return;
   quick = true;
   try {
     const cfg = quickConfig(pick);
+    // 기기 설정을 저장하지 못해도 이번 시험은 화면에 표시한 방식으로 시작합니다.
+    if (validMode(omr)) cfg.omr = omr;
     if (!await canStart(trigger)) return;
     store.set('lastMode', 'suneung'); store.set('cfg', cfg);
     startRun('suneung', { ...cfg, real: '0' });
@@ -81,7 +88,7 @@ export function setup() {
   clearStageLayout();
   const school = naesinOpen();
   let mode = school && store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
-  const { cfg: saved, modeKey, device } = savedConfig(); let cfg = saved;
+  const { cfg: saved, rememberMode, device } = savedConfig(); let cfg = saved;
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
   const url = new URL(location.href), pick = url.searchParams.get('practice');
@@ -359,9 +366,7 @@ export function setup() {
     if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
-  f.elements.omr.addEventListener('change', () => {
-    if (['digital','paper'].includes(f.elements.omr.value)) try { localStorage.setItem(modeKey,f.elements.omr.value); } catch {}
-  });
+  f.elements.omr.addEventListener('change', () => rememberMode(f.elements.omr.value));
   for (const k of ['scope', 'subject', 'tam0', 'tam1', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();

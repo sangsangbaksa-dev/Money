@@ -15,6 +15,8 @@
 .real[data-sub=tam] .stt[data-len="4"]{letter-spacing:.3em;margin-right:-.3em}
 .real .stt[data-len="5"]{letter-spacing:.05em}.real .stt[data-len="6"]{letter-spacing:.02em;font-size:calc(35 * var(--p))}
 .real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.06em;font-size:calc(27 * var(--p));margin:0}
+/* 고정폭 대체 글꼴에서도 학년도와 긴 영역명이 옆 안내 칸을 침범하지 않도록 전각 글자 폭을 맞춥니다. */
+.real .fyear,.real[data-sub=lang] .stt{font-size-adjust:ic-width .92}
 .real .snote{font-size:calc(14 * var(--p));line-height:calc(15.4 * var(--p));letter-spacing:.03em;color:var(--omr);white-space:nowrap}
 .real.sheet .snote.top{color:var(--ink);font-size:calc(17 * var(--p));line-height:calc(21.4 * var(--p));font-weight:500;letter-spacing:-.045em}
 .real .snote.top p{margin:0}.real .snote.top u{font-weight:800;text-underline-offset:.15em}
