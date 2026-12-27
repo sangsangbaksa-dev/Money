@@ -1,4 +1,5 @@
 import { lapLabels } from './timing.js';
+import { bindUnitDraft, memoDrafts, draftField, memoDraftScope } from '../lib/note-memo-recovery.js';
 import {gradeCommitState,gradeCommitReceipt} from './grade-commit.js';
 import { go, onNavigate } from '../core/router.js';
 import { roll } from '../core/motion.js';
@@ -12,7 +13,7 @@ import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
-import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems } from '../domain/model.js';
+import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems, currentWrongItem } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
 import {eachWrongNumber} from '../lib/note-record.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
@@ -667,7 +668,14 @@ export function resultView(rec, fresh = false, basis = '') {
     clearMemoStatusWatch=()=>{globalThis.removeEventListener('md-local-saved',onSaved);clearMemoStatusWatch=()=>{};};
   }
   $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
-  $$('[data-unit]', app).forEach(el => (el.onchange = () => setNote(el.dataset.unit, { unit: el.value.trim().slice(0, 30) })));
+  const shownWrong=wrongItems([rec]),unitDrafts=memoDrafts().filter(d=>draftField(d)==='unit'&&d.recordId===String(rec.id));
+  $$('[data-unit]',app).forEach(el=>{
+    const id=el.dataset.unit,item=shownWrong.find(w=>w.id===id);if(!item){el.disabled=true;return;}
+    el.value=item.unit;const status=document.createElement('small');status.className='muted';status.setAttribute('role','status');el.after(status);
+    const update=(state,scope)=>{status.textContent=state==='saved'?'저장됨':scope==='device'?'저장하지 못한 단원 · 오답노트에서 복구할 수 있습니다.':'임시 보관된 단원 · 탭 닫기 전 오답노트에서 복사하세요.';};
+    const pending=unitDrafts.find(d=>d.noteId===id);if(pending)update('recovery',memoDraftScope(pending));
+    bindUnitDraft(el,{item,recordId:String(rec.id),noteId:id,read:()=>currentWrongItem(String(rec.id),id),write:text=>setNote(id,{unit:text},{durable:true}),update,warn:toast});
+  });
   renderCutEditor($('#cutbox'), rec, g => { rec.grade = g; resultView(rec); const d = $('.rf-cut'); if (d) { d.open = true; d.querySelector('summary')?.focus({ preventScroll: true }); } });
   bindCoach(rec);
   bindNextDate(rec.subject);

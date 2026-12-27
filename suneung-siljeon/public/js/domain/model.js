@@ -3,7 +3,7 @@ import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
 import { PHOTO_MAX, cleanPhotoNotes } from './photo.js';
-import { shortRecord, orderedRecords, recordScoreEvidence, hasVerifiedScore, recordCountEvidence } from '../lib/exam-record.js';
+import { shortRecord, orderedRecords, recordScoreEvidence, hasVerifiedScore, recordCountEvidence, rawRecordLedger } from '../lib/exam-record.js';
 import { eachWrongNumber, noteState, noteStateById, legacyNoteIndex } from '../lib/note-record.js';
 import { pomoDays, pomoId, pomoLeft } from '../lib/pomo-clock.js';
 
@@ -56,6 +56,12 @@ export function wrongItems(records = recs()) {
     out.push({ id, rec: r, q, a: w.a, k: w.k, short, status: s.status === 'done' ? 'done' : 'open', unit: typeof s.unit === 'string' ? s.unit : '', memo: s.memo || '', tries: num(s.tries), ai: s.ai || '', sim: s.sim || '', tags: s.tags, due });
   });
   return out;
+}
+// An editor may outlive a record replacement, deletion or duplicate import.
+// Bind it to exactly one readable current record rather than an ID alone.
+export function currentWrongItem(recordId,id){
+  const ledger=rawRecordLedger(store),matching=ledger.ok?ledger.rows.filter(r=>isObj(r)&&String(r.id)===String(recordId)):[];
+  return matching.length===1?wrongItems(matching).find(w=>w.id===id):null;
 }
 // 홈과 리포트의 개수는 수만 개의 오답 카드 객체를 만들지 않고 직접 셉니다.
 export function wrongSummary(records = recs(), groups = false, day = today()) {
