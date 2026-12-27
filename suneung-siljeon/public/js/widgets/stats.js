@@ -71,6 +71,19 @@ export function cutsValid(cuts) {
   const c = normCuts(cuts).filter(v => v !== null);
   return c.every((v, i) => v >= 0 && (i === 0 || v < c[i - 1]));
 }
+// A cutoff is an actual raw point value for this exam, not a percentage.
+// Reject impossible/out-of-range or malformed imported evidence, rather
+// than silently turning it into a different grade or partial cutoff.
+export function cutsFitRecord(cuts,rec){
+  if(!Array.isArray(cuts)||cuts.length>8||!rec)return false;
+  const max=maxOf(rec);let n=0;
+  for(const v of cuts){
+    if(v===null||v===undefined||v==='')continue;
+    if(!['string','number'].includes(typeof v)||String(v).trim()===''||!Number.isFinite(+v)||+v<0||+v>max)return false;
+    n++;
+  }
+  return n>0&&cutsValid(cuts);
+}
 // cuts[k-1] = k등급 최저 원점수. 확실히 정해질 때만 등급을, 아니면 null을 돌려줘요.
 export function gradeFromCuts(score, cuts) {
   if (!fin(score) || !Array.isArray(cuts)) return null;
@@ -95,12 +108,12 @@ export function absoluteGrade28(rec) {
   if (rec.max !== rule.max || rec.total !== rule.total || !Number.isInteger(rec.score) || rec.score < 0 || rec.score > rule.max) return null;
   return gradeFromCuts(rec.score,rule.cuts);
 }
+const validRecordScore=rec=>!!rec&&fin(rec.score)&&+rec.score>=0&&+rec.score<=maxOf(rec);
 export function gradeDetail(rec) {
-  if (rec && ['number','string'].includes(typeof rec.grade) && fin(rec.grade) && Number.isInteger(+rec.grade) && +rec.grade >= 1 && +rec.grade <= 9) return { grade: +rec.grade, kind: gradeFromCuts(rec.score, getCuts(rec.id)) === +rec.grade ? 'cuts' : 'manual' };
-  const cuts = rec && getCuts(rec.id);
-  if (Array.isArray(cuts) && cuts.some(fin)) return { grade: gradeFromCuts(rec.score,cuts), kind: 'cuts' };
-  const grade = absoluteGrade28(rec);
-  return { grade, kind: grade ? 'absolute' : null };
+  const cuts=rec&&getCuts(rec.id),fits=validRecordScore(rec)&&cutsFitRecord(cuts,rec);
+  if(rec&&['number','string'].includes(typeof rec.grade)&&fin(rec.grade)&&Number.isInteger(+rec.grade)&&+rec.grade>=1&&+rec.grade<=9)return {grade:+rec.grade,kind:fits&&gradeFromCuts(rec.score,cuts)===+rec.grade?'cuts':'manual'};
+  if(Array.isArray(cuts)&&cuts.some(v=>v!==null&&v!==undefined&&v!==''))return {grade:fits?gradeFromCuts(rec.score,cuts):null,kind:'cuts'};
+  const grade=absoluteGrade28(rec);return {grade,kind:grade?'absolute':null};
 }
 export const gradeOf = rec => gradeDetail(rec).grade;
 export const gradeText = rec => {
@@ -149,9 +162,9 @@ export function renderCutEditor(container, rec, onSave) {
   const read = () => [...Array(8)].map((_, i) => { const v = form.elements['c' + (i + 1)].value.trim(); return v === '' || !Number.isFinite(+v) ? null : +v; });
   const show = () => {
     if(!current())return stale();
-    const c = read(), badInput = [...form.querySelectorAll('input')].some(e => e.validity.badInput), bad = badInput || !cutsValid(c) || c.some(v => v !== null && v > max), g = gradeFromCuts(rec.score, c);
+    const c = read(), badInput = [...form.querySelectorAll('input')].some(e => e.validity.badInput), bad = badInput || !cutsValid(c) || c.some(v => v !== null && v > max), g = validRecordScore(rec) ? gradeFromCuts(rec.score,c) : null;
     out.className = 'cutres' + (bad ? ' bad' : '');
-    out.textContent = badInput ? '등급컷은 숫자로 입력하거나 비워 두세요.' : bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
+    out.textContent = badInput ? '등급컷은 숫자로 입력하거나 비워 두세요.' : bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : !validRecordScore(rec) ? '원점수와 만점을 확인한 후 등급을 계산해 주세요.' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
     form.querySelector('[type=submit]').disabled = bad;
     return { c, g, bad };
   };
@@ -160,7 +173,7 @@ export function renderCutEditor(container, rec, onSave) {
     e.preventDefault();
     const { c, g, bad } = show(); if (bad) return null;
     // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요.
-    const typed = fin(rec.grade) && +rec.grade !== gradeFromCuts(rec.score, saved) ? rec.grade : null;
+    const typed = fin(rec.grade) && (!validRecordScore(rec)||+rec.grade !== gradeFromCuts(rec.score, saved)) ? rec.grade : null;
     const grade=g??typed;
     if(!persist(grade,c))return null;
     out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';

@@ -5,7 +5,7 @@ import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { cleanTags, cutsValid, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
+import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
 import { sameExam, latestComparable, orderedRecords } from '../lib/exam-record.js';
@@ -335,7 +335,7 @@ export function bindBackup() {
         const room = Math.max(0, PHOTO_MAX - cur.length); lost = Math.max(0, add.length - room);
         if (room && add.length) stage('photoNotes', [...add.slice(-room), ...cur]);
       }
-      const safeStats=isObj(d.cuts)?{...d,cuts:recordsSourceBlocked||cutsSourceBlocked?undefined:Object.fromEntries(Object.entries(d.cuts).filter(([id,v])=>{if(plan.eligible.has(id)&&Array.isArray(v)&&cutsValid(v))return true;linkedSkipped++;return false;}))}:d;
+      const safeStats=isObj(d.cuts)?{...d,cuts:recordsSourceBlocked||cutsSourceBlocked?undefined:Object.fromEntries(Object.entries(d.cuts).filter(([id,v])=>{if(plan.eligible.has(id)&&cutsFitRecord(v,plan.eligible.get(id).raw))return true;linkedSkipped++;return false;}))}:d;
       const {examSkipped=0,examSourceBlocked=false}=importStats(safeStats,stage)||{};
       revive(inRecs.map(r => r.id), stage);
       const restored=store.restore(staged,{flushMemory:!(examSourceBlocked||recordsSourceBlocked||notesSourceBlocked||cutsSourceBlocked)});

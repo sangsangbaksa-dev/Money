@@ -313,7 +313,53 @@ export function exam(scheduledStart) {
   };
   let busy = false;
   const canSubmit = () => live() && isCurrent() && Number.isFinite(sess.t0) && Date.now() >= sess.t0;
-  $('#submit').onclick = async () => {
+  const submit = $('#submit');
+  // A mobile compatibility click can be retargeted if an exam notice changes
+  // the layout after the finger has already left the submit button. Accept
+  // only the original, short, stationary touch and its matching native click.
+  // Never submit on pointerup itself: that could let its later click hit the
+  // confirmation dialog. Normal mouse/keyboard/screen-reader clicks stay intact.
+  const touchCanSubmit = () => canSubmit() && Date.now() < sess.t0 + total * 1000;
+  let press = null, pendingTouch;
+  const distance = (e, point) => Math.hypot(e.clientX - point.x, e.clientY - point.y);
+  const clearPress = () => { press = null; };
+  submit.addEventListener('pointerdown', e => {
+    pendingTouch?.abort(); clearPress();
+    if (e.isTrusted && e.isPrimary && e.pointerType === 'touch' && e.button === 0 && !submit.disabled && touchCanSubmit())
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+  });
+  submit.addEventListener('pointermove', e => {
+    if (press?.id === e.pointerId && distance(e, press) > 12) clearPress();
+  });
+  submit.addEventListener('pointercancel', clearPress);
+  submit.addEventListener('lostpointercapture', clearPress);
+  submit.addEventListener('pointerup', e => {
+    const start = press; clearPress();
+    if (!start || !e.isTrusted || e.pointerType !== 'touch' || e.pointerId !== start.id ||
+        distance(e, start) > 12 || performance.now() - start.at > 500 || !touchCanSubmit() ||
+        !submit.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+    const point = { x: e.clientX, y: e.clientY }, before = submit.getBoundingClientRect(), at = performance.now();
+    const controller = pendingTouch = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 500);
+    controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    // A new pointer starts a different gesture, even if its click is nearby.
+    document.addEventListener('pointerdown', () => controller.abort(), { capture: true, once: true, signal: controller.signal });
+    document.addEventListener('click', e => {
+      controller.abort();
+      if (submit.contains(e.target) || !e.isTrusted || e.detail < 1 ||
+          !(e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents) ||
+          (e.pointerType === 'touch' && e.pointerId > 0 && e.pointerId !== start.id) ||
+          performance.now() - at > 500 || distance(e, point) > 12 ||
+          !submit.isConnected || submit.disabled || !touchCanSubmit() || document.querySelector('.dlg') ||
+          !app.contains(e.target) || e.target.closest?.('button,a,input,select,textarea,label,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[role=slider],[role=spinbutton],[data-go],[aria-haspopup],[contenteditable],[tabindex]')) return;
+      const after = submit.getBoundingClientRect();
+      if (Math.abs(after.top - before.top) <= 2 && Math.abs(after.left - before.left) <= 2 &&
+          Math.abs(after.width - before.width) <= 2 && Math.abs(after.height - before.height) <= 2) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      submit.click(); // The existing handler still requires confirmation and rechecks ownership/time.
+    }, { capture: true, once: true, signal: controller.signal });
+  });
+  submit.onclick = async () => {
     if (busy || !canSubmit()) return; busy = true;
     try {
       if (tr && !sess.tx) { if (await ask('아직 OMR 답안지에 옮겨 적지 않았습니다. 실제 시험에서는 OMR에 적은 답만 채점됩니다. 지금 옮겨 적기를 시작하시겠습니까?', '옮겨 적기 시작') && canSubmit()) startTransfer(); return; }

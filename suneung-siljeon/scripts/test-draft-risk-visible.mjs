@@ -12,10 +12,56 @@ try{
  await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;});assert.ok(await warning.isVisible());
  await p.locator('#draft-retry').tap();assert.ok(await warning.isVisible());
  const geometry=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth,height:document.getElementById('draft-retry').getBoundingClientRect().height,warning:document.getElementById('draft-warning').getBoundingClientRect().toJSON()}));assert.ok(geometry.scroll<=geometry.width+1&&geometry.height>=44,JSON.stringify(geometry));
- // 2026-12-26에 한 번, 누른 뒤 확인 창이 안 떠 실패했습니다. 다시 나면 누름이 단추에 닿았는지(taps), 단추가 꺼져 있었는지, 답안이 이 탭의 것인지(current) 로그에 남깁니다. 검사 기준은 그대로입니다.
- await p.evaluate(()=>{window.taps=[];for(const n of ['touchend','click'])document.addEventListener(n,e=>window.taps.push([n,Math.round(performance.now()),e.target.id||e.target.className||e.target.tagName]),true);});
+ // A normal touch still opens exactly one confirmation, and cancelling
+ // does not change the exam record. Then reproduce a real compatibility click
+ // retargeted by an urgent notice arriving just after the accepted touchend.
+ await p.locator('#submit').tap();await p.locator('.dlg [data-a="0"]').tap();
+ assert.equal(await p.evaluate(()=>document.body.dataset.view),'exam');assert.equal(await p.locator('.dlg').count(),0);
+ // A moved/cancelled touch cannot be recovered as a submission.
+ const cdp=await p.context().newCDPSession(p);
+ await p.locator('#submit').scrollIntoViewIfNeeded();
+ const center=async()=>{const r=await p.locator('#submit').boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2};};
+ let point=await center();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});assert.equal(await p.locator('.dlg').count(),0);
+ point=await center();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x,y:point.y-50}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await p.locator('.dlg').count(),0);
+ // A click retargeted to a different interactive control is not redirected.
+ await p.evaluate(async()=>{
+   const {toast}=await import('/js/core/ui.js');window.altClicks=0;
+   document.getElementById('exam-notice').hidden=true;
+   document.addEventListener('touchend',e=>{
+     if(!e.isTrusted||e.target.id!=='submit')return;
+     const touch=e.changedTouches[0],alt=document.createElement('button');
+     alt.id='fixture-other-control';alt.textContent='다른 제어';alt.style.cssText=`position:fixed;z-index:9999;left:${touch.clientX-25}px;top:${touch.clientY-25}px;width:50px;height:50px`;
+     alt.onclick=()=>window.altClicks++;document.querySelector('#app').append(alt);
+     toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인해 주세요.');
+   },{capture:true,once:true});
+ });
+ await p.locator('#submit').tap();await p.waitForFunction(()=>window.altClicks===1);
+ assert.equal(await p.locator('.dlg').count(),0);await p.evaluate(()=>document.getElementById('fixture-other-control').remove());
+ // Native keyboard activation still opens the ordinary confirmation.
+ await p.locator('#submit').press('Enter');await p.locator('.dlg [data-a="0"]').tap();
+ assert.equal(await p.locator('.dlg').count(),0);
+ await p.evaluate(async()=>{
+   document.getElementById('exam-notice').hidden=true;
+   const {toast}=await import('/js/core/ui.js');window.taps=[];
+   const top=()=>document.getElementById('submit')?.getBoundingClientRect().top;
+   for(const n of ['touchend','click'])document.addEventListener(n,e=>window.taps.push({type:n, target:e.target.id||e.target.tagName,trusted:e.isTrusted,top:top()}),true);
+   document.addEventListener('touchend',e=>{
+     if(!e.isTrusted||e.target.id!=='submit')return;
+     const before=top();toast('시험을 임시 저장할 수 없습니다. 저장 공간을 확인하고 채점 전까지 탭을 열어 두세요. 답안 또는 일부 필기를 임시 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장을 눌러 주세요. 저장하지 않은 답안은 이 탭을 닫으면 복원하지 못할 수 있습니다. 시험 시간은 계속 흐릅니다.');
+     window.submitShift={before,after:top()};
+   },{capture:true,once:true});
+ });
  await p.locator('#submit').tap();
- await p.locator('.dlg [data-a="1"]').tap().catch(async e=>{console.log('확인 창 없음',JSON.stringify(await p.evaluate(async()=>{const b=document.getElementById('submit'),r=b?.getBoundingClientRect();return {taps:window.taps,view:document.body.dataset.view,phase:document.getElementById('phase')?.textContent,disabled:b?.disabled,top:r&&Math.round(r.top),current:(await import('/js/exam/draft.js')).isCurrent()};})));throw e;});
+ await p.waitForSelector('.dlg [data-a="1"]');
+ const intent=await p.evaluate(()=>({shift:window.submitShift,taps:window.taps}));
+ assert.ok(intent.shift.after>intent.shift.before+20,JSON.stringify(intent));
+ assert.ok(intent.taps.some(e=>e.type==='touchend'&&e.target==='submit'&&e.trusted),JSON.stringify(intent));
+ assert.ok(intent.taps.some(e=>e.type==='click'&&e.target!=='submit'&&e.trusted),JSON.stringify(intent));
+ assert.equal(await p.locator('.dlg').count(),1);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')||'[]').length),0);
+ await p.locator('.dlg [data-a="1"]').tap();
  await p.waitForSelector('#paste');await warning.waitFor({state:'visible',timeout:2000});
  await p.fill('#paste','1'.repeat(45));await p.fill('#mine','2'.repeat(45));assert.ok(await warning.isVisible());
  if(process.env.AXE_FILE){await p.addScriptTag({path:process.env.AXE_FILE});const issues=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return r.violations.map(v=>v.id);});assert.deepEqual(issues,[]);}
