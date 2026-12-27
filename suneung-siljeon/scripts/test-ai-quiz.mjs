@@ -1,12 +1,13 @@
 // AI 2차(실제 호출에서 나온 문제) 테스트: 퀴즈 검산, 말투, 문항 영역, 분 표기, 날짜별 계획, 오개념 풀이의 지시문, 지문 단어
 // Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-quiz.mjs`
 import assert from 'node:assert/strict';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '50', AI_DAILY_CAP: '900', AI_PER_IP: '900', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }); delete process.env.GEMINI_MODEL;
+import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
+Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '50', AI_DAILY_CAP: '900', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.GEMINI_MODEL;
 let queue = [], sent = [], seq = 0;
-globalThis.fetch = async (u, o) => { assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return typeof next === 'function' ? next() : next; };
+globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return typeof next === 'function' ? next() : next; };
 const ok = (v, finishReason = 'STOP') => new Response(JSON.stringify({ candidates: [{ finishReason, content: { parts: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] } }] })), no = status => new Response('{}', { status });
 const { default: h, build } = await import('../api/ai.js');
-const post = async (kind, payload, replies) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid: 'u' + ++seq } }, res); out.left = queue.length; return out; };
+const post = async (kind, payload, replies) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4',...(kind==='misread'?actorHeaders('quiz-misread-fixture'):{}) }, body: { kind, payload, uid: 'u' + ++seq } }, res); out.left = queue.length; return out; };
 const ask = i => sent[i].contents[0].parts.at(-1).text, text = (kind, p, ...reply) => post(kind, { ...p, seq: ++seq }, reply.map(x => ok(x))).then(r => r.body.text);
 let pass = 0, fail = 0; const t = async (name, fn) => { try { await fn(); pass++; console.log(`  ok   ${name}`); } catch (e) { fail++; console.log(`  FAIL ${name}: ${String(e.message).split('\n').slice(0, 4).join(' ')}`); } };
 

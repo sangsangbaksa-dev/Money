@@ -18,7 +18,7 @@ export { customSpec } from '../lib/custom-exam.js';
 // 저장 형식 store 'customExams' = [{ id, name, min, q, short:[번호], nch:{번호:4}, pts:{번호:점}, key:{번호:'답'}, at }]
 export const storedCustomExams = () => { const l = store.get('customExams', []); return Array.isArray(l) ? l.filter(x => isObj(x) && ['string','number'].includes(typeof x.id) && String(x.id) && ['string','number'].includes(typeof x.q) && Number.isInteger(+x.q) && +x.q >= 1 && +x.q <= 100).map(x => ({ ...x, id: String(x.id) })) : []; };
 export const customExams = () => storedCustomExams().map(x => { const paper = temporaryPaperInfo(x.id); return paper ? { ...x, paper } : x; });
-export const SCAN_MAX = 3_500_000, SCAN_BIG = '파일이 너무 큽니다. 페이지나 사진 수를 줄여 다시 올려 주세요.';
+export const SCAN_MAX = 3_500_000, SCAN_PDF_BYTES = 3_000_000, SCAN_PDF_B64_MAX = 4_000_000, SCAN_BIG = '파일이 너무 큽니다. 페이지나 사진 수를 줄여 다시 올려 주세요.';
 // 시험지 사진은 긴 변 1600px 이하 JPEG(품질 0.75)로 줄여요. 서버(Vercel) 요청 한도가 약 4.5MB예요
 export async function shrinkScan(file) {
   const BAD = '이 사진을 열 수 없습니다. JPG나 PNG 형식으로 올려 주세요.';
@@ -37,11 +37,12 @@ export async function packScan(files) {
   const imgs = files.filter(f => /^image\//.test(f.type)), pdfs = files.filter(f => f.type === 'application/pdf');
   if (imgs.length + pdfs.length < files.length) throw new Error('JPG·PNG 사진이나 PDF만 올릴 수 있습니다.');
   if (pdfs.length > 1) throw new Error('시험지와 정답지를 합쳐 PDF는 한 개만 올릴 수 있습니다. 다른 파일은 사진 또는 정답 직접 입력을 이용하세요.');
-  if (imgs.length > 6 || pdfs.some(f => f.size >= 3 * 1024 * 1024)) throw new Error(SCAN_BIG);
+  if (imgs.length > 6 || pdfs.some(f => f.size >= SCAN_PDF_BYTES)) throw new Error(SCAN_BIG);
   const out = [];
   // 시험지 다음 정답지 순서를 파일 형식에 관계없이 유지합니다.
   for (const f of files) out.push(f.type === 'application/pdf' ? { mime: 'application/pdf', data: await fileB64(f) } : { mime: 'image/jpeg', data: await shrinkScan(f) });
-  if (out.reduce((a, x) => a + x.data.length, 0) > SCAN_MAX) throw new Error(SCAN_BIG);
+  const limit = out.length === 1 && out[0].mime === 'application/pdf' ? SCAN_PDF_B64_MAX : SCAN_MAX;
+  if (out.reduce((a, x) => a + x.data.length, 0) > limit) throw new Error(SCAN_BIG);
   return out;
 }
 export let scanDraft = null; // 확인 전 검토 중인 결과 (메모리에만)

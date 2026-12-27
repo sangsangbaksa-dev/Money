@@ -33,8 +33,19 @@ export function register(api) {
   const QK = 'ai2.quiz', QW = 'ai2.quizWrong';
   const LV = [['easy', '기초'], ['mid', '보통'], ['hard', '어려움']];
   const lvName = v => (LV.find(x => x[0] === v) || LV[1])[1];
-  const qSets = () => arr(store.get(QK, [])).filter(s => s && s.id && Array.isArray(s.questions)).map(s => ({ ...s, questions: s.questions.filter(q => q && typeof q === 'object') }));
-  const qWrong = () => arr(store.get(QW, [])).filter(w => w && w.id && w.q && Array.isArray(w.choices));
+  const text = v => typeof v === 'string' && !!v.trim();
+  const validQuestion = q => q && typeof q === 'object' && !Array.isArray(q) && text(q.q) &&
+    Array.isArray(q.choices) && q.choices.length >= 2 && q.choices.length <= 20 && q.choices.every(text) &&
+    Number.isInteger(q.answer) && q.answer >= 1 && q.answer <= q.choices.length &&
+    (q.explain == null || typeof q.explain === 'string');
+  const validPick = (n, q) => n == null || (Number.isInteger(n) && n >= 0 && n <= q.choices.length);
+  const validQuiz = s => Array.isArray(s.questions) && s.questions.length >= 1 && s.questions.length <= 20 &&
+    s.questions.every(validQuestion) && (s.picks == null || (Array.isArray(s.picks) &&
+    s.picks.length <= s.questions.length && s.picks.every((n, i) => validPick(n, s.questions[i]))));
+  const qSets = () => arr(store.get(QK, [])).filter(s => s && text(s.id));
+  const qRaw = () => arr(store.get(QK, []));
+  const wrongRaw = () => arr(store.get(QW, []));
+  const qWrong = () => wrongRaw().filter(w => w && text(w.id) && validQuestion(w));
   // "답이 이상함"으로 표시한 문제. 이름이 Draft로 끝나는 키는 계정에 올리지 않아서(lib/account.js) 이 기기에만 남아요. 서버로도 보내지 않아요
   // 표시한 문제는 채점과 틀린 문제 모음에서 빠지고, 새 퀴즈에 또 나와도 걸러요
   const QB = 'ai2.quizBadDraft', badKey = q => String(q ?? '').toLowerCase().replace(/[\s.,?!'\"“”‘’]/g, '').slice(0, 160);
@@ -50,9 +61,9 @@ export function register(api) {
     const seed = Date.now(); // 지우고 다시 만들어도 저장해 둔 답이 아니라 새 문제를 받도록
     const j = await askAI('quiz', { subject, unit, level, seed }, btn);
     if (!j || !Array.isArray(j.questions) || !j.questions.length) return;
-    const questions = j.questions.filter(q => q && !isBad(q.q)).slice(0, 5); if (!questions.length) return toast('이상하다고 표시한 문제만 다시 나왔습니다. 단원을 바꿔 다시 눌러 주세요.');
+    const safe = j.questions.filter(validQuestion), questions = safe.filter(q => !isBad(q.q)).slice(0, 5); if (!questions.length) return toast(safe.length ? '이상하다고 표시한 문제만 다시 나왔습니다. 단원을 바꿔 다시 눌러 주세요.' : '문항 형식을 확인할 수 없습니다. 다시 만들어 주세요.');
     const set = { id: uid(), at: Date.now(), subject, unit, level, questions, picks: [], graded: false, score: 0, ...(j.check ? { unchecked: true } : {}) }; // unchecked: 서버가 정답 검산을 못 마침
-    keep(QK, [set, ...qSets()], 20);
+    keep(QK, [set, ...qRaw()], 20);
     if (document.body.dataset.view === 'ai-quiz') go('ai-quiz', set.id); // 기다리는 사이 다른 화면으로 갔으면 끌고 오지 않아요
   }
 
@@ -79,14 +90,14 @@ export function register(api) {
       </section>
       <section class="card">
         <div class="ch"><h3>지난 퀴즈</h3>${sets.length ? `<span class="muted">${sets.length}개</span>` : ''}</div>
-        ${sets.length ? `<ul class="ai2-list">${sets.map(s => `<li><button class="ai2-item" data-to="${esc(s.id)}"><b>${esc(s.subject)} · ${esc(s.unit)}</b><span>${when(s.at)} · ${lvName(s.level)} · ${s.graded ? `${tally(s).right}/${tally(s).n}점` : '푸는 중'}</span></button><button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.unit)} 퀴즈 지우기">지우기</button></li>`).join('')}</ul>`
+        ${sets.length ? `<ul class="ai2-list">${sets.map(s => `<li><button class="ai2-item" data-to="${esc(s.id)}"><b>${esc(s.subject)} · ${esc(s.unit)}</b><span>${when(s.at)} · ${lvName(s.level)} · ${!validQuiz(s) ? '문항 형식 확인 필요 · 채점 보류' : s.graded ? `${tally(s).right}/${tally(s).n}점` : '푸는 중'}</span></button><button class="link danger" data-del="${esc(s.id)}" aria-label="${esc(s.unit)} 퀴즈 지우기">지우기</button></li>`).join('')}</ul>`
         : '<p class="ai2-empty">아직 만든 퀴즈가 없습니다. 오늘 배운 단원으로 첫 퀴즈를 만들어 보세요.</p>'}
       </section>`);
     $('#qunit').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#qmake').click(); } };
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.to) return go('ai-quiz', t.dataset.to);
-      if (t.dataset.del) { if (!(await ask('이 퀴즈를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QK, qSets().filter(s => s.id !== t.dataset.del)); return render('ai-quiz'); }
+      if (t.dataset.del) { if (!(await ask('이 퀴즈를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QK, qRaw().filter(s => s?.id !== t.dataset.del)); return render('ai-quiz'); }
       if (t.id === 'qmake') {
         const subject = $('#qsub').value, unit = $('#qunit').value.trim(), level = ($('[name=qlv]:checked', root) || {}).value || 'mid';
         if (!unit) { toast('단원이나 개념을 적어 주세요'); return $('#qunit').focus(); }
@@ -97,7 +108,10 @@ export function register(api) {
   }
 
   function quizPlay(set) {
-    const save = () => keep(QK, qSets().map(s => (s.id === set.id ? set : s)), 20);
+    if (!validQuiz(set)) return frame('개념 퀴즈', 'ai-quiz', `<section class="card"><h3>문항 형식 확인 필요 · 채점 보류</h3>
+      <p>일부 문항이나 답안 형식을 확인할 수 없어서 풀이와 채점을 보류했습니다. 기존 데이터는 그대로 보존했습니다.</p>
+      <div class="ai2-bar"><button class="btn" data-go="ai-quiz">퀴즈 목록</button><button class="btn" data-go="lf-backup">백업 열기</button></div></section>`);
+    const save = () => keep(QK, qRaw().map(s => (s?.id === set.id ? set : s)), 20);
     const picks = arr(set.picks), g = !!set.graded, N = set.questions.length, T = tally(set);
     const root = frame('개념 퀴즈', 'ai-quiz', `
       <section class="card ai2-quizhead">
@@ -108,7 +122,7 @@ export function register(api) {
       ${set.questions.map((q, i) => { const bad = g && isBad(q.q); return `<section class="card ai2-q ${bad ? 'ai2-done' : g ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}">
         <p class="ai2-qt"><span class="ai2-qn">${i + 1}</span><span>${rich(q.q)}</span></p>
         <div class="ai2-chs" role="group" aria-label="${i + 1}번 보기">${choiceBtns(i, q, picks[i], g)}</div>
-        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았습니다' : picks[i] ? `내 답 ${picks[i]}번 · 정답 ${q.answer}번` : `안 풀었습니다 · 정답 ${q.answer}번`}</b><p>${rich(q.explain)}</p>
+        ${g ? `<div class="ai2-exp"><b>${picks[i] === q.answer ? '맞았습니다' : picks[i] ? `내 답 ${esc(picks[i])}번 · 정답 ${esc(q.answer)}번` : `안 풀었습니다 · 정답 ${esc(q.answer)}번`}</b><p>${rich(q.explain)}</p>
           <p class="ai2-badrow"><button class="link" data-bad="${i}">${bad ? '표시 취소' : '답이 이상함'}</button>${bad ? '<span class="muted">채점에서 뺐습니다. 이 기기에서는 다시 나오지 않습니다.</span>' : ''}</p></div>` : ''}
       </section>`; }).join('')}
       <div class="ai2-bar">${g ? `<button class="btn" data-go="ai-quiz">퀴즈 목록</button><button class="btn" data-to="wrong">틀린 문제 모음</button><button class="btn pri" id="qagain">같은 단원 새 문제</button>`
@@ -129,7 +143,7 @@ export function register(api) {
         set.graded = true; set.score = set.questions.filter((q, i) => picks[i] === q.answer).length; save();
         const wrong = set.questions.map((q, i) => ({ q, i })).filter(x => picks[x.i] !== x.q.answer)
           .map(x => ({ id: uid(), at: Date.now(), subject: set.subject, unit: set.unit, q: x.q.q, choices: x.q.choices, answer: x.q.answer, explain: x.q.explain, mine: picks[x.i] || 0, done: false, ...(set.unchecked ? { unchecked: true } : {}) }));
-        if (wrong.length) keep(QW, [...wrong, ...qWrong()], 200);
+        if (wrong.length) keep(QW, [...wrong, ...wrongRaw()], 200);
         toast(wrong.length ? `${set.score}/${N} · 틀린 ${wrong.length}문제는 틀린 문제 모음에 넣었습니다` : '전부 맞았습니다. 잘했습니다');
         return render('ai-quiz', set.id);
       }
@@ -143,6 +157,7 @@ export function register(api) {
     const root = frame('틀린 문제 다시 보기', 'ai-quiz', `
       <section class="card"><p class="muted ai2-mt0">퀴즈에서 틀린 문제입니다. 다시 풀고 확인한 뒤, 알게 되면 <b>정리했습니다</b>를 누릅니다.</p>
         <label class="ai2-check"><input type="checkbox" id="qwdone" ${showDone ? 'checked' : ''}> 정리한 문제도 보기</label></section>
+      ${wrongRaw().length > qWrong().length ? '<p class="warn" role="note">문항 형식 확인이 필요한 기록은 풀이를 보류했습니다. 원본은 보존되어 있습니다.</p>' : ''}
       ${list.length ? list.map(w => `<section class="card ai2-q ${w.done ? 'ai2-done' : ''}" data-w="${esc(w.id)}">
         <p class="ai2-tag">${esc(w.subject)} · ${esc(w.unit)} · ${when(w.at)}${w.done ? ' · 정리함' : ''}</p>
         <p class="ai2-qt"><span>${rich(w.q)}</span></p>
@@ -161,9 +176,9 @@ export function register(api) {
         const ex = $('.ai2-exp', card); ex.hidden = false; $('b', ex).textContent = n === w.answer ? '이번엔 맞았습니다' : `정답은 ${w.answer}번입니다`;
         return;
       }
-      if (t.dataset.wdone) { store.set(QW, qWrong().map(w => (w.id === t.dataset.wdone ? { ...w, done: !w.done } : w))); return render('ai-quiz', 'wrong'); }
+      if (t.dataset.wdone) { store.set(QW, wrongRaw().map(w => (w?.id === t.dataset.wdone ? { ...w, done: !w.done } : w))); return render('ai-quiz', 'wrong'); }
       if (t.dataset.wbad) { const w = all.find(x => x.id === t.dataset.wbad); if (!w) return; setBad(w.q, true); toast('이 문제를 뺐습니다. 이 기기에서는 다시 나오지 않습니다.'); return render('ai-quiz', 'wrong'); }
-      if (t.dataset.wdel) { if (!(await ask('이 문제를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QW, qWrong().filter(w => w.id !== t.dataset.wdel)); return render('ai-quiz', 'wrong'); }
+      if (t.dataset.wdel) { if (!(await ask('이 문제를 지우시겠습니까?', '지우기', '취소'))) return; store.set(QW, wrongRaw().filter(w => w?.id !== t.dataset.wdel)); return render('ai-quiz', 'wrong'); }
     };
   }
 

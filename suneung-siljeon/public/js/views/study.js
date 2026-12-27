@@ -1,10 +1,11 @@
+import {rawStudyLedger,appendStudyLedger} from '../lib/study-ledger.js';
 import { onNavigate, render } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
@@ -58,8 +59,8 @@ export async function runPlan(btn) {
     const scope = goalScope(g.dday, store.get('cfg', {}));
     for (const s in by) { const r = g.targets[s] > 0 ? goalRecs(s, by[s], g.targets[s], scope).at(-1) : by[s].at(-1); if (r) latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
     const weak = wrongSummary(R, true).units;
-    const log = studyLog(), pomo = store.get('st.pomo', []), wkBy = Object.create(null);
-    [...log, ...(Array.isArray(pomo) ? pomo : []).filter(x => isObj(x) && num(x.sec) > 0), ...liveStudyRows(log,pomo)].filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
+    const wkBy = Object.create(null);
+    studyActivityRows().filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);
     const j = await askAI('plan', { dday: g.dday.date ? `${g.dday.label} D-${dayDiff(g.dday.date)}` : '', targets: g.targets, latest, weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 8), week: wkBy, done: todayTodos().map(x => x.t) }, btn);
     if (!j?.items?.length) return 0;
     const items = (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x === 'object').slice(0, 8).map(x => ({ t: String(x.t || x.task || '').slice(0, 60), min: +x.min || 0, done: false })).filter(x => x.t);
@@ -107,15 +108,13 @@ const lnDue = () => { const d = store.get('syllabus', {}), t = today(); let n = 
 // Refresh only the read-only statistics, not the surrounding draft inputs,
 // todos, AI output or actionable saved-record list.
 function liveTotals() {
-  const log=studyLog(),t=today(),pomo=store.get('st.pomo',[]),todayBy=Object.create(null);
-  const add=(subject,sec)=>{if(sec>0)todayBy[subject||'기타']=(todayBy[subject||'기타']||0)+sec;};
-  [...log,...(Array.isArray(pomo)?pomo:[])].forEach(x=>isObj(x)&&x.date===t&&add(x.subject,num(x.sec)));
-  for(const x of liveStudyRows(log,pomo))if(x.date===t)add(x.subject,x.sec);
+  const t=today(),todayBy=Object.create(null),coverage=studyCoverage('',t);
+  for(const x of studyActivityRows({from:t,to:t}))todayBy[x.subject]=(todayBy[x.subject]||0)+x.sec;
   const wk=week(),wmax=Math.max(1,...wk.map(x=>x.sec)),entries=Object.entries(todayBy).sort((a,b)=>b[1]-a[1]);
   return {
-    title:'오늘 순공 '+hm(studyToday()),
-    subs:entries.length?entries.map(([s,v])=>`<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${v/entries[0][1]*100}%"></i></div><b>${hm(v)}</b></div>`).join(''):'<p class="muted">오늘 기록이 아직 없습니다.</p>',
-    bars:wk.map(x=>`<div class="barc" title="${hm(x.sec)}"><i style="height:${Math.round(x.sec/wmax*100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')
+    title:'오늘 순공 '+(coverage.unknown(t)?(studyToday()?'확인 '+hm(studyToday()):'시간 미확인'):hm(studyToday())),
+    subs:entries.length?entries.map(([s,v])=>`<div class="goalrow"><span>${esc(s)}</span><div class="meter"><i style="width:${v/entries[0][1]*100}%"></i></div><b>${hm(v)}</b></div>`).join(''):coverage.unknown(t)?'<p class="muted">공부 기록 확인 필요</p>':'<p class="muted">오늘 기록이 아직 없습니다.</p>',
+    bars:wk.map(x=>`<div class="barc" title="${coverage.unknown(x.k)?(x.sec?'확인 '+hm(x.sec):'시간 미확인'):hm(x.sec)}"><i style="height:${Math.round(x.sec/wmax*100)}%"></i><span>${'일월화수목금토'[x.d.getDay()]}</span></div>`).join('')
   };
 }
 export function study() {
@@ -199,7 +198,8 @@ export function study() {
       e.preventDefault(); const fd = new FormData(e.target), min = +fd.get('m') || 0;
       if (min < 1) return toast('1분 이상 입력해 주세요');
       if (min > 1440) return toast('하루는 24시간(1440분)까지만 넣을 수 있습니다.');
-      if (!addStudy(fd.get('s'), min * 60, true)) return toast('저장 공간을 확보한 뒤 다시 추가해 주세요.'); d.remove(); toast('기록되었습니다.'); study();
+      if (!current())return;
+      if (!addStudy(fd.get('s'), min * 60, true)) return toast('공부 기록 원본과 기록 한도·저장 공간을 확인한 뒤 다시 추가해 주세요.'); d.remove(); toast('기록되었습니다.'); study();
     };
   };
   $$('[data-dl]').forEach(b => b.onclick = async () => {
@@ -211,7 +211,10 @@ export function study() {
     if (matches.length !== 1 || !latest[matches[0]] || JSON.stringify(latest[matches[0]]) !== JSON.stringify(log[di])) {
       study(); return toast('공부 기록이 변경되었습니다. 삭제할 기록을 다시 확인해 주세요.');
     }
-    if (!store.set('study', latest.filter((_, i) => i !== matches[0]), { durable: true })) return toast('기록을 지우지 못했습니다. 저장 공간을 확인해 주세요.');
+    const raw=rawStudyLedger(store,'study');
+    const shown=latest[matches[0]], rawMatches=raw?.map((x,i)=>isObj(x)&&JSON.stringify({...x,sec:+x.sec})===JSON.stringify(shown)?i:-1).filter(i=>i>=0);
+    if(rawMatches?.length!==1)return toast('공부 기록 원본이 상충하거나 확인할 수 없습니다. 데이터를 확인해 주세요.');
+    if (!store.set('study', raw.filter((_, i) => i !== rawMatches[0]), { durable: true })) return toast('기록을 지우지 못했습니다. 저장 공간을 확인해 주세요.');
     study();
   });
   let checkedAt=Date.now(),priorStats=stats;
@@ -243,7 +246,8 @@ function studySaved() {
 }
 export function addStudy(subject, sec, manual = false, date = today()) {
   if (sec < 30) return false;
-  if (!store.set('study', [...studyLog(), studyRow(subject, sec, manual, date)].slice(-STUDY_MAX), { durable: true })) return false;
+  const raw=rawStudyLedger(store,'study'),next=appendStudyLedger(raw,[studyRow(subject,sec,manual,date)],STUDY_MAX);
+  if (!next||!store.set('study',next,{durable:true}))return false;
   studySaved(); return true;
 }
 // 기록과 타이머 종료는 함께 저장합니다. 저장에 실패하면 타이머 원본을 유지하고 완료 시각을 고정합니다.
@@ -260,9 +264,12 @@ export function finishStudyTimer(timerKey, subject, days) {
       if (part > 0) rows.push({ ...studyRow(subject, part, false, d), id: timerRowId(timerKey, run, d) });
     }
   }
-  const ids = new Set(rows.map(r => r.id)); // 일부 원상 복구마저 막혔을 때 재시도해도 같은 시간이 두 번 남지 않습니다.
   const entries = [['md.' + timerKey, 'null']];
-  if (rows.length) entries.unshift(['md.study', JSON.stringify([...studyLog().filter(r => !ids.has(r.id)), ...rows].slice(-STUDY_MAX))]);
+  if(rows.length){
+    const raw=rawStudyLedger(store,'study'),next=appendStudyLedger(raw,rows,STUDY_MAX);
+    if(!next)return false;
+    if(next.length!==raw.length)entries.unshift(['md.study',JSON.stringify(next)]);
+  }
   const result = store.restore(entries, { flushMemory: false });
   if (!result.ok) return false;
   if (rows.length) studySaved();
@@ -274,7 +281,7 @@ export function saveStudy(done, { quiet = false, refresh = true } = {}) {
   if (!['exam','score','noise'].includes(document.body.dataset.view)) stopNoise();
   if (!finishStudyTimer('studyRun', r.subject, days)) {
     store.set('studyRun', { ...r, days, acc: s, paused: true, pendingSave: true });
-    if (!quiet) toast('공부 시간을 아직 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 저장해 주세요.');
+    if (!quiet) toast('공부 시간을 아직 저장하지 못했습니다. 공부 기록 원본과 기록 한도·저장 공간을 확인한 뒤 다시 저장해 주세요.');
     if (refresh && document.body.dataset.view === 'study') study();
     return false;
   }

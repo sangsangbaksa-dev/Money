@@ -1,12 +1,13 @@
 // AI가 만든 문항의 정답 검산(api/_check.js) 테스트: 비슷한 문제·확인 문항·사진 풀이의 연습 문제·재시험·퀴즈, 오타, 하루 몫
 // Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-check.mjs`
 import assert from 'node:assert/strict';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }); delete process.env.GEMINI_MODEL;
+import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
+Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.GEMINI_MODEL;
 let queue = [], sent = [], seq = 0, ver = 0;
-globalThis.fetch = async (u, o) => { assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return next; };
+globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return next; };
 const ok = v => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] } }] })), no = status => new Response('{}', { status });
 let mod, h; const fresh = async (env = {}) => { Object.assign(process.env, env); mod = await import(`../api/ai.js?c=${++ver}`); h = mod.default; };
-const post = async (kind, payload, replies, uid = 'u' + ++seq) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
+const post = async (kind, payload, replies, uid = 'u' + ++seq) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { ...actorHeaders(uid),'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
 const ask = i => sent[i].contents[0].parts.at(-1).text;
 // 검산 답: [맞는 보기 번호들, 값, 더 넣을 것]
 const V = (rows, typos = []) => ok({ items: rows.map(([right, value = '', more = {}], i) => ({ n: i + 1, work: '다시 풂', value, right: [].concat(right), fit: true, leak: false, ...more })), typos });

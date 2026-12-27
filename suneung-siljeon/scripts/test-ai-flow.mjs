@@ -1,10 +1,11 @@
 // AI 서버(api/ai.js)가 Gemini를 부르는 순서 테스트: 대체 모델, 잘린 답, 안전 기준, 다시 풀기, 이어 묻기, 수업 메모
 // Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-flow.mjs`
 import assert from 'node:assert/strict';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '60', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }); delete process.env.GEMINI_MODEL;
+import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
+Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '60', ...FIXTURE_AUTH }); delete process.env.GEMINI_MODEL;
 const MAIN = 'gemini-3.5-flash-lite', SUB = 'gemini-3.1-flash-lite', IMG = { image: '/9j/abcd', mime: 'image/jpeg' };
 let queue = [], sent = [], seq = 0, ver = 0;
-globalThis.fetch = async (u, o) => {
+globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth;
   const url = new URL(String(u)); assert.equal(url.hostname, 'generativelanguage.googleapis.com');
   sent.push({ model: /models\/(.+):/.exec(url.pathname)[1], ...JSON.parse(o.body) });
   const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return typeof next === 'function' ? next() : next;
@@ -15,7 +16,7 @@ const daily = () => no(429, { error: { details: [{ violations: [{ quotaId: 'Gene
 let mod, h; const fresh = async () => { mod = await import(`../api/${process.env.AI_FILE || 'ai.js'}?f=${++ver}`); h = mod.default; };
 const post = async (kind, payload, replies, uid = 'u' + ++seq) => {
   queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } };
-  await h({ method: 'POST', headers: { 'x-forwarded-for': uid === 'same' ? '9.9.9.9' : '1.2.3.' + (seq % 200) }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out;
+  await h({ method: 'POST', headers: { ...actorHeaders(uid),'x-forwarded-for': uid === 'same' ? '9.9.9.9' : '1.2.3.' + (seq % 200) }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out;
 };
 let pass = 0, fail = 0; const t = async (name, fn) => { await fresh(); try { await fn(); pass++; console.log(`  ok   ${name}`); } catch (e) { fail++; console.log(`  FAIL ${name}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); } };
 const Q = () => ({ subject: '국어', question: '질문 ' + ++seq });

@@ -29,10 +29,10 @@ function savedConfig() {
   if (cfg.mathLayout !== 'practice' || !cfg.mathLayoutChosen) cfg.mathLayout = 'sample28';
   if (!validClock(cfg.customStart)) cfg.customStart = '08:40';
   cfg.clock = 'analog';
-  const device = examDevice(), modeKey = 'suneung-siljeon-omr-choice-' + device; // 휴대폰 기본이 'OMR 없음'이던 때의 옛 키는 읽지 않습니다
+  const device = examDevice(), modeKey = 'suneung-siljeon-omr-choice-' + device; // 이 기기에서 직접 바꾼 선택만 유지합니다
   let chosenMode;
   try { chosenMode = localStorage.getItem(modeKey); } catch {}
-  cfg.omr = defaultAnswerMode(chosenMode);
+  cfg.omr = defaultAnswerMode(chosenMode, device);
 
   // 옛 설정에 빠진 칸은 기본값으로 채워요
   if (!Array.isArray(cfg.tam) || cfg.tam.length < 2) cfg.tam = ['생활과 윤리', '사회·문화'];

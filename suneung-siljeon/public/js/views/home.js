@@ -3,7 +3,7 @@ import { store } from '../core/store.js';
 import { head, icon, toast } from '../core/ui.js';
 import { S, setSys } from '../core/state.js';
 import { $, $$, app, dayDiff, esc, hm, today } from '../core/util.js';
-import { carryTodos, goalsData, isDay, naesinOpen, recs, setTodayTodos, studyLog, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, naesinOpen, recs, setTodayTodos, studyLog, studyCoverage, studyToday, todayTodos, week, wrongSummary } from '../domain/model.js';
 import { hasNext, resumeState } from '../exam/resume.js';
 import * as acct from '../lib/account.js';
 import { renderExamCalendar, goalRecs, goalScope, nextMock, renderNextExam } from '../widgets/stats.js';
@@ -20,6 +20,7 @@ export function home() {
   const dueN = wrongSummary(R).due;
   const goal = g.dday.date ? g.dday : dayDiff(SUNEUNG28.date) >= 0 ? SUNEUNG28 : null, dd = goal ? dayDiff(goal.date) : null;
   const wk = week(), wsum = wk.reduce((a, x) => a + x.sec, 0), wmax = Math.max(1, ...wk.map(x => x.sec));
+  const coverage=studyCoverage(wk[0].k,wk.at(-1).k),todayUnknown=coverage.unknown(wk.at(-1).k);
   const latest = Object.create(null); R.forEach(r => (latest[r.subject] = r));
   const tg = Object.entries(g.targets).filter(([, v]) => v);
   const now = new Date(), dayName = d => '일월화수목금토'[d.getDay()];
@@ -30,7 +31,7 @@ export function home() {
   const picks = quickPicks(), mock = nextMock(), shortDay = d => { const [y, m, n] = d.split('-').map(Number); return `${m}. ${n}. (${dayName(new Date(y, m - 1, n))})`; };
   const next = homeStep(R, g.targets, dueN, scope);
   // 시험·공부·목표 기록이 하나도 없으면 0만 가득한 칸은 감추고 시험 시작만 또렷하게 보여 줘요
-  const study = studyToday(), fresh = !last && !wsum && !study && !tg.length && !studyLog().length;
+  const study = studyToday(), fresh = !coverage.incomplete && !last && !wsum && !study && !tg.length && !studyLog().length;
   const taskCard = `<div class="card">
       <div class="dash-title"><h2>오늘 할 일 <small id="task-count" aria-live="polite"></small></h2><button class="link" data-go="study">관리</button></div>
       <form id="task-add"><input name="task" maxlength="60" placeholder="예) 영어 듣기 15분" aria-label="새 할 일" required><button aria-label="할 일 추가">+</button></form>
@@ -60,8 +61,9 @@ export function home() {
       <button type="button" class="link" data-go="setup">자세한 설정</button><button type="button" class="link" data-go="noise">시험장 소리</button></div>
   </section>
   ${fresh ? `<section class="dash-grid">${taskCard}${nextCard}</section>` : `
+  ${coverage.incomplete?'<p class="muted" role="status">공부 기록 일부를 확인할 수 없어 확인된 시간만 표시합니다. <button class="link" data-go="lf-backup">기록 확인</button></p>':''}
   <section class="dash-stats" aria-label="학습 요약">
-    <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${hm(study)}</b></button>
+    <button data-go="study">${icon('study')}<span>오늘 순공</span><b>${todayUnknown?(study?'확인 '+hm(study):'시간 미확인'):hm(study)}</b></button>
     <button id="review-today">${icon('notes')}<span>오늘 복습</span><b>${dueN}<small>문항</small></b></button>
     <button data-go="records">${icon('stats')}<span>최근 점수</span><b>${last ? `${esc(last.score)}<small>/${esc(last.max)}</small>` : '-'}</b></button>
   </section>
@@ -69,8 +71,8 @@ export function home() {
     ${taskCard}
     <div class="card">
       <div class="dash-title"><h2>최근 7일 순공</h2><button class="link" data-go="study">기록하기</button></div>
-      <div class="dash-total${wsum ? '' : ' learn-empty'}"><b>${wsum ? hm(wsum) : '아직 공부 기록이 없습니다.'}</b><span id="day-info" aria-live="polite"></span></div>
-      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${i === 6 ? '오늘' : dayName(x.d) + '요일'} · ${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${hm(x.sec)}">
+      <div class="dash-total${wsum ? '' : ' learn-empty'}"><b>${coverage.incomplete?(wsum?'확인 '+hm(wsum):'시간 미확인'):wsum ? hm(wsum) : '아직 공부 기록이 없습니다.'}</b><span id="day-info" aria-live="polite"></span></div>
+      <div class="dash-week${wsum ? '' : ' learn-empty'}">${wk.map((x,i) => `<button data-day="${i}" aria-pressed="${i === 6}" aria-label="${i === 6 ? '오늘' : dayName(x.d) + '요일'} · ${x.d.getMonth()+1}월 ${x.d.getDate()}일 ${coverage.unknown(x.k)?(x.sec?'확인 '+hm(x.sec):'시간 미확인'):hm(x.sec)}">
         <i><span style="height:${Math.max(0, Math.round(x.sec / wmax * 100))}%"></span></i><small>${i === 6 ? '오늘' : dayName(x.d)}</small>
       </button>`).join('')}</div>
     </div>
@@ -109,8 +111,8 @@ export function home() {
   bindTasks();
   if (fresh) return;
   const selectDay = i => {
-    const {d, sec} = wk[i];
-    $('#day-info').textContent = `${i === 6 ? '오늘' : (d.getMonth()+1) + '월 ' + d.getDate() + '일'}${wsum ? ' · ' + hm(sec) : ''}`;
+    const {d, sec,k} = wk[i];
+    $('#day-info').textContent = `${i === 6 ? '오늘' : (d.getMonth()+1) + '월 ' + d.getDate() + '일'}${coverage.unknown(k)?' · '+(sec?'확인 '+hm(sec):'시간 미확인'):wsum ? ' · ' + hm(sec) : ''}`;
     $$('.dash-week button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.day === i)));
   };
   $$('.dash-week button').forEach(b => b.onclick = () => selectDay(+b.dataset.day));

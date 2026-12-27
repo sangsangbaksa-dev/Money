@@ -51,8 +51,16 @@ function render() {
   for (const b of [copy, $('#day-save'), $('#day-print')]) b.disabled = !ok;
   $('#start-title').textContent = SUBJECTS28[period()[0].key].name + ' 시작 시각';
   const practice = new URLSearchParams({ practice: scope });
-  if (ok && hm(input.value) !== standard()) practice.set('start', hm(input.value));
-  $('#practice-range').href = './?' + practice.toString() + '#setup';
+  const launch = $('#practice-range');
+  // 이 계획의 시작 시각은 표준 시각과 같더라도 명시적으로 전달해야 합니다.
+  if (ok) {
+    practice.set('start', hm(input.value));
+    launch.href = './?' + practice.toString() + '#setup';
+    launch.removeAttribute('aria-disabled');
+  } else {
+    launch.removeAttribute('href');
+    launch.setAttribute('aria-disabled', 'true');
+  }
   $('#jump-title').textContent = labels[scope] + ' 실전 연습';
   if (!ok) {
     plan = null;

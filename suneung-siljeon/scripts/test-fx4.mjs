@@ -160,11 +160,13 @@ await test('공부 기록: 백업 불러오기와 저장이 같은 한도를 씀
 
 
 // ── 이어하기 ──
-await test('옛 버전에서 이어 연 시험: 새 답안지에 없는 백의 자리 0은 지워서 답을 다시 칠할 수 있음', () => {
+await test('옛 버전에서 이어 연 시험: 새 답안지에 없는 백의 자리 0은 유지하고 명시적으로 바로잡을 수 있음', () => {
   const now = Date.now(), sess = { key: 'math', title: '수학', choice: null, spec: { ...sample }, marks: { 1: [2], '22_0': [0], '22_2': [5], '23_0': [0], id0: [0], id1: [4], id6: [7] }, idText: ['0', '4'], edits: 0, t0: now - 6e5, recordId: 'x' };
   const r = restoreRun(JSON.parse(JSON.stringify({ at: now, run: { mode: 'suneung', cfg: { sys: 'y28', omr: 'digital' }, queue: [sess], i: 0, done: [] } }))), q = r.queue[0];
-  assert.deepEqual(q.marks['1'], [2]); assert.equal(shortVal(q, 22), '5'); assert.equal(shortVal(q, 23), null, '보이지 않는 0 때문에 자리 오류가 되던 것'); assert.deepEqual(q.marks.id1, [4]);
-  assert.ok(!q.marks.id0?.length && !q.marks.id6?.length);
+  assert.deepEqual(q.marks['1'], [2]); assert.deepEqual(q.marks['22_0'], [0]); assert.deepEqual(q.marks['23_0'], [0]);
+  assert.equal(shortVal(q, 22), '오류', '빈 중간 자리의 원본은 자동 수정하지 않음'); assert.deepEqual(q.marks.id1, [4]); assert.deepEqual(q.marks.id0, [0]); assert.deepEqual(q.marks.id6, [7]);
+  q.marks['22_0'] = []; q.marks['23_0'] = [];
+  assert.equal(shortVal(q, 22), '5'); assert.equal(shortVal(q, 23), null);
   const own = { ...sess, key: 'custom', spec: { q: 3, min: 50, max: 10, short: [1] }, ce: { id: 'c', name: '내 시험지', q: 3, min: 50, short: [1], pts: { 1: 3, 2: 3, 3: 4 }, key: {} }, marks: { '1_0': [0], '1_2': [5] } };
   assert.deepEqual(restoreRun(JSON.parse(JSON.stringify({ at: now, run: { mode: 'naesin', cfg: { sys: 'y28', omr: 'digital' }, queue: [own], i: 0, done: [] } }))).queue[0].marks['1_0'], [0], '학교 답안지에는 백의 자리 0이 있어요');
 });

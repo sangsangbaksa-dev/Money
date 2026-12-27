@@ -13,9 +13,9 @@ export function badImage(p) {
   return '';
 }
 
-// 시험지 → OMR: JPG·PNG 사진 최대 6장 또는 PDF 1개(3MB 미만), 합계 base64 약 3.5MB까지.
+// 시험지 → OMR: JPG·PNG 사진 최대 6장 또는 PDF 1개(3MB 미만), PDF 단독 base64 약 4MB, 혼합·사진 합계 약 3.5MB까지.
 // 파일은 이번 요청에만 Gemini로 보내고 서버에는 남기지 않아요 (캐시 키에는 해시만).
-const SCAN_MAX = 3_500_000, SCAN_PDF = 4_000_000, SCAN_IMGS = 6;
+const SCAN_MAX = 3_500_000, SCAN_PDF = 4_000_000, SCAN_PDF_BYTES = 3_000_000, SCAN_IMGS = 6;
 export const SCAN_BIG = '파일 용량이 너무 큽니다. 페이지나 사진 수를 줄여서 다시 올려 주세요';
 const MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo', 'application/pdf': 'JVBER' };
 export function badScan(p) {
@@ -28,10 +28,11 @@ export function badScan(p) {
     if (!x || typeof x !== 'object' || !Object.hasOwn(MAGIC, x.mime)) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
     if (typeof x.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(x.data)) return '파일을 읽을 수 없습니다';
     if (!x.data.startsWith(MAGIC[x.mime])) return 'JPG·PNG 사진 또는 PDF만 올릴 수 있습니다';
-    if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF) return SCAN_BIG; } else imgs++;
+    if (x.mime === 'application/pdf') { pdfs++; if (x.data.length > SCAN_PDF || Buffer.byteLength(x.data, 'base64') >= SCAN_PDF_BYTES) return SCAN_BIG; } else imgs++;
     total += x.data.length;
   }
-  if (imgs > SCAN_IMGS || pdfs > 1 || total > SCAN_MAX) return SCAN_BIG;
+  const limit = f.length === 1 && pdfs === 1 ? SCAN_PDF : SCAN_MAX;
+  if (imgs > SCAN_IMGS || pdfs > 1 || total > limit) return SCAN_BIG;
   return '';
 }
 // 본문 전체 6MB(사진·PDF 합계 3.5~4MB + 글), 사진·파일을 뺀 글 부분은 합계 120KB까지.

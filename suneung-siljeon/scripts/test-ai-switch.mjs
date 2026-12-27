@@ -13,7 +13,9 @@ const PLAN = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '
 let ai = 0, who = 0, down = false, reply = () => PLAN, ver = 0, seq = 0, h;
 globalThis.fetch = async (u, o) => {
   const url = new URL(String(u));
-  if (url.hostname === 'fake.invalid') { who++; if (down) throw new Error('연결 끊김'); return new Response('false'); }
+  if (url.hostname === 'fake.invalid') { who++; if (down) throw new Error('연결 끊김');
+    if(url.pathname==='/rest/v1/ac_members'){const id=JSON.parse(Buffer.from(o.headers.authorization.split('.')[1],'base64url')).sub;return new Response(JSON.stringify([{user_id:id,role:'teacher'}]));}
+    return new Response('false'); }
   assert.equal(url.hostname, 'generativelanguage.googleapis.com'); ai++;
   const r = reply(url.pathname, JSON.parse(o.body), ai); if (r instanceof Error) throw r;
   return typeof r === 'number' ? new Response('{}', { status: r }) : new Response(JSON.stringify(r));
@@ -57,10 +59,10 @@ await t("'1'이어도 로그인한 학원 요청은 그대로, 학생 요청은 
   assert.equal((await post('qtag', ACADEMY.qtag(), 7)).status, 429); assert.equal(ai, 10);
   let n = 20; for (const [kind, p] of Object.entries(ACADEMY)) { const before = ai, r = await post(kind, p(), ++n); assert.notEqual(r.status, 503, kind); assert.ok(ai > before, kind); }
 });
-await t("'1'이면 로그인하지 않은 학원 종류 요청도 막고, 계정 서버가 잠깐 안 될 때는 학원을 막지 않음", async () => {
+await t("'1'이면 로그인하지 않은 학원 종류 요청도 막고, 계정 서버가 잠깐 안 될 때도 확인되지 않은 학원 요청은 막음", async () => {
   await server('1');
   const r = await post('qtag', ACADEMY.qtag()); assert.equal(r.status, 503); assert.equal(r.body.error, OFF); assert.equal(ai, 0);
-  down = true; assert.equal((await post('qtag', ACADEMY.qtag(), 3)).status, 200); assert.equal(ai, 1);
+  down = true; assert.equal((await post('qtag', ACADEMY.qtag(), 3)).status, 503); assert.equal(ai, 0);
 });
 await t("'1'이어도 위기 글에는 상담 연락처를 보냄", async () => {
   await server('1');

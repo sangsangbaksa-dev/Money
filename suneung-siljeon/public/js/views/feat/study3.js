@@ -156,7 +156,8 @@ export function register(api) {
   api.addView('st-report', reportView, 'study');
   function reportView() {
     const t = today(), a0 = addDays(t, -6), b0 = addDays(t, -13), b1 = addDays(t, -7);
-    const inR = (d, s, e) => d >= s && d <= e, log = [...allLog(), ...runningLog()];
+    const inR = (d, s, e) => d >= s && d <= e, log = api.studyActivityRows?api.studyActivityRows({from:b0,to:t}):[...allLog(), ...runningLog()];
+    const c=api.studyCoverage?.(a0,t),prev=api.studyCoverage?.(b0,b1),unknown=!!c?.incomplete,comparisonUnknown=unknown||!!prev?.incomplete;
     const L1 = log.filter(x => inR(x.date, a0, t)), L0 = log.filter(x => inR(x.date, b0, b1));
     const s1 = L1.reduce((a, x) => a + x.sec, 0), s0 = L0.reduce((a, x) => a + x.sec, 0);
     const bySub = Object.create(null); L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
@@ -169,12 +170,13 @@ export function register(api) {
     const studied = days.filter(d => (dm[d] || 0) >= STREAK_MIN).length;
     const diff = s1 - s0, top = subs[0]?.[0];
     const range = `<span class="muted st-sm">${shortDay(a0)} ~ ${shortDay(t)}</span>`;
-    if (!s1 && !s0 && !e1.length && !e0.length && !o1 && !o0 && !r1 && !r0) {
+    if (!comparisonUnknown && !s1 && !s0 && !e1.length && !e0.length && !o1 && !o0 && !r1 && !r0) {
       app.innerHTML = head('주간 공부 리포트', 'tools') + `<section class="card st-sum st-empty">${range}<p>지난 2주 동안 기록이 없습니다.</p><button class="btn pri" data-go="study">공부 타이머 열기</button></section>`;
       return;
     }
     let line;
-    if (!s1 && !s0) line = e1.length ? `지난 7일 동안 시험을 ${e1.length}회 봤습니다.` : '지난 7일 동안 기록이 없습니다.';
+    if(comparisonUnknown)line=(unknown?(s1?'확인 '+hm(s1):'공부 시간 미확인'):'지난 7일 '+hm(s1))+' · 일부 공부 기록 미확인. 비교를 보류합니다.';
+    else if (!s1 && !s0) line = e1.length ? `지난 7일 동안 시험을 ${e1.length}회 봤습니다.` : '지난 7일 동안 기록이 없습니다.';
     else if (!s0) line = `지난 7일 동안 ${hm(s1)} 공부했습니다.`;
     else if (Math.abs(diff) < 600) line = `지난주와 비슷하게 ${hm(s1)} 공부했습니다.`;
     else if (diff > 0) line = `지난주보다 ${hm(diff)} 더 공부했습니다. ${Math.round((diff / s0) * 100)}% 늘었습니다.`;
@@ -183,19 +185,19 @@ export function register(api) {
     app.innerHTML = head('주간 공부 리포트', 'tools') + `
     <section class="card st-sum">${range}<p>${esc(line)}</p></section>
     <section class="grid4 st-rtiles">
-      ${s1 || s0 ? `<div class="tile"><span>공부 시간</span><b>${hm(s1)}</b><small class="st-cmp ${s1 > s0 ? 'up' : s1 < s0 ? 'down' : ''}">지난주 ${hm(s0)}</small></div>
-      <div class="tile"><span>공부한 날</span><b>${studied}<small>/ 7일</small></b><small class="st-cmp">10분 이상 공부한 날</small></div>` : ''}
+      ${s1 || s0 || comparisonUnknown ? `<div class="tile"><span>공부 시간</span><b>${unknown?(s1?'확인 '+hm(s1):'시간 미확인'):hm(s1)}</b><small class="st-cmp ${!comparisonUnknown&&s1 > s0 ? 'up' : !comparisonUnknown&&s1 < s0 ? 'down' : ''}">${comparisonUnknown?'지난주 비교 보류':'지난주 '+hm(s0)}</small></div>
+      <div class="tile"><span>공부한 날</span><b>${unknown?'확인 '+studied:studied}<small>/ 7일</small></b><small class="st-cmp">10분 이상 공부한 날</small></div>` : ''}
       ${e1.length || e0.length ? `<div class="tile"><span>본 시험</span><b>${e1.length}<small>회</small></b>${cmpN(e1.length, e0.length, '회')}</div>` : ''}
       ${o1 || o0 || r1 || r0 ? `<div class="tile st-rnote"><span>오답 정리와 복습</span><b>${o1}<small>개 · ${r1}번</small></b><small class="st-cmp">지난주 ${o0}개 · ${r0}번</small></div>` : ''}
     </section>
     <section class="two">
       ${s1 ? `<div class="card">
-        <div class="ch"><h3>과목 비율</h3></div>
+        <div class="ch"><h3>${unknown?'확인된 공부 시간의 과목 비율':'과목 비율'}</h3></div>
         ${subs.map(([s, v]) => { const p = Math.round((v / Math.max(1, s1)) * 100); return `<div class="st-prow"><span>${esc(s)}</span><div class="meter st-meter"><i style="width:${p}%"></i></div><b>${p}%<small>${hm(v)}</small></b></div>`; }).join('')}
       </div>` : ''}
-      ${s1 || e1.length ? `<div class="card">
-        ${s1 ? `<div class="ch"><h3>날짜별 공부 시간</h3></div>
-        <div class="bars st-bars">${days.map(d => `<div class="barc" title="${shortDay(d)} ${hm(dm[d] || 0)}" aria-label="${shortDay(d)} ${hm(dm[d] || 0)}"><i style="height:${Math.round(((dm[d] || 0) / dmax) * 100)}%"></i><span>${DOW[dObj(d).getDay()]}</span></div>`).join('')}</div>` : ''}
+      ${s1 || unknown || e1.length ? `<div class="card">
+        ${s1 || unknown ? `<div class="ch"><h3>날짜별 공부 시간</h3></div>
+        <div class="bars st-bars">${days.map(d => `<div class="barc" title="${shortDay(d)} ${c?.unknown(d)?(dm[d]?'확인 '+hm(dm[d]):'시간 미확인'):hm(dm[d] || 0)}" aria-label="${shortDay(d)} ${c?.unknown(d)?(dm[d]?'확인 '+hm(dm[d]):'시간 미확인'):hm(dm[d] || 0)}"><i style="height:${Math.round(((dm[d] || 0) / dmax) * 100)}%"></i><span>${DOW[dObj(d).getDay()]}</span></div>`).join('')}</div>` : ''}
         ${e1.length ? `<h3 class="st-mt">본 시험</h3><div class="st-plist">${e1.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6).map(r => `<div><span>${esc(String(r.title || '').includes(r.date) ? r.title : `${dayText(r.date)} ${String(r.title || '').includes(r.subject) ? r.title : `${r.subject || ''} ${r.title || ''}`}`)}</span><b>${num(r.score)}<small>/${num(r.max)}</small></b></div>`).join('')}</div>` : ''}
       </div>` : ''}
     </section>

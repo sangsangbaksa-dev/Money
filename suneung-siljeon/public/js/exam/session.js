@@ -293,7 +293,7 @@ export function exam(scheduledStart) {
   }
   if (sess.candidateRecoveryWarning) {
     delete sess.candidateRecoveryWarning;
-    toast('일부 인적사항 기재값이 손상되어 비웠습니다. 정상 마킹과 답안은 유지했습니다. 인적사항을 확인해 주세요.'); saveRun(true);
+    toast('일부 손상된 인적사항은 표시하지 못했습니다. 정상 필기·마킹과 답안은 유지했습니다. 인적사항을 확인해 주세요.'); saveRun(true);
   }
   if (sess.inkRecoveryWarning) {
     delete sess.inkRecoveryWarning; sess.inkRecoveryNotified = true;

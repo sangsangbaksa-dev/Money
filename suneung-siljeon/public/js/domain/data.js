@@ -133,6 +133,6 @@ export function examDevice(surface = globalThis.screen, touchPoints = globalThis
   const short = Math.min(Number(surface?.width) || Infinity, Number(surface?.height) || Infinity);
   return short < 600 ? 'phone' : 'tablet';
 }
-// 모든 기기에서 OMR이 기본입니다. 이 기기에서 직접 'OMR 없음'을 고른 때만 뺍니다.
-// 계정으로 옮겨 온 설정은 다른 기기에서 고른 값이라 따르지 않습니다.
-export const defaultAnswerMode = chosen => (chosen === 'paper' ? 'paper' : 'digital');
+// 휴대폰은 종이 시험(시계·방송만), 태블릿·PC는 화면 OMR이 기본입니다.
+// 이 기기에서 명시적으로 고른 모드가 우선이며 계정 동기화 값은 따르지 않습니다.
+export const defaultAnswerMode = (chosen, device=examDevice()) => ['paper','digital'].includes(chosen) ? chosen : device==='phone'?'paper':'digital';

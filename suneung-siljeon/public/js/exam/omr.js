@@ -37,7 +37,7 @@ export function settleTapes(sess, until = Date.now(), finish = false) {
     }
   }
   if (!Object.keys(sess.tapes).length) delete sess.tapes;
-  if (changed) saveRun(true);
+  if (changed) { if(S.curSess===sess&&$('#omr'))paintLegacyRecovery($('#omr'),sess);saveRun(true);}
   return changed;
 }
 export const HANDWRITE = '한 칸씩 채우다 보면 끝에 닿는다';
@@ -204,6 +204,25 @@ function schoolSheet(sess, sub, hint, live) {
   return `<div class="omr sheet${live && sess.tr ? ' tr' : ''}" data-sub="${sub}" style="--ar:${(737 / H).toFixed(4)};aspect-ratio:737/${H};--print-width:${Math.min(246, 190 * 737 / H).toFixed(2)}mm">${tm}${L}${showName ? at(...lay.name, 'ngwrap', nameGrid()) : ''}${at(...lay.note, null, 'snote top', '※ 검은색 컴퓨터용 사인펜으로만 마킹하고, 연필·샤프는 사용하지 않습니다. 고칠 때는 수정테이프를 사용합니다.')}${body}
     ${at(572, H - 22, 140, 14, 'sfoot', '수능실전 연습용 답안지')}${at(722, H - 64, 6, 22, 'tms', '<i></i><i></i>', ' aria-hidden="true"')}${at(16, H - 40, 6, 12, 'tmb', '', ' aria-hidden="true"')}</div>`;
 }
+// Legacy marks may occupy unprinted slots of the current physical form.
+// A separate explicit correction panel keeps the printed face unchanged
+// while keeping every recovered mark both readable and removable.
+function legacyMarkRows(sess,only=false){
+  const rows=[];for(const [field,m] of Object.entries(sess.marks||{})){
+    const id=/^id([0-7])$/.exec(field),answer=/^([1-9]\d*)_0$/.exec(field);
+    const allowed=id?ID_DIGITS[+id[1]]:!only&&answer&&(sess.spec.short||[]).includes(+answer[1])?'123456789':null;
+    if(!allowed||!Array.isArray(m))continue;
+    const unseen=m.filter(v=>!Number.isInteger(v)||!allowed.includes(String(v)));
+    if(unseen.length)rows.push({field,allowed,unseen,label:digitName(field,'')});
+  }return rows;
+}
+function paintLegacyRecovery(el,sess,only=false){
+  const panel=$('#omr-legacy-recovery',el);if(!panel)return;
+  const rows=legacyMarkRows(sess,only||panel.dataset.identityOnly==='true');
+  panel.hidden=!rows.length;
+  const html=rows.length?`<p><b>복원된 이전 답안 표기 ${rows.length}칸</b></p><p class="muted">현재 실물 배치에는 없는 숫자입니다. 자동으로 지우지 않았습니다. 아래에서 지우거나 답안지에 새 숫자를 표시해 주세요.</p>${rows.map(r=>`<div class="row"><span>${esc(r.label)}: ${r.unseen.map(v=>typeof v==='number'&&Number.isFinite(v)?esc(v):'확인 필요').join(', ')}</span><button type="button" class="btn" data-legacy-clear="${esc(r.field)}" aria-label="${esc(r.label)} 이전 표기 지우기">이전 표기 지우기</button></div>`).join('')}`:'';
+  if(panel.innerHTML!==html)panel.innerHTML=html;
+}
 export function renderOMR(el, sess, mode, keep) {
   if (el.id === 'omr') { releaseView(); S.curSess = sess; S.cur = 1; }
   const spec = sess.spec, short = spec.short || [], live = el.id === 'omr', hinted = live && sess.tr;
@@ -218,6 +237,7 @@ export function renderOMR(el, sess, mode, keep) {
     el.innerHTML = only ? `<details class="candidate-fold" open><summary>수험생 정보 먼저 작성</summary><div class="omr-size">${penButtons}<p class="omr-phrase">필적 확인 문구 <b>${HANDWRITE}</b></p></div><div class="omrscroll">${paper}</div></details>` : `<div class="omrscroll">${paper}</div>${kbd}`;
     if (only) wirePen(el, sess);
     else if (live) mountView(el, sess, { phrase: HANDWRITE, keep });
+    if(live){el.insertAdjacentHTML('afterbegin',`<section class="card" id="omr-legacy-recovery" data-identity-only="${!!only}" aria-label="복원된 이전 표기 확인" hidden></section>`);paintLegacyRecovery(el,sess,!!only);}
   } else {
     el.innerHTML = `<div class="omrscroll">${schoolSheet(sess, sub, hint, live)}</div>${kbd}`;
     if (live) mountView(el, sess, { keep });
@@ -262,6 +282,14 @@ export function renderOMR(el, sess, mode, keep) {
     e.preventDefault(); e.stopPropagation(); bs.forEach((b, i) => b.tabIndex = i === to ? 0 : -1); bs[to].focus();
   };
   el.onclick = e => {
+    const legacy=e.target.closest('[data-legacy-clear]');
+    if(legacy){
+      if(!live||S.curSess!==sess||S.run?.queue[S.run.i]!==sess||sess.t0!=null&&Date.now()>=sess.t0+sess.spec.min*60000)return;
+      const row=legacyMarkRows(sess,$('#omr-legacy-recovery',el)?.dataset.identityOnly==='true').find(r=>r.field===legacy.dataset.legacyClear);if(!row||sess.tapes?.[row.field])return;
+      sess.marks[row.field]=sess.marks[row.field].filter(v=>Number.isInteger(v)&&row.allowed.includes(String(v)));
+      if(/^\d+_0$/.test(row.field)){sess.edits=(Number(sess.edits)||0)+1;const q=Number(row.field.split('_')[0]),o=$(`#o${q}`,el);if(o)o.textContent=shortVal(sess,q)??'-';}
+      paintLegacyRecovery(el,sess);saveRun(true);return;
+    }
     const b = e.target.closest('.b') || e.target.closest('.chip')?.querySelector('.b'); if (!b || (live && sess.t0 != null && Date.now() >= sess.t0 + sess.spec.min * 60000)) return;
     const q = b.dataset.q, answer = /^\d+(_\d)?$/.test(q), v = +b.dataset.v, m = sess.marks[q] || (sess.marks[q] = []);
     const group = b.closest('.r,.dcol'); if (group && b.matches('button.b')) markTab(group, b);
@@ -289,7 +317,7 @@ export function renderOMR(el, sess, mode, keep) {
     if (live && answer && document.body.classList.contains('locked')) { startNow(); toast('본령 전이므로 바로 시작했습니다.'); }
     try { navigator.vibrate?.(8); } catch {}
     const sq = q.split('_')[0], o = $(`#o${sq}`, el); if (o) o.textContent = shortVal(sess, +sq) ?? '-';
-    if (live) saveRun(true);
+    if (live) {paintLegacyRecovery(el,sess);saveRun(true);}
     if (live && answer && m.length && !/_[01]$/.test(q)) followNext(+sq);
   }
 }
@@ -334,6 +362,7 @@ export async function checkSheet(sess) {
   }
   if (gap.length) w.push(`단답형 ${gap.length}문항의 마킹 자리 또는 숫자를 확인하세요`);
   if (invalid.length) w.push(`객관식 ${invalid.length}문항의 잘못된 마킹을 확인하세요`);
+  const legacy= S.run.mode==='suneung'?legacyMarkRows(sess):[];if(legacy.length)w.push(`복원된 이전 표기 ${legacy.length}칸을 확인해 주세요`);
   if (!optional.length && !w.length && !empty.length && !dup.length) return true;
   // 제출 전 점검: 빈 문항 · 중복 마킹을 번호로 보여 주고, 누르면 해당 문항으로 이동
   const qs = (t, list, c) => (list.length ? `<div class="pre ${c}"><p>${t} <b>${list.length}</b></p><div class="prej">${list.map(q => `<button type="button" class="prejb" data-j="${q}">${q}</button>`).join('')}</div></div>` : '');

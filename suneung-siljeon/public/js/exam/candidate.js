@@ -23,7 +23,7 @@ export function candidateIssues(sess) {
   if (firstEmpty !== -1) issues.push({ field: 'wid' + firstEmpty, text: '수험번호 8자리를 모두 기재하세요' });
   const marks = Array.from({ length: 8 }, (_, k) => {
     const m = sess.marks?.[`id${k}`];
-    return Array.isArray(m) && m.length === 1 && Number.isInteger(m[0]) && m[0] >= 0 && m[0] <= 9 ? String(m[0]) : '';
+    return Array.isArray(m) && m.length === 1 && Number.isInteger(m[0]) && ID_DIGITS[k].includes(String(m[0])) ? String(m[0]) : '';
   });
   const firstMark = marks.indexOf('');
   if (absent !== -1) issues.push({ field: 'wid' + absent, text: `수험번호 ${absent + 1}번째 자리의 숫자를 확인하세요. 답안지에는 ${ID_DIGITS[absent][0]}~${ID_DIGITS[absent].at(-1)}만 있습니다` });
@@ -46,8 +46,21 @@ export function inspectCandidate(sess) {
     if (!Array.isArray(a) || a.length > 8 || a.some(v => v != null && v !== '' && !digit(v))) damaged = true;
     sess.idText = writtenDigits(sess);
   }
-  const ink = sess.idInk, line = p => Array.isArray(p) && p.length >= 2 && p.length % 2 === 0 && p.every(Number.isFinite);
-  if (ink != null && !(typeof ink === 'object' && Object.entries(ink).every(([k, v]) => /^(hw|nm)$/.test(k) && Array.isArray(v) && v.every(line)))) { delete sess.idInk; damaged = true; }
+  const ink=sess.idInk,object=v=>v&&typeof v==='object'&&!Array.isArray(v),line=p=>Array.isArray(p)&&p.length>=2&&p.length%2===0&&p.every(Number.isFinite);
+  // Recover each proven stroke separately. An unreadable stroke in the
+  // handwriting field must not delete a valid name or other handwriting.
+  // Preserve unrenderable input locally for explicit recovery/export.
+  if(ink!=null){
+    const valid={},recovery=object(sess.idInkRecovery)?{...sess.idInkRecovery}:sess.idInkRecovery!=null?{earlier:sess.idInkRecovery}:{};
+    if(!object(ink)){recovery.source=ink;damaged=true;}
+    else for(const [k,v] of Object.entries(ink)){
+      if(!/^(hw|nm)$/.test(k)||!Array.isArray(v)){Object.defineProperty(recovery,'field:'+k,{value:v,enumerable:true,writable:true,configurable:true});damaged=true;continue;}
+      const good=v.filter(line),bad=v.filter(x=>!line(x));if(good.length)valid[k]=good;
+      if(bad.length){recovery[k]=[...(Array.isArray(recovery[k])?recovery[k]:recovery[k]==null?[]:[recovery[k]]),...bad];damaged=true;}
+    }
+    if(Object.keys(valid).length)sess.idInk=valid;else delete sess.idInk;
+    if(damaged&&Object.keys(recovery).length)sess.idInkRecovery=recovery;
+  }
   if (damaged) sess.candidateRecoveryWarning = true;
 }
 // 제출할 때 '자동 기입'을 고르면 빈 인적사항만 채웁니다. 이미 적거나 칠한 칸은 틀렸더라도 그대로 두고, 제출 전 점검에서 알려 줍니다.

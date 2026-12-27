@@ -225,7 +225,7 @@ export function score() {
     const el = $('#' + id); if (!el) continue;
     el.addEventListener('paste', e => { const v = e.clipboardData?.getData('text') || ''; if (v && v.length <= 8000) raws[k] = v; });
   }
-  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice, fill: text => { raws.key = text; resetKey.apply(text); return std(); } });
+  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice, guard: gradeEditGuard, fill: text => { raws.key = text; resetKey.apply(text); return std(); } });
   paintLayout();
   if (paper) repad = bindPad({ spec, mine, changed: q => { const el = $(`#kt [data-m="${q}"]`); if (el) el.value = mine[q]; checked('mine'); remember(); } });
   $('#layoutswap').onclick = () => {
