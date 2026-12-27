@@ -1,8 +1,9 @@
+import {rawStudyLedger,studyLedgerIdentity,studyLedgerShape,validStudyLedgerRow,studyLedgerEvidence} from '../lib/study-ledger.js';
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setGrade, setSkip, studyLog, todos, week, STUDY_MAX } from '../domain/model.js';
+import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setGrade, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
@@ -190,9 +191,15 @@ function nextSteps(r) {
 }
 const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['report', '종합 성적 리포트'], ['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
 // 예전 분석 백업 파일은 데이터 관리에서 읽지 못해서, 접어 둔 칸에 그대로 남겨요
-export const backupCard = () => `<div class="rbackup"><button class="link" data-go="lf-backup">백업과 복원은 데이터 관리에서</button><details><summary>시험 기록만 따로 백업</summary><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></details></div>`;
+export const backupCard = () => `<div class="rbackup"><button class="link" data-go="lf-backup">백업과 복원은 데이터 관리에서</button><details><summary>시험·공부 기록 따로 백업</summary><p class="muted">공부 기록의 확인되지 않은 원본도 복구용으로 함께 저장합니다. 가져온 원본이 손상됐으면 합계에서 제외합니다.</p><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></details></div>`;
 export function bindBackup() {
-  const data = () => JSON.stringify({ v: 2, records: recs(), notes: store.get('notes', {}), study: studyLog(), goals: goalsData(), todos: todos(), photoNotes: photoNotes(), ...exportStats() });
+  const data=()=>{
+    const snapshot=store.snapshot(k=>k==='md.study'),raw=snapshot['md.study']??'[]',disk=localStorage.getItem('md.study');
+    // Keep the old projection for older readers, but label the exact source
+    // as recovery evidence. New readers never infer zero from a bad parse.
+    const studyEvidence={version:1,raw,...(disk!==null&&disk!==raw?{diskRaw:disk}:{})};
+    return JSON.stringify({v:2,records:recs(),notes:store.get('notes',{}),study:studyLedgerEvidence(rawStudyLedger(store,'study'),isDay).rows,studyEvidence,goals:goalsData(),todos:todos(),photoNotes:photoNotes(),...exportStats()});
+  };
   $('#exp').onclick = () => {
     let url;
     try { const a = document.createElement('a'); url = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.href = url; a.download = `suneungsiljeon-${today()}.json`; a.click(); }
@@ -207,7 +214,7 @@ export function bindBackup() {
       input.value = '';
       if (!f) return;
       if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요', 'record-backup');
-      let skip = 0, malformed = 0, duplicates = 0, cut = 0, lost = 0;
+      let skip = 0, malformed = 0, duplicates = 0, cut = 0, lost = 0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
       const d = JSON.parse(await f.text());
       if (!input.isConnected || !accountCurrent()) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.', 'record-backup');
       if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.', 'record-backup');
@@ -235,27 +242,70 @@ export function bindBackup() {
         const validIncoming=inR.filter(r=>isObj(r)&&key(r.id)&&String(r.id).length<=RECORD_ID_MAX&&isDay(r.date));
         stage('notes', { ...canonicalNoteEntries(add,validIncoming), ...canonicalNoteEntries(isObj(cur)?cur:{},existingRecords) });
       }
-      if (Array.isArray(d.study)) {
-        // ID-less old sessions have no random identity. Allocate deterministic
-        // ordinals per normalized content, preserving genuine identical
-        // sessions and never matching an independently identified session.
-        const fields=x=>({date:x.date,subject:S(x.subject||'기타',20),sec:Math.min(86400,Math.round(num(x.sec))),...(x.manual?{manual:1}:{})});
-        const identify=rows=>{
-          const used=new Set(rows.filter(x=>key(x.id)).map(x=>String(x.id))),counts=new Map();
-          return rows.map(x=>{
-            if(key(x.id))return x;
-            const prefix='legacy-study-'+hash(fields(x))+'-';let i=counts.get(prefix)||0,id;
-            do{id=prefix+(++i);}while(used.has(id));
-            counts.set(prefix,i);used.add(id);return {...x,id};
-          });
-        };
-        const cur=identify(studyLog()),sid=new Set(cur.map(x=>String(x.id)));
-        const incoming=d.study.filter(x=>isObj(x)&&isDay(x.date)&&num(x.sec)>0).map(x=>({...fields(x),...(key(x.id)?{id:S(x.id,40)}:{})})).filter(x=>x.sec>0);
-        const add=identify(incoming).filter(x=>!sid.has(String(x.id))&&sid.add(String(x.id)));
-        // 백업의 과거 기록이 배열 뒤에 있다고 최근 기록으로 취급하지 않아요.
-        const all=cur.concat(add).sort((a,b)=>a.date.localeCompare(b.date));
-        cut = Math.max(0, all.length - STUDY_MAX);
-        stage('study', all.slice(-STUDY_MAX));
+      // The recovery extension is authoritative, not the normalized v2
+      // compatibility projection. Preserve malformed top-level bytes as a
+      // non-counting recovery row; store.restore only accepts valid JSON.
+      const hasStudyEvidence=Object.hasOwn(d,'studyEvidence');
+      let evidenceRows=null;
+      if(hasStudyEvidence){
+        const e=d.studyEvidence;
+        if(isObj(e)&&e.version===1&&typeof e.raw==='string'&&(e.diskRaw===undefined||typeof e.diskRaw==='string')){
+          const decode=raw=>{try{const v=JSON.parse(raw);if(Array.isArray(v)&&safeBackupTree(v))return v;}catch{}
+            return [{rawStudyRecovery:raw,recoveryVersion:1}];};
+          evidenceRows=decode(e.raw);
+          if(e.diskRaw!==undefined&&e.diskRaw!==e.raw){
+            // A failed write may leave two separate exact source versions.
+            // Do not merge them as if they were independent study sessions.
+            evidenceRows.push({rawStudyRecovery:e.diskRaw,recoveryVersion:1});
+          }
+        }else studySkipped=true;
+      }
+      if(!hasStudyEvidence&&Object.hasOwn(d,'study')&&!Array.isArray(d.study))studySkipped=true;
+      if(evidenceRows!==null||!hasStudyEvidence&&Array.isArray(d.study)){
+        const raw=rawStudyLedger(store,'study'),valid=x=>validStudyLedgerRow(x,isDay),recovery=evidenceRows!==null;
+        if(raw===null)studySkipped=true;
+        else if(recovery&&(!raw.length||JSON.stringify(raw)===JSON.stringify(evidenceRows))){
+          // A fresh-device restore must reproduce even duplicate, invalid and
+          // ID-less rows rather than projecting them into fabricated history.
+          if(evidenceRows.length>STUDY_MAX)studySkipped=true;
+          else if(JSON.stringify(raw)!==JSON.stringify(evidenceRows)){
+            stage('study',evidenceRows);studyRecovered=evidenceRows.filter(x=>!valid(x)).length;
+          }
+        }else{
+          const fields=x=>({date:x.date,subject:S(x.subject||x.subj||'기타',20),sec:Math.min(86400,Math.round(num(x.sec))),...(x.manual?{manual:1}:{})});
+          const identify=rows=>{
+            const used=new Set(rows.map(studyLedgerIdentity).filter(Boolean)),counts=new Map();
+            return rows.map(x=>{
+              if(!valid(x)||studyLedgerIdentity(x))return x;
+              const prefix='legacy-study-'+hash(fields(x))+'-';let i=counts.get(prefix)||0,id;
+              do{id=prefix+(++i);}while(used.has(id));
+              counts.set(prefix,i);used.add(id);return {...x,id};
+            });
+          };
+          const cur=identify(raw),byId=new Map(),invalidCounts=new Map(),incomingInvalidCounts=new Map();
+          for(const x of cur){const id=studyLedgerIdentity(x);if(id){const l=byId.get(id)||[];l.push(x);byId.set(id,l);}if(!valid(x)){const k=JSON.stringify(x);invalidCounts.set(k,(invalidCounts.get(k)||0)+1);}}
+          const incoming=identify(recovery?evidenceRows:d.study.filter(x=>{if(valid(x))return true;studyMalformed++;return false;}).map(x=>({date:x.date,sec:+x.sec,...(typeof x.subject==='string'?{subject:x.subject}:{}),...(typeof x.subj==='string'?{subj:x.subj}:{}),...(studyLedgerIdentity(x)?{id:studyLedgerIdentity(x)}:{}),...(x.manual?{manual:1}:{}),...(typeof x.full==='boolean'?{full:x.full}:{})})));
+          const add=[];
+          for(const x of incoming){
+            if(!valid(x)){
+              const k=JSON.stringify(x),n=(incomingInvalidCounts.get(k)||0)+1;incomingInvalidCounts.set(k,n);
+              if(n>(invalidCounts.get(k)||0)){add.push(x);studyRecovered++;}
+              continue;
+            }
+            const id=studyLedgerIdentity(x),known=byId.get(id)||[];
+            if(known.some(r=>valid(r)&&studyLedgerShape(r)===studyLedgerShape(x)))continue;
+            if(known.length)studyConflicts++;
+            add.push(x);byId.set(id,[...known,x]);
+          }
+          const all=cur.concat(add),evidence=studyLedgerEvidence(all,isDay),uncertain=evidence.allUnknown||evidence.unknownDays.size>0;
+          // Recovery sources must never be trimmed at the existing limit.
+          if(all.length>STUDY_MAX&&(uncertain||recovery)){studySkipped=true;studyConflicts=0;studyRecovered=0;}
+          else{
+            if(!uncertain&&!recovery)all.sort((a,b)=>a.date.localeCompare(b.date));
+            cut=Math.max(0,all.length-STUDY_MAX);
+            stage('study',all.slice(-STUDY_MAX));
+          }
+        }
       }
       if (isObj(d.goals)) {
         const current = goalsData(), dd = isObj(d.goals.dday) ? d.goals.dday : {}, tg = isObj(d.goals.targets) ? d.goals.targets : {};
@@ -283,7 +333,7 @@ export function bindBackup() {
       revive(inRecs.map(r => r.id), stage);
       const restored = store.restore(staged);
       if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
-      const note = [skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const note = [studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates && `이미 있는 시험 기록 ${duplicates}개는 유지했습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
       const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
       toast(note ? `${result} ${note}` : result, 'record-backup'); records();
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }

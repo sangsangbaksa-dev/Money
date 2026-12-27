@@ -1,4 +1,4 @@
-import {rawStudyLedger,studyLedgerEvidence} from '../lib/study-ledger.js';
+import {rawStudyLedger,studyLedgerEvidence,validStudyLedgerRow} from '../lib/study-ledger.js';
 import { validDay as isDay } from '../lib/calendar-day.js';
 import { store } from '../core/store.js';
 import { addDays, today, ymd } from '../core/util.js';
@@ -25,7 +25,7 @@ export const goalsData = () => {
 // 공부 기록 한도. 하루 5번이면 3년 넘게 들어가요. 저장(views/study.js)과 백업 불러오기(views/records.js)가 같은 값을 써야 자료가 잘리지 않아요
 // 가득 차면 이 기기에서 약 1.8MB(브라우저 한도 5MB), 계정에서 약 0.8MB(한 항목 한도 1MB)예요. 더 늘리면 동기화가 거절될 수 있어요
 export const STUDY_MAX = 6000;
-export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x => isObj(x) && isDay(x.date) && ['string', 'number'].includes(typeof x.sec) && x.sec !== '' && Number.isFinite(+x.sec) && +x.sec > 0).map(x => ({ ...x, sec: +x.sec })); };
+export const studyLog = () => { const l = store.get('study', []); return (Array.isArray(l) ? l : []).filter(x=>validStudyLedgerRow(x,isDay)).map(x=>({...x,sec:+x.sec})); };
 // 기록마다 기본 복습일을 한 번만 계산하고 같은 번호가 겹친 옛 기록은 한 문항으로 봅니다.
 const EMPTY_NOTE = {};
 function eachWrong(records, visit, compact = false) {
