@@ -28,11 +28,12 @@ const cards = Array.from({ length: 7 }, (_, i) => ({
 }));
 const errors = [];
 try {
-  const p = await browser.newPage({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'Asia/Seoul' });
+  const context = await browser.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'Asia/Seoul' });
+  const p = await context.newPage();
   p.on('pageerror', e => errors.push(e.message));
   p.setDefaultTimeout(8000);
-  await p.context().route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
-  await localMode(p.context());
+  await context.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+  await localMode(context);
   await p.clock.install({ time: new Date(day + 'T10:00:00+09:00') });
   await p.addInitScript(({ cards }) => {
     localStorage.setItem('md.seenWelcome', 'true');
@@ -46,12 +47,16 @@ try {
   const click = selector => p.locator(selector).evaluate(b => b.click());
   const saved = () => p.evaluate(() => [JSON.parse(localStorage.getItem('md.cards')), JSON.parse(localStorage.getItem('md.cardQuiz'))]);
   const question = () => p.locator('.fqask .fcq').textContent();
-  async function answer(correct) {
+  async function choice(correct) {
     const ask = await question(), choices = await p.locator('[data-pick] span').allTextContents();
     const index = choices.findIndex(t => t.slice(-1) === ask.slice(-1));
     assert.equal(new Set(choices).size, 4);
     assert.notEqual(index, -1);
-    await p.keyboard.press(String(1 + (index + (correct ? 0 : 1)) % 4));
+    return { ask, key: String(1 + (index + (correct ? 0 : 1)) % 4) };
+  }
+  async function answer(correct) {
+    const { ask, key } = await choice(correct);
+    await p.keyboard.press(key);
     assert.equal(await p.locator(correct ? '.fqres .ok' : '.fqres .no').count(), 1);
     await click('#fqnext');
     return ask;
@@ -142,8 +147,62 @@ try {
       return document.activeElement === el && r.top >= 0 && r.bottom < innerHeight;
     }), '다음 질문이 화면 안에 보이고 키보드 초점이 이동해야 합니다.');
   }
+  await click('#fqstop');
+  await replace({ decks: data.decks, cards });
+  await click('[data-ft="quiz"]');
+  await click('#fqgo');
+  const held = await choice(true);
+  await p.keyboard.down(held.key);
+  await p.clock.runFor(950);
+  assert.notEqual(await question(), held.ask);
+  const afterFirst = await saved();
+  await p.keyboard.down(held.key);
+  await p.keyboard.up(held.key);
+  assert.equal(await p.locator('#fqnext').count(), 0, '숫자키를 누른 채 다음 문제에 답이 입력되지 않습니다.');
+  assert.deepEqual(await saved(), afterFirst);
+
+  // 다른 탭에서 남은 문제의 복습 간격을 바꾼 뒤 이전 화면에서 마지막 문제에 답합니다.
+  for (let i = 0; i < 3; i++) await answer(true);
+  const last = await choice(false);
+  const peer = await context.newPage();
+  await peer.goto(base + '#home');
+  await peer.evaluate(front => {
+    const d = JSON.parse(localStorage.getItem('md.cards'));
+    Object.assign(d.cards.find(c => c.front === front), { due: '2027-02-17', ivl: 52, reps: 7 });
+    localStorage.setItem('md.cards', JSON.stringify(d));
+  }, last.ask);
+  const afterPeer = await saved();
+  await p.keyboard.press(last.key);
+  assert.deepEqual(await saved(), afterPeer, '다른 탭의 복습 간격과 하루 목표 횟수를 덮어쓰지 않습니다.');
+  assert.equal(await p.locator('.fqstart').count(), 1);
+
+  // 다음 계정에 같은 카드가 있어도 이전 계정의 제한 시간 만료를 반영하면 안 됩니다.
+  await click('[data-fq="sec"][data-v="10"]');
+  await click('#fqgo');
+  for (let i = 0; i < 4; i++) await answer(false);
+  const lastAccount = await saved();
+  await p.evaluate(() => localStorage.setItem('md.owner', '"synthetic-B"'));
+  await p.clock.runFor(10400);
+  assert.deepEqual(await saved(), lastAccount);
+  assert.equal(await p.locator('.fqask').count(), 0);
+
+  // 같은 계정으로 다시 로그인했거나 다른 탭에서 계정을 바꿔도 이전 문제는 닫습니다.
+  for (const event of ['md-user', 'md-wipe', 'storage']) {
+    await p.reload();
+    await p.waitForSelector('[data-ft="quiz"]');
+    await click('[data-ft="quiz"]');
+    await click('#fqgo');
+    const old = await saved();
+    if (event === 'storage') await peer.evaluate(() => localStorage.setItem('md.owner', '"synthetic-C"'));
+    else await p.evaluate(name => dispatchEvent(new Event(name)), event);
+    await p.locator('.fqask').waitFor({ state: 'detached' });
+    await p.keyboard.press('1');
+    await p.clock.runFor(10400);
+    assert.deepEqual(await saved(), old);
+  }
+  await peer.close();
   assert.deepEqual(errors, []);
-  console.log('카드 퀴즈 오답 재연습 통과 · 시간 초과, 2→1→0장, 덱·방향·간격·기록 보존, 중단, 삭제·수정, 긴 보기');
+  console.log('카드 퀴즈 통과 · 오답 재연습, 시간 초과, 덱·방향·간격·기록 보존, 중단, 삭제·수정, 긴 보기, 반복 키, 동시 채점, 계정 전환');
 } finally {
   await browser.close();
   server.close();

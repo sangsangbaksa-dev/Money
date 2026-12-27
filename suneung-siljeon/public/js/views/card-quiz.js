@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, esc, rich, today } from '../core/util.js';
 import { addRound, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
+import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
 // box = { cards: 고른 덱, all: 전체 카드, load, save, redraw, add }. 카드 읽기·저장은 cards.js가 넘겨줘요
@@ -11,8 +12,21 @@ let z = null, box = null, clock = 0, hop = 0, drawn = -Infinity;
 const tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
 const MIN = 4, log = () => quizLog(store.get('cardQuiz', null));
 const stop = () => { clearInterval(clock); clearTimeout(hop); clock = hop = 0; };
-export const endQuiz = () => { stop(); z = null; };
+const resetRound = () => { stop(); z = null; };
+export const endQuiz = () => { resetRound(); box = null; };
 onNavigate(endQuiz); // 다른 화면으로 가면 시계를 멈추고 그 판은 끝. 이미 푼 문제는 저장돼 있어요
+
+// 화면을 다시 그리기 전에 계정이 바뀌어도 이전 문제와 예약된 채점은 남기지 않습니다.
+function currentQuiz() {
+  if (!box) return false;
+  if (box.current()) return true;
+  endQuiz();
+  const el = $('#fq');
+  if (el) el.innerHTML = '<p class="muted" role="status">계정이 변경되었습니다. 암기 카드를 다시 열어 주세요.</p>';
+  return false;
+}
+for (const name of ['md-user', 'md-wipe']) addEventListener(name, currentQuiz);
+addEventListener('storage', e => { if (e.key === 'md.owner' || e.key === null) currentQuiz(); });
 
 const mistakes = () => z.list.filter((_, i) => !z.log[i]);
 const sameCard = (q, c, dir) => q.id === c.id && c[dir] === q.opts[q.ans] && c[dir === 'front' ? 'back' : 'front'] === q.ask;
@@ -53,7 +67,11 @@ function endHTML() {
     <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn${no.length ? '' : ' pri'}" id="fqgo">새 퀴즈</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
-export function quizTab(b) { box = b; return `<div id="fq">${html()}</div>`; }
+export function quizTab(b) {
+  if (box && !box.current()) endQuiz();
+  box = { ...b, current: accountGuard() };
+  return `<div id="fq">${html()}</div>`;
+}
 
 function paint(focus) {
   const el = $('#fq'); if (!el) return stop();
@@ -68,9 +86,10 @@ function begin(retry = false) {
   const cards = pool.filter(c => deck.get(c.id) === c.deck && (!retry || missed.some(q => sameCard(q, c, dir))));
   const list = makeQuiz(cards, { dir, t: today(), pool });
   if (list.length < (retry ? 1 : MIN)) {
-    endQuiz(); box.redraw(); return toast('카드가 변경되어 문제를 만들 수 없습니다.');
+    resetRound(); box.redraw(); return toast('카드가 변경되어 문제를 만들 수 없습니다.');
   }
   if (retry && list.length < missed.length) toast('변경된 카드를 제외하고 다시 풉니다.');
+  if (!retry) for (const q of list) q.before = JSON.stringify(cards.find(c => sameCard(q, c, dir)));
   z = { list, i: 0, pick: null, log: [], dir, sec, retry, end: false };
   showQuestion();
 }
@@ -92,19 +111,23 @@ function run() {
   }, 200);
 }
 function pick(i) {
-  if (!z || z.end || z.pick != null) return;
+  if (!z || z.end || z.pick != null || !currentQuiz()) return;
   stop(); const q = z.list[z.i], ok = i === q.ans;
-  z.pick = i; z.log.push(ok);
   if (!z.retry) {
-    const d = box.load(), k = d.cards.findIndex(c => sameCard(q, c, z.dir));
-    if (k >= 0) { d.cards[k] = quizCard(d.cards[k], ok, today()); box.save(d); }
-    if (z.log.length === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), today()));
+    // 다른 탭에서 채점하거나 고친 카드를 이전 문제의 답으로 덮어쓰지 않습니다.
+    const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
+    if (k < 0 || JSON.stringify(d.cards[k]) !== q.before || d.cards.some((c, j) => j !== k && c.id === q.id)) {
+      resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
+    }
+    d.cards[k] = quizCard(d.cards[k], ok, today()); box.save(d);
+    if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), today()));
   }
+  z.pick = i; z.log.push(ok);
   paint('#fqnext');
   if (ok) hop = setTimeout(next, 900); // 맞히면 알아서 넘어가고, 틀리면 답을 볼 때까지 기다려요
 }
 function next() {
-  if (!z || z.pick == null) return;
+  if (!z || z.pick == null || !currentQuiz()) return;
   stop();
   if (z.i + 1 >= z.list.length) {
     z.end = true; drawn = performance.now(); box.redraw();
@@ -113,18 +136,21 @@ function next() {
   z.i++; z.pick = null; showQuestion();
 }
 export function bindQuiz() {
-  const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
-  $$('[data-fq]').forEach(b => b.onclick = () => {
+  const on = (s, f) => {
+    const el = typeof s === 'string' ? $(s) : s;
+    if (el) el.onclick = e => { if (el.isConnected && currentQuiz()) f(e); };
+  };
+  $$('[data-fq]').forEach(b => on(b, () => {
     const k = b.dataset.fq, v = b.dataset.v;
     store.set('cardQuiz', { ...log(), [k]: k === 'sec' ? +v : v }); paint(`[data-fq="${k}"][data-v="${v}"]`);
-  });
-  $$('[data-pick]').forEach(b => b.onclick = tap(() => pick(+b.dataset.pick)));
+  }));
+  $$('[data-pick]').forEach(b => on(b, tap(() => pick(+b.dataset.pick))));
   on('#fqgo', tap(begin)); on('#fqretry', tap(() => begin(true)));
   on('#fqnext', tap(next)); on('#fqadd', () => box.add());
-  on('#fqset', () => { endQuiz(); paint(); });
-  on('#fqstop', () => { const n = z.retry ? 0 : z.log.length; endQuiz(); box.redraw(); if (n) toast(`푼 ${n}문제까지 복습 날짜에 반영했습니다.`); });
+  on('#fqset', () => { resetRound(); paint(); });
+  on('#fqstop', () => { const n = z.retry ? 0 : z.log.length; resetRound(); box.redraw(); if (n) toast(`푼 ${n}문제까지 복습 날짜에 반영했습니다.`); });
 }
 document.addEventListener('keydown', e => {
   if (!z || z.end || z.pick != null || document.body.dataset.view !== 'cards' || !$('#fq') || $('.dlg') || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,select,textarea')) return;
-  if (/^[1-4]$/.test(e.key)) { e.preventDefault(); pick(+e.key - 1); }
+  if (/^[1-4]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) pick(+e.key - 1); }
 });
