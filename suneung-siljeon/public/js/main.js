@@ -24,7 +24,8 @@ import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { aiHub } from './views/ai-hub.js';
 import { course } from './views/course.js';
-import { openCards } from './views/cards.js';
+import { fc, openCards } from './views/cards.js';
+import { pendingCardEdits } from './views/card-library.js';
 import { goals } from './views/goals.js';
 import * as F_ai from './views/feat/ai.js';
 import * as F_ai2 from './views/feat/ai2.js';
@@ -241,6 +242,7 @@ if ('serviceWorker' in navigator) {
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
+    || (view() === 'cards' && pendingCardEdits(fc))
     || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {

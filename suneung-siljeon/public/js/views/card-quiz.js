@@ -2,8 +2,9 @@ import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
-import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
+import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
+import { cardBottom } from './card-library.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
 // 카드 앞뒷면과 퀴즈의 문제·보기·결과에서 같은 방식으로 강조와 줄바꿈을 표시합니다.
@@ -124,26 +125,49 @@ document.addEventListener('visibilitychange', () => {
   z.since = document.hidden ? null : performance.now();
   tick();
 });
-function showResult(nextButton) {
+function showResult(nextButton, resize = false) {
   if (!nextButton.isConnected || !currentQuiz()) return;
-  nextButton.focus({ preventScroll: true });
-  // 긴 보기 아래의 채점 안내와 다음 버튼이 하단 메뉴에 가릴 때만 그만큼 이동합니다.
-  const { top, bottom } = nextButton.closest('.fqfoot').getBoundingClientRect();
-  const nav = $('#tabs')?.getBoundingClientRect().top;
-  const limit = (nav || innerHeight) - (nav && document.body.classList.contains('offline') ? 36 : 10);
-  const delta = Math.min(top - 10, Math.max(0, bottom - limit));
+  const foot = nextButton.closest('.fqfoot'), q = z.list[z.i];
+  const limit = cardBottom();
+  const shift = r => Math.min(r.top - 10, Math.max(0, r.bottom - limit));
+  let area = foot.getBoundingClientRect(), delta = shift(area);
+  if (z.pick !== q.ans && !foot.classList.contains('hasanswer')) {
+    // 정답과 다음 버튼이 함께 들어가면 보기까지 올려 줍니다. 안 들어가면 채점 안내에 답을 붙입니다.
+    const answer = foot.parentElement.querySelector('.fqok span'), top = answer.getBoundingClientRect().top;
+    if (q.answerWidth || (top < delta && area.bottom - top > limit - 10)) {
+      const copy = answer.cloneNode(true);
+      copy.id = 'fqanswer'; copy.setAttribute('aria-hidden', 'true'); // 원래 보기에서 한 번만 읽습니다.
+      foot.querySelector('.muted').textContent = `정답 ${q.ans + 1}번`;
+      nextButton.before(copy);
+      foot.classList.add('hasanswer');
+      area = foot.getBoundingClientRect(); delta = shift(area);
+    } else if (top < delta) delta = top - 10;
+  }
+  // 같은 문제를 다시 그려도 답을 접지 않습니다. 회전으로 폭이 바뀌면 첫 줄부터 보입니다.
+  const shown = foot.classList.contains('hasanswer'), sameWidth = q.answerWidth === innerWidth;
+  if (shown) q.answerWidth = innerWidth;
+  const long = shown && area.height > limit - 10;
+  foot.classList.toggle('islong', long);
+  if (long) foot.style.setProperty('--fq-bottom', `${innerHeight - limit}px`);
+  else foot.style.removeProperty('--fq-bottom');
+  if (!resize) nextButton.focus({ preventScroll: true });
+  else if (long && sameWidth && area.top < 10) return; // 모바일 주소창이 나타나도 읽던 줄을 유지합니다.
   if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
 }
+for (const event of ['resize', 'online', 'offline']) window.addEventListener(event, () => {
+  const nextButton = $('#fqnext');
+  if (nextButton) requestAnimationFrame(() => showResult(nextButton, true));
+});
 function pick(i) {
   if (!z || z.end || z.pick != null || !currentQuiz()) return;
   if (z.sec && !remaining()) i = -1;
   stop(); const q = z.list[z.i], ok = i === q.ans;
+  // 오답 연습도 정답이 하나인지 다시 확인합니다. 복습 간격을 쓸 때는 채점 이력까지 비교합니다.
+  const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
+  if (!quizStillValid(q, z.dir, d.cards) || (!z.retry && JSON.stringify(d.cards[k]) !== q.before)) {
+    resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
+  }
   if (!z.retry) {
-    // 다른 탭에서 채점하거나 고친 카드를 이전 문제의 답으로 덮어쓰지 않습니다.
-    const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
-    if (k < 0 || JSON.stringify(d.cards[k]) !== q.before || d.cards.some((c, j) => j !== k && c.id === q.id)) {
-      resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
-    }
     const day = today(), graded = quizCard(d.cards[k], ok, day);
     if (graded !== d.cards[k]) { d.cards[k] = graded; box.save(d); }
     if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), day));

@@ -1,6 +1,6 @@
 // 암기 카드 빠른 퀴즈 테스트: node suneung-siljeon/scripts/test-cardquiz.mjs
 import assert from 'node:assert/strict';
-import { addRound, cardParts, makeQuiz, newRows, plusDays, quizCard, quizLog, quizStreak, spaceCard } from '../public/js/domain/cardquiz.js';
+import { addRound, cardParts, cardSearchKey, makeQuiz, newRows, plusDays, quizCard, quizLog, quizStillValid, quizStreak, spaceCard, todayCards } from '../public/js/domain/cardquiz.js';
 const t = (n, f) => { f(); console.log('  ok  ', n); };
 const T = '2026-12-31';
 const rng = s => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -38,6 +38,15 @@ t('강조와 거듭제곱 구분, 줄바꿈·꺾쇠 원문 유지', () => {
   }
   assert.deepEqual(cardParts(null), []);
 });
+t('검색어와 카드의 줄바꿈·강조·한글 조합을 같은 기준으로 비교', () => {
+  const query = '무엇인가? 직유법';
+  assert.equal(cardSearchKey('  무엇인가?\r\n\t**직유법**  '.normalize('NFD')), query);
+  assert.equal(cardSearchKey('무엇인\u200B가?\u00A0직유법'), query);
+  assert.equal(cardSearchKey('EVIDENCE\n  and  REASON'), 'evidence and reason');
+  assert.equal(cardSearchKey('x**2 + y**2'), 'x**2 + y**2');
+  assert.notEqual(cardSearchKey('x²'), cardSearchKey('x2'));
+  assert.equal(cardSearchKey(null), '');
+});
 t('눈에 같은 질문은 한 번만, 다른 덱의 맞는 뜻도 오답에서 제외', () => {
   const questions = [mk(40, { front: '**눈**', back: '雪' }), mk(41, { front: ' 눈\u200B ', back: '目' })];
   const pool = [...questions, mk(42, { front: '눈'.normalize('NFD'), back: '시력' }), ...many.slice(0, 3),
@@ -70,6 +79,28 @@ t('2천 장에서 답이 세 종류뿐이면 보기 조합을 반복하지 않�
   let calls = 0;
   assert.deepEqual(makeQuiz(cards, { t: T, rnd: () => (calls++, .5) }), []);
   assert.ok(calls <= cards.length);
+});
+t('다른 덱과 ID가 겹치는 카드만 채점 대상에서 제외하고 하루 새 카드 한도 보존', () => {
+  const a = [mk(0), mk(1), mk(2)], all = [...a, mk(0, { deck: '새 덱', front: '기타' }), ...many.slice(4)];
+  const before = JSON.stringify(all), { due, wait, blocked } = todayCards(a, T, 1, all);
+  assert.deepEqual([...blocked], ['c0']); assert.deepEqual(due, [a[1]]); assert.equal(wait, 1);
+  const quiz = makeQuiz(a, { t: T, pool: all });
+  assert.deepEqual(quiz.map(q => q.id).sort(), ['c1', 'c2']); assert.equal(JSON.stringify(all), before);
+  assert.equal(makeQuiz([mk(0), mk(0)], { pool: many, t: T }).length, 0);
+});
+t('문제 출제 뒤 정답이 될 수 있는 보기가 추가됐는지 확인', () => {
+  for (const dir of ['front', 'back']) {
+    const from = dir === 'front' ? 'back' : 'front';
+    const [q] = makeQuiz([many[1]], { dir, pool: many, t: T, rnd: rng(117) });
+    const option = q.opts[(q.ans + 1) % 4], other = { deck: '다른 덱', [from]: '**' + q.ask.toUpperCase() + '**' };
+    assert.ok(quizStillValid(q, dir, many));
+    assert.ok(quizStillValid(q, dir, [...many, mk(40, { ...other, [dir]: '새 뜻' })]));
+    assert.ok(quizStillValid(q, dir, [...many, mk(41, { [dir]: option })]));
+    assert.equal(quizStillValid(q, dir, [...many, mk(42, { ...other, [dir]: option.normalize('NFD') + '\u200b' })]), false);
+    assert.equal(quizStillValid(q, dir, [...many, mk(1)]), false);
+    assert.equal(quizStillValid(q, dir, many.filter(c => c.id !== q.id)), false);
+    assert.equal(quizStillValid(q, dir, many.map(c => c.id === q.id ? { ...c, [dir]: '새 답' } : c)), false);
+  }
 });
 t('틀린 카드가 다음 판에 먼저, 날이 안 된 카드는 마지막', () => {
   const c = many.map((x, i) => (i < 3 ? quizCard(x, false, T) : i < 6 ? { ...x, reps: 2, ivl: 4 } : i < 12 ? { ...x, due: plusDays(T, i), reps: 1 } : x));

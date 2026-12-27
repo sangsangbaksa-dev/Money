@@ -6,7 +6,7 @@ import { required, userId } from '../lib/account.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { bindCardChoices, cardLibrary, deckBar, editingChanged, planBulk, rememberDrafts, showBulkResult } from './card-library.js';
+import { bindCardChoices, cardLibrary, deckBar, editingChanged, focusCardFace, planBulk, rememberDrafts, showBulkResult, unchanged } from './card-library.js';
 import { bindQuiz, cardFace, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
@@ -67,13 +67,6 @@ for (const event of ['click', 'submit', 'input', 'change', 'keydown']) document.
   if (document.body.dataset.view === 'cards' && sameOwner && !cardReady()) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
-// 같은 ID가 여러 개면 편집·삭제할 대상을 특정할 수 없습니다. 편집은 다른 탭에서 바뀐 복습 간격을 그대로 둡니다.
-function unchanged(before, after, id, edit = false) {
-  const a = before.filter(c => c.id === id), b = after.filter(c => c.id === id);
-  if (a.length !== 1 || b.length !== 1) return false;
-  return edit ? ['front', 'back', 'deck'].every(k => a[0][k] === b[0][k]) : JSON.stringify(a[0]) === JSON.stringify(b[0]);
-}
-
 // 예전 '단어·개념 암기장'은 기록이 있는 사람에게만 문을 남겨 둬요
 const oldWords = () => { const w = store.get('st.words', null), n = isObj(w) && Array.isArray(w.decks) ? w.decks.filter(isObj).length : 0; return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : ''; };
 export function openCards() {
@@ -84,25 +77,12 @@ export function openCards() {
   if (!$('.fcdeck')) { fc.edit = null; fc.drafts = {}; }
   cards();
 }
-function showFace() {
-  cards();
-  const face = $('#fcflip');
-  if (!face) return ($('#fcagain') || $('#fcundo'))?.focus();
-  face.focus({ preventScroll: true });
-  if (!face.getBoundingClientRect) return;
-  const grades = $('.fcbtns')?.getBoundingClientRect(), limit = ($('#tabs')?.getBoundingClientRect().top || innerHeight) - 10;
-  // 뒤집는 애니메이션 중에는 회전하지 않는 채점 버튼을 기준으로 높이를 잽니다.
-  const top = grades ? grades.top - parseFloat(getComputedStyle(face.parentElement).rowGap) - face.offsetHeight : face.getBoundingClientRect().top;
-  const bottom = grades?.bottom ?? top + face.offsetHeight;
-  const start = top + (grades && bottom - top > limit - 10 ? $('.fca', face).offsetTop : 0);
-  const delta = Math.min(start - 10, Math.max(0, bottom - limit));
-  if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
-}
+function showFace() { cards(); focusCardFace(); }
 export function cards() {
   if (!cardReady()) return;
   rememberDrafts(fc);
   const d = fcData(), current = sameOwner;
-  if (fc.deck && !d.decks.some(x => x.id === fc.deck)) fc.deck = '';
+  if (fc.deck && !d.decks.some(x => x.id === fc.deck)) { fc.deck = ''; fc.q = null; }
   const sameDeck = (x, id) => !id || unchanged(d.decks, x.decks, id);
   const active = (el, to) => {
     if (!el.isConnected) return false;
@@ -112,30 +92,36 @@ export function cards() {
     return false;
   };
   const deck = fc.deck, dn = id => d.decks.find(x => x.id === id)?.name || '기본';
-  const inDeck = d.cards.filter(c => !deck || c.deck === deck), { due, wait } = fcToday(d, deck), now = new Set(due.map(c => c.id));
+  const inDeck = d.cards.filter(c => !deck || c.deck === deck), { due, wait, blocked } = fcToday(d, deck), now = new Set(due.map(c => c.id));
   const deckOpts = sel => `<option value="">기본</option>${d.decks.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
   let body = '', library;
   if (fc.tab === 'study') {
     if (!fc.q || fc.day !== today()) { fc.q = studyOrder(due).map(c => c.id); fc.day = today(); fc.i = 0; fc.show = false; fc.last = null; }
-    // 지운 카드와, 그사이 다른 기기에서 외워 다음 날로 넘어간 카드는 빼요. 한 번 더 채점하면 간격이 두 번 늘어요
-    while (fc.i < fc.q.length && !d.cards.some(c => c.id === fc.q[fc.i] && c.due <= today())) { fc.q.splice(fc.i, 1); fc.show = false; }
-    const cur = d.cards.find(c => c.id === fc.q[fc.i]);
+    // 다른 탭의 채점이나 덱 이동으로 오늘 순서에서 빠진 카드는 건너뜁니다. 앞서 채점한 순서는 되돌리기에 씁니다.
+    const pending = fc.q.slice(fc.i).filter(id => now.has(id));
+    if (fc.q[fc.i] !== pending[0]) fc.show = false;
+    fc.q = fc.q.slice(0, fc.i).concat(pending);
+    const cur = due.find(c => c.id === pending[0]);
     const undo = fc.last ? '<p class="muted center"><button class="link" id="fcundo">방금 채점한 카드로 돌아가기</button></p>' : '';
-    if (!inDeck.length) body = `<div class="card empty"><p>${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '실전쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
+    if (!inDeck.length) body = `<div class="card empty"><p id="fcstatus" tabindex="-1">${deck ? '이 덱에 카드가 아직 없습니다.' : '암기 카드가 아직 없습니다.'}</p><div class="row center"><button class="btn" data-ft="manage">직접 만들기</button>${aiBtn('fcgoai', '실전쌤으로 만들기').replace('id="fcgoai"', 'data-ft="ai"')}</div></div>`;
     else if (!cur) {
-      const next = inDeck.map(c => c.due).filter(x => x > today()).sort()[0];
-      body = `<div class="card empty fcdone">${fc.q.length ? `<h3>오늘 복습 완료 ${new Set(fc.q).size}장</h3>` : '<h3>오늘 복습할 카드 없음</h3>'}<p class="muted">${next ? `다음 복습은 ${dayText(next)} (${dayDiff(next)}일 뒤)` : ''}</p>${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}${undo}</div>`;
+      const next = !wait && !due.length && inDeck.filter(c => !blocked.has(c.id) && c.due > today()).map(c => c.due).sort()[0];
+      const title = due.length ? `오늘 복습 ${due.length}장 남음` : fc.q.length ? `오늘 복습 완료 ${new Set(fc.q).size}장` : '오늘 복습할 카드 없음';
+      body = `<div class="card empty fcdone"><h3 id="fcstatus" tabindex="-1">${title}</h3>
+        ${next ? `<p class="muted">다음 복습은 ${dayText(next)} (${dayDiff(next)}일 뒤)</p>` : ''}
+        ${due.length ? '<button class="btn pri" id="fcagain">남은 카드 다시 보기</button>' : ''}${undo}</div>`;
     } else body = `<div class="card fccard">
       <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
       <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite" aria-expanded="${fc.show}"><span class="fcq">${cardFace(cur.front)}</span>${fc.show ? `<span class="fca">${cardFace(cur.back)}</span>` : '<span class="muted">답 보기<span class="fckey"> · Space</span></span>'}</button>
       ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center fckey">키보드 1~4로도 선택할 수 있습니다.</p>` : undo}
     </div>`;
-    // 하루 장수를 넘은 새 카드는 사라진 것이 아니라 내일부터 나온다고 알려 줘요
-    if (wait || inDeck.some(c => c.first === today() || (!c.reps && !c.lapses))) body += `<div class="fcquota"><label for="fcquota">하루에 새로 볼 카드</label><select id="fcquota">${NEW_LIMITS.map(n => `<option value="${n}" ${n === fcCap() ? 'selected' : ''}>${n ? `${n}장` : '제한 없음'}</option>`).join('')}</select>${wait ? `<p class="muted">${fcWait()}</p>` : ''}</div>`;
+    const held = inDeck.filter(c => blocked.has(c.id)).length;
+    if (held) body = `<p class="muted" role="status" id="fcblocked">카드 번호가 중복된 ${held}장은 복습에서 제외했습니다.</p>` + body;
+    if (wait || inDeck.some(c => !blocked.has(c.id) && (c.first === today() || (!c.reps && !c.lapses)))) body += `<div class="fcquota"><label for="fcquota">하루에 새로 볼 카드</label><select id="fcquota">${NEW_LIMITS.map(n => `<option value="${n}" ${n === fcCap() ? 'selected' : ''}>${n ? `${n}장` : '제한 없음'}</option>`).join('')}</select>${wait ? `<p class="muted">${fcWait()}</p>` : ''}</div>`;
   } else if (fc.tab === 'quiz') body = quizTab({ cards: inDeck, all: d.cards, load: fcData, save: fcSave, redraw: cards, lostOwner: clearCards, add: () => { fc.tab = 'manage'; cards(); } });
   else if (fc.tab === 'manage') {
-    library = cardLibrary({ fc, inDeck, dn, deckOpts, now });
+    library = cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked });
     body = library.html;
   } else {
     const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
@@ -171,33 +157,38 @@ export function cards() {
     };
   };
   if (fc.tab === 'study') {
-    $('#fcflip') && ($('#fcflip').onclick = () => { fc.show = !fc.show; showFace(); });
     $('#fcquota') && ($('#fcquota').onchange = () => { store.set('cardNew', newLimit(+$('#fcquota').value)); fc.q = null; cards(); $('#fcquota')?.focus({ preventScroll: true }); });
     $('#fcagain') && ($('#fcagain').onclick = () => { fc.q = null; showFace(); });
     // 잘못 누른 채점 되돌리기: 채점하기 전 카드로 돌려놓고 답을 띄워 다시 고르게 해요. 그사이 바뀐 카드는 건드리지 않아요
     $('#fcundo') && ($('#fcundo').onclick = () => {
       const l = fc.last, x = fcData(), k = x.cards.findIndex(c => c.id === l?.was.id); fc.last = null;
-      if (!l || !l.current() || fc.day !== today() || k < 0 || JSON.stringify(x.cards[k]) !== l.now) { cards(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
+      if (!l || !l.current() || fc.day !== today() || k < 0 || fcToday(x, deck).blocked.has(l.was.id)
+          || JSON.stringify(x.cards[k]) !== l.now) { showFace(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
       x.cards[k] = l.was; fcSave(x);
       if (l.again && fc.q.at(-1) === l.was.id) fc.q.pop(); // '다시'를 눌러 맨 뒤에 붙인 것
       fc.i = l.i; if (fc.q[l.i] !== l.was.id) fc.q.splice(l.i, 0, l.was.id);
       fc.show = true; showFace();
     });
-    const reviewed = d.cards.find(c => c.id === fc.q?.[fc.i]), reviewDay = fc.day;
-    $$('[data-g]').forEach(b => b.onclick = () => {
-      if (!current() || !b.isConnected) return;
+    const flip = $('#fcflip'), reviewed = due.find(c => c.id === fc.q[fc.i]), reviewDay = fc.day;
+    // 답을 열 때도 채점할 때도 모든 덱에서 오늘 처음 본 카드 수와 지금 복습할 대상을 다시 확인합니다.
+    const review = b => {
+      if (!active(b)) return;
       const x = fcData(), k = x.cards.findIndex(c => c.id === reviewed?.id);
-      // 답을 띄운 뒤 다른 탭에서 채점·수정·삭제된 카드는 예전 평점으로 덮지 않습니다.
-      if (k < 0 || !reviewed || reviewDay !== today() || fc.q?.[fc.i] !== reviewed.id
-          || x.cards[k].due > today() || JSON.stringify(x.cards[k]) !== JSON.stringify(reviewed)) {
-        fc.show = false; showFace(); return toast('카드가 변경되었습니다. 다시 확인해 주세요.');
+      if (!reviewed || k < 0 || reviewDay !== today() || fc.q?.[fc.i] !== reviewed.id || deck !== fc.deck
+          || (deck && !x.decks.some(d => d.id === deck)) || !fcToday(x, deck).due.includes(x.cards[k])
+          || JSON.stringify(x.cards[k]) !== JSON.stringify(reviewed)) {
+        fc.show = false; showFace(); return toast('복습할 카드가 변경되었습니다. 다시 확인해 주세요.');
       }
+      if (b === flip) { fc.show = !fc.show; showFace(); return; }
+      if (!fc.show) return;
       const g = +b.dataset.g, was = x.cards[k]; x.cards[k] = fcGrade(was, g); fcSave(x);
       fc.last = { was, now: JSON.stringify(x.cards[k]), i: fc.i, again: g === 0, current };
       if (g === 0) fc.q.push(x.cards[k].id);
       fc.i++; fc.show = false; showFace();
-      if (fc.i >= fc.q.length) toast('오늘 복습을 모두 마쳤습니다.');
-    });
+      if (fc.i >= fc.q.length && !$('#fcagain')) toast('오늘 복습을 모두 마쳤습니다.');
+    };
+    if (flip) flip.onclick = () => review(flip);
+    $$('[data-g]').forEach(b => b.onclick = () => review(b));
   } else if (fc.tab === 'quiz') bindQuiz();
   else if (fc.tab === 'manage') {
     const conflict = () => { if (!fc.edit) cards(); toast('카드나 덱이 변경되었습니다. 목록을 다시 확인해 주세요.'); };

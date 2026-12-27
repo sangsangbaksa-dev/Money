@@ -184,8 +184,89 @@ try {
   await p.evaluate(async () => (await import('/js/core/router.js')).render('cards'));
   await p.clock.runFor(40);
   await nextVisible();
+
+  // 다른 탭에서 새 뜻을 추가해 이미 나온 보기도 정답이 된 경우만 중단합니다.
+  const rows = [['배', 'pear'], ['선박', 'ship'], ['차', 'tea'], ['강', 'river']];
+  const peer = await context.newPage();
+  peer.on('pageerror', e => errors.push(e.message));
+  peer.setDefaultTimeout(8000);
+  await peer.goto(base + '#cards');
+  await peer.locator('.seg [data-ft="manage"]').evaluate(el => el.click());
+  await p.bringToFront();
+  const saved = () => p.evaluate(() => [localStorage.getItem('md.cards'), localStorage.getItem('md.cardQuiz')]);
+  async function add(front, back) {
+    await peer.fill('#fcadd [name=front]', front);
+    await peer.fill('#fcadd [name=back]', back);
+    await peer.locator('#fcadd').evaluate(form => form.requestSubmit());
+    await p.bringToFront();
+    const row = JSON.parse((await saved())[0]).cards.at(-1);
+    assert.deepEqual([row.front, row.back], [front, back]);
+  }
+  async function answer(text) {
+    const i = (await faces()).indexOf(text);
+    assert.ok(i >= 0);
+    await p.keyboard.press(String(i + 1));
+  }
+  async function conflict(action) {
+    const before = await saved();
+    await action();
+    assert.deepEqual(await saved(), before, '정답이 둘인 문제로 복습 간격이나 완료 횟수를 바꾸면 안 됩니다.');
+    assert.equal(await p.locator('.fqstart').count(), 1);
+    assert.equal(await p.locator('.fqres').count(), 0);
+  }
+  async function correctNext() {
+    const prompt = await ask();
+    await answer(rows.find(([f]) => f === prompt)[1]);
+    assert.equal(await p.locator('.fqres .ok').count(), 1);
+    await click('#fqnext');
+  }
+  await start(rows);
+  assert.equal(await ask(), '배');
+  await add('배', 'ship');
+  await conflict(() => answer('ship'));
+
+  await start(rows, 'front', 10);
+  assert.equal(await ask(), 'pear');
+  await add('**선박**', 'pear\u200B');
+  await conflict(() => p.clock.runFor(10200));
+
+  // 마지막 문제의 원래 정답을 골라도 앞선 세 문제만 기록에 남겨야 합니다.
+  await start(rows);
+  for (let i = 0; i < 3; i++) await correctNext();
+  const last = await ask();
+  await add(last, rows.find(([f]) => f !== last)[1]);
+  await conflict(() => answer(rows.find(([f]) => f === last)[1]));
+
+  await start(rows);
+  await gradeWrong('pear');
+  await click('#fqnext');
+  for (let i = 0; i < 3; i++) await correctNext();
+  await click('#fqretry');
+  assert.equal(await ask(), '배');
+  await add('배', 'ship');
+  await conflict(() => answer('ship'));
+
+  // 무관한 카드나 보기에 없는 뜻은 그대로 두고 정상 채점합니다.
+  await start(rows);
+  await add('별', 'star');
+  await add('배', 'belly');
+  await correctNext();
+  const { cards } = JSON.parse((await saved())[0]);
+  assert.deepEqual(cards.slice(-2).map(c => c.back), ['star', 'belly']);
+  assert.equal(cards[0].reps, 1);
+
+  // 이전 백업의 ID 없는 카드 배열도 같은 문제로 인식합니다.
+  await open(rows);
+  await p.evaluate(async rows => {
+    localStorage.setItem('md.cards', JSON.stringify(rows.map(([front, back]) => ({ front, back }))));
+    (await import('/js/core/router.js')).render('cards');
+  }, rows);
+  await click('#fqgo');
+  await correctNext();
+  assert.deepEqual(JSON.parse((await saved())[0]).cards.map(c => [c.front, c.back]), rows);
+  await peer.close();
   assert.deepEqual(errors, []);
-  console.log('카드 문구·보기·출제 조건·채점 안내 통과 · 수식, 줄바꿈, 겹치는 답, 200/400자 양방향, 키보드와 터치');
+  console.log('카드 문구·보기·채점 통과 · 수식, 줄바꿈, 200/400자 양방향, 키보드와 터치, 두 탭의 정답 변경, 이전 백업');
 } finally {
   await browser.close();
   server.close();
