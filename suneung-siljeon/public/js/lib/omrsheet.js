@@ -252,7 +252,7 @@ export function readSheet(img, n, k, ok) {
       if (s[0] - s[1] > FAINT.one || s[1] - s[2] > FAINT.two) flags.push({ q: q.n, why: '흐림' });
     }
     // 둘째 칸도 어느 정도 칠해져 있으면 꼭 물어봐요. 차이가 크면 진한 쪽을 적어 두고 표시만 해요
-    else if (sec >= 0.25 && sec > top * 0.3) { answers.push(sec > top * 0.6 ? 0 : l[0][1]); flags.push({ q: q.n, why: '두 개 이상' }); }
+    else if (sec >= 0.2 && sec > top * 0.25) { answers.push(sec > top * 0.6 ? 0 : l[0][1]); flags.push({ q: q.n, why: '두 개 이상' }); }
     else { answers.push(l[0][1]); if (top < (sec < 0.08 ? 0.4 : 0.5) || !rowOk[qi]) flags.push({ q: q.n, why: '흐림' }); }
   });
   return { answers, flags, fills, sid: id.v >> 4, xid: id.v & 15, corners: c4.map(b => [Math.round(b.x), Math.round(b.y)]) };
