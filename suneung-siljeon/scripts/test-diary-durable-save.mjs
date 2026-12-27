@@ -15,14 +15,15 @@ try{
  await p.evaluate(day=>localStorage.setItem('md.lf.diary',JSON.stringify({[day]:{p:'원래 다짐',r:'원래 회고',at:1}})),day);
  await p.reload();await p.waitForSelector('#lfdP');
  const read=k=>p.evaluate(k=>JSON.parse(localStorage.getItem('md.'+k)||'{}'),k);
+ const drafts=()=>p.evaluate(day=>Object.keys(localStorage).filter(k=>k.startsWith('md.diary.')&&k.endsWith('Draft')).map(k=>JSON.parse(localStorage.getItem(k))).filter(r=>r.day===day),day);
  const block=()=>p.evaluate(()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(window.blockDiary&&k==='md.lf.diary')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};window.blockDiary=true;});
  await p.fill('#lfdP','새로운 다짐');await p.fill('#lfdR','새로운 회고');
  await block();await p.click('#lfdSave');
  assert.equal((await read('lf.diary'))[day].p,'원래 다짐');
- assert.equal((await read('diaryDraft'))[day]?.p,'새로운 다짐','failed save erased the durable draft');
+ assert.equal((await drafts()).find(r=>r.p==='새로운 다짐')?.p,'새로운 다짐','failed save erased the durable draft');
  assert.equal(await p.inputValue('#lfdP'),'새로운 다짐');
  await p.reload();await p.waitForSelector('#lfdP');assert.equal(await p.inputValue('#lfdP'),'새로운 다짐');
- await p.click('#lfdSave');assert.equal((await read('lf.diary'))[day].p,'새로운 다짐');assert.equal((await read('diaryDraft'))[day],undefined);
+ await p.click('#lfdSave');assert.equal((await read('lf.diary'))[day].p,'새로운 다짐');assert.equal((await drafts()).length,0);
  // Failed delete likewise retains the currently stored record.
  await block();await p.click('#lfdDel');await p.locator('.dlg [data-a="1"]').click();
  assert.equal((await read('lf.diary'))[day].p,'새로운 다짐');assert.equal(await p.inputValue('#lfdP'),'새로운 다짐');
@@ -34,7 +35,7 @@ try{
  await p.fill('#lfdP','오래된 탭 다짐');await q.fill('#lfdP','새 탭 저장');await q.click('#lfdSave');
  await p.click('#lfdSave');await p.locator('.dlg [data-a="0"]').click();
  assert.equal((await read('lf.diary'))[day].p,'새 탭 저장');assert.equal(await p.inputValue('#lfdP'),'오래된 탭 다짐');
- assert.equal((await read('diaryDraft'))[day].p,'오래된 탭 다짐');
+ assert.equal((await drafts()).find(r=>r.p==='오래된 탭 다짐')?.p,'오래된 탭 다짐');
  // If the fresh value changes again while the dialog is open, a yes for the old value is not enough.
  await p.click('#lfdSave');await p.waitForSelector('.dlg');await q.fill('#lfdP','확인 중 새 저장');await q.click('#lfdSave');
  await p.locator('.dlg [data-a="1"]').click();await p.locator('.toast').filter({hasText:'확인하는 동안 글이 바뀌었습니다'}).waitFor();

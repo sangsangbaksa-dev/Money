@@ -35,6 +35,53 @@ export function register(api) {
     return out + esc(s.slice(i));
   };
   const dState = { q: '', n: 20 };
+  // Each writer has its own local-only key (Draft suffix excludes sync and
+  // backup). A reopened form can read another writer's draft but forks on edit.
+  const draftPrefix='md.diary.',draftSuffix='Draft',draftMemory=new Map(),draftSelected=new Map();
+  for(const event of ['md-user','md-wipe'])globalThis.addEventListener?.(event,()=>{draftMemory.clear();draftSelected.clear();});
+  const draftKey=day=>draftPrefix+day+'.'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+draftSuffix;
+  const draftText=d=>JSON.stringify([String(d?.p??''),String(d?.r??'')]);
+  const draftHasText=d=>isObj(d)&&[d.p,d.r].some(v=>typeof v==='string'&&v.trim());
+  const draftRaw=key=>localStorage.getItem(key);
+  const draftRows=owner=>{
+    const rows=[];
+    try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith(draftPrefix)||!key.endsWith(draftSuffix))continue;
+      try{const raw=draftRaw(key),d=JSON.parse(raw);if(isObj(d)&&d.v===1&&d.owner===owner&&isDay(d.day)&&typeof d.p==='string'&&typeof d.r==='string')rows.push({key,raw,d});}catch{}
+    }}catch{}
+    for(const [key,row] of draftMemory)if(row.d.owner===owner){const i=rows.findIndex(x=>x.key===key);if(i>=0)rows.splice(i,1);rows.push(row);}
+    return rows.sort((a,b)=>(b.d.at||0)-(a.d.at||0)||a.key.localeCompare(b.key));
+  };
+  const putDraftRow=(key,d,expected)=>{
+    const raw=JSON.stringify(d);
+    try{if(draftRaw(key)!==expected)return null;localStorage.setItem(key,raw);if(draftRaw(key)!==raw)return null;draftMemory.delete(key);return {key,raw,d,owned:true};}
+    catch{return null;}
+  };
+  const removeDraftRow=row=>{
+    try{if(draftRaw(row.key)!==row.raw||draftMemory.has(row.key)&&draftMemory.get(row.key).d!==row.d)return false;if(row.raw!==null)localStorage.removeItem(row.key);if(draftRaw(row.key)!==null)return false;draftMemory.delete(row.key);return true;}catch{return false;}
+  };
+  // Legacy date slots may contain both an edited and a stale recovery text.
+  // Do not delete the old source until each independent copy is durable.
+  const migrateDiaryDrafts=owner=>{
+    try{
+      const key='md.diaryDraft',raw=localStorage.getItem(key),legacy=raw===null?{}:JSON.parse(raw);
+      if(!isObj(legacy))return false;
+      const next={...legacy};let complete=true;
+      for(const [day,d] of Object.entries(legacy)){
+        const part=(x,keys)=>isObj(x)&&Object.keys(x).every(k=>keys.includes(k))&&[x.p,x.r].every(v=>v==null||typeof v==='string');
+        if(!isDay(day)||!part(d,['p','r','base','was'])||d.base!=null&&typeof d.base!=='string'||d.was!=null&&!part(d.was,['p','r'])){complete=false;continue;}
+        const entries=[...(draftHasText(d)?[{p:d.p,r:d.r,base:typeof d.base==='string'?d.base:null}]:[]),...(draftHasText(d.was)?[{p:d.was.p,r:d.was.r,base:null}]:[])];
+        let copied=true;
+        for(const e of entries){
+          const body={v:1,owner,day,p:String(e.p??''),r:String(e.r??''),base:e.base,at:Date.now()};
+          const existing=draftRows(owner).find(row=>row.raw!==null&&!draftMemory.has(row.key)&&row.d.day===day&&row.d.base===body.base&&draftText(row.d)===draftText(body));
+          if(!existing&&!putDraftRow(draftKey(day),body,null)){copied=false;break;}
+        }
+        if(copied)delete next[day];else complete=false;
+      }
+      if(raw!==null&&Object.keys(next).length!==Object.keys(legacy).length&&localStorage.getItem(key)===raw)localStorage.setItem(key,JSON.stringify(next));
+      return complete;
+    }catch{return false;}
+  };
 
   function diaryView(arg) {
     const data = diaryData();
@@ -57,34 +104,69 @@ export function register(api) {
         ${count ? `<input type="search" id="lfdQ" value="${esc(dState.q)}" placeholder="검색 (예: 수학, 실수)" aria-label="지난 기록 검색"><div id="lfdList" class="lf-dlist"></div>`
         : empty('한 달 뒤 같은 날짜에 이 글이 다시 나옵니다.')}
       </section>`;
-    // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 날짜별로 기기에만 담아 둬요
-    // 적는 사이 다른 기기에서 그날 글이 바뀌었으면(base가 다름) 저장된 글을 보이고, 적던 글은 was로 옮겨 따로 보여 줘요
-    const base = JSON.stringify([cur.p || '', cur.r || '']), some = v => isObj(v) && [v.p, v.r].some(x => String(x ?? '').trim());
-    const form=$('.lf-form'),owner=accountGuard(),live=()=>form.isConnected&&owner();
+    // The saved diary remains separate from independent local drafts.
+    const base=JSON.stringify([cur.p||'',cur.r||'']),form=$('.lf-form'),owner=accountGuard();
+    let ownerTag;try{ownerTag=localStorage.getItem('md.owner');}catch{ownerTag=undefined;}
+    const live=()=>{try{return form.isConnected&&owner()&&ownerTag!==undefined&&localStorage.getItem('md.owner')===ownerTag;}catch{return false;}};
     const value=()=>[$('#lfdP').value,$('#lfdR').value],savedBase=()=>{const d=diaryData()[day]||{};return JSON.stringify([d.p||'',d.r||'']);};
     const writable=()=>{try{const disk=localStorage.getItem('md.lf.diary');if(disk!==null&&!isObj(JSON.parse(disk)))return false;const snap=store.snapshot(k=>k==='md.lf.diary');return !Object.hasOwn(snap,'md.lf.diary')||isObj(JSON.parse(snap['md.lf.diary']));}catch{return false;}};
-    const drafts = () => obj('diaryDraft'), putDraft = v => { if(!live())return;const m = {...drafts()}; if (v) m[day] = v; else delete m[day]; store.set('diaryDraft', m); };
-    const dropDraft = () => { const draft=drafts()[day];if(isObj(draft)&&'base'in draft&&JSON.stringify([String(draft.p??''),String(draft.r??'')])!==JSON.stringify(value()))return;const was=draft?.was;putDraft(was&&{was}); };
-    let kept = drafts()[day];
-    if (isObj(kept) && 'base' in kept && kept.base !== base) { kept = some(kept) ? { was: { p: kept.p, r: kept.r } } : kept.was && { was: kept.was }; putDraft(kept); }
-    if (isObj(kept) && 'base' in kept) { $('#lfdP').value = String(kept.p ?? ''); $('#lfdR').value = String(kept.r ?? ''); }
-    const keep = () => { if(!live())return;const was = drafts()[day]?.was; putDraft({ p: $('#lfdP').value, r: $('#lfdR').value, base, ...(was && { was }) }); };
-    $$('#lfdP, #lfdR').forEach(x => { x.oninput = keep; });
-    const was = kept?.was, other = Object.keys(drafts()).filter(d => d !== day && isDay(d) && dayDiff(d) <= 0 && (some(drafts()[d]) || some(drafts()[d]?.was))).sort().pop();
-    if (some(was)) {
-      $('.lf-form').insertAdjacentHTML('beforeend', `<div id="lfdWas"><p class="muted lf-small">이 기기에서 적다 만 글: ${esc([was.p, was.r].filter(Boolean).join(' / '))}</p><div class="lf-actions"><button class="btn" id="lfdWdrop">버리기</button><button class="btn" id="lfdWuse">이 글로 바꾸기</button></div></div>`);
-      const end = () => { if(!live())return;const m = { ...drafts()[day] }; delete m.was; putDraft('base' in m && m); $('#lfdWas')?.remove(); };
-      $('#lfdWdrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) end(); };
-      $('#lfdWuse').onclick = () => { $('#lfdP').value = String(was.p ?? ''); $('#lfdR').value = String(was.r ?? ''); keep(); end(); $('#lfdP').focus(); };
-    } else if (other) $('.lf-form').insertAdjacentHTML('beforeend', `<button class="link" id="lfdOther">${dayText(other)}에 적다 만 글이 있습니다</button>`);
-    if ($('#lfdOther')) $('#lfdOther').onclick = () => open(other);
-    // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
-    const open = async d => {
-      if(!live())return;
-      if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (live()&&i) i.value = day; return; }
-      if(!live())return;
-      dropDraft(); diaryView(d); window.scrollTo({ top: 0 });
+    const selectedKey=JSON.stringify([ownerTag,day]),migrated=live()&&migrateDiaryDrafts(ownerTag);
+    let selected=null,storageWarned=false;
+    const forDay=()=>live()?draftRows(ownerTag).filter(row=>row.d.day===day):[];
+    const choose=row=>{
+      selected=row;$('#lfdP').value=row.d.p;$('#lfdR').value=row.d.r;
+      draftSelected.set(selectedKey,row);
     };
+    const kept=draftSelected.get(selectedKey),sameBase=forDay().filter(row=>row.d.base===base);
+    if(kept&&kept.d.base===base&&forDay().some(row=>row.key===kept.key&&draftText(row.d)===draftText(kept.d)&&row.raw===kept.raw))choose(kept);
+    else if(sameBase.length===1&&forDay().length===1)choose({...sameBase[0],owned:false});
+    else draftSelected.delete(selectedKey);
+    form.insertAdjacentHTML('beforeend','<div id="lfdRecovery"></div><p id="lfdDraftStatus" class="muted lf-small" role="status"></p>');
+    const warnDraft=()=>{$('#lfdDraftStatus').textContent='이 글을 기기에 임시 저장하지 못했습니다. 탭을 닫지 말고 저장 공간을 확인해 주세요.';if(!storageWarned){storageWarned=true;toast('임시 글을 기기에 저장하지 못했습니다. 탭을 닫지 마세요.');}};
+    const exact=row=>{try{return live()&&draftRaw(row.key)===row.raw&&(!draftMemory.has(row.key)||draftMemory.get(row.key).d===row.d);}catch{return false;}};
+    const keep=()=>{
+      if(!live())return;
+      const [p,r]=value(),body={v:1,owner:ownerTag,day,p,r,base,at:Date.now()};
+      // Another tab may have saved/discarded the formerly selected snapshot.
+      // Never write to a key owned by another page or changed elsewhere.
+      const old=selected,ours=old?.owned&&exact(old),key=ours?old.key:draftKey(day),expected=ours?old.raw:null;
+      const saved=putDraftRow(key,body,expected);
+      selected=saved||{key,raw:expected,d:body,owned:true};
+      if(!saved){draftMemory.set(key,selected);warnDraft();}else{$('#lfdDraftStatus').textContent='';storageWarned=false;}
+      draftSelected.set(selectedKey,selected);
+      if(!old||old.key!==selected.key)renderDrafts();
+    };
+    const dropDraft=()=>{
+      if(!live()||!selected)return false;
+      const row=selected;
+      if(draftText(row.d)!==JSON.stringify(value()))return false;
+      if(!removeDraftRow(row)){toast('다른 화면에서 임시 글이 바뀌었습니다. 원본을 남겨 두었습니다.');return false;}
+      draftSelected.delete(selectedKey);selected=null;return true;
+    };
+    const renderDrafts=()=>{
+      if(!live())return;
+      const box=$('#lfdRecovery'),others=forDay().filter(row=>row.key!==selected?.key&&draftHasText(row.d));
+      const other=draftRows(ownerTag).filter(row=>row.d.day!==day&&dayDiff(row.d.day)<=0&&draftHasText(row.d)).map(row=>row.d.day).sort().pop();
+      box.innerHTML=(others.length?`<div id="lfdWas"><p class="muted lf-small">적다 만 다른 글 ${others.length}개가 있습니다. 선택해 이어 쓰거나 따로 버릴 수 있습니다.</p>${others.map((row,i)=>`<div><p class="muted lf-small">${draftMemory.has(row.key)?'이 탭에서만 보관 중 · ':''}${esc([row.d.p,row.d.r].filter(Boolean).join(' / '))}</p><div class="lf-actions"><button class="btn" data-diary-drop="${i}" ${i===0?'id="lfdWdrop"':''}>버리기</button><button class="btn" data-diary-use="${i}" ${i===0?'id="lfdWuse"':''}>이 글로 바꾸기</button></div></div>`).join('')}</div>`:'')+(other?`<button class="link" id="lfdOther">${dayText(other)}에 적다 만 글이 있습니다</button>`:'')+'<button class="link" id="lfdRefresh">적다 만 글 새로 확인</button>';
+      $$('[data-diary-use]',box).forEach(b=>b.onclick=()=>{const row=others[+b.dataset.diaryUse];if(!row||!exact(row))return toast('임시 글이 바뀌었습니다. 새로 확인해 주세요.');choose({...row,owned:false});if(draftMemory.has(row.key))warnDraft();else if(migrated)$('#lfdDraftStatus').textContent='';renderDrafts();$('#lfdP').focus();});
+      $$('[data-diary-drop]',box).forEach(b=>b.onclick=async()=>{const row=others[+b.dataset.diaryDrop];if(!row||!await ask('이 적다 만 글만 버리시겠습니까?','버리기')||!live())return;if(!exact(row)||!removeDraftRow(row))toast('임시 글이 바뀌어 버리지 않았습니다.');renderDrafts();});
+      $('#lfdRefresh').onclick=renderDrafts;
+      if($('#lfdOther'))$('#lfdOther').onclick=()=>open(other);
+    };
+    $$('#lfdP, #lfdR').forEach(x=>{x.oninput=keep;});
+    // Switch dates only after an explicit decision about this selected draft.
+    const open=async d=>{
+      if(!live())return;
+      const original=selected,typed=JSON.stringify(value());
+      if((selected||$$('#lfdP, #lfdR').some(x=>x.value!==x.defaultValue))&&!await ask('지금 선택한 저장하지 않은 글을 버리고 넘어가시겠습니까?','버리기')){const i=$('#lfdDay');if(live()&&i)i.value=day;return;}
+      if(!live())return;
+      if(original!==selected||typed!==JSON.stringify(value())){const i=$('#lfdDay');if(i)i.value=day;return toast('확인하는 동안 임시 글이 바뀌어 버리지 않았습니다.');}
+      if(selected&&!dropDraft()){const i=$('#lfdDay');if(i)i.value=day;return;}
+      diaryView(d);window.scrollTo({top:0});
+    };
+    renderDrafts();
+    if(!migrated)$('#lfdDraftStatus').textContent='이전 임시 글 원본을 확인하거나 옮기지 못했습니다. 원본은 유지합니다. 저장 공간을 확인해 주세요.';
+    if(selected&&draftMemory.has(selected.key))warnDraft();
     const list = () => {
       const box = $('#lfdList'); if (!box) return;
       const q = dState.q.trim(), ql = q.toLowerCase();
@@ -106,7 +188,7 @@ export function register(api) {
         if(!p&&!r)return toast('다짐이나 회고 중 하나는 적어 주세요');
         const shown=savedBase(),desired=JSON.stringify([p,r]);
         if(shown!==base&&shown!==desired){
-          keep(); // the other tab may already have cleared its own saved draft
+          if(!selected||draftText(selected.d)!==JSON.stringify(original)||!exact(selected))keep(); // retain this editor independently
           if(!await ask('다른 화면에서 오늘 글이 바뀌었습니다. 이 화면의 다짐·회고로 바꾸시겠습니까?','바꾸기'))return;
         }
         if(!live())return;
@@ -127,7 +209,7 @@ export function register(api) {
         if(savedBase()!==seen)return toast('다른 화면에서 글이 바뀌어 삭제하지 않았습니다.');
         const all={...obj('lf.diary')};delete all[day];
         if(!writable()||!store.set('lf.diary',all,{durable:true}))return failed();
-        dropDraft();diaryView(day);
+        diaryView(day); // committed-entry deletion does not discard independent drafts
       }finally{editing=false;}
     };
     const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };

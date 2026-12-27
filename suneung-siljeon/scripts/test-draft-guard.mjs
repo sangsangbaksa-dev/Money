@@ -49,7 +49,9 @@ try{
       await put(p,'lf.diary',{[T]:{p:'다른 기기 다짐',r:'',at:1}});await go(p,'lf-diary','#lfdWas');
       assert.equal(await p.inputValue('#lfdP'),'다른 기기 다짐');await p.fill('#lfdR','회고');await go(p,'lf-diary','#lfdWas');
       assert.equal(await p.inputValue('#lfdR'),'회고');await p.click('#lfdWuse');assert.equal(await p.inputValue('#lfdP'),'적던 다짐');
-      await p.click('#lfdSave');assert.equal((await get(p,'lf.diary'))[T].p,'적던 다짐');assert.deepEqual(await get(p,'diaryDraft'),{});
+      await p.click('#lfdSave');assert.equal((await get(p,'lf.diary'))[T].p,'적던 다짐');
+      const drafts=await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('md.diary.')&&k.endsWith('Draft')).map(k=>JSON.parse(localStorage.getItem(k))));
+      assert.equal(drafts.length,1,'selecting a different recovery text must retain the independent unsaved entry');assert.equal(drafts[0].p,'다른 기기 다짐');assert.equal(drafts[0].r,'회고');
     })(),
     (async()=>{ // 한 줄 회고: 어제 적다 만 글로 가는 길
       const p=await open('lf-diary',{diaryDraft:{[Y]:{p:'',r:'어제 회고',base:'["",""]'}}});await p.click('#lfdOther');
