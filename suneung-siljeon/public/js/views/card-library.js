@@ -1,7 +1,14 @@
 import { $, $$, dayText, esc, today } from '../core/util.js';
 import { cardSearchKey, newRows } from '../domain/cardquiz.js';
+import { isObj } from '../domain/model.js';
 
 const PAGE = 50;
+
+// 예전 암기장에 덱이 남아 있을 때만 연결합니다.
+export function oldWords(words) {
+  const n = isObj(words) && Array.isArray(words.decks) ? words.decks.filter(isObj).length : 0;
+  return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : '';
+}
 
 // 저장할 값과 입력한 줄을 따로 둡니다. 잘못된 줄은 공백과 탭, 구분자까지 원문 그대로 돌려줍니다.
 export function planBulk(text, cards, deck, limit) {
@@ -75,25 +82,47 @@ export function bindCardChoices(fc, reset) {
 
 // 입력한 글이 있으면 저장할 덱도 함께 보관합니다. 빈 폼은 새로 선택한 덱을 따릅니다.
 const fields = form => Object.fromEntries($$('textarea,select', form).map(el => [el.name, el.value]));
-export function rememberDrafts(fc) {
+export function rememberDrafts(fc, leaving = false) {
   for (const id of ['fcadd', 'fcbulk']) {
     const form = $('#' + id);
     if (form) fc.drafts[id] = $$('textarea', form).some(el => el.value) ? fields(form) : null;
   }
   const editor = $('.fcedit [data-sv]');
   if (editor && editor.dataset.sv === fc.edit?.id) fc.edit.values = fields(editor);
+  if (leaving && !editingChanged(fc.edit)) fc.edit = null;
 }
 
 export function editingChanged(edit) {
   if (!edit) return false;
-  const form = $('.fcedit [data-sv]');
-  const values = form ? fields(form) : edit.values;
-  return !!values && Object.entries(values).some(([key, value]) => edit.cards[0][key] !== value);
+  const form = document.body.dataset.view === 'cards' && $('.fcedit [data-sv]');
+  const values = form && form.dataset.sv === edit.id ? fields(form) : edit.values;
+  const before = edit.initial || edit.cards[0];
+  return !!values && Object.entries(values).some(([key, value]) => before[key] !== value);
 }
 
-// 화면에 없는 추가·붙여넣기 초안과 덱만 바꾼 편집도 자동 업데이트 전에 확인합니다.
+// 화면을 옮기는 중에는 이전 입력 칸이 잠시 남습니다. 카드 관리에서만 현재 값을 확인합니다.
 export function pendingCardEdits(fc) {
-  return (!$('#fcadd') && Object.values(fc.drafts).some(Boolean)) || editingChanged(fc.edit);
+  const open = document.body.dataset.view === 'cards' && $('#fcadd');
+  const writing = open ? $$('#fcadd textarea, #fcbulk textarea').some(el => el.value) : Object.values(fc.drafts).some(Boolean);
+  return writing || editingChanged(fc.edit);
+}
+
+// 다른 화면에서 돌아올 때만 편집 → 단건 → 일괄 순서로 실제 변경한 칸을 찾습니다.
+export function resumeCardDraft(fc, current) {
+  const page = $('.fcdeck'), before = fc.edit?.initial || fc.edit?.cards[0];
+  const edited = before && $$('.fcedit textarea, .fcedit select').find(el => el.value !== before[el.name]);
+  const field = edited || $$('#fcadd textarea, #fcbulk textarea').find(el => el.value);
+  if (!field) return;
+  // 라우터가 화면을 맨 위로 올린 뒤에도 같은 계정과 같은 문서일 때만 이동합니다.
+  requestAnimationFrame(() => {
+    if (!page?.isConnected || !field.isConnected || !current()) return;
+    if (document.activeElement?.closest('input,select,textarea,.dlg')) return;
+    field.focus({ preventScroll: true });
+    const rect = field.getBoundingClientRect(), limit = cardBottom();
+    if (rect.top < 10 || rect.bottom > limit) {
+      window.scrollBy({ top: rect.top - Math.max(10, (limit - rect.height) / 2), behavior: 'instant' });
+    }
+  });
 }
 
 function fillDraft(form, draft) {
@@ -188,7 +217,12 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
     };
     const current = editor && editor.dataset.sv === fc.edit?.id;
     restore(current ? editor.closest('li') : null, pinned);
-    if (!current) fillDraft($('[data-sv]', ul), fc.edit?.values);
+    if (!current) {
+      const form = $('[data-sv]', ul);
+      // textarea가 바꾼 줄바꿈은 사용자 수정이 아닙니다. 저장 충돌 검사용 원문은 그대로 둡니다.
+      if (form && !fc.edit.initial) fc.edit.initial = fields(form);
+      fillDraft(form, fc.edit?.values);
+    }
     // 한글을 조합하는 검색 칸은 그대로 두고 목록만 바꿉니다.
     const list = () => {
       const keep = $('li.fcedit', ul), { title, ranges, rows, footer, pinned } = results();

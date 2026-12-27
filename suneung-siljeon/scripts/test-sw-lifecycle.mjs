@@ -59,6 +59,9 @@ try{
  const draft='아직 적는 중 | ';
  await p.click('.seg [data-ft="manage"]');await p.fill('#fcbulk textarea',draft);await p.click('.seg [data-ft="study"]');
  await held('숨겨진 일괄 추가 초안이 사라짐');
+ await p.goto(base+'#study');await p.waitForSelector('.fcentry [data-go="cards"]');
+ await held('공부 화면에서 카드 초안이 남아 있는 동안 새 버전이 활성화됨');
+ await p.goto(base+'#cards');
  await p.click('.seg [data-ft="manage"]');assert.equal(await p.inputValue('#fcbulk textarea'),draft);
  await p.fill('#fcbulk textarea','');await p.click('[data-ed="c11"]');
  await p.selectOption('.fcedit select','d');await p.locator('.fcedit select').blur();

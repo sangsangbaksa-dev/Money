@@ -65,18 +65,43 @@ function playHTML() {
     ${open ? '' : `<button class="btn pri big" id="fqnext" aria-describedby="fqresult">${z.i + 1 < z.list.length ? '다음 문제' : '결과 보기'}</button>`}</div>
   </div>`;
 }
+function missedCard(q, i) {
+  const id = `fqmiss${i}`;
+  let picked = '<small class="fqtimeout">시간 초과</small>';
+  if (q.chosen >= 0) {
+    const text = q.opts[q.chosen], answer = `<p>${cardFace(text)}</p>`;
+    picked = text.length > 60 || /[\r\n]/.test(text)
+      ? `<details><summary aria-describedby="${id}">고른 답</summary>${answer}</details>`
+      : `<small>고른 답</small>${answer}`;
+  }
+  return `<li><div><b id="${id}">${cardFace(q.ask)}</b>
+    <small class="fqright">정답</small><span>${cardFace(q.opts[q.ans])}</span>${picked}</div></li>`;
+}
 function endHTML() {
   const no = mistakes();
   return `<div class="card fqend"><h3 tabindex="-1">${z.log.length}문제 중 ${z.log.length - no.length}문제 정답</h3>
     <p class="muted">${z.retry ? '오답 연습 · ' : ''}${goalText()}</p>
     ${no.length ? `<button class="btn pri big" id="fqretry" aria-describedby="fqnote">오답 다시 풀기</button>
       <p class="muted" id="fqnote">오답 연습은 복습 일정과 횟수에 반영되지 않습니다.</p>
-      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(q => `<li><div><b>${cardFace(q.ask)}</b><span>${cardFace(q.opts[q.ans])}</span></div></li>`).join('')}</ul></section>` : ''}
+      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(missedCard).join('')}</ul></section>` : ''}
     <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn${no.length ? '' : ' pri'}" id="fqgo">새 퀴즈</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
+// 같은 퀴즈 결과를 동기화로 다시 그릴 때 펼친 답과 읽던 위치를 유지합니다.
+function keepRecap() {
+  if (!z?.end || !$('#fq .fqend')) return;
+  const round = z, y = scrollY, controls = '#fq .fqend :is(button, summary)';
+  const open = $$('#fq .fqend details').map(el => el.open), focus = $$(controls).indexOf(document.activeElement);
+  queueMicrotask(() => {
+    if (round !== z || !currentQuiz()) return;
+    $$('#fq .fqend details').forEach((el, i) => { el.open = open[i]; });
+    if (focus >= 0) $$(controls)[focus]?.focus({ preventScroll: true });
+    window.scrollTo({ top: y, behavior: 'instant' });
+  });
+}
 export function quizTab(b) {
   if (box && !box.current()) endQuiz();
+  else keepRecap();
   box = { ...b, current: accountGuard() };
   return `<div id="fq">${html()}</div>`;
 }
@@ -172,6 +197,7 @@ function pick(i) {
     if (graded !== d.cards[k]) { d.cards[k] = graded; box.save(d); }
     if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), day));
   }
+  if (!ok) q.chosen = i; // 이 문제의 보기 순서에서만 의미가 있어 이번 퀴즈에만 남깁니다.
   z.pick = i; z.log.push(ok);
   paint();
   if (ok) hop = setTimeout(next, 900); // 맞히면 알아서 넘어가고, 틀리면 답을 볼 때까지 기다려요
@@ -212,7 +238,7 @@ export function bindQuiz() {
 }
 document.addEventListener('keydown', e => {
   // Enter를 누른 채 답을 고르면 초점이 옮겨진 ‘다음 문제’도 연달아 눌릴 수 있습니다.
-  if (e.repeat && e.key === 'Enter' && e.target.closest?.('#fq button')) return e.preventDefault();
+  if (e.repeat && e.key === 'Enter' && e.target.closest?.('#fq button, #fq summary')) return e.preventDefault();
   if (!z || z.end || z.pick != null || document.body.dataset.view !== 'cards' || !$('#fq') || $('.dlg') || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,select,textarea,[contenteditable]')) return;
   if (/^[1-4]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) pick(+e.key - 1); }
 });

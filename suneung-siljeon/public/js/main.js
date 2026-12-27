@@ -242,7 +242,7 @@ if ('serviceWorker' in navigator) {
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
-    || (view() === 'cards' && pendingCardEdits(fc))
+    || pendingCardEdits(fc)
     || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
@@ -254,7 +254,8 @@ if ('serviceWorker' in navigator) {
       }
       return reloadNow();
     }
-    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
+    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.'
+      : pendingCardEdits(fc) ? '카드 작성을 마치면 새 버전이 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
     pending = true;
   };
   window.addEventListener('hashchange', () => { if (pending && !registration?.waiting && !inProgress()) reloadNow(); });

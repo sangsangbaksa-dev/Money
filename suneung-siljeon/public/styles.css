@@ -408,6 +408,17 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 /* 암기 카드 빠른 퀴즈 */
 .fqstart,.fqend{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fqstart .ch,.fqstart p,.fqend h3,.fqend p{margin:0}
+.fqend .fclist>li{display:block;padding:12px 0}
+.fqend .fclist>li>div{grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:5px 12px}
+.fqend .fclist>li>div>b,.fqend .fclist details,.fqend .fqtimeout{grid-column:1/-1}
+.fqend .fclist li span{color:var(--ink)}
+.fqend .fclist p{color:var(--ink2);font-size:14px}
+.fqend .fclist small{min-width:3.4em;font-size:13px;font-weight:600;color:var(--ink2)}
+.fqend .fclist .fqright{color:var(--ok)}
+.fqend .fclist .fqtimeout{color:var(--bad)}
+.fqend .fclist summary{cursor:pointer;min-height:44px;padding:10px 0;font-size:14px;font-weight:600;color:var(--acctx)}
+.fqend .fclist summary:focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
+.fqend .fclist details p{padding:4px 0}
 .fqset{display:grid;gap:8px}
 .fqset b{font-size:13px;font-weight:600;color:var(--ink2)}
 .fqset .chips{margin:0}

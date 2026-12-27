@@ -1,12 +1,13 @@
+import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, closeDlg, pageTitle, toast } from '../core/ui.js';
 import { $, $$, addDays, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
-import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
+import { NEW_LIMITS, newLimit, newRows, quizLog, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { bindCardChoices, cardLibrary, deckBar, editingChanged, focusCardFace, planBulk, rememberDrafts, showBulkResult, unchanged } from './card-library.js';
+import { bindCardChoices, cardLibrary, deckBar, editingChanged, focusCardFace, oldWords, pendingCardEdits, planBulk, rememberDrafts, resumeCardDraft, showBulkResult, unchanged } from './card-library.js';
 import { bindQuiz, cardFace, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
@@ -42,9 +43,17 @@ const blank = () => ({ deck: '', tab: 'study', q: null, day: '', i: 0, show: fal
 export let fc = blank();
 let sameOwner = accountGuard();
 
+export function cardEntry() {
+  const data = fcData(), count = data.cards.length, due = fcToday(data).due.length;
+  const draft = sameOwner?.() && pendingCardEdits(fc);
+  const hint = draft ? '작성하던 카드 이어 쓰기' : count ? `전체 ${count}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어와 개념을 카드로 만들기';
+  return `<b>암기 카드 · 오늘 ${due}장</b><span${draft ? ' id="fcresume"' : ''}>${hint}</span>`;
+}
+
 // 이전 계정의 화면과 입력을 비웁니다. 다른 탭의 로그인 처리가 끝나기 전에는 여기서 자료를 다시 읽지 않습니다.
 function clearCards() {
   sameOwner = null; fc = blank(); endQuiz();
+  $('#fcresume')?.remove();
   if (document.body.dataset.view !== 'cards') return;
   closeDlg();
   app.innerHTML = pageTitle('암기 카드') + `<section class="card empty" id="fc-account-changed">
@@ -67,15 +76,20 @@ for (const event of ['click', 'submit', 'input', 'change', 'keydown']) document.
   if (document.body.dataset.view === 'cards' && sameOwner && !cardReady()) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
-// 예전 '단어·개념 암기장'은 기록이 있는 사람에게만 문을 남겨 둬요
-const oldWords = () => { const w = store.get('st.words', null), n = isObj(w) && Array.isArray(w.decks) ? w.decks.filter(isObj).length : 0; return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : ''; };
+// 수기 초안은 이 탭의 메모리에만 남깁니다. 고치지 않은 편집창은 다음 방문에 다시 열지 않습니다.
+onNavigate(next => {
+  if (next !== 'cards' && document.body.dataset.view === 'cards' && cardReady()) rememberDrafts(fc, true);
+});
+
 export function openCards() {
   const owner = accountOwnerTag();
   if (required && owner && owner !== JSON.stringify(userId())) return clearCards();
   if (!cardReady()) sameOwner = accountGuard();
   fc.q = null; fc.show = false;
-  if (!$('.fcdeck')) { fc.edit = null; fc.drafts = {}; }
+  const resume = !$('.fcdeck') && pendingCardEdits(fc);
+  if (resume) fc.tab = 'manage';
   cards();
+  if (resume) resumeCardDraft(fc, sameOwner);
 }
 function showFace() { cards(); focusCardFace(); }
 export function cards() {
@@ -139,7 +153,7 @@ export function cards() {
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? '총' : '전체'} ${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   ${deckBar(d.decks, deck)}
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
-  ${body}${oldWords()}`;
+  ${body}${oldWords(store.get('st.words', null))}`;
   const reset = () => { endQuiz(); fc.q = null; fc.page = 0; cards(); };
   bindCardChoices(fc, reset);
   $('#fcnew').onclick = event => {

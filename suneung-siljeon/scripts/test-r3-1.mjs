@@ -12,7 +12,8 @@ assert.doesNotMatch(empty, /display\s*:\s*none|visibility\s*:\s*hidden/, '빈 �
 // 고른 버튼을 색으로만 알리지 않게: class의 on과 aria-pressed가 같은 조건이어야 합니다
 const view = n => readFileSync(new URL(`../public/js/views/${n}.js`, import.meta.url), 'utf8');
 // 오답노트는 복습 상태와 과목을 두 템플릿으로 반복합니다. 실제 버튼 전체와 선택창은 test-study-growth.mjs에서 검사합니다.
-const PICKS = { academy: 4, 'academy-exam': 1, notes: 2, cards: 6, study: 2, room: 3, course: 1 };
+// 덱 전체와 개별 덱은 같은 버튼으로 만듭니다. 별도 모듈로 나눈 덱·퀴즈와 긴 목록의 선택 상태도 확인합니다.
+const PICKS = { academy: 4, 'academy-exam': 1, notes: 2, cards: 4, 'card-library': 1, 'card-quiz': 1, study: 2, room: 3, course: 1 };
 for (const [n, count] of Object.entries(PICKS)) {
   const tags = [...view(n).matchAll(/<button [^`]*?class="(?:chipb )?\$\{(.+?) \? '(on)?' : '(?:on)?'\}"[^`]*?>/g)];
   assert.equal(tags.length, count, `${n}.js 고르는 버튼 수`);
@@ -40,6 +41,17 @@ globalThis.document = {
 globalThis.window = { addEventListener() {} };
 globalThis.location = { hash: '#trial', href: 'https://example.test/intro.html#trial' };
 globalThis.history = { state: null };
+
+const { deckBar } = await import('../public/js/views/card-library.js');
+const decks = ['가', '나', '다'].map(name => ({ id: name, name }));
+for (const selected of ['', '가', '나']) {
+  const chips = deckBar(decks.slice(0, 2), selected);
+  assert.equal(chips.match(/aria-pressed="true"/g)?.length, 1);
+  assert.ok(chips.includes(`data-dk="${selected}" aria-pressed="true"`));
+  const menu = deckBar(decks, selected);
+  assert.equal(menu.match(/ selected>/g)?.length, 1);
+  assert.ok(menu.includes(`value="${selected}" selected>`));
+}
 
 const { initTrial } = await import('./retired-marking/intro/trial.js');
 initTrial();
