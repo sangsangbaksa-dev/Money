@@ -21,7 +21,7 @@ const NAMES = ['6월 모평', '9월 모평', '수능 기출', '3월 학평', '�
 const LAYOUT_NAME = { sample28: '2028 예시', practice: '기출' };
 import { startRun } from './session.js';
 import { hasNext } from './resume.js';
-import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun } from './draft.js';
+import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun, rememberGradeRecovery, clearGradeRecovery } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { bindNextDate, nextDateBtn, nextDateForm } from './next-date.js';
@@ -49,7 +49,7 @@ export function score() {
   if (!S.run || !S.run.done.length) return go('records');
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
-  const gradeRun=S.run,gradeOwner=accountGuard();
+  const gradeRun=S.run,gradeOwner=accountGuard(),recoveryId=newRecordId();
   const spec = sess.spec, short = spec.short || [], paper = S.run.cfg.omr === 'paper';
   const choiceIssue=!paper&&S.run.mode==='suneung'?(spec.choices?.length && !spec.choices.includes(sess.choice) ? { text: '시험 설정에서 선택한 과목을 확인할 수 없습니다' } : null):null;
   const completedPaper = paper && S.run.i >= S.run.queue.length ? S.run.done.filter(s => !s.saved) : [];
@@ -134,10 +134,14 @@ export function score() {
   if (damaged) $('#keymsg').textContent = recoveryText();
   let resetKey, resetMine, repad = null;
   const remember = () => {
-    if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return false;
+    if (!gradeOwner() || sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return false;
     sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkRaw: { key: resetKey?.raw(), mine: resetMine?.raw() }, bulkWarnings: { ...bulkWarnings }, mode: gradeMode, wrong: [...picks], layout: { ...layout }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
-    return saveRun(true);
+    const ok=saveRun(true);
+    if(ok)clearGradeRecovery(recoveryId);
+    else rememberGradeRecovery(recoveryId,{subject:sess.title,day,system:gradeRun.cfg?.sys,recordId:sess.recordId,draft:sess.gradeDraft});
+    return ok;
   };
+  $('#draft-retry').onclick=remember;
   $('.card.form').addEventListener('input', remember);
   // 번호가 밀렸다고 알린 뒤 표를 직접 고치면, 막지 않고 채점 전에 한 번 묻기만 해요
   const checked = k => { if (layout[k] && !layout[k].seen) { layout[k].seen = true; paintLayout(); } };
