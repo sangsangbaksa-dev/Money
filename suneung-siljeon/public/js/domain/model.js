@@ -74,7 +74,13 @@ export function wrongSummary(records = recs(), groups = false, day = today()) {
 // 저장된 오답노트 항목 하나를 그대로 읽고 써요(잘못 누른 복습 되돌리기)
 export const readNote = id => noteStateById(store.get('notes', {}), id, store.get('records', []));
 export const writeNote = (id, note) => { const st = store.get('notes', {}); store.set('notes', { ...(isObj(st) ? st : {}), [id]: note }); };
-export function setNote(id, patch) { const st0 = store.get('notes', {}), st = isObj(st0) ? st0 : {}, own = 'status' in patch || 'due' in patch || 'tries' in patch; st[id] = { ...noteStateById(st,id,store.get('records',[])), ...patch, ...(own ? { own: 1 } : {}) }; store.set('notes', st); }
+export function setNote(id,patch,{durable=false}={}){
+  if(durable){
+    try{const disk=localStorage.getItem('md.notes');if(disk!==null&&!isObj(JSON.parse(disk)))return false;const snapshot=store.snapshot(k=>k==='md.notes');if(Object.hasOwn(snapshot,'md.notes')&&!isObj(JSON.parse(snapshot['md.notes'])))return false;}catch{return false;}
+  }
+  const st0=store.get('notes',{}),st=isObj(st0)?{...st0}:{},own='status'in patch||'due'in patch||'tries'in patch;
+  st[id]={...noteStateById(st,id,store.get('records',[])),...patch,...(own?{own:1}:{})};return store.set('notes',st,{durable});
+}
 // 지금 도는 공부 타이머를 날짜별 초로 나눠요 { '2026-12-23': 1800 }. 자정을 넘기면 그 시각에서 갈라요.
 // r.days는 일시정지할 때까지 쌓은 날짜별 초예요. 없는 옛 타이머는 acc를 시작한 날에 넣어요. 집중 타이머는 정한 시간까지만 세요
 export const FOCUS_SEC = 1500;

@@ -1,3 +1,4 @@
+import {memoDrafts} from '../lib/note-memo-recovery.js';
 import { runSync, store, syncProblem } from '../core/store.js';
 import { S } from '../core/state.js';
 import { ask, head, toast } from '../core/ui.js';
@@ -343,7 +344,7 @@ function bindSigned() {
       const msg = ok ? '로그아웃하시겠습니까? 기록은 계정에 저장돼 있고, 이 기기에서는 지워집니다.' : `${syncProblem || '아직 계정에 올리지 못한 기록이 있을 수 있습니다(인터넷 연결 확인).'} 그래도 로그아웃하면 이 기기의 기록이 지워집니다.`;
       // 계정에 없고 이 기기에만 있는 것은 로그아웃하면 되살릴 수 없으니 먼저 알려요
       const only = [hasNext(S.run) ? '보던 시험' : ungraded(S.run).length ? '채점하지 않은 답안' : '', store.get('studyRun', null) || store.get('st.pomoRun', null) ? '저장하지 않은 공부 타이머' : '',
-        hasDraft() ? '쓰던 글' : '', await paperCount() ? '넣어 둔 시험지 파일' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join(', ');
+        hasDraft()||memoDrafts().length ? '쓰던 글' : '', await paperCount() ? '넣어 둔 시험지 파일' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join(', ');
       if (await ask(msg + (only ? ` 이 기기에만 있는 ${only}도 지워지며 되돌릴 수 없습니다.` : ''), '로그아웃')) { mode = 'in'; await acct.signOut(); }
     } finally { lo.disabled = false; }
   };

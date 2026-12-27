@@ -1,8 +1,9 @@
+import {memoDrafts,rememberMemoDraft,forgetMemoDraft} from '../lib/note-memo-recovery.js';
 import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
-import { icon, pageTitle, toast } from '../core/ui.js';
+import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, circ, dayDiff, dayText, esc, richQ, today } from '../core/util.js';
-import { isObj, photoNotes, readNote, setNote, writeNote, wrongItems } from '../domain/model.js';
+import { isObj, num, photoNotes, readNote, setNote, writeNote, wrongItems } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
@@ -10,6 +11,12 @@ import { sameAns } from '../exam/score.js';
 import { afterSolved, badPhoto, bindPhotoNotes, bindShot, foldHTML, holdTyped, inkAnswer, logReview, offerUndo, okText, paintSum, photoNoteCard, reviewStep, shotHTML, sumText } from './photo.js';
 
 // ───────── 오답노트 ─────────
+const memoIdentity=w=>w?JSON.stringify([String(w.rec.id),w.q,w.rec.subject||'기타',w.rec.type??'',w.rec.sys??'',w.rec.choice??'',w.rec.mathLayout??'',w.rec.date??'',w.rec.examAt??null,w.rec.title??'',Math.min(200,Math.max(0,Math.round(num(w.rec.total)))),String(w.a),String(w.k),!!w.short]):'';
+const memoValue=w=>typeof w?.memo==='string'?w.memo:null;
+function currentMemoItem(recordId,id){
+  const rows=store.get('records',[]),matching=Array.isArray(rows)?rows.filter(r=>isObj(r)&&String(r.id)===recordId):[];
+  return matching.length===1?wrongItems(matching).find(w=>w.id===id):null;
+}
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
 export function notes(options) {
   const putBack = holdTyped(); acted = -Infinity;
@@ -35,7 +42,7 @@ export function notes(options) {
   const dueAll = scoped.filter(w => w.status === 'open' && w.due <= td).length;
   const units = [...new Set(all.map(w => w.unit).filter(Boolean))];
   const openN = scoped.filter(w => w.status === 'open').length, doneN = scoped.length - openN;
-  app.innerHTML = pageTitle('오답노트') +
+  app.innerHTML = pageTitle('오답노트') + '<section id="note-memo-recovery" class="card" hidden></section>' +
   (all.length || ph.length ? `
   <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}" aria-pressed="${f.st === 'due'}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}" aria-pressed="${f.st === 'open'}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}" aria-pressed="${f.st === 'done'}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}" aria-pressed="${f.st === 'photo'}">사진 풀이 ${phOpen}</button>` : ''}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `
@@ -53,6 +60,29 @@ export function notes(options) {
   const nm = $('#nmore'); if (nm) nm.onclick = () => { const at = shown; shown += PAGE; notes(); const c = $$('.nlist .note')[at]; $('.retry input, .retry button, summary', c)?.focus({ preventScroll: true }); };
   const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
   putBack();
+  const recoveryOwner=accountGuard();
+  function renderMemoRecovery(){
+    const box=$('#note-memo-recovery');if(!box||!recoveryOwner())return;
+    const drafts=memoDrafts();box.hidden=!drafts.length;
+    box.innerHTML=drafts.length?`<h3>저장하지 못한 메모</h3><p class="muted">다른 화면에서 메모가 바뀌었거나 저장하지 못했습니다. 현재 메모는 덮어쓰지 않았습니다. 복구할 글을 확인해 주세요.</p>${drafts.map(d=>{
+      const current=currentMemoItem(d.recordId,d.noteId),matches=memoIdentity(current)===d.identity;
+      return `<div class="card"><b>${esc(d.label)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text||'(메모 비우기)')}</p>${matches?`<p class="muted">현재 저장된 메모: ${esc(memoValue(current)||'(없음)')}</p>`:'<p class="muted">현재 문항 정보가 바뀌었거나 없어 자동으로 연결할 수 없습니다.</p>'}<div class="row">${matches?`<button class="btn" data-memo-apply="${esc(d.id)}">이 메모로 저장</button>`:''}<button class="link" data-memo-discard="${esc(d.id)}">복구 글 지우기</button></div></div>`;
+    }).join('')}`:'';
+    $$('[data-memo-apply],[data-memo-discard]',box).forEach(b=>b.onclick=async()=>{
+      const d=memoDrafts().find(x=>x.id===(b.dataset.memoApply||b.dataset.memoDiscard));if(!d||!recoveryOwner())return;
+      if(b.dataset.memoDiscard){
+        if(await ask('이 복구 메모를 지우시겠습니까?','지우기')&&recoveryOwner()){if(!forgetMemoDraft(d))toast('복구 메모가 바뀌었습니다. 다시 확인해 주세요.');renderMemoRecovery();}return;
+      }
+      const item=currentMemoItem(d.recordId,d.noteId),before=memoValue(item);
+      if(memoIdentity(item)!==d.identity||before===null)return renderMemoRecovery();
+      if(before!==d.text&&!await ask(`현재 저장된 메모: ${before||'(없음)'}\n이 메모를 복구 메모로 바꾸시겠습니까?`,'바꾸기'))return;
+      const current=currentMemoItem(d.recordId,d.noteId);
+      if(!recoveryOwner()||!box.isConnected||memoIdentity(current)!==d.identity||memoValue(current)!==before||JSON.stringify(memoDrafts().find(x=>x.id===d.id))!==JSON.stringify(d)){if(recoveryOwner()&&box.isConnected)renderMemoRecovery();return toast('문항 또는 메모가 그사이 바뀌었습니다. 복구 글은 유지됩니다.');}
+      if(!setNote(d.noteId,{memo:d.text},{durable:true}))return toast('메모를 저장하지 못했습니다. 복구 글은 유지됩니다.');
+      forgetMemoDraft(d);notes(options);toast('메모를 저장했습니다.');
+    });
+  }
+  renderMemoRecovery();
   if (f.st === 'photo') return bindPhotoNotes(() => notes());
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
@@ -68,11 +98,20 @@ export function notes(options) {
     const refreshIfStale=()=>{
       if(ownerCurrent()&&card.isConnected){notes(options);toast('다른 화면에서 복습 기록이 바뀌었습니다. 현재 문항을 다시 확인해 주세요.');}
     };
+    let expectedMemo=memoValue(it),activeDraft=null;const identity=memoIdentity(it);
     card.oninput = e => {
-      if(!['unit','memo'].includes(e.target.name)||!sameQuestion(freshItem()))return;
-      if(e.target.name==='unit')setNote(id,{unit:e.target.value.trim()});
-      else setNote(id,{memo:e.target.value});
-      paintSum(card,freshItem());
+      if(!['unit','memo'].includes(e.target.name)||!ownerCurrent()||!card.isConnected)return;
+      const latest=freshItem();
+      if(e.target.name==='unit'){if(sameQuestion(latest))setNote(id,{unit:e.target.value.trim()});paintSum(card,freshItem());return;}
+      const text=e.target.value,item=currentMemoItem(String(it.rec.id),id),remote=memoValue(item);
+      if(memoIdentity(item)===identity&&remote!==null&&(remote===text||remote===expectedMemo&&setNote(id,{memo:text},{durable:true}))){
+        expectedMemo=text;
+        if(activeDraft){const saved=memoDrafts().find(d=>d.id===activeDraft);if(saved)forgetMemoDraft(saved);activeDraft=null;renderMemoRecovery();}
+        paintSum(card,freshItem());return;
+      }
+      const was=activeDraft;
+      activeDraft=rememberMemoDraft(activeDraft,{identity,noteId:id,recordId:String(it.rec.id),label:`${it.rec.subject} ${it.q}번`,text});
+      renderMemoRecovery();if(!was)toast('메모를 덮어쓰지 않았습니다. 복구 글에 남겼습니다.');
     };
     $('details.more',card).ontoggle=()=>paintSum(card,freshItem()); // 태그를 고르고 접으면 요약에 반영
     const photo = bindShot(card);
