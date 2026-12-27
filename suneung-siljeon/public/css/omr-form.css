@@ -7,14 +7,14 @@
 .real .ftime i.e{background:var(--omr)}
 
 /* 표제 */
-.real .fyear{font-size:calc(25 * var(--p));font-weight:600;line-height:calc(30 * var(--p));white-space:nowrap;letter-spacing:-.035em}
+.real .fyear{font-size:calc(22.5 * var(--p));font-weight:600;line-height:calc(30 * var(--p));white-space:nowrap;letter-spacing:-.035em}
 .real .sh1 .sh2{margin:0;height:100%;gap:calc(8 * var(--p));align-items:center}
 .real.sheet .per{width:calc(52 * var(--p));height:calc(52 * var(--p));border:max(1.5px,calc(2.6 * var(--p))) solid var(--omr);font:800 calc(37 * var(--p))/1 var(--font);background:none}
 .real .sh2 em{font-size:calc(21 * var(--p));font-weight:600;margin:0 calc(8 * var(--p)) 0 0;align-self:center;white-space:nowrap}
 .real .stt{font-size:calc(40 * var(--p));font-weight:800;letter-spacing:.32em;white-space:nowrap;margin-right:-.32em}
 .real[data-sub=tam] .stt[data-len="4"]{letter-spacing:.5em;margin-right:-.5em}
 .real .stt[data-len="5"]{letter-spacing:.09em}.real .stt[data-len="6"]{letter-spacing:.02em;font-size:calc(35 * var(--p))}
-.real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.05em;font-size:calc(31 * var(--p));margin:0}
+.real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.05em;font-size:calc(29 * var(--p));margin:0}
 .real .snote{font-size:calc(14 * var(--p));line-height:calc(15.4 * var(--p));letter-spacing:.03em;color:var(--omr);white-space:nowrap}
 .real.sheet .snote.top{color:var(--ink);font-size:calc(17 * var(--p));line-height:calc(21.4 * var(--p));font-weight:500;letter-spacing:-.045em}
 .real .snote.top p{margin:0}.real .snote.top u{font-weight:800;text-underline-offset:.15em}

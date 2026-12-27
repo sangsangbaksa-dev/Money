@@ -40,11 +40,11 @@ const shortGuide = (x, y, r, b) => at(x, y, r, b, 'sbox showto', `<b>※ 단답�
   <p class="dot"><u>정답 5</u> → 일의 자리 ${EXAMPLE(5)} 또는 십의 자리 ${EXAMPLE(0)}, 일의 자리 ${EXAMPLE(5)}</p>`);
 
 const TAM_NOTE = `<b>〈유 의 사 항〉</b>
-  <p class="no" data-no="1.">탐구 영역 시간별(30분)로 해당 선택과목이 아닌 본인의 다른 선택과목 문제지를 보거나 동시에 본인이 선택한 2과목의 문제지를 보는 것은 부정행위에 해당되어 모든 시험이 무효 처리됩니다.</p>
-  <p class="no" data-no="2.">탐구 영역 시간별(30분)로 종료령이 울린 후에도 계속해서 종료된 과목의 답안을 작성하거나 수정하는 것은 부정행위에 해당되어 모든 시험이 무효 처리됩니다.</p>
-  <p class="no strong" data-no="※">탐구 영역 2개 과목 선택자의 경우, 제2선택 과목 시험시간 중 종료된 제1선택 과목 답안 작성 및 수정 불가</p>
-  <p class="no" data-no="3.">탐구 영역 선택과목 수에 관계없이 제1선택 답란부터 수험표에 표기된 순서대로 답안지에 표기해야 합니다.</p>
-  <p class="no strong" data-no="※">탐구 영역 1개 과목 선택자는 제1선택 과목 답안지에 답안 작성</p>`;
+  <p class="no" data-no="1.">탐구 영역 각 30분 동안 해당 과목 외의 문제지를 보거나 2과목 문제지를 함께 보면 부정행위로 모든 시험이 무효 처리됩니다.</p>
+  <p class="no" data-no="2.">종료령 이후 종료된 과목의 답안을 작성·수정하면 부정행위로 모든 시험이 무효 처리됩니다.</p>
+  <p class="no strong" data-no="※">2과목 선택자는 제2선택 시험 중 제1선택 답안 작성·수정 금지</p>
+  <p class="no" data-no="3.">선택과목 수와 관계없이 수험표 순서대로 제1선택 답란부터 표기해야 합니다.</p>
+  <p class="no strong" data-no="※">1과목 선택자는 제1선택 답란에 답안 작성</p>`;
 
 function answers(kind, sess, hint, val) {
   const spec = sess.spec, short = spec.short || [], mc = range(1, spec.q).filter(q => !short.includes(q)), o = { sess, hint };
@@ -78,7 +78,7 @@ function identity(kind, sess, title, year) {
   let h = at(80, 68, 465, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
     + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
     + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜으로 수험번호란과 옆란 표기</p><span><i class="b"></i></span>`)
-    + at(84, 260, right, 292, 'snote', `※ 문제지 표지에 안내된 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 반드시 기재하여야 합니다.`)
+    + at(84, 260, right, 292, 'snote', `※ 문제지 표지의 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 꼭 기재하세요.`)
     + at(80, 294, right, 366, 'hwbox', `<i>필&emsp;적<br>확인란</i><div class="hwin" data-ink="hw"><textarea id="hw" rows="2" maxlength="60" aria-label="필적확인 문구" aria-required="true">${esc(sess.hw || '')}</textarea></div>`)
     + at(80, 374, 310, 416, 'namebox candidate-name', `<div class="nr"><i>성 명</i><div class="nmin" data-ink="nm"><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명" aria-required="true"></div></div>`)
     + at(80, 416, 310, 903, 'idbox', `<i class="bh">수 험 번 호</i><div class="digits">${range(0, 7).map(k => digitCol(`id${k}`, sess, '', true) + (k === 3 ? '<span class="dash"><i></i><i></i></span>' : '')).join('')}</div>`)

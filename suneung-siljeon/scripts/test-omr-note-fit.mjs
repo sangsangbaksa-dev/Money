@@ -19,13 +19,23 @@ try{
    const clipped=[...sheet.querySelectorAll('.sx:is(.sbox,.sign,.snote,.fyear,.sh1,.sfoot)')].map(el=>({name:el.className,w:el.scrollWidth-el.clientWidth,h:el.scrollHeight-el.clientHeight})).filter(x=>x.w>2||x.h>2);
    return {content:content.length,overflow:Math.max(...content.map(r=>r.bottom))-n.bottom,horizontal:Math.max(...content.map(r=>r.right))-n.right,overlaps,clipped,text:note.textContent};
  });
- for(const sys of ['y27','y28'])for(const subject of ['kor','math','eng','hist','tam1','tam2','lang2']){
-   await start(sys,subject);await p.waitForSelector('#omr .snote.top');
-   const t=await verify();console.log(sys,subject,t.overflow.toFixed(2),t.horizontal.toFixed(2),t.overlaps);
-   assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({sys,subject,...t}));
+ // Font files can resolve after the first layout; use the resolved rendering.
+ // A wider system monospace fallback exercises Latin and Hangul glyph metrics
+ // different from the development machine's normal sans-serif fallback.
+ const fontReady=()=>p.evaluate(()=>document.fonts.ready.then(()=>true));
+ for(const font of ['default','monospace']){
+   if(font==='monospace')await p.addStyleTag({content:'.omr.sheet.real{--font:monospace}'});
+   for(const sys of ['y27','y28'])for(const subject of ['kor','math','eng','hist','tam1','tam2','lang2']){
+     await start(sys,subject);await p.waitForSelector('#omr .snote.top');await fontReady();
+     const t=await verify();console.log(font,sys,subject,t.overflow.toFixed(2),t.horizontal.toFixed(2),t.overlaps);
+     assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({font,sys,subject,...t}));
+   }
+   await start('y28','kor');
+   for(const [width,height] of [[390,844],[820,1180],[1024,768]]){
+     await p.setViewportSize({width,height});await p.waitForTimeout(100);await fontReady();const t=await verify();
+     assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({font,width,...t}));
+   }
+   await p.setViewportSize({width:1440,height:900});
  }
- await start('y28','kor');
- for(const [width,height] of [[390,844],[820,1180],[1024,768]]){
-  await p.setViewportSize({width,height});await p.waitForTimeout(100);const t=await verify();assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({width,...t}));}
- assert.deepEqual(errors,[]);console.log('OMR NOTE FIT OK: 14 configurations and 3 more screen sizes');
+ assert.deepEqual(errors,[]);console.log('OMR NOTE FIT OK: 14 configurations and 3 more screen sizes, default and wide fallback');
 }finally{await browser.close();}
