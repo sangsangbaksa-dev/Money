@@ -1,6 +1,7 @@
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
-import { head, toast } from '../core/ui.js';
+import { ask, head, toast } from '../core/ui.js';
+import { accountGuard } from '../lib/account-task.js';
 import { $, app, dayDiff, esc } from '../core/util.js';
 import { goalsData, recs, statRecs } from '../domain/model.js';
 import { goalRecs, goalScope, maxOf } from '../widgets/stats.js';
@@ -31,11 +32,57 @@ export function goals() {
     <div class="tgrid">${subs.map(s => `<label>${esc(s)} <input name="t:${esc(s)}" type="number" min="0" max="${top(s)}" step="any" inputmode="decimal" value="${esc(g.targets[s])}" placeholder="-">${s in last ? `<small class="gnow">최근 ${last[s]} · 최고 ${best[s]}</small>` : ''}</label>`).join('')}</div>
     <button class="btn pri big" type="submit">저장</button>
   </form>`;
-  $('#gf').onsubmit = e => {
-    e.preventDefault(); const fd = new FormData(e.target), t = Object.create(null), old = goalsData().targets || {}; let fixed = false;
-    for (const k in old) if (!fd.has('t:' + k)) t[k] = old[k];
-    for (const [k, v] of fd) if (k.startsWith('t:') && v !== '') { const n = +v, c = Number.isFinite(n) ? Math.min(top(k.slice(2)), Math.max(0, n)) : n; if (c !== n) fixed = true; t[k.slice(2)] = c; }
-    store.set('goals', { dday: { label: String(fd.get('label') || '').trim() || '목표일', date: fd.get('date') || '' }, targets: t });
-    toast(fixed ? '만점을 넘거나 0보다 작은 목표는 범위에 맞게 조정해 저장했습니다.' : '저장했습니다.'); go('home');
+  const form = $('#gf'), ownerCurrent = accountGuard();
+  const sameDday = (a, b) => a.label === b.label && a.date === b.date;
+  const hadDday = !!store.get('goals', null)?.dday;
+  const live = () => {
+    if (!form.isConnected) return false;
+    if (!ownerCurrent()) { toast('계정이 바뀌었습니다. 목표 화면을 다시 열어 주세요.'); return false; }
+    return true;
+  };
+  let saving = false;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (saving || !live()) return;
+    saving = true;
+    try {
+      const fd = new FormData(form), changes = new Map(); let fixed = false;
+      for (const [k, v] of fd) if (k.startsWith('t:')) {
+        const sub = k.slice(2), n = v === '' ? undefined : +v;
+        const c = n === undefined ? undefined : Number.isFinite(n) ? Math.min(top(sub), Math.max(0, n)) : n;
+        if (c !== n) fixed = true;
+        if (c !== g.targets[sub]) changes.set(sub, c);
+      }
+      const desired = { label: String(fd.get('label') || '').trim() || '목표일', date: fd.get('date') || '' };
+      const editDday = !sameDday(dday, desired);
+      let current = goalsData();
+      const currentDday = () => !!store.get('goals', null)?.dday;
+      // The older form only writes fields actually edited by the student.
+      // A competing edit to the same target (or the date/name pair) needs confirmation.
+      const conflict = [...changes].filter(([sub, v]) => current.targets[sub] !== g.targets[sub] && current.targets[sub] !== v).map(([sub]) => sub);
+      if (editDday && !sameDday(current.dday, g.dday) && !sameDday(current.dday, desired)) conflict.push('D-day');
+      if (conflict.length) {
+        const snapshot = current;
+        if (!await ask('다른 화면에서 ' + conflict.join('·') + ' 설정을 바꿨습니다. 이 화면에서 입력한 값으로 바꾸시겠습니까?', '내 입력 저장')) return;
+        if (!live()) return;
+        current = goalsData();
+        if ([...changes].some(([sub]) => current.targets[sub] !== snapshot.targets[sub]) || (editDday && !sameDday(current.dday, snapshot.dday))) {
+          toast('확인하는 동안 목표가 다시 바뀌었습니다. 내용을 확인하고 다시 저장해 주세요.'); return;
+        }
+        if (JSON.stringify([...new FormData(form)]) !== JSON.stringify([...fd])) {
+          toast('입력 내용이 바뀌었습니다. 다시 저장해 주세요.'); return;
+        }
+      }
+      const targets = Object.assign(Object.create(null), current.targets);
+      for (const [sub, v] of changes) {
+        if (v === undefined) delete targets[sub]; else targets[sub] = v;
+      }
+      const nextDday = editDday || !hadDday && !currentDday() ? desired : current.dday;
+      if (!live()) return;
+      if (!store.set('goals', { dday: nextDday, targets }, { durable: true })) {
+        toast('목표를 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 저장해 주세요.'); return;
+      }
+      toast(fixed ? '만점을 넘거나 0보다 작은 목표는 범위에 맞게 조정해 저장했습니다.' : '저장했습니다.'); go('home');
+    } finally { saving = false; }
   };
 }

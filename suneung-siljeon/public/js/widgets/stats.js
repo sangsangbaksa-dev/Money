@@ -1,4 +1,5 @@
 import { validDay as isDay } from '../lib/calendar-day.js';
+import {accountGuard} from '../lib/account-task.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
@@ -106,7 +107,15 @@ export const gradeText = rec => {
   return grade ? (kind === 'absolute' ? '환산 ' : '') + grade + '등급' + (kind === 'manual' ? ' (직접 입력)' : '') : '';
 };
 
+// The grade editor is a rendered view of one saved score, not an authority
+// to apply that score's computed grade to a subsequently replaced record.
+const cutBasis=r=>isObj(r)&&r.id!=null&&fin(r.score)?JSON.stringify([String(r.id),r.date??'',r.title??'',r.type??'',r.sys??'',r.subject??'',r.choice??'',r.mathLayout??'',r.examAt??null,+r.score,maxOf(r),Math.min(200,Math.max(0,Math.round(+r.total||0))),fin(r.grade)?+r.grade:null]):null;
+const cutRevision=r=>{const body=cutBasis(r);return body===null?null:JSON.stringify([body,fin(r.editAt)?+r.editAt:0]);};
+const storedCutRecord=id=>{const rows=store.get('records',[]),matches=Array.isArray(rows)?rows.filter(r=>isObj(r)&&String(r.id)===String(id)):[];return matches.length===1?matches[0]:null;};
 export function renderCutEditor(container, rec, onSave) {
+  const owner=accountGuard(),shown=cutBasis(rec),initial=storedCutRecord(rec.id),revision=cutRevision(initial),cutSnapshot=JSON.stringify(getCuts(rec.id));
+  const sameRecord=()=>owner()&&container.isConnected!==false&&shown!==null&&cutBasis(initial)===shown&&revision!==null&&cutRevision(storedCutRecord(rec.id))===revision;
+  const current=()=>sameRecord()&&JSON.stringify(getCuts(rec.id))===cutSnapshot;
   const max = fin(rec.max) && +rec.max > 0 ? +rec.max : 100, saved = normCuts(getCuts(rec.id)), absolute = absoluteGrade28(rec);
   container.innerHTML = `<form class="cutf" novalidate>
     <p class="muted">${absolute ? `2028 공개 절대평가 기준으로 현재 원점수는 환산 ${absolute}등급입니다. 시험별 별도 컷이 있으면 아래에 적으세요.` : '이 시험의 등급컷(원점수)을 아는 만큼 넣으면 등급을 계산해 드립니다.'}</p>
@@ -115,8 +124,11 @@ export function renderCutEditor(container, rec, onSave) {
     <div class="cutact"><button type="submit" class="btn pri">등급 저장</button>${saved.some(v => v !== null) ? '<button type="button" class="btn" data-clear="1">컷 지우기</button>' : ''}</div>
   </form>`;
   const form = container.querySelector('form'), out = container.querySelector('.cutres');
+  const stale=()=>{out.className='cutres bad';out.textContent='다른 화면에서 시험 점수나 등급컷 또는 계정이 바뀌었습니다. 입력한 컷을 보관하고 기록을 다시 열어 확인해 주세요.';form.querySelector('[type=submit]').disabled=true;return {c:[],g:null,bad:true};};
+  const failed=()=>{out.className='cutres bad';out.textContent='등급컷을 기기에 저장하지 못했습니다. 입력한 값은 유지합니다. 저장 공간을 확인해 주세요.';return null;};
   const read = () => [...Array(8)].map((_, i) => { const v = form.elements['c' + (i + 1)].value.trim(); return v === '' || !Number.isFinite(+v) ? null : +v; });
   const show = () => {
+    if(!current())return stale();
     const c = read(), badInput = [...form.querySelectorAll('input')].some(e => e.validity.badInput), bad = badInput || !cutsValid(c) || c.some(v => v !== null && v > max), g = gradeFromCuts(rec.score, c);
     out.className = 'cutres' + (bad ? ' bad' : '');
     out.textContent = badInput ? '등급컷은 숫자로 입력하거나 비워 두세요.' : bad ? `위 등급 컷이 더 높아야 합니다 (0~${max}점)` : !c.some(v => v !== null) ? '' : g ? `원점수 ${rec.score}점 → ${g}등급` : '컷을 더 넣으면 등급이 정해집니다';
@@ -127,9 +139,10 @@ export function renderCutEditor(container, rec, onSave) {
   form.onsubmit = e => {
     e.preventDefault();
     const { c, g, bad } = show(); if (bad) return null;
-    const all = store.get('cuts', {}), next = isObj(all) ? all : {};
-    if (c.some(v => v !== null)) next[rec.id] = c; else delete next[rec.id];
-    store.set('cuts', next);
+    if(!current())return stale();const all=store.get('cuts',{}),next=isObj(all)?{...all}:{};
+    if(c.some(v=>v!==null))next[rec.id]=c;else delete next[rec.id];
+    if(store.set('cuts',next,{durable:true})===false)return failed();
+    if(!sameRecord())return stale();
     out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
     // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요
     const typed = fin(rec.grade) && +rec.grade !== gradeFromCuts(rec.score, saved) ? rec.grade : null;
@@ -138,8 +151,8 @@ export function renderCutEditor(container, rec, onSave) {
   };
   form.onclick = e => {
     if (!e.target.closest('[data-clear]')) return;
-    const all = store.get('cuts', {}); if (isObj(all)) { delete all[rec.id]; store.set('cuts', all); }
-    renderCutEditor(container, rec, onSave);
+    if(!current())return stale();const all=store.get('cuts',{});if(isObj(all)){const next={...all};delete next[rec.id];if(store.set('cuts',next,{durable:true})===false)return failed();}
+    if(!sameRecord())return stale();renderCutEditor(container,rec,onSave);
     onSave?.(null, null);
   };
   show();
