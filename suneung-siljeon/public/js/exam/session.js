@@ -7,6 +7,7 @@ import { $, $$, CIRCLED, app, esc, fmt, pad, ymd } from '../core/util.js';
 import { naesinSpec, subjectSpec, validClock, clockMinutes, breakLabel, LANG2_28, examDevice } from '../domain/data.js';
 import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { silence } from '../lib/exam-audio.js';
+import { foldNumeric } from '../lib/exam-record.js';
 import { broadcastLevel, broadcastSource } from '../lib/exam-recordings.js';
 import { ac, audioPlaybackState, stopNoise, warmPages } from '../lib/noise.js';
 import { loadPaper, mountPaper, paperInfo, paperInfoState } from '../lib/paper.js';
@@ -148,6 +149,10 @@ export function exam(scheduledStart) {
   const paperMode = !digital && !paperOn;
   const tabletToggle = digital && !tr && !paperOn && examDevice() === 'tablet';
   const watchOnly = paperMode || (tabletToggle && sess.omrHidden === true);
+  // When the student hides the OMR, marks no longer describe their current
+  // progress on the physical paper. The digital grading mode itself is unchanged.
+  const observedProgress=()=>digital&&!(tabletToggle&&sess.omrHidden===true);
+  const dw = { q: 0, at: 0 }; // currently observed OMR dwell interval
   const initialAt=Date.now(),initialWait=Math.max(0,Math.ceil(((sess.t0??begin??(initialAt+prep*1000))-initialAt)/1000));
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
@@ -192,7 +197,7 @@ export function exam(scheduledStart) {
     $('#skipsub').hidden = !!hidden; $('#keys').hidden = !!hidden;
     const size = $('#watch-size'); if (size) size.hidden = !!hidden;
     header.classList.toggle('watch-only', !!hidden);
-    if (hidden) { app.dataset.omrHidden = 'true'; setWatchExpanded(false); }
+    if (hidden) { app.dataset.omrHidden = 'true'; setWatchExpanded(false); $('#pace').hidden=true; dw.q=0; dw.at=0; }
     else delete app.dataset.omrHidden;
     toggle.setAttribute('aria-expanded', String(!hidden));
     toggle.textContent = hidden ? 'OMR 다시 보기' : '시계만 보기';
@@ -377,23 +382,27 @@ export function exam(scheduledStart) {
   $('#nowstart').onclick = () => startNow();
   $('#lap').onclick = () => {
     const el = (Date.now() - sess.t0) / 1000; if (el < 0) return toast('본령 뒤에 눌러 주세요.');
-    // 시간은 누른 순간으로 잡고, 화면 답안지가 없으면 번호만 물어봐요
-    const lap = { t: Math.round(el), q: reached(sess) || null };
+    if (!canSubmit() || el>=total || document.querySelector('.dlg')) return;
+    // Capture the time at the tap, but don't infer a paper question from an
+    // old hidden OMR mark. The student can enter a number or leave it unknown.
+    const observed=observedProgress(),previous=sess.laps.at(-1)?.t||0;
+    const lap = { t: Math.round(el), q: observed ? reached(sess)||null : null };
     sess.laps.push(lap); saveRun(true);
-    const note = () => toast(`${lap.q ? `${lap.q}번까지 · ` : ''}${fmt(lap.t - (sess.laps.at(-2)?.t || 0))}`);
+    const note = () => toast(`${lap.q ? `${lap.q}번까지 · ` : ''}${fmt(lap.t - previous)}`);
     try { navigator.vibrate?.(15); } catch {}
-    if (lap.q || digital) return note();
+    if (observed) return note();
     closeDlg();
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = `<form class="dlgbox lapbox" role="dialog" aria-modal="true" aria-labelledby="laph"><h3 id="laph">푼 마지막 번호</h3><input id="lapq" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="푼 문항 번호"><div class="dlgact"><button type="button" class="btn" data-x>번호 없이</button><button type="submit" class="btn pri">저장</button></div></form>`;
+    d.innerHTML = `<form class="dlgbox lapbox" role="dialog" aria-modal="true" aria-labelledby="laph"><h3 id="laph">푼 마지막 번호</h3><input id="lapq" inputmode="numeric" autocomplete="off" aria-label="푼 문항 번호" aria-describedby="lapq-help" required><small id="lapq-help" role="status">1~${spec.q}번 또는 번호 없이 기록할 수 있습니다.</small><div class="dlgact"><button type="button" class="btn" data-x>번호 없이</button><button type="submit" class="btn pri">저장</button></div></form>`;
     const close = () => { d.remove(); note(); $('#lap')?.focus({ preventScroll: true }); };
     d.cancel = close;
     d.onclick = e => { if (e.target.closest('[data-x]')) close(); };
     d.firstElementChild.onsubmit = e => {
       e.preventDefault();
-      const q = Number($('#lapq', d).value.normalize('NFKC'));
-      if (Number.isInteger(q) && q >= 1 && q <= spec.q) { lap.q = q; saveRun(true); }
-      close();
+      if (!canSubmit() || Date.now()>=sess.t0+total*1000 || !sess.laps.includes(lap)) return close();
+      const raw=foldNumeric($('#lapq',d).value),q=Number(raw);
+      if (!/^\d+$/.test(raw)||!Number.isSafeInteger(q)||q<1||q>spec.q) { $('#lapq-help',d).textContent=`1~${spec.q} 사이의 문항 번호를 입력해 주세요.`; $('#lapq',d).focus(); return; }
+      lap.q=q; saveRun(true); close();
     };
     document.body.append(d); $('#lapq', d).focus();
   };
@@ -403,7 +412,6 @@ export function exam(scheduledStart) {
   // 바로 시작도 새 시험이면 본령을 울립니다. 지난 본령은 화면 복귀·새로고침 때 반복하지 않습니다.
   if (!fresh && Date.now() >= sess.t0) said.start = 1;
   const cue = cueClock(sess, scriptFor(key, S.run.cfg.sys), total, warm);
-  const dw = { q: 0, at: 0 }; // 지금 문항에 머문 시작 시각
   const step = () => {
     if (!$('#remain')) return;
     paintWakeWarning();
@@ -447,9 +455,10 @@ export function exam(scheduledStart) {
     }
     for (const c of sess.cps) if (!c.done && el >= c.min * 60) {
       c.done = 1;
-      if (digital) c.ok = reached(sess) >= c.q;
+      if (observedProgress()) c.ok = reached(sess) >= c.q;
+      else delete c.ok; // no result evidence while marks are hidden or absent
       if (current || listening() || el - c.min * 60 >= 5) continue;
-      if (!digital) toast(`${c.min}분 · 목표는 ${c.q}번까지입니다.`);
+      if (!observedProgress()) toast(`${c.min}분 · 목표는 ${c.q}번까지입니다.`);
       else if (c.ok) toast(`구간 목표 통과 · ${c.q}번까지 ${c.min}분`);
       else banner(`목표보다 늦습니다. ${c.q}번까지 ${c.min}분`, 'warn');
     }
@@ -461,12 +470,12 @@ export function exam(scheduledStart) {
     } else if (current?.id === 'w10' || current?.id === 'w5') {
       say(current);
     }
-    if (reserve) { // 검토 시간을 남기려면 지금쯤 몇 번까지 풀었어야 하는지
+    if (reserve && observedProgress()) { // OMR progress is observable only while the OMR is in use
       const q = spec.q, done = answered(sess), goal = Math.min(q, Math.ceil(q * el / Math.max(60, total - reserve * 60))), p = $('#pace');
       p.hidden = false; p.textContent = goal >= q && done >= q ? `검토 시간 확보 · ${q}/${q}` : `진도 ${done}/${q} · 목표 ${goal}`;
       p.className = 'pace ' + (done >= goal ? 'ahead' : done >= goal - 2 ? 'near' : 'behind');
-    }
-    if (S.run.cfg.skipHint === 'on' && digital && !listening() && S.curSess === sess && S.cur) { // 한 문항에 오래 머물면 한 번만 알려요
+    } else $('#pace').hidden=true;
+    if (S.run.cfg.skipHint === 'on' && observedProgress() && !listening() && S.curSess === sess && S.cur) { // 한 문항에 오래 머물면 한 번만 알려요
       if (dw.q !== S.cur) { dw.q = S.cur; dw.at = Date.now(); }
       const lim = Math.max(total / spec.q * 2.5, 180), sec = (Date.now() - dw.at) / 1000;
       if (sec > lim && !(sess.hinted ||= {})[dw.q]) { sess.hinted[dw.q] = 1; toast(`${dw.q}번에 ${Math.floor(sec / 60)}분째입니다 · 다른 문항으로 넘어가도 됩니다`); }
