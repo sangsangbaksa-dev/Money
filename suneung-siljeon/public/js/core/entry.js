@@ -17,7 +17,7 @@ const initial = (() => {
   if (location.hash !== '#setup' || !practiceLabel()) return null;
   const p = new URLSearchParams(location.search);
   const subject = p.get('practice'), start = p.get('start');
-  return { subject, start: Object.hasOwn(groups, subject) && validClock(start) ? start : null };
+  return { subject, start: Object.hasOwn(groups, subject) && (start === 'now' || validClock(start)) ? start : null };
 })();
 export function restorePractice() {
   if (!initial || location.hash !== '#setup') return;

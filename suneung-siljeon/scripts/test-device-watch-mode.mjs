@@ -32,10 +32,13 @@ const read=async p=>p.evaluate(()=>{const q=JSON.parse(localStorage.getItem('md.
 try{
  const phone=await pageFor('phone',390,844);
  assert.equal(await phone.inputValue('[name=omr]'),'paper','휴대폰은 기본 시계·방송');
- // 계정에서 옮긴 OMR 값과 이전 키는 명시적인 현재 기기 선택이 아닙니다. 홈 바로 시작도 휴대폰 기본 시계로 시작합니다.
- await phone.evaluate(()=>{localStorage.setItem('suneung-siljeon-answer-mode-phone','digital');const c=JSON.parse(localStorage.getItem('md.cfg'))||{};c.omr='digital';localStorage.setItem('md.cfg',JSON.stringify(c));localStorage.setItem('md.seenWelcome','true');});
+ // 계정에서 옮긴 OMR 값은 명시적인 현재 기기 선택이 아닙니다. 홈 바로 시작도 휴대폰 기본 시계로 시작합니다.
+ await phone.evaluate(()=>{const c=JSON.parse(localStorage.getItem('md.cfg'))||{};c.omr='digital';localStorage.setItem('md.cfg',JSON.stringify(c));localStorage.setItem('md.seenWelcome','true');});
  await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('.examtop.watch-only');assert.equal(await phone.locator('#omr').count(),0);
- await phone.evaluate(()=>localStorage.removeItem('md.examRun'));await phone.goto('http://localhost/#setup');await phone.reload();await phone.waitForSelector('#f');
+ // 이전 버전에서 직접 선택한 기기 설정은 홈 바로 시작에도 복원합니다.
+ await phone.evaluate(()=>{localStorage.removeItem('md.examRun');localStorage.setItem('suneung-siljeon-answer-mode-phone','digital');});
+ await phone.goto('http://localhost/#home');await phone.reload();await phone.waitForSelector('#quick-go');await phone.locator('#quick-go').tap();await phone.waitForSelector('#omr');assert.equal(await phone.locator('.examtop.watch-only').count(),0);
+ await phone.evaluate(()=>{localStorage.removeItem('md.examRun');localStorage.removeItem('suneung-siljeon-answer-mode-phone');});await phone.goto('http://localhost/#setup');await phone.reload();await phone.waitForSelector('#f');
  await phone.selectOption('[name=omr]','paper');
  assert.match(await phone.locator('#exam-summary').innerText(),/OMR 없음/);await audit(phone,'휴대폰 설정');
  await phone.locator('#f [type=submit]').tap();await phone.waitForSelector('.examtop.watch-only');

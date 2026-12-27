@@ -27,7 +27,7 @@ export { oddNames, parseRoster } from './academy-paste.js';
 // 이름이 하나뿐이면 이름 그대로예요. { 학생id: '김민준 (중2)' }
 // 나눠 주는 답안지(shared)에는 다른 학생이 볼 수 있으므로 연락처 숫자를 쓰지 않아요. 이름·학년 칸에 잘못 들어간 전화번호도 빼요
 const noTel = t => t.replace(/[\s(]*\+?\d(?:[\s().-]*\d){7,}\)?/g, '').trim();
-export function nameLabels(st, shared = false) {
+function baseNameLabels(st, shared = false) {
   const by = new Map(), out = {}, safe = v => (shared ? noTel(String(v || '')) : String(v || '').trim());
   for (const s of st || []) { const k = safe(s.name).replace(/\s+/g, '').toLowerCase(); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
   for (const g of by.values()) {
@@ -36,6 +36,22 @@ export function nameLabels(st, shared = false) {
     const ids = g.map(s => String(s.id)).sort();
     const v = uniq(s => safe(s.grade)) || (!shared && uniq(s => (/\d{4}$/.exec(String(s.parent_contact || '').replace(/\D/g, '')) || [''])[0])) || g.map(s => String.fromCharCode(65 + ids.indexOf(String(s.id)) % 26));
     g.forEach((s, i) => { out[s.id] = `${shared ? safe(s.name) : s.name} (${v[i]})`; });
+  }
+  return out;
+}
+// A generated suffix can collide with another student's literal name, or
+// with a different public/private label. Old printed labels also wrap at
+// 26. Keep ordinary labels unchanged but give every colliding current row
+// a distinct, stable suffix without introducing contact information.
+const labelKey=v=>String(v||'').replace(/[０-９－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/[①-⑨]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x245f)).replace(/\s+/g,'').toLowerCase();
+export function nameLabels(st,shared=false,legacy=false){
+  const out=baseNameLabels(st,shared);if(legacy)return out;
+  const other=baseNameLabels(st,!shared),aliases=new Map(),rows=st||[],ids=rows.map(s=>String(s.id)).sort();
+  const add=(v,id)=>{const k=labelKey(v),set=aliases.get(k)||new Set();set.add(id);aliases.set(k,set);};
+  for(const s of rows){add(s.name,s.id);add(out[s.id],s.id);add(other[s.id],s.id);}
+  for(const s of rows){const old=out[s.id],k=labelKey(old);if((aliases.get(k)?.size||0)<2)continue;const ordinal=ids.indexOf(String(s.id))+1;let attempt=0,label;
+    do{label=`${old} · 구분 ${ordinal}${attempt?`-${attempt}`:''}`;attempt++;}while(aliases.has(labelKey(label)));
+    out[s.id]=label;add(label,s.id);
   }
   return out;
 }

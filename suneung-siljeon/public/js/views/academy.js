@@ -158,7 +158,7 @@ async function orgPage() {
 
 async function classPage() {
   if (!location.hash.startsWith('#academy')) return;
-  const o = at.org, c = at.cls;
+  const o = at.org, c = at.cls,copyActor=A.rosterCopyActorGuard();
   const back = `<button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>`;
   const top = `<header class="head">${back}<h1>${esc(c.name)}</h1><div><button class="link danger" id="acdelc">반 삭제</button></div></header>
   <div class="actabs"><button data-tab="roster" class="${at.tab === 'roster' ? 'on' : ''}" aria-pressed="${at.tab === 'roster'}">학생 명단</button><button data-tab="exams" class="${at.tab === 'exams' ? 'on' : ''}" aria-pressed="${at.tab === 'exams'}">시험·채점</button><button data-tab="parent" class="${at.tab === 'parent' ? 'on' : ''}" aria-pressed="${at.tab === 'parent'}">학부모 리포트</button><button data-tab="book" class="${at.tab === 'book' ? 'on' : ''}" aria-pressed="${at.tab === 'book'}">누적 성적표</button></div>`;
@@ -173,7 +173,7 @@ async function classPage() {
     [st, ex] = await Promise.all([A.roster(c.id), A.exams(c.id)]);
     if (at.tab === 'parent' || at.tab === 'book') pr = await loadClassResults(ex);
   } catch (e) { if (!stale(my)) loadFail(e, classPage); return; }
-  if (stale(my)) return;
+  if (stale(my)||!copyActor()) return;
   ex = [...ex].sort((a, b) => byExam(b, a)); // 최신 시험이 위로
   const body = at.tab === 'parent' ? parentListHtml(st, pr) : at.tab === 'book' ? bookHtml(st, pr, ex) : at.tab === 'roster' ? `
   <div class="card"><div class="dash-title"><h2>학생 <small>${st.length}명</small></h2></div>
@@ -190,7 +190,7 @@ async function classPage() {
   wireNav();
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = at.draft = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
-  if (at.tab === 'roster') wireMove({ org: o, cls: c, st });
+  if (at.tab === 'roster') wireMove({org:o,cls:c,st,current:()=>copyActor()&&!stale(my)&&at.org?.id===o.id&&at.cls?.id===c.id});
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');

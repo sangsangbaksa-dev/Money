@@ -10,6 +10,7 @@ const scopes = [...document.querySelectorAll('input[name=scope]')];
 const params = new URL(location.href).searchParams;
 const supplied = params.get('range');
 let scope = Object.hasOwn(labels, supplied) ? supplied : 'day5';
+let relativeNow = params.get('start') === 'now';
 const period = () => DAY(scope);
 const standard = () => period()[0].start;
 // 브라우저나 공유 주소가 초까지 붙여도("08:40:00") 시와 분만 씁니다.
@@ -18,6 +19,7 @@ const valid = time => validClock(hm(time));
 const toMinutes = time => clockMinutes(hm(time));
 const pad = k => String(k).padStart(2, '0');
 const clock = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+const nowClock = () => { const now = new Date(); return clock(now.getHours() * 60 + now.getMinutes()); };
 const display = m => (m >= 1440 ? '다음 날 ' : '') + clock(m);
 const span = m => Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '');
 
@@ -54,7 +56,7 @@ function render() {
   const launch = $('#practice-range');
   // 이 계획의 시작 시각은 표준 시각과 같더라도 명시적으로 전달해야 합니다.
   if (ok) {
-    practice.set('start', hm(input.value));
+    practice.set('start', relativeNow ? 'now' : hm(input.value));
     launch.href = './?' + practice.toString() + '#setup';
     launch.removeAttribute('aria-disabled');
   } else {
@@ -62,6 +64,9 @@ function render() {
     launch.setAttribute('aria-disabled', 'true');
   }
   $('#jump-title').textContent = labels[scope] + ' 실전 연습';
+  $('#jump-help').textContent = relativeNow
+    ? '예상 시간표는 지금 시각을 기준으로 계산합니다. 실전 설정은 직접 시작으로 열리며, 시험 시작을 눌러야 진행됩니다.'
+    : '선택한 오늘의 시작 시각이 실전 설정에 들어갑니다. 시각이 이미 지났으면 직접 시작하며, 시험 시작을 눌러야 진행됩니다.';
   if (!ok) {
     plan = null;
     $('#plan-end').textContent = '–';
@@ -73,7 +78,7 @@ function render() {
   plan = schedule();
   $('#plan-end').textContent = plan.end;
   $('#duration').textContent = '교시 사이 준비 포함 ' + plan.duration;
-  $('#origin').textContent = plan.custom ? '내 연습 시각 기준' : '시간표(안) · 일반 수험생';
+  $('#origin').textContent = relativeNow ? '지금 시각 기준 · 직접 시작' : plan.custom ? '내 연습 시각 기준' : '시간표(안) · 일반 수험생';
   $('#agenda-list').innerHTML = plan.rows.map(({ spec, brk, min, interval }) => spec ?
     `<div class="subject-row"><span>${spec.period}교시</span><b>${spec.name}</b>
       <span class="interval">${interval}</span><small>${spec.q}문항 · ${spec.min}분</small></div>` :
@@ -85,19 +90,17 @@ for (const radio of scopes) {
   radio.onchange = () => {
     const original = hm(input.value) === standard() || !valid(input.value);
     scope = radio.value;
-    if (original) input.value = standard();
+    if (relativeNow) input.value = nowClock();
+    else if (original) input.value = standard();
     render();
   };
 }
-input.value = valid(params.get('start')) ? hm(params.get('start')) : standard();
-input.addEventListener('input', render);
-input.addEventListener('change', render);
-$('#standard').onclick = () => { input.value = standard(); render(); };
-$('#start-now').onclick = () => {
-  const now = new Date();
-  input.value = clock(now.getHours() * 60 + now.getMinutes());
-  render();
-};
+input.value = relativeNow ? nowClock() : valid(params.get('start')) ? hm(params.get('start')) : standard();
+const explicitInput = () => { relativeNow = false; render(); };
+input.addEventListener('input', explicitInput);
+input.addEventListener('change', explicitInput);
+$('#standard').onclick = () => { relativeNow = false; input.value = standard(); render(); };
+$('#start-now').onclick = () => { relativeNow = true; input.value = nowClock(); render(); };
 $('#day-print').onclick = () => {
   if (!plan || printActive) return;
   printActive = true;

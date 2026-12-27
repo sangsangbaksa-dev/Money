@@ -80,10 +80,14 @@ const oneAns = (c, k) => { const v = [...new Set(parseAns(c, 9, k).filter(Boolea
 
 // txt와 명단(roster: [{id, name}])을 받아 누구에게 어떤 답을 넣을지 정해요
 export function parsePasted(txt, roster, n, k = 5) {
-  const count = Object.create(null), byKey = Object.create(null); // "constructor" 같은 이름이 명단에 있는 것처럼 보이지 않게
-  for (const s of roster || []) { const q = key(s.name); count[q] = (count[q] || 0) + 1; byKey[q] = s; }
-  // 같은 이름 학생은 화면·성적 CSV에 나오는 "김민준 (중2)"나 답안지에 찍힌 "김민준 (A)"로 적으면 누구인지 알 수 있어요
-  for (const names of [nameLabels(roster), nameLabels(roster, true)]) for (const s of roster || []) { const q = key(names[s.id]); if (!count[q]) { count[q] = 1; byKey[q] = s; } }
+  const count=Object.create(null),byKey=Object.create(null),aliases=new Map();
+  const addAlias=(name,s)=>{const q=key(name);if(!q)return;const rows=aliases.get(q)||new Map();rows.set(s.id,s);aliases.set(q,rows);};
+  for(const s of roster||[])addAlias(s.name,s);
+  // A literal name and a generated (or old printed) label can name two
+  // different students. Count distinct IDs across every representation;
+  // never prefer an existing literal name or the first generated alias.
+  for(const names of [nameLabels(roster),nameLabels(roster,true),nameLabels(roster,false,true),nameLabels(roster,true,true)])for(const s of roster||[])addAlias(names[s.id],s);
+  for(const [q,rows] of aliases){count[q]=rows.size;if(rows.size===1)byKey[q]=rows.values().next().value;}
   const lines = joinCells(fold(txt).split(/\r?\n/)).map(l => l.trimEnd()).filter(l => l.trim()).map(cut);
   let nameCol = -1, qCols = null, aCol = -1;
   // 머리글은 첫 줄이 아니어도 돼요(맨 위에 "1학기 중간고사" 같은 제목 줄). 그 위 줄은 머리글 없이 읽어요
@@ -151,7 +155,7 @@ export function pasteSummary(p, plan) {
   if (plan.changed) out.push(`바뀌는 학생 ${plan.changed}명`);
   if (plan.same) out.push(`이미 같은 답 ${plan.same}명`);
   if (p.unknown.length) out.push(`명단에 없는 이름: ${few(p.unknown)}`);
-  if (p.dup.length) out.push(`같은 이름이 둘: ${few(p.dup)} (직접 넣어 주세요)`);
+  if (p.dup.length) out.push(`같은 이름이 둘: ${few(p.dup)} (현재 명단의 구분 이름으로 다시 붙여 넣거나 직접 넣어 주세요)`);
   if (p.twice.length) out.push(`두 번 나온 이름: ${few(p.twice)} (아래 줄로 넣습니다)`);
   if (p.noAns.length) out.push(`답이 없는 줄: ${few(p.noAns)}`);
   if (p.over?.length) out.push(`답이 문항 수보다 많아 채우지 않는 줄: ${few(p.over)} (이름과 답 칸만 복사해 주세요)`);
