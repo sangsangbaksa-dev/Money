@@ -7,6 +7,8 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const timers = new Map();
 let now = 0, serial = 0;
 Date.now = () => now;
+// 오디오 시계·가상 타이머와 같은 단조 시계로 실제 타종 지연을 측정합니다.
+Object.defineProperty(globalThis, 'performance', { value: { now: () => now }, configurable: true });
 globalThis.setTimeout = (fn, delay) => {
   const id = ++serial;
   timers.set(id, { id, at: now + delay, fn });
@@ -42,7 +44,7 @@ function audioNode() {
     stop(at) { if (at == null && live.has(this)) this.finish(); },
     addEventListener(event, fn) { if (event === 'ended') handlers.push(fn); },
     start(at, offset, duration) {
-      starts.push({ name: this.buffer.name || 'tone', at: at - ctx.currentTime, offset, duration });
+      starts.push({ name: this.buffer.name || 'tone', at: at - ctx.currentTime, wall: now, offset, duration });
       this.finish = () => { live.delete(this); this.onended?.(); handlers.forEach(fn => fn()); };
       if (held) live.add(this); else queueMicrotask(this.finish);
     },
@@ -135,11 +137,13 @@ await announce('kor', cue('start'), { ...options, paper: .8 });
 assert.equal(cues().length, 0);
 assert.ok(requests.every(name => name.startsWith('page')));
 assert.ok(pages().length >= 22);
+assert.ok(pages()[0].at > .18 && pages()[0].at < .32, '지연 없는 첫 장의 자연스러운 간격');
 
 // 저장소 지연 이후에도 정상 본령·첫 장·음성 간격을 지킵니다.
 reset();
 setBroadcastLevel(65);
 await saveLevel();
+const atOpening = now;
 const opening = announce('kor', cue('start'), { ...options, paper: .8 });
 await advance(250);
 await opening;
@@ -147,10 +151,21 @@ assert.deepEqual(cues().map(s => s.name), ['tone', 'kor-start.mp3']);
 near(cues()[0].at, 0);
 near(cues()[0].duration, 3.47);
 near(cues()[1].at, 4.28);
-assert.ok(pages()[0].at > .18 && pages()[0].at < .32);
+// 저장소 확인으로 실제로 250ms 지났으므로 첫 장의 대기 시간을 최대 170ms 줄입니다.
+assert.equal(pages()[0].wall - atOpening, 250);
+assert.ok(pages()[0].at > .019 && pages()[0].at < .141, '지연분을 반영한 첫 장 간격');
+assert.ok((pages()[0].wall - atOpening) / 1000 + pages()[0].at < .4, '본령과 첫 장 시점');
 unblock(); await loading;
 assert.equal(broadcastLevel(), 65);
 near(gains.at(-1).value, .65 * .74);
+// 실제 본령 뒤 시작된 호출도 1.8초 안에서만 첫 소리를 냅니다. 시계는 조작하지 않습니다.
+reset();
+await announce('kor', cue('start'), { ...options, voice: 'off', paper: .8, openingLag: 1500 });
+assert.ok(pages().length >= 22);
+assert.ok(1.5 + pages()[0].at < 1.8);
+reset();
+await announce('kor', cue('start'), { ...options, voice: 'off', paper: .8, openingLag: 1700 });
+assert.deepEqual(pages(), [], '이미 허용 지연을 넘긴 첫 장 재생 금지');
 for (const level of [0, 35]) {
   writer.adjustLevel(level);
   await writer.saveLevel();
