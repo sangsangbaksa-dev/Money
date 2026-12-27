@@ -93,6 +93,7 @@
 .exbody{display:grid;min-width:0}
 .exbody b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exbody small{font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exics{font-size:13px;line-height:1.5;color:var(--ink2)}
 .exdel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .exconf{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
 .exconf[hidden],.exdel [hidden]{display:none}
@@ -100,9 +101,12 @@
 .nextex{display:flex;align-items:center;gap:8px;min-width:0}
 .nextex b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 
-@media (max-width:400px){
+/* 단추가 두 개라 휴대폰에서는 이름 아래 줄에 둡니다. */
+@media (max-width:520px){
   .exi{grid-template-columns:56px minmax(0,1fr);row-gap:4px}
   .exdel{grid-column:2;justify-content:flex-start}
+}
+@media (max-width:400px){
   .rctbl th,.rctbl td{padding:8px 4px;font-size:13px}
   .heat{gap:3px}.hc{font-size:11px;border-radius:5px}
 }

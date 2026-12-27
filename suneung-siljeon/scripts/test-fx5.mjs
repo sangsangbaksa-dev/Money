@@ -61,8 +61,9 @@ await test('채점 결과: 날짜만 고르면 시험 일정에 과목 이름으
   const f = one('#nextdayf'), send = v => { one('#nextdayd').value = v; f.onsubmit({ preventDefault: noop }); const m = one('#nextdaym'); return m.innerHTML + m.textContent; };
   assert.equal(f.hidden, true); one('#nextday').onclick(); assert.equal(f.hidden, false);
   assert.match(send(''), /날짜를 골라 주세요/); assert.match(send(day(-1)), /오늘이나 그 뒤/); assert.equal(examList().length, 1);
-  assert.match(send(day(7)), /국어 시험을 일정에 넣었습니다/); assert.match(send(day(7)), /이미 시험 일정에 있는/);
+  assert.match(send(day(7)), /국어 시험을 일정에 넣었습니다[\s\S]*id="nextdaycal">휴대폰 달력에 넣기</); assert.match(send(day(7)), /이미 시험 일정에 있는/);
   assert.deepEqual(examList().map(x => [x.name, x.date]), [['국어', day(7)], ['6월 모의평가', day(100)]]); assert.equal(nextExam().name, '국어'); assert.ok(examList()[0].id);
+  assert.match(send(day(0)), /일정에 넣었습니다/); assert.doesNotMatch(one('#nextdaym').innerHTML, /nextdaycal/, '오늘 시험은 달력에 넣지 않음');
 });
 await test('채점 결과 화면에 "다음 시험 날짜 잡기"가 있고, 채점할 과목이 남았으면 숨김', async () => {
   const { resultView } = await import('../public/js/exam/score.js'), show = run => { S.run = run; html = ''; seen = {}; fixed['#cutbox'] = el({ querySelector: () => el({ elements: Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['c' + (i + 1), el()])) }) }); put('records', [rec()]); resultView(rec()); delete fixed['#cutbox']; return html; };

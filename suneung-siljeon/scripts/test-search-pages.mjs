@@ -7,13 +7,14 @@ import { checkTime, fitAnswer, gradeTime, hours, wireFit, wireGradeTime } from '
 import { ID_PRINT, sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
 import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
+import { DEMO, wireFlyer } from '../public/intro/academy-flyer.js';
 import { openPrint, wireCopy } from '../public/intro/print-help.js';
 import { cueOf } from '../public/intro/sound-page.js';
 
 const BASE = 'https://suneungsiljeon.vercel.app/', pub = new URL('../public/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, pub), 'utf8'), has = f => fs.existsSync(new URL(f, pub));
-const PAGES = ['omr.html', '2028.html', 'sound.html', 'academy.html'], HAND = 'handout.html', INTRO = 'intro.html'; // 안내지는 학원이 여는 페이지라 검색에 내지 않습니다
-const html = Object.fromEntries([...PAGES, HAND, INTRO].map(f => [f, read(f)]));
+const PAGES = ['omr.html', '2028.html', 'sound.html', 'academy.html'], HAND = 'handout.html', FLYER = 'academy-flyer.html', INTRO = 'intro.html'; // 안내지와 원장님께 보여 줄 한 장은 학원이 여는 페이지라 검색에 내지 않습니다
+const html = Object.fromEntries([...PAGES, HAND, FLYER, INTRO].map(f => [f, read(f)]));
 const plain = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const body = s => plain(s.slice(s.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, ''));
 const reg = read('js/main.js').split('registerViews({')[1].split('addTool(')[0]; // 첫 줄은 이름만, 다음 줄부터는 '이름: 함수'
@@ -72,7 +73,7 @@ for (const f of PAGES) {
   assert.deepEqual(ld[0].mainEntity.map(q => [q.name, q.acceptedAnswer.text]), shown, f + ' 화면과 JSON-LD의 질문');
 
 }
-for (const f of [...PAGES, HAND, INTRO]) {
+for (const f of [...PAGES, HAND, FLYER, INTRO]) {
   const s = html[f];
   // 스타일·스크립트·그림 파일이 있습니다.
   for (const [, u] of s.matchAll(/<(?:link|script|img)\b[^>]*\b(?:href|src)="([^"]+)"/g)) if (!/^https?:/.test(u)) assert.ok(has(u.split('?')[0]), `${f} 자산 ${u}`);
@@ -99,7 +100,7 @@ const omr = html['omr.html'];
 assert.doesNotMatch(omr, /href="pdf\/|내신|마킹데이/); // 옛 이름과 옛 배열로 된 PDF를 주지 않습니다
 assert.match(omr, /한국교육과정평가원의 공식 답안지가 아닙니다/);
 // 바깥에서 받는 글꼴·스크립트·이미지가 없습니다.
-for (const f of ['omr.html', 'sound.html', HAND]) assert.doesNotMatch(html[f], /<(?:script|img)\b[^>]*src="https?:|<link\b[^>]*rel="(?:stylesheet|preconnect|preload)"[^>]*href="https?:|@import/, f);
+for (const f of ['omr.html', 'sound.html', HAND, FLYER]) assert.doesNotMatch(html[f], /<(?:script|img)\b[^>]*src="https?:|<link\b[^>]*rel="(?:stylesheet|preconnect|preload)"[^>]*href="https?:|@import/, f);
 // 문항 배열: 과목·학년도별 문항 수, 객관식·단답형 번호
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), at = (y, k) => sheetSpec(y, k);
 assert.deepEqual(sheetSpecs('y28').map(s => [s.name, s.q]), [['국어', 45], ['수학', 30], ['영어', 45], ['한국사', 20], ['통합사회', 25], ['통합과학', 25], ['제2외국어/한문', 20]]);
@@ -242,6 +243,28 @@ assert.match(hand, /홈에서 과목만 고르고 '시험 시작'을/); assert.m
 for (const label of ['시계·방송만', '예비령부터', '본령 전 대기', '시험 화면']) assert.ok(hand.includes(label) && read('js/exam/setup.js').includes(label), '안내지에 적은 설정 이름 ' + label);
 for (const label of ['틀린 번호만 고르기']) assert.ok(hand.includes(label) && read('js/exam/score.js').includes(label), '안내지에 적은 채점 이름 ' + label);
 
+// ───── 원장님께 보여 줄 한 장 ─────
+// 학원용 안내(academy.html)에 있는 사실만 적습니다. 가격, 연락처, 운영자 이름은 넣지 않습니다.
+{
+  const fly = html[FLYER], ac = html['academy.html'], sheet = fly.slice(fly.indexOf('<article'), fly.indexOf('</article>')), list = [...sheet.matchAll(/<[uo]l[^>]*>([\s\S]*?)<\/[uo]l>/g)].map(m => [...m[1].matchAll(/<li><b>([^<]+)<\/b>/g)].map(x => x[1]));
+  assert.match(fly, /<meta name="robots" content="noindex">/); assert.ok(!read('sitemap.xml').includes(FLYER));
+  assert.equal((ac.match(/href="academy-flyer\.html"/g) || []).length, 1); assert.ok(ac.indexOf('href="academy-flyer.html"') > ac.indexOf('<footer'), '학원 소개의 첫 화면이 아니라 맨 아래에서 엽니다');
+  assert.deepEqual(list.map(l => l.length), [3, 4, 4]);
+  assert.deepEqual(list[1], [...ac.match(/<h2 id="lack">[\s\S]*?<\/dl>/)[0].matchAll(/<dt>([^<]+)</g)].map(m => m[1]), '아직 안 되는 것');
+  assert.deepEqual(list[2], [...ac.match(/<ol class="steps">[\s\S]*?<\/ol>/)[0].matchAll(/<h3>([^<]+)</g)].map(m => m[1]), '해 보는 순서');
+  // 저장하는 것과 하지 않는 것은 학원용 안내의 표와 같습니다.
+  const [yes, no] = [...sheet.matchAll(/<th scope="row">[^<]+<\/th><td>([^<]+)</g)].map(m => m[1].replace('(비워 두어도 됩니다)', '').split('. ')), rows = [...ac.match(/<table class="data">[\s\S]*?<\/table>/)[0].matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)</g)];
+  assert.deepEqual(yes, rows.map(m => m[1])); assert.deepEqual(no, rows.map(m => m[2]).filter(Boolean));
+  for (const t of ['시범 운영 기간에는 무료이고 결제 수단을 받지 않습니다.', '학생 이름이 찍힌 OMR 답안지를 인쇄해 나눠 줍니다. 걷은 답안지를 휴대폰으로 찍으면 채점하고, 반 성적표와 학부모 리포트를 만듭니다.', '두 회사의 서버는 해외에 있을 수 있습니다']) assert.ok(sheet.includes(t) && ac.includes(t), t);
+  assert.doesNotMatch(body(fly), /\d\s*(?:만\s*)?원(?![장가-힣])|만원|010|@|대표|문의/);
+  // QR과 글로 적은 주소는 같은 예시 반이고, 학원용 안내에도 같은 링크가 있습니다.
+  assert.ok(sheet.includes(`<b>suneungsiljeon.vercel.app/${DEMO}</b>`) && ac.includes(`href="/${DEMO}">사진 채점<`)); assert.match(read('js/views/academy-demo.js'), /get\('demo'\)/);
+  assert.match(qrSVG(DEMO, '가'), /aria-label="가"/); assert.notEqual(qrSVG(DEMO), qrSVG(START));
+  assert.match(fly, /@page\{size:A4 portrait/); assert.doesNotMatch(read('intro/academy-flyer.js'), /localStorage|fetch\(|sendBeacon/);
+  const ids = {}; let printed = 0; wireFlyer({ getElementById: k => (ids[k] ||= {}) }, () => { printed++; }); ids['flyer-print'].onclick();
+  assert.equal(printed, 1); assert.match(ids['f-qr'].innerHTML, /예시 반 사진 채점 주소 QR/);
+}
+
 // ───── 소개 첫 화면 ─────
 {
   const intro = html[INTRO], main = intro.slice(intro.indexOf('<main'), intro.indexOf('</main>'));
@@ -270,7 +293,7 @@ assert.ok(['kor', 'eng', 'hist', 'math'].every(same) && !['tam1', 'lang2'].some(
 assert.match(html['2028.html'], /국어, 영어, 한국사는 문항 수와 시간이 2028학년도와 같습니다/); assert.match(read('js/exam/setup.js'), /수능 체제 <select name="sys">[\s\S]{0,120}'2027까지/);
 
 // 인쇄가 되지 않는 앱 안의 브라우저: 인쇄가 시작됐다는 신호가 없을 때만 주소 복사를 보여 줍니다.
-for (const f of ['omr.html', HAND]) { assert.ok(html[f].includes(`<b>suneungsiljeon.vercel.app/${f}</b>`), f); assert.match(html[f], /id="print-help" hidden/); }
+for (const f of ['omr.html', HAND, FLYER]) { assert.ok(html[f].includes(`<b>suneungsiljeon.vercel.app/${f}</b>`), f); assert.match(html[f], /id="print-help" hidden/); }
 {
   const t = new EventTarget(), wait = ms => new Promise(r => setTimeout(r, ms)), help = { hidden: true };
   globalThis.addEventListener = t.addEventListener.bind(t); globalThis.removeEventListener = t.removeEventListener.bind(t);
@@ -286,13 +309,13 @@ for (const f of ['omr.html', HAND]) { assert.ok(html[f].includes(`<b>suneungsilj
 // v368을 설치한 사람이 새 페이지를 열면 페이지와 새 파일은 서버에서, 그때 이미 있던 파일은 v368 저장본에서 옵니다(sw.js).
 // 옛 저장본에 없는 이름을 부르면 페이지 전체가 멈추므로(답안지 미리보기가 비고 인쇄 단추가 안 눌림), 옛 파일에서는 그때도 있던 이름만 씁니다.
 const V368 = { './public-page.js': ['publicPage'], './qr.js': ['drawCode'], './trial-audio.js': ['playTrialAudio', 'stopTrialAudio'], '../js/domain/data.js': ['subjectSpec'], '../js/lib/noise.js': ['ac', 'previewSound', 'stopPreview'], '../js/lib/noise-synth.js': ['roomIR'], '../js/lib/practice-voice.js': ['followURL', 'practiceURL', 'signal'] };
-const NEW = ['omr-print.js', 'omr-sheet.js', 'print-help.js', 'sound-page.js', 'handout.js', 'grade-time.js'];
+const NEW = ['omr-print.js', 'omr-sheet.js', 'print-help.js', 'sound-page.js', 'handout.js', 'academy-flyer.js', 'grade-time.js'];
 for (const f of NEW) for (const [, names, from] of read('intro/' + f).matchAll(/^import \{([^}]+)\} from '([^']+)';/gm)) {
   if (NEW.includes(from.slice(2))) continue;
   assert.ok(V368[from], `${f} → ${from}: 옛 저장본에 있는 파일인지 확인하고 표에 적어 주세요`); for (const n of names.split(',').map(x => x.trim())) assert.ok(V368[from].includes(n), `${f}이 옛 ${from}에 없는 ${n}을 부름`);
 }
 // 공개 페이지를 열어 둔 탭도 새 버전으로 바꿔도 되는지 묻는 말에 답합니다. 답하지 않으면 그 탭을 닫을 때까지 앱이 옛 버전에 머뭅니다.
-for (const f of ['omr-print.js', 'sound-page.js', 'handout.js', 'grade-time.js']) assert.match(read('intro/' + f), /publicPage\(/, f);
+for (const f of ['omr-print.js', 'sound-page.js', 'handout.js', 'academy-flyer.js', 'grade-time.js']) assert.match(read('intro/' + f), /publicPage\(/, f);
 
 // 앱 주소를 처음 여는 사람: 자리를 정한 주소(#…, 연습·로그인·인증 주소)는 앱이 열고, 그냥 온 사람만 소개로 갑니다. 설치한 앱과 기록이 있는 사람은 늘 앱입니다.
 {
