@@ -125,7 +125,26 @@ export function renderCutEditor(container, rec, onSave) {
   </form>`;
   const form = container.querySelector('form'), out = container.querySelector('.cutres');
   const stale=()=>{out.className='cutres bad';out.textContent='다른 화면에서 시험 점수나 등급컷 또는 계정이 바뀌었습니다. 입력한 컷을 보관하고 기록을 다시 열어 확인해 주세요.';form.querySelector('[type=submit]').disabled=true;return {c:[],g:null,bad:true};};
-  const failed=()=>{out.className='cutres bad';out.textContent='등급컷을 기기에 저장하지 못했습니다. 입력한 값은 유지합니다. 저장 공간을 확인해 주세요.';return null;};
+  const failed=(rollback=true)=>{out.className='cutres bad';out.textContent=rollback?'등급컷을 기기에 저장하지 못했습니다. 입력한 값은 유지합니다. 저장 공간을 확인해 주세요.':'등급컷 저장과 일부 복구에 실패했습니다. 이 화면을 닫지 말고 기록을 백업해 주세요.';return null;};
+  // Cuts and the recorded grade are one change. If the record write fails,
+  // roll the cuts back too: a reload must not show a mismatched grade.
+  const persist=(grade,cuts)=>{
+    if(!current()){stale();return false;}
+    const rows=store.get('records',[]),oldCuts=store.get('cuts',{}),next=Object.assign(Object.create(null),isObj(oldCuts)?oldCuts:{});
+    if(!Array.isArray(rows)||!current()){stale();return false;}
+    if(cuts?.some(v=>v!==null))next[rec.id]=cuts;else delete next[rec.id];
+    const updated=rows.map(r=>String(r?.id)===String(rec.id)?{...r,grade:grade??null,editAt:Math.max(Date.now(),(fin(r.editAt)?+r.editAt:0)+1)}:r);
+    if(typeof store.restore==='function'){
+      const result=store.restore([['md.cuts',JSON.stringify(next)],['md.records',JSON.stringify(updated)]],{flushMemory:false});
+      if(!result.ok){failed(result.rollback);return false;}
+    }else{
+      // Standalone widget / injected minimal store: preserve its prior
+      // cuts if the second durable write is unavailable.
+      if(store.set('cuts',next,{durable:true})===false){failed();return false;}
+      if(store.set('records',updated,{durable:true})===false){failed(store.set('cuts',oldCuts,{durable:true})!==false);return false;}
+    }
+    return true;
+  };
   const read = () => [...Array(8)].map((_, i) => { const v = form.elements['c' + (i + 1)].value.trim(); return v === '' || !Number.isFinite(+v) ? null : +v; });
   const show = () => {
     if(!current())return stale();
@@ -139,21 +158,19 @@ export function renderCutEditor(container, rec, onSave) {
   form.onsubmit = e => {
     e.preventDefault();
     const { c, g, bad } = show(); if (bad) return null;
-    if(!current())return stale();const all=store.get('cuts',{}),next=isObj(all)?{...all}:{};
-    if(c.some(v=>v!==null))next[rec.id]=c;else delete next[rec.id];
-    if(store.set('cuts',next,{durable:true})===false)return failed();
-    if(!sameRecord())return stale();
-    out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
-    // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요
+    // 컷만으로 등급이 안 정해지면 직접 적어 둔 등급은 그대로 두고, 전 컷으로 계산해 둔 등급은 지워요.
     const typed = fin(rec.grade) && +rec.grade !== gradeFromCuts(rec.score, saved) ? rec.grade : null;
-    onSave?.(g ?? typed, c);
+    const grade=g??typed;
+    if(!persist(grade,c))return null;
+    out.textContent = g ? `저장했습니다 · ${g}등급` : '저장했습니다';
+    onSave?.(grade,c);
     return g;
   };
   form.onclick = e => {
     if (!e.target.closest('[data-clear]')) return;
-    if(!current())return stale();const all=store.get('cuts',{});if(isObj(all)){const next={...all};delete next[rec.id];if(store.set('cuts',next,{durable:true})===false)return failed();}
-    if(!sameRecord())return stale();renderCutEditor(container,rec,onSave);
-    onSave?.(null, null);
+    if(!persist(null,null))return;
+    if(onSave)onSave(null,null);
+    else renderCutEditor(container,{...rec,grade:null},onSave);
   };
   show();
 }

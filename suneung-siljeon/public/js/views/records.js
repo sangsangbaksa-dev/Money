@@ -3,7 +3,7 @@ import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
-import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setGrade, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
+import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
@@ -105,7 +105,6 @@ export function records() {
   const displayedById = new Map(all.map(r => [String(r.id), r]));
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
   $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = displayedById.get(el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
-    setGrade(r.id, g);
     // 다시 그리면 접히니까, 저장 결과가 보이게 같은 기록을 다시 펼쳐요
     const y = scrollY; records();
     const open = $$('details.rec').find(d => $('[data-cut]', d).dataset.cut === String(r.id));
