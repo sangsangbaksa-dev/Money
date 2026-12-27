@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {lapLabels} from '../public/js/exam/timing.js';
+const names=(...q)=>lapLabels(q.map((q,i)=>({q,t:(i+1)*30})));
+assert.deepEqual(names(null,10,15),['구간 1','10번까지','11~15번']);
+assert.deepEqual(names(10,15,null,20,23),['1~10번','11~15번','구간 3','20번까지','21~23번']);
+assert.deepEqual(names(10,10,8,12),['1~10번','10번까지','8번까지','9~12번']);
+assert.deepEqual(names(null,null,5,5,1,2),['구간 1','구간 2','5번까지','5번까지','1번까지','2~2번']);
+assert.deepEqual(names('10','bad',15,0,true,16),['1~10번','구간 2','15번까지','구간 4','구간 5','16번까지']);
+assert.deepEqual(lapLabels([{q:null,t:30},{end:1,t:40}]),['구간 1','마지막']);
+assert.deepEqual(lapLabels([{q:10,t:30},{q:null,t:40},{end:1,t:50}]),['1~10번','구간 2','나머지 시간']);
+const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('../public/',import.meta.url));
+const browser=await chromium.launch({args:['--mute-audio']});
+try{
+ const p=await browser.newPage({viewport:{width:390,height:844},screen:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block',timezoneId:'Asia/Seoul'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
+ await p.addInitScript(()=>{localStorage.setItem('md.mig','1');localStorage.setItem('md.seenWelcome','true');if(!localStorage.getItem('md.cfg'))localStorage.setItem('md.cfg',JSON.stringify({sys:'y28',scope:'one',subject:'kor',voice:'off',noise:'off',prep:'0'}));});
+ const start=Date.parse('2026-12-27T12:00:00+09:00');await p.clock.setFixedTime(new Date(start));
+ const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.queue[0]),tap=s=>p.locator(s).tap();
+ await p.goto('http://localhost/#setup');await p.waitForSelector('#f');assert.equal(await p.inputValue('[name=omr]'),'paper');await tap('#f [type=submit]');await p.waitForSelector('.watch-only');assert.equal((await read()).t0,start);
+ const take=async(t,q)=>{await p.clock.setFixedTime(new Date(start+t*1000));await tap('#lap');await p.waitForSelector('#lapq');if(q===null)await tap('.lapbox [data-x]');else{await p.fill('#lapq',String(q));await tap('.lapbox [type=submit]');}};
+ await take(30,null);await take(60,10);await take(75,15);
+ const laps=[{t:30,q:null},{t:60,q:10},{t:75,q:15}],before=await read();assert.deepEqual(before.laps,laps);assert.deepEqual(before.marks,{});
+ await p.clock.setFixedTime(new Date(start+90_000));await tap('#submit');await tap('.dlg [data-a="1"]');await p.waitForSelector('#mine');await p.fill('#mine','1'.repeat(45));await p.fill('#paste','1'.repeat(45));await tap('#grade-btn');await p.waitForSelector('.scorebig');
+ await tap('.rf-time summary');const rows=await p.locator('.lapres .goalrow').evaluateAll(rows=>rows.map(r=>[r.querySelector('span').textContent,r.querySelector('b').textContent]));
+ assert.deepEqual(rows,[['구간 1','00:30'],['10번까지','00:30'],['11~15번','00:15'],['나머지 시간','00:15']]);
+ const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).at(-1));assert.deepEqual(record.laps,laps);assert.equal(record.used,90);assert.equal(record.right,45);assert.equal(record.score,100);assert.deepEqual(errors,[]);
+ console.log('LAP LABEL EVIDENCE OK: unknown boundary, repeated/decreasing, real phone watch-only result and exact durable durations');
+}finally{await browser.close();}
