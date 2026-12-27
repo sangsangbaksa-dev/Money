@@ -1,3 +1,5 @@
+import {rawRecordLedger} from '../lib/exam-record.js';
+import {gradeCommitState} from './grade-commit.js';
 // 기기에만 남기는 시험 임시 저장본. 다른 계정이나 다른 탭의 답안을 덮어쓰지 않습니다.
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
@@ -61,11 +63,10 @@ export async function canStart(trigger) {
   try {
     const saved = JSON.parse(snapshot)?.run;
     if (saved && ownRun(saved) && Array.isArray(saved.queue) && Array.isArray(saved.done)) {
-      // A committed record (or explicit deletion) is not an ungraded draft;
-      // the last cleanup write may have failed after the record was saved.
-      const rows = store.get('records', []), deleted = store.get('deleted', []);
-      const ids = new Set([...(Array.isArray(rows) ? rows.map(r => r?.id) : []), ...(Array.isArray(deleted) ? deleted : [])]);
-      storedPending = pendingRun({ ...saved, done: saved.done.filter(s => !s?.recordId || !ids.has(s.recordId)) });
+      // A bare record ID or deletion marker does not prove this answer
+      // was graded; preserve the replacement confirmation for collisions.
+      const ledger=rawRecordLedger(store),deleted=store.get('deleted',[]);
+      storedPending=pendingRun({...saved,done:saved.done.filter(s=>gradeCommitState(saved,s,ledger,deleted).kind!=='committed')});
     }
   } catch {}
   // Defensive: even if a view lost its in-memory run, the durable pending
