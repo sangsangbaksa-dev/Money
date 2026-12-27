@@ -66,13 +66,22 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
 
 // ── 복기 답 저장: 직접 쓴 메모(빈 줄 포함)는 그대로, 같은 질문의 복기 줄만 바뀜 ──
 {
-  const saveReflect = fn('exam/reflect.js', 'saveReflect', { store, isObj, setNote });
+  const saveReflect = fn('exam/reflect.js', 'saveReflect', { setNote, readNote: id => mem.notes?.[id] || {} });
   const rec = { id: 'r1' };
   mem.notes = { 'r1:3': { memo: '부호 실수\n\n다음엔 검산' } };
   assert.equal(saveReflect(rec, 3, '왜 ②를 골랐나요?', '그래프를 거꾸로 읽음'), true);
   assert.equal(mem.notes['r1:3'].memo, '부호 실수\n\n다음엔 검산\n[복기] 왜 ②를 골랐나요? → 그래프를 거꾸로 읽음');
   saveReflect(rec, 3, '왜 ②를 골랐나요?', '조건을 놓침');
   assert.equal(mem.notes['r1:3'].memo, '부호 실수\n\n다음엔 검산\n[복기] 왜 ②를 골랐나요? → 조건을 놓침');
+  const prefix='이 문제를 처음 읽었을 때 어떤 조건을 먼저 확인했나요? ';
+  mem.notes={};
+  saveReflect(rec,3,prefix+'그래프', '기울기');
+  saveReflect(rec,3,prefix+'선택지', '부호');
+  assert.match(mem.notes['r1:3'].memo,/그래프 → 기울기/,'서로 다른 질문이 같은 앞부분을 공유해도 이전 복기 보존');
+  assert.match(mem.notes['r1:3'].memo,/선택지 → 부호/);
+  saveReflect(rec,3,prefix+'그래프','절편');
+  assert.match(mem.notes['r1:3'].memo,/그래프 → 절편/);assert.doesNotMatch(mem.notes['r1:3'].memo,/그래프 → 기울기/);
+  assert.match(mem.notes['r1:3'].memo,/선택지 → 부호/);
   mem.notes = {};
   saveReflect(rec, 4, '첫 질문', '답');
   assert.equal(mem.notes['r1:4'].memo, '[복기] 첫 질문 → 답', '빈 메모에서 시작하면 앞에 빈 줄이 없음');
@@ -81,6 +90,9 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
   assert.equal(mem.notes['r1:5'].memo, '[복기] 질문 → 답');
   mem.notes = { 'r1:6': { memo: 'x'.repeat(395) } };
   assert.equal(saveReflect(rec, 6, '질문', '답'), false, '메모가 가득 차면 저장하지 않음');
+  mem.notes = { 'r1:8': { memo: 'x'.repeat(350) } };
+  assert.equal(saveReflect(rec, 8, '질문', '답'.repeat(100)), false, '답을 자르면서 저장했다고 말하지 않음');
+  assert.equal(mem.notes['r1:8'].memo, 'x'.repeat(350));
 }
 // ── 코치 자료: 0초 문항은 시간 함정에서 빠짐, 잘못된 번호는 무시 ──
 {

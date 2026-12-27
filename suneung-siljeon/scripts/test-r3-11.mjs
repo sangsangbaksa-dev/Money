@@ -64,7 +64,7 @@ const setup = recId => {
 for (const typing of [false, true]) { // 복기 질문도 같음: 누른 버튼에 있던 초점만 새 질문으로 옮김
   const btn = el(), out = el({ isConnected: true }), document = { body: {}, activeElement: btn };
   let release; const wait = new Promise(r => { release = r; });
-  fn('exam/reflect.js', 'bindReflect', { askAI: () => wait, reflectPayload: () => ({}), esc: String, $$: () => [], document })(btn, out, { id: 'A', wrong: [{ q: 3 }] });
+  fn('exam/reflect.js', 'bindReflect', { askAI: () => wait, reflectPayload: () => ({wrong:[{q:3}]}), accountGuard: () => () => true, reflectBasis: () => 'fixture', freshReflect: () => true, esc: String, $$: () => [], document })(btn, out, { id: 'A', wrong: [{ q: 3 }] });
   const click = btn.onclick({ currentTarget: btn });
   if (typing) document.activeElement = { id: 'rmemo' };
   release({ questions: [{ q: 3, ask: '왜 골랐나요?' }] }); await click;
