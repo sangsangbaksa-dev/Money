@@ -46,7 +46,13 @@ try {
     assert.equal(await p.textContent('#duration'), '교시 사이 준비 포함 ' + duration[range]);
     assert.equal((await intervals()).length, { day5: 7, day: 6, fourth: 3 }[range]);
     const params = new URLSearchParams({ practice: range, start: now ? 'now' : start });
-    assert.equal(await p.locator('#practice-range').evaluate(a => a.href), base + '/?' + params.toString() + '#setup');
+    const expected = base + '/?' + params.toString() + '#setup';
+    assert.equal(await p.locator('#practice-range').evaluate(a => a.href), expected);
+    assert.equal(await p.locator('.topline .compact[data-app]').evaluate(a => a.href), expected);
+    assert.equal(await p.isVisible('#lunch-note'), range !== 'fourth');
+    assert.equal(await p.locator('.topline nav [data-app]').evaluate(a => a.href), expected);
+    assert.equal(await p.getAttribute('#practice-range', 'aria-describedby'), 'jump-account');
+    assert.match(await p.innerText('#jump-account'), /응시와 채점에는 무료 학생 계정/);
   }
   async function image(name, height) {
     await p.evaluate(() => { window.drawn = []; });
@@ -89,7 +95,12 @@ try {
   assert.equal(await p.locator('.settings:visible, .jump-in:visible, #guide:visible').count(), 0);
   assert.equal(await p.locator('.subject-row:visible').count(), 7);
   await p.emulateMedia({ media: 'screen' });
+  await p.setViewportSize({ width: 360, height: 740 });
+  await p.click('.plan-edit');
+  await p.waitForFunction(() => document.activeElement?.id === 'set-title');
+  assert.ok((await p.locator('#set-title').boundingBox()).y < 200);
   await p.setViewportSize({ width: 768, height: 1024 });
+  assert.equal(await p.isVisible('.plan-edit'), false);
   await scope('day'); await verify('day', '08:40', '17:10');
   await image('day-0840', 1570);
   await scope('fourth'); await verify('fourth', '14:50', '17:10');
@@ -141,6 +152,8 @@ try {
   assert.equal(await p.getAttribute('#day-start', 'aria-invalid'), 'true');
   assert.equal(await p.getAttribute('#practice-range', 'href'), null);
   assert.equal(await p.getAttribute('#practice-range', 'aria-disabled'), 'true');
+  assert.equal(await p.getAttribute('.topline .compact', 'href'), '#day-start');
+  assert.equal(await p.getAttribute('.topline .compact', 'data-app'), null);
   assert.deepEqual(await intervals(), []);
   for (const id of ['day-save', 'day-copy', 'day-print', 'day-calendar']) assert.ok(await p.isDisabled('#' + id));
   await p.click('#standard'); await verify('fourth', '14:50', '17:10');

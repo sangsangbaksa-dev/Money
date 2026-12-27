@@ -18,6 +18,8 @@
 .planitem p{font-size:14px;margin-top:5px;line-height:1.5;font-variant-numeric:tabular-nums;text-wrap:pretty}
 .planitem b{font-weight:650;color:var(--ink)}
 .planitem b+span{font-size:13px;white-space:nowrap}
+.planitem .plannet{display:none}
+body.offline .planitem .plannet{display:block}
 .planitem b+span::before{content:"";display:inline-block;height:.82em;margin-inline:4px 8px;border-inline-start:1px solid var(--ink3);vertical-align:-.03em;opacity:.6}
 .planmeter{position:relative;display:block;width:100%;height:5px;border-radius:5px;background:var(--line);margin-top:9px}
 .planmeter i{display:block;height:100%;background:var(--acc);border-radius:inherit;transform-origin:left center}

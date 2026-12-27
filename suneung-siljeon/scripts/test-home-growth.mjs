@@ -92,6 +92,33 @@ try {
   assert.equal(await currentId(), id);
   assert.equal(JSON.parse(await get(pc, 'md.cfg')).omr, 'paper');
   assert.equal(await stale.locator('#omr').count(), 0);
+  // 다른 탭이 체제나 기기 화면을 바꾼 경우 최신 과목을 다시 고르기 전에 시작하지 않습니다.
+  const old = await open(true), edited = await old.context().newPage();
+  await old.tap('[data-pick=tam1]');
+  assert.match(await old.innerText('#start-sum'), /통합사회/);
+  await edited.goto(base + '/#setup');
+  await edited.selectOption('[name=sys]', 'y27');
+  await edited.waitForSelector('[name=korC]');
+  const updated = await get(edited, 'md.cfg');
+  const reselect = async () => {
+    await old.tap('#quick-go');
+    await old.waitForSelector('#quick-go:disabled');
+    assert.equal(await get(old, 'md.examRun'), null);
+    assert.equal(await get(old, 'md.cfg'), updated);
+    assert.equal(await old.locator('[data-pick][aria-pressed=true]').count(), 0);
+    assert.equal(await old.evaluate(() => document.activeElement.dataset.pick), 'tam1');
+    await old.keyboard.press('Enter');
+  };
+  await reselect();
+  assert.match(await old.innerText('.start-cap p'), /2027/);
+  assert.match(await old.innerText('#start-sum'), /생활과 윤리/);
+  await home(edited);
+  await edited.getByText('화면 OMR', { exact: true }).tap();
+  await reselect();
+  assert.equal(await mode(old), 'digital');
+  await old.tap('#quick-go'); await old.waitForSelector('#omr');
+  const selected = JSON.parse(await get(old, 'md.examRun')).run.queue[0];
+  assert.deepEqual([selected.title, selected.spec.q, selected.spec.min], ['생활과 윤리', 20, 30]);
   assert.deepEqual(errors, []);
   console.log('HOME OK · 터치와 키보드, 기기별 설정, 시험 화면, 취소 후 답안 재개와 다른 탭 보호');
 } finally {

@@ -116,6 +116,19 @@ try {
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll('.planpage a,.planpage button')].every(b => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth + 1)), true, width + 'px');
   }
+  // 이용 안내에서 시험 기록으로 옮긴 직후 과목을 골라도 전체 카드가 다시 움직이지 않습니다.
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.evaluate(async exam => {
+    localStorage.setItem('md.records', JSON.stringify([exam, { ...exam, id: '수학1', subject: '수학' }]));
+    (await import('./js/core/router.js')).go('records');
+  }, exam);
+  const names = () => p.locator('#app > *').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).animationName));
+  assert.ok((await names()).includes('mdRise'), '처음 도착할 때만 카드가 나타납니다.');
+  await p.locator('#app [data-s][aria-pressed=false]').first().evaluate(b => b.click());
+  assert.equal(await p.locator('#app.enter').count(), 1);
+  assert.ok(!(await names()).includes('mdRise'), '과목만 바꾸면 즉시 보입니다.');
+  await p.clock.fastForward(1650);
+  assert.ok(!(await names()).includes('viewfade'), '진입 종료 후에도 깜박이지 않습니다.');
   assert.deepEqual(errors, []);
   console.log('STUDENT PLAN OK · 주간 기록, 통계 제외, 자정, 구독 만료, 초점 복원, 모션과 작은 화면');
 } finally { await browser.close(); }

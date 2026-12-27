@@ -118,6 +118,35 @@ try {
   await page.evaluate(() => { location.hash = 'records'; });
   await card.waitFor({ state: 'detached' });
   assert.equal(unwantedSave, false);
+
+  // 틀린 문항마다 전체 노트·시험 목록을 다시 읽지 않습니다. 저장이나 캐시를 거치지 않은 실제 결과 화면으로 비교합니다.
+  const review = n => page.evaluate(async n => {
+    const { resultView } = await import('./js/exam/score.js');
+    const wrong = Array.from({ length: n }, (_, i) => ({ q: i + 1, a: '1', k: '3' }));
+    const rec = { id: 'study', date: '2026-12-27', title: '실전', subject: '국어', type: 'suneung', right: 45 - n, score: 0, max: 100, total: 45, used: 4200, wrong };
+    const notes = { 'study:1': { tags: ['계산 실수', '시간 부족', '계산 실수', '오류'], unit: '문장 <예시>' },
+      'study:45': { tags: 7, unit: '어휘' }, 'unrelated:1': { unit: '타 과목' } };
+    localStorage.setItem('md.records', JSON.stringify([rec, { ...rec, id: 'unrelated', subject: '한국사' }]));
+    localStorage.setItem('md.notes', JSON.stringify(notes));
+    const get = Storage.prototype.getItem, reads = { notes: 0, records: 0 };
+    try {
+      Storage.prototype.getItem = function(k) {
+        if (k === 'md.notes') reads.notes++;
+        if (k === 'md.records') reads.records++;
+        return get.call(this, k);
+      };
+      resultView(rec);
+    } finally { Storage.prototype.getItem = get; }
+    return reads;
+  }, n);
+  const one = await review(1), many = await review(45);
+  assert.deepEqual(many, one);
+  await page.click('.whyres summary');
+  assert.equal(await page.locator('.whyrow').count(), 45);
+  assert.deepEqual(await page.locator('.whyrow [data-tag][aria-pressed=true]').allTextContents(), ['계산 실수', '시간 부족']);
+  assert.equal(await page.inputValue('[data-unit="study:1"]'), '문장 <예시>');
+  assert.equal(await page.inputValue('[data-unit="study:45"]'), '어휘');
+  assert.deepEqual(await page.locator('#whyunits option').evaluateAll(els => els.map(e => e.value)), ['문장 <예시>', '어휘']);
   assert.deepEqual(errors, []);
   console.log('RESULT CARD OK · 선택 공개, 이미지 대조, 공유 거절과 취소, 기록 이동과 계정 전환');
 } finally { await browser.close(); }

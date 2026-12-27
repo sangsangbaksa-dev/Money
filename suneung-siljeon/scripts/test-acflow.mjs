@@ -11,7 +11,9 @@ let pass = 0; const ok = (name, v, more = '') => { assert.ok(v, name + ' ' + mor
 const FAKE = `
 const L = (k, d) => { try { return JSON.parse(localStorage.getItem('fake.' + k)) ?? d; } catch { return d; } }, W = (k, v) => localStorage.setItem('fake.' + k, JSON.stringify(v));
 const user = { id: 'u1', email: 'won@b.kr', user_metadata: { kind: 'academy', name: '원장' } }, id = () => 'x' + Math.random().toString(36).slice(2, 9);
-const q = t => { let op = 'select', body, fs = [], ord, one = 0, lim, conf, ret = false, rg; const ex = async () => { window.__calls = (window.__calls || 0) + 1; if (window.__down) throw new TypeError('Failed to fetch'); let d = L('t.' + t, []); const m = r => fs.every(f => f(r)); let out;
+const q = t => { let op = 'select', body, fs = [], ord, one = 0, lim, conf, ret = false, rg; const ex = async () => {
+  if (t === 'ac_results' && window.holdResults) await window.holdResults();
+  window.__calls = (window.__calls || 0) + 1; if (window.__down) throw new TypeError('Failed to fetch'); let d = L('t.' + t, []); const m = r => fs.every(f => f(r)); let out;
   if (op === 'insert') { const l = [].concat(body).map(x => ({ id: id(), created_at: new Date().toISOString(), ...x })); d.push(...l); W('t.' + t, d); out = l; }
   else if (op === 'upsert') { const ks = (conf || (t === 'user_data' ? 'key' : 'id')).split(','); out = []; for (const x of [].concat(body)) { const i = d.findIndex(r => ks.every(k => r[k] === x[k])); if (i < 0) { const n = { id: id(), ...x }; d.push(n); out.push(n); } else { d[i] = { ...d[i], ...x }; out.push(d[i]); } } W('t.' + t, d); }
   else if (op === 'update') { out = d.filter(m); out.forEach(r => Object.assign(r, body)); W('t.' + t, d); }
@@ -43,6 +45,42 @@ try {
   await p.click('#acback'); await p.waitForSelector('.dlg [data-a="0"]'); ok('다 적은 줄은 칸을 떠날 때 저장됐고, 덜 적은 줄이 남아 있으면 나가기 전에 물어봄', /답안 1개를/.test(await p.textContent('.dlg')));
   await p.click('.dlg [data-a="0"]'); ok('취소하면 입력한 답이 그대로', (await ins.nth(1).inputValue()) === '1352421355');
   await down(false); await p.click('#acsaveall'); await has('채점 3명'); assert.deepEqual((await saved()).sort((a, b) => a - b), [50, 90, 100]); ok('다시 저장하면 점수가 맞음', true);
+  ok('저장 후 화면 맨 위에서 반 요약 확인', await p.evaluate(() => scrollY === 0 && document.activeElement.tagName === 'H1'));
+  await p.locator('#acjump').press('Enter');
+  ok('학생별 성적표로 이동', await p.evaluate(() => document.activeElement.id === 'acstudents' && document.querySelector('[data-one]').getBoundingClientRect().top < innerHeight));
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: {
+    writeText: async text => { if (window.denyCopy) throw Error('blocked'); window.copyMatches = text === document.querySelector('#acresulttext').value; }
+  } }));
+  const first = p.locator('[data-one]').first(), student = await first.innerText();
+  await first.press('Enter');
+  await p.waitForSelector('#acresulttext');
+  const preview = await p.inputValue('#acresulttext');
+  ok('개인정보 없는 점수 미리보기, 자동 복사 없음', !preview.includes(student) && !preview.includes('단원평가') && !preview.includes('가상학원') &&
+    !/\d{3}[- ]?\d{3,4}[- ]?\d{4}/.test(preview) && preview.includes('점수 100점') && preview.includes('반 평균 80점') &&
+    await p.evaluate(() => !window.copyMatches && scrollY === 0 && !document.querySelector('#acones #acresulttext')));
+  await p.click('#acresultcopy');
+  ok('명시적으로 복사한 내용이 미리보기와 같음', await p.evaluate(() => window.copyMatches));
+  await p.evaluate(() => { window.denyCopy = true; });
+  await p.click('#acresultcopy');
+  ok('복사가 막히면 직접 복사할 글 선택', await p.evaluate(() => {
+    const box = document.activeElement;
+    return box.id === 'acresulttext' && box.selectionStart === 0 && box.selectionEnd === box.value.length;
+  }));
+  await p.evaluate(() => {
+    window.previousBox = document.querySelector('#acresulttext');
+    navigator.clipboard.writeText = () => new Promise((_, reject) => { window.rejectCopy = reject; });
+  });
+  await p.click('#acresultcopy');
+  await p.click('#acback');
+  await p.waitForSelector('[data-one]');
+  ok('학생별 성적표로 복귀할 때 초점 유지', await first.evaluate(el => document.activeElement === el));
+  await p.locator('[data-one]').last().click();
+  await p.waitForSelector('#acresulttext');
+  await p.evaluate(() => { window.rejectCopy(new Error('blocked')); });
+  ok('다음 학생을 열면 이전 안내문을 지우고 늦은 복사 거부로 초점을 빼앗지 않음', await p.evaluate(() =>
+    window.previousBox.value === '' && document.activeElement.tagName === 'H1' && document.querySelector('#acresulttext').value.includes('점수 50점')));
+  await p.click('#acback');
+  await p.waitForSelector('[data-one]');
   await p.click('#acback'); await p.click('[data-tab=book]'); await has('누적 성적표 시험 1개'); ok('저장한 뒤에는 묻지 않고 나가고, 누적 성적표에 반영', /반 평균 80/.test(await text()), await text());
   // 인쇄가 막힌 브라우저와 비동기 인쇄에서 일반 화면 복구 및 한 번씩 인쇄되는지 검증합니다.
   const checkPrint = async (sel, label) => {
@@ -67,6 +105,22 @@ try {
   await p.click('[data-tab=exams]'); await p.locator('.acrow, [data-x]').first().click(); await p.click('[data-xt=print]');await p.waitForSelector('#acdoprint');await checkPrint('#acdoprint','학생별 OMR');await p.click('[data-xt=scan]'); await p.waitForSelector('#acscanf', { state: 'attached' });
   await p.evaluate(() => { document.querySelector('#acscanl').innerHTML = '<div class="acscan" data-k="0"></div>'; }); await p.click('#acback'); await p.waitForSelector('.dlg [data-a="1"]'); ok('사진으로 읽은 답안지를 저장하지 않고 나가도 물어봄', /답안 1개를/.test(await p.textContent('.dlg'))); await p.click('.dlg [data-a="1"]'); await has('학생 명단');
   const row = await p.evaluate(() => [document.querySelector('.acrow b').getBoundingClientRect().height, document.querySelector('.acrow span').textContent]); ok('폰에서 시험 이름이 세로로 쪼개지지 않고 설명이 점으로 시작하지 않음', row[0] < 40 && !/^\s*·/.test(row[1]), row.join());
+  await p.locator('[data-x]').first().click();
+  await p.click('[data-xt=report]');
+  await p.locator('[data-one]').first().click();
+  await p.waitForSelector('#acresulttext');
+  await p.evaluate(() => {
+    window.holdResults = () => new Promise(resolve => { window.holdResults = null; window.finishResults = resolve; });
+  });
+  await p.click('#acback');
+  await p.waitForFunction(() => !!window.finishResults);
+  await p.evaluate(() => { location.hash = 'account'; });
+  await p.waitForSelector('body[data-view=account]');
+  await p.evaluate(() => { location.hash = 'academy'; });
+  await p.waitForSelector('[data-tab=exams]');
+  await p.evaluate(() => { window.finishResults(); return new Promise(done => setTimeout(done, 0)); });
+  ok('기존 성적표가 늦게 도착해도 돌아온 반 화면과 초점 유지', await p.evaluate(() =>
+    !!document.querySelector('[data-tab=exams]') && !document.querySelector('[data-one]') && !document.activeElement.matches('[data-one]')));
   await down(true); await p.click('[data-tab=exams]'); await p.click('[data-tab=book]'); await has('불러오지 못했습니다'); ok('불러오기 실패에 영어 오류가 섞이지 않음', !/fetch/i.test(await text()), await text());
   assert.deepEqual(errs, []); console.log(`ACFLOW OK (${pass})`);
 } finally { await browser.close(); srv.close(); }

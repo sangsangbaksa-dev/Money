@@ -3,7 +3,7 @@ import { ask, icon, printElementOnly, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
-import { ansStr, blankNote, fullAns, missOf, nameLabels, noKeyOf, parseAns, r1, rankOf, span, typeAnalysis } from '../domain/academy.js';
+import { ansStr, blankNote, fullAns, missOf, nameLabels, noKeyOf, PENDING_KEY, parseAns, r1, rankOf, span, typeAnalysis } from '../domain/academy.js';
 import { draftOf, keepDraft } from './academy-paste.js';
 import { openSheet, snapshot } from './academy-review.js';
 import { fileKeys } from './photo.js';
@@ -58,6 +58,8 @@ const weakTypes = me => (me?.weak.length ? `<h3>다시 볼 유형</h3><p>${me.we
 // S: classStats 결과, me: typeAnalysis가 만든 이 학생 줄(유형을 붙이지 않은 시험이면 없음)
 function oneHtml({ org, cls, exam: x, roster }, s, r, S, me) {
   const W = missOf(x, r), none = noKeyOf(x), keyed = x.n - none.length;
+  if (!keyed && none.length) return `<div class="card acone"><small>${esc(org.name)} · ${esc(cls.name)}</small>
+    <h2>${esc(s.name)}</h2><p>${esc(x.title)}</p><p>${PENDING_KEY}</p></div>`;
   return `<div class="card acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${[x.title, x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ')}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>

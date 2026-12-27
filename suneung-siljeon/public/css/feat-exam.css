@@ -144,7 +144,7 @@
 
 /* 시험 비교 */
 .ex-pick{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:end}
-.ex-swap{width:44px;height:44px}
+.ex-swap{width:44px;min-height:44px}
 .ex-recap{word-break:keep-all;overflow-wrap:anywhere}
 .ex-recap h3{margin:0;font-size:18px}
 .ex-recap .ex-note{margin-top:4px}
@@ -152,7 +152,7 @@
 .ex-recap li{display:grid;gap:2px;padding:10px 6px;text-align:center;border-radius:var(--r2);background:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
 .ex-recap time{font-size:13px;color:var(--ink2)}
 .ex-recap b{font-size:16px}
-@media (max-width:420px){.ex-pick{grid-template-columns:1fr}.ex-swap{justify-self:center;transform:rotate(90deg)}}
+@media (max-width:420px){.ex-pick{grid-template-columns:1fr}.ex-swap{justify-self:center}.ex-swap .ic{transform:rotate(90deg)}}
 .ex-ov{display:grid;gap:14px}
 @media (min-width:640px){.ex-ov{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ex-ov h4{margin:0 0 8px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:6px}

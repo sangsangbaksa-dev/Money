@@ -42,7 +42,8 @@ assert.equal(store.get('ex.grade')?.sems[0].name, '고1 1학기', '처음 학기
 {
   const { register: register2 } = await import('../public/js/views/feat/exam2.js');
   const tab = { dataset: { dt: 'tt' } }, page = { innerHTML: '' }, Real = Date;
-  register2({ ...api, app: page, $$: s => (s === '[data-dt]' ? [tab] : []), recs: () => [], goalsData: () => ({}), today: () => '2026-12-24' });
+  const { examComparison } = await import('../public/js/views/exam-compare.js');
+  register2({ ...api, examComparison, app: page, $$: s => (s === '[data-dt]' ? [tab] : []), recs: () => [], goalsData: () => ({}), today: () => '2026-12-24' });
   const at4pm = sys => {
     for (const k in mem) delete mem[k];
     if (sys) store.set('cfg', { sys });

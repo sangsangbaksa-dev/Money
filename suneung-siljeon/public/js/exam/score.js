@@ -16,7 +16,7 @@ export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib
 import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems, currentWrongItem } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
 import {eachWrongNumber} from '../lib/note-record.js';
-import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, targetMax } from '../widgets/stats.js';
+import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, cleanTags, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
 
 // 자주 쓰는 시험 이름. 연도는 학생이 직접 적어요
@@ -84,7 +84,7 @@ export function score() {
     ${sess.ce ? '' : `<div class="seg gradeseg" role="group" aria-label="채점 방법"><button type="button" data-gm="key">정답 입력</button><button type="button" data-gm="wrong">틀린 번호만 고르기</button></div>`}
     <div id="wrongmode" class="gradepane" hidden><p class="muted">종이에 채점했다면 틀린 번호만 누릅니다. 못 푼 번호도 함께 누릅니다.</p>${wrongPickMarkup(spec, picks)}<p class="sum" id="wrongsum" role="status"></p><label>직접 매긴 점수 (선택) <input id="ownscore" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="비우면 배점으로 계산"></label></div>
     <div id="keymode" class="gradepane">
-    ${sess.ce ? '' : keySourceMarkup()}
+    ${sess.ce ? '' : keySourceMarkup(sess.key, paper ? null : sess.marks?.form)}
     <p class="muted">정답을 한 줄로 입력하거나 정답표를 그대로 복사해 붙여 넣으세요.${short.length ? ' 단답형은 띄어쓰기로 구분합니다.' : ''}${other ? (spec.mathLayout === 'sample28' ? ' 2028 예시 배열(22~30번 단답형)로 채점합니다.' : ' 기출 배열(16~22번, 29~30번 단답형)로 채점합니다.') : ''} 아래 표에서 하나씩 고를 수도 있습니다.</p>
     <label>정답 한 번에 입력 <input id="paste" maxlength="8000" autocomplete="off" placeholder="${short.length ? '예: 13524 13524 13524 12 3 24' : '예: 13524 12345'}"></label>
     <div class="keyline"><small class="muted" id="keymsg" role="status">${sess.gradeDraft ? '입력하던 내용을 불러왔습니다' : ''}</small>${old && !sess.gradeDraft ? `<button type="button" class="btn sm" id="oldkey">지난번 ${esc(sess.title)} 정답 불러오기</button>` : ''}<button type="button" class="btn sm" id="keyclear">정답·배점 초기화</button></div>
@@ -571,9 +571,8 @@ function plusNudge(rec) {
   const why = capped ? `오늘 무료 실전쌤 ${AI_LIMIT}번을 모두 사용했습니다. 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.` : `시험 기록이 ${n}번 쌓였습니다. 플러스는 실전쌤을 하루 ${PLUS_AI}번까지 사용해 오답을 그날 모두 정리할 수 있습니다.`;
   return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 실전쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">플러스 보기</button><button class="btn" id="rplusx">닫기</button></div></div>`;
 }
-const unitOf = id => { const n = store.get('notes', {}); return String((isObj(n) && isObj(n[id]) && n[id].unit) || ''); };
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
-const pastUnits = subject => [...new Set(wrongItems().filter(w => w.rec.subject === subject && w.unit).map(w => w.unit))].slice(0, 40);
+const pastUnits = records => [...new Set(wrongItems(records).map(w => w.unit).filter(Boolean))].slice(0, 40);
 let clearMemoStatusWatch=()=>{};
 onNavigate(()=>clearMemoStatusWatch());
 // 답안지 순서대로 맞은 문항은 동그라미, 틀린 문항은 빗금. 새로 채점했을 때만 한 번 그려져요(css/exam.css)
@@ -600,6 +599,8 @@ export function resultView(rec, fresh = false, basis = '') {
   const notesBtn = rec.wrong.length ? `<button class="btn${step === 'notes' ? ' pri' : ''}" data-go="notes" id="tonotes">이 시험 오답 정리</button>` : '';
   const unknown = w => w.a === '-' && w.k === '?'; // 번호만 아는 문항
   const known = rec.wrong.filter(w => !unknown(w));
+  // 단원과 태그를 한 번에 읽습니다. 입력을 저장할 때는 해당 기록이 여전히 같은지 다시 확인합니다.
+  const shownWrong = new Map(wrongItems([rec]).map(item => [item.id, item]));
   app.innerHTML = head(`채점 결과 · ${esc(rec.subject)}`, 'records') + `
   <div class="card result">
     <p class="muted">${esc(rec.title)}</p>
@@ -613,7 +614,7 @@ export function resultView(rec, fresh = false, basis = '') {
     ${(() => { const again = prev && prev.total === rec.total ? rec.wrong.filter(w => prev.wrong.some(p => +p.q === +w.q)).map(w => w.q) : []; return again.length ? `<p class="rerr"><b>지난번에도 틀린 번호 ${again.length}개</b> · ${again.join(', ')}번</p>` : ''; })()}
     <p class="rsum">${count.right===null?COUNT_UNCONFIRMED:`${count.right} / ${count.total} 문항 맞음`} · 걸린 시간 ${fmt(rec.used)}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p>${known.length ? `<details class="rfold rf-ans"${known.length <= 6 ? ' open' : ''}><summary><b>내 답과 정답</b></summary><div class="wrong">${known.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> · 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div></details>` : ''}
-    <details class="whyres"><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원" value="${esc(unitOf(`${rec.id}:${w.q}`))}"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(rec.subject).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : ''}
+    <details class="whyres"><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(same).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : ''}
     ${plusNudge(rec)}
     ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '구간별 시간', rec.pace && !rec.laps?.length && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
@@ -674,10 +675,10 @@ export function resultView(rec, fresh = false, basis = '') {
     globalThis.addEventListener('md-local-saved',onSaved);
     clearMemoStatusWatch=()=>{globalThis.removeEventListener('md-local-saved',onSaved);clearMemoStatusWatch=()=>{};};
   }
-  $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why));
-  const shownWrong=wrongItems([rec]),unitDrafts=memoDrafts().filter(d=>draftField(d)==='unit'&&d.recordId===String(rec.id));
+  $$('[data-why]', app).forEach(el => renderTagPicker(el, el.dataset.why, cleanTags(shownWrong.get(el.dataset.why)?.tags)));
+  const unitDrafts=memoDrafts().filter(d=>draftField(d)==='unit'&&d.recordId===String(rec.id));
   $$('[data-unit]',app).forEach(el=>{
-    const id=el.dataset.unit,item=shownWrong.find(w=>w.id===id);if(!item){el.disabled=true;return;}
+    const id=el.dataset.unit,item=shownWrong.get(id);if(!item){el.disabled=true;return;}
     el.value=item.unit;const status=document.createElement('small');status.className='muted';status.setAttribute('role','status');el.after(status);
     const update=(state,scope)=>{status.textContent=state==='saved'?'저장됨':scope==='device'?'저장하지 못한 단원 · 오답노트에서 복구할 수 있습니다.':'임시 보관된 단원 · 탭 닫기 전 오답노트에서 복사하세요.';};
     const pending=unitDrafts.find(d=>d.noteId===id);if(pending)update('recovery',memoDraftScope(pending));

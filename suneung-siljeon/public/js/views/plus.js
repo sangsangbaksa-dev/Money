@@ -32,7 +32,7 @@ function weekNote() {
 
 // 이용 횟수는 문장으로 읽을 수 있게 두고 선의 길이로 잔여 비율을 표시합니다.
 function quota(left, limit) {
-  const note = left ? `<b>오늘 ${left}회 남음</b> <span>하루 ${limit}회</span>` : `오늘 ${limit}회를 모두 사용했습니다. 밤 12시에 다시 이용할 수 있습니다.`;
+  const note = left ? `<b>오늘 ${left}회 남음</b> <span>하루 ${limit}회</span><span class="plannet">질문을 보내려면 인터넷에 연결하세요.</span>` : `오늘 ${limit}회를 모두 사용했습니다. 밤 12시에 다시 이용할 수 있습니다.`;
   return `${note}<span class="planmeter" aria-hidden="true"><i style="width:${100 * left / limit}%"></i></span>`;
 }
 
@@ -156,10 +156,18 @@ function watchPlan(state) {
   const changed = () => state !== plusState() || day !== today() ||
     (state === 'pro' && expiry !== acct.proUntil()) || (initialOffer && initialOffer !== offer());
   let pending = false, busy = false, nextClick = 0;
+  let beforeWarning = null;
+  const restoreOffer = () => {
+    if (beforeWarning === null) return;
+    status.textContent = beforeWarning;
+    beforeWarning = null;
+  };
+  if (link?.id === 'buy') window.addEventListener('online', restoreOffer, { signal });
   checking = () => (pending || busy) && current() && state === plusState();
   // 새 창에서 돌아오면 한 번만 확인합니다. 결제 자체는 다시 요청하지 않습니다.
   const check = async (didNotPay = false) => {
     if (!current() || busy) return;
+    restoreOffer();
     if (didNotPay) holdCheckout(false);
     pending = false;
     busy = true;
@@ -189,6 +197,15 @@ function watchPlan(state) {
     if (link.id === 'buy') {
       if (pending || checkoutPending) return e.preventDefault();
       if (!acct.checkoutUrl()) { e.preventDefault(); return check(); }
+      // 연결 감지는 틀릴 수 있어 다시 누르면 열어요. 구독 관리와 이전 결제 확인은 막지 않습니다.
+      if (beforeWarning !== null && e.detail > 1) return e.preventDefault();
+      if (navigator.onLine === false && beforeWarning === null) {
+        e.preventDefault();
+        beforeWarning = status.textContent;
+        status.textContent = '브라우저에 오프라인으로 표시되어 결제창을 열지 않았습니다. 이미 연결했다면 플러스 시작을 다시 눌러 주세요.';
+        return;
+      }
+      beforeWarning = null;
       holdCheckout(true);
       link.setAttribute('aria-disabled', 'true');
       status.textContent = '결제 후 이 화면으로 돌아오세요. 결제가 반영되기 전에는 다시 결제하지 마세요.';

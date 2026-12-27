@@ -16,7 +16,7 @@ import { mascot3d } from '../widgets/mascot3d.js';
 // ───────── 홈 ─────────
 // 목표일을 정하지 않은 학생에게 보여 줄 2028학년도 수능일(교육부 2025년 6월 발표). 저장하지 않고 화면에만 씁니다.
 const SUNEUNG28 = { label: '2028 수능', date: '2027-11-18' };
-export function home() {
+export function home(options) {
   const R = recs().sort((a, b) => a.date.localeCompare(b.date)), g = goalsData(), last = R[R.length - 1];
   const scores=R.filter(r=>!isSkipped(r)&&hasVerifiedScore(r));
   const dueN = wrongSummary(R).due;
@@ -104,10 +104,12 @@ export function home() {
     <button class="qa" data-go="print">${icon('print')}<b>인쇄용 OMR</b><span>종이로 풀고 앱으로 채점</span></button>
   </section>
   <p class="foot"><a href="intro.html">수능실전 소개</a> · 수능실전은 연습용 앱입니다. 실제 시험 기관과 관련이 없습니다. ${acct.configured ? '기록은 내 계정에 저장됩니다.' : '기록은 이 기기에 저장됩니다.'}</p>`;
-  let pick = picks.pick, omr = picks.omr;
+  let pick = options?.reselectExam ? '' : picks.pick, omr = picks.omr;
   const paintPick = () => {
     $$('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
     const x = picks.subjects.find(s => s.key === pick);
+    $('#quick-go').disabled = !pick;
+    if (!pick) { $('#start-sum').textContent = '설정이 바뀌었습니다. 과목을 다시 선택해 주세요.'; return; }
     const scope = x ? `${x.period}교시 ${x.name}` : '1~4교시 연속 · 쉬는 시간 포함';
     $('#start-sum').textContent = `${scope} · ${omr === 'paper' ? 'OMR 없음' : '화면 OMR'}${picks.voice === 'off' ? ' · 방송 꺼짐' : ''}`;
   };
@@ -119,7 +121,11 @@ export function home() {
   });
   paintPick();
   mascot3d($('.start-buddy'), { pen: true, pose: '' });
-  $('#quick-go').onclick = e => quickStart(pick, e.currentTarget, omr);
+  $('#quick-go').onclick = async e => {
+    if (await quickStart(pick, e.currentTarget, omr, picks.matches) !== 'changed') return;
+    go('home', { reselectExam: true });
+    $$('[data-pick]').find(b => b.dataset.pick === pick)?.focus();
+  };
   const nx = $('#nextex'); renderNextExam(nx); if (!nx.innerHTML) nx.innerHTML = '<div class="nextex"><span class="muted">다가오는 시험</span><b>시험 날짜 등록</b></div>';
   const nowGo = $('#now-go'); if (nowGo) nowGo.onclick = () => runNext(next, next.kind === 'goal' ? goalRecs(next.sub, scores.filter(r => r.subject === next.sub), g.targets[next.sub], scope).at(-1) : next.kind==='more'?scores.find(r=>r.id===next.recordId):latest[next.sub]);
   const rv = $('#review-today'); if (rv) rv.onclick = () => go('notes', { dueToday: true });

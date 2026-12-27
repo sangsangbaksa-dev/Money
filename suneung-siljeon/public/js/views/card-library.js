@@ -79,9 +79,15 @@ export function rememberDrafts(fc) {
 }
 
 export function editingChanged(edit) {
+  if (!edit) return false;
   const form = $('.fcedit [data-sv]');
-  if (!edit || !form) return false;
-  return Object.entries(fields(form)).some(([key, value]) => edit.cards[0][key] !== value);
+  const values = form ? fields(form) : edit.values;
+  return !!values && Object.entries(values).some(([key, value]) => edit.cards[0][key] !== value);
+}
+
+// 화면에 없는 추가·붙여넣기 초안과 덱만 바꾼 편집도 자동 업데이트 전에 확인합니다.
+export function pendingCardEdits(fc) {
+  return (!$('#fcadd') && Object.values(fc.drafts).some(Boolean)) || editingChanged(fc.edit);
 }
 
 function fillDraft(form, draft) {
@@ -114,11 +120,11 @@ function cardList(fc, inDeck, row) {
 }
 
 // 전체 화면을 다시 그리더라도 같은 카드를 편집 중이면 입력한 글과 선택한 덱을 함께 옮깁니다.
-export function cardLibrary({ fc, inDeck, dn, deckOpts, now }) {
+export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
   const deck = fc.deck, editor = fc.edit && $('.fcedit [data-sv]');
   const row = c => fc.edit?.id === c.id
     ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><textarea aria-label="앞면" name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea aria-label="뒷면" name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
-    : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${c.due > today() ? `다음 복습 ${dayText(c.due)}` : now.has(c.id) ? '오늘 복습' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`;
+    : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${blocked.has(c.id) ? '번호 중복으로 복습 제외' : c.due > today() ? `다음 복습 ${dayText(c.due)}` : now.has(c.id) ? '오늘 복습' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`;
   const { title, ranges, rows, footer } = cardList(fc, inDeck, row);
   const html = `<section class="two">
     <form class="card form" id="fcadd"><h3>카드 추가</h3>
@@ -170,4 +176,25 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now }) {
     return ul;
   }
   return { html, bind };
+}
+
+// 같은 ID가 여러 개면 편집·삭제할 대상을 특정할 수 없습니다. 편집은 다른 탭에서 바뀐 복습 간격을 그대로 둡니다.
+export function unchanged(before, after, id, edit = false) {
+  const a = before.filter(c => c.id === id), b = after.filter(c => c.id === id);
+  if (a.length !== 1 || b.length !== 1) return false;
+  return edit ? ['front', 'back', 'deck'].every(k => a[0][k] === b[0][k]) : JSON.stringify(a[0]) === JSON.stringify(b[0]);
+}
+
+export function focusCardFace() {
+  const face = $('#fcflip');
+  if (!face) return ($('#fcagain') || $('#fcundo') || $('#fcstatus'))?.focus();
+  face.focus({ preventScroll: true });
+  if (!face.getBoundingClientRect) return;
+  const grades = $('.fcbtns')?.getBoundingClientRect(), limit = ($('#tabs')?.getBoundingClientRect().top || innerHeight) - 10;
+  // 뒤집는 애니메이션 중에는 회전하지 않는 채점 버튼을 기준으로 높이를 잽니다.
+  const top = grades ? grades.top - parseFloat(getComputedStyle(face.parentElement).rowGap) - face.offsetHeight : face.getBoundingClientRect().top;
+  const bottom = grades?.bottom ?? top + face.offsetHeight;
+  const start = top + (grades && bottom - top > limit - 10 ? $('.fca', face).offsetTop : 0);
+  const delta = Math.min(start - 10, Math.max(0, bottom - limit));
+  if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
 }

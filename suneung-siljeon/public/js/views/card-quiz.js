@@ -2,7 +2,7 @@ import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
-import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
+import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
@@ -138,12 +138,12 @@ function pick(i) {
   if (!z || z.end || z.pick != null || !currentQuiz()) return;
   if (z.sec && !remaining()) i = -1;
   stop(); const q = z.list[z.i], ok = i === q.ans;
+  // 오답 연습도 정답이 하나인지 다시 확인합니다. 복습 간격을 쓸 때는 채점 이력까지 비교합니다.
+  const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
+  if (!quizStillValid(q, z.dir, d.cards) || (!z.retry && JSON.stringify(d.cards[k]) !== q.before)) {
+    resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
+  }
   if (!z.retry) {
-    // 다른 탭에서 채점하거나 고친 카드를 이전 문제의 답으로 덮어쓰지 않습니다.
-    const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
-    if (k < 0 || JSON.stringify(d.cards[k]) !== q.before || d.cards.some((c, j) => j !== k && c.id === q.id)) {
-      resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
-    }
     const day = today(), graded = quizCard(d.cards[k], ok, day);
     if (graded !== d.cards[k]) { d.cards[k] = graded; box.save(d); }
     if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), day));

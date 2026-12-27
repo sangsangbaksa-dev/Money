@@ -74,6 +74,15 @@ try {
   assert.match(await fit(), /^셋 다/); await pick('mc', 'n'); assert.match(await fit(), /^지금은 맞지 않습니다/); assert.equal(await p.locator('#fit-out a').isVisible(), false);
   for (const k of ['mc', 'twice', 'printer']) await pick(k, 'y'); assert.match(await fit(), /^맞는 편입니다/); assert.equal(await p.locator('#fit-out a').isVisible(), true);
   await p.fill('.calc [name=check]', '30'); assert.match(await p.locator('#gt-diff').innerText(), /6시간 적습니다/); assert.ok(await over() <= 1);
+  const prep = p.locator('.calc [name=prep]');
+  await prep.fill('-1');
+  assert.equal(await prep.getAttribute('aria-describedby'), 'gt-diff');
+  assert.match(await p.locator('#gt-diff').innerText(), /준비.*1440/);
+  await prep.fill('15');
+  assert.equal(await prep.getAttribute('aria-invalid'), null);
+  assert.match(await p.locator('#gt-diff').innerText(), /5시간 적습니다/);
+  assert.equal(await p.getAttribute('#grade-time .try', 'href'), '/?demo=scan#acdemo');
+  assert.ok(await over() <= 1);
   await p.emulateMedia({ media: 'print', colorScheme: 'dark' });
 
   // 화면이 어두워도 종이에는 흰 바탕에 어두운 글씨로 나옵니다.

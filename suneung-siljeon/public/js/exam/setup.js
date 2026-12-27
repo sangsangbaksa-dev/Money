@@ -67,20 +67,31 @@ export function quickConfig(pick) {
   return { ...cfg, scope: one ? 'one' : 'day', ...(one ? { subject: pick, cpk: pick } : {}) };
 }
 export function quickPicks() {
-  const { cfg, rememberMode } = savedConfig();
+  const { cfg, rememberMode: saveMode } = savedConfig();
   const subjects = Object.entries(SUBJ(cfg.sys)).map(([key, s]) => ({ key, name: s.tamgu && cfg.sys === 'y27' ? cfg.tam[key === 'tam1' ? 0 : 1] : s.name.replace('/한문', ''), period: s.period, min: s.min, q: s.q }));
   const pick = cfg.scope === 'one' && Object.hasOwn(SUBJ(cfg.sys), cfg.subject) ? cfg.subject : 'day';
-  return { sys: cfg.sys, subjects, pick, omr: cfg.omr, voice: cfg.voice, rememberMode };
+  const matches = (key, next) => {
+    if (cfg.sys !== next.sys || cfg.voice !== next.voice || cfg.omr !== next.omr) return false;
+    const uses = k => key === k || key === 'day' && k !== 'lang2';
+    if (cfg.sys === 'y28') return (!uses('math') || cfg.mathLayout === next.mathLayout)
+      && (!uses('lang2') || (cfg.lang2Choice || '') === (next.lang2Choice || ''));
+    return (!uses('kor') || String(cfg.korC) === String(next.korC))
+      && (!uses('math') || String(cfg.mathC) === String(next.mathC))
+      && (!uses('tam1') || cfg.tam[0] === next.tam[0]) && (!uses('tam2') || cfg.tam[1] === next.tam[1]);
+  };
+  return { sys: cfg.sys, subjects, pick, omr: cfg.omr, voice: cfg.voice, matches,
+    rememberMode(mode) { saveMode(mode); cfg.omr = savedConfig().cfg.omr; } };
 }
 let quick = false;
-export async function quickStart(pick, trigger, omr) {
+export async function quickStart(pick, trigger, omr, matches) {
   if (quick) return;
   quick = true;
   try {
+    if (!await canStart(trigger)) return;
     const cfg = quickConfig(pick);
+    if (!matches(pick, cfg)) return 'changed';
     // 기기 설정을 저장하지 못해도 이번 시험은 화면에 표시한 방식으로 시작합니다.
     if (validMode(omr)) cfg.omr = omr;
-    if (!await canStart(trigger)) return;
     store.set('lastMode', 'suneung'); store.set('cfg', cfg);
     startRun('suneung', { ...cfg, real: '0' });
   } finally { quick = false; }
@@ -173,6 +184,7 @@ export function setup() {
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
     <label>구간 목표 (선택) <input name="cpt" maxlength="80" aria-describedby="cp-note cp-error" placeholder="15번 30분, 30번 60분"></label></div>
     <small class="ex-bad" id="cp-error" role="alert" hidden></small>
+    <div id="cp-plans" hidden><label>저장한 시간 배분표<select id="cp-plan"></select></label><button type="button" class="btn cpfill" id="cp-preview">배분표 목표 확인</button></div>
     <button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted" id="cp-note"></small></div>
     </div></details>
     </div>
@@ -338,6 +350,7 @@ export function setup() {
     return recs().filter(r => r.limit === spec.min * 60 && sameExam(exam, r));
   };
   const paintLast = () => {
+    clearPlan(); showPlans();
     const all = matchingRecords(), el = $('#lastline');
     $('#cpfill').hidden = !lastPace(all);
     const r = mode === 'naesin' || f.elements.scope.value === 'one' ? all.at(-1) : null, n = r?.subject;
@@ -362,6 +375,8 @@ export function setup() {
   cp.addEventListener('input', () => goalError(''));
   const saveCp = (check = false) => {
     if (!current()) return false;
+    if (trial && check) return true;
+    clearPlan();
     const text = cp.value.trim(), key = ck;
     if (!key || (!check && text === baseGoal)) return true;
     const all = cpAll(), now = goalText(all, key);
@@ -388,6 +403,51 @@ export function setup() {
     }
     baseGoal = text;
     return goalError('');
+  };
+  const plan = $('#cp-plan'), preview = $('#cp-preview');
+  let trial;
+  const plans = () => {
+    const list = store.get('ex.pace', {})?.plans;
+    return current() && Array.isArray(list) ? list : [];
+  };
+  const clearPlan = () => {
+    if (!trial) return;
+    cp.value = trial.before; $('#cpfill').hidden = trial.hideLast;
+    trial = null; cp.disabled = plan.disabled = false;
+    preview.textContent = '배분표 목표 확인';
+  };
+  const showPlans = () => {
+    const box = $('#cp-plans');
+    box.hidden = true;
+    if (mode !== 'suneung' || f.elements.scope.value !== 'one') return;
+    const spec = subjectsForSetup()[ck], previous = plan.value;
+    plan.replaceChildren();
+    for (const p of plans()) {
+      const text = planGoals(p, spec);
+      if (!text || !p.id || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.name.trim()) continue;
+      const option = new Option(p.name, p.id, false, previous === p.id);
+      option.dataset.goals = text; plan.add(option);
+    }
+    box.hidden = !plan.length;
+    plan.parentElement.hidden = plan.length < 2;
+  };
+  preview.onclick = async () => {
+    if (!current()) return;
+    if (trial) return clearPlan();
+    const choice = plan.selectedOptions[0], spec = subjectsForSetup()[ck], before = cp.value, key = ck;
+    if (!choice || mode !== 'suneung') return;
+    const text = choice.dataset.goals, name = choice.textContent;
+    const summary = text.replace(/(\d+):(\d+)/g, '$1번\u00a0$2분');
+    const prompt = (name.length > 14 ? name.slice(0, 14) + '…' : name) + '\n' + spec.name + ' ' + spec.q + '문항 ' + spec.min + '분\n' + summary +
+      '\n과목과 문항 배열이 맞나요?';
+    if (!await ask(prompt, '이번만 적용', '취소')) return;
+    if (!current() || ck !== key || cp.value !== before || choice !== plan.selectedOptions[0] || f.elements.scope.value !== 'one') return;
+    if (!plans().some(p => p?.id === choice.value && p.name === name && planGoals(p, spec) === text)) {
+      showPlans(); toast('배분표가 바뀌었습니다. 다시 선택해 주세요.'); return;
+    }
+    trial = { before, goals: parseCP(text, spec), hideLast: $('#cpfill').hidden };
+    cp.value = text; cp.disabled = plan.disabled = $('#cpfill').hidden = true;
+    goalError(''); preview.textContent = '이번 시험 배분표 해제';
   };
   const selectGoal = key => {
     if (ck === key) return;
@@ -455,7 +515,7 @@ export function setup() {
       if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 입력했습니다.`, 'exam-preflight');
     }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
-    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c);
+    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c, trial?.goals);
   };
 }
 
@@ -466,4 +526,19 @@ function goalProblem(text, spec) {
   if (parts.some(s => !/^\d+\s*(?:번(?:까지)?|:)\s*\d+\s*분?$/.test(s.trim()))) return '구간 목표를 15번 30분, 30번 60분처럼 입력해 주세요.';
   if (parseCP(text, spec).length !== parts.length) return `구간 목표는 1~${spec.q}번, 1~${spec.min - 1}분으로 입력해 주세요.`;
   return '';
+}
+
+// 시간 배분표는 구간별 소요 시간, 시험 목표는 시작부터의 누적 분입니다.
+function planGoals(plan, spec) {
+  if (!spec || plan?.subj !== spec.name || plan.q !== spec.q || plan.total !== spec.min || !Array.isArray(plan.segs)) return '';
+  let q = 0, min = 0;
+  const goals = [];
+  for (const s of plan.segs) {
+    if (!Number.isInteger(s?.to) || s.to <= q || s.to > spec.q || !Number.isInteger(s.min) || s.min < 1) return '';
+    q = s.to; min += s.min;
+    if (min < spec.min) goals.push(q + ':' + min);
+  }
+  if (q !== spec.q || !Number.isInteger(plan.buf) || plan.buf < 0 || min + plan.buf > spec.min) return '';
+  const text = goals.join(', ');
+  return text.length <= 80 ? text : '';
 }

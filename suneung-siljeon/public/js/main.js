@@ -10,7 +10,9 @@ import { ask, head, I, icon, pageTitle, printInProgress, printPageOnly, toast } 
 import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, shortDay, longDay, dayText, today, ymd } from './core/util.js';
 import { dayTotals, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, revive, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyEvidence, studyToday, todayTodos, wrongItems } from './domain/model.js';
 import { aiBtn, aiCap, aiLeft, askAI, isPlus, MK, uid } from './services/ai.js';
-import { gradeOf, useStore } from './widgets/stats.js';
+import { gradeOf, useStore, targetMax } from './widgets/stats.js';
+import { recordName, latestComparable, orderedRecords, hasVerifiedScore } from './lib/exam-record.js';
+import { examComparison } from './views/exam-compare.js';
 import { useStoreParts } from './widgets/stats-parts.js';
 import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
@@ -24,7 +26,8 @@ import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
 import { aiHub } from './views/ai-hub.js';
 import { course } from './views/course.js';
-import { openCards } from './views/cards.js';
+import { fc, openCards } from './views/cards.js';
+import { pendingCardEdits } from './views/card-library.js';
 import { goals } from './views/goals.js';
 import * as F_ai from './views/feat/ai.js';
 import * as F_ai2 from './views/feat/ai2.js';
@@ -86,6 +89,7 @@ const API = {
   store, app, $, $$, esc, icon, head, pageTitle, printInProgress, printPageOnly, go, render, toast, ask, askAI, aiBtn, rich, richQ,
   recs, revive, wrongItems, studyLog, dayTotals, studyCoverage, studyActivityRows, studyEvidence, liveStudyRows, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, shortDay, longDay, dayText, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
+  recordName, latestComparable, orderedRecords, hasVerifiedScore, targetMax, examComparison,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
   md: shortDay,
@@ -241,6 +245,7 @@ if ('serviceWorker' in navigator) {
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
+    || (view() === 'cards' && pendingCardEdits(fc))
     || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {

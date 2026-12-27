@@ -49,6 +49,22 @@ await test('개인 성적표: 정답 없는 문항은 틀린 문항·맞힌 문�
   assert.match(one, /김민준 \(A\)/); assert.doesNotMatch(h, /2222|4444/); // 나눠 주는 종이에 연락처 숫자가 없음
 });
 
+await test('정답이 전부 비면 개인 성적표·문자·반 공지에 점수나 맞혔다는 말을 싣지 않음', async () => {
+  const { examSmsText } = await import('../public/js/domain/academy-sms.js');
+  for (const answers of [[], [0, 0, 0, 0, 0]]) {
+    const exam = { title: '시험', n: 5, choices: 5, points: [1, 1, 1, 1, 1], answers };
+    const a = [1, 2, 3, 4, 5], r = { ...D.grade(exam, a), answers: a };
+    const stats = { got: [r, r, r], avg: 0, max: 5, rate: Array(5).fill(0) };
+    const html = S.onesHtml({ org: { name: '학원' }, cls: { name: '반' }, exam, roster: st }, [st[0]], { [st[0].id]: r }, stats);
+    for (const text of [html, examSmsText(exam, st[0], r, stats), D.classNotice(exam, stats)]) {
+      assert.match(text, /정답이 입력되지 않아/);
+      assert.doesNotMatch(text, /0점|맞혔|잘 풀|0\/0|반 평균/);
+    }
+    const part = examSmsText({ ...exam, answers: [1, 2, 0, 0, 0] }, st[0], { score: 2, max: 5, wrong: [3, 4, 5] }, stats);
+    assert.match(part, /미입력 3문항/); assert.match(part, /점수 2점/);
+  }
+});
+
 // ── 답안지 골라 인쇄 ──
 await test('답안지: 모두·채점 전·한 명·이름 없는 여분', () => {
   const ids = who => S.sheetsFor(st, byR, who).map(s => s.id).join();

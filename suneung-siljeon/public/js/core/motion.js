@@ -20,6 +20,8 @@ export function roll(el, delay = 0) {
 // 선 그래프는 그려지는 순서대로, 막대는 자라나게(css/motion.css). 화면에 처음 들어왔을 때 한 번만 불러요
 export function playScreen(root) {
   if (!root?.querySelectorAll || calm()) return;
+  // 진입 직후 필터로 교체된 카드가 다시 떠오르지 않게 처음 보인 카드만 표시해요.
+  for (const el of root.children ?? []) el.dataset.rise = '';
   const h = typeof innerHeight === 'number' ? innerHeight : 0;
   let n = 0;
   for (const el of root.querySelectorAll(ROLL)) if (el.getBoundingClientRect().top < h) roll(el, 80 + n++ * 60);

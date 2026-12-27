@@ -295,7 +295,9 @@ export function parentSmsRows(st, exams, results, opt = {}) {
 }
 
 // 반 단톡·알림장에 올릴 시험 결과 공지: 개인 점수와 이름은 넣지 않아요. S는 classStats 결과
+export const PENDING_KEY = '아직 정답이 입력되지 않아 채점 결과를 안내할 수 없습니다.';
 export function classNotice(x, S) {
+  if (+x.n > 0 && noKeyOf(x).length === +x.n) return `[${x.title}] 결과 안내\n${PENDING_KEY}`;
   const keyed = i => +x.answers?.[i] > 0;
   const hard = (S.rate || []).map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).filter(([r]) => r < 60);
   // 채점한 학생이 1~2명이면 평균이 곧 개인 점수라 평균은 빼요. 채점이 덜 끝났을 수 있어 '응시'라고 쓰지 않아요

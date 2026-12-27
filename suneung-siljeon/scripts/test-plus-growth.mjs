@@ -99,6 +99,28 @@ try {
   assert.equal(new URL(await p.getAttribute('#buy', 'href')).searchParams.get('client_reference_id'), 'student');
   assert.match(await p.innerText('#buy'), /<테스트>/);
   await layout('free');
+  // 실제 창은 열지 않고, 연결이 끊긴 첫 클릭이 결제 대기로 기록되지 않는지만 확인합니다.
+  await context.setOffline(true);
+  await p.waitForFunction(() => !navigator.onLine);
+  const warning = await p.evaluate(() => {
+    const buy = document.querySelector('#buy');
+    let blocked = false;
+    buy.addEventListener('click', e => { blocked = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    buy.focus();
+    buy.click();
+    return [blocked, sessionStorage.getItem('ss.checkoutWait'), document.activeElement.id];
+  });
+  assert.deepEqual(warning, [true, null, 'buy']);
+  assert.equal(await p.evaluate(() => {
+    const buy = document.querySelector('#buy');
+    buy.addEventListener('click', e => e.preventDefault(), { once: true });
+    buy.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+    return sessionStorage.getItem('ss.checkoutWait');
+  }), null, '오프라인에서 빠른 두 번 누르기는 결제 대기로 기록하지 않습니다.');
+  assert.match(await p.locator('.plan [role=status]').innerText(), /결제창을 열지 않았습니다/);
+  await context.setOffline(false);
+  await p.waitForFunction(() => navigator.onLine && !document.querySelector('.plan [role=status]').textContent.includes('오프라인'));
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'buy');
   assert.equal(await p.evaluate(() => {
     const owner = localStorage.getItem('md.owner'), buy = document.querySelector('#buy');
     localStorage.setItem('md.owner', '"other"');

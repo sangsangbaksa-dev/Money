@@ -20,14 +20,14 @@ async function advance(to) {
   await tick(); await tick();
 }
 
-function setup({ online, answerAt }) {
+function setup({ online, answerAt, audio = true }) {
   const msg = { textContent: '' }, btn = { disabled: false, textContent: '' };
-  const node = { hidden: true, set innerHTML(v) {}, querySelector: s => (s === 'button' ? btn : msg) };
+  const node = { hidden: true, innerHTML: '', querySelector: s => (s === 'button' ? btn : msg) };
   let registered = 0;
   const active = {
     postMessage(data, [port]) {
       if (data.type !== 'md-public-cache' || answerAt == null) return;
-      setTimeout(() => port.postMessage({ core: true, audio: true }), answerAt);
+      setTimeout(() => port.postMessage({ core: true, audio }), answerAt);
     },
   };
   const reg = { active, waiting: null };
@@ -51,11 +51,13 @@ const { publicPage } = await import('../public/intro/public-page.js');
   const t = setup({ online: true, answerAt: 8000 });
   publicPage();
   ok(t.node.hidden === false, '안내가 보임');
+  ok(/시간표는 로그인 없이/.test(t.node.innerHTML) && /학생 계정으로 로그인/.test(t.node.innerHTML), '저장 전 시간표와 시험의 로그인 조건 구분');
   t.btn.onclick();
   await advance(6000);
   ok(t.btn.disabled, '6초에는 아직 기다리는 중');
   await advance(9000);
   ok(t.msg.textContent.startsWith('준비됐습니다'), '늦은 답도 받아 완료 표시: ' + t.msg.textContent);
+  ok(/학생 계정.*실전 설정/.test(t.msg.textContent), '파일 저장과 로그인 상태를 구분');
   ok(!t.btn.disabled, '버튼 다시 사용 가능');
   ok(t.count() === 1, '연결되어 있으면 워커를 등록(갱신 확인)');
 }
@@ -70,6 +72,17 @@ const { publicPage } = await import('../public/intro/public-page.js');
   ok(t.msg.textContent.includes('다른 수능실전 창'), '오프라인 무응답 안내: ' + t.msg.textContent);
   ok(t.count() === 0, '오프라인이고 활성 워커가 있으면 다시 등록하지 않음');
   ok(timers.length === 0, '남은 타이머 없음');
+}
+
+// 방송 일부가 빠져도 화면 저장만으로 로그인까지 됐다고 안내하지 않습니다.
+{
+  now = 0; timers = [];
+  const t = setup({ online: true, answerAt: 100, audio: false });
+  publicPage();
+  t.btn.onclick();
+  await advance(1000);
+  ok(/일부 소리.*학생 계정.*로그인/.test(t.msg.textContent), '일부 방송과 로그인 안내');
+  ok(!t.btn.disabled && t.btn.textContent.includes('다시 받기'), '소리 다시 받기 가능');
 }
 
 console.log(fail ? `실패 ${fail}건` : '공개 페이지 오프라인 준비 확인 통과');

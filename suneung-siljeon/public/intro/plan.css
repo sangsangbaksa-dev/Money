@@ -11,6 +11,8 @@
 .plan-heading h1{font-size:clamp(36px,4vw,54px);margin:12px 0;letter-spacing:-.05em}
 .plan-heading p:last-child{color:var(--secondary);font-size:18px;line-height:1.65}
 .planner{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(400px,1.25fr);align-items:start;gap:clamp(32px,5vw,88px)}
+.plan-edit{display:none}
+#set-title{scroll-margin-top:24px}
 .planner h2{font-size:24px;font-weight:770;letter-spacing:-.035em}
 .settings{background:var(--band);border-radius:24px;padding:clamp(24px,2.7vw,40px);border:1px solid var(--line)}
 @media(scripting:none){.settings[inert]{display:none}.planner:has(.settings[inert]){grid-template-columns:1fr}}
@@ -108,7 +110,9 @@
   .plan-heading{padding-block:30px 20px}
   .plan-heading h1{font-size:clamp(27px,7.35vw,36px);line-height:1.23;margin-block:9px}
   .plan-heading p:last-child{font-size:15px}
-  .topline .btn.compact{font-size:14px;padding-inline:14px;gap:6px;min-height:42px}
+  .plan-edit:not([hidden]){display:flex;align-items:center;width:fit-content;min-height:44px;gap:5px;color:var(--accent);font-weight:660}
+  .plan-edit:hover{text-decoration:underline}
+  .topline .btn.compact{font-size:14px;padding-inline:14px;gap:6px;min-height:44px}
   .topline .btn.compact svg{width:16px}
   .planner,.guide-body{grid-template-columns:100%;gap:36px}
   .agenda{order:-1} /* 휴대폰에서는 찾아온 시간표가 먼저, 내 시각 설정과 실전 설정이 그 아래에 이어집니다 */

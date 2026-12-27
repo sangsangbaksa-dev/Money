@@ -3,18 +3,30 @@ import { toast } from '../core/ui.js';
 import { askAI } from '../services/ai.js';
 import { packScan } from './scan.js';
 import { validMark } from '../lib/exam-record.js';
+import { hasForm } from './candidate.js';
 
 // 채점: 정답을 직접 적거나, 정답표 사진·PDF를 올려 표를 채웁니다. 읽은 값은 학생이 확인한 뒤에만 채점합니다.
 const KINDS = {
-  photo: { label: '사진', accept: 'image/*', multiple: true, pick: '정답표 사진 고르기', tip: '정답표 전체가 보이게 바로 위에서 찍어 주세요. 6장까지 올릴 수 있습니다.' },
+  photo: { label: '사진', accept: 'image/*', multiple: true, pick: '정답표 사진 고르기', tip: '번호와 정답이 모두 보이게 찍어 주세요. 6장까지 올릴 수 있습니다.' },
   pdf: { label: 'PDF', accept: 'application/pdf', multiple: false, pick: '정답 PDF 고르기', tip: '정답표가 있는 PDF 한 개, 3MB 미만입니다. 해설까지 든 큰 파일은 정답 쪽만 찍어 사진으로 올려 주세요.' },
 };
-export const keySourceMarkup = () => `<div class="keysrc"><div class="seg gradeseg" role="group" aria-label="정답 넣는 방법">
-    <button type="button" data-src="type" class="on" aria-pressed="true">직접 입력</button>${Object.entries(KINDS).map(([k, x]) => `<button type="button" data-src="${k}" aria-pressed="false">${x.label}</button>`).join('')}</div>
-    <div class="keyfile" id="keyfile" hidden><p class="muted" id="keyfile-tip"></p>
-      <small class="muted">파일을 고르면 바로 Google의 AI로 보냅니다. 수능실전 서버에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 실전쌤 이용 횟수 1회를 씁니다.</small>
-      <label class="btn pri keypick"><span></span><input type="file" id="keyfile-in"></label></div>
+// 문형은 화면에서만 확인합니다. 수험번호로 추정하거나 파일과 함께 넘기지 않습니다.
+export function keySourceMarkup(key, marks) {
+  const forms = hasForm({ key });
+  const mark = Array.isArray(marks) && marks.length === 1 ? marks[0] : null;
+  const kind = forms && (mark === 1 ? '홀수형' : mark === 2 ? '짝수형' : '');
+  const even = mark === 1 ? '' : '짝수형은 그 표만 올리거나 직접 입력하세요. ';
+  const tip = forms ? even + '두 문형이 함께 있으면 홀수형을 읽도록 요청합니다.' : '';
+  return `<div class="keysrc">
+    ${kind ? `<p class="muted">OMR에 <b>${kind}</b>으로 표시했습니다. 같은 문형의 정답을 넣으세요.</p>` : ''}
+    <div class="seg gradeseg" role="group" aria-label="정답 넣는 방법">
+      <button type="button" data-src="type" class="on" aria-pressed="true">직접 입력</button>${Object.entries(KINDS).map(([k, x]) => `<button type="button" data-src="${k}" aria-pressed="false">${x.label}</button>`).join('')}</div>
+    <div class="keyfile" id="keyfile" hidden>
+      <p id="keyfile-guide">${tip ? '<b>' + tip + '</b><br>' : ''}<span class="muted" id="keyfile-tip"></span></p>
+      <small class="muted" id="keyfile-use">파일을 고르면 바로 Google의 AI로 보냅니다. 수능실전 서버에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 실전쌤 이용 횟수 1회를 씁니다.</small>
+      <label class="btn pri keypick"><span></span><input type="file" id="keyfile-in" aria-describedby="keyfile-guide keyfile-use"></label></div>
     <p class="keyread" id="keyread" role="status" hidden></p></div>`;
+}
 
 // AI가 읽은 문항을 정답표 글로 바꿉니다. 손으로 붙여 넣은 표와 같은 길로 읽혀, 배점과 배열 확인도 똑같이 거칩니다.
 // 표에 들어갈 수 없는 답이 하나라도 섞이면 표 전체를 읽지 못하므로 그 문항만 빼고 '못 읽은 번호'로 알립니다.

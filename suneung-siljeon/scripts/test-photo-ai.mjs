@@ -63,6 +63,36 @@ await check('첨삭: 글이 그대로면 전처럼 비우고 결과를 보여 �
 });
 
 const sum = { title: '광합성', points: ['빛'], traps: [] };
+await check('요약 노트 검색은 글과 과목을 유지하고 화면을 떠나면 해제', sum, async p => {
+  const prior = '예전 찾기 값';
+  await p.evaluate(value => {
+    localStorage.setItem('md.ai2.sumQ', JSON.stringify(value));
+    localStorage.setItem('md.ai2.summary', JSON.stringify([{ id: 'note', at: Date.now(), title: '확률', points: ['모집단'], traps: ['Sample'] }]));
+  }, prior);
+  await p.to('ai-summary');
+  const note = p.locator('[data-open="note"]');
+  assert.ok(await note.isVisible()); assert.equal(await p.innerText('#sumCount'), '1개');
+  await p.fill('#stext', '요약할 가상 글을 보냅니다.'); await p.click('#smake'); await p.sent();
+  await p.selectOption('#ssub', { label: '영어' });
+  await p.fill('#sq', '없는 낱말'); await p.press('#sq', 'Enter');
+  assert.ok(await p.isVisible('#sumEmpty')); assert.ok(await note.isHidden());
+  assert.equal(await p.innerText('#sumCount'), '검색 결과 0개');
+  assert.ok(await p.isDisabled('#smake')); assert.equal(await p.inputValue('#ssub'), '영어');
+  await p.fill('#sq', ' sample '); assert.ok(await note.isVisible());
+  assert.equal(await p.innerText('#sumCount'), '검색 결과 1개');
+  assert.equal(await p.ls('ai2.sumQ'), prior);
+  await note.focus(); await p.answer();
+  assert.ok(await note.evaluate(el => document.activeElement === el));
+  assert.match(await p.innerText('#sumSaved[role="status"]'), /내 요약 노트.+검색어를 지우면 맨 위/);
+  assert.equal(await p.inputValue('#stext'), '요약할 가상 글을 보냅니다.'); assert.equal(await p.inputValue('#ssub'), '영어');
+  assert.equal(await p.inputValue('#sq'), ' sample ');
+  await p.fill('#sq', '광합성'); assert.equal(await p.innerText('#sumSaved'), '');
+  assert.equal(await p.locator('#sumList [data-open]:visible').count(), 1);
+  assert.match(await p.innerText('#sumList'), /광합성/);
+  await p.to('home'); await p.to('ai-summary');
+  assert.equal(await p.inputValue('#sq'), ''); assert.equal(await p.locator('[data-open]:visible').count(), 2);
+});
+
 await check('요약: 기다리며 새로 붙인 글은 남음', sum, async p => {
   await p.to('ai-summary'); await p.fill('#stext', '첫 번째 필기를 열 자 넘게 적어요'); await p.click('#smake'); await p.sent();
   await p.fill('#stext', '다음에 요약할 필기'); await p.answer();

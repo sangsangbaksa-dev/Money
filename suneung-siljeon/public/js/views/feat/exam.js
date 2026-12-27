@@ -18,7 +18,7 @@ export function register(api) {
   api.addIcon('exFlag', '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>');
   api.addIcon('exCheck', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>');
   api.addIcon('exBag', '<path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="m9.5 13.5 1.8 1.8 3.2-3.3"/>');
-  api.addIcon('exCompare', '<path d="M7 4v16"/><path d="M17 4v16"/><path d="M3 8h8"/><path d="M3 13h8"/><path d="M13 11h8"/><path d="M13 16h8"/>');
+  api.addIcon('exCompare', '<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>');
   api.addIcon('exTrash', '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>');
   api.addIcon('exPlus', '<path d="M12 5v14M5 12h14"/>');
 
@@ -28,7 +28,7 @@ export function register(api) {
   api.addTool({ id: 'ex-dday', view: 'ex-dday', group: 'exam', icon: 'exBag', title: '시험 전날·당일 체크', sub: '준비물과 당일 시간표' });
   api.addTool({ id: 'ex-target', view: 'ex-target', group: 'exam', icon: 'target', title: '목표까지 몇 문항', sub: '과목별로 더 맞혀야 할 문항' });
   api.addTool({ id: 'ex-mistake', view: 'ex-mistake', group: 'exam', icon: 'exFlag', title: '실수 유형 체크', sub: '틀린 이유 모아 보고 체크리스트로' });
-  api.addTool({ id: 'ex-compare', view: 'ex-compare', group: 'exam', icon: 'exCompare', title: '시험 비교', sub: '두 시험을 나란히 놓고 봅니다' });
+  api.addTool({ id: 'ex-compare', view: 'ex-compare', group: 'exam', icon: 'exCompare', title: '시험 비교', sub: '두 시험의 성적과 구간 목표를 비교합니다', k: '시간 목표 도달 4회 회고 시간 배분' });
   api.addTool({ id: 'ex-grade', view: 'ex-grade', group: 'exam', icon: 'exCalc', title: '내신 성적 계산기', sub: 'Z점수와 단위수 가중 평균' });
 
   // ───────── 공통: 과목별 기록 ─────────

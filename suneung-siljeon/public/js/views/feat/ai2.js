@@ -94,8 +94,7 @@ export function register(api) {
     ${arr(n.traps).length ? `<h4 class="ai2-h">자주 나오는 함정</h4><ul class="ai2-ul fix">${n.traps.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
     <div class="ai2-bar sm"><button class="link danger" data-del="${esc(n.id)}">지우기</button><button class="btn" data-copy="${esc(n.id)}">글로 복사</button></div></section>`;
   function summaryView(arg) {
-    const notes = sNotes(), q = String(store.get('ai2.sumQ', '') || ''), open = arg ? notes.find(n => n.id === arg) : null;
-    const shown = notes.filter(n => !q || `${n.title} ${n.subject || ''} ${n.points.join(' ')} ${arr(n.traps).join(' ')}`.toLowerCase().includes(q.toLowerCase()));
+    const notes = sNotes(), open = arg ? notes.find(n => n.id === arg) : null;
     const root = frame('개념 요약 노트', 'ai-summary', `
       ${open ? sumCard(open) : ''}
       <section class="card">
@@ -105,25 +104,66 @@ export function register(api) {
         <div class="airow ai2-act">${aiBtn('smake', '요약 노트 만들기')}</div>
         ${limitNote()}
       </section>
-      <section class="card"><div class="ch"><h3>내 요약 노트</h3>${notes.length ? `<span class="muted">${notes.length}개</span>` : ''}</div>
-        ${notes.length ? `<form class="ai2-find" id="sfind" role="search"><input id="sq" type="search" value="${esc(q)}" placeholder="제목·내용으로 찾기" aria-label="요약 노트 찾기"><button class="btn">찾기</button></form>
-          ${shown.length ? `<ul class="ai2-list">${shown.map(n => `<li><button class="ai2-item ${open && n.id === open.id ? 'cur' : ''}" data-open="${esc(n.id)}"><b>${esc(n.title)}</b><span>${when(n.at)}${n.subject ? ` · ${esc(n.subject)}` : ''} · 요점 ${n.points.length}개</span></button></li>`).join('')}</ul>` : '<p class="ai2-empty">찾는 노트가 없습니다. 다른 낱말로 찾아보세요.</p>'}`
-        : '<p class="ai2-empty">아직 요약 노트가 없습니다. 오늘 배운 내용을 붙여 넣으면 시험용으로 정리해 드립니다.</p>'}</section>`);
+      <section class="card"><div class="ch"><h3>내 요약 노트</h3><span class="muted" id="sumCount" role="status" hidden></span></div>
+        <form class="ai2-find" id="sfind" role="search" hidden><input id="sq" type="search" autocomplete="off" placeholder="제목·내용으로 찾기" aria-label="요약 노트 찾기"><button class="btn">찾기</button></form>
+        <div class="muted" id="sumSaved" role="status"></div>
+        <ul id="sumList" class="ai2-list" hidden></ul>
+        <p id="sumEmpty" class="ai2-empty">아직 요약 노트가 없습니다. 오늘 배운 내용을 붙여 넣으면 시험용으로 정리해 드립니다.</p></section>`);
     const ta = $('#stext'); countBox(ta, $('#slen'), 3000); ta.addEventListener('input', () => store.set('ai2.sumDraft', ta.value));
-    const f = $('#sfind'); if (f) f.onsubmit = e => { e.preventDefault(); store.set('ai2.sumQ', $('#sq').value.trim()); render('ai-summary', open?.id); };
+    // 검색어는 이 화면에서만 씁니다. 새 노트가 도착해도 입력칸과 과목은 그대로 둡니다.
+    const showNotes = rows => {
+      if (!rows.length) return;
+      const input = $('#sq'), form = $('#sfind'), list = $('#sumList'), empty = $('#sumEmpty'), count = $('#sumCount');
+      const opened = $('.ai2-note [data-copy]')?.dataset.copy;
+      const chosen = list.contains(document.activeElement) && document.activeElement.dataset.open;
+      const words = rows.map(n => `${n.title} ${n.subject || ''} ${n.points.join(' ')} ${arr(n.traps).join(' ')}`.toLowerCase());
+      list.innerHTML = rows.map(n => `<li><button class="ai2-item ${n.id === opened ? 'cur' : ''}" data-open="${esc(n.id)}"><b>${esc(n.title)}</b><span>${when(n.at)}${n.subject ? ` · ${esc(n.subject)}` : ''} · 요점 ${n.points.length}개</span></button></li>`).join('');
+      form.hidden = count.hidden = false;
+      empty.textContent = '찾는 노트가 없습니다. 다른 낱말로 찾아보세요.';
+      const filter = () => {
+        $('#sumSaved').textContent = '';
+        const q = input.value.trim().toLowerCase();
+        let shown = 0;
+        words.forEach((text, i) => {
+          const item = list.children[i], hide = !text.includes(q);
+          if (item.hidden !== hide) item.hidden = hide;
+          if (!hide) shown++;
+        });
+        empty.hidden = shown > 0; list.hidden = !shown;
+        const label = (q ? '검색 결과 ' : '') + shown + '개';
+        if (count.textContent !== label) count.textContent = label;
+      };
+      input.oninput = filter;
+      form.onsubmit = e => { e.preventDefault(); filter(); };
+      filter();
+      if (chosen) {
+        const item = [...list.querySelectorAll('li:not([hidden]) [data-open]')].find(b => b.dataset.open === chosen);
+        (item || input).focus();
+      }
+    };
+    showNotes(notes);
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-summary', t.dataset.open);
       if (t.dataset.del) { if (!(await ask('이 요약 노트를 지우시겠습니까?', '지우기', '취소'))) return; store.set(SK, sNotes().filter(n => n.id !== t.dataset.del)); return go('ai-summary'); }
       if (t.dataset.copy) { const n = notes.find(x => x.id === t.dataset.copy); try { await navigator.clipboard.writeText(sumText(n)); toast('요약을 복사했습니다'); } catch { toast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요'); } return; }
       if (t.id === 'smake') {
-        const text = ta.value.trim(), subject = $('#ssub').value; store.set('ai2.sumSub', subject);
+        const draft = ta.value, text = draft.trim(), subject = $('#ssub').value; store.set('ai2.sumSub', subject);
         if (text.length < 10) { toast('요약할 내용을 10자 넘게 붙여 주세요'); return ta.focus(); }
         const j = await askAI('summary', { subject, text }, t);
         if (!j || !j.title || !Array.isArray(j.points)) return;
         const n = { id: uid(), at: Date.now(), subject, title: String(j.title), points: j.points.slice(0, 5).map(String), traps: arr(j.traps).slice(0, 3).map(String) };
         keep(SK, [n, ...sNotes()], 60);
-        if (String(store.get('ai2.sumDraft', '')).trim() !== text) return later('ai-summary', arg, '요약을 "내 요약 노트"에 저장했습니다. 새로 쓴 글은 그대로 두었습니다');
+        const editing = ta.value !== draft || store.get('ai2.sumDraft', '') !== draft;
+        const list = $('#sumList'), searching = list && document.activeElement?.closest('#sfind, #sumList');
+        if (editing || searching) {
+          if (list) showNotes(sNotes());
+          const hidden = list?.firstElementChild?.hidden;
+          const message = hidden ? '내 요약 노트에 추가했습니다. 검색어를 지우면 맨 위에 보입니다.' : '내 요약 노트 맨 위에 새 요약을 추가했습니다.';
+          if (!searching) return toast(message);
+          $('#sumSaved').textContent = message;
+          return;
+        }
         store.set('ai2.sumDraft', '');
         if (document.body.dataset.view === 'ai-summary') go('ai-summary', n.id);
       }

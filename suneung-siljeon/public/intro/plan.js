@@ -7,6 +7,7 @@ import { savePlan } from './plan-image.js';
 const $ = selector => document.querySelector(selector);
 const labels = { day5: '1~5교시', day: '1~4교시', fourth: '4교시' };
 const input = $('#day-start'), status = $('#export-status'), copy = $('#day-copy');
+const quickStart = $('.topline .compact'), practiceMenu = $('.topline nav [data-app]');
 const scopes = [...document.querySelectorAll('input[name=scope]')];
 const params = new URL(location.href).searchParams;
 const supplied = params.get('range');
@@ -64,6 +65,16 @@ function render() {
     launch.removeAttribute('href');
     launch.setAttribute('aria-disabled', 'true');
   }
+  // 공유한 시간표를 열고 맨 위에서 바로 눌러도 아래 연습 설정과 같은 범위와 시각을 전달합니다.
+  for (const link of [quickStart, practiceMenu]) {
+    link.href = ok ? launch.href : '#day-start';
+    link.toggleAttribute('data-app', ok);
+    if (ok) link.setAttribute('aria-describedby', 'jump-account');
+    else link.removeAttribute('aria-describedby');
+  }
+  quickStart.textContent = ok ? labels[scope] + ' 실전 연습' : '시작 시각 입력';
+  practiceMenu.textContent = ok ? '시험 보기' : '시작 시각 입력';
+  $('#lunch-note')?.toggleAttribute('hidden', scope === 'fourth');
   $('#jump-title').textContent = labels[scope] + ' 실전 연습';
   $('#jump-help').textContent = relativeNow
     ? '예상 시간표는 지금 시각을 기준으로 계산합니다. 실전 설정은 직접 시작으로 열리며, 시험 시작을 눌러야 진행됩니다.'
@@ -213,4 +224,5 @@ const actions = [copy, $('#day-save'), $('#day-print'), toggle, date, panel.quer
 
 render();
 $('.settings').removeAttribute('inert');
+$('.plan-edit')?.removeAttribute('hidden');
 publicPage();

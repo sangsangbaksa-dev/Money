@@ -84,7 +84,10 @@ section.tint{background:var(--soft)}
 .calc .res b{display:block;font-size:clamp(30px,4vw,44px);line-height:1.25;letter-spacing:-.05em;font-variant-numeric:tabular-nums;min-height:1.25em}
 .calc .res span{display:block;color:var(--ink2);font-size:17px;min-height:1.65em;font-variant-numeric:tabular-nums}
 .calc .hint{color:var(--ink3);font-size:15px}
-.calc .opt{grid-column:1/-1}.calc .opt .f{max-width:13em}
+.calc .opt{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:inherit}
+#gt-diff{font-weight:680;color:var(--ink);text-wrap:pretty}
+.calc .hint,#gt-diff{word-break:keep-all;overflow-wrap:anywhere}
+.calc .try{grid-column:1/-1;justify-self:start;color:var(--acc);display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
 .data{width:100%;border-collapse:collapse;font-size:17px}
 .data th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
 .data td{padding:12px 16px 12px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2);width:50%}
@@ -219,16 +222,20 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 </div></section>
 
 <section class="tint" aria-labelledby="time"><div class="wrap split">
-  <div><h2 id="time">한 달 채점 시간</h2><p class="intro">지금 답안지를 손으로 채점하는 데 쓰는 시간입니다. 우리 학원 숫자로 바꿔 넣으세요.</p></div>
+  <div><h2 id="time">한 달 채점 시간</h2><p class="intro">손채점과 사진 채점에 걸리는 시간을 비교합니다. 예시 값을 우리 반에 맞게 바꿔 보세요.</p></div>
   <form class="calc" id="grade-time" novalidate>
-    <label>시험 보는 학생<span class="f"><input name="students" type="number" inputmode="numeric" min="1" max="5000" step="1" value="60">명</span></label>
-    <label>한 달 시험<span class="f"><input name="exams" type="number" inputmode="numeric" min="1" max="100" step="1" value="4">회</span></label>
-    <label>한 장 채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
+    <label>응시 인원<span class="f"><input name="students" type="number" inputmode="numeric" min="1" max="5000" step="1" value="60">명</span></label>
+    <label>월 시험 수<span class="f"><input name="exams" type="number" inputmode="numeric" min="1" max="100" step="1" value="4">회</span></label>
+    <label>한 장 손채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
     <p class="err" id="gt-err" data-err role="alert" hidden></p>
     <p class="res" role="status"><b data-out>한 달 8시간</b><span data-sum>60명 × 4회 × 2분 = 480분</span></p>
-    <label class="opt">찍고 확인하는 시간(한 장)<span class="f"><input name="check" type="number" inputmode="numeric" min="1" max="3600" step="any">초</span></label>
-    <p class="res" role="status"><span id="gt-diff" data-diff>수능실전으로 한 장을 찍고 확인하는 데 걸린 시간을 재서 넣으면 손으로 채점할 때와 비교합니다.</span></p>
-    <p class="hint">처음에 든 숫자는 예시입니다. 점수를 엑셀에 옮기거나 상담 자료를 만드는 시간, 답안지를 인쇄하고 정답을 넣는 시간은 빠져 있습니다. 찍고 확인하는 시간은 학원마다 다르니 아래 순서로 직접 재 보세요. 입력한 숫자는 저장하거나 전송하지 않습니다.</p>
+    <div class="opt">
+      <label>한 장 촬영·검수<span class="f"><input name="check" type="number" inputmode="decimal" min="1" max="3600" step="any">초</span></label>
+      <label>시험당 추가 준비<span class="f"><input name="prep" type="number" inputmode="decimal" min="0" max="1440" step="any">분</span></label>
+    </div>
+    <p class="res" role="status"><span id="gt-diff" data-diff>한 장을 찍고 확인하는 데 걸린 시간을 초로 입력하면 차이를 보여 드립니다.</span></p>
+    <p class="hint">추가 준비는 인쇄와 정답 입력에 더 든 시간입니다. 비우면 제외합니다. 점수 정리와 상담 시간은 양쪽 모두 빼고 분 단위로 비교합니다. 입력값은 저장하거나 전송하지 않습니다.</p>
+    <a class="try" href="/?demo=scan#acdemo">가입 없이 예시 답안지 3장 검수하기<span aria-hidden="true">&nbsp;→</span></a>
     <noscript><p class="hint">숫자를 바꿔 계산하려면 자바스크립트가 필요합니다.</p></noscript>
   </form>
 </div></section>

@@ -11,7 +11,7 @@ import { gradeHtml, pendingSaves, wireGrade } from './academy-grade.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
 import { keepDraft } from './academy-paste.js';
-import { examSmsRows } from '../domain/academy-sms.js';
+import { examSmsRows, examSmsText } from '../domain/academy-sms.js';
 import { keyCheck, keyGroups, keyText, keyWarnings, looksShortAnswer } from '../domain/academy-key.js';
 
 export { parseAns }; // 예전 테스트·화면이 여기서 가져가요
@@ -45,6 +45,11 @@ export async function regrade(x, io = A) {
   return { done, left, short };
 }
 const hdr = (title, right = '') => `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(title)}</h1><div>${right}</div></header>`;
+const focusStart = () => {
+  const title = $('#app h1');
+  if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+  globalThis.scrollTo?.(0, 0);
+};
 // io: 저장·불러오기(테스트에서 바꿔 넣어요)
 // from: 다음 시험을 만들 때 과목·문항 수·보기 수·배점을 가져올 지난 시험. 이름·날짜·정답은 비워 둬요
 export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
@@ -69,6 +74,7 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 삭제</button>` : ''}
   </form>`;
+  focusStart();
   const f = $('#acx');
   // 정답 미리보기: 5문항씩 끊어 보여 주고, 넘친 개수·보기보다 큰 숫자·빈칸을 저장 전에 알려요
   const show = () => {
@@ -143,19 +149,27 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
 }
 
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
-export async function examPage(ctx) {
+export async function examPage(ctx, returnTo) {
   if (!location.hash.startsWith('#academy')) return;
   const { org, cls, back } = ctx, x = mendExam(ctx.exam); ctx.tab ||= 'grade'; openId = x.id; const my = ++seq;
   const top = hdr(x.title, `<button class="link" id="acedit">시험 수정</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}" aria-pressed="${ctx.tab === k}">${l}</button>`).join('')}</div>`;
   app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  const loading = $('.acload');
+  const current = () => my === seq && loading.isConnected && location.hash.startsWith('#academy');
   // 불러오는 동안 뒤로 가면 늦게 온 응답이 반 화면을 덮지 않게 seq를 올려요
   $('#acback').onclick = () => { ++seq; back(); };
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   let st = ctx.roster || [], rs = [];
   try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; rs = rs.map(r => mendResult(ctx.exam, r)); }
-  catch (e) { if (my === seq) { const box = $('.acload'); if (box) { box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(why(e))}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = () => examPage(ctx); } else fail(e); } return; }
-  if (my !== seq || !location.hash.startsWith('#academy')) return;
+  catch (e) {
+    if (!current()) return;
+    loading.classList.remove('acload');
+    loading.innerHTML = `<p>불러오지 못했습니다. ${esc(why(e))}</p><button class="btn" id="acre">다시 시도</button>`;
+    $('#acre').onclick = () => examPage(ctx, returnTo);
+    return;
+  }
+  if (!current()) return;
   // 성적표·문자·유형 분석은 다시 채점이 덜 끝났어도 지금 정답으로 센 점수를 써요. 채점 탭은 저장된 그대로 보여 줘요
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, ctx.tab === 'grade' ? r : liveResult(x, r)]));
   const off = ctx.tab === 'grade' || ctx.tab === 'report' ? rs.filter(r => stale(x, r)).length : 0;
@@ -182,8 +196,17 @@ export async function examPage(ctx) {
     $('#acxls')?.addEventListener('click', () => saveCsv(cls, x, st, byR)); wireCrowd(ctx, x, stats(x, st, byR)); wireKey(() => examEdit({ org, cls, exam: x, back })); }
   if (ctx.tab === 'type') wireType(ctx, x, st, byR, () => examEdit({ org, cls, exam: x, back }));
   if (ctx.tab === 'print') wirePrint(org, cls, x, st, byR);
-  $$('[data-one]').forEach(b => b.onclick = () => oneReport(ctx, [st.find(s => s.id === b.dataset.one)], byR));
+  $('#acjump')?.addEventListener('click', () => {
+    const target = $('#acstudents');
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  });
+  const students = $$('[data-one]');
+  students.forEach(b => b.onclick = () => oneReport(ctx, [st.find(s => s.id === b.dataset.one)], byR, true));
   $('#acallone')?.addEventListener('click', () => oneReport(ctx, stats(x, st, byR).got.map(g => g.s), byR));
+  const previous = returnTo && students.find(b => b.dataset.one === returnTo);
+  if (previous) previous.focus();
+  else if (ctx.tab === 'grade' || ctx.tab === 'report') focusStart();
 }
 
 function reportHtml(x, st, byR) {
@@ -193,13 +216,14 @@ function reportHtml(x, st, byR) {
   const keyed = i => +x.answers?.[i] > 0, none = noKeyOf(x), hard = S.rate.map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 5);
   return `<div class="card"><div class="acstats">${[['채점', `${S.got.length}명`], ['평균', `${S.avg}점`], ['최고', `${S.hi}점`], ['최저', `${S.lo}점`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <p class="muted small">만점 ${S.max}점${hard.length ? ` · 정답률이 낮은 문항: ${hard.map(([r, q]) => `${q}번(${r}%)`).join(', ')}` : ''}</p>
-    ${none.length ? `<p class="muted small">정답이 없는 문항: ${span(none)}번. 모든 학생이 0점으로 채점되며 틀린 문항과 정답률에서는 제외됩니다. <button class="link" id="acnokey">정답 입력</button></p>` : ''}</div>
+    ${none.length ? `<p class="muted small">정답이 없는 문항: ${span(none)}번. 모든 학생이 0점으로 채점되며 틀린 문항과 정답률에서는 제외됩니다. <button class="link" id="acnokey">정답 입력</button></p>` : ''}
+    <button class="btn acscr" id="acjump" aria-controls="acstudents">학생별 성적표와 안내문 보기</button></div>
   <div class="card"><h3>문항별 정답률</h3><div class="acbars">${S.rate.map((r, i) => `<div class="acbar ${!keyed(i) ? 'nokey' : r < 50 ? 'low' : ''}" title="${i + 1}번 ${keyed(i) ? r + '%' : '정답 없음'}"><i style="height:${Math.max(3, r)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
   ${keyHtml(x, S)}
   ${crowdHtml(x, S, L)}
   ${rushHtml(x, S, L)}
-  <div class="card"><h3>학생별 <small class="muted">이름을 누르면 개인 성적표</small></h3>
-    <button class="btn" id="acallone">개인 성적표 모두 인쇄</button> <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button>
+  <div class="card"><h3 id="acstudents" tabindex="-1">학생별 <small class="muted">이름을 누르면 성적표와 안내문</small></h3>
+    <div class="acsendrow"><button class="btn" id="acallone">개인 성적표 모두 인쇄</button> <button class="btn" id="acxls">엑셀 저장(CSV)</button> <button class="btn" id="acsms">학부모 문자 파일</button> <button class="btn" id="acnotice" data-text="${esc(classNotice(x, S))}">반 공지 글 복사</button></div>
     <table class="actable"><thead><tr><th>등수</th><th>이름</th><th>점수</th><th>틀린 문항</th></tr></thead><tbody>
     ${S.got.map(g => `<tr><td>${rankOf(S.got, g.r.score)}</td><td><button class="link" data-one="${esc(g.s.id)}">${esc(L[g.s.id])}</button></td><td>${r1(g.r.score)}</td><td class="acwrong">${missOf(x, g.r).join(', ') || '없음'}</td></tr>`).join('')}
     </tbody></table>
@@ -217,11 +241,39 @@ function saveCsv(cls, x, st, byR) {
 }
 
 // 개인 성적표: 한 명, 또는 채점한 학생 모두를 한 장씩
-function oneReport(ctx, list, byR) {
+function oneReport(ctx, list, byR, individual = false) {
   const S = stats(ctx.exam, ctx.roster, byR), many = list.length > 1;
   app.innerHTML = hdr(many ? '개인 성적표' : `${list[0].name} 성적표`, `<button class="btn" id="acp1">${icon('print')} 인쇄</button>`)
     + (many ? `<p class="muted">채점한 학생 ${list.length}명의 성적표입니다. 인쇄하면 학생마다 한 장씩 출력됩니다.</p>` : '')
+    + (individual ? `<div class="card acscr acform"><div class="acrow2"><h2>이번 시험 안내문</h2><button class="btn" id="acresultcopy">글 복사</button></div>
+      <textarea id="acresulttext" aria-label="학부모에게 전달할 이번 시험 결과" aria-describedby="acresultnote" readonly rows="5"></textarea>
+      <small id="acresultnote" class="muted">이름과 연락처는 빠져 있습니다. 받는 분을 확인한 뒤 직접 보내세요.</small></div>` : '')
     + `<div${many ? ' class="acall"' : ''} id="acones">${onesHtml(ctx, list, byR, S)}</div>`;
-  $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx); };
+  focusStart();
+  if (individual) {
+    const message = $('#acresulttext'), sameAccount = A.rosterCopyActorGuard();
+    const current = () => message.isConnected && sameAccount() && location.hash.startsWith('#academy');
+    // 파일용 문자의 점수·오답 문구만 쓰고 이름이나 직접 입력한 제목은 넣지 않습니다.
+    const lines = examSmsText({ ...mendExam(ctx.exam), title: '' }, { name: '' }, byR[list[0].id], S).split('\n');
+    lines[0] = '이번 시험 결과입니다.';
+    message.value = lines.join('\n');
+    // 브라우저 뒤로 가기나 계정 이동으로 화면을 닫아도 복사 대기 중인 글을 비웁니다.
+    const watch = new MutationObserver(() => {
+      if (message.isConnected) return;
+      watch.disconnect();
+      message.value = '';
+    });
+    watch.observe(app, { childList: true });
+    $('#acresultcopy').onclick = async () => {
+      if (!current()) return;
+      try { await navigator.clipboard.writeText(message.value); if (current()) toast('이번 시험 안내문을 복사했습니다.'); }
+      catch {
+        if (!current()) return;
+        message.focus(); message.select();
+        toast('선택한 안내문을 직접 복사해 주세요.');
+      }
+    };
+  }
+  $('#acback').onclick = () => { ctx.tab = 'report'; examPage(ctx, individual ? list[0].id : null); };
   $('#acp1').onclick = () => printElementOnly($('#acones'), 'acprinting', 'acpr', 50);
 }

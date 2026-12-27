@@ -8,6 +8,9 @@ export const hours = total => {
   return h ? `${h.toLocaleString('ko-KR')}시간${m ? ` ${m}분` : ''}` : `${m}분`;
 };
 
+// 월 합계끼리 뺀 뒤 표시할 때만 반올림합니다.
+const duration = minutes => minutes < 1 ? '1분 미만' : hours(Math.round(minutes));
+
 // 잘못된 칸이 있으면 그 칸 이름을, 아니면 식과 결과를 돌려줍니다.
 export function gradeTime(input) {
   const v = {};
@@ -16,26 +19,34 @@ export function gradeTime(input) {
     if (!raw || !Number.isFinite(n) || n < lo || n > hi || (k !== 'minutes' && !Number.isInteger(n))) return { bad: k };
     v[k] = n;
   }
-  const total = Math.max(1, Math.round(v.students * v.exams * v.minutes));
-  return { total, sum: `${v.students}명 × ${v.exams}회 × ${v.minutes}분 = ${total.toLocaleString('ko-KR')}분`, text: `한 달 ${hours(total)}` };
+  const total = v.students * v.exams * v.minutes;
+  const result = total < 1 ? '< 1분' : `${Number.isInteger(total) ? '=' : '≈'} ${Math.round(total).toLocaleString('ko-KR')}분`;
+  return { total, sum: `${v.students}명 × ${v.exams}회 × ${v.minutes}분 ${result}`, text: `한 달 ${duration(total)}` };
 }
 
 // 재 본 시간(한 장, 초)이 있을 때만 손으로 채점하는 시간과 비교합니다. 비어 있으면 null입니다.
 export function checkTime(input, hand) {
   const raw = String(input.check ?? '').trim(), sec = Number(raw);
+  const prep = Number(input.prep ?? 0);
+  if (!Number.isFinite(prep) || prep < 0 || prep > 1440) return { bad: 'prep' };
   if (!raw) return null;
   if (!Number.isFinite(sec) || sec < 1 || sec > 3600) return { bad: 'check' };
-  const total = Math.max(1, Math.round(input.students * input.exams * sec / 60)), gap = hand - total;
-  return { total, text: `찍고 확인하는 시간은 한 달 ${hours(total)}입니다. ${gap ? `손으로 채점할 때보다 ${hours(Math.abs(gap))} ${gap > 0 ? '적습니다' : '많습니다'}.` : '손으로 채점할 때와 같습니다.'}` };
+  // 준비 시간은 학생 수와 무관하게 시험마다 한 번만 더합니다.
+  const total = (input.students * sec / 60 + prep) * input.exams;
+  const gap = Math.round((hand - total) * 1e6) / 1e6;
+  const label = prep ? '준비와 촬영·검수에 드는 시간은' : '찍고 확인하는 시간은';
+  const comparison = gap === 0 ? '손으로 채점할 때와 같습니다.' : Math.abs(gap) < 1 ? '손채점과의 차이는 한 달 1분 미만입니다.'
+    : `손으로 채점할 때보다 ${duration(Math.abs(gap))} ${gap > 0 ? '적습니다' : '많습니다'}.`;
+  return { total, text: `${label} 한 달 ${duration(total)}입니다. ${comparison}` };
 }
 
-const HELP = { students: '학생 수는 1부터 5000까지 정수로 넣어 주세요.', exams: '시험 횟수는 1부터 100까지 정수로 넣어 주세요.', minutes: '채점 시간은 0.1부터 120까지 분으로 넣어 주세요.', check: '찍고 확인하는 시간은 1부터 3600까지 초로 넣어 주세요.' };
+const HELP = { students: '학생 수는 1부터 5000까지 정수로 넣어 주세요.', exams: '시험 횟수는 1부터 100까지 정수로 넣어 주세요.', minutes: '채점 시간은 0.1부터 120까지 분으로 넣어 주세요.', check: '찍고 확인하는 시간은 1부터 3600까지 초로 넣어 주세요.', prep: '시험당 추가 준비 시간은 0부터 1440까지 분으로 넣어 주세요.' };
 
 export function wireGradeTime(form) {
   const out = form.querySelector('[data-out]'), sum = form.querySelector('[data-sum]'), err = form.querySelector('[data-err]');
   const diff = form.querySelector('[data-diff]'), ask = diff?.textContent;
   const show = () => {
-    const boxes = [...form.querySelectorAll('input')], v = Object.fromEntries(boxes.map(b => [b.name, b.value])), r = gradeTime(v), c = r.bad ? null : checkTime(v, r.total);
+    const boxes = [...form.querySelectorAll('input')], v = Object.fromEntries(boxes.map(b => [b.name, b.validity?.badInput ? NaN : b.value])), r = gradeTime(v), c = r.bad ? null : checkTime(v, r.total);
     for (const b of boxes) {
       const why = b.name === r.bad ? err : b.name === c?.bad ? diff : null;
       if (why) { b.setAttribute('aria-invalid', 'true'); b.setAttribute('aria-describedby', why.id); }

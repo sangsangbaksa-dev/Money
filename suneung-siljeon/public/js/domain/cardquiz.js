@@ -35,12 +35,23 @@ export function spaceCard(c, g, t) {
 const fresh = c => !n0(c.reps) && !n0(c.lapses);
 // 하루에 새로 볼 카드 장수. 0은 제한 없음, 정한 적이 없으면 20장
 export const NEW_LIMITS = [10, 20, 30, 50, 0], newLimit = v => (NEW_LIMITS.includes(v) ? v : 20);
+// 같은 ID가 여러 번 나오는 백업도 원문은 유지합니다. 한 장을 특정할 수 없으면 채점하지 않습니다.
+function repeatedIds(cards) {
+  const seen = new Set(), blocked = new Set();
+  for (const { id } of cards) {
+    if (id == null) continue;
+    if (seen.has(id)) blocked.add(id);
+    seen.add(id);
+  }
+  return blocked;
+}
 // 오늘 볼 카드: 복습할 카드는 모두, 새 카드는 넣은 순서대로 하루 장수까지. wait = 내일부터 나올 새 카드
 // 덱 하나만 골라도(cards) 오늘 처음 본 카드는 모든 덱(all)에서 세요
 export function todayCards(cards, t, limit, all = cards) {
   let left = limit ? Math.max(0, limit - all.filter(c => c.first === t).length) : Infinity, wait = 0;
-  const due = cards.filter(c => c.due <= t && (!fresh(c) || (left > 0 ? left-- : (wait++, false))));
-  return { due, wait };
+  const blocked = repeatedIds(all);
+  const due = cards.filter(c => !blocked.has(c.id) && c.due <= t && (!fresh(c) || (left > 0 ? left-- : (wait++, false))));
+  return { due, wait, blocked };
 }
 export const studyOrder = cards => [...cards].sort((a, b) => fresh(a) - fresh(b) || (fresh(a) || a.due === b.due ? 0 : a.due < b.due ? -1 : 1));
 // 붙여 넣은 줄에서 같은 덱에 이미 있는 카드와 서로 겹치는 줄(앞뒤가 모두 같은 것)을 빼요. 뜻이 다른 같은 단어는 남겨요
@@ -66,7 +77,9 @@ export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random
     const ask = visible(c[from]), answer = visible(c[to]);
     if (ask && answer) keys.set(c, { ask, answer });
   }
-  const full = c => keys.has(c), all = pool.filter(full), out = [], used = new Set();
+  const blocked = repeatedIds(pool);
+  if (cards !== pool) for (const id of repeatedIds(cards)) blocked.add(id);
+  const full = c => keys.has(c) && !blocked.has(c.id), all = pool.filter(full), out = [], used = new Set();
   for (const c of all) choices.add(keys.get(c).answer);
   // 같은 질문에 맞는 답을 다른 덱에서 가져와 오답으로 내지 않습니다.
   for (const { ask, answer } of keys.values()) {
@@ -88,6 +101,21 @@ export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random
     used.add(ask); out.push({ id: c.id, ask: c[from], opts, ans: opts.indexOf(c[to]) });
   }
   return out;
+}
+
+// 출제한 뒤 다른 탭에서 같은 질문의 다른 뜻을 추가하면 오답 보기까지 정답이 될 수 있습니다.
+export function quizStillValid(q, dir, cards) {
+  const to = dir === 'front' ? 'front' : 'back', from = to === 'back' ? 'front' : 'back';
+  const ask = visible(q.ask), wrong = new Set(q.opts.filter((_, i) => i !== q.ans).map(visible));
+  let found = false;
+  for (const c of cards) {
+    if (c.id === q.id) {
+      if (found || c[from] !== q.ask || c[to] !== q.opts[q.ans]) return false;
+      found = true;
+    }
+    if (visible(c[from]) === ask && wrong.has(visible(c[to]))) return false;
+  }
+  return found;
 }
 
 // 하루 목표: 끝까지 푼 판만 세요. 공부 시간·공부 인증 챌린지와는 따로예요

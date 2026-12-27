@@ -118,6 +118,33 @@ try {
   await practice.selectOption('[name=mathLayout]', 'sample28');
   await practice.click('#cpfill');
   assert.equal(await practice.inputValue(input), '15번 30분, 23번 46분');
+  // 시간 배분표는 이번 시험에서만 사용하고, 같은 이름의 다른 문제지는 자동 선택하지 않습니다.
+  await practice.evaluate(() => {
+    const plan = { id: 'math-plan', name: '수학 3구간', subj: '수학', q: 30, total: 100, buf: 10,
+      segs: [{ to: 10, min: 25 }, { to: 20, min: 30 }, { to: 30, min: 35 }] };
+    localStorage.setItem('md.ex.pace', JSON.stringify({ plans: [plan, { ...plan, id: 'other', q: 20 }] }));
+  });
+  await practice.selectOption('[name=subject]', 'kor');
+  assert.equal(await practice.isVisible('#cp-preview'), false);
+  await practice.selectOption('[name=subject]', 'math');
+  assert.equal(await practice.locator('#cp-plan option').count(), 1);
+  const preview = async () => {
+    await practice.click('#cp-preview');
+    assert.match(await practice.innerText('#askm'), /30문항.*100분[\s\S]*20번\s+55분/);
+    await practice.click('.dlg [data-a="1"]');
+  };
+  await preview();
+  assert.equal(await practice.inputValue(input), '10:25, 20:55, 30:90');
+  assert.equal(await practice.inputValue('[name=mathLayout]'), 'sample28');
+  await practice.click('#cp-preview');
+  assert.equal(await practice.inputValue(input), '15번 30분, 23번 46분');
+  await preview();
+  await practice.evaluate(() => localStorage.setItem('md.cp', JSON.stringify({ math: '3:1' })));
+  await practice.click(start);
+  await practice.waitForSelector('.examtop');
+  const run = await practice.evaluate(() => JSON.parse(localStorage.getItem('md.examRun')).run);
+  assert.deepEqual(run.queue[0].cps, [{ q: 10, min: 25 }, { q: 20, min: 55 }, { q: 30, min: 90 }]);
+  assert.equal(await practice.evaluate(() => JSON.parse(localStorage.getItem('md.cp')).math), '3:1');
   await practice.close();
   // 저장된 로그인 정보로 먼저 화면을 연 뒤 같은 학생의 계정 확인이 끝나는 경우입니다.
   for (const view of ['setup', 'ex-pace']) {

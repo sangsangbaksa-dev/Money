@@ -15,6 +15,27 @@ try{
  const launch=async n=>{await p.click('[data-src="photo"]');await p.setInputFiles('#keyfile-in',{name:'synthetic.png',mimeType:'image/png',buffer:png});await p.waitForFunction(n=>window.requests.length===n,n);};
  const finish=async answer=>{await p.evaluate(a=>window.replies.shift()(a),answer);await p.waitForFunction(()=>!document.querySelector('#keyfile-in').disabled);};
  const draft=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('md.examRun')).run.done[0].gradeDraft);
+ await p.evaluate(async () => {
+   const { keySourceMarkup } = await import('./js/exam/score-file.js');
+   const text = (key, form) => {
+     const div = document.createElement('div');
+     div.innerHTML = keySourceMarkup(key, form);
+     return div.textContent;
+   };
+   if (!text('kor', [1]).includes('OMR에 홀수형') || text('kor', [1]).includes('짝수형')) throw Error('홀수형 표시');
+   if (!/OMR에 짝수형.*직접 입력/s.test(text('math', [2]))) throw Error('짝수형 따로 올리기');
+   if ([[], [1,2], ['2'], {}, [0], null].some(v => text('eng', v).includes('OMR에'))) throw Error('문형 추정 금지');
+   if (['naesin', 'lang2', 'soc'].some(k => /홀수형|짝수형/.test(text(k, [2])))) throw Error('문형 없는 과목');
+ });
+ assert.doesNotMatch(await p.innerText('.keysrc'), /OMR에/);
+ for(const method of ['photo','pdf']){
+   await p.click('[data-src="'+method+'"]');
+   assert.match(await p.innerText('#keyfile-guide'),/짝수형.*직접 입력.*홀수형/);
+   assert.equal(await p.getAttribute('#keyfile-in','aria-describedby'),'keyfile-guide keyfile-use');
+ }
+ await p.click('[data-src="type"]');
+ assert.equal(await p.isVisible('#keyfile'),false);
+ assert.equal(await p.evaluate(()=>window.requests.length),0);
  await launch(1);
  await p.fill('#paste','1'.repeat(20));await p.fill('#kt [data-p="1"]','3');await p.fill('#mine','2'.repeat(20));
  const before=await draft();
