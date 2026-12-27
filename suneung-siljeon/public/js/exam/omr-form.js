@@ -75,7 +75,7 @@ const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox 
 
 function identity(kind, sess, title, year) {
   const spec = sess.spec, right = SHEETS[kind].right;
-  let h = at(80, 68, 465, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
+  let h = at(80, 68, 473, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
     + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
     + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜으로 수험번호란과 옆란 표기</p><span><i class="b"></i></span>`)
     + at(84, 260, right, 292, 'snote', `※ 문제지 표지의 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 꼭 기재하세요.`)
@@ -83,7 +83,7 @@ function identity(kind, sess, title, year) {
     + at(80, 374, 310, 416, 'namebox candidate-name', `<div class="nr"><i>성 명</i><div class="nmin" data-ink="nm"><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명" aria-required="true"></div></div>`)
     + at(80, 416, 310, 903, 'idbox', `<i class="bh">수 험 번 호</i><div class="digits">${range(0, 7).map(k => digitCol(`id${k}`, sess, '', true) + (k === 3 ? '<span class="dash"><i></i><i></i></span>' : '')).join('')}</div>`)
     + sideNote(kind, spec)
-    + at(80, 913, right, 1011, 'sign', `<i>감독관<br>확&emsp;인<small>(수험생은 표기<br>하지 말 것.)</small></i><span>서 명<br>또는<br>날 인</span><p>${hasForm(sess) ? '본인 여부, 수험번호 및 문형의 표기가 정확한지 확인, 옆란에 서명 또는 날인' : '본인 여부, 수험번호의 표기가 정확한지 확인, 옆란에 서명 또는 날인'}</p>`);
+    + at(80, 913, right, 1011, 'sign', `<i>감독관<br>확&emsp;인<small>(수험생<br>표기 금지)</small></i><span>서 명<br>또는<br>날 인</span><p>본인 여부 확인<br>${hasForm(sess) ? '수험번호·문형' : '수험번호'}<br>표기 정확성 확인<br>옆란 서명/날인</p>`);
   if (hasForm(sess)) h += at(332, 442, 411, 628, 'forms', `<div class="formbox"><i>문 형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`)
     + at(332, 654, 411, 761, 'sbox tnote hint2', '<p class="no" data-no="※">문제지 문형을 확인 후 표기</p>');
   return h;
