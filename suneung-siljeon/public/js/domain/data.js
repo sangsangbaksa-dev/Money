@@ -126,10 +126,12 @@ export function shiftedClock(start, minutes) {
   return (day > 0 ? '다음 날 ' : '') + String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 }
 
-// 창 크기가 아니라 터치 기능과 실제 화면의 짧은 변으로 기기를 구분합니다.
-// 휴대폰을 가로로 돌려도 같은 기본 모드를 유지합니다.
-export function examDevice(surface = globalThis.screen, touchPoints = globalThis.navigator?.maxTouchPoints, coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches) {
-  if (!(Number(touchPoints) > 0) && !coarse) return 'desktop';
+// 터치가 가능한 PC도 주 입력이 마우스라면 창 너비와 관계없이 PC로 봅니다.
+// 포인터 정보를 제공하지 않는 브라우저에서만 터치 지점 수에 의존합니다.
+export function examDevice(surface = globalThis.screen, touchPoints = globalThis.navigator?.maxTouchPoints,
+  coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches,
+  mouse = globalThis.matchMedia?.('(pointer: fine) and (hover: hover)')?.matches) {
+  if (!coarse && (mouse || !(Number(touchPoints) > 0))) return 'desktop';
   const short = Math.min(Number(surface?.width) || Infinity, Number(surface?.height) || Infinity);
   return short < 600 ? 'phone' : 'tablet';
 }

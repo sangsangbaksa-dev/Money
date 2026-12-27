@@ -34,7 +34,7 @@ for (const [u, d] of urls) {
   assert.ok(Date.parse(d) <= Date.now() + 864e5 && d >= '2026-12-26', u + ' 고친 날');
 }
 for (const f of fs.readdirSync(pub).filter(f => f.endsWith('.html') && f !== 'index.html')) assert.equal(/<meta name="robots" content="noindex">/.test(read(f)), !urls.some(u => u[0] === BASE + f), f + ' 검색 노출과 sitemap');
-assert.match(read('robots.txt'), /^User-agent: \*\nAllow: \/\nSitemap: https:\/\/suneungsiljeon\.vercel\.app\/sitemap\.xml\s*$/);
+assert.match(read('robots.txt').replaceAll('\r\n', '\n'), /^User-agent: \*\nAllow: \/\nSitemap: https:\/\/suneungsiljeon\.vercel\.app\/sitemap\.xml\s*$/);
 // 앱 주소(/)는 처음 온 사람과 검색 로봇을 소개로 보냅니다. 그래서 대표 주소도 소개로 두고, 제목이 겹치지 않으며, sitemap에는 소개만 적습니다.
 {
   const app = read('index.html'), title = f => read(f).match(/<title>([^<]+)<\/title>/)[1], man = JSON.parse(read('manifest.webmanifest'));

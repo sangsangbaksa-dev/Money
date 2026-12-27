@@ -1,6 +1,6 @@
 /* 공개 입구와 회원가입. 인증 대기·복구·계정 설정은 기존 화면을 사용합니다. */
 body.guest[data-view=account]:has(.access-box){background:var(--card)}
-body[data-view=account],body[data-view=welcome]{--access-blue:#2852ee;--access-paper:#f3f6ff;--access-ink:#121f43;--access-orange:#ff8a38}
+body[data-view=account],body[data-view=welcome]{--access-blue:#2852ee;--access-paper:#f3f6ff;--access-ink:#121f43}
 body.guest[data-view=account] #app:has(.access-box){
   max-width:1144px; min-height:100vh;min-height:100svh;padding:0 clamp(20px,4.4vw,56px) max(16px,env(safe-area-inset-bottom));
   display:grid;grid-template-rows:auto 1fr auto;align-items:center
@@ -19,9 +19,7 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-poster:before{content:"";position:absolute;pointer-events:none;z-index:-1;inset:20% 0 0;
   background-image:linear-gradient(#5787ed22 1px,transparent 1px),linear-gradient(90deg,#5787ed22 1px,transparent 1px);
   background-size:32px 32px;mask-image:linear-gradient(175deg,transparent 0%,#0008 55%,#000)}
-.access-caption{display:flex;align-items:center;justify-content:space-between;margin:0 0 15px;color:#2145be;font-size:14px;font-weight:710;letter-spacing:-.01em}
-.access-poster h2{font-size:clamp(33px,3.45vw,47px);line-height:1.19;letter-spacing:-.052em;font-weight:810}
-.access-poster em{font-style:normal;color:var(--access-blue)}
+.access-poster h2{font-size:clamp(29px,3vw,40px);line-height:1.24;letter-spacing:-.052em;font-weight:810;text-wrap:balance}
 .access-buddy{display:block;align-self:center;width:94%;max-width:clamp(244px,37vh,324px)}
 .access-buddy,.access-mini{position:relative}
 :is(.access-buddy,.access-mini) .m3d{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
@@ -49,6 +47,7 @@ body.guest[data-view=account] #app.enter:has(.access-box)>*{animation:none}
 .access-form .kindpick input,.access-form .access-agree input{width:18px;height:18px;flex:none;accent-color:var(--accbtn);margin:0;padding:0}
 .access-form .access-agree a{color:var(--acctx);text-underline-offset:3px;font-weight:600}
 .access-form .access-field{display:grid;gap:6px}
+@media(min-width:300px){.access-form .access-name-field{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}}
 .access-form .access-field>span,.access-form .access-field>label{display:block;font-size:14px;font-weight:665;color:var(--ink)}
 .access-form .access-field small{font-size:13px;margin-left:3px;font-weight:450;color:var(--ink3)}
 .access-form .access-field input{font-size:16px;line-height:1.35;min-height:46px;font-weight:440;padding:11px 14px;border-radius:10px;
@@ -82,7 +81,7 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-poster{padding-block:32px 26px;min-height:520px;gap:10px}
   .access-form{gap:15px}
   .access-form #access-panel{gap:10px}
-  .access-form .access-field input{min-height:44px;padding-block:9px}
+  #auth .access-field input{min-height:44px;padding-block:9px}
   .access-buddy{max-width:255px}
   body.guest #app:has(.access-box)>.foot{margin-top:14px}
 }
@@ -102,13 +101,12 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-name img{width:30px;height:30px}
   .access-box{display:block}
   .access-poster{display:none}
-  .access-form{gap:16px;margin:0;max-width:none}
+  .access-form{gap:12px;margin:0;max-width:none}
   .access-form #access-panel{gap:12px}
   .access-intro{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .access-intro>.access-mini{display:block;width:clamp(50px,18vw,76px);aspect-ratio:1;flex:none}
   .access-intro h1{font-size:clamp(21px,6vw,25px)}
   .access-intro p{font-size:14px}
-  .access-form .access-field input{min-height:46px}
   body.guest #app:has(.access-box)>.foot{margin-top:23px;font-size:12px}
   body.guest #app:has(.access-box)>.foot a{padding-inline:4px}
 }
@@ -120,6 +118,15 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
   .access-demo{padding-inline:9px}
   .access-form #access-panel{gap:10px}
   .access-form .kindpick label{gap:6px;font-size:13px}
+}
+@media(max-height:700px) and (max-width:759px){
+  .access-nav{padding-block:calc(4px + env(safe-area-inset-top)) 8px}
+  .access-form #access-panel,.access-form{gap:8px}
+  .access-form .access-field{row-gap:3px}
+  #auth .access-field input{min-height:44px;padding-block:9px}
+  .access-intro>.access-mini{width:44px}
+  .access-intro h1{font-size:21px}
+  .access-intro p{margin:2px 0 0;font-size:13px}
 }
 @media(max-width:319px){
   body.guest[data-view=account] #app:has(.access-box){padding-inline:10px}
@@ -135,7 +142,6 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
 }
 @media(prefers-color-scheme:dark){
   .access-poster{background:linear-gradient(148deg,#182e5b,#234794 72%,#1d386e);color:#fff}
-  .access-caption,.access-poster em{color:#bcd3ff}
   .access-buddy img{filter:drop-shadow(0 12px 8px #0b1c481e)}
   .access-sample:focus-visible{outline-color:#fff}
 }
@@ -144,61 +150,47 @@ body.guest #app:has(.access-box)>.foot a{padding:9px;color:var(--ink2);text-deco
 /* 설치 앱 첫 화면 */
 body[data-view=welcome] #app{padding-top:0}
 body[data-view=welcome] .access-nav .btn{min-height:44px;text-decoration:none;padding-inline:20px}
-.install-hero{display:grid;grid-template-columns:1.06fr 1fr;overflow:hidden;border-radius:26px;
-  background:var(--card);box-shadow:var(--sh);container:install / inline-size}
-.install-hero div{align-self:center;padding:38px 6% 38px 10%}
+.install-hero{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);overflow:hidden;border-radius:24px;background:var(--card);box-shadow:var(--sh);container:install / inline-size}
+.install-hero>div{align-self:center;padding:clamp(24px,4cqw,40px) 9%;min-width:0}
 .install-hero img{display:block;width:100%;height:100%;aspect-ratio:1.18;object-fit:cover;object-position:center 41%}
-.install-hero p{font-weight:710;color:var(--acctx);margin:0 0 16px;font-size:15px}
-.install-hero h1{font-size:36px;font-size:clamp(25px,4.8cqw,46px);letter-spacing:-.05em;line-height:1.22;font-weight:810}
-.install-hero .btn.pri{background:var(--access-blue);margin:30px 0 12px;text-decoration:none;gap:8px;width:auto;
-  padding-inline:23px;min-height:52px}
+.install-hero h1{font-size:clamp(23px,4cqw,39px);letter-spacing:-.05em;line-height:1.24;font-weight:810}
+.install-hero p,.install-fee{color:var(--ink2);font-size:15px;line-height:1.6;text-wrap:pretty}
+.install-hero p{margin:10px 0 22px}
+.install-hero label{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;margin-bottom:6px;font-size:14px;font-weight:680}
+#install-spec{color:var(--acctx);font-variant-numeric:tabular-nums}
+#install-subject{font-size:16px;min-width:0}
+.install-hero .btn.pri{background:var(--access-blue);margin-top:12px;text-decoration:none;min-height:50px;white-space:normal;padding-inline:8px}
 .install-hero .btn .ic{width:18px;height:18px;stroke-width:2.2}
-.install-hero small{display:block;font-size:14px;color:var(--ink2)}
-.install-choices h2{font-size:19px;margin:28px 0 14px;font-weight:760}
-.install-choices>div{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
-.install-choices button{background:var(--card);border:1px solid var(--line);text-align:left;border-radius:16px;
-  display:flex;align-items:center;gap:14px;padding:22px 16px;box-shadow:var(--sh)}
-.install-choices .ic:first-child{color:var(--acctx);background:var(--accsoft);padding:10px;width:42px;height:42px;border-radius:13px}
-.install-choices button:nth-child(2) .ic:first-child{background:var(--warnsoft);color:var(--warn)}
-.install-choices button:nth-child(3) .ic:first-child{background:var(--oksoft);color:var(--ok)}
-.install-choices span{display:grid;gap:3px}
-.install-choices b{font-size:17px}
-.install-choices small{font-size:14px;color:var(--ink2)}
-.install-choices .ic:last-child{width:17px;margin-left:auto;color:var(--ink3)}
-.install-more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:14px}
-.install-more a{display:flex;gap:8px;align-items:center;justify-content:center;min-height:46px;color:var(--ink2);font-size:15px;
-  font-weight:665;padding:6px;text-decoration:none;border-radius:12px}
-.install-more .ic{width:19px;height:19px;color:var(--acctx)}
-@media(hover:hover){.install-choices button:hover{border-color:var(--acctx)}.install-more a:hover{background:var(--accsoft);color:var(--acctx)}}
+.install-heading{font-size:18px;margin:24px 0 10px}
+.install-more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.install-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.install-more,.install-tools{gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.install-more a,.install-tools button{display:flex;gap:8px;align-items:center;justify-content:center;min-height:46px;color:var(--ink);font-size:15px;font-weight:665;padding:6px;text-decoration:none;border-radius:10px}
+.install-more .ic,.install-tools .ic{width:19px;height:19px;color:var(--acctx)}
+.install-fee{margin:20px 0 0;font-size:14px}
+@media(hover:hover){.install-more a:hover,.install-tools button:hover{background:var(--accsoft);color:var(--acctx)}}
 @media(max-width:820px){
-  .install-choices>div{grid-template-columns:1fr;gap:10px}
-  .install-choices button{padding:14px 16px}
-  .install-hero div{padding:26px 6% 26px 9%}
-  .install-hero .btn.pri{margin:22px 0 9px;min-height:48px}
-  .install-hero small{font-size:13px}
-  .install-more a{font-size:14px}
+  .install-hero>div{padding:24px 7%}
+  .install-more a,.install-tools button,.install-hero p{font-size:14px}
 }
 @media(max-width:600px){
-  .install-hero{border-radius:20px;grid-template-columns:minmax(0,1fr)}
-  .install-hero div{padding:22px}
-  .install-hero h1{font-size:clamp(24px,7.8vw,36px)}
-  .install-hero img{grid-row:1;height:auto;aspect-ratio:1.6;object-position:center 28%}
-  .install-hero p{font-size:14px;margin-bottom:8px}
-  .install-hero .btn.pri{min-height:50px;font-size:16px;width:100%;margin:20px 0 8px}
-  .install-hero small{text-align:center}
-  .install-choices h2{font-size:17px;margin-top:22px}
-  .install-more{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+  .install-hero{border-radius:18px;grid-template-columns:minmax(0,1fr)}
+  .install-hero>div{padding:20px}
+  .install-hero h1{font-size:clamp(22px,7.2vw,30px)}
+  .install-hero img{grid-row:1;height:clamp(100px,39vw,180px);aspect-ratio:auto;object-position:center 47%}
+  .install-hero p{margin:6px 0 16px}
+  .install-heading{font-size:16px;margin-top:20px}
+  .install-more{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .install-tools button{flex-direction:column;gap:4px;min-height:64px}
 }
-@media(max-width:359px){.install-more a{font-size:13px;gap:6px}}
+@media(max-width:359px){.install-more a,.install-tools button{font-size:13px;gap:5px;padding-inline:1px}}
 @media(max-width:319px){
-  .install-hero div{padding:16px 12px}
+  .install-hero>div{padding:16px 12px}
   .install-hero h1{font-size:clamp(17px,8.2vw,23px)}
-  .install-hero p,.install-hero .btn.pri,.install-more a{font-size:13px;padding-inline:0}
-  .install-more,.install-choices>div{grid-template-columns:minmax(0,1fr)}
-  .install-choices button{gap:7px;padding:12px 8px}
-  .install-choices .ic:first-child{width:32px;height:32px;padding:6px}
-  .install-choices small{font-size:12px}
-  .install-choices b{font-size:15px}
+  #install-subject{font-size:13px;padding-inline:2px}
+  .install-hero .btn.pri{font-size:14px}
+  .install-more,.install-tools{grid-template-columns:minmax(0,1fr)}
+  .install-tools button{flex-direction:row;min-height:44px}
 }
 
 /* 간편 로그인: 폼 맨 아래. 각 회사의 로그인 단추 색을 따릅니다 */
@@ -209,9 +201,6 @@ body[data-view=welcome] .access-nav .btn{min-height:44px;text-decoration:none;pa
 .access-social button svg{width:20px;height:20px;flex:none}
 .access-social [data-social=kakao]{background:#fee500;border-color:#fee500;color:#191600}
 .access-social [data-social=facebook]{background:#1467d8;border-color:#1467d8;color:#fff}
-.access-social button:disabled{background:var(--soft);border-color:var(--line);color:var(--ink2);opacity:1;cursor:default}
-.access-social button:disabled svg{filter:grayscale(1);opacity:.6}
-.access-social small{font-size:12.5px;font-weight:500}
 .access-social p{margin:0;font-size:13px;line-height:1.55;color:var(--ink2);word-break:keep-all}
 
 .access-mini img{width:100%;height:100%;object-fit:contain}

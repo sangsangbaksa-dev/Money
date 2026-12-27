@@ -11,6 +11,7 @@ import { hasNext, ungraded } from '../exam/resume.js';
 import { accessView, practiceLabel } from '../core/entry.js';
 import { mascot3d } from '../widgets/mascot3d.js';
 const acadWant = () => accessView() === 'academy';
+const formKind = f => f.elements.kind?.value || f.dataset.kind || (acadWant() ? 'academy' : 'student');
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
 // 계정 서버가 연결되면 로그인해야 앱을 써요. 기록은 계정에 저장돼서 어느 기기에서 로그인해도 이어져요.
@@ -62,8 +63,8 @@ const LOGO = {
 const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
 function accessGuide(academy) {
-  return academy ? { href: "academy.html", quick: "학원용 안내", title: "학원용 채점·기록", text: "반 관리와 성적표" }
-    : { href: "2028.html", quick: "2028 시간표", title: "수능 시간표", text: "과목 및 종료 시각 확인" };
+  return academy ? { href: 'academy.html', title: '학원용 안내', text: '가입 없이 예시 반 둘러보기', feature: '반별 채점과 성적표' }
+    : { href: '2028.html', title: '2028 시간표', text: '가입 없이 과목별 종료 시각 확인', feature: 'OMR 채점과 오답노트' };
 }
 function authForm() {
   const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
@@ -71,7 +72,7 @@ function authForm() {
     setup: subject ? `2028 ${subject} 연습` : '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
     ai: '실전쌤', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
   }[accessView()];
-  const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면으로 이동합니다.` : up ? '시험 기록과 오답을 한곳에 모아 보세요.' : '시험 기록과 오답을 불러옵니다.';
+  const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면이 열립니다.` : up ? '시험 기록과 오답을 계정에 저장합니다.' : '시험 기록과 오답을 불러옵니다.';
   const pose = up ? 'cheer' : 'base';
   return `<header class="access-nav">
     <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>
@@ -79,8 +80,7 @@ function authForm() {
   </header>
   <section class="access-box">
     <div class="access-poster">
-      <div><p class="access-caption">2028학년도 수능 실전 연습</p>
-      <h2>시험 시작부터<br><em>성적 기록까지.</em></h2></div>
+      <h2></h2>
       <picture class="access-buddy">
         <source media="(max-width:759px)" srcset="img/mascot/${pose}-128.webp?v=154">
         <img src="img/mascot/${pose}-512.webp?v=154" width="512" height="512" alt="" fetchpriority="high">
@@ -96,7 +96,7 @@ function authForm() {
       </div>
       <div id="access-panel" role="tabpanel" aria-labelledby="tab-${mode}">
         <div class="access-intro">
-          <div><h1>${up ? '수능실전 시작하기' : '수능실전 로그인'}</h1>
+          <div><h1>${up ? '무료 회원가입' : '수능실전 로그인'}</h1>
           <p data-student="${esc(sub)}" aria-live="polite"></p></div>
           <span class="access-mini"><img src="img/mascot/${pose}-128.webp?v=154" width="64" height="64" alt="" loading="lazy"></span>
         </div>
@@ -104,18 +104,18 @@ function authForm() {
         ${acct.leftover() ? '<p class="auth-note">이 기기에 로그인했던 계정의 기록이 남아 있습니다. 같은 계정으로 로그인하면 그대로 이어지고, 다른 계정으로 로그인하면 이 기기에서 지워집니다.</p>' : ''}
         ${up ? `<fieldset class="kindpick"><legend>계정 종류</legend>
           <label><input type="radio" name="kind" value="student" ${acadWant() ? '' : 'checked'}> 학생</label>
-          <label><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> 학원 원장·강사</label></fieldset>
-          <label class="access-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>` : ''}
+          <label><input type="radio" name="kind" value="academy" ${acadWant() ? 'checked' : ''}> 학원 원장·강사</label></fieldset>` : ''}
         <label class="access-field"><span>이메일</span><input name="email" type="email" autocomplete="${up ? 'email' : 'username'}" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="name@example.com" required></label>
         ${field('pw', '비밀번호', up ? 'new-password' : 'current-password', up ? '8자 이상' : '')}
         ${up ? `${field('pw2', '비밀번호 확인', 'new-password')}
+        <label class="access-field access-name-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>
         <label class="access-agree"><input type="checkbox" name="agree" required> <span>만 14세 이상이며, ${terms}에 동의합니다.</span></label>` : ''}
         <p class="auth-err" id="autherr" role="alert" hidden></p>
         <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
         ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
-        <section class="access-social" aria-labelledby="social-title">
+        <section class="access-social" aria-labelledby="social-title" hidden>
           <h2 id="social-title">간편 로그인</h2>
-          <div>${Object.entries(acct.SOCIAL).map(([k, label]) => `<button type="button" data-social="${k}" disabled>${LOGO[k]}<span>${label}</span><small>확인 중</small></button>`).join('')}</div>
+          <div></div>
           <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : `처음 누르면 가입까지 되며, 만 14세 이상이고 ${terms}에 동의한 것으로 봅니다.`}</p>
         </section>
       </div>
@@ -148,7 +148,7 @@ function signedIn(u) {
         <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
       <button class="link" id="logout">로그아웃</button></div>
     ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
-      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p>'}
+      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p><a class="link" href="#plus" data-go="plus">이용 범위와 요금</a>'}
     <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="link" id="kindsw">${academy ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></div>
     <p class="muted small" id="synced">${last ? `마지막 동기화 · ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 계정과 맞추지 않았습니다.'}</p></section>`;
 }
@@ -214,12 +214,11 @@ function err(msg, input) {
 
 // 계정 종류를 바꿔도 입력한 내용은 유지하고 체험과 이동 안내만 바꿉니다.
 function syncGuide(f) {
-  const kind = f.elements.kind?.value || f.dataset.kind;
-  const academy = kind ? kind === 'academy' : acadWant();
+  const academy = formKind(f) === 'academy';
   const guide = accessGuide(academy), prompt = $('[data-student]', f);
+  $('.access-poster h2').textContent = guide.feature;
   $('.access-demo').href = $('.access-sample').href = guide.href;
-  $('.access-demo span').textContent = guide.quick;
-  $('.access-sample b').textContent = guide.title;
+  $('.access-demo span').textContent = $('.access-sample b').textContent = guide.title;
   $('.access-sample small').textContent = guide.text;
   prompt.textContent = academy ? '학원 계정으로 반과 채점 기록을 관리합니다.' : prompt.dataset.student;
 }
@@ -239,13 +238,14 @@ function bindAuth() {
   for (const tab of tabs) {
     tab.onclick = () => {
       if (mode === tab.dataset.mode || $('button[type=submit]', f).disabled) return;
-      const email = f.elements.email.value, kind = f.elements.kind?.value;
+      const email = f.elements.email.value, kind = formKind(f);
       mode = tab.dataset.mode;
       account();
       const next = $('#auth');
       next.elements.email.value = email;
-      if (kind) { next.dataset.kind = kind; syncGuide(next); }
-      if (next.elements.kind && f.dataset.kind) { next.elements.kind.value = f.dataset.kind; syncGuide(next); }
+      if (next.elements.kind) next.elements.kind.value = kind;
+      else next.dataset.kind = kind;
+      syncGuide(next);
       $(`[data-mode="${mode}"]`, next).focus({ preventScroll: true });
     };
     tab.onkeydown = e => {
@@ -291,23 +291,21 @@ function bindAuth() {
   };
 }
 
-function bindSocial(f) {
-  const buttons = $$('[data-social]', f);
-  acct.socialOn().then(on => {
-    if (!f.isConnected) return;
-    for (const b of buttons) {
-      b.disabled = !on[b.dataset.social];
-      const note = $('small', b); note.textContent = b.disabled ? '준비 중' : ''; note.hidden = !b.disabled;
-    }
-  });
+async function bindSocial(f) {
+  const on = await acct.socialOn(), providers = Object.keys(acct.SOCIAL).filter(k => on[k]);
+  if (!f.isConnected || !providers.length) return;
+  const section = $('.access-social', f);
+  $('div', section).innerHTML = providers.map(k => `<button type="button" data-social="${k}">${LOGO[k]}${acct.SOCIAL[k]}</button>`).join('');
+  section.hidden = false;
+  const buttons = $$('[data-social]', section);
   for (const b of buttons) b.onclick = async () => {
     const agree = f.elements.agree;
     if (agree && !agree.checked) return err('만 14세 이상이고 약관에 동의해야 가입할 수 있습니다.', agree);
-    buttons.forEach(x => { x.dataset.off = x.disabled ? '1' : ''; x.disabled = true; });
+    buttons.forEach(x => { x.disabled = true; });
     try {
-      sessionStorage.setItem(SOCIAL_KEY, JSON.stringify({ kind: f.elements.kind?.value || (acadWant() ? 'academy' : 'student') }));
+      sessionStorage.setItem(SOCIAL_KEY, JSON.stringify({ kind: formKind(f) }));
       await acct.signInSocial(b.dataset.social);
-    } catch (x) { endTrip(); err(authMsg(x)); buttons.forEach(x => { x.disabled = !!x.dataset.off; }); }
+    } catch (x) { endTrip(); err(authMsg(x)); buttons.forEach(x => { x.disabled = false; }); }
   };
 }
 

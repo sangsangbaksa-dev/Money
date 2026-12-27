@@ -1,13 +1,29 @@
-/* 이용 요금 화면, 결과 화면의 플러스 안내
-   색·둥글기·선은 모두 theme.css 변수. 그라데이션·빛 번짐 없이 납작하게. */
-.pgh{margin:0}
+/* 이용 요금과 현재 이용 가능한 기능 */
+.plan{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 .plan p{margin:0}
-.planaca{margin:16px 4px}.planaca a{display:inline-flex;align-items:center;min-height:44px}
-.ptable tr.now th{box-shadow:inset 3px 0 0 var(--acc)}
-
-/* 무료와 플러스 비교 (기본 규칙은 styles.css): 플러스 칸은 연한 빨강 바탕, 머리 위에 빨간 선 하나 */
-.plan .ptable td:last-child,.plan .ptable thead th:last-child{background:color-mix(in srgb,var(--accsoft) 70%,transparent)}
+.planitem{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-block:4px 18px}
+.planitem>div{flex:1 1 220px}
+.planitem h2{font-size:18px;margin-bottom:4px}
+.planitem .btn{min-width:min(100%,112px)}
+.planaca{display:flex;gap:0 16px;flex-wrap:wrap;margin:12px 4px}
+.planaca a{display:inline-flex;align-items:center;min-height:44px}
+.planaca a:last-child{margin-left:auto}
+.planact [aria-disabled=true]{opacity:.6;cursor:wait}
+.plan .ptable{table-layout:fixed}
+.ptable th,.ptable td{overflow-wrap:anywhere}
+.plan .ptable tr.now th{padding-left:10px;box-shadow:inset 3px 0 0 var(--acc);font-weight:700}
 .plan .ptable thead th:last-child{box-shadow:inset 0 2px 0 var(--acc)}
+.plan :is(.btn,summary),.rplusact .btn{min-height:var(--tap,44px);margin-top:0;white-space:normal;line-height:1.35;padding-block:8px}
+.planact .btn,.rplusact .btn{flex:1 1 auto;text-align:center}
+@media(max-width:460px){.planitem .btn{width:100%}}
+@media(max-width:390px){.plan .ptable th:first-child{width:38%}}
+@media(max-width:300px){
+  .plan .ptable thead{position:absolute;clip-path:inset(50%)}
+  .plan .ptable tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plan .ptable tbody th:first-child{grid-column:1/-1;width:auto;font-weight:700;border:0}
+  .plan .ptable td:before{display:block;font-size:12px;font-weight:700;content:"무료"}
+  .plan .ptable td:last-child:before{content:"플러스"}
+}
 
 /* 결과 화면 플러스 안내: 틀린 문항 아래 작은 카드. 왼쪽 빨간 선 하나, 납작하게 */
 .rplus{display:grid;gap:6px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r2);background:var(--card);text-align:left}
@@ -15,16 +31,4 @@
 .rplus p{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink2)}
 .rplusact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 
-/* 좁은 폰(320~390px) 정리 */
-/* 플러스 화면 버튼 줄: 감싸는 규칙이 없어 긴 버튼("플러스 시작 · 가격")이 화면 밖으로 밀렸어요 */
-.planact{display:flex;flex-wrap:wrap;gap:8px}
-.planact>p{flex-basis:100%;margin:0}
-.planact .btn,.rplusact .btn{flex:1 1 auto;min-height:var(--tap,44px);margin-top:0;white-space:normal;text-align:center;line-height:1.3;padding-top:8px;padding-bottom:8px}
-/* 비교표: 긴 낱말이 칸을 밀지 않게 */
-.ptable th,.ptable td{overflow-wrap:anywhere}
-@media (max-width:390px){
-  .ptable{font-size:13px}
-  .ptable th,.ptable td{padding:9px 6px}
-  .ptable th:first-child{width:40%}
-  .rplus{padding:12px}
-}
+@media (max-width:390px){.rplus{padding:12px}}
