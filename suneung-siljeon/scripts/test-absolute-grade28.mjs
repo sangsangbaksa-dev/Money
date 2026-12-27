@@ -23,9 +23,16 @@ for(const rule of rules){
  }
  assert.equal(gradeText({...rec,score:rec.max}),'환산 1등급');
  assert.deepEqual(gradeDetail({...rec,score:rec.max,grade:3}),{grade:3,kind:'manual'});
+ values.cuts={case:[rec.max+10,rec.max-2]};
+ assert.deepEqual(gradeDetail({...rec,score:rec.max-1}),{grade:null,kind:'cuts'});
+ assert.deepEqual(gradeDetail({...rec,score:rec.max-1,grade:2}),{grade:2,kind:'manual'});
+ values.cuts={case:[rec.max,'garbage']};
+ assert.deepEqual(gradeDetail({...rec,score:rec.max-1}),{grade:null,kind:'cuts'});
  values.cuts={case:[rec.max,null]};
  assert.deepEqual(gradeDetail({...rec,score:rec.max-1}),{grade:null,kind:'cuts'});
  values.cuts={case:[rec.max,rec.max-2]};
+ assert.deepEqual(gradeDetail({...rec,score:rec.max+1}),{grade:null,kind:'cuts'});
+ assert.deepEqual(gradeDetail({...rec,score:-1}),{grade:null,kind:'cuts'});
  assert.equal(gradeText({...rec,score:rec.max-1}),'2등급');
  delete values.cuts;
 }

@@ -1,4 +1,4 @@
-import {memoDrafts,rememberMemoDraft,forgetMemoDraft} from '../lib/note-memo-recovery.js';
+import {memoDrafts,rememberMemoDraft,forgetMemoDraft,memoDraftScope} from '../lib/note-memo-recovery.js';
 import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
@@ -65,11 +65,20 @@ export function notes(options) {
     const box=$('#note-memo-recovery');if(!box||!recoveryOwner())return;
     const drafts=memoDrafts();box.hidden=!drafts.length;
     box.innerHTML=drafts.length?`<h3>저장하지 못한 메모</h3><p class="muted">다른 화면에서 메모가 바뀌었거나 저장하지 못했습니다. 현재 메모는 덮어쓰지 않았습니다. 복구할 글을 확인해 주세요.</p>${drafts.map(d=>{
-      const current=currentMemoItem(d.recordId,d.noteId),matches=memoIdentity(current)===d.identity;
-      return `<div class="card"><b>${esc(d.label)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text||'(메모 비우기)')}</p>${matches?`<p class="muted">현재 저장된 메모: ${esc(memoValue(current)||'(없음)')}</p>`:'<p class="muted">현재 문항 정보가 바뀌었거나 없어 자동으로 연결할 수 없습니다.</p>'}<div class="row">${matches?`<button class="btn" data-memo-apply="${esc(d.id)}">이 메모로 저장</button>`:''}<button class="link" data-memo-discard="${esc(d.id)}">복구 글 지우기</button></div></div>`;
+      const current=currentMemoItem(d.recordId,d.noteId),matches=memoIdentity(current)===d.identity,scope=memoDraftScope(d);
+      const location=scope==='device'?'이 기기에만 복구 글 저장됨 (계정 동기화 안 됨)':scope==='tab'?'이 탭에만 임시 보관 중입니다. 탭을 닫으면 사라질 수 있으니 닫기 전에 복사하거나 저장을 다시 시도하세요.':'메모리에만 임시 보관 중입니다. 새로고침하거나 탭을 닫기 전에 복사하거나 저장을 다시 시도하세요.';
+      return `<div class="card"><b>${esc(d.label)}</b><p class="muted" data-memo-scope="${scope}" ${scope==='device'?'':'role="status"'}>${location}</p><p data-memo-copy-text="${esc(d.id)}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.text||'(메모 비우기)')}</p>${matches?`<p class="muted">현재 저장된 메모: ${esc(memoValue(current)||'(없음)')}</p>`:'<p class="muted">현재 문항 정보가 바뀌었거나 없어 자동으로 연결할 수 없습니다.</p>'}<div class="row">${matches?`<button class="btn" data-memo-apply="${esc(d.id)}">이 메모로 저장</button>`:''}${d.text?`<button class="btn" data-memo-copy="${esc(d.id)}">복사</button>`:''}<button class="link" data-memo-discard="${esc(d.id)}">복구 글 지우기</button></div></div>`;
     }).join('')}`:'';
-    $$('[data-memo-apply],[data-memo-discard]',box).forEach(b=>b.onclick=async()=>{
-      const d=memoDrafts().find(x=>x.id===(b.dataset.memoApply||b.dataset.memoDiscard));if(!d||!recoveryOwner())return;
+    $$('[data-memo-apply],[data-memo-discard],[data-memo-copy]',box).forEach(b=>b.onclick=async()=>{
+      const d=memoDrafts().find(x=>x.id===(b.dataset.memoApply||b.dataset.memoDiscard||b.dataset.memoCopy));if(!d||!recoveryOwner())return;
+      if(b.dataset.memoCopy){
+        try{await navigator.clipboard.writeText(d.text);if(recoveryOwner())toast('복사했습니다. 별도 메모장에 붙여 넣어 보관해 주세요.');}
+        catch{if(!recoveryOwner()||!box.isConnected)return;
+          const el=$$('[data-memo-copy-text]',box).find(x=>x.dataset.memoCopyText===d.id),selection=window.getSelection();
+          if(el&&selection){const range=document.createRange();range.selectNodeContents(el);selection.removeAllRanges();selection.addRange(range);}
+          toast('자동 복사를 하지 못했습니다. 복구 글을 직접 선택해 복사해 주세요.');}
+        return;
+      }
       if(b.dataset.memoDiscard){
         if(await ask('이 복구 메모를 지우시겠습니까?','지우기')&&recoveryOwner()){if(!forgetMemoDraft(d))toast('복구 메모가 바뀌었습니다. 다시 확인해 주세요.');renderMemoRecovery();}return;
       }
@@ -111,7 +120,7 @@ export function notes(options) {
       }
       const was=activeDraft;
       activeDraft=rememberMemoDraft(activeDraft,{identity,noteId:id,recordId:String(it.rec.id),label:`${it.rec.subject} ${it.q}번`,text});
-      renderMemoRecovery();if(!was)toast('메모를 덮어쓰지 않았습니다. 복구 글에 남겼습니다.');
+      renderMemoRecovery();if(!was){const pending=memoDrafts().find(d=>d.id===activeDraft);toast(memoDraftScope(pending)==='device'?'메모를 덮어쓰지 않았습니다. 복구 글을 이 기기에 보관했습니다.':'메모를 덮어쓰지 않았습니다. 임시 복구 글을 닫기 전에 복사해 주세요.');}
     };
     $('details.more',card).ontoggle=()=>paintSum(card,freshItem()); // 태그를 고르고 접으면 요약에 반영
     const photo = bindShot(card);
