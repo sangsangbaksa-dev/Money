@@ -15,7 +15,7 @@ const rec = (id, ago, wrong, extra = {}) => ({
   wrong: wrong.map(q => ({ q, a: '1', k: '2' })), limit: 4800, used: 4400, cp: [goal], ...extra
 });
 const rows = [
-  rec('b', 0, ['01', 15, 16], { cp: [goal, goal] }),
+  rec('b', 0, ['01', 15, 16], { title: day(0) + ' 국어', cp: [goal, goal] }),
   rec('old', 8, [1, 2, 3]), rec('a', 1, [17], { cp: [{ ...goal, ok: false }] }),
   rec('earlier', 7, [11]), rec('middle', 4, [1, 2, 4, 10])
 ];
@@ -37,6 +37,15 @@ try {
   await p.goto('http://localhost/#ex-compare');
   await p.waitForSelector('.ex-cmp');
   const review = p.locator('.ex-recap');
+  const table = p.getByRole('region', { name: '두 시험 성적 비교' });
+  assert.ok(!(await p.locator('#exc-b option:checked').innerText()).includes(day(0)), '자동 제목의 날짜가 두 번 나오지 않습니다.');
+  await p.setViewportSize({ width: 195, height: 850 });
+  await table.focus();
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(() => {
+    const el = document.querySelector('.ex-cmp').parentElement;
+    return el === document.activeElement && (el.scrollWidth <= el.clientWidth || el.scrollLeft > 0);
+  });
   const redraw = async records => {
     await p.evaluate(records => {
       localStorage.setItem('md.records', JSON.stringify(records));
@@ -56,6 +65,8 @@ try {
     if (process.env.PACE_SHOTS) await review.screenshot({ path: path.join(process.env.PACE_SHOTS, width + '.png') });
   }
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('md.records'))), rows);
+  await redraw([rows[0], rec('again', 0, [3])]);
+  assert.equal(new Set(await review.locator('time').allTextContents()).size, 2, '같은 날 응시한 회차 구분');
   const bad = [
     { cp: [] }, { cp: [{ ...goal, ok: 1 }] }, { cp: [goal, { ...goal, ok: false }] },
     { cp: [{ ...goal, q: 16 }] }, { cp: [{ ...goal, min: 31 }] },

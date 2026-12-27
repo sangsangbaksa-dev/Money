@@ -1,7 +1,7 @@
 // 수능실전 기능 모듈: exam 두 번째 묶음 (실전·성적). 도구 목록·아이콘 등록은 exam.js에 있어요.
 // 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
-import { latestComparable, orderedRecords,hasVerifiedScore,sameExam,recordCountEvidence,COUNT_UNCONFIRMED } from '../../lib/exam-record.js';
+import { recordName, latestComparable, orderedRecords,hasVerifiedScore,sameExam,recordCountEvidence,COUNT_UNCONFIRMED } from '../../lib/exam-record.js';
 import { recordWrongNumbers } from '../../lib/note-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
@@ -29,7 +29,7 @@ export function register(api) {
     return m;
   };
   const lastOf = l => l[l.length - 1];
-  const recLabel = r => `${dayText(r.date)} ${r.title || r.subject || '시험'}${r.choice ? ' (' + r.choice + ')' : ''}`;
+  const recLabel = r => `${dayText(r.date)} ${recordName(r)}${r.choice ? ' (' + r.choice + ')' : ''}`;
 
   // ═════════ 3. 목표까지 몇 문항 ═════════
   const TARGET_KEY = 'ex.target';
@@ -160,7 +160,7 @@ export function register(api) {
           <ul class="ex-hbars">${TYPES.map(([k, l]) => `<li><span>${l}</span><div class="ex-hbar" role="img" aria-label="${l} ${t.c[k]}문항"><i style="width:${(t.c[k] / mx) * 100}%"></i></div><b>${t.c[k]}</b><span class="ex-sub">${Math.round((t.c[k] / t.tagged) * 100)}%</span></li>`).join('')}</ul>
           <p class="ex-note">가장 많은 건 <b>${TLABEL[topType]}</b>입니다. </p>
           <button type="button" class="btn" data-mt="list">체크리스트 만들러 가기</button></div>
-        <div class="card"><div class="ch"><h3>최근 시험별</h3></div><div class="ex-tablewrap"><table class="ex-table ex-small"><thead><tr><th>시험</th>${TYPES.map(([k]) => `<th class="ex-num">${TSHORT[k]}</th>`).join('')}</tr></thead><tbody>${R.slice(0, 8).map(r => { const c = tally([r]).c; return `<tr><td>${esc(recLabel(r))}</td>${TYPES.map(([k]) => `<td class="ex-num">${c[k] || '·'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`
+        <div class="card"><div class="ch"><h3>최근 시험별</h3></div><div class="ex-tablewrap" role="region" aria-label="최근 시험별 통계" tabindex="0"><table class="ex-table ex-small"><thead><tr><th>시험</th>${TYPES.map(([k]) => `<th class="ex-num">${TSHORT[k]}</th>`).join('')}</tr></thead><tbody>${R.slice(0, 8).map(r => { const c = tally([r]).c; return `<tr><td>${esc(recLabel(r))}</td>${TYPES.map(([k]) => `<td class="ex-num">${c[k] || '·'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`
         : empty('아직 이유를 붙인 문항이 없습니다.', '<button type="button" class="btn pri" data-mt="tag">이유 붙이러 가기</button>'));
     } else {
       const items = m.check.items; const done = items.filter(i => i.done).length;
@@ -319,7 +319,7 @@ export function register(api) {
     return `<section class="card ex-recap" aria-labelledby="exc-goal">
       <h3 id="exc-goal">${min}분 안에 ${q}번 도달 · ${rows.length}회 중 ${rows.filter(r => r.ok).length}회</h3>
       <p class="ex-note">B와 같은 구성 · 최근 30일 중 최대 4회 · 앞 ${q}문항의 최종 오답 수</p>
-      <ol>${rows.reverse().map(r => `<li><time datetime="${r.date}">${dayText(r.date)}</time><b class="${r.ok ? 'ex-okt' : ''}">${r.ok ? '도달' : '미도달'}</b><span>오답 ${r.misses}개</span></li>`).join('')}</ol>
+      <ol>${rows.reverse().map((r, i) => `<li><time datetime="${r.date}">${dayText(r.date)}${rows.some(o => o !== r && o.date === r.date) ? ` · ${i + 1}번째` : ''}</time><b class="${r.ok ? 'ex-okt' : ''}">${r.ok ? '도달' : '미도달'}</b><span>오답 ${r.misses}개</span></li>`).join('')}</ol>
       <p class="muted ex-foot">목표 시각까지 답을 표시한 가장 뒤 문항 번호가 기준입니다. 건너뛴 문항이 있어도 도달로 셉니다.</p>
     </section>`;
   }
@@ -352,7 +352,7 @@ export function register(api) {
     app.innerHTML = head('시험 비교', 'tools') + `
       <div class="ex-chiprow" aria-label="과목">${subs.map(s => `<button type="button" class="chipb ${s === cmp.s ? 'on' : ''}" data-cs="${esc(s)}" aria-pressed="${s === cmp.s}">${esc(s)} <span class="ex-cnt">${M[s].length}</span></button>`).join('')}</div>
       <div class="card"><div class="ex-pick"><label>A 시험<select id="exc-a">${opt(cmp.a)}</select></label><button type="button" class="iconbtn ex-swap" id="exc-swap" aria-label="A와 B 바꾸기">${icon('exCompare')}</button><label>B 시험<select id="exc-b">${opt(cmp.b)}</select></label></div></div>
-      <div class="card"><div class="ex-tablewrap"><table class="ex-table ex-cmp"><thead><tr><th></th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
+      <div class="card"><div class="ex-tablewrap" role="region" aria-label="두 시험 성적 비교" tabindex="0"><table class="ex-table ex-cmp"><thead><tr><th scope="col">항목</th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
         ${row('날짜', dayText(A.date), dayText(B.date), null)}
         ${row('점수', `${num(A.score)}/${num(A.max)}`, `${num(B.score)}/${num(B.max)}`, sameMax ? num(B.score) - num(A.score) : null, true)}
         ${row('득점률', r1(pct(A)) + '%', r1(pct(B)) + '%', pct(B) - pct(A), true, '%p')}
@@ -364,7 +364,7 @@ export function register(api) {
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
         <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.${!comparableWrong?' 시험 조건이 다르거나 문항 수가 확인되지 않아 번호 겹침은 단순 참고이며 틀린 수 차이는 계산하지 않습니다.':''}${changedWrong?' 중복되거나 범위를 벗어난 번호는 제외했습니다.':''}${!knownTotal?' 문항 수 미확인 기록은 1~200번의 확인 가능한 번호만 표시합니다.':''}</p></div>
-      ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
+      ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap" role="region" aria-label="구간별 시간 비교" tabindex="0"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
     $$('[data-cs]').forEach(b => (b.onclick = () => { cmp = { s: b.dataset.cs, a: '', b: '' }; compareView(); }));
     $('#exc-a').onchange = e => { if (e.target.value === cmp.b) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.a = e.target.value; compareView(); };
     $('#exc-b').onchange = e => { if (e.target.value === cmp.a) { cmp = { s: cmp.s, a: cmp.b, b: cmp.a }; } else cmp.b = e.target.value; compareView(); };

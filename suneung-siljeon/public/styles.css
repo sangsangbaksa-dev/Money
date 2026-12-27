@@ -752,15 +752,21 @@ body:not([data-view=exam]) #app>*,body:not([data-view=exam]) #app>:nth-child(n){
 .planact .muted{margin:0}
 .small{font-size:12.5px}
 /* 리포트 */
-.rprint{display:grid;gap:12px}
+.rprint{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
 .rp h3{margin:0 0 8px;font-size:15px}
 .rptable td,.rptable th{text-align:right}.rptable th:first-child,.rptable tbody th{text-align:left}
-.rptable th:first-child{width:auto}
+.rptable th:first-child{width:auto;min-width:4em}
 .rptable td:last-child,.rptable thead th:last-child{background:none}
 .rptable thead th:last-child{color:var(--ink2)}
 .rptable td.up{color:var(--ok)}.rptable td.dn{color:var(--bad)}
-.rp:has(.rptable){overflow-x:auto}
-@media (max-width:420px){.rptable th,.rptable td{padding:8px 4px}}
+.rp-table{overflow-x:auto}
+.rp-target{font-size:12px}
+@media screen and (max-width:560px){
+  .rp-target{display:block}
+  .rptable th,.rptable td{padding:8px 3px}
+  .rptable th:first-child{min-width:3.25em}
+  .rptable :is(th,td):last-child{padding-right:0}
+}
 /* 좁은 화면에서 머리글·숫자가 한 글자씩 세로로 끊기던 것: 한 줄로 두고 넘치면 카드 안에서 가로로 밀어요 */
 .rptable :is(thead th,td){white-space:nowrap}
 .rplist{margin:0;padding-left:20px;display:grid;gap:6px}

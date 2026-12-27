@@ -3,10 +3,10 @@ import { openPrint, wireCopy } from './print-help.js';
 import { publicPage } from './public-page.js';
 import { sheetPages, sheetSpec, sheetSVG } from './omr-sheet.js';
 
-// 인쇄한 다음 할 일. 앱의 시험 설정은 2028학년도로 열리므로 앞 학년도 시험지는 체제를 바꾸라고 적습니다.
+// 종이 답안지 링크는 미리 본 과목을 설정에 넘깁니다. 실제 시험은 사용자가 직접 시작합니다.
 export const NEXT = {
-  y28: '가지고 있는 시험지를 교시 시간에 맞춰 풀고 채점합니다. 무료 가입이 필요합니다.',
-  y27: '시험 설정에서 수능 체제를 2027까지로 바꾸면 시험지와 문항 수, 시간이 맞습니다. 무료 가입이 필요합니다.',
+  y28: '2028학년도 종이 답안지로 설정됩니다. 무료 가입 후 직접 시작합니다.',
+  y27: '2027학년도까지의 종이 답안지로 설정됩니다. 무료 가입 후 선택과목을 확인하세요.',
 };
 
 // 폼에서 읽은 값으로 인쇄할 장과 안내 글을 정합니다.
@@ -35,9 +35,11 @@ export function wireSheets(form, doc = document, print = () => window.print()) {
     // 고른 과목이 없으면 인쇄 자리는 마지막 것을 그대로 둡니다. 브라우저 메뉴로 인쇄해도 빈 종이가 나오지 않습니다.
     if (pages.length) sheets.innerHTML = pages.map(svg).join('');
     status.textContent = text; go.disabled = !pages.length;
-    app.setAttribute('href', year === 'y28' ? `./?practice=${now.key}#setup` : './#setup');
-    app.textContent = year === 'y28' ? `${now.name} 시험 설정` : '시험 설정';
-    next.textContent = NEXT[year];
+    app.hidden = !pages.length;
+    next.textContent = pages.length ? NEXT[year] : '인쇄할 과목을 고르면 같은 과목으로 시험을 설정할 수 있습니다.';
+    if (!pages.length) return;
+    app.setAttribute('href', `./?practice=${now.key}&omr=${year === 'y27' ? 'paper27' : 'paper28'}#setup`);
+    app.textContent = `${now.pair ? '탐구 제1선택' : now.name} 시험 설정`;
   };
   form.addEventListener('change', e => show(e.target));
   form.addEventListener('submit', e => {

@@ -153,7 +153,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
         ${t.img ? '<button type="button" class="btn acpeek" aria-expanded="false">답안지 보기</button>' : ''}${rm(i)}
         <small>${esc(v.why(t))}</small></div>`).join('')}
       <p class="muted acsmall" id="acscanrest">${esc(v.rest)}</p>
-      <button class="btn pri" id="acscansave">확인 완료, 모두 저장</button></div>`;
+      <button class="btn pri" id="acscansave">${opt.demo ? '예시 성적표 보기' : '확인 완료, 모두 저장'}</button></div>`;
     $$('.acscan[data-k]').forEach(row => {
       const t = items[+row.dataset.k], sel = $('select', row), a = $('input', row);
       const live = () => { const g = A.grade(x, fullAns(a.value, x.n, x.choices)); $('.acsc', row).innerHTML = `${g.score}<small>/${g.max}</small>${count(t) === x.n ? '' : ` <em>${count(t)}/${x.n}</em>`}`; };
@@ -171,6 +171,11 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       const i = +b.dataset.rmi, [t] = items.splice(i, 1); draw(); keep();
       const next = $$('[data-rmi]'); (next[i] || next.at(-1) || inp?.closest('label'))?.focus?.();
       toast('답안지를 목록에서 뺐습니다.', 'acscanrm', () => { if (!out.isConnected) return; items.splice(i, 0, t); draw(); keep(); });
+    });
+    // 가상 답안지는 화면에서만 검토합니다. 실제 저장 경로에는 연결하지 않습니다.
+    if (opt.demo && opt.preview) return opt.preview(out, items, () => {
+      const { warn } = look();
+      return items.findIndex(t => t.err || warn(t));
     });
     $('#acscansave')?.addEventListener('click', async e => {
       const btn = e.currentTarget; if (opt.demo) return toast('예시 반에서는 저장되지 않습니다.'); if (btn.disabled) return; btn.disabled = true;
@@ -217,6 +222,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       await new Promise(res => setTimeout(res, 0));
       if (!out.isConnected) return urls.splice(0).forEach(u => URL.revokeObjectURL(u)); // 읽는 동안 다른 탭·화면으로 갔어요
     } } finally { if (inp) inp.disabled = false; }
+    if (opt.demo) opt.restore?.(items);
     draw();
   };
   if (opt.shots) return readAll(opt.shots);

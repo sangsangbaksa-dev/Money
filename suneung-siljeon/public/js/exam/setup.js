@@ -1,7 +1,8 @@
 import { DAY, SUBJ, setSys } from '../core/state.js';
+import { takePractice } from '../core/entry.js';
 import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
-import { icon, pageTitle, toast } from '../core/ui.js';
+import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import { NOISE_PRESETS, SYSTEMS, TAMGU, LANG2_28, examDevice, defaultAnswerMode, validClock, clockMinutes, shiftedClock } from '../domain/data.js';
 import { goalsData, lastPace, naesinOpen, recs } from '../domain/model.js';
@@ -15,7 +16,7 @@ import { prefetchPages } from '../lib/noise.js';
 import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
-import { canStart } from './draft.js';
+import { canStart, ownRun } from './draft.js';
 
 // ───────── 시험 설정 ─────────
 let disposeStageLayout;
@@ -91,18 +92,18 @@ export function setup() {
   const { cfg: saved, rememberMode, device } = savedConfig(); let cfg = saved;
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
-  const url = new URL(location.href), pick = url.searchParams.get('practice');
-  const many = ['day', 'day5', 'fourth'].includes(pick);
-  const relativeStart = many && url.searchParams.get('start') === 'now';
-  if (many || Object.hasOwn(SYSTEMS.y28.SUBJECTS, pick)) {
+  const link = takePractice(), relativeStart = link?.start === 'now';
+  if (link) {
     mode = 'suneung';
+    const { pick, sys, many, paper, start } = link;
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
-    const start = url.searchParams.get('start'), shifted = many && validClock(start);
-    cfg = { ...cfg, sys: 'y28', scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0', ...(shifted ? { customStart: start } : {}) };
-    url.searchParams.delete('start');
-    url.searchParams.delete('omr');
-    url.searchParams.delete('practice');
-    history.replaceState(history.state, '', url);
+    const shifted = start && !relativeStart;
+    cfg = { ...cfg, sys, scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0' };
+    if (shifted) cfg.customStart = start;
+    if (paper) {
+      cfg.omr = 'paper';
+      if (sys === 'y28' && subject === 'math') cfg.mathLayout = 'sample28';
+    }
   }
   setSys(cfg.sys);
   // 다른 탭에서 진행 중인 시험을 복원해도 이 설정 창의 고른 체제는 바뀌지 않습니다.
@@ -170,7 +171,9 @@ export function setup() {
     <label data-omr-setting>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
     <label data-omr-setting>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}
-    <label>구간 목표 (선택) <input name="cpt" maxlength="80" placeholder="15번 30분, 30번 60분"></label></div><button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted" id="cp-note">정한 시각까지 그 번호를 못 풀었으면 시험 중 알림</small></div>
+    <label>구간 목표 (선택) <input name="cpt" maxlength="80" aria-describedby="cp-note cp-error" placeholder="15번 30분, 30번 60분"></label></div>
+    <small class="ex-bad" id="cp-error" role="alert" hidden></small>
+    <button type="button" class="btn cpfill" id="cpfill" hidden>지난번 페이스로 채우기</button><small class="muted" id="cp-note"></small></div>
     </div></details>
     </div>
   </div>
@@ -193,14 +196,13 @@ export function setup() {
   };
   $('#setup-mix').onclick = () => openExamMixer(f);
   const rebuild = selector => {
-    saveCp();
     const d = Object.fromEntries(new FormData(f));
     if (d.sys === 'y27' && d.scope !== 'one') d.scope = 'day';
     store.set('cfg', { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam });
     setup(); $(selector)?.focus();
   };
   $$('.stage-mode [data-m]').forEach(b => b.onclick = () => {
-    if (mode === b.dataset.m) return;
+    if (mode === b.dataset.m || !saveCp()) return;
     store.set('lastMode', b.dataset.m);
     rebuild('.stage-mode .on');
   });
@@ -257,7 +259,7 @@ export function setup() {
     // 값은 유지해 화면 OMR로 돌아올 때 원래 선택을 복원합니다.
     $$('[data-omr-setting]', f).forEach(el => el.hidden = paper);
     $('#aid-summary').textContent = paper ? '돌발 상황 · 구간 목표' : '검토 시간 · 돌발 상황 · 구간 목표';
-    $('#cp-note').textContent = paper ? '설정한 시간에 목표 문항 번호를 알려드립니다.' : '정한 시각까지 그 번호를 못 풀었으면 시험 중 알림';
+    $('#cp-note').textContent = paper ? '목표 문항 번호를 알려드립니다. 도달 여부는 화면 OMR에서만 기록합니다.' : '목표 시각까지 답을 표시한 가장 뒤 문항 번호로 판단합니다.';
     hint.textContent = paper
       ? '손목시계와 방송만으로 종이 시험에 응시하고, 끝난 뒤 필요하면 답을 입력해 채점합니다.'
       : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
@@ -333,19 +335,65 @@ export function setup() {
     el.innerHTML = `<b>지난번 ${esc(n)}</b> ${r.date.slice(5).replace('-', '/')} · ${r.score}/${r.max}점 · 틀린 ${r.wrong.length}문항${tg ? ` · 목표 ${tg}점${gap > 0 ? `까지 ${gap}점` : ' 달성'}` : ''}`;
   };
   // 교시를 바꿔도 작성하던 목표는 원래 과목에 남겨 둡니다.
-  let ck;
+  let ck, baseGoal;
+  const cp = f.elements.cpt, owner = store.get('owner', null);
+  const goalText = (all, key) => String(all[key] ?? '').trim();
+  // 첫 계정 확인이 늦어 기기 소유자가 뒤늦게 채워져도 같은 학생의 입력은 유지합니다.
+  const current = () => f.isConnected && ownRun({ owner });
+  const goalError = message => {
+    const box = $('#cp-error');
+    box.textContent = message; box.hidden = !message;
+    cp.setAttribute('aria-invalid', String(!!message));
+    if (message) { $('.stage-aid').open = true; cp.focus(); cp.scrollIntoView({ block: 'center' }); }
+    return !message;
+  };
+  cp.addEventListener('input', () => goalError(''));
   const paceName = () => mode === 'naesin' ? subName() : subjectsForSetup()[ck]?.name;
   const paintPace = () => { const n = paceName(); $('#cpfill').hidden = !n || !lastPace(n); };
-  const saveCp = () => {
-    const t = f.elements.cpt.value.trim(), all = cpAll();
-    if (!ck || (all[ck] || '') === t) return;
-    if (t) all[ck] = t; else delete all[ck];
-    store.set('cp', all);
+  const saveCp = (check = false) => {
+    if (!current()) return false;
+    const text = cp.value.trim(), key = ck;
+    if (!key || (!check && text === baseGoal)) return true;
+    const all = cpAll(), now = goalText(all, key);
+    if (now !== baseGoal && text !== now) {
+      if (text === baseGoal) {
+        cp.value = baseGoal = now;
+        return goalError('다른 화면에서 바뀐 구간 목표를 확인한 뒤 시작해 주세요.');
+      }
+      ask(`다른 화면에서 구간 목표가 바뀌었습니다.\n저장된 목표 · ${now || '없음'}\n내 입력 · ${text || '없음'}`, '내 입력 사용', '저장된 목표 사용', null).then(mine => {
+        if (mine === null || !current() || ck !== key || cp.value.trim() !== text) return;
+        if (goalText(cpAll(), key) !== now) return goalError('구간 목표가 다시 바뀌었습니다. 확인 후 다시 시도해 주세요.');
+        baseGoal = now;
+        if (!mine) cp.value = now;
+        goalError(''); $('.stage-aid').open = true; cp.focus();
+      });
+      return false;
+    }
+    const spec = mode === 'naesin' ? { q: +f.elements.nq.value || 25, min: +f.elements.nmin.value || 50 } : subjectsForSetup()[key];
+    const problem = goalProblem(text, spec);
+    if (problem) return goalError(problem);
+    if (text !== now) {
+      if (text) all[key] = text; else delete all[key];
+      if (!store.set('cp', all, { durable: true })) return goalError('구간 목표를 저장하지 못했습니다. 저장 공간을 확인해 주세요.');
+    }
+    baseGoal = text;
+    return goalError('');
   };
   const selectGoal = key => {
     if (ck === key) return;
-    saveCp(); ck = key;
-    f.elements.cpt.value = cpAll()[ck] || ''; paintPace();
+    ck = key;
+    cp.value = baseGoal = goalText(cpAll(), ck); goalError(''); paintPace();
+  };
+  const checkGoals = () => {
+    if (!saveCp(true)) return false;
+    const field = f.elements.cpk;
+    if (!field || field.options.length < 2) return true;
+    const all = cpAll();
+    for (const { value } of field.options) {
+      const problem = goalProblem(goalText(all, value), subjectsForSetup()[value]);
+      if (problem) { field.value = value; selectGoal(value); return goalError(problem); }
+    }
+    return true;
   };
   const syncGoals = keys => {
     const field = f.elements.cpk, current = ck || cfg.cpk;
@@ -354,7 +402,17 @@ export function setup() {
     field.value = keys.includes(current) ? current : keys[0];
     selectGoal(field.value);
   };
+  // 과목을 바꾸기 전에 원래 칸을 확인합니다. 충돌하거나 입력이 잘못되면 작성하던 과목을 유지합니다.
+  const selection = () => ({ scope: f.elements.scope?.value, subject: f.elements.subject?.value, sys: cfg.sys });
+  let previous = selection();
+  f.addEventListener('change', e => {
+    if (!['scope', 'subject', 'sys', 'cpk'].includes(e.target.name)) return;
+    if (saveCp()) { previous = selection(); return; }
+    e.stopImmediatePropagation();
+    for (const [k, v] of Object.entries({ ...previous, cpk: ck })) if (f.elements[k]) f.elements[k].value = v;
+  }, true);
   $$('[data-period]', f).forEach(b => b.onclick = () => {
+    if (!saveCp()) return;
     f.elements.scope.value = 'one'; f.elements.subject.value = b.dataset.period;
     for (const k of ['scope', 'subject']) f.elements[k].dispatchEvent(new Event('change', { bubbles: true }));
   });
@@ -363,7 +421,7 @@ export function setup() {
   f.elements.nsub?.addEventListener('input', paintPace);
   $('#cpfill').onclick = () => {
     const p = lastPace(paceName());
-    if (p) { f.elements.cpt.value = p; saveCp(); toast('지난 기록의 풀이 속도를 적용했습니다.'); }
+    if (p) { cp.value = p; if (saveCp()) toast('지난 기록의 풀이 속도를 적용했습니다.'); }
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
   f.elements.omr.addEventListener('change', () => rememberMode(f.elements.omr.value));
@@ -376,10 +434,10 @@ export function setup() {
   f.onsubmit = async e => {
     e.preventDefault();
     if (starting || f.querySelector('[type=submit]').disabled) return;
-    starting = true; saveCp();
+    if (!checkGoals()) return;
+    starting = true;
     if (f.elements.real?.value === 'custom' && !f.elements.customStart.disabled && !validClock(f.elements.customStart.value)) { starting = false; toast('연습 시작 시각을 입력해 주세요.'); return; }
-    if (!await canStart(f)) { starting = false; return; }
-    if (f.elements.cpt.value.trim() && !parseCP(f.elements.cpt.value, { q: 999, min: 9999 }).length) toast('구간 목표를 읽을 수 없습니다 · 예: 15번 30분, 30번 60분', 'exam-preflight');
+    if (!await canStart(f) || !checkGoals()) { starting = false; return; }
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {
       const fill = (k, def, lo, hi) => { const n = Math.round(+d[k]); if (d[k] !== '' && n >= lo && n <= hi) { d[k] = n; return false; } d[k] = def; return true; };
@@ -389,4 +447,13 @@ export function setup() {
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
     store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c);
   };
+}
+
+// 실행 때 일부만 읽히는 입력을 걸러 내고 실제 과목별 범위로 확인합니다.
+function goalProblem(text, spec) {
+  if (!text) return '';
+  const parts = text.split(/[\s,，;·/]+(?=\d+\s*(?:번|:))/);
+  if (parts.some(s => !/^\d+\s*(?:번(?:까지)?|:)\s*\d+\s*분?$/.test(s.trim()))) return '구간 목표를 15번 30분, 30번 60분처럼 입력해 주세요.';
+  if (parseCP(text, spec).length !== parts.length) return `구간 목표는 1~${spec.q}번, 1~${spec.min - 1}분으로 입력해 주세요.`;
+  return '';
 }

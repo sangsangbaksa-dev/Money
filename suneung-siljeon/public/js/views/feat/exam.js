@@ -49,7 +49,29 @@ export function register(api) {
     });
   };
   const PACE_KEY = 'ex.pace';
-  let paceDraft = null;
+  let paceDraft = null, paceBase, paceOwner;
+  const clearPlan = () => { paceDraft = null; paceBase = paceOwner = undefined; };
+  for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event, clearPlan);
+  // 같은 학생의 첫 계정 확인은 화면을 연 뒤에 끝날 수 있습니다.
+  const syncPlanOwner = () => {
+    const owner = store.get('owner', null);
+    const same = paceOwner == null || paceOwner === owner;
+    if (!same) clearPlan();
+    paceOwner = owner;
+    return same;
+  };
+  // 동기화로 속성 순서만 달라진 계획은 같은 내용입니다.
+  const planText = plan => JSON.stringify(plan, (_, value) =>
+    isObj(value) ? Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]])) : value);
+  const readPlans = () => {
+    const state = store.get(PACE_KEY, { plans: [] });
+    return Array.isArray(state?.plans) && state.plans.every(isObj) ? state : null;
+  };
+  const writePlans = state => {
+    if (store.set(PACE_KEY, state, { durable: true }) !== false) return true;
+    toast('계획을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.');
+    return false;
+  };
   const presets = () => {
     let S = {}; try { S = obj(api.subjects()); } catch {}
     const l = Object.values(S).filter(v => isObj(v) && v.name && v.q && v.min).map(v => ({ name: v.tamgu ? '탐구' : String(v.name), q: +v.q, min: +v.min }));
@@ -94,8 +116,9 @@ export function register(api) {
       <div class="ex-tablewrap"><table class="ex-table"><thead><tr><th>#</th><th>경과${st ? '·시각' : ''}</th><th>끝낼 번호</th><th class="ex-num">문항당</th></tr></thead><tbody>${body}${bufRow}</tbody></table></div>`;
   }
   function paceView() {
-    const plans = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
-    if (api.fixIds(plans)) store.set(PACE_KEY, { plans });
+    syncPlanOwner();
+    const state = readPlans(), plans = state?.plans || [];
+    if (api.fixIds(plans)) writePlans(state);
     if (!paceDraft) paceDraft = newPlan();
     const d = paceDraft, P = presets();
     app.innerHTML = head('시간 배분표', 'tools') + `
@@ -123,11 +146,12 @@ export function register(api) {
         <div class="ex-actions"><button type="button" class="btn pri" id="exp-save">${d.id ? '계획 덮어쓰기' : '계획 저장'}</button><button type="button" class="btn" id="exp-print">${icon('print')}인쇄</button>${d.id ? '<button type="button" class="btn" id="exp-new">새 계획</button>' : ''}</div>
       </div>
       <div class="card"><div class="ch"><h3>저장한 계획</h3></div>
-        ${plans.length ? `<ul class="ex-list" id="exp-plans">${plans.map(p => `<li class="${p.id === d.id ? 'ex-cur' : ''}"><div><b>${esc(p.name)}</b><span class="muted">${esc(p.subj)} · ${num(p.total)}분 · ${num(p.q)}문항 · 구간 ${arr(p.segs).length}개</span></div><div class="ex-rowbtn"><button type="button" class="btn" data-load="${esc(p.id)}">불러오기</button><button type="button" class="iconbtn" data-pdel="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">${icon('exTrash')}</button></div></li>`).join('')}</ul>` : '<p class="muted">아직 저장한 계획이 없습니다.</p>'}
+        ${plans.length ? `<ul class="ex-list" id="exp-plans">${plans.map(p => `<li class="${p.id === d.id ? 'ex-cur' : ''}"><div><b>${esc(p.name)}</b><span class="muted">${esc(p.subj)} · ${num(p.total)}분 · ${num(p.q)}문항 · 구간 ${arr(p.segs).length}개</span></div><div class="ex-rowbtn"><button type="button" class="btn" data-load="${esc(p.id)}">불러오기</button><button type="button" class="iconbtn" data-pdel="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">${icon('exTrash')}</button></div></li>`).join('')}</ul>` : `<p class="muted">${state ? '아직 저장한 계획이 없습니다.' : '저장한 계획을 확인할 수 없습니다.'}</p>`}
       </div>
       <div class="ex-print" id="exp-print-area"></div>`;
 
     const segBox = $('#exp-segs');
+    const current = () => paceDraft === d && syncPlanOwner() && segBox === $('#exp-segs');
     const drawSegs = () => {
       let from = 1;
       segBox.innerHTML = d.segs.map((s, i) => { const f = from; from = Math.max(from, Math.min(200, Math.round(num(s.to))) + 1); return `<div class="ex-segrow"><span class="ex-range">${f}번 ~</span><label><span class="ex-sr">${i + 1}구간 끝 번호</span><input type="number" inputmode="numeric" min="1" max="200" data-si="${i}" data-sf="to" value="${num(s.to)}"><span>번</span></label><label><span class="ex-sr">${i + 1}구간 시간(분)</span><input type="number" inputmode="numeric" min="0" max="300" data-si="${i}" data-sf="min" value="${num(s.min)}"><span>분</span></label><button type="button" class="iconbtn sm" data-sdel="${i}" aria-label="${i + 1}구간 지우기" ${d.segs.length < 2 ? 'disabled' : ''}>${icon('exTrash')}</button></div>`; }).join('');
@@ -163,19 +187,26 @@ export function register(api) {
     $('#exp-auto').onclick = () => { d.segs = autoSegs(num(d.q), Math.max(1, num(d.total) - num(d.buf)), num(d.parts) || 4, d.mode); drawSegs(); refresh(); toast('구간을 새로 나눴습니다'); };
     $$('[data-pre]').forEach(b => (b.onclick = () => { const p = P[+b.dataset.pre]; const keep = p.name === d.subj ? d.id : ''; paceDraft = { ...newPlan(p), start: d.start, id: keep, name: keep ? d.name : p.name + ' 시간 배분' }; paceView(); $$('[data-pre]')[+b.dataset.pre]?.focus(); }));
     $('#exp-save').onclick = () => {
+      if (!current()) return;
       if (!d.segs.length) return toast('구간을 먼저 만들어 주세요');
       if (d.segs.some(s => num(s.min) < 0)) return toast('구간 시간은 0분 이상으로 입력해 주세요');
       const saved = plans.find(p => p.id === d.id);
       if (saved && saved.subj !== d.subj) d.id = '';
-      const all = arr(obj(store.get(PACE_KEY, {})).plans).filter(isObj);
-      if (!d.id) d.id = uid();
-      d.name = String(d.name || '').trim().slice(0, 40) || (d.subj || '시험') + ' 시간 배분';
-      const cl = (k, lo, hi) => { d[k] = Math.min(hi, Math.max(lo, Math.round(num(d[k])) || lo)); };
-      cl('total', 5, 300); cl('q', 1, 200); cl('buf', 0, 60); cl('parts', 1, 10);
+      const fresh = readPlans();
+      if (!fresh) return toast('기존 계획을 확인하지 못해 저장하지 않았습니다.');
+      const all = fresh.plans, i = d.id ? all.findIndex(p => p.id === d.id) : -1;
+      // 다른 탭에서 고치거나 지운 계획은 건드리지 않고 작성한 내용을 사본으로 남깁니다.
+      const conflict = d.id && (i < 0 || planText(all[i]) !== paceBase);
+      if ((i < 0 || conflict) && all.length >= 30) return toast('계획은 30개까지 저장할 수 있습니다. 저장한 계획을 먼저 정리해 주세요.');
       const copy = JSON.parse(JSON.stringify(d));
-      const i = all.findIndex(p => p.id === d.id); if (i >= 0) all[i] = copy; else all.unshift(copy);
-      store.set(PACE_KEY, { plans: all.slice(0, 30) });
-      toast(all.length > 30 ? '계획은 30개까지 둘 수 있어서 가장 오래된 계획을 뺐습니다' : '계획을 저장했습니다'); paceView();
+      if (i < 0 || conflict) copy.id = uid();
+      copy.name = String(d.name || '').trim().slice(0, 40) || (d.subj || '시험') + ' 시간 배분';
+      const cl = (k, lo, hi) => { copy[k] = Math.min(hi, Math.max(lo, Math.round(num(d[k])) || lo)); };
+      cl('total', 5, 300); cl('q', 1, 200); cl('buf', 0, 60); cl('parts', 1, 10);
+      if (i >= 0 && !conflict) all[i] = copy; else all.unshift(copy);
+      if (!writePlans(fresh)) return;
+      paceBase = planText(copy); paceDraft = copy;
+      toast(conflict ? '기존 계획이 바뀌어 새 계획으로 저장했습니다.' : '계획을 저장했습니다'); paceView();
     };
     $('#exp-new') && ($('#exp-new').onclick = () => { paceDraft = newPlan(); paceView(); });
     $('#exp-print').onclick = () => {
@@ -186,8 +217,26 @@ export function register(api) {
     };
     $('#exp-plans')?.addEventListener('click', e => {
       const l = e.target.closest('[data-load]'), x = e.target.closest('[data-pdel]');
-      if (l) { const p = plans.find(q => q.id === l.dataset.load); if (p) { paceDraft = JSON.parse(JSON.stringify(p)); paceDraft.segs = arr(paceDraft.segs).filter(isObj); paceView(); toast('계획을 불러왔습니다'); window.scrollTo?.(0, 0); } }
-      if (x) { const p = plans.find(q => q.id === x.dataset.pdel); if (!p) return; ask(`'${p.name}' 계획을 지우시겠습니까?`, '지우기').then(ok => { if (!ok) return; store.set(PACE_KEY, { plans: arr(obj(store.get(PACE_KEY, {})).plans).filter(q => isObj(q) && q.id !== p.id) }); if (paceDraft?.id === p.id) paceDraft.id = ''; paceView(); }); }
+      if (!current()) return;
+      if (l) {
+        const p = readPlans()?.plans.find(q => q.id === l.dataset.load);
+        if (!p) { paceView(); return toast('계획을 찾을 수 없습니다. 목록을 확인해 주세요.'); }
+        paceBase = planText(p); paceDraft = JSON.parse(paceBase);
+        paceDraft.segs = arr(paceDraft.segs).filter(isObj);
+        paceView(); toast('계획을 불러왔습니다'); window.scrollTo?.(0, 0);
+      }
+      if (x) {
+        const p = plans.find(q => q.id === x.dataset.pdel); if (!p) return;
+        ask(`'${p.name}' 계획을 지우시겠습니까?`, '지우기').then(ok => {
+          if (!ok || !current()) return;
+          const fresh = readPlans(), i = fresh?.plans.findIndex(q => q.id === p.id) ?? -1;
+          if (i < 0 || planText(fresh.plans[i]) !== planText(p)) { paceView(); return toast('계획이 바뀌어 지우지 않았습니다.'); }
+          fresh.plans.splice(i, 1);
+          if (!writePlans(fresh)) return;
+          if (d.id === p.id) d.id = '';
+          paceView();
+        });
+      }
     });
   }
 

@@ -1,6 +1,8 @@
 // 예시 반의 "사진 채점": 가상 답안지 3장을 캔버스에 그려 책상에 놓고 찍은 것처럼 만든 뒤, 실제 사진 채점으로 읽어요.
 // 읽은 결과를 미리 적어 두지 않아요. 무엇이 확인 목록에 오르는지는 readSheet가 정해요.
 import { SHEET, codeBits, layout } from '../lib/omrsheet.js';
+import { fullAns, grade } from '../domain/academy.js';
+import { toast } from '../core/ui.js';
 import { wireScan } from './academy-sheet.js';
 
 const S = 5; // 1mm당 픽셀
@@ -39,7 +41,52 @@ function onDesk(sheet, turn) {
   return g.getImageData(0, 0, c.width, c.height);
 }
 
-export function demoScan({ org, cls, roster, data }) {
+// 의심 문항을 확인한 자리에서 다음 사진으로 이동합니다. 점수는 예시 반을 닫을 때까지만 남습니다.
+function preview(out, items, firstIssue, finish) {
+  const card = out.querySelector('.card');
+  if (!card) {
+    out.textContent = '목록이 비었습니다. 처음부터 다시 읽으면 가상 답안지 3장이 표시됩니다.';
+    return;
+  }
+  const step = card.querySelector('#acscansave');
+  card.querySelector('#acscanrest').hidden = true;
+  const remaining = panel => [...panel.querySelectorAll('.accheck')].filter(row => !row.querySelector('[aria-pressed=true]'));
+  const update = () => {
+    const checks = card.querySelector('.acchecks'), after = checks || card.querySelector('p');
+    const i = firstIssue(), here = checks?.closest('.acview').previousElementSibling;
+    if (checks) {
+      const left = remaining(checks).length;
+      const title = checks.previousElementSibling, text = left ? `확인할 문항 ${left}개` : '문항 확인 완료';
+      if (title.textContent !== text) title.textContent = text;
+    }
+    if (step.previousElementSibling !== after) after.after(step);
+    const label = i < 0 ? '예시 성적표 보기' : !checks ? '검토할 답안지 보기'
+      : here?.classList.contains('warn') ? '남은 문항 확인' : '다음 답안지 확인';
+    if (step.textContent !== label) step.textContent = label;
+  };
+  const advance = () => {
+    const i = firstIssue();
+    if (i < 0) return finish();
+    if (card.querySelector('.acchecks')) toast('체험 중에 고친 답은 저장되지 않습니다.', 'acdemo-review');
+    const row = card.querySelector(`.acscan[data-k="${i}"]`), peek = row?.querySelector('.acpeek');
+    if (!row) return card.querySelector('.acscan.bad .acrm')?.focus();
+    const select = row.querySelector('select');
+    if (!select.value || items.some((t, k) => k !== i && t.sid === select.value)) return select.focus();
+    if (peek?.getAttribute('aria-expanded') === 'false') peek.click();
+    const panel = row.nextElementSibling;
+    const target = panel?.matches('.acview') && remaining(panel)[0]?.querySelector('button:enabled');
+    const focus = target || row.querySelector('input');
+    focus.focus({ preventScroll: true });
+    (target ? target.closest('.accheck') : row).scrollIntoView({ block: 'center' });
+  };
+  step.onclick = advance;
+  card.addEventListener('click', update);
+  card.addEventListener('input', update);
+  card.addEventListener('change', update);
+  update();
+}
+
+export function demoScan({ org, cls, roster, data }, session, finish) {
   const x = data.exams[0], got = data.results[x.id];
   // 잘 칠한 한 장, 8번을 아주 흐리게 칠하고 15번을 비운 한 장, 12번에 두 칸을 칠한 한 장
   const cases = [[roster[0], 1.2, {}], [roster[1], -1.6, { soft: [[8, .25]], blank: [15] }], [roster[2], .7, { twice: [12] }]];
@@ -47,5 +94,28 @@ export function demoScan({ org, cls, roster, data }) {
     const answers = got[s.id].answers.map((v, k) => (extra.blank?.includes(k + 1) ? 0 : v));
     return { name: `예시 답안지 ${i + 1}`, pixels: async () => onDesk(drawSheet(org, cls, x, s, answers, extra), turn) };
   });
-  wireScan({}, x, roster, {}, () => {}, { demo: true, shots });
+  // 사진은 탭을 떠날 때 폐기합니다. 다시 읽은 가상 답안지에 이 체험에서 고른 답만 덧씌웁니다.
+  const restore = items => {
+    if (!session.rows) return;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const row = session.rows.find(t => t.name === items[i].name);
+      if (!row) items.splice(i, 1);
+      else if (row.seen && !items[i].err) Object.assign(items[i], row);
+    }
+  };
+  const review = (out, items, first) => {
+    session.leave = () => {
+      document.querySelector('.toast[data-toast-key="acdemo-review"]')?.remove();
+      session.rows = items.map(({ name, sid, ans, seen, had }) => ({ name, sid, ans, seen, had }));
+      session.results = null;
+      if (!items.length || first() >= 0) return;
+      session.results = {};
+      for (const { sid, ans } of items) {
+        const answers = fullAns(ans, x.n, x.choices);
+        session.results[sid] = { ...got[sid], roster_id: sid, answers, ...grade(x, answers) };
+      }
+    };
+    preview(out, items, first, finish);
+  };
+  return wireScan({}, x, roster, {}, () => {}, { demo: true, shots, restore, preview: review });
 }

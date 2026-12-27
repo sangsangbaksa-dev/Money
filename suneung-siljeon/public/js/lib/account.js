@@ -212,8 +212,10 @@ export const hasCheckout = () => !!checkout();
 export function checkoutUrl() {
   const u = checkout();
   if (!u || !user) return null;
+  // 결제와 계정은 참조값으로 연결합니다. 설정에 남은 이메일도 결제 주소에 싣지 않습니다.
   u.searchParams.set('client_reference_id', user.id);
-  if (user.email) u.searchParams.set('prefilled_email', user.email);
+  u.searchParams.delete('prefilled_email');
+  u.searchParams.delete('locked_prefilled_email');
   return u.toString();
 }
 

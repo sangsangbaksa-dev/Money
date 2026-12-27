@@ -69,7 +69,7 @@ function accessGuide(academy) {
 function authForm() {
   const n = acct.legacyCount(), up = mode === 'up', subject = practiceLabel();
   const next = {
-    setup: subject ? `2028 ${subject} 연습` : '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
+    setup: subject || '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
     ai: '실전쌤', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트',
   }[accessView()];
   const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면이 열립니다.` : up ? '시험 기록과 오답을 계정에 저장합니다.' : '시험 기록과 오답을 불러옵니다.';

@@ -209,6 +209,37 @@ for (const signup of [false, true]) check((signup ? '즉시 가입' : '로그인
   await signal(p, 'SIGNED_IN', 'student');
   assert.equal(await p.inputValue('[name=omr]'), 'digital', '같은 계정 이벤트가 사용자의 변경을 덮어씀');
 });
+// 인쇄용 답안지는 같은 체제와 과목으로 한 번만 열고 이 기기의 기존 선택은 바꾸지 않습니다.
+for (const [year, key, name, options] of [
+  ['27', 'lang2', '제2외국어/한문', { cached: 'student' }],
+  ['27', 'tam1', '탐구 제1선택', {}],
+  ['28', 'math', '수학', {}],
+  ['28', 'tam2', '통합과학', { session: 'student' }],
+]) check('인쇄 후 종이 연습 ' + year + ' ' + name, `?practice=${key}&omr=paper${year}#setup`, options, async p => {
+  if (!options.session) {
+    await p.waitForSelector('body.guest #auth');
+    assert.ok((await p.innerText('#auth')).includes('20' + year + ' ' + name + ' 종이 연습'));
+    await p.click('#tab-in'); await submit(p);
+  }
+  await view(p, 'setup');
+  assert.deepEqual(await p.locator('#f').evaluate(f =>
+    ['sys', 'scope', 'subject', 'omr'].map(k => f.elements[k].value)), ['y' + year, 'one', key, 'paper']);
+  if (key === 'math') assert.equal(await p.inputValue('[name=mathLayout]'), 'sample28');
+  assert.equal(new URL(p.url()).search, '');
+  assert.equal(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('suneung-siljeon-omr-choice-'))), false);
+  await signal(p, 'SIGNED_IN', 'student');
+  assert.equal(await p.inputValue('[name=omr]'), 'paper');
+  await p.evaluate(() => { location.hash = 'home'; });
+  await view(p, 'home');
+  await p.evaluate(() => { location.hash = 'setup'; });
+  await view(p, 'setup');
+  assert.equal(await p.inputValue('[name=omr]'), 'digital');
+});
+check('여러 과목 시간표에 잘못 붙은 종이 설정은 무시', '?practice=fourth&omr=paper27&start=now#setup', { session: 'student' }, async p => {
+  await view(p, 'setup');
+  assert.deepEqual(await p.locator('#f').evaluate(f =>
+    ['sys', 'scope', 'omr'].map(k => f.elements[k].value)), ['y28', 'fourth', 'digital']);
+});
 check('공개 시간표의 연습 시각은 로그인 후에도 유지', '?practice=fourth&start=23%3A30#setup', {}, async p => {
   await p.click('#tab-in'); await submit(p); await view(p, 'setup');
   assert.equal(await p.inputValue('[name=scope]'), 'fourth');

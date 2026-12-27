@@ -64,12 +64,13 @@ export function currentWrongItem(recordId,id){
   return matching.length===1?wrongItems(matching).find(w=>w.id===id):null;
 }
 // 홈과 리포트의 개수는 수만 개의 오답 카드 객체를 만들지 않고 직접 셉니다.
-export function wrongSummary(records = recs(), groups = false, day = today()) {
+export function wrongSummary(records = recs(), groups = false, day = today(), onOpen) {
   const out = { total: 0, open: 0, done: 0, due: 0, units: Object.create(null), zones: Object.create(null) };
   eachWrong(records, (r,w,q,id,s,due) => {
     out.total++;
     if (s.status === 'done') { out.done++; return; }
     out.open++; if (due <= day) out.due++;
+    onOpen?.(r, due);
     if (groups) {
       const k = r.subject + (typeof s.unit === 'string' && s.unit ? ' · ' + s.unit : ''), a = Math.floor((q - 1) / 5) * 5 + 1, z = `${r.subject} ${a}~${Math.min(a+4, num(r.total) > 0 ? Math.round(num(r.total)) : a+4)}번`;
       out.units[k] = (out.units[k] || 0) + 1; out.zones[z] = (out.zones[z] || 0) + 1;

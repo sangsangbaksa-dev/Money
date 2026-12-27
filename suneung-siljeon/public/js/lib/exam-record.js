@@ -106,6 +106,11 @@ export function recordExamAt(r){
   const n=m?+m[1]:null;
   return validExamAt(n)&&n>=946684800000&&n<4133980800000?n:null;
 }
+// 날짜를 따로 보여주는 목록에서는 자동으로 붙인 날짜만 한 번 덜어냅니다.
+export function recordName(r) {
+  const title = typeof r.title === 'string' ? r.title.trim() : '';
+  return (title.startsWith(r.date + ' ') ? title.slice(r.date.length).trim() : title) || r.subject || '시험';
+}
 export function orderedRecords(list){
   const sorted=list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   // Sort known times within each date while legacy rows retain their slots.

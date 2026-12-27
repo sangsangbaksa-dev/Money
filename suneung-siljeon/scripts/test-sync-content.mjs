@@ -85,7 +85,15 @@ else {
   const token = m.get('sb-oqcousmcmsabxnqigmfo-auth-token'); m.delete('sb-oqcousmcmsabxnqigmfo-auth-token');
   assert.equal(await acct.init(), null); assert.ok(!acct.signedIn()); m.set('sb-oqcousmcmsabxnqigmfo-auth-token', token); auth.lost = false;
   fields = [{ type: 'textarea', value: '쓰던 글', defaultValue: '' }]; fire('online'); await wait(20); assert.equal(acct.currentUser(), null, '적던 글이 있는데 화면을 다시 그림');
-  fields = []; fire('hashchange'); await wait(20); assert.equal(acct.currentUser()?.id, 'u1', '연결된 뒤 계정을 다시 확인하지 않음'); assert.equal(told, 1);
+  // 재확인과 알림은 별도 타이머에서 실행됩니다. 속도를 추측하지 않고 알림을 기다립니다.
+  fields = [];
+  await new Promise((resolve, reject) => {
+    const limit = setTimeout(() => reject(new Error('연결 뒤 로그인 알림이 오지 않음')), 1500);
+    acct.onAuth(u => { if (u) { clearTimeout(limit); resolve(); } });
+    fire('hashchange');
+  });
+  await wait(0);
+  assert.equal(acct.currentUser()?.id, 'u1', '연결된 뒤 계정을 다시 확인하지 않음'); assert.equal(told, 1);
 
   // 서버가 받지 않는 자료가 하나 있어도 나머지는 모두 올라가고, 못 올린 것은 기기에 남아 다시 시도합니다.
   const rec = id => ({ id, date: '2026-12-20', score: 80, max: 100 });

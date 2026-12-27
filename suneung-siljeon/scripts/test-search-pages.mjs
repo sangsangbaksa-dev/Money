@@ -180,19 +180,22 @@ const label = () => ({ hidden: false }), sub = (value, year, checked = false) =>
   const count = () => (ids.sheets.innerHTML.match(/<svg/g) || []).length, change = target => on.change({ target }), submit = () => on.submit({ preventDefault() {} });
   assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2028학년도 국어/); assert.ok(subs[6].l.hidden && !subs[4].l.hidden);
   subs[5].checked = true; change(subs[5]);
-  assert.equal(count(), 2); assert.equal(ids['preview-name'].textContent, '통합과학 답안지, 25문항'); assert.equal(ids['make-app'].attrs.href, './?practice=tam2#setup');
+  assert.equal(count(), 2); assert.equal(ids['preview-name'].textContent, '통합과학 답안지, 25문항'); assert.equal(ids['make-app'].attrs.href, './?practice=tam2&omr=paper28#setup');
   form.elements.year.value = 'y27'; change({ name: 'year' });
-  assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2027학년도까지 국어/); assert.ok(subs[4].l.hidden && subs[4].disabled && !subs[6].l.hidden); assert.equal(ids['make-app'].attrs.href, './#setup');
+  assert.equal(count(), 1); assert.match(ids.preview.innerHTML, /2027학년도까지 국어/); assert.ok(subs[4].l.hidden && subs[4].disabled && !subs[6].l.hidden); assert.equal(ids['make-app'].attrs.href, './?practice=kor&omr=paper27#setup');
   submit(); assert.equal(printed, 1);
-  assert.equal(ids['make-next'].textContent, NEXT.y27); assert.match(NEXT.y27, /수능 체제를 2027까지로/);
+  assert.equal(ids['make-next'].textContent, NEXT.y27); assert.match(NEXT.y27, /2027학년도까지.*종이/);
   subs[0].checked = false; change(subs[0]);
   assert.equal(ids['make-print'].disabled, true); assert.match(ids['make-status'].textContent, /과목을 하나 이상/); assert.equal(count(), 1); submit(); assert.equal(printed, 1);
+  assert.equal(ids['make-app'].hidden, true, '빈 선택에서는 시험 설정 버튼을 숨깁니다.');
   // 제2외국어/한문을 고른 채 학년도를 바꾸면 그 학년도의 답안지로 이어집니다.
   subs[8].checked = true; change(subs[8]);
+  assert.equal(ids['make-app'].hidden, false);
+  assert.equal(ids['make-app'].attrs.href, './?practice=lang2&omr=paper27#setup');
   assert.equal(ids['preview-name'].textContent, '제2외국어/한문 답안지, 30문항'); assert.equal(count(), 1);
   form.elements.year.value = 'y28'; subs[4].checked = subs[5].checked = false; change({ name: 'year' });
   assert.ok(subs[7].checked && !subs[7].l.hidden && subs[8].l.hidden); assert.equal(ids['preview-name'].textContent, '제2외국어/한문 답안지, 20문항');
-  assert.equal(ids['make-app'].attrs.href, './?practice=lang2#setup'); assert.equal(ids['make-next'].textContent, NEXT.y28);
+  assert.equal(ids['make-app'].attrs.href, './?practice=lang2&omr=paper28#setup'); assert.equal(ids['make-next'].textContent, NEXT.y28);
 }
 assert.ok(omr.includes(`<p id="make-next">${NEXT.y28}</p>`), '처음 보이는 다음 할 일');
 // 화면이 넓어도 인쇄 단추 바로 아래에 시험 설정으로 가는 길이 있습니다.

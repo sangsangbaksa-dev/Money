@@ -8,7 +8,7 @@ import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
-import { sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
+import { recordName, sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
 import { isKey as key } from '../lib/clean-record.js';
 import {planAnalysisRecords,linkedAnalysisNote} from '../lib/analysis-record-import.js';
@@ -88,7 +88,7 @@ export function records() {
 `}
   <h3 class="mt">시험 기록</h3>
   <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r=>{const wrong=recordWrongNumbers(r),count=recordCountEvidence(r),unknownWrong=!wrong.length&&(r.wrong.length>0||count.right===null||count.right<count.total);return `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${hasVerifiedScore(r)?`${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r)?'':deltaPill(rs,r)}`:`<small>${SCORE_UNCONFIRMED}</small>`}</strong></summary>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(recordName(r))}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${hasVerifiedScore(r)?`${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r)?'':deltaPill(rs,r)}`:`<small>${SCORE_UNCONFIRMED}</small>`}</strong></summary>
     <p class="muted">${[recordCountEvidence(r).status==='verified'?`${esc(recordCountEvidence(r).right)}/${esc(recordCountEvidence(r).total)} 맞음`:COUNT_UNCONFIRMED, r.used > 0 && fmt(r.used), hasVerifiedScore(r)&&gradeText(r)&&esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${wrong.length?`<p class="wl">틀린 번호 ${esc(wrong.join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p>${wrong.length!==r.wrong.length?'<p class="muted small">중복되거나 범위를 벗어난 번호는 표시하지 않습니다.</p>':''}<button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>`:unknownWrong?'<p class="muted">오답 번호 확인 필요</p>':''}
