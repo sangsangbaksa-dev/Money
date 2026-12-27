@@ -516,6 +516,7 @@ export function breakView(item) {
     <div><div class="muted">다음 본령까지</div><strong id="br" role="timer" aria-label="다음 본령까지">${fmt((nextStart - Date.now()) / 1000)}</strong></div>
     <p>다음 · ${next ? `${next.spec.period}교시 ${esc(next.title)}${next.at ? ` · ${hhmm(next.at)} 시작` : ''}` : '끝'}
       ${wait > 0 ? `<br><span class="muted">본령 ${wait}분 전에 시험 화면이 열립니다.</span>` : ''}</p>
+    <p id="end-audio-notice" class="wake-warning" role="status" hidden></p>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
     ${draftWarningMarkup()}
     ${next ? `<div class="coach"><b>${/쉬는|점심/.test(item.brk) ? '쉬는 시간 루틴' : '다음 과목 준비'}</b><ul>${(BREAK_TIPS[next.key] || BREAK_TIPS.tam1).map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}

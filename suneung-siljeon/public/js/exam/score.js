@@ -73,6 +73,7 @@ export function score() {
   const day = isDay(sess.examDay)?sess.examDay:sess.t0?ymd(new Date(sess.t0)):today(); // 실제 응시 날짜를 보존해 시간대 변경에도 유지
   sess.examDay=day;
   app.innerHTML = head(`채점 · ${esc(sess.title)}${sess.key === 'lang2' && sess.choice ? ' · ' + esc(sess.choice) : ''}`, 'home') + `
+  <p id="end-audio-notice" class="wake-warning" role="status" hidden></p>
   ${draftWarningMarkup()}
   ${sess.tapeRecoveryWarning ? '<div class="card" role="status"><b>수정테이프 복원 확인 필요</b><p class="muted">일부 수정 상태를 되살리지 못해 기존 마킹으로 채점합니다.</p></div>' : ''}
   ${sess.identityIncomplete?.length ? `<div class="card" role="status"><b>시험 종료 시 인적사항 확인</b><p class="muted">${sess.identityIncomplete.map(esc).join(' · ')}. 시간이 끝났으므로 답안지를 수정하지 않고 연습 채점만 진행합니다.</p></div>` : ''}
