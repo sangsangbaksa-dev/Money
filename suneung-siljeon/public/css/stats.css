@@ -17,15 +17,14 @@
 .rcpick select{width:auto;max-width:150px;min-height:40px;padding:7px 10px}
 .rcname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink2);font-size:13px}
 .rcname input{flex:1 1 180px;min-width:0;max-width:100%;min-height:40px;padding:7px 10px}
-.rchead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:15px}
-.rchead span{font-size:13px;color:var(--ink2)}
+.rchead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px}
+.rchead span{font-size:13px}
 .rcwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%;border-radius:var(--r2)}
 .rctbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
 .rctbl th,.rctbl td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .rctbl th:first-child{text-align:left;white-space:normal;font-weight:600;min-width:64px}
 .rctbl thead th:first-child,.rctbl tbody th:first-child{position:sticky;left:0;z-index:1;background:var(--card)}
 .rctbl tbody tr:nth-child(even)>*{background:color-mix(in srgb,var(--soft) 45%,var(--card))}
-.rctbl thead th{font-size:12px;color:var(--ink3);font-weight:600}
 .rctbl small{color:var(--ink3);font-weight:500;font-size:12px;margin-left:1px}
 .rctbl th small{display:block;margin:0;font-size:11px}
 .rctbl tfoot th,.rctbl tfoot td{border-bottom:0;background:var(--soft);font-weight:700}
@@ -60,16 +59,16 @@
 
 /* 4. 문항 번호별 오답 지도 */
 .heatw>.muted{margin-top:0}
-.heat{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
-.hc{display:grid;place-items:center;aspect-ratio:1;min-width:0;border-radius:7px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink2);background:var(--soft)}
+.heat{display:grid;grid-template-columns:repeat(10,minmax(0,1fr))}
+.hc{display:grid;place-items:center;aspect-ratio:1;min-width:0;font-weight:700;font-variant-numeric:tabular-nums;background:var(--soft)}
 .hc.l1{background:color-mix(in srgb,var(--bad) 16%,var(--soft))}
 .hc.l2{background:color-mix(in srgb,var(--bad) 34%,var(--soft));color:var(--ink)}
 .hc.l3{background:color-mix(in srgb,var(--bad) 52%,var(--soft));color:var(--ink)}
 .hc.l4{background:color-mix(in srgb,var(--bad) 66%,var(--soft));color:var(--ink)}
 .hc.l5{background:var(--bad);color:var(--card)}
 @media (prefers-color-scheme:dark){.hc.l1{background:color-mix(in srgb,var(--bad) 22%,var(--soft))}.hc.l4{background:color-mix(in srgb,var(--bad) 76%,var(--soft))}.hc.l4,.hc.l5{color:var(--bg)}}
-.heatleg{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:11px;color:var(--ink3);flex-wrap:wrap}
-.heatleg i{width:16px;height:16px;aspect-ratio:auto;border-radius:4px}
+.heatleg{display:flex;align-items:center;margin-top:10px;font-size:11px;flex-wrap:wrap}
+.heatleg i{aspect-ratio:auto}
 .heatleg span:first-child{margin-right:2px}.heatleg span:last-child{margin-left:2px}
 .heattop{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:ht}
 .heattop li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--soft);counter-increment:ht}
@@ -88,7 +87,7 @@
 .exi{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft)}
 .exi.past{opacity:.6}
 .exdel .link,.exconf .link{min-height:40px;padding:0 6px}
-.exdd{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;padding:5px 0;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.exdd{font-weight:800;font-variant-numeric:tabular-nums;text-align:center;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
 .exdd.soon{background:var(--accsoft);color:var(--acctx)}
 .exbody{display:grid;min-width:0}
 .exbody b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -103,10 +102,9 @@
 @media (max-width:400px){
   .exi{grid-template-columns:56px minmax(0,1fr);row-gap:4px}
   .exdel{grid-column:2;justify-content:flex-start}
-  .rctbl th,.rctbl td{padding:8px 4px;font-size:13px}
-  .heat{gap:3px}.hc{font-size:11px;border-radius:5px}
+  .rctbl th,.rctbl td{padding:8px 4px;font-size:13px}.hc{font-size:11px;border-radius:5px}
 }
-.nextcard{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;text-align:left;margin:0 0 var(--gap);cursor:pointer;transition:transform .08s,border-color .15s}
+.nextcard{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;text-align:left;margin:0 0 var(--gap);cursor:pointer}
 .nextcard:active{transform:scale(.99)}
 .nextcard>div{min-width:0;flex:1}
 @media (hover:hover){.nextcard:hover{border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}}
@@ -123,7 +121,7 @@
 
 /* 오답 유형 상위 3개 + 고치는 법 */
 .tagtips{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px;counter-reset:tt}
-.tagtips li{display:grid;gap:2px;padding:8px 10px;border-radius:var(--r2);background:var(--soft);counter-increment:tt;font-size:13px}
+.tagtips li{display:grid;gap:2px;background:var(--soft);counter-increment:tt;font-size:13px}
 .tagtips li b{font-size:14px;color:var(--ink)}
 .tagtips li b::before{content:counter(tt) ". ";color:var(--ink3);font-weight:600}
 .tagtips li b small{font-weight:500;color:var(--ink3);font-size:12px}
@@ -145,7 +143,6 @@
 .heatw>.muted{margin:0;font-size:13px;line-height:1.55}
 .heatw .heatleg{margin-top:0}
 .heatw h3.mt{margin:6px 0 0;font-size:15px}
-.heat{gap:5px}
 .tagst{display:grid;gap:8px}
 .tagst>.muted{margin:0;font-size:13px;line-height:1.55}
 .tagst .goalrow{margin:4px 0}

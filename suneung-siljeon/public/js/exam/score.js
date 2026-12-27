@@ -633,7 +633,8 @@ export function resultView(rec, fresh = false, basis = '') {
       toast('다른 탭에서 시작한 시험이 있습니다. 이어서 보거나 새로 시작하세요.');
       return;
     }
-    if (await canStart(e.currentTarget)) startRun(again.mode, { ...again.cfg, omr: again.cfg.omr === 'transfer' ? 'digital' : again.cfg.omr });
+    const goals = again.done.find(s => String(s.recordId) === String(rec.id))?.cps;
+    if (await canStart(e.currentTarget)) startRun(again.mode, { ...again.cfg, omr: again.cfg.omr === 'transfer' ? 'digital' : again.cfg.omr }, Array.isArray(goals) ? goals : []);
   });
   $('#next').onclick = () => {
     if (!isCurrent()) return go('setup');

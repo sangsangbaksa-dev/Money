@@ -2,9 +2,11 @@ import {gradeRecoveries} from '../exam/draft.js';
 import {memoDrafts} from '../lib/note-memo-recovery.js';
 import { runSync, store, syncProblem } from '../core/store.js';
 import { S } from '../core/state.js';
+import { onNavigate } from '../core/router.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
+import { plusState } from '../services/ai.js';
 import { paperCount } from '../lib/paper.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
 import { hasNext, ungraded } from '../exam/resume.js';
@@ -138,22 +140,45 @@ const recovery = () => `<form class="card form auth-card" id="newpw">
   <p class="auth-err" id="autherr" role="alert" hidden></p>
   <button class="btn pri" type="submit">비밀번호 바꾸기</button></form>`;
 
+const accessLink = '<a class="link" id="account-access" href="#plus" data-go="plus">이용 범위</a>';
+let expiryTimer;
+onNavigate(() => clearTimeout(expiryTimer));
+document.addEventListener('visibilitychange', updateAccess);
+window.addEventListener('storage', e => { if (e.key === 'md.proCache') updateAccess(); });
+
+// 이전 캐시는 구독 기한을 알 수 없습니다. 관리 링크는 남기고 이용 중이라고 단정하지 않습니다.
+// 이용 기간이 끝나도 열린 대화상자와 키보드 초점을 유지합니다.
+function updateAccess() {
+  clearTimeout(expiryTimer);
+  const link = $('#account-access');
+  if (!link) return;
+  const state = plusState(), end = Date.parse(acct.proUntil());
+  const active = state === 'pro' && Number.isFinite(end) && end > Date.now();
+  const badge = $('#account-pro');
+  if (badge) badge.textContent = active ? ' · 플러스 이용 중' : '';
+  if (state === 'open') link.textContent = '무료 이용 범위';
+  else if (state === 'free') link.textContent = '무료·플러스 비교';
+  else if (state === 'pro' && acct.portalUrl()) link.textContent = active ? '이용 범위·구독 관리' : '플러스·구독 관리';
+  else link.textContent = '플러스 이용 범위';
+  if (active) expiryTimer = setTimeout(updateAccess, Math.min(2 ** 31 - 1, Math.max(1, end - Date.now())));
+}
+
 function signedIn(u) {
   const last = +store.get('lastSync', 0) || 0, name = acct.userName();
   const academy = acct.kind() === 'academy';
   const kind = academy ? '학원 계정' : acct.kind() === 'student' ? '학생 계정' : '계정 종류 미설정';
   return `<section class="card auth-profile">
     <div class="auth-person"><img src="img/mascot/base-128.webp?v=154" alt="" width="64" height="64">
-      <div><p>${kind}${academy ? '' : acct.isPro() ? ' · 플러스 이용 중' : ''}</p>
+      <div><p>${kind}${academy ? '' : '<span id="account-pro"></span>'}</p>
         <h2>${esc(name || u.email || '로그인 계정')}</h2>${name ? `<p class="muted">${esc(u.email || '')}</p>` : ''}</div>
       <button class="link" id="logout">로그아웃</button></div>
     ${academy ? '<p>반과 명단, 채점 기록은 학원별로 따로 저장됩니다.</p><div class="row"><button class="btn pri" data-go="academy">학원 관리로 가기</button></div>'
-      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p><a class="link" href="#plus" data-go="plus">이용 범위와 요금</a>'}
+      : '<p>시험 기록과 오답은 계정에 저장됩니다.</p>' + accessLink}
     <div class="row"><button class="btn" id="syncnow">지금 맞추기</button><button class="btn" id="chpw">비밀번호 바꾸기</button><button class="link" id="kindsw">${academy ? '학생 계정으로 바꾸기' : '학원 계정으로 바꾸기'}</button></div>
     <p class="muted small" id="synced">${last ? `마지막 동기화 · ${esc(new Date(last).toLocaleString('ko-KR'))}` : '아직 계정과 맞추지 않았습니다.'}</p></section>`;
 }
 
-const local = () => `<div class="card"><h3>이 기기에 저장 중</h3><p class="muted">계정 서버가 아직 연결되지 않아서 기록은 이 브라우저에만 저장됩니다. 다른 기기로 옮길 때는 분석 화면의 백업을 써 주세요.</p><button class="btn" data-go="records">백업하러 가기</button></div>`;
+const local = () => `<div class="card auth-profile"><h3>이 기기에 저장 중</h3><p class="muted">계정 서버가 아직 연결되지 않아서 기록은 이 브라우저에만 저장됩니다. 다른 기기로 옮길 때는 분석 화면의 백업을 써 주세요.</p><div class="row"><button class="btn" data-go="records">백업하러 가기</button>${accessLink}</div></div>`;
 
 export function account() {
   const u = acct.currentUser();
@@ -186,7 +211,7 @@ export function account() {
       to.click(); to.focus();
     };
   });
-  bindAuth(); bindRecovery(); bindSent(); bindSigned();
+  bindAuth(); bindRecovery(); bindSent(); bindSigned(); updateAccess();
 }
 
 // 누른 단추가 다시 그려지며 초점이 사라졌을 때만 돌려놓습니다. 제목으로 옮기면 화면낭독기가 바뀐 화면을 읽습니다.

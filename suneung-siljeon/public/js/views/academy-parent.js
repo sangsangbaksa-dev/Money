@@ -50,7 +50,7 @@ export function parentListHtml(st, data) {
     ${risk ? `<p class="acwarn">최근 평균이 ${FLOOR}% 미만인 학생이 ${risk}명 있습니다. 상담 일정을 먼저 잡아 주세요.</p>` : ''}
     ${down ? `<p class="muted">점수가 내려가는 학생이 ${down}명 더 있습니다.</p>` : ''}
     ${weakLine(classConsult(rows).weak)}
-    <table class="actable"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
+    <table class="actable" aria-label="학부모 상담 순서"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
     ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(L[s.id])}</button>${opened.has(s.id) ? `<small class="muted acsent">${opened.get(s.id)}</small>` : ''}</td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
     <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
@@ -85,7 +85,7 @@ function reportCard(ctx, s, rep, id = '') {
     ${rep.floor ? `<p class="acwarn">최근 평균이 ${rep.now}%로, 학교 공통과목 최소 성취수준(학업성취율 ${FLOOR}%)보다 낮아 기초부터 다시 다지는 계획으로 구성했습니다.</p>` : ''}
     <h3>점수 흐름 <small class="muted">${TREND[rep.trend]} · 진한 선이 ${esc(s.name)}, 옅은 선이 반 평균</small></h3>
     ${spark(rep.tries)}
-    <table class="actable"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
+    <table class="actable" aria-label="시험별 점수와 반 평균" tabindex="0"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
     ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
     ${rep.types.length ? `<h3>유형별 정답률 <small class="muted">여러 시험 합산</small></h3>
     <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항${T.rate < WEAK ? ' · 취약' : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
@@ -125,13 +125,13 @@ export function parentOne(ctx, s, data, back, st) {
   const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results, st); // st 있으면 반 평균은 지금 명단만
   const teacher = ctx.teacher || '';
   const tel = telOf(s.parent_contact);
-  const head = `<header class="head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1>${esc(s.name)} 리포트</h1><div><button class="btn" id="acprp">${icon('print')} 인쇄</button></div></header>`;
+  const head = `<header class="head acpr-head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button><h1 tabindex="-1">${esc(s.name)} 리포트</h1><button class="btn" id="acprp">${icon('print')} 인쇄</button></header>`;
   const body = !rep.tries.length ? `<div class="card"><p class="muted">${esc(s.name)} 학생은 아직 채점한 시험이 없습니다.</p></div>` : `
   ${reportCard(ctx, s, rep, 'acpr1')}
   ${consultPoints(rep).length ? `<div class="card"><h3>상담 때 이야기할 것 <small class="muted">선생님 전용, 인쇄·문자 제외</small></h3><ul class="acplan">${consultPoints(rep).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>문자·카톡으로 보내기</h3>
     <label>선생님 한마디 <small class="muted">생략 가능</small><textarea id="acnote" rows="2" maxlength="300" placeholder="예: 요즘 숙제를 꼬박꼬박 해 와서 다음 시험이 기대됩니다."></textarea></label>
-    <textarea id="acmsg" rows="10" readonly></textarea>
+    <textarea id="acmsg" rows="10" readonly aria-label="학부모에게 보낼 글" aria-describedby="acmsgb"></textarea>
     <p class="muted small" id="acmsgb"></p>
     <div class="acsendrow"><button class="btn pri" id="accopy">글 복사</button>${globalThis.navigator?.share ? '<button class="btn" id="acshare">공유</button>' : ''}${tel ? '<a class="btn" id="acsmsgo">문자 앱 열기</a>' : ''}</div>
     <p class="acsent" id="acsentnow" role="status">${opened.get(s.id) || ''}</p>
@@ -141,7 +141,9 @@ export function parentOne(ctx, s, data, back, st) {
   const order = rep.tries.length && st ? consultOrder(classReports(st, data.exams, data.results)).filter(r => r.rep.tries.length).map(r => r.s) : [];
   const at = order.findIndex(p => p.id === s.id), next = at >= 0 ? order[at + 1] : null;
   app.innerHTML = head + body + (next ? '<button class="btn" id="acnext">다음 학생</button>' : '');
-  $('#acnext')?.addEventListener('click', () => { parentOne(ctx, next, data, back, st); globalThis.scrollTo?.(0, 0); });
+  $('#app h1')?.focus?.();
+  globalThis.scrollTo?.(0, 0);
+  $('#acnext')?.addEventListener('click', () => parentOne(ctx, next, data, back, st));
   const used = how => { opened.set(s.id, how); const el = $('#acsentnow'); if (el) el.textContent = how; };
   $('#acshare')?.addEventListener('click', async () => { try { await navigator.share({ text: $('#acmsg').value }); used('공유 창을 열었음'); } catch { /* 공유 창을 닫은 거예요 */ } });
   $('#acsmsgo')?.addEventListener('click', () => used('문자 앱을 열었음'));

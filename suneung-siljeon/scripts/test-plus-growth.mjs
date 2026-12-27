@@ -110,6 +110,18 @@ try {
   }), true);
   await p.click('#paid');
   await p.waitForFunction(() => document.querySelector('.plan [role=status]')?.textContent.includes('다시 결제하지'));
+  // 결제를 완료하지 않고 돌아와도 학생이 확인할 때까지 구매를 다시 제안하지 않습니다.
+  await p.evaluate(() => {
+    const link = document.querySelector('#buy');
+    link.addEventListener('click', e => e.preventDefault(), { once: true });
+    link.click();
+    window.dispatchEvent(new Event('focus'));
+  });
+  await p.waitForSelector('#notPaid');
+  assert.equal(await p.locator('#buy').count(), 0);
+  await layout('waiting');
+  await p.click('#notPaid');
+  await p.waitForSelector('#buy');
   // 결제 페이지를 열지 않고 복귀 이벤트만 재현합니다.
   const { before, launches } = await p.evaluate(() => {
     window.defer = true;
@@ -166,5 +178,5 @@ try {
   await p.waitForSelector('body[data-view=account] #logout');
   assert.equal(await p.locator('.plan').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PLUS OK · 무료 이용, 기록 범위, 남은 횟수, 부분 설정, 결제 복귀, 중복 확인 방지, 구독 관리 및 24개 화면');
+  console.log('PLUS OK · 무료 이용, 기록 범위, 남은 횟수, 부분 설정, 결제 복귀, 중복 확인 방지, 구독 관리 및 32개 화면');
 } finally { await browser.close(); }

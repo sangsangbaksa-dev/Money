@@ -214,7 +214,7 @@
 .acbk th,.acbk td{white-space:nowrap;text-align:center}
 .acbk th:first-child,.acbk td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
 .acbk th small{font-weight:400;color:var(--ink3);display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
-.acbk tfoot th{border-top:2px solid var(--line);color:var(--ink2)}
+.acbk tfoot :is(th,td){border-top:2px solid var(--line);color:var(--ink2)}
 .acbk .acbk-miss{color:var(--ink3);font-size:12px}
 .acbk .acbk-low,.acbk td.acbk-low{color:var(--bad,#d33);font-weight:600}
 .acbk-note{background:var(--soft,rgba(220,50,50,.08));border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
@@ -241,8 +241,15 @@
 @media screen and (max-width:300px){#acdemo .acpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 #acdemo #acscansave{margin-top:8px}
 #acdemo #acdemoretry{min-height:44px}
+#acdemo .acrm{width:44px}
 @media screen and (max-width:440px){.actabs.acdemo-tabs button{font-size:14px;padding-inline:clamp(6px,2vw,9px);flex:1 0 auto}}
-@media screen and (max-width:260px){.acdemo-head #acdemoback{grid-column:1/-1}.acdemo-tabs{flex-wrap:wrap}}
+@media screen and (max-width:260px){
+  .head:is(.acdemo-head,.acpr-head){grid-template-columns:40px minmax(0,1fr)}
+  .acpr-head #acback{min-height:44px}
+  #acdemo .acpeek{padding-inline:4px;font-size:14px;word-break:keep-all}
+  .acdemo-head #acdemoback,.acpr-head #acprp{grid-column:1/-1}
+  .acdemo-tabs{flex-wrap:wrap}
+}
 /* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
 @media print{
   /* 종이 바탕: 앱의 회색·어두운 바탕(body{background:var(--bg)})이 종이에 칠해지지 않게 */
@@ -263,7 +270,7 @@
   body.acprinting .acpr .acbk th small{display:block;max-width:none;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;font-size:7pt;color:#333}
   body.acprinting .acpr .acbk th:first-child,body.acprinting .acpr .acbk td:first-child{position:static;background:none}
   body.acprinting .acpr .acbk tfoot{display:table-row-group}
-  body.acprinting .acpr .acbk tfoot tr:first-child th{border-top:.4mm solid #000}
+  body.acprinting .acpr .acbk tfoot tr:first-child :is(th,td){border-top:.4mm solid #000}
   body.acprinting .acpr .acbk-miss{color:#555;font-size:7.5pt}body.acprinting .acpr .acbk td.acbk-miss{white-space:normal}
   body.acprinting .acpr .acbk-low{color:#000;font-weight:800;text-decoration:underline}
   body.acprinting .acpr tr.risk td:first-child{box-shadow:none;font-weight:800}

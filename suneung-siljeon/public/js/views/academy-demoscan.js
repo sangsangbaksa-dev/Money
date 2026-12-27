@@ -52,6 +52,11 @@ function preview(out, items, firstIssue, finish) {
   card.querySelector('#acscanrest').hidden = true;
   const remaining = panel => [...panel.querySelectorAll('.accheck')].filter(row => !row.querySelector('[aria-pressed=true]'));
   const update = () => {
+    if (!card.isConnected) return; // 목록에서 뺀 뒤에는 이전 카드로도 클릭이 전달됩니다.
+    for (const button of card.querySelectorAll('.acpeek')) {
+      const label = `${button.textContent}, ${items[button.closest('.acscan').dataset.k].name}`;
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+    }
     const checks = card.querySelector('.acchecks'), after = checks || card.querySelector('p');
     const i = firstIssue(), here = checks?.closest('.acview').previousElementSibling;
     if (checks) {
@@ -105,7 +110,6 @@ export function demoScan({ org, cls, roster, data }, session, finish) {
   };
   const review = (out, items, first) => {
     session.leave = () => {
-      document.querySelector('.toast[data-toast-key="acdemo-review"]')?.remove();
       session.rows = items.map(({ name, sid, ans, seen, had }) => ({ name, sid, ans, seen, had }));
       session.results = null;
       if (!items.length || first() >= 0) return;

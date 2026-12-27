@@ -105,27 +105,51 @@ export const leftover = () => { try { return configured && !signedIn() && !!loca
 // 가입 전에 이 기기에 쌓인 기록 수 (가입 화면 안내용)
 export const legacyCount = () => { try { return localStorage.getItem('md.owner') ? 0 : (JSON.parse(localStorage.getItem('md.records')) || []).length; } catch { return 0; } };
 
+let planRequests = 0, latestPlan = 0;
+// 다른 탭에서 새로 확인한 이용 범위를 반영하고, 이전 탭에 남은 구매 승인은 다시 확인합니다.
+globalThis.addEventListener?.('storage', e => {
+  if (e.key !== 'md.proCache' || !user) return;
+  latestPlan = ++planRequests;
+  profile = null;
+});
 async function loadProfile() {
   if (!user) { profile = null; return; }
-  if (profile && profile._uid !== user.id) profile = null; // 다른 계정의 상태가 남지 않게
-  // 오프라인·서버 오류면 마지막으로 확인한 상태(proCache)를 그대로 둬요. 구독이 풀린 것처럼 보이면 안 돼요
-  const id = user.id, epoch = authEpoch;
-  let res; try { res = await sb.from('profiles').select('plan, pro_until').eq('id', id).maybeSingle(); } catch { return; }
-  if (!res || res.error || epoch !== authEpoch || user?.id !== id) return;
-  profile = res.data ? { ...res.data, _uid: id } : null;
-  try { localStorage.setItem('md.proCache', JSON.stringify(isPro())); } catch {}
+  if (profile && profile._uid !== user.id) profile = null;
+  // 마지막 이용 범위는 유지하되, 조회 중이거나 실패한 경우에는 새 구매를 권하지 않습니다.
+  if (profile) profile.confirmedFree = false;
+  const id = user.id, epoch = authEpoch, request = ++planRequests;
+  let res, timer;
+  try {
+    const query = sb.from('profiles').select('plan, pro_until').eq('id', id).maybeSingle();
+    res = await Promise.race([query, new Promise(ok => { timer = setTimeout(() => ok(null), 15000); })]);
+  } catch { return; } finally { clearTimeout(timer); }
+  // 같은 계정의 이전 조회가 늦게 도착해도 더 최근에 확인한 결과를 지킵니다.
+  if (!res || res.error || epoch !== authEpoch || user?.id !== id || request < latestPlan) return;
+  latestPlan = request;
+  const { plan = 'free', pro_until = null } = res.data || {};
+  const confirmedFree = request === planRequests && res.data?.plan === 'free';
+  profile = { plan, pro_until, _uid: id, confirmedFree };
+  try { localStorage.setItem('md.proCache', JSON.stringify({ plan, pro_until })); } catch {}
 }
 
 export const currentUser = () => user;
 // 서버(api/ai)가 구독을 직접 확인할 때 쓰는 로그인 토큰. 로그인 안 했으면 null
 export async function accessToken() { if (!configured || !user) return null; try { const { data } = await (await client()).auth.getSession(); return data?.session?.access_token || null; } catch { return null; } }
-// 로컬 모드(설정 없음)는 전부 열어 둔다. 오프라인일 때는 마지막으로 확인한 상태를 쓴다.
-export function isPro() {
-  if (!configured) return false;
-  if (!profile) { try { return !user ? false : JSON.parse(localStorage.getItem('md.proCache')) === true; } catch { return false; } }
-  return profile.plan === 'pro' && (!profile.pro_until || new Date(profile.pro_until) > new Date());
+function knownPlan() {
+  if (!configured || !user) return null;
+  if (profile) return profile;
+  try {
+    if (JSON.parse(localStorage.getItem('md.owner')) !== user.id) return null;
+    const cache = JSON.parse(localStorage.getItem('md.proCache'));
+    // 이전 버전은 구독 여부만 저장했습니다. 다음 정상 조회에서 만료일도 저장합니다.
+    return cache === true ? { plan: 'pro', pro_until: null } : cache;
+  } catch { return null; }
 }
-export const proUntil = () => profile?.pro_until || null;
+export function isPro() {
+  const p = knownPlan();
+  return p?.plan === 'pro' && (p.pro_until === null || Date.parse(p.pro_until) > Date.now());
+}
+export const proUntil = () => knownPlan()?.pro_until || null;
 
 // 계정 종류: 'academy'(학원: 원장·강사) | 'student' | ''(종류를 고르기 전에 만든 예전 계정, 둘 다 열어 둬요)
 export const kind = () => { const k = (user || savedUser())?.user_metadata?.kind; return k === 'academy' || k === 'student' ? k : ''; };
@@ -211,7 +235,7 @@ const checkout = () => configured && priceLabel() && portalUrl() ? paymentUrl(CO
 export const hasCheckout = () => !!checkout();
 export function checkoutUrl() {
   const u = checkout();
-  if (!u || !user) return null;
+  if (!u || !user || !profile?.confirmedFree) return null;
   // 결제와 계정은 참조값으로 연결합니다. 설정에 남은 이메일도 결제 주소에 싣지 않습니다.
   u.searchParams.set('client_reference_id', user.id);
   u.searchParams.delete('prefilled_email');

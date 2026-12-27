@@ -27,12 +27,14 @@ export function makeSession(key, c) {
   if (choice === undefined) choice = null;
   return { key, sys: S.SYSK, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
 }
-export function startRun(mode, c) {
+export function startRun(mode, c, repeatGoals) {
   c = { ...c, sys: setSys(c?.sys) }; let queue;
   if (mode === 'naesin' && c.ce) { const spec = customSpec(c.ce); queue = [{ key: 'custom', cid: c.ce.id, ce: c.ce, spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = DAY(c.scope).map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  // 재응시는 이번 교시에만 직전 목표를 씁니다. 빈 목록도 그대로 두고 다른 탭의 설정은 바꾸지 않습니다.
+  if (queue.length === 1 && Array.isArray(repeatGoals)) queue[0].cps = checkedGoals(repeatGoals, queue[0].spec);
   // 백업과 동기화는 날짜+ID로 정렬합니다. 같은 밀리초에 만든 하루 시험의
   // 교시 ID도 원래 순서를 유지하되 난수 접미사로 다른 시험과 구분합니다.
   const stamp = Date.now(); let serial = 0;
@@ -68,9 +70,16 @@ export const clockAt = hm2 => { const [h, m] = String(hm2).split(':').map(Number
 export const hhmm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 // "15번 30분, 30번까지 60분" 또는 "15:30,30:60" → [{ q: 15, min: 30 }, …]
 export function parseCP(t, spec) {
-  const out = [];
-  for (const m of String(t || '').matchAll(/(\d+)\s*(?:번(?:까지)?|:)\s*(\d+)/g)) { const q = +m[1], min = +m[2]; if (q >= 1 && q <= spec.q && min >= 1 && min < spec.min) out.push({ q, min }); }
-  return out.sort((a, b) => a.min - b.min);
+  const pairs = String(t || '').matchAll(/(\d+)\s*(?:번(?:까지)?|:)\s*(\d+)/g);
+  return checkedGoals(Array.from(pairs, m => ({ q: +m[1], min: +m[2] })), spec);
+}
+function checkedGoals(rows, spec) {
+  const goals = [];
+  for (const row of rows) {
+    const q = row?.q, min = row?.min;
+    if (Number.isInteger(q) && q >= 1 && q <= spec.q && Number.isInteger(min) && min >= 1 && min < spec.min) goals.push({ q, min });
+  }
+  return goals.sort((a, b) => a.min - b.min);
 }
 // 지금까지 답을 고른 가장 뒤 문항 번호 (OMR과 시험지 띠 모두)
 export const reached = sess => Math.max(0, ...Object.entries(sess.marks).filter(([k, v]) => /^\d/.test(k) && v.length).map(([k]) => parseInt(k)),

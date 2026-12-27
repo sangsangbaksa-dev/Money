@@ -24,10 +24,10 @@ const namer = book => {
 
 function tableHtml(book) {
   const rows = sortBook(book.rows, sortBy), nm = namer(book);
-  return `<div class="acbkw"><table class="actable acbk"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
+  return `<div class="acbkw"><table class="actable acbk" aria-label="누적 성적표"><thead><tr><th>이름</th>${book.exams.map(x => `<th title="${esc(x.title)}">${esc(String(x.exam_date).slice(5))}<br><small>${esc(x.title)}</small></th>`).join('')}<th>평균</th><th>등수</th><th>최근</th></tr></thead>
   <tbody>${rows.map(r => `<tr class="${r.drop ? 'risk' : ''}"><td><button class="link" data-bkpr="${esc(r.s.id)}" title="학부모 리포트 열기"><b>${nm(r.s.id)}</b></button></td>${r.cells.map((v, i) => cell(v, i, r)).join('')}<td><b>${r.avg ?? '-'}</b></td><td>${r.rank ?? '-'}</td><td class="${r.drop ? 'acbk-low' : ''}">${chg(r.change)}</td></tr>`).join('')}</tbody>
-  <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<th></th><th></th><th></th></tr>
-  <tr><th>채점</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<th></th><th></th><th></th></tr></tfoot></table></div>`;
+  <tfoot><tr><th>반 평균</th>${book.avg.map(v => `<th>${v ?? '-'}</th>`).join('')}<td colspan="3"></td></tr>
+  <tr><th>채점</th>${book.sat.map((k, i) => { const m = book.rows.filter(r => i >= r.from).length; return `<th class="${k < m ? 'acbk-miss' : ''}">${k}/${m}</th>`; }).join('')}<td colspan="3"></td></tr></tfoot></table></div>`;
 }
 
 // ex: 이 반의 시험 전체. 주면 아직 한 명도 채점하지 않은 시험을 알려 줘요

@@ -104,7 +104,12 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
   // 사진은 저장하기 전까지 이 화면에만 둬요. 목록이 화면에서 사라지면(저장·탭 이동·뒤로) 바로 버려요
   const urls = [];
   if (globalThis.MutationObserver) {
-    const mo = new MutationObserver(() => { if (out.isConnected) return; mo.disconnect(); urls.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+    const mo = new MutationObserver(() => {
+      if (out.isConnected) return;
+      mo.disconnect();
+      urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+      if (opt.demo) document.querySelectorAll('.toast[data-toast-key^="acdemo-"]').forEach(t => t.remove());
+    });
     mo.observe($('#app'), { childList: true, subtree: true });
   }
   const items = [], had = new Set(Object.keys(byR)); // 이 화면을 열 때 이미 채점돼 있던 학생
@@ -169,8 +174,13 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
     // 다시 찍은 사진이나 두 번 올린 답안지는 목록에서 빼요. 잘못 뺐으면 되돌릴 수 있어요
     $$('[data-rmi]').forEach(b => b.onclick = () => {
       const i = +b.dataset.rmi, [t] = items.splice(i, 1); draw(); keep();
-      const next = $$('[data-rmi]'); (next[i] || next.at(-1) || inp?.closest('label'))?.focus?.();
-      toast('답안지를 목록에서 뺐습니다.', 'acscanrm', () => { if (!out.isConnected) return; items.splice(i, 0, t); draw(); keep(); });
+      const next = $$('[data-rmi]');
+      (next[i] || next.at(-1) || (opt.demo ? $('#acdemoretry') : inp?.closest('label')))?.focus?.();
+      toast('답안지를 목록에서 뺐습니다.', opt.demo ? 'acdemo-remove' : 'acscanrm', () => {
+        if (!out.isConnected) return;
+        items.splice(i, 0, t); draw(); keep();
+        if (opt.demo) $$('[data-rmi]')[i]?.focus();
+      });
     });
     // 가상 답안지는 화면에서만 검토합니다. 실제 저장 경로에는 연결하지 않습니다.
     if (opt.demo && opt.preview) return opt.preview(out, items, () => {

@@ -58,10 +58,6 @@ export function academyDemo(back, start = back) {
       const key = b.dataset.graded ? 'graded' : b.dataset.pr ? 'pr' : 'bkpr', id = b.dataset[key];
       const again = () => show(tab, `[data-${key}="${id}"]`);
       parentOne(ctx, st.find(s => s.id === id), data, again, st);
-      const title = $('#app h1');
-      title.tabIndex = -1;
-      title.focus();
-      globalThis.scrollTo?.(0, 0);
     });
   };
   show(TABS.some(([k]) => k === asked) ? asked : 'book');

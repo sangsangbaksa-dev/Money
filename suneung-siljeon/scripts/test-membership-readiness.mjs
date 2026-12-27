@@ -18,7 +18,9 @@ const browser = await chromium.launch({ args: ['--mute-audio'] });
 try {
   const context = await browser.newContext({ timezoneId: 'Asia/Seoul', serviceWorkers: 'block', reducedMotion: 'reduce' });
   const errors = [], unexpected = [];
-  let reply = { data: { plan: 'free', pro_until: null } };
+  const freePlan = { data: { plan: 'free', pro_until: null } };
+  const unavailable = { error: { message: '가상 네트워크 오류' } };
+  let reply = freePlan;
   await context.exposeFunction('readTestPlan', () => reply);
   await context.route('**/*', async route => {
     const u = new URL(route.request().url());
@@ -50,6 +52,7 @@ try {
   const p = await context.newPage();
   p.on('pageerror', e => errors.push(e.message));
   const noon = Date.parse('2026-12-28T12:00:00+09:00'), end = noon + 3600e3;
+  const pro = until => ({ data: { plan: 'pro', pro_until: new Date(until).toISOString() } });
   await p.clock.setFixedTime(new Date(noon));
   const go = async view => {
     await p.evaluate(async view => (await import('/js/core/router.js')).go(view), view);
@@ -119,12 +122,64 @@ try {
   assert.equal(options.hash, '#review');
   assert.deepEqual([...options.searchParams].sort(), [['client_reference_id', 'student'], ['locale', 'ko'], ['source', 'trial']]);
 
+  // 실제 결제 창은 열지 않습니다. 1.2초가 지나도 복귀 전에는 중복으로 열리지 않아야 합니다.
+  await p.evaluate(() => {
+    const link = document.querySelector('#buy');
+    window.testLaunches = 0;
+    link.addEventListener('click', e => { if (!e.defaultPrevented) window.testLaunches++; e.preventDefault(); });
+    link.click();
+  });
+  await p.clock.setFixedTime(new Date(noon + 2000));
+  assert.equal(await p.evaluate(() => {
+    document.querySelector('#buy').click();
+    window.dispatchEvent(new Event('focus'));
+    return window.testLaunches;
+  }), 1);
+  const held = async () => {
+    await p.waitForSelector('#notPaid:not([disabled])');
+    assert.equal(await p.locator('#buy,#portal').count(), 0);
+    assert.match(await p.innerText('.plan [role=status]'), /다시 결제하지/);
+  };
+  await held();
+  assert.deepEqual(await p.evaluate(() => [sessionStorage.getItem('ss.checkoutWait'), localStorage.getItem('ss.checkoutWait')]), ['1', null]);
+  await p.reload();
+  await held();
+  await go('account');
+  await go('plus');
+  await held();
+  reply = unavailable;
+  await p.click('#paid');
+  await held();
+  reply = freePlan;
+  await p.click('#notPaid');
+  await p.waitForSelector('#buy');
+  await p.clock.setFixedTime(new Date(noon));
+
+  // 다른 탭에서 구독을 확인하면 먼저 열어 둔 탭의 구매 링크도 닫습니다.
+  const other = await context.newPage();
+  other.on('pageerror', e => errors.push(e.message));
+  await other.clock.setFixedTime(new Date(noon));
+  await other.goto(site + '/#plus');
+  await other.waitForSelector('#buy');
+  reply = pro(end);
+  await other.click('#paid');
+  await other.waitForSelector('#portal');
+  await p.bringToFront();
+  await p.waitForSelector('#portal');
+  assert.equal(await p.locator('#buy').count(), 0);
+  reply = freePlan;
+  await other.evaluate(async () => (await import('/js/lib/account.js')).refreshProfile());
+  await other.close();
+  await p.waitForSelector('#paid');
+  assert.equal(await p.locator('#buy').count(), 0);
+  await p.click('#paid');
+  await p.waitForSelector('#buy');
+
   // 만료 시각은 포함하지 않습니다. 구독이 바뀌어도 같은 날 사용한 횟수는 유지합니다.
   await p.evaluate(async () => {
     const { store } = await import('/js/core/store.js');
     store.set('aiUse', { d: '2026-12-28', n: 4 });
   });
-  const pro = until => ({ data: { plan: 'pro', pro_until: new Date(until).toISOString() } });
   reply = pro(noon);
   assert.equal(await refresh(), false);
   assert.deepEqual(await state(), ['free', 10, 6]);
@@ -132,6 +187,7 @@ try {
   await p.click('#paid');
   await p.waitForSelector('#portal');
   assert.equal(await p.getAttribute('#portal', 'href'), config.PORTAL_URL);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('md.proCache'))), pro(end).data);
   assert.deepEqual(await state(), ['pro', 40, 36]);
   await go('report');
   await p.waitForSelector('#rpprint');
@@ -140,17 +196,31 @@ try {
   assert.equal(await p.locator('[data-plusk="weekly"]').count(), 0);
 
   // 일시적인 조회 오류로 기간 안의 구독을 잃거나, 만료 시 기록을 잃으면 안 됩니다.
-  reply = { error: { message: '가상 네트워크 오류' } };
+  reply = unavailable;
   assert.equal(await refresh(), true);
   await go('plus');
   await p.reload();
   await p.waitForSelector('#portal');
   assert.deepEqual(await state(), ['pro', 40, 36], '기한 안에 다시 연 앱은 최근 확인한 이용 범위를 유지합니다.');
-  reply = pro(end);
-  assert.equal(await refresh(), true);
+  assert.equal(await p.evaluate(async () => (await import('/js/lib/account.js')).proUntil()), pro(end).data.pro_until);
+  // 확인한 기한이 지나면 권한은 무료로 돌아가고, 갱신 여부를 모르는 동안은 새 결제를 권하지 않습니다.
   await p.clock.setFixedTime(new Date(end));
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const recheck = async () => {
+    await p.waitForSelector('#paid:not([disabled])');
+    assert.equal(await p.innerText('#paid'), '구독 다시 확인');
+    assert.equal(await p.locator('#buy,#portal').count(), 0);
+    assert.deepEqual(await state(), ['free', 10, 6]);
+  };
+  await recheck();
+  await p.reload();
+  await recheck();
+  reply = pro(end);
   assert.equal(await refresh(), false);
   await go('plus');
+  await recheck();
+  reply = freePlan;
+  await p.click('#paid');
   await p.waitForSelector('#buy');
   assert.deepEqual(await state(), ['free', 10, 6]);
   await go('records');
@@ -165,6 +235,28 @@ try {
   await p.waitForSelector('#portal');
   assert.deepEqual(await state(), ['pro', 40, 36]);
   assert.deepEqual(await records(), graded);
+
+  // 새 구독 확인 뒤에 도착한 이전 무료 응답은 구매를 다시 열거나 기한을 지우면 안 됩니다.
+  const result = await p.evaluate(async next => {
+    const acct = await import('/js/lib/account.js'), read = window.readTestPlan;
+    try {
+      let release;
+      window.readTestPlan = () => new Promise(ok => { release = ok; });
+      const previous = acct.refreshProfile();
+      window.readTestPlan = async () => next;
+      await acct.refreshProfile();
+      release({ data: { plan: 'free', pro_until: null } });
+      return [await previous, acct.proUntil(), acct.checkoutUrl()];
+    } finally { window.readTestPlan = read; }
+  }, reply);
+  assert.deepEqual(result, [true, reply.data.pro_until, null]);
+  reply = { data: null, error: null };
+  assert.equal(await refresh(), false, '정상 조회한 빈 프로필에 이전 구독이 남지 않아야 합니다.');
+  await go('plus');
+  await recheck();
+  reply = pro(end + 86400e3);
+  await p.click('#paid');
+  await p.waitForSelector('#portal');
 
   // 백업과 기기 간 동기화에는 학습 자료만 남기고 구독 상태와 사용량을 옮기지 않습니다.
   await go('lf-backup');
@@ -183,7 +275,7 @@ try {
   }), '로그아웃 뒤에는 이전 구독과 결제 링크가 남지 않아야 합니다.');
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  console.log('MEMBERSHIP OK · 무료 응시·복원·채점, 결제 링크 최소화, 구독 확인·오류·만료·갱신, 기록·백업 및 로그아웃');
+  console.log('MEMBERSHIP OK · 무료 응시·복원·채점, 결제 링크 최소화·중복 방지, 탭 간 구독 확인·오류·만료·갱신, 기록·백업 및 로그아웃');
 } finally {
   await browser.close();
 }
