@@ -1,4 +1,5 @@
-// 가상의 7시간 지난 시험을 원래 남은 답안만 채점할 수 있게 복구합니다.
+// 가상의 만료된 시험을 원래 남은 답안만 채점할 수 있게 복구합니다.
+// 단일 시험은 7시간 후, 하루 일정은 8시간 30분 종료 이후를 확인합니다.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';import path from 'node:path';
 const root=fileURLToPath(new URL('../public/',import.meta.url)),{chromium}=createRequire(import.meta.url)('playwright'),browser=await chromium.launch({args:['--mute-audio']});
 try{
@@ -9,7 +10,7 @@ try{
   await p.goto('http://localhost/#setup');await p.waitForSelector('#f');
   await p.evaluate(async mode=>{const {startRun}=await import('/js/exam/session.js');startRun('suneung',{sys:'y28',scope:mode==='day'?'day':'one',subject:'kor',prep:'0',omr:mode==='paper'?'paper':'digital',noise:'off',voice:'off'});},mode);
   if(!['paper','future'].includes(mode)){await p.click('#omr .b[data-q="1"][data-v="2"]');await p.click('#omr .b[data-q="2"][data-v="3"]');}
-  const raw=await p.evaluate(mode=>{const d=JSON.parse(localStorage.getItem('md.examRun')),s=d.run.queue[0];d.at=Date.now()-7*3600000;s.t0=mode==='future'?d.at+24*3600000:d.at-30*60000;if(mode==='missing')delete s.t0;const raw=JSON.stringify(d);localStorage.setItem('md.examRun',raw);return raw;},mode);
+  const raw=await p.evaluate(mode=>{const d=JSON.parse(localStorage.getItem('md.examRun')),s=d.run.queue[0];d.at=Date.now()-(mode==='day'?9:7)*3600000;s.t0=mode==='future'?d.at+24*3600000:d.at-30*60000;if(mode==='missing')delete s.t0;const raw=JSON.stringify(d);localStorage.setItem('md.examRun',raw);return raw;},mode);
   await p.reload();await p.waitForSelector('#app > *',{state:'attached'});await p.evaluate(()=>location.hash='setup');await p.waitForSelector('#f');
   if(mode==='future'){assert.equal(await p.locator('#resume').count(),0);assert.equal(await p.locator('#draft-export').count(),0);}
   else if(mode==='missing'){assert.equal(await p.locator('#draft-export').count(),1);assert.equal(await p.evaluate(()=>localStorage.getItem('md.examRun')),raw);}
