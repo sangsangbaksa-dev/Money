@@ -3,7 +3,7 @@
 ## 실행 구조
 - `public/index.html` → `js/main.js` (type=module) 하나만 불러온다. 나머지는 import로 따라온다.
 - `public/sw.js`: 오프라인 캐시. `FILES`의 앱 파일은 활성 워커의 버전별 캐시로 고정한다. 새 파일 전체가 정상 설치된 뒤 안전할 때만 활성화한다(섞이면 화면이 멈춤). 버전은 `V`.
-- `api/ai.js`: Vercel 서버 함수. Gemini 호출, 사람당·하루 한도. 키는 환경 변수.
+- `api/ai.js`: Vercel 서버 함수. AI 호출, 사람당·하루 한도. 키는 환경 변수. 회사마다 다른 주소·요청 모양·오류 처리는 `api/_provider.js`(기본 Gemini, `AI_PROVIDER=anthropic`이면 Claude).
 - `supabase/`: 선택 기능(계정·동기화·결제 웹훅). `config.js`가 비면 전부 꺼진 로컬 모드.
 
 ## 레이어 (아래로만 의존)
