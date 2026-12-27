@@ -8,13 +8,13 @@
 
 /* 표제 */
 .real .fyear{font-size:calc(19.5 * var(--p));font-weight:600;line-height:calc(30 * var(--p));white-space:nowrap;letter-spacing:-.06em}
-.real .sh1 .sh2{margin:0;height:100%;gap:calc(8 * var(--p));align-items:center}
+.real .sh1 .sh2{margin:0;height:100%;gap:calc(6 * var(--p));align-items:center}
 .real.sheet .per{width:calc(52 * var(--p));height:calc(52 * var(--p));border:max(1.5px,calc(2.6 * var(--p))) solid var(--omr);font:800 calc(37 * var(--p))/1 var(--font);background:none}
-.real .sh2 em{font-size:calc(21 * var(--p));font-weight:600;margin:0 calc(8 * var(--p)) 0 0;align-self:center;white-space:nowrap}
+.real .sh2 em{font-size:calc(21 * var(--p));font-weight:600;margin:0 calc(5 * var(--p)) 0 0;align-self:center;white-space:nowrap}
 .real .stt{font-size:calc(40 * var(--p));font-weight:800;letter-spacing:.32em;white-space:nowrap;margin-right:-.32em}
-.real[data-sub=tam] .stt[data-len="4"]{letter-spacing:.5em;margin-right:-.5em}
-.real .stt[data-len="5"]{letter-spacing:.09em}.real .stt[data-len="6"]{letter-spacing:.02em;font-size:calc(35 * var(--p))}
-.real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.05em;font-size:calc(29 * var(--p));margin:0}
+.real[data-sub=tam] .stt[data-len="4"]{letter-spacing:.3em;margin-right:-.3em}
+.real .stt[data-len="5"]{letter-spacing:.05em}.real .stt[data-len="6"]{letter-spacing:.02em;font-size:calc(35 * var(--p))}
+.real .stt:is([data-len="7"],[data-len="8"],[data-len="9"]){letter-spacing:-.06em;font-size:calc(27 * var(--p));margin:0}
 .real .snote{font-size:calc(14 * var(--p));line-height:calc(15.4 * var(--p));letter-spacing:.03em;color:var(--omr);white-space:nowrap}
 .real.sheet .snote.top{color:var(--ink);font-size:calc(17 * var(--p));line-height:calc(21.4 * var(--p));font-weight:500;letter-spacing:-.045em}
 .real .snote.top p{margin:0}.real .snote.top u{font-weight:800;text-underline-offset:.15em}
@@ -123,6 +123,7 @@
 .real .no{padding-left:calc(18 * var(--p))}
 .real .no::before{content:attr(data-no);position:absolute;left:0}
 .real.sheet .sbox.hint2:not(.supervisor){padding:calc(6 * var(--p)) calc(3 * var(--p));color:var(--omr);font-size:calc(16.5 * var(--p));line-height:calc(23 * var(--p));letter-spacing:-.05em;text-align:left}
+.real.sheet .sbox.hint2.form-note{padding-inline:calc(2 * var(--p));text-align:center}
 .real .hint2 .no{padding-left:calc(14 * var(--p))}.real .hint2 .no+.no{margin-top:calc(22 * var(--p))}
 .real.sheet .sbox.rules{padding:calc(16 * var(--p)) calc(11 * var(--p))}
 .real.sheet .rules b{display:block;margin:0 0 calc(12 * var(--p));padding:0;border:0;color:var(--ink);font-size:calc(20 * var(--p));text-align:center}

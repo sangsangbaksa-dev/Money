@@ -31,19 +31,24 @@ try{
    const sizes=nodes.map(el=>Number.parseFloat(getComputedStyle(el).fontSize));
    nodes.forEach((el,i)=>el.style.fontSize=(sizes[i]*1.2)+'px');
  });
+ const failures=[];
+ const assertFit=(t, label)=>{
+   if(!(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length))failures.push({...label,...t});
+ };
  for(const font of ['default','monospace','wide-title-sign']){
    if(font==='monospace')await p.addStyleTag({content:'.omr.sheet.real{--font:monospace}'});
    for(const sys of ['y27','y28'])for(const subject of ['kor','math','eng','hist','tam1','tam2','lang2']){
      await start(sys,subject);await p.waitForSelector('#omr .snote.top');await fontReady();if(font==='wide-title-sign')await stressMetrics();
      const t=await verify();console.log(font,sys,subject,t.overflow.toFixed(2),t.horizontal.toFixed(2),t.overlaps);
-     assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({font,sys,subject,...t}));
+     assertFit(t,{font,sys,subject});
    }
    await start('y28','kor');
    for(const [width,height] of [[390,844],[820,1180],[1024,768]]){
      await p.setViewportSize({width,height});await p.waitForTimeout(100);await fontReady();if(font==='wide-title-sign')await stressMetrics();const t=await verify();
-     assert.ok(t.content>=2&&t.overflow<=1&&t.horizontal<=1&&!t.overlaps&&!t.clipped.length,JSON.stringify({font,width,...t}));
+     assertFit(t,{font,width});
    }
    await p.setViewportSize({width:1440,height:900});
  }
+ assert.ok(!failures.length,JSON.stringify(failures));
  assert.deepEqual(errors,[]);console.log('OMR NOTE FIT OK: 14 configurations and 3 more screen sizes, default, monospace and expanded title/sign metrics');
 }finally{await browser.close();}

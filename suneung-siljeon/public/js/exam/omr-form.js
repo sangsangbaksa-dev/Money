@@ -32,12 +32,12 @@ const shortBox = (q, x, top, sess, hint, val) => at(x, top, x + 78, top + 462, '
 
 const EXAMPLE = v => `<b class="ex">${v}</b>`;
 const shortGuide = (x, y, r, b) => at(x, y, r, b, 'sbox showto', `<b>※ 단답형 답란 표기방법</b>
-  <p class="dot">십진법에 의하되, 반드시 자리에 맞추어 표기</p>
-  <p class="dot">정답이 한 자리인 경우 일의 자리에만 표기하거나, 십의 자리에 ${EXAMPLE(0)}을 표기하고 일의 자리에 표기</p>
+  <p class="dot">십진법에 따라 반드시 각 자리에 맞춰 표기</p>
+  <p class="dot">한 자리 정답은 일의 자리만 표기하거나 십의 자리에 ${EXAMPLE(0)}, 일의 자리에 정답 표기</p>
   <p>※ 예시</p>
-  <p class="dot"><u>정답 100</u> → 백의 자리 ${EXAMPLE(1)}, 십의 자리 ${EXAMPLE(0)}, 일의 자리 ${EXAMPLE(0)}</p>
-  <p class="dot"><u>정답 98</u> → 십의 자리 ${EXAMPLE(9)}, 일의 자리 ${EXAMPLE(8)}</p>
-  <p class="dot"><u>정답 5</u> → 일의 자리 ${EXAMPLE(5)} 또는 십의 자리 ${EXAMPLE(0)}, 일의 자리 ${EXAMPLE(5)}</p>`);
+  <p class="dot"><u>정답 100</u> → 백 ${EXAMPLE(1)}, 십 ${EXAMPLE(0)}, 일 ${EXAMPLE(0)}</p>
+  <p class="dot"><u>정답 98</u> → 십 ${EXAMPLE(9)}, 일 ${EXAMPLE(8)}</p>
+  <p class="dot"><u>정답 5</u> → 일 ${EXAMPLE(5)} 또는 십 ${EXAMPLE(0)}, 일 ${EXAMPLE(5)}</p>`);
 
 const TAM_NOTE = `<b>〈유 의 사 항〉</b>
   <p class="no" data-no="1.">탐구 영역 각 30분 동안 해당 과목 외의 문제지를 보거나 2과목 문제지를 함께 보면 부정행위로 모든 시험이 무효 처리됩니다.</p>
@@ -70,14 +70,14 @@ function answers(kind, sess, hint, val) {
   return column(mc.slice(0, 20), 528, o) + column(mc.slice(20, 40), 805, o) + column(mc.slice(40), 1083, o);
 }
 // 문형이 없는 영역은 견본처럼 문형 자리에 안내를 적습니다.
-const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox tnote hint2', '<p class="no" data-no="※">제2외국어/한문 영역은 문형(홀수형/짝수형)구분 없음</p>')
-  : kind === 'tam' && spec.tamgu ? at(319, 490, 424, 782, 'sbox tnote hint2', '<p class="no" data-no="※">탐구 영역은 문형(홀수형/짝수형)구분 없음</p><p class="no" data-no="※">수험표에 부착된 스티커의 선택과목 순서대로 답란에 표기</p>') : '';
+const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox tnote hint2', '<p class="no" data-no="※">문형(홀수형·짝수형) 구분 없음</p>')
+  : kind === 'tam' && spec.tamgu ? at(319, 490, 424, 782, 'sbox tnote hint2', '<p class="no" data-no="※">문형(홀수형·짝수형) 구분 없음</p><p class="no" data-no="※">수험표 스티커의 선택과목 순서대로 답란에 표기</p>') : '';
 
 function identity(kind, sess, title, year) {
   const spec = sess.spec, right = SHEETS[kind].right;
   let h = at(80, 68, 473, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
     + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
-    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜으로 수험번호란과 옆란 표기</p><span><i class="b"></i></span>`)
+    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생 표기 금지)</small></b><p>검은색 컴퓨터용 사인펜<br>수험번호란·옆란 표기</p><span><i class="b"></i></span>`)
     + at(84, 260, right, 292, 'snote', `※ 문제지 표지의 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 꼭 기재하세요.`)
     + at(80, 294, right, 366, 'hwbox', `<i>필&emsp;적<br>확인란</i><div class="hwin" data-ink="hw"><textarea id="hw" rows="2" maxlength="60" aria-label="필적확인 문구" aria-required="true">${esc(sess.hw || '')}</textarea></div>`)
     + at(80, 374, 310, 416, 'namebox candidate-name', `<div class="nr"><i>성 명</i><div class="nmin" data-ink="nm"><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명" aria-required="true"></div></div>`)
@@ -85,7 +85,7 @@ function identity(kind, sess, title, year) {
     + sideNote(kind, spec)
     + at(80, 913, right, 1011, 'sign', `<i>감독관<br>확&emsp;인<small>(수험생<br>표기 금지)</small></i><span>서 명<br>또는<br>날 인</span><p>본인 여부 확인<br>${hasForm(sess) ? '수험번호·문형' : '수험번호'}<br>표기 정확성 확인<br>옆란 서명/날인</p>`);
   if (hasForm(sess)) h += at(332, 442, 411, 628, 'forms', `<div class="formbox"><i>문 형</i>${chipMark('form', 1, '홀수형', sess)}${chipMark('form', 2, '짝수형', sess)}</div>`)
-    + at(332, 654, 411, 761, 'sbox tnote hint2', '<p class="no" data-no="※">문제지 문형을 확인 후 표기</p>');
+    + at(332, 654, 411, 761, 'sbox tnote hint2 form-note', '<p>※<br>문제지<br>문형대로<br>표기</p>');
   return h;
 }
 // 판독기가 읽는 검은 표시. 마킹하는 동그라미가 있는 세로줄마다 위쪽에 하나씩 있습니다.
