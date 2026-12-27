@@ -28,12 +28,18 @@ try{
  const r=await page.evaluate(()=>({records:JSON.parse(localStorage.getItem('md.records')).map(x=>x.date),study:JSON.parse(localStorage.getItem('md.study')).map(x=>x.date),exams:JSON.parse(localStorage.getItem('md.exams')).map(x=>x.date),todos:Object.keys(JSON.parse(localStorage.getItem('md.todos'))),goals:JSON.parse(localStorage.getItem('md.goals')).dday.date,notice:[...document.querySelectorAll('.toast')].map(x=>x.textContent)}));
  for(const k of ['records','study','exams','todos'])assert.deepEqual(r[k],['2024-02-29']);assert.equal(r.goals,'');assert.match(r.notice.join(' '),/날짜가 깨진 기록 3개/);assert.deepEqual(errors,[]);
 
- // 형식 오류와 중복을 정확한 건수로 알려 복원 결과를 오해하지 않게 합니다.
- const malformed={v:2,records:[null,{id:{},date:'2026-12-23'},{id:'x'.repeat(65),date:'2026-12-23'},{id:'rec3',date:'2024-02-29',score:0}]};
+ // 형식 오류와 동일 ID 충돌을 구분해 알려 복원 결과를 오해하지 않게 합니다.
+ const malformed={v:2,records:[null,{id:{},date:'2026-12-23'},{id:'x'.repeat(65),date:'2026-12-23'},{id:'rec3',date:'2024-02-29',score:0}],cuts:{rec3:[90,80]}};
  await page.setInputFiles('#imp',{name:'bad-shape.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(malformed))});
  await page.locator('.toast').filter({hasText:'형식이 맞지 않는 시험 기록'}).waitFor();
- const summary=await page.evaluate(()=>({saved:JSON.parse(localStorage.getItem('md.records')).map(x=>x.id),notice:[...document.querySelectorAll('.toast')].map(x=>x.textContent).join(' ')}));
- assert.deepEqual(summary.saved,['rec3']);assert.match(summary.notice,/형식.*3개/);assert.match(summary.notice,/이미.*1개/);assert.match(summary.notice,/새 시험 기록.*없/);
+ const summary=await page.evaluate(()=>({saved:JSON.parse(localStorage.getItem('md.records')),cuts:JSON.parse(localStorage.getItem('md.cuts')),notice:[...document.querySelectorAll('.toast')].at(-1)?.textContent||''}));
+ assert.deepEqual(summary.saved.map(x=>x.id),['rec3']);assert.equal(summary.saved[0].score,80);assert.equal(summary.cuts?.rec3,undefined);assert.match(summary.notice,/형식.*3개/);assert.match(summary.notice,/시험 ID가 같지만 내용이 다른 1개 묶음/);assert.match(summary.notice,/새 시험 기록.*없/);
+ // Same ID and actual grading body, with mutable grade/memo differences, is
+ // still a normal duplicate. Its linked cuts may be restored, unlike above.
+ await page.setInputFiles('#imp',{name:'same-record.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({v:2,records:[{...records[3],grade:2,memo:'가상 옛 메모'}],cuts:{rec3:[92,82]}}))});
+ await page.locator('.toast').filter({hasText:'이미 있는 시험 기록 1개'}).waitFor();
+ const duplicate=await page.evaluate(()=>({saved:JSON.parse(localStorage.getItem('md.records')),cuts:JSON.parse(localStorage.getItem('md.cuts')),notice:[...document.querySelectorAll('.toast')].at(-1)?.textContent||''}));
+ assert.deepEqual(duplicate.saved,summary.saved);assert.deepEqual(duplicate.cuts.rec3.slice(0,2),[92,82]);assert.match(duplicate.notice,/이미 있는 시험 기록 1개/);assert.doesNotMatch(duplicate.notice,/내용이 다른/);
  // 실제 다운로드는 성공하고 브라우저에 남은 임시 URL은 회수됩니다.
  await page.evaluate(()=>{const revoke=URL.revokeObjectURL;window.revoked=[];URL.revokeObjectURL=u=>{window.revoked.push(u);return revoke.call(URL,u);};});
  await page.click('.rbackup summary');
