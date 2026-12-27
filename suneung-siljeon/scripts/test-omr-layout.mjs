@@ -171,9 +171,13 @@ try {
  assert.equal(await p.locator('#wid0').inputValue(),'1');assert.equal(await p.locator('#omr .b[data-q="id0"][data-v="1"]').getAttribute('aria-pressed'),'true');
  assert.equal(await p.locator('#omr .b[data-q="1"][data-v="2"]').getAttribute('aria-pressed'),'true');
  assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
- await p.setViewportSize({width:390,height:844});assert.equal(await zoom.isVisible(),false);
+ await p.setViewportSize({width:390,height:844});await zoom.waitFor({state:'hidden'});assert.equal(await zoom.isVisible(),false);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await p.setViewportSize({width:1024,height:768});assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+ await p.setViewportSize({width:1024,height:768});
+ // Viewport changes dispatch resize separately from the Playwright command.
+ // Wait for the persisted zoom to be reapplied by the actual resize handler.
+ await p.waitForFunction(()=>{const b=document.querySelector('#omr-size');return b?.getAttribute('aria-pressed')==='true'&&b.getClientRects().length>0;});
+ assert.equal(await zoom.getAttribute('aria-pressed'),'true');
  await zoom.click();assert.equal(await zoom.getAttribute('aria-pressed'),'false');
  assert.ok(Math.abs((await p.locator('#omr .omr.sheet').boundingBox()).width-norm.width)<1);
  assert.equal(await p.locator('#omr .b[data-q="30_2"][data-v="9"]').getAttribute('aria-pressed'),'true');
