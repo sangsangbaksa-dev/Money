@@ -86,6 +86,30 @@ function decode(a) {
 // kinds: 받을 종류(FILES의 키). 없으면 전부. 파일마다 따로 받아서, 들어보기는 그 소리만 받아요.
 // (서비스 워커가 처음 받은 녹음을 저장해 두어 다음부터는 오프라인에서도 나요.)
 const pending = {};
+// 네 개의 작은 CC0 시험지 파일만 먼저 받습니다. 원시 바이트를 재사용하므로
+// 설정 화면에서 AudioContext를 열거나 음원을 재생하지 않습니다.
+const pageBytes = new Map(), pagePrefetched = new Set();
+function soundBytes(n, base) {
+  return fetch(new URL(n + '.mp3', base), { signal: globalThis.AbortSignal?.timeout?.(7000) })
+    .then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); });
+}
+function pageData(n, base) {
+  if (pageBytes.has(n)) return pageBytes.get(n);
+  const task = Promise.resolve().then(() => soundBytes(n, base)).catch(e => {
+    if (pageBytes.get(n) === task) pageBytes.delete(n);
+    throw e;
+  });
+  pageBytes.set(n, task);
+  return task;
+}
+export function prefetchPages() {
+  if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext) || typeof fetch !== 'function') return;
+  const base = new URL('../../sounds/', import.meta.url);
+  for (const n of FILES.paper) if (!bufs[n] && !pending[n] && !pagePrefetched.has(n)) {
+    pagePrefetched.add(n);
+    pageData(n, base).catch(() => {}); // 실패해도 실제 사용자 입력에서 한 번 더 시도할 수 있습니다.
+  }
+}
 function load(kinds) {
   if (!ac()) return Promise.resolve();
   if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return Promise.resolve();
@@ -95,10 +119,11 @@ function load(kinds) {
   return Promise.all(names.map(n => {
     if (bufs[n]) return null;
     if (pending[n]) return pending[n];
+    const page = FILES.paper.includes(n);
     let p;
-    try { p = fetch(new URL(n + '.mp3', base), { signal: globalThis.AbortSignal?.timeout?.(7000) }); } catch { return null; }
-    return (pending[n] = Promise.resolve(p).then(r => { if (!r || !r.ok) throw new Error('sound'); return r.arrayBuffer(); })
-      .then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {}).finally(() => { delete pending[n]; }));
+    try { p = page ? pageData(n, base) : soundBytes(n, base); } catch { return null; }
+    return (pending[n] = Promise.resolve(p).then(decode).then(b => { if (b) bufs[n] = b; }).catch(() => {})
+      .finally(() => { if (page && pageBytes.get(n) === p) pageBytes.delete(n); delete pending[n]; }));
   })).catch(() => {});
 }
 export const warmPages = () => load(['paper']);

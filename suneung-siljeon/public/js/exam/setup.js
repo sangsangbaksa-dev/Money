@@ -9,6 +9,8 @@ import { maxOf, targetMax } from '../widgets/stats.js';
 import { scriptFor } from '../lib/broadcast.js';
 import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
+import { examLevels } from '../services/sound.js';
+import { prefetchPages } from '../lib/noise.js';
 import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
@@ -243,6 +245,8 @@ export function setup() {
       : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
 
     fields.nstep.disabled = fields.noise.value === 'off';
+    // 소리가 켜진 설정에서만 다운로드합니다. 디코딩과 오디오 활성화는 실제 사용자 입력 뒤에 처리합니다.
+    if (examLevels({ noise: fields.noise.value })?.paper > 0) prefetchPages();
     $('#voice-hint').textContent = ({
       on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본(ZIP/폴더/MP3)이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
