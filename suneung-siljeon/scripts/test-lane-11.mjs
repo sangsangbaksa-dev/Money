@@ -142,9 +142,14 @@ const setNote = (id, patch) => { const st = isObj(mem.notes) ? mem.notes : {}; s
 // ── 이어보기: 시각을 정한 시간표는 6시간 넘게 닫아도 남은 교시를 이어 봄 ──
 {
   const { subjectSpec } = await import(new URL('domain/data.js', js));
+  const { gradeCommitState } = await import(new URL('exam/grade-commit.js', js));
+  const { validDay } = await import(new URL('lib/calendar-day.js', js));
+  // The extracted resume helper has an empty account ledger in this fixture;
+  // use the real commit-state resolver, and model its verified empty ledger.
+  const fixtureLedger = {ok:true,rows:[]};
   const validStamp = v => Number.isFinite(v) && v >= 0, now = Date.now(), H = 3600e3;
   const hasNext = r => r.queue.slice(r.i).some(x => !x.brk), ungraded = r => r.done.filter(s => !s.saved);
-  const restore = fn('exam/resume.js', 'restoreRun', { stamp: v => v, validStamp, object: isObj, ownRun: () => true, KEEP_MS: 14 * 24 * H, LIVE_MS: 6 * H, store: { get: (k, d) => d },
+  const restore = fn('exam/resume.js', 'restoreRun', { stamp: v => v, validStamp, object: isObj, ownRun: () => true, rawRecordLedger: () => fixtureLedger, gradeCommitState, validDay, KEEP_MS: 14 * 24 * H, LIVE_MS: 6 * H, store: { get: (k, d) => d },
     hasExamWork: () => false, hasNext, ungraded, setSys: k => k, S: { SYSK: 'y28' }, subjectSpec, customSpec: null, naesinSpec: null, inspectCandidate() {}, cleanTapes() {}, inspectInk() {}, normAns: String, startOwner: () => '' });
   const make = (fixed, lastStart) => {
     const kor = { key: 'kor', recordId: 'a', spec: { min: 80 }, t0: now - 9 * H, marks: { 1: [2] } }, tam2 = { key: 'tam2', recordId: 'b', spec: { min: 40 }, marks: {} };
