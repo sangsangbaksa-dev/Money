@@ -23,7 +23,7 @@ try {
   await ctx.addInitScript(() => {
     if (location.protocol !== 'http:' || localStorage.getItem('md.cfg')) return;
     localStorage.setItem('md.cfg', JSON.stringify({ sys: 'y28', subject: 'kor', scope: 'one', prep: '0', voice: 'off', noise: 'off' }));
-    localStorage.setItem('md.cp', JSON.stringify({ kor: '3:1,15:20' }));
+    localStorage.setItem('md.cp', JSON.stringify({ kor: '3:1,15:20,3번 1분' }));
   });
   const p = await ctx.newPage();
   await p.clock.install({ time: new Date() });
@@ -33,9 +33,20 @@ try {
   const read = key => p.evaluate(key => JSON.parse(localStorage.getItem('md.' + key)), key);
   const session = async () => (await read('examRun')).run.queue[0];
   const mark = q => p.tap('#omr .b[data-q="' + q + '"][data-v="3"]');
+  // 손상된 보조 정보 하나 때문에 정상 답안이나 이미 판정한 목표를 잃지 않습니다.
+  const damage = async () => {
+    await p.evaluate(() => {
+      const draft = JSON.parse(localStorage.getItem('md.examRun'));
+      draft.run.queue[0].cps.push(null, {}, { q: 99, min: 1, done: 1, ok: true });
+      localStorage.setItem('md.examRun', JSON.stringify(draft));
+    });
+    await p.reload();
+  };
   const submit = async (answers = '333' + '1'.repeat(42)) => {
     await p.tap('#submit');
     await p.tap('.dlg [data-a="1"]');
+    await p.waitForSelector('#paste');
+    await damage();
     await p.fill('#paste', answers);
     await p.tap('#grade-btn');
     await p.waitForSelector('#again');
@@ -45,6 +56,12 @@ try {
   const firstId = (await session()).recordId;
   await mark(1); await mark(3);
   await p.clock.fastForward(62000);
+  await p.goto(base + '/#setup');
+  await p.waitForSelector('#resume');
+  await damage();
+  await p.tap('#resume'); await p.waitForSelector('#omr');
+  assert.equal((await session()).recordId, firstId);
+  assert.deepEqual((await session()).marks['3'], [3]);
   await submit();
   assert.deepEqual((await read('records'))[0].cp, [{ ...first[0], ok: true }]);
 

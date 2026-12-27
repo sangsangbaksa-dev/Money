@@ -4,7 +4,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
-import { aiBtn, aiLeft, askAI } from '../services/ai.js';
+import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
 import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
@@ -27,6 +27,7 @@ export function records() {
   if (!subs.includes(pick)) pick = recentSubject;
   if (!R.length) {
     app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수와 틀린 번호가 여기에 남습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + toolRows() + backupCard();
+    refreshLeft();
     return bindBackup();
   }
   if (pick !== shownFor) { shownFor = pick; shown = PAGE; }
@@ -83,7 +84,7 @@ export function records() {
   ${thin ? latest?nextSteps(latest):'' : `${mixed ? `<p class="muted rec-scope">점수·소요 시간·문항별 분석은 최근 시험과 같은 체제·유형·배열 ${cmp.length}회 기준입니다. 전체 ${rs.length}회 기록은 아래에서 볼 수 있습니다.</p>` : ''}
   <section class="card aibox">
     <div class="insight"><div class="ch"><b>많이 틀린 곳</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
-    <div class="insight aiwp"><div class="ch"><b>다음 시험 전략</b>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
+    <div class="insight aiwp"><div class="ch"><b>다음 시험 전략</b>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted" role="status">오늘 실전쌤 <span data-ai-left>${aiLeft()}</span>번 남음</p><div class="aiout" id="wpout" hidden></div></div>
   </section>
 `}
   <h3 class="mt">시험 기록</h3>
@@ -171,6 +172,7 @@ export function records() {
     const j = await askAI('weakplan', weakplanPayload(SR), e.currentTarget);
     const o = $('#wpout'); if (j?.text && o) { o.hidden = false; o.innerHTML = rich(j.text); }
   };
+  refreshLeft();
   bindBackup();
 }
 // AI 오답 원인 분석 · 취약 단원 전략에 보낼 기록 (이름·학교 같은 개인 정보는 넣지 않아요)

@@ -22,13 +22,12 @@ import { shortVal } from './omr.js';
 // 자주 쓰는 시험 이름. 연도는 학생이 직접 적어요
 const NAMES = ['6월 모평', '9월 모평', '수능 기출', '3월 학평', '사설'];
 const LAYOUT_NAME = { sample28: '2028 예시', practice: '기출' };
-import { startRun } from './session.js';
+import { checkedGoals, startRun } from './session.js';
 import { hasNext } from './resume.js';
 import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun, rememberGradeRecovery, clearGradeRecovery } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { bindNextDate, nextDateBtn, nextDateForm } from './next-date.js';
-import { shareCard } from '../lib/sharecard.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 채점 ─────────
@@ -455,7 +454,8 @@ export function score() {
     if (spec.mathLayout === 'sample28') rec.mathLayout = spec.mathLayout;
     const flag = Object.keys(sess.flag || {}).map(Number).filter(q => q >= 1 && q <= spec.q).sort((a, b) => a - b);
     if (flag.length) rec.flag = flag;
-    const cp = (sess.cps || []).filter(c => 'ok' in c).map(({ q, min, ok }) => ({ q, min, ok }));
+    const cp = paper ? [] : checkedGoals(sess.cps, spec, true)
+      .filter(c => 'ok' in c && c.min * 60 <= rec.used).map(({ q, min, ok }) => ({ q, min, ok }));
     if (cp.length) rec.cp = cp;
     if (sess.laps?.length) rec.laps = sess.laps.map(({ t, q }) => ({ t, q }));
     if (sess.away?.n) rec.away = { n: sess.away.n, sec: sess.away.sec };
@@ -642,10 +642,16 @@ export function resultView(rec, fresh = false, basis = '') {
     if (more || S.run?.done.some(s => !s.saved)) { score(); focusGradeTitle(); window.scrollTo(0, 0); }
     else { S.run = null; store.set('recPick', rec.subject); go('records'); }
   }; // 분석은 방금 본 과목으로 열어요
-  $('#sharecard').onclick = async e => { const b = e.currentTarget; b.disabled = true;
-    let r = 'fail';
-    try { r = await shareCard({ subject: rec.subject, title: rec.title, choice: rec.choice, score: rec.score, max: rec.max, right:count.right,total:count.total, used: rec.used, date: rec.date }); } catch {} finally { b.disabled = false; }
-    if (r === 'saved') toast('결과 카드가 저장되었습니다.'); else if (r === 'shared') toast('결과 카드를 전송했습니다.'); else if (r === 'fail') toast('카드를 만들 수 없습니다.'); };
+  $('#sharecard').onclick = async e => {
+    const button = e.currentTarget, current = accountGuard();
+    button.disabled = true;
+    try {
+      const { resultCard } = await import('./result-card.js');
+      if (button.isConnected && current()) resultCard(rec);
+    } catch {
+      if (button.isConnected && current()) toast('결과 카드를 열지 못했습니다. 다시 시도해 주세요.');
+    } finally { button.disabled = false; }
+  };
   {
     const m=$('#rmemo'),st=$('#rmemost'),current=accountGuard();
     let expected={memo:rec.memo||'',memoAt:num(rec.memoAt)};

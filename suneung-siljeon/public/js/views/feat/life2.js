@@ -382,7 +382,7 @@ export function register(api) {
       <div class="lf-two">
       <section class="card">
         <div class="ch"><h3>전체 백업</h3>${ago != null ? `<span class="muted">마지막 ${dayText(ymd(new Date(B.last)))}</span>` : ''}</div>
-        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등 이 기기의 수능실전 데이터를 JSON 파일 하나로 저장합니다. 진행 중인 시험·타이머, 상담 글, AI 임시 저장값과 스캔한 시험지 이미지는 들어가지 않습니다.</p>
+        <p class="muted">시험 기록, 오답노트, 공부 시간, 목표 등을 JSON 파일 하나로 저장합니다. 실전쌤 마지막 답변이 있으면 함께 저장하므로 공유 전 내용을 확인하세요. 진행 중인 시험·타이머, 상담 글, 답변 재사용을 위한 임시 사본과 스캔한 시험지 이미지는 제외합니다.</p>
         ${unreadable ? '<p class="lf-err" role="alert">이 기기의 데이터를 모두 읽지 못했습니다. 앱을 닫지 말고 저장 공간과 브라우저 설정을 확인하세요.</p>' : ''}
         <div class="lf-actions lf-start"><button class="btn pri" id="lfbExport" ${keys.length ? '' : 'disabled'}>백업 파일 저장</button></div>
       </section>
@@ -444,7 +444,8 @@ export function register(api) {
       let current;
       try { current = store.snapshot(backupKey); } catch { return bad('현재 데이터를 읽지 못해 복원할 수 없습니다.'); }
       const overlap = entries.filter(([k]) => Object.hasOwn(current, k)).length;
-      if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.`, '복원하기', '취소')) return;
+      const answer = entries.some(([key]) => key === 'md.lastAsk') ? ' 실전쌤 마지막 답변도 이 파일에서 불러옵니다.' : '';
+      if (!await ask(`이 백업으로 복원하시겠습니까? 만든 때: ${when}. 항목 ${entries.length}개(시험 기록 ${nRec}개)가 들어 있습니다. 지금 데이터 중 ${overlap}개 항목이 파일 내용으로 바뀌고, 되돌릴 수 없습니다.${answer}`, '복원하기', '취소')) return;
       if (!currentContext()) return toast('계정 또는 화면이 바뀌어 복원을 중단했습니다.');
       // 확인창을 열어 둔 동안 다른 기기의 새 기록이 들어올 수 있어요.
       // 이미 확인한 값과 복원할 항목이 달라졌다면 새 값에 대해 다시 확인합니다.

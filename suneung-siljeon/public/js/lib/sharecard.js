@@ -1,100 +1,109 @@
-import {recordCountEvidence} from './exam-record.js';
-// 시험 결과 카드: 1080x1350 PNG를 그려서 공유하거나 저장해요 (의존성 없음)
-// shareCard({ subject, title, choice, score, max, right, total, used, date })
-// 돌려주는 값: 'shared' | 'saved' | 'cancel' | 'fail'
+import { drawCode } from './qr.js';
+import { recordCountEvidence, recordScoreEvidence } from './exam-record.js';
+import { validDay } from './calendar-day.js';
+
+// 선택한 항목으로만 1080×1350 PNG를 만듭니다. 저장과 전송은 사용자가 직접 누른 뒤에만 합니다.
 const W = 1080, H = 1350;
-const C = { bg: '#f4f1ea', ink: '#1a1a1a', ink2: '#5c5a55', line: '#d9d3c7', acc: '#d93a2b' };
+const C = { ink: '#101c38', ink2: '#506082', line: '#d6dff0', acc: '#264ff2' };
 const FONT = '"Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 const pad = n => String(n).padStart(2, '0');
 const mmss = s => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}시간 ${m}분` : `${m}분 ${pad(s % 60)}초`; };
-const ymd = d => { let t = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00`) : new Date(d || Date.now()); if (Number.isNaN(+t)) t = new Date(); return `${t.getFullYear()}. ${t.getMonth() + 1}. ${t.getDate()}.`; };
-const txt = v => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
-const numOr = (v, dash = '-') => { const n = typeof v === 'string' && v.trim() === '' ? NaN : +v; return v == null || !Number.isFinite(n) ? dash : String(Math.round(n * 100) / 100); };
+const dateLabel = s => validDay(s) ? s.split('-').map(Number).join('. ') + '.' : '날짜 미확인';
+const txt = v => (v == null ? '' : String(v).slice(0, 300)).replace(/\s+/g, ' ').trim();
+const scoreText = n => String(+n.toFixed(2));
 
 // 글자 크기를 min까지 줄여 보고, 그래도 넘치면 끝을 …로 잘라요
 function fit(x, text, max, size, weight, min = 28) {
   let s = size;
   for (;;) { x.font = `${weight} ${s}px ${FONT}`; if (x.measureText(text).width <= max || s - 4 < min) break; s -= 4; }
   if (x.measureText(text).width <= max) return text;
-  const ch = [...text];
+  const ch = [...text.slice(0, 140)];
   while (ch.length && x.measureText(ch.join('') + '…').width > max) ch.pop();
   return ch.join('').trimEnd() + '…';
 }
 
 function draw(cv, d) {
   const x = cv.getContext('2d'); if (!x) throw new Error('canvas 2d');
-  const L = 96, R = W - 96;
-  x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
-  x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-
-  // 머리: 앱 이름 + 날짜
-  x.fillStyle = C.acc; x.fillRect(L, 120, 16, 56);
-  x.fillStyle = C.ink; x.font = `800 52px ${FONT}`; x.fillText('수능실전', L + 36, 170);
-  x.fillStyle = C.ink2; x.font = `500 34px ${FONT}`; x.textAlign = 'right'; x.fillText(ymd(d.date), R, 166);
-  x.textAlign = 'left';
-  x.fillStyle = C.ink; x.fillRect(L, 228, R - L, 4);
-
-  // 과목 · 교시
-  const subject = txt(d.subject), title = txt(d.title);
-  const sub = [subject, txt(d.choice)].filter(Boolean).join(' · ') || '실전 연습';
-  x.fillStyle = C.ink; x.fillText(fit(x, sub, R - L, 64, 800, 40), L, 340);
-  if (title && title !== subject) { x.fillStyle = C.ink2; x.fillText(fit(x, title, R - L, 38, 500, 28), L, 400); }
-
-  // 점수
-  const sc = numOr(d.score), mx = numOr(d.max), tail = +mx > 0 ? `/ ${mx}점` : '점';
-  x.font = `600 64px ${FONT}`; const tw = x.measureText(tail).width;
-  x.fillStyle = C.ink; const scT = fit(x, sc, R - L - tw - 24, 260, 800, 120); x.fillText(scT, L - 8, 720);
-  const sw = x.measureText(scT).width;
-  x.fillStyle = C.ink2; x.font = `600 64px ${FONT}`; x.fillText(tail, L + sw + 16, 720);
-  x.fillStyle = C.acc; x.fillRect(L, 760, 120, 10);
-
-  // 정보 줄
-  const count=recordCountEvidence(d);
-  const rows = [['맞힌 문항', count.right===null?'확인 필요':`${count.right} / ${count.total}문항`], ['걸린 시간', +d.used > 0 && Number.isFinite(+d.used) ? mmss(d.used) : null]].filter(r => r[1]);
-  let y = 880;
-  for (const [k, v] of rows) {
-    x.fillStyle = C.line; x.fillRect(L, y - 66, R - L, 2);
-    x.fillStyle = C.ink2; x.font = `500 38px ${FONT}`; x.textAlign = 'left'; x.fillText(k, L, y);
-    x.fillStyle = C.ink; x.font = `700 46px ${FONT}`; x.textAlign = 'right'; x.fillText(v, R, y);
-    y += 120;
+  const L = 80, R = W - L, description = [];
+  const rect = (x0, y, w, h, color) => { x.fillStyle = color; x.fillRect(x0, y, w, h); };
+  function label(text, left, y, size, color = C.ink, weight = 600, limit = R - L, anchor = 'left') {
+    x.fillStyle = color; x.textAlign = anchor;
+    const value = fit(x, text, limit, size, weight);
+    x.fillText(value, left, y);
+    description.push(value);
   }
-  x.textAlign = 'left';
-  if (rows.length) { x.fillStyle = C.line; x.fillRect(L, y - 66, R - L, 2); }
+  rect(0, 0, W, H, '#fff');
+  rect(0, 0, W, 25, C.acc);
+  rect(0, 999, W, H - 999, '#f1f5ff');
+  label('수능실전', L, 155, 55, C.acc, 850);
+  label(dateLabel(d.date), R, 155, 38, C.ink2, 540, 550, 'right');
+  rect(L, 210, R - L, 3, C.ink);
+  const sub = [txt(d.subject), txt(d.choice)].filter(Boolean).join(' · ') || '실전 연습';
+  label(sub, L, 337, 66, C.ink, 800);
+  if (txt(d.title) && txt(d.title) !== txt(d.subject) && txt(d.title) !== sub) label(txt(d.title), L, 405, 38, C.ink2, 520);
 
-  // 꼬리
-  x.fillStyle = C.ink; x.fillRect(L, H - 190, R - L, 4);
-  x.fillStyle = C.ink2; x.font = `500 36px ${FONT}`; x.fillText('수능실전으로 실전 연습했습니다', L, H - 112);
-}
-
-function download(blob, name) {
-  const u = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = u; a.download = name; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 4000);
+  const score = recordScoreEvidence(d), count = recordCountEvidence(d);
+  const time = ['number', 'string'].includes(typeof d.used) && Number.isFinite(+d.used) && +d.used > 0 ? mmss(d.used) : '';
+  if (d.showScore !== false && score.status === 'verified') {
+    const tail = '/ ' + scoreText(score.max) + '점';
+    const suffix = fit(x, tail, 360, 62, 650);
+    const width = x.measureText(suffix).width;
+    const main = fit(x, scoreText(score.score), R - L - width - 36, 256, 850, 80);
+    x.fillStyle = C.acc; x.fillText(main, L - 6, 700); description.push(main);
+    const left = x.measureText(main).width + L + 26;
+    label(tail, left, 698, 62, C.ink2, 650, 360);
+    const right = count.right === null ? '확인 필요' : `${count.right} / ${count.total}문항`;
+    row('맞힌 문항', right, 829);
+    if (time) row('걸린 시간', time, 949);
+  } else {
+    label(time ? '걸린 시간' : '실전 연습', L, 542, 42, C.ink2, 540);
+    label(time || '채점 완료', L, 720, 158, C.acc, 850);
+    for (let i = 0; i < 5; i++) {
+      const left = L + 42 + i * 109;
+      x.lineWidth = 4; x.strokeStyle = C.acc;
+      x.beginPath(); x.arc(left, 905, 40, 0, Math.PI * 2);
+      if (i === 2) { x.fillStyle = C.acc; x.fill(); } else x.stroke();
+      x.font = '650 37px ' + FONT; x.fillStyle = i === 2 ? '#fff' : C.acc; x.textAlign = 'center';
+      x.fillText(String(i + 1), left, 919);
+    }
+  }
+  function row(k, v, y) {
+    rect(L, y - 83, R - L, 2, C.line);
+    label(k, L, y, 39, C.ink2, 510);
+    label(v, R, y, 47, C.ink, 700, 620, 'right');
+  }
+  label('수능 시간표로 함께 연습하기', L, 1163, 46, C.ink, 760, 581);
+  label('suneungsiljeon.vercel.app', L, 1233, 37, C.ink2, 550, 581);
+  // QR에는 누구나 볼 수 있는 소개 주소만 담습니다.
+  drawCode(x, R - 315, 1017, 7, 'intro.html');
+  return description.join(' · ');
 }
 
 // 웹폰트(Pretendard 동적 서브셋)는 캔버스가 쓰기 전에 필요한 글자만큼 불러 둬요. 최대 1.5초만 기다려요
 async function loadFonts(d) {
   const f = document.fonts; if (!f?.load) return;
-  const sample = ['수능실전으로 실전 연습했습니다 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
+  const sample = ['수능실전 수능 시간표로 함께 연습하기 채점 완료 확인 필요 맞힌 문항 걸린 시간 분초점 0123456789/·…', d.subject, d.choice, d.title].map(txt).join(' ');
   const jobs = [500, 600, 700, 800].map(w => f.load(`${w} 40px "Pretendard Variable"`, sample).catch(() => {}));
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 1500))]);
 }
 
-export async function shareCard(data) {
-  data = data && typeof data === 'object' ? data : {};
-  try { await loadFonts(data); } catch { /* 글꼴 없이도 그려요 */ }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  try { draw(cv, data); } catch (e) { console.warn('sharecard', e); return 'fail'; }
-  const blob = await new Promise(res => { try { cv.toBlob(res, 'image/png'); } catch { res(null); } });
-  if (!blob) return 'fail';
-  const name = `suneungsiljeon-result-${String(data.date || '').replace(/[^\d-]/g, '').slice(0, 10) || Date.now()}.png`;
-  let file = null;
-  try { file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null; } catch { /* 옛 브라우저 */ }
-  let can = false;
-  try { can = !!(file && navigator.share && navigator.canShare?.({ files: [file] })); } catch { /* 저장으로 넘어가요 */ }
-  if (can) {
-    try { await navigator.share({ files: [file], title: '수능실전 시험 결과' }); return 'shared'; }
-    catch (e) { if (e?.name === 'AbortError') return 'cancel'; /* NotAllowedError 등은 저장으로 넘어가요 */ }
-  }
-  try { download(blob, name); return 'saved'; } catch { return 'fail'; }
+// 파일 생성과 전송을 분리합니다. 미리 본 이미지가 준비된 뒤 누른 동작만 실행합니다.
+export async function makeResultCard(input, preview) {
+  const data = input && typeof input === 'object' ? input : {};
+  try { await loadFonts(data); } catch { /* 기본 글꼴로 그립니다. */ }
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  try {
+    const description = draw(canvas, data);
+    if (typeof canvas.toBlob !== 'function' || (preview && !preview(canvas, description))) return null;
+    const blob = await new Promise(resolve => {
+      const stop = setTimeout(() => resolve(null), 10000);
+      const finish = png => { clearTimeout(stop); resolve(png); };
+      try { canvas.toBlob(finish, 'image/png'); } catch { finish(null); }
+    });
+    if (!blob) return null;
+    const name = validDay(data.date) ? 'suneungsiljeon-' + data.date + '.png' : 'suneungsiljeon.png';
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+    return { blob, file, name };
+  } catch { return null; }
 }

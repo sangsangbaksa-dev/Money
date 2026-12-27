@@ -46,10 +46,14 @@ try {
     localStorage.setItem('md.plusTrial', '100');
     render('lf-backup');
   });
+  // 백업 화면에 들어온 뒤 새 답변이 도착해도 저장 전에 포함 사실을 알립니다.
+  await page.evaluate(() => localStorage.setItem('md.lastAsk', JSON.stringify('가상 마지막 답변')));
+  assert.match(await page.innerText('#app'), /실전쌤 마지막 답변/);
   const [out] = await Promise.all([page.waitForEvent('download'), page.click('#lfbExport')]);
   const file = JSON.parse((await buffer(await out.createReadStream())).toString());
   assert.deepEqual(JSON.parse(file.data['md.cards']).map(x => x.id), ['old', 'new']);
   assert.equal(file.count, Object.keys(file.data).length);
+  assert.equal(JSON.parse(file.data['md.lastAsk']), '가상 마지막 답변');
   assert.ok(['md.owner','md.examRun','md.focus','md.ai2.mental','md.aiCache','md.plusTrial','md.name'].every(k => !Object.hasOwn(file.data,k)));
   assert.equal(await page.evaluate(async()=>(await import('/lib/account.js')).isSyncKey('name')),false);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('md.cards')).map(x => x.id)), ['old']);
@@ -58,9 +62,16 @@ try {
     await page.locator('#lfbFile').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'markingday', version: 1, data })) });
     await page.locator('.dlg [data-a="1"]').waitFor();
   };
+  await upload({ 'md.lastAsk': JSON.stringify('백업 안의 가상 답변') });
+  const question = await page.innerText('.dlg');
+  assert.match(question, /실전쌤 마지막 답변/);
+  assert.doesNotMatch(question, /가상 마지막 답변|백업 안의 가상 답변/);
+  await page.click('.dlg [data-a="0"]');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('md.lastAsk'))), '가상 마지막 답변');
   await page.uncheck('#lfbSafe');
   await page.evaluate(() => { window.blockCards = false; window.failRestore = true; });
   await upload({ 'md.cards': '[{"id":"replacement"}]', 'md.todos': '{"new":[]}', 'md.owner': '"different-user"', 'md.examRun': '"other-run"' });
+  assert.doesNotMatch(await page.innerText('.dlg'), /실전쌤 마지막 답변/);
   await page.click('.dlg [data-a="1"]');
   await page.locator('#lfbMsg .lf-err').waitFor();
   assert.match(await page.textContent('#lfbMsg'), /기존 데이터는 유지/);

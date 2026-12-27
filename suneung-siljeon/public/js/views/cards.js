@@ -1,13 +1,13 @@
 import { store } from '../core/store.js';
 import { ask, closeDlg, pageTitle, toast } from '../core/ui.js';
-import { $, $$, addDays, app, dayDiff, dayText, esc, rich, today } from '../core/util.js';
+import { $, $$, addDays, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
-import { aiBtn, aiLeft, askAI } from '../services/ai.js';
-import { bindCardChoices, cardLibrary, deckBar, editingChanged, rememberDrafts } from './card-library.js';
-import { bindQuiz, endQuiz, quizTab } from './card-quiz.js';
+import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
+import { bindCardChoices, cardLibrary, deckBar, editingChanged, planBulk, rememberDrafts, showBulkResult } from './card-library.js';
+import { bindQuiz, cardFace, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
 // ───────── 암기 카드: 간격 반복 ─────────
@@ -26,13 +26,14 @@ export const fcId = () => Date.now().toString(36) + (fcN++).toString(36) + Math.
 const fcCap = () => newLimit(store.get('cardNew', null));
 const fcToday = (d, deck) => todayCards(deck ? d.cards.filter(c => c.deck === deck) : d.cards, today(), fcCap(), d.cards);
 export const fcDue = (deck = '') => fcToday(fcData(), deck).due;
-const fcWait = () => { const { wait } = fcToday(fcData(), fc.deck); return wait ? `새 카드 ${wait}장은 내일부터 ${wait > fcCap() ? `하루 ${fcCap()}장씩 ` : ''}나옵니다.` : ''; };
+const fcWait = (deck = fc.deck) => { const { wait } = fcToday(fcData(), deck); return wait ? `새 카드 ${wait}장은 내일부터 ${wait > fcCap() ? `하루 ${fcCap()}장씩 ` : ''}나옵니다.` : ''; };
 export const fcGrade = (c, g) => spaceCard(c, g, today()); // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움
-export function fcAdd(list, deck = '') {
-  const d = fcData(), room = FC_MAX - d.cards.length;
+export function fcAdd(list, deck = '', d = fcData()) {
+  const room = FC_MAX - d.cards.length;
   const add = list.map(x => ({ front: String(x.front || '').trim().slice(0, 200), back: String(x.back || '').trim().slice(0, 400) })).filter(x => x.front && x.back);
   if (add.length > room) toast(room > 0 ? `카드는 ${FC_MAX}장까지 저장할 수 있습니다. ${room}장만 추가했습니다.` : `카드는 ${FC_MAX}장까지 저장할 수 있습니다. 카드를 지운 뒤 다시 추가해 주세요.`);
   const ok = add.slice(0, Math.max(0, room));
+  if (!ok.length) return 0;
   d.cards.push(...ok.map(x => ({ id: fcId(), deck, ...x, due: today(), ivl: 0, ease: 2.5, reps: 0, lapses: 0 })));
   fcSave(d); return ok.length;
 }
@@ -127,7 +128,7 @@ export function cards() {
     } else body = `<div class="card fccard">
       <div class="ch"><span class="muted">${fc.i + 1} / ${fc.q.length}</span><span class="muted">${esc(dn(cur.deck))}${cur.lapses ? ` · 틀린 ${esc(cur.lapses)}번` : ''}</span></div>
       <div class="meter"><i style="width:${Math.round((fc.i / fc.q.length) * 100)}%"></i></div>
-      <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite" aria-expanded="${fc.show}"><span class="fcq">${rich(cur.front)}</span>${fc.show ? `<span class="fca">${rich(cur.back)}</span>` : '<span class="muted">답 보기<span class="fckey"> · Space</span></span>'}</button>
+      <button class="fcface ${fc.show ? 'on' : ''}" id="fcflip" aria-live="polite" aria-expanded="${fc.show}"><span class="fcq">${cardFace(cur.front)}</span>${fc.show ? `<span class="fca">${cardFace(cur.back)}</span>` : '<span class="muted">답 보기<span class="fckey"> · Space</span></span>'}</button>
       ${fc.show ? `<div class="fcbtns">${FC_GR.map((l, g) => `<button class="btn ${g === 2 ? 'pri' : ''}" data-g="${g}">${l}<small>${fcIvl(fcGrade(cur, g).ivl)}</small></button>`).join('')}</div><p class="muted center fckey">키보드 1~4로도 선택할 수 있습니다.</p>` : undo}
     </div>`;
     // 하루 장수를 넘은 새 카드는 사라진 것이 아니라 내일부터 나온다고 알려 줘요
@@ -139,7 +140,7 @@ export function cards() {
   } else {
     const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
     body = `<section class="card">
-      <div class="ch"><h3>실전쌤 카드 만들기</h3><span class="muted">오늘 실전쌤 ${aiLeft()}번 남음</span></div>
+      <div class="ch"><h3>실전쌤 카드 만들기</h3><span class="muted" role="status">오늘 실전쌤 <span data-ai-left>${aiLeft()}</span>번 남음</span></div>
       <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿉니다. 한 번에 15장까지 만들 수 있으며, 같은 글은 저장해 둔 결과를 다시 사용합니다.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
       <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(draft)}</textarea>
@@ -154,6 +155,7 @@ export function cards() {
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
   ${body}${oldWords()}`;
   const reset = () => { endQuiz(); fc.q = null; fc.page = 0; cards(); };
+  refreshLeft();
   bindCardChoices(fc, reset);
   $('#fcnew').onclick = event => {
     const trigger = event.currentTarget;
@@ -207,21 +209,16 @@ export function cards() {
       if (fcAdd([{ front: el.front.value, back: el.back.value }], el.deck.value)) { toast(`카드를 추가했습니다. ${fcWait()}`.trim()); e.target.reset(); fc.q = null; cards(); $('#fcadd textarea')?.focus(); }
     };
     $('#fcbulk').onsubmit = e => {
-      e.preventDefault(); if (!active(e.target, e.target.elements.deck.value)) return; let skip = 0;
-      const rows = e.target.elements.t.value.split(/\r?\n/).filter(l => l.trim()).map(l => {
-        const m = l.includes('\t') ? l.split('\t') : l.split('|');
-        if (m.length < 2) { skip++; return null; }
-        return { front: m[0], back: m.slice(1).join(l.includes('\t') ? ' ' : '|') };
-      }).filter(Boolean);
-      if (!rows.length) return toast('한 줄에 "앞 | 뒤" 형식으로 붙여 넣어 주세요');
-      if (!rows.some(x => x.front.trim() && x.back.trim())) return toast('앞면과 뒷면을 모두 적어 주세요');
-      // 같은 단어장을 다시 붙여 넣어도 카드가 두 장씩 생기지 않게 겹치는 줄은 빼요
-      const to = e.target.elements.deck.value, full = rows.filter(x => x.front.trim() && x.back.trim()), add = newRows(full, fcData().cards, to), dup = full.length - add.length;
-      if (!add.length) return toast('붙여 넣은 카드가 모두 이 덱에 이미 있습니다.');
-      const n = fcAdd(add, to); if (!n) return; // 가득 차서 못 넣었으면 붙여 넣은 글을 지우지 않아요
-      const cut = n < add.length; // 한도 안내는 fcAdd가 이미 띄웠어요
-      e.target.reset(); fc.q = null; cards();
-      if (!cut) toast(`${n}장 추가했습니다.${dup ? ` 이미 있는 ${dup}장은 제외했습니다.` : ''}${skip ? ` ${skip}줄은 형식이 달라 제외했습니다.` : ''} ${fcWait()}`.trim());
+      e.preventDefault();
+      const el = e.target.elements, to = el.deck.value;
+      if (!active(e.target, to)) return;
+      const data = fcData(), { add, rest, report } = planBulk(el.t.value, data.cards, to, FC_MAX);
+      if (add.length) {
+        fcAdd(add, to, data);
+        el.t.value = rest; fc.q = null; cards();
+        report.push(fcWait(to));
+      }
+      showBulkResult(report);
     };
     const ul = library.bind();
     // 저장 후 검색 결과에서 빠졌거나 덱을 옮겼다면 찾기 칸으로 돌아갑니다.

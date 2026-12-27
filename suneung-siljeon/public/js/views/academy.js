@@ -38,7 +38,28 @@ const startHtml = () => `<div class="card acstart"><h3>시작 순서</h3><p clas
   <ol class="acsteps">${STEPS.map((t, i) => `<li${i ? '' : ' class="on" aria-current="step"'}><b>${i + 1}</b><span>${t}</span>${i ? '' : '<em>지금</em>'}</li>`).join('')}</ol>${demoBtn}</div>`;
 // 반을 만들기 전에 성적표가 어떻게 나오는지 가짜 반으로 먼저 봐요(저장 없음)
 const demoBtn = `<p class="muted small">채점 결과가 어떻게 표시되는지 예시 반으로 미리 확인할 수 있습니다.</p><button class="btn" data-demo>예시 반 둘러보기</button>`;
-const wireDemo = back => $$('[data-demo]').forEach(b => b.onclick = () => { seq++; academyDemo(back); });
+const wireDemo = back => $$('[data-demo]').forEach(b => b.onclick = () => {
+  // 아직 제출하지 않은 입력은 이 탭의 같은 계정·학원으로 복귀할 때만 돌려놓습니다.
+  const sameAccount = A.rosterCopyActorGuard(), org = at.org, trial = ++seq;
+  const draft = $$('#acnew input, #acjoin input, #acnewc input')
+    .filter(i => i.type === 'text' && i.value !== i.defaultValue && !i.form.querySelector('.busy'))
+    .map(i => [i.form.id, i.name, i.value]);
+  if (!draft.length) return academyDemo(back);
+  const resume = async last => {
+    if (stale(last)) return;
+    const reload = back(), turn = seq;
+    await reload;
+    if (stale(turn) || at.org !== org || !sameAccount()) return;
+    const retry = $('#acre');
+    if (retry) { retry.onclick = () => resume(turn); return; }
+    for (const [id, name, value] of draft) {
+      const input = $('#' + id)?.elements.namedItem(name);
+      if (input && input.value === input.defaultValue) input.value = value;
+    }
+    $('[data-demo]')?.focus();
+  };
+  academyDemo(() => resume(trial));
+});
 export const SAMPLE = '김연습, 고2\n이연습, 고2\n박연습, 고2'; // 빈 반의 '연습 이름 3명 넣기'
 // 반 화면에서 다음에 할 일 한 줄. 학생과 시험이 다 있으면 안 보여요
 const nextHtml = (st, ex) => !st.length ? `<div class="card acnext"><p><b>다음 할 일</b> 학생 명단을 붙여 넣어 주세요.</p><button class="btn" id="acgonext">명단 등록</button></div>`
@@ -82,7 +103,7 @@ export async function academy() {
   <div class="card"><h3>초대 코드로 참여</h3><p class="muted">원장님께 받은 8자리 코드를 입력하면 강사로 참여할 수 있습니다.</p>
     <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">참여</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
-  wireDemo(() => { academy.listed = true; academy(); });
+  wireDemo(() => { academy.listed = true; return academy(); });
   $('#acnew').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); if (b.disabled) return;
     if (!f.elements.n.value.trim()) return toast('학원 이름을 입력해 주세요.');

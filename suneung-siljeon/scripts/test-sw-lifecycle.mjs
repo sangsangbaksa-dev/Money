@@ -56,5 +56,16 @@ try{
  c=await old();assert.equal(c.marker,'new');assert.ok(!c.keys.includes('suneung-siljeon-fixture-old-core'));assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('md.records')).length),1);console.log('new active after grading');
  await trial.close();await ctx.unrouteAll({behavior:'wait'});await ctx.setOffline(true);await p.goto(base+'2028.html?range=fourth&start=19%3A00');await p.waitForSelector('#agenda-list');assert.equal(await p.locator('#plan-end').textContent(),'21:20');assert.equal(await p.locator('meta[name="fixture-release"]').getAttribute('content'),'new');
  await p.goto(base+'#cards');await p.reload();await p.click('[data-ft="manage"]');await p.fill('#fcfind','문제 11');assert.equal(await p.locator('.fclist li').count(),1);
+ await p.goto(base+'#records');await p.waitForSelector('body[data-view=records] .rec');
+ await p.evaluate(async()=>{
+   const {resultView}=await import('/js/exam/score.js');
+   const {recs}=await import('/js/domain/model.js');
+   resultView(recs()[0]);
+ });
+ await p.click('#sharecard');
+ await p.waitForSelector('.result-pop canvas');
+ await p.waitForSelector('#save-result:enabled');
+ assert.equal(await p.locator('.result-pop canvas').getAttribute('width'),'1080');
+ await p.keyboard.press('Escape');
  assert.deepEqual(errors,[]);console.log('SW LIFECYCLE OK');
 }finally{await browser.close();srv.close();}

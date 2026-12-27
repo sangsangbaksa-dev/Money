@@ -1,4 +1,4 @@
-import { deviceDatabase } from './device-db.js';
+import { deviceStore } from './device-db.js';
 import { accountGuard, accountOwnerTag } from './account-task.js';
 // 시험지 파일(PDF·사진): 서버에 올리지 않고 이 기기 안에서만 보관(IndexedDB)하고, pdf.js로 그려서
 // 화면에서 풀기(필기)와 인쇄에 써요. pdf.js는 vendor/pdfjs 에 함께 넣어 두어 오프라인에서도 돼요.
@@ -15,35 +15,7 @@ export function pdfLib() {
 const ST = 'papers', mem = new Map(), initialOwner = accountOwnerTag();
 let legacyAllowed = true;
 globalThis.addEventListener?.('md-wipe', () => { legacyAllowed = false; mem.clear(); });
-let conn = null, opening = null;
-// 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다(exam-recordings.js와 같은 방식).
-function forget(d) {
-  if (conn !== d) return;
-  conn = null;
-  try { d.close(); } catch {}
-}
-// 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다. 답이 없으면 기다림을 끝내고 다음 요청에서 새로 엽니다.
-function open() {
-  if (conn) return Promise.resolve(conn);
-  return opening ||= new Promise((ok, fail) => {
-    let settled = false;
-    const end = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
-    const timer = setTimeout(() => end(fail, new Error('paper storage timeout')), 8000);
-    deviceDatabase().then(name => {
-      const req = indexedDB.open(name, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(ST);
-      req.onsuccess = () => {
-        const d = req.result;
-        // 늦게 열린 연결은 그사이 다시 연 연결이 있으면 닫아 하나만 남깁니다.
-        if (conn && conn !== d) { try { d.close(); } catch {} return end(ok, conn); }
-        d.onversionchange = d.onclose = () => forget(d); // 다른 탭이 저장소를 바꾸거나 지울 때 막지 않습니다.
-        end(ok, conn = d);
-      };
-      req.onerror = () => end(fail, req.error);
-      req.onblocked = () => end(fail, new Error('paper storage blocked'));
-    }).catch(e => end(fail, e));
-  }).finally(() => { opening = null; });
-}
+const { open, forget } = deviceStore({ store: ST, timeout: 'paper storage timeout', blocked: 'paper storage blocked' });
 // 끊긴 연결로 요청이 실패하면 새 연결로 한 번만 다시 합니다. 저장은 시작하지 못한 경우에만 다시 합니다.
 // 저장소를 열 수 없으면 none()으로 메모리를 씁니다. 다음 요청에서는 다시 열어 봅니다.
 async function withStore(mode, current, work, none) {

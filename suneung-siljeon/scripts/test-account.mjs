@@ -45,7 +45,13 @@ try {
   ok('가입하면 기기 기록이 계정으로 올라감', (await ls('fake.t.records')).length === 2);
   await go('account'); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m1 = await p.textContent('.dlg');
   ok('상담 글은 계정에 올라가지 않음', !JSON.stringify(await ls('fake.t.user_data')).includes('비밀 글')); ok('로그아웃 전에 상담 기록이 지워진다고 알림', /이 기기에만 있는 시험 불안 상담 기록도 지워지며/.test(m1), m1);
-  await p.click('.dlg [data-a="0"]');
+  // 확인 창을 연 뒤에 도착한 답변은 원문을 보여 주지 않고 한 번 더 알립니다.
+  await p.evaluate(() => localStorage.setItem('md.lastAsk', JSON.stringify('늦게 도착한 가상 답변')));
+  await p.click('.dlg [data-a="1"]'); await p.waitForSelector('.dlg [data-a="0"]');
+  const late = await p.textContent('.dlg');
+  await p.keyboard.press('Escape');
+  const returned = await p.evaluate(() => document.activeElement.id === 'logout');
+  ok('로그아웃 확인 중 도착한 답변과 키보드 초점을 취소 후 유지', returned && late.includes('실전쌤') && !late.includes('늦게 도착한 가상 답변') && await ls('md.lastAsk') === '늦게 도착한 가상 답변');
   // 이 기기에만 있는 글과 시험지 파일: 새로고침하거나 로그인이 끊겼다가 같은 사람이 다시 들어올 때는 남고, 로그아웃할 때만 지워져요
   const LEFT = { 'ai2.essayDraft': { answer: '쓰던 글' }, fcDraft: '쓰던 카드', lastAsk: '받은 답' }, STAY = { theme: 'light', plusTrialUsed: true, coachFree: day };
   const putFile = () => p.evaluate(async () => (await import('/js/lib/paper.js')).savePaper('t1', { kind: 'img', name: '시험지', imgs: [], pages: 0, at: 1 })), hasFile = () => p.evaluate(async () => !!(await (await import('/js/lib/paper.js')).loadPaper('t1')));
@@ -57,6 +63,7 @@ try {
   await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
   await go('account').catch(() => {}); if (await p.$('.dlg [data-a="1"]')) await p.click('.dlg [data-a="1"]'); await view('account');
   await putFile(); await p.click('#logout'); await p.waitForSelector('.dlg [data-a="1"]'); const m2 = await p.textContent('.dlg'); ok('보던 시험·쓰던 글·시험지 파일이 있으면 함께 알림', /이 기기에만 있는 보던 시험, 쓰던 글, 넣어 둔 시험지 파일, 시험 불안 상담 기록도/.test(m2), m2);
+  ok('실전쌤 마지막 답변이 있을 때만 원문 없이 삭제 안내', !m1.includes('실전쌤 마지막 답변') && m2.includes('실전쌤 마지막 답변은 계정에 저장되지 않아 로그아웃하면 지워집니다') && !m2.includes(LEFT.lastAsk), m2);
   // 하루 돌아보기·한 줄 회고에 적다 만 글만 있어도 알려요. 날짜만 남은 빈 초안은 세지 않아요
   for (const [k, v, has] of [['reflectDraft', { d: day, learn: '적던 글', stuck: '', next: '', base: '["","",""]', old: [] }, true], ['diaryDraft', { [day]: { p: '', r: '적던 회고', base: '["",""]' } }, true], ['reflectDraft', { d: day, learn: '', stuck: '', next: '', base: '["a","",""]', old: [] }, false]]) {
     await p.click('.dlg [data-a="0"]'); await p.waitForSelector('.dlg', { state: 'detached' });

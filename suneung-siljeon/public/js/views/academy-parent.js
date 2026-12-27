@@ -9,7 +9,9 @@ import { saveCsv } from '../core/csv.js';
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
 const TREND = { up: '오르는 중', down: '내려가는 중', flat: '비슷하게 유지', one: '시험 1번' };
 // 이번에 문자 앱·공유 창을 연 학생. 실제로 보냈는지는 앱이 알 수 없어서 '열었음'까지만 적고, 저장하지 않아요
-const classOpened = new Map();
+let classOpened = new Map();
+// 로그인 상태가 바뀌면 이전 공유 창의 늦은 응답도 새 목록에 들어오지 않게 합니다.
+globalThis.addEventListener?.('md-user', () => { classOpened = new Map(); });
 // 연락처 칸에서 첫 전화번호 하나만. "010-1234-5678 (02-123-4567)"처럼 두 개를 적어도 이어 붙이지 않아요
 const TEL = /(?<!\d)(?:\+\s?82[\s.-]*(?:\(0\))?0?|0|1(?=0))\d{1,2}\)?[\s.-]*\d{3,4}[\s.-]*\d{4}/;
 const telOf = v => tidyTel((TEL.exec(String(v || '')) || [''])[0]).replace(/\D/g, '');
@@ -152,7 +154,11 @@ export function parentOne(ctx, s, data, back, st) {
   $('#acnext')?.addEventListener('click', () => parentOne(ctx, next, data, back, st));
   // 공유나 복사 응답이 늦어도 다음 학생의 글과 안내 칸은 건드리지 않습니다.
   const message = $('#acmsg'), status = $('#acsentnow');
-  const used = how => { opened.set(s.id, how); if (status) status.textContent = how; };
+  const used = how => {
+    if (!ctx.demo && (opened !== classOpened || !status?.isConnected)) return;
+    opened.set(s.id, how);
+    if (status) status.textContent = how;
+  };
   $('#acshare')?.addEventListener('click', async () => { try { await navigator.share({ text: message.value }); used('공유 창을 열었음'); } catch { /* 공유 창을 닫은 거예요 */ } });
   $('#acsmsgo')?.addEventListener('click', () => used('문자 앱을 열었음'));
   $('#acback').onclick = back;

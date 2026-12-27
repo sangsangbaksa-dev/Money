@@ -70,6 +70,50 @@ await check('요약: 기다리며 새로 붙인 글은 남음', sum, async p => 
   assert.equal((await p.ls('ai2.summary')).length, 1); assert.match(await toasts(p), /내 요약 노트/);
 });
 
+await check('다른 탭에서 쓴 실전쌤 횟수와 자정 갱신은 입력 중인 화면에서도 반영', {}, async p => {
+  const other = await p.context().newPage(), noon = new Date(2026, 11, 28, 12);
+  await p.clock.install({ time: noon });
+  let calls = 0;
+  p.on('request', r => { if (new URL(r.url()).pathname === '/api/ai') calls++; });
+  await other.goto(base + '#home');
+  await p.bringToFront();
+  await p.evaluate(async () => {
+    const { addDays, today } = await import('/js/core/util.js');
+    localStorage.setItem('md.records', JSON.stringify([1, 2, 3, 4].map(n => ({
+      id: 'exam' + n, subject: n === 4 ? '영어' : '국어', date: addDays(today(), -n), score: 100, max: 100,
+      total: 45, right: 45, wrong: [], pace: [25, 60, 72], used: 4200,
+    }))));
+  });
+  const views = ['records', 'cards', 'ai-quiz', 'ai-vocab', 'ai-pacecoach', 'ai-essay', 'ai-summary'];
+  for (const [i, view] of views.entries()) {
+    await p.to(view);
+    if (view === 'cards') await p.click('.seg [data-ft="ai"]');
+    const input = await p.$('#fctext,#qunit,#vtext,#pnext,#ea,#stext');
+    const value = view === 'ai-pacecoach' ? '영어' : '작성 중인 내용';
+    if (view !== 'records') {
+      assert.ok(input, view);
+      if (view === 'ai-pacecoach') await input.selectOption({ label: value });
+      else await input.fill(value);
+    }
+    await other.evaluate(async n => {
+      const { today } = await import('/js/core/util.js');
+      localStorage.setItem('md.aiUse', JSON.stringify({ d: today(), n }));
+    }, i + 1);
+    await p.waitForFunction(n => document.querySelector('[data-ai-left]')?.textContent === String(n), 9 - i);
+    if (input) assert.equal(await input.inputValue(), value, view);
+  }
+  // 통계가 없는 과목에서 세 회 이상인 과목으로 바꾸면 화면 이동 없이 한도가 나타납니다.
+  await p.evaluate(() => localStorage.setItem('md.recPick', JSON.stringify('영어')));
+  await p.to('records');
+  assert.equal(await p.locator('[data-ai-left]').count(), 0);
+  await p.click('[data-s="국어"]');
+  assert.equal(await p.innerText('[data-ai-left]'), '3');
+  await p.clock.fastForward(12 * 3600e3 + 1000);
+  assert.equal(await p.innerText('[data-ai-left]'), '10');
+  await other.close();
+  assert.equal(calls, 0, '잔여 횟수를 확인하는 동안 새 질문을 보내지 않습니다.');
+});
+
 await check('불안 안내: 글을 받는 칸이 없고 상담 전화가 보이며, 예전 상담은 남음', { }, async p => {
   await p.evaluate(() => localStorage.setItem('md.ai2.mental', JSON.stringify([{ id: 'm1', at: Date.now(), text: '예전 걱정', reply: '예전 답' }])));
   await p.to('ai-mental');

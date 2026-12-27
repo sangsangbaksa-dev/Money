@@ -69,17 +69,31 @@ export function examAudioWanted(run, sess, now = Date.now()) {
 export const clockAt = hm2 => { const [h, m] = String(hm2).split(':').map(Number), d = new Date(Date.now()); d.setHours(h, m, 0, 0); return d.getTime(); };
 export const hhmm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 // "15번 30분, 30번까지 60분" 또는 "15:30,30:60" → [{ q: 15, min: 30 }, …]
-export function parseCP(t, spec) {
+function goalPairs(t) {
   const pairs = String(t || '').matchAll(/(\d+)\s*(?:번(?:까지)?|:)\s*(\d+)/g);
-  return checkedGoals(Array.from(pairs, m => ({ q: +m[1], min: +m[2] })), spec);
+  return Array.from(pairs, m => ({ q: +m[1], min: +m[2] }));
 }
-function checkedGoals(rows, spec) {
-  const goals = [];
-  for (const row of rows) {
-    const q = row?.q, min = row?.min;
-    if (Number.isInteger(q) && q >= 1 && q <= spec.q && Number.isInteger(min) && min >= 1 && min < spec.min) goals.push({ q, min });
+function validGoals(rows, spec) {
+  return (Array.isArray(rows) ? rows : []).filter(c => Number.isInteger(c?.q) && c.q >= 1 && c.q <= spec.q
+    && Number.isInteger(c.min) && c.min >= 1 && c.min < spec.min).sort((a, b) => a.min - b.min);
+}
+// 설정 화면은 원문과 개수를 대조하므로 반복 입력도 그대로 확인합니다.
+export function parseCP(t, spec) {
+  return validGoals(goalPairs(t), spec);
+}
+// 한 시험에서 같은 목표는 한 번만 셉니다. 서로 다른 판정은 근거가 없어 제외합니다.
+export function checkedGoals(rows, spec, restore = false) {
+  const goals = new Map();
+  for (const { q, min, done, ok } of validGoals(rows, spec)) {
+    const key = q + ':' + min, goal = goals.get(key) || { q, min };
+    if (restore && (done === 1 || done === true)) {
+      if (!goal.done && typeof ok === 'boolean') goal.ok = ok;
+      else if (goal.ok !== ok) delete goal.ok;
+      goal.done = 1;
+    }
+    goals.set(key, goal);
   }
-  return goals.sort((a, b) => a.min - b.min);
+  return [...goals.values()];
 }
 // 지금까지 답을 고른 가장 뒤 문항 번호 (OMR과 시험지 띠 모두)
 export const reached = sess => Math.max(0, ...Object.entries(sess.marks).filter(([k, v]) => /^\d/.test(k) && v.length).map(([k]) => parseInt(k)),
@@ -164,7 +178,8 @@ export function exam(scheduledStart) {
   const spec = sess.spec, prep = prepSeconds(key, S.run.cfg), total = spec.min * 60, digital = S.run.cfg.omr !== 'paper';
   const fresh = sess.t0 == null; // 나갔다 돌아와도 시계를 다시 시작하지 않아요
   sess.tr ??= S.run.cfg.omr === 'transfer';
-  sess.cps ??= parseCP(store.get('cp', {})[sess.key], spec);
+  const goals = sess.cps === undefined ? goalPairs(store.get('cp', {})?.[sess.key]) : sess.cps;
+  sess.cps = checkedGoals(goals, spec, true);
   const tr = sess.tr, sun = S.run.mode === 'suneung', eng = sun && sess.key === 'eng', paperOn = !!sess.ce?.paper;
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)

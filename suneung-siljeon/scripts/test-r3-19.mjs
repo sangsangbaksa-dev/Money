@@ -1,4 +1,4 @@
-// 3차 레인 19: 오프라인일 때 스터디방 오류 문구, 공유 카드가 캔버스·이미지 실패에서 'fail'로 끝나는지. node suneung-siljeon/scripts/test-r3-19.mjs
+// 3차 레인 19: 오프라인일 때 스터디방 오류 문구, 공유 카드가 캔버스·이미지 실패에서 null로 끝나는지. node suneung-siljeon/scripts/test-r3-19.mjs
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
@@ -20,24 +20,24 @@ assert.ok(R.why(new Error('Failed to fetch')).includes('연결이 불안정'));
 setNav({});
 assert.ok(R.why(new Error('Failed to fetch')).includes('연결이 불안정'));
 
-// 공유 카드: 캔버스 컨텍스트 없음 → 'fail', toBlob이 null → 'fail', toBlob 없음 → 'fail'
-const { shareCard } = await import('../public/js/lib/sharecard.js');
+// 공유 카드: 캔버스 컨텍스트 없음 → null, toBlob이 null → null, toBlob 없음 → null
+const { makeResultCard } = await import('../public/js/lib/sharecard.js');
 const mk = cv => (globalThis.document = { createElement: () => cv, fonts: null, body: { append() {} } });
 mk({ getContext: () => null, toBlob: f => f(null) });
-assert.equal(await shareCard({ score: 90 }), 'fail');
+assert.equal(await makeResultCard({ score: 90 }), null);
 const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
 mk({ getContext: () => ctx, toBlob: f => f(null) });
-assert.equal(await shareCard(null), 'fail');
+assert.equal(await makeResultCard(null), null);
 mk({ getContext: () => ctx });
-assert.equal(await shareCard({ score: 'x', max: -1, total: 0, used: Infinity }), 'fail');
+assert.equal(await makeResultCard({ score: 'x', max: -1, total: 0, used: Infinity }), null);
 // 소수 둘째 자리 점수도 결과 화면과 같은 숫자로 그려요
 const drawn = [];
 mk({ getContext: () => new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'fillText' ? s => drawn.push(s) : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) }), toBlob: f => f(null) });
-await shareCard({ score: 87.25, max: 100, right: 40, total: 45, used: 4500 });
+await makeResultCard({ score: 87.25, max: 100, right: 40, total: 45, used: 4500 });
 assert.ok(drawn.includes('87.25') && drawn.includes('/ 100점') && drawn.includes('40 / 45문항'), JSON.stringify(drawn));
 // Missing or impossible right counts never become zero or a clamped total.
 for(const right of [undefined,true,3.5,46,-1]){
-  drawn.length=0;await shareCard({score:95,max:100,right,total:45});assert.ok(drawn.includes('확인 필요')&&!drawn.some(x=>typeof x==='string'&&x.endsWith('/ 45문항')),JSON.stringify(drawn));
+  drawn.length=0;await makeResultCard({score:95,max:100,right,total:45});assert.ok(drawn.includes('확인 필요')&&!drawn.some(x=>typeof x==='string'&&x.endsWith('/ 45문항')),JSON.stringify(drawn));
 }
-drawn.length=0;await shareCard({score:0,max:100,right:0,total:45});assert.ok(drawn.includes('0 / 45문항'));
+drawn.length=0;await makeResultCard({score:0,max:100,right:0,total:45});assert.ok(drawn.includes('0 / 45문항'));
 console.log('test-r3-19 ok');

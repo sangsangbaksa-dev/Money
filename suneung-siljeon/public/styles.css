@@ -409,7 +409,7 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fqopts .fqok:disabled{background:var(--oksoft);color:var(--ok);border-color:var(--ok)}
 .fqopts .fqno:disabled{background:var(--badsoft);color:var(--bad);border-color:var(--bad)}
 .fqopts .fqok i,.fqopts .fqno i{color:inherit}
-.fqopts .fqoff:disabled{opacity:.6}
+.fqopts .fqoff:disabled{color:var(--ink2)}
 .fqfoot{display:grid;gap:12px;align-content:start;min-height:92px}
 .fqres{display:flex;gap:8px;align-items:baseline;min-height:24px;font-size:15px}
 .fqres .ok{color:var(--ok)}

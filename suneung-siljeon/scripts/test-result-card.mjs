@@ -1,0 +1,123 @@
+// 수능실전 결과 카드. 파일과 공유 동작은 합성 데이터와 가짜 공유 창으로만 확인합니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const testUrl = 'http://localhost';
+const browser = await chromium.launch({ args: ['--mute-audio'] });
+const page = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+const errors = [];
+page.on('pageerror', err => errors.push(err.message));
+page.setDefaultTimeout(6000);
+try {
+  await page.route('**/*', route => {
+    const req = route.request(), { origin, pathname } = new URL(req.url());
+    if (origin !== testUrl || req.method() !== 'GET') return route.abort();
+    if (pathname === '/js/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'export const CONFIG = {};' });
+    const file = path.resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
+    if (!file.startsWith(root) || !/\.(html|css|js|woff2|svg|webp|png)$/.test(file)) return route.abort();
+    return route.fulfill({ path: file });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('md.mig', '1');
+    localStorage.setItem('md.seenWelcome', 'true');
+    window.mock = { sent: [] };
+    navigator.canShare = () => true;
+    navigator.share = async data => {
+      if (window.mock.fail) throw new DOMException('fixture', window.mock.fail);
+      window.mock.sent.push([data.files.length, data.files[0].type, data.title]);
+    };
+  });
+  const loaded = [];
+  page.on('request', r => {
+    const path = new URL(r.url()).pathname;
+    if (/\/(result-card|sharecard|qr)\.js$/.test(path)) loaded.push(path);
+  });
+  await page.goto(testUrl + '/#home');
+  await page.waitForSelector('body[data-view=home] #app h1');
+  const card = page.locator('.result-pop'), image = card.locator('canvas');
+  const result = async (item = {}) => {
+    await page.evaluate(async overrides => {
+      const { resultView } = await import('./js/exam/score.js');
+      resultView({ id: 'practice', wrong: [], type: 'suneung', date: '2026-12-27', subject: '국어', choice: '독서와 문학', title: '국어', score: 87.25, max: 100, right: 40, total: 45, used: 4560, ...overrides });
+    }, item);
+  };
+  const open = async (item = {}) => {
+    await result(item);
+    await page.click('#sharecard');
+    await image.waitFor();
+  };
+  const words = () => image.getAttribute('aria-label');
+  const sent = () => page.evaluate(() => window.mock.sent);
+  assert.deepEqual(loaded, [], '홈에서는 결과 카드 전용 파일을 받지 않음');
+  await result();
+  let resume;
+  const blocked = new Promise(done => { resume = done; });
+  await page.route('**/js/exam/result-card.js', async route => { await blocked; await route.fallback(); }, { times: 1 });
+  const request = page.waitForRequest('**/js/exam/result-card.js');
+  const oldButton = await page.locator('#sharecard').elementHandle();
+  await oldButton.click();
+  await request;
+  assert.equal(await oldButton.isDisabled(), true);
+  await result({ title: '다른 시험' });
+  resume();
+  await page.waitForFunction(button => !button.disabled, oldButton);
+  await oldButton.dispose();
+  assert.equal(await card.count(), 0, '이전 시험의 늦은 응답은 카드를 열지 않음');
+  await open();
+  assert.equal(loaded.length, 3);
+  assert.doesNotMatch(await words(), /문항|87\.25|100점/);
+  assert.equal(await card.locator('[name=score]').isChecked(), false);
+  await card.locator('[name=score]').check();
+  assert.equal((await words()).match(/국어/g)?.length, 1);
+  assert.match(await words(), /국어.*87\.25.*40 \/ 45문항/);
+  assert.deepEqual(await sent(), []);
+  for (const name of ['score', 'title']) await card.locator('[name=' + name + ']').uncheck();
+  assert.doesNotMatch(await words(), /국어|문학|문항|87\.25|100점/);
+  assert.match(await words(), /1시간 16분/);
+  const downloading = page.waitForEvent('download');
+  await card.locator('#save-result').click();
+  const file = await downloading;
+  assert.match(file.suggestedFilename(), /^suneungsiljeon-2026-12-27\.png$/);
+  const chunks = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+  const png = Buffer.concat(chunks);
+  assert.equal(png.readUInt32BE(16), 1080);
+  assert.equal(png.readUInt32BE(20), 1350);
+  assert.equal(png.toString('base64'), await image.evaluate(c => c.toDataURL().split(',')[1]));
+  assert.deepEqual(await sent(), []);
+  await card.locator('#send-result').click();
+  assert.deepEqual(await sent(), [[1, 'image/png', '수능실전 연습 기록']]);
+  let unwantedSave = false;
+  page.on('download', () => { unwantedSave = true; });
+  for (const error of ['NotAllowedError', 'AbortError']) {
+    await page.evaluate(type => { window.mock.fail = type; }, error);
+    await card.locator('#send-result').click();
+    assert.equal((await card.locator('[role=status]').textContent()).length > 0, error === 'NotAllowedError');
+  }
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+  await page.evaluate(() => { navigator.canShare = () => false; });
+  await open({ title: '학생명 예시', right: -1 });
+  assert.doesNotMatch(await words(), /학생명|87\.25|100점|확인 필요/);
+  await card.locator('[name=score]').check();
+  assert.doesNotMatch(await words(), /학생명/);
+  assert.match(await words(), /확인 필요/);
+  assert.ok(await card.locator('#send-result').isHidden());
+  await card.locator('[name=title]').check();
+  assert.match(await words(), /학생명 예시/);
+  await page.evaluate(() => window.dispatchEvent(new Event('md-user')));
+  await card.waitFor({ state: 'detached' });
+  await open({ type: 'naesin', date: '2027-02-29', score: null, max: null, title: '가상 고등학교', used: 0 });
+  assert.match(await words(), /날짜 미확인/);
+  assert.equal(await card.locator('[name=score]').count(), 0);
+  assert.doesNotMatch(await words(), /국어|고등학교|0점|문항|확인 필요|NaN/);
+  await page.evaluate(() => { location.hash = 'records'; });
+  await card.waitFor({ state: 'detached' });
+  assert.equal(unwantedSave, false);
+  assert.deepEqual(errors, []);
+  console.log('RESULT CARD OK · 선택 공개, 이미지 대조, 공유 거절과 취소, 기록 이동과 계정 전환');
+} finally { await browser.close(); }

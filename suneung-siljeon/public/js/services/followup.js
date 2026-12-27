@@ -1,7 +1,7 @@
 import { toast } from '../core/ui.js';
 import { $, esc, rich } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
-import { askAI, followHint } from './ai.js';
+import { askAI, followHint, refreshLeft } from './ai.js';
 
 // ───────── 이어 묻기: 실전쌤 답 아래에 한 줄 묻기 칸을 붙여요 ─────────
 // 쓰는 법(어느 화면에서나 한 줄): followBox($('#askout'), { subject, topic: 처음 질문, prev: 받은 답 })
@@ -26,6 +26,7 @@ export function followBox(host, c, onAnswer) {
     <form><label class="vh" for="${id}">이어서 물을 내용</label><input id="${id}" name="fq" maxlength="${FOLLOW_MAX}" autocomplete="off" enterkeyhint="send" placeholder="예: 2)번 단계를 더 자세히 알려 주세요"><button class="btn ai">이어 묻기</button></form>
     <small class="muted" data-ai-left="follow">${followHint()}</small>`;
   host.after(box);
+  refreshLeft();
   const form = $('form', box), inp = $('input', box), btn = $('button', box), note = $('small', box);
   form.onsubmit = async e => {
     e.preventDefault(); if (btn.disabled) return;

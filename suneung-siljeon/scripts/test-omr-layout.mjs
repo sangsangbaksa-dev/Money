@@ -20,6 +20,15 @@ try {
   const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root))return r.abort();
   return r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''}));
  });
+ // 실제 사용 화면은 닫힌 shadow root를 유지합니다. 테스트에서만 축소본을 원본과 대조합니다.
+ await p.addInitScript(()=>{
+   const attach=Element.prototype.attachShadow;
+   Element.prototype.attachShadow=function(options){
+     const root=attach.call(this,options);
+     if(this.parentElement?.classList.contains('omr-map'))window.mini=root;
+     return root;
+   };
+ });
  await p.goto('http://localhost/#setup');
  const start=(subject,sys,mathLayout)=>p.evaluate(async ({subject,sys,mathLayout})=>{
   const { startRun }=await import('/js/exam/session.js');const { go }=await import('/js/core/router.js');go('home');
@@ -63,8 +72,17 @@ try {
  }
  // 휴대폰에서 한 단을 끝까지 마킹하면 다음 문항이 따라옵니다.
  await p.setViewportSize({width:390,height:844});
+ await p.waitForFunction(()=>window.mini?.host.isConnected&&mini.querySelector('.sheet'));
+ const firstMini=await p.evaluateHandle(()=>mini.querySelector('.sheet'));
  for(let q=1;q<=12;q++)await p.click(`#omr .b[data-q="${q}"][data-v="${q%5+1}"]`);
  assert.equal(await p.locator('#omr .r .b.on').count(),12);
+ await p.waitForFunction(()=>mini.querySelectorAll('.r .b.on').length===12);
+ assert.equal(await firstMini.evaluate(node=>node===mini.querySelector('.sheet')),true,'마킹하는 동안 축소본을 통째로 교체함');
+ await firstMini.dispose();
+ assert.equal(await p.evaluate(()=>{
+   const marks=sheet=>[...sheet.querySelectorAll('.r .b.on')].map(b=>b.dataset.q+'='+b.dataset.v).join();
+   return !mini.querySelector('[id],.cur')&&marks(mini)===marks(document.querySelector('#omr .sheet'));
+ }),true,'실제 답안과 축소본이 다르거나 원본 초점·ID를 복사함');
  // 성명·필적란에 손이나 펜으로 씁니다. 획은 진행 중인 답안에만 남습니다.
  await p.click('[data-jump=id]');await p.click('#omr-pen');
  // 실제 알림이 닫힐 때 시계 높이가 바뀌고, 좌표를 먼저 읽은 마우스는 다른
@@ -89,6 +107,10 @@ try {
    for(let i=1;i<12;i++)await p.mouse.move(r.x+r.width*(.2+i*.03),r.y+r.height*(.5+(i%2?.15:-.15)));
    await p.mouse.up();
    assert.equal(await p.locator(`[data-ink=${k}] .ink-layer path`).count(),1,`${k}: 손글씨가 답안지에 남지 않음`);
+   await p.waitForFunction(k=>{
+     const sel='[data-ink='+k+'] .ink-layer path';
+     return mini.querySelector(sel)?.getAttribute('d')===document.querySelector(sel).getAttribute('d');
+   },k);
    const points=await p.evaluate(async k=>{const {S}=await import('/js/core/state.js');const raw=JSON.parse(localStorage.getItem('md.examRun'));return [S.curSess.idInk?.[k]?.[0],raw.run.queue[raw.run.i].idInk?.[k]?.[0]];},k);
    assert.ok(points[0]?.length>=4,`${k}: 한 점이 아니라 실제 획이 남아야 합니다`);
    assert.deepEqual(points[1],points[0],`${k}: 저장된 획이 화면에서 그린 획과 다름`);

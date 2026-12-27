@@ -6,6 +6,7 @@ import { onNavigate } from '../core/router.js';
 import { ask, head, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
+import { accountGuard } from '../lib/account-task.js';
 import { plusState } from '../services/ai.js';
 import { paperCount } from '../lib/paper.js';
 import { setTheme, themeOf, THEMES } from '../core/theme.js';
@@ -83,6 +84,7 @@ export function bindSettings({ onLogout, refresh, authMsg }) {
   const lo = $('#logout');
   if (lo) lo.onclick = async () => {
     if (lo.disabled) return;
+    const sameAccount = accountGuard(), current = () => lo.isConnected && sameAccount();
     lo.disabled = true; // 두 번 눌러 확인 창이 겹치지 않게
     try {
       const ok = await runSync();
@@ -90,8 +92,19 @@ export function bindSettings({ onLogout, refresh, authMsg }) {
       // 계정에 없고 이 기기에만 있는 것은 로그아웃하면 되살릴 수 없으니 먼저 알려요
       const only = [hasNext(S.run) ? '보던 시험' : ungraded(S.run).length ? '채점하지 않은 답안' : '', store.get('studyRun', null) || store.get('st.pomoRun', null) ? '저장하지 않은 공부 타이머' : '',
         hasDraft()||memoDrafts().length ? '쓰던 글' : '', gradeRecoveries().length ? '임시 채점 복구 글' : '', await paperCount() ? '넣어 둔 시험지 파일' : '', store.get('ai2.mental', [])?.length ? '시험 불안 상담 기록' : ''].filter(Boolean).join(', ');
-      if (await ask(msg + (only ? ` 이 기기에만 있는 ${only}도 지워지며 되돌릴 수 없습니다.` : ''), '로그아웃')) await onLogout();
-    } finally { lo.disabled = false; }
+      if (!current()) return;
+      const hasAnswer = () => {
+        const text = store.get('lastAsk', '');
+        return typeof text === 'string' && !!text.trim();
+      };
+      const reminder = hasAnswer() ? ' 실전쌤 마지막 답변은 계정에 저장되지 않아 로그아웃하면 지워집니다. 필요하면 먼저 복사해 두세요.' : '';
+      if (!await ask(msg + (only ? ` 이 기기에만 있는 ${only}도 지워지며 되돌릴 수 없습니다.` : '') + reminder, '로그아웃') || !current()) return;
+      if (!reminder && hasAnswer() && !await ask('방금 도착한 실전쌤 답변은 로그아웃하면 지워집니다. 필요하면 먼저 복사해 두세요.', '로그아웃')) return;
+      if (current()) await onLogout();
+    } finally {
+      lo.disabled = false;
+      if (current() && document.activeElement === document.body) lo.focus({ preventScroll: true });
+    }
   };
   const sn = $('#syncnow');
   if (sn) sn.onclick = async () => { sn.disabled = true; const ok = await runSync(); toast(ok ? '계정과 맞췄습니다' : syncProblem || '지금은 맞추지 못했습니다. 인터넷 연결을 확인해 주세요'); if (document.body.dataset.view === 'account') refresh('#syncnow'); };

@@ -1,6 +1,46 @@
 import { $, $$, dayText, esc, today } from '../core/util.js';
+import { newRows } from '../domain/cardquiz.js';
 
 const PAGE = 50;
+
+// 저장할 값과 입력한 줄을 따로 둡니다. 잘못된 줄은 공백과 탭, 구분자까지 원문 그대로 돌려줍니다.
+export function planBulk(text, cards, deck, limit) {
+  const lines = text.split(/\r?\n/).filter(line => line.trim() || line.includes('\t'));
+  if (!lines.length) return { add: [], rest: text, report: ['앞면과 뒷면을 한 줄에 한 장씩 입력해 주세요.'] };
+  if (text.length > 30000) return {
+    add: [], rest: text, report: [`0장 추가 · ${lines.length}줄 미저장`, '한 번에 30,000자까지 추가할 수 있습니다. 입력한 글을 나눠 주세요.']
+  };
+  let invalid = 0, long = 0;
+  const rows = lines.map(raw => {
+    const tab = raw.includes('\t'), [first, ...tail] = raw.split(tab ? '\t' : '|');
+    const front = first.trim(), back = tail.join(tab ? ' ' : '|').trim();
+    if (!front || !back) invalid++;
+    else if (front.length > 200 || back.length > 400) long++;
+    else return { raw, front, back };
+    return { raw };
+  });
+  const valid = rows.filter(r => r.front), unique = newRows(valid, cards, deck);
+  const duplicate = valid.length - unique.length;
+  const add = unique.slice(0, Math.max(0, limit - cards.length));
+  const waiting = new Set(unique.slice(add.length));
+  const left = rows.filter(r => !r.front || waiting.has(r));
+  const counts = [`${add.length}장 추가`], reasons = [];
+  if (duplicate) counts.push(`중복 ${duplicate}줄 제외`);
+  if (left.length) counts.push(`${left.length}줄 미저장`);
+  if (waiting.size) reasons.push(`저장 한도 초과 ${waiting.size}줄 (최대 ${limit.toLocaleString('ko-KR')}장)`);
+  if (long) reasons.push(`길이 초과 ${long}줄 (앞면 200자, 뒷면 400자까지)`);
+  if (invalid) reasons.push(`구분자 또는 내용 누락 ${invalid}줄`);
+  return { add, rest: left.map(r => r.raw).join('\n'), report: [counts.join(' · '), ...reasons] };
+}
+
+export function showBulkResult(lines) {
+  const result = $('#fcbulk-result');
+  result.hidden = false;
+  result.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
+  $('#fcbulk button').focus({ preventScroll: true });
+  const delta = result.getBoundingClientRect().bottom - ($('#tabs')?.getBoundingClientRect().top || innerHeight) + 10;
+  if (delta > 0) window.scrollBy({ top: delta, behavior: 'instant' });
+}
 
 export function deckBar(decks, selected) {
   const all = [{ id: '', name: '전체' }, ...decks];
@@ -87,8 +127,9 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now }) {
       <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn pri">추가</button></div>
     </form>
     <form class="card form" id="fcbulk"><h3>한 번에 붙여 넣기</h3><p class="muted">한 줄에 한 장씩, "앞 | 뒤" 또는 탭으로 구분해 주세요. 엑셀에서 두 칸을 복사해도 됩니다.</p>
-      <textarea name="t" rows="5" maxlength="30000" placeholder="abandon | 버리다&#10;mitochondria | 세포의 에너지 공장"></textarea>
+      <textarea name="t" rows="5" aria-label="카드 여러 장 입력" aria-describedby="fcbulk-result" placeholder="abandon | 버리다&#10;mitochondria | 세포의 에너지 공장"></textarea>
       <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn">모두 추가</button></div>
+      <p class="muted" id="fcbulk-result" role="status" hidden></p>
     </form>
   </section>
   <section class="card"><div class="ch"><h3 id="fccount" aria-live="polite">${title}</h3>${deck ? '<button class="link danger" id="fcdeldeck">이 덱 지우기</button>' : ''}</div>
@@ -103,6 +144,7 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now }) {
   function bind() {
     const ul = $('.fclist'), ff = $('#fcfind'), page = $('#fcpage'), more = $('#fcmore');
     for (const id of ['fcadd', 'fcbulk']) fillDraft($('#' + id), fc.drafts[id]);
+    $('#fcbulk').oninput = () => { const result = $('#fcbulk-result'); result.hidden = true; result.textContent = ''; };
     // 검색할 때는 편집 중인 입력 칸을 새로 만들지 않고 그대로 옮깁니다.
     const restore = keep => {
       if (!keep) return;

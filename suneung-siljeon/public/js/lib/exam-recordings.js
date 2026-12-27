@@ -1,4 +1,4 @@
-import { deviceDatabase } from './device-db.js';
+import { deviceStore } from './device-db.js';
 import { RECORDING_FINGERPRINTS } from './recording-fingerprints.js';
 // 경남교육청 2021학년도 방송 시나리오. 원본은 사용자가 선택한 기기의 IndexedDB에만 보관합니다.
 // https://jinhak.gne.go.kr/board.do?act=read&bbsid=notice&bbsidx=414&page=1
@@ -49,7 +49,7 @@ function writeLevel(value) {
   return true;
 }
 
-let db, opening, opened = false, initializing, queuedRefresh, recordingRevision = 0, recordingReadState = 'idle';
+let opened = false, initializing, queuedRefresh, recordingRevision = 0, recordingReadState = 'idle';
 // 이미 읽힌 예전 저장소 응답이 최근 삭제/설정 변경을 덮어쓰지 않게 합니다.
 function invalidateRecordingRead() { recordingRevision++; initializing = null; recordingReadState = 'idle'; }
 // 같은 번호로 다시 가져온 파일도 이전에 디코딩한 음원과 다른 세대입니다.
@@ -133,43 +133,19 @@ export const hasRecording = track => !!track && available.has(track.n);
 // 원본 일부를 가져와도 다른 과목에서 연습 방송이 사라지지 않도록 교시별로 판단합니다.
 const subjectInstalled = key => Object.values(TRACKS[key] || {}).some(n => available.has(n));
 
-// 사파리는 백그라운드에서 저장소 연결을 끊기도 합니다. 끊긴 연결은 버리고 다음 요청에서 다시 엽니다.
-function forget(conn) {
-  if (db !== conn) return;
-  db = null;
-  // 읽는 중이면 그 읽기가 스스로 실패를 알립니다. 이미 읽은 목록만 다시 확인하게 합니다.
-  if (recordingReadState === 'ready') invalidateRecordingRead();
-  try { conn.close(); } catch {}
-}
-// 동시에 여러 곳에서 열어도 연결은 하나만 만듭니다.
-// 사파리는 열기 요청에 끝내 답하지 않기도 합니다. 기다림을 끝내고 다음 요청에서 새로 엽니다.
-function open() {
-  if (db) return Promise.resolve(db);
-  return opening ||= new Promise((ok, fail) => {
-    let settled = false;
-    const end = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
-    const timer = setTimeout(() => end(fail, new Error('방송 저장소를 열지 못했습니다. 잠시 후 다시 시도해 주세요.')), 8000);
-    deviceDatabase('-exam-audio').then(name => {
-      const req = indexedDB.open(name, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('clips');
-      req.onsuccess = () => {
-        const conn = req.result;
-        // 늦게 열린 연결은 그사이 다시 연 연결이 있으면 닫아 하나만 남깁니다.
-        if (db && db !== conn) { try { conn.close(); } catch {} return end(ok, db); }
-        conn.onversionchange = () => {
-          const had = available.size;
-          forget(conn); invalidateRecordingRead(); available.clear();
-          if (had) notify('recordings');
-        };
-        conn.onclose = () => forget(conn);
-        opened = true;
-        end(ok, db = conn);
-      };
-      req.onerror = () => end(fail, req.error);
-      req.onblocked = () => end(fail, new Error('다른 탭에서 방송 저장소를 사용 중입니다.'));
-    }).catch(e => end(fail, e));
-  }).finally(() => { opening = null; });
-}
+const { open, forget } = deviceStore({
+  suffix: '-exam-audio', store: 'clips',
+  timeout: '방송 저장소를 열지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  blocked: '다른 탭에서 방송 저장소를 사용 중입니다.',
+  onOpen() { opened = true; },
+  // 읽는 중이면 그 요청이 스스로 실패를 알립니다. 이미 읽은 목록만 다시 확인합니다.
+  onClose() { if (recordingReadState === 'ready') invalidateRecordingRead(); },
+  onVersion() {
+    const had = available.size;
+    invalidateRecordingRead(); available.clear();
+    if (had) notify('recordings');
+  },
+});
 // 끊긴 연결로 요청이 실패하면 새 연결로 한 번만 다시 합니다. 화면 복귀 직후의 타종도 녹음으로 울립니다.
 // 저장은 시작하지 못한 경우에만 다시 합니다.
 async function withStore(mode, work) {

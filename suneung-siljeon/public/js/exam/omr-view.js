@@ -65,12 +65,37 @@ export function mountView(el, sess, { phrase, keep }) {
   // 축소본보다 먼저 손으로 쓸 수 있게 원본과 같은 가로세로 비율로 자리를 잡습니다.
   map.style.aspectRatio = sheet.style.aspectRatio;
   let frame = 0, firstDraw = 0;
+  // 처음 그리거나 필기 획을 더하고 지울 때만 구조가 달라집니다.
+  // 마킹·지우개·필기 중에는 바뀐 칸만 복사하고, 입력값은 자동으로 채워진 다른 자리까지 맞춥니다.
+  const dirty = new Set(), fields = ['class', 'd', 'aria-pressed', 'aria-busy'];
+  let copies;
   const draw = () => {
     frame = 0; if (!sheet.isConnected || !isLoupe()) return;
-    const c = sheet.cloneNode(true), from = $$('input,textarea', sheet);
-    $$('input,textarea', c).forEach((x, i) => { x.value = from[i].value; x.tabIndex = -1; });
-    $$('[id]', c).forEach(x => x.removeAttribute('id')); $$('button', c).forEach(b => b.tabIndex = -1); $$('.cur', c).forEach(x => x.classList.remove('cur'));
-    view.replaceChildren(c);
+    if (!copies) {
+      const c = sheet.cloneNode(true), nodes = $$('*', c);
+      copies = new WeakMap([[sheet, c]]);
+      $$('*', sheet).forEach((x, i) => copies.set(x, nodes[i]));
+      $$('[id]', c).forEach(x => x.removeAttribute('id'));
+      $$('button,input,textarea', c).forEach(x => x.tabIndex = -1);
+      $$('.cur', c).forEach(x => x.classList.remove('cur'));
+      view.replaceChildren(c);
+    } else {
+      for (const x of dirty) {
+        const clone = copies.get(x);
+        if (!clone) continue;
+        for (const name of fields) {
+          const value = x.getAttribute(name);
+          if (value === null) clone.removeAttribute(name);
+          else if (clone.getAttribute(name) !== value) clone.setAttribute(name, value);
+        }
+        clone.classList.remove('cur');
+      }
+    }
+    dirty.clear();
+    for (const x of $$('input,textarea', sheet)) {
+      const clone = copies.get(x);
+      if (clone && clone.value !== x.value) clone.value = x.value;
+    }
   };
   const later = () => {
     if (frame || firstDraw || !isLoupe()) return;
@@ -83,7 +108,14 @@ export function mountView(el, sess, { phrase, keep }) {
       });
     }
   };
-  const watch = new MutationObserver(later); watch.observe(sheet, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'd'] });
+  const watch = new MutationObserver(changes => {
+    for (const change of changes) {
+      if (change.type === 'childList') { copies = null; break; }
+      if (copies) dirty.add(change.target);
+    }
+    later();
+  });
+  watch.observe(sheet, { subtree: true, childList: true, attributes: true, attributeFilter: fields });
   sheet.addEventListener('input', later);
 
   const sync = () => {

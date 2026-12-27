@@ -1,11 +1,19 @@
 import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
-import { $, $$, esc, rich, today } from '../core/util.js';
-import { addRound, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
+import { $, $$, esc, today } from '../core/util.js';
+import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
+// 카드 앞뒷면과 퀴즈의 문제·보기·결과에서 같은 방식으로 강조와 줄바꿈을 표시합니다.
+export function cardFace(value) {
+  return cardParts(value).map(({ text, bold }) => {
+    const body = esc(text).replace(/\r\n?|\n/g, '<br>');
+    return bold ? `<b>${body}</b>` : body;
+  }).join('');
+}
+
 // box = { cards: 고른 덱, all: 전체 카드, load, save, redraw, add, lostOwner }. 카드 읽기·저장은 cards.js가 넘겨줘요
 let z = null, box = null, clock = 0, hop = 0, drawn = -Infinity;
 // 화면이 바뀐 직후의 누름은 두 번 누른 것으로 보고 넘겨요. 키보드(detail 0)는 그대로 받아요
@@ -32,11 +40,13 @@ const chips = (k, now, list) => list.map(([v, l]) => `<button type="button" clas
 
 function startHTML() {
   const v = log(), n = makeQuiz(box.cards, { dir: v.dir, t: today(), pool: box.all }).length;
+  const help = n >= MIN ? `한 번에 최대 ${QUIZ_N}문제를 풉니다. 틀린 카드는 오늘 복습에 남습니다.`
+    : `서로 다른 질문이 ${MIN}개 이상 필요합니다. 질문마다 정답과 겹치지 않는 보기 3개가 있어야 합니다.`;
   return `<div class="card fqstart"><div class="ch"><h3>개념 확인</h3><span class="muted">${goalText()}</span></div>
-    <p class="muted">한 번에 최대 ${QUIZ_N}문제를 풉니다. 틀린 카드는 오늘 복습에 남습니다.</p>
+    <p class="muted">${help}</p>
     <div class="fqset"><b>문제</b><div class="chips">${chips('dir', v.dir, [['back', '뜻 고르기'], ['front', '단어 고르기']])}</div></div>
     <div class="fqset"><b>제한 시간</b><div class="chips">${chips('sec', v.sec, [[0, '없음'], [QUIZ_SEC, `문제당 ${QUIZ_SEC}초`]])}</div></div>
-    ${n >= MIN ? `<button class="btn pri big" id="fqgo">${n}문제 시작</button>` : `<p class="muted">답이 서로 다른 카드가 ${MIN}장 이상 있어야 시작할 수 있습니다.</p><button class="btn big" id="fqadd">카드 추가</button>`}</div>`;
+    ${n >= MIN ? `<button class="btn pri big" id="fqgo">${n}문제 시작</button>` : `<p class="muted">출제 가능한 문제 ${n}개</p><button class="btn big" id="fqadd">카드 추가</button>`}</div>`;
 }
 function resultHTML(q, p) {
   if (p === q.ans) return '<b class="ok">정답입니다.</b>';
@@ -48,10 +58,10 @@ function playHTML() {
   return `<div class="card fccard">
     <div class="ch"><span class="muted">${z.retry ? '오답 ' : ''}${z.i + 1} / ${z.list.length} · 맞힘 ${z.log.filter(Boolean).length}</span>${z.log.length < z.list.length ? '<button class="link" id="fqstop">그만하기</button>' : ''}</div>
     <div class="meter"><i style="width:${Math.round((z.log.length / z.list.length) * 100)}%"></i></div>
-    <div class="fcface fqask" tabindex="-1"><span class="fcq">${rich(q.ask)}</span>${z.sec && open ? `<span class="muted" id="fqleft">${Math.ceil(remaining() / 1000)}초</span>` : ''}</div>
-    <div class="fqopts">${q.opts.map((o, i) => `<button class="btn ${cls(i)}" data-pick="${i}" ${open ? '' : 'disabled'}><i>${i + 1}</i><span>${rich(o)}</span></button>`).join('')}</div>
-    <div class="fqfoot"><div class="fqres" role="status">${open ? '' : resultHTML(q, p)}</div>
-    ${open ? '' : `<button class="btn pri big" id="fqnext">${z.i + 1 < z.list.length ? '다음 문제' : '결과 보기'}</button>`}</div>
+    <div class="fcface fqask" tabindex="-1"><span class="fcq">${cardFace(q.ask)}</span>${z.sec && open ? `<span class="muted" id="fqleft">${Math.ceil(remaining() / 1000)}초</span>` : ''}</div>
+    <div class="fqopts">${q.opts.map((o, i) => `<button class="btn ${cls(i)}" data-pick="${i}" ${open ? '' : 'disabled'}><i>${i + 1}</i><span>${cardFace(o)}</span></button>`).join('')}</div>
+    <div class="fqfoot"><div class="fqres" id="fqresult" role="status">${open ? '' : resultHTML(q, p)}</div>
+    ${open ? '' : `<button class="btn pri big" id="fqnext" aria-describedby="fqresult">${z.i + 1 < z.list.length ? '다음 문제' : '결과 보기'}</button>`}</div>
   </div>`;
 }
 function endHTML() {
@@ -60,7 +70,7 @@ function endHTML() {
     <p class="muted">${z.retry ? '오답 연습 · ' : ''}${goalText()}</p>
     ${no.length ? `<button class="btn pri big" id="fqretry" aria-describedby="fqnote">오답 다시 풀기</button>
       <p class="muted" id="fqnote">오답 연습은 복습 일정과 횟수에 반영되지 않습니다.</p>
-      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(q => `<li><div><b>${esc(q.ask)}</b><span>${esc(q.opts[q.ans])}</span></div></li>`).join('')}</ul></section>` : ''}
+      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(q => `<li><div><b>${cardFace(q.ask)}</b><span>${cardFace(q.opts[q.ans])}</span></div></li>`).join('')}</ul></section>` : ''}
     <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn${no.length ? '' : ' pri'}" id="fqgo">새 퀴즈</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
@@ -114,6 +124,16 @@ document.addEventListener('visibilitychange', () => {
   z.since = document.hidden ? null : performance.now();
   tick();
 });
+function showResult(nextButton) {
+  if (!nextButton.isConnected || !currentQuiz()) return;
+  nextButton.focus({ preventScroll: true });
+  // 긴 보기 아래의 채점 안내와 다음 버튼이 하단 메뉴에 가릴 때만 그만큼 이동합니다.
+  const { top, bottom } = nextButton.closest('.fqfoot').getBoundingClientRect();
+  const nav = $('#tabs')?.getBoundingClientRect().top;
+  const limit = (nav || innerHeight) - (nav && document.body.classList.contains('offline') ? 36 : 10);
+  const delta = Math.min(top - 10, Math.max(0, bottom - limit));
+  if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
+}
 function pick(i) {
   if (!z || z.end || z.pick != null || !currentQuiz()) return;
   if (z.sec && !remaining()) i = -1;
@@ -129,7 +149,7 @@ function pick(i) {
     if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), day));
   }
   z.pick = i; z.log.push(ok);
-  paint('#fqnext');
+  paint();
   if (ok) hop = setTimeout(next, 900); // 맞히면 알아서 넘어가고, 틀리면 답을 볼 때까지 기다려요
 }
 function next() {
@@ -142,6 +162,9 @@ function next() {
   z.i++; z.pick = null; showQuestion();
 }
 export function bindQuiz() {
+  // 같은 계정의 동기화로 화면이 다시 그려질 때도 라우터의 스크롤 초기화 뒤에 결과를 보여 줍니다.
+  const nextButton = $('#fqnext');
+  if (nextButton) queueMicrotask(() => showResult(nextButton));
   // 제한 시간이나 자동 이동이 새 덱 대화상자 뒤에서 진행되지 않도록 합니다.
   const newDeck = $('#fcnew');
   if (newDeck) newDeck.disabled = !!z && !z.end;

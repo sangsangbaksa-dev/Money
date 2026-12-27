@@ -352,6 +352,77 @@ check('예시 리포트에서 가입하면 예시 정보 없이 학원용으로 
   assert.deepEqual(await calls(p), ['signup:academy']);
   assert.ok(await p.evaluate(() => !/시범 상담문만|demo-s\d|예시 학원/.test(JSON.stringify([localStorage, sessionStorage]))));
 });
+check('예시 반 복귀 시 재시도 후에도 같은 계정의 입력만 복원', '#academy', { session: 'academy' }, async p => {
+  const fields = ['#acnew [name=n]', '#acnew [name=m]', '#acjoin [name=c]'];
+  const draft = ['시범 등록 학원', '시범 강사', 'ABCD2345'];
+  const nextList = mode => p.evaluate(mode => {
+    const client = window.mock.client, from = client.from;
+    client.from = table => {
+      const query = from(table);
+      if (table === 'ac_members') {
+        client.from = from;
+        if (mode === 'offline') query.error = { message: 'Failed to fetch' };
+        else query.eq = () => new Promise(resolve => { window.finishMembers = resolve; });
+      }
+      return query;
+    };
+  }, mode);
+  for (const [i, selector] of fields.entries()) await p.fill(selector, draft[i]);
+  await p.click('[data-demo]');
+  await nextList('offline');
+  await p.click('#acdemoback');
+  await p.click('#acre');
+  for (const [i, selector] of fields.entries()) assert.equal(await p.inputValue(selector), draft[i]);
+  assert.ok(await p.evaluate(values => values.every(v => !JSON.stringify([localStorage, sessionStorage]).includes(v)), draft));
+  await p.click('[data-demo]');
+  await nextList('late');
+  await p.click('#acdemoback');
+  await p.waitForFunction(() => !!window.finishMembers);
+  await signal(p, 'SIGNED_OUT', null);
+  await view(p, 'account');
+  await signal(p, 'SIGNED_IN', 'academy');
+  await p.fill(fields[0], '다시 로그인한 뒤의 입력');
+  await p.evaluate(() => { window.finishMembers({ data: [] }); return new Promise(done => setTimeout(done, 0)); });
+  assert.equal(await p.inputValue(fields[0]), '다시 로그인한 뒤의 입력');
+  assert.notEqual(await p.inputValue(fields[1]), draft[1]);
+  assert.equal(await p.inputValue(fields[2]), '');
+});
+check('학부모 리포트의 늦은 공유 응답이 화면 종료와 재로그인 뒤 남지 않음', '#academy', { session: 'academy' }, async p => {
+  await p.waitForSelector('#acnew');
+  await p.evaluate(async () => {
+    const { demoClass } = await import('/js/domain/academy-demo.js');
+    const { parentOne, parentListHtml } = await import('/js/views/academy-parent.js');
+    const { org, cls, roster, data } = demoClass();
+    // 합성 자료로 실제 반 화면 경로를 검증합니다. 공유 창을 열거나 메시지를 전송하지 않습니다.
+    Object.defineProperty(navigator, 'share', { value: () => new Promise(done => { window.endShare = done; }) });
+    window.openReport = i => parentOne({ org, cls, teacher: '' }, roster[i], data, () => {
+      document.querySelector('#app').innerHTML = parentListHtml(roster, data);
+    }, roster);
+    window.openedCount = () => {
+      const list = document.createElement('div');
+      list.innerHTML = parentListHtml(roster, data);
+      return list.querySelectorAll('.acsent').length;
+    };
+  });
+  const share = async i => { await p.evaluate(n => window.openReport(n), i); await p.click('#acshare'); };
+  const opened = () => p.evaluate(() => window.openedCount());
+  await share(0);
+  await p.evaluate(() => window.endShare());
+  await p.click('#acback');
+  assert.equal(await opened(), 1);
+  await share(1);
+  await p.click('#acback');
+  await p.evaluate(() => window.endShare());
+  assert.equal(await opened(), 1);
+  await share(2);
+  await signal(p, 'SIGNED_OUT', null);
+  await view(p, 'account');
+  assert.equal(await opened(), 0);
+  await signal(p, 'SIGNED_IN', 'academy');
+  await p.waitForSelector('#acnew');
+  await p.evaluate(() => window.endShare());
+  assert.equal(await opened(), 0);
+});
 check('학원 가입 시 학원 계정 선택과 학생 화면 제한', '#academy', {}, async p => {
   assert.ok(await p.isChecked('[name=kind][value=academy]'));
   await submit(p, true);

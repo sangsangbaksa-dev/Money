@@ -49,7 +49,7 @@ export const aiLeft = () => { const { cap, used } = usage(); return Math.max(0, 
 export const followHint = (n = aiLeft()) => n ? `오늘 ${n}번 남음. 이어 묻기도 횟수에 포함됩니다` : '오늘 횟수를 모두 사용했습니다';
 // 적던 질문과 풀이를 그대로 두고, 같은 화면에 보이는 횟수만 함께 바꿉니다.
 let usageTimer;
-function refreshLeft() {
+export function refreshLeft() {
   clearTimeout(usageTimer);
   const labels = globalThis.document?.querySelectorAll?.('[data-ai-left]');
   if (!labels?.length) return;
