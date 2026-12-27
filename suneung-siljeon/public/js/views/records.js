@@ -8,7 +8,7 @@ import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
-import { sameExam, latestComparable, orderedRecords, hasVerifiedScore, SCORE_UNCONFIRMED } from '../lib/exam-record.js';
+import { sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
 import { isKey as key } from '../lib/clean-record.js';
 import {planAnalysisRecords,linkedAnalysisNote} from '../lib/analysis-record-import.js';
@@ -121,17 +121,32 @@ export function records() {
   $$('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; store.set('recPick', s); records(); $$('[data-s]').find(x => x.dataset.s === s)?.focus({ preventScroll: true }); });
   $$('[data-renote]').forEach(b => b.onclick = () => { const r = displayedById.get(b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
   $$('[data-reflect]').forEach(b => { const r = displayedById.get(b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
+  const deletionOwner=accountGuard(),displayedLedger=rawRecordLedger(store),displayedRevisions=new Map();
+  if(displayedLedger.ok)for(const r of displayedLedger.rows)if(isObj(r)&&key(r.id)){
+    const id=String(r.id);displayedRevisions.set(id,displayedRevisions.has(id)?null:JSON.stringify(r));
+  }
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const id = b.dataset.del;
+    if(!deletionOwner())return toast('계정 또는 화면이 바뀌어 삭제를 중단했습니다.');
     let owner; try { owner = localStorage.getItem('md.owner'); } catch { return toast('기기 저장소를 확인할 수 없어 기록을 지우지 않았습니다.'); }
+    const unavailable=()=>toast('시험 기록 원본을 확인할 수 없어 삭제를 중단했습니다. 데이터 관리에서 백업해 주세요.');
+    const matches=rows=>rows.filter(r=>isObj(r)&&key(r.id)&&String(r.id)===id);
+    const before=rawRecordLedger(store);
+    if(!before.ok)return unavailable();
+    const original=matches(before.rows);
+    if(original.length!==1)return unavailable();
+    const revision=displayedRevisions.get(id);
+    if(!revision||JSON.stringify(original[0])!==revision)return toast('시험 기록이 바뀌었습니다. 다시 열어 확인해 주세요.');
     if (!await ask('이 시험 기록을 지우시겠습니까? 이 시험의 오답노트도 함께 사라집니다.', '지우기')) return;
     try {
-      if (!b.isConnected || owner !== localStorage.getItem('md.owner')) return toast('계정 또는 화면이 바뀌어 삭제를 중단했습니다.');
-      const all = recs();
-      if (!all.some(r => String(r.id) === id)) return records();
+      if (!b.isConnected || !deletionOwner() || owner !== localStorage.getItem('md.owner')) return toast('계정 또는 화면이 바뀌어 삭제를 중단했습니다.');
+      const ledger=rawRecordLedger(store);
+      if(!ledger.ok)return unavailable();
+      const current=matches(ledger.rows);
+      if(current.length!==1||JSON.stringify(current[0])!==revision)return toast('시험 기록이 바뀌었습니다. 다시 열어 확인해 주세요.');
       const dl = store.get('deleted', []), rv = store.get('revived', []), n = store.get('notes', {}), cuts = store.get('cuts', {}), skip = store.get('statSkip', {});
       const staged = [], stage = (k, v) => staged.push(['md.' + k, JSON.stringify(v)]);
-      stage('records', all.filter(r => String(r.id) !== id));
+      stage('records', ledger.rows.filter(r=>r!==current[0]));
       // 백업으로 가져온 기록 ID에 ':'가 들어 있어도 다른 기록의 오답을 지우지 않습니다.
       if (isObj(n)) stage('notes', Object.fromEntries(Object.entries(n).filter(([k]) => !(k.startsWith(id + ':') && /^\d+$/.test(k.slice(id.length + 1))))));
       if (isObj(cuts) && Object.hasOwn(cuts, id)) stage('cuts', Object.fromEntries(Object.entries(cuts).filter(([k]) => k !== id)));
@@ -196,22 +211,29 @@ function nextSteps(r) {
 }
 const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['report', '종합 성적 리포트'], ['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
 // 예전 분석 백업 파일은 데이터 관리에서 읽지 못해서, 접어 둔 칸에 그대로 남겨요
-export const backupCard = () => `<div class="rbackup"><button class="link" data-go="lf-backup">백업과 복원은 데이터 관리에서</button><details><summary>시험·공부 기록 따로 백업</summary><p class="muted">공부 기록의 확인되지 않은 원본도 복구용으로 함께 저장합니다. 가져온 원본이 손상됐으면 합계에서 제외합니다.</p><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></details></div>`;
+export const backupCard = () => `<div class="rbackup"><button class="link" data-go="lf-backup">백업과 복원은 데이터 관리에서</button><details><summary>시험·공부 기록 따로 백업</summary><p class="muted">시험 점수가 미확인된 기록과 공부 기록의 확인되지 않은 원본도 함께 저장합니다. 손상된 시험 원본 전체는 데이터 관리에서 백업해 주세요.</p><div class="row"><button class="btn" id="exp">백업 파일 저장</button><button class="btn" id="cp">백업 복사</button><label class="btn file" tabindex="0" role="button">불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label></div></details></div>`;
 export function bindBackup() {
   const data=()=>{
+    const ledger=rawRecordLedger(store);
+    if(!ledger.ok)return null;
     const snapshot=store.snapshot(k=>k==='md.study'),raw=snapshot['md.study']??'[]',disk=localStorage.getItem('md.study');
     // Keep the old projection for older readers, but label the exact source
     // as recovery evidence. New readers never infer zero from a bad parse.
     const studyEvidence={version:1,raw,...(disk!==null&&disk!==raw?{diskRaw:disk}:{})};
-    return JSON.stringify({v:2,records:recs(),notes:store.get('notes',{}),study:studyLedgerEvidence(rawStudyLedger(store,'study'),isDay).rows,studyEvidence,goals:goalsData(),todos:todos(),photoNotes:photoNotes(),...exportStats()});
+    // Keep the same object-record scope as the previous format, but no
+    // display defaults or invented score/date fields in an exported record.
+    const rows=ledger.rows.filter(isObj),omitted=ledger.rows.length-rows.length;
+    return {text:JSON.stringify({v:2,records:rows,notes:store.get('notes',{}),study:studyLedgerEvidence(rawStudyLedger(store,'study'),isDay).rows,studyEvidence,goals:goalsData(),todos:todos(),photoNotes:photoNotes(),...exportStats()}),omitted};
   };
+  const sourceUnavailable=()=>toast('시험 기록 원본을 읽을 수 없어 분석 백업을 중단했습니다. 데이터 관리에서 원본 백업을 보관해 주세요.');
+  const omittedMessage=n=>`형식을 확인할 수 없는 시험 기록 ${n}개는 분석 백업에서 제외했습니다. 데이터 관리에서 원본 백업도 보관해 주세요.`;
   $('#exp').onclick = () => {
     let url;
-    try { const a = document.createElement('a'); url = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); a.href = url; a.download = `suneungsiljeon-${today()}.json`; a.click(); }
+    try { const backup=data();if(!backup)return sourceUnavailable();const a = document.createElement('a'); url = URL.createObjectURL(new Blob([backup.text], { type: 'application/json' })); a.href = url; a.download = `suneungsiljeon-${today()}.json`; a.click();if(backup.omitted)toast(omittedMessage(backup.omitted)); }
     catch { toast('이 화면에서는 파일 저장이 막혀 있습니다. 백업 복사를 써 주세요'); }
     finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }
   };
-  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); toast('백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
+  $('#cp').onclick = async () => { try { const backup=data();if(!backup)return sourceUnavailable();await navigator.clipboard.writeText(backup.text); toast(backup.omitted?omittedMessage(backup.omitted):'백업을 복사했습니다. 메모 앱에 붙여 넣어 두세요'); } catch { toast('이 화면에서는 복사가 막혀 있습니다'); } };
   fileKeys($('#imp'));
   $('#imp').onchange = async e => {
     try {
@@ -234,15 +256,15 @@ export function bindBackup() {
         if(disk!==null&&!shape(JSON.parse(disk)))return false;
         const snapshot=store.snapshot(x=>x===k);return !Object.hasOwn(snapshot,k)||shape(JSON.parse(snapshot[k]));
       }catch{return false;}};
-      const recordsSourceBlocked=!readable('records',Array.isArray),
+      const ledger=rawRecordLedger(store),recordsSourceBlocked=!ledger.ok,
         notesSourceBlocked=isObj(d.notes)&&!readable('notes',isObj),
         cutsSourceBlocked=isObj(d.cuts)&&!readable('cuts',isObj);
-      const existingRecords=recs(),raw=store.get('records',[]);
-      const plan=recordsSourceBlocked?{add:[],eligible:new Map(),badDates:0,malformed:0,duplicates:0,conflicts:0}:planAnalysisRecords(Array.isArray(raw)?raw:existingRecords,inR),inRecs=plan.add;
+      const existingRecords=recs(),raw=ledger.rows;
+      const plan=recordsSourceBlocked?{add:[],eligible:new Map(),badDates:0,malformed:0,duplicates:0,conflicts:0}:planAnalysisRecords(raw,inR),inRecs=plan.add;
       skip=plan.badDates;malformed=plan.malformed;scoreInvalid=plan.scoreInvalid||0;scoreUnknown=plan.scoreUnknown||0;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
       const staged=[];
       const stage=(k,v)=>staged.push(['md.'+k,JSON.stringify(v)]);
-      if(inRecs.length){const all=Array.isArray(raw)?raw.concat(inRecs):existingRecords.concat(inRecs);stage('records',all.every(isObj)?orderedRecords(all):all);}
+      if(inRecs.length)stage('records',raw.concat(inRecs));
       if (isObj(d.notes)&&!recordsSourceBlocked&&!notesSourceBlocked) {
         const add = Object.create(null), cur = store.get('notes', {});
         for(const [k,v] of Object.entries(d.notes)){if(!isObj(v)||!linkedAnalysisNote(plan.eligible,k)){linkedSkipped++;continue;}add[k]= { status: v.status === 'done' ? 'done' : 'open', unit: S(v.unit, 30), memo: S(v.memo, 400), tries: Math.max(0, Math.round(num(v.tries))), ai: S(v.ai, 6000), sim: S(v.sim, 6000), tags: cleanTags(v.tags), ...(isDay(v.due) ? { due: v.due } : {}), ...(isDay(v.solved) ? { solved: v.solved } : {}), ...(v.own ? { own: 1 } : {}) };}

@@ -1,3 +1,4 @@
+import {gradeCommitState,gradeCommitReceipt} from './grade-commit.js';
 import { go, onNavigate } from '../core/router.js';
 import { roll } from '../core/motion.js';
 import { S } from '../core/state.js';
@@ -8,7 +9,7 @@ import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './
 import { bindKeySource, keySourceMarkup } from './score-file.js';
 import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
-import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
+import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems } from '../domain/model.js';
 import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
@@ -48,6 +49,7 @@ export function score() {
   if (!S.run || !S.run.done.length) return go('records');
   const sess = S.run.done.find(s => !s.saved);
   if (!sess) { S.run = null; return go('records'); }
+  const gradeRun=S.run,gradeOwner=accountGuard();
   const spec = sess.spec, short = spec.short || [], paper = S.run.cfg.omr === 'paper';
   const choiceIssue=!paper&&S.run.mode==='suneung'?(spec.choices?.length && !spec.choices.includes(sess.choice) ? { text: '시험 설정에서 선택한 과목을 확인할 수 없습니다' } : null):null;
   const completedPaper = paper && S.run.i >= S.run.queue.length ? S.run.done.filter(s => !s.saved) : [];
@@ -358,8 +360,14 @@ export function score() {
   };
   $('#grade-skip')?.addEventListener('click', () => skipPaper(false));
   $('#grade-skip-all')?.addEventListener('click', () => skipPaper(true));
+  const gradeCurrent=()=>gradeOwner()&&kt.isConnected&&S.run===gradeRun&&S.run.done.includes(sess)&&isCurrent()&&!sess.saved;
+  const gradeInput=()=>JSON.stringify([gradeMode,key,pts,mine,[...picks],fields.map(id=>$('#'+id)?.value)]);
+  const ledgerNow=()=>({ledger:rawRecordLedger(store),deleted:store.get('deleted',[])});
+  const stateFor=({ledger,deleted})=>gradeCommitState(gradeRun,sess,ledger,deleted);
+  const keepDraft=msg=>{if(gradeCurrent()){remember();toast(msg);}};
+  const finishExisting=row=>{if(!gradeCurrent())return;sess.saved=true;delete sess.gradeDraft;saveRun(true);const existing=recs().find(r=>String(r.id)===String(row.id))||row;resultView(existing,true);focusGradeTitle(existing);window.scrollTo(0,0);};
   $('#grade-btn').onclick = async () => {
-    if (grading || sess.saved) return;
+    if (grading || !gradeCurrent()) return;
     if(choiceIssue&&!spec.choices?.includes(sess.choice)){toast('설정한 선택과목을 확인할 수 없어 점수를 저장하지 않습니다. 채점을 건너뛰어 주세요.');return;}
     const only = gradeMode === 'wrong';
     const shifted = only ? null : ['key', 'mine'].find(k => layout[k] && !layout[k].seen);
@@ -380,6 +388,7 @@ export function score() {
     // 점수와 틀린 번호가 어긋나면 맞은 개수와 오답노트가 틀리게 남아요
     if (own && +own < max && !picks.size) { toast(`${own}점이면 틀린 문항이 있습니다. 틀린 번호를 골라 주세요.`); $('#wrongpick button')?.focus(); return; }
     if (own && +own === max && picks.size) { toast(`만점인데 틀린 번호가 ${picks.size}개 있습니다. 점수나 번호를 고쳐 주세요.`); $('#ownscore').focus(); return; }
+    const expectedInput=gradeInput();
     grading = true;
     try {
       if (only) {
@@ -397,17 +406,28 @@ export function score() {
       // 종이에 푼 시험은 내 답을 따로 적어요. 잊고 누르면 0점 기록이 평균에 섞여요
       if (paper && !Object.values(mine).some(Boolean) && !await ask('내 답이 비어 있습니다. 이대로 채점하면 0점으로 저장됩니다.', '그대로 채점', '내 답 입력')) { $('#mine')?.focus(); return; }
       }
-    } finally { grading = false; }
-    if (!kt.isConnected || !S.run?.done.includes(sess) || !isCurrent()) return;
-    // 이전 버전에서 이어 온 답안에도 저장 전에 안정적인 ID를 남깁니다.
-    // 성적 저장 직후 브라우저가 닫혀도 같은 기록을 두 번 추가하지 않습니다.
-    if (typeof sess.recordId !== 'string' || !sess.recordId) {
-      sess.recordId = newRecordId();
-      if (!saveRun(true)) { delete sess.recordId; toast('임시 답안을 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.'); return; }
+    if(!gradeCurrent())return;
+    if(gradeInput()!==expectedInput)return keepDraft('채점 입력이 바뀌었습니다. 다시 확인한 뒤 채점해 주세요.');
+    let source=ledgerNow(),state=stateFor(source);
+    if(state.kind==='unreadable')return keepDraft('시험 기록 원본을 확인할 수 없어 채점 입력을 유지합니다. 데이터 관리에서 원본을 확인해 주세요.');
+    if(state.kind==='committed')return finishExisting(state.record);
+    let recordId=sess.recordId;
+    if(state.kind==='collision'){
+      const signature=state.signature;
+      if(!await ask('같은 저장 번호의 다른 시험 또는 삭제 기록이 있습니다. 현재 답안을 새 기록으로 저장하시겠습니까? 기존 기록은 바꾸지 않습니다.','새 기록에 저장','계속 채점'))return;
+      if(!gradeCurrent())return;
+      if(gradeInput()!==expectedInput)return keepDraft('채점 입력이 바뀌었습니다. 다시 확인한 뒤 채점해 주세요.');
+      source=ledgerNow();state=stateFor(source);
+      if(state.kind!=='collision'||state.signature!==signature)return keepDraft('기존 시험 기록이 그사이 바뀌었습니다. 답안을 유지했습니다. 다시 확인한 뒤 채점해 주세요.');
+      recordId=null;
     }
-    const existing = recs().find(r => r.id === sess.recordId);
-    if (existing) { sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(existing, true); focusGradeTitle(existing); window.scrollTo(0, 0); return; }
-    if (!only) store.set(keyId, { key, pts });
+    // Only an explicit grade action can allocate a replacement ID. Always
+    // prove the generated ID is free in the exact ledger and this run.
+    if(typeof recordId!=='string'||!recordId){
+      const occupied=new Set([...source.ledger.rows.map(r=>r?.id),...(Array.isArray(source.deleted)?source.deleted:[]),...gradeRun.queue.map(q=>q?.recordId)].filter(v=>typeof v==='string'||Number.isSafeInteger(v)).map(String));
+      for(let i=0;i<8;i++){const candidate=newRecordId();if(!occupied.has(candidate)){recordId=candidate;break;}}
+      if(!recordId)return keepDraft('새 기록 번호를 만들지 못했습니다. 답안을 유지했습니다. 다시 시도해 주세요.');
+    }
     let got = 0, right = 0; const wrong = [];
     for (let q = 1; q <= spec.q; q++) {
       const a = normAns(mine[q]), k = normAns(key[q]);
@@ -418,7 +438,7 @@ export function score() {
     }
     if (own) got = pointCents(own);
     const basis = !only ? '' : own ? '직접 입력한 점수입니다.' : std() ? '연습용 기본 배점으로 계산한 점수입니다. 문제지 배점과 다를 수 있습니다.' : '입력한 배점으로 계산한 점수입니다.';
-    const rec = { id: sess.recordId, date: day, ...(Number.isSafeInteger(sess.t0)&&sess.t0>0?{examAt:sess.t0}:{}), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
+    const rec = { id: recordId, date: day, ...(Number.isSafeInteger(sess.t0)&&sess.t0>0?{examAt:sess.t0}:{}), type: S.run.mode, title: $('#ttl').value.trim() || sess.title,
       subject: sess.title, choice: sess.choice, score: got / 100, max, right, total: spec.q, wrong,
       grade: +grade || null, used: Math.round(sess.used || 0), edits: sess.edits, pace: pace(sess.tm, spec.q) };
     if (rec.type === 'suneung') rec.sys = S.run.cfg?.sys === 'y27' ? 'y27' : 'y28';
@@ -440,12 +460,29 @@ export function score() {
       for (let q = 1; q <= spec.q; q++) { const s = normAns(sess.strip?.[q] ?? ''), o = normAns(mine[q]);
         if ((s || o) && s !== o && !sameAns(s, o)) rec.mis.push({ q, s: s || '-', o: o || '-', lost: sameAns(s, key[q]) ? pointCents(pts[q]) / 100 : 0, ...(short.includes(q) ? { short: true } : {}) }); }
     }
-    if (!store.set('records', [...recs(), rec], { durable: true })) {
-      remember();
-      toast('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
-      return;
+    // Persist the exact intended score evidence before writing the record.
+    // A crash after the record write can then be distinguished from an ID
+    // collision, without placing any candidate details into the ledger.
+    const receipt=gradeCommitReceipt(rec);
+    if(!receipt)return keepDraft('채점 결과를 확인하지 못했습니다. 답안을 유지했습니다.');
+    const oldId=sess.recordId,oldReceipt=sess.gradeCommitReceipt;
+    sess.recordId=recordId;sess.gradeCommitReceipt=receipt;
+    if(!remember()){
+      if(oldId===undefined)delete sess.recordId;else sess.recordId=oldId;
+      if(oldReceipt===undefined)delete sess.gradeCommitReceipt;else sess.gradeCommitReceipt=oldReceipt;
+      saveRun(true);
+      return toast('임시 답안을 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
     }
+    if(!gradeCurrent())return;
+    const latest=ledgerNow(),finalState=stateFor(latest);
+    if(finalState.kind==='committed')return finishExisting(finalState.record);
+    if(finalState.kind!=='available')return keepDraft('시험 기록이 바뀌었거나 원본을 읽을 수 없습니다. 채점 입력을 유지했습니다.');
+    if(!store.set('records',[...latest.ledger.rows,rec],{durable:true}))return keepDraft('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
+    // Answer-key cache is ancillary. The score must be durable before the
+    // draft is cleared or the previous answer cache replaced.
+    if(!only)store.set(keyId,{key,pts});
     sess.saved = true; delete sess.gradeDraft; saveRun(true); resultView(rec, true, basis); focusGradeTitle(rec); window.scrollTo(0, 0);
+    }finally{grading=false;}
   };
   // 시험지로 만든 OMR은 정답·배점이 이미 저장돼 있어서 바로 자동 채점해요
   if (sess.ce && !paper) $('#grade-btn').click();

@@ -2,7 +2,8 @@ import {validDay} from '../lib/calendar-day.js';
 import { inspectCandidate } from './candidate.js';
 import { validInkStroke } from '../lib/paper.js';
 import { go } from '../core/router.js';
-import { normAns } from '../lib/exam-record.js';
+import { normAns,rawRecordLedger } from '../lib/exam-record.js';
+import { gradeCommitState } from './grade-commit.js';
 import { S, setSys } from '../core/state.js';
 import { ask, toast } from '../core/ui.js';
 import { store } from '../core/store.js';
@@ -78,10 +79,9 @@ export function restoreRun(x, onInvalid = () => {}) {
   const completed = r.queue.slice(0, r.i).filter(q => q && !q.brk);
   r.done = completed.slice(0, r.done?.length ?? completed.length);
   // 기록 저장은 성공했는데 임시 답안 정리만 실패한 경우가 있습니다.
-  // 같은 교시 ID가 기록(또는 삭제 목록)에 있으면 다시 채점하지 않습니다.
-  const rows = store.get('records', []), deleted = store.get('deleted', []);
-  const committed = new Set([...(Array.isArray(rows) ? rows.map(v => v?.id) : []), ...(Array.isArray(deleted) ? deleted : [])]);
-  for (const q of r.done) if (typeof q.recordId === 'string' && q.recordId && committed.has(q.recordId)) { q.saved = true; delete q.gradeDraft; }
+  // 같은 교시의 확정 성적 근거가 일치할 때만 다시 채점하지 않습니다. ID 충돌이나 삭제 번호만으로는 답안을 지우지 않습니다.
+  const ledger=rawRecordLedger(store),deleted=store.get('deleted',[]);
+  for(const q of r.done)if(gradeCommitState(r,q,ledger,deleted).kind==='committed'){q.saved=true;delete q.gradeDraft;}
   // 시각을 정해 둔 시간표는 6시간 넘게 닫아 두어도 아직 끝나지 않은 교시가 있으면 그 교시부터 이어 봅니다.
   // 이미 지난 교시는 시험 화면이 건너뜁니다.
   const upcoming = age < KEEP_MS && r.queue.slice(r.i).some(q => !q.brk && !q.saved && validStamp(stamp(q.at)) && stamp(q.at) + Number(q.spec?.min) * 60000 > Date.now());

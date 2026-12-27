@@ -51,6 +51,20 @@ export function replayFor(r) {
 // 기록의 명시적인 문항 유형을 우선하며, 오래된 수능 수학 기록은 당시 배열을 사용합니다.
 export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known : r?.subject === '수학' && subjectSpec(r.sys === 'y27' ? 'y27' : 'y28', 'math', r.mathLayout).short.includes(+q);
 
+// The display reader is intentionally forgiving. Mutating a saved ledger
+// must instead preserve its exact rows, including old and unreadable entries.
+export function rawRecordLedger(source){
+  const unavailable={ok:false,rows:null},key='md.records';
+  try{
+    const disk=localStorage.getItem(key);
+    if(disk!==null&&!Array.isArray(JSON.parse(disk)))return unavailable;
+    const snapshot=source.snapshot(k=>k===key);
+    if(!Object.hasOwn(snapshot,key))return disk===null?{ok:true,rows:[]}:unavailable;
+    const rows=JSON.parse(snapshot[key]);
+    return Array.isArray(rows)?{ok:true,rows}:unavailable;
+  }catch{return unavailable;}
+}
+
 // Numeric grade evidence: a missing historical field is not a fabricated
 // zero or 100-point denominator. Explicit impossible values are invalid.
 const scoreAbsent=v=>v==null||v==='';
