@@ -67,6 +67,26 @@ try {
   assert.equal(await p.locator('.note').count(), 1);
   assert.deepEqual(await read('noteF'), saved);
 
+  // 상태와 과목별로 고른 버튼이 한 개이고, 실제 선택과 접근성 트리가 일치해야 합니다.
+  const checkPicked = async (selector, count) => {
+    const states = await p.locator(selector).evaluateAll(nodes => nodes.map(b => [b.classList.contains('on'), b.getAttribute('aria-pressed')]));
+    assert.equal(states.length, count);
+    assert.equal(states.filter(([on]) => on).length, 1);
+    for (const [on, pressed] of states) assert.equal(pressed, String(on));
+  };
+  await checkPicked('[data-st]', 3);
+  await checkPicked('[data-s]', 4);
+  for (const [label, value] of [['단원', '단원 1'], ['유형', '계산 실수']]) {
+    assert.equal(await p.getByRole('combobox', { name: label, exact: true }).inputValue(), value);
+  }
+  await seed({ records: [...records, record('d', '한국사')], notes });
+  const subjects = p.getByRole('combobox', { name: '과목', exact: true });
+  await subjects.selectOption('한국사');
+  assert.equal(await subjects.inputValue(), '한국사');
+  assert.equal(await subjects.evaluate(el => el === document.activeElement), true);
+  assert.equal(await p.locator('.note').count(), 1);
+  assert.equal(await p.locator('.note').getAttribute('data-id'), 'd:1');
+
   // 필터 밖 문항이 남으면 오늘 풀 수 있는 목록으로 이어집니다.
   await seed({ records: [first, record('b', '수학')], noteF: { st: 'due', r: 'a' } });
   assert.match(await plan.innerText(), /오늘 복습 1문항/);
@@ -95,7 +115,9 @@ try {
   }
   const photo = { id: 'p', date: '2026-12-30', due: '2026-12-31', subject: '수학', title: '가상 문제', k: '3', mc: true, ai: '풀이', status: 'open', tries: 0 };
   await seed({ photoNotes: [photo] });
+  await checkPicked('[data-st]', 4);
   await p.click('[data-next=photo]');
+  await checkPicked('[data-st]', 4);
   await p.waitForSelector('[data-pid=p] [data-try="3"]');
   assert.deepEqual(await read('photoNotes'), [photo]);
   assert.deepEqual(errors, []);

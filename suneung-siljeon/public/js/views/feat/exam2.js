@@ -2,7 +2,7 @@
 // 화면: ex-target 목표까지 몇 문항, ex-mistake 실수 유형 체크, ex-dday 시험 전날·당일 체크리스트, ex-compare 시험 비교
 // 저장 키: ex.target, ex.mistake, ex.dday
 import { latestComparable, orderedRecords,hasVerifiedScore,sameExam,recordCountEvidence,COUNT_UNCONFIRMED } from '../../lib/exam-record.js';
-import {eachWrongNumber} from '../../lib/note-record.js';
+import { recordWrongNumbers } from '../../lib/note-record.js';
 import { targetMax } from '../../widgets/stats.js';
 export function register(api) {
   const { store, app, $, $$, esc, icon, head, toast, ask, recs, goalsData, today, fmt, num, isObj, isDay, dayText } = api;
@@ -276,6 +276,53 @@ export function register(api) {
   }
 
   // ═════════ 6. 시험 비교 ═════════
+  function goalReview(records, reference) {
+    if (reference.type === 'suneung') {
+      if (!['y27', 'y28'].includes(reference.sys)) return '';
+      if (reference.sys === 'y27' && ['국어', '수학'].includes(reference.subject) && !reference.choice) return '';
+    } else if (reference.type !== 'naesin') return '';
+    if (!records.some(r => arr(r.cp).length && sameExam(reference, r))) return '';
+    // recs()는 잘못된 날짜와 빠진 오답 목록을 보정하므로 원본도 확인합니다.
+    const raw = new Map(), skipped = obj(store.get('statSkip', {})), end = today(), start = api.addDays(end, -29);
+    for (const r of arr(store.get('records', []))) {
+      if (!isObj(r) || !['string', 'number'].includes(typeof r.id)) continue;
+      const id = String(r.id);
+      if (id.trim()) raw.set(id, raw.has(id) ? null : r);
+    }
+    const groups = new Map();
+    for (const row of records.slice().reverse()) {
+      const r = raw.get(String(row.id));
+      if (!r || r.id !== row.id || r.subject !== row.subject || skipped[r.id] === true || !sameExam(reference, row)) continue;
+      if (!isDay(r.date) || r.date < start || r.date > end || (r.choice != null && typeof r.choice !== 'string')) continue;
+      if (!Array.isArray(r.cp) || !Array.isArray(r.wrong) || !Number.isSafeInteger(r.used) || !Number.isSafeInteger(r.limit) || r.used > r.limit) continue;
+      const { total, right } = recordCountEvidence(r), wrong = recordWrongNumbers(r);
+      if (right === null || wrong.length !== r.wrong.length || wrong.length + right !== total) continue;
+      // 한 시험에 같은 목표가 여러 번 들어가도 한 번만 세고, 결과가 충돌하면 빼요.
+      const goals = new Map();
+      for (const c of r.cp) {
+        if (!Number.isInteger(c?.q) || c.q < 1 || c.q > total) continue;
+        if (!Number.isSafeInteger(c.min) || c.min < 1 || c.min * 60 >= r.limit || c.min * 60 > r.used) continue;
+        const key = [c.q, c.min, r.limit].join('/');
+        goals.set(key, goals.has(key) && goals.get(key)?.ok !== c.ok ? null : c);
+      }
+      for (const [key, c] of goals) {
+        if (typeof c?.ok !== 'boolean') continue;
+        if (!groups.has(key)) groups.set(key, []);
+        const rows = groups.get(key);
+        if (rows.length < 4) rows.push({ q: c.q, min: c.min, ok: c.ok, date: r.date, misses: wrong.filter(n => n <= c.q).length });
+      }
+    }
+    // 최근에 측정한 목표 중 두 번 이상 응시한 첫 목표를 날짜순으로 보여 줍니다.
+    const rows = [...groups.values()].find(list => list.length >= 2);
+    if (!rows) return '';
+    const { q, min } = rows[0];
+    return `<section class="card ex-recap" aria-labelledby="exc-goal">
+      <h3 id="exc-goal">${min}분 안에 ${q}번 도달 · ${rows.length}회 중 ${rows.filter(r => r.ok).length}회</h3>
+      <p class="ex-note">B와 같은 구성 · 최근 30일 중 최대 4회 · 앞 ${q}문항의 최종 오답 수</p>
+      <ol>${rows.reverse().map(r => `<li><time datetime="${r.date}">${dayText(r.date)}</time><b class="${r.ok ? 'ex-okt' : ''}">${r.ok ? '도달' : '미도달'}</b><span>오답 ${r.misses}개</span></li>`).join('')}</ol>
+      <p class="muted ex-foot">목표 시각까지 답을 표시한 가장 뒤 문항 번호가 기준입니다. 건너뛴 문항이 있어도 도달로 셉니다.</p>
+    </section>`;
+  }
   let cmp = { s: '', a: '', b: '' };
   function compareView() {
     const M = bySubject(); const subs = Object.keys(M).filter(s => M[s].length >= 2).sort((x, y) => (lastOf(M[y]).date > lastOf(M[x]).date ? 1 : -1));
@@ -295,8 +342,7 @@ export function register(api) {
     const row = (label, a, b, d, good, unit = '') => `<tr><th scope="row">${label}</th><td class="ex-num">${a}</td><td class="ex-num">${b}</td><td class="ex-num ${d == null || Math.abs(d) < 0.05 ? '' : (d > 0) === good ? 'ex-okt' : 'ex-bad'}">${d == null ? '-' : sign(d) + unit}</td></tr>`;
     // The same bounded, canonical question identities as the wrong-note list.
     // A leading zero or a duplicated legacy row is not a separate mistake.
-    const wrongNumbers=r=>{const out=new Set();eachWrongNumber(r,(_,q)=>out.add(q),false);return out;};
-    const wa=wrongNumbers(A),wb=wrongNumbers(B);
+    const wa = new Set(recordWrongNumbers(A)), wb = new Set(recordWrongNumbers(B));
     const both = [...wa].filter(q => wb.has(q)), onlyA = [...wa].filter(q => !wb.has(q)), onlyB = [...wb].filter(q => !wa.has(q));
     const ca=recordCountEvidence(A),cb=recordCountEvidence(B),knownTotal=ca.total!==null&&cb.total!==null,comparableWrong=knownTotal&&sameExam(A,B);
     const changedWrong=wa.size!==A.wrong.length||wb.size!==B.wrong.length;
@@ -314,6 +360,7 @@ export function register(api) {
         ${row('틀린 수',wa.size,wb.size,comparableWrong?wb.size-wa.size:null,false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
+      ${goalReview(L, B)}
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
         <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.${!comparableWrong?' 시험 조건이 다르거나 문항 수가 확인되지 않아 번호 겹침은 단순 참고이며 틀린 수 차이는 계산하지 않습니다.':''}${changedWrong?' 중복되거나 범위를 벗어난 번호는 제외했습니다.':''}${!knownTotal?' 문항 수 미확인 기록은 1~200번의 확인 가능한 번호만 표시합니다.':''}</p></div>

@@ -37,7 +37,6 @@ function emptyNotes(all, open, done, st, photos, td) {
     const active = photos.filter(w => w.status === 'open').length;
     return action(active ? `사진 풀이 ${active}문항` : `해결한 사진 풀이 ${photos.length}문항`, '사진 풀이 보기', 'photo');
   }
-  if (photos.length) return action(`사진 풀이 ${photos.length}문항`, '사진 풀이 보기', 'photo');
   return action(`해결한 오답 ${done}문항`, '해결 문항 보기', 'done');
 }
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요

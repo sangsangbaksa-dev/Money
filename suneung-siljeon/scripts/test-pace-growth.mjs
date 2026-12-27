@@ -1,0 +1,80 @@
+// 합성 채점 기록으로 같은 구간 목표의 도달 여부와 앞 문항 오답만 비교합니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const browser = await chromium.launch(), errors = [];
+const day = n => new Date(Date.now() - n * 864e5).toLocaleDateString('sv');
+const goal = { q: 15, min: 30, ok: true };
+const rec = (id, ago, wrong, extra = {}) => ({
+  id, date: day(ago), subject: '국어', type: 'suneung', sys: 'y27', choice: '언어와 매체',
+  score: 100 - wrong.length * 2, max: 100, total: 45, right: 45 - wrong.length,
+  wrong: wrong.map(q => ({ q, a: '1', k: '2' })), limit: 4800, used: 4400, cp: [goal], ...extra
+});
+const rows = [
+  rec('b', 0, ['01', 15, 16], { cp: [goal, goal] }),
+  rec('old', 8, [1, 2, 3]), rec('a', 1, [17], { cp: [{ ...goal, ok: false }] }),
+  rec('earlier', 7, [11]), rec('middle', 4, [1, 2, 4, 10])
+];
+try {
+  const p = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+  p.on('pageerror', e => errors.push(e.message));
+  await p.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    if (url.pathname === '/js/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'export const CONFIG={};' });
+    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    return file.startsWith(root) ? route.fulfill({ path: file }) : route.abort();
+  });
+  await p.addInitScript(rows => {
+    localStorage.setItem('md.records', JSON.stringify(rows));
+    localStorage.setItem('md.seenWelcome', 'true');
+    localStorage.setItem('md.statSkip', JSON.stringify({ skip: true }));
+  }, rows);
+  await p.goto('http://localhost/#ex-compare');
+  await p.waitForSelector('.ex-cmp');
+  const review = p.locator('.ex-recap');
+  const redraw = async records => {
+    await p.evaluate(records => {
+      localStorage.setItem('md.records', JSON.stringify(records));
+      location.hash = 'home';
+    }, records);
+    await p.waitForSelector('#quick-go');
+    await p.evaluate(() => { location.hash = 'ex-compare'; });
+    await p.waitForSelector('.ex-cmp');
+  };
+  assert.match(await review.innerText(), /30분 안에 15번 도달 · 4회 중 3회/);
+  assert.deepEqual(await review.locator('li span').allTextContents(), ['오답 1개', '오답 4개', '오답 0개', '오답 2개']);
+  assert.deepEqual(await review.locator('li b').allTextContents(), ['도달', '도달', '미도달', '도달']);
+  for (const width of [195, 360, 768, 1280]) {
+    await p.setViewportSize({ width, height: 900 });
+    await p.emulateMedia({ colorScheme: width === 360 || width === 1280 ? 'dark' : 'light' });
+    assert.ok(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), width + 'px');
+    if (process.env.PACE_SHOTS) await review.screenshot({ path: path.join(process.env.PACE_SHOTS, width + '.png') });
+  }
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('md.records'))), rows);
+  const bad = [
+    { cp: [] }, { cp: [{ ...goal, ok: 1 }] }, { cp: [goal, { ...goal, ok: false }] },
+    { cp: [{ ...goal, q: 16 }] }, { cp: [{ ...goal, min: 31 }] },
+    { limit: null }, { used: 1799 }, { used: 5000 }, { right: null }, { right: 44, wrong: [] },
+    { wrong: [{ q: 99 }] }, { wrong: [{ q: 1 }, { q: '01' }], right: 43 },
+    { wrong: null, right: 45 }, { score: null }, { date: day(30) }, { date: '잘못된 날짜' },
+    { sys: 'y28' }, { id: 'other-choice', choice: '화법과 작문' }, { total: 44, right: 43 }, { mathLayout: 'sample28' },
+    { id: 'skip' }, { id: 'same' }, { id: 'same' }
+  ].map((extra, i) => rec('bad-' + i, 2, [1], extra));
+  await redraw([...bad, rows[0]]);
+  assert.equal(await review.count(), 0, '비교할 수 있는 회차가 한 번뿐입니다');
+  await redraw([...bad, rows[0], rec('edge', 29, [])]);
+  assert.match(await review.innerText(), /2회 중 2회/);
+  await p.selectOption('#exc-b', 'other-choice');
+  assert.equal(await review.count(), 0, 'B와 선택 과목이 같은 기록만 비교합니다');
+  await p.click('#exc-swap');
+  assert.equal(await p.locator('.ex-ov').count(), 1);
+  assert.deepEqual(errors, []);
+  console.log('PACE REVIEW OK · 30일, 최근 4회, 구간 도달·오답, 선택 과목과 미확인 기록 제외');
+} finally {
+  await browser.close();
+}
