@@ -52,7 +52,7 @@ const digitName = (q, label) => /^id(\d)$/.test(q) ? `수험번호 ${+q[2] + 1}�
 // 수능 답안지에는 자리마다 있는 숫자만 인쇄돼 있습니다(수험번호 일부 자리, 단답형 백의 자리 0).
 export function digitCol(q, sess, label, real = false) {
   const m = sess.marks[q] || [], ds = !real ? '0123456789' : /^id\d$/.test(q) ? ID_DIGITS[+q[2]] : /_0$/.test(q) ? '123456789' : '0123456789';
-  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<input class="wr" id="w${q}" data-id-text="${q.slice(2)}" inputmode="numeric" maxlength="8" value="${writtenDigits(sess)[+q.slice(2)]}" aria-label="수험번호 ${+q.slice(2) + 1}번째 숫자 기재">` : ''}${[...ds].map(Number).map(d => `<button type="button" style="--d:${d}" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-pressed="${m.includes(d)}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
+  return `<div class="dcol"><i>${label}</i>${/^id\d$/.test(q) ? `<input class="wr" id="w${q}" data-id-text="${q.slice(2)}" inputmode="numeric" value="${writtenDigits(sess)[+q.slice(2)]}" aria-label="수험번호 ${+q.slice(2) + 1}번째 숫자 기재">` : ''}${[...ds].map(Number).map(d => `<button type="button" style="--d:${d}" class="b d ${m.includes(d) ? 'on' : ''}" data-q="${q}" data-v="${d}" aria-pressed="${m.includes(d)}" aria-label="${digitName(q, label)} ${d}">${d}</button>`).join('')}</div>`;
 }
 // 칩 전체가 버튼 하나예요 (버튼 안에 버튼을 두지 않음). 동그라미 .b가 data-q/v와 on 표시를 가져요
 export const chipMark = (q, k, t, sess) => { const on = (sess.marks[q] || []).includes(k); return `<button type="button" class="chip" aria-pressed="${on}"><span class="b ${on ? 'on' : ''}" data-q="${q}" data-v="${k}" aria-hidden="true"></span>${esc(t)}</button>`; };

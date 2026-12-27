@@ -17,6 +17,11 @@ export function eachWrongNumber(record,visit,withAliases=true){
     seen.add(q);visit(w,q,aliases?.get(q)??[]);
   }
 }
+// Read-only number presentation/export uses exactly the same identities as
+// the wrong-note list, without rewriting the raw record.
+export function recordWrongNumbers(record){
+  const numbers=[];eachWrongNumber(record,(_,q)=>numbers.push(q),false);return numbers.sort((a,b)=>a-b);
+}
 const EMPTY={};
 // Index legacy key suffixes once for bulk reads. A previously restored record
 // may already have numeric q even while its saved note still uses '01'.
