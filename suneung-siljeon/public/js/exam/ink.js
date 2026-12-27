@@ -13,10 +13,12 @@ export function bindInk(el, sess, save) {
   $$('[data-ink]', el).forEach(box => {
     const k = box.dataset.ink, [w, h] = SIZE[k];
     box.insertAdjacentHTML('beforeend', `<svg class="ink-layer" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"></svg>`);
-    const svg = box.lastElementChild; let now = null, line = null;
+    const svg = box.lastElementChild; let now = null, line = null, surface = null;
     paint(svg, strokes(sess, k));
     const add = e => {
-      const r = svg.getBoundingClientRect(), clamp = (v, m) => Math.round(Math.max(0, Math.min(m, v)) * 10) / 10;
+      // 현재 획은 처음 닿은 화면 좌표계에 맞춰요. 새 긴급 안내가 시계 높이를
+      // 바꾸더라도 안내를 늦추거나 펜의 세로 좌표를 왜곡하지 않습니다.
+      const r = surface, clamp = (v, m) => Math.round(Math.max(0, Math.min(m, v)) * 10) / 10;
       const x = clamp((e.clientX - r.left) / r.width * w, w), y = clamp((e.clientY - r.top) / r.height * h, h), n = now.length;
       if (n && Math.hypot(x - now[n - 2], y - now[n - 1]) < .8) return;
       now.push(x, y); line.setAttribute('d', path(now));
@@ -24,12 +26,12 @@ export function bindInk(el, sess, save) {
     svg.onpointerdown = e => {
       if (now || strokes(sess, k).reduce((n, p) => n + p.length, 0) > MAX) return;
       e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch {}
-      now = []; line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); svg.append(line); add(e);
+      surface = svg.getBoundingClientRect(); now = []; svg.setAttribute('data-ink-active', ''); line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); svg.append(line); add(e);
     };
     svg.onpointermove = e => { if (now) for (const p of e.getCoalescedEvents?.() || [e]) add(p); };
-    svg.onpointerup = svg.onpointercancel = () => {
+    svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = () => {
       if (!now) return;
-      const ink = sess.idInk ||= {}; (ink[k] = strokes(sess, k)).push(now); now = null; save();
+      const ink = sess.idInk ||= {}; (ink[k] = strokes(sess, k)).push(now); now = null; surface = null; svg.removeAttribute('data-ink-active'); save();
     };
   });
 }

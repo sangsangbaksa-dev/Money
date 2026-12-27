@@ -67,7 +67,32 @@ try {
  assert.equal(await p.locator('#omr .r .b.on').count(),12);
  // 성명·필적란에 손이나 펜으로 씁니다. 획은 진행 중인 답안에만 남습니다.
  await p.click('[data-jump=id]');await p.click('#omr-pen');
- for(const k of ['hw','nm']){const r=await p.locator(`[data-ink=${k}]`).boundingBox();await p.mouse.move(r.x+r.width*.2,r.y+r.height*.5);await p.mouse.down();for(let i=1;i<12;i++)await p.mouse.move(r.x+r.width*(.2+i*.03),r.y+r.height*(.5+(i%2?.15:-.15)));await p.mouse.up();}
+ // 실제 알림이 닫힐 때 시계 높이가 바뀌고, 좌표를 먼저 읽은 마우스는 다른
+ // 입력칸에 내려갈 수 있습니다. 알림 종료 및 SVG의 안정된 실제 히트 영역을 기다려요.
+ const inkPoint=async k=>{
+   await p.locator('#exam-notice').waitFor({state:'hidden'});
+   const handle=await p.waitForFunction(async k=>{
+     const svg=document.querySelector(`[data-ink=${k}] .ink-layer`);
+     if(!svg||!document.querySelector('#omr')?.hasAttribute('data-pen'))return false;
+     const get=()=>{const r=svg.getBoundingClientRect(),x=r.x+r.width*.2,y=r.y+r.height*.5;
+       return svg.contains(document.elementFromPoint(x,y))?{x:r.x,y:r.y,width:r.width,height:r.height}:null;};
+     const a=get();if(!a)return false;
+     await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+     const b=get();
+     return b&&Object.keys(a).every(key=>Math.abs(a[key]-b[key])<.5)?b:false;
+   },k);
+   try{return await handle.jsonValue();}finally{await handle.dispose();}
+ };
+ for(const k of ['hw','nm']){
+   const r=await inkPoint(k);
+   await p.mouse.move(r.x+r.width*.2,r.y+r.height*.5);await p.mouse.down();
+   for(let i=1;i<12;i++)await p.mouse.move(r.x+r.width*(.2+i*.03),r.y+r.height*(.5+(i%2?.15:-.15)));
+   await p.mouse.up();
+   assert.equal(await p.locator(`[data-ink=${k}] .ink-layer path`).count(),1,`${k}: 손글씨가 답안지에 남지 않음`);
+   const points=await p.evaluate(async k=>{const {S}=await import('/js/core/state.js');const raw=JSON.parse(localStorage.getItem('md.examRun'));return [S.curSess.idInk?.[k]?.[0],raw.run.queue[raw.run.i].idInk?.[k]?.[0]];},k);
+   assert.ok(points[0]?.length>=4,`${k}: 한 점이 아니라 실제 획이 남아야 합니다`);
+   assert.deepEqual(points[1],points[0],`${k}: 저장된 획이 화면에서 그린 획과 다름`);
+ }
  assert.equal(await p.locator('.ink-layer path').count(),2,'손글씨가 답안지에 남지 않음');
  assert.deepEqual(await p.evaluate(async()=>{const {S}=await import('/js/core/state.js'),{identityGaps}=await import('/js/exam/candidate.js');return [Object.keys(S.curSess.idInk).sort(),identityGaps(S.curSess)];}),[['hw','nm'],'수험번호, 수험번호 마킹, 문형']);
  assert.equal(await p.evaluate(async()=>(await import('/js/core/state.js')).S.curSess.ink),undefined,'시험지 필기와 같은 자리에 저장하면 안 됨');
