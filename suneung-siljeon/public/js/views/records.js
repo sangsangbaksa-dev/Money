@@ -87,11 +87,11 @@ export function records() {
   </section>
 `}
   <h3 class="mt">시험 기록</h3>
-  <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r=>{const wrong=recordWrongNumbers(r),count=recordCountEvidence(r),unknownWrong=!wrong.length&&(r.wrong.length>0||count.right!==null&&count.right<count.total);return `
+  <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r=>{const wrong=recordWrongNumbers(r),count=recordCountEvidence(r),unknownWrong=!wrong.length&&(r.wrong.length>0||count.right===null||count.right<count.total);return `
     <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${hasVerifiedScore(r)?`${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r)?'':deltaPill(rs,r)}`:`<small>${SCORE_UNCONFIRMED}</small>`}</strong></summary>
     <p class="muted">${[recordCountEvidence(r).status==='verified'?`${esc(recordCountEvidence(r).right)}/${esc(recordCountEvidence(r).total)} 맞음`:COUNT_UNCONFIRMED, r.used > 0 && fmt(r.used), hasVerifiedScore(r)&&gradeText(r)&&esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
-    ${wrong.length?`<p class="wl">틀린 번호 ${esc(wrong.join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p>${wrong.length!==r.wrong.length?'<p class="muted small">중복되거나 범위를 벗어난 번호는 표시하지 않습니다.</p>':''}<button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>`:unknownWrong?'<p class="muted">틀린 번호 확인 필요</p>':''}
+    ${wrong.length?`<p class="wl">틀린 번호 ${esc(wrong.join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p>${wrong.length!==r.wrong.length?'<p class="muted small">중복되거나 범위를 벗어난 번호는 표시하지 않습니다.</p>':''}<button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>`:unknownWrong?'<p class="muted">오답 번호 확인 필요</p>':''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
     <div data-cut="${esc(r.id)}"></div>
     <div class="recfoot"><button class="link" data-skip="${esc(r.id)}">${isSkipped(r) ? '통계에 다시 넣기' : '통계에서 빼기'}</button><button class="link danger" data-del="${esc(r.id)}">기록 지우기</button></div></details>`;}).join('')}${all.length > shown ? `<button class="btn" id="rmore">${Math.min(PAGE, all.length - shown)}개 더 보기 · 남은 ${all.length - shown}개</button>` : ''}</div>
@@ -206,8 +206,8 @@ export function weakplanPayload(R) {
 // 3회 전: 가장 최근 시험의 틀린 번호와 다음에 할 일
 function nextSteps(r) {
   const numbers=recordWrongNumbers(r),qs=numbers.join(', '),count=recordCountEvidence(r);
-  const unknownWrong=!qs&&(r.wrong.length>0||count.right!==null&&count.right<count.total);
-  return `<section class="card nextsteps"><h3>틀린 번호</h3><p class="wrongnums">${qs?esc(qs):unknownWrong?'확인 필요':'없음'}</p><p class="muted">같은 구성의 시험 3회부터 자주 틀리는 구간과 유형을 보여 줍니다.</p>
+  const unknownWrong=!qs&&(r.wrong.length>0||count.right===null||count.right<count.total);
+  return `<section class="card nextsteps"><h3>틀린 번호</h3><p class="wrongnums">${qs?esc(qs):unknownWrong?'오답 번호 확인 필요':'없음'}</p><p class="muted">같은 구성의 시험 3회부터 자주 틀리는 구간과 유형을 보여 줍니다.</p>
     <div class="row">${qs ? `<button class="btn pri" data-renote="${esc(r.id)}">오답 다시 풀기</button>` : ''}<button class="btn${qs ? '' : ' pri'}" data-go="setup">다음 시험</button></div></section>`;
 }
 const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['report', '종합 성적 리포트'], ['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
