@@ -59,24 +59,29 @@ export function register(api) {
     // 저장 전에 다른 화면에 다녀와도 적던 글이 남게 날짜별로 기기에만 담아 둬요
     // 적는 사이 다른 기기에서 그날 글이 바뀌었으면(base가 다름) 저장된 글을 보이고, 적던 글은 was로 옮겨 따로 보여 줘요
     const base = JSON.stringify([cur.p || '', cur.r || '']), some = v => isObj(v) && [v.p, v.r].some(x => String(x ?? '').trim());
-    const drafts = () => obj('diaryDraft'), putDraft = v => { const m = drafts(); if (v) m[day] = v; else delete m[day]; store.set('diaryDraft', m); };
-    const dropDraft = () => { const was = drafts()[day]?.was; putDraft(was && { was }); };
+    const form=$('.lf-form'),owner=accountGuard(),live=()=>form.isConnected&&owner();
+    const value=()=>[$('#lfdP').value,$('#lfdR').value],savedBase=()=>{const d=diaryData()[day]||{};return JSON.stringify([d.p||'',d.r||'']);};
+    const writable=()=>{try{const disk=localStorage.getItem('md.lf.diary');if(disk!==null&&!isObj(JSON.parse(disk)))return false;const snap=store.snapshot(k=>k==='md.lf.diary');return !Object.hasOwn(snap,'md.lf.diary')||isObj(JSON.parse(snap['md.lf.diary']));}catch{return false;}};
+    const drafts = () => obj('diaryDraft'), putDraft = v => { if(!live())return;const m = {...drafts()}; if (v) m[day] = v; else delete m[day]; store.set('diaryDraft', m); };
+    const dropDraft = () => { const draft=drafts()[day];if(isObj(draft)&&'base'in draft&&JSON.stringify([String(draft.p??''),String(draft.r??'')])!==JSON.stringify(value()))return;const was=draft?.was;putDraft(was&&{was}); };
     let kept = drafts()[day];
     if (isObj(kept) && 'base' in kept && kept.base !== base) { kept = some(kept) ? { was: { p: kept.p, r: kept.r } } : kept.was && { was: kept.was }; putDraft(kept); }
     if (isObj(kept) && 'base' in kept) { $('#lfdP').value = String(kept.p ?? ''); $('#lfdR').value = String(kept.r ?? ''); }
-    const keep = () => { const was = drafts()[day]?.was; putDraft({ p: $('#lfdP').value, r: $('#lfdR').value, base, ...(was && { was }) }); };
+    const keep = () => { if(!live())return;const was = drafts()[day]?.was; putDraft({ p: $('#lfdP').value, r: $('#lfdR').value, base, ...(was && { was }) }); };
     $$('#lfdP, #lfdR').forEach(x => { x.oninput = keep; });
     const was = kept?.was, other = Object.keys(drafts()).filter(d => d !== day && isDay(d) && dayDiff(d) <= 0 && (some(drafts()[d]) || some(drafts()[d]?.was))).sort().pop();
     if (some(was)) {
       $('.lf-form').insertAdjacentHTML('beforeend', `<div id="lfdWas"><p class="muted lf-small">이 기기에서 적다 만 글: ${esc([was.p, was.r].filter(Boolean).join(' / '))}</p><div class="lf-actions"><button class="btn" id="lfdWdrop">버리기</button><button class="btn" id="lfdWuse">이 글로 바꾸기</button></div></div>`);
-      const end = () => { const m = { ...drafts()[day] }; delete m.was; putDraft('base' in m && m); $('#lfdWas')?.remove(); };
+      const end = () => { if(!live())return;const m = { ...drafts()[day] }; delete m.was; putDraft('base' in m && m); $('#lfdWas')?.remove(); };
       $('#lfdWdrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) end(); };
       $('#lfdWuse').onclick = () => { $('#lfdP').value = String(was.p ?? ''); $('#lfdR').value = String(was.r ?? ''); keep(); end(); $('#lfdP').focus(); };
     } else if (other) $('.lf-form').insertAdjacentHTML('beforeend', `<button class="link" id="lfdOther">${dayText(other)}에 적다 만 글이 있습니다</button>`);
     if ($('#lfdOther')) $('#lfdOther').onclick = () => open(other);
     // 적던 글을 저장하기 전에 다른 날을 열면 말없이 사라지지 않게 물어봐요
     const open = async d => {
-      if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (i) i.value = day; return; }
+      if(!live())return;
+      if ($$('#lfdP, #lfdR').some(x => x.value !== x.defaultValue) && !await ask('저장하지 않은 글이 있습니다. 버리고 넘어가시겠습니까?', '버리기')) { const i = $('#lfdDay'); if (live()&&i) i.value = day; return; }
+      if(!live())return;
       dropDraft(); diaryView(d); window.scrollTo({ top: 0 });
     };
     const list = () => {
@@ -90,14 +95,40 @@ export function register(api) {
     };
     list();
     $('#lfdDay').onchange = e => { if (isDay(e.target.value)) open(e.target.value); };
-    $('#lfdSave').onclick = () => {
-      const p = $('#lfdP').value.trim().slice(0, 100), r = $('#lfdR').value.trim().slice(0, 100);
-      if (!p && !r) { toast('다짐이나 회고 중 하나는 적어 주세요'); return; }
-      const all = obj('lf.diary'); all[day] = { p, r, at: Date.now() }; store.set('lf.diary', all); dropDraft(); toast('저장했습니다.'); diaryView(day);
+    let editing=false;
+    const failed=()=>toast('다짐·회고를 저장하지 못했습니다. 입력한 글을 유지합니다. 저장 공간 또는 데이터 상태를 확인해 주세요.');
+    $('#lfdSave').onclick = async () => {
+      if(editing||!live())return;
+      editing=true;
+      try{
+        const original=value(),p=original[0].trim().slice(0,100),r=original[1].trim().slice(0,100);
+        if(!p&&!r)return toast('다짐이나 회고 중 하나는 적어 주세요');
+        const shown=savedBase(),desired=JSON.stringify([p,r]);
+        if(shown!==base&&shown!==desired){
+          keep(); // the other tab may already have cleared its own saved draft
+          if(!await ask('다른 화면에서 오늘 글이 바뀌었습니다. 이 화면의 다짐·회고로 바꾸시겠습니까?','바꾸기'))return;
+        }
+        if(!live())return;
+        if(savedBase()!==shown||JSON.stringify(value())!==JSON.stringify(original))return toast('확인하는 동안 글이 바뀌었습니다. 작성한 글은 남아 있으니 다시 확인해 주세요.');
+        const all={...obj('lf.diary'),[day]:{p,r,at:Date.now()}};
+        if(!writable()||!store.set('lf.diary',all,{durable:true}))return failed();
+        dropDraft();toast('저장했습니다.');diaryView(day);
+      }finally{editing=false;}
     };
     ['#lfdP', '#lfdR'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#lfdSave').click(); });
     const del = $('#lfdDel');
-    if (del) del.onclick = async () => { if (!await ask(`${dayText(day)}의 글을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.diary'); delete all[day]; store.set('lf.diary', all); dropDraft(); diaryView(day); };
+    if(del)del.onclick=async()=>{
+      if(editing||!live())return;
+      editing=true;
+      try{
+        const seen=savedBase();if(seen!==base)return toast('다른 화면에서 글이 바뀌었습니다. 기록을 다시 열어 주세요.');
+        if(!await ask(`${dayText(day)}의 글을 삭제하시겠습니까?`,'지우기')||!live())return;
+        if(savedBase()!==seen)return toast('다른 화면에서 글이 바뀌어 삭제하지 않았습니다.');
+        const all={...obj('lf.diary')};delete all[day];
+        if(!writable()||!store.set('lf.diary',all,{durable:true}))return failed();
+        dropDraft();diaryView(day);
+      }finally{editing=false;}
+    };
     const qi = $('#lfdQ'); if (qi) qi.oninput = () => { dState.q = qi.value; dState.n = 20; list(); };
     $$('.lf-back [data-dday]').forEach(b => b.onclick = () => open(b.dataset.dday));
   }

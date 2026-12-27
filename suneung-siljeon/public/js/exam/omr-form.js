@@ -75,9 +75,9 @@ const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox 
 
 function identity(kind, sess, title, year) {
   const spec = sess.spec, right = SHEETS[kind].right;
-  let h = at(80, 68, 445, 98, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
-    + at(80, 110, right + 14, 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
-    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜을 사용하여 수험번호란과 옆란을 표기</p><span><i class="b"></i></span>`)
+  let h = at(80, 68, 465, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
+    + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
+    + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생은 표기하지 말 것.)</small></b><p>검은색 컴퓨터용 사인펜으로 수험번호란과 옆란 표기</p><span><i class="b"></i></span>`)
     + at(84, 260, right, 292, 'snote', `※ 문제지 표지에 안내된 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 반드시 기재하여야 합니다.`)
     + at(80, 294, right, 366, 'hwbox', `<i>필&emsp;적<br>확인란</i><div class="hwin" data-ink="hw"><textarea id="hw" rows="2" maxlength="60" aria-label="필적확인 문구" aria-required="true">${esc(sess.hw || '')}</textarea></div>`)
     + at(80, 374, 310, 416, 'namebox candidate-name', `<div class="nr"><i>성 명</i><div class="nmin" data-ink="nm"><input id="nm" maxlength="10" value="${esc(sess.name ?? '')}" aria-label="성명" aria-required="true"></div></div>`)
@@ -99,7 +99,9 @@ function timing(kind, right, sess) {
   return `<div class="ftime" aria-hidden="true">${top.map(x => box(x, 31, 10, 19)).join('')}${box(64, 1023, 10, 17)}${box(1325, 1023, 10, 17)}${range(0, nth - 1).map(i => box(1325, 981 - 21.1 * i, 10, 17)).join('')}${
     range(0, nth - 1).map(i => box(246 + 50.4 * i, 8, 38, 5, 'e') + box(8, 542 + 50.4 * i, 4, 38, 'e') + box(1386, 542 + 50.4 * i, 4, 38, 'e')).join('')}</div>`;
 }
-const NOTE = '<p>※ 답안지 작성(표기)은 <u>반드시 검은색 컴퓨터용 사인펜만을 사용</u>하고, 연필 또는 샤프 등의 필기구를 절대 사용하지 마십시오.</p><p>※ 뒷면의 &lt;수험생 준수사항&gt;을 숙지하여야 하며, 이를 준수하지 않을 경우 불이익을 받을 수 있습니다.</p>';
+// The two-line instruction area is fixed by the practice sheet layout. Keep
+// the same caution in concise Korean so text never covers the answer bubbles.
+const NOTE = '<p>※ <u>검은색 컴퓨터용 사인펜만 사용</u>하십시오. 연필·샤프 사용 금지.</p><p>※ 뒷면의 수험생 준수사항을 확인하십시오. 위반 시 불이익을 받을 수 있습니다.</p>';
 
 /** 수능 답안지의 안쪽. only='id'면 왼쪽 인적사항만 그립니다(옮겨 적기 전). */
 export function realForm(sess, { sub, title, year, hint, val, only }) {
