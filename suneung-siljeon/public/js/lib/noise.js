@@ -113,11 +113,12 @@ async function openingReady() {
   await within(loading, 160);
   if (have()) return;
   // 첫 방문에서 160ms 안에 디코딩을 마치지 못하면, 실제 녹음이 도착하는 동안
-  // 약 1초만 더 기다립니다. 안내방송과 시험 시계는 별도로 진행합니다.
+  // 디코딩이 느린 기기도 고려해 전체 약 1.55초까지만 기다립니다.
+  // 안내방송과 시험 시계는 별도로 진행하며, 그 이후 도착한 소리는 첫 장에 사용하지 않습니다.
   const first = Promise.any(FILES.paper.map(n => Promise.resolve(pending[n]).then(() => {
     if (!bufs[n]) throw new Error('page unavailable');
   }))).catch(() => {});
-  await within(first, 900);
+  await within(first, 1390);
   // 동시에 도착하는 녹음을 조금 더 받아 한 가지 소리를 반복하지 않도록 합니다.
   if (have()) await within(loading, 60);
 }
