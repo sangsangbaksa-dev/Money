@@ -675,7 +675,7 @@ input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 }}
 
 /* 타이포 */
-body{line-height:1.55;font-feature-settings:"ss06" 1;text-rendering:optimizeLegibility;background:var(--bg)}
+body{line-height:1.55;text-rendering:optimizeLegibility;background:var(--bg)}
 h1,h2,h3,h4{line-height:1.28;letter-spacing:-.022em}
 .ptitle h1{font-size:var(--fs-h1);letter-spacing:-.03em;line-height:1.2}
 .ptitle p,.muted{line-height:1.6}
