@@ -4,7 +4,7 @@ import { ask, icon, toast } from '../core/ui.js';
 import { hm, today } from '../core/util.js';
 import { num } from '../domain/model.js';
 import * as acct from '../lib/account.js';
-import { accountGuard } from '../lib/account-task.js';
+import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 
 // ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
 export const AI_LIMIT = 10, PLUS_AI = 40;
@@ -55,41 +55,127 @@ export function thinkStart() {
     if (!closed) { closed = true; d.classList.add('out'); setTimeout(() => d.remove(), 220); }
   };
 }
+// Serialize only the shared local read/modify/write after a reply. The
+// network calls themselves remain independent and can finish in parallel.
+async function commitReply(current,signal,write){
+  const live=()=>current()&&!signal?.aborted;
+  if(!live())return true;
+  let locks;try{locks=globalThis.navigator?.locks;}catch{}
+  if(typeof locks?.request!=='function'||typeof AbortController==='undefined')return live()?write():true;
+  const control=new AbortController(),stop=()=>control.abort(),timer=setTimeout(stop,1500);
+  signal?.addEventListener('abort',stop,{once:true});if(signal?.aborted)stop();
+  let entered=false;
+  try{
+    return await locks.request('suneung-ai-use-commit-v1',{mode:'exclusive',signal:control.signal},()=>{
+      entered=true;return live()&&!control.signal.aborted?write():true;
+    });
+  }catch(e){
+    // Unsupported browsers keep the old best-effort path. Never write
+    // outside a timed-out lock, or repeat a callback that already ran.
+    if(!entered&&!control.signal.aborted&&live()&&['SecurityError','NotSupportedError','TypeError'].includes(e?.name))return write();
+    return false;
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+}
+// The existing synchronous cache key remains compatible with photo retry
+// deletion, but only an exact strong owner/request proof can reuse a reply.
+async function requestProof(kind,serialized,owner,actor){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([1,kind,owner,actor,serialized])));
+    return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+  }catch{return null;}
+}
+function cachedReply(ck,proof){
+  if(!proof)return null;
+  const cache=store.get('aiCache',{}),x=cache&&Object.hasOwn(cache,ck)?cache[ck]:null;
+  return x?.proof===proof&&x.j&&typeof x.j==='object'&&!Array.isArray(x.j)&&Object.keys(x.j).length&&!x.j.check&&!x.j.cut&&Number.isFinite(x.at)&&x.at<=Date.now()&&Date.now()-x.at<7*864e5?x.j:null;
+}
+const abortError=()=>new DOMException('AI request cancelled or timed out','AbortError');
+function interruptible(promise,signal){
+  if(!signal)return promise;
+  return new Promise((resolve,reject)=>{
+    const stop=()=>{signal.removeEventListener('abort',stop);reject(abortError());};
+    if(signal.aborted){stop();Promise.resolve(promise).catch(()=>{});return;}
+    signal.addEventListener('abort',stop,{once:true});
+    Promise.resolve(promise).then(v=>{signal.removeEventListener('abort',stop);resolve(v);},e=>{signal.removeEventListener('abort',stop);reject(e);});
+  });
+}
+async function withRequestLock(proof,signal,run){
+  let locks;try{locks=globalThis.navigator?.locks;}catch{}
+  if(!proof||!signal||typeof locks?.request!=='function')return run();
+  let entered=false;
+  try{return await interruptible(locks.request('suneung-ai-request-v1:'+proof,{mode:'exclusive',signal},()=>{entered=true;return run();}),signal);}
+  catch(e){
+    if(!entered&&!signal.aborted&&['SecurityError','NotSupportedError','TypeError'].includes(e?.name))return run();
+    throw e;
+  }
+}
 export async function askAI(kind, payload, btn) {
-  const guard = accountGuard(), actor = acct.currentUser()?.id ?? null;
-  const current = () => guard() && (acct.currentUser()?.id ?? null) === actor;
-  const ck = aiKey(kind, payload), cache = store.get('aiCache', {}), hit = cache[ck];
-  if (!(hit && Date.now() - hit.at < 7 * 864e5) && !aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else if (isPlus()) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else { noteCapHit(); offer(capMsg(Math.max(AI_LIMIT, aiUsed())), 'ai'); } return null; }
+  const guard = accountGuard(), actor = acct.currentUser()?.id ?? null, owner=accountOwnerTag();
+  let invalidated=false;
+  const current = () => !invalidated&&guard() && (acct.currentUser()?.id ?? null) === actor;
+  let serialized,snapshot,ck;
+  try{serialized=JSON.stringify(payload);snapshot=JSON.parse(serialized);ck=aiKey(kind,snapshot);}catch{return null;}
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 실전쌤이 생각 중'; }
   const thought = thinkStart();
   let ok = false;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const cancel = () => { if (!current()) { controller?.abort(); thought(true); } };
+  const cancel = e => { if(e?.type==='storage'&&(e.key===null||e.key==='md.owner'&&e.oldValue!==e.newValue))invalidated=true; if (!current()) { controller?.abort(); thought(true); } };
   for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.addEventListener?.(event, cancel);
-  const timeout = setTimeout(() => controller?.abort(), 30000);
-  try {
-    if (hit && Date.now() - hit.at < 7 * 864e5) { await thought(); ok = true; return current() ? hit.j : null; }
-    const tk = await acct.accessToken();
-    if (!current()) return null;
+  const timeout = setTimeout(() => controller?.abort(), 30000),signal=controller?.signal;
+  const checkLive=()=>{if(signal?.aborted)throw abortError();return current();};
+  let proof=null;
+  const network=async()=>{
+    if(!checkLive())return null;
+    // Recheck durable storage after the previous same-request tab releases.
+    const cached=cachedReply(ck,proof);if(cached)return cached;
+    if (!aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else if (isPlus()) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else { noteCapHit(); offer(capMsg(Math.max(AI_LIMIT, aiUsed())), 'ai'); } return null; }
+    const tk = await interruptible(acct.accessToken(),signal);
+    if (!checkLive()) return null;
     const headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
-    const r = await fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) });
-    const j = await r.json().catch(() => null);
-    if (!current()) return null;
+    const requestDay=today();
+    const r = await interruptible(fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload:snapshot, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) }),signal);
+    const j = await interruptible(r.json().catch(() => null),signal);
+    if (!checkLive()) return null;
     // api가 아예 없는 곳(로컬 등)은 404, 그 밖에 읽지 못한 응답은 잠깐의 문제로 봐요
     if (!j) throw [404, 405, 501].includes(r.status) ? new Error('off') : Object.assign(new Error('지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
     // 무료 사용자에게는 숫자와 다시 쓰는 시각이 들어간 플러스 안내 창을 보여 줘요. 전체 한도('all')면 짧은 알림 그대로예요
     if (r.status === 429 && j.reason === 'user') {
-      const u = store.get('aiUse', { d: '', n: 0 }), used = Math.max(aiCap(), u.d === today() ? num(u.n) : 0);
-      store.set('aiUse', { d: today(), n: used });
-      if (!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
+      let used=aiCap();
+      const saved=await commitReply(current,controller?.signal,()=>{
+        if(requestDay!==today())return true;
+        const u=store.get('aiUse',{d:'',n:0});used=Math.max(aiCap(),u.d===requestDay?num(u.n):0);
+        return store.set('aiUse',{d:requestDay,n:used},{durable:true})===true;
+      });
+      if(!current())return null;
+      if(!saved)toast('AI 이용 횟수를 이 기기에 저장하지 못했습니다. 서버 한도가 적용됩니다.');
+      if (requestDay===today()&&!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
     }
     if (!r.ok) throw Object.assign(new Error(j.error || '실전쌤이 답변하지 못했습니다'), { http: 1 });
     if (typeof j !== 'object' || Array.isArray(j) || !Object.keys(j).length) throw Object.assign(new Error('답변이 비어 있습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
-    const u = store.get('aiUse', { d: '', n: 0 }); store.set('aiUse', { d: today(), n: (u.d === today() ? u.n : 0) + (j.cached ? 0 : 1) });
-    const now = store.get('aiCache', {}); if (!j.check && !j.cut) now[ck] = { at: Date.now(), j }; // 확인이 필요하거나 잘린 답은 남기지 않아서, 다시 누르면 새로 받아요. 기다리는 동안 다른 답이 먼저 왔을 수 있어서 다시 읽어요
-    const ks = Object.keys(now).sort((a, b) => num(now[a]?.at) - num(now[b]?.at)); while (ks.length > 40) delete now[ks.shift()];
-    store.set('aiCache', now);
+    const saved=await commitReply(current,controller?.signal,()=>{
+      let counted=true;
+      // A late previous-day response does not consume the new day's count.
+      if(!j.cached&&requestDay===today()){
+        const u=store.get('aiUse',{d:'',n:0}),n=u.d===requestDay&&Number.isSafeInteger(u.n)&&u.n>=0?u.n:0;
+        counted=store.set('aiUse',{d:requestDay,n:n+1},{durable:true})===true;
+      }
+      if(proof){
+        const raw=store.get('aiCache',{}),now=raw&&typeof raw==='object'&&!Array.isArray(raw)?{...raw}:{};
+        if(!j.check&&!j.cut)now[ck]={at:Date.now(),proof,j};
+        const ks=Object.keys(now).sort((a,b)=>num(now[a]?.at)-num(now[b]?.at));while(ks.length>40)delete now[ks.shift()];
+        store.set('aiCache',now);
+      }
+      return counted;
+    });
+    if(!current())return null;
+    if(!saved&&!j.cached)toast('AI 이용 횟수를 이 기기에 저장하지 못했습니다. 서버 한도가 적용됩니다.');
+    return j;
+  };
+  try {
+    proof=kind==='mental'?null:await interruptible(requestProof(kind,serialized,owner,actor),signal);
+    if(!checkLive())return null;
+    const hit=cachedReply(ck,proof),j=hit??await withRequestLock(proof,signal,network);
+    if(!j||!current())return null;
     ok = true; await thought();
     return current() ? j : null;
   } catch (e) {

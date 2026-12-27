@@ -3,8 +3,16 @@
 export function rawStudyLedger(source,key){
   try{
     if(typeof localStorage!=='undefined'){
-      const raw=localStorage.getItem('md.'+key),disk=raw===null?null:JSON.parse(raw);
-      if(disk!==null&&!Array.isArray(disk))return null;
+      const raw=localStorage.getItem('md.'+key);
+      // The missing key and a persisted JSON null are different evidence.
+      // store.get() deliberately converts JSON null to its default value.
+      if(raw!==null&&!Array.isArray(JSON.parse(raw)))return null;
+    }
+    if(typeof source.snapshot==='function'){
+      const name='md.'+key,snapshot=source.snapshot(k=>k===name);
+      if(Object.hasOwn(snapshot,name)){
+        const exact=JSON.parse(snapshot[name]);return Array.isArray(exact)?exact:null;
+      }
     }
     const live=source.get(key,[]);return Array.isArray(live)?live:null;
   }catch{return null;}

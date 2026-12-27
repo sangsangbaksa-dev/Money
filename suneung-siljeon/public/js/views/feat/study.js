@@ -182,7 +182,8 @@ export function register(api) {
     const snapshot=JSON.stringify([r,nx]);
     const stillShown=()=>screenOwner()&&curView()==='st-pomo'&&JSON.stringify([prun(),store.get('st.pomoNext',null)])===snapshot;
     const refreshTimer=()=>{if(screenOwner()&&curView()==='st-pomo'){pomoView();toast('다른 화면에서 타이머가 바뀌었습니다. 현재 타이머를 확인해 주세요.');}};
-    const tl = pomoLog().filter(x => x.date === t), tSec = tl.reduce((a, x) => a + x.sec, 0), tCnt = tl.filter(x => x.full).length;
+    const evidence=api.studyEvidence?.()[1],pomoUnknown=!!evidence&&(evidence.allUnknown||evidence.unknownDays.has(t));
+    const tl = (evidence?evidence.rows:pomoLog()).filter(x => x.date === t), tSec = tl.reduce((a, x) => a + x.sec, 0), tCnt = tl.filter(x => x.full).length;
     const phase = r ? r.phase : (isObj(nx) && PNAME[nx.phase] ? nx.phase : 'focus'), cycle = r ? r.cycle : (isObj(nx) && num(nx.cycle)) || 1;
     const pname = PNAME[phase];
     const total = r ? r.dur : (phase === 'focus' ? s.focus : phase === 'long' ? s.long : s.brk) * 60;
@@ -202,8 +203,9 @@ export function register(api) {
       </div>
       <div class="card">
         <div class="ch"><h3>오늘 뽀모도로</h3></div>
-        ${tl.length ? `<div class="st-kv"><div><span>완료</span><b>${tCnt}회</b></div><div><span>집중 시간</span><b>${hm(tSec)}</b></div></div>
-        <div class="st-dots" aria-label="오늘 완료 ${tCnt}회">${Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('')}</div>` : '<p class="muted st-sm">오늘 기록이 아직 없습니다.</p>'}
+        ${pomoUnknown?'<p class="muted" role="status">집중 기록 일부 미확인 · 확인된 기록만 표시합니다. <button class="link" data-go="lf-backup">원본 확인</button></p>':''}
+        ${tl.length ? `<div class="st-kv"><div><span>완료</span><b>${pomoUnknown?'확인 ':''}${tCnt}회</b></div><div><span>집중 시간</span><b>${pomoUnknown?'확인 ':''}${hm(tSec)}</b></div></div>
+        <div class="st-dots" aria-label="오늘 ${pomoUnknown?'확인된 ':''}완료 ${tCnt}회">${Array.from({ length: Math.min(tCnt, 24) }, () => '<i></i>').join('')}</div>` :pomoUnknown?'':'<p class="muted st-sm">오늘 기록이 아직 없습니다.</p>'}
         ${tl.length ? `<div class="st-plist">${tl.slice(-6).reverse().map(x => `<div><span>${new Date(num(x.at) || Date.now()).toTimeString().slice(0, 5)} · ${esc(subjOf(x))}</span><b>${hm(x.sec)}${x.full ? '' : ' <small>중간 저장</small>'}</b></div>`).join('')}</div>` : ''}
         <details class="st-det" ${r ? '' : 'open'}><summary>시간 설정</summary>
           <form id="st-pset" class="st-psetf">

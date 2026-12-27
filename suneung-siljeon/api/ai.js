@@ -1,6 +1,7 @@
 // 수능실전 AI 서버 함수 (Vercel). 구글 Gemini API 무료 등급을 씁니다.
 // 키는 Vercel 환경 변수 GEMINI_API_KEY 에만 둡니다. 페이지 코드에는 절대 넣지 않아요.
 import { createHash } from 'node:crypto';
+import {isIP} from 'node:net';
 import { MISREAD, RETEST_ERR, academyJob, runRetest } from './_academy.js';
 import { checkSolve, deep, piSign, plainText, readAnswer, readJson, trimText } from './_answer.js';
 import { MORE_EMPTY, buildMore, cleanLesson, clip, isMath, j } from './_kinds.js';
@@ -24,6 +25,9 @@ const PER_IP = +process.env.AI_PER_IP || 60;
 // 학생이 쓰는 AI를 끄는 스위치. '1'일 때만 끄고, 값이 없으면 아무것도 달라지지 않아요.
 // 토큰 속 계정 종류(user_metadata.kind)는 본인이 고를 수 있어 믿지 않아요. 학원 화면에서만 보내는 요청이고 로그인이 확인된 것만 열어 둬요
 const STUDENT_OFF = (process.env.AI_STUDENT_OFF || '').trim() === '1', ACADEMY = new Set(['qtag', 'misread', 'retest', 'lesson']);
+// Exam records, uploaded files and personalized study content are not
+// globally reusable answers. Keep the existing generic concept/quiz memo.
+const PRIVATE = new Set([...ACADEMY,'omrscan','photosolve','explain','similar','follow','review','diagnose','coach','pacecoach','mistakes','weakplan','plan','reflect','essay','summary','cards','course','vocab']);
 const OFF_MSG = '실전쌤은 지금 점검 중입니다. 채점과 오답노트는 그대로 쓸 수 있습니다.';
 const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배까지
 // 계정 서버가 있는 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰을 계정 서버에 보내 확인해요. 앱이 보낸 '플러스' 말이나 uid는 믿지 않아요
@@ -289,11 +293,17 @@ export default async function handler(req, res) {
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
   const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null, keyOnly: keyScan(payload.keyOnly) } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
-  // 상담 문구와 답변은 사람 사이에서 공유하는 서버 메모에 넣지 않아요.
-  const ck = kind === 'mental' ? null : createHash('sha256').update(JSON.stringify([MODEL,kind,ACADEMY.has(kind)?me.id:null,keyPayload])).digest('hex');
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const privateInput=PRIVATE.has(kind)||!!payload.image;
+  // Verify current account evidence before private memo lookup. Guest
+  // sessions may reuse exact replies only within their own bounded device
+  // identity/address; an unavailable account check is never cache evidence.
+  if(privateInput)me??=await whoIs(req);
+  const guestId=typeof uid==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(uid)?uid:null;
+  const scope=privateInput?(me?.id?['user',me.id]:!me?.lost&&guestId&&isIP(ip)?['guest',guestId,ip]:null):null;
+  const ck=kind==='mental'||privateInput&&!scope?null:createHash('sha256').update(JSON.stringify([MODEL,kind,scope,keyPayload])).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   me??=await whoIs(req);
   const userCap = me.pro ? PLUS_PER_USER : PER_USER, who = me.id ? `u:${me.id}` : `g:${clip(uid, 20)}|${ip}`;
   const blocked = allow(who, userCap, me.id ? null : ip, me.lost), day0 = box.day;
