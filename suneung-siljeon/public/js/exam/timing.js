@@ -35,8 +35,8 @@ export function eventDue(sess, elapsed) {
 
 // 쉬는 시간에 다음 과목의 예비·준비 시간을 포함합니다. 자동 전환은 이전 종료령을
 // 기준으로 삼고, 답안지를 일찍 제출했다면 제출한 때부터 쉬는 시간을 셉니다.
-export function breakTimes(run, item, next) {
-  const prev = run.queue[run.i - 1], now = Date.now();
+export function breakTimes(run, item, next, now = Date.now()) {
+  const prev = run.queue[run.i - 1];
   const duration = prev?.spec?.min * 60000;
   // 기존 답안에는 used만 있고 새 답안에는 실제 제출 시각도 있습니다.
   // 초기 쉬는 시간 저장 직전 새로고침됐어도 다시 전체 휴식 시간을 부여하지 않습니다.
@@ -46,6 +46,60 @@ export function breakTimes(run, item, next) {
   const lead = next ? prepSeconds(next.key, next.at && run.cfg.prep !== 'in' ? { ...run.cfg, prep: 'pre' } : run.cfg) * 1000 : 0;
   const end = item.end ??= next?.at ? next.at - lead : start + Math.max(0, item.min * 60000 - lead);
   return { end, nextStart: next?.at ?? end + lead };
+}
+
+// 직접 시작한 하루 시험도 저장된 본령 또는 쉬는 시간 끝 시각이 있으면
+// 같은 일정의 남은 교시 종료 시각을 복원할 수 있습니다. 저장본에는 손대지 않습니다.
+export function relativeScheduleEnd(run, savedAt) {
+  const q = run.queue, initial = run.i;
+  if (run.mode !== 'suneung' || run.real || !['day', 'day5', 'fourth'].includes(run.cfg.scope) ||
+      q.length > 13 || !q[initial] || q.slice(initial).some(x => x.at != null || x.saved)) return null;
+  const stamp = v => typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+  const valid = v => Number.isFinite(v) && v >= 0 && v <= 8640000000000000;
+  const minutes = x => Number.isFinite(x?.spec?.min) && x.spec.min > 0 && x.spec.min <= 300 ? x.spec.min : null;
+  let prev, start, last;
+  if (!q[initial].brk) {
+    start = stamp(q[initial].t0);
+    if (!valid(start) || start > savedAt) return null; // 본령 전·시작 시각 없음은 기존 만료 규칙
+  }
+  for (let i = initial; i < q.length; i++) {
+    const item = q[i];
+    if (item.brk) {
+      const next = q[i + 1];
+      if (!next || next.brk || !Number.isFinite(item.min) || item.min < 0 || item.min > 300) return null;
+      // 이미 들어온 쉬는 시간만 저장된 끝 시각을 씁니다. 앞으로의 휴식은
+      // 직전 교시가 원래 종료되는 시각으로 계산해 지금 시각에서 새 시간을 만들지 않습니다.
+      const entered = i === initial, savedEnd = stamp(item.end);
+      if (item.end != null && (!entered || !valid(savedEnd) || savedEnd > savedAt + item.min * 60000)) return null;
+      if (entered) {
+        const p = q[i - 1], t0 = stamp(p?.t0), min = minutes(p);
+        const known = valid(t0) && t0 <= savedAt && min != null;
+        if (!known && item.end == null) return null;
+        if (known && item.end != null && savedEnd < t0) return null;
+        if (known) {
+          // 초기 쉬는 시간 화면이 아직 저장되지 않았다면 실제 제출 시각/사용 시간,
+          // 또는 이미 끝난 본령만 정확한 기준이 될 수 있습니다.
+          const submitted = valid(p.endedAt) && p.endedAt >= t0 && p.endedAt <= savedAt;
+          const used = Number.isFinite(p.used) && p.used >= 0 && p.used <= min * 60 && t0 + p.used * 1000 <= savedAt;
+          if (item.end == null && !submitted && !used && t0 + min * 60000 > savedAt) return null;
+          prev = { t0, spec: { min }, ...(submitted ? { endedAt: p.endedAt } : used ? { used: p.used } : {}) };
+        }
+      } else if (!prev) return null;
+      const copy = { ...item, ...(item.end != null ? { end: savedEnd } : {}) };
+      const anchorNow = entered ? savedAt : prev.t0 + prev.spec.min * 60000;
+      ({ nextStart: start } = breakTimes({ ...run, queue: [prev, copy, next], i: 1 }, copy, next, anchorNow));
+      if (!valid(start)) return null;
+      prev = null;
+    } else {
+      const min = minutes(item);
+      if (!valid(start) || min == null || (i !== initial && item.t0 != null)) return null;
+      last = start + min * 60000;
+      if (!valid(last)) return null;
+      prev = { t0: start, spec: { min } };
+      start = undefined;
+    }
+  }
+  return last ?? null;
 }
 
 // 구간 시간은 실제로 누른 두 시각 사이입니다. 시작 번호는 직전 구간의

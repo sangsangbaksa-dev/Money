@@ -11,6 +11,7 @@ import { esc } from '../core/util.js';
 import { naesinSpec, subjectSpec } from '../domain/data.js';
 import { isCurrent, ownRun, saveRun, startOwner, hasDraftProblem, canExportDraftProblem, exportDraftProblem } from './draft.js';
 import { customSpec } from './scan.js';
+import { relativeScheduleEnd } from './timing.js';
 import { accountGuard } from '../lib/account-task.js';
 
 // ───────── 보던 시험·채점 안 한 답안 되살리기 ─────────
@@ -82,9 +83,11 @@ export function restoreRun(x, onInvalid = () => {}) {
   // 같은 교시의 확정 성적 근거가 일치할 때만 다시 채점하지 않습니다. ID 충돌이나 삭제 번호만으로는 답안을 지우지 않습니다.
   const ledger=rawRecordLedger(store),deleted=store.get('deleted',[]);
   for(const q of r.done)if(gradeCommitState(r,q,ledger,deleted).kind==='committed'){q.saved=true;delete q.gradeDraft;}
-  // 시각을 정해 둔 시간표는 6시간 넘게 닫아 두어도 아직 끝나지 않은 교시가 있으면 그 교시부터 이어 봅니다.
-  // 이미 지난 교시는 시험 화면이 건너뜁니다.
-  const upcoming = age < KEEP_MS && r.queue.slice(r.i).some(q => !q.brk && !q.saved && validStamp(stamp(q.at)) && stamp(q.at) + Number(q.spec?.min) * 60000 > Date.now());
+  // 시각을 정해 둔 시간표나 저장된 시각으로 이어지는 하루 시험은 6시간 넘게 닫아 두어도
+  // 아직 끝나지 않은 교시가 있으면 이어 봅니다. 이미 지난 교시는 시험 화면이 건너뜁니다.
+  const now = Date.now();
+  const upcoming = age >= LIVE_MS && age < KEEP_MS && (r.queue.slice(r.i).some(q => !q.brk && !q.saved && validStamp(stamp(q.at)) && stamp(q.at) + Number(q.spec?.min) * 60000 > now) ||
+    (r.mode === 'suneung' && ['day','day5','fourth'].includes(r.cfg.scope) && relativeScheduleEnd(r, at) > now));
   if (!(age < LIVE_MS) && !upcoming) {
     const q = r.queue[r.i], start = stamp(q?.t0);
     // 오래 닫아 둔 시험은 남은 교시를 새로 시작하지 않되, 이미 시작한 교시의
