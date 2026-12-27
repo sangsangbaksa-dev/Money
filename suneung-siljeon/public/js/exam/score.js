@@ -6,7 +6,7 @@ import { ask, head, toast } from '../core/ui.js';
 import { $, $$, addDays, app, circ, esc, fmt, rich, today, ymd } from '../core/util.js';
 import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './score-input.js';
 import { bindKeySource, keySourceMarkup } from './score-file.js';
-import { layoutCheck } from '../domain/answer-key.js';
+import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
@@ -133,7 +133,7 @@ export function score() {
   let resetKey, resetMine, repad = null;
   const remember = () => {
     if (sess.saved || !S.run?.done.includes(sess) || !kt.isConnected) return false;
-    sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkWarnings: { ...bulkWarnings }, mode: gradeMode, wrong: [...picks], layout: { ...layout }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
+    sess.gradeDraft = { key, pts, mine, bulkSeen: { key: resetKey?.snapshot(), mine: resetMine?.snapshot() }, bulkRaw: { key: resetKey?.raw(), mine: resetMine?.raw() }, bulkWarnings: { ...bulkWarnings }, mode: gradeMode, wrong: [...picks], layout: { ...layout }, fields: Object.fromEntries(fields.map(id => [id, $('#' + id).value])) };
     return saveRun(true);
   };
   $('.card.form').addEventListener('input', remember);
@@ -216,22 +216,24 @@ export function score() {
     if (found) layout[k] = found; else delete layout[k];
     paintLayout();
   };
-  resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key, onRead: read('key') });
-  resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine, onRead: read('mine') }) : null;
-  // 붙여 넣은 원래 표는 배열을 바꿀 때 다시 읽어야 해서 따로 들고 있어요. 칸 전체가 그 글일 때만 써요(앞부분을 직접 친 경우는 칸의 글 그대로)
-  const raws = {}, flat = v => String(v ?? '').replace(/\s+/g, ' ').trim();
-  const whole = (k, el) => (el && raws[k] != null && flat(raws[k]) === flat(el.value) ? raws[k] : el?.value ?? '');
-  for (const [id, k] of [['paste', 'key'], ['mine', 'mine']]) {
-    const el = $('#' + id); if (!el) continue;
-    el.addEventListener('paste', e => { const v = e.clipboardData?.getData('text') || ''; if (v && v.length <= 8000) raws[k] = v; });
-  }
-  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice, guard: gradeEditGuard, fill: text => { raws.key = text; resetKey.apply(text); return std(); } });
+  resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key, restoredRaw: draft?.bulkRaw?.key, onRead: read('key') });
+  resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine, restoredRaw: draft?.bulkRaw?.mine, onRead: read('mine') }) : null;
+  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice, guard: gradeEditGuard, fill: text => { resetKey.apply(text); return std(); } });
   paintLayout();
   if (paper) repad = bindPad({ spec, mine, changed: q => { const el = $(`#kt [data-m="${q}"]`); if (el) el.value = mine[q]; checked('mine'); remember(); } });
   $('#layoutswap').onclick = () => {
     const to = spec.mathLayout === 'sample28' ? 'practice' : 'sample28';
     $('#paste').onchange?.(); $('#mine')?.onchange?.();
-    const texts = { paste: whole('key', $('#paste')), mine: whole('mine', $('#mine')) };
+    const texts = { paste: resetKey.raw() ?? $('#paste').value, mine: resetMine?.raw() ?? $('#mine')?.value ?? '' };
+    // 옛 임시 저장본에 원래 표가 없어서 새 배열에서 읽을 수 없는 경우, 답을 잃지 않게 변경을 보류합니다.
+    for (const [id, text] of Object.entries(texts)) {
+      if (!text.trim()) continue;
+      const parsed = parseKey(text, other);
+      if (parsed.why || !Object.keys(parsed.key).length) {
+        toast('원래 표를 새 배열에서 읽을 수 없습니다. 줄과 빈 칸을 유지해 다시 붙여 넣거나, 입력칸을 비운 뒤 배열을 바꿔 주세요.');
+        $('#' + id)?.focus(); return;
+      }
+    }
     const lost = [], lostKey = [];
     // 붙여 넣은 글에서 읽은 값 말고 표에서 직접 넣은 정답·배점·내 답은 번호대로 가져가요
     const seenKey = resetKey.snapshot() || {}, seenMine = resetMine?.snapshot() || {}, hand = { key: {}, pts: {}, mine: {} };
@@ -306,14 +308,14 @@ export function score() {
     const allowed=gradeEditGuard();
     if (keyEdited()&&!await ask('입력한 정답을 지우고 배점을 기본값으로 되돌리시겠습니까? 내 답은 남습니다.','초기화')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) { key[q] = ''; pts[q] = spec.defaultPts(q); }
-    delete layout.key; delete raws.key; paintLayout();
+    delete layout.key; paintLayout();
     resetKey(); msg.textContent = '정답과 배점을 초기화했습니다. 내 답은 유지했습니다.'; draw(); remember(); $('#paste').focus();
   };
   $('#mineclear')?.addEventListener('click', async () => {
     const allowed=gradeEditGuard();
     if (mineEdited()&&!await ask('입력한 내 답을 지우시겠습니까? 정답과 배점은 남습니다.','지우기')||!allowed()) return;
     for (let q = 1; q <= spec.q; q++) mine[q] = '';
-    delete layout.mine; delete raws.mine; paintLayout();
+    delete layout.mine; paintLayout();
     resetMine(); $('#minemsg').textContent = '내 답을 비웠습니다.'; repad?.first(); draw(); remember(); $('#mine').focus();
   });
   $('#oldkey')?.addEventListener('click', async e => {

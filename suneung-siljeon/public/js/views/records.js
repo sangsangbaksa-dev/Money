@@ -101,8 +101,10 @@ export function records() {
   renderReportCard($('#rcard'), R);
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
+  // 통계 제외는 집계에만 적용해요. 목록에서 보이는 모든 시험은 복습·등급 편집이 가능해야 해요.
+  const displayedById = new Map(all.map(r => [String(r.id), r]));
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
-  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = rs.find(x => String(x.id) === el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
+  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = displayedById.get(el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
     setGrade(r.id, g);
     // 다시 그리면 접히니까, 저장 결과가 보이게 같은 기록을 다시 펼쳐요
     const y = scrollY; records();
@@ -116,8 +118,8 @@ export function records() {
   });
   // 과목을 바꾸면 화면을 다시 그리니, 누른 과목 단추로 초점을 돌려놔요
   $$('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; store.set('recPick', s); records(); $$('[data-s]').find(x => x.dataset.s === s)?.focus({ preventScroll: true }); });
-  $$('[data-renote]').forEach(b => b.onclick = () => { const r = rs.find(x => String(x.id) === b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
-  $$('[data-reflect]').forEach(b => { const r = rs.find(x => String(x.id) === b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
+  $$('[data-renote]').forEach(b => b.onclick = () => { const r = displayedById.get(b.dataset.renote); if (r) { store.set('noteF', { st: 'open', s: '전체', u: '전체', r: r.id }); go('notes'); } });
+  $$('[data-reflect]').forEach(b => { const r = displayedById.get(b.dataset.reflect); if (r) bindReflect(b, [...document.querySelectorAll('[data-rflout]')].find(o => o.dataset.rflout === String(r.id)), r); });
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const id = b.dataset.del;
     let owner; try { owner = localStorage.getItem('md.owner'); } catch { return toast('기기 저장소를 확인할 수 없어 기록을 지우지 않았습니다.'); }
