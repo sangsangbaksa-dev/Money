@@ -3,8 +3,12 @@ import { keyNote, parseKey } from '../domain/answer-key.js';
 const $ = s => document.querySelector(s);
 
 // 붙여 넣은 상자와 표를 함께 유지합니다. 지운 부분은 붙여 넣기 전에 있던 값으로 되돌아갑니다.
-export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {}, restoredSeen = null, onRead = () => {} }) {
+export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, remember, setWarning = () => {}, restoredSeen = null, restoredRaw = null, onRead = () => {} }) {
   let base = {}, last = {}, hand = { key: {}, pts: {} }, applied = input.value;
+  const flat = v => v.replace(/\s+/g, ' ').trim();
+  const validRaw = v => typeof v === 'string' && v.length <= 8000 && /[\r\n\t]/.test(v) && flat(v) === input.value;
+  // 한 줄 표시값과 일치하는 원래 표만 복원합니다. 수정된 입력에 예전 표를 적용하지 않습니다.
+  let raw = validRaw(restoredRaw) ? restoredRaw : null;
   // 복원한 상자는 이전에 분석한 채점값과 직접 수정된 표를 구분해야 합니다.
   // 여러 줄 표의 원래 분석 결과는 평탄화된 상자와 다를 수 있으므로 별도로 보존합니다.
   const map = o => o && typeof o === 'object' && !Array.isArray(o);
@@ -17,6 +21,7 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
   const edited = (k, now) => Object.fromEntries(Object.entries(seen[k]).filter(([q, v]) => String(now[q] ?? '') !== String(v)));
   const mark = () => { base = { key: { ...target }, pts: { ...pts } }; last = {}; hand = { key: edited('key', target), pts: edited('pts', pts) }; };
   const fill = (text, fresh) => {
+    raw = validRaw(text) ? text : null;
     const r = parseKey(text, spec), got = { key: { ...r.key }, pts: includePoints ? { ...r.pts } : {} };
     seen = { key: { ...got.key }, pts: { ...got.pts } };
     if (fresh || !text.trim()) hand = { key: {}, pts: {} };
@@ -47,10 +52,11 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     // 한 줄 입력칸의 줄바꿈이 제거되기 전에 원래 표로 분석하고, 화면에는 같은 값을 띄웁니다.
     e.preventDefault(); input.value = v.replace(/\s+/g, ' ').trim(); fill(v, true);
   };
-  const reset = () => { input.value = ''; applied = ''; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
+  const reset = () => { input.value = ''; applied = ''; raw = null; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
   // 줄바꿈이 있는 원래 표 그대로 다시 읽어요 (배열을 바꿨을 때)
   reset.apply = text => { mark(); input.value = text.replace(/\s+/g, ' ').trim(); fill(text, true); };
   reset.snapshot = () => applied === input.value ? { key: { ...seen.key }, pts: { ...seen.pts } } : null;
+  reset.raw = () => applied === input.value && validRaw(raw) ? raw : null;
   return reset;
 }
 

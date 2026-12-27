@@ -76,13 +76,25 @@ const box = { day: '', all: 0, more: 0, guest: 0, by: new Map(), tries: new Map(
 const memo = new Map(), MEMO_MAX = 300, MEMO_MS = 7 * 864e5;
 const memoGet = k => { const v = memo.get(k); if (!v) return null; if (Date.now() - v.at > MEMO_MS) { memo.delete(k); return null; } memo.delete(k); memo.set(k, v); return v.out; };
 const memoSet = (k, out) => { if (!k) return; memo.set(k, { at: Date.now(), out }); while (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); };
+// A network address may be displayed in expanded/compressed IPv6 or
+// IPv4-mapped form. Equivalent valid representations share one local quota.
+function canonicalAddress(value){
+  if(isIP(value)!==6)return value;
+  try{
+    const canonical=new URL('http://['+value+']/').hostname.slice(1,-1);
+    const mapped=/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(canonical);
+    if(mapped){const a=parseInt(mapped[1],16),b=parseInt(mapped[2],16);return [a>>8,a&255,b>>8,b&255].join('.');}
+    return canonical;
+  }catch{return value;}
+}
+const kstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 // 로그인한 사람은 계정 id로만 세요. 같은 학교 와이파이를 쓰는 학생끼리 서로 막지 않게 주소는 보지 않아요.
 // 게스트(로그인이 끊긴 학생, 예전 버전 앱)도 쓸 수 있지만 주소당 하루 몫이 있고, 게스트를 모두 합쳐 전체 몫의 절반까지만 써요.
 // 쓸 수 있으면 ''를, 막히면 이유를 돌려줘요: 'user'(이 사람의 하루 몫) · 'fail'(실패가 너무 많음) · 'all'(서비스 전체 몫) · 'guest'(게스트 전체 몫) · 'ip'(이 주소의 게스트 몫)
 // lost(로그인했지만 지금 확인이 안 되는 사람)는 게스트 몫을 쓰되, 같은 학교 학생끼리 막히지 않게 주소 한도를 따로 넉넉하게 세요
 function allow(who, cap, ip = null, lost = false) {
   // 하루는 한국 시각 기준(밤 12시에 새로 세요). 화면이 "오늘 밤 12시에 다시"라고 알려 주는 것과 맞춰요
-  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const d=kstDay();
   if (box.day !== d) { box.day = d; box.all = box.more = box.guest = 0; box.by.clear(); box.tries.clear(); box.ip.clear(); }
   const n = box.by.get(who) || 0, t = box.tries.get(who) || 0, guest = ip !== null, at = lost ? 'lost ' + ip : ip, a = guest ? box.ip.get(at) || 0 : 0;
   if (box.all >= DAILY_CAP) return 'all';
@@ -293,7 +305,7 @@ export default async function handler(req, res) {
   // 시험지 파일도 원본이 아니라 해시만 캐시 키에 넣어요. 파일 바이트는 어디에도 남기지 않아요
   const scanKey = kind === 'omrscan' ? { files: payload.files.map(x => x.mime + ':' + createHash('sha256').update(x.data).digest('hex')), keyText: clip(payload.keyText, 3000), keyFiles: !!payload.keyFiles, questionFileCount: payload.questionFileCount ?? null, keyOnly: keyScan(payload.keyOnly) } : null;
   const keyPayload = scanKey || (payload.image ? { ...payload, image: createHash('sha256').update(payload.image).digest('hex') } : payload);
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip=canonicalAddress(String(req.headers['x-forwarded-for']||'').split(',')[0].trim());
   const privateInput=PRIVATE.has(kind)||!!payload.image;
   // Verify current account evidence before private memo lookup. Guest
   // sessions may reuse exact replies only within their own bounded device
@@ -316,6 +328,9 @@ export default async function handler(req, res) {
   res.status = c => { if (c >= 400) giveBack(); if (c >= 400 && sos) { const r = send(200); return { json: () => r.json(sos) }; } return send(c); };
 
   const left = () => 28000 - (Date.now() - t0);
+  // The first request reserved yesterday may finish today, but must not
+  // start another provider call or take today's verification allowance.
+  const sameDay=()=>box.day===day0&&kstDay()===day0;
   // 원가 계산용으로 이 요청이 쓴 토큰을 더해요. out에는 생각에 쓴 토큰도 들어가요(값을 같이 받아요)
   let calls = 0;
   const tok = { in: 0, out: 0, m: new Set() };
@@ -331,19 +346,20 @@ export default async function handler(req, res) {
   };
   // 모델 하나를 불러 { status, text, end } 로 정리해요. gone 이 모델을 쓸 수 없음 · daily 하루 한도
   const read = async (m, o, j = job) => {
+    if(!sameDay())return {status:503,m,unsent:true};
     calls++;
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: mkBody(m, o, j), signal: AbortSignal.timeout(Math.max(3000, Math.min(25000, left()))),
     });
     if (r.ok) { const d = await r.json(); count(m, d?.usageMetadata); return { status: 200, m, ...readAnswer(d) }; }
     let t = ''; try { t = typeof r.text === 'function' ? await r.text() : JSON.stringify(await r.json()); } catch {}
-    if (r.status === 400 && o.think && /thinking/i.test(t)) return read(m, { ...o, think: '' }, j); // 생각 단계를 고를 수 없는 모델
+    if (r.status === 400 && o.think && /thinking/i.test(t) && sameDay()) return read(m, { ...o, think: '' }, j); // 생각 단계를 고를 수 없는 모델
     return { status: r.status, m, gone: r.status === 404 || ([400, 403].includes(r.status) && /not found|not supported|is not available|unsupported model/i.test(t)), daily: /PerDay/i.test(t) };
   };
   // 무료 한도는 모델마다 따로 세요. 기본 모델이 한도(429)에 닿았거나, 없거나, 붐비면(500·503) 대체 모델로 한 번 더 불러요
   const answer = async (o, j) => {
     const a = await read(MODEL, o, j);
-    if (a.status === 200 || MODEL === FALLBACK || (j && left() < 3000) || !(a.gone || [429, 500, 503].includes(a.status))) return { ...a, limit: a.status === 429 };
+    if (a.status === 200 || MODEL === FALLBACK || !sameDay() || (j && left() < 3000) || !(a.gone || [429, 500, 503].includes(a.status))) return { ...a, limit: a.status === 429 };
     const b = await read(FALLBACK, o, j), full = [a, b].filter(x => x.status === 429);
     return { ...b, limit: b.status !== 200 && full.length > 0 && [a, b].every(x => x.gone || x.status === 429), daily: full.length > 0 && full.every(x => x.daily) };
   };
@@ -359,7 +375,7 @@ export default async function handler(req, res) {
     // 시험 불안 상담에서 위기 신호가 보이면, AI 답과 상관없이 상담 연락처를 맨 앞에 붙여요
     if (job.crisis && a.text) return res.status(200).json({ text: CRISIS_NOTE + '\n\n' + trimText(plainText(a.text), 1600, a.end === 'cut').text, crisis: true });
     // 검산과 다시 만들기. 못 부르면 null. 전체 몫(all)과 따로 세서, 다 차면 검산 없이 답해요
-    const extra = async (j, o = {}) => { if (box.more >= MORE_CAP) return null; box.more++; const b = await answer({ think: j.think || '', ...o }, j).catch(() => null); return b?.status === 200 ? b : null; };
+    const extra = async (j, o = {}) => { if (!sameDay()||box.more >= MORE_CAP) return null; box.more++; const b = await answer({ think: j.think || '', ...o }, j).catch(() => null); return b?.status === 200 ? b : null; };
     const run = async x => (Object.hasOwn(SETS, kind) && x.text ? { ...await SETS[kind](payload, x, extra, left), code: 502 } : settle(kind, x, payload, job));
     let r = await run(a), again = false;
     // 잘렸거나 풀이와 정답이 어긋나면, 시간이 남을 때 더 생각하게 해서 한 번만 다시 불러요
