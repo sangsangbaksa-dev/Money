@@ -1,4 +1,5 @@
 import {rawStudyLedger,appendStudyLedger} from '../lib/study-ledger.js';
+import { hasVerifiedScore } from '../lib/exam-record.js';
 import { onNavigate, render } from '../core/router.js';
 import { S } from '../core/state.js';
 import { store } from '../core/store.js';
@@ -54,10 +55,17 @@ export function askCardHTML() {
     <div class="aiout" id="askout" ${store.get('lastAsk', '') ? '' : 'hidden'}>${rich(store.get('lastAsk', ''))}</div>
   </section>`;
 }
+// A plan can still use wrong-answer evidence from legacy records, but only
+// confirmed score/maximum pairs may be described as recent scores.
+export function planRecentScores(R,g,cfg={}) {
+    const by=Object.create(null),latest=Object.create(null);
+    R.filter(hasVerifiedScore).forEach(x=>(by[x.subject]||=[]).push(x));
+    const scope=goalScope(g.dday,cfg);
+    for(const s in by){const r=g.targets[s]>0?goalRecs(s,by[s],g.targets[s],scope).at(-1):by[s].at(-1);if(r)latest[s]=`${r.score}/${r.max}`;}
+    return latest;
+}
 export async function runPlan(btn) {
-    const g = goalsData(), R = recs(), by = Object.create(null), latest = Object.create(null); R.forEach(x => (by[x.subject] ||= []).push(x));
-    const scope = goalScope(g.dday, store.get('cfg', {}));
-    for (const s in by) { const r = g.targets[s] > 0 ? goalRecs(s, by[s], g.targets[s], scope).at(-1) : by[s].at(-1); if (r) latest[s] = `${r.score}/${r.max}`; } // 목표와 만점이 같은 최근 시험
+    const g=goalsData(),R=recs(),latest=planRecentScores(R,g,store.get('cfg',{}));
     const weak = wrongSummary(R, true).units;
     const wkBy = Object.create(null);
     studyActivityRows().filter(x => dayDiff(x.date) > -7).forEach(x => { const k = x.subject || '기타'; wkBy[k] = (wkBy[k] || 0) + x.sec / 60; }); for (const k in wkBy) wkBy[k] = Math.round(wkBy[k]);

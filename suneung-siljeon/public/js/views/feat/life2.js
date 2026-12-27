@@ -1,3 +1,4 @@
+import {hasVerifiedScore,invalidRecordScoreCount} from '../../lib/exam-record.js';
 import { validBackupEntry } from '../../lib/backup-data.js';
 import { accountGuard } from '../../lib/account-task.js';
 import { csvText } from '../../core/csv.js';
@@ -144,7 +145,7 @@ export function register(api) {
     // that the streak ended there.
     return coverage?.unknown(d)?null:n;
   }
-  const cardRecords=()=>recs().slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const cardRecords=()=>recs().filter(hasVerifiedScore).sort((a,b)=>a.date.localeCompare(b.date));
   function studyCardSnapshot(R){
     const days=lastDays(7),sb=api.dayTotals(7),raw=days.map(d=>num(sb[d])),coverage=api.studyCoverage?.(days[0],days.at(-1));
     return {days,secs:raw.map(s=>Math.round(s/60)*60),total:Math.round(raw.reduce((a,b)=>a+b,0)/60)*60,
@@ -354,7 +355,7 @@ export function register(api) {
       const entries = Object.entries(src).filter(([k, v]) => backupKey(k) && typeof v === 'string');
       if (!entries.length) return bad('파일 안에 복원할 데이터가 없습니다.');
       const broken = entries.filter(([k, v]) => { try { return !validBackupEntry(k, JSON.parse(v)); } catch { return true; } });
-      if (broken.length) return bad(`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);
+      if(broken.length){let badScores=0;try{badScores=invalidRecordScoreCount(JSON.parse(src['md.records']||'[]'));}catch{}return bad(badScores?`점수·만점이 유효하지 않은 시험 기록 ${badScores}개가 있어 복원하지 않았습니다. 기존 기록과 원본 파일을 보관해 주세요.`:`파일 일부(${broken.length}개 항목)가 깨져 있습니다. 다른 백업 파일을 골라 주세요.`);}
       let nRec = 0; try { const r = JSON.parse(src['md.records'] || '[]'); nRec = Array.isArray(r) ? r.length : 0; } catch {}
       const when = typeof j.exportedAt === 'string' && !isNaN(Date.parse(j.exportedAt)) ? dayText(ymd(new Date(j.exportedAt)))+' '+new Date(j.exportedAt).toTimeString().slice(0, 5) : '알 수 없음';
       let current;

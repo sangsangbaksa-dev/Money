@@ -8,7 +8,7 @@ import { aiBtn, aiLeft, askAI } from '../services/ai.js';
 import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
-import { sameExam, latestComparable, orderedRecords } from '../lib/exam-record.js';
+import { sameExam, latestComparable, orderedRecords, hasVerifiedScore, SCORE_UNCONFIRMED } from '../lib/exam-record.js';
 import { fileKeys } from './photo.js';
 import { isKey as key } from '../lib/clean-record.js';
 import {planAnalysisRecords,linkedAnalysisNote} from '../lib/analysis-record-import.js';
@@ -31,12 +31,12 @@ export function records() {
   }
   if (pick !== shownFor) { shownFor = pick; shown = PAGE; }
   // all = 이 과목의 모든 기록(목록에 보임), rs = 그중 통계에 넣는 기록. 다 뺐으면 전체로 보여 주고 안내해요
-  const all = R.filter(r => r.subject === pick), kept = all.filter(r => !isSkipped(r)), rs = kept.length ? kept : all, tgt = goalsData().targets[pick];
-  const SR = R.filter(r => !isSkipped(r)), early = kept.length && endedEarly(kept[kept.length - 1]) ? kept[kept.length - 1] : null;
+  const all=R.filter(r=>r.subject===pick),verified=all.filter(hasVerifiedScore),unknown=all.length-verified.length,kept=verified.filter(r=>!isSkipped(r)),rs=kept.length?kept:verified,tgt=goalsData().targets[pick];
+  const SR=R.filter(r=>!isSkipped(r)&&hasVerifiedScore(r)),early = kept.length && endedEarly(kept[kept.length - 1]) ? kept[kept.length - 1] : null;
   const latest = rs[rs.length - 1], similar = latestComparable(rs);
   const cmp = similar, full = maxOf(latest), mixed = cmp.length < rs.length, unit = mixed ? ` (${full}점 만점)` : '';
   const tgtMax = targetMax(pick, rs, tgt), goal = tgtMax === full ? tgt : null;
-  const avg = Math.round((cmp.reduce((a, r) => a + r.score, 0) / cmp.length) * 100) / 100, best = Math.max(...cmp.map(r => r.score));
+  const avg=cmp.length?Math.round(cmp.reduce((a,r)=>a+r.score,0)/cmp.length*100)/100:null,best=cmp.length?Math.max(...cmp.map(r=>r.score)):null;
   const heat = heatData(cmp, pick), bins = bucketRates(heat);
   // 오답률이 같은 구간이 여럿이면 하나만 골라 말하지 않아요
   const pct = b => Math.round(b.rate * 100), top = Math.max(0, ...bins.map(pct)), worst = bins.filter(b => pct(b) === top), nm = worst.map(b => `${b.s}~${b.e}번`).join(', ');
@@ -65,11 +65,12 @@ export function records() {
   app.innerHTML = pageTitle('분석') + `
   <div class="chips" role="group" aria-label="과목">${subs.map(s => `<button class="chipb ${s === pick ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === pick}">${esc(s)}</button>`).join('')}</div>
   ${early ? `<div class="card early"><p><b>${esc(early.date)} 시험은 ${early.used >= 60 ? `${Math.floor(early.used / 60)}분 ` : ''}${Math.round(early.used % 60)}초 만에 끝났습니다.</b> 눌러 보기만 했다면 통계에서 빼 주세요. 기록은 남습니다.</p><button class="btn" data-skip="${esc(early.id)}">통계에서 빼기</button></div>` : ''}
-  ${kept.length ? '' : '<p class="muted rec-scope">이 과목의 기록을 모두 통계에서 뺐습니다. 아래 숫자는 뺀 기록으로 계산한 값입니다.</p>'}
+  ${unknown?`<p class="muted rec-scope" role="status">${SCORE_UNCONFIRMED} ${unknown}회 · 점수 통계에서 제외했지만 기록과 오답노트는 남겨 두었습니다.</p>`:''}
+  ${!verified.length||kept.length?'':'<p class="muted rec-scope">이 과목의 기록을 모두 통계에서 뺐습니다. 아래 숫자는 뺀 기록으로 계산한 값입니다.</p>'}
   <section class="card flow${thin ? ' thin' : ''}">
     <div class="ch"><h3>${esc(pick)} 점수 흐름</h3>${goal ? `<button class="link" data-go="goals">목표 ${goal}점</button>` : `<button class="link" data-go="goals">목표 정하기</button>`}</div>
     <div class="flowbody">
-      <div class="flownow"><span>최근 점수</span><p><b data-roll>${esc(latest.score)}</b><small>/${esc(full)}</small>${deltaPill(rs, latest)}</p>${goal ? `<p class="flowgap">${+goal > latest.score ? `목표까지 ${r2(goal - latest.score)}점` : '목표 달성'}</p>` : ''}</div>
+      <div class="flownow"><span>최근 점수</span>${latest?`<p><b data-roll>${esc(latest.score)}</b><small>/${esc(full)}</small>${deltaPill(rs,latest)}</p>${goal?`<p class="flowgap">${+goal>latest.score?`목표까지 ${r2(goal-latest.score)}점`:'목표 달성'}</p>`:''}`:`<p class="muted">${SCORE_UNCONFIRMED}</p>`}</div>
       ${thin ? '' : `<div class="flowchart">${similar.length !== rs.length ? '<p class="muted">최근 시험과 유형·체제·선택과목·문항 수·만점이 같은 기록만 비교합니다.</p>' : ''}${trendLine(similar, goal)}${chart(similar, goal)}</div>`}
     </div>
     ${thin ? '' : `<div class="grid4">
@@ -79,7 +80,7 @@ export function records() {
       <div class="tile"><span>평균 소요</span><b>${avgUsed ? fmt(avgUsed) : '-'}</b></div>
     </div>`}
   </section>
-  ${thin ? nextSteps(latest) : `${mixed ? `<p class="muted rec-scope">점수·소요 시간·문항별 분석은 최근 시험과 같은 체제·유형·배열 ${cmp.length}회 기준입니다. 전체 ${rs.length}회 기록은 아래에서 볼 수 있습니다.</p>` : ''}
+  ${thin ? latest?nextSteps(latest):'' : `${mixed ? `<p class="muted rec-scope">점수·소요 시간·문항별 분석은 최근 시험과 같은 체제·유형·배열 ${cmp.length}회 기준입니다. 전체 ${rs.length}회 기록은 아래에서 볼 수 있습니다.</p>` : ''}
   <section class="card aibox">
     <div class="insight"><div class="ch"><b>많이 틀린 곳</b>${aiBtn('aidx', '실전쌤 진단')}</div><p>${tip}</p><div class="aiout" id="dxout" hidden></div></div>
     <div class="insight aiwp"><div class="ch"><b>다음 시험 전략</b>${aiBtn('aiwp', '전략 짜기')}</div><p class="muted">오늘 실전쌤 ${aiLeft()}번 남음</p><div class="aiout" id="wpout" hidden></div></div>
@@ -87,8 +88,8 @@ export function records() {
 `}
   <h3 class="mt">시험 기록</h3>
   <div class="nlist reclist">${all.slice().reverse().slice(0, shown).map(r => `
-    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r) ? '' : deltaPill(rs, r)}</strong></summary>
-    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), gradeText(r) && esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
+    <details class="card rec"><summary><span>${esc(r.date)}</span><b>${isSkipped(r) ? '<em class="skipped">통계 제외</em> ' : ''}${esc(String(r.title).startsWith(r.date) && String(r.title).slice(r.date.length).trim() || r.title)}${typeof r.memo === 'string' && r.memo ? ' <i class="memodot" role="img" title="메모 있음" aria-label="메모 있음"></i>' : ''}</b><strong>${hasVerifiedScore(r)?`${esc(r.score)}<small>/${esc(r.max)}</small>${isSkipped(r)?'':deltaPill(rs,r)}`:`<small>${SCORE_UNCONFIRMED}</small>`}</strong></summary>
+    <p class="muted">${[r.right != null && r.right !== '' && `${esc(r.right)}/${esc(r.total)} 맞음`, r.used > 0 && fmt(r.used), hasVerifiedScore(r)&&gradeText(r)&&esc(gradeText(r)), r.choice && esc(r.choice)].filter(Boolean).join(' · ')}</p>
     ${typeof r.memo === 'string' && r.memo ? `<p class="rmemo-v">메모 · ${esc(r.memo)}</p>` : ''}
     ${r.wrong.length ? `<p class="wl">틀린 번호 ${esc(r.wrong.map(w => w.q).join(', '))} <button class="link" data-renote="${esc(r.id)}">오답 다시 풀기</button></p><button class="btn ai sm" data-reflect="${esc(r.id)}">실전쌤 복기 질문</button><div class="aiout reflect" data-rflout="${esc(r.id)}" hidden></div>` : ''}
     ${typeof r.coach === 'string' && r.coach ? `<div class="card coachcard"><p class="xh">AI 시험 코치</p><div class="aiout">${rich(r.coach)}</div></div>` : ''}
@@ -105,7 +106,7 @@ export function records() {
   // 통계 제외는 집계에만 적용해요. 목록에서 보이는 모든 시험은 복습·등급 편집이 가능해야 해요.
   const displayedById = new Map(all.map(r => [String(r.id), r]));
   // 등급컷 칸은 기록을 펼칠 때 만들어요(기록이 수백 개면 화면이 늦게 열려요)
-  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = displayedById.get(el.dataset.cut); if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
+  $$('details.rec').forEach(dt => dt.addEventListener('toggle', () => { const el = $('[data-cut]', dt), r = displayedById.get(el.dataset.cut); if(dt.open&&r&&!el.firstChild&&!hasVerifiedScore(r)){el.textContent=SCORE_UNCONFIRMED+' · 등급컷 계산을 보류했습니다.';return;}if (dt.open && r && !el.firstChild) renderCutEditor(el, r, g => {
     // 다시 그리면 접히니까, 저장 결과가 보이게 같은 기록을 다시 펼쳐요
     const y = scrollY; records();
     const open = $$('details.rec').find(d => $('[data-cut]', d).dataset.cut === String(r.id));
@@ -161,6 +162,7 @@ export function records() {
 export const pct = r => Math.round(Math.min(100, (r.score / (r.max || 100)) * 100));
 export const bySubject = R => { const m = Object.create(null); R.forEach(r => (m[r.subject] ||= []).push(r)); return m; };
 export function mistakesPayload(R) {
+  R=R.filter(hasVerifiedScore);
   const { counts } = tagCounts('전체', R), m = bySubject(R);
   return {
     tags: Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0)),
@@ -178,6 +180,7 @@ function bucketRates(heat) {
   return bins;
 }
 export function weakplanPayload(R) {
+  R=R.filter(hasVerifiedScore);
   const m = bySubject(R), g = goalsData(), nx = nextExam();
   const groups = Object.entries(m).slice(0, 8).map(([s, l]) => ({ s, all: l, rs: latestComparable(l) }));
   const subjects = groups.map(({s,all,rs}) => { const last = rs.slice(-5).map(pct), goalMax = targetMax(s, all, g.targets[s]); return { 과목: s, 최근: last.map(p => p + '%'), 흐름: last.length > 1 ? `${last[last.length - 1] - last[0] >= 0 ? '+' : ''}${last[last.length - 1] - last[0]}%p` : '-', ...(goalMax && goalMax === maxOf(rs.at(-1)) ? { 목표: `${g.targets[s]}/${goalMax}점` } : {}) }; });
@@ -216,7 +219,7 @@ export function bindBackup() {
       input.value = '';
       if (!f) return;
       if (f.size > 10e6) return toast('백업 파일이 너무 큽니다. 수능실전에서 내보낸 파일인지 확인해 주세요', 'record-backup');
-      let skip=0,malformed=0,duplicates=0,identityConflicts=0,linkedSkipped=0,cut=0,lost=0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
+      let skip=0,malformed=0,scoreInvalid=0,scoreUnknown=0,duplicates=0,identityConflicts=0,linkedSkipped=0,cut=0,lost=0,studySkipped=false,studyConflicts=0,studyMalformed=0,studyRecovered=0;
       const d = JSON.parse(await f.text());
       if (!input.isConnected || !accountCurrent()) return toast('계정 또는 화면이 바뀌어 불러오기를 중단했습니다.', 'record-backup');
       if (!safeBackupTree(d)) return toast('파일 내용이 너무 복잡하거나 깨져 있습니다.', 'record-backup');
@@ -236,7 +239,7 @@ export function bindBackup() {
         cutsSourceBlocked=isObj(d.cuts)&&!readable('cuts',isObj);
       const existingRecords=recs(),raw=store.get('records',[]);
       const plan=recordsSourceBlocked?{add:[],eligible:new Map(),badDates:0,malformed:0,duplicates:0,conflicts:0}:planAnalysisRecords(Array.isArray(raw)?raw:existingRecords,inR),inRecs=plan.add;
-      skip=plan.badDates;malformed=plan.malformed;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
+      skip=plan.badDates;malformed=plan.malformed;scoreInvalid=plan.scoreInvalid||0;scoreUnknown=plan.scoreUnknown||0;duplicates=plan.duplicates;identityConflicts=plan.conflicts;
       const staged=[];
       const stage=(k,v)=>staged.push(['md.'+k,JSON.stringify(v)]);
       if(inRecs.length){const all=Array.isArray(raw)?raw.concat(inRecs):existingRecords.concat(inRecs);stage('records',all.every(isObj)?orderedRecords(all):all);}
@@ -340,7 +343,7 @@ export function bindBackup() {
       revive(inRecs.map(r => r.id), stage);
       const restored=store.restore(staged,{flushMemory:!(examSourceBlocked||recordsSourceBlocked||notesSourceBlocked||cutsSourceBlocked)});
       if (!restored.ok) return toast(restored.rollback ? '저장 공간이 부족하거나 쓰기가 막혀 백업을 다 불러오지 못했습니다. 기존 기록은 유지했습니다.' : '불러오기와 일부 원상 복구에 실패했습니다. 앱을 닫지 말고 백업 파일을 확인하세요.', 'record-backup');
-      const note = [recordsSourceBlocked&&'시험 기록 원본을 읽을 수 없어 기존 기록과 연결된 오답노트·등급컷 가져오기를 보류했습니다',notesSourceBlocked&&'오답노트 원본을 읽을 수 없어 기존 내용을 유지했습니다',cutsSourceBlocked&&'등급컷 원본을 읽을 수 없어 기존 내용을 유지했습니다',studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`, duplicates&&`이미 있는 시험 기록 ${duplicates}개는 유지했습니다`,identityConflicts&&`시험 ID가 같지만 내용이 다른 ${identityConflicts}개 묶음은 기존 기록을 유지하고 원본 파일에서 다시 확인하도록 보류했습니다`,linkedSkipped&&`형식 또는 시험·오답 번호가 확인되지 않은 오답노트·등급컷 ${linkedSkipped}개는 연결하지 않았습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSourceBlocked&&'시험 일정 원본을 읽을 수 없어 기존 원본은 유지하고 가져오기를 보류했습니다', examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
+      const note = [recordsSourceBlocked&&'시험 기록 원본을 읽을 수 없어 기존 기록과 연결된 오답노트·등급컷 가져오기를 보류했습니다',notesSourceBlocked&&'오답노트 원본을 읽을 수 없어 기존 내용을 유지했습니다',cutsSourceBlocked&&'등급컷 원본을 읽을 수 없어 기존 내용을 유지했습니다',studyRecovered&&`확인되지 않은 공부 원본 ${studyRecovered}개를 복구용으로 보존하고 합계에서 제외했습니다`,studySkipped && '공부 기록 원본을 유지했습니다. 형식 또는 한도 확인이 필요해 공부 기록 불러오기를 보류했습니다',studyConflicts && `서로 다른 순공 기록 ${studyConflicts}개는 두 원본을 보존하고 합계에서 제외했습니다`,studyMalformed && `형식이 맞지 않는 가져오기 순공 기록 ${studyMalformed}개는 원본 파일에 남겨 두었습니다`,skip && `날짜가 깨진 기록 ${skip}개는 건너뛰었습니다`, malformed && `형식이 맞지 않는 시험 기록 ${malformed}개는 건너뛰었습니다`,scoreInvalid&&`점수·만점이 유효하지 않은 시험 기록 ${scoreInvalid}개는 불러오지 않았습니다. 원본 파일을 확인해 주세요`,scoreUnknown&&`점수/만점 확인 필요 ${scoreUnknown}개는 기록과 오답노트를 보관하고 점수 통계에서 제외했습니다`, duplicates&&`이미 있는 시험 기록 ${duplicates}개는 유지했습니다`,identityConflicts&&`시험 ID가 같지만 내용이 다른 ${identityConflicts}개 묶음은 기존 기록을 유지하고 원본 파일에서 다시 확인하도록 보류했습니다`,linkedSkipped&&`형식 또는 시험·오답 번호가 확인되지 않은 오답노트·등급컷 ${linkedSkipped}개는 연결하지 않았습니다`, cut && `오래된 순공 기록 ${cut}개는 ${STUDY_MAX}개 한도라 빠졌습니다`, lost && `사진 풀이 ${lost}개는 ${PHOTO_MAX}개 한도라 빠졌습니다`, examSourceBlocked&&'시험 일정 원본을 읽을 수 없어 기존 원본은 유지하고 가져오기를 보류했습니다', examSkipped && `기존 시험 일정은 유지했고 추가 ${examSkipped}개는 100개 한도로 건너뛰었습니다`].filter(Boolean).join('. ');
       const result = inRecs.length ? `새 시험 기록 ${inRecs.length}개를 불러왔습니다.` : '불러왔습니다. 새 시험 기록은 없습니다.';
       toast(note ? `${result} ${note}` : result, 'record-backup'); records();
     } catch { toast('백업 파일을 읽지 못했습니다', 'record-backup'); }
@@ -366,7 +369,8 @@ function deltaPill(rs, r) {
   const d = r2(r.score - p.score);
   return ` <em class="rdlt ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${sg(d)}</em>`;
 }
-export function chart(rs, tgt) {
+export function chart(rs,tgt) {
+  rs=rs.filter(hasVerifiedScore);
   if (rs.length < 2) return `<p class="muted">기록이 두 번 이상 쌓이면 그래프가 그려집니다.</p>`;
   // 만점이 다른 시험이 섞이거나 목표가 첫 시험 만점보다 높아도 점과 목표선이 그래프 밖으로 나가지 않게 가장 큰 값에 맞춰요
   const wide = typeof matchMedia === 'function' && matchMedia('screen and (min-width:700px)').matches;

@@ -14,9 +14,9 @@ t('채점 화면이 기록에 넣는 칸을 모두 앎', () => {
   const src = readFileSync(new URL('../public/js/exam/score.js', import.meta.url), 'utf8') + readFileSync(new URL('../public/js/domain/model.js', import.meta.url), 'utf8');
   for (const k of new Set([...src.matchAll(/\brec\.([a-zA-Z]+)\s*=[^=]/g)].map(m => m[1]))) assert.ok(k in full, `rec.${k}: clean-record.js와 이 테스트에 더해 주세요`);
 });
-t('칸이 없는 옛 기록에는 새 칸을 만들지 않음', () => {
+t('만점이 없는 옛 기록은 100점으로 추정하지 않음', () => {
   const o = cleanRecord({ id: 1, date: '2025-01-01', score: '70', total: 45, wrong: null });
-  assert.deepEqual(o, { id: '1', date: '2025-01-01', type: 'suneung', title: '', subject: '기타', choice: null, score: 70, max: 100, right: 0, total: 45, grade: null, used: 0, edits: 0, wrong: [], pace: null });
+  assert.deepEqual(o, { id: '1', date: '2025-01-01', type: 'suneung', title: '', subject: '기타', choice: null, score: 70, max: null, right: 0, total: 45, grade: null, used: 0, edits: 0, wrong: [], pace: null });
 });
 t('옮겨 적기 실수가 0개인 기록도 유지', () => { const o = cleanRecord({ ...full, mis: [], transfer: null }); assert.deepEqual(o.mis, []); assert.equal(o.transfer, null); });
 t('검토 코치를 끈 시험도 제한 시간 유지', () => {

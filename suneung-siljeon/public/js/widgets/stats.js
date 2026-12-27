@@ -4,7 +4,7 @@ import {RECORD_ID_MAX} from '../lib/clean-record.js';
 // 성적 분석 모듈: 등급컷 · 하루 성적표 · 시험 일정 (오답 태그·오답 지도는 stats-parts.js, 여기서 다시 내보내요)
 // 화면 모듈에서 아무것도 가져오지 않아요(순환 참조 방지). 저장소 키는 app.js와 같은 'md.' 접두사.
 import { TAMGU } from '../domain/data.js';
-import { sameExam, orderedRecords, latestComparable } from '../lib/exam-record.js';
+import { sameExam, orderedRecords, latestComparable, hasVerifiedScore, SCORE_UNCONFIRMED } from '../lib/exam-record.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {};
@@ -35,12 +35,12 @@ export const maxOf = r => (+r?.max > 0 ? +r.max : 100);
 const byDate = l => l.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
 // 가장 최근 기록과 만점이 같은 기록만 (날짜순)
 export function sameMax(list) {
-  const l = byDate(list), m = l.length ? maxOf(l[l.length - 1]) : 0;
+  const l=byDate(list.filter(hasVerifiedScore)),m= l.length ? maxOf(l[l.length - 1]) : 0;
   return l.filter(r => maxOf(r) === m);
 }
 // 목표 점수의 만점: 수능 만점(한국사·탐구·제2외국어/한문 50, 그 밖 100) 기록이 있으면 그것, 없으면 목표가 들어가는 가장 작은 만점
 export function targetMax(subject, list, target) {
-  const t = +target, ms = [...new Set(list.map(maxOf))].sort((a, b) => a - b), std = subject === '한국사' || subject === '제2외국어/한문' || isTam(subject) ? 50 : 100;
+  const t=+target,ms=[...new Set(list.filter(r=>fin(r?.max)&&+r.max>0).map(maxOf))].sort((a, b) => a - b), std = subject === '한국사' || subject === '제2외국어/한문' || isTam(subject) ? 50 : 100;
   if (!(t > 0)) return null;
   return ms.includes(std) && t <= std ? std : ms.find(m => t <= m) ?? null;
 }
@@ -53,7 +53,8 @@ export function goalScope(dday, cfg = {}) {
   const year = /202([78])/.exec(label);
   return { sys: year ? 'y2' + year[1] : cfg?.sys === 'y27' ? 'y27' : 'y28', explicit: !!year };
 }
-export function goalRecs(subject, list, target, scope = null) {
+export function goalRecs(subject,list,target,scope=null){
+  list=list.filter(hasVerifiedScore);
   if (scope) {
     const csat = list.filter(r => r.type === 'suneung');
     const current = csat.filter(r => r.sys === scope.sys);
@@ -75,8 +76,8 @@ export function cutsValid(cuts) {
 // Reject impossible/out-of-range or malformed imported evidence, rather
 // than silently turning it into a different grade or partial cutoff.
 export function cutsFitRecord(cuts,rec){
-  if(!Array.isArray(cuts)||cuts.length>8||!rec)return false;
-  const max=maxOf(rec);let n=0;
+  if(!Array.isArray(cuts)||cuts.length>8||!rec||!fin(rec.max)||+rec.max<=0)return false;
+  const max=+rec.max;let n=0;
   for(const v of cuts){
     if(v===null||v===undefined||v==='')continue;
     if(!['string','number'].includes(typeof v)||String(v).trim()===''||!Number.isFinite(+v)||+v<0||+v>max)return false;
@@ -108,7 +109,7 @@ export function absoluteGrade28(rec) {
   if (rec.max !== rule.max || rec.total !== rule.total || !Number.isInteger(rec.score) || rec.score < 0 || rec.score > rule.max) return null;
   return gradeFromCuts(rec.score,rule.cuts);
 }
-const validRecordScore=rec=>!!rec&&fin(rec.score)&&+rec.score>=0&&+rec.score<=maxOf(rec);
+const validRecordScore=hasVerifiedScore;
 export function gradeDetail(rec) {
   const cuts=rec&&getCuts(rec.id),fits=validRecordScore(rec)&&cutsFitRecord(cuts,rec);
   if(rec&&['number','string'].includes(typeof rec.grade)&&fin(rec.grade)&&Number.isInteger(+rec.grade)&&+rec.grade>=1&&+rec.grade<=9)return {grade:+rec.grade,kind:fits&&gradeFromCuts(rec.score,cuts)===+rec.grade?'cuts':'manual'};
@@ -123,7 +124,7 @@ export const gradeText = rec => {
 
 // The grade editor is a rendered view of one saved score, not an authority
 // to apply that score's computed grade to a subsequently replaced record.
-const cutBasis=r=>isObj(r)&&r.id!=null&&fin(r.score)?JSON.stringify([String(r.id),r.date??'',r.title??'',r.type??'',r.sys??'',r.subject??'',r.choice??'',r.mathLayout??'',r.examAt??null,+r.score,maxOf(r),Math.min(200,Math.max(0,Math.round(+r.total||0))),fin(r.grade)?+r.grade:null]):null;
+const cutBasis=r=>isObj(r)&&r.id!=null&&hasVerifiedScore(r)?JSON.stringify([String(r.id),r.date??'',r.title??'',r.type??'',r.sys??'',r.subject??'',r.choice??'',r.mathLayout??'',r.examAt??null,+r.score,maxOf(r),Math.min(200,Math.max(0,Math.round(+r.total||0))),fin(r.grade)?+r.grade:null]):null;
 const cutRevision=r=>{const body=cutBasis(r);return body===null?null:JSON.stringify([body,fin(r.editAt)?+r.editAt:0]);};
 const storedCutRecord=id=>{const rows=store.get('records',[]),matches=Array.isArray(rows)?rows.filter(r=>isObj(r)&&String(r.id)===String(id)):[];return matches.length===1?matches[0]:null;};
 export function renderCutEditor(container, rec, onSave) {
@@ -223,29 +224,29 @@ export function renderReportCard(container, records, { type = 'suneung', date } 
   const pick = days.includes(date) ? date : dateMatch || (days.includes(container.dataset.rcDate) ? container.dataset.rcDate : days.at(-1));
   container.dataset.rcDate = pick; const group = G[pick];
   const subs = Object.keys(group.rows).sort((a, b) => subOrder(a) - subOrder(b) || a.localeCompare(b));
-  const prevOf = (s, current) => { for (let i = days.indexOf(pick) - 1; i >= 0; i--) { const r = G[days[i]].rows[s]; if (r && sameExam(r, current)) return r; } return null; };
-  const histOf = (s, current) => days.slice(0, days.indexOf(pick) + 1).map(d => G[d].rows[s]).filter(r => r && sameExam(r, current) && fin(r.score) && +r.max > 0);
-  const rows = subs.map(s => { const r = group.rows[s], p = prevOf(s, r); const g = gradeDetail(r); return { s, r, p, g: g.grade, estimate: g.kind === 'absolute', typed: g.kind === 'manual', d: p && fin(r.score) && fin(p.score) ? +r.score - +p.score : null, h: histOf(s, r) }; });
+  const prevOf = (s, current) => { for (let i = days.indexOf(pick) - 1; i >= 0; i--) { const r = G[days[i]].rows[s]; if(r&&hasVerifiedScore(current)&&hasVerifiedScore(r)&&sameExam(r,current))return r; } return null; };
+  const histOf = (s, current) => days.slice(0, days.indexOf(pick) + 1).map(d => G[d].rows[s]).filter(r=>r&&hasVerifiedScore(current)&&hasVerifiedScore(r)&&sameExam(r,current));
+  const rows=subs.map(s=>{const r=group.rows[s],known=hasVerifiedScore(r),p=known?prevOf(s,r):null,g=known?gradeDetail(r):{grade:null,kind:null};return {s,r,p,known,g:g.grade,estimate:g.kind==='absolute',typed:g.kind==='manual',d:p?+r.score-+p.score:null,h:known?histOf(s,r):[]};});
   const sum = list => ({ cur: list.reduce((a, x) => a + (+x.r.score || 0), 0), max: list.reduce((a, x) => a + (+x.r.max || 0), 0), d: list.some(x => x.d !== null) ? list.reduce((a, x) => a + (x.d ?? 0), 0) : null, n: list.filter(x => x.d !== null).length });
-  const kst = rows.filter(x => x.s === '국어' || x.s === '수학' || isTam(x.s)), tot = sum(rows), k = sum(kst);
+  const knownRows=rows.filter(x=>x.known),unknownRows=rows.length-knownRows.length,kst=knownRows.filter(x=>x.s==='국어'||x.s==='수학'||isTam(x.s)),tot=sum(knownRows),k=sum(kst);
   const graded = rows.filter(x => x.g), avgG = graded.length ? r2(graded.reduce((a, x) => a + x.g, 0) / graded.length) : null;
   const dcell = d => (d === null ? '<td class="rcd">-</td>' : `<td class="rcd ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${signed(d)}</td>`);
   // 응시 중 성명은 해당 답안에만 사용합니다. 성적표에 예전 응시자의 이름을
   // 자동으로 붙이지 않고, 이 화면에서만 직접 입력한 값을 표시·인쇄합니다.
   const name = String(container.dataset.rcName || '').slice(0, 20);
   // 합계는 더할 과목이 있을 때만. 국수탐 합은 세 영역을 다 봤을 때만 보여 줘요
-  const kstAll = ['국어', '수학'].every(s => rows.some(x => x.s === s)) && rows.some(x => isTam(x.s)), many = rows.length > 1;
+  const kstAll=!unknownRows&&['국어','수학'].every(s=>knownRows.some(x=>x.s===s))&&knownRows.some(x=>isTam(x.s)),many=knownRows.length>1&&!unknownRows;
   container.innerHTML = `<div class="card rcard">
     ${days.length > 1 ? `<div class="ch noprint"><label class="rcpick"><span class="muted">시험일</span><select aria-label="성적표 시험일 및 체제">${days.slice().reverse().map(d => `<option value="${esc(d)}" ${d === pick ? 'selected' : ''}>${esc(rcGroupLabel(G[d]))}</option>`).join('')}</select></label></div>` : ''}
     <label class="rcname noprint"><span>성명 입력 (선택)</span><input type="text" aria-label="성적표에 표시할 성명" autocomplete="off" maxlength="20" value="${esc(name)}" placeholder="입력한 이름은 이 성적표에만 표시"></label>
     <div class="rchead"><b>${esc(rcGroupLabel(group))} 모의고사 성적표</b><span class="rcname-out"${name ? '' : ' hidden'}>${name ? `성명 ${esc(name)}` : ''}</span></div>
     <div class="rcwrap"><table class="rctbl">
       <thead><tr><th scope="col">과목</th><th scope="col">원점수</th><th scope="col">등급</th><th scope="col">지난번</th><th scope="col">추이</th></tr></thead>
-      <tbody>${rows.map(x => `<tr><th scope="row">${esc(x.s)}${x.r.choice && x.r.choice !== x.s ? `<small>${esc(x.r.choice)}</small>` : ''}</th><td><b>${esc(r2(+x.r.score || 0))}</b><small>/${esc(x.r.max)}</small></td><td>${x.g ? `${x.g}<small>${x.estimate ? '환산' : '등급'}${x.typed ? '<i class="rctyped">직접 입력</i>' : ''}</small>` : '-'}</td>${dcell(x.d)}${trendCell(x.h)}</tr>`).join('')}</tbody>
+      <tbody>${rows.map(x => `<tr><th scope="row">${esc(x.s)}${x.r.choice && x.r.choice !== x.s ? `<small>${esc(x.r.choice)}</small>` : ''}</th><td>${x.known?`<b>${esc(r2(+x.r.score))}</b><small>/${esc(x.r.max)}</small>`:`<small>${SCORE_UNCONFIRMED}</small>`}</td><td>${x.g ? `${x.g}<small>${x.estimate ? '환산' : '등급'}${x.typed ? '<i class="rctyped">직접 입력</i>' : ''}</small>` : '-'}</td>${dcell(x.d)}${trendCell(x.h)}</tr>`).join('')}</tbody>
       ${many ? `<tfoot>${kstAll ? `<tr><th scope="row">국수탐 합</th><td><b>${r2(k.cur)}</b><small>/${r2(k.max)}</small></td><td></td>${dcell(k.d)}<td></td></tr>` : ''}
         <tr><th scope="row">전체 합</th><td><b>${r2(tot.cur)}</b><small>/${r2(tot.max)}</small></td><td>${avgG ? `<small>평균 ${avgG}</small>` : ''}</td>${dcell(tot.d)}<td></td></tr></tfoot>` : ''}
     </table></div>
-    <p class="muted rcnote">지난번 칸은 과목마다 동일한 시험 체제·유형·문항 수·만점의 이전 기록과 비교합니다 · 추이는 최근 5회 백분율${many && tot.n ? ` · 합계는 비교할 수 있는 ${tot.n}과목만 더했습니다` : ''}.${rows.some(x=>x.estimate) ? ' 환산 등급은 2028 공개 절대평가 기준의 연습 점수이며, 실제 배점 확인이 필요합니다.' : ''}</p>
+    <p class="muted rcnote">${unknownRows?`${SCORE_UNCONFIRMED} ${unknownRows}과목은 합계와 추이에서 제외합니다. `:''}지난번 칸은 과목마다 동일한 시험 체제·유형·문항 수·만점의 이전 기록과 비교합니다 · 추이는 최근 5회 백분율${many && tot.n ? ` · 합계는 비교할 수 있는 ${tot.n}과목만 더했습니다` : ''}.${rows.some(x=>x.estimate) ? ' 환산 등급은 2028 공개 절대평가 기준의 연습 점수이며, 실제 배점 확인이 필요합니다.' : ''}</p>
   </div>`;
   const input = container.querySelector('.rcname input'), nameOut = container.querySelector('.rcname-out');
   if (input && nameOut) input.oninput = () => {
@@ -287,7 +288,7 @@ export function nextMock() {
 // 과목마다 최근 3회 평균(만점 대비 %)이 가장 낮은 과목. 과목이 2개 이상일 때만.
 function weakest(records = readRecs()) {
   const by = Object.create(null);
-  for (const r of records) if (r.subject && fin(r.score) && +r.max > 0 && isDay(r.date)) (by[r.subject] ||= []).push(r);
+  for (const r of records) if(r.subject&&hasVerifiedScore(r)&&isDay(r.date)) (by[r.subject] ||= []).push(r);
   const avg = Object.entries(by).map(([s, l]) => { const last = l.sort((a, b) => a.date.localeCompare(b.date)).slice(-3); return { s, p: Math.round(last.reduce((a, r) => a + Math.min(100, (+r.score / +r.max) * 100), 0) / last.length) }; });
   if (avg.length < 2) return null;
   const m = avg.reduce((a, b) => (b.p < a.p ? b : a));

@@ -51,6 +51,19 @@ export function replayFor(r) {
 // 기록의 명시적인 문항 유형을 우선하며, 오래된 수능 수학 기록은 당시 배열을 사용합니다.
 export const shortRecord = (r, q, known) => typeof known === 'boolean' ? known : r?.subject === '수학' && subjectSpec(r.sys === 'y27' ? 'y27' : 'y28', 'math', r.mathLayout).short.includes(+q);
 
+// Numeric grade evidence: a missing historical field is not a fabricated
+// zero or 100-point denominator. Explicit impossible values are invalid.
+const scoreAbsent=v=>v==null||v==='';
+const scoreNumber=v=>['number','string'].includes(typeof v)&&String(v).trim()!==''&&Number.isFinite(+v)?+v:null;
+export function recordScoreEvidence(r){
+  const scoreMissing=scoreAbsent(r?.score),maxMissing=scoreAbsent(r?.max),score=scoreNumber(r?.score),max=scoreNumber(r?.max);
+  const invalid=(!scoreMissing&&(score===null||score<0))||(!maxMissing&&(max===null||max<=0))||(!scoreMissing&&!maxMissing&&score!==null&&max!==null&&score>max);
+  return {status:invalid?'invalid':scoreMissing||maxMissing?'unknown':'verified',score,max};
+}
+export const hasVerifiedScore=r=>recordScoreEvidence(r).status==='verified';
+export const invalidRecordScoreCount=rows=>Array.isArray(rows)?rows.filter(r=>r&&typeof r==='object'&&!Array.isArray(r)&&recordScoreEvidence(r).status==='invalid').length:0;
+export const SCORE_UNCONFIRMED='점수/만점 확인 필요';
+
 export const sameExam = (a, b) => a.type === b.type && a.subject === b.subject && (a.choice || '') === (b.choice || '')
   && (a.sys || '') === (b.sys || '') && (a.mathLayout || '') === (b.mathLayout || '') && a.max === b.max && a.total === b.total;
 // A result may be saved much later than the actual exam. Modern records have
@@ -80,14 +93,15 @@ export function orderedRecords(list){
 }
 // 바로 앞에 본 같은 조건의 시험. 늦은 채점은 응시 순서를 바꾸지 않습니다.
 export function previousExam(list,rec){
+  if(!hasVerifiedScore(rec))return undefined;
   const exists=list.some(r=>String(r.id)===String(rec.id));
   const ordered=orderedRecords(exists?list:[...list,rec]);
   const at=ordered.findIndex(r=>String(r.id)===String(rec.id));
-  return ordered.slice(0,at).filter(r=>sameExam(r,rec)).at(-1);
+  return ordered.slice(0,at).filter(r=>hasVerifiedScore(r)&&sameExam(r,rec)).at(-1);
 }
 // 번호·시간·원점수를 비교할 때는 최신 시험과 배열/조건이 같은 기록만 사용합니다.
 export function latestComparable(list) {
-  const sorted=orderedRecords(list),last=sorted.at(-1);
+  const sorted=orderedRecords(list.filter(hasVerifiedScore)),last=sorted.at(-1);
   return last?sorted.filter(r=>sameExam(r,last)):[];
 }
 
@@ -104,7 +118,7 @@ export function cleanMarking(raw, rec, questionLimit = rec.total) {
   if (!Array.isArray(raw.mis)) return rec;
   const wrong = markingByQuestion(raw.wrong, questionLimit), mis = [];
   for (const [q, m] of markingByQuestion(raw.mis, questionLimit)) {
-    if (!m || !Number.isFinite(m.lost) || m.lost < 0 || m.lost > Math.min(rec.max, Number.MAX_SAFE_INTEGER)) continue;
+    if (!m || !Number.isFinite(m.lost) || m.lost < 0 || m.lost > (Number.isFinite(rec.max)&&rec.max>0?Math.min(rec.max,Number.MAX_SAFE_INTEGER):Number.MAX_SAFE_INTEGER)) continue;
     const s = backupAnswer(m.s), o = backupAnswer(m.o, true), w = wrong.get(q);
     if (!s || !o || s === o || sameAns(s, o) || w === null) continue;
     if (w && (o !== backupAnswer(w.a, true) || (w.s != null && typeof w.s !== 'boolean'))) continue;
