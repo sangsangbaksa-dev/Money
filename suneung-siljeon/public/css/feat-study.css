@@ -106,16 +106,10 @@
 
 /* 4. 오답 복습 큐 */
 .st-wq{display:grid;gap:8px}
-.st-wqh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.st-wqq{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:6px 0 0}
-.st-wqtip{margin:0;color:var(--ink2);font-size:14px}
 .st-wq .st-det{margin-top:4px}
-.st-okc{color:var(--ok)}
-.st-memo{background:var(--soft);border-radius:var(--r2);padding:10px 12px;font-size:14px;margin:0}
 .st-wq p{margin:0}
 .st-wqbtn{margin-top:8px}
 .st-wqbtn .btn{min-height:50px;font-size:16px}
-.st-skip{justify-self:center;min-height:44px;padding:0 10px;color:var(--ink2)}
 
 /* 5. 암기장 */
 .st-decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}

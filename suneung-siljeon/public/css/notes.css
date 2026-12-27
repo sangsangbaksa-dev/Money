@@ -8,6 +8,11 @@
 .nlist>article.note:focus-visible{outline:2px solid var(--accbtn);outline-offset:-2px}
 .nlist>#nmore{grid-column:1/-1;border-radius:0;min-height:52px}
 .nlist>.card.empty{grid-column:1/-1;border:0;box-shadow:none;border-radius:0}
+.note-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.note-filters select{flex:1 1 108px;min-width:0;font-size:14px;font-weight:600;text-overflow:ellipsis}
+.note-next h2{font-size:22px;line-height:1.35;color:var(--ink);margin:0;overflow-wrap:anywhere;max-width:100%}
+.note-next p{font-size:14px}
+.note-next .btn{min-width:136px}
 
 .nmain{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"no retry due";align-items:center;gap:8px}
 .nmain>.nno{grid-area:no;display:grid;justify-items:center;gap:0;min-width:0}
@@ -135,8 +140,17 @@ details.more[open]>summary .nmore::after{transform:translateY(1px) rotate(225deg
 @media screen and (max-width:420px){.nfrom,.shot{margin-left:44px}}
 .airow .shot{margin:0}
 /* 사진도 적어 둔 것도 없으면 '정리하기'를 사진 단추와 같은 줄에 둬요 */
-.note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open]){width:fit-content;margin:-44px 0 0 auto;position:relative}
-.note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open])>summary{padding-left:8px}
+@container (min-width:248px){
+  .note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open]){width:fit-content;margin:-44px 0 0 auto;position:relative}
+  .note:has(.nwrap>.shot>.shotimg[hidden]):has(.nsum em[hidden]) details.more:not([open])>summary{padding-left:8px}
+}
+@container (max-width:263px){
+  .nmain>.retry{flex-wrap:wrap;gap:5px}
+  .nmain>.retry input{flex-basis:100%}
+  .nlist>article.note .nfrom{margin-left:0}
+  .nwrap>.shot .btn{white-space:normal}
+  .note .airow{flex-wrap:wrap}
+}
 
 /* 공부: 집중 시간 고르기, 뽀모도로로 가는 링크 */
 .timerc #fmins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:0}

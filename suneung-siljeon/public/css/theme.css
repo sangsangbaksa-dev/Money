@@ -32,7 +32,7 @@ h2,h3{letter-spacing:-.035em}
 .qa b{font-weight:800;letter-spacing:-.03em}
 
 /* 큰 숫자: 본문과 같은 글꼴로 굵고 고른 폭 */
-.tile b,.dday strong,.scorebig strong,.ln-stats .card strong,.st-big,.ai2-score,.lf-stamp>b,.breakv strong{font-family:var(--font);font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.tile b,.scorebig strong,.ln-stats .card strong,.st-big,.ai2-score,.lf-stamp>b,.breakv strong{font-family:var(--font);font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .tile b{font-size:34px;line-height:1.05;margin-top:4px}
 .tile.txt b{font-family:var(--font);font-size:20px;font-weight:700;line-height:2} /* 숫자가 아니라 글자가 들어가는 칸 */
 .tile small{font-family:var(--font)}
@@ -128,8 +128,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0
 /* 대화 상자 */
 .dlgbox{border-radius:26px!important;box-shadow:0 40px 80px -30px rgba(11,13,18,.55)!important}
 
-@media (prefers-reduced-motion:reduce){.hero::before,.dday::after{transition:none}}
-
 /* 학습 홈 */
 .dash-head,.dash-title,.dash-total{display:flex;align-items:center;gap:10px}
 .dash-head{margin:0 0 22px}
@@ -141,21 +139,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0
 .dash-goal span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash-goal .ic:last-child{width:15px}
 .dash-account{width:44px;flex:none}
-.dash-start{position:relative;isolation:isolate;color:white;overflow:hidden;background:linear-gradient(110deg,#203dc6,#3b56e6 60%,#637efd);border-radius:var(--r3);padding:28px 34px}
-.dash-start h2{font-size:30px;letter-spacing:-.04em}
-.dash-start p{color:#ecf2ff;margin:4px 0 20px}
-.dash-start>div:first-of-type{display:flex;gap:10px}
-.dash-start button{background:white;color:#203aa8;border:1px solid white;display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 17px;border-radius:12px;font-weight:750}
-.dash-start button+button{background:#13258640;color:white;border-color:#ffffff85}
-.dash-start button:focus-visible{outline:3px solid white;outline-offset:3px}
-.dash-start .ic{width:16px}
-.dash-art{position:absolute;right:5%;top:50%;transform:translateY(-50%);width:260px;height:180px;z-index:-1}
-.dash-art::before,.dash-art::after{content:"";position:absolute;border:1px solid #ffffff40;border-radius:50%;inset:-100px -50px;background:#ffffff0c}
-.dash-art::after{inset:-46px 4px}
-.dash-art img{position:absolute;bottom:0;left:0;transform:rotate(-7deg);filter:drop-shadow(0 9px 9px #13165d42);z-index:1}
-.dash-art i{position:absolute;top:20px;right:4px;background:white;border-radius:12px;width:132px;height:176px;transform:rotate(13deg);box-shadow:0 10px 24px #0f1c713d;overflow:hidden}
-.dash-art i::before{content:"";position:absolute;inset:14px 13px;background:radial-gradient(ellipse 5px 6px at center,transparent 70%,#9cafff 78% 95%,transparent 100%) 0 6px/21px 21px;border-top:13px solid #516be5}
-.dash-art i::after{content:"";position:absolute;left:42px;top:37px;width:9px;height:12px;border-radius:50%;background:#182246;box-shadow:42px 21px #182246,21px 42px #182246,63px 63px #182246,0 84px #182246,-21px 105px #182246}
 .dash-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:20px 4px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:var(--gap) 0}
 .dash-stats button{display:grid;text-align:left;align-items:center;grid-template-columns:auto 1fr;gap:2px 12px;padding:0 16px;min-width:0}
 .dash-stats button+button{border-left:1px solid var(--line)}
@@ -196,14 +179,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0
 .dash-grid .nextex .muted{width:100%;font-size:14px}
 .dash-grid .nextrev{line-height:1.5}
 @media(hover:hover){
-  .dash-start button:hover{background:#e8eeff;color:#15265a}
   .dash-stats button:hover b,.dash-head button:hover{color:var(--acctx)}
   .dash-week button:hover i{box-shadow:0 0 0 2px var(--acc)}
 }
 @media(max-width:820px),(min-width:1000px) and (max-width:1140px){
   .dash-stats button{padding:0 10px;gap:3px 8px}
   .dash-stats b{font-size:16px}
-  .dash-art{right:2%;transform:translateY(-50%) scale(.88)}
 }
 @media(max-width:680px){
   :root{--gap:12px}
@@ -213,13 +194,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0
   .dash-head .dash-goal{gap:4px;padding:4px 8px}
   .dash-goal .ic{width:17px}
   .dash-goal .ic:last-child{display:none}
-  .dash-start{padding:20px}
-  .dash-start h2{font-size:23px}
-  .dash-start p{font-size:13px;max-width:58%;margin-bottom:16px}
-  .dash-art{width:110px;height:110px;top:3%;right:4%;transform:none}
-  .dash-art img{width:100%;height:100%}
-  .dash-art i{display:none}
-  .dash-start button{flex:1;padding:0 5px;font-size:14px}
   .dash-stats{grid-template-columns:1fr 1fr;row-gap:18px;padding:16px 2px}
   .dash-stats button:nth-child(3){border-left:0}
   .dash-stats .ic{width:36px;height:36px;padding:8px;border-radius:11px}

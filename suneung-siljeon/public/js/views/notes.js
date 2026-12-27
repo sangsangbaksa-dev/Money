@@ -3,7 +3,7 @@ import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, circ, dayDiff, dayText, esc, richQ, today } from '../core/util.js';
-import { isObj, num, photoNotes, readNote, setNote, writeNote, wrongItems, currentWrongItem } from '../domain/model.js';
+import { isObj, photoNotes, readNote, setNote, writeNote, wrongItems, currentWrongItem } from '../domain/model.js';
 import { IMG, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { TAGS, cleanTags, renderTagPicker } from '../widgets/stats.js';
@@ -11,49 +11,103 @@ import { sameAns } from '../exam/score.js';
 import { afterSolved, badPhoto, bindPhotoNotes, bindShot, foldHTML, holdTyped, inkAnswer, logReview, offerUndo, okText, paintSum, photoNoteCard, reviewStep, shotHTML, sumText } from './photo.js';
 
 // ───────── 오답노트 ─────────
-const memoIdentity=noteEditIdentity,memoValue=w=>noteEditValue(w,'memo'),currentMemoItem=currentWrongItem;
+const memoValue = w => noteEditValue(w, 'memo'), memoIdentity = noteEditIdentity, currentMemoItem = currentWrongItem;
+// 단원이 쌓여도 첫 문항이 화면 밖으로 밀리지 않게 합니다.
+function noteFilter(key, title, values, selected, counts) {
+  if (!values.length) return '';
+  const all = key === 't' ? '' : '전체';
+  return `<select data-filter="${key}" aria-label="${title}">${[all, ...values].map(v =>
+    `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${v === all ? '전체 ' + title : esc(v)}${counts ? ' ' + counts[v] : ''}</option>`).join('')}</select>`;
+}
+function emptyNotes(all, open, done, st, photos, td) {
+  const action = (title, label, next, detail = '') => `<div class="card empty note-next" tabindex="-1">
+    ${detail ? `<p>${detail}</p>` : ''}<h2>${title}</h2><button class="btn pri" data-next="${next}">${label}</button></div>`;
+  // 필터 밖에 오늘 풀 문제가 남아 있으면 내일 일정보다 먼저 안내합니다.
+  const remaining = all.filter(w => w.status === 'open' && w.due <= td).length;
+  if (st !== 'done' && remaining) return action(`오늘 복습 ${remaining}문항`, '전체에서 풀기', 'today', '선택한 조건에 오늘 풀 문항이 없습니다.');
+  if (st === 'due' && open.length) {
+    const next = open.reduce((d, w) => d < w.due ? d : w.due, open[0].due);
+    const group = open.filter(w => w.due === next), subject = group[0].rec.subject;
+    const name = group.every(w => w.rec.subject === subject) ? esc(subject) : '오답';
+    const date = dayText(next) + (dayDiff(next) === 1 ? ' (내일)' : '');
+    return action(`${name} ${group.length}문항`, '미리 풀기', 'open', `다음 복습 · ${date}`);
+  }
+  if (st === 'done' && open.length) return action('아직 해결한 문항이 없습니다.', '오답 다시 풀기', 'open');
+  if (photos.length) {
+    const active = photos.filter(w => w.status === 'open').length;
+    return action(active ? `사진 풀이 ${active}문항` : `해결한 사진 풀이 ${photos.length}문항`, '사진 풀이 보기', 'photo');
+  }
+  if (photos.length) return action(`사진 풀이 ${photos.length}문항`, '사진 풀이 보기', 'photo');
+  return action(`해결한 오답 ${done}문항`, '해결 문항 보기', 'done');
+}
 const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번에 그리는 카드 수. 많으면 휴대폰에서 느려서 나눠 보여 줘요
+// 답 버튼에 바로 초점을 주면 스페이스 연타가 다음 문항의 답으로 기록됩니다.
+function focusNote(card, preventScroll = true) {
+  if (card) { card.tabIndex = -1; card.focus({ preventScroll }); }
+}
 export function notes(options) {
   const putBack = holdTyped(); acted = -Infinity;
   const all = wrongItems(), byId = new Map(all.map(w => [w.id, (w.tags = cleanTags(w.tags), w)])); // 태그는 여기서 한 번만 읽어요
   const subs = [...new Set(all.map(w => w.rec.subject))];
-  const f0 = options?.dueToday ? null : store.get('noteF', null), f = { s: '전체', u: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
+  const f0 = options?.filter ?? (options?.dueToday ? null : store.get('noteF', null)), f = { s: '전체', u: '전체', st: 'due', ...(isObj(f0) ? f0 : {}) }, td = today();
   const ph = photoNotes(), phOpen = ph.filter(w => w.status === 'open').length;
   if (!['due', 'open', 'done', 'photo'].includes(f.st) || (f.st === 'photo' && !ph.length)) f.st = 'due';
-  if (f.s !== '전체' && !subs.includes(f.s)) f.s = '전체';
-  const fr = f.r == null ? null : all.find(w => String(w.rec.id) === String(f.r))?.rec; if (!fr) delete f.r; // 시험 하나만 보기(결과 화면·기록에서 들어올 때)
-  const inSub0 = w => (!fr || w.rec.id === fr.id) && (f.s === '전체' || w.rec.subject === f.s);
-  const subUnits = [...new Set(all.filter(inSub0).map(w => w.unit).filter(Boolean))];
-  if (typeof f.u !== 'string' || (f.u !== '전체' && !subUnits.includes(f.u))) f.u = '전체';
-  const inUnit = w => inSub0(w) && (f.u === '전체' || w.unit === f.u);
-  const tagN = Object.fromEntries(TAGS.map(t => [t, 0])); all.filter(inUnit).forEach(w => w.tags.forEach(t => { tagN[t]++; }));
-  const tagList = TAGS.filter(t => tagN[t] > 0), tagAll = all.filter(inUnit).length;
-  if (typeof f.t !== 'string' || !tagList.includes(f.t)) delete f.t; // 옛 기록이나 없어진 태그는 '전체'로
-  const inSub = w => inUnit(w) && (!f.t || w.tags.includes(f.t));
-  const list = f.st === 'due' ? all.filter(w => inSub(w) && w.status === 'open' && w.due <= td).sort((a, b) => a.due.localeCompare(b.due))
-    : f.st === 'open' ? all.filter(w => inSub(w) && w.status === 'open').sort((a, b) => a.due.localeCompare(b.due))
-    : all.filter(w => inSub(w) && w.status === 'done').reverse();
-  const scoped = all.filter(inSub), fk = JSON.stringify([f.s, f.u, f.t, f.r, f.st]); if (fk !== shownFor) { shownFor = fk; shown = PAGE; }
-  const dueAll = scoped.filter(w => w.status === 'open' && w.due <= td).length;
-  const units = [...new Set(all.map(w => w.unit).filter(Boolean))];
-  const openN = scoped.filter(w => w.status === 'open').length, doneN = scoped.length - openN;
+  const fr = f.r == null ? null : all.find(w => String(w.rec.id) === String(f.r))?.rec;
+  if (!fr) delete f.r;
+  if (fr || !subs.includes(f.s)) f.s = '전체';
+  const inSubject = all.filter(w => fr ? w.rec.id === fr.id : f.s === '전체' || w.rec.subject === f.s);
+  const subUnits = [...new Set(inSubject.map(w => w.unit).filter(Boolean))];
+  if (!subUnits.includes(f.u)) f.u = '전체';
+  const inUnit = f.u === '전체' ? inSubject : inSubject.filter(w => w.unit === f.u);
+  const tagN = Object.fromEntries(TAGS.map(t => [t, 0]));
+  inUnit.forEach(w => w.tags.forEach(t => tagN[t]++));
+  const tagList = TAGS.filter(t => tagN[t]);
+  if (!tagList.includes(f.t)) delete f.t;
+  const scoped = f.t ? inUnit.filter(w => w.tags.includes(f.t)) : inUnit;
+  const open = scoped.filter(w => w.status === 'open'), due = open.filter(w => w.due <= td);
+  const list = f.st === 'done' ? scoped.filter(w => w.status === 'done').reverse()
+    : (f.st === 'due' ? due : open).sort((a, b) => a.due.localeCompare(b.due));
+  const fk = JSON.stringify([f.s, f.u, f.t, f.r, f.st]); if (fk !== shownFor) { shownFor = fk; shown = PAGE; }
+  const units = [...new Set(all.map(w => w.unit).filter(Boolean))], doneN = scoped.length - open.length;
+  const tabs = [['due', '오늘 복습', due.length], ['open', '미해결', open.length], ['done', '해결', doneN]];
+  if (ph.length) tabs.push(['photo', '사진 풀이', phOpen]);
+  const showSubs = !fr && subs.length > 1;
+  const selects = (showSubs && subs.length > 3 ? noteFilter('s', '과목', subs, f.s) : '') +
+    (subUnits.length === 1 && inSubject.every(w => w.unit) ? '' : noteFilter('u', '단원', subUnits, f.u)) +
+    noteFilter('t', '유형', tagList, f.t, { ...tagN, '': inUnit.length });
   app.innerHTML = pageTitle('오답노트') + '<section id="note-memo-recovery" class="card" hidden></section>' +
   (all.length || ph.length ? `
-  <div class="seg"><button data-st="due" class="${f.st === 'due' ? 'on' : ''}" aria-pressed="${f.st === 'due'}">오늘 복습 ${dueAll}</button><button data-st="open" class="${f.st === 'open' ? 'on' : ''}" aria-pressed="${f.st === 'open'}">전체 ${openN}</button><button data-st="done" class="${f.st === 'done' ? 'on' : ''}" aria-pressed="${f.st === 'done'}">해결 ${doneN}</button>${ph.length ? `<button data-st="photo" class="${f.st === 'photo' ? 'on' : ''}" aria-pressed="${f.st === 'photo'}">사진 풀이 ${phOpen}</button>` : ''}</div>
+  <div class="seg">${tabs.map(([value, title, count]) => `<button data-st="${value}" class="${f.st === value ? 'on' : ''}" aria-pressed="${f.st === value}">${title} ${count}</button>`).join('')}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `
   ${fr ? `<div class="chips"><button class="chipb on" id="nf-r" aria-label="시험 하나만 보기 해제">${dayText(fr.date)} ${esc(fr.subject)} 시험만 ✕</button></div>` : ''}
-  <div class="chips">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === f.s}">${esc(s)}</button>`).join('')}</div>
-  ${subUnits.length ? `<div class="chips">${['전체', ...subUnits].map(u => `<button class="chipb ${u === f.u ? 'on' : ''}" data-u="${esc(u)}" aria-pressed="${u === f.u}">${u === '전체' ? '전체 단원' : esc(u)}</button>`).join('')}</div>` : ''}
-  ${tagList.length ? `<div class="chips" role="group" aria-label="실수 유형"><button class="chipb ${f.t ? '' : 'on'}" data-t="" aria-pressed="${!f.t}">전체 유형 ${tagAll}</button>${tagList.map(t => `<button class="chipb ${t === f.t ? 'on' : ''}" data-t="${esc(t)}" aria-pressed="${t === f.t}">${esc(t)} ${tagN[t]}</button>`).join('')}</div>` : ''}
+  ${showSubs && subs.length <= 3 ? `<div class="chips" role="group" aria-label="과목">${['전체', ...subs].map(s => `<button class="chipb ${s === f.s ? 'on' : ''}" data-s="${esc(s)}" aria-pressed="${s === f.s}">${esc(s)}</button>`).join('')}</div>` : ''}
+  ${selects ? `<div class="note-filters">${selects}</div>` : ''}
+  ${options?.filter && f.st === 'open' && open.length && open[0].due > td && open[0].due !== open.at(-1).due ? '<p class="muted">복습일이 가까운 문항부터 표시합니다.</p>' : ''}
   <datalist id="units">${units.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
-  <div class="nlist">${list.length ? list.slice(0, shown).map(noteCard).join('') + (list.length > shown ? `<button class="btn" id="nmore">${Math.min(PAGE, list.length - shown)}개 더 보기 · 남은 ${list.length - shown}개</button>` : '') : `<div class="card empty"><p>${(f.u !== '전체' || f.s !== '전체') && f.st !== 'due' ? '선택한 과목·단원에 해당하는 문항이 없습니다.' : f.st === 'due' ? (f.u !== '전체' || f.s !== '전체' ? '선택한 과목·단원에 오늘 복습할 문항이 없습니다.' : openN ? '오늘 복습할 문항을 모두 풀었습니다.' : '다시 풀 문항이 없습니다.') : f.st === 'open' ? '다시 풀 문항이 없습니다.' : '아직 해결한 문항이 없습니다.'}</p></div>`}</div>`}`
+  <div class="nlist">${list.length ? list.slice(0, shown).map(noteCard).join('') + (list.length > shown ? `<button class="btn" id="nmore">${Math.min(PAGE, list.length - shown)}개 더 보기 · 남은 ${list.length - shown}개</button>` : '') : emptyNotes(all, open, doneN, f.st, ph, td)}</div>`}`
   : `<div class="card empty"><div class="emoji" aria-hidden="true">${icon('notes')}</div><p>시험을 치르고 채점하면 틀린 문항이 여기에 모입니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>`);
-  $$('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; store.set('noteF', f); notes(); });
-  $$('[data-s]').forEach(b => b.onclick = () => { f.s = b.dataset.s; f.u = '전체'; store.set('noteF', f); notes(); });
-  $$('[data-u]').forEach(b => b.onclick = () => { f.u = b.dataset.u; store.set('noteF', f); notes(); });
-  $$('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t) f.t = b.dataset.t; else delete f.t; store.set('noteF', f); notes(); });
-  const nm = $('#nmore'); if (nm) nm.onclick = () => { const at = shown; shown += PAGE; notes(); const c = $$('.nlist .note')[at]; $('.retry input, .retry button, summary', c)?.focus({ preventScroll: true }); };
-  const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => { delete f.r; store.set('noteF', f); notes(); };
+  function choose(field, value) {
+    if (field === 's') f.u = '전체';
+    if (value) f[field] = value; else delete f[field];
+    if (options?.dueToday || options?.filter) notes({ filter: f });
+    else { store.set('noteF', f); notes(); }
+    ($(`[data-filter="${field}"], [data-${field}].on`) || $('[data-st].on'))?.focus({ preventScroll: true });
+  }
+  $$('[data-st]').forEach(b => b.onclick = () => choose('st', b.dataset.st));
+  $$('[data-s]').forEach(b => b.onclick = () => choose('s', b.dataset.s));
+  $$('.note-filters select').forEach(s => s.onchange = () => choose(s.dataset.filter, s.value));
+  function continueReview(view) {
+    notes(view);
+    focusNote($('.nlist .note, .note-next'), false);
+  }
+  const next = $('.note-next button');
+  if (next) next.onclick = () => {
+    const to = next.dataset.next;
+    // 바로가기는 다음 방문의 탭과 필터를 바꾸지 않습니다.
+    continueReview({ filter: to === 'today' ? { st: 'due' } : to === 'clear' ? { st: f.st } : { ...f, st: to } });
+  };
+  const nm = $('#nmore'); if (nm) nm.onclick = () => { const at = shown; shown += PAGE; notes(options); focusNote($$('.nlist .note')[at]); };
+  const nfr = $('#nf-r'); if (nfr) nfr.onclick = () => choose('r');
   putBack();
   const recoveryOwner=accountGuard();
   function renderMemoRecovery(){
@@ -87,7 +141,7 @@ export function notes(options) {
     });
   }
   renderMemoRecovery();
-  if (f.st === 'photo') return bindPhotoNotes(() => notes());
+  if (f.st === 'photo') return bindPhotoNotes(() => notes(options));
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
     const id = card.dataset.id, it = byId.get(id), noKey = String(it?.k) === '?', ownerCurrent=accountGuard();
@@ -135,16 +189,28 @@ export function notes(options) {
         inkAnswer(card, b, ok);
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
         res.innerHTML = self ? (step.done ? '해결로 옮겼습니다.' : ok ? `${dayText(step.due)}에 한 번 더 맞히면 해결로 옮깁니다.` : `${step.gap}일 뒤에 다시 나옵니다.`) : ok ? okText(step) : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
-        if (ok) {
+        if (!ok) {
+          const badge = $('.due', card), left = due.filter(w => w.status === 'open' && w.due <= td).length;
+          badge.textContent = `${step.gap}일 뒤`; badge.classList.remove('now');
+          card.classList.replace('is-due', 'is-open');
+          $('[data-st="due"]').textContent = `오늘 복습 ${left}`;
+          // 틀린 문항의 답을 바로 가리지 않습니다. 다시 시도하거나 일정으로 넘어갈 수 있습니다.
+          if (f.st === 'due' && !left) {
+            const schedule = document.createElement('button');
+            schedule.className = 'link'; schedule.textContent = '다음 복습 보기';
+            schedule.onclick = () => { if (ownerCurrent() && card.isConnected) continueReview(options); };
+            res.append(' ', schedule);
+          }
+        } else {
           card.classList.add('solved');
-          const ids = [...$$('.note.is-due, .note.is-open')].map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
+          const ids = $$(f.st === 'due' ? '.note.is-due' : '.note.is-due, .note.is-open').map(c => c.dataset.id), i = ids.indexOf(id), nid = ids[i + 1] || ids[i - 1];
           afterSolved(card, () => notes(options), ({ on, moved }) => {
             if (on && on !== card) return; // 벌써 다른 문항을 풀고 있으면 커서와 화면을 옮기지 않아요
-            const nx = nid && [...$$('.note')].find(c => c.dataset.id === nid); // 다음 문항으로 이어서
-            if (!nx) { if (fr) toast('이 시험 오답을 모두 풀었습니다.'); return; }
+            const nx = $$('article.note').find(c => c.dataset.id === nid) || $('.note.is-due');
+            if (!nx) { if (!moved) focusNote($('.note-next')); return; }
             if (moved) return; // 손으로 다른 곳을 보고 있으면 그대로 둬요
             nx.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            nx.tabIndex = -1; nx.focus({ preventScroll: true }); // 답 버튼에는 초점을 주지 않아요. 치던 스페이스가 답이 돼요
+            focusNote(nx);
           });
         }
       }
@@ -154,32 +220,31 @@ export function notes(options) {
         if (it.status !== 'open') logReview(id, false, true); // 되돌리면 처음부터
         setNote(id, it.status === 'open' ? { status: 'done', solved: today() } : { status: 'open', solved: '' }); notes(options); acted = performance.now();
       }
-      if (b.dataset.ai) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
+      const similar = !!b.dataset.sim;
+      if ((!similar && !b.dataset.ai) || b.dataset.busy) return;
+      b.dataset.busy = '1';
+      try {
+        const unit = $('[name=unit]', card).value.trim(), current = accountGuard();
         let image = null;
-        const unit = $('[name=unit]', card).value.trim(); // 클릭 시점의 단원으로 검증하고 요청해요.
-        const current = accountGuard();
         if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
-        if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
-        const j = await askAI('explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, mine: noKey && it.a === '-' ? '모름' : String(it.a), answer: noKey ? '모름' : String(it.k), unit, memo: $('[name=memo]', card).value, ...IMG(image) }, b);
-        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { ai: j.text }); const o = $('.aiout', card); o.hidden = false; o.innerHTML = richQ(j.text); followBox(o, { subject: it.rec.subject, topic: `${it.q}번 문항, 단원 ${unit || '모름'}`, prev: j.text }); }
-      } finally { delete b.dataset.busy; } }
-      if (b.dataset.sim) { if (b.dataset.busy) return; b.dataset.busy = '1'; try {
-        let image = null;
-        const unit = $('[name=unit]', card).value.trim(); // 클릭 시점의 단원으로 검증하고 요청해요.
-        const current = accountGuard();
-        if (photo.files[0]) { try { image = await shrinkImage(photo.files[0]); } catch { return toast(badPhoto(photo.files[0])); } }
-        if (!image && !unit) return toast('문제 사진을 찍거나 단원을 입력해 주세요.');
-        if (!current() || !b.isConnected || !sameQuestion(freshItem())) return;
-        const j = await askAI('similar', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, answer: noKey ? '모름' : String(it.k), unit, short: !!it.short, ...IMG(image) }, b);
-        if (current() && sameQuestion(freshItem()) && j?.text) { setNote(id, { sim: j.text }); const o = $('.simout', card); o.hidden = false; o.innerHTML = richQ(j.text); }
-      } finally { delete b.dataset.busy; } }
+        if (!current() || !sameQuestion(freshItem())) return;
+        if (similar && !image && !unit) return toast('문제 사진을 찍거나 단원을 입력해 주세요.');
+        const detail = similar ? { short: !!it.short }
+          : { mine: noKey && it.a === '-' ? '모름' : String(it.a), answer: noKey ? '모름' : String(it.k), memo: $('[name=memo]', card).value };
+        const j = await askAI(similar ? 'similar' : 'explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, unit, ...detail, ...IMG(image) }, b);
+        if (!j?.text || !current() || !sameQuestion(freshItem())) return;
+        setNote(id, { [similar ? 'sim' : 'ai']: j.text });
+        const out = $(similar ? '.simout' : '.aiout', card);
+        out.hidden = false; out.innerHTML = richQ(j.text);
+        if (!similar) followBox(out, { subject: it.rec.subject, topic: `${it.q}번 문항, 단원 ${unit || '모름'}`, prev: j.text });
+      } finally { delete b.dataset.busy; }
     };
   });
 }
 export function noteCard(w) {
   const noKey = String(w.k) === '?', isNum = w.short || !/^[1-5]$/.test(String(w.k)), dd = dayDiff(w.due), title = String(w.rec.title || '');
   const from = [title.includes(w.rec.date) ? '' : dayText(w.rec.date), `${w.q}번`, w.tries ? `${w.tries}번 다시 풂` : ''].filter(Boolean).join(', ');
-  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" data-id="${esc(w.id)}">
+  return `<article class="card note ${w.status === 'open' ? (dd <= 0 ? 'is-due' : 'is-open') : 'is-done'}" aria-label="${esc(w.rec.subject)} ${esc(w.q)}번 · ${esc(dayText(w.rec.date))}" data-id="${esc(w.id)}">
     <p class="nfrom"><b>${esc(title || w.rec.subject + ' 시험')}</b> ${esc(from)}</p>
     <div class="nwrap"><div class="nmain"><div class="nh nno"><span class="qn" aria-hidden="true">${esc(w.q)}</span><b>${esc(w.rec.subject)}<i class="vh"> ${esc(w.q)}번</i></b></div>
     ${w.status === 'open' && noKey ? '<div class="retry key nokey"><span class="muted">정답이 입력되지 않은 문항</span><button class="btn" data-self="0">또 틀림</button><button class="btn" data-self="1">다시 맞힘</button></div>'

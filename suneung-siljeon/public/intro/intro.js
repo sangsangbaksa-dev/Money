@@ -1,8 +1,8 @@
-import { NOISE_PRESETS, stepGain, stepRate, SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
+import { NOISE_PRESETS, stepGain, stepRate, SUBJECTS28 } from '../js/domain/data.js';
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
-import { initToday } from './today.js';
+import { initToday, periods } from './today.js';
 import { mascot3d } from '../js/widgets/mascot3d.js';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
 
@@ -10,9 +10,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const arrow = '<svg class="arr" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg>';
 
-// 앱의 시험 설정과 같은 시간표. 5교시는 선택이므로 정규 일과에서 따로 표시합니다.
-const fifth = SUBJECTS28.lang2;
-$('#periods').innerHTML = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', ...fifth }].map(({ key, start, end }) => {
+$('#periods').innerHTML = periods.map(({ key, start, end }) => {
   const subject = SUBJECTS28[key];
   return `<a href="./?practice=${key}#setup" data-app>
     <span>${subject.period}교시</span><b>${subject.name}</b>
@@ -75,7 +73,7 @@ function playBroadcast(button, message) {
     message.textContent = '본령과 책장 넘김';
     playTrialAudio('kor', false, finish);
   });
-  stopAt = setTimeout(() => finish(true), 21000);
+  // 느린 연결의 음원 로딩 시간은 각 구간의 playTrialAudio에서 따로 제한합니다.
 }
 
 function roomDemo() {

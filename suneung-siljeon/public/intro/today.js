@@ -2,7 +2,9 @@
 import { SUNEUNG_DAY28, SUBJECTS28 } from '../js/domain/data.js';
 const DAY = '2027-11-18', $ = s => document.querySelector(s), m = s => { const [h, x] = s.split(':'); return h * 60 + +x; };
 const SHORT = { kor: '국어', math: '수학', eng: '영어', hist: '한국사' };
-const list = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', start: SUBJECTS28.lang2.start, end: SUBJECTS28.lang2.end }].map(x => ({ key: x.key, name: SUBJECTS28[x.key].name, a: m(x.start), b: m(x.end) }));
+// 5교시는 선택 과목이라 정규 일과에 따로 잇습니다. 시간표와 현재 시각 표시가 같은 목록을 씁니다.
+export const periods = [...SUNEUNG_DAY28.filter(x => x.key), { key: 'lang2', ...SUBJECTS28.lang2 }];
+const list = periods.map(({key, start, end}) => ({ key, name: SUBJECTS28[key].name, a: m(start), b: m(end) }));
 export const kst = (d = new Date()) => { const k = new Date(d.getTime() + 9 * 36e5); return { day: k.toISOString().slice(0, 10), min: k.getUTCHours() * 60 + k.getUTCMinutes(), hm: k.toISOString().slice(11, 16) }; };
 export const daysLeft = day => Math.round((Date.parse(DAY) - Date.parse(day)) / 864e5);
 export function whereNow(min) {

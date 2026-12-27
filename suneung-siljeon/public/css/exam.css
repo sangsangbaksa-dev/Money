@@ -160,7 +160,6 @@
 
 /* OMR: 인쇄된 답안지처럼 또렷하게 */
 .omr{border-width:1.5px;border-radius:8px;box-shadow:0 1px 0 rgba(0,0,0,.02),0 12px 28px -22px rgba(18,26,46,.35)}
-.omrtitle{letter-spacing:.08em;border-bottom-width:1.5px}
 .col{border-width:1px;border-radius:2px;overflow:hidden}
 .colh{letter-spacing:.08em;padding:3px 0}
 .r{border-bottom-color:color-mix(in srgb,var(--omrline) 55%,#fff);transition:background-color .12s var(--ease,ease)}
@@ -174,7 +173,6 @@
 @keyframes mark{from{transform:scale(.78);opacity:.4}}
 .b.s.on{animation:none}
 .sq{border-radius:2px}
-.omrfoot{letter-spacing:.04em;opacity:.85}
 
 /* 결과: 절제된 축하 */
 .result{position:relative;overflow:hidden;gap:12px}
@@ -224,9 +222,6 @@
 @media print{.scorebig strong{background:none;color:#000}}
 
 /* 설정: 구역 제목 · 아래 고정 시작 버튼 */
-.fsec{margin:8px 0 -4px;padding-top:12px;border-top:1px solid var(--line2);font-size:15px;font-weight:800;color:var(--ink);letter-spacing:-.01em;display:grid;gap:2px}
-.form>.fsec:first-child{margin-top:0;padding-top:0;border-top:0}
-.fsec small{font-size:12px;font-weight:500;color:var(--ink3)}
 .fstart{margin-top:4px}
 @media (max-width:719px){
   body[data-view=setup] .fstart{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:5;margin:4px -16px -16px;padding:12px 16px 16px;background:linear-gradient(to top,var(--card) 70%,color-mix(in srgb,var(--card) 0%,transparent));border-radius:0 0 var(--r) var(--r)}
@@ -239,7 +234,6 @@ article.note.is-open{border-left-color:var(--navy)}
 @media (prefers-color-scheme:dark){article.note.is-open{border-left-color:var(--ink3)}}
 article.note.is-done{border-left-color:var(--ok)}
 article.note .nh b{display:inline-flex;align-items:center;gap:6px}
-.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sc,var(--acc));flex:none}
 .due.ok{background:var(--oksoft);color:var(--ok)}
 .empty .emoji{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--accsoft);color:var(--acctx)}
 .empty .emoji .ic,.empty .emoji svg{width:28px;height:28px}
@@ -513,9 +507,6 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
   #printsheet .omr.sheet .b.on{background:#fff}
 }
 /* 실전쌤 */
-.mkhero{display:flex;align-items:center;gap:14px;background:var(--card)}
-.mkhero img{width:104px;height:104px;flex:none;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(18,26,46,.18))}
-.mkhero b{display:block;font-size:17px;letter-spacing:-.02em}.mkhero p{margin:4px 0 0;color:var(--ink2);font-size:14px}
 .mkh{display:flex;align-items:center;gap:6px}.mkh img{width:34px;height:34px;object-fit:contain;margin:-6px 0}
 .mkthink{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:var(--navy);color:#fff;box-shadow:0 14px 34px -12px rgba(18,26,46,.55);transform:translateX(-50%);animation:mkin .24s var(--ease,ease) both}
 .mkthink.out{animation:mkout .2s ease forwards}
@@ -530,7 +521,7 @@ body.locked .expaper .paperv{visibility:hidden;max-height:200px}
 @keyframes mkin{from{opacity:0;transform:translate(-50%,10px) scale(.96)}}
 @keyframes mkout{to{opacity:0;transform:translate(-50%,6px)}}
 @media (min-width:1000px){.mkthink{bottom:28px}}
-@media (prefers-reduced-motion:reduce){.mkhero img,.mkthink img,.mkthink .dots i{animation:none}}
+@media (prefers-reduced-motion:reduce){.mkthink img,.mkthink .dots i{animation:none}}
 
 /* 결과: 문항별 시간 띠 */
 .qtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(28px,1fr));gap:3px;margin:6px 0}

@@ -203,16 +203,7 @@
 @media (prefers-reduced-motion:reduce){.hc,.nextcard,.nextcard .link svg{transition:none;transform:none}}
 @media print{.rcwrap{border:0}}
 
-/* 홈 히어로: 인사 · 큰 D-day · 하나의 주 행동 */
-.dday .greet{margin:0 0 4px;font-size:15px;font-weight:700;color:#fff;letter-spacing:-.01em;opacity:.95}
-.hero b{font-size:clamp(22px,5.6vw,28px);letter-spacing:-.03em}
-.hero .go{transition:transform .25s var(--ease)}
-@media (hover:hover){.hero:hover .go{transform:translate(4px,-50%)}}
-@media (min-width:720px){.hello{grid-template-columns:1.1fr 1fr}.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}.quick:not(.fcentry){grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (prefers-reduced-motion:reduce){.hero .go,.hero:hover .go{transition:none;transform:translateY(-50%)}}
-.dash-now{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 16px;border:1px solid var(--line,#d9dfec);border-radius:14px;background:var(--card,#fff)}
-.dash-now p{margin:0;font-weight:700}
-.dash-now button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:750;white-space:nowrap}
+@media (min-width:720px){.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}.quick:not(.fcentry){grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 .trendln{margin:0 0 8px;font-size:13px;color:var(--ink2)}.trendln b.up,.rdlt.up{color:var(--ok)}.trendln b.dn,.rdlt.dn{color:var(--bad)}
 .rdlt{font-style:normal;font-size:11px;font-weight:600;margin-left:6px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ink3) 14%,transparent);color:var(--ink2);vertical-align:middle}
