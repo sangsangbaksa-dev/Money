@@ -48,33 +48,36 @@ export function register(api) {
     const days = Object.keys(m).filter(ok).sort();
     let best = 0, run = 0, prev = '';
     days.forEach(x => { run = prev && addDays(prev, 1) === x ? run + 1 : 1; best = Math.max(best, run); prev = x; });
-    return { m, cur, best: Math.max(best, cur), todayOk: ok(t), total: days.length };
+    return { m, cur, best: Math.max(best, cur), todayOk: ok(t), total: days.length,gap:d };
   }
   api.addView('st-streak', streakView, 'study');
   function streakView() {
-    const { goal } = streakSet(), { m, cur, best, todayOk, total } = streakCalc(), t = today(), ts = m[t] || 0, gs = goal * 60;
+    const { goal } = streakSet(), { m, cur, best, todayOk, total, gap } = streakCalc(), t = today(), ts = m[t] || 0, gs = goal * 60;
+    const coverage=api.studyCoverage?.('',t),unknown=d=>d<=t&&!!coverage?.unknown(d),todayUnknown=unknown(t),currentUnknown=(todayUnknown&&!todayOk)||unknown(gap);
+    const count=(n,incomplete)=>incomplete?(n?`확인 ${n}<small>일</small>`:'미확인'):`${n}<small>일</small>`;
     const pct = Math.min(100, Math.round((ts / gs) * 100));
     // 최근 12주: 이번 주 월요일에서 11주 전 월요일부터
     const start = addDays(weekStart(t), -77), cells = [];
     for (let i = 0; i < 84; i++) cells.push(addDays(start, i));
     const lv = s => (!s ? 0 : s < gs * 0.34 ? 1 : s < gs * 0.67 ? 2 : s < gs ? 3 : 4);
-    const met30 = Array.from({ length: 30 }, (_, i) => addDays(t, -i)).filter(d => (m[d] || 0) >= gs).length;
+    const monthDays=Array.from({length:30},(_,i)=>addDays(t,-i)),met30=monthDays.filter(d=>(m[d]||0)>=gs).length,monthUnknown=monthDays.some(d=>unknown(d)&&(m[d]||0)<gs);
     const months = [];
     for (let w = 0; w < 12; w++) { const d = cells[w * 7], p = w ? cells[(w - 1) * 7] : ''; months.push(!p || p.slice(5, 7) !== d.slice(5, 7) ? `${+d.slice(5, 7)}월` : ''); }
-    const none = !total && !ts; // 기록이 없으면 0만 있는 칸과 빈 잔디는 그리지 않아요
+    const none = !total && !ts&&!coverage?.incomplete; // 기록이 없으면 0만 있는 칸과 빈 잔디는 그리지 않아요
     app.innerHTML = head('연속 공부 기록', 'tools') + `
     ${none ? '' : `<section class="grid4">
-      <div class="tile"><span>연속 공부</span><b>${cur}<small>일</small></b></div>
-      <div class="tile"><span>최장 기록</span><b>${best}<small>일</small></b></div>
-      <div class="tile"><span>공부한 날</span><b>${total}<small>일</small></b></div>
-      <div class="tile"><span>30일 중 목표 달성</span><b>${met30}<small>일</small></b></div>
+      <div class="tile"><span>연속 공부</span><b>${count(cur,currentUnknown)}</b></div>
+      <div class="tile"><span>최장 기록</span><b>${count(best,coverage?.incomplete)}</b></div>
+      <div class="tile"><span>공부한 날</span><b>${count(total,coverage?.incomplete)}</b></div>
+      <div class="tile"><span>30일 중 목표 달성</span><b>${count(met30,monthUnknown)}</b></div>
     </section>`}
+    ${coverage?.incomplete?'<p class="muted" role="status">공부 기록 일부 미확인 · 확인된 연속일과 시간만 표시합니다. <button class="link" data-go="lf-backup">원본 확인</button></p>':''}
     <section class="two">
       <div class="card">
-        <div class="ch"><h3>오늘 목표</h3><span class="st-badge ${ts >= gs ? 'ok' : ''}">${ts >= gs ? '달성' : `${pct}%`}</span></div>
-        <p class="st-big">${hm(ts)} <small>/ ${hm(gs)}</small></p>
+        <div class="ch"><h3>오늘 목표</h3><span class="st-badge ${ts >= gs ? 'ok' : ''}">${ts>=gs?'달성':todayUnknown?'미확인':`${pct}%`}</span></div>
+        <p class="st-big">${todayUnknown?(ts?'확인 '+hm(ts):'시간 미확인'):hm(ts)} <small>/ ${hm(gs)}</small></p>
         <div class="meter st-meter"><i style="width:${pct}%"></i></div>
-        <p class="muted st-note">${ts >= gs ? '오늘 목표를 달성했습니다.' : todayOk ? `목표까지 ${hm(gs - ts)} 남았습니다.` : cur ? `오늘 10분만 공부해도 연속 ${cur + 1}일이 됩니다.` : '오늘 10분 이상 공부하면 연속 기록이 시작됩니다.'}</p>
+        <p class="muted st-note">${ts >= gs ? '오늘 목표를 달성했습니다.' : todayUnknown||currentUnknown?'공부 기록 일부를 확인할 때까지 남은 시간과 연속일 예측을 보류합니다.':todayOk ? `목표까지 ${hm(gs - ts)} 남았습니다.` : cur ? `오늘 10분만 공부해도 연속 ${cur + 1}일이 됩니다.` : '오늘 10분 이상 공부하면 연속 기록이 시작됩니다.'}</p>
         <form class="st-goalf" id="st-goalf">
           <label for="st-goal">하루 목표(분)</label>
           <div class="st-inl"><input id="st-goal" type="number" min="10" max="960" step="1" inputmode="numeric" value="${goal}"><button class="btn">저장</button></div>
@@ -89,7 +92,7 @@ export function register(api) {
             <div class="st-gmonths" aria-hidden="true">${months.map(x => `<span>${x}</span>`).join('')}</div>
             <div class="st-grass" aria-label="최근 12주 공부 잔디">${cells.map(d => {
               const s = m[d] || 0, fut = d > t;
-              return `<button type="button" class="st-g l${fut ? 'x' : lv(s)} ${d === t ? 'now' : ''}" data-d="${d}" ${fut ? 'disabled tabindex="-1"' : ''} aria-label="${shortDay(d)} ${s ? hm(s) : '기록 없음'}"></button>`;
+              return `<button type="button" class="st-g l${fut ? 'x' : lv(s)} ${d === t ? 'now' : ''}" data-d="${d}" ${fut ? 'disabled tabindex="-1"' : ''} aria-label="${shortDay(d)} ${unknown(d)?(s?'확인 '+hm(s):'시간 미확인'):s ? hm(s) : '기록 없음'}">${unknown(d)?'?':''}</button>`;
             }).join('')}</div>
           </div>
         </div>
@@ -104,7 +107,7 @@ export function register(api) {
     $$('.st-grass [data-d]').forEach(b => b.onclick = () => {
       $$('.st-grass .sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
       const d = b.dataset.d, s = m[d] || 0;
-      $('#st-gpick').textContent = `${shortDay(d)}(${DOW[dObj(d).getDay()]}) · ${s ? hm(s) : '공부 기록 없음'}${s >= gs ? ' · 목표 달성' : ''}`;
+      $('#st-gpick').textContent = `${shortDay(d)}(${DOW[dObj(d).getDay()]}) · ${unknown(d)?(s?'확인 '+hm(s):'시간 미확인'):s?hm(s):'공부 기록 없음'}${s >= gs ? ' · 목표 달성' : ''}`;
     });
   }
 

@@ -33,7 +33,11 @@ function savedConfig() {
   cfg.clock = 'analog';
   const device = examDevice(), modeKey = 'suneung-siljeon-omr-choice-' + device; // 이 기기에서 직접 바꾼 선택만 유지합니다
   let chosenMode;
-  try { chosenMode = localStorage.getItem(modeKey); } catch {}
+  try {
+    chosenMode = localStorage.getItem(modeKey);
+    // v368 이전에 이 기기에서 직접 고른 답안지 모드도 보존합니다. 동기화된 cfg.omr는 무시합니다.
+    if (!['digital','paper'].includes(chosenMode)) chosenMode = localStorage.getItem('suneung-siljeon-answer-mode-' + device);
+  } catch {}
   cfg.omr = defaultAnswerMode(chosenMode, device);
 
   // 옛 설정에 빠진 칸은 기본값으로 채워요
@@ -81,6 +85,7 @@ export function setup() {
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
   const url = new URL(location.href), pick = url.searchParams.get('practice');
   const many = ['day', 'day5', 'fourth'].includes(pick);
+  const relativeStart = many && url.searchParams.get('start') === 'now';
   if (many || Object.hasOwn(SYSTEMS.y28.SUBJECTS, pick)) {
     mode = 'suneung';
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
@@ -301,8 +306,8 @@ export function setup() {
     const timetableNote = !one && fields.sys.value === 'y28'
       ? `<small>통합사회·통합과학 각 25문항 40분<br>문·답지 교체 15분씩 2회${scope === 'day5' ? `<br>5교시 ${fifth.q}문항 ${fifth.min}분` : ''}</small>` : '';
     const big = text => esc(text).replace(/\d+(?=문항|분|과목)/g, '<b>$&</b>');
-    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${big(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>${start && end ? `<span class="es-time">${esc(start)} – ${esc(end)}</span>` : ''}`;
-    $('#exam-schedule').innerHTML = `<strong>${start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
+    $('#exam-summary').innerHTML = `<span>${esc(name)}</span><span>${big(one ? desc : day.length + '과목')} · ${fields.omr.value === 'paper' ? 'OMR 없음' : 'OMR'}</span>${relativeStart && !one && fields.real.value === '0' ? '<span class="es-time">직접 시작</span>' : start && end ? `<span class="es-time">${esc(start)} – ${esc(end)}</span>` : ''}`;
+    $('#exam-schedule').innerHTML = `<strong>${relativeStart && !one && fields.real.value === '0' ? '직접 시작 · 시험 시작 버튼 기준' : start && end ? start + ' – ' + end : name}</strong><span>${desc}</span>${timetableNote}${sample}`;
     paintAudioReadiness();
   };
   // 고른 과목의 지난 점수·목표를 한 줄로 (하루 전체는 과목이 여러 개라 안 보여요)

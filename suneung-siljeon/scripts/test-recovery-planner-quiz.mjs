@@ -33,6 +33,27 @@ try {
   assert.equal(await p.inputValue('[name=scope]'), 'fourth');
   assert.equal(await p.inputValue('[name=real]'), 'custom');
   assert.equal(await p.inputValue('[name=customStart]'), '14:50');
+  await p.goto(base + '/2028.html?range=fourth');
+  await p.locator('.settings:not([inert])').waitFor();
+  await p.clock.setFixedTime(new Date('2026-12-27T15:15:06Z'));
+  await p.click('#start-now');
+  assert.match(await p.locator('#practice-range').getAttribute('href'), /start=now/);
+  // 사용자 설정 시간이 2분 지났어도 고정 시각이 아니라 직접 시작 모드여야 합니다.
+  await p.clock.setFixedTime(new Date('2026-12-27T15:17:42Z'));
+  await p.click('#practice-range');
+  await p.waitForSelector('#f');
+  assert.equal(await p.inputValue('[name=scope]'), 'fourth');
+  assert.equal(await p.inputValue('[name=real]'), '0');
+  assert.match(await p.textContent('#exam-schedule'), /직접 시작/);
+  assert.ok(await p.isHidden('#custom-start'));
+  await p.selectOption('[name=prep]', '0');
+  await p.selectOption('[name=voice]', 'off');
+  await p.selectOption('[name=noise]', 'off');
+  await p.locator('#f [type=submit]').click();
+  await p.waitForSelector('.examtop');
+  const run = await p.evaluate(async () => { const { S } = await import('/js/core/state.js'); return { real: !!S.run.real, key: S.run.queue[0].key, t0: S.run.queue[0].t0, started: Date.now() }; });
+  assert.equal(run.real, false); assert.equal(run.key, 'hist'); assert.ok(Math.abs(run.t0 - run.started) < 5000);
+  await p.evaluate(() => localStorage.removeItem('md.examRun'));
   await p.goto(base + '/#lf-backup');
   await p.waitForSelector('#lfbExport');
   const Q = { q: '다음 중 2보다 큰 수는?', choices: ['1', '3'], answer: 2, explain: '3 > 2' };

@@ -38,7 +38,7 @@ const sheetsHtml = (org, cls, x, list) => list.map(s => sheetHtml(org, cls, x, s
 export function printHtml(org, cls, x, st, byR = {}) {
   const L = nameLabels(st, true), own = nameLabels(st), todo = st.filter(s => !byR[s.id]).length;
   // 명단에서는 연락처 뒤 4자리로 구분하는 학생이 답안지에는 A·B로 찍혀요. 바꿔 나눠 주지 않게 누가 A인지 화면에서만 알려 줘요
-  const twins = st.filter(s => /\([A-Z]\)$/.test(L[s.id]) && own[s.id] !== L[s.id]);
+  const twins = st.filter(s => /\([A-Z]\)(?: · 구분 \d+(?:-\d+)?)?$/.test(L[s.id]) && own[s.id] !== L[s.id]);
   return `<div class="card"><p class="muted">학생 ${st.length}명의 이름이 한 장씩 인쇄됩니다.${st.length ? '' : ' 명단이 비어 있어 이름 칸이 빈 답안지 한 장만 인쇄됩니다.'} 인쇄 배율은 100%(실제 크기)로 설정해 주세요. 사진 채점은 이 답안지를 인식합니다.</p>
     ${st.length ? `<label class="acsel"><span>인쇄할 답안지</span><select id="acwho"><option value="">모든 학생 ${st.length}명</option>${todo && todo < st.length ? `<option value="todo">채점 전 학생 ${todo}명</option>` : ''}<option value="blank">이름 없는 여분 한 장</option>${st.map(s => `<option value="${esc(s.id)}">${esc(L[s.id])}</option>`).join('')}</select></label>` : ''}
     ${twins.length ? `<p class="acwarn acscr">이름이 같은 학생은 답안지에 A·B로 인쇄됩니다. 배부할 때 확인해 주세요. ${twins.map(s => `${esc(L[s.id])}: 명단의 ${esc(own[s.id])}`).join(' · ')}</p>` : ''}

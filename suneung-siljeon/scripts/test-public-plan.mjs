@@ -38,14 +38,14 @@ try {
   });
   const scope = s => p.check('input[name=scope][value=' + s + ']');
   const intervals = () => p.locator('.subject-row .interval').allTextContents();
-  async function verify(range, start, end) {
+  async function verify(range, start, end, now = false) {
     assert.equal(await p.inputValue('[name=scope]:checked'), range);
     assert.equal(await p.inputValue('#day-start'), start);
     assert.equal(await p.textContent('#plan-end'), end);
     const duration = { day5: '9시간 25분', day: '8시간 30분', fourth: '2시간 20분' };
     assert.equal(await p.textContent('#duration'), '교시 사이 준비 포함 ' + duration[range]);
     assert.equal((await intervals()).length, { day5: 7, day: 6, fourth: 3 }[range]);
-    const params = new URLSearchParams({ practice: range, start });
+    const params = new URLSearchParams({ practice: range, start: now ? 'now' : start });
     assert.equal(await p.locator('#practice-range').evaluate(a => a.href), base + '/?' + params.toString() + '#setup');
   }
   async function image(name, height) {
@@ -95,9 +95,13 @@ try {
   await scope('fourth'); await verify('fourth', '14:50', '17:10');
   assert.deepEqual(await p.locator('.break-row').allTextContents(),
     ['한국사 회수·통합사회 배부 · 15분', '통합사회 회수·통합과학 배부 · 15분']);
-  await p.click('#start-now'); await verify('fourth', '22:15', '다음 날 00:35');
-  await scope('day'); await verify('day', '22:15', '다음 날 06:45');
-  await scope('day5'); await verify('day5', '22:15', '다음 날 07:40');
+  await p.click('#start-now'); await verify('fourth', '22:15', '다음 날 00:35', true);
+  assert.match(await p.textContent('#jump-help'), /직접 시작/);
+  assert.doesNotMatch(await p.textContent('#jump-help'), /예약/);
+  await scope('day'); await verify('day', '22:15', '다음 날 06:45', true);
+  await scope('day5'); await verify('day5', '22:15', '다음 날 07:40', true);
+  await p.fill('#day-start', '22:16'); await verify('day5', '22:16', '다음 날 07:41');
+  await p.click('#start-now'); await verify('day5', '22:15', '다음 날 07:40', true);
   await p.click('#standard'); await verify('day5', '08:40', '18:05');
 
   await p.setViewportSize({ width: 390, height: 844 });

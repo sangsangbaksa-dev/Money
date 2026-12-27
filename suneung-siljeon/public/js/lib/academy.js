@@ -1,5 +1,7 @@
 // 학원용 데이터: 학원·강사·반·학생 명단·시험·결과 (Supabase ac_* 테이블, RLS로 학원끼리 막혀 있어요)
 import { configured, currentUser, db } from './account.js';
+import {accountGuard} from './account-task.js';
+import {reviewRosterCopy,rosterCopyProof,stableCopy} from './academy-roster-copy.js';
 
 export const ready = () => configured && !!currentUser();
 // 연결이 끊긴 오류인지(이때는 남은 저장을 계속 보내 봐야 모두 실패해요)
@@ -48,12 +50,12 @@ export async function makeInvite(org) {
 }
 export const invites = async org => run((await T('ac_invites')).select('code, expires_at, used_by').eq('org_id', org).order('created_at', { ascending: false }).limit(10));
 
-export const classes = async org => run((await T('ac_classes')).select('id, name, grade, teacher_id').eq('org_id', org).order('created_at'));
+export const classes = async org => run((await T('ac_classes')).select('id, org_id, name, grade, teacher_id, created_at').eq('org_id', org).order('created_at'));
 export const addClass = async (org, name, grade) => run((await T('ac_classes')).insert({ org_id: org, name: clip(name), grade: clip(grade, 20), teacher_id: me() }).select().single());
 export const setTeacher = async (id, uid) => changed((await T('ac_classes')).update({ teacher_id: uid }).eq('id', id).select('id'));
 export const delClass = async id => run((await T('ac_classes')).delete().eq('id', id));
 
-export const roster = async cls => run((await T('ac_roster')).select('id, name, grade, parent_contact, user_id').eq('class_id', cls).order('name'));
+export const roster = async cls => run((await T('ac_roster')).select('id, org_id, class_id, name, grade, parent_contact, user_id, created_at').eq('class_id', cls).order('name'));
 export const addStudents = async (org, cls, list) => {
   const all = (Array.isArray(list) ? list : [])
     .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name, NAME_MAX), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, TEL_MAX) }));
@@ -64,6 +66,38 @@ export const addStudents = async (org, cls, list) => {
   res.added = rows.length;
   return res;
 };
+// Pin the account that rendered the roster, even if the same account logs
+// out and back in while a copy is waiting.
+export function rosterCopyActorGuard(){const id=currentUser()?.id,owner=accountGuard();return ()=>!!id&&owner()&&currentUser()?.id===id;}
+export async function copyRosterRows({org,from,to,students,review},{current=()=>true}={}){
+  const actor=rosterCopyActorGuard(),check=()=>{if(!actor()||!current())throw new Error('화면, 계정 또는 선택이 바뀌었습니다. 다시 확인해 주세요.');};
+  const oldFrom=rosterCopyProof('class',from),oldTo=rosterCopyProof('class',to),selected=Array.isArray(students)?students.map(s=>rosterCopyProof('student',s)):null;
+  const stale=()=>new Error('반 또는 학생 정보가 바뀌었습니다. 다시 열어 확인해 주세요.');
+  check();if(!oldFrom||!oldTo||oldFrom.id===oldTo.id||oldFrom.org_id!==org||oldTo.org_id!==org||!selected?.length||selected.length>300||selected.some(s=>!s||s.org_id!==org||s.class_id!==oldFrom.id)||new Set(selected.map(s=>s.id)).size!==selected.length)throw stale();
+  const c=await db();check();const cls=id=>run(c.from('ac_classes').select('*').eq('org_id',org).eq('id',id).maybeSingle());
+  // Destination contacts and account links are deliberately not read.
+  // Read selected source students last so slow destination loading cannot
+  // silently copy a previous phone or grade from an outdated rendered row.
+  const [freshFrom,freshTo,target]=await Promise.all([cls(oldFrom.id),cls(oldTo.id),run(c.from('ac_roster').select('id,name,grade').eq('org_id',org).eq('class_id',oldTo.id))]);check();
+  if(stableCopy(rosterCopyProof('class',freshFrom))!==stableCopy(oldFrom)||stableCopy(rosterCopyProof('class',freshTo))!==stableCopy(oldTo)||!Array.isArray(target)||target.length>300||target.some(s=>typeof s?.id!=='string'||typeof s?.name!=='string'||typeof s?.grade!=='string'))throw stale();
+  const source=await run(c.from('ac_roster').select('id, org_id, class_id, name, grade, parent_contact, user_id, created_at').eq('org_id',org).eq('class_id',oldFrom.id).in('id',selected.map(s=>s.id)));check();
+  if(!Array.isArray(source)||source.length!==selected.length)throw stale();
+  const fresh=selected.map(s=>{const match=source.filter(r=>r.id===s.id);return match.length===1&&stableCopy(rosterCopyProof('student',match[0]))===stableCopy(s)?match[0]:null;});if(fresh.some(s=>!s))throw stale();
+  const initial=reviewRosterCopy(fresh,target),token=stableCopy([org,oldFrom.id,oldTo.id,selected.map(s=>s.id),target.map(s=>stableCopy([s.id,s.name,s.grade])).sort()]);
+  const valid=review?.token===token&&Array.isArray(review.approved)&&new Set(review.approved).size===review.approved.length&&review.approved.every(id=>initial.conflicts.some(v=>v.id===id));
+  if((initial.conflicts.length||review)&&!valid)return {needsReview:true,review:{token,conflicts:initial.conflicts,unambiguous:initial.entries.length,changed:!!review}};
+  const {entries,skipped}=reviewRosterCopy(fresh,target,valid?review.approved:[]),list=entries.map(({name})=>({name})),insertedIds=entries.map(e=>e.id);
+  if(!entries.length)return {added:0,skipped,list,insertedIds:[],capacity:null};
+  if(target.length+entries.length>300)return {added:0,skipped,list,insertedIds:[],capacity:Math.max(0,300-target.length)};
+  const payload=entries.map(s=>({org_id:org,class_id:oldTo.id,name:clip(s.name,NAME_MAX),grade:clip(s.grade,20),parent_contact:clip(s.contact,TEL_MAX)}));if(payload.some(r=>!r.name))throw stale();
+  // RLS remains the server authorization boundary. This client check cannot
+  // atomically lock both source and destination through the INSERT.
+  check();const written=await run(c.from('ac_roster').insert(payload).select());
+  const uncertain=()=>{const e=new Error('등록 요청을 보냈습니다. 대상 반의 명단을 다시 열어 결과를 확인해 주세요.');e.copyMayHaveWritten=true;return e;};
+  try{check();}catch{throw uncertain();}
+  if(!Array.isArray(written)||written.length!==payload.length||stableCopy(written.map(r=>Object.fromEntries(Object.keys(payload[0]).map(k=>[k,r[k]]))).map(stableCopy).sort())!==stableCopy(payload.map(stableCopy).sort()))throw uncertain();
+  return {added:written.length,skipped,list,insertedIds,capacity:null};
+}
 export const editStudent = async (id, o) => {
   const u = { ...o };
   if ('name' in u) u.name = clip(u.name, NAME_MAX);
