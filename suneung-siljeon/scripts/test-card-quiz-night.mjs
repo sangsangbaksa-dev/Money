@@ -1,0 +1,150 @@
+// 합성 카드로 일반 퀴즈와 오답 재연습을 구분합니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { localMode } from './mobile.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const server = createServer(async (req, res) => {
+  try {
+    const name = new URL(req.url, 'http://local').pathname;
+    const file = join(root, name === '/' ? 'index.html' : name);
+    const data = await readFile(file);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(data);
+  } catch { res.writeHead(404).end(); }
+});
+const browser = await chromium.launch();
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port + '/';
+const day = '2026-12-27';
+const cards = Array.from({ length: 7 }, (_, i) => ({
+  id: String(i), deck: i < 5 ? 'a' : 'b', front: '단어' + i, back: '뜻' + i,
+  due: day, ivl: 4, ease: 2.5, reps: 2, lapses: 0,
+}));
+const errors = [];
+try {
+  const p = await browser.newPage({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'Asia/Seoul' });
+  p.on('pageerror', e => errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  await p.context().route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+  await localMode(p.context());
+  await p.clock.install({ time: new Date(day + 'T10:00:00+09:00') });
+  await p.addInitScript(({ cards }) => {
+    localStorage.setItem('md.seenWelcome', 'true');
+    localStorage.setItem('md.mig', '1');
+    localStorage.setItem('md.cards', JSON.stringify({ decks: [{ id: 'a', name: '영어' }, { id: 'b', name: '기타' }], cards }));
+    localStorage.setItem('md.cardQuiz', JSON.stringify({ days: { '2026-12-26': 2 }, dir: 'front', sec: 10 }));
+  }, { cards });
+  await p.goto(base + '#cards');
+  await p.waitForSelector('[data-dk="a"]');
+  await p.clock.pauseAt(new Date(day + 'T10:05:00+09:00'));
+  const click = selector => p.locator(selector).evaluate(b => b.click());
+  const saved = () => p.evaluate(() => [JSON.parse(localStorage.getItem('md.cards')), JSON.parse(localStorage.getItem('md.cardQuiz'))]);
+  const question = () => p.locator('.fqask .fcq').textContent();
+  async function answer(correct) {
+    const ask = await question(), choices = await p.locator('[data-pick] span').allTextContents();
+    const index = choices.findIndex(t => t.slice(-1) === ask.slice(-1));
+    assert.equal(new Set(choices).size, 4);
+    assert.notEqual(index, -1);
+    await p.keyboard.press(String(1 + (index + (correct ? 0 : 1)) % 4));
+    assert.equal(await p.locator(correct ? '.fqres .ok' : '.fqres .no').count(), 1);
+    await click('#fqnext');
+    return ask;
+  }
+  await click('[data-dk="a"]');
+  await click('[data-ft="quiz"]');
+  assert.match(await p.locator('#fqgo').textContent(), /5문제/);
+  await click('#fqgo');
+  const first = await question();
+  assert.match(first, /^뜻[0-4]$/);
+  await p.clock.runFor(10200);
+  assert.match(await p.locator('.fqres .no').textContent(), /시간/);
+  await click('#fqnext');
+  const second = await answer(false);
+  for (let i = 0; i < 3; i++) await answer(true);
+  const original = await saved();
+  assert.deepEqual(original[1].days, { '2026-12-26': 2, [day]: 1 });
+  assert.deepEqual(original[0].cards.slice(5), cards.slice(5));
+  assert.equal(original[0].cards.filter(c => c.lapses === 1).length, 2);
+  assert.equal(await p.locator('#fqretry').count(), 1, '시간 초과와 오답만 다시 풀 수 있어야 합니다.');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click('#fqretry');
+  assert.equal(await p.locator('#fqleft').textContent(), '10초');
+  const again = await answer(false);
+  assert.deepEqual([again, await answer(true)].sort(), [first, second].sort());
+  assert.deepEqual(await saved(), original, '오답 재연습 때 간격과 복습 횟수를 중복 반영하지 않습니다.');
+  await p.setViewportSize({ width: 1280, height: 860 });
+  await click('#fqretry');
+  assert.equal(await answer(true), again, '한 장만 남아도 오답을 다시 풉니다.');
+  assert.equal(await p.locator('#fqretry').count(), 0);
+  assert.deepEqual(await saved(), original);
+
+  // 정규 퀴즈는 그대로 다시 시작할 수 있고, 중단한 오답 연습은 저장하지 않습니다.
+  await click('#fqgo');
+  for (let i = 0; i < 5; i++) await answer(false);
+  const beforeStop = await saved();
+  assert.equal(beforeStop[1].days[day], 2);
+  await click('#fqretry');
+  await answer(true);
+  await click('#fqstop');
+  assert.deepEqual(await saved(), beforeStop);
+  assert.equal(await p.locator('.fqstart').count(), 1);
+
+  // 다른 탭에서 바뀐 카드는 다시 출제하거나 과거 상태로 되돌리지 않습니다.
+  await click('[data-fq="dir"][data-v="back"]');
+  await click('[data-fq="sec"][data-v="0"]');
+  await click('#fqgo');
+  const wrong = [await answer(false), await answer(false), await answer(false)];
+  await answer(true);
+  await answer(true);
+  const changed = await saved();
+  const data = changed[0];
+  data.cards = data.cards.filter(c => c.front !== wrong[0]);
+  data.cards.find(c => c.front === wrong[1]).back = '수정한 뜻';
+  const replace = value => p.evaluate(v => localStorage.setItem('md.cards', JSON.stringify(v)), value);
+  await replace(data);
+  await click('#fqretry');
+  assert.equal(await p.locator('#fqleft').count(), 0);
+  assert.equal(await answer(false), wrong[2]);
+  assert.equal(await p.locator('.fqend').count(), 1);
+  assert.deepEqual(await saved(), changed);
+  data.cards = data.cards.filter(c => c.front !== wrong[2]);
+  await replace(data);
+  await click('#fqretry');
+  assert.equal(await p.locator('.fqstart').count(), 1);
+  assert.equal(await p.locator('#fqadd').count(), 1);
+  assert.deepEqual(await saved(), changed);
+
+  // 긴 보기 네 개를 끝까지 읽은 뒤에도 다음 문제의 질문부터 보여야 합니다.
+  await p.setViewportSize({ width: 360, height: 740 });
+  await replace({ decks: data.decks, cards: cards.map(c => ({ ...c, back: '보기 '.repeat(130) + c.id })) });
+  await click('[data-ft="quiz"]');
+  await click('#fqgo');
+  for (const automatic of [false, true]) {
+    const ask = await question();
+    const pos = await p.locator('[data-pick] span').evaluateAll((options, id) => {
+      options.at(-1).scrollIntoView({ block: 'end' });
+      return options.findIndex(el => el.textContent.endsWith(id));
+    }, ask.slice(-1));
+    assert.ok(pos >= 0);
+    assert.ok(await p.locator('.fqask').evaluate(el => el.getBoundingClientRect().bottom < 0));
+    await p.keyboard.press(String(1 + (pos + (automatic ? 0 : 1)) % 4));
+    if (automatic) await p.clock.runFor(950);
+    else await p.locator('#fqnext').evaluate(el => { el.scrollIntoView(); el.click(); });
+    assert.notEqual(await question(), ask);
+    assert.ok(await p.locator('.fqask').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.activeElement === el && r.top >= 0 && r.bottom < innerHeight;
+    }), '다음 질문이 화면 안에 보이고 키보드 초점이 이동해야 합니다.');
+  }
+  assert.deepEqual(errors, []);
+  console.log('카드 퀴즈 오답 재연습 통과 · 시간 초과, 2→1→0장, 덱·방향·간격·기록 보존, 중단, 삭제·수정, 긴 보기');
+} finally {
+  await browser.close();
+  server.close();
+}

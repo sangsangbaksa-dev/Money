@@ -393,9 +393,9 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 #fq{scroll-margin-top:12px}
 .fcface.fqask{min-height:112px;padding:18px 16px;gap:8px;cursor:default}
 .fqopts{display:grid;gap:8px}
-.fqopts .btn{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:52px;height:auto;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.45;text-align:left;white-space:normal;border:1.5px solid transparent}
+.fqopts .btn{display:flex;align-items:baseline;justify-content:flex-start;gap:12px;min-height:52px;height:auto;padding:10px 14px;font-size:15px;font-weight:600;line-height:1.45;text-align:left;white-space:normal;border:1.5px solid transparent}
 .fqopts i{flex:none;width:20px;font-style:normal;font-weight:700;color:var(--ink3);text-align:center}
-.fqopts span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fqopts span{min-width:0;overflow-wrap:anywhere}
 .fqopts .btn:disabled{opacity:1;filter:none}
 .fqopts .fqok:disabled{background:var(--oksoft);color:var(--ok);border-color:var(--ok)}
 .fqopts .fqno:disabled{background:var(--badsoft);color:var(--bad);border-color:var(--bad)}
