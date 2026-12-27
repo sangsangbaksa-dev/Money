@@ -86,7 +86,7 @@
 .acscan small{grid-column:1/-1;color:var(--ink3)}
 .acscan .acrm{grid-column:3;justify-self:end;min-height:44px}
 .acnote2{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--accsoft);font-size:14px}
-.acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr auto}.acscan.bad span{grid-column:1/-1;color:var(--bad)}.acscan.bad .acrm{grid-column:2;grid-row:1}
+.acscan.warn small{color:var(--bad)}.acscan.bad{grid-template-columns:1fr auto}.acscan.bad span{grid-column:1/-1;color:var(--bad)}.acscan.bad .acrm{grid-column:2;grid-row:1}.acscan.bad .acre{grid-column:1/-1;justify-self:start;min-height:44px}
 .acscan select,.acscan input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;box-sizing:border-box}
 .acsmall{font-size:13px}
 .acpeek{grid-column:1/3;justify-self:start;min-height:44px}

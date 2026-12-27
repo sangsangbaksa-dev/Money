@@ -174,6 +174,21 @@ await test('못 읽은 사진은 답으로 남기지 않고, 목록에서 뺄 �
   const { html } = await scan([blank]); assert.match(html, /class="acscan bad"><b>0\.jpg<\/b><button[^>]*data-rmi="0"/); assert.match(html, /네 모서리/);
   assert.doesNotMatch(html, /data-k=/); assert.equal(P.draftCount(x.id), 0);
 });
+await test('못 읽은 사진은 그 줄에서 새 사진으로 바꾸고, 또 못 읽으면 단추가 남음', async () => {
+  const blank = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(255) }, all = document.querySelectorAll, btn = fakeEl({ dataset: { rei: '0' } });
+  document.querySelectorAll = q => (q === '[data-rei]' ? [btn] : []);
+  try {
+    const shots = [blank, blank, paper(sheet(st[0]), (q, v) => v === 3)], inp = fakeEl({ files: [{ name: '0.jpg' }], closest: () => fakeEl() }); let html = '', i = 0, pick = null;
+    const out = fakeEl({ querySelector: () => null }); Object.defineProperty(out, 'innerHTML', { get: () => html, set: v => { html = v; } });
+    Object.assign(els, { '#acscanf': inp, '#acscanl': out });
+    document.createElement = t => (t === 'input' ? (pick = fakeEl({ click: noop, files: [] })) : fakeEl({ getContext: () => ({ drawImage: noop, getImageData: () => shots[i++] }) }));
+    S.wireScan({}, x, st, {}, noop, {}); await inp.onchange(); assert.match(html, /data-rei="0">다시 찍은 사진 올리기</);
+    const redo = async name => { btn.onclick(); pick.files = name ? [{ name }] : []; await pick.onchange(); };
+    await redo(''); assert.match(html, /0\.jpg/, '고르지 않고 닫으면 그대로');
+    await redo('1.jpg'); assert.match(html, /읽은 답안지 1장/); assert.match(html, /acscan bad"><b>1\.jpg/);
+    await redo('2.jpg'); assert.match(html, /읽은 답안지 1장/); assert.match(html, /value="33333"/); assert.doesNotMatch(html, /data-rei/); assert.equal(P.draftCount(x.id), 1);
+  } finally { document.querySelectorAll = all; P.keepDraft(x.id, { scan: [] }); }
+});
 await test('이름 없는 여분 답안지는 답만 읽고 학생을 고르게 함', async () => {
   const { html } = await scan([paper(sheet({ id: '', name: '' }), (q, v) => v === 1)]);
   assert.match(html, /value="11111"/); assert.match(html, /학생을 선택해 주세요/); assert.doesNotMatch(html, / selected>/); P.keepDraft(x.id, { scan: [] });

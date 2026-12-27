@@ -88,6 +88,13 @@ function cachedReply(ck,proof){
   const cache=store.get('aiCache',{}),x=cache&&Object.hasOwn(cache,ck)?cache[ck]:null;
   return x?.proof===proof&&x.j&&typeof x.j==='object'&&!Array.isArray(x.j)&&Object.keys(x.j).length&&!x.j.check&&!x.j.cut&&Number.isFinite(x.at)&&x.at<=Date.now()&&Date.now()-x.at<7*864e5?x.j:null;
 }
+// 서버가 "학생 AI를 꺼 두었다"(503, reason: 'off')고 하면 10분 동안 다시 묻지 않고 같은 안내를 바로 보여 줘요. 될 리 없는 요청에 글과 사진을 또 보내지 않으려는 거예요.
+// 학원 화면이 보내는 종류는 이 스위치와 상관없어서 막지 않아요. 저장해 둔 답은 꺼져 있어도 보여 줘요
+const SCHOOL = new Set(['qtag', 'misread', 'retest', 'lesson']), OFF_MS = 6e5;
+let offUntil = 0, offMsg = '';
+export const aiOff = () => Date.now() < offUntil;
+export const leftNote = () => (aiOff() ? '실전쌤은 지금 점검 중' : `오늘 ${aiLeft()}번 남음`);
+const offError = () => Object.assign(new Error(offMsg), { http: 1, aiOff: true });
 const abortError=()=>new DOMException('AI request cancelled or timed out','AbortError');
 function interruptible(promise,signal){
   if(!signal)return promise;
@@ -115,8 +122,8 @@ export async function askAI(kind, payload, btn) {
   let serialized,snapshot,ck;
   try{serialized=JSON.stringify(payload);snapshot=JSON.parse(serialized);ck=aiKey(kind,snapshot);}catch{return null;}
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 실전쌤이 생각 중'; }
-  const thought = thinkStart();
-  let ok = false;
+  const student = !SCHOOL.has(kind), thought = student && aiOff() ? async () => {} : thinkStart();
+  let ok = false, off = false;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const cancel = e => { if(e?.type==='storage'&&(e.key===null||e.key==='md.owner'&&e.oldValue!==e.newValue))invalidated=true; if (!current()) { controller?.abort(); thought(true); } };
   for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.addEventListener?.(event, cancel);
@@ -127,6 +134,7 @@ export async function askAI(kind, payload, btn) {
     if(!checkLive())return null;
     // Recheck durable storage after the previous same-request tab releases.
     const cached=cachedReply(ck,proof);if(cached)return cached;
+    if (student && aiOff()) throw offError();
     if (!aiLeft()) { if (acct.kind() === 'academy') toast(`오늘 AI 기능 ${aiCap()}번을 모두 사용했습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else if (isPlus()) toast(`오늘 실전쌤은 ${aiCap()}번까지 사용할 수 있습니다. ${aiReset()}에 다시 사용할 수 있습니다.`); else { noteCapHit(); offer(capMsg(Math.max(AI_LIMIT, aiUsed())), 'ai'); } return null; }
     const tk = await interruptible(acct.accessToken(),signal);
     if (!checkLive()) return null;
@@ -150,6 +158,7 @@ export async function askAI(kind, payload, btn) {
       if(!saved)toast('AI 이용 횟수를 이 기기에 저장하지 못했습니다. 서버 한도가 적용됩니다.');
       if (requestDay===today()&&!isPlus() && acct.kind() !== 'academy') { noteCapHit(); offer(capMsg(used), 'ai'); return null; }
     }
+    if (student && r.status === 503 && j.reason === 'off' && j.error) { offMsg = String(j.error); offUntil = Date.now() + OFF_MS; throw offError(); }
     if (!r.ok) throw Object.assign(new Error(j.error || '실전쌤이 답변하지 못했습니다'), { http: 1 });
     if (typeof j !== 'object' || Array.isArray(j) || !Object.keys(j).length) throw Object.assign(new Error('답변이 비어 있습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     const saved=await commitReply(current,controller?.signal,()=>{
@@ -180,6 +189,7 @@ export async function askAI(kind, payload, btn) {
     return current() ? j : null;
   } catch (e) {
     if (!current()) return null;
+    off = !!e.aiOff; // 점검 안내는 생각하는 모습을 기다리지 않고 바로 보여 줘요
     // 비행기 모드·와이파이 끊김이면 "잠시 뒤"가 아니라 연결부터 하라고 알려 줘요 (오늘 횟수는 쓰지 않았어요)
     const offline = !e.http && e.message !== 'off' && typeof navigator !== 'undefined' && navigator.onLine === false;
     toast(e.http ? e.message : e.message === 'off' ? '실전쌤은 배포된 웹사이트 버전에서 사용할 수 있습니다' : offline ? '인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 눌러 주세요' : '지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요');
@@ -187,7 +197,7 @@ export async function askAI(kind, payload, btn) {
   } finally {
     clearTimeout(timeout);
     for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.removeEventListener?.(event, cancel);
-    if (!ok) thought(!current());
+    if (!ok) thought(off || !current());
     if (btn) { btn.disabled = false; btn.innerHTML = label; }
   }
 }

@@ -4,7 +4,7 @@ import { $, $$, addDays, app, dayDiff, dayText, esc, rich, today } from '../core
 import { accountGuard } from '../lib/account-task.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
-import { aiBtn, aiLeft, askAI } from '../services/ai.js';
+import { aiBtn, aiLeft, aiOff, askAI } from '../services/ai.js';
 import { bindQuiz, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
@@ -90,7 +90,7 @@ export function cards() {
   } else {
     const d0 = store.get('fcDraft', ''), draft = typeof d0 === 'string' ? d0 : '';
     body = `<section class="card">
-      <div class="ch"><h3>실전쌤 카드 만들기</h3><span class="muted">오늘 실전쌤 ${aiLeft()}번 남음</span></div>
+      <div class="ch"><h3>실전쌤 카드 만들기</h3><span class="muted">${aiOff() ? '실전쌤은 지금 점검 중' : `오늘 실전쌤 ${aiLeft()}번 남음`}</span></div>
       <p class="muted">교과서 정리, 단어장, 필기를 붙여 넣으면 질문과 답 카드로 바꿉니다. 한 번에 15장까지 만들 수 있으며, 같은 글은 저장해 둔 결과를 다시 사용합니다.</p>
       <div class="row"><label>과목 <select id="fcsub">${STUDY_SUBS.map(s => `<option ${s === store.get('fcSub', '영어') ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>넣을 덱 <select id="fcaideck">${deckOpts(deck)}</select></label></div>
       <textarea id="fctext" rows="7" maxlength="1500" placeholder="예: 영어 단어 목록, 한국사 연표, 생명과학 개념 정리">${esc(draft)}</textarea>
