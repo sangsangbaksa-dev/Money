@@ -1,0 +1,125 @@
+// 실제 서비스 워커가 이미지·효과음을 저장하고 이전 버전으로 돌아갈 때까지 로컬에서 확인합니다.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const photos = ['watch', 'paper', 'hand', 'proctor'].map(name => '/img/exam-' + name + '.webp');
+const sounds = ['proctor-sign', 'step1', 'step2', 'step3', 'step4'].map(name => '/sounds/' + name + '.mp3');
+let release = 10, bad = sounds[0], resume, online = true;
+const delay = new Promise(resolve => { resume = resolve; });
+const server = createServer(async (req, res) => {
+  if (!online) return res.destroy();
+  try {
+    const url = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+    const file = path.resolve(root, '.' + (url === '/' ? '/index.html' : url));
+    if (!file.startsWith(root)) throw Error();
+    if (url === photos[2]) await delay;
+    let body = await readFile(file), type = types[path.extname(file)] || 'application/octet-stream';
+    if (url === '/js/config.js') body = 'export const CONFIG={};';
+    if (url === '/sw.js') body = body.toString().replace(/suneung-siljeon-v\d+/, 'suneung-siljeon-v' + release);
+    if (url === bad) {
+      type = release === 12 ? 'image/webp' : 'text/html';
+      body = '<html>error</html>';
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Release': String(release) });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+
+// 등록 시도 자체가 아니라 해당 작업자의 설치 실패 또는 활성화까지 기다립니다.
+async function update() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('서비스 워커 전환 시간 초과')), 45000);
+    reg.addEventListener('updatefound', () => {
+      const worker = reg.installing;
+      worker.addEventListener('statechange', () => {
+        if (!['redundant', 'activated'].includes(worker.state)) return;
+        clearTimeout(timer);
+        resolve(worker.state);
+      });
+    }, { once: true });
+    reg.update().catch(reject);
+  });
+}
+
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port + '/';
+const browser = await chromium.launch({ args: ['--mute-audio'] });
+try {
+  const ctx = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
+  await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+  const p = await ctx.newPage(), errors = [];
+  const hand = p.waitForRequest(new URL(photos[2], base).href);
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto(base + 'intro.html', { waitUntil: 'domcontentloaded' });
+  // 손 사진을 아직 받지 못했어도 장면 선택과 채점 예시가 동작해야 합니다.
+  await hand;
+  await p.locator('[data-scene]').nth(2).click();
+  assert.equal(await p.locator('.st-mark[stroke-dashoffset="0"]').count(), 20);
+  resume();
+  await p.waitForLoadState('load');
+  await p.click('#offline summary');
+  const save = async () => {
+    await p.click('#offline button');
+    await p.waitForFunction(() => !document.querySelector('#offline button').disabled);
+    return p.locator('#offline [role=status]').textContent();
+  };
+  assert.match(await save(), /일부 소리/);
+  bad = '';
+  assert.match(await save(), /준비됐습니다/);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const versions = () => p.evaluate(async urls => {
+    const core = (await caches.keys()).filter(k => k.endsWith('-core'));
+    const tags = await Promise.all(urls.map(async url => (await fetch(url + '?test=motion')).headers.get('X-Release')));
+    return { core, tags };
+  }, photos);
+  const snapshot = n => ({ core: ['suneung-siljeon-v' + n + '-core'], tags: photos.map(() => String(n)) });
+  assert.deepEqual(await versions(), snapshot(10));
+
+  // 잘못된 손 사진 한 장 때문에 정상 설치본을 잃지 않아야 합니다.
+  bad = photos[2];
+  for (release of [11, 12]) {
+    assert.equal(await p.evaluate(update), 'redundant', 'v' + release + ' 오류 본문을 WebP로 저장하고 새 워커를 활성화했습니다.');
+    assert.deepEqual(await versions(), snapshot(10));
+  }
+
+  // 같은 버전 설치를 재시도하고 정상본이 설치되면 더 낮은 버전으로도 전환할 수 있습니다.
+  bad = '';
+  assert.equal(await p.evaluate(update), 'activated');
+  assert.deepEqual(await versions(), snapshot(12));
+  release = 9;
+  assert.equal(await p.evaluate(update), 'activated');
+  assert.deepEqual(await versions(), snapshot(9));
+
+  online = false;
+  await ctx.unrouteAll({ behavior: 'wait' });
+  await ctx.setOffline(true);
+  assert.equal(await p.evaluate(() => navigator.onLine), false);
+  await p.goto(base + 'intro.html?from=offline');
+  await p.waitForSelector('#stage .st-pen', { state: 'attached' });
+  await p.evaluate(async ({ photos, sounds }) => {
+    await Promise.all(photos.map(src => { const img = new Image(); img.src = src + '?cached'; return img.decode(); }));
+    const ac = new OfflineAudioContext(1, 1, 44100);
+    for (const url of sounds) {
+      const res = await fetch(url + '?cached');
+      if (!res.ok || !(await ac.decodeAudioData(await res.arrayBuffer())).duration) throw Error(url);
+    }
+  }, { photos, sounds });
+  await p.locator('[data-scene]').nth(1).click();
+  assert.equal(await p.locator('.st-pen').getAttribute('opacity'), '1');
+  assert.deepEqual(await versions(), snapshot(9));
+  assert.deepEqual(errors, []);
+  console.log('MOTION OFFLINE OK · 이미지 지연, 효과음 복구, 오류 2종 거부, 재시도, 이전 버전 전환, 오프라인 디코딩');
+} finally {
+  resume();
+  await browser.close();
+  server.close();
+}

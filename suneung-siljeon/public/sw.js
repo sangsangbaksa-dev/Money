@@ -8,7 +8,7 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'suneung-siljeon-v422', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
+const V = 'suneung-siljeon-v423', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'suneung-siljeon-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
@@ -48,13 +48,22 @@ const save = (name, key, res) => {
   return caches.open(name).then(c => c.put(key, cp)).then(() => (name === RUN ? trim(name, 40) : 0)).catch(() => {});
 };
 const trim = (name, max) => caches.open(name).then(c => c.keys().then(ks => Promise.all(ks.slice(0, Math.max(0, ks.length - max)).map(k => c.delete(k)))));
-// 앱 파일의 200 오류 HTML을 정상 스크립트로 저장하면 새 버전 전체가 실행되지 않습니다.
-function coreGood(file, res) {
+// 응답이 200이어도 오류 문서나 끊긴 이미지를 오프라인용으로 저장하지 않습니다.
+async function coreGood(file, res) {
   if (!good(res)) return false;
   const type = res.headers.get('content-type') || '';
   if (file.endsWith('.js')) return /(?:javascript|ecmascript)/i.test(type);
   if (file.endsWith('.css')) return /^text\/css/i.test(type);
   if (file.endsWith('.html')) return /^text\/html/i.test(type);
+  if (file.endsWith('.webp')) {
+    if (!/^(?:image\/webp|(?:application|binary)\/octet-stream)$/i.test(type.split(';')[0].trim())) return false;
+    // 실제 파일을 복제해 헤더와 크기만 대조합니다. 화소 전체를 풀어 휴대폰 메모리를 쓰지 않습니다.
+    const data = await res.clone().arrayBuffer();
+    if (data.byteLength < 20) return false;
+    const text = String.fromCharCode(...new Uint8Array(data, 0, 16));
+    return text.startsWith('RIFF') && /^WEBPVP8[ LX]$/.test(text.slice(8)) &&
+      new DataView(data).getUint32(4, true) + 8 === data.byteLength;
+  }
   return true;
 }
 // 리다이렉트를 거친 저장본은 페이지 이동 응답으로 쓰면 브라우저가 거부해서 새 응답으로 감싸요.
@@ -118,7 +127,7 @@ async function install() {
   async function next() {
     while (i < FILES.length) {
       const f = FILES[i++], res = await fetch(fresh(f));
-      if (!coreGood(f, res)) throw new Error('incomplete core version: ' + f);
+      if (!await coreGood(f, res)) throw new Error('incomplete core version: ' + f);
       await core.put(abs(f), res);
     }
   }

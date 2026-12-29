@@ -6,12 +6,14 @@ import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+const webp=readFileSync(new URL('../public/img/mascot/think-128.webp',import.meta.url));
 const pdf='/vendor/pdfjs/',main=pdf+'pdf.min.mjs',worker=pdf+'pdf.worker.min.mjs',wasm=pdf+'wasm/openjpeg.wasm',font=pdf+'standard_fonts/Test.ttf',cmap=pdf+'cmaps/UniKS-UCS2-H.bcmap';
 const requests=new Map(),bad=new Set([main,cmap,wasm]);let serverDown=false;
 const srv=createServer((req,res)=>{
  const path=new URL(req.url,'http://local').pathname;requests.set(path,(requests.get(path)||0)+1);
  if(serverDown){res.writeHead(503);res.end('temporary offline');return;}
  if(path==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'});res.end(sw);return;}
+ if(path.endsWith('.webp')){res.writeHead(200,{'Content-Type':'image/webp'});res.end(webp);return;}
  const type=bad.has(path)?'text/html':/\.m?js$/.test(path)?'application/javascript':path.endsWith('.wasm')?'application/wasm':path.endsWith('.ttf')?'font/ttf':path.endsWith('.mp3')?'audio/mpeg':path.endsWith('.css')?'text/css':path.endsWith('.html')||path==='/'?'text/html':'application/octet-stream';
  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});
  res.end(bad.has(path)?'<html>temporary error</html>':path==='/'?'<!doctype html><title>SW fixture</title>':path);

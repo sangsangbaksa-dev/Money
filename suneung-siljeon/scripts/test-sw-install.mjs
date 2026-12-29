@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-function harness(bad, capacity = Infinity) {
+const webp = readFileSync(new URL('../public/img/mascot/think-128.webp', import.meta.url));
+function harness(bad, capacity = Infinity, replacement) {
   const old = new Map([['https://example.test/index.html', 'old HTML'], ['https://example.test/js/main.js', 'old JS']]);
   const buckets = new Map([['suneung-siljeon-v-old-core', old]]), handlers = {};
   const cache = name => {
@@ -15,6 +16,8 @@ function harness(bad, capacity = Infinity) {
   const self = { registration: {}, addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting: async () => { skipped++; } };
   const response = url => {
     const p = new URL(typeof url === 'string' ? url : url.url).pathname;
+    if (p === bad && replacement) return replacement();
+    if (p !== bad && p.endsWith('.webp')) return new Response(webp, { headers: { 'Content-Type': 'image/webp' } });
     const type = p === bad ? 'text/html' : p.endsWith('.js') ? 'application/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.html') ? 'text/html' : p.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
     return new Response(p, { status: 200, headers: { 'Content-Type': type } });
   };
@@ -25,6 +28,19 @@ function harness(bad, capacity = Infinity) {
 const bad = harness('/js/main.js');
 await assert.rejects(bad.install(), /incomplete core version.*js\/main.js/);
 assert.equal(bad.skipped(), 0, 'JS 대신 200 HTML이 와도 새 워커를 활성화하면 안 됩니다.');
+for (const name of ['watch', 'hand', 'paper', 'proctor']) {
+  const path = '/img/exam-' + name + '.webp';
+  for (const [type, bytes] of [
+    ['text/html', webp], ['image/webp', '<!doctype html><title>Unavailable</title>'],
+    ['image/webp', webp.subarray(0, 40)], ['image/webp', ''],
+  ]) {
+    const broken = harness(path, Infinity, () => new Response(bytes, { headers: { 'Content-Type': type } }));
+    await assert.rejects(broken.install(), e => e.message.includes(path.slice(1)), path);
+    assert.equal(broken.skipped(), 0);
+    assert.deepEqual([...broken.buckets.keys()].filter(k => k.endsWith('-core')), ['suneung-siljeon-v-old-core']);
+    assert.equal(broken.buckets.get('suneung-siljeon-v-old-core').get('https://example.test/index.html'), 'old HTML');
+  }
+}
 const normal = harness('');
 await normal.install();
 assert.equal(normal.skipped(), 1);
@@ -32,6 +48,7 @@ const core = [...normal.buckets.entries()].find(([n]) => n.endsWith('-core') && 
 assert.equal(core.get('https://example.test/js/main.js'), '/js/main.js');
 assert.ok(core.has('https://example.test/index.html'));
 assert.ok(core.has('https://example.test/2028.html'));
+assert.equal(core.get('https://example.test/img/exam-watch.webp'), webp.toString(), '검사해도 원래 응답 본문이 남아야 합니다.');
 const quota = harness('', 40);
 await assert.rejects(quota.install(), /quota/);
 assert.equal(quota.skipped(), 0);
@@ -50,6 +67,7 @@ assert.deepEqual([...quota.buckets.get('suneung-siljeon-v-old-core').values()], 
   const get = async req => {
     if (!online) throw new TypeError('offline');
     const p = new URL(at(req)).pathname; if (req.cache) modes.add(req.cache);
+    if (p.endsWith('.webp')) return new Response(webp, { headers: { 'Content-Type': 'application/octet-stream' } });
     const type = p.endsWith('.js') ? 'application/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.html') ? 'text/html' : 'audio/mpeg';
     return new Response((stored.size ? 'server ' : '') + p, { status: 200, headers: { 'Content-Type': type } });
   };
