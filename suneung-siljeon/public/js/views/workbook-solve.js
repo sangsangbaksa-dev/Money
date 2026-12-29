@@ -1,7 +1,7 @@
 import { dayText, esc, rich, today } from '../core/util.js';
 import { askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
-import { needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
+import { correctAnswer, needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
 import { repeatMisses, saveQuestions, updateQuestion, workbookData } from '../domain/workbook.js';
 import { questionSource, closeOriginal } from './workbook-original.js';
 import { askAI } from '../services/ai.js';
@@ -14,10 +14,10 @@ const inputFor = item => item.choices.length ? `<fieldset class="wb-choices"><le
 function feedback(item, count) {
   const {mine,ok}=item.history.at(-1), repeat=repeatMisses();
   const later=item.due?dayText(item.due)+'에 다시 풀어 보세요.':'예정된 복습을 모두 마쳤습니다.';
-  const wrong=repeat ? (count>1?'다른 문제를 푼 뒤 이 문제가 다시 나옵니다.':'다시 맞힐 때까지 오답에 남습니다.') : '오답에 남겼습니다. 목록에서 다시 풀 수 있습니다.';
+  const wrong=repeat ? (count>1?'다른 문제를 푼 뒤 이 문제가 다시 나옵니다.':'맞힐 때까지 오답에 남습니다.') : '오답에 남겼습니다. 목록에서 다시 풀 수 있습니다.';
   const next= !ok && repeat && count===1?'다시 풀기':count?'다음 문제':'결과 보기';
   return `<div class="wb-feedback ${ok?'wb-correct':'wb-miss'}" role="status" tabindex="-1">
-      <strong>${ok?'맞았습니다.':'아직 정답이 아닙니다.'}</strong>
+      <strong>${ok?'맞았습니다.':'틀렸습니다.'}</strong>
       <p>${ok&&item.parentId?'변형 문제는 원래 문제와 따로 기록합니다. ':''}${ok?later:wrong}</p>
     </div>
     <div class="wb-result-actions">
@@ -27,6 +27,15 @@ function feedback(item, count) {
     <div class="wb-answer"><p>내 답 <b>${esc(label(item,mine))}</b></p>
       ${ok?'':`<details><summary>정답 확인</summary><p>${esc(label(item,item.answer))}</p></details>`}
     </div>
+    <details class="wb-correct-key">
+      <summary>정답 수정</summary>
+      <p>저장된 정답 <b>${esc(label(item,item.answer))}</b></p>
+      <p>정답을 바꾸면 이 문제를 다시 풉니다. 이전 기록과 메모는 남고, 기존 AI 풀이는 삭제됩니다.</p>
+      <label>새 정답${item.choices.length?'<small>보기 번호</small>':''}
+        <input name="correction" maxlength="80" autocomplete="off" ${item.choices.length?'inputmode="numeric"':''}></label>
+      <p class="wb-red" data-correct-error role="alert"></p>
+      <button type="button" class="btn" data-correct-key>정답 수정 후 다시 풀기</button>
+    </details>
     <section class="wb-solution">
       <button type="button" class="link" data-help>${item.explanation?'저장된 풀이 보기':'AI 풀이 받기'}</button>
       <div class="wb-explanation" hidden></div>
@@ -130,6 +139,21 @@ export function solveWorkbook(host, ids, back) {
         find('[data-next]').textContent='원래 문제 풀기';
       }
       find('[data-next]').onclick=async()=>{ if(await leave())render(); };
+      find('[name=correction]').oninput=()=>{find('[data-correct-error]').textContent='';};
+      find('[data-correct-key]').onclick=async()=>{
+        if(!await leave() || !current())return;
+        const revised=correctAnswer(item,find('[name=correction]').value,today());
+        const message=find('[data-correct-error]');
+        message.textContent=revised.error||'';
+        if(revised.error){find('[name=correction]').focus();return;}
+        lock(true);
+        try{
+          if(!await update(revised))return;
+          queue=[item.id,...queue.filter(id=>id!==item.id)];
+          render();
+          toast('정답을 수정했습니다. 이 문제를 다시 풀어 보세요.');
+        } finally {lock(false);}
+      };
       find('[data-memo]').onclick=async()=>{
         if (busy) return;
         lock(true);

@@ -79,7 +79,11 @@ export function addExamPDF(host,{done,back,single,empty}) {
     if(busy||!live())return;
     lock(true);
     const label=subject.value.trim()||'기타';
-    const link={id:doc.id,pages:doc.rec.pages,title:title.value.trim()||((label==='기타'?'':label+' ')+'문제지')};
+    const titles=new Set(workbookData().items.map(q=>q.paper?.title).filter(Boolean));
+    const base=(label==='기타'?'':label+' ')+'문제지';
+    let proposed=base;
+    for(let i=2;titles.has(proposed);i++)proposed=base+' '+i;
+    const link={id:doc.id,pages:doc.rec.pages,title:title.value.trim()||proposed};
     const saved=await saveQuestions(questions,label,null,link);
     if(saved.error){lock(false);return saved.error;}
     if(!active())return;
@@ -104,7 +108,8 @@ export function addExamPDF(host,{done,back,single,empty}) {
       chooser.hidden=true;grid.hidden=false;host.classList.add('wp-wide');
       await viewer.open(doc.rec,1);
       if(!live())return;
-      lock(false);budget();subject.focus({preventScroll:true});
+      lock(false);budget();
+      if(matchMedia('(pointer:fine)').matches)subject.focus({preventScroll:true});
     } catch(e) {
       if(!live())return;
       closeOriginal();grid.hidden=true;chooser.hidden=false;host.classList.remove('wp-wide');

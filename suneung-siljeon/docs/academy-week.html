@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>일주일 채점 비교표 · 수능실전 학원용</title>
+<link rel="stylesheet" href="academy-week.css">
+</head>
+<body>
+<p class="screen">인쇄해서 손으로 쓰는 기록지입니다. 인쇄 메뉴에서 A4 세로, 단면, 배율 100%를 선택하고 머리글과 바닥글을 끄세요.</p>
+<main>
+  <header><strong>수능실전</strong><span>학원용 &nbsp; / &nbsp; 선생님 기록지</span><span>A4 단면 1장</span></header>
+  <h1>일주일 채점 비교표</h1>
+  <p class="lead">가상 답안지로 두 번 비교합니다. 학생 이름, 실제 성적과 연락처는 적지 마세요.</p>
+
+  <section aria-labelledby="start">
+    <h2 id="start"><span>1일차</span> 시작 전 기준</h2>
+    <div class="row halves">
+      <p>평소 채점 방식 <i class="fill"></i></p>
+      <p>두 번 손이 가는 일 <i class="fill"></i></p>
+    </div>
+    <div class="row halves">
+      <p>두 번 합쳐 줄여야 할 최소 시간 <i></i>초</p>
+      <p>첫 설정과 연습에 걸린 시간 <i></i>초</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="compare">
+    <h2 id="compare"><span>2·4일차</span> 가상 답안지 비교 <small>A와 B 각 3장</small></h2>
+    <p>같은 기기로 각 묶음을 표 순서대로 두 번 채점하세요. B는 도움 없이 진행해 보세요.</p>
+    <p>전용 답안지는 100%로 인쇄합니다. 비교를 위해 답을 옮길 때만 시간을 멈추세요.</p>
+    <dl>
+      <div><dt>준비</dt><dd>양식 준비, 정답 입력과 인쇄</dd></div>
+      <div><dt>채점</dt><dd>첫 장을 볼 때부터 세 장의 점수를 기록할 때까지, 재촬영과 수정 포함</dd></div>
+      <div><dt>상담</dt><dd>다음 수업에서 다시 볼 문항 번호와 이유 한 줄을 적는 시간</dd></div>
+    </dl>
+    <table aria-label="가상 답안지 두 묶음의 채점 순서와 시간">
+      <thead><tr><th scope="col">묶음</th><th scope="col">방식</th><th scope="col">준비(초)</th><th scope="col">채점(초)</th><th scope="col">상담(초)</th><th scope="col">합계(초)</th><th scope="col">재촬영(장)</th><th scope="col">수정(칸)</th></tr></thead>
+      <tbody>
+        <tr><th scope="rowgroup" rowspan="2">2일차 <b>A</b></th><th scope="row">평소</th>
+          <td data-label="준비(초)"></td><td data-label="채점(초)"></td><td data-label="상담(초)"></td><td data-label="합계(초)"></td><td data-label="재촬영(장)"></td><td data-label="수정(칸)"></td>
+        </tr>
+        <tr><th scope="row">수능실전</th>
+          <td data-label="준비(초)"></td><td data-label="채점(초)"></td><td data-label="상담(초)"></td><td data-label="합계(초)"></td><td data-label="재촬영(장)"></td><td data-label="수정(칸)"></td>
+        </tr>
+      </tbody>
+      <tbody>
+        <tr><th scope="rowgroup" rowspan="2">4일차 <b>B</b></th><th scope="row">수능실전</th>
+          <td data-label="준비(초)"></td><td data-label="채점(초)"></td><td data-label="상담(초)"></td><td data-label="합계(초)"></td><td data-label="재촬영(장)"></td><td data-label="수정(칸)"></td>
+        </tr>
+        <tr><th scope="row">평소</th>
+          <td data-label="준비(초)"></td><td data-label="채점(초)"></td><td data-label="상담(초)"></td><td data-label="합계(초)"></td><td data-label="재촬영(장)"></td><td data-label="수정(칸)"></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="equation">
+      <span>평소 합계 <i></i>초</span>
+      <span><b>−</b> 수능실전 합계 <i></i>초</span>
+      <span><b>−</b> 첫 설정과 연습 <i></i>초</span>
+      <span><b>=</b> 차이 <i></i>초</span>
+    </p>
+    <p class="caption">방식별로 A와 B의 준비·채점·상담 시간을 더하세요. 차이가 음수면 수능실전이 더 오래 걸린 것입니다.</p>
+    <div class="row checks">
+      <p>검수 후 남은 오류나 누락 <i class="short"></i>건</p>
+      <p class="help">B에서 도움받은 일 (없으면 ‘없음’) <i class="fill"></i></p>
+    </div>
+    <p class="row">다시 볼 문항 <i class="short"></i>번 <span class="reason">이유</span> <i class="fill"></i></p>
+  </section>
+
+  <section aria-labelledby="decision">
+    <h2 id="decision"><span>7일차</span> 실제 한 반의 사용 계획 <small>예상치만 적어 주세요</small></h2>
+    <div class="row checks">
+      <p>예상 수량 &nbsp; 월 <i class="short"></i>회, 한 번에 <i class="short"></i>장</p>
+      <p>다음 시험 <i class="short"></i>월 <i class="short"></i>일</p>
+    </div>
+    <p class="row choices">다음 시험에서 <span class="pick">평소 방식 유지</span> <span class="pick">한 번 더 비교</span> <span class="pick">결정 보류</span></p>
+    <p class="row">계속 쓰거나 바꾸고 싶은 단계 <i class="fill"></i></p>
+    <p class="row">줄일 수 있는 일이나 지출 <i class="fill"></i></p>
+    <p class="row">무료 도구가 있어도 비용을 낼 이유 (없으면 ‘없음’) <i class="fill"></i></p>
+    <p class="budget">예산을 정하는 분께 묻습니다. 이 조건으로 한 달에 얼마까지 쓸 수 있나요?</p>
+    <p class="row choices"><span class="pick">최대 <i class="won"></i>원까지 검토</span> <span class="pick">무료일 때만 사용</span> <span class="pick">아직 모름</span></p>
+  </section>
+  <footer>시범 운영은 무료이며 이후 이용료는 미정입니다. 이 기록은 구매 신청이나 결제 동의로 쓰지 않습니다.</footer>
+</main>
+</body>
+</html>

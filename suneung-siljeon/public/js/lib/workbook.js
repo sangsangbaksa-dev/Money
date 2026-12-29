@@ -47,12 +47,34 @@ export function validPaperLink(p) {
     typeof p.title==='string' && p.title.trim().length>0 && p.title.length<=60;
 }
 
+// 정답표를 고쳐도 이전 연습의 채점 결과를 소급해서 바꾸지 않습니다.
+// 예전 정답으로 생성한 풀이는 새 정답에 붙이지 않고, 오늘 다시 풀 문제로 보냅니다.
+export function correctAnswer(item, answer, day) {
+  if(!validQuestion(item)||!validDay(day))return {error:'문제를 다시 열어 주세요.'};
+  const q=questionFields({...item,answer});
+  if(q.error)return q;
+  if(q.answer===item.answer)return {error:'기존 정답과 같습니다.'};
+  const changed={from:item.answer,to:q.answer,day,tries:item.tries};
+  return {...item,answer:q.answer,explanation:'',stage:0,due:day,
+    corrections:[...(item.corrections||[]),changed].slice(-6)};
+}
+
+function validCorrections(item) {
+  const list=item.corrections;
+  if(list===undefined)return true;
+  return Array.isArray(list)&&list.length>0&&list.length<=6&&list.every((c,i)=>
+    c && validDay(c.day)&&natural(c.tries)&&c.tries<=item.tries&&
+    typeof c.from==='string'&&typeof c.to==='string'&&c.from!==c.to&&
+    !questionFields({...item,answer:c.from}).error && !questionFields({...item,answer:c.to}).error &&
+    (i===0||c.tries>=list[i-1].tries && c.from===list[i-1].to))&&list.at(-1).to===item.answer;
+}
+
 export function validQuestion(item) {
   return !!item && idOf(item.id) && (item.paper===undefined || validPaperLink(item.paper)) && (!item.parentId || (idOf(item.parentId) && item.parentId !== item.id)) &&
     typeof item.subject === 'string' && item.subject.length <= 24 && Array.isArray(item.choices) &&
     typeof item.concept === 'string' && item.concept.length <= 80 &&
     !questionFields(item).error && questionFields(item).answer === item.answer && validDay(item.created) && (item.due === '' || validDay(item.due)) &&
-    natural(item.version) && natural(item.tries) && natural(item.misses) && item.misses <= item.tries &&
+    natural(item.version) && validCorrections(item) && natural(item.tries) && natural(item.misses) && item.misses <= item.tries &&
     natural(item.stage) && item.stage <= SPACING.length + 1 &&
     typeof item.explanation === 'string' && item.explanation.length <= 2000 && typeof item.memo === 'string' && item.memo.length <= 350 &&
     Array.isArray(item.history) && item.history.length <= Math.min(12,item.tries) && item.history.every(attempt =>

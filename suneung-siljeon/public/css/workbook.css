@@ -56,7 +56,15 @@
 .wb-buttons,.wb-save,.wb-result-actions{justify-content:flex-start}
 .wb-filter{border-bottom:none}
 .wb-views{margin-top:10px;border-bottom:1px solid var(--line)}
-.wb-views select{margin-bottom:6px}
+.wb-views select{margin-bottom:6px;max-width:100%;flex:0 1 auto}
+.wb-views .wb-filter{margin-right:auto}
+.wb-views [data-paper-filter]{text-overflow:ellipsis;max-width:min(17em,100%)}
+.wb-shell .wb-correct-key{margin-top:8px}
+.wb-correct-key p{line-height:1.6}
+.wb-correct-key label{display:block;margin:14px 0 8px}
+.wb-correct-key .btn{margin:8px 0}
+.wb-correct-key summary{font-weight:540}
+.wb-correct-key [data-correct-error]:empty{display:none}
 .wb-group{padding-top:8px}
 .wb-list,.wb-history ol{padding:0;list-style:none}
 .wb-list>li{border-bottom:1px solid var(--line);padding-block:10px}

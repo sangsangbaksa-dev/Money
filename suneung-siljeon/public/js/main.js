@@ -152,7 +152,7 @@ acct.onAuth(handleAuth);
 // 커서가 밖에 있어도 적다 만 칸이나 골라 둔 파일이 있으면 그대로 둬요
 const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => (el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue));
 // 같은 계정의 조용한 동기화와 캐시 교체가 판독 대기·객관식 선택·오답 순서를 지우지 않도록 합니다.
-const editingBook = () => view()==='workbook' && !!document.querySelector('.wb-problem, .wb-add, .wp-add .wp-grid:not([hidden]), .wp-add [name=paper]:disabled');
+const editingBook = () => view()==='workbook' && !!document.querySelector('.wb-problem, .wb-end, .wb-add, .wb-views[data-pinned], .wb-history[open], .wp-add .wp-grid:not([hidden]), .wp-add [name=paper]:disabled');
 const typing = () => editingBook() || document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
 // 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)

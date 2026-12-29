@@ -19,7 +19,7 @@ function status(q) {
 function row(q) {
   return `<li data-id="${q.id}">
     <button type="button" class="wb-open">
-      <small>${q.parentId?'변형 · ':''}${esc([q.subject,q.paper?.title,q.paper?q.paper.n+'번':'',q.concept].filter(Boolean).join(' · '))}</small>
+      <small>${q.parentId?'변형 · ':''}${esc([q.paper?.title||q.subject,q.paper?q.paper.n+'번':'',q.concept].filter(Boolean).join(' · '))}</small>
       <span>${esc(q.prompt)}</span>
       <b class="${needsRetry(q)?'wb-red':''}">${esc(status(q))}</b>
     </button>
@@ -27,6 +27,7 @@ function row(q) {
       <summary>기록${q.tries?' '+q.tries+'회':''}</summary>
       ${q.tries ? `<p>${q.tries}번 중 ${q.tries-q.misses}번 정답 · ${q.misses}번 오답</p>` : '<p>처음 풀면 여기에 기록이 남습니다.</p>'}
       ${q.memo ? `<p>내 메모 · ${esc(q.memo)}</p>` : ''}
+      ${q.corrections?.length?`<p>${esc(dayText(q.corrections.at(-1).day))} 정답 수정 · 이전 채점 기록은 유지했습니다.</p>`:''}
       <ol>${q.history.slice(-5).reverse().map(h=>`<li>${esc(dayText(h.day))} · ${h.ok?'정답':'오답'} · 내 답 ${esc(h.mine)}</li>`).join('')}</ol>
       <button type="button" data-delete class="link">이 문제 삭제</button>
     </details></li>`;
@@ -34,6 +35,7 @@ function row(q) {
 
 export function workbook() {
   const active=accountGuard();
+  let kind='all',subject='',pdf='';
   const page=()=>{
     if (!active()) return null;
     closeOriginal();
@@ -53,20 +55,22 @@ export function workbook() {
   function list() {
     if(!active())return;
     const {items,due,wrong,invalid}=workbookData();
-    if(!items.length&&!invalid)return add(true);
+    if(!items.length&&!invalid){kind='all';subject=pdf='';return add(true);}
     const host=page();
     if (invalid) {
       host.innerHTML='<p role="alert">문제집을 읽지 못했습니다. 기록을 덮어쓰지 않았습니다. 데이터 관리에서 백업을 확인해 주세요.</p>';
       return;
     }
     const find=key=>host.querySelector(key);
-    const next=items.map(q=>q.due).filter(day=>day && day>today()).sort()[0];
-    const intro=due.length ? `오늘 풀 문제 ${due.length}개` : next?`다음 복습은 ${dayText(next)}입니다.`:'예정된 복습을 모두 마쳤습니다.';
-    const top=wrong.length?`틀린 ${wrong.length}문제부터 시작합니다.`:due.length?'새 문제와 복습일이 된 문제를 차례로 풉니다.':'목록에서 원하는 문제를 미리 풀 수 있습니다.';
     const subjects=[...new Set(items.map(q=>q.subject))];
+    const source=new Map(items.filter(q=>q.paper).map(q=>[q.id,q.paper]));
+    const papers=new Map([...source.values()].map(p=>[p.id,p.title]));
+    const paperOf=q=>q.paper||source.get(q.parentId);
+    if(!subjects.includes(subject))subject='';
+    if(!papers.has(pdf))pdf='';
     const filters=[['all','전체',items],['wrong','오답',wrong],['due','오늘',due],['variant','변형',items.filter(q=>q.parentId)]];
     host.innerHTML=`<section class="wb-today">
-      <div><h2>${esc(intro)}</h2><p>${top}</p></div>
+      <div><h2></h2><p></p></div>
       <div class="wb-buttons">
         ${due.length?'<button class="btn pri" data-start>오늘 연습 시작</button>':''}
         <button class="btn ${due.length?'':'pri'}" data-new>문제지 추가</button>
@@ -75,28 +79,45 @@ export function workbook() {
     <label class="wb-repeat">
       <input type="checkbox" ${repeatMisses()?'checked':''}>
       <span><strong>틀린 문제는 맞힐 때까지 반복</strong>
-      <small>끄면 이번 연습에서만 건너뜁니다. 맞힌 문제는 ${SPACING.join('일, ')}일 간격으로 복습합니다.</small></span>
+      <small>끄면 오답을 다음 연습으로 넘깁니다. 맞힌 문제는 ${SPACING.join('일, ')}일 간격으로 복습합니다.</small></span>
     </label>
     <div class="wb-views">
       <div role="group" class="wb-filter" aria-label="문제 목록">
         ${filters.map(([key,name,set])=>`<button data-filter="${key}" type="button" aria-pressed="${key==='all'}">${name} ${set.length}</button>`).join('')}
       </div>
+      <select aria-label="문제지" data-paper-filter ${papers.size?'':'hidden'}>
+        <option value="">모든 문제지</option>
+        ${[...papers].map(([id,t])=>`<option value="${id}">${esc(t)}</option>`).join('')}
+      </select>
       <select aria-label="과목" ${subjects.length<2?'hidden':''}><option value="">모든 과목</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select>
     </div>
     <div class="wb-group" hidden></div>
     <ul class="wb-list"></ul>`;
-    const controls=find('.wb-filter'),select=find('select'),ul=find('.wb-list'),group=find('.wb-group');
-    let kind='all';
+    const controls=find('.wb-filter'),select=find('select[aria-label=과목]'),paper=find('[data-paper-filter]'),ul=find('.wb-list'),group=find('.wb-group');
+    select.value=subject;paper.value=pdf;
     const draw=()=>{
-      const selected=filters.find(([key])=>key===kind)[2].filter(q=>!select.value||select.value===q.subject);
-      for (const b of controls.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===kind));
-      group.hidden=!selected.length || (kind==='all'&&!select.value);
+      const matches=q=>(!subject||q.subject===subject)&&(!pdf||paperOf(q)?.id===pdf);
+      const selected=filters.find(([key])=>key===kind)[2].filter(matches);
+      const pending=due.filter(matches),missed=wrong.filter(matches);
+      const next=items.filter(matches).map(q=>q.due).filter(day=>day && day>today()).sort()[0];
+      find('.wb-today h2').textContent=pending.length?`오늘 풀 문제 ${pending.length}개`:next?`다음 복습은 ${dayText(next)}입니다.`:'오늘 예정된 문제가 없습니다.';
+      find('.wb-today p').textContent=missed.length?`틀린 ${missed.length}문제부터 시작합니다.`:pending.length?'새 문제와 복습일이 된 문제를 차례로 풉니다.':'목록에서 원하는 문제를 골라 풀 수 있습니다.';
+      const start=find('[data-start]');
+      if(start){start.hidden=!pending.length;start.onclick=()=>solve(pending.map(q=>q.id));}
+      find('[data-new]').classList.toggle('pri',!pending.length);
+      if(pdf&&kind==='all')selected.sort((a,b)=>paperOf(a).n-paperOf(b).n||Number(!!a.parentId)-Number(!!b.parentId));
+      for(const [key,name,set] of filters){
+        const b=controls.querySelector('[data-filter="'+key+'"]');
+        b.setAttribute('aria-pressed',String(key===kind));
+        b.textContent=name+' '+set.filter(matches).length;
+      }
+      find('.wb-views').toggleAttribute('data-pinned',!!subject||!!pdf||kind!=='all');
+      group.hidden=!selected.length || (kind==='all'&&!select.value&&!pdf);
       group.innerHTML=group.hidden?'':`<button class="link">이 목록 ${selected.length}문제 풀기</button>`;
       if(!group.hidden)group.firstElementChild.onclick=()=>solve(selected.map(q=>q.id));
       ul.innerHTML=selected.length?selected.map(row).join(''):`<li class="wb-empty">${kind==='wrong'?'다시 풀 오답이 없습니다.':kind==='variant'?'틀린 문제에서 변형 문제를 만들 수 있습니다.':'이 조건에 해당하는 문제가 없습니다.'}</li>`;
     };
     find('[data-new]').onclick=()=>add(false);
-    if (due.length) find('[data-start]').onclick=()=>solve(due.map(q=>q.id));
     find('.wb-repeat input').onchange=e=>{
       if (!setRepeat(e.target.checked)) {e.target.checked=repeatMisses();toast('설정을 저장하지 못했습니다.');}
     };
@@ -104,7 +125,8 @@ export function workbook() {
       const b=e.target.closest('[data-filter]');
       if (b) {kind=b.dataset.filter;draw();}
     };
-    select.onchange=draw;
+    select.onchange=()=>{subject=select.value;draw();};
+    paper.onchange=()=>{pdf=paper.value;draw();};
     ul.onclick=async e=>{
       const id=e.target.closest('[data-id]')?.dataset.id;
       const item=items.find(q=>q.id===id);
