@@ -33,7 +33,14 @@ export function academyDemo(back, start = back) {
     const scores = st.filter(s => results[s.id]).map(s =>
       `<button class="link" data-graded="${esc(s.id)}">${esc(s.name)} ${results[s.id].score}점</button>`);
     return `<div class="acdemo-summary"><b>사진 채점 결과 · 학생별 리포트</b>
-      <div>${scores.join(' ')}</div>예시 반을 나가면 원래 점수로 돌아갑니다.</div>`;
+      <div>${scores.join(' ')}</div>예시 반을 나가면 원래 점수로 돌아갑니다.</div>
+      ${demo.start ? `<div class="card acdemo-note acnext">
+        <p><b>우리 반에서는 얼마나 걸릴까요?</b>예시에는 촬영 시간이 빠져 있습니다. 연습 이름으로 3장을 인쇄해 촬영부터 확인·저장까지 재 보세요.</p>
+        <div class="acsendrow">
+          <a class="btn pri" href="academy.html#time">채점 시간 비교</a>
+          <button type="button" class="btn" data-demo-start>내 반 만들기</button>
+        </div>
+      </div>` : ''}`;
   };
   const show = (tab, focus) => {
     session.leave?.();
@@ -53,6 +60,8 @@ export function academyDemo(back, start = back) {
     <div id="acdemo">${content}</div>`;
     $('#acback').onclick = back;
     $('#acdemoback').onclick = enter;
+    const next = $('[data-demo-start]');
+    if (next) next.onclick = enter;
     $$('[data-demotab]').forEach(b => b.onclick = () => {
       const next = b.dataset.demotab;
       if (next !== tab) show(next, `[data-demotab="${next}"]`);

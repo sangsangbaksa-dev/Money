@@ -73,14 +73,14 @@ try {
   const pick = (k, v) => p.check(`#fit-form input[name=${k}][value=${v}]`), fit = () => p.locator('#fit-out').innerText();
   assert.match(await fit(), /^셋 다/); await pick('mc', 'n'); assert.match(await fit(), /^지금은 맞지 않습니다/); assert.equal(await p.locator('#fit-out a').isVisible(), false);
   for (const k of ['mc', 'twice', 'printer']) await pick(k, 'y'); assert.match(await fit(), /^맞는 편입니다/); assert.equal(await p.locator('#fit-out a').isVisible(), true);
-  await p.fill('.calc [name=check]', '30'); assert.match(await p.locator('#gt-diff').innerText(), /6시간 적습니다/); assert.ok(await over() <= 1);
+  await p.fill('.calc [name=check]', '30'); assert.match(await p.locator('#gt-diff').innerText(), /6시간 덜 걸립니다/); assert.ok(await over() <= 1);
   const prep = p.locator('.calc [name=prep]');
   await prep.fill('-1');
   assert.equal(await prep.getAttribute('aria-describedby'), 'gt-diff');
   assert.match(await p.locator('#gt-diff').innerText(), /준비.*1440/);
   await prep.fill('15');
   assert.equal(await prep.getAttribute('aria-invalid'), null);
-  assert.match(await p.locator('#gt-diff').innerText(), /5시간 적습니다/);
+  assert.match(await p.locator('#gt-diff').innerText(), /5시간 덜 걸립니다/);
   const copy = p.locator('.calc [data-compare] button'), note = p.locator('.calc textarea');
   await p.evaluate(() => {
     window.copied = [];
@@ -92,7 +92,7 @@ try {
   await copy.click();
   const summary = await p.evaluate(() => window.copied[0]);
   assert.match(summary, /60명 × 월 4회/); assert.match(summary, /한 장 30초 · 추가 준비 시험당 15분/);
-  assert.match(summary, /5시간 적습니다/);
+  assert.match(summary, /5시간 덜 걸립니다/);
   assert.ok(summary.endsWith('https://suneungsiljeon.vercel.app/?demo=scan#acdemo'));
   await p.evaluate(() => { window.blockCopy = true; });
   await copy.click(); assert.equal(await note.inputValue(), summary); assert.ok(await note.isVisible());
@@ -104,7 +104,7 @@ try {
   await prep.fill('15'); await p.fill('.calc [name=check]', '105');
   assert.match(await p.locator('#gt-diff').innerText(), /같습니다/);
   await p.fill('.calc [name=check]', '112');
-  assert.match(await p.locator('#gt-diff').innerText(), /28분 많습니다/);
+  assert.match(await p.locator('#gt-diff').innerText(), /28분 더 걸립니다/);
   await prep.fill('1441'); assert.equal(await copy.isVisible(), false);
   await prep.fill('15'); assert.ok(await copy.isVisible());
   assert.equal(await p.evaluate(() => window.copied.length), 2);

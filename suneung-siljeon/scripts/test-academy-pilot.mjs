@@ -1,0 +1,207 @@
+// 가상 답안지, 시간 비교, 검토서까지. 가입·저장·외부 전송·실제 클립보드 사용 없이 검사합니다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../public/', import.meta.url)), base = 'http://localhost';
+const browser = await chromium.launch({ args: ['--mute-audio'] });
+try {
+  const page = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce' }), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // 실제 가입 없이 학원용 가입 화면에서 멈춥니다.
+  const headers = { 'Access-Control-Allow-Origin': base, 'Access-Control-Allow-Headers': 'apikey' };
+  const js = body => ({ contentType: 'text/javascript', headers, body });
+  await page.route('**/*', route => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) {
+      errors.push('체험 중 쓰기 요청 ' + route.request().method());
+      return route.abort();
+    }
+    if (origin === 'https://fixture.invalid' && pathname === '/auth/v1/settings')
+      return route.fulfill({ headers, json: { external: {} } });
+    if (origin === 'https://esm.sh') return route.fulfill(js(`export const createClient = () => ({
+      auth: { onAuthStateChange() {}, async getSession() { return { data: { session: null } }; } }
+    });`));
+    if (origin !== base) return route.abort();
+    if (pathname === '/js/config.js') return route.fulfill(js("export const CONFIG = { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_ANON_KEY: 'test' };"));
+    const file = path.resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
+    return file.startsWith(root) ? route.fulfill({ path: file }) : route.abort();
+  });
+
+
+  const landing = base + '/academy.html#time';
+  const input = name => page.locator(`#grade-time [name=${name}]`);
+  const answer = (name, value) => page.check(`#fit-form [name=${name}][value=${value}]`);
+  const set = async values => {
+    for (const [name, value] of Object.entries(values)) await input(name).fill(String(value));
+  };
+  const fit = () => page.locator('#fit-out').innerText(), diff = () => page.locator('#gt-diff').innerText();
+  const report = page.locator('[data-review]'), clock = page.locator('[data-clock]');
+  const copy = page.locator('[data-compare] button'), print = page.locator('[data-print]');
+  const ready = async shown => {
+    for (const target of [copy, print, page.locator('[data-summary]')]) assert.equal(await target.isVisible(), shown);
+  };
+  const viewport = width => page.setViewportSize({ width, height: width < 320 ? 390 : width < 700 ? 760 : 900 });
+  const fits = async label => {
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, label);
+    assert.deepEqual(await page.locator('#grade-time button:visible, .acsendrow .btn:visible').evaluateAll(nodes =>
+      nodes.filter(n => n.getBoundingClientRect().height < 44).map(n => n.textContent)), [], label);
+  };
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
+    if (location.pathname === '/academy.html') {
+      const sw = Object.assign(new EventTarget(), { getRegistration: async () => null });
+      Object.defineProperty(navigator, 'serviceWorker', { value: sw });
+      window.canUpdate = () => {
+        let answer;
+        sw.dispatchEvent(Object.assign(new Event('message'), {
+          data: { type: 'md-update-ready' }, ports: [{ postMessage(value) { answer = value; } }]
+        }));
+        return answer;
+      };
+    }
+    window.print = () => {
+      if (window.blockPrint) throw new Error('인쇄 불가');
+      window.dispatchEvent(new Event('beforeprint'));
+    };
+  });
+
+  // 월 1회인 큰 반과 월 2회인 작은 반을 비교합니다. 횟수만으로 더 빠르다고 하지 않습니다.
+  await viewport(360);
+  await page.goto(landing);
+  await ready(false);
+  await answer('twice', 'n');
+  await answer('printer', 'y');
+  assert.match(await fit(), /^셋 다/);
+  await answer('mc', 'y');
+  assert.match(await fit(), /준비 시간/);
+  assert.doesNotMatch(await fit(), /맞지 않습니다/);
+  assert.equal(await input('exams').inputValue(), '4', '조건만 바꿀 때 작성 중인 숫자는 유지');
+  await page.click('[data-once]');
+  assert.equal(await input('exams').inputValue(), '1');
+  assert.ok(await input('exams').evaluate(n => n === document.activeElement));
+  await set({ check: 15, prep: 10 });
+  await ready(true);
+  assert.equal(await page.locator('[data-photo]').innerText(), '25분');
+  assert.match(await diff(), /1시간 35분 덜 걸립니다/);
+  await copy.click();
+  const first = await page.evaluate(() => window.copied);
+  assert.match(first, /도입 검토서[\s\S]*60명 × 월 1회[\s\S]*예상 한 장 15초[\s\S]*시범 운영 중 무료/);
+  assert.doesNotMatch(first, /실측|김민준|전화/);
+  await page.click('#grade-time .try');
+  await page.waitForSelector('#acscansave');
+  await page.goBack();
+  await page.waitForSelector('#grade-time');
+  assert.match(await fit(), /준비 시간/);
+  assert.equal(await page.locator('[data-out]').innerText(), '한 달 2시간');
+  assert.match(await diff(), /1시간 35분 덜 걸립니다/);
+  await ready(true);
+  await answer('mc', 'n'); await answer('printer', 'n');
+  assert.match(await fit(), /^지금은 맞지 않습니다.*서술형.*프린터/);
+  await answer('twice', 'y'); await answer('mc', 'y'); await answer('printer', 'y');
+  await set({ students: 4, exams: 2, minutes: 0.5, check: 30, prep: 5 });
+  assert.match(await diff(), /10분 더 걸립니다/);
+  await set({ prep: 0 }); assert.match(await diff(), /같습니다/);
+  for (const [name, bad, good] of [['students', 5001, 4], ['exams', 0, 2], ['minutes', '', 0.5], ['prep', -1, 0]]) {
+    await set({ [name]: bad }); await ready(false);
+    assert.equal(await input(name).getAttribute('aria-invalid'), 'true');
+    await set({ [name]: good }); await ready(true);
+  }
+
+  // 예상과 실측을 오가도 입력은 각각 남고 현재 방식만 계산합니다.
+  await set({ students: 60, exams: 4, minutes: 2, prep: '' });
+  await page.check('#grade-time [value=sample]');
+  await ready(false);
+  for (const seconds of [0, 2.9, 10801]) {
+    await set({ seconds }); await ready(false);
+    assert.equal(await input('seconds').getAttribute('aria-describedby'), 'gt-diff');
+    assert.match(await diff(), /세 장 합계/);
+  }
+  await set({ seconds: 101 }); await ready(true);
+  assert.match(await report.innerText(), /세 장 실측 101초 · 한 장 평균 약 33.7초 · 추가 준비 미입력으로 제외/);
+  await page.check('#grade-time [value=estimate]');
+  assert.match(await report.innerText(), /예상 한 장 30초/);
+  await page.check('#grade-time [value=sample]');
+  assert.equal(await input('seconds').inputValue(), '101');
+  await page.evaluate(() => { window.fakeTime = Date.now(); Date.now = () => window.fakeTime; });
+  await clock.press('Enter');
+  await ready(false);
+  assert.ok(await input('seconds').evaluate(n => n.readOnly));
+  assert.equal(await page.locator('#grade-time .try').isVisible(), false, '측정 중 같은 탭에서 예시로 이동하지 않음');
+  assert.equal(await page.evaluate(() => window.canUpdate()), false, '시간을 잴 때 새 버전 교체 보류');
+  await page.click('[data-cancel]');
+  assert.equal(await input('seconds').inputValue(), '101');
+  assert.ok(await clock.evaluate(n => n === document.activeElement));
+  assert.equal(await page.evaluate(() => window.canUpdate()), true, '취소한 뒤 새 버전 적용 가능');
+  await ready(true);
+  await clock.press('Space');
+  await page.evaluate(() => { window.fakeTime += 90000; });
+  await clock.press('Enter');
+  assert.equal(+await input('seconds').inputValue(), 90);
+  assert.equal(await page.evaluate(() => window.canUpdate()), true, '측정 완료 뒤 새 버전 적용 가능');
+  assert.match(await diff(), /6시간 덜 걸립니다/);
+  await set({ prep: 15 });
+  await copy.click();
+  const measured = await page.evaluate(() => window.copied);
+  assert.match(measured, /세 장 실측 90초 · 한 장 평균 30초 · 추가 준비 시험당 15분/);
+  assert.match(measured, /한 달 예상 · 직접 채점 8시간 · 사진 채점 3시간/);
+  assert.match(measured, /직접 채점할 때보다 5시간 덜 걸립니다/);
+  assert.doesNotMatch(measured, /우리 반|손채점/);
+  assert.match(measured, /100% 배율[\s\S]*첫 장 촬영 직전/);
+  assert.ok(measured.endsWith('https://suneungsiljeon.vercel.app/?demo=scan#acdemo'));
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [180, 320, 360, 768, 1280]) {
+      await viewport(width);
+      await fits('검토서 ' + colorScheme + ' ' + width);
+    }
+  }
+
+  // 인쇄는 한 쪽에 비교 조건과 검토서만 담습니다. 인쇄를 막는 브라우저에서도 복사할 수 있습니다.
+  await print.click();
+  await page.emulateMedia({ media: 'print' });
+  const paper = await page.locator('body').innerText();
+  assert.match(paper, /도입 검토서[\s\S]*세 장 실측 90초[\s\S]*5시간 덜 걸립니다[\s\S]*무료[\s\S]*demo=scan/);
+  assert.doesNotMatch(paper, /측정 시작|검토서 인쇄|우리 학원에 맞나요|예시 반 보기/);
+  const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+  assert.equal((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length, 1);
+  await page.emulateMedia({ media: null });
+  assert.ok(await page.locator('.hero').isVisible());
+  await page.evaluate(() => { window.blockPrint = true; });
+  await print.click();
+  assert.equal(await page.locator('body.review-only').count(), 0);
+  assert.ok(await page.locator('[data-print-help]').isVisible());
+  await ready(true);
+
+  // 세 장 검수 직후의 비교와 학원용 진입이 실제로 각각 연결됩니다.
+  for (const width of [360, 1280]) {
+    await viewport(width);
+    await page.goto(landing);
+    await page.click('#grade-time .try');
+    const step = page.locator('#acscansave');
+    await step.waitFor();
+    assert.equal(await page.locator('[data-demo-start]').count(), 0);
+    await step.click();
+    await page.click('[data-set="8"][data-v="1"]');
+    await page.click('[data-set="15"][data-v="0"]');
+    await step.click();
+    await page.click('[data-set="12"][data-v="0"]');
+    await step.click();
+    await page.waitForSelector('.acdemo-summary');
+    await fits('예시 결과 ' + width);
+    if (width === 360) {
+      await page.click('a[href="academy.html#time"]');
+      await page.waitForURL(landing);
+      assert.equal(await input('check').inputValue(), '', '가상 답안지 시간을 실측 시간으로 쓰지 않음');
+      await ready(false);
+    } else {
+      await page.click('[data-demo-start]');
+      await page.waitForSelector('#auth');
+      assert.equal(await page.locator('#auth input[name=kind]:checked').inputValue(), 'academy');
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log('ACADEMY PILOT OK');
+} finally { await browser.close(); }

@@ -339,14 +339,14 @@ assert.equal(el.err.hidden, true); assert.equal(el.out.textContent, '한 달 8�
 // 재 본 시간은 비워 두고, 넣었을 때만 비교합니다. 더 오래 걸리면 그대로 많다고 적습니다.
 assert.match(ac, /<input name="check"(?![^>]*value=)[^>]*>초/);
 assert.equal(checkTime({ students: '60', exams: '4', check: ' ' }, 480), null);
-assert.deepEqual(checkTime({ students: '60', exams: '4', check: '30' }, 480), { total: 120, text: '찍고 확인하는 시간은 한 달 2시간입니다. 손으로 채점할 때보다 6시간 적습니다.' });
-assert.match(checkTime({ students: 60, exams: 4, check: 150 }, 480).text, /10시간입니다\. 손으로 채점할 때보다 2시간 많습니다\.$/); assert.match(checkTime({ students: 60, exams: 4, check: 120 }, 480).text, /때와 같습니다/);
+assert.deepEqual(checkTime({ students: '60', exams: '4', check: '30' }, 480), { total: 120, text: '찍고 확인하는 시간은 한 달 2시간입니다. 직접 채점할 때보다 6시간 덜 걸립니다.' });
+assert.match(checkTime({ students: 60, exams: 4, check: 150 }, 480).text, /10시간입니다\. 직접 채점할 때보다 2시간 더 걸립니다\.$/); assert.match(checkTime({ students: 60, exams: 4, check: 120 }, 480).text, /때와 같습니다/);
 assert.match(ac, /<input name="prep"(?![^>]*value=)[^>]*>분/);
 const timeWithPrep = prep => checkTime({ students: '60', exams: '4', check: '30', prep }, 480);
 assert.equal(timeWithPrep('15').total, 180);
-assert.match(timeWithPrep('15').text, /준비.*3시간.*5시간 적습니다/);
+assert.match(timeWithPrep('15').text, /준비.*3시간.*5시간 덜 걸립니다/);
 assert.match(timeWithPrep(90).text, /때와 같습니다/);
-assert.match(timeWithPrep(100).text, /40분 많습니다/);
+assert.match(timeWithPrep(100).text, /40분 더 걸립니다/);
 assert.equal(timeWithPrep('2.5').total, 130);
 const tiny = gradeTime({ students: 1, exams: 1, minutes: 0.1 });
 assert.equal(tiny.text, '한 달 1분 미만');
@@ -360,7 +360,7 @@ for (const check of ['0', '-3', '3601', 'abc']) assert.deepEqual(checkTime({ stu
 {
   const bs = [box('students', '60'), box('exams', '4'), box('minutes', '2'), box('check', '')], e = { out: {}, sum: {}, err: { id: 'gt-err' }, diff: { id: 'gt-diff', textContent: '처음 글' } }, ev = {};
   wireGradeTime({ querySelector: q => e[q.match(/data-(\w+)/)[1]], querySelectorAll: () => bs, addEventListener: (t, fn) => { ev[t] = fn; } });
-  assert.match(e.diff.textContent, /119초 이내/); bs[3].value = '30'; ev.input(); assert.match(e.diff.textContent, /6시간 적습니다/);
+  assert.match(e.diff.textContent, /119초 이내/); bs[3].value = '30'; ev.input(); assert.match(e.diff.textContent, /6시간 덜 걸립니다/);
   bs.push(box('prep', ''));
   bs[4].validity = { badInput: true };
   ev.input();
@@ -375,9 +375,9 @@ for (const check of ['0', '-3', '3601', 'abc']) assert.deepEqual(checkTime({ stu
 const fitBox = ac.match(/<form class="rows fit" id="fit-form">([\s\S]*?)<\/form>\s*<p[^>]*id="fit-out"[^>]*>([\s\S]*?)<\/p>/), asks = ['mc', 'twice', 'printer'];
 assert.ok(ac.indexOf('aria-labelledby="fit"') > ac.indexOf('class="hero"') && ac.indexOf('aria-labelledby="fit"') < ac.indexOf('aria-labelledby="time"'));
 assert.deepEqual([...fitBox[1].matchAll(/type="radio" name="(\w+)" value="(\w)"/g)].map(m => m[1] + m[2]), asks.flatMap(k => [k + 'y', k + 'n'])); assert.doesNotMatch(fitBox[1], /hidden|checked/);
-assert.match(fitBox[2], /^<span data-fit="ask">[^<]*아니요[^<]*맞지 않습니다\.<\/span>/); assert.match(fitBox[2], /data-fit="yes" hidden>[\s\S]*href="\/\?demo=scan#acdemo"/);
+assert.match(fitBox[2], /^<span data-fit="ask">[^<]*조건[^<]*<\/span>[\s\S]*data-fit="compare" hidden>[^<]*준비 시간/); assert.match(fitBox[2], /data-fit="yes" hidden>[\s\S]*href="\/\?demo=scan#acdemo"/);
 assert.deepEqual(fitAnswer({}), { show: 'ask' }); assert.deepEqual(fitAnswer({ mc: 'y', twice: 'y' }), { show: 'ask' }); assert.deepEqual(fitAnswer({ mc: 'y', twice: 'y', printer: 'y' }), { show: 'yes' });
-for (const [k, re] of [['mc', /서술형/], ['twice', /시험이 드물면/], ['printer', /프린터가 없으면/]]) { const r = fitAnswer({ mc: 'y', twice: 'y', printer: 'y', [k]: 'n' }); assert.equal(r.show, 'no'); assert.match(r.text, /^지금은 맞지 않습니다\. /); assert.match(r.text, re); }
+assert.deepEqual(fitAnswer({ mc: 'y', twice: 'n', printer: 'y' }), { show: 'compare' }); for (const [k, re] of [['mc', /서술형/], ['printer', /프린터가 없으면/]]) { const r = fitAnswer({ mc: 'y', twice: 'y', printer: 'y', [k]: 'n' }); assert.equal(r.show, 'no'); assert.match(r.text, /^지금은 맞지 않습니다\. /); assert.match(r.text, re); }
 {
   const inputs = asks.flatMap(name => ['y', 'n'].map(value => ({ name, value, checked: false }))), spans = ['ask', 'no', 'yes'].map(k => ({ dataset: { fit: k }, hidden: k !== 'ask' })), ev = {}, seen = () => spans.filter(s => !s.hidden).map(s => s.dataset.fit);
   const pick = (n, v) => { for (const i of inputs) if (i.name === n) i.checked = i.value === v; ev.change(); };

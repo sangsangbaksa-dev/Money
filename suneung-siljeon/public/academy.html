@@ -87,10 +87,33 @@ section.tint{background:var(--soft)}
 .calc .opt{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:inherit}
 #gt-diff{font-weight:680;color:var(--ink);text-wrap:pretty}
 .calc .hint,#gt-diff{word-break:keep-all;overflow-wrap:anywhere}
-.calc .compare{grid-column:1/-1}
-.calc .compare button{cursor:pointer;background:var(--page);border:1px solid var(--acc);border-radius:12px;color:var(--acc);font:inherit;font-weight:680;padding:8px 14px;min-height:44px}
-.calc .compare span:not(:empty){display:block;margin-top:10px;font-size:15px}
-.calc .compare textarea:not([hidden]){width:100%;max-width:100%;display:block;margin-top:12px;field-sizing:content;resize:vertical;font:inherit;font-size:16px;color:var(--ink);background:var(--page);padding:12px;border:1px solid var(--ink3);border-radius:12px}
+.calc [hidden]{display:none!important}
+#time{scroll-margin-top:24px}
+.calc .basis,.calc .measure,.calc .review,.calc .share{grid-column:1/-1;min-width:0}
+.calc .basis{display:flex;flex-wrap:wrap;gap:0 20px;border:0;border-top:1px solid var(--line)}
+.calc .basis legend{font-size:15px;font-weight:700;color:var(--ink2);padding-right:12px}
+.calc .basis label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.calc .basis input{width:20px;height:20px;min-height:0;accent-color:var(--acc);padding:0}
+.calc .measure{display:grid;gap:10px}
+.calc .watch,.calc .share{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.calc .watch a{display:inline-flex;align-items:center;color:var(--acc);font-weight:680;font-size:15px;text-underline-offset:4px;min-height:44px}
+.calc .watch [data-elapsed]{font-weight:720;font-size:22px;font-variant-numeric:tabular-nums}
+.calc .review{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.calc .review.ready{background:var(--page);padding:clamp(12px,2vw,24px);border-block:2px solid var(--ink)}
+.calc .review h3{margin-bottom:12px}
+.calc .review header p{font-size:15px;color:var(--ink2)}
+.calc .review dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:12px;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+.calc .review dt{font-size:15px;color:var(--ink2)}
+.calc .review dd{font-size:clamp(20px,2.3vw,28px);font-weight:730;letter-spacing:-.04em;line-height:1.4}
+.calc .review header p+p,.calc .review .hint p+p{margin-top:4px}
+.calc .review .hint{margin-top:12px;line-height:1.55}
+.calc .paper-link,.calc .paper-guide{display:none}
+.calc [data-print-help]{order:4;width:100%;font-size:15px}
+.calc .compare{display:contents}
+.calc button{cursor:pointer;background:var(--page);border:1px solid var(--acc);border-radius:12px;color:var(--acc);font:inherit;font-weight:680;padding:8px 14px;min-height:44px}
+.calc [data-clock],.calc .compare button{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.calc .compare span:not(:empty){order:2;width:100%;display:block;margin-top:10px;font-size:15px}
+.calc .compare textarea:not([hidden]){order:3;width:100%;max-width:100%;display:block;margin-top:12px;field-sizing:content;resize:vertical;font:inherit;font-size:16px;color:var(--ink);background:var(--page);padding:12px;border:1px solid var(--ink3);border-radius:12px}
 .calc .try{grid-column:1/-1;justify-self:start;color:var(--acc);display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
 .data{width:100%;border-collapse:collapse;font-size:17px}
 .data th{text-align:left;font-size:14px;color:var(--ink3);font-weight:650;padding:0 12px 10px 0}
@@ -113,7 +136,8 @@ section.tint{background:var(--soft)}
 .fit .yn{display:flex;gap:24px}
 .fit label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:650;font-size:16px}
 .fit input{width:20px;height:20px;accent-color:var(--acc)}
-#fit-out{min-height:3.3em}#fit-out a{color:var(--acc);text-underline-offset:4px}
+#fit-out{min-height:3.3em}#fit-out a,#fit-out button{color:var(--acc);text-underline-offset:4px}
+#fit-out button{display:inline-block;min-height:44px;background:none;border:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .tint .rows>div,.tint details{border-color:color-mix(in srgb,var(--line) 80%,var(--ink3))}
 details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:18px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
@@ -141,6 +165,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .cta .btn{flex:1}.cta .btnrow{width:100%}
   .calc{gap:12px 10px}.calc label{font-size:14px}.calc input{padding:0 10px}
 }
+@media screen and (min-width:320px) and (max-width:439px){
+  .calc{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr)}
+  .calc .f{gap:7px}
+  .calc input[type=number]{font-size:18px;padding-inline:6px;appearance:textfield}
+  .calc input[type=number]::-webkit-inner-spin-button{appearance:none}
+}
 @media screen and (max-width:425px){.top .btn.line{display:none}.logo small{display:none}}
 @media screen and (max-width:319px){
   .btn{padding:10px 12px;white-space:normal;text-align:center}h1{font-size:clamp(25px,13vw,36px)}h2{font-size:24px}
@@ -159,7 +189,19 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .hero,.hero p{background:none;color:inherit}.hero .wrap,section{padding-block:5mm}
   .sheet{transform:none;border:1px solid #bbb}.sheet tbody tr{animation:none!important}.bubbles{print-color-adjust:exact}
   .steps li::before{background:none;color:inherit;border:1.5px solid #111}
-  .steps li,.rows>div{break-inside:avoid}
+  .steps li,.rows>div,.calc .review{break-inside:avoid}
+  .calc .share,.calc .watch,.calc .try{display:none}
+  .review-only>:not(main),.review-only main>:not([aria-labelledby=time]),.review-only .split>:not(.calc),.review-only .calc>:not(.review){display:none}
+  .review-only .split{display:block;padding:5mm 12mm}
+  .review-only .calc{display:block}
+  .review-only .review dl{margin-top:6mm;padding-top:5mm}
+  .review-only .review .hint{margin-top:5mm}
+  .review-only .paper-guide{display:block;margin-block:7mm 5mm;padding-block:5mm;border-block:1px solid var(--line)}
+  .review-only .paper-guide p{display:grid;grid-template-columns:6em 1fr;gap:6mm}
+  .review-only .paper-guide b{color:var(--ink)}
+  .review-only .review.ready{padding:8mm 0}
+  .review-only .review h3{font-size:22pt}.review-only .review dd{font-size:19pt}
+  .review-only .paper-link{display:block;white-space:pre-wrap;margin-top:8mm;font-size:11pt}
 }
 @media(prefers-reduced-motion:no-preference){
   .sheet tbody tr{animation:row .45s cubic-bezier(.2,.7,.1,1) both;animation-delay:calc(var(--n)*90ms + .2s)}
@@ -221,28 +263,74 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       <div role="radiogroup" aria-labelledby="fit-twice" aria-describedby="fit-twice-why"><p><b id="fit-twice">한 달에 두 번 이상 시험을 보나요?</b><span id="fit-twice-why">시험마다 정답을 넣고 답안지를 새로 인쇄합니다.</span></p><span class="yn"><label><input type="radio" name="twice" value="y">예</label><label><input type="radio" name="twice" value="n">아니요</label></span></div>
       <div role="radiogroup" aria-labelledby="fit-printer" aria-describedby="fit-printer-why"><p><b id="fit-printer">학원에 프린터가 있나요?</b><span id="fit-printer-why">수능실전에서 인쇄한 답안지만 읽습니다. 시중 OMR 카드는 읽지 못합니다.</span></p><span class="yn"><label><input type="radio" name="printer" value="y">예</label><label><input type="radio" name="printer" value="n">아니요</label></span></div>
     </form>
-    <p class="lack" id="fit-out" role="status"><span data-fit="ask">셋 다 ‘예’면 맞는 편입니다. 하나라도 ‘아니요’면 지금은 맞지 않습니다.</span><span data-fit="no" hidden></span><span data-fit="yes" hidden>맞는 편입니다. 예시 반의 <a href="/?demo=scan#acdemo">사진 채점</a>에서 답안지를 어떻게 읽는지 먼저 확인하세요.</span></p>
+    <p class="lack" id="fit-out" role="status"><span data-fit="ask">셋 다 답하면 사진 채점에 필요한 조건을 확인할 수 있습니다. 시간은 아래에서 직접 비교하세요.</span><span data-fit="no" hidden></span><span data-fit="compare" hidden>시험이 드물어도 써 볼 수 있습니다. 인쇄와 정답 입력에 더 드는 준비 시간까지 비교하세요. <button type="button" data-once>월 1회로 비교하기</button></span><span data-fit="yes" hidden>맞는 편입니다. 예시 반에서 <a href="/?demo=scan#acdemo">사진 채점</a>을 해 보세요. 더 빠른지는 준비 시간까지 넣어 비교하세요.</span></p>
   </div>
 </div></section>
 
 <section class="tint" aria-labelledby="time"><div class="wrap split">
-  <div><h2 id="time">한 달 채점 시간</h2><p class="intro">손채점과 사진 채점에 걸리는 시간을 비교합니다. 예시 값을 우리 반에 맞게 바꿔 보세요.</p></div>
+  <div>
+    <h2 id="time">한 달 채점 시간</h2>
+    <p class="intro">예시 값을 우리 반에 맞춰 보세요. 촬영·검수 시간을 넣으면 원장님과 볼 도입 검토서가 나옵니다.</p>
+    <p class="lack">이 비교에는 학생 이름, 시험지, 연락처가 필요 없습니다. 입력값은 저장하거나 전송하지 않습니다.</p>
+  </div>
   <form class="calc" id="grade-time" novalidate>
     <label>응시 인원<span class="f"><input name="students" type="number" inputmode="numeric" min="1" max="5000" step="1" value="60">명</span></label>
     <label>월 시험 수<span class="f"><input name="exams" type="number" inputmode="numeric" min="1" max="100" step="1" value="4">회</span></label>
-    <label>한 장 손채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
+    <label>한 장 직접 채점<span class="f"><input name="minutes" type="number" inputmode="decimal" min="0.1" max="120" step="any" value="2">분</span></label>
     <p class="err" id="gt-err" data-err role="alert" hidden></p>
-    <p class="res" role="status"><b data-out>한 달 8시간</b><span data-sum>60명 × 4회 × 2분 = 480분</span></p>
+    <p class="res" role="status">직접 채점<b data-out>한 달 8시간</b><span data-sum>60명 × 4회 × 2분 = 480분</span></p>
+    <fieldset class="basis" data-basis>
+      <legend>사진 채점 시간</legend>
+      <label><input type="radio" name="basis" value="estimate" checked>예상 시간 입력</label>
+      <label><input type="radio" name="basis" value="sample">3장으로 측정</label>
+    </fieldset>
+    <div class="measure" data-measure hidden>
+      <p>연습 이름으로 전용 답안지 3장을 100% 배율로 인쇄해 칠해 두세요. 첫 장을 찍기 직전에 시작하고 세 장 모두 확인해 저장한 뒤 멈추세요.</p>
+      <p class="hint">다른 탭에서도 시간은 흐릅니다. 따로 잰 경우 총 시간을 넣으세요. 예시 반과 저장 알림에는 촬영 시간이 빠집니다.</p>
+      <div class="watch">
+        <button type="button" data-clock>측정 시작</button>
+        <span role="timer" data-elapsed hidden aria-label="경과 시간" aria-live="off">0:00</span>
+        <button type="button" data-cancel hidden>측정 취소</button>
+        <a href="/#academy" target="_blank" rel="noopener">새 탭에서 학원용 시작</a>
+      </div>
+    </div>
     <div class="opt">
-      <label>한 장 촬영·검수<span class="f"><input name="check" type="number" inputmode="decimal" min="1" max="3600" step="any">초</span></label>
+      <label data-estimate>한 장 촬영·검수<span class="f"><input name="check" type="number" inputmode="decimal" min="1" max="3600" step="any">초</span></label>
+      <label data-sample hidden>세 장 촬영·검수 합계<span class="f"><input name="seconds" type="number" inputmode="decimal" min="3" max="10800" step="any">초</span></label>
       <label>시험당 추가 준비<span class="f"><input name="prep" type="number" inputmode="decimal" min="0" max="1440" step="any">분</span></label>
     </div>
-    <p class="res" role="status"><span id="gt-diff" data-diff>한 장을 찍고 확인하는 데 걸린 시간을 초로 입력하면 차이를 보여 드립니다.</span></p>
-    <p class="hint">추가 준비는 인쇄와 정답 입력에 더 든 시간입니다. 비우면 제외합니다. 점수 정리와 상담 시간은 양쪽 모두 빼고 분 단위로 비교합니다. 이 페이지는 입력값을 저장하거나 전송하지 않습니다.</p>
-    <div class="compare" data-compare hidden>
-      <button type="button">비교 결과와 체험 링크 복사</button>
-      <span role="status"></span>
-      <textarea readonly hidden rows="7" aria-label="복사할 비교 결과와 체험 링크"></textarea>
+    <p class="hint">추가 준비는 인쇄와 정답 입력에 더 든 시간입니다. 비우면 제외합니다.</p>
+    <div class="review" data-review>
+      <header data-summary hidden>
+        <h3>수능실전 학원용 도입 검토서</h3>
+        <p data-plan></p>
+        <p data-method></p>
+        <dl>
+          <div><dt>한 달 직접 채점 예상</dt><dd data-hand></dd></div>
+          <div><dt>한 달 사진 채점 예상</dt><dd data-photo></dd></div>
+        </dl>
+      </header>
+      <p class="res" role="status"><span id="gt-diff" data-diff>한 장을 찍고 확인하는 데 걸린 시간을 초로 입력하면 차이를 보여 드립니다.</span></p>
+      <div class="hint" data-limits hidden>
+        <p>점수 정리와 상담은 제외한 예상입니다. 실제 시간은 답안지 상태와 확인할 문항 수에 따라 달라집니다.</p>
+        <p>시범 운영 중 무료이며 결제 수단을 등록하지 않습니다. 이후 가격은 미정입니다.</p>
+        <div class="paper-guide">
+          <p><b>시험 형식</b> 보기 4개 또는 5개인 객관식만 채점합니다.</p>
+          <p><b>답안지 준비</b> 연습 이름 3명을 넣고 전용 답안지를 100% 배율로 인쇄합니다. 시중 OMR 카드는 읽지 못합니다.</p>
+          <p><b>직접 재기</b> 첫 장 촬영 직전부터 세 장 모두 확인해 저장할 때까지 잽니다. 정답 입력과 인쇄에 더 든 시간은 따로 더합니다.</p>
+        </div>
+        <p class="paper-link">가상 답안지 3장 체험
+https://suneungsiljeon.vercel.app/?demo=scan#acdemo</p>
+      </div>
+    </div>
+    <div class="share" data-share hidden>
+      <div class="compare" data-compare hidden>
+        <button type="button">도입 검토서 복사</button>
+        <span role="status"></span>
+        <textarea readonly hidden rows="8" aria-label="복사할 도입 검토서와 체험 링크"></textarea>
+      </div>
+      <button type="button" data-print>검토서 인쇄</button>
+      <span role="status" data-print-help hidden>인쇄 창이 열리지 않으면 ‘도입 검토서 복사’를 눌러 문서에 붙여 넣으세요.</span>
     </div>
     <a class="try" href="/?demo=scan#acdemo">가입 없이 예시 답안지 3장 검수하기<span aria-hidden="true">&nbsp;→</span></a>
     <noscript><p class="hint">숫자를 바꿔 계산하려면 자바스크립트가 필요합니다.</p></noscript>
