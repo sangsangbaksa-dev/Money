@@ -95,6 +95,23 @@ try {
   assert.equal(await p.locator('.settings:visible, .jump-in:visible, #guide:visible').count(), 0);
   assert.equal(await p.locator('.subject-row:visible').count(), 7);
   await p.emulateMedia({ media: 'screen' });
+  // 기기에서 최소 글꼴 크기를 키워도 시각과 날짜가 버튼에 가려지지 않아야 합니다.
+  await p.click('#day-calendar');
+  assert.ok(await p.isVisible('#practice-date'));
+  const enlarged = await p.addStyleTag({ content: '.settings :is(label,span,.btn,input){font-size:28px!important}' });
+  for (const width of [320,360,390,430,768,1024,1280]) {
+    await p.setViewportSize({width,height:880});
+    const outside = await p.evaluate(() => {
+      const area = document.querySelector('.settings').getBoundingClientRect();
+      return [...document.querySelectorAll('#day-scope label,.hour-pick input,.hour-pick button')].filter(el=>{
+        const r = el.getBoundingClientRect();
+        return r.left < area.left || r.right > area.right || (el.matches('input') && (el.clientWidth < 155 || el.scrollWidth > el.clientWidth + 1));
+      }).map(e=>e.id||e.textContent);
+    });
+    assert.deepEqual(outside,[],width+'px 큰 글자');
+  }
+  await enlarged.evaluate(el=>el.remove());
+  await p.click('#day-calendar');
   await p.setViewportSize({ width: 360, height: 740 });
   await p.click('.plan-edit');
   await p.waitForFunction(() => document.activeElement?.id === 'set-title');
