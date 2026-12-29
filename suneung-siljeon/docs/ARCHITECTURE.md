@@ -142,7 +142,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/academy-book.js` | 93 | bookHtml, wireBook, orgSummaryHtml | core/ui, core/util, core/csv, views/academy-parent, lib/academy, core/pool, domain/academy, domain/academy-book |
 | `views/academy-copy.js` | 74 | copyOf, copyPage | core/ui, core/util, lib/academy, views/academy-types |
 | `views/academy-crowd.js` | 70 | keyHtml, rushHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, domain/academy-lesson, views/academy-types, views/academy-lesson |
-| `views/academy-demo.js` | 84 | academyDemo | core/ui, core/util, lib/account, domain/academy-demo, views/academy-book, views/academy-parent, views/academy-demoscan |
+| `views/academy-demo.js` | 102 | academyDemo | core/ui, core/util, lib/account, domain/academy-demo, views/academy-book, views/academy-parent, views/academy-demoscan |
 | `views/academy-demoscan.js` | 126 | demoScan | lib/omrsheet, domain/academy, core/ui, views/academy-sheet |
 | `views/academy-exam.js` | 280 | regrade, examEdit, examPage | core/ui, core/util, lib/academy, core/csv, views/academy-sheet, lib/omrsheet, views/academy-types, domain/academy, views/academy-grade, views/academy-crowd, views/academy-copy, views/academy-paste, domain/academy-sms, domain/academy-key |
 | `views/academy-grade.js` | 117 | pendingSaves, gradeHtml, wireGrade | core/ui, core/util, lib/academy, domain/academy, views/academy-paste |

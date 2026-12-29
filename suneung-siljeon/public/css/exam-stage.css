@@ -268,7 +268,14 @@ body[data-view=exam] .banner[hidden]{display:none}
 @media screen and (max-width:550px){
   .examtop:not(.watch-only) .examctl{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
   body[data-view=exam] .examtop.watch-expanded:has(#omr-display){grid-template-columns:minmax(0,1fr) auto}
-  .examtop:not(.watch-only) #omr-display{font-size:12px;padding-inline:4px}
+  .examtop:not(.watch-only) #omr-display{font-size:12px;padding:5px 4px;white-space:normal;text-wrap:balance;line-height:1.2;overflow-wrap:anywhere;max-width:100%;height:auto}
+  body.loupe:not(.haspaper) #app>#omr:not([hidden]){container:answer / size;min-height:calc(14ch + 12px)}
+}
+/* 큰 글자에서는 축소본을 접고 글자 폭에 맞춰 답안지 비율을 유지합니다. */
+@container answer (width < 30ch){
+  body.loupe #app #omr .omr-map{display:none}
+  body.loupe #omr .omr-size{max-height:max(58px,calc(100% - 168px));overflow:auto;align-items:flex-start;flex-wrap:wrap}
+  body.loupe #omr .omr.sheet.real{min-width:160ch}
 }
 /* 좁은 화면에서는 시계를 키운 동안 축소본을 접고, 답란과 문항 이동은 남깁니다. */
 body.loupe:not(.haspaper) #app:has(>.watch-expanded) #omr .omr-map{display:none}

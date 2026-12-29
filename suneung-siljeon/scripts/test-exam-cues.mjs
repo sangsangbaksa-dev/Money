@@ -8,8 +8,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const browser = await chromium.launch({ args: ['--mute-audio'] });
 const errors = [];
-async function pageFor(width, height, touch, trace = false) {
-  const p = await browser.newPage({
+async function pageFor(width, height, touch, trace = false, engine = browser) {
+  const p = await engine.newPage({
     viewport: { width, height }, screen: { width, height }, isMobile: touch, hasTouch: touch,
     reducedMotion: 'reduce', colorScheme: touch ? 'dark' : 'light', serviceWorkers: 'block'
   });
@@ -262,3 +262,31 @@ try {
   assert.deepEqual(errors, []);
   console.log('OK · 감독관 서명 복원·듣기·음소거·사진 누락, 시계 확대·회전과 답란·제출 버튼');
 } finally { await browser.close(); }
+
+// 실제 브라우저의 최소 글자 설정은 루트 글꼴 크기를 바꾸는 것과 다릅니다.
+const large = await chromium.launch({ args: ['--mute-audio', '--blink-settings=minimumFontSize=28'] });
+try {
+  const p = await pageFor(768, 1024, true, false, large);
+  await start(p);
+  await p.setViewportSize({ width: 360, height: 800 });
+  await p.clock.runFor(100);
+  assert.ok(await p.evaluate(() => {
+    const button = document.querySelector('#omr-display'), r = button.getBoundingClientRect();
+    const timer = document.querySelector('#remain').getBoundingClientRect();
+    return parseFloat(getComputedStyle(button).fontSize) >= 28 && r.left > timer.right &&
+      r.right <= 360 && document.documentElement.scrollWidth <= 360 && button.scrollWidth <= button.clientWidth + 1 &&
+      document.querySelector('#exam-sheet-scroll').clientHeight >= 90;
+  }), '최소 글자 28px · 시계와 버튼을 분리하고 필적 확인란을 열어 둡니다.');
+  await p.locator('#omr [data-jump="q1"]').dispatchEvent('click');
+  await p.clock.runFor(100);
+  const answer = p.locator('#omr .b[data-q="1"][data-v="3"]');
+  const r = await answer.boundingBox();
+  assert.ok(r.width >= 18 && r.height >= 28);
+  await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+  assert.equal(await answer.getAttribute('aria-pressed'), 'true');
+  await p.locator('#omr-display').dispatchEvent('click');
+  await p.locator('#omr-display').dispatchEvent('click');
+  assert.equal(await answer.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  console.log('OK · 최소 글자 28px와 360px 분할 화면에서 시험 시계·답안 입력');
+} finally { await large.close(); }

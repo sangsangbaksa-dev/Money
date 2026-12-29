@@ -10,6 +10,21 @@ import { demoScan } from './academy-demoscan.js';
 
 const TABS = [['book', '성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
 
+// 클릭 직전의 학원 소개에 계산해 둔 검토서가 있을 때만 그 탭의 입력을 복원합니다.
+function returnToReview(e) {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+  try {
+    const nav = globalThis.navigation;
+    if (!nav?.currentEntry) return;
+    const previous = nav.entries()[nav.currentEntry.index - 1];
+    if (!previous?.url || previous.getState() !== 'md-grade-ready') return;
+    const from = new URL(previous.url);
+    if (from.origin !== location.origin || from.pathname !== e.currentTarget.pathname) return;
+    history.back();
+    e.preventDefault();
+  } catch { /* 이전 화면을 확실히 알 수 없으면 새 계산기를 엽니다. */ }
+}
+
 // back: 둘러보기를 연 화면으로 돌아가는 함수
 // start: '내 반 만들러 가기'(없으면 back). 가입 전 손님은 학원용 시작(가입) 화면으로 가요
 export function academyDemo(back, start = back) {
@@ -61,7 +76,10 @@ export function academyDemo(back, start = back) {
     $('#acback').onclick = back;
     $('#acdemoback').onclick = enter;
     const next = $('[data-demo-start]');
-    if (next) next.onclick = enter;
+    if (next) {
+      next.onclick = enter;
+      $('#acdemo .acnext a').onclick = returnToReview;
+    }
     $$('[data-demotab]').forEach(b => b.onclick = () => {
       const next = b.dataset.demotab;
       if (next !== tab) show(next, `[data-demotab="${next}"]`);

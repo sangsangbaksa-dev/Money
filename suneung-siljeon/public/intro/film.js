@@ -6,7 +6,7 @@ export function initFilm(dialog, beforePlay, afterClose) {
   const retry = dialog.querySelector('#film-retry'), message = dialog.querySelector('[role="status"]');
   const steps = [...dialog.querySelectorAll('[data-film-at]')].reverse();
   const clip = 'media/practice-24.mp4';
-  let revision = 0, start = 0, slow, back = false;
+  let revision = 0, start = 0, slow, back = false, returnTo;
   const status = (note = '', failed = false) => {
     clearTimeout(slow);
     message.textContent = note;
@@ -59,6 +59,7 @@ export function initFilm(dialog, beforePlay, afterClose) {
   open.hidden = false;
   open.onclick = () => {
     if (dialog.open) return;
+    returnTo = { url: location.href, width: innerWidth, top: open.getBoundingClientRect().top };
     beforePlay();
     text.open = false;
     dialog.showModal();
@@ -94,6 +95,19 @@ export function initFilm(dialog, beforePlay, afterClose) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && dialog.open) video.pause();
   });
-  window.addEventListener('popstate', () => { back = false; close(); });
-  window.addEventListener('pagehide', () => { back = false; close(); });
+  window.addEventListener('popstate', () => {
+    back = false;
+    close();
+    // #consult 등으로 진입한 브라우저가 원래 앵커로 이동한 뒤, 재생 버튼으로 돌아갑니다.
+    const origin = returnTo;
+    returnTo = null;
+    if (!origin) return;
+    requestAnimationFrame(() => {
+      if (dialog.open || document.hidden || location.href !== origin.url) return;
+      open.focus({ preventScroll: true });
+      if (innerWidth !== origin.width) open.scrollIntoView({ block: 'center', behavior: 'instant' });
+      else window.scrollBy({ top: open.getBoundingClientRect().top - origin.top, behavior: 'instant' });
+    });
+  });
+  window.addEventListener('pagehide', () => { returnTo = null; back = false; close(); });
 }

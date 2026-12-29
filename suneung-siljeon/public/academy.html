@@ -175,6 +175,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 @media screen and (max-width:319px){
   .btn{padding:10px 12px;white-space:normal;text-align:center}h1{font-size:clamp(25px,13vw,36px)}h2{font-size:24px}
   .calc{grid-template-columns:minmax(0,1fr)}details p{padding-right:0}
+  summary{min-width:0;overflow-wrap:anywhere;gap:8px}
   .sheet{transform:none;padding-inline:10px}
   .sheet thead{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
   .sheet tbody tr{display:grid;grid-template-columns:auto 1fr}
@@ -330,6 +331,7 @@ https://suneungsiljeon.vercel.app/?demo=scan#acdemo</p>
         <textarea readonly hidden rows="8" aria-label="복사할 도입 검토서와 체험 링크"></textarea>
       </div>
       <button type="button" data-print>검토서 인쇄</button>
+      <a class="btn sm line" href="/#academy" target="_blank" rel="noopener noreferrer">내 반 만들기 · 새 탭</a>
       <span data-academy-contact="btn line" hidden></span>
       <span role="status" data-print-help hidden>인쇄 창이 열리지 않으면 ‘도입 검토서 복사’를 눌러 문서에 붙여 넣으세요.</span>
     </div>

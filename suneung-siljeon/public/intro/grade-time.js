@@ -9,8 +9,17 @@ export const hours = total => {
   return h ? `${h.toLocaleString('ko-KR')}시간${m ? ` ${m}분` : ''}` : `${m}분`;
 };
 
-// 월 합계끼리 뺀 뒤 표시할 때만 반올림합니다.
-const duration = minutes => minutes < 1 ? '1분 미만' : hours(Math.round(minutes));
+// 15.5분이 15.499999999999998분으로 계산돼도 합계·비교·처음 식의 표시가 같도록 합니다.
+// 계산은 반올림하지 않은 월 합계로 하고 표시할 때만 백만분의 1분 단위로 맞춥니다.
+const units = minutes => Math.round(minutes * 1e6);
+function shownMinutes(minutes) {
+  const value = units(minutes) / 1e6;
+  return value < 1 ? 0 : Math.round(value);
+}
+function duration(minutes) {
+  const shown = shownMinutes(minutes);
+  return shown ? hours(shown) : '1분 미만';
+}
 
 // 잘못된 칸이 있으면 그 칸 이름을, 아니면 식과 결과를 돌려줍니다.
 export function gradeTime(input) {
@@ -21,7 +30,8 @@ export function gradeTime(input) {
     v[k] = n;
   }
   const total = v.students * v.exams * v.minutes;
-  const result = total < 1 ? '< 1분' : `${Number.isInteger(total) ? '=' : '≈'} ${Math.round(total).toLocaleString('ko-KR')}분`;
+  const shown = shownMinutes(total);
+  const result = shown ? `${shown === total ? '=' : '≈'} ${shown.toLocaleString('ko-KR')}분` : '< 1분';
   return { total, sum: `${v.students}명 × ${v.exams}회 × ${v.minutes}분 ${result}`, text: `한 달 ${duration(total)}` };
 }
 
@@ -39,10 +49,12 @@ export function checkTime(input, hand) {
 }
 
 function difference(hand, total) {
-  const gap = Math.round((hand - total) * 1e6) / 1e6;
+  const gap = (units(hand) - units(total)) / 1e6;
   if (!gap) return '직접 채점할 때와 같습니다.';
   if (Math.abs(gap) < 1) return `직접 채점과의 차이는 한 달 1분 미만입니다. 사진 채점이 조금 더 ${gap > 0 ? '빠릅니다' : '느립니다'}.`;
-  return `직접 채점할 때보다 ${duration(Math.abs(gap))} ${gap > 0 ? '덜 걸립니다' : '더 걸립니다'}.`;
+  const text = `직접 채점할 때보다 ${duration(Math.abs(gap))} ${gap > 0 ? '덜 걸립니다' : '더 걸립니다'}.`;
+  return Math.abs(shownMinutes(hand) - shownMinutes(total)) === shownMinutes(Math.abs(gap))
+    ? text : text + ' 월 합계와 차이는 각각 분 단위로 반올림했습니다.';
 }
 
 // 1초 단위로 입력할 때 더 빨라지는 마지막 값입니다. 같은 시간이면 제외합니다.
@@ -52,7 +64,7 @@ export function fasterCheck({ students, exams, minutes, prep = 0 }) {
   if (whole < 1) return 0;
   // 월 합계의 비교와 같은 반올림을 적용합니다. 경계에서 같은 시간이라고 나오는 값을 피합니다.
   const hand = students * exams * minutes;
-  return Math.round((hand - (students * whole / 60 + +prep) * exams) * 1e6) > 0 ? whole : whole - 1;
+  return units(hand) > units((students * whole / 60 + +prep) * exams) ? whole : whole - 1;
 }
 
 // 세 장을 직접 잰 경우 합계를 그대로 나누고, 표시할 때만 한 장 평균을 반올림합니다.
@@ -123,7 +135,11 @@ function wireClock(form, show, checkUpdate) {
     checkUpdate?.();
   };
   button.onclick = () => {
-    if (start !== null) return finish(true);
+    if (start !== null) {
+      if (elapsed() >= 3) return finish(true);
+      form.querySelector('[data-diff]').textContent = '3초 이상 재야 비교할 수 있습니다. 세 장을 확인한 뒤 측정을 마치세요.';
+      return;
+    }
     start = Date.now();
     basis.disabled = field.readOnly = demo.hidden = true;
     clock.hidden = cancel.hidden = false;
@@ -161,6 +177,17 @@ function noteCopy(box, text) {
 
 const HELP = { students: '학생 수는 1부터 5000까지 정수로 넣어 주세요.', exams: '시험 횟수는 1부터 100까지 정수로 넣어 주세요.', minutes: '채점 시간은 0.1부터 120까지 분으로 넣어 주세요.', seconds: '세 장 합계는 3부터 10800까지 초로 넣어 주세요.', check: '찍고 확인하는 시간은 1부터 3600까지 초로 넣어 주세요.', prep: '시험당 추가 준비 시간은 0부터 1440까지 분으로 넣어 주세요.' };
 
+// 새 탭이나 직접 방문에는 적용하지 않습니다. 입력값 없이 원래 탭의 검토서 유무만 표시합니다.
+function reviewReturn(ready) {
+  try {
+    const nav = globalThis.navigation;
+    if (!nav?.currentEntry || !nav.updateCurrentEntry) return;
+    const state = nav.currentEntry.getState();
+    if (ready && state == null) nav.updateCurrentEntry({ state: 'md-grade-ready' });
+    if (!ready && state === 'md-grade-ready') nav.updateCurrentEntry({ state: null });
+  } catch { /* 지원하지 않으면 기본 링크를 씁니다. */ }
+}
+
 export function wireGradeTime(form, checkUpdate) {
   const out = form.querySelector('[data-out]'), sum = form.querySelector('[data-sum]'), err = form.querySelector('[data-err]');
   const diff = form.querySelector('[data-diff]');
@@ -195,9 +222,22 @@ export function wireGradeTime(form, checkUpdate) {
   };
   const running = wireClock(form, show, checkUpdate);
   wirePrint(form);
+  form.addEventListener('keydown', e => {
+    if (e.repeat && !e.isComposing && e.key === 'Enter' && e.target.matches('button')) e.preventDefault();
+  });
+  form.addEventListener('reset', () => queueMicrotask(() => {
+    if (running()) form.querySelector('[data-cancel]').click();
+    else show();
+  }));
   form.addEventListener('input', show);
   form.addEventListener('submit', e => e.preventDefault());
-  form.ownerDocument?.defaultView.addEventListener('pageshow', show);
+  if (form.ownerDocument) {
+    form.querySelector('.try')?.addEventListener('click', e => {
+      if (!e.defaultPrevented && !e.button && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey)
+        reviewReturn(form.querySelector('[data-review]')?.classList.contains('ready'));
+    });
+    form.ownerDocument.defaultView.addEventListener('pageshow', () => { reviewReturn(false); show(); });
+  }
   show();
   return running;
 }
@@ -228,6 +268,7 @@ export function wireFit(form, out) {
     exams.focus();
   };
   form.addEventListener('change', show);
+  form.addEventListener('reset', () => queueMicrotask(show));
   form.addEventListener('submit', e => e.preventDefault());
   form.ownerDocument?.defaultView.addEventListener('pageshow', show);
   show();
