@@ -1,7 +1,7 @@
 import { SYSTEMS, validClock } from '../domain/data.js';
 
 // 소개에서 고른 연습만 같은 탭에서 이어 줍니다. 임의의 URL이나 시험 시작 동작은 받지 않습니다.
-const destinations = new Set(['setup', 'academy', 'ai', 'course', 'tools', 'plus', 'print', 'records', 'notes']);
+const destinations = new Set(['setup', 'academy', 'ai', 'course', 'tools', 'plus', 'print', 'records', 'notes', 'workbook']);
 const groups = { day: '1~4교시', day5: '1~5교시', fourth: '4교시 연속' };
 let next = '';
 

@@ -12,7 +12,7 @@
 .hero .fine{margin-top:14px;font-size:15px}
 .shortcuts{display:flex;align-items:center;flex-wrap:wrap;margin-top:22px;border-top:1px solid var(--line);padding-top:10px;max-width:27em}
 .shortcuts a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:640;color:var(--secondary)}
-.shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(10px,1.6vw,22px)}
+.shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(9px,1.3vw,20px)}
 @media(hover:hover){.hero .go:hover{background:#1a40cb}.hero .ghost:hover{background:var(--band)}.shortcuts a:hover{color:var(--accent)}}
 
 /* 수능까지 남은 날과 지금 시각 */
@@ -80,6 +80,7 @@
   .hero-in{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
   .hero h1{font-size:5.4vw}
   .shortcuts a{font-size:14px}
+  .shortcuts a+a::before{margin-inline:clamp(6px,2vw,12px)}
   .count .wrap{gap:12px}
   .count-buddy{width:100px}
   .count-buddy img,.count-buddy .m3d{width:100px;height:100px;bottom:-40px}
@@ -116,5 +117,5 @@
 }
 .review .section-copy>p:not(.eyebrow){max-width:44em}
 @media screen and (max-width:370px){.hero .btn{font-size:16px}}
-@media screen and (max-width:319px){.shortcuts{display:grid}.shortcuts a+a::before{display:none}.hero .actions{grid-template-columns:minmax(0,1fr)}.morning{aspect-ratio:auto;padding:110px 6px 6px}.morning figcaption{position:static}}
+@media screen and (max-width:319px){.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr))}.shortcuts a+a::before{display:none}.hero .actions{grid-template-columns:minmax(0,1fr)}.morning{aspect-ratio:auto;padding:110px 6px 6px}.morning figcaption{position:static}}
 @media(prefers-reduced-motion:reduce){.wait-in *,.wait-in *::before{transform:none!important;clip-path:none!important;stroke-dashoffset:0!important}}

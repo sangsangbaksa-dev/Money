@@ -73,7 +73,7 @@ registerViews({ tools, plus, report, welcome, ai: aiHub, omrscan, workbook, home
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
   acdemo: lazy('예시 반 (가짜 데이터)', () => import('./views/academy-demo.js'), m => m.academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy'))) });
 tabOf.workbook = 'notes';
-addTool({ id: 'workbook', view:'workbook', group:'study', title:'내 문제집', sub:'문제를 올려 풀고 틀린 문제만 반복', icon:'notes' });
+addTool({ id: 'workbook', view:'workbook', group:'study', title:'내 문제집', sub:'문제지 PDF로 연습하고 오답 다시 풀기', icon:'notes' });
 addTool({ id: 'course', view: 'course', group: 'study', title: '고교학점제 과목 선택', sub: '학기별 과목 조합 · 수능 겹침 · 대학 권장 과목', icon: 'grid' });
 useStore(store); useStoreParts(store);
 migrateOld();
@@ -151,7 +151,9 @@ acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
 // 커서가 밖에 있어도 적다 만 칸이나 골라 둔 파일이 있으면 그대로 둬요
 const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([type=radio]):not([type=range])').some(el => (el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue));
-const typing = () => document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
+// 같은 계정의 조용한 동기화와 캐시 교체가 판독 대기·객관식 선택·오답 순서를 지우지 않도록 합니다.
+const editingBook = () => view()==='workbook' && !!document.querySelector('.wb-problem, .wb-add, .wp-add .wp-grid:not([hidden]), .wp-add [name=paper]:disabled');
+const typing = () => editingBook() || document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
 onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
 // 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
 let homeDay = today();
@@ -291,4 +293,3 @@ if ('serviceWorker' in navigator) {
 }
 const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
 window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷 연결이 끊어졌습니다. 시험·공부·오답노트는 그대로 사용할 수 있습니다.'); }); net();
-

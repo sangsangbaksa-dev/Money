@@ -8,11 +8,11 @@ const list = periods.map(({key, start, end}) => ({ key, name: SUBJECTS28[key].na
 export const kst = (d = new Date()) => { const k = new Date(d.getTime() + 9 * 36e5); return { day: k.toISOString().slice(0, 10), min: k.getUTCHours() * 60 + k.getUTCMinutes(), hm: k.toISOString().slice(11, 16) }; };
 export const daysLeft = day => Math.round((Date.parse(DAY) - Date.parse(day)) / 864e5);
 export function whereNow(min) {
-  const on = list.find(x => min >= x.a && min < x.b); if (on) return `수능 날이면 ${on.name} 시험 ${min - on.a + 1}분째`;
+  const on = list.find(x => min >= x.a && min < x.b); if (on) return `수능 시간표 기준 · ${on.name} ${min - on.a + 1}분째`;
   const next = list.find(x => min < x.a);
-  if (!next) return '수능 날이면 시험이 모두 끝난 시각';
-  if (next === list[0]) return min >= 490 ? `수능 날이면 1교시 시작 ${next.a - min}분 전` : '수능 1교시는 08:40에 시작';
-  return min >= 730 && min < 780 ? '수능 날이면 점심시간' : `수능 날이면 ${next.name} 시작 ${next.a - min}분 전`;
+  if (!next) return '수능 마지막 교시는 18:05에 끝납니다';
+  if (next === list[0]) return min >= 490 ? `수능 1교시 시작 ${next.a - min}분 전` : '수능 1교시는 08:40에 시작합니다';
+  return min >= 730 && min < 780 ? '수능 시간표 기준 · 점심시간' : `수능 ${next.name} 시작 ${next.a - min}분 전`;
 }
 export function initToday() {
   const a = list[0].a, b = list.at(-1).b; let html = '', at = a, n = 0;
