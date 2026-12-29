@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>우리 반 채점 시간 · 수능실전 학원용</title>
+<style>
+:root{--ink:#121f43;--blue:#224cd9;--dim:#465573;--line:#c3ccdc;--soft:#f0f4fd}
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf4;color:var(--ink);font:10.5pt/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.015em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+p,h1,h2,h3,figure{margin:0}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+header,footer,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:4mm}
+nav,article{width:min(210mm,100%);margin:5mm auto}
+article{background:#fff;min-height:296.6mm;padding:13mm 16mm 12mm;display:flex;flex-direction:column}
+header{font-weight:600;color:var(--dim);padding-bottom:4mm;border-bottom:1.7pt solid var(--ink)}
+header img{display:block;width:30mm;height:auto}
+nav{padding-inline:2mm;justify-content:flex-end;font-size:11pt}
+button{font:inherit;cursor:pointer;background:var(--blue);color:#fff;border:0;border-radius:5px;padding:9px 17px}
+h1,h2{font-size:26pt;line-height:1.32;letter-spacing:-.04em;font-weight:750;margin:6mm 0 2mm}
+.lead{font-size:11.5pt;line-height:1.6;color:var(--dim)}
+.hero{width:100%;height:54mm;object-fit:cover;object-position:50% 52%;display:block;margin:6mm 0 0}
+.steps{margin:1mm 0 5mm;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:12mm minmax(0,1fr);gap:2mm;align-items:start;padding:6mm 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{padding-bottom:1mm;border:0}
+.steps b{font-size:14pt;color:var(--blue);line-height:1.38}
+h3{font-weight:700;font-size:13pt;letter-spacing:-.025em;line-height:1.5}
+.steps p{margin-top:1.4mm;color:#26385b}
+.steps a{display:inline-block;margin:1.6mm 4mm 0 0;font-weight:600}
+.try{display:flex;align-items:flex-start;gap:4mm}
+.try>*:first-child{flex:1}
+.try .qr{margin:-1mm -1mm 0 0;flex:none}
+.try .qr[hidden]{display:none}
+.qr img{display:block;width:30mm;height:30mm}
+.address .mobile{display:none}
+.address{font-size:9.5pt;font-family:Arial,sans-serif;letter-spacing:0;word-break:break-all}
+.note{color:var(--dim);padding:3.7mm 4mm;border-left:2pt solid var(--blue);background:var(--soft);font-size:10pt}
+footer{margin-top:auto;color:var(--dim);border-top:1px solid var(--line);padding-top:3mm;font-size:9pt;letter-spacing:0}
+footer a{color:var(--dim)}
+#sheet .lead{max-width:47em}
+#sheet h3{margin:3.5mm 0 1.5mm}
+#sheet .caption{font-size:9.4pt;color:var(--dim);margin:1mm 0 3mm}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
+th,td{padding:1mm;text-align:center;border:1px solid var(--line)}
+thead th{background:var(--soft);line-height:1.45;color:#243865;padding-block:2mm;border-top:1.4pt solid var(--ink)}
+th:first-child{width:7%;border-left:none}
+th:last-child,td:last-child{border-right:none;width:15%}
+th:nth-child(2){width:11%}
+th:nth-child(3),th:nth-child(4){width:15%}
+td{height:9mm;padding-block:.5mm}
+td:focus-within{background:var(--soft)}
+input,select{width:100%;color:inherit;background:transparent;font:inherit;text-align:center;border:0;border-radius:0;min-height:7mm;padding:0;appearance:none}
+select{cursor:pointer;text-align-last:center}
+[aria-invalid=true]{box-shadow:inset 0 -2px #ad2434}
+#error{color:#9c202b;margin-top:2mm}
+.result{border-top:1.3pt solid var(--ink);border-bottom:1px solid var(--line);margin:4mm 0 2mm;padding:3mm 0 3.5mm;display:grid;grid-template-columns:1fr 1fr 1.35fr}
+.result dt{font-size:10pt;color:var(--dim);font-weight:500}
+.result dd{margin:1.4mm 0 0;font-size:13pt;font-weight:700;line-height:1.32;min-height:6mm}
+.result div:last-child dd{color:var(--blue)}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:2mm 6mm;margin:2mm 0 3mm}
+.judge label{display:flex;gap:2mm;align-items:center}
+.judge input{width:4mm;height:4mm;min-height:0;border:1px solid #6f7c97;flex:none;cursor:pointer}
+.judge input:checked{background:#204bda;box-shadow:inset 0 0 0 .7mm #fff}
+#sheet .note{margin:3mm 0 4mm}
+@page{size:A4;margin:0}
+@media screen and (max-width:780px){
+ body{font-size:16px;background:#fff}
+ article{padding:1.25rem;min-height:auto;margin:0 auto}
+ article+article{border-top:12px solid var(--soft)}
+ header,footer{font-size:.85rem}header img{width:94px}
+ nav{justify-content:space-between;padding:0 1.25rem;flex-wrap:wrap;margin:1rem auto 0}
+ h1,h2{font-size:clamp(23px,7vw,34px)}
+ h3{font-size:1.12rem}
+ .steps li{grid-template-columns:1.8rem minmax(0,1fr);gap:4px}
+ .steps a{margin-top:.65rem;line-height:1.6}
+ .try{display:block}.try .qr{display:none}
+ .hero{height:clamp(120px,35vw,180px)}
+ .caption,.note,#sheet .caption{font-size:.93rem}
+ #sheet h3{margin-top:1.6rem}
+ .address{font:inherit;word-break:keep-all}.steps .address{font-weight:600}
+ .address .url{display:none}.address .mobile{display:inline}
+ footer{margin-top:1.4rem;flex-wrap:wrap}
+ table,tbody{display:block;font-size:16px}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(127px,100%),1fr));gap:.9rem;border-top:1px solid var(--ink);padding-bottom:1.25rem}
+ td,th,th:first-child,td:last-child,th:nth-child(2),th:nth-child(3),th:nth-child(4){display:block;width:auto;border:none;padding:0;height:auto}
+ tbody th{grid-column:1/-1;text-align:left;font-size:1.14rem;padding-top:.8rem}
+ tbody th::after{content:"회차"}td::before{content:attr(data-label);color:var(--dim);display:block;font-size:.91rem}
+ td input,td select{height:44px;background:var(--soft);border-bottom:1px solid #a3afc3}
+ .result,.judge{grid-template-columns:1fr;gap:1rem}
+ .judge input{width:23px;height:23px}.judge label{min-height:44px}
+ .result div{display:flex;gap:4mm;align-items:baseline;justify-content:space-between}
+ .result dd{text-align:right;font-size:1.1rem}
+}
+@media print{
+ html,body{background:#fff;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ nav,.screen{display:none}
+ article{margin:0;width:100%;break-after:page}
+ article:last-child{break-after:auto}
+ td:focus-within{background:transparent}
+ input,select,button,a{outline:none!important}
+ input[aria-invalid=true]{visibility:hidden}
+}
+</style>
+</head>
+<body>
+<nav aria-label="문서 도구"><a href="#sheet">한 달 기록표로 이동</a><button type="button" id="print">인쇄 또는 PDF 저장</button></nav>
+<main>
+<article aria-labelledby="title">
+  <header><img src="../public/icons/lockup.svg" alt="수능실전"><span>학원용 &nbsp; / &nbsp; 시범 운영 안내</span></header>
+  <h1 id="title">우리 반 채점, 얼마나 걸릴까요?</h1>
+  <p class="lead">첫 답안지를 찍기 전부터 마지막 장을 확인해 저장할 때까지 시간을 재 보세요.<br>인쇄와 정답 입력에 더 든 시간도 함께 따져 볼 수 있습니다.</p>
+  <img class="hero" src="../public/img/first-period.webp" alt="">
+  <ol class="steps">
+    <li><b>01</b><div class="try"><div>
+      <h3>가상 답안지 세 장으로 시작합니다</h3>
+      <p>가입 없이 체험할 수 있습니다. 빈칸과 답을 두 개 칠한 문항을 찾아 종이에 표시된 답과 비교하세요.</p>
+      <a class="address" href="https://suneungsiljeon.vercel.app/?demo=scan#acdemo" target="_blank" rel="noopener"><span class="url">https://suneungsiljeon.vercel.app/?demo=scan#acdemo</span><span class="mobile">예시 답안지 세 장 열기</span></a>
+    </div><a class="qr" href="https://suneungsiljeon.vercel.app/?demo=scan#acdemo" target="_blank" rel="noopener" hidden><img alt="예시 답안지 세 장 열기"></a></div></li>
+    <li><b>02</b><div>
+      <h3>직접 찍어 볼 때는 전용 답안지를 씁니다</h3>
+      <p>학원용 계정에서 가상의 학생 세 명으로 반을 만들고 객관식 정답을 입력합니다. 전용 답안지를 100% 배율로 인쇄해 칠하세요. 보기 4개 또는 5개인 문항을 지원하며 시중 OMR 카드는 읽지 못합니다.</p>
+      <a href="https://suneungsiljeon.vercel.app/#academy" target="_blank" rel="noopener">내 반 만들기</a>
+    </div></li>
+    <li><b>03</b><div>
+      <h3>평소 채점 시간과 비교합니다</h3>
+      <p>‘한 달 채점 시간’에서 ‘3장으로 측정’을 고릅니다. 첫 장을 찍기 직전에 시작해 세 장을 모두 검수하고 저장한 뒤 멈추세요. 검토서의 예상 시간을 다음 장의 한 달 기록과 비교하세요.</p>
+      <a href="https://suneungsiljeon.vercel.app/academy.html#time" target="_blank" rel="noopener">한 달 채점 시간</a>
+      <a href="https://suneungsiljeon.vercel.app/?demo=parent#acdemo" target="_blank" rel="noopener">학부모 리포트 예시</a>
+    </div></li>
+  </ol>
+  <aside class="note">시범 운영 중에는 무료입니다. 결제 수단을 등록할 필요가 없으며 이후 이용료는 아직 정해지지 않았습니다.</aside>
+  <footer><a href="https://suneungsiljeon.vercel.app/academy.html" target="_blank" rel="noopener">suneungsiljeon.vercel.app/academy.html</a><span>1 / 2</span></footer>
+</article>
+<article id="sheet" aria-labelledby="ledger">
+  <header><img src="../public/icons/lockup.svg" alt="수능실전"><span>학원용 &nbsp; / &nbsp; 한 달 기록표</span></header>
+  <h2 id="ledger">한 달 동안 어떻게 달라졌나요?</h2>
+  <p class="lead">시험 한 번에 한 줄씩 적습니다. 학생 이름이나 성적은 적지 마세요.</p>
+  <h3>시험별 채점 시간</h3>
+  <p class="caption" id="guide">직접 채점은 한 장의 평균을 초로, 사진 채점은 재촬영과 검수를 포함한 전체 시간을 분으로 적습니다. 추가 준비는 인쇄와 정답 입력에 더 들인 시간입니다. 한 장에 2분이면 120초, 전체 3분 30초면 3.5분입니다.</p>
+  <p class="screen caption">처음 네 칸을 채우면 합계가 나옵니다. 추가 준비가 없으면 0을 넣으세요. 같은 장을 여러 번 찍어도 다시 찍은 장수는 한 장으로 셉니다. 종이로 쓰려면 빈 상태에서 인쇄하세요.</p>
+  <table aria-label="시험별 집계" aria-describedby="guide">
+    <thead><tr><th scope="col">회차</th><th scope="col">응시<br>인원(명)</th><th scope="col">직접 채점<br>한 장(초)</th><th scope="col">사진 채점<br>전체(분)</th><th scope="col">추가 준비<br>한 번(분)</th><th scope="col">다시 찍은<br>장수(장)</th><th scope="col">수정한<br>답(개)</th><th scope="col">상담에<br>사용</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p role="alert" id="error" hidden></p>
+  <dl class="result" aria-live="polite" aria-atomic="true">
+    <div><dt>직접 채점 예상</dt><dd id="manual"></dd></div>
+    <div><dt>사진 채점과 준비</dt><dd id="actual"></dd></div>
+    <div><dt>사진 채점으로 바꾼 뒤</dt><dd id="gap"></dd></div>
+  </dl>
+  <p class="caption">인원에 직접 채점 시간을 곱해 합산한 뒤 사진 채점과 준비 시간의 합계와 비교합니다. 점수 정리와 상담은 제외하며, 합계와 차이는 각각 초 단위로 반올림합니다.</p>
+  <h3>다음 달에 해 볼 일</h3>
+  <div class="judge">
+    <label><input type="checkbox">같은 반에서 한 달 더 사용하기</label>
+    <label><input type="checkbox">다시 찍은 이유부터 확인하기</label>
+    <label><input type="checkbox">상담에 리포트 사용해 보기</label>
+    <label><input type="checkbox">기존 방식으로 채점하기</label>
+  </div>
+  <aside class="note">예상과 다르면 응시 인원, 재촬영 장수, 추가 준비 시간을 먼저 확인하세요.<span class="screen"> 기록은 이 문서에서만 계산합니다. 파일을 닫기 전에 PDF로 저장하세요. 입력값은 자동으로 저장되지 않습니다.</span></aside>
+  <footer><a href="https://suneungsiljeon.vercel.app/academy.html#time" target="_blank" rel="noopener">suneungsiljeon.vercel.app/academy.html#time</a><span>2 / 2</span></footer>
+</article>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const body = document.querySelector('tbody');
+const fields = ['응시 인원(명)', '직접 한 장(초)', '사진 전체(분)', '추가 준비(분)', '다시 찍은 장수', '수정한 답(개)', '상담에 사용'];
+const caps = [5000, 7200, 1440, 1440, 5000, 99999];
+document.querySelector('.qr').hidden = !document.querySelector('.qr img').hasAttribute('src');
+for (let i = 1; i <= 8; i++) {
+  const tr = body.insertRow(), th = document.createElement('th');
+  th.scope = 'row';
+  th.textContent = i;
+  tr.append(th);
+  fields.forEach((label, k) => {
+    const cell = tr.insertCell();
+    cell.dataset.label = label;
+    const el = document.createElement(k === 6 ? 'select' : 'input');
+    if (k === 6) {
+      for (const value of ['', '예', '아니요']) el.add(new Option(value, value));
+    } else {
+      el.inputMode = k > 0 && k < 4 ? 'decimal' : 'numeric';
+      el.autocomplete = 'off';
+    }
+    el.setAttribute('aria-label', i + '회차 ' + label);
+    cell.append(el);
+  });
+}
+function duration(ticks) {
+  if (ticks && ticks < 100) return '1초 미만';
+  const n = Math.round(ticks / 100);
+  if (!n) return '0분';
+  const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60;
+  return [h && h.toLocaleString('ko-KR') + '시간', m && m + '분', s && s + '초'].filter(Boolean).join(' ');
+}
+function update() {
+  let direct = 0, photo = 0, used = 0, msg = '';
+  for (const tr of body.rows) {
+    const cells = [...tr.querySelectorAll('input,select')], values = cells.map(el => el.value.trim());
+    for (const el of cells) el.removeAttribute('aria-invalid');
+    if (!values.some(Boolean)) continue;
+    const nums = values.map(Number);
+    for (let k = 0; k < 6; k++) {
+      if (k >= 4 && !values[k]) continue;
+      const decimal = k > 0 && k < 4, limit = k === 4 ? Math.min(caps[k], nums[0]) : caps[k];
+      const valid = decimal ? /^\d{1,4}(?:\.\d{1,2})?$/.test(values[k]) : /^\d{1,5}$/.test(values[k]);
+      if (valid && nums[k] <= limit && (k >= 3 || nums[k] > 0)) continue;
+      cells[k].setAttribute('aria-invalid', 'true');
+      const min = k === 0 ? 1 : k < 3 ? '0.01' : 0;
+      msg ||= tr.rowIndex + '회차 ‘' + fields[k] + '’에 ' + min + '부터 ' + limit +
+        (decimal ? ' 사이의 수를 소수 둘째 자리까지 입력하세요.' : ' 사이의 정수를 입력하세요.');
+    }
+    if (msg) continue;
+    direct += nums[0] * Math.round(nums[1] * 100);
+    photo += (Math.round(nums[2] * 100) + Math.round(nums[3] * 100)) * 60;
+    used++;
+  }
+  $('error').hidden = !msg;
+  $('error').textContent = msg;
+  const gap = direct - photo, ok = !msg && used;
+  $('manual').textContent = ok ? duration(direct) : '';
+  $('actual').textContent = ok ? duration(photo) : '';
+  $('gap').textContent = !ok ? '' : !gap ? '같음' : duration(Math.abs(gap)) + (gap > 0 ? ' 단축' : ' 증가');
+  return !msg;
+}
+body.addEventListener('input', update);
+addEventListener('pageshow', update);
+addEventListener('beforeprint', update);
+$('print').onclick = () => {
+  if (update()) window.print();
+  else document.querySelector('[aria-invalid=true]').focus();
+};
+</script>
+</body>
+</html>
