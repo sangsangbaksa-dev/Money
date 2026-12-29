@@ -27,6 +27,7 @@ export function records() {
   if (!subs.includes(pick)) pick = recentSubject;
   if (!R.length) {
     app.innerHTML = pageTitle('분석') + `<div class="card empty"><p>시험을 한 번 치르면 점수와 틀린 번호가 여기에 남습니다.</p><button class="btn pri" data-go="setup">시험 보러 가기</button></div>` + toolRows() + backupCard();
+    bindComparison();
     refreshLeft();
     return bindBackup();
   }
@@ -101,6 +102,7 @@ export function records() {
   <h3 class="mt">성적 도구</h3>
   ${toolRows()}` + backupCard();
   if (!thin) { renderHeatmap($('#heat'), cmp, pick, heat); renderTagStats($('#tagst'), pick, SR); }
+  bindComparison(pick);
   renderReportCard($('#rcard'), R);
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
@@ -211,6 +213,14 @@ function nextSteps(r) {
   const unknownWrong=!qs&&(r.wrong.length>0||count.right===null||count.right<count.total);
   return `<section class="card nextsteps"><h3>틀린 번호</h3><p class="wrongnums">${qs?esc(qs):unknownWrong?'오답 번호 확인 필요':'없음'}</p><p class="muted">같은 구성의 시험 3회부터 자주 틀리는 구간과 유형을 보여 줍니다.</p>
     <div class="row">${qs ? `<button class="btn pri" data-renote="${esc(r.id)}">오답 다시 풀기</button>` : ''}<button class="btn${qs ? '' : ' pri'}" data-go="setup">다음 시험</button></div></section>`;
+}
+// 선택한 과목과 돌아올 화면은 이번 이동에만 전달하고 주소나 저장 기록에 남기지 않습니다.
+function bindComparison(subject) {
+  const button = $('.rtools [data-go="ex-compare"]');
+  if (button) button.onclick = e => {
+    e.stopPropagation();
+    go('ex-compare', { from: 'records', subject });
+  };
 }
 const toolRows = () => `<nav class="card rtools" aria-label="성적 도구">${[['report', '종합 성적 리포트'], ['ex-compare', '시험 비교'], ['ex-mistake', '실수 유형 체크'], ['ex-target', '목표까지 몇 문항']].map(([v, n]) => `<button data-go="${v}">${n}</button>`).join('')}</nav>`;
 // 예전 분석 백업 파일은 데이터 관리에서 읽지 못해서, 접어 둔 칸에 그대로 남겨요

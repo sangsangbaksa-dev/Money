@@ -165,7 +165,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/consult-paper.js` | 75 | standardSubject, sheet, sampleSheet | core/util, domain/data, lib/consult-data |
 | `views/consult-sheet.js` | 103 | consultPreview, consultPanel, bindConsult | core/store, core/util, core/ui, views/consult-paper, domain/model, lib/account-task, lib/consult-data, lib/exam-record, services/ai |
 | `views/course.js` | 104 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
-| `views/exam-compare.js` | 154 | examComparison | lib/exam-record, lib/note-record, views/lap-compare |
+| `views/exam-compare.js` | 163 | examComparison | lib/exam-record, lib/note-record, views/lap-compare |
 | `views/feat/ai.js` | 328 | register | - |
 | `views/feat/ai2.js` | 196 | register | - |
 | `views/feat/exam.js` | 358 | register | - |
@@ -185,7 +185,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/photo.js` | 258 | logReview, reviewStep, offerUndo, okText, shotHTML, bindShot, fileKeys, badPhoto, foldHTML, sumText, paintSum, holdTyped, photoCardHTML, photoPayload, markPhotoBad, addFollow, bindPhoto, photoNoteCard, inkAnswer, afterSolved, bindPhotoNotes | core/ui, core/util, core/store, domain/model, domain/photo, services/ai, services/followup, exam/score, lib/account-task |
 | `views/plus.js` | 229 | plus | views/consult-sheet, core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task, services/ai |
 | `views/print.js` | 30 | print | core/ui, core/util, domain/data, exam/omr |
-| `views/records.js` | 426 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | lib/study-ledger, core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, domain/data, exam/reflect, lib/exam-record, views/photo, lib/clean-record, lib/analysis-record-import, domain/photo, lib/backup-data, lib/account-task, lib/note-record, lib/merge-kv |
+| `views/records.js` | 436 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | lib/study-ledger, core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, domain/data, exam/reflect, lib/exam-record, views/photo, lib/clean-record, lib/analysis-record-import, domain/photo, lib/backup-data, lib/account-task, lib/note-record, lib/merge-kv |
 | `views/report.js` | 147 | report | views/consult-sheet, lib/account-task, core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, lib/exam-record |
 | `views/room.js` | 154 | pushMine, room | core/origin-move, core/store, core/ui, core/util, domain/model, lib/account, lib/room, views/challenge |
 | `views/study.js` | 319 | tabTitle, STUDY_SUBS, askCardHTML, planRecentScores, runPlan, bindAsk, study, noiseOn, addStudy, finishStudyTimer, saveStudy, studyFocusCheck | lib/study-ledger, lib/exam-record, core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/followup, services/sound, views/cards, widgets/stats, lib/account-task, views/photo |

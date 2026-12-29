@@ -211,8 +211,44 @@ async function verifyMissingPhotos() {
   await p.close();
 }
 
+async function watchLandscape(tablet) {
+  const p = await pageFor(tablet ? 768 : 390, tablet ? 1024 : 844, true);
+  await start(p, { omr: tablet ? 'digital' : 'paper' });
+  if (tablet) await p.locator('#omr-display').dispatchEvent('click');
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [926, 428]]) {
+    await p.setViewportSize({ width, height });
+    await p.clock.runFor(60);
+    const hidden = await p.evaluate(() => {
+      const get = s => document.querySelector(s);
+      // 별도 시험으로 확인하는 잠금 거부 상태를 화면에도 함께 표시합니다.
+      const warning = get('#wake-warning');
+      warning.hidden = false;
+      warning.textContent = '화면 꺼짐 방지를 켜지 못했습니다. 기기의 자동 잠금 설정을 확인하세요.';
+      const required = ['.ana', '#remain', '#wake-warning', '#banner', '#lap', '#mute', '#stop'];
+      if (get('#omr-display')) required.push('#omr-display');
+      return required.filter(s => {
+        const el = get(s), r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1) return true;
+        return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    });
+    assert.deepEqual(hidden, [], [tablet ? '태블릿 시계' : '종이', width, height, ...hidden].join(' '));
+  }
+  // 저장·오디오 문제는 잠금 안내 위에 겹치면 안 됩니다.
+  assert.ok(await p.evaluate(() => {
+    const alerts = ['wake-warning', 'draft-warning', 'audio-warning'].map(id => document.getElementById(id));
+    alerts.forEach(el => { el.hidden = false; });
+    const rects = alerts.map(el => el.getBoundingClientRect());
+    return rects.every((r, i) => r.height > 0 && (!i || r.top >= rects[i - 1].bottom - 1));
+  }));
+  assert.equal(await p.locator('#omr .b.on').count(), 0);
+  await p.close();
+}
+
 try {
   await verifyVisit();
+  await watchLandscape(false);
+  await watchLandscape(true);
   await verifyMissingPhotos();
   for (const touch of [false, true]) {
     const p = touch ? await pageFor(768, 1024, true) : await pageFor(1280, 800, false);

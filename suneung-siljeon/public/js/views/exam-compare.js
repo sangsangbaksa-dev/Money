@@ -75,17 +75,31 @@ export function examComparison(api, bySubject, recLabel) {
     </section>`;
   }
   let cmp = { s: '', a: '', b: '' };
-  return function compareView() {
+  return function compareView(entry, refreshing = false) {
     const { subjects: M, raw, notice } = comparisonSource();
-    const subs = Object.keys(M).filter(s => M[s].length >= 2).sort((x, y) => (lastOf(M[y]).date > lastOf(M[x]).date ? 1 : -1));
-    if (!subs.length) {
-      const single = Object.values(M).flat().filter(r => arr(r.laps).length).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const back = entry?.from === 'records' ? 'records' : 'tools';
+    const picked = back === 'records' && typeof entry.subject === 'string' ? entry.subject : '';
+    const subs = Object.keys(M).filter(s => M[s].length >= 2).sort((x, y) => lastOf(M[y]).date.localeCompare(lastOf(M[x]).date));
+    // 분석에서 보던 과목이 한 번뿐이라도 관계없는 과목으로 바꾸지 않습니다.
+    if (picked && !subs.includes(picked)) subs.unshift(picked);
+    if (!subs.includes(cmp.s) || (!refreshing && picked && picked !== cmp.s)) cmp = { s: picked || subs[0] || '', a: '', b: '' };
+    const L = arr(M[cmp.s]);
+    const subjects = subs.length ? `<div class="ex-chiprow" aria-label="과목">${subs.map(s => `<button type="button" class="chipb ${s === cmp.s ? 'on' : ''}" data-cs="${esc(s)}" aria-pressed="${s === cmp.s}">${esc(s)} <span class="ex-cnt">${arr(M[s]).length}</span></button>`).join('')}</div>` : '';
+    const redraw = selector => { compareView(entry, true); $(selector)?.focus({ preventScroll: true }); };
+    const bindSubjects = () => $$('[data-cs]').forEach(b => (b.onclick = () => {
+      if (cmp.s === b.dataset.cs) return;
+      cmp = { s: b.dataset.cs, a: '', b: '' };
+      redraw('.ex-chiprow [aria-pressed=true]');
+    }));
+    if (L.length < 2) {
+      const single = picked ? L[0] : Object.values(M).flat().filter(r => arr(r.laps).length).sort((a, b) => b.date.localeCompare(a.date))[0];
       const next = !notice && single && lapReview(api, [single], single, raw);
-      app.innerHTML = head('시험 비교', 'tools') + empty(next || (notice ? notice + ' 같은 과목에서 구분되는 시험 두 개가 필요합니다.' : '같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다.'), '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
+      const missing = notice ? notice + ' 같은 과목에서 구분되는 시험 두 개가 필요합니다.' :
+        picked ? '이 과목에서 점수와 만점을 확인할 수 있는 기록이 두 개 이상 필요합니다.' : '같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다.';
+      app.innerHTML = head('시험 비교', back) + subjects + empty(next || missing, '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
+      bindSubjects();
       return;
     }
-    if (!subs.includes(cmp.s)) cmp = { s: subs[0], a: '', b: '' };
-    const L = M[cmp.s];
     // 옛 기록은 id가 숫자일 수 있어서 글자로 맞춰 비교해요 (고르는 칸의 값은 늘 글자)
     const idOf = r => String(r.id), byId = id => L.find(r => idOf(r) === id);
     const latestExcept = id => idOf(idOf(lastOf(L)) === id ? L[L.length - 2] : lastOf(L));
@@ -114,9 +128,9 @@ export function examComparison(api, bySubject, recLabel) {
     const qs = l => (l.length ? `<div class="ex-qs">${l.sort((x, y) => x - y).map(q => `<span>${esc(q)}</span>`).join('')}</div>` : '<p class="muted">없습니다</p>');
     const sameMax = A.max === B.max;
     const paceOk = Array.isArray(A.pace) && Array.isArray(B.pace) && A.pace.length && B.pace.length;
-    app.innerHTML = head('시험 비교', 'tools') + `
+    app.innerHTML = head('시험 비교', back) + `
       ${notice ? `<p class="muted ex-foot">${notice}</p>` : ''}
-      <div class="ex-chiprow" aria-label="과목">${subs.map(s => `<button type="button" class="chipb ${s === cmp.s ? 'on' : ''}" data-cs="${esc(s)}" aria-pressed="${s === cmp.s}">${esc(s)} <span class="ex-cnt">${M[s].length}</span></button>`).join('')}</div>
+      ${subjects}
       <div class="card"><div class="ex-pick"><label>A 시험<select id="exc-a">${opt(cmp.a)}</select></label><button type="button" class="iconbtn ex-swap" id="exc-swap" aria-label="A와 B 바꾸기">${icon('exCompare')}</button><label>B 시험<select id="exc-b">${opt(cmp.b)}</select></label></div></div>
       <div class="card"><div class="ex-tablewrap" role="region" aria-label="두 시험 성적 비교" tabindex="0"><table class="ex-table ex-cmp"><thead><tr><th scope="col">항목</th><th class="ex-num">A</th><th class="ex-num">B</th><th class="ex-num">B − A</th></tr></thead><tbody>
         ${row('날짜', dayText(A.date), dayText(B.date), null)}
@@ -132,12 +146,7 @@ export function examComparison(api, bySubject, recLabel) {
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
         <p class="muted ex-foot">번호가 같아도 시험지가 다르면 다른 문제입니다.${!comparableWrong?' 시험 조건이 다르거나 문항 수가 확인되지 않아 번호 겹침은 단순 참고이며 틀린 수 차이는 계산하지 않습니다.':''}${changedWrong?' 중복되거나 범위를 벗어난 번호는 제외했습니다.':''}${!knownTotal?' 문항 수 미확인 기록은 1~200번의 확인 가능한 번호만 표시합니다.':''}</p></div>
       ${paceOk ? `<div class="card"><div class="ch"><h3>구간별 걸린 시간</h3></div><div class="ex-tablewrap" role="region" aria-label="구간별 시간 비교" tabindex="0"><table class="ex-table"><thead><tr><th>구간</th><th class="ex-num">A</th><th class="ex-num">B</th></tr></thead><tbody>${A.pace.map(p => { const q = B.pace.find(x => isObj(x) && isObj(p) && x.s === p.s && x.e === p.e); return isObj(p) ? `<tr><td>${esc(p.s)}~${esc(p.e)}번</td><td class="ex-num">${p.sec == null ? '-' : fmt(p.sec)}</td><td class="ex-num">${isObj(q) && q.sec != null ? fmt(q.sec) : '-'}</td></tr>` : ''; }).join('')}</tbody></table></div></div>` : ''}`;
-    const redraw = selector => { compareView(); $(selector)?.focus({ preventScroll: true }); };
-    $$('[data-cs]').forEach(b => (b.onclick = () => {
-      if (cmp.s === b.dataset.cs) return;
-      cmp = { s: b.dataset.cs, a: '', b: '' };
-      redraw('.ex-chiprow [aria-pressed=true]');
-    }));
+    bindSubjects();
     for (const [side, other] of [['a', 'b'], ['b', 'a']]) {
       const selector = '#exc-' + side;
       $(selector).onchange = e => {

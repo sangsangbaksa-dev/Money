@@ -114,15 +114,19 @@
 .acsendrow{display:flex;gap:8px;flex-wrap:wrap}
 .acsendrow .btn{min-height:44px;text-decoration:none}
 @media print{
+  /* 학부모 리포트는 Ctrl+P로도 학생용 카드만 내보냅니다. 연락처·상담 힌트·반 요약은 카드 밖에 있습니다. */
+  body:has(#app>:is(#acpr1,#acall)){page:acp}
+  body:has(#app>:is(#acpr1,#acall))>:not(#app),
+  #app:has(>:is(#acpr1,#acall))>:not(#acpr1,#acall),
   body.acprinting #app>*:not(.acpr),body.acprinting #tabs,body.acprinting .toast{display:none!important}
-  body.acprinting #app{margin:0;padding:0;max-width:none}
-  body.acprinting .acpr,body.acprinting .acpr *{animation:none!important}
+  body.acprinting #app,#app:has(>:is(#acpr1,#acall)){margin:0;padding:0;max-width:none}
+  :is(.acpr,#acpr1,#acall),:is(.acpr,#acpr1,#acall) *{animation:none!important}
   body.acprinting .acsheets{display:block}
   body.acprinting .acsheet{page:acp;break-after:page;border:0;max-width:none;min-height:270mm}
   body.acprinting .acsheet2{page:acp;break-after:page;border:0;margin:0}
-  body.acprinting .acone{page:acp;border:0;box-shadow:none}
-  body.acprinting .acall .acone{break-after:page;margin:0}
-  body.acprinting .acall .acone:last-child{break-after:auto}
+  body.acprinting .acone,#acpr1,#acall .acone{page:acp;border:0;box-shadow:none}
+  :is(body.acprinting .acall,#acall) .acone{break-after:page;margin:0}
+  :is(body.acprinting .acall,#acall) .acone:last-child{break-after:auto}
 }
 /* 화면 전용 다듬기 (인쇄 답안지 .acsheet2 계열과 @media print에는 영향 없음) */
 @media screen{
@@ -253,15 +257,15 @@
 /* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
 @media print{
   /* 종이 바탕: 앱의 회색·어두운 바탕(body{background:var(--bg)})이 종이에 칠해지지 않게 */
-  html:has(body.acprinting),body.acprinting{background:#fff!important;color-scheme:light}
-  body.acprinting .acpr{--bg:#fff;--card:#fff;--soft:#f2f2f2;--ink:#000;--ink2:#222;--ink3:#555;--mut:#555;--line:#aaa;--acc:#222;--acctx:#000;--accbtn:#000;--accsoft:#eee;--bad:#000;--ok:#000;color:#000;background:#fff;color-scheme:light;box-shadow:none}
+  html:has(body.acprinting),body.acprinting,html:has(#app>:is(#acpr1,#acall)),body:has(#app>:is(#acpr1,#acall)){background:#fff!important;color-scheme:light}
+  body.acprinting .acpr,#acpr1,#acall{--bg:#fff;--card:#fff;--soft:#f2f2f2;--ink:#000;--ink2:#222;--ink3:#555;--mut:#555;--line:#aaa;--acc:#222;--acctx:#000;--accbtn:#000;--accsoft:#eee;--bad:#000;--ok:#000;color:#000;background:#fff;color-scheme:light;box-shadow:none}
   body.acprinting .acpr .btn,body.acprinting .acpr .iconbtn,body.acprinting .acpr .actabs{display:none!important}
   body.acprinting .acpr button.link{color:inherit;background:none;border:0;padding:0;min-height:0;min-width:0;font:inherit;text-decoration:none;cursor:default}
-  body.acprinting .acpr .muted{color:#444}
-  body.acprinting .acpr .actable tr{break-inside:avoid}
-  body.acprinting .acpr .actable thead{display:table-header-group}
-  body.acprinting .acpr h2,body.acprinting .acpr h3{break-after:avoid;color:#000}
-  body.acprinting .acpr .acwarn,body.acprinting .acpr .acbk-note{background:none;border:.3mm solid #000;break-inside:avoid}
+  :is(.acpr,#acpr1,#acall) .muted{color:#444}
+  :is(.acpr,#acpr1,#acall) .actable tr{break-inside:avoid}
+  :is(.acpr,#acpr1,#acall) .actable thead{display:table-header-group}
+  :is(.acpr,#acpr1,#acall) :is(h2,h3){break-after:avoid;color:#000}
+  :is(.acpr,#acpr1,#acall) .acwarn,body.acprinting .acpr .acbk-note{background:none;border:.3mm solid #000;break-inside:avoid}
   /* 누적 성적표: 화면의 가로 스크롤을 풀고 글자·칸을 줄여요. 시험 제목은 날짜 아래로 줄바꿈 */
   body.acprinting #acbk.acpr{page:acp;border:0;padding:0;margin:0}
   body.acprinting .acpr .acbk{display:table;width:100%;max-width:none;overflow:visible;table-layout:auto;font-size:8.5pt;margin:2mm 0}
@@ -275,25 +279,25 @@
   body.acprinting .acpr .acbk-low{color:#000;font-weight:800;text-decoration:underline}
   body.acprinting .acpr tr.risk td:first-child{box-shadow:none;font-weight:800}
   /* 학부모 리포트 한 장 */
-  body.acprinting .acpr.acone,body.acprinting .acpr .acone{font-size:10pt}
-  body.acprinting .acpr .acspark{max-width:120mm}
-  body.acprinting .acpr .actypes{break-inside:avoid}
-  body.acprinting .acpr .actype i,body.acprinting .acpr .actype i b{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.acprinting .acpr .actype i{background:#ddd}
-  body.acprinting .acpr .actype i b,body.acprinting .acpr .actype.low i b{background:#222}
-  body.acprinting .acpr .actype.low em{color:#000;text-decoration:underline}
-  body.acprinting .acpr .acplan li{background:none;border-color:#999}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone){font-size:10pt}
+  :is(.acpr,#acpr1,#acall) .acspark{max-width:120mm}
+  :is(.acpr,#acpr1,#acall) .actypes{break-inside:avoid}
+  :is(.acpr,#acpr1,#acall) .actype i,:is(.acpr,#acpr1,#acall) .actype i b{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  :is(.acpr,#acpr1,#acall) .actype i{background:#ddd}
+  :is(.acpr,#acpr1,#acall) .actype i b,:is(.acpr,#acpr1,#acall) .actype.low i b{background:#222}
+  :is(.acpr,#acpr1,#acall) .actype.low em{color:#000;text-decoration:underline}
+  :is(.acpr,#acpr1,#acall) .acplan li{background:none;border-color:#999}
   /* 시험 8개·유형 8개여도 학생 한 명이 A4 한 장에 들어가게 간격을 줄여요 */
-  body.acprinting :is(.acpr.acone,.acpr .acone) .aconeh{margin-bottom:2mm}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .aconesc b{font-size:26pt}
-  body.acprinting :is(.acpr.acone,.acpr .acone) h3{margin:3mm 0 1mm;font-size:10.5pt}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .acwarn{margin:1.5mm 0;padding:1.5mm 3mm}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .acspark{max-width:95mm;margin:1mm 0 2mm}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .actable{margin:1mm 0}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .actable :is(th,td){padding:1mm 1.5mm}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .actypes{gap:1.2mm;margin:1.5mm 0}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan{gap:1.2mm}
-  body.acprinting :is(.acpr.acone,.acpr .acone) .acplan li{padding:1.2mm 3mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .aconeh{margin-bottom:2mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .aconesc b{font-size:26pt}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) h3{margin:3mm 0 1mm;font-size:10.5pt}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acwarn{margin:1.5mm 0;padding:1.5mm 3mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acspark{max-width:95mm;margin:1mm 0 2mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .actable{margin:1mm 0}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .actable :is(th,td){padding:1mm 1.5mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .actypes{gap:1.2mm;margin:1.5mm 0}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acplan{gap:1.2mm}
+  :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acplan li{padding:1.2mm 3mm}
 }
 /* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
 .acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}

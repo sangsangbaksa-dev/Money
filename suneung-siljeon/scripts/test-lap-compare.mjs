@@ -165,6 +165,47 @@ try {
   await redraw([rec(1, 1), rec('1', 0)], {}, '.ex-empty');
   assert.equal(await review.count(), 0);
   assert.match(await p.innerText('.ex-empty'), /2개는 비교에서 제외/);
+  // 분석에서 고른 과목을 유지합니다. 한 번만 응시한 과목도 다른 과목으로 바꾸지 않습니다.
+  await p.setViewportSize({ width: 390, height: 844 });
+  const math = (id, ago) => rec(id, ago, { subject: '수학', total: 30, right: 28, limit: 6000 });
+  const fromRecords = async rows => {
+    await p.evaluate(rows => {
+      localStorage.setItem('md.records', JSON.stringify(rows));
+      localStorage.setItem('md.recPick', JSON.stringify('수학'));
+      location.hash = 'records';
+    }, rows);
+    await p.tap('.rtools [data-go="ex-compare"]');
+    await p.waitForSelector('.ex-chiprow');
+    assert.equal(await p.locator('[data-cs][aria-pressed=true]').getAttribute('data-cs'), '수학');
+    assert.equal(await p.evaluate(() => location.hash), '#ex-compare');
+  };
+  const korean = [rec('k1', 1), rec('k2', 0)];
+  await fromRecords([...korean, { ...math('unscored', 3), score: null }]);
+  assert.match(await p.innerText('.ex-empty'), /점수와 만점을 확인/);
+  assert.equal(await review.count(), 0);
+  await p.goBack();
+  await p.waitForSelector('.rtools');
+  await fromRecords([...korean, math('m1', 3)]);
+  assert.match(await next.innerText(), /다음 수학 시험/);
+  await p.tap('[data-cs="국어"]');
+  await p.tap('#exc-swap');
+  await p.tap('.head [aria-label="뒤로"]');
+  await p.waitForSelector('.rtools');
+  assert.equal(await read('recPick'), '수학');
+  const mix = [...korean, math('m1', 3), math('m2', 2)];
+  await fromRecords(mix);
+  assert.match(await review.innerText(), /수학 100분/);
+  await p.tap('.head [aria-label="뒤로"]');
+  await p.waitForSelector('.rtools');
+  assert.match(await p.innerText('.flow h3'), /수학/);
+  await p.goto(base + '/#tools');
+  await p.fill('#toolq', '시험 비교');
+  await p.tap('#toolhits [data-go="ex-compare"]');
+  await p.waitForSelector('#exc-swap');
+  await p.tap('.head [aria-label="뒤로"]');
+  await p.waitForSelector('#toolq');
+  assert.deepEqual(await read('records'), mix);
+  assert.equal(await read('recPick'), '수학');
   assert.deepEqual(errors, []);
-  console.log('LAP COMPARE OK · 종이 재응시·최대 4회·목표 병행·동일일·오답 근거·제외 조건·인쇄·5개 화면');
+  console.log('LAP COMPARE OK · 종이 재응시·최대 4회·목표 병행·과목·복귀·같은 날·오답 근거·제외 조건·인쇄·5개 화면');
 } finally { await browser.close(); }

@@ -217,13 +217,21 @@ body[data-view=exam] .banner[hidden]{display:none}
   body[data-view=exam] .examtop:not(.watch-only) .examctl>button{width:100%;min-width:0;min-height:44px;justify-content:center}
 }
 
-/* 누운 휴대폰에서는 종이 시험의 시계를 화면 중앙에 두고 읽기 쉽게 키웁니다. */
-@media (orientation:landscape) and (max-height:480px) and (pointer:coarse){
-  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .examtop.watch-only{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto;position:relative;top:auto;align-items:center;justify-items:center;min-height:0;padding:12px;gap:10px;text-align:center}
-  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .clock.analog .ana{width:min(44svh,34vw);height:auto;padding:0;margin:auto}
-  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .et-sub{grid-column:1;grid-row:1;text-align:center}
-  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .clock{grid-column:2;grid-row:1}
-  body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .examctl{grid-column:3;grid-row:1;justify-self:center;flex-wrap:wrap;justify-content:center;max-width:100%}
+/* 가로 시계 모드에서도 과목·화면 꺼짐 경고와 감독관 안내를 함께 읽을 수 있게 합니다. */
+@media screen and (orientation:landscape) and (max-height:480px) and (pointer:coarse){
+  body[data-view=exam] #app[data-omr-hidden=true]{gap:8px;padding:8px}
+  body[data-view=exam]:not(.haspaper) #app>.examtop.watch-only{
+    display:grid;grid-template-columns:minmax(0,1fr) min(32vw,220px) minmax(0,1fr);grid-template-rows:auto auto;
+    position:relative;top:auto;align-items:center;justify-items:center;text-align:center;gap:8px;min-height:0;padding:6px;margin-bottom:6px
+  }
+  body[data-view=exam] #app>.watch-only .clock{grid-column:2;grid-row:1/3}
+  body[data-view=exam] #app>.watch-only .clock.analog .ana{width:min(40svh,30vw);height:auto;padding:0;margin:auto}
+  body[data-view=exam] #app>.watch-only .et-sub{grid-column:1;grid-row:1/3;text-align:center}
+  body[data-view=exam] #app>.watch-only .examctl{grid-column:3;grid-row:1/3;justify-content:center;max-width:100%;flex-wrap:wrap}
+  body[data-view=exam] #app>.watch-only:has(#wake-warning:not([hidden])) .et-sub{grid-row:1;align-self:end}
+  body[data-view=exam] #app>.watch-only #wake-warning{grid-column:1;grid-row:2;align-self:start;font-size:12px;padding:6px}
+  body[data-view=exam] #app>.watch-only~#banner{padding:6px 8px;gap:8px;font-size:14px;line-height:1.4}
+  body[data-view=exam] #app>.watch-only~#banner .proctor-sign{width:64px}
 }
 
 /* 남은 시간은 손목시계 바로 아래에 둡니다. 작은 답안지 도구 모음에서는 숫자만 표시합니다. */
