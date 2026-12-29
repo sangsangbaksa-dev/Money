@@ -245,7 +245,8 @@ export function study() {
   };
   const upd = () => {
     const x = store.get('studyRun', null); if (!$('#sw')) return;
-    const s = runningSec();
+    // 남은 시간은 올리되, 스톱워치는 실제로 지난 초만 표시합니다.
+    const elapsed = runningSec(), s = x?.focus ? elapsed : Math.floor(elapsed);
     if (x?.focus) { const goal = focusSec(x), left = goal - s; $('#sw').textContent = fmt(left); $('#rp').style.strokeDashoffset = 100 - Math.min(100, (s / goal) * 100); if (left <= 0 && !x.pendingSave) { if ((Date.now() - x.start) / 1000 + num(x.acc) < goal + 3) bell('end'); saveStudy(true); } }
     else { $('#sw').textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${fmt(s % 3600)}` : fmt(s); $('#rp').style.strokeDashoffset = 100 - ((s % 3600) / 3600) * 100; }
     tabTitle(x && !x.paused && $('#sw') ? $('#sw').textContent : '');

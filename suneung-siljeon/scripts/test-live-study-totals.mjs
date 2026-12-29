@@ -13,6 +13,11 @@ try{
  const title=async text=>p.waitForFunction(text=>document.querySelector('#study-today-title')?.textContent===text,text);
  const set=(k,v)=>p.evaluate(async({k,v})=>(await import('/js/core/store.js')).store.set(k,v),{k,v});
  await fixed('2026-12-25T12:00:00');await p.goto('http://localhost/#study');await p.waitForSelector('#go');await p.click('#go');await title('오늘 순공 0분');
+ // 저장 가능한 30초가 되기 전까지 경과 시간은 00:29를 넘지 않습니다.
+ for (const [when,shown] of [['29.200','00:29'],['29.999','00:29'],['30.000','00:30'],['30.100','00:30'],['59.999','00:59']]) {
+  await fixed('2026-12-25T12:00:'+when);
+  await p.waitForFunction(text=>document.querySelector('#sw')?.textContent===text,shown);
+ }
  const task=p.locator('#addtodo input');await task.fill('입력 중인 할 일');await task.focus();await task.evaluate(el=>el.setSelectionRange(2,4));
  await fixed('2026-12-25T12:15:00');await title('오늘 순공 15분');
  assert.equal(await p.locator('#sw').textContent(),'15:00');assert.match(await p.locator('#study-sub-totals').innerText(),/수학.*15분/s);
