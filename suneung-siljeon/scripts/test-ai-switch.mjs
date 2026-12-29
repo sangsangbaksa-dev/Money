@@ -105,11 +105,11 @@ await t('실패하거나 사용량이 없는 응답이어도 오류 없이 0으�
 
 // ───── 보내기 전 안내 ─────
 await t('사진·파일 안내가 처리방침과 같은 사실을 말함', () => {
-  assert.match(src('privacy.html'), /Google은 받은 내용을 서비스 개선에 쓸 수 있고 사람이 검토할 수도 있습니다/);
+  assert.match(src('privacy.html'), /OpenAI OpCo, LLC/); assert.match(src('privacy.html'), /최대 30일/);
   for (const f of ['exam/scan.js', 'exam/score-file.js', 'views/photo.js', 'views/academy-types.js']) {
-    const s = src('js/' + f); assert.match(s, /Google의 AI로 보/, f); assert.match(s, /Google은 [^<]*서비스 개선에 쓰거나 사람이 검토할 수 있습니다/, f); assert.doesNotMatch(s, /읽는 동안만|만들 때만 보내/, f);
+    const s = src('js/' + f); assert.match(s, /전송에 동의하면[^<]*OpenAI로 보/, f); assert.doesNotMatch(s, /Google의 AI|파일을 고르면 바로|읽는 동안만|만들 때만 보내/, f);
   }
-  const s = src('js/exam/score-file.js'); assert.match(s, /파일을 고르면 바로 Google의 AI로 보냅니다/); assert.ok(s.indexOf('파일을 고르면 바로') < s.indexOf('id="keyfile-in"')); // 고르는 버튼보다 앞에 보여요
+  const s = src('js/exam/score-file.js'); assert.ok(s.indexOf('파일을 고르고 전송에 동의하면') < s.indexOf('id="keyfile-in"'));
 });
 
 // ───── 줄임 과목 이름 ─────

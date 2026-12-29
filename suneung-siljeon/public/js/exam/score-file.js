@@ -23,7 +23,7 @@ export function keySourceMarkup(key, marks) {
       <button type="button" data-src="type" class="on" aria-pressed="true">직접 입력</button>${Object.entries(KINDS).map(([k, x]) => `<button type="button" data-src="${k}" aria-pressed="false">${x.label}</button>`).join('')}</div>
     <div class="keyfile" id="keyfile" hidden>
       <p id="keyfile-guide">${tip ? '<b>' + tip + '</b><br>' : ''}<span class="muted" id="keyfile-tip"></span></p>
-      <small class="muted" id="keyfile-use">파일을 고르면 바로 Google의 AI로 보냅니다. 수능실전 서버에는 저장하지 않지만, Google은 서비스 개선에 쓰거나 사람이 검토할 수 있습니다. 실전쌤 이용 횟수 1회를 씁니다.</small>
+      <small class="muted" id="keyfile-use">파일을 고르고 전송에 동의하면 OpenAI로 보냅니다. 정답표를 읽으면 실전쌤 이용 횟수 1회를 씁니다.</small>
       <label class="btn pri keypick"><span></span><input type="file" id="keyfile-in" aria-describedby="keyfile-guide keyfile-use"></label></div>
     <p class="keyread" id="keyread" role="status" hidden></p></div>`;
 }

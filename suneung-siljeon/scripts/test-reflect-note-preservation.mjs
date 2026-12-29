@@ -15,6 +15,7 @@ try{
    if(u.pathname==='/api/ai'){requests.push(r.request().postDataJSON());return r.fulfill({status:200,json:{questions:[{q:7,ask:prefix+'그래프'},{q:7,ask:prefix+'선택지'},{q:99,ask:'없는 문항'}]}});}
    const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();
  });
+ await ctx.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
  const a=await ctx.newPage(),b=await ctx.newPage(),errors=[];
  for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
  const rec={id:'synthetic-reflect',date:'2026-12-26',title:'가상 국어',type:'suneung',sys:'y28',subject:'국어',score:80,max:100,total:45,used:4800,wrong:[{q:'07',a:'1',k:'2'}],editAt:1};

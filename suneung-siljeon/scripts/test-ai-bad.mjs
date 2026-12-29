@@ -8,6 +8,8 @@ globalThis.document = { createElement: el, body: el(), documentElement: el(), he
 globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; globalThis.location = { hash: '', origin: 'http://x' }; globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 let sent = [], reply = null; globalThis.fetch = async (u, o) => { assert.equal(String(u), 'api/ai', '바깥 요청 ' + u); sent.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => reply }; };
 const { store } = await import('../public/js/core/store.js'), { isSyncKey } = await import('../public/js/lib/account.js'), { askAI } = await import('../public/js/services/ai.js'), { esc, rich } = await import('../public/js/core/util.js');
+const { aiNotice } = await import('../public/js/services/ai-notice.js');
+aiNotice.confirm = async () => true;
 let pass = 0; const t = async (name, fn) => { mem.clear(); sent = []; await fn(); pass++; console.log(`  ok   ${name}`); };
 
 // feat/ai.js는 api만 받아서 돌아요. 화면 이름마다 그리는 함수를 모아 두고, 단추를 누르면 그 화면의 onclick을 불러요

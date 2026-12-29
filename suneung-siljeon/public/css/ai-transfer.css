@@ -1,0 +1,14 @@
+.ai-transfer.dlg{z-index:1000;padding:14px;background:rgb(10 18 39 / .47)}
+.ai-transfer .dlgbox{max-width:426px;max-height:calc(100dvh - 28px);background:var(--card);color:var(--ink);overscroll-behavior:contain}
+.ai-transfer h2{font-size:21px;font-weight:760;letter-spacing:-.04em;line-height:1.4;margin:0 0 10px}
+.ai-transfer .dlgbox p{font-size:14px;margin:0 0 12px;color:var(--ink2);line-height:1.6;overflow-wrap:anywhere}
+.ai-transfer .dlgbox #ai-payload{font-size:16px;font-weight:680;color:var(--ink)}
+.ai-transfer details{border-block:1px solid var(--line);margin:14px 0}
+.ai-transfer summary{padding:12px 0;cursor:pointer;font-weight:660;font-size:14px;min-height:44px}
+.ai-transfer details a{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.ai-transfer label{display:flex;align-items:flex-start;font-size:15px;line-height:1.52;gap:10px;min-height:44px;cursor:pointer}
+.ai-transfer label input{appearance:auto;width:20px;height:20px;flex:none;margin:2px 0 0;accent-color:var(--accbtn)}
+.ai-transfer .dlgact{margin-top:20px}
+.ai-transfer .dlgact .btn{flex:auto;white-space:normal;padding-block:10px}
+.ai-transfer .dlgact [disabled]{opacity:.55;cursor:default}
+@media(max-width:360px){.ai-transfer .dlgbox{padding:18px}.ai-transfer .dlgact .btn{padding-inline:10px}}

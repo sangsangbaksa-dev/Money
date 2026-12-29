@@ -27,6 +27,7 @@ try {
     await r.fulfill({contentType:'application/json',body:JSON.stringify({text:'가상의 응답 '+requests.length})});
   });
   await context.addInitScript(()=>{localStorage.setItem('md.seenWelcome','true');localStorage.setItem('md.mig','1');});
+  await context.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
   const page=await context.newPage(); page.on('pageerror', e=>errors.push(e.message));
   page.setDefaultTimeout(10000);
   await page.clock.setFixedTime(new Date('2026-12-26T12:00:00+09:00'));

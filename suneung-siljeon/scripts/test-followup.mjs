@@ -11,6 +11,8 @@ globalThis.location = { hash: '', origin: 'http://x' }; globalThis.matchMedia = 
 let sent = [], reply = null; globalThis.fetch = async (u, o) => { assert.equal(String(u), 'api/ai', '바깥 요청 ' + u); sent.push(JSON.parse(o.body)); return reply(); };
 const ok = o => () => ({ ok: true, status: 200, json: async () => o }), off = () => ({ ok: false, status: 502, json: async () => ({ error: '실패' }) });
 const { followBox, followPayload, FOLLOW_MAX } = await import('../public/js/services/followup.js'), { aiLeft } = await import('../public/js/services/ai.js'), { parsePhoto } = await import('../public/js/domain/photo.js');
+const { aiNotice } = await import('../public/js/services/ai-notice.js');
+aiNotice.confirm = async () => true;
 let pass = 0; const t = async (name, fn) => { mem.clear(); sent = []; await fn(); pass++; console.log(`  ok   ${name}`); };
 const PREV = '1) 식을 세워요. 2) 완전제곱식으로 바꿔요.', send = async (box, q) => { const i = box.querySelector('input'); i.value = q; await box.querySelector('form').onsubmit({ preventDefault() {} }); return i; };
 

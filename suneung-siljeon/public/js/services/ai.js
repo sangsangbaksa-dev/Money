@@ -6,7 +6,7 @@ import { num } from '../domain/model.js';
 import * as acct from '../lib/account.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 
-// ───────── AI (구글 Gemini 무료 등급, 배포 버전의 서버 함수가 키를 가짐) ─────────
+import { aiNotice } from './ai-notice.js';
 export const AI_LIMIT = 10, PLUS_AI = 40;
 // 플러스: 'pro'는 구독 중, 'open'은 아직 파는 상품이 없어서 모든 기능을 여는 때, 'free'는 결제가 켜진 뒤의 무료.
 // 하루 횟수는 서버(api/ai.js)가 구독으로만 정해요. 앱이 서버보다 많이 약속하면 안 돼요
@@ -71,8 +71,8 @@ globalThis.addEventListener?.('storage', e => { if (e.key === 'md.aiUse' || e.ke
 // 같은 질문은 저장해 둔 답을 바로 보여 줘요 (7일, 최근 40개). 하루 횟수도 쓰지 않아요.
 export const hash = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 export const aiKey = (kind, payload) => kind + ':' + hash(JSON.stringify(payload)) + ':' + String(payload.image?.length || 0);
-// 실전쌤은 답하기 전에 2.5초쯤 생각하는 모습을 보여 줘요. 실제 답이 더 늦으면 그만큼만 기다려요(더 붙이지 않아요)
-export const THINK_MS = () => (Number.isFinite(globalThis.MK_THINK_MS) ? globalThis.MK_THINK_MS : 2500);
+// 답이 준비되면 바로 보여 줍니다. 체험의 명시적 표시 시간은 유지합니다.
+export const THINK_MS = () => (Number.isFinite(globalThis.MK_THINK_MS) ? globalThis.MK_THINK_MS : 0);
 export const MK = (pose, size = 256) => `img/mascot/${pose}-${size}.webp`;
 export function thinkStart() {
   const t0 = Date.now(), d = document.createElement('div');
@@ -147,12 +147,13 @@ export async function askAI(kind, payload, btn) {
   let serialized,snapshot,ck;
   try{serialized=JSON.stringify(payload);snapshot=JSON.parse(serialized);ck=aiKey(kind,snapshot);}catch{return null;}
   const label = btn?.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 실전쌤이 생각 중'; }
-  const thought = thinkStart();
+  let thought = async () => {};
   let ok = false;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const cancel = e => { if(e?.type==='storage'&&(e.key===null||e.key==='md.owner'&&e.oldValue!==e.newValue))invalidated=true; if (!current()) { controller?.abort(); thought(true); } };
   for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.addEventListener?.(event, cancel);
-  const timeout = setTimeout(() => controller?.abort(), 30000),signal=controller?.signal;
+  const signal=controller?.signal;
+  let timeout = setTimeout(() => controller?.abort(), 30000);
   const checkLive=()=>{if(signal?.aborted)throw abortError();return current();};
   let proof=null;
   const network=async()=>{
@@ -165,9 +166,15 @@ export async function askAI(kind, payload, btn) {
       else { noteCapHit(); offer(capMsg(aiUsed()), 'ai'); }
       return null;
     }
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller?.abort(), 180000);
+    if (!await interruptible(aiNotice.confirm(kind,snapshot,signal),signal) || !checkLive()) return null;
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller?.abort(), 30000);
+    thought = thinkStart();
     const tk = await interruptible(acct.accessToken(),signal);
     if (!checkLive()) return null;
-    const headers = { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
+    const headers = { 'x-md-ai':'openai-v1', 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
     const requestDay = today(), requestPlan = quotaPlan(), requestCap = usage(requestPlan).cap;
     const r = await interruptible(fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload:snapshot, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) }),signal);
     const j = await interruptible(r.json().catch(() => null),signal);
@@ -221,7 +228,7 @@ export async function askAI(kind, payload, btn) {
     return j;
   };
   try {
-    proof=kind==='mental'?null:await interruptible(requestProof(kind,serialized,owner,actor),signal);
+    proof=kind==='mental'||kind==='readset'?null:await interruptible(requestProof(kind,serialized,owner,actor),signal);
     if(!checkLive())return null;
     const hit=cachedReply(ck,proof),j=hit??await withRequestLock(proof,signal,network);
     if(!j||!current())return null;

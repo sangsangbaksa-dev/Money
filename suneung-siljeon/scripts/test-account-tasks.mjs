@@ -16,6 +16,7 @@ try {
     const file=path.resolve(root,'.'+u.pathname);
     return file.startsWith(root)&&file.endsWith('.js')?r.fulfill({path:file,contentType:'application/javascript'}):r.abort();
   });
+  await p.route('**/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
   await p.goto('http://localhost/');
   const r = await p.evaluate(async () => {
     const A = await import('/services/ai.js'), P = await import('/lib/paper.js'), G = await import('/lib/account-task.js'), S = await import('/exam/scan.js');
@@ -24,7 +25,7 @@ try {
     const fetch0 = window.fetch;
     window.fetch = (u,o) => String(u).includes('api/ai') ? new Promise(res => { calls++; release=res; }) : fetch0(u,o);
     const job = A.askAI('ask',{question:'첫 계정의 질문'});
-    while (!release) await new Promise(r=>setTimeout(r,0));
+    for(let n=0;!release&&n<1000;n++)await new Promise(r=>setTimeout(r,5)); if(!release)throw Error("가상 요청 미도착");
     localStorage.setItem('md.owner','"second"'); switched();
     release(new Response(JSON.stringify({text:'첫 계정의 답'}),{headers:{'content-type':'application/json'}}));
     const late = await job, use = localStorage.getItem('md.aiUse'), cache = localStorage.getItem('md.aiCache');

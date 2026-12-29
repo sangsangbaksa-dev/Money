@@ -5,6 +5,7 @@ const b=await chromium.launch({args:['--disable-background-networking','--host-r
 try{
  const c=await b.newContext({serviceWorkers:'block',timezoneId:'Asia/Seoul'}),requests=[],errors=[];
  await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/fixture')return r.fulfill({contentType:'text/html',body:'<main id="app"></main><nav id="tabs"></nav>'});if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});if(u.pathname==='/api/ai'){requests.push({route:r,body:r.request().postDataJSON()});return;}const f=path.resolve(root,'.'+u.pathname);return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.abort()):r.abort();});
+ await c.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
  const tab=async()=>{const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto('http://localhost/fixture');await p.evaluate(()=>window.MK_THINK_MS=0);return p;};
  const p=await tab(),q=await tab();
  const start=(p,question)=>p.evaluate(async question=>{const A=await import('/js/services/ai.js');window.job=A.askAI('ask',{question});},question);

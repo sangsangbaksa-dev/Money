@@ -49,6 +49,7 @@ try {
     localStorage.setItem('sb-fake-auth-token', JSON.stringify({ user }));
     sessionStorage.seeded = '1';
   });
+  await context.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
   const p = await context.newPage();
   p.on('pageerror', e => errors.push(e.message));
   const noon = Date.parse('2026-12-28T12:00:00+09:00'), end = noon + 3600e3;

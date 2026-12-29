@@ -17,6 +17,7 @@ async function check(name, reply, fn) {
     const waiting = []; // 테스트가 answer()를 부를 때까지 답을 붙잡아 둬요
     await ctx.route(/\/api\/ai/, r => { waiting.push(r); });
     await ctx.addInitScript(() => { localStorage.setItem('md.seenWelcome', 'true'); localStorage.setItem('md.mig', '1'); });
+    await ctx.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
     const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message));
     await p.goto(base + '#home'); await p.waitForSelector('body[data-view] #app > *');
     p.to = async v => { await p.evaluate(h => { location.hash = h; }, v); await p.waitForFunction(h => document.body.dataset.view === h, v); };

@@ -17,6 +17,7 @@ try{
    const native=window.fetch;window.requests=[];window.replies=[];window.fetch=(u,o)=>String(u).includes('api/ai')?new Promise(resolve=>{window.requests.push(JSON.parse(o.body));window.replies.push(name=>resolve(new Response(JSON.stringify({subject:name,minutes:50,questions:[{n:1,type:'mc',choices:5,points:100,answer:'1'}]}),{headers:{'content-type':'application/json'}})));}):native(u,o);
    const read=File.prototype.arrayBuffer;window.releases=[];File.prototype.arrayBuffer=function(){if(this.name.startsWith('slow-')){const f=this;return new Promise(resolve=>{window.releases.push(()=>read.call(f).then(resolve));});}return read.call(this);};
  });
+ await p.route('**/js/services/ai-notice.js', r => r.fulfill({ contentType:'text/javascript', body:'export const aiNotice = { confirm: async () => true };' }));
  await p.goto('http://localhost/#omrscan');await p.waitForSelector('#scanup');
  const png=Buffer.from((await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=40;c.getContext('2d').fillRect(0,0,40,40);return c.toDataURL();})).split(',')[1],'base64');
  const put=(sel,name)=>p.setInputFiles(sel,{name,mimeType:name.endsWith('.png')?'image/png':'application/pdf',buffer:name.endsWith('.png')?png:pdf()});
