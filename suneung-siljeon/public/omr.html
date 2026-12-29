@@ -33,12 +33,12 @@
 .make{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:28px clamp(28px,4vw,56px);align-items:start}
 .make fieldset+fieldset,.make .copies,.make .go{margin-top:26px}
 /* 두 칸까지. 글자를 키우거나 화면이 아주 좁으면 한 칸으로 줄어듭니다. */
-.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(9.4em,50% - 5px)),1fr));gap:8px;margin-top:10px}
-.pick{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pick{flex:1 0 max-content;min-width:min(100%,max(9.4em,50% - 5px));max-width:100%;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
 .pick:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--page))}
 .pick:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 .pick input{flex:none;width:20px;height:20px;accent-color:var(--acc)}
-.pick>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.pick>span{min-width:0;overflow-wrap:anywhere;word-break:keep-all}
 @supports selector(:has(*)){.pick input:focus-visible{outline:none}}
 .pick b{display:block;font-size:16px;line-height:1.4}.pick small{display:block;color:var(--ink3);font-size:14px;line-height:1.4}
 .copies{display:flex;align-items:center;justify-content:space-between;gap:16px}.copies select{width:7em}

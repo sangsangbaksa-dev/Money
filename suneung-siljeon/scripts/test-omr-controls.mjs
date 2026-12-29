@@ -32,6 +32,8 @@ for (const font of [0, 28]) {
             if (!e.clientWidth) continue;
             const {left,right} = e.getBoundingClientRect();
             const text=e.querySelector('span'), box=text.getBoundingClientRect();
+            const title = e.querySelector('b');
+            if (title.offsetHeight > parseFloat(getComputedStyle(title).lineHeight) + 1) failures.push(title.innerText+' 줄바꿈');
             if (box.left<left-1 || box.right>right+1 || e.scrollWidth>e.clientWidth+1 ||
                 text.scrollWidth>text.clientWidth+1) failures.push(e.textContent.trim());
           }
