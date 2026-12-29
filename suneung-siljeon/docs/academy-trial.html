@@ -95,6 +95,10 @@ select{cursor:pointer;text-align-last:center}
  .result div{display:flex;gap:4mm;align-items:baseline;justify-content:space-between}
  .result dd{text-align:right;font-size:1.1rem}
 }
+@media screen and (forced-colors:active){
+ .judge input{appearance:auto}
+ button{border:1px solid ButtonText}
+}
 @media print{
  html,body{background:#fff;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  nav,.screen{display:none}

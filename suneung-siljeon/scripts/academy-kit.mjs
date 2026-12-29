@@ -56,6 +56,13 @@ try {
     assert.equal(await page.locator('.address .mobile').isVisible(), w <= 780);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, w + 'px 문서 폭');
   }
+  await page.emulateMedia({ forcedColors: 'active', media: 'screen' });
+  const next = page.locator('.judge input').first();
+  await next.check();
+  assert.ok(await next.isChecked());
+  assert.notEqual(await next.evaluate(el => getComputedStyle(el).appearance), 'none');
+  await next.uncheck();
+  await page.emulateMedia({ forcedColors: 'none', media: 'screen' });
   const row = page.locator('tbody tr').first();
   const fill = async values => {
     for (const [i, value] of values.entries()) await row.locator('input').nth(i).fill(String(value));
