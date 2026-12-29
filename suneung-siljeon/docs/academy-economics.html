@@ -23,15 +23,21 @@
   <form id="conditions" autocomplete="off" novalidate>
     <fieldset>
       <legend id="assumptions" tabindex="-1">한 달 이용 조건</legend>
-      <div class="grid">
+      <div class="grid terms">
         <div class="field">
-          <label id="count-label" for="count">이용 학원 수</label>
+          <label id="count-label" for="count">유료 학원 수</label>
           <div class="input"><input id="count" inputmode="numeric" data-max="100000" required aria-labelledby="count-label count-unit" aria-describedby="count-error"><span id="count-unit">곳</span></div>
           <span class="paper" id="count-value"></span>
           <span class="error" id="count-error" hidden></span>
         </div>
         <div class="field">
-          <label id="price-label" for="price">학원당 이용료</label>
+          <label id="free-label" for="free">무료 시범 학원 수</label>
+          <div class="input"><input id="free" value="0" inputmode="numeric" data-max="100000" aria-labelledby="free-label free-unit" aria-describedby="free-error"><span id="free-unit">곳</span></div>
+          <span class="paper" id="free-value"></span>
+          <span class="error" id="free-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="price-label" for="price">유료 학원당 이용료</label>
           <div class="input"><input id="price" inputmode="numeric" data-max="10000000" required aria-labelledby="price-label price-unit" aria-describedby="price-error"><span id="price-unit">원</span></div>
           <span class="paper" id="price-value"></span>
           <span class="error" id="price-error" hidden></span>
@@ -80,7 +86,7 @@
       </div>
     </fieldset>
     <div class="actions">
-      <p id="hint">여덟 칸을 채우면 자동으로 계산합니다. 해당 비용이 없으면 0을 입력하세요.</p>
+      <p id="hint">무료 시범 수의 빈칸은 0곳입니다. 무료 시범만 진행하면 유료 수에 0을 입력하고 이용료와 두 요율은 비워도 됩니다.</p>
       <button type="submit" class="secondary">손익 확인</button>
     </div>
   </form>
@@ -88,15 +94,15 @@
     <h2 id="summary" tabindex="-1">월 손익 <small id="demo-result" hidden>가상 예시</small></h2>
     <dl class="totals">
       <div><dt>고정비 차감 후</dt><dd id="profit">—</dd></div>
-      <div><dt>손익분기 학원 수</dt><dd id="break-even">—</dd></div>
-      <div><dt>학원당 최소 제안 가격</dt><dd id="minimum">—</dd></div>
+      <div><dt>손익분기 유료 학원 수</dt><dd id="break-even">—</dd></div>
+      <div><dt>유료 학원당 최소 가격</dt><dd id="minimum">—</dd></div>
     </dl>
     <p id="guide" role="status" aria-atomic="true"></p>
   </section>
   <section aria-labelledby="details">
     <h2 id="details">계산 내역</h2>
     <table aria-labelledby="details">
-      <thead><tr><th scope="col">항목</th><th scope="col">학원당</th><th scope="col">월 합계</th></tr></thead>
+      <thead><tr><th scope="col">항목</th><th scope="col">유료 1곳</th><th scope="col">전체 월 합계</th></tr></thead>
       <tbody>
         <tr><th scope="row">월 매출</th><td id="revenue-one">—</td><td id="revenue-total">—</td></tr>
         <tr><th scope="row">환불액</th><td id="returned-one">—</td><td id="returned-total">—</td></tr>
@@ -107,8 +113,9 @@
       </tbody>
     </table>
     <aside>
-      <p>월 매출에서 환불액을 뺀 뒤 결제 수수료율을 적용합니다. 남은 금액에서 모든 학원의 지원 인건비와 기타 변동비를 빼면 기여이익이 됩니다. 여기서 고정비를 빼면 월 손익입니다.</p>
-      <p>적자가 나지 않는 학원 수는 현재 이용료로, 최소 제안 가격은 현재 학원 수로 계산합니다. 두 값은 계산 끝에 올림합니다. 나머지 금액은 각각 원 단위로 반올림하므로 합계와 차이가 날 수 있습니다. 세금은 포함하지 않습니다.</p>
+      <p>유료 매출에서 환불액을 뺀 금액에만 수수료를 적용합니다. 모든 학원의 지원 인건비와 기타 변동비를 빼면 기여이익, 고정비까지 빼면 월 손익입니다.</p>
+      <p>모든 학원에 같은 비용을 적용합니다. 다르면 지원 시간과 기타 변동비의 월 합계를 각각 전체 학원 수로 나눠 입력하세요. 시급이 다르면 총지원 인건비를 전체 지원 시간(시간 단위)으로 나눕니다. 무료 비용은 고정비에 다시 더하지 마세요.</p>
+      <p>무료 수를 유지하고 현재 이용료로 손익분기 유료 수를, 현재 유료 수로 최소 가격을 구해 올림합니다. 나머지는 원 단위 반올림이며 세금은 제외합니다.</p>
     </aside>
   </section>
   <footer>

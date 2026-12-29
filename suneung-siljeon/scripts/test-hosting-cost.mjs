@@ -4,11 +4,11 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = new URL('../docs/hosting-cost.html', import.meta.url).href;
 
-// 수능실전 v459 묶음판(fb987f1)의 캐시 없는 390×844 첫 방문 측정. 요청 건수, 원본 바이트, 텍스트만 gzip 처리한 바이트.
+// 수능실전 v460 묶음판(5019d55)의 캐시 없는 390×844 첫 방문 측정. 요청 건수, 원본 바이트, 텍스트만 gzip 처리한 바이트.
 const measured = {
   intro: [32, 288021, 192116], math: [9, 37641, 15214], academy: [8, 75496, 25432],
   demo: [21, 1464060, 498348], scan: [21, 1464060, 498348], workbook: [21, 1373974, 466243],
-  year: [21, 118451, 59621], sound: [14, 67158, 26371], omr: [10, 59335, 24264]
+  year: [21, 118451, 59621], sound: [14, 67158, 26371], omr: [10, 59347, 24265]
 };
 const read = (page, id) => page.locator('#' + id).textContent();
 async function put(page, values) {
@@ -29,7 +29,7 @@ async function amounts(page, used, balance, margin, state) {
 async function initial(page) {
   assert.ok(await page.locator('#inactive').isHidden());
   assert.equal(await read(page, 'mode'), '가상 예시');
-  assert.match(await page.locator('.notes').innerText(), /v459 묶음판[\s\S]*178건에서 21건[\s\S]*30건에서 32건/);
+  assert.match(await page.locator('.notes').innerText(), /v460 묶음판[\s\S]*178건에서 21건[\s\S]*30건에서 32건/);
   assert.match(await read(page, 'demo-size'), /요청 21건 · 1\.46 MB/);
   await amounts(page, '137.00', '163.00', '133.00', '예비분 확보 가능');
   assert.match(await read(page, 'recap'), /148\.00크레딧 남습니다/);

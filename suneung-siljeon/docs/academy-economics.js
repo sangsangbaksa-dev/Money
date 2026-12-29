@@ -1,8 +1,9 @@
 // 로컬 문서에서만 동작합니다. 예시를 닫으면 작성하던 조건으로 돌아갑니다.
 const $ = id => document.getElementById(id);
 const inputs = [...document.querySelectorAll('#conditions input')];
+const terms = ['price', 'refund', 'fee'];
 const rows = ['revenue', 'returned', 'charged', 'labor', 'other', 'contribution'];
-const example = { count: '12', price: '50,000', refund: '5', fee: '3', minutes: '45',
+const example = { count: '12', free: '0', price: '50,000', refund: '5', fee: '3', minutes: '45',
   hourly: '20,000', variable: '2,000', fixed: '300,000' };
 const number = n => n.toLocaleString('ko-KR');
 const hint = $('hint').textContent;
@@ -14,7 +15,7 @@ const rate = 10000n;
 const won = 60n * rate * rate;
 const ceil = (n, d) => (n + d - 1n) / d;
 
-function calculate({ count, price, refund, fee, minutes, hourly, variable, fixed }) {
+function calculate({ count, free, price, refund, fee, minutes, hourly, variable, fixed }, unpriced) {
   const kept = (rate - refund) * (rate - fee) * 60n;
   const revenue = price * won;
   const returned = revenue * refund / rate;
@@ -22,15 +23,22 @@ function calculate({ count, price, refund, fee, minutes, hourly, variable, fixed
   const labor = minutes * hourly * rate * rate;
   const other = variable * won;
   const contribution = revenue - returned - charged - labor - other;
-  const profit = count * contribution - fixed * won;
-  const cost = fixed * won + count * (labor + other);
+  // 무료 학원 수는 고정한 채 필요한 유료 수를 구한다. 무료 지원비는 마지막까지 반올림하지 않는다.
+  const total = count + free;
+  const freeCost = free * (labor + other);
+  const overhead = fixed * won + freeCost;
+  const profit = count * contribution - overhead;
+  const cost = fixed * won + total * (labor + other);
   let breakEven = null;
-  if (contribution > 0n) breakEven = ceil(fixed * won, contribution);
-  else if (!contribution && !fixed) breakEven = 0n;
+  if (contribution > 0n) breakEven = ceil(overhead, contribution);
+  else if (!contribution && !overhead) breakEven = 0n;
   let minimum = null;
   if (count && kept) minimum = ceil(cost, count * kept);
   else if (count && !cost) minimum = 0n;
-  return { count, fixed, price, kept, revenue, returned, charged, labor, other, contribution, profit, breakEven, minimum };
+  const totals = { revenue: revenue * count, returned: returned * count, charged: charged * count,
+    labor: labor * total, other: other * total, contribution: contribution * count - freeCost };
+  return { count, free, freeCost, overhead, totals, unpriced, price, kept, revenue, returned, charged, labor, other,
+    contribution, profit, breakEven, minimum };
 }
 
 function money(n) {
@@ -39,26 +47,28 @@ function money(n) {
   return (n < 0n ? '−' : '') + number(amount) + '원';
 }
 
-function explain({ count, price, kept, fixed, contribution, profit, breakEven, minimum }) {
-  if (!count) return '학원 수가 0곳입니다. 최소 제안 가격은 한 곳 이상 운영할 때 계산합니다.';
+function explain({ count, price, kept, overhead, contribution, profit, breakEven, minimum, unpriced }) {
+  if (unpriced) return '유료 학원은 0곳입니다. 이용료와 두 요율을 입력하면 손익분기 유료 수를 계산합니다.';
+  if (!count) return '유료 학원이 0곳이라 최소 가격 계산을 보류합니다. 손익분기 수는 입력한 이용료 기준입니다.';
   if (!kept) return '환불률 또는 결제 수수료율이 100%여서 이용료를 높여도 남는 금액이 없습니다.';
   if ((minimum !== null && minimum > BigInt($('price').dataset.max)) ||
       (breakEven !== null && breakEven > BigInt($('count').dataset.max))) {
     return '계산한 손익분기 학원 수나 최소 가격이 이 문서의 입력 한도를 넘습니다. 이용 조건과 비용을 다시 확인하세요.';
   }
-  if (contribution < 0n) return '현재 이용료로는 학원이 한 곳 늘 때마다 손실이 ' + money(-contribution) + '만큼 커집니다.';
-  if (!contribution) return fixed ? '학원당 기여이익이 0원이라 학원 수를 늘려도 고정비를 충당할 수 없습니다.'
+  if (contribution < 0n) return '현재 이용료로는 유료 학원이 한 곳 늘 때마다 손실이 ' + money(-contribution) + '만큼 커집니다.';
+  if (!contribution) return overhead ? '유료 학원당 기여이익이 0원이라 무료 지원비와 고정비를 충당할 수 없습니다.'
     : '학원당 기여이익과 고정비가 모두 0원이라 학원 수와 관계없이 월 손익은 0원입니다.';
-  if (!fixed) return '고정비가 없어 첫 학원부터 흑자입니다.';
-  if (profit < 0n) return '적자를 피하려면 같은 이용료로 ' + number(breakEven - count) +
-    '곳이 더 필요합니다. 학원 수를 유지한다면 한 곳당 ' + number(minimum - price) + '원이 더 필요합니다.';
-  if (!profit) return '이번 달 매출과 비용이 같습니다. 학원이 한 곳 줄면 적자가 됩니다.';
-  if (count === breakEven) return '현재 이용료로는 학원이 한 곳만 줄어도 적자가 됩니다.';
-  return '현재 이용료로는 학원이 ' + number(count - breakEven) + '곳 줄어도 적자가 나지 않습니다.';
+  if (!overhead) return '고정비가 없어 첫 학원부터 흑자입니다.';
+  if (profit < 0n) return '적자를 피하려면 같은 이용료로 유료 학원 ' + number(breakEven - count) +
+    '곳이 더 필요합니다. 유료 수를 유지한다면 한 곳당 ' + number(minimum - price) + '원이 더 필요합니다.';
+  if (!profit) return '이번 달 매출과 비용이 같습니다. 유료 학원이 한 곳 줄면 적자가 됩니다.';
+  if (count === breakEven) return '현재 이용료로는 유료 학원이 한 곳만 줄어도 적자가 됩니다.';
+  return '현재 이용료로는 유료 학원이 ' + number(count - breakEven) + '곳 줄어도 적자가 나지 않습니다.';
 }
 
 function read(input) {
   const raw = input.value.trim();
+  if (!raw && input.id === 'free') return { value: 0n, display: '0' };
   if (!raw) return { missing: true, error: '값을 입력하세요.' };
   const percent = input.inputMode === 'decimal';
   const max = BigInt(input.dataset.max);
@@ -78,23 +88,41 @@ function display(result, message) {
   $('profit').toggleAttribute('data-loss', !!loss);
   $('profit').textContent = !result ? dash : loss ? '적자 ' + money(-result.profit)
     : result.profit ? '흑자 ' + money(result.profit) : '0원';
-  $('break-even').textContent = !result ? dash : result.breakEven === null ? '도달 불가'
+  $('break-even').textContent = !result ? dash : result.unpriced ? '계산 보류' : result.breakEven === null ? '도달 불가'
     : number(result.breakEven) + '곳';
   $('minimum').textContent = !result ? dash : !result.count ? '계산 보류'
     : result.minimum === null ? '도달 불가' : number(result.minimum) + '원';
   for (const key of rows) {
-    $(key + '-one').textContent = result ? money(result[key]) : dash;
-    $(key + '-total').textContent = result ? money(result[key] * result.count) : dash;
+    const known = result && (!result.unpriced || key === 'labor' || key === 'other');
+    $(key + '-one').textContent = known ? money(result[key]) : dash;
+    $(key + '-total').textContent = result ? money(result.totals[key]) : dash;
   }
-  const text = result ? explain(result) : message;
+  const trial = result?.free ? '무료 시범 ' + number(result.free) + '곳 비용 ' + money(result.freeCost) + ' 포함. ' : '';
+  const text = result ? trial + explain(result) : message;
   if ($('guide').textContent !== text) $('guide').textContent = text;
+}
+
+// 무료 기본값만 있는 상태는 빈 양식으로 인쇄할 수 있다.
+function isBlank() {
+  return inputs.every(el => !el.value.trim() || (el.id === 'free' && read(el).value === 0n));
 }
 
 function update() {
   const data = {};
-  let missing = 0, invalid = 0;
+  const trialOnly = read($('count')).value === 0n && read($('free')).value > 0n;
+  let missing = 0, invalid = 0, unpriced = false;
   for (const el of inputs) {
     const item = read(el);
+    if (terms.includes(el.id)) {
+      el.required = !trialOnly;
+      if (trialOnly && item.missing) {
+        // 미정인 이용 조건은 화면에 남기되 매출 없는 달의 비용은 계산한다.
+        unpriced = true;
+        item.value = 0n;
+        item.missing = false;
+        item.error = '';
+      }
+    }
     const unit = $(el.id + '-unit').textContent;
     const error = $(el.id + '-error');
     const show = item.error && (!item.missing || submitted);
@@ -109,17 +137,17 @@ function update() {
   }
   if (missing || invalid) {
     const message = invalid ? '입력 범위를 벗어나거나 형식이 맞지 않는 항목이 있습니다.'
-      : missing === inputs.length ? '이용 조건과 운영비를 입력하면 결과가 나옵니다.'
+      : isBlank() ? '이용 조건과 운영비를 입력하면 결과가 나옵니다.'
       : '아직 입력하지 않은 항목이 ' + missing + '개 있습니다.';
     display(null, message);
-    return missing === inputs.length ? 'blank' : 'incomplete';
+    return isBlank() ? 'blank' : 'incomplete';
   }
-  display(calculate(data));
+  display(calculate(data, unpriced));
   return 'ready';
 }
 
 function check(allowBlank) {
-  submitted = !allowBlank || inputs.some(el => el.value.trim());
+  submitted = !allowBlank || !isBlank();
   const state = update();
   if (state === 'ready' || (allowBlank && state === 'blank')) return true;
   document.querySelector('input[aria-invalid=true]').focus();

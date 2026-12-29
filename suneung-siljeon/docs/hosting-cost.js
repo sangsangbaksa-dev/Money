@@ -5,7 +5,7 @@ const by = id => document.getElementById(id);
 const put = (id, text) => { by(id).textContent = text; };
 const number = n => n.toLocaleString('ko-KR');
 const GB = 1_000_000_000n, UNIT = 10_000n, CREDIT = GB * UNIT;
-// 수능실전 v459 묶음판 후보(fb987f1), 공개 화면을 한 번 열 때의 본문 기준.
+// 수능실전 v460 묶음판 후보(5019d55), 공개 화면을 한 번 열 때의 본문 기준.
 const pages = [
   // ID, 화면, 주소, 첫 방문 요청 수, 원본 B, 텍스트 gzip 추정 B, 한 달 첫 방문 횟수(가상)
   ['intro', '서비스 소개', '/intro.html', 32, 288021, 192116, 1000],
@@ -16,7 +16,7 @@ const pages = [
   ['workbook', '개인 문제지', '/#workbook', 21, 1373974, 466243, 100],
   ['year', '2028 수능 시간표', '/2028.html', 21, 118451, 59621, 200],
   ['sound', '수능 타종 소리', '/sound.html', 14, 67158, 26371, 100],
-  ['omr', 'OMR 답안지', '/omr.html', 10, 59335, 24264, 300]
+  ['omr', 'OMR 답안지', '/omr.html', 10, 59347, 24265, 300]
 ];
 const rates = [
   ['cap', '월 한도', 300], ['publish', '운영 배포 1회', 15], ['request', '요청 1만 건', 2],
