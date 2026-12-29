@@ -18,7 +18,7 @@ $('#periods').innerHTML = periods.map(({ key, start, end }) => {
   </a>`;
 }).join('');
 initToday();
-initStage($('#stage'));
+const stage = initStage($('#stage'), () => stopSound());
 // 듣기 단추는 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
 const listen = $('#listen'), scene = $('#scene'), ambient = $('#ambient'), note = $('#ambient-status');
 const quick = $('#quick-listen'), status = $('#quick-status'), initialNote = note.textContent;
@@ -52,6 +52,7 @@ for (const [button, message] of previews) {
   button.onclick = () => playBroadcast(button, message);
 }
 function playBroadcast(button, message) {
+  stage.mute();
   if (source === button) return stopSound();
   stopSound();
   playing = 'preview';
@@ -77,6 +78,7 @@ function playBroadcast(button, message) {
 }
 
 function roomDemo() {
+  stage.mute();
   if (!ac()) { note.textContent = '이 브라우저에서는 소리를 재생할 수 없습니다.'; return; }
   playing = 'room';
   setFreq(stepRate(preset.step));

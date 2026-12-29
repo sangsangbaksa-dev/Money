@@ -130,7 +130,7 @@ function load(kinds) {
   if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return Promise.resolve();
   let base;
   try { base = new URL('../../sounds/', import.meta.url); } catch { return Promise.resolve(); }
-  const names = (kinds || Object.keys(FILES)).flatMap(k => FILES[k] || []);
+  const names = (kinds || Object.keys(FILES)).flatMap(k => k === 'signature' ? ['proctor-sign'] : FILES[k] || []);
   return Promise.all(names.map(n => {
     if (bufs[n]) return null;
     if (pending[n]) return pending[n];
@@ -228,6 +228,25 @@ function steps(hit, v) {
   }
 }
 const SOUNDS = { pencil, paper, cough, chair, steps };
+// 한 사람이 통로를 걸어와 책상 앞에서 펜을 쓰고 다시 멀어집니다.
+// 늦게 도착한 음원은 지난 발걸음을 건너뛰고 현재 장면에 맞춥니다.
+export function playVisit(foot, pen, signAt, elapsed = 0) {
+  if ((!foot && !pen) || !ac()) return;
+  const start = clock();
+  return sample.play(within(load([...(foot ? ['step'] : []), ...(pen ? ['signature'] : [])]), 1100), group => {
+    const lag = elapsed + (clock() - start) / 1000;
+    const shoes = FILES.step.slice(0, 4);
+    if (foot) [0, .56, 1.16, 3.94, 4.57, 5.19, 5.78].forEach((t, i) => {
+      if (t < lag - .12) return;
+      const pan = [-.85, -.52, -.24, -.1, .21, .55, .85][i];
+      stage.play(get('step', shoes) || get('step'), { group, at: t - lag, gain: lvl(foot) * .78,
+        seat: { pan, dist: .9 + Math.abs(pan) * 3 }, rate: i % 2 ? .98 : 1.02 });
+    });
+    if (pen && lag < signAt + 1.8) stage.play(bufs['proctor-sign'], {
+      group, at: signAt - lag, offset: Math.max(0, lag - signAt), gain: lvl(pen) * .45, seat: { pan: -.16, dist: .85 }
+    });
+  });
+}
 function spot(name, v = 1, seat = pick(seats), group) {
   const hit = (b, opts) => stage.play(b, { seat, kind: group ? null : name, group, ...opts });
   SOUNDS[name](hit, v);

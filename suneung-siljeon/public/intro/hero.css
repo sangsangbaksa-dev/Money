@@ -17,9 +17,12 @@
 .shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(10px,1.6vw,22px)}
 @media(hover:hover){.hero .go:hover{background:#1a40cb}.hero .ghost:hover{background:var(--band)}.shortcuts a:hover{color:var(--accent)}}
 
-.stage-wrap{min-width:0;background:var(--sky);border-radius:24px;overflow:hidden;padding:0 12px 10px}
+.stage-wrap{position:relative;min-width:0;background:linear-gradient(140deg,#ffffff12,transparent 56%,#091e6626),var(--sky);border-radius:24px;overflow:hidden;padding:0 12px 10px}
 .stage-wrap :focus-visible{outline:2px solid white;outline-offset:-2px}
-.stage{position:relative;aspect-ratio:72/70;width:85%;margin:auto}
+#stage-sound{position:absolute;left:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:white;background:#0c286799;border-radius:50%}
+#stage-sound svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#stage-sound[aria-pressed=true] .off,#stage-sound[aria-pressed=false] .on{display:none}
+.stage{position:relative;aspect-ratio:72/70;width:85%;margin:auto;clip-path:inset(0 -100% 0)}
 .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;font-family:inherit}
 .stage text{letter-spacing:-.03em}
 .st-paper{fill:#fffefa}.st-title{font-size:25px;font-weight:800;fill:var(--omr)}.st-sub{font-size:16px;font-weight:600;fill:var(--omr)}
@@ -28,13 +31,13 @@
 .st-oval{fill:none;stroke:var(--rose);stroke-width:1.5}.st-digit{font-size:13px;font-weight:600;fill:var(--rose);text-anchor:middle}
 .st-mark{fill:none;stroke:var(--mark);stroke-width:8.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2}
 .st-red{fill:none;stroke:#e0263f;stroke-width:4;stroke-linecap:round;stroke-dasharray:1 2}
-.st-strap{fill:#171b25}.st-case{fill:#262c3a}.st-face{fill:#fdfcf6}
-.st-min{stroke:#3a4256;stroke-width:2}.st-hour{stroke:#151922;stroke-width:5}
-.st-num{font-size:32px;font-weight:700;fill:#151922;text-anchor:middle}
-.st-h,.st-m,.st-s{fill:none;stroke-linecap:round}.st-h{stroke:#151922;stroke-width:13}.st-m{stroke:#151922;stroke-width:8}.st-s{stroke:#e0263f;stroke-width:3.5}.st-pin{fill:#e0263f}
+.st-watch{filter:drop-shadow(6px 12px 10px #08164466)}
+.st-paper{filter:drop-shadow(6px 10px 9px #07194766)}
+.st-pen{filter:drop-shadow(6px 13px 12px #100c164d)}
+.st-visitor{filter:blur(42px);fill:#081838}
+.st-sign-label{fill:var(--omr);font-weight:700;font-size:12px;text-anchor:middle}
 .st-ring{fill:none;stroke:#fff;stroke-width:5}
-.st-nib{fill:#0e1118}.st-body{fill:#1d2230}.st-band{fill:#f4f6fb}
-.st-time{font-size:32px;font-weight:750;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
+.st-time{font-size:28px;font-weight:750;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
 .st-score{font-size:188px;font-weight:850;fill:#fff;text-anchor:middle;letter-spacing:-.06em!important;font-variant-numeric:tabular-nums}
 .st-unit{font-size:28px;font-weight:650;fill:#dfe8ff;text-anchor:middle}
 .st-line{fill:none;stroke:#fff;stroke-width:8;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1 2}
@@ -43,7 +46,7 @@
 .st-label{font-size:26px;font-weight:650;fill:#e3ebff}.st-label.mid{text-anchor:middle}
 
 /* 장면 고르기: 답안지 버블 네 개 */
-.scenes{background:var(--sky);display:flex;align-items:center;justify-content:center;gap:clamp(2px,1vw,14px);position:relative;z-index:1}
+.scenes{display:flex;align-items:center;justify-content:center;gap:clamp(2px,1vw,14px);position:relative;z-index:1}
 .scenes button{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 8px;font-size:15px;font-weight:650;color:#dfe8ff;white-space:nowrap}
 .scenes i{display:grid;place-items:center;width:23px;height:30px;border-radius:50%;border:1.6px solid currentColor;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;transition:background .2s,color .2s,border-color .2s}
 .scenes [data-scene][aria-pressed=true]{color:#fff;font-weight:780}

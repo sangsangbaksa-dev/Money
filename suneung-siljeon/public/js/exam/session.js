@@ -188,7 +188,7 @@ export function exam(scheduledStart) {
   const wanted = S.run.cfg.coach && S.run.cfg.coach !== 'off' && digital ? +S.run.cfg.coach || 0 : 0, reserve = wanted * 60 < total ? wanted : 0;
   sess.reserve = reserve || null;
   // 시험장 시계: 실제 시간표면 지금 시각, 아니면 그 교시의 수능 시작 시각 + 경과 시간 (내신은 지금 시각)
-  const analog = true; // 수능 실전 손목시계 · 숫자 표시는 화면낭독용으로만 유지합니다.
+  const analog = true; // 손목시계 아래에는 남은 시간만 작게 표시합니다.
   const paperMode = !digital && !paperOn;
   const tabletToggle = digital && !tr && !paperOn && examDevice() === 'tablet';
   const watchOnly = paperMode || (tabletToggle && sess.omrHidden === true);
@@ -208,9 +208,8 @@ export function exam(scheduledStart) {
   app.innerHTML = `
   <div class="examtop${watchOnly ? ' watch-only' : ''}">
     <div class="et-sub"><small>${S.run.mode === 'suneung' ? `${spec.period}교시` : '내신'}${sess.choice && !spec.tamgu ? ` · ${esc(sess.choice)}` : ''}</small><b>${esc(sess.title)}</b>${eng ? `<span class="lchip" id="lchip" hidden>듣기 평가 중 · 1~17번</span>` : ''}</div>
-    <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<span id="phase">${initialWait?'본령까지':'남은 시간'}</span><strong id="remain" role="timer" aria-label="${initialWait?'본령까지 남은 시간':'남은 시험 시간'}">${fmt(initialWait||total)}</strong><small id="now"></small><small id="pace" class="pace" hidden></small></div>
+    <div class="clock${analog ? ' analog' : ''}">${paperMode ? anaClock() : `<div class="watch-shell" id="watch-face">${anaClock()}<button type="button" id="watch-size" aria-controls="watch-face" aria-expanded="false" aria-label="손목시계 확대" title="손목시계 확대"></button></div>`}<div class="countdown"><div class="prog" aria-hidden="true"><i id="pbar"></i></div><span id="phase">${initialWait?'본령까지':'남은 시간'}</span><strong id="remain" role="timer" aria-label="${initialWait?'본령까지 남은 시간':'남은 시험 시간'}">${fmt(initialWait||total)}</strong></div><small id="now"></small><small id="pace" class="pace" hidden></small></div>
     <div class="examctl">${tabletToggle ? '<button type="button" class="btn darkbtn" id="omr-display" aria-controls="omr" aria-expanded="true">시계만 보기</button>' : ''}<button class="btn darkbtn" id="lap" title="문제 묶음을 끝낼 때마다 눌러 푼 번호와 시간을 남깁니다 (L 키)">여기까지</button><button class="btn darkbtn keysbtn" id="keys" aria-label="단축키 보기 (? 키)" title="단축키 (? 키)">단축키</button><button class="iconbtn dark" id="mute" aria-label="소리 켜고 끄기">${icon('sound')}</button><button class="btn darkbtn" id="stop">종료</button></div>
-    <div class="prog"><i id="pbar"></i></div>
     <div id="exam-notice" class="exam-notice" role="status" hidden></div>
     <p id="wake-warning" class="wake-warning" role="status" hidden></p>
     ${draftWarningMarkup()}
@@ -478,6 +477,9 @@ export function exam(scheduledStart) {
       : new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }));
     clockText($('#phase'), el < 0 ? '본령까지' : '남은 시간');
     clockText($('#remain'), fmt(el < 0 ? -el : left));
+    // 준비 시간과 시험 시간은 각각 본령과 종료령을 기준으로 줄어듭니다.
+    const fraction = el < 0 ? -el / Math.max(1, prep, initialWait) : left / total;
+    $('#pbar').style.width = (Math.min(1, fraction) * 100).toFixed(3) + '%';
     if (el < 0) {
       if (tr && !sess.tx) $('#tstart').disabled = true;
       if (current) say(current);
@@ -488,7 +490,6 @@ export function exam(scheduledStart) {
     if (tr && !sess.tx) $('#tstart').disabled = false;
     if (current?.id === 'start') say(current);
     $('#remain').classList.toggle('hot', left <= 600);
-    $('#pbar').style.width = `${Math.min(100, (el / total) * 100)}%`;
     if (eng) {
       const lis = listening(); $('#lchip').hidden = !lis;
       if (lis && !said.lis) { said.lis = 1; saveRun(true); }

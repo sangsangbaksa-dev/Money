@@ -48,7 +48,11 @@ try {
    return {n:spec.q,nums,overlaps,outside,ids:root.querySelectorAll('[data-id-text]').length,mark:root.querySelectorAll('[data-q^="id"]').length,form:!!root.querySelector('[data-q="form"]')};
   });
   assert.deepEqual(result.nums,Array.from({length:result.n},(_,i)=>i+1),`${sys}/${subject}: 문항 누락`);
-  assert.equal(result.ids,8);assert.equal(result.mark,68,`${sys}/${subject}: 수험번호 자리마다 인쇄된 숫자`);assert.equal(await p.locator('#omr .fl').count(),0);assert.equal(await p.locator('.clock.analog .ana .watch-case').count(),1);assert.ok((await p.locator('#remain').boundingBox()).width<=1.1);assert.equal(result.form,['kor','math','eng','hist'].includes(subject));
+  assert.equal(result.ids,8);assert.equal(result.mark,68,`${sys}/${subject}: 수험번호 자리마다 인쇄된 숫자`);assert.equal(await p.locator('#omr .fl').count(),0);
+  assert.equal(await p.locator('.clock.analog .ana image').getAttribute('href'),'img/exam-watch.webp');
+  const bar=await p.locator('.countdown .prog').boundingBox(), remaining=await p.locator('#remain').boundingBox();
+  assert.ok(bar.width>30 && bar.height>=4 && remaining.width>24 && remaining.y>=bar.y+bar.height,'잔여 막대 아래에 숫자 표시');
+  assert.equal(result.form,['kor','math','eng','hist'].includes(subject));
   assert.deepEqual(result.overlaps,[],`${sys}/${subject}: 겹침`);assert.deepEqual(result.outside,[],`${sys}/${subject}: 잘림`);
  }
  await start('kor','y28','practice');

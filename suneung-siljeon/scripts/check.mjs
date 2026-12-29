@@ -76,6 +76,7 @@ for (const f of walk(path.join(PUB, 'intro'))) {
   if (/\.(js|css)$/.test(f)) checkCached(path.relative(PUB, f).split(path.sep).join('/'));
 }
 checkCached('img/mascot/mark.webp');
+for (const part of ['watch', 'hand', 'proctor', 'paper']) checkCached('img/exam-' + part + '.webp');
 
 // 2-2) 첫 접속 때 모듈을 단계마다 기다리지 않게 index.html이 main.js가 쓰는 파일을 한꺼번에 미리 받아요 (느린 통신에서 약 20% 빨라짐)
 {
