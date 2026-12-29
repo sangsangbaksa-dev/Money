@@ -1,5 +1,6 @@
 import { NOISE_PRESETS, stepGain, stepRate, SUBJECTS28 } from '../js/domain/data.js';
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
+import { mountRetryDemo } from './retry-demo.js';
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
 import { sampleSheet } from '../js/views/consult-paper.js';
@@ -11,6 +12,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const arrow = '<svg class="arr" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg>';
 
+mountRetryDemo($('#after .review-days'));
 $('#periods').innerHTML = periods.map(({ key, start, end }) => {
   const subject = SUBJECTS28[key];
   return `<a href="./?practice=${key}#setup" data-app>

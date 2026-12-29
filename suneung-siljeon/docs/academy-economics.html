@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>학원 한 달 손익표 · 수능실전 운영자용</title>
+<link rel="stylesheet" href="academy-economics.css">
+<script defer src="academy-economics.js"></script>
+</head>
+<body>
+<nav aria-label="문서 도구">
+  <a href="#summary">계산 결과로 이동</a>
+  <button type="button" id="example" class="secondary" aria-controls="conditions">가상 예시</button>
+  <button type="button" id="print">인쇄·PDF 저장</button>
+</nav>
+<main>
+  <header><img src="../public/icons/lockup.svg" alt="수능실전"><span>운영자용 &nbsp; / &nbsp; <strong id="mode" aria-live="polite">직접 입력</strong></span></header>
+  <h1>학원 한 달 손익표</h1>
+  <p class="lead">시범 운영은 무료이며 이후 이용료는 아직 정해지지 않았습니다. 이 문서에서는 결제가 발생하지 않습니다.</p>
+  <p id="inactive" role="alert">계산 기능을 불러오지 못했습니다. 이 문서와 같은 폴더에 있는 JS 파일과 브라우저의 자바스크립트 설정을 확인하세요.</p>
+  <form id="conditions" autocomplete="off" novalidate>
+    <fieldset>
+      <legend id="assumptions" tabindex="-1">한 달 이용 조건</legend>
+      <div class="grid">
+        <div class="field">
+          <label id="count-label" for="count">이용 학원 수</label>
+          <div class="input"><input id="count" inputmode="numeric" data-max="100000" required aria-labelledby="count-label count-unit" aria-describedby="count-error"><span id="count-unit">곳</span></div>
+          <span class="paper" id="count-value"></span>
+          <span class="error" id="count-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="price-label" for="price">학원당 이용료</label>
+          <div class="input"><input id="price" inputmode="numeric" data-max="10000000" required aria-labelledby="price-label price-unit" aria-describedby="price-error"><span id="price-unit">원</span></div>
+          <span class="paper" id="price-value"></span>
+          <span class="error" id="price-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="refund-label" for="refund">환불률</label>
+          <div class="input"><input id="refund" inputmode="decimal" data-max="100" required aria-labelledby="refund-label refund-unit" aria-describedby="refund-error"><span id="refund-unit">%</span></div>
+          <span class="paper" id="refund-value"></span>
+          <span class="error" id="refund-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="fee-label" for="fee">결제 수수료율</label>
+          <div class="input"><input id="fee" inputmode="decimal" data-max="100" required aria-labelledby="fee-label fee-unit" aria-describedby="fee-error"><span id="fee-unit">%</span></div>
+          <span class="paper" id="fee-value"></span>
+          <span class="error" id="fee-error" hidden></span>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>한 달 운영비</legend>
+      <div class="grid">
+        <div class="field">
+          <label id="minutes-label" for="minutes">학원당 지원 시간</label>
+          <div class="input"><input id="minutes" inputmode="numeric" data-max="10000" required aria-labelledby="minutes-label minutes-unit" aria-describedby="minutes-error"><span id="minutes-unit">분</span></div>
+          <span class="paper" id="minutes-value"></span>
+          <span class="error" id="minutes-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="hourly-label" for="hourly">지원 인력 시급</label>
+          <div class="input"><input id="hourly" inputmode="numeric" data-max="1000000" required aria-labelledby="hourly-label hourly-unit" aria-describedby="hourly-error"><span id="hourly-unit">원</span></div>
+          <span class="paper" id="hourly-value"></span>
+          <span class="error" id="hourly-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="variable-label" for="variable">학원당 기타 변동비</label>
+          <div class="input"><input id="variable" inputmode="numeric" data-max="10000000" required aria-labelledby="variable-label variable-unit" aria-describedby="variable-error"><span id="variable-unit">원</span></div>
+          <span class="paper" id="variable-value"></span>
+          <span class="error" id="variable-error" hidden></span>
+        </div>
+        <div class="field">
+          <label id="fixed-label" for="fixed">전체 고정비</label>
+          <div class="input"><input id="fixed" inputmode="numeric" data-max="1000000000" required aria-labelledby="fixed-label fixed-unit" aria-describedby="fixed-error"><span id="fixed-unit">원</span></div>
+          <span class="paper" id="fixed-value"></span>
+          <span class="error" id="fixed-error" hidden></span>
+        </div>
+      </div>
+    </fieldset>
+    <div class="actions">
+      <p id="hint">여덟 칸을 채우면 자동으로 계산합니다. 해당 비용이 없으면 0을 입력하세요.</p>
+      <button type="submit" class="secondary">손익 확인</button>
+    </div>
+  </form>
+  <section aria-labelledby="summary">
+    <h2 id="summary" tabindex="-1">월 손익 <small id="demo-result" hidden>가상 예시</small></h2>
+    <dl class="totals">
+      <div><dt>고정비 차감 후</dt><dd id="profit">—</dd></div>
+      <div><dt>손익분기 학원 수</dt><dd id="break-even">—</dd></div>
+      <div><dt>학원당 최소 제안 가격</dt><dd id="minimum">—</dd></div>
+    </dl>
+    <p id="guide" role="status" aria-atomic="true"></p>
+  </section>
+  <section aria-labelledby="details">
+    <h2 id="details">계산 내역</h2>
+    <table aria-labelledby="details">
+      <thead><tr><th scope="col">항목</th><th scope="col">학원당</th><th scope="col">월 합계</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">월 매출</th><td id="revenue-one">—</td><td id="revenue-total">—</td></tr>
+        <tr><th scope="row">환불액</th><td id="returned-one">—</td><td id="returned-total">—</td></tr>
+        <tr><th scope="row">결제 수수료</th><td id="charged-one">—</td><td id="charged-total">—</td></tr>
+        <tr><th scope="row">지원 인건비</th><td id="labor-one">—</td><td id="labor-total">—</td></tr>
+        <tr><th scope="row">기타 변동비</th><td id="other-one">—</td><td id="other-total">—</td></tr>
+        <tr><th scope="row">기여이익</th><td id="contribution-one">—</td><td id="contribution-total">—</td></tr>
+      </tbody>
+    </table>
+    <aside>
+      <p>월 매출에서 환불액을 뺀 뒤 결제 수수료율을 적용합니다. 남은 금액에서 모든 학원의 지원 인건비와 기타 변동비를 빼면 기여이익이 됩니다. 여기서 고정비를 빼면 월 손익입니다.</p>
+      <p>적자가 나지 않는 학원 수는 현재 이용료로, 최소 제안 가격은 현재 학원 수로 계산합니다. 두 값은 계산 끝에 올림합니다. 나머지 금액은 각각 원 단위로 반올림하므로 합계와 차이가 날 수 있습니다. 세금은 포함하지 않습니다.</p>
+    </aside>
+  </section>
+  <footer>
+    <span>입력한 값은 외부로 전송하거나 자동 저장하지 않습니다. 필요한 경우 닫기 전에 PDF로 저장하세요.</span>
+    <a href="#assumptions">조건 수정</a>
+  </footer>
+</main>
+</body>
+</html>
