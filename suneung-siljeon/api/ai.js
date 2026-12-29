@@ -1,5 +1,6 @@
 // 수능실전 AI 서버 함수. OPENAI_API_KEY는 서버 환경 변수로만 받습니다.
 import { chatModel, requestAnswer } from './_openai.js';
+import { requestBudget } from './_requestBudget.js';
 import { paperStudyJob, cleanPaperStudy } from './_paperstudy.js';
 import { workbookJob, cleanWorkbook } from './_workbook.js';
 import { createHash } from 'node:crypto';
@@ -17,7 +18,8 @@ export { CRISIS_RE } from './_tools.js';
 // 최초 배포는 소규모 연습용입니다. 이 수치는 서버 인스턴스별 횟수이며 비용의 상한이 아닙니다.
 const PAPER_STUDY = new Set(['paperread','papertutor','papervariant']);
 const WORKBOOK = new Set([...PAPER_STUDY,'readset','tutor','variant']);
-const SIGN_IN = process.env.AI_ALLOW_GUEST !== '1';
+const SHARED_BUDGET = process.env.AI_SHARED_BUDGET === '1';
+const SIGN_IN = SHARED_BUDGET || process.env.AI_ALLOW_GUEST !== '1';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 60;
 // 학생이 누른 요청과 서버가 더 부르는 검산을 따로 세요. 검산 때문에 학생들의 전체 몫이 빨리 줄지 않고, 검산 몫이 다 차면 검산 없이 답해요
@@ -270,6 +272,7 @@ export default async function handler(req, res) {
   if (req.method === 'HEAD') {
     const available = !!key && (!SIGN_IN || AUTH_ON);
     res.setHeader('X-MD-AI', !available ? 'off' : STUDENT_OFF ? 'academy' : 'openai-v1');
+    res.setHeader('X-MD-Budget', SHARED_BUDGET ? 'shared' : 'instance');
     return res.status(204).end();
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST 요청만 사용할 수 있습니다' });
@@ -361,6 +364,14 @@ export default async function handler(req, res) {
   let stopped = false;
   const answer = async (options, work = job) => {
     if (stopped || !sameDay() || left() < 1000) return { status: 503, m: MODEL };
+    if (SHARED_BUDGET) {
+      const blocked = await requestBudget({url:SB_URL,anon:SB_KEY,authorization:req.headers.authorization,
+        day:day0,extra:calls>0,timeout:left()-1000});
+      if(blocked || !sameDay() || left()<1000){
+        stopped=true;
+        return {status:503,m:MODEL,budget:blocked||'lost'};
+      }
+    }
     calls++;
     const result = await requestAnswer({ key, model: MODEL, job: work, options, who,
       timeout: Math.min(25000, left()) }).catch(error => { stopped = true; throw error; });
@@ -374,6 +385,10 @@ export default async function handler(req, res) {
   try {
     const a = await answer({ think: job.think || '' });
     down = a.status !== 200;
+    if(a.budget==='lost')return res.status(503).json({
+      error:'이용 횟수를 확인하지 못해 AI로 보내지 않았습니다. 잠시 후 다시 시도해 주세요.',reason:'lost'});
+    if(a.budget)return res.status(429).json({error:a.budget==='fail'?
+      '오늘 이 계정의 요청 한도에 도달했습니다. 내일 다시 시도해 주세요.':BLOCKED.all,reason:a.budget});
     if (a.limit) return res.status(429).json({ error: a.exhausted
       ? '지금은 실전쌤의 사용 한도를 모두 썼습니다. 내 사용 횟수는 줄지 않았습니다. 채점과 오답노트는 계속 이용할 수 있습니다.'
       : '지금 AI 요청이 몰렸습니다. 잠시 뒤에 다시 눌러 주세요. 사용 횟수는 줄지 않았습니다.', reason: 'all' });

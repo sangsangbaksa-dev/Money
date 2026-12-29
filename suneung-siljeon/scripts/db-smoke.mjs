@@ -1,6 +1,7 @@
-// 선택 검사: 실제 Supabase 프로젝트에는 연결하지 않습니다. 메모리 PostgreSQL에 가상 계정을 만들어 001~008을 실행합니다.
+// 선택 검사: 실제 Supabase 프로젝트에는 연결하지 않습니다. 메모리 PostgreSQL에 가상 계정을 만들어 로컬 마이그레이션을 순서대로 실행합니다.
 // PGLITE_DIR에 별도 설치 폴더를 지정하거나 @electric-sql/pglite@0.6.4를 개발 환경에 설치합니다.
 import assert from 'node:assert/strict';
+import { checkMeter } from './db-usage.mjs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readFile, readdir } from 'node:fs/promises';
@@ -26,6 +27,7 @@ try {
   for(const name of (await readdir(root)).sort().filter(f=>f.endsWith('.sql'))){ await db.exec(await readFile(path.join(root,name),'utf8')); console.log('  migration',name); }
   for(const id of ids)await db.query('insert into auth.users(id) values($1)',[id]);
   ok('가상 사용자 네 명의 프로필 생성',Number(await val('select count(*) from public.profiles'))===4);
+  await checkMeter({db,ok,val,role,ids});
   await role(a);
   await db.query("insert into public.user_data(user_id,key,value) select $1,'k'||n, to_jsonb('a'::text) from generate_series(1,1000) n",[a]);
   ok('본인 키 1000개 저장',Number(await val('select count(*) from public.user_data'))===1000);

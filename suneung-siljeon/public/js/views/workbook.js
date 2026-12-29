@@ -3,6 +3,7 @@ import { askDiscard, pageTitle, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
 import { dueToday, needsRetry, SPACING } from '../lib/workbook.js';
 import { repeatMisses, setRepeat, updateQuestion, workbookData } from '../domain/workbook.js';
+import { keepWorkbookFocus } from './workbook-focus.js';
 import { addToWorkbook } from './workbook-add.js';
 import { addExamPDF } from './workbook-paper.js';
 import { closeOriginal } from './workbook-original.js';
@@ -40,7 +41,9 @@ export function workbook() {
     if (!active()) return null;
     closeOriginal();
     app.innerHTML=pageTitle('내 문제집')+'<div class="wb-shell"></div>';
-    return app.querySelector('.wb-shell');
+    const host=app.querySelector('.wb-shell');
+    keepWorkbookFocus(host);
+    return host;
   };
   const solve=ids=>{
     const host=page();

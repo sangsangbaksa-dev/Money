@@ -200,12 +200,13 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/welcome.js` | 65 | welcome | core/store, core/util, core/ui, domain/data, lib/account, services/ai |
 | `views/workbook-add.js` | 153 | addToWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, exam/scan, services/ai |
 | `views/workbook-entry.js` | 16 | workbookEntry | domain/workbook, core/ui, core/util |
+| `views/workbook-focus.js` | 49 | keepWorkbookFocus | - |
 | `views/workbook-key.js` | 128 | attachKeyReader | lib/paper, lib/workbook-key, lib/workbook-paper |
 | `views/workbook-original.js` | 130 | closeOriginal, originalViewer, questionSource | core/router, core/ui, lib/paper, lib/workbook-paper, services/ai |
 | `views/workbook-paper.js` | 241 | addExamPDF | core/ui, lib/account-task, lib/paper, lib/workbook-sample, lib/workbook-paper, domain/workbook, services/ai, views/workbook-original, views/workbook-verify |
 | `views/workbook-solve.js` | 219 | solveWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-original, lib/workbook-sample, services/ai |
 | `views/workbook-verify.js` | 206 | verifyPages | core/util, lib/workbook, views/workbook-key, lib/workbook-paper |
-| `views/workbook.js` | 155 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-add, views/workbook-paper, views/workbook-original, lib/paper, views/workbook-solve |
+| `views/workbook.js` | 158 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-focus, views/workbook-add, views/workbook-paper, views/workbook-original, lib/paper, views/workbook-solve |
 | `widgets/mascot3d.js` | 84 | can3d, mascot3d | - |
 | `widgets/penguin.js` | 93 | buildPenguin | - |
 | `widgets/proctor.js` | 73 | visitSeconds, signStart, signature, signingHand, signAt, restoreVisit, showVisit | - |

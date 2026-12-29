@@ -12,14 +12,24 @@ const paper=await readFile(path.join(root,'handouts/math-practice.pdf'));
 const expected=practiceItems.map(q=>q.answer);
 const before=expected.map((a,i)=>i===0?'2':i===5?'9':a);
 const browser=await chromium.launch();
+const large=await chromium.launch({args:['--blink-settings=minimumFontSize=28,minimumLogicalFontSize=28']});
 try {
   for(const width of [320,390,1280]){
-    const ctx=await browser.newContext({viewport:{width,height:820},reducedMotion:'reduce',
+    const ctx=await (width===1280?browser:large).newContext({viewport:{width,height:width===320?640:844},reducedMotion:'reduce',
       colorScheme:width===320?'dark':'light',serviceWorkers:'block'});
     const page=await ctx.newPage(),errors=[],calls=[];
     const el=s=>page.locator(s), click=s=>el(s).click();
     const entries=()=>el('.wp-line [name=key]').evaluateAll(nodes=>nodes.map(x=>x.value));
     const keys=el('[name=keys]'),pick=el('[name=keypdf]');
+    const visibleFocus=async selector=>{
+      await page.waitForFunction(s=>{
+        const t=document.querySelector(s),bar=document.querySelector('#tabs')?.getBoundingClientRect();
+        if(!t||document.activeElement!==t)return false;
+        const r=t.getBoundingClientRect();
+        const bottom=bar?.width>=innerWidth*.7?bar.top:innerHeight;
+        return r.top>=0&&r.bottom<=bottom+.5;
+      },selector,{timeout:4800});
+    };
     const set=(input,buffer)=>input.setInputFiles({name:'private-do-not-store.pdf',mimeType:'application/pdf',buffer});
     const read=async()=>{await click('[data-key-read]');await page.waitForFunction(()=>!!document.querySelector('[name=keys]').value);};
     page.setDefaultTimeout(12000);
@@ -46,6 +56,16 @@ try {
     await page.goto('http://localhost/#workbook');
     // 첫 시나리오는 정답표 쪽이 문제지에 들어 있고, 나머지는 파일이 분리된 경우다.
     await set(el('[name=paper]'),width===320?key:Buffer.concat([paper,Buffer.from('\n% another print\n')]));
+    await el('[name=subject]').waitFor();
+    await el('[data-reset]').press('Tab');
+    await visibleFocus('[name=subject]');
+    const tabs=el('#tabs a span:visible');
+    assert.ok((await tabs.count())>=6);
+    assert.deepEqual(await tabs.evaluateAll(labels=>labels.filter(label=>{
+      const r=label.getBoundingClientRect();
+      return label.scrollWidth>label.clientWidth+1 || label.scrollHeight>label.clientHeight+1 ||
+        r.left<-1 || r.right>innerWidth+1 || r.bottom>innerHeight+1;
+    }).map(label=>label.textContent)),[],width+'px 탭 이름이 모두 보여야 함');
     await click('[data-pdf-read]');
     await el('.ai-transfer input').check();
     await click('.ai-transfer [data-send]');
@@ -54,7 +74,8 @@ try {
     assert.deepEqual(await entries(),before);
     await click('.wp-key-file summary');
     if(width===320){
-      await click('[data-key-original]');
+      await el('[data-key-original]').press('Enter');
+      await visibleFocus('[data-key-read]');
     }else{
       await set(pick,paper);
       await el('[name=keypage]:visible').waitFor();
@@ -106,8 +127,12 @@ try {
     await click('[data-apply-keys]');
     assert.deepEqual(await entries(),expected);
     await el('[data-verified]').check();
-    await click('[data-pdf-save]');
+    await el('[data-pdf-save]').press('Enter');
     await el('.wb-prompt').waitFor();
+    await el('.wp-scroll canvas').waitFor();
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+    await visibleFocus('.wb-prompt');
+    if(process.env.SUNEUNG_QA_OUTPUT)await page.screenshot({path:path.join(process.env.SUNEUNG_QA_OUTPUT,'key-focus-'+width+'.png')});
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('md.workbook')));
     assert.deepEqual(saved.map(q=>q.answer),expected);
     assert.ok(saved.every(q=>!q.explanation));
@@ -117,4 +142,4 @@ try {
     await ctx.close();
   }
   console.log('WORKBOOK LOCAL KEY OK · 두 종류의 PDF · 대조 · 취소 · 부분 적용 · 계정별 저장');
-} finally {await browser.close();}
+} finally {await browser.close();await large.close();}
