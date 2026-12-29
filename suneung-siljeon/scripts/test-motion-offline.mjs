@@ -11,6 +11,7 @@ const root = fileURLToPath(new URL('../public/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp',
   '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const photos = ['watch', 'paper', 'hand', 'proctor'].map(name => '/img/exam-' + name + '.webp');
+photos.push('/img/mascot/mark-256.webp');
 const sounds = ['proctor-sign', 'step1', 'step2', 'step3', 'step4'].map(name => '/sounds/' + name + '.mp3');
 let release = 10, bad = sounds[0], resume, online = true, videoRequests = 0;
 const delay = new Promise(resolve => { resume = resolve; });

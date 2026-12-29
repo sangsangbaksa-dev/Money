@@ -8,7 +8,7 @@
 // · 시험지 도구(vendor/pdfjs): pdf.js 버전별 따로 보관, 저장본 먼저. 앱 파일과 섞지 않아 앱 업데이트 때 다시 받지 않아요.
 //   설치 때 본체·한국어 cmap만 미리 받아 두고(실패해도 설치는 계속), 나머지(글꼴·wasm)는 쓸 때 저장.
 // · 글꼴(jsDelivr pretendard): 주소에 버전이 있어 한 번 받으면 계속 씀. 정상 응답(200)만 저장.
-const V = 'suneung-siljeon-v435', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
+const V = 'suneung-siljeon-v436', CORE = V + '-core', RUN = V + '-run', FONT = 'suneung-siljeon-font-1', PDFJS = 'suneung-siljeon-pdfjs-6.5.438';
 // 소음 녹음: 설치 때 한꺼번에 받지 않고, 처음 재생할 때 받은 것만 저장해 두고 계속 씀(저장본 먼저).
 // 앱 버전이 올라가도 지우지 않아요. 녹음 파일을 바꾸면 이 이름의 숫자를 올려요.
 const SND = 'suneung-siljeon-sounds-2', SND_PATH = new URL('sounds/', location).pathname;
@@ -35,7 +35,7 @@ const BCAST = [
   'sounds/practice/social-pre.mp3', 'sounds/practice/social-ready.mp3', 'sounds/practice/social-start.mp3',
 ];
 const PDFJS_PRE = ['pdf.min.mjs', 'pdf.worker.min.mjs', 'cmaps/UniKS-UCS2-H.bcmap', 'cmaps/UniKS-UTF16-H.bcmap', 'cmaps/KSCms-UHC-H.bcmap', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'cmaps/Adobe-Korea1-2.bcmap'].map(f => 'vendor/pdfjs/' + f);
-const OPTIONAL = ['icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.ico'];
+const OPTIONAL = ['icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.ico', 'img/mascot/mark-256.webp'];
 const abs = f => new URL(f, location).href;
 const CORE_URLS = new Set([...FILES, ...OPTIONAL].map(abs)), SHELL = abs('index.html'), ROOT = new URL('./', location).pathname;
 // 항상 서버에 확인하되, 방금 화면이 받은 파일이나 지난 버전과 같은 파일은 304로 끝나 다시 내려받지 않습니다.
@@ -134,7 +134,7 @@ async function install() {
   const outcomes = await Promise.allSettled(Array.from({ length: 4 }, next));
   const failed = outcomes.find(r => r.status === 'rejected');
   if (failed) { await caches.delete(CORE); throw failed.reason; }
-  await Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(r => (good(r) ? core.put(abs(f), r) : 0)).catch(() => {})));
+  await Promise.all(OPTIONAL.map(f => fetch(fresh(f)).then(async r => (await coreGood(f, r) ? core.put(abs(f), r) : 0)).catch(() => {})));
   await preBroadcast();
 }
 // SPA에서 창 주소만 보면 시험을 시작한 뒤에도 설정 화면으로 보일 수 있습니다.

@@ -41,6 +41,19 @@ for (const name of ['watch', 'hand', 'paper', 'proctor']) {
     assert.equal(broken.buckets.get('suneung-siljeon-v-old-core').get('https://example.test/index.html'), 'old HTML');
   }
 }
+// 장식 그림은 손상된 응답을 버리되, 이것만으로 시험 앱 업데이트가 막히면 안 됩니다.
+const decoration = '/img/mascot/mark-256.webp';
+for (const replacement of [
+  () => new Response('not found', { status: 404 }),
+  () => new Response('unavailable', { headers: { 'Content-Type': 'text/html' } }),
+  () => new Response(webp.subarray(0, 34), { headers: { 'Content-Type': 'image/webp' } }),
+  () => Promise.reject(new Error('network offline')),
+]) {
+  const partial = harness(decoration, Infinity, replacement);
+  await partial.install();
+  assert.equal(partial.skipped(), 1);
+  assert.ok(![...partial.buckets.values()].some(files => files.has('https://example.test' + decoration)));
+}
 const normal = harness('');
 await normal.install();
 assert.equal(normal.skipped(), 1);
@@ -48,6 +61,7 @@ const core = [...normal.buckets.entries()].find(([n]) => n.endsWith('-core') && 
 assert.equal(core.get('https://example.test/js/main.js'), '/js/main.js');
 assert.ok(core.has('https://example.test/index.html'));
 assert.ok(core.has('https://example.test/2028.html'));
+assert.equal(core.get('https://example.test' + decoration), webp.toString());
 assert.equal(core.get('https://example.test/img/exam-watch.webp'), webp.toString(), '검사해도 원래 응답 본문이 남아야 합니다.');
 const quota = harness('', 40);
 await assert.rejects(quota.install(), /quota/);
