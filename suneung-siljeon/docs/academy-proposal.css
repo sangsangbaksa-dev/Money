@@ -1,0 +1,130 @@
+:root{
+  --ink:#122142;--dim:#475975;--blue:#204ac8;--rule:#c7d0de;--wash:#eef3ff;--alert:#a32322;
+  color:var(--ink);background:#edf1f7;
+  font:16px/1.55 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:-.018em;word-break:keep-all;overflow-wrap:anywhere;
+}
+*{box-sizing:border-box}
+[hidden],#blocked{display:none!important}
+body,h1,h2,h3,p,dl,dd,ul,fieldset{margin:0}
+a{color:var(--blue);text-underline-offset:.2em}
+a,button{font-size:.92rem;font-weight:700}
+button,input{font:inherit;color:inherit}
+button{background:var(--blue);color:#fff;padding:.67rem 1.1rem;border:0;border-radius:7px;cursor:pointer;font-weight:700}
+button:disabled{background:#62738d;cursor:not-allowed}
+:focus-visible{outline:3px solid #2961ef;outline-offset:3px}
+.tools,main,.back,#inactive{width:min(1230px,100% - 48px);margin-inline:auto}
+.tools,nav,article header,footer dl{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.tools{padding:24px 0 18px}
+.tools h1{font-size:1.4rem;letter-spacing:-.045em}
+main{display:grid;grid-template-columns:minmax(345px,1fr) minmax(0,210mm);align-items:start;gap:24px;padding-bottom:32px}
+form,article{background:#fff;border:1px solid #d6ddeb;box-shadow:0 4px 12px #152a5009}
+form{min-width:0;padding:23px 25px;border-radius:12px}
+form p{font-size:.87rem;color:var(--dim)}
+fieldset{min-width:0;border:0;border-bottom:1px solid var(--rule);padding:0 0 17px}
+legend{font-size:1rem;font-weight:750;padding:20px 0 8px}
+fieldset p{margin:0 0 10px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(max(148px,12ch + 45px),47%);align-items:center;gap:4px 10px;margin-top:7px}
+label{font-size:.93rem}
+em{color:var(--dim);font-style:normal;font-size:.8rem}
+.entry{position:relative}
+.entry span{position:absolute;right:12px;inset-block-start:50%;transform:translateY(-50%);font-size:.86rem;color:var(--dim);pointer-events:none}
+input:not([type=checkbox]){min-width:0;width:100%;border:1px solid #93a3bc;border-radius:5px;background:#fff;padding:7px 35px 7px 8px;text-align:right;min-height:42px}
+input[aria-invalid=true]{border-color:var(--alert);box-shadow:0 0 0 1px var(--alert)}
+small{grid-column:1/-1;color:var(--alert);font-size:.81rem}
+small:empty,#status:empty{display:none}
+.checks label{display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;padding:7px 0}
+input[type=checkbox]{flex:none;width:18px;height:18px;margin:3px 0 0;accent-color:var(--blue)}
+.date{grid-template-columns:1fr minmax(166px,54%);margin:19px 0}
+.date input[type=date]{padding:6px 9px}
+.hint{margin-bottom:.8rem}
+#status{color:var(--alert);margin:8px 0}
+.back{display:none}
+
+article{padding:13mm 15mm;min-width:0;font-size:10.5pt;line-height:1.55}
+article header{border-bottom:2.2pt solid var(--ink);padding-bottom:4mm;color:var(--dim);font-weight:700}
+article header img{display:block;width:32mm;height:auto}
+h2{font-size:25pt;line-height:1.25;letter-spacing:-.05em;margin:6mm 0 2.5mm}
+.lead{font-size:11.3pt}
+section{border-top:1px solid var(--rule);padding-top:4.2mm;margin-top:5.5mm}
+h3{font-size:12pt;line-height:1.45;letter-spacing:-.03em;margin-bottom:3.4mm}
+.grid,.comparison{display:grid;gap:4mm;grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid div+div,.comparison div+div{border-left:1px solid var(--rule);padding-left:4mm}
+dt,section p,footer p{color:var(--dim)}
+dt{font-size:9.8pt}
+dd{font-weight:700;font-size:12pt;line-height:1.35;margin-top:.9mm}
+dd[data-empty]{font-weight:500;color:var(--dim)}
+.comparison{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:4mm;padding:3.5mm 4mm;background:var(--wash);border-block:1px solid var(--rule)}
+.comparison dd:not([data-empty]){color:var(--blue);font-size:13.5pt}
+.comparison[data-longer] dd:not([data-empty]),dd[data-higher]{color:#8b3a24}
+section p,footer p{font-size:9.8pt;margin-top:2.7mm}
+ul{padding-left:1.25em}
+li+li{margin-top:.85mm}
+li::marker{color:var(--blue)}
+ul[data-empty]{list-style:none;color:var(--dim);padding-left:0}
+footer{border-top:1.5pt solid var(--ink);padding-top:3.5mm;margin-top:6mm}
+footer dt{color:var(--ink);font-size:11pt;font-weight:700}
+footer dd{margin:0}
+
+@media screen and (max-width:1100px){
+  .tools,main,.back,#inactive{width:min(210mm,100% - 32px)}
+  main{grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:20px}
+  form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+  .intro,.hint,#status,form>a,.date{grid-column:1/-1}
+  .date{grid-template-columns:1fr 185px}
+  .back{display:flex;padding-bottom:32px}
+}
+@media screen and (max-width:730px){
+  .tools{align-items:flex-start;flex-direction:column;padding:18px 0;gap:12px}
+  nav{width:100%}
+  form{display:block;padding:18px}
+  article{padding:26px}
+}
+@media screen and (max-width:550px){
+  .tools,main,.back,#inactive{width:calc(100% - 20px)}
+  .tools h1{font-size:1.25rem}
+  article{padding:22px 17px;font-size:10.6pt}
+  article header{font-size:9.6pt;gap:10px}
+  article header img{width:26mm}
+  h2{font-size:19pt}
+  .lead{font-size:10.5pt}
+  .grid,.comparison{display:block}
+  .grid div,.comparison div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .grid div+div,.comparison div+div{padding:0;border:0;margin-top:9px}
+  .comparison{padding:10px}
+  dt{flex-shrink:0}
+  dd,.comparison dd:not([data-empty]){font-size:11.5pt;text-align:right}
+  .date{grid-template-columns:1fr minmax(150px,57%)}
+}
+@media screen and (max-width:370px){
+  form{padding:15px}
+  .line,.date{grid-template-columns:1fr}
+  .comparison div{display:block}
+  .comparison dd{text-align:left}
+}
+@media screen and (max-width:285px){
+  .grid div{display:block}
+  .grid dd{text-align:left}
+  input:not([type=checkbox]){padding-inline:3px 31px}
+  .entry span{right:4px}
+  .tools,main,.back{width:calc(100% - 10px)}
+  form{padding:10px}
+}
+@page{size:A4 portrait;margin:13mm 15mm}
+@media print{
+  :root{font-size:10.5pt;background:#fff;color:#101a2e}
+  /* 화면에서 최소 글자 크기를 높여도 인쇄물은 A4 한 장에 맞춥니다. */
+  body{zoom:min(1,calc(10.5pt / 1ic))}
+  article header img{width:max(32mm,8.64ic)}
+  section{padding-top:max(4.2mm,1.04ic);margin-top:max(5.5mm,1.35ic)}
+  h2{font-size:max(25pt,2.38ic)}
+  h3,dd{font-size:max(12pt,1.14ic)}
+  .comparison dd:not([data-empty]){font-size:max(13.5pt,1.28ic)}
+  .screen,.back{display:none!important}
+  main{display:block;width:100%;padding:0}
+  article{border:0;box-shadow:none;padding:0}
+  header,section,footer{break-inside:avoid}
+  .comparison{background:none}
+  body[data-invalid] main{display:none}
+  body[data-invalid] #blocked{display:block!important}
+}

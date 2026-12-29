@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>사진 채점 한 달 도입안 · 수능실전</title>
+<link rel="stylesheet" href="academy-proposal.css">
+<script defer src="academy-proposal.js"></script>
+</head>
+<body>
+<header class="tools screen">
+  <h1>학원 도입안 작성</h1>
+  <nav aria-label="문서 도구">
+    <a href="#paper">미리 보기</a>
+    <button type="button" id="print" disabled>인쇄 · PDF 저장</button>
+  </nav>
+</header>
+<p id="inactive" role="alert">작성 도구를 열 수 없습니다. 같은 폴더에 CSS와 JS 파일이 있는지 확인하세요.</p>
+<main>
+  <form id="editor" class="screen" autocomplete="off" novalidate>
+    <p class="intro">면담에서 나온 값만 적으세요. 빈칸을 남겨도 인쇄할 수 있습니다. 입력값은 저장하거나 전송하지 않습니다.</p>
+    <fieldset>
+      <legend>한 달 운영 범위</legend>
+      <div class="line">
+        <label for="classes">대상 반 수</label>
+        <div class="entry"><input inputmode="numeric" id="classes" aria-describedby="classes-unit classes-error"><span id="classes-unit">개</span></div>
+        <small id="classes-error"></small>
+      </div>
+      <div class="line">
+        <label for="exams">반별 시험 횟수</label>
+        <div class="entry"><input inputmode="numeric" id="exams" aria-describedby="exams-unit exams-error"><span id="exams-unit">회</span></div>
+        <small id="exams-error"></small>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>시험 한 번에 잰 시간</legend>
+      <p id="timing">한 반의 같은 분량을 비교합니다. 준비와 재촬영도 사진 채점 시간에 넣으세요. 검수를 이미 합쳤거나 추가 검수가 없으면 0초를 적으세요.</p>
+      <div class="line">
+        <label for="manual">직접 채점</label>
+        <div class="entry"><input inputmode="numeric" id="manual" aria-describedby="timing manual-unit manual-error"><span id="manual-unit">초</span></div>
+        <small id="manual-error"></small>
+      </div>
+      <div class="line">
+        <label for="photo">사진 채점</label>
+        <div class="entry"><input inputmode="numeric" id="photo" aria-describedby="timing photo-unit photo-error"><span id="photo-unit">초</span></div>
+        <small id="photo-error"></small>
+      </div>
+      <div class="line">
+        <label for="review">추가 검수 <em>선택</em></label>
+        <div class="entry"><input inputmode="numeric" id="review" aria-describedby="timing review-unit review-error"><span id="review-unit">초</span></div>
+        <small id="review-error"></small>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>시범 운영 이후의 한 달 금액</legend>
+      <div class="line">
+        <label for="budget">논의한 총예산</label>
+        <div class="entry"><input inputmode="numeric" id="budget" aria-describedby="budget-unit budget-error"><span id="budget-unit">원</span></div>
+        <small id="budget-error"></small>
+      </div>
+      <div class="line">
+        <label for="price">월 제안가</label>
+        <div class="entry"><input inputmode="numeric" id="price" aria-describedby="price-unit price-error"><span id="price-unit">원</span></div>
+        <small id="price-error"></small>
+      </div>
+    </fieldset>
+    <fieldset class="checks">
+      <legend>승인 전에 확인할 사항</legend>
+      <p>선택한 항목만 검토안에 들어갑니다.</p>
+      <label><input type="checkbox" name="topic"><span>사용할 답안지 양식과 인쇄 준비</span></label>
+      <label><input type="checkbox" name="topic"><span>인식이 어려운 답안의 재촬영과 수기 처리</span></label>
+      <label><input type="checkbox" name="topic"><span>점수를 최종 확인하고 수정하는 절차</span></label>
+      <label><input type="checkbox" name="topic"><span>답안 자료의 보관 기간과 삭제 방법</span></label>
+      <label><input type="checkbox" name="topic"><span>한 달 동안 받을 수 있는 지원과 비용 범위</span></label>
+    </fieldset>
+    <div class="line date">
+      <label for="meeting">다음 면담일</label>
+      <input type="date" id="meeting" aria-describedby="meeting-error">
+      <small id="meeting-error"></small>
+    </div>
+    <p class="hint">인쇄할 때 A4 세로로 설정하고 머리글과 바닥글은 끄세요.</p>
+    <p id="status" role="status" aria-atomic="true"></p>
+    <a href="#paper">검토안 확인하기</a>
+  </form>
+
+  <article id="paper" tabindex="-1" aria-labelledby="title" hidden>
+    <header><img src="../public/icons/lockup.svg" alt="수능실전"><span>비공개 · 학원장 검토용</span></header>
+    <h2 id="title">사진 채점 한 달 도입안</h2>
+    <p class="lead">사진 채점은 현재 시범 운영 중입니다. 한 학원에서 한 달간 사용할 경우, 시험마다 선생님이 채점 결과를 원본 답안지와 대조해 점수를 확정합니다.</p>
+
+    <section aria-labelledby="scope">
+      <h3 id="scope">한 달 운영 범위</h3>
+      <dl class="grid">
+        <div><dt>대상 반</dt><dd id="out-classes"></dd></div>
+        <div><dt>반별 시험</dt><dd id="out-exams"></dd></div>
+        <div><dt>전체 시험</dt><dd id="out-total"></dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="measured">
+      <h3 id="measured">시험 1회 채점 시간 · 한 반 기준</h3>
+      <dl class="grid">
+        <div><dt>직접 채점</dt><dd id="out-manual"></dd></div>
+        <div><dt>사진 채점</dt><dd id="out-photo"></dd></div>
+        <div><dt>추가 검수</dt><dd id="out-review"></dd></div>
+      </dl>
+      <dl class="comparison">
+        <div><dt>사진 채점 1회 차이</dt><dd id="out-delta"></dd></div>
+        <div><dt>한 달 예상 차이</dt><dd id="out-month"></dd></div>
+      </dl>
+      <p id="basis"></p>
+    </section>
+
+    <section aria-labelledby="amounts">
+      <h3 id="amounts">시범 운영 이후의 한 달 예산</h3>
+      <dl class="grid">
+        <div><dt>논의한 총예산</dt><dd id="out-budget"></dd></div>
+        <div><dt>월 제안가</dt><dd id="out-price"></dd></div>
+        <div><dt>예산과 비교</dt><dd id="out-gap"></dd></div>
+      </dl>
+      <p>현재 시범 운영은 무료입니다. 위 금액은 논의를 위한 가정이며, 이후 이용료는 아직 정해지지 않았습니다.</p>
+    </section>
+
+    <section aria-labelledby="confirm">
+      <h3 id="confirm">승인 전에 확인할 사항</h3>
+      <ul id="out-topics"></ul>
+    </section>
+    <footer>
+      <dl><dt>다음 면담</dt><dd id="out-meeting"></dd></dl>
+      <p>한 달 뒤에는 실제 채점 시간과 수정 건수를 비교해 계속 사용할지 결정합니다.</p>
+    </footer>
+  </article>
+</main>
+<p id="blocked">잘못 입력한 값이 있습니다. 표시된 칸을 고친 뒤 다시 인쇄하세요.</p>
+<nav class="back screen" aria-label="검토안 도구">
+  <a href="#editor">입력값 수정</a>
+  <button type="button" id="print-bottom" disabled>인쇄 · PDF 저장</button>
+</nav>
+</body>
+</html>
