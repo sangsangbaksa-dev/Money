@@ -9,10 +9,12 @@
 - 모듈 지도는 `docs/ARCHITECTURE.md`, 작업 규칙은 `CLAUDE.md`.
 
 ## 플러스 (수익화)
+
+현재 무료 운영 상태와 학원 도입 검토 순서는 [수익 모델](MONETIZATION.md)에서 확인해요. 저장소 루트에서 `node suneung-siljeon/scripts/offer-status.mjs`를 실행하면 공개 설정의 유무만 표시해요.
 - 무료: 마킹 연습·시험 진행·채점·기록 전부, 실전쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
 - 플러스(결제를 켠 뒤): 실전쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
 - 결제 흐름은 코드로 다 이어져 있어요: 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
-- 켜는 법: Supabase에 마이그레이션 실행 → 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) → Stripe에 월 구독 결제 링크·고객 포털 만들기 → `config.js`에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL` → Vercel 환경 변수에도 `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+- 계정·결제 설정은 Supabase 마이그레이션과 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`은 함수 환경에만 설정), Stripe 구독 링크와 고객 포털 준비가 필요해요. `public/js/config.js`에는 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL`과 실제 금액·주기가 적힌 `PRICE_LABEL`을 넣어요. Vercel 환경 변수의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`도 확인해요.
 - 안 켜면(지금) 파는 상품이 없으니 모든 기능을 열어요(`plusState()`가 `open`). 실전쌤만 서버 한도대로 하루 10번이에요. 정하지 않은 가격이나 출시 알림을 화면에 약속하지 않아요.
 - 켜기 전에 `terms.html`의 요금 항목과 `privacy.html`의 결제·맡기는 곳을 실제 조건으로 먼저 고쳐요.
 - 서버도 구독을 직접 확인해요: 로그인한 앱은 토큰을 보내고, `api/ai.js`가 Supabase `is_pro()`로 물어봐서 플러스면 하루 40번, 아니면 10번까지 열어 줘요. Vercel 환경 변수 `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 없으면 `public/js/config.js`의 공개 값을 써요.
