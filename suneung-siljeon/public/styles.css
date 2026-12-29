@@ -320,7 +320,7 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 /* 어두운 모드에서 인쇄해도 종이에는 밝은 색으로: 글자가 흰색에 가깝게 찍혀 안 보이던 것(리포트·성적표·시간 배분표·답안지 둘레).
    여러 파일의 어두운 색 변수보다 우선하도록 body에 직접 줘요. 학원 화면 인쇄(acprinting)는 따로 맡아요 */
 @media print and (prefers-color-scheme:dark){
-  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){color-scheme:light;
+  html body:is(.printing,.printing-rp,.printing-consult,.printing-report,.ex-printing){color-scheme:light;
     --bg:#fff;--card:#fff;--raised:#fff;--soft:#edf1fa;--line:#dfe5f1;--line2:#eceef4;
     --ink:#121f43;--ink2:#455475;--ink3:#5d6b87;--navy:#13234a;--navy2:#253970;
     --acc:#4965ed;--acc2:#91baff;--accsoft:#e9efff;--acctx:#2e49cc;--accbtn:#2852ee;
@@ -329,8 +329,8 @@ article.note label:not(.btn){font-size:13px;font-weight:600;color:var(--ink2);di
 }
 /* 인쇄할 때 종이 여백까지 흰색: html이 어두운 색 체계면 여백이 검게, 밝은 모드도 회색 바탕이 띠로 찍혀요 */
 @media print{
-  html:has(>body:is(.printing,.printing-rp,.printing-report,.ex-printing)){color-scheme:light;background:#fff}
-  html body:is(.printing,.printing-rp,.printing-report,.ex-printing){background:#fff}
+  html:has(>body:is(.printing,.printing-rp,.printing-consult,.printing-report,.ex-printing)){color-scheme:light;background:#fff}
+  html body:is(.printing,.printing-rp,.printing-consult,.printing-report,.ex-printing){background:#fff}
 }
 /* 오답노트·공부 보조 */
 .due{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ink2);white-space:nowrap}
@@ -731,15 +731,25 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px color-mix(in srgb,v
 .rplist{margin:0;padding-left:20px;display:grid;gap:6px}
 .rplist li b{font-weight:600;margin-right:6px}.rplist li span{color:var(--ink2)}
 .rpmore{display:grid;gap:12px}
-.rplock{position:relative;display:grid;gap:12px;max-height:220px;overflow:hidden;filter:blur(3px);pointer-events:none;user-select:none}
 .rpgate{display:grid;gap:10px;justify-items:start}
 .rpgate p{margin:0;line-height:1.6}
 .rpfoot{margin:0}
 @media print{
-  body.printing-rp #app>*:not(.rprint),body.printing-rp #tabs,body.printing-rp #rpgo,body.printing-rp .rprint button{display:none!important}
-  @page report{size:A4 portrait;margin:10mm} /* 답안지는 가로지만 리포트는 세로 한 장 */
-  body.printing-rp .rprint{display:grid;gap:8px;page:report}
-  body.printing-rp .rp{border:1px solid #ccc;break-inside:avoid}
+  /* 본문에도 같은 용지를 적용해 아래 여백이 빈 가로 페이지로 넘어가지 않게 합니다. */
+  @page report{size:A4 portrait;margin:10mm}
+  body.printing-rp{page:report}
+  body.printing-rp>:not(#app),body.printing-rp #app>:not(.rprint),body.printing-rp .rprint button{display:none!important}
+  body.printing-rp #app{margin:0;padding:0;max-width:none}
+  body.printing-rp .rprint,body.printing-rp .rpmore{display:block}
+  body.printing-rp .rprint,body.printing-rp .rprint *{animation:none!important}
+  body.printing-rp .rp{padding:10px 12px;margin:0 0 8px;border:1px solid #ccc;border-radius:8px;box-shadow:none;break-inside:avoid}
+  body.printing-rp .rp h3{margin-bottom:4px;break-after:avoid}
+  body.printing-rp .rprint :is(p,.rplist){font-size:13px;line-height:1.45;margin:3px 0;gap:3px}
+  /* 과목이 많아도 표 전체를 다음 장으로 밀거나 가로 스크롤 영역에서 잘라 내지 않습니다. */
+  body.printing-rp .rp:has(.rp-table){break-inside:auto}
+  body.printing-rp .rp-table{overflow:visible}
+  body.printing-rp .rptable :is(th,td){padding:4px;font-size:13px}
+  body.printing-rp .rptable tr{break-inside:avoid}
 }
 /* 설치 후 첫 화면 */
 .btn.big{padding:0 20px}

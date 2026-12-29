@@ -108,6 +108,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/broadcast.js` | 269 | SCRIPT, DEFAULT_SCRIPT, scriptFor, prepSeconds, offsetOf, CLIPS, clipUrl, canSpeak, setSpeechVolume, speak, hush | - |
 | `lib/calendar-day.js` | 9 | validDay | - |
 | `lib/clean-record.js` | 38 | RECORD_ID_MAX, isKey, cleanRecord | lib/record-diagnostics, lib/exam-record |
+| `lib/consult-data.js` | 47 | consultData, sampleConsult | lib/exam-record |
 | `lib/custom-exam.js` | 19 | customPoints, customSpec | lib/exam-record |
 | `lib/device-db.js` | 80 | deviceDatabase, deviceStore | - |
 | `lib/exam-audio.js` | 316 | silence, setBroadcastLevel, dropAudioCache, warmAnnouncement, announcementTime, announce | lib/noise, lib/noise-synth, lib/broadcast, lib/exam-recordings, lib/practice-voice |
@@ -161,6 +162,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/card-quiz.js` | 245 | cardFace, endQuiz, quizTab, bindQuiz | core/router, core/store, core/ui, core/util, domain/cardquiz, lib/account-task, views/card-library |
 | `views/cards.js` | 301 | FC_MAX, fcData, fcSave, fcN, fcId, fcDue, fcGrade, fcAdd, fcIvl, fc, cardEntry, openCards, cards | core/router, core/store, core/ui, core/util, lib/account-task, lib/account, domain/cardquiz, domain/model, services/ai, views/card-library, views/card-quiz, views/study |
 | `views/challenge.js` | 98 | PRESETS, badges, active, status, checkChallenge, challenge | core/store, core/ui, core/util, domain/model |
+| `views/consult-sheet.js` | 171 | consultPreview, consultPanel, bindConsult | core/store, core/util, core/ui, domain/data, domain/model, lib/account-task, lib/consult-data, lib/exam-record, services/ai |
 | `views/course.js` | 104 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
 | `views/exam-compare.js` | 148 | examComparison | lib/exam-record, lib/note-record |
 | `views/feat/ai.js` | 328 | register | - |
@@ -179,10 +181,10 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/noise.js` | 198 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/model, lib/noise, services/broadcast-panel, services/device, services/noise-mixer, services/sound, views/study, lib/account-task |
 | `views/notes.js` | 266 | notes, noteCard | lib/note-memo-recovery, lib/account-task, core/store, core/ui, core/util, domain/model, services/ai, services/followup, widgets/stats, exam/score, views/photo |
 | `views/photo.js` | 258 | logReview, reviewStep, offerUndo, okText, shotHTML, bindShot, fileKeys, badPhoto, foldHTML, sumText, paintSum, holdTyped, photoCardHTML, photoPayload, markPhotoBad, addFollow, bindPhoto, photoNoteCard, inkAnswer, afterSolved, bindPhotoNotes | core/ui, core/util, core/store, domain/model, domain/photo, services/ai, services/followup, exam/score, lib/account-task |
-| `views/plus.js` | 227 | plus | core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task, services/ai |
+| `views/plus.js` | 229 | plus | views/consult-sheet, core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task, services/ai |
 | `views/print.js` | 30 | print | core/ui, core/util, domain/data, exam/omr |
 | `views/records.js` | 426 | records, pct, bySubject, mistakesPayload, weakplanPayload, backupCard, bindBackup, chart | lib/study-ledger, core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, domain/data, exam/reflect, lib/exam-record, views/photo, lib/clean-record, lib/analysis-record-import, domain/photo, lib/backup-data, lib/account-task, lib/note-record, lib/merge-kv |
-| `views/report.js` | 129 | report | core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, lib/exam-record |
+| `views/report.js` | 147 | report | views/consult-sheet, lib/account-task, core/router, core/store, core/ui, core/util, domain/model, services/ai, widgets/stats, lib/exam-record |
 | `views/room.js` | 154 | pushMine, room | core/origin-move, core/store, core/ui, core/util, domain/model, lib/account, lib/room, views/challenge |
 | `views/study.js` | 319 | tabTitle, STUDY_SUBS, askCardHTML, planRecentScores, runPlan, bindAsk, study, noiseOn, addStudy, finishStudyTimer, saveStudy, studyFocusCheck | lib/study-ledger, lib/exam-record, core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/followup, services/sound, views/cards, widgets/stats, lib/account-task, views/photo |
 | `views/tools.js` | 116 | addTool, findTools, tools | core/store, core/ui, core/util |

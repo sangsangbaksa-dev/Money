@@ -1,3 +1,5 @@
+import { bindConsult, consultPanel, consultPreview } from './consult-sheet.js';
+import { accountGuard } from '../lib/account-task.js';
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle, printPageOnly, toast } from '../core/ui.js';
@@ -51,6 +53,11 @@ function nextStep({ open, done, plan }) {
     ${button}</section>`;
 }
 
+// 다른 탭에서 통계에 넣을 시험이나 목표를 바꾼 경우, 이전 자료를 그대로 인쇄하지 않습니다.
+function printSource() {
+  return JSON.stringify(['records', 'statSkip', 'notes', 'goals'].map(key => store.get(key, null)));
+}
+
 function openReview(plan) {
   // 다른 탭에서 해결하거나 통계에서 뺀 뒤에는 바뀐 시험을 바로 열지 않습니다.
   const matching = recs().filter(r => String(r.id) === String(plan.id));
@@ -62,8 +69,9 @@ function openReview(plan) {
   go('notes', { filter: { r: plan.id, st: plan.st } });
 }
 
-// ── 종합 성적 리포트 (A4 한 장) ──
+// ── 종합 성적 리포트 ──
 export function report() {
+  const sameAccount = accountGuard();
   const all=recs(),included=all.filter(r=>!isSkipped(r)),unknown=included.filter(r=>!hasVerifiedScore(r)).length,skipped=all.length-included.length;
   const R=included.filter(hasVerifiedScore).sort((a,b)=>a.date.localeCompare(b.date)),W=reviewSummary(included,all),on=isPlus();
   // 이 버튼은 오답노트의 이전 필터 대신 리포트에 표시한 시험과 복습일을 사용합니다.
@@ -77,7 +85,7 @@ export function report() {
         <p>${message}</p>${scope ? `<p class="muted">${scope}</p>` : ''}
         ${W.total ? `<p>정리 안 한 오답 <b>${W.open}문항</b> · 해결한 오답 ${W.done}문항</p>${action}` : ''}
         <button class="btn${W.total ? '' : ' pri'}" data-go="${all.length ? 'records' : 'setup'}">${all.length ? '시험 기록 보기' : '시험 보러 가기'}</button>
-      </div>`;
+      </div>${consultPreview()}`;
     bindReview();
     return;
   }
@@ -107,22 +115,32 @@ export function report() {
   ].filter(Boolean);
   app.innerHTML = pageTitle('종합 성적 리포트', `시험 ${R.length}번 · ${dayText(R[0].date)}부터 ${dayText(R[R.length - 1].date)}까지`, `<button class="btn${on ? ' pri' : ''}" id="rpprint">${icon('print')}${on ? 'PDF로 저장·인쇄' : '인쇄 (플러스)'}</button>`) + `
   ${nextStep(W)}
+  ${on ? consultPanel(subs) : ''}
   <div class="rprint"><h2 class="vh">점수와 오답 분석</h2>${scope?`<p class="muted">${scope}</p>`:''}
   <section class="card rp"><h3 id="rp-scores">과목별 점수</h3>
     <div role="region" aria-labelledby="rp-scores" tabindex="0" class="rp-table"><table class="ptable rptable" aria-labelledby="rp-scores"><thead><tr><th scope="col">과목</th><th>횟수</th><th>평균</th><th>최고</th><th>최근</th><th>처음 대비</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted small">전체 평균 ${Math.round(R.reduce((a, r) => a + pct(r), 0) / R.length)}% · 점수가 확인된 모든 포함 시험의 만점 대비 백분율입니다. 과목별 점수·추이는 최근 시험과 문항 구성이 같은 기록끼리 계산합니다.</p></section>
-  <div class="${on ? 'rpmore' : 'rplock'}">
+  ${on ? `<div class="rpmore">
   <section class="card rp"><h3>자주 틀리는 구간</h3>${unknown?'<p class="muted small">점수가 확인된 비교 대상 시험만 구간별 통계에 사용합니다.</p>':''}${mixed ? '<p class="muted small">과목별 최근 시험과 같은 배열만 비교합니다.</p>' : ''}${zones.length ? `<ol class="rplist">${zones.map(([k, n]) => `<li><b>${esc(k)}</b><span>${n}문항</span></li>`).join('')}</ol>` : `<p class="muted">${recent.total ? '남은 약점이 없습니다.' : '이 비교 범위에는 아직 틀린 문항이 없습니다.'}</p>`}${solved ? `<p class="muted small">해결한 ${solved}문항은 빼고 셌습니다</p>` : ''}</section>
   <section class="card rp"><h3>실수로 잃은 점수</h3><p>옮겨 적기 손실 <b>${lost}점</b> · 시간이 빠듯했던 시험 <b>${over}번</b> · 정리 안 한 오답 <b>${open}문항</b></p></section>
   <section class="card rp"><h3>다음 시험까지 할 일</h3>${todo.length ? `<ol class="rplist">${todo.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="muted">지금 흐름을 그대로 이어 가면 됩니다.</p>'}</section>
-  </div>
-  ${on ? '' : `<div class="card rpgate"><p><b>나머지 리포트는 플러스에서 보입니다.</b> 시험 ${R.length}번 기록으로 만든 구간별 약점, 실수 손실, 할 일 목록을 A4 한 장으로 저장해 상담·학원에 가져갈 수 있습니다.</p><button class="btn pri" data-go="plus" id="rpgo">플러스 보기</button></div>`}
+  </div>` : `<div class="card rpgate"><p><b>과목별로 다시 풀 번호를 정리할 수 있습니다.</b> 플러스에서는 오답이 남은 구간과 실수로 잃은 점수를 확인하고, 상담표와 종합 리포트를 PDF로 저장할 수 있습니다.</p>${consultPreview()}<button class="btn pri" data-go="plus" id="rpgo">플러스 보기</button></div>`}
   <p class="muted small rpfoot">수능실전 종합 성적 리포트, ${dayText(today())} 기준</p>
   </div>`;
   bindReview();
+  if (on) bindConsult(report);
+  const original = on ? printSource() : null;
   $('#rpgo')?.addEventListener('click', () => store.set('plusAsk', { k: 'report', at: Date.now() }));
   $('#rpprint').onclick = () => {
+    if (!sameAccount() || on !== isPlus()) {
+      report();
+      return toast('이용 상태가 바뀌었습니다. 리포트를 다시 확인해 주세요.');
+    }
     if (!on) return paywall('종합 성적 리포트 PDF 저장·인쇄는', 'report');
+    if (original !== printSource()) {
+      report();
+      return toast('기록이 바뀌었습니다. 새 리포트를 확인한 뒤 다시 눌러 주세요.');
+    }
     printPageOnly('printing-rp');
   };
 }

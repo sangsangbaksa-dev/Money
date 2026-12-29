@@ -1,0 +1,81 @@
+/* 종합 리포트에서 한 과목만 골라 보는 상담표 */
+#cs-panel,.cs-example,.cs-sheet{min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+#cs-panel{margin:0 0 16px}
+#cs-panel p,.cs-sheet p,.cs-sheet ul{margin:0}
+.cs-offer,.cs-controls,.cs-sheet :is(header,li),.cs-result,.cs-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.cs-offer>div{flex:1 1 226px}
+.cs-offer h2{margin:0;font-size:18px;letter-spacing:-.04em}
+#cs-panel .cs-offer p,#cs-panel .cs-policy,.cs-sheet p,.cs-sheet footer,.cs-sheet li{font-size:14px;line-height:1.6;color:var(--ink2)}
+#cs-panel .cs-offer p{margin-top:4px}
+.cs-controls{border-top:1px solid var(--line);margin-top:16px;padding-block:16px 10px;justify-content:flex-start;gap:8px}
+.cs-controls label{font-size:15px;font-weight:650}
+.cs-controls select{width:auto;max-width:400px;flex:1 1 120px;min-width:0;text-overflow:ellipsis}
+#cs-print{margin-left:auto;max-width:100%;white-space:normal}
+.cs-example{margin:12px 0 0;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
+.rpgate .cs-example{justify-self:stretch;margin-top:0}
+.cs-example summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;min-height:50px;padding:12px 18px;cursor:pointer;font-weight:650;font-size:15px;color:var(--acctx)}
+.cs-example summary::-webkit-details-marker{display:none}
+.cs-example summary svg{width:18px;height:18px;flex-shrink:0;transform:rotate(90deg)}
+.cs-example[open] summary svg{transform:rotate(-90deg)}
+.cs-example .cs-sheet{margin:0 auto;padding:18px clamp(14px,4vw,32px) 22px}
+.cs-sheet{margin:18px auto 0;max-width:710px;border-top:2px solid var(--ink);font-variant-numeric:tabular-nums;line-height:1.5}
+.cs-sheet header{padding:16px 0;align-items:flex-start}
+.cs-example .cs-sheet header{padding-top:0}
+.cs-sheet h3{margin:0;font-size:23px;letter-spacing:-.045em}
+.cs-sheet header span{font-size:14px;color:var(--acctx);font-weight:700}
+.cs-result{padding:14px 18px;background:var(--soft);border-radius:var(--r2);margin-bottom:12px}
+.cs-result>div:last-child{text-align:right;margin-left:auto}
+.cs-result strong{display:block;font-size:30px;line-height:1.26;font-weight:760;letter-spacing:-.04em}
+.cs-result small{font-size:16px;font-weight:550;color:var(--ink2)}
+.cs-result b{font-size:16px}
+.cs-curve{width:clamp(95px,24%,155px);margin-left:auto;color:var(--acctx)}
+.cs-sheet table{width:100%;border-collapse:collapse;font-size:15px}
+.cs-sheet :is(td,th){text-align:right;font-weight:500;padding:9px 4px;border-bottom:1px solid var(--line)}
+.cs-sheet thead th{font-size:14px;color:var(--ink2);font-weight:600}
+.cs-sheet tr>:first-child{padding-left:0;text-align:left}
+.cs-sheet tr>:last-child{padding-right:0}
+.cs-sheet tbody tr:last-child>*{font-weight:700}
+.cs-sheet .cs-note,#cs-panel .cs-note{font-size:13px;margin:8px 0 0}
+.cs-sheet h4{margin:0;font-size:16px;letter-spacing:-.025em}
+.cs-review{padding-top:24px}
+.cs-sheet .cs-zone,#cs-panel .cs-zone{margin:6px 0 0;gap:4px 12px;justify-content:flex-start}
+.cs-zone strong{font-size:22px;line-height:1.3;color:var(--acctx);letter-spacing:-.04em}
+.cs-sheet ul{padding:0;list-style:none;margin:10px 0 0}
+.cs-sheet li{gap:0 12px;padding-block:6px;border-bottom:1px solid var(--line)}
+.cs-sheet li b{font-weight:650;color:var(--ink)}
+.cs-review>p:last-child,#cs-panel .cs-review>p:last-child{margin-top:12px;text-wrap:pretty}
+.cs-write{display:none}
+.cs-sheet footer{padding-top:13px;margin-top:18px;border-top:1px solid var(--line);font-size:13px}
+@media screen and (max-width:550px){
+  #cs-print,#cs-open{width:100%}
+  .cs-curve{display:none}
+  .cs-controls select{max-width:100%}
+  .cs-sheet header{gap:3px 12px}
+  .cs-sheet h3{font-size:20px}
+  .cs-sheet :is(th,td),.cs-sheet thead th{font-size:13px;padding-block:8px}
+  .cs-sheet th:first-child{width:28%}
+  .cs-result{gap:6px;padding:12px}
+  .cs-result p{font-size:13px}
+  .cs-result strong{font-size:25px}
+  .cs-result small,.cs-result b{font-size:14px}
+  .cs-review{padding-top:18px}
+  .cs-sheet li{font-size:13px}
+}
+@media screen and (max-width:340px){
+  .cs-result>div:last-child{text-align:left;margin:0}
+  .cs-sheet :is(td,th){padding-inline:2px}
+  .cs-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  .cs-example{display:none!important}
+  @page consultation{size:A4 portrait;margin:16mm 17mm}
+  body.printing-consult{page:consultation;padding:0;margin:0}
+  body.printing-consult>:not(#app),body.printing-consult #app>:not(.cs-selected),
+  .cs-selected>.cs-offer,.cs-selected #cs-content>:not(#cs-paper){display:none!important}
+  body.printing-consult #app,body.printing-consult #cs-panel{display:block;border:0;max-width:none;margin:0;padding:0;box-shadow:none}
+  .cs-selected .cs-sheet{margin:0;max-width:none;break-inside:avoid}
+  .cs-selected .cs-result{border:1px solid var(--line)}
+  .cs-selected .cs-write{display:block;margin:23px 0 0}
+  #cs-panel .cs-write p{border-bottom:1px solid #8993a5;margin-top:11px;padding:8px 0}
+  .cs-selected .cs-sheet footer{border:0;text-align:right}
+}

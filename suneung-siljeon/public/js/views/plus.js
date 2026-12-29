@@ -1,3 +1,4 @@
+import { consultPreview } from './consult-sheet.js';
 import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { icon, pageTitle } from '../core/ui.js';
@@ -39,7 +40,7 @@ function quota(left, limit) {
 function available(first) {
   const n = statRecs().length, limit = aiCap(), used = aiUsed();
   const left = Math.max(0, limit - (Number.isSafeInteger(used) && used >= 0 ? used : 0));
-  const report = n ? [`<b>시험 ${n}회</b> 반영 · PDF 저장 가능`, 'report', '리포트 보기']
+  const report = n ? [`<b>시험 ${n}회</b> 반영 · 과목별 상담표와 PDF 저장`, 'report', '리포트 보기']
     : recs().length ? ['점수 집계에 포함된 시험이 없습니다.', 'records', '기록 확인']
     : ['채점 후 점수와 오답 구간을 확인합니다.', 'setup', '시험 설정'];
   const rows = [
@@ -60,7 +61,7 @@ function compare(first) {
   return `<table class="ptable" aria-label="무료와 플러스 이용 범위"><thead><tr><th scope="col">기능</th><th scope="col">무료</th><th scope="col">플러스</th></tr></thead><tbody>
       ${row('ai', '실전쌤', `하루 ${AI_LIMIT}회`, `하루 ${PLUS_AI}회`)}
       ${row('coach', '시험 코치', '7일에 1회', '시험마다')}
-      ${row('report', '종합 성적 리포트', '미리보기', 'PDF 저장·인쇄')}
+      ${row('report', '종합 성적 리포트', '미리보기', '과목별 상담표·PDF 인쇄')}
       ${row('weekly', '주간 공부 리포트', '이번 주', '지난주 비교')}
     </tbody></table>
     <p class="muted small">시험, 채점, 오답노트와 인쇄용 OMR은 무료입니다. 시험 코치도 실전쌤 횟수에 포함됩니다.</p>`;
@@ -95,7 +96,7 @@ export function plus() {
   const first = !open && typeof k === 'string' && age >= 0 && age < 30 * 60e3 ? k : '';
   const why = {
     ai: `실전쌤에 하루 최대 ${PLUS_AI}회 질문할 수 있습니다.`, coach: '채점할 때마다 틀린 문항과 시간 배분에 대한 코칭을 받습니다.',
-    report: '자주 틀리는 구간과 다음 시험까지 할 일을 PDF로 저장합니다.', weekly: '지난주와 공부 시간을 비교하고 다음 주 할 일을 확인합니다.',
+    report: '최근 시험에서 다시 풀 문항을 과목별 상담표로 정리합니다.', weekly: '지난주와 공부 시간을 비교하고 다음 주 할 일을 확인합니다.',
   };
   const previous = app.querySelector('.planpage');
   const focused = previous?.contains(document.activeElement) ? document.activeElement : null;
@@ -117,10 +118,11 @@ export function plus() {
         ${pro ? `<details class="plancompare"${expanded ? ' open' : ''}><summary>이용 범위 비교${icon('arrow')}</summary>${compare(first)}</details>` : ''}
       </div>
     </section>
+    ${consultPreview(previous?.querySelector('#cs-example')?.open)}
     <nav class="planaca" aria-label="이용 안내"><a class="link" href="#account" data-go="account">계정·설정</a><a class="link" href="academy.html">학원용 단체 채점</a><a class="link" href="terms.html">이용약관</a></nav>
   </div>`;
   if (focused) {
-    const next = focused.matches('summary') ? $('.plancompare summary') :
+    const next = focused.closest('#cs-example') ? $('#cs-example summary') : focused.matches('summary') ? $('.plancompare summary') :
       focused.dataset.go ? [...app.querySelectorAll('[data-go]')].find(b => b.dataset.go === focused.dataset.go) :
       focused.id && document.getElementById(focused.id);
     if (next) next.focus({ preventScroll: true });
