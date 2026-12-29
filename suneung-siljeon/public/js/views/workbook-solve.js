@@ -4,6 +4,7 @@ import { accountGuard } from '../lib/account-task.js';
 import { correctAnswer, needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
 import { repeatMisses, saveQuestions, updateQuestion, workbookData } from '../domain/workbook.js';
 import { questionSource, closeOriginal } from './workbook-original.js';
+import { printedAnswer, printedVariant, savedVariant } from '../lib/workbook-sample.js';
 import { askAI } from '../services/ai.js';
 
 const label = (item, answer) => item.choices.length ? `${answer}번 · ${item.choices[+answer-1]||''}` : answer;
@@ -30,7 +31,7 @@ function feedback(item, count) {
     <details class="wb-correct-key">
       <summary>정답 수정</summary>
       <p>저장된 정답 <b>${esc(label(item,item.answer))}</b></p>
-      <p>정답을 바꾸면 이 문제를 다시 풉니다. 이전 기록과 메모는 남고, 기존 AI 풀이는 삭제됩니다.</p>
+      <p>정답을 바꾸면 이 문제를 다시 풉니다. 이전 기록과 메모는 남고, 저장된 풀이는 지워집니다.</p>
       <label>새 정답${item.choices.length?'<small>보기 번호</small>':''}
         <input name="correction" maxlength="80" autocomplete="off" ${item.choices.length?'inputmode="numeric"':''}></label>
       <p class="wb-red" data-correct-error role="alert"></p>
@@ -122,9 +123,11 @@ export function solveWorkbook(host, ids, back) {
     form.onsubmit=async e=>{
       e.preventDefault();
       if(busy||!current()||form.hidden)return;
-      const next=recordTry(item,new FormData(form).get('mine'),today());
+      const raw=new FormData(form).get('mine');
+      const next=recordTry(item,printedAnswer(item,parent,raw),today());
       if(!next)return error('답을 입력해 주세요.');
       lock(true);
+      if(typeof raw==='string'&&raw.trim().length<=80)next.history.at(-1).mine=raw.trim();
       const success=await update(next);
       lock(false);
       if (!success) return;
@@ -186,11 +189,19 @@ export function solveWorkbook(host, ids, back) {
         out.scrollIntoView({block:'nearest'});
       };
       const variant=find('[data-variant]');
+      const prepared=printedVariant(item);
+      if(variant && prepared)variant.textContent='변형 문제 풀기';
       if (variant) variant.onclick=async()=>{
         if(!await leave())return;
         lock(true);
         try{
-          const generated=await request('variant',{...payload(),edition:crypto.randomUUID?.() || String(Date.now())},variant);
+          const known=prepared&&savedVariant(workbookData().items,item,prepared);
+          if(known){
+            queue=[known.id,...queue.filter(id=>id!==known.id)];
+            render();
+            return;
+          }
+          const generated=prepared?{question:prepared,explanation:prepared.explanation}:await request('variant',{...payload(),edition:crypto.randomUUID?.() || String(Date.now())},variant);
           if(!generated?.question||!current())return;
           const source=parent||item;
           const saved=await saveQuestions([{...generated.question,explanation:generated.explanation}],item.subject,source);

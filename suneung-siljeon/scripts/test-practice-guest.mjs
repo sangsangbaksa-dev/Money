@@ -251,7 +251,8 @@ async function practice(page, width) {
   assert.deepEqual(await summary.locator('dd').allTextContents(), [attempts + '회', variants + '회']);
   assert.deepEqual(await summary.locator('li').allTextContents(),
     practiceItems.filter(q => retried.has(q.n)).map(q => q.n + '번 · ' + q.concept));
-  assert.match(await summary.innerText(), /무료 가입 후 저장/);
+  assert.match(await summary.innerText(), /무료로 가입하면 내 문제지와 복습 기록을 저장/);
+  assert.equal(await summary.locator('a[href="handouts/math-key.pdf"]').count(),1);
   assert.ok(await page.locator('[data-problem]').isHidden());
   const signup = summary.locator('a').filter({ hasText: /가입|로그인|기록|계정|시작/ }).first();
   assert.ok(await signup.isVisible());

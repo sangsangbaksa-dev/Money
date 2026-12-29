@@ -41,7 +41,8 @@ function summary() {
     <ul>${again.map(q=>`<li>${q.n}번 · ${q.concept}</li>`).join('')}</ul>`:''}
     <div class="actions"><a class="primary" href="./#workbook" data-app>내 문제지로 시작하기</a>
     <button type="button" data-restart>처음부터 다시 풀기</button></div>
-    <p class="minor">내 문제지와 복습 기록은 무료 가입 후 저장할 수 있습니다.</p>
+    <p class="minor"><a class="sheet" href="handouts/math-key.pdf" target="_blank" rel="noopener">정답과 해설 PDF 보기</a></p>
+    <p class="minor">무료로 가입하면 내 문제지와 복습 기록을 저장할 수 있습니다.</p>
   </section>`;
   work.querySelector('[data-restart]').onclick=()=>{start();focusQuestion();};
   focusQuestion();

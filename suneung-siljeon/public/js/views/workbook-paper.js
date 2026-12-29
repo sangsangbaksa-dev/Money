@@ -1,6 +1,7 @@
 import { icon, askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
 import { savePaper } from '../lib/paper.js';
+import { printedItems, samplePDF } from '../lib/workbook-sample.js';
 import { openWorkbookPdf } from '../lib/workbook-paper.js';
 import { saveQuestions, workbookData } from '../domain/workbook.js';
 import { aiLeft, PAGES_PER_READ, readExamRange } from '../services/ai.js';
@@ -20,7 +21,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
       </label>
       <p>파일은 이 기기에서 먼저 열립니다. 이름과 수험번호는 가려 주세요.</p>
       <div class="wp-split"><button class="link" type="button" data-single>사진이나 글로 문제 추가</button>
-      <a href="practice.html" class="link">수학 6문제 미리 풀기</a></div>
+      <button class="link" type="button" data-sample>공통수학 예시 PDF 열기</button></div>
     </div>
     <div class="wp-grid" hidden>
       <div data-original></div>
@@ -36,6 +37,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
           </div>
           <p data-budget></p>
           <button type="button" class="btn pri" data-pdf-read>문항 읽기</button>
+          <button type="button" class="btn pri" data-print-start hidden>예시 문제 저장하고 풀기</button>
           <button type="button" class="link" data-direct>직접 문항과 정답 입력</button>
         </div>
         <div class="wp-progress" hidden>
@@ -94,13 +96,44 @@ export function addExamPDF(host,{done,back,single,empty}) {
     done(saved.saved.map(q=>q.id));
     if(!stored)toast('기기에 원본을 저장하지 못했습니다. 다음에 PDF를 다시 연결해 주세요.');
   };
-  const open=async file=>{
+  const previewSample=(prepared,existing)=>{
+    const remaining=prepared.filter(q=>!existing.some(x=>x.paper.n===q.n));
+    const start=find('[data-print-start]');
+    form.querySelector('.wb-fields-pair').hidden=true;
+    read.hidden=find('[data-direct]').hidden=true;
+    subject.value=subject.value||'수학'; title.value=title.value||'공통수학 미니 모의고사';
+    grid.classList.add('wp-sample');
+    find('[data-size]').textContent=title.value;
+    subject.closest('label').hidden=title.closest('label').hidden=true;
+    start.hidden=false;
+    start.textContent=remaining.length?remaining.length+'문제 저장하고 풀기':'저장한 문제 다시 풀기';
+    find('[data-budget]').textContent=remaining.length?
+      '문제와 해설을 함께 준비했습니다. AI로 파일을 전송하지 않습니다.':
+      '이미 내 문제집에 있는 문제지입니다. 이전 풀이 기록은 그대로 남습니다.';
+    start.focus({preventScroll:true});
+    start.onclick=async()=>{
+      if(!live()||busy)return;
+      if(remaining.length)err.textContent=await save(remaining)||'';
+      else {
+        const stored=existing.sort((a,b)=>a.paper.n-b.paper.n).map(q=>q.id);
+        lock(true);
+        const kept=await savePaper(doc.id,doc.rec,active);
+        if(!live())return;
+        closeOriginal();
+        done(stored);
+        if(!kept)toast('다음에 예시 PDF를 다시 연결해 주세요.');
+      }
+    };
+  };
+  const open=async (file,sample=false)=>{
     if(!file||busy||!live())return;
     err.textContent='';lock(true);label.querySelector('strong').textContent='문제지 여는 중';
     try {
       doc=await openWorkbookPdf(file);
       if(!live())return;
       viewer=originalViewer(find('[data-original]'),live,()=>ctrl?.abort());
+      const prepared=printedItems(doc);
+      if(sample&&!prepared)throw new Error('예시가 바뀌었습니다. 화면을 새로 열고 다시 시도하세요.');
       const existing=workbookData().items.filter(q=>q.paper?.id===doc.id);
       if(existing.length){title.value=existing[0].paper.title;subject.value=existing[0].subject;}
       first.max=last.max=last.value=doc.rec.pages;
@@ -109,7 +142,9 @@ export function addExamPDF(host,{done,back,single,empty}) {
       chooser.hidden=true;grid.hidden=false;host.classList.add('wp-wide');
       await viewer.open(doc.rec,1);
       if(!live())return;
-      lock(false);budget();
+      lock(false);
+      if(prepared){previewSample(prepared,existing);return;}
+      budget();
       if(matchMedia('(pointer:fine)').matches)subject.focus({preventScroll:true});
     } catch(e) {
       if(!live())return;
@@ -118,6 +153,20 @@ export function addExamPDF(host,{done,back,single,empty}) {
       label.querySelector('strong').textContent='문제지 PDF 선택';
       lock(false);
     } finally {pick.value='';}
+  };
+  find('[data-sample]').onclick=async()=>{
+    if(!live()||busy)return;
+    lock(true);err.textContent='';
+    try {
+      const res=await fetch(new URL(samplePDF,document.baseURI),{credentials:'omit',redirect:'error'});
+      if(!res.ok)throw new Error();
+      const blob=await res.blob();
+      if(!live())return;
+      lock(false);
+      await open(new File([blob],'공통수학.pdf',{type:'application/pdf'}),true);
+    } catch {
+      if(live()){lock(false);err.textContent='예시 문제지를 열지 못했습니다. 연결을 확인하고 다시 눌러 주세요.';}
+    }
   };
   pick.onchange=()=>open(pick.files[0]);
   label.ondragover=e=>{e.preventDefault();label.classList.add('wp-drag');};

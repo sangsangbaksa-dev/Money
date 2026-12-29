@@ -55,6 +55,8 @@
   .wp-scroll{max-height:37dvh;overscroll-behavior:auto}
   .wp-frame{scroll-margin-block:76px}
   .wp-grid.wp-solve .wp-scroll{max-height:40dvh}
+  .wp-grid.wp-sample .wp-scroll{max-height:clamp(130px,25dvh,285px)}
+  .wp-grid.wp-sample .wp-right{gap:8px}
 }
 @media(max-width:450px){
   .wp-add [data-choose]>.wb-file{padding:32px 12px}
