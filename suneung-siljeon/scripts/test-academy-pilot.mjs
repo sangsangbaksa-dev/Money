@@ -250,6 +250,25 @@ try {
   assert.equal(await input('seconds').inputValue(), '137.29');
   assert.equal(await input('prep').inputValue(), '27.218');
   await ready(true);
+  // 검토서를 만든 뒤 다른 입구를 통해 가상 반에 들러도 원래 탭에 결과가 남습니다.
+  for (const [width, link] of [[320, '.hero a[href*="demo=scan"]'], [768, '#fit-out a'], [1280, '.steps a[href*="demo=scan"]'], [360, '.hero a[href*="demo=parent"]']]) {
+    await viewport(width);
+    for (const key of ['mc', 'twice', 'printer']) await answer(key, 'y');
+    await page.click(link);
+    if (link.includes('demo=parent')) await page.click('[data-demotab=scan]');
+    await complete(width);
+    await privateNumbers(page);
+    await back.click();
+    await page.waitForURL(landing);
+    const title = page.locator('[data-review].ready h3:focus');
+    await title.waitFor({ timeout: 5000 });
+    assert.ok(await title.evaluate(h => h.getBoundingClientRect().top >= -1 && h.getBoundingClientRect().bottom <= innerHeight));
+    assert.equal(await input('students').inputValue(), '37');
+    assert.equal(await input('seconds').inputValue(), '137.29');
+    assert.equal(await input('prep').inputValue(), '27.218');
+    await privateNumbers(page);
+    await ready(true);
+  }
   await set({ seconds: '' });
   await page.click('#grade-time .try');
   await complete(360);

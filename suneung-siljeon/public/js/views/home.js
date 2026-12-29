@@ -43,8 +43,9 @@ export function home(options) {
   const nextCard = `<button class="card nextcard" data-go="exams"><div id="nextex"></div><span class="link">일정</span></button>`;
   app.innerHTML = `
   <header class="dash-head">
-    <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일</p><h1>오늘의 실전 연습</h1></div>
-    <div class="dash-days"><div class="start-buddy" aria-hidden="true"><img src="img/mascot/mark-256.webp" width="256" height="256" alt=""></div><button class="dash-goal" data-go="goals" data-date="${esc(dateText)}">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
+    <div><p>${now.getMonth()+1}월 ${now.getDate()}일 ${dayName(now)}요일<span class="dash-offline">오프라인</span></p><h1>오늘의 실전 연습</h1></div>
+    <div class="start-buddy" aria-hidden="true"><img src="img/mascot/mark-256.webp" width="256" height="256" alt=""></div>
+    <div class="dash-days"><button class="dash-goal" data-go="goals" data-date="${esc(dateText)}">${icon('target')}<span>${label}</span>${left ? `<b>${left}</b>` : icon('arrow')}</button>
     ${mock ? `<button class="dash-mock" data-go="exams"><span>${esc(mock.name)}</span><small>${esc(shortDay(mock.date))}${mock.plan ? ' 예정' : ''}</small><b>${mock.dday ? 'D-' + mock.dday : 'D-DAY'}</b></button>` : ''}</div>
     <button class="dash-account" data-go="account" aria-label="계정과 설정">${icon('user')}</button>
   </header>

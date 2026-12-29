@@ -68,14 +68,19 @@
 }
 @media print{
   .cs-example{display:none!important}
-  @page consultation{size:A4 portrait;margin:16mm 17mm}
+  @page consultation{size:A4 portrait;margin:14mm 17mm}
   body.printing-consult{page:consultation;padding:0;margin:0}
   body.printing-consult>:not(#app),body.printing-consult #app>:not(.cs-selected),
   .cs-selected>.cs-offer,.cs-selected #cs-content>:not(#cs-paper){display:none!important}
   body.printing-consult #app,body.printing-consult #cs-panel{display:block;border:0;max-width:none;margin:0;padding:0;box-shadow:none}
-  .cs-selected .cs-sheet{margin:0;max-width:none;break-inside:avoid}
+  /* 한글 한 글자 폭(1ic)을 기준으로, 큰 글자일 때만 인쇄 폭을 조절합니다. */
+  body.printing-consult #cs-panel{zoom:min(1,calc(13.75pt / 1ic))}
+  .cs-selected .cs-sheet{margin:0;max-width:none;break-inside:avoid;line-height:1.32}
+  .cs-selected .cs-sheet header{padding:10px 0}
+  .cs-selected .cs-sheet :is(td,th){padding-block:6px}
+  .cs-selected .cs-review{padding-top:14px}
   .cs-selected .cs-result{border:1px solid var(--line)}
-  .cs-selected .cs-write{display:block;margin:23px 0 0}
-  #cs-panel .cs-write p{border-bottom:1px solid #8993a5;margin-top:11px;padding:8px 0}
+  .cs-selected .cs-write{display:block;margin:14px 0 0}
+  #cs-panel .cs-write p{border-bottom:1px solid #8993a5;margin-top:9px;padding:6px 0}
   .cs-selected .cs-sheet footer{border:0;text-align:right}
 }

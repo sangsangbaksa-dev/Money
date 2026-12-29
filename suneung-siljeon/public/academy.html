@@ -193,14 +193,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .steps li,.rows>div,.calc .review{break-inside:avoid}
   .calc .share,.calc .watch,.calc .try{display:none}
   .review-only>:not(main),.review-only main>:not([aria-labelledby=time]),.review-only .split>:not(.calc),.review-only .calc>:not(.review){display:none}
-  .review-only .split{display:block;padding:5mm 12mm}
-  .review-only .calc{display:block}
+  .review-only .split{display:block;padding:5mm 12mm;zoom:min(1,calc(17pt / 1ic))}
+  .review-only .calc{display:block}.review-only .review :is(.hint,header,.res){line-height:1.42}
   .review-only .review dl{margin-top:6mm;padding-top:5mm}
   .review-only .review .hint{margin-top:5mm}
   .review-only .paper-guide{display:block;margin-block:7mm 5mm;padding-block:5mm;border-block:1px solid var(--line)}
-  .review-only .paper-guide p{display:grid;grid-template-columns:6em 1fr;gap:6mm}
+  .review-only .paper-guide p{display:grid;grid-template-columns:6ic minmax(0,1fr);gap:6mm}
   .review-only .paper-guide b{color:var(--ink)}
-  .review-only .review.ready{padding:8mm 0}
+  .review-only .review.ready{padding:6mm 0}
   .review-only .review h3{font-size:22pt}.review-only .review dd{font-size:19pt}
   .review-only .paper-link{display:block;white-space:pre-wrap;margin-top:8mm;font-size:11pt}
 }
@@ -303,7 +303,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <p class="hint">추가 준비는 인쇄와 정답 입력에 더 든 시간입니다. 비우면 제외합니다.</p>
     <div class="review" data-review>
       <header data-summary hidden>
-        <h3>수능실전 학원용 도입 검토서</h3>
+        <h3 tabindex="-1">수능실전 학원용 도입 검토서</h3>
         <p data-plan></p>
         <p data-method></p>
         <dl>

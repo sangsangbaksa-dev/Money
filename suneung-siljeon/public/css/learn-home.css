@@ -10,7 +10,7 @@ body[data-view=home]{
   }
 }
 /* 수능과 다음 학력평가까지 남은 날 */
-.dash-head .dash-days{order:3;flex:1 0 100%;margin:0;display:flex;gap:8px;min-width:0}
+.dash-head .dash-days{order:3;grid-column:1/-1;margin:0;display:flex;gap:8px;min-width:0}
 .dash-days .dash-mock{flex:0 1 36%;min-width:0;display:grid;justify-items:start;align-content:center;gap:1px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);text-align:left}
 .dash-mock span{font-size:13.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;word-break:keep-all}
 .dash-mock small{font-size:12px;color:var(--ink2)}
@@ -18,15 +18,17 @@ body[data-view=home]{
 @media screen and (min-width:700px){.dash-days .dash-mock{flex-basis:28%;padding:14px 22px}.dash-mock span{font-size:16px}.dash-mock small{font-size:13px}.dash-mock b{font-size:32px}}
 
 /* 머리말: 날짜와 제목 한 줄, 그 아래 D-day 띠. 입시 사이트처럼 남은 날이 먼저 보여요 */
-body[data-view=home] .dash-head{flex-wrap:wrap;gap:12px 10px;margin-bottom:14px}
-body[data-view=home] .dash-head p{color:var(--ink2);font-weight:650;font-size:13px;margin:0 0 2px}
+body[data-view=home] .dash-head{container:home-head / inline-size;display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;margin-bottom:12px}
+body[data-view=home] .dash-head>div{min-width:0;margin:0}
+.dash-head .dash-offline{display:none}
+body[data-view=home] .dash-head p{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;color:var(--ink2);font-weight:650;font-size:13px;margin:0 0 2px}
 body[data-view=home] .dash-head h1{font-weight:850;font-size:24px}
 body[data-view=home] .dash-account{width:44px}
 body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 12px;justify-content:stretch;min-height:68px;padding:12px 20px;text-align:left;color:var(--bg);background:var(--mark);border:0;border-radius:var(--r)}
 .dash-goal>.ic:first-child{display:none}
-.dash-goal span{grid-area:1/1;font-size:16px;font-weight:750;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.dash-goal span{grid-area:1/1;white-space:normal;overflow:visible;font-size:16px;font-weight:750;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .dash-goal::after{content:attr(data-date);grid-area:2/1;font-size:12.5px;font-weight:550;opacity:.75;line-height:1.3}
-.dash-goal b{grid-area:1/2/3/3;font-size:40px;line-height:1;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dash-goal b{grid-area:1/2/3/3;font-size:40px;line-height:1.16;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dash-goal>.ic:last-child:not(:first-child){grid-area:1/2/3/3;width:20px;height:20px}
 @media(prefers-color-scheme:dark){body[data-view=home] .dash-goal{background:var(--soft);color:var(--ink)}}
 @media screen and (min-width:700px){
@@ -45,12 +47,11 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 .learn-label .ic{width:16px;height:16px;flex:none}
 .next-row h2{margin:2px 0;font-size:19px;line-height:1.35;font-weight:800;letter-spacing:-.03em;overflow-wrap:anywhere}
 .learn-detail{font-size:14px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
-.next-row #now-go{flex:none;min-height:46px;padding:8px 18px;border:1.5px solid var(--mark);border-radius:12px;color:var(--ink);font-size:15px;font-weight:750}
+.next-row #now-go{flex:none;max-width:100%;overflow-wrap:anywhere;min-height:46px;padding:8px 12px;border:1.5px solid var(--mark);border-radius:12px;color:var(--ink);font-size:15px;font-weight:750}
 
 /* 시험 고르고 바로 시작. 고른 과목은 답안지처럼 까맣게 칠합니다 */
-.start-panel{margin-bottom:var(--gap);padding:20px 16px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--sh2)}
-.dash-days{position:relative}
-.start-buddy{position:absolute;bottom:calc(100% - 7px);right:56px;width:78px;height:78px}
+.start-panel{container:home-choices / inline-size;margin-bottom:var(--gap);padding:16px 16px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--sh2)}
+.start-buddy{position:relative;width:clamp(42px,15vw,54px);aspect-ratio:1}
 .start-buddy img,.start-buddy .m3d{display:block;width:100%;height:100%;object-fit:contain}
 .start-buddy .m3d{position:absolute;inset:0;cursor:pointer;touch-action:manipulation}
 .start-cap{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:12px}
@@ -58,7 +59,7 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 .start-cap p{margin:0;font-size:13px;color:var(--ink2)}
 .start-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
 .start-picks button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;min-width:0}
-.start-picks i{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1.5px solid var(--omrred);border-radius:50%;color:var(--omrred);font-style:normal;font-size:13px;font-weight:700;transition:background .12s,border-color .12s,color .12s}
+.start-picks i{flex:none;display:grid;place-items:center;width:max(34px,2.5ch);aspect-ratio:1;line-height:1.1;border:1.5px solid var(--omrred);border-radius:50%;color:var(--omrred);font-style:normal;font-size:13px;font-weight:700;transition:background .12s,border-color .12s,color .12s}
 .start-picks button[aria-pressed=true] i{background:var(--mark);border-color:var(--mark);color:var(--mark)}
 .start-picks span{min-width:0}
 .start-picks b,.start-picks small{display:block;line-height:1.35}
@@ -66,9 +67,9 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 .start-picks button[aria-pressed=true] b{font-weight:850}
 .start-picks small{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .start-picks button:focus-visible{outline:3px solid var(--acctx);outline-offset:-3px;border-radius:10px}
-.start-go{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:14px}
+.start-go{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
 .start-mode{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}
-.start-mode label{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 112px;min-height:46px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink2);font-size:15px;font-weight:600}
+.start-mode label{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 8em;min-height:46px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink2);font-size:15px;font-weight:600}
 .start-mode input{width:18px;height:18px;flex:none;padding:0;margin:0;accent-color:var(--accbtn)}
 .start-mode label:has(:checked){background:var(--accsoft);border-color:var(--acctx);color:var(--acctx);font-weight:800}
 .start-mode label:has(:focus-visible){outline:2px solid var(--acctx);outline-offset:2px}
@@ -78,7 +79,7 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 .start-go .link{min-height:44px}
 @media screen and (min-width:700px){
   .start-panel{padding:24px 26px 16px}
-  .start-buddy{right:64px;width:104px;height:104px;bottom:calc(100% - 9px)}
+  .start-buddy{width:66px}
   .start-cap h2{font-size:26px}
   .start-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
   .start-picks button{min-height:72px}
@@ -89,7 +90,7 @@ body[data-view=home] .dash-goal{flex:1 1 0;display:grid;grid-template-columns:mi
 }
 
 /* 오늘 수치 세 칸 */
-body[data-view=home] .dash-stats{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:var(--sh);margin-bottom:var(--gap)}
+body[data-view=home] .dash-stats{container:home-stats / inline-size;grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:var(--sh);margin-bottom:var(--gap)}
 body[data-view=home] .dash-stats button{min-height:52px}
 body[data-view=home] .dash-stats button+button{border-left:1px solid var(--line)}
 body[data-view=home] .dash-stats b{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
@@ -101,7 +102,13 @@ body[data-view=home] .dash-grid>.card{border:0;border-radius:0;box-shadow:none;b
 body[data-view=home] .dash-grid>.card+.card{border-top:1px solid var(--line)}
 @media screen and (min-width:700px){body[data-view=home] .dash-grid>.card+.card{border-top:0;border-left:1px solid var(--line)}}
 body[data-view=home] .dash-grid .nextcard::before{display:none}
-body[data-view=home] .dash-grid .nextcard{padding-left:22px}
+body[data-view=home] .dash-grid .nextcard{padding-left:22px;flex-wrap:wrap}
+body[data-view=home] .dash-grid :is(.nextex b,.nextex .muted){white-space:normal;overflow-wrap:anywhere}
+body[data-view=home] :is(.dash-title,.dash-total){flex-wrap:wrap;gap:4px 8px}
+body[data-view=home] :is(.dash-title,.dash-total) .link{flex:none;max-width:100%}
+body[data-view=home] .dash-week button{min-width:0;grid-template-columns:minmax(0,1fr)}
+body[data-view=home] .dash-week small{max-width:100%;overflow-wrap:anywhere;line-height:1.25}
+body[data-view=home] .dash-grid .goalrow :is(span,b){white-space:normal;overflow-wrap:anywhere}
 body[data-view=home] #task-add input{border-color:var(--line)}
 body[data-view=home] #task-add button{background:var(--mark);color:var(--bg)}
 body[data-view=home] #task-count{font-variant-numeric:tabular-nums}
@@ -129,6 +136,17 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
 }
 
 @media screen and (max-width:500px){
+  .start-cap{margin-bottom:8px}
+  .start-picks button{min-height:56px;padding-block:7px}
+  body[data-view=home] .next-row{container:home-next / inline-size;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 14px}
+  body[data-view=home] .next-row>div{display:contents}
+  body[data-view=home] .next-row h2{margin:0;grid-column:1}
+  body[data-view=home] .next-row .learn-detail{grid-column:1/-1}
+  body[data-view=home] .next-row #now-go{grid-area:1/2/3/3}
+  @container home-next (max-width:26ch){
+    body[data-view=home] .next-row :is(.learn-label,h2){grid-column:1/-1}
+    body[data-view=home] .next-row #now-go{grid-area:auto/1/auto/-1;justify-self:start;margin-top:6px}
+  }
   body[data-view=home] .dash-goal{padding:12px 14px}
   .dash-goal b{font-size:32px}
   .learn-label{font-size:13px}
@@ -152,13 +170,67 @@ body[data-view=home] .dash-week.learn-empty [aria-pressed=true] i{background:var
   body[data-view=home] #app{--px:8px}
   body[data-view=home] .dash-goal{padding:10px 12px}
   .dash-goal span,.learn-label span{white-space:normal;overflow-wrap:anywhere;max-width:100%}
-  body[data-view=home] :is(.dash-title,.dash-total){flex-wrap:wrap;gap:4px 8px}
   body[data-view=home] .dash-stats b{font-size:16px}
   body[data-view=home] .dash-grid>.card{padding:12px 9px}
-  .dash-week{margin-inline:-5px;gap:0}
+  body[data-view=home] .dash-week{margin-inline:-5px;gap:0}
+  body[data-view=home] .dash-grid .goalrow{grid-template-columns:minmax(0,1fr) auto}
+  body[data-view=home] .dash-grid .goalrow .meter{grid-row:2;grid-column:1/-1}
   .dash-week small{font-size:11px}
-  body[data-view=home] .dash-grid .nextcard{flex-wrap:wrap}
-  .dash-grid .nextex b{white-space:normal;overflow-wrap:anywhere}
+}
+
+/* 글자를 키우면 화면 너비가 같아도 각 카드 안에서 줄바꿈합니다. */
+@container home-head (max-width:37ch){
+  .dash-head .dash-days{display:grid;grid-template-columns:minmax(0,1fr)}
+  .dash-days .dash-mock{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px}
+}
+@container home-head (max-width:30ch){
+  body[data-view=home] .dash-head>div:first-child{display:contents}
+  body[data-view=home] .dash-head p{grid-column:1/-1}
+  body[data-view=home] .dash-head h1{min-width:0;overflow-wrap:anywhere}
+}
+@container home-head (max-width:18ch){
+  body[data-view=home] .dash-goal{grid-template-columns:minmax(0,1fr)}
+  .dash-goal b{grid-area:3/1;white-space:normal;overflow-wrap:anywhere}
+  .start-buddy{display:none}
+  body[data-view=home] .dash-account{grid-column:3}
+}
+@container home-choices (max-width:59ch){.start-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container home-choices (max-width:28ch){.start-picks{grid-template-columns:minmax(0,1fr)}}
+@container home-stats (max-width:25ch){
+  body[data-view=home] .dash-stats button{grid-column:1/-1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;padding:4px 10px}
+  body[data-view=home] .dash-stats button+button{border-left:0;border-top:1px solid var(--line)}
+}
+
+/* 고정 메뉴 바깥에 떠 있던 오프라인 안내는 휴대폰·태블릿의 날짜 옆에 둡니다. */
+@media screen and (max-width:999px){
+  body.offline[data-view=home] #tabs::before{content:none}
+  body.offline[data-view=home] .dash-offline{display:inline-block;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:12px;background:var(--ink2);color:var(--card)}
+}
+@media screen and (max-width:699px){
+  body[data-view=home] #tabs{container:home-tabs / inline-size;flex-wrap:wrap;font-size:11px}
+  body[data-view=home] #app{padding-bottom:calc(max(112px,12ch) + env(safe-area-inset-bottom))}
+  body[data-view=home] #app :focus-visible{scroll-margin-bottom:max(32px,6ch)}
+  @container home-tabs (max-width:45ch){
+    body[data-view=home] #tabs a{flex:1 0 30%;min-height:44px;line-height:1.25;text-align:center}
+    body[data-view=home] #tabs a.on{background:var(--accsoft)}
+    body[data-view=home] #tabs a span{white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
+    body[data-view=home] #tabs a .ic,body[data-view=home] #tabs[data-i]::after{display:none}
+  }
+  @container home-tabs (max-width:11ch){
+    body[data-view=home] #tabs a{flex-basis:46%}
+  }
+}
+@media screen and (max-width:259px){
+  body[data-view=home] #app{padding-bottom:calc(max(132px,14ch) + env(safe-area-inset-bottom))}
+  body[data-view=home] #task-list:has(>p:only-child){max-height:none}
+  body[data-view=home] .dash-week{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:8px}
+}
+@media screen and (min-width:700px){
+  body[data-view=home] #tabs a{height:auto;min-height:var(--step,52px);white-space:normal}
+  body[data-view=home] #tabs a span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;line-height:1.25}
+}
+@media screen and (min-width:700px) and (max-width:999px){
+  body[data-view=home] #tabs a span{word-break:normal;text-align:center}
 }
 
 /* 도구 모음: 묶음마다 한 면, 도구는 가로줄로만 나눠요 */

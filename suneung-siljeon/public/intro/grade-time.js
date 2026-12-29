@@ -184,7 +184,10 @@ function reviewReturn(ready) {
     if (!nav?.currentEntry || !nav.updateCurrentEntry) return;
     const state = nav.currentEntry.getState();
     if (ready && state == null) nav.updateCurrentEntry({ state: 'md-grade-ready' });
-    if (!ready && state === 'md-grade-ready') nav.updateCurrentEntry({ state: null });
+    if (!ready && state === 'md-grade-ready') {
+      nav.updateCurrentEntry({ state: null });
+      return true;
+    }
   } catch { /* 지원하지 않으면 기본 링크를 씁니다. */ }
 }
 
@@ -231,12 +234,24 @@ export function wireGradeTime(form, checkUpdate) {
   }));
   form.addEventListener('input', show);
   form.addEventListener('submit', e => e.preventDefault());
-  if (form.ownerDocument) {
-    form.querySelector('.try')?.addEventListener('click', e => {
+  const doc = form.ownerDocument;
+  if (doc) {
+    // 학원 소개 어디에서 예시 반을 열어도 같은 탭의 완성된 검토서로 돌아옵니다.
+    doc.addEventListener('click', e => {
+      const link = e.target.closest?.('a[href$="#acdemo"]');
+      if (!link || link.target || link.origin !== doc.location.origin) return;
       if (!e.defaultPrevented && !e.button && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey)
         reviewReturn(form.querySelector('[data-review]')?.classList.contains('ready'));
     });
-    form.ownerDocument.defaultView.addEventListener('pageshow', () => { reviewReturn(false); show(); });
+    doc.defaultView.addEventListener('pageshow', () => {
+      const returning = reviewReturn(false);
+      show();
+      if (returning) doc.defaultView.requestAnimationFrame(() => {
+        const title = form.querySelector('[data-review].ready h3');
+        title?.focus({ preventScroll: true });
+        title?.scrollIntoView({ block: 'start' });
+      });
+    });
   }
   show();
   return running;
