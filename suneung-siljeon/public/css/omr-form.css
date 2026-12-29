@@ -141,3 +141,8 @@
 
 /* 옮겨 적기 전에는 답안지의 왼쪽(인적사항)만 보입니다. */
 .omr.sheet.real.identity-only{--p:calc(100cqw / 440);aspect-ratio:440/1020!important;width:min(100%,520px)!important;margin:auto}
+
+/* Windows 고대비에서도 선택한 답과 빈 답을 구별합니다. 인쇄 색상은 그대로 둡니다. */
+@media screen and (forced-colors:active){
+  .real.sheet .b.on{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;box-shadow:inset 0 0 0 1px HighlightText}
+}
