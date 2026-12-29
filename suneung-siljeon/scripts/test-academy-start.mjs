@@ -19,7 +19,7 @@ try {
   assert.ok(await page.locator('img').evaluate(el=>el.naturalWidth>0));
   const links=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>[a.href,a.target,a.rel]));
   const local=links.filter(([url])=>url.startsWith('file:'));
-  assert.equal(local.length,process.argv[2]?7:6);
+  assert.equal(local.length,process.argv[2]?10:9);
   for (const [url,where,rel] of links) {
     if(url.startsWith('file:')) await access(new URL(url));
     else {

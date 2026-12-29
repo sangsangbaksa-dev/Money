@@ -7,11 +7,11 @@ import { join, resolve, dirname } from 'node:path';
 import assert from 'node:assert/strict';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
-const docs = ['academy-proposal','academy-economics','ai-cost'].flatMap(n =>
+const docs = ['academy-proposal','academy-economics','ai-cost','ai-totals','contact-prep'].flatMap(n =>
   ['html','css','js'].map(ext => 'docs/' + n + '.' + ext));
 const files = [
   ...docs, 'docs/academy-start.css', 'docs/academy-week.html', 'docs/academy-week.css',
-  'public/handouts/math-practice.pdf', 'public/icons/lockup.svg',
+  'public/handouts/math-practice.pdf', 'public/handouts/math-key.pdf', 'public/icons/lockup.svg',
 ];
 export async function assemble(target) {
   // 기존 운영 기록이나 인쇄물을 덮어쓰지 않는다.
@@ -26,7 +26,7 @@ export async function assemble(target) {
 
   const start = (await readFile(join(here,'docs/academy-start.html'),'utf8'))
     .replaceAll('../public/','public/')
-    .replace(/((?:href|src)=")((?:academy-|ai-cost)[^"]+)/g,'$1docs/$2')
+    .replace(/((?:href|src)=")((?:academy-|ai-cost|ai-totals|contact-prep)[^"]+)/g,'$1docs/$2')
     .replace('docs/academy-week.html">선생님용 일주일 비교표<span>인쇄용','docs/academy-week.pdf">선생님용 일주일 비교표<span>PDF · 1쪽')
     .replace('직접 입력</span></a></li>', '직접 입력</span></a></li>\n        <li><a href="docs/academy-trial.pdf">시범 자료 인쇄하기<span>PDF · 2쪽</span></a></li>');
   await writeFile(join(out,'시작.html'),start,{flag:'wx'});
@@ -48,7 +48,7 @@ export async function assemble(target) {
     await page.goto(new URL('시작.html',root).href);
     const links = await page.locator('a').evaluateAll(els=>els.map(a=>a.href));
     const local = links.filter(x=>x.startsWith(root));
-    assert.equal(local.length,7);
+    assert.equal(local.length,10);
     assert.ok(links.every(x=>x.startsWith(root)||x.startsWith('https://')));
     for(const url of local){
       const body = await readFile(fileURLToPath(url));
@@ -62,7 +62,7 @@ export async function assemble(target) {
     }
     assert.deepEqual(issues,[]);
   } finally {await browser.close();}
-  console.log('ACADEMY BUNDLE OK · 시작.html · 도구 4개 · 인쇄 파일 3개');
+  console.log('ACADEMY BUNDLE OK · 시작.html · 도구 6개 · 인쇄 파일 4개');
 }
 
 if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

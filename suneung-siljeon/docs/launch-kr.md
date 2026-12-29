@@ -7,9 +7,9 @@
 | 순서 | 할 일 | 확인 자료 |
 | --- | --- | --- |
 | 1 | 국내 판매 주체, 사업장, 실제 영업 내용과 과세 유형을 정한다. 업종은 관할 세무서에 확인하고 신청한다. | [국세청 사업자등록 안내](https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7776&mi=2444), [홈택스](https://www.hometax.go.kr/) |
-| 2 | 업무용 이메일과 공개할 상호, 연락처를 마련한다. 학원 문의를 받을 주소가 필요하면 본인이 관리하는 접수 창구를 정한다. | [공개 정보 입력 파일](../public/intro/contact.js) |
+| 2 | 업무용 이메일과 공개할 상호, 연락처를 마련한다. 학원 문의를 받을 주소가 필요하면 본인이 관리하는 접수 창구를 정한다. | [공개 연락처 준비](contact-prep.html), [입력 파일](../public/intro/contact.js) |
 | 3 | 판매 상대방과 계약 방식에 따라 통신판매업 신고 대상과 면제 여부를 관할 시·군·구에서 확인하고, 해당하면 신고한다. 학원 내 서비스 공급과 학생에게 직접 판매하는 경우를 구분한다. | [정부24 통신판매업 신고](https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006), [전자상거래법 제12조](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031806243) |
-| 4 | 판매나 영업에 쓰기 전에 상업 이용이 가능한 호스팅을 확정한다. 현재 Vercel Hobby의 허용 범위는 개인 또는 비상업적 이용이다. | [Vercel 약관 제4절](https://vercel.com/legal/terms) |
+| 4 | 판매나 영업에 쓰기 전에 상업 이용이 가능한 호스팅을 확정한다. 현재 Vercel Hobby의 허용 범위는 개인 또는 비상업적 이용이다. | [Vercel 약관 제4절](https://vercel.com/legal/terms), [호스팅 검토](hosting-kr.md) |
 | 5 | 첫 상품의 대상, 이용 기간, 정원, 총액과 세금, 지원 범위, 해지·환불 기준을 정한다. 운영 주체, 정산 계좌와 필요한 증빙을 결제사에 제출한다. | [토스페이먼츠 연동 안내](https://docs.tosspayments.com/guides/v2/payment-window/integration), [계약 전 표시 사항](https://law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1022342377), [청약철회 관련 조항](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031805835) |
 | 6 | 학원과 개인정보 처리 역할을 정하고, 실제 처리 국가·위탁 범위·보유 기간·문의처와 미성년자 보호 절차를 검토한다. 실제 학생 자료를 받기 전에 처리방침과 계약에 반영한다. | [개인정보 보호법 제28조의8](https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1029332483), [OpenAI 미성년자 보호 지침](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance) |
 
@@ -20,7 +20,7 @@
 [시범 운영 순서와 자료 모음](academy-start.html)에서 도구를 연다. 인쇄용 QR과 PDF를 묶으려면 Playwright의 Chromium과 한글 글꼴이 있는 환경에서 저장소 루트에서 `node suneung-siljeon/scripts/academy-bundle.mjs 새폴더경로`를 실행한다. 생성한 폴더의 `시작.html`을 연다. 입력한 값은 파일에 저장되지 않는다. 운영 비용과 가격 분석은 외부에 공유하지 않는다.
 
 1. 원장과 [공통수학 6문제](https://suneungsiljeon.vercel.app/practice.html)를 열고 한 문제를 일부러 틀려 본다. 변형 문제를 풀고 원래 문제에 돌아가는 과정을 같이 본다. 누구나 가입 없이 이용할 수 있고 체험 답안은 저장하지 않는다.
-2. [같은 문제지 PDF](../public/handouts/math-practice.pdf)를 출력하거나 기기에서 연다. 파일을 읽는 기능을 시연할 때는 권리가 있는 이 자료만 쓰고, 화면에 표시된 전송 범위와 비용을 확인한 뒤 시작한다. 체험 문제와 풀이 자체는 미리 만들었다.
+2. [같은 문제지 PDF](../public/handouts/math-practice.pdf)를 출력하거나 기기에서 연다. 내 문제집에서 원본과 동일한 예시 PDF를 열면 미리 만든 문제와 해설이 연결된다. 이때 AI 판독 횟수를 쓰지 않는다. [정답표와 해설 PDF](../public/handouts/math-key.pdf)는 인쇄해 따로 나눠 준다.
 3. [일주일 비교표](academy-week.html)를 출력해 같은 수량의 답안지를 처리하는 데 걸린 시간과 재작업 횟수를 기록한다. 학생 이름과 실제 답안을 수집하지 않는다.
 
 ## 비용을 쓰기 전에 확인할 두 숫자
@@ -32,7 +32,7 @@
 
 ## OpenAI 사용료 확인
 
-[한 달 AI 원가 계산기](ai-cost.html)에 모델별 사용량과 가격, 환율을 입력한다. 크레딧을 뺀 정규 요금으로 서비스 원가를 잡는다.
+[사용량 집계 도구](ai-totals.html)로 월별로 분리한 다섯 항목의 집계 기록만 더한다. 운영 로그 원문이나 이용자 자료를 넣지 않는다. [한 달 AI 원가 계산기](ai-cost.html)에 모델별 사용량과 가격, 환율을 입력한다. 크레딧을 뺀 정규 요금으로 서비스 원가를 잡는다.
 
 - [혜택 설명](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)에서 본인 플랜과 선택한 API 조직을 확인한다. 대상 Pro 월 100달러 플랜의 한 결제 기간 혜택은 최대 100달러이며 첫 지급액은 남은 기간에 따라 달라진다. Codex 주간 잔량과 별개다.
 - [결제 내역과 크레딧](https://platform.openai.com/settings/organization/billing/overview)과 [프로젝트 사용량](https://platform.openai.com/usage)을 함께 확인한다. 프로모션 사용 후 구매 잔액이 있으면 계속 사용될 수 있다. 추가 지출을 원하지 않으면 결제수단과 자동 충전, 조직의 유료 잔액을 먼저 확인한다. API 키 발급과 모델 접근 확인만으로는 혜택 적용을 증명할 수 없다.

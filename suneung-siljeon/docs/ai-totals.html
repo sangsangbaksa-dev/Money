@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AI 사용량 집계 · 수능실전 운영자용</title>
+<link rel="stylesheet" href="ai-cost.css">
+<link rel="stylesheet" href="ai-totals.css">
+<script defer src="ai-totals.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="../public/icons/lockup.svg" alt="수능실전"><span>운영자용</span></div>
+    <nav aria-label="집계 도구">
+      <button type="button" id="example" aria-pressed="false" disabled>가상 예시 보기</button>
+      <button type="button" id="clear" disabled>집계 지우기</button>
+    </nav>
+  </header>
+  <div class="heading"><h1>AI 사용량 집계</h1><span id="mode">기기에서만 처리</span></div>
+  <p class="lead">한 달 동안 사용한 모델별 호출 수와 평균 토큰을 계산합니다. 사용 권한이 있는 자료에서 기간을 먼저 정하고, 업무와 모델별로 미리 집계한 숫자만 준비하세요.</p>
+
+  <section class="entry" aria-labelledby="source-title">
+    <h2 id="source-title"><label for="source">월 집계 자료 붙여넣기</label></h2>
+    <p class="warning" id="warning">운영 로그 원본, 질문과 답변, IP 주소, 개인정보, 비밀 키는 붙여넣지 마세요.</p>
+    <textarea id="source" rows="2" aria-describedby="warning instructions limit notice" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" disabled
+      placeholder="월 집계 JSON 붙여넣기"></textarea>
+    <p class="hint" id="instructions">한 줄에 JSON 하나씩, 모든 줄을 한 번에 붙여넣으세요. 원문은 즉시 검사한 뒤 비우며 저장·전송하지 않습니다. 새 자료를 붙이면 이전 집계는 사라집니다.</p>
+    <details id="format">
+      <summary>입력 형식과 가상 예시</summary>
+      <p>업무 코드(kind), 모델명(model), 호출 수(calls), 입력 토큰 합계(in), 출력 토큰 합계(out)만 받습니다. 출력에는 추론 토큰이 포함됩니다.</p>
+      <code>{"kind":"readset","model":"gpt-6-luna","calls":4,"in":12000,"out":2400}</code>
+      <p id="limit">호출 수는 1 이상, 토큰 합계는 0 이상인 정수입니다. 숫자에 쉼표나 따옴표를 쓰지 마세요. 한 줄 256자, 전체 10,000줄과 100만 자까지 읽습니다.</p>
+      <p>기본 모델은 gpt-6-luna와 gpt-6.2-sol입니다. gpt-6.1-terra와 gpt-6.3-astra 사용량은 따로 보여 줍니다.</p>
+      <p>요청 번호가 없어 내용이 같은 줄도 모두 더합니다. 서로 겹치지 않는 자료를 준비하세요.</p>
+      <details id="known"><summary>허용하는 업무 코드 보기</summary></details>
+    </details>
+  </section>
+  <p id="offline" role="alert">집계 기능을 불러오지 못했습니다. 같은 폴더에 ai-totals.js 파일이 있는지 확인하세요.</p>
+  <p id="notice" role="status" aria-atomic="true"></p>
+  <section id="report" aria-label="집계 결과" hidden>
+    <div class="summary">
+      <h2 id="report-title">전체 모델 합계</h2>
+      <div class="totals">
+        <div><span>호출 수</span><strong id="calls"></strong></div>
+        <div><span>입력 토큰</span><strong id="in"></strong></div>
+        <div><span>출력 토큰</span><strong id="out"></strong></div>
+      </div>
+    </div>
+    <div class="section-head">
+      <h2>모델별 사용량</h2>
+      <a href="ai-cost.html" target="_blank" rel="noopener noreferrer">원가 계산기 열기 ↗</a>
+    </div>
+    <p class="hint">계산기에서 모델과 요청 구간이 일치하는 세 값만 옮기세요. 모든 업무가 포함되므로 업무별 수치를 다시 더하지 마세요.</p>
+    <div id="models"></div>
+  </section>
+
+  <footer>
+    <h2>집계를 읽는 법</h2>
+    <p>다섯 항목에는 날짜나 사용자·학원 정보가 없습니다. 이 화면에서 월별, 개인별, 기관별로 나눌 수 없습니다.</p>
+    <p>토큰 합계를 호출 수로 나눈 평균은 소수점 아래 여섯 자리까지 반올림합니다. 한 건의 입력이 272,000토큰을 넘으면 긴 요청입니다.</p>
+    <p>판독에는 문제지와 답안지 읽기, 풀이·변형에는 문항 풀이와 유사 문제 만들기를 모았습니다. 나머지 작업은 기타에 포함됩니다.</p>
+    <p>호출에 실패하면 토큰 수가 0으로 남을 수 있습니다. 프로모션이나 크레딧 적용 여부, 계정 잔액과 공식 청구액은 확인할 수 없습니다.</p>
+  </footer>
+</main>
+</body>
+</html>
