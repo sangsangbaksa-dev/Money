@@ -160,7 +160,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/academy-types.js` | 188 | qtexts, tagField, readTagLines, wireTagField, keepTexts, typeHtml, stems, wireType | core/store, core/ui, core/util, lib/paper, services/ai, domain/academy |
 | `views/academy.js` | 319 | resetAcademy, SAMPLE, academy, nextExamHtml | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-paste, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
 | `views/account-settings.js` | 125 | settings, bindSettings | exam/draft, lib/note-memo-recovery, core/store, core/state, core/router, core/ui, core/util, lib/account, lib/account-task, services/ai, lib/paper, core/theme, exam/resume |
-| `views/account.js` | 327 | account, authMsg | core/router, core/ui, core/util, lib/account, core/entry, widgets/mascot3d, views/account-settings |
+| `views/account.js` | 328 | account, authMsg | core/router, core/ui, core/util, lib/account, core/entry, widgets/mascot3d, views/account-settings |
 | `views/ai-hub.js` | 51 | aiToolFields, aiHub | core/store, core/ui, core/util, domain/model, services/ai, services/followup, views/records, views/photo, views/study |
 | `views/card-library.js` | 279 | oldWords, planBulk, cardBottom, showBulkResult, deckBar, bindCardChoices, rememberDrafts, editingChanged, pendingCardEdits, resumeCardDraft, cardLibrary, unchanged, editedFields, focusCardFace | core/util, domain/cardquiz, domain/model |
 | `views/card-quiz.js` | 245 | cardFace, endQuiz, quizTab, bindQuiz | core/router, core/store, core/ui, core/util, domain/cardquiz, lib/account-task, views/card-library |
@@ -198,7 +198,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/workbook-add.js` | 153 | addToWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, exam/scan, services/ai |
 | `views/workbook-entry.js` | 16 | workbookEntry | domain/workbook, core/ui, core/util |
 | `views/workbook-original.js` | 129 | closeOriginal, originalViewer, questionSource | core/router, core/ui, lib/paper, lib/workbook-paper, services/ai |
-| `views/workbook-paper.js` | 191 | addExamPDF | core/ui, lib/account-task, lib/paper, lib/workbook-paper, domain/workbook, services/ai, views/workbook-original, views/workbook-verify |
+| `views/workbook-paper.js` | 192 | addExamPDF | core/ui, lib/account-task, lib/paper, lib/workbook-paper, domain/workbook, services/ai, views/workbook-original, views/workbook-verify |
 | `views/workbook-solve.js` | 208 | solveWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-original, services/ai |
 | `views/workbook-verify.js` | 149 | verifyPages | core/util, lib/workbook, lib/workbook-paper |
 | `views/workbook.js` | 155 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-add, views/workbook-paper, views/workbook-original, lib/paper, views/workbook-solve |

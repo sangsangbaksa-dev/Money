@@ -19,7 +19,8 @@ export function addExamPDF(host,{done,back,single,empty}) {
         <input type="file" name="paper" accept="application/pdf,.pdf">
       </label>
       <p>파일은 이 기기에서 먼저 열립니다. 이름과 수험번호는 가려 주세요.</p>
-      <button class="link" type="button" data-single>사진이나 글로 문제 추가하기</button>
+      <div class="wp-split"><button class="link" type="button" data-single>사진이나 글로 문제 추가</button>
+      <a href="practice.html" class="link">수학 6문제 미리 풀기</a></div>
     </div>
     <div class="wp-grid" hidden>
       <div data-original></div>

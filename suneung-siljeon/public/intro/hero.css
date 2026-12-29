@@ -10,6 +10,9 @@
 .ghost svg{color:var(--accent);flex:none}
 .ghost[aria-pressed=false] .stop,.ghost[aria-pressed=true] .play{display:none}
 .hero .fine{margin-top:14px;font-size:15px}
+.trial-start a{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-weight:640;color:var(--accent)}
+.trial-start a:hover{text-decoration:underline;text-underline-offset:4px}
+.trial-start [role=status]:not(:empty)+a{display:none}
 .shortcuts{display:flex;align-items:center;flex-wrap:wrap;margin-top:22px;border-top:1px solid var(--line);padding-top:10px;max-width:27em}
 .shortcuts a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:640;color:var(--secondary)}
 .shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(9px,1.3vw,20px)}

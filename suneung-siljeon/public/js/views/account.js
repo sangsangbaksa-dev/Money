@@ -46,6 +46,7 @@ const LOGO = {
 const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
 function accessGuide(academy) {
+  if(!academy&&accessView()==='workbook')return {href:'practice.html',title:'수학 6문제 미리 풀기',text:'가입 없이 풀이와 오답 복습 체험',feature:'문제지 PDF로 연습하기'};
   return academy ? { href: 'academy.html', title: '학원용 안내', text: '가입 없이 예시 반 둘러보기', feature: '반별 채점과 성적표' }
     : { href: '2028.html', title: '2028 시간표', text: '가입 없이 과목별 종료 시각 확인', feature: 'OMR 채점과 오답노트' };
 }

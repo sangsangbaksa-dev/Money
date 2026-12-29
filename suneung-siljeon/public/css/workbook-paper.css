@@ -9,7 +9,8 @@
 .wp-add [data-choose]>.wb-file{padding:clamp(30px,6vw,60px) 18px;background:var(--rail);border:1px dashed var(--line)}
 .wp-add [data-choose]>.wb-file:is(:hover,:focus-within,.wp-drag){border-color:var(--acc);background:var(--accl)}
 .wp-add [data-choose]>.wb-file .ic{height:34px;width:34px}
-.wp-add [data-choose]>.link{justify-self:center;font-size:15px}
+.wp-add [data-choose] .wp-split{border-top:1px solid var(--line);padding-top:10px}
+.wp-add [data-choose] .wp-split .link{display:flex;align-items:center;font-size:15px;text-decoration:none;font-weight:630;color:var(--acc)}
 .wp-grid{display:grid;gap:clamp(20px,2.4vw,32px);grid-template-columns:minmax(0,1.2fr) minmax(282px,1fr);align-items:start}
 .wp-grid [data-original]{min-width:0;position:sticky;top:72px}
 .wp-grid :is(.wb-problem,.wp-right){min-width:0}

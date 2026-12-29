@@ -187,11 +187,17 @@ t('골라 둔 파일이 있으면 화면을 다시 그리지 않고, 날이 바�
   let day = '2026-12-23', where = 'home', fields = [], dlg = null, drawn = 0, leave;
   const doc = { activeElement: null, visibilityState: 'visible' };
   const { typing, newDay } = new Function('document', '$', '$$', 'today', 'view', 'render', 'onNavigate',
-    [mainLine('unsent'), mainLine('typing'), mainLine('homeDay'), 'onNavigate(() => { homeDay = today(); });', mainLine('newDay'), 'return { typing, newDay };'].join('\n'))(
+    [mainLine('unsent'), mainLine('editingBook'), mainLine('typing'), mainLine('homeDay'), 'onNavigate(() => { homeDay = today(); });', mainLine('newDay'), 'return { typing, newDay };'].join('\n'))(
     doc, () => dlg, () => fields, () => day, () => where, () => { drawn++; leave(); }, f => { leave = f; });
   const file = n => ({ type: 'file', files: Array(n), value: n ? 'C:\\fakepath\\a.pdf' : '', defaultValue: '' }), text = (value, defaultValue = '') => ({ type: 'text', value, defaultValue });
   assert.equal(typing(), false); fields = [file(0), text('20', '20')]; assert.equal(typing(), false, '고른 파일이 없으면 새로 그림');
   fields = [file(1)]; assert.equal(typing(), true, '골라 둔 시험지 파일'); fields = [text('적던 글')]; assert.equal(typing(), true);
+  fields=[]; where='workbook';
+  doc.querySelector=selector=>selector.includes('.wb-problem')?{}:null;
+  assert.equal(typing(),true,'선택지를 고르는 중인 문제집');
+  doc.querySelector=()=>null;
+  assert.equal(typing(),false,'필터나 편집 중인 문제 없는 목록');
+  where='home';
   fields = []; newDay(); assert.equal(drawn, 0, '같은 날에는 그대로'); day = '2026-12-24';
   where = 'exam'; newDay(); where = 'home'; doc.visibilityState = 'hidden'; newDay(); doc.visibilityState = 'visible'; dlg = {}; newDay(); dlg = null; fields = [text('할 일')]; newDay(); assert.equal(drawn, 0, '시험 중·숨김·확인 창·적던 글');
   fields = []; newDay(); assert.equal(drawn, 1); newDay(); assert.equal(drawn, 1, '하루에 한 번만');

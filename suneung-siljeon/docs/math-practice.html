@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>공통수학 미니 모의고사 · 수능실전</title>
+<style>
+* { box-sizing:border-box }
+:root {
+  color:#161e2d;
+  font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  font-synthesis:none;
+  line-height:1.5;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+body,h1,h2,p,ol,figure { margin:0 }
+body { background:#e9ecf2 }
+.paper {
+  margin:7mm auto;
+  width:min(100%,210mm);
+  min-height:297mm;
+  padding:14mm 17mm 13mm;
+  display:flex;
+  flex-direction:column;
+  background:#fff;
+}
+header,footer { display:flex; align-items:baseline; justify-content:space-between; gap:3mm; flex-wrap:wrap }
+header { padding-bottom:3.6mm; border-bottom:1.7pt solid }
+h1 { font-size:21pt; line-height:1.42; font-weight:700; letter-spacing:-.055em }
+h1 span { font-size:15pt; margin-left:1mm; letter-spacing:-.045em }
+header p,footer { font-size:10pt; color:#3b4b60; letter-spacing:-.02em }
+.instruction { font-size:11pt; padding:3.2mm 0; border-bottom:.6pt solid #768291; letter-spacing:-.025em }
+.questions { flex:1; display:grid; grid-template-rows:repeat(3,1fr) }
+.paper:first-child .questions { grid-template-rows:1fr 1fr 1.9fr }
+article { padding:7mm 0 3mm; break-inside:avoid }
+article + article { border-top:.55pt solid #a8afb9 }
+h2 {
+  display:grid;
+  grid-template-columns:9mm minmax(0,1fr);
+  font:normal 13pt/1.85 Batang,"Noto Serif KR",AppleMyungjo,serif;
+  letter-spacing:-.015em;
+  color:#111;
+}
+.prompt { text-wrap:balance }
+.number { font:bold 16pt/1.45 "Times New Roman",serif }
+.expr,.options { font:normal 14.3pt/1.55 "Times New Roman",Batang,"Noto Serif KR",serif; letter-spacing:0 }
+.expr { white-space:nowrap }
+.options {
+  list-style:none;
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  margin:4.8mm 0 0 9mm;
+  padding:0;
+  color:#111;
+}
+.options li { display:flex; align-items:baseline; gap:2mm }
+.options span { font:normal 13pt/1.55 "Malgun Gothic",sans-serif }
+figure { margin:3mm 0 0; text-align:center }
+svg { display:block; width:69mm; max-width:100%; height:auto; margin:auto; color:#111 }
+svg text { fill:currentColor; font:17px "Times New Roman",serif }
+svg .var { font-style:italic }
+footer { border-top:.8pt solid #48556a; padding-top:3mm }
+footer b { color:#161e2d; font-weight:600; font-variant-numeric:tabular-nums }
+
+@media screen and (max-width:795px) {
+  .paper { min-height:0; margin:0 auto 1rem; padding:1.25rem }
+  h1 { font-size:1.5rem }
+  h1 span { font-size:1.1rem }
+  .questions { display:block }
+  article { padding-block:1.75rem }
+  h2 { grid-template-columns:1.65rem minmax(0,1fr); font-size:1.05rem }
+  .expr,.options { font-size:1.14rem }
+  .expr { white-space:normal }
+  .prompt br { display:none }
+  .options { margin:1rem 0 0 1.65rem; grid-template-columns:repeat(auto-fit,minmax(max(2.52rem,2.42ic),1fr)); gap:.5rem .2rem }
+  .options li { gap:.27rem }
+  .options span { font-size:1rem }
+}
+@page { size:A4 portrait; margin:14mm 17mm 13mm }
+@media print {
+  /* 인쇄 영역은 브라우저의 최소 글자 크기와 무관하게 두 장에 맞춘다. */
+  html { font-size:13pt }
+  body { background:white; zoom:min(1,calc(13pt / 1ic)) }
+  .paper { width:100%; height:267mm; height:max(267mm,58.1ic); min-height:0; padding:0; margin:0 }
+  h1 { font-size:max(21pt,1.55ic) }
+  .number { font-size:max(16pt,1.2ic) }
+  .expr,.options { font-size:max(14.3pt,1.1ic) }
+  svg { width:max(69mm,15ic) }
+  .paper + .paper { break-before:page }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="paper" aria-label="1쪽">
+    <header>
+      <h1>공통수학 <span>미니 모의고사</span></h1>
+      <p>수능실전 자체 제작</p>
+    </header>
+    <p class="instruction">1번부터 4번까지는 다섯 개의 보기 중 하나를 고르시오.</p>
+    <div class="questions">
+      <article>
+        <h2><span class="number">1.</span><span class="prompt">다항식 <span class="expr"><i>P</i>(<i>x</i>) = <i>x</i>³ − 3<i>x</i>² + <i>ax</i> + 4</span>를 <span class="expr"><i>x</i> − 2</span>로 나누었을 때의 나머지가 10이다. 상수 <span class="expr"><i>a</i></span>의 값은?</span></h2>
+        <ol class="options" aria-label="보기">
+          <li><span>①</span> 2</li>
+          <li><span>②</span> 3</li>
+          <li><span>③</span> 4</li>
+          <li><span>④</span> 5</li>
+          <li><span>⑤</span> 6</li>
+        </ol>
+      </article>
+      <article>
+        <h2><span class="number">2.</span><span class="prompt">숫자 <span class="expr">0, 1, 2, 3, 4</span>가 하나씩 적힌 카드 <span class="expr">5</span>장 중에서 <span class="expr">3</span>장을 골라 한 줄로 놓는다. 이때 만들 수 있는 세 자리 짝수의 개수는?</span></h2>
+        <ol class="options" aria-label="보기">
+          <li><span>①</span> 24</li>
+          <li><span>②</span> 27</li>
+          <li><span>③</span> 30</li>
+          <li><span>④</span> 33</li>
+          <li><span>⑤</span> 36</li>
+        </ol>
+      </article>
+      <article>
+        <h2><span class="number">3.</span><span class="prompt">그림과 같이 이차함수 <span class="expr"><i>y</i> = <i>f</i>(<i>x</i>)</span>의 그래프가 <span class="expr"><i>x</i></span>축과 만나는 두 점의 <span class="expr"><i>x</i></span>좌표는 <span class="expr">−1, 5</span>이고 <span class="expr"><i>y</i></span>절편은 <span class="expr">5</span>이다. <span class="expr"><i>f</i>(3)</span>의 값은?</span></h2>
+        <figure>
+          <svg viewBox="0 0 264 234" role="img" aria-labelledby="graph-title" xmlns="http://www.w3.org/2000/svg">
+            <title id="graph-title">x축과 −1, 5에서 만나고 y축과 5에서 만나는 이차함수의 그래프</title>
+            <path d="M15 188H245 M80 224V10" fill="none" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M246 188l-9-3.2v6.4z M80 9l-3.2 9h6.4z" fill="currentColor"/>
+            <path class="curve" d="M50 213 Q128 -125 206 213" fill="none" stroke="currentColor" stroke-width="2.05"/>
+            <g fill="currentColor"><circle cx="56" cy="188" r="2.5"/><circle cx="200" cy="188" r="2.5"/><circle cx="80" cy="108" r="2.5"/></g>
+            <g text-anchor="middle"><text x="38" y="206">−1</text><text x="190" y="206">5</text><text x="69" y="113">5</text></g>
+            <g class="var"><text class="var" x="243" y="206">x</text><text class="var" x="64" y="18">y</text><text class="var" x="64" y="206">O</text></g>
+            <text x="182" y="59"><tspan class="var">y</tspan> = <tspan class="var">f</tspan>(<tspan class="var">x</tspan>)</text>
+          </svg>
+        </figure>
+        <ol class="options" aria-label="보기">
+          <li><span>①</span> 7</li>
+          <li><span>②</span> 8</li>
+          <li><span>③</span> 9</li>
+          <li><span>④</span> 10</li>
+          <li><span>⑤</span> 11</li>
+        </ol>
+      </article>
+    </div>
+    <footer><span>다음 쪽에 계속됩니다.</span><b>1 / 2</b></footer>
+  </section>
+  <section class="paper" aria-label="2쪽">
+    <header>
+      <h1>공통수학 <span>미니 모의고사</span></h1>
+      <p>수능실전 자체 제작</p>
+    </header>
+    <p class="instruction">4번은 보기 중 하나를 고르고, 5번과 6번은 정수로 답하시오.</p>
+    <div class="questions">
+      <article>
+        <h2><span class="number">4.</span><span class="prompt">원 <span class="expr"><i>x</i>² + <i>y</i>² − 4<i>x</i> + 6<i>y</i> + <i>k</i> = 0</span>이 직선 <span class="expr">3<i>x</i> + 4<i>y</i> − 9 = 0</span>에 접할 때, 상수 <span class="expr"><i>k</i></span>의 값은?</span></h2>
+        <ol class="options" aria-label="보기">
+          <li><span>①</span> 0</li>
+          <li><span>②</span> 1</li>
+          <li><span>③</span> 2</li>
+          <li><span>④</span> 3</li>
+          <li><span>⑤</span> 4</li>
+        </ol>
+      </article>
+      <article>
+        <h2><span class="number">5.</span><span class="prompt"><span class="expr">1</span>부터 <span class="expr">40</span>까지의 자연수 중에서 <span class="expr">3</span>의 배수의 집합을 <span class="expr"><i>A</i></span>, <span class="expr">5</span>의 배수의 집합을 <span class="expr"><i>B</i></span>라 하자. <br>두 집합 <span class="expr"><i>A</i>, <i>B</i></span> 중 정확히 한 집합에만 속하는 원소의 개수를 구하시오.</span></h2>
+      </article>
+      <article>
+        <h2><span class="number">6.</span><span class="prompt">두 함수 <span class="expr"><i>f</i>(<i>x</i>) = 2<i>x</i> − 1</span>, <span class="expr"><i>g</i>(<i>x</i>) = <i>x</i>² + 5</span>에 대하여 <br><span class="expr"><i>f</i>(<i>g</i>(<i>x</i>)) = <i>g</i>(<i>f</i>(<i>x</i>))</span>를 만족시키는 모든 실수 <span class="expr"><i>x</i></span>의 제곱의 합을 구하시오.</span></h2>
+      </article>
+    </div>
+    <footer><span>마지막 쪽입니다.</span><b>2 / 2</b></footer>
+  </section>
+</main>
+</body>
+</html>
