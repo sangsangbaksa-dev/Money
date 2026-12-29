@@ -8,6 +8,23 @@ import { mistakesPayload, weakplanPayload } from './records.js';
 import { bindPhoto, photoCardHTML } from './photo.js';
 import { askCardHTML, bindAsk, runPlan } from './study.js';
 
+// 퀴즈, 영단어, 시간 배분, 서술형, 요약 노트에서 같은 과목과 도구 순서를 사용합니다.
+export function aiToolFields({ store, app, $, esc, head, aiLeft, subjects }) {
+  const limitNote = () => `<p class="ai2-limit" role="status">오늘 <b><span data-ai-left>${aiLeft()}</span>번</b> 남음</p>`;
+  const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const arr = v => (Array.isArray(v) ? v : []);
+  const keep = (k, list, max) => store.set(k, list.slice(0, max));
+  const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
+  const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트']];
+  const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+  const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
+  const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
+  const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
+  const subjList = () => { let s = []; try { s = Object.values(subjects() || {}).map(x => x && x.name).filter(Boolean); } catch {} return [...new Set([...SUBJ_BASE.slice(0, 3), ...s, ...SUBJ_BASE.slice(3)])].slice(0, 20); };
+  const subjSelect = (id, cur, any) => `<select id="${id}">${any ? `<option value="">${any}</option>` : ''}${subjList().map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
+  return { limitNote, when, arr, keep, cut, frame, countBox, subjSelect };
+}
+
 export function aiHub() {
   const R = statRecs(), open = wrongItems().filter(w => w.status === 'open').length;
   const link = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;

@@ -381,6 +381,10 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fcbtns>:nth-child(1):not(.pri){background:var(--badsoft);color:var(--bad)}
 .fcbtns>:nth-child(2):not(.pri){background:var(--warnsoft);color:var(--warn)}
 .fcbtns>:nth-child(4):not(.pri){background:var(--oksoft);color:var(--ok)}
+#fcadd .ch{margin:0}
+#fcback{min-width:0;flex:0 0 auto;min-height:44px;padding-inline:2px}
+#fcjump{min-height:44px;margin-block:-10px}
+#fccount{scroll-margin-block-start:10px}
 .fclist{list-style:none;margin:10px 0 0;padding:0;display:grid}
 .fclist>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft)}
 .fclist>li:last-child{border-bottom:0}
@@ -396,6 +400,17 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 /* 암기 카드 빠른 퀴즈 */
 .fqstart,.fqend{display:grid;gap:14px;max-width:640px;margin-left:auto;margin-right:auto}
 .fqstart .ch,.fqstart p,.fqend h3,.fqend p{margin:0}
+.fqend .fclist>li{display:block;padding:12px 0}
+.fqend .fclist>li>div{grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:5px 12px}
+.fqend .fclist>li>div>b,.fqend .fclist details,.fqend .fqtimeout{grid-column:1/-1}
+.fqend .fclist li span{color:var(--ink)}
+.fqend .fclist p{color:var(--ink2);font-size:14px}
+.fqend .fclist small{min-width:3.4em;font-size:13px;font-weight:600;color:var(--ink2)}
+.fqend .fclist .fqright{color:var(--ok)}
+.fqend .fclist .fqtimeout{color:var(--bad)}
+.fqend .fclist summary{cursor:pointer;min-height:44px;padding:10px 0;font-size:14px;font-weight:600;color:var(--acctx)}
+.fqend .fclist summary:focus-visible{outline:2px solid var(--acctx);outline-offset:2px}
+.fqend .fclist details p{padding:4px 0}
 .fqset{display:grid;gap:8px}
 .fqset b{font-size:13px;font-weight:600;color:var(--ink2)}
 .fqset .chips{margin:0}
@@ -415,6 +430,13 @@ body.offline #tabs::before{content:"오프라인";position:absolute;top:-26px;le
 .fqres .ok{color:var(--ok)}
 .fqres .no{color:var(--bad)}
 .fqres .muted{margin:0}
+.fqfoot.hasanswer{grid-template-columns:minmax(0,1fr);gap:10px}
+.fqfoot.hasanswer .muted{font-weight:600;color:var(--ok)}
+#fqanswer{min-width:0;overflow-wrap:anywhere;color:var(--ink);font-size:15px;line-height:1.55}
+.fqfoot.islong #fqnext{position:sticky;bottom:var(--fq-bottom);z-index:2;box-shadow:0 0 0 9px var(--card),0 8px 0 8px var(--card)}
+.fqfoot.islong #fqnext:focus-visible{outline:2px solid var(--acctx);outline-offset:3px}
+/* 키보드로 이동할 때도 하단 탭 위의 오프라인 표시에 글자가 가리지 않게 합니다. */
+@media (max-width:999px){body.offline[data-view=cards] #app :is(button,input,select,textarea,.fqfoot,#fcbulk-result){scroll-margin-bottom:28px}}
 .fcprev .row{margin-top:10px}
 
 /* 마우스가 있는 기기에서만 hover */

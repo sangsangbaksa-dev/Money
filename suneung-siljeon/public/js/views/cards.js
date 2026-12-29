@@ -1,12 +1,13 @@
+import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
-import { ask, closeDlg, pageTitle, toast } from '../core/ui.js';
-import { $, $$, addDays, app, dayDiff, dayText, esc, today } from '../core/util.js';
+import { askDiscard, closeDlg, pageTitle, toast } from '../core/ui.js';
+import { $, $$, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
-import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
+import { NEW_LIMITS, newLimit, newRows, quizLog, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
-import { bindCardChoices, cardLibrary, deckBar, editingChanged, focusCardFace, planBulk, rememberDrafts, showBulkResult, unchanged } from './card-library.js';
+import { bindCardChoices, cardLibrary, deckBar, editedFields, editingChanged, focusCardFace, oldWords, pendingCardEdits, planBulk, rememberDrafts, resumeCardDraft, showBulkResult, unchanged } from './card-library.js';
 import { bindQuiz, cardFace, endQuiz, quizTab } from './card-quiz.js';
 import { STUDY_SUBS } from './study.js';
 
@@ -42,9 +43,17 @@ const blank = () => ({ deck: '', tab: 'study', q: null, day: '', i: 0, show: fal
 export let fc = blank();
 let sameOwner = accountGuard();
 
+export function cardEntry() {
+  const data = fcData(), count = data.cards.length, due = fcToday(data).due.length;
+  const draft = sameOwner?.() && pendingCardEdits(fc);
+  const hint = draft ? '작성하던 카드 이어 쓰기' : count ? `전체 ${count}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어와 개념을 카드로 만들기';
+  return `<b>암기 카드 · 오늘 ${due}장</b><span${draft ? ' id="fcresume"' : ''}>${hint}</span>`;
+}
+
 // 이전 계정의 화면과 입력을 비웁니다. 다른 탭의 로그인 처리가 끝나기 전에는 여기서 자료를 다시 읽지 않습니다.
 function clearCards() {
   sameOwner = null; fc = blank(); endQuiz();
+  $('#fcresume')?.remove();
   if (document.body.dataset.view !== 'cards') return;
   closeDlg();
   app.innerHTML = pageTitle('암기 카드') + `<section class="card empty" id="fc-account-changed">
@@ -67,15 +76,20 @@ for (const event of ['click', 'submit', 'input', 'change', 'keydown']) document.
   if (document.body.dataset.view === 'cards' && sameOwner && !cardReady()) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
-// 예전 '단어·개념 암기장'은 기록이 있는 사람에게만 문을 남겨 둬요
-const oldWords = () => { const w = store.get('st.words', null), n = isObj(w) && Array.isArray(w.decks) ? w.decks.filter(isObj).length : 0; return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : ''; };
+// 수기 초안은 이 탭의 메모리에만 남깁니다. 고치지 않은 편집창은 다음 방문에 다시 열지 않습니다.
+onNavigate(next => {
+  if (next !== 'cards' && document.body.dataset.view === 'cards' && cardReady()) rememberDrafts(fc, true);
+});
+
 export function openCards() {
   const owner = accountOwnerTag();
   if (required && owner && owner !== JSON.stringify(userId())) return clearCards();
   if (!cardReady()) sameOwner = accountGuard();
   fc.q = null; fc.show = false;
-  if (!$('.fcdeck')) { fc.edit = null; fc.drafts = {}; }
+  const resume = !$('.fcdeck') && pendingCardEdits(fc);
+  if (resume) fc.tab = 'manage';
   cards();
+  if (resume) resumeCardDraft(fc, sameOwner);
 }
 function showFace() { cards(); focusCardFace(); }
 export function cards() {
@@ -139,7 +153,7 @@ export function cards() {
   app.innerHTML = pageTitle('암기 카드', `오늘 복습 ${due.length}장 · ${deck ? '총' : '전체'} ${inDeck.length}장`, `<button class="btn" data-go="study">공부로</button>`) + `
   ${deckBar(d.decks, deck)}
   <div class="seg"><button data-ft="study" class="${fc.tab === 'study' ? 'on' : ''}" aria-pressed="${fc.tab === 'study'}">오늘 복습</button><button data-ft="quiz" class="${fc.tab === 'quiz' ? 'on' : ''}" aria-pressed="${fc.tab === 'quiz'}">빠른 퀴즈</button><button data-ft="manage" class="${fc.tab === 'manage' ? 'on' : ''}" aria-pressed="${fc.tab === 'manage'}">카드 관리</button><button data-ft="ai" class="${fc.tab === 'ai' ? 'on' : ''}" aria-pressed="${fc.tab === 'ai'}">실전쌤</button></div>
-  ${body}${oldWords()}`;
+  ${body}${oldWords(store.get('st.words', null))}`;
   const reset = () => { endQuiz(); fc.q = null; fc.page = 0; cards(); };
   refreshLeft();
   bindCardChoices(fc, reset);
@@ -222,31 +236,31 @@ export function cards() {
       const b = e.target.closest('[data-ed],[data-cx],[data-del]'); if (!b) return;
       if (b.dataset.ed != null) {
         const id = b.dataset.ed;
-        if (editingChanged(fc.edit) && (!(await ask('수정 중인 내용을 버리고 다른 카드를 고치시겠습니까?', '버리기', '계속 수정')) || !active(b))) return;
+        if (editingChanged(fc.edit) && (!(await askDiscard('수정 중인 내용을 버리고 다른 카드를 고치시겠습니까?', '버리기', '계속 수정')) || !active(b))) return;
         if (!unchanged(d.cards, fcData().cards, id, true)) return conflict();
         // 다른 카드를 추가하거나 지워도 비교 기준은 편집 시작 시점입니다.
         fc.edit = { id, cards: d.cards.filter(c => c.id === id), decks: d.decks };
         cards(); return $('.fcedit [name=front]')?.focus();
       }
       if (b.dataset.cx != null) return finishEdit();
-      if (!(await ask('이 카드를 삭제하시겠습니까?', '지우기')) || !active(b)) return;
+      if (!(await askDiscard('이 카드를 삭제하시겠습니까?', '지우기')) || !active(b)) return;
       const x = fcData(); if (!unchanged(d.cards, x.cards, b.dataset.del)) return conflict();
       x.cards = x.cards.filter(c => c.id !== b.dataset.del); fcSave(x); cards();
     };
     ul.onsubmit = e => {
-      e.preventDefault(); const f = e.target, el = f.elements, fr = el.front.value.trim().slice(0, 200), bk = el.back.value.trim().slice(0, 400);
-      if (!fr || !bk) return toast('앞면과 뒷면을 모두 적어 주세요');
-      if (!active(f)) return;
+      e.preventDefault(); const f = e.target, el = f.elements; if (!active(f)) return;
       const x = fcData(), c = x.cards.find(c => c.id === f.dataset.sv);
-      if (!fc.edit || !unchanged(fc.edit.cards, x.cards, f.dataset.sv, true)
+      if (!fc.edit?.initial || !unchanged(fc.edit.cards, x.cards, f.dataset.sv, true)
           || (el.deck.value && !unchanged(fc.edit.decks, x.decks, el.deck.value)))
         return toast('카드나 덱이 변경되었습니다. 작성한 내용을 복사한 뒤 취소를 눌러 다시 확인해 주세요.');
-      c.front = fr; c.back = bk; c.deck = el.deck.value; fcSave(x);
+      const { changes, error } = editedFields(f, fc.edit.initial);
+      if (error) return toast(error);
+      if (Object.keys(changes).length) { Object.assign(c, changes); fcSave(x); }
       finishEdit();
     };
     $('#fcdeldeck') && ($('#fcdeldeck').onclick = async e => {
       const trigger = e.currentTarget;
-      const n = inDeck.length; if (!(await ask(`"${dn(deck)}" 덱${n ? `과 카드 ${n}장` : ''}을 삭제하시겠습니까?`, '지우기'))) return;
+      const n = inDeck.length; if (!(await askDiscard(`"${dn(deck)}" 덱${n ? `과 카드 ${n}장` : ''}을 삭제하시겠습니까?`, '지우기'))) return;
       if (!active(trigger)) return;
       const x = fcData();
       if (!sameDeck(x, deck) || JSON.stringify(inDeck) !== JSON.stringify(x.cards.filter(c => c.deck === deck))) return conflict();

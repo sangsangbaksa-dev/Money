@@ -5,7 +5,7 @@ import { ask, icon, pageTitle, toast, printPageOnly } from '../core/ui.js';
 import { $, $$, app, dayDiff, esc, fmt, hm, rich, today } from '../core/util.js';
 import { goalsData, isDay, isObj, isSkipped, num, photoNotes, recs, revive, setSkip, todos, week, STUDY_MAX } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
-import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, sameMax, tagCounts, targetMax } from '../widgets/stats.js';
+import { cleanTags, cutsFitRecord, exportStats, gradeText, heatData, importStats, maxOf, nextExam, renderCutEditor, renderHeatmap, renderReportCard, renderTagStats, tagCounts, targetMax } from '../widgets/stats.js';
 import { endedEarly } from '../domain/data.js';
 import { bindReflect } from '../exam/reflect.js';
 import { recordName, sameExam, latestComparable, rawRecordLedger, hasVerifiedScore, SCORE_UNCONFIRMED, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';

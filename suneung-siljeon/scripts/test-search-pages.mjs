@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOISE_LABELS, shiftedClock, subjectSpec, SUBJECTS, SUBJECTS28, SUNEUNG_DAY28 } from '../public/js/domain/data.js';
 import { scriptFor } from '../public/js/lib/broadcast.js';
-import { checkTime, fitAnswer, gradeTime, hours, wireFit, wireGradeTime } from '../public/intro/grade-time.js';
+import { checkTime, fasterCheck, fitAnswer, gradeTime, hours, wireFit, wireGradeTime } from '../public/intro/grade-time.js';
 import { ID_PRINT, sheetPages, sheetSpec, sheetSpecs, sheetSVG } from '../public/intro/omr-sheet.js';
 import { NEXT, plan, wireSheets } from '../public/intro/omr-print.js';
 import { qrSVG, START, wireHandout } from '../public/intro/handout.js';
@@ -318,6 +318,13 @@ assert.deepEqual(gradeTime({ students: '60', exams: '4', minutes: '2' }), { tota
 assert.equal(gradeTime({ students: 35, exams: 3, minutes: 1.5 }).text, '한 달 2시간 38분');
 assert.equal(gradeTime({ students: 5, exams: 1, minutes: 3 }).text, '한 달 15분');
 assert.equal(hours(60), '1시간');
+for (const students of [1, 3, 60, 4999, 5000]) for (const exams of [1, 4, 100]) {
+  for (const minutes of [0.1, 0.25, 0.99, 1, 2, 120]) for (const prep of [0, 0.1, 1, 15, 20, 1440]) {
+    const v = { students, exams, minutes, prep }, hand = gradeTime(v).total, max = fasterCheck(v);
+    if (max) assert.ok(checkTime({ ...v, check: max }, hand).total < hand);
+    if (max < 3600) assert.ok(checkTime({ ...v, check: max + 1 }, hand).total >= hand - 1e-7);
+  }
+}
 for (const [bad, v] of [['students', { students: '', exams: 4, minutes: 2 }], ['students', { students: 2.5, exams: 4, minutes: 2 }], ['exams', { students: 5, exams: 0, minutes: 2 }], ['minutes', { students: 5, exams: 4, minutes: '-1' }], ['minutes', { students: 5, exams: 4, minutes: 'abc' }]]) assert.deepEqual(gradeTime(v), { bad });
 const ac = html['academy.html'], first = gradeTime(Object.fromEntries([...ac.matchAll(/<input name="(\w+)"[^>]*value="([^"]+)"/g)].map(m => [m[1], m[2]])));
 assert.ok(ac.includes(`<b data-out>${first.text}</b><span data-sum>${first.sum}</span>`), '처음 보이는 결과');
@@ -353,7 +360,7 @@ for (const check of ['0', '-3', '3601', 'abc']) assert.deepEqual(checkTime({ stu
 {
   const bs = [box('students', '60'), box('exams', '4'), box('minutes', '2'), box('check', '')], e = { out: {}, sum: {}, err: { id: 'gt-err' }, diff: { id: 'gt-diff', textContent: '처음 글' } }, ev = {};
   wireGradeTime({ querySelector: q => e[q.match(/data-(\w+)/)[1]], querySelectorAll: () => bs, addEventListener: (t, fn) => { ev[t] = fn; } });
-  assert.equal(e.diff.textContent, '처음 글'); bs[3].value = '30'; ev.input(); assert.match(e.diff.textContent, /6시간 적습니다/);
+  assert.match(e.diff.textContent, /119초 이내/); bs[3].value = '30'; ev.input(); assert.match(e.diff.textContent, /6시간 적습니다/);
   bs.push(box('prep', ''));
   bs[4].validity = { badInput: true };
   ev.input();
@@ -361,7 +368,7 @@ for (const check of ['0', '-3', '3601', 'abc']) assert.deepEqual(checkTime({ stu
   assert.match(e.diff.textContent, /추가 준비/);
   bs[4].validity.badInput = false;
   bs[3].value = '0'; ev.input(); assert.equal(bs[3].a['aria-describedby'], 'gt-diff'); assert.match(e.diff.textContent, /3600까지/); assert.equal(e.out.textContent, '한 달 8시간'); assert.equal(e.err.hidden, true);
-  bs[3].value = ''; ev.input(); assert.equal(e.diff.textContent, '처음 글'); assert.deepEqual(bs[3].a, {});
+  bs[3].value = ''; ev.input(); assert.match(e.diff.textContent, /119초 이내/); assert.deepEqual(bs[3].a, {});
 }
 
 // 우리 학원에 맞나요: 첫 화면 바로 아래. 질문과 기준은 자바스크립트가 없어도 읽을 수 있고, 하나라도 '아니요'면 까닭을 적습니다.

@@ -15,13 +15,15 @@ export function resultCard(rec) {
   const current = accountGuard(), dialog = document.createElement('dialog');
   const valid = recordScoreEvidence(rec).status === 'verified';
   const standard = rec.type === 'suneung' && (!rec.title || rec.title === rec.subject);
+  const subjectLabel = String(rec.choice ?? '').trim() ? '과목·선택과목·시험명' : '과목과 시험명';
   dialog.className = 'result-pop';
   dialog.setAttribute('aria-labelledby', 'result-title');
   dialog.innerHTML = `<header><h2 id="result-title">결과 카드</h2><button class="link" autofocus>닫기</button></header>
     <div class="result-preview" aria-busy="true"></div>
     <div class="result-options">
       ${valid ? '<label><input type="checkbox" name="score">점수와 정답 수</label>' : ''}
-      <label><input type="checkbox" name="title" ${standard ? 'checked' : ''}>과목과 시험명</label>
+      <label><input type="checkbox" name="title" ${standard ? 'checked' : ''}>${subjectLabel}</label>
+      <label><input type="checkbox" name="timing" checked>날짜와 걸린 시간</label>
     </div>
     <p class="muted small">QR로 수능실전 소개가 열립니다.</p>
     <p role="status" class="small"></p>
@@ -31,6 +33,7 @@ export function resultCard(rec) {
   const preview = $('.result-preview', dialog), note = $('[role=status]', dialog);
   const save = $('#save-result', dialog), share = $('#send-result', dialog);
   const score = $('[name=score]', dialog), title = $('[name=title]', dialog);
+  const timing = $('[name=timing]', dialog);
   let serial = 0, ready = null;
   const visible = () => dialog.open && current();
   $('header button', dialog).onclick = dismiss;
@@ -45,7 +48,8 @@ export function resultCard(rec) {
     save.disabled = share.disabled = true;
     preview.replaceChildren(); preview.setAttribute('aria-busy', 'true');
     note.textContent = '';
-    const data = { date: rec.date, used: rec.used, showScore: !!score?.checked };
+    const data = { showTiming: timing.checked, showScore: !!score?.checked };
+    if (timing.checked) Object.assign(data, { date: rec.date, used: rec.used });
     if (title.checked) Object.assign(data, { subject: rec.subject, title: rec.title, choice: rec.choice });
     if (data.showScore) Object.assign(data, { score: rec.score, max: rec.max, right: rec.right, total: rec.total });
     const card = await makeResultCard(data, (canvas, description) => {

@@ -11,7 +11,7 @@ import { $, $$, addDays, app, CIRCLED, dayDiff, esc, fmt, hm, pad, rich, richQ, 
 import { dayTotals, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, revive, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyEvidence, studyToday, todayTodos, wrongItems } from './domain/model.js';
 import { aiBtn, aiCap, aiLeft, askAI, isPlus, MK, uid } from './services/ai.js';
 import { gradeOf, useStore, targetMax } from './widgets/stats.js';
-import { recordName, latestComparable, orderedRecords, hasVerifiedScore } from './lib/exam-record.js';
+import { recordName, latestComparable, orderedRecords, hasVerifiedScore, SCORE_UNCONFIRMED } from './lib/exam-record.js';
 import { examComparison } from './views/exam-compare.js';
 import { useStoreParts } from './widgets/stats-parts.js';
 import { migrateOld } from './domain/migrate.js';
@@ -24,7 +24,7 @@ import { audioPlaybackState } from './lib/noise.js';
 import { isCurrent, ownRun, pendingRun, readDraft, saveRun, flagDraftProblem, paintGradeRecoveries } from './exam/draft.js';
 import { setup } from './exam/setup.js';
 import { account } from './views/account.js';
-import { aiHub } from './views/ai-hub.js';
+import { aiHub, aiToolFields } from './views/ai-hub.js';
 import { course } from './views/course.js';
 import { fc, openCards } from './views/cards.js';
 import { pendingCardEdits } from './views/card-library.js';
@@ -89,7 +89,7 @@ const API = {
   store, app, $, $$, esc, icon, head, pageTitle, printInProgress, printPageOnly, go, render, toast, ask, askAI, aiBtn, rich, richQ,
   recs, revive, wrongItems, studyLog, dayTotals, studyCoverage, studyActivityRows, studyEvidence, liveStudyRows, otherTimer, studyToday, goalsData, todayTodos, setTodayTodos, today, ymd, shortDay, longDay, dayText, addDays, dayDiff, hm, fmt, pad, num, isObj, isDay, CIRCLED,
   subjects: () => SUBJ(), isPlus, aiCap, aiLeft, gradeOf, MK,
-  recordName, latestComparable, orderedRecords, hasVerifiedScore, targetMax, examComparison,
+  recordName, latestComparable, orderedRecords, hasVerifiedScore, SCORE_UNCONFIRMED, targetMax, examComparison,
   // uid = 이 기기의 고정 아이디(서버용). 기록마다 새 아이디가 필요하면 newId를 써요.
   uid, newId, fixIds,
   md: shortDay,
@@ -97,6 +97,7 @@ const API = {
   addTool,
   addIcon(name, paths) { if (!I[name]) I[name] = paths; },
 };
+API.aiTools = aiToolFields(API);
 [F_study, F_study3, F_learn, F_study2, F_exam, F_exam2, F_life, F_life2, F_ai, F_ai2, F_weekly].forEach(m => { try { m.register?.(API); } catch (e) { console.warn('feature', e); } });
 // 계정 방식: 로그인 전에는 소개와 로그인·가입 화면만 열려요
 const OPEN = new Set(['welcome', 'account', 'acdemo']);
@@ -245,7 +246,7 @@ if ('serviceWorker' in navigator) {
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
-    || (view() === 'cards' && pendingCardEdits(fc))
+    || pendingCardEdits(fc)
     || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
@@ -257,7 +258,8 @@ if ('serviceWorker' in navigator) {
       }
       return reloadNow();
     }
-    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
+    if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.'
+      : pendingCardEdits(fc) ? '카드 작성을 마치면 새 버전이 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
     pending = true;
   };
   window.addEventListener('hashchange', () => { if (pending && !registration?.waiting && !inProgress()) reloadNow(); });

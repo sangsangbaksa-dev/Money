@@ -100,8 +100,63 @@ try {
       const top = document.querySelector('.fca').getBoundingClientRect().top;
       return top >= 0 && top < innerHeight - 40;
     }), '긴 답은 처음부터 보입니다.');
+    const library = deckData(2);
+    library.cards = Array.from({ length: 51 }, (_, i) => ({ ...library.cards[0], id: 'q' + i, front: '문항 ' + i }));
+    await render(p, library);
+    await p.click('[data-ft="manage"]');
+    await p.click('[data-dk="d0"]');
+    const activate = selector => touch ? p.tap(selector) : p.press(selector, 'Enter');
+    const inView = selector => p.evaluate(s => {
+      const box = document.querySelector(s).getBoundingClientRect();
+      const limit = document.querySelector('#tabs').getBoundingClientRect().top || innerHeight;
+      return box.top >= 0 && box.bottom <= limit && document.documentElement.scrollWidth <= innerWidth;
+    }, selector);
+    const draft = '앞 | 뒤\n'.repeat(200);
+    await p.fill('#fcadd [name=front]', '작성 중');
+    await p.fill('#fcbulk textarea', draft);
+    await p.selectOption('#fcbulk select', 'd1');
+    assert.equal(await p.textContent('#fcjump'), '카드 찾기');
+    await activate('#fcjump');
+    assert.ok(await hasFocus(p, '#fcfind'));
+    if (touch) await p.setViewportSize({ width, height: height - 248 });
+    await p.fill('#fcfind', '문항 50');
+    assert.ok(await inView('#fcfind') && await inView('.fclist li'), '검색 칸과 첫 결과 노출');
+    if (touch) await p.setViewportSize({ width, height });
+    await activate('#fcback');
+    assert.ok(await hasFocus(p, '#fcadd [name=front]') && await inView('#fcadd [name=front]'));
+    assert.equal(await p.inputValue('#fcadd [name=front]'), '작성 중');
+    assert.equal(await p.inputValue('#fcbulk textarea'), draft);
+    assert.equal(await p.inputValue('#fcbulk select'), 'd1');
+    assert.equal(await p.inputValue('#fcfind'), '문항 50');
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('md.cards'))), library);
+
+    await p.context().setOffline(true);
+    await p.waitForSelector('body.offline');
+    const clearance = selector => p.evaluate(s => {
+      const tabs = document.querySelector('#tabs'), nav = tabs.getBoundingClientRect().top;
+      const top = nav ? nav + parseFloat(getComputedStyle(tabs, '::before').top) : innerHeight;
+      return top - document.querySelector(s).getBoundingClientRect().bottom;
+    }, selector);
+    await p.click('[data-ft="study"]');
+    await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await p.press('#fcflip', 'Space');
+    const gradeGap = await clearance('.fcbtns');
+    assert.ok(gradeGap >= 9, '채점 간격이 오프라인 안내에 가려지지 않습니다.');
+    await p.click('[data-ft="manage"]');
+    await p.fill('#fcbulk textarea', '누락\n' + '가'.repeat(201) + '|뒤');
+    await p.locator('#fcbulk button').evaluate(button => {
+      // 자동 클릭이 화면 중앙으로 재배치되지 않게 하단에서 키보드로 제출합니다.
+      button.focus({ preventScroll: true });
+      const bottom = document.querySelector('#tabs').getBoundingClientRect().top || innerHeight;
+      window.scrollBy({ top: button.getBoundingClientRect().bottom - bottom + 50, behavior: 'instant' });
+    });
+    await p.keyboard.press('Enter');
+    assert.match(await p.textContent('#fcbulk-result'), /구분자/);
+    const resultGap = await clearance('#fcbulk-result');
+    assert.ok(resultGap >= 9, '일괄 추가 결과와 오프라인 안내 사이에 여백이 있습니다.');
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('md.cards'))), library);
     await p.context().close();
-    console.log(`  ok   ${width}×${height} 덱 0/1/2/3/50개, 긴 답, 평점 가림, 초점 및 키보드`);
+    console.log(`  ok   ${width}×${height} 덱 0/1/2/3/50개, 긴 답, 검색·추가 이동과 초점, 오프라인 채점·결과 여백 ${Math.round(gradeGap)}/${Math.round(resultGap)}px`);
   }
 
   const p = await open(360, 760, true);
@@ -117,11 +172,18 @@ try {
   await targets('d0');
   await p.fill(add, '원래 앞면'); await p.fill('#fcadd [name=back]', '원래 뒷면');
   await p.fill(bulk, '두 번째|내용');
+  assert.equal(await p.textContent('#fcjump'), '목록 보기');
+  await p.press('#fcjump', 'Enter');
+  assert.ok(await hasFocus(p, '#fccount'));
+  await p.press('#fcback', 'Enter');
+  assert.ok(await hasFocus(p, add));
   await p.click('[data-ed="c0"]');
   await p.fill(edit, '수정 중');
   await p.click('[data-dk="d0"]'); await p.click('[data-ft="manage"]');
   await p.click('[data-dk="d1"]');
   await targets('d0');
+  assert.ok(await p.isVisible('#fcpinned'));
+  assert.equal(await p.textContent('#fccount'), '카드 0장');
   assert.equal(await p.inputValue(edit), '수정 중');
   await p.click('[data-ft="study"]'); await render(p); await p.click('[data-ft="manage"]');
   assert.equal(await p.inputValue(edit), '수정 중');
@@ -132,6 +194,7 @@ try {
   assert.deepEqual((await saved()).cards.slice(-2).map(c => c.deck), ['d0', 'd0']);
   await targets('d1');
   await p.click('[data-dk="d0"]');
+  assert.ok(await p.isHidden('#fcpinned'));
   await p.click('[data-ed="c1"]'); await p.click('.dlg [data-a="0"]');
   assert.equal(await p.inputValue(edit), '수정 중');
   await p.click('[data-ed="c1"]'); await p.click('.dlg [data-a="1"]');

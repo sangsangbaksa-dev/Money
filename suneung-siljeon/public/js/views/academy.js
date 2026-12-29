@@ -118,6 +118,9 @@ export async function academy() {
   };
 }
 
+const inviteHtml = rows => rows.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i =>
+  `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 1회만 사용 가능</span></p>`).join('');
+
 async function orgPage() {
   if (!location.hash.startsWith('#academy')) return;
   const o = at.org, owner = o.role === 'owner';
@@ -135,8 +138,8 @@ async function orgPage() {
   ${cls.length ? `<div class="card" id="acsum"><div class="acrow2"><h3>반별 현황</h3><button class="btn" id="acsumb">불러오기</button></div><p class="muted small">반별 최근 시험 평균과 점수가 하락한 학생 수를 한 표로 확인합니다.</p><div id="acsumt"></div></div>` : ''}
   <div class="card"><h3>선생님 <small>${mem.length}명</small></h3>
     <div class="aclist">${mem.map(m => `<div class="acrow static"><b>${esc(m.name || '이름 없음')}</b><span>${m.role === 'owner' ? '원장' : '강사'}${m.user_id === currentUser()?.id ? ' · 나' : ''}</span>${owner && m.role !== 'owner' ? `<button class="link danger" data-rm="${esc(m.user_id)}">내보내기</button>` : ''}</div>`).join('')}</div>
-    ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들기</button>
-    ${inv.filter(i => !i.used_by && new Date(i.expires_at) > new Date()).map(i => `<p class="accode"><b>${esc(i.code)}</b> <span class="muted">${new Date(i.expires_at).toLocaleDateString('ko-KR')}까지 · 1회만 사용 가능</span></p>`).join('')}
+    ${owner ? `<button class="btn" id="acinv">강사 초대 코드 만들고 복사</button>
+    <div id="acinvites">${inviteHtml(inv)}</div>
     <p class="muted small">강사는 수능실전 계정으로 가입한 뒤 학원용 화면에서 이 코드를 입력합니다. 강사는 맡은 반만 볼 수 있습니다.</p>` : ''}
   </div>
   ${owner && cls.length && mem.length > 1 ? `<div class="card"><h3>반 담당 변경</h3>${cls.map(c => `<label class="acsel"><span>${esc(c.name)}</span><select data-tc="${esc(c.id)}">${mem.map(m => `<option value="${esc(m.user_id)}" ${m.user_id === c.teacher_id ? 'selected' : ''}>${esc(m.name || '이름 없음')}</option>`).join('')}</select></label>`).join('')}</div>` : ''}`;
@@ -163,7 +166,34 @@ async function orgPage() {
     if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있습니다. 같은 이름으로 또 만드시겠습니까?`, '만들기')) return busy(b, false);
     try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { again = true; fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
   };
-  $('#acinv')?.addEventListener('click', async e => { const b = e.currentTarget; if (b.disabled) return; busy(b, true); try { const c = await A.makeInvite(o.id); try { await navigator.clipboard.writeText(c); } catch {} toast(`초대 코드 ${c} (복사되었습니다)`); orgPage(); } catch (er) { fail(er); busy(b, false); } });
+  $('#acinv')?.addEventListener('click', async e => {
+    const b = e.currentTarget, sameAccount = A.rosterCopyActorGuard();
+    const current = () => !stale(my) && at.org === o && b.isConnected && sameAccount();
+    if (b.disabled || !current()) return;
+    const keyboard = b.matches(':focus-visible');
+    busy(b, true);
+    try {
+      const code = await A.makeInvite(o.id);
+      if (!current()) return;
+      const list = $('#acinvites');
+      list.insertAdjacentHTML('afterbegin', `<p class="accode"><b>${esc(code)}</b> <span class="muted">유효기간 확인 중…</span></p>`);
+      let copied = false;
+      try { await navigator.clipboard.writeText(code); copied = true; } catch { /* 아래 코드에서 직접 복사 */ }
+      if (!current()) return;
+      toast(copied ? '초대 코드를 복사했습니다.' : '초대 코드를 복사하지 못했습니다. 아래에서 직접 복사해 주세요.');
+      // 작성 중인 반 정보와 초점을 유지하도록 초대 목록만 새로 읽습니다.
+      try {
+        const rows = await A.invites(o.id);
+        if (current()) list.innerHTML = inviteHtml(rows);
+      } catch {
+        if (current()) $('span', list).textContent = '학원을 다시 열어 유효기간을 확인해 주세요.';
+      }
+    } catch (er) { if (current()) fail(er); }
+    finally {
+      busy(b, false);
+      if (keyboard && current() && document.activeElement === document.body) b.focus({ preventScroll: true });
+    }
+  });
   $$('[data-rm]').forEach(b => b.onclick = async () => { if (await ask('이 선생님을 학원에서 내보내시겠습니까? 담당 반은 원장님이 계속 볼 수 있습니다.', '내보내기')) { try { await A.removeMember(o.id, b.dataset.rm); orgPage(); } catch (er) { fail(er); } } });
   $$('[data-tc]').forEach(s => s.onchange = async () => {
     s.disabled = true;

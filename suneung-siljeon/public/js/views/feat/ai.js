@@ -1,23 +1,10 @@
-import {hasVerifiedScore,SCORE_UNCONFIRMED} from '../../lib/exam-record.js';
 // 수능실전 기능 모듈: ai (실전쌤 학습 도구)
 // 개념 퀴즈 · 영단어 학습장 · 시간 배분 코치. 서술형 첨삭·요약 노트·불안 상담은 ai2.js
 // 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화돼요.
 export function register(api) {
-  const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
+  const { store, $, $$, esc, icon, toast, ask, askAI, aiBtn, rich, recs, subjects, fmt, num, go, render, newId: uid, hasVerifiedScore, SCORE_UNCONFIRMED } = api;
+  const { limitNote, when, arr, keep, cut, frame, countBox, subjSelect } = api.aiTools;
 
-  // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit" role="status">오늘 <b><span data-ai-left>${aiLeft()}</span>번</b> 남음</p>`;
-  const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
-  const arr = v => (Array.isArray(v) ? v : []);
-  const keep = (k, list, max) => store.set(k, list.slice(0, max));
-  const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
-  const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트']];
-  const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
-  const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
-  const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
-  const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
-  const subjList = () => { let s = []; try { s = Object.values(subjects() || {}).map(x => x && x.name).filter(Boolean); } catch {} return [...new Set([...SUBJ_BASE.slice(0, 3), ...s, ...SUBJ_BASE.slice(3)])].slice(0, 20); };
-  const subjSelect = (id, cur, any) => `<select id="${id}">${any ? `<option value="">${any}</option>` : ''}${subjList().map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
 
   api.addIcon('aiquiz', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.5"/><path d="M12 16.5v.5"/>');
   api.addIcon('aivocab', '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="m8.5 13 2.5-7 2.5 7M9.3 11h3.4"/>');
@@ -187,35 +174,64 @@ export function register(api) {
   const VK = 'ai2.vocab';
   const vLists = () => arr(store.get(VK, [])).filter(l => l && l.id && Array.isArray(l.words)).map(l => ({ ...l, words: l.words.filter(w => w && w.word) }));
   const canSpeak = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
+  const vocabHistory = lists => {
+    const total = lists.reduce((a, l) => a + l.words.length, 0), known = lists.reduce((a, l) => a + l.words.filter(w => w.known).length, 0);
+    return `${total ? `<section class="grid4 ai2-tiles" id="vstats"><div class="tile"><span>단어장</span><b>${lists.length}<small>개</small></b></div><div class="tile"><span>모은 단어</span><b>${total}</b></div><div class="tile"><span>외운 단어</span><b>${known}</b></div><div class="tile"><span>남은 단어</span><b>${total - known}</b></div></section>` : ''}
+      <section class="card" id="vhistory">
+        <div class="ch"><h3>내 단어장</h3></div>
+        ${lists.length ? `<ul class="ai2-list">${lists.map(l => { const k = l.words.filter(w => w.known).length; return `<li><button class="ai2-item" data-open="${esc(l.id)}"><b>${esc(l.topic)}</b><span>${when(l.at)} · ${k}/${l.words.length} 외움</span><span class="meter ai2-m"><i style="width:${Math.round((k / Math.max(1, l.words.length)) * 100)}%"></i></span></button><button class="link danger" data-del="${esc(l.id)}" aria-label="${esc(l.topic)} 단어장 지우기">지우기</button></li>`; }).join('')}</ul>`
+        : '<p class="ai2-empty">아직 단어장이 없습니다. 오늘 푼 영어 지문을 붙여 넣으면 꼭 알아야 할 단어를 뽑아 드립니다.</p>'}
+      </section>`;
+  };
   function vocabView(arg) {
     const lists = vLists(), cur = arg ? lists.find(l => l.id === arg) : null;
     if (cur) return vocabList(cur);
-    const total = lists.reduce((a, l) => a + l.words.length, 0), known = lists.reduce((a, l) => a + l.words.filter(w => w.known).length, 0);
     const root = frame('영단어 학습장', 'ai-vocab', `
       <section class="card">
         <div class="ch"><h3>단어 뽑기</h3><span class="muted" id="vlen"></span></div>
         <textarea id="vtext" rows="5" maxlength="2000" aria-label="주제나 영어 지문" placeholder="주제(예: 환경, 행동경제학)를 적거나 영어 지문을 붙여 넣어 주세요.">${esc(store.get('ai2.vocabDraft', ''))}</textarea>
         <div class="airow ai2-act">${aiBtn('vmake', '핵심 어휘 뽑기')}</div>
         ${limitNote()}
+        <div class="muted" id="vstatus" role="status"></div>
       </section>
-      ${total ? `<section class="grid4 ai2-tiles"><div class="tile"><span>단어장</span><b>${lists.length}<small>개</small></b></div><div class="tile"><span>모은 단어</span><b>${total}</b></div><div class="tile"><span>외운 단어</span><b>${known}</b></div><div class="tile"><span>남은 단어</span><b>${total - known}</b></div></section>` : ''}
-      <section class="card">
-        <div class="ch"><h3>내 단어장</h3></div>
-        ${lists.length ? `<ul class="ai2-list">${lists.map(l => { const k = l.words.filter(w => w.known).length; return `<li><button class="ai2-item" data-open="${esc(l.id)}"><b>${esc(l.topic)}</b><span>${when(l.at)} · ${k}/${l.words.length} 외움</span><span class="meter ai2-m"><i style="width:${Math.round((k / Math.max(1, l.words.length)) * 100)}%"></i></span></button><button class="link danger" data-del="${esc(l.id)}" aria-label="${esc(l.topic)} 단어장 지우기">지우기</button></li>`; }).join('')}</ul>`
-        : '<p class="ai2-empty">아직 단어장이 없습니다. 오늘 푼 영어 지문을 붙여 넣으면 꼭 알아야 할 단어를 뽑아 드립니다.</p>'}
-      </section>`);
+      ${vocabHistory(lists)}`);
     const ta = $('#vtext'); countBox(ta, $('#vlen'), 2000); ta.addEventListener('input', () => store.set('ai2.vocabDraft', ta.value));
+    let deleting = false;
+    const focusAction = data => {
+      const item = [...$('#vhistory').querySelectorAll('button')].find(b => b.dataset.open === data.open && b.dataset.del === data.del);
+      (item || $('#vtext')).focus();
+    };
     root.onclick = async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.open) return go('ai-vocab', t.dataset.open);
-      if (t.dataset.del) { if (!(await ask('이 단어장을 지우시겠습니까?', '지우기', '취소'))) return; store.set(VK, vLists().filter(l => l.id !== t.dataset.del)); return render('ai-vocab'); }
+      if (t.dataset.del) {
+        deleting = true;
+        const remove = await ask('이 단어장을 지우시겠습니까?', '지우기', '취소');
+        deleting = false;
+        if (!remove) {
+          if (root.isConnected && !t.isConnected && document.activeElement === document.body) focusAction(t.dataset);
+          return;
+        }
+        store.set(VK, vLists().filter(l => l.id !== t.dataset.del)); return render('ai-vocab');
+      }
       if (t.id === 'vmake') {
-        const text = ta.value.trim(); if (text.length < 2) { toast('주제나 영어 지문을 적어 주세요'); return ta.focus(); }
+        const draft = ta.value, text = draft.trim(); if (text.length < 2) { toast('주제나 영어 지문을 적어 주세요'); return ta.focus(); }
+        $('#vstatus').textContent = '';
         const j = await askAI('vocab', { text }, t);
         if (!j || !Array.isArray(j.words) || !j.words.length) return;
         const l = { id: uid(), at: Date.now(), topic: cut(text.replace(/\s+/g, ' '), 28), words: j.words.slice(0, 10).map(w => ({ ...w, known: false })) };
-        keep(VK, [l, ...vLists()], 30); store.set('ai2.vocabDraft', '');
-        if (document.body.dataset.view === 'ai-vocab') go('ai-vocab', l.id);
+        keep(VK, [l, ...vLists()], 30);
+        const keepInput = deleting || ta.value !== draft || store.get('ai2.vocabDraft', '') !== draft;
+        if (!keepInput && (t.isConnected || !$('#vtext'))) store.set('ai2.vocabDraft', '');
+        if (document.body.dataset.view !== 'ai-vocab') return;
+        if (!keepInput && t.isConnected) return go('ai-vocab', l.id);
+        const history = $('#vhistory'), message = '새 단어장을 목록 맨 위에 추가했습니다.';
+        if (!history) return toast(message);
+        const active = history.contains(document.activeElement) && document.activeElement.dataset;
+        $('#vstats')?.remove();
+        history.outerHTML = vocabHistory(vLists());
+        $('#vstatus').textContent = message;
+        if (active) focusAction(active);
       }
     };
   }

@@ -1,24 +1,12 @@
 // 수능실전 기능 모듈: ai 두 번째 묶음 (실전쌤 학습 도구)
-// 서술형 첨삭 · 개념 요약 노트 · 시험이 불안할 때. 공통 도우미와 위쪽 탭은 ai.js와 같아요.
+// 서술형 첨삭 · 개념 요약 노트 · 시험이 불안할 때.
 // 화면 이름은 ai-…, 저장 키는 ai2.… 를 써요. 결과는 계정에 동기화되고, 예전 상담 글(ai2.mental)만 이 기기에 남아요.
 export function register(api) {
-  const { store, app, $, $$, esc, icon, head, toast, ask, askAI, aiBtn, aiLeft, rich, recs, subjects, fmt, num, go, render, newId: uid } = api;
+  const { store, app, $, esc, icon, head, toast, ask, askAI, aiBtn, rich, go, render, newId: uid } = api;
+  const { limitNote, when, arr, keep, cut, frame, countBox, subjSelect } = api.aiTools;
 
-  // ───────── 공통 ─────────
-  const limitNote = () => `<p class="ai2-limit" role="status">오늘 <b><span data-ai-left>${aiLeft()}</span>번</b> 남음</p>`;
-  const when = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
-  const arr = v => (Array.isArray(v) ? v : []);
-  const keep = (k, list, max) => store.set(k, list.slice(0, max));
-  const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '…' : s; };
-  const NAV = [['ai-quiz', '개념 퀴즈'], ['ai-vocab', '영단어'], ['ai-pacecoach', '시간 배분'], ['ai-essay', '서술형 첨삭'], ['ai-summary', '요약 노트']];
-  const nav = cur => `<nav class="ai2-nav" aria-label="실전쌤 학습 도구">${NAV.map(([v, t]) => `<button class="chipb ${v === cur ? 'on' : ''}" data-go="${v}" ${v === cur ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
-  const frame = (title, cur, body) => { app.innerHTML = head(title, 'tools') + `<div class="ai2">${nav(cur)}${body}</div>`; return $('.ai2', app); };
-  const countBox = (el, out, max) => { const f = () => (out.textContent = `${el.value.length}/${max}`); el.addEventListener('input', f); f(); };
   // 답을 기다리는 동안 새 글을 썼을 때: 알리기만 하고, 그 화면에서 글을 쓰는 중이 아니면 목록을 새로 그려요
   const later = (view, arg, msg) => { toast(msg); if (document.body.dataset.view === view && !document.activeElement?.matches('input, textarea')) render(view, arg); };
-  const SUBJ_BASE = ['국어', '수학', '영어', '한국사', '통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '사회·문화', '생활과 윤리', '한국지리', '세계사', '경제'];
-  const subjList = () => { let s = []; try { s = Object.values(subjects() || {}).map(x => x && x.name).filter(Boolean); } catch {} return [...new Set([...SUBJ_BASE.slice(0, 3), ...s, ...SUBJ_BASE.slice(3)])].slice(0, 20); };
-  const subjSelect = (id, cur, any) => `<select id="${id}">${any ? `<option value="">${any}</option>` : ''}${subjList().map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
 
   api.addIcon('aiheart', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9 11.5h1.5l1-2 1.5 4 1-2H15"/>');
   api.addIcon('aiessay', '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h5M8 17h3"/><path d="m14.5 17.5 1.5 1.5 3-3"/>');

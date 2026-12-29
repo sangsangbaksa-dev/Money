@@ -6,13 +6,12 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';
 import { nzStart } from '../services/sound.js';
-import { quizLog } from '../domain/cardquiz.js';
-import { fcData, fcDue } from './cards.js';
+import { cardEntry } from './cards.js';
 import { goalRecs, goalScope } from '../widgets/stats.js';
 import { accountGuard } from '../lib/account-task.js';
 import { badPhoto, fileKeys } from './photo.js';
@@ -161,7 +160,7 @@ export function study() {
       <div class="bars" id="study-week-bars">${stats.bars}</div>
       ${log.length ? `<h3 class="mt">최근 기록</h3><div class="loglist">${log.map((x, i) => [x, i]).slice(-5).reverse().map(([x, i]) => `<div><span>${dayText(x.date)} · ${esc(x.subject)}</span><b>${hm(x.sec)}</b><button class="link danger" data-dl="${esc(x.id ?? '')}" data-di="${i}">지우기</button></div>`).join('')}</div>` : ''}
     </div>
-    <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '끝낸 단원의 복습 날짜 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}<b>암기 카드 · 오늘 ${fcDue().length}장</b><span>${fcData().cards.length ? `전체 ${fcData().cards.length}장 · 오늘 복습 ${quizLog(store.get('cardQuiz', null)).days[today()] || 0}회` : '단어와 개념을 카드로 만들기'}</span></button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
+    <section class="quick fcentry"><button class="qa" data-go="syllabus">${icon('ln-path')}<b>진도·복습 · 오늘 ${lnDue()}단원</b><span>${lnDue() ? '복습할 단원 있음' : '끝낸 단원의 복습 날짜 안내'}</span></button><button class="qa" data-go="cards">${icon('cards')}${cardEntry()}</button><button class="qa" data-go="st-blank">${icon('s2-blank')}<b>백지 복습</b><span>교재를 덮고 써 본 뒤 빠뜨린 것 채우기</span></button><button class="qa" data-go="st-sets">${icon('s2-sets')}<b>문제집 풀이 기록</b><span>푼 문항과 맞은 문항으로 진도·정답률 보기</span></button></section>
     </div>
   </section>
   ${askCardHTML()}`;

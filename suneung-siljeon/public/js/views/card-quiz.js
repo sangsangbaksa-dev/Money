@@ -4,6 +4,7 @@ import { toast } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
 import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
+import { cardBottom } from './card-library.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
 // 카드 앞뒷면과 퀴즈의 문제·보기·결과에서 같은 방식으로 강조와 줄바꿈을 표시합니다.
@@ -64,18 +65,43 @@ function playHTML() {
     ${open ? '' : `<button class="btn pri big" id="fqnext" aria-describedby="fqresult">${z.i + 1 < z.list.length ? '다음 문제' : '결과 보기'}</button>`}</div>
   </div>`;
 }
+function missedCard(q, i) {
+  const id = `fqmiss${i}`;
+  let picked = '<small class="fqtimeout">시간 초과</small>';
+  if (q.chosen >= 0) {
+    const text = q.opts[q.chosen], answer = `<p>${cardFace(text)}</p>`;
+    picked = text.length > 60 || /[\r\n]/.test(text)
+      ? `<details><summary aria-describedby="${id}">고른 답</summary>${answer}</details>`
+      : `<small>고른 답</small>${answer}`;
+  }
+  return `<li><div><b id="${id}">${cardFace(q.ask)}</b>
+    <small class="fqright">정답</small><span>${cardFace(q.opts[q.ans])}</span>${picked}</div></li>`;
+}
 function endHTML() {
   const no = mistakes();
   return `<div class="card fqend"><h3 tabindex="-1">${z.log.length}문제 중 ${z.log.length - no.length}문제 정답</h3>
     <p class="muted">${z.retry ? '오답 연습 · ' : ''}${goalText()}</p>
     ${no.length ? `<button class="btn pri big" id="fqretry" aria-describedby="fqnote">오답 다시 풀기</button>
       <p class="muted" id="fqnote">오답 연습은 복습 일정과 횟수에 반영되지 않습니다.</p>
-      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(q => `<li><div><b>${cardFace(q.ask)}</b><span>${cardFace(q.opts[q.ans])}</span></div></li>`).join('')}</ul></section>` : ''}
+      <section><h3>틀린 카드 ${no.length}장</h3><ul class="fclist">${no.map(missedCard).join('')}</ul></section>` : ''}
     <div class="row"><button class="btn" id="fqset">처음으로</button><button class="btn${no.length ? '' : ' pri'}" id="fqgo">새 퀴즈</button></div></div>`;
 }
 const html = () => (!z ? startHTML() : z.end ? endHTML() : playHTML());
+// 같은 퀴즈 결과를 동기화로 다시 그릴 때 펼친 답과 읽던 위치를 유지합니다.
+function keepRecap() {
+  if (!z?.end || !$('#fq .fqend')) return;
+  const round = z, y = scrollY, controls = '#fq .fqend :is(button, summary)';
+  const open = $$('#fq .fqend details').map(el => el.open), focus = $$(controls).indexOf(document.activeElement);
+  queueMicrotask(() => {
+    if (round !== z || !currentQuiz()) return;
+    $$('#fq .fqend details').forEach((el, i) => { el.open = open[i]; });
+    if (focus >= 0) $$(controls)[focus]?.focus({ preventScroll: true });
+    window.scrollTo({ top: y, behavior: 'instant' });
+  });
+}
 export function quizTab(b) {
   if (box && !box.current()) endQuiz();
+  else keepRecap();
   box = { ...b, current: accountGuard() };
   return `<div id="fq">${html()}</div>`;
 }
@@ -124,16 +150,39 @@ document.addEventListener('visibilitychange', () => {
   z.since = document.hidden ? null : performance.now();
   tick();
 });
-function showResult(nextButton) {
+function showResult(nextButton, resize = false) {
   if (!nextButton.isConnected || !currentQuiz()) return;
-  nextButton.focus({ preventScroll: true });
-  // 긴 보기 아래의 채점 안내와 다음 버튼이 하단 메뉴에 가릴 때만 그만큼 이동합니다.
-  const { top, bottom } = nextButton.closest('.fqfoot').getBoundingClientRect();
-  const nav = $('#tabs')?.getBoundingClientRect().top;
-  const limit = (nav || innerHeight) - (nav && document.body.classList.contains('offline') ? 36 : 10);
-  const delta = Math.min(top - 10, Math.max(0, bottom - limit));
+  const foot = nextButton.closest('.fqfoot'), q = z.list[z.i];
+  const limit = cardBottom();
+  const shift = r => Math.min(r.top - 10, Math.max(0, r.bottom - limit));
+  let area = foot.getBoundingClientRect(), delta = shift(area);
+  if (z.pick !== q.ans && !foot.classList.contains('hasanswer')) {
+    // 정답과 다음 버튼이 함께 들어가면 보기까지 올려 줍니다. 안 들어가면 채점 안내에 답을 붙입니다.
+    const answer = foot.parentElement.querySelector('.fqok span'), top = answer.getBoundingClientRect().top;
+    if (q.answerWidth || (top < delta && area.bottom - top > limit - 10)) {
+      const copy = answer.cloneNode(true);
+      copy.id = 'fqanswer'; copy.setAttribute('aria-hidden', 'true'); // 원래 보기에서 한 번만 읽습니다.
+      foot.querySelector('.muted').textContent = `정답 ${q.ans + 1}번`;
+      nextButton.before(copy);
+      foot.classList.add('hasanswer');
+      area = foot.getBoundingClientRect(); delta = shift(area);
+    } else if (top < delta) delta = top - 10;
+  }
+  // 같은 문제를 다시 그려도 답을 접지 않습니다. 회전으로 폭이 바뀌면 첫 줄부터 보입니다.
+  const shown = foot.classList.contains('hasanswer'), sameWidth = q.answerWidth === innerWidth;
+  if (shown) q.answerWidth = innerWidth;
+  const long = shown && area.height > limit - 10;
+  foot.classList.toggle('islong', long);
+  if (long) foot.style.setProperty('--fq-bottom', `${innerHeight - limit}px`);
+  else foot.style.removeProperty('--fq-bottom');
+  if (!resize) nextButton.focus({ preventScroll: true });
+  else if (long && sameWidth && area.top < 10) return; // 모바일 주소창이 나타나도 읽던 줄을 유지합니다.
   if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
 }
+for (const event of ['resize', 'online', 'offline']) window.addEventListener(event, () => {
+  const nextButton = $('#fqnext');
+  if (nextButton) requestAnimationFrame(() => showResult(nextButton, true));
+});
 function pick(i) {
   if (!z || z.end || z.pick != null || !currentQuiz()) return;
   if (z.sec && !remaining()) i = -1;
@@ -148,6 +197,7 @@ function pick(i) {
     if (graded !== d.cards[k]) { d.cards[k] = graded; box.save(d); }
     if (z.i + 1 === z.list.length) store.set('cardQuiz', addRound(store.get('cardQuiz', null), day));
   }
+  if (!ok) q.chosen = i; // 이 문제의 보기 순서에서만 의미가 있어 이번 퀴즈에만 남깁니다.
   z.pick = i; z.log.push(ok);
   paint();
   if (ok) hop = setTimeout(next, 900); // 맞히면 알아서 넘어가고, 틀리면 답을 볼 때까지 기다려요
@@ -188,7 +238,7 @@ export function bindQuiz() {
 }
 document.addEventListener('keydown', e => {
   // Enter를 누른 채 답을 고르면 초점이 옮겨진 ‘다음 문제’도 연달아 눌릴 수 있습니다.
-  if (e.repeat && e.key === 'Enter' && e.target.closest?.('#fq button')) return e.preventDefault();
+  if (e.repeat && e.key === 'Enter' && e.target.closest?.('#fq button, #fq summary')) return e.preventDefault();
   if (!z || z.end || z.pick != null || document.body.dataset.view !== 'cards' || !$('#fq') || $('.dlg') || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,select,textarea,[contenteditable]')) return;
   if (/^[1-4]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) pick(+e.key - 1); }
 });

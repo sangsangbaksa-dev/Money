@@ -13,6 +13,10 @@ const L = (k, d) => { try { return JSON.parse(localStorage.getItem('fake.' + k))
 const user = { id: 'u1', email: 'won@b.kr', user_metadata: { kind: 'academy', name: '원장' } }, id = () => 'x' + Math.random().toString(36).slice(2, 9);
 const q = t => { let op = 'select', body, fs = [], ord, one = 0, lim, conf, ret = false, rg; const ex = async () => {
   if (t === 'ac_results' && window.holdResults) await window.holdResults();
+  if (t === 'ac_invites' && op === 'insert') {
+    if (window.holdInvite) await window.holdInvite();
+    body.expires_at = new Date(Date.now() + 3600000).toISOString();
+  }
   window.__calls = (window.__calls || 0) + 1; if (window.__down) throw new TypeError('Failed to fetch'); let d = L('t.' + t, []); const m = r => fs.every(f => f(r)); let out;
   if (op === 'insert') { const l = [].concat(body).map(x => ({ id: id(), created_at: new Date().toISOString(), ...x })); d.push(...l); W('t.' + t, d); out = l; }
   else if (op === 'upsert') { const ks = (conf || (t === 'user_data' ? 'key' : 'id')).split(','); out = []; for (const x of [].concat(body)) { const i = d.findIndex(r => ks.every(k => r[k] === x[k])); if (i < 0) { const n = { id: id(), ...x }; d.push(n); out.push(n); } else { d[i] = { ...d[i], ...x }; out.push(d[i]); } } W('t.' + t, d); }
@@ -34,6 +38,36 @@ try {
   const text = () => p.evaluate(() => document.querySelector('#app').innerText.replace(/\s+/g, ' ')), has = t => p.waitForFunction(t => document.querySelector('#app').innerText.replace(/\s+/g, ' ').includes(t), t);
   const down = v => p.evaluate(v => { window.__down = v; }, v), saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('fake.t.ac_results') || '[]').map(r => r.score));
   await p.goto(base + '#academy'); await p.fill('#acnew [name=n]', '가상학원'); await p.fill('#acnew [name=m]', '김원장'); await p.click('#acnew button');
+  await p.fill('#acnewc [name=n]', '작성 중인 반');
+  await p.fill('#acnewc [name=g]', '중2');
+  await p.evaluate(() => {
+    window.inviteCopies = 0;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async () => { window.inviteCopies++; throw Error('blocked'); }
+    } });
+    const button = document.querySelector('#acinv');
+    button.click(); button.click();
+  });
+  await p.waitForSelector('#acinvites .accode');
+  await p.waitForSelector('#acinv:enabled');
+  ok('초대 코드 복사가 거부되면 성공 안내 없이 한 번만 만들고 반 입력 유지', await p.evaluate(() => {
+    const hint = [...document.querySelectorAll('.toast')].map(t => t.textContent).join('');
+    const codes = document.querySelectorAll('#acinvites .accode b');
+    return codes.length === 1 && window.inviteCopies === 1 && hint.includes('직접 복사') &&
+      !hint.includes('복사했습니다') && !hint.includes(codes[0].textContent) &&
+      document.querySelector('#acnewc [name=n]').value === '작성 중인 반' && document.querySelector('#acnewc [name=g]').value === '중2';
+  }));
+  await p.evaluate(() => {
+    window.holdInvite = () => new Promise(resolve => { window.holdInvite = null; window.finishInvite = resolve; });
+  });
+  await p.click('#acinv');
+  await p.waitForFunction(() => !!window.finishInvite);
+  await p.click('#acswitch');
+  await p.waitForSelector('[data-org]');
+  await p.evaluate(() => { window.finishInvite(); return new Promise(done => setTimeout(done, 0)); });
+  ok('학원 전환 뒤 도착한 초대 응답은 복사하지 않고 학원 목록 유지', await p.evaluate(() =>
+    window.inviteCopies === 1 && !!document.querySelector('[data-org]') && !document.querySelector('#acinvites')));
+  await p.click('[data-org]');
   await p.locator('#acnewc input').first().fill('중2 A반'); await p.locator('#acnewc button').first().click();
   await p.fill('#acpaste', '강하늘\t중2\t010-0000-0001\n나래솔\t중2\n도하람\t중2'); await p.click('#acadd'); await has('학생 3명'); ok('학원·반·명단 만들기', true);
   await p.click('[data-tab=exams]'); await p.click('#acnewx');

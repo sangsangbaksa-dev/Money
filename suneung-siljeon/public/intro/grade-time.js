@@ -40,11 +40,57 @@ export function checkTime(input, hand) {
   return { total, text: `${label} 한 달 ${duration(total)}입니다. ${comparison}` };
 }
 
+// 1초 단위로 입력할 때 더 빨라지는 마지막 값입니다. 같은 시간이면 제외합니다.
+export function fasterCheck({ students, exams, minutes, prep = 0 }) {
+  const limit = (+minutes - prep / students) * 60;
+  const whole = Math.min(Math.floor(limit), 3600);
+  if (whole < 1) return 0;
+  // 월 합계의 비교와 같은 반올림을 적용합니다. 경계에서 같은 시간이라고 나오는 값을 피합니다.
+  const hand = students * exams * minutes;
+  return Math.round((hand - (students * whole / 60 + +prep) * exams) * 1e6) > 0 ? whole : whole - 1;
+}
+
+function compareNote(v, hand, photo) {
+  const prep = +v.prep ? `시험당 ${+v.prep}분` : '제외';
+  return [
+    '수능실전 학원용 · 한 달 채점 시간 예상',
+    `${+v.students}명 × 월 ${+v.exams}회 · 손채점 한 장 ${+v.minutes}분`,
+    `촬영·검수 한 장 ${+v.check}초 · 추가 준비 ${prep}`,
+    `손채점은 ${hand.text}입니다. ${photo.text}`,
+    '점수 정리와 상담 시간은 제외했습니다.',
+    '전용 객관식 답안지 3장으로 체험하기',
+    'https://suneungsiljeon.vercel.app/?demo=scan#acdemo'
+  ].join('\n');
+}
+
+function noteCopy(box, text) {
+  if (!box) return;
+  const button = box.querySelector('button'), status = box.querySelector('span'), field = box.querySelector('textarea');
+  box.hidden = !text;
+  status.textContent = field.value = '';
+  field.hidden = true;
+  if (!text) { button.onclick = null; return; }
+  button.onclick = async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (button.onclick !== copy) return;
+      field.hidden = true;
+      status.textContent = '복사했습니다.';
+    } catch {
+      if (button.onclick !== copy) return;
+      field.value = text;
+      field.hidden = false;
+      status.textContent = '아래 글을 선택해 복사하세요.';
+      field.focus(); field.select(); field.scrollTop = 0;
+    }
+  };
+}
+
 const HELP = { students: '학생 수는 1부터 5000까지 정수로 넣어 주세요.', exams: '시험 횟수는 1부터 100까지 정수로 넣어 주세요.', minutes: '채점 시간은 0.1부터 120까지 분으로 넣어 주세요.', check: '찍고 확인하는 시간은 1부터 3600까지 초로 넣어 주세요.', prep: '시험당 추가 준비 시간은 0부터 1440까지 분으로 넣어 주세요.' };
 
 export function wireGradeTime(form) {
   const out = form.querySelector('[data-out]'), sum = form.querySelector('[data-sum]'), err = form.querySelector('[data-err]');
-  const diff = form.querySelector('[data-diff]'), ask = diff?.textContent;
+  const diff = form.querySelector('[data-diff]');
   const show = () => {
     const boxes = [...form.querySelectorAll('input')], v = Object.fromEntries(boxes.map(b => [b.name, b.validity?.badInput ? NaN : b.value])), r = gradeTime(v), c = r.bad ? null : checkTime(v, r.total);
     for (const b of boxes) {
@@ -54,7 +100,13 @@ export function wireGradeTime(form) {
     }
     err.hidden = !r.bad; err.textContent = r.bad ? HELP[r.bad] : '';
     out.textContent = r.bad ? '' : r.text; sum.textContent = r.bad ? '' : r.sum;
-    if (diff) diff.textContent = c ? c.text || HELP[c.bad] : ask;
+    if (diff) {
+      const max = !c && !r.bad ? fasterCheck(v) : null;
+      diff.textContent = c ? c.text || HELP[c.bad] : r.bad ? '' : max
+        ? `한 장 촬영·검수를 ${max.toLocaleString('ko-KR')}초 이내에 마치면 손채점보다 빠릅니다. 걸린 시간을 초로 넣어 비교해 보세요.`
+        : '준비 시간을 포함하면 한 장을 1초에 찍고 확인해도 손채점보다 빠르지 않습니다.';
+    }
+    noteCopy(form.querySelector('[data-compare]'), c && !c.bad ? compareNote(v, r, c) : '');
   };
   form.addEventListener('input', show);
   form.addEventListener('submit', e => e.preventDefault());

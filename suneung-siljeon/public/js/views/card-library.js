@@ -1,7 +1,14 @@
 import { $, $$, dayText, esc, today } from '../core/util.js';
-import { newRows } from '../domain/cardquiz.js';
+import { cardSearchKey, newRows } from '../domain/cardquiz.js';
+import { isObj } from '../domain/model.js';
 
 const PAGE = 50;
+
+// 예전 암기장에 덱이 남아 있을 때만 연결합니다.
+export function oldWords(words) {
+  const n = isObj(words) && Array.isArray(words.decks) ? words.decks.filter(isObj).length : 0;
+  return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : '';
+}
 
 // 저장할 값과 입력한 줄을 따로 둡니다. 잘못된 줄은 공백과 탭, 구분자까지 원문 그대로 돌려줍니다.
 export function planBulk(text, cards, deck, limit) {
@@ -33,12 +40,18 @@ export function planBulk(text, cards, deck, limit) {
   return { add, rest: left.map(r => r.raw).join('\n'), report: [counts.join(' · '), ...reasons] };
 }
 
+// 하단 메뉴 위의 오프라인 표시(26px)와 내용 사이에 10px 여백을 둡니다.
+export function cardBottom() {
+  const nav = $('#tabs')?.getBoundingClientRect().top;
+  return (nav || innerHeight) - (nav && document.body.classList.contains('offline') ? 36 : 10);
+}
+
 export function showBulkResult(lines) {
   const result = $('#fcbulk-result');
   result.hidden = false;
   result.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
   $('#fcbulk button').focus({ preventScroll: true });
-  const delta = result.getBoundingClientRect().bottom - ($('#tabs')?.getBoundingClientRect().top || innerHeight) + 10;
+  const delta = result.getBoundingClientRect().bottom - cardBottom();
   if (delta > 0) window.scrollBy({ top: delta, behavior: 'instant' });
 }
 
@@ -69,25 +82,47 @@ export function bindCardChoices(fc, reset) {
 
 // 입력한 글이 있으면 저장할 덱도 함께 보관합니다. 빈 폼은 새로 선택한 덱을 따릅니다.
 const fields = form => Object.fromEntries($$('textarea,select', form).map(el => [el.name, el.value]));
-export function rememberDrafts(fc) {
+export function rememberDrafts(fc, leaving = false) {
   for (const id of ['fcadd', 'fcbulk']) {
     const form = $('#' + id);
     if (form) fc.drafts[id] = $$('textarea', form).some(el => el.value) ? fields(form) : null;
   }
   const editor = $('.fcedit [data-sv]');
   if (editor && editor.dataset.sv === fc.edit?.id) fc.edit.values = fields(editor);
+  if (leaving && !editingChanged(fc.edit)) fc.edit = null;
 }
 
 export function editingChanged(edit) {
   if (!edit) return false;
-  const form = $('.fcedit [data-sv]');
-  const values = form ? fields(form) : edit.values;
-  return !!values && Object.entries(values).some(([key, value]) => edit.cards[0][key] !== value);
+  const form = document.body.dataset.view === 'cards' && $('.fcedit [data-sv]');
+  const values = form && form.dataset.sv === edit.id ? fields(form) : edit.values;
+  const before = edit.initial || edit.cards[0];
+  return !!values && Object.entries(values).some(([key, value]) => before[key] !== value);
 }
 
-// 화면에 없는 추가·붙여넣기 초안과 덱만 바꾼 편집도 자동 업데이트 전에 확인합니다.
+// 화면을 옮기는 중에는 이전 입력 칸이 잠시 남습니다. 카드 관리에서만 현재 값을 확인합니다.
 export function pendingCardEdits(fc) {
-  return (!$('#fcadd') && Object.values(fc.drafts).some(Boolean)) || editingChanged(fc.edit);
+  const open = document.body.dataset.view === 'cards' && $('#fcadd');
+  const writing = open ? $$('#fcadd textarea, #fcbulk textarea').some(el => el.value) : Object.values(fc.drafts).some(Boolean);
+  return writing || editingChanged(fc.edit);
+}
+
+// 다른 화면에서 돌아올 때만 편집 → 단건 → 일괄 순서로 실제 변경한 칸을 찾습니다.
+export function resumeCardDraft(fc, current) {
+  const page = $('.fcdeck'), before = fc.edit?.initial || fc.edit?.cards[0];
+  const edited = before && $$('.fcedit textarea, .fcedit select').find(el => el.value !== before[el.name]);
+  const field = edited || $$('#fcadd textarea, #fcbulk textarea').find(el => el.value);
+  if (!field) return;
+  // 라우터가 화면을 맨 위로 올린 뒤에도 같은 계정과 같은 문서일 때만 이동합니다.
+  requestAnimationFrame(() => {
+    if (!page?.isConnected || !field.isConnected || !current()) return;
+    if (document.activeElement?.closest('input,select,textarea,.dlg')) return;
+    field.focus({ preventScroll: true });
+    const rect = field.getBoundingClientRect(), limit = cardBottom();
+    if (rect.top < 10 || rect.bottom > limit) {
+      window.scrollBy({ top: rect.top - Math.max(10, (limit - rect.height) / 2), behavior: 'instant' });
+    }
+  });
 }
 
 function fillDraft(form, draft) {
@@ -101,9 +136,13 @@ function fillDraft(form, draft) {
   }
 }
 
-function cardList(fc, inDeck, row) {
-  const q = fc.find.trim().toLowerCase();
-  const found = inDeck.filter(c => !q || (c.front + ' ' + c.back).toLowerCase().includes(q)).reverse();
+function cardList(fc, inDeck, row, keys) {
+  const q = cardSearchKey(fc.find);
+  const found = inDeck.filter(c => {
+    if (!q) return true;
+    if (!keys.has(c)) keys.set(c, cardSearchKey(c.front) + ' ' + cardSearchKey(c.back));
+    return keys.get(c).includes(q);
+  }).reverse();
   const n = found.length, pages = Math.ceil(n / PAGE);
   fc.page = Math.max(0, Math.min(fc.page, pages - 1));
   const title = `${q ? '검색 결과' : '카드'} ${n}장`;
@@ -112,22 +151,33 @@ function cardList(fc, inDeck, row) {
     return `<option value="${i}" ${i === fc.page ? 'selected' : ''}>${a === b ? a : `${a}~${b}`}</option>`;
   }).join('');
   const visible = found.slice(fc.page * PAGE, (fc.page + 1) * PAGE);
-  if (fc.edit && !visible.some(c => c.id === fc.edit.id)) visible.unshift(fc.edit.cards[0]);
+  const pinned = fc.edit && !visible.some(c => c.id === fc.edit.id);
+  if (pinned) visible.unshift(fc.edit.cards[0]);
   const rows = visible.map(row).join('');
   const footer = !n ? `<p class="muted">${inDeck.length ? '앞면이나 뒷면의 다른 단어로 검색해 주세요.' : '아직 카드가 없습니다.'}</p>`
     : pages < 2 ? '' : `<div class="row"><button class="btn" data-step="-1" ${fc.page ? '' : 'disabled'}>이전</button><button class="btn" data-step="1" ${fc.page + 1 < pages ? '' : 'disabled'}>다음</button></div>`;
-  return { title, ranges, rows, footer };
+  return { title, ranges, rows, footer, pinned };
+}
+
+function focusAt(field, anchor) {
+  field.focus({ preventScroll: true });
+  window.scrollBy({ top: anchor.getBoundingClientRect().top - 14, behavior: 'instant' });
 }
 
 // 전체 화면을 다시 그리더라도 같은 카드를 편집 중이면 입력한 글과 선택한 덱을 함께 옮깁니다.
 export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
   const deck = fc.deck, editor = fc.edit && $('.fcedit [data-sv]');
   const row = c => fc.edit?.id === c.id
-    ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><textarea aria-label="앞면" name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea aria-label="뒷면" name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
+    ? `<li class="fcedit"><form class="form" data-sv="${esc(c.id)}"><small class="muted" id="fcpinned" hidden>수정 중인 카드</small><textarea aria-label="앞면" name="front" rows="2" maxlength="200">${esc(c.front)}</textarea><textarea aria-label="뒷면" name="back" rows="2" maxlength="400">${esc(c.back)}</textarea><div class="row"><select name="deck" aria-label="덱">${deckOpts(c.deck)}</select><button type="button" class="btn" data-cx>취소</button><button class="btn pri">저장</button></div></form></li>`
     : `<li><div><b>${esc(c.front)}</b><span>${esc(c.back)}</span><small class="muted">${esc(dn(c.deck))} · ${blocked.has(c.id) ? '번호 중복으로 복습 제외' : c.due > today() ? `다음 복습 ${dayText(c.due)}` : now.has(c.id) ? '오늘 복습' : '새 카드 · 내일부터'}${c.reps ? ` · ${esc(c.ivl)}일 간격` : ''}</small></div><button class="link" data-ed="${esc(c.id)}">고치기</button><button class="link danger" data-del="${esc(c.id)}">지우기</button></li>`;
-  const { title, ranges, rows, footer } = cardList(fc, inDeck, row);
+  // 같은 덱에서 한 글자씩 검색할 때는 앞면과 뒷면을 다시 정리하지 않습니다.
+  const keys = new Map(), results = () => cardList(fc, inDeck, row, keys);
+  const { title, ranges, rows, footer, pinned } = results();
+  const searchable = inDeck.length > 8 || fc.find;
+  const hasList = inDeck.length || fc.find || fc.edit;
   const html = `<section class="two">
-    <form class="card form" id="fcadd"><h3>카드 추가</h3>
+    <form class="card form" id="fcadd"><div class="ch"><h3>카드 추가</h3>
+      ${hasList ? `<button class="link" id="fcjump" type="button">${searchable ? '카드 찾기' : '목록 보기'}</button>` : ''}</div>
       <label>앞면 <textarea name="front" rows="2" maxlength="200" placeholder="예: photosynthesis"></textarea></label>
       <label>뒷면 <textarea name="back" rows="2" maxlength="400" placeholder="예: 광합성 · Plants use photosynthesis."></textarea></label>
       <div class="row"><label>덱 <select name="deck">${deckOpts(deck)}</select></label><button class="btn pri">추가</button></div>
@@ -138,9 +188,10 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
       <p class="muted" id="fcbulk-result" role="status" hidden></p>
     </form>
   </section>
-  <section class="card"><div class="ch"><h3 id="fccount" aria-live="polite">${title}</h3>${deck ? '<button class="link danger" id="fcdeldeck">이 덱 지우기</button>' : ''}</div>
+  <section class="card"><div class="ch"><h3 id="fccount" tabindex="-1" aria-live="polite">${title}</h3>${deck ? '<button class="link danger" id="fcdeldeck">이 덱 지우기</button>' : ''}</div>
     <div class="row">
-      ${inDeck.length > 8 || fc.find ? `<input type="search" id="fcfind" placeholder="카드 찾기" value="${esc(fc.find)}" aria-label="카드 찾기">` : ''}
+      ${hasList ? '<button class="link" id="fcback" type="button" aria-label="카드 추가 입력란으로">카드 추가</button>' : ''}
+      ${searchable ? `<input type="search" id="fcfind" placeholder="카드 찾기" value="${esc(fc.find)}" aria-label="카드 찾기">` : ''}
       <select id="fcpage" aria-label="카드 표시 범위" ${ranges ? '' : 'hidden'}>${ranges}</select>
     </div>
     <ul class="fclist" aria-labelledby="fccount">${rows}</ul>
@@ -151,21 +202,34 @@ export function cardLibrary({ fc, inDeck, dn, deckOpts, now, blocked }) {
     const ul = $('.fclist'), ff = $('#fcfind'), page = $('#fcpage'), more = $('#fcmore');
     for (const id of ['fcadd', 'fcbulk']) fillDraft($('#' + id), fc.drafts[id]);
     $('#fcbulk').oninput = () => { const result = $('#fcbulk-result'); result.hidden = true; result.textContent = ''; };
+    if (hasList) {
+      $('#fcjump').onclick = () => focusAt(ff || $('#fccount'), $('#fccount'));
+      $('#fcback').onclick = () => focusAt($('#fcadd [name=front]'), $('#fcadd'));
+    }
     // 검색할 때는 편집 중인 입력 칸을 새로 만들지 않고 그대로 옮깁니다.
-    const restore = keep => {
-      if (!keep) return;
-      const slot = $('li.fcedit', ul);
-      if (slot) slot.replaceWith(keep); else ul.prepend(keep);
+    const restore = (keep, outside) => {
+      if (keep) {
+        const slot = $('li.fcedit', ul);
+        if (slot) slot.replaceWith(keep); else ul.prepend(keep);
+      }
+      const note = $('#fcpinned', ul);
+      if (note) note.hidden = !outside;
     };
-    if (editor && editor.dataset.sv === fc.edit?.id) restore(editor.closest('li'));
-    else fillDraft($('[data-sv]', ul), fc.edit?.values);
+    const current = editor && editor.dataset.sv === fc.edit?.id;
+    restore(current ? editor.closest('li') : null, pinned);
+    if (!current) {
+      const form = $('[data-sv]', ul);
+      // textarea가 바꾼 줄바꿈은 사용자 수정이 아닙니다. 저장 충돌 검사용 원문은 그대로 둡니다.
+      if (form && !fc.edit.initial) fc.edit.initial = fields(form);
+      fillDraft(form, fc.edit?.values);
+    }
     // 한글을 조합하는 검색 칸은 그대로 두고 목록만 바꿉니다.
     const list = () => {
-      const keep = $('li.fcedit', ul), { title, ranges, rows, footer } = cardList(fc, inDeck, row);
+      const keep = $('li.fcedit', ul), { title, ranges, rows, footer, pinned } = results();
       $('#fccount').textContent = title;
       page.hidden = !ranges; page.innerHTML = ranges;
       ul.innerHTML = rows; more.innerHTML = footer;
-      restore(keep);
+      restore(keep, pinned);
     };
     if (ff) ff.oninput = () => { fc.find = ff.value; fc.page = 0; list(); };
     page.onchange = () => { fc.page = +page.value; list(); };
@@ -185,12 +249,26 @@ export function unchanged(before, after, id, edit = false) {
   return edit ? ['front', 'back', 'deck'].every(k => a[0][k] === b[0][k]) : JSON.stringify(a[0]) === JSON.stringify(b[0]);
 }
 
+// 예전 덱에서 가져온 긴 글은 다른 면을 고칠 때도 공백과 줄바꿈까지 그대로 남깁니다.
+export function editedFields(form, initial) {
+  const values = fields(form), changes = {};
+  for (const [key, label, max] of [['front', '앞면', 200], ['back', '뒷면', 400]]) {
+    if (values[key] === initial[key]) continue;
+    const text = values[key].trim();
+    if (!cardSearchKey(text)) return { error: label + '을 적어 주세요.' };
+    if (text.length > max) return { error: label + '은 ' + max + '자까지 저장할 수 있습니다.' };
+    changes[key] = text;
+  }
+  if (values.deck !== initial.deck) changes.deck = values.deck;
+  return { changes };
+}
+
 export function focusCardFace() {
   const face = $('#fcflip');
   if (!face) return ($('#fcagain') || $('#fcundo') || $('#fcstatus'))?.focus();
   face.focus({ preventScroll: true });
   if (!face.getBoundingClientRect) return;
-  const grades = $('.fcbtns')?.getBoundingClientRect(), limit = ($('#tabs')?.getBoundingClientRect().top || innerHeight) - 10;
+  const grades = $('.fcbtns')?.getBoundingClientRect(), limit = cardBottom();
   // 뒤집는 애니메이션 중에는 회전하지 않는 채점 버튼을 기준으로 높이를 잽니다.
   const top = grades ? grades.top - parseFloat(getComputedStyle(face.parentElement).rowGap) - face.offsetHeight : face.getBoundingClientRect().top;
   const bottom = grades?.bottom ?? top + face.offsetHeight;

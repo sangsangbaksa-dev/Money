@@ -22,6 +22,13 @@ export const I = {
 export const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 // onEsc: Esc로 닫았을 때 돌려줄 값. '아니요'와 '그만두기'를 나눠야 하는 창에서 null을 넣습니다.
 export function ask(msg, ok = '확인', cancel = '취소', onEsc = false) {
+  return askChoice(msg, ok, cancel, onEsc, false);
+}
+// 삭제 단추에서 누른 Enter가 반복돼도 실수로 지우지 않도록 취소부터 선택합니다.
+export function askDiscard(msg, ok = '지우기', cancel = '취소') {
+  return askChoice(msg, ok, cancel || '취소', false, true);
+}
+function askChoice(msg, ok, cancel, onEsc, focusCancel) {
   return new Promise(res => {
     const d = document.createElement('div'), prev = document.activeElement; d.className = 'dlg';
     const back = () => { if (prev?.isConnected && !prev.matches('body,input,textarea,select')) prev.focus({ preventScroll: true }); }; // 닫으면 누르던 단추로
@@ -29,7 +36,8 @@ export function ask(msg, ok = '확인', cancel = '취소', onEsc = false) {
     $('p', d).textContent = msg;
     d.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { d.remove(); back(); res(b.dataset.a === '1'); } };
     d.cancel = () => { back(); res(onEsc); };
-    document.body.append(d); $('[data-a="1"]', d).focus({ preventScroll: true }); // 긴 대화상자도 제목부터 보이게
+    document.body.append(d);
+    $(focusCancel ? '[data-a="0"]' : '[data-a="1"]', d).focus({ preventScroll: true });
   });
 }
 // 떠 있는 확인 창: Esc로 닫고(취소와 같아요), Tab은 창 안에서만 돌아요

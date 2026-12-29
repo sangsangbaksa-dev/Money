@@ -1,6 +1,6 @@
 import { go, onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
-import { ask, icon, toast } from '../core/ui.js';
+import { ask, toast } from '../core/ui.js';
 import { hm, today } from '../core/util.js';
 import { num } from '../domain/model.js';
 import * as acct from '../lib/account.js';

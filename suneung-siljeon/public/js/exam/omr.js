@@ -1,5 +1,4 @@
 import { S } from '../core/state.js';
-import { store } from '../core/store.js';
 import { ask, toast, examFocusCover } from '../core/ui.js';
 import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
 import { TAMGU } from '../domain/data.js';

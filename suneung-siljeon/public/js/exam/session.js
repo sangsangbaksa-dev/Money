@@ -33,12 +33,16 @@ export function startRun(mode, c, repeatGoals) {
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = DAY(c.scope).map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
-  // 재응시는 이번 교시에만 직전 목표를 씁니다. 빈 목록도 그대로 두고 다른 탭의 설정은 바꾸지 않습니다.
-  if (queue.length === 1 && Array.isArray(repeatGoals)) queue[0].cps = checkedGoals(repeatGoals, queue[0].spec);
   // 백업과 동기화는 날짜+ID로 정렬합니다. 같은 밀리초에 만든 하루 시험의
   // 교시 ID도 원래 순서를 유지하되 난수 접미사로 다른 시험과 구분합니다.
   const stamp = Date.now(); let serial = 0;
-  for (const sess of queue) if (!sess.brk) sess.recordId = newRecordId(stamp + serial++);
+  const presets = store.get('cp', {});
+  for (const sess of queue) if (!sess.brk) {
+    sess.recordId = newRecordId(stamp + serial++);
+    // 다른 탭이 다음 시험의 목표를 바꿔도 이미 시작한 시험의 전 교시 목표는 그대로 둡니다.
+    const rows = queue.length === 1 && Array.isArray(repeatGoals) ? repeatGoals : goalPairs(presets?.[sess.key]);
+    sess.cps = checkedGoals(rows, sess.spec);
+  }
   S.run = { mode, cfg: c, queue, i: 0, done: [], owner: startOwner() };
   if (mode === 'suneung' && c.scope !== 'one' && (c.real === '1' || c.real === 'custom' && validClock(c.customStart))) {
     const day = DAY(c.scope), first = queue.find(x => !x.brk), anchor = c.real === 'custom' ? clockAt(c.customStart) : null;

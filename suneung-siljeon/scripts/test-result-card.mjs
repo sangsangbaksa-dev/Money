@@ -28,6 +28,7 @@ try {
     navigator.canShare = () => true;
     navigator.share = async data => {
       if (window.mock.fail) throw new DOMException('fixture', window.mock.fail);
+      window.mock.name = data.files[0].name;
       window.mock.sent.push([data.files.length, data.files[0].type, data.title]);
     };
   });
@@ -91,6 +92,27 @@ try {
   assert.deepEqual(await sent(), []);
   await card.locator('#send-result').click();
   assert.deepEqual(await sent(), [[1, 'image/png', '수능실전 연습 기록']]);
+  const timing = card.locator('[name=timing]');
+  assert.equal(await timing.isChecked(), true);
+  assert.match(await card.locator('[name=title]').locator('..').innerText(), /선택과목/);
+  await timing.uncheck();
+  assert.doesNotMatch(await words(), /미확인|2026|걸린 시간|\d+분|국어|문학|87\.25|문항/);
+  assert.match(await words(), /채점 완료/);
+  const privateDownload = page.waitForEvent('download');
+  await card.locator('#save-result').click();
+  const hidden = await privateDownload;
+  assert.equal(hidden.suggestedFilename(), 'suneungsiljeon.png');
+  const parts = [];
+  for await (const chunk of await hidden.createReadStream()) parts.push(chunk);
+  assert.equal(Buffer.concat(parts).toString('base64'), await image.evaluate(c => c.toDataURL().split(',')[1]));
+  await card.locator('#send-result').click();
+  assert.equal(await page.evaluate(() => window.mock.name), 'suneungsiljeon.png');
+  await card.locator('[name=score]').check();
+  assert.match(await words(), /87\.25/);
+  assert.doesNotMatch(await words(), /미확인|2026|걸린 시간|\d+분|국어|문학/);
+  await card.locator('[name=title]').check();
+  assert.match(await words(), /국어.*독서와 문학/);
+  assert.doesNotMatch(await words(), /2026|1시간 16분/);
   let unwantedSave = false;
   page.on('download', () => { unwantedSave = true; });
   for (const error of ['NotAllowedError', 'AbortError']) {
@@ -102,6 +124,7 @@ try {
   await card.waitFor({ state: 'detached' });
   await page.evaluate(() => { navigator.canShare = () => false; });
   await open({ title: '학생명 예시', right: -1 });
+  assert.equal(await timing.isChecked(), true);
   assert.doesNotMatch(await words(), /학생명|87\.25|100점|확인 필요/);
   await card.locator('[name=score]').check();
   assert.doesNotMatch(await words(), /학생명/);
