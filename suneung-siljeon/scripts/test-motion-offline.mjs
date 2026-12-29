@@ -12,12 +12,21 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const photos = ['watch', 'paper', 'hand', 'proctor'].map(name => '/img/exam-' + name + '.webp');
 const sounds = ['proctor-sign', 'step1', 'step2', 'step3', 'step4'].map(name => '/sounds/' + name + '.mp3');
-let release = 10, bad = sounds[0], resume, online = true;
+let release = 10, bad = sounds[0], resume, online = true, videoRequests = 0;
 const delay = new Promise(resolve => { resume = resolve; });
 const server = createServer(async (req, res) => {
   if (!online) return res.destroy();
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+    // 전체를 내려받은 뒤 같은 URL의 일부만 요청하는 동영상 탐색을 흉내 냅니다.
+    if (url === '/media/practice-24.mp4') {
+      videoRequests++;
+      const partial = req.headers.range === 'bytes=32-47';
+      if (partial) res.setHeader('Content-Range', 'bytes 32-47/256');
+      res.writeHead(partial ? 206 : 200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
+      res.end(Buffer.alloc(partial ? 16 : 256));
+      return;
+    }
     const file = path.resolve(root, '.' + (url === '/' ? '/index.html' : url));
     if (!file.startsWith(root)) throw Error();
     if (url === photos[2]) await delay;
@@ -26,7 +35,7 @@ const server = createServer(async (req, res) => {
     if (url === '/sw.js') body = body.toString().replace(/suneung-siljeon-v\d+/, 'suneung-siljeon-v' + release);
     if (url === bad) {
       type = release === 12 ? 'image/webp' : 'text/html';
-      body = '<html>error</html>';
+      body = '<!doctype html><title>Image unavailable</title>';
     }
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Release': String(release) });
     res.end(body);
@@ -76,6 +85,14 @@ try {
   bad = '';
   assert.match(await save(), /준비됐습니다/);
   await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  assert.equal(videoRequests, 0, '직접 재생하기 전에 동영상을 내려받았습니다.');
+  const range = await p.evaluate(async () => {
+    const url = '/media/practice-24.mp4';
+    await (await fetch(url)).arrayBuffer();
+    const part = await fetch(url, { headers: { Range: 'bytes=32-47' } });
+    return [part.status, part.headers.get('Content-Range'), (await part.arrayBuffer()).byteLength, !!await caches.match(url)];
+  });
+  assert.deepEqual(range, [206, 'bytes 32-47/256', 16, false], '동영상은 앱에 저장하지 않고 요청한 구간만 받습니다.');
   const versions = () => p.evaluate(async urls => {
     const core = (await caches.keys()).filter(k => k.endsWith('-core'));
     const tags = await Promise.all(urls.map(async url => (await fetch(url + '?test=motion')).headers.get('X-Release')));
@@ -86,7 +103,8 @@ try {
 
   // 잘못된 손 사진 한 장 때문에 정상 설치본을 잃지 않아야 합니다.
   bad = photos[2];
-  for (release of [11, 12]) {
+  for (const version of [11, 12]) {
+    release = version;
     assert.equal(await p.evaluate(update), 'redundant', 'v' + release + ' 오류 본문을 WebP로 저장하고 새 워커를 활성화했습니다.');
     assert.deepEqual(await versions(), snapshot(10));
   }
@@ -117,7 +135,7 @@ try {
   assert.equal(await p.locator('.st-pen').getAttribute('opacity'), '1');
   assert.deepEqual(await versions(), snapshot(9));
   assert.deepEqual(errors, []);
-  console.log('MOTION OFFLINE OK · 이미지 지연, 효과음 복구, 오류 2종 거부, 재시도, 이전 버전 전환, 오프라인 디코딩');
+  console.log('MOTION OFFLINE OK · 이미지 지연, 효과음 복구, 영상 구간 요청, 오류 2종 거부, 재시도, 이전 버전 전환, 오프라인 디코딩');
 } finally {
   resume();
   await browser.close();

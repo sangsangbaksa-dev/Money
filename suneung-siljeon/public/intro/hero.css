@@ -17,10 +17,10 @@
 .shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(10px,1.6vw,22px)}
 @media(hover:hover){.hero .go:hover{background:#1a40cb}.hero .ghost:hover{background:var(--band)}.shortcuts a:hover{color:var(--accent)}}
 
-.stage-wrap{position:relative;min-width:0;background:linear-gradient(140deg,#ffffff12,transparent 56%,#091e6626),var(--sky);border-radius:24px;overflow:hidden;padding:0 12px 10px}
+.stage-wrap{position:relative;container-type:inline-size;min-width:0;background:linear-gradient(140deg,#ffffff12,transparent 56%,#091e6626),var(--sky);border-radius:24px;overflow:hidden;padding:0 12px 10px}
 .stage-wrap :focus-visible{outline:2px solid white;outline-offset:-2px}
-#stage-sound{position:absolute;left:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:white;background:#0c286799;border-radius:50%}
-#stage-sound svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#stage-sound{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;color:white;border-radius:50%}
+#stage-sound svg{width:34px;height:34px;padding:7px;border-radius:50%;background:#0c286799;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #stage-sound[aria-pressed=true] .off,#stage-sound[aria-pressed=false] .on{display:none}
 .stage{position:relative;aspect-ratio:72/70;width:85%;margin:auto;clip-path:inset(0 -100% 0)}
 .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;font-family:inherit}
@@ -45,15 +45,57 @@
 .st-goal{fill:none;stroke:#ffd5dc;stroke-width:3;stroke-dasharray:4 11;stroke-linecap:round}.st-base{stroke:#ffffff55;stroke-width:2}
 .st-label{font-size:26px;font-weight:650;fill:#e3ebff}.st-label.mid{text-anchor:middle}
 
+/* 재생 위치를 움직이면 손을 뗀 프레임부터 다시 볼 수 있습니다. */
+.stage-controls,.scenes{position:relative;display:flex;align-items:center;justify-content:center;color:white}
+.stage-controls{padding:0 4px;gap:0}
+.stage-controls button{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:12px}
+#stage-hold svg{width:18px;height:18px;fill:currentColor}
+#stage-hold[aria-pressed=true] .hold,#stage-hold[aria-pressed=false] .play{display:none}
+#stage-replay svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+#stage-time{flex:1;min-width:0;margin:0 10px;height:44px;appearance:none;background:linear-gradient(90deg,white var(--played),#ffffff4d var(--played)) center/100% 4px no-repeat;cursor:pointer}
+#stage-time::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:white}
+#stage-time::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:white;border:0}
+.stage-controls span{padding:0 8px;white-space:nowrap;font-size:13px;font-weight:580;font-variant-numeric:tabular-nums}
+.stage-notice{position:absolute;inset:auto 12px 105px;margin:auto;max-width:max-content;background:#0d245e;color:white;font-size:14px;border-radius:10px;pointer-events:none}
+.stage-notice:not(:empty){padding:9px 14px}
+@media(hover:hover){.stage-controls button:hover,.scenes button:hover{background:#ffffff1a}#stage-sound:hover svg{background:#0c2867cc}}
+
 /* 장면 고르기: 답안지 버블 네 개 */
-.scenes{display:flex;align-items:center;justify-content:center;gap:clamp(2px,1vw,14px);position:relative;z-index:1}
-.scenes button{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 8px;font-size:15px;font-weight:650;color:#dfe8ff;white-space:nowrap}
+.scenes{flex-wrap:wrap}
+.scenes button{display:inline-flex;align-items:center;justify-content:center;flex:1 0 auto;gap:8px;min-height:44px;font-size:15px;font-weight:650;color:#dfe8ff;white-space:nowrap;border-radius:10px}
 .scenes i{display:grid;place-items:center;width:23px;height:30px;border-radius:50%;border:1.6px solid currentColor;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;transition:background .2s,color .2s,border-color .2s}
 .scenes [data-scene][aria-pressed=true]{color:#fff;font-weight:780}
 .scenes [data-scene][aria-pressed=true] i{background:white;border-color:white;color:var(--sky)}
-#stage-hold{width:48px;justify-content:center}
-#stage-hold svg{width:18px;height:18px;fill:currentColor}
-#stage-hold[aria-pressed=true] .hold,#stage-hold[aria-pressed=false] .play{display:none}
+@container (max-width:385px){
+  .scenes button{font-size:14px;gap:5px}
+  .scenes i{width:20px;height:26px;font-size:13px}
+}
+@container (max-width:300px){
+  .scenes button{font-size:13px;gap:4px}
+  .stage-controls span{padding:0 4px}
+}
+@container (max-width:250px){
+  .stage{margin-top:14px}
+  .scenes i{display:none}
+  .scenes [data-scene][aria-pressed=true]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+}
+@container (max-width:240px){
+  .stage-controls{display:grid;grid-template-columns:44px 44px 1fr;padding:0}
+  #stage-time{grid-column:1/-1;grid-row:2;width:calc(100% - 16px);margin:0 8px}
+  .stage-controls span{text-align:right}
+}
+@container (max-width:218px){
+  .stage{margin-top:32px}
+  .stage-controls{display:flex;flex-wrap:wrap}
+  .stage-controls span{display:none}
+  #stage-time{flex:1 0 80%}
+  .scenes{display:grid;grid-template-columns:1fr 1.2fr}
+}
+@media(forced-colors:active){
+  #stage-time{appearance:auto}
+  .scenes [data-scene][aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+}
+
 
 /* 수능까지 남은 날과 지금 시각 */
 .count{background:var(--mark);color:#fff}
@@ -129,7 +171,6 @@
   .hero .lead{font-size:17px;margin-top:18px}
   .hero .actions{margin-top:24px;flex-wrap:nowrap}
   .hero .btn{min-height:54px;font-size:16px;padding-inline:16px}
-  .scenes{gap:0}.scenes button{padding:0 3px;gap:5px;font-size:14px}
   .listen{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:30px}
   #day.timetable{grid-template-columns:minmax(0,1fr);gap:30px}
   #day .actions{flex-direction:row;max-width:none}
@@ -144,10 +185,6 @@
   .hero .actions{display:grid;grid-template-columns:1.24fr 1fr;gap:10px;margin-top:20px}
   .hero .btn{min-height:54px;font-size:17px;padding-inline:10px}
   .hero .fine{font-size:14px;margin-top:12px}
-  .scenes{gap:0;justify-content:space-between}
-  .scenes button{font-size:14px;gap:6px;padding:0 3px}
-  .scenes i{width:20px;height:26px;font-size:13px}
-  #stage-hold{width:44px}
   .count .wrap{padding-block:16px;gap:4px 16px}
   .count p{font-size:14px}
   .count .wrap{position:relative;padding-right:118px}
@@ -164,6 +201,6 @@
   .dayband li[data-k]{font-size:13px}
 }
 .review .section-copy>p:not(.eyebrow){max-width:44em}
-@media screen and (max-width:370px){#stage-hold{width:34px}.scenes button{font-size:13px;gap:4px}.hero .btn{font-size:16px}}
-@media screen and (max-width:319px){.shortcuts{display:grid}.shortcuts a+a::before{display:none}.scenes{flex-wrap:wrap;justify-content:center}.hero .actions{grid-template-columns:minmax(0,1fr)}.morning{aspect-ratio:auto;padding:110px 6px 6px}.morning figcaption{position:static}}
+@media screen and (max-width:370px){.hero .btn{font-size:16px}}
+@media screen and (max-width:319px){.shortcuts{display:grid}.shortcuts a+a::before{display:none}.hero .actions{grid-template-columns:minmax(0,1fr)}.morning{aspect-ratio:auto;padding:110px 6px 6px}.morning figcaption{position:static}}
 @media(prefers-reduced-motion:reduce){.wait-in *,.wait-in *::before{transform:none!important;clip-path:none!important;stroke-dashoffset:0!important}}

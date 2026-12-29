@@ -133,52 +133,141 @@ export function buildStage(box) {
   return { at };
 }
 
+const stages = new WeakMap(), posters = [3, 9.2, STILL, 23.4];
+function controls(wrap) {
+  const hold = wrap.querySelector('#stage-hold'), strip = document.createElement('div');
+  strip.className = 'stage-controls';
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', '시험 예시 재생');
+  strip.innerHTML = `<button type="button" id="stage-replay" aria-label="처음부터 다시 보기" title="처음부터 다시 보기">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></svg></button>
+    <input type="range" id="stage-time" min="0" max="${END}" step="0.1" aria-label="재생 위치" title="멈추고 원하는 시점으로 이동">
+    <span aria-hidden="true"></span>`;
+  hold.parentElement.before(strip);
+  strip.prepend(hold);
+  const notice = document.createElement('span');
+  notice.className = 'stage-notice';
+  notice.setAttribute('role', 'status');
+  wrap.append(notice);
+  return { hold, notice, replay: strip.querySelector('#stage-replay'), range: strip.querySelector('input'), clock: strip.querySelector('span') };
+}
+
 export function initStage(box, beforeSound) {
-  const { at } = buildStage(box), calm = matchMedia('(prefers-reduced-motion:reduce)'), tabs = [...box.parentElement.querySelectorAll('[data-scene]')], hold = box.parentElement.querySelector('#stage-hold');
-  let t = 0, last = 0, raf = 0, stop = calm.matches, seen = true;
-  const audio = box.parentElement.querySelector('#stage-sound');
-  let enabled = false, sounding = false;
-  const syncSound = () => {
-    const want = enabled && !stop && seen && !document.hidden && t >= VISIT && t < VISIT + visitSeconds;
-    if (want === sounding) return;
-    sounding = want;
-    if (want) playVisit(.8, 1, signStart, t - VISIT)?.catch(() => {});
-    else stopPreview();
+  if (stages.has(box)) return stages.get(box);
+  const { at } = buildStage(box), wrap = box.parentElement, calm = matchMedia('(prefers-reduced-motion:reduce)');
+  const tabs = [...wrap.querySelectorAll('[data-scene]')], audio = wrap.querySelector('#stage-sound');
+  const { hold, notice, replay, range, clock } = controls(wrap);
+  let t = calm.matches ? STILL : 0, last = 0, raf = 0, seen = true, away = false;
+  // 사용자가 직접 멈춘 화면은 기기 설정이 바뀌어도 그대로 둡니다.
+  let pause = calm.matches ? 'poster' : '', scene = -1, shown = -1;
+  let enabled = false, visit, messageTimer;
+  const visible = () => seen && !away && !document.hidden;
+  // 뒤로 가기 직후처럼 방금 화면에 돌아온 경우에는 관찰 알림보다 버튼 입력이 먼저 도착할 수 있습니다.
+  const onScreen = () => {
+    const rect = box.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < innerHeight;
   };
-  const toggleSound = on => {
+  const label = (button, text, pressed) => {
+    button.title = text;
+    // 누름 상태는 같은 기능을 가리키고, 설명과 툴팁으로 다음 동작을 알립니다.
+    button.setAttribute('aria-label', button === hold ? '시험 예시 일시정지' : '감독관 발소리와 서명 소리');
+    button.setAttribute('aria-description', text);
+    button.setAttribute('aria-pressed', String(pressed));
+  };
+  const silence = () => {
+    if (!visit) return;
+    visit = null;
+    stopPreview();
+  };
+  const sound = (on, error = '') => {
     enabled = on;
-    audio.setAttribute('aria-pressed', String(on));
-    audio.setAttribute('aria-label', '감독관 발소리와 서명 소리 ' + (on ? '끄기' : '켜기'));
-    syncSound();
+    if (!on) silence();
+    label(audio, on ? '감독관 발소리와 서명 소리 끄기' : '감독관 장면을 소리와 함께 재생', on);
+    clearTimeout(messageTimer);
+    notice.textContent = error;
+    if (error) messageTimer = setTimeout(() => { notice.textContent = ''; }, 4500);
   };
-  audio.onclick = () => {
-    if (enabled) return toggleSound(false);
-    beforeSound?.();
-    if (!ac()) return;
-    if (stop || t >= VISIT) { stop = false; t = VISIT; label(); paint(); wake(); }
-    toggleSound(true);
+  const syncSound = () => {
+    const elapsed = t - VISIT;
+    if (!enabled || pause || !visible() || elapsed < 0 || elapsed >= visitSeconds) return silence();
+    if (visit) return;
+    const playing = visit = playVisit(.8, 1, signStart, elapsed);
+    const failed = () => {
+      if (visit === playing) sound(false, '효과음을 불러오지 못했습니다. 다시 시도해 주세요.');
+    };
+    // 뒤늦게 끝난 이전 재생이 새 소리를 끄지 않도록 확인합니다.
+    if (!playing) return failed();
+    playing.then(ok => { if (ok === false && elapsed < visitSeconds - 1) failed(); }, failed);
   };
   const paint = () => {
+    // 끝까지 이동해도 다음 반복 직전의 빈 화면에 멈추지 않습니다.
+    at(pause || calm.matches ? Math.min(t, END - .5) : t);
+    const n = SCENES.findLastIndex(s => t >= s[1]);
+    if (scene !== n) {
+      scene = n;
+      tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === scene)));
+    }
+    const point = Math.floor(t * 10) / 10;
+    if (shown === point) return;
+    shown = point;
+    range.value = String(point);
+    range.style.setProperty('--played', (point / END * 100).toFixed(1) + '%');
+    const seconds = point === END ? Math.round(END) : Math.floor(point);
+    range.setAttribute('aria-valuetext', `${SCENES[scene][0]}, 총 ${Math.round(END)}초 중 ${point === END ? seconds : point}초`);
+    const readout = `0:${String(seconds).padStart(2, '0')} / 0:${Math.round(END)}`;
+    if (clock.textContent !== readout) clock.textContent = readout;
+  };
+  function step(now) {
+    raf = 0;
+    if (pause || !visible()) return;
+    t += Math.max(0, (now - last) / 1000);
+    last = now;
+    // 동작 줄이기에서 직접 재생한 예시는 한 번만 보여 줍니다.
+    if (calm.matches && t >= END) return move(END, 'end');
+    t %= END;
+    paint();
     syncSound();
-    at(t); const n = SCENES.findLastIndex(s => t >= s[1]);
-    tabs.forEach((b, i) => { if (b.getAttribute('aria-pressed') !== String(i === n)) b.setAttribute('aria-pressed', String(i === n)); });
+    raf = requestAnimationFrame(step);
+  }
+  function wake() {
+    if (raf) cancelAnimationFrame(raf);
+    last = performance.now();
+    if (!visible()) sound(false);
+    syncSound();
+    raf = !pause && visible() ? requestAnimationFrame(step) : 0;
+  }
+  function move(to, reason = '') {
+    silence();
+    t = to;
+    pause = reason;
+    label(hold, pause ? '움직임 재생' : '움직임 멈춤', !!pause);
+    paint();
+    wake();
+  }
+  const seek = x => move(Math.max(0, Math.min(Number(x) || 0, END)), x >= END ? 'end' : 'manual');
+  range.oninput = () => seek(range.valueAsNumber);
+  tabs.forEach((b, i) => b.onclick = () => pause ? seek(posters[i]) : move(SCENES[i][1]));
+  hold.onclick = () => pause ? move(pause === 'poster' || pause === 'end' ? 0 : t) : seek(t);
+  replay.onclick = () => move(0);
+  audio.onclick = () => {
+    if (enabled) return sound(false);
+    seen = onScreen();
+    if (!ac()) return sound(false, '이 브라우저에서는 소리를 재생할 수 없습니다.');
+    beforeSound?.();
+    sound(true);
+    move(VISIT);
   };
-  const step = now => { raf = 0; t += Math.max(0, (now - last) / 1000); last = now; t %= END; paint(); run(); };
-  const run = () => { if (!raf && !stop && seen && !document.hidden) { raf = requestAnimationFrame(step); } };
-  const wake = () => {
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    last = performance.now(); syncSound(); run();
-  };
-  const label = () => { hold.setAttribute('aria-pressed', String(stop)); hold.setAttribute('aria-label', stop ? '움직임 재생' : '움직임 멈춤'); };
-  // 장면을 누르면 그 장면으로 갑니다. 멈춰 둔 상태면 그 장면의 끝 모습을 보여 줍니다
-  tabs.forEach((b, i) => b.onclick = () => {
-    if (sounding) { stopPreview(); sounding = false; }
-    t = stop ? [3, 9.2, STILL, 23.4][i] : SCENES[i][1]; paint(); wake();
+  calm.addEventListener?.('change', () => {
+    if (calm.matches && !pause) move(posters[scene], 'reduced');
+    else if (!calm.matches && (pause === 'poster' || pause === 'reduced')) move(pause === 'poster' ? 0 : t);
   });
-  hold.onclick = () => { stop = !stop; label(); wake(); };
-  calm.addEventListener?.('change', () => { stop = calm.matches; if (stop) { t = STILL; paint(); } label(); wake(); });
   document.addEventListener('visibilitychange', wake);
-  if ('IntersectionObserver' in window) new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; wake(); }).observe(box);
-  if (stop) t = STILL; label(); paint(); wake();
-  return { mute: () => toggleSound(false), seek: x => { t = x; stop = true; label(); paint(); } };
+  window.addEventListener('pagehide', () => { away = true; wake(); });
+  window.addEventListener('pageshow', () => { away = false; wake(); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(e => { seen = e.at(-1).isIntersecting || onScreen(); wake(); }).observe(box);
+  sound(false);
+  move(t, pause);
+  const stage = { mute: () => sound(false), pause: () => { sound(false); seek(t); }, seek };
+  stages.set(box, stage);
+  return stage;
 }
