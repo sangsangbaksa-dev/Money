@@ -48,15 +48,23 @@ await check('진도: 교재 더하기에 적던 글이 위 단추를 눌러도 �
 const cards = Array.from({ length: 6 }, (_, i) => ({ id: 'c' + i, deck: '', front: 'w' + i, back: '뜻' + i, due: d(0), ivl: 30, ease: 2.5, reps: 4, lapses: 0 }));
 await check('퀴즈: 시작·다음을 두 번 눌러도 답으로 저장 안 됨', { cards: { cards } }, async p => {
   await p.open('cards'); await p.click('[data-ft=quiz]');
+  // 실행 중인 다른 브라우저의 부하가 두 클릭 사이의 400ms 판정을 바꾸지 않게 합니다.
+  const now = Date.now();
+  await p.clock.install({ time: now });
+  await p.clock.pauseAt(now + 60000);
   // 둘째 누름이 첫 보기에 닿도록 시작 뒤 보기 자리를 두 번째로 눌러요
-  const go = await p.locator('#fqgo').boundingBox(); await p.mouse.click(go.x + go.width / 2, go.y + go.height / 2); await p.waitForTimeout(150);
+  const go = await p.locator('#fqgo').boundingBox(); await p.mouse.click(go.x + go.width / 2, go.y + go.height / 2); await p.clock.runFor(150);
   await p.locator('[data-pick]').first().click();
   assert.equal(await p.locator('#fqnext').count(), 0); assert.deepEqual((await p.ls('cards')).cards, cards);
-  await p.waitForTimeout(450); await p.click('[data-pick="0"]'); assert.equal(await p.locator('#fqnext').count(), 1, '정상 속도는 눌림');
+  await p.clock.runFor(249);
+  await p.click('[data-pick="0"]');
+  assert.equal(await p.locator('#fqnext').count(), 0, '399ms에는 두 번째 클릭을 저장하지 않음');
+  assert.deepEqual((await p.ls('cards')).cards, cards);
+  await p.clock.runFor(1); await p.click('[data-pick="0"]'); assert.equal(await p.locator('#fqnext').count(), 1, '400ms부터 답을 받음');
   if (await p.locator('.fqres .no').count()) { // 틀렸을 때만 다음 단추로 넘어가요
-    await p.waitForTimeout(450); await p.click('#fqnext');
+    await p.clock.runFor(450); await p.click('#fqnext');
     await p.locator('[data-pick]').first().click(); assert.equal(await p.locator('#fqnext').count(), 0);
-  } else { await p.waitForFunction(() => !document.querySelector('#fqnext')); }
+  } else { await p.clock.runFor(900); assert.equal(await p.locator('#fqnext').count(), 0); }
   await p.keyboard.press('2'); assert.equal(await p.locator('#fqnext').count(), 1, '키보드는 바로 눌림');
 });
 await check('과목 선택: 적던 학과·과목이 다른 탭에 다녀와도 남음', {}, async p => {
@@ -90,7 +98,7 @@ await check('소개 페이지: 빈도만 바뀌고 음량은 그대로, 콘솔 �
   window.__noise = []; export const ac = () => ({}), DEFAULT_MASTER = .3;
   export const setFreq = v => window.__noise.push(['freq', v]), setMaster = v => window.__noise.push(['gain', v]);
   export const startNoise = () => {}, stopNoise = () => {}, previewSound = async () => {}, stopPreview = () => {};
-  export const openingPages = async () => {}, stopOpening = () => {}, warmPages = () => {};
+  export const openingPages = async () => {}, stopOpening = () => {}, warmPages = () => {}, playVisit = async () => true;
 ` })));
 await browser.close(); srv.close();
 if (failed) process.exit(1);

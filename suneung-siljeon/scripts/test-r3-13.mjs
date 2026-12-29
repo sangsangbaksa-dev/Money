@@ -59,7 +59,9 @@ assert.equal(store.get('ex.grade')?.sems[0].name, '고1 1학기', '처음 학기
 // 처음 쓰는 학생의 홈: 목표일을 안 정해도 2028학년도 수능(2027년 11월 18일) D-day가 보이고, 정한 목표일은 그대로 우선합니다.
 const ls = new Map(), nodes = {}, node = () => ({ innerHTML: '', textContent: '', dataset: {}, style: {}, closest: () => null, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, insertAdjacentHTML() {}, querySelectorAll: () => [], elements: {} });
 globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)), removeItem: k => ls.delete(k), key: i => [...ls.keys()][i], get length() { return ls.size; } };
-globalThis.document = { ...node(), body: node(), documentElement: node(), querySelector: s => (nodes[s] ||= node()), createElement: node };
+globalThis.document = { ...node(), body: node(), documentElement: node(),
+  querySelector: s => (nodes[s] ||= { ...node(), remove() { if (nodes[s] === this) delete nodes[s]; } }),
+  createElement: node };
 const heard = {}; globalThis.document.addEventListener = (t, f) => (heard[t] ||= []).push(f);
 globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.location = new URL('https://example.test/'); globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const { home } = await import('../public/js/views/home.js');
