@@ -38,6 +38,7 @@
 .pick:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--page))}
 .pick:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 .pick input{flex:none;width:20px;height:20px;accent-color:var(--acc)}
+.pick>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
 @supports selector(:has(*)){.pick input:focus-visible{outline:none}}
 .pick b{display:block;font-size:16px;line-height:1.4}.pick small{display:block;color:var(--ink3);font-size:14px;line-height:1.4}
 .copies{display:flex;align-items:center;justify-content:space-between;gap:16px}.copies select{width:7em}
