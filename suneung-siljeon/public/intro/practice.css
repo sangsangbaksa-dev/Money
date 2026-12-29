@@ -112,6 +112,12 @@ footer a{display:flex;align-items:center}
   fieldset{grid-template-columns:repeat(auto-fit,minmax(min(41px,100%),1fr))}
   footer{column-gap:13px}
 }
+@media screen and (max-width:370px) and (max-height:700px){
+  .intro{margin-block:20px 16px}
+  aside{padding-block:12px;row-gap:8px}
+  #work{padding-block:20px}
+  form,[data-mark]{margin-top:18px}
+}
 @media(prefers-reduced-motion:no-preference){
   .feedback,[data-summary]{animation:settle .22s ease-out}
   @keyframes settle{from{opacity:0;transform:translateY(4px)}}

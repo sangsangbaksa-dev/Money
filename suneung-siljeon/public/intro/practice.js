@@ -88,7 +88,8 @@ function render(variant){
     const value=new FormData(form).get('mine');
     if(!value)return;
     started=true;
-    const ok=answerMatches(q,value);
+    // 체험 단답은 정수이므로 앞쪽의 0은 채점에 영향을 주지 않습니다.
+    const ok=answerMatches(q,q.choices.length ? value : value.replace(/^0+(?=\d)/,''));
     if(variant)row.changed++;
     else {
       row.attempts++;
