@@ -162,7 +162,8 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/card-quiz.js` | 245 | cardFace, endQuiz, quizTab, bindQuiz | core/router, core/store, core/ui, core/util, domain/cardquiz, lib/account-task, views/card-library |
 | `views/cards.js` | 301 | FC_MAX, fcData, fcSave, fcN, fcId, fcDue, fcGrade, fcAdd, fcIvl, fc, cardEntry, openCards, cards | core/router, core/store, core/ui, core/util, lib/account-task, lib/account, domain/cardquiz, domain/model, services/ai, views/card-library, views/card-quiz, views/study |
 | `views/challenge.js` | 98 | PRESETS, badges, active, status, checkChallenge, challenge | core/store, core/ui, core/util, domain/model |
-| `views/consult-sheet.js` | 171 | consultPreview, consultPanel, bindConsult | core/store, core/util, core/ui, domain/data, domain/model, lib/account-task, lib/consult-data, lib/exam-record, services/ai |
+| `views/consult-paper.js` | 75 | standardSubject, sheet, sampleSheet | core/util, domain/data, lib/consult-data |
+| `views/consult-sheet.js` | 103 | consultPreview, consultPanel, bindConsult | core/store, core/util, core/ui, views/consult-paper, domain/model, lib/account-task, lib/consult-data, lib/exam-record, services/ai |
 | `views/course.js` | 104 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
 | `views/exam-compare.js` | 154 | examComparison | lib/exam-record, lib/note-record, views/lap-compare |
 | `views/feat/ai.js` | 328 | register | - |

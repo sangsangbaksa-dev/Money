@@ -37,10 +37,10 @@ export function sampleConsult() {
     [6, 82, 4790, [4, 9, 16, 17, 34, 37, 42]],
     [13, 87, 4685, [8, 14, 16, 26, 41]],
     [20, 84, 4800, [1, 16, 30, 33, 38, 40]],
-    [27, 90, 4760, [7, 17, 29, 42]],
+    [27, 90, 4760, [7, 14, 18, 22]],
   ].map(([day, score, used, wrong]) => ({
     subject: '국어', date: `2026-06-${String(day).padStart(2, '0')}`, score, used, wrong, right: 45 - wrong.length,
     total: 45, max: 100, type: 'suneung', sys: 'y28',
   }));
-  return consultData(records, '국어', r => r.wrong.map(q => ({ q, status: q === 16 || q === 17 || q === 42 ? 'open' : 'done' })));
+  return consultData(records, '국어', r => r.wrong.map(q => ({ q, status: [16, 17, 18, 22, 42].includes(q) ? 'open' : 'done' })));
 }

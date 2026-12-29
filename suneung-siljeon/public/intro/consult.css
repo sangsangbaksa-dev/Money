@@ -1,0 +1,26 @@
+/* 실제 성적 리포트와 같은 예시를 가입 전에 펼쳐 봅니다. */
+#consult{--ink2:var(--secondary);--card:var(--page);--soft:var(--band);--acctx:var(--accent);--r2:10px;
+  border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-top:40px}
+#consult summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none;padding:20px 4px}
+#consult summary::-webkit-details-marker{display:none}
+#consult summary b{font-size:20px;letter-spacing:-.035em}
+#consult summary small{color:var(--secondary);font-size:16px;margin-left:18px}
+#consult summary svg{color:var(--accent)}
+#consult[open] summary svg{transform:rotate(180deg)}
+#consult .vh{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.consult-layout{display:grid;grid-template-columns:4fr 7fr;align-items:start;gap:clamp(32px,6vw,84px);padding:14px 0 42px}
+.consult-intro h3{font-size:24px;letter-spacing:-.045em}
+.consult-intro p{font-size:17px;line-height:1.75;margin:12px 0 18px;color:var(--secondary)}
+#consult-sample{min-width:0;background:var(--page);padding:clamp(18px,3vw,40px);border:1px solid var(--line);border-radius:12px}
+#consult .cs-sheet{margin:0}
+#consult .cs-sheet header,#consult .cs-sheet footer{background:none;color:inherit;position:static}
+#consult .cs-sheet footer{font-size:13px;display:block;padding:12px 0 0;color:var(--secondary)}
+@media(max-width:900px){
+  .consult-layout{display:block;padding:4px 0 24px}
+  .consult-intro h3{font-size:20px}
+  #consult summary small{display:block;margin:5px 0 0;font-size:15px}
+  .consult-intro p{font-size:16px;margin:8px 0 12px}
+  #consult-sample{margin-top:24px;padding:16px}
+}
+@media(max-width:370px){#consult-sample{padding:10px}}
+@media print{#consult summary,.consult-intro{display:none}#consult .consult-layout{display:block}#consult-sample{break-inside:avoid}}

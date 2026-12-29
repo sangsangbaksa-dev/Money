@@ -118,6 +118,20 @@ try {
   await preview.locator('summary').click();
   assert.match(await preview.innerText(), /가상 기록.*예시입니다/s);
   assert.deepEqual(await snapshot(), saved);
+  const mock = await preview.locator('.cs-sheet').innerText();
+  // 공개 소개와 계정 화면에서 예시가 달라지지 않게 같은 내용을 대조합니다.
+  await p.goto('http://localhost/intro.html#consult');
+  const demo = p.locator('#consult-sample .cs-sheet');
+  await demo.waitFor();
+  assert.equal((await demo.innerText()).replace(/\s/g, ''), mock.replace(/\s/g, ''));
+  assert.doesNotMatch(await demo.innerHTML(), safe);
+  assert.deepEqual(await snapshot(), saved);
+  await p.locator('#consult summary').press('Enter');
+  assert.equal(await demo.isVisible(), false);
+  await p.locator('a[href="#consult"]').click();
+  assert.equal(await demo.isVisible(), true);
+  assert.equal(await p.locator('#consult a[data-app]').getAttribute('href'), './?practice=kor#setup');
+  assert.deepEqual(await snapshot(), saved);
   payment = true;
   await p.addInitScript(() => {
     const user = { id: 'student', user_metadata: { kind: 'student' } };

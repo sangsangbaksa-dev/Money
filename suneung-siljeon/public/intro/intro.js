@@ -3,6 +3,7 @@ import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewS
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
 import { initFilm } from './film.js';
+import { sampleSheet } from '../js/views/consult-paper.js';
 import { initToday, periods } from './today.js';
 import { mascot3d } from '../js/widgets/mascot3d.js';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
@@ -113,8 +114,20 @@ if ('IntersectionObserver' in window) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
 window.addEventListener('pagehide', stopSound);
 const film = $('#film-dialog');
+const consult = $('#consult');
 const update = publicPage(() => !!playing || film.open);
 initFilm(film, () => { stopSound(); stage.pause(); }, update);
+// 예시는 같은 서식을 사용하며, 공개 소개에서는 개인 기록을 읽지 않습니다.
+const sample = $('#consult-sample');
+consult.addEventListener('toggle', () => {
+  if (consult.open && !sample.firstChild) sample.innerHTML = sampleSheet();
+});
+function openSample() {
+  if (location.hash === '#consult') consult.open = true;
+}
+window.addEventListener('hashchange', openSample);
+$('a[href="#consult"]').addEventListener('click', () => { consult.open = true; });
+openSample();
 // 예전에 공유한 체험 주소는 현재 소개로 정규화합니다.
 if (['#trial', '#check', '#together'].includes(location.hash)) { const url = new URL(location.href); url.hash = ''; url.searchParams.delete('set'); url.searchParams.delete('subject'); history.replaceState(history.state, '', url); }
 
