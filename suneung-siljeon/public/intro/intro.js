@@ -2,6 +2,7 @@ import { NOISE_PRESETS, stepGain, stepRate, SUBJECTS28 } from '../js/domain/data
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
+import { initFilm } from './film.js';
 import { initToday, periods } from './today.js';
 import { mascot3d } from '../js/widgets/mascot3d.js';
 import { playTrialAudio, stopTrialAudio } from './trial-audio.js';
@@ -111,7 +112,9 @@ if ('IntersectionObserver' in window) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
 window.addEventListener('pagehide', stopSound);
-const update = publicPage(() => !!playing);
+const film = $('#film-dialog');
+const update = publicPage(() => !!playing || film.open);
+initFilm(film, () => { stopSound(); stage.pause(); }, update);
 // 예전에 공유한 체험 주소는 현재 소개로 정규화합니다.
 if (['#trial', '#check', '#together'].includes(location.hash)) { const url = new URL(location.href); url.hash = ''; url.searchParams.delete('set'); url.searchParams.delete('subject'); history.replaceState(history.state, '', url); }
 
