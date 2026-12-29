@@ -31,7 +31,11 @@ const stale = my => my !== seq || !location.hash.startsWith('#academy');
 const loadFail = (e, retry) => { const box = $('.acload'); if (!box) return toast('불러오지 못했습니다.'); box.classList.remove('acload'); box.innerHTML = `<p>불러오지 못했습니다. ${esc(A.why(e))}</p><button class="btn" id="acre">다시 시도</button>`; $('#acre').onclick = retry; };
 const busy = (b, on) => { if (b) { b.disabled = on; b.classList.toggle('busy', on); } };
 const fail = e => toast('저장하지 못했습니다. ' + A.why(e));
-const myName = () => currentUser()?.user_metadata?.name || (currentUser()?.email || '').split('@')[0];
+// 이름을 생략한 계정은 학생 명단이나 학부모 안내문에 이메일 앞부분을 대신 쓰지 않는다.
+const myName = () => {
+  const name = currentUser()?.user_metadata?.name;
+  return typeof name === 'string' ? name.trim() : '';
+};
 // 처음 온 원장님이 순서를 헤매지 않게: 반이 없을 때 학원 화면 맨 위에 보여요
 const STEPS = ['반 만들기', '학생 명단 붙여 넣기', '시험 만들기·정답 입력', '답안지 인쇄·채점'];
 const startHtml = () => `<div class="card acstart"><h3>시작 순서</h3><p class="muted small">아래 순서대로 진행하면 첫 채점까지 빠르게 마칠 수 있습니다.</p>

@@ -62,11 +62,12 @@ export function academyDemo(back, start = back) {
     session.leave = null;
     const original = d.data.results, id = d.data.exams[0].id;
     const data = session.results ? { ...d.data, results: { ...original, [id]: { ...original[id], ...session.results } } } : d.data;
+    const pending = session.rows && !session.results ? '사진 채점 중에는 원래 점수를 표시합니다.' : '';
     const guide = tab === 'scan' ? '가상 답안지 3장입니다. 고친 답은 저장되지 않습니다.'
-      : session.rows && !session.results ? '사진 채점에서 검토를 마칠 때까지 원래 예시 점수를 표시합니다.'
-      : tab === 'parent' ? '이름을 누르면 학생별 상담 자료가 열립니다.' : '고2 영어 · 학생 8명 · 시험 3회';
+      : tab === 'parent' ? [pending, '이름을 누르면 한 명씩 인쇄할 수 있습니다.'].filter(Boolean).join(' ')
+      : pending || '고2 영어 · 학생 8명 · 시험 3회';
     const content = tab === 'book' ? preview(session.results) + bookHtml(st, data)
-      : tab === 'parent' ? parentListHtml(st, data, demo.opened)
+      : tab === 'parent' ? parentListHtml(st, data, demo.opened, { demo: true })
       : '<h2 class="vh">사진 채점</h2><div id="acscanl" aria-live="polite"></div><button class="link" id="acdemoretry">처음부터 다시 읽기</button>';
     app.innerHTML = `<header class="head acdemo-head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>
       <h1 tabindex="-1">예시 반</h1><button class="btn${tab === 'scan' ? '' : ' pri'}" id="acdemoback">${action}</button></header>
@@ -89,8 +90,8 @@ export function academyDemo(back, start = back) {
       $('#acdemoretry').onclick = () => { session = {}; demo.opened = new Map(); show('scan'); globalThis.scrollTo?.(0, 0); };
       return demoScan(d, session, () => { show('book'); globalThis.scrollTo?.(0, 0); });
     }
-    // 저장·인쇄와 정렬은 실제 반에서만 동작합니다. 체험에서는 학생 이름만 누를 수 있습니다.
-    $$('#acbkcsv, #acbkpr, #acsms, #acprall, #acdemo .acbk-sort').forEach(el => el.remove());
+    // 누적 성적표의 파일 저장과 전체 인쇄, 정렬은 실제 반에서만 제공합니다.
+    $$('#acbkcsv, #acbkpr, #acdemo .acbk-sort').forEach(el => el.remove());
     $$('[data-pr], [data-bkpr], [data-graded]').forEach(b => b.onclick = () => {
       const key = b.dataset.graded ? 'graded' : b.dataset.pr ? 'pr' : 'bkpr', id = b.dataset[key];
       const again = () => show(tab, `[data-${key}="${id}"]`);

@@ -40,14 +40,16 @@ const spark = tries => {
 // 여러 학생이 같이 약한 유형: 다음 수업에서 반 전체로 다시 다룰 후보예요
 const weakLine = w => (w.filter(x => x.k > 1).length ? `<p class="muted">여러 학생이 취약한 유형: ${w.filter(x => x.k > 1).map(x => `${esc(x.t)} ${x.k}명`).join(', ')}. 반 수업에서 먼저 다시 다뤄 보세요.</p>` : '');
 
-export function parentListHtml(st, data, opened = classOpened) {
+export function parentListHtml(st, data, opened = classOpened, { demo = false } = {}) {
   if (!st.length) return `<div class="card"><p class="muted">학생 명단이 비어 있습니다.</p></div>`;
   if (!data.exams.length) return `<div class="card"><p class="muted">채점한 시험이 생기면 학부모 리포트를 만들 수 있습니다.</p></div>`;
   // 상담 먼저 할 학생이 위로 오게 정렬해요 (40% 아래 → 내려가는 중 → 평균 낮은 순)
   const rows = consultOrder(classReports(st, data.exams, data.results));
   const risk = rows.filter(r => r.rep.floor).length, down = rows.filter(r => !r.rep.floor && r.rep.trend === 'down').length;
   const graded = rows.filter(r => r.rep.tries.length).length, L = nameLabels(st); // 같은 이름 학생의 리포트를 바꿔 보내지 않게 목록에서 구분해요
-  return `<div class="card"><div class="acrow2"><h2>학부모 리포트</h2>${graded ? '<div><button class="btn" id="acsms">문자 파일 저장</button> <button class="btn" id="acprall">반 전체 인쇄</button></div>' : ''}</div>
+  const exportGuide = demo ? '반 전체 인쇄와 문자 파일 저장은 실제 반에서만 사용할 수 있습니다.'
+    : '반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.';
+  return `<div class="card"><div class="acrow2"><h2>학부모 리포트</h2>${graded && !demo ? '<div><button class="btn" id="acsms">문자 파일 저장</button> <button class="btn" id="acprall">반 전체 인쇄</button></div>' : ''}</div>
     <p class="muted">최근 시험 ${data.exams.length}개를 바탕으로 학생별 성적 흐름과 다음 4주 계획을 만듭니다. 상담이 필요한 학생이 위에 표시됩니다.</p>
     ${risk ? `<p class="acwarn">최근 평균이 ${FLOOR}% 미만인 학생이 ${risk}명 있습니다. 상담 일정을 먼저 잡아 주세요.</p>` : ''}
     ${down ? `<p class="muted">점수가 내려가는 학생이 ${down}명 더 있습니다.</p>` : ''}
@@ -55,7 +57,7 @@ export function parentListHtml(st, data, opened = classOpened) {
     <table class="actable" aria-label="학부모 상담 순서"><thead><tr><th>이름</th><th>최근 평균</th><th>흐름</th><th>상담 이유</th></tr></thead><tbody>
     ${rows.map(({ s, rep }) => `<tr class="${rep.floor ? 'risk' : ''}"><td><button class="link" data-pr="${esc(s.id)}">${esc(L[s.id])}</button>${opened.has(s.id) ? `<small class="muted acsent">${opened.get(s.id)}</small>` : ''}</td><td>${rep.now == null ? '<span class="muted">채점 없음</span>' : rep.now + '%'}</td><td>${rep.tries.length ? TREND[rep.trend] : ''}</td><td>${esc(consultWhy(rep)) || '<span class="muted">-</span>'}</td></tr>`).join('')}
     </tbody></table>
-    <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. 반 전체 인쇄는 학생별로 한 장씩 출력됩니다. 문자 파일에는 이름·연락처·문자 내용이 들어 있어, 문자 발송 서비스에 올려 한 번에 보낼 수 있습니다.</p></div>`;
+    <p class="muted small">보완할 유형은 시험에 문항 유형을 지정해야 표시되며, 정답률 ${WEAK}% 미만인 유형을 낮은 순으로 보여 줍니다. ${exportGuide}</p></div>`;
 }
 
 export function wireParent(ctx, st, data, back) {
@@ -122,6 +124,25 @@ function parentAll(ctx, st, data, back) {
   });
 }
 
+// 여러 줄로 쓴 과제가 용지 끝에서 갈라지지 않도록 인쇄할 때만 구분점을 쓴다.
+// 화면에서 읽거나 문자를 복사할 때는 줄바꿈과 내용을 그대로 유지한다.
+function showNote(out, note) {
+  if (!out) return;
+  const text = note.trim(), breaks = text.match(/\n/g)?.length || 0;
+  if (breaks < 5 && (breaks < 2 || text.length <= 150)) {
+    out.textContent = text;
+    return;
+  }
+  const items = text.split(/(\n+)/).map((piece, i) => {
+    if (i % 2 === 0) return piece;
+    const span = document.createElement('span');
+    span.className = breaks > 35 ? 'acnote-gap' : 'acnote-break';
+    span.textContent = piece;
+    return span;
+  });
+  out.replaceChildren(...items);
+}
+
 export function parentOne(ctx, s, data, back, st) {
   if (!s) return toast('이 학생을 명단에서 찾을 수 없습니다. 화면을 다시 열어 주세요.');
   const { org, cls } = ctx, rep = parentReport(s, data.exams, data.results, st); // st 있으면 반 평균은 지금 명단만
@@ -162,7 +183,7 @@ export function parentOne(ctx, s, data, back, st) {
   $('#acshare')?.addEventListener('click', async () => { try { await navigator.share({ text: message.value }); used('공유 창을 열었음'); } catch { /* 공유 창을 닫은 거예요 */ } });
   $('#acsmsgo')?.addEventListener('click', () => used('문자 앱을 열었음'));
   $('#acback').onclick = back;
-  const fill = () => { const note = $('#acnote')?.value || ''; if (message) message.value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes(message?.value), $b = $('#acmsgb'); if ($b) $b.textContent = by > 2000 ? `${by.toLocaleString()}byte · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.` : `${smsKind(by)} 문자 ${by.toLocaleString()}byte`; if ($('#acnoteout')) $('#acnoteout').textContent = note.trim();
+  const fill = () => { const note = $('#acnote')?.value || ''; if (message) message.value = parentText(rep, { org: org.name, cls: cls.name, teacher, note }); const by = smsBytes(message?.value), $b = $('#acmsgb'); if ($b) $b.textContent = by > 2000 ? `${by.toLocaleString()}byte · 장문 문자 한도(2,000byte)를 초과했습니다. 한마디를 줄여 주세요.` : `${smsKind(by)} 문자 ${by.toLocaleString()}byte`; showNote($('#acnoteout'), note);
     // 아이폰과 안드로이드 모두 받는 모양이 '?&body='예요
     const a = $('#acsmsgo'); if (a) a.href = `sms:${tel}?&body=${encodeURIComponent(message.value)}`; };
   fill(); $('#acnote')?.addEventListener('input', fill);

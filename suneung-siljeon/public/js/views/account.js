@@ -45,10 +45,41 @@ const LOGO = {
 };
 const arrow = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
+// 로그인 전 안내는 고정 예시만 사용한다. 학생의 지난 기록이나 입력값은 읽지 않는다.
+function accessMarks(label, fill = [], faint = false) {
+  const cells = [1,2,3,4,5].map(n =>
+    `<i class="${fill.includes(n) ? faint ? 'faint' : 'ink' : ''}">${n}</i>`).join('');
+  return `<span class="access-mark" role="img" aria-label="${esc(label)}">${cells}</span>`;
+}
 function accessGuide(academy) {
-  if(!academy&&accessView()==='workbook')return {href:'practice.html',title:'수학 6문제 미리 풀기',text:'가입 없이 풀이와 오답 복습 체험',feature:'문제지 PDF로 연습하기'};
-  return academy ? { href: 'academy.html', title: '학원용 안내', text: '가입 없이 예시 반 둘러보기', feature: '반별 채점과 성적표' }
-    : { href: '2028.html', title: '2028 시간표', text: '가입 없이 과목별 종료 시각 확인', feature: 'OMR 채점과 오답노트' };
+  if (academy) return {
+    href: 'academy.html', title: '학원용 안내', text: '가입 없이 예시 반 둘러보기',
+    feature: '우리 반 채점하기', desc: '학원용 답안지를 찍어 표시가 애매한 문항을 확인하세요. 채점한 뒤에는 학생별 상담 자료를 인쇄할 수 있습니다.',
+    sample: `<p class="access-caption">고2 A반 영어 <span>답안지 3장 예시</span></p>
+      <dl class="access-check">
+        <div><dt>8번</dt><dd>${accessMarks('1번에 옅은 표시',[1],true)}흐림</dd></div>
+        <div><dt>15번</dt><dd>${accessMarks('표시 없음')}빈칸</dd></div>
+        <div><dt>12번</dt><dd>${accessMarks('3번과 4번에 표시',[3,4])}중복</dd></div>
+      </dl>`
+  };
+  if (accessView() === 'workbook') return {
+    href: 'practice.html', title: '수학 6문제 미리 풀기', text: '가입 없이 풀이와 오답 복습 체험',
+    feature: '내 문제지로 연습하기', desc: '문제지 PDF를 올리고 문항과 정답을 확인하세요. 틀린 문제는 다시 풀거나 변형 문제로 연습할 수 있습니다.',
+    sample: `<p class="access-caption">공통수학 <span>오답 복습 예시</span></p>
+      <p class="access-problem">x² − 4x + 3 = 0의 두 근의 합은?</p>
+      <p class="access-answer">내 답 <s>3</s><span>정답 <b>4</b></span></p>
+      <p class="access-reason">두 근이 1과 3이므로 합은 4입니다.</p>`
+  };
+  return {
+    href: '2028.html', title: '2028 시간표', text: '가입 없이 과목별 종료 시각 확인',
+    feature: '실제 수험장처럼', desc: '안내 방송에 맞춰 모의고사를 풀어 보세요. 채점하면 틀린 문제가 오답노트에 남습니다.',
+    sample: `<p class="access-caption">1교시 국어 <span>연습 예시 · 80분</span></p>
+      <dl class="access-check">
+        <div><dt>08:40</dt><dd>본령</dd></div>
+        <div><dt>09:50</dt><dd>종료 10분 전 안내</dd></div>
+        <div><dt>10:00</dt><dd>종료령</dd></div>
+      </dl>`
+  };
 }
 function destination() {
   return {
@@ -67,11 +98,13 @@ function authForm() {
   </header>
   <section class="access-box">
     <div class="access-poster">
-      <h2></h2>
-      <picture class="access-buddy">
-        <source media="(max-width:759px)" srcset="img/mascot/${pose}-128.webp?v=154">
-        <img src="img/mascot/${pose}-512.webp?v=154" width="512" height="512" alt="" fetchpriority="high">
-      </picture>
+      <div class="access-heading">
+        <div><h2></h2>
+          <span class="access-buddy"><img src="img/mascot/${pose}-128.webp?v=154" width="80" height="80" alt=""></span>
+        </div>
+        <p></p>
+      </div>
+      <div class="access-example"></div>
       <a class="access-sample">
         <span><b></b><small></small></span>${arrow}
       </a>
@@ -180,9 +213,13 @@ function syncGuide(f) {
   const academy = formKind(f) === 'academy';
   const guide = accessGuide(academy), prompt = $('[data-student]', f);
   $('.access-poster h2').textContent = guide.feature;
+  $('.access-heading p').textContent = guide.desc;
+  $('.access-example').innerHTML = guide.sample;
   $('.access-demo').href = $('.access-sample').href = guide.href;
   $('.access-demo span').textContent = $('.access-sample b').textContent = guide.title;
   $('.access-sample small').textContent = guide.text;
+  const name = f.elements.namedItem('name');
+  if (name) name.placeholder = academy ? '학부모 안내문에 쓸 이름' : '성적표에 쓸 이름';
   prompt.textContent = academy ? '학원 계정으로 반과 채점 기록을 관리합니다.' : prompt.dataset.student;
 }
 

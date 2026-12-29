@@ -231,26 +231,22 @@
 .acsteps li em{font-style:normal;font-size:12px;font-weight:700;color:var(--acctx)}
 .acnext{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid var(--acc)}
 .acnext p{flex:1 1 220px;margin:0}.acnext p b{margin-right:6px;color:var(--acctx)}
-/* 가입 전 예시 반에서도 세 가지 체험을 한 줄에 표시합니다. */
-.head.acdemo-head{margin-bottom:8px}
-.acdemo-head h1{text-align:left}
-.acdemo-note{margin:0 0 12px}
-.acdemo-tabs button{min-height:44px}
+/* 예시 반에서는 큰 글꼴도 제목과 세 가지 탭을 가리지 않도록 줄을 바꿉니다. */
+.head.acdemo-head{margin-bottom:8px}.acdemo-head h1{text-align:left}.acdemo-note{margin:0 0 12px;word-break:keep-all;overflow-wrap:anywhere}
+@media screen{
+  .head:is(.acdemo-head,.acpr-head){display:flex;flex-wrap:wrap}
+  :is(.acdemo-head,.acpr-head) #acback{width:44px;min-height:44px}
+  .head:is(.acdemo-head,.acpr-head) h1{flex:1 1 auto;max-width:calc(100% - 54px);white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  :is(.acdemo-head,.acpr-head) .btn{margin-inline-start:auto;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .actabs.acdemo-tabs{flex-wrap:wrap;overflow:visible}
+  .acdemo-tabs button,.acdemo-nav button{min-height:44px;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+}
 .acdemo-summary{margin:0 0 12px;padding:12px 16px;background:var(--soft);border-radius:12px;font-size:14px}
 .acdemo-summary .link{min-height:44px;margin-right:8px;font-size:14px}
-.acdemo-head #acback{min-height:44px;min-width:44px}
+#acdemo #acscansave{margin-top:8px}#acdemo #acdemoretry{min-height:44px}#acdemo .acrm{width:44px}
+@media screen and (max-width:440px){.head:is(.acdemo-head,.acpr-head)>.btn{flex-grow:1}.actabs.acdemo-tabs button,.acdemo-nav button{font-size:14px;padding-inline:clamp(6px,2vw,9px);flex:1 1 auto}}
 @media screen and (max-width:300px){#acdemo .acpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
-#acdemo #acscansave{margin-top:8px}
-#acdemo #acdemoretry{min-height:44px}
-#acdemo .acrm{width:44px}
-@media screen and (max-width:440px){.actabs.acdemo-tabs button,.acdemo-nav button{font-size:14px;padding-inline:clamp(6px,2vw,9px);flex:1 0 auto}}
-@media screen and (max-width:260px){
-  .head:is(.acdemo-head,.acpr-head){grid-template-columns:40px minmax(0,1fr)}
-  .acpr-head #acback{min-height:44px}
-  #acdemo .acpeek{padding-inline:4px;font-size:14px;word-break:keep-all}
-  .acdemo-head #acdemoback,.acpr-head #acprp{grid-column:1/-1}
-  .acdemo-tabs{flex-wrap:wrap}
-}
+@media screen and (max-width:260px){#acdemo .acpeek{padding-inline:4px;font-size:14px;word-break:keep-all}}
 /* 인쇄: 누적 성적표·학부모 리포트. 다크 모드여도 흰 종이에 검은 글씨, 시험 8개도 A4 세로 한 쪽 폭에 들어가게 */
 @media print{
   /* 종이 바탕: 앱의 회색·어두운 바탕(body{background:var(--bg)})이 종이에 칠해지지 않게 */
@@ -289,7 +285,10 @@
   :is(#acpr1,#acall .acone) .acplan li{align-content:start}:is(#acpr1,#acall .acone) .actable :is(th,td):not(:nth-child(2)){white-space:nowrap}
   :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(4),.acwarn){padding:0;margin:0;zoom:min(1,calc(11.5pt / 1ic))}
   :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(4),.acwarn) .actable :is(th,td){padding:.5mm 1.5mm}:is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(4),.acwarn) .actypes{row-gap:.8mm}
-  #acnoteout{overflow-wrap:anywhere}
+  #acnoteout{overflow-wrap:anywhere;word-break:normal}
+  #acnoteout :is(.acnote-break,.acnote-gap){white-space:normal}
+  #acnoteout .acnote-break::after{content:" · "}
+  #acnoteout .acnote-gap::after{content:"\2002"}
 }
 /* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
 .acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}

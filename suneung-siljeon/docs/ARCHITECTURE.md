@@ -122,7 +122,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/noise.js` | 418 | stopPreview, DEFAULT_MASTER, ac, audioPlaybackState, prefetchPages, warmPages, openingPages, playVisit, duckNoise, setFreq, startNoise, setLevel, setMaster, stopNoise, previewSound, meterLevel, stopBell, bell | lib/noise-synth, lib/noise-effects |
 | `lib/note-memo-recovery.js` | 76 | memoDrafts, memoDraftScope, hasVolatileMemoDrafts, rememberMemoDraft, forgetMemoDraft, draftField, noteEditValue, noteEditIdentity, bindUnitDraft | lib/account-task |
 | `lib/note-record.js` | 68 | eachWrongNumber, recordWrongNumbers, legacyNoteIndex, noteState, canonicalNoteEntries, noteStateById | - |
-| `lib/omrsheet.js` | 162 | SHEET, layout, sameSpots, hash, codeBits, homography, readSheet | - |
+| `lib/omrsheet.js` | 183 | SHEET, layout, sameSpots, hash, codeBits, homography, readSheet | - |
 | `lib/paper.js` | 392 | PAPER_MAX, pdfLib, savePaper, paperInfo, paperInfoState, paperInfoMismatch, temporaryPaperInfo, saveLinkedPaper, loadPaper, delPaper, paperCount, prunePapers, wipePapers, readPaperFiles, pager, validInkStroke, mountPaper, paperImages | lib/device-db, lib/account-task |
 | `lib/pomo-clock.js` | 41 | pomoId, pomoLeft, pomoDays, pausePomo, resumePomo, pomoRows | lib/calendar-day |
 | `lib/practice-items.js` | 144 | practiceItems, practiceChanges | - |
@@ -149,21 +149,21 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/academy-book.js` | 93 | bookHtml, wireBook, orgSummaryHtml | core/ui, core/util, core/csv, views/academy-parent, lib/academy, core/pool, domain/academy, domain/academy-book |
 | `views/academy-copy.js` | 74 | copyOf, copyPage | core/ui, core/util, lib/academy, views/academy-types |
 | `views/academy-crowd.js` | 70 | keyHtml, rushHtml, wireKey, crowdHtml, wireCrowd | core/ui, core/util, services/ai, domain/academy, domain/academy-lesson, views/academy-types, views/academy-lesson |
-| `views/academy-demo.js` | 102 | academyDemo | core/ui, core/util, lib/account, domain/academy-demo, views/academy-book, views/academy-parent, views/academy-demoscan |
+| `views/academy-demo.js` | 103 | academyDemo | core/ui, core/util, lib/account, domain/academy-demo, views/academy-book, views/academy-parent, views/academy-demoscan |
 | `views/academy-demoscan.js` | 126 | demoScan | lib/omrsheet, domain/academy, core/ui, views/academy-sheet |
 | `views/academy-exam.js` | 280 | regrade, examEdit, examPage | core/ui, core/util, lib/academy, core/csv, views/academy-sheet, lib/omrsheet, views/academy-types, domain/academy, views/academy-grade, views/academy-crowd, views/academy-copy, views/academy-paste, domain/academy-sms, domain/academy-key |
 | `views/academy-grade.js` | 117 | pendingSaves, gradeHtml, wireGrade | core/ui, core/util, lib/academy, domain/academy, views/academy-paste |
 | `views/academy-lesson.js` | 64 | lessonHtml, wireLesson | core/ui, core/util, services/ai, views/academy-types, domain/academy-lesson |
 | `views/academy-move.js` | 45 | moveHtml, wireMove | core/ui, core/util, lib/academy, domain/academy |
-| `views/academy-parent.js` | 175 | loadClassResults, parentListHtml, wireParent, parentOne | core/ui, core/util, lib/academy, domain/academy, core/csv |
+| `views/academy-parent.js` | 196 | loadClassResults, parentListHtml, wireParent, parentOne | core/ui, core/util, lib/academy, domain/academy, core/csv |
 | `views/academy-paste.js` | 79 | draftOf, keepDraft, draftCount, pickDraft, restoreRows, pasteHtml, wirePaste | core/store, core/util, core/ui, domain/academy-paste |
 | `views/academy-review.js` | 65 | snapshot, openSheet | core/util, lib/omrsheet, domain/academy |
 | `views/academy-roster.js` | 108 | rosterTable, dupNames, dupText, rosterPlan, fillTel, confirmDups, wireRoster | core/ui, core/util, lib/academy, core/pool, domain/academy |
 | `views/academy-sheet.js` | 256 | fitSheets, sheetHtml, sheetsFor, printHtml, wirePrint, onesHtml, scanHtml, tookText, wireScan | core/ui, core/util, lib/academy, lib/omrsheet, domain/academy, views/academy-paste, views/academy-review, views/photo |
 | `views/academy-types.js` | 188 | qtexts, tagField, readTagLines, wireTagField, keepTexts, typeHtml, stems, wireType | core/store, core/ui, core/util, lib/paper, services/ai, domain/academy |
-| `views/academy.js` | 319 | resetAcademy, SAMPLE, academy, nextExamHtml | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-paste, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
+| `views/academy.js` | 323 | resetAcademy, SAMPLE, academy, nextExamHtml | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-paste, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
 | `views/account-settings.js` | 125 | settings, bindSettings | exam/draft, lib/note-memo-recovery, core/store, core/state, core/router, core/ui, core/util, lib/account, lib/account-task, services/ai, lib/paper, core/theme, exam/resume |
-| `views/account.js` | 328 | account, authMsg | core/router, core/ui, core/util, lib/account, core/entry, widgets/mascot3d, views/account-settings |
+| `views/account.js` | 365 | account, authMsg | core/router, core/ui, core/util, lib/account, core/entry, widgets/mascot3d, views/account-settings |
 | `views/ai-hub.js` | 51 | aiToolFields, aiHub | core/store, core/ui, core/util, domain/model, services/ai, services/followup, views/records, views/photo, views/study |
 | `views/card-library.js` | 279 | oldWords, planBulk, cardBottom, showBulkResult, deckBar, bindCardChoices, rememberDrafts, editingChanged, pendingCardEdits, resumeCardDraft, cardLibrary, unchanged, editedFields, focusCardFace | core/util, domain/cardquiz, domain/model |
 | `views/card-quiz.js` | 245 | cardFace, endQuiz, quizTab, bindQuiz | core/router, core/store, core/ui, core/util, domain/cardquiz, lib/account-task, views/card-library |

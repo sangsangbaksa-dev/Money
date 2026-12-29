@@ -5,6 +5,7 @@ const MARKS = [[6, 6], [184, 6], [6, 261], [184, 261]]; // 왼위, 오른위, �
 // 빈칸으로 읽은 문항에 종이보다 뚜렷한 자국이 있는지 보는 값. 더 옅은 것까지 재서(lo~hi) 가장 진한 칸이 다음 칸보다 얼마나 진한지 견줘요.
 // 잡음·그늘·흐린 초점·흑백 인쇄를 섞은 답안지에서 빈칸의 차이는 최대 0.09(첫째-둘째), 0.14(둘째-셋째)였고, 검정 25% 진하기 자국은 0.3 넘게 나왔어요
 const FAINT = { lo: 12, hi: 48, one: 0.14, two: 0.2 };
+const MIN_MARK = 0.3; // 혼자 있으면 답으로 읽을 만한 자국은 더 진한 답 옆에서도 확인해요
 
 export function layout(n, k) {
   const cols = Math.min(4, Math.ceil(n / 25)), per = Math.ceil(n / cols), colW = 176 / cols;
@@ -83,10 +84,28 @@ function blobs(D, th, w, h) {
 // 사진을 거꾸로·옆으로 찍어도 읽어요: 모서리 네 개를 돌려 맞춰 보고(왼위·오른위·왼아래·오른아래 순서)
 const TURN = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2]]; // 그대로, 180도, 90도
 const NOMARK = '답안지 네 모서리의 검은 네모를 찾을 수 없습니다. 답안지 전체가 나오게, 밝은 곳에서 위에서 똑바로 찍어 주세요.';
+// 사진 위쪽이 잘리면 색칠한 답을 기준점으로 고를 수 있어요. 네모는 타원과 달리 꼭짓점 안쪽까지
+// 검고 각 변 바로 바깥은 밝아요. 어두운 종이도 읽도록 가운데와 비교해요. 거리 단위는 mm예요.
+function hasSquareEdges(H, at) {
+  for (const [cx, cy] of MARKS) {
+    let center = 0, inner = 0, outer = 0, count = 0;
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) center += at(H, cx + x, cy + y);
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        const d = 2.25 + i * 0.12, r = 3.7 + i * 0.15;
+        inner += at(H, cx + dx * d, cy + dy * d);
+        const a = at(H, cx + dx * r, cy + dy * 0.4), b = at(H, cx + dx * 0.4, cy + dy * r);
+        if (a >= 0) { outer += a; count++; } // 흰 여백이 사진 밖이면 그 지점만 빼요
+        if (b >= 0) { outer += b; count++; }
+      }
+    }
+    if (!count || center <= 0 || inner / 12 - outer / count < 0.35 * (center / 9)) return false;
+  }
+  return true;
+}
 // 후보 4개를 골라 답안지 모양으로 맞춰 보고, 네모 안은 까맣고 바로 바깥은 하얀지로 점수를 매겨요
-function bestCorners(c, D, w, h) {
+function bestCorners(c, at) {
   c = c.sort((a, b) => b.area - a.area).slice(0, 14);
-  const at = (H, x, y) => { const [u, v] = H(x, y), X = Math.round(u), Y = Math.round(v); return X >= 0 && Y >= 0 && X < w && Y < h ? D[Y * w + X] / 255 : -1; };
   let best = null;
   for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) for (let e = b + 1; e < c.length; e++) for (let f = e + 1; f < c.length; f++) {
     const s4 = [c[a], c[b], c[e], c[f]], ar = s4.map(o => o.area);
@@ -122,9 +141,10 @@ export function readSheet(img, n, k, ok) {
   const { width: w, height: h, data } = img, r = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) r[i] = data[i * 4];
   const D = darkness(r, w, h);
+  const at = (H, x, y) => { const [u, v] = H(x, y), X = Math.round(u), Y = Math.round(v); return X >= 0 && Y >= 0 && X < w && Y < h ? D[Y * w + X] / 255 : -1; };
   let found = null;
-  for (const th of [140, 175, 105, 205]) { const c = blobs(D, th, w, h); if (c.length >= 4) { const b = bestCorners(c, D, w, h); if (b && (!found || b.score > found.score)) found = b; if (found && found.score > 0.7) break; } }
-  if (!found) throw new Error(NOMARK);
+  for (const th of [140, 175, 105, 205]) { const c = blobs(D, th, w, h); if (c.length >= 4) { const b = bestCorners(c, at); if (b && (!found || b.score > found.score)) found = b; if (found && found.score > 0.7) break; } }
+  if (!found || !hasSquareEdges(found.H, at)) throw new Error(NOMARK);
   const { m } = found, L = layout(n, k);
   // 칸 안을 촘촘히 찍어 '얼마나 어두운지'를 부드럽게 셈: 아주 옅은 건 0, 연필 정도면 1
   const read = H => {
@@ -139,12 +159,13 @@ export function readSheet(img, n, k, ok) {
       // 한 문항 안에서 가장 옅은 칸을 바탕으로 빼서 번짐·그늘을 지워요(칸이 2개 이상일 때만)
       const f = raw.map(v => Math.round(Math.max(0, raw.length > 2 ? v - base * 0.8 : v) * 1000) / 1000); fills.push(f);
       const o = f.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]), [top, sec] = [o[0][0], o[1] ? o[1][0] : 0];
-      if (top < 0.3) {
+      // 전부 칠하면 바탕을 뺀 뒤 모두 옅어져요. 지웠다 덧칠한 칸도 뚜렷하면 답을 고르지 않아요.
+      if (sec >= MIN_MARK || (raw.length > 2 && base >= 0.65)) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
+      else if (top < MIN_MARK) {
         answers.push(0);
         const s = q.b.map(([x, y]) => fill(x, y, 1.5, 2.3, FAINT.lo, FAINT.hi)).sort((a, b) => b - a);
         if (s[0] - s[1] > FAINT.one || s[1] - s[2] > FAINT.two) flags.push({ q: q.n, why: '흐림' });
       }
-      else if (sec >= 0.3 && sec > top * 0.6) { answers.push(0); flags.push({ q: q.n, why: '두 개 이상' }); }
       else { answers.push(o[0][1]); if (top < 0.5) flags.push({ q: q.n, why: '흐림' }); else sure++; }
     }
     const bits = L.code.map(([x, y]) => (fill(x, y, 1.1, 1.1, 90, 150) > 0.5 ? 1 : 0));
