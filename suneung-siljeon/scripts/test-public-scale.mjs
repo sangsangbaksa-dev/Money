@@ -40,6 +40,22 @@ try {
     const info = await layout();
     assert.deepEqual(info, [0, 0, false, true, 7], `시간표·상담표 ${width}px ${JSON.stringify(info)}`);
   }
+  const strip = page.locator('.day-window');
+  await page.setViewportSize({ width:320,height:800 });
+  await strip.scrollIntoViewIfNeeded();
+  await page.waitForSelector('.day-window[tabindex="0"]');
+  const band = await strip.evaluate(w => ({
+    overflow:w.scrollWidth>w.clientWidth,
+    guide:!document.getElementById('day-guide').hidden,
+    cut:[...w.querySelectorAll('li[data-k]')].filter(li=>li.scrollWidth>li.clientWidth+1).map(li=>li.dataset.k)
+  }));
+  assert.deepEqual(band,{overflow:true,guide:true,cut:[]});
+  await strip.press('ArrowRight');
+  await page.waitForFunction(()=>document.querySelector('.day-window').scrollLeft>0);
+  if (process.env.SUNEUNG_QA_OUTPUT) await page.screenshot({path:path.join(process.env.SUNEUNG_QA_OUTPUT,'day-large.png')});
+  await page.setViewportSize({width:1280,height:830});
+  await page.waitForFunction(()=>!document.querySelector('.day-window').hasAttribute('tabindex') &&
+    document.getElementById('day-guide').hidden);
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 800 });
     const control = page.locator('#stage-hold');

@@ -31,15 +31,19 @@
 
 /* 하루를 실제 길이대로 놓은 시간 띠 */
 #day.timetable{align-items:start}
-.dayband{position:relative;margin-bottom:26px;padding-top:26px}
+.time-sheet{min-width:0}
+.day-window{overflow-x:auto;margin-bottom:26px;overscroll-behavior-inline:contain}
+.day-window:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+.time-sheet .day-guide{margin:-14px 0 22px;font-size:14px;color:var(--quiet)}
+.dayband{position:relative;font-size:15px;min-width:19.5ic;padding-top:max(26px,1.5ic)}
 .dayband ol{list-style:none;display:flex;margin:0;padding:0;height:56px}
 .dayband li{flex:var(--w) 0 0;min-width:0}
 .dayband li[data-k]{display:grid;place-items:center;background:var(--primary);color:#fff;font-weight:750;font-size:15px;white-space:nowrap;overflow:hidden}
 .dayband li:not([data-k]){background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 7px)}
 .dayband li[data-k].now{background:var(--ink);color:var(--page)}
 .dayband .ends{display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
-.dayband .hand{position:absolute;top:0;bottom:22px;left:var(--at);width:2px;background:var(--coral)}
-.dayband .hand span{font-style:normal;position:absolute;top:0;left:0;transform:translateX(calc(var(--lean,-50)*1%));font-size:13px;font-weight:750;line-height:20px;color:var(--coral);white-space:nowrap;background:var(--page);padding-inline:4px;font-variant-numeric:tabular-nums}
+.dayband .hand{position:absolute;top:0;bottom:max(22px,1.45ic);left:min(var(--at),calc(100% - 2px));width:2px;background:var(--coral)}
+.dayband .hand span{font-style:normal;position:absolute;top:0;left:0;transform:translateX(calc(var(--lean,-50)*1%));font-size:13px;font-weight:750;line-height:max(20px,1.35ic);color:var(--coral);white-space:nowrap;background:var(--page);padding-inline:4px;font-variant-numeric:tabular-nums}
 .play-in .dayband li,.wait-in .dayband li{transform-origin:0 50%}
 .wait-in .dayband li{transform:scaleX(0)}
 .play-in .dayband li{transition:transform .5s cubic-bezier(.2,.7,.1,1);transition-delay:calc(var(--n)*70ms)}
@@ -115,6 +119,7 @@
   .morning{border-radius:16px;aspect-ratio:1.2}
   .morning figcaption{inset:auto 10px 10px}
   .recap-art svg{max-width:216px;margin-top:-14px}
+  .dayband{font-size:13px}
   .dayband ol{height:48px}
   .dayband li[data-k]{font-size:13px}
 }

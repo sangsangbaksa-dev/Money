@@ -21,6 +21,27 @@ export function initToday() {
     html += `<li data-k="${x.key}" style="--w:${x.b - x.a};--n:${n++}">${x.b - x.a >= 60 ? SHORT[x.key] || x.name : `<span aria-hidden="true">${{ hist: '한', tam1: '사', tam2: '과', lang2: '외' }[x.key] || x.name[0]}</span><span class="sr">${x.name}</span>`}</li>`; at = x.b;
   }
   $('#dayband').innerHTML = `<ol aria-label="수능 하루를 실제 길이대로 그린 띠">${html}</ol><div class="ends"><span>08:40</span><span>18:05</span></div>`;
+  // 큰 글자 설정에서도 칸의 시간 비율을 유지합니다. 넘칠 때만 키보드로 이동합니다.
+  const track = $('#dayband'), viewport = $('.day-window'), guide = $('#day-guide');
+  if (viewport && guide) {
+    const fit = () => {
+      const scrollable = viewport.scrollWidth > viewport.clientWidth + 1;
+      guide.hidden = !scrollable;
+      if (scrollable) {
+        viewport.tabIndex = 0;
+        viewport.setAttribute('aria-describedby',guide.id);
+      } else {
+        viewport.removeAttribute('tabindex');
+        viewport.removeAttribute('aria-describedby');
+      }
+    };
+    fit();
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(fit);
+      observer.observe(track);
+      observer.observe(viewport);
+    } else window.addEventListener('resize', fit);
+  }
   const paint = () => {
     const k = kst(), left = daysLeft(k.day);
     $('#dday').textContent = left > 0 ? `D-${left}` : left ? `D+${-left}` : 'D-DAY';

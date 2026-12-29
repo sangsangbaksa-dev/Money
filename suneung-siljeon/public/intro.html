@@ -33,7 +33,7 @@
 <link rel="modulepreload" href="js/lib/noise.js">
 <link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css?v=434">
-<link rel="stylesheet" href="intro/hero.css?v=451">
+<link rel="stylesheet" href="intro/hero.css?v=452">
 <link rel="stylesheet" href="intro/paper.css?v=443">
 <link rel="stylesheet" href="css/consult-sheet.css?v=431">
 <link rel="stylesheet" href="intro/consult.css?v=431">
@@ -70,7 +70,7 @@
         </div>
         <p class="fine trial-start"><span id="quick-status" role="status"></span><a href="practice.html">가입 없이 수학 6문제 미리 풀기 <span aria-hidden="true">→</span></a></p>
         <nav class="shortcuts" aria-label="바로가기">
-          <a href="./#workbook" data-app>문제지 PDF</a><a href="#day">시간표</a><a href="omr.html">OMR 인쇄</a><a class="teacher" href="academy.html">학원용</a>
+          <a href="./#workbook" data-app>내 PDF로 연습</a><a href="#day">시간표</a><a href="omr.html">OMR 인쇄</a><a class="teacher" href="academy.html">학원용</a>
         </nav>
       </div>
       <div class="stage-wrap">
@@ -104,7 +104,10 @@
       <a class="text-link extra" href="./?practice=day5#setup" data-app>5교시까지 연습</a>
     </div>
     <div class="time-sheet">
-      <div class="dayband" id="dayband"></div>
+      <div class="day-window" role="region" aria-label="과목별 시험 시간">
+        <div class="dayband" id="dayband"></div>
+      </div>
+      <p class="day-guide" id="day-guide" hidden>시간표를 옆으로 넘기면 다음 과목이 보입니다.</p>
       <h3>과목별 연습 <small>일반 수험생 기준</small></h3>
       <div id="periods"></div>
       <a class="build-day" href="2028.html">
@@ -199,7 +202,7 @@
         <p>무료 가입 후 모의고사 응시와 채점, 오답노트, 기록 저장과 리포트 인쇄가 가능합니다. 실전쌤에게는 하루 10회까지 질문할 수 있습니다. 지금은 유료 상품이 없습니다.</p>
       </details>
       <details><summary>문제지와 정답도 제공하나요?</summary>
-        <p>실전 연습에는 본인의 문제지와 정답을 준비하세요. 종이로 풀거나 가지고 있는 PDF를 열 수 있습니다.</p>
+        <p><a href="practice.html">공통수학 6문제</a>는 가입 없이 풀고 해설까지 볼 수 있습니다. 실전 연습에는 본인의 문제지와 정답을 준비하세요. 종이로 풀거나 가지고 있는 PDF를 열 수 있습니다.</p>
         <p><a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">2028 수능 예시문항 안내 자료집</a>은 제주진로진학지원센터 게시글의 세 번째 첨부 파일에 있습니다.</p>
       </details>
       <details><summary>문제지 PDF로도 연습할 수 있나요?</summary>
