@@ -84,8 +84,8 @@ await t('화면은 서버가 보낸 오류 문구를 그대로 띄움', () => {
 await t('요청마다 토큰 한 줄을 남기고, 문제·답·아이디는 넣지 않음', async () => {
   await server();
   const r = await post('ask', { subject: '국어', question: '비밀 질문입니다' }, 5);
-  assert.deepEqual(logs.map(x => JSON.parse(x)), [{ kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 120, out: 80 }]);
-  assert.match(r.headers['X-AI'], /^gpt-5\.4-mini calls=1 end=ok tok=120\/80$/);
+  assert.deepEqual(logs.map(x => JSON.parse(x)), [{ kind: 'ask', model: 'gpt-6-luna', calls: 1, in: 120, out: 80 }]);
+  assert.match(r.headers['X-AI'], /^gpt-6-luna calls=1 end=ok tok=120\/80$/);
   assert.equal((await post('ask', { subject: '국어', question: '비밀 질문입니다' }, 5)).body.cached, true); assert.deepEqual(logs, []); // 저장해 둔 답은 AI를 부르지 않아요
 });
 await t('여러 번 부르면 더하고, 서비스 오류는 한 건으로 남김', async () => {
@@ -94,13 +94,13 @@ await t('여러 번 부르면 더하고, 서비스 오류는 한 건으로 남�
   await post('photosolve', { subject: '수학', image: PNG, mime: 'image/png' }, 6);
   const a = JSON.parse(logs[0]); assert.equal(logs.length, 1); assert.ok(a.calls >= 2); assert.equal(a.in, 120 * a.calls); assert.equal(a.out, 80 * a.calls);
   await server(); reply = () => 503;
-  await post('ask', ask(), 6); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
+  await post('ask', ask(), 6); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-6-luna', calls: 1, in: 0, out: 0 });
 });
 await t('실패하거나 사용량이 없는 응답이어도 오류 없이 0으로 남김', async () => {
   await server(); reply = () => new Error('연결 끊김');
-  assert.equal((await post('ask', ask(), 8)).status, 502); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
+  assert.equal((await post('ask', ask(), 8)).status, 502); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-6-luna', calls: 1, in: 0, out: 0 });
   reply = () => ({ ...PLAN, usage: { input_tokens: 'x' } });
-  assert.equal((await post('ask', ask(), 8)).status, 200); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
+  assert.equal((await post('ask', ask(), 8)).status, 200); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-6-luna', calls: 1, in: 0, out: 0 });
 });
 
 // ───── 보내기 전 안내 ─────

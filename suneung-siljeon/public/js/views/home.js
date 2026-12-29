@@ -1,3 +1,4 @@
+import { workbookEntry } from './workbook-entry.js';
 import {hasVerifiedScore,SCORE_UNCONFIRMED,sameExam} from '../lib/exam-record.js';
 import { go } from '../core/router.js';
 import { store } from '../core/store.js';
@@ -69,6 +70,7 @@ export function home(options) {
       <p id="start-sum" role="status"></p>
       <button type="button" class="link" data-go="setup">자세한 설정</button><button type="button" class="link" data-go="noise">시험장 소리</button></div>
   </section>
+  ${workbookEntry()}
   ${fresh ? `<section class="dash-grid">${taskCard}${nextCard}</section>` : `
   ${coverage.incomplete?'<p class="muted" role="status">공부 기록 일부를 확인할 수 없어 확인된 시간만 표시합니다. <button class="link" data-go="lf-backup">기록 확인</button></p>':''}
   <section class="dash-stats" aria-label="학습 요약">

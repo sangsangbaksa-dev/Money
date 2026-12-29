@@ -1,3 +1,4 @@
+import { workbookEntry } from './workbook-entry.js';
 import {rawStudyLedger,appendStudyLedger} from '../lib/study-ledger.js';
 import { hasVerifiedScore } from '../lib/exam-record.js';
 import { onNavigate, render } from '../core/router.js';
@@ -131,7 +132,7 @@ export function study() {
   const subj = r?.subject || store.get('studySub', '수학');
   const stats = liveTotals(), td = todayTodos();
   const putBack = holdDraft();
-  app.innerHTML = pageTitle('공부') + `
+  app.innerHTML = pageTitle('공부') + workbookEntry('study') + `
   <section class="sgrid">
     <div class="card timerc">
       <div class="chips center subs">${STUDY_SUBS.map(s => `<button class="chipb ${s === subj ? 'on' : ''}" data-sub="${s}" ${r ? 'disabled' : ''} aria-pressed="${s === subj}">${s}</button>`).join('')}</div>

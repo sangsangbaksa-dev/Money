@@ -1,0 +1,114 @@
+/* 내 문제집. 읽는 폭을 일정하게 두고, 입력과 풀이를 한 열로 이어 갑니다. */
+.wb-entry{display:flex;align-items:center;gap:14px;width:100%;min-width:0;text-align:left;padding:16px 20px;border-radius:var(--r3);border:1px solid var(--line);background:var(--card);color:var(--ink);line-height:1.4}
+.wb-entry .ic{width:23px;height:23px;flex-shrink:0;color:var(--acc)}
+.wb-entry>span{flex:1;min-width:0;display:grid;gap:3px}
+.wb-entry strong{font-size:16px;font-weight:720}
+.wb-entry small{font-size:14px;color:var(--ink2);font-weight:460}
+.wb-entry>b{font-size:14px;color:var(--acc);font-weight:700}
+.wb-entry:hover{border-color:var(--acc)}
+.wb-shell{width:min(100%,780px);align-self:center;margin-inline:auto;min-width:0;border:1px solid var(--line);border-radius:var(--r3);background:var(--card);padding:clamp(18px,3vw,34px);color:var(--ink);overflow-wrap:anywhere;line-height:1.55}
+.wb-shell [hidden]{display:none!important}
+.wb-shell :is(h2,p,ul,ol,fieldset){margin:0}
+.wb-shell :is(h2,legend){font-size:clamp(19px,1.6vw,23px);line-height:1.42;letter-spacing:-.038em;font-weight:730}
+.wb-shell small,.wb-shell p,.wb-shell summary{color:var(--ink2);font-size:14px}
+.wb-shell summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:630}
+.wb-shell :is(input,textarea,select):not([type=file],[type=radio],[type=checkbox]){
+  display:block;min-width:0;max-width:100%;padding:11px 13px;border-radius:9px;font:inherit;font-weight:440;line-height:1.55;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;font-size:16px
+}
+.wb-shell input:not([type=radio],[type=checkbox]),.wb-shell textarea{width:100%}
+.wb-shell textarea{resize:vertical;min-height:85px}
+.wb-shell :is(input,textarea)::placeholder{color:var(--ink2);opacity:.85}
+.wb-shell label{font-size:15px;font-weight:640;color:var(--ink)}
+.wb-shell label>small{font-weight:460;margin-inline-start:5px}
+.wb-shell label>:is(input,textarea){margin-top:7px}
+.wb-shell .btn{padding:10px 18px;min-height:46px;line-height:1.45;white-space:normal}
+.wb-shell .link{min-height:44px;white-space:normal}
+.wb-section-title,.wb-today,.wb-views,.wb-buttons,.wb-save,.wb-result-actions,.wb-files,.wb-read{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.wb-section-title{margin-bottom:20px}
+.wb-section-title>p{font-weight:630}
+.wb-add,.wb-preview,.wb-fields,.wb-problem,.wb-end{display:grid;gap:19px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.wb-source,.wb-filter{display:flex;gap:18px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+:is(.wb-source,.wb-filter) button{min-height:45px;padding:6px 0 10px;font-weight:580;font-size:15px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+:is(.wb-source,.wb-filter) [aria-pressed=true]{font-weight:730;color:var(--acc);border-color:currentColor}
+.wb-subject{max-width:100%}
+.wb-shell .wb-file{display:grid;place-items:center;gap:5px;position:relative;padding:34px 15px;border-radius:12px;text-align:center;cursor:pointer;background:var(--raised);border:1px dashed color-mix(in srgb,var(--ink2) 54%,transparent)}
+.wb-file .ic{width:30px;height:30px;color:var(--acc);margin-bottom:6px}
+.wb-file strong{font-size:17px}
+.wb-file span{font-size:14px;color:var(--ink2);font-weight:470}
+.wb-shell .wb-file input{position:absolute;inset:0;opacity:0;height:100%;width:100%;cursor:pointer;margin:0}
+.wb-file:is(:hover,:focus-within){border-color:var(--acc);box-shadow:var(--ring)}
+.wb-files:not(:empty){margin-top:8px;font-size:14px}
+.wb-files span,.wb-read p{flex:1 1 225px}
+.wb-shell .wb-demo{justify-self:center}
+.wb-shell .wb-error,.wb-shell .wb-red,.wb-shell [data-delete]{color:var(--bad)}
+.wb-error:empty,.wb-files:empty{display:none}
+.wb-shell .wb-caution{color:var(--warn);font-weight:650}
+.wb-shell .wb-fields{padding:12px 0 20px;border:none;min-inline-size:0;gap:14px}
+.wb-fields+.wb-fields{border-top:1px solid var(--line)}
+.wb-fields legend{padding:0;margin:0 0 5px}
+.wb-fields-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wb-repeat,.wb-choose{display:flex;align-items:flex-start;gap:12px;min-height:44px;cursor:pointer}
+.wb-repeat{padding:20px 0;border-top:1px solid var(--line);margin-top:22px}
+.wb-repeat small{display:block;font-weight:450;margin-top:4px}
+.wb-shell label input[type=checkbox]{appearance:auto;accent-color:var(--accbtn);width:20px;height:20px;margin:2px 0;flex:none}
+.wb-shell .wb-today p{margin-top:6px}
+.wb-buttons,.wb-save,.wb-result-actions{justify-content:flex-start}
+.wb-filter{border-bottom:none}
+.wb-views{margin-top:10px;border-bottom:1px solid var(--line)}
+.wb-views select{margin-bottom:6px}
+.wb-group{padding-top:8px}
+.wb-list,.wb-history ol{padding:0;list-style:none}
+.wb-list>li{border-bottom:1px solid var(--line);padding-block:10px}
+.wb-list>li:last-child{border:0;padding-bottom:0}
+.wb-shell .wb-empty{padding-block:24px;color:var(--ink2)}
+.wb-open{display:grid;align-items:center;justify-items:start;column-gap:15px;grid-template-columns:minmax(0,1fr) auto;row-gap:6px;text-align:left;padding:7px 0;line-height:1.55;width:100%}
+.wb-open span{display:-webkit-box;grid-column:1;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:17px;font-weight:620;color:var(--ink);overflow-wrap:anywhere}
+.wb-open b{font-size:14px;grid-column:2;grid-row:1/3;color:var(--acc)}
+.wb-open:hover span{text-decoration:underline;text-underline-offset:.25em}
+.wb-history ol,.wb-history p{font-size:14px;margin-bottom:10px}
+.wb-shell .wb-topic{color:var(--acc);font-weight:660;margin-bottom:-7px}
+.wb-prompt,.wb-explanation,.wb-history p{white-space:pre-wrap}
+.wb-problem form,.wb-solution{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.wb-problem .wb-prompt{font-size:clamp(18px,1.8vw,22px);font-weight:650;line-height:1.7;letter-spacing:-.025em}
+.wb-choices{display:grid;gap:7px;padding:0;border:0;min-inline-size:0}
+.wb-choices legend{margin-bottom:10px;font-size:14px;font-weight:550;color:var(--ink2)}
+.wb-choices label{position:relative;display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-radius:10px;border:1px solid var(--line);font-size:16px;min-height:50px;font-weight:490;white-space:pre-wrap}
+.wb-choices span{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;font-size:14px;font-weight:600;border:1px solid var(--line);border-radius:50%;font-variant-numeric:tabular-nums}
+.wb-choices input[type=radio]{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.wb-choices label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 6%,var(--card));font-weight:660}
+.wb-choices label:has(input:focus-visible){box-shadow:var(--ring)}
+.wb-choices input:checked+span{background:var(--accbtn);border-color:transparent;color:#fff}
+.wb-feedback{border-block-start:2px solid var(--ok);padding:18px 0}
+.wb-feedback strong{font-size:19px;color:var(--ok)}
+.wb-miss{border-color:var(--bad)}
+.wb-miss strong{color:var(--bad)}
+.wb-feedback p{margin-top:5px}
+.wb-shell .wb-answer{margin-top:24px}
+.wb-answer p{font-size:16px;white-space:pre-wrap}
+.wb-solution{border-block:1px solid var(--line);padding-block:8px 14px;margin-top:12px;gap:5px}
+.wb-solution .link{justify-self:start}
+.wb-explanation{font-size:16px;line-height:1.85;padding:5px 0 18px}
+.wb-shell .wb-disclaimer{font-size:13px}
+.wb-notes{padding-top:8px}
+.wb-notes .btn{margin-top:10px}
+.wb-shell [tabindex="-1"]:focus{outline:none}
+@media(max-width:620px){
+  .wb-entry{padding:14px;gap:10px}
+  .wb-entry .ic{display:none}
+  .wb-entry>b{max-width:5.5em}
+  .wb-shell{padding:17px}
+  .wb-fields-pair{grid-template-columns:minmax(0,1fr)}
+  .wb-read .btn,.wb-buttons{width:100%}
+  .wb-shell .btn{flex:1 0 auto;padding:10px 13px}
+  .wb-buttons{margin-top:6px}
+  .wb-filter,.wb-source{gap:6px 14px}
+  .wb-shell .wb-source button,.wb-shell .wb-filter button{font-size:14px}
+  .wb-open{grid-template-columns:minmax(0,1fr)}
+  .wb-open b{grid-column:1;grid-row:auto}
+  .wb-save,.wb-result-actions{gap:8px}
+}
+@media(forced-colors:active){
+  .wb-choices input[type=radio]{position:static;inline-size:20px;block-size:20px;opacity:1;flex-shrink:0}
+  .wb-choices label:has(input:checked),.wb-views [aria-pressed=true]{outline:2px solid Highlight}
+}

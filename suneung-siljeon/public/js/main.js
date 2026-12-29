@@ -16,6 +16,7 @@ import { examComparison } from './views/exam-compare.js';
 import { useStoreParts } from './widgets/stats-parts.js';
 import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
+import { workbook } from './views/workbook.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
 import { restoreRun } from './exam/resume.js';
@@ -67,10 +68,12 @@ const lazy = (title, load, draw) => () => {
   }));
 };
 // 해시(#home 등) → 화면 함수
-registerViews({ tools, plus, report, welcome, ai: aiHub, omrscan, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, course,
+registerViews({ tools, plus, report, welcome, ai: aiHub, omrscan, workbook, home, setup, exam, score, records, noise, print, notes, study, goals, cards: openCards, exams, account, course,
   academy: lazy('학원용', () => import('./views/academy.js').then(m => (acad = m)), m => m.academy()),
   // 예시 반: 가입 전에도 학원용 소개 페이지에서 바로 볼 수 있어요(가짜 데이터, 저장 없음)
   acdemo: lazy('예시 반 (가짜 데이터)', () => import('./views/academy-demo.js'), m => m.academyDemo(() => { if (acct.signedIn()) go(homeOf()); else location.href = 'academy.html'; }, () => go(acct.signedIn() ? homeOf() : 'academy'))) });
+tabOf.workbook = 'notes';
+addTool({ id: 'workbook', view:'workbook', group:'study', title:'내 문제집', sub:'문제를 올려 풀고 틀린 문제만 반복', icon:'notes' });
 addTool({ id: 'course', view: 'course', group: 'study', title: '고교학점제 과목 선택', sub: '학기별 과목 조합 · 수능 겹침 · 대학 권장 과목', icon: 'grid' });
 useStore(store); useStoreParts(store);
 migrateOld();
@@ -166,7 +169,7 @@ if (acct.configured) acct.init().then(u => {
 const moveHome = createOriginMover({
   location,
   busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun() || localChangesPending()
-    || ['exam','score','setup','drill','omrscan'].includes(view()) || typing() || !!document.querySelector('.dlg')
+    || ['exam','score','setup','drill','omrscan','workbook'].includes(view()) || typing() || !!document.querySelector('.dlg')
     || ['studyRun','st.pomoRun','focus'].some(k => !!store.get(k, null)),
   actor: () => acct.currentUser()?.id ?? null,
   stable: accountGuard,
@@ -288,5 +291,4 @@ if ('serviceWorker' in navigator) {
 }
 const net = () => document.body.classList.toggle('offline', navigator.onLine === false);
 window.addEventListener('online', net); window.addEventListener('offline', () => { net(); toast('인터넷 연결이 끊어졌습니다. 시험·공부·오답노트는 그대로 사용할 수 있습니다.'); }); net();
-
 

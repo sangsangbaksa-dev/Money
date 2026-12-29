@@ -37,6 +37,7 @@ export function aiHub() {
     ${act('오늘 공부 계획', aiBtn('aiplan', '계획 짜기'), 'D-day, 목표, 약점을 보고 짠 할 일을 공부 탭에 넣습니다.', '<p class="aiout" id="plannote" hidden></p>')}
   </section>
   <section class="quick aitiles">
+    ${link('workbook','notes','내 문제집','사진이나 PDF에서 문제를 읽고, 틀린 문항은 변형 문제로 연습')}
     ${link('omrscan', 'exam', '시험지로 OMR 만들기', '시험지와 정답을 올려 풀고 자동 채점')}
     ${link('cards', 'cards', '암기 카드 만들기', '적어 둔 내용을 카드로 바꾸기')}
   </section>`;

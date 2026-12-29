@@ -66,7 +66,7 @@ await t('게스트는 전체 몫의 절반까지, 로그인한 사람 몫은 남
   assert.deepEqual(await many(160, i => post({ tk: token(200 + Math.floor(i / 10)) })), { 200: 149, '429:all': 11 }); assert.equal(ai, 300);
 });
 await t('AI가 고장이면 사람 몫과 전체 몫을 모두 돌려줘요', async () => {
-  const post = await server({ AI_DAILY_CAP: '20', OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail'; assert.deepEqual(await many(5, () => post({ tk: token(6) })), { 502: 5 });
+  const post = await server({ AI_DAILY_CAP: '20', OPENAI_MODEL: 'gpt-6-luna' }); reply = 'fail'; assert.deepEqual(await many(5, () => post({ tk: token(6) })), { 502: 5 });
   reply = 'throw'; assert.deepEqual(await many(3, () => post({ tk: token(6) })), { 502: 3 });
   reply = 'ok'; assert.deepEqual(await many(12, () => post({ tk: token(6) })), { 200: 10, '429:user': 2 });
   assert.deepEqual(await many(12, i => post({ tk: token(70 + i) })), { 200: 10, '429:all': 2 });
@@ -87,7 +87,7 @@ await t('계정 서버가 답하지 않는 동안에도 같은 학교의 로그�
   assert.deepEqual(await many(60, i => post({ tk: token(700 + i), uid: 'q' + i, ip: '5.5.5.6' })), { 200: 50, '429:lost': 10 }); // 다 합쳐 전체 몫의 절반까지
 });
 await t('실패만 되풀이해도 하루 30번에서 멈춰요', async () => {
-  const post = await server({ OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail';
+  const post = await server({ OPENAI_MODEL: 'gpt-6-luna' }); reply = 'fail';
   assert.deepEqual(await many(40, () => post({ tk: token(8) })), { 502: 30, '429:fail': 10 }); assert.equal(ai, 30);
 });
 await t('위기 글에는 어떤 한도에 걸려도 상담 연락처가 나가요', async () => {
@@ -96,7 +96,7 @@ await t('위기 글에는 어떤 한도에 걸려도 상담 연락처가 나가�
   await many(60, i => post({ uid: 'w' + i, ip: '8.8.8.8' })); assert.equal((await post({ uid: 'z', ip: '8.8.8.8' })).reason, 'ip'); sos(await post({ uid: 'z', ip: '8.8.8.8', kind: 'mental', text: BAD }));
   await many(100, i => post({ uid: 'w' + i, ip: '9.9.' + (i % 10) + '.1' })); assert.equal((await post({ uid: 'z', ip: '9.8.7.6' })).reason, 'guest'); sos(await post({ uid: 'z', ip: '9.8.7.6', kind: 'mental', text: BAD }));
   await many(200, i => post({ tk: token(300 + i) })); assert.equal((await post({ tk: token(999) })).reason, 'all'); sos(await post({ tk: token(999), kind: 'mental', text: BAD }));
-  post = await server({ OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail'; await many(30, () => post(me)); assert.equal((await post(me)).reason, 'fail'); sos(await post({ ...me, kind: 'mental', text: BAD }));
+  post = await server({ OPENAI_MODEL: 'gpt-6-luna' }); reply = 'fail'; await many(30, () => post(me)); assert.equal((await post(me)).reason, 'fail'); sos(await post({ ...me, kind: 'mental', text: BAD }));
 });
 await t('깨진 요청·긴 키·숫자 배열은 AI 호출 전에 제한', async () => {
   const post = await server();

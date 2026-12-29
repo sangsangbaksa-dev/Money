@@ -1,3 +1,4 @@
+import { validBook } from './workbook.js';
 import { validDay } from './calendar-day.js';
 import {recordScoreEvidence} from './exam-record.js';
 // 백업 파일은 브라우저에서 읽지만 파일의 형식까지 믿지는 않습니다.
@@ -18,6 +19,8 @@ export function safeBackupTree(value, maxNodes = 1_000_000) {
 }
 export function validBackupEntry(key, value) {
   if (!safeBackupTree(value)) return false;
+  if (key === 'md.workbook') return validBook(value);
+  if (key === 'md.bookRepeat') return typeof value === 'boolean';
   if (LIST.has(key) && !Array.isArray(value)) return false;
   if (MAP.has(key) && !object(value)) return false;
   // 옛 백업에서 카드 목록을 배열로 내보낸 경우도 보존합니다.

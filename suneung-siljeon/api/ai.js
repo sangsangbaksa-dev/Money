@@ -1,5 +1,6 @@
 // 수능실전 AI 서버 함수. OPENAI_API_KEY는 서버 환경 변수로만 받습니다.
 import { chatModel, requestAnswer } from './_openai.js';
+import { workbookJob, cleanWorkbook } from './_workbook.js';
 import { createHash } from 'node:crypto';
 import {isIP} from 'node:net';
 import { MISREAD, RETEST_ERR, academyJob, runRetest } from './_academy.js';
@@ -13,7 +14,7 @@ import { TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, p
 export { cleanScan } from './_scan.js';
 export { CRISIS_RE } from './_tools.js';
 // 최초 배포는 소규모 연습용입니다. 이 수치는 서버 인스턴스별 횟수이며 비용의 상한이 아닙니다.
-const MODEL = chatModel();
+const WORKBOOK = new Set(['readset','tutor','variant']);
 const SIGN_IN = process.env.AI_ALLOW_GUEST !== '1';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 60;
@@ -26,7 +27,7 @@ const PER_IP = +process.env.AI_PER_IP || 60;
 const STUDENT_OFF = (process.env.AI_STUDENT_OFF || '').trim() === '1', ACADEMY = new Set(['qtag', 'misread', 'retest', 'lesson']);
 // Exam records, uploaded files and personalized study content are not
 // globally reusable answers. Keep the existing generic concept/quiz memo.
-const PRIVATE = new Set([...ACADEMY,'omrscan','photosolve','explain','similar','follow','review','diagnose','coach','pacecoach','mistakes','weakplan','plan','reflect','essay','summary','cards','course','vocab']);
+const PRIVATE = new Set([...ACADEMY,...WORKBOOK,'omrscan','photosolve','explain','similar','follow','review','diagnose','coach','pacecoach','mistakes','weakplan','plan','reflect','essay','summary','cards','course','vocab']);
 const OFF_MSG = '실전쌤은 지금 점검 중입니다. 채점과 오답노트는 그대로 쓸 수 있습니다.';
 const TRY_TIMES = 3; // 실패까지 더한 하루 시도는 사람 몫의 3배까지
 // 계정 서버가 있는 배포(SUPABASE_URL·SUPABASE_ANON_KEY)면 로그인 토큰을 계정 서버에 보내 확인해요. 앱이 보낸 '플러스' 말이나 uid는 믿지 않아요
@@ -126,6 +127,7 @@ const daysOf = p => (p.days != null && p.days !== '' && Number.isFinite(+p.days)
 // "41~45번 20%" 같은 구간 이름에서 마지막 문항 번호
 const lastQ = bins => Math.max(0, ...(Array.isArray(bins) ? bins : []).map(b => +(/~\s*(\d+)번/.exec(String(b))?.[1] || 0)));
 export function build(kind, p) {
+  if (WORKBOOK.has(kind)) return workbookJob(kind,p);
   if (Object.hasOwn(MORE_EMPTY, kind)) return buildMore(kind, p);
   if (Object.hasOwn(AI_EMPTY, kind)) return buildTools(kind, p);
   if (kind === 'omrscan') return scanJob(p);
@@ -213,6 +215,7 @@ const END_ERR = {
 };
 // JSON으로 받은 답을 kind마다 화면이 쓰는 모양으로 바꿔요. { out } 또는 { error }
 function shape(kind, o, p) {
+  if (WORKBOOK.has(kind)) return cleanWorkbook(kind,o,p);
   if (kind === 'omrscan') { const out = cleanScan(o, p.keyOnly); return out.questions.length ? { out } : { error: 'AI가 문항을 찾지 못했습니다. 더 선명한 사진으로 다시 올려 주세요' }; }
   if (kind === 'lesson') return cleanLesson(o, p);
   if (kind === 'reflect') {
@@ -245,8 +248,8 @@ export function settle(kind, a, p, job) {
   if (!a.text) return { error: END_ERR[a.end] || END_ERR.empty, code: a.end === 'blocked' ? 422 : 502, again: cut || a.end === 'copy' };
   if (job.json) {
     // 시험지 OMR은 뒤쪽 문항이 조용히 빠지면 안 돼서 잘린 답을 쓰지 않아요
-    const o = cut && kind === 'omrscan' ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] };
-    return r.error ? { error: r.error, code: 502, again: !o || kind === 'lesson' } : { out: kind === 'cards' || kind === 'omrscan' ? r.out : deep(r.out, fixEnd) };
+    const o = cut && (kind === 'omrscan'||WORKBOOK.has(kind)) ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] || '문항을 확인하지 못했습니다. 한 문제씩 나누어 올려 주세요.' };
+    return r.error ? { error: r.error, code: 502, again: !WORKBOOK.has(kind) && (!o || kind === 'lesson') } : { out: WORKBOOK.has(kind) || kind === 'cards' || kind === 'omrscan' ? r.out : deep(r.out, fixEnd) };
   }
   if (kind === 'qtag') return { out: { text: cut || a.text.length > TEXT_LIMIT.qtag ? a.text.slice(0, TEXT_LIMIT.qtag).replace(/\n[^\n]*$/, '') : a.text } }; // 줄마다 읽는 답이라 끊긴 줄만 버려요
   const solve = SOLVE.has(kind) && (kind !== 'explain' || !!p.image), t = trimText(polish(kind, plainText(a.text), p), TEXT_LIMIT[kind] || 2400, cut);
@@ -274,8 +277,15 @@ export default async function handler(req, res) {
   const { kind, uid = '' } = body;
   if (typeof kind !== 'string' || !/^[a-z][a-z0-9-]{0,29}$/.test(kind)) return res.status(400).json({ error: '알 수 없는 요청입니다' });
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
-  if ((kind !== 'omrscan' && payload.files != null) || (kind === 'omrscan' && payload.image != null)) return res.status(400).json({ error: '요청 형식에 맞지 않는 파일입니다' });
-  const bad = tooBig(req, payload) || (kind === 'omrscan' ? badScan(payload) : badImage(payload));
+  const MODEL = chatModel(kind);
+  const fileInput = kind === 'omrscan' || kind === 'readset' && payload.files != null;
+  if ((!fileInput && payload.files != null) || ((kind === 'omrscan' || WORKBOOK.has(kind)) && payload.image != null)) {
+    return res.status(400).json({error:'요청 형식에 맞지 않는 파일입니다'});
+  }
+  if (kind === 'readset' && payload.text != null && (typeof payload.text !== 'string' || payload.text.length > 6500)) {
+    return res.status(400).json({error:'한 번에 6,500자까지 읽을 수 있습니다.'});
+  }
+  const bad = tooBig(req, payload) || (fileInput ? badScan(payload) : badImage(payload));
   if (bad) return res.status(bad === SCAN_BIG || bad.startsWith('보내는 내용') ? 413 : 400).json({ error: bad });
   let job;
   try { job = build(kind, payload); } catch { return res.status(400).json({ error: '요청을 읽을 수 없습니다' }); }
@@ -322,7 +332,7 @@ export default async function handler(req, res) {
   if(privateInput)me??=await whoIs(req);
   const guestId=typeof uid==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(uid)?uid:null;
   const scope=privateInput?(me?.id?['user',me.id]:!me?.lost&&guestId&&isIP(ip)?['guest',guestId,ip]:null):null;
-  const ck=kind==='mental'||privateInput&&!scope?null:createHash('sha256').update(JSON.stringify([MODEL,kind,scope,keyPayload])).digest('hex');
+  const ck=kind==='mental'||kind==='readset'||privateInput&&!scope?null:createHash('sha256').update(JSON.stringify([MODEL,kind,scope,keyPayload])).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   me??=await whoIs(req);

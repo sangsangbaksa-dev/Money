@@ -1,3 +1,4 @@
+import { workbookEntry } from './workbook-entry.js';
 import {memoDrafts,rememberMemoDraft,forgetMemoDraft,memoDraftScope,draftField,noteEditIdentity,noteEditValue,bindUnitDraft} from '../lib/note-memo-recovery.js';
 import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
@@ -74,7 +75,7 @@ export function notes(options) {
   const selects = (showSubs && subs.length > 3 ? noteFilter('s', '과목', subs, f.s) : '') +
     (subUnits.length === 1 && inSubject.every(w => w.unit) ? '' : noteFilter('u', '단원', subUnits, f.u)) +
     noteFilter('t', '유형', tagList, f.t, { ...tagN, '': inUnit.length });
-  app.innerHTML = pageTitle('오답노트') + '<section id="note-memo-recovery" class="card" hidden></section>' +
+  app.innerHTML = pageTitle('오답노트') + workbookEntry('notes') + '<section id="note-memo-recovery" class="card" hidden></section>' +
   (all.length || ph.length ? `
   <div class="seg">${tabs.map(([value, title, count]) => `<button data-st="${value}" class="${f.st === value ? 'on' : ''}" aria-pressed="${f.st === value}">${title} ${count}</button>`).join('')}</div>
   ${f.st === 'photo' ? `<div class="nlist">${[...ph].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : a.status === 'open' ? -1 : 1)).map(photoNoteCard).join('')}</div>` : `

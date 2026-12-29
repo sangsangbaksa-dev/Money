@@ -5,9 +5,13 @@ import { SYSTEM } from './_voice.js';
 
 const endpoint = 'https://api.openai.com/v1/responses';
 const ROOM = { '': 0, low: 3000, medium: 6000 };
-export function chatModel() {
-  const model = process.env.OPENAI_MODEL?.trim();
-  return /^gpt-5\.\d+(?:-mini|-nano)?(?:-\d{4}-\d\d-\d\d)?$/.test(model) ? model : 'gpt-5.4-mini';
+const complex = new Set(['tutor','variant','photosolve','similar','explain','quiz','retest','misread','essay']);
+const models = new Set(['gpt-6-luna','gpt-6.1-terra','gpt-6.2-sol','gpt-6.3-astra']);
+export function chatModel(kind = '') {
+  const solve = complex.has(kind);
+  const selected = (solve ? process.env.OPENAI_SOLVE_MODEL : process.env.OPENAI_MODEL)?.trim();
+  if (models.has(selected)) return selected;
+  return solve ? 'gpt-6.2-sol' : 'gpt-6-luna';
 }
 
 // 기존 시험지·문항 형식을 유지합니다. 엄격한 JSON 출력에서는 선택 항목도 키를 두고 null로 비웁니다.
@@ -35,7 +39,7 @@ function inputPart(part, i) {
 }
 
 export function responseBody(model, job, options, who) {
-  const effort = options.think || '';
+  const effort = options.think || (model === 'gpt-6-luna' ? '' : 'low');
   const request = {
     model, store: false,
     safety_identifier: createHash('sha256').update('suneung-v1:' + who).digest('hex'),

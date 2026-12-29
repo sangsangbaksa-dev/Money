@@ -5,7 +5,7 @@ process.env.AI_ALLOW_GUEST = '1';
 import assert from 'node:assert/strict';
 import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
 Object.assign(process.env, { OPENAI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '60', ...FIXTURE_AUTH }); delete process.env.OPENAI_MODEL;
-const MAIN = 'gpt-5.4-mini', IMG = { image: '/9j/abcd', mime: 'image/jpeg' };
+const MAIN = 'gpt-6-luna', IMG = { image: '/9j/abcd', mime: 'image/jpeg' };
 let queue = [], sent = [], seq = 0, ver = 0;
 globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth;
   assert.equal(String(u), 'https://api.openai.com/v1/responses');

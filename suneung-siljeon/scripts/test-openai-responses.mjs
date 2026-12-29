@@ -16,7 +16,7 @@ console.log = s => logs.push(s);
 globalThis.fetch = async (url, opts) => {
   calls.push({ url, ...opts });
   if (url === 'https://account.invalid/rest/v1/rpc/is_pro') return Response.json(false);
-  if (String(url).startsWith('https://api.openai.com/v1/models/')) return Response.json({ id: 'gpt-5.4-mini' });
+  if (String(url).startsWith('https://api.openai.com/v1/models/')) return Response.json({ id: String(url).split('/').at(-1) });
   return Response.json({ ...message('직유법은 비유하는 말로 대상을 직접 견줍니다.'), usage: { input_tokens: 41, output_tokens: 18 } });
 };
 async function send(body = fixture, fields = headers, method = 'POST') {
@@ -52,7 +52,7 @@ assert.equal(req.redirect, 'error');
 assert.equal(req.headers.authorization, 'Bearer fixture-server-only');
 const body = JSON.parse(req.body);
 assert.equal(body.store, false);
-assert.equal(body.model, 'gpt-5.4-mini');
+assert.equal(body.model, 'gpt-6-luna');
 assert.equal(body.input[0].content[0].type, 'input_text');
 assert.match(body.safety_identifier, /^[a-f0-9]{64}$/);
 assert.ok(body.input[0].content[0].text.includes(fixture.payload.question));
@@ -78,9 +78,13 @@ assert.match(cards.instructions, /JSON/);
 process.env.VERCEL_ENV = 'production';
 await import('../../markingday/check-model.mjs?test');
 assert.equal(calls[3].method, 'GET');
-assert.equal(calls[3].url, 'https://api.openai.com/v1/models/gpt-5.4-mini');
+assert.equal(calls[3].url, 'https://api.openai.com/v1/models/gpt-6-luna');
 assert.equal(calls[3].body, undefined);
-assert.ok(logs.includes('AI model metadata: confirmed'));
+assert.equal(calls[4].method,'GET');
+assert.equal(calls[4].url, 'https://api.openai.com/v1/models/gpt-6.2-sol');
+assert.equal(calls[4].body, undefined);
+assert.ok(logs.includes('AI model metadata: confirmed gpt-6-luna'));
+assert.ok(logs.includes('AI model metadata: confirmed gpt-6.2-sol'));
 for (const token of [fakeToken, id, fixture.uid, 'fixture-server-only']) {
   assert.ok(![req.body, JSON.stringify(result), ...logs].some(x => x.includes(token)));
 }

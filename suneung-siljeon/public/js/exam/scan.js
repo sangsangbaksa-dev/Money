@@ -55,6 +55,7 @@ for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event,
 export function omrscan() {
   // 직접 만든 시험은 이 화면에서 시작합니다. 시험 중 뒤로 가기로 돌아왔을 때 보던 시험으로 돌아갈 길을 먼저 보여 줍니다.
   app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + resumeCard() + `
+  <button type="button" class="link" data-go="workbook">문제를 한 개씩 읽고 풀려면 내 문제집으로</button>
   <div class="card form scanup" id="scanup">
     <p class="muted">내 시험지와 정답을 올리면 실전쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
     <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
