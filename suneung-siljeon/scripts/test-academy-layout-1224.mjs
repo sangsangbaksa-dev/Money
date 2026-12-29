@@ -32,7 +32,9 @@ async function open(o) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', ...o });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/pretendard/.test(u)) return r.fulfill({ contentType: 'text/css', body: FONT }); if (/esm\.sh/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE }); return r.abort(); });
   await ctx.route(/\/js\/config\.js$/, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/(SUPABASE_URL:\s*)'[^']*'/, "$1'https://fake.supabase.co'").replace(/(SUPABASE_ANON_KEY:\s*)'[^']*'/, "$1'k'") }); });
-  await ctx.route(/\/api\/ai/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ text: RT }) }));
+  await ctx.route(/\/api\/ai/, r => r.request().method()==='HEAD'
+    ? r.fulfill({status:204,headers:{'x-md-ai':'academy'}})
+    : r.fulfill({contentType:'application/json',body:JSON.stringify({text:RT})}));
   await ctx.addInitScript(() => { window.print = () => {}; });
   const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message));
   // 예시 반 자료(domain/academy-demo.js)를 가짜 서버 표에 넣어요
@@ -102,7 +104,8 @@ try {
   await p.click('[data-tab=book]'); await p.click('#acbkpr'); await printed('누적 성적표', '#acbk', 1);
   await p.click('[data-tab=parent]'); await p.locator('[data-pr]').first().click(); await p.click('#acprp'); await printed('학부모 리포트', '#acpr1', 1);
   await p.click('#acback'); await p.click('[data-tab=exams]'); await p.locator('[data-x]').first().click(); await p.click('[data-xt=print]'); await p.click('#acdoprint'); await printed('답안지 8명', '.acsheet2', 8);
-  await p.click('[data-xt=type]'); await p.locator('[data-rt]').first().click(); await p.click('#acrtprint'); await printed('맞춤 재시험', '#acrtp', 1);
+  await p.click('[data-xt=type]'); await p.locator('[data-rt]').first().click(); await p.check('.ai-transfer input'); await p.click('.ai-transfer [data-send]');
+  await p.click('#acrtprint'); await printed('맞춤 재시험', '#acrtp', 1);
   await ctx.close();
   // 3) 공개 문서(개인정보 처리방침·이용약관)도 어두운 모드에서 인쇄하면 흰 종이에 어두운 글씨
   for (const pg of ['privacy', 'terms']) {

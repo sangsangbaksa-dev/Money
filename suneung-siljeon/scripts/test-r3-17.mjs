@@ -20,6 +20,9 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener: noop });
 globalThis.MK_THINK_MS = 0;
 globalThis.createImageBitmap = async () => ({ width: 100, height: 100 });
 
+// 모의 DOM은 수업 자료 전송에 동의한 뒤를 검사합니다. 실제 동의창의 거절·확인은 브라우저 검사에서 다룹니다.
+const { aiNotice } = await import('../public/js/services/ai-notice.js');
+aiNotice.confirm = async (kind,_,signal) => !signal?.aborted && kind==='qtag';
 const T = await import('../public/js/views/academy-types.js');
 const P = await import('../public/js/views/academy-parent.js');
 let pass = 0;

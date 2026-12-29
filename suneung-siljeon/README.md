@@ -1,8 +1,10 @@
-# 수능실전 (노트북 버전 미리보기)
+# 수능실전
 
-빌드 없는 PWA. 정적 파일은 `public/`, Gemini AI 서버 함수는 `api/ai.js`.
+빌드 없는 PWA. 정적 파일은 `public/`, OpenAI Responses API 서버 함수는 `api/ai.js`.
 
-- 환경 변수: `GEMINI_API_KEY` (필수, Vercel에서 직접 입력), `GEMINI_MODEL`, `AI_PER_USER`, `AI_DAILY_CAP`(전체 하루 요청, 기본 300), `AI_MORE_CAP`(정답 검산·다시 만들기로 더 부르는 하루 횟수, 기본 `AI_DAILY_CAP`과 같음), `AI_PER_IP`(로그인 안 한 요청의 인터넷 주소당 하루, 기본 60), `AI_STUDENT_OFF`(`1`이면 학생이 쓰는 AI를 모두 끔. 로그인한 학원의 유형 지정·오해 풀이·맞춤 재시험·수업 메모만 남음. 바꾼 뒤 다시 배포해야 적용, 없으면 지금 그대로) (선택)
+- AI 연결에는 서버 환경 변수 `OPENAI_API_KEY`를 쓴다. 일반 요청과 문제지 판독은 `OPENAI_MODEL`(기본 `gpt-6-luna`), 풀이·변형 등은 `OPENAI_SOLVE_MODEL`(기본 `gpt-6.2-sol`)로 처리한다. 키는 빌드 결과와 공개 설정에 넣지 않는다. 키를 재발급할 필요 없이 같은 프로젝트의 서버에서 쓴다.
+- `AI_PER_USER` 기본 10회, `AI_PLUS_PER_USER` 기본 40회, `AI_DAILY_CAP` 기본 60회, `AI_MORE_CAP` 기본은 `AI_DAILY_CAP`과 같다. 횟수는 서버 인스턴스 단위이므로 금액 상한을 보장하지 않는다. `AI_STUDENT_OFF=1`이면 학생용 AI를 끄고 학원 요청만 남긴다. 기본값은 로그인 필요이며 게스트 사용을 켜면 `AI_PER_IP` 기본 60회다.
+- `/#workbook`에서 문제지 PDF 한 부(60MB까지)를 고른다. 동의받은 범위의 쪽별 이미지로 문항을 찾고, 정답·쪽을 확인한 뒤 저장한다. 오답은 정답을 맞힐 때까지 반복하며 이후 1·3·7·14일 간격으로 복습한다. 원본은 해당 기기의 IndexedDB에 보관한다. `scripts/test-workbook-pdf.mjs`는 합성 PDF와 모의 AI로 이 흐름을 검사한다.
 - AI 토큰 기록: 요청마다 서버 로그에 `{"kind","model","calls","in","out"}` 한 줄을 남김. out은 생각 토큰을 더한 값. 문제·답·아이디는 넣지 않음
 - 수능 체제: 2028 수능부터(2022 개정 통합형)와 2027 수능까지(2015 개정) 선택. 2028 교시 시각·문항별 배점 위치는 공식 발표 전 추정.
 - 로컬 실행: `cd public && python3 -m http.server 8000`
@@ -10,11 +12,11 @@
 
 ## 플러스 (수익화)
 
-현재 무료 운영 상태와 학원 도입 검토 순서는 [수익 모델](MONETIZATION.md)에서 확인해요. 저장소 루트에서 `node suneung-siljeon/scripts/offer-status.mjs`를 실행하면 공개 설정의 유무만 표시해요.
+국내 판매 준비는 [출시 점검표](docs/launch-kr.md), 현재 무료 운영 상태와 학원 도입 검토 순서는 [수익 모델](MONETIZATION.md)에서 확인해요. 저장소 루트에서 `node suneung-siljeon/scripts/offer-status.mjs`를 실행하면 공개 설정의 유무만 표시해요.
 - 무료: 마킹 연습·시험 진행·채점·기록 전부, 실전쌤 AI 하루 몇 번, AI 시험 코치 주 1회 맛보기.
 - 플러스(결제를 켠 뒤): 실전쌤 더 많이, 종합 성적 리포트, 채점 때마다 AI 시험 코치(문항별 시간·시간 함정 근거로 다음 시험 전략과 복습 순서).
-- 결제 흐름은 코드로 다 이어져 있어요: 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
-- 계정·결제 설정은 Supabase 마이그레이션과 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`은 함수 환경에만 설정), Stripe 구독 링크와 고객 포털 준비가 필요해요. `public/js/config.js`에는 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL`과 실제 금액·주기가 적힌 `PRICE_LABEL`을 넣어요. Vercel 환경 변수의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`도 확인해요.
+- 기존 Stripe 연동 코드는 비활성 상태입니다. 국내 결제사 연동은 [결제 리허설](payment/toss/README.md) 단계입니다. Stripe 경로는 플러스 화면 "플러스 시작" → Stripe 결제 링크(유저 ID를 `client_reference_id`로) → `supabase/functions/stripe-webhook`(서명 확인) → `profiles.plan='pro'` → 앱이 플러스로 바뀜. 해지는 고객 포털 링크.
+- 기존 Stripe 경로는 Supabase 마이그레이션과 웹훅 함수 배포(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`은 함수 환경에만 설정), Stripe 구독 링크와 고객 포털 준비가 필요해요. `public/js/config.js`에는 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CHECKOUT_URL`, `PORTAL_URL`과 실제 금액·주기가 적힌 `PRICE_LABEL`을 넣어요. Vercel 환경 변수의 `SUPABASE_URL`, `SUPABASE_ANON_KEY`도 확인해요.
 - 안 켜면(지금) 파는 상품이 없으니 모든 기능을 열어요(`plusState()`가 `open`). 실전쌤만 서버 한도대로 하루 10번이에요. 정하지 않은 가격이나 출시 알림을 화면에 약속하지 않아요.
 - 켜기 전에 `terms.html`의 요금 항목과 `privacy.html`의 결제·맡기는 곳을 실제 조건으로 먼저 고쳐요.
 - 서버도 구독을 직접 확인해요: 로그인한 앱은 토큰을 보내고, `api/ai.js`가 Supabase `is_pro()`로 물어봐서 플러스면 하루 40번, 아니면 10번까지 열어 줘요. Vercel 환경 변수 `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 없으면 `public/js/config.js`의 공개 값을 써요.

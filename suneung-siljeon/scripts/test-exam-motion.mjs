@@ -17,22 +17,32 @@ try {
     return r.fulfill({ path: f });
   });
   await p.goto('http://localhost/intro.html');
-  await p.click('[data-scene]:nth-child(2)');
-  assert.equal(await p.locator('#stage-hold').getAttribute('aria-pressed'), 'true');
-  assert.equal(await p.locator('#stage-sound').getAttribute('aria-pressed'), 'false');
-  assert.equal(await p.locator('.st-pen').getAttribute('opacity'), '1');
-  await p.evaluate(async () => {
-    await Promise.all([...document.querySelectorAll('#stage image')].map(el => {
-      const img = new Image(); img.src = el.getAttribute('href'); return img.decode();
-    }));
+  await p.waitForSelector('#stage #paper-note');
+  const hold = p.locator('#stage-hold');
+  assert.equal(await hold.getAttribute('data-action'), 'play');
+  assert.equal(await p.locator('#stage video, #stage image, [data-scene], #stage-sound').count(),0);
+  assert.equal(await p.locator('#paper-note').getAttribute('opacity'),'1.000');
+  await hold.click();
+  assert.equal(await hold.getAttribute('data-action'), 'pause');
+  await hold.click();
+  assert.equal(await hold.getAttribute('data-action'), 'play');
+  const phases = await p.evaluate(async()=>{
+    const {drawSheet,STILL,PERIOD} = await import('/intro/stage.js');
+    const host=document.createElement('div'),draw=drawSheet(host);
+    return [0,4.9,STILL,PERIOD].map(t=>{
+      draw(t);
+      return {
+        pen: +host.querySelector('#sheet-pen').getAttribute('opacity'),
+        marks: host.querySelectorAll('.answer-stroke[stroke-dashoffset="0.000"]').length,
+        grades: host.querySelectorAll('.grade-stroke[stroke-dashoffset="0.000"]').length,
+        note: +host.querySelector('#paper-note').getAttribute('opacity')
+      };
+    });
   });
-  await p.click('#stage-sound');
-  assert.equal(await p.locator('#stage-hold').getAttribute('aria-pressed'), 'false');
-  await p.click('#stage-hold');
-  await p.click('#stage-sound');
-  assert.equal(await p.locator('#stage-sound').getAttribute('aria-pressed'), 'false');
-  await p.click('[data-scene]:nth-child(3)');
-  assert.equal(await p.locator('.st-mark[stroke-dashoffset="0"]').count(), 20);
+  assert.equal(phases[1].pen,1);
+  assert.ok(phases[1].marks>phases[0].marks);
+  assert.deepEqual(phases[2],{pen:0,marks:6,grades:6,note:1});
+  assert.deepEqual(phases[3],phases[0]);
 
   await p.goto('http://localhost/#setup');
   await p.waitForSelector('#f');

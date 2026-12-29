@@ -14,7 +14,7 @@ async function open(data, view) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await ctx.route(/\/js\/config\.js$/, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/(SUPABASE_(?:URL|ANON_KEY):\s*)'[^']*'/g, "$1''") }); });
-  await ctx.route(/\/api\/ai/, r => { asked.push(r.request().postDataJSON()); r.fulfill({ json: { text: '답변', questions: [{ q: '문제', choices: ['1', '2', '3', '4', '5'], answer: 1, explain: '해설' }] } }); });
+  await ctx.route(/\/api\/ai/, r => { if(r.request().method()==='HEAD')return r.fulfill({status:204,headers:{'x-md-ai':'openai-v1'}}); asked.push(r.request().postDataJSON()); r.fulfill({ json: { text: '답변', questions: [{ q: '문제', choices: ['1', '2', '3', '4', '5'], answer: 1, explain: '해설' }] } }); });
   await ctx.addInitScript(s => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem('md.' + k, JSON.stringify(v)); }, { seenWelcome: true, mig: 1, plusTrial: Date.now() + 5 * 864e5, ...data });
   const p = await ctx.newPage(); p.setDefaultTimeout(3000); p.on('pageerror', e => errs.push(e.message));
   await p.goto(base + '#' + view); await p.waitForSelector('body[data-view] #app > *');
@@ -152,7 +152,7 @@ try {
   });
   await step('퀴즈', async () => {
     const p = await open({}, 'ai-quiz'); asked.length = 0;
-    const make = async () => { await nav(p, 'home'); await nav(p, 'ai-quiz'); await p.fill('#qunit', '확률'); const t = Date.now(); await p.click('#qmake'); await p.waitForFunction(t => JSON.parse(localStorage.getItem('md.ai2.quiz') || '[]')[0]?.at >= t, t, { timeout: 6000 }); };
+    const make = async () => { await nav(p, 'home'); await nav(p, 'ai-quiz'); await p.fill('#qunit', '확률'); const t = Date.now(); await p.click('#qmake'); await p.check('.ai-transfer input'); await p.click('.ai-transfer [data-send]'); await p.waitForFunction(t => JSON.parse(localStorage.getItem('md.ai2.quiz') || '[]')[0]?.at >= t, t, { timeout: 6000 }); };
     await make(); await make();
     await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('md.ai2.quiz')); localStorage.setItem('md.ai2.quiz', JSON.stringify(s.slice(0, 1))); });
     await make();

@@ -30,7 +30,7 @@ function setup({ online, answerAt, audio = true }) {
       setTimeout(() => port.postMessage({ core: true, audio }), answerAt);
     },
   };
-  const reg = { active, waiting: null };
+  const reg = Object.assign(new EventTarget(), { active, waiting: null });
   const sw = {
     addEventListener() {},
     getRegistration: async () => reg,

@@ -17,6 +17,9 @@ globalThis.addEventListener = noop; globalThis.removeEventListener = noop;
 globalThis.matchMedia = () => ({ matches: false, addEventListener: noop });
 globalThis.MK_THINK_MS = 0;
 
+// 모의 DOM은 수업 자료 전송에 동의한 뒤를 검사합니다. 실제 동의창의 거절·확인은 브라우저 검사에서 다룹니다.
+const { aiNotice } = await import('../public/js/services/ai-notice.js');
+aiNotice.confirm = async (kind,_,signal) => !signal?.aborted && kind==='retest';
 const T = await import('../public/js/views/academy-types.js');
 const P = await import('../public/js/views/academy-parent.js');
 let pass = 0;
@@ -34,7 +37,8 @@ await ok('빈 클릭이 앞 재시험 결과를 버리지 않음', async () => {
   globalThis.fetch = () => new Promise(r => { release = () => r({ ok: true, status: 200, json: async () => ({ text: '1. 새 문항\n---\n정답 1' }) }); });
   T.wireType({ org: { name: '학원' }, cls: { name: '1반', grade: '' } }, x, st, byR, noop);
   const pA = bA.onclick();
-  await new Promise(r => setTimeout(r, 0));
+  for (let i=0;i<50&&!release;i++) await new Promise(r => setTimeout(r, 2));
+  assert.equal(typeof release,'function','첫 학생 요청이 실제 전송 대기에 들어갔습니다.');
   await bZ.onclick(); // 명단에 없는 학생 버튼: 요청 없이 끝나요
   release(); await pA;
   assert.match(host.innerHTML, /가 맞춤 재시험/);
