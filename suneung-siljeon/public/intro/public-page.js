@@ -30,17 +30,9 @@ function setupOffline(node, sw) {
   btn.onclick = async () => {
     btn.disabled = true;
     msg.textContent = '연습 화면과 방송을 저장하고 있습니다. 이 창을 잠시 열어 두세요.';
-    let timer;
     try {
-      const job = async () => {
-        if (navigator.onLine || !(await sw.getRegistration())?.active) await sw.register('sw.js');
-        const reg = await sw.ready;
-        reg.waiting?.postMessage({ type: 'md-check-update' });
-        return reg;
-      };
-      const limit = new Promise((_, reject) => { timer = setTimeout(reject, 60000); });
-      const reg = await Promise.race([job(), limit]);
-      clearTimeout(timer);
+      const reg = await offlineRegistration(sw);
+      reg.waiting?.postMessage({ type: 'md-check-update' });
       // 연결되어 있으면 워커가 빠진 방송 음원을 다 받은 뒤에 답하므로 오래 기다립니다.
       const result = await checkCache(reg, navigator.onLine ? 45000 : 5000);
       if (!result?.core) {
@@ -51,12 +43,49 @@ function setupOffline(node, sw) {
         : '연습 파일과 시간표를 저장했습니다. 일부 소리는 인터넷 연결이 필요합니다. 시험을 보려면 미리 학생 계정으로 로그인해 두세요.';
       btn.textContent = result.audio ? '저장 상태 확인' : '빠진 소리 다시 받기';
     } catch {
-      msg.textContent = '저장 상태를 확인하지 못했습니다. 인터넷 연결과 브라우저의 저장 공간을 확인하세요.';
+      msg.textContent = navigator.onLine
+        ? '연습 파일을 모두 저장하지 못했습니다. 인터넷 연결과 남은 저장 공간을 확인한 뒤 다시 받아 주세요.'
+        : '저장된 연습 파일을 찾지 못했습니다. 인터넷에 연결한 뒤 다시 받아 주세요.';
+      btn.textContent = '연습 파일 다시 받기';
     } finally {
-      clearTimeout(timer);
       btn.disabled = false;
     }
   };
+}
+
+// 첫 설치가 실패하면 ready는 끝나지 않습니다. 이미 저장한 버전이 있으면 계속 씁니다.
+function offlineRegistration(sw) {
+  return new Promise((resolve, reject) => {
+    let reg, worker, settled = false;
+    const finish = ok => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker?.removeEventListener('statechange', watch);
+      reg?.removeEventListener('updatefound', watch);
+      if (ok) resolve(reg);
+      else reject(new Error('offline install'));
+    };
+    const watch = () => {
+      if (reg.active) return finish(true);
+      const candidate = reg.installing || reg.waiting;
+      if (candidate && worker !== candidate) {
+        worker?.removeEventListener('statechange', watch);
+        worker = candidate;
+        worker.addEventListener('statechange', watch);
+      }
+      if (worker?.state === 'redundant' || !navigator.onLine && !worker) finish(false);
+    };
+    const timer = setTimeout(() => finish(false), 60000);
+    const attempt = navigator.onLine ? sw.register('sw.js') : sw.getRegistration();
+    attempt.then(value => {
+      if (settled) return;
+      if (!value) return finish(false);
+      reg = value;
+      reg.addEventListener('updatefound', watch);
+      watch();
+    }).catch(() => finish(false));
+  });
 }
 
 // 저장된 구버전이 있고 업데이트를 기다리는 경우도 있으므로 활성 워커에 직접 묻습니다.

@@ -34,6 +34,9 @@ const server = createServer(async (req, res) => {
     let body = await readFile(file), type = types[path.extname(file)] || 'application/octet-stream';
     if (url === '/js/config.js') body = 'export const CONFIG={};';
     if (url === '/sw.js') body = body.toString().replace(/suneung-siljeon-v\d+/, 'suneung-siljeon-v' + release);
+    if (url === bad && bad === '/js/main.js') {
+      res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return;
+    }
     if (url === bad) {
       type = release === 12 ? 'image/webp' : 'text/html';
       body = '<!doctype html><title>Image unavailable</title>';
@@ -82,6 +85,12 @@ try {
     await p.waitForFunction(() => !document.querySelector('#offline button').disabled);
     return p.locator('#offline [role=status]').textContent();
   };
+  bad = '/js/main.js';
+  const firstTry = Date.now();
+  assert.match(await save(), /다시 받아/);
+  assert.ok(Date.now() - firstTry < 15000, '첫 설치 실패를 기다리지 않고 표시합니다.');
+  assert.equal(await p.evaluate(async () => (await caches.keys()).some(k => k.endsWith('-core'))), false);
+  bad = sounds[0];
   assert.match(await save(), /일부 소리/);
   bad = '';
   assert.match(await save(), /준비됐습니다/);
