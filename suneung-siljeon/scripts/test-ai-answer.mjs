@@ -1,3 +1,4 @@
+import { message } from './response-fixture.mjs';
 // AI 답 다듬기(api/_answer.js) 테스트: 수식 글자, 잘린 글·JSON, 풀이와 정답 견주기. 바깥 요청 없음
 // 실행: suneung-siljeon/ 에서 `node scripts/test-ai-answer.mjs`
 import assert from 'node:assert/strict';
@@ -33,11 +34,14 @@ t('JSON: 잘렸을 때만 끝까지 적힌 항목을 살림', () => {
   assert.equal(readJson('{"cards":[{"fro', true), null);
 });
 t('끝난 이유 나누기', () => {
-  const c = (finishReason, text) => ({ candidates: [{ finishReason, content: { parts: text ? [{ text: '생각', thought: true }, { text }] : [] } }] });
-  assert.deepEqual(readAnswer(c('STOP', '답')), { text: '답', end: 'ok' }); assert.deepEqual(readAnswer(c('MAX_TOKENS', '답')), { text: '답', end: 'cut' });
-  assert.equal(readAnswer(c('MAX_TOKENS')).end, 'cut'); assert.deepEqual(readAnswer(c('SAFETY', '반쯤 쓴 글')), { text: '', end: 'blocked' });
-  assert.equal(readAnswer({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }).end, 'blocked'); assert.equal(readAnswer(c('RECITATION')).end, 'copy');
-  assert.equal(readAnswer({ candidates: [] }).end, 'empty'); assert.equal(readAnswer(null).end, 'empty');
+  assert.deepEqual(readAnswer(message('답')), { text: '답', end: 'ok' });
+  assert.deepEqual(readAnswer(message('답', 'max_output_tokens')), { text: '답', end: 'cut' });
+  assert.equal(readAnswer(message('', 'max_output_tokens')).end, 'cut');
+  assert.deepEqual(readAnswer(message('반쯤 쓴 글', 'content_filter')), { text: '', end: 'blocked' });
+  assert.equal(readAnswer(message('', 'refusal')).end, 'blocked');
+  const r = message('최종 답'); r.output.unshift({ type: 'reasoning', content: [{ type: 'output_text', text: '중간 계산' }] });
+  assert.equal(readAnswer(r).text, '최종 답');
+  assert.equal(readAnswer({ output: [] }).end, 'empty'); assert.equal(readAnswer(null).end, 'empty');
 });
 t('잘린 글은 끝난 문장까지만', () => {
   assert.equal(wholeSentences('첫 문장입니다. 둘째 문장입니다. 셋째 문장은 여기서'), '첫 문장입니다. 둘째 문장입니다.');

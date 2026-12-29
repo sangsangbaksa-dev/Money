@@ -14,7 +14,7 @@ export function badImage(p) {
 }
 
 // 시험지 → OMR: JPG·PNG 사진 최대 6장 또는 PDF 1개(3MB 미만), PDF 단독 base64 약 4MB, 혼합·사진 합계 약 3.5MB까지.
-// 파일은 이번 요청에만 Gemini로 보내고 서버에는 남기지 않아요 (캐시 키에는 해시만).
+// 파일은 이번 요청에서만 OpenAI로 보내고 앱의 캐시 키에는 해시만 넣어요.
 const SCAN_MAX = 3_500_000, SCAN_PDF = 4_000_000, SCAN_PDF_BYTES = 3_000_000, SCAN_IMGS = 6;
 export const SCAN_BIG = '파일 용량이 너무 큽니다. 페이지나 사진 수를 줄여서 다시 올려 주세요';
 const MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo', 'application/pdf': 'JVBER' };

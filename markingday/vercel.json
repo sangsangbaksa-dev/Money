@@ -62,5 +62,5 @@
       "permanent": false
     }
   ],
-  "buildCommand": "node -e \"require('node:fs').cpSync('../suneung-siljeon/public', 'public', {recursive:true})\""
+  "buildCommand": "node check-model.mjs && node -e \"require('node:fs').cpSync('../suneung-siljeon/public', 'public', {recursive:true})\""
 }

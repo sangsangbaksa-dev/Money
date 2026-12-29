@@ -1,15 +1,17 @@
+import { message } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
 // Normal synthetic network representations and KST midnight accounting.
 // All provider responses are in-process fixtures, no real requests.
 import assert from 'node:assert/strict';
-const env={GEMINI_API_KEY:'fixture',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',AI_PER_USER:'1',AI_PER_IP:'2',AI_DAILY_CAP:'100',AI_MORE_CAP:'10',AI_STUDENT_OFF:'0'};
+const env={OPENAI_API_KEY:'fixture',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',AI_PER_USER:'1',AI_PER_IP:'2',AI_DAILY_CAP:'100',AI_MORE_CAP:'10',AI_STUDENT_OFF:'0'};
 let h,version=0,calls=0,queue=[];
-const ok=(text='synthetic answer')=>new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}),{status:200});
+const ok=(text='synthetic answer')=>Response.json(message(text));
 const error=()=>new Response('{}',{status:503});
-globalThis.fetch=async(url,o)=>{assert.equal(new URL(String(url)).hostname,'generativelanguage.googleapis.com');calls++;const next=queue.shift();return next?await next():ok('synthetic answer '+calls);};
+globalThis.fetch=async(url,o)=>{assert.equal(new URL(String(url)).hostname,'api.openai.com');calls++;const next=queue.shift();return next?await next():ok('synthetic answer '+calls);};
 const fresh=async()=>{Object.assign(process.env,env);h=(await import('../api/ai.js?guest-day='+ ++version)).default;calls=0;queue=[];};
 const post=async(question,{uid='fixture',ip='203.0.113.10',kind='ask',payload=null}={})=>{
  const out={headers:{}},res={setHeader(k,v){out.headers[k]=v;},status(c){out.status=c;return res;},json(body){out.body=body;return res;}};
- await h({method:'POST',headers:{'x-forwarded-for':ip},body:{kind,payload:payload??{question},uid}},res);return out;
+ await h({method:'POST',headers:{ 'x-md-ai':'openai-v1','x-forwarded-for':ip},body:{kind,payload:payload??{question},uid}},res);return out;
 };
 let pass=0,fail=0;const test=async(name,fn)=>{await fresh();try{await fn();pass++;console.log('ok '+name);}catch(e){fail++;console.log('FAIL '+name+': '+e.message);}};
 await test('same guest and same IPv6 address retain one daily user count across display formats',async()=>{
@@ -33,8 +35,9 @@ await test('midnight old reservation cannot start a new provider fallback or ref
   const blocked=await post('today second normal question');assert.equal(blocked.status,429);assert.equal(blocked.body.reason,'user');assert.equal(calls,2);
  }finally{Date.now=original;}
 });
-await test('same-day temporary provider failure still permits its ordinary fallback',async()=>{
- queue=[error,()=>ok('fallback answer')];const r=await post('same day question');assert.equal(r.status,200);assert.equal(r.body.text,'fallback answer');assert.equal(calls,2);
+await test('same-day failure does not automatically resubmit the student input',async()=>{
+ queue=[error,()=>ok('manual retry')];const r=await post('same day question');assert.equal(r.status,502);assert.equal(calls,1);
+ const retry=await post('same day question');assert.equal(retry.body.text,'manual retry');assert.equal(calls,2);
 });
 await test('private guest memo follows the same valid canonical address across display formats',async()=>{
  const payload={subject:'국어',score:80,max:100,right:20,total:25};
@@ -46,7 +49,7 @@ await test('midnight incomplete first response does not consume new-day retry al
  const original=Date.now;let clock=Date.parse('2026-12-26T14:59:59.900Z'),release;Date.now=()=>clock;
  try{
   queue=[()=>new Promise(r=>{release=r;})];const old=post('old incomplete answer');while(!release)await new Promise(r=>setTimeout(r,0));
-  clock+=200;release(new Response(JSON.stringify({candidates:[{finishReason:'MAX_TOKENS',content:{parts:[]}}]}),{status:200}));
+  clock+=200;release(Response.json(message('', 'max_output_tokens')));
   assert.equal((await old).status,502);assert.equal(calls,1);
   const next=await post('new day fresh answer');assert.equal(next.status,200);assert.equal(calls,2);
  }finally{Date.now=original;}

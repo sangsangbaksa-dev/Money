@@ -1,7 +1,9 @@
+import { message } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
 // Ordinary synthetic exam review and general-question requests. No external
 // account, network, or provider access; all responses are in-process fixtures.
 import assert from 'node:assert/strict';
-Object.assign(process.env,{GEMINI_API_KEY:'fixture',SUPABASE_URL:'https://private.fixture.invalid',SUPABASE_ANON_KEY:'fixture',AI_PER_USER:'10',AI_DAILY_CAP:'100',AI_STUDENT_OFF:'0'});
+Object.assign(process.env,{OPENAI_API_KEY:'fixture',SUPABASE_URL:'https://private.fixture.invalid',SUPABASE_ANON_KEY:'fixture',AI_PER_USER:'10',AI_DAILY_CAP:'100',AI_STUDENT_OFF:'0'});
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),token=n=>b64({alg:'ES256'})+'.'+b64({sub:id(n)})+'.fixture';
 let h,version=0,provider=0,auth=0,mode='ok';
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status});
@@ -10,13 +12,13 @@ globalThis.fetch=async(url,o)=>{
  if(u.hostname==='private.fixture.invalid'){
   auth++;assert.equal(u.pathname,'/rest/v1/rpc/is_pro');if(mode==='lost')throw Error('fixture service unavailable');if(mode==='invalid')return json({},401);return json(false);
  }
- assert.equal(u.hostname,'generativelanguage.googleapis.com');provider++;
- return json({candidates:[{finishReason:'STOP',content:{parts:[{text:'synthetic reply '+provider}]}}]});
+ assert.equal(u.hostname,'api.openai.com');provider++;
+ return json(message('synthetic reply '+provider));
 };
 const fresh=async()=>{h=(await import('../api/ai.js?private-fixture='+ ++version)).default;provider=0;auth=0;mode='ok';};
 const post=async(kind,payload,{actor=0,uid='fixture',ip='203.0.113.10'}={})=>{
  const out={headers:{}},res={setHeader(k,v){out.headers[k]=v;},status(c){out.status=c;return res;},json(body){out.body=body;return res;}};
- await h({method:'POST',headers:{'x-forwarded-for':ip,...(actor?{authorization:'Bearer '+token(actor)}:{})},body:{kind,payload,uid}},res);return out;
+ await h({method:'POST',headers:{ 'x-md-ai':'openai-v1','x-forwarded-for':ip,...(actor?{authorization:'Bearer '+token(actor)}:{})},body:{kind,payload,uid}},res);return out;
 };
 const review={subject:'국어',score:80,max:100,right:32,total:40,wrong:['1번'],used:60,limit:80};
 let pass=0,fail=0;

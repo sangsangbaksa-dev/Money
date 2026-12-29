@@ -123,12 +123,17 @@ export function readJson(text, cut = false) {
 }
 
 // ───────── 3) 끝난 이유 ─────────
-// ok 끝까지 씀 · cut 길이 한도에서 잘림 · blocked 안전 기준 · copy 기존 글과 너무 비슷함 · empty 그 밖에 빈 답
+// Responses API의 최종 메시지만 읽습니다. 거절·필터링·미완성 출력은 서로 다르게 처리합니다.
 export function readAnswer(data) {
-  const c = data?.candidates?.[0], why = String(c?.finishReason || ''), block = data?.promptFeedback?.blockReason;
-  const text = (c?.content?.parts || []).filter(x => x && !x.thought && typeof x.text === 'string').map(x => x.text).join('').trim();
-  const end = block || /^(SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/.test(why) ? 'blocked' : why === 'RECITATION' ? 'copy' : why === 'MAX_TOKENS' ? 'cut' : text ? 'ok' : 'empty';
-  return { text: end === 'blocked' || end === 'copy' ? '' : text, end };
+  const reason = data?.incomplete_details?.reason;
+  const parts = Array.isArray(data?.output)
+    ? data.output.flatMap(m => m?.type === 'message' && m.role === 'assistant' && Array.isArray(m.content) ? m.content : [])
+    : [];
+  if (reason === 'content_filter' || parts.some(p => p?.type === 'refusal')) return { text: '', end: 'blocked' };
+  const cut = data?.status === 'incomplete' && reason === 'max_output_tokens';
+  if (!cut && data?.status !== 'completed') return { text: '', end: 'empty' };
+  const text = parts.filter(p => p?.type === 'output_text' && typeof p.text === 'string').map(p => p.text).join('').trim();
+  return { text, end: cut ? 'cut' : text ? 'ok' : 'empty' };
 }
 
 // ───────── 4) 잘린 글 다듬기 ─────────

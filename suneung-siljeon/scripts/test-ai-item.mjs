@@ -1,14 +1,16 @@
+import { ok } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
 // AI가 만든 문항을 규칙으로 다듬는 일(api/_item.js) 테스트: 빈칸, 맞는 보기 둘, 지어낸 사실, 풀이 고르기, 정답 자리, 머리말·π
-// Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-item.mjs`
+// OpenAI는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-item.mjs`
 import assert from 'node:assert/strict';
 import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '90', AI_DAILY_CAP: '900', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.GEMINI_MODEL;
+Object.assign(process.env, { OPENAI_API_KEY: 'test', AI_PER_USER: '90', AI_DAILY_CAP: '900', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.OPENAI_MODEL;
 let queue = [], sent = [], seq = 0;
-globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return next; };
-const ok = v => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] } }] })), no = status => new Response('{}', { status });
+globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'api.openai.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'OpenAI를 예상보다 많이 불렀어요'); return next; };
+const no = status => new Response('{}', { status });
 const { default: h } = await import('../api/ai.js'), I = await import('../api/_item.js').catch(() => ({})), A = await import('../api/_answer.js');
-const post = async (kind, payload, replies) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { ...actorHeaders('u'+(seq+1)),'x-forwarded-for': '1.2.3.4' }, body: { kind, payload: { ...payload, seq: ++seq }, uid: 'u' + seq } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
-const ask = i => sent[i].contents[0].parts.at(-1).text;
+const post = async (kind, payload, replies) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-md-ai':'openai-v1', ...actorHeaders('u'+(seq+1)),'x-forwarded-for': '1.2.3.4' }, body: { kind, payload: { ...payload, seq: ++seq }, uid: 'u' + seq } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
+const ask = i => sent[i].input[0].content.at(-1).text;
 // 검산 답: [맞는 보기 번호들, 값, 더 넣을 것(work 등)]
 const V = (rows, top = {}) => ok({ items: rows.map(([right, value = '', more = {}], i) => ({ n: i + 1, work: '다시 풂', value, right: [].concat(right), fit: true, leak: false, ...more })), typos: [], ...top });
 const M = (q, choices, answer, work = '근거예요', explain = '근거가 되는 규칙이에요.') => ({ q, work, value: choices[answer - 1], choices, answer, explain });
@@ -57,7 +59,7 @@ const kr = () => ({ subject: '한국사', unit: '동학 농민 운동', level: '
 await t('한국사: 지어낸 이름과 인용, 단원 밖 문항을 뺌', async () => {
   const qs = [K(1, '', '농민군은 안현 전투에서 관군을 대파했어요.'), K(2, '“우리가 의를 들어 이에 이른 것은 그 뜻이 다른 데 있지 않고 창생을 건지고자 함이라. (중략)” 이 글이 나온 곳은?'), K(3, '을미의병이 처음 일어난 곳은?'), K(4), K(5), K(6)];
   const r = await post('quiz', kr(), [ok({ questions: qs }), V([[1, '고부'], [1, '고부', { off: true }], [1, '고부'], [1, '고부'], [1, '고부']], { doubt: ['안현 전투', '전투'] })]), out = JSON.stringify(r.body); assert.equal(r.body.questions.length, 3, out); assert.ok(!/안현|중략|을미의병/.test(out));
-  assert.ok(!/중략/.test(ask(1).split('문제마다')[0])); assert.match(ask(1), /이름들: 안현 전투/); assert.match(ask(1), /off: 묻는 것이 단원 "동학 농민 운동"/); assert.match(ask(0), /사료, 선언문, 신문 기사를 옮겨 적은 것처럼 지어내지 않아요/); assert.ok('doubt' in sent[1].generationConfig.responseSchema.properties);
+  assert.ok(!/중략/.test(ask(1).split('문제마다')[0])); assert.match(ask(1), /이름들: 안현 전투/); assert.match(ask(1), /off: 묻는 것이 단원 "동학 농민 운동"/); assert.match(ask(0), /사료, 선언문, 신문 기사를 옮겨 적은 것처럼 지어내지 않아요/); assert.ok('doubt' in sent[1].text.format.schema.properties);
   const few = await post('quiz', kr(), [ok({ questions: qs.slice(2, 5) }), V([[1, '고부', { off: true }], [1, '고부'], [1, '고부']])]); assert.equal(few.body.questions.length, 3); // 모자라면 단원 밖 문항도 둠
   await post('quiz', { subject: '수학', unit: '함수', level: 'mid' }, [ok({ questions: [1, 2, 3].map(i => M(`x=${i}일 때 x+1은?`, ['1', '2', '3', '4', '5'], i + 1, '', `${i}+1=${i + 1}이에요.`)) }), V([[2, '2'], [3, '3'], [4, '4']])]); assert.ok(!/doubt|off:/.test(ask(1)) && !/사료/.test(ask(0)));
 });
@@ -104,7 +106,7 @@ await t('비슷한 문제: 머리말과 제목 줄을 지우고 pi·파이는 π
 
 // ───── 검산을 못 했다는 표시 자리 ─────
 await t('검산을 못 하면 접힌 풀이 속이 아니라 문제 바로 위에 적음. 확인 문항은 인쇄되는 부분 밖(맨 위)에 적음', async () => {
-  const warn = '확인 필요: 이 문제는 정답을 검산하지 못했습니다', down = [no(503), no(503)], { parsePhoto } = await import('../public/js/domain/photo.js');
+  const warn = '확인 필요: 이 문제는 정답을 검산하지 못했습니다', down = [no(503)], { parsePhoto } = await import('../public/js/domain/photo.js');
   const s = await post('similar', { subject: '수학', q: 1, answer: '3', unit: '함수' }, [ok('f(2)의 값은?\n① 1 ② 2 ③ 7 ④ 4 ⑤ 5\n---\n2×3+1=7\n검산: 7\n정답: ③'), ...down]); assert.equal(s.body.check, 'unchecked'); assert.ok(s.body.text.startsWith(warn)); assert.ok(!s.body.text.split('\n---\n')[1].includes(warn));
   // 검산도 못 했는데 풀이가 헤맨 글이면 표시를 붙여 보여 주지 않고 실패로 알려요
   const lost = await post('similar', { subject: '수학', q: 1, answer: '3', unit: '주기' }, [ok('실근의 합이 2π일 때 k의 값은?\n① 1 ② 2 ③ 3 ④ 4 ⑤ 5\n---\nk = 1이어야 해요. 조건에 맞지 않아요. 다시 계산하면, k = 2일 때를 확인해요.\n검산: 3\n정답: ③'), ...down]); assert.equal(lost.status, 502); assert.match(lost.body.error, /정답이 확실한 문제를 만들지 못했습니다/);

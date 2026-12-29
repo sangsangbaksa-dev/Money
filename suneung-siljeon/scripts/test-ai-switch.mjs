@@ -1,5 +1,7 @@
+import { message } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
 // 학생 AI 끄기(AI_STUDENT_OFF), 토큰 기록, 사진·파일 안내 문구, 줄임 과목 이름 테스트
-// 계정 서버와 Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-switch.mjs`
+// 계정 서버와 OpenAI는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-switch.mjs`
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,16 +9,16 @@ import { isMath } from '../api/_kinds.js';
 import { isFact } from '../api/_item.js';
 const root = fileURLToPath(new URL('../public/', import.meta.url)), src = f => readFileSync(root + f, 'utf8');
 const OFF = '실전쌤은 지금 점검 중입니다. 채점과 오답노트는 그대로 쓸 수 있습니다.';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', SUPABASE_URL: 'https://fake.invalid', SUPABASE_ANON_KEY: 'anon' }); delete process.env.GEMINI_MODEL;
+Object.assign(process.env, { OPENAI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', SUPABASE_URL: 'https://fake.invalid', SUPABASE_ANON_KEY: 'anon' }); delete process.env.OPENAI_MODEL;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), token = n => `${b64({ alg: 'ES256' })}.${b64({ sub: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` })}.signature`;
-const PLAN = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '답변이에요.' }] } }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30, thoughtsTokenCount: 50, totalTokenCount: 200 } };
+const PLAN = { ...message('답변이에요.'), usage: { input_tokens: 120, output_tokens: 80, output_tokens_details: { reasoning_tokens: 50 } } };
 let ai = 0, who = 0, down = false, reply = () => PLAN, ver = 0, seq = 0, h;
 globalThis.fetch = async (u, o) => {
   const url = new URL(String(u));
   if (url.hostname === 'fake.invalid') { who++; if (down) throw new Error('연결 끊김');
     if(url.pathname==='/rest/v1/ac_members'){const id=JSON.parse(Buffer.from(o.headers.authorization.split('.')[1],'base64url')).sub;return new Response(JSON.stringify([{user_id:id,role:'teacher'}]));}
     return new Response('false'); }
-  assert.equal(url.hostname, 'generativelanguage.googleapis.com'); ai++;
+  assert.equal(url.hostname, 'api.openai.com'); ai++;
   const r = reply(url.pathname, JSON.parse(o.body), ai); if (r instanceof Error) throw r;
   return typeof r === 'number' ? new Response('{}', { status: r }) : new Response(JSON.stringify(r));
 };
@@ -25,7 +27,7 @@ const logs = [], real = console.log;
 const post = async (kind, payload, n = 0) => {
   const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } };
   logs.length = 0; console.log = s => logs.push(String(s));
-  try { await h({ method: 'POST', headers: { 'x-forwarded-for': '1.1.1.1', ...(n ? { authorization: `Bearer ${token(n)}` } : {}) }, body: { kind, payload, uid: 'app' } }, res); } finally { console.log = real; }
+  try { await h({ method: 'POST', headers: { 'x-md-ai':'openai-v1', 'x-forwarded-for': '1.1.1.1', ...(n ? { authorization: `Bearer ${token(n)}` } : {}) }, body: { kind, payload, uid: 'app' } }, res); } finally { console.log = real; }
   return out;
 };
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 1)]).toString('base64');
@@ -82,23 +84,23 @@ await t('화면은 서버가 보낸 오류 문구를 그대로 띄움', () => {
 await t('요청마다 토큰 한 줄을 남기고, 문제·답·아이디는 넣지 않음', async () => {
   await server();
   const r = await post('ask', { subject: '국어', question: '비밀 질문입니다' }, 5);
-  assert.deepEqual(logs.map(x => JSON.parse(x)), [{ kind: 'ask', model: 'gemini-3.5-flash-lite', calls: 1, in: 120, out: 80 }]);
-  assert.match(r.headers['X-AI'], /^gemini-3\.5-flash-lite calls=1 end=ok tok=120\/80$/);
+  assert.deepEqual(logs.map(x => JSON.parse(x)), [{ kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 120, out: 80 }]);
+  assert.match(r.headers['X-AI'], /^gpt-5\.4-mini calls=1 end=ok tok=120\/80$/);
   assert.equal((await post('ask', { subject: '국어', question: '비밀 질문입니다' }, 5)).body.cached, true); assert.deepEqual(logs, []); // 저장해 둔 답은 AI를 부르지 않아요
 });
-await t('여러 번 부르면 더하고, 대체 모델이 답했으면 그 이름을 남김', async () => {
+await t('여러 번 부르면 더하고, 서비스 오류는 한 건으로 남김', async () => {
   await server();
-  reply = (path, body, i) => (i === 1 ? { ...PLAN, candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '끊긴 답이에요. 그리고' }] } }] } : PLAN);
+  reply = (path, body, i) => (i === 1 ? { ...PLAN, ...message('끊긴 답이에요. 그리고', 'max_output_tokens') } : PLAN);
   await post('photosolve', { subject: '수학', image: PNG, mime: 'image/png' }, 6);
   const a = JSON.parse(logs[0]); assert.equal(logs.length, 1); assert.ok(a.calls >= 2); assert.equal(a.in, 120 * a.calls); assert.equal(a.out, 80 * a.calls);
-  await server(); reply = path => (/3\.5/.test(path) ? 503 : PLAN);
-  await post('ask', ask(), 6); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gemini-3.1-flash-lite', calls: 2, in: 120, out: 80 });
+  await server(); reply = () => 503;
+  await post('ask', ask(), 6); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
 });
 await t('실패하거나 사용량이 없는 응답이어도 오류 없이 0으로 남김', async () => {
   await server(); reply = () => new Error('연결 끊김');
-  assert.equal((await post('ask', ask(), 8)).status, 502); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gemini-3.5-flash-lite', calls: 1, in: 0, out: 0 });
-  reply = () => ({ candidates: PLAN.candidates, usageMetadata: { promptTokenCount: 'x' } });
-  assert.equal((await post('ask', ask(), 8)).status, 200); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gemini-3.5-flash-lite', calls: 1, in: 0, out: 0 });
+  assert.equal((await post('ask', ask(), 8)).status, 502); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
+  reply = () => ({ ...PLAN, usage: { input_tokens: 'x' } });
+  assert.equal((await post('ask', ask(), 8)).status, 200); assert.deepEqual(JSON.parse(logs[0]), { kind: 'ask', model: 'gpt-5.4-mini', calls: 1, in: 0, out: 0 });
 });
 
 // ───── 보내기 전 안내 ─────

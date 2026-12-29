@@ -1,10 +1,12 @@
-// AI 서버 함수(api/ai.js)의 하루 횟수 규칙 테스트. 계정 서버와 Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요
+import { message } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
+// AI 서버 함수(api/ai.js)의 하루 횟수 규칙 테스트. 계정 서버와 OpenAI는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요
 // 실행: suneung-siljeon/ 에서 `node scripts/test-aiserver.mjs`
 import assert from 'node:assert/strict';
 import { CONFIG } from '../public/js/config.js';
 const CFG_HOST = CONFIG.SUPABASE_URL ? new URL(CONFIG.SUPABASE_URL).hostname : 'none';
 
-const ENV = { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_PLUS_PER_USER: '40', AI_DAILY_CAP: '300', AI_PER_IP: '60' };
+const ENV = { OPENAI_API_KEY: 'test', AI_PER_USER: '10', AI_PLUS_PER_USER: '40', AI_DAILY_CAP: '300', AI_PER_IP: '60' };
 const AUTH = { SUPABASE_URL: 'https://fake.invalid', SUPABASE_ANON_KEY: 'anon' };
 let ai = 0, reply = 'ok', auth = 'ok', ver = 0, seq = 0;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -18,21 +20,21 @@ globalThis.fetch = async (u, o) => {
     const t = o.headers.authorization.slice(7);
     return auth === 'ok' && t.endsWith('.signature') ? json(JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).plan === 'pro') : json({ message: 'JWT' }, 401);
   }
-  assert.equal(url.hostname, 'generativelanguage.googleapis.com'); ai++;
+  assert.equal(url.hostname, 'api.openai.com'); ai++;
   if (reply === 'throw') throw new Error('연결 끊김');
   if (reply === 'slow') throw new DOMException('시간 초과', 'TimeoutError');
-  if (reply === 'empty') return json({ candidates: [] });
-  if (reply === 'scan') return json({candidates:[{content:{parts:[{text:JSON.stringify({subject:'가상 시험',minutes:50,questions:[{n:1,type:'mc',choices:5,points:100,answer:'1'}]})}]}}]});
-  return reply === 'ok' ? json({ candidates: [{ content: { parts: [{ text: '답변' }] } }] }) : json({}, 500);
+  if (reply === 'empty') return json(message(''));
+  if (reply === 'scan') return json(message({subject:'가상 시험',minutes:50,questions:[{n:1,type:'mc',choices:5,points:100,answer:'1'}]}));
+  return reply === 'ok' ? json(message('답변')) : json({}, 500);
 };
 // 서버를 새로 켠 것처럼 횟수가 0인 함수를 하나 만들어요
 async function server(env = {}) {
-  for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'GEMINI_MODEL']) delete process.env[k];
+  for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'OPENAI_MODEL']) delete process.env[k];
   Object.assign(process.env, ENV, AUTH, env); for (const k in env) if (env[k] === undefined) delete process.env[k]; for (const k in env) if (env[k] === null) process.env[k] = ''; // 빈 값 = 계정 서버 끔(안 넣으면 config.js를 써요)
   const { default: h } = await import(`../api/ai.js?v=${++ver}`); ai = 0; reply = 'ok'; auth = 'ok';
   return async ({ uid = 'app', ip = '1.1.1.1', tk = '', kind = 'ask', text = `질문 ${++seq}`, body } = {}) => {
     const out = {}, res = { setHeader() {}, status(c) { out.status = c; return res; }, json(b) { Object.assign(out, b); return res; } };
-    await h({ method: 'POST', headers: { 'x-forwarded-for': ip, ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: body ?? { kind, payload: { q: text, question: text, text }, uid } }, res);
+    await h({ method: 'POST', headers: { 'x-md-ai':'openai-v1', 'x-forwarded-for': ip, ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: body ?? { kind, payload: { q: text, question: text, text }, uid } }, res);
     return out;
   };
 }
@@ -64,7 +66,7 @@ await t('게스트는 전체 몫의 절반까지, 로그인한 사람 몫은 남
   assert.deepEqual(await many(160, i => post({ tk: token(200 + Math.floor(i / 10)) })), { 200: 149, '429:all': 11 }); assert.equal(ai, 300);
 });
 await t('AI가 고장이면 사람 몫과 전체 몫을 모두 돌려줘요', async () => {
-  const post = await server({ AI_DAILY_CAP: '20', GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail'; assert.deepEqual(await many(5, () => post({ tk: token(6) })), { 502: 5 });
+  const post = await server({ AI_DAILY_CAP: '20', OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail'; assert.deepEqual(await many(5, () => post({ tk: token(6) })), { 502: 5 });
   reply = 'throw'; assert.deepEqual(await many(3, () => post({ tk: token(6) })), { 502: 3 });
   reply = 'ok'; assert.deepEqual(await many(12, () => post({ tk: token(6) })), { 200: 10, '429:user': 2 });
   assert.deepEqual(await many(12, i => post({ tk: token(70 + i) })), { 200: 10, '429:all': 2 });
@@ -85,7 +87,7 @@ await t('계정 서버가 답하지 않는 동안에도 같은 학교의 로그�
   assert.deepEqual(await many(60, i => post({ tk: token(700 + i), uid: 'q' + i, ip: '5.5.5.6' })), { 200: 50, '429:lost': 10 }); // 다 합쳐 전체 몫의 절반까지
 });
 await t('실패만 되풀이해도 하루 30번에서 멈춰요', async () => {
-  const post = await server({ GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail';
+  const post = await server({ OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail';
   assert.deepEqual(await many(40, () => post({ tk: token(8) })), { 502: 30, '429:fail': 10 }); assert.equal(ai, 30);
 });
 await t('위기 글에는 어떤 한도에 걸려도 상담 연락처가 나가요', async () => {
@@ -94,7 +96,7 @@ await t('위기 글에는 어떤 한도에 걸려도 상담 연락처가 나가�
   await many(60, i => post({ uid: 'w' + i, ip: '8.8.8.8' })); assert.equal((await post({ uid: 'z', ip: '8.8.8.8' })).reason, 'ip'); sos(await post({ uid: 'z', ip: '8.8.8.8', kind: 'mental', text: BAD }));
   await many(100, i => post({ uid: 'w' + i, ip: '9.9.' + (i % 10) + '.1' })); assert.equal((await post({ uid: 'z', ip: '9.8.7.6' })).reason, 'guest'); sos(await post({ uid: 'z', ip: '9.8.7.6', kind: 'mental', text: BAD }));
   await many(200, i => post({ tk: token(300 + i) })); assert.equal((await post({ tk: token(999) })).reason, 'all'); sos(await post({ tk: token(999), kind: 'mental', text: BAD }));
-  post = await server({ GEMINI_MODEL: 'gemini-3.1-flash-lite' }); reply = 'fail'; await many(30, () => post(me)); assert.equal((await post(me)).reason, 'fail'); sos(await post({ ...me, kind: 'mental', text: BAD }));
+  post = await server({ OPENAI_MODEL: 'gpt-5.4-mini' }); reply = 'fail'; await many(30, () => post(me)); assert.equal((await post(me)).reason, 'fail'); sos(await post({ ...me, kind: 'mental', text: BAD }));
 });
 await t('깨진 요청·긴 키·숫자 배열은 AI 호출 전에 제한', async () => {
   const post = await server();

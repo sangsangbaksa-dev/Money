@@ -1,14 +1,16 @@
+import { ok } from './response-fixture.mjs';
+process.env.AI_ALLOW_GUEST = '1';
 // AI가 만든 문항의 정답 검산(api/_check.js) 테스트: 비슷한 문제·확인 문항·사진 풀이의 연습 문제·재시험·퀴즈, 오타, 하루 몫
-// Gemini는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-check.mjs`
+// OpenAI는 가짜 fetch로 대신하고 바깥 요청은 하지 않아요. 실행: suneung-siljeon/ 에서 `node scripts/test-ai-check.mjs`
 import assert from 'node:assert/strict';
 import {FIXTURE_AUTH,actorHeaders,fakeAuth} from './fixture-academy-api-auth.mjs';
-Object.assign(process.env, { GEMINI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.GEMINI_MODEL;
+Object.assign(process.env, { OPENAI_API_KEY: 'test', AI_PER_USER: '10', AI_DAILY_CAP: '300', AI_PER_IP: '900', ...FIXTURE_AUTH }); delete process.env.OPENAI_MODEL;
 let queue = [], sent = [], seq = 0, ver = 0;
-globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'generativelanguage.googleapis.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'Gemini를 예상보다 많이 불렀어요'); return next; };
-const ok = v => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] } }] })), no = status => new Response('{}', { status });
+globalThis.fetch = async (u, o) => { const auth=fakeAuth(u,o);if(auth)return auth; assert.equal(new URL(String(u)).hostname, 'api.openai.com'); sent.push(JSON.parse(o.body)); const next = queue.shift(); assert.ok(next, 'OpenAI를 예상보다 많이 불렀어요'); return next; };
+const no = status => new Response('{}', { status });
 let mod, h; const fresh = async (env = {}) => { Object.assign(process.env, env); mod = await import(`../api/ai.js?c=${++ver}`); h = mod.default; };
-const post = async (kind, payload, replies, uid = 'u' + ++seq) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { ...actorHeaders(uid),'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
-const ask = i => sent[i].contents[0].parts.at(-1).text;
+const post = async (kind, payload, replies, uid = 'u' + ++seq) => { queue = replies; sent = []; const out = { headers: {} }, res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } }; await h({ method: 'POST', headers: { 'x-md-ai':'openai-v1', ...actorHeaders(uid),'x-forwarded-for': '1.2.3.4' }, body: { kind, payload, uid } }, res); assert.equal(queue.length, 0, '덜 부름'); return out; };
+const ask = i => sent[i].input[0].content.at(-1).text;
 // 검산 답: [맞는 보기 번호들, 값, 더 넣을 것]
 const V = (rows, typos = []) => ok({ items: rows.map(([right, value = '', more = {}], i) => ({ n: i + 1, work: '다시 풂', value, right: [].concat(right), fit: true, leak: false, ...more })), typos });
 let pass = 0, fail = 0; const t = async (name, fn) => { try { await fn(); pass++; console.log(`  ok   ${name}`); } catch (e) { fail++; console.log(`  FAIL ${name}: ${String(e.message).split('\n').slice(0, 5).join(' ')}`); } };
@@ -27,7 +29,7 @@ await t('비슷한 문제: 두 번 다 어긋나면 틀린 문제를 보여 주�
   const self = await post('similar', sim(), [ok(WRONG.replace('검산: 9/10', '검산: 1')), ok(RIGHT), V([[3, '3/4']])]); assert.equal(self.status, 200); assert.equal(sent.length, 3); // 풀이의 값부터 어긋났으면 검산을 부르지 않고 바로 다시 만들어요
 });
 await t('비슷한 문제: 검산을 못 했으면 못 했다고 적음. 단답형은 값으로 견줌', async () => {
-  const r = await post('similar', sim(), [ok(RIGHT), no(429), no(429)]); assert.equal(r.status, 200); assert.equal(r.body.check, 'unchecked'); assert.match(r.body.text, /^확인 필요: 이 문제는 정답을 검산하지 못했습니다[^\n]*\n\n동전 2개[\s\S]*\n---\n1\) 1-1\/4/);
+  const r = await post('similar', sim(), [ok(RIGHT), no(429)]); assert.equal(r.status, 200); assert.equal(r.body.check, 'unchecked'); assert.match(r.body.text, /^확인 필요: 이 문제는 정답을 검산하지 못했습니다[^\n]*\n\n동전 2개[\s\S]*\n---\n1\) 1-1\/4/);
   const S = a => `x^2=${a * a}을 만족하는 자연수 x는?\n---\n풀이예요.\n검산: ${a}\n정답: ${a}`, s = await post('similar', { ...sim(), short: true }, [ok(S(12)), V([[[], '12']])]); assert.ok(s.body.text.endsWith('정답: 12')); assert.match(ask(1), /보기가 없는 문제는 빈 배열로/);
   assert.equal((await post('similar', { ...sim(), short: true }, [ok(S(12)), V([[[], '13']]), ok(S(12)), V([[[], '14']])])).status, 502);
 });
@@ -49,7 +51,7 @@ await t('확인 문항: 두 번 다 어긋나면 그 문항만 빼고 나머지�
 const { parsePhoto } = await import('../public/js/domain/photo.js'), img = () => ({ mime: 'image/jpeg', image: '/9j/' + 'a'.repeat(4 * ++seq) });
 const PH = '문제: 최솟값\n**1. 단계별 풀이**: 1) 계산\n**2. 핵심 개념**: 꼭짓점\n검산: 12\n보기: ① 8 ② 10 ③ 12 ④ 14 ⑤ 16\n**정답**: ③\n===\n새 문제의 값은?\n① 5 ② 7 ③ 9 ④ 11 ⑤ 13\n---\n1) 계산\n검산: 7\n정답: ②';
 await t('사진 풀이: 연습 문제가 어긋나면 풀이는 두고 연습 문제만 뺌. 더 만들지 않음', async () => {
-  const good = await post('photosolve', { subject: '수학', ...img() }, [ok(PH), V([[2, '7']])]); assert.match(good.body.text, /===\n새 문제의 값은\?/); assert.deepEqual(sent[1].generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  const good = await post('photosolve', { subject: '수학', ...img() }, [ok(PH), V([[2, '7']])]); assert.match(good.body.text, /===\n새 문제의 값은\?/); assert.deepEqual(sent[1].reasoning, { effort: 'low' });
   const r = await post('photosolve', { subject: '수학', ...img() }, [ok(PH), V([[4, '11']])]); assert.equal(r.status, 200); assert.ok(!/새 문제|===/.test(r.body.text)); const p = parsePhoto(r.body.text); assert.deepEqual([p.k, p.sim, p.warn], ['3', '', false]); assert.match(p.solve, /연습 문제는 정답이 확실하지 않아/);
   assert.equal((await post('photosolve', { subject: '수학', ...img() }, [ok('수학 문제를 읽지 못했습니다')])).body.text, '수학 문제를 읽지 못했습니다');
 });
@@ -65,13 +67,13 @@ await t('오답 해설: 사진이 있을 때만 연습 문제를 검산하고, �
 const rt = (i, value = '12', answer = 3) => ({ q: `문제 ${i}의 값은?`, work: '계산이에요', value, choices: ['8', '10', '12', '14', '16'], answer }), types = () => ({ subject: '수학', types: ['이차함수' + ++seq] });
 await t('재시험: 다시 풀어 어긋난 문항은 빼고 보냄. 보기보다 풀이를 먼저 쓰게 함', async () => {
   const r = await post('retest', types(), [ok({ questions: [1, 2, 3, 4, 5, 6].map(i => rt(i)) }), V([[3, '12'], [4, '14'], [3, '12'], [[], '13'], [3, '12'], [3, '12']])]); const [q, a] = r.body.text.split('\n---\n'); assert.equal((q.match(/의 값은\?/g) || []).length, 4); assert.ok(!/문제 [24]의/.test(q)); assert.match(a, /^다시 풀었을 때 답이 어긋난 문항은 빼고 4문항만 넣었습니다\.\n1번 정답 ③  계산이에요\n/); assert.match(r.headers['X-AI'], /check=4\/6/);
-  assert.deepEqual(Object.keys(sent[0].generationConfig.responseSchema.properties.questions.items.properties), ['q', 'work', 'value', 'choices', 'answer']); assert.ok(!/"answer"|계산이에요/.test(ask(1)));
+  assert.deepEqual(Object.keys(sent[0].text.format.schema.properties.questions.items.properties), ['q', 'work', 'value', 'choices', 'answer']); assert.ok(!/"answer"|계산이에요/.test(ask(1)));
   const full = await post('retest', types(), [ok({ questions: [1, 2, 3, 4, 5, 6].map(i => rt(i)) }), V(Array(6).fill([3, '12']))]); assert.equal((full.body.text.match(/번 정답/g) || []).length, 5); assert.ok(full.body.text.includes('\n---\n1번 정답'));
 });
 await t('재시험: 모자라면 한 번 더 만들고, 그래도 확실한 문항이 없으면 만들지 못했다고 알림', async () => {
   const r = await post('retest', types(), [ok({ questions: [rt(1), rt(2), rt(3)] }), V([[3, '12'], [4, '14'], [4, '14']]), ok({ questions: [rt(4), rt(5)] }), V([[3, '12'], [3, '12']])]); assert.equal((r.body.text.match(/번 정답/g) || []).length, 3); assert.match(ask(2), /앞에서 만든 문항[^\n]*\n- 문제 1의/);
   const bad = await post('retest', types(), [ok({ questions: [rt(1), rt(2)] }), V([[4, '14'], [4, '14']]), ok({ questions: [rt(4), rt(5)] }), V([[4, '14'], [4, '14']])]); assert.equal(bad.status, 502); assert.match(bad.body.error, /정답이 확실한 문항을 만들지 못했습니다/);
-  const un = await post('retest', types(), [ok({ questions: [rt(1), rt(2), rt(3)] }), no(503), no(503)]); assert.equal(un.body.check, 'unchecked'); assert.match(un.body.text, /\n---\n검산을 마치지 못한 문항입니다\. 나눠 주기 전에/);
+  const un = await post('retest', types(), [ok({ questions: [rt(1), rt(2), rt(3)] }), no(503)]); assert.equal(un.body.check, 'unchecked'); assert.match(un.body.text, /\n---\n검산을 마치지 못한 문항입니다\. 나눠 주기 전에/);
 });
 
 // ───── 퀴즈: 답이 드러난 문항, 오타 ─────
