@@ -159,7 +159,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/academy-paste.js` | 79 | draftOf, keepDraft, draftCount, pickDraft, restoreRows, pasteHtml, wirePaste | core/store, core/util, core/ui, domain/academy-paste |
 | `views/academy-review.js` | 65 | snapshot, openSheet | core/util, lib/omrsheet, domain/academy |
 | `views/academy-roster.js` | 108 | rosterTable, dupNames, dupText, rosterPlan, fillTel, confirmDups, wireRoster | core/ui, core/util, lib/academy, core/pool, domain/academy |
-| `views/academy-sheet.js` | 256 | fitSheets, sheetHtml, sheetsFor, printHtml, wirePrint, onesHtml, scanHtml, tookText, wireScan | core/ui, core/util, lib/academy, lib/omrsheet, domain/academy, views/academy-paste, views/academy-review, views/photo |
+| `views/academy-sheet.js` | 299 | fitSheets, sheetHtml, sheetsFor, printHtml, wirePrint, onesHtml, scanHtml, tookText, wireScan | core/ui, core/util, lib/academy, lib/omrsheet, domain/academy, views/academy-paste, views/academy-review, views/photo |
 | `views/academy-types.js` | 188 | qtexts, tagField, readTagLines, wireTagField, keepTexts, typeHtml, stems, wireType | core/store, core/ui, core/util, lib/paper, services/ai, domain/academy |
 | `views/academy.js` | 323 | resetAcademy, SAMPLE, academy, nextExamHtml | core/store, core/ui, core/util, lib/academy, lib/account, views/academy-exam, views/academy-roster, views/academy-paste, views/academy-move, views/academy-parent, views/academy-book, domain/academy, views/academy-demo |
 | `views/account-settings.js` | 125 | settings, bindSettings | exam/draft, lib/note-memo-recovery, core/store, core/state, core/router, core/ui, core/util, lib/account, lib/account-task, services/ai, lib/paper, core/theme, exam/resume |

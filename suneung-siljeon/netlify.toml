@@ -1,0 +1,55 @@
+# 상업용 배포를 별도로 준비할 때만 사용합니다. 기준 디렉터리는 suneung-siljeon입니다.
+[build]
+  command = "npm ci --prefix hosting --ignore-scripts --no-audit --no-fund && node hosting/build.mjs netlify netlify-public"
+  publish = "netlify-public"
+  functions = "hosting/netlify/functions"
+
+[build.processing.html]
+  pretty_urls = false
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/app.html"
+  to = "/"
+  status = 302
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+
+[[headers]]
+  for = "/pdf/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/styles.css"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

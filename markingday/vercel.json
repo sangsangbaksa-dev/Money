@@ -66,5 +66,5 @@
       "permanent": false
     }
   ],
-  "buildCommand": "node check-model.mjs && node -e \"require('node:fs').cpSync('../suneung-siljeon/public', 'public', {recursive:true})\""
+  "buildCommand": "node check-model.mjs && npm ci --prefix ../suneung-siljeon/hosting --ignore-scripts --no-audit --no-fund && node ../suneung-siljeon/hosting/build.mjs vercel public"
 }

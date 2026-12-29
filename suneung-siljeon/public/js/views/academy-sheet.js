@@ -1,5 +1,5 @@
 // 학원용 종이와 사진: 좌표가 정해진 답안지·개인 성적표 인쇄, 사진 채점(이 기기에서만 읽어요)
-import { ask, icon, printElementOnly, toast } from '../core/ui.js';
+import { ask, askDiscard, icon, printElementOnly, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
@@ -148,6 +148,41 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
   const rm = i => `<button type="button" class="link acrm" data-rmi="${i}" aria-label="${esc(items[i].name)} 목록에서 빼기">빼기</button>`;
   let shown = null; // 사진을 펼친 줄은 하나만
   const close = () => { if (!shown) return; shown.panel.remove(); shown.btn.textContent = '답안지 보기'; shown.btn.setAttribute('aria-expanded', 'false'); shown.t.sync = null; shown = null; };
+  // 저장할 줄만 셉니다. 사진에서 확인한 답과 직접 고친 답은 open에서 빠집니다.
+  const saveReview = rows => {
+    let first, blank = 0, marked = 0, multi = 0, faint = 0, unmarked = 0;
+    for (const t of rows) {
+      const { flags, blanks } = open(t), a = fullAns(t.ans, x.n, x.choices);
+      if (!flags.length && !a.some(Boolean)) continue; // 백지는 기존 0점 경고로 안내합니다.
+      const todo = new Map(flags.map(f => [+f.q, f.why]));
+      for (const q of blanks) {
+        if (t.read[q - 1] && t.ans.length === x.n && /[-.0０]/.test(t.ans[q - 1])) continue;
+        if (!todo.has(q)) todo.set(q, '');
+      }
+      for (const [q, why] of todo) {
+        if (!first || (why && !first.why)) first = { t, q, why };
+        if (why === '두 개 이상') multi++;
+        if (why === '흐림') faint++;
+        if (!why) unmarked++;
+        if (a[q - 1]) marked++; else blank++;
+      }
+    }
+    if (!first) return null;
+    const why = [multi && `겹마킹 ${multi}개`, faint && `흐림 ${faint}개`, unmarked && `미마킹 ${unmarked}개`].filter(Boolean).join(', ');
+    const how = [blank && `${blank}개는 빈칸으로`, marked && `${marked}개는 읽은 답으로`].filter(Boolean).join(', ');
+    return { first, text: `아직 확인하지 않은 문항이 ${blank + marked}개 있습니다${why ? `(${why})` : ''}.\n${how} 저장됩니다.` };
+  };
+  const backToReview = ({ t, q }) => {
+    const row = $(`.acscan[data-k="${items.indexOf(t)}"]`, out);
+    if (!row || !out.isConnected) return;
+    if (shown?.t !== t) $('.acpeek', row)?.click();
+    const check = shown?.t === t && $(`[data-set="${q}"]`, shown.panel)?.closest('.accheck');
+    if (check) { check.tabIndex = -1; check.focus(); return; }
+    // 보관한 답에는 사진이 없으므로 해당 문항의 입력 위치로 돌아갑니다.
+    const input = $('input', row);
+    input.focus();
+    if (input.value.length === x.n) input.setSelectionRange(q - 1, q);
+  };
   const draw = () => {
     if (shown) { shown.t.sync = null; shown = null; } // 목록을 다시 그리면 펼친 사진도 같이 사라져요
     const v = look();
@@ -200,7 +235,15 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       const over = new Set(ok.filter(t => had.has(t.sid)).map(t => t.sid)).size;
       const other = ok.filter(t => t.other).length, empty = ok.filter(none).length;
       const warn = [other ? `다른 시험의 답안지로 보이는 ${other}장도 이 시험의 정답으로 채점됩니다.` : '', empty ? `칠한 칸을 찾지 못한 ${empty}장은 0점으로 저장됩니다.` : '', miss ? `학생을 선택하지 않은 답안지 ${miss}장은 저장되지 않습니다.` : '', lost ? `인식하지 못한 사진 ${lost}장은 저장되지 않습니다.` : '', dup ? `같은 학생의 답안지가 ${dup}장 중복되어 나중 것만 저장됩니다.` : '', over ? `이미 채점한 학생 ${over}명은 이 사진의 답으로 변경됩니다.` : ''].filter(Boolean).join(' ');
-      if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
+      const review = saveReview(ok);
+      if (review || warn) $('.toast[data-toast-key="acscan-restore"]')?.remove();
+      if (review) {
+        const proceed = askDiscard([review.text, warn].filter(Boolean).join('\n'), '그대로 저장', '다시 검토');
+        // 큰 글자로 경고가 길어지면 화면 밖 단추 대신 설명부터 읽고 Tab으로 검토 단추로 갑니다.
+        const msg = $('#askm'), box = msg?.parentElement;
+        if (box && box.scrollHeight > box.clientHeight) { msg.tabIndex = -1; msg.focus({ preventScroll: true }); }
+        if (!await proceed) return backToReview(review.first);
+      } else if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
       // 한 장이 실패해도(그사이 명단에서 지운 학생 등) 나머지는 저장하고, 저장한 답안지는 목록에서 빼요. 연결이 끊겼으면 거기서 멈춰요
       const sent = new Set(), bad = []; let err = null;
       for (const t of ok) {
@@ -243,7 +286,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
   if (left.length) {
     items.push(...left.map(t => ({ name: String(t.name || ''), sid: st.some(s => s.id === t.sid) ? t.sid : '', ans: t.ans, warn: list(t.warn).map(String), other: !!t.other,
       read: list(t.read).length ? t.read : fullAns(t.ans, x.n, x.choices), flags: list(t.flags).filter(f => f && +f.q >= 1 && +f.q <= x.n), seen: new Set(list(t.seen)) })));
-    draw(); toast(`저장하지 않은 답안지 ${left.length}장을 다시 불러왔습니다.`);
+    draw(); toast(`저장하지 않은 답안지 ${left.length}장을 다시 불러왔습니다.`, 'acscan-restore');
   }
   inp.onchange = async () => {
     const all = [...inp.files], files = all.slice(0, 60); inp.value = '';

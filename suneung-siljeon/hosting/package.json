@@ -1,0 +1,9 @@
+{
+  "name": "suneung-siljeon-build",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,4 @@
+# 로컬 또는 배포 서버에서 생성한 결과물
+/hosting/node_modules/
+/netlify-public/
+/.netlify/
