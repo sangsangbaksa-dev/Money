@@ -28,13 +28,13 @@
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="intro/intro.js?v=434">
+<link rel="modulepreload" href="intro/intro.js?v=443">
 <link rel="modulepreload" href="js/domain/data.js">
 <link rel="modulepreload" href="js/lib/noise.js">
 <link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css?v=434">
-<link rel="stylesheet" href="intro/hero.css?v=427">
-<link rel="stylesheet" href="intro/film.css?v=427">
+<link rel="stylesheet" href="intro/hero.css?v=443">
+<link rel="stylesheet" href="intro/paper.css?v=443">
 <link rel="stylesheet" href="css/consult-sheet.css?v=431">
 <link rel="stylesheet" href="intro/consult.css?v=431">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
@@ -61,67 +61,27 @@
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-in">
       <div class="hero-copy">
-        <h1 id="hero-title">수능 시간표대로<br><span>모의고사 연습</span></h1>
-        <p class="lead">본령이 울리면 준비한 문제지를 풉니다. 종이나 화면에 답을 표시하고 채점하면 틀린 문항이 오답노트에 남습니다.</p>
+        <h1 id="hero-title">실제 수험장처럼<br>연습하세요</h1>
+        <p class="lead">수능 시간표에 맞춰 안내 방송과 본령이 울립니다. 준비한 모의고사를 풀고 채점하면 틀린 문제가 오답노트에 남습니다.</p>
         <div class="actions">
           <a class="btn go" href="./#setup" data-app>모의고사 시작</a>
           <button class="btn ghost" id="quick-listen" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="play" d="M4 2 18 10 4 18Z"/><rect class="stop" x="3" y="3" width="14" height="14" rx="2"/></svg><span>방송 듣기</span></button>
         </div>
         <p class="fine" id="quick-status" role="status">모의고사는 무료 가입 후 시작할 수 있습니다.</p>
-        <button id="film-open" type="button" aria-haspopup="dialog" aria-controls="film-dialog" hidden>
-          <span class="film-cover"><img src="img/first-period.webp" alt="" width="160" height="90" decoding="async">
-            <svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="17" fill="#09152ebd"/><path fill="white" d="M14 10.5v15L26 18Z"/></svg>
-          </span>
-          <span><b>화면 답안지 사용법</b><small>빈 문항 확인부터 채점까지 · 24초</small></span>
-        </button>
         <nav class="shortcuts" aria-label="가입 없이 이용하기">
           <a href="#day">과목별 시간표</a><a href="omr.html">OMR 인쇄</a><a class="teacher" href="academy.html">학원용 안내</a>
         </nav>
       </div>
       <div class="stage-wrap">
-        <div class="stage" id="stage" role="img" aria-label="시험 예시. 08시 40분 본령이 울리고 감독관이 서명합니다. 답안지에 마킹하고 채점해서 국어 84점을 받은 뒤 네 번의 점수가 그래프로 이어집니다."></div>
-        <button type="button" id="stage-sound" aria-pressed="false" aria-label="감독관 발소리와 서명 소리 켜기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg>
+        <div class="stage" id="stage" role="img" aria-label="국어 답안지에 답을 표시하고, 채점 후 틀린 6번 문제를 오답노트에 옮기는 모습"></div>
+        <button id="stage-hold" type="button" hidden aria-label="답안지 움직임 멈춤">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path class="pause" d="M5 4h3.4v12H5zm6.6 0H15v12h-3.4Z"/><path class="play" d="M5 3 16 10 5 17Z"/>
+          </svg>
         </button>
-        <div class="scenes" role="group" aria-label="장면 고르기">
-          <button type="button" data-scene aria-pressed="true"><i aria-hidden="true">1</i>본령</button>
-          <button type="button" data-scene aria-pressed="false"><i aria-hidden="true">2</i>마킹</button>
-          <button type="button" data-scene aria-pressed="false"><i aria-hidden="true">3</i>채점</button>
-          <button type="button" data-scene aria-pressed="false"><i aria-hidden="true">4</i>성적 기록</button>
-          <button type="button" id="stage-hold" aria-pressed="false" aria-label="움직임 멈춤"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hold" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="play" d="M7 4l13 8-13 8z"/></svg></button>
-        </div>
       </div>
     </div>
   </section>
-
-  <dialog id="film-dialog" aria-labelledby="film-title">
-    <header><h2 id="film-title">화면 답안지 사용법</h2>
-      <button type="button" id="film-close" aria-label="영상 닫기" autofocus>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-    </header>
-    <video id="practice-video" playsinline controls preload="none" width="1280" height="720"
-           poster="img/first-period.webp" aria-label="국어 모의고사 연습 예시, 24초" aria-describedby="film-text"></video>
-    <div class="film-guide">
-      <div class="film-message"><span role="status"></span><button type="button" id="film-retry" hidden>다시 시도</button></div>
-      <nav aria-label="영상 장면 이동" class="film-steps">
-        <button data-film-at="0" type="button">처음</button>
-        <button data-film-at="7.2" type="button">답안 표시</button>
-        <button data-film-at="10.7" type="button">빈 문항</button>
-        <button data-film-at="15" type="button">채점</button>
-        <button data-film-at="19" type="button">오답 확인</button>
-      </nav>
-      <details><summary>글로 읽기</summary>
-        <ol id="film-text">
-          <li>수능 시간표에서 국어는 오전 8시 40분에 시작해 10시에 끝납니다.</li>
-          <li>화면 답안지에서 각 문항의 답을 누릅니다. 제출 전에 빈 문항이 나오면 번호를 눌러 돌아갑니다.</li>
-          <li>예시에서는 비워 둔 4번에 ③을 표시한 뒤 제출합니다.</li>
-          <li>정답을 순서대로 입력하고 ‘채점하고 저장’을 누릅니다. 예시의 틀린 문항은 7, 14, 18, 22번입니다. 오답노트에서 다시 볼 수 있습니다.</li>
-        </ol>
-      </details>
-      <footer><p>문제지와 정답표를 준비하세요.</p><a class="btn compact primary" href="./?practice=kor#setup" data-app>국어 연습</a></footer>
-    </div>
-  </dialog>
 
   <section class="count" aria-label="수능까지 남은 날">
     <div class="wrap">
@@ -284,6 +244,6 @@
   <div><b><span class="ss-word">수능실전</span></b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
   <nav aria-label="안내"><a href="omr.html">OMR 답안지 인쇄</a><a href="sound.html">수능 타종 소리</a><a href="academy.html">학원 선생님용</a><a href="2028.html">2028 시간표</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
 </footer>
-<script type="module" src="intro/intro.js?v=434"></script>
+<script type="module" src="intro/intro.js?v=443"></script>
 </body>
 </html>

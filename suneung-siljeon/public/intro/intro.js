@@ -2,7 +2,6 @@ import { NOISE_PRESETS, stepGain, stepRate, SUBJECTS28 } from '../js/domain/data
 import { ac, DEFAULT_MASTER, setFreq, setMaster, startNoise, stopNoise, previewSound, stopPreview } from '../js/lib/noise.js';
 import { publicPage } from './public-page.js';
 import { initStage } from './stage.js';
-import { initFilm } from './film.js';
 import { sampleSheet } from '../js/views/consult-paper.js';
 import { initToday, periods } from './today.js';
 import { mascot3d } from '../js/widgets/mascot3d.js';
@@ -20,7 +19,7 @@ $('#periods').innerHTML = periods.map(({ key, start, end }) => {
   </a>`;
 }).join('');
 initToday();
-const stage = initStage($('#stage'), () => stopSound());
+initStage($('#stage'));
 // 듣기 단추는 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
 const listen = $('#listen'), scene = $('#scene'), ambient = $('#ambient'), note = $('#ambient-status');
 const quick = $('#quick-listen'), status = $('#quick-status'), initialNote = note.textContent;
@@ -54,7 +53,6 @@ for (const [button, message] of previews) {
   button.onclick = () => playBroadcast(button, message);
 }
 function playBroadcast(button, message) {
-  stage.mute();
   if (source === button) return stopSound();
   stopSound();
   playing = 'preview';
@@ -80,7 +78,6 @@ function playBroadcast(button, message) {
 }
 
 function roomDemo() {
-  stage.mute();
   if (!ac()) { note.textContent = '이 브라우저에서는 소리를 재생할 수 없습니다.'; return; }
   playing = 'room';
   setFreq(stepRate(preset.step));
@@ -113,10 +110,8 @@ if ('IntersectionObserver' in window) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
 window.addEventListener('pagehide', stopSound);
-const film = $('#film-dialog');
 const consult = $('#consult');
-const update = publicPage(() => !!playing || film.open);
-initFilm(film, () => { stopSound(); stage.pause(); }, update);
+const update = publicPage(() => !!playing);
 // 예시는 같은 서식을 사용하며, 공개 소개에서는 개인 기록을 읽지 않습니다.
 const sample = $('#consult-sample');
 consult.addEventListener('toggle', () => {

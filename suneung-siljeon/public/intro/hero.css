@@ -1,10 +1,8 @@
 /* 소개 화면과 시험 예시 */
-:root{--sky:#2049e0;--mark:#151922;--rose:#d6405d;--omr:#2c7a47}
-@media(prefers-color-scheme:dark){:root{--sky:#1f3fb4}}
-.hero-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:clamp(24px,5vw,76px);padding-block:clamp(32px,4vw,64px)}
-.hero h1{font-size:clamp(42px,5.35vw,74px);line-height:1.16;letter-spacing:-.065em;font-weight:820}
-.hero h1 span{color:var(--accent)}
-.hero .lead{margin-top:22px;max-width:24em;text-wrap:pretty}
+:root{--mark:#151922}
+.hero-in{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);align-items:center;gap:clamp(20px,4vw,58px);padding-block:clamp(46px,5vw,78px)}
+.hero h1{font-size:clamp(42px,5.3vw,74px);line-height:1.16;letter-spacing:-.064em;font-weight:790;text-wrap:balance}
+.hero .lead{margin-top:24px;max-width:23em;text-wrap:pretty;line-height:1.7}
 .hero .actions{margin-top:30px}
 .hero .btn{min-height:58px;font-size:18px;padding-inline:26px;border-radius:12px}
 .hero .go{background:var(--primary);color:#fff}
@@ -16,86 +14,6 @@
 .shortcuts a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:640;color:var(--secondary)}
 .shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(10px,1.6vw,22px)}
 @media(hover:hover){.hero .go:hover{background:#1a40cb}.hero .ghost:hover{background:var(--band)}.shortcuts a:hover{color:var(--accent)}}
-
-.stage-wrap{position:relative;container-type:inline-size;min-width:0;background:linear-gradient(140deg,#ffffff12,transparent 56%,#091e6626),var(--sky);border-radius:24px;overflow:hidden;padding:0 12px 10px}
-.stage-wrap :focus-visible{outline:2px solid white;outline-offset:-2px}
-#stage-sound{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;color:white;border-radius:50%}
-#stage-sound svg{width:34px;height:34px;padding:7px;border-radius:50%;background:#0c286799;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#stage-sound[aria-pressed=true] .off,#stage-sound[aria-pressed=false] .on{display:none}
-.stage{position:relative;aspect-ratio:72/70;width:85%;margin:auto;clip-path:inset(0 -100% 0)}
-.stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;font-family:inherit}
-.stage text{letter-spacing:-.03em}
-.st-paper{fill:#fffefa}.st-title{font-size:25px;font-weight:800;fill:var(--omr)}.st-sub{font-size:16px;font-weight:600;fill:var(--omr)}
-.st-box{fill:none;stroke:var(--omr);stroke-width:1.6}.st-rule{stroke:var(--omr);stroke-opacity:.22}
-.st-ink{fill:var(--mark)}.st-no{font-size:18px;font-weight:750;fill:var(--omr);text-anchor:middle}
-.st-oval{fill:none;stroke:var(--rose);stroke-width:1.5}.st-digit{font-size:13px;font-weight:600;fill:var(--rose);text-anchor:middle}
-.st-mark{fill:none;stroke:var(--mark);stroke-width:8.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2}
-.st-red{fill:none;stroke:#e0263f;stroke-width:4;stroke-linecap:round;stroke-dasharray:1 2}
-.st-watch{filter:drop-shadow(6px 12px 10px #08164466)}
-.st-paper{filter:drop-shadow(6px 10px 9px #07194766)}
-.st-pen{filter:drop-shadow(6px 13px 12px #100c164d)}
-.st-visitor{filter:blur(42px);fill:#081838}
-.st-sign-label{fill:var(--omr);font-weight:700;font-size:12px;text-anchor:middle}
-.st-ring{fill:none;stroke:#fff;stroke-width:5}
-.st-time{font-size:28px;font-weight:750;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
-.st-score{font-size:188px;font-weight:850;fill:#fff;text-anchor:middle;letter-spacing:-.06em!important;font-variant-numeric:tabular-nums}
-.st-unit{font-size:28px;font-weight:650;fill:#dfe8ff;text-anchor:middle}
-.st-line{fill:none;stroke:#fff;stroke-width:8;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1 2}
-.st-dot{fill:#fff;stroke:var(--sky);stroke-width:5}.st-val{font-size:36px;font-weight:750;fill:#fff;text-anchor:middle}
-.st-goal{fill:none;stroke:#ffd5dc;stroke-width:3;stroke-dasharray:4 11;stroke-linecap:round}.st-base{stroke:#ffffff55;stroke-width:2}
-.st-label{font-size:26px;font-weight:650;fill:#e3ebff}.st-label.mid{text-anchor:middle}
-
-/* 재생 위치를 움직이면 손을 뗀 프레임부터 다시 볼 수 있습니다. */
-.stage-controls,.scenes{position:relative;display:flex;align-items:center;justify-content:center;color:white}
-.stage-controls{padding:0 4px;gap:0}
-.stage-controls button{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:12px}
-#stage-hold svg{width:18px;height:18px;fill:currentColor}
-#stage-hold[aria-pressed=true] .hold,#stage-hold[aria-pressed=false] .play{display:none}
-#stage-replay svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
-#stage-time{flex:1;min-width:0;margin:0 10px;height:44px;appearance:none;background:linear-gradient(90deg,white var(--played),#ffffff4d var(--played)) center/100% 4px no-repeat;cursor:pointer}
-#stage-time::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:white}
-#stage-time::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:white;border:0}
-.stage-controls span{padding:0 8px;white-space:nowrap;font-size:13px;font-weight:580;font-variant-numeric:tabular-nums}
-.stage-notice{position:absolute;inset:auto 12px 105px;margin:auto;max-width:max-content;background:#0d245e;color:white;font-size:14px;border-radius:10px;pointer-events:none}
-.stage-notice:not(:empty){padding:9px 14px}
-@media(hover:hover){.stage-controls button:hover,.scenes button:hover{background:#ffffff1a}#stage-sound:hover svg{background:#0c2867cc}}
-
-/* 장면 고르기: 답안지 버블 네 개 */
-.scenes{flex-wrap:wrap}
-.scenes button{display:inline-flex;align-items:center;justify-content:center;flex:1 0 auto;gap:8px;min-height:44px;font-size:15px;font-weight:650;color:#dfe8ff;white-space:nowrap;border-radius:10px}
-.scenes i{display:grid;place-items:center;width:23px;height:30px;border-radius:50%;border:1.6px solid currentColor;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;transition:background .2s,color .2s,border-color .2s}
-.scenes [data-scene][aria-pressed=true]{color:#fff;font-weight:780}
-.scenes [data-scene][aria-pressed=true] i{background:white;border-color:white;color:var(--sky)}
-@container (max-width:385px){
-  .scenes button{font-size:14px;gap:5px}
-  .scenes i{width:20px;height:26px;font-size:13px}
-}
-@container (max-width:300px){
-  .scenes button{font-size:13px;gap:4px}
-  .stage-controls span{padding:0 4px}
-}
-@container (max-width:250px){
-  .stage{margin-top:14px}
-  .scenes i{display:none}
-  .scenes [data-scene][aria-pressed=true]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
-}
-@container (max-width:240px){
-  .stage-controls{display:grid;grid-template-columns:44px 44px 1fr;padding:0}
-  #stage-time{grid-column:1/-1;grid-row:2;width:calc(100% - 16px);margin:0 8px}
-  .stage-controls span{text-align:right}
-}
-@container (max-width:218px){
-  .stage{margin-top:32px}
-  .stage-controls{display:flex;flex-wrap:wrap}
-  .stage-controls span{display:none}
-  #stage-time{flex:1 0 80%}
-  .scenes{display:grid;grid-template-columns:1fr 1.2fr}
-}
-@media(forced-colors:active){
-  #stage-time{appearance:auto}
-  .scenes [data-scene][aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
-}
-
 
 /* 수능까지 남은 날과 지금 시각 */
 .count{background:var(--mark);color:#fff}
@@ -161,8 +79,6 @@
 @media screen and (max-width:920px){
   .hero-in{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
   .hero h1{font-size:5.4vw}
-  .stage-wrap{padding-inline:6px}
-  .stage{width:96%}
   .shortcuts a{font-size:14px}
   .count .wrap{gap:12px}
   .count-buddy{width:100px}
@@ -176,9 +92,7 @@
   #day .actions{flex-direction:row;max-width:none}
 }
 @media screen and (max-width:739px){
-  .hero-in{grid-template-columns:minmax(0,1fr);gap:16px;padding-block:30px 26px}
-  .stage-wrap{border-radius:16px;padding:0 6px 4px}
-  .stage{width:min(85%,360px)}
+.hero-in{grid-template-columns:minmax(0,1fr);gap:12px;padding-block:36px 20px}
   .hero h1{font-size:clamp(24px,11.6vw,58px)}
   .shortcuts{margin-top:16px;padding-top:5px}
   .hero .lead{font-size:16px;margin-top:14px}

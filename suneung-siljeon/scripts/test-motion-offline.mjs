@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://local').pathname);
     // 전체를 내려받은 뒤 같은 URL의 일부만 요청하는 동영상 탐색을 흉내 냅니다.
-    if (url === '/media/practice-24.mp4') {
+    if (url === '/media/synthetic-range.mp4') {
       videoRequests++;
       const partial = req.headers.range === 'bytes=32-47';
       if (partial) res.setHeader('Content-Range', 'bytes 32-47/256');
@@ -70,13 +70,12 @@ try {
   const ctx = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
   await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
   const p = await ctx.newPage(), errors = [];
-  const hand = p.waitForRequest(new URL(photos[2], base).href);
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(base + 'intro.html', { waitUntil: 'domcontentloaded' });
-  // 손 사진을 아직 받지 못했어도 장면 선택과 채점 예시가 동작해야 합니다.
-  await hand;
-  await p.locator('[data-scene]').nth(2).click();
-  assert.equal(await p.locator('.st-mark[stroke-dashoffset="0"]').count(), 20);
+  // 시험 중 사용하는 사진을 받지 않아도 첫 화면의 답안지는 독립적으로 그려집니다.
+  await p.waitForSelector('#stage #paper-note');
+  assert.equal(await p.locator('.answer-stroke[stroke-dashoffset="0.000"]').count(), 6);
+  assert.equal(await p.locator('#stage image,video,[data-scene]').count(), 0);
   resume();
   await p.waitForLoadState('load');
   await p.click('#offline summary');
@@ -97,7 +96,7 @@ try {
   await p.waitForFunction(() => !!navigator.serviceWorker.controller);
   assert.equal(videoRequests, 0, '직접 재생하기 전에 동영상을 내려받았습니다.');
   const range = await p.evaluate(async () => {
-    const url = '/media/practice-24.mp4';
+    const url = '/media/synthetic-range.mp4';
     await (await fetch(url)).arrayBuffer();
     const part = await fetch(url, { headers: { Range: 'bytes=32-47' } });
     return [part.status, part.headers.get('Content-Range'), (await part.arrayBuffer()).byteLength, !!await caches.match(url)];
@@ -132,7 +131,7 @@ try {
   await ctx.setOffline(true);
   assert.equal(await p.evaluate(() => navigator.onLine), false);
   await p.goto(base + 'intro.html?from=offline');
-  await p.waitForSelector('#stage .st-pen', { state: 'attached' });
+  await p.waitForSelector('#stage #sheet-pen', { state: 'attached' });
   await p.evaluate(async ({ photos, sounds }) => {
     await Promise.all(photos.map(src => { const img = new Image(); img.src = src + '?cached'; return img.decode(); }));
     const ac = new OfflineAudioContext(1, 1, 44100);
@@ -141,11 +140,11 @@ try {
       if (!res.ok || !(await ac.decodeAudioData(await res.arrayBuffer())).duration) throw Error(url);
     }
   }, { photos, sounds });
-  await p.locator('[data-scene]').nth(1).click();
-  assert.equal(await p.locator('.st-pen').getAttribute('opacity'), '1');
+  await p.locator('#stage-hold').click();
+  assert.equal(await p.locator('#stage-hold').getAttribute('data-action'), 'pause');
   assert.deepEqual(await versions(), snapshot(9));
   assert.deepEqual(errors, []);
-  console.log('MOTION OFFLINE OK · 이미지 지연, 효과음 복구, 영상 구간 요청, 오류 2종 거부, 재시도, 이전 버전 전환, 오프라인 디코딩');
+  console.log('MOTION OFFLINE OK · 정지 화면, 효과음 복구, 영상 구간 요청, 오류 2종 거부, 재시도, 이전 버전 전환, 오프라인 디코딩');
 } finally {
   resume();
   await browser.close();

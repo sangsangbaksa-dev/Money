@@ -178,7 +178,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/feat/study3.js` | 214 | register | lib/exam-record |
 | `views/feat/weekly.js` | 120 | register | lib/exam-record |
 | `views/goals.js` | 89 | goals | core/router, core/store, core/ui, lib/account-task, core/util, domain/model, widgets/stats, lib/exam-record |
-| `views/home.js` | 256 | home, nextStep, exams | lib/exam-record, core/router, core/store, core/ui, core/state, core/util, domain/model, exam/resume, lib/account, widgets/stats, domain/data, exam/draft, exam/setup, widgets/mascot3d |
+| `views/home.js` | 257 | home, nextStep, exams | lib/exam-record, core/router, core/store, core/ui, core/state, core/util, domain/model, exam/resume, lib/account, widgets/stats, domain/data, exam/draft, exam/setup, widgets/mascot3d |
 | `views/lap-compare.js` | 134 | lapReview | lib/exam-record, lib/note-record |
 | `views/noise.js` | 198 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/model, lib/noise, services/broadcast-panel, services/device, services/noise-mixer, services/sound, views/study, lib/account-task |
 | `views/notes.js` | 266 | notes, noteCard | lib/note-memo-recovery, lib/account-task, core/store, core/ui, core/util, domain/model, services/ai, services/followup, widgets/stats, exam/score, views/photo |

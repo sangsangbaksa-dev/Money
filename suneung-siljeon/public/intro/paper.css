@@ -1,0 +1,15 @@
+/* 하나의 연습 답안지를 종이 모서리까지 보이도록 배치합니다. */
+.stage-wrap{position:relative;min-width:0;width:100%;isolation:isolate}
+.stage{aspect-ratio:620/538;pointer-events:none}
+.stage svg{display:block;width:100%;height:auto;overflow:visible;font-family:inherit;letter-spacing:-.035em}
+#stage-hold{display:grid;place-items:center;position:absolute;right:0;bottom:0;width:44px;height:44px;color:var(--quiet);border-radius:50%}
+#stage-hold[hidden],#stage-hold[data-action=play] .pause,#stage-hold[data-action=pause] .play{display:none}
+#stage-hold::before{content:"";position:absolute;inset:6px;z-index:-1;border-radius:50%;border:1px solid var(--line);background:var(--page)}
+#stage-hold:hover,#stage-hold:focus-visible{color:var(--accent)}
+#stage-hold:hover::before,#stage-hold:focus-visible::before{border-color:currentColor}
+@media(max-width:739px){
+  .stage-wrap{width:min(100%,440px);justify-self:center}
+}
+@media(prefers-color-scheme:dark){.stage svg{filter:brightness(.92)}}
+@media(forced-colors:active){.stage svg{forced-color-adjust:none}}
+@media print{#stage-hold{display:none}}

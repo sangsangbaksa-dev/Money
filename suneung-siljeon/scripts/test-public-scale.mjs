@@ -42,17 +42,15 @@ try {
   }
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 800 });
-    const open = page.locator('#film-open');
-    await open.scrollIntoViewIfNeeded();
-    await open.click();
-    const close = page.locator('#film-close'), rect = await close.boundingBox();
-    assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= width, `영상 닫기 ${width}px`);
-    await close.click();
-    await page.waitForFunction(() => {
-      const button = document.getElementById('film-open'), box = button.getBoundingClientRect();
-      return !document.querySelector('#film-dialog').open && !history.state?.practiceFilm &&
-        document.activeElement === button && box.top >= 0 && box.bottom <= innerHeight;
-    });
+    const control = page.locator('#stage-hold');
+    await control.scrollIntoViewIfNeeded();
+    const rect = await control.boundingBox();
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= width && rect.height >= 44, `모션 버튼 ${width}px`);
+    const before = await control.getAttribute('data-action');
+    await control.press('Enter');
+    assert.notEqual(await control.getAttribute('data-action'), before);
+    assert.ok(await control.evaluate(el => el === document.activeElement));
+    await control.press('Space');
     assert.equal(new URL(page.url()).hash, '#consult');
   }
   await page.goto('http://localhost/academy.html#time');
@@ -63,5 +61,5 @@ try {
     assert.equal(over, 0, `학원 안내 ${width}px에서 ${over}px 초과`);
   }
   assert.deepEqual(errors, []);
-  console.log('PUBLIC SCALE OK · 최소 글자 28px, 시간표·상담표 18폭, 영상 닫기 3폭, 학원 안내 7폭');
+  console.log('PUBLIC SCALE OK · 최소 글자 28px, 시간표·상담표 18폭, 동작 멈춤 3폭, 학원 안내 7폭');
 } finally { await browser.close(); }
