@@ -298,6 +298,14 @@
   :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .actypes{gap:1.2mm;margin:1.5mm 0}
   :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acplan{gap:1.2mm}
   :is(.acpr.acone,.acpr .acone,#acpr1,#acall .acone) .acplan li{padding:1.2mm 3mm}
+  /* 기록이 많은 학생은 글자 크기를 유지하고 4주 계획을 두 열로 인쇄합니다. */
+  :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(6)){padding:0;margin:0;line-height:1.3}
+  :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(6)) .acplan{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(6)) .acplan li{align-content:start}
+  :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(6)) .actable :is(th,td){padding:.5mm 1.5mm}
+  :is(#acpr1,#acall .acone) .actable :is(th,td):not(:nth-child(2)){white-space:nowrap}
+  :is(#acpr1,#acall .acone):has(.actable tbody tr:nth-child(6)) .actypes{gap:.8mm}
+  #acnoteout{overflow-wrap:anywhere}
 }
 /* 채점: 엑셀 붙여 넣기 접는 칸과 아래 '모두 저장' 단추가 붙지 않게 */
 .acpaste{margin:4px 0 14px}.acpaste summary{cursor:pointer;padding:8px 0;color:var(--ink2)}.acpaste[open] .btn{margin-top:4px}

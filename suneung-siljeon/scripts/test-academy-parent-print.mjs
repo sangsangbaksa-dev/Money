@@ -23,26 +23,41 @@ try {
   await p.locator('[data-pr]').first().waitFor();
 
   // 예시 반의 원본을 건드리지 않고 같은 화면 모듈로 전체 인쇄와 연락처 표시까지 재현합니다.
-  const show = () => p.evaluate(async () => {
+  const show = dense => p.evaluate(async dense => {
     const { demoClass } = await import('/js/domain/academy-demo.js');
     const { parentListHtml, wireParent } = await import('/js/views/academy-parent.js');
     const { org, cls, roster, data } = demoClass();
+    if (dense) {
+      // 예시 반의 누락 행도 채워 8명 모두 시험 8회·유형 8개를 인쇄합니다.
+      const exam = data.exams[0], rows = Object.assign({}, ...Object.values(data.results));
+      const tags = ['순서 배열', '빈칸 추론', '요지', '제목', '어법', '어휘', '삽입 문장', '장문 독해'];
+      data.exams = Array.from({ length: 8 }, (_, i) => ({
+        ...exam, id: 'x' + i, exam_date: '2026-12-' + (10 + i),
+        title: i === 0 ? '학원내신맞춤준비점검'.repeat(6) : '제' + (i + 1) + '회 수능 모의고사',
+        tags: exam.tags.map((_, j) => tags[j % tags.length])
+      }));
+      data.results = Object.fromEntries(data.exams.map(x => [x.id, rows]));
+    }
     for (const student of roster) student.parent_contact = 'TEST-CONTACT';
     document.getElementById('app').innerHTML = parentListHtml(roster, data);
     wireParent({ org, cls, teacher: 'TEST-TEACHER' }, roster, data, () => {});
     return roster.length;
-  });
+  }, dense);
   let calls = 0;
-  for (const [width, colorScheme] of [[360, 'dark'], [1280, 'light']]) {
+  for (const [width, colorScheme, dense] of [[360, 'dark', false], [1280, 'light', false], [360, 'dark', true]]) {
     await p.setViewportSize({ width, height: 840 });
     await p.emulateMedia({ media: 'screen', colorScheme });
     for (const all of [false, true]) {
-      const size = await show(), count = all ? size : 1;
+      const size = await show(dense), count = all ? size : 1;
       await p.locator(all ? '#acprall' : '[data-pr="demo-s3"]').click();
       const target = all ? '#acall' : '#acpr1';
       const ink = p.locator(target);
       await ink.waitFor();
-      const note = '공유할 한마디입니다.';
+      const note = dense ? '공유지도내용'.repeat(50) : '공유할 한마디입니다.';
+      if (dense) {
+        assert.equal(await ink.locator('.actable tbody tr').count(), count * 8);
+        assert.equal(await ink.locator('.actype').count(), count * 8);
+      }
       if (all) assert.match(await p.locator('#app').innerText(), /원장님 보고용/);
       else {
         assert.match(await p.locator('#app').innerText(), /선생님 전용[\s\S]+TEST-CONTACT/);
@@ -51,7 +66,7 @@ try {
       }
 
       for (const viaApp of [false, true]) {
-        const label = `${width} ${colorScheme} · ${target} · ${viaApp ? '앱' : '브라우저'}`;
+        const label = `${width} ${colorScheme} ${dense ? '8회' : '예시'} · ${target} · ${viaApp ? '앱' : '브라우저'}`;
         await p.evaluate(async () => (await import('/js/core/ui.js')).toast('TEST-TOAST'));
         if (viaApp) {
           await p.locator('#acprp').click();
@@ -79,7 +94,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('ACADEMY PARENT PRINT OK · 앱·브라우저 인쇄 8건, 학생별 세로 A4, 상담 힌트·연락처·반 요약 제외');
+  console.log('ACADEMY PARENT PRINT OK · 앱·브라우저 인쇄 12건, 학생별 세로 A4, 상담 힌트·연락처·반 요약 제외');
 } finally {
   await browser.close();
 }
