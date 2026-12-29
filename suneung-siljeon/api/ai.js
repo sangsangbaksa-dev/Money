@@ -1,5 +1,6 @@
 // 수능실전 AI 서버 함수. OPENAI_API_KEY는 서버 환경 변수로만 받습니다.
 import { chatModel, requestAnswer } from './_openai.js';
+import { paperStudyJob, cleanPaperStudy } from './_paperstudy.js';
 import { workbookJob, cleanWorkbook } from './_workbook.js';
 import { createHash } from 'node:crypto';
 import {isIP} from 'node:net';
@@ -14,7 +15,8 @@ import { TIME_RULE, areaNote, dropEcho, fixEnd, fixPlanDays, minText, ordinal, p
 export { cleanScan } from './_scan.js';
 export { CRISIS_RE } from './_tools.js';
 // 최초 배포는 소규모 연습용입니다. 이 수치는 서버 인스턴스별 횟수이며 비용의 상한이 아닙니다.
-const WORKBOOK = new Set(['readset','tutor','variant']);
+const PAPER_STUDY = new Set(['paperread','papertutor','papervariant']);
+const WORKBOOK = new Set([...PAPER_STUDY,'readset','tutor','variant']);
 const SIGN_IN = process.env.AI_ALLOW_GUEST !== '1';
 const PER_USER = +process.env.AI_PER_USER || 10;
 const DAILY_CAP = +process.env.AI_DAILY_CAP || 60;
@@ -127,6 +129,7 @@ const daysOf = p => (p.days != null && p.days !== '' && Number.isFinite(+p.days)
 // "41~45번 20%" 같은 구간 이름에서 마지막 문항 번호
 const lastQ = bins => Math.max(0, ...(Array.isArray(bins) ? bins : []).map(b => +(/~\s*(\d+)번/.exec(String(b))?.[1] || 0)));
 export function build(kind, p) {
+  if (PAPER_STUDY.has(kind)) return paperStudyJob(kind,p);
   if (WORKBOOK.has(kind)) return workbookJob(kind,p);
   if (Object.hasOwn(MORE_EMPTY, kind)) return buildMore(kind, p);
   if (Object.hasOwn(AI_EMPTY, kind)) return buildTools(kind, p);
@@ -215,6 +218,7 @@ const END_ERR = {
 };
 // JSON으로 받은 답을 kind마다 화면이 쓰는 모양으로 바꿔요. { out } 또는 { error }
 function shape(kind, o, p) {
+  if (PAPER_STUDY.has(kind)) return cleanPaperStudy(kind,o,p);
   if (WORKBOOK.has(kind)) return cleanWorkbook(kind,o,p);
   if (kind === 'omrscan') { const out = cleanScan(o, p.keyOnly); return out.questions.length ? { out } : { error: 'AI가 문항을 찾지 못했습니다. 더 선명한 사진으로 다시 올려 주세요' }; }
   if (kind === 'lesson') return cleanLesson(o, p);
@@ -245,7 +249,7 @@ function polish(kind, text, p) {
 // AI 답 하나를 정리해요: { out } 보낼 답 · { error, code } 실패 · again 다시 부르면 나아질 답 · why 풀이와 정답이 어긋난 까닭 · ans 풀이의 정답 · item 검산할 연습 문제(_practice.js의 prove)
 export function settle(kind, a, p, job) {
   const cut = a.end === 'cut';
-  if (!a.text) return { error: END_ERR[a.end] || END_ERR.empty, code: a.end === 'blocked' ? 422 : 502, again: cut || a.end === 'copy' };
+  if (!a.text) return { error: END_ERR[a.end] || END_ERR.empty, code: a.end === 'blocked' ? 422 : 502, again: !WORKBOOK.has(kind) && (cut || a.end === 'copy') };
   if (job.json) {
     // 시험지 OMR은 뒤쪽 문항이 조용히 빠지면 안 돼서 잘린 답을 쓰지 않아요
     const o = cut && (kind === 'omrscan'||WORKBOOK.has(kind)) ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] || '문항을 확인하지 못했습니다. 한 문제씩 나누어 올려 주세요.' };
@@ -278,7 +282,7 @@ export default async function handler(req, res) {
   if (typeof kind !== 'string' || !/^[a-z][a-z0-9-]{0,29}$/.test(kind)) return res.status(400).json({ error: '알 수 없는 요청입니다' });
   const payload = body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload) ? body.payload : {};
   const MODEL = chatModel(kind);
-  const fileInput = kind === 'omrscan' || kind === 'readset' && payload.files != null;
+  const fileInput = PAPER_STUDY.has(kind) || kind === 'omrscan' || kind === 'readset' && payload.files != null;
   if ((!fileInput && payload.files != null) || ((kind === 'omrscan' || WORKBOOK.has(kind)) && payload.image != null)) {
     return res.status(400).json({error:'요청 형식에 맞지 않는 파일입니다'});
   }
@@ -332,7 +336,7 @@ export default async function handler(req, res) {
   if(privateInput)me??=await whoIs(req);
   const guestId=typeof uid==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(uid)?uid:null;
   const scope=privateInput?(me?.id?['user',me.id]:!me?.lost&&guestId&&isIP(ip)?['guest',guestId,ip]:null):null;
-  const ck=kind==='mental'||kind==='readset'||privateInput&&!scope?null:createHash('sha256').update(JSON.stringify([MODEL,kind,scope,keyPayload])).digest('hex');
+  const ck=kind==='mental'||kind==='readset'||kind==='paperread'||privateInput&&!scope?null:createHash('sha256').update(JSON.stringify([MODEL,kind,scope,keyPayload])).digest('hex');
   const cached = memoGet(ck);
   if (cached) return res.status(200).json({ ...cached, cached: true });
   me??=await whoIs(req);

@@ -5,7 +5,7 @@ import { SYSTEM } from './_voice.js';
 
 const endpoint = 'https://api.openai.com/v1/responses';
 const ROOM = { '': 0, low: 3000, medium: 6000 };
-const complex = new Set(['tutor','variant','photosolve','similar','explain','quiz','retest','misread','essay']);
+const complex = new Set(['tutor','variant','papertutor','papervariant','photosolve','similar','explain','quiz','retest','misread','essay']);
 const models = new Set(['gpt-6-luna','gpt-6.1-terra','gpt-6.2-sol','gpt-6.3-astra']);
 export function chatModel(kind = '') {
   const solve = complex.has(kind);

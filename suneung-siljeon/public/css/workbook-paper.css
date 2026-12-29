@@ -1,0 +1,66 @@
+/* 문제지 읽기. 넓은 화면에서는 원본이 왼쪽에 남아 있어 답을 고치는 동안도 대조할 수 있습니다. */
+.wb-shell.wp-wide{width:min(100%,1120px);scroll-margin-top:72px}
+.wp-add,.wp-add [data-choose],.wp-right,.wp-options,.wp-drafts,.wp-confirm,.wp-row details[open]{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0
+}
+.wp-add .wb-section-title{margin:0}
+.wp-add [data-choose]{gap:20px}
+.wp-add [data-choose]>p:first-child{font-size:16px;color:var(--ink);line-height:1.7}
+.wp-add [data-choose]>.wb-file{padding:clamp(30px,6vw,60px) 18px;background:var(--rail);border:1px dashed var(--line)}
+.wp-add [data-choose]>.wb-file:is(:hover,:focus-within,.wp-drag){border-color:var(--acc);background:var(--accl)}
+.wp-add [data-choose]>.wb-file .ic{height:34px;width:34px}
+.wp-add [data-choose]>.link{justify-self:center;font-size:15px}
+.wp-grid{display:grid;gap:clamp(20px,2.4vw,32px);grid-template-columns:minmax(0,1.2fr) minmax(282px,1fr);align-items:start}
+.wp-grid [data-original]{min-width:0;position:sticky;top:72px}
+.wp-grid :is(.wb-problem,.wp-right){min-width:0}
+.wp-frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;scroll-margin-top:74px}
+.wp-bar,.wp-split,.wp-progress,.wp-line,.wp-line label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wp-split,.wp-line{justify-content:space-between}
+.wp-split [role=status]{font-size:14px;color:var(--ink2)}
+.wp-bar{gap:0 5px;background:var(--rail);padding:4px 7px;border-bottom:1px solid var(--line);justify-content:center}
+.wp-bar button{font-size:24px;min-height:42px;min-width:42px;line-height:1;color:var(--ink);border-radius:8px}
+.wp-bar button:not(:disabled):hover{background:var(--card)}
+.wp-bar button:disabled{opacity:.35;cursor:default}
+.wp-bar .link,.wp-line .link{font-size:14px;color:var(--acc);font-weight:630;min-width:44px}
+.wp-bar [data-page-zoom]{margin-left:auto}
+.wp-bar [data-page-count]{font-size:14px;font-variant-numeric:tabular-nums;font-weight:640}
+.wp-scroll{background:white;color:#27344b;max-height:calc(100dvh - 220px);min-height:130px;overflow:auto;overscroll-behavior:contain;outline-offset:-3px}
+.wp-scroll canvas{max-width:none;display:block;height:auto;background:white}
+.wp-grid .wp-context{margin:12px 0 0;font-size:14px;font-weight:520}
+.wp-attach{position:relative;display:inline-flex;min-height:44px;align-items:center;color:var(--acc)}
+.wp-attach input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%;width:100%;margin:0}
+.wp-attach:focus-within{box-shadow:var(--ring)}
+.wp-grid [data-warn]:not(:empty){color:var(--bad);padding-top:10px}
+.wp-right p:empty,.wp-drafts p:empty{display:none}
+.wp-right .wp-device{padding-top:14px;border-top:1px solid var(--line);line-height:1.6}
+.wp-progress progress{flex:1;min-width:70px;height:9px;accent-color:var(--accbtn)}
+.wp-grid .wb-fields-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wp-drafts{padding-top:20px;border-top:1px solid var(--line);gap:12px}
+.wp-drafts h2{font-size:19px}
+.wp-drafts textarea[name=keys]{min-height:68px}
+.wp-row{padding:12px 0 6px;border-top:1px solid var(--line)}
+.wp-line label input[name=key]{width:5.6em;max-width:100%;margin-top:0;text-align:center;font-weight:680}
+.wp-row summary{font-size:14px;font-weight:520;line-height:1.5;overflow-wrap:anywhere}
+.wp-row summary strong{font-size:13px;font-weight:640;color:var(--warn);margin-right:3px}
+.wp-row details[open]{padding-bottom:16px;gap:12px}
+.wp-row details[open] summary{padding-bottom:0}
+.wp-row.wp-muted summary{opacity:.68}
+.wp-confirm{padding-top:18px;border-top:1px solid var(--line);gap:12px}
+.wp-confirm .wb-choose{min-height:34px}
+.wp-frame,[data-verify],.wp-row,.wp-options input,.wp-confirm,.wp-right h2{scroll-margin-block:82px}
+@media(max-width:880px){
+  .wp-grid{grid-template-columns:minmax(0,1fr);gap:20px}
+  .wp-grid [data-original]{position:static}
+  .wp-scroll{max-height:37dvh;overscroll-behavior:auto}
+  .wp-frame{scroll-margin-block:76px}
+  .wp-grid.wp-solve .wp-scroll{max-height:40dvh}
+}
+@media(max-width:450px){
+  .wp-add [data-choose]>.wb-file{padding:32px 12px}
+  .wp-add [data-choose]>p:first-child{font-size:15px}
+  .wp-line{gap:4px 8px}
+  .wp-line label{gap:6px}
+  .wp-line label input[name=key]{width:4.1em;padding:9px 6px}
+  .wp-bar button{min-width:39px}
+  .wp-bar{padding:2px 4px;gap:3px}
+}

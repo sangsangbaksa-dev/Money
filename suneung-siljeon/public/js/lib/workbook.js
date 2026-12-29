@@ -1,4 +1,4 @@
-// 업로드한 파일은 보관하지 않습니다. 사용자가 확인한 문항과 각 문항의 연습 기록만 다룹니다.
+// 시험지 원본은 이 기기에서만 보관합니다. 문제집에는 확인한 문항과 원본의 쪽 번호만 연결합니다.
 import { validDay } from './calendar-day.js';
 
 export const MAX_QUESTIONS = 250;
@@ -39,8 +39,16 @@ export function newQuestion(raw, {id, subject, day, parentId = ''}) {
     due:day, tries:0, misses:0, stage:0, history:[], version:1, explanation:line(raw.explanation,2000), memo:'' };
 }
 
+export function validPaperLink(p) {
+  return p && typeof p==='object' && /^wb-[a-f0-9]{48}$/.test(p.id) && typeof p.id==='string' &&
+    Object.keys(p).every(k=>['id','n','page','pages','title'].includes(k)) &&
+    natural(p.page) && p.page>=1 && natural(p.pages) && p.page<=p.pages &&
+    natural(p.n) && p.n>=1 && p.n<=100 &&
+    typeof p.title==='string' && p.title.trim().length>0 && p.title.length<=60;
+}
+
 export function validQuestion(item) {
-  return !!item && idOf(item.id) && (!item.parentId || (idOf(item.parentId) && item.parentId !== item.id)) &&
+  return !!item && idOf(item.id) && (item.paper===undefined || validPaperLink(item.paper)) && (!item.parentId || (idOf(item.parentId) && item.parentId !== item.id)) &&
     typeof item.subject === 'string' && item.subject.length <= 24 && Array.isArray(item.choices) &&
     typeof item.concept === 'string' && item.concept.length <= 80 &&
     !questionFields(item).error && questionFields(item).answer === item.answer && validDay(item.created) && (item.due === '' || validDay(item.due)) &&

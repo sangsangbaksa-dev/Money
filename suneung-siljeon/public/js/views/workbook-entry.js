@@ -8,8 +8,8 @@ export function workbookEntry(from='home') {
   const lead=from==='notes' && wrong.length ? '다시 풀 문제 ' + wrong.length + '개' : '내 문제집';
   const text=invalid?'기록 확인하기':wrong.length ? '틀린 문제를 맞힐 때까지 다시 풀어요' :
     due.length ? '오늘 풀 문제 ' + due.length + '개' : items.length ? '저장한 문제 '+items.length+'개' :
-      '문제를 올리고 틀린 문항만 다시 풀어 보세요.';
+      '문제지 PDF를 올려 틀린 문제만 다시 풀어 보세요.';
   return `<button class="wb-entry" type="button" data-go="workbook">
     ${icon('notes')}<span><strong>${lead}</strong><small>${esc(text)}</small></span>
-    <b>${items.length||invalid?'열기':'문제 올리기'}</b></button>`;
+    <b>${items.length||invalid?'열기':'PDF 올리기'}</b></button>`;
 }

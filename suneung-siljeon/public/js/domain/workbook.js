@@ -38,9 +38,9 @@ async function changeBook(change) {
   } catch { return {error:'문제를 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'}; }
 }
 
-export function saveQuestions(raw, subject, origin) {
+export function saveQuestions(raw, subject, origin, paper) {
   return changeBook(items=>{
-    if (!raw.length || raw.length>8) return {error:'한 번에 1~8문항을 저장할 수 있습니다.'};
+    if (!raw.length || raw.length>(paper?100:8)) return {error:paper?'문제지 한 부에 1~100문항을 담을 수 있습니다.':'한 번에 1~8문항을 저장할 수 있습니다.'};
     if (items.length+raw.length>MAX_QUESTIONS) return {error:`문제집에 최대 ${MAX_QUESTIONS}문항까지 보관할 수 있습니다. 먼저 문제를 정리해 주세요.`};
     if (origin && !items.some(q=>q.id===origin.id && JSON.stringify(q)===JSON.stringify(origin))) return {error:conflict};
     const saved=[];
@@ -48,7 +48,13 @@ export function saveQuestions(raw, subject, origin) {
       const id=globalThis.crypto?.randomUUID?.() || 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2);
       const made=newQuestion(q,{id,subject,day:today(),parentId:origin?.id || ''});
       if (made.error) return made;
-      const duplicate=[...items,...saved].find(x=>x.subject===made.subject && x.prompt===made.prompt && JSON.stringify(x.choices)===JSON.stringify(made.choices));
+      if(paper) {
+        if ([...items,...saved].some(x=>x.paper?.id===paper.id && x.paper.n===q.n)) {
+          return {error:`이 문제지의 ${q.n}번은 이미 있습니다. 중복된 번호를 확인하거나 선택에서 빼 주세요.`};
+        }
+        made.paper={id:paper.id,pages:paper.pages,title:paper.title,page:q.page,n:q.n};
+      }
+      const duplicate=!paper && [...items,...saved].find(x=>x.subject===made.subject && x.prompt===made.prompt && JSON.stringify(x.choices)===JSON.stringify(made.choices));
       if (duplicate) return {error:origin?'이 문제는 이미 있습니다. 다른 변형 문제를 요청해 주세요.':'같은 문제가 두 번 들어갔거나 이미 문제집에 있습니다. 중복된 문항을 빼 주세요.'};
       saved.push(made);
     }

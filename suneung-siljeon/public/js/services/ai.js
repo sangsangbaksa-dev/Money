@@ -140,7 +140,31 @@ async function withRequestLock(proof,signal,run){
     throw e;
   }
 }
-export async function askAI(kind, payload, btn) {
+// 한 번 고른 문제지의 명시된 범위에만 적용합니다. 동의나 파일을 다음 실행으로 넘기지 않습니다.
+const pdfRead = Symbol('pdf-read');
+export const PAGES_PER_READ = 4;
+export async function readExamRange({first,last,total,subject,signal,render,complete}) {
+  const guard=accountGuard(), actor=acct.currentUser()?.id ?? null;
+  const live=()=>!signal.aborted && guard() && (acct.currentUser()?.id ?? null)===actor;
+  if (![first,last,total].every(Number.isSafeInteger)||first<1||last<first||last>total||!live())return false;
+  const count=Math.ceil((last-first+1)/PAGES_PER_READ);
+  if (!count || count>aiLeft())return false;
+  if (!await aiNotice.confirm('paperread',{first,last,count,subject},signal)||!live())return false;
+  for (let startPage=first; startPage<=last; startPage+=PAGES_PER_READ) {
+    if (!live() || !aiLeft())return false;
+    const end=Math.min(last,startPage+PAGES_PER_READ-1);
+    const files=await render(startPage,end);
+    if (!live() || files.length!==end-startPage+1)return false;
+    const reply=await askAI('paperread',{subject,startPage,totalPages:total,files},null,{[pdfRead]:true,signal});
+    if (!live() || !Array.isArray(reply?.questions))return false;
+    if (complete(reply,startPage,end)===false)return false;
+  }
+  return true;
+}
+
+export async function askAI(kind, payload, btn, scope) {
+  const batch=kind==='paperread' && scope?.[pdfRead]===true;
+  if(kind==='paperread'&&!batch || scope?.signal?.aborted)return null;
   const guard = accountGuard(), actor = acct.currentUser()?.id ?? null, owner=accountOwnerTag();
   let invalidated=false;
   const current = () => !invalidated&&guard() && (acct.currentUser()?.id ?? null) === actor;
@@ -153,6 +177,8 @@ export async function askAI(kind, payload, btn) {
   const cancel = e => { if(e?.type==='storage'&&(e.key===null||e.key==='md.owner'&&e.oldValue!==e.newValue))invalidated=true; if (!current()) { controller?.abort(); thought(true); } };
   for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.addEventListener?.(event, cancel);
   const signal=controller?.signal;
+  const abortScope=()=>controller?.abort();
+  scope?.signal?.addEventListener('abort',abortScope,{once:true});
   let timeout = setTimeout(() => controller?.abort(), 30000);
   const checkLive=()=>{if(signal?.aborted)throw abortError();return current();};
   let proof=null;
@@ -168,10 +194,10 @@ export async function askAI(kind, payload, btn) {
     }
     clearTimeout(timeout);
     timeout = setTimeout(() => controller?.abort(), 180000);
-    if (!await interruptible(aiNotice.confirm(kind,snapshot,signal),signal) || !checkLive()) return null;
+    if ((!batch && !await interruptible(aiNotice.confirm(kind,snapshot,signal),signal)) || !checkLive()) return null;
     clearTimeout(timeout);
     timeout = setTimeout(() => controller?.abort(), 30000);
-    thought = thinkStart();
+    if (!batch) thought = thinkStart();
     const tk = await interruptible(acct.accessToken(),signal);
     if (!checkLive()) return null;
     const headers = { 'x-md-ai':'openai-v1', 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) };
@@ -228,14 +254,14 @@ export async function askAI(kind, payload, btn) {
     return j;
   };
   try {
-    proof=kind==='mental'||kind==='readset'?null:await interruptible(requestProof(kind,serialized,owner,actor),signal);
+    proof=kind==='mental'||kind==='readset'||batch?null:await interruptible(requestProof(kind,serialized,owner,actor),signal);
     if(!checkLive())return null;
     const hit=cachedReply(ck,proof),j=hit??await withRequestLock(proof,signal,network);
     if(!j||!current())return null;
     ok = true; await thought();
     return current() ? j : null;
   } catch (e) {
-    if (!current()) return null;
+    if (!current() || scope?.signal?.aborted) return null;
     // 비행기 모드·와이파이 끊김이면 "잠시 뒤"가 아니라 연결부터 하라고 알려 줘요 (오늘 횟수는 쓰지 않았어요)
     const offline = !e.http && e.message !== 'off' && typeof navigator !== 'undefined' && navigator.onLine === false;
     toast(e.http ? e.message : e.message === 'off' ? '실전쌤은 배포된 웹사이트 버전에서 사용할 수 있습니다' : offline ? '인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 눌러 주세요' : '지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요');
@@ -243,6 +269,7 @@ export async function askAI(kind, payload, btn) {
   } finally {
     clearTimeout(timeout);
     for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.removeEventListener?.(event, cancel);
+    scope?.signal?.removeEventListener('abort',abortScope);
     if (current()) refreshLeft();
     if (!ok) thought(!current());
     if (btn) { btn.disabled = false; btn.innerHTML = label; }

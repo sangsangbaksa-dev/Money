@@ -77,7 +77,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `domain/migrate.js` | 50 | migrateOld | core/store, domain/data, domain/model |
 | `domain/model.js` | 253 | num, isObj, recs, statSkip, isSkipped, statRecs, setSkip, goalsData, STUDY_MAX, studyLog, wrongItems, currentWrongItem, wrongSummary, readNote, writeNote, setNote, FOCUS_SEC, focusSec, runDays, studyFocusExpired, setStudyFocusFinalizer, otherTimer, newTimerId, timerRowId, unrecordedRunDays, focusDays, liveStudyRows, runningSec, studyEvidence, studyCoverage, studyActivityRows, dayTotals, studyToday, week, todos, todayTodos, setTodayTodos, carryTodos, lastPace, setMemo, revive, setGrade, photoNotes, addPhotoNote, setPhotoNote, delPhotoNote, naesinOpen | lib/study-ledger, lib/calendar-day, core/store, core/util, domain/photo, lib/exam-record, lib/note-record, lib/pomo-clock |
 | `domain/photo.js` | 87 | PHOTO_SUBJECT, PHOTO_MAX, NOT_READ, isChoiceAns, normPhotoAns, parsePhoto, cleanPhotoNotes | lib/calendar-day |
-| `domain/workbook.js` | 71 | repeatMisses, setRepeat, workbookData, saveQuestions, updateQuestion | core/store, core/util, lib/account-task, lib/workbook |
+| `domain/workbook.js` | 77 | repeatMisses, setRepeat, workbookData, saveQuestions, updateQuestion | core/store, core/util, lib/account-task, lib/workbook |
 | `exam/candidate.js` | 128 | eightDigits, writtenDigits, ID_DIGITS, practicedIdentity, candidateIssues, inspectCandidate, identityGaps, fillCandidate, hasForm, bindWrittenId | - |
 | `exam/coach.js` | 56 | coachCard, coachPayload, bindCoach | core/store, core/ui, core/util, core/state, domain/model, services/ai |
 | `exam/draft.js` | 264 | newRecordId, gradeRecoveries, rememberGradeRecovery, clearGradeRecovery, paintGradeRecoveries, pendingRun, ownRun, readDraft, flagDraftProblem, hasDraftProblem, canExportDraftProblem, exportDraftProblem, canStart, startOwner, isCurrent, draftAtRisk, draftWarningMarkup, paintDraftWarning, bindDraftWarning, saveRun | lib/exam-record, exam/grade-commit, core/state, core/store, core/ui, lib/account, lib/sync-kv, lib/account-task |
@@ -93,7 +93,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `exam/reflect.js` | 60 | reflectPayload, saveReflect, bindReflect | core/ui, core/util, domain/model, lib/account-task, services/ai |
 | `exam/result-card.js` | 94 | resultCard | core/util, core/router, lib/account-task, lib/exam-record, lib/sharecard |
 | `exam/resume.js` | 199 | hasNext, ungraded, restoreRun, resumeState, resumeCard, bindResume | lib/calendar-day, exam/candidate, lib/paper, core/router, lib/exam-record, exam/grade-commit, core/state, core/ui, core/store, core/util, domain/data, exam/draft, exam/scan, exam/timing, lib/account-task |
-| `exam/scan.js` | 231 | storedCustomExams, customExams, SCAN_MAX, shrinkScan, fileB64, packScan, scanDraft, omrscan, drawReview | core/store, core/ui, core/util, domain/model, lib/paper, services/ai, exam/paperfiles, exam/score, exam/session, exam/draft, exam/resume, lib/account-task, lib/custom-exam, lib/exam-record |
+| `exam/scan.js` | 237 | storedCustomExams, customExams, SCAN_MAX, shrinkScan, fileB64, packScan, scanDraft, omrscan, drawReview | core/store, core/ui, core/util, domain/model, lib/paper, services/ai, exam/paperfiles, exam/score, exam/session, exam/draft, exam/resume, lib/account-task, lib/custom-exam, lib/exam-record |
 | `exam/score-file.js` | 82 | keySourceMarkup, keyTable, bindKeySource | core/util, core/ui, services/ai, exam/scan, lib/exam-record, exam/candidate |
 | `exam/score-input.js` | 127 | bindBulk, padMarkup, bindPad, wrongPickMarkup, bindWrongPick | domain/answer-key, lib/exam-record |
 | `exam/score.js` | 702 | myAnswer, score, pace, qtimes, slowest, qtView, examExtras, fold, resultView | exam/timing, lib/note-memo-recovery, exam/grade-commit, core/router, core/motion, core/state, core/store, core/ui, core/util, exam/score-input, exam/score-file, domain/answer-key, domain/data, lib/exam-record, domain/model, services/ai, lib/account, lib/note-record, widgets/stats, exam/omr, exam/session, exam/resume, exam/draft, exam/coach, exam/reflect, exam/next-date, lib/account-task |
@@ -133,10 +133,11 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/sharecard.js` | 110 | makeResultCard | lib/qr, lib/exam-record, lib/calendar-day |
 | `lib/study-ledger.js` | 50 | rawStudyLedger, studyLedgerIdentity, studyLedgerShape, appendStudyLedger, validStudyLedgerRow, studyLedgerEvidence | - |
 | `lib/sync-kv.js` | 142 | CACHE_KEY, putLocal, decide, mergeStamp, SyncConflict, writeKvRows, writeRecordRows, syncKv | lib/merge-kv |
-| `lib/workbook.js` | 90 | MAX_QUESTIONS, SPACING, answerMatches, questionFields, newQuestion, validQuestion, validBook, recordTry, needsRetry, dueToday, orderDue, rotateQueue | lib/calendar-day |
+| `lib/workbook-paper.js` | 81 | openWorkbookPdf, pageFiles, imageOfQuestion, answerKey | lib/paper |
+| `lib/workbook.js` | 98 | MAX_QUESTIONS, SPACING, answerMatches, questionFields, newQuestion, validPaperLink, validQuestion, validBook, recordTry, needsRetry, dueToday, orderDue, rotateQueue | lib/calendar-day |
 | `main.js` | 295 | - | core/router, core/entry, core/origin-move, lib/account-task, core/state, core/store, core/theme, core/ui, core/util, domain/model, services/ai, widgets/stats, lib/exam-record, views/exam-compare, widgets/stats-parts, domain/migrate, lib/account, views/workbook, exam/scan, exam/score, exam/resume, exam/session, lib/noise, exam/draft, exam/setup, views/account, views/ai-hub, views/course, views/cards, views/card-library, views/goals, views/feat/ai, views/feat/ai2, views/feat/exam, views/feat/exam2, views/feat/life, views/feat/life2, views/feat/study, views/feat/learn, views/feat/study2, views/feat/weekly, views/feat/study3, views/home, views/noise, views/notes, views/plus, views/print, views/records, views/report, views/study, views/tools, views/welcome |
-| `services/ai-notice.js` | 67 | aiNotice | core/ui |
-| `services/ai.js` | 261 | AI_LIMIT, plusState, isPlus, aiCap, capHits, paywall, aiReset, aiUsed, capMsg, uid, aiLeft, followHint, refreshLeft, hash, aiKey, THINK_MS, MK, thinkStart, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task, services/ai-notice |
+| `services/ai-notice.js` | 69 | aiNotice | core/ui |
+| `services/ai.js` | 288 | AI_LIMIT, plusState, isPlus, aiCap, capHits, paywall, aiReset, aiUsed, capMsg, uid, aiLeft, followHint, refreshLeft, hash, aiKey, THINK_MS, MK, thinkStart, PAGES_PER_READ, readExamRange, askAI, shrinkImage, IMG, aiBtn | core/router, core/store, core/ui, core/util, domain/model, lib/account, lib/account-task, services/ai-notice |
 | `services/broadcast-panel.js` | 322 | mountBroadcast | core/router, core/ui, lib/broadcast, lib/exam-audio, lib/exam-recordings, lib/noise, domain/data, services/sound |
 | `services/device.js` | 36 | keepAwake, wakeLockState | - |
 | `services/followup.js` | 44 | FOLLOW_MAX, followPayload, followBox | core/ui, core/util, lib/account-task, services/ai |
@@ -194,10 +195,13 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/study.js` | 321 | tabTitle, STUDY_SUBS, askCardHTML, planRecentScores, runPlan, bindAsk, study, noiseOn, addStudy, finishStudyTimer, saveStudy, studyFocusCheck | views/workbook-entry, lib/study-ledger, lib/exam-record, core/router, core/state, core/store, core/ui, core/util, domain/data, domain/model, lib/noise, services/ai, services/followup, services/sound, views/cards, widgets/stats, lib/account-task, views/photo |
 | `views/tools.js` | 116 | addTool, findTools, tools | core/store, core/ui, core/util |
 | `views/welcome.js` | 65 | welcome | core/store, core/util, core/ui, domain/data, lib/account, services/ai |
-| `views/workbook-add.js` | 154 | addToWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, exam/scan, services/ai |
+| `views/workbook-add.js` | 153 | addToWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, exam/scan, services/ai |
 | `views/workbook-entry.js` | 16 | workbookEntry | domain/workbook, core/ui, core/util |
-| `views/workbook-solve.js` | 173 | solveWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, services/ai |
-| `views/workbook.js` | 117 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-add, views/workbook-solve |
+| `views/workbook-original.js` | 129 | closeOriginal, originalViewer, questionSource | core/router, core/ui, lib/paper, lib/workbook-paper, services/ai |
+| `views/workbook-paper.js` | 186 | addExamPDF | core/ui, lib/account-task, lib/paper, lib/workbook-paper, domain/workbook, services/ai, views/workbook-original, views/workbook-verify |
+| `views/workbook-solve.js` | 184 | solveWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-original, services/ai |
+| `views/workbook-verify.js` | 149 | verifyPages | core/util, lib/workbook, lib/workbook-paper |
+| `views/workbook.js` | 133 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-add, views/workbook-paper, views/workbook-original, lib/paper, views/workbook-solve |
 | `widgets/mascot3d.js` | 84 | can3d, mascot3d | - |
 | `widgets/penguin.js` | 93 | buildPenguin | - |
 | `widgets/proctor.js` | 73 | visitSeconds, signStart, signature, signingHand, signAt, restoreVisit, showVisit | - |

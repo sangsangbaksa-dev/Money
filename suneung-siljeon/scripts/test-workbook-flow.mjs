@@ -59,11 +59,12 @@ try {
     const next=async()=>{await $('[data-next]').click();await $('.wb-prompt').waitFor();};
     await page.goto('http://localhost/#home');
     await $('.wb-entry').click();
+    await $('[data-single]').click();
     await $('.wb-add').waitFor();
     await snap('new');
     const old=await page.evaluate(()=>[localStorage.getItem('md.notes'),localStorage.getItem('md.records')]);
     await $('input[name=subject]').fill('수학');
-    const file={name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.3\n%%EOF')};
+    const file={name:'synthetic.png',mimeType:'image/png',buffer:await page.screenshot({clip:{x:0,y:0,width:48,height:48}})};
     await $('.wb-file input').setInputFiles(file);
     await $('[data-read]').click();
     await $('.ai-transfer [data-cancel]').click();
@@ -74,8 +75,8 @@ try {
     await approve();
     await $('.wb-fields').first().waitFor();
     assert.equal(await $('.wb-fields').count(),2);
-    assert.equal(requests[0][1].files[0].mime,'application/pdf');
-    assert.ok(!JSON.stringify(requests[0]).includes('synthetic.pdf'));
+    assert.equal(requests[0][1].files[0].mime,'image/jpeg');
+    assert.ok(!JSON.stringify(requests[0]).includes('synthetic.png'));
     assert.equal(await $('.wb-caution').count(),2);
     await snap('review');
     await $('.wb-fields input[name=answer]').last().fill('');

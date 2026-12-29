@@ -3,6 +3,7 @@ import { askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
 import { needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
 import { repeatMisses, saveQuestions, updateQuestion, workbookData } from '../domain/workbook.js';
+import { questionSource, closeOriginal } from './workbook-original.js';
 import { askAI } from '../services/ai.js';
 
 const label = (item, answer) => item.choices.length ? `${answer}번 · ${item.choices[+answer-1]||''}` : answer;
@@ -46,7 +47,11 @@ export function solveWorkbook(host, ids, back) {
   const error=s=>{const el=find('.wb-error'); if(el)el.textContent=s;};
   const lock=on=>{
     busy=on;
-    for (const el of host.querySelectorAll('button, input, textarea')) el.disabled=on;
+    for (const el of host.querySelectorAll('button, input, textarea')) {
+      if(el.closest('[data-original]'))continue;
+      if(on){if(!el.disabled){el.disabled=true;el.dataset.busy='';}}
+      else if(el.hasAttribute('data-busy')){el.disabled=false;delete el.dataset.busy;}
+    }
   };
   const focus=(el,scroll=true)=>{
     el.focus({preventScroll:true});
@@ -66,25 +71,31 @@ export function solveWorkbook(host, ids, back) {
   }
   function render() {
     if (!live()) return;
+    closeOriginal();
+    host.classList.remove('wp-wide');
     const {items}=workbookData();
     queue=queue.filter(id=>items.some(q=>q.id===id));
     if (!queue.length) return finish();
     let item=items.find(q=>q.id===queue[0]);
     const parent=items.find(q=>q.id===item.parentId);
+    host.classList.toggle('wp-wide',!!item.paper);
     host.innerHTML=`<div class="wb-section-title">
       <p>${item.parentId?'변형 문제':needsRetry(item)?'오답 다시 풀기':item.tries?'복습':'처음 푸는 문제'} · 남은 문제 ${queue.length}개</p>
       <button type="button" class="link" data-list>목록으로</button></div>
+      ${item.paper?'<div class="wp-grid wp-solve"><div data-original></div>':''}
       <section class="wb-problem">
-        <p class="wb-topic">${esc([item.subject,item.concept].filter(Boolean).join(' · '))}</p>
-        <h2 class="wb-prompt" tabindex="-1">${esc(item.prompt)}</h2>
+        <p class="wb-topic">${esc([item.subject,item.paper?.title,item.concept].filter(Boolean).join(' · '))}</p>
+        <h2 class="wb-prompt" tabindex="-1">${item.paper?item.paper.n+'번 · ':''}${esc(item.prompt)}</h2>
         <form>${inputFor(item)}
           <button type="submit" class="btn pri">답 확인</button>
         </form>
         <div data-result></div><p role="alert" class="wb-error"></p>
-      </section>`;
+      </section>${item.paper?'</div>':''}`;
     const form=find('form'), result=find('[data-result]');
     const current=()=>live() && form.isConnected;
-    focus(find('.wb-prompt'));
+    const request=item.paper?questionSource(find('[data-original]'),item.paper,current):askAI;
+    focus(find('.wb-prompt'),!item.paper);
+    if(item.paper)host.scrollIntoView({block:'start'});
     async function leave() {
       if (busy) return false;
       const memo=find('[name=memo]');
@@ -138,7 +149,7 @@ export function solveWorkbook(host, ids, back) {
         if(!explanation){
           lock(true);
           try {
-            const reply=await askAI('tutor',payload(),button);
+            const reply=await request('tutor',payload(),button);
             if(!reply?.explanation||!current())return;
             explanation=reply.explanation;
             if(!await update({...item,explanation}))return;
@@ -155,7 +166,7 @@ export function solveWorkbook(host, ids, back) {
         if(!await leave())return;
         lock(true);
         try{
-          const generated=await askAI('variant',{...payload(),edition:crypto.randomUUID?.() || String(Date.now())},variant);
+          const generated=await request('variant',{...payload(),edition:crypto.randomUUID?.() || String(Date.now())},variant);
           if(!generated?.question||!current())return;
           const source=parent||item;
           const saved=await saveQuestions([{...generated.question,explanation:generated.explanation}],item.subject,source);

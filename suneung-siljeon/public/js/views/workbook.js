@@ -4,6 +4,9 @@ import { accountGuard } from '../lib/account-task.js';
 import { dueToday, needsRetry, SPACING } from '../lib/workbook.js';
 import { repeatMisses, setRepeat, updateQuestion, workbookData } from '../domain/workbook.js';
 import { addToWorkbook } from './workbook-add.js';
+import { addExamPDF } from './workbook-paper.js';
+import { closeOriginal } from './workbook-original.js';
+import { delPaper } from '../lib/paper.js';
 import { solveWorkbook } from './workbook-solve.js';
 
 function status(q) {
@@ -16,7 +19,7 @@ function status(q) {
 function row(q) {
   return `<li data-id="${q.id}">
     <button type="button" class="wb-open">
-      <small>${q.parentId?'변형 · ':''}${esc([q.subject,q.concept].filter(Boolean).join(' · '))}</small>
+      <small>${q.parentId?'변형 · ':''}${esc([q.subject,q.paper?.title,q.paper?q.paper.n+'번':'',q.concept].filter(Boolean).join(' · '))}</small>
       <span>${esc(q.prompt)}</span>
       <b class="${needsRetry(q)?'wb-red':''}">${esc(status(q))}</b>
     </button>
@@ -33,6 +36,7 @@ export function workbook() {
   const active=accountGuard();
   const page=()=>{
     if (!active()) return null;
+    closeOriginal();
     app.innerHTML=pageTitle('내 문제집')+'<div class="wb-shell"></div>';
     return app.querySelector('.wb-shell');
   };
@@ -42,7 +46,9 @@ export function workbook() {
   };
   const add=empty=>{
     const host=page();
-    if (host) addToWorkbook(host,{done:solve,back:list,empty});
+    if (host) addExamPDF(host,{done:solve,back:list,empty,single:()=>{
+      addToWorkbook(host,{done:solve,back:()=>add(empty),empty:false});
+    }});
   };
   function list() {
     if(!active())return;
@@ -63,7 +69,7 @@ export function workbook() {
       <div><h2>${esc(intro)}</h2><p>${top}</p></div>
       <div class="wb-buttons">
         ${due.length?'<button class="btn pri" data-start>오늘 연습 시작</button>':''}
-        <button class="btn ${due.length?'':'pri'}" data-new>문제 추가</button>
+        <button class="btn ${due.length?'':'pri'}" data-new>문제지 추가</button>
       </div>
     </section>
     <label class="wb-repeat">
@@ -107,7 +113,17 @@ export function workbook() {
       if (e.target.closest('[data-delete]') && await askDiscard('이 문제와 풀이 기록을 지울까요? 다른 문제와 시험 기록은 남습니다.','삭제','취소')&&host.isConnected&&active()){
         const result=await updateQuestion(item,null);
         if (!host.isConnected||!active())return;
-        if (result.error)toast(result.error); else list();
+        if (result.error)toast(result.error);
+        else {
+          if(item.paper){
+            const unused=()=>{
+              const data=workbookData();
+              return active()&&!data.invalid&&!data.items.some(q=>q.paper?.id===item.paper.id);
+            };
+            if(unused())await delPaper(item.paper.id,unused).catch(()=>toast('원본 정리를 마치지 못했습니다.'));
+          }
+          if(host.isConnected&&active())list();
+        }
       }
     };
     draw();

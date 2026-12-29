@@ -2,6 +2,8 @@ import { toast } from '../core/ui.js';
 
 // 전송 직전에 그 요청에 해당하는 항목만 안내합니다. 동의 여부는 기기나 계정에 저장하지 않습니다.
 const material = (kind, p) => {
+  if (kind==='paperread') return `문제지 ${p.first===p.last?p.first:p.first+'~'+p.last}쪽의 이미지와 과목을 ${p.count}회에 나누어 보냅니다. 파일 이름과 원본 PDF는 보내지 않습니다.`;
+  if (kind==='papertutor'||kind==='papervariant')return `문제지 ${p.page}쪽${p.files?.length>1?'과 앞쪽 지문':''}의 이미지, 문항과 보기, 과목, 정답, 내가 쓴 답`;
   if (p.files?.length) return `선택한 파일 ${p.files.length}개와 함께 입력한 내용`;
   if (p.image) return '선택한 문제 사진과 함께 입력한 내용';
   if (kind === 'readset') return '붙여 넣은 문제와 과목';

@@ -21,13 +21,13 @@ function fields(q, index, count) {
     ${count>1?'<label class="wb-choose"><input type="checkbox" name="include" checked> 이 문제 저장</label>':''}
   </fieldset>`;
 }
-const tabs = [['upload','사진·PDF'],['paste','글 붙여넣기'],['manual','직접 입력']];
+const tabs = [['upload','문제 사진'],['paste','글 붙여넣기'],['manual','직접 입력']];
 const subject = `<label class="wb-subject">과목 <input name="subject" maxlength="24" list="wb-subjects" placeholder="예) 수학" autocomplete="off"></label>
   <datalist id="wb-subjects">${['국어','수학','영어','한국사','사회탐구','과학탐구'].map(s=>`<option value="${s}"></option>`).join('')}</datalist>`;
 
 export function addToWorkbook(host, { done, back, empty }) {
   const active = accountGuard();
-  host.innerHTML = `<div class="wb-section-title"><h2>문제 추가</h2>${empty?'':'<button type="button" class="link" data-close>목록으로</button>'}</div>
+  host.innerHTML = `<div class="wb-section-title"><h2>낱문제 추가</h2>${empty?'':'<button type="button" class="link" data-close>문제지 PDF로</button>'}</div>
     <form class="wb-add">
       <div role="group" aria-label="문제를 가져오는 방법" class="wb-source">
         ${tabs.map(([k,v])=>`<button type="button" data-mode="${k}" aria-pressed="${k==='upload'}">${v}</button>`).join('')}
@@ -35,9 +35,9 @@ export function addToWorkbook(host, { done, back, empty }) {
       ${subject}
       <div data-area="upload">
         <label class="wb-file">${icon('camera')}
-          <strong>사진이나 PDF 선택</strong>
-          <span>사진 6장까지 또는 PDF 1개(3MB 미만)</span>
-          <input type="file" name="files" accept="image/jpeg,image/png,application/pdf" multiple>
+          <strong>문제 사진 선택</strong>
+          <span>JPG 또는 PNG, 최대 6장</span>
+          <input type="file" name="files" accept="image/jpeg,image/png" multiple>
         </label>
         <div class="wb-files" role="status"></div>
       </div>
@@ -110,11 +110,10 @@ export function addToWorkbook(host, { done, back, empty }) {
   read.onclick=async()=>{
     if (reading || saving || !preview.hidden) return;
     const files=[...input.files],source=text.value.trim(), token=revision;
-    if (mode==='upload' && !files.length) {error('문제 사진이나 PDF를 선택해 주세요.'); input.focus();return;}
+    if (mode==='upload' && !files.length) {error('문제 사진을 선택해 주세요.'); input.focus();return;}
     if (mode==='paste' && !source) {error('문제 내용을 붙여 넣어 주세요.');text.focus();return;}
-    if (mode==='upload' && (files.some(f=>f.size===0 || f.size>30000000) ||
-       (files.length>1 && files.some(f=>f.type==='application/pdf')))) {
-      return error('사진은 한 장에 30MB 이하, PDF는 3MB 미만 한 개만 선택하세요. 빈 파일은 읽을 수 없습니다.');
+    if (mode==='upload' && (files.length>6 || files.some(f=>!['image/jpeg','image/png'].includes(f.type)||f.size===0||f.size>30000000))) {
+      return error('JPG나 PNG를 한 장에 30MB 이하로 6장까지 선택하세요. PDF는 문제지 화면에서 열 수 있습니다.');
     }
     reading=true; lock(true); error(''); read.disabled=true;
     try {
