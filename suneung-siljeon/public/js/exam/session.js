@@ -224,6 +224,9 @@ export function exam(scheduledStart) {
   ${digital ? `<button type="button" class="skipsub" id="skipsub">제출 버튼으로 건너뛰기</button>` : ''}
   ${digital ? `<div id="omr"${tr && !sess.tx && !sun ? ' hidden' : ''}></div>` : `<div class="paper card"><p>종이 시험지에 풀면서 손목시계와 방송을 이용하세요.<br>시험이 끝나면 답을 입력해 채점합니다.</p></div>`}
   <div class="submitrow"><button class="btn pri big" id="submit">${digital ? '답안지 제출' : '시험 끝내기'}</button></div>`;
+  // 사진을 열 수 없어도 기본 문자판과 시곗바늘은 그대로 읽을 수 있습니다.
+  const watchPhoto = $('.examtop .ana image');
+  if (watchPhoto) watchPhoto.onerror = () => watchPhoto.remove();
   const setWatchExpanded = (expanded) => {
     const header = $('.examtop'), size = $('#watch-size'); if (!header || !size) return;
     header.classList.toggle('watch-expanded', expanded);

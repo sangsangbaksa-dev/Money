@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const browser = await chromium.launch({ args: ['--mute-audio'] });
 const errors = [];
-async function pageFor(width, height, touch) {
+async function pageFor(width, height, touch, trace = false) {
   const p = await browser.newPage({
     viewport: { width, height }, screen: { width, height }, isMobile: touch, hasTouch: touch,
     reducedMotion: 'reduce', colorScheme: touch ? 'dark' : 'light', serviceWorkers: 'block'
@@ -18,6 +18,17 @@ async function pageFor(width, height, touch) {
     const u = new URL(r.request().url());
     const f = path.resolve(root, '.' + (u.pathname === '/' ? '/index.html' : u.pathname));
     if (u.origin !== 'http://localhost' || !f.startsWith(root)) return r.abort();
+    if (!u.search && u.pathname === '/js/lib/noise.js' && trace) return r.fulfill({
+      contentType: 'text/javascript', body: `
+        export * from './noise.js?engine';
+        const audio = window.visitAudio = { visits: [], active: false };
+        export const ac = () => ({ state: 'running' }), audioPlaybackState = () => 'running';
+        export const startNoise = () => {}, warmPages = () => {}, openingPages = () => {};
+        export const stopPreview = () => { audio.active = false; };
+        export const stopNoise = stopPreview;
+        export function playVisit(...args) { audio.visits.push(args); audio.active = true; }
+      `
+    });
     if (u.pathname === '/js/config.js') return r.fulfill({ contentType: 'text/javascript', body: 'export const CONFIG={};' });
     return r.fulfill({ path: f });
   });
@@ -27,17 +38,18 @@ async function pageFor(width, height, touch) {
   await p.waitForSelector('#f');
   return p;
 }
-async function start(p, options = {}) {
-  await p.evaluate(async options => {
+async function start(p, options = {}, times = [30, 90]) {
+  await p.evaluate(async ({ options, times }) => {
     const { startRun } = await import('/js/exam/session.js');
     const { S } = await import('/js/core/state.js');
     startRun('suneung', { sys:'y28', scope:'one', subject:'kor', omr:'digital', prep:'0',
       voice:'off', noise:'off', events:'on', coach:'5', ...options });
-    S.run.queue[0].evAt = [30, 90];
-  }, options);
+    S.run.queue[0].evAt = times;
+  }, { options, times });
   await p.waitForSelector('#remain');
   await p.clock.fastForward(26_000);
-  await p.clock.fastForward(4_000);
+  await p.clock.fastForward(3_000);
+  await p.clock.fastForward(1_000);
   await p.clock.runFor(300);
 }
 
@@ -75,7 +87,133 @@ async function verifyLayout(p, width, height, expanded) {
   assert.deepEqual(result, [], [width, height, expanded ? '확대' : '기본', ...result].join(' · '));
 }
 
+async function verifyVisit() {
+  const p = await pageFor(390, 844, true, true);
+  const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('md.examRun')).run.queue[0]);
+  const audio = () => p.evaluate(() => window.visitAudio);
+  const click = selector => p.evaluate(s => document.querySelector(s).click(), selector);
+  const mark = p.locator('#omr .sign .proctor-sign');
+  const reload = async () => {
+    await p.reload();
+    await p.waitForSelector('#omr .sign');
+    await p.clock.runFor(100);
+  };
+
+  // 자동 저장 직후에 시작한 서명도 바로 남으며, 도중에 설정을 바꿔도 손의 동작이 멈춥니다.
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await start(p, { noise:'normal' });
+  const first = await read();
+  assert.equal(first.events, 1);
+  assert.equal(first.said.proctor, 1);
+  assert.deepEqual(first.marks, {});
+  assert.deepEqual((await audio()).visits, [[.5,.8,1.8]]);
+  const hand = p.locator('#banner .proctor-sign image');
+  await hand.evaluate(el => el.decode());
+  await p.clock.fastForward(1800);
+  await p.clock.runFor(50);
+  assert.ok(await hand.isVisible());
+  const offset = Number(await p.locator('#banner .proctor-sign path').getAttribute('stroke-dashoffset'));
+  assert.ok(offset > 0 && offset < 1);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.clock.runFor(80);
+  assert.ok(await hand.isHidden());
+  assert.equal(await mark.locator('path').getAttribute('stroke-dashoffset'), '0');
+  await click('#omr .b[data-q="1"][data-v="2"]');
+  await reload();
+  assert.equal(await mark.count(), 1);
+  assert.equal(await p.locator('#banner .proctor-sign').count(), 0);
+  assert.deepEqual((await audio()).visits, []);
+  const restored = await read();
+  assert.deepEqual(restored.marks, { 1:[2] });
+  assert.equal(restored.recordId, first.recordId);
+  assert.equal(restored.t0, first.t0);
+  // 인적 사항을 자동 기입한 뒤 제출을 취소해도 서명과 답안이 사라지지 않습니다.
+  await click('#submit');
+  await p.waitForSelector('#askm');
+  await click('.dlg [data-a="1"]');
+  await p.waitForSelector('.precheck');
+  await p.keyboard.press('Escape');
+  assert.equal(await mark.count(), 1);
+  assert.deepEqual((await read()).marks[1], [2]);
+
+  // 서명 구분 표시가 없던 옛 저장본은 돌발 횟수만으로 서명을 만들지 않습니다.
+  await p.evaluate(async () => {
+    const { S } = await import('/js/core/state.js'), { saveRun } = await import('/js/exam/draft.js');
+    delete S.run.queue[0].said.proctor;
+    saveRun(true);
+  });
+  await reload();
+  assert.equal((await read()).events, 1);
+  assert.equal(await mark.count(), 0);
+  assert.deepEqual((await read()).marks[1], [2]);
+  // 꺼 둔 돌발 상황은 이전 서명이나 예약 시각이 남아 있어도 실행하지 않습니다.
+  await p.evaluate(async () => {
+    const { S } = await import('/js/core/state.js'), { saveRun } = await import('/js/exam/draft.js');
+    S.run.queue[0].said.proctor = 1;
+    S.run.cfg.events = 'off';
+    saveRun(true);
+  });
+  await reload();
+  assert.equal(await mark.count(), 0);
+  await start(p, { events:'off', noise:'normal' });
+  assert.equal(await mark.count(), 0);
+  assert.deepEqual((await audio()).visits, []);
+
+  await start(p, { omr:'transfer' });
+  assert.equal(await mark.count(), 1);
+  await click('#tstart');
+  assert.ok(await p.locator('#omr [data-q="1"]').count());
+  assert.equal(await mark.count(), 1);
+  assert.deepEqual((await read()).marks, {});
+
+  // 듣기 중에는 방문을 건너뛰고, 전환 안내가 끝난 후 한 번만 효과음을 냅니다.
+  await start(p, { subject:'eng', noise:'normal' }, [30,1508]);
+  assert.equal(await mark.count(), 0);
+  assert.deepEqual((await audio()).visits, []);
+  await p.clock.fastForward(1_470_000);
+  await p.clock.fastForward(7_000);
+  await p.clock.fastForward(1_000);
+  assert.equal(await mark.count(), 1);
+  assert.equal((await audio()).visits.length, 1);
+  assert.equal((await audio()).active, true);
+  await click('#mute');
+  assert.equal((await audio()).active, false);
+
+  // 방문 직후 종료 예고가 시작되면 남은 효과음을 멈추고 안내를 유지합니다.
+  await start(p, { noise:'normal' }, [4198]);
+  await p.clock.fastForward(4_168_000);
+  assert.equal((await audio()).active, true);
+  await p.clock.fastForward(2_000);
+  assert.equal((await audio()).active, false);
+  assert.match(await p.locator('#banner').innerText(), /종료 10분 전/);
+  await p.clock.fastForward(4_100);
+  assert.ok(await p.locator('#banner').isVisible());
+  assert.equal(await mark.count(), 1);
+  assert.deepEqual((await read()).marks, {});
+  await p.close();
+}
+
+async function verifyMissingPhotos() {
+  const p = await pageFor(390, 844, true);
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.route('**/img/exam-watch.webp', r => r.fulfill({ contentType:'image/webp', body:'invalid' }));
+  await p.route('**/img/exam-proctor.webp', r => r.abort());
+  await start(p);
+  await p.waitForSelector('.ana image', { state:'detached' });
+  assert.equal(await p.locator('.ana text').count(), 12);
+  assert.equal(await p.locator('.ana :is(#hh,#mh,#sh)[transform]').count(), 3);
+  await p.clock.fastForward(1900);
+  await p.clock.runFor(50);
+  assert.ok(await p.locator('#banner .proctor-sign image').isHidden());
+  assert.equal(await p.locator('#banner .proctor-sign path').getAttribute('stroke-dashoffset'), '0');
+  assert.equal(await p.locator('#omr .sign .proctor-sign path').getAttribute('stroke-dashoffset'), '0');
+  assert.equal(await p.locator('#omr .b.on').count(), 0);
+  await p.close();
+}
+
 try {
+  await verifyVisit();
+  await verifyMissingPhotos();
   for (const touch of [false, true]) {
     const p = touch ? await pageFor(768, 1024, true) : await pageFor(1280, 800, false);
     await start(p);
@@ -86,5 +224,5 @@ try {
     await p.close();
   }
   assert.deepEqual(errors, []);
-  console.log('OK · 감독관 안내 중 시계 확대·화면 회전과 OMR 답란·제출 버튼');
+  console.log('OK · 감독관 서명 복원·듣기·음소거·사진 누락, 시계 확대·회전과 답란·제출 버튼');
 } finally { await browser.close(); }

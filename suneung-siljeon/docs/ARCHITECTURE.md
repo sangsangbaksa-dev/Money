@@ -81,13 +81,13 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `exam/coach.js` | 56 | coachCard, coachPayload, bindCoach | core/store, core/ui, core/util, core/state, domain/model, services/ai |
 | `exam/draft.js` | 264 | newRecordId, gradeRecoveries, rememberGradeRecovery, clearGradeRecovery, paintGradeRecoveries, pendingRun, ownRun, readDraft, flagDraftProblem, hasDraftProblem, canExportDraftProblem, exportDraftProblem, canStart, startOwner, isCurrent, draftAtRisk, draftWarningMarkup, paintDraftWarning, bindDraftWarning, saveRun | lib/exam-record, exam/grade-commit, core/state, core/store, core/ui, lib/account, lib/sync-kv, lib/account-task |
 | `exam/grade-commit.js` | 76 | gradeCommitReceipt, gradeCommitState | lib/exam-record, lib/calendar-day |
-| `exam/guard.js` | 263 | anaClock, setHands, answered, examSess, awayBack, examSound, runClock, EXAM_KEYS, showKeys, EVENTS, suddenEvent, finishSession, skipPast | widgets/watch, lib/calendar-day, core/router, core/state, core/ui, core/util, lib/exam-audio, lib/noise, widgets/proctor, services/sound, lib/exam-recordings, exam/session, exam/timing, exam/draft, exam/omr, exam/candidate |
+| `exam/guard.js` | 270 | anaClock, setHands, answered, examSess, awayBack, examSound, runClock, EXAM_KEYS, showKeys, EVENTS, suddenEvent, finishSession, skipPast | widgets/watch, lib/calendar-day, core/router, core/state, core/ui, core/util, lib/exam-audio, lib/noise, widgets/proctor, services/sound, lib/exam-recordings, exam/session, exam/timing, exam/draft, exam/omr, exam/candidate |
 | `exam/ink.js` | 48 | clearInk, bindInk | core/util |
 | `exam/namegrid.js` | 65 | JAMO, nameGrid, splitName, gridName, initName | - |
 | `exam/next-date.js` | 23 | nextDateBtn, nextDateForm, bindNextDate | core/util, widgets/stats, lib/account-task |
 | `exam/omr-form.js` | 114 | FORM, realForm | core/state, core/util, exam/omr, exam/candidate |
 | `exam/omr-view.js` | 168 | releaseView, isLoupe, followNext, penButtons, wirePen, mountView | core/state, core/router, core/util, exam/draft, exam/ink |
-| `exam/omr.js` | 397 | settleTapes, HANDWRITE, bubbles, digitCol, chipMark, markCur, OMR_T, OMR_LAY, omrSub, renderOMR, shortVal, checkSheet, jumpTo | core/state, core/store, core/ui, core/util, domain/data, exam/namegrid, exam/session, exam/candidate, lib/account, exam/draft, exam/omr-form, exam/omr-view |
+| `exam/omr.js` | 399 | settleTapes, HANDWRITE, bubbles, digitCol, chipMark, markCur, OMR_T, OMR_LAY, omrSub, renderOMR, shortVal, checkSheet, jumpTo | core/state, core/store, core/ui, core/util, domain/data, widgets/proctor, exam/namegrid, exam/session, exam/candidate, lib/account, exam/draft, exam/omr-form, exam/omr-view |
 | `exam/paperfiles.js` | 97 | attachPaper, NOPAPER, printSheets | core/state, core/store, core/ui, core/util, lib/paper, exam/omr, exam/scan, lib/account-task |
 | `exam/reflect.js` | 60 | reflectPayload, saveReflect, bindReflect | core/ui, core/util, domain/model, lib/account-task, services/ai |
 | `exam/result-card.js` | 90 | resultCard | core/util, core/router, lib/account-task, lib/exam-record, lib/sharecard |
@@ -96,7 +96,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `exam/score-file.js` | 82 | keySourceMarkup, keyTable, bindKeySource | core/util, core/ui, services/ai, exam/scan, lib/exam-record, exam/candidate |
 | `exam/score-input.js` | 127 | bindBulk, padMarkup, bindPad, wrongPickMarkup, bindWrongPick | domain/answer-key, lib/exam-record |
 | `exam/score.js` | 699 | myAnswer, score, pace, qtimes, slowest, qtView, examExtras, fold, resultView | exam/timing, lib/note-memo-recovery, exam/grade-commit, core/router, core/motion, core/state, core/store, core/ui, core/util, exam/score-input, exam/score-file, domain/answer-key, domain/data, lib/exam-record, domain/model, services/ai, lib/note-record, widgets/stats, exam/omr, exam/session, exam/resume, exam/draft, exam/coach, exam/reflect, exam/next-date, lib/account-task |
-| `exam/session.js` | 583 | makeSession, startRun, startNow, REAL, LISTEN, examAudioWanted, clockAt, hhmm, parseCP, checkedGoals, reached, stripHTML, bindStrip, exam, breakView, BREAK_TIPS | core/router, lib/calendar-day, core/state, core/store, core/ui, core/util, domain/data, lib/broadcast, lib/exam-audio, lib/exam-record, lib/exam-recordings, lib/noise, lib/paper, services/device, services/sound, exam/guard, exam/timing, exam/omr, exam/paperfiles, exam/resume, exam/scan, exam/draft |
+| `exam/session.js` | 586 | makeSession, startRun, startNow, REAL, LISTEN, examAudioWanted, clockAt, hhmm, parseCP, checkedGoals, reached, stripHTML, bindStrip, exam, breakView, BREAK_TIPS | core/router, lib/calendar-day, core/state, core/store, core/ui, core/util, domain/data, lib/broadcast, lib/exam-audio, lib/exam-record, lib/exam-recordings, lib/noise, lib/paper, services/device, services/sound, exam/guard, exam/timing, exam/omr, exam/paperfiles, exam/resume, exam/scan, exam/draft |
 | `exam/setup.js` | 545 | quickConfig, quickPicks, quickStart, setup | core/state, core/entry, core/router, core/store, core/ui, core/util, domain/data, domain/model, widgets/stats, lib/exam-record, lib/broadcast, lib/exam-recordings, services/broadcast-panel, services/sound, lib/noise, exam/resume, services/noise-mixer, exam/session, exam/draft |
 | `exam/timing.js` | 148 | cueClock, eventDue, breakTimes, relativeScheduleEnd, lapLabels | lib/broadcast, exam/candidate |
 | `lib/academy-roster-copy.js` | 18 | reviewRosterCopy, rosterCopyProof, stableCopy | - |
@@ -189,7 +189,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/welcome.js` | 65 | welcome | core/store, core/util, core/ui, domain/data, lib/account, services/ai |
 | `widgets/mascot3d.js` | 84 | can3d, mascot3d | - |
 | `widgets/penguin.js` | 93 | buildPenguin | - |
-| `widgets/proctor.js` | 55 | visitSeconds, signStart, signature, signingHand, signAt, showVisit | - |
+| `widgets/proctor.js` | 73 | visitSeconds, signStart, signature, signingHand, signAt, restoreVisit, showVisit | - |
 | `widgets/stats-parts.js` | 138 | useStoreParts, TAGS, cleanTags, getTags, toggleTag, renderTagPicker, tagCounts, renderTagStats, heatData, renderHeatmap | lib/note-record |
 | `widgets/stats.js` | 413 | useStore, maxOf, sameMax, targetMax, goalScope, goalRecs, getCuts, cutsValid, cutsFitRecord, gradeFromCuts, absoluteGrade28, gradeDetail, gradeOf, gradeText, renderCutEditor, renderReportCard, EXAM_PRESETS, examList, nextExam, nextMock, renderNextExam, addExam, renderExamCalendar, exportStats, importStats | lib/calendar-day, lib/account-task, lib/clean-record, domain/data, lib/exam-record |
 | `widgets/watch.js` | 31 | watchParts | - |

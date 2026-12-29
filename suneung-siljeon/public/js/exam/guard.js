@@ -5,7 +5,7 @@ import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt, ymd } from '../core/util.js';
 import { announce, silence, warmAnnouncement } from '../lib/exam-audio.js';
-import { ac, bell, playVisit, previewSound, stopBell, stopNoise } from '../lib/noise.js';
+import { ac, bell, playVisit, previewSound, stopBell, stopNoise, stopPreview } from '../lib/noise.js';
 import { showVisit, signStart, visitSeconds } from '../widgets/proctor.js';
 import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
@@ -73,6 +73,7 @@ export function examSound(sess, key, listenSec) {
   };
   const banner = (text, kind, label) => {
     const b = $('#banner');
+    if (b.classList.contains('event')) stopPreview(); // 종료 예고와 돌발 효과음이 겹치지 않게 합니다.
     b.textContent = text; b.hidden = false; b.classList.remove('event');
     if (kind && voice !== 'off' && broadcastLevel() && !run.muted && !listening()) bell(kind, broadcastLevel() / 100);
     brief(label);
@@ -192,13 +193,19 @@ export const EVENTS = [
 ];
 let eventT = 0;
 export function suddenEvent(sess, loud) {
+  if (S.run?.cfg?.events !== 'on' || S.run.queue[S.run.i] !== sess) return;
   // 첫 돌발 상황은 감독관 확인으로 고정하고, 같은 교시에 두 번 서명하지 않습니다.
-  const ev = sess.events ? EVENTS[1 + Math.floor(Math.random() * (EVENTS.length - 1))] : EVENTS[0];
+  const ev = sess.events || sess.said?.proctor ? EVENTS[1 + Math.floor(Math.random() * (EVENTS.length - 1))] : EVENTS[0];
   sess.events++;
   const b = $('#banner');
   if (b) {
     b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT);
-    if (ev.visit) showVisit(b);
+    if (ev.visit) {
+      // 예전 돌발 횟수와 구분하고, 직후 복귀해도 서명과 효과음을 반복하지 않습니다.
+      (sess.said ??= {}).proctor = 1;
+      saveRun(true);
+      showVisit(b);
+    }
     eventT = setTimeout(() => { if (b.classList.contains('event')) { b.hidden = true; b.classList.remove('event'); } }, ev.visit ? visitSeconds * 1000 : 5000);
   }
   if (!loud || !S.run?.noise) return;

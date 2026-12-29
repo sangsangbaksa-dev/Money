@@ -12,13 +12,14 @@ export function signingHand() {
 }
 
 const clamp = t => Math.min(1, Math.max(0, t));
+const approach = .65, lift = .7;
 const smooth = t => t * t * (3 - 2 * t);
 // 같은 경로 위에서 펜촉과 서명을 맞추고, 펜을 들면 종이 밖으로 이동합니다.
 export function signAt(path, hand, t) {
   const progress = clamp((t - signStart) / signDuration);
   path.setAttribute('stroke-dashoffset', 1 - progress);
   path.style.visibility = progress ? 'visible' : 'hidden';
-  const away = smooth(clamp((signStart - t) / .65)) + smooth(clamp((t - signStart - signDuration) / .7));
+  const away = smooth(clamp((signStart - t) / approach)) + smooth(clamp((t - signStart - signDuration) / lift));
   hand.style.display = away >= 1 ? 'none' : '';
   if (away >= 1) return;
   const point = path.getPointAtLength(path.getTotalLength() * progress);
@@ -26,29 +27,46 @@ export function signAt(path, hand, t) {
   hand.setAttribute('transform', `translate(${point.x + away * 45} ${point.y - away * 230}) rotate(${angle}) scale(.31)`);
 }
 
-export function showVisit(banner) {
+function visitCard() {
   const card = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   card.setAttribute('viewBox', '-15 -8 130 56');
-  card.setAttribute('aria-hidden', 'true');
   card.setAttribute('class', 'proctor-sign');
+  return card;
+}
+
+// 발소리나 손의 움직임 없이 답안지의 감독관 확인란만 되살립니다.
+export function restoreVisit(omr) {
+  const field = omr?.querySelector('.sign > span');
+  if (!field || field.querySelector('.proctor-sign')) return;
+  const mark = visitCard();
+  mark.setAttribute('role', 'img');
+  mark.setAttribute('aria-label', '감독관 확인 서명');
+  mark.innerHTML = signature();
+  mark.firstElementChild.setAttribute('stroke-dashoffset', 0);
+  field.replaceChildren(mark);
+}
+
+export function showVisit(banner) {
+  const card = visitCard(), omr = document.getElementById('omr');
+  card.setAttribute('aria-hidden', 'true');
   card.innerHTML = signature() + signingHand();
+  let ready = false, signed = false;
+  card.lastElementChild.onload = () => { ready = true; };
   banner.prepend(card);
-  const field = document.querySelector('#omr .sign > span');
-  const imprint = field && card.cloneNode(true);
-  if (imprint) {
-    imprint.lastElementChild.remove();
-    field.replaceChildren(imprint);
-  }
-  const start = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = performance.now(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const frame = now => {
-    if (!card.isConnected || banner.hidden) {
-      imprint?.firstElementChild.setAttribute('stroke-dashoffset', 0);
-      return;
+    const stopped = !card.isConnected || banner.hidden;
+    const elapsed = (now - start) / 1000;
+    // 손 사진이 제때 도착하지 않으면 정적인 서명으로 대신합니다.
+    const t = stopped || reduced.matches || (!ready && elapsed >= signStart - approach) ? visitSeconds : elapsed;
+    // 서명을 마치면 원본과 축소본에 같은 완성본을 한 번만 넣습니다.
+    if (!signed && t >= signStart + signDuration) {
+      restoreVisit(omr);
+      signed = true;
     }
-    const t = still ? visitSeconds : (now - start) / 1000;
+    if (stopped) return;
     signAt(card.firstElementChild, card.lastElementChild, t);
-    if (imprint) imprint.firstElementChild.setAttribute('stroke-dashoffset', card.firstElementChild.getAttribute('stroke-dashoffset'));
-    if (t < visitSeconds) requestAnimationFrame(frame);
+    if (t < signStart + signDuration + lift) requestAnimationFrame(frame);
   };
   frame(start);
 }

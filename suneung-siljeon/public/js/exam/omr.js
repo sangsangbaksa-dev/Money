@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import { ask, toast, examFocusCover } from '../core/ui.js';
 import { $, $$, CIRCLED, circ, esc } from '../core/util.js';
 import { TAMGU } from '../domain/data.js';
+import { restoreVisit } from '../widgets/proctor.js';
 import { initName, nameGrid } from './namegrid.js';
 import { startNow } from './session.js';
 import { ID_DIGITS, candidateIssues, fillCandidate, identityGaps, practicedIdentity, writtenDigits, bindWrittenId, hasForm } from './candidate.js';
@@ -314,6 +315,7 @@ export function renderOMR(el, sess, mode, keep) {
     b.classList.toggle('on', i < 0);
     after(b, q, answer, m);
   };
+  if (live && S.run?.cfg?.events === 'on' && sess.said?.proctor === 1) restoreVisit(el);
   function after(b, q, answer, m) {
     $$(`.b[data-q="${q}"]`, el).forEach(x => (x.closest('.chip') || x).setAttribute('aria-pressed', x.classList.contains('on')));
     if (live && !sess.tr && answer && sess.t0 && m.length) { const t = Math.max(0, Math.round((Date.now() - sess.t0) / 1000)), qq = q.split('_')[0]; (sess.tm || (sess.tm = {}))[qq] = t; (sess.tf || (sess.tf = {}))[qq] ??= Math.max(0, t - (sess.away?.sec || 0)); }

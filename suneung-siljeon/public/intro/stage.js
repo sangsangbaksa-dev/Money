@@ -63,6 +63,27 @@ function chart() {
   g.append(base, goal, goalT, line, ...dots); return { g, line, goal, goalT, dots, last: pts[3] };
 }
 
+// 로드 중이거나 사진이 없을 땐 원래 도형인 시계판과 종이를 쓰고, 필기구만 같은 위치에 대신 그립니다.
+function preparePhotos(svg) {
+  const tools = new Map();
+  for (const photo of svg.querySelectorAll('image')) {
+    photo.style.visibility = 'hidden';
+    photo.onload = () => { photo.style.visibility = ''; tools.get(photo)?.remove(); tools.delete(photo); };
+    if (!/exam-(hand|proctor)\.webp$/.test(photo.getAttribute('href'))) continue;
+    const pen = el('g', { class: 'st-spare' }, [
+      el('path', { d: 'M0 0L11 -6H21L37 -16H422Q435 -16 435 0T422 16H37L21 6H11Z', fill: photo.classList.contains('st-pen') ? '#1a2131' : '#184692' }),
+      el('path', { d: 'M15 -6H21L37 -16V16L21 6H15ZM67 -16H73V16H67ZM85 -10H410V-7H85Z', fill: '#bdc8d8' })
+    ]);
+    photo.after(pen);
+    tools.set(photo, pen);
+  }
+  return () => tools.forEach((pen, photo) => {
+    const hidden = photo.style.display === 'none' || photo.getAttribute('opacity') === '0';
+    pen.style.display = hidden ? 'none' : '';
+    if (!hidden) pen.setAttribute('transform', photo.getAttribute('transform') + ' rotate(-18)');
+  });
+}
+
 // 장면을 만들고 { at(t) }를 돌려줍니다
 export function buildStage(box) {
   const svg = el('svg', { viewBox: '0 0 720 700', 'aria-hidden': 'true', focusable: 'false' });
@@ -71,7 +92,9 @@ export function buildStage(box) {
   const shadow = el('path', { class: 'st-visitor', d: 'M-285 -110Q-275 100 -92 135C-72 270 105 264 117 123Q285 106 295 -110Z' });
   const time = el('text', { class: 'st-time', x: 610, y: 284 }), score = el('text', { class: 'st-score', text: '84' }), unit = el('text', { class: 'st-unit', text: '국어 점수' });
   S.g.append(pen);
-  svg.append(...rings, C.g, W.g, time, S.g, shadow, score, unit); box.prepend(svg);
+  svg.append(...rings, C.g, W.g, time, S.g, shadow, score, unit);
+  const signing = S.visit.lastElementChild, syncPens = preparePhotos(svg);
+  box.prepend(svg);
   const set = (n, k, v) => { if (n['_' + k] !== v) { n['_' + k] = v; n.setAttribute(k, v); } };
   const show = (n, v) => set(n, 'opacity', +clamp(v).toFixed(3));
   const draw = (n, v) => { set(n, 'stroke-dashoffset', +(1 - clamp(v)).toFixed(3)); set(n, 'visibility', v > 0 ? 'visible' : 'hidden'); };
@@ -93,6 +116,7 @@ export function buildStage(box) {
     pose(pen, x + reach * 470, y - lift * (i === 9 ? 56 : 6) + reach * 530,
       .555 + lift * .006, 43 - y * .023 - (x - 150) * .025 + lift * 1.1);
   }
+  let signedAt;
   function at(now) {
     // 채점부터는 기존 그래프의 시간축으로 돌아갑니다.
     const t = now <= 4.7 ? now : now < 15.6 ? 4.7 + (now - 4.7) * 4.5 / 10.9 : now - 6.4;
@@ -116,10 +140,11 @@ export function buildStage(box) {
       pose(shadow, key(visit, 0, -370, 1.65, 337, 3.7, 362, 6, 1090), -92 + 18 * stride + 43 * Math.sin(visit * Math.PI / 6));
       show(shadow, .16);
     } else show(shadow, 0);
-    signAt(S.visit.firstElementChild, S.visit.lastElementChild, visit);
+    const cue = Math.max(0, Math.min(visitSeconds, visit));
+    if (signedAt !== cue) { signAt(S.visit.firstElementChild, signing, cue); signedAt = cue; }
     S.marks.forEach((m, i) => draw(m, part(now, markAt(i), markAt(i) + strokeTime)));
     S.grades.forEach((m, i) => draw(m, part(t, G0 + i * GS, G0 + i * GS + .2)));
-    write(now);
+    write(now); syncPens();
     // 점수: 채점하는 동안 오르고, 그래프의 마지막 점으로 옮겨 갑니다
     const up = part(t, G0, G0 + 2), go = part(t, 12.8, 13.9), v = String(Math.round(84 * out(up)));
     if (score.textContent !== v) score.textContent = v;
@@ -163,10 +188,7 @@ export function initStage(box, beforeSound) {
   let enabled = false, visit, messageTimer;
   const visible = () => seen && !away && !document.hidden;
   // 뒤로 가기 직후처럼 방금 화면에 돌아온 경우에는 관찰 알림보다 버튼 입력이 먼저 도착할 수 있습니다.
-  const onScreen = () => {
-    const rect = box.getBoundingClientRect();
-    return rect.bottom > 0 && rect.top < innerHeight;
-  };
+  const onScreen = () => { const r = box.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   const label = (button, text, pressed) => {
     button.title = text;
     // 누름 상태는 같은 기능을 가리키고, 설명과 툴팁으로 다음 동작을 알립니다.
@@ -175,9 +197,7 @@ export function initStage(box, beforeSound) {
     button.setAttribute('aria-pressed', String(pressed));
   };
   const silence = () => {
-    if (!visit) return;
-    visit = null;
-    stopPreview();
+    if (visit) { visit = null; stopPreview(); }
   };
   const sound = (on, error = '') => {
     enabled = on;
@@ -245,7 +265,11 @@ export function initStage(box, beforeSound) {
     wake();
   }
   const seek = x => move(Math.max(0, Math.min(Number(x) || 0, END)), x >= END ? 'end' : 'manual');
+  range.onpointerdown = e => { if (e.isPrimary && e.button === 0 && !pause) seek(t); };
   range.oninput = () => seek(range.valueAsNumber);
+  wrap.addEventListener('keydown', e => {
+    if (e.repeat && !e.isComposing && e.key === 'Enter' && e.target.matches('#stage-sound,.stage-controls button,[data-scene]')) e.preventDefault();
+  });
   tabs.forEach((b, i) => b.onclick = () => pause ? seek(posters[i]) : move(SCENES[i][1]));
   hold.onclick = () => pause ? move(pause === 'poster' || pause === 'end' ? 0 : t) : seek(t);
   replay.onclick = () => move(0);
