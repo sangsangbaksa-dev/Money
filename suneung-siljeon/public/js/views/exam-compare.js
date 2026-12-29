@@ -1,6 +1,7 @@
 // 시험 비교 화면. 선택은 이 화면에서만 보관하며 저장된 기록을 수정하지 않습니다.
 import { sameExam, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 import { recordWrongNumbers } from '../lib/note-record.js';
+import { lapReview } from './lap-compare.js';
 
 export function examComparison(api, bySubject, recLabel) {
   const { store, app, $, $$, esc, icon, head, today, fmt, num, isObj, isDay, dayText } = api;
@@ -78,7 +79,9 @@ export function examComparison(api, bySubject, recLabel) {
     const { subjects: M, raw, notice } = comparisonSource();
     const subs = Object.keys(M).filter(s => M[s].length >= 2).sort((x, y) => (lastOf(M[y]).date > lastOf(M[x]).date ? 1 : -1));
     if (!subs.length) {
-      app.innerHTML = head('시험 비교', 'tools') + empty(notice ? notice + ' 같은 과목에서 구분되는 시험 두 개가 필요합니다.' : '같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
+      const single = Object.values(M).flat().filter(r => arr(r.laps).length).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const next = !notice && single && lapReview(api, [single], single, raw);
+      app.innerHTML = head('시험 비교', 'tools') + empty(next || (notice ? notice + ' 같은 과목에서 구분되는 시험 두 개가 필요합니다.' : '같은 과목 시험 기록이 두 개 이상 있어야 비교할 수 있습니다.'), '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');
       return;
     }
     if (!subs.includes(cmp.s)) cmp = { s: subs[0], a: '', b: '' };
@@ -123,6 +126,7 @@ export function examComparison(api, bySubject, recLabel) {
         ${row('틀린 수',wa.size,wb.size,comparableWrong?wb.size-wa.size:null,false)}
         ${row('걸린 시간', A.used ? fmt(A.used) : '-', B.used ? fmt(B.used) : '-', A.used && B.used ? (B.used - A.used) / 60 : null, false, '분')}
       </tbody></table></div>${sameMax ? '' : '<p class="muted">만점이 달라서 점수 차이 대신 득점률로 비교해 주세요.</p>'}</div>
+      ${lapReview(api, L, B, raw, order, cmp.q)}
       ${goalReview(L, B, raw, order)}
       <div class="card"><div class="ch"><h3>틀린 문항 겹침</h3></div>
         <div class="ex-ov"><div><h4>둘 다 틀림 <span class="ex-cnt">${both.length}</span></h4>${qs(both)}</div><div><h4>A에서만 <span class="ex-cnt">${onlyA.length}</span></h4>${qs(onlyA)}</div><div><h4>B에서만 <span class="ex-cnt">${onlyB.length}</span></h4>${qs(onlyB)}</div></div>
@@ -142,6 +146,8 @@ export function examComparison(api, bySubject, recLabel) {
         redraw(selector);
       };
     }
+    const point = $('#exc-lap-q');
+    if (point) point.onchange = () => { cmp.q = Number(point.value); redraw('#exc-lap-q'); };
     $('#exc-swap').onclick = () => { [cmp.a, cmp.b] = [cmp.b, cmp.a]; redraw('#exc-swap'); };
   };
 }

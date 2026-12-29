@@ -181,3 +181,28 @@
   .ex-print .ex-buf td{background:#eee}
   .ex-printnote{margin-top:12px;font-size:9pt;color:#666}
 }
+
+/* 시험 비교 · ‘여기까지’ */
+.ex-lap,.ex-lap-next{word-break:keep-all;overflow-wrap:anywhere;break-inside:avoid}
+.ex-lap h3{margin:0;font-size:18px}
+.ex-lap-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ex-lap-head select{width:auto;min-width:80px;min-height:44px}
+.ex-lap-head+.ex-note{margin:4px 0 8px}
+@media screen{.ex-lap-head:has(select) span{display:none}}
+.ex-lap .ex-table .ex-num{vertical-align:middle;text-align:right}
+.ex-lap td time{font-weight:700;color:var(--ink)}
+.ex-lap th br{display:none}
+.ex-lap th small{font-size:12px;font-weight:500;color:var(--ink3)}
+.ex-lap .ex-lap-delta{margin:0;padding-top:12px;border-top:1px solid var(--line);color:var(--ink);font-weight:600}
+.ex-lap .ex-foot{margin-top:6px}
+@media(max-width:460px){
+  .ex-lap th small{display:block}
+  .ex-lap .ex-table :is(th,td){padding:8px 4px;white-space:normal}
+  .ex-lap td time{white-space:nowrap}
+}
+@media(max-width:280px){.ex-lap{padding-inline:10px}.ex-lap .ex-table :is(th,td){padding-inline:2px}}
+@media print{
+  body[data-view=ex-compare] .card:has(>.ex-pick),.ex-lap-head select{display:none!important}
+  .ex-lap .ex-tablewrap{overflow:visible}
+  .ex-lap,.ex-lap *{color:#000!important}
+}

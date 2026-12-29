@@ -164,7 +164,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/challenge.js` | 98 | PRESETS, badges, active, status, checkChallenge, challenge | core/store, core/ui, core/util, domain/model |
 | `views/consult-sheet.js` | 171 | consultPreview, consultPanel, bindConsult | core/store, core/util, core/ui, domain/data, domain/model, lib/account-task, lib/consult-data, lib/exam-record, services/ai |
 | `views/course.js` | 104 | course | core/store, core/ui, core/util, domain/course, domain/model, services/ai |
-| `views/exam-compare.js` | 148 | examComparison | lib/exam-record, lib/note-record |
+| `views/exam-compare.js` | 154 | examComparison | lib/exam-record, lib/note-record, views/lap-compare |
 | `views/feat/ai.js` | 328 | register | - |
 | `views/feat/ai2.js` | 196 | register | - |
 | `views/feat/exam.js` | 358 | register | - |
@@ -178,6 +178,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/feat/weekly.js` | 120 | register | lib/exam-record |
 | `views/goals.js` | 89 | goals | core/router, core/store, core/ui, lib/account-task, core/util, domain/model, widgets/stats, lib/exam-record |
 | `views/home.js` | 256 | home, nextStep, exams | lib/exam-record, core/router, core/store, core/ui, core/state, core/util, domain/model, exam/resume, lib/account, widgets/stats, domain/data, exam/draft, exam/setup, widgets/mascot3d |
+| `views/lap-compare.js` | 134 | lapReview | lib/exam-record, lib/note-record |
 | `views/noise.js` | 198 | focusRun, rampStep, endFocus, focusCheck, noise | core/router, core/state, core/store, core/ui, core/util, domain/model, lib/noise, services/broadcast-panel, services/device, services/noise-mixer, services/sound, views/study, lib/account-task |
 | `views/notes.js` | 266 | notes, noteCard | lib/note-memo-recovery, lib/account-task, core/store, core/ui, core/util, domain/model, services/ai, services/followup, widgets/stats, exam/score, views/photo |
 | `views/photo.js` | 258 | logReview, reviewStep, offerUndo, okText, shotHTML, bindShot, fileKeys, badPhoto, foldHTML, sumText, paintSum, holdTyped, photoCardHTML, photoPayload, markPhotoBad, addFollow, bindPhoto, photoNoteCard, inkAnswer, afterSolved, bindPhotoNotes | core/ui, core/util, core/store, domain/model, domain/photo, services/ai, services/followup, exam/score, lib/account-task |
