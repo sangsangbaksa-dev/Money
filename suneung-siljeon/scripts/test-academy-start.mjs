@@ -19,7 +19,7 @@ try {
   assert.ok(await page.locator('img').evaluate(el=>el.naturalWidth>0));
   const links=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>[a.href,a.target,a.rel]));
   const local=links.filter(([url])=>url.startsWith('file:'));
-  assert.equal(local.length,process.argv[2]?10:9);
+  assert.equal(local.length,process.argv[2]?13:10);
   for (const [url,where,rel] of links) {
     if(url.startsWith('file:')) await access(new URL(url));
     else {
@@ -29,8 +29,12 @@ try {
       assert.match(rel,/noreferrer/);
     }
   }
-  assert.ok(links.some(([url])=>url==='https://suneungsiljeon.vercel.app/practice.html'));
-  assert.ok(links.some(([url])=>url==='https://suneungsiljeon.vercel.app/?demo=scan#acdemo'));
+  assert.ok(!links.some(([url])=>url.includes('suneungsiljeon.vercel.app')));
+  assert.ok(local.some(([url])=>url.endsWith('/hosting-cost.html')));
+  if (process.argv[2]) {
+    for (const file of ['학원체험.html','수학체험.html'])
+      assert.ok(local.some(([url])=>url===new URL(file,source).href));
+  }
   for (const size of [16,22]){
     await page.evaluate(s=>{document.documentElement.style.fontSize=s+'px';},size);
     for (const width of [280,320,390,768,1280]) {

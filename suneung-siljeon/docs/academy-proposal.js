@@ -28,7 +28,8 @@
   function show(id, text, blank = '미정') {
     const output = find('out-' + id);
     output.toggleAttribute('data-empty', text == null);
-    output.textContent = text ?? blank;
+    const next = text ?? blank;
+    if (output.textContent !== next) output.textContent = next;
   }
 
   function error(input, message) {
@@ -90,10 +91,14 @@
 
     show('budget', budget === null ? null : number(budget) + '원');
     show('price', price === null ? null : number(price) + '원');
-    const gap = budget !== null && price !== null ? price - budget : null;
+    const tax = find('tax');
+    const bothAmounts = budget !== null && price !== null;
+    show('tax', tax.value ? tax.selectedOptions[0].textContent : null);
+    const gap = bothAmounts && tax.value ? price - budget : null;
     find('out-gap').toggleAttribute('data-higher', gap !== null && gap > 0);
     show('gap', gap === null ? null : gap === 0 ? '예산과 같음'
-      : number(Math.abs(gap)) + (gap > 0 ? '원 높음' : '원 낮음'), '비교 전');
+      : number(Math.abs(gap)) + (gap > 0 ? '원 높음' : '원 낮음'),
+      bothAmounts ? '세금 기준 확인 후 비교' : '비교 전');
 
     const topics = [...form.querySelectorAll('[name=topic]:checked')].map(box => box.labels[0].textContent.trim());
     const list = find('out-topics');

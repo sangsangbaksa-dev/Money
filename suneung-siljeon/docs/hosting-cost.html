@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>한 달 호스팅 크레딧 · 수능실전 운영자용</title>
+<link rel="stylesheet" href="hosting-cost.css">
+<script defer src="hosting-cost.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="../public/icons/lockup.svg" alt="수능실전"><span>운영자용</span></div>
+    <nav aria-label="계산 도구" class="screen">
+      <button type="button" id="undo" hidden>되돌리기</button>
+      <button type="button" id="example" disabled>예시 복원</button>
+      <button type="button" id="print" class="primary" disabled>인쇄·PDF 저장</button>
+    </nav>
+  </header>
+  <div class="title">
+    <h1>한 달 호스팅 크레딧</h1>
+    <span id="mode">가상 예시</span>
+  </div>
+  <p class="intro">수능실전 v459 묶음판의 첫 방문, 운영 배포, 함수 실행에 쓸 크레딧을 더해 Netlify Free의 월 한도와 비교합니다.</p>
+  <p id="inactive" role="alert">계산 기능을 불러오지 못했습니다. 같은 폴더에 계산기 파일이 있는지, 자바스크립트가 켜져 있는지 확인하세요.</p>
+  <div id="calculator" hidden>
+    <section id="summary" tabindex="-1" aria-label="한 달 계산 결과">
+      <div class="summary-head"><strong id="state"></strong><span id="basis"></span></div>
+      <dl class="totals">
+        <div><dt>예상 사용</dt><dd id="used"></dd></div>
+        <div><dt id="balance-name">한도까지 잔여</dt><dd id="balance"></dd></div>
+        <div><dt id="margin-name">예비분 제외 여유</dt><dd id="margin"></dd></div>
+      </dl>
+      <meter id="meter" aria-label="예상 한도 사용률" min="0" max="100" value="0"></meter>
+      <p id="explanation"></p>
+    </section>
+    <p id="alert" role="alert" hidden></p>
+    <p id="announcement" class="vh" role="status" aria-atomic="true"></p>
+    <dl id="breakdown" aria-label="항목별 예상 크레딧"></dl>
+    <p class="limit"><strong>팀 전체가 한도를 공유합니다.</strong> Netlify Free에서 월 300크레딧을 모두 쓰면 같은 팀의 모든 사이트와 앱이 멈추고 새 운영 배포도 할 수 없습니다. 자동 충전은 없으며 다음 청구 주기가 시작되거나 요금제를 올리면 재개할 수 있습니다.</p>
+    <form id="inputs" class="screen" autocomplete="off" novalidate>
+      <fieldset>
+        <legend>화면별 첫 방문</legend>
+        <div class="actions">
+          <p>각 화면을 한 달에 몇 번 처음 여는지 입력하세요. 한 번 방문해 이어 본 화면은 중복해서 세지 마세요.</p>
+          <button type="button" id="clear" title="예비분·단가·화면별 측정값은 유지합니다.">사용량 0으로</button>
+        </div>
+        <div class="switch" role="radiogroup" aria-label="전송량 계산 기준">
+          <label><input type="radio" name="method" value="raw" checked>원본 기준</label>
+          <label><input type="radio" name="method" value="gzip">텍스트 gzip 추정</label>
+        </div>
+        <p id="comparison"></p>
+        <div class="columns" aria-hidden="true"><span>화면 · 1회 기준</span><span>1,000회당 크레딧</span><span>월 첫 방문 횟수</span><span>월 크레딧</span></div>
+        <div id="pages"></div>
+        <div class="subtotal"><span>첫 방문 합계</span><strong id="page-total"></strong></div>
+        <p id="volume"></p>
+      </fieldset>
+      <fieldset>
+        <legend>배포와 추가 사용량</legend>
+        <p>성공한 운영 배포만 셉니다. 미리보기·브랜치 배포, 실패, 이전 버전 복원은 배포 횟수에서 빼고 해당 화면을 본 트래픽은 따로 더하세요.</p>
+        <div class="grid" id="operation"></div>
+        <p id="recap"></p>
+        <ul>
+          <li>함수 사용량은 할당 메모리(GB)와 총 실행 시간(초)을 곱해 3,600으로 나눈 값입니다. 함수 호출과 응답은 추가 요청·전송량에도 반영하세요.</li>
+          <li>추가 항목에는 앱 재방문, 캐시 채우기, 파일 내려받기, 검색 로봇과 리디렉션 등을 넣으세요. 같은 팀의 다른 프로젝트나 별도 사용분은 중복 없이 더합니다.</li>
+          <li>예비분은 측정에서 빠진 트래픽에 대비해 남겨 둘 몫입니다. 예상 사용량에는 더하지 않습니다.</li>
+        </ul>
+      </fieldset>
+      <details id="settings">
+        <summary>요율과 첫 방문 측정값 수정</summary>
+        <p>기본값은 공식 요율과 수능실전 v459 묶음판의 측정값입니다. 파일 구성이나 화면을 바꾸면 다시 측정해 입력하세요. 변경한 조건은 별도 가정으로 표시됩니다.</p>
+        <fieldset><legend>월 한도와 단위당 크레딧</legend><div class="grid" id="rates"></div></fieldset>
+        <div id="samples"></div>
+      </details>
+      <div class="actions bottom">
+        <p id="hint">횟수와 바이트는 정수로, 나머지는 소수점 아래 네 자리까지 입력하세요. 모두 0 이상이며 월 한도는 0보다 커야 합니다.</p>
+        <a href="#summary" id="back">계산 결과 보기 ↑</a>
+      </div>
+    </form>
+    <section id="paper" class="paper" aria-label="인쇄용 계산 조건"></section>
+  </div>
+  <section class="notes" aria-labelledby="method-title">
+    <h2 id="method-title">측정 범위와 계산 방법</h2>
+    <p>수능실전 v459 묶음판에서 모바일 Chromium 390×844로 각 공개 주소를 따로 열었습니다. 브라우저 캐시와 서비스 워커, 외부 연결·계정·API를 차단하고 요청이 잦아들 때까지 로컬 GET 응답 본문만 합쳤습니다.</p>
+    <p>첫 방문 요청 수를 v456과 비교하면 예시 반은 178건에서 21건으로 줄고 서비스 소개는 30건에서 32건으로 늘었습니다.</p>
+    <p>원본은 묶음판의 전송 압축 전 크기입니다. 압축 가능한 텍스트만 gzip으로 줄여도 요청 수는 같습니다. 헤더·후속 활동·배포 파일 구성·실제 캐시와 압축 차이로 청구량이 달라질 수 있으며 이용 가능한 인원 수를 보장하지 않습니다.</p>
+    <p>1GB를 10억 바이트로 가정하고 요청과 전송량에 비례해 계산합니다. 합계와 한도 판정은 반올림 전에 계산하며 크레딧은 소수 둘째 자리까지 표시합니다. 외부 AI 이용료 등은 별도입니다.</p>
+  </section>
+  <footer>
+    <h2>공식 자료 <time datetime="2026-12-30">2026. 12. 30. 확인</time></h2>
+    <p><a href="https://vercel.com/legal/terms" target="_blank" rel="noopener noreferrer">Vercel Hobby 약관</a>은 개인·비상업 용도에 한정됩니다. <a href="https://www.netlify.com/solutions/web-applications/" target="_blank" rel="noopener noreferrer">Netlify Web apps FAQ</a>는 Free 한도 안에서 상업적 사용을 허용합니다.</p>
+    <p class="links">
+      <a href="https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/" target="_blank" rel="noopener noreferrer">요금제별 한도</a>
+      <a href="https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/" target="_blank" rel="noopener noreferrer">크레딧 계산 기준</a>
+      <a href="https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/billing-faq-for-credit-based-plans/" target="_blank" rel="noopener noreferrer">한도 소진 시 조치</a>
+    </p>
+    <p class="screen">입력값은 이 창에서만 사용하며 전송하거나 저장하지 않습니다. 공식 자료는 새 탭에서 열립니다.</p>
+  </footer>
+</main>
+</body>
+</html>

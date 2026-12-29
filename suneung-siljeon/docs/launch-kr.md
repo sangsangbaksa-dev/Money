@@ -9,7 +9,7 @@
 | 1 | 국내 판매 주체, 사업장, 실제 영업 내용과 과세 유형을 정한다. 업종은 관할 세무서에 확인하고 신청한다. | [국세청 사업자등록 안내](https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7776&mi=2444), [홈택스](https://www.hometax.go.kr/) |
 | 2 | 업무용 이메일과 공개할 상호, 연락처를 마련한다. 학원 문의를 받을 주소가 필요하면 본인이 관리하는 접수 창구를 정한다. | [공개 연락처 준비](contact-prep.html), [입력 파일](../public/intro/contact.js) |
 | 3 | 판매 상대방과 계약 방식에 따라 통신판매업 신고 대상과 면제 여부를 관할 시·군·구에서 확인하고, 해당하면 신고한다. 학원 내 서비스 공급과 학생에게 직접 판매하는 경우를 구분한다. | [정부24 통신판매업 신고](https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=11300000006), [전자상거래법 제12조](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031806243) |
-| 4 | 판매나 영업에 쓰기 전에 상업 이용이 가능한 호스팅을 확정한다. 현재 Vercel Hobby의 허용 범위는 개인 또는 비상업적 이용이다. | [Vercel 약관 제4절](https://vercel.com/legal/terms), [호스팅 검토](hosting-kr.md) |
+| 4 | 판매나 영업에 쓰기 전에 상업 이용이 가능한 호스팅을 확정한다. 현재 Vercel Hobby의 허용 범위는 개인 또는 비상업적 이용이다. | [Vercel 약관 제4절](https://vercel.com/legal/terms), [호스팅 검토](hosting-kr.md), [무료 대안](netlify-operations-kr.md) |
 | 5 | 첫 상품의 대상, 이용 기간, 정원, 총액과 세금, 지원 범위, 해지·환불 기준을 정한다. 운영 주체, 정산 계좌와 필요한 증빙을 결제사에 제출한다. | [토스페이먼츠 연동 안내](https://docs.tosspayments.com/guides/v2/payment-window/integration), [계약 전 표시 사항](https://law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1022342377), [청약철회 관련 조항](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031805835) |
 | 6 | 학원과 개인정보 처리 역할을 정하고, 실제 처리 국가·위탁 범위·보유 기간·문의처와 미성년자 보호 절차를 검토한다. 실제 학생 자료를 받기 전에 처리방침과 계약에 반영한다. | [개인정보 보호법 제28조의8](https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1029332483), [OpenAI 미성년자 보호 지침](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance) |
 
@@ -17,11 +17,27 @@
 
 ## 첫 면담에서 보여 줄 자료
 
-[시범 운영 순서와 자료 모음](academy-start.html)에서 도구를 연다. 인쇄용 QR과 PDF를 묶으려면 Playwright의 Chromium과 한글 글꼴이 있는 환경에서 저장소 루트에서 `node suneung-siljeon/scripts/academy-bundle.mjs 새폴더경로`를 실행한다. 생성한 폴더의 `시작.html`을 연다. 입력한 값은 파일에 저장되지 않는다. 운영 비용과 가격 분석은 외부에 공유하지 않는다.
+운영 키트의 `시작.html`을 연다. ‘학원체험’과 ‘수학체험’은 각각 단일 파일로 작동한다. 두 파일은 인터넷 없이 실행되며 입력한 내용은 브라우저에 보관하지 않는다. 학원에는 체험 파일과 검토를 마친 인쇄물만 보여 준다. 원가, 손익, 협의 중인 가격은 내부에 둔다.
 
-1. 원장과 [공통수학 6문제](https://suneungsiljeon.vercel.app/practice.html)를 열고 한 문제를 일부러 틀려 본다. 변형 문제를 풀고 원래 문제에 돌아가는 과정을 같이 본다. 누구나 가입 없이 이용할 수 있고 체험 답안은 저장하지 않는다.
+키트를 다시 만들려면 한글 글꼴과 Playwright Chromium을 준비한 뒤 저장소 루트에서 다음 순서로 실행한다. 운영자폴더와 학원전달폴더는 각각 새 경로를 지정한다.
+
+```sh
+npm ci --prefix suneung-siljeon/hosting --ignore-scripts --no-audit --no-fund
+node suneung-siljeon/scripts/academy-bundle.mjs 운영자폴더
+node suneung-siljeon/scripts/verify-sales-kit.mjs 운영자폴더
+node suneung-siljeon/scripts/verify-academy-portable.mjs 운영자폴더/학원체험.html
+node suneung-siljeon/scripts/verify-student-portable.mjs 운영자폴더/수학체험.html
+node suneung-siljeon/scripts/academy-showcase.mjs 운영자폴더 학원전달폴더
+node suneung-siljeon/scripts/verify-showcase.mjs 학원전달폴더
+```
+
+`학원전달폴더`에는 시작 화면, 단독 실행 체험 2종과 인쇄용 자료 4종만 들어간다. 전체 폴더를 압축해 두고 열기 전에 압축을 푼다. `운영자폴더`는 전달하지 않는다.
+
+사이트에서 영업하기 전에는 [상업용 호스팅과 사용량 제한](netlify-operations-kr.md)을 확인한다. [첫 방문에 따른 월 사용량](hosting-cost.html)은 예상치이므로 실제 청구 화면과 대조한다. 배포 주소가 달라지면 로그인 복귀와 예전 답안 복원도 확인한다.
+
+1. 원장과 `학원체험.html`을 연다. 가상 답안지에서 흐린 표시와 빈칸을 확인하고 성적표와 학부모 리포트를 연다. 이어 `수학체험.html`에서 한 문제를 일부러 틀려 본다. 변형 문제를 풀고 원래 문제에 돌아가는 과정을 같이 본다. 누구나 가입 없이 이용할 수 있고 체험 답안은 저장하지 않는다.
 2. [같은 문제지 PDF](../public/handouts/math-practice.pdf)를 출력하거나 기기에서 연다. 내 문제집에서 원본과 동일한 예시 PDF를 열면 미리 만든 문제와 해설이 연결된다. 이때 AI 판독 횟수를 쓰지 않는다. [정답표와 해설 PDF](../public/handouts/math-key.pdf)는 인쇄해 따로 나눠 준다.
-3. [일주일 비교표](academy-week.html)를 출력해 같은 수량의 답안지를 처리하는 데 걸린 시간과 재작업 횟수를 기록한다. 학생 이름과 실제 답안을 수집하지 않는다.
+3. [일주일 비교표](academy-week.html)를 출력해 실제 촬영부터 검토와 저장까지 걸린 시간과 재작업 횟수를 기록한다. 오프라인 체험에서는 사진이 미리 준비돼 있어 실측을 대신할 수 없다. 학생 이름과 실제 답안을 수집하지 않는다.
 
 ## 비용을 쓰기 전에 확인할 두 숫자
 
@@ -29,6 +45,12 @@
 2. **원장이 실제로 승인할 수 있는 금액**. [일주일 검증안](academy-validation-kr.md)에 따라 기존 방식과 새 방식의 총 작업 시간, 잘못된 채점과 재촬영 횟수를 비교한다. 원장에게 현재 방식의 불편과 다음 시험에 쓸 예산을 따로 묻는다. 관심 표현과 무료 가입은 매출로 세지 않는다.
 
 처음 제안할 대상은 매달 객관식 시험을 여러 번 치르고 상담 자료를 직접 만드는 작은 학원이다. 첫 가설은 한 학원에서 한 달간 사진 채점과 리포트를 이용하는 기간제 계약이다. 실제 도입·가격·유지율은 검증 전이다. 교사 시간이 줄지 않거나 승인 가능한 금액이 원가보다 낮다면 과금부터 시작하지 않는다.
+
+### 검수와 무료 지원 시간을 빼지 않는다
+
+가상으로 세 반에서 매달 네 번씩 채점한다고 하자. 평소 한 번에 10분, 사진 채점에 6분이 걸리면 검수를 빼고 계산한 차이는 월 48분이다. 매번 검수에 3분을 더 쓰면 한 달에 줄어드는 시간은 12분이다. 검수가 4분이면 두 방식의 시간은 같다. 검수 시간을 재지 않았다면 이 차이를 절감 효과로 제시하지 않는다.
+
+무료 학원에 제공한 초기 안내와 문의 대응도 비용에 넣는다. 예를 들어 시간당 2만 원, 한 달에 45분 지원, 기타 변동비 2천 원이면 한 곳에 매달 1만 7천 원이 든다. 월 고정비 30만 원과 무료 시범 12곳이면 그달 지출은 50만 4천 원이다. 실제 영업 실적이나 확정 판매가는 아니다. 선생님의 채점 시간과 운영자의 지원 시간은 따로 기록한다.
 
 ## OpenAI 사용료 확인
 

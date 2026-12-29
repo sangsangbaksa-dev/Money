@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>채점과 복습 체험 · 수능실전</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#192941;background:#fff;word-break:keep-all;overflow-wrap:anywhere;line-height:1.65;letter-spacing:-.025em;--ink:#1a2a45;--blue:#1748bf;--sub:#4e5f76;--line:#d9e1eb}
+body{max-width:1024px;margin:auto;padding:0 clamp(20px,5vw,56px)}
+header,footer,nav a{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
+header{padding:24px 0 20px;border-bottom:1px solid var(--line);color:var(--sub);font-size:.88rem}
+header strong{font-size:1.24rem;color:var(--ink);letter-spacing:-.055em}
+h1,h2,p{margin:0}
+h1{text-wrap:balance;font-size:clamp(1.8rem,4vw,2.9rem);line-height:1.32;letter-spacing:-.055em;margin:clamp(32px,5vw,54px) 0 12px}
+p{color:var(--sub)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,6vw,70px);margin:38px 0 36px}
+section{border-top:2px solid var(--ink)}
+.lead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:20px 0 14px}
+.who{font-weight:700;color:var(--blue);font-size:.92rem}
+h2{text-wrap:balance;font-size:1.62rem;letter-spacing:-.055em;line-height:1.36;margin-top:4px}
+svg{flex:none;width:70px;height:58px}
+section>p{min-height:4.2em}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:.22em}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.open{display:inline-flex;gap:16px;align-items:center;margin:24px 0 32px;padding:12px 20px;background:var(--blue);color:#fff;font-weight:650;border-radius:9px}
+.open:hover{background:#123b9b;text-decoration:none}
+nav a{border-top:1px solid var(--line);padding:12px 0;color:var(--ink);font-weight:600}
+nav a:last-child{border-bottom:1px solid var(--line)}
+nav span{font-weight:400;color:var(--sub);font-size:.88rem}
+footer{border-top:1px solid var(--line);padding:18px 0 36px;color:var(--sub);font-size:.88rem}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr);gap:36px;margin:28px 0}section>p{min-height:0}.open{margin:18px 0 24px}.lead{margin-top:16px}h2{font-size:1.42rem}}
+@media(max-width:365px){svg{display:none}}
+@media print{.open{color:var(--blue);padding:0}}
+</style>
+</head>
+<body>
+<header><strong>수능실전</strong><span>오프라인 체험</span></header>
+<main>
+<h1>채점이 끝나면, 무엇을 다시 풀까요?</h1>
+<p>선생님은 답안지를 확인하고 학생별 리포트를 엽니다. 학생은 틀린 문제를 한 번 더 풉니다.</p>
+<div class="cols">
+<section aria-labelledby="teacher">
+  <div class="lead"><div><p class="who">선생님용</p><h2 id="teacher">답안지 세 장 채점하기</h2></div>
+    <svg viewBox="0 0 74 58" aria-hidden="true" fill="none" stroke="#97add5" stroke-width="1.5">
+      <path d="M1 1h71v55H1z" fill="#f2f6fd"/><path d="M1 12h71M9 6h18" stroke="#2853ab" stroke-width="2"/>
+      <g id="row"><circle cx="13" cy="24" r="4"/><circle cx="29" cy="24" r="4"/><circle cx="45" cy="24" r="4"/><circle cx="61" cy="24" r="4"/></g>
+      <circle cx="13" cy="43" r="4"/><circle cx="29" cy="43" r="4"/><circle cx="45" cy="43" r="4"/><circle cx="61" cy="43" r="4"/>
+      <g fill="#253550" stroke="none"><circle cx="45" cy="24" r="4.4"/><circle cx="29" cy="43" r="4.4"/></g>
+      <path d="M52 44l5 5 12-15" stroke="#c63b25" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <p>영어 시험 답안지에서 흐린 표시와 빈칸을 확인하세요. 성적표에서 학생 이름을 누르면 학부모 리포트가 열립니다.</p>
+  <a class="open" href="학원체험.html">사진 채점 시작하기 <span aria-hidden="true">→</span></a>
+  <nav aria-label="선생님용 인쇄 자료">
+    <a href="시범안내.pdf">시범 안내와 한 달 기록표 <span>PDF · 2쪽</span></a>
+    <a href="채점비교표.pdf">일주일 채점 비교표 <span>PDF · 1쪽</span></a>
+  </nav>
+</section>
+<section aria-labelledby="student">
+  <div class="lead"><div><p class="who">학생용</p><h2 id="student">공통수학 여섯 문제</h2></div>
+    <svg viewBox="0 0 74 58" aria-hidden="true" fill="none" stroke="#97add5" stroke-width="1.5">
+      <path d="M1 1h71v55H1z" fill="#f2f6fd"/><path d="M10 34h54M25 8v41"/><path d="M7 11Q35 78 66 7" stroke="#2853ab" stroke-width="2.5"/>
+      <circle cx="36" cy="43.5" r="3.4" fill="#c63b25" stroke="none"/>
+    </svg>
+  </div>
+  <p>풀이를 읽고 숫자나 조건을 바꾼 문제로 연습하세요. 처음 틀린 문제도 다시 풀 수 있습니다.</p>
+  <a class="open" href="수학체험.html">수학 문제 풀기 <span aria-hidden="true">→</span></a>
+  <nav aria-label="학생용 인쇄 자료">
+    <a href="수학문제지.pdf">공통수학 문제지 <span>PDF · 2쪽</span></a>
+    <a href="수학정답과해설.pdf">정답과 해설 <span>PDF · 1쪽</span></a>
+  </nav>
+</section>
+</div>
+</main>
+<footer><span>학생과 답안은 모두 가상입니다. 실제 학생 정보는 입력하지 마세요.</span><span>창을 닫으면 연습 기록은 사라집니다.</span></footer>
+</body></html>

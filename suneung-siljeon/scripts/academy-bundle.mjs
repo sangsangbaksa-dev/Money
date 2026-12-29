@@ -5,9 +5,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { join, resolve, dirname } from 'node:path';
 import assert from 'node:assert/strict';
+import { buildAcademy } from './academy-portable.mjs';
+import { buildPractice } from './student-portable.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
-const docs = ['academy-proposal','academy-economics','ai-cost','ai-totals','contact-prep'].flatMap(n =>
+const docs = ['academy-proposal','academy-economics','ai-cost','ai-totals','contact-prep','hosting-cost'].flatMap(n =>
   ['html','css','js'].map(ext => 'docs/' + n + '.' + ext));
 const files = [
   ...docs, 'docs/academy-start.css', 'docs/academy-week.html', 'docs/academy-week.css',
@@ -22,11 +24,16 @@ export async function assemble(target) {
     mkdir(join(out,d),{recursive:true})));
   for(const name of files) await copyFile(join(here,name),join(out,name));
   const destination = join(out,'docs');
-  execFileSync(process.execPath,[join(here,'scripts/academy-kit.mjs'),destination],{stdio:'inherit'});
+  execFileSync(process.execPath,[join(here,'scripts/academy-kit.mjs'),destination,'--offline'],{stdio:'inherit'});
+
+  await buildAcademy(join(out, '학원체험.html'));
+  await buildPractice(join(out, '수학체험.html'));
 
   const start = (await readFile(join(here,'docs/academy-start.html'),'utf8'))
     .replaceAll('../public/','public/')
-    .replace(/((?:href|src)=")((?:academy-|ai-cost|ai-totals|contact-prep)[^"]+)/g,'$1docs/$2')
+    .replace(/((?:href|src)=")((?:academy-|ai-cost|ai-totals|contact-prep|hosting-cost)[^"]+)/g,'$1docs/$2')
+    .replace(/<li class="demo-guide">[^<]*<\/li>/,`<li><a href="학원체험.html" target="_blank" rel="noopener noreferrer">가상 답안지 3장과 학부모 리포트<span>학원체험.html</span></a></li>
+        <li><a href="수학체험.html" target="_blank" rel="noopener noreferrer">학생용 공통수학 6문제<span>수학체험.html</span></a></li>`)
     .replace('docs/academy-week.html">선생님용 일주일 비교표<span>인쇄용','docs/academy-week.pdf">선생님용 일주일 비교표<span>PDF · 1쪽')
     .replace('직접 입력</span></a></li>', '직접 입력</span></a></li>\n        <li><a href="docs/academy-trial.pdf">시범 자료 인쇄하기<span>PDF · 2쪽</span></a></li>');
   await writeFile(join(out,'시작.html'),start,{flag:'wx'});
@@ -48,7 +55,8 @@ export async function assemble(target) {
     await page.goto(new URL('시작.html',root).href);
     const links = await page.locator('a').evaluateAll(els=>els.map(a=>a.href));
     const local = links.filter(x=>x.startsWith(root));
-    assert.equal(local.length,10);
+    assert.equal(local.length,13);
+    assert.ok(!links.some(x=>x.includes('suneungsiljeon.vercel.app')));
     assert.ok(links.every(x=>x.startsWith(root)||x.startsWith('https://')));
     for(const url of local){
       const body = await readFile(fileURLToPath(url));
@@ -62,7 +70,7 @@ export async function assemble(target) {
     }
     assert.deepEqual(issues,[]);
   } finally {await browser.close();}
-  console.log('ACADEMY BUNDLE OK · 시작.html · 도구 6개 · 인쇄 파일 4개');
+  console.log('ACADEMY BUNDLE OK · 시작.html · 독립 시연 2개 · 도구 7개 · 인쇄 파일 4개');
 }
 
 if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

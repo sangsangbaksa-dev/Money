@@ -55,19 +55,28 @@
     </fieldset>
     <fieldset>
       <legend>시범 운영 이후의 한 달 금액</legend>
+      <p id="tax-guide">학원과 합의한 세금 기준을 고르세요. 예산과 예상액의 기준이 다르거나 정해지지 않았다면 미정으로 두세요. 세금은 자동으로 계산하지 않습니다.</p>
       <div class="line">
         <label for="budget">논의한 총예산</label>
         <div class="entry"><input inputmode="numeric" id="budget" aria-describedby="budget-unit budget-error"><span id="budget-unit">원</span></div>
         <small id="budget-error"></small>
       </div>
       <div class="line">
-        <label for="price">월 제안가</label>
+        <label for="price">검토용 월 예상액</label>
         <div class="entry"><input inputmode="numeric" id="price" aria-describedby="price-unit price-error"><span id="price-unit">원</span></div>
         <small id="price-error"></small>
       </div>
+      <div class="line">
+        <label for="tax">공통 세금 기준</label>
+        <select id="tax" aria-describedby="tax-guide">
+          <option value="">미정</option>
+          <option value="included">세금 포함</option>
+          <option value="excluded">세금 별도</option>
+        </select>
+      </div>
     </fieldset>
     <fieldset class="checks">
-      <legend>승인 전에 확인할 사항</legend>
+      <legend>다음 면담에서 확인할 사항</legend>
       <p>선택한 항목만 검토안에 들어갑니다.</p>
       <label><input type="checkbox" name="topic"><span>사용할 답안지 양식과 인쇄 준비</span></label>
       <label><input type="checkbox" name="topic"><span>인식이 어려운 답안의 재촬영과 수기 처리</span></label>
@@ -117,14 +126,15 @@
       <h3 id="amounts">시범 운영 이후의 한 달 예산</h3>
       <dl class="grid">
         <div><dt>논의한 총예산</dt><dd id="out-budget"></dd></div>
-        <div><dt>월 제안가</dt><dd id="out-price"></dd></div>
-        <div><dt>예산과 비교</dt><dd id="out-gap"></dd></div>
+        <div><dt>검토용 월 예상액</dt><dd id="out-price"></dd></div>
+        <div><dt>예산과 비교</dt><dd id="out-gap" aria-live="polite"></dd></div>
       </dl>
-      <p>현재 시범 운영은 무료입니다. 위 금액은 논의를 위한 가정이며, 이후 이용료는 아직 정해지지 않았습니다.</p>
+      <p>공통 세금 기준 <strong id="out-tax"></strong> · 위 금액은 논의를 위한 가정입니다.</p>
+      <p>현재 시범 운영은 무료이며 정식 요금은 미정입니다. 이 검토안으로 계약이나 결제가 이루어지지 않습니다.</p>
     </section>
 
     <section aria-labelledby="confirm">
-      <h3 id="confirm">승인 전에 확인할 사항</h3>
+      <h3 id="confirm">다음 면담에서 확인할 사항</h3>
       <ul id="out-topics"></ul>
     </section>
     <footer>
