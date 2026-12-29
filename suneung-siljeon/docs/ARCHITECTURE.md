@@ -123,7 +123,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/note-memo-recovery.js` | 76 | memoDrafts, memoDraftScope, hasVolatileMemoDrafts, rememberMemoDraft, forgetMemoDraft, draftField, noteEditValue, noteEditIdentity, bindUnitDraft | lib/account-task |
 | `lib/note-record.js` | 68 | eachWrongNumber, recordWrongNumbers, legacyNoteIndex, noteState, canonicalNoteEntries, noteStateById | - |
 | `lib/omrsheet.js` | 162 | SHEET, layout, sameSpots, hash, codeBits, homography, readSheet | - |
-| `lib/paper.js` | 371 | PAPER_MAX, pdfLib, savePaper, paperInfo, paperInfoState, paperInfoMismatch, temporaryPaperInfo, saveLinkedPaper, loadPaper, delPaper, paperCount, prunePapers, wipePapers, readPaperFiles, pager, validInkStroke, mountPaper, paperImages | lib/device-db, lib/account-task |
+| `lib/paper.js` | 392 | PAPER_MAX, pdfLib, savePaper, paperInfo, paperInfoState, paperInfoMismatch, temporaryPaperInfo, saveLinkedPaper, loadPaper, delPaper, paperCount, prunePapers, wipePapers, readPaperFiles, pager, validInkStroke, mountPaper, paperImages | lib/device-db, lib/account-task |
 | `lib/pomo-clock.js` | 41 | pomoId, pomoLeft, pomoDays, pausePomo, resumePomo, pomoRows | lib/calendar-day |
 | `lib/practice-items.js` | 144 | practiceItems, practiceChanges | - |
 | `lib/practice-voice.js` | 71 | practiceName, practiceURL, followURL, signal | - |
@@ -134,6 +134,7 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `lib/sharecard.js` | 110 | makeResultCard | lib/qr, lib/exam-record, lib/calendar-day |
 | `lib/study-ledger.js` | 50 | rawStudyLedger, studyLedgerIdentity, studyLedgerShape, appendStudyLedger, validStudyLedgerRow, studyLedgerEvidence | - |
 | `lib/sync-kv.js` | 142 | CACHE_KEY, putLocal, decide, mergeStamp, SyncConflict, writeKvRows, writeRecordRows, syncKv | lib/merge-kv |
+| `lib/workbook-key.js` | 207 | suggestKey | - |
 | `lib/workbook-paper.js` | 81 | openWorkbookPdf, pageFiles, imageOfQuestion, answerKey | lib/paper |
 | `lib/workbook-sample.js` | 35 | samplePDF, printedItems, printedVariant, printedAnswer, savedVariant | lib/practice-items |
 | `lib/workbook.js` | 120 | MAX_QUESTIONS, SPACING, answerMatches, questionFields, newQuestion, validPaperLink, correctAnswer, validQuestion, validBook, recordTry, needsRetry, dueToday, orderDue, rotateQueue | lib/calendar-day |
@@ -199,10 +200,11 @@ main ─▶ views ─▶ exam ─▶ widgets / services ─▶ domain ─▶ cor
 | `views/welcome.js` | 65 | welcome | core/store, core/util, core/ui, domain/data, lib/account, services/ai |
 | `views/workbook-add.js` | 153 | addToWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, exam/scan, services/ai |
 | `views/workbook-entry.js` | 16 | workbookEntry | domain/workbook, core/ui, core/util |
-| `views/workbook-original.js` | 129 | closeOriginal, originalViewer, questionSource | core/router, core/ui, lib/paper, lib/workbook-paper, services/ai |
+| `views/workbook-key.js` | 128 | attachKeyReader | lib/paper, lib/workbook-key, lib/workbook-paper |
+| `views/workbook-original.js` | 130 | closeOriginal, originalViewer, questionSource | core/router, core/ui, lib/paper, lib/workbook-paper, services/ai |
 | `views/workbook-paper.js` | 241 | addExamPDF | core/ui, lib/account-task, lib/paper, lib/workbook-sample, lib/workbook-paper, domain/workbook, services/ai, views/workbook-original, views/workbook-verify |
 | `views/workbook-solve.js` | 219 | solveWorkbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-original, lib/workbook-sample, services/ai |
-| `views/workbook-verify.js` | 149 | verifyPages | core/util, lib/workbook, lib/workbook-paper |
+| `views/workbook-verify.js` | 206 | verifyPages | core/util, lib/workbook, views/workbook-key, lib/workbook-paper |
 | `views/workbook.js` | 155 | workbook | core/util, core/ui, lib/account-task, lib/workbook, domain/workbook, views/workbook-add, views/workbook-paper, views/workbook-original, lib/paper, views/workbook-solve |
 | `widgets/mascot3d.js` | 84 | can3d, mascot3d | - |
 | `widgets/penguin.js` | 93 | buildPenguin | - |

@@ -39,6 +39,28 @@
 .wp-drafts{padding-top:20px;border-top:1px solid var(--line);gap:12px}
 .wp-drafts h2{font-size:19px}
 .wp-drafts textarea[name=keys]{min-height:68px}
+.wp-key-file{border-block:1px solid var(--line);min-width:0}
+.wp-key-file summary{padding:12px 0;cursor:pointer;line-height:1.6;font-weight:640}
+.wp-key-controls{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr);padding-bottom:14px}
+.wp-key-controls p,.wp-drafts .wp-preview{font-size:14px;line-height:1.65;color:var(--ink2);overflow-wrap:anywhere}
+.wp-key-controls p.wb-error{color:var(--bad)}
+.wp-key-pick,.wp-key-read{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.wp-key-pick label.link{position:relative;display:inline-flex;align-items:center;min-height:44px;color:var(--acc);cursor:pointer;font-weight:640}
+.wp-key-pick label.link:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.wp-key-pick label.link input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.wp-key-read{align-items:end;margin-top:8px}
+.wp-key-read label{width:6em;max-width:100%}
+.wp-key-read input{text-align:center;font-variant-numeric:tabular-nums}
+.wp-key-read .btn{flex:1 0 auto}
+.wp-drafts .wp-preview{color:var(--acc);font-weight:560}
+.wp-key-table{max-height:min(44dvh,365px);overflow:auto;min-width:0;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
+.wp-key-table table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:15px}
+.wp-key-table th,.wp-key-table td{text-align:center;padding:8px 4px;overflow-wrap:anywhere;white-space:normal;border:0;font-weight:540}
+.wp-key-table thead th{position:sticky;top:0;color:var(--ink2);background:var(--rail);font-size:14px;z-index:1}
+.wp-key-table :is(th,td):first-child{width:24%;color:var(--ink2)}
+.wp-key-table tr+tr>*{border-top:1px solid var(--line)}
+.wp-key-table .wp-different td:last-child{color:var(--acc);font-weight:700}
+.wp-key-table .wp-different small{display:inline-block;color:inherit;font-size:12px;margin-left:4px;font-weight:580}
 .wp-row{padding:12px 0 6px;border-top:1px solid var(--line)}
 .wp-line label input[name=key]{width:5.6em;max-width:100%;margin-top:0;text-align:center;font-weight:680}
 .wp-row summary{font-size:14px;font-weight:520;line-height:1.5;overflow-wrap:anywhere}

@@ -75,6 +75,7 @@ export function originalViewer(host,alive,leave=()=>{}) {
       await show(page);
     },
     get current(){return current;},
+    textItems:page=>pg.textItems(page-1),
     images:(a,b,stop)=>pageFiles(pg,a,b,()=>!live()||stop?.()),
   };
 }

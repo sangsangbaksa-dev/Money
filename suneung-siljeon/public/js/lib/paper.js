@@ -178,6 +178,27 @@ export async function pager(rec) {
     const page = i => (cache[i] ||= doc.getPage(i + 1));
     return {
       n: doc.numPages,
+      async textItems(i) {
+        if (!Number.isInteger(i) || i < 0 || i >= doc.numPages) throw new Error('쪽 번호를 확인해 주세요.');
+        const p = await page(i);
+        const reader = p.streamTextContent().getReader();
+        const items = [];
+        let chars = 0;
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) return items;
+            for (const part of value.items) {
+              chars += part.str?.length || 0;
+              if (items.length >= 8000 || chars > 32000) {
+                await reader.cancel().catch(() => {});
+                throw new Error('한 쪽의 글자가 너무 많습니다. 정답표 내용을 직접 입력해 주세요.');
+              }
+              items.push(part);
+            }
+          }
+        } finally { reader.releaseLock(); }
+      },
       async size(i) { const v = (await page(i)).getViewport({ scale: 1 }); return { w: v.width, h: v.height }; },
       async draw(i, cv, cssW, dpr = 1) {
         const p = await page(i), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: cssW * dpr / v1.width });

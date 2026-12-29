@@ -44,7 +44,10 @@ assert.match(read('robots.txt').replaceAll('\r\n', '\n'), /^User-agent: \*\nAllo
   const titles = urls.map(u => title(u[0].slice(BASE.length))); assert.equal(new Set([...titles, title('index.html')]).size, titles.length + 1, '페이지마다 다른 제목');
 }
 // 옛 이름과 옛 배열로 된 PDF는 링크가 없고 검색에도 내지 않습니다.
-assert.ok(JSON.parse(fs.readFileSync(new URL('../vercel.json', pub), 'utf8')).headers.find(h => h.source === '/pdf/(.*)').headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
+const sourceVercel=JSON.parse(fs.readFileSync(new URL('../vercel.json', pub),'utf8'));
+const deployedVercel=JSON.parse(fs.readFileSync(new URL('../../markingday/vercel.json',pub),'utf8'));
+assert.deepEqual(deployedVercel.headers,sourceVercel.headers,'배포 진입점의 헤더가 원본과 다릅니다.');
+assert.ok(sourceVercel.headers.find(h => h.source === '/pdf/(.*)').headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
 
 for (const f of PAGES) {
   const s = html[f];
