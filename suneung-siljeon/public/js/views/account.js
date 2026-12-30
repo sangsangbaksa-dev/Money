@@ -63,7 +63,7 @@ function accessGuide(academy) {
       </dl>`
   };
   if (accessView() === 'workbook') return {
-    href: 'practice.html', title: '수학 6문제 미리 풀기', text: '가입 없이 풀이와 오답 복습 체험',
+    href: 'paper-trial.html', title: '내 PDF로 3문제 풀기', text: '가입 없이 마킹하고 오답 다시 풀기',
     feature: '내 문제지로 연습하기', desc: '문제지 PDF를 올리고 문항과 정답을 확인하세요. 틀린 문제는 다시 풀거나 변형 문제로 연습할 수 있습니다.',
     sample: `<p class="access-caption">공통수학 <span>오답 복습 예시</span></p>
       <p class="access-problem">x² − 4x + 3 = 0의 두 근의 합은?</p>

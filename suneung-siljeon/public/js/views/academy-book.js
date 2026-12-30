@@ -4,6 +4,7 @@ import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
 import { saveCsv } from '../core/csv.js';
 import { loadClassResults, parentOne } from './academy-parent.js';
+import { followupHtml, wireFollowup } from './academy-followup.js';
 import * as A from '../lib/academy.js';
 import { mapLimit } from '../core/pool.js';
 import { nameLabels } from '../domain/academy.js';
@@ -43,12 +44,13 @@ export function bookHtml(st, data, ex = []) {
     ${miss ? `<p class="muted small">점수 기록이 없는 칸이 있는 학생이 ${miss}명 있습니다. "기록 없음"은 시험을 보지 않았거나 아직 채점하지 않은 경우이며, 평균과 등수는 기록이 있는 시험만으로 계산합니다. 첫 기록 전 시험은 "-"로 표시합니다.</p>` : ''}
     ${todo.length ? `<p class="muted small">채점 전 시험 ${todo.length}개: ${todo.slice(-5).map(x => `${esc(String(x.exam_date).slice(5))} ${esc(x.title)}`).join(', ')}${todo.length > 5 ? ` 외 ${todo.length - 5}개` : ''}. 표에는 넣지 않았습니다.</p>` : ''}
     <div class="actabs acbk-sort" role="group" aria-label="정렬">${SORTS.map(([k, t]) => `<button class="${k === sortBy ? 'on' : ''}" data-bks="${k}" aria-pressed="${k === sortBy}">${t}</button>`).join('')}</div>
-    <div id="acbkt">${tableHtml(book)}</div></div>`;
+    <div id="acbkt">${tableHtml(book)}</div></div>${followupHtml()}`;
 }
 
 export function wireBook(ctx, st, data, back) {
   const box = $('#acbk'); if (!box) return;
   const book = gradeBook(st, data?.exams, data?.results);
+  wireFollowup(st, data, book.exams);
   // 이름을 누르면 그 학생의 학부모 리포트(흐름·4주 계획·문자 글)로 가요
   const wireNames = () => $$('[data-bkpr]').forEach(b => b.onclick = () => { const s = st.find(x => x.id === b.dataset.bkpr); if (s) parentOne(ctx, s, data, back, st); });
   wireNames();

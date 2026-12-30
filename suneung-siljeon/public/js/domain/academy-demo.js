@@ -8,17 +8,17 @@ const TAGS = ['주제와 제목', '어법', '빈칸 추론', '순서와 삽입']
 const tagOf = i => TAGS[Math.floor(i / 5)];
 const EXAMS = [['1주차 모의고사', 14], ['2주차 모의고사', 7], ['3주차 모의고사', 0]];
 
-// 이름, 시험마다 틀린 문항 수(null은 그 시험 결과 없음), 약한 유형 순서
+// 이름, 시험마다 틀린 문항 수(null은 그 시험 결과 없음), 약한 유형 순서, 2주차에 달랐던 순서
 // 한예린은 2주째에 들어온 학생, 정우진은 마지막 시험을 빠진 학생, 최하은은 마지막에 크게 떨어진 학생,
 // 강지민은 최근 평균이 40% 아래라 상담을 먼저 잡을 학생이에요
 const KIDS = [
-  ['김민준', [2, 3, 1], [3, 2, 1, 0]],
+  ['김민준', [2, 3, 1], [3, 2, 1, 0], [2, 3, 1, 0]],
   ['이서연', [4, 5, 6], [2, 3, 0, 1]],
-  ['박지호', [7, 5, 3], [1, 3, 2, 0]],
+  ['박지호', [7, 5, 3], [1, 3, 2, 0], [3, 1, 2, 0]],
   ['최하은', [5, 6, 13], [3, 2, 1, 0]],
   ['정우진', [7, 8, null], [2, 1, 3, 0]],
   ['강지민', [12, 13, 14], [3, 1, 2, 0]],
-  ['윤서준', [3, 2, 4], [0, 3, 2, 1]],
+  ['윤서준', [3, 2, 4], [0, 3, 2, 1], [1, 3, 2, 0]],
   ['한예린', [null, 7, 6], [3, 2, 0, 1]],
 ];
 
@@ -41,9 +41,9 @@ export function demoClass(now = new Date()) {
   const results = {};
   exams.forEach((x, e) => {
     results[x.id] = {};
-    KIDS.forEach(([, wrongs, order], i) => {
+    KIDS.forEach(([, wrongs, order, second = order], i) => {
       if (wrongs[e] == null) return;
-      const answers = answersFor(wrongs[e], order, e), sid = roster[i].id;
+      const answers = answersFor(wrongs[e], e === 1 ? second : order, e), sid = roster[i].id;
       results[x.id][sid] = { id: `demo-r${e + 1}-${i + 1}`, roster_id: sid, answers, ...grade(x, answers) };
     });
   });

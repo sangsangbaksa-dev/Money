@@ -120,3 +120,51 @@
   .wb-choices input[type=radio]{position:static;inline-size:20px;block-size:20px;opacity:1;flex-shrink:0}
   .wb-choices label:has(input:checked),.wb-views [aria-pressed=true]{outline:2px solid Highlight}
 }
+
+/* 재시험지 선택 화면과 인쇄용 본문은 분리합니다. */
+.wb-views.wb-retest{display:grid;grid-template-columns:minmax(0,1fr);gap:17px;margin:0;border:0}
+.wb-retest .wb-section-title{margin:0}
+.wb-retest .wb-buttons{margin-block:0 8px}
+.wb-retest input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--acc);margin:0}
+.wb-retest label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.wb-retest-tools{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.wb-retest-tools strong{margin-left:auto;color:var(--acc);font-size:14px}
+.wb-retest-list{max-height:min(43vh,460px);overflow:auto;padding:0 8px 0 0;list-style:none;border-block:1px solid var(--line);scroll-padding-block:12px}
+.wb-retest-list li{padding:13px 0}
+.wb-retest-list li+li{border-top:1px solid var(--line)}
+.wb-retest-list label{align-items:start;font-weight:510}
+.wb-retest-list small{display:block;margin-bottom:3px;line-height:1.35;font-weight:500}
+.wb-retest-text,.wb-retest-list details div,.wb-retest-choices{white-space:pre-wrap;overflow-wrap:anywhere}
+.wb-retest-list details{margin-left:28px;font-size:15px}
+.wb-retest-list summary{padding-bottom:0}
+.wb-retest-sheet{display:none}
+@media(max-width:620px){
+  .wb-retest [data-scope]{width:100%}
+  .wb-retest-tools{gap:0 11px}
+  .wb-retest-tools [data-ten]{order:1}
+  .wb-today .wb-buttons [data-retest]{flex:auto;text-align:center}
+}
+@media print{
+  @page wb-retest{size:A4 portrait;margin:14mm 17mm}
+  body.printing-wb-retest{page:wb-retest;background:#fff;color:#111;margin:0;padding:0}
+  body.printing-wb-retest>:not(#app),body.printing-wb-retest #app>:not(.wb-shell),
+  body.printing-wb-retest .wb-shell>:not(.wb-retest-sheet),.wb-retest{display:none!important}
+  body.printing-wb-retest #app,body.printing-wb-retest .wb-shell{
+    display:block;max-width:none;width:100%;margin:0;padding:0;box-shadow:none;border:0;background:#fff
+  }
+  body.printing-wb-retest .wb-retest-sheet{display:block;color:#111;font-size:11pt;line-height:1.65;letter-spacing:0}
+  .wb-retest-title{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1.5pt solid;padding-bottom:2mm;break-after:avoid}
+  .wb-retest-title strong{font-size:19pt}
+  .wb-retest-name{display:flex;justify-content:flex-end;gap:7mm;margin-top:4mm;break-after:avoid}
+  .wb-retest-name span{width:39mm;padding-bottom:1mm;border-bottom:.5pt solid #777}
+  .wb-retest-ref,.wb-retest-name,.wb-retest-title span{font-size:9pt;color:#444}
+  .wb-retest-problem,.wb-retest-answer{break-inside:avoid;border-bottom:.5pt solid #aaa;padding:5mm 0}
+  .wb-retest-problem b{margin-right:1.5mm}
+  .wb-retest-ref{margin-bottom:1mm}
+  .wb-retest-sheet .wb-retest-text{word-break:normal}
+  .wb-retest-choices{margin:2mm 0 0 6mm}
+  .wb-retest-choices>div{display:grid;grid-template-columns:6mm minmax(0,1fr);break-inside:avoid;word-break:normal}
+  .wb-retest-blank{width:54mm;margin:13mm 0 0 auto;border-bottom:.75pt solid;padding-bottom:1mm}
+  .wb-retest-answer{display:grid;grid-template-columns:13mm minmax(0,1fr);padding:3mm 0}
+  .wb-retest-answer .wb-retest-text{margin-top:1mm;color:#333;font-size:10pt}
+}

@@ -187,6 +187,32 @@ try {
     await page.click('#acback');
     await page.waitForURL(landing);
   }
+  // 가입 전에도 예시 성적표에서 실제 두 회를 골라 볼 수 있습니다.
+  for (const [width, colorScheme] of [[360, 'light'],[1280, 'dark']]) {
+    await page.setViewportSize({ width, height:850 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto(landing);
+    await page.locator('.hero a[href="/?demo=followup#acdemo"]').click();
+    await page.locator('#acdemo > #acfollow[open] #acf-print').waitFor();
+    assert.equal(await page.locator('[data-demotab=book]').getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.locator('#acf-first').evaluate(el => el.getBoundingClientRect().bottom < innerHeight));
+    assert.equal(await page.locator('#acdemo > :first-child').getAttribute('id'), 'acfollow');
+    const group = page.locator('#acfollow .acf-group').first();
+    await group.locator('.acf-table').waitFor({ state:'visible', timeout:5000 });
+    await group.locator('summary').click();
+    assert.equal(await group.locator('.acf-table').isVisible(), false);
+    await group.locator('summary').press('Enter');
+    await group.locator('.acf-table').waitFor({ state:'visible', timeout:5000 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.SUNEUNG_SHOTS) await page.screenshot({ path: path.join(process.env.SUNEUNG_SHOTS,'demo-followup-'+width+'.png') });
+    await page.selectOption('#acf-first', { index:1 });
+    assert.ok(await page.locator('#acf-next option').count() > 0);
+    await page.click('#acdemoback');
+    await page.waitForSelector('#auth');
+    assert.equal(await page.locator('#auth input[name=kind]:checked').inputValue(), 'academy');
+    assert.equal(new URL(page.url()).searchParams.has('demo'), false);
+  }
+  await page.goto(landing);
   await sample.click();
   await page.click('#acdemoback');
   await page.waitForSelector('#auth');

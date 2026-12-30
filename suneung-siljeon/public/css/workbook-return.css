@@ -1,0 +1,20 @@
+/* 오답 복습 결과는 오늘 연습과 같은 문제지·과목을 기준으로 표시합니다. */
+.wb-shell .wb-return{border-block-end:1px solid var(--line);min-width:0}
+.wb-return summary{color:var(--ink);line-height:1.6}
+.wb-return summary span{margin-inline-start:10px;color:var(--acc);font-weight:630}
+.wb-return summary:focus-visible,.wb-return li button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wb-return p:not(:empty){max-width:44em;margin:0 0 12px;line-height:1.6}
+.wb-return p:empty{display:none}
+.wb-return ul{list-style:none;margin:4px 0 12px;padding:0;max-height:19rem;overflow:auto;overscroll-behavior:contain}
+.wb-return li+li{border-top:1px solid var(--line)}
+.wb-return li button{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.55;
+  color:var(--ink);background:transparent;border:0;width:100%;min-height:48px;text-align:left;padding:11px 4px;font-size:15px;font-weight:580}
+.wb-return li button:focus-visible{outline-offset:-2px}
+.wb-return li button:hover span{text-decoration:underline;text-underline-offset:3px}
+.wb-return li span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.wb-return li small{flex-shrink:0;font-weight:500;max-width:48%}
+@media(max-width:580px){
+  .wb-return summary span{display:block;margin-inline-start:1.15em}
+  .wb-return li button{display:grid;gap:3px}
+  .wb-return li small{max-width:none}
+}

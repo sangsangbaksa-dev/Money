@@ -9,6 +9,8 @@ import { addExamPDF } from './workbook-paper.js';
 import { closeOriginal } from './workbook-original.js';
 import { delPaper } from '../lib/paper.js';
 import { solveWorkbook } from './workbook-solve.js';
+import { retestWorkbook } from './workbook-retest.js';
+import { showReturns } from './workbook-return.js';
 
 function status(q) {
   if (needsRetry(q)) return `오답 ${q.misses}회`;
@@ -77,8 +79,10 @@ export function workbook() {
       <div class="wb-buttons">
         ${due.length?'<button class="btn pri" data-start>오늘 연습 시작</button>':''}
         <button class="btn ${due.length?'':'pri'}" data-new>문제지 추가</button>
+        <button class="link" type="button" data-retest>재시험지 만들기</button>
       </div>
     </section>
+    <div data-workbook-return hidden></div>
     <label class="wb-repeat">
       <input type="checkbox" ${repeatMisses()?'checked':''}>
       <span><strong>틀린 문제는 맞힐 때까지 반복</strong>
@@ -101,14 +105,24 @@ export function workbook() {
     const draw=()=>{
       const matches=q=>(!subject||q.subject===subject)&&(!pdf||paperOf(q)?.id===pdf);
       const selected=filters.find(([key])=>key===kind)[2].filter(matches);
-      const pending=due.filter(matches),missed=wrong.filter(matches);
-      const next=items.filter(matches).map(q=>q.due).filter(day=>day && day>today()).sort()[0];
+      const scope=items.filter(matches),pending=due.filter(matches),missed=wrong.filter(matches);
+      const next=scope.map(q=>q.due).filter(day=>day && day>today()).sort()[0];
       find('.wb-today h2').textContent=pending.length?`오늘 풀 문제 ${pending.length}개`:next?`다음 복습은 ${dayText(next)}입니다.`:'오늘 예정된 문제가 없습니다.';
       find('.wb-today p').textContent=missed.length?`틀린 ${missed.length}문제부터 시작합니다.`:pending.length?'새 문제와 복습일이 된 문제를 차례로 풉니다.':'목록에서 원하는 문제를 골라 풀 수 있습니다.';
       const start=find('[data-start]');
       if(start){start.hidden=!pending.length;start.onclick=()=>solve(pending.map(q=>q.id));}
       find('[data-new]').classList.toggle('pri',!pending.length);
       if(pdf&&kind==='all')selected.sort((a,b)=>paperOf(a).n-paperOf(b).n||Number(!!a.parentId)-Number(!!b.parentId));
+      showReturns(find('[data-workbook-return]'),scope,solve);
+      const retest=find('[data-retest]');
+      retest.hidden=!selected.length&&!pending.length&&!missed.length&&!scope.some(q=>q.misses>=2);
+      retest.onclick=()=>{
+        const target=page();
+        if(target)retestWorkbook(target,{active,kind,items:scope,selected,pending,missed,back:()=>{
+          list();
+          app.querySelector('[data-retest]')?.focus();
+        }});
+      };
       for(const [key,name,set] of filters){
         const b=controls.querySelector('[data-filter="'+key+'"]');
         b.setAttribute('aria-pressed',String(key===kind));

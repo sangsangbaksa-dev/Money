@@ -5,6 +5,7 @@ import { $, $$, app, esc } from '../core/util.js';
 import { signedIn, kind } from '../lib/account.js';
 import { demoClass } from '../domain/academy-demo.js';
 import { bookHtml } from './academy-book.js';
+import { wireFollowup } from './academy-followup.js';
 import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
 
@@ -31,7 +32,8 @@ export function academyDemo(back, start = back) {
   const d = demoClass(), { roster: st } = d;
   let session = {};
   const asked = new URLSearchParams(globalThis.location?.search).get('demo');
-  const requested = start !== back && TABS.some(([k]) => k === asked);
+  const followup = start !== back && asked === 'followup';
+  const requested = followup || (start !== back && TABS.some(([k]) => k === asked));
   const enter = () => {
     if (requested) try {
       const url = new URL(location.href);
@@ -57,7 +59,7 @@ export function academyDemo(back, start = back) {
         </div>
       </div>` : ''}`;
   };
-  const show = (tab, focus) => {
+  const show = (tab, focus, compare = false) => {
     session.leave?.();
     session.leave = null;
     const original = d.data.results, id = d.data.exams[0].id;
@@ -92,11 +94,20 @@ export function academyDemo(back, start = back) {
     }
     // 누적 성적표의 파일 저장과 전체 인쇄, 정렬은 실제 반에서만 제공합니다.
     $$('#acbkcsv, #acbkpr, #acdemo .acbk-sort').forEach(el => el.remove());
+    if (tab === 'book') {
+      const sheet = $('#acfollow');
+      if (compare && sheet) {
+        // 소개에서 보강 명단을 고른 선생님은 학생별 점수보다 비교표를 먼저 봅니다.
+        $('#acdemo').prepend(sheet);
+        sheet.open = true;
+      }
+      wireFollowup(st, data);
+    }
     $$('[data-pr], [data-bkpr], [data-graded]').forEach(b => b.onclick = () => {
       const key = b.dataset.graded ? 'graded' : b.dataset.pr ? 'pr' : 'bkpr', id = b.dataset[key];
       const again = () => show(tab, `[data-${key}="${id}"]`);
       parentOne(ctx, st.find(s => s.id === id), data, again, st);
     });
   };
-  show(requested ? asked : 'book');
+  show(requested && !followup ? asked : 'book', null, followup);
 }

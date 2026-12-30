@@ -14,7 +14,7 @@ try {
     return u.origin === 'http://localhost' && f.startsWith(root) ? r.fulfill({ path: f }).catch(() => r.fulfill({ status: 404, body: '' })) : r.abort();
   });
   const over = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  for (const page of ['intro', 'omr', 'sound', 'handout', 'academy', '2028']) {
+  for (const page of ['intro', 'omr', 'sound', 'handout', 'academy', '2028', 'paper-trial']) {
     await p.setViewportSize({ width: 360, height: 780 }); await p.goto(`http://localhost/${page}.html`);
     for (const width of [360, 320]) { await p.setViewportSize({ width, height: 780 }); assert.ok(await over() <= 1, `${page} ${width}px에서 ${await over()}px 밀림`); }
     await p.setViewportSize({ width: 180, height: 390 }); if (await over() > 1) console.log(`참고: ${page} 200% 확대에서 ${await over()}px 밀림`);
@@ -26,7 +26,11 @@ try {
   assert.ok((await box('.hero .go')).bottom <= 844, '첫 화면 밖의 시작 단추'); assert.ok((await box('.hero .teacher')).top >= (await box('.hero .go')).bottom);
 
   assert.ok((await box('.shortcuts')).bottom <= 844);
-  assert.deepEqual(await p.locator('.key-links a').evaluateAll(rows => rows.map(a => a.hash)), ['#workbook', '#notes', '#records']);
+  assert.deepEqual(await p.locator('.key-links a').evaluateAll(rows => rows.map(a => a.getAttribute('href'))),
+    ['paper-trial.html', './#notes', './#records']);
+  assert.equal(await p.locator('.key-links [href="paper-trial.html"][data-app]').count(), 0);
+  assert.equal(await p.locator('.topbar a[href="./#workbook"][data-app]').count(), 1);
+  assert.equal(await p.locator('#features a[href="./?demo=followup#acdemo"]').count(), 1);
   const subjects = p.locator('.subject-list a[data-app]');
   assert.deepEqual(await subjects.evaluateAll(rows => rows.map(a => a.getAttribute('href'))),
     ['kor', 'math', 'eng', 'hist', 'tam1', 'tam2', 'lang2'].map(key => './?practice=' + key + '#setup'));

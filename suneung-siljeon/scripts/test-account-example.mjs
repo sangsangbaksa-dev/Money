@@ -30,7 +30,7 @@ try {
   const el=s=>page.locator(s);
   for (const [view,copy,link] of [
     ['setup','종료 10분 전','2028.html'],
-    ['workbook','두 근의 합','practice.html'],
+    ['workbook','두 근의 합','paper-trial.html'],
     ['academy','답안지 3장 예시','academy.html']
   ]) {
     await page.goto(base+'/#'+view);

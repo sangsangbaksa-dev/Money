@@ -297,3 +297,46 @@
 @media (max-width:640px){.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px}.acform.row[data-edf] [name=p]{grid-column:1/-1}.acform.row[data-edf] .btn{grid-column:auto}}
 /* 같은 이름 학생: 화면은 연락처 뒤 4자리(.acscr), 종이는 A·B(.acpap). 연락처 숫자는 종이에 나오지 않아요 */
 .acpap{display:none}@media print{.acscr{display:none}.acpap{display:inline}}
+
+/* 누적 성적표 · 두 시험 비교 */
+#acfollow{overflow-wrap:anywhere}
+#acfollow summary{cursor:pointer;padding:12px 0;font-weight:700;line-height:1.5}
+#acfollow>summary{font-size:17px;padding:4px 0}
+#acfollow summary::marker{color:var(--ink3);font-size:.8em}
+#acfollow .acf-help summary,#acfollow summary span{font-weight:400}
+#acfollow .acf-help p{margin:0 0 8px}
+#acfollow summary span{margin-left:6px}
+.acf-pick{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+.acf-pick :is(label,select){min-width:0}
+.acf-pick select{text-overflow:ellipsis}
+.acf-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.acf-summary p{margin:0}
+.acf-summary .btn{min-height:44px}
+.acf-group{border-top:1px solid var(--line)}
+.acf-count{display:inline-block;font-size:14px;color:var(--ink2)}
+.acf-table{table-layout:fixed;font-variant-numeric:tabular-nums}
+.acf-table :is(th,td){overflow-wrap:anywhere}
+.acf-table th:first-child{width:33%}
+.acf-table tbody th{color:var(--ink)}
+.acf-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:17%;text-align:center}
+.acf-table th small{font-weight:400;color:var(--ink3)}
+.acf-table strong{display:inline-block;color:var(--bad);margin-left:4px;font-size:12px}
+.acf-sheet{display:none}
+@media(max-width:640px){
+  .acf-pick{grid-template-columns:minmax(0,1fr)}
+  .acf-pick select{font-size:16px}
+  .acf-count{display:block;padding:2px 0 0 10px}
+  .acf-table :is(th,td){padding:8px 2px;font-size:13px}
+  .acf-table th:first-child{width:31%}
+  .acf-table :is(th,td):is(:nth-child(2),:nth-child(3)){width:18%}
+}
+@media print{
+  #acfollow{display:none!important}
+  body.acprinting .acf-sheet.acpr{page:acp;display:block;font-size:10pt;overflow-wrap:anywhere}
+  .acf-sheet h2,.acf-sheet p{margin:0 0 2mm;break-after:avoid}
+  .acf-sheet table{table-layout:fixed;font-size:10pt}
+  .acf-sheet thead{display:table-header-group}
+  .acf-sheet tr{break-inside:avoid}
+  .acf-sheet :is(th,td){padding:2mm;border:1px solid #999;color:#111;overflow-wrap:anywhere}
+  .acf-sheet :is(th,td):not(:first-child,:nth-child(3)){width:14%;text-align:center}
+}
