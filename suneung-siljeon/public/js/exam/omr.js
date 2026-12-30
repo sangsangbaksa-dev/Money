@@ -13,6 +13,21 @@ import { followNext, isLoupe, mountView, penButtons, releaseView, wirePen } from
 
 // ───────── OMR ─────────
 const TAPE_MS = 6000; // 수정테이프로 한 칸을 지우고 다시 칠하는 데 드는 어림 시간
+
+// 시험지 아래에서 누른 실제 OMR 칸에만 그 순간 보던 쪽을 연결합니다.
+const paperClicks=new WeakMap();
+export function markPaperBubble(cell,page) {
+  if (page) paperClicks.set(cell,page);
+  try { cell.click(); } finally { paperClicks.delete(cell); }
+}
+function markLocation(sess,q,page) {
+  const paper=sess.timedPdf;
+  if (!paper) return;
+  if (paper.marked && typeof paper.marked==='object' && !Array.isArray(paper.marked)) delete paper.marked[q];
+  if (sess.pdfInTab || !Number.isSafeInteger(page) || page<1 || page>paper.pages) return;
+  if (!paper.marked || typeof paper.marked!=='object' || Array.isArray(paper.marked)) paper.marked={};
+  paper.marked[q]=page;
+}
 // 수정 중인 답안은 DOM이 아닌 시험 임시저장본에 보관합니다.
 export function settleTapes(sess, until = Date.now(), finish = false) {
   if (!sess.tapes) return false;
@@ -23,6 +38,7 @@ export function settleTapes(sess, until = Date.now(), finish = false) {
       const short = (sess.spec.short || []).includes(n), v = Number(t.value), max = digit ? 9 : sess.spec.nch?.[n] === 4 ? 4 : 5;
       const erase = t.erase === true || (!digit && t.value === 0);
       if (match && n <= sess.spec.q && short === digit && (erase || (t.value !== null && Number.isInteger(v) && v >= (digit ? 0 : 1) && v <= max))) {
+        if (!digit) markLocation(sess,q);
         sess.marks[q] = erase ? [] : [v]; sess.edits++;
         if (!erase && sess.t0 && !sess.tr) { const sec = Math.max(0, Math.round((t.at - sess.t0) / 1000)); (sess.tm ||= {})[n] = sec; (sess.tf ||= {})[n] ??= Math.max(0, sec - (sess.away?.sec || 0)); }
       }
@@ -305,6 +321,7 @@ export function renderOMR(el, sess, mode, keep) {
     if (live && answer && m.length && S.run?.cfg?.fix === 'tape' && row) {
       row.classList.add('taping'); row.setAttribute('aria-busy', 'true');
       if (!sess.taped) { sess.taped = 1; toast('수정테이프로 고치는 중입니다. 6초 뒤에 새 답이 칠해집니다.'); }
+      markLocation(sess,q);
       (sess.tapes ||= {})[q] = { value: i < 0 ? v : null, erase: i >= 0, at: Date.now() + TAPE_MS };
       saveRun(true);
       return;
@@ -312,6 +329,7 @@ export function renderOMR(el, sess, mode, keep) {
     if (i >= 0) { m.splice(i, 1); if (answer) sess.edits++; }
     else { if (m.length) { if (answer) sess.edits++; $$(`.b[data-q="${q}"].on`, el).forEach(x => x.classList.remove('on')); m.length = 0; } m.push(v); }
     b.classList.toggle('on', i < 0);
+    if (live && answer) markLocation(sess,q,m.length ? paperClicks.get(b) : null);
     after(b, q, answer, m);
   };
   if (live && S.run?.cfg?.events === 'on' && sess.said?.proctor === 1) restoreVisit(el);

@@ -1,5 +1,6 @@
-import { loadPaper, savePaper, paperInfoState, PAPER_MAX, TIMED_PAPER_SLOT, linkTimedPaperResult, pager } from './paper.js';
-import { accountGuard } from './account-task.js';
+import { loadPaper, savePaper, paperInfoState, PAPER_MAX, TIMED_PAPER_SLOT, linkTimedPaperResult, updateTimedReview, pager } from './paper.js';
+import { accountGuard, accountOwnerTag } from './account-task.js';
+import { userId } from './account.js';
 import { workbookPdfId } from './workbook-paper.js';
 
 const originals = new WeakMap();
@@ -49,11 +50,15 @@ export async function recentPdf() {
     label: '최근 실전 · ' + String(rec.subject || '문제지').slice(0,24) + ' · ' + rec.pages + '쪽' + when };
 }
 
-// 파일, 파일명과 문제 내용은 cfg·답안·동기화에 싣지 않습니다. 답안에는 원본 대조용 값만 있습니다.
+// 파일과 파일명은 답안·성적·동기화에 넣지 않습니다.
+// 임시 답안에는 원본 대조용 값과 마킹 당시 보고 있던 쪽 번호만 남깁니다.
 export function attachTimedPdf(sess, doc) {
   const previous=originals.get(sess);
   if (previous&&!previous.owner() || !doc || !validId(doc.id) || !readable(doc.rec)) return false;
-  sess.timedPdf = { id: doc.id, pages: doc.rec.pages };
+  // 같은 원본을 다시 연결할 때는 임시 답안에 보관한 마킹 위치를 유지합니다.
+  if (sess.timedPdf?.id!==doc.id || sess.timedPdf.pages!==doc.rec.pages) {
+    sess.timedPdf = { id:doc.id, pages:doc.rec.pages };
+  }
   originals.set(sess,{id:doc.id, rec:doc.rec, owner:accountGuard()});
   return true;
 }
@@ -84,6 +89,32 @@ export async function keepTimedPdf(sess, active) {
   return cached.saving;
 }
 
+export function timedPaperMember() {
+  const id=userId();
+  return id && accountOwnerTag()===JSON.stringify(id) ? id : null;
+}
+
+export function reviewPage(proof,n,field) {
+  const map=proof?.[field], page=map?.[n];
+  return map && typeof map==='object' && !Array.isArray(map) && Number.isSafeInteger(page) &&
+    page>0 && page<=proof.pages ? page : null;
+}
+
+// 다른 탭에서 보관한 다음 회차나 직접 고친 위치를 이전 화면이 덮지 않게 합니다.
+export async function saveReviewPage(proof,n,page,active) {
+  const member=timedPaperMember(), owner=accountGuard(), before=reviewPage(proof,n,'manual');
+  if (!member || !Number.isSafeInteger(n) || n<1 || n>200 ||
+      !Number.isSafeInteger(page) || page<1 || page>proof.pages) return false;
+  const current=()=>owner() && member===timedPaperMember() && active();
+  return updateTimedReview(rec=>{
+    const p=rec.review;
+    if (!readable(rec) || rec.mockId!==proof.id || rec.pages!==proof.pages || rec.subject!==proof.subject ||
+        !p || p.recordId!==proof.recordId || p.examAt!==proof.examAt || p.subject!==proof.subject ||
+        p.id!==proof.id || p.pages!==proof.pages || reviewPage(p,n,'manual')!==before) return null;
+    return {...p, manual:{...p.manual,[n]:page}};
+  },current);
+}
+
 // 성적 저장을 마친 뒤 기기 사본만 갱신합니다. 연결 실패는 채점이나 시험지 보관에 영향을 주지 않습니다.
 let linking;
 export function linkTimedResult(sess,record) {
@@ -92,6 +123,13 @@ export function linkTimedResult(sess,record) {
       !record.id || !record.wrong?.length || !Number.isSafeInteger(record.examAt) || record.examAt!==sess.t0) return;
   const owner=accountGuard(), current=()=>owner()&&(!cached||cached.owner())&&sess.pdfInTab!==true;
   const proof={recordId:record.id,examAt:record.examAt,id:ref.id,pages:ref.pages,subject:record.subject};
+  if (timedPaperMember() && ref.marked) {
+    for (const w of record.wrong) {
+      const n=w.q, page=reviewPage(ref,n,'marked'), marks=sess.marks?.[n];
+      if (page && Number.isSafeInteger(n) && n>=1 && n<=record.total && !w.s && !sess.tapes?.[n] &&
+          marks?.length===1 && String(marks[0])===String(w.a)) (proof.marked??={})[n]=page;
+    }
+  }
   const matches=rec=>readable(rec)&&rec.attempt===attempt&&rec.mockId===proof.id&&
     rec.pages===proof.pages&&rec.subject===proof.subject;
   linking=Promise.resolve(cached?.saving).then(kept=>{

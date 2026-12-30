@@ -2,7 +2,8 @@ import { S } from '../core/state.js';
 import { $, CIRCLED, app } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
 import { draftAtRisk, isCurrent, saveRun } from './draft.js';
-import { jumpTo } from './omr.js';
+import { jumpTo, markPaperBubble } from './omr.js';
+import { timedPaperMember } from '../lib/timed-paper.js';
 
 // 휴대폰 시험지에서는 현재 문항만 표시합니다. 선택과 수정은 원래 OMR에서 한 번만 처리합니다.
 export function bindPaperMarks(pv,sess,showAnswers) {
@@ -99,7 +100,11 @@ export function bindPaperMarks(pv,sess,showAnswers) {
     // 첫 마킹만 다음 문항으로 이어 갑니다. 수정·해제 중에는 같은 번호를 유지합니다.
     const advance=!sess.marks[q]?.length && q<count;
     sess.paperQ=advance?q+1:q;
-    cell.click();
+    let page=null;
+    try {
+      if (!sess.pdfInTab && run.owner && run.owner===timedPaperMember()) page=S.paperView?.visiblePage?.();
+    } catch {} // 쪽을 확인하지 못해도 OMR 입력은 유지합니다.
+    markPaperBubble(cell,page);
     if (!nowOpen()) return;
     previous=0;
     if (advance && sess.marks[q]?.includes(v) && !draftAtRisk()) {

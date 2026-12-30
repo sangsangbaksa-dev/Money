@@ -41,6 +41,39 @@ export function entryDocument(html,version) {
   return html.replace('<html lang="ko">','<html lang="ko" data-member-app>');
 }
 
+// 소개로 이동하는 동안 브라우저가 시험 화면 전체를 미리 받지 않도록 한다.
+// 스타일을 늦게 받는 브라우저에서도 서식 없는 로그인 화면을 먼저 보여 주지 않는다.
+export function entryResources(combined,loaded) {
+  const preload=[...loaded].map(f=>`<link rel="modulepreload" href="${f}">`).join('\n');
+  return `<template id="app-files">
+<link rel="stylesheet" href="${combined}" blocking="render">
+${preload}
+</template>
+<style>
+html[data-await-css]{background:#f5f7fd}
+html[data-await-css][data-auth-start]{background:#fff}
+@media(prefers-color-scheme:dark){
+  html[data-await-css]:not([data-theme-mode=light]){background:#0d1324}
+  html[data-await-css][data-auth-start]:not([data-theme-mode=light]){background:#171f34}
+}
+html[data-await-css][data-theme-mode=dark]{background:#0d1324}
+html[data-await-css][data-auth-start][data-theme-mode=dark]{background:#171f34}
+html[data-await-css] body{visibility:hidden}
+</style>
+<script>
+  {
+    const files = document.getElementById('app-files');
+    if (!window.toIntro) {
+      const root = document.documentElement, style = files.content.querySelector('link[rel=stylesheet]');
+      root.dataset.awaitCss = '';
+      style.onload = style.onerror = () => { delete root.dataset.awaitCss; };
+      files.before(files.content);
+    }
+    files.remove();
+  }
+</script>`;
+}
+
 export async function packClient({source,output,transform=(file,value)=>value,version}) {
   const src=path.resolve(source), out=path.resolve(output);
   if (!/^[a-z0-9-]{2,26}$/.test(version) || src===out || out.startsWith(src+path.sep))throw Error('잘못된 배포 경로 또는 버전');
@@ -68,7 +101,7 @@ export async function packClient({source,output,transform=(file,value)=>value,ve
   const css=(await Promise.all(styles.map(([,f])=>read(path.join(out,f))))).join('\n');
   const combined='css/app-'+hash(css)+'.css';
   await writeFile(path.join(out,combined),css,{flag:'wx'});
-  for(const [tag] of styles)html=html.replace(tag,tag===styles[0][0] ? `<link rel="stylesheet" href="${combined}">` : '');
+  for(const [tag] of styles)html=html.replace(tag,'');
 
   // 모듈 기준 상대 경로가 두 단계인 PDF, 안내 방송, 배경음, 3D 모형의 위치를 유지한다.
   // 별도 페이지에서 불러도 로그인, 시험 답안, 동기화, 소리 상태가 하나씩만 있어야 한다.
@@ -103,8 +136,7 @@ export async function packClient({source,output,transform=(file,value)=>value,ve
   for(const chunk of loaded)for(const ref of build.metafile.outputs[chunk].imports) {
     if(!ref.external && ref.kind==='import-statement')loaded.add(ref.path);
   }
-  const preload=[...loaded].map(f=>`<link rel="modulepreload" href="${f}">`).join('\n');
-  html=html.replace(/<!-- preload .+?<!-- \/preload -->/,preload);
+  html=html.replace(/<!-- preload .+?<!-- \/preload -->/,entryResources(combined,loaded));
   await writeFile(index,html);
   const replaced=new Set([...Object.keys(build.metafile.inputs),...styles.map(([,f])=>f)]);
   const cache=[...original.filter(f=>!replaced.has(f) || needed.has(f)),combined,...chunks];

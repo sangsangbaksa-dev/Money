@@ -1,0 +1,83 @@
+/* 시험지 옆에 두고 보는 한 과목 시계 */
+header{border-bottom:1px solid var(--line)}
+.top{max-width:1120px}
+.schedule{display:inline-flex;align-items:center;font-size:15px;font-weight:600;color:var(--ink2);text-decoration:none;min-height:44px}
+.schedule:hover{text-decoration:underline}
+main{max-width:1040px;margin:auto;padding:clamp(22px,6vh,64px) clamp(20px,5vw,56px) 16px}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,7vw,100px);align-items:center}
+.paper{min-width:0}
+.face{align-self:stretch;display:grid;place-items:center;min-height:min(60svh,570px);background:var(--soft);border-radius:10px;overflow:hidden}
+#watch{display:block;width:auto;height:min(58vh,535px,57vw);max-width:96%;filter:drop-shadow(2px 4px 4px rgb(15 28 58/.17))}
+.course{color:var(--acc);font-size:15px;line-height:1.5;font-weight:700;letter-spacing:-.015em}
+h1{margin-top:7px;font-size:clamp(28px,3.3vw,41px);outline:none}
+h1:focus{outline:none}
+button,select{font:inherit;letter-spacing:inherit;color:var(--ink);cursor:pointer}
+button{min-height:44px;font-weight:650;background:transparent;border:0;padding:0}
+button:disabled{opacity:.6;cursor:default}
+button.text,#setup{color:var(--acc);font-weight:650;font-size:15px;text-underline-offset:4px}
+.text:hover,.text[aria-pressed=true]{text-decoration:underline}
+.lead,#result,.next{margin-top:15px;line-height:1.65;color:var(--ink2)}
+label{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:650}
+[for=subject]{margin:28px 0 7px}
+select{display:block;width:100%;padding:0 12px;min-height:50px;border-radius:7px;background:var(--page);border:1px solid var(--ink3);font-weight:650}
+.hours,.reading,.sound-line{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
+.hours{margin-top:8px;line-height:1.5;font-size:15px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
+.sound-line{margin-top:16px;border-top:1px solid var(--line);padding-top:9px}
+.sound-line label{min-height:44px;cursor:pointer}
+#sound{width:19px;height:19px;accent-color:var(--blue);cursor:pointer}
+.help,#english,#status:not(:empty){color:var(--ink2);line-height:1.6;font-size:14px}
+#english,#status:not(:empty){margin-top:10px;color:var(--acc)}
+.action{width:100%;min-height:55px;margin-top:23px;padding:9px 15px;background:var(--blue);border-radius:8px;color:white;font-size:18px;font-weight:700}
+.action:enabled:hover,#confirm-stop:hover{filter:brightness(.9)}
+footer{border-top:1px solid var(--line);margin-top:clamp(24px,5vh,54px);padding-block:16px;justify-content:space-between;line-height:1.55}
+footer nav{display:flex;gap:5px 18px;flex-wrap:wrap;color:var(--ink2);font-weight:600}
+body[data-phase=running] :is(header,footer,.skip,#english){display:none}
+body[data-phase=running] main{display:grid;align-items:center;padding-block:24px;min-height:100svh}
+body[data-phase=running] .face{min-height:min(78svh,710px)}
+body[data-phase=running] #watch{height:min(77vh,680px,64vw)}
+body:not([data-phase=plan]) .hours{margin-top:18px;font-size:18px;color:var(--ink)}
+#notice{min-height:1.7em;margin-top:14px;color:var(--acc);font-weight:650}
+.reading{margin:26px 0 20px;padding:8px 0;border-block:1px solid var(--line)}
+#remaining{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.controls button{flex:1 1 8em;min-height:50px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#stop{border-color:var(--ink3)}
+#awake{margin-top:16px}
+#setup{display:inline-flex;align-items:center;min-height:44px}
+dialog{margin:auto;width:min(390px,92vw);padding:24px;color:var(--ink);background:var(--page);border:0;border-radius:14px}
+dialog::backdrop{background:rgb(8 15 36/.52)}
+dialog h2{font-size:21px}
+dialog p{margin:16px 0 22px;color:var(--ink2);font-size:15px}
+#confirm-stop{background:var(--ink);color:var(--page);border-color:var(--ink)}
+@media(max-width:719px){
+  .top{min-height:58px}
+  .logo{font-size:18px}
+  .schedule{font-size:14px}
+  main{max-width:510px;padding:18px 20px}
+  .desk{display:block}
+  .face{min-height:0;float:right;width:30%;height:auto;margin-left:12px;background:transparent}
+  #watch{height:min(38vw,170px);transform:rotate(8deg);max-width:100%;padding:6px}
+  .course{font-size:14px}
+  .lead{margin-top:10px;font-size:15px}
+  [for=subject]{clear:both;padding-top:20px;margin-top:0}
+  body[data-phase=running] main{display:block;padding-block:12px max(16px,env(safe-area-inset-bottom))}
+  body[data-phase=running] .face{float:none;background:var(--soft);min-height:0;width:100%;margin:0 0 17px}
+  body[data-phase=running] #watch{transform:none;height:clamp(198px,calc(100svh - 358px),min(560px,125vw))}
+  body[data-phase=running] h1{font-size:27px}
+  body[data-phase=running] .hours{font-size:16px;margin-top:6px}
+  #notice{margin-top:6px}
+  .reading{margin:11px 0 14px;padding:3px 0}
+  .controls button{font-size:15px;flex-basis:7em}
+  #awake{margin-top:12px;font-size:13px}
+  #again{clear:both}
+}
+@media(orientation:landscape) and (max-height:520px) and (min-width:490px){
+  body[data-phase=running] main{max-width:970px;padding:12px 20px}
+  body[data-phase=running] .desk{display:grid;grid-template-columns:35% minmax(0,1fr);gap:24px}
+  body[data-phase=running] .face{min-height:0;margin:0}
+  body[data-phase=running] #watch{height:calc(100svh - 24px);max-height:480px}
+  body[data-phase=running] h1{font-size:25px;margin-top:2px}
+  .reading{margin:6px 0 9px;padding:0}
+  #notice,.hours,#awake,body[data-phase=running] .hours{margin-top:6px}
+  .controls button{min-height:44px}
+}

@@ -3,7 +3,7 @@ import { toast } from '../core/ui.js';
 import { currentWrongItem } from '../domain/model.js';
 import { workbookData } from '../domain/workbook.js';
 import { accountGuard } from '../lib/account-task.js';
-import { reviewOriginal } from '../lib/timed-paper.js';
+import { reviewOriginal, reviewPage, saveReviewPage, timedPaperMember } from '../lib/timed-paper.js';
 import { originalViewer, closeOriginal } from './workbook-original.js';
 
 let dispose;
@@ -31,6 +31,59 @@ function knownPage(proof,n) {
     paper.pages===proof.pages && paper.n===n);
   const page=rows.length===1 && rows[0].paper.page;
   return Number.isSafeInteger(page) && page>=1 && page<=proof.pages ? page : null;
+}
+
+function pageSource(proof,n) {
+  const own=timedPaperMember(), manual=own && reviewPage(proof,n,'manual');
+  if (manual) return {page:manual,label:'직접 지정한 쪽',home:'저장한 쪽',saved:true};
+  const known=knownPage(proof,n);
+  if (known) return {page:known,label:'내 문제집',home:'문제 위치'};
+  const seen=own && reviewPage(proof,n,'marked');
+  if (seen) return {page:seen,label:'마킹할 때 보던 쪽',home:'마킹한 쪽'};
+  return {page:1,label:'',home:'첫 쪽'};
+}
+
+function bindPageEditor(host,viewer,proof,item,source,active) {
+  const stage=host.querySelector('.wp-scroll'), home=host.querySelector('[data-page-home]');
+  const tools=document.createElement('div');
+  tools.className='np-place';
+  tools.innerHTML='<span role="status"></span><button type="button" class="link" data-set-page></button>';
+  host.append(tools);
+  const label=tools.firstElementChild, button=tools.lastElementChild;
+  let saving=false, error='';
+  const ready=()=>active() && !saving && stage.getAttribute('aria-busy')!=='true' &&
+    !!stage.querySelector('canvas') && !!timedPaperMember();
+  function paint() {
+    if (!active()) return;
+    const at=viewer.current;
+    home.textContent=source.home;
+    home.hidden=at===source.page;
+    label.textContent=error || (source.label ? source.label+' · '+source.page+'쪽' : item.q+'번이 있는 쪽을 찾아보세요.');
+    button.disabled=!ready();
+    button.hidden=!!source.saved && at===source.page;
+    button.textContent=saving?'저장 중':item.q+'번 위치로 저장';
+  }
+  home.onclick=()=>viewer.show(source.page);
+  // 쪽 번호는 그리기 시작할 때 먼저 바뀝니다. 실제 그림이 표시된 뒤에만 지정할 수 있습니다.
+  const watch=new MutationObserver(paint);
+  watch.observe(stage,{childList:true,attributes:true,attributeFilter:['aria-busy']});
+  viewer.signal.addEventListener('abort',()=>watch.disconnect(),{once:true});
+  button.onclick=async()=>{
+    if (!ready() || button.hidden) return;
+    const page=viewer.current;
+    saving=true; error=''; paint();
+    try {
+      const saved=await saveReviewPage(proof,item.q,page,()=>active()&&unchanged(item,proof));
+      if (!active()) return;
+      if (!saved) error='기록이나 문제지가 바뀌었습니다. 다시 열어 주세요.';
+      else {
+        proof.manual={...proof.manual,[item.q]:page};
+        source=pageSource(proof,item.q);
+      }
+    } catch { error='위치를 저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.'; }
+    finally { saving=false; paint(); }
+  };
+  paint();
 }
 
 export function bindNotePapers(list,byId) {
@@ -92,10 +145,11 @@ export function bindNotePapers(list,byId) {
           closeNotePapers();
           return toast('응시 기록이나 보관한 문제지가 바뀌었습니다.');
         }
-        const page=knownPage(proof,item.q);
+        const source=pageSource(rec.review,item.q);
         viewer=originalViewer(host,active,reset);
-        if (!page) host.querySelector('[data-page-home]').textContent='첫 쪽';
-        await viewer.open(rec,page||1);
+        host.querySelector('[data-page-home]').textContent=source.home;
+        if (timedPaperMember() && rec.pages>1) bindPageEditor(host,viewer,rec.review,item,source,active);
+        await viewer.open(rec,source.page);
       } catch {
         if (!active()) return;
         close();

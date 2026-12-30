@@ -10,6 +10,10 @@
 .ghost svg{color:var(--accent);flex:none}
 .ghost[aria-pressed=false] .stop,.ghost[aria-pressed=true] .play{display:none}
 .hero .fine{margin-top:6px;font-size:15px}
+.trial-start .open-list{display:flex;align-items:center;gap:0 15px;flex-wrap:wrap;line-height:1.5}
+.trial-start b{font-weight:500;color:var(--secondary)}
+.trial-start a+a{position:relative}
+.trial-start a+a::before{content:"";position:absolute;left:-8px;top:calc(50% - 6px);height:12px;border-left:1px solid var(--border)}
 .trial-start a{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-weight:640;color:var(--accent)}
 .trial-start a:hover{text-decoration:underline;text-underline-offset:4px}
 .trial-start [role=status]:not(:empty){display:block}

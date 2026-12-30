@@ -51,7 +51,10 @@ export async function savePaper(id, rec, current = accountGuard()) {
   } catch { if (current()) mem.set(id, tagged); return false; }
 }
 // 같은 기기에서 다른 탭이 다음 시험을 시작할 수 있어 최근 사본의 대조와 연결을 한 트랜잭션에서 처리합니다.
-export async function linkTimedPaperResult(match, result, current) {
+export const linkTimedPaperResult=(match,result,current)=>
+  updateTimedReview(rec=>!rec.review&&match(rec)?result:null,current);
+
+export async function updateTimedReview(change, current) {
   const id=TIMED_PAPER_SLOT, owner=accountOwnerTag();
   if (!current()||mem.has(id)) return false;
   return withStore('readwrite',current,(tx,resolve,reject)=>{
@@ -59,8 +62,10 @@ export async function linkTimedPaperResult(match, result, current) {
     let linked=false;
     read.onsuccess=()=>{
       const rec=read.result;
-      if (!current()||mem.has(id)||!rec||rec._mdOwner!==owner||rec.review||!match(rec)) return;
-      files.put({...rec,review:result},id);
+      if (!current()||mem.has(id)||!rec||rec._mdOwner!==owner) return;
+      const review=change(rec);
+      if (!review) return;
+      files.put({...rec,review},id);
       linked=true;
     };
     tx.oncomplete=()=>resolve(linked&&current());
@@ -290,7 +295,7 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     <button type="button" data-a="out" aria-label="작게">−</button><button type="button" data-a="in" aria-label="크게">+</button>
   </div><div class="pvpages">${[...Array(pg.n)].map((_, i) => `<div class="pp" data-p="${i}"><canvas class="pgc"></canvas><canvas class="ink"></canvas><span class="ppn">${i + 1}</span></div>`).join('')}</div>`;
   const box = el.querySelector('.pvpages'), pages = [...el.querySelectorAll('.pp')];
-  const done = {};
+  const done = {}, painted=new Set();
   // 캔버스 한 장 픽셀 한도: iOS Safari는 한 장 약 1,670만 픽셀·전체 수백 MB를 넘으면 빈 화면이 돼요
   const dpr = (w = widthOf(), h = w * 1.414) => Math.min(2, globalThis.devicePixelRatio || 1, CANVAS_MAX_SIDE / w, CANVAS_MAX_SIDE / h, Math.sqrt(CANVAS_MAX_PIXELS / Math.max(1, w * h)));
   const widthOf = () => Math.max(240, (box.clientWidth || 700) - 16) * zoom;
@@ -301,8 +306,12 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   async function paint(i) {
     if (!alive) return;
     const d = pages[i], w = widthOf(), r = dpr(w, parseFloat(d.style.height)), key = `${w}|${r}`;
-    if (done[i] === key) return; done[i] = key;
-    try { await pg.draw(i, d.querySelector('.pgc'), w, r); d.classList.remove('err'); } catch { if (done[i] === key) d.classList.add('err'); }
+    if (done[i] === key) return;
+    done[i] = key; painted.delete(i);
+    try {
+      await pg.draw(i, d.querySelector('.pgc'), w, r);
+      if (done[i]===key) { painted.add(i); d.classList.remove('err'); }
+    } catch { if (done[i] === key) d.classList.add('err'); }
     if (done[i] === key) redraw(i);
   }
   // 멀리 벗어난 쪽은 캔버스를 비워 메모리를 돌려줘요(30쪽 넘는 시험지). 다시 보이면 새로 그려요
@@ -383,11 +392,13 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   function setTool(t) { tool = t; el.dataset.tool = t; el.querySelectorAll('[data-t]').forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-pressed', x.dataset.t === t); }); }
   setTool(tool);
   // 확대·화면 크기 바뀜: 그려 둔 쪽만 다시 그리고, 나머지는 보일 때 그려요
-  let rt=null, revision=0;
+  let rt=null, revision=0, arranging=false;
   function refresh(restore) {
     const id=++revision;
+    arranging=true;
     layout().then(() => {
       if (!alive || id!==revision) return;
+      arranging=false;
       if (box.clientWidth) restore?.();
       pages.forEach((_, i) => { if (done[i] != null) { done[i] = ''; redraw(i); paint(i); } });
       if (io) watch(); else pages.forEach((_, i) => paint(i));
@@ -408,9 +419,30 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
       if (page) el.scrollTop+=page.getBoundingClientRect().top-edge()+offset*width;
     });
   }
-  const onResize = () => { clearTimeout(rt); rt = setTimeout(fitWidth, 200); };
+  // 마킹한 순간에 보인 쪽입니다. 두 쪽이 조금이라도 겹치면 어느 쪽인지 추정하지 않습니다.
+  function visiblePage() {
+    if (!alive || rt || cur || arranging || document.hidden || !box.clientWidth ||
+        globalThis.visualViewport?.scale>1 || document.body.classList.contains('locked')) return null;
+    const area=el.getBoundingClientRect(), toolbar=el.querySelector('.pvbar').getBoundingClientRect();
+    const top=Math.max(0,area.top,toolbar.bottom), bottom=Math.min(innerHeight,area.bottom);
+    let hit=null;
+    for (const [i,d] of pages.entries()) {
+      const rect=d.getBoundingClientRect();
+      if (rect.bottom<=top) continue;
+      if (rect.top>=bottom) break;
+      const canvas=d.querySelector('.pgc');
+      if (hit || !done[i] || !painted.has(i) || Math.abs(rect.width-widthOf())>1 ||
+          !canvas?.width || !canvas.height || canvas._task || d.classList.contains('err')) return null;
+      const x1=Math.max(0,area.left,rect.left), x2=Math.min(innerWidth,area.right,rect.right);
+      const y1=Math.max(top,rect.top), y2=Math.min(bottom,rect.bottom);
+      if (x2-x1<80 || y2-y1<64 || !d.contains(document.elementFromPoint((x1+x2)/2,(y1+y2)/2))) return null;
+      hit=i+1;
+    }
+    return hit;
+  }
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(()=>{ rt=null; fitWidth(); }, 200); };
   globalThis.addEventListener?.('resize', onResize);
-  return { n: pg.n, fitWidth, destroy() { finishInk(); alive = false; clearTimeout(rt); io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); globalThis.removeEventListener?.('blur', finishInk); document.removeEventListener('visibilitychange', hidden); pg.destroy(); } };
+  return { n: pg.n, fitWidth, visiblePage, destroy() { finishInk(); alive = false; clearTimeout(rt); io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); globalThis.removeEventListener?.('blur', finishInk); document.removeEventListener('visibilitychange', hidden); pg.destroy(); } };
 }
 
 // ───── 인쇄용 이미지 (A4 세로 약 150dpi) ─────

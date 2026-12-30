@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>수능 시험 시계 | 과목별 모의고사 타이머 · 수능실전</title>
+<meta name="description" content="가입 없이 종이 모의고사를 풀어 보세요. 2028학년도 수능 예시 시간표에 맞춰 손목시계와 연습용 종소리로 한 과목씩 연습합니다.">
+<link rel="canonical" href="https://suneungsiljeon.vercel.app/timer.html">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="intro/timer.css">
+<script type="module" src="intro/timer.js"></script>
+</head>
+<body data-phase="plan">
+<a href="#main" class="skip">본문으로</a>
+<header><div class="wrap top">
+  <a href="intro.html" class="logo"><img src="icons/logo.svg" alt="" width="32" height="32">수능실전</a>
+  <a href="2028.html" class="schedule">2028 수능 시간표</a>
+</div></header>
+<main id="main">
+  <div class="desk">
+    <div class="face">
+      <svg id="watch" viewBox="-5 -29 110 162" role="img" aria-label="시험장 손목시계"></svg>
+    </div>
+    <div class="paper">
+      <p class="course" id="course">2028학년도 · 종이 모의고사</p>
+      <h1 id="title" tabindex="-1">수능 시험 시계</h1>
+      <div id="plan">
+        <p class="lead">문제지와 답안지를 준비하세요.<br>시계는 본령 시각부터 움직입니다.</p>
+        <label for="subject">연습 과목</label>
+        <select id="subject"></select>
+      </div>
+      <p class="hours"><span id="slot"></span><span id="duration"></span></p>
+      <p id="english" hidden>영어는 시작 종이 울리지 않습니다. 듣기 음원은 따로 재생해 주세요.</p>
+      <div id="options">
+        <div class="sound-line">
+          <label><input id="sound" type="checkbox" checked>종소리</label>
+          <button id="preview" class="text" type="button" aria-pressed="false">미리 듣기</button>
+        </div>
+        <p class="help" id="bell-hint"></p>
+        <button class="action" id="start" type="button" disabled>시험 시작</button>
+        <noscript>시계를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+      </div>
+      <div id="running" hidden>
+        <p id="notice" role="status"></p>
+        <div class="reading">
+          <button type="button" class="text" id="toggle-time" aria-expanded="false" aria-controls="remaining">남은 시간 보기</button>
+          <span id="remaining" hidden role="timer" aria-label="남은 시간"></span>
+        </div>
+        <div class="controls">
+          <button id="mute" type="button">종소리 끄기</button>
+          <button id="stop" type="button" aria-haspopup="dialog">연습 끝내기</button>
+        </div>
+        <p class="help" id="awake"></p>
+      </div>
+      <div id="done" hidden>
+        <p id="result"></p>
+        <button class="text" id="quiet" type="button" hidden>종소리 끄기</button>
+        <button class="action" id="again" type="button">다시 연습</button>
+        <p class="next">로그인하면 다음 시험부터 OMR 채점과 오답 복습을 이어서 할 수 있습니다.</p>
+        <a id="setup" data-app href="./#setup">모의고사 설정</a>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+  </div>
+  <footer>
+    <p>2028학년도 예시 시간표에 맞춘 연습용 시계와 종소리입니다.</p>
+    <nav aria-label="시험 준비">
+      <a href="omr.html">답안지 인쇄</a><a href="sound.html">안내방송 듣기</a>
+    </nav>
+  </footer>
+</main>
+<dialog id="finish" aria-labelledby="finish-title" aria-describedby="finish-desc">
+  <h2 id="finish-title">연습을 끝내시겠습니까?</h2>
+  <p id="finish-desc">이 창이 열려 있는 동안에도 시간은 흐릅니다.</p>
+  <form method="dialog" class="controls">
+    <button id="back" type="submit" value="back" autofocus>계속 풀기</button>
+    <button id="confirm-stop" type="submit" value="stop">연습 종료</button>
+  </form>
+</dialog>
+</body>
+</html>

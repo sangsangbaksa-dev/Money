@@ -1,27 +1,18 @@
 // 개인별로 다른 시험지를 쓴 반도 한 본시험을 기준으로 비교합니다. 기존 성적표의 8회 범위는 그대로 둡니다.
-import { $, $$, esc } from '../core/util.js';
+import { $, $$, esc, pad } from '../core/util.js';
 import { mapLimit } from '../core/pool.js';
 import { byExam, nameLabels } from '../domain/academy.js';
 import { canCompare, compareFollowup } from '../lib/academy-followup.js';
 import { validDay } from '../lib/calendar-day.js';
 import { heldSeats } from './academy-slips.js';
+import { retestDates, wireRetestPrint } from './academy-retest-print.js';
 
 const latest = (a, b) => byExam(b, a);
 const owns = (object, key) => !!object && Object.hasOwn(object, key);
 const belongs = (s, x) => (!s.class_id || s.class_id === x.class_id) && (!s.org_id || s.org_id === x.org_id);
 const badRecords = Symbol('badRecords');
-function examLabels(exams) {
-  const labels = new Map(), counts = new Map();
-  for (const x of exams) {
-    const text = [x.exam_date, x.subject, x.title].filter(Boolean).join(' · ');
-    labels.set(x.id, text);
-    counts.set(text, (counts.get(text) || 0) + 1);
-  }
-  exams.forEach((x, i) => {
-    const text = labels.get(x.id);
-    if (counts.get(text) > 1) labels.set(x.id, `${i + 1}. ${text}`);
-  });
-  return labels;
+function examLabels(exams, dates = retestDates(exams)) {
+  return new Map(exams.map(x => [x.id, [dates.get(x.id), x.subject, x.title].filter(Boolean).join(' · ')]));
 }
 
 // 날짜가 가장 늦은 응시 한 건만 씁니다. 같은 날이면 이름·생성 시각으로 순서를 추정하지 않습니다.
@@ -43,6 +34,7 @@ export function compareRetests(st, first, exams, results, picks = new Map(), lab
     const exam = recent[choice];
     if (!exam) { row.reason = '같은 날 본 시험 선택 필요'; return; }
     row.exam = row.options[choice];
+    row.examId = exam.id;
     if (!selected.has(exam)) selected.set(exam, []);
     selected.get(exam).push(row);
   });
@@ -67,9 +59,9 @@ export function compareRetests(st, first, exams, results, picks = new Map(), lab
   return { rows, compared: compared.length, repeat: compared.filter(r => r.repeat).length };
 }
 
-function showRetests(box, st, first, selected, results, labels, current) {
+function showRetests(box, st, first, selected, results, labels, dates, current) {
   const names = nameLabels(st), held = heldSeats(st), picks = new Map();
-  const student = row => esc(names[st[row.seat - 1].id]) + (held.has(row.seat) ? ' · 동명이인 확인' : '');
+  const student = row => pad(row.seat) + ' ' + esc(names[st[row.seat - 1].id]) + (held.has(row.seat) ? ' · 동명이인 확인' : '');
   const choices = row => `<label>${student(row)}<select data-acmany-choice="${row.seat}">
     <option value="">재시험을 선택하세요</option>${row.options.map((x, i) =>
       `<option value="${i}"${row.exam === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
@@ -92,11 +84,13 @@ function showRetests(box, st, first, selected, results, labels, current) {
       ${excluded.length ? ` · 제외 ${excluded.length}명` : ''}</p>
       ${empty.length ? `<p class="muted small">현재 명단의 채점 기록이 없는 시험 · ${empty.map(x => esc(x.title)).join(', ')}</p>` : ''}
       ${tied.length ? `<div class="acmany-ties acform"><p>같은 날 여러 시험을 본 학생은 마지막으로 본 시험을 선택해 주세요. 선택 전까지 집계에서 제외합니다.</p>${tied.map(choices).join('')}</div>` : ''}
-      ${compared ? '<p class="muted small">유형별 정답 수는 본시험 → 재시험 순서입니다. 번호는 해당 재시험에서 다시 틀린 문항입니다.</p>' : ''}
+      ${again.length ? '<div id="acmany-output"></div>' : ''}
+      ${compared ? '<p class="muted small">이름 앞 숫자는 학생 번호입니다. 유형별 정답 수는 본시험 → 재시험 순서로 표시합니다.</p>' : ''}
       ${again.length ? `<h3>보강할 유형</h3><p>${counts}</p>${list(again)}` : ''}
       ${rest.length ? `<details><summary>비교한 유형에서 반복 오답이 없는 학생 ${rest.length}명</summary>${list(rest)}</details>` : ''}
       ${excluded.length ? `<details${compared ? '' : ' open'}><summary>비교에서 제외한 학생 ${excluded.length}명</summary>
         <ul class="acmany-list">${excluded.map(row => `<li><span>${student(row)}</span><span>${row.reason}${row.exam ? ` · ${esc(row.exam)}` : ''}</span></li>`).join('')}</ul></details>` : ''}`;
+    if (again.length) wireRetestPrint({ box: $('#acmany-output', box), st, held, first, rows, dates, current });
     for (const input of $$('[data-acmany-choice]', box)) input.onchange = () => {
       const seat = +input.dataset.acmanyChoice;
       if (input.value === '') picks.delete(seat); else picks.set(seat, +input.value);
@@ -133,7 +127,7 @@ export function mountRetests({ root, st, org, cls, exams, loaded, read, current 
   if (all.length < 3) return;
   const bases = all.filter(first => all.some(next => canCompare(first, next)));
   if (!bases.length) return;
-  const labels = examLabels(all);
+  const dates = retestDates(all), labels = examLabels(all, dates);
   const panel = document.createElement('details');
   panel.className = 'card';
   panel.id = 'acmany';
@@ -183,7 +177,7 @@ export function mountRetests({ root, st, org, cls, exams, loaded, read, current 
       report.innerHTML = '<p role="status">선택한 시험의 채점 기록을 확인하고 있습니다.</p>';
       try {
         const results = await loadSelected([first, ...chosen], loaded, read, live);
-        if (live()) showRetests(report, st, first, chosen, results, labels, current);
+        if (live()) showRetests(report, st, first, chosen, results, labels, dates, current);
       } catch (error) {
         if (live()) report.innerHTML = `<p role="alert">시험 결과를 모두 확인하지 못했습니다. ${error === badRecords
           ? '선택한 시험의 학생별 채점 기록이 중복되거나 잘못 연결됐는지 확인해 주세요.' : '선택한 시험은 그대로입니다. 다시 시도해 주세요.'}</p>`;

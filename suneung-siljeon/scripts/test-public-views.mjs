@@ -14,7 +14,7 @@ try {
     return u.origin === 'http://localhost' && f.startsWith(root) ? r.fulfill({ path: f }).catch(() => r.fulfill({ status: 404, body: '' })) : r.abort();
   });
   const over = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  for (const page of ['intro', 'omr', 'sound', 'handout', 'academy', '2028', 'paper-trial']) {
+  for (const page of ['intro', 'omr', 'sound', 'handout', 'academy', '2028', 'paper-trial', 'timer']) {
     await p.setViewportSize({ width: 360, height: 780 }); await p.goto(`http://localhost/${page}.html`);
     for (const width of [360, 320]) { await p.setViewportSize({ width, height: 780 }); assert.ok(await over() <= 1, `${page} ${width}px에서 ${await over()}px 밀림`); }
     await p.setViewportSize({ width: 180, height: 390 }); if (await over() > 1) console.log(`참고: ${page} 200% 확대에서 ${await over()}px 밀림`);
@@ -37,7 +37,8 @@ try {
   assert.match(await subjects.nth(4).innerText(), /통합사회[\s\S]*25문항 · 40분/);
   await p.locator('.topline a[href="#subjects"]').click();
   assert.equal(new URL(p.url()).hash, '#subjects');
-  assert.equal(await p.locator('#features a').count(), 24);
+  assert.equal(await p.locator('#features a').count(), 25);
+  assert.equal(await p.locator('#features a[href="timer.html"]:not([data-app])').count(), 1);
   await p.locator('.shortcuts a[href="#features"]').click();
   assert.equal(new URL(p.url()).hash, '#features');
   await p.goto('http://localhost/intro.html');
@@ -64,7 +65,11 @@ try {
   assert.equal(await status.innerText(), hint);
   await status.evaluate(el => { el.textContent = '재생할 수 없습니다. 다시 눌러 주세요.'; });
   assert.ok(await trial.isVisible(), '재생 실패 뒤에도 체험 가능');
-  assert.ok((await box('.trial-start a')).top >= (await box('#quick-status')).bottom - 1);
+  for (const name of ['timer','practice']) {
+    const sel = '.trial-start a[href="' + name + '.html"]';
+    assert.ok(await p.locator(sel).isVisible());
+    assert.ok((await box(sel)).top >= (await box('#quick-status')).bottom - 1);
+  }
   await trial.click();
   await p.locator('[data-problem][data-n="1"]').waitFor({ timeout:5000 });
 

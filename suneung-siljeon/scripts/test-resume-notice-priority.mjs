@@ -17,5 +17,27 @@ try{
  const openDigital=async song=>{await p.goto('http://localhost/#setup');await p.waitForSelector('#f');await p.selectOption('[name=omr]','digital');await p.selectOption('[name=scope]','one');await p.selectOption('[name=subject]',song);await p.selectOption('[name=voice]','bell');await p.selectOption('[name=noise]','off');await p.click('#f [type=submit]');await p.waitForSelector('#omr');await p.reload();await p.waitForSelector('#omr');await p.waitForFunction(()=>typeof window.fireResumeNotice==='function');};
  await stop();await openDigital('kor');await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;window.fireResumeNotice();});assert.match(await p.locator('#exam-notice').textContent(),/소리/);
  await stop();await openDigital('eng');await p.evaluate(()=>{document.getElementById('exam-notice').hidden=true;window.fireResumeNotice();});assert.equal(await p.locator('#exam-notice').isVisible(),false,'영어 듣기 중 복귀 안내가 소리를 켜라고 함');
+ // 복구 안내가 실행되기 전에 시험이 끝났을 때 실제 종료와 직접 제출을 구분합니다.
+ const submitOnReturn = async expired => {
+   await p.evaluate(async late => {
+     const { S } = await import('/js/core/state.js');
+     const { finishSession } = await import('/js/exam/guard.js');
+     const session = S.run.queue[S.run.i];
+     session.t0 = Date.now() - (late ? session.spec.min * 60000 + 1 : 30000);
+     finishSession();
+     window.fireResumeNotice();
+   }, expired);
+   await p.waitForSelector('#grade-btn');
+   const message = p.getByText('시험 시간이 끝나 채점 화면으로 이동했습니다.', {exact:true});
+   assert.equal(await message.count(), expired ? 1 : 0);
+   await p.goto('http://localhost/#notes');
+   await p.waitForSelector('body[data-view=notes]');
+   assert.equal(await message.count(), 0, '이전 교시 종료 알림이 오답노트까지 남음');
+ };
+ await submitOnReturn(false);
+ await p.evaluate(()=>localStorage.removeItem('md.examRun'));
+ await p.reload();
+ await openDigital('kor');
+ await submitOnReturn(true);
  assert.deepEqual(errors,[]);console.log('RESUME NOTICE PRIORITY OK');
 }finally{await browser.close();}

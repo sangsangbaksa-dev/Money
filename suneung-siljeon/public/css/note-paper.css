@@ -6,6 +6,10 @@
 .note-paper [hidden]{display:none!important}
 .note-paper>div{margin:3px 0 12px;color:var(--ink2);font-size:14px}
 .note-paper .wp-scroll{max-height:min(58dvh,620px)}
+.note-paper .np-place{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 10px;padding-inline:3px}
+.note-paper .np-place [role=status]{color:var(--ink2);font-size:13px;line-height:1.55;min-height:24px;padding:8px 0}
+.note-paper .np-place button{color:var(--acctx);font-size:14px;font-weight:650;min-height:44px;margin-inline-start:auto}
+.note-paper .np-place button:disabled{color:var(--ink3);cursor:wait}
 @media(max-width:420px){
   .note-paper [data-note-paper]{margin-left:44px}
   .note-paper .wp-scroll{max-height:46dvh}

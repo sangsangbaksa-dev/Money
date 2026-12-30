@@ -196,7 +196,7 @@ function resumeRun(notify) {
   let r = null; try { if (x) r = restoreRun(x, flagDraftProblem); } catch { if (x) flagDraftProblem(); }
   S.run = r;
   if (!r || !notify) return;
-  const live = r.i < r.queue.length;
+  const resumed = r.queue[r.i];
   setTimeout(() => {
     if (S.run !== r) return;
     // 시험 중에 새로고침됐으면 바로 시험 화면이 열려 있습니다. 브라우저는 화면을 한 번 눌러야 소리를 다시 켭니다.
@@ -209,7 +209,14 @@ function resumeRun(notify) {
       if (state === 'unsupported' || state === 'closed') return toast('보던 시험으로 돌아왔습니다. 시험장 소리를 재생할 수 없어 화면으로 안내합니다.');
       return toast('보던 시험으로 돌아왔습니다. 화면을 한 번 누르면 소리가 다시 켜집니다.');
     }
-    if (view() === 'score' && live) return toast('시험 시간이 끝나 채점 화면으로 이동했습니다.');
+    // 직접 제출했거나 이미 성적표를 보고 있다면 이전 교시의 시간 종료 안내를 띄우지 않습니다.
+    if (view() === 'score') {
+      if (resumed && !resumed.brk && !resumed.saved && r.done.includes(resumed) &&
+          resumed.endedAt >= resumed.t0 + resumed.spec.min * 60000 && $('#grade-btn')) {
+        toast('시험 시간이 끝나 채점 화면으로 이동했습니다.', 'expired-on-return');
+      }
+      return;
+    }
     if (!['home', 'setup'].includes(view())) return;
     toast(r.i < r.queue.length ? '시험 탭에서 보던 시험을 이어서 볼 수 있습니다.' : '시험 탭에서 채점을 이어서 할 수 있습니다.');
   }, 1500);
@@ -222,6 +229,7 @@ const inExam = () => view() === 'exam' || view() === 'score';
 // 채점 입력은 입력할 때마다 저장합니다. 이미 채점한 결과 탭은 새 시험의 저장본을 건드리지 않습니다.
 addEventListener('pagehide', () => { if (S.run && view() === 'exam') saveRun(true); });
 onNavigate(next => {
+  if (next !== 'score') $('.toast[data-toast-key="expired-on-return"]')?.remove();
   if (next !== 'exam' && next !== 'score' && !isCurrent()) resumeRun(false);
 });
 addEventListener('storage', e => {
