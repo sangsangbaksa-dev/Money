@@ -1,7 +1,7 @@
 import { store } from '../core/store.js';
 import { today } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
-import { MAX_QUESTIONS, newQuestion, orderDue, needsRetry, validBook } from '../lib/workbook.js';
+import { MAX_QUESTIONS, newQuestion, orderDue, needsRetry, recordTry, validBook } from '../lib/workbook.js';
 
 const KEY = 'workbook';
 export const repeatMisses = () => store.get('bookRepeat',true) !== false;
@@ -60,6 +60,33 @@ export function saveQuestions(raw, subject, origin, paper) {
     }
     return {items:[...saved,...items],saved};
   });
+}
+
+// 인쇄한 순서에 맞춰 한 번에 채점합니다. 빈칸은 이전 답, 복습일, 오답 횟수를 건드리지 않습니다.
+export async function gradeRetest(rows, responses) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > MAX_QUESTIONS || !validBook(Array.from(rows)) ||
+      !Array.isArray(responses) || responses.length !== rows.length) {
+    return {error:'선택한 문제와 답안의 수를 확인해 주세요.'};
+  }
+  const day = today(), answers = Array.from(responses);
+  if (answers.some(value => typeof value !== 'string')) return {error:'답안 형식을 확인해 주세요.'};
+  if (!answers.some(value => value.trim())) return {error:'답을 한 개 이상 입력해 주세요.'};
+  // 다른 탭의 쓰기 작업을 기다리는 사이 선택이 바뀌어도 제출한 답과 문항은 한 쌍으로 유지합니다.
+  const sheet = rows.map(q => ({id:q.id, snapshot:JSON.stringify(q)}));
+  const saved = await changeBook(items => {
+    const byId = new Map(items.map(q => [q.id,q])), updated = new Map(), results = [];
+    for (const [i, {id,snapshot}] of sheet.entries()) {
+      const current = byId.get(id);
+      if (!current || JSON.stringify(current) !== snapshot) return {error:conflict};
+      if (!answers[i].trim()) { results.push(null); continue; }
+      const next = recordTry(current, answers[i], day);
+      if (!next) return {error:`${i+1}번 답을 확인해 주세요. 아직 채점하지 않았습니다.`};
+      updated.set(id, next);
+      results.push(next);
+    }
+    return { items:items.map(q => updated.get(q.id) ?? q), results };
+  });
+  return saved.error ? saved : {results:saved.results};
 }
 
 export function updateQuestion(original, next) {
