@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { access } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { grade } from '../public/js/domain/academy.js';
 
 const source=process.argv[2]?pathToFileURL(resolve(process.argv[2])):new URL('../docs/academy-start.html',import.meta.url);
 const browser=await createRequire(import.meta.url)('playwright').chromium.launch();
@@ -19,7 +20,21 @@ try {
   assert.ok(await page.locator('img').evaluate(el=>el.naturalWidth>0));
   const links=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>[a.href,a.target,a.rel]));
   const local=links.filter(([url])=>url.startsWith('file:'));
-  assert.equal(local.length,process.argv[2]?13:10);
+  assert.equal(local.length,process.argv[2]?14:11);
+  assert.ok(local.some(([url])=>url.endsWith('/academy-pilot-check.html')));
+  await page.locator('.protocol > summary').click();
+  assert.equal(await page.locator('[data-scores]').first().isVisible(),false);
+  await page.locator('.protocol details > summary').click();
+  const groups=await page.locator('[data-key]').allTextContents();
+  assert.deepEqual(groups,['12345 12345','54321 54321']);
+  const scores=await page.locator('[data-scores]').allTextContents();
+  for(const [i,key] of groups.entries()){
+    const answers=[...key.replace(/ /g,'')].map(Number);
+    const exam={answers,n:10,points:Array(10).fill(10)};
+    const marks=i===0?[{}, {4:0}, {4:0,8:5}]:[{2:3,7:0}, {}, {7:0}];
+    const expected=marks.map(changes=>grade(exam,answers.map((v,n)=>changes[n+1]??v)).score);
+    assert.equal(scores[i],expected.join(' · ')+'점');
+  }
   for (const [url,where,rel] of links) {
     if(url.startsWith('file:')) await access(new URL(url));
     else {
@@ -39,7 +54,7 @@ try {
     await page.evaluate(s=>{document.documentElement.style.fontSize=s+'px';},size);
     for (const width of [280,320,390,768,1280]) {
       await page.setViewportSize({width,height:820});
-      const overflow=await page.evaluate(()=>[...document.querySelectorAll('a,main,p,li,h1,h2,header,footer')].some(e=>{
+      const overflow=await page.evaluate(()=>[...document.querySelectorAll('a,main,p,li,h1,h2,h3,summary,header,footer')].some(e=>{
         const r=e.getBoundingClientRect();
         return r.left<-.5 || r.right>innerWidth+.5 || e.scrollWidth>e.clientWidth+1;
       }));

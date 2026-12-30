@@ -232,6 +232,34 @@ async function ungraded(page, check) {
   await check('원래 성적·메모 복구');
 }
 
+async function followup(page, check, inspect) {
+  await page.locator('#acfollow > summary').click();
+  await page.locator('#acf-slips:enabled').waitFor();
+  assert.match(await page.locator('#acfollow [role=status]').innerText(), /7명 중 4명/);
+  const key = compact(await page.locator('#acfollow .acf-mark').innerText());
+  assert.ok(key.startsWith('대조') && key.length > 6);
+  await check('두 시험의 반복 오답');
+  const before = await page.evaluate(() => window.portableCheck.prints);
+  await page.click('#acf-slips');
+  await page.waitForFunction(n => window.portableCheck.prints === n + 1, before);
+  try {
+    await page.emulateMedia({ media: 'print' });
+    const result = await inspect(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
+    assert.equal(result.pages, 1, '학생별 복습지 4장 한 쪽');
+    assert.ok(Math.abs(result.w - 595) < 2 && Math.abs(result.h - 842) < 2 && !result.clipped, '복습지가 A4 안에 들어감');
+    const printed = compact(result.text);
+    assert.equal(printed.split(key).length - 1, 4, '각 복습지에 교사용 화면과 같은 대조 기호');
+    assert.deepEqual(printed.match(/학생\d{2}/g), ['학생02', '학생04', '학생06', '학생08']);
+    for (const name of names) assert.ok(!printed.includes(name), '복습지에 학생 이름 제외');
+    assert.doesNotMatch(printed, /학부모|성적표|점수|연락처|demo-|\d+점/);
+  } finally {
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  }
+  assert.equal(await page.locator('body.acprinting,.acpr').count(), 0);
+  await check('학생별 복습지 인쇄 뒤');
+}
+
 const browser = await chromium.launch({ args: ['--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] });
 try {
   const inspect = await pdfReader(browser);
@@ -251,6 +279,7 @@ try {
       await visit(true);
       await reset();
       await ungraded(page, check);
+      await followup(page, check, inspect);
       await page.click('[data-demotab=scan]');
       await page.click('#acscansave');
       await page.click('[data-set="8"][data-v="2"]');
@@ -273,7 +302,7 @@ try {
       await reset();
       await ungraded(page, check);
       assert.equal(count(), 3, '최초 열기·처음부터·새로고침만 허용');
-      console.log(width + 'px 오프라인 사진 판독·교정, 성적표, 개별 A4 인쇄, 초기화, 외부 요청·저장 없음 통과');
+      console.log(width + 'px 오프라인 사진 판독·교정, 성적표, 복습지 4장과 상담표 A4 인쇄, 초기화, 외부 요청·저장 없음 통과');
     } finally { await ctx.close(); }
   }
 } finally { await browser.close(); }

@@ -27,7 +27,7 @@ function standalone(b) {
     if (!['views/academy-demo','views/academy-parent'].includes(name)) return;
     let code = (await readFile(path,'utf8')).replace(/\r\n/g,'\n');
     if (name.endsWith('-demo')) {
-      code = change(code, "show(requested ? asked : 'book')", "show('scan')");
+      code = change(code, "show(requested && !followup ? asked : 'book', null, followup)", "show('scan')");
       code = change(code, "const action = start === back || kind() === 'academy' ? '학원 관리' : signedIn() ? '홈으로' : '내 반 만들기';", "const action='처음부터';");
       code = change(code, "$('#acdemoback').onclick = enter;", "$('#acdemoback').onclick = () => location.reload();");
       code = change(code, 'id="acback" aria-label="뒤로">${icon(\'back\')}', 'id="acback" aria-label="진행 안내" title="진행 안내"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.55 2.55 0 1 1 4 2.1c-1.1.8-1.5 1-1.5 2.1M12 16.5v.1"/></svg>');
@@ -77,7 +77,7 @@ export async function buildAcademy(file) {
 <div id="portable-top"><strong>수능실전</strong><span>학원용 오프라인 체험</span></div>
 <main id="app"></main><nav id="tabs" hidden></nav>
 <dialog id="guide" aria-labelledby="guide-title"><h2 id="guide-title">답안지에서 상담까지</h2>
-<ol><li>흐린 8번, 비어 있는 15번, 두 칸에 표시한 12번을 차례로 확인합니다.</li><li>답안지와 표시를 대조한 뒤 성적표에서 바뀐 점수를 확인합니다.</li><li>학생 이름을 눌러 학부모 리포트를 엽니다. 한마디를 덧붙여 한 장으로 인쇄할 수 있습니다.</li></ol>
+<ol><li>흐린 8번, 비어 있는 15번, 두 칸에 표시한 12번을 차례로 확인합니다.</li><li>답안지와 표시를 대조한 뒤 성적표에서 바뀐 점수를 확인합니다.</li><li>성적표에서 두 시험을 비교해 같은 유형을 다시 틀린 학생과 복습할 문항을 확인하세요. 복습지를 나눠 줄 때는 대조 기호와 학생 번호를 함께 확인합니다.</li><li>학생 이름을 눌러 학부모 리포트를 엽니다. 한마디를 덧붙여 한 장으로 인쇄할 수 있습니다.</li></ol>
 <p>학생과 답안은 모두 가상입니다. 창을 닫으면 수정한 내용이 사라집니다.</p>
 <button class="btn pri" id="guide-close" autofocus>계속하기</button></dialog>
 <noscript>브라우저에서 자바스크립트를 켜고 다시 열어 주세요.</noscript><script>${js}</script></body></html>`;

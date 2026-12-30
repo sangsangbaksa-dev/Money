@@ -9,7 +9,7 @@ import { buildAcademy } from './academy-portable.mjs';
 import { buildPractice } from './student-portable.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
-const docs = ['academy-proposal','academy-economics','ai-cost','ai-totals','contact-prep','hosting-cost'].flatMap(n =>
+const docs = ['academy-proposal','academy-economics','academy-pilot-check','ai-cost','ai-totals','contact-prep','hosting-cost'].flatMap(n =>
   ['html','css','js'].map(ext => 'docs/' + n + '.' + ext));
 const files = [
   ...docs, 'docs/academy-start.css', 'docs/academy-week.html', 'docs/academy-week.css',
@@ -55,7 +55,8 @@ export async function assemble(target) {
     await page.goto(new URL('시작.html',root).href);
     const links = await page.locator('a').evaluateAll(els=>els.map(a=>a.href));
     const local = links.filter(x=>x.startsWith(root));
-    assert.equal(local.length,13);
+    assert.equal(local.length,14);
+    assert.ok(local.some(x=>x.endsWith('/docs/academy-pilot-check.html')));
     assert.ok(!links.some(x=>x.includes('suneungsiljeon.vercel.app')));
     assert.ok(links.every(x=>x.startsWith(root)||x.startsWith('https://')));
     for(const url of local){
@@ -70,7 +71,7 @@ export async function assemble(target) {
     }
     assert.deepEqual(issues,[]);
   } finally {await browser.close();}
-  console.log('ACADEMY BUNDLE OK · 시작.html · 독립 시연 2개 · 도구 7개 · 인쇄 파일 4개');
+  console.log('ACADEMY BUNDLE OK · 시작.html · 독립 시연 2개 · 도구 8개 · 인쇄 파일 4개');
 }
 
 if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
