@@ -18,12 +18,12 @@ export async function checkMobile(browser, base) {
     page.on('pageerror', e => errors.push(e.message));
     const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, page.url());
     await page.goto(base);
-    await page.waitForSelector('#periods a'); await fits();
+    await page.waitForSelector('.subject-list a'); await fits();
     assert.equal(await page.locator('[data-trial],#crows,#together').count(),0);
     assert.equal(await page.evaluate(() => localStorage.getItem('md.seenWelcome')), null);
 
     await page.evaluate(() => localStorage.setItem('md.lastMode', JSON.stringify('naesin')));
-    await page.tap('#periods a[href*="practice=math"]');
+    await page.tap('.subject-list a[href*="practice=math"]');
     assert.equal(await page.inputValue('select[name=subject]'), 'math');
     assert.equal(await page.inputValue('select[name=scope]'), 'one');
     assert.equal(await page.inputValue('select[name=mathLayout]'), 'sample28');
@@ -128,6 +128,7 @@ export async function checkPublicOffline(browser, base) {
     assert.equal(clips, 0);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
     await page.evaluate(async () => { await (await caches.open('other-app-cache')).put('other-resource', new Response('keep')); });
+    await page.click('.guide-links a[href="#price"]');
     await page.click('#offline summary');
     const save = async () => {
       await page.click('#offline button');
@@ -153,14 +154,14 @@ export async function checkPublicOffline(browser, base) {
     await page.goto(base + 'intro.html?set=2028&subject=kor#trial');
     await page.waitForFunction(()=>!location.hash);
     assert.equal(await page.locator('[data-trial],#ss-trial').count(),0);
-    await page.waitForSelector('#periods a');
+    await page.waitForSelector('.subject-list a');
     await page.goto(base + '2028.html?range=fourth&start=19%3A00');
     await page.waitForSelector('#day-start');
     assert.equal(await page.inputValue('#day-start'), '19:00');
     assert.match(await page.locator('body').innerText(), /21:20/);
     await page.goto(base + 'classroom.html');
     await page.waitForURL('**/intro.html');
-    await page.waitForSelector('#periods a');
+    await page.waitForSelector('.subject-list a');
     assert.equal(await page.locator('[data-trial],#ss-trial').count(),0);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }

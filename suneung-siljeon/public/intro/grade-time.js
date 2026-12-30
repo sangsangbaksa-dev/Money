@@ -75,6 +75,25 @@ function renderReview(form, v, hand, photo) {
   review.classList.toggle('ready', ready);
   for (const key of ['summary', 'limits', 'share']) form.querySelector(`[data-${key}]`).hidden = !ready;
   const box = form.querySelector('[data-compare]');
+  const value = review.querySelector('[data-value]');
+  const help = form.querySelector('[data-budget-help]');
+  let comparison = '';
+  if (value && help) {
+    const rate = Number(v.hourly), costs = Number(v.expenses);
+    if (!ready) help.textContent = '먼저 한 장 촬영·검수 시간을 입력하세요.';
+    else if (!Number.isInteger(rate) || rate < 1 || rate > 1000000) help.textContent = '시간당 인건비를 1~1,000,000원 사이의 정수로 입력하세요.';
+    else if (v.expenses === '' || !Number.isInteger(costs) || costs < 0 || costs > 100000000) help.textContent = '월 추가 비용을 0~100,000,000원 사이의 정수로 입력하세요.';
+    else {
+      const net = Math.round((hand.total - photo.total) * rate / 60 - costs);
+      const won = n => Math.abs(n).toLocaleString('ko-KR') + '원';
+      const result = net > 0 ? '월 ' + won(net) + ' 상당의 시간 가치가 남습니다.' :
+        net < 0 ? '월 ' + won(net) + ' 상당의 부담이 늘어납니다.' : '예상 비용 차이가 없습니다.';
+      comparison = '시간당 ' + won(rate) + ', 월 추가 비용 ' + won(costs) + ' 기준으로 ' + result + ' 실제 인건비 절감액이나 서비스 가격은 아닙니다.';
+      help.textContent = '';
+    }
+    value.textContent = comparison;
+    value.hidden = !comparison;
+  }
   if (!ready) return noteCopy(box, '');
   const average = Number(Number(v.check).toFixed(1));
   const measure = v.basis === 'sample'
@@ -89,6 +108,7 @@ function renderReview(form, v, hand, photo) {
     review.querySelector('h3').textContent, plan, method,
     `한 달 예상 · 직접 채점 ${duration(hand.total)} · 사진 채점 ${duration(photo.total)}`,
     difference(hand.total, photo.total),
+    ...(comparison ? [comparison] : []),
     ...[...review.querySelectorAll('[data-limits] p')].map(el => el.textContent)
   ].join('\n'));
 }

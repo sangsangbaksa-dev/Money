@@ -11,7 +11,7 @@ try {
   const p=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='http://localhost')return r.abort();if(u.pathname==='/js/config.js')return r.fulfill({contentType:'text/javascript',body:'export const CONFIG={};'});const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));return f.startsWith(root)?r.fulfill({path:f}).catch(()=>r.fulfill({status:404,body:''})):r.abort();});
-  await p.goto('http://localhost/');await p.waitForURL('**/intro.html');await p.waitForSelector('#periods a');
+  await p.goto('http://localhost/');await p.waitForURL('**/intro.html');await p.waitForSelector('.subject-list a');
   assert.equal(await p.locator('#ss-trial,[data-trial],#crows,#together').count(),0);
   assert.doesNotMatch(await p.locator('body').innerText(),/30초 마킹|10문항 마킹|친구 초대|마킹 연습/);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'landing overflow');

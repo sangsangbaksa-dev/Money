@@ -27,6 +27,12 @@ try {
 
   assert.ok((await box('.shortcuts')).bottom <= 844);
   assert.deepEqual(await p.locator('.key-links a').evaluateAll(rows => rows.map(a => a.hash)), ['#workbook', '#notes', '#records']);
+  const subjects = p.locator('.subject-list a[data-app]');
+  assert.deepEqual(await subjects.evaluateAll(rows => rows.map(a => a.getAttribute('href'))),
+    ['kor', 'math', 'eng', 'hist', 'tam1', 'tam2', 'lang2'].map(key => './?practice=' + key + '#setup'));
+  assert.match(await subjects.nth(4).innerText(), /통합사회[\s\S]*25문항 · 40분/);
+  await p.locator('.topline a[href="#subjects"]').click();
+  assert.equal(new URL(p.url()).hash, '#subjects');
   assert.equal(await p.locator('#features a').count(), 24);
   await p.locator('.shortcuts a[href="#features"]').click();
   assert.equal(new URL(p.url()).hash, '#features');
@@ -45,6 +51,7 @@ try {
   await quick.press('Space');
   assert.equal(await status.innerText(), hint);
   await quick.click();
+  await p.locator('.guide-links a[href="#sound"]').click();
   await p.locator('#listen').scrollIntoViewIfNeeded();
   await p.waitForSelector('#quick-listen[aria-pressed=false]');
   await p.click('#listen');

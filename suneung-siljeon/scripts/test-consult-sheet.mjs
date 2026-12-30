@@ -128,9 +128,11 @@ try {
   assert.deepEqual(await snapshot(), saved);
   await p.locator('#consult summary').press('Enter');
   assert.equal(await demo.isVisible(), false);
+  await p.locator('.guide-links a[href="#features"]').click();
   await p.locator('#features a[href="#consult"]').click();
   assert.equal(await demo.isVisible(), true);
   await p.locator('#consult summary').press('Enter');
+  await p.locator('.guide-links a[href="#price"]').click();
   await p.locator('#price a[href="#consult"]').click();
   assert.equal(await demo.isVisible(), true);
   assert.equal(await p.locator('#consult a[data-app]').getAttribute('href'), './?practice=kor#setup');

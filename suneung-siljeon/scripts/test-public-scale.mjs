@@ -40,6 +40,7 @@ try {
     const info = await layout();
     assert.deepEqual(info, [0, 0, false, true, 7], `시간표·상담표 ${width}px ${JSON.stringify(info)}`);
   }
+  await page.locator('.guide-links a[href="#day"]').click();
   const strip = page.locator('.day-window');
   await page.setViewportSize({ width:320,height:800 });
   await strip.scrollIntoViewIfNeeded();
@@ -56,6 +57,8 @@ try {
   await page.setViewportSize({width:1280,height:830});
   await page.waitForFunction(()=>!document.querySelector('.day-window').hasAttribute('tabindex') &&
     document.getElementById('day-guide').hidden);
+  await page.goto('http://localhost/intro.html#consult');
+  await page.waitForSelector('#consult .cs-sheet');
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 800 });
     const control = page.locator('#stage-hold');

@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../public/',import.meta.url));
 const browser = await chromium.launch({args:['--mute-audio']});
 try {
   const ctx = await browser.newContext({serviceWorkers:'block',viewport:{width:320,height:690},reducedMotion:'reduce'});
-  let mode='off';
+  let mode='off', refused=false;
   const posts=[], checks=[], errors=[];
   await ctx.route('**/*', r => {
     const req=r.request(), u=new URL(req.url());
@@ -19,6 +19,7 @@ try {
         return r.fulfill({status:204,headers:{'X-MD-AI':mode}});
       }
       posts.push([req.headers()['x-md-ai'], req.postDataJSON().kind]);
+      if (refused) return r.fulfill({status:428,json:{reason:'consent'}});
       return r.fulfill({json:{text:'가상 학습 내용'}});
     }
     if(u.pathname==='/js/config.js')return r.fulfill({ contentType:'text/javascript',body:'export const CONFIG={}' });
@@ -82,6 +83,13 @@ try {
   assert.equal((await wait()).text,'가상 학습 내용');
   assert.equal(posts.length,1);
   assert.equal(await notice.count(),0);
+  refused=true;
+  await send('동의 만료 확인');
+  await notice.locator('input').check();
+  await notice.locator('[data-send]').click();
+  assert.equal(await wait(),null);
+  assert.equal(await p.locator('.mkthink:not(.out)').count(),0);
+  assert.equal(posts.length,2);
   assert.deepEqual(errors,[]);
   console.log('PASS 실제 전송 안내, 미연결·취소·계정 전환·1회 동의·저장한 답·좁은 창');
 } finally { await browser.close(); }

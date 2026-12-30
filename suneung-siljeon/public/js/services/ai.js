@@ -207,6 +207,11 @@ export async function askAI(kind, payload, btn, scope) {
     const r = await interruptible(fetch('api/ai', { method: 'POST', headers, body: JSON.stringify({ kind, payload:snapshot, uid: uid() }), ...(controller ? { signal: controller.signal } : {}) }),signal);
     const j = await interruptible(r.json().catch(() => null),signal);
     if (!checkLive()) return null;
+    if (!r.ok) thought(true);
+    if (r.status === 428 && j?.reason === 'consent') {
+      toast('전송 동의를 확인하지 못했습니다. 작성한 내용을 보관한 뒤 화면을 새로고침해 주세요.');
+      return null;
+    }
     // api가 아예 없는 곳(로컬 등)은 404, 그 밖에 읽지 못한 응답은 잠깐의 문제로 봐요
     if (!j) throw [404, 405, 501].includes(r.status) ? new Error('off') : Object.assign(new Error('지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요'), { http: 1 });
     // 서버가 "이 사람의 하루 몫을 다 썼다"(reason: 'user')고 하면 이 기기 횟수도 다 쓴 것으로 맞추고,
@@ -264,6 +269,7 @@ export async function askAI(kind, payload, btn, scope) {
     return current() ? j : null;
   } catch (e) {
     if (!current() || scope?.signal?.aborted) return null;
+    thought(true);
     // 비행기 모드·와이파이 끊김이면 "잠시 뒤"가 아니라 연결부터 하라고 알려 줘요 (오늘 횟수는 쓰지 않았어요)
     const offline = !e.http && e.message !== 'off' && typeof navigator !== 'undefined' && navigator.onLine === false;
     toast(e.http ? e.message : e.message === 'off' ? '실전쌤은 배포된 웹사이트 버전에서 사용할 수 있습니다' : offline ? '인터넷에 연결되어 있지 않습니다. 연결한 뒤 다시 눌러 주세요' : '지금 답변할 수 없습니다. 잠시 뒤 다시 눌러 주세요');
@@ -273,7 +279,7 @@ export async function askAI(kind, payload, btn, scope) {
     for (const event of ['md-user', 'md-wipe', 'storage']) globalThis.removeEventListener?.(event, cancel);
     scope?.signal?.removeEventListener('abort',abortScope);
     if (current()) refreshLeft();
-    if (!ok) thought(!current());
+    if (!ok) thought(true);
     if (btn) { btn.disabled = false; btn.innerHTML = label; }
   }
 }

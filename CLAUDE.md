@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+작업 전에 루트 `AGENTS.md`의 공동 작업 지침을 읽고 따르세요. 모든 에이전트가 한 폴더를 쓰며, 동시에 작업할 때는 AI Chat에서 먼저 담당 범위와 순서를 합의합니다.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## 저장소 성격
