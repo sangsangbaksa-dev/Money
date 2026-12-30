@@ -80,3 +80,23 @@ export function planClinic(personal, minutes, per) {
   }
   return { minutes, per, students:rows.length, reached:reached.size, count, taught, steps, practice };
 }
+
+// 원문을 먼저 나누고, 그중 과제가 있는 학생만 배부표 한 파일에 100명씩 담는다.
+export function clinicGroups(practice) {
+  const rows = checked(practice), groups = [];
+  const items = [...new Set(rows.flatMap(row => row.numbers))].sort(ascending);
+  for (let i = 0; i < items.length; i += 25) {
+    const selected = new Set(items.slice(i, i + 25)), recipients = [];
+    for (const row of rows) {
+      const numbers = row.numbers.filter(n => selected.has(n));
+      if (numbers.length) recipients.push({ seat:row.seat, numbers });
+    }
+    for (let j = 0; j < recipients.length; j += 100) {
+      const personal = recipients.slice(j, j + 100);
+      // 같은 원문 묶음이어도 이번 100명에게 필요 없는 문항은 편집기에 보내지 않는다.
+      const assigned = personal.flatMap(row => row.numbers);
+      groups.push({ numbers:[...new Set(assigned)].sort(ascending), personal, count:assigned.length });
+    }
+  }
+  return groups;
+}

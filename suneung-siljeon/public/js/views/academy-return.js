@@ -1,7 +1,7 @@
 // 개인 복습지와 같은 배부 목록만 넘깁니다. 명단과 기존 답안은 저장 함수에서 참조하지 않습니다.
 import { icon, printInProgress } from '../core/ui.js';
 
-export function wireAcademyReturn({ host, prefix, current }) {
+export function wireAcademyReturn({ host, prefix, current, busy }) {
   const root = document.createElement('div'), id = prefix + '-return';
   root.id = id;
   root.className = 'ac-return';
@@ -49,9 +49,10 @@ export function wireAcademyReturn({ host, prefix, current }) {
   const changed = '배부 대상이 달라졌습니다. 성적표를 다시 열어 확인해 주세요.';
   save.onclick = async () => {
     if (job || save.disabled || body.hidden || !rows.length || rows.length > 100) return;
+    if (busy?.()) { status.textContent = '진행 중인 작업이 끝나면 배부표를 저장해 주세요.'; return; }
     const request = job = new AbortController();
     const valid = () => request === job && save.isConnected && !body.hidden && !document.hidden &&
-      !printInProgress() && !document.getElementById('clip-sheet') && current();
+      !printInProgress() && !document.getElementById('clip-sheet') && !busy?.() && current();
     for (const event of ['blur', 'hashchange', 'pagehide', 'popstate', 'md-user', 'md-wipe', 'beforeprint'])
       window.addEventListener(event, fold, { signal: request.signal });
     document.addEventListener('visibilitychange', fold, { signal: request.signal });
@@ -76,5 +77,5 @@ export function wireAcademyReturn({ host, prefix, current }) {
       if (job === request) stop();
     }
   };
-  return { update, fold };
+  return { update, fold, isSaving: () => !!job };
 }

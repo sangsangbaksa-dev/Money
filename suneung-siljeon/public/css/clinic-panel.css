@@ -11,7 +11,7 @@ details.clinic{--clinic-bg:var(--card,var(--page));--clinic-text:var(--acctx,var
 .clinic .clinic-content{padding-block:4px 18px}
 .clinic .clinic-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;max-width:420px}
 .clinic .clinic-settings label,#aco-report .clinic .clinic-settings label{display:flex;align-items:stretch;flex-direction:column;justify-content:space-between;gap:5px;font-size:14px;font-weight:660;min-width:0}
-.clinic .clinic-settings select{min-width:0;max-width:100%;width:100%;padding:6px 10px;min-height:44px;background-color:var(--clinic-bg);
+.clinic :is(.clinic-settings,.clinic-batch) select{min-width:0;max-width:100%;width:100%;padding:6px 10px;min-height:44px;background-color:var(--clinic-bg);
   color:var(--ink);font:inherit;font-size:16px;line-height:1.4;cursor:pointer;border:1px solid var(--ink3);border-radius:6px}
 .clinic .clinic-content p{font-size:14px;line-height:1.6;color:var(--ink2);margin:10px 0 0;padding:0}
 .clinic .clinic-status:empty{display:none}
@@ -33,17 +33,33 @@ details.clinic{--clinic-bg:var(--card,var(--page));--clinic-text:var(--acctx,var
 .clinic .clinic-scroll th:first-child{width:24%}
 .clinic .clinic-scroll thead th:first-child:nth-last-child(2){width:30%}
 .clinic .clinic-scroll th:nth-child(2):not(:last-child){width:21%}
+.clinic .clinic-batch:not(:empty){margin-top:18px}
+.clinic .clinic-batch label,#aco-report .clinic .clinic-batch label{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;
+  font-size:15px;font-weight:650;min-width:0}
+.clinic .clinic-batch select{flex:0 1 245px}
+.clinic .clinic-range{display:block;margin-top:8px;font-weight:640;color:var(--ink)}
+.clinic .clinic-batch p{margin-top:6px}
 .clinic .clinic-actions:not(:empty){margin-top:16px;gap:6px 16px}
 .clinic .clinic-actions button{display:block;width:auto;max-width:100%;min-height:44px;padding:6px 0;background:none;
   color:var(--clinic-text);font:inherit;font-weight:650;cursor:pointer;border:0;white-space:normal;overflow-wrap:anywhere}
 .clinic .clinic-actions [data-clinic-print]{background:var(--ink);color:var(--clinic-bg);border-radius:7px;padding-inline:14px}
+.clinic .clinic-actions [data-clinic-paper]{border:1px solid var(--clinic-text);border-radius:7px;padding-inline:13px}
 .clinic .clinic-actions button:disabled{opacity:.6;cursor:default}
 .clinic .clinic-actions button:not([data-clinic-print]):enabled:hover{text-decoration:underline;text-underline-offset:4px}
 .clinic :focus-visible{outline:3px solid var(--clinic-text);outline-offset:2px}
+@media screen and (max-width:520px){
+  .clinic .clinic-actions:not(:empty){column-gap:12px}
+  .clinic .clinic-actions :is([data-clinic-print],[data-clinic-paper]){flex:1 1 100%}
+  .clinic .clinic-actions :is([data-clinic-slips],[data-clinic-save]){font-size:14px}
+}
 @media screen and (max-width:280px){
   .clinic .clinic-settings{grid-template-columns:minmax(0,1fr)}
+  .clinic .clinic-batch select{padding-inline:4px;font-size:14px}
   .clinic .clinic-scroll th:first-child{width:33%}
   .clinic .clinic-scroll th:nth-child(2):not(:last-child){width:30%}
   .clinic .clinic-scroll :is(th,td),#aco-report .clinic .clinic-scroll :is(th,td){padding-inline:2px}
+}
+@media screen and (max-width:210px){
+  .clinic .clinic-batch select{font-size:13px;word-spacing:-.18em;letter-spacing:-.04em}
 }
 @media print{details.clinic{display:none!important}}

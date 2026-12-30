@@ -159,7 +159,8 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
         return;
       }
       if (proposed) picker.suggest(proposed, target);
-      else if (fixed && pages.get(target) === page) offer(target);
+      // 한 장에서 한 문항만 뽑을 때는 별도 쪽 정보 없이도 같은 범위 제안을 쓸 수 있다.
+      else if (fixed && (pages.get(target) === page || (pages.size === 1 && book.numPages === 1))) offer(target);
     } catch (e) {
       if (pending !== job || !live()) return;
       stop();

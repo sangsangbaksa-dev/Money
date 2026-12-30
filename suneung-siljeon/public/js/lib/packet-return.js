@@ -64,17 +64,27 @@ export async function readReturnFile(file) {
   return personal;
 }
 
-export async function saveReturnFile(personal, current = () => true) {
+// 같은 인원끼리 여러 번 나눠 받아도 묶음을 구분한다. 이름과 반은 파일명에도 넣지 않는다.
+function downloadName(size, batch) {
+  const end = size + '명.json';
+  if (!batch) return '수능실전-배부표-' + end;
+  const { index, total } = batch;
+  if (!integer(total, 12) || !integer(index, total)) throw Error();
+  const order = total > 1 ? String(index).padStart(String(total).length,'0') + '묶음(총' + total + ')-' : '';
+  return '수능실전-개별연습-배부표-' + order + end;
+}
+
+export async function saveReturnFile(personal, current = () => true, batch) {
   let url, sent = false;
   try {
     if (!current()) return false;
-    const snapshot = checked(personal);
+    const snapshot = checked(personal), name = downloadName(snapshot.length, batch);
     const file = await makeReturnFile(snapshot);
     if (!current() || JSON.stringify(checked(personal)) !== JSON.stringify(snapshot)) return false;
     const link = document.createElement('a');
     url = URL.createObjectURL(file);
     link.href = url;
-    link.download = '수능실전-배부표-' + snapshot.length + '명.json';
+    link.download = name;
     if (!current()) return false;
     link.click();
     sent = true;

@@ -1,7 +1,6 @@
 // 번호 대조를 마친 두 시험에서 실제로 다시 틀린 원문만 개인 복습지에 담습니다.
-import { mountClinic } from '../lib/clinic-panel.js';
-import { renderClinicSheet } from '../lib/clinic-sheet.js';
-import { printInProgress, printPageOnly, toast } from '../core/ui.js';
+import { wireAcademyClinic } from './academy-clinic.js';
+import { printInProgress } from '../core/ui.js';
 import { personalReview } from '../domain/academy-personal.js';
 import { wireAcademyReturn } from './academy-return.js';
 
@@ -29,30 +28,6 @@ function recipients({ first, next, pairs, st, rows, results }) {
     if (!repeat.length || missing.length || !repeat.every(p => reference.get(p.no) === p.q &&
         before.get(seat)?.has(p.q) && after.get(seat)?.has(p.no))) return [];
     return [{ seat, wrong: new Set(repeat.map(p => p.q)) }];
-  });
-}
-
-// 배부와 동일하게 명단과 두 번의 답안이 모두 확인된 원문 번호만 사용합니다.
-function addClinic(box, people, current) {
-  const area = document.createElement('div');
-  box.append(area);
-  const personal = people.map(({ seat, wrong }) => ({ seat, numbers:[...wrong].sort((a,b) => a-b) }));
-  mountClinic(area, personal, {
-    current,
-    onPrint(plan, valid) {
-      if (!valid() || printInProgress() || document.getElementById('clip-sheet')) return;
-      const sheet = document.createElement('div');
-      sheet.id = 'clinic-sheet';
-      sheet.setAttribute('aria-hidden', 'true');
-      try { renderClinicSheet(sheet, plan); }
-      catch { toast('두 시험을 다시 대조한 뒤 보강 순서표를 인쇄해 주세요.'); return; }
-      const controller = new AbortController();
-      const remove = () => { controller.abort(); sheet.remove(); };
-      for (const name of ['md-user','md-wipe','pagehide','hashchange'])
-        window.addEventListener(name, remove, { signal:controller.signal });
-      document.body.append(sheet);
-      if (!printPageOnly('clinic-print', remove, 0, () => valid() && sheet.isConnected)) remove();
-    },
   });
 }
 
@@ -88,7 +63,9 @@ export function wireOriginalClip(options) {
   let selection, personal, pending = false, cancel;
   const ready = () => box.isConnected && (!panel || panel.open) && current() && fresh();
   const same = () => !limit || inputs.every((el, i) => el.checked === selection.includes(union[i]));
-  const file = wireAcademyReturn({ host: box, prefix: 'aco',
+  const host = document.createElement('div');
+  const saving = () => host.dataset.clinicSaving === 'true';
+  const file = wireAcademyReturn({ host: box, prefix: 'aco', busy: saving,
     current: () => !pending && !button.disabled && same() && ready() });
   function update() {
     cancel?.();
@@ -108,21 +85,28 @@ export function wireOriginalClip(options) {
     clear.onclick = () => { inputs.forEach(el => { el.checked = false; }); update(); };
   }
   update();
-  addClinic(box, people, () => ready() && !pending);
+  box.append(host);
+  const busy = () => pending || file.isSaving() || printInProgress() || !!document.getElementById('clip-sheet');
+  wireAcademyClinic({
+    host, current:ready, busy,
+    personal:people.map(({ seat, wrong }) => ({ seat, numbers:[...wrong].sort((a,b) => a-b) })),
+    openPaper:(group, valid, trigger) => edit(group.personal, group.numbers, valid, trigger),
+  });
+  button.onclick = () => edit(personal, selection, same, button);
 
-  button.onclick = async () => {
-    if (pending || button.disabled || printInProgress() || document.getElementById('clip-sheet')) return;
-    if (!ready()) { status.textContent = changed; return; }
+  async function edit(rows, numbers, valid, trigger) {
+    if (busy() || saving() || trigger.disabled || !numbers.length || numbers.length > maxQuestions) return;
+    if (!ready() || !valid()) { status.textContent = changed; return; }
     file.fold();
     cancel?.();
-    const questions = selection.map(number => ({ number })), token = new AbortController();
+    const questions = numbers.map(number => ({ number })), token = new AbortController();
     let expired = false;
     const live = () => {
       if (expired || token.signal.aborted) return false;
-      expired = !ready() || !same();
+      expired = !ready() || !valid();
       return !expired;
     };
-    if (!live()) { update(); return; }
+    if (!live()) return;
     let close;
     const watcher = new MutationObserver(() => { if (!live()) stop(); });
     function stop() {
@@ -132,7 +116,7 @@ export function wireOriginalClip(options) {
       close?.();
       cancel = null;
       pending = false;
-      button.removeAttribute('aria-busy');
+      trigger.removeAttribute('aria-busy');
       status.textContent = '';
     }
     cancel = stop;
@@ -141,20 +125,21 @@ export function wireOriginalClip(options) {
     for (const e of ['hashchange', 'pagehide', 'popstate', 'md-user', 'md-wipe'])
       window.addEventListener(e, stop, { signal: token.signal });
     pending = true;
-    button.setAttribute('aria-busy', 'true');
+    trigger.setAttribute('aria-busy', 'true');
     status.textContent = 'PDF 편집기를 여는 중입니다.';
     try {
       const { openClipSheet } = await import('../lib/clip-sheet.js');
       if (!live() || printInProgress() || document.getElementById('clip-sheet')) return stop();
-      button.focus({ preventScroll: true });
-      close = openClipSheet({ mode: 'class', questions, personal, personalFirst: true, current: live });
+      trigger.focus({ preventScroll: true });
+      close = openClipSheet({ mode: 'class', questions, personal: rows, personalFirst: true, current: live });
+      document.getElementById('clip-sheet')?.addEventListener('close', stop, { once:true, signal:token.signal });
       pending = false;
       status.textContent = '';
-      button.removeAttribute('aria-busy');
+      trigger.removeAttribute('aria-busy');
     } catch {
       if (token.signal.aborted) return;
       stop();
       status.textContent = '편집기를 열지 못했습니다. 다시 시도하거나 보강 명단을 인쇄해 주세요.';
     }
-  };
+  }
 }

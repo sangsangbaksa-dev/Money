@@ -115,22 +115,25 @@ function addClinic(data) {
   const help = el('print-help'), status = el('status');
   const active = () => data === report && !el('results').hidden;
   clinic = mountClinic(clinicHost, data.personal, {
-    current:active,
+    current:active, example:!!sample,
     onPrint(plan, valid) {
       if (!ready() || !valid()) return;
       status.textContent = '';
       try { printSheet('clinic-sheet', 'clinic-print', host => renderClinicSheet(host, plan), help); }
       catch { status.textContent = '보강 순서표를 만들지 못했습니다. 복습 결과를 다시 확인해 주세요.'; }
     },
-    onPractice(plan, valid) {
-      if (!ready() || !valid() || !plan.practice.length) return;
+    onPaper(plan, valid, group) {
+      return editPaper(group.personal, valid);
+    },
+    onPractice(plan, valid, group) {
+      if (!ready() || !valid() || !group.personal.length) return;
       status.textContent = '';
-      try { printSlips(plan.practice, help); }
+      try { printSlips(group.personal, help); }
       catch { status.textContent = '개별 연습 쪽지를 만들지 못했습니다. 복습 결과를 다시 확인해 주세요.'; }
     },
-    onSave(plan, valid) {
-      if (!ready() || !valid() || !plan.practice.length) return;
-      return saveNext(plan.practice, valid, '개별 연습 배부표를 저장했습니다. 다음 수업에서 이 파일을 여세요.');
+    onSave(plan, valid, group, batch) {
+      if (!ready() || !valid() || !group.personal.length) return;
+      return saveNext(group.personal, valid, '개별 연습 배부표를 저장했습니다. 다음 수업에서 이 파일을 여세요.', batch);
     },
   });
 }
@@ -171,21 +174,24 @@ function compare(showPlan = false) {
   el('heading').scrollIntoView({block:'nearest'});
 }
 const ready = () => !!report && !pending && !printing && !document.getElementById('clip-sheet');
-el('paper').onclick = async () => {
-  if (!ready() || !report.personal.length) return;
-  const run = report, active = () => run === report;
+el('paper').onclick = () => {
+  if (report) return editPaper(report.personal, () => true);
+};
+async function editPaper(personal, valid) {
+  if (!ready() || !personal.length || !valid()) return;
+  const run = report, active = () => run === report && valid();
   pending = run;
   el('paper').disabled = true;
   el('status').textContent = '복습지를 준비하고 있습니다.';
   try {
-    const personal = run.personal;
     let close;
     if (sample) {
       const { openPacketExample } = await import('../js/lib/clip-example.js');
       if (active()) close = await openPacketExample(personal, active, true);
     } else {
       const { openClipSheet } = await import('../js/lib/clip-sheet.js');
-      const questions = run.questions.filter(q => q.wrong > 0).map(({number}) => ({number}));
+      const questions = [...new Set(personal.flatMap(row => row.numbers))]
+        .sort((a,b) => a-b).map(number => ({number}));
       if (active()) close = openClipSheet({mode:'class', questions, personal, personalFirst:true, current:active});
     }
     if (!active()) return close?.();
@@ -195,16 +201,20 @@ el('paper').onclick = async () => {
   } catch {
     if (active()) el('status').textContent = '복습지를 열지 못했습니다. 연결을 확인하고 다시 시도해 주세요.';
   } finally {
-    if (active()) { pending = null; el('paper').disabled = false; }
+    if (pending === run) {
+      pending = null;
+      el('paper').disabled = false;
+      if (!active()) el('status').textContent = '';
+    }
   }
-};
-async function saveNext(personal, valid, message) {
+}
+async function saveNext(personal, valid, message, batch) {
   const prior = report, job = pending = {};
   const current = () => prior === report && pending === job && valid() && !printing && !document.getElementById('clip-sheet');
   el('save').disabled = true;
   el('status').textContent = '';
   try {
-    const sent = await saveReturnFile(personal, current);
+    const sent = await saveReturnFile(personal, current, batch);
     if (current()) el('status').textContent = sent ? message : '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';
   } catch {
     if (current()) el('status').textContent = '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';

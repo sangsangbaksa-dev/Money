@@ -149,6 +149,18 @@ try {
   assert.deepEqual(await readReturnFile(clicks[0].file),valid.slice(0,3));
   assert.equal(timers.length,1);
   timers[0]();
+  const three = valid.slice(0,3);
+  for (const batch of [{index:1,total:1},{index:2,total:3},{index:3,total:12}])
+    assert.equal(await saveReturnFile(three, () => true, batch),true);
+  assert.deepEqual(clicks.slice(1).map(item => item.name),[
+    '수능실전-개별연습-배부표-3명.json', '수능실전-개별연습-배부표-2묶음(총3)-3명.json',
+    '수능실전-개별연습-배부표-03묶음(총12)-3명.json',
+  ]);
+  for (const {file} of clicks.slice(1)) assert.equal(await file.text(),await clicks[0].file.text());
+  for (const batch of [{index:0,total:1},{index:3,total:2},{index:'x',total:3},{index:1,total:13}])
+    await assert.rejects(saveReturnFile(three,() => true,batch),brief);
+  assert.equal(clicks.length,4);
+  for (const clear of timers.slice(1)) clear();
   assert.equal(urls.size,0);
 } finally {
   globalThis.setTimeout = old.timer;

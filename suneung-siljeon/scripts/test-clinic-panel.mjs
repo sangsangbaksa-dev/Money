@@ -44,17 +44,19 @@ async function check(width, app, theme) {
     await page.evaluate(async () => {
       const { mountClinic } = await import('/js/lib/clinic-panel.js');
       const host = document.getElementById('area');
-      window.mount = (personal, optional) => {
+      window.mount = (personal, optional, editor, example) => {
         window.old = window.api;
         window.calls = [];
         window.fresh = true;
-        const handler = name => (plan, valid) => {
+        const handler = name => (plan, valid, group, batch) => {
           if (!valid()) throw Error('지난 계획의 작업');
-          window.calls.push({ name, plan, valid });
+          window.calls.push({ name, plan, valid, group, batch });
+          if (name === 'paper') return new Promise(resolve => { window.endPaper = () => resolve(valid()); });
           if (name === 'save') return new Promise(resolve => { window.finish = () => resolve(valid()); });
         };
         window.api = mountClinic(host, personal, {
-          current:() => window.fresh, onPrint:handler('print'),
+          current:() => window.fresh, onPrint:handler('print'), example,
+          ...(editor ? { onPaper:handler('paper') } : {}),
           ...(optional ? { onPractice:handler('practice'), onSave:handler('save') } : {})
         });
       };
@@ -62,11 +64,14 @@ async function check(width, app, theme) {
     const panel = page.locator('details.clinic'), summary = panel.locator('summary');
     const field = key => panel.locator('[data-clinic-' + key + ']');
     const time = field('time'), per = field('per'), print = field('print'), slips = field('slips'), save = field('save');
+    const paper = field('paper'), group = field('group');
     const action = el => touch ? el.tap() : el.click();
-    const mount = (p, optional = !app) => page.evaluate(args => window.mount(...args), [p,optional]);
+    const mount = (p, optional = !app, editor = false, example = false) =>
+      page.evaluate(args => window.mount(...args), [p,optional,editor,example]);
     const open = async () => { await action(summary); await time.waitFor(); };
     const ids = key => field(key).evaluateAll((xs, k) => xs.map(x => +x.getAttribute('data-clinic-' + k)), key);
     const calls = () => page.evaluate(() => window.calls.map(c => ({ name:c.name, plan:c.plan, live:c.valid() })));
+    const jobs = () => page.evaluate(() => window.calls.map(c => ({ name:c.name, group:c.group, batch:c.batch, live:c.valid() })));
     const fits = async () => {
       for (const w of (touch ? [180,240,280,320,390] : [720,768,900,1024,1280])) {
         await page.setViewportSize({ width:w, height:760 });
@@ -107,6 +112,7 @@ async function check(width, app, theme) {
     assert.deepEqual((await calls()).map(c => [c.name,c.live]), [['print',true]]);
     assert.equal(await slips.isVisible(), !app);
     assert.equal(await save.isVisible(), !app);
+    assert.equal(await paper.count() + await group.count(), 0);
     if (!app) {
       await action(slips);
       assert.deepEqual((await calls())[1].plan.practice, [1,2,3].map(seat => ({ seat,numbers:[13] })));
@@ -152,10 +158,78 @@ async function check(width, app, theme) {
     await open();
     assert.equal(await print.count(), 0);
     assert.doesNotMatch(await panel.innerHTML(), /PRIVATE/);
-    await mount(large, false);
+    await mount(sample, false, true, true);
     await open();
+    assert.equal(await paper.innerText(), '개별 연습지 미리보기');
+    assert.equal(await paper.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(await slips.count() + await save.count() + await group.count(), 0);
+    await action(paper);
+    assert.equal(await paper.isDisabled(), true);
+    await page.evaluate(() => window.endPaper());
+    assert.deepEqual((await jobs())[0], {
+      name:'paper', live:true, batch:{ index:1, total:1 },
+      group:{ numbers:[13], personal:[1,2,3].map(seat => ({ seat,numbers:[13] })), count:3 }
+    });
+    assert.equal(await page.evaluate(() => {
+      const panel = document.querySelector('.clinic');
+      panel.open = false;
+      panel.open = true;
+      return window.calls[0].valid();
+    }), false);
+    await time.selectOption('30');
+    assert.equal((await jobs())[0].live, false);
+    assert.equal(await paper.count() + await slips.count() + await save.count(), 0);
+    await mount(large, true, true);
+    await open();
+    assert.equal(await paper.innerText(), '원문 PDF로 연습지 만들기');
+    assert.equal(await panel.getByRole('combobox', { name:'개별 연습 묶음' }).count(), 1);
+    assert.deepEqual(await group.locator('option').evaluateAll(xs => xs.map(x => +x.value)), sequence(12, 1));
+    assert.match(await group.locator('option').first().innerText(), /1번.*100명.*2,500건/);
+    await action(print);
+    assert.equal((await jobs())[0].group, undefined);
+    await action(paper);
+    await page.evaluate(() => {
+      window.oldButtons = [...document.querySelectorAll('.clinic button')];
+      window.firstTable = document.querySelector('.clinic table');
+    });
+    await group.selectOption('12');
+    assert.match(await panel.locator('.clinic-range').innerText(), /배부 4901~5000번 · 원문 9977~9999번 · 2,300건/);
+    await page.evaluate(() => { window.oldButtons.forEach(btn => btn.click()); window.endPaper(); });
+    assert.equal(await page.evaluate(() => window.firstTable === document.querySelector('.clinic table')), true);
+    assert.deepEqual((await jobs()).map(job => job.live), [false,false]);
+    await action(paper);
+    await page.evaluate(() => window.endPaper());
+    await action(slips);
+    await action(save);
+    const chosen = (await jobs()).slice(2);
+    assert.deepEqual(chosen.map(c => c.name), ['paper','practice','save']);
+    const tail = sequence(23,9977);
+    for (const job of chosen) {
+      assert.equal(job.live, true);
+      assert.deepEqual(job.group, { numbers:tail, personal:sequence(100,4901).map(seat => ({seat,numbers:tail})), count:2300 });
+      assert.deepEqual(job.batch, {index:12, total:12});
+    }
+    await group.selectOption('1');
+    await group.selectOption('12');
+    await page.evaluate(() => window.finish());
+    assert.equal((await jobs()).every(c => !c.live), true);
+    await action(paper);
+    await action(summary);
+    await time.waitFor({ state:'hidden' });
+    await open();
+    await page.evaluate(() => window.endPaper());
+    assert.equal((await jobs()).at(-1).live, false);
+    assert.equal(await group.inputValue(), '1');
+    await per.selectOption('10');
+    await time.selectOption('5');
+    assert.equal(await group.locator('option').count(), 12);
+    await group.selectOption('12');
+    await action(slips);
+    assert.deepEqual((await jobs()).at(-1).group.numbers, sequence(25,9975));
     await time.selectOption('60');
     await per.selectOption('2');
+    assert.equal((await jobs()).at(-1).live, false);
+    assert.equal(await group.locator('option').count(), 9);
     assert.deepEqual(await ids('number'), sequence(30,9900));
     assert.deepEqual(await ids('seat'), sequence(300,4701));
     assert.match(await panel.innerText(), /학생별 오답 합계 30,000건/);
@@ -194,7 +268,7 @@ async function check(width, app, theme) {
       return [window.calls.length, detached, window.calls.at(-1).valid(), host.childElementCount,
         localStorage.length, sessionStorage.length, location.search, location.hash];
     }), [1,false,false,0,0,0,'','']);
-    console.log(engine,app ? '학원' : '공개',width,'보강·개별 연습 분리, 취소, 300명×100문항, 키보드, 인쇄 숨김 통과');
+    console.log(engine,app ? '학원' : '공개',width,'보강·개별 연습 분리, PDF·쪽지·저장 12묶음, 취소, 300명×100문항, 키보드, 인쇄 숨김 통과');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }

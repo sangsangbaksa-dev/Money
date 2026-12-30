@@ -31,7 +31,8 @@ async function verify(width) {
   page.setDefaultTimeout(12500);
   page.on('pageerror', e => errors.push(e.message));
   await ctx.routeWebSocket('**/*', ws => { errors.push('소켓'); return ws.close(); });
-  await ctx.route('**/*', route => {
+  let holdPDF;
+  await ctx.route('**/*', async route => {
     const req = route.request(), u = new URL(req.url());
     if (u.origin === 'https://cdn.jsdelivr.net' && req.resourceType() === 'stylesheet')
       return route.fulfill({ contentType:'text/css', body:'' });
@@ -44,6 +45,8 @@ async function verify(width) {
     }
     if (u.pathname === '/js/config.js')
       return route.fulfill({ contentType:'text/javascript', body:'export const CONFIG={};' });
+    if (u.pathname === '/handouts/english-review.pdf' && holdPDF) await holdPDF;
+    if (u.pathname.endsWith('.mjs')) return route.fulfill({ path:file, contentType:'text/javascript' });
     return route.fulfill({ path:file });
   });
   await page.addInitScript(() => {
@@ -71,8 +74,34 @@ async function verify(width) {
   }
   const save = async button => {
     const [file] = await Promise.all([page.waitForEvent('download'),click(button)]);
+    if (button === '[data-clinic-save]') assert.match(file.suggestedFilename(),/^수능실전-개별연습-배부표-\d+명\.json$/);
     return readReturnFile(new Blob([await readFile(await file.path())]));
   };
+  async function exercisePDF() {
+    const doc = await ctx.newPage();
+    try {
+      await doc.setContent('<!DOCTYPE html><html lang=ko><meta charset=utf-8><style>@page{size:A4;margin:0}' +
+        'body{margin:0;padding:58px 54px;font:12px/1.15 sans-serif}section{height:47px}</style>' +
+        Array.from({length:21},(_,i) => '<section>' + (i+1) + '. 다음 중 ' + (i+1) + '을 더하면 ' +
+          (i+3) + '이 되는 수를 고르시오.<br>① 1　② 2　③ 3　④ 4　⑤ 5</section>').join(''));
+      return {name:'수업용.pdf',mimeType:'application/pdf',buffer:await doc.pdf({format:'A4'})};
+    } finally { await doc.close(); }
+  }
+  async function checkEditor(assigned) {
+    await click('[data-clinic-paper]');
+    await find('#clip-gate').waitFor();
+    assert.deepEqual(await find('#clip-question option').evaluateAll(items => items.map(el => +el.value)),
+      [...new Set(assigned.flatMap(row => row.numbers))].sort((a,b) => a-b));
+    if (engine === 'chromium' && assigned.length === 3 && assigned.every(row => row.numbers.join() === '13')) {
+      await find('#clip-file').setInputFiles(await exercisePDF());
+      await find('#clip-outline').waitFor();
+      assert.equal(await find('#clip-question').inputValue(),'13');
+      assert.equal(await find('#clip-add').isEnabled(),true);
+      assert.equal(await find('#clip-review').isEnabled(),false);
+    }
+    await click('#clip-close');
+    await find('#clip-sheet').waitFor({state:'detached'});
+  }
   const open = async () => {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('#rf-open')]);
     await chooser.setFiles({ name:'지난수업.json', mimeType:'application/json', buffer:packet });
@@ -98,7 +127,9 @@ async function verify(width) {
     assert.deepEqual(await find('#packet-slips .packet-slip').evaluateAll(items => items.map(el =>
       [...el.querySelectorAll('li')].map(row => parseInt(row.textContent)))),[[13],[13],[13]]);
     await end();
-    assert.deepEqual(await save('[data-clinic-save]'), original.slice(0,3).map(({ seat }) => ({seat,numbers:[13]})));
+    const homework = original.slice(0,3).map(({ seat }) => ({seat,numbers:[13]}));
+    assert.deepEqual(await save('[data-clinic-save]'), homework);
+    await checkEditor(homework);
     await find('[data-clinic-time]').selectOption('5');
     assert.deepEqual(await numbers('.clinic'), [8]);
     assert.deepEqual(await numbers('.clinic','seat'), [1,2,3,4,5]);
@@ -107,7 +138,7 @@ async function verify(width) {
     assert.deepEqual(await save('[data-clinic-save]'), original.slice(0,5));
     await find('[data-clinic-time]').selectOption('30');
     assert.deepEqual(await numbers('.clinic'), [8,18,13]);
-    assert.ok(await find('[data-clinic-slips]').isHidden());
+    assert.equal(await find('[data-clinic-slips]:visible,[data-clinic-paper]:visible,[data-clinic-save]:visible').count(),0);
     assert.deepEqual(await save('#rf-save'),original.slice(0,5));
     const prior = await find('[data-clinic-print]').elementHandle();
     await click('#rf-edit');
@@ -126,6 +157,18 @@ async function verify(width) {
     assert.deepEqual(await numbers('.clinic'),[8,18]);
     const top = await find('.clinic summary').boundingBox();
     assert.ok(top.y >= -1 && top.y < 145, '예시를 열 때 보강 설명이 상단에 보입니다.');
+    // PDF가 아직 오는 동안 해설 시간을 바꿔 모두 수업에서 다룬 경우, 종전 과제를 열면 안 된다.
+    const delayed = page.waitForRequest('**/handouts/english-review.pdf');
+    let release;
+    holdPDF = new Promise(resolve => { release = resolve; });
+    await click('[data-clinic-paper]');
+    await delayed;
+    assert.ok(await find('#rf-paper').isDisabled());
+    await find('[data-clinic-time]').selectOption('15');
+    release();
+    await find('#rf-paper:enabled').waitFor();
+    assert.equal(await find('#clip-sheet').count(),0);
+    assert.equal(await find('#rf-status').innerText(),'');
     const before = await find('#rf-report').innerText();
     await click('#rf-edit');
     await find('#rf-mode label').last().click();
@@ -140,10 +183,42 @@ async function verify(width) {
     await find('[data-clinic-time]').waitFor();
     const steps = await numbers('.clinic');
     assert.equal(steps.length,2);
-    assert.equal(await find('[data-clinic-slips]:visible,[data-clinic-save]:visible').count(),0);
+    const remaining = await find('.clinic [data-clinic-seat]').evaluateAll(rows => rows.map(row => ({
+      seat:+row.dataset.clinicSeat, numbers:row.querySelector('td').textContent.split(',').map(Number),
+    })));
+    assert.ok(remaining.length);
+    await click('#aco-return-toggle');
+    // 같은 순간에 두 배부표와 PDF를 요청해도 먼저 고른 파일만 받는다.
+    const downloads = [];
+    page.on('download', file => downloads.push(file.suggestedFilename()));
+    for (const practice of [true,false]) {
+      const [download] = await Promise.all([page.waitForEvent('download'),page.evaluate(practice => {
+        const button = s => document.querySelector(s).click();
+        const actions = ['[data-clinic-save]', '#aco-return-save'];
+        for (const s of (practice ? actions : actions.reverse())) button(s);
+        button('#aco-clip');
+        button('[data-clinic-paper]');
+      },practice)]);
+      const next = await readReturnFile(new Blob([await readFile(await download.path())]));
+      assert.equal(download.suggestedFilename().includes('개별연습'),practice);
+      if (practice) assert.deepEqual(next,remaining);
+      else assert.ok(next.some(row => row.numbers.some(n => steps.includes(n))));
+      assert.equal(await find('#clip-sheet,[data-clinic-saving],#aco-return-save[aria-busy]').count(),0);
+    }
+    assert.equal(downloads.length,2);
+    await checkEditor(remaining);
+    await click('[data-clinic-slips]');
+    await page.emulateMedia({media:'print'});
+    assert.equal(await find('body>:visible:not(#packet-slips)').count(),0);
+    assert.deepEqual(await find('#packet-slips .packet-slip').evaluateAll(items => items.map(el =>
+      [...el.querySelectorAll('li')].map(row => parseInt(row.textContent)))),remaining.map(r => r.numbers));
+    await end();
     await fit();
     await sheet(steps);
-    await find('#aco-confirm').uncheck();
+    await click('[data-clinic-paper]');
+    await find('#clip-gate').waitFor();
+    await find('#aco-confirm').evaluate(box => box.click());
+    await find('#clip-sheet').waitFor({state:'detached'});
     assert.equal(await find('.clinic').count(),0);
     assert.deepEqual(errors,[]);
     console.log(engine,width,'보강 순서표·남는 과제만 인쇄·다음 배부표 재확인·예시 반 통과');
