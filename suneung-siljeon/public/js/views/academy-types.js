@@ -17,11 +17,18 @@ export const tagField = x => `<div class="actag"><label>문항 유형 <small cla
   <p class="muted small">전송에 동의하면 시험지 내용을 OpenAI로 보내 문항 유형을 읽습니다. 학생 이름이 있는 쪽은 빼고 올려 주세요.</p>
   <p class="muted small" id="actagmsg" role="status" aria-live="polite">시험지 PDF가 스캔본이거나 사진이어도 됩니다. 유형을 지정하면 "유형 분석"에서 반의 취약 유형과 학생별로 다시 풀어야 할 유형을 확인할 수 있습니다.</p></div>`;
 
+async function withPdf(file, read) {
+  const lib = await pdfLib(), task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  try { return await read(await task.promise); }
+  finally { try { await task.destroy?.(); } catch {} }
+}
+
 // PDF 글자를 문항 번호(1. 2. … 또는 1) 2) …)로 차례대로 잘라요. 스캔본처럼 글자가 없으면 빈 배열
 async function pdfQuestions(file, n) {
-  const lib = await pdfLib(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   let text = '';
-  for (let p = 1; p <= Math.min(doc.numPages, 20); p++) { const c = await (await doc.getPage(p)).getTextContent(); text += '\n' + c.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join(''); }
+  await withPdf(file, async doc => {
+    for (let p = 1; p <= Math.min(doc.numPages, 20); p++) { const c = await (await doc.getPage(p)).getTextContent(); text += '\n' + c.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join(''); }
+  });
   text = text.replace(/[ \t]+/g, ' ');
   const at = []; let from = 0;
   for (let k = 1; k <= n; k++) {
@@ -40,15 +47,19 @@ async function pageImages(files) {
   for (const f of files) {
     if (out.length >= MAXPG) break;
     if (f.type === 'application/pdf') {
-      const lib = await pdfLib(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
-      for (let p = 1; p <= doc.numPages && out.length < MAXPG; p++) {
-        const pg = await doc.getPage(p), v1 = pg.getViewport({ scale: 1 }), { c, k } = fit(cv, v1.width * 2, v1.height * 2);
-        await pg.render({ canvas: cv, canvasContext: c, viewport: pg.getViewport({ scale: 2 * k }) }).promise;
-        out.push(jpeg(cv));
-      }
+      await withPdf(f, async doc => {
+        for (let p = 1; p <= doc.numPages && out.length < MAXPG; p++) {
+          const pg = await doc.getPage(p), v1 = pg.getViewport({ scale: 1 }), { c, k } = fit(cv, v1.width * 2, v1.height * 2);
+          await pg.render({ canvas: cv, canvasContext: c, viewport: pg.getViewport({ scale: 2 * k }) }).promise;
+          out.push(jpeg(cv));
+        }
+      });
     } else if (/^image\//.test(f.type)) {
-      const img = await createImageBitmap(f), { c } = fit(cv, img.width, img.height);
-      c.drawImage(img, 0, 0, cv.width, cv.height); out.push(jpeg(cv));
+      const img = await createImageBitmap(f);
+      try {
+        const { c } = fit(cv, img.width, img.height);
+        c.drawImage(img, 0, 0, cv.width, cv.height); out.push(jpeg(cv));
+      } finally { img.close?.(); }
     }
   }
   return out.filter(Boolean);

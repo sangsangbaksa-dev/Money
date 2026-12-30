@@ -88,6 +88,7 @@ export function clockReview(host, subject, current, startWithAnswers = false) {
   modes[0].checked = true;
   get('choice').onchange = async () => {
     if (!current()) return;
+    editor?.stopPicker?.();
     selected = grading() ? marked : direct;
     get('direct').hidden = grading();
     compare.hidden = !grading();
@@ -170,7 +171,9 @@ export function clockReview(host, subject, current, startWithAnswers = false) {
       status.textContent = '편집기를 열지 못했습니다. 번호는 그대로 두었습니다. 잠시 후 다시 시도해 주세요.';
     }
   };
-  const fold = () => { if (!panel.open) stop(); };
+  const fold = () => {
+    if (!panel.open) { stop(); editor?.stopPicker?.(); }
+  };
   panel.addEventListener('toggle', fold);
   update();
   return {

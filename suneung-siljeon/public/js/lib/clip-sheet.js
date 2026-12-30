@@ -73,7 +73,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
     basket.dispose();
     const doc = book;
     book = paper = file = null;
-    finder.drain().then(() => destroy(doc));
+    finder.drain().then(() => destroy(doc?.loadingTask ?? doc));
     surface.dispose();
     el('page').width = 0;
     dialog.close();

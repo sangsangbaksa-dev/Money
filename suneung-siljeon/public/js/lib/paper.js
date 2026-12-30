@@ -168,7 +168,7 @@ export async function readPaperFiles(files) {
   if (pdf) {
     if (files.length > 1) throw new Error('PDF는 한 개만 올려 주세요');
     const buf = pdf.arrayBuffer ? await pdf.arrayBuffer() : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('시험지 파일을 읽을 수 없습니다')); r.readAsArrayBuffer(pdf); }), doc = await openPdf(buf), pages = doc.numPages;
-    try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {}
+    await releasePdf(doc);
     await keepDecoders();
     return { kind: 'pdf', name: pdf.name, buf, pages, at: Date.now(), revision:paperRevision() };
   }
@@ -191,13 +191,18 @@ async function checkImages(files) {
   }
   if (bad.length) throw new Error(`열 수 없는 사진이 있어 붙이지 않았습니다: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ` 외 ${bad.length - 3}장` : ''}. 빼고 다시 올려 주세요`);
 }
+// 현재 PDF.js는 문서를 연 작업에 워커가 연결됩니다. 구버전은 문서에서 직접 닫습니다.
+async function releasePdf(doc) {
+  try { await (doc?.loadingTask ?? doc)?.destroy?.(); } catch {}
+}
+
 // 암호 걸린 PDF·깨진 파일은 pdf.js가 영어 오류("No password given" 등)를 내요. 쉬운 말로 바꾸고, 못 연 작업은 닫아 워커를 돌려줘요.
 // (문구에 "PDF"를 넣지 않아요: 시험지 붙이기 화면이 그 글자를 보면 인터넷 연결 안내로 바꿔 버려요)
 async function openPdf(buf) {
   const lib = await pdfLib();
   const task = lib.getDocument({ data: new Uint8Array(buf.slice(0)), cMapUrl: BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: BASE + 'standard_fonts/', wasmUrl: BASE + 'wasm/', iccUrl: BASE + 'iccs/', isEvalSupported: false, enableXfa: false });
   try { return await task.promise; } catch (e) {
-    try { Promise.resolve(task.destroy?.()).catch(() => {}); } catch {}
+    await releasePdf(task);
     if (e?.name === 'PasswordException') throw new Error('암호가 걸린 시험지 파일은 열 수 없습니다. 암호를 해제한 파일로 올려 주세요');
     if (e?.name === 'InvalidPDFException') throw new Error('시험지 파일이 손상되었거나 열 수 없습니다. 다른 파일로 올려 주세요');
     throw e;
@@ -207,6 +212,7 @@ async function openPdf(buf) {
 export async function pager(rec) {
   if (rec.kind === 'pdf') {
     const doc = await openPdf(rec.buf), cache = {};
+    let releasing;
     const page = i => (cache[i] ||= doc.getPage(i + 1));
     return {
       n: doc.numPages,
@@ -244,7 +250,7 @@ export async function pager(rec) {
         const t = cv._task = p.render({ canvas: cv, canvasContext: ctx, viewport: vp });
         try { await t.promise; } finally { if (cv._task === t) cv._task = null; }
       },
-      destroy() { try { Promise.resolve(doc.destroy?.()).catch(() => {}); } catch {} }
+      destroy() { return releasing ||= releasePdf(doc); }
     };
   }
   const bmp = {};

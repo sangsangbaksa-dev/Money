@@ -18,7 +18,9 @@ function button(parent, name, title) {
 }
 
 function input(parent, name, title, math) {
-  const label = add(parent, 'label', title);
+  const line = add(parent, 'div');
+  line.className = 'cc-heading';
+  const label = add(line, 'label', title);
   label.htmlFor = 'cc-' + name;
   const field = add(parent, 'textarea', null, name);
   field.rows = math ? 3 : 2;
@@ -78,6 +80,11 @@ export function clockCompare(host, subject, { changed, current }) {
   add(root, 'p', math ? title + '을 한 문항씩 띄어 쓰세요. 단답형은 0도 답으로 셉니다.'
     : title + '을 1번부터 차례로 적으세요. 5개씩 띄어 써도 됩니다.', 'guide');
   const key = input(root, 'key', '정답표', math);
+  const pick = button(key.previousElementSibling, 'import', 'PDF에서 가져오기');
+  pick.className = 'text';
+  pick.setAttribute('aria-haspopup','dialog');
+  const note = add(root, 'p', '', 'source');
+  note.setAttribute('role','status');
   const mine = input(root, 'mine', '내 답안', math);
   add(root, 'p', math ? '비운 문항은 ‘-’로 표시하세요.' : '비운 문항은 0이나 ‘-’로 표시하세요.', 'blank');
   const error = add(root, 'p', null, 'error');
@@ -91,6 +98,56 @@ export function clockCompare(host, subject, { changed, current }) {
   result.hidden = true;
 
   function live() { return root.parentNode === host && current(); }
+  function paper(other = false) {
+    if (!math) return other ? undefined : subject;
+    const sample = other ? layout.value !== 'sample28' : layout.value === 'sample28';
+    return subjectSpec('y28', 'math', sample ? 'sample28' : undefined);
+  }
+  let importing;
+  function stopPicker() {
+    const job = importing;
+    importing = null;
+    pick.removeAttribute('aria-busy');
+    job?.close?.();
+  }
+  pick.onclick = async () => {
+    if (importing || !live() || host.hidden || document.querySelector('dialog[open]')) return;
+    const job = importing = {};
+    const before = key.value, draft = mine.value, type = layout?.value;
+    const spec = paper(), panel = host.closest('details');
+    const active = () => importing === job && live() && !host.hidden && (!panel || panel.open) &&
+      layout?.value === type && key.value === before && mine.value === draft;
+    function apply(answers) {
+      if (!active() || !Array.isArray(answers) || answers.length !== spec.q) return false;
+      const text = math ? answers.join(' ') : answers.join('').match(/.{1,5}/g)?.join(' ');
+      // 발췌본에서 읽은 값과 채점기에 넣을 값이 모든 문항에서 일치할 때만 교체한다.
+      try {
+        const { rows } = comparePaper(spec, text, text);
+        if (rows.some((row,i) => row.correct !== answers[i])) return false;
+      } catch { return false; }
+      key.value = text;
+      invalidate();
+      note.textContent = spec.q + '문항의 정답을 가져왔습니다.';
+      return true;
+    }
+    note.textContent = '';
+    pick.setAttribute('aria-busy','true');
+    try {
+      const { openClockKey } = await import('./clock-key.js');
+      if (!active() || document.querySelector('dialog[open]')) return;
+      job.close = openClockKey({ spec, other:paper(true), replacing:!!before, current:active, apply, trigger:pick });
+      document.getElementById('ck-dialog')?.addEventListener('close', () => {
+        if (importing === job) importing = null;
+      }, { once:true });
+    } catch {
+      if (active()) note.textContent = '정답표를 열 수 없습니다. 다시 시도하거나 직접 입력하세요.';
+    } finally {
+      if (importing === job) {
+        pick.removeAttribute('aria-busy');
+        if (!job.close) importing = null;
+      }
+    }
+  };
   function dirty() { return live() && !!(key.value || mine.value); }
   function clearError() {
     key.removeAttribute('aria-invalid');
@@ -111,7 +168,8 @@ export function clockCompare(host, subject, { changed, current }) {
   function grade() {
     if (!live()) return;
     clearError();
-    const spec = math ? subjectSpec('y28', 'math', layout.value === 'sample28' ? 'sample28' : undefined) : subject;
+    stopPicker();
+    const spec = paper();
     let comparison;
     try { comparison = comparePaper(spec, key.value, mine.value); }
     catch (failure) {
@@ -132,8 +190,13 @@ export function clockCompare(host, subject, { changed, current }) {
     changed(comparison);
     if (live() && valid) summary.focus();
   }
-  root.oninput = invalidate;
-  if (layout) layout.onchange = invalidate;
+  function edit() {
+    stopPicker();
+    note.textContent = '';
+    invalidate();
+  }
+  root.oninput = edit;
+  if (layout) layout.onchange = edit;
   root.onkeydown = event => {
     if (!live() || event.isComposing || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) ||
         (event.target !== key && event.target !== mine)) return;
@@ -145,7 +208,7 @@ export function clockCompare(host, subject, { changed, current }) {
   reset.onclick = () => {
     if (!dirty() || !confirm('정답표와 내 답안을 모두 지울까요?') || !live()) return;
     key.value = mine.value = '';
-    invalidate();
+    edit();
     if (live()) key.focus();
   };
   function destroy() {
@@ -153,7 +216,8 @@ export function clockCompare(host, subject, { changed, current }) {
     const clear = valid && live();
     mounted.delete(host);
     valid = false;
-    root.oninput = root.onkeydown = check.onclick = reset.onclick = null;
+    stopPicker();
+    root.oninput = root.onkeydown = check.onclick = reset.onclick = pick.onclick = null;
     if (layout) layout.onchange = null;
     key.value = mine.value = error.textContent = '';
     result.replaceChildren();
@@ -163,5 +227,5 @@ export function clockCompare(host, subject, { changed, current }) {
   }
   mounted.set(host, destroy);
   host.replaceChildren(root);
-  return { dirty, destroy };
+  return { dirty, destroy, stopPicker };
 }

@@ -1,0 +1,56 @@
+/* 정답표는 현재 채점 화면에서 대조하는 동안에만 표시한다. */
+html:has(#ck-dialog[open]){overflow:hidden}
+#ck-dialog{
+  width:min(640px,94vw);max-width:none;max-height:92vh;max-height:92dvh;
+  padding:clamp(14px,4.5vw,26px);overscroll-behavior:contain;
+  border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;
+  font-size:1rem;line-height:1.55;font-variant-numeric:tabular-nums
+}
+#ck-dialog :is(button,input){max-width:100%;min-width:0;font:inherit;letter-spacing:inherit}
+#ck-dialog button{min-height:44px;font-weight:650;border-radius:7px;padding:8px 12px;overflow-wrap:anywhere}
+#ck-dialog p{margin:0;font-size:.94rem}
+#ck-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:flex-start}
+#ck-head>div{min-width:0}
+#ck-head #ck-course{font-weight:650;color:var(--acc);font-size:.9rem}
+#ck-title{margin-top:4px;font-size:1.4rem;line-height:1.35}
+#ck-dialog #ck-close{min-width:44px;padding:4px;color:var(--ink2);font-size:.94rem}
+#ck-dialog #ck-guide{margin:14px 0 16px}
+#ck-dialog :is(#ck-pick,#ck-read,#ck-apply){background:var(--ink);color:var(--page)}
+#ck-dialog #ck-pick{width:100%}
+#ck-dialog:has(:is(#ck-pages,#ck-preview):not([hidden])) #ck-pick{color:var(--ink);background:none;border:1px solid var(--line)}
+#ck-pages{display:flex;flex-wrap:wrap;gap:7px 10px;margin-top:16px}
+#ck-label{flex:1 0 100%;font-size:.94rem}
+#ck-pages #ck-page{flex:1 1 5em;width:5em;padding:6px 10px;min-height:44px;border:1px solid var(--ink3);border-radius:7px}
+#ck-pages #ck-page[aria-invalid=true]{border-color:var(--red)}
+#ck-read{flex:auto}
+#ck-dialog #ck-status:not(:empty){margin-top:14px}
+#ck-dialog #ck-status.error{color:var(--red)}
+#ck-preview{margin-top:20px;container-type:inline-size;scroll-margin-block:16px}
+#ck-summary{font-size:1rem;line-height:1.5;font-weight:680}
+#ck-answers{
+  list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  background:var(--soft);border:1px solid var(--line);margin-top:10px;overflow:hidden
+}
+#ck-answers li{
+  display:grid;justify-items:center;gap:2px;padding:6px 0;line-height:1.35;
+  background:var(--page);outline:1px solid var(--line)
+}
+#ck-answers span{font-size:.84rem;color:var(--ink2)}
+#ck-answers b{font-size:1.08rem;font-weight:680}
+@container (max-width:6rem){
+  #ck-answers{grid-template-columns:minmax(0,1fr)}
+  #ck-answers li{display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap}
+}
+@container (min-width:12rem){#ck-answers{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container (min-width:27rem){#ck-answers{grid-template-columns:repeat(10,minmax(0,1fr))}}
+#ck-controls{margin-top:14px}
+#ck-dialog #ck-replace{margin-bottom:6px}
+#ck-controls label{cursor:pointer;min-height:44px;font-size:1rem;padding:6px 0}
+#ck-confirm{flex-shrink:0}
+#ck-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#ck-dialog #ck-cancel{flex:1 1 4em;border:1px solid var(--ink3)}
+#ck-dialog #ck-apply{flex:3 1 8em}
+#ck-dialog #ck-edit{font-size:.87rem;text-align:center;margin-top:8px}
+@media print{
+  #ck-dialog,#ck-dialog::backdrop{display:none!important}
+}
