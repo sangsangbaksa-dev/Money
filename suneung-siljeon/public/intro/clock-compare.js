@@ -1,5 +1,5 @@
 import { subjectSpec } from '../js/domain/data.js';
-import { comparePaper } from './clock-mark.js';
+import { comparePaper, paperDraft, paperText } from './clock-mark.js';
 
 const mounted = new WeakMap();
 
@@ -103,51 +103,77 @@ export function clockCompare(host, subject, { changed, current }) {
     const sample = other ? layout.value !== 'sample28' : layout.value === 'sample28';
     return subjectSpec('y28', 'math', sample ? 'sample28' : undefined);
   }
+  function entryButton(field, id, label) {
+    const entry = button(field.previousElementSibling, id, '번호별 입력');
+    entry.className = 'text';
+    entry.setAttribute('aria-haspopup','dialog');
+    entry.setAttribute('aria-label', label + ' 번호별 입력');
+    return entry;
+  }
+  const keyPad = entryButton(key, 'key-pad', '정답표');
+  const myPad = entryButton(mine, 'mine-pad', '내 답안');
   let importing;
   function stopPicker() {
     const job = importing;
     importing = null;
-    pick.removeAttribute('aria-busy');
+    job?.trigger.removeAttribute('aria-busy');
     job?.close?.();
   }
-  pick.onclick = async () => {
+
+  async function openPicker(trigger, field, pdf = false) {
     if (importing || !live() || host.hidden || document.querySelector('dialog[open]')) return;
-    const job = importing = {};
+    const target = field === 'key' ? key : mine;
     const before = key.value, draft = mine.value, type = layout?.value;
     const spec = paper(), panel = host.closest('details');
+    let initial;
+    if (!pdf) {
+      try { initial = paperDraft(spec, field, target.value); }
+      catch (failure) {
+        clearError();
+        error.textContent = failure.message;
+        target.setAttribute('aria-invalid', 'true');
+        target.focus();
+        return;
+      }
+    }
+    const job = importing = { trigger };
     const active = () => importing === job && live() && !host.hidden && (!panel || panel.open) &&
       layout?.value === type && key.value === before && mine.value === draft;
     function apply(answers) {
-      if (!active() || !Array.isArray(answers) || answers.length !== spec.q) return false;
-      const text = math ? answers.join(' ') : answers.join('').match(/.{1,5}/g)?.join(' ');
-      // 발췌본에서 읽은 값과 채점기에 넣을 값이 모든 문항에서 일치할 때만 교체한다.
-      try {
-        const { rows } = comparePaper(spec, text, text);
-        if (rows.some((row,i) => row.correct !== answers[i])) return false;
-      } catch { return false; }
-      key.value = text;
+      if (!active()) return false;
+      let text;
+      try { text = paperText(spec, field, answers); }
+      catch { return false; }
+      // 채점한 답을 그대로 확인했다면 기존 채점 결과와 복습 대상을 유지한다.
+      if (!pdf && initial.every((value,i) => value === answers[i])) return true;
+      target.value = text;
       invalidate();
-      note.textContent = spec.q + '문항의 정답을 가져왔습니다.';
+      if (pdf) note.textContent = spec.q + '문항의 정답을 가져왔습니다.';
       return true;
     }
+    clearError();
     note.textContent = '';
-    pick.setAttribute('aria-busy','true');
+    trigger.setAttribute('aria-busy','true');
     try {
-      const { openClockKey } = await import('./clock-key.js');
+      const open = pdf ? (await import('./clock-key.js')).openClockKey : (await import('./clock-pad.js')).openAnswerPad;
       if (!active() || document.querySelector('dialog[open]')) return;
-      job.close = openClockKey({ spec, other:paper(true), replacing:!!before, current:active, apply, trigger:pick });
-      document.getElementById('ck-dialog')?.addEventListener('close', () => {
-        if (importing === job) importing = null;
-      }, { once:true });
+      const options = pdf ? { other:paper(true), replacing:!!before } : { field, answers:initial.slice() };
+      job.close = open({ spec, ...options, current:active, apply, trigger });
+      const dialog = document.getElementById(pdf ? 'ck-dialog' : 'cp-dialog');
+      if (!dialog) { stopPicker(); return; }
+      dialog.addEventListener('close', () => { if (importing === job) importing = null; }, { once:true });
     } catch {
-      if (active()) note.textContent = '정답표를 열 수 없습니다. 다시 시도하거나 직접 입력하세요.';
+      if (active()) error.textContent = (pdf ? '정답표를' : '번호별 입력을') + ' 열 수 없습니다. 다시 시도하거나 직접 입력하세요.';
     } finally {
       if (importing === job) {
-        pick.removeAttribute('aria-busy');
+        trigger.removeAttribute('aria-busy');
         if (!job.close) importing = null;
       }
     }
-  };
+  }
+  pick.onclick = () => openPicker(pick, 'key', true);
+  keyPad.onclick = () => openPicker(keyPad, 'key');
+  myPad.onclick = () => openPicker(myPad, 'mine');
   function dirty() { return live() && !!(key.value || mine.value); }
   function clearError() {
     key.removeAttribute('aria-invalid');
@@ -217,7 +243,7 @@ export function clockCompare(host, subject, { changed, current }) {
     mounted.delete(host);
     valid = false;
     stopPicker();
-    root.oninput = root.onkeydown = check.onclick = reset.onclick = pick.onclick = null;
+    root.oninput = root.onkeydown = check.onclick = reset.onclick = pick.onclick = keyPad.onclick = myPad.onclick = null;
     if (layout) layout.onchange = null;
     key.value = mine.value = error.textContent = '';
     result.replaceChildren();
