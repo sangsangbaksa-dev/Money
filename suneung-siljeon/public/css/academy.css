@@ -487,3 +487,8 @@
 @media screen and (max-width:440px){.acdemo-actions .btn{flex:1 1 auto}}
 @media screen and (max-width:300px){.acdemo-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media print{#acdemo-key{display:none!important}}
+
+/* 재시험 번호표와 원문 PDF는 별도로 선택합니다. */
+#acrd .acrd-print-actions{display:flex;flex-wrap:wrap;gap:8px}
+#acrd .acrd-print-actions .btn{min-height:44px;max-width:100%;white-space:normal;line-height:1.4;word-break:keep-all}
+#acrd-clip-note{margin:8px 0 16px;line-height:1.55}

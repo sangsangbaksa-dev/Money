@@ -3,6 +3,7 @@ import { printInProgress, printPageOnly, toast } from '../core/ui.js';
 import { workbookData } from '../domain/workbook.js';
 import { needsRetry } from '../lib/workbook.js';
 import { bindMark, draftCode } from './workbook-mark.js';
+import { bindWorkbookClip } from './workbook-clip.js';
 
 const marks = '①②③④⑤';
 function source(q, papers) {
@@ -39,14 +40,15 @@ function answer(q, i, show) {
   </section>`;
 }
 
+function unchanged(rows) {
+  const {items,invalid} = workbookData();
+  const byId = new Map(items.map(q=>[q.id,q]));
+  return !invalid && rows.every(q=>JSON.stringify(byId.get(q.id))===JSON.stringify(q));
+}
+
 function printSheet(host, active, rows, {key, show, code, papers}) {
   if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
-  const current = () => {
-    if (!active() || !host.isConnected) return false;
-    const {items,invalid} = workbookData();
-    const byId = new Map(items.map(q=>[q.id,q]));
-    return !invalid && rows.every(q=>JSON.stringify(byId.get(q.id))===JSON.stringify(q));
-  };
+  const current = () => active() && host.isConnected && unchanged(rows);
   if (!rows.length || !current()) return toast('문제집이 바뀌었습니다. 목록에서 다시 열어 주세요.');
   const sheet = document.createElement('div');
   sheet.className = 'wb-retest-sheet';
@@ -98,7 +100,7 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
       <ul class="wb-retest-list" aria-label="재시험에 넣을 문제"></ul>
     </div>
     <div data-paper-note hidden>
-      <p>지문과 그림은 원본에서 확인하세요. 문제지에 쪽과 번호가 표시됩니다.</p>
+      <div class="wb-clip"></div>
       ${papers.size>1?`<details><summary>원본 번호 확인</summary>${[...papers.values()].map(p=>`<p>원본 ${p.no} · ${esc(p.title)}</p>`).join('')}</details>`:''}
     </div>
     <div>
@@ -117,6 +119,7 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
   const find = selector => host.querySelector(selector);
   const scope=find('[data-scope]'), list=find('.wb-retest-list'), all=find('[data-all]'), ten=find('[data-ten]');
   const explain=find('[data-explain]'), test=find('[data-print-test]'), key=find('[data-print-key]');
+  const updateClip=bindWorkbookClip(find('.wb-clip'),{active,unchanged});
   const saved = new Map(), codes = new Map();
   let nextCode = 1000+Math.floor(Math.random()*9000);
   let rows, picked, code;
@@ -139,6 +142,7 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
     find('[data-count]').textContent=`${picked.length}문제 선택`;
     find('[data-print-code]').textContent=picked.length?'시험지 '+code:'';
     find('[data-paper-note]').hidden=!picked.some(q=>q.paper);
+    updateClip(picked);
     find('[data-explain-label]').hidden=!picked.some(q=>q.explanation);
     mark.update(picked,code);
   };

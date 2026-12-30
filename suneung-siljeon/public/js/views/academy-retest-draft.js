@@ -2,6 +2,7 @@
 import { $, $$, esc, today } from '../core/util.js';
 import { icon } from '../core/ui.js';
 import { wireNumberSheet } from './academy-retest-numbers.js';
+import { wireAcademyClip } from './academy-clip.js';
 import { addOriginalReference } from './academy-original.js';
 import { mendExam, r1, TAG_MAX } from '../domain/academy.js';
 import { validDay } from '../lib/calendar-day.js';
@@ -43,7 +44,7 @@ function review(x, cls, picked, demo) {
   const points = r1(picked.reduce((sum, p) => sum + p.points, 0));
   return `<h3 tabindex="-1">재시험 초안</h3>
     <p>${esc(cls.name)} · ${esc(x.subject || '과목 미지정')} · ${x.choices}지선다 · ${picked.length}문항 · ${points}점</p>
-    <p class="muted small">원문 순서대로 1번부터 새로 매깁니다. 원문 번호는 저장되지 않으니 이 화면을 나가기 전에 번호표를 인쇄해 주세요.</p>
+    <p class="muted small">원문 순서대로 1번부터 새로 매깁니다. 원문 번호는 저장되지 않습니다. 번호표가 필요하면 이 화면에서 인쇄하세요.</p>
     <table class="actable" aria-label="원문과 재시험 문항 대조"><thead><tr><th>재시험</th><th>원문</th><th>정답</th><th>배점</th><th>유형</th></tr></thead>
     <tbody>${picked.map((p, i) => `<tr><th scope="row">${i + 1}번</th><td>${p.q}번</td><td>${p.answer}</td><td>${p.points}</td><td>${esc(p.tag || '미지정')}</td></tr>`).join('')}</tbody></table>
     <button type="button" class="btn" id="acrd-numbers">${icon('print')} 학생용 번호표 인쇄</button>
@@ -75,7 +76,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
   anchor.after(panel);
   const source = $('#acrd-source', panel), list = $('#acrd-list', panel), box = $('#acrd-review', panel);
   const live = () => panel.isConnected && current();
-  let busy = false;
+  let busy = false, cancelClip;
 
   async function save(x, key, picked) {
     const agree = $('#acrd-confirm', box), status = $('#acrd-status', box);
@@ -83,6 +84,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     const title = $('#acrd-title', box).value.trim(), day = $('#acrd-day', box).value;
     if (!title || title.length > 60) { status.textContent = '재시험 이름을 입력해 주세요.'; return; }
     if (!validDay(day) || day < x.exam_date) { status.textContent = '기준 시험과 같거나 이후 날짜를 선택해 주세요.'; return; }
+    cancelClip?.();
     const controls = $$('button, input, select', panel);
     busy = true;
     controls.forEach(el => { el.disabled = true; });
@@ -112,6 +114,8 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
       done = true;
       $('#acrd-save', box).hidden = true;
       $('#acrd-numbers', box).disabled = false;
+      const clip = $('#acrd-clip', box);
+      if (clip) clip.disabled = false;
       status.textContent = '새 시험을 저장했습니다. 원문 번호를 확인한 뒤 답안지를 준비해 주세요.';
       addOriginalReference(box, x, saved, picked, live);
       const go = document.createElement('button');
@@ -134,6 +138,8 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
 
   function selectSource() {
     if (busy || !live()) return;
+    cancelClip?.();
+    cancelClip = null;
     box.replaceChildren();
     const x = sources[source?.selectedIndex || 0], key = sourceKey(x);
     const items = retestItems(x, st, loaded[x.id]);
@@ -156,6 +162,8 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
         title = $('#acrd-title', box).value;
         day = $('#acrd-day', box).value;
       }
+      cancelClip?.();
+      cancelClip = null;
       box.replaceChildren();
       const n = chosen().length;
       $('#acrd-clear', list).hidden = !n;
@@ -173,7 +181,13 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
       if (!live() || busy || !picked.length) return;
       if (box.childElementCount) return $('h3', box).focus();
       box.innerHTML = review(x, cls, picked, demo);
-      wireNumberSheet($('#acrd-numbers', box), picked.map(p => p.q), live);
+      const numbers = picked.map(p => p.q), sheet = $('#acrd-numbers', box);
+      wireNumberSheet(sheet, numbers, live);
+      cancelClip = wireAcademyClip(sheet, numbers, () => {
+        if (!panel.open || !live() || sources[source?.selectedIndex || 0] !== x || sourceKey(x) !== key) return false;
+        const selected = chosen();
+        return selected.length === picked.length && selected.every((p, i) => p === picked[i]);
+      });
       $('h3', box).focus();
       if (demo) return;
       if (title != null) $('#acrd-title', box).value = title;
@@ -184,5 +198,8 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     };
   }
   if (source) source.onchange = selectSource;
-  panel.ontoggle = () => { if (panel.open && !list.childElementCount) selectSource(); };
+  panel.ontoggle = () => {
+    if (!panel.open) cancelClip?.();
+    else if (!list.childElementCount) selectSource();
+  };
 }

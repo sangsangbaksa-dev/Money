@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>PDF 오답 시험지 만들기 | 틀린 문제 골라 인쇄 · 수능실전</title>
+<meta name="description" content="문제지 PDF에서 틀린 문제와 지문을 골라 A4로 인쇄하거나 PDF로 저장하세요. 가입 없이 최대 25문제를 담을 수 있고 원본은 기기에서만 열립니다.">
+<link rel="canonical" href="https://suneungsiljeon.vercel.app/worksheet.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수능실전">
+<meta property="og:title" content="PDF 오답 시험지 만들기 · 수능실전">
+<meta property="og:description" content="문제지 PDF에서 틀린 문제와 지문을 골라 A4로 인쇄하거나 PDF로 저장하세요. 가입 없이 최대 25문제를 담을 수 있고 원본은 기기에서만 열립니다.">
+<meta property="og:url" content="https://suneungsiljeon.vercel.app/worksheet.html">
+<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="답안지와 사인펜, 손목시계가 놓인 시험 책상">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="intro/worksheet.css">
+<link rel="stylesheet" href="css/clip-sheet.css">
+<link rel="stylesheet" href="css/clip-print.css">
+<script type="module" src="intro/worksheet.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">본문으로</a>
+<header><div class="wrap top">
+  <a class="logo" href="intro.html"><img src="icons/logo.svg" alt="" width="32" height="32">수능실전</a>
+  <a class="link" href="academy.html">학원용</a>
+</div></header>
+<main id="main" class="wrap">
+  <section class="ws-intro" aria-labelledby="title">
+    <div class="ws-start">
+      <p class="ws-tag">모의고사 복습</p>
+      <h1 id="title">오답 시험지 만들기</h1>
+      <p class="ws-lead">문제지 PDF에서 다시 풀 문제만 고르세요.<br>A4로 인쇄하거나 PDF로 저장할 수 있습니다.</p>
+      <input id="ws-file" type="file" accept="application/pdf,.pdf" autocomplete="off" hidden>
+      <button class="btn" type="button" id="ws-open" aria-haspopup="dialog" disabled>문제지 PDF 선택</button>
+      <p class="ws-fine">가입 없이 · PDF 한 개 60MB까지 · 최대 25문제</p>
+      <button type="button" class="link" id="ws-example" aria-haspopup="dialog" disabled>수학 예시로 해 보기 <span aria-hidden="true">→</span></button>
+      <p id="ws-notice" role="status"></p>
+      <noscript>편집기를 열려면 자바스크립트를 켜 주세요.</noscript>
+    </div>
+    <figure class="ws-sheet" aria-label="공통수학 예시 2번과 5번으로 만든 복습지">
+      <figcaption>공통수학<span>복습 문제지 예시</span></figcaption>
+      <div><b>1번</b><small>원문 2번</small></div>
+      <p>숫자 0, 1, 2, 3, 4가 하나씩 적힌 카드 5장 중에서 3장을 골라 한 줄로 놓는다. 이때 만들 수 있는 세 자리 짝수의 개수는?</p>
+      <p class="ws-choices">① 24 　② 27 　③ 30 　④ 33 　⑤ 36</p>
+      <div><b>2번</b><small>원문 5번</small></div>
+      <p>1부터 40까지의 자연수 중에서 3의 배수의 집합을 <i>A</i>, 5의 배수의 집합을 <i>B</i>라 하자. 두 집합 <i>A</i>, <i>B</i> 중 정확히 한 집합에만 속하는 원소의 개수를 구하시오.</p>
+      <p class="ws-answer">답 <span></span></p>
+    </figure>
+  </section>
+  <section class="ws-how" aria-labelledby="how">
+    <h2 id="how">시험지 만드는 순서</h2>
+    <ol>
+      <li><b>범위 선택</b>문제의 대각선 양 끝을 누르세요. 마우스로 드래그해도 됩니다.</li>
+      <li><b>원문 번호 입력</b>지문과 문제가 떨어져 있다면 같은 번호로 각각 담으세요.</li>
+      <li><b>인쇄 또는 PDF 저장</b>미리보기에서 누락된 부분이나 답이 보이지 않는지 확인하세요.</li>
+    </ol>
+    <p>편집은 이 기기에서만 진행합니다. 닫으면 담은 내용이 사라집니다. 복사와 인쇄가 허용된 자료를 사용해 주세요.</p>
+  </section>
+  <nav class="ws-more" aria-label="다른 연습">
+    <a href="paper-trial.html">PDF로 3문제 풀기</a>
+    <a href="omr.html">OMR 답안지 인쇄</a>
+    <a href="./#workbook">내 문제집</a>
+  </nav>
+</main>
+</body>
+</html>

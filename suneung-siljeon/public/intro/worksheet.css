@@ -1,0 +1,37 @@
+.ws-intro{display:grid;grid-template-columns:1.12fr 1fr;gap:7%;align-items:center;padding:clamp(32px,5vw,68px) 0}
+.ws-intro .ws-tag{color:var(--acc);font-weight:700;font-size:16px;margin:0 0 15px}
+.ws-intro h1{font-size:clamp(30px,4.5vw,47px);letter-spacing:-.055em}
+.ws-lead{margin:20px 0 28px;font-size:clamp(16px,1.7vw,19px);color:var(--ink2)}
+#ws-open{min-width:min(280px,100%);background:#214ce6;color:white;border-radius:10px}
+#ws-example{padding:0;gap:6px;background:none;border:0;font-family:inherit;cursor:pointer;letter-spacing:-.02em}
+.ws-fine{color:var(--ink2);margin:10px 0 6px;font-size:14px}
+#ws-notice{font-size:15px;color:var(--ink2)}
+.ws-sheet{background:white;border:1px solid #d6dfed;box-shadow:0 12px 32px #2037520d,5px 5px white,6px 6px #d8e1ef;
+  padding:7.5%;color:#12203d;line-height:1.65;font-size:clamp(14px,1.3vw,16px)}
+.ws-sheet figcaption,.ws-sheet div,.ws-answer{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.ws-sheet figcaption{font-weight:750;border-bottom:2px solid #17243a;padding-bottom:10px;font-size:18px}
+.ws-sheet figcaption span,.ws-sheet small,.ws-sheet .ws-answer{font:500 13px/1.6 system-ui,sans-serif;color:#4e5b71}
+.ws-sheet div{margin:18px 0 4px}
+.ws-sheet p{font-family:"Batang","Noto Serif KR",serif;word-break:normal}
+.ws-sheet .ws-choices{font-size:.9em;margin:6px 0 24px;word-break:keep-all}
+.ws-sheet .ws-answer{justify-content:end;margin-top:14px}
+.ws-answer span{display:inline-block;width:80px;border-bottom:1px solid #8695ab}
+.ws-how,.ws-more{padding:28px 0;border-top:1px solid var(--line)}
+.ws-how h2{font-size:21px}
+.ws-how ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:18px 0}
+.ws-how li{font-size:15px;color:var(--ink2)}
+.ws-how b{display:block;color:var(--ink);font-size:16px;margin-bottom:3px}
+.ws-how p{font-size:14px;color:var(--ink3)}
+.ws-more{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:15px;font-weight:600}
+.ws-more a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+@media(max-width:780px){
+  .ws-intro{display:block;padding:38px 0 30px}
+  .ws-start{max-width:496px;margin:auto}
+  .ws-intro .ws-tag{margin-bottom:9px;font-size:15px}
+  .ws-lead{margin:14px 0 20px}
+  #ws-open{width:100%}
+  .ws-fine{font-size:13px}
+  .ws-sheet{margin:20px auto 0;padding:22px;max-width:496px}
+  .ws-sheet div{margin:15px 0 4px}
+  .ws-how ol{grid-template-columns:1fr;gap:14px}
+}

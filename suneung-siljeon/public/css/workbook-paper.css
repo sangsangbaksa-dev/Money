@@ -95,3 +95,9 @@
   .wp-bar button{min-width:39px}
   .wp-bar{padding:2px 4px;gap:3px}
 }
+
+/* 재시험에서 원문은 채점용 시험지와 별도로 편집합니다. */
+.wb-retest .wb-clip{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+.wb-retest .wb-clip .btn{min-height:44px;flex:none;max-width:100%;overflow-wrap:anywhere}
+.wb-retest .wb-clip p{flex:1 1 220px;margin:0;line-height:1.6;font-size:14px;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
+.wb-retest .wb-clip+details{margin-top:6px}

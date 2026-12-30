@@ -39,7 +39,8 @@ try {
   assert.match(await subjects.nth(4).innerText(), /통합사회[\s\S]*25문항 · 40분/);
   await p.locator('.topline a[href="#subjects"]').click();
   assert.equal(new URL(p.url()).hash, '#subjects');
-  assert.equal(await p.locator('#features a').count(), 25);
+  assert.equal(await p.locator('#features a').count(), 26);
+  assert.equal(await p.locator('#features a[href="worksheet.html"]:not([data-app])').count(), 1);
   assert.equal(await p.locator('#features a[href="timer.html"]:not([data-app])').count(), 1);
   await p.locator('.shortcuts a[href="#features"]').click();
   assert.equal(new URL(p.url()).hash, '#features');

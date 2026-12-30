@@ -1,7 +1,7 @@
 // 문항 번호와 답은 검증한 숫자로만 보관합니다. PDF의 원문과 파일 이름은 받지 않습니다.
 import { practicePicker } from './paper-trial-practice.js';
 
-export function trialAnswers(panel, review, jump) {
+export function trialAnswers(panel, review, jump, clipMisses) {
   const find = selector => panel.querySelector(selector);
   const all = selector => [...panel.querySelectorAll(selector)];
   let items = [], origin = 0, page = 1, practice, example;
@@ -181,16 +181,23 @@ export function trialAnswers(panel, review, jump) {
       </div>
       ${example ? `<details class="solutions"><summary>해설 보기</summary>
         ${example.map(q => `<p><b>${q.n}번  ·  ${q.concept}</b>${q.explanation}</p>`).join('')}</details>` : ''}
-      ${first.length ? `<div class="print"><button type="button" data-print>복습표 인쇄</button>
-        <p class="hint">쪽수와 처음 틀린 번호만 인쇄합니다.</p></div>` : ''}`, false);
+      ${misses.length || first.length ? `<div class="print">
+        ${misses.length ? '<button type="button" data-trial-clip>오답 시험지 만들기</button>' : ''}
+        ${first.length ? '<button type="button" data-print>복습표 인쇄</button>' : ''}
+        <p class="hint">${misses.length ? '틀린 문항을 PDF에서 잘라 시험지로 인쇄합니다. ' : ''}${first.length ? '복습표에는 쪽수와 처음 틀린 번호만 나옵니다.' : ''}</p></div>` : ''}`, false);
     // 정답을 고치거나 오답을 다시 풀어도 고른 과목은 이 결과 안에서 유지한다.
     practice ??= practicePicker(!!example);
     if (practice) panel.append(practice);
     focusStep();
-    if (misses.length) find('[data-retry]').onclick = () => {
-      mark('retry');
-      if (page !== origin) jump(origin);
-    };
+    if (misses.length) {
+      const button = find('[data-trial-clip]');
+      const questions = misses.map(q => ({number:q.n, page:origin}));
+      button.onclick = () => clipMisses(button, questions);
+      find('[data-retry]').onclick = () => {
+        mark('retry');
+        if (page !== origin) jump(origin);
+      };
+    }
     if (!example) find('[data-edit]').onclick = () => mark('edit');
     find('[data-again]').onclick = () => {
       if (!confirm('지금 본 결과를 닫고 다른 문제를 풀까요? 이 결과는 저장되지 않습니다.')) return;

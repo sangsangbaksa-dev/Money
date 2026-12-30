@@ -6,8 +6,8 @@ const base = new URL('../vendor/pdfjs/', import.meta.url).href;
 const start = $('start'), work = $('work'), sheet = $('sheet'), file = $('file');
 // 직접 선택한 PDF에는 예시 정답을 적용하지 않습니다. 예시를 누른 경우에만 앱에 포함된 원본을 대조합니다.
 const example = Symbol('수학 예시');
-const answers = trialAnswers($('answers'), $('review'), jump);
-let book, sample, activeTask, pending, image, page = 1, zoom = 100;
+const answers = trialAnswers($('answers'), $('review'), jump, clipMisses);
+let book, sample, activeTask, pending, image, closeClip, page = 1, zoom = 100;
 
 function notice(text, busy = false) {
   $('message').textContent = text;
@@ -33,6 +33,8 @@ function cancel() {
   job?.focus?.focus({ preventScroll: true });
 }
 function close() {
+  closeClip?.();
+  closeClip = null;
   cancel();
   activeTask?.destroy().catch(() => {});
   activeTask = null;
@@ -44,6 +46,50 @@ function close() {
   $('pages').textContent = '';
   work.hidden = true;
   start.hidden = false;
+}
+
+// 사용자가 원문 인쇄를 선택한 경우에만 편집기와 출력 서식을 불러온다.
+const styles = new Map();
+function clipStyle(name) {
+  if (!styles.has(name)) styles.set(name, new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('../css/' + name + '.css', import.meta.url);
+    link.onload = () => resolve();
+    link.onerror = () => { styles.delete(name); link.remove(); reject(Error()); };
+    document.head.append(link);
+  }));
+  return styles.get(name);
+}
+
+async function clipMisses(button, questions) {
+  if (!book || pending || !button.isConnected || $('clip-sheet')) return;
+  const doc = book, job = pending = { focus: button };
+  // 새 결과가 그려지면 버튼도 교체된다. 이전 채점 결과로 편집기를 열지 않는다.
+  const current = () => book === doc && button.isConnected && !work.hidden;
+  work.inert = true;
+  job.timer = setTimeout(() => notice('오답 시험지를 준비하고 있습니다.', true), 300);
+  try {
+    const [bytes, {openClipSheet}] = await Promise.all([
+      doc.getData(), import('../js/lib/clip-sheet.js'), clipStyle('clip-sheet'), clipStyle('clip-print')
+    ]);
+    if (pending !== job) return;
+    if (!current()) return cancel();
+    if (!bytes?.byteLength) throw Error();
+    clearTimeout(job.timer);
+    notice('');
+    button.focus({preventScroll:true});
+    const paper = {kind:'pdf', buf:new Uint8Array(bytes).buffer};
+    const end = closeClip = openClipSheet({mode:'study', questions, paper, current});
+    $('clip-sheet')?.addEventListener('close', () => {
+      if (closeClip === end) closeClip = null;
+    }, {once:true});
+    pending = null;
+  } catch {
+    if (pending !== job) return;
+    cancel();
+    if (current()) notice('오답 시험지를 열지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  }
 }
 
 // 원본 해상도를 유지하되 현재 화면 크기에 맞춰 축소합니다. 작은 화면의 가는 글씨도 남습니다.

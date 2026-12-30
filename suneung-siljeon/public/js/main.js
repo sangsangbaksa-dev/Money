@@ -273,7 +273,7 @@ if ('serviceWorker' in navigator) {
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
     || pendingCardEdits(fc) || pendingRetest()
-    || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
+    || !!document.querySelector('#clip-sheet[open], #dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
       // 캐시 갱신과 새 워커가 겹치면 새로고침부터 하지 않습니다.

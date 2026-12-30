@@ -49,7 +49,7 @@ const deployedVercel=JSON.parse(fs.readFileSync(new URL('../../markingday/vercel
 assert.deepEqual(deployedVercel.headers,sourceVercel.headers,'배포 진입점의 헤더가 원본과 다릅니다.');
 assert.ok(sourceVercel.headers.find(h => h.source === '/pdf/(.*)').headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
 
-for (const f of [...PAGES, 'timer.html', 'paper-trial.html']) {
+for (const f of [...PAGES, 'timer.html', 'paper-trial.html', 'worksheet.html']) {
   const s = html[f] || read(f);
   // 검색 정보
   assert.doesNotMatch(s, /noindex/, f);

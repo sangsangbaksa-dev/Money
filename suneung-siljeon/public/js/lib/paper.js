@@ -223,8 +223,11 @@ export async function pager(rec) {
             for (const part of value.items) {
               chars += part.str?.length || 0;
               if (items.length >= 8000 || chars > 32000) {
-                await reader.cancel().catch(() => {});
-                throw new Error('한 쪽의 글자가 너무 많습니다. 정답표 내용을 직접 입력해 주세요.');
+                // PDF.js 워커에도 중단 사유를 알려 닫힌 스트림에 쓰지 않게 합니다.
+                const limit = new Error('한 쪽의 글자가 너무 많습니다. 정답표 내용을 직접 입력해 주세요.');
+                // 워커가 이미 완료한 경우 취소 응답을 기다리다 입력 화면이 멈추지 않게 합니다.
+                try { void reader.cancel(limit).catch(() => {}); } catch {}
+                throw limit;
               }
               items.push(part);
             }

@@ -12,6 +12,7 @@ const offline = {
   'lib/account-task': 'export const accountGuard=()=>()=>false;',
   'views/photo': 'export const fileKeys=()=>{};',
   'views/academy-paste': 'export const draftOf=()=>({scan:[]}),keepDraft=()=>{};',
+  'views/academy-clip': 'export const wireAcademyClip=()=>{};',
 };
 
 // 공개 화면의 구조가 달라지면 외부 동작이 남은 파일을 만들지 않고 멈춥니다.
