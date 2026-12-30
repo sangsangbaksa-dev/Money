@@ -10,7 +10,7 @@ import { $, $$, addDays, app, circ, esc, fmt, rich, today, ymd } from '../core/u
 import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './score-input.js';
 import { bindKeySource, keySourceMarkup } from './score-file.js';
 import { layoutCheck, parseKey } from '../domain/answer-key.js';
-import { subjectSpec } from '../domain/data.js';
+import { currentPts, subjectSpec } from '../domain/data.js';
 import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger, hasVerifiedScore, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems, currentWrongItem } from '../domain/model.js';
@@ -67,6 +67,7 @@ export function score() {
     if (Math.max(Object.keys(was?.pts || {}).length, Object.keys(was?.key || {}).length) === spec.q) old = was;
   }
   if (!isObj(old) || !isObj(old.key) || !Object.values(old.key).some(Boolean)) old = null;
+  if (old) old = { ...old, pts: currentPts(spec, old.pts) };
   // 2028 수학은 배열이 두 가지라, 붙여 넣은 답이 어느 쪽인지 확인해요
   const other = sess.key === 'math' && !sess.ce && S.run.mode === 'suneung' && S.run.cfg.sys !== 'y27'
     ? subjectSpec('y28', 'math', spec.mathLayout === 'sample28' ? 'practice' : 'sample28') : null;
@@ -101,6 +102,7 @@ export function score() {
   </div>`;
   bindDraftWarning();
   const kt = $('#kt'), key = {}, pts = {}, mine = {}, draft = sess.gradeDraft;
+  if (draft?.pts) draft.pts = currentPts(spec, draft.pts);
   const bulkWarnings = Object.fromEntries(Object.entries(isObj(draft?.bulkWarnings) ? draft.bulkWarnings : {}).filter(([k,v]) => (k === 'key' || (paper && k === 'mine')) && typeof v === 'string' && v.length <= 500));
   if (bulkWarnings.key) { $('#keymsg').textContent = bulkWarnings.key; $('#keymsg').classList.add('bulk-warning'); }
   if (bulkWarnings.mine) { $('#minemsg').textContent = bulkWarnings.mine; $('#minemsg').classList.add('bulk-warning'); }

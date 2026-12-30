@@ -68,7 +68,7 @@ export function wireRoster(st, { reload, fail }) {
     const s = st.find(x => x.id === b.dataset.del);
     if (await ask(`${s ? nameLabels(st)[s.id] + ' 학생을' : '이 학생을'} 명단에서 삭제하시겠습니까? 이 학생의 채점 결과도 함께 삭제되며 되돌릴 수 없습니다.`, '삭제')) {
       b.disabled = true; // 지우는 중에 또 누르면 두 번째는 "이미 바뀌었어요" 오류가 나요
-      try { await A.delStudent(b.dataset.del); toast('명단에서 삭제되었습니다.'); reload(); } catch (e) { b.disabled = false; fail(e); }
+      try { await A.delStudent(b.dataset.del); toast('명단에서 삭제되었습니다.'); if (b.isConnected) reload(); } catch (e) { b.disabled = false; fail(e); }
     }
   });
   $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st }));
@@ -84,7 +84,8 @@ function editRow(s, tr, { reload, fail, st }) {
   const f = $('form', tr);
   f.elements.n.focus();
   // 다시 그린 표에서 이 학생의 수정 버튼으로 포커스를 돌려줘요(키보드로 쓰다 화면 맨 위로 튀지 않게)
-  const back = () => Promise.resolve(reload()).then(() => {
+  // 저장을 기다리는 동안 시험이나 다른 반을 열었으면 그 화면을 덮지 않아요
+  const back = () => f.isConnected && Promise.resolve(reload()).then(() => {
     const a = globalThis.document?.activeElement;
     if (a && a !== document.body) return; // 그사이 다른 곳을 눌렀으면 그대로 둬요
     $$('[data-ed]').find(x => x.dataset.ed === s.id)?.focus();
@@ -101,7 +102,8 @@ function editRow(s, tr, { reload, fail, st }) {
     try {
       if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
         && !await ask(`${patch.name} 학생이 이미 반에 있습니다. 같은 이름으로 변경하시겠습니까?`, '변경')) return;
-      await A.editStudent(s.id, patch); toast('학생 정보가 수정되었습니다.'); back();
+      // 고친 칸만 보내요. 모두 보내면 다른 기기에서 바꾼 연락처가 이 화면의 옛 번호로 돌아가 문자가 엉뚱한 곳으로 가요
+      await A.editStudent(s.id, Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== (s[k] || '')))); toast('학생 정보가 수정되었습니다.'); back();
     } catch (er) { fail(er); } finally { busy = false; if (b.isConnected) b.disabled = false; }
   };
 }

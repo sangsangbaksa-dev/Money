@@ -5,7 +5,7 @@ import { grade } from '../lib/academy.js';
 import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote } from './academy-check.js';
 
 import { digitOf } from './academy-key.js';
-import { byExam, evenPoints, liveResult, mendExam, mendResult } from './academy-book.js';
+import { beforeKey, byExam, evenPoints, liveResult, mendExam, mendResult } from './academy-book.js';
 export { byExam, liveResult, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote };
 export const r1 = v => Math.round(v * 10) / 10;
 
@@ -143,6 +143,8 @@ export function typeAnalysis(x, st, byR) {
 // exams: 이 반 시험들(최신순 아무거나), results: { [examId]: { [rosterId]: result } }
 // 고교학점제 공통과목은 학업성취율 40%가 최소 성취수준이라, 최근 평균이 이 선 아래면 따로 알려요
 export const FLOOR = 40;
+// 채점한 학생이 1~2명이면 반 평균으로 다른 학생의 점수를 알 수 있어, 학부모께 나가는 글과 종이에는 반 평균을 넣지 않아요(시험 결과 문자·반 공지와 같은 기준)
+export const AVG_MIN = 3;
 const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(100 * num(r.score) / +r.max) : null);
 // roster(선택): 지금 반 명단. 주면 반 평균·몰아 칠함 비교를 지금 명단 학생으로만 해요(누적 성적표 평균과 같게).
 // 안 주면 예전처럼 그 시험을 본 모든 학생으로 계산해요.
@@ -154,16 +156,16 @@ export function parentReport(student, exams, results, roster, memo = null) {
   const ids = !inClass || inClass.has(sid) ? inClass : new Set([...inClass, sid]), keep = memo && ids === inClass ? memo : new Map();
   const of = x => {
     if (keep.has(x)) return keep.get(x);
-    const all = Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
-    const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
+    const all = Object.entries(results[x.id]).filter(([id, r]) => (!ids || ids.has(id)) && !beforeKey(x, r)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
+    const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, showAvg: pct.length >= AVG_MIN, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
     keep.set(x, v); return v;
   };
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
-  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(liveResult(x, results[x.id][sid])) != null)
+  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && !beforeKey(x, results[x.id][sid]) && pctOf(liveResult(x, results[x.id][sid])) != null)
     .sort(byExam);
   const tries = rows.map(x => {
     const r = liveResult(x, results[x.id][sid]);
-    return { x, r, pct: pctOf(r), avg: of(x).avg };
+    return { x, r, pct: pctOf(r), avg: of(x).avg, showAvg: of(x).showAvg };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
   const by = new Map();
@@ -179,7 +181,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
   const plan = planWeeks(weak, types);
   // 이 반 시험 중 이 학생이 결과가 없는 시험(안 봤거나 아직 채점하지 않은 시험). 첫 응시 전 시험은 세지 않아요(늦게 들어온 학생)
   const since = tries[0]?.x;
-  const missed = !since ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && byExam(x, since) > 0 && Object.keys(results?.[x.id] || {}).length)
+  const missed = !since ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && byExam(x, since) > 0 && Object.values(results?.[x.id] || {}).some(r => !beforeKey(x, r)))
     .sort(byExam);
   // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
   // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.
@@ -213,7 +215,7 @@ export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } 
   L.push(`[${org || '학원'}] ${n} 학생 학습 리포트`);
   if (!rep.tries.length) { L.push('아직 채점한 시험이 없습니다.'); return L.join('\n'); }
   const t = rep.tries.at(-1);
-  L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점 (반 평균 ${t.avg}%)`);
+  L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점${t.showAvg ? ` (반 평균 ${t.avg}%)` : ''}`);
   if (rep.tries.length > 1) L.push(`최근 ${rep.tries.length}번 시험 흐름: ${rep.tries.map(q => q.pct + '%').join(' → ')}`);
   if (rep.strong.length) L.push(`잘하는 부분: ${rep.strong.map(s => s.t).join(', ')}`);
   if (rep.weak.length) L.push(`보완할 부분: ${rep.weak.map(w => `${w.t}(${w.rate}%)`).join(', ')}`);
@@ -300,10 +302,10 @@ export function classNotice(x, S) {
   if (+x.n > 0 && noKeyOf(x).length === +x.n) return `[${x.title}] 결과 안내\n${PENDING_KEY}`;
   const keyed = i => +x.answers?.[i] > 0;
   const hard = (S.rate || []).map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).filter(([r]) => r < 60);
-  // 채점한 학생이 1~2명이면 평균이 곧 개인 점수라 평균은 빼요. 채점이 덜 끝났을 수 있어 '응시'라고 쓰지 않아요
-  const L = [`[${x.title}] 결과 안내`, S.got.length < 3 ? `채점한 학생 ${S.got.length}명` : `채점한 학생 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
-  if (hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 함께 다시 확인하겠습니다.`);
-  else L.push('대부분 문항을 잘 풀었습니다.');
+  // 채점한 학생이 1~2명이면 평균과 많이 틀린 문항이 곧 그 학생의 결과라 빼요. 채점이 덜 끝났을 수 있어 '응시'라고 쓰지 않아요
+  const few = S.got.length < AVG_MIN, L = [`[${x.title}] 결과 안내`, few ? `채점한 학생 ${S.got.length}명` : `채점한 학생 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
+  if (!few && hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 함께 다시 확인하겠습니다.`);
+  else if (!few) L.push('대부분 문항을 잘 풀었습니다.');
   L.push('개인 점수와 틀린 문항은 따로 알려 드립니다.');
   return L.join('\n');
 }

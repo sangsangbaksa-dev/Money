@@ -1,6 +1,7 @@
 import { store } from '../core/store.js';
 import { today } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
+import { hash } from '../lib/merge-kv.js';
 import { MAX_QUESTIONS, newQuestion, orderDue, needsRetry, validBook } from '../lib/workbook.js';
 
 const KEY = 'workbook';
@@ -18,6 +19,8 @@ export function workbookData() {
   if (!validBook(data)) return broken;
   return { items:data, due:orderDue(data,today()), wrong:data.filter(needsRetry) };
 }
+// 다른 기기의 변경을 받아 오면 서버가 칸 순서를 바꿔 돌려줍니다. 내용이 같으면 같은 문항으로 봅니다.
+const same = (a, b) => hash(a) === hash(b);
 const conflict = '다른 창에서 이 문제를 변경했습니다. 목록에서 다시 열어 주세요.';
 
 // 두 창에서 함께 저장할 때 앞선 풀이를 덮지 않도록 최신 목록과 문항 버전을 확인합니다.
@@ -42,7 +45,7 @@ export function saveQuestions(raw, subject, origin, paper) {
   return changeBook(items=>{
     if (!raw.length || raw.length>(paper?100:8)) return {error:paper?'문제지 한 부에 1~100문항을 담을 수 있습니다.':'한 번에 1~8문항을 저장할 수 있습니다.'};
     if (items.length+raw.length>MAX_QUESTIONS) return {error:`문제집에 최대 ${MAX_QUESTIONS}문항까지 보관할 수 있습니다. 먼저 문제를 정리해 주세요.`};
-    if (origin && !items.some(q=>q.id===origin.id && JSON.stringify(q)===JSON.stringify(origin))) return {error:conflict};
+    if (origin && !items.some(q=>q.id===origin.id && same(q,origin))) return {error:conflict};
     const saved=[];
     for (const q of raw) {
       const id=globalThis.crypto?.randomUUID?.() || 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -65,7 +68,7 @@ export function saveQuestions(raw, subject, origin, paper) {
 export function updateQuestion(original, next) {
   return changeBook(items=>{
     const at=items.findIndex(q=>q.id===original.id);
-    if (at===-1 || JSON.stringify(items[at])!==JSON.stringify(original)) return {error:conflict};
+    if (at===-1 || !same(items[at],original)) return {error:conflict};
     if (!next) {
       const filtered=items.filter(q=>q.id!==original.id).map(q=>q.parentId===original.id ? {...q,parentId:'',version:q.version+1}:q);
       return {items:filtered};

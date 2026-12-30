@@ -183,11 +183,11 @@ t('채점을 마친 뒤 뒤로 가기가 분석과 채점 사이를 맴돌지 �
 });
 const { readFileSync } = await import('node:fs'), mainSrc = readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
 const mainLine = name => { const x = mainSrc.match(new RegExp(`^(?:const|let) ${name} = .*$`, 'm')); assert.ok(x, 'main.js에 없음: ' + name); return x[0]; };
-t('골라 둔 파일이 있으면 화면을 다시 그리지 않고, 날이 바뀌면 홈만 새로 그림', () => {
+t('골라 둔 파일이 있으면 화면을 다시 그리지 않고, 날이 바뀌면 날짜를 쓰는 화면만 새로 그림', () => {
   let day = '2026-12-23', where = 'home', fields = [], dlg = null, drawn = 0, leave;
   const doc = { activeElement: null, visibilityState: 'visible' };
-  const { typing, newDay } = new Function('document', '$', '$$', 'today', 'view', 'render', 'onNavigate',
-    [mainLine('unsent'), mainLine('editingBook'), mainLine('typing'), mainLine('homeDay'), 'onNavigate(() => { homeDay = today(); });', mainLine('newDay'), 'return { typing, newDay };'].join('\n'))(
+  const { typing, newDay } = new Function('document', '$', '$$', 'today', 'view', 'refresh', 'onNavigate',
+    [mainLine('LIVE'), mainLine('READ'), mainLine('inUse'), mainLine('unsent'), mainLine('editingBook'), mainLine('typing'), mainLine('homeDay'), 'onNavigate(() => { homeDay = today(); });', mainLine('newDay'), 'return { typing, newDay };'].join('\n'))(
     doc, () => dlg, () => fields, () => day, () => where, () => { drawn++; leave(); }, f => { leave = f; });
   const file = n => ({ type: 'file', files: Array(n), value: n ? 'C:\\fakepath\\a.pdf' : '', defaultValue: '' }), text = (value, defaultValue = '') => ({ type: 'text', value, defaultValue });
   assert.equal(typing(), false); fields = [file(0), text('20', '20')]; assert.equal(typing(), false, '고른 파일이 없으면 새로 그림');

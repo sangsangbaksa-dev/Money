@@ -134,8 +134,9 @@ export function register(api) {
       const t2 = prompt('더할 단원 이름 (여러 개는 쉼표로)');
       if(!current()||!el.isConnected)return;
       const d2=load(),b=d2.books.find(x=>x.id===el.dataset.addu);if(!b)return refresh();
-      const add = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 30).map(s => cleanUnit({ id: newId(), t: s }));
+      const typed = String(t2 || '').split(',').map(s => s.trim()).filter(Boolean), add = typed.slice(0, 30).map(s => cleanUnit({ id: newId(), t: s }));
       if (!add.length) return; b.units.push(...add); save(d2); view();
+      if (typed.length > add.length) toast(`단원은 한 번에 30개까지 추가할 수 있어 앞 30개만 추가했습니다. ${typed.length - add.length}개는 '${add.at(-1).t}' 다음부터 다시 추가해 주세요.`);
     });
     $('#ln-add').onsubmit = e => {
       e.preventDefault();if(!current()||!e.target.isConnected)return;

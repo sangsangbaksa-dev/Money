@@ -4,6 +4,7 @@ import { askDiscard, closeDlg, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
+import { hash } from '../lib/merge-kv.js';
 import { NEW_LIMITS, newLimit, newRows, quizLog, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
@@ -178,7 +179,7 @@ export function cards() {
     $('#fcundo') && ($('#fcundo').onclick = () => {
       const l = fc.last, x = fcData(), k = x.cards.findIndex(c => c.id === l?.was.id); fc.last = null;
       if (!l || !l.current() || fc.day !== today() || k < 0 || fcToday(x, deck).blocked.has(l.was.id)
-          || JSON.stringify(x.cards[k]) !== l.now) { showFace(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
+          || hash(x.cards[k]) !== l.now) { showFace(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
       x.cards[k] = l.was; fcSave(x);
       if (l.again && fc.q.at(-1) === l.was.id) fc.q.pop(); // '다시'를 눌러 맨 뒤에 붙인 것
       fc.i = l.i; if (fc.q[l.i] !== l.was.id) fc.q.splice(l.i, 0, l.was.id);
@@ -197,7 +198,7 @@ export function cards() {
       if (b === flip) { fc.show = !fc.show; showFace(); return; }
       if (!fc.show) return;
       const g = +b.dataset.g, was = x.cards[k]; x.cards[k] = fcGrade(was, g); fcSave(x);
-      fc.last = { was, now: JSON.stringify(x.cards[k]), i: fc.i, again: g === 0, current };
+      fc.last = { was, now: hash(x.cards[k]), i: fc.i, again: g === 0, current };
       if (g === 0) fc.q.push(x.cards[k].id);
       fc.i++; fc.show = false; showFace();
       if (fc.i >= fc.q.length && !$('#fcagain')) toast('오늘 복습을 모두 마쳤습니다.');
@@ -287,8 +288,11 @@ export function cards() {
         if (!active(e.currentTarget, $('#fcaideck').value)) return;
         const pick = $$('[data-pk]').filter(b => b.checked).map(b => fc.ai[+b.dataset.pk]);
         if (!pick.length) return toast('추가할 카드를 골라 주세요');
-        const n = fcAdd(pick, $('#fcaideck').value); if (!n) return; // 가득 차서 못 넣었으면 미리 보기를 그대로 둬요
-        fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); if (n === pick.length) toast(`실전쌤 카드 ${n}장을 추가했습니다. ${fcWait()}`.trim());
+        // 같은 글은 저장해 둔 답을 다시 쓰므로 한 번 더 만들어 넣으면 같은 카드가 겹쳐요. 직접 추가·붙여 넣기처럼 겹치는 카드는 빼요
+        const to = $('#fcaideck').value, fresh = newRows(pick, fcData().cards, to), dup = pick.length - fresh.length;
+        if (!fresh.length) return toast('이 덱에 같은 카드가 이미 있습니다.');
+        const n = fcAdd(fresh, to); if (!n) return; // 가득 차서 못 넣었으면 미리 보기를 그대로 둬요
+        fc.ai = null; fc.tab = 'study'; fc.q = null; cards(); if (n === fresh.length) toast(`실전쌤 카드 ${n}장을 추가했습니다. ${dup ? `겹치는 ${dup}장은 뺐습니다. ` : ''}${fcWait()}`.trim());
       };
     }
   }

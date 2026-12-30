@@ -30,6 +30,7 @@ export function aiHub() {
   const link = (go, ic, b, sub) => `<button class="qa" data-go="${go}">${icon(ic)}<b>${b}</b><span>${sub}</span></button>`;
   const act = (title, btn, desc, out) => `<div class="aiact"><div class="ch"><h3>${title}</h3>${btn}</div><p class="muted">${desc}</p>${out}</div>`;
   app.innerHTML = pageTitle('실전쌤', `<span role="status">오늘 <span data-ai-left>${aiLeft()}</span>번 남음</span>`) + `
+  <p class="muted small">실전쌤은 생성형 AI(OpenAI)로 답을 만듭니다. 틀릴 수 있으니 정답표와 함께 확인해 주세요.</p>
   <div class="aipair">${photoCardHTML()}${askCardHTML()}</div>
   <section class="card aiacts">
     ${act('오답 원인 분석', aiBtn('aimis', '분석하기'), R.length ? `시험 ${R.length}번과 남은 오답 ${open}개에서 되풀이되는 실수를 찾습니다.` : '시험을 한 번 보면 쓸 수 있습니다.', '<div class="aiout" id="misout" hidden></div>')}

@@ -10,7 +10,8 @@ export const SUBJECTS = {
          defaultPts: n => (n % 9 === 0 || n % 9 === 5 ? 3 : 2) },
   math: { name: '수학', period: 2, q: 30, min: 100, max: 100, choices: ['확률과 통계', '미적분', '기하'], choiceFrom: 23,
           short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
-          defaultPts: n => (n <= 2 || n === 23 || n === 24 ? 2 : [3,4,5,6,7,8,16,17,18,19,25,26].includes(n) ? 3 : 4) },
+          // 선택과목 23~30번은 2점 1개·3점 4개·4점 3개(26점)예요
+          defaultPts: n => (n <= 2 || n === 23 ? 2 : [3,4,5,6,7,8,16,17,18,19,24,25,26,27].includes(n) ? 3 : 4) },
   eng: { name: '영어', period: 3, q: 45, min: 70, max: 100, note: '1~17번 듣기 (음원은 따로 재생)',
          defaultPts: n => ([5, 9, 13, 21, 29, 32, 33, 34, 37, 39].includes(n) ? 3 : 2) },
   hist: { name: '한국사', period: 4, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },
@@ -33,6 +34,11 @@ export const SUNEUNG_DAY = [
   { brk: '문제지 회수', min: 2 },
   { key: 'tam2', start: '16:07', end: '16:37' },
 ];
+
+// 2026-12-30 전에는 2027까지 수학의 기본 배점이 24번 2점·27번 4점이었어요. 손대지 않은 옛 기본 배점이 '지난번 정답'이나
+// 채점하던 답안에 남아 있으면 지금 기본 배점으로 읽어요. 한 칸이라도 다르면 직접 넣은 배점이라 그대로 둬요
+export const currentPts = (spec, pts) => spec?.choiceFrom === 23 && pts && typeof pts === 'object' && Array.from({ length: spec.q }, (_, i) => i + 1)
+  .every(n => +pts[n] === (n === 24 ? 2 : n === 27 ? 4 : spec.defaultPts(n))) ? { ...pts, 24: 3, 27: 3 } : pts;
 
 export function naesinSpec(cfg) {
   const q = Math.min(40, Math.max(5, Math.round(+cfg.q) || 25));

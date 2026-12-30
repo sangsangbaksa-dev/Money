@@ -3,7 +3,7 @@ import { ask, askDiscard, icon, printElementOnly, toast } from '../core/ui.js';
 import { $, $$, CIRCLED, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { SHEET, codeBits, hash, layout, readSheet } from '../lib/omrsheet.js';
-import { ansStr, blankNote, fullAns, missOf, nameLabels, noKeyOf, PENDING_KEY, parseAns, r1, rankOf, span, typeAnalysis } from '../domain/academy.js';
+import { ansStr, AVG_MIN, blankNote, fullAns, missOf, nameLabels, noKeyOf, PENDING_KEY, parseAns, r1, rankOf, span, typeAnalysis } from '../domain/academy.js';
 import { draftOf, keepDraft } from './academy-paste.js';
 import { openSheet, snapshot } from './academy-review.js';
 import { fileKeys } from './photo.js';
@@ -54,21 +54,23 @@ export function wirePrint(org, cls, x, st, byR) {
 
 // ───── 개인 성적표 ─────
 // 다시 볼 유형: 유형을 붙인 시험에서 이 학생이 60% 아래인 유형(반 정답률과 같이)
-const weakTypes = me => (me?.weak.length ? `<h3>다시 볼 유형</h3><p>${me.weak.map(T => `<b>${esc(T.t)}</b> ${T.mine}% <small class="muted">(반 ${T.rate}%)</small>`).join(' · ')}</p>` : '');
+const weakTypes = (me, many) => (me?.weak.length ? `<h3>다시 볼 유형</h3><p>${me.weak.map(T => `<b>${esc(T.t)}</b> ${T.mine}%${many ? ` <small class="muted">(반 ${T.rate}%)</small>` : ''}`).join(' · ')}</p>` : '');
 // S: classStats 결과, me: typeAnalysis가 만든 이 학생 줄(유형을 붙이지 않은 시험이면 없음)
 function oneHtml({ org, cls, exam: x, roster }, s, r, S, me) {
   const W = missOf(x, r), none = noKeyOf(x), keyed = x.n - none.length;
   if (!keyed && none.length) return `<div class="card acone"><small>${esc(org.name)} · ${esc(cls.name)}</small>
     <h2>${esc(s.name)}</h2><p>${esc(x.title)}</p><p>${PENDING_KEY}</p></div>`;
+  // 채점한 학생이 1~2명이면 반 숫자로 다른 학생의 점수를 알 수 있어 이 학생 것만 적어요(문자·학부모 리포트와 같은 기준)
+  const many = S.got.length >= AVG_MIN;
   return `<div class="card acone">
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)}</h2><p>${[x.title, x.subject, x.exam_date].filter(Boolean).map(esc).join(' · ')}</p></div>
       <div class="aconesc"><b>${r1(r.score)}</b><small>/${r1(r.max)}점</small></div></div>
-    <div class="acstats">${[['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rankOf(S.got, r.score) || '-'}/${S.got.length}`], ['맞힌 문항', `${keyed - W.length}/${keyed}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-    ${(roster || []).length > S.got.length ? `<p class="muted small">반 평균, 반 최고, 등수는 채점한 학생 ${S.got.length}명으로 계산했습니다.</p>` : ''}
+    <div class="acstats">${[...(many ? [['반 평균', `${S.avg}점`], ['반 최고', `${S.hi}점`], ['등수', `${rankOf(S.got, r.score) || '-'}/${S.got.length}`]] : []), ['맞힌 문항', `${keyed - W.length}/${keyed}`]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    ${!many ? `<p class="muted small">채점한 학생이 ${AVG_MIN}명보다 적어 반 평균, 반 최고, 등수, 반 정답률은 표시하지 않습니다.</p>` : (roster || []).length > S.got.length ? `<p class="muted small">반 평균, 반 최고, 등수는 채점한 학생 ${S.got.length}명으로 계산했습니다.</p>` : ''}
     <h3>틀린 문항</h3>
-    ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th><th>반 정답률</th></tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers?.[q - 1] ? CIRCLED[r.answers[q - 1]] : '미마킹'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td><td>${S.rate[q - 1]}%</td></tr>`).join('')}</tbody></table>` : `<p>${none.length ? '정답이 입력된 문항은 모두 맞혔습니다.' : '모두 맞혔습니다.'}</p>`}
+    ${W.length ? `<table class="actable"><thead><tr><th>문항</th><th>고른 답</th><th>정답</th>${many ? '<th>반 정답률</th>' : ''}</tr></thead><tbody>${W.map(q => `<tr><td>${q}번</td><td>${+r.answers?.[q - 1] ? CIRCLED[r.answers[q - 1]] : r.answers?.length ? '미마킹' : '-'}</td><td>${CIRCLED[x.answers[q - 1]] || '-'}</td>${many ? `<td>${S.rate[q - 1]}%</td>` : ''}</tr>`).join('')}</tbody></table>` : `<p>${none.length ? '정답이 입력된 문항은 모두 맞혔습니다.' : '모두 맞혔습니다.'}</p>`}
     ${none.length ? `<p class="muted small">${span(none)}번은 정답이 입력되지 않아 맞힌 문항과 틀린 문항에서 제외했습니다.</p>` : ''}
-    ${weakTypes(me)}
+    ${weakTypes(me, many)}
     <p class="muted small">수능실전으로 채점한 성적표입니다. 오답 복습은 수능실전 앱에서 할 수 있습니다.</p>
   </div>`;
 }
@@ -90,7 +92,7 @@ async function pixels(file) {
   const img = await createImageBitmap(file).catch(() => { throw new Error('사진 파일을 열 수 없습니다. JPG 또는 PNG 사진으로 올려 주세요.'); }), s = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); img.close?.();
-  return g.getImageData(0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return px; // 반 전체를 올리면 캔버스가 쌓여 휴대폰에서 탭이 꺼질 수 있어요
 }
 
 // 칠한 칸을 하나도 못 찾은 답안지. 백지일 수도 있지만 흐리게 찍힌 사진일 때가 많아요
@@ -246,6 +248,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       } else if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
       // 한 장이 실패해도(그사이 명단에서 지운 학생 등) 나머지는 저장하고, 저장한 답안지는 목록에서 빼요. 연결이 끊겼으면 거기서 멈춰요
       const sent = new Set(), bad = []; let err = null;
+      if (inp) inp.disabled = true; // 저장이 끝나면 목록을 비우므로, 그사이 고른 사진이 함께 사라지지 않게 해요
       for (const t of ok) {
         const a = fullAns(t.ans, x.n, x.choices);
         try { byR[t.sid] = await io.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); sent.add(t); }
@@ -257,7 +260,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
         return toast(`${people ? `${people}명을 저장했습니다. ` : ''}답안지 ${ok.length - sent.size}장은 저장하지 못했습니다${bad.length ? `(${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' 등' : ''})` : ''}. ${A.why(err)}`);
       }
       keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.${from && ok.some(t => t.shot) ? ' ' + tookText(Date.now() - from) : ''}`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
-      } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
+      } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; if (inp) inp.disabled = false; }
     });
   };
   const readAll = async shots => {

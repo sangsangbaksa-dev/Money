@@ -68,7 +68,8 @@ function sideways(raw, spec) {
     h.forEach((q, k) => out.push([q, a[k], ...(p ? [p[k]] : [])].join(' '))); next += h.length;
   }
   // 이름이 없어도 1부터 6 넘게 이어지면 답일 수 없으니 번호 줄이에요
-  return named || heads >= 2 || next > 6 ? out.join('\n') : '';
+  // 다섯 문항 시험은 번호 줄이 문항 수와 꼭 맞고 아래에 답이 같은 개수로 있을 때 번호 줄이에요
+  return named || heads >= 2 || next > 6 || next - 1 === spec.q ? out.join('\n') : '';
 }
 
 const SEP = '[ \\t]*(?:[,，/·&]|또는)[ \\t]*';
@@ -95,7 +96,7 @@ function ranges(raw, spec) {
     if (!a) return hasShort ? null : no;
     a.forEach((v, k) => out.push(`${from + k} ${v}`)); next += n;
   }
-  return out.length && (no === null || ms.length > 1) ? out.join('\n') : '';
+  return out.length && (no === null || ms.length > 1 || next - 1 === spec.q) ? out.join('\n') : '';
 }
 function listMulti(s, q) {
   // "①③⑤②④/①③⑤②④"처럼 붙여 쓴 묶음 사이의 빗금은 나누는 뜻이에요
@@ -218,22 +219,51 @@ function oneByOne(raw,spec){
   return numberedEmptyRows(['번호\t정답',...rows.map(m=>m[1]+'\t'+(m[2]??''))],spec);
 }
 
+// "1번 5, 2번 3"처럼 번호를 붙여 몇 문항만 적은 것인지. 표로 보기에는 짧아서 한 줄 정답으로 읽으면 번호가 답이 돼요
+const PAIRS = /(?<![\d.])\d{1,3}[ \t]*(?:번[ \t]*[).:]?|[):]|\.(?!\d))[ \t]*(?:[①-⑤]|\d{1,3}|[xX?-])(?![\d.①-⑤])(?:[ \t]*번)?/g;
+const onlyPairs = s => s.search(PAIRS) >= 0 && !/[^\s,，;/]/.test(s.replace(PAIRS, ''));
+
+// 번호 없이 쉼표·탭·줄로 나눠 적은 답 가운데 빈 칸이 있으면 '-'로 채워요. 빈 칸을 건너뛰면 그 뒤의 답이 모두 앞으로 밀려요
+// ("3,5,,2" · 표 프로그램에서 복사한 한 줄이나 한 열). 빈 칸이 없으면 s 그대로, 빈 칸의 자리를 알 수 없으면 null
+function fillBlanks(s, { q, short }) {
+  const L = s.replace(/\n$/, '').split('\n'), tab = s.includes('\t'), comma = !tab && /[,，]/.test(s);
+  let cells;
+  if (tab) cells = L.filter(l => l !== '').flatMap(l => l.split('\t'));
+  else if (comma) {
+    // 줄 끝 쉼표는 보통 다음 줄로 이어진다는 뜻이에요. 줄마다 칸 수가 같고 끝 칸이 찬 줄도 있으면 빈 칸이에요
+    const rows = L.filter(l => l.trim()).map(l => l.split(/[,，]/)), grid = rows.length > 1 && rows.every(r => r.length === rows[0].length) && rows.some(r => r.at(-1).trim());
+    cells = rows.flatMap(r => !grid && r.length > 1 && !r.at(-1).trim() ? r.slice(0, -1) : r);
+  } else cells = L;
+  cells = cells.map(c => c.trim().replace(tab ? IN_TABLE : IN_LIST, MULTI));
+  const exact = cells.length === q || cells.length + 1 === q && s.endsWith('\n');
+  while (cells.length && !cells.at(-1)) cells.pop();
+  const n = cells.filter(Boolean).length;
+  if (n === cells.length || n >= q || cells.some(c => c && !/^(?:[①-⑤]|\d{1,3}|[-xX?\u0001])$/.test(c))) return s;
+  // 다섯 개씩 묶거나 한 줄씩 띄운 빈 칸은 나누는 뜻이에요
+  const groups = cells.map(c => c ? 'o' : ' ').join('').split(' ').map(g => g.length), g = groups[0];
+  if (groups.slice(0, -1).every(x => x === g) && groups.at(-1) <= g && (g && g % 5 === 0 ? groups.length > 2 || !comma && !exact : g === 1 && !comma)) return s;
+  if (cells.length > q || !exact && !comma && !tab) return null;
+  // 객관식 자리에 두 자리 이상이 오면 답을 묶어 적은 것이에요. 단답형이 있는 시험은 어디서 밀렸는지 알 수 없어요
+  if (cells.some((c, i) => !short.includes(i + 1) && /^\d{2,}$/.test(c))) return short.length ? null : s;
+  return cells.map(c => c || '-').join(' ');
+}
+
 // spec: { q: 문항 수, short: [단답형 번호], nch: {번호: 선지 수}, max: 만점(배점 칸을 가려낼 때만 써요) }
 // 돌려주는 값: key {번호: 답}, pts {번호: 배점}, over 보기보다 큰 숫자를 넣은 번호, extra 문항 수보다 더 넣은 개수, table 정답표로 읽었는지,
-// multi 복수 정답이라 비운 번호, why 확신할 수 없어 아무것도 채우지 않은 이유
+// multi 복수 정답이라 비운 번호, filled 빈 칸을 -로 채운 한 줄, why 확신할 수 없어 아무것도 채우지 않은 이유
 export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   const refuse = why => ({ key: {}, pts: {}, over: [], extra: 0, table: false, multi: [], why });
   if (!Number.isInteger(q) || q < 1 || q > 200) return refuse('문항 수를 확인해 주세요');
   const original = typeof text === 'string' || typeof text === 'number' ? String(text) : '';
   if (original.length > 8000) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
-  const input = removeSampleMargin(original.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\u200B\uFEFF]/g, '').replaceAll('．', '.').replaceAll('－', '-').replaceAll('：', ':'));
+  const input = removeSampleMargin(original.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\u200B\uFEFF]/g, '').replaceAll('．', '.').replaceAll('－', '-').replaceAll('：', ':').replaceAll('=', ':'));
   const spec = { q, short: Array.isArray(short) ? short : [], nch: nch || {}, explicitPoints: /배점/.test(input) };
   // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
   if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
-  // "1~45번 정답" 같은 제목 줄은 지워요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
+  // "1~45번 정답" 같은 제목 줄은 지워요. 문항 수보다 큰 "1-454"는 2번을 비운 답 다섯 개예요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
   const all = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/), pairs = all.some(l => /^\s*2\s*번?\s*-\s*(?:[\d①-⑤]{1,3}|[-xX?])?\s*$/.test(l)); // 2번을 안 푼 표(2-x)도
   const starts = new Set(all.map(l => +(l.match(/^\s*(\d{1,3})\s*번?\s*[~∼～-]\s*\d/)?.[1] || 0))), goesOn = n => pairs || starts.has(+n + 1);
-  const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) ? m : ''))), lines = raw.map(unlabel);
+  const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) || +n > q && /^\s*1-\d+\s*$/.test(m) ? m : ''))), lines = raw.map(unlabel);
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
@@ -251,6 +281,9 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   const explicitOrder=headed||flip||/\d+(?:\.\d+)?[ \t]*점/.test(named);
   const swap = tok => tok.map((x, i) => tok[i % 3 ? i + 3 - 2 * (i % 3) : i]);
   const order = tok => tok.length % 3 === 0 && (flip || (!explicitOrder && pointsMiddle(tok, max))) ? swap(tok) : tok;
+  // "1-2, 2-5, …"는 쉼표 앞뒤의 답과 번호가 복수 정답처럼 보여요. 1번부터 끝까지 번호와 답이 꼭 맞으면 그대로 읽어요
+  const pair = tokens(s), whole = pair.length === q * 2 && pair.every((x, i) => i % 2 || +x === i / 2 + 1) && table(pair, spec, 2);
+  if (whole) return { ...whole, over: [], extra: 0, table: true };
   for (const src of q > 5 ? [s.replace(IN_TABLE, ` ${MULTI} `), s] : []) for (const size of [5, 10]) {
     const t = table(everyFive(tokens(src), spec, size), spec, 2); if (t) return { ...t, over: [], extra: 0, table: true };
   }
@@ -282,14 +315,17 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   if (first >= 0 && lines.slice(first).some(l => junk(l) && /[①-⑤\d]/.test(l))) return refuse('답 사이에 다른 글자가 있는 줄이 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   // 번호 없이 정답·배점 두 칸만 복사한 표. 한 줄 정답으로 읽으면 배점이 다음 문항의 답이 돼요
   const cells = s.split('\n').map(l => tokens(l).length).filter(Boolean);
-  if (looksTable(s) || (q >= 5 && cells.length === q && cells.every(n => n === 2))) return refuse(PAIRUP);
+  if (looksTable(s) || onlyPairs(s) || (q >= 5 && cells.length === q && cells.every(n => n === 2))) return refuse(PAIRUP);
   // "13524-24135-…"처럼 묶음을 나눈 기호는 빈 문항이 아니에요. 앞의 세 묶음 크기가 같고, 띄어 읽어 문항 수와 꼭 맞을 때만 그렇게 봐요
   const parts = s.split(/[-_.·;；、]/).map(x => digits(x).replace(/\D/g, '').length);
-  if (parts.length > 3 && parts[0] && parts[0] === parts[1] && parts[1] === parts[2]) {
+  // 두세 묶음이어도 5·10개씩이고 기호를 빼야 문항 수와 꼭 맞으면 나눈 기호예요("1352413524-1352413524")
+  const even = !spec.short.length && parts.length > 1 && parts.every((n, i) => n && (n % 5 === 0 || i === parts.length - 1)) && parts.reduce((a, n) => a + n, 0) === q;
+  if (even || parts.length > 3 && parts[0] && parts[0] === parts[1] && parts[1] === parts[2]) {
     const r = parseKey(s.replace(/[-_.·;；、]/g, ' '), { q, short, nch, max });
     if (!r.why && !r.table && !r.extra && !r.over.length && Object.values(r.key).filter(Boolean).length + r.multi.length === q) return r;
   }
-  const lm = listMulti(s, q); if (lm === null) return refuse('쉼표가 복수 정답인지 묶음을 나눈 것인지 알 수 없어 채우지 않았습니다. 쉼표를 지우고 다시 붙여 넣으세요');
+  const filled = fillBlanks(s, spec); if (filled === null) return refuse('빈 칸이 몇 번 문항인지 알 수 없어 채우지 않았습니다. 풀지 않았거나 모르는 문항은 -로 적어 다시 넣으세요');
+  const lm = listMulti(filled, q); if (lm === null) return refuse('쉼표가 복수 정답인지 묶음을 나눈 것인지 알 수 없어 채우지 않았습니다. 쉼표를 지우고 다시 붙여 넣으세요');
   const list = lm.replace(WORDS, ' ').replace(/[()[\]|:/&]/g, ' ');
   const key = {}, over = [], multi = []; let p = 1, extra = 0, split = 0;
   const put = v => {
@@ -311,13 +347,15 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
       // 따로 띄어 적은 두세 자리(단답형으로 보이는 답)가 객관식 자리에서 쪼개지면 그 번호를 남겨요
       if (!split && r.length > 1 && r.length < 4 && p <= q && !spec.short.includes(p)) split = p;
       while (r.length > 1 && p <= q && !spec.short.includes(p) && /^[\d\-xX?]+$/.test(r)) { put(r[0]); r = r.slice(1); }
+      // 단답형 자리의 "95-1"은 묶음을 나눈 줄표인지 빈 답인지 알 수 없어요. 비우고 넘어가면 뒤가 밀려요
+      if (spec.short.includes(p) && /\d-|-\d/.test(r)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 줄표로 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (spec.short.includes(p) && /^\d{4,}$/.test(r) && (p !== startedAt || words.length === 1)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (r) put(r);
     }
   } else for (const c of digits(list).replace(/[,，\s]/g, '')) put(c);
   // 답이 문항 수의 두 배 이상이면 번호나 배점이 답 사이에 섞인 것이에요. 앞에서부터 채우면 모두 밀려요
   if (q >= 5 && extra >= q) return refuse('숫자가 문항 수의 두 배 이상이라 채우지 않았습니다. 번호나 배점, 다른 시험의 답이 섞이지 않았는지 확인하세요');
-  return { key, pts: {}, over, extra, table: false, multi, ...(split ? { split } : {}) };
+  return { key, pts: {}, over, extra, table: false, multi, ...(split ? { split } : {}), ...(filled !== s && !multi.length ? { filled } : {}) };
 }
 
 // 수학처럼 단답형 번호가 두 가지인 과목에서, 붙여 넣은 답이 고른 배열(spec)과 맞는지 봐요.

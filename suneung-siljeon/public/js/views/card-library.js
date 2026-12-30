@@ -10,16 +10,22 @@ export function oldWords(words) {
   return n ? `<p class="fcold"><button type="button" class="link" data-go="st-words">예전 암기장 열기 (덱 ${n}개)</button></p>` : '';
 }
 
+// 엑셀은 칸 안에서 줄을 바꾼 칸을 "…"로 감싸고 안쪽 따옴표는 두 번 적어 복사합니다. 그 줄바꿈은 새 카드로 나누지 않습니다.
+const BR = '\0';
+const pasteLines = text => text.replace(/(^|[\t\n])("(?:[^"\t]|"")*")(?=[\t\r\n]|$)/g, (all, lead, cell) => lead + cell.replace(/\r?\n/g, BR))
+  .split(/\r?\n/).flatMap(line => (line.includes('\t') ? [line] : line.split(BR)));
+const cellText = cell => (cell.includes(BR) ? cell.slice(1, -1).replaceAll('""', '"').replaceAll(BR, '\n') : cell);
+
 // 저장할 값과 입력한 줄을 따로 둡니다. 잘못된 줄은 공백과 탭, 구분자까지 원문 그대로 돌려줍니다.
 export function planBulk(text, cards, deck, limit) {
-  const lines = text.split(/\r?\n/).filter(line => line.trim() || line.includes('\t'));
+  const lines = pasteLines(text).filter(line => line.trim() || line.includes('\t'));
   if (!lines.length) return { add: [], rest: text, report: ['앞면과 뒷면을 한 줄에 한 장씩 입력해 주세요.'] };
   if (text.length > 30000) return {
     add: [], rest: text, report: [`0장 추가 · ${lines.length}줄 미저장`, '한 번에 30,000자까지 추가할 수 있습니다. 입력한 글을 나눠 주세요.']
   };
   let invalid = 0, long = 0;
   const rows = lines.map(raw => {
-    const tab = raw.includes('\t'), [first, ...tail] = raw.split(tab ? '\t' : '|');
+    const tab = raw.includes('\t'), [first, ...tail] = raw.split(tab ? '\t' : '|').map(cellText);
     const front = first.trim(), back = tail.join(tab ? ' ' : '|').trim();
     if (!front || !back) invalid++;
     else if (front.length > 200 || back.length > 400) long++;
@@ -37,7 +43,7 @@ export function planBulk(text, cards, deck, limit) {
   if (waiting.size) reasons.push(`저장 한도 초과 ${waiting.size}줄 (최대 ${limit.toLocaleString('ko-KR')}장)`);
   if (long) reasons.push(`길이 초과 ${long}줄 (앞면 200자, 뒷면 400자까지)`);
   if (invalid) reasons.push(`구분자 또는 내용 누락 ${invalid}줄`);
-  return { add, rest: left.map(r => r.raw).join('\n'), report: [counts.join(' · '), ...reasons] };
+  return { add, rest: left.map(r => r.raw).join('\n').replaceAll(BR, '\n'), report: [counts.join(' · '), ...reasons] };
 }
 
 // 하단 메뉴 위의 오프라인 표시(26px)와 내용 사이에 10px 여백을 둡니다.

@@ -233,7 +233,9 @@ function shape(kind, o, p) {
     return cards.length ? { out: { cards } } : { error: 'AI가 카드를 만들지 못했습니다. 내용을 조금 더 붙여 주세요' };
   }
   if (Object.hasOwn(AI_JSON_ERR, kind)) return cleanAI(kind, o, p);
-  return { out: { items: (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t), note: ordinal(trimVoice(clip(o.note, 300))) } };
+  const items = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map(x => ({ t: clip(x?.t, 60).trim(), min: Math.max(0, Math.min(240, +x?.min || 0)) })).filter(x => x.t);
+  // 할 일이 없으면 화면에 넣을 것이 없어요. 성공으로 보내면 횟수만 줄어요
+  return items.length ? { out: { items, note: ordinal(trimVoice(clip(o.note, 300))) } } : { error: 'AI가 할 일을 만들지 못했습니다. 다시 눌러 주세요' };
 }
 // 화면에 보낼 글자 수 한도. 넘으면 끝난 문장까지만 보내고 잘렸다고 적어요. coach는 화면(exam/coach.js)이 2000자까지 저장해요
 const TEXT_LIMIT = { photosolve: 4500, explain: 4000, qtag: 6000, coach: 1900 }, SOLVE = new Set(['photosolve', 'explain', 'similar', 'misread']);
@@ -255,9 +257,11 @@ export function settle(kind, a, p, job) {
   if (job.json) {
     // 시험지 OMR은 뒤쪽 문항이 조용히 빠지면 안 돼서 잘린 답을 쓰지 않아요
     const o = cut && (kind === 'omrscan'||WORKBOOK.has(kind)) ? null : readJson(a.text, cut), r = o ? shape(kind, o, p) : { error: cut ? END_ERR.cut : JSON_ERR[kind] || '문항을 확인하지 못했습니다. 한 문제씩 나누어 올려 주세요.' };
-    return r.error ? { error: r.error, code: 502, again: !WORKBOOK.has(kind) && (!o || kind === 'lesson') } : { out: WORKBOOK.has(kind) || kind === 'cards' || kind === 'omrscan' ? r.out : deep(r.out, fixEnd) };
+    if (r.error) return { error: r.error, code: 502, again: !WORKBOOK.has(kind) && (!o || kind === 'lesson') };
+    const out = WORKBOOK.has(kind) || kind === 'cards' || kind === 'omrscan' ? r.out : deep(r.out, fixEnd);
+    return { out: cut ? { ...out, cut: true } : out }; // 앞부분만 살린 답은 저장하지 않게 표시해요. 저장하면 다시 눌러도 일부만 나와요
   }
-  if (kind === 'qtag') return { out: { text: cut || a.text.length > TEXT_LIMIT.qtag ? a.text.slice(0, TEXT_LIMIT.qtag).replace(/\n[^\n]*$/, '') : a.text } }; // 줄마다 읽는 답이라 끊긴 줄만 버려요
+  if (kind === 'qtag') { const half = cut || a.text.length > TEXT_LIMIT.qtag; return { out: { text: half ? a.text.slice(0, TEXT_LIMIT.qtag).replace(/\n[^\n]*$/, '') : a.text, ...(cut ? { cut: true } : {}) } }; } // 줄마다 읽는 답이라 끊긴 줄만 버려요
   const solve = SOLVE.has(kind) && (kind !== 'explain' || !!p.image), t = trimText(polish(kind, plainText(a.text), p), TEXT_LIMIT[kind] || 2400, cut);
   if (!solve) return { out: { text: t.text, ...(t.cut ? { cut: true } : {}) }, why: '' };
   const lone = LONE.has(kind), c = checkSolve(lone ? 'similar' : kind, t.text, p.answer), why = lone ? '' : c.why; // 연습 문제의 어긋남은 prove가 다시 만들거나 빼요

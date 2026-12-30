@@ -180,7 +180,7 @@ export function pickCheck(value, choices, n) {
 const rowOf = (s, name) => { const m = [...s.matchAll(new RegExp(String.raw`^[ \t*]*${name}[ \t*]*[:：][ \t*]*(.+)$`, 'gm'))].at(-1); return m ? m[1].replace(/\*+\s*$/, '').trim() : ''; };
 const choicesOf = s => { const m = [...s.matchAll(/①([^①-⑤]*)②([^①-⑤]*)③([^①-⑤]*)④([^①-⑤]*)⑤([^\n①-⑤]*)/g)].at(-1); return m ? m.slice(1).map(x => x.trim()) : null; };
 // 줄 맨 앞의 마지막 "정답": { n: 보기 번호 } 또는 { v: 숫자 }
-const ANSWER = /^([ \t>*-]*(?:최종[ \t]*)?정답[ \t*]*(?:은|는|[:：])?[ \t*]*)([①-⑤]|\(?[1-5]\)?[ \t]*번|\([1-5]\)|-?\d[\d,]*(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+)?)/gm;
+const ANSWER = /^([ \t>*-]*(?:최종[ \t]*)?정답[ \t*]*(?:은|는|[:：])?[ \t*]*)([①-⑤]|\(?[1-5]\)?[ \t]*번|\([1-5]\)|[-−]?\d[\d,]*(?:\.\d+)?(?:[ \t]*\/[ \t]*\d+)?)/gm;
 function answerOf(s) {
   const m = [...s.matchAll(ANSWER)].at(-1); if (!m) return null;
   const c = CIR.indexOf(m[2]); if (c >= 0) return { n: c + 1 };

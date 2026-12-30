@@ -75,7 +75,7 @@ const sideNote = (kind, spec) => kind === 'lang' ? at(317, 486, 417, 633, 'sbox 
 
 function identity(kind, sess, title, year) {
   const spec = sess.spec, right = SHEETS[kind].right;
-  let h = at(80, 68, 473, 102, 'fyear', `${year}학년도 대학수학능력시험 답안지`)
+  let h = at(80, 68, 473, 102, 'fyear', `${year}학년도 수능 대비 연습용 답안지`)
     + at(80, 110, right + (kind === 'lang' ? 24 : 14), 164, 'sh1', `<div class="sh2">${spec.period ? `<b class="per">${spec.period}</b><em>교시</em>` : ''}<strong class="stt" data-len="${Math.min(9, title.length)}">${esc(title)}</strong></div>`)
     + at(80, 181, right, 257, 'sbox supervisor', `<b>결시자 확인 <small>(수험생 표기 금지)</small></b><p>검은색 컴퓨터용 사인펜<br>수험번호란·옆란 표기</p><span><i class="b"></i></span>`)
     + at(84, 260, right, 292, 'snote', `※ 문제지 표지의 필적 확인 문구를 아래<br>&emsp;‘필적 확인란’에 정자로 꼭 기재하세요.`)

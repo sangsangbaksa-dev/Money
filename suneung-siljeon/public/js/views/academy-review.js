@@ -18,6 +18,7 @@ export async function snapshot(img, corners) {
   }
   g.putImageData(out, 0, 0);
   const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+  c.width = c.height = 0; // 그림을 만든 뒤 캔버스 메모리를 바로 비워요
   return blob ? URL.createObjectURL(blob) : null;
 }
 

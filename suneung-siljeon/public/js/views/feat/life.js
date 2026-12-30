@@ -92,11 +92,15 @@ export function register(api) {
       if ($('#lfmSleep').validity.badInput || (sv !== '' && !Number.isFinite(s))) { toast('잔 시간은 숫자로 적어 주세요'); return; }
       if (s != null && (s < 0 || s > 16)) { toast('잔 시간은 0시간부터 16시간까지 적어 주세요.'); return; }
       const all = obj('lf.mood');
-      all[day] = { m: st.m || null, f: st.f || null, s, n: $('#lfmNote').value.trim().slice(0, 60) };
+      // 다른 탭·기기에서 먼저 적은 값을 빈칸으로 덮지 않게, 이 화면에서 바꾸지 않은 칸은 지금 저장된 값을 써요
+      const now = isObj(all[day]) ? all[day] : cur, vals = e => ({ m: num(e.m) || null, f: num(e.f) || null, s: hasSleep(e) ? r1(+e.s) : null, n: String(e.n || '').trim().slice(0, 60) });
+      const mine = vals({ m: st.m, f: st.f, s, n: $('#lfmNote').value }), was = vals(cur), latest = vals(now);
+      Object.keys(mine).forEach(k => { if (mine[k] === was[k]) mine[k] = latest[k]; });
+      all[day] = mine;
       store.set('lf.mood', all); toast('저장했습니다.'); moodView(day);
     };
     const del = $('#lfmDel');
-    if (del) del.onclick = async () => { if (!await ask(`${shortDay(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); delete all[day]; store.set('lf.mood', all); moodView(day); };
+    if (del) del.onclick = async () => { if (!await ask(`${shortDay(day)} 컨디션 기록을 삭제하시겠습니까?`, '지우기')) return; const all = obj('lf.mood'); if (all[day] && JSON.stringify(all[day]) !== JSON.stringify(data[day])) { toast('다른 화면에서 기록이 바뀌어 지우지 않았습니다. 다시 확인해 주세요.'); return moodView(day); } delete all[day]; store.set('lf.mood', all); moodView(day); };
     $$('[data-mday]').forEach(b => b.onclick = () => move(b.dataset.mday));
   }
 
@@ -179,8 +183,8 @@ export function register(api) {
         <div class="lf-row2">
           <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 입력하지 않았습니다.'}</b>
             <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 기상</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
-          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택 입력'}</b>
-            <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${rec.bed || ''}" aria-label="어젯밤 잠든 시각"></div></div>
+          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${esc(rec.bed || '선택 입력')}</b>
+            <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${esc(rec.bed || '')}" aria-label="어젯밤 잠든 시각"></div></div>
         </div>
         ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰습니다.' : `목표보다 ${late}분 늦었습니다.`}</p>` : ''}
       </section>

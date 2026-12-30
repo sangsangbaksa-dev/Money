@@ -80,7 +80,7 @@ export const myRooms = async () => [{ id: 'r1', name: '방', code: 'ABCDEFGH', n
 export const board = () => new Promise(r => { window.__board = () => r([{ me: true, nick: '나', today: 60, week: 120, badges: 0, mid: 1 }]); });
 export const pushDays = async () => true, setBadges = async () => {}, createRoom = async () => 'x', joinRoom = async () => 'x', newCode = async () => {}, leave = async () => {}, setNick = async () => {}, kick = async () => {};`;
 await check('소개 페이지: 빈도만 바뀌고 음량은 그대로, 콘솔 오류 없음', {}, async p => {
-  await p.goto(base + 'intro.html'); await p.waitForSelector('#listen');
+  await p.goto(base + 'intro.html'); await p.click('.guide-links a[href="#price"]');
   await p.click('#ambience summary');
   assert.deepEqual(await p.locator('#seg button').allInnerTexts(), ['드물게', '보통', '자주']);
   assert.equal(await p.getAttribute('#seg', 'aria-label'), '주변 소리 빈도');

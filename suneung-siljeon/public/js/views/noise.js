@@ -121,7 +121,8 @@ function monitor() {
 
 let disposeStudio;
 export function noise() {
-  disposeStudio?.();
+  // 다른 기기의 기록을 받아 같은 화면을 다시 그릴 때, 켜 둔 주변음과 버튼 표시가 어긋나지 않게 이어 갑니다.
+  const kept = disposeStudio?.();
   const lv = savedMix();
   const fc = { min: 50, ramp: false, sub: '기타', ...store.get('focusCfg', {}) };
   if (![25, 50, 80, 100].includes(fc.min)) fc.min = 50;
@@ -145,6 +146,7 @@ export function noise() {
   if (ramp) showRate(rampStep(f));
   disposeStudio = () => {
     watch(false); stopSample(); release?.(); disposeStudio = null;
+    return on && !f; // 집중 타이머의 소리는 타이머가 켜고 끕니다.
   };
   const setOn = v => {
     stopSample(); on = v;
@@ -153,7 +155,9 @@ export function noise() {
     tog.setAttribute('aria-pressed', String(on));
     watch(on);
   };
-  tog.onclick = () => setOn(!on);
+  // 공부 타이머와 함께 켠 소리는 '공부하는 동안 시험장 소리 켜기' 설정과 같이 바꿉니다. 여기서 끈 소리가 돌아올 때마다 다시 켜지지 않습니다.
+  const studying = !(f && !f.pendingEnd) && store.get('studyNoise', false) && store.get('studyRun', null)?.paused === false;
+  tog.onclick = () => { setOn(!on); if (studying) store.set('studyNoise', on); };
 
   // 시간·과목 선택과 집중 기록
   const choose = (selector, key, value) => {
@@ -182,7 +186,8 @@ export function noise() {
     bell('start'); noise();
   };
   if (f && !f.pendingEnd) { setOn(true); keepAwake(true); }
-  else if (store.get('studyNoise', false) && store.get('studyRun', null)?.paused === false) setOn(true);
+  else if (studying || kept) setOn(true);
+  else stopNoise();
   const upd = () => {
     const x = focusRun(); if (!$('#ftime')) return;
     if (!x) { tabTitle(''); $('#ftime').textContent = fmt(fc.min * 60); $('#frp').style.strokeDashoffset = 100; return; }

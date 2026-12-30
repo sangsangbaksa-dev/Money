@@ -112,6 +112,9 @@ export function register(api) {
   }
 
   // ═════════ 2. 뽀모도로 타이머 ═════════
+  // 뽀모도로 기록에는 지우기 단추가 없어서 한도에 닿으면 타이머가 '저장 대기'에서 풀리지 않아요.
+  // 5000개면 하루 10번씩 1년 넘게 들어가고, 계정의 한 항목 한도(1MB) 안이에요
+  const POMO_MAX = 5000;
   const pset = () => { const s = obj('st.pomoSet'); return { focus: Math.min(120, Math.max(5, num(s.focus) || 25)), brk: Math.min(60, Math.max(1, num(s.brk) || 5)), long: Math.min(60, Math.max(5, num(s.long) || 15)), every: Math.min(8, Math.max(2, num(s.every) || 4)), subject: SUBS.includes(s.subject) ? s.subject : '수학', auto: !!s.auto }; };
   const prun = () => { const r = store.get('st.pomoRun', null); return isObj(r) && num(r.start) && num(r.dur) ? r : null; };
   const leftOf = r => pomoLeft(r);
@@ -136,7 +139,7 @@ export function register(api) {
   function finishPomo(r, pending) {
     const frozen = pausePomo(r, pending.at), rows = r.phase === 'focus' ? pomoRows(frozen, pending.full, pending.at) : [];
     const { run, next } = transition(pending), entries = [['md.st.pomoRun', JSON.stringify(run)], ['md.st.pomoNext', JSON.stringify(next)]];
-    const raw=rows.length?rawStudyLedger(store,'st.pomo'):[],nextRows=appendStudyLedger(raw,rows,3000);
+    const raw=rows.length?rawStudyLedger(store,'st.pomo'):[],nextRows=appendStudyLedger(raw,rows,POMO_MAX);
     if(nextRows&&nextRows.length!==raw.length)entries.unshift(['md.st.pomo',JSON.stringify(nextRows)]);
     if (!nextRows||!store.restore(entries, { flushMemory: false }).ok) {
       store.set('st.pomoRun', { ...frozen, pendingSave: pending });
@@ -192,7 +195,7 @@ export function register(api) {
     ${pDone ? `<div class="st-alert" role="status"><div><b>${esc(pDone.t)}</b><span>${esc(pDone.s)}</span></div><button class="link" id="st-pdx">닫기</button></div>` : ''}
     <section class="two">
       <div class="card st-pomo ${phase !== 'focus' ? 'rest' : ''}">
-        <div class="st-ptop"><span class="st-badge ${phase !== 'focus' ? 'ok' : ''}">${pname}</span><span class="muted st-sm">${cycle}번째 · ${s.every}번마다 긴 휴식</span></div>
+        <div class="st-ptop"><span class="st-badge ${phase !== 'focus' ? 'ok' : ''}">${pname}</span><span class="muted st-sm">${esc(cycle)}번째 · ${s.every}번마다 긴 휴식</span></div>
         <div class="chips center st-psub" role="group" aria-label="과목">${SUBS.map(x => `<button class="chipb ${x === subj ? 'on' : ''}" data-ps="${x}" ${r ? 'disabled' : ''} aria-pressed="${x === subj}">${x}</button>`).join('')}</div>
         <div class="ring st-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="rt"/><circle cx="60" cy="60" r="52" class="rp" id="st-prp" pathLength="100"/></svg>
           <div><strong id="st-pt">${fmt(Math.ceil(r ? Math.max(0, leftOf(r)) : total))}</strong><small>${r?.pendingSave ? '저장 대기' : r?.paused ? '멈춤' : r ? `${esc(r.subject)} ${pname} 중` : '시작을 누르세요.'}</small></div></div>

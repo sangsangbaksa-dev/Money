@@ -29,14 +29,17 @@ let arrived = false;
 const SIDE = [['tools', '도구 모음', 'grid'], ['account', '계정·설정', 'user'], ['cards', '암기 카드', 'cards'], ['omrscan', '시험지 OMR', 'exam']];
 const sideOf = v => { const w = globalThis.innerWidth, at = SIDE.findIndex(t => t[0] === v); return at >= 0 && (w >= 1000 || (w >= 700 && at < 2)); };
 const retired = { drill: 'setup', room: 'study', challenge: 'study' };
+// 주소에 #이 없는 첫 화면(설치한 앱은 늘 이렇게 열려요). 뒤로 가기로 그 주소에 돌아오면 이 화면을 다시 그려요
+let bare = '';
 export function go(v, arg) {
   const replace = arrived;
+  if (!location.hash) bare = document.body.dataset.view || '';
   render(v, arg);
   // 인증 등으로 화면이 바뀌었을 때, 원래 주소로 다시 덮어쓰지 않습니다.
   const to = document.body.dataset.view;
   try { if (to && location.hash.slice(1) !== to) { if (replace) history.replaceState(history.state, '', '#' + to); else location.hash = to; } } catch {}
 }
-let entering = 0;
+let entering = 0, lastArg;
 // 고른 탭 뒤에 칠한 표시를 옮겨요 (css/theme.css의 #tabs[data-i])
 function markTab(tab) {
   const bar = $('#tabs'), i = TABS.concat(SIDE).findIndex(t => t[0] === tab); if (!bar?.style?.setProperty) return;
@@ -68,6 +71,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   const app = $('#app');
   clearTimeout(entering);
   app?.classList.remove('enter');
+  lastArg = arg;
   arrived = here; try { views[v](arg); } finally { arrived = was; }
   // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
   $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
@@ -81,13 +85,32 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   if (!keepPosition || from !== v) try { window.scrollTo(0, 0); } catch {}
   nameScreen(from && v !== from); if (from && v !== from) setTimeout(() => { if (document.body.dataset.view === v) nameScreen(true); }, 400); // 자료를 받아 한 번 더 그리는 화면도 있어요
 }
+// 동기화나 날짜 때문에 보던 화면을 다시 그립니다. 열어 둔 퀴즈·오답 조건(arg), 보던 위치, 펼친 상자, 초점을 지킵니다.
+const folds = () => {
+  const seen = {};
+  return $$('#app details').map(d => { const k = d.id || d.querySelector('summary')?.textContent.trim() || ''; seen[k] = (seen[k] || 0) + 1; return [d, k + '#' + seen[k]]; });
+};
+export function refresh() {
+  const v = document.body.dataset.view; if (!v) return;
+  const y = window.scrollY || 0, focus = document.activeElement?.id, open = new Map(folds().map(([d, k]) => [k, d.open]));
+  render(v, lastArg, true);
+  if (document.body.dataset.view !== v) return; // 로그인 확인 등으로 다른 화면이 열렸습니다.
+  for (const [d, k] of folds()) if (open.has(k) && d.open !== open.get(k)) d.open = open.get(k);
+  if (focus) document.getElementById(focus)?.focus?.({ preventScroll: true });
+  try { window.scrollTo({ top: y, behavior: 'instant' }); } catch {}
+}
 // 화면을 옮기면 창 제목을 바꾸고, 초점이 사라졌으면 새 화면 제목에 둬요 (키보드·화면낭독기가 처음부터 다시 헤매지 않게)
 const APP_NAME = document.title;
 function nameScreen(moved) {
   const h = $('#app h1') || $('#app .et-sub b'), t = h?.textContent.trim(); document.title = t && document.body.dataset.view !== 'home' ? `${t} · 수능실전` : APP_NAME;
   const a = document.activeElement; if (moved && h && (!a || a === document.body)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && (views[v] || Object.hasOwn(retired, v)) && document.body.dataset.view !== v) render(v); });
+window.addEventListener('hashchange', e => {
+  let v = location.hash.slice(1);
+  // 로그인 링크를 읽은 뒤 주소에서 토큰만 지운 때도 #이 비어요. 앱 화면에서 돌아온 때만 첫 화면을 그려요
+  if (!v && views[String(e?.oldURL || '').split('#')[1]]) v = bare || 'home';
+  if (v && (views[v] || Object.hasOwn(retired, v)) && document.body.dataset.view !== v) render(v);
+});
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); if (g.dataset.plusk) store.set('plusAsk', { k: g.dataset.plusk, at: Date.now() }); go(g.dataset.go); } });
 $('#tabs').innerHTML = `<button type="button" class="brand" data-go="home" aria-label="수능실전 홈"><img src="icons/logo.svg?v=154" alt="" width="36" height="36"><span class="ss-word">수능실전</span></button>` +
   TABS.map(([v, l, ic]) => `<a href="#${v}" data-go="${v}">${icon(ic)}<span>${l}</span></a>`).join('') +

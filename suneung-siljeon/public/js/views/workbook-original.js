@@ -5,6 +5,8 @@ import { openWorkbookPdf, pageFiles } from '../lib/workbook-paper.js';
 import { askAI } from '../services/ai.js';
 
 let close=()=>{};
+// 화면에서 뺀 캔버스를 바로 비웁니다. iOS는 캔버스 메모리 합계가 넘으면 다음 쪽부터 흰 화면이 됩니다.
+const release=cv=>{cv.width=cv.height=0;};
 export function closeOriginal() { close();close=()=>{}; }
 onNavigate(closeOriginal);
 
@@ -28,7 +30,7 @@ export function originalViewer(host,alive,leave=()=>{}) {
   const home=find('[data-page-home]'), prev=find('[data-page-prev]'), next=find('[data-page-next]');
   close=()=>{
     ctrl.abort();seq++;pg?.destroy();pg=null;
-    for (const cv of stage.querySelectorAll('canvas'))cv.width=cv.height=0;
+    stage.querySelectorAll('canvas').forEach(release);
     leave();
   };
   let origin=1;
@@ -41,6 +43,7 @@ export function originalViewer(host,alive,leave=()=>{}) {
     next.disabled=page===pg.n;
     home.hidden=page===origin;
     stage.setAttribute('aria-busy','true');
+    stage.querySelectorAll('canvas').forEach(release);
     stage.textContent='원본을 불러오고 있습니다.';
     try {
       const {w,h}=await pg.size(page-1);
@@ -54,7 +57,10 @@ export function originalViewer(host,alive,leave=()=>{}) {
       stage.scrollTop=stage.scrollLeft=0;
     } catch {
       if(live()&&seq===token)stage.textContent='이 쪽을 표시하지 못했습니다. 다른 쪽을 열어 보세요.';
-    } finally {if(live()&&seq===token)stage.removeAttribute('aria-busy');}
+    } finally {
+      if(!cv.isConnected)release(cv);
+      if(live()&&seq===token)stage.removeAttribute('aria-busy');
+    }
   }
   prev.onclick=()=>show(current-1);
   next.onclick=()=>show(current+1);

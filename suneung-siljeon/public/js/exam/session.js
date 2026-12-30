@@ -205,7 +205,7 @@ export function exam(scheduledStart) {
   const initialAt=Date.now(),initialWait=Math.max(0,Math.ceil(((sess.t0??begin??(initialAt+prep*1000))-initialAt)/1000));
   const txAt = total > 900 ? 600 : total / 4;
   const txTime = Math.floor(txAt / 60) + '분' + (txAt % 60 ? ' ' + txAt % 60 + '초' : '');
-  const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
+  const st = S.run.mode === 'suneung' && !sess.at ? (DAY(S.run.cfg.scope, S.run.cfg.sys).find(x => x.key === sess.key)?.start || spec.start || REAL[sess.key]) : null;
   const daySec = el => { if (st) { const [h, m] = st.split(':').map(Number); return h * 3600 + m * 60 + el; } const d = new Date(Date.now()); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; };
   const hm3 = x => `${pad(Math.floor(x / 3600) % 24)}:${pad(Math.floor(x / 60) % 60)}`;
   // 이전 공부 화면의 알림은 시험으로 옮기지 않습니다. 시작 전 시험 설정 안내만 이어서 보여 줍니다.

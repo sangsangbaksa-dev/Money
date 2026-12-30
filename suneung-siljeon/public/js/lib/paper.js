@@ -280,8 +280,11 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
     if (!alive) return;
     const d = pages[i], w = widthOf(), r = dpr(w, parseFloat(d.style.height)), key = `${w}|${r}`;
     if (done[i] === key) return; done[i] = key;
-    try { await pg.draw(i, d.querySelector('.pgc'), w, r); d.classList.remove('err'); } catch { if (done[i] === key) d.classList.add('err'); }
+    const cv = d.querySelector('.pgc');
+    try { await pg.draw(i, cv, w, r); if (done[i] === key) d.classList.remove('err'); }
+    catch (e) { if (e?.name === 'RenderingCancelledException') return; if (done[i] === key) d.classList.add('err'); } // 같은 쪽을 새로 그리느라 멈춘 것은 오류가 아니에요
     if (done[i] === key) redraw(i);
+    else if (done[i] == null) cv.width = cv.height = 0; // 그리는 사이 화면 밖으로 나간 쪽: drop이 비운 뒤 다시 채워진 메모리를 돌려줘요
   }
   // 멀리 벗어난 쪽은 캔버스를 비워 메모리를 돌려줘요(30쪽 넘는 시험지). 다시 보이면 새로 그려요
   function drop(i) { if (done[i] == null) return; done[i] = null; for (const cv of pages[i].querySelectorAll('canvas')) { cv._task?.cancel(); cv.width = cv.height = 0; } }

@@ -66,6 +66,13 @@ function readCells(cs, n, k) {
   while (t > s && !one(cs[t - 1])) t--;
   const rest = cs.slice(s, t - s >= n ? t : cs.length);
   if (rest.some(c => c !== '') && rest.every(one)) {
+    // "이름, 답, 점수, 등수"에서 점수·등수만 한 글자로 남으면 등수를 1번 답으로 읽게 돼요. 한 글자 칸이 셋 이하이고 더 긴 숫자 칸이 있으면
+    // 그 칸이 문항 수와 딱 맞을 때만 답으로 읽어요. 문항이 8개 이하면 학번과 구분할 수 없어 채우지 않고 알려요
+    const m = rest.filter(Boolean).length, big = m <= 3 && m * 2 < n ? filled.filter(c => SCI.test(c) || (/^[\d\s-]{2,}$/.test(c) && c.replace(/\D/g, '').length > m)) : [];
+    if (big.length) {
+      const sci = big.find(c => SCI.test(c)), fit = big.filter(c => parseAns(c, n + 1, k).length === n);
+      return sci ? str(sci) : n > 8 && fit.length === 1 ? str(fit[0]) : { ans: [], over: true };
+    }
     let end = rest.length, b = 0; while (end && rest[end - 1] === '') end--; // 줄 끝 빈 칸은 문항이 아니에요
     while (end - b > n && rest[b] === '') b++; // 칸이 문항 수보다 많으면 앞쪽 빈 칸(빈 학년·틀린 문항 칸)은 문항이 아니에요
     if (end - b > n) return { ans: [], over: true, cells: true };
@@ -97,9 +104,11 @@ export function parsePasted(txt, roster, n, k = 5) {
   if (head) {
     nameCol = head.findIndex(c => HEAD.test(c));
     const qs = head.map((c, i) => [c.match(QHEAD), i]).filter(([m]) => m && +m[1] >= 1 && +m[1] <= n);
-    if (qs.length) { qCols = []; for (const [m, i] of qs) qCols[+m[1] - 1] = i; }
+    // 같은 번호가 또 나오면(서술형 1·2번, 문항별 맞음·틀림 칸) 앞 칸만 답이에요
+    if (qs.length) { qCols = []; for (const [m, i] of qs) qCols[+m[1] - 1] ??= i; }
     else aCol = head.findIndex(c => AHEAD.test(c));
   }
+  const qNum = qCols ? qCols.filter(i => i != null).length : 0; // 표에 있는 문항 칸 수. 모자라면 빠진 문항이 모두 오답이 되니 알려요
   // "답안" 머리글 하나를 여러 칸 위에 합쳐 둔 표는 다음 머리글 앞까지가 답 칸이에요. 그 칸에 답을 이어 적었으면 그 한 칸만 읽어요
   const aEnd = aCol >= 0 ? head.findIndex((c, i) => i > aCol && c) : -1;
   const ansCells = cs => ((cs[aCol] || '').length > 1 ? [cs[aCol]] : cs.slice(aCol, aEnd < 0 ? cs.length : aEnd));
@@ -114,7 +123,7 @@ export function parsePasted(txt, roster, n, k = 5) {
     let name = ni >= 0 ? (cs[ni] || '').replace(/\s+/g, ' ').trim() : '';
     if (!count[key(name)] && count[key(unNum(name))]) name = unNum(name);
     if (!name || SKIP.test(key(name))) return;
-    const { ans, over: many, sci: num, short: few, zero: tail, cells } = hd && qCols ? { ans: Array.from({ length: n }, (_, q) => (qCols[q] == null ? 0 : oneAns(cs[qCols[q]], k))) }
+    const { ans, over: many, sci: num, short: few, zero: tail, cells } = hd && qCols ? { ans: Array.from({ length: n }, (_, q) => (qCols[q] == null ? 0 : oneAns(cs[qCols[q]], k))), short: qNum < n }
       : readCells(hd && aCol >= 0 ? ansCells(cs) : cs.slice(ni + 1), n, k);
     const q = key(name);
     if (!count[q]) { if (hd) add(unknown, name); return; }
@@ -124,7 +133,7 @@ export function parsePasted(txt, roster, n, k = 5) {
     if (!ans.some(v => v)) return add(noAns, name);
     const s = byKey[q];
     if (rows.has(s.id)) add(twice, s.name);
-    if (few) add(short, `${name}(${ans.length}/${n})`);
+    if (few) add(short, `${name}(${hd && qCols ? qNum : ans.length}/${n})`);
     if (tail) add(zero, name);
     if (cells) byCell.set(s.id, name); else byCell.delete(s.id);
     rows.set(s.id, { sid: s.id, name: s.name, ans });
@@ -184,7 +193,7 @@ const spaced = line => {
 const noNum = c => (c.length > 1 && c[1] && /^(\d{1,3}|번호|no\.?)$/i.test(c[0]) ? c.slice(1) : c);
 // 머리글 줄 위에 제목이 있으면 거기까지 버려요. 둘째 줄부터는 다른 머리글 칸도 있어야 머리글로 봐요
 // 이름 칸이 첫 칸이 아니어도("학년, 이름, 연락처") 다른 머리글 칸이 같이 있으면 머리글이에요
-const HEAD_REST = /학년|연락처|전화|휴대|폰|학교|번호/;
+const HEAD_REST = /학년|연락처|전화|휴대|폰|학교|번호|성별/;
 const headAt = rows => rows.slice(0, 5).findIndex((r, i) => { const c = noNum(r);
   return (HEAD.test(c[0]) && (i === 0 || c.slice(1).some(h => HEAD_REST.test(h)))) || /^(?:번호\s+)?(이름|성명|학생명)(\s+(학년|연락처|전화번호|학부모 ?연락처))+$/.test(c[0])
     || r.some(h => HEAD.test(h) && h !== '학생' && r.some(o => o !== h && (o === '반' || HEAD_REST.test(o)) && !/\d/.test(o))); });
@@ -196,7 +205,7 @@ const colsOf = h => {
   // 학년 칸이 없고 이름 바로 뒤가 반·학교 칸이면 머리글이 없을 때처럼 그 칸을 학년 자리에 둬요(버리지 않게)
   const g = at(c => /학년(?!도)|^grade$/i.test(c)), grade = g < 0 && /^(반|학교)/.test(h[name + 1] || '') ? name + 1 : g, tel = [c => TEL.test(c) && PARENT.test(c), c => PARENT.test(c) && !/이름|성명|성함|관계/.test(c), c => TEL.test(c) && !MINE.test(c)].map(at).find(i => i >= 0) ?? -1;
   // "이름, 학생 연락처"뿐인 표도 여기서 끝내요. 칸 순서대로 읽으면 학생 번호가 학부모 연락처로 들어가요
-  return name >= 0 && (grade >= 0 || tel >= 0 || h.some(c => TEL.test(c))) ? { name, grade, tel, h } : null;
+  return name >= 0 && (name > 0 || grade >= 0 || tel >= 0 || h.some(c => TEL.test(c))) ? { name, grade, tel, h } : null;
 };
 // 머리글이 있는 표의 한 줄. 손으로 적은 명단은 줄마다 칸 수가 달라서, 번호나 학년을 빼먹은(더 적은) 줄은 자리를 맞춘 뒤 읽어요
 const byHead = (row, { name, grade, tel, h }) => {
@@ -209,7 +218,8 @@ const byHead = (row, { name, grade, tel, h }) => {
   return [c[name] || '', c[grade] || '', c[tel] || (tels.length === 1 ? tels[0] : '')];
 };
 // 머리글이 없는 줄에서 이름 앞의 학년·반·번호 칸("중2, 3반, 1, 김민준, 010-…")은 건너뛰고 학년만 이름 뒤로 옮겨요
-const lead = c => { let i = 0; const skip = v => /^\d{1,3}번?$/.test(v) || GRADE.test(v) || BAN.test(v);
+const SEX = /^(남|여)(자|학생)?$/; // 성별 칸은 이름도 학년도 아니에요
+const lead = c => { let i = 0; const skip = v => /^\d{1,3}번?$/.test(v) || GRADE.test(v) || BAN.test(v) || SEX.test(v);
   while (skip(c[i]) && c.slice(i + 1).some(v => isName(v) && !skip(v) && !/\d{4}/.test(v))) i++;
   const g = c.slice(0, i).find(v => GRADE.test(v)); return !i ? c : g ? [c[i], g, ...c.slice(i + 1)] : c.slice(i); };
 // 머리글이 없는 줄: 셋째 칸이 전화번호가 아니고 줄 안에 전화번호가 하나뿐이면 그 칸을 연락처로 써요("이름, 중2, 3반, 010-…")
@@ -221,7 +231,7 @@ const byOrder = ([name, grade = '', contact = '', ...rest]) => {
 export const parseRoster = txt => {
   const rows = joinCells(String(txt || '').split(/\r?\n/)).map(l => (l.includes('\t') ? l.split('\t') : csv(l)).map(unq)).filter(c => c.some(Boolean));
   const hi = headAt(rows), at = colsOf(rows[hi]);
-  return rows.slice(hi + 1).map(c => (c.length === 1 ? spaced(c[0]) : at ? byHead(c, at) : byOrder(lead(noNum(c))))).filter(c => c[0])
+  return rows.slice(hi + 1).map(c => (c.length === 1 ? spaced(c[0]) : at ? byHead(c, at) : byOrder(lead(noNum(c)).filter((v, i) => !i || !SEX.test(v))))).filter(c => c[0])
     .map(([name, grade, contact]) => ({ name: unNum(name.replace(/\s+/g, ' ')).slice(0, 30), grade: grade.slice(0, 20), contact: tidyTel(contact).slice(0, 60) }));
 };
 // 등록 전에 다시 볼 만한 이름: 숫자가 많거나 너무 길어요

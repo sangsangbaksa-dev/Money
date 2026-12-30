@@ -130,7 +130,8 @@ export function dropAudioCache() {
   for (const item of prepared.values()) item.abort.abort();
   prepared.clear();
 }
-onRecordingsChange(kind => { if (kind === 'status' || kind === 'rechecked') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
+let replaced = 0; // 녹음을 실제로 바꾼 횟수. 화면 복귀로 목록만 다시 읽은 때는 세지 않습니다.
+onRecordingsChange(kind => { if (kind === 'recordings' || kind === 'rechecked') replaced++; if (kind === 'status' || kind === 'rechecked') return; if (kind === 'recordings') dropAudioCache(); applyLevel(); });
 
 // 저장소가 열리지 않거나 디코딩이 지연돼도 타종과 첫 장 넘김을 계속 기다리지 않습니다.
 async function within(promise, ms) {
@@ -259,10 +260,15 @@ async function run(job, key, entry, voice, paper) {
   let buffer;
   const originalOffset = track?.edited ? 0 : ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
   if (source === 'recording') {
-    const revision = recordingDecodeRevision();
-    buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);
-    if (current !== job) return;
-    if (revision !== recordingDecodeRevision()) buffer = null;
+    // 읽는 사이 화면으로 돌아와 목록만 다시 확인했으면 남은 시간 안에서 한 번 더 읽습니다. 녹음이 교체됐으면 이전 음원을 쓰지 않습니다.
+    const clock = () => globalThis.performance?.now?.() ?? Date.now(), limit = clock() + (first ? 850 : 1600), before = replaced;
+    let revision;
+    do {
+      revision = recordingDecodeRevision();
+      buffer = await within(decoded(ctx, null, track), limit - clock());
+      if (current !== job) return;
+      if (revision !== recordingDecodeRevision()) buffer = null;
+    } while (revision !== recordingDecodeRevision() && replaced === before && clock() < limit);
     // 디코딩이 성공했어도 잘린 파일이 재생 시작점보다 짧으면 실제로 아무 소리도 나지 않습니다.
     const until = voice === 'bell' ? track?.bellEnd : track?.until;
     if (buffer && Math.min(until || buffer.duration, buffer.duration) - originalOffset <= .06) buffer = null;

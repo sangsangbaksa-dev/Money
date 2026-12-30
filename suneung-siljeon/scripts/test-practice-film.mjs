@@ -26,7 +26,8 @@ try {
     const result=await p.evaluate(() => {
       const stage=document.querySelector('#stage'), paper=stage.querySelector('svg'), hold=document.querySelector('#stage-hold');
       const { x, right, width: w }=paper.getBoundingClientRect();
-      return w>150 && x>=0 && right<=innerWidth+1 && hold.offsetWidth>=44 && hold.offsetHeight>=44 &&
+      // 휴대폰에서는 제목 옆에 작게(폭의 28%) 놓습니다.
+      return w>(innerWidth<740 ? 70 : 150) && x>=0 && right<=innerWidth+1 && hold.offsetWidth>=44 && hold.offsetHeight>=44 &&
         !document.querySelector('video,#film-open,#film-dialog,input[type=range]#stage-time') &&
         document.documentElement.scrollWidth<=innerWidth;
     });

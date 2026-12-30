@@ -1,4 +1,4 @@
-/* 수능 답안지. 평가원 연습용 답안지에서 잰 좌표(용지 1382 × 1065)를 --p 단위로 그대로 옮깁니다. */
+/* 수능 답안지. 공개된 연습용 답안지를 참고해 잰 좌표(용지 1382 × 1065)를 --p 단위로 씁니다. */
 .omr.sheet.real{--p:calc(100cqw / 1382);--line:max(1px,calc(1.6 * var(--p)));--hair:color-mix(in srgb,var(--omr) 55%,#fff);--tint:color-mix(in srgb,var(--omr) 11%,#fff);--ink:#1a1c22;border-radius:2px;line-height:1.2;letter-spacing:-.02em;word-break:keep-all}
 .real .sx{left:calc(var(--x) * var(--p));top:calc(var(--y) * var(--p));width:calc(var(--w) * var(--p));height:calc(var(--h) * var(--p));box-sizing:border-box}
 .real i{font-style:normal}

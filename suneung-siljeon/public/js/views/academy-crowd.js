@@ -61,7 +61,7 @@ export function wireCrowd(ctx, x, S) {
       if (printInProgress()) return toast('인쇄 미리보기를 닫은 뒤 다시 시도해 주세요.');
       const d = document.createElement('div');
       d.className = 'card acone';
-      d.innerHTML = `<div class="aconeh"><div><small>${esc([ctx.org?.name, ctx.cls?.name].filter(Boolean).join(' · '))}</small><h2>확인 문항</h2><p>${esc(x.title)} ${c.q}번 다시 보기</p></div></div><div class="acrtq">${esc(check)}</div>`;
+      d.innerHTML = `<div class="aconeh"><div><small>${esc([ctx.org?.name, ctx.cls?.name].filter(Boolean).join(' · '))}</small><h2>확인 문항</h2><p>${esc(x.title)} ${c.q}번 다시 보기</p></div></div><div class="acrtq">${esc(check)}</div><p class="muted small">AI가 만든 문항입니다.</p>`;
       app.append(d); if (!printElementOnly(d, 'acprinting', 'acpr', 50, () => d.remove())) d.remove();
     });
     toast('오개념 풀이가 생성되었습니다.');

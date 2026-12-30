@@ -26,12 +26,14 @@ acct.onAuth(u => {
   if (!u) return;
   pending = null; mode = ''; linkFail = false;
   const trip = socialTrip(); endTrip();
-  if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(() => { if (trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
+  if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(ok => { if (ok && trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
 });
 // 인증을 기다리는 동안 비밀번호를 보관하거나 대신 로그인을 반복하지 않습니다.
 // 같은 브라우저는 인증 이벤트로 이어지고 다른 기기에서 인증한 경우 이메일만 다시 채웁니다.
 onNavigate(to => { if (to !== 'account') pending = null; });
-const terms = '<a href="terms.html" target="_blank" rel="noopener">이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>';
+// 가입 탭과 로그인 탭의 간편 로그인이 같은 체크 칸과 안내를 씁니다. 이메일 로그인에는 필요 없습니다.
+const agreeBox = req => `<label class="access-agree"><input type="checkbox" name="agree"${req ? ' required' : ''}> <span>만 14세 이상이며 <a href="terms.html" target="_blank" rel="noopener">이용약관</a>에 동의합니다.</span></label>`;
+const privacyLine = '<p class="access-privacy muted small" id="access-privacy">모으는 정보와 쓰는 곳은 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에서 확인할 수 있습니다.</p>';
 
 const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
 const field = (name, label, auto, hint = '') => `<div class="access-field">
@@ -131,14 +133,16 @@ function authForm() {
         ${field('pw', '비밀번호', up ? 'new-password' : 'current-password', up ? '8자 이상' : '')}
         ${up ? `${field('pw2', '비밀번호 확인', 'new-password')}
         <label class="access-field access-name-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>
-        <label class="access-agree"><input type="checkbox" name="agree" required> <span>만 14세 이상이며, ${terms}에 동의합니다.</span></label>` : ''}
+        ${agreeBox(true)}` : ''}
         <p class="auth-err" id="autherr" role="alert" hidden></p>
-        <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
-        ${up ? '' : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
+        <button class="btn pri big" type="submit"${up ? ' aria-describedby="access-privacy"' : ''}>${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
+        ${up ? privacyLine : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
         <section class="access-social" aria-labelledby="social-title" hidden>
           <h2 id="social-title">간편 로그인</h2>
+          ${up ? '' : agreeBox(false)}
           <div></div>
-          <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : `처음 누르면 가입까지 되며, 만 14세 이상이고 ${terms}에 동의한 것으로 봅니다.`}</p>
+          <p>${up ? '위의 약관에 동의한 뒤 누르면 가입과 로그인이 함께 됩니다.' : '처음 쓰는 계정이면 가입까지 함께 됩니다.'}</p>
+          ${up ? '' : privacyLine}
         </section>
       </div>
     </form>
@@ -306,12 +310,12 @@ async function bindSocial(f) {
   const on = await acct.socialOn(), providers = Object.keys(acct.SOCIAL).filter(k => on[k]);
   if (!f.isConnected || !providers.length) return;
   const section = $('.access-social', f);
-  $('div', section).innerHTML = providers.map(k => `<button type="button" data-social="${k}">${LOGO[k]}${acct.SOCIAL[k]}</button>`).join('');
+  $('div', section).innerHTML = providers.map(k => `<button type="button" data-social="${k}" aria-describedby="access-privacy">${LOGO[k]}${acct.SOCIAL[k]}</button>`).join('');
   section.hidden = false;
   const buttons = $$('[data-social]', section);
   for (const b of buttons) b.onclick = async () => {
     const agree = f.elements.agree;
-    if (agree && !agree.checked) return err('만 14세 이상이고 약관에 동의해야 가입할 수 있습니다.', agree);
+    if (!agree?.checked) return err(mode === 'up' ? '만 14세 이상이고 약관에 동의해야 가입할 수 있습니다.' : '만 14세 이상이고 약관에 동의해야 간편 로그인을 쓸 수 있습니다.', agree);
     buttons.forEach(x => { x.disabled = true; });
     try {
       sessionStorage.setItem(SOCIAL_KEY, JSON.stringify({ kind: formKind(f) }));

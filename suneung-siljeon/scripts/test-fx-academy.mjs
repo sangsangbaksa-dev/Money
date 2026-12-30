@@ -210,8 +210,9 @@ await test('누적 성적표: 결시라고 단정하지 않고 "기록 없음", 
   assert.doesNotMatch(B.bookHtml(st, data), /채점 전 시험/); assert.match(B.bookHtml(st, { exams: [], results: {} }, ex), /채점한 시험이 아직 없습니다/);
 });
 await test('개인 성적표: 채점이 덜 끝난 반이면 평균과 등수가 몇 명 기준인지 적음', () => {
-  const one = by => S.onesHtml({ org: { name: '학원' }, cls: { name: 'A반' }, exam: x, roster: st }, [st[0]], by, D.classStats(x, st, by));
-  assert.match(one(byR), /채점한 학생 2명으로 계산/); assert.doesNotMatch(one({ ...byR, c: res([1, 2, 3, 0, 0]) }), /명으로 계산/);
+  const four = [...st, { id: 'd', name: '박지호', grade: '중2' }], some = { ...byR, c: res([1, 2, 3, 0, 0]) };
+  const one = by => S.onesHtml({ org: { name: '학원' }, cls: { name: 'A반' }, exam: x, roster: four }, [st[0]], by, D.classStats(x, four, by));
+  assert.match(one(some), /채점한 학생 3명으로 계산/); assert.doesNotMatch(one({ ...some, d: res([1, 2, 3, 0, 0]) }), /명으로 계산/);
 });
 
 // ── 명단 다시 붙여 넣기 ──

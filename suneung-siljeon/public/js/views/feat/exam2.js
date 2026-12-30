@@ -42,7 +42,10 @@ export function register(api) {
     const read = () => { const T = obj(store.get(TARGET_KEY, {})); T.goals = Object.assign(Object.create(null), obj(T.goals)); T.pts = Object.assign(Object.create(null), obj(T.pts)); T.basis = T.basis === 'avg3' ? 'avg3' : 'last'; return T; };
     let T = read();
     const edit = fn => { T = read(); fn(T); store.set(TARGET_KEY, T); }; // 저장할 때 다시 읽어요. 다른 탭에서 넣은 목표를 덮지 않게
-    const M = bySubject(); const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
+    // 통계에서 뺀 기록은 '최근 점수'로 쓰지 않아요. 과목의 기록을 다 뺐으면 분석 화면처럼 뺀 기록으로 계산해요
+    const M = bySubject(), skip = obj(store.get('statSkip', {}));
+    for (const s in M) { const kept = M[s].filter(r => skip[r.id] !== true); if (kept.length) M[s] = kept; }
+    const subs = Object.keys(M).sort((a, b) => (lastOf(M[b]).date > lastOf(M[a]).date ? 1 : -1));
     let gt = {}; try { gt = obj(obj(goalsData()).targets); } catch {}
     if (!subs.length) {
       app.innerHTML = head('목표까지 몇 문항', 'tools') + empty('아직 시험 기록이 없습니다.', '<button type="button" class="btn pri" data-go="setup">시험 보러 가기</button>');

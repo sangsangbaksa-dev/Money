@@ -87,15 +87,16 @@ export const pendingRun = (r = S.run) =>
 
 export function ownRun(r = S.run) {
   if (!required) return true;
-  const uid = userId();
-  if (!uid || (r?.owner != null && uid !== r.owner)) return false;
   let local;
   try { local = JSON.parse(localStorage.getItem('md.owner')); } catch {}
+  // 시험을 보는 중에 로그인만 풀리면, 이 화면에서 보던 시험은 기기 주인이 그대로인 동안 이어서 저장해요.
+  const uid = userId() || (r && r === S.run && r.owner != null && r.owner === local ? local : '');
+  if (!uid || (r?.owner != null && uid !== r.owner)) return false;
   return !local || local === uid;
 }
 
 export function readDraft() {
-  problem = exportable = false;
+  problem = exportable = false; wiped = cleared = false; goneAt = null;
   try {
     snapshot = null; snapshot = localStorage.getItem(key);
     const x = JSON.parse(snapshot);
@@ -142,6 +143,7 @@ export async function canStart(trigger) {
 }
 
 export function startOwner() {
+  wiped = cleared = false; goneAt = null;
   try { snapshot = localStorage.getItem(key); } catch {}
   return userId();
 }
@@ -149,8 +151,25 @@ export function startOwner() {
 // 이 탭에서 마지막으로 읽거나 쓴 값과 다르면 다른 탭이 이미 이어받은 시험입니다.
 export function isCurrent() {
   if (!ownRun()) return false;
-  try { return snapshot === undefined || snapshot === localStorage.getItem(key); } catch { return true; }
+  try { const v = localStorage.getItem(key); return snapshot === undefined || snapshot === v || siteCleared(v); } catch { return true; }
 }
+// 시험 중에 브라우저가 사이트 자료를 지우면 저장 키가 통째로 사라집니다. 이때는 화면의 답안이 유일하므로 계속 저장·제출합니다.
+// 다른 탭의 로그아웃도 키를 지우지만 그때는 md.* 키마다 storage 이벤트가 옵니다. 이벤트가 늦을 수 있어 5초를 기다리고,
+// 이벤트를 놓쳤을 수 있는 화면(뒤로 가기로 되살린 탭)은 되살리지 않습니다. 새 시험·종료는 키를 지우지 않고 값을 바꿉니다.
+const GONE_MS = 5000;
+let goneAt = null, cleared = false, wiped = false;
+function siteCleared(v) {
+  if (v !== null) { goneAt = null; cleared = false; return false; }
+  if (wiped || typeof snapshot !== 'string' || !pendingRun()) return false;
+  const now = Date.now();
+  if (goneAt === null || now < goneAt) goneAt = now;
+  return cleared || now - goneAt >= GONE_MS;
+}
+globalThis.addEventListener?.('storage', e => {
+  if (e.key === null) cleared = true; // 전체 지우기. 앱은 키를 하나씩만 지웁니다
+  else if ((e.key === 'md.owner' || e.key === key) && e.newValue === null) wiped = true;
+});
+globalThis.addEventListener?.('pageshow', e => { if (e.persisted) wiped = true; });
 
 export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
 // 일시 알림이 사라져도 저장 장애가 해결되기 전에는 학생이 알 수 있게 합니다.
@@ -224,31 +243,46 @@ export function saveRun(force) {
     // 브라우저는 storage 이벤트를 내지 않습니다. 실제 시각과 1ms만 구분해 기존 탭을 중지시킵니다.
     const previousAt = typeof snapshot === 'string' ? /^\{"at":(\d+),"run":/.exec(snapshot)?.[1] : null;
     const stamp = force && previousAt != null && Number(previousAt) === now ? now + 1 : now;
-    const pack = f => JSON.stringify(pendingRun() ? { at: stamp, run: { ...S.run, speaking: false } } : null, f);
+    // 끝낸 교시는 queue와 done에 같은 답안이 두 번 들어갑니다. 되살릴 때는 queue의 답안과 done의 개수만 쓰므로
+    // 공간이 모자라면 done에는 교시 ID만 남깁니다.
+    const brief = () => ({ ...S.run, speaking: false, done: S.run.done.map(q => ({ recordId: q.recordId, saved: q.saved })) });
+    const pack = (f, short) => JSON.stringify(pendingRun() ? { at: stamp, run: short ? brief() : { ...S.run, speaking: false } } : null, f);
     let value = pack(), warning = false;
-    if (!force && !unsaved && lastWrittenAt != null && now >= lastWrittenAt && now - lastWrittenAt < HEARTBEAT_MS && sameRunBody(snapshot, value)) {
+    if (!force && !unsaved && lastWrittenAt != null && now >= lastWrittenAt && now - lastWrittenAt < HEARTBEAT_MS && (sameRunBody(snapshot, value) || sameRunBody(snapshot, pack(null, true)))) {
       // 읽기가 막혔다면 기존 저장본이 있는지 확신할 수 없어 이번 저장을 시도합니다.
       try { if (localStorage.getItem(key) === snapshot) return true; } catch {}
     }
     // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
+    const put = v => { try { localStorage.setItem(key, v); return true; } catch { return false; } };
+    // 사이트 자료와 함께 기기 주인 표시도 지워졌습니다. 답안만 되살리면 다음에 로그인한 사람의 자료로 들어가므로 주인부터 다시 적습니다.
+    if (goneAt !== null && required && S.run?.owner && localStorage.getItem('md.owner') === null) localStorage.setItem('md.owner', JSON.stringify(S.run.owner));
     try { putLocal(key, value); } catch {
-      const previous = new Map(); let retained = false;
-      try {
-        for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
-      } catch {}
-      value = pack(function(k, v) {
-        if (k !== 'ink' && k !== 'inkRecovery') return v;
-        const kept = retainedInk(previous, this.recordId, k, v);
-        if (kept !== undefined) retained = true;
-        return kept;
-      });
-      try { localStorage.setItem(key, value); warning = retained ? 'partial' : 'answers'; }
-      catch {
-        value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v));
-        localStorage.setItem(key, value); warning = 'answers';
+      value = pack(null, true);
+      if (!put(value)) {
+        const previous = new Map(); let retained = false;
+        try {
+          for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
+        } catch {}
+        value = pack(function(k, v) {
+          if (k !== 'ink' && k !== 'inkRecovery') return v;
+          const kept = retainedInk(previous, this.recordId, k, v);
+          if (kept !== undefined) retained = true;
+          return kept;
+        }, true);
+        if (put(value)) warning = retained ? 'partial' : 'answers';
+        else {
+          warning = 'answers';
+          value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v), true);
+          if (!put(value)) {
+            // 성명·필적 손글씨도 답안보다 클 수 있습니다. 끝까지 자리가 없으면 손글씨를 빼고 답안을 남깁니다.
+            value = pack((k, v) => (/^(ink|inkRecovery|idInk|idInkRecovery)$/.test(k) ? undefined : v), true);
+            localStorage.setItem(key, value);
+          }
+        }
       }
     }
-    snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false;
+    if (goneAt !== null && S.run) toast('브라우저에서 사이트 자료가 지워져 화면의 답안을 다시 저장했습니다.');
+    snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false; goneAt = null; cleared = false;
     if (warning && warned !== warning) toast(warning === 'partial'
       ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
       : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');

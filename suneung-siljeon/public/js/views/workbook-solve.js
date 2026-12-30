@@ -1,7 +1,7 @@
 import { dayText, esc, rich, today } from '../core/util.js';
 import { askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
-import { correctAnswer, needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
+import { correctAnswer, keptExplanation, needsRetry, recordTry, rotateQueue } from '../lib/workbook.js';
 import { repeatMisses, saveQuestions, updateQuestion, workbookData } from '../domain/workbook.js';
 import { questionSource, closeOriginal } from './workbook-original.js';
 import { printedAnswer, printedVariant, savedVariant } from '../lib/workbook-sample.js';
@@ -139,7 +139,7 @@ export function solveWorkbook(host, ids, back) {
       result.innerHTML=feedback(item,queue.length);
       if(parent && needsRetry(parent) && !queue.includes(parent.id)) {
         queue.push(parent.id);
-        find('[data-next]').textContent='원래 문제 풀기';
+        if(queue.length===1)find('[data-next]').textContent='원래 문제 풀기';
       }
       find('[data-next]').onclick=async()=>{ if(await leave())render(); };
       find('[name=correction]').oninput=()=>{find('[data-correct-error]').textContent='';};
@@ -179,7 +179,8 @@ export function solveWorkbook(host, ids, back) {
             const reply=await request('tutor',payload(),button);
             if(!reply?.explanation||!current())return;
             explanation=reply.explanation;
-            if(!await update({...item,explanation}))return;
+            // 저장하지 못해도 AI 횟수를 쓴 풀이는 보여 줍니다. 저장하지 못한 이유는 아래 오류 문구에 남습니다.
+            await update({...item,explanation:keptExplanation(explanation)});
           } finally {lock(false);}
         }
         if (!current())return;

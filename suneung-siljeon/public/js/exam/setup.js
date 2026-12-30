@@ -9,7 +9,7 @@ import { goalsData, lastPace, naesinOpen, recs } from '../domain/model.js';
 import { maxOf, targetMax } from '../widgets/stats.js';
 import {hasVerifiedScore,SCORE_UNCONFIRMED,sameExam} from '../lib/exam-record.js';
 import { scriptFor } from '../lib/broadcast.js';
-import { broadcastLevel, originalAvailability } from '../lib/exam-recordings.js';
+import { broadcastLevel, broadcastSource, originalAvailability } from '../lib/exam-recordings.js';
 import { mountBroadcast } from '../services/broadcast-panel.js';
 import { examLevels } from '../services/sound.js';
 import { prefetchPages } from '../lib/noise.js';
@@ -245,7 +245,8 @@ export function setup() {
       const ids = fields.scope.value === 'one' ? [fields.subject.value] : dayForSetup(fields.scope.value).filter(x => x.key).map(x => x.key);
       // 영어 본령은 별도 듣기 음원이라 원본 방송 파일 개수에 넣지 않습니다.
       const entries = ids.flatMap(key => scriptFor(key, fields.sys.value).filter(e => e.id === 'end' || e.id === 'start' && key !== 'eng').map(e => [key,e]));
-      const states = entries.map(([key,e])=>originalAvailability(key,e));
+      // 통합탐구는 원본 녹음이 있어도 연습 방송으로 나올 수 있어, 실제로 틀 소리를 기준으로 안내합니다.
+      const states = entries.map(([key,e])=>voice === 'on' && e.integrated ? (broadcastSource(key,e,voice) === 'recording' ? 'ready' : 'archive') : originalAvailability(key,e));
       const stored = entries.map(([key,e])=>originalAvailability(key,e,{storedOnly:true}));
       const ready = states.filter(v => v === 'ready').length, total = states.length;
       if (count && !stored.some(v => v === 'checking' || v === 'storage')) count.textContent = `본령·종료령 원본 파일 ${stored.filter(v=>v==='ready').length}/${total}`;

@@ -105,7 +105,7 @@ export async function academy() {
     <label>내 이름(학생·강사에게 표시됨)<input name="m" maxlength="40" value="${esc(myName())}"></label>
     <button class="btn pri">만들기</button></form>${demoBtn}</div>
   <div class="card"><h3>초대 코드로 참여</h3><p class="muted">원장님께 받은 8자리 코드를 입력하면 강사로 참여할 수 있습니다.</p>
-    <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="8" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">참여</button></form></div>`;
+    <form id="acjoin" class="acform row"><input name="c" aria-label="초대 코드" maxlength="40" required placeholder="ABCD2345" autocapitalize="characters" style="text-transform:uppercase"><button class="btn">참여</button></form></div>`;
   $$('[data-org]').forEach(b => b.onclick = () => { at.org = orgs.find(o => o.id === b.dataset.org); store.set('acOrg', at.org.id); orgPage(); });
   wireDemo(() => { academy.listed = true; return academy(); });
   $('#acnew').onsubmit = async e => {
@@ -168,7 +168,11 @@ async function orgPage() {
     if (again) try { cls = await A.classes(o.id); } catch (er) { fail(er); return busy(b, false); }
     // 같은 이름 반이 이미 있으면 한 번 물어봐요 (답안지·성적표에서 헷갈려요)
     if (cls.some(c => c.name.replace(/\s+/g, ' ').trim() === name) && !await ask(`${name}이(가) 이미 있습니다. 같은 이름으로 또 만드시겠습니까?`, '만들기')) return busy(b, false);
-    try { at.cls = await A.addClass(o.id, name, grade); at.tab = 'roster'; classPage(); } catch (er) { again = true; fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
+    try {
+      const made = await A.addClass(o.id, name, grade);
+      if (stale(my)) return toast(`${name}을(를) 만들었습니다. 학원 화면의 반 목록에서 열 수 있습니다.`); // 기다리는 동안 연 다른 반을 새 반으로 바꾸지 않아요
+      at.cls = made; at.tab = 'roster'; classPage();
+    } catch (er) { again = true; fail(er); busy(b, false); } // 적은 이름은 그대로 둬요
   };
   $('#acinv')?.addEventListener('click', async e => {
     const b = e.currentTarget, sameAccount = A.rosterCopyActorGuard();
@@ -236,6 +240,7 @@ async function classPage() {
   </div>
   ${moveHtml(st)}
   <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
+    <p class="muted small" id="acconsent">학생과 보호자에게 이용 목적을 알리고 필요한 동의를 받은 뒤 등록해 주세요. 만 14세 미만 학생은 보호자(법정대리인)의 동의를 받아야 합니다. 학부모 연락처는 비워 두어도 채점할 수 있습니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 고2, 010-0000-0000&#10;이서연, 고2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button>${st.length ? '' : ' <button class="btn" id="acsample">연습 이름 3명 넣기</button>'} <button class="btn" id="acaddnew" hidden></button> <button class="btn" id="acfilltel" hidden></button></div>` : `
   <div class="card"><div class="dash-title acrow2"><h2>시험 <small>${ex.length}개</small></h2><div><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a> <button class="btn pri" id="acnewx">새 시험</button></div></div>
@@ -243,7 +248,7 @@ async function classPage() {
   </div>`;
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
   wireNav();
-  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = at.draft = null; orgPage(); } catch (e) { fail(e); } } };
+  $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); if (at.cls?.id !== c.id) return; at.cls = at.draft = null; orgPage(); } catch (e) { fail(e); } } };
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
   if (at.tab === 'roster') wireMove({org:o,cls:c,st,current:()=>copyActor()&&!stale(my)&&at.org?.id===o.id&&at.cls?.id===c.id});
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
@@ -278,7 +283,7 @@ async function classPage() {
       const all = parseRoster(ta.value), list = only ? rosterPlan(st, all).fresh : all; if (!list.length) return toast('등록할 학생이 없습니다.');
       if (st.length + list.length > 300) return toast('한 반에는 300명까지 등록할 수 있습니다.');
       if (!await confirmDups(st, list)) return;
-      const sent = ta.value, r = await A.addStudents(o.id, c.id, list); if (draftOf(c.id) === sent) at.draft = null; toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); if (at.cls?.id === c.id) classPage();
+      const sent = ta.value, r = await A.addStudents(o.id, c.id, list); if (draftOf(c.id) === sent) at.draft = null; toast(r.cut ? `${r.added}명을 등록했습니다. 한 번에 300명까지만 등록할 수 있어 ${r.cut}명은 제외되었습니다. 나누어 다시 등록해 주세요.` : r.added ? `${r.added}명이 등록되었습니다.` : '이름이 있는 학생이 없습니다.'); if (at.cls?.id === c.id && $('#app [data-tab]')) classPage(); // 그사이 시험을 열었으면 그 화면을 덮지 않아요
       } catch (er) { again = true; fail(er); } finally { btn.disabled = false; }
     };
   }

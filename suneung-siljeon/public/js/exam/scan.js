@@ -27,7 +27,8 @@ export async function shrinkScan(file) {
     if (!(img.width > 0 && img.height > 0)) throw new Error(BAD);
     const s = Math.min(1, 1600 / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); // 배경이 투명한 그림이 검게 바뀌지 않게
+    g.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', .75).split(',')[1];
   } finally { img.close?.(); }
 }
@@ -191,14 +192,14 @@ export function drawReview() {
   $('#sccancel').onclick = () => { scanGeneration++; scanDraft = null; el.innerHTML = ''; };
   $('#scok').onclick = async () => {
     const current = accountGuard(); keep();
-    const rows = d.rows.map(r => ({ ...r, n: /^\d{1,3}$/.test(String(r.n)) ? +r.n : NaN })).sort((a, b) => a.n - b.n);
+    const rows = d.rows.map(r => ({ ...r, n: /^\d{1,3}$/.test(normAns(r.n)) ? +normAns(r.n) : NaN })).sort((a, b) => a.n - b.n);
     if (!rows.length) return toast('문항이 하나도 없습니다.');
     if (rows.some(r => !Number.isInteger(r.n) || r.n < 1 || r.n > 100)) return toast('번호는 1~100 사이로 입력하세요.');
     const dup = rows.filter((r, i) => i && r.n === rows[i - 1].n).map(r => r.n);
     if (dup.length) return toast(`같은 번호가 두 번 있어요: ${dup.join(', ')}`);
     const q = rows[rows.length - 1].n, miss = []; for (let n = 1; n <= q; n++) if (!rows.some(r => r.n === n)) miss.push(n);
     if (miss.length) return toast(`빠진 번호가 있습니다: ${miss.slice(0, 8).join(', ')} · 문항을 추가하거나 번호를 고치세요.`);
-    const badA = rows.filter(r => r.answer !== '' && (r.type === 'mc' ? !new RegExp(`^[1-${r.choices === 4 ? 4 : 5}]$`).test(normAns(r.answer)) : !/^\d{1,3}$/.test(r.answer))).map(r => r.n);
+    const badA = rows.filter(r => r.answer !== '' && (r.type === 'mc' ? !new RegExp(`^[1-${r.choices === 4 ? 4 : 5}]$`).test(normAns(r.answer)) : !/^\d{1,3}$/.test(normAns(r.answer)))).map(r => r.n);
     if (badA.length) return toast(`정답을 확인해 주세요: ${badA.join(', ')}번 · 객관식은 선지 번호, 단답형은 0~999`);
     const badP = rows.filter(r => r.points !== '' && !validPoints(r.points)).map(r => r.n);
     if (badP.length) return toast(`배점은 0~1000점(소수 둘째 자리까지)으로 적어 주세요: ${badP.join(', ')}번`);
@@ -212,7 +213,7 @@ export function drawReview() {
     const ce = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: (d.name || '').trim() || '내 시험지', min, q, short: [], nch: {}, pts, key: {}, at: Date.now() };
     for (const r of rows) {
       if (r.type === 'short') ce.short.push(r.n); else if (r.choices === 4) ce.nch[r.n] = 4;
-      ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+r.answer);
+      ce.key[r.n] = r.answer === '' ? '' : r.type === 'mc' ? normAns(r.answer) : String(+normAns(r.answer));
     }
     const list = [...storedCustomExams(), ce];
     if (list.length > 30) return toast('OMR은 30개까지 보관합니다. 기존 OMR을 선택해 지운 뒤 다시 저장하세요. 지금 입력한 문항은 유지했습니다.');

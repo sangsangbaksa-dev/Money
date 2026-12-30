@@ -54,7 +54,7 @@ export function examSound(sess, key, listenSec) {
       ambient = want; usingFile = useFile;
       if (useFile) startPersonalRoom(run.roomFile, (Date.now() - sess.t0) / 1000, () => {
         fileDone = true;
-        if (live()) { syncNoise(); toast('녹음 재생이 끝나 기본 주변 소리로 돌아갑니다.'); }
+        if (live()) { syncNoise(); toast('녹음이 끝났거나 재생할 수 없어 기본 주변 소리로 돌아갑니다.'); }
       });
       else if (want) nzStart(run.noise);
       else stopNoise();

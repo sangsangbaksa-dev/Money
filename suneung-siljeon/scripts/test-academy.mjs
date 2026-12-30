@@ -512,10 +512,10 @@ await test('classStats 12-20 2차: 문자열 점수도 숫자 순, 점수 없는
   assert.equal(D.rankOf(S.got, S.got[3].r.score), '');
 });
 await test('parentReport 12-20 2차: 명단을 주면 반 평균은 지금 명단 학생만(누적 성적표와 같게)', () => {
-  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }];
+  const st = [{ id: 'a', name: '가' }, { id: 'b', name: '나' }, { id: 'c', name: '다' }]; // 2명이면 반 평균을 문자에 넣지 않아요
   const ex = [{ id: 'x1', exam_date: '2026-12-01', title: '1차', n: 1, answers: [1] }];
-  const res = { x1: { a: { score: 80, max: 100 }, b: { score: 60, max: 100 }, gone: { score: 10, max: 100 } } };
-  assert.equal(D.parentReport(st[0], ex, res).tries[0].avg, 50, '명단을 안 주면 예전처럼 모두');
+  const res = { x1: { a: { score: 80, max: 100 }, b: { score: 60, max: 100 }, c: { score: 70, max: 100 }, gone: { score: 10, max: 100 } } };
+  assert.equal(D.parentReport(st[0], ex, res).tries[0].avg, 55, '명단을 안 주면 예전처럼 모두');
   const rep = D.parentReport(st[0], ex, res, st);
   assert.equal(rep.tries[0].avg, 70); assert.equal(rep.tries[0].avg, BK.gradeBook(st, ex, res).avg[0]);
   assert.equal(D.parentReport(st[0], ex, res, []).tries[0].avg, 80, '빈 명단이어도 본인 점수는 들어가요');

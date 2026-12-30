@@ -61,11 +61,18 @@ try {
   assert.equal(posts.length,0);
   assert.equal(await notice.count(),0);
   await send();
-  await notice.locator('summary').click();
+  assert.equal(await notice.locator('details').evaluate(el=>el.open),true);
+  for (const text of [/받는 곳: OpenAI OpCo, LLC/,/이용할 권한이 있는 자료만/]) assert.match(await notice.innerText(),text);
   for (const width of [320,360,768,1280]) for (const colorScheme of ['light','dark']) {
     await p.setViewportSize({width,height:width===768?380:740});
     await p.emulateMedia({colorScheme});
     assert.ok(await notice.locator('.dlgbox').evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom<=innerHeight));
+  }
+  // 작은 휴대폰에서도 창 안을 밀어 취소와 보내기 단추까지 갈 수 있습니다.
+  await p.setViewportSize({width:320,height:568});
+  for (const button of ['[data-cancel]','[data-send]']) {
+    await notice.locator(button).scrollIntoViewIfNeeded();
+    assert.ok(await notice.locator(button).evaluate(el=>{const r=el.getBoundingClientRect(),b=el.closest('.dlgbox').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom+1&&b.bottom<=innerHeight;}),button);
   }
   await notice.locator('input').check();
   await notice.locator('[data-send]').click();

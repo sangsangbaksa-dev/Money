@@ -46,8 +46,12 @@ const refusedRow = e => e?.code === '23514' || /violates check constraint|storag
 // 화면에도 깨져 보이는 그 글자만 빼고 올립니다. 이 기기의 값은 다음 동기화에서 서버 값으로 맞춰집니다.
 const tidy = v => typeof v === 'string' ? v.replace(/[\ud800-\udfff\0]/gu, '') : Array.isArray(v) ? v.map(tidy)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [tidy(k), tidy(x)])) : v;
-// 받지 않은 행의 키를 돌려줍니다(없으면 빈 배열). 다른 오류는 그대로 던집니다.
-async function writeVersionedRows({ client, table, key, rows: raw, remote, current = () => true }) {
+// 받지 않은 행의 키를 돌려줍니다(없으면 빈 배열). 다른 오류는 그대로 던지되, 그 전에 이미 올라간 행의 키를 written에 적습니다.
+async function writeVersionedRows(args) {
+  const written = [];
+  try { return await writeRows(args, written); } catch (e) { if (e && typeof e === 'object') e.written = written; throw e; }
+}
+async function writeRows({ client, table, key, rows: raw, remote, current = () => true }, done) {
   const refused = [], rows = raw.map(tidy);
   const known = new Map(remote.map(r => [String(r[key]), r.updated_at]));
   const inserts = rows.filter(r => !known.has(String(r[key]))), updates = rows.filter(r => known.has(String(r[key])));
@@ -66,7 +70,7 @@ async function writeVersionedRows({ client, table, key, rows: raw, remote, curre
       else { const half = Math.ceil(part.length / 2); queue.unshift(part.slice(0, half), part.slice(half)); }
       continue;
     }
-    const written = new Set((Array.isArray(data) ? data : []).map(r => String(r[key])));
+    const written = new Set((Array.isArray(data) ? data : []).map(r => String(r[key]))); done.push(...written);
     const missed = part.filter(r => !written.has(String(r[key]))).map(r => r[key]);
     if (missed.length) throw new SyncConflict(missed);
   }
@@ -79,6 +83,7 @@ async function writeVersionedRows({ client, table, key, rows: raw, remote, curre
     }));
     if (!current()) return refused;
     const no = results.map(r => r.status === 'fulfilled' && refusedRow(r.value.error));
+    part.forEach((r, n) => { if (results[n].value?.data?.some(x => String(x[key]) === String(r[key]))) done.push(String(r[key])); });
     const failed = results.find((r, n) => !no[n] && (r.status === 'rejected' || r.value.error));
     if (failed) throw failed.status === 'rejected' ? failed.reason : failed.value.error;
     part.forEach((r, n) => { if (no[n]) refused.push(String(r[key])); });
@@ -96,8 +101,11 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
   // 이 기기가 계정과 한 번도 맞춘 적이 없으면(가입 전에 쓰던 기기) 나중에 저장한 쪽이 통째로 이기지 않고 양쪽을 합칩니다.
   // 이긴 쪽만 남기면 다른 쪽의 공부 기록·카드·오답이 모두 사라집니다.
   // 맞춘 적은 있는데 이 키만 기준이 없으면, 지난번에는 양쪽 다 없던 자료를 두 기기에서 따로 처음 만든 것입니다. 이때도 합칩니다.
-  // 기준이 하나도 없는 기기(kvBase를 쓰기 전 버전)는 지운 항목이 되살아나지 않게 예전 규칙을 따릅니다.
-  const before = new Map(Object.entries(base)), first = read('lastSync') === null || before.size > 0;
+  // kvBase 자체가 없는 기기(kvBase를 쓰기 전 버전)는 지운 항목이 되살아나지 않게 예전 규칙을 따릅니다.
+  // 빈 kvBase({})는 자료 없이 처음 맞춘 새 계정입니다. 옛 버전으로 보면 두 기기의 첫 자료 중 한쪽이 사라집니다.
+  const before = new Map(Object.entries(base)), first = read('lastSync') === null || read('kvBase') !== null;
+  // 이 기기가 이미 받아들인 서버 값. 올리다 끊기거나 다른 기기와 겹쳐도 남겨 둬야, 그 뒤에 지운 항목이 다음에 되살아나지 않습니다.
+  const taken = new Map();
   let pulled = 0;
   for (const k of keys) {
     const r = byKey.get(k), spec = Object.hasOwn(SPEC, k) ? SPEC[k] : null;
@@ -111,12 +119,15 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     let how = has && r && lh === rh ? 'same' : decide({ has, remote: !!r, lt, rt, base: b, spec,
       mineChanged: has ? differs(local, lh) : undefined, theirsChanged: r ? differs(r.value, rh) : undefined });
     if (!b && spec && has && r && lh !== rh && (first || mergeMissingBase.has(k))) how = 'merge';
+    // 예전 버전은 통째로 견주던 키라 항목별 기준(h)이 없고, 그 뒤 양쪽이 다 바뀐 경우입니다. 한쪽을 버리지 않고 합칩니다.
+    if (spec && has && r && b?.d !== undefined && b.h === undefined && lh !== rh && lh !== b.d && rh !== b.d) how = 'merge';
     if (how === 'same' && has && r && lh !== rh) how = spec ? 'merge' : 'give';
     if (how === 'same') {
-      if (r && has) { wrote[k] = rt; base[k] = { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) }; }
+      if (r && has) { wrote[k] = rt; taken.set(k, base[k] = { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) }); }
       continue;
     }
     let v = r?.value, t = rt;
+    if (how === 'take' || how === 'merge') taken.set(k, { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) });
     if (how === 'take') { write(k, v); pulled++; }
     else {
       v = local; t = Math.max(lt || now, rt + 1);
@@ -125,13 +136,24 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     }
     wrote[k] = t; base[k] = { t, d: hash(v), ...(spec ? { h: shape(spec, v) } : {}) };
   }
+  // 저장 공간이 모자라 못 적어도 올리기는 합니다.
+  if (push.length && taken.size) try { write('kvBase', Object.fromEntries([...before, ...taken])); } catch {}
   for (let i = 0; i < push.length; i += 50) {
     if (!current()) return false;
-    const no = await upsert(push.slice(i, i + 50)); if (Array.isArray(no)) no.forEach(k => refused.add(k));
+    const part = push.slice(i, i + 50);
+    try {
+      const no = await upsert(part); if (Array.isArray(no)) no.forEach(k => refused.add(k));
+      for (const r of part) if (!refused.has(r.key)) taken.set(r.key, base[r.key]);
+    } catch (e) {
+      // 일부만 올라가고 끊겼으면 올라간 것까지는 맞춘 것으로 적어 둡니다. 적지 못해도 원래 오류를 알립니다.
+      for (const k of e?.written || []) if (base[k]) taken.set(k, base[k]);
+      if (current()) try { write('kvBase', Object.fromEntries([...before, ...taken])); } catch {}
+      throw e;
+    }
   }
   if (!current()) return false;
   // 서버가 받지 않은 키는 맞춘 것으로 적지 않습니다. 이 기기의 자료는 그대로 두고 다음에 다시 올립니다.
-  for (const k of refused) { delete wrote[k]; if (before.has(k)) base[k] = before.get(k); else delete base[k]; }
+  for (const k of refused) { delete wrote[k]; const b = taken.get(k) || before.get(k); if (b) base[k] = b; else delete base[k]; }
   // 여기까지 왔을 때만 "맞췄다"고 적어요. 중간에 끊기면 다음에 처음부터 다시 견줘요
   write('kvStamp', mergeStamp(readObj('kvStamp'), wrote, start));
   // 저장 공간이 부족해도 이전 비교 기준은 지우지 않습니다. 그 기준을 잃으면 다음

@@ -18,7 +18,8 @@ const key = s => norm(s).replace(/\s/g, '').replace(/II$/i, 'Ⅱ').replace(/I$/i
 export function parseOffered(text, names = []) {
   const by = new Map(names.map(n => [key(n), n]));
   const out = [], seen = new Set();
-  for (let s of String(text ?? '').split(/[\n\t,;/、]+/)) {
+  // 맥에서 PDF를 복사하면 한글 자모가 풀려서 와요. 붙여 놓지 않으면 목록의 과목과 하나도 맞지 않아요
+  for (let s of String(text ?? '').normalize('NFC').split(/[\n\t,;/、]+/)) {
     // 학점 표시를 먼저 지워요. 번호를 먼저 지우면 "3학점" 칸이 "학점"이라는 과목으로 남아요
     s = norm(s.replace(/\(\s*\d+\s*학점\s*\)|\d+\s*학점/g, '').replace(/^[\s\-*•·○●▪︎\d.)]+/, ''));
     if (!s || s.length > 30) continue;
@@ -116,7 +117,9 @@ function swapTail(pick, pool, ctx, w, seen) {
   for (let k = 1; k <= Math.min(2, rest.length, drop.length); k++) {
     const add = rest.slice(0, k).filter(n => !PREREQ[n] || pick.includes(PREREQ[n]) || !pool.includes(PREREQ[n]));
     if (!add.length) break;
-    const out = pick.filter(n => !drop.slice(0, add.length).includes(n)).concat(add);
+    const cut = drop.filter(n => !add.some(m => PREREQ[m] === n)).slice(0, add.length); // 새로 넣을 과목의 앞 과목은 빼지 않아요
+    if (cut.length < add.length) break;
+    const out = pick.filter(n => !cut.includes(n)).concat(add);
     if (!seen.has([...out].sort().join('|'))) return out;
   }
   return pick;

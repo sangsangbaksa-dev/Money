@@ -145,12 +145,13 @@ export function notes(options) {
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
     const id = card.dataset.id, it = byId.get(id), noKey = String(it?.k) === '?', ownerCurrent=accountGuard();
-    const freshItem=()=>{
-      if(!ownerCurrent()||!card.isConnected)return null;
+    const storedItem=()=>{
+      if(!ownerCurrent())return null;
       const records=store.get('records',[]);
       const rec=Array.isArray(records)?records.find(r=>isObj(r)&&String(r.id)===String(it.rec.id)):null;
       return rec?wrongItems([rec]).find(w=>w.id===id):null;
     };
+    const freshItem=()=>card.isConnected?storedItem():null;
     const sameQuestion=w=>!!w&&String(w.k)===String(it.k)&&String(w.a)===String(it.a)&&w.short===it.short;
     const sameReview=w=>sameQuestion(w)&&w.status===it.status&&w.tries===it.tries&&w.due===it.due;
     const refreshIfStale=()=>{
@@ -232,9 +233,11 @@ export function notes(options) {
         const detail = similar ? { short: !!it.short }
           : { mine: noKey && it.a === '-' ? '모름' : String(it.a), answer: noKey ? '모름' : String(it.k), memo: $('[name=memo]', card).value };
         const j = await askAI(similar ? 'similar' : 'explain', { subject: it.rec.subject, choice: it.rec.choice || '', q: it.q, unit, ...detail, ...IMG(image) }, b);
-        if (!j?.text || !current() || !sameQuestion(freshItem())) return;
+        // 기다리는 동안 다른 문항을 풀면 목록을 다시 그려 이 카드가 떨어져 나가요. 받은 답은 저장하고 새로 그린 카드에 보여 줘요
+        if (!j?.text || !current() || !sameQuestion(storedItem())) return;
         setNote(id, { [similar ? 'sim' : 'ai']: j.text });
-        const out = $(similar ? '.simout' : '.aiout', card);
+        const now = card.isConnected ? card : $$('article.note').find(c => c.dataset.id === id), out = now && $(similar ? '.simout' : '.aiout', now);
+        if (!out) { if (document.body.dataset.view !== 'exam') toast(`${it.rec.subject} ${it.q}번의 ${similar ? '비슷한 문제' : '실전쌤 해설'}: 오답노트에 저장했습니다.`); return; }
         out.hidden = false; out.innerHTML = richQ(j.text);
         if (!similar) followBox(out, { subject: it.rec.subject, topic: `${it.q}번 문항, 단원 ${unit || '모름'}`, prev: j.text });
       } finally { delete b.dataset.busy; }

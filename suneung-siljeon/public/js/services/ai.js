@@ -196,7 +196,9 @@ export async function askAI(kind, payload, btn, scope) {
     timeout = setTimeout(() => controller?.abort(), 180000);
     if ((!batch && !await interruptible(aiNotice.confirm(kind,snapshot,signal),signal)) || !checkLive()) return null;
     clearTimeout(timeout);
-    timeout = setTimeout(() => controller?.abort(), 30000);
+    // 큰 사진·PDF는 느린 연결에서 올리는 데만 30초가 넘어요. 답을 기다리는 30초에 올리는 시간(1초에 100KB, 최대 1분)을 더해요
+    const size = serialized.length;
+    timeout = setTimeout(() => controller?.abort(), 30000 + (size > 1e5 ? Math.min(60000, Math.round(size / 100)) : 0));
     if (!batch) thought = thinkStart();
     const tk = await interruptible(acct.accessToken(),signal);
     if (!checkLive()) return null;
@@ -286,7 +288,8 @@ export async function shrinkImage(file) {
   if (!file || (file.type && !file.type.startsWith('image/')) || file.size > 30e6) throw new Error('bad image');
   const img = await createImageBitmap(file), s = Math.min(1, 1024 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  try { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7).split(',')[1]; }
+  // JPEG에는 투명이 없어 배경이 투명한 PNG는 검게 나와요. 흰 바탕에 그려요
+  try { const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7).split(',')[1]; }
   finally { img.close?.(); c.width = c.height = 0; } // 원본 사진(수천만 픽셀) 메모리를 바로 돌려줘요. 휴대폰에서 여러 장 올리면 탭이 꺼질 수 있어요
 }
 export const IMG = image => (image ? { image, mime: 'image/jpeg' } : {});

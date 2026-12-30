@@ -26,7 +26,7 @@ function packHTML() {
       <button type="button" class="bc-clear">녹음 삭제</button>
     </div>
     <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 원래 목소리와 타종을 유지하면서 현재 연습에 맞는 구간을 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
-    <p>ZIP 파일, 압축을 푼 폴더 또는 개별 MP3를 선택하세요. 2028 탐구는 연습 방송에서 통합사회와 통합과학으로 안내합니다. 개인 연습용 편집본에는 합성 음성이 포함됩니다. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
+    <p>ZIP 파일, 압축을 푼 폴더 또는 개별 MP3를 선택하세요. 2028 탐구는 연습 방송에서 통합사회와 통합과학으로 안내합니다. 개인 연습용 편집본에는 합성 음성이 포함됩니다. 이용 조건은 게시한 기관에서 확인하고, 이용할 권한이 있는 파일만 개인 연습에 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
     <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
       <input type="file" data-broadcast-zip accept=".zip,application/zip" hidden multiple>
       <button type="button" class="btn">ZIP 파일 선택</button>

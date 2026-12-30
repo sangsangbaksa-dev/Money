@@ -393,7 +393,7 @@ assert.match(ac, /<caption>고2 A반 영어<\/caption>/); assert.doesNotMatch(ac
 // 저장을 맡는 회사는 처리방침과 같고, 반을 지우면 명단, 시험, 채점 결과가 함께 지워집니다.
 {
   const kept = ac.match(/<h2 id="data">[\s\S]*?<\/section>/)[0], sql = fs.readFileSync(new URL('../supabase/migrations/004_academy.sql', pub), 'utf8');
-  for (const n of ['Supabase', 'Vercel', '해외에 있을 수 있습니다']) assert.ok(kept.includes(n) && read('privacy.html').includes(n), n);
+  for (const n of ['Supabase', 'Vercel', '싱가포르에 있는 서버', '미국에 있는 서버']) assert.ok(kept.includes(n) && read('privacy.html').includes(n), n);
   assert.match(kept, /반을 지우면 그 반의 명단과 시험, 채점 결과도 함께/); assert.equal((sql.match(/class_id uuid not null references public\.ac_classes\(id\) on delete cascade/g) || []).length, 2); assert.match(sql, /exam_id uuid not null references public\.ac_exams\(id\) on delete cascade/);
 }
 // 등급컷 질문: 두 페이지의 답이 같고, 앱의 이름과 같습니다.
