@@ -17,12 +17,14 @@ async function checkContents(page) {
     '가상 답안지 비교', 'A와 B 각 3장', 'B는 도움 없이', '재촬영과 수정 포함',
     '음수면 수능실전이 더 오래', '검수 후 남은 오류나 누락', 'B에서 도움받은 일',
     '실제 한 반의 사용 계획', '예상치만 적어 주세요', '다음 시험',
-    '예산을 정하는 분께', '무료일 때만 사용', '아직 모름',
+    '예산을 정하는 분께', '무료일 때만 사용', '아직 모름', '예산 범위', '학원 전체', '세금 기준',
     '시범 운영은 무료', '이후 이용료는 미정', '구매 신청이나 결제 동의로 쓰지 않습니다'
   ]) assert.ok(text.includes(phrase), phrase);
-  assert.doesNotMatch(text, /\d[\d,]*\s*원|학생명|전화번호|수험번호/);
+  assert.doesNotMatch(text, /\d[\d,]*\s*원|학생명|전화번호|수험번호|기여이익|손익분기|최소 가격|인건비/);
   assert.deepEqual(await page.locator('h2 span').allTextContents(), ['1일차', '2·4일차', '7일차']);
-  assert.equal(await page.locator('.pick').count(), 6);
+  assert.equal(await page.locator('.choices .pick').count(), 6);
+  assert.deepEqual(await page.locator('.basis .pick').allTextContents(), ['한 반', '학원 전체 개 반', '포함', '별도', '미정']);
+  assert.equal(await page.locator('.basis i.short').count(), 1);
   const formula = await page.locator('.equation span').allTextContents();
   assert.deepEqual(formula, ['평소 합계 초', '− 수능실전 합계 초', '− 첫 설정과 연습 초', '= 차이 초']);
   assert.equal(await page.locator('.equation i').count(), 4);
@@ -74,10 +76,10 @@ async function checkPrint(page, label) {
       bottom: rect('footer').bottom,
       minWidth: Math.min(...cells.map(cell => cell.width)),
       minHeight: Math.min(...cells.map(cell => cell.height)),
-      budget: rect('i.won').width
+      budget: rect('i.won').width, classes: rect('.basis i.short').width
     };
   });
-  assert.ok(sizes.bottom <= 1032 && sizes.minWidth >= 68 && sizes.minHeight >= 30 && sizes.budget >= 90,
+  assert.ok(sizes.bottom <= 1032 && sizes.minWidth >= 68 && sizes.minHeight >= 30 && sizes.budget >= 90 && sizes.classes >= 34,
     label + ' 필기 공간 ' + JSON.stringify(sizes));
   const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true, printBackground: false });
   const raw = pdf.toString('latin1');

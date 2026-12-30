@@ -105,7 +105,8 @@ function checkNotes(rows, ids) {
   }
 }
 
-function readRows(rows, put) {
+function readRows(rows, put, detail) {
+  let previous;
   const tableIds = new Set();
   let subject = false, variant = false, notes = false, started = false, lastCount = 0;
   for (let i = 0; i < rows.length; i++) {
@@ -114,10 +115,14 @@ function readRows(rows, put) {
       checkNotes(rows.slice(i + (/^\d/.test(text) ? 0 : 1)), tableIds);
       return;
     }
-    const title = compact.match(/^(?:(공통수학|수학|국어|영어|한국사|과학탐구|사회탐구)(?:영역)?)?(?:미니모의고사|모의고사)?(?:정답표|정답및배점|정답(?:과|및)해설|정답)?([홀짝]수형|\([홀짝]수형\))?$/);
+    // 실전용 정답표는 연도와 교시 머리말만 분리하고, 과목·문형은 선택한 답안지와 대조합니다.
+    const caption = detail ? compact.replace(/^(?:20\d{2}학년도)?(?:대학수학능력시험|수능)(?:\d{1,2}월모의평가|모의평가|예시문항)?/, '').replace(/^제[1-5]교시/, '') : compact;
+    const title = caption.match(/^(?:(공통수학|수학|국어|영어|한국사|통합과학|통합사회|과학탐구|사회탐구)(?:영역)?)?(?:미니모의고사|모의고사)?(?:정답표|정답및배점|정답(?:과|및)해설|정답)?([홀짝]수형|\([홀짝]수형\))?$/);
     if (title) {
       if (started || (title[1] && subject) || (title[2] && variant)) stop();
       if (/정답(?:과|및)해설/.test(compact)) notes = true;
+      if (detail && title[1]) detail.subject = title[1];
+      if (detail && title[2]) detail.form = title[2].replace(/[()]/g, '');
       if (title[2]) variant = true;
       if (title[1]) subject = true;
       continue;
@@ -126,6 +131,11 @@ function readRows(rows, put) {
     if (/^배점/.test(text)) {
       const scores = tokens(text.replace(/^배점\s*:?/, ''));
       if (lastCount !== scores.length || !scores.every(score)) stop();
+      if (detail) {
+        if (!previous) stop();
+        aligned(previous.row, row, lastCount);
+        previous.ids.forEach((id, j) => detail.point(id, scores[j]));
+      }
       lastCount = 0;
       continue;
     }
@@ -143,7 +153,10 @@ function readRows(rows, put) {
           const value = values[j];
           if (col === '문항') id = value.replace(/번$/, '');
           if (col === '정답') put(id, value);
-          if (col === '배점' && !score(value)) stop();
+          if (col === '배점') {
+            if (!score(value)) stop();
+            detail?.point(id, value);
+          }
         });
         used = true;
       }
@@ -158,6 +171,7 @@ function readRows(rows, put) {
         const scores = tokens(below.text.replace(/^배점\s*:?/, ''));
         if (scores.length !== ids.length || !scores.every(score) || !rows[i + 2]) stop();
         aligned(row, below, ids.length);
+        if (detail) ids.forEach((id, j) => detail.point(id, scores[j]));
         i++;
         below = rows[i + 1];
       }
@@ -168,6 +182,7 @@ function readRows(rows, put) {
         ids.forEach((id, j) => put(id, values[j]));
         if (/^문항/.test(text) && /^정답/.test(below.text)) ids.forEach(id => tableIds.add(Number(id)));
         lastCount = ids.length;
+        if (detail) previous = {ids, row};
         i++;
         continue;
       }
@@ -202,5 +217,33 @@ export function suggestKey(items, questions) {
     return { text, error: '' };
   } catch (e) {
     return { text: '', error: e instanceof KeyIssue ? e.message : unclear };
+  }
+}
+
+// 기기에서 명확하게 짝지어진 번호와 정답만 반환합니다. 문제집의 텍스트 출력을 다시 숫자로 나누지 않습니다.
+export function examKeyRows(items) {
+  try {
+    const answers = new Map(), points = new Map();
+    const detail = { subject:'', form:'', point(id, score) {
+      if (points.has(+id)) stop('같은 번호에 배점이 두 개 있습니다. 정답표 한 개만 선택하세요.');
+      points.set(+id, Number(score.replace(/점$/, '')));
+    } };
+    readRows(pageRows(items), (id, value) => {
+      if (!/^\d{1,3}$/.test(id) || +id < 1) stop();
+      const n = +id, circled = value.length === 1 ? circles.indexOf(value) : -1;
+      if (answers.has(n)) stop('같은 문항 번호가 두 번 나옵니다. 한 과목과 한 문형만 있는 정답표를 선택하세요.');
+      if (circled < 0 && !/^(?:0|[1-9]\d{0,2})$/.test(value)) stop();
+      answers.set(n, { n, answer:circled < 0 ? value : String(circled + 1), circled:circled >= 0 });
+    }, detail);
+    if (!answers.size) stop(unreadable);
+    if (points.size && (points.size !== answers.size || [...points.keys()].some(n => !answers.has(n)))) {
+      stop('일부 문항의 배점을 읽지 못했습니다. 정답표와 배점을 직접 입력해 주세요.');
+    }
+    return {
+      subject:detail.subject, form:detail.form,
+      rows:[...answers.values()].sort((a,b) => a.n-b.n).map(row => ({...row, points:points.get(row.n)}))
+    };
+  } catch (e) {
+    return { error:e instanceof KeyIssue ? e.message : unclear };
   }
 }

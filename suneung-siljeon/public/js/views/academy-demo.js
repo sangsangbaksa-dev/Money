@@ -6,10 +6,29 @@ import { signedIn, kind } from '../lib/account.js';
 import { demoClass } from '../domain/academy-demo.js';
 import { bookHtml } from './academy-book.js';
 import { wireFollowup } from './academy-followup.js';
+import { mountRetests } from './academy-retests.js';
 import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
 
 const TABS = [['book', '성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
+
+// 사진에서 고친 답까지 담은 예시 반 자료만 사용합니다. 빠진 점수를 서버에서 찾지 않습니다.
+function demoRetests({ org, cls, roster: st }, data, sheet) {
+  const root = $('#acdemo');
+  mountRetests({
+    root, st, org, cls, exams: data.exams, loaded: data.results,
+    read: () => { throw Error('예시 시험 자료가 없습니다.'); },
+    current: () => root.isConnected && root === $('#acdemo'),
+  });
+  const panel = $('#acmany', root);
+  if (!panel) return;
+  if (sheet && sheet.nextElementSibling !== panel) sheet.after(panel);
+  // 예시 반은 모두 영어 시험입니다. 휴대폰에서도 주차가 보이도록 긴 날짜를 생략합니다.
+  for (const option of $$('#acmany-base option', panel))
+    option.textContent = option.textContent.replace(/^\d{4}-\d{2}-\d{2} · /, '');
+  const hint = $(':scope > p', panel);
+  if (hint) hint.textContent = '1주차를 본시험으로 고르고 2·3주차를 재시험으로 선택해 보세요. 여러 번 응시한 학생은 마지막 시험만 반영합니다.';
+}
 
 // 클릭 직전의 학원 소개에 계산해 둔 검토서가 있을 때만 그 탭의 입력을 복원합니다.
 function returnToReview(e) {
@@ -102,6 +121,7 @@ export function academyDemo(back, start = back) {
         sheet.open = true;
       }
       wireFollowup(st, data);
+      demoRetests(d, data, sheet);
     }
     $$('[data-pr], [data-bkpr], [data-graded]').forEach(b => b.onclick = () => {
       const key = b.dataset.graded ? 'graded' : b.dataset.pr ? 'pr' : 'bkpr', id = b.dataset[key];

@@ -72,6 +72,7 @@ try {
   assert.doesNotMatch(demo, /예시 반|김민준|이서연|강지민|누적 성적표|보강 확인표|모의고사|정답|점수|demo-/);
   assert.deepEqual(await page.locator('.acf-slip-head strong').allTextContents(), ['학생 02', '학생 04', '학생 06', '학생 08']);
   assert.deepEqual(await page.locator('.acf-slip-head .acf-mark').allTextContents(), Array(4).fill(demoMark));
+  assert.equal(await page.locator('.acf-slip').first().locator('.acf-task span:first-of-type').innerText(), '11~15번');
   assert.deepEqual(await page.locator('.acf-slip').nth(2).locator('.acf-task span:first-of-type').allTextContents(), ['11, 13~15번', '16~20번', '6~10번']);
   // 미리보기 중 중복 클릭이나 다른 문서 인쇄를 시도해도 원래 출력물만 남습니다.
   await page.evaluate(() => {
@@ -81,6 +82,35 @@ try {
   assert.equal(await page.locator('.acf-sheet,.acf-slips').count(), 1);
   assert.equal(await page.evaluate(() => window.printCalls), 1);
   await checkPDF(4, 1);
+
+  // 학생과 시험이 그대로여도 사진 교정으로 배부할 문항만 달라질 수 있습니다.
+  await page.click('[data-demotab=scan]');
+  await page.click('#acscansave');
+  await page.click('[data-set="8"][data-v="1"]');
+  await page.click('[data-set="15"][data-v="5"]');
+  await page.click('#acscansave');
+  await page.click('[data-set="12"][data-v="3"]');
+  await page.click('#acscansave');
+  await page.click('#acfollow > summary');
+  const revised = await mark();
+  assert.notEqual(revised, demoMark, '수정 전 복습표와 구분');
+  assert.ok((await open('#acf-print')).includes(revised));
+  const corrected = page.locator('.acf-sheet tbody tr').filter({ hasText: '빈칸 추론' })
+    .filter({ has: page.getByRole('cell', { name: '02', exact: true }) });
+  assert.equal(await corrected.locator('td').nth(1).innerText(), '11, 12, 13, 14번');
+  await close();
+  for (let i = 0; i < 2; i++) {
+    if (i) {
+      await page.click('[data-demotab=parent]');
+      await page.click('[data-demotab=book]');
+      await page.click('#acfollow > summary');
+    }
+    assert.equal(await mark(), revised, '같은 내용을 다시 열어도 대조 기호 유지');
+    assert.ok(!(await open()).includes(demoMark));
+    assert.deepEqual(await page.locator('.acf-slip-head .acf-mark').allTextContents(), Array(4).fill(revised));
+    assert.equal(await page.locator('.acf-slip').first().locator('.acf-task span:first-of-type').innerText(), '11~14번');
+    await close();
+  }
   await page.locator('#acf-first').selectOption({ index: 1 });
   await page.locator('#acf-next').selectOption({ index: 1 });
   assert.notEqual(await mark(), demoMark);
@@ -106,6 +136,9 @@ try {
     }));
     if (mode === 'otherFirst') exams[0].id = 'w';
     if (mode === 'otherNext') exams[1].id = 'z';
+    if (mode === 'date') exams[1].exam_date = '2026-10-21';
+    if (mode === 'subject') exams.forEach(x => { x.subject = '영어'; });
+    if (mode === 'tag') tags[2] = '매체';
     const results = {};
     for (const x of exams) {
       results[x.id] = {};
@@ -116,6 +149,11 @@ try {
     }
     if (mode === 'swapped') [st[0], st[1]] = [st[1], st[0]];
     if (mode === 'added') st.unshift({ id: 'new', name: '가상학생' });
+    if (mode === 'samePrint') {
+      st[0].name = '가상학생';
+      st[0].parent_contact = '';
+      results.y[st[0].id].answers[0] = 3; // 고른 보기는 다르지만 오답 번호는 같습니다.
+    }
     const data = { exams, results }, before = JSON.stringify(data);
     document.querySelector('#app').innerHTML = followupHtml();
     wireFollowup(st, data, exams);
@@ -125,7 +163,16 @@ try {
 
   await render(0);
   assert.equal(await page.locator('#acf-slips, #acf-print').count(), 0);
+  await render(2);
+  const normal = await mark();
+  await render(2, 'samePrint');
+  assert.equal(await mark(), normal, '인쇄하지 않는 정보는 대조 기호와 무관');
+  for (const mode of ['date', 'subject', 'tag']) {
+    await render(2, mode);
+    assert.notEqual(await mark(), normal, mode + '만 바꾼 인쇄물 구분');
+  }
   await render(2, 'held');
+  assert.notEqual(await mark(), normal, '동명이인 배부 보류 반영');
   assert.equal(await page.locator('#acf-slips').count(), 0);
   assert.match(await page.locator('.acf-hold').innerText(), /2명/);
   const held = await open('#acf-print');
@@ -194,5 +241,5 @@ try {
   assert.deepEqual(numbers.flatMap(s => s.match(/\d+/g).map(Number)), Array.from({ length: 250 }, (_, i) => i * 2 + 1));
   await checkPDF(Math.ceil(numbers.length / 4));
   assert.deepEqual(errors, []);
-  console.log('학생별 복습표 통과 · 예시 반, 합성 0·1·4·5명, 인쇄 분리, 민감한 문구, 긴 유형명, 500문항, 360·768·1280px, A4 PDF');
+  console.log('학생별 복습표 통과 · 사진 교정·재출력 대조, 합성 0·1·4·5명, 인쇄 분리, 민감한 문구, 긴 유형명, 500문항, 360·768·1280px, A4 PDF');
 } finally { await browser.close(); }

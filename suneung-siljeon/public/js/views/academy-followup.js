@@ -65,7 +65,7 @@ function printFollowup(first, next, copies, dates, mark) {
 async function wirePrinting(box, st, first, next, copies, dates) {
   const key = $('.acf-mark', box), sheet = $('#acf-print', box), slips = $('#acf-slips', box);
   let mark;
-  try { mark = await checkMark(st, first, next); }
+  try { mark = await checkMark(st, first, next, dates, copies); }
   catch { key.textContent = '대조 기호를 만들 수 없어 인쇄를 보류했습니다. 보안 연결에서 다시 열어 주세요.'; return; }
   // 시험을 빠르게 바꾸면 이전 계산이 뒤늦게 끝날 수 있습니다.
   if (!box.contains(key)) return;
@@ -97,7 +97,7 @@ function display(box, st, results, first, next, dates) {
       ${copies.count ? `<button class="btn" type="button" id="acf-slips" aria-label="학생별 복습표 인쇄" disabled>${icon('print')}<span>학생별 복습표<span class="acf-word"> 인쇄</span></span></button>` : ''}
     </div>` : ''}</div>
     ${copies ? `<p class="acf-hint muted small"><b class="acf-mark">대조 기호 준비 중</b>${copies.count ? ` · 학생 ${copies.count}명 · 복습표 ${copies.slips.length}개
-      <br>인쇄물과 대조 기호가 같을 때만 학생 번호에 맞춰 나눠 주세요.` : ''}${copies.changed ? '<br>일부 과목명이나 유형명을 줄이거나 바꿨습니다. 인쇄 전에 미리보기를 확인하세요.' : ''}</p>
+      <br>학생 번호에 맞춰 나눠 주세요. 대조 기호가 다르면 확인표와 복습표를 함께 다시 인쇄하세요.` : ''}${copies.changed ? '<br>일부 과목명이나 유형명을 줄이거나 바꿨습니다. 인쇄 전에 미리보기를 확인하세요.' : ''}</p>
       ${copies.withheld ? `<p class="acf-hold small">동명이인 ${copies.withheld}명은 배부를 보류했습니다. 명단에서 학년이나 연락처 끝 네 자리로 구분해 주세요.</p>` : ''}` : ''}
     <details class="acf-help muted small"><summary>비교 기준${st.length > compared ? ` · 답안이 부족한 ${st.length - compared}명 제외` : ''}</summary>
       <p>두 시험에서 유형명이 같고 정답이 있는 문항을 비교합니다. 학생별로 두 시험에 답안이 남아 있는 유형만 셉니다. 빈칸으로 제출한 문항은 오답입니다.</p>

@@ -36,8 +36,8 @@
   function count(el) {
     const raw = el.value.trim();
     const unit = el.nextElementSibling.textContent;
-    const min = unit === '초' && el.id !== 'setup' ? 1 : 0;
-    const max = el.id === 'cap' ? 10000000 : 999999999;
+    const min = el.id === 'classes' || (unit === '초' && el.id !== 'setup') ? 1 : 0;
+    const max = el.id === 'classes' ? 999 : el.id === 'cap' ? 10000000 : 999999999;
     const value = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(raw)
       ? Number(raw.replaceAll(',', '')) : NaN;
     const valid = Number.isInteger(value) && value >= min && value <= max;
@@ -59,7 +59,7 @@
         data.date = issue ? '' : el.value;
         paper.date.textContent = issue ? '입력 오류' : data.date || '미정';
       } else if (id === 'known') {
-        el.disabled = !data.cap || data.minimum === null || !data.profit;
+        el.disabled = !!budgetIssue(data) || data.minimum === null || !data.profit;
         if (el.disabled) el.checked = false;
         data.known = el.checked;
         paper.known.textContent = el.checked ? '비용 확인 및 손익 계산 완료' : '비용 확인 또는 손익 계산 필요';
@@ -69,6 +69,17 @@
       }
     }
     return data;
+  }
+
+  // 한 반의 예산과 세금 포함액은 손익표의 학원당 이용료로 환산하지 않는다.
+  function budgetIssue(d) {
+    if (!d.scope) return ['기록지의 금액이 한 반 예산인지 학원 전체 예산인지 확인하세요.', 'scope'];
+    if (d.scope !== 'academy') return ['한 반 예산만으로는 비교할 수 없습니다. 학원 전체 월 상한을 확인한 뒤 범위와 금액을 다시 입력하세요.', 'scope'];
+    if (!d.classes) return ['학원 전체 예산으로 이용할 반이 몇 개인지 확인하세요.', 'classes'];
+    if (!d.tax) return ['예산에 세금이 포함됐는지 확인하세요.', 'tax'];
+    if (d.tax !== 'excluded') return ['세금을 제외한 월 상한을 다시 확인하고, 세금 별도와 해당 금액을 입력하세요.', 'tax'];
+    if (!d.cap) return ['예산 결정자가 확인한 월 상한이 0원보다 커야 합니다.', 'cap'];
+    return null;
   }
 
   function decision(d, a, b, net) {
@@ -101,7 +112,8 @@
     stages.reuse = '조건 충족';
 
     stages.price = '보류';
-    if (d.cap === null || d.cap === 0) return result('가격 검토 보류', '예산 결정자가 확인한 월 상한이 0원보다 커야 합니다.', 'cap');
+    const issue = budgetIssue(d);
+    if (issue) return result('가격 검토 보류', ...issue);
     if (d.minimum === null) return result('가격 검토 보류', '한 달 손익표에서 유료 학원 1곳의 최소 가격을 확인하세요.', 'minimum');
     if (!d.profit) return result('가격 검토 보류', '월 상한으로 계산한 학원당 기여이익을 확인하세요.', 'profit');
     if (!d.known) return result('가격 검토 보류', '지원 비용과 수수료를 확인한 뒤, 입력한 월 상한으로 계산했는지 표시하세요.', 'known');
@@ -143,7 +155,8 @@
   $('demo').onclick = () => {
     const example = {
       errors: '0', goal: '120', setup: '60', oldA: '420', newA: '300', newB: '300', oldB: '390',
-      solo: 'alone', date: '2027-04-17', step: 'grade', cap: '49,000', minimum: '41,000',
+      solo: 'alone', date: '2027-04-17', step: 'grade', scope: 'academy', classes: '3',
+      tax: 'excluded', cap: '49,000', minimum: '41,000',
       profit: 'positive', known: true
     };
     const values = actual || example;
@@ -160,8 +173,9 @@
   };
   form.onsubmit = event => event.preventDefault();
   form.oninput = event => {
-    if (event.target.id === 'cap') $('profit').value = '';
-    if (['cap', 'minimum', 'profit'].includes(event.target.id)) $('known').checked = false;
+    const changed = event.target.id;
+    if (['scope', 'classes', 'tax', 'cap'].includes(changed)) $('profit').value = '';
+    if (changed === 'profit' || changed === 'minimum') $('known').checked = false;
     render();
   };
   window.addEventListener('beforeprint', render);

@@ -232,6 +232,25 @@ async function ungraded(page, check) {
   await check('원래 성적·메모 복구');
 }
 
+async function retests(page, check, graded) {
+  const panel = page.locator('#acfollow + #acmany');
+  await panel.locator(':scope > summary').click();
+  const first = panel.locator('#acmany-base');
+  assert.equal(await first.inputValue(), '', '새 성적표에 이전 선택이 남지 않음');
+  await first.selectOption(await first.getByRole('option', { name: /1주차/ }).getAttribute('value'));
+  await panel.locator('#acmany-all').click();
+  await panel.getByRole('button', { name: '재시험 2개 비교하기' }).click();
+  const report = panel.locator('#acmany-report');
+  await report.getByText('보강할 유형').waitFor();
+  assert.match(await report.getByRole('status').innerText(), /비교 7명.*제외 1명/);
+  const row = name => report.locator('li').filter({ hasText: name });
+  assert.match(await row(names[1]).innerText(), graded ? /어법 · 5\/5 → 4\/5/ : /어법 · 5\/5 → 5\/5/);
+  assert.match(await row(names[4]).innerText(), /2주차 모의고사/);
+  await report.getByText('비교에서 제외한 학생 1명').click();
+  assert.match(await row(names[7]).innerText(), /본시험 기록 없음/);
+  await check(graded ? '사진 교정 반영 후 재시험 비교' : '원래 재시험 성적 복구');
+}
+
 async function followup(page, check, inspect) {
   await page.locator('#acfollow > summary').click();
   await page.locator('#acf-slips:enabled').waitFor();
@@ -251,7 +270,7 @@ async function followup(page, check, inspect) {
     assert.equal(printed.split(key).length - 1, 4, '각 복습지에 교사용 화면과 같은 대조 기호');
     assert.deepEqual(printed.match(/학생\d{2}/g), ['학생02', '학생04', '학생06', '학생08']);
     for (const name of names) assert.ok(!printed.includes(name), '복습지에 학생 이름 제외');
-    assert.doesNotMatch(printed, /학부모|성적표|점수|연락처|demo-|\d+점/);
+    assert.doesNotMatch(printed, /학부모|성적표|점수|연락처|demo-|\d+점|여러재시험|보강할유형|본시험기록없음/);
   } finally {
     await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => dispatchEvent(new Event('afterprint')));
@@ -275,10 +294,12 @@ try {
       const original = await fresh(page, check);
       const reset = async () => assert.deepEqual(await fresh(page, check), original, '원래 판독값 복구');
       await grade(page, check);
+      await retests(page, check, true);
       await report(page, check, inspect);
       await visit(true);
       await reset();
       await ungraded(page, check);
+      await retests(page, check, false);
       await followup(page, check, inspect);
       await page.click('[data-demotab=scan]');
       await page.click('#acscansave');
@@ -288,6 +309,7 @@ try {
       await page.click('#acback');
       await page.locator('#guide[open]').waitFor();
       assert.match(await page.locator('#guide').innerText(), /가상/);
+      assert.match(await page.locator('#guide').innerText(), /여러 재시험 모아 보기.*1주차.*전체 선택/);
       await check('파일 안 안내');
       await page.click('#guide-close');
       assert.equal(await page.locator('#guide').isVisible(), false);
@@ -302,7 +324,7 @@ try {
       await reset();
       await ungraded(page, check);
       assert.equal(count(), 3, '최초 열기·처음부터·새로고침만 허용');
-      console.log(width + 'px 오프라인 사진 판독·교정, 성적표, 복습지 4장과 상담표 A4 인쇄, 초기화, 외부 요청·저장 없음 통과');
+      console.log(width + 'px 오프라인 사진 판독·교정, 성적표와 재시험 비교, 복습지 4장과 상담표 A4 인쇄, 초기화, 외부 요청·저장 없음 통과');
     } finally { await ctx.close(); }
   }
 } finally { await browser.close(); }

@@ -215,7 +215,8 @@ function resumeRun(notify) {
   }, 1500);
 }
 resumeRun(true);
-render();
+// 공개 화면의 클릭 기록 없이도 로그인한 계정과 이어 볼 시험은 바로 엽니다.
+render(location.hash.slice(1) || (acct.signedIn() || acct.leftover() || S.run ? homeOf() : undefined));
 paintGradeRecoveries();
 const inExam = () => view() === 'exam' || view() === 'score';
 // 채점 입력은 입력할 때마다 저장합니다. 이미 채점한 결과 탭은 새 시험의 저장본을 건드리지 않습니다.
@@ -258,6 +259,8 @@ if ('serviceWorker' in navigator) {
   // 인증 도중 업데이트가 도착해도 입력 중인 정보는 이 화면을 떠날 때까지 유지합니다.
   const editingAccount = () => view() === 'account' && [...document.querySelectorAll('#auth input, #newpw input')].some(el =>
     el.type === 'checkbox' ? el.checked : el.type !== 'radio' && !!el.value);
+  // 로그인·과목 선택·예시 반을 보고 있을 때는 다른 탭의 갱신 요청도 잠시 미룹니다.
+  const atEntry = () => document.visibilityState === 'visible' && ['account', 'setup', 'workbook', 'acdemo'].includes(view());
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
@@ -268,7 +271,7 @@ if ('serviceWorker' in navigator) {
       // 캐시 갱신과 새 워커가 겹치면 새로고침부터 하지 않습니다.
       // 지금 문서가 교체 요청에 응답한 뒤 controllerchange에서 한 번만 다시 엽니다.
       if (!activated && registration?.waiting) {
-        registration.waiting.postMessage({ type: 'md-check-update' });
+        registration.waiting.postMessage({ type: 'md-check-update', afterTask: true });
         return;
       }
       return reloadNow();
@@ -282,8 +285,9 @@ if ('serviceWorker' in navigator) {
   try { if (sessionStorage.getItem('md.updated')) { sessionStorage.removeItem('md.updated'); setTimeout(() => toast('새 버전으로 업데이트되었습니다.'), 300); } } catch {}
   navigator.serviceWorker.register('sw.js').then(r => {
     registration = r;
-    const activate = () => { if (!inProgress()) r.waiting?.postMessage({ type: 'md-check-update' }); };
-    const check = () => { activate(); r.update?.().catch(() => {}); };
+    // 돌아온 순간에는 새 파일만 확인합니다. 작업이 끝나거나 탭을 떠날 때 교체합니다.
+    const activate = () => { if (!inProgress() && !atEntry()) r.waiting?.postMessage({ type: 'md-check-update', afterTask: true }); };
+    const check = () => { r.update?.().catch(() => {}); };
     check();
     window.addEventListener('hashchange', activate);
     window.addEventListener('md-local-saved', () => {
@@ -291,14 +295,14 @@ if ('serviceWorker' in navigator) {
       if (registration?.waiting) activate();
       else if (pending) reloadNow();
     });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); else activate(); });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener?.('controllerchange', () => {
     if (controlled) apply(true);
     controlled = true;
   });
   navigator.serviceWorker.addEventListener?.('message', e => {
-    if (e.data?.type === 'md-update-ready') e.ports?.[0]?.postMessage(!inProgress());
+    if (e.data?.type === 'md-update-ready') e.ports?.[0]?.postMessage(!inProgress() && !(e.data.keepEntry && atEntry()));
     if (e.data?.type === 'md-updated') apply();
   });
 }

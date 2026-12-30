@@ -60,6 +60,7 @@ tbody+tbody { border-top:1.1pt solid var(--ink) }
 .help { flex:1; margin-left:7mm }
 .reason { margin-left:6mm }
 .choices { column-gap:7mm }
+.basis p { column-gap:3mm }
 .budget { border-top:.8pt solid var(--rule); font-weight:700; padding-top:2.5mm; margin:2mm 0 .8mm }
 footer { border-top:1.15pt solid var(--ink); padding-top:2.3mm; margin-top:3.7mm }
 @media screen and (max-width:795px) {
@@ -74,6 +75,7 @@ footer { border-top:1.15pt solid var(--ink); padding-top:2.3mm; margin-top:3.7mm
   .row,.row p,.equation { row-gap:.45rem; padding-block:.35rem }
   .halves { grid-template-columns:minmax(0,1fr); gap:0 }
   .checks,.choices { flex-direction:column; align-items:stretch; gap:.6rem }
+  .basis p { gap:.5rem 1rem }
   .help { margin:0; flex:auto }
   .equation { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem }
   .equation span { display:flex; align-items:baseline; gap:.35em; white-space:normal }
@@ -103,6 +105,8 @@ footer { border-top:1.15pt solid var(--ink); padding-top:2.3mm; margin-top:3.7mm
   main { width:100%; padding:0; margin:0 }
   .screen { display:none }
   .row,.equation { min-height:max(8.4mm,2.18ic) }
+  .budget { margin:1mm 0 0; padding-top:1.7mm }
+  footer { margin-top:2mm; padding-top:1.8mm }
   tbody td { height:max(9mm,2.36ic) }
   i { min-width:3.6ic }
   i.short { min-width:2.6ic }

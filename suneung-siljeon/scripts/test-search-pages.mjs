@@ -255,6 +255,8 @@ for (const label of ['틀린 번호만 고르기']) assert.ok(hand.includes(labe
   assert.match(intro.match(/<section class="hero"[\s\S]*?<\/section>/)[0], /<a class="btn go" href="\.\/#setup" data-app>모의고사 시작<\/a>[\s\S]*href="academy\.html"/);
   const og = intro.match(/property="og:image" content="([^"]+)"/)[1]; assert.deepEqual(jpgSize(og.slice(BASE.length)), [1200, 630]); assert.ok(intro.includes('og:image:width" content="1200"') && intro.includes('og:image:height" content="630"') && read('index.html').includes(og));
   // 질문의 숫자와 이름은 앱과 같습니다.
+  assert.match(intro, /글자를 선택할 수 있는 PDF\(60MB까지\)는 이 기기에서 읽습니다\..*파일은 전송하지 않습니다\./);
+  assert.match(intro, /스캔한 정답표는.*전송에 동의하면 OpenAI로 보냅니다\..*1회/);
   const file = read('js/exam/score-file.js'); assert.match(file, /6장까지[\s\S]*3MB 미만/); assert.match(intro, /사진\(6장까지\)이나 PDF\(3MB 미만\)/);
   assert.ok(intro.includes(`하루 ${read('js/services/ai.js').match(/AI_LIMIT = (\d+)/)[1]}회까지`)); assert.match(intro, /‘시계·방송만’/);
 }

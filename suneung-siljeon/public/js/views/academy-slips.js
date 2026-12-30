@@ -5,10 +5,11 @@ const compact = value => value.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').
 const privateText = /@|(?:\d+(?:\.\d+)?)\s*(?:점|등급|%|\/\s*\d+)|(?:전화|연락처|점수|성명)\s*[:：]/u;
 const ROWS = 4;
 
-// 학생 번호는 현재 명단 순서입니다. 같은 반·두 시험·명단 순서에서만 같은 대조 기호가 나옵니다.
-// 이름과 연락처를 쓰지 않고, 인쇄물에는 내부 식별자 대신 짧은 기호만 남깁니다.
-export async function checkMark(st, first, next) {
-  const source = [first.org_id, first.class_id, first.id, next.id, st.map(s => s.id)];
+// 명단 순서로 학생 번호를 구분하고, 사진을 다시 채점해 문항이 바뀐 복습표도 구분합니다.
+// 이름·연락처·원본 답안 대신 확인표와 복습표에 실제로 나오는 내용만 추가합니다.
+export async function checkMark(st, first, next, dates, { subject, count, withheld, groups, slips }) {
+  const source = [first.org_id, first.class_id, first.id, next.id, st.map(s => s.id),
+    dates.get(first), dates.get(next), subject, count, withheld, groups, slips];
   const data = new TextEncoder().encode(JSON.stringify(source));
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

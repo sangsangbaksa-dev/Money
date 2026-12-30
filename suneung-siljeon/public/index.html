@@ -44,9 +44,23 @@
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<!-- 처음 온 사람은 소개 페이지부터 (설치한 앱·기록 있는 사람은 바로 앱) -->
-<script>try{if(!location.hash&&!/(?:^|[?&])(?:code|token_hash|error|practice|auth)=/.test(location.search)&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('md.seenWelcome')&&!localStorage.getItem('md.records'))window.toIntro=1,location.replace('intro.html')}catch(e){}</script>
-<!-- preload (check.mjs --fix가 씀) --><script>window.toIntro||'config core/csv core/entry core/motion core/origin-move core/router core/state core/store core/theme core/ui core/util domain/answer-key domain/cardquiz domain/course domain/data domain/migrate domain/model domain/photo domain/workbook exam/candidate exam/coach exam/draft exam/grade-commit exam/guard exam/ink exam/namegrid exam/next-date exam/omr exam/omr-form exam/omr-view exam/paperfiles exam/reflect exam/resume exam/scan exam/scan-manual exam/score exam/score-file exam/score-input exam/session exam/setup exam/timed-paper exam/timing lib/account lib/account-task lib/analysis-record-import lib/backup-data lib/broadcast lib/calendar-day lib/clean-record lib/consult-data lib/custom-exam lib/device-db lib/exam-audio lib/exam-record lib/exam-recordings lib/merge-kv lib/merge-record lib/noise lib/noise-effects lib/noise-synth lib/note-memo-recovery lib/note-record lib/paper lib/pomo-clock lib/practice-items lib/practice-voice lib/record-diagnostics lib/recording-fingerprints lib/study-ledger lib/sync-kv lib/timed-paper lib/workbook lib/workbook-key lib/workbook-paper lib/workbook-return lib/workbook-sample services/ai services/ai-notice services/broadcast-panel services/device services/followup services/noise-mixer services/sound views/account views/account-settings views/ai-hub views/card-library views/card-quiz views/cards views/consult-paper views/consult-sheet views/course views/exam-compare views/feat/ai views/feat/ai2 views/feat/exam views/feat/exam2 views/feat/learn views/feat/life views/feat/life2 views/feat/study views/feat/study2 views/feat/study3 views/feat/weekly views/goals views/home views/lap-compare views/noise views/note-paper views/notes views/photo views/plus views/print views/records views/report views/study views/tools views/welcome views/workbook views/workbook-add views/workbook-entry views/workbook-focus views/workbook-key views/workbook-mark views/workbook-original views/workbook-paper views/workbook-retest views/workbook-return views/workbook-solve views/workbook-verify widgets/mascot3d widgets/proctor widgets/stats widgets/stats-parts widgets/watch'.split(' ').forEach(f=>{const l=document.createElement('link');l.rel='modulepreload';l.href='js/'+f+'.js';document.head.append(l)})</script><!-- /preload -->
+<script>
+  // 이전 버전은 가입 화면을 열기만 해도 방문 표시를 남겼습니다. 웹에서는 그 표시만으로 체험을 건너뛰지 않습니다.
+  (function () {
+    if (location.hash || /(?:^|[?&])(?:code|token_hash|error|practice|auth)=/.test(location.search) ||
+        matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+    const memberApp = document.documentElement.hasAttribute('data-member-app');
+    try {
+      if ('md.owner' in localStorage || 'md.examRun' in localStorage) return;
+      const records = localStorage.getItem('md.records');
+      if (records && records !== '[]' && records !== 'null') return;
+      if (!memberApp && localStorage.getItem('md.seenWelcome')) return;
+    } catch { if (!memberApp) return; }
+    window.toIntro = 1;
+    location.replace('intro.html');
+  })();
+</script>
+<!-- preload (check.mjs --fix가 씀) --><script>window.toIntro||'config core/csv core/entry core/motion core/origin-move core/router core/state core/store core/theme core/ui core/util domain/answer-key domain/cardquiz domain/course domain/data domain/migrate domain/model domain/photo domain/workbook exam/candidate exam/coach exam/draft exam/grade-commit exam/guard exam/ink exam/key-page exam/local-key exam/namegrid exam/next-date exam/omr exam/omr-form exam/omr-view exam/paper-marks exam/paperfiles exam/reflect exam/resume exam/scan exam/scan-manual exam/score exam/score-file exam/score-input exam/session exam/setup exam/timed-paper exam/timing lib/account lib/account-task lib/analysis-record-import lib/backup-data lib/broadcast lib/calendar-day lib/clean-record lib/consult-data lib/custom-exam lib/device-db lib/exam-audio lib/exam-record lib/exam-recordings lib/merge-kv lib/merge-record lib/noise lib/noise-effects lib/noise-synth lib/note-memo-recovery lib/note-record lib/paper lib/pomo-clock lib/practice-items lib/practice-voice lib/record-diagnostics lib/recording-fingerprints lib/study-ledger lib/sync-kv lib/timed-paper lib/workbook lib/workbook-key lib/workbook-paper lib/workbook-return lib/workbook-sample services/ai services/ai-notice services/broadcast-panel services/device services/followup services/noise-mixer services/sound views/account views/account-settings views/ai-hub views/card-library views/card-quiz views/cards views/consult-paper views/consult-sheet views/course views/exam-compare views/feat/ai views/feat/ai2 views/feat/exam views/feat/exam2 views/feat/learn views/feat/life views/feat/life2 views/feat/study views/feat/study2 views/feat/study3 views/feat/weekly views/goals views/home views/lap-compare views/noise views/note-paper views/notes views/photo views/plus views/print views/records views/report views/study views/tools views/welcome views/workbook views/workbook-add views/workbook-entry views/workbook-focus views/workbook-key views/workbook-mark views/workbook-original views/workbook-paper views/workbook-retest views/workbook-return views/workbook-solve views/workbook-verify widgets/mascot3d widgets/proctor widgets/stats widgets/stats-parts widgets/watch'.split(' ').forEach(f=>{const l=document.createElement('link');l.rel='modulepreload';l.href='js/'+f+'.js';document.head.append(l)})</script><!-- /preload -->
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="css/exam.css">
 <link rel="stylesheet" href="css/stats.css">
@@ -67,6 +81,8 @@
 <link rel="stylesheet" href="css/exam-stage.css">
 <link rel="stylesheet" href="css/timed-paper.css">
 <link rel="stylesheet" href="css/note-paper.css">
+<link rel="stylesheet" href="css/key-page.css">
+<link rel="stylesheet" href="css/paper-marks.css">
 <link rel="stylesheet" href="css/sound-studio.css">
 <link rel="stylesheet" href="css/broadcast.css">
 <link rel="stylesheet" href="css/learn-home.css">

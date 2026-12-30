@@ -229,7 +229,9 @@ export function score() {
   };
   resetKey = bindBulk({ ...args, input: $('#paste'), target: key, includePoints: true, setWarning: warn('key'), restoredSeen: draft?.bulkSeen?.key, restoredRaw: draft?.bulkRaw?.key, onRead: read('key') });
   resetMine = paper ? bindBulk({ ...args, input: $('#mine'), target: mine, msg: $('#minemsg'), includePoints: false, setWarning: warn('mine'), restoredSeen: draft?.bulkSeen?.mine, restoredRaw: draft?.bulkRaw?.mine, onRead: read('mine') }) : null;
-  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice, guard: gradeEditGuard, fill: text => { resetKey.apply(text); return std(); } });
+  if (!sess.ce) bindKeySource({ spec, other, title: sess.title, choice: sess.choice,
+    questionKey:sess.key, form:paper ? null : sess.marks?.form, current:() => ({key,pts}),
+    guard: gradeEditGuard, fill: text => { resetKey.apply(text); return std(); } });
   paintLayout();
   if (paper) repad = bindPad({ spec, mine, changed: q => { const el = $(`#kt [data-m="${q}"]`); if (el) el.value = mine[q]; checked('mine'); remember(); } });
   $('#layoutswap').onclick = () => {

@@ -1,0 +1,34 @@
+/* 실전 채점 · 기기에서 여는 정답표 */
+#key-send,.keysrc .k-local,.k-local .kl-check{display:grid;gap:11px;min-width:0}
+#key-send[hidden],.k-local [hidden],.keysrc .k-local[hidden]{display:none!important}
+#key-send{gap:10px}
+.k-local{container-type:inline-size}
+.k-local [data-kl-pick].link{padding:0;min-height:38px;justify-self:start}
+.k-local [data-kl-ai]{border-top:1px solid var(--line);padding:10px 0 2px;text-align:left}
+.k-local label{margin:0}
+.k-local p{overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+.k-local button,.k-local summary{font-size:15px;min-height:44px;white-space:normal;line-height:1.5;word-break:keep-all}
+.k-local .kl-pages,.k-local .kl-pages label,.kl-check>div,.k-local .kl-ok{display:flex;align-items:center;gap:7px 11px;flex-wrap:wrap}
+.k-local .kl-pages label{font-size:14px;gap:6px}
+.k-local .kl-pages input{width:62px;min-width:0;height:44px;padding:8px;margin:0;text-align:center}
+.k-local .kl-pages .btn{padding-inline:11px}
+.k-local .kl-info{outline-offset:3px;scroll-margin-top:16px;font-size:17px;color:var(--acctx);font-weight:650}
+.k-local .kl-check details{min-width:0}
+.k-local .kl-notice{color:var(--ink);font-weight:600}
+.k-local .kl-ok{flex-wrap:nowrap;min-height:44px;font-size:14px;line-height:1.5;cursor:pointer}
+.k-local .kl-ok input{flex:none;appearance:auto;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--accbtn)}
+.k-local summary{cursor:pointer;min-height:40px;padding-block:8px;font-weight:600}
+.k-local ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));list-style:none;gap:1px;padding:1px;margin:0;border-radius:6px;background:var(--line);font-variant-numeric:tabular-nums}
+.k-local li{display:grid;place-content:center;gap:1px;padding:6px 2px;text-align:center;background:var(--card);color:var(--ink);font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.k-local li small{font-size:12px;color:var(--ink2)}
+.k-local .kl-changed{background:var(--soft);color:var(--acctx)}
+.k-local [data-kl-stop]{padding-inline:10px}
+@container (min-width:610px){.k-local ol{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@container (max-width:254px){.k-local ol{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 작은 화면에서도 연결 상태가 정답과 배점 위에 떠 있지 않게 합니다. */
+@media screen and (max-width:999px){
+  body.offline[data-view=score]:has(#app>.head>div:empty) #tabs::before{content:none}
+  body.offline[data-view=score] #app>.head>div:empty::after{
+    content:"오프라인";display:inline-block;color:var(--ink2);font-size:12px;font-weight:600;white-space:nowrap
+  }
+}

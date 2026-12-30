@@ -127,6 +127,47 @@ const signal = (p, event, kind) => p.evaluate(([e, k]) => {
 }, [event, kind]);
 const view = (p, name) => p.waitForFunction(v => document.body.dataset.view === v && location.hash === '#' + v, name);
 const selected = p => p.locator('#auth [aria-selected=true]').getAttribute('data-mode');
+for (const build of ['web','netlify']) {
+  check(build + ' · 가입을 마치지 않았다면 다음 방문에도 공개 체험으로', '#account', { build }, async p => {
+    await p.goto(base + '/intro.html');
+    await p.click('.actions [href="./#setup"]');
+    await view(p, 'account');
+    assert.equal(await p.evaluate(() => localStorage.getItem('md.seenWelcome')), null);
+    const tab = await p.context().newPage();
+    await tab.addInitScript(fixture, {});
+    for (const previous of [false, true]) {
+      if (previous) await p.evaluate(() => {
+        localStorage.setItem('md.seenWelcome', 'true');
+        localStorage.setItem('md.records', '[]');
+      });
+      await tab.goto(base + '/');
+      await tab.waitForURL('**/intro.html');
+      await tab.waitForSelector('a[href="paper-trial.html"]');
+      assert.equal(await tab.locator('#auth').count(), 0);
+    }
+    await tab.goto(base + '/?practice=kor&omr=pdf#setup');
+    await view(tab, 'account');
+    assert.equal(new URL(tab.url()).search, '?practice=kor&omr=pdf');
+    await tab.goto(base + '/?auth=login#home');
+    await view(tab, 'account');
+    assert.equal(await selected(tab), 'in');
+    await tab.goto(base + '/?code=fixture');
+    assert.equal(new URL(tab.url()).pathname, '/');
+  });
+}
+for (const kind of ['student','academy']) {
+  check(kind + ' · 체험 클릭 없이도 로그인한 계정은 학습 홈으로 복귀', '#home',
+    { build:'web', cached:kind, session:kind }, async p => {
+      await p.waitForFunction(() => 'md.owner' in localStorage);
+      await p.evaluate(() => {
+        localStorage.removeItem('md.seenWelcome');
+        localStorage.removeItem('md.records');
+      });
+      await p.goto(base + '/');
+      await p.waitForSelector('body[data-view=' + (kind === 'student' ? 'home' : 'academy') + ']');
+      assert.equal(new URL(p.url()).pathname, '/');
+    });
+}
 check('저장된 로그인 확인 전후에 홈을 통째로 숨기지 않음', '#home', {
   cached: 'student', session: 'student', motion: true
 }, async p => {

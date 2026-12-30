@@ -1,9 +1,5 @@
-// 소개와 시간표는 공개 문서입니다. 연습 앱으로 넘어갈 때만 방문 표시를 남깁니다.
+// 공개 화면에서 가입을 열어 보기만 한 사람의 다음 방문 경로는 바꾸지 않습니다.
 export function publicPage(busy = () => false) {
-  document.addEventListener('click', e => {
-    if (!e.target.closest('[data-app]')) return;
-    try { localStorage.setItem('md.seenWelcome', 'true'); } catch {}
-  });
   if (!('serviceWorker' in navigator)) return () => {};
   // 다른 탭이 이미 설치된 버전을 바꿔도 되는지 물으면 체험과 소리를 먼저 보장합니다.
   const sw = navigator.serviceWorker;

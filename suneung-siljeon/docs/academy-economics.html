@@ -23,6 +23,7 @@
   <form id="conditions" autocomplete="off" novalidate>
     <fieldset>
       <legend id="assumptions" tabindex="-1">한 달 이용 조건</legend>
+      <p id="price-basis" class="lead">이용료는 학원 한 곳의 한 달 총액으로, 세금을 제외한 금액입니다. 실측표와 비교할 때는 유료 학원 수에 1을 입력하세요. 확인 전인 비용은 비워 두세요.</p>
       <div class="grid terms">
         <div class="field">
           <label id="count-label" for="count">유료 학원 수</label>
@@ -38,7 +39,7 @@
         </div>
         <div class="field">
           <label id="price-label" for="price">유료 학원당 이용료</label>
-          <div class="input"><input id="price" inputmode="numeric" data-max="10000000" required aria-labelledby="price-label price-unit" aria-describedby="price-error"><span id="price-unit">원</span></div>
+          <div class="input"><input id="price" inputmode="numeric" data-max="10000000" required aria-labelledby="price-label price-unit" aria-describedby="price-basis price-error"><span id="price-unit">원</span></div>
           <span class="paper" id="price-value"></span>
           <span class="error" id="price-error" hidden></span>
         </div>

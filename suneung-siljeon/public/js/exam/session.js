@@ -19,6 +19,7 @@ import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
 import { attachTimedPdf } from '../lib/timed-paper.js';
 import { showTimedPaper } from './timed-paper.js';
+import { bindPaperMarks } from './paper-marks.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
 import { bindDraftWarning, draftWarningMarkup, isCurrent, newRecordId, startOwner } from './draft.js';
@@ -277,8 +278,15 @@ export function exam(scheduledStart) {
   if (digital && (!tr || sess.tx || sun)) renderOMR($('#omr'), sess, S.run.mode);
   if (digital && tr && !sess.tx && sun) $('#strip')?.before($('#omr'));
   S.paperView?.destroy(); S.paperView = null; document.body.classList.toggle('haspaper', paperOn);
+  let paintPaperMarks;
   if (paperOn) {
-    const setPane = (v, persist = false) => { sess.pane = v; app.dataset.pane = v; $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); }); if (persist) saveRun(true); };
+    const setPane = (v, persist = false) => {
+      sess.pane = v; app.dataset.pane = v;
+      $$('.pvtoggle [data-pane]').forEach(b => { b.classList.toggle('on', b.dataset.pane === v); b.setAttribute('aria-pressed', b.dataset.pane === v); });
+      paintPaperMarks?.();
+      if (v==='paper') S.paperView?.fitWidth?.();
+      if (persist) saveRun(true);
+    };
     setPane(sess.pane || 'paper');
     $('.pvtoggle').onclick = e => { const b = e.target.closest('[data-pane]'); if (b) setPane(b.dataset.pane, true); };
     const pv = $('#pv');
@@ -295,8 +303,16 @@ export function exam(scheduledStart) {
     const currentPaper = () => pv.isConnected && S.run?.queue[S.run.i] === sess && isCurrent();
     const mount = rec => mountPaper(pv, rec, sess.ink ||= {}, {
       onInk: () => { if (currentPaper()) saveRun(true); }
-    }).then(v => { if (currentPaper()) S.paperView = v; else v.destroy(); });
-    if (timed) void showTimedPaper(pv, sess, { current:currentPaper, mount, fallback:paperFailed, save:()=>saveRun(true), fresh });
+    }).then(v => {
+      if (!currentPaper()) return v.destroy();
+      S.paperView = v;
+      if (timed) paintPaperMarks = bindPaperMarks(pv, sess, () => setPane('ans', true));
+      v.fitWidth();
+    });
+    if (timed) {
+      pv.parentElement.classList.add('pm-sheet');
+      void showTimedPaper(pv, sess, { current:currentPaper, mount, fallback:paperFailed, save:()=>saveRun(true), fresh });
+    }
     else loadPaper(sess.ce.id).then(rec => {
       if (!pv.isConnected) return;
       if (!rec) { paperFailed(NOPAPER, '이 기기에 시험지 파일이 없습니다. 답안지는 계속 사용할 수 있습니다.'); return; }
@@ -490,6 +506,7 @@ export function exam(scheduledStart) {
     // 재생 직후 새로고침해도 같은 안내가 다시 울리지 않도록 먼저 남겨요.
     if (current) saveRun(true);
     settleTapes(sess, Math.min(Date.now(), sess.t0 + total * 1000));
+    paintPaperMarks?.();
     if (left <= 0) {
       if (current?.id === 'end') say(current); else silence();
       finishSession(); return;

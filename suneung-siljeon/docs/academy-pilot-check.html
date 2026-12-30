@@ -94,11 +94,28 @@
       </fieldset>
       <fieldset>
         <legend>한 달 예산과 비용</legend>
-        <p class="explain">예산 결정자가 답한 월 상한을 <a href="academy-economics.html" target="_blank" rel="noopener">한 달 손익표</a>의 이용료로 넣고, 유료 학원 1곳 기준으로 계산하세요. 월 상한이 바뀌면 기여이익을 다시 선택합니다.</p>
+        <p class="explain" id="basis-note">학원 전체가 한 달에 쓸 수 있는 금액을 예산 결정자에게 확인하세요. 한 반 예산에 반 수를 곱하거나 세금을 임의로 빼지 마세요.</p>
         <div class="row">
-          <label for="cap">학원에서 쓸 수 있는 월 상한</label>
+          <label for="scope">예산 범위</label>
+          <div><select id="scope" aria-describedby="basis-note">
+            <option value="">미확인</option><option value="class">한 반</option><option value="academy">학원 전체</option>
+          </select></div>
+        </div>
+        <div class="row">
+          <label for="classes">학원 전체 대상 반 수</label>
+          <div class="number"><input id="classes" inputmode="numeric"><span>개 반</span></div>
+        </div>
+        <div class="row">
+          <label for="tax">세금 기준</label>
+          <div><select id="tax" aria-describedby="basis-note">
+            <option value="">미정</option><option value="included">세금 포함</option><option value="excluded">세금 별도</option>
+          </select></div>
+        </div>
+        <div class="row">
+          <label for="cap">확인한 월 상한</label>
           <div class="number"><input id="cap" inputmode="numeric"><span>원</span></div>
         </div>
+        <p class="explain">학원 전체의 세금 제외 금액으로 <a href="academy-economics.html" target="_blank" rel="noopener">한 달 손익표</a>에서 유료 학원 1곳의 손익을 계산하세요. 모르는 비용은 비워 두세요.</p>
         <div class="row">
           <label for="minimum">손익표의 학원당 최소 가격</label>
           <div class="number"><input id="minimum" inputmode="numeric"><span>원</span></div>
@@ -110,7 +127,7 @@
             <option value="zero">0원</option><option value="negative">0원 미만</option>
           </select></div>
         </div>
-        <label class="check"><input type="checkbox" id="known"><span>지원 인건비와 수수료 등 비용을 확인하고 이 예산으로 손익을 계산했습니다.</span></label>
+        <label class="check"><input type="checkbox" id="known"><span>지원 인건비와 수수료 등 비용을 확인하고, 세금을 제외한 학원 전체 월 상한으로 손익을 계산했습니다.</span></label>
       </fieldset>
     </form>
     <aside aria-labelledby="decision">

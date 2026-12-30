@@ -62,13 +62,15 @@ try {
   assert.equal(await page.inputValue('#errors'), '2');
   assert.equal(await page.inputValue('#goal'), '311');
   assert.equal(await page.inputValue('#cap'), '');
+  for (const id of ['scope', 'tax', 'classes']) assert.equal(await page.inputValue('#' + id), '');
   assert.equal(await page.isChecked('#known'), false);
   assert.equal(await text('mode'), '직접 입력');
   await result('검증 중단');
 
   const complete = {
     errors: '0', goal: '60', setup: '30', oldA: '210', newA: '150', oldB: '130', newB: '100',
-    solo: 'alone', date: '2028-02-29', step: 'consult', cap: '50,000', minimum: '50000',
+    solo: 'alone', date: '2028-02-29', step: 'consult', scope: 'academy', classes: '4',
+    tax: 'excluded', cap: '50,000', minimum: '50000',
     profit: 'positive', known: true
   };
   const enter = async overrides => page.evaluate(values => {
@@ -89,6 +91,7 @@ try {
   await page.click('#demo');
   await result(pass);
   assert.equal(await page.inputValue('#date'), complete.date);
+  assert.equal(await page.inputValue('#classes'), complete.classes);
   assert.equal(await page.isChecked('#known'), true);
 
   const hold = '재사용 판단 보류';
@@ -110,6 +113,14 @@ try {
     [{ step: 'none' }, stop, 'step'],
     [{ step: 'prepare' }, pass],
     [{ step: 'all' }, pass],
+    [{ scope: '' }, price, 'scope'],
+    [{ scope: 'class', classes: '8', cap: '100,000' }, price, 'scope'],
+    [{ scope: 'class', classes: '1' }, price, 'scope'],
+    [{ classes: '' }, price, 'classes'],
+    [{ classes: '1' }, pass],
+    [{ classes: '999' }, pass],
+    [{ tax: '' }, price, 'tax'],
+    [{ tax: 'included', cap: '100,000' }, price, 'tax'],
     [{ cap: '' }, price, 'cap'],
     [{ cap: '0', minimum: '0' }, price, 'cap'],
     [{ minimum: '' }, price, 'minimum'],
@@ -130,11 +141,30 @@ try {
   }
   for (const [id, invalid] of [
     ['errors', '-1'], ['errors', '1e3'], ['goal', '0'], ['goal', '3.5'], ['oldA', '0'], ['newB', '0'],
-    ['setup', '-1'], ['cap', '500,00'], ['cap', '10,000,001'], ['minimum', '9'.repeat(80)]
+    ['setup', '-1'], ['classes', '0'], ['classes', '1.5'], ['classes', '1,000'],
+    ['cap', '500,00'], ['cap', '10,000,001'], ['minimum', '9'.repeat(80)]
   ]) {
     await enter({ [id]: invalid });
     assert.equal(await page.getAttribute('#' + id, 'aria-invalid'), 'true');
     assert.notEqual(await text('result'), pass);
+  }
+  // 단위나 세금 기준을 바꿔도 입력액은 그대로 두되 이전 손익 확인은 재사용하지 않는다.
+  for (const [id, value] of [['scope', 'class'], ['tax', 'included'], ['classes', '7']]) {
+    await enter({});
+    if (id === 'classes') await page.fill('#classes', value);
+    else await page.selectOption('#' + id, value);
+    await result(price);
+    assert.equal(await page.inputValue('#cap'), complete.cap);
+    assert.equal(await page.inputValue('#profit'), '');
+    assert.equal(await page.isChecked('#known'), false);
+    assert.equal(await page.isDisabled('#known'), true);
+    await page.selectOption('#profit', 'positive');
+    if (id !== 'classes') {
+      assert.equal(await page.isDisabled('#known'), true);
+      await page.selectOption('#' + id, complete[id]);
+      assert.equal(await page.inputValue('#profit'), '');
+      await result(price);
+    }
   }
   await enter({ setup: '100' });
   assert.equal(await text('net'), '10초 더 걸림');
@@ -174,8 +204,9 @@ try {
   assert.equal(await page.evaluate(() => window.printCalls), 1);
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
   assert.equal(await page.locator('input:visible,select:visible,button:visible').count(), 0);
-  assert.equal(await page.locator('#record .paper:visible').count(), 14);
+  assert.equal(await page.locator('#record .paper:visible').count(), 17);
   assert.match(await page.innerText('body'), /49,000원/);
+  for (const t of ['학원 전체', '3개 반', '세금 별도']) assert.ok((await page.innerText('body')).includes(t));
   assert.match(await page.innerText('body'), /가상 예시/);
   await print('example');
   await page.emulateMedia({ media: 'screen' });
@@ -183,7 +214,13 @@ try {
   await page.emulateMedia({ media: 'print' });
   assert.doesNotMatch(await page.innerText('body'), /가상 예시/);
   assert.match(await page.innerText('body'), /50,000원/);
+  assert.match(await page.innerText('body'), /4개 반/);
   await print('measured');
+  await enter({ scope: 'class', tax: 'included' });
+  await result(price);
+  assert.match(await page.innerText('body'), /한 반 예산/);
+  assert.match(await page.innerText('body'), /세금 포함/);
+  await print('incomparable');
   await enter({ errors: '2', setup: 'NOT-PRINTED', cap: 'NOT-PRINTED' });
   await result('검증 중단');
   assert.doesNotMatch(await page.innerText('body'), /NOT-PRINTED/);
@@ -194,7 +231,7 @@ try {
   await result('정확성 확인 필요');
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS 학원 도입 실측표 · 두 묶음 비교, 가격 조건, 가상 예시 분리, 화면 6종, A4 3종, 오프라인');
+  console.log('PASS 학원 도입 실측표 · 두 묶음 비교, 예산 범위와 세금, 가격 조건, 가상 예시 분리, 화면 6종, A4 4종, 오프라인');
 } finally {
   await browser.close();
 }

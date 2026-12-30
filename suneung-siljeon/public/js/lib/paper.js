@@ -383,10 +383,34 @@ export async function mountPaper(el, rec, ink, { onInk } = {}) {
   function setTool(t) { tool = t; el.dataset.tool = t; el.querySelectorAll('[data-t]').forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-pressed', x.dataset.t === t); }); }
   setTool(tool);
   // 확대·화면 크기 바뀜: 그려 둔 쪽만 다시 그리고, 나머지는 보일 때 그려요
-  function refresh() { layout().then(() => { if (!alive) return; pages.forEach((_, i) => { if (done[i] != null) { done[i] = ''; redraw(i); paint(i); } }); if (io) watch(); else pages.forEach((_, i) => paint(i)); }); }
-  let rt = null; const onResize = () => { clearTimeout(rt); rt = setTimeout(() => alive && refresh(), 200); };
+  let rt=null, revision=0;
+  function refresh(restore) {
+    const id=++revision;
+    layout().then(() => {
+      if (!alive || id!==revision) return;
+      if (box.clientWidth) restore?.();
+      pages.forEach((_, i) => { if (done[i] != null) { done[i] = ''; redraw(i); paint(i); } });
+      if (io) watch(); else pages.forEach((_, i) => paint(i));
+    });
+  }
+  // 답안지 탭 뒤에서 폭이 0인 동안은 원래 도구와 배율을 유지합니다.
+  // 다시 보이면 도구막대 아래에 걸쳐 있던 쪽의 같은 위치를 기준으로 맞춥니다.
+  function fitWidth() {
+    if (!alive || !box.clientWidth) return;
+    const old=parseFloat(pages[0]?.style.width);
+    if (!old || Math.abs(old-widthOf())<.01) return;
+    const left=box.scrollLeft/old, edge=()=>el.querySelector('.pvbar').getBoundingClientRect().bottom;
+    const top=edge(), page=el.scrollTop>0 && pages.find(p=>p.getBoundingClientRect().bottom>=top);
+    const offset=page && (top-page.getBoundingClientRect().top)/old;
+    refresh(()=>{
+      const width=parseFloat(pages[0].style.width);
+      box.scrollLeft=left*width;
+      if (page) el.scrollTop+=page.getBoundingClientRect().top-edge()+offset*width;
+    });
+  }
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(fitWidth, 200); };
   globalThis.addEventListener?.('resize', onResize);
-  return { n: pg.n, destroy() { finishInk(); alive = false; io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); globalThis.removeEventListener?.('blur', finishInk); document.removeEventListener('visibilitychange', hidden); pg.destroy(); } };
+  return { n: pg.n, fitWidth, destroy() { finishInk(); alive = false; clearTimeout(rt); io?.disconnect(); globalThis.removeEventListener?.('resize', onResize); globalThis.removeEventListener?.('blur', finishInk); document.removeEventListener('visibilitychange', hidden); pg.destroy(); } };
 }
 
 // ───── 인쇄용 이미지 (A4 세로 약 150dpi) ─────

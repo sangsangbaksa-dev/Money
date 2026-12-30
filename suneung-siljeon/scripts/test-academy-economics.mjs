@@ -22,6 +22,16 @@ async function enter(page, numbers) {
 }
 
 async function checkNumbers(page) {
+  assert.match(await page.getAttribute('#price', 'aria-describedby'), /price-basis/);
+  await enter(page, [1, 50000, 0, 0, 30, 20000, 1000, 30000]);
+  assert.deepEqual(await result(page), ['흑자 9,000원', '1곳', '41,000원']);
+  for (const id of ['minutes', 'hourly', 'variable', 'fixed', 'fee', 'refund']) {
+    const before = await page.inputValue('#' + id);
+    await page.fill('#' + id, '');
+    assert.deepEqual(await result(page), ['—', '—', '—'], id);
+    assert.equal(await page.innerText('#contribution-one'), '—');
+    await page.fill('#' + id, before);
+  }
   // 손익분기점 아래·위와 아주 작은 손실도 반올림한 금액으로 판정하면 안 됩니다.
   const cases = [
     [example, ['흑자 48,900원', '11곳', '45,578원'], /1곳 줄어도/],
@@ -192,6 +202,7 @@ async function checkPaper(page, pattern) {
   const text = await page.locator('body').innerText();
   assert.match(text, pattern);
   assert.match(text, /시범 운영은 무료/);
+  assert.match(text, /학원 한 곳의 한 달 총액.*세금을 제외/);
   assert.doesNotMatch(text, /TEST-NOT|계산 결과로 이동|손익 확인|내 입력으로 복귀|NaN|Infinity/);
   const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true, printBackground: true });
   assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
