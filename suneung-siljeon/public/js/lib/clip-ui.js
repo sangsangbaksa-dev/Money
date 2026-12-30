@@ -49,13 +49,24 @@ export function clipDialog(mode, fixed) {
           <button type="button" id="clip-find">번호 찾기</button>
           <button type="button" id="clip-add" class="clip-primary" disabled>선택 영역 담기</button>
         </div>
-        <p class="clip-detail" id="clip-scope"></p>
+        <p class="clip-detail" id="clip-search-hint"></p>
         <p class="clip-detail">이름과 정답은 제외하세요. 지문과 문제가 떨어져 있으면 같은 번호로 각각 담으세요.</p>
         <div class="clip-index">
           <h3 id="clip-count" aria-live="polite"></h3>
           <button type="button" id="clip-restore" class="clip-link" hidden>삭제 취소</button>
         </div>
         <div id="clip-list"></div>
+        <details id="clip-map">
+          <summary>문제 위치 저장·불러오기</summary>
+          <p>같은 PDF로 다시 만들 때 쓰는 위치표입니다. 문제 번호와 영역, 원본 확인용 값이 저장됩니다. PDF는 따로 보관하세요.</p>
+          <div>
+            <button type="button" id="clip-map-save" disabled>위치표 저장</button>
+            <button type="button" id="clip-map-load">위치표 열기</button>
+            <input type="file" id="clip-map-file" accept=".json,application/json" hidden autocomplete="off">
+          </div>
+          <p>${fixed ? '선택한 원문 번호 중 아직 담지 않은 문제만 추가합니다.' : '이미 담은 번호는 그대로 두고 새 번호만 추가합니다.'}</p>
+          <p id="clip-map-status" role="status"></p>
+        </details>
         <div id="clip-actions">
           <span id="clip-todo"></span>
           <button type="button" id="clip-review" disabled>인쇄 미리보기</button>

@@ -1,7 +1,8 @@
 // 자른 원문을 화면 크기에 관계없이 A4 실측 단위로 배치한다. 원본 URL의 수명은 편집기가 관리한다.
 import { maxPixels } from './clip-document.js';
+import { printSettings } from './clip-personal.js';
 
-const W = 210, H = 297, margin = 12, width = W - 2 * margin, header = 11, gap = 3;
+const W = 210, H = 297, width = 186, header = 11, gap = 3;
 const x = mm => 100 * mm / W + '%';
 const y = mm => 100 * mm / H + '%';
 
@@ -59,7 +60,7 @@ function parts(img, limit) {
   return pieces;
 }
 
-function picture({ img, size, tall, from, to }, top) {
+function picture({ img, size, tall, from, to }, top, margin) {
   const box = element('div', 'clip-print-crop');
   Object.assign(box.style, { left:x(margin), top:y(top), width:x(size), height:y(tall) });
   const copy = img.cloneNode();
@@ -69,16 +70,18 @@ function picture({ img, size, tall, from, to }, top) {
   return box;
 }
 
-function arrange(groups, study) {
-  const room = study ? 23 : 12;
-  const limit = H - 2 * margin - header - room;
+function arrange(groups, study, compact, seat, cache = new Map()) {
+  const room = compact ? 6 : study ? 23 : 12;
+  const margin = compact ? 8 : 12, start = margin + (seat ? header : 0);
+  const limit = H - margin - start - header - room;
   const pages = [];
   let page, top, ordinal = 0;
   for (const [number, images] of groups) {
     ordinal++;
     const chunks = [];
     for (const image of images) {
-      for (const piece of parts(image, limit)) {
+      if (!cache.has(image)) cache.set(image, parts(image, limit));
+      for (const piece of cache.get(image)) {
         let chunk = chunks.at(-1);
         if (!chunk || chunk.tall + gap + piece.tall > limit) {
           chunk = { tall:0, pieces:[] };
@@ -92,24 +95,41 @@ function arrange(groups, study) {
     for (const [i, chunk] of chunks.entries()) {
       if (!page || top + header + chunk.tall + room > H - margin + 0.001) {
         page = element('div', 'clip-print-page');
+        page.style.setProperty('--clip-inset', x(margin));
         pages.push(page);
-        top = margin;
+        top = start;
+        if (seat) {
+          const head = element('div', 'clip-print-seat', '배부 번호 ' + seat);
+          head.style.top = y(margin);
+          page.append(head);
+        }
       }
       const row = element('div', 'clip-print-number');
       row.style.top = y(top);
-      row.append(element('b', '', ordinal + '번'),
+      if (seat) row.append(element('b', '', '원문 ' + number + '번' + (i ? ' · 계속' : '')));
+      else row.append(element('b', '', ordinal + '번'),
         element('span', '', '원문 ' + number + '번' + (i ? ' · 계속' : '')));
       if (i === chunks.length - 1) row.append(element('span', 'clip-print-answer', '답'));
       page.append(row);
       top += header;
       for (const piece of chunk.pieces) {
-        page.append(picture(piece, top));
+        page.append(picture(piece, top, margin));
         top += piece.tall + gap;
       }
       top += room - gap;
     }
   }
+  if (seat && pages.length > 1) pages.forEach((p, i) =>
+    p.firstChild.append(element('span', '', (i + 1) + ' / ' + pages.length + '쪽')));
   return pages;
+}
+
+function layout(groups, mode, { compact, selected }) {
+  if (!selected) return arrange(groups, mode === 'study', compact);
+  const cache = new Map();
+  // 사람마다 처음부터 조판한다. 앞사람 지면에 빈자리가 있어도 다음 배부 번호를 섞지 않는다.
+  return selected.flatMap(({ seat, numbers }) =>
+    arrange(numbers.map(n => [n, groups.get(n)]), true, compact, seat, cache));
 }
 
 async function load(cuts) {
@@ -134,7 +154,7 @@ async function load(cuts) {
 }
 
 let release;
-export function composeCuts(host, cuts, { mode, current }) {
+export function composeCuts(host, cuts, { mode, current, personal }) {
   release?.();
   const dialog = host.closest('dialog');
   const view = element('div', 'clip-print-view'), root = element('div', 'clip-print-root');
@@ -151,8 +171,9 @@ export function composeCuts(host, cuts, { mode, current }) {
   host.replaceChildren(view);
 
   const events = new AbortController(), options = { signal:events.signal };
-  const media = window.matchMedia('print'), title = mode === 'class' ? '재시험 문제지' : '복습 문제지';
+  const media = window.matchMedia('print');
   let disposed = false, ready = false, printing = false, previousTitle, summary, timer;
+  let settings, key, title, revision = 0;
   // 닫기 확인창에서는 미리보기가 잠깐 가려진다. 돌아와서도 편집은 계속할 수 있다.
   const mounted = () => !disposed && view.isConnected && (!dialog || dialog.open);
   function finish() {
@@ -163,6 +184,7 @@ export function composeCuts(host, cuts, { mode, current }) {
     document.body.classList.remove('clip-printing');
     if (document.title === title) document.title = previousTitle;
     print.disabled = !ready || !mounted();
+    settings.box.disabled = false;
   }
   function dispose() {
     if (disposed) return;
@@ -180,7 +202,7 @@ export function composeCuts(host, cuts, { mode, current }) {
     status.textContent = '선택한 영역을 표시할 수 없습니다. 문제를 다시 골라 주세요.';
   };
   function prepare() {
-    if (!mounted() || !ready || !current()) { finish(); return false; }
+    if (!mounted() || !ready || !current() || settings.key() !== key) { finish(); return false; }
     if (!printing) {
       printing = true;
       status.textContent = summary;
@@ -189,6 +211,7 @@ export function composeCuts(host, cuts, { mode, current }) {
       document.body.classList.add('clip-printing');
       document.body.append(root);
       print.disabled = true;
+      settings.box.disabled = true;
     }
     return true;
   }
@@ -207,19 +230,16 @@ export function composeCuts(host, cuts, { mode, current }) {
     }
   };
 
-  load(cuts).then(async groups => {
-    if (!mounted()) return dispose();
-    const pages = arrange(groups, mode === 'study');
-    root.append(...pages);
-    await Promise.all([...root.querySelectorAll('img')].map(im => im.decode()));
+  load(cuts).then(groups => {
     if (!mounted()) return dispose();
     const nav = element('div', 'clip-print-nav'), frame = element('div', 'clip-print-frame');
     const prev = element('button', '', '이전 쪽'), next = element('button', '', '다음 쪽');
     const count = element('span', '');
     count.setAttribute('aria-live', 'polite');
     prev.type = next.type = 'button';
-    let index = 0;
+    let index = 0, pages = [];
     function display(i) {
+      if (!pages[i]) return;
       index = i;
       frame.replaceChildren(pages[i].cloneNode(true));
       count.textContent = (i + 1) + ' / ' + pages.length + '쪽';
@@ -229,14 +249,41 @@ export function composeCuts(host, cuts, { mode, current }) {
     prev.onclick = () => display(index - 1);
     next.onclick = () => display(index + 1);
     nav.append(prev, count, next);
-    summary = 'A4 · ' + groups.size + '문제 · ' + pages.length + '쪽';
-    status.textContent = summary;
-    view.append(element('p', 'clip-print-note', 'PDF로 받으려면 인쇄 창에서 ‘PDF로 저장’을 선택하세요.'));
-    if (pages.length > 1) view.append(nav);
-    view.append(frame);
-    display(0);
-    ready = true;
-    print.disabled = false;
+    const note = element('p', 'clip-print-note');
+    view.append(note, nav, frame);
+    async function redraw(choice) {
+      const version = ++revision;
+      finish();
+      ready = false;
+      nav.hidden = print.disabled = true;
+      key = settings.key();
+      pages = [];
+      root.replaceChildren();
+      frame.replaceChildren();
+      note.textContent = choice.selected?.length > 1
+        ? '단면 인쇄를 선택하세요. 양면으로 인쇄하면 뒷면에 다음 학생의 문제가 나올 수 있습니다.'
+        : 'PDF로 받으려면 인쇄 창에서 ‘PDF로 저장’을 선택하세요.';
+      status.textContent = '선택한 문제를 배치하고 있습니다.';
+      try {
+        const result = layout(groups, mode, choice);
+        if (!result.length) throw Error();
+        await Promise.all(result.flatMap(p => [...p.querySelectorAll('img')].map(im => im.decode())));
+        // 먼저 고른 학생의 이미지가 늦게 뜨더라도 새 묶음을 바꾸지 않는다.
+        if (version !== revision || !mounted()) return;
+        pages = result;
+        root.append(...pages);
+        const total = choice.selected ? choice.selected.length + '명' : groups.size + '문제';
+        summary = 'A4 · ' + total + ' · ' + pages.length + '쪽';
+        title = choice.selected ? '개인 복습지' : mode === 'class' ? '재시험 문제지' : '복습 문제지';
+        status.textContent = summary;
+        nav.hidden = pages.length === 1;
+        display(0);
+        ready = true;
+        print.disabled = false;
+      } catch { if (version === revision && mounted()) fail(); }
+    }
+    settings = printSettings(view, groups, mode === 'class' ? personal : null, redraw);
+    settings.apply();
   }).catch(() => { if (mounted()) fail(); });
   return dispose;
 }

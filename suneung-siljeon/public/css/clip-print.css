@@ -1,6 +1,15 @@
 /* 편집기 미리보기와 인쇄본은 같은 A4 좌표를 쓴다. 인쇄할 때만 별도의 지면을 연다. */
 #clip-preview{min-width:0}
+#clip-preview [hidden]{display:none!important}
 #clip-preview .clip-print-view{width:min(100%,760px);margin-inline:auto}
+#clip-preview .clip-print-settings{
+  display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 12px;
+  min-width:0;margin:0 0 12px;padding:0;border:0
+}
+#clip-preview .clip-print-settings label{display:grid;flex:1 1 135px;max-width:230px;gap:4px;min-width:0;font-size:14px;font-weight:600}
+#clip-preview .clip-print-settings select{width:100%;min-height:44px;min-width:0;padding:7px 6px;font-size:15px;font-weight:500}
+#clip-recipients{flex-basis:100%;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+#clip-recipients strong{display:block;margin-bottom:3px;font-weight:650;font-variant-numeric:tabular-nums}
 #clip-preview :is(.clip-print-tools,.clip-print-nav){display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #clip-preview .clip-print-tools{margin-top:8px}
 #clip-preview .clip-print-status{margin:0;font-weight:650;font-size:16px;line-height:1.5;word-break:keep-all}
@@ -18,10 +27,13 @@
   color-scheme:light;color:#111;background:white;margin:0;padding:0;container-type:inline-size;
   font-family:var(--font,"Malgun Gothic",sans-serif);font-variant-numeric:tabular-nums;letter-spacing:normal;text-align:left;
 }
-:is(#clip-preview,#clip-print-root) .clip-print-number{
-  position:absolute;display:flex;align-items:center;gap:2%;left:5.7143%;right:5.7143%;height:3.36%;
-  box-sizing:border-box;border-top:1px solid #343434;font-size:max(8px,1.78cqw);line-height:1.1;white-space:nowrap
+:is(#clip-preview,#clip-print-root) :is(.clip-print-number,.clip-print-seat){
+  position:absolute;display:flex;align-items:center;gap:2%;left:var(--clip-inset);right:var(--clip-inset);height:3.36%;
+  box-sizing:border-box;font-size:max(8px,1.78cqw);line-height:1.1;white-space:nowrap
 }
+:is(#clip-preview,#clip-print-root) .clip-print-number{border-top:1px solid #343434}
+:is(#clip-preview,#clip-print-root) .clip-print-seat{font-size:max(10px,2.55cqw);font-weight:700;justify-content:space-between}
+:is(#clip-preview,#clip-print-root) .clip-print-seat span{font-size:max(8px,1.78cqw);font-weight:400}
 :is(#clip-preview,#clip-print-root) .clip-print-number b{font-size:max(9px,2.25cqw);font-weight:750}
 :is(#clip-preview,#clip-print-root) .clip-print-answer{margin-inline-start:auto;display:flex;align-items:center;gap:8%;min-width:20%}
 :is(#clip-preview,#clip-print-root) .clip-print-answer::after{content:"";display:block;flex:1;border-bottom:1px solid #888;height:1em}
@@ -46,5 +58,7 @@
   }
   #clip-print-root .clip-print-page:last-child{break-after:auto}
   #clip-print-root .clip-print-number{font-size:10.5pt;border-top-width:.3mm}
+  #clip-print-root .clip-print-seat{font-size:15pt}
+  #clip-print-root .clip-print-seat span{font-size:10.5pt}
   #clip-print-root .clip-print-number b{font-size:13.5pt}
 }

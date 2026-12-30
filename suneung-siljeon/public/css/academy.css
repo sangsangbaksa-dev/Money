@@ -492,3 +492,15 @@
 #acrd .acrd-print-actions{display:flex;flex-wrap:wrap;gap:8px}
 #acrd .acrd-print-actions .btn{min-height:44px;max-width:100%;white-space:normal;line-height:1.4;word-break:keep-all}
 #acrd-clip-note{margin:8px 0 16px;line-height:1.55}
+#acrd-personal{margin:0 0 18px;border-block:1px solid var(--line);padding:10px 0;font-size:14px;line-height:1.55;word-break:keep-all}
+#acrd-personal p{font-size:inherit;margin:4px 0}
+#acrd-distribute{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;width:100%;min-height:40px;padding:0;background:none;border:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+#acrd-distribute span:last-child{display:inline-flex;align-items:center;gap:4px;color:var(--acc)}
+#acrd-distribute svg{width:16px;height:16px;transform:rotate(90deg)}
+#acrd-distribute[aria-expanded=true] svg{transform:rotate(-90deg)}
+#acrd-seats:not(:empty){margin-top:12px}
+#acrd-seats ul{list-style:none;margin:8px 0 0;padding:0;font-variant-numeric:tabular-nums}
+#acrd-seats li{display:grid;align-items:baseline;grid-template-columns:6.4em minmax(6em,1fr) minmax(0,2fr);gap:3px 8px;padding:8px 0;border-top:1px solid var(--line)}
+#acrd-seats li span:last-child{color:var(--ink2)}
+@media(max-width:560px){#acrd-seats li{grid-template-columns:6.4em minmax(0,1fr)}#acrd-seats li span:last-child{grid-column:2}}
+@media print{#acrd-personal{display:none!important}}

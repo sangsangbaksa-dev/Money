@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/', import.meta.url)), base = 'http://localhost';
 const browser = await chromium.launch();
 const options = { offline: true, serviceWorkers: 'block', reducedMotion: 'reduce' };
-const stub = 'window.loadedClip = true; export function openClipSheet(o){ window.valid = o.current; window.opens.push({ keys: Object.keys(o).sort(), mode:o.mode, questions:o.questions, live:o.current() }); return () => window.closedSheets++; }';
+const stub = 'window.loadedClip = true; export function openClipSheet(o){ window.valid = o.current; window.opens.push({ keys: Object.keys(o).sort(), mode:o.mode, questions:o.questions, personal:o.personal, live:o.current() }); return () => window.closedSheets++; }';
 try {
   const page = await browser.newPage(options);
   page.setDefaultTimeout(9000);
@@ -55,7 +55,7 @@ try {
       const app = document.querySelector('#app');
       app.innerHTML = '<div id="anchor"></div>';
       const org = { id: 'o', name: '비공개 학원' }, cls = { id: 'c', org_id: 'o', name: '학원 반' };
-      const st = [{ id: 's', name: '가상 학생', parent_contact: '010-0000-1234' }];
+      const st = [{ id: 's', org_id: org.id, class_id: cls.id, name: '가상 학생', parent_contact: '010-0000-1234' }];
       const exam = { org_id: 'o', class_id: 'c', id: 'x', title: '비공개 교재', subject: '국어',
         exam_date: '2026-11-02', n, choices: 5, tags: Array(n).fill('개인 유형'),
         answers: Array.from({ length: n }, (_, i) => (i % 5) + 1), points: Array(n).fill(3) };
@@ -84,12 +84,12 @@ try {
     assert.deepEqual(pairs, expected.map((q, i) => [i + 1, q]));
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   };
-  const expectClip = async expected => {
+  const expectClip = async (expected, personal = [{ seat: 1, numbers: expected }]) => {
     const before = await page.evaluate(() => window.opens.length);
     await clip.evaluate(b => { b.click(); b.click(); });
     await page.waitForFunction(n => window.opens.length === n + 1, before);
     assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), {
-      keys: ['current', 'mode', 'questions'], mode: 'class', questions: expected.map(number => ({ number })), live: true,
+      keys: ['current', 'mode', 'personal', 'questions'], mode: 'class', personal, questions: expected.map(number => ({ number })), live: true,
     });
   };
   await open();
@@ -105,7 +105,17 @@ try {
   const sample = await order();
   assert.equal(sample.length, 5);
   assert.deepEqual(sample, [...sample].sort((a, b) => a - b));
-  await expectClip(sample);
+  const recipients = await page.evaluate(async qs => {
+    const { demoClass } = await import('/js/domain/academy-demo.js');
+    const { roster, data } = demoClass(), exam = data.exams[0];
+    return roster.flatMap((s, i) => {
+      const row = data.results[exam.id][s.id];
+      const numbers = qs.filter(q => row && row.answers[q - 1] !== exam.answers[q - 1]);
+      return numbers.length ? [{ seat: i + 1, numbers }] : [];
+    });
+  }, sample);
+  assert.ok(recipients.length > 1);
+  await expectClip(sample, recipients);
   assert.equal(await page.locator('#acrd-save,#acrd-confirm,#acrd-title').count(), 0);
   await page.locator('#acrd-list input:checked').first().uncheck();
   assert.equal(await clip.count(), 0);
@@ -209,6 +219,7 @@ try {
   await page.click('#clip-whole');
   await page.click('#clip-add');
   await page.click('#clip-review');
+  assert.equal(await page.inputValue('#clip-kind'), 'common');
   await page.click('#clip-print');
   await page.emulateMedia({ media: 'print' });
   const orderInPrint = await page.locator('#clip-print-root .clip-print-number').evaluateAll(rows =>
@@ -223,6 +234,17 @@ try {
   assert.doesNotMatch(await page.innerText('#clip-print-root'), /개인|비공개|정답|가상|점수|학생|영어|국어|교재|학원/);
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   assert.match(pdf.toString('latin1'), /\/MediaBox\s*\[0\s+0\s+59[45]/);
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.selectOption('#clip-kind', 'personal');
+  assert.equal(await page.inputValue('#clip-range'), '1');
+  await page.click('#clip-print');
+  await page.emulateMedia({ media: 'print' });
+  const lines = await page.locator('#clip-print-root .clip-print-number b').allTextContents();
+  assert.deepEqual(lines.filter(line => !line.includes('계속')), ['원문 2번', '원문 9번']);
+  assert.match(await page.innerText('#clip-print-root'), /배부 번호 1/);
+  assert.doesNotMatch(await page.innerText('#clip-print-root'), /비공개|정답|가상|점수|학생|영어|국어|교재|학원|1234/);
+  assert.equal(await page.locator('#acrd-personal').isVisible(), false);
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await page.click('#clip-close');

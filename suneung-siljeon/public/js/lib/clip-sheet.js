@@ -2,6 +2,7 @@ import { clipFinder } from './clip-find.js';
 import { clipSurface } from './clip-surface.js';
 import { clipDialog } from './clip-ui.js';
 import { regionPicker } from './clip-select.js';
+import { clipTransfer } from './clip-transfer.js';
 import { clipBasket } from './clip-basket.js';
 import { readClipPdf, clipJpeg, clipPage, ClipError } from './clip-document.js';
 
@@ -10,7 +11,7 @@ const parse = text => /^\d{1,5}$/.test(text.trim()) ? Number(text) : NaN;
 const destroy = task => { try { task?.destroy().catch(() => {}); } catch {} };
 
 // 연결된 시험은 원문 번호와 쪽만 사용합니다. 답·점수·이름은 편집기로 가져오지 않습니다.
-export function openClipSheet({ mode = 'study', questions = [], paper, file, current = () => true } = {}) {
+export function openClipSheet({ mode = 'study', questions = [], paper, file, personal, current = () => true } = {}) {
   if (!['study', 'class'].includes(mode) || !Array.isArray(questions) || questions.length > 25 ||
       (mode === 'class' && !questions.length) || questions.some(q => !integer(q?.number, 9999) ||
         (q.page != null && !integer(q.page, 99999))) || new Set(questions.map(q => q.number)).size !== questions.length) {
@@ -146,7 +147,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, cur
       if (fixed) question.value = active = target;
       picker.reset();
       complete(job);
-      el('scope').textContent = !pages.get(target) && book.numPages > 32 ? '33쪽 이상인 PDF에서는 현재 쪽만 찾습니다.' : '';
+      el('search-hint').textContent = !pages.get(target) && book.numPages > 32 ? '33쪽 이상인 PDF에서는 현재 쪽만 찾습니다.' : '';
       if (source) el('zone').focus({ preventScroll: true });
       if (proposed) picker.suggest(proposed, target);
       else if (fixed && pages.get(target) === page) offer(target);
@@ -195,6 +196,24 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, cur
     message('');
     if (wanted) offer(n);
   }
+  clipTransfer(el, basket, {
+    book: () => book, begin, complete, available: () => live() && state === 'edit' && !pending,
+    valid: job => live() && pending === job && state === 'edit',
+    received() {
+      if (picker.value() && !picker.suggested()) return;
+      picker.reset();
+      if (fixed) {
+        const next = basket.missing()[0];
+        if (next) select(next);
+      } else {
+        const used = new Set(basket.positions().map(row => row.number));
+        let n = parse(question.value);
+        if (!integer(n, 9999)) n = 1;
+        while (used.has(n)) n = n === 9999 ? 1 : n + 1;
+        question.value = n;
+      }
+    }
+  });
   if (fixed) question.onchange = () => select(+question.value);
   else question.oninput = () => { if (picker.suggested()) picker.reset(); message(''); };
   el('add').onclick = async () => {
@@ -205,9 +224,10 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, cur
     catch (e) { fail(e, '번호를 확인해 주세요.'); question.focus(); return; }
     const job = begin('선택한 부분을 담고 있습니다.');
     try {
-      const image = await clipJpeg(surface.original(), picker.value(), allowance);
+      const rect = { ...picker.value() };
+      const image = await clipJpeg(surface.original(), rect, allowance);
       if (!live() || pending !== job) return;
-      basket.add(n, page, image);
+      basket.append([{ number: n, page, image, rect }]);
       picker.reset();
       complete(job);
       const missed = basket.missing();
@@ -225,7 +245,9 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, cur
       const { composeCuts } = await import('./clip-print.js');
       if (!live() || job !== pending) return;
       show('output');
-      preview = composeCuts(el('preview'), basket.ordered(), { mode, current: () => live() && state === 'output' });
+      preview = composeCuts(el('preview'), basket.ordered(), {
+        mode, personal: mode === 'class' ? personal : undefined, current: () => live() && state === 'output'
+      });
       el('back').focus({ preventScroll: true });
     } catch (e) {
       if (pending === job && live()) {

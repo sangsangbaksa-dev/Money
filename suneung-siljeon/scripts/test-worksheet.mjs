@@ -88,6 +88,19 @@ async function worksheet(width, colorScheme) {
     await $('.clip-row button').first().click();
     assert.equal(await $('#clip-review').isDisabled(), true);
     await click('#clip-restore'); await fits();
+    const verifyFile = width === 1280 || width === 320;
+    let saved;
+    if (verifyFile) {
+      await click('#clip-map summary');
+      await fits();
+      const [file] = await Promise.all([page.waitForEvent('download'), click('#clip-map-save')]);
+      assert.equal(file.suggestedFilename(), '수능실전-문제위치표.json');
+      saved = await readFile(await file.path());
+      const text = saved.toString('utf8');
+      assert.doesNotMatch(text, /비공개|페이지|수능|\.pdf|data:|blob:|@/);
+      assert.deepEqual(JSON.parse(text).rows.map(r => [r.number, r.page]), [[2, 1], [5, 2]]);
+      await fits();
+    }
     await click('#clip-review');
     await $('#clip-print:enabled').waitFor();
     await fits();
@@ -97,6 +110,21 @@ async function worksheet(width, colorScheme) {
     assert.doesNotMatch(preview.content, /정답|점수|비공개|성명/);
     await click('#clip-back'); await close();
     assert.equal(requests.filter(p => p.startsWith('/handouts/')).length, 1);
+
+    if (verifyFile) {
+      await upload(math); await sheet(1);
+      await click('#clip-map summary');
+      assert.ok(await $('#clip-map-save').isDisabled());
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click('#clip-map-load')]);
+      await chooser.setFiles({ buffer: saved, name: '내-위치표.json', mimeType: 'application/json' });
+      await clips(2);
+      assert.match(await $('#clip-map-status').textContent(), /2문제를 담았/);
+      await fits();
+      await click('#clip-review'); await $('#clip-print:enabled').waitFor();
+      await click('#clip-print');
+      assert.deepEqual(await page.evaluate(() => window.preview.labels), preview.labels);
+      await close();
+    }
 
     // 같은 PDF를 직접 선택했을 때에는 예시 답이나 번호가 따라오지 않습니다.
     await upload(math); await sheet(1);

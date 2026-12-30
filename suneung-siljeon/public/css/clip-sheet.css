@@ -31,6 +31,7 @@ body.clip-active{overflow:hidden}
 #clip-sheet .clip-head{position:sticky;z-index:3;top:0}
 #clip-sheet #clip-close{flex:none;min-width:44px;text-align:right}
 #clip-sheet #clip-note,#clip-wait{padding:10px var(--cs-pad);background:var(--cs-tint);font-size:14px;color:var(--ink)}
+#clip-wait{position:sticky;top:63px;z-index:2}
 #clip-sheet #clip-note{color:var(--bad,var(--red,#bb3440))}
 #clip-sheet :is(#clip-gate,#clip-leave){padding:28px var(--cs-pad) 32px}
 #clip-sheet :is(#clip-gate,#clip-leave) p{margin:8px 0 22px;font-size:15px;color:var(--ink2)}
@@ -66,7 +67,7 @@ body.clip-active{overflow:hidden}
 #clip-sheet #clip-question{width:100%;flex:1 1 86px;max-width:100%;padding:8px}
 #clip-sheet #clip-add{width:100%;min-height:45px;padding:9px 10px}
 #clip-sheet #clip-find{padding-inline:10px;color:var(--cs-link)}
-#clip-sheet #clip-scope:empty{display:none}
+#clip-sheet #clip-search-hint:empty{display:none}
 #clip-sheet .clip-work .clip-detail{font-size:14px;color:var(--ink2);margin-top:12px}
 #clip-sheet .clip-index{margin-top:20px;min-height:46px;border-top:1px solid var(--line);justify-content:space-between}
 #clip-sheet #clip-count{font-size:16px}
@@ -74,6 +75,14 @@ body.clip-active{overflow:hidden}
 #clip-sheet .clip-row{min-height:62px;border-top:1px solid var(--line);font-size:14px;padding:4px}
 #clip-sheet .clip-row img{width:60px;height:46px;display:block;object-fit:contain;border:1px solid var(--line);background:white;filter:none;border-radius:3px}
 #clip-sheet .clip-row button{margin-left:auto;font-size:14px;flex:none}
+#clip-map{border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
+#clip-map summary{padding:11px 0;font-weight:600;cursor:pointer;color:var(--cs-link)}
+#clip-map summary:focus-visible{outline:3px solid #557dff;outline-offset:1px}
+#clip-map>div{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}
+#clip-sheet #clip-map button{flex:1;font-size:14px;white-space:nowrap;padding-inline:8px}
+#clip-sheet #clip-map p:not(:empty){padding-bottom:4px}
+#clip-sheet #clip-map-status:not(:empty){scroll-margin-bottom:115px;padding-block:8px;color:var(--cs-link);font-weight:600}
+#clip-sheet #clip-map-status[data-error]{color:var(--bad,var(--red,#bb3440))}
 #clip-actions{flex-wrap:wrap;justify-content:space-between;gap:10px;color:var(--ink2);font-size:14px;
   padding:14px 0 0;margin-top:4px;border-top:1px solid var(--line)}
 #clip-sheet #clip-review{width:100%;min-height:46px;background:#142753;color:white;border-color:#142753;font-size:16px}

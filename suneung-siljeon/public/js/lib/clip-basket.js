@@ -21,6 +21,8 @@ export function clipBasket(dialog, questions, { changed, label }) {
     at('count').textContent = predefined ? done + ' / ' + fixed.length + '문제' : '담은 문제 ' + done + '개';
     at('restore').hidden = !removed;
     at('review').disabled = !ready();
+    at('map-save').disabled = !items.length;
+    at('map-status').textContent = '';
     at('todo').textContent = todo.length ? '남은 문제 ' + todo.slice(0, 4).join(', ') + '번' + (todo.length > 4 ? ' 외 ' + (todo.length - 4) + '개' : '')
       : items.length ? '선택한 영역 ' + items.length + '개' : '25문제까지 담을 수 있습니다.';
     list.replaceChildren();
@@ -61,9 +63,33 @@ export function clipBasket(dialog, questions, { changed, label }) {
       : '한 시험지에 40곳까지 담을 수 있습니다.');
     return Math.floor((maxPixels - pixels()) / (reserve + 1));
   }
-  function add(number, page, { width, height, blob }) {
+  const positions = () => ordered().map(({ number, page, rect }) => ({ number, page, rect }));
+  // 한 번호에 지문과 여러 문항이 묶여 있을 수 있어 이미 담은 번호는 통째로 보존합니다.
+  function plan(rows) {
+    const existing = numbers(), requested = [...new Set(rows.map(r => r.number))];
+    const needed = (predefined ? missing() : requested.filter(n => !existing.includes(n))).filter(n => requested.includes(n));
+    const fresh = needed.flatMap(n => rows.filter(r => r.number === n));
+    if (!fresh.length) throw new ClipError(predefined
+      ? '위치표에 남은 문제와 일치하는 번호가 없습니다.' : '위치표의 번호가 모두 담겨 있습니다.');
+    const reserve = missing().length - (predefined ? needed.length : 0);
+    if (existing.length + needed.length > 25 || items.length + fresh.length + reserve > 40) {
+      throw new ClipError('모두 담으면 한도를 넘습니다. 한 시험지에 25문제, 40곳까지 담을 수 있습니다.');
+    }
+    return { rows: fresh, count: needed.length, skipped: requested.length - needed.length, reserve, room: maxPixels - pixels() };
+  }
+  // 모든 그림이 준비된 뒤에만 목록과 직전 삭제 내역을 바꿉니다.
+  function append(batch) {
+    const group = [];
+    try {
+      for (const { number, page, rect, image: { width, height, blob } } of batch) {
+        group.push({ number, page, rect, width, height, url: URL.createObjectURL(blob) });
+      }
+    } catch (err) {
+      for (const item of group) URL.revokeObjectURL(item.url);
+      throw err;
+    }
     dropUndo();
-    items.push({ number, page, width, height, url: URL.createObjectURL(blob) });
+    items.push(...group);
     draw();
     list.scrollTop = list.scrollHeight;
   }
@@ -74,5 +100,5 @@ export function clipBasket(dialog, questions, { changed, label }) {
     items.length = 0;
   }
   draw();
-  return { draw, add, allowance, ready, ordered, missing, dispose, empty: () => !items.length };
+  return { append, positions, plan, allowance, ready, ordered, missing, dispose, empty: () => !items.length };
 }

@@ -5,6 +5,7 @@ import { wireNumberSheet } from './academy-retest-numbers.js';
 import { wireAcademyClip } from './academy-clip.js';
 import { addOriginalReference } from './academy-original.js';
 import { mendExam, r1, TAG_MAX } from '../domain/academy.js';
+import { personalReview, watchSubmissions } from '../domain/academy-personal.js';
 import { validDay } from '../lib/calendar-day.js';
 import { retestDates } from './academy-retest-print.js';
 
@@ -18,7 +19,7 @@ export function retestItems(x, st, records) {
   const k = +x.choices, n = +x.n;
   if (![4, 5].includes(k) || !Number.isInteger(n) || n < 1 || n > 100 ||
     !Array.isArray(x.answers) || !Array.isArray(x.points) || x.tags != null && !Array.isArray(x.tags)) return [];
-  const ids = new Set(st.filter(s => s.id && belongs(s, x)).map(s => s.id)), seen = new Map();
+  const ids = new Set(st.filter(s => s?.id && belongs(s, x)).map(s => s.id)), seen = new Map();
   for (const row of Object.values(records || {})) {
     if (!row || !ids.has(row.roster_id) || !belongs(row, x) || row.exam_id && row.exam_id !== x.id) continue;
     seen.set(row.roster_id, seen.has(row.roster_id) ? null : row.answers);
@@ -68,7 +69,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
   panel.id = 'acrd';
   panel.className = 'card';
   panel.innerHTML = `<summary>오답 문항으로 재시험 만들기</summary>
-    <p class="muted small">${demo ? '예시 반에서는 문항을 고르고 번호표를 인쇄할 수 있습니다. 새 시험은 저장하지 않습니다.' : `기존 시험과 성적은 유지하고 ${esc(cls.name)}에 새 시험을 만듭니다.`}</p>
+    <p class="muted small">${demo ? '예시 반에서 문항을 고르고 번호표나 개인 복습지를 인쇄해 보세요. 새 시험은 저장하지 않습니다.' : `기존 시험과 성적은 유지하고 ${esc(cls.name)}에 새 시험을 만듭니다.`}</p>
     ${sources.length > 1 ? `<label class="acform">기준 시험<select id="acrd-source">${sources.map((x, i) =>
       `<option value="${i}">${esc([dates.get(x.id), x.subject, x.title].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`
       : `<p>기준 시험 · ${esc(dates.get(sources[0].id))} · ${esc(sources[0].title)}</p>`}
@@ -78,21 +79,22 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
   const live = () => panel.isConnected && current();
   let busy = false, cancelClip;
 
-  async function save(x, key, picked) {
+  async function save(x, key, picked, unchanged) {
     const agree = $('#acrd-confirm', box), status = $('#acrd-status', box);
     if (busy || !live() || !agree?.checked) return;
+    if (!unchanged()) return;
     const title = $('#acrd-title', box).value.trim(), day = $('#acrd-day', box).value;
     if (!title || title.length > 60) { status.textContent = '재시험 이름을 입력해 주세요.'; return; }
     if (!validDay(day) || day < x.exam_date) { status.textContent = '기준 시험과 같거나 이후 날짜를 선택해 주세요.'; return; }
     cancelClip?.();
-    const controls = $$('button, input, select', panel);
+    const controls = $$('button:not(#acrd-distribute), input, select', panel);
     busy = true;
     controls.forEach(el => { el.disabled = true; });
     status.textContent = '기준 시험을 확인하고 있습니다.';
     let submitted = false, done = false;
     try {
       const prior = await io.exams(cls.id);
-      if (!live() || !agree.isConnected) return;
+      if (!live() || !agree.isConnected || !unchanged()) return;
       const found = prior.find(e => e.id === x.id);
       if (!found || sourceKey(mendExam(found)) !== key || sourceKey(x) !== key) {
         status.textContent = '기준 시험이 변경되었거나 삭제됐습니다. 성적표를 다시 열어 주세요.';
@@ -142,11 +144,22 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     cancelClip = null;
     box.replaceChildren();
     const x = sources[source?.selectedIndex || 0], key = sourceKey(x);
-    const items = retestItems(x, st, loaded[x.id]);
+    const records = loaded[x.id], items = retestItems(x, st, records);
     if (!items.length) {
       list.innerHTML = '<p>재시험에 넣을 문항이 없습니다. 정답과 배점이 있는 객관식 문항의 오답만 표시합니다.</p>';
       return;
     }
+    const sameRows = watchSubmissions(st, records), classOrg = cls.org_id;
+    const inDemo = demo && x.org_id === 'demo-o' && x.class_id === 'demo-c';
+    const matches = exams.filter(e => e?.id === x.id);
+    const allowed = matches.length === 1 && (inDemo || classOrg === org.id);
+    const sameSource = () => {
+      const now = exams.filter(e => e?.id === x.id);
+      return sources[source?.selectedIndex || 0] === x && org.id === x.org_id && cls.id === x.class_id &&
+        cls.org_id === classOrg && sourceKey(x) === key && now.length === matches.length &&
+        now.every((e, i) => e === matches[i]) && (!allowed || sourceKey(mendExam(now[0])) === key) && sameRows(loaded[x.id]);
+    };
+    const changed = '기준 시험이 변경되었거나 명단·답안이 달라졌습니다. 성적표를 다시 열어 주세요.';
     list.innerHTML = `<p class="muted small">오답이 많은 순서입니다. 제출한 빈칸은 오답에 포함하고, 정답이나 배점이 없는 문항은 뺍니다.</p>
       <div class="acsendrow"><button type="button" class="link" id="acrd-top">${items.length > 5 ? '오답 상위 5문항' : '전체 선택'}</button>
       <button type="button" class="link" id="acrd-clear" hidden>선택 해제</button></div>
@@ -158,7 +171,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     let title, day;
     const update = () => {
       if (busy) return;
-      if (!demo && box.childElementCount) {
+      if (!demo && $('#acrd-title', box)) {
         title = $('#acrd-title', box).value;
         day = $('#acrd-day', box).value;
       }
@@ -179,22 +192,41 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     preview.onclick = () => {
       const picked = chosen();
       if (!live() || busy || !picked.length) return;
+      if (!sameSource()) {
+        cancelClip?.();
+        const message = document.createElement('p');
+        message.setAttribute('role', 'status');
+        message.textContent = changed;
+        box.replaceChildren(message);
+        preview.disabled = true;
+        return;
+      }
       if (box.childElementCount) return $('h3', box).focus();
       box.innerHTML = review(x, cls, picked, demo);
       const numbers = picked.map(p => p.q), sheet = $('#acrd-numbers', box);
-      wireNumberSheet(sheet, numbers, live);
-      cancelClip = wireAcademyClip(sheet, numbers, () => {
-        if (!panel.open || !live() || sources[source?.selectedIndex || 0] !== x || sourceKey(x) !== key) return false;
+      const group = allowed ? personalReview(x, st, records, numbers, inDemo) :
+        { personal: [], invalid: st.length };
+      let expired = false;
+      const unchanged = () => {
+        if (!sheet.isConnected || !live() || expired) return false;
         const selected = chosen();
-        return selected.length === picked.length && selected.every((p, i) => p === picked[i]);
-      });
+        if (sameSource() && selected.length === picked.length && selected.every((p, i) => p === picked[i])) return true;
+        expired = true;
+        $('#acrd-personal', box)?.remove();
+        const note = $('#acrd-clip-note', box) || $('#acrd-status', box);
+        if (note) note.textContent = changed;
+        return false;
+      };
+      const ready = () => panel.open && unchanged();
+      wireNumberSheet(sheet, numbers, ready);
+      cancelClip = wireAcademyClip(sheet, numbers, ready, group, st);
       $('h3', box).focus();
       if (demo) return;
       if (title != null) $('#acrd-title', box).value = title;
       if (day != null) $('#acrd-day', box).value = day;
       const agree = $('#acrd-confirm', box), button = $('#acrd-save', box);
       box.oninput = e => { if (e.target !== agree) agree.checked = false; button.disabled = !agree.checked; };
-      button.onclick = () => save(x, key, picked);
+      button.onclick = () => save(x, key, picked, unchanged);
     };
   }
   if (source) source.onchange = selectSource;

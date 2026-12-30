@@ -150,6 +150,17 @@ try {
   };
   await fits();
   assert.equal(await page.locator('.clip-print-status').textContent(), 'A4 · 4문제 · 4쪽');
+  assert.equal(await page.locator('#clip-kind, #clip-range').count(), 0);
+  assert.equal(await page.inputValue('#clip-margin'), 'normal');
+  const topMM = () => page.locator('#clip-preview .clip-print-number').first().evaluate(row =>
+    Math.round(297 * parseFloat(row.style.top) / 100));
+  assert.equal(await topMM(), 12);
+  await page.selectOption('#clip-margin', 'compact');
+  await page.waitForSelector('#clip-print:enabled');
+  assert.equal(await topMM(), 8);
+  await page.selectOption('#clip-margin', 'normal');
+  await page.waitForSelector('#clip-print:enabled');
+  assert.equal(await topMM(), 12);
   assert.equal(await previous.isDisabled(), true);
   await next.click();
   await next.click();
@@ -191,6 +202,8 @@ try {
 
   await show(Array.from({length:40}, (_, i) => [9999 - Math.floor(i / 2), i + 1, 180, 64]), 'study');
   await fits();
+  assert.equal(await page.locator('#clip-kind').count(), 0);
+  assert.equal(await page.inputValue('#clip-margin'), 'normal');
   await print.click();
   assert.equal(await page.title(), '복습 문제지');
   assert.equal(await page.locator('#clip-print-root img').count(), 40);
