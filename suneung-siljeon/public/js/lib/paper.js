@@ -54,7 +54,12 @@ export async function savePaper(id, rec, current = accountGuard()) {
 export const linkTimedPaperResult=(match,result,current)=>
   updateTimedReview(rec=>!rec.review&&match(rec)?result:null,current);
 
-export async function updateTimedReview(change, current) {
+export const updateTimedReview=(change,current)=>updateTimedCopy(rec=>{
+  const review=change(rec);
+  return review && {...rec,review};
+},current);
+
+export async function updateTimedCopy(change, current) {
   const id=TIMED_PAPER_SLOT, owner=accountOwnerTag();
   if (!current()||mem.has(id)) return false;
   return withStore('readwrite',current,(tx,resolve,reject)=>{
@@ -63,9 +68,9 @@ export async function updateTimedReview(change, current) {
     read.onsuccess=()=>{
       const rec=read.result;
       if (!current()||mem.has(id)||!rec||rec._mdOwner!==owner) return;
-      const review=change(rec);
-      if (!review) return;
-      files.put({...rec,review},id);
+      const next=change(rec);
+      if (!next) return;
+      files.put({...next,_mdOwner:owner},id);
       linked=true;
     };
     tx.oncomplete=()=>resolve(linked&&current());

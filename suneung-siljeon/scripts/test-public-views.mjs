@@ -31,6 +31,8 @@ try {
   assert.equal(await p.locator('.key-links [href="paper-trial.html"][data-app]').count(), 0);
   assert.equal(await p.locator('.topbar a[href="./#workbook"][data-app]').count(), 1);
   assert.equal(await p.locator('#features a[href="./?demo=followup#acdemo"]').count(), 1);
+  assert.deepEqual(await p.locator('.academy-entry a').evaluateAll(rows=>rows.map(a=>a.getAttribute('href'))),
+    ['./?demo=scan#acdemo','./?demo=retake#acdemo','academy.html#time']);
   const subjects = p.locator('.subject-list a[data-app]');
   assert.deepEqual(await subjects.evaluateAll(rows => rows.map(a => a.getAttribute('href'))),
     ['kor', 'math', 'eng', 'hist', 'tam1', 'tam2', 'lang2'].map(key => './?practice=' + key + '#setup'));
@@ -102,6 +104,7 @@ try {
 
   // 학원 소개: 세 질문에 답하면 한 줄만 보이고, 모두 '예'일 때만 사진 채점 링크가 나옵니다. 재 본 시간은 넣었을 때만 비교합니다.
   await p.emulateMedia({ media: null }); await p.setViewportSize({ width: 390, height: 844 }); await p.goto('http://localhost/academy.html');
+  assert.equal(await p.getAttribute('.hero .btn.line','href'), '/?demo=retake#acdemo');
   const pick = (k, v) => p.check(`#fit-form input[name=${k}][value=${v}]`), fit = () => p.locator('#fit-out').innerText();
   assert.match(await fit(), /^셋 다/); await pick('mc', 'n'); assert.match(await fit(), /^지금은 맞지 않습니다/); assert.equal(await p.locator('#fit-out a').isVisible(), false);
   for (const k of ['mc', 'twice', 'printer']) await pick(k, 'y'); assert.match(await fit(), /^맞는 편입니다/); assert.equal(await p.locator('#fit-out a').isVisible(), true);

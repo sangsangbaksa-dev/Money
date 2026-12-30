@@ -2,7 +2,12 @@ import { toast } from '../core/ui.js';
 import { store } from '../core/store.js';
 import { accountGuard } from '../lib/account-task.js';
 import { openWorkbookPdf } from '../lib/workbook-paper.js';
-import { availablePdfs, pickStoredPdf, recentPdf, attachTimedPdf, keepTimedPdf, timedOriginal } from '../lib/timed-paper.js';
+import { availablePdfs, pickStoredPdf, recentPdf, attachTimedPdf, keepTimedPdf, timedOriginal, timedPaperMember } from '../lib/timed-paper.js';
+import { selectedCourse } from '../lib/recent-paper.js';
+import { required } from '../lib/account.js';
+import { rawRecordLedger } from '../lib/exam-record.js';
+
+const readLedger=()=>rawRecordLedger(store);
 
 export const timedPaperHtml = `
   <details class="timed-paper" id="timed-paper">
@@ -17,6 +22,7 @@ export const timedPaperHtml = `
         <p data-pdf-prep>문제지를 고르세요. 정답은 시험이 끝난 뒤 입력합니다.</p>
         <input type="file" hidden accept=".pdf,application/pdf" aria-label="문제지 PDF 선택">
         <div class="tp-buttons"><button type="button" class="btn" data-pdf-pick>PDF 선택</button>
+          <button type="button" class="btn" data-pdf-recent hidden>최근 실전 PDF 사용</button>
           <button type="button" class="link" data-pdf-skip hidden>PDF 없이 연습</button></div>
         <div class="tp-saved" hidden>
           <select aria-label="기기에 있는 문제지"></select>
@@ -28,7 +34,7 @@ export const timedPaperHtml = `
         </div>
         <button type="button" class="btn" hidden data-pdf-confirm>바꾼 과목에 이 파일 사용</button>
         <button type="button" class="link" hidden data-pdf-layout></button>
-        <label class="tp-keep" hidden><input type="checkbox" checked data-pdf-keep aria-describedby="pdf-policy">이 기기에 실전 PDF 한 부 보관</label>
+        <label class="tp-keep" hidden><input type="checkbox" checked data-pdf-keep aria-describedby="pdf-policy"><span>이 기기에 실전 PDF 한 부 보관</span></label>
         <small id="pdf-policy"></small>
       </div>
       <p class="tp-status" role="status" aria-live="polite"></p>
@@ -37,8 +43,14 @@ export const timedPaperHtml = `
 
 const pick = async file => {
   const doc = await openWorkbookPdf(file);
-  return { ...doc, label:file.name || '문제지.pdf' };
+  return { ...doc, label:'직접 고른 원본 PDF' };
 };
+
+// 다른 탭에서 계정을 바꾸면 이미 그린 선택 항목도 바로 비웁니다.
+for (const type of ['md-user','md-wipe','storage']) globalThis.addEventListener?.(type,e=>{
+  if (type==='storage' && e.key!=null && e.key!=='md.owner') return;
+  globalThis.document?.getElementById?.('timed-paper')?.dispatchEvent(new Event('md-reset-paper'));
+});
 
 export function setupTimedPaper(form, requested, previous) {
   const panel = form.querySelector('#timed-paper');
@@ -58,20 +70,47 @@ export function setupTimedPaper(form, requested, previous) {
   keep.checked = prior?.keep !== false;
   let doc = prior?.doc || null, subject = prior?.subject || '', pending = false;
   let sequence = 0, mustPick = !!(requested || prior?.mustPick);
-  let menu = [], loaded = false;
+  const quick=$('[data-pdf-recent]'), member=timedPaperMember();
+  let menu=[], sources=[], loaded=false, last=null, listed;
+  const fits=source=>live() && eligible() && !!source?.course && source.course===selectedCourse(fields);
+  const prep=$('[data-pdf-prep]'), initialHint=requested
+    ? '체험에서 쓴 PDF를 다시 선택하세요. 답안은 새로 작성합니다.' : prep.textContent;
+  function updateMenu() {
+    const match=fits(last) && last;
+    quick.hidden=!match || !member || member!==timedPaperMember() || !!doc;
+    quick.disabled=pending;
+    const hint=quick.hidden?initialHint:'보관한 문제지로 다시 풀거나 새 PDF를 선택하세요.';
+    if (prep.textContent!==hint) prep.textContent=hint;
+    // 계정을 쓰지 않는 로컬 버전은 기존의 직접 고르는 목록만 유지합니다.
+    const manual=!required && match;
+    if (listed===manual) return;
+    listed=manual;
+    menu=manual ? [manual,...sources] : sources;
+    select.replaceChildren(new Option('기기에 있는 문제지 선택',''));
+    menu.forEach((item,i)=>select.add(new Option(item.label,String(i))));
+    $('.tp-saved').hidden=!menu.length;
+  }
   const show = text => { status.textContent = text; status.hidden = !text; };
   const changed = () => doc && signature() !== subject;
   const notify = () => panel.dispatchEvent(new Event('change', { bubbles:true }));
 
   function sync() {
     const ready = eligible();
+    if (doc?.recent && (!fits(doc.recent) || (required && member!==timedPaperMember()))) {
+      sequence++; pending=false; doc=null; subject=''; mustPick=true;
+      show('시험 설정이 바뀌어 최근 PDF 선택을 해제했습니다.');
+    }
+    updateMenu();
     $('[data-pdf-mode]').hidden = ready;
     $('[data-pdf-on]').hidden = !ready;
     $('[data-pdf-prep]').hidden = !!doc;
     $('.tp-selection').hidden = !doc;
     $('.tp-keep').hidden = !doc;
+    $('.tp-keep span').textContent=doc?.recent?'이번 회차로 보관본 교체':'이 기기에 실전 PDF 한 부 보관';
     $('#pdf-policy').textContent = !doc ? '최대 60MB · 서버로 보내지 않습니다.' : keep.checked
-      ? '시험을 시작하면 이 기기의 최근 실전 PDF를 교체합니다.' : '새 사본을 남기지 않습니다. 새로고침하면 같은 PDF를 다시 선택하세요.';
+      ? '시험을 시작하면 보관본이 교체되어 이전 오답에서 PDF를 열 수 없습니다. 공용 기기에서는 해제하세요.'
+      : (doc.recent?'이번 탭에서만 풉니다. 이전 오답의 PDF는 그대로 둡니다.':'새 사본을 남기지 않습니다.')+
+        ' 새로고침하면 같은 PDF를 다시 선택하세요.';
     layout.hidden = !fields.mathLayout || fields.subject.value !== 'math';
     if (!layout.hidden) layout.textContent = '단답형 ' + (fields.mathLayout.value === 'sample28' ? '22~30번' : '16~22, 29~30번') + ' · 변경';
     $('[data-pdf-off]').hidden = !doc && !mustPick && !pending;
@@ -90,14 +129,10 @@ export function setupTimedPaper(form, requested, previous) {
   async function list() {
     if (loaded || !panel.open || !live()) return;
     loaded = true;
-    const sources = availablePdfs(store);
-    const last = await recentPdf().catch(() => null);
+    sources=availablePdfs(store);
+    last=await recentPdf(readLedger).catch(()=>null);
     if (!live()) return;
-    menu = last ? [last, ...sources] : sources;
-    if (!menu.length) return;
-    select.replaceChildren(new Option('기기에 있는 문제지 선택', ''));
-    menu.forEach((item,i) => select.add(new Option(item.label, String(i))));
-    $('.tp-saved').hidden = false;
+    listed=undefined;
     sync();
   }
   async function choose(operation) {
@@ -107,6 +142,12 @@ export function setupTimedPaper(form, requested, previous) {
       const chosen = await operation();
       if (!live() || task !== sequence) return;
       if (!chosen) throw Error('이 기기에 원본이 없거나 파일이 다릅니다. PDF를 직접 선택하세요.');
+      if (chosen.recent) {
+        if (!fits(chosen.recent) || (required && (!member || member!==timedPaperMember()))) {
+          throw Error('설정이 바뀌었습니다. 지금 과목에 맞는 문제지를 선택하세요.');
+        }
+        keep.checked=false;
+      }
       doc = { ...chosen, inTab:!keep.checked }; subject = start; mustPick = false;
       pending = false; select.value = ''; sync(); notify();
     } catch (e) {
@@ -146,22 +187,49 @@ export function setupTimedPaper(form, requested, previous) {
     if (file && live()) choose(() => pick(file));
   };
   select.onchange = sync;
+  function reuse(source) {
+    if (!fits(source) || pending || (required && (!member || member!==timedPaperMember()))) return;
+    choose(async()=>{
+      const found=await pickStoredPdf({...source,verifyPages:true},live,readLedger);
+      if (!found) { last=null; return null; }
+      return {...found,recent:source,label:'최근 실전 PDF'};
+    });
+  }
+  quick.onclick=()=>{ if (!quick.hidden) reuse(last); };
   $('[data-pdf-use]').onclick = () => {
     if (!select.value || !live()) return;
     const source = menu[Number(select.value)];
     if (!source) return;
+    if (source.from==='recent') return reuse(source);
     choose(async () => {
       const found = await pickStoredPdf(source,live);
       return found && {...found, label:source.label};
     });
   };
+  panel.addEventListener('md-reset-paper',()=>{
+    last=null; sources=[]; listed=undefined;
+    reset(); panel.open=false;
+  });
   panel.ontoggle = list;
   panel.open = !!(requested || prior?.open || doc || mustPick);
-  if (requested) $('[data-pdf-prep]').textContent = '체험에서 쓴 PDF를 다시 선택하세요. 답안은 새로 작성합니다.';
   sync(); list();
   // 연도나 시험 종류를 바꿀 때 현재 설정 화면 안에서만 선택을 이어 갑니다.
   const carry = () => live() ? { same, doc, subject, mustPick:mustPick || pending, open:panel.open, keep:keep.checked } : null;
-  return { sync, carry, ready() {
+  // 진행 중인 시험을 바꿀지 확인하는 동안 다른 탭이 새 사본을 저장했을 수도 있습니다.
+  async function verify(selected) {
+    const current=()=>live() && selected===doc && !pending && fits(selected.recent) &&
+      (!required || (!!member && member===timedPaperMember()));
+    if (!current()) return false;
+    const found=await pickStoredPdf(selected.recent,current,readLedger).catch(()=>null);
+    if (!current()) return false;
+    if (found) return true;
+    doc=null; last=null; mustPick=true; panel.open=true;
+    sync(); notify();
+    show('보관한 문제지가 바뀌었습니다. PDF를 다시 선택하세요.');
+    $('[data-pdf-pick]').focus();
+    return false;
+  }
+  return { sync, carry, verify, ready() {
     if (!live()) return false;
     if (!pending && (doc ? eligible() && !changed() : !mustPick)) return doc;
     panel.open = true; $('summary').focus();
@@ -180,6 +248,7 @@ export async function showTimedPaper(host, sess, { current, mount, fallback, sav
     if (!active() || sess.pdfInTab) return;
     const stored = save() && await keepTimedPdf(sess,active).catch(() => false);
     if (!stored && active()) {
+      sess.pdfInTab=true; save();
       toast('이 탭에서만 문제지를 볼 수 있습니다. 새로고침하면 PDF를 다시 선택하세요.');
     }
   };

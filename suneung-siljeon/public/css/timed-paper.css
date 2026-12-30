@@ -12,6 +12,8 @@
 #timed-paper .tp-selection strong{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
 #timed-paper .btn,#timed-paper .link,.tp-reconnect .btn{min-height:44px;font-size:15px;padding:10px 12px;line-height:1.4}
 #timed-paper .link{padding-inline:2px}
+#timed-paper [data-pdf-recent]{color:var(--acctx);border-color:var(--line);font-weight:650}
+#timed-paper .tp-keep:not([hidden])+#pdf-policy{color:var(--ink2);line-height:1.55}
 #timed-paper [data-pdf-layout]{justify-self:start;text-align:left}
 #timed-paper label.tp-keep{display:flex;align-items:center;gap:9px;min-height:40px;margin:0;font-size:14px;color:var(--ink);font-weight:600;cursor:pointer}
 #timed-paper .tp-keep input{appearance:auto;flex:none;width:19px;height:19px;min-height:0;accent-color:var(--accbtn);margin:0;padding:0}

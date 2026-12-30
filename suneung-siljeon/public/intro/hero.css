@@ -215,7 +215,7 @@
 .academy-entry span{margin-right:auto;color:var(--secondary)}
 .academy-entry a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:650}
 .academy-entry a:hover{text-decoration:underline}
-@media(max-width:739px){.academy-entry{font-size:14px;gap:0 12px;justify-content:space-between;margin-bottom:10px}.academy-entry span{display:none}}
+@media(max-width:830px){.academy-entry{font-size:14px;gap:0 12px;justify-content:space-between;margin-bottom:10px}.academy-entry span{display:none}}
 .guide-links{display:flex;align-items:center;justify-content:center;gap:0 clamp(18px,4vw,64px);flex-wrap:wrap;border-block:1px solid var(--line);padding-block:6px}
 .guide-links a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:650;color:var(--secondary)}
 .guide-links a:hover,.guide-links a[aria-current]{color:var(--accent);text-decoration:underline;text-underline-offset:6px}

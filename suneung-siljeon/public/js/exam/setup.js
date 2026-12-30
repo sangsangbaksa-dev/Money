@@ -17,7 +17,7 @@ import { prefetchPages } from '../lib/noise.js';
 import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
-import { canStart, ownRun } from './draft.js';
+import { canStart, ownRun, isCurrent } from './draft.js';
 import { setupTimedPaper, timedPaperHtml } from './timed-paper.js';
 
 // ───────── 시험 설정 ─────────
@@ -527,6 +527,13 @@ export function setup(previousPdf = null) {
     starting = true;
     if (f.elements.real?.value === 'custom' && !f.elements.customStart.disabled && !validClock(f.elements.customStart.value)) { starting = false; toast('연습 시작 시각을 입력해 주세요.'); return; }
     if (!await canStart(f) || !checkGoals() || pdf !== timedPaper?.ready()) { starting = false; return; }
+    if (pdf?.recent) {
+      if (!await timedPaper.verify(pdf) || pdf!==timedPaper.ready() || !checkGoals()) { starting=false; return; }
+      if (!isCurrent()) {
+        starting=false;
+        return toast('다른 탭에서 시험 답안이 바뀌었습니다. 진행 중인 시험을 먼저 확인해 주세요.');
+      }
+    }
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {
       const fill = (k, def, lo, hi) => { const n = Math.round(+d[k]); if (d[k] !== '' && n >= lo && n <= hi) { d[k] = n; return false; } d[k] = def; return true; };

@@ -5,7 +5,7 @@
 <script>if(location.hostname==="markingday.vercel.app")location.replace("https://suneungsiljeon.vercel.app"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>학원 OMR 채점 | 이름 찍힌 답안지 인쇄와 휴대폰 채점 · 수능실전 학원용</title>
-<meta name="description" content="학생 이름이 찍힌 OMR 답안지를 인쇄하고 휴대폰으로 찍으면 채점하고 반 성적표와 학부모 리포트를 만듭니다. 시범 운영 기간 무료이며, 가입하기 전에 예시 반에서 사진 채점을 해 볼 수 있습니다.">
+<meta name="description" content="학원 OMR 답안지를 휴대폰으로 채점하고 많이 틀린 문항으로 재시험을 만드세요. 가입 없이 예시 반에서 사진 채점, 재시험 번호표, 학부모 리포트를 확인할 수 있습니다. 시범 운영 기간 무료입니다.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1626" media="(prefers-color-scheme: dark)">
@@ -35,12 +35,12 @@ body{background:var(--page);color:var(--ink);line-height:1.65;word-break:keep-al
   font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
 a{color:inherit}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--page);padding:8px 12px}
-.wrap{max-width:1120px;margin:0 auto;padding-inline:max(20px,4.4vw)}
+.wrap{max-width:1256px;margin:0 auto;padding-inline:clamp(20px,4.4vw,56px)}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:68px}
 .logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:800;font-size:20px;text-decoration:none}
 .logo small{font-weight:650;color:var(--ink3);font-size:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border-radius:14px;background:var(--ink);color:var(--page);font-weight:720;font-size:17px;text-decoration:none;white-space:nowrap}
-.btn.sm{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;border-radius:9px;background:var(--ink);color:var(--page);font-weight:720;font-size:17px;text-decoration:none;white-space:nowrap}
+.btn.sm{min-height:44px;padding:0 16px;font-size:15px;border-radius:9px}
 .btn.line{background:none;color:inherit;border:1.5px solid color-mix(in srgb,currentColor 38%,transparent)}
 .btnrow{display:flex;flex-wrap:wrap;gap:10px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
@@ -49,18 +49,24 @@ h1{font-size:clamp(36px,4.7vw,60px)}
 h2{font-size:clamp(28px,3.2vw,40px)}
 h3{font-size:19px;font-weight:720;letter-spacing:-.03em;line-height:1.45}
 
-.hero{background:var(--blue);color:#fff;overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:clamp(28px,4vw,60px);align-items:center;padding-block:clamp(44px,6vw,80px)}
-.hero p{color:#e3eaff;font-size:clamp(16px,1.5vw,19px);margin-top:20px;max-width:27em;text-wrap:balance}
-.hero .btnrow{margin-top:28px}.hero .btn{background:#fff;color:#1a3dc0}.hero .btn.line{background:none;color:#fff}
-.hero p a{color:#fff;font-weight:700;text-underline-offset:4px;display:inline-block}
-.hero .note{font-size:15px;margin-top:12px}
-.hero :focus-visible{outline-color:#fff}
+.hero{background:var(--soft);border-block:1px solid var(--line)}
+.hero h1{font-size:clamp(30px,4vw,50px);line-height:1.24}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:clamp(28px,4vw,60px);align-items:center;padding-block:clamp(32px,4vw,54px)}
+.hero p{color:var(--ink2);font-size:clamp(16px,1.5vw,18px);margin-top:18px;max-width:27em;text-wrap:pretty}
+.hero .btnrow{margin-top:20px}
+.hero .btn{background:var(--blue);color:#fff}
+.hero .btn.line{color:var(--acc);background:var(--page);border:1px solid var(--line)}
+.hero .more{display:flex;gap:0 20px;flex-wrap:wrap;align-items:center}
+.hero .more a{font-weight:620;text-decoration:none;font-size:15px;display:inline-flex;align-items:center;min-height:44px}
+.hero .more a:hover{text-decoration:underline;text-underline-offset:4px}
+.hero .note{display:flex;gap:0 12px;align-items:center;flex-wrap:wrap;color:var(--ink2);font-size:14px;margin-top:5px}
+.hero .note a{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;color:var(--acc);font-weight:680;text-underline-offset:4px}
+@media(max-width:386px){.hero .more{gap:0 10px}.hero .more a{font-size:14px}}
 /* 예시 반의 두 번째와 세 번째 답안지에서 확인할 문항 */
-.sheet{background:#fffefa;color:#1b2440;border-radius:5px;padding:22px 24px 18px;transform:rotate(-1.6deg);font-variant-numeric:tabular-nums}
+.sheet{background:#fff;color:#1b2440;border-radius:9px;border:1px solid var(--line);padding:22px 24px 18px;font-variant-numeric:tabular-nums}
 .sheet table{width:100%;border-collapse:collapse;font-size:15px}
-.sheet caption{text-align:left;color:#2c7a47;font-weight:800;font-size:19px;padding-bottom:12px}
-.sheet th,.sheet td{padding:12px 6px;text-align:center;border-top:1px solid #2c7a4738}
+.sheet caption{text-align:left;color:#2c7a47;font-weight:800;font-size:19px;padding-bottom:16px}
+.sheet th,.sheet td{padding:15px 6px;text-align:center;border-top:1px solid #2c7a4738}
 .sheet thead th{border-top:1.6px solid #2c7a47;border-bottom:1.6px solid #2c7a47;color:#2c7a47;font-size:13px;font-weight:700}
 .sheet th:first-child{text-align:left;font-weight:650}
 .sheet td:last-child{font-weight:750;color:#ab303f}
@@ -210,10 +216,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   .review-only .review h3{font-size:22pt}.review-only .review dd{font-size:19pt}
   .review-only .paper-link{display:block;white-space:pre-wrap;margin-top:8mm;font-size:11pt}
 }
-@media(prefers-reduced-motion:no-preference){
-  .sheet tbody tr{animation:row .45s cubic-bezier(.2,.7,.1,1) both;animation-delay:calc(var(--n)*90ms + .2s)}
-  @keyframes row{from{opacity:0;transform:translateY(8px)}}
-}
+
 </style>
 <link rel="stylesheet" href="css/brand.css">
 <script type="application/ld+json">
@@ -239,17 +242,17 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <a class="skip" href="#main">본문으로</a>
 <header class="wrap top">
   <a class="logo" href="./"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span><small>학원용</small></a>
-  <div class="btnrow"><a class="btn sm line" href="/#acdemo">예시 반 보기</a><a class="btn sm" href="/#academy">학원용 시작</a></div>
+  <div class="btnrow"><a class="btn sm line" href="/#acdemo">예시 반 보기</a><a class="btn sm" href="/#academy">학원용 무료 시작</a></div>
 </header>
 
 <main id="main">
 <div class="hero"><div class="wrap">
   <div>
-    <h1>학원 OMR<br>사진 채점</h1>
-    <p>답안지를 휴대폰으로 찍어 채점하고 <a href="/?demo=followup#acdemo">두 번 다 틀린 유형</a>을 확인하세요. <a href="/#acdemo">반 성적표</a>와 <a href="/?demo=parent#acdemo">학부모 리포트</a>도 인쇄할 수 있습니다.</p>
-    <p class="note">가입 없이 가상 답안지 3장으로 흐리거나 두 번 칠한 문항을 확인하세요.</p>
-    <div class="btnrow"><a class="btn line" href="/#academy">내 반 만들기</a><a class="btn" href="/?demo=scan#acdemo">사진 채점<span>&nbsp;체험</span></a></div>
-    <p class="note">시범 운영 중 무료 · 결제 정보 입력 없음</p>
+    <h1>OMR 사진 채점부터<br>오답 재시험까지</h1>
+    <p>휴대폰으로 답안지를 찍어 채점하고, 많이 틀린 문항을 골라 재시험을 만드세요.</p>
+    <div class="btnrow"><a class="btn" href="/?demo=scan#acdemo">사진 채점 체험</a><a class="btn line" href="/?demo=retake#acdemo">재시험 만들기</a></div>
+    <p class="note">가입 없이 체험할 수 있습니다. <a href="/#academy">내 반 만들기</a></p>
+    <nav class="more" aria-label="예시 반 성적표"><a href="/#acdemo">반 성적표</a><a href="/?demo=followup#acdemo">반복 오답</a><a href="/?demo=parent#acdemo">학부모 리포트</a></nav>
   </div>
   <div class="sheet"><table>
       <caption>고2 A반 영어</caption>

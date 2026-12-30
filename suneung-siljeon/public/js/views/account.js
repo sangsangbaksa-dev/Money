@@ -2,7 +2,7 @@ import { onNavigate } from '../core/router.js';
 import { toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
-import { accessKind, accessView, practiceLabel, rememberAccessKind } from '../core/entry.js';
+import { accessKind, accessView, practiceLabel, practiceSubject, rememberAccessKind } from '../core/entry.js';
 import { mascot3d } from '../widgets/mascot3d.js';
 import { settings, bindSettings } from './account-settings.js';
 
@@ -62,6 +62,35 @@ function accessGuide(academy) {
         <div><dt>12번</dt><dd>${accessMarks('3번과 4번에 표시',[3,4])}중복</dd></div>
       </dl>`
   };
+  const target = accessView() === 'setup' && practiceSubject();
+  if (target?.clock) return {
+    href: '2028.html', title: '2028 시간표', text: '과목별 문항 수와 시험 시간',
+    feature: '방금 푼 시험 채점', desc: '정답표를 준비하세요. 이미 채점했다면 틀린 번호만 골라도 오답노트에 남길 수 있습니다.',
+    sample: `<p class="access-caption">${esc(target.subject.name)} <span>${target.subject.q}문항</span></p>
+      <dl class="access-check">
+        <div><dt>시간</dt><dd>시험 시계에서 확인</dd></div>
+        <div><dt>답안</dt><dd>직접 입력하거나 오답 선택</dd></div>
+        <div><dt>복습</dt><dd>틀린 문제 다시 풀기</dd></div>
+      </dl>`
+  };
+  if (target?.start && target.end) {
+    const { subject, pdf, paper } = target;
+    return {
+      href: pdf ? 'paper-trial.html' : target.sys === 'y28' ? '2028.html' : 'omr.html',
+      title: pdf ? '내 PDF로 3문제 풀기' : target.sys === 'y28' ? '2028 시간표' : 'OMR 답안지 인쇄',
+      text: pdf ? '가입 없이 마킹과 채점 체험' : target.sys === 'y28' ? '과목별 시간표 확인' : '종이로 풀 때 쓸 답안지',
+      feature: subject.name + ' 모의고사',
+      desc: pdf ? '문제지 PDF를 열고 화면의 OMR에 답을 표시하세요. 시험이 끝나면 틀린 문제를 다시 풀 수 있습니다.'
+        : paper ? '인쇄한 답안지와 필기구를 준비하세요. 시험이 끝나면 답을 입력해 채점할 수 있습니다.'
+        : '안내 방송과 시계에 맞춰 풀고 채점하세요. 틀린 문제는 오답노트에서 다시 볼 수 있습니다.',
+      sample: `<p class="access-caption">${subject.period}교시 <span>${target.sys === 'y28' ? '2028 예시' : '2027'} 시간표</span></p>
+        <dl class="access-check">
+          <div><dt>시작</dt><dd>${target.start}</dd></div>
+          <div><dt>종료</dt><dd>${target.end}</dd></div>
+          <div><dt>구성</dt><dd>${subject.q}문항 · ${subject.min}분</dd></div>
+        </dl>`
+    };
+  }
   if (accessView() === 'workbook') return {
     href: 'paper-trial.html', title: '내 PDF로 3문제 풀기', text: '가입 없이 마킹하고 오답 다시 풀기',
     feature: '내 문제지로 연습하기', desc: '문제지 PDF를 올리고 문항과 정답을 확인하세요. 틀린 문제는 다시 풀거나 변형 문제로 연습할 수 있습니다.',
@@ -92,7 +121,9 @@ function destination() {
 
 function authForm() {
   const n = acct.legacyCount(), up = mode === 'up', next = destination();
-  const sub = next ? `${up ? '가입' : '로그인'} 후 ${next} 화면이 열립니다.` : up ? '시험 기록과 오답을 계정에 저장합니다.' : '시험 기록과 오답을 불러옵니다.';
+  const target = accessView() === 'setup' && practiceSubject();
+  const sub = target?.clock ? `${up ? '가입' : '로그인'} 후 ${target.subject.name} 답안을 입력해 주세요.`
+    : next ? `${up ? '가입' : '로그인'} 후 ${next} 화면이 열립니다.` : up ? '시험 기록과 오답을 계정에 저장합니다.' : '시험 기록과 오답을 불러옵니다.';
   const pose = up ? 'cheer' : 'base';
   return `<header class="access-nav">
     <a href="intro.html" class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></a>

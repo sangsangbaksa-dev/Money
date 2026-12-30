@@ -1,0 +1,149 @@
+:root {
+  color-scheme:light;
+  --ink:#132446;
+  --sub:#465773;
+  --rule:#d0d8e5;
+  --border:#8294ae;
+  --blue:#204fcb;
+  --warn:#9c2d32;
+  --soft:#f2f6fd;
+}
+* { box-sizing:border-box }
+[hidden], .paper, td label { display:none !important }
+body {
+  margin:0;
+  background:#f1f4f9;
+  color:var(--ink);
+  font:1rem/1.52 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  letter-spacing:-.018em;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+main { max-width:78rem; margin:1.6rem auto; padding:1.8rem clamp(1rem,3vw,2.5rem); background:white }
+h1, h2, p, dl, dd { margin:0 }
+header, nav, .brand, .heading, .toolbar, dialog form { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap }
+header, .toolbar { justify-content:space-between }
+header { padding-bottom:1rem; border-bottom:2px solid var(--ink) }
+.brand, #mode, p, footer, td label, summary, dd.detail { color:var(--sub) }
+.brand, #mode { font-size:.92rem; gap:.8rem }
+.brand b { color:var(--ink); font-size:1.21rem; letter-spacing:-.045em }
+h1 { font-size:clamp(1.55rem,3vw,1.9rem); letter-spacing:-.045em }
+h2 { font-size:1.13rem }
+.heading { margin:1.55rem 0 .3rem; gap:.3rem 1rem }
+#mode { font-weight:650 }
+.demo #mode, .demo .sheet-label { color:var(--blue); text-decoration:underline; text-underline-offset:.18em }
+input, select, button { min-width:0; border:1px solid var(--border); border-radius:5px; background:white; font:inherit; color:inherit; line-height:1.35; min-height:44px }
+button { padding:.55rem .9rem; font-weight:600; cursor:pointer }
+nav a { color:var(--blue); text-underline-offset:.2em; padding:.4rem .1rem; margin-right:.35rem }
+button:disabled { opacity:.55; cursor:default }
+button:hover:not(:disabled), summary:hover { color:var(--blue); border-color:var(--blue) }
+#add, #more { background:var(--ink); border-color:var(--ink); color:white }
+#add:hover, #more:hover { background:var(--blue) }
+:focus-visible { outline:3px solid var(--blue); outline-offset:2px }
+.summary { margin-top:1.8rem }
+.summary strong { margin-left:.35rem; color:var(--blue) }
+.summary p, .money p, .instructions, footer { font-size:.91rem; margin:.25rem 0 }
+#measures, .money dl { display:grid; gap:0 }
+#measures { grid-template-columns:repeat(5,minmax(0,1fr)); margin:.85rem 0; border-block:1.5px solid var(--ink) }
+#measures div { padding:1rem 1.1rem }
+#measures div+div { border-left:1px solid var(--rule) }
+dt { font-size:.96rem; font-weight:650 }
+dd { font-size:1.4rem; font-weight:650 }
+dd.detail { margin-top:.3rem; font-size:.88rem; font-weight:400; white-space:pre-line }
+#attention { display:inline; line-height:1.75 }
+#attention.warning, #unavailable, .issue, .problem>th { color:var(--warn) }
+#locate { min-height:36px; font-size:.88rem; padding:.25rem .6rem; margin:.3rem 0 .3rem .35rem }
+.money { background:var(--soft); padding:1.1rem 1.25rem; margin-top:1.3rem }
+.money dl { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem 1rem; margin:.7rem 0 }
+.money dt { color:var(--sub); font-weight:500 }
+.money dd { font-size:1.23rem }
+#balance { color:var(--blue) }
+#cash-note { color:var(--ink) }
+.toolbar { margin-top:2rem }
+details { margin:.5rem 0 }
+summary { cursor:pointer; width:fit-content; padding:.45rem .15rem; font-weight:600 }
+details dl { border-left:3px solid var(--rule); padding:0 1rem; margin:.35rem 0 1rem }
+details dl div { display:grid; grid-template-columns:7rem 1fr; gap:.15rem .6rem; margin-bottom:.42rem }
+details dd { font-size:.95rem; font-weight:400; color:var(--sub) }
+#empty { background:#f7f9fc; border-block:1px solid var(--rule); text-align:center; padding:2rem 1rem; margin-top:1rem }
+table { margin-top:.8rem; table-layout:fixed; width:100%; border-collapse:collapse }
+thead { border-block:1.5px solid var(--ink) }
+th { font-size:.92rem; padding:.7rem .15rem }
+thead tr:last-child th:first-child, th.screen { width:3.65rem }
+tbody tr { border-bottom:1px solid var(--rule) }
+tbody tr:focus-within { background:var(--soft) }
+td { padding:.6rem .22rem; vertical-align:top }
+tr:has(.issue:not([hidden])) th { vertical-align:top; padding-top:1.2rem }
+td input, td select { width:100%; padding:.25rem; font-size:.95rem }
+td input { text-align:right }
+td input:disabled { color:transparent; background:#eff2f7; border-color:var(--rule) }
+td [aria-invalid=true] { border-color:var(--warn) }
+.issue { display:block; margin-top:.25rem; text-align:right }
+.edit button { min-width:44px; text-align:center; padding:.45rem; color:var(--sub); border-color:transparent; font-size:.9rem }
+#more { display:block; margin:.9rem 0 0 auto }
+footer { margin-top:1.5rem; border-top:1px solid var(--rule); padding-top:1rem }
+dialog { color:var(--ink); max-width:min(26rem,92vw); border:0; padding:1.5rem; border-radius:8px }
+dialog::backdrop { background:#13244666 }
+dialog p { margin:.5rem 0 1rem }
+dialog form { justify-content:flex-end }
+dialog button[value=remove] { color:var(--warn) }
+@media screen and (max-width:69rem) {
+  table, tbody, td { display:block }
+  thead { display:none }
+  tr { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; gap:.72rem; padding:1rem 0 }
+  tr:has(.issue:not([hidden])) th, th, td { padding:0 }
+  th { text-align:left; font-size:1.08rem; align-self:center; grid-column:1/4 }
+  .edit { grid-row:1; grid-column:4; justify-self:end }
+  td label { display:block !important; font-size:.89rem; margin-bottom:.25rem }
+  tbody tr:first-child { border-top:1.5px solid var(--ink) }
+  #measures div { padding:1rem .6rem }
+}
+@media screen and (max-width:51rem) {
+  main { margin:0 }
+  #measures { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #measures div:nth-child(odd) { border-left:0 }
+  #measures div:nth-child(n+3) { border-top:1px solid var(--rule) }
+  #measures div:last-child { grid-column:1/-1 }
+  #measures dd { font-size:1.22rem }
+  #measures dd.detail { font-size:.87rem }
+  tr { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  th { grid-column:1 }
+  .edit { grid-column:2 }
+  .money dl { display:block }
+  .money dl div { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; margin:.25rem 0 }
+  .money dd { font-size:1.08rem }
+  .money { padding:1rem .85rem }
+  input, td input, td select { font-size:1rem }
+  details dl div { display:block }
+}
+@page { size:A4 landscape; margin:12mm }
+@media print {
+  body, main { margin:0; padding:0; max-width:none; background:white; color:#111; font-size:9pt }
+  nav, button, details, #help, .screen, .instructions, input, select, dialog, footer, .issue, #empty { display:none !important }
+  .paper { display:revert !important }
+  #caption { display:none !important }
+  .sheet-label { text-align:left; font-size:8.4pt }
+  .brand, #mode, #attention, p, dt, dd.detail, .summary p, .money p { font-size:8.7pt; color:#222 }
+  .demo #mode, .demo .sheet-label { color:#000 }
+  header { padding-bottom:2mm }
+  .brand b { font-size:11pt }
+  .heading { margin:3mm 0 1mm }
+  h1 { font-size:15pt }
+  h2 { font-size:10.5pt }
+  .summary, .toolbar { margin-top:3mm }
+  #measures { margin:2mm 0 }
+  #measures div { padding:2mm 3mm }
+  #measures dd, .money dd { font-size:11pt }
+  #measures dd.detail { font-size:8.3pt }
+  .money { background:none; padding:0; margin-top:3mm }
+  .money dl { margin:1mm 0 }
+  .money dl div { display:flex; gap:3mm; align-items:baseline }
+  .summary, .money, tr { break-inside:avoid }
+  .toolbar, thead { break-after:avoid }
+  table { margin-top:1mm }
+  thead { display:table-header-group }
+  th, td, tr:has(.issue:not([hidden])) th { padding:1.2mm 0; font-size:8.8pt; text-align:center; vertical-align:middle }
+  #rows td:nth-child(7), #rows td:nth-child(8) { text-align:right; padding-right:4mm }
+  .print-key { margin-top:2mm; font-size:8pt }
+}

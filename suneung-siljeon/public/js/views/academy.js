@@ -254,7 +254,7 @@ async function classPage() {
     wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
     const current = () => copyActor() && !stale(my) && at.tab === 'book' && at.org?.id === o.id && at.cls?.id === c.id;
     mountRetestDraft({ anchor: $('#acbk'), org: o, cls: c, st, exams: ex, loaded: pr.results, current,
-      open: exam => examPage({ org: o, cls: c, exam, tab: 'print', back: classPage }) });
+      open: exam => examPage({ org: o, cls: c, exam, tab: 'print', back: classPage }) }, A);
     mountRetests({ root: app, st, org: o, cls: c, exams: ex, loaded: pr.results, read: A.results, current });
   }
   const ta = $('#acpaste');

@@ -23,6 +23,16 @@ export function clockPractice() {
   return p?.clock ? p : null;
 }
 
+// 로그인 전에는 주소에서 검증한 한 과목의 공개 시간표만 표시합니다.
+export function practiceSubject() {
+  const p = readPractice();
+  if (!p || p.many) return null;
+  const { SUBJECTS, DAY } = SYSTEMS[p.sys], subject = SUBJECTS[p.pick];
+  if (!subject) return null;
+  const { start, end } = DAY.find(item => item.key === p.pick) || subject;
+  return { ...p, subject, start, end };
+}
+
 export function practiceLabel() {
   const p = readPractice();
   if (!p) return '';

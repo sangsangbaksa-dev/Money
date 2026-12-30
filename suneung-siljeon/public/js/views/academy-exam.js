@@ -204,7 +204,7 @@ export async function examPage(ctx, returnTo) {
   if (ctx.tab === 'report') {
     mountRetestDraft({ anchor: $('.acbars')?.closest('.card'), org, cls, st, exams: [x], loaded: { [x.id]: rs },
       current: () => actor() && my === seq && ctx.tab === 'report' && location.hash.startsWith('#academy'),
-      open: exam => examPage({ org, cls, exam, tab: 'print', back }) });
+      open: exam => examPage({ org, cls, exam, tab: 'print', back }) }, A);
     $('#acsms')?.addEventListener('click', () => {
       const S = stats(x, st, byR), rows = examSmsRows(x, st, byR, S, { org: ctx.org?.name });
       toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_학부모문자.csv') ? `학부모 문자 ${rows.length - 1}명분을 저장했습니다. 사용 중인 문자 서비스에 업로드하세요.` : '이 화면에서는 파일을 받을 수 없습니다. 인터넷 브라우저에서 열어 주세요.');

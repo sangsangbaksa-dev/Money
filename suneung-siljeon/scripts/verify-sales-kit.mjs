@@ -16,6 +16,7 @@ const demos = ['학원체험.html','수학체험.html'];
 const pdfs = [...files.keys()].filter(n => /\.pdf$/i.test(n));
 for (const name of ['시작.html', ...demos, 'docs/academy-trial.pdf','docs/academy-week.pdf',
   'docs/academy-pilot-check.html','docs/academy-pilot-check.css','docs/academy-pilot-check.js',
+  'docs/academy-tracker.html','docs/academy-tracker.css','docs/academy-tracker.js',
   'public/handouts/math-key.pdf','public/handouts/math-practice.pdf']) {
   if (!files.has(name)) issues.add(name + ' · 누락');
 }

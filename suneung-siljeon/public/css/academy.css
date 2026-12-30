@@ -425,3 +425,17 @@
   #acrd :is(input,select){font-size:16px}
 }
 @media print{#acrd{display:none!important}}
+
+/* 원문과 재시험 번호만 있는 학생용 공통 번호표 */
+.acrd-paper{display:none}
+@media print{
+  body.acprinting .acrd-paper.acpr{page:acp;display:block;color:#111;font-size:11pt;line-height:1.25;letter-spacing:normal}
+  .acrd-paper h2{font-size:18pt;margin:0 0 3mm}
+  .acrd-paper p{margin:0 0 6mm}
+  .acrd-paper>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:start;column-gap:4mm}
+  .acrd-paper table{display:table;table-layout:fixed;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  .acrd-paper table:only-child{max-width:95mm}
+  .acrd-paper tr{break-inside:avoid}
+  .acrd-paper :is(td,th){padding:0;height:8mm;text-align:center;border:.25mm solid #999}
+  .acrd-paper thead th{border-block:.45mm solid #222}
+}

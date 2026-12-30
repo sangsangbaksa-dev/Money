@@ -268,7 +268,13 @@ assert.match(read('css/access.css'), /\.install-more\{display:grid;grid-template
 // 답안지, 소리, 시간표는 머리글과 마지막 자리에서 시험 보기로, 학원 소개는 첫 화면에서 예시 반과 가입으로 갑니다.
 for (const f of ['omr.html', 'sound.html', '2028.html']) assert.match(html[f].match(/<header[\s\S]*?<\/header>/)[0], /<a class="btn[^"]*" href="\.\/#setup" data-app>/, f + ' 머리글');
 for (const f of ['omr.html', 'sound.html']) assert.match(html[f].match(/<section class="cta"[\s\S]*?<\/section>/)[0], /<div class="btnrow"><a class="btn" href="\.\/(?:\?practice=\w+)?#setup" data-app>/, f + ' 마지막 자리');
-assert.match(html['academy.html'].match(/<div class="hero">[\s\S]*?<div class="sheet">/)[0], /href="\/#acdemo"[\s\S]*href="\/#academy"[\s\S]*href="\/\?demo=scan#acdemo">사진 채점</);
+const academyHero = html['academy.html'].match(/<div class="hero">[\s\S]*?<div class="sheet">/)[0];
+const heroActions = [...academyHero.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
+for (const [dest, label] of [
+  ['/?demo=scan#acdemo', '사진 채점 체험'], ['/?demo=retake#acdemo', '재시험 만들기'],
+  ['/#academy', '내 반 만들기'], ['/#acdemo', '반 성적표'],
+  ['/?demo=followup#acdemo', '반복 오답'], ['/?demo=parent#acdemo', '학부모 리포트'],
+]) assert.deepEqual(heroActions.filter(([href]) => href === dest), [[dest, label]]);
 // 시간표의 오프라인 질문도 다른 질문과 같은 목록에 있고 따로 꾸미지 않습니다.
 assert.match(html['2028.html'].match(/<div class="plan-faq">[\s\S]*?<\/div>/)[0], /<details id="offline" hidden><\/details>/);
 assert.doesNotMatch(read('intro/plan.css'), /#offline/);

@@ -1,4 +1,5 @@
-import { loadPaper, savePaper, paperInfoState, PAPER_MAX, TIMED_PAPER_SLOT, linkTimedPaperResult, updateTimedReview, pager } from './paper.js';
+import { loadPaper, savePaper, paperInfoState, PAPER_MAX, TIMED_PAPER_SLOT, linkTimedPaperResult, updateTimedReview, updateTimedCopy, temporaryPaperInfo, pager } from './paper.js';
+import { storedCourse, timedCourse, paperVersion } from './recent-paper.js';
 import { accountGuard, accountOwnerTag } from './account-task.js';
 import { userId } from './account.js';
 import { workbookPdfId } from './workbook-paper.js';
@@ -25,28 +26,36 @@ export function availablePdfs(store) {
     if (!validId(id) || seen.has(id)) continue;
     seen.add(id);
     const subject = String(q.subject || '문제지').slice(0, 24);
-    const excerpt = String(q.prompt || '').replace(/\s+/g, ' ').slice(0, 22);
-    sources.push({ id, from: 'book', pages: q.paper.pages, label: '내 문제집 · ' + subject + (excerpt ? ' · ' + excerpt : '') });
+    const count=Number.isSafeInteger(q.paper.pages) ? ' · '+q.paper.pages+'쪽' : '';
+    sources.push({ id, from:'book', pages:q.paper.pages, label:'내 문제집 · '+subject+count });
   }
   return sources;
 }
 
-export async function pickStoredPdf(source, active) {
+export async function pickStoredPdf(source, active, readLedger) {
   const rec = await loadPaper(source.id);
   if (!active() || !readable(rec)) return null;
+  if (source.version && (paperVersion(rec)!==source.version || storedCourse(rec,readLedger)!==source.course)) return null;
   if (source.from === 'scan' && paperInfoState(source.paper, rec) !== 'same') return null;
   const id = await workbookPdfId(rec.buf);
   if (!active() || (source.from === 'book' && (id !== source.id || rec.pages !== source.pages)) ||
       (source.from === 'recent' && (rec.mockId !== id || id !== source.expected))) return null;
+  if (source.version && source.verifyPages) {
+    const pg=await pager(rec);
+    try { if (pg.n!==source.pages || !active()) return null; }
+    finally { pg.destroy(); }
+  }
   return { id, rec };
 }
 
-export async function recentPdf() {
+export async function recentPdf(readLedger) {
   const rec = await loadPaper(TIMED_PAPER_SLOT);
   if (!readable(rec) || !validId(rec.mockId)) return null;
   const date = new Date(rec.at);
   const when = Number.isFinite(+date) ? ' · ' + (date.getMonth() + 1) + '월 ' + date.getDate() + '일' : '';
   return { id: TIMED_PAPER_SLOT, from: 'recent', expected: rec.mockId,
+    course:temporaryPaperInfo(TIMED_PAPER_SLOT)?'':storedCourse(rec,readLedger), version:paperVersion(rec),
+    pages:rec.pages,
     label: '최근 실전 · ' + String(rec.subject || '문제지').slice(0,24) + ' · ' + rec.pages + '쪽' + when };
 }
 
@@ -59,7 +68,7 @@ export function attachTimedPdf(sess, doc) {
   if (sess.timedPdf?.id!==doc.id || sess.timedPdf.pages!==doc.rec.pages) {
     sess.timedPdf = { id:doc.id, pages:doc.rec.pages };
   }
-  originals.set(sess,{id:doc.id, rec:doc.rec, owner:accountGuard()});
+  originals.set(sess,{id:doc.id, rec:doc.rec, owner:accountGuard(),replace:doc.recent?.version});
   return true;
 }
 
@@ -82,10 +91,14 @@ export async function keepTimedPdf(sess, active) {
   if (!current() || cached.id!==sess.timedPdf?.id || cached.rec.pages!==sess.timedPdf.pages) return false;
   const {rec}=cached;
   // 여기에는 최근 시험 한 부만 둡니다. 내 문제집과 직접 만든 OMR의 원본은 별도로 보존됩니다.
-  cached.saving=savePaper(TIMED_PAPER_SLOT, {
-    kind:'pdf', name:'문제지.pdf', pages:rec.pages, buf:rec.buf, at:Date.now(),
+  const next={
+    kind:'pdf', name:'문제지.pdf', pages:rec.pages, buf:rec.buf, at:Date.now(), course:timedCourse(sess),
     subject:sess.title, mockId:sess.timedPdf.id, attempt:sess.timedPdf.attempt??sess.recordId
-  }, current);
+  };
+  // 이전 회차를 쓰는 동안 다른 탭이 교체한 사본이나 새로 저장한 위치를 덮지 않습니다.
+  cached.saving=cached.replace
+    ? updateTimedCopy(old=>paperVersion(old)===cached.replace ? next : null,current).catch(()=>false)
+    : savePaper(TIMED_PAPER_SLOT,next,current);
   return cached.saving;
 }
 

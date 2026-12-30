@@ -328,6 +328,9 @@ for (const signup of [false, true]) check((signup ? '즉시 가입' : '로그인
 });
 check('비회원 PDF에서 로그인하면 국어 한 교시와 화면 OMR을 고르고 원본 선택을 요청', '?practice=kor&omr=pdf#setup', {}, async p => {
   assert.match(await p.innerText('#auth'), /2028 국어 PDF 연습/);
+  assert.equal(await p.textContent('.access-poster h2'), '국어 모의고사');
+  assert.equal(await p.getAttribute('.access-sample','href'), 'paper-trial.html');
+  assert.match(await p.textContent('.access-example'), /08:40[\s\S]*10:00[\s\S]*45문항 · 80분/);
   await p.click('#tab-in');
   await submit(p);
   await view(p, 'setup');
@@ -341,6 +344,16 @@ check('비회원 PDF에서 로그인하면 국어 한 교시와 화면 OMR을 �
   assert.equal(chooser.isMultiple(), false);
   await chooser.setFiles([]);
   assert.deepEqual(await calls(p), ['login']);
+});
+check('시계에서 통합과학 채점을 고르면 가입과 로그인 모두 같은 과목 안내', '?practice=tam2&omr=paper28&grade=clock#setup', {}, async p => {
+  for (const tab of ['#tab-up', '#tab-in']) {
+    await p.click(tab);
+    assert.match(await p.innerText('#auth'), /통합과학 답안/);
+    assert.equal(await p.textContent('.access-poster h2'), '방금 푼 시험 채점');
+    assert.match(await p.textContent('.access-example'), /통합과학[\s\S]*25문항/);
+    assert.doesNotMatch(await p.textContent('.access-poster'), /1교시 국어|08:40/);
+  }
+  assert.deepEqual(await calls(p), []);
 });
 // 인쇄용 답안지는 같은 체제와 과목으로 한 번만 열고 이 기기의 기존 선택은 바꾸지 않습니다.
 for (const [year, key, name, options] of [
