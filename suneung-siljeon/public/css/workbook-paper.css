@@ -69,6 +69,8 @@
 .wp-line label input[name=key]{width:5.6em;max-width:100%;margin-top:0;text-align:center;font-weight:680}
 .wp-row summary{font-size:14px;font-weight:520;line-height:1.5;overflow-wrap:anywhere}
 .wp-row summary strong{font-size:13px;font-weight:640;color:var(--warn);margin-right:3px}
+.wp-row [data-duplicate]:not([hidden])+strong{display:none}
+.wp-options [data-subject-guide]{font-size:14px;line-height:1.65;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
 .wp-row details[open]{padding-bottom:16px;gap:12px}
 .wp-row details[open] summary{padding-bottom:0}
 .wp-row.wp-muted summary{opacity:.68}

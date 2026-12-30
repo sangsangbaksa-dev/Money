@@ -2,6 +2,7 @@ import { onNavigate } from '../core/router.js';
 import { toast } from '../core/ui.js';
 import { currentWrongItem } from '../domain/model.js';
 import { workbookData } from '../domain/workbook.js';
+import { subjectKey } from '../lib/workbook.js';
 import { accountGuard } from '../lib/account-task.js';
 import { reviewOriginal, reviewPage, saveReviewPage, timedPaperMember } from '../lib/timed-paper.js';
 import { originalViewer, closeOriginal } from './workbook-original.js';
@@ -26,9 +27,11 @@ function unchanged(item,proof) {
     now.a===item.a && now.k===item.k && now.short===item.short;
 }
 
-// 같은 원본의 같은 문항 번호가 문제집에 하나만 있을 때만 해당 쪽을 엽니다.
+// 원본·과목·문항 번호가 모두 맞는 한 건만 사용한다. 다른 과목을 지워도 잘못 연결하지 않는다.
 function knownPage(proof,n) {
-  const rows=workbookData().items.filter(({paper})=>paper?.id===proof.id &&
+  const course=subjectKey(proof.subject);
+  if (!course) return null;
+  const rows=workbookData().items.filter(({paper,subject})=>paper?.id===proof.id && subjectKey(subject)===course &&
     paper.pages===proof.pages && paper.n===n);
   const page=rows.length===1 && rows[0].paper.page;
   return Number.isSafeInteger(page) && page>=1 && page<=proof.pages ? page : null;

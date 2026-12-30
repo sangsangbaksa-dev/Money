@@ -1,7 +1,7 @@
 import { store } from '../core/store.js';
 import { today } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
-import { MAX_QUESTIONS, newQuestion, orderDue, needsRetry, recordTry, validBook } from '../lib/workbook.js';
+import { MAX_QUESTIONS, newQuestion, orderDue, needsRetry, recordTry, validBook, differentSubjects } from '../lib/workbook.js';
 
 const KEY = 'workbook';
 export const repeatMisses = () => store.get('bookRepeat',true) !== false;
@@ -49,8 +49,9 @@ export function saveQuestions(raw, subject, origin, paper) {
       const made=newQuestion(q,{id,subject,day:today(),parentId:origin?.id || ''});
       if (made.error) return made;
       if(paper) {
-        if ([...items,...saved].some(x=>x.paper?.id===paper.id && x.paper.n===q.n)) {
-          return {error:`이 문제지의 ${q.n}번은 이미 있습니다. 중복된 번호를 확인하거나 선택에서 빼 주세요.`};
+        if ([...items,...saved].some(x=>x.paper?.id===paper.id && x.paper.n===q.n &&
+          !differentSubjects(x.subject,made.subject))) {
+          return {error:`이 문제지의 ${q.n}번은 이미 있습니다. 과목과 문항 번호를 확인하거나 선택에서 빼 주세요.`};
         }
         made.paper={id:paper.id,pages:paper.pages,title:paper.title,page:q.page,n:q.n};
       }

@@ -2,7 +2,7 @@ import { icon, askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
 import { savePaper } from '../lib/paper.js';
 import { printedItems, samplePDF } from '../lib/workbook-sample.js';
-import { workbookSubjects } from '../lib/workbook-key.js';
+import { workbookSubjects, bookPapers, differentSubjects, defaultPaperTitle } from '../lib/workbook.js';
 import { openWorkbookPdf } from '../lib/workbook-paper.js';
 import { saveQuestions, workbookData } from '../domain/workbook.js';
 import { aiLeft, PAGES_PER_READ, readExamRange } from '../services/ai.js';
@@ -29,6 +29,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
       <div class="wp-right">
         <div class="wp-split"><strong data-size></strong><button type="button" class="link" data-reset>다른 파일</button></div>
         <div class="wp-options">
+          <p data-subject-guide>한 파일에 여러 과목이 있으면 과목별로 쪽을 나눠 읽어 주세요.</p>
           <label>과목<input type="text" name="subject" list="wp-subjects" maxlength="24" placeholder="예) 수학" autocomplete="off"></label>
           <datalist id="wp-subjects">${workbookSubjects.map(v=>`<option value="${v}"></option>`).join('')}</datalist>
           <label>문제지 이름 <small>선택</small><input type="text" name="title" maxlength="60" placeholder="예) 9월 모의평가"></label>
@@ -78,7 +79,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
     return valid&&count<=left;
   };
   first.oninput=last.oninput=budget;
-  first.onchange=()=>{if(!busy&&budget())viewer.show(+first.value);};
+  first.onchange=()=>{if(!busy)viewer.show(+first.value);};
   const save=async questions=>{
     if(busy||!live())return;
     lock(true);
@@ -104,6 +105,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
     read.hidden=find('[data-direct]').hidden=true;
     subject.value=subject.value||'수학'; title.value=title.value||'공통수학 미니 모의고사';
     grid.classList.add('wp-sample');
+    find('[data-subject-guide]').hidden=true;
     find('[data-size]').textContent=title.value;
     subject.closest('label').hidden=title.closest('label').hidden=true;
     start.hidden=false;
@@ -136,9 +138,24 @@ export function addExamPDF(host,{done,back,single,empty}) {
       const prepared=printedItems(doc);
       if(sample&&!prepared)throw new Error('예시가 바뀌었습니다. 화면을 새로 열고 다시 시도하세요.');
       const existing=workbookData().items.filter(q=>q.paper?.id===doc.id);
-      if(existing.length){title.value=existing[0].paper.title;subject.value=existing[0].subject;}
+      if(existing.length){
+        const file=bookPapers(existing).get(doc.id), prior=existing[0];
+        subject.value=file.subjects.size===1?prior.subject:'';
+        find('[data-subject-guide]').textContent=`저장한 과목　${file.label}\n추가할 과목과 쪽을 선택하세요.`;
+        // 기존에 사용자가 붙인 이름은 유지하고, 과목명으로 만든 자동 제목만 새 과목에 맞춘다.
+        let typed=false;
+        const setTitle=()=>{
+          if(typed)return;
+          const same=existing.find(q=>q.subject===subject.value.trim());
+          const renamed=defaultPaperTitle(prior)&&differentSubjects(prior.subject,subject.value);
+          title.value=same?.paper.title??(file.subjects.size===1&&!renamed?prior.paper.title:'');
+        };
+        setTitle();
+        title.oninput=()=>{typed=true;};
+        subject.addEventListener('input',setTitle,{signal:viewer.signal});
+      }
       first.max=last.max=last.value=doc.rec.pages;
-      append=verifyPages(verify,{viewer,subject,pages:doc.rec.pages,existing:existing.map(q=>q.paper.n),save});
+      append=verifyPages(verify,{viewer,subject,pages:doc.rec.pages,existing,save});
       find('[data-size]').textContent=`총 ${doc.rec.pages}쪽${existing.length?' · 이미 저장한 문제 '+existing.length+'개':''}`;
       chooser.hidden=true;grid.hidden=false;host.classList.add('wp-wide');
       await viewer.open(doc.rec,1);

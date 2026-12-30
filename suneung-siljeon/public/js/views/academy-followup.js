@@ -5,6 +5,7 @@ import { nameLabels } from '../domain/academy.js';
 import { gradeBook } from '../domain/academy-book.js';
 import { followupPairs, compareFollowup } from '../lib/academy-followup.js';
 import { checkMark, heldSeats, printCopies, slipsHtml } from './academy-slips.js';
+import { wireOriginal } from './academy-original.js';
 
 const number = seat => String(seat).padStart(2, '0');
 const questions = row => row.wrong.length ? row.wrong.join(', ') + '번' : '모두 정답';
@@ -23,7 +24,11 @@ export function followupHtml() {
       <label>기준 시험<select id="acf-first"></select></label>
       <label>다음 시험<select id="acf-next"></select></label>
     </div>
-    <div id="acf-result"></div></details>`;
+    <div id="aco-tabs" role="group" aria-label="비교 기준" hidden>
+      <button type="button" id="aco-type" aria-pressed="true">같은 유형</button>
+      <button type="button" id="aco-original" aria-pressed="false">같은 문항</button>
+    </div>
+    <div id="acf-result"></div><div id="aco-box" hidden></div></details>`;
 }
 
 function breakdown(group, names, hold) {
@@ -53,7 +58,7 @@ function printSheet(className, html) {
 
 function printFollowup(first, next, copies, dates, mark) {
   printSheet('acf-sheet', `<h2>다음 수업 보강 확인표</h2>
-    <p>${esc(copies.subject)} · ${esc(dates.get(first))} → ${esc(dates.get(next))} · ${copies.count}명</p>
+    <p>같은 유형 · ${esc(copies.subject)} · ${esc(dates.get(first))} → ${esc(dates.get(next))} · ${copies.count}명</p>
     <p><b class="acf-mark">대조 ${esc(mark)}</b> · 두 시험 비교 화면의 기호와 학생 번호를 맞춰 주세요.</p>
     ${copies.withheld ? `<p>학생 구분이 필요한 ${copies.withheld}명은 배부를 보류했습니다.</p>` : ''}
     <table class="actable"><thead><tr><th>유형</th><th>학생 번호</th><th>다음 시험 오답</th><th>다시 풀기</th><th>확인</th></tr></thead>
@@ -126,6 +131,18 @@ export function wireFollowup(st, data, exams) {
     return;
   }
   const first = $('#acf-first', panel), next = $('#acf-next', panel);
+  const type = $('#aco-type', panel), original = $('#aco-original', panel);
+  const types = $('#acf-result', panel), same = $('#aco-box', panel);
+  $('#aco-tabs', panel).hidden = false;
+  const mode = on => {
+    if (types.hidden === on) return;
+    types.hidden = on; same.hidden = !on;
+    type.setAttribute('aria-pressed', String(!on));
+    original.setAttribute('aria-pressed', String(on));
+    next.onchange();
+  };
+  type.onclick = () => mode(false);
+  original.onclick = () => mode(true);
   const dates = examDates(sorted.filter(x => pairs.some(p => p.first === x || p.next === x)));
   const option = (exam, i) => `<option value="${i}">${esc(dates.get(exam))} ${esc(exam.subject)} · ${esc(exam.title)}</option>`;
   const options = [...new Set(pairs.map(p => p.first))];
@@ -134,7 +151,13 @@ export function wireFollowup(st, data, exams) {
     const selected = options[first.selectedIndex];
     const later = pairs.filter(p => p.first === selected).map(p => p.next);
     next.innerHTML = later.map(option).join('');
-    next.onchange = () => display($('#acf-result', panel), st, data.results, selected, later[next.selectedIndex], dates);
+    next.onchange = () => {
+      types.replaceChildren(); same.replaceChildren();
+      const second = later[next.selectedIndex];
+      if (!types.hidden) return display(types, st, data.results, selected, second, dates);
+      wireOriginal(same, { st, results: data.results, first: selected, next: second, dates,
+        selected: () => !same.hidden && options[first.selectedIndex] === selected && later[next.selectedIndex] === second });
+    };
     next.onchange();
   };
   first.onchange();

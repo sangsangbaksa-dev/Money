@@ -3,6 +3,7 @@ import { storedCourse, timedCourse, paperVersion } from './recent-paper.js';
 import { accountGuard, accountOwnerTag } from './account-task.js';
 import { userId } from './account.js';
 import { workbookPdfId } from './workbook-paper.js';
+import { bookPapers } from './workbook.js';
 
 const originals = new WeakMap();
 const validId = id => typeof id === 'string' && /^wb-[a-f0-9]{48}$/.test(id);
@@ -20,14 +21,10 @@ export function availablePdfs(store) {
     seen.add(id);
     sources.push({ id, from: 'scan', paper: x.paper, label: '내 OMR · ' + String(x.name || '시험지').slice(0, 48) });
   }
-  const book = store.get('workbook', []);
-  if (Array.isArray(book)) for (const q of book) {
-    const id = q?.paper?.id;
-    if (!validId(id) || seen.has(id)) continue;
-    seen.add(id);
-    const subject = String(q.subject || '문제지').slice(0, 24);
-    const count=Number.isSafeInteger(q.paper.pages) ? ' · '+q.paper.pages+'쪽' : '';
-    sources.push({ id, from:'book', pages:q.paper.pages, label:'내 문제집 · '+subject+count });
+  for (const {id,pages,label} of bookPapers(store.get('workbook', [])).values()) {
+    if (seen.has(id)) continue;
+    const count=Number.isSafeInteger(pages) ? ' · '+pages+'쪽' : '';
+    sources.push({ id, from:'book', pages, label:'내 문제집 · '+label+count });
   }
   return sources;
 }

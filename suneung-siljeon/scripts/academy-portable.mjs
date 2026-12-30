@@ -58,7 +58,7 @@ export async function buildAcademy(file) {
   if (built.warnings.length || /(?:fetch\s*\(|sendBeacon|window\.open|navigator\.share|localStorage|sessionStorage|indexedDB|XMLHttpRequest)/.test(js))
     throw Error('외부 동작 또는 빌드 경고 확인 필요 ' + built.warnings.map(x=>x.text).join(' '));
   const hash = createHash('sha256').update(js).digest('base64');
-  const cssFiles = ['styles.css','css/academy.css','css/theme.css','css/access.css','css/notes.css','css/motion.css','css/tidy.css'];
+  const cssFiles = ['styles.css','css/academy.css','css/academy-original.css','css/theme.css','css/access.css','css/notes.css','css/motion.css','css/tidy.css'];
   const css = (await transform((await Promise.all(cssFiles.map(source))).join('\n'), {loader:'css',minify:true,charset:'utf8'})).code;
   if (/@import|url\((?!["']?data:)|<\/style/i.test(css)) throw Error('외부 스타일 참조 확인 필요');
   const html = `<!doctype html>

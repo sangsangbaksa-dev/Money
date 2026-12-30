@@ -1,0 +1,45 @@
+/* 두 시험 비교에서 원문 번호표를 대조하고 인쇄하는 교사용 명단 */
+#aco-tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:10px;margin:4px 0 14px}
+#aco-tabs button{flex:1;min-width:0;min-height:40px;padding:6px 4px;font-size:14px;color:var(--ink2);border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
+#aco-tabs button[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--line);font-weight:650}
+#aco-box[hidden],#aco-tabs[hidden],#aco-box [hidden]{display:none}
+#aco-box,#aco-save{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#aco-box p,#aco-save p{margin:6px 0 10px}
+#aco-box .btn,#aco-save .btn{min-height:44px}
+#aco-box label,#aco-save label{min-width:0}
+#aco-save{margin:10px 0}
+#aco-save textarea,#aco-box textarea{min-width:0;font-size:16px;resize:vertical}
+#aco-box .aco-confirm{display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:12px 0;font-size:15px;color:var(--ink)}
+#aco-box .aco-confirm input{min-height:0;width:18px;height:18px;flex-shrink:0;margin:2px 0 0;accent-color:var(--accbtn,var(--acc))}
+#aco-box .aco-window{overflow:auto;max-height:min(42vh,26em);margin-top:8px}
+#aco-box table{display:table;width:100%;table-layout:fixed}
+#aco-box :is(th,td){padding:8px 5px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+#aco-box thead th{position:sticky;top:0;z-index:1;background:var(--soft)}
+#aco-box .aco-map :is(td,th):first-child{width:22%}
+#aco-box .aco-map :is(td,th):last-child{width:32%;text-align:left}
+#aco-box .aco-results{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#aco-box .aco-results h3{margin:0 0 6px}
+#aco-box .aco-output select{font-size:16px}
+#aco-box .aco-output button{justify-self:start}
+#aco-box .aco-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#aco-box .aco-actions button{min-height:44px}
+#aco-box .aco-person{border-top:1px solid var(--line)}
+#aco-box .aco-person p{font-size:14px}
+#aco-box .aco-person b{font-weight:600}
+@media(max-width:520px){
+  #aco-box :is(th,td){padding:7px 2px;font-size:13px}
+  #aco-box .aco-output button,#aco-save button{width:100%}
+}
+.aco-paper{display:none}
+@media print{
+  #aco-box,#aco-save,#aco-tabs{display:none!important}
+  body.acprinting .acpr.aco-paper{page:acp;display:block;padding:0;margin:0;color:#111;font-size:10pt;line-height:1.24;letter-spacing:normal;font-variant-numeric:tabular-nums}
+  .aco-paper h2{font-size:16pt;margin:0 0 2mm}
+  .aco-paper p{margin:1mm 0}
+  .aco-paper table{display:table;border-collapse:collapse;table-layout:fixed;width:100%;margin-top:3mm;font-size:10pt}
+  .aco-paper :is(th,td){border:.25mm solid #999;text-align:center;height:7mm;white-space:nowrap;padding:0}
+  .aco-paper thead th{border-block:.45mm solid #111}
+  .aco-paper tr{break-inside:avoid}
+  .aco-paper tr>:first-child{width:19mm}
+  .aco-paper tr>:last-child{width:16mm}
+}

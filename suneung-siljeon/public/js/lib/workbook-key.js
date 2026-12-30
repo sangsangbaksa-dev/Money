@@ -1,13 +1,6 @@
 // 정답표 한 쪽만 다룬다. 텍스트의 추출 순서나 아직 못 읽은 번호로 답을 밀어 넣지 않는다.
 const circles = '①②③④⑤';
-export const workbookSubjects = ['국어','수학','영어','한국사','통합사회','통합과학','사회탐구','과학탐구'];
-
-// 자유롭게 적은 수업 이름이나 과목이 없는 표는 학생이 직접 대조한다.
-export function wrongKeySubject(label, heading) {
-  const name = s => s.normalize('NFKC').replace(/\s+/gu, '').replace(/영역$/, '').replace(/^공통수학$/, '수학');
-  const chosen = name(label), found = name(heading);
-  return workbookSubjects.includes(chosen) && workbookSubjects.includes(found) && chosen !== found;
-}
+export { workbookSubjects, differentSubjects as wrongKeySubject } from './workbook.js';
 const unclear = '문항 번호와 정답의 짝을 확인할 수 없습니다. 정답표만 있는 쪽을 고르거나 직접 입력해 주세요.';
 const unreadable = '읽을 수 있는 정답표가 없습니다. 글자를 선택할 수 있는 PDF를 고르거나 직접 입력해 주세요.';
 const tooLarge = '한 쪽의 글자가 너무 많습니다. 정답표만 있는 쪽을 고르거나 직접 입력해 주세요.';

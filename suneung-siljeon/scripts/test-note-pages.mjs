@@ -160,9 +160,9 @@ try {
     const {newQuestion}=await import('/js/lib/workbook.js'), {store}=await import('/js/core/store.js');
     const {TIMED_PAPER_SLOT,loadPaper}=await import('/js/lib/paper.js');
     const rec=await loadPaper(TIMED_PAPER_SLOT);
-    store.set('workbook',[1,4].map(n=>({
-      ...newQuestion({prompt:n+'번 연습',answer:'2'},{id:'location'+n,subject:'국어',day:'2026-11-01'}),
-      paper:{n,page:2,pages:rec.pages,title:'연습',id:rec.mockId}
+    store.set('workbook',[[1,'국어',2],[4,'국어 영역',2],[4,'통합사회',4],[3,'통합과학',4]].map(([n,subject,page],i)=>({
+      ...newQuestion({prompt:n+'번 연습',answer:'2'},{id:'location'+i,subject,day:'2026-11-01'}),
+      paper:{n,page,pages:rec.pages,title:'연습',id:rec.mockId}
     })));
   });
   await p.reload();
@@ -171,6 +171,13 @@ try {
   assert.match(await p.locator('.np-place').innerText(),/직접 지정/);
   await toggle(p,4); await displayed(p,2);
   assert.match(await p.locator('.np-place').innerText(),/내 문제집/);
+  // 다른 과목의 같은 번호만 남았을 때는 국어 응시 중 마킹한 쪽을 사용한다.
+  await p.evaluate(async()=>{
+    const {store}=await import('/js/core/store.js');
+    store.set('workbook',store.get('workbook',[]).filter(q=>q.subject!=='국어 영역'));
+  });
+  await toggle(p,4); await toggle(p,4); await displayed(p,3);
+  assert.match(await p.locator('.np-place').innerText(),/마킹할 때/);
   await toggle(p,3); await displayed(p,1);
   assert.match(await p.locator('.np-place').innerText(),/찾아보세요/);
   await toggle(p,2); await displayed(p,1);

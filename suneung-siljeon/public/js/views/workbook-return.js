@@ -1,10 +1,11 @@
 import { dayText, esc, today } from '../core/util.js';
 import { accountGuard } from '../lib/account-task.js';
 import { recentReturns } from '../lib/workbook-return.js';
+import { paperQuestionLabel } from '../lib/workbook.js';
 import { workbookData } from '../domain/workbook.js';
 
 function line({ item, day, firstRight, wrong }) {
-  const source = item.paper ? item.paper.title + ' ' + item.paper.n + '번' :
+  const source = item.paper ? paperQuestionLabel(item) :
     [item.subject, item.concept || item.prompt].filter(Boolean).join(' · ');
   const result = firstRight ? (wrong ? '처음엔 정답, 이후 오답' : '첫 시도 정답') :
     wrong ? '다시 틀림' : '다시 풀어 정답';

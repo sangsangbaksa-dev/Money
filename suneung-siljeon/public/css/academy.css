@@ -7,6 +7,14 @@
 .acrow b{flex:1 1 auto;font-weight:700}
 .acrow span{color:var(--ink3);font-size:14px}
 .acrow:hover:not(.static){border-color:var(--acc)}
+#ac-impact{min-width:0;border-block:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
+#ac-impact p{margin:7px 0 0;line-height:1.6}
+#ac-impact p:empty{display:none}
+#ac-impact [role=status]{font-weight:650;color:var(--ink)}
+#ac-impact details{margin-top:8px;font-size:14px}
+#ac-impact summary{cursor:pointer;padding:10px 0;color:var(--ink)}
+#ac-impact .actable{margin:0 0 10px;display:table}
+#ac-impact .actable :is(th,td){padding:9px 4px;white-space:normal;font-variant-numeric:tabular-nums}
 .acform{display:grid;gap:10px}
 .acform label{display:grid;gap:4px;font-size:14px;color:var(--ink2)}
 .acform label.btn{display:inline-flex;justify-self:start;font-size:inherit;color:var(--ink);white-space:normal;text-align:left;cursor:pointer} /* 파일 고르기 단추: 칸 이름(label) 모양을 받지 않게 */
@@ -456,3 +464,26 @@
   .acrd-paper :is(td,th){padding:0;height:8mm;text-align:center;border:.25mm solid #999}
   .acrd-paper thead th{border-block:.45mm solid #222}
 }
+
+/* 예시 반에서 바꾼 한 문항의 영향만 확인한다. */
+#acdemo:has(>#acdemo-key)>.card+.card{margin-top:12px}
+#acdemo-key{overflow-wrap:anywhere;word-break:keep-all}
+#acdemo-key summary{font-size:17px;font-weight:600;line-height:1.5;padding:4px 0;cursor:pointer}
+#acdemo-key summary::marker{color:var(--ink3);font-size:.8em}
+#acdemo-key fieldset{min-inline-size:0;border:0;padding:0;margin:14px 0}
+#acdemo-key legend{padding:0;font-size:16px;font-weight:650}
+#acdemo-key legend span{font-weight:400;font-size:14px;color:var(--ink2);margin-inline-start:5px}
+.acdemo-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:320px;gap:6px;margin-top:8px}
+.acdemo-choices label{position:relative;min-width:0;cursor:pointer}
+.acdemo-choices input{position:absolute;width:100%;height:100%;margin:0;inset:0;opacity:0;cursor:pointer}
+.acdemo-choices span{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:16px;font-weight:600}
+.acdemo-choices input:checked+span{background:var(--accbtn,var(--acc));border-color:transparent;color:#fff}
+.acdemo-choices input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+#acdemo-impact{background:var(--soft);padding:12px 14px;border-radius:8px;line-height:1.55;font-size:15px;font-variant-numeric:tabular-nums}
+#acdemo-impact p{font-size:14px;line-height:1.55;margin:3px 0 0;color:var(--ink2)}
+.acdemo-actions{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.acdemo-actions button{min-height:44px;max-width:100%;white-space:normal}
+#acdemo-key>p{margin:8px 0 0}
+@media screen and (max-width:440px){.acdemo-actions .btn{flex:1 1 auto}}
+@media screen and (max-width:300px){.acdemo-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{#acdemo-key{display:none!important}}

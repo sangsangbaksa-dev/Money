@@ -1,7 +1,7 @@
 import { app, dayText, esc, today } from '../core/util.js';
 import { askDiscard, pageTitle, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
-import { dueToday, needsRetry, SPACING } from '../lib/workbook.js';
+import { dueToday, needsRetry, SPACING, bookPapers, paperQuestionLabel } from '../lib/workbook.js';
 import { repeatMisses, setRepeat, updateQuestion, workbookData } from '../domain/workbook.js';
 import { keepWorkbookFocus } from './workbook-focus.js';
 import { addToWorkbook } from './workbook-add.js';
@@ -22,7 +22,7 @@ function status(q) {
 function row(q) {
   return `<li data-id="${q.id}">
     <button type="button" class="wb-open">
-      <small>${q.parentId?'변형 · ':''}${esc([q.paper?.title||q.subject,q.paper?q.paper.n+'번':'',q.concept].filter(Boolean).join(' · '))}</small>
+      <small>${q.parentId?'변형 · ':''}${esc([q.paper?paperQuestionLabel(q):q.subject,q.concept].filter(Boolean).join(' · '))}</small>
       <span>${esc(q.prompt)}</span>
       <b class="${needsRetry(q)?'wb-red':''}">${esc(status(q))}</b>
     </button>
@@ -69,7 +69,7 @@ export function workbook() {
     const find=key=>host.querySelector(key);
     const subjects=[...new Set(items.map(q=>q.subject))];
     const source=new Map(items.filter(q=>q.paper).map(q=>[q.id,q.paper]));
-    const papers=new Map([...source.values()].map(p=>[p.id,p.title]));
+    const papers=bookPapers(items);
     const paperOf=q=>q.paper||source.get(q.parentId);
     if(!subjects.includes(subject))subject='';
     if(!papers.has(pdf))pdf='';
@@ -94,7 +94,7 @@ export function workbook() {
       </div>
       <select aria-label="문제지" data-paper-filter ${papers.size?'':'hidden'}>
         <option value="">모든 문제지</option>
-        ${[...papers].map(([id,t])=>`<option value="${id}">${esc(t)}</option>`).join('')}
+        ${[...papers].map(([id,p])=>`<option value="${id}">${esc(p.title)}</option>`).join('')}
       </select>
       <select aria-label="과목" ${subjects.length<2?'hidden':''}><option value="">모든 과목</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select>
     </div>
@@ -112,7 +112,10 @@ export function workbook() {
       const start=find('[data-start]');
       if(start){start.hidden=!pending.length;start.onclick=()=>solve(pending.map(q=>q.id));}
       find('[data-new]').classList.toggle('pri',!pending.length);
-      if(pdf&&kind==='all')selected.sort((a,b)=>paperOf(a).n-paperOf(b).n||Number(!!a.parentId)-Number(!!b.parentId));
+      if(pdf&&kind==='all'){
+        const multi=papers.get(pdf).subjects.size>1;
+        selected.sort((a,b)=>(multi?paperOf(a).page-paperOf(b).page:0)||paperOf(a).n-paperOf(b).n||Number(!!a.parentId)-Number(!!b.parentId));
+      }
       showReturns(find('[data-workbook-return]'),scope,solve);
       const retest=find('[data-retest]');
       retest.hidden=!selected.length&&!pending.length&&!missed.length&&!scope.some(q=>q.misses>=2);

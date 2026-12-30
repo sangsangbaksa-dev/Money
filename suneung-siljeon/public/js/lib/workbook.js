@@ -3,11 +3,54 @@ import { validDay } from './calendar-day.js';
 
 export const MAX_QUESTIONS = 250;
 export const SPACING = [1, 3, 7, 14];
+export const workbookSubjects = ['국어','수학','영어','한국사','통합사회','통합과학','사회탐구','과학탐구'];
 const line = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const idOf = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clean = value => String(value ?? '').normalize('NFC').trim().replace(/[ \t]+/g,' ').replace(/−/g, '-');
 const number = v => clean(v).normalize('NFKC').replace(/^([1-5])\s*번$/, '$1');
+
+// 원래 적어 둔 과목은 그대로 두고 비교할 때만 표기를 맞춘다.
+export function subjectKey(value) {
+  const s = typeof value==='string' ? value.normalize('NFKC').replace(/\s+/gu, '').replace(/영역$/, '') : '';
+  return s==='기타' ? '' : s==='공통수학' ? '수학' : s;
+}
+
+// 빈칸이나 임의로 붙인 수업 이름만으로 다른 시험이라고 단정하지 않는다.
+export function differentSubjects(a, b) {
+  const x=subjectKey(a), y=subjectKey(b);
+  return x!==y && workbookSubjects.includes(x) && workbookSubjects.includes(y);
+}
+
+export function defaultPaperTitle(q) {
+  const base=(q.subject==='기타'?'':q.subject+' ')+'문제지', title=q.paper.title;
+  return title===base || (title.startsWith(base+' ') && /^\d+$/.test(title.slice(base.length+1)));
+}
+
+export function paperQuestionLabel(q) {
+  const {n,page,title}=q.paper;
+  const source=defaultPaperTitle(q)?'원본':title;
+  return `${q.subject} ${n}번 · ${source} ${page}쪽`;
+}
+
+// 파일 하나에 여러 과목이 있어도 원본은 하나만 관리한다.
+export function bookPapers(items) {
+  const files=new Map();
+  if (Array.isArray(items)) for (const q of items) {
+    const p=q?.paper;
+    if (!p || typeof p.id!=='string' || !/^wb-[a-f0-9]{48}$/.test(p.id)) continue;
+    if (!files.has(p.id)) files.set(p.id,{id:p.id,pages:p.pages,title:p.title,subjects:new Map()});
+    const file=files.get(p.id), name=line(q.subject,24)||'기타';
+    file.subjects.set(name,Math.min(file.subjects.get(name)??Infinity,Number.isSafeInteger(p.page)?p.page:Infinity));
+    if (p.title!==file.title) file.title='';
+  }
+  for (const file of files.values()) {
+    const subjects=[...file.subjects].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+    file.label=subjects.length<=2 ? subjects.join(' · ') : subjects[0]+' 외 '+(subjects.length-1)+'과목';
+    if (!file.title) file.title=file.label+' 문제지';
+  }
+  return files;
+}
 
 // 보기 번호와 단답을 구별합니다. 단답의 단위·부호·대소문자·지수를 임의로 바꾸지 않습니다.
 export function answerMatches(item, response) {

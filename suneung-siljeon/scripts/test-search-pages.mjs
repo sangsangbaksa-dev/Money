@@ -49,14 +49,16 @@ const deployedVercel=JSON.parse(fs.readFileSync(new URL('../../markingday/vercel
 assert.deepEqual(deployedVercel.headers,sourceVercel.headers,'배포 진입점의 헤더가 원본과 다릅니다.');
 assert.ok(sourceVercel.headers.find(h => h.source === '/pdf/(.*)').headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
 
-for (const f of PAGES) {
-  const s = html[f];
+for (const f of [...PAGES, 'timer.html', 'paper-trial.html']) {
+  const s = html[f] || read(f);
   // 검색 정보
   assert.doesNotMatch(s, /noindex/, f);
   assert.ok(s.includes(`<link rel="canonical" href="${BASE}${f}">`), f + ' 대표 주소');
   assert.ok(s.includes(`<meta property="og:url" content="${BASE}${f}">`), f + ' 공유 주소');
   assert.ok(read('sitemap.xml').includes(`<loc>${BASE}${f}</loc>`), f + ' sitemap');
-  assert.equal([...s.matchAll(/<h1\b/g)].length, 1, f + ' h1은 하나');
+  // PDF를 연 뒤에는 첫 화면을 숨기고 문제 풀이용 제목을 보여 줍니다.
+  const initial = f === 'paper-trial.html' ? s.split('<div id="work" hidden>')[0] : s;
+  assert.equal([...initial.matchAll(/<h1\b/g)].length, 1, f + ' 첫 화면 h1은 하나');
   assert.ok(s.match(/<title>([^<]+)<\/title>/)[1].length <= 60, f + ' 제목 길이');
   const desc = s.match(/name="description" content="([^"]+)"/)[1];
   assert.ok(desc.length >= 60 && desc.length <= 160, `${f} 설명 ${desc.length}자`);
@@ -66,6 +68,12 @@ for (const f of PAGES) {
   assert.deepEqual(jpgSize(og.slice(BASE.length).split('?')[0]), ['width', 'height'].map(k => +s.match(new RegExp(`og:image:${k}" content="(\\d+)"`))[1]), f + ' 공유 이미지 크기');
   assert.match(s, /property="og:image:alt" content="[^"]+"/, f); assert.match(s, /name="color-scheme" content="light dark"/, f);
 
+  assert.match(s, /property="og:title" content="[^"]+"/, f);
+  assert.match(s, /property="og:description" content="[^"]+"/, f);
+}
+
+for (const f of PAGES) {
+  const s = html[f];
   // FAQPage에는 화면에 있는 질문과 답만, 빠짐없이 같은 글로 들어갑니다.
   const ld = [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
   assert.equal(ld.length, 1, f + ' JSON-LD');

@@ -1,7 +1,7 @@
 // 학원용 "예시 반 둘러보기": 반을 만들기 전에 누적 성적표와 학부모 리포트가 어떻게 나오는지 가짜 반으로 보여 줘요.
 // 서버에 아무것도 묻지도 저장하지도 않아요. 표 그리기는 진짜 반 화면과 같은 함수를 써요.
 import { icon } from '../core/ui.js';
-import { $, $$, app, esc } from '../core/util.js';
+import { $, $$, app, CIRCLED, esc } from '../core/util.js';
 import { signedIn, kind } from '../lib/account.js';
 import { demoClass } from '../domain/academy-demo.js';
 import { bookHtml } from './academy-book.js';
@@ -10,6 +10,7 @@ import { mountRetests } from './academy-retests.js';
 import { mountRetestDraft } from './academy-retest-draft.js';
 import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
+import { demoGrades, mountDemoKey } from './academy-demo-key.js';
 
 const TABS = [['book', '성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
 
@@ -55,11 +56,13 @@ export function academyDemo(back, start = back) {
   const d = demoClass(), { roster: st } = d;
   let session = {};
   const asked = new URLSearchParams(globalThis.location?.search).get('demo');
+  const verify = start !== back && asked === 'key';
+  let openKey = verify, answer = null, previous = null;
   const retake = start !== back && asked === 'retake';
   const followup = start !== back && asked === 'followup';
   const requested = followup || (start !== back && TABS.some(([k]) => k === asked));
   const enter = () => {
-    if (requested || retake) try {
+    if (requested || retake || verify) try {
       const url = new URL(location.href);
       url.searchParams.delete('demo');
       history.replaceState(history.state, '', url);
@@ -70,8 +73,8 @@ export function academyDemo(back, start = back) {
   const ctx = { org: d.org, cls: d.cls, teacher: '예시', demo };
   const action = start === back || kind() === 'academy' ? '학원 관리' : signedIn() ? '홈으로' : '내 반 만들기';
   const preview = results => {
-    if (!results) return '';
-    const scores = st.filter(s => results[s.id]).map(s =>
+    if (!session.results) return '';
+    const scores = st.filter(s => session.results[s.id]).map(s =>
       `<button class="link" data-graded="${esc(s.id)}">${esc(s.name)} ${results[s.id].score}점</button>`);
     return `<div class="acdemo-summary"><b>사진 채점 결과 · 학생별 리포트</b>
       <div>${scores.join(' ')}</div>예시 반을 나가면 원래 점수로 돌아갑니다.</div>
@@ -86,18 +89,18 @@ export function academyDemo(back, start = back) {
   const show = (tab, focus, compare = false) => {
     session.leave?.();
     session.leave = null;
-    const original = d.data.results, id = d.data.exams[0].id;
-    const data = session.results ? { ...d.data, results: { ...original, [id]: { ...original[id], ...session.results } } } : d.data;
+    const data = demoGrades(d.data, session.results, answer);
     const pending = session.rows && !session.results ? '사진 채점 중에는 원래 점수를 표시합니다.' : '';
+    const applied = answer && !openKey ? ' · 3주차 8번 정답 ' + CIRCLED[answer] + ' 적용' : '';
     const guide = tab === 'scan' ? '가상 답안지 3장입니다. 고친 답은 저장되지 않습니다.'
       : tab === 'parent' ? [pending, '이름을 누르면 한 명씩 인쇄할 수 있습니다.'].filter(Boolean).join(' ')
       : pending || '고2 영어 · 학생 8명 · 시험 3회';
-    const content = tab === 'book' ? preview(session.results) + bookHtml(st, data)
+    const content = tab === 'book' ? preview(data.results[data.exams[0].id]) + bookHtml(st, data)
       : tab === 'parent' ? parentListHtml(st, data, demo.opened, { demo: true })
       : '<h2 class="vh">사진 채점</h2><div id="acscanl" aria-live="polite"></div><button class="link" id="acdemoretry">처음부터 다시 읽기</button>';
     app.innerHTML = `<header class="head acdemo-head"><button class="iconbtn" id="acback" aria-label="뒤로">${icon('back')}</button>
       <h1 tabindex="-1">예시 반</h1><button class="btn${tab === 'scan' ? '' : ' pri'}" id="acdemoback">${action}</button></header>
-    <p class="muted small acdemo-note">${guide}</p>
+    <p class="muted small acdemo-note">${guide}${applied}</p>
     <div class="actabs acdemo-tabs" role="group" aria-label="보기">${TABS.map(([k, t]) => `<button type="button" data-demotab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     <div id="acdemo">${content}</div>`;
     $('#acback').onclick = back;
@@ -114,7 +117,9 @@ export function academyDemo(back, start = back) {
     ((focus && $(focus)) || $('#app h1'))?.focus();
     if (tab === 'scan') {
       $('#acdemoretry').onclick = () => { session = {}; demo.opened = new Map(); show('scan'); globalThis.scrollTo?.(0, 0); };
-      return demoScan(d, session, () => { show('book'); globalThis.scrollTo?.(0, 0); });
+      // 판독 대상은 처음 만든 답안지다. 점수는 선생님이 적용한 정답으로 계산한다.
+      const sheets = { ...d, data:{ ...d.data, exams:data.exams } };
+      return demoScan(sheets, session, () => { show('book'); globalThis.scrollTo?.(0, 0); });
     }
     // 누적 성적표의 파일 저장과 전체 인쇄, 정렬은 실제 반에서만 제공합니다.
     $$('#acbkcsv, #acbkpr, #acdemo .acbk-sort').forEach(el => el.remove());
@@ -127,6 +132,21 @@ export function academyDemo(back, start = back) {
       }
       wireFollowup(st, data);
       demoRetests(d, data, sheet);
+      mountDemoKey({
+        root:$('#acdemo'), original:d.data.exams[0], data, size:st.length, open:openKey, previous,
+        apply: (value, before = null) => {
+          previous = before;
+          answer = value;
+          openKey = true;
+          demo.opened.clear();
+          show('book');
+          globalThis.scrollTo?.(0, 0);
+        }
+      });
+      if (openKey) {
+        openKey = false;
+        $('[data-demotab="book"]').onclick = () => show('book', '[data-demotab="book"]');
+      }
     }
     $$('[data-pr], [data-bkpr], [data-graded]').forEach(b => b.onclick = () => {
       const key = b.dataset.graded ? 'graded' : b.dataset.pr ? 'pr' : 'bkpr', id = b.dataset[key];

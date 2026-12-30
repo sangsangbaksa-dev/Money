@@ -12,6 +12,7 @@ import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crow
 import { copyPage } from './academy-copy.js';
 import { mountRetestDraft } from './academy-retest-draft.js';
 import { reviewHtml, templateHtml, templateList, wireTemplate } from './academy-template.js';
+import { impactHtml, sameExam, wireImpact } from './academy-impact.js';
 import { keyTableHtml, wireKeyTable } from './academy-key-table.js';
 import { keepDraft } from './academy-paste.js';
 import { examSmsRows, examSmsText } from '../domain/academy-sms.js';
@@ -78,6 +79,7 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
     <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 || !auto ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
     <p class="muted small" id="acxp" role="status" hidden></p>
+    ${x0 ? impactHtml : ''}
     ${tagField(x)}
     ${x0 ? '' : reviewHtml}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
@@ -105,6 +107,8 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
   };
   show();
   let saving = false; // 저장 확인창이 열린 동안에는 시험 구성을 바꾸거나 중복 제출하지 않아요.
+  const actor = x0 && (io === A ? A.rosterCopyActorGuard() : io.current || (() => true));
+  const impact = x0 && wireImpact(f, () => x0, io, () => !saving && actor());
   let table = null, qt = null;
   const template = templates.length || f.elements.keyRows ? wireTemplate(f, templates, !!from, () => {
     show();
@@ -125,9 +129,11 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
   f.onsubmit = async e => {
     e.preventDefault();
     if (saving || !ready()) return; saving = true;
-    try { await submit(); } finally { saving = false; }
+    try { await submit(); } finally { saving = false; if (f.isConnected) impact?.(); }
   };
+  const fields = () => JSON.stringify([...new FormData(f)].filter(([,v]) => typeof v === 'string'));
   const submit = async () => {
+    const snapshot = x0 && fields();
     const n = Math.max(1, Math.min(100, +f.elements.n.value || 0)), k = +f.elements.k.value, a = parseAns(keyText(f.elements.a.value), n, k), { extra } = keyCheck(f.elements.a.value, n, k);
     if (looksShortAnswer(keyText(f.elements.a.value), n)) return toast(SHORT);
     // 정답을 문항 수보다 많이 적었으면 한 칸씩 밀렸을 수 있어요(문항 수를 줄이는 중이면 남는 게 당연해서 안 물어요)
@@ -141,6 +147,16 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
     if (x0 && n < +x0.n) {
       let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
+    }
+    // 확인창을 읽는 동안이나 다른 기기에서 입력한 내용을 예전 값으로 저장하지 않습니다.
+    if (x0 && typeof io.exam === 'function') {
+      if (!f.isConnected || !actor()) return;
+      let fresh;
+      try { fresh = await io.exam(x0.id); }
+      catch { return toast('최근 시험 내용을 확인하지 못했습니다. 연결을 확인한 뒤 다시 저장하세요.'); }
+      if (!f.isConnected || !actor()) return;
+      if (snapshot !== fields()) return toast('입력한 내용이 바뀌었습니다. 다시 확인한 뒤 저장하세요.');
+      if (!sameExam(x0, fresh)) return toast('다른 곳에서 시험을 수정했습니다. 입력한 내용을 따로 복사해 두고 시험을 다시 열어 주세요.');
     }
     if (template && (!f.isConnected || !ready())) return;
     const b = $('button.pri', f); b.disabled = true;

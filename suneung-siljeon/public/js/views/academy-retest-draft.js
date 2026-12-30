@@ -2,6 +2,7 @@
 import { $, $$, esc, today } from '../core/util.js';
 import { icon } from '../core/ui.js';
 import { wireNumberSheet } from './academy-retest-numbers.js';
+import { addOriginalReference } from './academy-original.js';
 import { mendExam, r1, TAG_MAX } from '../domain/academy.js';
 import { validDay } from '../lib/calendar-day.js';
 import { retestDates } from './academy-retest-print.js';
@@ -112,6 +113,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
       $('#acrd-save', box).hidden = true;
       $('#acrd-numbers', box).disabled = false;
       status.textContent = '새 시험을 저장했습니다. 원문 번호를 확인한 뒤 답안지를 준비해 주세요.';
+      addOriginalReference(box, x, saved, picked, live);
       const go = document.createElement('button');
       go.type = 'button'; go.className = 'btn pri'; go.id = 'acrd-open'; go.textContent = '재시험 답안지 보기';
       go.onclick = () => { if (live()) open(saved); };

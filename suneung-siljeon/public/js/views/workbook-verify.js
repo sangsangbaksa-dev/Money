@@ -1,19 +1,18 @@
 import { esc } from '../core/util.js';
-import { questionFields } from '../lib/workbook.js';
+import { questionFields, differentSubjects } from '../lib/workbook.js';
 import { wrongKeySubject } from '../lib/workbook-key.js';
 import { attachKeyReader } from './workbook-key.js';
 import { answerKey } from '../lib/workbook-paper.js';
 
-function row(q,pages,duplicate) {
-  const hint=duplicate?'이미 저장됨':q.uncertain?'정답 확인':'';
+function row(q,pages) {
   return `<div class="wp-row">
     <div class="wp-line">
-      <label><input type="checkbox" data-include ${duplicate?'':'checked'} aria-label="${q.n}번 포함"><b>${q.n}번</b></label>
+      <label><input type="checkbox" data-include checked aria-label="${q.n}번 포함"><b>${q.n}번</b></label>
       <button class="link" type="button" data-source>${q.page}쪽 보기</button>
       <label><small>정답</small><input type="text" name="key" autocomplete="off" maxlength="80" aria-label="${q.n}번 정답" value="${esc(q.answer||'')}"></label>
     </div>
     <details>
-      <summary>${hint?`<strong>${hint}</strong> `:''}<span>${esc(q.prompt)}</span></summary>
+      <summary><strong data-duplicate hidden>이미 저장됨 </strong>${q.uncertain?'<strong>정답 확인 </strong>':''}<span>${esc(q.prompt)}</span></summary>
       <div class="wb-fields-pair">
         <label>문항 번호<input type="number" name="n" min="1" max="100" value="${q.n}"></label>
         <label>원본 쪽<input type="number" name="page" min="1" max="${pages}" value="${q.page}"></label>
@@ -32,6 +31,7 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     <h2 tabindex="-1">문항과 정답 확인</h2>
     <p>문제 번호와 답을 원본에 맞춰 주세요. 문제를 누르면 보기와 쪽 번호도 고칠 수 있습니다.</p>
     <p class="wb-caution" data-partial hidden></p>
+    <p class="wb-caution" data-existing role="status"></p>
     <details class="wp-key-file"></details>
     <label>정답표 <small>선택</small><textarea rows="2" name="keys" maxlength="8300" placeholder="1번부터 ③ ② ⑤ … 또는 1:3 2:2 3:5"></textarea></label>
     <p class="wp-key-source" data-key-source role="status"></p>
@@ -60,6 +60,21 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     `${source.page}은 ${source.subject} 정답표입니다. ${label()} 정답표를 선택하거나 문제지 과목을 확인해 주세요.`:'';
   const rows=()=>[...list.children];
   const included=()=>rows().filter(r=>r.querySelector('[data-include]').checked);
+  // 다른 범위에서 같은 번호를 읽은 경우 선택한 한쪽에만 정답을 적용한다.
+  const keyRows=()=>{
+    const all=rows(), numbers=all.map(r=>+r.querySelector('[name=n]').value);
+    return new Set(numbers).size===all.length?all:included();
+  };
+  const excluded=new WeakSet();
+  function checkNumber(r){
+    const n=+r.querySelector('[name=n]').value, select=r.querySelector('[data-include]');
+    const blocked=existing.some(q=>q.paper.n===n&&!differentSubjects(q.subject,label()));
+    r.querySelector('[data-duplicate]').hidden=!blocked;
+    select.disabled=blocked;
+    select.checked=!blocked&&!excluded.has(select);
+    select.setAttribute('aria-label',(n||'—')+'번 포함');
+    r.classList.toggle('wp-muted',!select.checked);
+  }
   const read=r=>{
     const val=k=>r.querySelector('[name="'+k+'"]').value.trim();
     return {n:+val('n'),page:+val('page'),answer:val('key'),prompt:val('prompt'),concept:val('concept'),
@@ -68,6 +83,8 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
   const tally=()=>{
     const all=included(), blank=all.filter(r=>!r.querySelector('[name=key]').value.trim()).length;
     find('[data-tally]').textContent=`${all.length}문제 선택${blank?' · 정답이 빈 문항 '+blank+'개':''}`;
+    const duplicates=list.querySelectorAll('[data-duplicate]:not([hidden])').length;
+    find('[data-existing]').textContent=duplicates?`이미 저장한 번호 ${duplicates}개를 제외했습니다. 다른 과목이라면 위에서 과목을 바꿔 주세요.`:'';
     warning.textContent='';
     for(const r of all){
       const issue=conflict(sources.get(r.querySelector('[name=key]')));
@@ -80,7 +97,7 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
   let pending=false,previous=[],draft=null;
   const compare=()=>{
     preview.textContent='';
-    const all=rows().map(read);
+    const all=keyRows().map(read);
     const {result,error}=pending?answerKey(keys.value,all):{};
     const issue=conflict(draft)||(draft&&error);
     const source=find('[data-key-source]');
@@ -122,7 +139,7 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     tally();
   };
   const add=q=>{
-    list.insertAdjacentHTML('beforeend',row(q,pages,existing.includes(q.n)));
+    list.insertAdjacentHTML('beforeend',row(q,pages));
     const r=list.lastElementChild, select=r.querySelector('[data-include]');
     r.querySelector('[data-source]').onclick=()=>{
       const {page}=read(r);
@@ -133,6 +150,10 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     };
     r.oninput=event=>{
       if(event.target.name==='key')sources.delete(event.target);
+      if(event.target===select){
+        if(select.checked)excluded.delete(select);else excluded.add(select);
+      }
+      if(event.target.name==='n')checkNumber(r);
       const v=read(r);
       r.querySelector('b').textContent=(v.n||'—')+'번';
       r.querySelector('[data-source]').textContent=(v.page||'—')+'쪽 보기';
@@ -140,12 +161,13 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
       r.classList.toggle('wp-muted',!select.checked);
       changed();
     };
-    r.classList.toggle('wp-muted',!select.checked);
+    checkNumber(r);
     return r;
   };
   verified.onchange=tally;
   subject.addEventListener('input',()=>{
     verified.checked=false;
+    rows().forEach(checkNumber);
     failure.textContent=applyError.textContent='';
     compare();
     tally();
@@ -156,7 +178,7 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     find('.wp-key-file summary').focus();
   };
   const clearKeyFile=attachKeyReader(find('.wp-key-file'),{
-    viewer,pages,keys,apply,questions:()=>rows().map(read),hasDraft:()=>pending,
+    viewer,pages,keys,apply,questions:()=>keyRows().map(read),hasDraft:()=>pending,
     preview(text,source){
       const issue=conflict(source);
       if(issue)return issue;
@@ -175,7 +197,7 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
   };
   apply.onclick=()=>{
     if(conflict(draft)){compare();return;}
-    const all=rows(),{result,error}=answerKey(find('[name=keys]').value,all.map(read));
+    const all=keyRows(),{result,error}=answerKey(find('[name=keys]').value,all.map(read));
     if(error)return void (applyError.textContent=error);
     const source=draft;
     pending=false;draft=null;
@@ -226,19 +248,22 @@ export function verifyPages(el,{viewer,subject,pages,existing,save}) {
     failure.textContent=await save(valid.sort((a,b)=>a.n-b.n))||'';
   };
   return (items,notice='')=>{
-    const nums=new Set(rows().map(r=>read(r).n));
-    let overlap=false;
+    const nums=new Set(rows().map(r=>read(r).n)), incoming=new Set();
+    let overlap=false,earlier=false;
     for (const q of items) {
-      if(nums.has(q.n)){overlap=true;continue;}
+      if(incoming.has(q.n)){overlap=true;continue;}
+      if(nums.has(q.n))earlier=true;
+      incoming.add(q.n);
       nums.add(q.n);
       add(q);
     }
     const caution=find('[data-partial]');
     const sorted=[...nums].sort((a,b)=>a-b);
     const gap=sorted.find((n,i)=>i&&n!==sorted[i-1]+1);
-    if(overlap||notice||gap){
+    if(earlier||overlap||notice||gap){
       caution.hidden=false;
-      caution.textContent=notice||(overlap?'같은 번호가 여러 번 나와 처음 읽은 문항만 넣었습니다. 쪽 번호를 확인해 주세요.':`${gap}번 앞에 건너뛴 번호가 있습니다. 원본을 확인해 주세요.`);
+      caution.textContent=earlier?'앞서 읽은 범위와 같은 번호가 있습니다. 저장할 과목에 해당하는 문항만 선택해 주세요.':
+        notice||(overlap?'같은 번호가 여러 번 나와 처음 읽은 문항만 넣었습니다. 쪽 번호를 확인해 주세요.':`${gap}번 앞에 건너뛴 번호가 있습니다. 원본을 확인해 주세요.`);
     }
     el.hidden=false;
     changed();
