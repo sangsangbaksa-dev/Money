@@ -46,7 +46,7 @@ function markTab(tab) {
   if (i < 0) { delete bar.dataset.i; return; }
   bar.dataset.i = i; bar.style.setProperty('--i', i);
 }
-export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg) {
+export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', false) || store.get('records', []).length ? 'home' : 'welcome')), arg, keepPosition = false) {
   if (Object.hasOwn(retired, v)) { v = retired[v]; try { history.replaceState(history.state, '', '#' + v); } catch {} }
   const was = arrived, here = was || location.hash.slice(1) === v;
   // 없는 화면이나 끝난 시험 주소면 홈으로. 주소도 같이 맞춰야 뒤로 가기가 한 번 헛돌지 않아요 (로그인 확인용 주소는 그대로 둬요)
@@ -76,13 +76,13 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
   $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
   // 화면을 옮길 때만 카드가 차례로 올라오게 (같은 화면 다시 그릴 땐 조용히)
-  if (app && v !== 'exam') {
+  if (app && from && from !== v && v !== 'exam') {
     void app.offsetWidth;
     app.classList.add('enter');
     playScreen(app);
     entering = setTimeout(() => app.classList.remove('enter'), 1600);
   }
-  try { window.scrollTo(0, 0); } catch {}
+  if (!keepPosition || from !== v) try { window.scrollTo(0, 0); } catch {}
   nameScreen(from && v !== from); if (from && v !== from) setTimeout(() => { if (document.body.dataset.view === v) nameScreen(true); }, 400); // 자료를 받아 한 번 더 그리는 화면도 있어요
 }
 // 동기화나 날짜 때문에 보던 화면을 다시 그립니다. 열어 둔 퀴즈·오답 조건(arg), 보던 위치, 펼친 상자, 초점을 지킵니다.
@@ -93,7 +93,7 @@ const folds = () => {
 export function refresh() {
   const v = document.body.dataset.view; if (!v) return;
   const y = window.scrollY || 0, focus = document.activeElement?.id, open = new Map(folds().map(([d, k]) => [k, d.open]));
-  render(v, lastArg);
+  render(v, lastArg, true);
   if (document.body.dataset.view !== v) return; // 로그인 확인 등으로 다른 화면이 열렸습니다.
   for (const [d, k] of folds()) if (open.has(k) && d.open !== open.get(k)) d.open = open.get(k);
   if (focus) document.getElementById(focus)?.focus?.({ preventScroll: true });

@@ -156,7 +156,7 @@ function handleAuth(u) {
   if (u && !changed && !acct.isRecovering() && (typing() || inUse())) return;
   // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
   if (['exam', 'score'].includes(view()) && u && !acct.isRecovering()) return;
-  if (u && !changed) refresh(); else render(view());
+  if (u && !changed && !acct.isRecovering()) refresh(); else render(view());
 }
 acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
@@ -256,10 +256,12 @@ addEventListener('storage', e => {
 if ('serviceWorker' in navigator) {
   let controlled = !!navigator.serviceWorker.controller;
   // 시험과 채점을 마친 다음에 업데이트합니다. 30초 안에 두 번 새로고침하지 않습니다.
-  let pending = false, registration;
+  let pending = false, registration, reloading = false;
   const reloadNow = () => {
+    if (reloading) return;
     let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
     if (Date.now() - last < 30000) return;
+    reloading = true;
     try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
     location.reload();
   };

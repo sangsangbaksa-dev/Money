@@ -19,7 +19,10 @@ function eachDarkRule(fn) {
 }
 
 export function applyTheme(t = themeOf()) {
-  eachDarkRule((r, text) => { r.media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : text; });
+  eachDarkRule((r, text) => {
+    const media = t === 'dark' ? 'all' : t === 'light' ? 'not all' : text;
+    if (r.media.mediaText !== media) r.media.mediaText = media;
+  });
   const root = document.documentElement;
   root.dataset.themeMode = t;
   root.style.colorScheme = t === 'auto' ? '' : t;

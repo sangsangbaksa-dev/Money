@@ -1,8 +1,11 @@
 /* 공개 입구와 회원가입. 인증 대기·복구·계정 설정은 기존 화면을 사용합니다. */
 body.guest[data-view=account].auth-entry{background:var(--card)}
 body[data-view=account],body[data-view=welcome]{--access-blue:#2852ee;--access-paper:#f3f6ff;--access-ink:#121f43}
+body.guest[data-view=account].auth-entry #app,#boot{
+  max-width:1144px;margin-inline:auto;padding:0 clamp(20px,4.4vw,56px) max(16px,env(safe-area-inset-bottom))
+}
 body.guest[data-view=account].auth-entry #app{
-  max-width:1144px; min-height:100vh;min-height:100svh;padding:0 clamp(20px,4.4vw,56px) max(16px,env(safe-area-inset-bottom));
+  min-height:100vh;min-height:100svh;
   display:grid;grid-template-rows:auto 1fr auto;align-items:center
 }
 body.guest[data-view=account].auth-entry #app.enter>*{animation:none}
@@ -92,6 +95,9 @@ body.auth-entry[data-view=account] #app>.foot a{padding:9px;color:var(--ink2);te
 }
 @media (min-width:760px){
   .access-nav .access-demo{display:none}
+  /* 간편 로그인 설정이 뒤늦게 도착해도 이메일과 비밀번호 칸은 움직이지 않게 합니다. */
+  body.auth-entry .access-box{align-self:start;margin-top:clamp(0px,calc(16svh - 112px),100px)}
+  body.auth-entry .access-form{align-self:start;margin-block:0}
 }
 @media (max-height:790px) and (min-width:760px){
   .access-nav{padding-block:10px 14px}
@@ -114,7 +120,7 @@ body.auth-entry[data-view=account] #app>.foot a{padding:9px;color:var(--ink2);te
   .access-sample .ic{width:38px;height:38px;padding:9px}
 }
 @media (max-width:759px){
-  body.guest[data-view=account].auth-entry #app{max-width:510px;align-content:start;grid-template-rows:auto auto auto}
+  body.guest[data-view=account].auth-entry #app,#boot{max-width:510px;align-content:start;grid-template-rows:auto auto auto}
   .access-demo{border-radius:12px;min-height:44px;font-size:14px;padding-inline:12px;background:var(--accsoft)}
   .access-nav{padding:calc(11px + env(safe-area-inset-top)) 0 15px}
   .access-name{font-size:20px;gap:7px}
@@ -131,7 +137,7 @@ body.auth-entry[data-view=account] #app>.foot a{padding:9px;color:var(--ink2);te
   body.auth-entry[data-view=account] #app>.foot a{padding-inline:4px}
 }
 @media(max-width:374px){
-  body.guest[data-view=account].auth-entry #app{padding-inline:14px}
+  body.guest[data-view=account].auth-entry #app,#boot{padding-inline:14px}
   .access-intro>.access-mini{width:48px}
   .access-intro p{font-size:13px}
   .access-nav{padding-bottom:10px}
@@ -149,7 +155,7 @@ body.auth-entry[data-view=account] #app>.foot a{padding:9px;color:var(--ink2);te
   .access-intro p{margin:2px 0 0;font-size:13px}
 }
 @media(max-width:319px){
-  body.guest[data-view=account].auth-entry #app{padding-inline:10px}
+  body.guest[data-view=account].auth-entry #app,#boot{padding-inline:10px}
   .access-intro>.access-mini{display:none}
   .access-nav .access-demo{justify-content:center}
   .access-nav .access-demo,.access-nav .btn{flex-grow:1}

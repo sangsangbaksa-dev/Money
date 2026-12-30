@@ -79,7 +79,7 @@ const browser = await chromium.launch({
 });
 after(() => browser.close());
 const check = (label, route, options, run) => test(label, async () => {
-  const ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: options.motion ? 'no-preference' : 'reduce' });
   const errors = [];
   ctx.setDefaultTimeout(5000);
   ctx.on('page', p => p.on('pageerror', e => errors.push(e.message)));
@@ -101,6 +101,12 @@ const check = (label, route, options, run) => test(label, async () => {
     });
     const p = await ctx.newPage();
     await p.addInitScript(fixture, options);
+    if (options.motion) await p.addInitScript(() => {
+      window.rises = [];
+      document.addEventListener('animationstart', e => {
+        if (e.animationName === 'mdRise' && e.target.parentElement?.id === 'app') window.rises.push(document.body.dataset.view);
+      });
+    });
     await p.goto(base + '/' + route);
     await p.waitForFunction(() => window.mock?.ready);
     await run(p);
@@ -116,6 +122,52 @@ const signal = (p, event, kind) => p.evaluate(([e, k]) => {
 }, [event, kind]);
 const view = (p, name) => p.waitForFunction(v => document.body.dataset.view === v && location.hash === '#' + v, name);
 const selected = p => p.locator('#auth [aria-selected=true]').getAttribute('data-mode');
+check('저장된 로그인 확인 전후에 홈을 통째로 숨기지 않음', '#home', {
+  cached: 'student', session: 'student', motion: true
+}, async p => {
+  await view(p, 'home');
+  await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert.deepEqual(await p.evaluate(() => window.rises), []);
+  assert.equal(await p.locator('#app.enter').count(), 0);
+  await p.evaluate(async () => (await import('/js/core/router.js')).render('home'));
+  assert.equal(await p.locator('#app.enter').count(), 0);
+});
+
+check('느린 로그인에서도 메뉴와 배경이 바뀌지 않고 간편 로그인 추가 시 입력칸이 고정됨', '?auth=login#home', { motion: true }, async p => {
+  p.setDefaultTimeout(15000);
+  for (const [width, colorScheme, preference] of [[360, 'light', 'dark'], [768, 'dark', 'light'], [1280, 'light', 'auto']]) {
+    await p.setViewportSize({ width, height: 850 });
+    await p.emulateMedia({ colorScheme });
+    await p.evaluate(t => localStorage.setItem('md.theme', JSON.stringify(t)), preference);
+    let release, show;
+    const start = new Promise(r => { release = r; });
+    const social = new Promise(r => { show = r; });
+    await p.route('**/js/main.js', async route => { await start; await route.fallback(); }, { times: 1 });
+    await p.route('https://fixture.invalid/auth/v1/settings', async route => {
+      await social;
+      await route.fulfill({ json: { external: { google: true, kakao: true } }, headers: { 'Access-Control-Allow-Origin': base } });
+    }, { times: 1 });
+    await p.goto(base + '/?auth=login&width=' + width + '#home', { waitUntil: 'commit' });
+    try {
+      await p.locator('#boot .access-name').waitFor();
+      const header = await p.locator('#boot .access-name').boundingBox();
+      const color = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const initial = await color();
+      assert.equal(await p.locator('#tabs').isVisible(), false);
+      release();
+      await p.waitForSelector('#auth');
+      assert.equal(await color(), initial);
+      assert.equal(await p.locator('#boot').isVisible(), false);
+      const rendered = await p.locator('#app .access-name').boundingBox();
+      assert.ok(Math.abs(rendered.x - header.x) <= 1 && Math.abs(rendered.y - header.y) <= 1);
+      const email = p.locator('#auth [name=email]');
+      const position = await email.boundingBox();
+      show();
+      await p.waitForSelector('[data-social]');
+      assert.ok(Math.abs((await email.boundingBox()).y - position.y) <= 1, width + 'px');
+    } finally { release(); show(); }
+  }
+});
 async function submit(p, signup = false, address = email) {
   await p.fill('#auth [name=email]', address);
   await p.fill('#auth [name=pw]', pw);

@@ -8,6 +8,19 @@
 <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0d15" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
+<script>
+  // 앱을 받는 동안에도 첫 배경과 로그인 상단을 실제 화면과 맞춥니다.
+  (function (root) {
+    if (location.hash === '#account' || new URLSearchParams(location.search).get('auth') === 'login') root.dataset.authStart = '';
+    try {
+      const mode = JSON.parse(localStorage.getItem('md.theme'));
+      if (mode === 'light' || mode === 'dark') {
+        root.dataset.themeMode = mode;
+        root.style.colorScheme = mode;
+      }
+    } catch {}
+  })(document.documentElement);
+</script>
 <!-- 처음 온 사람과 검색 로봇은 아래 스크립트가 소개로 보냅니다. 검색에 낼 대표 주소도 소개로 맞춥니다. noindex를 함께 쓰면 소개까지 빠질 수 있어 넣지 않습니다. -->
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/intro.html">
 <link rel="manifest" href="manifest.webmanifest">
@@ -63,14 +76,27 @@
 <link rel="stylesheet" href="css/ai-transfer.css">
 <link rel="stylesheet" href="css/workbook.css">
 <link rel="stylesheet" href="css/workbook-paper.css">
-<style>#boot{position:fixed;inset:0;display:grid;place-content:center;margin:0;padding:24px;text-align:center;font-size:15px;line-height:1.6;color:var(--ink3);pointer-events:none}#boot,#boot span{visibility:hidden;animation:boot .01s 1s forwards}#boot span{animation-delay:8s}body[data-view]>#boot{display:none}@keyframes boot{to{visibility:visible}}</style>
+<style>
+  body:not([data-view]) #tabs,body[data-view]>#boot,html:not([data-auth-start]) #boot .access-nav{display:none}
+  html[data-theme-mode=light] body:not([data-view]){--bg:#f5f7fd;--card:#fff;--ink:#121f43;--ink3:#5d6b87}
+  html[data-theme-mode=dark] body:not([data-view]){--bg:#0d1324;--card:#171f34;--ink:#f0f4ff;--ink3:#a3b1cf}
+  html[data-auth-start] body:not([data-view]){background:var(--card)}
+  #boot{position:fixed;inset:0;pointer-events:none}
+  #boot p{position:absolute;inset:0;display:grid;place-content:center;margin:0;padding:24px;text-align:center;font-size:15px;line-height:1.6;color:var(--ink3)}
+  #boot p,#boot p span{visibility:hidden;animation:boot .01s 1s forwards}
+  #boot p span{animation-delay:8s}
+  @keyframes boot{to{visibility:visible}}
+</style>
 </head>
 <body>
 <nav id="tabs" class="tabs" aria-label="메뉴"></nav>
 <aside id="local-save-warning" class="local-save-warning" aria-label="기기 저장 상태" hidden><span role="status">일부 변경사항을 기기에 저장하지 못했습니다. 탭을 열어 두고 저장 공간을 확보해 주세요.</span><button type="button" class="btn" id="local-save-retry">다시 저장</button></aside>
 <main id="app"></main>
 <!-- 느린 통신에서 빈 화면으로 보이지 않게: 1초 넘게 걸리면 안내, 첫 화면이 그려지면 사라짐 -->
-<p id="boot">수능실전을 불러오고 있습니다.<span>오래 걸리면 인터넷 연결을 확인하고 새로고침해 주세요.</span></p>
+<div id="boot">
+  <div class="access-nav" aria-hidden="true"><div class="access-name"><img src="icons/logo.svg?v=154" width="34" height="34" alt=""><span class="ss-word">수능실전</span></div></div>
+  <p role="status">수능실전을 불러오고 있습니다.<span>오래 걸리면 인터넷 연결을 확인하고 새로고침해 주세요.</span></p>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
