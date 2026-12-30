@@ -41,7 +41,10 @@ function risky(line) {
 }
 // 번호와 정답을 나란히 적은 표처럼 보이는지 (표로 못 읽었는데 한 줄 정답으로 읽으면 번호가 답이 돼요)
 function looksTable(s) {
-  if (/배점|문항\s*번호|문번/.test(s) || (s.match(/\d+\s*번/g) || []).length >= 3) return true;
+  if (/배점|문항\s*번호|문번|(?:번호|문항)\s*정답|\d[ \t]*(?:번|[):\]])/.test(s)) return true;
+  // 짧아 표로 읽지 못한 "1. ③ 4. ⑤"나 "1③ 4⑤"도 번호까지 한 줄 답으로 바꾸면 안 됩니다.
+  if (/^\s*\d{1,3}\.[ \t]*(?:[①-⑤]|\d{1,3})(?=$|\s+\d+\.)/.test(s)
+    || /^\s*\d{1,3}[ \t]*[①-⑤](?=$|\s*\d{1,3}[ \t]*[①-⑤])/.test(s)) return true;
   const after = a => a.filter(n => a.includes(n + 1)).length >= 2;
   if (after([...s.matchAll(/(?<![\d.])(\d{1,3})[ \t]*[).:]?[ \t]*[①-⑤]/g)].map(m => +m[1]))) return true;
   // 줄마다 첫 숫자가 하나씩 커지는지. 답을 한 줄에 5개씩 적은 것과 헷갈리지 않게, 한 줄이 2~3칸이거나 답일 수 없는 숫자(6 이상)일 때만 봐요
@@ -132,8 +135,8 @@ function dotted(s) {
   return qs.length >= 3 && qs.every((q, i) => !i || q > qs[i - 1]) ? s.replace(at, '$1 $2') : '';
 }
 // 번호 붙은 정답표인지 보고, 맞으면 { key, pts }를 돌려줘요. step 3 = 번호·정답·배점, 2 = 번호·정답
-function table(tok, spec, step) {
-  const n = tok.length / step; if (!Number.isInteger(n) || n < Math.min(6, spec.q)) return null;
+function table(tok, spec, step, min = Math.min(6, spec.q)) {
+  const n = tok.length / step; if (!Number.isInteger(n) || n < min) return null;
   const key = {}, pts = {}, multi = [];
   for (let i = 0; i < tok.length; i += step) {
     const q = tok[i], a = digits(tok[i + 1]);
@@ -148,6 +151,21 @@ function table(tok, spec, step) {
     if (step === 3) { const p = tok[i + 2]; if (!/^\d+(?:\.\d{1,2})?$/.test(p) || !(+p >= (spec.explicitPoints ? 0 : .01) && +p <= (spec.explicitPoints ? 1000 : 10))) return null; pts[+q] = +p; }
   }
   return { key, pts, multi };
+}
+
+// '1:3 4:5'는 한 쌍만 있어도 번호가 명확합니다. 전부 짝지을 수 있어야만
+// 적용합니다. 숫자만 추리면 번호까지 앞 문항의 답이 되거나 배점으로 바뀝니다.
+const PAIR_MARK = /\d[ \t]*(?:번[ \t]*)?:/;
+function explicitPairs(s, spec) {
+  const body = s.trim().replace(/^(?:(?:문항\s*번호|문항|문번|번호)\s*)?(?:정답|답)\s*:?\s*/, '');
+  const pair = /(\d{1,3})[ \t]*(?:번[ \t]*)?:[ \t]*(\d{1,3}|[①-⑤xX?-])(?:[\s,，;；]+|$)/y;
+  const tok = [];
+  while (pair.lastIndex < body.length) {
+    const m = pair.exec(body);
+    if (!m) return null;
+    tok.push(m[1], m[2]);
+  }
+  return table(tok, spec, 2, 1);
 }
 
 // "1 13524 6 24135 11 …"처럼 5개(10개)마다 시작 번호를 끼워 적은 것. 시작 번호와 개수가 끝까지 맞을 때만 "번호 정답" 순서로 바꿔요. 아니면 []
@@ -242,6 +260,11 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   if(structured)return structured;
   const rg = ranges(raw, spec), byRange = rg && table(tokens(rg), spec, 2); if (byRange) return { ...byRange, over: [], extra: 0, table: true };
   if (rg !== '') return refuse(PAIRUP);
+  if (PAIR_MARK.test(input) && !/배점|\d[ \t]*점/.test(input)) {
+    if ((/홀수형/.test(input) && /짝수형/.test(input)) || lines.some(l => junk(l) && PAIR_MARK.test(l))) return refuse(PAIRUP);
+    const paired = explicitPairs(s, spec);
+    return paired ? { ...paired, over: [], extra: 0, table: true } : refuse(PAIRUP);
+  }
   const horizontal = sideways(raw, spec); if (horizontal === null) return refuse(PAIRUP);
   const side = horizontal.match(/[①-⑤\u0001]|\d+(?:\.\d+)?/g), across = side && (table(side, spec, 3) || table(side, spec, 2));
   if (across) return { ...across, over: [], extra: 0, table: true };

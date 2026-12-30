@@ -285,6 +285,22 @@ for (const signup of [false, true]) check((signup ? '즉시 가입' : '로그인
   await signal(p, 'SIGNED_IN', 'student');
   assert.equal(await p.inputValue('[name=omr]'), 'digital', '같은 계정 이벤트가 사용자의 변경을 덮어씀');
 });
+check('비회원 PDF에서 로그인하면 국어 한 교시와 화면 OMR을 고르고 원본 선택을 요청', '?practice=kor&omr=pdf#setup', {}, async p => {
+  assert.match(await p.innerText('#auth'), /2028 국어 PDF 연습/);
+  await p.click('#tab-in');
+  await submit(p);
+  await view(p, 'setup');
+  assert.deepEqual(await p.locator('#f').evaluate(f =>
+    ['sys', 'scope', 'subject', 'omr'].map(k => f.elements[k].value)), ['y28', 'one', 'kor', 'digital']);
+  assert.equal(new URL(p.url()).search, '');
+  assert.ok(await p.isVisible('#timed-paper[open] [data-pdf-on]'));
+  assert.match(await p.innerText('[data-pdf-prep]'), /PDF를 다시 선택/);
+  assert.equal(await p.inputValue('#timed-paper input[type=file]'), '');
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-pdf-pick]')]);
+  assert.equal(chooser.isMultiple(), false);
+  await chooser.setFiles([]);
+  assert.deepEqual(await calls(p), ['login']);
+});
 // 인쇄용 답안지는 같은 체제와 과목으로 한 번만 열고 이 기기의 기존 선택은 바꾸지 않습니다.
 for (const [year, key, name, options] of [
   ['27', 'lang2', '제2외국어/한문', { cached: 'student' }],
@@ -506,6 +522,70 @@ check('학원 가입 시 학원 계정 선택과 학생 화면 제한', '#academ
   await p.evaluate(() => { location.hash = 'setup'; });
   await view(p, 'academy');
   assert.deepEqual(await calls(p), ['signup:academy']);
+});
+for (const width of [360, 768, 1280]) check('학원 안내를 다녀와 새로고침해도 학원으로 가입 ' + width, '#academy', {}, async p => {
+  await p.setViewportSize({ width, height: 850 });
+  const guide = p.locator('.access-demo:visible, .access-sample:visible');
+  const verify = async () => {
+    await view(p, 'account');
+    assert.ok(await p.isChecked('[name=kind][value=academy]'));
+    assert.match(await p.innerText('[data-student]'), /학원 계정/);
+    assert.equal(await p.getAttribute('[name=name]', 'placeholder'), '학부모 안내문에 쓸 이름');
+    assert.equal(await guide.getAttribute('href'), 'academy.html');
+    assert.equal(await p.textContent('.access-poster h2'), '우리 반 채점하기');
+    assert.equal(p.url(), base + '/#account');
+    assert.deepEqual(await p.evaluate(() => history.state), { mdAccess: { view: 'academy', kind: 'academy' } });
+  };
+  await verify();
+  await p.fill('#auth [name=name]', '가상 원장');
+  await p.fill('#auth [name=email]', email);
+  await p.fill('#auth [name=pw]', pw);
+  await verify();
+  await guide.click();
+  await p.waitForURL(base + '/academy.html');
+  await p.goBack();
+  await p.waitForFunction(() => window.mock?.ready);
+  await verify();
+  await p.reload();
+  await p.waitForFunction(() => window.mock?.ready);
+  await verify();
+  await submit(p, true);
+  await view(p, 'academy');
+  await p.waitForSelector('.achero');
+  assert.deepEqual(await calls(p), ['signup:academy']);
+  assert.equal(await p.evaluate(() => history.state?.mdAccess), undefined);
+});
+check('학원에서 학생으로 직접 바꾼 경우 새로고침 후 학생으로 가입', '#academy', {}, async p => {
+  await p.check('[name=kind][value=student]');
+  await p.reload();
+  await p.waitForFunction(() => window.mock?.ready);
+  assert.ok(await p.isChecked('[name=kind][value=student]'));
+  assert.equal(await p.getAttribute('[name=name]', 'placeholder'), '성적표에 쓸 이름');
+  assert.equal(await p.getAttribute('.access-demo', 'href'), '2028.html');
+  await submit(p, true);
+  await view(p, 'home');
+  assert.deepEqual(await calls(p), ['signup:student']);
+});
+check('브라우저가 이벤트 없이 복원한 계정 종류에 이름 안내와 예시를 맞춤', '#account', {}, async p => {
+  await p.evaluate(() => {
+    document.querySelector('[name=kind][value=academy]').checked = true;
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await p.waitForFunction(() => document.querySelector('#auth [name=name]').placeholder === '학부모 안내문에 쓸 이름');
+  assert.equal(await p.getAttribute('.access-demo', 'href'), 'academy.html');
+  assert.match(await p.innerText('[data-student]'), /학원 계정/);
+  assert.deepEqual(await calls(p), []);
+});
+check('가입 복귀는 허용된 목적지와 계정 종류만 읽고 별도 방문 상태를 유지', '#account', {}, async p => {
+  await p.evaluate(() => history.replaceState({ other: 1, mdAccess: { view: 'exam', kind: 'academy' } }, ''));
+  await p.reload();
+  await p.waitForFunction(() => window.mock?.ready);
+  assert.ok(await p.isChecked('[name=kind][value=student]'));
+  await submit(p, true);
+  await view(p, 'home');
+  await p.goBack();
+  await view(p, 'account');
+  assert.deepEqual(await p.evaluate(() => history.state), { other: 1 });
 });
 for (const [kind, route, target] of [['student', '#academy', 'home'], ['academy', practice, 'academy']]) {
   check(kind + ' 계정은 로그인 후 ' + target + ' 화면으로 이동', route, { login: kind }, async p => {

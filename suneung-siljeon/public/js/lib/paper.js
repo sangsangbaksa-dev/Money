@@ -13,6 +13,8 @@ export function pdfLib() {
 
 // ───── 보관 (IndexedDB, 없으면 이번 방문 동안만 메모리에) ─────
 const ST = 'papers', mem = new Map(), initialOwner = accountOwnerTag();
+// 한 교시 화면 OMR용 원본 한 부. 내신 시험 목록과 별도로 교체하며 로그아웃 시 함께 지웁니다.
+export const TIMED_PAPER_SLOT = 'timed-exam-pdf-v1';
 let legacyAllowed = true;
 globalThis.addEventListener?.('md-wipe', () => { legacyAllowed = false; mem.clear(); });
 const { open, forget } = deviceStore({ store: ST, timeout: 'paper storage timeout', blocked: 'paper storage blocked' });
@@ -47,6 +49,23 @@ export async function savePaper(id, rec, current = accountGuard()) {
     if (!current() || !kept) return false;
     mem.delete(id); return true;
   } catch { if (current()) mem.set(id, tagged); return false; }
+}
+// 같은 기기에서 다른 탭이 다음 시험을 시작할 수 있어 최근 사본의 대조와 연결을 한 트랜잭션에서 처리합니다.
+export async function linkTimedPaperResult(match, result, current) {
+  const id=TIMED_PAPER_SLOT, owner=accountOwnerTag();
+  if (!current()||mem.has(id)) return false;
+  return withStore('readwrite',current,(tx,resolve,reject)=>{
+    const files=tx.objectStore(ST), read=files.get(id);
+    let linked=false;
+    read.onsuccess=()=>{
+      const rec=read.result;
+      if (!current()||mem.has(id)||!rec||rec._mdOwner!==owner||rec.review||!match(rec)) return;
+      files.put({...rec,review:result},id);
+      linked=true;
+    };
+    tx.oncomplete=()=>resolve(linked&&current());
+    tx.onerror=tx.onabort=()=>reject(tx.error||new Error('문제지 연결 실패'));
+  },()=>false);
 }
 // The random link identity is not a file hash or content. It is the same
 // in the local record and its synced description, and changes on re-link.
@@ -102,6 +121,8 @@ export async function loadPaper(id) {
   const rec = mem.has(id) ? mem.get(id) : await op('readonly', s => s ? s.get(id) : { result: undefined }, current).catch(() => undefined);
   if (!current() || !rec) return undefined;
   if (Object.hasOwn(rec, '_mdOwner') && rec._mdOwner === owner) return rec;
+  // 실전용 사본은 소유자 표시를 도입한 뒤 추가됐으므로 옛 자료를 승계할 일이 없습니다.
+  if (id === TIMED_PAPER_SLOT) return undefined;
   // 구버전의 파일은 로그인 계정을 바꾼 적이 없는 초기 사본만 이어서 채택합니다.
   if (legacyAllowed && (initialOwner === owner || initialOwner == null) && (!Object.hasOwn(rec, '_mdOwner') || rec._mdOwner == null && initialOwner == null)) {
     await savePaper(id, rec, current); return current() ? rec : undefined;
@@ -118,6 +139,7 @@ export async function prunePapers(keep) {
   const current = accountGuard(), ids = await paperIds(), retained = typeof keep === 'function' ? keep : () => keep;
   for (const id of ids) {
     if (!current()) return;
+    if (id === TIMED_PAPER_SLOT) continue;
     // 큰 시험지를 읽던 중 다른 OMR이 추가될 수 있어 삭제 직전에 현재 목록을 다시 확인합니다.
     const unused = () => current() && !retained().includes(id);
     if (unused()) await delPaper(id, unused).catch(() => {});

@@ -10,6 +10,7 @@ import { draftCount } from './academy-paste.js';
 import { moveHtml, wireMove } from './academy-move.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
+import { mountRetests } from './academy-retests.js';
 import { byExam, oddNames, parseRoster } from '../domain/academy.js';
 import { academyDemo } from './academy-demo.js';
 
@@ -248,7 +249,11 @@ async function classPage() {
   if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail, current: currentRoster });
   if (at.tab === 'roster') wireMove({org:o, cls:c, st, current:currentRoster});
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
-  if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
+  if (at.tab === 'book') {
+    wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
+    mountRetests({ root: app, st, org: o, cls: c, exams: ex, loaded: pr.results, read: A.results,
+      current: () => copyActor() && !stale(my) && at.tab === 'book' && at.org?.id === o.id && at.cls?.id === c.id });
+  }
   const ta = $('#acpaste');
   if (ta) {
     ta.value = draftOf(c.id);
@@ -297,9 +302,10 @@ async function classPage() {
       } catch (er) { again = true; fail(er); } finally { btn.disabled = false; }
     };
   }
-  $('#acnewx')?.addEventListener('click', () => examEdit({ org: o, cls: c, back: classPage }));
+  const newExam = from => examEdit({ org: o, cls: c, previous: ex, from, back: classPage });
+  $('#acnewx')?.addEventListener('click', () => newExam());
   $('#acgonext')?.addEventListener('click', async () => {
-    if (st.length) return examEdit({ org: o, cls: c, back: classPage });
+    if (st.length) return newExam();
     if (at.tab !== 'roster') { at.tab = 'roster'; await classPage(); }
     const t = $('#acpaste'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
   });
@@ -307,7 +313,7 @@ async function classPage() {
   // 명단 탭에서는 가장 최근 시험만 봐요(반을 열면 먼저 보이는 탭이라 '다음 시험 만들기'가 여기서도 보여야 해요)
   if ((at.tab === 'exams' || at.tab === 'roster') && st.length) gradedCounts(ex.slice(0, at.tab === 'exams' ? 12 : 1), st, my, {
     open: x => examPage({ org: o, cls: c, exam: x, roster: st, back: classPage }),
-    next: x => leave(() => examEdit({ org: o, cls: c, from: x, back: classPage }))(),
+    next: x => leave(() => newExam(x))(),
   });
 }
 

@@ -1,14 +1,17 @@
 // 문항 번호와 답은 검증한 숫자로만 보관합니다. PDF의 원문과 파일 이름은 받지 않습니다.
+import { practicePicker } from './paper-trial-practice.js';
+
 export function trialAnswers(panel, review, jump) {
   const find = selector => panel.querySelector(selector);
   const all = selector => [...panel.querySelectorAll(selector)];
-  let items = [], origin = 0, page = 1;
+  let items = [], origin = 0, page = 1, practice;
 
   panel.addEventListener('input', () => { find('.error').textContent = ''; });
 
   function clear() {
     origin = 0;
     items = [];
+    practice = null;
     panel.replaceChildren();
     review.replaceChildren();
     review.hidden = true;
@@ -27,10 +30,11 @@ export function trialAnswers(panel, review, jump) {
       <p class="hint">${hint}</p>${html}<p class="error" role="alert"></p>`;
     find('[data-jump]').onclick = () => jump(origin);
     onPage(page);
-    if (focus) {
-      find('#step').focus({ preventScroll: true });
-      panel.scrollIntoView({ block: 'nearest' });
-    }
+    if (focus) focusStep();
+  }
+  function focusStep() {
+    find('#step').focus({ preventScroll: true });
+    panel.scrollIntoView({ block: panel.offsetHeight > innerHeight ? 'start' : 'nearest' });
   }
   function fail(node, text) {
     node.focus();
@@ -152,7 +156,11 @@ export function trialAnswers(panel, review, jump) {
         <button type="button" class="text" data-again>다른 문제 풀기</button>
       </div>
       ${first.length ? `<div class="print"><button type="button" data-print>복습표 인쇄</button>
-        <p class="hint">쪽수와 처음 틀린 번호만 인쇄합니다.</p></div>` : ''}`);
+        <p class="hint">쪽수와 처음 틀린 번호만 인쇄합니다.</p></div>` : ''}`, false);
+    // 정답을 고치거나 오답을 다시 풀어도 고른 과목은 이 결과 안에서 유지한다.
+    practice ??= practicePicker();
+    if (practice) panel.append(practice);
+    focusStep();
     if (misses.length) find('[data-retry]').onclick = () => {
       mark('retry');
       if (page !== origin) jump(origin);

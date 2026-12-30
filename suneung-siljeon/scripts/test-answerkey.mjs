@@ -37,6 +37,30 @@ t('정답표: "1번 ③", "1) 3" 처럼 번호와 정답만', () => {
   assert.equal(r.table, true); assert.equal(r.key[20], '5'); assert.deepEqual(r.pts, {});
   assert.equal(parseKey('1) 3 2) 5 3) 1 4) 2 5) 4 6) 4', { q: 25 }).key[6], '4');
 });
+t('일부 문항만 번호:답으로 적으면 순서나 문항 수와 무관하게 그 번호만 채움', () => {
+  for (const text of ['1:3 4:5', '4:⑤\n1:③', '정답: １：３，４：５', '국어 영역 (짝수형)\n4번 : 5; 1번: 3']) {
+    const r = parseKey(text, kor);
+    assert.deepEqual(r.key, { 1: '3', 4: '5' }, text);
+    assert.deepEqual(r.pts, {}); assert.equal(r.table, true); assert.equal(r.extra, 0);
+  }
+  assert.deepEqual(parseKey('45:⑤', kor).key, { 45: '5' });
+  assert.deepEqual(parseKey('16:120 2:- 22:0 29:x 30:999', math).key, { 2: '', 16: '120', 22: '0', 29: '', 30: '999' });
+  const full = Array.from({ length: 45 }, (_, i) => [45 - i, String(i % 5 + 1)]);
+  assert.deepEqual(parseKey(full.map(row => row.join(':')).join(', '), kor).key, Object.fromEntries(full));
+});
+t('중복·범위 밖 번호나 모호한 짧은 표를 한 줄 정답으로 다시 읽지 않음', () => {
+  for (const text of [
+    '1:3 1:5', '1:3 01:3', '0:3 4:5', '1:3 46:5', '1:3 4:6', '1:3 4:', '1:3 4: 7:2', '1:3 4 5',
+    '홀수형\n1:3\n짝수형\n4:5', '1:3\n해설 4:5', '1:3 2:1 3:2 4:5 5:3 6:1 3:3 7:5 8:1',
+    '번호 정답\n1 3\n4 5', '1번 ③ 4번 ⑤', '1) 3 4) 5', '1. ③ 4. ⑤', '1③ 4⑤'
+  ]) {
+    const r = parseKey(text, kor);
+    assert.deepEqual(r.key, {}, text); assert.deepEqual(r.pts, {}, text); assert.match(r.why, /채우지 않았습니다/, text);
+  }
+  assert.deepEqual(parseKey('1:4 4:5', { q: 45, nch: { 4: 4 } }).key, {});
+  assert.deepEqual(parseKey('16:1234', math).key, {});
+  for (const text of ['1 3 4 5', '1345', '1,3,4,5', '정답: 1345']) assert.equal(vals(parseKey(text, kor)), '1,3,4,5');
+});
 t('정답표: 소수 배점(2028 탐구 1.5점)과 수학 단답형', () => {
   const r = parseKey([...Array(25)].map((_, i) => `${i + 1} ${i % 5 + 1} ${i % 5 ? 2 : 1.5}`).join(' '), { q: 25 });
   assert.equal(r.pts[1], 1.5); assert.equal(r.pts[2], 2);
@@ -240,6 +264,20 @@ t('번호·배점·다른 시험 답이 섞여 두 배 이상이면 밀려서 �
   assert.equal(parseKey('13524 13', { q: 5 }).extra, 2); // 조금 넘친 것은 전처럼 앞에서부터 읽고 알려요
 });
 const { bindBulk } = await import('../public/js/exam/score-input.js');
+t('실전 정답·내 답 입력 시 부분 정답은 기존의 다른 칸과 배점을 보존하고 잘못된 표는 거부', () => {
+  for (const includePoints of [true, false]) {
+    const input = { value: '' }, target = { 2: '4', 3: '2' }, pts = { 2: 3, 4: 2 }, noop = () => {};
+    let warning;
+    bindBulk({ input, target, pts, includePoints, spec: kor, msg: {}, draw: noop, remember: noop, setWarning: s => warning = s });
+    const paste = text => { input.onfocus(); input.value = text; input.oninput({ inputType: 'insertFromPaste' }); };
+    paste('1:3 4:5');
+    assert.deepEqual(target, { 1: '3', 2: '4', 3: '2', 4: '5' });
+    paste('1:5 1:2');
+    assert.match(warning, /채우지 않았습니다/);
+    assert.deepEqual(target, { 1: '3', 2: '4', 3: '2', 4: '5' });
+    assert.deepEqual(pts, { 2: 3, 4: 2 });
+  }
+});
 t('붙여 넣은 뒤 표에서 고친 답은 상자에 더 적어도 그대로이고, 다시 붙여 넣으면 새 표를 따름', () => {
   const input = { value: '' }, msg = {}, target = {}, pts = {}, noop = () => {};
   const type = (v, inputType = 'insertText') => { input.value = v; input.oninput({ inputType }); };

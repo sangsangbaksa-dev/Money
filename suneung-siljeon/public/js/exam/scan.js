@@ -1,5 +1,5 @@
 import { store } from '../core/store.js';
-import { ask, head, icon, toast } from '../core/ui.js';
+import { ask, askDiscard, head, icon, toast } from '../core/ui.js';
 import { $, app, esc } from '../core/util.js';
 import { isObj } from '../domain/model.js';
 import { delPaper, prunePapers, temporaryPaperInfo } from '../lib/paper.js';
@@ -12,6 +12,7 @@ import { bindResume, resumeCard } from './resume.js';
 import { accountGuard } from '../lib/account-task.js';
 import { customPoints, customSpec } from '../lib/custom-exam.js';
 import { pointsTotal, validPoints } from '../lib/exam-record.js';
+import { beginManual, needsManualCheck, showManual } from './scan-manual.js';
 export { customSpec } from '../lib/custom-exam.js';
 
 // ───────── 시험지로 OMR 만들기 (AI) ─────────
@@ -54,31 +55,36 @@ for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event,
 });
 export function omrscan() {
   // 직접 만든 시험은 이 화면에서 시작합니다. 시험 중 뒤로 가기로 돌아왔을 때 보던 시험으로 돌아갈 길을 먼저 보여 줍니다.
-  app.innerHTML = head('시험지로 OMR 만들기 (실전쌤)', 'setup') + resumeCard() + `
+  app.innerHTML = head('시험지로 OMR 만들기', 'setup') + resumeCard() + `
   <button type="button" class="link" data-go="workbook">문제지 PDF를 올려 한 문제씩 풀기</button>
   <div class="card form scanup" id="scanup">
-    <p class="muted">내 시험지와 정답을 올리면 실전쌤이 번호·유형·배점·정답을 읽어 OMR을 만들어 줍니다. 저장 전에 반드시 확인하세요.</p>
-    <label>시험지 <small class="muted">PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
+    <p class="muted">문항 수와 정답을 직접 입력하거나 실전쌤으로 시험지를 읽어 보세요. 직접 만들 때는 시험지 파일이 없어도 됩니다.</p>
+    <label>시험지 <small class="muted">실전쌤 이용 시 PDF 1개(3MB 미만) 또는 사진 6장까지</small><input type="file" id="scanq" accept="image/*,application/pdf" multiple></label>
     <label>정답지 (선택) <small class="muted">사진이나 PDF · 두 칸 합쳐 PDF 1개, 사진 6장까지</small><input type="file" id="scank" accept="image/*,application/pdf" multiple></label>
-    <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea></label>
+    <label>정답 직접 입력 (선택) <textarea id="scant" rows="2" maxlength="3000" placeholder="1번 3, 2번 5, … 또는 35124…"></textarea>
+      <small>빈 답은 ?로 표시하세요. 단답형이 있으면 아래 표에서 유형을 바꾼 뒤 적용하세요.</small></label>
     <p class="scanpriv">전송에 동의하면 선택한 시험지를 OpenAI로 보냅니다. 이름과 수험번호는 가리고 올려 주세요.</p>
-    <div class="row scanbtns"><button class="btn ai pri" id="scango">실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">실전쌤 없이 직접 만들기</button></div>
+    <div class="row scanbtns"><button class="btn ai pri" id="scango">실전쌤으로 읽기</button><span class="scanor">또는</span><label class="scanman">문항 수 <input id="scann" type="number" min="1" max="100" value="20" inputmode="numeric"></label><button class="btn" id="scanman">직접 만들기</button></div>
   </div>
   <div id="scanrev"></div>
   <div id="scanlist"></div>
   <div id="printsheet"></div>`;
   // 답안을 버려도 이 화면을 다시 그리지 않고 안내 카드만 치웁니다. 다시 그리면 골라 둔 시험지와 적던 정답이 사라집니다.
   bindResume(() => $('.resumerun')?.remove());
+  if (scanDraft?.manual) $('#scant').value=scanDraft.manual.text;
   if (scanDraft) drawReview();
   renderCustomList();
   // 새 파일이나 답안을 고르면 진행 중인 읽기 결과는 더 이상 이 입력의 결과가 아닙니다.
   const changed = () => { scanGeneration++; };
-  $('#scanq').onchange = $('#scank').onchange = $('#scant').oninput = changed;
+  $('#scanq').onchange = $('#scank').onchange = changed;
+  $('#scant').oninput = () => { changed(); refreshManual(); };
   $('#scango').onclick = async e => {
     const btn = e.currentTarget; if (btn.dataset.busy) return;
     const qInput = $('#scanq'), kInput = $('#scank'), textInput = $('#scant'), qfiles = [...qInput.files], kfiles = [...kInput.files], files = [...qfiles, ...kfiles], rawText = textInput.value, keyText = rawText.trim();
     const sameFiles = (input, before) => input.files.length === before.length && [...input.files].every((f,i) => f === before[i]);
-    const sameInputs = () => sameFiles(qInput,qfiles) && sameFiles(kInput,kfiles) && textInput.value === rawText;
+    const review = () => scanDraft && JSON.stringify([scanDraft.rows,scanDraft.name,scanDraft.min,scanDraft.manual]);
+    const before=review();
+    const sameInputs = () => sameFiles(qInput,qfiles) && sameFiles(kInput,kfiles) && textInput.value === rawText && review()===before;
     if (!$('#scanq').files.length) return toast('시험지 파일을 선택하세요.');
     const current = accountGuard(), generation = ++scanGeneration, keyFiles = $('#scank').files.length > 0; btn.dataset.busy = '1';
     try {
@@ -87,7 +93,7 @@ export function omrscan() {
     const j = await askAI('omrscan', { files: parts, keyText, keyFiles, questionFileCount: qfiles.length }, btn);
     parts = null;
     if (!current()) return;
-    if (generation !== scanGeneration || !sameInputs()) { if (btn.isConnected && j) toast('선택한 파일이나 정답이 바뀌어 이전 읽기 결과는 적용하지 않았습니다.'); return; }
+    if (generation !== scanGeneration || !sameInputs()) { if (btn.isConnected && j) toast('파일이나 입력 내용이 바뀌어 이전 읽기 결과는 적용하지 않았습니다.'); return; }
     if (!j || !Array.isArray(j.questions)) return;
     scanDraft = { name: j.subject || '내 시험지', min: j.minutes || 50, rows: j.questions.map(x => ({ ...x, points: x.points ?? '' })), paperFiles: qfiles };
     if (!btn.isConnected) return;
@@ -96,12 +102,29 @@ export function omrscan() {
     drawReview();
     } finally { delete btn.dataset.busy; }
   };
-  $('#scanman').onclick = () => {
-    scanGeneration++;
-    const n = Math.min(100, Math.max(1, Math.round(+$('#scann').value) || 20)), qfiles = [...$('#scanq').files];
+  $('#scanman').onclick = async () => {
+    const n=Number($('#scann').value), qfiles=[...$('#scanq').files];
+    if (!/^\d{1,3}$/.test($('#scann').value) || n<1 || n>100) {
+      $('#scann').focus(); return toast('문항 수는 1~100 사이의 정수로 입력하세요.');
+    }
+    const previous=scanDraft, generation=++scanGeneration;
+    if (previous?.manual && !qfiles.length && n===previous.rows.length) {
+      refreshManual();
+      const apply=$('#scmanual [data-scapply]');
+      if (apply) apply.click();
+      else $('#scmanual')?.focus();
+      return;
+    }
+    if (previous?.manual && (!await askDiscard('작성 중인 문항과 배점을 지우고 새 표를 만들까요?','새 표 만들기','취소') ||
+        scanDraft!==previous || generation!==scanGeneration || !$('#scanup'))) return;
+    if (previous?.manual&&!qfiles.length) qfiles.push(...previous.paperFiles);
     scanDraft = { name: (qfiles[0]?.name || '').replace(/\.[^.]+$/, '').slice(0, 20) || '내 시험지', min: 50, rows: [...Array(n)].map((_, i) => ({ n: i + 1, type: 'mc', choices: 5, points: '', answer: '', unsure: false })), paperFiles: qfiles };
+    beginManual(scanDraft,$('#scant').value);
     $('#scanq').value = ''; drawReview(); try { $('#scanrev').scrollIntoView?.({ block: 'start' }); } catch {}
   };
+}
+function refreshManual() {
+  showManual(scanDraft,$('#scmanual'),drawReview);
 }
 // 목록만 갱신합니다. 다른 파일 선택이나 검토 중 입력은 그대로 남겨요.
 function renderCustomList() {
@@ -152,17 +175,20 @@ function renderCustomList() {
 export function drawReview() {
   const d = scanDraft, el = $('#scanrev'); if (!el) return;
   const unsure = d.rows.filter(r => r.unsure).length;
+  const answerField = r => `<input data-f="answer" value="${esc(r.answer)}" inputmode="numeric" aria-label="정답">`;
   el.innerHTML = `<div class="card form scanrev">
-    <h3>실전쌤이 읽은 결과 확인</h3>
+    <h3>${d.manual?'문항과 정답 확인':'실전쌤이 읽은 결과 확인'}</h3>
     <p class="muted">${unsure ? `<b class="unsuretx">노란 줄 ${unsure}개</b>는 실전쌤이 확실히 읽지 못한 항목입니다. ` : ''}틀린 칸은 고치고, 빠진 문항은 추가하세요. 배점을 비우면 적힌 배점의 평균(하나도 없으면 100점을 똑같이 나눈 값)으로 채워집니다.</p>
     <div class="row"><label>시험 이름 <input id="scname" maxlength="20" value="${esc(d.name)}"></label><label>시험 시간(분) <input id="scmin" type="number" min="5" max="300" inputmode="numeric" value="${esc(d.min)}"></label></div>
-    <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span><span>선지</span><span>배점</span><span>정답</span><span></span></div>
+    ${d.manual?'<div id="scmanual" tabindex="-1"></div>':''}
+    <div class="sctbl" id="sctbl"><div class="sch"><span>번호</span><span>유형</span>${d.manual?'<span>정답</span>':''}<span>선지</span><span>배점</span>${d.manual?'':'<span>정답</span>'}<span></span></div>
     ${d.rows.map((r, i) => `<div class="scr${r.unsure ? ' unsure' : ''}" data-i="${i}">
       <input data-f="n" value="${esc(r.n)}" inputmode="numeric" aria-label="번호">
       <select data-f="type" aria-label="유형"><option value="mc"${r.type === 'mc' ? ' selected' : ''}>객관식</option><option value="short"${r.type === 'short' ? ' selected' : ''}>단답형</option></select>
+      ${d.manual?answerField(r):''}
       <select data-f="choices" aria-label="선지 수"${r.type === 'short' ? ' disabled' : ''}><option value="5"${r.choices !== 4 ? ' selected' : ''}>5지</option><option value="4"${r.choices === 4 ? ' selected' : ''}>4지</option></select>
       <input data-f="points" value="${esc(r.points)}" inputmode="decimal" placeholder="자동" aria-label="배점">
-      <input data-f="answer" value="${esc(r.answer)}" inputmode="numeric" aria-label="정답">
+      ${d.manual?'':answerField(r)}
       <button type="button" class="iconbtn scdel" data-rm="${i}" aria-label="${esc(r.n)}번 행 삭제">×</button></div>`).join('')}</div>
     <p class="muted" id="scsum" role="status"></p>
     <div class="row"><button class="btn" id="scadd">문항 추가</button><button class="btn" id="sccancel">다시 올리기</button><button class="btn pri" id="scok">확인</button></div>
@@ -175,9 +201,10 @@ export function drawReview() {
     $('#scsum').textContent = invalid ? '배점을 확인해 주세요.' : `${n}문항 · 만점 ${pointsTotal(customPoints(rows),n)}점${auto ? ' · 자동 배점 ' + auto + '문항' : ''}`;
   };
   sum();
+  if (d.manual) { $('#scann').value=String(d.rows.length); refreshManual(); }
   $('#sctbl').oninput = $('#sctbl').onchange = e => {
     const t = e.target, row = t.closest('.scr'); if (!row || !t.dataset.f) return;
-    const r = d.rows[+row.dataset.i], f = t.dataset.f;
+    const r = d.rows[+row.dataset.i], f = t.dataset.f, before = r[f];
     r[f] = f === 'choices' ? +t.value : f === 'type' ? t.value : t.value.trim(); r.unsure = false; row.classList.remove('unsure');
     if (f === 'points') sum();
     if (f === 'type') {
@@ -185,12 +212,21 @@ export function drawReview() {
       if (r.type === 'mc') r.choices = +choose.value;
       choose.disabled = r.type === 'short';
     }
+    if (d.manual && f!=='points' && before!==r[f]) refreshManual();
   };
   $('#sctbl').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { keep(); d.rows.splice(+b.dataset.rm, 1); drawReview(); } };
   $('#scadd').onclick = () => { keep(); const n = Math.max(0, ...d.rows.map(r => +r.n || 0)) + 1; if (n > 100) return toast('100문항까지 만들 수 있습니다.'); d.rows.push({ n, type: 'mc', choices: 5, points: '', answer: '', unsure: false }); drawReview(); };
   $('#sccancel').onclick = () => { scanGeneration++; scanDraft = null; el.innerHTML = ''; };
   $('#scok').onclick = async () => {
     const current = accountGuard(); keep();
+    if (d.manual) {
+      refreshManual();
+      if (needsManualCheck(d)) {
+        $('#scmanual').focus();
+        return toast('직접 입력한 정답을 확인한 뒤 적용하거나 현재 표만 사용하세요.');
+      }
+    }
+    const snapshot=JSON.stringify([d.rows,d.name,d.min,d.manual]);
     const rows = d.rows.map(r => ({ ...r, n: /^\d{1,3}$/.test(String(r.n)) ? +r.n : NaN })).sort((a, b) => a.n - b.n);
     if (!rows.length) return toast('문항이 하나도 없습니다.');
     if (rows.some(r => !Number.isInteger(r.n) || r.n < 1 || r.n > 100)) return toast('번호는 1~100 사이로 입력하세요.');
@@ -209,6 +245,7 @@ export function drawReview() {
     const noKey = rows.filter(r => r.answer === '').map(r => r.n);
     if (noKey.length && !(await ask(`정답이 비어 있는 문항이 있습니다(${noKey.slice(0, 8).join(', ')}번). 빈 문항은 채점할 때 오답으로 처리됩니다. 그대로 저장하시겠습니까?`, '그대로 저장'))) return;
     if (!current() || scanDraft !== d || !el.isConnected) return;
+    if (snapshot!==JSON.stringify([d.rows,d.name,d.min,d.manual])) return toast('입력한 내용이 바뀌었습니다. 표를 다시 확인하세요.');
     const ce = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: (d.name || '').trim() || '내 시험지', min, q, short: [], nch: {}, pts, key: {}, at: Date.now() };
     for (const r of rows) {
       if (r.type === 'short') ce.short.push(r.n); else if (r.choices === 4) ce.nch[r.n] = 4;
@@ -219,6 +256,7 @@ export function drawReview() {
     const okBtn = $('#scok'); if (okBtn) okBtn.disabled = true;
     if (!store.set('customExams', list, { durable: true })) { if (okBtn) okBtn.disabled = false; return toast('OMR을 저장하지 못했습니다. 저장 공간을 확보한 뒤 다시 확인을 누르세요.'); }
     const pf = d.paperFiles; scanGeneration++; scanDraft = null;
+    if (d.manual && $('#scant').value===d.manual.text && !$('#scanq').files.length) $('#scant').value='';
     el.innerHTML = ''; renderCustomList();
     let withPaper = false;
     if (pf?.length) { try { withPaper = await attachPaper(ce.id, pf, 1800); } catch {} } // 왜 못 붙였는지는 attachPaper가 알려요

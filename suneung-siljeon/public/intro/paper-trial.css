@@ -94,6 +94,16 @@ thead th{background:var(--bg);font-weight:620;font-size:14px;color:var(--muted)}
 .other .text{font-size:14px}
 .print{border-top:1px solid var(--rule);margin-top:10px;padding-top:20px}
 .print p{font-size:14px}
+.practice{max-width:460px;margin-top:16px;border-top:1px solid var(--rule);padding-top:16px}
+.practice-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.practice label{font-size:17px;font-weight:700}
+.practice-heading span,.practice .hint{font-size:14px;color:var(--muted)}
+.practice select,.practice a{width:100%;min-height:46px;border-radius:8px;margin-top:10px}
+.practice select{font:inherit;letter-spacing:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--border);padding:6px 8px;cursor:pointer}
+.practice .hint{margin-top:8px}
+.practice a{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:650;border:1px solid var(--focus);color:var(--focus)}
+.practice a[href]:hover{background:var(--tint);text-decoration:none}
+.practice a[aria-disabled]{cursor:default;color:var(--muted);border-color:var(--rule);background:var(--bg);text-decoration:none}
 @media(max-width:1030px){
   nav,main{width:calc(100% - 40px)}
   .layout{gap:15px}

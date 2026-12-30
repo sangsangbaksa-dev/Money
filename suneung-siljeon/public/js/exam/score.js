@@ -30,6 +30,7 @@ import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
 import { bindNextDate, nextDateBtn, nextDateForm } from './next-date.js';
 import { accountGuard } from '../lib/account-task.js';
+import { linkTimedResult } from '../lib/timed-paper.js';
 
 // ───────── 채점 ─────────
 let regrade;
@@ -374,7 +375,13 @@ export function score() {
   const ledgerNow=()=>({ledger:rawRecordLedger(store),deleted:store.get('deleted',[])});
   const stateFor=({ledger,deleted})=>gradeCommitState(gradeRun,sess,ledger,deleted);
   const keepDraft=msg=>{if(gradeCurrent()){remember();toast(msg);}};
-  const finishExisting=row=>{if(!gradeCurrent())return;sess.saved=true;delete sess.gradeDraft;saveRun(true);const existing=recs().find(r=>String(r.id)===String(row.id))||row;resultView(existing,true);focusGradeTitle(existing);window.scrollTo(0,0);};
+  const finishExisting=row=>{
+    if(!gradeCurrent())return;
+    linkTimedResult(sess,row);
+    sess.saved=true;delete sess.gradeDraft;saveRun(true);
+    const existing=recs().find(r=>String(r.id)===String(row.id))||row;
+    resultView(existing,true);focusGradeTitle(existing);window.scrollTo(0,0);
+  };
   $('#grade-btn').onclick = async () => {
     if (grading || !gradeCurrent()) return;
     if(choiceIssue&&!spec.choices?.includes(sess.choice)){toast('설정한 선택과목을 확인할 수 없어 점수를 저장하지 않습니다. 채점을 건너뛰어 주세요.');return;}
@@ -477,6 +484,8 @@ export function score() {
     const receipt=gradeCommitReceipt(rec);
     if(!receipt)return keepDraft('채점 결과를 확인하지 못했습니다. 답안을 유지했습니다.');
     const oldId=sess.recordId,oldReceipt=sess.gradeCommitReceipt;
+    // 충돌로 성적 번호를 바꾼 뒤 재채점해도 문제지를 보관할 당시의 시험과 대조합니다.
+    if(oldId&&oldId!==recordId&&sess.timedPdf?.id&&!sess.pdfInTab)sess.timedPdf.attempt??=oldId;
     sess.recordId=recordId;sess.gradeCommitReceipt=receipt;
     if(!remember()){
       if(oldId===undefined)delete sess.recordId;else sess.recordId=oldId;
@@ -489,6 +498,7 @@ export function score() {
     if(finalState.kind==='committed')return finishExisting(finalState.record);
     if(finalState.kind!=='available')return keepDraft('시험 기록이 바뀌었거나 원본을 읽을 수 없습니다. 채점 입력을 유지했습니다.');
     if(!store.set('records',[...latest.ledger.rows,rec],{durable:true}))return keepDraft('기록을 저장하지 못했습니다. 이 탭을 열어 두고 저장 공간을 확보한 뒤 다시 채점하세요.');
+    linkTimedResult(sess,rec);
     // Answer-key cache is ancillary. The score must be durable before the
     // draft is cleared or the previous answer cache replaced.
     if(!only)store.set(keyId,{key,pts});

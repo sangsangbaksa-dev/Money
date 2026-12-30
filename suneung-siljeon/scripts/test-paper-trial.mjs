@@ -35,7 +35,7 @@ async function isolate(ctx, p) {
   await ctx.route('**/*', r => {
     const req = r.request(), url = new URL(req.url()), pathname = url.pathname;
     const target = path.resolve(dir, '.' + pathname);
-    const allowed = /^\/(paper-trial\.html|intro\/paper-trial(?:-flow)?\.(?:css|js)|icons\/logo\.svg|vendor\/pdfjs\/[\w./-]+)$/.test(pathname);
+    const allowed = /^\/(paper-trial\.html|intro\/paper-trial(?:-flow|-practice)?\.js|intro\/paper-trial\.css|js\/domain\/data\.js|icons\/logo\.svg|vendor\/pdfjs\/[\w./-]+)$/.test(pathname);
     if (url.origin !== origin || req.method() !== 'GET' || !target.startsWith(dir) || !allowed || url.search || req.postData()) {
       errors.push('허용하지 않은 네트워크 요청');
       return r.abort();
@@ -91,7 +91,7 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
     const problems = await p.evaluate(() => {
       const bad = [];
       if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('가로 넘침');
-      for (const el of document.querySelectorAll('button,h1,h2,p,td,th,label,a:not(.skip),input:not([type=radio])')) {
+      for (const el of document.querySelectorAll('button,h1,h2,p,td,th,label,select,a:not(.skip),input:not([type=radio])')) {
         const r = el.getBoundingClientRect();
         if (r.width && (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2 && el.clientWidth)) bad.push(el.localName);
       }
@@ -104,6 +104,8 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
 
   await shot('start');
   assert.equal(await $('footer a').getAttribute('href'), './#workbook');
+  const subject = p.getByLabel('과목별 실전 연습', { exact: true }), setup = $('.practice a');
+  assert.equal(await subject.count(), 0);
   if (edge) {
     assert.equal(await ready(),true);
     await p.evaluate(() => {
@@ -197,9 +199,52 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
   }
   await $('.short').fill('72');
   await next();
+  assert.ok(await p.evaluate(() => {
+    const heading = document.querySelector('#step').getBoundingClientRect();
+    const choice = document.querySelector('#practice-subject').getBoundingClientRect();
+    return heading.top >= -1 && choice.bottom <= innerHeight + 1;
+  }), '채점 결과와 과목 선택이 함께 보입니다.');
   await shot('result');
   assert.equal(await $('td .miss').count(), 2);
   assert.deepEqual(await $('#review li').allInnerTexts(), ['7번','9번']);
+  assert.match(await $('.practice').innerText(), /2028학년도/);
+  assert.match(await $('#practice-hint').innerText(), /로그인 후 원본 PDF를 다시 선택.*체험 답안은 옮겨지지 않습니다/);
+  assert.equal(await subject.inputValue(), '');
+  assert.equal(await setup.getAttribute('href'), null);
+  assert.equal(await setup.getAttribute('aria-disabled'), 'true');
+  const subjects = [
+    ['kor', '국어', 45, 80], ['math', '수학', 30, 100], ['eng', '영어', 45, 70],
+    ['hist', '한국사', 20, 30], ['tam1', '통합사회', 25, 40], ['tam2', '통합과학', 25, 40],
+    ['lang2', '제2외국어/한문', 20, 30]
+  ];
+  assert.deepEqual(await subject.locator('option').allTextContents(),
+    ['연습할 과목 선택', ...subjects.map(([,name,q,min]) => name + ' · ' + q + '문항 · ' + min + '분')]);
+  for (const [key] of subjects) {
+    await subject.selectOption(key);
+    assert.equal(await setup.getAttribute('href'), './?practice=' + key + '&omr=pdf#setup');
+    assert.equal(await setup.getAttribute('aria-disabled'), null);
+  }
+  await shot('subject');
+  // 목록에 없는 값이나 연속 교시를 별도로 넣어도 목적지로 쓰지 않는다.
+  await subject.evaluate(el => {
+    el.add(new Option('임의의 입력', 'day&answer=42'));
+    el.value = 'day&answer=42';
+    el.dispatchEvent(new Event('change'));
+    el.remove(el.length - 1);
+  });
+  assert.equal(await setup.getAttribute('href'), null);
+  await subject.selectOption('math');
+  await subject.press('Tab');
+  assert.ok(await setup.evaluate(el => el === document.activeElement));
+  assert.equal(await $('footer a').getAttribute('href'), './#workbook');
+  assert.equal(await $('nav a[href="./#workbook"]').count(), 1);
+  assert.equal(await p.locator('a[href*="practice="]').count(), 1);
+  if (edge) {
+    await $('[data-edit]').click();
+    assert.equal(await subject.count(), 0);
+    await $('.back').click();
+    assert.equal(await subject.inputValue(), 'math');
+  }
   await $('[data-print]').click();
   assert.equal(await p.evaluate(() => window.printed), 1);
   await p.emulateMedia({ media: 'print' });
@@ -220,6 +265,7 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
     assert.equal(await $('td .miss').count(), 2);
   }
   await $('[data-retry]').click();
+  assert.equal(await subject.count(), 0);
   assert.deepEqual(await $('legend').allInnerTexts(), ['7번','9번']);
   assert.equal(await $('#review li').count(), 0);
   await bubble(0,3);
@@ -235,6 +281,8 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
   await next();
   assert.equal(await $('td .ok').count(), 3);
   assert.equal(await $('[data-retry]').count(), 0);
+  assert.equal(await subject.inputValue(), 'math');
+  assert.equal(await setup.getAttribute('href'), './?practice=math&omr=pdf#setup');
   assert.deepEqual(await $('tbody tr').last().locator('td').allInnerTexts(), ['42','72','72','정답']);
   await shot('done');
   if (edge) {
@@ -254,12 +302,41 @@ async function run(browser, [pdf, single], width, colorScheme, edge) {
     await next();
     assert.equal(await $('[data-retry], [data-print]').count(), 0);
     assert.match(await $('tbody').innerText(), /미채점/);
+    assert.equal(await subject.inputValue(), '');
+    assert.equal(await setup.getAttribute('href'), null);
   }
   p.once('dialog', d => d.accept());
   await $('#close').click();
   assert.equal(await $('#sheet canvas, #answers *, #review *').count(), 0);
   if (edge) assert.equal(await ready(),true);
   await check();
+  if (colorScheme === 'light' && (width === 320 || width === 1280)) {
+    // 로그인 화면 대신 고른 과목의 정확한 주소 한 개만 받아 요청을 검사한다.
+    await file(single);
+    await number(0, 241);
+    await next();
+    await bubble(0, 1); await next();
+    await bubble(0, 2); await next();
+    const key = width === 320 ? 'tam1' : 'math';
+    await subject.selectOption(key);
+    await check();
+    const target = origin + '/?practice=' + key + '&omr=pdf';
+    await p.route(url => url.href === target, r => r.fulfill({ contentType: 'text/html', body: '<title>시험 설정</title>' }));
+    const [req] = await Promise.all([
+      p.waitForRequest(r => r.isNavigationRequest()),
+      width === 320 ? setup.click() : setup.press('Enter'),
+    ]);
+    assert.equal(req.method(), 'GET');
+    assert.equal(req.url(), target);
+    assert.equal(req.postData(), null);
+    assert.equal(req.headers().referer, undefined);
+    await p.waitForURL(target + '#setup');
+    await p.goBack();
+    await visible('#start');
+    assert.equal(await $('#file').inputValue(), '');
+    assert.equal(await $('#sheet canvas, #answers *, #review *').count(), 0);
+    await check();
+  }
   await ctx.close();
   console.log('PASS', width, colorScheme);
 }

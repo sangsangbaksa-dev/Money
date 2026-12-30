@@ -10,6 +10,7 @@ import { ansStr, classNotice, liveResult, mendExam, mendResult, classStats as st
 import { gradeHtml, pendingSaves, wireGrade } from './academy-grade.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
+import { reviewHtml, templateHtml, templateList, wireTemplate } from './academy-template.js';
 import { keepDraft } from './academy-paste.js';
 import { examSmsRows, examSmsText } from '../domain/academy-sms.js';
 import { keyCheck, keyGroups, keyText, keyWarnings, looksShortAnswer } from '../domain/academy-key.js';
@@ -52,14 +53,18 @@ const focusStart = () => {
 };
 // io: 저장·불러오기(테스트에서 바꿔 넣어요)
 // from: 다음 시험을 만들 때 과목·문항 수·보기 수·배점을 가져올 지난 시험. 이름·날짜·정답은 비워 둬요
-export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
-  x0 &&= mendExam(x0); from &&= mendExam(from);
+export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
+  x0 &&= mendExam(x0);
+  const templates = x0 ? [] : templateList(previous, org, cls);
+  if (x0 || (from?.org_id && from.org_id !== org.id) || (from?.class_id && from.class_id !== cls.id)) from = null;
+  from &&= mendExam({ id: from.id, subject: from.subject, n: from.n, choices: from.choices, points: from.points });
   const x = x0 || (from ? { title: '', subject: from.subject || '', n: from.n, choices: from.choices, answers: [], points: from.points || [], exam_date: '' } : { title: '', subject: '', n: 20, choices: 5, answers: [], points: [], exam_date: today() });
   const even = x.points?.length && x.points.every(p => +p === +x.points[0]);
   // 새 시험이거나 100점을 똑같이 나눈 시험이면, 문항 수가 바뀔 때 배점을 다시 나눠요
   const auto = !x.points?.length || (even && r1(+x.points[0] * x.points.length) === 100) || String(x.points) === String(parsePoints('', x.n).points);
   app.innerHTML = hdr(x0 ? '시험 수정' : '새 시험') + `
   <form class="card acform" id="acx">
+    ${templateHtml(templates, from?.id)}
     <label>시험 이름<input name="t" maxlength="60" required value="${esc(x.title)}" placeholder="예: 12월 2주 단원평가"></label>
     <div class="acgrid3"><label>과목<input name="s" maxlength="20" value="${esc(x.subject)}" placeholder="영어"></label>
       <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"${from ? ' required' : ''}></label>
@@ -71,6 +76,7 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 || !auto ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
     <p class="muted small" id="acxp" role="status" hidden></p>
     ${tagField(x)}
+    ${templates.length ? reviewHtml : ''}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 삭제</button>` : ''}
   </form>`;
@@ -95,14 +101,18 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
     show();
   };
   show();
-  let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => { qt = t; });
+  let saving = false; // 저장 확인창이 열린 동안에는 시험 구성을 바꾸거나 중복 제출하지 않아요.
+  const template = templates.length ? wireTemplate(f, templates, !!from, show, () => saving) : null;
+  let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => {
+    qt = t;
+    if (template) queueMicrotask(template.update);
+  });
   $('#acback').onclick = leave(() => (x0 ? examPage({ org, cls, exam: x0, back }) : back()));
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
   let again = false; // 새 시험 저장이 실패로 끝난 적이 있음(응답만 끊기고 서버에는 만들어졌을 수 있어요)
-  let saving = false; // 확인 창이 떠 있는 동안 또 눌러도 시험이 두 개 생기지 않게
   f.onsubmit = async e => {
     e.preventDefault();
-    if (saving) return; saving = true;
+    if (saving || (template && !template.ready())) return; saving = true;
     try { await submit(); } finally { saving = false; }
   };
   const submit = async () => {
@@ -120,6 +130,7 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
       let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
+    if (template && (!f.isConnected || !template.ready())) return;
     const b = $('button.pri', f); b.disabled = true;
     const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {

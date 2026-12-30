@@ -179,6 +179,23 @@
 .actag{display:grid;gap:8px;margin:4px 0}
 .actag textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff);color:inherit}
 .actag .btn{justify-self:start}
+/* 같은 반에서 치른 시험의 구성과 문항 유형 */
+#actpl{min-width:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#actpl summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:15px}
+#actpl[open]{padding-bottom:12px}
+#actpl :is(select,label){min-width:0;max-width:100%}
+#actpl select{text-overflow:ellipsis}
+#actpl-preview,#actpl-review{background:var(--soft);border-radius:8px;padding:10px 12px;margin-top:8px}
+#actpl-preview div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12em;overflow:auto}
+#actpl p,#actpl-review p{margin:4px 0 8px}
+#actpl-review p{margin-top:0}
+#acx .actpl-check{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;color:var(--ink)}
+#acx .actpl-check[hidden],#actpl-review[hidden],#actpl-msg[hidden]{display:none}
+#acx .actpl-check input{flex:0 0 18px;width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--accbtn,var(--acc))}
+#actpl-msg{margin:0;overflow-wrap:anywhere}
+#actpl-apply{min-height:44px}
+@media(min-width:641px){#actpl .actpl-source-name{display:none}}
+@media(max-width:640px){#actpl select{font-size:16px}#actpl-apply{width:100%}}
 .actypes{display:grid;gap:8px;margin:12px 0}
 .actype{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 48px;gap:10px;align-items:center;font-size:14px}
 .actype small{color:var(--ink3)}
@@ -297,6 +314,34 @@
 @media (max-width:640px){.acform.row[data-edf]{grid-template-columns:minmax(0,1fr) 80px}.acform.row[data-edf] [name=p]{grid-column:1/-1}.acform.row[data-edf] .btn{grid-column:auto}}
 /* 같은 이름 학생: 화면은 연락처 뒤 4자리(.acscr), 종이는 A·B(.acpap). 연락처 숫자는 종이에 나오지 않아요 */
 .acpap{display:none}@media print{.acscr{display:none}.acpap{display:inline}}
+
+/* 누적 성적표 · 여러 재시험 */
+#acmany{overflow-wrap:anywhere}
+#acmany summary{cursor:pointer;font-weight:600;line-height:1.5;padding:10px 0}
+#acmany>summary{font-size:17px;padding:4px 0}
+#acmany summary::marker{color:var(--ink3);font-size:.8em}
+#acmany .acform{grid-template-columns:minmax(0,1fr)}
+#acmany :is(label,select){min-width:0;max-width:100%}
+#acmany select{text-overflow:ellipsis}
+.acmany-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.acmany-head .link{min-height:40px}
+.acmany-checks{max-height:222px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);font-size:14px}
+.acmany-checks label,#acmany .acmany-same{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px;cursor:pointer;font-size:14px}
+#acmany .acmany-same[hidden]{display:none}
+.acmany-checks label+label{border-top:1px solid var(--line)}
+#acmany input[type=checkbox]{margin:0;padding:0;flex:0 0 18px;width:18px;height:18px;min-height:0;accent-color:var(--accbtn,var(--acc))}
+#acmany-go{min-height:44px;margin-top:10px}
+.acmany-ties{background:var(--soft);border-radius:8px;padding:12px}
+.acmany-ties p{margin:0;font-size:14px}
+.acmany-list{padding:0;margin:6px 0 12px;list-style:none;font-size:14px;font-variant-numeric:tabular-nums}
+.acmany-list li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;line-height:1.65;padding:10px 0;border-top:1px solid var(--line)}
+.acmany-list strong{display:inline-block;margin-left:5px;color:var(--bad)}
+@media(max-width:640px){
+  #acmany select{font-size:16px}
+  #acmany-go{width:100%}
+  .acmany-list li{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+@media print{#acmany{display:none!important}}
 
 /* 누적 성적표 · 두 시험 비교 */
 #acfollow{overflow-wrap:anywhere}

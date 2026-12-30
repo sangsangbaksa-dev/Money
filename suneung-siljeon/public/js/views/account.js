@@ -2,11 +2,11 @@ import { onNavigate } from '../core/router.js';
 import { toast } from '../core/ui.js';
 import { $, $$, app, esc } from '../core/util.js';
 import * as acct from '../lib/account.js';
-import { accessView, practiceLabel } from '../core/entry.js';
+import { accessKind, accessView, practiceLabel, rememberAccessKind } from '../core/entry.js';
 import { mascot3d } from '../widgets/mascot3d.js';
 import { settings, bindSettings } from './account-settings.js';
 
-const acadWant = () => accessView() === 'academy';
+const acadWant = () => accessKind() === 'academy';
 const formKind = f => f.elements.kind?.value || f.dataset.kind || (acadWant() ? 'academy' : 'student');
 
 // ───────── 계정 · 회원가입 · 로그인 ─────────
@@ -212,7 +212,9 @@ function err(msg, input) {
 
 // 계정 종류를 바꿔도 입력한 내용은 유지하고 체험과 이동 안내만 바꿉니다.
 function syncGuide(f) {
-  const academy = formKind(f) === 'academy';
+  const role = formKind(f), academy = role === 'academy';
+  f.dataset.kind = role;
+  rememberAccessKind(role);
   const guide = accessGuide(academy), prompt = $('[data-student]', f);
   $('.access-poster h2').textContent = guide.feature;
   $('.access-heading p').textContent = guide.desc;
@@ -224,6 +226,12 @@ function syncGuide(f) {
   if (name) name.placeholder = academy ? '학부모 안내문에 쓸 이름' : '성적표에 쓸 이름';
   prompt.textContent = academy ? '학원 계정으로 반과 채점 기록을 관리합니다.' : prompt.dataset.student;
 }
+
+// 브라우저의 뒤로 가기 복원은 change 이벤트 없이 라디오 선택만 바꾸기도 한다.
+window.addEventListener('pageshow', () => requestAnimationFrame(() => {
+  const form = $('#auth');
+  if (form && form.dataset.kind !== formKind(form)) syncGuide(form);
+}));
 
 function switchForm(next, kind, email, focus) {
   mode = next; pending = null;

@@ -1,4 +1,5 @@
 import { workbookEntry } from './workbook-entry.js';
+import { bindNotePapers, closeNotePapers } from './note-paper.js';
 import {memoDrafts,rememberMemoDraft,forgetMemoDraft,memoDraftScope,draftField,noteEditIdentity,noteEditValue,bindUnitDraft} from '../lib/note-memo-recovery.js';
 import { accountGuard } from '../lib/account-task.js';
 import { store } from '../core/store.js';
@@ -46,6 +47,7 @@ function focusNote(card, preventScroll = true) {
   if (card) { card.tabIndex = -1; card.focus({ preventScroll }); }
 }
 export function notes(options) {
+  closeNotePapers();
   const putBack = holdTyped(); acted = -Infinity;
   const all = wrongItems(), byId = new Map(all.map(w => [w.id, (w.tags = cleanTags(w.tags), w)])); // 태그는 여기서 한 번만 읽어요
   const subs = [...new Set(all.map(w => w.rec.subject))];
@@ -142,6 +144,7 @@ export function notes(options) {
   }
   renderMemoRecovery();
   if (f.st === 'photo') return bindPhotoNotes(() => notes(options));
+  bindNotePapers($('.nlist'), byId);
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
     const id = card.dataset.id, it = byId.get(id), noKey = String(it?.k) === '?', ownerCurrent=accountGuard();

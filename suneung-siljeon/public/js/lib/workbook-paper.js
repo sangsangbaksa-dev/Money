@@ -1,12 +1,16 @@
 import { pager, readPaperFiles } from './paper.js';
 
 // 전체 PDF는 기기에만 보관합니다. 같은 자료를 다시 연결할 때만 이 식별값을 씁니다.
+export async function workbookPdfId(buf) {
+  const hash=await crypto.subtle.digest('SHA-256',buf);
+  return 'wb-'+Array.from(new Uint8Array(hash,0,24),x=>x.toString(16).padStart(2,'0')).join('');
+}
+
 export async function openWorkbookPdf(file) {
   if (!file || file.type!=='application/pdf' && !/\.pdf$/i.test(file.name))throw new Error('문제지 PDF 한 개를 선택해 주세요.');
   const rec=await readPaperFiles([file]);
   if (rec.kind!=='pdf' || !rec.pages)throw new Error('문제지에 읽을 수 있는 쪽이 없습니다.');
-  const hash=await crypto.subtle.digest('SHA-256',rec.buf);
-  const id='wb-'+Array.from(new Uint8Array(hash,0,24),x=>x.toString(16).padStart(2,'0')).join('');
+  const id=await workbookPdfId(rec.buf);
   rec.name='문제지.pdf';
   return {id,rec};
 }

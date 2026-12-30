@@ -13,14 +13,15 @@ function readPractice() {
   const omr = p.get('omr'), start = p.get('start');
   const paper = !many && (omr === 'paper28' || omr === 'paper27');
   const sys = paper && omr === 'paper27' ? 'y27' : 'y28';
-  return { pick, sys, many, paper, start: many && (start === 'now' || validClock(start)) ? start : null };
+  const pdf = !many && omr === 'pdf';
+  return { pick, sys, many, paper, ...(pdf ? { pdf } : {}), start: many && (start === 'now' || validClock(start)) ? start : null };
 }
 
 export function practiceLabel() {
   const p = readPractice();
   if (!p) return '';
   const name = p.many ? groups[p.pick] : SYSTEMS[p.sys].SUBJECTS[p.pick].name;
-  return `${p.sys === 'y27' ? '2027' : '2028'} ${name}${p.paper ? ' 종이' : ''} 연습`;
+  return `${p.sys === 'y27' ? '2027' : '2028'} ${name}${p.paper ? ' 종이' : p.pdf ? ' PDF' : ''} 연습`;
 }
 
 // 로그인 전에 먼저 열린 설정이 주소를 소비했다면 원래 고른 값만 한 번 복원합니다.
@@ -31,6 +32,7 @@ export function restorePractice() {
   url.searchParams.set('practice', initial.pick);
   if (initial.start) url.searchParams.set('start', initial.start);
   if (initial.paper) url.searchParams.set('omr', initial.sys === 'y27' ? 'paper27' : 'paper28');
+  if (initial.pdf) url.searchParams.set('omr', 'pdf');
   history.replaceState(history.state, '', url);
 }
 export function takePractice() {
@@ -42,15 +44,47 @@ export function takePractice() {
   return p;
 }
 
+// 가입 중 안내 페이지를 다녀오거나 새로고침해도 이 방문의 목적과 계정 종류만 복원한다.
+// 이름, 이메일, 답안이나 이동할 주소는 받지 않는다.
+function accessHint() {
+  try {
+    const hint = location.hash === '#account' && history.state?.mdAccess;
+    if (hint && (destinations.has(hint.view) || hint.view === 'home') &&
+        (hint.kind === 'student' || hint.kind === 'academy')) return hint;
+  } catch { /* 방문 기록을 쓸 수 없는 환경에서도 현재 화면의 선택은 유지한다. */ }
+}
+
+export function rememberAccessKind(kind) {
+  try {
+    if (location.hash !== '#account' || (kind !== 'student' && kind !== 'academy')) return;
+    if (!destinations.has(next) && next !== 'home') return;
+    const saved = accessHint();
+    if (saved?.view === next && saved.kind === kind) return;
+    const state = history.state;
+    if (state !== null && Object.getPrototypeOf(state) !== Object.prototype) return;
+    history.replaceState({ ...state, mdAccess: { view: next, kind } }, '');
+  } catch { /* 기록이 차단되면 이 화면에서만 사용한다. */ }
+}
+
 export function rememberAccess(view) {
-  if (view === 'account' && next) return;
+  if (view === 'account') {
+    next = accessHint()?.view || next;
+    if (next) return;
+  }
   next = destinations.has(view) ? view : (practiceLabel() ? 'setup' : 'home');
 }
 export const accessView = () => next;
+export const accessKind = () => accessHint()?.kind || (next === 'academy' ? 'academy' : 'student');
 
 export function takeAccess(kind) {
   const target = next;
   next = '';
+  if (accessHint()) {
+    try {
+      const { mdAccess, ...rest } = history.state;
+      history.replaceState(Object.keys(rest).length ? rest : null, '');
+    } catch { /* 인증 후 이동은 그대로 진행한다. */ }
+  }
   if (kind === 'academy') return 'academy';
   if (kind === 'student' && target === 'academy') return 'home';
   return target || 'home';

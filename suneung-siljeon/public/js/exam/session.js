@@ -17,6 +17,8 @@ import { anaClock, answered, examSound, finishSession, runClock, saveRun, setHan
 import { breakTimes, cueClock, eventDue } from './timing.js';
 import { checkSheet, markCur, renderOMR, settleTapes } from './omr.js';
 import { NOPAPER } from './paperfiles.js';
+import { attachTimedPdf } from '../lib/timed-paper.js';
+import { showTimedPaper } from './timed-paper.js';
 import { ungraded } from './resume.js';
 import { customSpec } from './scan.js';
 import { bindDraftWarning, draftWarningMarkup, isCurrent, newRecordId, startOwner } from './draft.js';
@@ -27,12 +29,17 @@ export function makeSession(key, c) {
   if (choice === undefined) choice = null;
   return { key, sys: S.SYSK, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
 }
-export function startRun(mode, c, repeatGoals, roomFile) {
+export function startRun(mode, c, repeatGoals, roomFile, pdf) {
   c = { ...c, sys: setSys(c?.sys) }; let queue;
   if (mode === 'naesin' && c.ce) { const spec = customSpec(c.ce); queue = [{ key: 'custom', cid: c.ce.id, ce: c.ce, spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (c.scope === 'one') queue = [makeSession(c.subject, c)];
   else queue = DAY(c.scope).map(s => (s.brk ? { brk: s.brk, min: s.min } : makeSession(s.key, c)));
+  if (pdf && (mode !== 'suneung' || c.scope !== 'one' || c.omr !== 'digital' || !attachTimedPdf(queue[0], pdf))) {
+    toast('문제지를 다시 선택해 주세요.');
+    return;
+  }
+  if (pdf?.inTab) queue[0].pdfInTab = true;
   // 백업과 동기화는 날짜+ID로 정렬합니다. 같은 밀리초에 만든 하루 시험의
   // 교시 ID도 원래 순서를 유지하되 난수 접미사로 다른 시험과 구분합니다.
   const stamp = Date.now(); let serial = 0;
@@ -186,7 +193,9 @@ export function exam(scheduledStart) {
   sess.tr ??= S.run.cfg.omr === 'transfer';
   const goals = sess.cps === undefined ? goalPairs(store.get('cp', {})?.[sess.key]) : sess.cps;
   sess.cps = checkedGoals(goals, spec, true);
-  const tr = sess.tr, sun = S.run.mode === 'suneung', eng = sun && sess.key === 'eng', paperOn = !!sess.ce?.paper;
+  const tr = sess.tr, sun = S.run.mode === 'suneung', eng = sun && sess.key === 'eng';
+  const timed = sun && digital && !tr && S.run.cfg.scope === 'one' && !!sess.timedPdf;
+  const paperOn = timed || !!sess.ce?.paper;
   sess.laps ??= []; sess.away ??= { n: 0, sec: 0 }; sess.events ??= 0;
   // 돌발 상황: 시험 10~85% 구간에 2~4번 무작위로 (경과 초)
   sess.evAt ??= S.run.cfg.events === 'on' ? [...Array(2 + Math.floor(Math.random() * 3))].map(() => Math.round(total * (.1 + Math.random() * .75))).sort((a, b) => a - b) : [];
@@ -283,7 +292,12 @@ export function exam(scheduledStart) {
         toast(note);
       }
     };
-    loadPaper(sess.ce.id).then(rec => {
+    const currentPaper = () => pv.isConnected && S.run?.queue[S.run.i] === sess && isCurrent();
+    const mount = rec => mountPaper(pv, rec, sess.ink ||= {}, {
+      onInk: () => { if (currentPaper()) saveRun(true); }
+    }).then(v => { if (currentPaper()) S.paperView = v; else v.destroy(); });
+    if (timed) void showTimedPaper(pv, sess, { current:currentPaper, mount, fallback:paperFailed, save:()=>saveRun(true), fresh });
+    else loadPaper(sess.ce.id).then(rec => {
       if (!pv.isConnected) return;
       if (!rec) { paperFailed(NOPAPER, '이 기기에 시험지 파일이 없습니다. 답안지는 계속 사용할 수 있습니다.'); return; }
       const identity=paperInfoState(sess.ce.paper,rec),info=paperInfo(rec);
@@ -303,7 +317,7 @@ export function exam(scheduledStart) {
       }else if(identity==='unverified'){
         showIdentity('이전 시험지 연결이라 파일 내용의 일치를 확인할 수 없습니다. 표시된 시험지와 정답을 확인해 주세요.');
       }else if(typeof sess.paperIdentityWarning==='string'&&sess.paperIdentityWarning)showIdentity(sess.paperIdentityWarning);
-      return mountPaper(pv, rec, sess.ink ||= {}, { onInk: () => { if (pv.isConnected && S.run?.queue[S.run.i] === sess) saveRun(true); } }).then(v => { if (pv.isConnected) S.paperView = v; else v.destroy(); });
+      return mount(rec);
     }).catch(() => { paperFailed('시험지를 열 수 없습니다. 인터넷에 연결한 뒤 다시 여세요. 답안지는 그대로 사용할 수 있습니다.', '시험지를 열 수 없습니다. 답안지는 계속 사용할 수 있습니다.'); });
   } else delete app.dataset.pane;
   if (tr) { bindStrip($('#strip'), sess); if (!sess.tx) { S.curSess = sess; S.cur = 1; setTimeout(() => markCur(!sun)); } }

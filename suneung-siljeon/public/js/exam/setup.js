@@ -17,6 +17,7 @@ import { bindResume, resumeCard } from './resume.js';
 import { openExamMixer, savedMix } from '../services/noise-mixer.js';
 import { parseCP, startRun } from './session.js';
 import { canStart, ownRun } from './draft.js';
+import { setupTimedPaper, timedPaperHtml } from './timed-paper.js';
 
 // ───────── 시험 설정 ─────────
 let disposeStageLayout;
@@ -96,7 +97,7 @@ export async function quickStart(pick, trigger, omr, matches) {
     startRun('suneung', { ...cfg, real: '0' });
   } finally { quick = false; }
 }
-export function setup() {
+export function setup(previousPdf = null) {
   clearStageLayout();
   const school = naesinOpen();
   let mode = school && store.get('lastMode') === 'naesin' ? 'naesin' : 'suneung';
@@ -110,6 +111,7 @@ export function setup() {
     const subject = many ? (pick === 'fourth' ? 'hist' : 'kor') : pick;
     const shifted = start && !relativeStart;
     cfg = { ...cfg, sys, scope: many ? pick : 'one', subject, cpk: subject, real: shifted ? 'custom' : '0' };
+    if (link.pdf) cfg.omr = 'digital';
     if (shifted) cfg.customStart = start;
     if (paper) {
       cfg.omr = 'paper';
@@ -139,6 +141,7 @@ export function setup() {
     <section class="card stage-options" aria-labelledby="scope-title">
     <div class="stage-tools stage-jump"><h2 id="scope-title">${icon('exam')}시험 설정</h2>
       <button type="button" id="to-sound" aria-controls="setup-audio">${icon('sound')}시험장 소리${icon('arrow')}</button></div>
+    ${mode === 'suneung' ? timedPaperHtml : ''}
     <label>시험 화면 <select name="omr" aria-describedby="omr-hint"><option value="digital">OMR 있는 시험</option><option value="paper">시계·방송만 (OMR 없음)</option></select></label>
     <p class="stage-hint" id="omr-hint"></p>
     <input type="hidden" name="clock" value="analog">
@@ -219,7 +222,7 @@ export function setup() {
     const d = Object.fromEntries(new FormData(f));
     if (d.sys === 'y27' && d.scope !== 'one') d.scope = 'day';
     store.set('cfg', { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam });
-    setup(); $(selector)?.focus();
+    setup(timedPaper?.carry() || previousPdf); $(selector)?.focus();
   };
   $$('.stage-mode [data-m]').forEach(b => b.onclick = () => {
     if (mode === b.dataset.m || !saveCp()) return;
@@ -266,6 +269,7 @@ export function setup() {
     el.hidden = !text; el.classList.toggle('caution', caution);
   };
   let tamWas = cfg.tam || [];
+  const timedPaper = setupTimedPaper(f, link?.pdf, previousPdf);
   const sync = () => {
     const fields = f.elements, hint = $('#omr-hint');
     // 탐구 두 칸에 같은 과목을 고르면 서로 맞바꿔요
@@ -275,6 +279,7 @@ export function setup() {
       tamWas = [fields.tam0.value, fields.tam1.value];
     }
     const paper = fields.omr.value === 'paper';
+    timedPaper?.sync();
     // 종이 시험에서는 화면 OMR에 의존하는 옵션을 표시하지 않습니다.
     // 값은 유지해 화면 OMR로 돌아올 때 원래 선택을 복원합니다.
     $$('[data-omr-setting]', f).forEach(el => el.hidden = paper);
@@ -503,7 +508,7 @@ export function setup() {
   };
   f.elements.mathLayout?.addEventListener('change', () => { cfg.mathLayoutChosen = true; cfg.mathLayout = f.elements.mathLayout.value; });
   f.elements.omr.addEventListener('change', () => rememberMode(f.elements.omr.value));
-  for (const k of ['scope', 'subject', 'tam0', 'tam1', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
+  for (const k of ['scope', 'subject', 'korC', 'mathC', 'tam0', 'tam1', 'omr', 'noise', 'voice', 'mathLayout', 'lang2Choice', 'real', 'customStart']) f.elements[k]?.addEventListener('change', sync);
   for (const k of ['nsub', 'nq', 'nmin', 'customStart']) f.elements[k]?.addEventListener('input', sync);
   sync();
   mountBroadcast($('#setup-broadcast'), { form: f, mode, onState: paintAudioReadiness });
@@ -513,10 +518,12 @@ export function setup() {
   f.onsubmit = async e => {
     e.preventDefault();
     if (starting || f.querySelector('[type=submit]').disabled) return;
+    const pdf = timedPaper?.ready();
+    if (pdf === false) return;
     if (!checkGoals()) return;
     starting = true;
     if (f.elements.real?.value === 'custom' && !f.elements.customStart.disabled && !validClock(f.elements.customStart.value)) { starting = false; toast('연습 시작 시각을 입력해 주세요.'); return; }
-    if (!await canStart(f) || !checkGoals()) { starting = false; return; }
+    if (!await canStart(f) || !checkGoals() || pdf !== timedPaper?.ready()) { starting = false; return; }
     const d = Object.fromEntries(new FormData(f));
     if (mode === 'naesin') {
       const fill = (k, def, lo, hi) => { const n = Math.round(+d[k]); if (d[k] !== '' && n >= lo && n <= hi) { d[k] = n; return false; } d[k] = def; return true; };
@@ -524,7 +531,8 @@ export function setup() {
       if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 입력했습니다.`, 'exam-preflight');
     }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
-    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c, trial?.goals, room && !room.hidden ? room.querySelector('input').files[0] : null);
+    store.set('lastMode', mode); store.set('cfg', c);
+    startRun(mode, c, trial?.goals, room && !room.hidden ? room.querySelector('input').files[0] : null, pdf);
   };
 }
 
