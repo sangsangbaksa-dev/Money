@@ -1,10 +1,12 @@
+import { watchParts } from '../widgets/watch.js';
 import {validDay} from '../lib/calendar-day.js';
 import { go, onNavigate } from '../core/router.js';
 import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt, ymd } from '../core/util.js';
 import { announce, silence, warmAnnouncement } from '../lib/exam-audio.js';
-import { ac, bell, previewSound, stopBell, stopNoise } from '../lib/noise.js';
+import { ac, bell, playVisit, previewSound, stopBell, stopNoise } from '../lib/noise.js';
+import { showVisit, signStart, visitSeconds } from '../widgets/proctor.js';
 import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
 import { exam } from './session.js';
@@ -16,12 +18,7 @@ export { saveRun };
 
 // ───────── 시험장 시계 · 화면 꺼짐 방지 · 화면 이탈 · 돌발 상황 ─────────
 export function anaClock() {
-  const r2 = n => Math.round(n * 100) / 100;
-  const ticks = [...Array(60)].map((_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 42 : 38;
-    return `<line x1="${r2(50 + r1 * Math.sin(a))}" y1="${r2(50 - r1 * Math.cos(a))}" x2="${r2(50 + 45 * Math.sin(a))}" y2="${r2(50 - 45 * Math.cos(a))}" stroke-width="${i % 5 ? .6 : 1.6}"/>`; }).join('');
-  const nums = [...Array(12)].map((_, i) => { const a = (i + 1) * 30 * Math.PI / 180; return `<text x="${r2(50 + 33 * Math.sin(a))}" y="${r2(50 - 33 * Math.cos(a) + 3.5)}">${i + 1}</text>`; }).join('');
-  return `<svg class="ana" viewBox="-3 -29 106 158" role="img" aria-label="시험장 아날로그 손목시계"><g class="watch-strap" aria-hidden="true"><rect x="31" y="-29" width="38" height="49" rx="4"/><rect x="31" y="80" width="38" height="49" rx="4"/><path d="M37 -25V8M63 -25V8M37 92v33M63 92v33"/><rect class="watch-crown" x="97" y="44" width="5" height="12" rx="1"/></g><circle class="watch-case" cx="50" cy="50" r="49"/><circle class="watch-face" cx="50" cy="50" r="46"/>${ticks}${nums}
-    <line id="hh" x1="50" y1="50" x2="50" y2="27" stroke-width="3.2"/><line id="mh" x1="50" y1="50" x2="50" y2="14" stroke-width="2"/><line id="sh" class="sec" x1="50" y1="56" x2="50" y2="10" stroke-width=".8"/><circle cx="50" cy="50" r="2" class="pin"/></svg>`;
+  return `<svg class="ana" viewBox="-5 -29 110 162" role="img" aria-label="시험장 아날로그 손목시계">${watchParts()}</svg>`;
 }
 export function setHands(sec) {
   const set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${Math.round(deg * 10) / 10} 50 50)`); };
@@ -187,7 +184,7 @@ export function showKeys() {
   document.body.append(d); $('[data-a="1"]', d).focus();
 }
 export const EVENTS = [
-  { msg: '감독관이 본인 확인을 하고 있습니다. 그대로 계속 푸세요', snd: ['steps'] },
+  { msg: '감독관이 답안지에 서명합니다. 계속 풀어 주세요.', visit: true },
   { msg: '옆자리에서 기침 소리가 이어집니다', snd: ['cough'] },
   { msg: '뒷자리에서 의자 끄는 소리가 납니다', snd: ['chair'] },
   { msg: '앞자리에서 시험지를 크게 넘기는 소리가 납니다', snd: ['paper'] },
@@ -195,14 +192,21 @@ export const EVENTS = [
 ];
 let eventT = 0;
 export function suddenEvent(sess, loud) {
-  const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+  // 첫 돌발 상황은 감독관 확인으로 고정하고, 같은 교시에 두 번 서명하지 않습니다.
+  const ev = sess.events ? EVENTS[1 + Math.floor(Math.random() * (EVENTS.length - 1))] : EVENTS[0];
   sess.events++;
   const b = $('#banner');
   if (b) {
     b.textContent = ev.msg; b.hidden = false; b.classList.add('event'); clearTimeout(eventT);
-    eventT = setTimeout(() => { if (b.classList.contains('event')) { b.hidden = true; b.classList.remove('event'); } }, 5000);
+    if (ev.visit) showVisit(b);
+    eventT = setTimeout(() => { if (b.classList.contains('event')) { b.hidden = true; b.classList.remove('event'); } }, ev.visit ? visitSeconds * 1000 : 5000);
   }
   if (!loud || !S.run?.noise) return;
+  if (ev.visit) {
+    const { steps = 0, pencil = 0 } = S.run.noise;
+    playVisit(steps * 2, pencil * 2, signStart)?.catch(() => {});
+    return;
+  }
   // 무작위 소리가 나기를 기다리면 4초 안에 아무 소리도 나지 않을 수 있습니다.
   for (const n of ev.snd) {
     const v = S.run.noise[n];

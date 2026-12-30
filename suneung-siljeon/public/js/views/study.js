@@ -6,7 +6,7 @@ import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, fmt, hm, rich, shortDay, today } from '../core/util.js';
 import { NOISE_PRESETS } from '../domain/data.js';
-import { carryTodos, goalsData, isDay, isObj, liveStudyRows, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
+import { carryTodos, goalsData, isDay, isObj, num, otherTimer, recs, runDays, runningSec, setTodayTodos, studyLog, studyActivityRows, studyCoverage, studyToday, studyFocusExpired, setStudyFocusFinalizer, focusSec, timerRowId, newTimerId, todayTodos, week, wrongSummary, STUDY_MAX } from '../domain/model.js';
 import { bell, stopNoise } from '../lib/noise.js';
 import { IMG, MK, aiBtn, askAI, shrinkImage } from '../services/ai.js';
 import { followBox } from '../services/followup.js';

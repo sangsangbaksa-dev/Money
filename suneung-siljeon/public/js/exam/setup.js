@@ -178,7 +178,7 @@ export function setup() {
     <summary>${icon('target')}연습 도우미<small id="aid-summary">검토 시간 · 돌발 상황 · 구간 목표</small>${icon('arrow')}</summary>
     <div class="stage-options">
     <div class="row"><label data-omr-setting>검토 시간 코치 <select name="coach"><option value="off">끄기 · 실전처럼</option>${[5, 10, 15].map(n => `<option value="${n}">검토 ${n}분 남기기</option>`).join('')}</select></label>
-    <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">감독관 확인, 옆자리 소음</option></select></label></div>
+    <label>돌발 상황 <select name="events"><option value="off">끄기</option><option value="on">감독관 서명, 옆자리 소음</option></select></label></div>
     <label data-omr-setting>답 고치기 <select name="fix"><option value="free">바로 고치기</option><option value="tape">수정테이프 시간 넣기 · 6초</option></select></label>
     <label data-omr-setting>오래 붙잡은 문항 알림 <select name="skipHint"><option value="off">끄기 · 실전처럼</option><option value="on">켜기 · 다음 문항 권유</option></select></label>
     <div class="cpbox"><div class="row">${mode === 'suneung' ? `<label>구간 목표 과목 <select name="cpk"></select></label>` : ''}

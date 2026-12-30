@@ -228,6 +228,18 @@ function paymentUrl(value) {
     return url.username || url.password ? null : url;
   } catch { return null; }
 }
+// 결제 확인이 늦어져도 같은 탭에서 재결제를 먼저 권하지 않습니다. 계정 정보는 저장하지 않습니다.
+const HOLD = 'ss.checkoutWait';
+export let checkoutPending = false;
+try { checkoutPending = sessionStorage.getItem(HOLD) === '1'; } catch {}
+export function holdCheckout(hold) {
+  checkoutPending = hold;
+  try { hold ? sessionStorage.setItem(HOLD, '1') : sessionStorage.removeItem(HOLD); } catch {}
+}
+export const clearCheckout = () => { if (checkoutPending) holdCheckout(false); };
+onLocalWipe(clearCheckout);
+globalThis.addEventListener?.('md-user', clearCheckout);
+
 // 판매 준비 중에도 기존 구독자는 유효한 관리 페이지를 그대로 이용합니다.
 export const portalUrl = () => paymentUrl(CONFIG.PORTAL_URL)?.href || null;
 export const priceLabel = () => typeof CONFIG.PRICE_LABEL === 'string' ? CONFIG.PRICE_LABEL.trim() : '';

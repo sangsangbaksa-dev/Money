@@ -66,21 +66,9 @@ function compare(first) {
     <p class="muted small">시험, 채점, 오답노트와 인쇄용 OMR은 무료입니다. 시험 코치도 실전쌤 횟수에 포함됩니다.</p>`;
 }
 
-// 결제 확인이 늦어져도 같은 탭에서 재결제를 먼저 권하지 않습니다. 계정 정보는 저장하지 않습니다.
-const HOLD = 'ss.checkoutWait';
-let checkoutPending = false;
-try { checkoutPending = sessionStorage.getItem(HOLD) === '1'; } catch {}
-function holdCheckout(hold) {
-  checkoutPending = hold;
-  try { hold ? sessionStorage.setItem(HOLD, '1') : sessionStorage.removeItem(HOLD); } catch {}
-}
-const clearCheckout = () => { if (checkoutPending) holdCheckout(false); };
-acct.onLocalWipe(clearCheckout);
-globalThis.addEventListener?.('md-user', clearCheckout);
-
 function billing(pro) {
   if (!pro && !acct.currentUser()) return '<button class="btn pri" id="login" data-go="account">계정 확인</button>';
-  const held = !pro && checkoutPending;
+  const held = !pro && acct.checkoutPending;
   const url = pro ? acct.portalUrl() : held ? null : acct.checkoutUrl();
   if (!url && !pro) return `<div class="planact"><button class="btn" id="paid">구독 다시 확인</button>
     ${held ? '<button class="btn" id="notPaid">결제하지 않음</button>' : ''}</div>
@@ -138,7 +126,7 @@ export function plus() {
     if (next) next.focus({ preventScroll: true });
     else focusTitle();
   }
-  if (pro) clearCheckout();
+  if (pro) acct.clearCheckout();
   watchPlan(state);
 }
 
@@ -150,7 +138,7 @@ function watchPlan(state) {
   const owner = acct.currentUser()?.id, sameAccount = accountGuard(), day = today();
   const current = () => !signal.aborted && owner === acct.currentUser()?.id && sameAccount();
   const notPaid = $('#notPaid');
-  const offer = () => checkoutPending ? 'hold' : acct.checkoutUrl() ? 'buy' : 'check';
+  const offer = () => acct.checkoutPending ? 'hold' : acct.checkoutUrl() ? 'buy' : 'check';
   const initialOffer = state === 'free' && offer();
   const expiry = state === 'pro' && acct.proUntil();
   const changed = () => state !== plusState() || day !== today() ||
@@ -168,7 +156,7 @@ function watchPlan(state) {
   const check = async (didNotPay = false) => {
     if (!current() || busy) return;
     restoreOffer();
-    if (didNotPay) holdCheckout(false);
+    if (didNotPay) acct.holdCheckout(false);
     pending = false;
     busy = true;
     const initial = status.textContent, restore = document.activeElement === paid;
@@ -195,7 +183,7 @@ function watchPlan(state) {
   if (link) link.onclick = e => {
     if (!current() || busy || Date.now() < nextClick) return e.preventDefault();
     if (link.id === 'buy') {
-      if (pending || checkoutPending) return e.preventDefault();
+      if (pending || acct.checkoutPending) return e.preventDefault();
       if (!acct.checkoutUrl()) { e.preventDefault(); return check(); }
       // 연결 감지는 틀릴 수 있어 다시 누르면 열어요. 구독 관리와 이전 결제 확인은 막지 않습니다.
       if (beforeWarning !== null && e.detail > 1) return e.preventDefault();
@@ -206,7 +194,7 @@ function watchPlan(state) {
         return;
       }
       beforeWarning = null;
-      holdCheckout(true);
+      acct.holdCheckout(true);
       link.setAttribute('aria-disabled', 'true');
       status.textContent = '결제 후 이 화면으로 돌아오세요. 결제가 반영되기 전에는 다시 결제하지 마세요.';
     }

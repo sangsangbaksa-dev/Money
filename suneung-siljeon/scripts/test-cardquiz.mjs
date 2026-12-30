@@ -1,6 +1,6 @@
 // 암기 카드 빠른 퀴즈 테스트: node suneung-siljeon/scripts/test-cardquiz.mjs
 import assert from 'node:assert/strict';
-import { addRound, cardParts, makeQuiz, newRows, plusDays, quizCard, quizLog, quizStillValid, quizStreak, spaceCard, todayCards } from '../public/js/domain/cardquiz.js';
+import { addRound, cardParts, cardSearchKey, makeQuiz, newRows, plusDays, quizCard, quizLog, quizStillValid, quizStreak, spaceCard, todayCards } from '../public/js/domain/cardquiz.js';
 const t = (n, f) => { f(); console.log('  ok  ', n); };
 const T = '2026-12-31';
 const rng = s => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -37,6 +37,15 @@ t('강조와 거듭제곱 구분, 줄바꿈·꺾쇠 원문 유지', () => {
     assert.deepEqual(cardParts(text), [{ text, bold: false }]);
   }
   assert.deepEqual(cardParts(null), []);
+});
+t('검색어와 카드의 줄바꿈·강조·한글 조합을 같은 기준으로 비교', () => {
+  const query = '무엇인가? 직유법';
+  assert.equal(cardSearchKey('  무엇인가?\r\n\t**직유법**  '.normalize('NFD')), query);
+  assert.equal(cardSearchKey('무엇인\u200B가?\u00A0직유법'), query);
+  assert.equal(cardSearchKey('EVIDENCE\n  and  REASON'), 'evidence and reason');
+  assert.equal(cardSearchKey('x**2 + y**2'), 'x**2 + y**2');
+  assert.notEqual(cardSearchKey('x²'), cardSearchKey('x2'));
+  assert.equal(cardSearchKey(null), '');
 });
 t('눈에 같은 질문은 한 번만, 다른 덱의 맞는 뜻도 오답에서 제외', () => {
   const questions = [mk(40, { front: '**눈**', back: '雪' }), mk(41, { front: ' 눈\u200B ', back: '目' })];

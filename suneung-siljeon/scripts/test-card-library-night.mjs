@@ -69,8 +69,12 @@ try {
   await p.fill('[data-sv] [name=front]', '운동');
   await p.fill('[data-sv] [name=back]', '속력과 방향');
   await p.selectOption('[data-sv] select', 'd2');
+  const editor = await p.locator('[data-sv]').elementHandle();
+  assert.ok(await p.isHidden('#fcpinned'));
   await p.fill('#fcfind', '다른 단어');
   assert.equal(await p.textContent('#fccount'), '검색 결과 0장');
+  assert.ok(await p.isVisible('#fcpinned'));
+  assert.equal(await p.textContent('#fcpinned'), '수정 중인 카드');
   assert.match(await p.textContent('#fcmore'), /검색/);
   assert.ok(await p.isHidden('#fcpage'));
   await p.fill('#fcfind', '  설명 ');
@@ -78,7 +82,10 @@ try {
   assert.equal(await p.locator('#fcpage option').count(), 4);
   await p.fill('#fcfind', '');
   assert.equal(await p.inputValue('#fcpage'), '0');
+  assert.ok(await p.isVisible('#fcpinned'));
   await p.selectOption('#fcpage', '4');
+  assert.ok(await p.isHidden('#fcpinned'));
+  assert.ok(await editor.evaluate(el => el === document.querySelector('[data-sv]')));
   assert.equal(await p.locator('[data-sv]').count(), 1);
   assert.equal(await p.inputValue('[data-sv] [name=front]'), '운동');
   assert.equal(await p.inputValue('[data-sv] [name=back]'), '속력과 방향');
@@ -97,19 +104,39 @@ try {
   assert.ok(await p.isHidden('#fcpage'));
   await p.evaluate(() => {
     const cards = Array.from({ length: 2000 }, (_, i) => ({ id: 'm' + i, front: '질문 ' + i, back: '답 ' + i, deck: '' }));
+    cards[0].front = '질문 **광합성**'.normalize('NFD');
+    cards[0].back = '무엇인가?\n  직유법\t예시';
+    cards[1].front = 'x**2 + y**2';
     localStorage.setItem('md.cards', JSON.stringify({ cards, decks: [{ id: 'empty', name: '새 단원' }] }));
   });
   await p.click('[data-dk=""]');
+  const original = await saved();
+  for (const term of ['질문 광합성', '광합성 무엇인가?', '무엇인가? 직유법', '직유법   예시', '**직유법**']) {
+    await p.fill('#fcfind', term);
+    assert.deepEqual(await visible(), ['m0'], term);
+  }
+  await p.fill('#fcfind', 'X**2 + Y**2');
+  assert.deepEqual(await visible(), ['m1']);
+  await p.fill('#fcfind', '');
+  assert.deepEqual(await saved(), original);
   assert.equal(await p.locator('#fcpage option').count(), 40);
   await p.selectOption('#fcpage', '39');
   assert.equal(await p.textContent('#fcpage option:checked'), '1951~2000');
   assert.equal((await visible()).at(-1), 'm0');
   await p.setViewportSize({ width: 1280, height: 900 });
+  await p.press('#fcjump', 'Enter');
+  assert.ok(await p.isVisible('#fcfind:focus'));
+  await p.keyboard.press('Shift+Tab');
+  assert.ok(await p.isVisible('#fcback:focus'));
+  await p.keyboard.press('Enter');
+  assert.ok(await p.isVisible('#fcadd [name=front]:focus'));
+  assert.equal(await p.inputValue('#fcpage'), '39');
   await p.click('[data-ed="m0"]');
   assert.ok(await p.evaluate(() => document.activeElement.matches('[data-sv] [name=front]')));
   await p.click('[data-cx]');
   await p.click('[data-dk="empty"]');
   assert.equal(await p.textContent('#fcmore'), '아직 카드가 없습니다.');
+  assert.equal(await p.locator('#fcjump,#fcback').count(), 0);
   assert.deepEqual(await visible(), []);
   console.log('  ok   카드 201장 전체 탐색, 검색·편집 초안과 복습 기록 보존, 2천 장과 빈 덱');
 

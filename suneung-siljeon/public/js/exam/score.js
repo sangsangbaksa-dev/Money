@@ -11,10 +11,11 @@ import { bindBulk, bindPad, bindWrongPick, padMarkup, wrongPickMarkup } from './
 import { bindKeySource, keySourceMarkup } from './score-file.js';
 import { layoutCheck, parseKey } from '../domain/answer-key.js';
 import { subjectSpec } from '../domain/data.js';
-import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
+import { foldAnswer, foldNumeric, normAns, sameAns, previousExam, validMark, shortRecord, gradeDraftIssue, pointCents, pointsTotal, validPoints, rawRecordLedger, hasVerifiedScore, recordCountEvidence, COUNT_UNCONFIRMED } from '../lib/exam-record.js';
 export { normAns, sameAns, markingByQuestion, replayFor, sameExam } from '../lib/exam-record.js';
 import { goalsData, isObj, isDay, num, recs, setMemo, setNote, wrongItems, currentWrongItem } from '../domain/model.js';
-import { AI_LIMIT, PLUS_AI, aiBtn, aiLeft, askAI, capHits, plusState } from '../services/ai.js';
+import { AI_LIMIT, PLUS_AI, aiBtn, aiCap, aiUsed, askAI, plusState } from '../services/ai.js';
+import { checkoutPending, checkoutUrl, priceLabel } from '../lib/account.js';
 import {eachWrongNumber} from '../lib/note-record.js';
 import { gradeOf, gradeDetail, gradeText, maxOf, renderCutEditor, renderTagPicker, cleanTags, targetMax } from '../widgets/stats.js';
 import { shortVal } from './omr.js';
@@ -562,14 +563,16 @@ export function examExtras(rec, part) {
 }
 // 결과 화면의 접는 묶음 · 내용이 없으면 그리지 않아요
 export const fold = (cls, title, note, body, open) => body ? `<details class="rfold ${cls}"${open ? ' open' : ''}><summary><b>${title}</b>${note ? `<small>${note}</small>` : ''}</summary><div class="rfoldb">${body}</div></details>` : '';
-// 결과 화면 플러스 안내: 무료 사용자가 틀린 문항이 있고, 오늘 실전쌤 한도에 닿았거나 세 번째 시험부터. 닫으면 7일 동안 숨겨요
+// 마지막 과목까지 채점한 뒤, 유료 전환으로 실제 한도가 늘어나는 경우에만 비교를 보여 줍니다.
 const PLUS_HIDE = 'resPlusHide', PLUS_HIDE_MS = 7 * 864e5;
-function plusNudge(rec) {
-  if (plusState() !== 'free' || !rec.wrong.length || Date.now() - (num(store.get(PLUS_HIDE, 0)) || 0) < PLUS_HIDE_MS) return '';
-  const capped = capHits().today > 0 || !aiLeft(), n = recs().length;
-  if (!capped && n < 3) return '';
-  const why = capped ? `오늘 무료 실전쌤 ${AI_LIMIT}번을 모두 사용했습니다. 플러스는 하루 ${PLUS_AI}번까지 질문할 수 있습니다.` : `시험 기록이 ${n}번 쌓였습니다. 플러스는 실전쌤을 하루 ${PLUS_AI}번까지 사용해 오답을 그날 모두 정리할 수 있습니다.`;
-  return `<div class="rplus" id="rplus"><b>틀린 ${rec.wrong.length}문항, 실전쌤 해설로 바로 정리</b><p>${why}</p><div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">플러스 보기</button><button class="btn" id="rplusx">닫기</button></div></div>`;
+function plusNudge(records) {
+  if (plusState() !== 'free' || checkoutPending || !checkoutUrl() || aiCap() !== AI_LIMIT) return '';
+  const used = aiUsed();
+  if (used >= PLUS_AI || (used < AI_LIMIT && records.filter(hasVerifiedScore).length < 3)) return '';
+  if (Date.now() - num(store.get(PLUS_HIDE, 0)) < PLUS_HIDE_MS) return '';
+  return `<div class="rplus" id="rplus"><b>실전쌤 질문 횟수 비교</b>
+    <p>무료는 하루 ${AI_LIMIT}회, 플러스는 하루 ${PLUS_AI}회까지 질문할 수 있습니다. 오답노트와 복습은 계속 무료입니다.</p>
+    <div class="rplusact"><button class="btn" data-go="plus" data-plusk="ai">플러스 보기 · ${esc(priceLabel())}</button><button class="btn" id="rplusx">닫기</button></div></div>`;
 }
 // 같은 과목에서 전에 적은 단원 (입력할 때 고를 수 있게)
 const pastUnits = records => [...new Set(wrongItems(records).map(w => w.unit).filter(Boolean))].slice(0, 40);
@@ -588,7 +591,7 @@ function markSheet(rec, fresh) {
 export function resultView(rec, fresh = false, basis = '') {
   clearMemoStatusWatch();
   const count=recordCountEvidence(rec);
-  const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], same = recs().filter(r => r.subject === rec.subject);
+  const more = S.run && S.run.done.some(s => !s.saved), goal = goalsData().targets[rec.subject], records = recs(), same = records.filter(r => r.subject === rec.subject);
   const tgt = targetMax(rec.subject, same, goal) === maxOf(rec) ? goal : null; // 만점이 다른 목표·지난 점수와는 견주지 않아요
   const again = !more && S.run && (S.run.mode === 'naesin' || S.run.cfg?.scope === 'one') ? S.run : null; // 한 과목·내신 시험만: 같은 설정으로 바로 다시
   const prev = previousExam(same, rec);
@@ -615,7 +618,7 @@ export function resultView(rec, fresh = false, basis = '') {
     <p class="rsum">${count.right===null?COUNT_UNCONFIRMED:`${count.right} / ${count.total} 문항 맞음`} · 걸린 시간 ${fmt(rec.used)}</p>
     ${rec.wrong.length ? `<p class="muted">틀린 ${rec.wrong.length}문항을 오답노트에 담았습니다. ${addDays(rec.date, 1) > today() ? '첫 복습일은 내일입니다.' : '오늘 복습할 문항에 들어 있습니다.'}</p>${known.length ? `<details class="rfold rf-ans"${known.length <= 6 ? ' open' : ''}><summary><b>내 답과 정답</b></summary><div class="wrong">${known.map(w => `<span><b>${w.q}</b>번 · 내 답 <i class="cn">${circ(w.a, shortRecord(rec, w.q, w.s))}</i> · 정답 <i class="cn">${circ(w.k, shortRecord(rec, w.q, w.s))}</i></span>`).join('')}</div></details>` : ''}
     <details class="whyres"><summary>틀린 이유·단원 바로 적기 <small>기억날 때 적어 두면 오답노트와 약한 단원 분석에 반영됩니다</small></summary>${rec.wrong.map(w => `<div class="whyrow"><b>${w.q}번</b><div><div data-why="${esc(`${rec.id}:${w.q}`)}"></div><input class="whyunit" data-unit="${esc(`${rec.id}:${w.q}`)}" list="whyunits" maxlength="30" placeholder="단원 (예: 수열)" aria-label="${w.q}번 단원"></div></div>`).join('')}<datalist id="whyunits">${pastUnits(same).map(u => `<option value="${esc(u)}">`).join('')}</datalist></details>` : ''}
-    ${plusNudge(rec)}
+    ${more || !rec.wrong.length ? '' : plusNudge(records)}
     ${fold('rf-time', '시간 분석', [isObj(rec.qt) && '문항별 시간', rec.slow?.length && '오래 걸린 문항', rec.laps?.length && '구간별 시간', rec.pace && !rec.laps?.length && '구간별 시간', rec.away?.n && `이탈 ${rec.away.n}번`, rec.cp?.length && '구간 목표'].filter(Boolean).join(' · '), examExtras(rec, 'time') + qtView(rec) + `${rec.pace ? `<div class="pace"><b>구간별 걸린 시간 (마킹 기준 어림)</b>${rec.pace.map(p => `<div class="goalrow"><span>${p.s}~${p.e}번</span><div class="meter"><i style="width:${p.sec ? Math.min(100, (p.sec / Math.max(...rec.pace.map(x => x.sec || 0))) * 100) : 0}%"></i></div><b>${p.sec == null ? '-' : fmt(p.sec)}</b></div>`).join('')}</div>` : ''}`)}
     ${fold('rf-mark', '체크 · 옮겨 적기 점검', [Array.isArray(rec.flag) && rec.flag.length && `☆ ${rec.flag.length}개`, Array.isArray(rec.mis) && (rec.mis.length ? `옮겨 적기 실수 ${rec.mis.length}개` : '옮겨 적기 실수 없음')].filter(Boolean).join(' · '), examExtras(rec, 'mark'))}
     ${coachCard(rec)}

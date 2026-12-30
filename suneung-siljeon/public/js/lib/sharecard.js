@@ -36,14 +36,14 @@ function draw(cv, d) {
   rect(0, 0, W, 25, C.acc);
   rect(0, 999, W, H - 999, '#f1f5ff');
   label('수능실전', L, 155, 55, C.acc, 850);
-  label(dateLabel(d.date), R, 155, 38, C.ink2, 540, 550, 'right');
+  if (d.showTiming !== false) label(dateLabel(d.date), R, 155, 38, C.ink2, 540, 550, 'right');
   rect(L, 210, R - L, 3, C.ink);
   const sub = [txt(d.subject), txt(d.choice)].filter(Boolean).join(' · ') || '실전 연습';
   label(sub, L, 337, 66, C.ink, 800);
   if (txt(d.title) && txt(d.title) !== txt(d.subject) && txt(d.title) !== sub) label(txt(d.title), L, 405, 38, C.ink2, 520);
 
   const score = recordScoreEvidence(d), count = recordCountEvidence(d);
-  const time = ['number', 'string'].includes(typeof d.used) && Number.isFinite(+d.used) && +d.used > 0 ? mmss(d.used) : '';
+  const time = d.showTiming !== false && ['number', 'string'].includes(typeof d.used) && Number.isFinite(+d.used) && +d.used > 0 ? mmss(d.used) : '';
   if (d.showScore !== false && score.status === 'verified') {
     const tail = '/ ' + scoreText(score.max) + '점';
     const suffix = fit(x, tail, 360, 62, 650);
@@ -56,7 +56,7 @@ function draw(cv, d) {
     row('맞힌 문항', right, 829);
     if (time) row('걸린 시간', time, 949);
   } else {
-    label(time ? '걸린 시간' : '실전 연습', L, 542, 42, C.ink2, 540);
+    if (time || sub !== '실전 연습') label(time ? '걸린 시간' : '실전 연습', L, 542, 42, C.ink2, 540);
     label(time || '채점 완료', L, 720, 158, C.acc, 850);
     for (let i = 0; i < 5; i++) {
       const left = L + 42 + i * 109;
@@ -102,7 +102,7 @@ export async function makeResultCard(input, preview) {
       try { canvas.toBlob(finish, 'image/png'); } catch { finish(null); }
     });
     if (!blob) return null;
-    const name = validDay(data.date) ? 'suneungsiljeon-' + data.date + '.png' : 'suneungsiljeon.png';
+    const name = data.showTiming !== false && validDay(data.date) ? 'suneungsiljeon-' + data.date + '.png' : 'suneungsiljeon.png';
     const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
     return { blob, file, name };
   } catch { return null; }

@@ -170,6 +170,10 @@ body[data-view=exam] .examtop .et-sub small.time-cue{width:fit-content;max-width
 .examtop .ana circle{fill:#fffefa;stroke:#bdcbe3;stroke-width:2}
 .examtop .ana .pin{fill:#cd4438;stroke:none}
 .examtop .ana .sec{stroke:#d6493c}
+.banner.event:not([hidden]):has(.proctor-sign){display:flex;align-items:center;justify-content:center;gap:12px;word-break:keep-all;text-align:left}
+.banner .proctor-sign{width:clamp(62px,21vw,90px);flex:none;background:#fffdf6;border-radius:5px;overflow:hidden}
+#omr .sign>span:has(.proctor-sign){display:flex;align-items:center}
+#omr .sign .proctor-sign{width:100%;max-height:100%}
 .examtop .ana text{font-size:8.5px;font-weight:680}
 body[data-view=exam] .banner:not(.event){background:var(--accsoft);box-shadow:none;color:var(--acctx);border:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));font-size:14px;line-height:1.6;word-break:keep-all;animation:none}
 body[data-view=exam] .banner[hidden]{display:none}
@@ -184,10 +188,10 @@ body[data-view=exam] .banner[hidden]{display:none}
   body[data-view=exam] .watch-only .clock.analog .ana{width:min(47vh,390px);height:auto}
   body[data-view=exam]:not(.haspaper) .watch-only .clock strong{font-size:clamp(72px,10vw,124px);font-weight:630}
   .watch-only .clock span,.watch-only .clock small{font-size:16px}
-  .watch-only .prog{width:80%}
+
 }
 @media(max-width:899px){
-  body[data-view=exam] .watch-only .clock:not(.analog) .ana,body[data-view=exam] .watch-only .clock.analog :is(#phase,#remain){display:none}
+  body[data-view=exam] .watch-only .clock:not(.analog) .ana{display:none}
   body[data-view=exam] .watch-only .clock.analog .ana{display:block;background:none;mask-image:none;-webkit-mask-image:none;padding:2vh 0;width:min(74vw,44vh);height:auto}
   body[data-view=exam] .watch-only .ana text:not(:nth-of-type(3n)){display:block}
   body[data-view=exam] .watch-only .examctl #mute,body[data-view=exam] .watch-only .examctl #lap{display:inline-flex;align-items:center;justify-content:center}
@@ -220,4 +224,19 @@ body[data-view=exam] .banner[hidden]{display:none}
   body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .et-sub{grid-column:1;grid-row:1;text-align:center}
   body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .clock{grid-column:2;grid-row:1}
   body[data-view=exam]:not(.haspaper) #app:not([data-omr-hidden]) .watch-only .examctl{grid-column:3;grid-row:1;justify-self:center;flex-wrap:wrap;justify-content:center;max-width:100%}
+}
+
+/* 남은 시간은 손목시계 바로 아래에 둡니다. 작은 답안지 도구 모음에서는 숫자만 표시합니다. */
+.examtop .countdown{width:100%;max-width:210px;margin:5px auto 0;line-height:1;text-align:center;white-space:nowrap}
+.examtop .countdown .prog{display:block;width:100%;height:4px;background:#ffffff38;margin-bottom:4px}
+.examtop .countdown #pbar{width:100%;background:#89d6ff;transition:none}
+.examtop .countdown:has(.hot) #pbar{background:#ffd191}
+.examtop .countdown #remain{display:inline-block;margin:0;color:white;font:650 12px/1.2 var(--font);font-variant-numeric:tabular-nums;letter-spacing:.015em}
+.examtop .countdown #remain.hot{color:#ffd191}
+.examtop:is(.watch-only,.watch-expanded) .countdown{width:min(56vw,260px);max-width:100%;margin-top:clamp(12px,2.4vh,24px)}
+.examtop:is(.watch-only,.watch-expanded) .countdown .prog{height:8px;margin-bottom:9px}
+.examtop:is(.watch-only,.watch-expanded) .countdown #phase{display:inline;margin:0 9px 0 0;font-size:13px;letter-spacing:0}
+.examtop:is(.watch-only,.watch-expanded) .countdown #remain{font-size:16px}
+@media(orientation:landscape) and (max-height:480px){
+  .examtop.watch-only .countdown{width:min(36vw,220px);margin-top:8px}
 }

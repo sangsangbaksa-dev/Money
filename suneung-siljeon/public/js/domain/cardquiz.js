@@ -18,8 +18,12 @@ export function cardParts(value) {
   if (start < s.length) parts.push({ text: s.slice(start), bold: false });
   return parts;
 }
-// 출제할 때만 화면에 보이는 글자를 비교합니다. 저장 원문과 가져오기의 중복 기준은 유지합니다.
-const visible = s => same(cardParts(s).map(p => p.text).join('').replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFC'));
+// 검색과 퀴즈는 화면에 보이는 글자를 비교합니다. 저장 원문과 가져오기의 중복 기준은 유지합니다.
+export function cardSearchKey(value) {
+  const text = String(value ?? '');
+  const shown = text.includes('**') ? cardParts(text).map(p => p.text).join('') : text;
+  return same(shown.replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFC'));
+}
 
 // 0 다시 · 1 어려움 · 2 보통 · 3 쉬움 (SM-2를 단순하게). 옛 카드에 칸이 없으면 새 카드로 봐요
 export function spaceCard(c, g, t) {
@@ -74,7 +78,7 @@ export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random
   const to = dir === 'front' ? 'front' : 'back', from = to === 'back' ? 'front' : 'back';
   const keys = new Map(), answers = new Map(), choices = new Set();
   for (const c of new Set([...pool, ...cards])) {
-    const ask = visible(c[from]), answer = visible(c[to]);
+    const ask = cardSearchKey(c[from]), answer = cardSearchKey(c[to]);
     if (ask && answer) keys.set(c, { ask, answer });
   }
   const blocked = repeatedIds(pool);
@@ -106,14 +110,14 @@ export function makeQuiz(cards, { dir = 'back', n = QUIZ_N, t, rnd = Math.random
 // 출제한 뒤 다른 탭에서 같은 질문의 다른 뜻을 추가하면 오답 보기까지 정답이 될 수 있습니다.
 export function quizStillValid(q, dir, cards) {
   const to = dir === 'front' ? 'front' : 'back', from = to === 'back' ? 'front' : 'back';
-  const ask = visible(q.ask), wrong = new Set(q.opts.filter((_, i) => i !== q.ans).map(visible));
+  const ask = cardSearchKey(q.ask), wrong = new Set(q.opts.filter((_, i) => i !== q.ans).map(cardSearchKey));
   let found = false;
   for (const c of cards) {
     if (c.id === q.id) {
       if (found || c[from] !== q.ask || c[to] !== q.opts[q.ans]) return false;
       found = true;
     }
-    if (visible(c[from]) === ask && wrong.has(visible(c[to]))) return false;
+    if (cardSearchKey(c[from]) === ask && wrong.has(cardSearchKey(c[to]))) return false;
   }
   return found;
 }

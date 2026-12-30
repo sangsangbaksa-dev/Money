@@ -1,6 +1,6 @@
 import { store } from '../core/store.js';
 import { ask, closeDlg, pageTitle, toast } from '../core/ui.js';
-import { $, $$, addDays, app, dayDiff, dayText, esc, today } from '../core/util.js';
+import { $, $$, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
 import { NEW_LIMITS, newLimit, newRows, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';

@@ -28,12 +28,12 @@
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="intro/intro.js?v=410">
+<link rel="modulepreload" href="intro/intro.js?v=422">
 <link rel="modulepreload" href="js/domain/data.js">
 <link rel="modulepreload" href="js/lib/noise.js">
 <link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css?v=154">
-<link rel="stylesheet" href="intro/hero.css?v=410">
+<link rel="stylesheet" href="intro/hero.css?v=422">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"수능실전","url":"https://suneungsiljeon.vercel.app/","inLanguage":"ko-KR","applicationCategory":"EducationalApplication","operatingSystem":"Web","isAccessibleForFree":true,"description":"가지고 있는 모의고사를 2028 수능 시간표와 시험장 소리에 맞춰 풀고, OMR 답안지에 마킹해 채점과 오답 기록까지 하는 연습 앱"}
@@ -70,7 +70,10 @@
         </nav>
       </div>
       <div class="stage-wrap">
-        <div class="stage" id="stage" role="img" aria-label="시험 예시. 08시 40분 본령이 울리고, 답안지에 마킹하고, 채점해서 국어 84점을 받은 뒤 네 번의 점수가 그래프로 이어집니다."></div>
+        <div class="stage" id="stage" role="img" aria-label="시험 예시. 08시 40분 본령이 울리고 감독관이 서명합니다. 답안지에 마킹하고 채점해서 국어 84점을 받은 뒤 네 번의 점수가 그래프로 이어집니다."></div>
+        <button type="button" id="stage-sound" aria-pressed="false" aria-label="감독관 발소리와 서명 소리 켜기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
         <div class="scenes" role="group" aria-label="장면 고르기">
           <button type="button" data-scene aria-pressed="true"><i aria-hidden="true">1</i>본령</button>
           <button type="button" data-scene aria-pressed="false"><i aria-hidden="true">2</i>마킹</button>
@@ -218,6 +221,6 @@
   <div><b><span class="ss-word">수능실전</span></b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
   <nav aria-label="안내"><a href="omr.html">OMR 답안지 인쇄</a><a href="sound.html">수능 타종 소리</a><a href="academy.html">학원 선생님용</a><a href="2028.html">2028 시간표</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
 </footer>
-<script type="module" src="intro/intro.js?v=410"></script>
+<script type="module" src="intro/intro.js?v=422"></script>
 </body>
 </html>

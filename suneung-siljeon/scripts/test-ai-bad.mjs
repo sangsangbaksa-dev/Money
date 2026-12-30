@@ -14,6 +14,9 @@ let pass = 0; const t = async (name, fn) => { mem.clear(); sent = []; await fn()
 const views = {}, app = el(); let root = null, ans = null, toasts = [], nid = 0;
 const api = { store, app, esc, rich, num: v => (Number.isFinite(+v) ? +v : 0), icon: () => '', head: x => `<h1>${x}</h1>`, toast: m => toasts.push(m), ask: async () => true, askAI: async (kind, p) => { sent.push({ kind, payload: p }); return ans; }, aiBtn: (id, x) => `<button id="${id}">${x}</button>`, aiLeft: () => 9, recs: () => [], subjects: () => ({}), fmt: String, newId: () => 's' + ++nid,
   $: s => (s === '.ai2' ? (root = el()) : el()), $$: () => [], addIcon() {}, addTool() {}, addView: (n, f) => { views[n] = f; }, go: (v, a) => views[v]?.(a), render: (v, a) => views[v]?.(a) };
+const { aiToolFields } = await import('../public/js/views/ai-hub.js');
+const { hasVerifiedScore, SCORE_UNCONFIRMED } = await import('../public/js/lib/exam-record.js');
+Object.assign(api, { aiTools: aiToolFields(api), hasVerifiedScore, SCORE_UNCONFIRMED });
 document.body.dataset.view = 'ai-quiz'; (await import('../public/js/views/feat/ai.js')).register(api);
 const press = (d, id = '') => root.onclick({ target: { closest: () => ({ dataset: d, id, closest: () => null }) } }), Q = i => ({ q: `문제 ${i}번의 값은?`, choices: ['가', '나', '다', '라', '마'], answer: i, explain: `해설 ${i}` });
 const seed = (extra = {}) => { store.set('ai2.quiz', [{ id: 'a', at: 1, subject: '수학', unit: '함수', level: 'mid', questions: [Q(1), Q(2), Q(3)], picks: [1, 2, 5], graded: true, score: 2, ...extra }]); store.set('ai2.quizWrong', [{ id: 'w', at: 1, subject: '수학', unit: '함수', ...Q(3), mine: 5, done: false }]); };

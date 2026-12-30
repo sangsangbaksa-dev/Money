@@ -93,6 +93,28 @@ await check('요약 노트 검색은 글과 과목을 유지하고 화면을 떠
   assert.equal(await p.inputValue('#sq'), ''); assert.equal(await p.locator('[data-open]:visible').count(), 2);
 });
 
+await check('영단어를 뽑는 동안 적은 다음 지문은 남고 단어장 목록만 갱신', { words: [{ word: 'sample', meaning: '예시' }] }, async p => {
+  await p.to('ai-vocab'); await p.fill('#vtext', 'first passage'); await p.click('#vmake'); await p.sent();
+  await p.fill('#vtext', '다음에 입력한 지문'); await p.$eval('#vtext', el => el.setSelectionRange(1, 4));
+  await p.answer(); await p.waitForSelector('.ai2-list [data-open]');
+  assert.equal(await p.inputValue('#vtext'), '다음에 입력한 지문');
+  assert.equal(await p.ls('ai2.vocabDraft'), '다음에 입력한 지문');
+  assert.deepEqual(await p.evaluate(() => [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd]), ['vtext', 1, 4]);
+  assert.equal((await p.ls('ai2.vocab')).length, 1);
+  assert.match(await p.innerText('#vstatus[role="status"]'), /목록 맨 위/);
+  await p.click('.ai2-list [data-open]'); await p.waitForSelector('.ai2-wtop');
+  assert.match(await p.innerText('.ai2-wtop'), /sample/);
+  await p.click('.ai2-bar [data-go=ai-vocab]');
+  assert.equal(await p.inputValue('#vtext'), '다음에 입력한 지문');
+  const [first] = await p.ls('ai2.vocab');
+  await p.click('#vmake'); await p.sent(); await p.click('#vhistory [data-del]');
+  await p.answer(); assert.ok(await p.isVisible('.dlg [data-a="0"]'));
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.del), first.id);
+  assert.equal((await p.ls('ai2.vocab')).length, 2);
+  assert.equal(await p.inputValue('#vtext'), '다음에 입력한 지문');
+});
+
 await check('요약: 기다리며 새로 붙인 글은 남음', sum, async p => {
   await p.to('ai-summary'); await p.fill('#stext', '첫 번째 필기를 열 자 넘게 적어요'); await p.click('#smake'); await p.sent();
   await p.fill('#stext', '다음에 요약할 필기'); await p.answer();

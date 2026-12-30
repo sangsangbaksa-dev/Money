@@ -107,8 +107,29 @@ try {
   await p.tap('#again'); await p.waitForSelector('#omr');
   assert.deepEqual((await session()).cps, []);
   assert.equal((await read('cp')).naesin, '1:2');
+  // 국어를 푸는 동안 다른 탭이 바꾼 수학·영어 목표는 다음 시험에만 반영됩니다.
+  await fillCandidate(p); await mark(1); await submit('33333');
+  await p.goto(base + '/#setup'); await p.tap('[data-m=suneung]');
+  await p.selectOption('[name=scope]', 'day'); await p.selectOption('[name=real]', '0');
+  await p.tap('.stage-aid summary'); await p.selectOption('[name=cpk]', 'math');
+  await p.fill('[name=cpt]', '10:25,20:60');
+  await p.tap('#f [type=submit]'); await p.waitForSelector('#omr');
+  const math = (await read('examRun')).run.queue.find(s => s.key === 'math');
+  await fillCandidate(p); await mark(1);
+  await other.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem('md.cp'));
+    localStorage.setItem('md.cp', JSON.stringify({ ...all, math: '5:10', eng: '7:15' }));
+  });
+  await p.tap('#submit'); await p.tap('.dlg [data-a="1"]');
+  await p.waitForSelector('#skip'); await p.reload(); await p.tap('#skip'); await p.waitForSelector('#omr');
+  const day = (await read('examRun')).run;
+  assert.equal(day.queue[day.i].recordId, math.recordId);
+  assert.deepEqual(day.queue[day.i].cps, [{ q: 10, min: 25 }, { q: 20, min: 60 }]);
+  assert.deepEqual(day.queue.find(s => s.key === 'eng').cps, []);
+  assert.deepEqual(day.done[0].marks['1'], [3]);
+  assert.equal((await read('cp')).math, '5:10');
   assert.deepEqual(errors, []);
-  console.log('PACE RETRY OK · 같은 구간 목표, 새 답안, 판정 초기화, 다른 탭 설정과 비교 기록 보존');
+  console.log('PACE RETRY OK · 같은 구간 목표, 새 답안, 판정 초기화, 전과목 재개와 다른 탭 설정 보존');
 } finally {
   await browser.close();
 }

@@ -92,6 +92,39 @@ try {
   }
   await p.click('.plan [data-go=report]');
   await p.waitForSelector('#rpprint.pri');
+  await open(checkout);
+  // 결과 화면에는 실제로 질문 한도가 늘어날 때만 현재 요금과 무료 기능을 나란히 표시합니다.
+  const resultOffer = async (n, size, overrides = {}) => p.evaluate(async ({ n, size, test, overrides }) => {
+    const { resultView } = await import('./js/exam/score.js');
+    const { S } = await import('./js/core/state.js');
+    const { go } = await import('./js/core/router.js');
+    const acct = await import('./js/lib/account.js');
+    go('records');
+    const rec = { ...test, type: 'suneung', used: 1300, title: '국어', total: 45, right: 44, wrong: [{ q: 3, a: '2', k: '3' }] };
+    const rows = Array.from({ length: size }, (_, i) => ({ ...rec, id: String(i+1), score: overrides.invalid && i === 0 ? null : rec.score }));
+    localStorage.setItem('md.records', JSON.stringify(rows));
+    localStorage.setItem('md.aiUse', JSON.stringify({ d: test.date, n, ...overrides.quota }));
+    acct.holdCheckout(!!overrides.wait);
+    const before = S.run;
+    try {
+      if (overrides.next) S.run = { done: [{ saved: false }] };
+      resultView(overrides.allCorrect ? { ...rec, wrong: [], right: 45 } : rec);
+      return document.querySelector('#rplus')?.textContent ?? '';
+    } finally { S.run = before; }
+  }, { n, size, test, overrides });
+  assert.equal(await resultOffer(2, 2), '');
+  assert.equal(await resultOffer(0, 3, { invalid: true }), '');
+  assert.equal(await resultOffer(40, 3), '');
+  assert.equal(await resultOffer(5, 3, { quota: { cap: 5, forPlan: 'free' } }), '');
+  assert.equal(await resultOffer(10, 3, { next: true }), '');
+  assert.equal(await resultOffer(10, 3, { allCorrect: true }), '');
+  assert.equal(await resultOffer(10, 3, { wait: true }), '');
+  assert.match(await resultOffer(10, 1), /무료는 하루 10회.*플러스는 하루 40회.*복습은 계속 무료/s);
+  assert.match(await resultOffer(3, 3), /월 구독 <테스트>/);
+  assert.equal(await p.locator('#rplus a').count(), 0);
+  await p.click('#rplusx');
+  assert.equal(await resultOffer(10, 3), '');
+  await p.evaluate(() => { localStorage.removeItem('md.resPlusHide'); });
   await open(checkout, { plusAsk: { k: 'weekly', at: +now + 864e5 } });
   assert.equal(await plan.locator('.now').count(), 0);
   await open({}, { plusAsk: { k: 'report', at: +now } });

@@ -1,6 +1,6 @@
 import { store } from '../core/store.js';
 import { toast } from '../core/ui.js';
-import { $, esc, fmt, rich, today } from '../core/util.js';
+import { $, esc, rich, today } from '../core/util.js';
 import { S } from '../core/state.js';
 import { isObj, num } from '../domain/model.js';
 import { aiBtn, askAI, isPlus } from '../services/ai.js';
