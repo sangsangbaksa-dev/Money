@@ -1,5 +1,7 @@
 // 번호 대조를 마친 두 시험에서 실제로 다시 틀린 원문만 개인 복습지에 담습니다.
-import { printInProgress } from '../core/ui.js';
+import { mountClinic } from '../lib/clinic-panel.js';
+import { renderClinicSheet } from '../lib/clinic-sheet.js';
+import { printInProgress, printPageOnly, toast } from '../core/ui.js';
 import { personalReview } from '../domain/academy-personal.js';
 import { wireAcademyReturn } from './academy-return.js';
 
@@ -27,6 +29,30 @@ function recipients({ first, next, pairs, st, rows, results }) {
     if (!repeat.length || missing.length || !repeat.every(p => reference.get(p.no) === p.q &&
         before.get(seat)?.has(p.q) && after.get(seat)?.has(p.no))) return [];
     return [{ seat, wrong: new Set(repeat.map(p => p.q)) }];
+  });
+}
+
+// 배부와 동일하게 명단과 두 번의 답안이 모두 확인된 원문 번호만 사용합니다.
+function addClinic(box, people, current) {
+  const area = document.createElement('div');
+  box.append(area);
+  const personal = people.map(({ seat, wrong }) => ({ seat, numbers:[...wrong].sort((a,b) => a-b) }));
+  mountClinic(area, personal, {
+    current,
+    onPrint(plan, valid) {
+      if (!valid() || printInProgress() || document.getElementById('clip-sheet')) return;
+      const sheet = document.createElement('div');
+      sheet.id = 'clinic-sheet';
+      sheet.setAttribute('aria-hidden', 'true');
+      try { renderClinicSheet(sheet, plan); }
+      catch { toast('두 시험을 다시 대조한 뒤 보강 순서표를 인쇄해 주세요.'); return; }
+      const controller = new AbortController();
+      const remove = () => { controller.abort(); sheet.remove(); };
+      for (const name of ['md-user','md-wipe','pagehide','hashchange'])
+        window.addEventListener(name, remove, { signal:controller.signal });
+      document.body.append(sheet);
+      if (!printPageOnly('clinic-print', remove, 0, () => valid() && sheet.isConnected)) remove();
+    },
   });
 }
 
@@ -78,10 +104,11 @@ export function wireOriginalClip(options) {
     for (const el of inputs) el.disabled = !el.checked && selection.length >= maxQuestions;
   }
   if (limit) {
-    box.onchange = update;
+    box.onchange = event => { if (inputs.includes(event.target)) update(); };
     clear.onclick = () => { inputs.forEach(el => { el.checked = false; }); update(); };
   }
   update();
+  addClinic(box, people, () => ready() && !pending);
 
   button.onclick = async () => {
     if (pending || button.disabled || printInProgress() || document.getElementById('clip-sheet')) return;

@@ -53,8 +53,13 @@ export function mountReturnGrade(host, personal, { example, changed }) {
   fields.at(-1).enterKeyHint = 'done';
   if (example) {
     key.value = '121';
-    inputs.get(1).value = '12';
-    inputs.get(2).value = '12';
+    if (example === 'clinic') {
+      // 8·13번을 함께 틀린 세 명, 18번을 틀린 두 명, 모두 정답 한 명, 미확인 한 명.
+      for (const [i, value] of ['21','21','21','2','2','2'].entries()) inputs.get(i + 1).value = value;
+    } else {
+      inputs.get(1).value = '12';
+      inputs.get(2).value = '12';
+    }
   }
 
   const bulk = add(root, 'details');

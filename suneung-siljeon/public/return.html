@@ -29,6 +29,8 @@
 <link rel="stylesheet" href="css/clip-sheet.css">
 <link rel="stylesheet" href="css/clip-print.css">
 <link rel="stylesheet" href="css/packet-slip.css">
+<link rel="stylesheet" href="css/clinic-panel.css">
+<link rel="stylesheet" href="css/clinic-sheet.css">
 <script type="module" src="intro/return.js"></script>
 </head>
 <body>
@@ -40,7 +42,7 @@
 <main class="wrap" id="main">
   <div class="pk-title">
     <h1>개인 복습 결과 확인</h1>
-    <p>지난 수업에 나눠 준 문제 중 무엇을 고쳤고 무엇을 다시 틀렸는지 확인하세요.</p>
+    <p>다시 틀린 문제를 확인하고 남은 시간에 맞춰 해설할 문제와 개별 연습을 나누세요.</p>
   </div>
   <div class="pk-desk" id="rf-work">
     <section class="pk-entry" aria-labelledby="rf-title">
@@ -85,6 +87,7 @@
           <div><dt>입력하지 않음</dt><dd>결과를 받지 못한 학생은 미확인으로 남습니다.</dd></div>
         </dl>
         <p>이번 복습은 원래 시험의 답안과 성적에 반영되지 않습니다.</p>
+        <button class="link" id="rf-plan-demo" type="button" disabled>10분 보강 수업 예시 보기</button>
       </div>
       <div id="rf-origin" hidden>
         <p id="rf-tally"></p>
@@ -103,7 +106,10 @@
       </div>
     </div>
     <div id="rf-report"></div>
+    <div id="clinic"></div>
     <div id="rf-again">
+      <h3>다시 틀린 문제 전체</h3>
+      <p id="rf-all"></p>
       <div class="pk-actions">
         <button class="btn" id="rf-paper" type="button" aria-haspopup="dialog">다시 틀린 문제로 복습지 만들기</button>
         <button class="link" type="button" id="rf-slips">답안 쪽지 인쇄</button>

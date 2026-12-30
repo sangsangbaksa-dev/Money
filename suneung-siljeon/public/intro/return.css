@@ -7,6 +7,7 @@
 #rf-blank dl>div{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding-block:14px;border-bottom:1px solid var(--line)}
 #rf-blank dt{font-size:15px;font-weight:700;flex:1 1 100px;min-width:0}
 #rf-blank dd{flex:999 1 218px;min-width:0;color:var(--ink2);font-size:15px}
+#rf-plan-demo{margin-top:6px;min-height:44px;background:none;border:0;font:inherit;cursor:pointer;text-align:left}
 #rf-blank p{font-size:14px;color:var(--ink3);margin-top:18px}
 #rf-tally{color:var(--acc);font-weight:650;margin-bottom:12px}
 .rf-table{max-height:min(480px,56vh);overflow:auto}
@@ -18,12 +19,16 @@
 .rf-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;margin-bottom:16px}
 .rf-bar h2{font-size:22px;line-height:1.45}
 .rf-bar .pk-actions{margin:0}
+#clinic,#clinic .clinic{scroll-margin-top:12px}
+#clinic:not(:empty){margin-block:20px}
+#rf-again h3{font-size:16px;font-weight:680;line-height:1.5}
+#rf-again .pk-actions{margin-top:12px}
 #rf-again p{font-size:14px;color:var(--ink3);margin-top:8px}
 #rf-again .link{min-width:0;max-width:100%}
 @media(max-width:360px){#rf-again .btn{font-size:15px}}
 @page rf-paper{size:A4 portrait;margin:15mm}
 @media print{
-  body:not(.clip-active,.packet-slip-print)>main#main{page:rf-paper;display:block!important;width:auto;max-width:none;padding:0;margin:0}
+  body:not(.clip-active,.packet-slip-print,.clinic-print)>main#main{page:rf-paper;display:block!important;width:auto;max-width:none;padding:0;margin:0}
   main#main>:not(#rf-results),#rf-results>:not(#rf-report,.rf-bar),.rf-bar .pk-actions{display:none!important}
   #rf-results{padding:0}
   .rf-bar{break-after:avoid}

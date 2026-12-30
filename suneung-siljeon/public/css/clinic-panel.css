@@ -1,0 +1,49 @@
+/* 두 화면에서 공통으로 쓰는 보강 제안 영역. 표 안에서만 긴 명단을 스크롤한다. */
+details.clinic{--clinic-bg:var(--card,var(--page));--clinic-text:var(--acctx,var(--acc));
+  border-block:1px solid var(--line);color:var(--ink);min-width:0;max-width:100%;margin:14px 0;font-size:15px;
+  line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.clinic>summary{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:48px;list-style:none;
+  cursor:pointer;font-size:16px;line-height:1.5;font-weight:680;padding:12px 0}
+.clinic>summary::-webkit-details-marker{display:none}
+.clinic>summary::after{content:"";height:14px;width:14px;flex:none;color:var(--ink2);
+  background:linear-gradient(currentColor,currentColor) 50%/14px 2px no-repeat,linear-gradient(currentColor,currentColor) 50%/2px 14px no-repeat}
+.clinic[open]>summary::after{background-size:14px 2px,0 0}
+.clinic .clinic-content{padding-block:4px 18px}
+.clinic .clinic-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;max-width:420px}
+.clinic .clinic-settings label,#aco-report .clinic .clinic-settings label{display:flex;align-items:stretch;flex-direction:column;justify-content:space-between;gap:5px;font-size:14px;font-weight:660;min-width:0}
+.clinic .clinic-settings select{min-width:0;max-width:100%;width:100%;padding:6px 10px;min-height:44px;background-color:var(--clinic-bg);
+  color:var(--ink);font:inherit;font-size:16px;line-height:1.4;cursor:pointer;border:1px solid var(--ink3);border-radius:6px}
+.clinic .clinic-content p{font-size:14px;line-height:1.6;color:var(--ink2);margin:10px 0 0;padding:0}
+.clinic .clinic-status:empty{display:none}
+.clinic .clinic-totals{padding:13px 0 0;margin-top:14px;border-top:1px solid var(--line)}
+.clinic .clinic-totals strong{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 18px;font-size:16px;font-weight:680;color:var(--clinic-text)}
+.clinic .clinic-totals>span{display:block;margin-top:3px;color:var(--ink2)}
+.clinic .clinic-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px 28px;margin-top:19px}
+.clinic .clinic-heading,.clinic .clinic-actions{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+.clinic .clinic-heading{margin-bottom:7px;justify-content:space-between}
+.clinic .clinic-heading strong{font-size:16px;font-weight:680}
+.clinic .clinic-heading span{font-size:14px;color:var(--ink2)}
+.clinic .clinic-scroll{max-height:clamp(230px,44vh,416px);overflow:auto;border-top:1.5px solid var(--ink)}
+.clinic .clinic-scroll table{display:table;width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate}
+.clinic .clinic-scroll :is(th,td),#aco-report .clinic .clinic-scroll :is(th,td){text-align:left;white-space:normal;
+  vertical-align:top;font-size:14px;line-height:1.55;padding:9px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.clinic .clinic-scroll th{font-weight:650}
+.clinic .clinic-scroll thead th{position:sticky;top:0;z-index:1;background:var(--soft);color:var(--ink2)}
+.clinic .clinic-scroll tbody span{display:block;position:sticky;top:4em}
+.clinic .clinic-scroll th:first-child{width:24%}
+.clinic .clinic-scroll thead th:first-child:nth-last-child(2){width:30%}
+.clinic .clinic-scroll th:nth-child(2):not(:last-child){width:21%}
+.clinic .clinic-actions:not(:empty){margin-top:16px;gap:6px 16px}
+.clinic .clinic-actions button{display:block;width:auto;max-width:100%;min-height:44px;padding:6px 0;background:none;
+  color:var(--clinic-text);font:inherit;font-weight:650;cursor:pointer;border:0;white-space:normal;overflow-wrap:anywhere}
+.clinic .clinic-actions [data-clinic-print]{background:var(--ink);color:var(--clinic-bg);border-radius:7px;padding-inline:14px}
+.clinic .clinic-actions button:disabled{opacity:.6;cursor:default}
+.clinic .clinic-actions button:not([data-clinic-print]):enabled:hover{text-decoration:underline;text-underline-offset:4px}
+.clinic :focus-visible{outline:3px solid var(--clinic-text);outline-offset:2px}
+@media screen and (max-width:280px){
+  .clinic .clinic-settings{grid-template-columns:minmax(0,1fr)}
+  .clinic .clinic-scroll th:first-child{width:33%}
+  .clinic .clinic-scroll th:nth-child(2):not(:last-child){width:30%}
+  .clinic .clinic-scroll :is(th,td),#aco-report .clinic .clinic-scroll :is(th,td){padding-inline:2px}
+}
+@media print{details.clinic{display:none!important}}

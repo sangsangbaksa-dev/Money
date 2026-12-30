@@ -1,5 +1,7 @@
 import { publicPage } from './public-page.js';
-import { openPrint } from './print-help.js';
+import { mountClinic } from '../js/lib/clinic-panel.js';
+import { renderClinicSheet } from '../js/lib/clinic-sheet.js';
+import { openPrint, printSheet } from './print-help.js';
 import { printSlips, clearSlips } from './packet-print.js';
 import { parsePackets } from './packet-input.js';
 import { readReturnFile, compareReturn, saveReturnFile } from '../js/lib/packet-return.js';
@@ -7,19 +9,23 @@ import { mountReturnGrade } from './return-grade-view.js';
 import { showReturnReport } from './return-report.js';
 
 const el = id => document.getElementById('rf-' + id);
+const clinicHost = document.getElementById('clinic');
 const file = el('file'), input = el('input'), match = el('match');
 const example = () => [{seat:1,numbers:[8,18]}, {seat:2,numbers:[8,13]}, {seat:3,numbers:[18]}];
 const modes = el('mode').querySelectorAll('input');
 const grading = () => modes[1].checked;
-let grade, original, sample = false, choosing = false, report, pending, stop, printing = false;
+let clinic, grade, original, sample = false, choosing = false, report, pending, stop, printing = false;
 const check = publicPage(() => !!(original || choosing || pending || printing || document.getElementById('clip-sheet')));
 
 function clearResult() {
+  clinic?.destroy();
+  clinic = null;
   clearSlips();
   pending = report = null;
   stop?.();
   stop = null;
   el('report').replaceChildren();
+  el('all').textContent = '';
   el('print-help').hidden = true;
   el('results').hidden = true;
   el('work').hidden = false;
@@ -43,7 +49,7 @@ function reset() {
   el('side').textContent = '입력 예시';
   el('seats').replaceChildren();
   el('tally').textContent = '';
-  el('open').disabled = el('example').disabled = false;
+  el('open').disabled = el('plan-demo').disabled = el('example').disabled = false;
 }
 function start(rows, demo) {
   original = rows;
@@ -63,9 +69,10 @@ function start(rows, demo) {
     row.append(head);
     row.insertCell().textContent = numbers.join(', ');
   }
-  el('consent').hidden = sample;
-  input.value = sample ? '1    18\n2    -' : '';
-  if (sample) compare();
+  el('consent').hidden = !!sample;
+  input.value = sample === 'clinic' ? '1    8 13\n2    8 13\n3    8 13\n4    18\n5    18\n6    -'
+    : sample ? '1    18\n2    -' : '';
+  if (sample) compare(sample === 'clinic');
   else input.focus();
 }
 el('mode').onchange = () => {
@@ -88,7 +95,7 @@ file.onchange = async () => {
   file.value = '';
   if (!source || original || pending) return;
   const task = pending = {};
-  el('example').disabled = el('open').disabled = true;
+  el('example').disabled = el('plan-demo').disabled = el('open').disabled = true;
   el('error').textContent = '';
   try {
     const rows = await readReturnFile(source);
@@ -96,13 +103,39 @@ file.onchange = async () => {
   } catch {
     if (task !== pending) return;
     pending = null;
-    el('example').disabled = el('open').disabled = false;
+    el('example').disabled = el('plan-demo').disabled = el('open').disabled = false;
     el('error').textContent = '배부표를 읽을 수 없습니다. 수능실전에서 저장한 배부표 파일(.json)을 다시 골라 주세요.';
     el('open').focus();
   }
 };
 
-function compare() {
+// 재오답 전체를 출력하는 기존 도구는 그대로 둡니다. 개별 연습은 해설에 들어가지 않은 문항만 담습니다.
+function addClinic(data) {
+  if (!data.personal.length || !clinicHost) return;
+  const help = el('print-help'), status = el('status');
+  const active = () => data === report && !el('results').hidden;
+  clinic = mountClinic(clinicHost, data.personal, {
+    current:active,
+    onPrint(plan, valid) {
+      if (!ready() || !valid()) return;
+      status.textContent = '';
+      try { printSheet('clinic-sheet', 'clinic-print', host => renderClinicSheet(host, plan), help); }
+      catch { status.textContent = '보강 순서표를 만들지 못했습니다. 복습 결과를 다시 확인해 주세요.'; }
+    },
+    onPractice(plan, valid) {
+      if (!ready() || !valid() || !plan.practice.length) return;
+      status.textContent = '';
+      try { printSlips(plan.practice, help); }
+      catch { status.textContent = '개별 연습 쪽지를 만들지 못했습니다. 복습 결과를 다시 확인해 주세요.'; }
+    },
+    onSave(plan, valid) {
+      if (!ready() || !valid() || !plan.practice.length) return;
+      return saveNext(plan.practice, valid, '개별 연습 배부표를 저장했습니다. 다음 수업에서 이 파일을 여세요.');
+    },
+  });
+}
+
+function compare(showPlan = false) {
   if (!original || pending) return;
   clearResult();
   if (!sample && !match.checked) {
@@ -126,10 +159,14 @@ function compare() {
   el('work').hidden = true;
   el('results').hidden = false;
   el('again').hidden = !data.personal.length;
+  el('all').textContent = data.personal.length ? data.personal.length + '명 · 원문 ' +
+    data.questions.filter(q => q.wrong).length + '문항 · 수업에서 설명할 문제도 포함합니다.' : '';
   el('save').disabled = el('paper').disabled = false;
   el('heading').textContent = sample ? '영어 예시 복습 확인표' : '복습 확인표';
-  el('paper').textContent = sample ? '다시 틀린 문제 미리보기' : '다시 틀린 문제로 복습지 만들기';
+  el('paper').textContent = sample ? '전체 복습지 미리보기' : '전체 복습지 만들기';
   showReturnReport(el('report'), data);
+  addClinic(data);
+  if (showPlan === true) return;
   el('heading').focus({preventScroll:true});
   el('heading').scrollIntoView({block:'nearest'});
 }
@@ -161,22 +198,44 @@ el('paper').onclick = async () => {
     if (active()) { pending = null; el('paper').disabled = false; }
   }
 };
-el('save').onclick = async () => {
-  if (!ready() || !report.personal.length) return;
+async function saveNext(personal, valid, message) {
   const prior = report, job = pending = {};
+  const current = () => prior === report && pending === job && valid() && !printing && !document.getElementById('clip-sheet');
   el('save').disabled = true;
+  el('status').textContent = '';
   try {
-    const sent = await saveReturnFile(prior.personal, () => prior === report && pending === job);
-    if (sent && prior === report) el('status').textContent = '다운로드한 배부표를 다음 수업 때 이 화면에서 여세요.';
+    const sent = await saveReturnFile(personal, current);
+    if (current()) el('status').textContent = sent ? message : '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';
   } catch {
-    if (prior === report) el('status').textContent = '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';
+    if (current()) el('status').textContent = '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';
   } finally {
     if (job === pending) { pending = null; el('save').disabled = false; }
   }
+}
+el('save').onclick = () => {
+  if (!ready() || !report.personal.length) return;
+  return saveNext(report.personal, () => true, '다운로드한 배부표를 다음 수업 때 이 화면에서 여세요.');
 };
 input.oninput = match.onchange = clearResult;
-el('check').onclick = compare;
+el('check').onclick = () => compare();
 el('example').onclick = () => { if (!pending && !original) start(example(), true); };
+function demoLesson() {
+  if (pending || original || choosing) return;
+  const sets = [[8,13],[8,13],[8,13],[18],[18],[13],[18]];
+  start(sets.map((numbers,i) => ({ seat:i + 1, numbers })), 'clinic');
+  const planner = clinicHost.querySelector('details');
+  if (!planner) return;
+  const summary = planner.querySelector('summary');
+  summary.textContent = '고2 영어 · 보강 수업 예시';
+  // 접힌 동안의 높이로 이동하면 표가 열린 뒤에도 앞 내용이 반 화면을 차지합니다.
+  planner.addEventListener('toggle', () => {
+    if (!planner.isConnected || !planner.open) return;
+    if (location.hash !== '#clinic') summary.focus({ preventScroll:true });
+    planner.scrollIntoView({ block:'start', behavior:'instant' });
+  }, {once:true});
+  planner.open = true;
+}
+el('plan-demo').onclick = demoLesson;
 el('slips').onclick = () => {
   if (!ready() || !report.personal.length) return;
   el('status').textContent = '';
@@ -200,3 +259,4 @@ for (const name of ['pagehide', 'md-user', 'md-wipe']) window.addEventListener(n
 window.addEventListener('pageshow', e => { if (e.persisted) reset(); });
 window.addEventListener('focus', check);
 reset();
+if (location.hash === '#clinic') demoLesson();

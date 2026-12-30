@@ -1,0 +1,37 @@
+/* 교사용 보강 순서표. 공개 복습 확인표와 학원 화면의 기본 인쇄 양식은 건드리지 않습니다. */
+#clinic-sheet{display:none!important}
+@page clinic-paper{size:A4 portrait;margin:14mm 15mm}
+@media print{
+  html:has(body.clinic-print),body.clinic-print{
+    page:clinic-paper!important;display:block!important;position:static!important;
+    margin:0!important;padding:0!important;width:auto!important;max-width:none!important;
+    height:auto!important;min-height:0!important;overflow:visible!important;
+    background:white!important;color-scheme:light;transform:none!important
+  }
+  body.clinic-print>:not(#clinic-sheet),body.clinic-print::before,body.clinic-print::after,
+  body.clinic-print>dialog::backdrop{display:none!important}
+  body.clinic-print>#clinic-sheet{
+    page:clinic-paper;display:block!important;margin:0 auto;padding:0;width:180mm;
+    font:11pt/1.45 Arial,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    font-variant-numeric:tabular-nums;letter-spacing:normal;word-break:keep-all;overflow-wrap:normal;
+    text-align:left;color:#111;background:#fff
+  }
+  #clinic-sheet .clinic-heading{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2mm}
+  #clinic-sheet .clinic-heading strong{font-size:19pt;margin-right:3mm;letter-spacing:-.035em}
+  #clinic-sheet p{margin:1mm 0 0;color:#222;font-size:10.5pt;break-after:avoid}
+  #clinic-sheet table+p{margin-top:5mm}
+  #clinic-sheet table{border-collapse:collapse;table-layout:fixed;width:100%;margin:5mm 0 0;line-height:1.4;color:#111}
+  #clinic-sheet col:first-child{width:25mm}
+  #clinic-sheet col:last-child{width:14mm}
+  #clinic-sheet .clinic-steps col:nth-child(2){width:17mm}
+  #clinic-sheet thead{display:table-header-group;break-inside:avoid}
+  #clinic-sheet tbody{display:table-row-group}
+  #clinic-sheet tr{break-inside:avoid;page-break-inside:avoid}
+  #clinic-sheet :is(td,th){vertical-align:top;text-align:center;margin:0;padding:2.1mm 1mm;font-size:10.5pt;white-space:nowrap}
+  #clinic-sheet thead th{border-block:.35mm solid #222}
+  #clinic-sheet thead th[colspan]{text-align:left;padding:1mm 0 2mm;font-weight:400;border-top:0}
+  #clinic-sheet thead strong{font-size:14pt;margin-right:4mm}
+  #clinic-sheet tbody tr{border-bottom:.2mm solid #999}
+  #clinic-sheet tr>:nth-last-child(2){white-space:normal;text-align:left;padding-inline:3mm}
+  #clinic-sheet td i{display:block;width:4mm;height:4mm;margin:0 auto;border:.25mm solid #555}
+}

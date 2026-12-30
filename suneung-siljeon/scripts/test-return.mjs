@@ -20,7 +20,7 @@ async function exercise(width, colorScheme) {
   await context.route('**/*', route => {
     const r = route.request(), u = new URL(r.url());
     if (u.protocol === 'blob:' && u.origin === base && r.resourceType() === 'image' && r.method() === 'GET') return route.continue();
-    const allowed = /^\/(?:(?:packets|return)\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packet-print|packets|packet-input|packet-list|return|return-report|return-grade|return-grade-view)\.(?:js|css)|css\/(?:clip-[a-z]+|packet-slip)\.css|js\/lib\/(?:clip-[a-z-]+|packet-return|packet-slip)\.js|vendor\/pdfjs\/[\w./-]+)$/;
+    const allowed = /^\/(?:(?:packets|return)\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packet-print|packets|packet-input|packet-list|return|return-report|return-grade|return-grade-view)\.(?:js|css)|css\/(?:clip-[a-z]+|packet-slip|clinic-panel|clinic-sheet)\.css|js\/lib\/(?:clip-[a-z-]+|packet-return|packet-slip|clinic-plan|clinic-panel|clinic-sheet)\.js|vendor\/pdfjs\/[\w./-]+)$/;
     const target = path.resolve(pub, '.' + u.pathname);
     if (u.origin === base && !u.search && target.startsWith(pub) && r.method() === 'GET' && !r.postData() &&
         (allowed.test(u.pathname) || (allowedEnglish && u.pathname === '/handouts/english-review.pdf'))) {
