@@ -66,14 +66,16 @@ export const setBadges = async n => {
 };
 
 // 내 날짜별 공부 시간 올리기 { 'YYYY-MM-DD': 초 }. 1분에 한 번까지(force면 바로).
-let lastPush = 0, lastBody = '';
+// 올린 적이 있는 날이 0이 되면(기록을 지움) 0도 올려요. 올린 적 없는 0은 다른 기기의 시간을 덮을 수 있어 보내지 않아요
+let lastPush = 0, lastBody = ''; const sent = new Set();
 export async function pushDays(totals, force = false) {
   const me = currentUser()?.id; if (!configured || !me) return false;
-  const rows = Object.entries(totals || {}).filter(([d, s]) => /^\d{4}-\d\d-\d\d$/.test(d) && s > 0)
+  const rows = Object.entries(totals || {}).filter(([d, s]) => /^\d{4}-\d\d-\d\d$/.test(d) && (s > 0 || (s === 0 && sent.has(me + d))))
     .map(([day, sec]) => ({ user_id: me, day, sec: Math.min(86400, Math.round(sec)), updated_at: new Date().toISOString() }));
   const body = JSON.stringify(rows.map(r => [r.day, r.sec]));
   if (!rows.length || (!force && (body === lastBody || Date.now() - lastPush < 60000))) return false;
   await run((await T('sr_daily')).upsert(rows, { onConflict: 'user_id,day' }));
+  rows.forEach(r => (r.sec > 0 ? sent.add(me + r.day) : sent.delete(me + r.day)));
   lastPush = Date.now(); lastBody = body;
   return true;
 }

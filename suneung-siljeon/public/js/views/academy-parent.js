@@ -3,7 +3,7 @@
 import { icon, toast, printElementOnly } from '../core/ui.js';
 import { $, $$, app, esc, today } from '../core/util.js';
 import * as A from '../lib/academy.js';
-import { FLOOR, WEAK, nameLabels, classConsult, classReports, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind, tidyTel } from '../domain/academy.js';
+import { AVG_MIN, FLOOR, WEAK, nameLabels, classConsult, classReports, classConsultText, consultOrder, consultPoints, consultWhy, parentReport, parentSmsRows, parentText, r1, smsBytes, smsKind, tidyTel } from '../domain/academy.js';
 import { saveCsv } from '../core/csv.js';
 
 const MAX_EXAMS = 8, MAX_SCAN = 24; // 채점한 최근 시험 8개까지 모아요. 채점 전 시험은 24개째까지만 건너뛰며 찾아요
@@ -34,7 +34,7 @@ const spark = tries => {
   if (tries.length < 2) return '';
   const W = 240, H = 56, step = W / (tries.length - 1), y = p => H - 6 - (H - 12) * p / 100;
   const pts = tries.map((t, i) => `${r1(i * step)},${r1(y(t.pct))}`).join(' '), avg = tries.map((t, i) => `${r1(i * step)},${r1(y(t.avg))}`).join(' ');
-  return `<svg class="acspark" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="점수 흐름"><line x1="0" x2="${W}" y1="${y(FLOOR)}" y2="${y(FLOOR)}" class="floor"/><polyline points="${avg}" class="avg"/><polyline points="${pts}" class="me"/>${tries.map((t, i) => `<circle cx="${r1(i * step)}" cy="${r1(y(t.pct))}" r="3"/>`).join('')}</svg>`;
+  return `<svg class="acspark" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="점수 흐름"><line x1="0" x2="${W}" y1="${y(FLOOR)}" y2="${y(FLOOR)}" class="floor"/>${tries.every(t => t.showAvg) ? `<polyline points="${avg}" class="avg"/>` : ''}<polyline points="${pts}" class="me"/>${tries.map((t, i) => `<circle cx="${r1(i * step)}" cy="${r1(y(t.pct))}" r="3"/>`).join('')}</svg>`;
 };
 
 // 여러 학생이 같이 약한 유형: 다음 수업에서 반 전체로 다시 다룰 후보예요
@@ -87,10 +87,11 @@ function reportCard(ctx, s, rep, id = '') {
     <div class="aconeh"><div><small>${esc(org.name)} · ${esc(cls.name)}</small><h2>${esc(s.name)} 학습 리포트</h2><p>최근 시험 ${rep.tries.length}개 · ${esc(rep.tries[0].x.exam_date)} ~ ${esc(rep.tries.at(-1).x.exam_date)}</p></div>
       <div class="aconesc"><b>${rep.now}</b><small>% 최근 평균</small></div></div>
     ${rep.floor ? `<p class="acwarn">최근 평균이 ${rep.now}%로, 학교 공통과목 최소 성취수준(학업성취율 ${FLOOR}%)보다 낮아 기초부터 다시 다지는 계획으로 구성했습니다.</p>` : ''}
-    <h3>점수 흐름 <small class="muted">${TREND[rep.trend]} · 진한 선이 ${esc(s.name)}, 옅은 선이 반 평균</small></h3>
+    <h3>점수 흐름 <small class="muted">${TREND[rep.trend]} · 진한 선이 ${esc(s.name)}${rep.tries.every(t => t.showAvg) ? ', 옅은 선이 반 평균' : ''}</small></h3>
     ${spark(rep.tries)}
     <table class="actable" aria-label="시험별 점수와 반 평균" tabindex="0"><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>반 평균</th></tr></thead><tbody>
-    ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.avg}%</td></tr>`).join('')}</tbody></table>
+    ${rep.tries.map(t => `<tr><td>${esc(t.x.exam_date)}</td><td>${esc(t.x.title)}</td><td>${r1(t.r.score)}/${r1(t.r.max)} <small>(${t.pct}%)</small></td><td>${t.showAvg ? t.avg + '%' : '-'}</td></tr>`).join('')}</tbody></table>
+    ${rep.tries.every(t => t.showAvg) ? '' : `<p class="muted small">채점한 학생이 ${AVG_MIN}명보다 적은 시험은 반 평균을 표시하지 않습니다.</p>`}
     ${rep.types.length ? `<h3>유형별 정답률 <small class="muted">여러 시험 합산</small></h3>
     <div class="actypes">${rep.types.slice(0, 8).map(T => `<div class="actype ${T.rate < WEAK ? 'low' : ''}"><span>${esc(T.t)} <small>${T.n}문항${T.rate < WEAK ? ' · 취약' : ''}</small></span><i><b style="width:${Math.max(2, T.rate)}%"></b></i><em>${T.rate}%</em></div>`).join('')}</div>` : '<p class="muted small">시험에 문항 유형을 지정하면 유형별 취약점도 함께 표시됩니다.</p>'}
     <h3>다음 4주 계획</h3>

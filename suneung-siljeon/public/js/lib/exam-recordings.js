@@ -246,7 +246,8 @@ export function broadcastSource(key, entry, voice = 'on') {
   if (entry.integrated && voice === 'on') return originals && playbackTrack(key, entry, voice) ? 'recording' : 'practice';
   if (key !== 'naesin' && originals && subjectInstalled(key)) {
     const track = recordingFor(key, entry.id);
-    if (!track) return 'none';
+    // 탐구 예비령처럼 자료에 없는 종은 '타종만'에서 연습 타종으로 울립니다. 종료 5분·10분 전 알림은 자료대로 화면에만 둡니다.
+    if (!track) return voice === 'bell' && entry.bell !== 'warn' ? 'bell' : 'none';
     if (!hasRecording(track)) return voice !== 'original' && entry.bell ? 'bell' : 'none';
     if (voice === 'bell' && !track.bellEnd) return 'bell';
     return 'recording';

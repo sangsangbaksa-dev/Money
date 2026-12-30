@@ -143,6 +143,8 @@ export function typeAnalysis(x, st, byR) {
 // exams: 이 반 시험들(최신순 아무거나), results: { [examId]: { [rosterId]: result } }
 // 고교학점제 공통과목은 학업성취율 40%가 최소 성취수준이라, 최근 평균이 이 선 아래면 따로 알려요
 export const FLOOR = 40;
+// 채점한 학생이 1~2명이면 반 평균으로 다른 학생의 점수를 알 수 있어, 학부모께 나가는 글과 종이에는 반 평균을 넣지 않아요(시험 결과 문자·반 공지와 같은 기준)
+export const AVG_MIN = 3;
 const pctOf = r => (+r?.max > 0 && Number.isFinite(num(r.score)) ? Math.round(100 * num(r.score) / +r.max) : null);
 // roster(선택): 지금 반 명단. 주면 반 평균·몰아 칠함 비교를 지금 명단 학생으로만 해요(누적 성적표 평균과 같게).
 // 안 주면 예전처럼 그 시험을 본 모든 학생으로 계산해요.
@@ -155,7 +157,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
   const of = x => {
     if (keep.has(x)) return keep.get(x);
     const all = Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
-    const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
+    const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, showAvg: pct.length >= AVG_MIN, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
     keep.set(x, v); return v;
   };
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
@@ -163,7 +165,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
     .sort(byExam);
   const tries = rows.map(x => {
     const r = liveResult(x, results[x.id][sid]);
-    return { x, r, pct: pctOf(r), avg: of(x).avg };
+    return { x, r, pct: pctOf(r), avg: of(x).avg, showAvg: of(x).showAvg };
   });
   // 유형별 누적 정답률(여러 시험에 걸쳐 같은 이름의 유형은 합쳐요)
   const by = new Map();
@@ -213,7 +215,7 @@ export function parentText(rep, { org = '', cls = '', teacher = '', note = '' } 
   L.push(`[${org || '학원'}] ${n} 학생 학습 리포트`);
   if (!rep.tries.length) { L.push('아직 채점한 시험이 없습니다.'); return L.join('\n'); }
   const t = rep.tries.at(-1);
-  L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점 (반 평균 ${t.avg}%)`);
+  L.push(`최근 시험: ${t.x.title} ${r1(t.r.score)}/${r1(t.r.max)}점${t.showAvg ? ` (반 평균 ${t.avg}%)` : ''}`);
   if (rep.tries.length > 1) L.push(`최근 ${rep.tries.length}번 시험 흐름: ${rep.tries.map(q => q.pct + '%').join(' → ')}`);
   if (rep.strong.length) L.push(`잘하는 부분: ${rep.strong.map(s => s.t).join(', ')}`);
   if (rep.weak.length) L.push(`보완할 부분: ${rep.weak.map(w => `${w.t}(${w.rate}%)`).join(', ')}`);

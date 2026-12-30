@@ -156,11 +156,13 @@ export const proUntil = () => knownPlan()?.pro_until || null;
 export const kind = () => { const k = (user || savedUser())?.user_metadata?.kind; return k === 'academy' || k === 'student' ? k : ''; };
 export async function setKind(k) {
   if (k !== 'academy' && k !== 'student') throw new Error('bad kind');
-  const c = await client();
+  const c = await client(), epoch = authEpoch;
   const { data, error } = await c.auth.updateUser({ data: { kind: k } });
+  // 답을 기다리는 동안 로그아웃하거나 계정이 바뀌었으면, 늦게 온 앞 계정으로 다시 로그인한 것처럼 되지 않게 버려요
+  if (epoch !== authEpoch) return false;
   if (error) throw error;
   if (data?.user) setUser(data.user);
-  emit();
+  emit(); return true;
 }
 export async function signUp(email, password, name = '', k = 'student') {
   const c = await client();
@@ -337,7 +339,17 @@ async function syncRecords(store, actor, current, page) {
 
   return { fresh, refused };
 }
-export async function sync(store, shouldContinue = () => true) {
+// 한 기기의 두 탭이 동시에 맞추면, 한 탭이 먼저 받아 둔 옛 값으로 다른 탭이 방금 맞춘 값을 덮을 수 있어요. 한 탭씩 차례로 해요.
+// 멈춘 탭을 끝없이 기다리지 않게 10초 뒤에는 그냥 진행해요
+async function oneTab(work) {
+  const locks = globalThis.navigator?.locks; if (!locks?.request) return work();
+  let got = false; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
+  try { return await locks.request('md-sync', { signal: stop.signal }, () => { got = true; clearTimeout(timer); return work(); }); }
+  catch (e) { if (got) throw e; return work(); }
+  finally { clearTimeout(timer); }
+}
+export const sync = (store, shouldContinue = () => true) => (user ? oneTab(() => syncAll(store, shouldContinue)) : Promise.resolve({ skipped: true }));
+async function syncAll(store, shouldContinue) {
   if (!user) return { skipped: true };
   const actor = user.id, epoch = authEpoch;
   // 네트워크 응답을 기다리다 계정이 바뀌거나 제한 시간이 지나면 앞 작업의 응답을 버립니다.

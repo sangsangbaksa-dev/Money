@@ -179,8 +179,8 @@ export function register(api) {
         <div class="lf-row2">
           <div class="lf-stamp"><span>일어난 시각</span><b class="${rec.wake ? '' : 'lf-dim'}">${rec.wake ? esc(rec.wake) : '아직 입력하지 않았습니다.'}</b>
             <div class="lf-stampbtns">${rec.wake ? '' : '<button class="btn pri" id="lfsWakeNow">지금 기상</button>'}<input type="time" id="lfsWake" value="${esc(rec.wake || '')}" aria-label="일어난 시각 직접 입력"></div></div>
-          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${rec.bed || '선택 입력'}</b>
-            <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${rec.bed || ''}" aria-label="어젯밤 잠든 시각"></div></div>
+          <div class="lf-stamp"><span>어젯밤 잠든 시각</span><b class="${rec.bed ? '' : 'lf-dim'}">${esc(rec.bed || '선택 입력')}</b>
+            <div class="lf-stampbtns"><input type="time" id="lfsBed" value="${esc(rec.bed || '')}" aria-label="어젯밤 잠든 시각"></div></div>
         </div>
         ${rec.wake ? `<p class="lf-verdict ${keptWake(cfg, rec) ? 'ok' : 'miss'}">${keptWake(cfg, rec) ? '목표를 지켰습니다.' : `목표보다 ${late}분 늦었습니다.`}</p>` : ''}
       </section>

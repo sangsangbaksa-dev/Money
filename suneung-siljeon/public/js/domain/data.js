@@ -10,7 +10,8 @@ export const SUBJECTS = {
          defaultPts: n => (n % 9 === 0 || n % 9 === 5 ? 3 : 2) },
   math: { name: '수학', period: 2, q: 30, min: 100, max: 100, choices: ['확률과 통계', '미적분', '기하'], choiceFrom: 23,
           short: [16, 17, 18, 19, 20, 21, 22, 29, 30],
-          defaultPts: n => (n <= 2 || n === 23 || n === 24 ? 2 : [3,4,5,6,7,8,16,17,18,19,25,26].includes(n) ? 3 : 4) },
+          // 선택과목 23~30번은 2점 1개·3점 4개·4점 3개(26점)예요
+          defaultPts: n => (n <= 2 || n === 23 ? 2 : [3,4,5,6,7,8,16,17,18,19,24,25,26,27].includes(n) ? 3 : 4) },
   eng: { name: '영어', period: 3, q: 45, min: 70, max: 100, note: '1~17번 듣기 (음원은 따로 재생)',
          defaultPts: n => ([5, 9, 13, 21, 29, 32, 33, 34, 37, 39].includes(n) ? 3 : 2) },
   hist: { name: '한국사', period: 4, q: 20, min: 30, max: 50, defaultPts: n => (n % 2 ? 2 : 3) },

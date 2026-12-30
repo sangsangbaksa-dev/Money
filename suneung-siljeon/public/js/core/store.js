@@ -106,7 +106,7 @@ export async function runSync() {
 }
 // 서버가 크기·개수 제한으로 받지 않은 자료가 있을 때의 안내 문구(없으면 '')
 export let syncProblem = '';
-const DATA_NAME = { records: '시험 기록', study: '공부 기록', cards: '암기 카드', notes: '오답노트' };
+const DATA_NAME = { records: '시험 기록', study: '공부 기록', cards: '암기 카드', notes: '오답노트', workbook: '내 문제집' };
 const problemOf = keys => {
   if (!keys?.length) return '';
   const names = [...new Set(keys.map(k => DATA_NAME[k] || ''))].filter(Boolean);

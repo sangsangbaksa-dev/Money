@@ -224,28 +224,40 @@ export function saveRun(force) {
     // 브라우저는 storage 이벤트를 내지 않습니다. 실제 시각과 1ms만 구분해 기존 탭을 중지시킵니다.
     const previousAt = typeof snapshot === 'string' ? /^\{"at":(\d+),"run":/.exec(snapshot)?.[1] : null;
     const stamp = force && previousAt != null && Number(previousAt) === now ? now + 1 : now;
-    const pack = f => JSON.stringify(pendingRun() ? { at: stamp, run: { ...S.run, speaking: false } } : null, f);
+    // 끝낸 교시는 queue와 done에 같은 답안이 두 번 들어갑니다. 되살릴 때는 queue의 답안과 done의 개수만 쓰므로
+    // 공간이 모자라면 done에는 교시 ID만 남깁니다.
+    const brief = () => ({ ...S.run, speaking: false, done: S.run.done.map(q => ({ recordId: q.recordId, saved: q.saved })) });
+    const pack = (f, short) => JSON.stringify(pendingRun() ? { at: stamp, run: short ? brief() : { ...S.run, speaking: false } } : null, f);
     let value = pack(), warning = false;
-    if (!force && !unsaved && lastWrittenAt != null && now >= lastWrittenAt && now - lastWrittenAt < HEARTBEAT_MS && sameRunBody(snapshot, value)) {
+    if (!force && !unsaved && lastWrittenAt != null && now >= lastWrittenAt && now - lastWrittenAt < HEARTBEAT_MS && (sameRunBody(snapshot, value) || sameRunBody(snapshot, pack(null, true)))) {
       // 읽기가 막혔다면 기존 저장본이 있는지 확신할 수 없어 이번 저장을 시도합니다.
       try { if (localStorage.getItem(key) === snapshot) return true; } catch {}
     }
     // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
+    const put = v => { try { localStorage.setItem(key, v); return true; } catch { return false; } };
     try { putLocal(key, value); } catch {
-      const previous = new Map(); let retained = false;
-      try {
-        for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
-      } catch {}
-      value = pack(function(k, v) {
-        if (k !== 'ink' && k !== 'inkRecovery') return v;
-        const kept = retainedInk(previous, this.recordId, k, v);
-        if (kept !== undefined) retained = true;
-        return kept;
-      });
-      try { localStorage.setItem(key, value); warning = retained ? 'partial' : 'answers'; }
-      catch {
-        value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v));
-        localStorage.setItem(key, value); warning = 'answers';
+      value = pack(null, true);
+      if (!put(value)) {
+        const previous = new Map(); let retained = false;
+        try {
+          for (const q of JSON.parse(snapshot)?.run?.queue || []) if (q?.recordId) previous.set(q.recordId, q);
+        } catch {}
+        value = pack(function(k, v) {
+          if (k !== 'ink' && k !== 'inkRecovery') return v;
+          const kept = retainedInk(previous, this.recordId, k, v);
+          if (kept !== undefined) retained = true;
+          return kept;
+        }, true);
+        if (put(value)) warning = retained ? 'partial' : 'answers';
+        else {
+          warning = 'answers';
+          value = pack((k, v) => ((k === 'ink' || k === 'inkRecovery') ? undefined : v), true);
+          if (!put(value)) {
+            // 성명·필적 손글씨도 답안보다 클 수 있습니다. 끝까지 자리가 없으면 손글씨를 빼고 답안을 남깁니다.
+            value = pack((k, v) => (/^(ink|inkRecovery|idInk|idInkRecovery)$/.test(k) ? undefined : v), true);
+            localStorage.setItem(key, value);
+          }
+        }
       }
     }
     snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false;

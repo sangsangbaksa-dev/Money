@@ -84,7 +84,8 @@ function choicesOf(values, prompt) {
     if (labels.some((m, i) => answerOf(m[1] || m[2] || m[3], 5) !== String(i + 1))) return null;
     labels.forEach((m, i) => { choices[i] = choices[i].slice(m[0].length); });
   }
-  if (choices.some(c => !c || c === hidden || incomplete.test(c)) || !allDiffer(choices, prompt)) return null;
+  // '없음'은 개수·여부를 묻는 문항의 실제 보기다. 못 읽은 표시로 보고 문항을 버리지 않는다.
+  if (choices.some(c => !c || c === hidden || (c !== '없음' && incomplete.test(c))) || !allDiffer(choices, prompt)) return null;
   const numbers = choices.filter(c => numeric.test(c) && c.length < 16);
   if (numbers.some((v, i) => numbers.slice(i + 1).some(w =>
     v.includes('/') || w.includes('/') ? sameValue(v, w) : Number(v) === Number(w)))) return null;

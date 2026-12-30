@@ -138,7 +138,8 @@ export function workbook() {
       if (e.target.closest('[data-delete]') && await askDiscard('이 문제와 풀이 기록을 지울까요? 다른 문제와 시험 기록은 남습니다.','삭제','취소')&&host.isConnected&&active()){
         const result=await updateQuestion(item,null);
         if (!host.isConnected||!active())return;
-        if (result.error)toast(result.error);
+        // 다른 창·기기에서 바뀐 문항이면 옛 목록으로는 계속 거절되므로 최신 목록을 다시 그립니다.
+        if (result.error){toast(result.error);list();}
         else {
           if(item.paper){
             const unused=()=>{

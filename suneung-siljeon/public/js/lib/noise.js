@@ -67,9 +67,9 @@ export function audioPlaybackState() {
 
 // 새로고침 직후처럼 터치 없이 만든 소리는 브라우저가 멈춰 둬요. 다음 터치·키 입력 때 다시 깨워요.
 // 손가락 터치의 pointerdown은 소리 권한을 주지 않아서 손을 뗄 때(touchend·click)도 다시 시도합니다.
-const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); };
+const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); resumeRoom(); };
 if (typeof document !== 'undefined') {
-  const wake = () => { if (ctx) ac(); };
+  const wake = e => { if (ctx) { ac(); if (e?.type !== 'pointerdown') openRoomPlayer(); } resumeRoom(); };
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
   // 시험 중에 잠금을 풀고 돌아온 때도 바로 깨웁니다. 답을 누르지 않는 종이 시험에서도 소리가 이어집니다.
   document.addEventListener('visibilitychange', revive);
@@ -257,6 +257,7 @@ const sceneLevel = k => lvl(levels[k]) * (announcing ? .42 : 1);
 export function duckNoise(on) {
   announcing = on;
   stage?.adjust(null, on ? .07 : .32);
+  if (personalRoom) personalRoom.audio.volume = roomVolume();
 }
 function bed(name, v = 1, group, duration = 3) {
   const clock = name === 'clock', sources = [];
@@ -358,27 +359,49 @@ function stopScene() {
   stage?.stopAll(); beds.clear();
 }
 // 긴 녹음은 메모리에 전부 디코딩하지 않고 선택한 기기에서만 재생합니다.
-let personalRoom;
+// 본령은 누른 순간이 아니라 타이머로 시작합니다. iPhone은 그때 새로 만든 재생기를 막으므로, 화면을 눌렀을 때 열어 둔 재생기 하나를 계속 씁니다.
+let personalRoom, roomPlayer;
+const roomVolume = () => .65 * (announcing ? .42 : 1); // 안내방송 중에는 다른 주변 소리와 같은 비율로 줄입니다.
+function openRoomPlayer() {
+  if (roomPlayer || typeof Audio !== 'function') return;
+  try { roomPlayer = new Audio(); roomPlayer.load(); } catch {}
+}
 export function startPersonalRoom(file, elapsed, fallback) {
   stopNoise();
-  const url = URL.createObjectURL(file), audio = new Audio();
-  personalRoom = { url, audio };
+  const audio = roomPlayer ||= new Audio(), began = Date.now(); // 위치는 시험 시계와 같은 기준으로 셉니다.
+  const room = personalRoom = { url: URL.createObjectURL(file), audio };
   const failed = () => {
-    if (personalRoom?.audio !== audio) return;
+    if (personalRoom !== room) return;
     stopNoise(); fallback();
   };
+  // 파일 정보를 읽기 전에 정한 위치를 무시하는 기기가 있어 읽은 뒤에 다시 맞춥니다. 이미 다 지난 짧은 파일은 처음부터 틀지 않습니다.
+  const place = () => {
+    const at = elapsed + Math.max(0, Date.now() - began) / 1000;
+    if (at >= audio.duration) return failed();
+    if (Math.abs(audio.currentTime - at) > 1) audio.currentTime = at;
+  };
+  room.place = place;
+  audio.onloadedmetadata = place;
   audio.onerror = failed;
   audio.onended = failed;
-  audio.volume = .65;
-  audio.src = url;
+  audio.volume = roomVolume();
+  audio.src = room.url;
   audio.currentTime = elapsed;
-  audio.play().catch(failed);
+  audio.play().catch(e => { if (e?.name !== 'AbortError') failed(); });
+}
+// 통화나 다른 앱이 멈춘 녹음은 스스로 다시 켜지지 않습니다. 돌아오면 지금 시험 시각의 위치에서 이어 갑니다.
+// 통화가 아직 소리를 쓰고 있어 실패하면 다음 터치에서 다시 시도합니다.
+function resumeRoom() {
+  const room = personalRoom;
+  if (!room?.audio.paused || room.audio.ended || globalThis.document?.visibilityState === 'hidden') return;
+  room.place();
+  if (personalRoom === room) room.audio.play().catch(() => {});
 }
 export function stopNoise() {
   if (personalRoom) {
     const { url, audio } = personalRoom;
     personalRoom = null;
-    audio.onerror = audio.onended = null;
+    audio.onerror = audio.onended = audio.onloadedmetadata = null;
     audio.pause(); audio.removeAttribute('src'); audio.load();
     URL.revokeObjectURL(url);
   }

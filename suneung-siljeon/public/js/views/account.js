@@ -26,7 +26,7 @@ acct.onAuth(u => {
   if (!u) return;
   pending = null; mode = ''; linkFail = false;
   const trip = socialTrip(); endTrip();
-  if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(() => { if (trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
+  if (trip && !acct.kind()) acct.setKind(trip.kind === 'academy' ? 'academy' : 'student').then(ok => { if (ok && trip.kind === 'academy') location.hash = 'academy'; }).catch(() => {});
 });
 // 인증을 기다리는 동안 비밀번호를 보관하거나 대신 로그인을 반복하지 않습니다.
 // 같은 브라우저는 인증 이벤트로 이어지고 다른 기기에서 인증한 경우 이메일만 다시 채웁니다.

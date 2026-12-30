@@ -23,6 +23,8 @@ export function register(api) {
     if (fixIds(log)) store.set('blank', log);
     return log;
   };
+  // 최근 200장은 늘 남기고, 그 앞은 글이 아주 많지 않으면(30만 자) 1000장까지 남겨요. 날마다 쓰면 반년 만에 앞의 글이 사라지던 것
+  const keepBlank = log => { let left = 3e5; const out = []; log.slice(-1000).reverse().every((x, i) => { left -= JSON.stringify(x).length; if (i >= 200 && left < 0) return false; out.unshift(x); return true; }); return out; };
   const draftOf = () => { const v = store.get('blankDraft', null); return isObj(v) && v.topic ? { ...v, topic: String(v.topic), subj: String(v.subj || '기타'), text: String(v.text || '') } : null; };
   const startTime = t0 => (Number.isFinite(+t0) && +t0 > 0 ? new Date(+t0).toTimeString().slice(0, 5) + ' 시작' : '쓰는 중');
   const unitTopics = () => {
@@ -94,7 +96,7 @@ export function register(api) {
       sv.onsubmit = e => {
         e.preventDefault(); const d = draftOf(); if (!d) return;
         const rec = { id: newId(), d: today(), subj: SUBS.includes(d.subj) ? d.subj : '기타', topic: d.topic, text: d.text, score: clamp(sv.elements.score.value, 0, 100), miss: sv.elements.miss.value.slice(0, 1000) };
-        store.set('blank', [...blankLog(), rec].slice(-200)); store.set('blankDraft', null);
+        store.set('blank', keepBlank([...blankLog(), rec])); store.set('blankDraft', null);
         toast(rec.score < 70 ? '저장했습니다. 다시 써 볼 주제에 넣어 둡니다.' : '저장했습니다.'); blankView();
       };
     }
@@ -152,7 +154,8 @@ export function register(api) {
       e.preventDefault(); const n = clamp(f.elements.n.value, 0, 999), ok = clamp(f.elements.ok.value, 0, 999);
       if (!n) return toast('푼 문항 수를 적어 주세요'); if (ok > n) return toast('맞은 문항이 푼 문항보다 많습니다.');
       const dd = loadSets(), s = dd.sets.find(x => x.id === f.dataset.log); if (!s) return;
-      s.logs.push({ d: today(), n, ok }); s.logs = s.logs.slice(-300); saveSets(dd); toast(`${n}문항 중 ${ok}문항 정답 · ${Math.round(ok / n * 100)}%`); setsView();
+      s.logs.push({ d: today(), n, ok }); s.logs = s.logs.slice(-1500); // 앞 기록이 빠지면 진도가 멈춰요. 한 권에 하루 네 번씩 1년치예요
+      saveSets(dd); toast(`${n}문항 중 ${ok}문항 정답 · ${Math.round(ok / n * 100)}%`); setsView();
     });
     $$('[data-undo]').forEach(b => b.onclick = e => {
       if (e.detail && performance.now() - undoAt < 400) return; // 두 번 누르면 기록이 두 개 지워져요
@@ -235,7 +238,8 @@ export function register(api) {
         const rr = loadRef(), v = refJoin(left.d === t ? typed() : rr[left.d], left);
         if (!v) return toast('한 칸이 600자를 넘어 합칠 수 없습니다. 필요한 부분만 옮겨 적어 주세요');
         if (left.d === t) { REF.forEach(k => { rf.elements[k].value = v[k]; }); rf.oninput(); }
-        else { rr[left.d] = { ...(isObj(rr[left.d]) ? rr[left.d] : {}), ...v }; saveRef(rr); toast(`${shortDay(left.d)} 기록에 저장했습니다`); }
+        else { // 이미 오늘 할 일로 옮긴 날이라도 '내일 할 것'이 늘었으면 다시 옮길 수 있어야 해요
+          const was = isObj(rr[left.d]) ? rr[left.d] : {}; rr[left.d] = { ...was, ...v, ...(was.moved && v.next !== String(was.next ?? '').trim() ? { moved: false } : {}) }; saveRef(rr); toast(`${shortDay(left.d)} 기록에 저장했습니다`); }
         done();
       };
       $('#s2ldrop').onclick = async () => { if (await ask('적다 만 글을 버리시겠습니까?', '버리기')) done(); };

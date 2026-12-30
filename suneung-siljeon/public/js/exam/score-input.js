@@ -51,7 +51,9 @@ export function bindBulk({ input, target, pts, includePoints, spec, msg, draw, r
     if (v.length > 8000) { e.preventDefault(); msg.textContent = '붙여넣은 글이 너무 깁니다. 필요한 답만 복사해 다시 붙여 넣으세요.'; setWarning(msg.textContent); remember(); return; }
     if (!/[\r\n\t]/.test(v)) return;
     // 한 줄 입력칸의 줄바꿈이 제거되기 전에 원래 표로 분석하고, 화면에는 같은 값을 띄웁니다.
-    e.preventDefault(); input.value = v.replace(/\s+/g, ' ').trim(); fill(v, true);
+    // 한 줄로 펴면 빈 칸이 사라져, 이어서 고칠 때 뒤의 답이 밀려요. 빈 칸은 -로 보여 줘요
+    const text = parseKey(v, spec).filled ?? v;
+    e.preventDefault(); input.value = flat(text); fill(text, true);
   };
   const reset = () => { input.value = ''; applied = ''; raw = null; seen = { key: {}, pts: {} }; setWarning(''); mark(); };
   // 줄바꿈이 있는 원래 표 그대로 다시 읽어요 (배열을 바꿨을 때)

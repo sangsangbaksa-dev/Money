@@ -90,7 +90,7 @@ async function pixels(file) {
   const img = await createImageBitmap(file).catch(() => { throw new Error('사진 파일을 열 수 없습니다. JPG 또는 PNG 사진으로 올려 주세요.'); }), s = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); img.close?.();
-  return g.getImageData(0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return px; // 반 전체를 올리면 캔버스가 쌓여 휴대폰에서 탭이 꺼질 수 있어요
 }
 
 // 칠한 칸을 하나도 못 찾은 답안지. 백지일 수도 있지만 흐리게 찍힌 사진일 때가 많아요
@@ -246,6 +246,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
       } else if (warn && !await ask(warn + ' 그래도 저장하시겠습니까?', '저장')) return;
       // 한 장이 실패해도(그사이 명단에서 지운 학생 등) 나머지는 저장하고, 저장한 답안지는 목록에서 빼요. 연결이 끊겼으면 거기서 멈춰요
       const sent = new Set(), bad = []; let err = null;
+      if (inp) inp.disabled = true; // 저장이 끝나면 목록을 비우므로, 그사이 고른 사진이 함께 사라지지 않게 해요
       for (const t of ok) {
         const a = fullAns(t.ans, x.n, x.choices);
         try { byR[t.sid] = await io.saveResult({ org_id: x.org_id, exam_id: x.id, roster_id: t.sid, answers: [...a, ...(byR[t.sid]?.answers || []).slice(x.n)], ...A.grade(x, a) }); sent.add(t); }
@@ -257,7 +258,7 @@ export function wireScan(ctx, x, st, byR, done, opt = {}) {
         return toast(`${people ? `${people}명을 저장했습니다. ` : ''}답안지 ${ok.length - sent.size}장은 저장하지 못했습니다${bad.length ? `(${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' 등' : ''})` : ''}. ${A.why(err)}`);
       }
       keepDraft(x.id, { scan: [] }); toast(`${people}명이 저장되었습니다.${from && ok.some(t => t.shot) ? ' ' + tookText(Date.now() - from) : ''}`); if (out.isConnected) done(); // 저장 중에 다른 화면으로 갔으면 덮지 않아요
-      } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; }
+      } catch (er) { toast('저장하지 못했습니다. ' + A.why(er)); } finally { btn.disabled = false; if (inp) inp.disabled = false; }
     });
   };
   const readAll = async shots => {

@@ -114,7 +114,7 @@ export function bindSettings({ onLogout, refresh, authMsg }) {
     const msg = to === 'academy' ? '학원 계정으로 바꾸시겠습니까? 학원 관리 화면만 보입니다. 학생 기록은 그대로 남고, 다시 바꾸면 볼 수 있습니다.' : '학생 계정으로 바꾸시겠습니까? 학원 관리 화면은 닫힙니다. 학원 데이터는 그대로 남고, 다시 바꾸면 볼 수 있습니다.';
     if (!await ask(msg, '바꾸기')) return;
     ks.disabled = true;
-    try { await acct.setKind(to); toast(to === 'academy' ? '학원 계정으로 바꿨습니다' : '학생 계정으로 바꿨습니다'); if (document.body.dataset.view === 'account') refresh(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
+    try { if (!await acct.setKind(to)) return; toast(to === 'academy' ? '학원 계정으로 바꿨습니다' : '학생 계정으로 바꿨습니다'); if (document.body.dataset.view === 'account') refresh(); } catch (x) { toast(authMsg(x)); ks.disabled = false; }
   };
   const cp = $('#chpw');
   if (cp) cp.onclick = async () => {

@@ -9,6 +9,10 @@ export const SPEC = {
   notes: { map: NOTE }, todos: MAP, cuts: MAP, statSkip: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
   cards: { in: { decks: LIST, cards: LIST } }, 'st.words': { in: { decks: { list: { in: { cards: LIST } } } } },
   syllabus: { in: { books: { list: { in: { units: LIST } } } } }, psets: { in: { sets: LIST } },
+  // 실전쌤으로 만든 자료와 챌린지·성적 계산 자료도 항목이 쌓여요. 빠지면 두 기기에서 만든 것 중 한쪽이 통째로 사라져요
+  'ai2.quiz': LIST, 'ai2.quizWrong': LIST, 'ai2.vocab': LIST, 'ai2.essay': LIST, 'ai2.summary': LIST, 'ai2.pace': LIST,
+  'st.badges': LIST, 'st.chalLog': LIST, 'st.reviewLog': LIST, 'st.plan': { in: { t: { map: MAP } } }, cp: MAP, acq: MAP, 'lf.breath': { in: { log: MAP } },
+  'ex.grade': { in: { sems: { list: { in: { rows: LIST } } } } }, 'ex.pace': { in: { plans: LIST } }, 'ex.target': { in: { goals: MAP, pts: MAP } }, 'ex.mistake': { in: { tags: { map: MAP } } },
   goals: { in: { targets: MAP } }, cardQuiz: { in: { days: MAP } }, 'lf.sleep': { in: { log: MAP } },
 };
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);

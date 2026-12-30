@@ -3,17 +3,20 @@ import { validDay } from './calendar-day.js';
 
 export const MAX_QUESTIONS = 250;
 export const SPACING = [1, 3, 7, 14];
-const line = (s, n) => typeof s === 'string' ? s.trim().slice(0, n) : '';
+// 두 칸짜리 글자(𝑥·이모지)가 끝에서 반만 남으면 계정 저장이 거절되므로 그 반쪽은 버립니다.
+const line = (s, n) => typeof s === 'string' ? s.trim().slice(0, n).replace(/[\uD800-\uDBFF]$/, '') : '';
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const idOf = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clean = value => String(value ?? '').normalize('NFC').trim().replace(/[ \t]+/g,' ').replace(/−/g, '-');
+// 전각으로 친 숫자·부호만 반각으로 바꿉니다. ²·㎝처럼 뜻이 있는 글자는 그대로 둡니다.
+const halfWidth = s => s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
 const number = v => clean(v).normalize('NFKC').replace(/^([1-5])\s*번$/, '$1');
 
 // 보기 번호와 단답을 구별합니다. 단답의 단위·부호·대소문자·지수를 임의로 바꾸지 않습니다.
 export function answerMatches(item, response) {
   if (typeof response !== 'string' || !response.trim()) return false;
   if (item.choices.length) return number(response) === item.answer;
-  return clean(item.answer) === clean(response);
+  return clean(halfWidth(item.answer)) === clean(halfWidth(response));
 }
 
 export function questionFields(raw) {
@@ -32,11 +35,14 @@ export function questionFields(raw) {
   return { prompt, choices, answer, concept };
 }
 
+// 서버 풀이는 2,000자를 넘을 수 있습니다. 넘친 채로 저장하면 문제집 전체가 거절되므로 잘라 보관합니다.
+export const keptExplanation = s => { const text = line(s, 2001); return text.length > 2000 ? line(text, 1999) + '…' : text; };
+
 export function newQuestion(raw, {id, subject, day, parentId = ''}) {
   const fields = questionFields(raw);
   if (fields.error) return fields;
   return { ...fields, id, subject:line(subject,24) || '기타', parentId, created:day,
-    due:day, tries:0, misses:0, stage:0, history:[], version:1, explanation:line(raw.explanation,2000), memo:'' };
+    due:day, tries:0, misses:0, stage:0, history:[], version:1, explanation:keptExplanation(raw.explanation), memo:'' };
 }
 
 export function validPaperLink(p) {

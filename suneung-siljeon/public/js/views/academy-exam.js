@@ -33,7 +33,8 @@ addEventListener('beforeunload', e => { if (!$('#acdemo') && unsaved()) e.preven
 const fail = e => toast('저장하지 못했습니다. ' + why(e));
 const SHORT = '단답형 답이 섞인 것 같습니다. 객관식만 채점하므로 단답형 문항은 문항 수에서 빼고, 객관식 답은 붙여 쓰거나 5개씩 띄어 써 주세요.';
 // 저장된 점수가 지금 정답·배점과 안 맞는 학생인지 봐요. 채점은 문항 수까지만 해요
-const stale = (x, r) => { const g = A.grade(x, r.answers); return r1(+r.score) !== g.score || r1(+r.max) !== g.max || String(wrongOf(r)) !== String(g.wrong); };
+// 답이 남아 있지 않은 옛 기록은 다시 셀 수 없으니 저장된 점수를 그대로 둬요(0점으로 바뀌지 않게)
+const stale = (x, r) => { if (!r.answers?.length) return false; const g = A.grade(x, r.answers); return r1(+r.score) !== g.score || r1(+r.max) !== g.max || String(wrongOf(r)) !== String(g.wrong); };
 // 안 맞는 학생만 다시 채점해서 저장해요. 한 명이 실패해도 나머지는 계속해요. short: 답이 문항 수보다 적어 뒤를 빈칸으로 채점한 학생 수
 // 저장된 답은 그때그때 서버에서 새로 받아요. 화면을 열 때 받은 답으로 저장하면 그 뒤에 고친 답이 옛 답으로 돌아가요
 export async function regrade(x, io = A) {
@@ -50,6 +51,8 @@ const focusStart = () => {
   if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   globalThis.scrollTo?.(0, 0);
 };
+// 시험 내용이 같은지 견줄 글. 고치는 사이 다른 기기에서 저장한 내용을 모르고 덮어쓰지 않게 봐요
+const sig = x => JSON.stringify([x.title, x.subject, x.exam_date, x.n, x.choices, x.answers, x.points, x.tags].map(v => (Array.isArray(v) ? v.map(String) : String(v ?? ''))));
 // io: 저장·불러오기(테스트에서 바꿔 넣어요)
 // from: 다음 시험을 만들 때 과목·문항 수·보기 수·배점을 가져올 지난 시험. 이름·날짜·정답은 비워 둬요
 export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
@@ -120,6 +123,10 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
       let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
+    if (x0) {
+      let now; try { now = mendExam(await io.exam(x0.id)); } catch (er) { return fail(er); }
+      if (sig(now) !== sig(mendExam(x0)) && !(await ask('이 화면을 연 뒤 다른 기기나 화면에서 이 시험을 수정했습니다. 이대로 저장하면 그 수정 내용(정답·배점 포함)이 지금 화면의 내용으로 바뀌고 점수도 다시 계산됩니다. 저장하시겠습니까?', '저장'))) return;
+    }
     const b = $('button.pri', f); b.disabled = true;
     const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {
@@ -151,17 +158,18 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx, returnTo) {
   if (!location.hash.startsWith('#academy')) return;
-  const { org, cls, back } = ctx, x = mendExam(ctx.exam); ctx.tab ||= 'grade'; openId = x.id; const my = ++seq;
-  const top = hdr(x.title, `<button class="link" id="acedit">시험 수정</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
+  const { org, cls, back } = ctx; let x = mendExam(ctx.exam); ctx.tab ||= 'grade'; openId = x.id; const my = ++seq;
+  const topHtml = () => hdr(x.title, `<button class="link" id="acedit">시험 수정</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}" aria-pressed="${ctx.tab === k}">${l}</button>`).join('')}</div>`;
-  app.innerHTML = top + `<div class="card acload">불러오는 중…</div>`;
+  app.innerHTML = topHtml() + `<div class="card acload">불러오는 중…</div>`;
   const loading = $('.acload');
   const current = () => my === seq && loading.isConnected && location.hash.startsWith('#academy');
   // 불러오는 동안 뒤로 가면 늦게 온 응답이 반 화면을 덮지 않게 seq를 올려요
   $('#acback').onclick = () => { ++seq; back(); };
   $$('[data-xt]').forEach(b => b.onclick = () => { ctx.tab = b.dataset.xt; examPage(ctx); });
   let st = ctx.roster || [], rs = [];
-  try { [st, rs] = await Promise.all([A.roster(cls.id), A.results(x.id)]); ctx.roster = st; rs = rs.map(r => mendResult(ctx.exam, r)); }
+  // 시험도 새로 받아요. 반을 열어 둔 사이 다른 기기에서 정답을 고쳤으면, 옛 정답으로 센 점수가 성적표와 문자에 실려요
+  try { let now; [st, rs, now] = await Promise.all([A.roster(cls.id), A.results(x.id), A.exam(x.id)]); ctx.roster = st; ctx.exam = now; x = mendExam(now); rs = rs.map(r => mendResult(now, r)); }
   catch (e) {
     if (!current()) return;
     loading.classList.remove('acload');
@@ -174,13 +182,13 @@ export async function examPage(ctx, returnTo) {
   const byR = Object.fromEntries(rs.map(r => [r.roster_id, ctx.tab === 'grade' ? r : liveResult(x, r)]));
   const off = ctx.tab === 'grade' || ctx.tab === 'report' ? rs.filter(r => stale(x, r)).length : 0;
   const offHtml = off ? `<div class="card"><p class="danger">점수가 지금 정답·배점과 맞지 않는 학생이 ${off}명 있습니다.</p><button class="btn" id="acregrade">다시 채점</button></div>` : '';
-  app.innerHTML = top + offHtml + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st, byR));
+  app.innerHTML = topHtml() + offHtml + (ctx.tab === 'grade' ? gradeHtml(x, st, byR) : ctx.tab === 'scan' ? scanHtml(st) : ctx.tab === 'report' ? reportHtml(x, st, byR) : ctx.tab === 'type' ? typeHtml(x, st, byR) : printHtml(org, cls, x, st, byR));
   $('#acback').onclick = leave(back);
   $('#acedit').onclick = leave(() => examEdit({ org, cls, exam: x, back }));
   $('#accopy').onclick = leave(() => copyPage(ctx, () => examPage(ctx)));
   $$('[data-xt]').forEach(b => b.onclick = leave(() => { ctx.tab = b.dataset.xt; examPage(ctx); }));
   $('#acregrade')?.addEventListener('click', leave(async () => {
-    const btn = $('#acregrade'); btn.disabled = true; let r; try { r = await regrade(x); } catch (e) { btn.disabled = false; return fail(e); }
+    const btn = $('#acregrade'); btn.disabled = true; let r; try { r = await regrade(mendExam(await A.exam(x.id))); } catch (e) { btn.disabled = false; return fail(e); }
     const { done, left } = r;
     toast(left ? `${done}명을 다시 채점했습니다. ${left}명은 저장하지 못했으니 한 번 더 눌러 주세요.` : `${done}명을 다시 채점했습니다.`);
     if (btn.isConnected) examPage(ctx);

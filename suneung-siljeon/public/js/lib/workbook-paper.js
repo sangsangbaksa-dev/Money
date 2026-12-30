@@ -54,16 +54,20 @@ export async function imageOfQuestion(rec, page, stopped, before=false) {
   finally {pg.destroy();}
 }
 
+// ①·전각 숫자·㎝는 일반 글자로 바꾸되 x²·㎠·½은 그대로 둡니다. 통째로 바꾸면 x²의 정답이 x2로 저장됩니다.
+const plain=s=>s.replace(/[^¹²³¼-¾⁰-₟⅐-⅟㎟-㎦㎨㎯]+/gu,part=>part.normalize('NFKC'));
+
 // 공백과 줄바꿈을 허용합니다. 번호가 빠진 시험지에서는 순차 입력으로 답이 밀리지 않게 합니다.
 export function answerKey(source, items) {
-  const tokens=source.trim().normalize('NFKC').split(/[\s,;]+/u).filter(Boolean);
+  const tokens=plain(source.trim()).split(/[\s,;]+/u).filter(Boolean);
   const byNumber=tokens.some(t=>t.includes(':'));
   if(!tokens.length)return {error:'정답을 순서대로 입력해 주세요.'};
   if(new Set(items.map(q=>q.n)).size!==items.length)return {error:'겹치는 문항 번호부터 고쳐 주세요.'};
   if (!byNumber && tokens.length===1 && items.length>1 && items.every(q=>q.choices.length) && /^[1-5]+$/.test(tokens[0])){
     tokens.splice(0,1,...tokens[0]);
   }
-  if (!byNumber && (tokens.length!==items.length || items.some((q,i)=>q.n!==i+1))) {
+  const numbers=new Set(items.map(q=>q.n)); // 빠진 문항을 나중에 넣으면 목록 순서와 번호 순서가 다릅니다.
+  if (!byNumber && (tokens.length!==items.length || items.some((_,i)=>!numbers.has(i+1)))) {
     return {error:'1번부터 빠짐없이 정답을 넣거나 문항 번호와 함께 적어 주세요. 예) 3:1 5:4'};
   }
   const byId=new Map(items.map(q=>[q.n,q])), result=new Map();
