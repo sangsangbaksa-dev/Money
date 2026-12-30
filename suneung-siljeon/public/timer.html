@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>수능 시험 시계 | 과목별 모의고사 타이머 · 수능실전</title>
-<meta name="description" content="2028학년도 수능 예시 시간표에 맞춰 한 과목씩 연습하세요. 가입 없이 손목시계와 종소리로 시간을 재고, 필기 소리와 종이 넘기는 소리도 켤 수 있습니다.">
+<meta name="description" content="2028학년도 수능 시간표로 한 과목씩 연습하세요. 가입 없이 시험장 시계와 종소리로 시간을 재고, 내 답을 정답표와 대조해 오답 연습표를 인쇄할 수 있습니다.">
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/timer.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
 <meta property="og:title" content="수능 시험 시계 · 과목별 모의고사 타이머">
-<meta property="og:description" content="2028학년도 수능 예시 시간표에 맞춰 한 과목씩 연습하세요. 가입 없이 손목시계와 종소리로 시간을 재고, 필기 소리와 종이 넘기는 소리도 켤 수 있습니다.">
+<meta property="og:description" content="2028학년도 수능 시간표로 한 과목씩 연습하세요. 가입 없이 시험장 시계와 종소리로 시간을 재고, 내 답을 정답표와 대조해 오답 연습표를 인쇄할 수 있습니다.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/timer.html">
 <meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
 <meta property="og:image:width" content="1200">
@@ -20,8 +20,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="intro/page.css">
-<link rel="stylesheet" href="intro/timer.css?v=476">
-<script type="module" src="intro/timer.js?v=476"></script>
+<link rel="stylesheet" href="intro/timer.css?v=482">
+<link rel="stylesheet" href="intro/clock-compare.css">
+<link rel="stylesheet" href="css/paper-retry-sheet.css">
+<script type="module" src="intro/timer.js?v=482"></script>
 </head>
 <body data-phase="plan">
 <a href="#main" class="skip">본문으로</a>
@@ -38,8 +40,8 @@
       <p class="course" id="course">2028학년도 · 종이 모의고사</p>
       <h1 id="title" tabindex="-1">수능 시험 시계</h1>
       <div id="plan">
-        <p class="lead">문제지와 답안지를 준비하세요.<br>본령 시각부터 시작합니다.</p>
-        <label for="subject">연습 과목</label>
+        <p class="lead">종이 문제지와 답안지를 준비하세요.<br>시험이 끝나면 여기서 바로 채점하세요.</p>
+        <label for="subject">시험 과목</label>
         <select id="subject"></select>
       </div>
       <p class="hours"><span id="slot"></span><span id="duration"></span></p>
@@ -56,6 +58,7 @@
         </div>
         <p class="help" id="room-hint">필기 소리와 종이 넘기는 소리가 들립니다.</p>
         <button class="action" id="start" type="button" disabled>시험 시작</button>
+        <button class="text" id="paper-check" type="button" disabled>이미 푼 시험 채점하기</button>
         <noscript>시계를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
       </div>
       <div id="running" hidden>
@@ -76,12 +79,12 @@
       <div id="done" hidden>
         <p id="result"></p>
         <button class="text" id="quiet" type="button" hidden>종소리 끄기</button>
-        <button class="action" id="grade-clock" type="button" aria-describedby="grade-hint">이 시험 채점하기</button>
-        <p class="next" id="grade-hint">채점을 누르면 이 탭에 과목과 풀이 시간을 임시 저장합니다. 30분 안에 로그인해 답안이나 틀린 번호를 입력하세요.</p>
         <details id="clock-review" hidden>
-          <summary>틀린 번호로 복습지 만들기</summary>
+          <summary>가입 없이 채점하고 복습하기</summary>
           <div id="clock-picker"></div>
         </details>
+        <button class="action" id="grade-clock" type="button" aria-describedby="grade-hint">채점하고 성적 저장하기</button>
+        <p class="next" id="grade-hint">과목과 풀이 시간만 이 탭에 30분간 남습니다. 성적을 기록하려면 로그인 후 답안을 입력하세요.</p>
         <div class="after-clock">
           <button class="text" id="again" type="button">다시 연습</button>
           <a id="setup" data-app href="./#setup">모의고사 설정</a>

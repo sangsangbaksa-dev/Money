@@ -47,12 +47,30 @@ body:not([data-phase=plan]) .hours{margin-top:18px;font-size:18px;color:var(--in
 #awake{margin-top:16px}
 #setup{display:inline-flex;align-items:center;min-height:44px}
 .after-clock{display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:10px}
+#paper-check{display:block;width:100%;margin-top:6px}
 #grade-clock{clear:both}
 #grade-clock:disabled{background:var(--ink2)}
-#clock-review{margin-top:20px}
+#clock-review{clear:both;margin-top:20px}
 #clock-review summary{font-size:16px;padding-block:15px}
 #clock-picker{padding-bottom:18px;font-size:15px;color:var(--ink2)}
 #clock-picker p{padding:0}
+#clock-choice{min-width:0;border:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 14px}
+#clock-choice label{position:relative;cursor:pointer}
+#clock-choice input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#clock-choice span{display:flex;align-items:center;min-height:44px;font-size:16px;padding:4px 1px;color:var(--ink2);
+  margin-bottom:-1px;border-bottom:3px solid transparent}
+#clock-choice input:checked+span{color:var(--acc);border-color:currentColor}
+#clock-choice input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+#clock-tools{margin-top:6px}
+#clock-tools .clock-note{font-size:14px;color:var(--ink2)}
+#clock-build+.clock-note{margin-top:7px}
+#clock-sheet{margin-top:10px;text-align:left;text-decoration:underline}
+#clock-chunks{margin-bottom:7px}
+#clock-first{margin-right:18px}
+#clock-print-help:not([hidden]){margin-top:8px;color:var(--ink)}
+#clock-compare:not([hidden])+#clock-tools{border-top:1px solid var(--line);margin-top:16px}
+#clock-picker{overflow-wrap:anywhere}
+@media screen and (max-width:360px){#clock-choice{gap:0 14px}#clock-choice span{font-size:15px}}
 .clock-selection{display:flex;gap:4px 8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:14px}
 #clock-clear{font-size:14px}
 #clock-numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}

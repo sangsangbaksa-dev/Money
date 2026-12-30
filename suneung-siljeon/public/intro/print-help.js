@@ -19,3 +19,38 @@ export function wireCopy(help, copy = url => navigator.clipboard.writeText(url))
     try { await copy(url); note.textContent = '주소를 복사했습니다.'; } catch { note.textContent = '복사할 수 없습니다. 위 주소를 길게 눌러 복사하세요.'; }
   };
 }
+
+// 화면의 다른 인쇄 양식과 섞이지 않도록 인쇄하는 동안에만 별도 용지를 둡니다.
+let dispose;
+
+export function clearPrintSheet() {
+  dispose?.();
+}
+
+export function printSheet(id, className, render, help) {
+  if (dispose || document.getElementById('clip-sheet')) return;
+  const host = document.createElement('div');
+  host.id = id;
+  host.setAttribute('aria-hidden', 'true');
+  render(host);
+  if (!host.childElementCount) throw Error();
+  const begin = () => { began = true; };
+  let timer, began = false;
+  const finish = dispose = () => {
+    clearTimeout(timer);
+    window.removeEventListener('beforeprint', begin);
+    window.removeEventListener('afterprint', finish);
+    document.body.classList.remove(className);
+    host.remove();
+    dispose = null;
+  };
+  document.body.append(host);
+  document.body.classList.add(className);
+  window.addEventListener('beforeprint', begin);
+  window.addEventListener('afterprint', finish);
+  openPrint(help, () => {
+    try { window.print(); }
+    catch (err) { finish(); throw err; }
+    if (!began && dispose === finish) timer = setTimeout(() => { if (!began) finish(); }, 1500);
+  });
+}

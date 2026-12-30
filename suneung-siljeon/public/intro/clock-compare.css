@@ -1,0 +1,35 @@
+/* 종이 문제지 답안은 현재 시험의 채점란에만 표시한다. */
+#clock-compare{min-width:0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#clock-compare label{display:block;margin-bottom:6px;color:var(--ink)}
+#clock-compare #cc-layout{min-width:0;max-width:100%;min-height:46px;margin-bottom:12px;padding-inline:10px;border-radius:6px;font-size:16px}
+#clock-compare #cc-guide{margin-bottom:14px}
+#clock-compare textarea{display:block;resize:vertical;field-sizing:content;width:100%;min-height:70px;max-height:40vh;min-width:0;tab-size:3;
+  border:1px solid var(--ink3);border-radius:6px;background:var(--page);color:var(--ink);padding:9px 11px;
+  font:16px/1.55 Consolas,ui-monospace,monospace;letter-spacing:.055em;overflow-wrap:anywhere}
+#clock-compare textarea+label{margin-top:14px}
+#clock-compare [aria-invalid=true]{border-color:var(--red);outline-color:var(--red)}
+#clock-compare #cc-blank{margin-top:5px;font-size:14px}
+#clock-compare #cc-error:not(:empty){margin-top:10px;color:var(--red)}
+#clock-compare #cc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px 20px;margin-top:16px}
+#clock-compare button{max-width:100%;overflow-wrap:anywhere}
+#clock-compare #cc-check{padding:8px 20px;min-height:46px;color:var(--page);background:var(--ink);border-radius:7px;font-size:16px}
+#clock-compare #cc-reset{color:var(--ink2)}
+#clock-compare #cc-result{margin-top:18px}
+#clock-compare #cc-summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px;scroll-margin-block:20px}
+#clock-compare #cc-summary strong{color:var(--ink);font-size:17px;letter-spacing:-.03em}
+#clock-compare #cc-summary span{color:var(--ink2);font-size:14px}
+#clock-compare #cc-review{margin-top:10px;max-height:clamp(195px,40vh,336px);overflow:auto;border-top:1.5px solid var(--ink)}
+#clock-compare table{border-spacing:0;width:100%;table-layout:fixed;text-align:center}
+#clock-compare :is(th,td){padding:8px 4px;border-bottom:1px solid var(--line)}
+#clock-compare thead th{position:sticky;top:0;background:var(--soft);font-size:14px;font-weight:650}
+#clock-compare tbody th{font-weight:620}
+#clock-compare tbody td:last-child{color:var(--acc);font-weight:680}
+@media screen and (max-width:420px){
+  #clock-compare textarea{min-height:96px}
+}
+@media screen and (max-width:300px){
+  #clock-compare #cc-layout{font-size:14px;padding-inline:4px}
+  #clock-compare #cc-actions{gap:3px 12px}
+  #clock-compare #cc-check{padding-inline:13px}
+}
+@media print{#clock-compare{display:none!important}}

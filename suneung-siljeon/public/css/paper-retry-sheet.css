@@ -1,0 +1,39 @@
+/* 시험 시계의 오답 연습표. 기존 시험지와 채점 화면은 인쇄 대상에서 제외합니다. */
+#paper-retry-sheet{display:none!important}
+@page paper-retry{size:A4 portrait;margin:14mm 15mm}
+@media print{
+  html:has(body.paper-retry-print),body.paper-retry-print{
+    page:paper-retry!important;display:block!important;position:static!important;
+    margin:0!important;padding:0!important;width:auto!important;max-width:none!important;
+    height:auto!important;min-height:0!important;overflow:visible!important;
+    background:white!important;color-scheme:light;transform:none!important
+  }
+  body.paper-retry-print>:not(#paper-retry-sheet),body.paper-retry-print::before,body.paper-retry-print::after{display:none!important}
+  body.paper-retry-print>#paper-retry-sheet{
+    page:paper-retry;display:block!important;break-inside:avoid;margin:0 auto;padding:0;width:180mm;
+    color:#111;font-size:11pt;line-height:1.35;letter-spacing:normal;font-variant-numeric:tabular-nums;
+    text-align:left;word-break:keep-all;overflow-wrap:normal
+  }
+  #paper-retry-sheet .retry-heading{display:flex;justify-content:space-between;align-items:baseline}
+  #paper-retry-sheet .retry-heading strong{font-size:19pt;letter-spacing:-.035em}
+  #paper-retry-sheet .retry-heading span{margin-left:3mm;font-weight:600}
+  #paper-retry-sheet .retry-date{font-size:10.5pt}
+  #paper-retry-sheet .retry-date i{display:inline-block;width:10mm;border-bottom:.2mm solid #777;margin:0 1.2mm}
+  #paper-retry-sheet p{margin:2mm 0 4.5mm;font-size:10.5pt;color:#333}
+  #paper-retry-sheet .retry-tables{display:flex;align-items:flex-start;gap:7mm}
+  #paper-retry-sheet table{flex:1 1 0;table-layout:fixed;width:100%;min-width:0;border-collapse:collapse}
+  #paper-retry-sheet col:nth-child(1){width:14mm}
+  #paper-retry-sheet col:nth-child(2){width:22mm}
+  #paper-retry-sheet col:nth-child(3){width:12mm}
+  #paper-retry-sheet table:only-child col:nth-child(1){width:18mm}
+  #paper-retry-sheet table:only-child col:nth-child(2){width:29mm}
+  #paper-retry-sheet table:only-child col:nth-child(3){width:16mm}
+  #paper-retry-sheet :is(th,td){padding:0;text-align:center;vertical-align:middle;white-space:nowrap}
+  #paper-retry-sheet thead th{font-size:10pt;height:9mm;border-block:.35mm solid #222}
+  #paper-retry-sheet tbody tr{height:var(--retry-row);border-bottom:.2mm solid #888}
+  #paper-retry-sheet tbody th{font-size:12pt}
+  #paper-retry-sheet td{border-left:.2mm solid #bbb}
+  #paper-retry-sheet td i{display:block;width:4mm;height:4mm;margin:auto;border:.25mm solid #555}
+  #paper-retry-sheet .retry-notes{margin-top:6mm}
+  #paper-retry-sheet .retry-notes i{display:block;height:10mm;border-bottom:.2mm solid #999}
+}

@@ -1,5 +1,5 @@
 // 종이 시험 한 과목에 쓰는 공개 시계입니다. 회원 기록이나 개인 방송은 읽지 않습니다.
-import { SUBJECTS28, SUNEUNG_DAY28, clockMinutes } from '../js/domain/data.js';
+import { subjectSpec, SUBJECTS28, SUNEUNG_DAY28, clockMinutes } from '../js/domain/data.js';
 import { offerClock } from '../js/lib/paper-clock.js';
 import { watchParts } from '../js/widgets/watch.js';
 import { ac } from '../js/lib/noise.js';
@@ -19,7 +19,7 @@ const two = n => String(n).padStart(2, '0');
 const span = sec => Math.floor(sec / 60) + ':' + two(sec % 60);
 const status = text => { el('status').textContent = text; };
 let run, tick, source, gain, ctx, reviewJob, sound = false;
-const checkUpdate = publicPage(() => !!(run || source || roomActive() || review?.open || review?.querySelector('[aria-pressed=true]')));
+const checkUpdate = publicPage(() => !!(run || source || roomActive() || review?.open || reviewJob?.tool?.dirty()));
 watch.innerHTML = watchParts('guest-');
 for (const [key, spec] of Object.entries(SUBJECTS28)) {
   subject.add(new Option(spec.period + '교시  ' + spec.name, key));
@@ -59,7 +59,7 @@ function clearReview() {
   if (!review) return;
   const job = reviewJob;
   reviewJob = null;
-  job?.dispose?.();
+  job?.tool?.destroy();
   review.open = false;
   el('clock-picker').replaceChildren();
 }
@@ -71,13 +71,13 @@ if (review) {
     const current = () => reviewJob === job && subject.value === key && !run &&
       document.body.dataset.phase === 'done' && !el('grade-clock').disabled;
     try {
-      picker.textContent = '문항 번호를 불러오고 있습니다.';
+      picker.textContent = '복습 화면을 열고 있습니다.';
       const { clockReview } = await import('./timer-review.js');
-      if (current()) job.dispose = clockReview(picker, SUBJECTS28[key], current);
+      if (current()) job.tool = clockReview(picker, subjectSpec('y28', key, 'sample28'), current, el('grade-clock').hidden);
     } catch {
       if (!current()) return;
       reviewJob = null;
-      picker.textContent = '번호 선택란을 열지 못했습니다. 아래 ‘오답 시험지’에서 문제를 직접 고를 수 있습니다.';
+      picker.textContent = '채점란을 열지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.';
     }
   };
   for (const name of ['pagehide', 'md-user', 'md-wipe']) addEventListener(name, clearReview);
@@ -146,6 +146,27 @@ function remember(value) {
   try { history.replaceState({ ...history.state, paperClock:value }, ''); }
   catch { if (value) status('이 브라우저에서는 새로고침하면 연습이 끝납니다.'); }
 }
+// 시험 시간 없이 채점만 할 때는 시험을 생성하거나 로그인용 시간 기록을 남기지 않습니다.
+if (review && el('paper-check')) {
+  const button = el('paper-check');
+  button.disabled = false;
+  button.onclick = () => {
+    if (run || document.body.dataset.phase !== 'plan' || !valid(subject.value)) return;
+    stopRoom();
+    stopBell();
+    status('');
+    phase('done', '종이 시험 채점');
+    el('result').textContent = '입력한 답은 이 화면을 나가면 사라집니다.';
+    el('setup').href = './?practice=' + subject.value + '#setup';
+    el('again').textContent = '과목 다시 고르기';
+    const grade = el('grade-clock');
+    grade.disabled = false;
+    grade.hidden = el('grade-hint').hidden = true;
+    grade.onclick = null;
+    review.hidden = false;
+    review.open = true;
+  };
+}
 function finish(early) {
   if (!run) return;
   const { elapsed, key, start: started } = run;
@@ -158,6 +179,7 @@ function finish(early) {
   remember(null);
   if (early) stopBell();
   phase('done', early ? '연습 종료' : '시험 종료');
+  el('again').textContent = '다시 연습';
   el('result').textContent = early ? '풀이 시간 ' + Math.floor(elapsed / 60) + '분 ' + elapsed % 60 + '초' : '필기구를 내려놓으세요.';
   el('quiet').hidden = !source;
   el('setup').href = './?practice=' + subject.value + '#setup';
@@ -165,9 +187,10 @@ function finish(early) {
   grade.disabled = false;
   grade.hidden = el('grade-hint').hidden = elapsed < 1;
   if (review) review.hidden = elapsed < 1;
-  grade.textContent = '이 시험 채점하기';
+  grade.textContent = '채점하고 성적 저장하기';
   grade.onclick = () => {
     if (run || grade.disabled || document.body.dataset.phase !== 'done') return;
+    if (reviewJob?.tool?.answered() && !confirm('채점 기록에는 과목과 풀이 시간만 이어집니다. 여기 적은 답은 사라지고 다시 입력해야 합니다. 이동할까요?')) return;
     if (!offerClock(key, started, elapsed)) {
       status('시험 시간을 이어받지 못했습니다. 이 탭의 저장 설정과 기기 시각을 확인해 주세요.');
       return;
@@ -257,7 +280,10 @@ el('stop').onclick = () => {
 };
 dialog.onclose = () => { if (dialog.returnValue === 'stop') { update(); finish(true); } };
 el('quiet').onclick = stopBell;
-el('again').onclick = () => plan();
+el('again').onclick = () => {
+  if (reviewJob?.tool?.answered() && !confirm('여기 적은 정답표와 내 답안을 지우고 과목 선택으로 돌아갈까요?')) return;
+  plan();
+};
 document.addEventListener('visibilitychange', () => { if (document.hidden) { stopBell(); if (!run) stopRoom(); } else update(true); });
 window.addEventListener('pagehide', () => { clearInterval(tick); stopBell(); stopRoom(); keepAwake(false); });
 window.addEventListener('pageshow', e => {
