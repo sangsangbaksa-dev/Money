@@ -117,6 +117,34 @@ export function exportDraftProblem() {
   link.href = url; link.download = 'suneungsiljeon-exam-recovery.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return true;
 }
 
+// 비회원 시계의 결과는 빈 임시 답안 칸에만 연결합니다. 채점한 성적이나 복구본은 지우지 않습니다.
+export function clockGradeSlot(start) {
+  if (!isCurrent() || pendingRun() || hasDraftProblem() || unsaved ||
+      (snapshot !== null && snapshot !== 'null')) return 'busy';
+  const ledger = rawRecordLedger(store);
+  if (!ledger.ok) return 'unreadable';
+  if (ledger.rows.some(r => r?.type === 'suneung' && r.examAt === start)) return 'duplicate';
+  return 'open';
+}
+
+export function beginClockGrade(sess, cfg) {
+  if (clockGradeSlot(sess.t0) !== 'open') return false;
+  const at = Date.now();
+  const run = { mode:'suneung', cfg, queue:[sess], i:1, done:[sess], owner:userId(), speaking:false };
+  try {
+    const value = JSON.stringify({ at, run });
+    if (!ownRun(run) || localStorage.getItem(key) !== snapshot) return false;
+    localStorage.setItem(key, value);
+    if (localStorage.getItem(key) !== value) return false;
+    snapshot = value;
+    lastWrittenAt = lastSave = at;
+    warned = false;
+    problem = exportable = unsaved = false;
+    S.run = run;
+    return true;
+  } catch { return false; }
+}
+
 // 시험 설정과 맞춤 OMR 양쪽에서 이전 시험을 지우기 전에 확인합니다.
 export async function canStart(trigger) {
   const run = S.run, revision = snapshot;

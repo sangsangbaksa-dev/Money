@@ -5,6 +5,7 @@ import { workbookData } from '../domain/workbook.js';
 import { accountGuard } from '../lib/account-task.js';
 import { reviewOriginal, reviewPage, saveReviewPage, timedPaperMember } from '../lib/timed-paper.js';
 import { originalViewer, closeOriginal } from './workbook-original.js';
+import { bindNoteSeries } from './note-series.js';
 
 let dispose;
 export function closeNotePapers() {
@@ -67,7 +68,8 @@ function bindPageEditor(host,viewer,proof,item,source,active) {
   // 쪽 번호는 그리기 시작할 때 먼저 바뀝니다. 실제 그림이 표시된 뒤에만 지정할 수 있습니다.
   const watch=new MutationObserver(paint);
   watch.observe(stage,{childList:true,attributes:true,attributeFilter:['aria-busy']});
-  viewer.signal.addEventListener('abort',()=>watch.disconnect(),{once:true});
+  const stop=()=>watch.disconnect();
+  viewer.signal.addEventListener('abort',stop,{once:true});
   button.onclick=async()=>{
     if (!ready() || button.hidden) return;
     const page=viewer.current;
@@ -84,30 +86,45 @@ function bindPageEditor(host,viewer,proof,item,source,active) {
     finally { saving=false; paint(); }
   };
   paint();
+  return ()=>{
+    stop();
+    viewer.signal.removeEventListener('abort',stop);
+    tools.remove();
+  };
 }
 
-export function bindNotePapers(list,byId) {
+export function bindNotePapers(list,byId,series) {
   if (!list) return;
   const candidates=[];
   for (const card of list.querySelectorAll('article.note:not(.is-done)')) {
     const item=byId.get(card.dataset.id);
     if (item?.rec.type==='suneung' && Number.isSafeInteger(item.rec.examAt)) candidates.push({card,item});
   }
-  if (!candidates.length) return;
+  // 연속 복습은 첫 30문항 뒤에 있는 오답도 현재 선택한 조건 안에서만 모읍니다.
+  const eligible=(series?.items || []).filter(w=>w.status==='open' && w.rec.type==='suneung' && Number.isSafeInteger(w.rec.examAt));
+  if (!candidates.length && eligible.length<2) return;
   const owner=accountGuard(), live=()=>owner() && list.isConnected && dispose===cleanup;
-  let cancel;
+  let cancel, release;
   function cleanup() {
+    release?.();
     cancel?.();
     for (const box of list.querySelectorAll('.note-paper')) box.remove();
   }
   dispose=cleanup;
 
   // 확인은 화면당 한 번만 합니다. 카드에 대용량 원본을 붙여 두지 않습니다.
-  return reviewOriginal(p=>candidates.some(({item})=>sameExam(item.rec,p)),live).then(rec=>{
+  return reviewOriginal(p=>candidates.some(({item})=>sameExam(item.rec,p)) ||
+    eligible.some(item=>sameExam(item.rec,p)),live).then(rec=>{
     if (!live() || !rec) return;
     const proof=rec.review, rows=candidates.filter(({item})=>sameExam(item.rec,proof));
-    if (!rows.length || !unchanged(rows[0].item,proof)) return;
+    const items=eligible.filter(w=>sameExam(w.rec,proof));
+    const first=rows[0]?.item || items[0];
+    if (!first || !unchanged(first,proof)) return;
     for (const {card,item} of rows) addButton(card,item,proof);
+    if (items.length>1) release=bindNoteSeries(list,{
+      items,proof,live,check:series.check,redraw:series.redraw,closeCard:()=>cancel?.(),
+      pageSource,bindPageEditor
+    });
   }).catch(()=>{}); // 원본이 없어도 기존 사진 풀이와 복습은 그대로 사용합니다.
 
   function addButton(card,item,proof) {

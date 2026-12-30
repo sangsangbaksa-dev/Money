@@ -1,5 +1,6 @@
 import { DAY, SUBJ, setSys } from '../core/state.js';
-import { takePractice } from '../core/entry.js';
+import { clockGrade, mountClockReturn } from './clock-grade.js';
+import { clockPractice, takePractice } from '../core/entry.js';
 import { onNavigate } from '../core/router.js';
 import { store } from '../core/store.js';
 import { ask, icon, pageTitle, toast } from '../core/ui.js';
@@ -104,7 +105,7 @@ export function setup(previousPdf = null) {
   const { cfg: saved, rememberMode, device } = savedConfig(); let cfg = saved;
   const cpAll = () => obj(store.get('cp', {})) || {};
   // 소개에서 고른 교시를 한 번만 적용해요. 시작하기 전에는 이전 설정을 유지해요.
-  const link = takePractice(), relativeStart = link?.start === 'now';
+  const link = clockPractice() || takePractice(), relativeStart = link?.start === 'now';
   if (link) {
     mode = 'suneung';
     const { pick, sys, many, paper, start } = link;
@@ -118,6 +119,7 @@ export function setup(previousPdf = null) {
       if (sys === 'y28' && subject === 'math') cfg.mathLayout = 'sample28';
     }
   }
+  if (link?.clock) return clockGrade(cfg, () => setup());
   setSys(cfg.sys);
   // 다른 탭에서 진행 중인 시험을 복원해도 이 설정 창의 고른 체제는 바뀌지 않습니다.
   const subjectsForSetup = () => SUBJ(cfg.sys);
@@ -201,6 +203,7 @@ export function setup(previousPdf = null) {
     <div class="fstart"><div class="stage-start-info"><div id="exam-summary" aria-live="polite"></div><p id="exam-audio-readiness" class="stage-audio-readiness" role="status" hidden></p></div><button class="btn pri big" type="submit">시험 시작</button></div>
   </form>`;
   bindResume(setup);
+  mountClockReturn($('#f .ptitle'));
   const f = $('#f'), list = $('.stage-scroll', f);
   // PC에서는 스크롤 막대가 자리를 차지합니다. 그 폭만큼 시작 바도 들여 카드와 오른쪽 끝을 맞춥니다.
   const room = $('#kor-room', f);

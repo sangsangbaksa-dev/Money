@@ -404,3 +404,24 @@
   .acf-check{display:flex;align-items:center;gap:2mm;white-space:nowrap}
   .acf-check::before{content:"";width:4mm;height:4mm;border:.3mm solid #333}
 }
+
+/* 기준 시험의 문항별 오답으로 만드는 재시험 */
+#acrd{overflow-wrap:anywhere}
+#acrd summary{font-size:17px;font-weight:600;padding:4px 0;cursor:pointer}
+#acrd summary::marker{color:var(--ink3);font-size:.8em}
+#acrd .acform,#acrd :is(select,input){min-width:0;max-width:100%}
+#acrd select{text-overflow:ellipsis}
+#acrd .link{min-height:44px}
+#acrd .acrd-check{display:flex;gap:8px;align-items:center;margin:12px 0;font-size:14px;cursor:pointer}
+#acrd input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:0 0 18px;accent-color:var(--accbtn,var(--acc))}
+#acrd-preview{margin-top:12px}
+#acrd-review:not(:empty){margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+#acrd-review table{table-layout:fixed;width:100%;display:table;margin-bottom:16px}
+#acrd-review :is(td,th){padding:9px 3px;text-align:center;white-space:normal;font-variant-numeric:tabular-nums}
+#acrd-review :is(td,th):last-child{width:28%;text-align:left}
+@media(max-width:560px){
+  #acrd .btn{width:100%}
+  #acrd-review :is(td,th){font-size:13px}
+  #acrd :is(input,select){font-size:16px}
+}
+@media print{#acrd{display:none!important}}

@@ -11,6 +11,7 @@ import { moveHtml, wireMove } from './academy-move.js';
 import { loadClassResults, parentListHtml, wireParent } from './academy-parent.js';
 import { bookHtml, orgSummaryHtml, wireBook } from './academy-book.js';
 import { mountRetests } from './academy-retests.js';
+import { mountRetestDraft } from './academy-retest-draft.js';
 import { byExam, oddNames, parseRoster } from '../domain/academy.js';
 import { academyDemo } from './academy-demo.js';
 
@@ -251,8 +252,10 @@ async function classPage() {
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   if (at.tab === 'book') {
     wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
-    mountRetests({ root: app, st, org: o, cls: c, exams: ex, loaded: pr.results, read: A.results,
-      current: () => copyActor() && !stale(my) && at.tab === 'book' && at.org?.id === o.id && at.cls?.id === c.id });
+    const current = () => copyActor() && !stale(my) && at.tab === 'book' && at.org?.id === o.id && at.cls?.id === c.id;
+    mountRetestDraft({ anchor: $('#acbk'), org: o, cls: c, st, exams: ex, loaded: pr.results, current,
+      open: exam => examPage({ org: o, cls: c, exam, tab: 'print', back: classPage }) });
+    mountRetests({ root: app, st, org: o, cls: c, exams: ex, loaded: pr.results, read: A.results, current });
   }
   const ta = $('#acpaste');
   if (ta) {

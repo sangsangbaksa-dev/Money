@@ -10,6 +10,7 @@ import { ansStr, classNotice, liveResult, mendExam, mendResult, classStats as st
 import { gradeHtml, pendingSaves, wireGrade } from './academy-grade.js';
 import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crowd.js';
 import { copyPage } from './academy-copy.js';
+import { mountRetestDraft } from './academy-retest-draft.js';
 import { reviewHtml, templateHtml, templateList, wireTemplate } from './academy-template.js';
 import { keepDraft } from './academy-paste.js';
 import { examSmsRows, examSmsText } from '../domain/academy-sms.js';
@@ -162,6 +163,7 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
 let seq = 0; // 늦게 온 응답이 다른 화면을 덮지 않게
 export async function examPage(ctx, returnTo) {
   if (!location.hash.startsWith('#academy')) return;
+  const actor = A.rosterCopyActorGuard();
   const { org, cls, back } = ctx, x = mendExam(ctx.exam); ctx.tab ||= 'grade'; openId = x.id; const my = ++seq;
   const top = hdr(x.title, `<button class="link" id="acedit">시험 수정</button>`) + `<p class="acsub">${[esc(cls.name), esc(x.subject), `${x.n}문항`, esc(x.exam_date)].filter(Boolean).join(' · ')} · <button class="link" id="accopy">다른 반에 복사</button></p>
   <div class="actabs">${[['grade', '채점'], ['scan', '사진 채점'], ['report', '성적표'], ['type', '유형 분석'], ['print', '답안지 인쇄']].map(([k, l]) => `<button data-xt="${k}" class="${ctx.tab === k ? 'on' : ''}" aria-pressed="${ctx.tab === k}">${l}</button>`).join('')}</div>`;
@@ -199,7 +201,11 @@ export async function examPage(ctx, returnTo) {
   if (ctx.tab === 'grade') wireGrade(x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   if (ctx.tab === 'scan') wireScan(ctx, x, st, byR, () => { ctx.tab = 'report'; examPage(ctx); });
   $('#acnokey')?.addEventListener('click', () => examEdit({ org, cls, exam: x, back }));
-  if (ctx.tab === 'report') { $('#acsms')?.addEventListener('click', () => {
+  if (ctx.tab === 'report') {
+    mountRetestDraft({ anchor: $('.acbars')?.closest('.card'), org, cls, st, exams: [x], loaded: { [x.id]: rs },
+      current: () => actor() && my === seq && ctx.tab === 'report' && location.hash.startsWith('#academy'),
+      open: exam => examPage({ org, cls, exam, tab: 'print', back }) });
+    $('#acsms')?.addEventListener('click', () => {
       const S = stats(x, st, byR), rows = examSmsRows(x, st, byR, S, { org: ctx.org?.name });
       toast(downloadCsv(rows, `${x.title}_${cls.name}`.replace(/[\\/:*?"<>|]/g, '_') + '_학부모문자.csv') ? `학부모 문자 ${rows.length - 1}명분을 저장했습니다. 사용 중인 문자 서비스에 업로드하세요.` : '이 화면에서는 파일을 받을 수 없습니다. 인터넷 브라우저에서 열어 주세요.');
     });

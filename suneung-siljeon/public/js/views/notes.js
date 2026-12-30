@@ -46,6 +46,15 @@ const PAGE = 30; let shown = PAGE, shownFor = '', acted = -Infinity; // 한 번�
 function focusNote(card, preventScroll = true) {
   if (card) { card.tabIndex = -1; card.focus({ preventScroll }); }
 }
+// 목록과 문제지에서 같은 복습일, 정답 안내, 되돌리기를 사용합니다.
+function checkRetry(it,v,self,redraw,inline) {
+  const id=it.id, ok=self ? v==='1' : sameAns(v,it.k);
+  const was=readNote(id), step=reviewStep(id,it,ok);
+  setNote(id,step.patch);
+  offerUndo({id,ok,was,read:()=>readNote(id),write:n=>writeNote(id,n),redraw,inline});
+  const message = self ? (step.done ? '해결로 옮겼습니다.' : ok ? `${dayText(step.due)}에 한 번 더 맞히면 해결로 옮깁니다.` : `${step.gap}일 뒤에 다시 나옵니다.`) : ok ? okText(step) : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
+  return {ok,step,message};
+}
 export function notes(options) {
   closeNotePapers();
   const putBack = holdTyped(); acted = -Infinity;
@@ -144,7 +153,7 @@ export function notes(options) {
   }
   renderMemoRecovery();
   if (f.st === 'photo') return bindPhotoNotes(() => notes(options));
-  bindNotePapers($('.nlist'), byId);
+  bindNotePapers($('.nlist'),byId,{items:list,check:checkRetry,redraw:()=>notes(options)});
   $$('[data-tags]').forEach(el => renderTagPicker(el, el.dataset.tags, byId.get(el.dataset.tags)?.tags));
   $$('.note').forEach(card => {
     const id = card.dataset.id, it = byId.get(id), noKey = String(it?.k) === '?', ownerCurrent=accountGuard();
@@ -184,14 +193,11 @@ export function notes(options) {
         if(!sameReview(latest))return refreshIfStale();
         const self = b.dataset.self, v = self ?? b.dataset.try ?? $('input[name=ans]', card).value.trim(); if (latest.status === 'done') return; if (!v) return toast('답을 먼저 적어 주세요');
         card.dataset.busy = 1; setTimeout(() => delete card.dataset.busy, 800);
-        const ok = self ? self === '1' : sameAns(v, it.k); // 정답을 모르는 문항(틀린 번호만 채점)은 시험지에서 다시 풀고 직접 표시해요
-        const was = readNote(id), step = reviewStep(id, latest, ok);
-        setNote(id, step.patch);
-        offerUndo({ id, ok, was, read: () => readNote(id), write: n => writeNote(id, n), redraw: () => notes(options) });
+        const {ok,step,message}=checkRetry(latest,v,self,()=>notes(options));
         it.tries=step.patch.tries;if(step.done)it.status='done';else it.due=step.due;
         inkAnswer(card, b, ok);
         const res = $('.res', card); res.className = `res ${ok ? 'ok' : 'no'}`;
-        res.innerHTML = self ? (step.done ? '해결로 옮겼습니다.' : ok ? `${dayText(step.due)}에 한 번 더 맞히면 해결로 옮깁니다.` : `${step.gap}일 뒤에 다시 나옵니다.`) : ok ? okText(step) : `오답입니다. 정답은 ${circ(it.k, it.short)}입니다. ${step.gap}일 뒤에 다시 나옵니다.`;
+        res.innerHTML=message;
         if (!ok) {
           const badge = $('.due', card), left = due.filter(w => w.status === 'open' && w.due <= td).length;
           badge.textContent = `${step.gap}일 뒤`; badge.classList.remove('now');

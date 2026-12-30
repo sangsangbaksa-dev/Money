@@ -15,3 +15,36 @@
   .note-paper .wp-scroll{max-height:46dvh}
 }
 @media print{.note-paper{display:none!important}}
+
+/* 선택한 오답만 같은 문제지로 이어 풉니다. 원래 목록의 입력과 메모는 그대로 둡니다. */
+.nlist.np-revising>:not(.np-series),.np-series [hidden]{display:none!important}
+.np-series{grid-column:1/-1;min-width:0;scroll-margin-top:68px}
+.np-series .np-launch,.np-series header,.np-series .np-actions,.np-series .np-result{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.np-series .np-launch,.np-series header{padding:4px 14px;border-bottom:1px solid var(--line)}
+.np-series .np-launch span,.np-series header span{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.np-series .link{min-height:44px;font-size:14px;color:var(--acctx);font-weight:620}
+.np-series .np-launch button,.np-series header button,.np-series [data-np-next]{margin-inline-start:auto}
+.np-series header h2{font-size:18px;color:var(--ink);margin:0;line-height:1.35;overflow-wrap:anywhere}
+.np-series header h2:focus,.np-series .np-result p:focus{outline:0}
+.np-series .note-paper{margin:0;padding:8px 12px 0}
+.np-series .note-paper>div{margin:0}
+.np-series .note-paper .wp-scroll{height:clamp(176px,calc(100dvh - 410px),68dvh);max-height:720px}
+.np-series .np-session{padding:10px 14px 12px}
+.np-series fieldset{display:grid;gap:10px;border:none;padding:0;margin:0;min-width:0}
+.np-series .np-entry{display:flex;flex-wrap:wrap;gap:8px;min-width:0;justify-content:center}
+.np-series .np-entry span{flex-basis:100%;color:var(--ink2);font-size:14px;text-align:center}
+.np-series .np-entry input{width:100%;min-height:44px;max-width:240px;font-size:16px}
+.np-series [data-np-select]{min-height:44px;min-width:44px;font-weight:700;border-radius:24px;border:1px solid var(--line);color:var(--ink);padding:0 10px}
+.np-series [data-np-select][aria-pressed=true]{background:var(--accbtn);border-color:var(--accbtn);color:white}
+.np-series .np-actions{justify-content:space-between}
+.np-series .np-actions .link{color:var(--ink2)}
+.np-series .btn{min-width:108px;min-height:44px}
+.np-series .np-result p{margin:0;flex:1 1 260px;line-height:1.6;overflow-wrap:anywhere}
+.np-series .np-summary{font-size:18px;font-weight:700;margin:10px 0}
+.np-series .np-detail{color:var(--ink2);margin:6px 0 16px;font-size:14px}
+@media(min-width:720px){
+  .np-series fieldset{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .np-series .np-entry{justify-content:flex-start}
+  .np-series .note-paper .wp-scroll{height:clamp(230px,calc(100dvh - 340px),720px)}
+}
+@media print{.np-series{display:none!important}}

@@ -298,3 +298,17 @@ body.loupe:not(.haspaper) #app:has(>.watch-expanded) #omr:is([data-at=id],[data-
   body.loupe:not(.haspaper) #app #omr .omr-map{width:min(210px,calc(28dvh*var(--ar,1.3)))}
   body.loupe:not(.haspaper) #app #omr:is([data-pen],[data-at=id]) .omr-map{display:none}
 }
+
+/* 시험 시계에서 이어받은 한 교시의 과목과 시간 */
+#clock-grade{max-width:570px;margin:0 auto;padding:var(--stage-top,20px) 0 26px}
+#clock-form{display:grid;gap:15px;padding:clamp(18px,4vw,32px)}
+#clock-form .clock-subject,#clock-form dl div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#clock-form .clock-subject{color:var(--acctx)}
+#clock-form dl{display:grid;gap:10px;margin:0;border-block:1px solid var(--line);padding-block:18px}
+#clock-form dd{font-weight:700;margin:0;font-variant-numeric:tabular-nums}
+#clock-form p,#clock-form dt{color:var(--ink2);line-height:1.68;margin:0}
+#clock-form label{display:grid;gap:6px;font-size:15px}
+#clock-form #clock-issue{color:var(--bad)}
+#clock-confirm{margin-top:4px}
+#clock-cancel{background:transparent;color:var(--ink2)}
+#clock-return{width:100%;margin:8px 0 16px;white-space:normal}

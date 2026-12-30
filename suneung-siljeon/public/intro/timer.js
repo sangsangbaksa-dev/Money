@@ -1,5 +1,6 @@
 // 종이 시험 한 과목에 쓰는 공개 시계입니다. 회원 기록이나 개인 방송은 읽지 않습니다.
 import { SUBJECTS28, SUNEUNG_DAY28, clockMinutes } from '../js/domain/data.js';
+import { offerClock } from '../js/lib/paper-clock.js';
 import { watchParts } from '../js/widgets/watch.js';
 import { ac } from '../js/lib/noise.js';
 import { scriptFor } from '../js/lib/broadcast.js';
@@ -111,7 +112,8 @@ function remember(value) {
 }
 function finish(early) {
   if (!run) return;
-  const elapsed = run.elapsed;
+  const { elapsed, key, start: started } = run;
+  subject.value = key;
   run = null;
   clearInterval(tick);
   if (dialog.open) dialog.close();
@@ -122,6 +124,21 @@ function finish(early) {
   el('result').textContent = early ? '풀이 시간 ' + Math.floor(elapsed / 60) + '분 ' + elapsed % 60 + '초' : '필기구를 내려놓으세요.';
   el('quiet').hidden = !source;
   el('setup').href = './?practice=' + subject.value + '#setup';
+  const grade = el('grade-clock');
+  grade.disabled = false;
+  grade.hidden = el('grade-hint').hidden = elapsed < 1;
+  grade.textContent = '이 시험 채점하기';
+  grade.onclick = () => {
+    if (run || grade.disabled || document.body.dataset.phase !== 'done') return;
+    if (!offerClock(key, started, elapsed)) {
+      status('시험 시간을 이어받지 못했습니다. 이 탭의 저장 설정과 기기 시각을 확인해 주세요.');
+      return;
+    }
+    stopBell();
+    grade.disabled = true;
+    grade.textContent = '채점 화면으로 보냈습니다';
+    location.assign('./?practice=' + key + '&omr=paper28&grade=clock#setup');
+  };
   status('');
   if (!source) checkUpdate();
 }
@@ -155,7 +172,7 @@ function start(key, started, restore) {
   subject.value = key;
   const total = SUBJECTS28[key].min * 60, zero = clockMinutes(times(key).start) * 60;
   const script = scriptFor(key, 'y28').filter(c => ['start','w10','w5','end'].includes(c.id));
-  run = { total, zero, start:started, elapsed:-1, base:performance.now() - (Date.now() - started), cue:cueClock({},script,total) };
+  run = { key, total, zero, start:started, elapsed:-1, base:performance.now() - (Date.now() - started), cue:cueClock({},script,total) };
   phase('running', SUBJECTS28[key].name);
   showRemaining(false);
   enable(!restore && el('sound').checked);

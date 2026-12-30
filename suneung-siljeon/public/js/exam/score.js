@@ -25,6 +25,7 @@ const NAMES = ['6월 모평', '9월 모평', '수능 기출', '3월 학평', '�
 const LAYOUT_NAME = { sample28: '2028 예시', practice: '기출' };
 import { checkedGoals, startRun } from './session.js';
 import { hasNext } from './resume.js';
+import { mountClockReturn } from './clock-grade.js';
 import { bindDraftWarning, canStart, draftAtRisk, draftWarningMarkup, isCurrent, newRecordId, saveRun, rememberGradeRecovery, clearGradeRecovery } from './draft.js';
 import { bindCoach, coachCard } from './coach.js';
 import { bindReflect } from './reflect.js';
@@ -643,6 +644,7 @@ export function resultView(rec, fresh = false, basis = '') {
   $('#tocut')?.addEventListener('click', () => { const d = $('.rf-cut'); d.open = true; d.querySelector('summary').focus({ preventScroll: true }); d.scrollIntoView({ block: 'start' }); });
   $('#rplusx')?.addEventListener('click', () => { store.set(PLUS_HIDE, Date.now()); $('#rplus')?.remove(); });
   $('#tonotes')?.addEventListener('click', () => store.set('noteF', { st: 'open', s: '전체', u: '전체', r: rec.id })); // 방금 본 시험 오답만 펼쳐 보여요(복습일은 내일이라 '오늘 복습'엔 안 보여서)
+  mountClockReturn($('.nextstep'));
   $('#again')?.addEventListener('click', async e => {
     if (!isCurrent()) {
       go('setup');

@@ -44,6 +44,9 @@ body:not([data-phase=plan]) .hours{margin-top:18px;font-size:18px;color:var(--in
 #stop{border-color:var(--ink3)}
 #awake{margin-top:16px}
 #setup{display:inline-flex;align-items:center;min-height:44px}
+.after-clock{display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:10px}
+#grade-clock{clear:both}
+#grade-clock:disabled{background:var(--ink2)}
 dialog{margin:auto;width:min(390px,92vw);padding:24px;color:var(--ink);background:var(--page);border:0;border-radius:14px}
 dialog::backdrop{background:rgb(8 15 36/.52)}
 dialog h2{font-size:21px}

@@ -14,13 +14,20 @@ function readPractice() {
   const paper = !many && (omr === 'paper28' || omr === 'paper27');
   const sys = paper && omr === 'paper27' ? 'y27' : 'y28';
   const pdf = !many && omr === 'pdf';
-  return { pick, sys, many, paper, ...(pdf ? { pdf } : {}), start: many && (start === 'now' || validClock(start)) ? start : null };
+  const clock = paper && sys === 'y28' && p.get('grade') === 'clock';
+  return { pick, sys, many, paper, ...(pdf ? { pdf } : {}), ...(clock ? { clock } : {}), start: many && (start === 'now' || validClock(start)) ? start : null };
+}
+
+export function clockPractice() {
+  const p = readPractice();
+  return p?.clock ? p : null;
 }
 
 export function practiceLabel() {
   const p = readPractice();
   if (!p) return '';
   const name = p.many ? groups[p.pick] : SYSTEMS[p.sys].SUBJECTS[p.pick].name;
+  if (p.clock) return '2028 ' + name + ' 종이 시험 채점';
   return `${p.sys === 'y27' ? '2027' : '2028'} ${name}${p.paper ? ' 종이' : p.pdf ? ' PDF' : ''} 연습`;
 }
 
@@ -32,6 +39,7 @@ export function restorePractice() {
   url.searchParams.set('practice', initial.pick);
   if (initial.start) url.searchParams.set('start', initial.start);
   if (initial.paper) url.searchParams.set('omr', initial.sys === 'y27' ? 'paper27' : 'paper28');
+  if (initial.clock) url.searchParams.set('grade', 'clock');
   if (initial.pdf) url.searchParams.set('omr', 'pdf');
   history.replaceState(history.state, '', url);
 }
@@ -39,6 +47,7 @@ export function takePractice() {
   const p = readPractice();
   if (!p) return null;
   const url = new URL(location.href);
+  if (p.clock) url.searchParams.delete('grade');
   for (const key of ['start', 'omr', 'practice']) url.searchParams.delete(key);
   history.replaceState(history.state, '', url);
   return p;
