@@ -78,6 +78,9 @@ try {
     await page.setViewportSize({ width, height: 855 });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.equal(over, 0, `학원 안내 ${width}px에서 ${over}px 초과`);
+    const links = await page.locator('.hero .more a').evaluateAll(items => items.map(el =>
+      el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1));
+    assert.deepEqual(links, [true, true, true, true], '학원 체험 링크 ' + width + 'px');
   }
   assert.deepEqual(errors, []);
   console.log('PUBLIC SCALE OK · 최소 글자 28px, 시간표·상담표 18폭, 동작 멈춤 3폭, 학원 안내 7폭');
