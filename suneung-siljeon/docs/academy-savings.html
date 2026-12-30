@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>재시험지 제작 시간과 비용 비교 · 수능실전 운영자용</title>
+<link rel="stylesheet" href="academy-savings.css">
+<script defer src="academy-savings.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><b>수능실전</b> 학원 운영</div>
+    <nav aria-label="실측표 도구">
+      <a href="#results">결과 보기</a>
+      <button type="button" id="demo" disabled>가상 예시</button>
+      <button type="button" id="print" disabled>한 장 인쇄</button>
+    </nav>
+  </header>
+  <div class="title"><h1>재시험지 제작 시간과 비용 비교</h1><span id="mode">직접 입력</span></div>
+  <p id="inactive" role="alert">같은 폴더에 있는 계산 파일과 브라우저의 자바스크립트 설정을 확인하세요.</p>
+  <p class="lead">같은 반, 같은 문항으로 두 방식을 비교하세요. 무료 채점 도구나 계속 내야 할 요금은 절감액에 넣지 않습니다.</p>
+  <p id="sample" hidden>계산법을 보여 주는 가상 예시입니다. 실제 측정 결과나 판매 가격이 아닙니다.</p>
+  <div class="layout">
+    <form autocomplete="off" novalidate>
+      <section aria-labelledby="timing">
+        <h2 id="timing">한 반의 제작 시간 <small>단위 분</small></h2>
+        <p>준비부터 개인별 재시험지 인쇄와 대조까지 잽니다. 처음에는 설정과 영역 선택, 재사용할 때는 위치표 불러오기와 확인을 포함하세요.</p>
+        <p class="help">1분 30초는 1.5 또는 1:30으로 입력합니다. 생략한 단계는 0, 아직 재지 못한 시간은 빈칸으로 둡니다.</p>
+        <div class="runs">
+          <table class="timing">
+            <caption>첫 제작</caption>
+            <thead><tr><th scope="col">단계</th><th scope="col">평소</th><th scope="col">수능실전</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">준비</th>
+                <td><input id="first-old-0" data-kind="time" inputmode="decimal" aria-label="첫 제작 평소 준비 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="first-new-0" data-kind="time" inputmode="decimal" aria-label="첫 제작 수능실전 준비 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">공통 자료</th>
+                <td><input id="first-old-1" data-kind="time" inputmode="decimal" aria-label="첫 제작 평소 공통 자료 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="first-new-1" data-kind="time" inputmode="decimal" aria-label="첫 제작 수능실전 공통 자료 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">개인별 인쇄</th>
+                <td><input id="first-old-2" data-kind="time" inputmode="decimal" aria-label="첫 제작 평소 개인별 인쇄 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="first-new-2" data-kind="time" inputmode="decimal" aria-label="첫 제작 수능실전 개인별 인쇄 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">최종 확인</th>
+                <td><input id="first-old-3" data-kind="time" inputmode="decimal" aria-label="첫 제작 평소 최종 확인 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="first-new-3" data-kind="time" inputmode="decimal" aria-label="첫 제작 수능실전 최종 확인 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">한 반 합계</th><td id="first-old">—</td><td id="first-new">—</td></tr>
+              <tr><th scope="row">시간 차이</th><td colspan="2" id="first-diff">미측정</td></tr>
+            </tfoot>
+          </table>
+          <table class="timing">
+            <caption>같은 PDF 재사용</caption>
+            <thead><tr><th scope="col">단계</th><th scope="col">평소</th><th scope="col">수능실전</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">준비</th>
+                <td><input id="again-old-0" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 평소 준비 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="again-new-0" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 수능실전 준비 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">공통 자료</th>
+                <td><input id="again-old-1" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 평소 공통 자료 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="again-new-1" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 수능실전 공통 자료 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">개인별 인쇄</th>
+                <td><input id="again-old-2" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 평소 개인별 인쇄 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="again-new-2" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 수능실전 개인별 인쇄 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+              <tr><th scope="row">최종 확인</th>
+                <td><input id="again-old-3" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 평소 최종 확인 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+                <td><input id="again-new-3" data-kind="time" inputmode="decimal" aria-label="같은 PDF 재사용 수능실전 최종 확인 시간(분)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">한 반 합계</th><td id="again-old">—</td><td id="again-new">—</td></tr>
+              <tr><th scope="row">시간 차이</th><td colspan="2" id="again-diff">미측정</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+      <section aria-labelledby="cost">
+        <h2 id="cost">학원 한 곳의 월 비용 <small>세금 제외</small></h2>
+        <p>한 반의 작업을 한 번으로 셉니다. 월 횟수에는 첫 제작을 포함하고, 월정액은 반 수와 관계없이 한 번만 반영합니다.</p>
+        <div class="fields">
+          <label><span>월 제작 횟수</span>
+            <span class="entry"><input id="monthly" data-kind="count" inputmode="numeric" aria-label="월 제작 횟수(회)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span><span>회</span></span>
+          </label>
+          <label><span>교사 시간당 가치</span>
+            <span class="entry"><input id="hourly" data-kind="hourly" inputmode="numeric" aria-label="교사 시간당 가치(원)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span><span>원</span></span>
+          </label>
+          <label><span>비교할 새 도구의 월 비용</span>
+            <span class="entry"><input id="fee" data-kind="cost" inputmode="numeric" aria-label="비교할 새 도구의 월 비용(원)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span><span>원</span></span>
+          </label>
+          <label><span>반 1회당 추가 인쇄비</span>
+            <span class="entry"><input id="extra" data-kind="print" inputmode="numeric" aria-label="반 1회당 추가 인쇄비(원)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span><span>원</span></span>
+          </label>
+          <label><span>기존 요금 중단 시점</span>
+            <select id="start" autocomplete="off">
+              <option value="none">유지 또는 미확정</option>
+              <option value="first">첫 달부터</option>
+              <option value="again">둘째 달부터</option>
+            </select><span class="paper" aria-hidden="true">유지 또는 미확정</span>
+          </label>
+          <label id="cancel-row"><span>실제로 줄어드는 월정액</span>
+            <span class="entry"><input id="cancel" data-kind="cost" inputmode="numeric" aria-label="실제로 줄어드는 월정액(원)" autocomplete="off" spellcheck="false"><span class="paper" aria-hidden="true">—</span><span>원</span></span>
+          </label>
+        </div>
+        <p class="help">인쇄비는 평소보다 늘어난 종이·토너 비용만 적고, 추가 비용이 없으면 0을 입력하세요. 해지로 결제가 중단되는 월정액만 인정합니다.</p>
+        <p id="error" role="alert" hidden></p>
+      </section>
+    </form>
+    <aside id="results" aria-labelledby="comparison" tabindex="-1">
+      <h2 id="comparison">한 달 비교</h2>
+      <p id="period">첫 달에 한 번 새로 만들고 이후에는 같은 PDF를 다시 쓴다고 가정합니다.</p>
+      <table class="results">
+        <thead><tr><th scope="col">구분</th><th scope="col">첫 달</th><th scope="col">이후 매월</th></tr></thead>
+        <tbody>
+          <tr class="saved"><th scope="row">준비 시간</th><td id="first-saved">—</td><td id="again-saved">—</td></tr>
+          <tr class="value"><th scope="row">시간 가치</th><td id="first-value">—</td><td id="again-value">—</td></tr>
+          <tr class="fee"><th scope="row">새 월 이용료</th><td id="first-fee">—</td><td id="again-fee">—</td></tr>
+          <tr class="cancelled"><th scope="row">기존 요금 절감</th><td id="first-cancelled">—</td><td id="again-cancelled">—</td></tr>
+          <tr class="printCost"><th scope="row">추가 인쇄비</th><td id="first-printCost">—</td><td id="again-printCost">—</td></tr>
+          <tr class="outlay"><th scope="row">현금 지출</th><td id="first-outlay">—</td><td id="again-outlay">—</td></tr>
+          <tr class="breakEven"><th scope="row">필요 단축 시간</th><td id="first-breakEven">—</td><td id="again-breakEven">—</td></tr>
+          <tr class="net"><th scope="row">시간 가치 포함</th><td id="first-net">—</td><td id="again-net">—</td></tr>
+        </tbody>
+      </table>
+      <div class="feedback" role="status" aria-atomic="true">
+        <p id="guide">실측 시간과 비용을 입력하면 비교 결과가 표시됩니다.</p>
+        <button id="focus" type="button" hidden>다음 입력 항목</button>
+      </div>
+      <p class="method">현금 지출은 새 월 이용료와 추가 인쇄비에서 해지한 요금을 뺀 값입니다. 이 지출을 메우려면 얼마나 시간을 줄여야 하는지 분 단위로 올려 표시합니다.</p>
+      <p class="method">시간이 더 걸리면 그만큼의 가치를 차감합니다. 준비 시간이 줄어도 급여가 자동으로 줄지는 않습니다.</p>
+      <button type="button" class="mobile" id="print-result" disabled>한 장 인쇄</button>
+    </aside>
+  </div>
+  <footer>
+    <p>학원·학생 정보는 입력하지 않습니다. 입력값은 저장하거나 전송하지 않습니다.</p>
+    <p class="next"><a href="academy-pilot-check.html" target="_blank" rel="noopener">학원 도입 실측표</a>에서 정확성과 예산을 확인하고, <a href="academy-economics.html" target="_blank" rel="noopener">운영자 손익표</a>에서는 서비스 제공 비용을 따로 계산하세요.</p>
+    <p class="paper">학원 한 곳이 입력한 조건에 따른 비교입니다. 예산 승인이나 매출을 뜻하지 않습니다.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -504,3 +504,32 @@
 #acrd-seats li span:last-child{color:var(--ink2)}
 @media(max-width:560px){#acrd-seats li{grid-template-columns:6.4em minmax(0,1fr)}#acrd-seats li span:last-child{grid-column:2}}
 @media print{#acrd-personal{display:none!important}}
+
+/* 예시 반 3주차 복습지 */
+#acdemo-packet{margin:14px 0 20px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.acpacket-head,.acpacket-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.acpacket-head{justify-content:space-between;margin-bottom:10px}
+.acpacket-head h2{font-size:18px;margin:0}
+.acpacket-head span,#acdemo-packet p{font-size:14px;color:var(--ink2)}
+.acpacket-head b{color:var(--ink)}
+#acdemo-packet table{display:table;width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card);font-size:15px}
+#acdemo-packet :is(th,td){padding:7px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:normal}
+#acdemo-packet tr>:first-child{width:24%;text-align:center;color:var(--ink2)}
+#acdemo-packet tr>:last-child{width:46%;text-align:right}
+#acdemo-packet thead th{background:var(--soft);font-size:14px;font-weight:500;color:var(--ink2)}
+#acdemo-packet tbody th{font-weight:600}
+#acdemo-packet p{margin:7px 0 0}
+.acpacket-actions{margin-top:14px}
+.acpacket-actions :is(button,a){min-height:44px;white-space:normal;max-width:100%}
+.acpacket-actions a{display:inline-flex;align-items:center;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:var(--ink2)}
+#acdemo-packet .acpacket-status{color:var(--ink);font-weight:500}
+#acdemo-packet .acpacket-status:empty{display:none}
+@media(max-width:480px){
+  #acdemo-packet :is(th,td){padding:6px 4px}
+  #acdemo-packet thead th{font-size:13px}
+  #acdemo-packet tr>:first-child{width:26%}
+  #acdemo-packet tr>:last-child{width:48%}
+  .acpacket-actions{gap:0 12px}
+  .acpacket-actions button{flex:1 1 auto}
+}
+@media print{#acdemo-packet{display:none!important}}

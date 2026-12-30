@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="intro/page.css">
-<link rel="stylesheet" href="intro/timer.css?v=473">
-<script type="module" src="intro/timer.js?v=473"></script>
+<link rel="stylesheet" href="intro/timer.css?v=476">
+<script type="module" src="intro/timer.js?v=476"></script>
 </head>
 <body data-phase="plan">
 <a href="#main" class="skip">본문으로</a>
@@ -78,6 +78,10 @@
         <button class="text" id="quiet" type="button" hidden>종소리 끄기</button>
         <button class="action" id="grade-clock" type="button" aria-describedby="grade-hint">이 시험 채점하기</button>
         <p class="next" id="grade-hint">채점을 누르면 이 탭에 과목과 풀이 시간을 임시 저장합니다. 30분 안에 로그인해 답안이나 틀린 번호를 입력하세요.</p>
+        <details id="clock-review" hidden>
+          <summary>틀린 번호로 복습지 만들기</summary>
+          <div id="clock-picker"></div>
+        </details>
         <div class="after-clock">
           <button class="text" id="again" type="button">다시 연습</button>
           <a id="setup" data-app href="./#setup">모의고사 설정</a>

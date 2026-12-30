@@ -20,7 +20,10 @@ try {
   assert.ok(await page.locator('img').evaluate(el=>el.naturalWidth>0));
   const links=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>[a.href,a.target,a.rel]));
   const local=links.filter(([url])=>url.startsWith('file:'));
-  assert.equal(local.length,process.argv[2]?15:12);
+  assert.equal(local.length,process.argv[2]?18:14);
+  assert.ok(local.some(([url])=>url.endsWith('/academy-savings.html')));
+  assert.ok(local.some(([url])=>url.endsWith('/english-review.pdf')));
+  if (process.argv[2]) assert.ok(local.some(([url])=>url.endsWith('/academy-review.pdf')));
   assert.ok(local.some(([url])=>url.endsWith('/academy-pilot-check.html')));
   assert.ok(local.some(([url])=>url.endsWith('/academy-tracker.html')));
   await page.locator('.protocol > summary').click();

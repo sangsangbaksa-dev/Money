@@ -49,6 +49,24 @@ body:not([data-phase=plan]) .hours{margin-top:18px;font-size:18px;color:var(--in
 .after-clock{display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:10px}
 #grade-clock{clear:both}
 #grade-clock:disabled{background:var(--ink2)}
+#clock-review{margin-top:20px}
+#clock-review summary{font-size:16px;padding-block:15px}
+#clock-picker{padding-bottom:18px;font-size:15px;color:var(--ink2)}
+#clock-picker p{padding:0}
+.clock-selection{display:flex;gap:4px 8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:14px}
+#clock-clear{font-size:14px}
+#clock-numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#clock-numbers button,#clock-build{border:1px solid var(--line);border-radius:7px;font-variant-numeric:tabular-nums}
+#clock-numbers button[aria-pressed=true]{position:relative;background:var(--blue);border-color:var(--blue);color:white}
+#clock-numbers button[aria-pressed=true]::after{content:"";position:absolute;right:5px;top:6px;width:7px;height:4px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+#clock-numbers button:enabled:hover{border-color:var(--acc)}
+#clock-build{width:100%;min-height:48px;margin-top:14px;padding:7px 10px;border-color:var(--acc);color:var(--acc)}
+#clock-build:disabled{border-color:var(--line);color:var(--ink2);background:var(--soft);opacity:1}
+#clock-message:not(:empty){margin-top:10px;font-size:14px}
+@media(min-width:720px){
+  .desk:has(#clock-review[open]) .face{position:sticky;top:5vh;align-self:start}
+}
+@media print{#clock-review{display:none}}
 dialog{margin:auto;width:min(390px,92vw);padding:24px;color:var(--ink);background:var(--page);border:0;border-radius:14px}
 dialog::backdrop{background:rgb(8 15 36/.52)}
 dialog h2{font-size:21px}

@@ -11,6 +11,7 @@ import { mountRetestDraft } from './academy-retest-draft.js';
 import { parentListHtml, parentOne } from './academy-parent.js';
 import { demoScan } from './academy-demoscan.js';
 import { demoGrades, mountDemoKey } from './academy-demo-key.js';
+import { mountDemoPacket } from './academy-demo-packet.js';
 
 const TABS = [['book', '성적표'], ['parent', '학부모 리포트'], ['scan', '사진 채점']];
 
@@ -59,10 +60,11 @@ export function academyDemo(back, start = back) {
   const verify = start !== back && asked === 'key';
   let openKey = verify, answer = null, previous = null;
   const retake = start !== back && asked === 'retake';
+  const packet = start !== back && asked === 'packet' && location.hash === '#acdemo';
   const followup = start !== back && asked === 'followup';
   const requested = followup || (start !== back && TABS.some(([k]) => k === asked));
   const enter = () => {
-    if (requested || retake || verify) try {
+    if (requested || retake || verify || packet) try {
       const url = new URL(location.href);
       url.searchParams.delete('demo');
       history.replaceState(history.state, '', url);
@@ -155,6 +157,11 @@ export function academyDemo(back, start = back) {
     });
   };
   show(requested && !followup ? asked : 'book', null, followup);
+  // 원래 예시 반에서 한 번만 엽니다. 정답을 고치거나 다른 탭에서 돌아오면 그때의 성적표를 유지합니다.
+  if (packet) {
+    session.leave = mountDemoPacket($('#acdemo'), d, d.data);
+    $('[data-demotab="book"]').onclick = () => show('book', '[data-demotab="book"]');
+  }
   // 재시험 체험 링크로 처음 들어왔을 때만 펼칩니다. 문항 선택과 인쇄는 선생님이 직접 합니다.
   const draft = retake && $('#acrd');
   if (draft) {

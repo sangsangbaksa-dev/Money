@@ -10,7 +10,7 @@ body.clip-active{overflow:hidden}
   word-break:keep-all;overflow-wrap:anywhere;
 }
 #clip-sheet::backdrop{background:rgb(8 17 37 / .58)}
-#clip-sheet:has(:is(#clip-gate,#clip-leave):not([hidden])){width:min(520px,94vw)}
+#clip-sheet:has(:is(#clip-gate,#clip-leave):not([hidden])){width:min(520px,94vw);height:fit-content}
 #clip-sheet [hidden]{display:none!important}
 #clip-sheet h2,#clip-sheet h3,#clip-sheet p{margin:0;color:inherit;line-height:1.5}
 #clip-sheet h2{font-size:20px;letter-spacing:-.035em}

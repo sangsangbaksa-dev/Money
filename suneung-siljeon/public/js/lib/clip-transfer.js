@@ -36,12 +36,27 @@ function download(blob) {
   finally { setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 }
 
-export function clipTransfer(el, basket, { book, begin, complete, available, valid, received }) {
+export function clipTransfer(el, basket, { book, begin, complete, available, valid, picker, chooseMissing }) {
   const status = el('map-status'), file = el('map-file');
   function note(text, error = false) {
     status.toggleAttribute('data-error', error);
     status.textContent = text;
     if (text) status.scrollIntoView({ block: 'nearest' });
+  }
+  function received() {
+    // 아직 담지 않은 수동 선택이 있으면 사용자가 작업하던 쪽과 번호를 그대로 둡니다.
+    if (picker.value() && !picker.suggested()) return;
+    picker.reset();
+    if (chooseMissing) {
+      const next = basket.missing()[0];
+      if (next) chooseMissing(next);
+      return;
+    }
+    const used = new Set(basket.positions().map(row => row.number));
+    const question = el('question');
+    let n = /^\d{1,4}$/.test(question.value) ? Number(question.value) || 1 : 1;
+    while (used.has(n)) n = n === 9999 ? 1 : n + 1;
+    question.value = n;
   }
   async function run(source) {
     if (!available() || !book()) return;
@@ -67,6 +82,7 @@ export function clipTransfer(el, basket, { book, begin, complete, available, val
       note(plan.count + '문제를 담았습니다. ' +
         (plan.skipped ? '새로 담지 않은 번호는 ' + plan.skipped + '개입니다. ' : '') +
         '인쇄 전에 원문 번호와 범위를 확인하세요.');
+      return true;
     } catch (e) {
       if (valid(job)) note(e instanceof ClipError ? e.message : '위치표를 처리하지 못했습니다. 다시 시도해 주세요.', true);
     } finally { complete(job); }
@@ -78,4 +94,5 @@ export function clipTransfer(el, basket, { book, begin, complete, available, val
     file.value = '';
     if (chosen) run(chosen);
   };
+  return run;
 }

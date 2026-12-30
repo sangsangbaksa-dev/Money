@@ -11,7 +11,7 @@ const parse = text => /^\d{1,5}$/.test(text.trim()) ? Number(text) : NaN;
 const destroy = task => { try { task?.destroy().catch(() => {}); } catch {} };
 
 // 연결된 시험은 원문 번호와 쪽만 사용합니다. 답·점수·이름은 편집기로 가져오지 않습니다.
-export function openClipSheet({ mode = 'study', questions = [], paper, file, personal, current = () => true } = {}) {
+export function openClipSheet({ mode = 'study', questions = [], paper, file, personal, example, current = () => true } = {}) {
   if (!['study', 'class'].includes(mode) || !Array.isArray(questions) || questions.length > 25 ||
       (mode === 'class' && !questions.length) || questions.some(q => !integer(q?.number, 9999) ||
         (q.page != null && !integer(q.page, 99999))) || new Set(questions.map(q => q.number)).size !== questions.length) {
@@ -20,6 +20,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
   if (document.querySelector('#clip-sheet') || !current()) throw new ClipError('이미 열려 있는 편집기를 확인해 주세요.');
   const linked = !!paper, fixed = !!questions.length, dialog = clipDialog(mode, fixed);
   const el = id => dialog.querySelector('#clip-' + id);
+  if (mode === 'class' && personal?.length) el('heading').textContent = '재시험지와 개인 복습지';
   const question = el('question'), input = el('page-no');
   const pages = new Map(questions.map(q => [q.number, q.page]));
   const label = n => n + '번' + (pages.get(n) ? ' · ' + pages.get(n) + '쪽' : '');
@@ -149,6 +150,13 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       complete(job);
       el('search-hint').textContent = !pages.get(target) && book.numPages > 32 ? '33쪽 이상인 PDF에서는 현재 쪽만 찾습니다.' : '';
       if (source) el('zone').focus({ preventScroll: true });
+      if (source && mode === 'class' && example) {
+        const map = example;
+        example = null;
+        if (await transfer(map) && live() && basket.ready()) await review(true);
+        else if (live() && state === 'edit' && !pending) el('map').open = true;
+        return;
+      }
       if (proposed) picker.suggest(proposed, target);
       else if (fixed && pages.get(target) === page) offer(target);
     } catch (e) {
@@ -196,23 +204,10 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
     message('');
     if (wanted) offer(n);
   }
-  clipTransfer(el, basket, {
+  const transfer = clipTransfer(el, basket, {
     book: () => book, begin, complete, available: () => live() && state === 'edit' && !pending,
     valid: job => live() && pending === job && state === 'edit',
-    received() {
-      if (picker.value() && !picker.suggested()) return;
-      picker.reset();
-      if (fixed) {
-        const next = basket.missing()[0];
-        if (next) select(next);
-      } else {
-        const used = new Set(basket.positions().map(row => row.number));
-        let n = parse(question.value);
-        if (!integer(n, 9999)) n = 1;
-        while (used.has(n)) n = n === 9999 ? 1 : n + 1;
-        question.value = n;
-      }
-    }
+    picker, chooseMissing: fixed ? select : null
   });
   if (fixed) question.onchange = () => select(+question.value);
   else question.oninput = () => { if (picker.suggested()) picker.reset(); message(''); };
@@ -238,7 +233,8 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       if (job === pending && live()) fail(e, '선택 영역을 담지 못했습니다. 다시 시도해 주세요.');
     } finally { complete(job); }
   };
-  el('review').onclick = async () => {
+  el('review').onclick = () => review(false);
+  async function review(sample) {
     if (!live() || pending || state !== 'edit' || !basket.ready()) return;
     const job = begin('시험지를 준비하고 있습니다.');
     try {
@@ -246,7 +242,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       if (!live() || job !== pending) return;
       show('output');
       preview = composeCuts(el('preview'), basket.ordered(), {
-        mode, personal: mode === 'class' ? personal : undefined, current: () => live() && state === 'output'
+        mode, example: sample, personal: mode === 'class' ? personal : undefined, current: () => live() && state === 'output'
       });
       el('back').focus({ preventScroll: true });
     } catch (e) {
@@ -256,7 +252,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
         fail(e, '미리보기를 열지 못했습니다. 담은 내용은 남아 있으니 다시 시도해 주세요.');
       }
     } finally { complete(job); }
-  };
+  }
   el('back').onclick = () => {
     disposePreview();
     show('edit');

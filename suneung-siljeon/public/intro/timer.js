@@ -13,12 +13,13 @@ import { publicPage } from './public-page.js';
 const el = id => document.getElementById(id);
 const valid = key => typeof key === 'string' && Object.hasOwn(SUBJECTS28, key);
 const subject = el('subject'), watch = el('watch'), dialog = el('finish');
+const review = el('clock-review');
 const times = key => SUNEUNG_DAY28.find(item => item.key === key) || SUBJECTS28[key];
 const two = n => String(n).padStart(2, '0');
 const span = sec => Math.floor(sec / 60) + ':' + two(sec % 60);
 const status = text => { el('status').textContent = text; };
-let run, tick, source, gain, ctx, sound = false;
-const checkUpdate = publicPage(() => !!(run || source || roomActive()));
+let run, tick, source, gain, ctx, reviewJob, sound = false;
+const checkUpdate = publicPage(() => !!(run || source || roomActive() || review?.open || review?.querySelector('[aria-pressed=true]')));
 watch.innerHTML = watchParts('guest-');
 for (const [key, spec] of Object.entries(SUBJECTS28)) {
   subject.add(new Option(spec.period + '교시  ' + spec.name, key));
@@ -32,6 +33,8 @@ function paint(time) {
   watch.setAttribute('aria-label', '시험 시각 ' + Math.floor(time / 3600) + '시 ' + Math.floor(time / 60) % 60 + '분');
 }
 function phase(name, title, focus = true) {
+  clearReview();
+  if (review) review.hidden = true;
   document.body.dataset.phase = name;
   el('title').textContent = title;
   el('plan').hidden = el('options').hidden = name !== 'plan';
@@ -49,6 +52,36 @@ function phase(name, title, focus = true) {
     el('title').focus({preventScroll:true});
     window.scrollTo(0, 0);
   }
+}
+
+// 시계와 채점은 복습지 기능을 불러오지 못해도 그대로 쓸 수 있어야 합니다.
+function clearReview() {
+  if (!review) return;
+  const job = reviewJob;
+  reviewJob = null;
+  job?.dispose?.();
+  review.open = false;
+  el('clock-picker').replaceChildren();
+}
+if (review) {
+  review.ontoggle = async () => {
+    if (!review.open) return checkUpdate();
+    if (review.hidden || reviewJob || run || el('grade-clock').disabled) return;
+    const key = subject.value, picker = el('clock-picker'), job = reviewJob = {};
+    const current = () => reviewJob === job && subject.value === key && !run &&
+      document.body.dataset.phase === 'done' && !el('grade-clock').disabled;
+    try {
+      picker.textContent = '문항 번호를 불러오고 있습니다.';
+      const { clockReview } = await import('./timer-review.js');
+      if (current()) job.dispose = clockReview(picker, SUBJECTS28[key], current);
+    } catch {
+      if (!current()) return;
+      reviewJob = null;
+      picker.textContent = '번호 선택란을 열지 못했습니다. 아래 ‘오답 시험지’에서 문제를 직접 고를 수 있습니다.';
+    }
+  };
+  for (const name of ['pagehide', 'md-user', 'md-wipe']) addEventListener(name, clearReview);
+  addEventListener('storage', e => { if (e.key === null || e.key === 'md.owner') clearReview(); });
 }
 function stopBell() {
   if (source) {
@@ -131,6 +164,7 @@ function finish(early) {
   const grade = el('grade-clock');
   grade.disabled = false;
   grade.hidden = el('grade-hint').hidden = elapsed < 1;
+  if (review) review.hidden = elapsed < 1;
   grade.textContent = '이 시험 채점하기';
   grade.onclick = () => {
     if (run || grade.disabled || document.body.dataset.phase !== 'done') return;
@@ -140,6 +174,7 @@ function finish(early) {
     }
     stopBell();
     grade.disabled = true;
+    clearReview();
     grade.textContent = '채점 화면으로 보냈습니다';
     location.assign('./?practice=' + key + '&omr=paper28&grade=clock#setup');
   };

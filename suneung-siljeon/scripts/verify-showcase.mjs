@@ -12,12 +12,17 @@ const start = '시작.html';
 const links = new Map([
   ['학원체험.html', /학원|사진채점|학부모/],
   ['수학체험.html', /수학|6문제/],
+  ['영어원문.pdf', /영어원문/],
+  ['개인복습지.pdf', /오답복습지/],
   ['채점비교표.pdf', /비교표|일주일/],
   ['시범안내.pdf', /시범|한달/],
   ['수학문제지.pdf', /문제지|시험지/],
   ['수학정답과해설.pdf', /정답|해설/]
 ]);
 const pages = new Map([
+  ['영어원문.pdf', [/3주차영어독해.*8\..*13\..*18\./]],
+  ['개인복습지.pdf', [/배부번호1원문18번/, /배부번호2원문13번.*원문18번/, /배부번호3원문8번/,
+    /배부번호4원문8번.*원문13번.*원문18번/, /배부번호6원문8번.*원문13번.*원문18번/, /배부번호8원문13번.*원문18번/]],
   ['채점비교표.pdf', [/일주일채점비교표/]],
   ['시범안내.pdf', [/시범운영안내/, /한달기록표/]],
   ['수학문제지.pdf', [/공통수학미니모의고사.*1번부터4번까지/, /5번과6번은정수/]],
@@ -25,7 +30,7 @@ const pages = new Map([
 ]);
 const expected = [start, ...links.keys()];
 const entries = readdirSync(root, { withFileTypes: true });
-assert.deepEqual(entries.map(e => e.name).sort(), [...expected].sort(), '전달용 폴더에는 지정 파일 7개만 허용');
+assert.deepEqual(entries.map(e => e.name).sort(), [...expected].sort(), '전달용 폴더에는 지정 파일 9개만 허용');
 assert.ok(entries.every(e => e.isFile() && !e.isSymbolicLink()), '바로가기나 하위 디렉터리 포함');
 const address = name => pathToFileURL(join(root, name)).href;
 const allowed = new Map(expected.map(name => [address(name), name]));
@@ -140,7 +145,7 @@ async function examine(page, name) {
 
 async function checkLinks(page) {
   const anchors = page.getByRole('link');
-  assert.equal(await anchors.count(), links.size, '접근 가능한 링크 여섯 개 필요');
+  assert.equal(await anchors.count(), links.size, '접근 가능한 링크 여덟 개 필요');
   const seen = new Set();
   for (const a of await anchors.all()) {
     const name = allowed.get(await a.evaluate(el => el.href));
@@ -227,5 +232,5 @@ try {
   await inspectScreens(browser, 28);
   await inspectPrint(browser);
   assert.deepEqual([...issues], [], '학원 전달용 자료 확인 필요');
-  console.log('SHOWCASE OK · 단독 파일 7개 · 상대 링크 6개 · 오프라인 화면 3종 × 너비 4종 × 글자 2종 · PDF 4종 6쪽');
+  console.log('SHOWCASE OK · 단독 파일 9개 · 상대 링크 8개 · 오프라인 화면 3종 × 너비 4종 × 글자 2종 · PDF 6종 13쪽');
 } finally { await browser.close(); }

@@ -6,14 +6,15 @@ import { createRequire } from 'node:module';
 import { join, resolve, dirname } from 'node:path';
 import assert from 'node:assert/strict';
 import { buildAcademy } from './academy-portable.mjs';
+import { packetExample } from './academy-review-pdf.mjs';
 import { buildPractice } from './student-portable.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
-const docs = ['academy-proposal','academy-economics','academy-pilot-check','academy-tracker','ai-cost','ai-totals','contact-prep','hosting-cost'].flatMap(n =>
+const docs = ['academy-proposal','academy-economics','academy-savings','academy-pilot-check','academy-tracker','ai-cost','ai-totals','contact-prep','hosting-cost'].flatMap(n =>
   ['html','css','js'].map(ext => 'docs/' + n + '.' + ext));
 const files = [
   ...docs, 'docs/academy-start.css', 'docs/academy-week.html', 'docs/academy-week.css',
-  'public/handouts/math-practice.pdf', 'public/handouts/math-key.pdf', 'public/icons/lockup.svg',
+  'public/handouts/english-review.pdf', 'public/handouts/math-practice.pdf', 'public/handouts/math-key.pdf', 'public/icons/lockup.svg',
 ];
 export async function assemble(target) {
   // 기존 운영 기록이나 인쇄물을 덮어쓰지 않는다.
@@ -34,11 +35,14 @@ export async function assemble(target) {
     .replace(/((?:href|src)=")((?:academy-|ai-cost|ai-totals|contact-prep|hosting-cost)[^"]+)/g,'$1docs/$2')
     .replace(/<li class="demo-guide">[^<]*<\/li>/,`<li><a href="학원체험.html" target="_blank" rel="noopener noreferrer">가상 답안지 3장과 학부모 리포트<span>학원체험.html</span></a></li>
         <li><a href="수학체험.html" target="_blank" rel="noopener noreferrer">학생용 공통수학 6문제<span>수학체험.html</span></a></li>`)
+    .replace('영어 3주차 원문 3문제<span>PDF · 1쪽</span></a></li>',
+      '영어 3주차 원문 3문제<span>PDF · 1쪽</span></a></li>\n        <li><a href="docs/academy-review.pdf">학생별 오답 복습지 6명분<span>PDF · 6쪽</span></a></li>')
     .replace('docs/academy-week.html">선생님용 일주일 비교표<span>인쇄용','docs/academy-week.pdf">선생님용 일주일 비교표<span>PDF · 1쪽')
     .replace('직접 입력</span></a></li>', '직접 입력</span></a></li>\n        <li><a href="docs/academy-trial.pdf">시범 자료 인쇄하기<span>PDF · 2쪽</span></a></li>');
   await writeFile(join(out,'시작.html'),start,{flag:'wx'});
   const browser = await createRequire(import.meta.url)('playwright').chromium.launch();
   try {
+    await writeFile(join(destination, 'academy-review.pdf'), await packetExample(browser), { flag:'wx' });
     const page = await browser.newPage({locale:'ko-KR',offline:true});
     const issues = [];
     page.on('request',r=>{if(!/^(file|data|blob):/.test(r.url()))issues.push('네트워크 요청');});
@@ -55,7 +59,9 @@ export async function assemble(target) {
     await page.goto(new URL('시작.html',root).href);
     const links = await page.locator('a').evaluateAll(els=>els.map(a=>a.href));
     const local = links.filter(x=>x.startsWith(root));
-    assert.equal(local.length,15);
+    assert.equal(local.length,18);
+    assert.ok(local.some(x=>x.endsWith('/docs/academy-review.pdf')));
+    assert.ok(local.some(x=>x.endsWith('/docs/academy-savings.html')));
     assert.ok(local.some(x=>x.endsWith('/docs/academy-pilot-check.html')));
     assert.ok(local.some(x=>x.endsWith('/docs/academy-tracker.html')));
     assert.ok(!links.some(x=>x.includes('suneungsiljeon.vercel.app')));
@@ -72,7 +78,7 @@ export async function assemble(target) {
     }
     assert.deepEqual(issues,[]);
   } finally {await browser.close();}
-  console.log('ACADEMY BUNDLE OK · 시작.html · 독립 시연 2개 · 도구 9개 · 인쇄 파일 4개');
+  console.log('ACADEMY BUNDLE OK · 시작.html · 독립 시연 2개 · 도구 10개 · 인쇄 파일 6개');
 }
 
 if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

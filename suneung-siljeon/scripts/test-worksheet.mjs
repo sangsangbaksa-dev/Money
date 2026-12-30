@@ -58,8 +58,15 @@ async function worksheet(width, colorScheme) {
     assert.deepEqual(overflow, [], width + 'px 가로 넘침');
   };
   const stored = () => page.evaluate(() => [localStorage.length, sessionStorage.length, window.images.size]);
+  const compactDialog = async () => {
+    const size = await $('#clip-sheet').evaluate(el => [
+      el.getBoundingClientRect().height, el.querySelector('.clip-stack').getBoundingClientRect().height
+    ]);
+    assert.ok(size[0] <= size[1] + 4, '선택·닫기 창의 빈 공간 ' + width + 'px · ' + size);
+    await fits();
+  };
   const close = async () => {
-    await click('#clip-close'); await click('#clip-stay');
+    await click('#clip-close'); await compactDialog(); await click('#clip-stay');
     await page.keyboard.press('Escape'); await click('#clip-end');
     await $('#clip-sheet').waitFor({ state: 'detached' });
     assert.deepEqual(await stored(), [0, 0, 0]);
@@ -73,6 +80,13 @@ async function worksheet(width, colorScheme) {
     await $('#ws-open:enabled').waitFor();
     await fits();
     assert.ok(!requests.some(p => /vendor|handouts|clip-locate|clip-print\.js/.test(p)));
+
+    await page.evaluate(async () => {
+      const { openClipSheet } = await import('/js/lib/clip-sheet.js');
+      openClipSheet({ questions: [{ number: 2 }, { number: 5 }] });
+    });
+    await $('#clip-open').waitFor(); await compactDialog();
+    await click('#clip-close'); await $('#clip-sheet').waitFor({ state: 'detached' });
 
     // 예시를 고르기 전에는 PDF 파일이나 판독기를 받지 않습니다.
     await click('#ws-example');

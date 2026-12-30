@@ -11,6 +11,7 @@
 #clip-recipients{flex-basis:100%;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 #clip-recipients strong{display:block;margin-bottom:3px;font-weight:650;font-variant-numeric:tabular-nums}
 #clip-preview :is(.clip-print-tools,.clip-print-nav){display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#clip-preview #clip-reduce{flex-basis:100%;margin:0;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 #clip-preview .clip-print-tools{margin-top:8px}
 #clip-preview .clip-print-status{margin:0;font-weight:650;font-size:16px;line-height:1.5;word-break:keep-all}
 #clip-preview #clip-print{min-height:44px;max-width:100%;padding:10px 16px;border:0;border-radius:9px;color:white;background:var(--accbtn,#244ecb);font-size:15px;font-weight:650;cursor:pointer}

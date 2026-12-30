@@ -15,12 +15,14 @@ for (const item of readdirSync(root, { recursive:true, withFileTypes:true })) {
 const demos = ['학원체험.html','수학체험.html'];
 const pdfs = [...files.keys()].filter(n => /\.pdf$/i.test(n));
 for (const name of ['시작.html', ...demos, 'docs/academy-trial.pdf','docs/academy-week.pdf',
+  'public/handouts/english-review.pdf','docs/academy-review.pdf',
+  'docs/academy-savings.html','docs/academy-savings.css','docs/academy-savings.js',
   'docs/academy-pilot-check.html','docs/academy-pilot-check.css','docs/academy-pilot-check.js',
   'docs/academy-tracker.html','docs/academy-tracker.css','docs/academy-tracker.js',
   'public/handouts/math-key.pdf','public/handouts/math-practice.pdf']) {
   if (!files.has(name)) issues.add(name + ' · 누락');
 }
-if (pdfs.length !== 4) issues.add('인쇄물 4종 필요');
+if (pdfs.length !== 6) issues.add('인쇄물 6종 필요');
 
 // 운영 문서의 외부 참고 링크는 열지 않는다. 시연 파일은 자체 내용과 문서 내 이동만 허용한다.
 function references(source) {

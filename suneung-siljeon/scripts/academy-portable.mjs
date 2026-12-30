@@ -12,6 +12,8 @@ const offline = {
   'lib/account-task': 'export const accountGuard=()=>()=>false;',
   'views/photo': 'export const fileKeys=()=>{};',
   'views/academy-paste': 'export const draftOf=()=>({scan:[]}),keepDraft=()=>{};',
+  // 파일로 여는 체험에는 원문과 6명분 출력 예시를 별도 PDF로 제공합니다.
+  'views/academy-demo-packet': 'export const mountDemoPacket=()=>{};',
   'views/academy-clip': 'export const wireAcademyClip=()=>{};',
 };
 

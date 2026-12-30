@@ -31,7 +31,7 @@ function field(box, id, label, items) {
 }
 
 // 현재 묶음 외에는 그림을 배치하지 않는다. 배부 번호가 실제로 연속한다고 가정하지 않는다.
-export function printSettings(view, groups, personal, changed) {
+export function printSettings(view, groups, personal, changed, example) {
   const rows = verify(personal, groups), batch = 10;
   const box = document.createElement('fieldset');
   box.className = 'clip-print-settings';
@@ -84,6 +84,12 @@ export function printSettings(view, groups, personal, changed) {
     recipients.append('틀린 문제만 모았습니다. 채점할 때는 공통 재시험지를 사용하세요.');
     changed({ compact, selected });
   }
+  // 예시 반에서 개인 복습지 미리보기를 직접 누른 경우에만 시작할 때 묶음을 펼칩니다.
+  if (kind && example) {
+    kind.value = 'personal';
+    scope.value = 'batch';
+    margin.value = 'compact';
+  }
   if (kind) fill();
   box.onchange = event => {
     if (event.target === scope || event.target === kind) {
@@ -92,5 +98,20 @@ export function printSettings(view, groups, personal, changed) {
     }
     apply();
   };
-  return { box, key, apply };
+  const reduce = document.createElement('button');
+  reduce.id = 'clip-reduce';
+  reduce.type = 'button';
+  reduce.className = 'clip-link';
+  reduce.hidden = true;
+  box.append(reduce);
+  reduce.onclick = () => {
+    if (reduce.hidden || margin.value !== 'normal') return;
+    margin.value = 'compact';
+    margin.focus({ preventScroll: true });
+    apply();
+  };
+  return { box, key, apply, saving(count) {
+    reduce.hidden = !(count > 0);
+    reduce.textContent = count > 0 ? '여백을 좁혀 ' + count + '쪽 줄이기' : '';
+  } };
 }
