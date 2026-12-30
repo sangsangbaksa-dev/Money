@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>개인 복습 결과 확인 | 다시 틀린 문항으로 복습지 인쇄 · 수능실전</title>
+<meta name="description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 학생별로 다시 틀린 원문만 모아 인쇄하세요.">
+<link rel="canonical" href="https://suneungsiljeon.vercel.app/return.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수능실전">
+<meta property="og:title" content="개인 복습 결과 확인 · 수능실전">
+<meta property="og:description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 학생별로 다시 틀린 원문만 모아 인쇄하세요.">
+<meta property="og:url" content="https://suneungsiljeon.vercel.app/return.html">
+<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="답안지와 사인펜, 손목시계가 놓인 시험 책상">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="intro/packets.css">
+<link rel="stylesheet" href="intro/return-report.css">
+<link rel="stylesheet" href="intro/return.css">
+<link rel="stylesheet" href="css/clip-sheet.css">
+<link rel="stylesheet" href="css/clip-print.css">
+<script type="module" src="intro/return.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">본문으로</a>
+<header><div class="wrap top">
+  <a class="logo" href="intro.html"><img src="icons/logo.svg" alt="" width="32" height="32">수능실전</a>
+  <a class="link" href="academy.html">학원용 안내</a>
+</div></header>
+<main class="wrap" id="main">
+  <div class="pk-title">
+    <h1>개인 복습 결과 확인</h1>
+    <p>지난 수업에 나눠 준 문제 중 무엇을 고쳤고 무엇을 다시 틀렸는지 확인하세요.</p>
+  </div>
+  <div class="pk-desk" id="rf-work">
+    <section class="pk-entry" aria-labelledby="rf-title">
+      <h2 id="rf-title">지난 수업 배부표</h2>
+      <div id="rf-start">
+        <p>학생별 복습지를 만들 때 저장한 배부표 파일을 여세요. 이름과 점수를 입력할 필요가 없습니다.</p>
+        <div class="pk-actions">
+          <button class="btn" type="button" id="rf-open" disabled>배부표 파일 열기</button>
+          <input type="file" id="rf-file" accept="application/json,.json" autocomplete="off" hidden>
+          <button class="link" type="button" id="rf-example" disabled>예시로 확인하기</button>
+        </div>
+        <p class="pk-footnote">파일과 답안은 이 기기에서만 처리합니다. 창을 닫으면 입력한 내용은 사라집니다.</p>
+        <p><a href="packets.html" class="link">처음 복습지를 만든다면</a></p>
+      </div>
+      <div id="rf-form" hidden>
+        <label for="rf-input">배부 번호와 다시 틀린 원문 번호</label>
+        <p id="rf-help">한 줄에 한 명씩 입력하세요. 배부 번호를 먼저 적고, 모두 맞혔다면 번호 뒤에 붙임표(-)를 쓰세요. 아직 확인하지 않은 학생은 줄을 비워 두세요.</p>
+        <textarea id="rf-input" rows="5" autocomplete="off" spellcheck="false" aria-describedby="rf-help rf-error" placeholder="1    18&#10;2    -"></textarea>
+        <label id="rf-consent"><input type="checkbox" id="rf-match" autocomplete="off">배부표와 복습지가 같은 수업 자료인지 확인했습니다.</label>
+        <div class="pk-actions">
+          <button id="rf-check" class="btn" type="button">결과 확인</button>
+          <button id="rf-reset" class="link" type="button">처음으로</button>
+        </div>
+      </div>
+      <p id="rf-error" role="alert"></p>
+      <noscript>확인표를 만들려면 자바스크립트를 켜 주세요.</noscript>
+    </section>
+    <section class="pk-result" aria-labelledby="rf-side">
+      <h2 id="rf-side">입력 예시</h2>
+      <div id="rf-blank">
+        <dl>
+          <div><dt>1　18</dt><dd>배부 번호 1번 학생은 원문 18번을 다시 틀렸습니다.</dd></div>
+          <div><dt>2　-</dt><dd>2번 학생은 받은 문제를 모두 맞혔습니다.</dd></div>
+          <div><dt>입력하지 않음</dt><dd>결과를 받지 못한 학생은 미확인으로 남습니다.</dd></div>
+        </dl>
+        <p>이번 복습은 원래 시험의 답안과 성적에 반영되지 않습니다.</p>
+      </div>
+      <div id="rf-origin" hidden>
+        <p id="rf-tally"></p>
+        <div tabindex="0" role="region" aria-labelledby="rf-side" class="rf-table">
+          <table><thead><tr><th scope="col">배부 번호</th><th scope="col">나눠 준 원문 번호</th></tr></thead><tbody id="rf-seats"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="rf-results" hidden>
+    <div class="rf-bar">
+      <h2 id="rf-heading" tabindex="-1">복습 확인표</h2>
+      <div class="pk-actions">
+        <button class="link" type="button" id="rf-edit">입력 수정</button>
+        <button class="link" type="button" id="rf-print">확인표 인쇄</button>
+      </div>
+    </div>
+    <div id="rf-report"></div>
+    <div id="rf-again">
+      <div class="pk-actions">
+        <button class="btn" id="rf-paper" type="button" aria-haspopup="dialog">다시 틀린 문제로 복습지 만들기</button>
+        <button class="link" type="button" id="rf-save">다음 수업용 배부표 저장</button>
+      </div>
+      <p class="pk-footnote">다시 틀린 문제만 담습니다. 저장한 배부표에는 배부 번호와 오답 번호가 들어 있으니 선생님만 보관하세요.</p>
+    </div>
+    <p id="rf-status" role="status"></p>
+    <p id="rf-print-help" hidden>인쇄 창이 열리지 않으면 이 주소를 Safari나 Chrome에서 열어 주세요.</p>
+  </div>
+  <nav class="pk-more" aria-label="관련 도구">
+    <a href="packets.html">학생별 복습지 만들기</a>
+    <a href="./?demo=followup#acdemo">반 전체 재시험 비교</a>
+  </nav>
+</main>
+</body>
+</html>

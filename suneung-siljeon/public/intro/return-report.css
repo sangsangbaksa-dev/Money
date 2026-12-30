@@ -1,0 +1,46 @@
+/* 복습 확인표. 인쇄할 때는 화면의 표 전체를 한 열로 이어서 출력한다. */
+#rf-report{font-size:15px;line-height:1.56;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rr-summary,.rr-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));column-gap:clamp(18px,3vw,38px)}
+.rr-summary{border-block:1px solid var(--line);padding:14px 0;gap:10px clamp(18px,3vw,38px)}
+.rr-summary strong{display:block;font-size:17px;color:var(--acc);font-weight:710}
+.rr-summary span{display:block;margin-top:2px;color:var(--ink2)}
+.rr-lists{row-gap:22px;margin-top:21px;align-items:start}
+.rr-scroll{max-height:clamp(210px,56vh,490px);overflow:auto}
+.rr-scroll table{width:100%;border-spacing:0;table-layout:fixed;text-align:left}
+.rr-scroll caption{font-size:17px;line-height:1.5;font-weight:690;text-align:left;padding-bottom:9px}
+.rr-scroll :is(th,td){vertical-align:top;padding:10px 7px;border-bottom:1px solid var(--line)}
+.rr-scroll th{font-weight:650}
+.rr-scroll thead th{position:sticky;top:0;background:var(--soft);color:var(--ink2);font-size:14px;border-top:1.5px solid var(--ink)}
+.rr-students thead th:first-child{width:20%}
+.rr-students thead th:nth-child(2){width:17%}
+.rr-students thead th:nth-child(3){width:29%}
+.rr-questions table{text-align:right}
+.rr-questions th:first-child{text-align:left;width:23%}
+.rr-questions thead th:last-child{width:24%}
+.rr-scroll :is(.rr-pending,.rr-none){color:var(--ink3);font-size:14px}
+@media screen and (max-width:450px){
+  .rr-scroll :is(th,td){padding:9px 3px}
+  .rr-scroll thead th{font-size:13px;letter-spacing:-.04em}
+  .rr-students thead th:first-child{width:22%}
+  .rr-students thead th:nth-child(2){width:17%}
+  .rr-students thead th:nth-child(3){width:30%}
+  .rr-students td{font-size:clamp(13px,4.35vw,15px)}
+  .rr-summary strong{font-size:16px}
+}
+@media print{
+  #rf-report{font-size:10pt;line-height:1.25;color:#111}
+  .rr-summary{grid-template-columns:2fr 3fr;padding:2.5mm 0;break-inside:avoid;break-after:avoid}
+  .rr-summary strong{font-size:11pt;color:#111}
+  .rr-summary span{margin-top:1mm}
+  .rr-lists{display:block;margin:0}
+  .rr-scroll{margin-top:5mm;max-height:none;overflow:visible;outline:none}
+  .rr-scroll caption{font-size:12pt;padding-bottom:2mm;break-after:avoid}
+  .rr-scroll :is(th,td){padding:1.1mm 1.25mm;border-bottom:.2mm solid #aaa}
+  .rr-scroll thead{display:table-header-group;break-after:avoid}
+  .rr-scroll thead th{position:static;font-size:10pt;border-top:.35mm solid #222;color:#111}
+  .rr-scroll tr{break-inside:avoid}
+  .rr-scroll :is(.rr-pending,.rr-none){font-size:10pt;color:#333}
+  .rr-students thead th:first-child{width:21mm}
+  .rr-students thead th:nth-child(2){width:17mm}
+  .rr-students thead th:nth-child(3){width:71mm}
+}

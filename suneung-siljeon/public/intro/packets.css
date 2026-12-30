@@ -63,6 +63,11 @@ main{overflow-wrap:anywhere}
   #pk-mode{gap:2px 14px}
   #pk-blank figure{padding-inline:11px}
 }
+#pk-keep{margin-top:16px}
+#pk-keep summary{font-size:15px;padding-block:13px}
+#pk-keep p{font-size:14px;margin:0;padding:0;color:var(--ink2)}
+#pk-keep .pk-actions{margin:4px 0 8px}
+#pk-keep .link{min-width:0;max-width:100%}
 @media screen{#pk-paper{display:none}}
 @page pk-paper{size:A4 portrait;margin:15mm}
 @media print{

@@ -87,7 +87,7 @@ export function mountRetestDraft({ anchor, org, cls, st, exams, loaded, current,
     if (!title || title.length > 60) { status.textContent = '재시험 이름을 입력해 주세요.'; return; }
     if (!validDay(day) || day < x.exam_date) { status.textContent = '기준 시험과 같거나 이후 날짜를 선택해 주세요.'; return; }
     cancelClip?.();
-    const controls = $$('button:not(#acrd-distribute), input, select', panel);
+    const controls = $$('button:not(#acrd-personal button), input, select', panel);
     busy = true;
     controls.forEach(el => { el.disabled = true; });
     status.textContent = '기준 시험을 확인하고 있습니다.';

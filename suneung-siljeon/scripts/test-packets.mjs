@@ -70,6 +70,9 @@ async function exercise(width, colorScheme) {
     allowedEnglish = true;
     await at('example').click(); await at('sample:enabled').waitFor();
     assert.equal(await at('open').isVisible(), false);
+    await at('keep').locator('summary').click();
+    assert.equal(await at('save').isEnabled(), true);
+    assert.equal(await at('keep').locator('a').getAttribute('href'), 'return.html');
     await at('sample').click(); await clip('print:enabled').waitFor();
     assert.equal(await clip('kind').inputValue(), 'personal');
     await clip('print').click();

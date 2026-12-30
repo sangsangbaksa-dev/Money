@@ -1,6 +1,7 @@
 // 번호 대조를 마친 두 시험에서 실제로 다시 틀린 원문만 개인 복습지에 담습니다.
 import { printInProgress } from '../core/ui.js';
 import { personalReview } from '../domain/academy-personal.js';
+import { wireAcademyReturn } from './academy-return.js';
 
 const maxQuestions = 25;
 
@@ -59,6 +60,10 @@ export function wireOriginalClip(options) {
   const selected = () => limit ? union.filter((q, i) => inputs[i].checked) : union;
   const panel = box.closest('#acfollow');
   let selection, personal, pending = false, cancel;
+  const ready = () => box.isConnected && (!panel || panel.open) && current() && fresh();
+  const same = () => !limit || inputs.every((el, i) => el.checked === selection.includes(union[i]));
+  const file = wireAcademyReturn({ host: box, prefix: 'aco',
+    current: () => !pending && !button.disabled && same() && ready() });
   function update() {
     cancel?.();
     selection = selected();
@@ -66,6 +71,7 @@ export function wireOriginalClip(options) {
     personal = people.map(({ seat, wrong }) => ({ seat, numbers: selection.filter(q => wrong.has(q)) }))
       .filter(r => r.numbers.length);
     button.disabled = !personal.length || selection.length > maxQuestions;
+    file.update(button.disabled ? [] : personal);
     count.textContent = selection.length ? `원문 ${selection.length}문항 · ${personal.length}명 배부` : '문항을 선택하세요.';
     if (clear) clear.disabled = !selection.length;
     status.textContent = '';
@@ -77,16 +83,16 @@ export function wireOriginalClip(options) {
   }
   update();
 
-  const ready = () => box.isConnected && (!panel || panel.open) && current() && fresh();
   button.onclick = async () => {
     if (pending || button.disabled || printInProgress() || document.getElementById('clip-sheet')) return;
     if (!ready()) { status.textContent = changed; return; }
+    file.fold();
     cancel?.();
     const questions = selection.map(number => ({ number })), token = new AbortController();
     let expired = false;
     const live = () => {
       if (expired || token.signal.aborted) return false;
-      expired = !ready() || (limit && inputs.some((el, i) => el.checked !== selection.includes(union[i])));
+      expired = !ready() || !same();
       return !expired;
     };
     if (!live()) { update(); return; }

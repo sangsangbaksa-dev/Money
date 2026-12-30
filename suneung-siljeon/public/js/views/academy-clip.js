@@ -2,6 +2,7 @@
 import { icon, printInProgress } from '../core/ui.js';
 import { esc } from '../core/util.js';
 import { nameLabels } from '../domain/academy.js';
+import { wireAcademyReturn } from './academy-return.js';
 
 let session = 0;
 for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event, () => {
@@ -25,6 +26,8 @@ function distribution(note, { personal, correct, missing, invalid }, st, live) {
   const toggle = root.firstElementChild, seats = document.createElement('div');
   seats.id = 'acrd-seats';
   root.append(seats);
+  const file = wireAcademyReturn({ host: root, prefix: 'acrd', current: live });
+  file.update(personal);
   const fold = () => {
     toggle.setAttribute('aria-expanded', 'false');
     seats.replaceChildren();
@@ -39,7 +42,7 @@ function distribution(note, { personal, correct, missing, invalid }, st, live) {
       </li>`).join('')}</ul>`;
     toggle.setAttribute('aria-expanded', 'true');
   };
-  return fold;
+  return () => { fold(); file.fold(); };
 }
 
 export function wireAcademyClip(anchor, numbers, current, review, st) {
@@ -64,7 +67,7 @@ export function wireAcademyClip(anchor, numbers, current, review, st) {
   note.textContent = hint;
   let run = 0, loading = false, close;
   const live = () => epoch === session && button.isConnected && !anchor.disabled && current();
-  const fold = review && distribution(note, review, st, live);
+  const fold = review && distribution(note, review, st, () => !loading && live());
   function cancel() {
     fold?.();
     run++;

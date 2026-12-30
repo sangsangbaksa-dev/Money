@@ -22,7 +22,8 @@ function controls() {
   el('by-wrong').hidden = mode() !== 'wrong';
   el('by-answers').hidden = mode() === 'wrong';
   const active = !!packet?.personal.length;
-  el('open').disabled = el('print').disabled = !active || !!loading;
+  el('open').disabled = el('print').disabled = el('save').disabled = !active || !!loading;
+  el('keep').hidden = !active;
   el('sample').hidden = !example || !active;
   el('open').hidden = example;
   el('sample').disabled = !active || !!loading;
@@ -45,6 +46,7 @@ function invalidate() {
   for (const node of [wrong, answers, key]) node.removeAttribute('aria-invalid');
   el('output').hidden = true;
   el('list').replaceChildren();
+  el('keep').open = false;
   el('blank').hidden = false;
   controls();
 }
@@ -181,6 +183,23 @@ file.onchange = () => {
   choosing = null;
   file.value = '';
   if (picked && chosen && !example) open(chosen, picked);
+};
+el('save').onclick = async () => {
+  if (!current(report) || !packet?.personal.length || loading || printing || document.getElementById('clip-sheet')) return;
+  const run = report, selected = packet, job = loading = {};
+  const live = () => current(run) && packet === selected && loading === job;
+  controls();
+  el('status').textContent = '배부표를 준비하고 있습니다.';
+  try {
+    const { saveReturnFile } = await import('../js/lib/packet-return.js');
+    if (!live()) return;
+    const sent = await saveReturnFile(selected.personal, live);
+    if (sent && live()) el('status').textContent = '다운로드한 배부표를 다음 수업에서 열어 주세요.';
+  } catch {
+    if (live()) el('status').textContent = '배부표를 저장하지 못했습니다. 다시 시도해 주세요.';
+  } finally {
+    if (loading === job) { loading = null; controls(); }
+  }
 };
 el('print').onclick = () => {
   if (current(report) && packet?.personal.length && !printing && !document.getElementById('clip-sheet')) {

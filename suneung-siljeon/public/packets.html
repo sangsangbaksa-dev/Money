@@ -98,6 +98,14 @@
           <button type="button" id="pk-print" class="link" disabled>배부표만 인쇄</button>
           <input type="file" id="pk-file" accept="application/pdf,.pdf" autocomplete="off" hidden>
         </div>
+        <details id="pk-keep">
+          <summary>다음 수업에서 복습 결과 확인하기</summary>
+          <p>배부표 파일에는 배부 번호와 학생별 오답 번호가 들어 있습니다. 선생님만 보관하고 다음 수업에서 열어 주세요.</p>
+          <div class="pk-actions">
+            <button type="button" class="link" id="pk-save" disabled>배부표 파일 저장</button>
+            <a class="link" href="return.html" target="_blank" rel="noopener">복습 결과 확인<span class="vh"> (새 창)</span></a>
+          </div>
+        </details>
         <p id="pk-status" role="status"></p>
         <p id="pk-help" class="pk-footnote" hidden>인쇄 창이 열리지 않으면 이 주소를 Safari나 Chrome에서 열어 주세요.</p>
         <p class="pk-footnote">PDF 한 개 60MB까지 · 한 번에 최대 25문항<br>복사와 배포가 허용된 자료만 사용하세요.</p>
@@ -105,6 +113,7 @@
     </section>
   </div>
   <nav class="pk-more" aria-label="다른 도구">
+    <a href="return.html">지난 배부표 열기</a>
     <a href="worksheet.html">공통 재시험지 만들기</a>
     <a href="omr.html">OMR 답안지 인쇄</a>
     <a href="./?demo=followup#acdemo">두 시험의 오답 비교</a>
