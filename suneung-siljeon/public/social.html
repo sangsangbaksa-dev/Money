@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>통합사회 자료 해석 25문항 · 수능실전</title>
+<meta name="description" content="통합사회 표와 지문을 읽고 25문항을 풀어 보세요. 종이에 푼 답만 채점하거나, 다시 틀린 문제를 모아 복습지로 인쇄할 수 있습니다.">
+<link rel="canonical" href="https://suneungsiljeon.vercel.app/social.html">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="intro/social.css">
+<link rel="stylesheet" href="intro/social-question.css">
+<link rel="stylesheet" href="intro/clock-pad.css">
+<link rel="stylesheet" href="css/clip-sheet.css">
+<link rel="stylesheet" href="css/clip-print.css">
+<script type="module" src="intro/social.js"></script>
+</head>
+<body>
+<a href="#ss-main" class="ss-skip">본문으로</a>
+<header class="ss-bar"><nav aria-label="수능실전">
+  <a class="ss-logo" href="intro.html"><img src="icons/logo.svg" width="30" height="30" alt="">수능실전</a>
+  <a href="handouts/social-reading.pdf" target="_blank" rel="noopener" aria-label="문제지 PDF 새 창에서 보기">문제지 PDF</a>
+  <a href="timer.html?subject=tam1" target="_blank" rel="noopener" aria-label="통합사회 시험 시계 새 창에서 열기">시험 시계</a>
+</nav></header>
+<main id="ss-main">
+  <div class="ss-title">
+    <h1>통합사회 <span>자료 해석</span></h1>
+    <div class="ss-format">
+      <p id="ss-round">25문항 · 40분</p>
+      <button id="ss-pad" type="button" aria-label="종이에 푼 답만 입력" aria-haspopup="dialog" hidden>답만 입력</button>
+    </div>
+  </div>
+  <div id="ss-exam" hidden>
+    <section id="ss-work" aria-label="문제 풀이">
+      <div id="ss-question"></div>
+      <div id="ss-move">
+        <button type="button" class="ss-border" id="ss-prev">이전</button>
+        <button id="ss-progress" type="button" aria-controls="ss-numbers"></button>
+        <button type="button" class="ss-border" id="ss-next">다음</button>
+      </div>
+    </section>
+    <aside id="ss-sheet" aria-labelledby="ss-sheet-heading">
+      <div class="ss-row"><h2 id="ss-sheet-heading">답안지</h2><span id="ss-count" role="status"></span></div>
+      <div id="ss-numbers" role="group" aria-label="문항별 답과 이동"></div>
+      <button id="ss-grade" class="ss-primary" type="button">채점하기</button>
+    </aside>
+  </div>
+  <section id="ss-result" aria-labelledby="ss-score" hidden>
+    <div class="ss-report">
+      <div><h2 id="ss-score" tabindex="-1"></h2><p id="ss-summary"></p></div>
+      <div class="ss-actions">
+        <button type="button" class="ss-primary" id="ss-retry">오답 다시 풀기</button>
+        <button type="button" class="ss-border" id="ss-print" aria-haspopup="dialog">복습지 만들기</button>
+      </div>
+    </div>
+    <h3 id="ss-focus"></h3>
+    <ul id="ss-list"></ul>
+    <details id="ss-explain">
+      <summary>정답과 해설 보기</summary>
+      <div id="ss-solutions"></div>
+    </details>
+    <div class="ss-row ss-links">
+      <a href="handouts/social-solutions.pdf" target="_blank" rel="noopener">해설 PDF</a>
+      <a href="paper-trial.html">내 PDF로 풀기</a>
+      <button type="button" id="ss-reset">처음부터 풀기</button>
+    </div>
+  </section>
+  <p role="status" id="ss-notice" tabindex="-1"></p>
+  <noscript>화면에서 풀려면 자바스크립트를 켜세요. 위의 문제지 PDF로도 풀 수 있습니다.</noscript>
+  <footer class="ss-footer">
+    <p>수능실전에서 만든 연습문제입니다. 답안은 이 화면을 닫으면 사라집니다.</p>
+    <nav aria-label="인쇄용 자료">
+      <a href="handouts/social-sheet.pdf" target="_blank" rel="noopener">개인 답안지 PDF</a>
+      <a href="handouts/social-key.pdf" target="_blank" rel="noopener">정답표 PDF</a>
+      <a href="packets.html">선생님용 복습지</a>
+    </nav>
+  </footer>
+</main>
+</body>
+</html>

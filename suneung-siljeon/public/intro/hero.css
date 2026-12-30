@@ -15,6 +15,13 @@
 .trial-start a+a{position:relative}
 .trial-start a+a::before{content:"";position:absolute;left:-8px;top:calc(50% - 6px);height:12px;border-left:1px solid var(--border)}
 .trial-start a{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-weight:640;color:var(--accent)}
+.trial-start{container-type:inline-size}
+.trial-start .open-list a{gap:0}
+.trial-start a .count{margin-left:.28em}
+@container (max-width:390px){.trial-start a .count{display:none}}
+@container (max-width:300px){.trial-start a .grade-copy{display:none}}
+@container (max-width:244px){.trial-start .open-list{column-gap:11px}.trial-start a+a::before{left:-6px}}
+@container (max-width:225px){.trial-start b{flex-basis:100%}.trial-start a+a::before{display:none}}
 .trial-start a:hover{text-decoration:underline;text-underline-offset:4px}
 .trial-start [role=status]:not(:empty){display:block}
 .hero{background:var(--band);border-bottom:1px solid var(--line)}

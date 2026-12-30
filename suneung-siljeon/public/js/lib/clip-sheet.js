@@ -151,7 +151,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       complete(job);
       el('search-hint').textContent = !pages.get(target) && book.numPages > 32 ? '33쪽 이상인 PDF에서는 현재 쪽만 찾습니다.' : '';
       if (source) el('zone').focus({ preventScroll: true });
-      if (source && mode === 'class' && example) {
+      if (source && example && fixed) {
         const map = example;
         example = null;
         if (await actions.run(map) && live() && basket.ready()) await review(true);

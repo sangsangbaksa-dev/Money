@@ -1,0 +1,69 @@
+/* 문항과 자료는 같은 지면에 두고, 넓은 표만 가로로 넘긴다. */
+#ss-question{
+  --sq-text:"KoPub Batang","AppleMyungjo","Batang","Malgun Gothic",serif;
+  min-width:0;container-type:inline-size;overflow-wrap:anywhere;word-break:keep-all
+}
+#ss-question #sq-topic{margin:0 0 6px;font-weight:650;font-size:.9rem;color:var(--muted)}
+#ss-question #sq-title{
+  margin:0;font:600 1.28rem/1.62 var(--sq-text);letter-spacing:-.025em;
+  text-wrap:pretty;white-space:pre-line;scroll-margin-block:18px
+}
+#ss-question #sq-passage{
+  margin:1.1rem 0 0;font:400 1.05rem/1.83 var(--sq-text);text-wrap:pretty;white-space:pre-line
+}
+#ss-question #sq-scroll{margin-top:1.1rem;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+#ss-question table{
+  width:100%;border-collapse:separate;border-spacing:0;line-height:1.5;letter-spacing:-.012em;
+  font-size:.96rem;font-variant-numeric:tabular-nums;border-block:1px solid var(--muted)
+}
+#ss-question :is(td,th){padding:.46em .5em;min-width:2.5em;text-align:center;white-space:pre-line;overflow-wrap:normal}
+#ss-question tr>:not(:first-child){border-inline-start:1px solid var(--rule)}
+#ss-question tbody tr+tr>*{border-top:1px solid var(--rule)}
+#ss-question th{font-weight:650;text-wrap:balance}
+#ss-question thead th{background:var(--tint);border-bottom:1px solid var(--rule)}
+#ss-question tbody th{background:var(--paper)}
+#ss-question tbody td:only-of-type{text-align:left}
+#ss-question #sq-hint{font-size:.87rem;color:var(--muted);margin:6px 0 0}
+#ss-question #sq-choices{display:grid;gap:3px;margin-top:1.25rem}
+#ss-question #sq-choices button{
+  width:100%;min-width:0;min-height:46px;display:grid;grid-template-columns:auto minmax(0,1fr);
+  gap:.55rem;align-items:start;text-align:left;font:400 1.04rem/1.62 var(--sq-text);letter-spacing:-.015em;
+  padding:.55rem .5rem;white-space:normal;color:var(--ink);background:transparent;
+  border:2px solid transparent;border-radius:5px;cursor:pointer;overflow-wrap:anywhere
+}
+#ss-question #sq-choices button span:first-child{
+  width:1.47em;height:1.47em;display:grid;place-items:center;border-radius:50%;
+  border:1px solid currentColor;align-self:start;margin-block-start:.18em;
+  font:500 .87rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
+#ss-question #sq-choices button[aria-pressed=true]{background:var(--tint);border-color:var(--focus)}
+#ss-question #sq-choices button[aria-pressed=true] span:first-child{
+  border-color:var(--button);background:var(--button);color:white
+}
+#ss-question #sq-clear{
+  display:block;min-height:44px;max-width:100%;margin:4px 0 0 auto;padding:6px 8px;
+  background:transparent;color:var(--muted);border:none;border-radius:4px;
+  font:inherit;font-size:.92rem;font-weight:600;text-decoration:underline;text-underline-offset:4px
+}
+#ss-question #sq-clear[aria-disabled=true]{cursor:default;text-decoration:none;font-weight:400}
+#ss-question :is(button,#sq-scroll):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@container (min-width:236px) and (min-width:11.5rem){
+  #ss-question #sq-choices.sq-short{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #ss-question #sq-choices.sq-short button{grid-template-columns:1fr;justify-items:center;gap:4px;padding:.5rem 0}
+}
+@container (min-width:27rem){
+  #ss-question #sq-choices.sq-short button{grid-template-columns:auto auto;justify-content:center;gap:.4rem}
+}
+@container (max-width:24rem){
+  #ss-question :is(th,td){padding-inline:.32em;min-width:2.25em}
+  #ss-question #sq-title{font-size:1.17rem}
+  #ss-question #sq-choices button{padding-inline:.16rem}
+}
+@media (hover:hover){
+  #ss-question #sq-choices button[aria-pressed=false]:hover{background:var(--tint)}
+  #ss-question #sq-clear[aria-disabled=false]:hover{color:var(--focus)}
+}
+@media (forced-colors:active){
+  #ss-question #sq-choices button[aria-pressed=true]{border:2px solid Highlight}
+  #ss-question #sq-choices button[aria-pressed=true] span:first-child{border:3px double currentColor}
+}

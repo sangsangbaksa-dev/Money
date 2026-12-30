@@ -39,7 +39,8 @@ try {
   assert.match(await subjects.nth(4).innerText(), /통합사회[\s\S]*25문항 · 40분/);
   await p.locator('.topline a[href="#subjects"]').click();
   assert.equal(new URL(p.url()).hash, '#subjects');
-  assert.equal(await p.locator('#features a').count(), 26);
+  assert.equal(await p.locator('#features a').count(), 27);
+  assert.equal(await p.locator('#features a[href="social.html"]:not([data-app])').count(), 1);
   assert.equal(await p.locator('#features a[href="worksheet.html"]:not([data-app])').count(), 1);
   assert.equal(await p.locator('#features a[href="timer.html"]:not([data-app])').count(), 1);
   await p.locator('.shortcuts a[href="#features"]').click();
@@ -68,7 +69,7 @@ try {
   assert.equal(await status.innerText(), hint);
   await status.evaluate(el => { el.textContent = '재생할 수 없습니다. 다시 눌러 주세요.'; });
   assert.ok(await trial.isVisible(), '재생 실패 뒤에도 체험 가능');
-  for (const name of ['timer','practice']) {
+  for (const name of ['timer','practice','social']) {
     const sel = '.trial-start a[href="' + name + '.html"]';
     assert.ok(await p.locator(sel).isVisible());
     assert.ok((await box(sel)).top >= (await box('#quick-status')).bottom - 1);
