@@ -357,7 +357,31 @@ function stopScene() {
   stopPreview(); stopOpening();
   stage?.stopAll(); beds.clear();
 }
+// 긴 녹음은 메모리에 전부 디코딩하지 않고 선택한 기기에서만 재생합니다.
+let personalRoom;
+export function startPersonalRoom(file, elapsed, fallback) {
+  stopNoise();
+  const url = URL.createObjectURL(file), audio = new Audio();
+  personalRoom = { url, audio };
+  const failed = () => {
+    if (personalRoom?.audio !== audio) return;
+    stopNoise(); fallback();
+  };
+  audio.onerror = failed;
+  audio.onended = failed;
+  audio.volume = .65;
+  audio.src = url;
+  audio.currentTime = elapsed;
+  audio.play().catch(failed);
+}
 export function stopNoise() {
+  if (personalRoom) {
+    const { url, audio } = personalRoom;
+    personalRoom = null;
+    audio.onerror = audio.onended = null;
+    audio.pause(); audio.removeAttribute('src'); audio.load();
+    URL.revokeObjectURL(url);
+  }
   running = false;
   timers.forEach((_, id) => clearTimeout(id)); timers.clear();
   stopScene();

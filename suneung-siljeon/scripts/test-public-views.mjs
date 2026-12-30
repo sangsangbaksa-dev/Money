@@ -25,6 +25,12 @@ try {
   const box = s => p.locator(s).evaluate(el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
   assert.ok((await box('.hero .go')).bottom <= 844, '첫 화면 밖의 시작 단추'); assert.ok((await box('.hero .teacher')).top >= (await box('.hero .go')).bottom);
 
+  assert.ok((await box('.shortcuts')).bottom <= 844);
+  assert.deepEqual(await p.locator('.key-links a').evaluateAll(rows => rows.map(a => a.hash)), ['#workbook', '#notes', '#records']);
+  assert.equal(await p.locator('#features a').count(), 24);
+  await p.locator('.shortcuts a[href="#features"]').click();
+  assert.equal(new URL(p.url()).hash, '#features');
+  await p.goto('http://localhost/intro.html');
   // 처음 듣기와 본문 듣기가 같은 음원을 사용합니다. 스크롤하거나 직접 멈추면 안내가 돌아옵니다.
   const quick = p.locator('#quick-listen'), status = p.locator('#quick-status'), hint = await status.innerText();
   assert.ok((await box('#quick-listen')).bottom <= 844);

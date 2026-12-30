@@ -5,7 +5,7 @@ import { S } from '../core/state.js';
 import { closeDlg, toast } from '../core/ui.js';
 import { $, fmt, ymd } from '../core/util.js';
 import { announce, silence, warmAnnouncement } from '../lib/exam-audio.js';
-import { ac, bell, playVisit, previewSound, stopBell, stopNoise, stopPreview } from '../lib/noise.js';
+import { ac, bell, playVisit, previewSound, startPersonalRoom, stopBell, stopNoise, stopPreview } from '../lib/noise.js';
 import { showVisit, signStart, visitSeconds } from '../widgets/proctor.js';
 import { nzStart } from '../services/sound.js';
 import { broadcastLevel } from '../lib/exam-recordings.js';
@@ -43,13 +43,22 @@ export function examSound(sess, key, listenSec) {
   const run = S.run, voice = run.cfg.voice || 'on', mute = $('#mute');
   const live = () => S.run === run && run.queue[run.i] === sess && document.body.dataset.view === 'exam';
   const listening = () => key === 'eng' && Date.now() >= sess.t0 && Date.now() < sess.t0 + listenSec * 1000;
-  let ambient, muted, inListening, bannerT;
+  let ambient, muted, inListening, bannerT, usingFile = false, fileDone = false;
   const syncNoise = () => {
     const lis = listening(), wait = sess.at && Date.now() < sess.t0 - 300000;
     if (lis && !inListening) { silence(); stopBell(); }
     inListening = lis;
     const want = live() && !!run.noise && !run.muted && !lis && !wait;
-    if (want !== ambient) { ambient = want; want ? nzStart(run.noise) : stopNoise(); }
+    const useFile = !!(want && key === 'kor' && run.roomFile && !fileDone && Date.now() >= sess.t0);
+    if (want !== ambient || useFile !== usingFile) {
+      ambient = want; usingFile = useFile;
+      if (useFile) startPersonalRoom(run.roomFile, (Date.now() - sess.t0) / 1000, () => {
+        fileDone = true;
+        if (live()) { syncNoise(); toast('녹음 재생이 끝나 기본 주변 소리로 돌아갑니다.'); }
+      });
+      else if (want) nzStart(run.noise);
+      else stopNoise();
+    }
     if (muted === !!run.muted) return ambient;
     muted = !!run.muted;
     mute.disabled = !run.noise && voice === 'off';

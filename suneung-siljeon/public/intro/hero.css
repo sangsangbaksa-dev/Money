@@ -1,6 +1,6 @@
 /* 소개 화면과 시험 예시 */
 :root{--mark:#151922}
-.hero-in{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);align-items:center;gap:clamp(20px,4vw,58px);padding-block:clamp(46px,5vw,78px)}
+.hero-in{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);align-items:center;gap:clamp(20px,4vw,58px);padding-block:clamp(28px,3vw,48px)}
 .hero h1{font-size:clamp(42px,5.3vw,74px);line-height:1.16;letter-spacing:-.064em;font-weight:790;text-wrap:balance}
 .hero .lead{margin-top:24px;max-width:23em;text-wrap:pretty;line-height:1.7}
 .hero .actions{margin-top:30px}
@@ -13,7 +13,24 @@
 .trial-start a{display:inline-flex;align-items:center;gap:7px;min-height:36px;font-weight:640;color:var(--accent)}
 .trial-start a:hover{text-decoration:underline;text-underline-offset:4px}
 .trial-start [role=status]:not(:empty){display:block}
-.shortcuts{display:flex;align-items:center;flex-wrap:wrap;margin-top:22px;border-top:1px solid var(--line);padding-top:10px;max-width:27em}
+.key-links{margin-top:16px;border-top:1px solid var(--line)}
+.key-links a{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line);font-size:17px}
+.key-links span{margin-left:auto;color:var(--secondary);font-size:14px}
+.key-links a::after{content:"";width:7px;height:7px;border:solid var(--secondary);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:5px;flex:none}
+.directory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-top:1px solid var(--border);padding-block:32px 40px;scroll-margin-top:84px}
+.directory h2{font-size:18px;line-height:1.4;letter-spacing:-.035em;margin:0 0 8px;font-weight:740}
+.directory a{display:flex;align-items:center;min-height:40px;width:fit-content;color:var(--secondary);font-size:16px;line-height:1.4}
+.directory a:hover,.key-links a:hover b,.shortcuts a:first-child{color:var(--accent)}
+@media(max-width:920px){
+  .directory{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;scroll-margin-top:0;padding-block:22px}
+  .directory a{font-size:14px;min-height:44px}
+  .directory h2{font-size:16px}
+  .key-links a{font-size:15px;gap:8px;min-height:48px}
+  .key-links span{font-size:13px}
+}
+@media(max-width:349px){.key-links span{display:none}.key-links a{justify-content:space-between}}
+@media(max-width:299px){.directory{grid-template-columns:1fr}}
+.shortcuts{display:flex;align-items:center;flex-wrap:wrap;margin-top:4px}
 .shortcuts a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:640;color:var(--secondary)}
 .shortcuts a+a::before{content:"";width:1px;height:13px;background:var(--border);margin-inline:clamp(9px,1.3vw,20px)}
 @media(hover:hover){.hero .go:hover{background:#1a40cb}.hero .ghost:hover{background:var(--band)}.shortcuts a:hover{color:var(--accent)}}
@@ -102,7 +119,7 @@
 @media screen and (max-width:739px){
 .hero-in{grid-template-columns:minmax(0,1fr);gap:12px;padding-block:36px 20px}
   .hero h1{font-size:clamp(24px,11.6vw,58px)}
-  .shortcuts{margin-top:16px;padding-top:5px}
+  .shortcuts{margin-top:2px}
   .hero .lead{font-size:16px;margin-top:14px}
   .hero .actions{display:grid;grid-template-columns:1.24fr 1fr;gap:10px;margin-top:20px}
   .hero .btn{min-height:54px;font-size:17px;padding-inline:10px}

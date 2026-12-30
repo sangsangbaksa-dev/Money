@@ -27,7 +27,7 @@ export function makeSession(key, c) {
   if (choice === undefined) choice = null;
   return { key, sys: S.SYSK, spec, choice, title: spec.tamgu ? choice : spec.name, marks: {}, edits: 0 };
 }
-export function startRun(mode, c, repeatGoals) {
+export function startRun(mode, c, repeatGoals, roomFile) {
   c = { ...c, sys: setSys(c?.sys) }; let queue;
   if (mode === 'naesin' && c.ce) { const spec = customSpec(c.ce); queue = [{ key: 'custom', cid: c.ce.id, ce: c.ce, spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
   else if (mode === 'naesin') { const spec = naesinSpec({ q: c.nq, min: c.nmin, subject: c.nsub }); queue = [{ key: 'naesin', spec, choice: null, title: spec.name, marks: {}, edits: 0 }]; }
@@ -44,6 +44,8 @@ export function startRun(mode, c, repeatGoals) {
     sess.cps = checkedGoals(rows, sess.spec);
   }
   S.run = { mode, cfg: c, queue, i: 0, done: [], owner: startOwner() };
+  // 파일은 저장·복구용 데이터에 포함하지 않습니다.
+  if (roomFile) Object.defineProperty(S.run, 'roomFile', { value: roomFile });
   if (mode === 'suneung' && c.scope !== 'one' && (c.real === '1' || c.real === 'custom' && validClock(c.customStart))) {
     const day = DAY(c.scope), first = queue.find(x => !x.brk), anchor = c.real === 'custom' ? clockAt(c.customStart) : null;
     const at = k => {

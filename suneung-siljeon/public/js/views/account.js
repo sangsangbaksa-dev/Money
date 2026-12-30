@@ -85,6 +85,8 @@ function destination() {
   return {
     setup: practiceLabel() || '시험 설정', tools: '도구 모음', print: '인쇄용 OMR',
     ai: '실전쌤', course: '과목 선택', plus: '플러스', records: '분석', notes: '오답노트', workbook: '내 문제집',
+    omrscan: '시험지로 OMR 만들기', cards: '암기 카드', study: '공부',
+    goals: '목표와 D-day', exams: '시험 일정', report: '종합 성적표',
   }[accessView()];
 }
 

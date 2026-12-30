@@ -121,6 +121,18 @@ if (typeof window !== 'undefined') {
   });
 }
 const available = new Set();
+// 편집본은 구 체제 원본과 별도로 보관합니다. 기기에서 직접 선택한 파일만 재생합니다.
+const integratedClips = { tam1: 101, tam2: 107 };
+const cueOrder = ['pre', 'ready', 'start', 'w10', 'w5', 'end'];
+const personal = n => Number.isInteger(n) && n >= 101 && n <= 112;
+export const hasIntegratedClips = () => [...available].some(personal);
+export function playbackTrack(key, entry, voice = 'on') {
+  if (entry?.integrated && voice === 'on') {
+    const i = cueOrder.indexOf(entry.id), n = entry.id === 'w10' ? 104 : integratedClips[key] + i; // 두 과목의 10분 전 파일은 동일합니다.
+    return i >= 0 && available.has(n) ? { n, edited: true } : null;
+  }
+  return recordingFor(key, entry?.id);
+}
 let originals = true, volume = readLevel() ?? 85, edited = false;
 const limit = v => Math.max(0, Math.min(100, Math.round(v)));
 export const broadcastLevel = () => volume;
@@ -169,7 +181,7 @@ export function prepareRecordings() {
     tx.oncomplete = () => {
       if (revision !== recordingRevision) { ok(prepareRecordings()); return; }
       available.clear();
-      for (const n of keys.result) if (used.has(n)) available.add(n);
+      for (const n of keys.result) if (used.has(n) || personal(n)) available.add(n);
       originals = !keys.result.includes('practice');
       restoreLevel(level.result); recordingReadState = 'ready';
       ok(); notify('status');
@@ -212,6 +224,7 @@ export async function selectOriginals(on) {
 export async function forgetRecordings() {
   await update(clips => {
     for (const n of used) clips.delete(n);
+    for (let n = 101; n <= 112; n++) clips.delete(n);
     clips.delete('practice');
   });
   available.clear(); originals = true;
@@ -230,6 +243,7 @@ export function originalAvailability(key, entry, { storedOnly = false } = {}) {
 export function broadcastSource(key, entry, voice = 'on') {
   if (voice === 'off' || !entry || (key === 'eng' && entry.id === 'start')) return 'none';
   if (voice === 'bell' && !entry.bell) return 'none';
+  if (entry.integrated && voice === 'on') return originals && playbackTrack(key, entry, voice) ? 'recording' : 'practice';
   if (key !== 'naesin' && originals && subjectInstalled(key)) {
     const track = recordingFor(key, entry.id);
     if (!track) return 'none';
@@ -247,7 +261,7 @@ export async function recordingBytes(track) {
   return withStore('readonly', (tx, ok, fail) => {
     const req = tx.objectStore('clips').get(track.n);
     // 검증한 원본은 128 kbps입니다. 뒤에 수 분간 이어지는 옛 안내는 디코딩하지 않습니다.
-    req.onsuccess = () => ok(req.result?.slice(0, ((track.next?.[1] || track.until || 12) + 1) * 16000));
+    req.onsuccess = () => ok(track.edited ? req.result : req.result?.slice(0, ((track.next?.[1] || track.until || 12) + 1) * 16000));
     req.onerror = () => fail(req.error);
     tx.onabort = () => fail(tx.error);
   });
@@ -302,7 +316,8 @@ async function unpackDirectory(files, allowPartial = false) {
     const row = candidates.find(r => r[3] === hash);
     if (!row) { unverified(); continue; }
     const [pack, n] = row;
-    if (used.has(n) && !(pack === 36922 && n === 31)) clips.set(n, data.slice(0, 45 * 16000));
+    if (pack === 'integrated' && personal(n)) clips.set(n, data);
+    else if (used.has(n) && !(pack === 36922 && n === 31)) clips.set(n, data.slice(0, 45 * 16000));
     else unsupported++;
   }
   // 원본의 일부 교시/안내만 있더라도 검증한 파일부터 보관합니다.

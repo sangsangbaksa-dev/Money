@@ -123,7 +123,7 @@ function openSample() {
   if (location.hash === '#consult') consult.open = true;
 }
 window.addEventListener('hashchange', openSample);
-$('a[href="#consult"]').addEventListener('click', () => { consult.open = true; });
+document.querySelectorAll('a[href="#consult"]').forEach(link => link.addEventListener('click', () => { consult.open = true; }));
 openSample();
 // 예전에 공유한 체험 주소는 현재 소개로 정규화합니다.
 if (['#trial', '#check', '#together'].includes(location.hash)) { const url = new URL(location.href); url.hash = ''; url.searchParams.delete('set'); url.searchParams.delete('subject'); history.replaceState(history.state, '', url); }

@@ -4,7 +4,7 @@ import { prepSeconds, scriptFor } from '../lib/broadcast.js';
 import { announce, announcementTime, dropAudioCache, setBroadcastLevel, silence, warmAnnouncement } from '../lib/exam-audio.js';
 import {
   ARCHIVES, importRecordings, importVerifiedRecordingFiles, installed, archiveComplete, prepareRecordings, broadcastLevel, saveLevel,
-  preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings, recordingFor, hasRecording,
+  preferOriginals, broadcastSource, originalAvailability, onRecordingsChange, selectOriginals, forgetRecordings, recordingFor, hasIntegratedClips, hasRecording,
 } from '../lib/exam-recordings.js';
 import { setMaster, warmPages } from '../lib/noise.js';
 import { stepGain } from '../domain/data.js';
@@ -20,13 +20,13 @@ onNavigate(() => release?.());
 
 function packHTML() {
   return `<details class="bc-pack">
-    <summary>실제 수능 방송 원본 불러오기</summary>
+    <summary>방송 파일 불러오기</summary>
     <div class="bc-manage" hidden>
-      <button type="button" class="bc-switch" role="switch" aria-checked="true">교육청 녹음 사용</button>
+      <button type="button" class="bc-switch" role="switch" aria-checked="true">기기 녹음 사용</button>
       <button type="button" class="bc-clear">녹음 삭제</button>
     </div>
     <p><a href="${source}" target="_blank" rel="noopener noreferrer">경남교육청 2021학년도 수능 방송</a>의 원래 목소리와 타종을 유지하면서 현재 연습에 맞는 구간을 재생합니다. 실제 2021학년도 녹음이며 없는 안내는 화면으로 표시합니다.</p>
-    <p>ZIP 파일, 압축을 푼 폴더 또는 개별 원본 MP3를 선택하세요. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
+    <p>ZIP 파일, 압축을 푼 폴더 또는 개별 MP3를 선택하세요. 2028 탐구는 연습 방송에서 통합사회와 통합과학으로 안내합니다. 개인 연습용 편집본에는 합성 음성이 포함됩니다. 이용할 권한이 있는 개인 연습용 자료만 사용하세요. 파일은 이 기기에만 보관하고 서버에 보내거나 공유하지 않습니다. 합성 음성을 듣지 않으려면 실제 녹음만을 선택하세요.</p>
     <div class="bc-files">${ARCHIVES.map(a => `<a href="${download(a.id)}" rel="noreferrer" target="_blank">${a.label} ZIP ↓</a>`).join('')}
       <input type="file" data-broadcast-zip accept=".zip,application/zip" hidden multiple>
       <button type="button" class="btn">ZIP 파일 선택</button>
@@ -103,7 +103,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
     const { entry, voice, source, pages } = config();
     const quiet = source === 'none' || !broadcastLevel();
     let text = '연습 방송 · 합성 음성';
-    if (source === 'recording') text = voice === 'bell' ? '실제 타종 · 2021학년도' : '실제 녹음 · 2021학년도';
+    if (source === 'recording') text = entry.integrated && voice === 'on' ? '개인 연습 방송 · 녹음과 합성 음성' : voice === 'bell' ? '실제 타종 · 2021학년도' : '실제 녹음 · 2021학년도';
     if (source === 'bell') text = '연습 타종';
     if (quiet) text = pages ? '시험지 넘김' : '화면 안내만';
     if (source === 'none' && voice !== 'off' && !pages) text = voice === 'bell' && !entry?.bell ? '타종 없음 · 화면 안내' : '녹음 없음 · 화면 안내';
@@ -111,7 +111,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
       const reason = originalAvailability(key, entry);
       if (reason === 'checking') text = '교시 원본 확인 중 · 잠시 기다리세요';
       else if (reason === 'storage') text = '녹음 저장소를 읽을 수 없음 · 브라우저 확인';
-      else if (reason === 'disabled') text = '녹음 보관 중 · 교육청 녹음 사용을 켜세요';
+      else if (reason === 'disabled') text = '녹음 보관 중 · 기기 녹음 사용을 켜세요';
       else if (reason === 'incomplete') text = '교시 녹음 일부 없음 · ZIP 또는 폴더/MP3 다시 불러오기';
       else if (reason === 'archive') text = '교시 원본 없음 · ZIP 또는 폴더/MP3 불러오기';
       else text = '이 안내의 원본 없음 · 화면 안내';
@@ -119,7 +119,7 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
     }
     if (voice !== 'off' && voice !== 'original' && (voice !== 'bell' || entry?.bell)) {
       const reason = originalAvailability(key, entry);
-      if (reason === 'incomplete') text = (source === 'bell' ? '원본 일부 없음 · 연습 타종' : '원본 일부 없음 · 화면 안내') + ' · ZIP/폴더/MP3 다시 불러오기';
+      if (reason === 'incomplete' && !(entry.integrated && voice === 'on')) text = (source === 'bell' ? '원본 일부 없음 · 연습 타종' : '원본 일부 없음 · 화면 안내') + ' · ZIP/폴더/MP3 다시 불러오기';
       else if (voice === 'on' && source === 'none' && reason === 'cue') text = '이 안내의 원본 없음 · 화면 안내';
     }
     if (menu.value === 'pages' && !pages) text = '시험지 넘김 소리를 켜세요.';
@@ -134,7 +134,8 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
     level.setAttribute('aria-label', '방송 음량 ' + volume.value + '% 조절');
     if (!school) {
       const have = ARCHIVES.filter(a => installed(a.id)).map(a => a.label + (archiveComplete(a.id) ? '' : ' (일부)'));
-      q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '실제 수능 방송 원본 불러오기';
+      if (hasIntegratedClips()) have.push('2028 탐구 연습');
+      q('summary').textContent = loading ? '방송 확인 중' : have.length ? (preferOriginals() ? '녹음 사용 중' : '녹음 보관 중') + ' · ' + have.join(' · ') : '방송 파일 불러오기';
       q('.bc-manage').hidden = !have.length;
       q('.bc-switch').setAttribute('aria-checked', String(preferOriginals()));
       const coverage = Object.keys(names).filter(k => k !== 'naesin').map(k => {
@@ -257,23 +258,23 @@ export function mountBroadcast(root, { levels, form, mode = 'suneung', onState }
       if (!input.files.length) return;
       const selected = [...input.files]; input.value = '';
       await manage(() => importVerifiedRecordingFiles(selected, ({ count, unmatched }) =>
-        root.isConnected && ask(`검증된 원본 MP3 ${count}개만 저장하시겠습니까? 원본을 확인하지 못한 ${unmatched}개는 저장하거나 사용하지 않습니다. 기존 녹음은 유지됩니다.`,
+        root.isConnected && ask(`확인된 MP3 ${count}개만 저장하시겠습니까? 원본을 확인하지 못한 ${unmatched}개는 저장하거나 사용하지 않습니다. 기존 녹음은 유지됩니다.`,
           '검증된 원본만 저장', '취소')),
         result => result.cancelled ? '원본 저장을 취소했습니다. 기존 녹음은 유지됩니다.'
-          : '원본 MP3 ' + result.count + '개를 저장했습니다.' + (result.unmatched ? ' 확인하지 못한 ' + result.unmatched + '개는 제외했습니다.' : '') +
+          : 'MP3 ' + result.count + '개를 저장했습니다.' + (result.unmatched ? ' 확인하지 못한 ' + result.unmatched + '개는 제외했습니다.' : '') +
             (result.unsupported ? ' 지원 범위 밖 ' + result.unsupported + '개는 제외했습니다.' : '') + ' 미리듣기로 확인하거나 나머지를 추가하세요.');
     };
     folder.onchange = () => importMp3(folder);
     mp3.onchange = () => importMp3(mp3);
     toggle.onclick = () => {
       const on = !preferOriginals();
-      manage(() => selectOriginals(on), on ? '불러온 교시에 교육청 녹음을 사용합니다.' : '연습 방송을 사용합니다. 녹음은 기기에 보관됩니다.');
+      manage(() => selectOriginals(on), on ? '불러온 교시에 방송 파일을 사용합니다.' : '연습 방송을 사용합니다. 녹음은 기기에 보관됩니다.');
     };
     clear.onclick = async () => {
       stop();
-      if (!await ask('이 기기에 저장한 교육청 녹음을 모두 삭제하시겠습니까? 원본 ZIP 또는 폴더 파일은 그대로 유지됩니다.', '녹음 삭제')) return;
+      if (!await ask('이 기기에 저장한 방송 파일을 모두 삭제하시겠습니까? 직접 선택한 원본 파일은 그대로 유지됩니다.', '녹음 삭제')) return;
       if (!root.isConnected) return;
-      await manage(forgetRecordings, '교육청 녹음을 삭제했습니다. 연습 방송을 사용합니다.');
+      await manage(forgetRecordings, '방송 파일을 삭제했습니다. 연습 방송을 사용합니다.');
       choose.focus();
     };
   }

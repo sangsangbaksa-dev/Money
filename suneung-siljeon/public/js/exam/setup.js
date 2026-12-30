@@ -172,6 +172,12 @@ export function setup() {
     <div class="row"><label>주변 소리 <select name="noise" aria-describedby="mix-note"><option value="off">끄기</option><option value="normal">기본 음량</option><option value="custom">내 소리</option></select></label>
     <label>소음 빈도 <select name="nstep"><option value="">설정대로</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}단계</option>`).join('')}</select></label></div>
     <p class="stage-hint" role="status" id="mix-note" hidden></p>
+    ${mode === 'suneung' ? `<details id="kor-room">
+      <summary>국어 시간에 내 녹음 듣기</summary>
+      <p class="stage-hint">국어 본령부터 기본 주변 소리 대신 재생합니다. 사용 권한이 있는 파일을 선택하세요. 서버에 보내지 않으며 새로고침하면 선택이 해제됩니다.</p>
+      <input type="file" accept="audio/*,.m4a" aria-label="국어 시험장 녹음" style="max-width:100%">
+      <button type="button" class="btn">선택 해제</button>
+    </details>` : ''}
     ${mode === 'suneung' ? `<p class="stage-hint enote">영어 듣기 25분 동안에는 주변 소리가 멈춥니다. 듣기 음원은 따로 재생하세요.</p>` : ''}
     </section>
     <details class="card stage-aid">
@@ -194,6 +200,8 @@ export function setup() {
   bindResume(setup);
   const f = $('#f'), list = $('.stage-scroll', f);
   // PC에서는 스크롤 막대가 자리를 차지합니다. 그 폭만큼 시작 바도 들여 카드와 오른쪽 끝을 맞춥니다.
+  const room = $('#kor-room', f);
+  if (room) room.querySelector('button').onclick = () => { room.querySelector('input').value = ''; };
   const refreshStageBar = () => { if (list.isConnected) f.style.setProperty('--stage-bar', `${list.offsetWidth - list.clientWidth}px`); };
   refreshStageBar();
   if (typeof ResizeObserver === 'function') {
@@ -277,10 +285,11 @@ export function setup() {
       : '화면 답안지를 사용합니다.' + (device === 'tablet' ? ' 시험 중 시계만 보기로 전환할 수 있습니다.' : '');
 
     fields.nstep.disabled = fields.noise.value === 'off';
+    if (room) room.hidden = fields.nstep.disabled || (fields.scope.value === 'one' ? fields.subject.value !== 'kor' : !dayForSetup(fields.scope.value).some(x => x.key === 'kor'));
     // 소리가 켜진 설정에서만 다운로드합니다. 디코딩과 오디오 활성화는 실제 사용자 입력 뒤에 처리합니다.
     if (examLevels({ noise: fields.noise.value })?.paper > 0) prefetchPages();
     $('#voice-hint').textContent = ({
-      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : '녹음 원본(ZIP/폴더/MP3)이 있으면 원본을, 없는 과목은 연습 방송을 틉니다.',
+      on: mode === 'naesin' ? '연습 방송과 타종을 사용합니다.' : 'ZIP/폴더/MP3로 불러온 녹음이 없으면 연습 방송이 나옵니다.' + (fields.sys.value === 'y28' ? ' 탐구 과목명은 합성 음성으로 안내합니다.' : ''),
       original: mode === 'naesin' ? '내신 원본은 제공되지 않아 화면으로 안내합니다.' : 'ZIP 또는 녹음 폴더 필요 · 원본 없는 안내는 화면으로 표시',
       bell: '안내 음성 없이 원본 또는 연습 타종만 울립니다.',
       off: '안내방송 대신 화면으로 안내합니다.',
@@ -515,7 +524,7 @@ export function setup() {
       if (a || b) toast(`${a ? '문항 수는 25문항' : ''}${a && b ? ', ' : ''}${b ? '시험 시간은 50분' : ''}으로 입력했습니다.`, 'exam-preflight');
     }
     const c = { ...cfg, ...d, tam: d.tam0 ? [d.tam0, d.tam1] : cfg.tam };
-    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c, trial?.goals);
+    store.set('lastMode', mode); store.set('cfg', c); startRun(mode, c, trial?.goals, room && !room.hidden ? room.querySelector('input').files[0] : null);
   };
 }
 

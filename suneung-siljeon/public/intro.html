@@ -28,12 +28,12 @@
 <link rel="icon" href="icons/logo.svg?v=154" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="intro/intro.js?v=448">
+<link rel="modulepreload" href="intro/intro.js?v=461">
 <link rel="modulepreload" href="js/domain/data.js">
 <link rel="modulepreload" href="js/lib/noise.js">
 <link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css?v=434">
-<link rel="stylesheet" href="intro/hero.css?v=452">
+<link rel="stylesheet" href="intro/hero.css?v=461">
 <link rel="stylesheet" href="intro/paper.css?v=443">
 <link rel="stylesheet" href="css/consult-sheet.css?v=431">
 <link rel="stylesheet" href="intro/consult.css?v=431">
@@ -50,7 +50,7 @@
   <div class="wrap topline">
     <a class="brand" href="./"><img src="icons/logo.svg?v=154" width="36" height="36" alt=""><span class="ss-word">수능실전</span></a>
     <nav aria-label="서비스 소개">
-      <a href="#day">2028 시간표</a><a href="#sound">시험장 소리</a><a href="#after">채점과 기록</a><a href="#price">이용 안내</a><a href="academy.html">학원용</a>
+      <a href="#features">전체 기능</a><a href="#sound">시험장 소리</a><a href="#after">채점과 기록</a><a href="#price">이용 안내</a><a href="academy.html">학원용</a>
     </nav>
     <div class="paths">
       <a class="sign-in" href="./?auth=login#home" data-app>로그인</a>
@@ -63,14 +63,19 @@
     <div class="wrap hero-in">
       <div class="hero-copy">
         <h1 id="hero-title">실제 수험장처럼<br>연습하세요</h1>
-        <p class="lead">수능 시간표에 맞춰 안내 방송과 본령이 울립니다. 준비한 모의고사를 풀고 채점하면 틀린 문제가 오답노트에 남습니다.</p>
+        <p class="lead">수능 시간표에 맞춰 안내 방송과 본령이 울립니다. OMR에 답을 옮기면 채점 후 오답이 따로 모입니다.</p>
         <div class="actions">
           <a class="btn go" href="./#setup" data-app>모의고사 시작</a>
           <button class="btn ghost" id="quick-listen" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="play" d="M4 2 18 10 4 18Z"/><rect class="stop" x="3" y="3" width="14" height="14" rx="2"/></svg><span>방송 듣기</span></button>
         </div>
         <p class="fine trial-start"><span id="quick-status" role="status"></span><a href="practice.html">가입 없이 수학 6문제 미리 풀기 <span aria-hidden="true">→</span></a></p>
+        <nav class="key-links" aria-label="주요 학습 기능">
+          <a href="./#workbook" data-app><b>문제지 PDF 올리기</b><span>풀이와 변형 문제</span></a>
+          <a href="./#notes" data-app><b>오답 다시 풀기</b><span>틀린 문제 반복 연습</span></a>
+          <a href="./#records" data-app><b>성적 분석</b><span>과목별 점수 변화</span></a>
+        </nav>
         <nav class="shortcuts" aria-label="바로가기">
-          <a href="./#workbook" data-app>내 PDF로 연습</a><a href="#day">시간표</a><a href="omr.html">OMR 인쇄</a><a class="teacher" href="academy.html">학원용</a>
+          <a href="#features">전체 기능 ↓</a><a href="#day">시간표</a><a href="omr.html">OMR 인쇄</a><a class="teacher" href="academy.html">학원용</a>
         </nav>
       </div>
       <div class="stage-wrap">
@@ -83,6 +88,45 @@
       </div>
     </div>
   </section>
+
+  <nav class="wrap directory" id="features" aria-label="전체 기능">
+    <div>
+      <h2>실전 연습</h2>
+        <a href="./#setup" data-app>모의고사 시작</a>
+        <a href="#day">2028 수능 시간표</a>
+        <a href="#sound">시험장 소리 듣기</a>
+        <a href="./#omrscan" data-app>시험지로 OMR 만들기</a>
+        <a href="omr.html">OMR 답안지 인쇄</a>
+        <a href="practice.html">수학 6문제 체험</a>
+    </div>
+    <div>
+      <h2>문제 풀이와 복습</h2>
+        <a href="./#workbook" data-app>문제지 PDF 올리기</a>
+        <a href="./#workbook" data-app>풀이와 변형 문제</a>
+        <a href="./#notes" data-app>오답노트</a>
+        <a href="./#ai" data-app>실전쌤에게 질문</a>
+        <a href="./#cards" data-app>암기 카드</a>
+        <a href="./#tools" data-app>학습 도구 모음</a>
+    </div>
+    <div>
+      <h2>공부와 성적</h2>
+        <a href="./#study" data-app>집중 타이머와 할 일</a>
+        <a href="./#goals" data-app>목표 점수와 D-day</a>
+        <a href="./#exams" data-app>시험 일정</a>
+        <a href="./#course" data-app>과목 선택</a>
+        <a href="./#records" data-app>시험 기록과 분석</a>
+        <a href="./#report" data-app>종합 성적표</a>
+    </div>
+    <div>
+      <h2>학원과 상담</h2>
+        <a href="academy.html">학원 이용 안내</a>
+        <a href="./?demo=scan#acdemo">OMR 사진 채점 체험</a>
+        <a href="./?demo=parent#acdemo">학부모 알림 예시</a>
+        <a href="#consult">상담표 예시</a>
+        <a href="./#academy" data-app>학원 관리</a>
+        <a href="#price">이용 안내와 요금</a>
+    </div>
+  </nav>
 
   <section class="count" aria-label="수능까지 남은 날">
     <div class="wrap">
@@ -252,6 +296,6 @@
   <div><b><span class="ss-word">수능실전</span></b><p>실제 시험 기관과 관련이 없는 연습용 서비스입니다.</p></div>
   <nav aria-label="안내"><a href="omr.html">OMR 답안지 인쇄</a><a href="sound.html">수능 타종 소리</a><a href="academy.html">학원 선생님용</a><a href="2028.html">2028 시간표</a><a href="./#home" data-app>학습 홈</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용약관</a></nav>
 </footer>
-<script type="module" src="intro/intro.js?v=448"></script>
+<script type="module" src="intro/intro.js?v=461"></script>
 </body>
 </html>

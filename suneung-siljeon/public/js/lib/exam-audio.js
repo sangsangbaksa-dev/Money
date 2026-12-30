@@ -3,7 +3,7 @@
 import { ac, duckNoise, openingPages, stopOpening, stopPreview, warmPages } from './noise.js';
 import { roomIR } from './noise-synth.js';
 import { hush, setSpeechVolume, speak } from './broadcast.js';
-import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingDecodeRevision, recordingFor } from './exam-recordings.js';
+import { adjustLevel, broadcastLevel, broadcastSource, originalAvailability, onRecordingsChange, prepareRecordings, recordingBytes, recordingDecodeRevision, playbackTrack } from './exam-recordings.js';
 import { practiceURL, followURL, signal } from './practice-voice.js';
 
 let current, speaker, originalOutput;
@@ -178,7 +178,7 @@ export function warmAnnouncement(key, entry, voice = 'on') {
   prepareRecordings().then(() => {
     if (!broadcastLevel()) return;
     const source = broadcastSource(key, entry, voice);
-    if (source === 'recording') return decoded(ctx, null, recordingFor(key, entry.id));
+    if (source === 'recording') return decoded(ctx, null, playbackTrack(key, entry, voice));
     if (source !== 'none') signal(ctx, entry, source === 'bell');
     if (source === 'practice') {
       decoded(ctx, practiceURL(key, entry));
@@ -246,10 +246,10 @@ async function run(job, key, entry, voice, paper) {
     if (reason === 'archive') job.onFallback?.('이 교시 원본 녹음을 찾지 못해 안내방송은 화면으로 제공합니다.', 'original-archive');
     if (reason === 'disabled') job.onFallback?.('교육청 녹음 사용이 꺼져 있어 안내방송은 화면으로 제공합니다.', 'original-disabled');
   }
-  if (broadcastLevel() && (voice === 'on' || voice === 'bell' && entry.bell) && originalAvailability(key, entry) === 'incomplete') {
+  if (broadcastLevel() && (voice === 'on' && !entry.integrated || voice === 'bell' && entry.bell) && originalAvailability(key, entry) === 'incomplete') {
     job.onFallback?.(source === 'bell' ? '원본 녹음 일부를 찾지 못해 연습 타종으로 안내합니다.' : '원본 녹음 일부가 없어 이번 안내는 화면으로 제공합니다.', 'original-incomplete');
   }
-  const track = recordingFor(key, entry.id);
+  const track = playbackTrack(key, entry, voice);
   if (!ctx) {
     if (source !== 'none' && voice === 'on' && broadcastLevel()) {
       await backupVoice(job, entry, 0, practiceURL(key, entry));
@@ -257,7 +257,7 @@ async function run(job, key, entry, voice, paper) {
     return;
   }
   let buffer;
-  const originalOffset = ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
+  const originalOffset = track?.edited ? 0 : ({ pre: .52, ready: .57, start: .62, end: .72 })[entry.id] || .4;
   if (source === 'recording') {
     const revision = recordingDecodeRevision();
     buffer = await within(decoded(ctx, null, track), first ? 850 : 1600);

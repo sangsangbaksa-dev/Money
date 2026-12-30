@@ -27,6 +27,15 @@ try {
     try{const count=await R.importRecordingFiles([fixture(22),fixture(24)]);return {count,installed:R.installed(36921),complete:R.archiveComplete(36921),start:R.hasRecording(R.recordingFor('hist','start')),kor:R.hasRecording(R.recordingFor('kor','start'))};}catch(e){return {error:e.message};}
   });
   assert.deepEqual(before,{count:2,installed:true,complete:false,start:true,kor:false});
+  // 개인용 탐구 편집본은 2028 일반 재생에만 사용합니다.
+  assert.deepEqual(await p.evaluate(async () => {
+    const R = await import('/js/lib/exam-recordings.js');
+    await R.importRecordingFiles([fixture(103), fixture(104)]);
+    const entry = { id: 'start', bell: 'start', integrated: true };
+    return [R.broadcastSource('tam1', entry), R.broadcastSource('tam1', entry, 'original'),
+      R.broadcastSource('tam1', { ...entry, integrated: false }), R.broadcastSource('tam2', entry),
+      R.playbackTrack('tam2', { id: 'w10', integrated: true })?.n];
+  }), ['recording', 'none', 'practice', 'practice', 104]);
   // A history-only original must not suppress the usual practice broadcast in math.
   const subjectModes=await p.evaluate(async()=>{
     const R=await import('/js/lib/exam-recordings.js'),start={id:'start',bell:'start'},pre={id:'pre',bell:'pre'};
