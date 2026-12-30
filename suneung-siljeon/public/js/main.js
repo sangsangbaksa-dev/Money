@@ -1,5 +1,5 @@
 // 진입점: 화면 등록, 예전 기록 옮기기, 계정 연결, 첫 화면, 서비스 워커
-import { go, hasView, onNavigate, registerViews, render, setGate, tabOf } from './core/router.js';
+import { go, hasView, onNavigate, refresh, registerViews, render, setGate, tabOf } from './core/router.js';
 import { rememberAccess, restorePractice, takeAccess } from './core/entry.js';
 import { createOriginMover } from './core/origin-move.js';
 import { accountGuard } from './lib/account-task.js';
@@ -107,8 +107,12 @@ const OPEN = new Set(['welcome', 'account', 'acdemo']);
 // 학원 계정은 학원 관리와 계정 화면만, 학생 계정은 학생 화면만 써요 (예전 계정은 둘 다)
 const ACAD = new Set(['academy', 'account', 'acdemo']);
 const homeOf = () => (acct.signedIn() && acct.kind() === 'academy' ? 'academy' : 'home');
+// 시험 중에 로그인만 풀린 경우입니다(다른 기기에서 비밀번호 변경 등). 이 탭에서 보던 시험은 끝까지 보고 채점한 뒤 다시 로그인합니다.
+// 직접 로그아웃했거나 다른 계정이 들어오면 md.owner가 바뀌어 해당하지 않습니다.
+const keptRun = () => !!S.run && acct.required && acct.leftover() && ownRun();
 setGate(v => {
   const out = acct.required && !acct.signedIn();
+  if (out && (v === 'exam' || v === 'score') && keptRun()) return null;
   const k = acct.signedIn() ? acct.kind() : '';
   document.body.classList.toggle('guest', out);
   document.body.classList.toggle('acct-academy', k === 'academy');
@@ -127,6 +131,10 @@ function handleAuth(u) {
   const first = !checkedSession;
   if (first && lastUid && !u && view() === 'setup') restorePractice();
   checkedSession = true;
+  if (!u && ['exam', 'score'].includes(view()) && keptRun()) {
+    toast('로그인이 풀렸습니다. 시험은 그대로 이어지고 답안은 이 기기에 저장됩니다. 채점을 마친 뒤 다시 로그인해 주세요.');
+    return;
+  }
   const changed = (u?.id || '') !== lastUid;
   if (!u || changed) { resetAcademy(); dispatchEvent(new Event('md-user')); }
   lastUid = u?.id || '';
@@ -143,9 +151,10 @@ function handleAuth(u) {
   // 같은 학생의 초기 세션 확인으로 방금 선택한 과목과 입력이 초기화되면 안 됩니다.
   if (u && !changed && !acct.isRecovering() && acct.kind() !== 'academy' && view() === 'setup') return;
   // 계정 확인이 늦게 끝나도 같은 사람이면 적던 글과 골라 둔 파일을 지우지 않습니다.
-  if (u && !changed && !acct.isRecovering() && typing()) return;
+  if (u && !changed && !acct.isRecovering() && (typing() || inUse())) return;
   // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
-  if (!['exam', 'score'].includes(view()) || !u || acct.isRecovering()) render(view());
+  if (['exam', 'score'].includes(view()) && u && !acct.isRecovering()) return;
+  if (u && !changed) refresh(); else render(view());
 }
 acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
@@ -154,13 +163,25 @@ const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([typ
 // 같은 계정의 조용한 동기화와 캐시 교체가 판독 대기·객관식 선택·오답 순서를 지우지 않도록 합니다.
 const editingBook = () => view()==='workbook' && !!document.querySelector('.wb-problem, .wb-end, .wb-add, .wb-views[data-pinned], .wb-history[open], .wp-add .wp-grid:not([hidden]), .wp-add [name=paper]:disabled');
 const typing = () => editingBook() || document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
-// 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
+// 다시 그리면 사라지는 것: 답을 기다리는 창, 실전쌤 요청과 방금 받은 답, 푸는 중인 카드 퀴즈, 재생 중인 소리, 저장하기 전의 사진 판독 결과
+const LIVE = '.dlg, #app .spin, #dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], #dxout:not([hidden]), #misout:not([hidden]), #wpout:not([hidden]), #plannote:not([hidden]), .ai2-q[data-w] .ai2-ch:disabled';
+const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
+const inUse = () => !!$(LIVE + ', ' + READ);
+let pulledT = 0;
+const redrawPulled = () => {
+  clearTimeout(pulledT);
+  const v = view(); if (!v || ['exam', 'score', 'setup', 'account', 'academy', 'acdemo'].includes(v) || typing()) return;
+  if (inUse()) { pulledT = setTimeout(redrawPulled, 2000); return; } // 창을 닫거나 답이 오면 그때 새 자료로 그립니다.
+  refresh();
+};
+onNavigate(() => clearTimeout(pulledT));
+onPulled(redrawPulled);
+// 앱을 켜 둔 채 날이 바뀌면 D-day·오늘 할 일·오늘 복습이 어제 것으로 남아서 새로 그려요 (다시 볼 때는 study.js도 해요)
 let homeDay = today();
 onNavigate(() => { homeDay = today(); });
-const newDay = () => { if (document.visibilityState === 'visible' && view() === 'home' && homeDay !== today() && !unsent() && !$('.dlg')) render('home'); };
+const newDay = () => { if (document.visibilityState === 'visible' && /^(home|study|notes|goals|exams)$/.test(view()) && homeDay !== today() && !typing() && !inUse()) refresh(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSoon(300); newDay(); });
-// 날짜가 변하면 홈의 날짜를 갱신합니다.
+// 날짜가 변하면 화면의 날짜를 갱신합니다.
 setInterval(() => { newDay(); }, 60000);
 if (acct.configured) acct.init().then(u => {
   // 초기 세션 이벤트가 늦거나 생략돼도 만료와 계정 종류를 확인합니다.
@@ -248,11 +269,10 @@ if ('serviceWorker' in navigator) {
   // 인증 도중 업데이트가 도착해도 입력 중인 정보는 이 화면을 떠날 때까지 유지합니다.
   const editingAccount = () => view() === 'account' && [...document.querySelectorAll('#auth input, #newpw input')].some(el =>
     el.type === 'checkbox' ? el.checked : el.type !== 'radio' && !!el.value);
-  // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
-  const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
+  // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다(READ).
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
     || pendingCardEdits(fc)
-    || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
+    || !!document.querySelector(LIVE + ', ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
       // 캐시 갱신과 새 워커가 겹치면 새로고침부터 하지 않습니다.

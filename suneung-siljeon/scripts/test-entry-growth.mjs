@@ -75,6 +75,13 @@ try {
   await page.press('#tab-up', 'ArrowRight');
   assert.equal(await page.inputValue('[name=pw]'), '');
   assert.equal(await page.getAttribute('.access-sample', 'href'), 'academy.html');
+  // 로그인 탭에서도 간편 로그인은 체크를 먼저 받습니다.
+  await page.waitForSelector('[data-social=google]');
+  assert.ok(!await page.isChecked('[name=agree]'));
+  await page.click('[data-social=google]');
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'agree');
+  assert.match(await page.innerText('#autherr'), /약관/);
+  assert.equal(new URL(page.url()).origin, base);
   await page.press('#tab-in', 'ArrowLeft');
   assert.ok(await page.isChecked('[value=academy]'));
   assert.equal(await page.inputValue('[name=email]'), 'student@example.invalid');

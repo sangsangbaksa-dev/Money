@@ -223,8 +223,10 @@ function flush() {
   }catch{}
   syncExitListener();
 }
-function clearMemory() {
-  for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; delete conflicts[k]; }
+// 로그인이 풀리기만 했으면(시간 지남 등) 기기 사본이 그대로 있으므로, 아직 못 적은 편집도 남겨요. 주인이 바뀌었거나 사본을 지웠으면 hasMemory가 버려요
+function clearMemory(e) {
+  if (e?.type === 'md-user') Object.keys(mem).forEach(hasMemory);
+  else for (const k of Object.keys(mem)) { delete mem[k]; delete was[k]; delete conflicts[k]; }
   syncExitListener();
   clearTimeout(syncT); syncT = null; warned = 0; syncProblem = ''; // 앞 계정의 안내가 다음 계정에 보이지 않게 해요
 }

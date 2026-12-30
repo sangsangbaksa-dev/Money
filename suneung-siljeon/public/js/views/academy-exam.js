@@ -123,14 +123,15 @@ export function examEdit({ org, cls, exam: x0, from, back }, io = A) {
       let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
+    const it = { title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) };
     if (x0) {
       let now; try { now = mendExam(await io.exam(x0.id)); } catch (er) { return fail(er); }
-      if (sig(now) !== sig(mendExam(x0)) && !(await ask('이 화면을 연 뒤 다른 기기나 화면에서 이 시험을 수정했습니다. 이대로 저장하면 그 수정 내용(정답·배점 포함)이 지금 화면의 내용으로 바뀌고 점수도 다시 계산됩니다. 저장하시겠습니까?', '저장'))) return;
+      // 서버 내용이 지금 저장하려는 것과 같으면(저장 응답만 끊긴 뒤 다시 누름) 덮어쓸 것이 없으니 묻지 않아요
+      if (![sig(mendExam(x0)), sig(it)].includes(sig(now)) && !(await ask('이 화면을 연 뒤 다른 기기나 화면에서 이 시험을 수정했습니다. 이대로 저장하면 그 수정 내용(정답·배점 포함)이 지금 화면의 내용으로 바뀌고 점수도 다시 계산됩니다. 저장하시겠습니까?', '저장'))) return;
     }
     const b = $('button.pri', f); b.disabled = true;
     const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {
-      const it = { title: f.elements.t.value.trim(), subject: f.elements.s.value.trim(), exam_date: f.elements.d.value || today(), n, choices: k, answers: a, points, tags: parseTags(f.elements.tg.value, n) };
       // 다시 누른 새 시험이 서버에 이미 있으면 하나 더 만들지 않고 그 시험에 이어서 저장해요
       const made = !x0 && again ? (await io.exams(cls.id)).find(e => e.title === it.title && e.exam_date === it.exam_date && +e.n === n && String(e.answers) === String(a)) : null;
       const saved = await io.saveExam({ ...(x0 || made ? { id: (x0 || made).id } : { org_id: org.id, class_id: cls.id }), ...it });

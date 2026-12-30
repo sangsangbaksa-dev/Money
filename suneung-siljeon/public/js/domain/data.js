@@ -35,6 +35,11 @@ export const SUNEUNG_DAY = [
   { key: 'tam2', start: '16:07', end: '16:37' },
 ];
 
+// 2026-12-30 전에는 2027까지 수학의 기본 배점이 24번 2점·27번 4점이었어요. 손대지 않은 옛 기본 배점이 '지난번 정답'이나
+// 채점하던 답안에 남아 있으면 지금 기본 배점으로 읽어요. 한 칸이라도 다르면 직접 넣은 배점이라 그대로 둬요
+export const currentPts = (spec, pts) => spec?.choiceFrom === 23 && pts && typeof pts === 'object' && Array.from({ length: spec.q }, (_, i) => i + 1)
+  .every(n => +pts[n] === (n === 24 ? 2 : n === 27 ? 4 : spec.defaultPts(n))) ? { ...pts, 24: 3, 27: 3 } : pts;
+
 export function naesinSpec(cfg) {
   const q = Math.min(40, Math.max(5, Math.round(+cfg.q) || 25));
   const min = Math.min(300, Math.max(5, Math.round(+cfg.min) || 50));

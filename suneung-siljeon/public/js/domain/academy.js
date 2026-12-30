@@ -5,7 +5,7 @@ import { grade } from '../lib/academy.js';
 import { isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote } from './academy-check.js';
 
 import { digitOf } from './academy-key.js';
-import { byExam, evenPoints, liveResult, mendExam, mendResult } from './academy-book.js';
+import { beforeKey, byExam, evenPoints, liveResult, mendExam, mendResult } from './academy-book.js';
 export { byExam, liveResult, mendExam, mendResult, grade, isRight, CROWD, wrongCrowd, KEY_MIN, keyCheck, RUSH_MIN, rushTail, blankNote };
 export const r1 = v => Math.round(v * 10) / 10;
 
@@ -161,7 +161,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
     keep.set(x, v); return v;
   };
   // 점수가 없는 결과(깨진 옛 기록)는 0%로 치지 않고 빼요
-  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && pctOf(liveResult(x, results[x.id][sid])) != null)
+  const rows = (exams || []).filter(x => x && results?.[x.id]?.[sid] && !beforeKey(x, results[x.id][sid]) && pctOf(liveResult(x, results[x.id][sid])) != null)
     .sort(byExam);
   const tries = rows.map(x => {
     const r = liveResult(x, results[x.id][sid]);
@@ -302,10 +302,10 @@ export function classNotice(x, S) {
   if (+x.n > 0 && noKeyOf(x).length === +x.n) return `[${x.title}] 결과 안내\n${PENDING_KEY}`;
   const keyed = i => +x.answers?.[i] > 0;
   const hard = (S.rate || []).map((r, i) => [r, i + 1]).filter(([, q]) => keyed(q - 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).filter(([r]) => r < 60);
-  // 채점한 학생이 1~2명이면 평균이 곧 개인 점수라 평균은 빼요. 채점이 덜 끝났을 수 있어 '응시'라고 쓰지 않아요
-  const L = [`[${x.title}] 결과 안내`, S.got.length < 3 ? `채점한 학생 ${S.got.length}명` : `채점한 학생 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
-  if (hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 함께 다시 확인하겠습니다.`);
-  else L.push('대부분 문항을 잘 풀었습니다.');
+  // 채점한 학생이 1~2명이면 평균과 많이 틀린 문항이 곧 그 학생의 결과라 빼요. 채점이 덜 끝났을 수 있어 '응시'라고 쓰지 않아요
+  const few = S.got.length < AVG_MIN, L = [`[${x.title}] 결과 안내`, few ? `채점한 학생 ${S.got.length}명` : `채점한 학생 ${S.got.length}명 · 반 평균 ${S.avg}점 (만점 ${S.max}점)`];
+  if (!few && hard.length) L.push(`많이 틀린 문항: ${hard.map(([, q]) => q + '번').join(', ')}. 다음 수업에서 함께 다시 확인하겠습니다.`);
+  else if (!few) L.push('대부분 문항을 잘 풀었습니다.');
   L.push('개인 점수와 틀린 문항은 따로 알려 드립니다.');
   return L.join('\n');
 }

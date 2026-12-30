@@ -69,7 +69,7 @@ export function audioPlaybackState() {
 // 손가락 터치의 pointerdown은 소리 권한을 주지 않아서 손을 뗄 때(touchend·click)도 다시 시도합니다.
 const revive = () => { if (ctx && globalThis.document?.visibilityState !== 'hidden') ac(); resumeRoom(); };
 if (typeof document !== 'undefined') {
-  const wake = e => { if (ctx) { ac(); if (e?.type !== 'pointerdown') openRoomPlayer(); } resumeRoom(); };
+  const wake = e => { if (ctx) ac(); if (e?.type !== 'pointerdown') openRoomPlayer(e?.type === 'click'); resumeRoom(); };
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
   // 시험 중에 잠금을 풀고 돌아온 때도 바로 깨웁니다. 답을 누르지 않는 종이 시험에서도 소리가 이어집니다.
   document.addEventListener('visibilitychange', revive);
@@ -360,11 +360,13 @@ function stopScene() {
 }
 // 긴 녹음은 메모리에 전부 디코딩하지 않고 선택한 기기에서만 재생합니다.
 // 본령은 누른 순간이 아니라 타이머로 시작합니다. iPhone은 그때 새로 만든 재생기를 막으므로, 화면을 눌렀을 때 열어 둔 재생기 하나를 계속 씁니다.
-let personalRoom, roomPlayer;
+// 앱을 켜고 처음 누른 단추가 '시험 시작'일 수 있어 소리를 켜기 전 터치에도 엽니다. 누르기 전에 만들어져 막힌 재생기도 다음 터치에서 엽니다.
+let personalRoom, roomPlayer, roomOpened = false;
 const roomVolume = () => .65 * (announcing ? .42 : 1); // 안내방송 중에는 다른 주변 소리와 같은 비율로 줄입니다.
-function openRoomPlayer() {
-  if (roomPlayer || typeof Audio !== 'function') return;
-  try { roomPlayer = new Audio(); roomPlayer.load(); } catch {}
+// 화면을 밀고 손을 뗀 때(touchend)나 Tab 키는 누른 것으로 치지 않는 기기가 있어, 실제로 누른(click) 뒤에만 열렸다고 봅니다.
+function openRoomPlayer(clicked) {
+  if (roomOpened || personalRoom || typeof Audio !== 'function') return;
+  try { roomPlayer ||= new Audio(); roomPlayer.load(); roomOpened = clicked; } catch {}
 }
 export function startPersonalRoom(file, elapsed, fallback) {
   stopNoise();

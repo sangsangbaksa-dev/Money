@@ -46,7 +46,7 @@ export function checkChallenge() {
     return `${s.c.title} 완주! 배지를 받았습니다`;
   }
   const t = s.cells.find(x => x.d === today()), key = `${s.c.id}:${today()}`;
-  if (t?.st !== 'ok' || store.get('chalSaid', '') === key) return '';
+  if (s.fail >= 0 || t?.st !== 'ok' || store.get('chalSaid', '') === key) return ''; // 끊긴 챌린지는 화면이 다시 시작을 권해요
   store.set('chalSaid', key); return `챌린지 오늘 목표 달성 (${s.ok}/${s.c.days}일)`;
 }
 function start(days, min) {

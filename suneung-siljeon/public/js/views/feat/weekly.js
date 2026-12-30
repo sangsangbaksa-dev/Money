@@ -8,6 +8,8 @@ export function register(api) {
   const n0 = v => (Number.isFinite(+v) ? +v : 0);
   const safe = (fn, dflt) => { try { return fn(); } catch { return dflt; } };
   const inR = (d, a, b) => isDay(d) && d >= a && d <= b;
+  // 점수를 확인했고 '통계에서 빼기'를 하지 않은 기록만 평균과 약한 과목에 써요
+  const scored = list => { const skip = store.get('statSkip', {}); return list.filter(r => hasVerifiedScore(r) && skip?.[r.id] !== true); };
   const avg = l => (l.length ? Math.round(l.reduce((a, x) => a + x, 0) / l.length) : null);
   const hm = m => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
 
@@ -23,7 +25,7 @@ export function register(api) {
     const sec = tot.reduce((s, [, v]) => s + Math.max(0, n0(v)), 0);
     const days = tot.filter(([, v]) => n0(v) >= 600).length; // 공부 탭·주간 리포트 타일과 같은 기준(10분 이상)
     const ex = safe(() => api.recs().filter(r => inR(r.date, a, b)), []);
-    const exPct = avg(ex.filter(hasVerifiedScore).map(r => Math.min(100, Math.max(0, r.score / r.max * 100))));
+    const exPct = avg(scored(ex).map(r => Math.min(100, Math.max(0, r.score / r.max * 100))));
     const bl = safe(() => arr(store.get('blank', [])).filter(x => isObj(x) && inR(x.d, a, b)).map(x => Math.min(100, Math.max(0, n0(x.score)))), []);
     let pn = 0, pok = 0;
     safe(() => { const d = store.get('psets', {}); arr(isObj(d) ? d.sets : []).filter(isObj).forEach(s => arr(s.logs).forEach(l => { if (isObj(l) && inR(l.d, a, b)) { const n = Math.max(0, n0(l.n)); pn += n; pok += Math.min(n, Math.max(0, n0(l.ok))); } })); });
@@ -66,7 +68,7 @@ export function register(api) {
     });
     safe(() => { // 3) 시험에서 가장 약한 과목 (최근 2주)
       const by = Object.create(null);
-      api.recs().filter(r => inR(r.date,pa,today())&&hasVerifiedScore(r)).forEach(r => { const k = String(r.subject || '시험').slice(0, 20); (by[k] = by[k] || []).push(r.score / r.max * 100); });
+      scored(api.recs().filter(r => inR(r.date, pa, today()))).forEach(r => { const k = String(r.subject || '시험').slice(0, 20); (by[k] = by[k] || []).push(r.score / r.max * 100); });
       const w = Object.entries(by).map(([k, l]) => [k, avg(l)]).sort((p, q) => p[1] - q[1])[0];
       if (w && Object.keys(by).length > 1 && w[1] < 80) out.push({ t: `${esc(w[0])} 먼저`, d: `최근 2주 시험에서 ${esc(w[0])} 평균이 ${w[1]}%로 가장 낮습니다. 다음 주 첫 공부를 ${esc(w[0])} 오답 정리로 시작합니다.`, go: 'notes' });
       else if (!cur.ex && !prev.ex) out.push({ t: '실전 한 번', d: '2주 동안 시험 기록이 없습니다. 다음 주에 시간 재고 한 회분을 풉니다.', go: 'home' });

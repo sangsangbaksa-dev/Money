@@ -30,6 +30,8 @@ export function liveResult(x, r) {
   const out = keyed && Array.isArray(r.answers) && r.answers.length ? { ...r, ...grade(m, r.answers) } : mendResult(x, r);
   lived.set(r, { x, out }); return out;
 }
+// 정답을 넣기 전에 사진으로 먼저 저장한 답은 모두 0점이에요. 진짜 0점이 아니라 채점 전이니 평균·흐름·학부모 글에서 빼요
+export const beforeKey = (x, r) => Array.isArray(x?.answers) && !x.answers.some(v => +v > 0) && r?.answers?.length > 0 && !(+r.score > 0);
 // 시험 순서는 어디서나 같아야 해요: 날짜 → 시험 이름 → 만든 때 → 번호
 export const byExam = (a, b) => String(a.exam_date).localeCompare(String(b.exam_date)) || String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })
   || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
@@ -43,7 +45,7 @@ export const DROP = 10; // 바로 앞 시험보다 10점(백분율) 넘게 떨�
 // 지금 명단에 있는 학생의 결과가 하나도 없는 시험(지운 학생만 본 시험)은 빈 칸만 생기니 빼요.
 export function gradeBook(st, exams, results) {
   const ids = new Set((st || []).map(s => s.id));
-  const xs = (exams || []).filter(x => x && Object.keys(results?.[x.id] || {}).some(id => ids.has(id)))
+  const xs = (exams || []).filter(x => x && Object.entries(results?.[x.id] || {}).some(([id, r]) => ids.has(id) && !beforeKey(x, r)))
     .sort(byExam);
   const rows = (st || []).map(s => {
     const cells = xs.map(x => pct(liveResult(x, results[x.id]?.[s.id])));

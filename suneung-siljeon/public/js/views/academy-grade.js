@@ -7,6 +7,7 @@ import { draftOf, keepDraft, pasteHtml, restoreRows, wirePaste } from './academy
 
 const fail = e => toast('저장하지 못했습니다. ' + A.why(e), 'acfail'); // 여러 줄이 한꺼번에 실패해도 알림은 하나만
 const SAVED = '<em class="ok">저장됨</em>';
+const scoreOf = r => `${r1(r.score)}<small>/${r1(r.max)}</small>`;
 // 지금 저장 중인 줄이 끝나길 기다려요(최대 1.5초). 답을 적자마자 다른 화면을 누른 경우에 써요
 let pending = () => [];
 export const pendingSaves = () => { const p = pending(); return p.length ? Promise.race([Promise.allSettled(p), new Promise(ok => setTimeout(ok, 1500))]) : null; };
@@ -20,7 +21,7 @@ export function gradeHtml(x, st, byR) {
     <p class="acnote2" id="acdraft" role="status" hidden></p>
     <div class="acgrade">${st.map((s, i) => { const r = byR[s.id]; return `<div class="acgr" data-sid="${esc(s.id)}"><b>${esc(L[s.id])}</b>
       <input data-i="${i}" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${r ? esc(ansStr((r.answers || []).slice(0, x.n))) : ''}" placeholder="${x.n}문항" aria-label="${esc(L[s.id])} 답">
-      <span class="acsc">${r ? `${r1(r.score)}<small>/${r1(r.max)}</small> ${SAVED}` : ''}</span></div>`; }).join('')}</div>
+      <span class="acsc">${r ? `${scoreOf(r)} ${SAVED}` : ''}</span></div>`; }).join('')}</div>
     ${pasteHtml(x)}
     <button class="btn pri" id="acsaveall">입력한 것 모두 저장</button></div>`;
 }
@@ -30,13 +31,16 @@ export function wireGrade(x, st, byR, next, io = A) {
   const busy = new Map(), sent = new Map(), lost = new Set(); // 저장 중인 줄 · 그때 보낸 글 · 저장에 실패한 줄
   pending = () => [...busy.values()];
   const dirty = row => { const i = $('input', row); return i.value.trim() !== i.defaultValue.trim(); };
+  // 답 없이 점수만 남은 옛 기록은 칸이 처음부터 비어 있어요. 선생님이 답을 지운 것이 아니니 지우지 않고 그대로 둬요
+  const wiped = row => !$('input', row).value.trim() && dirty(row);
   // 줄 끝 칸: 점수, 모자라거나 넘친 답 수, 저장 상태
   const live = row => {
     const all = parseAns($('input', row).value, 999, x.choices), a = all.slice(0, x.n), g = A.grade(x, a), over = all.length - x.n;
     const note = over > 0 ? `${over}개 더 입력` : a.length < x.n ? `${a.length}/${x.n}` : '';
     const state = busy.has(row) ? '<em class="wait">저장 중</em>' : lost.has(row) ? '<em>저장 실패</em><button type="button" class="link" data-re>다시 저장</button>'
       : dirty(row) ? '<em class="wait">저장 전</em>' : byR[row.dataset.sid] ? SAVED : '';
-    $('.acsc', row).innerHTML = `${a.length ? `${g.score}<small>/${g.max}</small>${note ? ` <em>${note}</em>` : ''}` : ''} ${state}`.trim();
+    const was = !a.length && !dirty(row) && byR[row.dataset.sid]; // 칸은 비었지만 점수가 남아 있는 학생
+    $('.acsc', row).innerHTML = `${a.length ? `${g.score}<small>/${g.max}</small>${note ? ` <em>${note}</em>` : ''}` : was ? scoreOf(was) : ''} ${state}`.trim();
     const re = $('[data-re]', row); if (re) re.onclick = () => save(row).catch(fail); // 실패한 줄만 다시
   };
   // 같은 줄 저장은 차례로: Enter 저장이 끝나기 전에 "모두 저장"을 눌러도 그 저장을 기다렸다가 확인해요
@@ -67,6 +71,7 @@ export function wireGrade(x, st, byR, next, io = A) {
   const saveRow = async row => {
     const inp = $('input', row), v = inp.value.trim(), s = st.find(t => t.id === row.dataset.sid), old = byR[s.id];
     if (!v) {
+      if (old && !wiped(row)) return;
       if (old) { await io.delResult(old.id); delete byR[s.id]; count(); if (!bulk) toast(`${nameOf(row)} 채점 결과를 지웠습니다.`, 'acdel', () => undo(row, s, old)); }
       inp.defaultValue = ''; return;
     }
@@ -97,7 +102,7 @@ export function wireGrade(x, st, byR, next, io = A) {
   restoreRows(x.id, rows, live, keep);
   wirePaste(x, st);
   $('#acsaveall')?.addEventListener('click', async e => {
-    const gone = rows.filter(r => !$('input', r).value.trim() && byR[r.dataset.sid]).map(nameOf);
+    const gone = rows.filter(r => wiped(r) && byR[r.dataset.sid]).map(nameOf);
     if (gone.length && !await ask(`답을 지운 학생 ${gone.length}명(${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ' 등' : ''})의 채점 결과가 삭제됩니다. 저장하시겠습니까?`, '저장')) return;
     const btn = e.target; btn.disabled = true; const bad = [], lose = []; let why = ''; // 숫자가 없거나 답이 넘치는 줄은 건너뛰고 나머지 학생은 계속 저장해요
     // 문항 수보다 적게 적은 답은 빈칸으로 채점돼요. 한 문항을 빠뜨린 실수일 수 있어 저장한 뒤 누구인지 알려요

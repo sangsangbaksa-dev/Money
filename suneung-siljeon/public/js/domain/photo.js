@@ -32,7 +32,7 @@ export const isChoiceAns = v => /^\s*(?:[①②③④⑤]|\(\s*[1-5]\s*\)|[1-5]\
 
 // 사용자가 넣거나 AI가 쓴 답을 "3"·"24" 같은 모양으로 맞춰요. 못 알아보면 ''.
 export function normPhotoAns(v) {
-  let x = String(v ?? '').trim().replace(/[()\s]/g, '').replace(/번$/, '');
+  let x = String(v ?? '').trim().replace(/[０-９．／－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/−/g, '-').replace(/[()\s]/g, '').replace(/번$/, '');
   x = CIRCLE[x] || x;
   if (/^-?\d+\/\d+$/.test(x)) { const [a, b] = x.split('/').map(Number); return b ? String(+(a / b).toFixed(6)) : ''; }
   return /^-?\d+(?:\.\d+)?$/.test(x) ? String(+x) : '';
@@ -65,7 +65,8 @@ export function parsePhoto(text) {
   const title = m ? m[1].replace(/\*\*/g, '').trim().slice(0, 60) : '';
   const solve = (m ? head.replace(m[0], '') : head).trim().replace(/\n[ \t]*(?:-{2,}|\*{3,}|_{3,})[ \t]*$/, '').trim();
   // 풀이 중간에도 "정답"이 나올 수 있어서, 줄 맨 앞 "정답/답" 중 마지막 → 없으면 아무 데나 "정답" 중 마지막
-  const lines = [...solve.matchAll(ANS_LINE)], pool = lines.length ? lines : [...solve.matchAll(ANS_ANY)];
+  const flat = solve.replace(/−(?=\d)/g, '-'); // AI는 음수를 수학 기호(−)로 자주 써요. 답을 찾을 때만 바꾸고 보이는 풀이는 그대로 둬요
+  const lines = [...flat.matchAll(ANS_LINE)], pool = lines.length ? lines : [...flat.matchAll(ANS_ANY)];
   const a = pool.at(-1);
   // 구분 줄도 "비슷한 문제" 제목도 없는데 서로 다른 정답이 여럿 보이면, 뒤엣것이 연습 문제 정답일 수 있어요.
   // 그럴 땐 틀린 정답을 저장하느니 비워 두고 사용자가 넣게 해요.

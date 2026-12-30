@@ -4,11 +4,13 @@
 //  · 양쪽 다 바꾼 항목 → 더 나중에 저장한 기기 쪽. 한쪽이 지웠으면 고친 쪽을 남겨요
 // 여기 없는 키(설정 등)는 합치지 않고 나중에 저장한 쪽을 통째로 써요
 const LIST = { list: null }, MAP = { map: null }, NOTE = { note: true }; // 아이디 있는 줄 목록 · 날짜나 번호로 찾는 묶음
+// 할 일에는 아이디가 없어요. 글이 이름이고, 같은 글이 여러 개면 몇 번째인지로 갈라요. 완료 표시는 이름에 넣지 않아야 한쪽에서 끝낸 일이 두 개로 늘지 않아요
+const TODO = { list: null, by: 't' };
 export const SPEC = {
   study: LIST, 'st.pomo': LIST, exams: LIST, photoNotes: LIST, customExams: LIST, workbook: LIST, blank: LIST,
-  notes: { map: NOTE }, todos: MAP, cuts: MAP, statSkip: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
+  notes: { map: NOTE }, todos: { map: TODO }, cuts: MAP, statSkip: MAP, reflect: MAP, 'st.review': MAP, 'lf.mood': MAP, 'lf.diary': MAP,
   cards: { in: { decks: LIST, cards: LIST } }, 'st.words': { in: { decks: { list: { in: { cards: LIST } } } } },
-  syllabus: { in: { books: { list: { in: { units: LIST } } } } }, psets: { in: { sets: LIST } },
+  syllabus: { in: { books: { list: { in: { units: LIST } } } } }, psets: { in: { sets: { list: { in: { logs: LIST } } } } },
   // 실전쌤으로 만든 자료와 챌린지·성적 계산 자료도 항목이 쌓여요. 빠지면 두 기기에서 만든 것 중 한쪽이 통째로 사라져요
   'ai2.quiz': LIST, 'ai2.quizWrong': LIST, 'ai2.vocab': LIST, 'ai2.essay': LIST, 'ai2.summary': LIST, 'ai2.pace': LIST,
   'st.badges': LIST, 'st.chalLog': LIST, 'st.reviewLog': LIST, 'st.plan': { in: { t: { map: MAP } } }, cp: MAP, acq: MAP, 'lf.breath': { in: { log: MAP } },
@@ -33,7 +35,7 @@ function parts(spec, v) {
   if ('list' in spec) {
     if (!Array.isArray(v)) return null;
     const seen = {};
-    return v.map(x => { const k = isObj(x) && x.id != null && x.id !== '' ? 'i' + x.id : 'h' + hash(x), n = (seen[k] = (own(seen, k) || 0) + 1); return [n > 1 ? `${k}#${n}` : k, x, spec.list]; });
+    return v.map(x => { const k = spec.by && isObj(x) && typeof x[spec.by] === 'string' ? 't' + hash(x[spec.by]) : isObj(x) && x.id != null && x.id !== '' ? 'i' + x.id : 'h' + hash(x), n = (seen[k] = (own(seen, k) || 0) + 1); return [n > 1 ? `${k}#${n}` : k, x, spec.list]; });
   }
   if (!isObj(v)) return null;
   if (spec.note) {
@@ -52,13 +54,17 @@ export function shape(spec, v) {
 // Older clients stored a single note hash. No per-field common ancestor can
 // be reconstructed from it; use the previous exact whole-note comparison once.
 // When either side equals that hash we still preserve the edited other side.
+// 할 일·문제집처럼 나중에 더 잘게 나눈 자료도 옛 기준은 짧은 값 하나예요. 같은 방법으로 견줘요
 export function shapeForBase(spec,v,base) {
-  if(spec?.note && typeof base === 'string')return hash(v);
+  if(spec && typeof base === 'string')return hash(v);
   const p=parts(spec,v);if(!p)return hash(v);
   return Object.fromEntries(p.map(([k,x,s])=>[k,shapeForBase(s,x,own(base,k))]));
 }
 export function merge3(spec, mine, theirs, base, mineNewer) {
-  if(spec?.note&&typeof base==='string')return merge3(null,mine,theirs,base,mineNewer);
+  if(spec&&typeof base==='string'){
+    if(spec.note||hash(mine)===base||hash(theirs)===base)return merge3(null,mine,theirs,base,mineNewer);
+    base=undefined; // 양쪽 다 바꿨는데 무엇이 바뀌었는지는 모르니, 지우지 않고 모두 남겨요
+  }
   const m = parts(spec, mine), t = parts(spec, theirs);
   if (!m || !t) {
     const h = hash(mine), g = hash(theirs);

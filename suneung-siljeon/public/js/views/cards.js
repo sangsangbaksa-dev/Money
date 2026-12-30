@@ -4,6 +4,7 @@ import { askDiscard, closeDlg, pageTitle, toast } from '../core/ui.js';
 import { $, $$, app, dayDiff, dayText, esc, today } from '../core/util.js';
 import { accountGuard, accountOwnerTag } from '../lib/account-task.js';
 import { required, userId } from '../lib/account.js';
+import { hash } from '../lib/merge-kv.js';
 import { NEW_LIMITS, newLimit, newRows, quizLog, spaceCard, studyOrder, todayCards } from '../domain/cardquiz.js';
 import { isDay, isObj } from '../domain/model.js';
 import { aiBtn, aiLeft, askAI, refreshLeft } from '../services/ai.js';
@@ -178,7 +179,7 @@ export function cards() {
     $('#fcundo') && ($('#fcundo').onclick = () => {
       const l = fc.last, x = fcData(), k = x.cards.findIndex(c => c.id === l?.was.id); fc.last = null;
       if (!l || !l.current() || fc.day !== today() || k < 0 || fcToday(x, deck).blocked.has(l.was.id)
-          || JSON.stringify(x.cards[k]) !== l.now) { showFace(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
+          || hash(x.cards[k]) !== l.now) { showFace(); return toast('카드가 변경되어 되돌릴 수 없습니다.'); }
       x.cards[k] = l.was; fcSave(x);
       if (l.again && fc.q.at(-1) === l.was.id) fc.q.pop(); // '다시'를 눌러 맨 뒤에 붙인 것
       fc.i = l.i; if (fc.q[l.i] !== l.was.id) fc.q.splice(l.i, 0, l.was.id);
@@ -197,7 +198,7 @@ export function cards() {
       if (b === flip) { fc.show = !fc.show; showFace(); return; }
       if (!fc.show) return;
       const g = +b.dataset.g, was = x.cards[k]; x.cards[k] = fcGrade(was, g); fcSave(x);
-      fc.last = { was, now: JSON.stringify(x.cards[k]), i: fc.i, again: g === 0, current };
+      fc.last = { was, now: hash(x.cards[k]), i: fc.i, again: g === 0, current };
       if (g === 0) fc.q.push(x.cards[k].id);
       fc.i++; fc.show = false; showFace();
       if (fc.i >= fc.q.length && !$('#fcagain')) toast('오늘 복습을 모두 마쳤습니다.');

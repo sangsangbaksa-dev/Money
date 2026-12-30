@@ -27,7 +27,8 @@ export async function shrinkScan(file) {
     if (!(img.width > 0 && img.height > 0)) throw new Error(BAD);
     const s = Math.min(1, 1600 / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); // 배경이 투명한 그림이 검게 바뀌지 않게
+    g.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', .75).split(',')[1];
   } finally { img.close?.(); }
 }

@@ -39,7 +39,7 @@ export function go(v, arg) {
   const to = document.body.dataset.view;
   try { if (to && location.hash.slice(1) !== to) { if (replace) history.replaceState(history.state, '', '#' + to); else location.hash = to; } } catch {}
 }
-let entering = 0;
+let entering = 0, lastArg;
 // 고른 탭 뒤에 칠한 표시를 옮겨요 (css/theme.css의 #tabs[data-i])
 function markTab(tab) {
   const bar = $('#tabs'), i = TABS.concat(SIDE).findIndex(t => t[0] === tab); if (!bar?.style?.setProperty) return;
@@ -71,6 +71,7 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   const app = $('#app');
   clearTimeout(entering);
   app?.classList.remove('enter');
+  lastArg = arg;
   arrived = here; try { views[v](arg); } finally { arrived = was; }
   // 옆으로 미는 메뉴 줄은 지금 메뉴가 보이는 자리에서 시작해요
   $$('#app .ai2-nav,#app .ex-chiprow,#app .actabs').forEach(r => { const on = r.querySelector('.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2; });
@@ -83,6 +84,20 @@ export function render(v = (location.hash.slice(1) || (store.get('seenWelcome', 
   }
   try { window.scrollTo(0, 0); } catch {}
   nameScreen(from && v !== from); if (from && v !== from) setTimeout(() => { if (document.body.dataset.view === v) nameScreen(true); }, 400); // 자료를 받아 한 번 더 그리는 화면도 있어요
+}
+// 동기화나 날짜 때문에 보던 화면을 다시 그립니다. 열어 둔 퀴즈·오답 조건(arg), 보던 위치, 펼친 상자, 초점을 지킵니다.
+const folds = () => {
+  const seen = {};
+  return $$('#app details').map(d => { const k = d.id || d.querySelector('summary')?.textContent.trim() || ''; seen[k] = (seen[k] || 0) + 1; return [d, k + '#' + seen[k]]; });
+};
+export function refresh() {
+  const v = document.body.dataset.view; if (!v) return;
+  const y = window.scrollY || 0, focus = document.activeElement?.id, open = new Map(folds().map(([d, k]) => [k, d.open]));
+  render(v, lastArg);
+  if (document.body.dataset.view !== v) return; // 로그인 확인 등으로 다른 화면이 열렸습니다.
+  for (const [d, k] of folds()) if (open.has(k) && d.open !== open.get(k)) d.open = open.get(k);
+  if (focus) document.getElementById(focus)?.focus?.({ preventScroll: true });
+  try { window.scrollTo({ top: y, behavior: 'instant' }); } catch {}
 }
 // 화면을 옮기면 창 제목을 바꾸고, 초점이 사라졌으면 새 화면 제목에 둬요 (키보드·화면낭독기가 처음부터 다시 헤매지 않게)
 const APP_NAME = document.title;

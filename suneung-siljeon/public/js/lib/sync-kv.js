@@ -119,6 +119,8 @@ export async function syncKv({ rows, keys, uid, upsert, current = () => true, me
     let how = has && r && lh === rh ? 'same' : decide({ has, remote: !!r, lt, rt, base: b, spec,
       mineChanged: has ? differs(local, lh) : undefined, theirsChanged: r ? differs(r.value, rh) : undefined });
     if (!b && spec && has && r && lh !== rh && (first || mergeMissingBase.has(k))) how = 'merge';
+    // 예전 버전은 통째로 견주던 키라 항목별 기준(h)이 없고, 그 뒤 양쪽이 다 바뀐 경우입니다. 한쪽을 버리지 않고 합칩니다.
+    if (spec && has && r && b?.d !== undefined && b.h === undefined && lh !== rh && lh !== b.d && rh !== b.d) how = 'merge';
     if (how === 'same' && has && r && lh !== rh) how = spec ? 'merge' : 'give';
     if (how === 'same') {
       if (r && has) { wrote[k] = rt; taken.set(k, base[k] = { t: rt, d: rh, ...(spec ? { h: shape(spec, r.value) } : {}) }); }

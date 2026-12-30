@@ -260,10 +260,10 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   const spec = { q, short: Array.isArray(short) ? short : [], nch: nch || {}, explicitPoints: /배점/.test(input) };
   // 최대 200문항의 번호·정답·배점 표보다 충분히 넉넉합니다. 문제지 전체나 긴 숫자 덩어리는 분석하지 않습니다.
   if (input.length > 8000 || /[0-9]{1025}/.test(input)) return refuse('붙여넣은 글이 너무 깁니다. 정답표 부분만 복사해 다시 붙여 넣으세요');
-  // "1~45번 정답" 같은 제목 줄은 지워요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
+  // "1~45번 정답" 같은 제목 줄은 지워요. 문항 수보다 큰 "1-454"는 2번을 비운 답 다섯 개예요. 다음 줄이 "2-5"나 "6~10"으로 이어지면 제목이 아니라 "1-3"(1번 답 3)이나 범위예요
   const all = input.replaceAll(MULTI, '').split(/\r\n|\r|\n/), pairs = all.some(l => /^\s*2\s*번?\s*-\s*(?:[\d①-⑤]{1,3}|[-xX?])?\s*$/.test(l)); // 2번을 안 푼 표(2-x)도
   const starts = new Set(all.map(l => +(l.match(/^\s*(\d{1,3})\s*번?\s*[~∼～-]\s*\d/)?.[1] || 0))), goesOn = n => pairs || starts.has(+n + 1);
-  const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) ? m : ''))), lines = raw.map(unlabel);
+  const raw = all.map(l => l.replace(/^\s*1\s*번?\s*[~∼～-]\s*(\d{1,3})\s*번?\s*(?:정답|답)?\s*:?\s*$/, (m, n) => (goesOn(n) || +n > q && /^\s*1-\d+\s*$/.test(m) ? m : ''))), lines = raw.map(unlabel);
   if (lines.some(l => junk(l) && risky(l))) return refuse('답이 있는 줄에 다른 글자가 섞여 있어 채우지 않았습니다. 정답 부분만 붙여 넣으세요');
   const s = lines.filter(l => !junk(l)).join('\n');
   const PAIRUP = '번호와 정답을 짝지을 수 없어 채우지 않았습니다. 빠진 문항이나 잘못 적힌 칸이 있는지 확인하세요';
@@ -318,7 +318,9 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
   if (looksTable(s) || onlyPairs(s) || (q >= 5 && cells.length === q && cells.every(n => n === 2))) return refuse(PAIRUP);
   // "13524-24135-…"처럼 묶음을 나눈 기호는 빈 문항이 아니에요. 앞의 세 묶음 크기가 같고, 띄어 읽어 문항 수와 꼭 맞을 때만 그렇게 봐요
   const parts = s.split(/[-_.·;；、]/).map(x => digits(x).replace(/\D/g, '').length);
-  if (parts.length > 3 && parts[0] && parts[0] === parts[1] && parts[1] === parts[2]) {
+  // 두세 묶음이어도 5·10개씩이고 기호를 빼야 문항 수와 꼭 맞으면 나눈 기호예요("1352413524-1352413524")
+  const even = !spec.short.length && parts.length > 1 && parts.every((n, i) => n && (n % 5 === 0 || i === parts.length - 1)) && parts.reduce((a, n) => a + n, 0) === q;
+  if (even || parts.length > 3 && parts[0] && parts[0] === parts[1] && parts[1] === parts[2]) {
     const r = parseKey(s.replace(/[-_.·;；、]/g, ' '), { q, short, nch, max });
     if (!r.why && !r.table && !r.extra && !r.over.length && Object.values(r.key).filter(Boolean).length + r.multi.length === q) return r;
   }
@@ -345,6 +347,8 @@ export function parseKey(text, { q, short = [], nch = {}, max = 0 }) {
       // 따로 띄어 적은 두세 자리(단답형으로 보이는 답)가 객관식 자리에서 쪼개지면 그 번호를 남겨요
       if (!split && r.length > 1 && r.length < 4 && p <= q && !spec.short.includes(p)) split = p;
       while (r.length > 1 && p <= q && !spec.short.includes(p) && /^[\d\-xX?]+$/.test(r)) { put(r[0]); r = r.slice(1); }
+      // 단답형 자리의 "95-1"은 묶음을 나눈 줄표인지 빈 답인지 알 수 없어요. 비우고 넘어가면 뒤가 밀려요
+      if (spec.short.includes(p) && /\d-|-\d/.test(r)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 줄표로 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (spec.short.includes(p) && /^\d{4,}$/.test(r) && (p !== startedAt || words.length === 1)) return refuse('단답형 답은 하나씩 띄어서 적어 주세요. 붙은 숫자를 어느 문항의 답인지 구분할 수 없습니다');
       if (r) put(r);
     }

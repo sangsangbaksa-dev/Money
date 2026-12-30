@@ -4,6 +4,7 @@ import { toast } from '../core/ui.js';
 import { $, $$, esc, today } from '../core/util.js';
 import { addRound, cardParts, makeQuiz, QUIZ_N, QUIZ_SEC, quizCard, quizLog, quizStillValid } from '../domain/cardquiz.js';
 import { accountGuard } from '../lib/account-task.js';
+import { hash } from '../lib/merge-kv.js';
 import { cardBottom } from './card-library.js';
 
 // ───────── 암기 카드: 개념 확인 (cards.js의 탭 하나) ─────────
@@ -122,7 +123,7 @@ function begin(retry = false) {
     resetRound(); box.redraw(); return toast('카드가 변경되어 문제를 만들 수 없습니다.');
   }
   if (retry && list.length < missed.length) toast('변경된 카드를 제외하고 다시 풉니다.');
-  if (!retry) for (const q of list) q.before = JSON.stringify(cards.find(c => sameCard(q, c, dir)));
+  if (!retry) for (const q of list) q.before = hash(cards.find(c => sameCard(q, c, dir))); // 동기화하면 칸 순서가 바뀌므로 내용만 비교합니다.
   z = { list, i: 0, pick: null, log: [], dir, sec, retry, end: false };
   showQuestion();
 }
@@ -189,7 +190,7 @@ function pick(i) {
   stop(); const q = z.list[z.i], ok = i === q.ans;
   // 오답 연습도 정답이 하나인지 다시 확인합니다. 복습 간격을 쓸 때는 채점 이력까지 비교합니다.
   const d = box.load(), k = d.cards.findIndex(c => c.id === q.id);
-  if (!quizStillValid(q, z.dir, d.cards) || (!z.retry && JSON.stringify(d.cards[k]) !== q.before)) {
+  if (!quizStillValid(q, z.dir, d.cards) || (!z.retry && hash(d.cards[k]) !== q.before)) {
     resetRound(); box.redraw(); return toast('카드가 변경되어 퀴즈를 중단했습니다.');
   }
   if (!z.retry) {

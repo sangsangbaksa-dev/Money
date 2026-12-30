@@ -1,6 +1,11 @@
 // 학원 시험 점검: 오답 쏠림·정답 확인·시간 부족 의심. academy.js가 다시 내보내요.
 
-export const isRight = (x, r, i) => !!(+x.answers?.[i]) && +r?.answers?.[i] === +x.answers[i];
+// 답 없이 점수와 틀린 번호만 남은 옛 기록은 틀린 번호로 봐요(모두 틀린 것으로 세어 정답률이 내려가지 않게)
+export const isRight = (x, r, i) => {
+  const key = +x.answers?.[i]; if (!key) return false;
+  if (r?.answers?.length || !Array.isArray(r?.wrong)) return +r?.answers?.[i] === key;
+  return !r.wrong.some(q => +q === i + 1);
+};
 
 // 같은 횟수면 먼저 나온 번호와 관계없이 작은 번호를 고릅니다.
 function commonWrong(rows, i, ans) {

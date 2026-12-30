@@ -280,15 +280,18 @@ export function nextExam() {
 // 전국연합학력평가 고3 예정일. 교육청이 바꿀 수 있어 화면에는 '예정'으로 적고, 학생이 시험 일정에 넣은 날짜를 먼저 씁니다.
 const MOCK_PLAN = [['3월 학력평가', '2027-03-24'], ['5월 학력평가', '2027-05-11'], ['7월 학력평가', '2027-07-08'], ['10월 학력평가', '2027-10-19']];
 export function nextMock() {
-  const t = ymd(), own = examList().find(e => e.date >= t && /학력\s*평가|학평/.test(e.name));
-  if (own) return { name: own.name, date: own.date, dday: dayDiff(own.date) };
-  const x = MOCK_PLAN.find(([, date]) => date >= t);
-  return x ? { name: x[0], date: x[1], dday: dayDiff(x[1]), plan: true } : null;
+  const t = ymd(), own = examList().filter(e => /학력\s*평가|학평/.test(e.name)), mine = own.find(e => e.date >= t);
+  // 학생이 그 회차('3월 학평', 달 이름이 없으면 시험 날짜의 달)를 넣었으면 예정일은 건너뛰고, 넣지 않은 회차가 더 가까우면 그쪽을 보여 줘요
+  const round = e => e.date.slice(0, 4) + '-' + pad(/(\d{1,2})\s*월/.exec(e.name)?.[1] ?? e.date.slice(5, 7)), known = new Set(own.map(round));
+  const plan = MOCK_PLAN.find(([, date]) => date >= t && !known.has(date.slice(0, 7)));
+  if (mine && !(plan && plan[1] < mine.date)) return { name: mine.name, date: mine.date, dday: dayDiff(mine.date) };
+  return plan ? { name: plan[0], date: plan[1], dday: dayDiff(plan[1]), plan: true } : null;
 }
 // 과목마다 최근 3회 평균(만점 대비 %)이 가장 낮은 과목. 과목이 2개 이상일 때만.
+// 학생이 '통계에서 빼기'로 뺀 기록은 세지 않아요 (분석·목표 화면과 같은 기준)
 function weakest(records = readRecs()) {
-  const by = Object.create(null);
-  for (const r of records) if(r.subject&&hasVerifiedScore(r)&&isDay(r.date)) (by[r.subject] ||= []).push(r);
+  const by = Object.create(null), skip = store.get('statSkip', {});
+  for (const r of records) if(r.subject&&hasVerifiedScore(r)&&isDay(r.date)&&skip?.[r.id]!==true) (by[r.subject] ||= []).push(r);
   const avg = Object.entries(by).map(([s, l]) => { const last = l.sort((a, b) => a.date.localeCompare(b.date)).slice(-3); return { s, p: Math.round(last.reduce((a, r) => a + Math.min(100, (+r.score / +r.max) * 100), 0) / last.length) }; });
   if (avg.length < 2) return null;
   const m = avg.reduce((a, b) => (b.p < a.p ? b : a));

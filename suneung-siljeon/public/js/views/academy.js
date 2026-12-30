@@ -240,6 +240,7 @@ async function classPage() {
   </div>
   ${moveHtml(st)}
   <div class="card"><h3>명단 일괄 등록</h3><p class="muted">한 줄에 한 명씩 <b>이름, 학년, 학부모 연락처</b>를 입력하세요. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.</p>
+    <p class="muted small" id="acconsent">학생과 보호자에게 이용 목적을 알리고 필요한 동의를 받은 뒤 등록해 주세요. 만 14세 미만 학생은 보호자(법정대리인)의 동의를 받아야 합니다. 학부모 연락처는 비워 두어도 채점할 수 있습니다.</p>
     <textarea id="acpaste" rows="6" placeholder="김민준, 고2, 010-0000-0000&#10;이서연, 고2"></textarea>
     <p class="muted small" id="acprev"></p><button class="btn pri" id="acadd">명단 등록</button>${st.length ? '' : ' <button class="btn" id="acsample">연습 이름 3명 넣기</button>'} <button class="btn" id="acaddnew" hidden></button> <button class="btn" id="acfilltel" hidden></button></div>` : `
   <div class="card"><div class="dash-title acrow2"><h2>시험 <small>${ex.length}개</small></h2><div><a class="btn" href="handout.html" target="_blank" rel="noopener">학생 안내지</a> <button class="btn pri" id="acnewx">새 시험</button></div></div>

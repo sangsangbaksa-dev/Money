@@ -272,7 +272,7 @@ export function register(api) {
   // ───────── 3. 시간 배분 코치 ─────────
   const PK = 'ai2.pace';
   function paceStats(subject) {
-    const all = arr(recs()).filter(r => r && r.subject), R = all.filter(r => !subject || r.subject === subject), last = R.slice(-12), limits = {};
+    const skip = store.get('statSkip', {}) || {}, all = arr(recs()).filter(r => r && r.subject && skip[r.id] !== true), R = all.filter(r => !subject || r.subject === subject), last = R.slice(-12), limits = {};
     try { Object.values(subjects() || {}).forEach(s => { if (s && s.name && s.min) limits[s.name] = +s.min; }); } catch {}
     const exams = last.map(r => ({ d: r.date, s: r.subject, sc:hasVerifiedScore(r)?`${r.score}/${r.max}`:SCORE_UNCONFIRMED, min: Math.round(num(r.used) / 60), lim: r.limit > 0 ? Math.round(r.limit / 60) : r.type === 'suneung' ? limits[r.subject] || null : null, w: arr(r.wrong).map(w => +(w && w.q)).filter(Boolean).slice(0, 30) }));
     const bins = {}, paceSum = {}, paceN = {}, maxQ = Math.max(10, ...last.flatMap(r => [num(r.total), ...arr(r.wrong).map(w => num(w && w.q))])); // 45문항 시험이면 마지막 구간은 41~45번

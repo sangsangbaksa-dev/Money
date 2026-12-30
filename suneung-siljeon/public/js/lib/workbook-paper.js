@@ -1,4 +1,5 @@
 import { pager, readPaperFiles } from './paper.js';
+import { plain } from './workbook.js';
 
 // 전체 PDF는 기기에만 보관합니다. 같은 자료를 다시 연결할 때만 이 식별값을 씁니다.
 export async function openWorkbookPdf(file) {
@@ -53,9 +54,6 @@ export async function imageOfQuestion(rec, page, stopped, before=false) {
   try {return await pageFiles(pg,before?Math.max(1,page-1):page,page,stopped);}
   finally {pg.destroy();}
 }
-
-// ①·전각 숫자·㎝는 일반 글자로 바꾸되 x²·㎠·½은 그대로 둡니다. 통째로 바꾸면 x²의 정답이 x2로 저장됩니다.
-const plain=s=>s.replace(/[^¹²³¼-¾⁰-₟⅐-⅟㎟-㎦㎨㎯]+/gu,part=>part.normalize('NFKC'));
 
 // 공백과 줄바꿈을 허용합니다. 번호가 빠진 시험지에서는 순차 입력으로 답이 밀리지 않게 합니다.
 export function answerKey(source, items) {

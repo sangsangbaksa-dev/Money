@@ -60,7 +60,8 @@ try {
   assert.equal(posts.length,0);
   assert.equal(await notice.count(),0);
   await send();
-  await notice.locator('summary').click();
+  assert.equal(await notice.locator('details').evaluate(el=>el.open),true);
+  for (const text of [/받는 곳: OpenAI OpCo, LLC/,/이용할 권한이 있는 자료만/]) assert.match(await notice.innerText(),text);
   for (const width of [320,360,768,1280]) for (const colorScheme of ['light','dark']) {
     await p.setViewportSize({width,height:width===768?380:740});
     await p.emulateMedia({colorScheme});

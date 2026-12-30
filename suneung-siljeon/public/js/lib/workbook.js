@@ -8,15 +8,15 @@ const line = (s, n) => typeof s === 'string' ? s.trim().slice(0, n).replace(/[\u
 const natural = n => Number.isSafeInteger(n) && n >= 0;
 const idOf = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clean = value => String(value ?? '').normalize('NFC').trim().replace(/[ \t]+/g,' ').replace(/−/g, '-');
-// 전각으로 친 숫자·부호만 반각으로 바꿉니다. ²·㎝처럼 뜻이 있는 글자는 그대로 둡니다.
-const halfWidth = s => s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+// 전각 숫자·㎝·℃처럼 모양만 다른 글자는 일반 글자로 바꾸고, x²·㎠·½·2ˣ은 그대로 둡니다. 통째로 바꾸면 x²가 x2와 같아집니다.
+export const plain = s => s.replace(/[^¹²³¼-¾ʰ-ʸˠ-ˤᴬ-ᵪᶛ-ᶿ⁰-₟⅐-⅟㎟-㎦㎨㎯]+/gu, part => part.normalize('NFKC')).replace(/∕/g, '/');
 const number = v => clean(v).normalize('NFKC').replace(/^([1-5])\s*번$/, '$1');
 
 // 보기 번호와 단답을 구별합니다. 단답의 단위·부호·대소문자·지수를 임의로 바꾸지 않습니다.
 export function answerMatches(item, response) {
   if (typeof response !== 'string' || !response.trim()) return false;
   if (item.choices.length) return number(response) === item.answer;
-  return clean(halfWidth(item.answer)) === clean(halfWidth(response));
+  return clean(plain(item.answer)) === clean(plain(response));
 }
 
 export function questionFields(raw) {

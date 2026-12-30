@@ -87,15 +87,16 @@ export const pendingRun = (r = S.run) =>
 
 export function ownRun(r = S.run) {
   if (!required) return true;
-  const uid = userId();
-  if (!uid || (r?.owner != null && uid !== r.owner)) return false;
   let local;
   try { local = JSON.parse(localStorage.getItem('md.owner')); } catch {}
+  // 시험을 보는 중에 로그인만 풀리면, 이 화면에서 보던 시험은 기기 주인이 그대로인 동안 이어서 저장해요.
+  const uid = userId() || (r && r === S.run && r.owner != null && r.owner === local ? local : '');
+  if (!uid || (r?.owner != null && uid !== r.owner)) return false;
   return !local || local === uid;
 }
 
 export function readDraft() {
-  problem = exportable = false;
+  problem = exportable = false; wiped = cleared = false; goneAt = null;
   try {
     snapshot = null; snapshot = localStorage.getItem(key);
     const x = JSON.parse(snapshot);
@@ -142,6 +143,7 @@ export async function canStart(trigger) {
 }
 
 export function startOwner() {
+  wiped = cleared = false; goneAt = null;
   try { snapshot = localStorage.getItem(key); } catch {}
   return userId();
 }
@@ -149,8 +151,25 @@ export function startOwner() {
 // 이 탭에서 마지막으로 읽거나 쓴 값과 다르면 다른 탭이 이미 이어받은 시험입니다.
 export function isCurrent() {
   if (!ownRun()) return false;
-  try { return snapshot === undefined || snapshot === localStorage.getItem(key); } catch { return true; }
+  try { const v = localStorage.getItem(key); return snapshot === undefined || snapshot === v || siteCleared(v); } catch { return true; }
 }
+// 시험 중에 브라우저가 사이트 자료를 지우면 저장 키가 통째로 사라집니다. 이때는 화면의 답안이 유일하므로 계속 저장·제출합니다.
+// 다른 탭의 로그아웃도 키를 지우지만 그때는 md.* 키마다 storage 이벤트가 옵니다. 이벤트가 늦을 수 있어 5초를 기다리고,
+// 이벤트를 놓쳤을 수 있는 화면(뒤로 가기로 되살린 탭)은 되살리지 않습니다. 새 시험·종료는 키를 지우지 않고 값을 바꿉니다.
+const GONE_MS = 5000;
+let goneAt = null, cleared = false, wiped = false;
+function siteCleared(v) {
+  if (v !== null) { goneAt = null; cleared = false; return false; }
+  if (wiped || typeof snapshot !== 'string' || !pendingRun()) return false;
+  const now = Date.now();
+  if (goneAt === null || now < goneAt) goneAt = now;
+  return cleared || now - goneAt >= GONE_MS;
+}
+globalThis.addEventListener?.('storage', e => {
+  if (e.key === null) cleared = true; // 전체 지우기. 앱은 키를 하나씩만 지웁니다
+  else if ((e.key === 'md.owner' || e.key === key) && e.newValue === null) wiped = true;
+});
+globalThis.addEventListener?.('pageshow', e => { if (e.persisted) wiped = true; });
 
 export const draftAtRisk = () => unsaved && pendingRun() && isCurrent();
 // 일시 알림이 사라져도 저장 장애가 해결되기 전에는 학생이 알 수 있게 합니다.
@@ -260,7 +279,8 @@ export function saveRun(force) {
         }
       }
     }
-    snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false;
+    if (goneAt !== null && S.run) toast('브라우저에서 사이트 자료가 지워져 화면의 답안을 다시 저장했습니다.');
+    snapshot = value; lastWrittenAt = now; unsaved = !!warning; problem = exportable = false; goneAt = null; cleared = false;
     if (warning && warned !== warning) toast(warning === 'partial'
       ? '저장 공간이 부족해 답안과 이전에 저장한 일부 필기를 남겼습니다. 새 필기는 저장되지 않았습니다. 공간을 확보하고 탭을 열어 두세요.'
       : '저장 공간이 부족해 답안만 임시 저장합니다. 화면 필기를 유지하려면 공간을 확보하고 탭을 열어 두세요.', 'exam-draft-space');
