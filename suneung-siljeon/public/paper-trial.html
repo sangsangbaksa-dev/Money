@@ -40,7 +40,12 @@
       <noscript>PDF를 열려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
     </div>
     <p class="privacy">파일과 답안은 이 화면에서만 사용하며 서버로 보내지 않습니다.</p>
-    <div class="sample">문제지가 없다면 <a href="practice.html">수학 6문제 미리 풀기 <span aria-hidden="true">→</span></a></div>
+    <div class="sample">문제지가 없다면 <button class="text" type="button" id="example" disabled>수학 예시 PDF로 풀기 <span aria-hidden="true">→</span></button></div>
+    <details class="source">
+      <summary>2028 수능 예시문항은 어디서 받나요?</summary>
+      <p>제주진로진학지원센터 게시물의 세 번째 첨부 파일에 국어·수학·통합사회·통합과학 예시문항이 있습니다. 자료집을 기기에 저장한 뒤 이 화면에서 PDF를 여세요.</p>
+      <a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">예시문항 자료집 안내 <span class="sr">새 창</span><span aria-hidden="true">↗</span></a>
+    </details>
   </div>
   <div id="work" hidden>
     <div class="heading">
@@ -51,6 +56,7 @@
     <div class="layout">
       <section id="paper" aria-label="문제지">
         <div class="toolbar">
+          <span id="example-page" hidden></span>
           <form id="jump" autocomplete="off">
             <button type="button" id="prev" aria-label="이전 쪽">‹</button>
             <input id="page" inputmode="numeric" aria-label="쪽 번호" maxlength="6">

@@ -49,16 +49,16 @@ export function templateHtml(templates, preferred) {
 
 export const reviewHtml = `<div id="actpl-review" hidden>
   <p class="small" role="status"></p>
-  <label class="actpl-check"><input type="checkbox" id="actpl-checked" value="1">변경한 시험에 맞게 배점과 문항 유형을 확인했습니다.</label>
+  <label class="actpl-check"><input type="checkbox" id="actpl-checked" value="1">변경한 시험에 맞게 정답, 배점과 문항 유형을 확인했습니다.</label>
 </div>`;
 
 const names = { s: '과목', n: '문항 수', k: '보기 수', p: '배점', tg: '문항 유형' };
 const shape = ['s', 'n', 'k'];
-const changed = (a, b) => shape.filter(key => a[key] !== b[key]);
+const changed = (a, b) => shape.filter(key => a[key] != null && a[key] !== b[key]);
 
 export function wireTemplate(form, templates, hasPreset, refresh, saving) {
-  const panel = $('#actpl', form), select = $('#actpl-source', panel), tags = $('#actpl-tags', panel);
-  const apply = $('#actpl-apply', panel), msg = $('#actpl-msg', form);
+  const panel = $('#actpl', form), select = $('#actpl-source', form), tags = $('#actpl-tags', form);
+  const apply = $('#actpl-apply', form), msg = $('#actpl-msg', form);
   const review = $('#actpl-review', form), checked = $('#actpl-checked', review);
   const fields = form.elements;
   const read = () => Object.fromEntries([...Object.keys(names), 'a'].map(key => [key, fields[key].value]));
@@ -75,15 +75,17 @@ export function wireTemplate(form, templates, hasPreset, refresh, saving) {
       ${x.p ? `<p>${x.p.includes(',') ? '문항별 배점 ' + esc(x.p) : '문항당 ' + esc(x.p) + '점'}</p>` : ''}
       ${x.tg ? `<p>유형 지정 ${x.tagged}/${x.n}문항</p><div>${esc(x.tg)}</div>` : '<p>가져올 문항 유형이 없습니다.</p>'}`;
   }
-  select.onchange = preview;
-  tags.onchange = () => { apply.textContent = tags.checked ? '구성과 유형 가져오기' : '구성 가져오기'; };
-  preview();
+  if (panel) {
+    select.onchange = preview;
+    tags.onchange = () => { apply.textContent = tags.checked ? '구성과 유형 가져오기' : '구성 가져오기'; };
+    preview();
+  }
 
   // 이전 구성으로 넣은 범위가 달라지면 다시 확인해야 합니다. 확인 후 수정했거나 입력 이벤트 없이 바뀐 경우도 검사합니다.
   function update() {
     if (!base) return;
     const current = read(), diff = changed(base, current);
-    const key = JSON.stringify([current.s, current.n, current.k, current.p, current.tg]);
+    const key = JSON.stringify(current);
     if (last !== key) { checked.checked = false; last = key; }
     review.hidden = !diff.length;
     if (review.hidden) return;
@@ -95,7 +97,7 @@ export function wireTemplate(form, templates, hasPreset, refresh, saving) {
   }
   form.addEventListener('input', update);
   form.addEventListener('change', update);
-  apply.onclick = async () => {
+  if (apply) apply.onclick = async () => {
     if (busy || saving()) return;
     busy = true;
     apply.disabled = true;
@@ -132,6 +134,14 @@ export function wireTemplate(form, templates, hasPreset, refresh, saving) {
 
   return {
     update,
+    // 이전 시험이 없어도, 붙여 넣은 정답표와 이후 변경한 시험 구성을 대조합니다.
+    useTable() {
+      base = read();
+      if (!base.s) base.s = null;
+      last = '';
+      if (msg) notify('');
+      update();
+    },
     ready() {
       if (busy) return false;
       update();

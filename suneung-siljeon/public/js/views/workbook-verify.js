@@ -1,5 +1,6 @@
 import { esc } from '../core/util.js';
 import { questionFields } from '../lib/workbook.js';
+import { wrongKeySubject } from '../lib/workbook-key.js';
 import { attachKeyReader } from './workbook-key.js';
 import { answerKey } from '../lib/workbook-paper.js';
 
@@ -26,13 +27,14 @@ function row(q,pages,duplicate) {
   </div>`;
 }
 
-export function verifyPages(el,{viewer,pages,existing,save}) {
+export function verifyPages(el,{viewer,subject,pages,existing,save}) {
   el.innerHTML=`<div class="wp-drafts">
     <h2 tabindex="-1">문항과 정답 확인</h2>
     <p>문제 번호와 답을 원본에 맞춰 주세요. 문제를 누르면 보기와 쪽 번호도 고칠 수 있습니다.</p>
     <p class="wb-caution" data-partial hidden></p>
     <details class="wp-key-file"></details>
     <label>정답표 <small>선택</small><textarea rows="2" name="keys" maxlength="8300" placeholder="1번부터 ③ ② ⑤ … 또는 1:3 2:2 3:5"></textarea></label>
+    <p class="wp-key-source" data-key-source role="status"></p>
     <p class="wp-preview" data-preview-keys role="status"></p>
     <div data-key-table class="wp-key-table" role="region" aria-label="정답표와 기존 답 비교" tabindex="0" hidden></div>
     <div class="wp-split"><button type="button" class="link" data-apply-keys>정답표 적용</button>
@@ -44,12 +46,18 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
     <button type="button" class="link" data-more>빠진 문항 추가</button>
     <div class="wp-confirm">
       <p data-tally aria-live="polite"></p>
+      <p role="alert" class="wb-error" data-wrong-subject></p>
       <label class="wb-choose"><input type="checkbox" data-verified>문항과 정답을 확인했습니다.</label>
       <p role="alert" class="wb-error" data-fail></p>
       <button type="button" class="btn pri" data-pdf-save disabled>저장하고 풀기</button>
     </div></div>`;
   const find=s=>el.querySelector(s), list=find('.wp-rows'), verified=find('[data-verified]');
   const failure=find('[data-fail]'), applyError=find('[data-key-error]'), submit=find('[data-pdf-save]');
+  // 한 쪽씩 부분 적용하더라도 출처는 해당 답에만 연결하며 저장 데이터에는 넣지 않는다.
+  const sources=new Map(), warning=find('[data-wrong-subject]');
+  const label=()=>subject.value.trim();
+  const conflict=source=>source && wrongKeySubject(label(),source.subject)?
+    `${source.page}은 ${source.subject} 정답표입니다. ${label()} 정답표를 선택하거나 문제지 과목을 확인해 주세요.`:'';
   const rows=()=>[...list.children];
   const included=()=>rows().filter(r=>r.querySelector('[data-include]').checked);
   const read=r=>{
@@ -60,23 +68,34 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
   const tally=()=>{
     const all=included(), blank=all.filter(r=>!r.querySelector('[name=key]').value.trim()).length;
     find('[data-tally]').textContent=`${all.length}문제 선택${blank?' · 정답이 빈 문항 '+blank+'개':''}`;
-    submit.disabled=!all.length||!verified.checked;
+    warning.textContent='';
+    for(const r of all){
+      const issue=conflict(sources.get(r.querySelector('[name=key]')));
+      if(issue){warning.textContent=read(r).n+'번 · '+issue;break;}
+    }
+    submit.disabled=!all.length||!verified.checked||!!warning.textContent;
   };
   const keys=find('[name=keys]'),preview=find('[data-preview-keys]'),undo=find('[data-undo-keys]');
   const apply=find('[data-apply-keys]'),table=find('[data-key-table]'),cancel=find('[data-cancel-keys]');
-  let pending=false,previous=[];
+  let pending=false,previous=[],draft=null;
   const compare=()=>{
     preview.textContent='';
     const all=rows().map(read);
-    const {result}=pending?answerKey(keys.value,all):{};
-    const imported=!!result && keys.hasAttribute('data-from-paper');
+    const {result,error}=pending?answerKey(keys.value,all):{};
+    const issue=conflict(draft)||(draft&&error);
+    const source=find('[data-key-source]');
+    source.textContent=issue||'';
+    if(draft&&!issue)source.innerHTML=`<small>내 문제집</small><span>${esc(label()||'과목 미입력')}</span>
+      <small>${esc(draft.page)}</small><span>${esc(draft.subject||'과목 미표기')}${draft.form?' '+esc(draft.form):''}</span>`;
+    source.classList.toggle('wb-error',!!issue);
     table.replaceChildren();
-    table.hidden=cancel.hidden=!imported;
-    keys.closest('label').hidden=imported;
-    apply.className=imported?'btn pri':'link';
-    if(!imported)keys.removeAttribute('data-from-paper');
+    table.hidden=!draft||!result;
+    cancel.hidden=!draft;
+    keys.closest('label').hidden=!!draft;
+    apply.className=draft?'btn pri':'link';
+    apply.disabled=!!issue;
     if(!result)return;
-    if(imported){
+    if(draft){
       const choice=(q,v)=>q.choices.length && /^[1-5]$/.test(v)?'①②③④⑤'[+v-1]:esc(v||'—');
       const lines=all.filter(q=>result.has(q.n)).map(q=>{
         const next=result.get(q.n),diff=q.answer && q.answer!==next;
@@ -85,6 +104,7 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
       });
       table.innerHTML=`<table><thead><tr><th scope="col">문항</th><th scope="col">기존 답</th><th scope="col">정답표</th></tr></thead>
         <tbody>${lines.join('')}</tbody></table>`;
+      if(issue)return;
     }
     const diff=all.filter(q=>q.answer && result.has(q.n) && result.get(q.n)!==q.answer);
     const numbers=diff.slice(0,8).map(q=>q.n+'번').join(', ');
@@ -111,7 +131,8 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
       const frame=el.closest('.wp-grid').querySelector('.wp-frame');
       if(frame.getBoundingClientRect().top<0 || frame.getBoundingClientRect().top>innerHeight*.6)frame.scrollIntoView({block:'start'});
     };
-    r.oninput=()=>{
+    r.oninput=event=>{
+      if(event.target.name==='key')sources.delete(event.target);
       const v=read(r);
       r.querySelector('b').textContent=(v.n||'—')+'번';
       r.querySelector('[data-source]').textContent=(v.page||'—')+'쪽 보기';
@@ -123,36 +144,54 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
     return r;
   };
   verified.onchange=tally;
+  subject.addEventListener('input',()=>{
+    verified.checked=false;
+    failure.textContent=applyError.textContent='';
+    compare();
+    tally();
+  },{signal:viewer.signal});
   cancel.onclick=()=>{
-    pending=false;keys.value='';changed();
+    pending=false;draft=null;keys.value='';changed();
+    clearKeyFile();
     find('.wp-key-file summary').focus();
   };
   const clearKeyFile=attachKeyReader(find('.wp-key-file'),{
-    viewer,pages,keys,apply,questions:()=>rows().map(read),hasDraft:()=>pending
+    viewer,pages,keys,apply,questions:()=>rows().map(read),hasDraft:()=>pending,
+    preview(text,source){
+      const issue=conflict(source);
+      if(issue)return issue;
+      draft=source;pending=true;keys.value=text;changed();
+    }
   });
-  keys.oninput=()=>{pending=!!keys.value.trim();changed();};
+  keys.oninput=()=>{draft=null;pending=!!keys.value.trim();changed();};
   undo.onclick=()=>{
-    for(const [input,value] of previous)input.value=value;
+    for(const [input,value,before] of previous){
+      input.value=value;
+      if(before)sources.set(input,before);else sources.delete(input);
+    }
     changed();
     find('[data-applied]').textContent='적용 전 정답으로 돌아갔습니다.';
     keys.focus();
   };
   apply.onclick=()=>{
+    if(conflict(draft)){compare();return;}
     const all=rows(),{result,error}=answerKey(find('[name=keys]').value,all.map(read));
     if(error)return void (applyError.textContent=error);
-    pending=false;
+    const source=draft;
+    pending=false;draft=null;
     keys.value='';
     changed();
     for(const r of all) {
       const n=read(r).n, input=r.querySelector('[name=key]');
-      if(!result.has(n)||input.value===result.get(n))continue;
-      previous.push([input,input.value]);
+      if(!result.has(n)||(!source&&input.value===result.get(n)&&!sources.has(input)))continue;
+      previous.push([input,input.value,sources.get(input)]);
       input.value=result.get(n);
+      if(source)sources.set(input,source);else sources.delete(input);
     }
     clearKeyFile();
     find('.wp-key-file').open=false;
     undo.hidden=!previous.length;
-    find('[data-applied]').textContent=result.size+'개 반영';
+    find('[data-applied]').textContent=(source?source.page+' · ':'')+result.size+'개 반영';
     tally();
   };
   find('[data-more]').onclick=()=>{
@@ -166,7 +205,9 @@ export function verifyPages(el,{viewer,pages,existing,save}) {
   };
   submit.onclick=async()=>{
     if(!verified.checked)return;
-    if(pending){applyError.textContent='입력한 정답표를 먼저 적용하거나 비워 주세요.';(table.hidden?keys:apply).focus();return;}
+    tally();
+    if(warning.textContent)return;
+    if(pending){applyError.textContent='입력한 정답표를 먼저 적용하거나 비워 주세요.';(draft?(apply.disabled?cancel:apply):keys).focus();return;}
     const valid=[];
     for(const r of included()) {
       const q=read(r), fields=questionFields(q);

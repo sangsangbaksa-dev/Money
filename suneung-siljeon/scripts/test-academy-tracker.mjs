@@ -70,6 +70,8 @@ try {
   await expect('approved', '0 / 1곳');
   await expect('received', '0원');
   await expect('retained', '0 / 1곳');
+  assert.ok(await p.isDisabled('#A01-renewal'));
+  await expect('renewed', '미측정');
   assert.match(await text('measures'), /혼자 0곳 · 도움 1곳/);
   assert.match(await text('measures'), /0원 1곳 포함/);
   assert.doesNotMatch(await text('measures'), /%|Infinity|NaN/);
@@ -99,15 +101,31 @@ try {
   await fill('refund', '12500');
   await expect('retained', '0 / 1곳');
   await expect('balance', '0원');
+  assert.ok(await p.isDisabled('#A01-renewal'));
   await fill('refund', '500');
   await expect('retained', '1 / 1곳');
   await expect('balance', '12,000원');
+  assert.match(await text('eligible'), /기한 미확인 1곳/);
+  await expect('renewed', '미측정');
+  await select('renewal', 'early');
+  await expect('renewed', '미측정');
+  assert.match(await text('eligible'), /기한 전 1곳/);
+  await select('renewal', 'paid');
+  await expect('renewed', '1 / 1곳');
+  await fill('gross', '');
+  await expect('renewed', '확인 중');
+  await fill('gross', '12,500');
+  await expect('renewed', '1 / 1곳');
   await select('payment', 'free');
   await expect('received', '0원');
   await expect('returned', '0원');
+  await expect('renewed', '미측정');
   assert.ok(await p.isDisabled('#A01-refund'));
   await select('payment', 'paid');
   await expect('balance', '12,000원');
+  assert.equal(await p.inputValue('#A01-renewal'), '');
+  await select('renewal', 'unknown');
+  await expect('renewed', '0 / 1곳');
 
   // 예시와 입력 자료를 서로 섞지 않고, 인쇄물에도 가상 예시를 명시한다.
   await click('demo');
@@ -117,6 +135,7 @@ try {
   await expect('known', '5 / 6곳');
   await expect('approved', '3 / 6곳');
   await expect('retained', '1 / 6곳');
+  await expect('renewed', '1 / 1곳');
   await expect('received', '100,000원');
   await expect('returned', '50,000원');
   await expect('balance', '50,000원');
@@ -129,6 +148,8 @@ try {
   assert.match(await p.innerText('.sheet-label'), /가상 예시/);
   assert.equal(await p.locator('input:visible,select:visible,button:visible').count(), 0);
   assert.match(await text('rows'), /60,000/);
+  assert.match(await text('A01'), /일부 환불/);
+  assert.match(await text('A05'), /대상 아님/);
   assert.equal(await pdf('example'), 1);
   await p.emulateMedia({ media:null });
   await fill('gross', '88888');
@@ -137,6 +158,7 @@ try {
   await expect('mode', '직접 입력');
   assert.equal(await p.inputValue('#A01-gross'), '12,500');
   await expect('balance', '12,000원');
+  await expect('renewed', '0 / 1곳');
 
   // 두 번째 학원의 입력 오류가 생겼을 때 첫 번째 학원의 금액만 합계로 보이지 않는다.
   await click('add');
@@ -162,9 +184,34 @@ try {
   await p.evaluate(() => { for (let i=0; i<22; i++) document.getElementById('add').click(); });
   await expect('count', '24곳');
   await expect('retained', '1 / 24곳');
+  // 기한을 모르는 1곳과 기한 전 1곳은 빼고, 입금을 모르는 1곳은 남긴다.
+  const states = ['', 'early', 'unknown', 'paid', 'partial', 'full', 'free', 'wait'];
+  for (const [i, status] of states.entries()) {
+    const id = 'A' + String(i + 2).padStart(2, '0');
+    if (i) {
+      await select('payment', 'paid', id);
+      await fill('gross', '10000', id);
+      await fill('refund', '0', id);
+    }
+    await select('renewal', status, id);
+  }
+  await expect('retained', '8 / 24곳');
+  await expect('renewed', '2 / 6곳');
+  await expect('eligible', '첫 달 유료 8곳 · 기한 전 1곳 · 기한 미확인 1곳');
+  await expect('follow-up', '환불 없음 1곳 · 일부 환불 1곳 · 전액 환불 1곳 · 무료 연장 1곳 · 미입금 1곳 · 입금 미확인 1곳');
+  await expect('balance', '1,000,069,999원');
+  await p.setViewportSize({ width:360, height:820 });
+  await select('renewal', 'paid', 'A04');
+  await expect('renewed', '3 / 6곳');
+  await select('renewal', 'unknown', 'A04');
+  await expect('renewed', '2 / 6곳');
   await p.emulateMedia({ media:'print' });
   assert.match(await p.innerText('.sheet-label'), /직접 입력/);
   assert.equal(await p.locator('input:visible,select:visible,button:visible').count(), 0);
+  assert.match(await text('A02'), /기한 미확인/);
+  assert.match(await text('A03'), /기한 전/);
+  assert.match(await text('A04'), /입금 미확인/);
+  assert.match(await text('A07'), /전액 환불/);
   assert.equal(await pdf('many'), 2);
   await p.emulateMedia({ media:null });
   assert.deepEqual(await p.evaluate(() => window.access), []);
@@ -173,5 +220,5 @@ try {
   assert.equal(await p.locator('#rows tr').count(), 0);
   assert.deepEqual(await p.evaluate(() => window.access), []);
   assert.deepEqual(errors, []);
-  console.log('PASS 학원 도입 현황표 · 익명 입력 · 미확인과 승인 · 입금과 환불 · 인쇄 · 오프라인');
+  console.log('PASS 학원 도입 현황표 · 익명 입력 · 미확인과 승인 · 입금과 환불 · 다음 달 재결제 · 인쇄 · 오프라인');
 } finally { await browser.close(); }

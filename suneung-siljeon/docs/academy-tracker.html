@@ -32,14 +32,20 @@
       <button type="button" id="locate" hidden>해당 항목으로 이동</button>
     </div>
     <div class="money" id="money">
-      <h2>입금 확인분</h2>
+      <h2>첫 달 입금 확인분</h2>
       <dl>
         <div><dt>확인한 입금액</dt><dd id="received">—</dd></div>
         <div><dt>돌려준 금액</dt><dd id="returned">—</dd></div>
         <div><dt>환불 후 남은 금액</dt><dd id="balance">—</dd></div>
       </dl>
       <p id="cash-note"></p>
-      <p>실제 입금액에서 그 입금에 대한 환불액만 뺍니다. 무료 체험이나 승인 금액은 제외합니다. 세금과 수수료 등 비용을 빼기 전 금액입니다.</p>
+      <p>첫 달 이용료에서 환불액만 뺍니다. 무료 체험이나 승인 금액은 제외합니다. 세금과 수수료 등 비용을 빼기 전 금액입니다.</p>
+      <div class="renewal">
+        <h2>같은 학원의 다음 달 재결제 <strong id="renewed" role="status">미측정</strong></h2>
+        <p id="eligible"></p>
+        <p id="follow-up"></p>
+        <p id="basis">첫 달 환불 후 잔액이 있고 다음 달 납부 확인 기한이 지난 학원만 비교합니다. 기한 후 입금 미확인도 분모에 남깁니다.</p>
+      </div>
     </div>
   </section>
   <section aria-labelledby="items">
@@ -54,19 +60,20 @@
         <div><dt>오류 검수</dt><dd>응시자와 답안 연결, 문항, 점수, 누락을 대조합니다. 오류가 남은 곳은 도입을 보류하고 다시 검수하세요.</dd></div>
         <div><dt>월 예산</dt><dd>결정권자에게 모든 반을 합친 월 상한과 세금 기준을 확인하세요. 결정된 한도가 0원인 경우도 예산을 확인한 곳으로 셉니다. 한 반 예산만 알면 미확인으로 둡니다.</dd></div>
         <div><dt>도입 결정</dt><dd>금액과 사용 범위를 결정권자가 명시적으로 승인했을 때만 승인으로 표시합니다. 구두로 관심을 보인 경우는 따로 셉니다.</dd></div>
-        <div><dt>입금과 환불</dt><dd>같은 기간에 입금이 확인된 금액을 학원별로 합산하세요. 환불이 없으면 0을 입력합니다. 전액 환불한 곳은 잔액이 남은 학원 수에서 빠집니다.</dd></div>
+        <div><dt>첫 달 수납</dt><dd>첫 유료 이용기간의 입금액과 환불액만 적으세요. 환불이 없으면 0을 입력합니다. 첫 달에 전액 환불한 곳은 재결제 대상에서 빠집니다.</dd></div>
+        <div><dt>다음 달 수납</dt><dd>같은 학원의 바로 다음 이용기간을 확인하세요. 기한이 지나기 전에는 미리 냈어도 ‘기한 전’을 고릅니다. 첫 달 분할 납부는 재결제로 세지 않습니다. 다음 달에 일부만 환불해 잔액이 있으면 재결제에 포함합니다.</dd></div>
       </dl>
     </details>
-    <p class="instructions">연락처나 이름, 학생 정보는 적지 마세요. 입금과 환불은 원 단위로 각각 아홉 자리까지 적습니다.</p>
+    <p class="instructions">연락처나 이름, 학생 정보는 적지 마세요. 첫 달 금액은 원 단위로 각각 아홉 자리까지 적습니다. 새로 연 표는 순번이 다시 시작되므로 같은 표에서 대조하세요.</p>
     <form id="register" autocomplete="off" novalidate>
       <table>
         <caption class="paper" id="caption">학원별 확인 내역 · 직접 입력</caption>
         <thead>
-          <tr class="paper"><th colspan="8" class="sheet-label"></th></tr>
+          <tr class="paper"><th colspan="9" class="sheet-label"></th></tr>
           <tr>
             <th scope="col">순번</th><th scope="col">두 번째 시험</th><th scope="col">오류 검수</th>
-            <th scope="col">월 예산</th><th scope="col">도입 결정</th><th scope="col">수납 상태</th>
-            <th scope="col">입금액(원)</th><th scope="col">환불액(원)</th><th scope="col" class="screen">편집</th>
+            <th scope="col">월 예산</th><th scope="col">도입 결정</th><th scope="col">첫 달 수납</th>
+            <th scope="col">입금액(원)</th><th scope="col">환불액(원)</th><th scope="col">다음 달 수납</th><th scope="col" class="screen">편집</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -74,7 +81,7 @@
     </form>
     <p id="empty">학원을 추가하면 순번이 자동으로 붙습니다. 아직 확인하지 않은 항목은 미확인으로 두세요.</p>
     <button type="button" id="more" hidden>학원 한 곳 더 추가</button>
-    <p class="paper print-key">두 번째 시험은 시범 이후 실제 사용입니다. 월 예산은 학원 전체 상한입니다. 입금·환불의 ‘—’는 해당 없음 또는 미확인입니다.</p>
+    <p class="paper print-key">두 번째 시험은 시범 이후 실제 사용입니다. 금액은 첫 달 기준입니다. 다음 달 재결제는 일부 환불을 포함하고 전액 환불과 무료 연장은 제외합니다.</p>
   </section>
   <footer>이 표는 브라우저에 저장되지 않습니다. 필요한 경우 창을 닫기 전에 인쇄하세요. 학원에 전달하는 자료에는 포함하지 마세요.</footer>
 </main>

@@ -12,6 +12,7 @@ import { crowdHtml, keyHtml, rushHtml, wireCrowd, wireKey } from './academy-crow
 import { copyPage } from './academy-copy.js';
 import { mountRetestDraft } from './academy-retest-draft.js';
 import { reviewHtml, templateHtml, templateList, wireTemplate } from './academy-template.js';
+import { keyTableHtml, wireKeyTable } from './academy-key-table.js';
 import { keepDraft } from './academy-paste.js';
 import { examSmsRows, examSmsText } from '../domain/academy-sms.js';
 import { keyCheck, keyGroups, keyText, keyWarnings, looksShortAnswer } from '../domain/academy-key.js';
@@ -71,13 +72,14 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
       <label>날짜<input name="d" type="date" value="${esc(x.exam_date)}"${from ? ' required' : ''}></label>
       <label>문항 수<input name="n" type="number" min="1" max="100" value="${x.n}" required></label></div>
     <label>보기 수<select name="k">${[5, 4].map(k => `<option ${+x.choices === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    ${x0 ? '' : keyTableHtml}
     <label>정답 <small class="muted">객관식(보기 4개, 5개)만 채점, 수학 단답형 제외. 숫자만 이어서 입력하거나 번호가 있는 정답표(1. ③ 2. ⑤)를 붙여 넣기</small><input name="a" inputmode="numeric" autocomplete="off" value="${esc(ansStr(x.answers).replace(/-/g, '0'))}" placeholder="13524 21354 …"></label>
     <p class="muted small" id="acxa"></p>
     <p class="small danger" id="acxw" role="status" hidden></p>
     <label>배점 <small class="muted">숫자 하나는 전 문항 동일 배점, 다르면 쉼표로 구분</small><input name="p" value="${esc(x0 || !auto ? (even ? x.points[0] : x.points.join(',')) : '')}" placeholder="비우면 100점 만점으로 균등 배분"></label>
     <p class="muted small" id="acxp" role="status" hidden></p>
     ${tagField(x)}
-    ${templates.length ? reviewHtml : ''}
+    ${x0 ? '' : reviewHtml}
     <button class="btn pri">${x0 ? '저장' : '시험 만들기'}</button>
     ${x0 ? `<button type="button" class="link danger" id="acdelx">시험 삭제</button>` : ''}
   </form>`;
@@ -103,17 +105,26 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
   };
   show();
   let saving = false; // 저장 확인창이 열린 동안에는 시험 구성을 바꾸거나 중복 제출하지 않아요.
-  const template = templates.length ? wireTemplate(f, templates, !!from, show, () => saving) : null;
-  let qt = null; wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => {
+  let table = null, qt = null;
+  const template = templates.length || f.elements.keyRows ? wireTemplate(f, templates, !!from, () => {
+    show();
+    table?.refresh();
+  }, () => saving) : null;
+  const tagging = wireTagField(f, x, () => Math.max(1, Math.min(100, +f.elements.n.value || 0)), t => {
     qt = t;
     if (template) queueMicrotask(template.update);
   });
+  if (f.elements.keyRows) table = wireKeyTable(f, {
+    preset: !!from, saving: () => saving, tagging, hasTexts: () => !!qt?.length,
+    applied() { qt = null; template.useTable(); show(); },
+  });
+  const ready = () => (!table || table.ready()) && (!template || template.ready());
   $('#acback').onclick = leave(() => (x0 ? examPage({ org, cls, exam: x0, back }) : back()));
   $('#acdelx')?.addEventListener('click', async e => { const d = e.currentTarget; if (await ask('이 시험과 채점 결과를 모두 삭제하시겠습니까? 삭제한 내용은 되돌릴 수 없습니다.', '삭제')) { d.disabled = true; try { await A.delExam(x0.id); if (d.isConnected && location.hash.startsWith('#academy')) back(); } catch (er) { d.disabled = false; fail(er); } } });
   let again = false; // 새 시험 저장이 실패로 끝난 적이 있음(응답만 끊기고 서버에는 만들어졌을 수 있어요)
   f.onsubmit = async e => {
     e.preventDefault();
-    if (saving || (template && !template.ready())) return; saving = true;
+    if (saving || !ready()) return; saving = true;
     try { await submit(); } finally { saving = false; }
   };
   const submit = async () => {
@@ -131,7 +142,7 @@ export function examEdit({ org, cls, exam: x0, from, previous, back }, io = A) {
       let had; try { had = (await io.results(x0.id)).length; } catch (er) { return fail(er); }
       if (had && !(await ask(`문항 수를 ${x0.n}문항에서 ${n}문항으로 줄입니다. 채점한 학생 ${had}명의 점수는 ${n}문항 기준으로 다시 계산되며, 학생이 입력한 답은 지우지 않고 보관합니다. 저장하시겠습니까?`, '저장'))) return;
     }
-    if (template && (!f.isConnected || !template.ready())) return;
+    if (template && (!f.isConnected || !ready())) return;
     const b = $('button.pri', f); b.disabled = true;
     const reprint = x0 && !sameSpots(+x0.n, n) ? ' 문항 수가 바뀌어 답안지의 칸 위치도 달라졌습니다. 사진으로 채점하려면 답안지를 새로 인쇄해 주세요.' : '';
     try {

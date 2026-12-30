@@ -4,8 +4,10 @@ import { trialAnswers } from './paper-trial-flow.js';
 const $ = id => document.getElementById(id);
 const base = new URL('../vendor/pdfjs/', import.meta.url).href;
 const start = $('start'), work = $('work'), sheet = $('sheet'), file = $('file');
+// 직접 선택한 PDF에는 예시 정답을 적용하지 않습니다. 예시를 누른 경우에만 앱에 포함된 원본을 대조합니다.
+const example = Symbol('수학 예시');
 const answers = trialAnswers($('answers'), $('review'), jump);
-let book, activeTask, pending, image, page = 1, zoom = 100;
+let book, sample, activeTask, pending, image, page = 1, zoom = 100;
 
 function notice(text, busy = false) {
   $('message').textContent = text;
@@ -18,6 +20,7 @@ function notice(text, busy = false) {
 function release(job) {
   if (!job) return;
   clearTimeout(job.timer);
+  job.request?.abort();
   job.render?.cancel();
   job.open?.destroy().catch(() => {});
 }
@@ -34,7 +37,7 @@ function close() {
   activeTask?.destroy().catch(() => {});
   activeTask = null;
   image = null;
-  book = null;
+  book = sample = null;
   sheet.replaceChildren();
   answers.clear();
   $('page').value = file.value = '';
@@ -73,10 +76,28 @@ function position() {
   $('prev').disabled = page === 1;
   $('next').disabled = page === book.numPages;
   $('page').disabled = $('move').disabled = book.numPages === 1;
+  $('jump').hidden = !!sample;
+  if ($('example-page')) {
+    $('example-page').hidden = !sample;
+    $('example-page').textContent = sample ? page + ' / ' + book.numPages + '쪽' : '';
+  }
   answers.onPage(page);
 }
 
 async function openFile(job, pdf) {
+  if (pdf === example) {
+    job.request = new AbortController();
+    const [response, bank] = await Promise.all([
+      fetch('handouts/math-practice.pdf', { signal: job.request.signal, credentials: 'omit',
+        integrity: 'sha256-qVEPwFGuE0fp6Z7pL/pgJj2ZBCFE/qP/3rWtXzfEPcM=' }),
+      import('./practice-items.js')
+    ]);
+    if (job !== pending) return;
+    if (!response.ok) throw Error();
+    job.sample = bank.practiceItems;
+    if (!job.sample || ![1,2].every(page => job.sample.filter(q => q.page === page).length === 3)) throw Error();
+    pdf = response;
+  }
   const lib = await import(base + 'pdf.min.mjs');
   if (job !== pending) return;
   lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -120,11 +141,13 @@ async function render(n, pdf = null) {
       activeTask?.destroy().catch(() => {});
       activeTask = job.open;
       book = doc;
-      answers.reset();
+      sample = job.sample;
+      work.querySelector('h1').textContent = sample ? '공통수학 예시' : '문제지 연습';
       start.hidden = true;
       work.hidden = false;
     }
     page = n;
+    if (sample || pdf) answers.reset(sample?.filter(q => q.page === page));
     position();
     image = canvas;
     const visible = document.createElement('canvas');
@@ -134,7 +157,7 @@ async function render(n, pdf = null) {
     scale(pdf ? 100 : zoom);
     sheet.scrollTo(0, 0);
     pending = null;
-    if (pdf) {
+    if (pdf || sample) {
       work.querySelector('h1').focus({ preventScroll: true });
       work.scrollIntoView({ block: 'start' });
     } else {
@@ -147,6 +170,7 @@ async function render(n, pdf = null) {
     cancel();
     if (book) position();
     notice(error?.name === 'PasswordException' ? '암호가 없는 문제지를 선택해 주세요.' :
+      pdf === example ? '수학 예시를 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 시도해 주세요.' :
       pdf ? 'PDF를 열 수 없습니다. 파일을 확인하고 다시 선택해 주세요.' : '이 쪽을 표시할 수 없습니다. 다른 쪽을 선택해 주세요.');
   }
 }
@@ -171,6 +195,10 @@ function choose(files) {
 }
 
 $('choose').disabled = false;
+if ($('example')) {
+  $('example').disabled = false;
+  $('example').onclick = () => { if (!book && !pending) render(1, example); };
+}
 // 잘못된 파일이나 쪽 번호를 알린 뒤 이전 문제를 계속 풀 때는 안내를 거둡니다.
 function resume() {
   if (!pending && !$('notice').hidden) notice('');

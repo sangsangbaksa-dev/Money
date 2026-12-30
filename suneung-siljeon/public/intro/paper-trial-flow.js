@@ -4,14 +4,15 @@ import { practicePicker } from './paper-trial-practice.js';
 export function trialAnswers(panel, review, jump) {
   const find = selector => panel.querySelector(selector);
   const all = selector => [...panel.querySelectorAll(selector)];
-  let items = [], origin = 0, page = 1, practice;
+  let items = [], origin = 0, page = 1, practice, example;
+  let readAlong = matchMedia('(max-width:835px)').matches;
 
   panel.addEventListener('input', () => { find('.error').textContent = ''; });
 
   function clear() {
     origin = 0;
     items = [];
-    practice = null;
+    practice = example = null;
     panel.replaceChildren();
     review.replaceChildren();
     review.hidden = true;
@@ -69,32 +70,55 @@ export function trialAnswers(panel, review, jump) {
       mark('first');
     };
   }
-  function reset() { clear(); select(false); }
+  function reset(sample) {
+    clear();
+    if (!sample) return select(false);
+    example = sample;
+    origin = page = sample[0].page;
+    items = sample.map(q => ({ n:q.n, short:!q.choices.length, key:Number(q.answer) }));
+    mark('first', false);
+  }
 
   function input(q, value) {
     if (q.short) return `<input type="text" class="short" inputmode="numeric" aria-label="${q.n}번 단답형" placeholder="0~999" value="${value ?? ''}">`;
-    return `<div class="bubbles">${[1,2,3,4,5].map(a => `<label><input type="radio" name="q${q.n}" value="${a}"${value === a ? ' checked':''}><span>${a}</span></label>`).join('')}</div>`;
+    const choices = example?.find(item => item.n === q.n).choices;
+    return `<div class="bubbles">${[1,2,3,4,5].map(a => `<label><input type="radio" name="q${q.n}" value="${a}"${value === a ? ' checked':''}><span>${a}</span>${choices ? `<small class="prompt">${choices[a-1]}</small>` : ''}</label>`).join('')}</div>`;
   }
 
-  function mark(mode) {
+  function mark(mode, focus = true) {
     const key = mode === 'key', retry = mode === 'retry', editing = mode === 'edit';
     const list = retry ? items.filter(wrong) : items;
     const title = key || editing ? '정답 입력' : retry ? '오답 다시 풀기' : '답안 작성';
     const hint = key || editing ? '정답표를 보고 입력하세요. 모르는 정답은 비워 두면 채점하지 않습니다.' :
-      retry ? '틀린 문항의 답을 다시 표시하세요. 처음 쓴 답은 그대로 남습니다.' : '내 답을 먼저 표시하세요. 숫자로 답하는 문제는 단답형으로 바꾸세요.';
+      retry ? '틀린 문항의 답을 다시 표시하세요. 처음 쓴 답은 그대로 남습니다.' :
+      example ? '예시 문제는 답을 표시한 뒤 바로 채점하고 풀이를 볼 수 있습니다.' : '내 답을 먼저 표시하세요. 숫자로 답하는 문제는 단답형으로 바꾸세요.';
     const prev = key ? '내 답 수정' : retry || editing ? '결과 보기' : '문항 다시 선택';
-    const next = key || editing ? '채점하기' : retry ? '다시 채점' : '정답 입력으로';
+    const next = retry ? '다시 채점' : key || editing || example ? '채점하기' : '정답 입력으로';
     show(title, hint, `<form autocomplete="off">
       ${list.map(q => `<fieldset>
         <legend>${q.n}번</legend>
-        ${retry ? '' : `<button type="button" class="option">${key || editing ? '지우기' : q.short ? '선택형으로' : '단답형으로'}</button>`}
+        ${example ? `<p class="prompt">${example.find(item => item.n === q.n).prompt}</p>` : ''}
+        ${retry || example ? '' : `<button type="button" class="option">${key || editing ? '지우기' : q.short ? '선택형으로' : '단답형으로'}</button>`}
         <div data-answer>${input(q, retry ? null : key || editing ? q.key : q.first)}</div>
       </fieldset>`).join('')}
       <button class="primary">${next}</button>
-      <button type="button" class="text back">${prev}</button>
-    </form>`);
+      ${!example || retry ? `<button type="button" class="text back">${prev}</button>` : ''}
+    </form>`, focus);
+    if (example) {
+      const read = document.createElement('button');
+      read.type = 'button';
+      read.className = 'text read-along';
+      const update = () => {
+        find('form').classList.toggle('read', readAlong);
+        read.textContent = readAlong ? '답안만 보기' : '문제 함께 보기';
+        read.setAttribute('aria-expanded', String(readAlong));
+      };
+      read.onclick = () => { readAlong = !readAlong; update(); };
+      find('.step-top').append(read);
+      update();
+    }
     const rows = all('fieldset');
-    if (!retry) rows.forEach((row, i) => {
+    if (!retry && !example) rows.forEach((row, i) => {
       const q = list[i], option = row.querySelector('.option');
       option.setAttribute('aria-label', q.n + '번 ' + option.textContent);
       option.onclick = () => {
@@ -108,7 +132,7 @@ export function trialAnswers(panel, review, jump) {
         row.querySelector('input').focus();
       };
     });
-    find('.back').onclick = () => {
+    if (find('.back')) find('.back').onclick = () => {
       if (key) mark('first');
       else if (retry || editing) result();
       else if (!find('input:checked') && !all('.short').some(n => n.value) ||
@@ -129,7 +153,7 @@ export function trialAnswers(panel, review, jump) {
         else if (retry) q.last = values[i];
         else q.first = q.last = values[i];
       });
-      if (mode === 'first') mark('key');
+      if (mode === 'first' && !example) mark('key');
       else result();
     };
   }
@@ -152,22 +176,26 @@ export function trialAnswers(panel, review, jump) {
       </table>
       ${misses.length ? `<button type="button" class="primary" data-retry>오답 ${misses.length}개 다시 풀기</button>` : ''}
       <div class="other">
-        <button type="button" class="text" data-edit>${skipped ? '정답 입력·수정' : '정답 수정'}</button>
-        <button type="button" class="text" data-again>다른 문제 풀기</button>
+        ${example ? '' : `<button type="button" class="text" data-edit>${skipped ? '정답 입력·수정' : '정답 수정'}</button>`}
+        <button type="button" class="text" data-again>${example ? (origin === 1 ? '다음 3문제 풀기' : '처음 3문제 풀기') : '다른 문제 풀기'}</button>
       </div>
+      ${example ? `<details class="solutions"><summary>해설 보기</summary>
+        ${example.map(q => `<p><b>${q.n}번  ·  ${q.concept}</b>${q.explanation}</p>`).join('')}</details>` : ''}
       ${first.length ? `<div class="print"><button type="button" data-print>복습표 인쇄</button>
         <p class="hint">쪽수와 처음 틀린 번호만 인쇄합니다.</p></div>` : ''}`, false);
     // 정답을 고치거나 오답을 다시 풀어도 고른 과목은 이 결과 안에서 유지한다.
-    practice ??= practicePicker();
+    practice ??= practicePicker(!!example);
     if (practice) panel.append(practice);
     focusStep();
     if (misses.length) find('[data-retry]').onclick = () => {
       mark('retry');
       if (page !== origin) jump(origin);
     };
-    find('[data-edit]').onclick = () => mark('edit');
+    if (!example) find('[data-edit]').onclick = () => mark('edit');
     find('[data-again]').onclick = () => {
-      if (confirm('지금 본 결과를 닫고 다른 문제를 풀까요? 이 결과는 저장되지 않습니다.')) reset();
+      if (!confirm('지금 본 결과를 닫고 다른 문제를 풀까요? 이 결과는 저장되지 않습니다.')) return;
+      if (example) jump(origin === 1 ? 2 : 1);
+      else reset();
     };
     if (first.length) {
       review.innerHTML = `<h1>오답 복습표</h1><p>문제지 ${origin}쪽</p>
@@ -179,5 +207,7 @@ export function trialAnswers(panel, review, jump) {
     }
   }
 
-  return { reset, clear, onPage, started: () => !!items.length || all('.numbers input').some(i => i.value) };
+  return { reset, clear, onPage, started: () => example
+    ? items.some(q => q.first !== undefined) || !!find('input:checked') || all('.short').some(i => i.value)
+    : !!items.length || all('.numbers input').some(i => i.value) };
 }

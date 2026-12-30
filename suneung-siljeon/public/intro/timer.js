@@ -7,6 +7,7 @@ import { scriptFor } from '../js/lib/broadcast.js';
 import { signal } from '../js/lib/practice-voice.js';
 import { cueClock } from '../js/exam/timing.js';
 import { keepAwake, wakeLockState } from '../js/services/device.js';
+import { hasRoom, playRoom, stopRoom, roomActive, checkRoom } from './timer-room.js';
 import { publicPage } from './public-page.js';
 
 const el = id => document.getElementById(id);
@@ -17,7 +18,7 @@ const two = n => String(n).padStart(2, '0');
 const span = sec => Math.floor(sec / 60) + ':' + two(sec % 60);
 const status = text => { el('status').textContent = text; };
 let run, tick, source, gain, ctx, sound = false;
-const checkUpdate = publicPage(() => !!(run || source));
+const checkUpdate = publicPage(() => !!(run || source || roomActive()));
 watch.innerHTML = watchParts('guest-');
 for (const [key, spec] of Object.entries(SUBJECTS28)) {
   subject.add(new Option(spec.period + '교시  ' + spec.name, key));
@@ -60,6 +61,7 @@ function stopBell() {
   el('quiet').hidden = true;
   el('preview').setAttribute('aria-pressed', 'false');
   el('preview').textContent = '미리 듣기';
+  el('preview').setAttribute('aria-label', '종소리 미리 듣기');
 }
 function enable(on) {
   stopBell();
@@ -94,6 +96,7 @@ function ring(entry) {
   }
 }
 function plan(focus = true) {
+  stopRoom();
   stopBell();
   status('');
   phase('plan', '수능 시험 시계', focus);
@@ -115,6 +118,7 @@ function finish(early) {
   const { elapsed, key, start: started } = run;
   subject.value = key;
   run = null;
+  stopRoom();
   clearInterval(tick);
   if (dialog.open) dialog.close();
   keepAwake(false);
@@ -157,6 +161,7 @@ function update(silent = false) {
   paint(run.zero + elapsed);
   el('remaining').textContent = span(run.total - elapsed);
   const entry = run.cue(passed);
+  if (elapsed > 1) checkRoom();
   if (sound && elapsed > 1 && ctx?.state && ctx.state !== 'running' && !document.hidden) {
     enable(false);
     status('브라우저에서 소리가 멈췄습니다. 종소리 켜기를 눌러 주세요.');
@@ -175,7 +180,9 @@ function start(key, started, restore) {
   run = { key, total, zero, start:started, elapsed:-1, base:performance.now() - (Date.now() - started), cue:cueClock({},script,total) };
   phase('running', SUBJECTS28[key].name);
   showRemaining(false);
+  stopRoom();
   enable(!restore && el('sound').checked);
+  if (hasRoom && !restore && el('room').checked) playRoom({ open:key !== 'eng' });
   if (restore) status('시계를 이어서 표시합니다. 종소리가 필요하면 다시 켜 주세요.');
   remember({ key, started });
   keepAwake(true);
@@ -184,13 +191,27 @@ function start(key, started, restore) {
 }
 subject.onchange = () => plan(false);
 el('start').onclick = () => { if (!run && valid(subject.value)) start(subject.value, Date.now(), false); };
+if (hasRoom) el('room-preview').onclick = () => {
+  if (run) return;
+  stopBell();
+  if (roomActive()) stopRoom();
+  else playRoom({ preview:true, onEnd:checkUpdate });
+};
+if (hasRoom) el('room-toggle').onchange = e => {
+  update();
+  if (run && e.target.checked) playRoom();
+  else stopRoom();
+};
 el('preview').onclick = () => {
+  if (run) return;
+  stopRoom();
   if (source) return stopBell();
   enable(true);
   ring({id:'warn', bell:'warn'});
   if (source) {
     el('preview').setAttribute('aria-pressed','true');
     el('preview').textContent = '듣기 중지';
+    el('preview').setAttribute('aria-label', '종소리 듣기 중지');
   }
 };
 el('toggle-time').onclick = () => showRemaining(el('remaining').hidden);
@@ -202,8 +223,8 @@ el('stop').onclick = () => {
 dialog.onclose = () => { if (dialog.returnValue === 'stop') { update(); finish(true); } };
 el('quiet').onclick = stopBell;
 el('again').onclick = () => plan();
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopBell(); else update(true); });
-window.addEventListener('pagehide', () => { clearInterval(tick); stopBell(); keepAwake(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopBell(); if (!run) stopRoom(); } else update(true); });
+window.addEventListener('pagehide', () => { clearInterval(tick); stopBell(); stopRoom(); keepAwake(false); });
 window.addEventListener('pageshow', e => {
   if (!run || !e.persisted) return;
   clearInterval(tick);

@@ -58,8 +58,10 @@ dd.detail { margin-top:.3rem; font-size:.88rem; font-weight:400; white-space:pre
 .money dl { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem 1rem; margin:.7rem 0 }
 .money dt { color:var(--sub); font-weight:500 }
 .money dd { font-size:1.23rem }
-#balance { color:var(--blue) }
-#cash-note { color:var(--ink) }
+#balance, #renewed { color:var(--blue) }
+#cash-note, #follow-up { color:var(--ink) }
+.renewal { border-top:1px solid var(--rule); margin-top:.8rem; padding-top:.8rem }
+#renewed { display:inline-block; margin-left:.35rem }
 .toolbar { margin-top:2rem }
 details { margin:.5rem 0 }
 summary { cursor:pointer; width:fit-content; padding:.45rem .15rem; font-weight:600 }
@@ -78,6 +80,7 @@ tr:has(.issue:not([hidden])) th { vertical-align:top; padding-top:1.2rem }
 td input, td select { width:100%; padding:.25rem; font-size:.95rem }
 td input { text-align:right }
 td input:disabled { color:transparent; background:#eff2f7; border-color:var(--rule) }
+td select:disabled { opacity:1; color:var(--sub); background:#eff2f7; border-color:var(--rule) }
 td [aria-invalid=true] { border-color:var(--warn) }
 .issue { display:block; margin-top:.25rem; text-align:right }
 .edit button { min-width:44px; text-align:center; padding:.45rem; color:var(--sub); border-color:transparent; font-size:.9rem }
@@ -126,24 +129,26 @@ dialog button[value=remove] { color:var(--warn) }
   .sheet-label { text-align:left; font-size:8.4pt }
   .brand, #mode, #attention, p, dt, dd.detail, .summary p, .money p { font-size:8.7pt; color:#222 }
   .demo #mode, .demo .sheet-label { color:#000 }
-  header { padding-bottom:2mm }
+  header { float:right; border:0; padding:1mm 0 0 }
   .brand b { font-size:11pt }
-  .heading { margin:3mm 0 1mm }
+  .heading { margin:0 0 1mm }
   h1 { font-size:15pt }
   h2 { font-size:10.5pt }
   .summary, .toolbar { margin-top:3mm }
   #measures { margin:2mm 0 }
-  #measures div { padding:2mm 3mm }
+  #measures div { padding:1.3mm 3mm }
   #measures dd, .money dd { font-size:11pt }
   #measures dd.detail { font-size:8.3pt }
-  .money { background:none; padding:0; margin-top:3mm }
+  .money { background:none; padding:0; margin-top:2mm }
+  .money p { margin:.6mm 0 }
+  .renewal { margin-top:1.2mm; padding-top:1.2mm }
   .money dl { margin:1mm 0 }
   .money dl div { display:flex; gap:3mm; align-items:baseline }
   .summary, .money, tr { break-inside:avoid }
   .toolbar, thead { break-after:avoid }
   table { margin-top:1mm }
   thead { display:table-header-group }
-  th, td, tr:has(.issue:not([hidden])) th { padding:1.2mm 0; font-size:8.8pt; text-align:center; vertical-align:middle }
+  th, td, tr:has(.issue:not([hidden])) th { padding:1mm 0; font-size:8.8pt; line-height:1.35; text-align:center; vertical-align:middle }
   #rows td:nth-child(7), #rows td:nth-child(8) { text-align:right; padding-right:4mm }
   .print-key { margin-top:2mm; font-size:8pt }
 }

@@ -196,6 +196,23 @@
 #actpl-apply{min-height:44px}
 @media(min-width:641px){#actpl .actpl-source-name{display:none}}
 @media(max-width:640px){#actpl select{font-size:16px}#actpl-apply{width:100%}}
+
+/* 새 시험에서 교재 표를 확인하는 동안 교사용 입력란은 그대로 둡니다. */
+#ackeytab{min-width:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#ackeytab summary{cursor:pointer;padding:12px 0;font-size:15px;font-weight:600}
+#ackeytab[open]{padding-bottom:12px}
+#ackeytab label{min-width:0}
+#ackeytab textarea{min-width:0;tab-size:4;white-space:pre;overflow:auto;resize:vertical;font-size:16px}
+#ackey-info,#ackey-done{margin:8px 0 0}
+#ackey-info:empty,#ackeytab [hidden],#ackey-done[hidden]{display:none}
+#ackey-rows{max-height:min(38vh,22em);overflow:auto;margin-top:6px}
+#ackey-rows table{table-layout:fixed;display:table;width:100%;font-variant-numeric:tabular-nums}
+#ackey-rows :is(th,td){padding:7px 2px;white-space:normal;text-align:center}
+#ackey-rows thead th{position:sticky;top:0;background:var(--soft)}
+#ackey-rows :is(th,td):last-child{width:36%;text-align:left}
+#ackey-act{margin-top:10px;flex-wrap:wrap}
+#ackey-act button{min-height:44px}
+@media print{#ackeytab,#ackey-done{display:none!important}}
 .actypes{display:grid;gap:8px;margin:12px 0}
 .actype{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 48px;gap:10px;align-items:center;font-size:14px}
 .actype small{color:var(--ink3)}

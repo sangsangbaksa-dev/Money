@@ -342,7 +342,8 @@ export function startNoise(lv) {
   const ready = () => { if (levels === me) startBeds(); };
   for (const n of [...FILES.room, ...FILES.clock]) pending[n]?.then(ready).catch(() => {});
   ready();
-  load();
+  // 소리가 전혀 없는 상황에서만 실패로 알립니다. 끈 뒤에는 오래된 결과를 사용하지 않습니다.
+  return load().then(() => NAMES.some(k => me[k] && NEED[k].some(kind => FILES[kind].some(n => bufs[n]))));
 }
 export function setLevel(name, v) {
   if (!NAMES.includes(name)) return;

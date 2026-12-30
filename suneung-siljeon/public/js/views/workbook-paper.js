@@ -2,6 +2,7 @@ import { icon, askDiscard, toast } from '../core/ui.js';
 import { accountGuard } from '../lib/account-task.js';
 import { savePaper } from '../lib/paper.js';
 import { printedItems, samplePDF } from '../lib/workbook-sample.js';
+import { workbookSubjects } from '../lib/workbook-key.js';
 import { openWorkbookPdf } from '../lib/workbook-paper.js';
 import { saveQuestions, workbookData } from '../domain/workbook.js';
 import { aiLeft, PAGES_PER_READ, readExamRange } from '../services/ai.js';
@@ -29,7 +30,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
         <div class="wp-split"><strong data-size></strong><button type="button" class="link" data-reset>다른 파일</button></div>
         <div class="wp-options">
           <label>과목<input type="text" name="subject" list="wp-subjects" maxlength="24" placeholder="예) 수학" autocomplete="off"></label>
-          <datalist id="wp-subjects">${['국어','수학','영어','한국사','사회탐구','과학탐구'].map(v=>`<option value="${v}"></option>`).join('')}</datalist>
+          <datalist id="wp-subjects">${workbookSubjects.map(v=>`<option value="${v}"></option>`).join('')}</datalist>
           <label>문제지 이름 <small>선택</small><input type="text" name="title" maxlength="60" placeholder="예) 9월 모의평가"></label>
           <div class="wb-fields-pair">
             <label>시작 쪽<input type="number" name="first" min="1" step="1" value="1"></label>
@@ -137,7 +138,7 @@ export function addExamPDF(host,{done,back,single,empty}) {
       const existing=workbookData().items.filter(q=>q.paper?.id===doc.id);
       if(existing.length){title.value=existing[0].paper.title;subject.value=existing[0].subject;}
       first.max=last.max=last.value=doc.rec.pages;
-      append=verifyPages(verify,{viewer,pages:doc.rec.pages,existing:existing.map(q=>q.paper.n),save});
+      append=verifyPages(verify,{viewer,subject,pages:doc.rec.pages,existing:existing.map(q=>q.paper.n),save});
       find('[data-size]').textContent=`총 ${doc.rec.pages}쪽${existing.length?' · 이미 저장한 문제 '+existing.length+'개':''}`;
       chooser.hidden=true;grid.hidden=false;host.classList.add('wp-wide');
       await viewer.open(doc.rec,1);

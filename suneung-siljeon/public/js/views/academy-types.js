@@ -79,6 +79,7 @@ export function wireTagField(form, x, n, onTexts) {
     busy = true;
     try { await tagFiles(form, files, n, onTexts); } catch { toast('시험지를 인식하지 못했습니다. 유형을 직접 입력해 주세요.'); } finally { busy = false; }
   });
+  return () => busy;
 }
 async function tagFiles(form, files, n, onTexts) {
   const msg = $('#actagmsg', form), num = n(), subject = form.elements.s.value;

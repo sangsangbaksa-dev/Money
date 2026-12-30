@@ -1,5 +1,13 @@
 // 정답표 한 쪽만 다룬다. 텍스트의 추출 순서나 아직 못 읽은 번호로 답을 밀어 넣지 않는다.
 const circles = '①②③④⑤';
+export const workbookSubjects = ['국어','수학','영어','한국사','통합사회','통합과학','사회탐구','과학탐구'];
+
+// 자유롭게 적은 수업 이름이나 과목이 없는 표는 학생이 직접 대조한다.
+export function wrongKeySubject(label, heading) {
+  const name = s => s.normalize('NFKC').replace(/\s+/gu, '').replace(/영역$/, '').replace(/^공통수학$/, '수학');
+  const chosen = name(label), found = name(heading);
+  return workbookSubjects.includes(chosen) && workbookSubjects.includes(found) && chosen !== found;
+}
 const unclear = '문항 번호와 정답의 짝을 확인할 수 없습니다. 정답표만 있는 쪽을 고르거나 직접 입력해 주세요.';
 const unreadable = '읽을 수 있는 정답표가 없습니다. 글자를 선택할 수 있는 PDF를 고르거나 직접 입력해 주세요.';
 const tooLarge = '한 쪽의 글자가 너무 많습니다. 정답표만 있는 쪽을 고르거나 직접 입력해 주세요.';
@@ -115,7 +123,7 @@ function readRows(rows, put, detail) {
       checkNotes(rows.slice(i + (/^\d/.test(text) ? 0 : 1)), tableIds);
       return;
     }
-    // 실전용 정답표는 연도와 교시 머리말만 분리하고, 과목·문형은 선택한 답안지와 대조합니다.
+    // 과목·문형을 대조할 때는 연도와 교시 머리말만 분리한다.
     const caption = detail ? compact.replace(/^(?:20\d{2}학년도)?(?:대학수학능력시험|수능)(?:\d{1,2}월모의평가|모의평가|예시문항)?/, '').replace(/^제[1-5]교시/, '') : compact;
     const title = caption.match(/^(?:(공통수학|수학|국어|영어|한국사|통합과학|통합사회|과학탐구|사회탐구)(?:영역)?)?(?:미니모의고사|모의고사)?(?:정답표|정답및배점|정답(?:과|및)해설|정답)?([홀짝]수형|\([홀짝]수형\))?$/);
     if (title) {
@@ -131,7 +139,7 @@ function readRows(rows, put, detail) {
     if (/^배점/.test(text)) {
       const scores = tokens(text.replace(/^배점\s*:?/, ''));
       if (lastCount !== scores.length || !scores.every(score)) stop();
-      if (detail) {
+      if (detail?.point) {
         if (!previous) stop();
         aligned(previous.row, row, lastCount);
         previous.ids.forEach((id, j) => detail.point(id, scores[j]));
@@ -155,7 +163,7 @@ function readRows(rows, put, detail) {
           if (col === '정답') put(id, value);
           if (col === '배점') {
             if (!score(value)) stop();
-            detail?.point(id, value);
+            detail?.point?.(id, value);
           }
         });
         used = true;
@@ -171,7 +179,7 @@ function readRows(rows, put, detail) {
         const scores = tokens(below.text.replace(/^배점\s*:?/, ''));
         if (scores.length !== ids.length || !scores.every(score) || !rows[i + 2]) stop();
         aligned(row, below, ids.length);
-        if (detail) ids.forEach((id, j) => detail.point(id, scores[j]));
+        if (detail?.point) ids.forEach((id, j) => detail.point(id, scores[j]));
         i++;
         below = rows[i + 1];
       }
@@ -182,7 +190,7 @@ function readRows(rows, put, detail) {
         ids.forEach((id, j) => put(id, values[j]));
         if (/^문항/.test(text) && /^정답/.test(below.text)) ids.forEach(id => tableIds.add(Number(id)));
         lastCount = ids.length;
-        if (detail) previous = {ids, row};
+        if (detail?.point) previous = {ids, row};
         i++;
         continue;
       }
@@ -191,7 +199,7 @@ function readRows(rows, put, detail) {
   }
 }
 
-export function suggestKey(items, questions) {
+export function suggestKey(items, questions, { withHeading = false } = {}) {
   try {
     if (!Array.isArray(questions) || !questions.length || questions.length > 250) stop('먼저 문제지를 확인해 주세요.');
     const choices = new Map(), result = new Map();
@@ -201,6 +209,7 @@ export function suggestKey(items, questions) {
           !Array.isArray(q.choices) || count === 1 || count > 5) stop('문제지의 문항 번호와 보기를 확인해 주세요.');
       choices.set(q.n, count);
     }
+    const heading = withHeading ? {subject:'', form:''} : undefined;
     readRows(pageRows(items), (id, value) => {
       if (!/^\d{1,3}$/.test(id)) stop();
       const n = Number(id), count = choices.get(n);
@@ -211,10 +220,10 @@ export function suggestKey(items, questions) {
       if (count ? !/^[1-5]$/.test(answer) || Number(answer) > count :
         index >= 0 || !/^(?:0|-?[1-9]\d{0,2})$/.test(answer)) stop('보기 번호 또는 짧은 정수로 된 정답만 읽을 수 있습니다.');
       result.set(n, answer);
-    });
+    }, heading);
     if (!result.size) stop(unreadable);
     const text = [...result.keys()].sort((a, b) => a - b).map(n => n + ':' + result.get(n)).join(' ');
-    return { text, error: '' };
+    return { text, error: '', ...heading };
   } catch (e) {
     return { text: '', error: e instanceof KeyIssue ? e.message : unclear };
   }

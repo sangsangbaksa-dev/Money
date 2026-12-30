@@ -3,7 +3,7 @@ import { suggestKey } from '../lib/workbook-key.js';
 import { answerKey } from '../lib/workbook-paper.js';
 
 // 정답표는 기기 안에서만 연다. 읽은 번호와 답은 사용자가 적용하기 전까지 문항에 반영하지 않는다.
-export function attachKeyReader(host,{viewer,pages,questions,keys,apply,hasDraft}) {
+export function attachKeyReader(host,{viewer,pages,questions,keys,apply,hasDraft,preview}) {
   host.innerHTML=`<summary>정답표 PDF 불러오기</summary>
     <div class="wp-key-controls">
       <p>글자를 선택할 수 있는 PDF를 사용하세요. 여기서는 파일을 전송하지 않고 기기에서 한 쪽씩 읽습니다.</p>
@@ -27,7 +27,7 @@ export function attachKeyReader(host,{viewer,pages,questions,keys,apply,hasDraft
   const el=s=>host.querySelector(s);
   const input=el('[name=keypdf]'),page=el('[name=keypage]'),open=el('[data-key-doc]');
   const info=el('[data-key-info]'),error=el('[data-key-warn]'),read=el('[data-key-read]');
-  let count=0, doc=null, operation=0;
+  let count=0, doc=null, operation=0, review=null;
   const valid=n=>n===operation && host.isConnected && !viewer.signal.aborted;
   const clear=()=>{
     ++operation;
@@ -104,13 +104,22 @@ export function attachKeyReader(host,{viewer,pages,questions,keys,apply,hasDraft
         return;
       }
       const all=questions();
-      const proposal=suggestKey(items,all);
+      const proposal=suggestKey(items,all,{withHeading:true});
       if(proposal.error){error.textContent=proposal.error;return;}
       const parsed=answerKey(proposal.text,all);
       if(parsed.error){error.textContent=parsed.error;return;}
-      keys.dataset.fromPaper='';
-      keys.value=proposal.text;
-      keys.dispatchEvent(new Event('input',{bubbles:true}));
+      const warning=preview(proposal.text,{
+        page:(doc?'별도 PDF ':'문제지 ')+n+'쪽',subject:proposal.subject,form:proposal.form
+      });
+      if(warning){
+        error.textContent=warning;
+        (count===1?input:page).focus({preventScroll:true});
+        return;
+      }
+      if(!doc&&viewer.current!==n){
+        review={page:n,before:viewer.current};
+        viewer.show(n);
+      }
       host.open=false;
       const table=host.parentElement.querySelector('[data-key-table]');
       apply.focus({preventScroll:true});
@@ -123,5 +132,10 @@ export function attachKeyReader(host,{viewer,pages,questions,keys,apply,hasDraft
         '이 쪽을 읽지 못했습니다. 다른 쪽을 고르거나 정답표를 직접 입력해 주세요.';
     }
   };
-  return clear;
+  return ()=>{
+    clear();
+    // 대조 중 학생이 다른 쪽으로 이동했다면 그대로 둔다.
+    if(review&&viewer.current===review.page)viewer.show(review.before);
+    review=null;
+  };
 }

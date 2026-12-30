@@ -7,11 +7,15 @@
     ['review', '오류 검수', { clear:'이상 없음', issue:'오류 남음' }],
     ['budget', '월 예산', { none:'0원', some:'0원 초과' }],
     ['decision', '도입 결정', { interest:'구두 의향', wait:'검토 중', yes:'승인', no:'거절' }],
-    ['payment', '수납 상태', { free:'무료 체험', wait:'미입금', paid:'입금 확인' }],
-    ['gross', '입금액'], ['refund', '환불액']
+    ['payment', '첫 달 수납', { free:'무료 체험', wait:'미입금', paid:'입금 확인' }],
+    ['gross', '입금액'], ['refund', '환불액'],
+    ['renewal', '다음 달 수납', {
+      early:'기한 전', unknown:'입금 미확인', wait:'미입금', free:'무료 연장',
+      paid:'입금 확인', partial:'일부 환불', full:'전액 환불'
+    }]
   ];
   const samples = [
-    ['solo','clear','some','yes','paid','60,000','10,000'],
+    ['solo','clear','some','yes','paid','60,000','10,000','partial'],
     ['help','clear','some','interest','free'],
     ['no','issue','none','no','free'],
     ['solo','clear','some','yes','wait'],
@@ -39,10 +43,12 @@
       const cell = row.insertCell();
       const input = element(choices ? 'select' : 'input');
       input.id = code + '-' + key;
+      input.dataset.key = key;
       input.setAttribute('aria-label', code + ' ' + label + (choices ? '' : ' 원'));
       if (choices) {
         input.add(new Option('미확인', ''));
         for (const [value, text] of Object.entries(choices)) input.add(new Option(text, value));
+        if (key === 'renewal') input.setAttribute('aria-describedby', 'basis');
       } else {
         input.inputMode = 'numeric';
         input.autocomplete = 'off';
@@ -98,16 +104,39 @@
 
   function read(row) {
     const r = { id:row.id };
-    row.querySelectorAll('select').forEach((select, i) => {
-      r[fields[i][0]] = select.value;
+    row.querySelectorAll('select:not([data-key="renewal"])').forEach(select => {
+      r[select.dataset.key] = select.value;
       select.nextElementSibling.textContent = select.selectedOptions[0].text;
     });
     const active = r.payment === 'paid';
     r.gross = amount($(r.id + '-gross'), active, false);
     r.refund = amount($(r.id + '-refund'), active, true, r.gross);
     r.invalid = active && (r.gross === null || r.refund === null);
+    const next = $(r.id + '-renewal');
+    next.disabled = !active || r.invalid || r.gross === r.refund;
+    next.options[0].text = !r.payment || r.invalid ? '첫 달 미확인' : next.disabled ? '대상 아님' : '기한 미확인';
+    // 첫 달 금액을 고쳐 쓰는 동안에는 다음 달 선택을 잃지 않는다.
+    if (next.disabled && !r.invalid) next.value = '';
+    next.nextElementSibling.textContent = r.invalid ? '첫 달 미확인' : next.selectedOptions[0].text;
+    r.renewal = next.disabled ? null : next.value;
     row.classList.toggle('problem', r.review === 'issue' || r.invalid);
     return r;
+  }
+
+  // 기한이 지났지만 입금을 확인하지 못한 곳은 분모에 포함한다.
+  // 시범 후 두 번째 사용과 첫 유료 이용기간 이후 재결제를 구분한다.
+  function renewals(group, invalid) {
+    const paid = group.filter(r => r.renewal !== null);
+    const count = status => paid.filter(r => r.renewal === status).length;
+    const early = count('early'), missing = count('');
+    const due = paid.length - early - missing;
+    const confirmed = count('paid') + count('partial');
+    $('renewed').textContent = invalid ? '확인 중' : due ? confirmed + ' / ' + due + '곳' : '미측정';
+    $('eligible').textContent = invalid ? '첫 달 금액을 대조한 뒤 다시 확인하세요.' :
+      '첫 달 유료 ' + paid.length + '곳 · 기한 전 ' + early + '곳 · 기한 미확인 ' + missing + '곳';
+    $('follow-up').textContent = invalid || !due ? '' :
+      '환불 없음 ' + count('paid') + '곳 · 일부 환불 ' + count('partial') + '곳 · 전액 환불 ' + count('full') +
+      '곳 · 무료 연장 ' + count('free') + '곳 · 미입금 ' + count('wait') + '곳 · 입금 미확인 ' + count('unknown') + '곳';
   }
 
   function update() {
@@ -126,6 +155,7 @@
     document.querySelector('.sheet-label').textContent = '수능실전 운영자용 · ' + mode;
     const paid = group.filter(r => r.payment === 'paid' && !r.invalid);
     const invalid = group.filter(r => r.invalid);
+    renewals(group, invalid.length);
     const full = paid.filter(r => r.gross === r.refund).length;
     const solo = count('reuse', 'solo'), help = count('reuse', 'help');
     const issues = count('review', 'issue'), zero = count('budget', 'none');
