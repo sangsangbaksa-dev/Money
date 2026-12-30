@@ -11,7 +11,9 @@
 #clip-recipients{flex-basis:100%;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 #clip-recipients strong{display:block;margin-bottom:3px;font-weight:650;font-variant-numeric:tabular-nums}
 #clip-preview :is(.clip-print-tools,.clip-print-nav){display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-#clip-preview #clip-reduce{flex-basis:100%;margin:0;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+#clip-preview :is(#clip-reduce,#clip-strips){flex-basis:100%;margin:0;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+#clip-preview #clip-strips{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#clip-preview #clip-strips[aria-pressed=true]{color:var(--ink);text-decoration-thickness:2px}
 #clip-preview .clip-print-tools{margin-top:8px}
 #clip-preview .clip-print-status{margin:0;font-weight:650;font-size:16px;line-height:1.5;word-break:keep-all}
 #clip-preview #clip-print{min-height:44px;max-width:100%;padding:10px 16px;border:0;border-radius:9px;color:white;background:var(--accbtn,#244ecb);font-size:15px;font-weight:650;cursor:pointer}
@@ -40,6 +42,27 @@
 :is(#clip-preview,#clip-print-root) .clip-print-answer::after{content:"";display:block;flex:1;border-bottom:1px solid #888;height:1em}
 :is(#clip-preview,#clip-print-root) .clip-print-crop{position:absolute;overflow:hidden}
 :is(#clip-preview,#clip-print-root) .clip-print-crop img{position:absolute;left:0;display:block;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;object-fit:fill;filter:none}
+
+/* 구역 안의 좌표는 각자 사용할 종이 높이 기준이다. 재단선은 두 구역 사이에 한 번만 그린다. */
+:is(#clip-preview,#clip-print-root) .clip-strip-page>.clip-strip{
+  position:absolute;left:0;right:0;overflow:hidden;margin:0;padding:0;border:0
+}
+:is(#clip-preview,#clip-print-root) .clip-strip+.clip-strip::before,
+:is(#clip-preview,#clip-print-root) .clip-strip:last-child:not(.clip-strip-last)::after{
+  content:"";position:absolute;left:var(--clip-inset);right:var(--clip-inset);height:0;border-top:1px dashed #777
+}
+:is(#clip-preview,#clip-print-root) .clip-strip+.clip-strip::before{top:0}
+:is(#clip-preview,#clip-print-root) .clip-strip:last-child:not(.clip-strip-last)::after{bottom:0}
+:is(#clip-preview,#clip-print-root) .clip-strip-head{
+  position:absolute;left:var(--clip-inset);right:var(--clip-inset);display:flex;align-items:center;gap:4%;
+  box-sizing:border-box;padding-bottom:min(.85cqw,3px);line-height:1;white-space:nowrap;font-size:min(3.9cqw,11pt)
+}
+:is(#clip-preview,#clip-print-root) .clip-strip-head>.clip-print-seat{
+  position:static;display:block;height:auto;line-height:1;font-size:min(4.25cqw,15pt)
+}
+:is(#clip-preview,#clip-print-root) .clip-strip-head>b{font-size:min(4cqw,13.5pt);font-weight:650}
+:is(#clip-preview,#clip-print-root) .clip-strip-head>.clip-print-answer{min-width:26%;font-weight:500}
+:is(#clip-preview,#clip-print-root) .clip-strip-head>.clip-print-answer::after{border-color:#555}
 
 @page clip-a4{size:A4 portrait;margin:0}
 @media print{

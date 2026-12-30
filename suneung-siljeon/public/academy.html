@@ -56,12 +56,12 @@ h3{font-size:19px;font-weight:720;letter-spacing:-.03em;line-height:1.45}
 .hero .btnrow{margin-top:20px}
 .hero .btn{background:var(--blue);color:#fff}
 .hero .btn.line{color:var(--acc);background:var(--page);border:1px solid var(--line)}
-.hero .more{display:flex;gap:0 20px;flex-wrap:wrap;align-items:center}
-.hero .more a{font-weight:620;text-decoration:none;font-size:15px;display:inline-flex;align-items:center;min-height:44px}
+.hero .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,6.25em)),1fr));gap:0 8px;max-width:27em;font-size:15px}
+.hero .more a{font-weight:620;text-decoration:none;display:flex;align-items:center;min-height:44px;min-width:0;overflow-wrap:anywhere}
 .hero .more a:hover{text-decoration:underline;text-underline-offset:4px}
 .hero .note{display:flex;gap:0 12px;align-items:center;flex-wrap:wrap;color:var(--ink2);font-size:14px;margin-top:5px}
 .hero .note a{display:inline-flex;align-items:center;min-height:44px;min-width:0;max-width:100%;overflow-wrap:anywhere;color:var(--acc);font-weight:680;text-underline-offset:4px}
-@media(max-width:480px){.hero .more{gap:0 10px}.hero .more a{flex:1 1 max(8em,45%);min-width:0;overflow-wrap:anywhere;font-size:14px}}
+@media(max-width:480px){.hero .more{font-size:14px}}
 /* 예시 반의 두 번째와 세 번째 답안지에서 확인할 문항 */
 .sheet{background:#fff;color:#1b2440;border-radius:9px;border:1px solid var(--line);padding:22px 24px 18px;font-variant-numeric:tabular-nums}
 .sheet table{width:100%;border-collapse:collapse;font-size:15px}
@@ -252,8 +252,11 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <h1>OMR 사진 채점부터<br>오답 재시험까지</h1>
     <p>휴대폰으로 답안지를 채점하고, 시험지 PDF에서 학생마다 틀린 문제만 뽑아 주세요.</p>
     <div class="btnrow"><a class="btn" href="/?demo=scan#acdemo">사진 채점 체험</a><a class="btn line" href="/?demo=retake#acdemo">재시험 만들기</a></div>
-    <p class="note"><a href="packets.html">가입 없이 우리 반 복습지 만들기</a> <a href="/#academy">내 반 만들기</a></p>
-    <nav class="more" aria-label="예시 반 성적표"><a href="/?demo=packet#acdemo">개인 복습지</a><a href="/#acdemo">반 성적표</a><a href="/?demo=followup#acdemo">반복 오답</a><a href="/?demo=parent#acdemo">학부모 리포트</a></nav>
+    <p class="note"><a href="packets.html">가입 없이 복습지 만들기</a> <a href="/#academy">내 반 만들기</a></p>
+    <nav class="more" aria-label="복습과 반 성적표">
+      <a href="/?demo=packet#acdemo">개인 복습지</a><a href="return.html">복습지 채점</a><a href="return.html#clinic">10분 보강</a>
+      <a href="/#acdemo">반 성적표</a><a href="/?demo=followup#acdemo">반복 오답</a><a href="/?demo=parent#acdemo">학부모 리포트</a>
+    </nav>
   </div>
   <div class="sheet"><table>
       <caption>고2 A반 영어</caption>

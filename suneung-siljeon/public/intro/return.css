@@ -1,7 +1,7 @@
 .pk-desk .pk-entry #rf-consent{display:flex;align-items:flex-start;gap:9px;min-height:44px;margin-top:12px;font-size:15px;color:var(--ink2);font-weight:540;cursor:pointer}
 #rf-match{width:19px;height:19px;flex:none;margin-top:3px;accent-color:var(--acc)}
-#rf-error:not(:empty),#rf-status:not(:empty),#rf-print-help{margin-block:12px;color:var(--ink2);font-size:15px}
-#rf-error:not(:empty){color:var(--red)}
+#rf-error:not(:empty),#rf-file-error:not(:empty),#rf-status:not(:empty),#rf-print-help{margin-block:12px;color:var(--ink2);font-size:15px}
+#rf-error:not(:empty),#rf-file-error:not(:empty){color:var(--red)}
 #rf-start .link{min-width:0;max-width:100%}
 #rf-blank dl{border-top:1.5px solid var(--ink)}
 #rf-blank dl>div{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding-block:14px;border-bottom:1px solid var(--line)}

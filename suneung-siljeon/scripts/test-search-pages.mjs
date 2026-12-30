@@ -281,7 +281,8 @@ const heroActions = [...academyHero.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+
 for (const [dest, label] of [
   ['/?demo=scan#acdemo', '사진 채점 체험'], ['/?demo=retake#acdemo', '재시험 만들기'],
   ['/#academy', '내 반 만들기'], ['/#acdemo', '반 성적표'],
-  ['packets.html', '가입 없이 우리 반 복습지 만들기'],
+  ['packets.html', '가입 없이 복습지 만들기'],
+  ['/?demo=packet#acdemo', '개인 복습지'], ['return.html', '복습지 채점'], ['return.html#clinic', '10분 보강'],
   ['/?demo=followup#acdemo', '반복 오답'], ['/?demo=parent#acdemo', '학부모 리포트'],
 ]) assert.deepEqual(heroActions.filter(([href]) => href === dest), [[dest, label]]);
 // 시간표의 오프라인 질문도 다른 질문과 같은 목록에 있고 따로 꾸미지 않습니다.

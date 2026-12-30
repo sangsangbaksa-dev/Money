@@ -112,6 +112,9 @@ async function verify(width) {
     const initial = await page.evaluate(() => JSON.stringify([localStorage,sessionStorage,history.state]));
     await open();
     await find('#rf-input').fill(reply);
+    await page.goto(base + '/return.html#clinic');
+    assert.equal(await find('#rf-input').inputValue(),reply);
+    assert.equal(await find('.clinic').count(),0);
     await find('#rf-match').check();
     await click('#rf-check');
     await click('#clinic .clinic summary');
@@ -140,6 +143,20 @@ async function verify(width) {
     assert.deepEqual(await numbers('.clinic'), [8,18,13]);
     assert.equal(await find('[data-clinic-slips]:visible,[data-clinic-paper]:visible,[data-clinic-save]:visible').count(),0);
     assert.deepEqual(await save('#rf-save'),original.slice(0,5));
+    const beforeSwitch = await find('#rf-report').innerText();
+    async function swap(buffer) {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('#rf-switch')]);
+      await chooser.setFiles({ name:'다음묶음.json', mimeType:'application/json', buffer });
+    }
+    await swap(Buffer.from('{}'));
+    await find('#rf-file-error').waitFor();
+    assert.equal(await find('#rf-report').innerText(),beforeSwitch);
+    const one = Buffer.from(await (await makeReturnFile([{seat:102,numbers:[28]}])).arrayBuffer());
+    const cancel = page.waitForEvent('dialog').then(d => d.dismiss());
+    await swap(one);
+    await cancel;
+    assert.equal(await find('#rf-report').innerText(),beforeSwitch);
+    assert.equal(await find('#rf-input').inputValue(),reply);
     const prior = await find('[data-clinic-print]').elementHandle();
     await click('#rf-edit');
     assert.equal(await find('.clinic').count(),0);
@@ -150,7 +167,16 @@ async function verify(width) {
     assert.equal(await find('.clinic').count(),0);
     assert.equal(await page.evaluate(() => JSON.stringify([localStorage,sessionStorage,history.state])),initial);
 
+    const accept = page.waitForEvent('dialog').then(d => d.accept());
+    await swap(one);
+    await accept;
+    await find('#rf-input').waitFor();
+    assert.equal(await find('#rf-input').inputValue(),'');
+    assert.equal(await find('#rf-match').isChecked(),false);
+    assert.equal(await find('#rf-seats tr').count(),1);
+    assert.deepEqual(await find('#rf-seats tr > *').allTextContents(),['102','28']);
     await page.goto('about:blank');
+    if (width === 360) await page.goto(base + '/return.html');
     await page.goto(base + '/return.html#clinic');
     await find('#rf-plan-demo:enabled').waitFor({state:'attached'});
     await find('#clinic [data-clinic-time]').waitFor();

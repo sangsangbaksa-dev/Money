@@ -1,7 +1,7 @@
 // 자른 원문을 화면 크기에 관계없이 A4 실측 단위로 배치한다. 원본 URL의 수명은 편집기가 관리한다.
 import { maxPixels } from './clip-document.js';
 import { printSettings } from './clip-personal.js';
-import { element, layout } from './clip-layout.js';
+import { element, layout, stripLayout } from './clip-layout.js';
 
 async function load(cuts) {
   if (!Array.isArray(cuts) || !cuts.length || cuts.length > 40) throw Error();
@@ -132,12 +132,14 @@ export function composeCuts(host, cuts, { mode, current, personal, example = fal
       pages = [];
       root.replaceChildren();
       frame.replaceChildren();
-      note.textContent = choice.selected?.length > 1
+      note.textContent = choice.strips
+        ? '한 장에 여러 명의 문제가 나옵니다. 단면 인쇄한 뒤 점선을 따라 잘라서 나눠 주세요.'
+        : choice.selected?.length > 1
         ? '단면 인쇄를 선택하세요. 양면으로 인쇄하면 뒷면에 다음 학생의 문제가 나올 수 있습니다.'
         : 'PDF로 받으려면 인쇄 창에서 ‘PDF로 저장’을 선택하세요.';
       status.textContent = '선택한 문제를 배치하고 있습니다.';
       try {
-        const result = layout(groups, mode, choice);
+        const result = choice.strips ? stripLayout(groups, choice.selected) : layout(groups, mode, choice);
         if (!result.length) throw Error();
         await Promise.all(result.flatMap(p => [...p.querySelectorAll('img')].map(im => im.decode())));
         // 먼저 고른 학생의 이미지가 늦게 뜨더라도 새 묶음을 바꾸지 않는다.
@@ -146,7 +148,7 @@ export function composeCuts(host, cuts, { mode, current, personal, example = fal
         root.append(...pages);
         const total = choice.selected ? choice.selected.length + '명' : groups.size + '문제';
         summary = 'A4 · ' + total + ' · ' + pages.length + '쪽';
-        title = choice.selected ? '개인 복습지' : mode === 'class' ? '재시험 문제지' : '복습 문제지';
+        title = choice.strips ? '개인 복습지 · 잘라 쓰기' : choice.selected ? '개인 복습지' : mode === 'class' ? '재시험 문제지' : '복습 문제지';
         status.textContent = summary;
         if (!choice.compact && pages.length > (choice.selected?.length || 1)) {
           try { settings.saving(pages.length - layout(groups, mode, { ...choice, compact:true }, true).length); }

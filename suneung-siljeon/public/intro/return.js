@@ -24,6 +24,8 @@ function clearResult() {
   pending = report = null;
   stop?.();
   stop = null;
+  el('file-error').hidden = true;
+  el('file-error').textContent = '';
   el('report').replaceChildren();
   el('all').textContent = '';
   el('print-help').hidden = true;
@@ -88,24 +90,41 @@ el('open').onclick = () => {
   choosing = true;
   file.click();
 };
+el('switch').onclick = () => {
+  if (!ready()) return;
+  el('file-error').hidden = true;
+  choosing = report;
+  file.click();
+};
 file.oncancel = () => { choosing = false; check(); };
 file.onchange = async () => {
   const source = choosing && file.files?.[0];
+  const prior = choosing === true ? null : choosing;
   choosing = false;
   file.value = '';
-  if (!source || original || pending) return;
+  if (!source || pending || (prior ? prior !== report || !ready() : original)) return;
   const task = pending = {};
-  el('example').disabled = el('plan-demo').disabled = el('open').disabled = true;
+  if (!prior) el('example').disabled = el('plan-demo').disabled = el('open').disabled = true;
   el('error').textContent = '';
   try {
     const rows = await readReturnFile(source);
-    if (task === pending) start(rows, false);
+    if (task !== pending) return;
+    if (prior) {
+      pending = null;
+      if (prior !== report || !ready()) return;
+      if (!sample && !confirm('입력한 결과를 지우고 새 배부표(' + rows.length + '명)를 열까요?')) return;
+      if (prior !== report || !ready()) return;
+      reset();
+    }
+    start(rows, false);
   } catch {
     if (task !== pending) return;
     pending = null;
     el('example').disabled = el('plan-demo').disabled = el('open').disabled = false;
-    el('error').textContent = '배부표를 읽을 수 없습니다. 수능실전에서 저장한 배부표 파일(.json)을 다시 골라 주세요.';
-    el('open').focus();
+    const error = el(prior ? 'file-error' : 'error');
+    error.hidden = false;
+    error.textContent = '배부표를 읽을 수 없습니다. 수능실전에서 저장한 배부표 파일(.json)을 다시 골라 주세요.';
+    el(prior ? 'switch' : 'open').focus();
   }
 };
 
@@ -266,7 +285,12 @@ el('reset').onclick = () => {
 window.addEventListener('beforeprint', () => { printing = true; });
 window.addEventListener('afterprint', () => { printing = false; });
 for (const name of ['pagehide', 'md-user', 'md-wipe']) window.addEventListener(name, reset);
-window.addEventListener('pageshow', e => { if (e.persisted) reset(); });
+// 다른 화면을 거치지 않고 같은 탭에서 예시 주소를 열어도 입력한 답안은 덮어쓰지 않는다.
+function openLessonLink() {
+  if (location.hash === '#clinic' && !original) demoLesson();
+}
+window.addEventListener('hashchange', openLessonLink);
+window.addEventListener('pageshow', e => { if (e.persisted) { reset(); openLessonLink(); } });
 window.addEventListener('focus', check);
 reset();
-if (location.hash === '#clinic') demoLesson();
+openLessonLink();
