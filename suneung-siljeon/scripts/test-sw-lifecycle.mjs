@@ -31,7 +31,7 @@ try{
  const old=()=>p.evaluate(async()=>({marker:(await (await fetch('/index.html')).text()).match(/name="fixture-release" content="([^"]+)/)?.[1],keys:await caches.keys(),wait:!!(await navigator.serviceWorker.getRegistration())?.waiting}));
  await p.locator('#omr .b[data-q="1"][data-v="3"]').click();
  await fillCandidate(p);
- const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);await trial.click('#ambience summary');await trial.click('#ambient');
+ const trial=await ctx.newPage();trial.on('pageerror',e=>errors.push(e.message));await trial.goto(base+'intro.html');await trial.waitForFunction(()=>!!navigator.serviceWorker.controller);await trial.click('.guide-links a[href="#price"]');await trial.click('#ambience summary');await trial.click('#ambient');
  version='new';
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await waitForWaitingWorker(p);

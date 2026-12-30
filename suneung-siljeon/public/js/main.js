@@ -123,6 +123,10 @@ setGate(v => {
 const view = () => document.body.dataset.view;
 // 로그인·로그아웃하면 바로 받아 오고, 로그인 화면에 있었다면 홈으로 가요
 let lastUid = acct.userId(), checkedSession = false;
+// 계정 확인과 기록 동기화는 화면 이동이 아닙니다. 같은 화면을 읽던 위치를 지킵니다.
+function refreshCurrent(v) {
+  render(v, undefined, true);
+}
 function handleAuth(u) {
   const first = !checkedSession;
   if (first && lastUid && !u && view() === 'setup') restorePractice();
@@ -145,7 +149,10 @@ function handleAuth(u) {
   // 계정 확인이 늦게 끝나도 같은 사람이면 적던 글과 골라 둔 파일을 지우지 않습니다.
   if (u && !changed && !acct.isRecovering() && typing()) return;
   // 로그아웃도 게이트를 통과시켜 주소와 화면을 함께 바꿉니다.
-  if (!['exam', 'score'].includes(view()) || !u || acct.isRecovering()) render(view());
+  if (!['exam', 'score'].includes(view()) || !u || acct.isRecovering()) {
+    if (u && !changed && !acct.isRecovering()) refreshCurrent(view());
+    else render(view());
+  }
 }
 acct.onAuth(handleAuth);
 // 다른 기기에서 바뀐 것을 받아 오면 지금 화면을 다시 그려요 (시험 중·입력 중에는 건드리지 않아요)
@@ -154,7 +161,7 @@ const unsent = () => $$('#app textarea, #app input:not([type=checkbox]):not([typ
 // 같은 계정의 조용한 동기화와 캐시 교체가 판독 대기·객관식 선택·오답 순서를 지우지 않도록 합니다.
 const editingBook = () => view()==='workbook' && !!document.querySelector('.wb-problem, .wb-end, .wb-add, .wb-views[data-pinned], .wb-history[open], .wp-add .wp-grid:not([hidden]), .wp-add [name=paper]:disabled');
 const typing = () => editingBook() || document.activeElement?.matches?.('input, textarea, [contenteditable]') || unsent();
-onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) render(v); });
+onPulled(() => { const v = view(); if (v && !['exam', 'score', 'setup', 'account', 'academy'].includes(v) && !typing()) refreshCurrent(v); });
 // 앱을 켜 둔 채 날이 바뀌면 홈의 D-day·오늘 할 일이 어제 것으로 남아서 새로 그려요 (공부 화면들은 study.js가 해요)
 let homeDay = today();
 onNavigate(() => { homeDay = today(); });
@@ -233,10 +240,12 @@ addEventListener('storage', e => {
 if ('serviceWorker' in navigator) {
   let controlled = !!navigator.serviceWorker.controller;
   // 시험과 채점을 마친 다음에 업데이트합니다. 30초 안에 두 번 새로고침하지 않습니다.
-  let pending = false, registration;
+  let pending = false, registration, reloading = false;
   const reloadNow = () => {
+    if (reloading) return;
     let last = 0; try { last = +sessionStorage.getItem('md.reloadAt') || 0; } catch {}
     if (Date.now() - last < 30000) return;
+    reloading = true;
     try { sessionStorage.setItem('md.reloadAt', String(Date.now())); sessionStorage.setItem('md.updated', '1'); } catch {}
     location.reload();
   };
