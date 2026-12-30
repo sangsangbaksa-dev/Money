@@ -78,6 +78,7 @@ try {
   assert.equal(await p.locator('#stage image,video,[data-scene]').count(), 0);
   resume();
   await p.waitForLoadState('load');
+  await p.click('.guide-links a[href="#price"]');
   await p.click('#offline summary');
   const save = async () => {
     await p.click('#offline button');

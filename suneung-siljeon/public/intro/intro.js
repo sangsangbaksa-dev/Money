@@ -20,6 +20,10 @@ $('#periods').innerHTML = periods.map(({ key, start, end }) => {
     <time>${start} – ${end}</time><small>${subject.q}문항 · ${subject.min}분</small>${arrow}
   </a>`;
 }).join('');
+$('.subject-list').innerHTML = periods.map(({ key }) => {
+  const { name, min, q } = SUBJECTS28[key];
+  return `<a href="./?practice=${key}#setup" data-app><b>${name}</b><small>${q}문항 · ${min}분</small></a>`;
+}).join('');
 initToday();
 initStage($('#stage'));
 // 듣기 단추는 1교시 준비 방송과 본령을 짧게 잇습니다. 고사실 소음은 실전과 같은 빈도·음량을 씁니다.
@@ -119,12 +123,33 @@ const sample = $('#consult-sample');
 consult.addEventListener('toggle', () => {
   if (consult.open && !sample.firstChild) sample.innerHTML = sampleSheet();
 });
-function openSample() {
-  if (location.hash === '#consult') consult.open = true;
+// 공유한 주소와 브라우저 뒤로 가기에서도 선택한 안내 하나만 표시합니다.
+const guides = $('#guides');
+const links = $$('.guide-links a');
+function showGuide(hash, scroll) {
+  const target = document.getElementById(hash.slice(1));
+  const panel = target?.closest('#guides > [id]');
+  guides.hidden = !panel;
+  for (const section of guides.children) {
+    section.hidden = section !== panel && !(section.matches('.count') && panel?.id === 'day');
+  }
+  for (const link of links) {
+    if (link.hash === '#' + panel?.id) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+  if (!panel) return;
+  if (target.matches('details')) target.open = true;
+  if (scroll) requestAnimationFrame(() => {
+    if (location.hash === hash) (target === panel ? $('.guide-links') : target).scrollIntoView();
+  });
 }
-window.addEventListener('hashchange', openSample);
-document.querySelectorAll('a[href="#consult"]').forEach(link => link.addEventListener('click', () => { consult.open = true; }));
-openSample();
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  if (guides.contains(document.getElementById(a.hash.slice(1)))) showGuide(a.hash, true);
+});
+window.addEventListener('hashchange', () => showGuide(location.hash, true));
+showGuide(location.hash, true);
 // 예전에 공유한 체험 주소는 현재 소개로 정규화합니다.
 if (['#trial', '#check', '#together'].includes(location.hash)) { const url = new URL(location.href); url.hash = ''; url.searchParams.delete('set'); url.searchParams.delete('subject'); history.replaceState(history.state, '', url); }
 

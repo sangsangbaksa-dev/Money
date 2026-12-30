@@ -56,7 +56,7 @@ export function initToday() {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.add('play-in'); e.target.classList.remove('wait-in'); } }), { threshold: .25 });
     document.querySelectorAll('[data-play]').forEach(x => { x.classList.add('wait-in'); io.observe(x); });
   }
-  const dock = $('.dock'), first = $('.hero .actions'), end = $('#final');
+  const dock = $('.dock'), first = $('.hero .actions'), end = $('.legal');
   if (dock && 'IntersectionObserver' in window) {
     const seen = new Map([[first, true], [end, false]]);
     const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.isIntersecting || (e.target === end && e.boundingClientRect.top < 0))); dock.classList.toggle('on', !seen.get(first) && !seen.get(end)); });

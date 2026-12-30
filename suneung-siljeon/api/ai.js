@@ -302,7 +302,7 @@ export default async function handler(req, res) {
   const off = () => res.status(503).json({ error: OFF_MSG, reason: 'off' });
   if (!key || (STUDENT_OFF && !ACADEMY.has(kind))) return off();
   if (req.headers['x-md-ai'] !== 'openai-v1') {
-    return res.status(428).json({ error: '화면을 새로 열고 AI 전송 안내를 확인해 주세요.', reason: 'consent' });
+    return res.status(428).json({ error: '전송 동의를 확인하지 못했습니다. 작성한 내용을 보관한 뒤 새로고침해 주세요.', reason: 'consent' });
   }
   let me=null;
   // Verify the current membership before cache, quota, or AI use. A

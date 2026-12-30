@@ -20,9 +20,9 @@ export function watchParts(prefix = '') {
     <g stroke="#161a21">${ticks}</g>
     <g font-family="Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" fill="#181c25">${numbers}</g>
     <g fill="#121821" stroke="#121821" stroke-linejoin="round">
-      <path id="${prefix}hh" d="M49 54V31L50 28 51 31V54Z"/>
-      <path id="${prefix}mh" d="M49.55 55V18L50 15 50.45 18V55Z"/>
-      <path id="${prefix}sh" d="M50 58V12" stroke="#d43824" stroke-width=".7"/>
+      <path id="${prefix}hh" d="M48.9 53.5L49.2 30 50 26.5 50.8 30 51.1 53.5Z"><title>시침</title></path>
+      <path id="${prefix}mh" d="M49.45 55L49.65 16 50 12.5 50.35 16 50.55 55Z"/>
+      <path id="${prefix}sh" d="M50 59V11.6" stroke="#be301c" stroke-width=".48"/>
     </g>
     <circle cx="50" cy="50" r="1.8" fill="#d43824" class="pin"/>
     <path d="M49.25 50a.75 .75 0 1 1 1.5 0a.75 .75 0 1 1-1.5 0" fill="#eee2c8"/>

@@ -86,6 +86,14 @@ try {
   assert.equal(await input('exams').inputValue(), '1');
   assert.ok(await input('exams').evaluate(n => n === document.activeElement));
   await set({ check: 15, prep: 10 });
+  await page.locator('.budget summary').click();
+  await set({ hourly: 12000, expenses: 3000 });
+  assert.match(await page.locator('[data-value]').innerText(), /16,000원 상당의 시간 가치/);
+  await set({ expenses: 22000 });
+  assert.match(await page.locator('[data-value]').innerText(), /3,000원 상당의 부담/);
+  await set({ expenses: '' });
+  assert.ok(await page.locator('[data-value]').isHidden());
+  await page.locator('.budget summary').click();
   await ready(true);
   assert.equal(await page.locator('[data-photo]').innerText(), '25분');
   assert.match(await diff(), /1시간 35분 덜 걸립니다/);

@@ -32,6 +32,7 @@ try {
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(base + 'intro.html?set=2028&subject=kor');
+  await p.click('.guide-links a[href="#price"]');
   await p.click('#offline summary'); await p.click('#offline button');
   await p.waitForFunction(() => navigator.serviceWorker.controller && !document.querySelector('#offline button').disabled);
   await p.evaluate(() => { window.controllerChanges = 0; navigator.serviceWorker.addEventListener('controllerchange', () => window.controllerChanges++); });
@@ -73,6 +74,7 @@ try {
   assert.ok((await p.evaluate(async () => (await fetch('/intro/plan.js')).text())).includes('// test-build:new'));
   await p.goto(base + 'invite.html?subject=math');
   await p.waitForURL('**/intro.html');
+  await p.click('.guide-links a[href="#sound"]');
   await p.waitForSelector('#listen');
   await p.goto(base + 'intro.html?set=2028&subject=kor#trial');
   await p.waitForFunction(()=>location.hash === '');
