@@ -21,7 +21,7 @@ function harness(bad, capacity = Infinity, replacement) {
     const type = p === bad ? 'text/html' : p.endsWith('.js') ? 'application/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.html') ? 'text/html' : p.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream';
     return new Response(p, { status: 200, headers: { 'Content-Type': type } });
   };
-  runInNewContext(code, { self, location: new URL('https://example.test/sw.js'), URL, Request, Response, fetch: async url => response(url), caches: { open: async name => cache(name), delete: async name => buckets.delete(name) }, Promise, console });
+  runInNewContext(code, { self, location: new URL('https://example.test/sw.js'), URL, Request, Response, fetch: async url => response(url), caches: { has: async name => buckets.has(name), open: async name => cache(name), delete: async name => buckets.delete(name) }, Promise, console });
   const install = () => { let p; handlers.install({ waitUntil(v) { p = v; } }); return p; };
   return { install, buckets, skipped: () => skipped };
 }
@@ -73,6 +73,7 @@ assert.deepEqual([...quota.buckets.get('suneung-siljeon-v-old-core').values()], 
   const handlers = {}, stored = new Map(); let online = true;
   const at = req => (typeof req === 'string' ? req : req.url).split('#')[0];
   const caches = {
+    has: async name => [...stored.keys()].some(key => key.startsWith(name + ' ')),
     open: async name => ({ match: async () => undefined, put: async (key, res) => { stored.set(name + ' ' + at(key), await res.text()); } }),
     match: async (req, { cacheName }) => { const hit = stored.get(cacheName + ' ' + at(req)); return hit === undefined ? undefined : new Response(hit); },
     delete: async () => true,

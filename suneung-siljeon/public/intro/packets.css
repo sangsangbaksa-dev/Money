@@ -10,14 +10,14 @@ main{overflow-wrap:anywhere}
 .pk-desk>.pk-result{padding-left:var(--gap)}
 .pk-desk h2{font-size:22px;line-height:1.45;letter-spacing:-.035em;margin-bottom:16px}
 #pk-distribution{scroll-margin-top:24px}
-#pk-mode{display:flex;flex-wrap:wrap;gap:4px 24px;border:0;min-width:0;border-bottom:1px solid var(--line);margin:-8px 0 18px}
-#pk-mode label{position:relative;display:flex;align-items:stretch}
-#pk-mode input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#pk-mode span{display:flex;align-items:center;min-height:44px;padding:6px 2px;font-weight:620;color:var(--ink2);
+:is(#pk-mode,#rf-mode){display:flex;flex-wrap:wrap;gap:4px 24px;border:0;min-width:0;border-bottom:1px solid var(--line);margin:-8px 0 18px}
+:is(#pk-mode,#rf-mode) label{position:relative;display:flex;align-items:stretch}
+:is(#pk-mode,#rf-mode) input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+:is(#pk-mode,#rf-mode) span{display:flex;align-items:center;min-height:44px;padding:6px 2px;font-weight:620;color:var(--ink2);
   margin-bottom:-1px;border-bottom:3px solid transparent;cursor:pointer}
-#pk-mode input:checked+span{color:var(--acc);border-color:currentColor;font-weight:760}
-#pk-mode input:focus-visible+span{outline:3px solid var(--acc);outline-offset:1px}
-.pk-entry>div>label{display:block;font-size:16px;font-weight:680;color:var(--ink)}
+:is(#pk-mode,#rf-mode) input:checked+span{color:var(--acc);border-color:currentColor;font-weight:760}
+:is(#pk-mode,#rf-mode) input:focus-visible+span{outline:3px solid var(--acc);outline-offset:1px}
+.pk-entry>div>label,#rf-wrong>label{display:block;font-size:16px;font-weight:680;color:var(--ink)}
 .pk-entry textarea+label{margin-top:16px}
 .pk-entry p,#pk-blank>p{font-size:15px;line-height:1.65;color:var(--ink2);margin-top:5px}
 .pk-entry textarea{display:block;width:100%;min-height:64px;max-height:50vh;resize:vertical;tab-size:5;
@@ -52,7 +52,7 @@ main{overflow-wrap:anywhere}
   .pk-title{padding:24px 0 20px}
   .pk-title p{margin-top:6px}
   .pk-desk h2{margin-bottom:12px;font-size:21px}
-  #pk-mode{margin-bottom:14px}
+  :is(#pk-mode,#rf-mode){margin-bottom:14px}
   #pk-blank figure{padding:17px 18px}
   .pk-actions .btn{flex:1 1 auto}
 }
@@ -60,7 +60,7 @@ main{overflow-wrap:anywhere}
   .wrap{padding-inline:14px}
   .pk-actions{gap:4px 10px}
   .pk-actions .btn{padding-inline:10px}
-  #pk-mode{gap:2px 14px}
+  :is(#pk-mode,#rf-mode){gap:2px 14px}
   #pk-blank figure{padding-inline:11px}
 }
 #pk-keep{margin-top:16px}

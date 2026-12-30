@@ -1,0 +1,38 @@
+/* 원문 번호는 답안 칸과 함께 이동한다. 좁은 화면과 긴 문항 목록은 한 줄씩 배치한다. */
+.pk-entry #rf-grade{font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#rf-grade .rg-key{display:block;margin-top:11px}
+#rf-grade .rg-item{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;min-width:0}
+#rf-grade b{color:var(--ink);font-weight:670}
+#rf-grade .rg-order{color:var(--ink2);font-size:14px}
+#rf-grade label:focus-within .rg-current{color:var(--acc);text-decoration:underline 2px;text-underline-offset:3px}
+#rf-grade input[type=text]{min-width:0;width:100%;padding:0 10px;min-height:44px;letter-spacing:.09em;
+  font:17px Consolas,ui-monospace,monospace;border-radius:6px;border:1px solid color-mix(in srgb,var(--line) 56%,var(--ink3))}
+#rf-grade input[aria-invalid=true]{border-color:var(--red)}
+#rf-grade [aria-invalid=true]:focus{outline-color:var(--red)}
+#rf-grade #rg-key{margin-top:7px}
+#rf-grade .rg-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 9px;margin-top:20px}
+#rf-grade .rg-head b,#rf-grade .rg-key b{font-size:16px}
+#rf-grade .rg-head span{color:var(--ink2);font-size:14px}
+#rf-grade .rg-list{margin-top:10px;border-top:1.5px solid var(--ink);max-height:clamp(220px,48vh,440px);overflow:auto;
+  scroll-padding:6px}
+#rf-grade .rg-student{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,41%);align-items:center;gap:6px 14px;
+  padding:11px 6px 11px 2px;border-bottom:1px solid var(--line);scroll-margin:5px}
+#rf-grade .rg-student:last-child{border-bottom:none}
+#rf-grade .rg-student .rg-item{flex-direction:column}
+#rf-grade .rg-student:focus-within b{color:var(--acc)}
+#rf-grade .rg-long{grid-template-columns:minmax(0,1fr);padding-inline:6px}
+#rf-grade .rg-long .rg-item{flex-direction:row}
+#rf-grade summary{font-size:15px;padding-block:12px;min-height:46px}
+#rf-grade #rg-bulk p{margin:0;padding:0}
+#rf-grade #rg-bulk textarea{font-size:16px;letter-spacing:.02em}
+#rf-grade #rg-apply{display:block;max-width:100%;min-height:44px;margin:9px 0 14px;background:var(--page);color:var(--acc);
+  border:1px solid var(--acc);border-radius:6px;padding:6px 14px;font:inherit;font-weight:650;cursor:pointer}
+#rf-grade #rg-apply:disabled{color:var(--ink3);border-color:var(--line);cursor:default}
+#rf-grade #rg-state:empty{display:none}
+#rf-grade #rg-state{margin:10px 0 6px;color:var(--ink2)}
+#rf-grade:has(#rg-paste[aria-invalid]) #rg-state{color:var(--red)}
+@media(max-width:300px){
+  #rf-grade .rg-student{grid-template-columns:minmax(0,1fr);padding-inline:6px}
+  #rf-grade .rg-student .rg-item{flex-direction:row}
+}
+@media print{#rf-grade{display:none!important}}

@@ -1,6 +1,7 @@
 // 배부 번호와 오답만 편집기로 넘긴다. 원본 입력과 정답표는 저장하거나 URL에 싣지 않는다.
 import { publicPage } from './public-page.js';
 import { openPrint } from './print-help.js';
+import { printSlips, clearSlips } from './packet-print.js';
 import { parsePackets } from './packet-input.js';
 import { showPacketList } from './packet-list.js';
 
@@ -22,7 +23,7 @@ function controls() {
   el('by-wrong').hidden = mode() !== 'wrong';
   el('by-answers').hidden = mode() === 'wrong';
   const active = !!packet?.personal.length;
-  el('open').disabled = el('print').disabled = el('save').disabled = !active || !!loading;
+  el('open').disabled = el('print').disabled = el('slips').disabled = el('save').disabled = !active || !!loading;
   el('keep').hidden = !active;
   el('sample').hidden = !example || !active;
   el('open').hidden = example;
@@ -31,6 +32,7 @@ function controls() {
 }
 
 function forget() {
+  clearSlips();
   choosing = loading = packet = null;
   file.value = '';
   close?.();
@@ -200,6 +202,12 @@ el('save').onclick = async () => {
   } finally {
     if (loading === job) { loading = null; controls(); }
   }
+};
+el('slips').onclick = () => {
+  if (!current(report) || !packet?.personal.length || loading || printing || document.getElementById('clip-sheet')) return;
+  el('status').textContent = '';
+  try { printSlips(packet.personal, el('help')); }
+  catch { el('status').textContent = '답안 쪽지를 만들지 못했습니다. 배부표를 다시 확인해 주세요.'; }
 };
 el('print').onclick = () => {
   if (current(report) && packet?.personal.length && !printing && !document.getElementById('clip-sheet')) {

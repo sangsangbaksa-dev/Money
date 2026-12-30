@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="intro/packet-list.css">
 <link rel="stylesheet" href="css/clip-sheet.css">
 <link rel="stylesheet" href="css/clip-print.css">
+<link rel="stylesheet" href="css/packet-slip.css">
 <script type="module" src="intro/packets.js"></script>
 </head>
 <body>
@@ -37,7 +38,7 @@
 <main id="main" class="wrap">
   <div class="pk-title">
     <h1>학생별 복습지 만들기</h1>
-    <p>문제지 PDF에서 각자 틀린 문제만 모아 인쇄하세요.</p>
+    <p>각자 틀린 문제만 PDF에서 뽑거나, 교재를 보며 풀 답안 쪽지를 인쇄하세요.</p>
   </div>
   <div class="pk-desk">
     <section class="pk-entry" aria-labelledby="pk-heading">
@@ -75,7 +76,7 @@
     <section class="pk-result" aria-labelledby="pk-distribution">
       <h2 id="pk-distribution" tabindex="-1">배부표</h2>
       <div id="pk-blank">
-        <p>배부표를 확인한 뒤 원문 PDF에서 인쇄할 부분을 고르세요. 같은 문제는 한 번만 고르면 됩니다.</p>
+        <p>원문 PDF에서 같은 문제는 한 번만 고르면 됩니다. 종이 교재를 쓴다면 번호와 답칸만 담긴 쪽지를 나눠 주세요.</p>
         <figure>
           <figcaption><b>고2 영어</b><span>배부 예시</span></figcaption>
           <table aria-label="영어 네 명의 배부 예시">
@@ -95,12 +96,13 @@
         <div class="pk-actions">
           <button type="button" id="pk-sample" class="btn" aria-haspopup="dialog" hidden>영어 예시 미리보기</button>
           <button type="button" id="pk-open" class="btn" aria-haspopup="dialog" disabled>문제지 PDF 선택</button>
+          <button type="button" id="pk-slips" class="link" disabled>답안 쪽지 인쇄</button>
           <button type="button" id="pk-print" class="link" disabled>배부표만 인쇄</button>
           <input type="file" id="pk-file" accept="application/pdf,.pdf" autocomplete="off" hidden>
         </div>
         <details id="pk-keep">
           <summary>다음 수업에서 복습 결과 확인하기</summary>
-          <p>배부표 파일에는 배부 번호와 학생별 오답 번호가 들어 있습니다. 선생님만 보관하고 다음 수업에서 열어 주세요.</p>
+          <p>배부표를 저장해 두면 다음 수업에서 학생별 답안을 채점할 수 있습니다. 배부 번호와 오답 번호가 들어 있으니 선생님만 보관하세요.</p>
           <div class="pk-actions">
             <button type="button" class="link" id="pk-save" disabled>배부표 파일 저장</button>
             <a class="link" href="return.html" target="_blank" rel="noopener">복습 결과 확인<span class="vh"> (새 창)</span></a>

@@ -1,16 +1,21 @@
 import { publicPage } from './public-page.js';
 import { openPrint } from './print-help.js';
+import { printSlips, clearSlips } from './packet-print.js';
 import { parsePackets } from './packet-input.js';
 import { readReturnFile, compareReturn, saveReturnFile } from '../js/lib/packet-return.js';
+import { mountReturnGrade } from './return-grade-view.js';
 import { showReturnReport } from './return-report.js';
 
 const el = id => document.getElementById('rf-' + id);
 const file = el('file'), input = el('input'), match = el('match');
 const example = () => [{seat:1,numbers:[8,18]}, {seat:2,numbers:[8,13]}, {seat:3,numbers:[18]}];
-let original, sample = false, choosing = false, report, pending, stop, printing = false;
+const modes = el('mode').querySelectorAll('input');
+const grading = () => modes[1].checked;
+let grade, original, sample = false, choosing = false, report, pending, stop, printing = false;
 const check = publicPage(() => !!(original || choosing || pending || printing || document.getElementById('clip-sheet')));
 
 function clearResult() {
+  clearSlips();
   pending = report = null;
   stop?.();
   stop = null;
@@ -22,6 +27,11 @@ function clearResult() {
   input.removeAttribute('aria-invalid');
 }
 function reset() {
+  grade?.destroy();
+  grade = null;
+  modes[0].checked = true;
+  el('grade').hidden = true;
+  el('wrong').hidden = false;
   sample = printing = choosing = false;
   original = null;
   clearResult();
@@ -58,6 +68,14 @@ function start(rows, demo) {
   if (sample) compare();
   else input.focus();
 }
+el('mode').onchange = () => {
+  clearResult();
+  el('grade').hidden = !grading();
+  el('wrong').hidden = grading();
+  if (grading() && original && !grade) {
+    grade = mountReturnGrade(el('grade'), original, { example:sample, changed:clearResult });
+  }
+};
 el('open').onclick = () => {
   if (pending || original) return;
   choosing = true;
@@ -94,12 +112,14 @@ function compare() {
   }
   let data;
   try {
-    const { rows } = parsePackets({ mode:'wrong', text:input.value });
+    const rows = grading() ? grade.rows() : parsePackets({ mode:'wrong', text:input.value }).rows;
     data = compareReturn(original, rows);
   } catch (error) {
     el('error').textContent = error.message;
-    input.setAttribute('aria-invalid', 'true');
-    input.focus();
+    if (!grading()) {
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+    }
     return;
   }
   report = data;
@@ -157,10 +177,19 @@ el('save').onclick = async () => {
 input.oninput = match.onchange = clearResult;
 el('check').onclick = compare;
 el('example').onclick = () => { if (!pending && !original) start(example(), true); };
+el('slips').onclick = () => {
+  if (!ready() || !report.personal.length) return;
+  el('status').textContent = '';
+  try { printSlips(report.personal, el('print-help')); }
+  catch { el('status').textContent = '답안 쪽지를 만들지 못했습니다. 입력한 결과를 다시 확인해 주세요.'; }
+};
 el('print').onclick = () => { if (ready()) openPrint(el('print-help')); };
-el('edit').onclick = () => { clearResult(); input.focus(); };
+el('edit').onclick = () => {
+  clearResult();
+  (grading() ? modes[1] : input).focus();
+};
 el('reset').onclick = () => {
-  if (input.value && !sample && !confirm('입력한 결과를 지우고 다른 배부표를 열까요?')) return;
+  if ((input.value || grade?.dirty()) && !sample && !confirm('입력한 결과를 지우고 다른 배부표를 열까요?')) return;
   reset();
   el('open').focus();
   check();

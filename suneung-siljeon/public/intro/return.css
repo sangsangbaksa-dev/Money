@@ -23,7 +23,7 @@
 @media(max-width:360px){#rf-again .btn{font-size:15px}}
 @page rf-paper{size:A4 portrait;margin:15mm}
 @media print{
-  body:not(.clip-active)>main#main{page:rf-paper;display:block!important;width:auto;max-width:none;padding:0;margin:0}
+  body:not(.clip-active,.packet-slip-print)>main#main{page:rf-paper;display:block!important;width:auto;max-width:none;padding:0;margin:0}
   main#main>:not(#rf-results),#rf-results>:not(#rf-report,.rf-bar),.rf-bar .pk-actions{display:none!important}
   #rf-results{padding:0}
   .rf-bar{break-after:avoid}

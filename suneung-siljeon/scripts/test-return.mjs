@@ -20,7 +20,7 @@ async function exercise(width, colorScheme) {
   await context.route('**/*', route => {
     const r = route.request(), u = new URL(r.url());
     if (u.protocol === 'blob:' && u.origin === base && r.resourceType() === 'image' && r.method() === 'GET') return route.continue();
-    const allowed = /^\/(?:(?:packets|return)\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packets|packet-input|packet-list|return|return-report)\.(?:js|css)|css\/clip-[a-z]+\.css|js\/lib\/(?:clip-[a-z-]+|packet-return)\.js|vendor\/pdfjs\/[\w./-]+)$/;
+    const allowed = /^\/(?:(?:packets|return)\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packet-print|packets|packet-input|packet-list|return|return-report|return-grade|return-grade-view)\.(?:js|css)|css\/(?:clip-[a-z]+|packet-slip)\.css|js\/lib\/(?:clip-[a-z-]+|packet-return|packet-slip)\.js|vendor\/pdfjs\/[\w./-]+)$/;
     const target = path.resolve(pub, '.' + u.pathname);
     if (u.origin === base && !u.search && target.startsWith(pub) && r.method() === 'GET' && !r.postData() &&
         (allowed.test(u.pathname) || (allowedEnglish && u.pathname === '/handouts/english-review.pdf'))) {
@@ -32,8 +32,12 @@ async function exercise(width, colorScheme) {
   await page.addInitScript(() => {
     window.print = () => {
       dispatchEvent(new Event('beforeprint'));
-      const root = document.querySelector('#clip-print-root') || document.getElementById('rf-report');
+      const root = document.querySelector('#packet-slips') || document.querySelector('#clip-print-root') || document.getElementById('rf-report');
       window.job = { id:root.id, text:root.innerText, pages:[], table:[] };
+      window.job.slips = [...root.querySelectorAll('.packet-slip')].map(card => [
+        card.querySelector('.packet-slip-seat').textContent.match(/\d+/)?.[0],
+        [...card.querySelectorAll('.packet-slip-items > li')].map(item => item.textContent.match(/\d+/)?.[0])
+      ]);
       for (const row of root.querySelectorAll('tbody tr')) window.job.table.push([...row.cells].map(c => c.textContent));
       for (const p of root.querySelectorAll('.clip-print-page')) window.job.pages.push([
         p.querySelector('.clip-print-seat')?.firstChild.textContent,
@@ -74,6 +78,20 @@ async function exercise(width, colorScheme) {
     await fit([180, 280, 360, 768, 1280]);
     allowedEnglish = true;
     await at('example').click();
+    const example = await at('report').innerText();
+    const gradeMode = at('mode').locator('label').last();
+    await at('edit').click(); await gradeMode.click();
+    await at('grade').waitFor();
+    assert.equal(await at('wrong').isVisible(),false);
+    await fit([180, 280, 360, 768, 1280]);
+    await at('check').click();
+    assert.equal(await at('report').innerText(), example);
+    await at('slips:enabled').click();
+    const slip = await page.evaluate(() => window.job);
+    assert.equal(slip.id, 'packet-slips');
+    assert.deepEqual(slip.slips, [['1',['18']]]);
+    assert.equal(await page.locator('#packet-slips,body.packet-slip-print').count(), 0);
+    assert.match(slip.text, /18/);
     await at('paper').click(); await clip('print:enabled').click();
     await page.waitForFunction(() => window.job?.id === 'clip-print-root');
     assert.deepEqual((await page.evaluate(() => window.job)).pages, [['배부 번호 1', ['원문 18번']]]);
@@ -90,6 +108,7 @@ async function exercise(width, colorScheme) {
     assert.doesNotMatch(await at('error').textContent(), /가상반/);
     await send(at('open'), packet);
     await at('input').waitFor();
+    assert.equal(await at('grade').innerHTML(), '');
     assert.equal(await at('seats').locator('tr').count(),3);
     await at('input').fill('1 2\n6 1'); await at('check').click();
     assert.equal(await at('results').isVisible(),false);
@@ -99,7 +118,33 @@ async function exercise(width, colorScheme) {
     await at('input').fill('1 2\n6 5'); await at('check').click();
     await at('results').waitFor(); await fit([180, 280, 360, 768, 1280]);
 
-    assert.match(await at('report').innerText(), /미확인/);
+    const manual = await at('report').innerText();
+    assert.match(manual, /미확인/);
+    await at('edit').click(); await gradeMode.click();
+    const answer = n => at('grade').locator('input[data-seat="' + n + '"]');
+    const key = page.locator('#rg-key');
+    assert.equal(await key.inputValue(), '');
+    await key.fill('1245');
+    await answer(1).fill('13');
+    await answer(6).fill('20');
+    await at('check').click();
+    assert.equal(await at('results').isVisible(), false);
+    assert.ok(await at('error').textContent());
+    await answer(1).fill('134');
+    await at('check').click();
+    assert.equal(await at('report').innerText(), manual);
+    await at('slips').click();
+    assert.deepEqual(await page.evaluate(() => window.job.slips), [['1',['2']],['6',['5']]]);
+    await at('edit').click();
+    await key.fill('1345'); await at('check').click();
+    assert.notEqual(await at('report').innerText(), manual);
+    await at('slips').click();
+    assert.deepEqual(await page.evaluate(() => window.job.slips), [['6',['2','5']]]);
+    await at('edit').click();
+    await at('mode').locator('label').first().click();
+    assert.equal(await at('input').inputValue(),'1 2\n6 5');
+    await at('check').click();
+    assert.equal(await at('report').innerText(), manual);
     await at('print').click();
     await page.waitForFunction(() => window.job?.id === 'rf-report');
     assert.match(await page.evaluate(() => window.job.text), /미확인/);
@@ -137,12 +182,14 @@ async function exercise(width, colorScheme) {
     await at('check').click();
     assert.equal(await at('results').isVisible(),true);
     assert.equal(await at('again').isVisible(),false);
+    assert.equal(await at('slips').isVisible(),false);
     await at('edit').click(); page.once('dialog', d => d.dismiss());
     await at('reset').click(); assert.ok(await at('input').inputValue());
     await page.evaluate(() => dispatchEvent(new Event('pagehide')));
     assert.equal(await at('input').inputValue(),'');
     assert.equal(await at('seats').innerHTML(),'');
     assert.equal(await at('match').isChecked(),false);
+    assert.equal(await at('grade').innerHTML(),'');
     await send(at('open'), retry); await at('input').waitFor();
     assert.equal(await at('seats').locator('tr').count(),2);
     await page.evaluate(() => dispatchEvent(new Event('md-user')));

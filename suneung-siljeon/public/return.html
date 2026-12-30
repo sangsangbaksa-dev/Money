@@ -7,12 +7,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>개인 복습 결과 확인 | 다시 틀린 문항으로 복습지 인쇄 · 수능실전</title>
-<meta name="description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 학생별로 다시 틀린 원문만 모아 인쇄하세요.">
+<meta name="description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 객관식 답안을 채점해 각자 다시 틀린 원문만 인쇄하세요.">
 <link rel="canonical" href="https://suneungsiljeon.vercel.app/return.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수능실전">
 <meta property="og:title" content="개인 복습 결과 확인 · 수능실전">
-<meta property="og:description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 학생별로 다시 틀린 원문만 모아 인쇄하세요.">
+<meta property="og:description" content="지난 수업의 배부표와 복습 결과를 대조해 다시 틀린 학생과 문항을 확인합니다. 제출하지 않은 학생을 구분하고, 객관식 답안을 채점해 각자 다시 틀린 원문만 인쇄하세요.">
 <meta property="og:url" content="https://suneungsiljeon.vercel.app/return.html">
 <meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
 <meta property="og:image:width" content="1200">
@@ -25,8 +25,10 @@
 <link rel="stylesheet" href="intro/packets.css">
 <link rel="stylesheet" href="intro/return-report.css">
 <link rel="stylesheet" href="intro/return.css">
+<link rel="stylesheet" href="intro/return-grade.css">
 <link rel="stylesheet" href="css/clip-sheet.css">
 <link rel="stylesheet" href="css/clip-print.css">
+<link rel="stylesheet" href="css/packet-slip.css">
 <script type="module" src="intro/return.js"></script>
 </head>
 <body>
@@ -44,7 +46,7 @@
     <section class="pk-entry" aria-labelledby="rf-title">
       <h2 id="rf-title">지난 수업 배부표</h2>
       <div id="rf-start">
-        <p>학생별 복습지를 만들 때 저장한 배부표 파일을 여세요. 이름과 점수를 입력할 필요가 없습니다.</p>
+        <p>지난 수업에 저장한 배부표 파일을 여세요. 학생별로 다시 틀린 번호를 적거나 객관식 답안을 채점할 수 있습니다.</p>
         <div class="pk-actions">
           <button class="btn" type="button" id="rf-open" disabled>배부표 파일 열기</button>
           <input type="file" id="rf-file" accept="application/json,.json" autocomplete="off" hidden>
@@ -54,9 +56,17 @@
         <p><a href="packets.html" class="link">처음 복습지를 만든다면</a></p>
       </div>
       <div id="rf-form" hidden>
-        <label for="rf-input">배부 번호와 다시 틀린 원문 번호</label>
-        <p id="rf-help">한 줄에 한 명씩 입력하세요. 배부 번호를 먼저 적고, 모두 맞혔다면 번호 뒤에 붙임표(-)를 쓰세요. 아직 확인하지 않은 학생은 줄을 비워 두세요.</p>
-        <textarea id="rf-input" rows="5" autocomplete="off" spellcheck="false" aria-describedby="rf-help rf-error" placeholder="1    18&#10;2    -"></textarea>
+        <fieldset id="rf-mode">
+          <legend class="vh">복습 결과 입력 방식</legend>
+          <label><input type="radio" name="mode" value="wrong" autocomplete="off" checked><span>오답 번호</span></label>
+          <label><input type="radio" name="mode" value="answers" autocomplete="off"><span>객관식 답안</span></label>
+        </fieldset>
+        <div id="rf-grade" hidden></div>
+        <div id="rf-wrong">
+          <label for="rf-input">배부 번호와 다시 틀린 원문 번호</label>
+          <p id="rf-help">한 줄에 한 명씩 입력하세요. 배부 번호를 먼저 적고, 모두 맞혔다면 번호 뒤에 붙임표(-)를 쓰세요. 아직 확인하지 않은 학생은 줄을 비워 두세요.</p>
+          <textarea id="rf-input" rows="5" autocomplete="off" spellcheck="false" aria-describedby="rf-help rf-error" placeholder="1    18&#10;2    -"></textarea>
+        </div>
         <label id="rf-consent"><input type="checkbox" id="rf-match" autocomplete="off">배부표와 복습지가 같은 수업 자료인지 확인했습니다.</label>
         <div class="pk-actions">
           <button id="rf-check" class="btn" type="button">결과 확인</button>
@@ -96,9 +106,10 @@
     <div id="rf-again">
       <div class="pk-actions">
         <button class="btn" id="rf-paper" type="button" aria-haspopup="dialog">다시 틀린 문제로 복습지 만들기</button>
+        <button class="link" type="button" id="rf-slips">답안 쪽지 인쇄</button>
         <button class="link" type="button" id="rf-save">다음 수업용 배부표 저장</button>
       </div>
-      <p class="pk-footnote">다시 틀린 문제만 담습니다. 저장한 배부표에는 배부 번호와 오답 번호가 들어 있으니 선생님만 보관하세요.</p>
+      <p class="pk-footnote">종이 교재를 쓴다면 원문 번호와 답칸만 있는 쪽지를 나눠 주세요. 오답이 담긴 배부표 파일은 선생님만 보관하세요.</p>
     </div>
     <p id="rf-status" role="status"></p>
     <p id="rf-print-help" hidden>인쇄 창이 열리지 않으면 이 주소를 Safari나 Chrome에서 열어 주세요.</p>

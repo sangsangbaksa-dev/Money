@@ -20,7 +20,7 @@ async function exercise(width, colorScheme) {
   await context.route('**/*', route => {
     const r = route.request(), u = new URL(r.url());
     if (u.protocol === 'blob:' && u.origin === base && r.resourceType() === 'image' && r.method() === 'GET') return route.continue();
-    const allowed = /^\/(?:packets\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packets|packet-input|packet-list)\.(?:js|css)|css\/clip-[a-z]+\.css|js\/lib\/clip-[a-z-]+\.js|vendor\/pdfjs\/[\w./-]+)$/;
+    const allowed = /^\/(?:packets\.html|icons\/logo\.svg|intro\/(?:page|public-page|print-help|packet-print|packets|packet-input|packet-list)\.(?:js|css)|css\/(?:clip-[a-z]+|packet-slip)\.css|js\/lib\/(?:clip-[a-z-]+|packet-slip)\.js|vendor\/pdfjs\/[\w./-]+)$/;
     const target = path.resolve(pub, '.' + u.pathname);
     if (u.origin === base && !u.search && target.startsWith(pub) && r.method() === 'GET' && !r.postData() &&
         (allowed.test(u.pathname) || (allowedEnglish && u.pathname === '/handouts/english-review.pdf'))) {
@@ -32,8 +32,12 @@ async function exercise(width, colorScheme) {
   await page.addInitScript(() => {
     window.print = () => {
       dispatchEvent(new Event('beforeprint'));
-      const root = document.querySelector('#clip-print-root') || document.getElementById('pk-paper');
+      const root = document.querySelector('#packet-slips') || document.querySelector('#clip-print-root') || document.getElementById('pk-paper');
       window.job = { id:root.id, text:root.innerText, pages:[], table:[] };
+      window.job.slips = [...root.querySelectorAll('.packet-slip')].map(card => [
+        card.querySelector('.packet-slip-seat').textContent.match(/\d+/)?.[0],
+        [...card.querySelectorAll('.packet-slip-items > li')].map(item => item.textContent.match(/\d+/)?.[0])
+      ]);
       for (const row of root.querySelectorAll('tbody tr')) window.job.table.push([...row.cells].map(c => c.textContent));
       for (const p of root.querySelectorAll('.clip-print-page')) window.job.pages.push([
         p.querySelector('.clip-print-seat')?.firstChild.textContent,
@@ -73,6 +77,13 @@ async function exercise(width, colorScheme) {
     await at('keep').locator('summary').click();
     assert.equal(await at('save').isEnabled(), true);
     assert.equal(await at('keep').locator('a').getAttribute('href'), 'return.html');
+    await at('slips:enabled').click();
+    const slip = await page.evaluate(() => window.job);
+    assert.equal(slip.id, 'packet-slips');
+    assert.deepEqual(slip.slips, [['1',['8','18']],['2',['8','13']],['3',['18']]]);
+    assert.equal(await page.locator('#packet-slips,body.packet-slip-print').count(), 0);
+    assert.match(slip.text, /13/);
+    assert.match(slip.text, /18/);
     await at('sample').click(); await clip('print:enabled').waitFor();
     assert.equal(await clip('kind').inputValue(), 'personal');
     await clip('print').click();
