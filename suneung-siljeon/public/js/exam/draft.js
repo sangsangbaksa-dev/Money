@@ -254,6 +254,8 @@ export function saveRun(force) {
     }
     // 먼저 최신 답안과 그동안 보존한 필기를 함께 남기고, 그것도 못 담으면 답안은 우선 보존합니다.
     const put = v => { try { localStorage.setItem(key, v); return true; } catch { return false; } };
+    // 사이트 자료와 함께 기기 주인 표시도 지워졌습니다. 답안만 되살리면 다음에 로그인한 사람의 자료로 들어가므로 주인부터 다시 적습니다.
+    if (goneAt !== null && required && S.run?.owner && localStorage.getItem('md.owner') === null) localStorage.setItem('md.owner', JSON.stringify(S.run.owner));
     try { putLocal(key, value); } catch {
       value = pack(null, true);
       if (!put(value)) {

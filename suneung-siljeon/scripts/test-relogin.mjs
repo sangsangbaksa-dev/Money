@@ -25,8 +25,12 @@ async function flow(name, grading) {
   await go('setup'); await p.click('#f button[type=submit]'); await p.waitForSelector('#omr .r .b'); await p.click('#omr .b[data-q="1"][data-v="3"]');
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('md.examRun') || 'null')?.run.queue[0].marks?.[1]);
   if (grading) { await fillCandidate(p); await p.click('#submit'); await p.click('.dlg [data-a="1"]'); await p.waitForSelector('#grade-btn'); }
-  // 로그아웃 단추를 누른 것이 아니라 로그인 기간이 끝난 경우
-  await p.evaluate(() => import('https://esm.sh/@supabase/supabase-js@2').then(m => m.createClient().auth.signOut())); await view('account');
+  // 로그아웃 단추를 누른 것이 아니라 로그인 기간이 끝난 경우. 보던 시험은 끊기지 않고 그 자리에서 이어져요
+  const before = await p.evaluate(() => document.body.dataset.view);
+  await p.evaluate(() => import('https://esm.sh/@supabase/supabase-js@2').then(m => m.createClient().auth.signOut()));
+  await p.waitForFunction(() => /로그인이 풀렸습니다/.test(document.body.textContent));
+  ok(`${name}: 로그인이 풀려도 보던 화면이 그대로`, await p.evaluate(() => document.body.dataset.view) === before && ['exam', 'score'].includes(before), before);
+  await go('account');
   await p.click('[data-mode=in]'); await p.fill('[name=email]', 'a@b.kr'); await p.fill('[name=pw]', 'abcd1234'); await p.click('#auth button[type=submit]'); await out();
   await go('setup'); const card = await p.locator('.resumerun').textContent().catch(() => '');
   ok(`${name}: 다시 로그인하면 이어보기 카드가 있음`, grading ? /채점하지 않은 답안/.test(card) : /보던 시험/.test(card), card);

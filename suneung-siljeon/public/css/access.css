@@ -220,6 +220,6 @@ body[data-view=welcome] .access-nav .btn{min-height:44px;text-decoration:none;pa
 .access-social button svg{width:20px;height:20px;flex:none}
 .access-social [data-social=kakao]{background:#fee500;border-color:#fee500;color:#191600}
 .access-social [data-social=facebook]{background:#1467d8;border-color:#1467d8;color:#fff}
-.access-social p{margin:0;font-size:13px;line-height:1.55;color:var(--ink2);word-break:keep-all}
+.access-social p:not(.auth-err){margin:0;font-size:13px;line-height:1.55;color:var(--ink2);word-break:keep-all}
 
 .access-mini img{width:100%;height:100%;object-fit:contain}

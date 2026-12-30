@@ -68,6 +68,11 @@ await test('가입 탭: 체크 문구와 처리방침 안내가 나뉘어 있고
   Object.assign(U.elements.email, { value: 'demo@example.invalid' }); U.elements.pw.value = U.elements.pw2.value = 'local-test-only'; U.error.textContent = '';
   await U.f.onsubmit({ preventDefault: noop }); assert.deepEqual(calls, []); assert.match(U.error.textContent, /약관/);
 });
+await test('가입 단추와 간편 로그인 단추가 처리방침 안내와 이어지고, 체크 오류가 간편 로그인 칸 안에서도 오류 색으로 보임', () => {
+  const s = pub('js/views/account.js'), css = pub('css/access.css');
+  assert.match(html(), /<button class="btn pri big" type="submit" aria-describedby="access-privacy">/); assert.equal(html().match(/id="access-privacy"/g).length, 1);
+  assert.match(s, /data-social="\$\{k\}" aria-describedby="access-privacy"/); assert.match(css, /\.access-social p:not\(\.auth-err\)\{/); assert.doesNotMatch(css, /\.access-social p\{/);
+});
 await test('명단 일괄 등록 칸 바로 위에 동의 안내가 보임', () => {
   const card = pub('js/views/academy.js').match(/<h3>명단 일괄 등록<\/h3>[\s\S]*?<textarea id="acpaste"/)[0];
   assert.match(card, /필요한 동의를 받은 뒤 등록해 주세요\. 만 14세 미만 학생은 보호자\(법정대리인\)의 동의를 받아야 합니다\./); assert.match(card, /연락처는 비워 두어도 채점할 수 있습니다/);
@@ -77,6 +82,8 @@ await test('AI 전송 창: 안내가 펼쳐져 있고, 받는 곳과 자료 권�
   const answer = aiNotice.confirm('ask', { question: '가상 질문' }); await wait(() => made.length);
   const d = made[0], h = d.innerHTML; assert.match(h, /<details open>/);
   for (const t of ['받는 곳: OpenAI OpCo, LLC', '최대 30일', '직접 만들었거나 이용할 권한이 있는 자료만 보내 주세요.']) assert.ok(h.includes(t) && h.indexOf(t) < h.indexOf('type="checkbox"'), t);
+  // 창이 열릴 때 화면 읽기 프로그램이 보낼 내용과 받는 곳을 함께 읽습니다.
+  for (const id of h.match(/aria-describedby="([^"]+)"/)[1].split(' ')) assert.ok(h.includes(`id="${id}"`), id); assert.match(h, /aria-describedby="ai-payload ai-key"/);
   d.cancel(); assert.equal(await answer, false);
 });
 await test('실전쌤 화면 제목 아래에 생성형 AI 안내가 한 번 나옴', () => {
@@ -109,6 +116,8 @@ await test('처리방침이 앱의 실제 동작과 같음', async () => {
   assert.match(root('supabase/migrations/006_study_rooms.sql'), /returns table \(mid text, nick text, badges int, today int, week int/); assert.match(t, /닉네임, 오늘과 이번 주 공부 시간, 배지 수/);
   assert.match(root('api/ai.js'), /MEMO_MS = 7 \* 864e5/); assert.match(t, /서버 메모리에 최대 7일/); assert.match(root('api/ai.js'), /who = me\.id \? `u:\$\{me\.id\}`/); assert.match(t, /같은 회원에게는 같은 값/);
   assert.match(t, /싱가포르에 있는 서버/); assert.match(t, /미국에 있는 서버/); assert.match(t, /이름은 선택 항목/); assert.match(t, /계정 종류\(학생 또는 학원\)/);
+  // 불러온 방송 파일은 로그아웃할 때 지우는 자료에 들어 있지 않습니다.
+  assert.doesNotMatch(pub('js/lib/exam-recordings.js'), /md-wipe|onLocalWipe/); assert.match(pub('js/services/broadcast-panel.js'), />녹음 삭제</); assert.match(t, /방송 파일은 로그아웃해도 그 기기에 남으며, 시험장 소리 설정의 ‘녹음 삭제’로/);
   assert.doesNotMatch(t, /[[\]]/); assert.doesNotMatch(t, /탈퇴 (버튼|단추|메뉴)/);
 });
 console.log(`R2 NOTICE OK · ${pass}개`);

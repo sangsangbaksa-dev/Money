@@ -19,7 +19,7 @@ function consent(kind, payload, signal) {
   return new Promise(resolve => {
     const d = document.createElement('div'), prev = document.activeElement;
     d.className = 'dlg ai-transfer';
-    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="ai-title" aria-describedby="ai-payload">
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="ai-title" aria-describedby="ai-payload ai-key">
       <h2 id="ai-title">이 내용만 보낼까요?</h2>
       <p id="ai-payload"></p><p>이름, 학교, 수험번호는 가려 주세요. AI가 잘못 읽거나 풀 수도 있습니다.</p>
       <p>직접 만들었거나 이용할 권한이 있는 자료만 보내 주세요.</p>
@@ -27,7 +27,7 @@ function consent(kind, payload, signal) {
         <p>요청을 처리할 때 수능실전 서버가 위 내용과 개인을 바로 식별할 수 없는 안전 식별값을 OpenAI OpCo, LLC에 암호화해 전송합니다. 처리 지역은 미국 등입니다. 문항 판독과 풀이, 검산에 쓰입니다.</p>
         <p>답변 저장을 끕니다. 안전 점검 기록은 원칙적으로 최대 30일 남을 수 있습니다. <a href="privacy.html#ai" target="_blank" rel="noopener">처리방침과 문의처</a></p>
       </details>
-      <p class="ai-key">받는 곳: OpenAI OpCo, LLC(미국 등) · 목적: 문항 판독과 풀이, 검산 · 보관: 원칙적으로 최대 30일</p>
+      <p class="ai-key" id="ai-key">받는 곳: OpenAI OpCo, LLC(미국 등) · 목적: 문항 판독과 풀이, 검산 · 보관: 원칙적으로 최대 30일</p>
       <p class="ai-option">보내지 않아도 직접 입력과 채점, 오답 복습은 계속할 수 있습니다.</p>
       <label><input type="checkbox"> <span>만 14세 이상이며 이번 요청의 국외 전송에 동의합니다.</span></label>
       <div class="dlgact"><button type="button" class="btn" data-cancel>취소</button><button type="button" class="btn pri" data-send disabled>OpenAI로 보내기</button></div>

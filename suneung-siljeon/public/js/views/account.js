@@ -33,7 +33,7 @@ acct.onAuth(u => {
 onNavigate(to => { if (to !== 'account') pending = null; });
 // 가입 탭과 로그인 탭의 간편 로그인이 같은 체크 칸과 안내를 씁니다. 이메일 로그인에는 필요 없습니다.
 const agreeBox = req => `<label class="access-agree"><input type="checkbox" name="agree"${req ? ' required' : ''}> <span>만 14세 이상이며 <a href="terms.html" target="_blank" rel="noopener">이용약관</a>에 동의합니다.</span></label>`;
-const privacyLine = '<p class="access-privacy muted small">모으는 정보와 쓰는 곳은 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에서 확인할 수 있습니다.</p>';
+const privacyLine = '<p class="access-privacy muted small" id="access-privacy">모으는 정보와 쓰는 곳은 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에서 확인할 수 있습니다.</p>';
 
 const eye = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>';
 const field = (name, label, auto, hint = '') => `<div class="access-field">
@@ -135,7 +135,7 @@ function authForm() {
         <label class="access-field access-name-field"><span>이름 <small>선택</small></span><input name="name" autocomplete="nickname" maxlength="20" placeholder="성적표에 쓸 이름"></label>
         ${agreeBox(true)}` : ''}
         <p class="auth-err" id="autherr" role="alert" hidden></p>
-        <button class="btn pri big" type="submit">${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
+        <button class="btn pri big" type="submit"${up ? ' aria-describedby="access-privacy"' : ''}>${up ? '무료로 가입하기' : '로그인'} ${arrow}</button>
         ${up ? privacyLine : '<button class="btn link" type="button" id="reset">비밀번호 찾기</button>'}
         <section class="access-social" aria-labelledby="social-title" hidden>
           <h2 id="social-title">간편 로그인</h2>
@@ -310,7 +310,7 @@ async function bindSocial(f) {
   const on = await acct.socialOn(), providers = Object.keys(acct.SOCIAL).filter(k => on[k]);
   if (!f.isConnected || !providers.length) return;
   const section = $('.access-social', f);
-  $('div', section).innerHTML = providers.map(k => `<button type="button" data-social="${k}">${LOGO[k]}${acct.SOCIAL[k]}</button>`).join('');
+  $('div', section).innerHTML = providers.map(k => `<button type="button" data-social="${k}" aria-describedby="access-privacy">${LOGO[k]}${acct.SOCIAL[k]}</button>`).join('');
   section.hidden = false;
   const buttons = $$('[data-social]', section);
   for (const b of buttons) b.onclick = async () => {

@@ -48,7 +48,7 @@ export function gradeBook(st, exams, results) {
   const xs = (exams || []).filter(x => x && Object.entries(results?.[x.id] || {}).some(([id, r]) => ids.has(id) && !beforeKey(x, r)))
     .sort(byExam);
   const rows = (st || []).map(s => {
-    const cells = xs.map(x => pct(liveResult(x, results[x.id]?.[s.id])));
+    const cells = xs.map(x => { const r = results[x.id]?.[s.id]; return beforeKey(x, r) ? null : pct(liveResult(x, r)); });
     const took = cells.filter(v => v != null);
     // 결과가 없는 칸은 안 본 것인지 아직 채점하지 않은 것인지 알 수 없어요. 결시라고 쓰지 않고 '기록 없음'으로만 세요.
     // 첫 기록 앞 칸은 늦게 들어온 학생일 수 있어 세지 않아요(학부모 리포트와 같은 기준). 기록이 하나도 없으면 모두 기록 없음
@@ -67,7 +67,8 @@ export function gradeBook(st, exams, results) {
 // 아직 한 명도 채점하지 않은 시험(오래된 순). exams는 결과를 불러온 시험이라, 그중 가장 오래된 것보다 뒤의 시험만 알 수 있어요
 export function ungraded(all, exams, results) {
   const since = [...(exams || [])].filter(Boolean).sort(byExam)[0]; if (!since) return [];
-  return (all || []).filter(x => x && String(x.exam_date) > String(since.exam_date) && !Object.keys(results?.[x.id] || {}).length).sort(byExam);
+  // 사진만 먼저 저장하고 정답을 넣지 않은 시험도 표에서 빠지니, 여기서 채점 전 시험으로 알려 줘요
+  return (all || []).filter(x => { const rs = Object.values(results?.[x?.id] || {}); return x && (rs.length ? rs.every(r => beforeKey(x, r)) : String(x.exam_date) > String(since.exam_date)); }).sort(byExam);
 }
 
 // 표 정렬: name(가나다), avg(평균 높은 순, 안 본 학생은 끝), change(많이 떨어진 순)
@@ -109,7 +110,7 @@ export function classSummary(st, exams, results, all = exams) {
 function gradingStatus(bk, results, all) {
   const n = bk.exams.length, last = n ? bk.exams[n - 1] : null;
   if (!last) return { seen: 0, pending: 0 };
-  const empty = x => !Object.keys(results?.[x.id] || {}).length;
+  const empty = x => Object.values(results?.[x.id] || {}).every(r => beforeKey(x, r)); // 정답을 넣기 전 답안만 있으면 채점 전이에요
   const pending = (all || []).filter(x => x && x.id !== last.id && String(x.exam_date) > String(last.exam_date) && empty(x)).length;
   return { seen: bk.sat[n - 1], pending };
 }

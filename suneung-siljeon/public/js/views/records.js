@@ -103,9 +103,9 @@ export function records() {
   ${toolRows()}` + backupCard();
   if (!thin) { renderHeatmap($('#heat'), cmp, pick, heat); renderTagStats($('#tagst'), pick, SR); }
   bindComparison(pick);
-  // 통계에서 뺀 기록이 그날의 마지막 점수로 성적표·합계에 들어가지 않게 해요. 다 뺐을 때만 뺀 기록으로 보여 줘요
+  // 통계에서 뺀 기록이 그날의 마지막 점수로 성적표·합계에 들어가지 않게 해요. 모의고사를 다 뺐을 때만 뺀 기록으로 보여 줘요(내신은 이 성적표에 나오지 않아요)
   const cardR = R.filter(r => !isSkipped(r));
-  renderReportCard($('#rcard'), cardR.length ? cardR : R);
+  renderReportCard($('#rcard'), cardR.some(r => r.type === 'suneung') ? cardR : R);
   $('#rcpr').onclick = () => printPageOnly('printing-report');
   const more = $('#rmore'); if (more) more.onclick = () => { const at = shown, y = scrollY; shown += PAGE; records(); scrollTo(0, y); $$('details.rec')[at]?.querySelector('summary').focus({ preventScroll: true }); };
   // 통계 제외는 집계에만 적용해요. 목록에서 보이는 모든 시험은 복습·등급 편집이 가능해야 해요.

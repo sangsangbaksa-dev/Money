@@ -156,7 +156,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
   const ids = !inClass || inClass.has(sid) ? inClass : new Set([...inClass, sid]), keep = memo && ids === inClass ? memo : new Map();
   const of = x => {
     if (keep.has(x)) return keep.get(x);
-    const all = Object.entries(results[x.id]).filter(([id]) => !ids || ids.has(id)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
+    const all = Object.entries(results[x.id]).filter(([id, r]) => (!ids || ids.has(id)) && !beforeKey(x, r)).map(([id, r]) => [id, liveResult(x, r)]), pct = all.map(([, r]) => pctOf(r)).filter(v => v != null);
     const v = { avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : 0, showAvg: pct.length >= AVG_MIN, rush: new Set(rushTail(x, all.map(([id, r]) => ({ s: { id }, r }))).map(o => o.s.id)) };
     keep.set(x, v); return v;
   };
@@ -181,7 +181,7 @@ export function parentReport(student, exams, results, roster, memo = null) {
   const plan = planWeeks(weak, types);
   // 이 반 시험 중 이 학생이 결과가 없는 시험(안 봤거나 아직 채점하지 않은 시험). 첫 응시 전 시험은 세지 않아요(늦게 들어온 학생)
   const since = tries[0]?.x;
-  const missed = !since ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && byExam(x, since) > 0 && Object.keys(results?.[x.id] || {}).length)
+  const missed = !since ? [] : (exams || []).filter(x => x && !results?.[x.id]?.[sid] && byExam(x, since) > 0 && Object.values(results?.[x.id] || {}).some(r => !beforeKey(x, r)))
     .sort(byExam);
   // 끝부분을 몰아 칠했거나 비운 시험 수(시간 부족 의심). 반 전체로 봐야 반 모두가 같은 자리부터 빈 경우
   // (문항 수를 늘리고 다시 채점한 경우 등)를 빼고, 반 성적표 카드와 같은 학생만 세요.

@@ -122,6 +122,8 @@ setGate(v => {
     if (!OPEN.has(v)) return 'account';
   }
   if (k === 'academy' && !ACAD.has(v)) return 'academy';
+  // 로그인이 풀린 시험이 남은 탭에 다른 계정이 들어오면, 계정 확인이 끝나기 전에도 앞 사람 시험을 열지 않습니다.
+  if ((v === 'exam' || v === 'score') && S.run && !ownRun()) return homeOf();
   return null;
 });
 const view = () => document.body.dataset.view;

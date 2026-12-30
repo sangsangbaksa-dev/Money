@@ -361,7 +361,7 @@ function stopScene() {
 // 긴 녹음은 메모리에 전부 디코딩하지 않고 선택한 기기에서만 재생합니다.
 // 본령은 누른 순간이 아니라 타이머로 시작합니다. iPhone은 그때 새로 만든 재생기를 막으므로, 화면을 눌렀을 때 열어 둔 재생기 하나를 계속 씁니다.
 // 앱을 켜고 처음 누른 단추가 '시험 시작'일 수 있어 소리를 켜기 전 터치에도 엽니다. 누르기 전에 만들어져 막힌 재생기도 다음 터치에서 엽니다.
-let personalRoom, roomPlayer, roomOpened = false;
+let personalRoom, roomPlayer, roomOpened = false, handover = false;
 const roomVolume = () => .65 * (announcing ? .42 : 1); // 안내방송 중에는 다른 주변 소리와 같은 비율로 줄입니다.
 // 화면을 밀고 손을 뗀 때(touchend)나 Tab 키는 누른 것으로 치지 않는 기기가 있어, 실제로 누른(click) 뒤에만 열렸다고 봅니다.
 function openRoomPlayer(clicked) {
@@ -374,7 +374,9 @@ export function startPersonalRoom(file, elapsed, fallback) {
   const room = personalRoom = { url: URL.createObjectURL(file), audio };
   const failed = () => {
     if (personalRoom !== room) return;
-    stopNoise(); fallback();
+    // 내 녹음만 기본 소리로 바꿉니다. 같은 때 나오는 본령의 첫 장 넘김은 끊지 않습니다.
+    handover = true;
+    try { stopNoise(); fallback(); } finally { handover = false; }
   };
   // 파일 정보를 읽기 전에 정한 위치를 무시하는 기기가 있어 읽은 뒤에 다시 맞춥니다. 이미 다 지난 짧은 파일은 처음부터 틀지 않습니다.
   const place = () => {
@@ -409,7 +411,7 @@ export function stopNoise() {
   }
   running = false;
   timers.forEach((_, id) => clearTimeout(id)); timers.clear();
-  stopScene();
+  if (!handover) stopScene();
 }
 // 화면이 숨겨지면(다른 앱·탭, 화면 끔) 소리를 멈췄다가 돌아오면 다시 켜요. 진행 중인 시험만 예외(시험장 소리는 계속)
 const hideNow = () => { try { return document.visibilityState === 'hidden' && document.body?.dataset.view !== 'exam'; } catch { return false; } };

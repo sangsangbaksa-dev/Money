@@ -83,23 +83,27 @@ export function register(api) {
     kept.forEach(([s, k, v]) => { const form = $(s); form.elements[k].value = v; if (v && s === '#st-cbulk') form.closest('details').open = true; });
     const upd = fn => { const d = W(), dk = d.decks.find(x => x.id === deck.id); if (!dk) return; fn(dk); saveW(d); wordsDeck(dk); };
     $('#st-wl').onclick = () => { wMode = 'list'; wordsView(); };
+    // 다른 탭·기기에서 덱을 지웠으면 넣은 척하지 않아요. 겹침·장수도 지금 저장된 덱으로 봐요
+    const live = () => { const dk = W().decks.find(x => x.id === deck.id); if (!dk) toast('다른 화면에서 지운 덱입니다. 카드를 추가하지 못했습니다.'); return dk; };
     const begin = onlyLeft => { const cs = (W().decks.find(x => x.id === deck.id)?.cards || []).filter(c => !onlyLeft || !known(c)); wQueue = cs.sort((a, b) => num(a.box) - num(b.box) || num(a.seen) - num(b.seen)).map(c => c.id); wFlip = false; wStat = { ok: 0, no: 0 }; wMode = 'study'; wordsView(); };
     $('#st-wgo').onclick = () => begin(false);
     $('#st-wgo2') && ($('#st-wgo2').onclick = () => begin(true));
     $('#st-cadd').onsubmit = e => {
       e.preventDefault(); const f = e.target.elements.f.value.trim(), b = e.target.elements.b.value.trim(); if (!f || !b) return;
-      if (n >= 2000) return toast('한 덱에 2000장까지 넣을 수 있습니다.');
-      if (deck.cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어입니다.');
+      const cards = live()?.cards; if (!cards) return;
+      if (cards.length >= 2000) return toast('한 덱에 2000장까지 넣을 수 있습니다.');
+      if (cards.some(c => norm(c.f) === norm(f))) return toast('이미 있는 단어입니다.');
       e.target.reset(); upd(dk => dk.cards.push({ id: newId(), f, b, box: 0, ok: 0, no: 0, seen: 0 })); $('#st-cadd [name=f]').focus(); toast('카드를 추가했습니다.');
     };
     $('#st-cbulk').onsubmit = e => {
       e.preventDefault();
       const lines = e.target.elements.t.value.split('\n').map(l => { const m = l.match(/^(.+?)\t(.+)$/) || l.match(/^(.+?)\s[-–]\s(.+)$/) || l.match(/^(.+?)-(.+)$/); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(p => p && p[0] && p[1]);
       if (!lines.length) return toast('앞과 뒤를 - 로 나눈 줄이 없습니다.');
-      const seen = new Set(deck.cards.map(c => norm(c.f))), fresh = lines.filter(p => { const k = norm(p[0]); if (seen.has(k)) return false; seen.add(k); return true; });
+      const cards = live()?.cards; if (!cards) return;
+      const seen = new Set(cards.map(c => norm(c.f))), fresh = lines.filter(p => { const k = norm(p[0]); if (seen.has(k)) return false; seen.add(k); return true; });
       const dup = lines.length - fresh.length;
       if (!fresh.length) return toast('이미 있는 단어입니다.');
-      const room = Math.max(0, 2000 - n), add = fresh.slice(0, room);
+      const room = Math.max(0, 2000 - cards.length), add = fresh.slice(0, room);
       e.target.reset(); upd(dk => add.forEach(p => dk.cards.push({ id: newId(), f: p[0].slice(0, 120), b: p[1].slice(0, 400), box: 0, ok: 0, no: 0, seen: 0 })));
       toast((fresh.length > add.length ? `${add.length}장을 추가했습니다. ${fresh.length - add.length}줄은 한 묶음 2000장 한도를 넘어서 빠졌습니다.` : `${add.length}장을 추가했습니다.`) + (dup ? ` 겹치는 ${dup}줄은 뺐습니다.` : ''));
     };
@@ -132,7 +136,7 @@ export function register(api) {
     // '뒷면 보기'를 두 번 누르면 같은 자리에 나온 '맞힘'까지 눌려요. 방금 그린 화면은 잠깐 누름을 받지 않아요
     const drawn = performance.now(), tap = f => e => { if (!e.detail || performance.now() - drawn >= 400) f(); };
     const mark = ok => {
-      const d = W(), dk = d.decks.find(x => x.id === deck.id), cc = dk?.cards.find(x => x.id === c.id); if (!cc) return;
+      const d = W(), dk = d.decks.find(x => x.id === deck.id), cc = dk?.cards.find(x => x.id === c.id); if (!cc) { wFlip = false; return wordsView(); } // 다른 탭에서 지운 카드는 건너뛰어요
       cc.seen = Date.now(); wQueue.shift();
       if (ok) { cc.ok = num(cc.ok) + 1; cc.box = Math.min(5, num(cc.box) + 1); wStat.ok++; }
       else { cc.no = num(cc.no) + 1; cc.box = 0; wStat.no++; wQueue.splice(Math.min(3, wQueue.length), 0, cc.id); }
@@ -164,7 +168,9 @@ export function register(api) {
     const bySub = Object.create(null); L1.forEach(x => (bySub[x.subject] = (bySub[x.subject] || 0) + x.sec));
     const subs = Object.entries(bySub).sort((a, b) => b[1] - a[1]);
     const R = recs(), e1 = R.filter(r => inR(r.date, a0, t)), e0 = R.filter(r => inR(r.date, b0, b1));
-    const notes = obj('notes'), solved = (s, e) => Object.values(notes).filter(n => isObj(n) && n.status === 'done' && isDay(n.solved) && inR(n.solved, s, e)).length;
+    // 옛 번호('01')로 남은 사본은 새 번호가 있으면 세지 않아요. 사진 풀이도 복습 횟수에 들어가니 해결 수에도 넣어요
+    const notes = obj('notes'), done = Object.entries(notes).filter(([id]) => { const k = id.replace(/:0+(?=\d+$)/, ':'); return k === id || !isObj(notes[k]); }).map(x => x[1]).concat(arr('photoNotes'));
+    const solved = (s, e) => done.filter(n => isObj(n) && n.status === 'done' && isDay(n.solved) && inR(n.solved, s, e)).length;
     const rl = arr('st.reviewLog').filter(x => !x.back), rev = (s, e) => rl.filter(x => isDay(x.d) && inR(x.d, s, e)).length;
     const o1 = solved(a0, t), o0 = solved(b0, b1), r1 = rev(a0, t), r0 = rev(b0, b1);
     const days = Array.from({ length: 7 }, (_, i) => addDays(a0, i)), dm = byDay(L1), dmax = Math.max(1, ...days.map(d => dm[d] || 0));
