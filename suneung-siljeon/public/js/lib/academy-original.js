@@ -15,24 +15,30 @@ export function originalPairError(first, next) {
   return '';
 }
 
-export function originalMap(first, next, raw) {
+export function originalMap(first, next, raw, options = {}) {
   const error = originalPairError(first, next);
   if (error) return { error };
   const text = raw.trim();
   if (text.length > 650 || /[\r\n]/.test(text)) return { error: '원문 번호만 재시험 순서대로 한 줄에 입력해 주세요.' };
   const code = /^M1\s+([A-Z]{4}-[A-Z]{4})\s+(.+)$/i.exec(text);
+  // 교사용 대조 한 줄은 저장 시점의 오름차순을 따릅니다. 직접 입력만 재시험 순서를 허용합니다.
+  const reordered = !code && options?.reordered === true;
   if (!code && /[a-z]/i.test(text)) return { error: '교사용 대조 한 줄을 빠짐없이 복사해 주세요.' };
   const numbers = code ? code[2] : text;
   if (!/^\d{1,3}(?:(?:\s*,\s*|\s+)\d{1,3})*$/.test(numbers))
     return { error: '원문 번호를 쉼표나 띄어쓰기로 나눠 주세요. 예를 들어 2, 7, 11처럼 입력합니다.' };
   const map = numbers.split(/[,\s]+/).map(Number);
   if (map.length !== +next.n) return { error: `재시험은 ${next.n}문항입니다. 입력한 원문 번호는 ${map.length}개입니다.` };
-  const pairs = [];
+  const pairs = [], seen = new Set();
   for (let i = 0; i < map.length; i++) {
     const q = map[i], j = q - 1;
     const fail = reason => ({ error: `재시험 ${i + 1}번 · 원문 ${q}번 — ${reason}` });
     if (q < 1 || q > +first.n) return fail(`원문은 1번부터 ${first.n}번까지입니다.`);
-    if (i && q <= map[i - 1]) return fail('원문 번호를 중복 없이 작은 번호부터 적어 주세요.');
+    if (seen.has(q)) return fail('같은 원문 번호를 두 번 쓸 수 없습니다.');
+    if (!reordered && i && q < map[i - 1]) return fail(code
+      ? '저장한 교사용 대조 한 줄을 순서대로 붙여 넣어 주세요.'
+      : '작은 번호부터 적거나 문항 순서를 바꿔 출제했는지 확인해 주세요.');
+    seen.add(q);
     const answer = choice(first.answers[j], first.choices), points = first.points[j], tag = first.tags?.[j] ?? '';
     if (!answer || answer !== choice(next.answers[i], next.choices)) return fail('정답이 비어 있거나 다릅니다.');
     if (!Number.isFinite(points) || points <= 0 || points !== next.points[i]) return fail('배점이 없거나 다릅니다.');

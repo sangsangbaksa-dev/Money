@@ -54,7 +54,9 @@ try {
   assert.equal(await button.innerText(), '개인 복습지 미리보기');
   assert.match(await panel.innerText(), /7명 제출.*6명 배부/);
   assert.match(await panel.innerText(), /모두 정답 1명.*미제출 1명/);
-  assert.equal(await panel.locator('a').getAttribute('href'), handout);
+  assert.deepEqual(await panel.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href'))),
+    [handout, '/packets.html']);
+  assert.equal(await panel.getByRole('link', { name:'우리 반 자료로 만들기' }).count(), 1);
   assert.equal(await page.locator('#acrd[open],#acdemo-key[open],#clip-sheet').count(), 0);
   const order = () => panel.locator('tbody tr').evaluateAll(rows => rows.map(row =>
     [+row.cells[0].innerText, row.cells[2].innerText.match(/\d+/g).map(Number)]));

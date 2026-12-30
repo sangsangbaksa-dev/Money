@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>학생별 복습지 만들기 | 우리 반 오답만 PDF로 인쇄 · 수능실전</title>
+<meta name="description" content="엑셀에서 배부 번호와 틀린 번호를 복사해 붙여 넣으세요. 학생마다 다시 풀 문제만 원문 PDF에서 모아 인쇄합니다. 가입 없이 객관식 답안으로도 만들 수 있습니다.">
+<link rel="canonical" href="https://suneungsiljeon.vercel.app/packets.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수능실전">
+<meta property="og:title" content="학생별 복습지 만들기 · 수능실전">
+<meta property="og:description" content="엑셀에서 배부 번호와 틀린 번호를 복사해 붙여 넣으세요. 학생마다 다시 풀 문제만 원문 PDF에서 모아 인쇄합니다. 가입 없이 객관식 답안으로도 만들 수 있습니다.">
+<meta property="og:url" content="https://suneungsiljeon.vercel.app/packets.html">
+<meta property="og:image" content="https://suneungsiljeon.vercel.app/icons/exam-desk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="답안지와 사인펜, 손목시계가 놓인 시험 책상">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="intro/page.css">
+<link rel="stylesheet" href="intro/packets.css">
+<link rel="stylesheet" href="intro/packet-list.css">
+<link rel="stylesheet" href="css/clip-sheet.css">
+<link rel="stylesheet" href="css/clip-print.css">
+<script type="module" src="intro/packets.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">본문으로</a>
+<header><div class="wrap top">
+  <a class="logo" href="intro.html"><img src="icons/logo.svg" alt="" width="32" height="32">수능실전</a>
+  <a class="link" href="academy.html">학원용 안내</a>
+</div></header>
+<main id="main" class="wrap">
+  <div class="pk-title">
+    <h1>학생별 복습지 만들기</h1>
+    <p>문제지 PDF에서 각자 틀린 문제만 모아 인쇄하세요.</p>
+  </div>
+  <div class="pk-desk">
+    <section class="pk-entry" aria-labelledby="pk-heading">
+      <h2 id="pk-heading">우리 반 기록</h2>
+      <fieldset id="pk-mode">
+        <legend class="vh">입력할 자료</legend>
+        <label><input type="radio" name="mode" value="wrong" autocomplete="off" checked><span>오답 번호</span></label>
+        <label><input type="radio" name="mode" value="answers" autocomplete="off"><span>객관식 답안</span></label>
+      </fieldset>
+      <div id="pk-by-wrong">
+        <label for="pk-wrong">배부 번호와 틀린 문항 번호</label>
+        <p id="pk-wrong-help">엑셀에서 한 줄에 한 명씩 붙여 넣으세요. 첫 칸은 배부 번호입니다. 모두 맞힌 학생은 <b>4&nbsp;&nbsp;-</b>처럼 적으세요.</p>
+        <textarea id="pk-wrong" rows="5" aria-describedby="pk-wrong-help" autocomplete="off" spellcheck="false"
+          placeholder="1    8  18&#10;2    8  13&#10;3    18&#10;4    -"></textarea>
+      </div>
+      <div id="pk-by-answers" hidden>
+        <label for="pk-key">정답</label>
+        <p id="pk-key-help">원문 1번부터 순서대로 적으세요. 1~5번 보기, 최대 100문항입니다.</p>
+        <textarea id="pk-key" rows="2" autocomplete="off" spellcheck="false" aria-describedby="pk-key-help" placeholder="3 1 4 2 5"></textarea>
+        <label for="pk-answers">배부 번호와 학생 답안</label>
+        <p id="pk-answer-help">첫 칸은 배부 번호입니다. 답이 없는 칸은 0을 입력하세요. 0은 오답으로 셉니다.</p>
+        <textarea id="pk-answers" rows="4" autocomplete="off" spellcheck="false" aria-describedby="pk-answer-help"
+          placeholder="1    3 1 4 2 1&#10;2    4 1 4 0 5"></textarea>
+      </div>
+      <p class="pk-small">이름과 연락처 제외 · 배부 번호 1~5000 · 최대 100명</p>
+      <p id="pk-error" role="alert"></p>
+      <div class="pk-actions">
+        <button id="pk-apply" type="button" class="btn" disabled>배부표 확인</button>
+        <button id="pk-reset" type="button" class="link" hidden>모두 지우기</button>
+        <button id="pk-example" type="button" class="link" disabled>예시로 해 보기</button>
+      </div>
+      <p class="pk-footnote">답안과 PDF는 기기에서만 처리합니다. 창을 닫으면 입력한 내용은 사라집니다.</p>
+      <noscript>복습지를 만들려면 자바스크립트를 켜 주세요.</noscript>
+    </section>
+    <section class="pk-result" aria-labelledby="pk-distribution">
+      <h2 id="pk-distribution" tabindex="-1">배부표</h2>
+      <div id="pk-blank">
+        <p>배부표를 확인한 뒤 원문 PDF에서 인쇄할 부분을 고르세요. 같은 문제는 한 번만 고르면 됩니다.</p>
+        <figure>
+          <figcaption><b>고2 영어</b><span>배부 예시</span></figcaption>
+          <table aria-label="영어 네 명의 배부 예시">
+            <thead><tr><th scope="col">배부 번호</th><th scope="col">다시 풀 문제</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">01</th><td>8번 · 18번</td></tr>
+              <tr><th scope="row">02</th><td>8번 · 13번</td></tr>
+              <tr><th scope="row">03</th><td>18번</td></tr>
+              <tr><th scope="row">04</th><td>모두 정답</td></tr>
+            </tbody>
+          </table>
+          <p>3명에게 총 5문제 배부</p>
+        </figure>
+      </div>
+      <div id="pk-output" hidden>
+        <div id="pk-list"></div>
+        <div class="pk-actions">
+          <button type="button" id="pk-sample" class="btn" aria-haspopup="dialog" hidden>영어 예시 미리보기</button>
+          <button type="button" id="pk-open" class="btn" aria-haspopup="dialog" disabled>문제지 PDF 선택</button>
+          <button type="button" id="pk-print" class="link" disabled>배부표만 인쇄</button>
+          <input type="file" id="pk-file" accept="application/pdf,.pdf" autocomplete="off" hidden>
+        </div>
+        <p id="pk-status" role="status"></p>
+        <p id="pk-help" class="pk-footnote" hidden>인쇄 창이 열리지 않으면 이 주소를 Safari나 Chrome에서 열어 주세요.</p>
+        <p class="pk-footnote">PDF 한 개 60MB까지 · 한 번에 최대 25문항<br>복사와 배포가 허용된 자료만 사용하세요.</p>
+      </div>
+    </section>
+  </div>
+  <nav class="pk-more" aria-label="다른 도구">
+    <a href="worksheet.html">공통 재시험지 만들기</a>
+    <a href="omr.html">OMR 답안지 인쇄</a>
+    <a href="./?demo=followup#acdemo">두 시험의 오답 비교</a>
+  </nav>
+</main>
+<div id="pk-paper" aria-hidden="true"></div>
+</body>
+</html>

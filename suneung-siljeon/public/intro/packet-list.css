@@ -1,0 +1,33 @@
+.pk-review{font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pk-picks{display:grid;align-items:start}
+.pk-picks strong{display:block;font-size:17px;font-weight:710;color:var(--acc)}
+.pk-picks span{display:block;margin-top:7px;color:var(--ink2)}
+.pk-picks button{background:none;border:none;font:inherit;font-weight:630;color:var(--acc);cursor:pointer;min-height:44px;max-width:100%}
+.pk-picks button:disabled{cursor:default;color:var(--ink3)}
+.pk-picks button:enabled:hover{text-decoration:underline;text-underline-offset:4px}
+.pk-guide{margin-top:8px;color:var(--ink2)}
+.pk-review fieldset{margin-top:18px}
+.pk-review legend{font-size:15px;margin-bottom:6px;font-weight:660}
+.pk-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));column-gap:14px;
+  max-height:280px;overflow:auto;border-block:1px solid var(--line)}
+.pk-checks label{display:flex;align-items:center;gap:7px;min-width:0;min-height:46px;padding:4px;cursor:pointer}
+.pk-checks input{accent-color:var(--acc);width:18px;height:18px;flex:none;cursor:inherit}
+.pk-checks b{font-weight:650}
+.pk-checks span{font-size:14px;color:var(--ink2)}
+.pk-checks input:checked+b{color:var(--acc)}
+.pk-checks label:has(:disabled){cursor:default;color:var(--ink3)}
+.pk-checks label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:-2px}
+@media(hover:hover){.pk-checks label:has(:enabled):hover{background:var(--soft)}}
+.pk-seats{margin-top:20px;max-height:330px;overflow:auto;border-top:1.5px solid var(--ink)}
+.pk-seats table{width:100%;table-layout:fixed;border-spacing:0;text-align:left}
+.pk-seats :is(th,td){padding:9px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+.pk-seats th{font-weight:650}
+.pk-seats thead th{position:sticky;top:0;background:var(--soft);font-size:14px;color:var(--ink2)}
+.pk-seats th:first-child{width:102px}
+.pk-seats .pk-none{color:var(--ink3);font-size:14px}
+@media(min-width:271px){
+  .pk-picks>*{grid-area:1/1}
+  .pk-picks strong{padding-right:72px}
+  .pk-picks button{justify-self:end;margin-top:-9px}
+}
+@media(max-width:270px){.pk-seats th:first-child{width:38%}}

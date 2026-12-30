@@ -27,7 +27,8 @@ export function mountDemoPacket(root, demo, data) {
       <th scope="row">${esc(roster[seat - 1].name)}</th><td>${numbers.join(', ')}번</td></tr>`).join('')}</tbody></table>
     <p>${questions.join('·')}번 모두 정답 ${correct}명 · 미제출 ${missing}명</p>
     <div class="acpacket-actions"><button type="button" id="acdemo-packet-open" class="btn pri" aria-haspopup="dialog">개인 복습지 미리보기</button>
-      <a href="/handouts/english-review.pdf" target="_blank" rel="noopener noreferrer">원문 PDF 보기<span class="vh"> (새 창)</span></a></div>
+      <a href="/handouts/english-review.pdf" target="_blank" rel="noopener noreferrer">원문 PDF 보기<span class="vh"> (새 창)</span></a>
+      <a href="/packets.html">우리 반 자료로 만들기</a></div>
     <p class="acpacket-status" role="status"></p>
     <p>위치표를 저장해 두면 같은 PDF에서 문항 범위를 한 번만 고르면 됩니다.</p>`;
   root.prepend(section);

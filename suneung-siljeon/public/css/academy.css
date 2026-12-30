@@ -521,7 +521,7 @@
 #acdemo-packet p{margin:7px 0 0}
 .acpacket-actions{margin-top:14px}
 .acpacket-actions :is(button,a){min-height:44px;white-space:normal;max-width:100%}
-.acpacket-actions a{display:inline-flex;align-items:center;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:var(--ink2)}
+.acpacket-actions a{display:inline-flex;align-items:center;min-height:44px;min-width:0;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:var(--ink2)}
 #acdemo-packet .acpacket-status{color:var(--ink);font-weight:500}
 #acdemo-packet .acpacket-status:empty{display:none}
 @media(max-width:480px){

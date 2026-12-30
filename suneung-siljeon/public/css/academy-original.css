@@ -11,6 +11,10 @@
 #aco-save textarea,#aco-box textarea{min-width:0;font-size:16px;resize:vertical}
 #aco-box .aco-confirm{display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:12px 0;font-size:15px;color:var(--ink)}
 #aco-box .aco-confirm input{min-height:0;width:18px;height:18px;flex-shrink:0;margin:2px 0 0;accent-color:var(--accbtn,var(--acc))}
+#aco-box .aco-order{margin:0;min-height:44px;padding:5px 0;box-sizing:border-box;word-break:keep-all}
+#aco-box .aco-order input{padding:0}
+#aco-box .aco-order input:disabled+span{color:var(--ink2)}
+#aco-box #aco-order-note:not([hidden]){display:block;margin-top:4px;font-size:14px;line-height:1.5}
 #aco-box .aco-window{overflow:auto;max-height:min(42vh,26em);margin-top:8px}
 #aco-box table{display:table;width:100%;table-layout:fixed}
 #aco-box :is(th,td){padding:8px 5px;text-align:center;white-space:normal;overflow-wrap:anywhere}

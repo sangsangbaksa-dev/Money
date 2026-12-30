@@ -12,7 +12,7 @@ const positions = {
   checksum: '37d79c874903246faa458c5027608f29eaa540e628cdef1ccc311f8defe4bfc6'
 };
 
-export async function openPacketExample(personal, current) {
+export async function openPacketExample(personal, current, selectedOnly = false) {
   if (!current()) return;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 15000);
@@ -26,7 +26,10 @@ export async function openPacketExample(personal, current) {
     if (!response.ok) throw Error();
     const buf = await response.arrayBuffer();
     if (!current() || stop.signal.aborted) return;
-    const questions = positions.rows.map(({ number, page }) => ({ number, page }));
+    const selected = selectedOnly && new Set(personal.flatMap(row => row.numbers));
+    const questions = positions.rows.filter(row => !selected || selected.has(row.number))
+      .map(({ number, page }) => ({ number, page }));
+    if (selected && (!questions.length || questions.length !== selected.size)) throw Error();
     return openClipSheet({
       mode: 'class', questions, personal, current, paper: { kind: 'pdf', buf },
       example: new Blob([JSON.stringify(positions)], { type: 'application/json' })
