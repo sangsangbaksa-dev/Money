@@ -2,7 +2,7 @@ import { clipFinder } from './clip-find.js';
 import { clipSurface } from './clip-surface.js';
 import { clipDialog } from './clip-ui.js';
 import { regionPicker } from './clip-select.js';
-import { clipTransfer } from './clip-transfer.js';
+import { clipActions } from './clip-batch.js';
 import { clipBasket } from './clip-basket.js';
 import { readClipPdf, clipJpeg, clipPage, ClipError } from './clip-document.js';
 
@@ -11,7 +11,7 @@ const parse = text => /^\d{1,5}$/.test(text.trim()) ? Number(text) : NaN;
 const destroy = task => { try { task?.destroy().catch(() => {}); } catch {} };
 
 // 연결된 시험은 원문 번호와 쪽만 사용합니다. 답·점수·이름은 편집기로 가져오지 않습니다.
-export function openClipSheet({ mode = 'study', questions = [], paper, file, personal, example, current = () => true } = {}) {
+export function openClipSheet({ mode = 'study', questions = [], paper, file, personal, personalFirst = false, example, current = () => true } = {}) {
   if (!['study', 'class'].includes(mode) || !Array.isArray(questions) || questions.length > 25 ||
       (mode === 'class' && !questions.length) || questions.some(q => !integer(q?.number, 9999) ||
         (q.page != null && !integer(q.page, 99999))) || new Set(questions.map(q => q.number)).size !== questions.length) {
@@ -42,7 +42,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
     el('note').hidden = !text;
   }
   function show(screen) {
-    for (const key of ['gate', 'edit', 'output', 'leave']) el(key).hidden = screen !== key;
+    for (const key of ['gate', 'edit', 'proof', 'output', 'leave']) el(key).hidden = screen !== key;
     el('close').hidden = screen === 'leave';
     state = screen;
     message('');
@@ -69,6 +69,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
     clean.abort();
     stop();
     disposePreview();
+    actions.dispose();
     basket.dispose();
     const doc = book;
     book = paper = file = null;
@@ -87,7 +88,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
   function askToClose() {
     if (state === 'leave') { stay(); return; }
     stop();
-    if (basket.empty() && (!picker.value() || picker.suggested())) { close(); return; }
+    if (state !== 'proof' && basket.empty() && (!picker.value() || picker.suggested())) { close(); return; }
     last = state;
     leaving = document.activeElement;
     show('leave');
@@ -153,7 +154,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       if (source && mode === 'class' && example) {
         const map = example;
         example = null;
-        if (await transfer(map) && live() && basket.ready()) await review(true);
+        if (await actions.run(map) && live() && basket.ready()) await review(true);
         else if (live() && state === 'edit' && !pending) el('map').open = true;
         return;
       }
@@ -204,7 +205,8 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
     message('');
     if (wanted) offer(n);
   }
-  const transfer = clipTransfer(el, basket, {
+  const actions = clipActions(el, basket, {
+    finder, page: () => page, pages, show, reviewing: () => live() && state === 'proof',
     book: () => book, begin, complete, available: () => live() && state === 'edit' && !pending,
     valid: job => live() && pending === job && state === 'edit',
     picker, chooseMissing: fixed ? select : null
@@ -242,7 +244,8 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
       if (!live() || job !== pending) return;
       show('output');
       preview = composeCuts(el('preview'), basket.ordered(), {
-        mode, example: sample, personal: mode === 'class' ? personal : undefined, current: () => live() && state === 'output'
+        mode, example: sample, personalFirst, personal: mode === 'class' ? personal : undefined,
+        current: () => live() && state === 'output'
       });
       el('back').focus({ preventScroll: true });
     } catch (e) {
@@ -262,7 +265,7 @@ export function openClipSheet({ mode = 'study', questions = [], paper, file, per
   el('stay').onclick = stay;
   el('end').onclick = close;
   el('stop').onclick = stop;
-  dialog.oncancel = e => { e.preventDefault(); askToClose(); };
+  dialog.oncancel = e => { e.preventDefault(); state === 'proof' ? actions.back() : askToClose(); };
   dialog.onclose = close;
   const first = questions[0];
   const read = source => draw(first?.page || 1, first?.number, source);

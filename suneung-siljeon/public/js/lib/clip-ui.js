@@ -50,6 +50,14 @@ export function clipDialog(mode, fixed) {
           <button type="button" id="clip-add" class="clip-primary" disabled>선택 영역 담기</button>
         </div>
         <p class="clip-detail" id="clip-search-hint"></p>
+        ${fixed ? '<button type="button" id="clip-many" class="clip-link" hidden></button>' : `
+          <details id="clip-batch">
+            <summary>여러 번호로 찾기</summary>
+            <label for="clip-numbers">찾을 원문 번호</label>
+            <textarea id="clip-numbers" rows="2" placeholder="예) 2, 5, 8-10" autocomplete="off" spellcheck="false" aria-describedby="clip-many-status"></textarea>
+            <button type="button" id="clip-many">문제 범위 찾기</button>
+          </details>`}
+        <p id="clip-many-status" role="status"></p>
         <p class="clip-detail">이름과 정답은 제외하세요. 지문과 문제가 떨어져 있으면 같은 번호로 각각 담으세요.</p>
         <div class="clip-index">
           <h3 id="clip-count" aria-live="polite"></h3>
@@ -73,6 +81,7 @@ export function clipDialog(mode, fixed) {
         </div>
       </aside>
     </section>
+    <section id="clip-proof" hidden></section>
     <section id="clip-output" hidden>
       <button type="button" id="clip-back">문제 다시 고르기</button>
       <div id="clip-preview"></div>

@@ -1,12 +1,14 @@
 // 유형 비교와 별개로 교사가 직접 확인한 두 시험의 같은 원문만 대조합니다.
 import { $, esc } from '../core/util.js';
 import { mendExam, nameLabels } from '../domain/academy.js';
+import { watchSubmissions } from '../domain/academy-personal.js';
 import { compareOriginal, originalKey, originalMap, originalPairError } from '../lib/academy-original.js';
 import { heldSeats, printMark } from './academy-slips.js';
 import { wireOriginalPrint } from './academy-original-print.js';
+import { wireOriginalClip } from './academy-original-clip.js';
 
 let session = 0;
-globalThis.addEventListener?.('md-user', () => {
+for (const event of ['md-user', 'md-wipe']) globalThis.addEventListener?.(event, () => {
   session++;
   $('#aco-box')?.replaceChildren();
   $('#aco-save')?.remove();
@@ -83,7 +85,11 @@ function report(box, ctx, pairs, current) {
       }).join('');
     };
   });
-  if (safe.length) wireOriginalPrint($('.aco-output', box), { ...ctx, pairs, rows: safe, current });
+  if (safe.length) {
+    const anchor = $('.aco-output', box), options = { ...ctx, pairs, rows: safe, current };
+    wireOriginalPrint(anchor, options);
+    wireOriginalClip({ ...options, anchor });
+  }
 }
 
 const mapHtml = pairs => `<div class="aco-window" tabindex="0" role="region" aria-label="번호 대조표">
@@ -121,6 +127,13 @@ export function wireOriginal(box, { st, results, first: a, next: b, dates, selec
     const live = () => run === turn && session === epoch && input.isConnected && selected() && raw === input.value;
     const { error, pairs, mark } = originalMap(first, next, raw);
     if (error) { status.textContent = error; return; }
+    // 번호를 대조한 뒤 답안·시험 설정·동명이인 구별 기준이 바뀌면 예전 배부 번호를 쓰지 않습니다.
+    const examKey = () => JSON.stringify([a, b].map(x => [x.id, x.org_id, x.class_id, x.subject, x.title,
+      x.exam_date, x.n, x.choices, x.answers, x.points, x.tags]));
+    const key = examKey(), contacts = st.map(s => s.parent_contact);
+    const before = watchSubmissions(st, results[first.id]), after = watchSubmissions(st, results[next.id]);
+    const fresh = () => key === examKey() && contacts.every((v, i) => v === st[i]?.parent_contact) &&
+      before(results[first.id]) && after(results[next.id]);
     if (mark) {
       let expected;
       try { expected = await printMark(originalKey(first, next, pairs)); }
@@ -139,7 +152,7 @@ export function wireOriginal(box, { st, results, first: a, next: b, dates, selec
     confirm.onchange = () => {
       output.replaceChildren();
       if (!live()) { reset(); return; }
-      if (confirm.checked) report(output, ctx, pairs, () => live() && confirm.isConnected && confirm.checked);
+      if (confirm.checked) report(output, { ...ctx, fresh }, pairs, () => live() && confirm.isConnected && confirm.checked);
     };
   };
 }

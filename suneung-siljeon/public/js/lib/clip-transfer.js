@@ -2,7 +2,7 @@ import { clipJpeg, clipPage, ClipError } from './clip-document.js';
 import { makeClipMap, readClipMap } from './clip-map.js';
 
 // 쪽은 한 장씩만 그립니다. 인쇄 순서와 한 문항에 여러 부분을 담은 순서는 바꾸지 않습니다.
-async function collect(book, plan, job, valid) {
+export async function collect(book, plan, job, valid) {
   const pages = new Map(), batch = Array(plan.rows.length);
   plan.rows.forEach((row, i) => {
     if (!pages.has(row.page)) pages.set(row.page, []);
@@ -94,5 +94,5 @@ export function clipTransfer(el, basket, { book, begin, complete, available, val
     file.value = '';
     if (chosen) run(chosen);
   };
-  return run;
+  return { run, received };
 }

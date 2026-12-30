@@ -25,7 +25,7 @@ async function load(cuts) {
 }
 
 let release;
-export function composeCuts(host, cuts, { mode, current, personal, example = false }) {
+export function composeCuts(host, cuts, { mode, current, personal, example = false, personalFirst = false }) {
   release?.();
   const dialog = host.closest('dialog');
   const view = element('div', 'clip-print-view'), root = element('div', 'clip-print-root');
@@ -158,7 +158,7 @@ export function composeCuts(host, cuts, { mode, current, personal, example = fal
         print.disabled = false;
       } catch { if (version === revision && mounted()) fail(); }
     }
-    settings = printSettings(view, groups, mode === 'class' ? personal : null, redraw, example);
+    settings = printSettings(view, groups, mode === 'class' ? personal : null, redraw, example || personalFirst);
     settings.apply();
   }).catch(() => { if (mounted()) fail(); });
   return dispose;

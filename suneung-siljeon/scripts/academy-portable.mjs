@@ -15,6 +15,7 @@ const offline = {
   // 파일로 여는 체험에는 원문과 6명분 출력 예시를 별도 PDF로 제공합니다.
   'views/academy-demo-packet': 'export const mountDemoPacket=()=>{};',
   'views/academy-clip': 'export const wireAcademyClip=()=>{};',
+  'views/academy-original-clip': 'export const wireOriginalClip=()=>{};',
 };
 
 // 공개 화면의 구조가 달라지면 외부 동작이 남은 파일을 만들지 않고 멈춥니다.

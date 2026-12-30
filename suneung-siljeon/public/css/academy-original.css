@@ -43,3 +43,17 @@
   .aco-paper tr>:first-child{width:19mm}
   .aco-paper tr>:last-child{width:16mm}
 }
+
+/* 같은 문제를 다시 틀린 학생만 받는 원문 복습지 */
+#aco-box .aco-clip-panel{margin-top:14px;border-top:1px solid var(--line);padding:14px 0 4px;word-break:keep-all}
+#aco-box .aco-clip-panel h4{margin:0;font-size:16px}
+#aco-box .aco-clip-panel fieldset{margin:0;padding:0;min-inline-size:0;border:0}
+#aco-box .aco-clip-panel legend{font-size:14px;padding:0;margin-bottom:6px}
+#aco-box .aco-clip-panel fieldset div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(max(74px,4em),100%),1fr));gap:0 6px;max-height:222px;padding-inline:3px;overflow:auto;border-block:1px solid var(--line)}
+#aco-box .aco-clip-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 10px}
+#aco-box #aco-clip-clear:disabled{color:var(--ink3)}
+#aco-box .aco-clip-panel label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;cursor:pointer}
+#aco-box .aco-clip-panel input{width:18px;height:18px;min-height:0;margin:0;flex-shrink:0;accent-color:var(--accbtn,var(--acc))}
+#aco-box .aco-clip-panel button{max-width:100%;white-space:normal;min-height:44px}
+#aco-box .aco-clip-panel [role=status]:empty{display:none}
+@media(max-width:520px){#aco-clip{width:100%}}

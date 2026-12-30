@@ -31,7 +31,7 @@ function field(box, id, label, items) {
 }
 
 // 현재 묶음 외에는 그림을 배치하지 않는다. 배부 번호가 실제로 연속한다고 가정하지 않는다.
-export function printSettings(view, groups, personal, changed, example) {
+export function printSettings(view, groups, personal, changed, personalFirst) {
   const rows = verify(personal, groups), batch = 10;
   const box = document.createElement('fieldset');
   box.className = 'clip-print-settings';
@@ -84,8 +84,8 @@ export function printSettings(view, groups, personal, changed, example) {
     recipients.append('틀린 문제만 모았습니다. 채점할 때는 공통 재시험지를 사용하세요.');
     changed({ compact, selected });
   }
-  // 예시 반에서 개인 복습지 미리보기를 직접 누른 경우에만 시작할 때 묶음을 펼칩니다.
-  if (kind && example) {
+  // 개인별 복습을 직접 선택한 경우만 묶음을 펼칩니다.
+  if (kind && personalFirst) {
     kind.value = 'personal';
     scope.value = 'batch';
     margin.value = 'compact';

@@ -64,11 +64,22 @@ body.clip-active{overflow:hidden}
 #clip-sheet .clip-work{align-self:start;min-width:0;padding:var(--cs-pad)}
 #clip-sheet .clip-choice{flex-wrap:wrap}
 #clip-sheet .clip-choice label{flex-basis:auto;font-size:14px;color:var(--ink2);font-weight:600}
-#clip-sheet #clip-question{width:100%;flex:1 1 86px;max-width:100%;padding:8px}
+#clip-sheet #clip-question{width:100%;flex:1 1 66px;max-width:100%;padding:8px}
 #clip-sheet #clip-add{width:100%;min-height:45px;padding:9px 10px}
 #clip-sheet #clip-find{padding-inline:10px;color:var(--cs-link)}
 #clip-sheet #clip-search-hint:empty{display:none}
 #clip-sheet .clip-work .clip-detail{font-size:14px;color:var(--ink2);margin-top:12px}
+#clip-sheet #clip-many{width:100%;margin-top:8px;color:var(--cs-link);font-size:14px}
+#clip-batch{margin-top:12px;padding:0;border:0;border-top:1px solid var(--line);font-size:14px}
+#clip-batch summary{padding-block:10px;font-size:15px;color:var(--cs-link);cursor:pointer;font-weight:600}
+#clip-batch summary:focus-visible{outline:3px solid #557dff;outline-offset:1px}
+#clip-batch label{display:block;margin:0 0 5px;font-weight:600;color:var(--ink2)}
+#clip-sheet #clip-numbers{display:block;width:100%;min-height:44px;max-height:12em;resize:vertical;text-align:left;
+  padding:8px 10px;margin:0;background:var(--cs-paper);color:inherit;border:1px solid var(--line);border-radius:8px;
+  font:inherit;font-size:16px;line-height:1.45;letter-spacing:normal}
+#clip-sheet #clip-numbers:focus-visible{outline:3px solid #557dff;outline-offset:2px}
+#clip-sheet #clip-many-status:not(:empty){color:var(--cs-link);font-size:14px;margin-top:8px;scroll-margin-block:84px 120px}
+#clip-sheet #clip-many-status[data-error]:not(:empty){color:var(--bad,var(--red,#bb3440))}
 #clip-sheet .clip-index{margin-top:20px;min-height:46px;border-top:1px solid var(--line);justify-content:space-between}
 #clip-sheet #clip-count{font-size:16px}
 #clip-list{max-height:min(36vh,450px);overflow:auto}
@@ -79,7 +90,7 @@ body.clip-active{overflow:hidden}
 #clip-map summary{padding:11px 0;font-weight:600;cursor:pointer;color:var(--cs-link)}
 #clip-map summary:focus-visible{outline:3px solid #557dff;outline-offset:1px}
 #clip-map>div{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}
-#clip-sheet #clip-map button{flex:1;font-size:14px;white-space:nowrap;padding-inline:8px}
+#clip-sheet #clip-map button{flex:1 1 94px;font-size:14px;white-space:normal;padding-inline:8px}
 #clip-sheet #clip-map p:not(:empty){padding-bottom:4px}
 #clip-sheet #clip-map-status:not(:empty){scroll-margin-bottom:115px;padding-block:8px;color:var(--cs-link);font-weight:600}
 #clip-sheet #clip-map-status[data-error]{color:var(--bad,var(--red,#bb3440))}
@@ -114,9 +125,71 @@ body.clip-active{overflow:hidden}
   #clip-actions span{flex:1 1 115px;font-size:13px}
   #clip-sheet .clip-link{font-size:14px}
 }
-@media(max-width:390px){
+@media(max-width:390px),(min-width:761px) and (max-width:1070px){
   #clip-sheet .clip-choice:has(select) label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:390px){
   #clip-sheet #clip-zoom{font-size:13px;line-height:1.25}
   #clip-sheet .clip-paging div{gap:2px}
 }
+@media(max-width:300px){
+  #clip-sheet .clip-paging,#clip-sheet .clip-hints{flex-wrap:wrap}
+  #clip-sheet .clip-paging div{order:-1;flex:1 0 100%;justify-content:center}
+  #clip-sheet .clip-hints>:first-child{flex:1 0 100%}
+  #clip-sheet #clip-zoom{flex:auto}
+  #clip-sheet #clip-find{flex-grow:1}
+}
 @media(min-width:761px) and (max-height:670px){#clip-scroll{max-height:56dvh}#clip-list{max-height:22dvh}}
+
+/* 예상 범위 검토. 기존 편집 화면의 버튼과 다른 문항의 선택은 건드리지 않는다. */
+#clip-proof{padding:0}
+#clip-proof .cp-main{max-width:880px;margin:0 auto;min-width:0}
+#clip-proof .cp-intro{padding:18px var(--cs-pad) 14px}
+#clip-proof .cp-intro h3[tabindex="-1"]:focus{outline:none}
+#clip-proof .cp-intro p{font-size:15px;margin-top:6px;line-height:1.55}
+#clip-proof .cp-intro .cp-limits{font-size:14px;color:var(--ink2,var(--muted,inherit))}
+#clip-proof .cp-intro .cp-skipped{font-size:14px;font-weight:650}
+#clip-proof .cp-list{list-style:none;margin:0 var(--cs-pad);padding:0}
+#clip-proof .cp-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;
+  padding:12px 0 18px;border-top:1px solid var(--line,#c2cbe0);min-width:0
+}
+#clip-proof .cp-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;line-height:1.35}
+#clip-proof .cp-meta b{font-size:17px}
+#clip-proof .cp-meta span{font-size:14px;color:var(--ink2,var(--muted,inherit))}
+#clip-proof .cp-meta,#clip-proof .cp-actions{font-variant-numeric:tabular-nums}
+#clip-proof .cp-zoom{min-width:52px;min-height:44px;padding:6px 8px;font-size:14px}
+#clip-proof .cp-window{
+  grid-column:1/-1;grid-row:2;position:relative;min-width:0;max-height:54vh;max-height:54dvh;
+  overflow:auto;overscroll-behavior-inline:contain;background:#fff;
+  border:1px solid var(--line,#c2cbe0);border-radius:6px;touch-action:pan-x pan-y pinch-zoom
+}
+#clip-proof .cp-window img{display:block;width:auto;max-width:100%;height:auto;max-height:51vh;max-height:51dvh;object-fit:contain;margin:6px auto;filter:none}
+#clip-proof .cp-window.cp-wide img{width:175%;max-width:none;max-height:none}
+#clip-proof .cp-window:focus-visible{outline:3px solid #557dff;outline-offset:2px}
+#clip-proof .cp-error{grid-column:1/-1;grid-row:2;font-size:14px;color:var(--bad,#b32034)}
+#clip-proof .cp-check{
+  grid-row:1;grid-column:3;display:inline-flex;align-items:center;gap:7px;
+  min-height:44px;cursor:pointer;font-size:15px;font-weight:600;white-space:nowrap
+}
+#clip-proof .cp-check input[type=checkbox]{
+  appearance:auto;position:static;width:21px;height:21px;min-height:21px;flex:none;
+  accent-color:var(--accbtn,#214de8);margin:0;padding:0;border-radius:4px
+}
+#clip-proof .cp-row:has(input:checked) .cp-window{border-color:var(--cs-link);box-shadow:0 0 0 1px var(--cs-link)}
+#clip-proof .cp-row:has(input:checked) .cp-check{color:var(--cs-link)}
+#clip-proof :is(button,input,.cp-window){scroll-margin-block:84px}
+#clip-proof .cp-actions{
+  position:sticky;bottom:0;z-index:2;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;
+  padding:12px var(--cs-pad) max(12px,env(safe-area-inset-bottom));background:var(--cs-paper);
+  border-top:1px solid var(--line,#c2cbe0)
+}
+#clip-proof .cp-actions button{min-height:46px;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:420px){
+  #clip-proof .cp-intro{padding-block:14px}
+  #clip-proof .cp-row{gap:8px;padding-block:8px 12px}
+  #clip-proof .cp-meta{gap:0 5px}
+  #clip-proof .cp-actions{gap:6px}
+  #clip-proof .cp-actions button{padding-inline:10px}
+  #clip-proof #clip-proof-add{flex:1 1 auto}
+}

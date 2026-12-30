@@ -21,6 +21,11 @@ export function clipBasket(dialog, questions, { changed, label }) {
     at('count').textContent = predefined ? done + ' / ' + fixed.length + '문제' : '담은 문제 ' + done + '개';
     at('restore').hidden = !removed;
     at('review').disabled = !ready();
+    if (predefined) {
+      at('many').hidden = todo.length < 2;
+      at('many').textContent = '남은 ' + todo.length + '문제 같이 찾기';
+    }
+    at('many-status').textContent = '';
     at('map-save').disabled = !items.length;
     at('map-status').textContent = '';
     at('todo').textContent = todo.length ? '남은 문제 ' + todo.slice(0, 4).join(', ') + '번' + (todo.length > 4 ? ' 외 ' + (todo.length - 4) + '개' : '')
