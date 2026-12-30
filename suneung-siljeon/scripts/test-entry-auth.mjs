@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { entryDocument } from '../hosting/pack.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../public/', import.meta.url));
@@ -97,6 +99,9 @@ const check = (label, route, options, run) => test(label, async () => {
       if (pathname === '/js/config.js') return r.fulfill(script(config));
       const file = path.resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
       if (!file.startsWith(root) || !/\.(html|css|js)$/.test(file)) return r.abort();
+      if (pathname === '/' && options.build) return r.fulfill({
+        contentType: 'text/html', body: entryDocument(readFileSync(file, 'utf8'), options.build)
+      });
       return r.fulfill({ path: file });
     });
     const p = await ctx.newPage();
@@ -133,9 +138,12 @@ check('저장된 로그인 확인 전후에 홈을 통째로 숨기지 않음', 
   assert.equal(await p.locator('#app.enter').count(), 0);
 });
 
-check('느린 로그인에서도 메뉴와 배경이 바뀌지 않고 간편 로그인 추가 시 입력칸이 고정됨', '?auth=login#home', { motion: true }, async p => {
+check('느린 로그인에서도 메뉴와 배경이 바뀌지 않고 간편 로그인 추가 시 입력칸이 고정됨', '?auth=login#home', { motion: true, build: 'web' }, async p => {
   p.setDefaultTimeout(15000);
-  for (const [width, colorScheme, preference] of [[360, 'light', 'dark'], [768, 'dark', 'light'], [1280, 'light', 'auto']]) {
+  for (const [width, colorScheme, preference, route] of [
+    [360, 'light', 'dark', '?auth=login#home'], [768, 'dark', 'light', '#account'], [1280, 'light', 'auto', '#setup'],
+    [360, 'dark', 'auto', '?practice=kor#setup'], [768, 'light', 'auto', '#workbook']
+  ]) {
     await p.setViewportSize({ width, height: 850 });
     await p.emulateMedia({ colorScheme });
     await p.evaluate(t => localStorage.setItem('md.theme', JSON.stringify(t)), preference);
@@ -147,7 +155,9 @@ check('느린 로그인에서도 메뉴와 배경이 바뀌지 않고 간편 로
       await social;
       await route.fulfill({ json: { external: { google: true, kakao: true } }, headers: { 'Access-Control-Allow-Origin': base } });
     }, { times: 1 });
-    await p.goto(base + '/?auth=login&width=' + width + '#home', { waitUntil: 'commit' });
+    const target = new URL('/' + route, base);
+    target.searchParams.set('width', width);
+    await p.goto(target.href, { waitUntil: 'commit' });
     try {
       await p.locator('#boot .access-name').waitFor();
       const header = await p.locator('#boot .access-name').boundingBox();
@@ -167,6 +177,19 @@ check('느린 로그인에서도 메뉴와 배경이 바뀌지 않고 간편 로
       assert.ok(Math.abs((await email.boundingBox()).y - position.y) <= 1, width + 'px');
     } finally { release(); show(); }
   }
+});
+for (const [build, route] of [['web', '#welcome'], ['netlify', '#acdemo'], ['preview', '#setup']]) {
+  check(build + ' ' + route + '에서 로그인 로고를 미리 노출하지 않음', route, { build }, async p => {
+    assert.equal(await p.locator('html[data-auth-start]').count(), 0);
+  });
+}
+check('같은 기기의 학생이 다시 들어오면 시험 설정이 바로 열림', '#home', {
+  build: 'web', cached: 'student', session: 'student'
+}, async p => {
+  await p.waitForFunction(() => 'md.owner' in localStorage);
+  await p.goto(base + '/?practice=kor#setup');
+  await view(p, 'setup');
+  assert.equal(await p.locator('html[data-auth-start]').count(), 0);
 });
 async function submit(p, signup = false, address = email) {
   await p.fill('#auth [name=email]', address);

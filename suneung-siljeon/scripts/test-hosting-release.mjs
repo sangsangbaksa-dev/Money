@@ -27,7 +27,7 @@ for(const key of [anonymous('anon'),['sb','publishable','placeholder-only'].join
   assert.equal(config.PORTAL_URL,'');
   assert.equal(config.PRICE_LABEL,'');
 }
-for (const name of ['index.html','intro.html','academy.html','2028.html','practice.html','privacy.html',
+for (const name of ['index.html','intro.html','academy.html','2028.html','practice.html','paper-trial.html','privacy.html',
   'terms.html','js/lib/qr.js','js/lib/sharecard.js','js/core/origin-move.js','intro/plan.js','intro/plan-image.js',
   'intro/plan.css','intro/omr-sheet.js','sitemap.xml','robots.txt']) {
   const value=local(name,await source('public/'+name));

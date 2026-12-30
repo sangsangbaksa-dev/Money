@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>학원 도입 실측표 · 수능실전 운영자용</title>
+<link rel="stylesheet" href="academy-pilot-check.css">
+<script defer src="academy-pilot-check.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="identity"><b>수능실전</b> 학원 운영</div>
+    <nav aria-label="실측표 도구">
+      <a href="#decision">결과 보기</a>
+      <button type="button" id="demo" disabled>가상 예시</button>
+      <button type="button" id="print" disabled>결과 인쇄</button>
+    </nav>
+  </header>
+  <div class="heading">
+    <h1>학원 도입 실측표</h1><span id="mode">직접 입력</span>
+  </div>
+  <p id="inactive" role="alert">계산을 시작하려면 같은 폴더에 있는 JS 파일과 브라우저의 자바스크립트 설정을 확인하세요.</p>
+  <p id="hint">가상 답안지 3장씩 두 차례 진행한 결과를 입력하세요. 확인하지 못한 값은 비워 둡니다.</p>
+  <p class="paper" id="method">가상 답안지 3장씩 두 묶음을 비교했습니다. 단축 시간은 평소 합계에서 수능실전 합계와 첫 설정·연습 시간을 뺀 값입니다.</p>
+  <div class="layout">
+    <form id="record" autocomplete="off" novalidate>
+      <fieldset>
+        <legend>채점 정확성</legend>
+        <div class="row">
+          <label for="errors">검수 후 남은 오류</label>
+          <div class="number"><input id="errors" inputmode="numeric" aria-describedby="accuracy-note"><span>건</span></div>
+        </div>
+        <p id="accuracy-note">두 묶음에서 학생과 답안지의 연결 오류, 답이나 점수 불일치, 누락을 합산합니다. 모두 확인해 이상이 없으면 0을 입력하세요.</p>
+      </fieldset>
+      <fieldset>
+        <legend>채점에 걸린 시간</legend>
+        <p class="explain"><a href="academy-week.html" target="_blank" rel="noopener">선생님 기록지</a>에서 준비·채점·상담의 합계를 옮기세요. 다시 찍고 수정한 시간도 포함합니다.</p>
+        <div class="row">
+          <label for="goal">사전에 정한 최소 단축 시간</label>
+          <div class="number"><input id="goal" inputmode="numeric"><span>초</span></div>
+        </div>
+        <div class="row">
+          <label for="setup">첫 설정과 연습</label>
+          <div class="number"><input id="setup" inputmode="numeric"><span>초</span></div>
+        </div>
+        <div class="runs">
+          <section aria-labelledby="run-a">
+            <h2 id="run-a">A 묶음 <small>평소 방식 먼저</small></h2>
+            <div class="row">
+              <label for="oldA"><span class="sr">A 묶음 </span>평소</label>
+              <div class="number"><input id="oldA" inputmode="numeric"><span>초</span></div>
+            </div>
+            <div class="row">
+              <label for="newA"><span class="sr">A 묶음 </span>수능실전</label>
+              <div class="number"><input id="newA" inputmode="numeric"><span>초</span></div>
+            </div>
+            <div class="subtotal">차이 <strong id="diffA">미측정</strong></div>
+          </section>
+          <section aria-labelledby="run-b">
+            <h2 id="run-b">B 묶음 <small>수능실전 먼저</small></h2>
+            <div class="row">
+              <label for="newB"><span class="sr">B 묶음 </span>수능실전</label>
+              <div class="number"><input id="newB" inputmode="numeric"><span>초</span></div>
+            </div>
+            <div class="row">
+              <label for="oldB"><span class="sr">B 묶음 </span>평소</label>
+              <div class="number"><input id="oldB" inputmode="numeric"><span>초</span></div>
+            </div>
+            <div class="subtotal">차이 <strong id="diffB">미측정</strong></div>
+          </section>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>다음 시험 계획</legend>
+        <div class="row">
+          <label for="solo">B 묶음 진행 방식</label>
+          <div><select id="solo"><option value="">미확인</option><option value="alone">교사 혼자 완료</option><option value="help">도움받거나 미완료</option></select></div>
+        </div>
+        <div class="row">
+          <label for="date">다음 시험일</label>
+          <div><input id="date" type="date"></div>
+        </div>
+        <div class="row">
+          <label for="step">수능실전을 다시 쓸 단계</label>
+          <div><select id="step">
+            <option value="">미정</option><option value="all">전 과정</option>
+            <option value="prepare">문항·답안지 준비</option><option value="grade">채점과 검수</option>
+            <option value="consult">상담 자료 준비</option><option value="none">사용 계획 없음</option>
+          </select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>한 달 예산과 비용</legend>
+        <p class="explain">예산 결정자가 답한 월 상한을 <a href="academy-economics.html" target="_blank" rel="noopener">한 달 손익표</a>의 이용료로 넣고, 유료 학원 1곳 기준으로 계산하세요. 월 상한이 바뀌면 기여이익을 다시 선택합니다.</p>
+        <div class="row">
+          <label for="cap">학원에서 쓸 수 있는 월 상한</label>
+          <div class="number"><input id="cap" inputmode="numeric"><span>원</span></div>
+        </div>
+        <div class="row">
+          <label for="minimum">손익표의 학원당 최소 가격</label>
+          <div class="number"><input id="minimum" inputmode="numeric"><span>원</span></div>
+        </div>
+        <div class="row">
+          <label for="profit">월 상한에서 학원당 기여이익</label>
+          <div><select id="profit">
+            <option value="">미확인</option><option value="positive">0원 초과</option>
+            <option value="zero">0원</option><option value="negative">0원 미만</option>
+          </select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="known"><span>지원 인건비와 수수료 등 비용을 확인하고 이 예산으로 손익을 계산했습니다.</span></label>
+      </fieldset>
+    </form>
+    <aside aria-labelledby="decision">
+      <h2 id="decision" tabindex="-1">검토 결과</h2>
+      <div role="status" aria-atomic="true">
+        <p id="result">입력 대기</p>
+        <p id="reason"></p>
+      </div>
+      <dl>
+        <div><dt>평소 합계</dt><dd id="usual">미측정</dd></div>
+        <div><dt>수능실전 합계</dt><dd id="trial">미측정</dd></div>
+        <div><dt>첫 설정과 연습</dt><dd id="practice">미측정</dd></div>
+        <div class="total"><dt>설정 시간 반영 후</dt><dd id="net">미측정</dd></div>
+      </dl>
+      <ol aria-label="단계별 판단">
+        <li>채점 정확성 <strong id="accuracy">미확인</strong></li>
+        <li>다시 사용할 조건 <strong id="reuse">대기</strong></li>
+        <li>가격 검토 <strong id="price">대기</strong></li>
+      </ol>
+      <button type="button" id="focus" hidden>확인할 항목으로</button>
+      <p class="fine">현재 시범 운영은 무료입니다. 예산과 사용 의향은 매출에 포함하지 않습니다.</p>
+    </aside>
+  </div>
+  <footer>입력한 값은 전송하거나 자동 저장하지 않습니다. 필요한 경우 창을 닫기 전에 인쇄하거나 PDF로 저장하세요.</footer>
+</main>
+</body>
+</html>

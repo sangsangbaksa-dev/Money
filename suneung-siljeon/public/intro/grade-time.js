@@ -67,6 +67,30 @@ export function fasterCheck({ students, exams, minutes, prep = 0 }) {
   return units(hand) > units((students * whole / 60 + +prep) * exams) ? whole : whole - 1;
 }
 
+// 학원 조건을 답하지 않아도 시간을 비교할 수 있다. 답과 다른 가정은 검토서에도 남긴다.
+function fitCaution(form, exams) {
+  const fit = form.ownerDocument.getElementById('fit-form');
+  if (!fit) return '';
+  const answers = Object.fromEntries(new FormData(fit));
+  const result = fitAnswer(answers);
+  const notes = result.show === 'no' ? [result.text] : [];
+  if (answers.twice && (answers.twice === 'y') !== (exams >= 2)) {
+    const answer = answers.twice === 'y' ? '월 2회 이상' : '월 2회 미만';
+    notes.push(answer + '으로 답했지만 월 ' + exams + '회로 계산했습니다. 시험 횟수를 확인하세요.');
+  }
+  return notes.join(' ');
+}
+
+function budgetIssue(v) {
+  if (v.prep === '') return ['prep', '시험당 추가 준비 시간을 입력하세요. 없으면 0을 넣으세요.'];
+  const rate = Number(v.hourly), costs = Number(v.expenses);
+  if (!Number.isInteger(rate) || rate < 1 || rate > 1000000)
+    return ['hourly', '시간당 인건비를 1~1,000,000원 사이의 정수로 입력하세요.'];
+  if (v.expenses === '' || !Number.isInteger(costs) || costs < 0 || costs > 100000000)
+    return ['expenses', '월 추가 비용을 0~100,000,000원 사이의 정수로 입력하세요.'];
+  return [];
+}
+
 // 세 장을 직접 잰 경우 합계를 그대로 나누고, 표시할 때만 한 장 평균을 반올림합니다.
 function renderReview(form, v, hand, photo) {
   const review = form.querySelector('[data-review]');
@@ -77,19 +101,27 @@ function renderReview(form, v, hand, photo) {
   const box = form.querySelector('[data-compare]');
   const value = review.querySelector('[data-value]');
   const help = form.querySelector('[data-budget-help]');
+  const fit = ready ? fitCaution(form, Number(v.exams)) : '';
+  const wantsBudget = v.hourly !== '' || v.expenses !== '';
+  const [invalid, issue] = ready && wantsBudget ? budgetIssue(v) : [];
+  const caution = [fit, wantsBudget && (fit || issue) ? '비용 비교를 보류했습니다.' : '', issue].filter(Boolean).join(' ');
+  const warning = review.querySelector('[data-caution]');
+  warning.textContent = caution;
+  warning.hidden = !caution;
+  if (invalid) {
+    form.elements[invalid].setAttribute('aria-invalid', 'true');
+    form.elements[invalid].setAttribute('aria-describedby', warning.id);
+  }
   let comparison = '';
   if (value && help) {
     const rate = Number(v.hourly), costs = Number(v.expenses);
-    if (!ready) help.textContent = '먼저 한 장 촬영·검수 시간을 입력하세요.';
-    else if (!Number.isInteger(rate) || rate < 1 || rate > 1000000) help.textContent = '시간당 인건비를 1~1,000,000원 사이의 정수로 입력하세요.';
-    else if (v.expenses === '' || !Number.isInteger(costs) || costs < 0 || costs > 100000000) help.textContent = '월 추가 비용을 0~100,000,000원 사이의 정수로 입력하세요.';
-    else {
+    help.textContent = ready ? '' : '먼저 채점 시간과 입력한 값을 확인하세요.';
+    if (ready && wantsBudget && !caution) {
       const net = Math.round((hand.total - photo.total) * rate / 60 - costs);
       const won = n => Math.abs(n).toLocaleString('ko-KR') + '원';
       const result = net > 0 ? '월 ' + won(net) + ' 상당의 시간 가치가 남습니다.' :
         net < 0 ? '월 ' + won(net) + ' 상당의 부담이 늘어납니다.' : '예상 비용 차이가 없습니다.';
       comparison = '시간당 ' + won(rate) + ', 월 추가 비용 ' + won(costs) + ' 기준으로 ' + result + ' 실제 인건비 절감액이나 서비스 가격은 아닙니다.';
-      help.textContent = '';
     }
     value.textContent = comparison;
     value.hidden = !comparison;
@@ -106,6 +138,7 @@ function renderReview(form, v, hand, photo) {
     review.querySelector(`[data-${key}]`).textContent = text;
   noteCopy(box, [
     review.querySelector('h3').textContent, plan, method,
+    ...(caution ? [caution] : []),
     `한 달 예상 · 직접 채점 ${duration(hand.total)} · 사진 채점 ${duration(photo.total)}`,
     difference(hand.total, photo.total),
     ...(comparison ? [comparison] : []),
@@ -133,7 +166,7 @@ function wirePrint(form) {
 // 탭을 옮겨 직접 채점하는 동안에도 경과 시간은 시작 시각을 기준으로 합니다.
 function wireClock(form, show, checkUpdate) {
   const button = form.querySelector('[data-clock]');
-  if (!button) return () => false;
+  if (!button) return { running: () => false };
   const basis = form.querySelector('[data-basis]'), field = form.elements.seconds;
   const demo = form.querySelector('.try');
   const clock = form.querySelector('[data-elapsed]'), cancel = form.querySelector('[data-cancel]');
@@ -143,14 +176,14 @@ function wireClock(form, show, checkUpdate) {
     const sec = Math.floor(elapsed());
     clock.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   };
-  const finish = keep => {
+  const finish = (keep, focus = true) => {
     if (keep) field.value = String(Number(elapsed().toFixed(1)));
     clearInterval(timer);
     start = null;
     basis.disabled = field.readOnly = demo.hidden = false;
     clock.hidden = cancel.hidden = true;
     button.textContent = '측정 시작';
-    button.focus();
+    if (focus) button.focus();
     show();
     checkUpdate?.();
   };
@@ -169,7 +202,10 @@ function wireClock(form, show, checkUpdate) {
     show();
   };
   cancel.onclick = () => finish(false);
-  return () => start !== null;
+  return {
+    running: () => start !== null,
+    cancelForDemo: () => { if (start !== null) finish(false, false); },
+  };
 }
 
 function noteCopy(box, text) {
@@ -243,7 +279,7 @@ export function wireGradeTime(form, checkUpdate) {
     }
     renderReview(form, v, r, c);
   };
-  const running = wireClock(form, show, checkUpdate);
+  const { running, cancelForDemo } = wireClock(form, show, checkUpdate);
   wirePrint(form);
   form.addEventListener('keydown', e => {
     if (e.repeat && !e.isComposing && e.key === 'Enter' && e.target.matches('button')) e.preventDefault();
@@ -256,13 +292,19 @@ export function wireGradeTime(form, checkUpdate) {
   form.addEventListener('submit', e => e.preventDefault());
   const doc = form.ownerDocument;
   if (doc) {
-    // 학원 소개 어디에서 예시 반을 열어도 같은 탭의 완성된 검토서로 돌아옵니다.
-    doc.addEventListener('click', e => {
+    const fit = doc.getElementById('fit-form');
+    fit?.addEventListener('change', show);
+    fit?.addEventListener('reset', () => queueMicrotask(show));
+    // 가상 체험을 여는 순간 재측정만 취소한다. 기존 입력으로 검토서가 복구된 뒤 복귀 여부를 정한다.
+    const openDemo = e => {
       const link = e.target.closest?.('a[href$="#acdemo"]');
-      if (!link || link.target || link.origin !== doc.location.origin) return;
-      if (!e.defaultPrevented && !e.button && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey)
+      if (!link || link.origin !== doc.location.origin || e.defaultPrevented || e.button > 1 || e.altKey) return;
+      cancelForDemo?.();
+      if (!link.target && !e.button && !e.ctrlKey && !e.shiftKey && !e.metaKey)
         reviewReturn(form.querySelector('[data-review]')?.classList.contains('ready'));
-    });
+    };
+    doc.addEventListener('click', openDemo);
+    doc.addEventListener('auxclick', openDemo);
     doc.defaultView.addEventListener('pageshow', () => {
       const returning = reviewReturn(false);
       show();

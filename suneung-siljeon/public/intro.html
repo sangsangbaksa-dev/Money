@@ -33,7 +33,7 @@
 <link rel="modulepreload" href="js/lib/noise.js">
 <link rel="stylesheet" href="intro/intro.css?v=154">
 <link rel="stylesheet" href="intro/layout.css?v=434">
-<link rel="stylesheet" href="intro/hero.css?v=462">
+<link rel="stylesheet" href="intro/hero.css?v=466">
 <link rel="stylesheet" href="intro/paper.css?v=443">
 <link rel="stylesheet" href="css/consult-sheet.css?v=431">
 <link rel="stylesheet" href="intro/consult.css?v=431">
@@ -63,8 +63,8 @@
     <div class="wrap hero-in">
       <div class="hero-copy">
         <p class="exam-year">2028학년도 수능 실전 모의고사</p>
-        <h1 id="hero-title">실제 수험장처럼<br>연습하세요</h1>
-        <p class="lead">본령에 맞춰 문제를 풀고 OMR에 답을 옮기세요. 채점하면 틀린 문제가 오답노트에 모입니다.</p>
+        <h1 id="hero-title">실제 수험장처럼<br> 연습하세요</h1>
+        <p class="lead">본령에 맞춰 풀고 OMR로 채점하세요. 틀린 문제는 오답노트에 남습니다.</p>
         <div class="actions">
           <a class="btn go" href="./#setup" data-app>모의고사 시작</a>
           <button class="btn ghost" id="quick-listen" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="play" d="M4 2 18 10 4 18Z"/><rect class="stop" x="3" y="3" width="14" height="14" rx="2"/></svg><span>방송 듣기</span></button>
@@ -193,7 +193,10 @@
     <div class="section-copy">
       <h2>시험장 소리</h2>
       <p>준비 방송이 나오고 본령이 울리면 문제지를 넘깁니다. 시험 중에는 필기 소리와 종이 넘기는 소리가 들리고, 얼마나 자주 들릴지는 직접 정합니다.</p>
-      <a class="text-link" href="sound.html">교시별 타종 소리</a>
+      <div class="listen-links">
+        <a class="text-link" href="#ambience">주변 소리 체험</a>
+        <a class="text-link" href="sound.html">교시별 타종 소리</a>
+      </div>
     </div>
   </section>
 
@@ -259,7 +262,7 @@
     <div class="section-copy"><h2>자주 묻는 질문</h2></div>
     <div class="answers">
       <details open><summary>어디까지 무료인가요?</summary>
-        <p><a href="2028.html">2028 시간표</a>, <a href="sound.html">타종 소리</a>, <a href="omr.html">OMR 답안지 인쇄</a>와 <a href="#consult">상담표 예시</a>는 가입 없이 이용할 수 있습니다.</p>
+        <p>가입 없이 <a href="practice.html">수학 6문제</a>를 풀거나 <a href="paper-trial.html">내 PDF로 3문제</a>를 연습할 수 있습니다. <a href="2028.html">2028 시간표</a>, <a href="sound.html">타종 소리</a>, <a href="omr.html">OMR 답안지 인쇄</a>와 <a href="#consult">상담표 예시</a>도 제공됩니다.</p>
         <p>무료 가입 후 모의고사 응시와 채점, 오답노트, 기록 저장과 리포트 인쇄가 가능합니다. 실전쌤에게는 하루 10회까지 질문할 수 있습니다. 지금은 유료 상품이 없습니다.</p>
       </details>
       <details><summary>문제지와 정답도 제공하나요?</summary>
@@ -267,8 +270,10 @@
         <p><a href="https://jinhak.jje.go.kr/board.do?act=read&amp;bbsid=030500&amp;bbsidx=3041" target="_blank" rel="noopener noreferrer">2028 수능 예시문항 안내 자료집</a>은 제주진로진학지원센터 게시글의 세 번째 첨부 파일에 있습니다.</p>
       </details>
       <details><summary>문제지 PDF로도 연습할 수 있나요?</summary>
+        <p><a href="paper-trial.html">가입 없이 체험하기</a>에서는 PDF 한 쪽에서 최대 세 문제를 골라 내 답과 정답을 직접 입력합니다. 파일을 서버에 보내지 않고, 창을 닫으면 기록이 사라집니다.</p>
         <p><a href="./#workbook" data-app>내 문제집</a>에서 PDF 한 부를 선택하세요. 원본은 기기에 두고, 동의한 쪽만 이미지로 바꿔 OpenAI로 보냅니다. 네 쪽마다 AI 이용 횟수 1회를 씁니다. 문항과 정답을 확인하고 풀면 틀린 문제가 다시 나옵니다. 풀이와 변형 문제는 따로 요청할 수 있습니다.</p>
         <p>문항을 읽은 뒤 정답표 PDF가 있으면 불러오세요. 글자를 선택할 수 있는 정답표는 기기에서 읽습니다. 기존 답과 다른 번호를 확인하고 적용할 수 있습니다.</p>
+        <p>틀린 문제는 재시험지로 인쇄할 수 있습니다. 푼 뒤 같은 탭에서 답을 입력하면 틀린 문제만 다시 풀 수 있습니다. 빈칸은 채점하지 않습니다.</p>
       </details>
       <details><summary>정답표를 사진으로 찍어 채점할 수 있나요?</summary>
         <p>네. 채점 화면에서 정답표 사진(6장까지)이나 PDF(3MB 미만)를 고르면 정답을 읽어 표에 넣고, 배점이 적혀 있으면 배점도 넣습니다. 잘못 읽을 수 있으니 정답표와 비교한 뒤 채점하세요. 파일을 고르고 전송에 동의하면 OpenAI로 보냅니다. 정답표를 읽으면 실전쌤 이용 횟수 1회를 씁니다.</p>

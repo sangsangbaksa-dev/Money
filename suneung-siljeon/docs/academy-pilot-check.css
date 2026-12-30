@@ -1,0 +1,164 @@
+:root {
+  color-scheme:light;
+  --ink:#132446;
+  --sub:#465773;
+  --bg:#f1f4f9;
+  --paper:#fff;
+  --soft:#f2f6fd;
+  --rule:#d0d8e5;
+  --border:#8294ae;
+  --blue:#204fcb;
+  --red:#ad293a;
+}
+* { box-sizing:border-box }
+[hidden], .paper { display:none !important }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:1rem/1.56 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.018em;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+main { max-width:66rem; margin:1.6rem auto; background:var(--paper); padding:1.9rem clamp(1rem,4vw,3rem) 1.6rem }
+header, .identity, nav, .heading, .row, .number, .subtotal, dl div, li, .check {
+  display:flex; align-items:center; justify-content:space-between; gap:.6rem
+}
+header, .identity, .heading, nav { flex-wrap:wrap }
+header { border-bottom:2px solid var(--ink); padding-bottom:1rem }
+.identity, #mode, .subtotal, small, dt, .fine, footer, fieldset p, #hint { color:var(--sub) }
+.identity { justify-content:flex-start; gap:.35rem .85rem; font-size:.92rem }
+.identity b { color:var(--ink); font-size:1.21rem; letter-spacing:-.045em }
+nav { justify-content:flex-start }
+nav a { margin-right:.35rem }
+a { color:var(--blue); text-underline-offset:.22rem }
+input, select, button { font:inherit; font-size:1rem; line-height:1.35; min-width:0; color:inherit; font-variant-numeric:tabular-nums }
+button {
+  min-height:44px; padding:.55rem .95rem; font-weight:650; border-radius:5px;
+  background:var(--paper); border:1px solid var(--border); cursor:pointer
+}
+button:hover { border-color:var(--blue); color:var(--blue) }
+#print { background:var(--ink); color:var(--paper); border-color:var(--ink) }
+#print:hover { background:var(--blue); border-color:var(--blue) }
+:focus-visible { outline:3px solid var(--blue); outline-offset:3px }
+h1, h2, p, ol, dl, dd { margin:0 }
+h1 { font-size:clamp(1.45rem,3vw,1.95rem); letter-spacing:-.046em }
+.heading { justify-content:flex-start; margin:1.7rem 0 .3rem; gap:.25rem .8rem }
+#mode { font-size:.95rem; font-weight:650 }
+body.example #mode { color:var(--blue); font-weight:700 }
+#inactive { color:var(--red) }
+.layout { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(17rem,1fr); align-items:start; gap:clamp(1.4rem,4vw,3rem); margin-top:2rem }
+fieldset { min-inline-size:0; margin:0; padding:0; border:none }
+fieldset+fieldset { margin-top:2rem }
+legend, #decision { width:100%; padding:0 0 .45rem; font-size:1.1rem; font-weight:700; border-bottom:1.5px solid var(--ink) }
+fieldset p, .fine, footer, .check { font-size:.91rem }
+.explain { margin:.62rem 0 .3rem }
+.row { padding:.48rem 0; gap:.3rem .75rem }
+.row+.row, .invalid+.row { border-top:1px solid var(--rule) }
+.row>div { flex:0 0 min(12rem,49%); min-width:0 }
+.number, select, input[type=date] {
+  width:100%; min-height:44px; border:1px solid var(--border); border-radius:5px;
+  background:var(--paper); color:var(--ink); padding:0 .65rem
+}
+.number { gap:.4rem }
+.number span { font-size:.9rem; color:var(--sub) }
+.number input { width:100%; min-height:42px; padding:0; text-align:right; border:none; color:inherit; background:transparent }
+.number:focus-within { outline:3px solid var(--blue); outline-offset:2px }
+.number input:focus { outline:none }
+.number:has([aria-invalid=true]), [type=date][aria-invalid=true] { border-color:var(--red) }
+p.invalid { color:var(--red); margin:.16rem 0 .5rem; font-size:.88rem }
+#accuracy-note { margin-top:.28rem }
+.runs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:.6rem; gap:1.3rem }
+.runs section { border-block:1px solid var(--rule) }
+.runs h2 { font-size:1rem; background:var(--soft); padding:.55rem }
+.runs small { margin-left:.25rem; font-weight:500 }
+.subtotal { padding:.56rem 0; font-size:.92rem; border-top:1px solid var(--rule) }
+.subtotal strong { text-align:right }
+.check { margin-top:.45rem; justify-content:flex-start; align-items:flex-start; cursor:pointer; min-height:44px }
+.check input { flex:none; width:1.16rem; height:1.16rem; margin:.15rem 0 0; accent-color:var(--blue) }
+.check:has(:disabled) { color:var(--sub); cursor:default }
+aside { background:var(--soft); border-top:2px solid var(--ink); padding:1.25rem 1.3rem }
+#decision { border:none; font-size:1rem; padding:0 }
+#result { font-weight:730; font-size:1.5rem; letter-spacing:-.042em; color:var(--blue); margin:.55rem 0 .35rem }
+aside[data-stop] #result { color:var(--red) }
+#reason { min-height:3.25em; font-size:.95rem }
+dl { border-block:1px solid var(--border); margin:1.25rem 0 .9rem; padding:.5rem 0 .15rem }
+dl div, li { padding:.27rem 0; gap:.55rem; font-size:.92rem }
+dd, li strong { text-align:right; font-weight:650 }
+.total { border-top:1px solid var(--rule); margin-top:.23rem; padding:.66rem 0 }
+.total dt { font-weight:600; color:inherit }
+.total dd { font-size:1rem }
+ol { padding:0 }
+#focus { width:100%; margin-top:.9rem }
+.fine { margin-top:1rem }
+footer { margin-top:1.6rem; border-top:1px solid var(--rule); padding-top:1rem }
+.sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+@media screen and (min-width:56rem) and (min-height:42rem) {
+  aside { position:sticky; top:1.2rem }
+}
+@media screen and (max-width:56rem) {
+  main { margin:0 auto }
+  .layout { grid-template-columns:minmax(0,1fr) }
+  #decision { scroll-margin-top:1rem }
+}
+@media screen and (max-width:39rem) {
+  main { padding-block:1rem }
+  nav { width:100%; gap:.45rem; font-size:.92rem }
+  nav a { margin-right:auto }
+  button { padding:.5rem .68rem; font-size:.92rem }
+  .heading, .layout { margin-top:1.2rem }
+  .runs { grid-template-columns:minmax(0,1fr); gap:.85rem }
+  .row>div:has(select, input[type=date]) { flex-basis:100% }
+  .row:has(select, input[type=date]) { flex-wrap:wrap }
+  aside { padding:1.1rem 1rem }
+}
+@media screen and (max-width:21rem) {
+  .row, .subtotal, dl div, li { flex-wrap:wrap }
+  .row>div { flex-basis:100% }
+  .runs .row>div { flex-basis:min(60%,10rem) }
+}
+@media screen and (prefers-color-scheme:dark) {
+  :root {
+    color-scheme:dark; --bg:#0e1626; --paper:#151f32; --soft:#1d2d48; --ink:#eff4ff; --sub:#bdcce4;
+    --blue:#9cbcff; --rule:#354863; --border:#7287a5; --red:#ffacaf
+  }
+}
+@page { size:A4 portrait; margin:14mm }
+@media print {
+  body, main, aside { color:#111; background:white }
+  body { font-size:10.5pt; line-height:1.42; --sub:#222; --rule:#bbb; --border:#777; --ink:#111 }
+  main { margin:0; padding:0; max-width:none }
+  nav, button, input, select, #focus, .number span, .explain, #accuracy-note, .invalid, footer { display:none !important }
+  .paper, .number .paper { display:inline !important; font-size:10.5pt; font-weight:650; color:#111 }
+  #mode, body.example #mode, #result, aside[data-stop] #result { color:#111 }
+  #hint { display:none }
+  #method { font-size:10pt; font-weight:400 }
+  header { padding-bottom:2mm }
+  .identity, .identity b, #mode, #hint { font-size:10pt }
+  .heading { margin-top:4mm }
+  h1, #result { font-size:16pt }
+  .layout { display:flex; flex-direction:column; align-items:stretch; gap:5mm; margin-top:5mm }
+  aside { order:-1; padding:0 0 3mm; border-block:1.5px solid #111 }
+  #decision { display:none }
+  #reason { min-height:0; font-size:10pt }
+  dl, ol { display:grid; gap:4mm }
+  dl { grid-template-columns:repeat(4,1fr); margin:3mm 0 1.5mm; padding:1mm 0 }
+  ol { grid-template-columns:repeat(3,1fr) }
+  dl div, .total, li { display:block; font-size:10pt; padding:0; margin:0; border:0 }
+  dd, .total dd { font-size:10.5pt; text-align:left }
+  li strong { margin-left:.8em }
+  .fine { margin-block:1.5mm 0; font-size:9pt }
+  fieldset { break-inside:avoid }
+  fieldset+fieldset { margin-top:5mm }
+  legend { font-size:11pt; padding:0 0 1mm }
+  .row, .subtotal { padding:1.25mm 0; font-size:10.5pt }
+  .row>div { text-align:right }
+  .number { display:block; border:0; min-height:0; padding:0 }
+  .runs { gap:8mm; margin-top:1mm }
+  .runs h2 { font-size:10.5pt; padding:1.4mm 0 }
+  .runs small { font-size:9pt }
+  .check { font-size:10pt; margin-top:1mm; min-height:0 }
+  .check span:not(.paper) { display:none }
+}

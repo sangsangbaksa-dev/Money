@@ -244,8 +244,9 @@ async function classPage() {
   app.innerHTML = top + (at.tab === 'roster' || at.tab === 'exams' ? nextHtml(st, ex) : '') + body;
   wireNav();
   $('#acdelc').onclick = async () => { if (await ask(`${c.name}을(를) 삭제하시겠습니까? 학생 명단과 시험, 채점 결과가 모두 삭제되며 되돌릴 수 없습니다.`, '삭제')) { try { await A.delClass(c.id); at.cls = at.draft = null; orgPage(); } catch (e) { fail(e); } } };
-  if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail });
-  if (at.tab === 'roster') wireMove({org:o,cls:c,st,current:()=>copyActor()&&!stale(my)&&at.org?.id===o.id&&at.cls?.id===c.id});
+  const currentRoster = () => copyActor() && !stale(my) && at.tab === 'roster' && at.org?.id === o.id && at.cls?.id === c.id;
+  if (at.tab === 'roster') wireRoster(st, { reload: classPage, fail, current: currentRoster });
+  if (at.tab === 'roster') wireMove({org:o, cls:c, st, current:currentRoster});
   if (at.tab === 'parent') wireParent({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   if (at.tab === 'book') wireBook({ org: o, cls: c, teacher: myName() }, st, pr, classPage);
   const ta = $('#acpaste');
@@ -266,9 +267,23 @@ async function classPage() {
     });
     $('#acfilltel').onclick = async e => {
       const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
-      const { done, left } = await fillTel(rosterPlan(st, parseRoster(ta.value)).fill);
-      toast(left ? `연락처 ${done}명을 채웠습니다. ${left}명은 저장하지 못했으니 한 번 더 눌러 주세요.` : `학부모 연락처 ${done}명을 채웠습니다.`);
-      if (at.cls?.id === c.id && btn.isConnected) classPage(); // 붙여 넣은 글은 남겨 새 학생도 이어서 등록할 수 있게 해요
+      const text = ta.value, list = parseRoster(text), planned = rosterPlan(st, list).fill;
+      const current = () => currentRoster() && btn.isConnected && ta.value === text;
+      try {
+        if (!planned.length || !current()) return;
+        const latest = await A.roster(c.id);
+        if (!current()) return;
+        const valid = rosterPlan(latest, list).fill;
+        // 명단을 연 뒤 동명이인이 추가되거나 연락처·학년이 바뀐 학생은 자동으로 채우지 않습니다.
+        const fill = planned.filter(f => valid.some(v => v.id === f.id && v.name === f.name && v.parent_contact === f.parent_contact) &&
+          latest.find(s => s.id === f.id).grade === st.find(s => s.id === f.id).grade);
+        const { done } = await fillTel(fill, current);
+        if (!currentRoster() || !btn.isConnected) return;
+        const left = planned.length - done;
+        toast(left ? `연락처 ${done}명을 채웠습니다. 나머지 ${left}명은 명단과 연락처를 다시 확인해 주세요.` : `학부모 연락처 ${done}명을 채웠습니다.`);
+        classPage(); // 붙여 넣은 글은 남겨 새 학생도 이어서 등록할 수 있게 해요
+      } catch (er) { if (currentRoster()) fail(er); }
+      finally { if (btn.isConnected) btn.disabled = false; }
     };
     let again = false; // 응답이 끊겨 실패로 보여도 서버에는 들어갔을 수 있어, 다시 누르면 명단을 새로 받아 겹치는지 봐요
     $('#acadd').onclick = $('#acaddnew').onclick = async e => {

@@ -34,6 +34,13 @@ async function secondaryPages(root,names) {
   return required;
 }
 
+// 계정이 필요한 배포판만 첫 화면을 로그인과 맞춘다. 로컬 연습판은 바로 앱을 연다.
+export function entryDocument(html,version) {
+  if(version!=='web' && version!=='netlify')return html;
+  if(!html.includes('<html lang="ko">'))throw Error('앱의 첫 화면 표시를 확인하세요.');
+  return html.replace('<html lang="ko">','<html lang="ko" data-member-app>');
+}
+
 export async function packClient({source,output,transform=(file,value)=>value,version}) {
   const src=path.resolve(source), out=path.resolve(output);
   if (!/^[a-z0-9-]{2,26}$/.test(version) || src===out || out.startsWith(src+path.sep))throw Error('잘못된 배포 경로 또는 버전');
@@ -49,7 +56,7 @@ export async function packClient({source,output,transform=(file,value)=>value,ve
     await writeFile(path.join(out,file),value,{flag:'wx'});
   }
   const index=path.join(out,'index.html');
-  let html=await read(index);
+  let html=entryDocument(await read(index),version);
   const swFile=path.join(out,'sw.js'), sw=await read(swFile);
   const list=sw.match(/^const FILES = (\[[^\n]+\]);/m);
   if(!list || !/<!-- preload .+?<!-- \/preload -->/.test(html) || !html.includes('src="js/main.js"'))throw Error('진입점이나 저장 목록이 바뀌었습니다.');

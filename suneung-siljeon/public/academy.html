@@ -89,7 +89,7 @@ section.tint{background:var(--soft)}
 .calc .hint,#gt-diff{word-break:keep-all;overflow-wrap:anywhere}
 .calc [hidden]{display:none!important}
 #time{scroll-margin-top:24px}
-.calc .basis,.calc .measure,.calc .review,.calc .share{grid-column:1/-1;min-width:0}
+.calc .basis,.calc .measure,.calc .budget,.calc .review,.calc .share{grid-column:1/-1;min-width:0}
 .calc .basis{display:flex;flex-wrap:wrap;gap:0 20px;border:0;border-top:1px solid var(--line)}
 .calc .basis legend{font-size:15px;font-weight:700;color:var(--ink2);padding-right:12px}
 .calc .basis label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
@@ -97,9 +97,12 @@ section.tint{background:var(--soft)}
 .calc .measure{display:grid;gap:10px}
 .calc .watch,.calc .share{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .calc .watch a{display:inline-flex;align-items:center;color:var(--acc);font-weight:680;font-size:15px;text-underline-offset:4px;min-height:44px}
-.calc .budget{margin:16px 0;border-block:1px solid var(--line);padding:10px 0}
+.calc .budget{border-block:1px solid var(--line);padding:6px 0}
 .calc .budget summary{cursor:pointer;font-weight:650;padding:10px 0}
-.calc .budget[open] summary{margin-bottom:8px}
+.calc .budget .opt{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));margin-bottom:10px}
+.calc .budget .hint{padding:0 0 10px}
+.calc .budget .hint:empty{display:none}
+.calc .review [data-caution]{color:var(--red);font-weight:650}
 .calc .watch [data-elapsed]{font-weight:720;font-size:22px;font-variant-numeric:tabular-nums}
 .calc .review{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .calc .review.ready{background:var(--page);padding:clamp(12px,2vw,24px);border-block:2px solid var(--ink)}
@@ -290,7 +293,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     </fieldset>
     <div class="measure" data-measure hidden>
       <p>연습 이름으로 전용 답안지 3장을 100% 배율로 인쇄해 칠해 두세요. 첫 장을 찍기 직전에 시작하고 세 장 모두 확인해 저장한 뒤 멈추세요.</p>
-      <p class="hint">다른 탭에서도 시간은 흐릅니다. 따로 잰 경우 총 시간을 넣으세요. 예시 반과 저장 알림에는 촬영 시간이 빠집니다.</p>
+      <p class="hint">새 탭에서 학원용을 열어도 시간은 흐릅니다. 예시 반을 열면 이번 측정은 취소됩니다. 예시 반과 저장 알림에는 촬영 시간이 빠지므로 따로 잰 경우 총 시간을 넣으세요.</p>
       <div class="watch">
         <button type="button" data-clock>측정 시작</button>
         <span role="timer" data-elapsed hidden aria-label="경과 시간" aria-live="off">0:00</span>
@@ -303,10 +306,10 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
       <label data-sample hidden>세 장 촬영·검수 합계<span class="f"><input name="seconds" type="number" inputmode="decimal" min="3" max="10800" step="any">초</span></label>
       <label>시험당 추가 준비<span class="f"><input name="prep" type="number" inputmode="decimal" min="0" max="1440" step="any">분</span></label>
     </div>
-    <p class="hint">추가 준비는 인쇄와 정답 입력에 더 든 시간입니다. 비우면 제외합니다.</p>
+    <p class="hint">추가 준비는 인쇄와 정답 입력에 더 드는 시간입니다. 비워 두면 준비 시간을 제외하고 채점 시간만 비교합니다.</p>
     <details class="budget">
-      <summary>채점 시간과 비용 비교하기</summary>
-      <p class="hint">시간당 인건비와 한 달 인쇄비 등 추가 비용을 입력하세요. 학원에서 도입을 검토할 때만 쓰는 값입니다.</p>
+      <summary>비용도 비교하기 (선택)</summary>
+      <p class="hint">비용까지 비교하려면 시험당 추가 준비 시간, 시간당 인건비와 한 달 인쇄비 등 추가 비용을 입력하세요. 추가 준비나 비용이 없으면 해당 칸에 0을 넣으세요.</p>
       <div class="opt">
         <label>시간당 인건비<span class="f"><input name="hourly" type="number" inputmode="numeric" min="1" max="1000000">원</span></label>
         <label>월 추가 비용<span class="f"><input name="expenses" type="number" inputmode="numeric" min="0" max="100000000" placeholder="없으면 0">원</span></label>
@@ -318,6 +321,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
         <h3 tabindex="-1">수능실전 학원용 도입 검토서</h3>
         <p data-plan></p>
         <p data-method></p>
+        <p id="gt-caution" data-caution role="status" hidden></p>
         <p data-value hidden></p>
         <dl>
           <div><dt>한 달 직접 채점 예상</dt><dd data-hand></dd></div>

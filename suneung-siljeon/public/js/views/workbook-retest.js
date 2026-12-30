@@ -2,6 +2,7 @@ import { esc } from '../core/util.js';
 import { printInProgress, printPageOnly, toast } from '../core/ui.js';
 import { workbookData } from '../domain/workbook.js';
 import { needsRetry } from '../lib/workbook.js';
+import { bindMark, draftCode } from './workbook-mark.js';
 
 const marks = '①②③④⑤';
 function source(q, papers) {
@@ -64,6 +65,7 @@ function printSheet(host, active, rows, {key, show, code, papers}) {
   };
   events.forEach(e=>window.addEventListener(e,check));
   if (!printPageOnly('printing-wb-retest', cleanup, 0, () => sheet.isConnected && current())) cleanup();
+  else return true;
 }
 
 export function retestWorkbook(host, {active,kind,items,selected,pending,missed,back}) {
@@ -83,6 +85,7 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
   }
   host.innerHTML = `<section class="wb-views wb-retest" data-pinned>
     <div class="wb-section-title"><h2 tabindex="-1">재시험지 만들기</h2><button class="link" data-back>문제집으로</button></div>
+    <button class="btn" data-mark-resume hidden></button>
     <div><select aria-label="문제 범위" data-scope>
       ${groups.map(([id,label,rows])=>`<option value="${id}" ${!rows.length?'disabled':''}>${label} · ${rows.length}문제</option>`).join('')}
     </select><p data-hint></p></div>
@@ -98,13 +101,17 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
       <p>지문과 그림은 원본에서 확인하세요. 문제지에 쪽과 번호가 표시됩니다.</p>
       ${papers.size>1?`<details><summary>원본 번호 확인</summary>${[...papers.values()].map(p=>`<p>원본 ${p.no} · ${esc(p.title)}</p>`).join('')}</details>`:''}
     </div>
-    <label data-explain-label><input type="checkbox" data-explain>정답표에 저장된 풀이 포함</label>
     <div>
+      <div class="wb-retest-print">
+        <strong data-print-code></strong>
+        <label data-explain-label><input type="checkbox" data-explain>정답표에 풀이 포함</label>
+      </div>
       <div class="wb-buttons">
         <button class="btn pri" data-print-test>문제지 인쇄</button>
         <button class="btn" data-print-key>정답표 인쇄</button>
+        <button class="btn" data-mark-open>답안 입력</button>
       </div>
-      <p>인쇄 창에서 문제지와 정답표를 각각 PDF로 저장할 수 있습니다.</p>
+      <p data-print-note>인쇄 창에서 PDF로 저장할 수 있습니다. 같은 번호로 채점하려면 이 탭을 열어 두세요.</p>
     </div>
   </section>`;
   const find = selector => host.querySelector(selector);
@@ -117,7 +124,10 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
     picked = [...list.querySelectorAll('input:checked')].map(input=>rows[+input.dataset.pick]);
     // 같은 문항을 같은 순서로 골랐을 때만 앞서 출력한 정답표의 번호를 유지합니다.
     const order = picked.map(q=>q.id).join(',');
+    const previous = draftCode(picked);
+    if (previous) codes.set(order,previous);
     if (!codes.has(order)) {
+      if (nextCode===draftCode()) nextCode=nextCode===9999?1000:nextCode+1;
       codes.set(order,nextCode);
       nextCode=nextCode===9999?1000:nextCode+1;
     }
@@ -127,8 +137,10 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
     all.indeterminate=!!picked.length&&!all.checked;
     test.disabled=key.disabled=!picked.length;
     find('[data-count]').textContent=`${picked.length}문제 선택`;
+    find('[data-print-code]').textContent=picked.length?'시험지 '+code:'';
     find('[data-paper-note]').hidden=!picked.some(q=>q.paper);
     find('[data-explain-label]').hidden=!picked.some(q=>q.explanation);
+    mark.update(picked,code);
   };
   const draw = () => {
     const group=groups.find(([id])=>id===scope.value);
@@ -150,7 +162,10 @@ export function retestWorkbook(host, {active,kind,items,selected,pending,missed,
   list.onchange=refresh;
   all.onchange=()=>pick(all.checked?rows.length:0);
   ten.onclick=()=>pick(10);
-  test.onclick=()=>printSheet(host,active,picked,{code,papers});
+  const mark=bindMark(host,{active,back,refresh});
+  test.onclick=()=>{
+    if(printSheet(host,active,picked,{code,papers}) && active())mark.printed(picked,code);
+  };
   key.onclick=()=>printSheet(host,active,picked,{key:true,show:explain.checked,code});
   draw();
   find('h2').focus();

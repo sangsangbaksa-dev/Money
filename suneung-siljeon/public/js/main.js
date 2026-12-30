@@ -17,6 +17,7 @@ import { useStoreParts } from './widgets/stats-parts.js';
 import { migrateOld } from './domain/migrate.js';
 import * as acct from './lib/account.js';
 import { workbook } from './views/workbook.js';
+import { pendingRetest } from './views/workbook-mark.js';
 import { omrscan } from './exam/scan.js';
 import { score } from './exam/score.js';
 import { restoreRun } from './exam/resume.js';
@@ -177,7 +178,7 @@ if (acct.configured) acct.init().then(u => {
 // 새 주소는 별도 브라우저 저장소입니다. 동기화되지 않은 자료·사진·음원을 두고 자동으로 떠나지 않습니다.
 const moveHome = createOriginMover({
   location,
-  busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun() || localChangesPending()
+  busy: () => document.visibilityState !== 'visible' || acct.isRecovering() || !!S.run || pendingRun() || pendingRetest() || localChangesPending()
     || ['exam','score','setup','drill','omrscan','workbook'].includes(view()) || typing() || !!document.querySelector('.dlg')
     || ['studyRun','st.pomoRun','focus'].some(k => !!store.get(k, null)),
   actor: () => acct.currentUser()?.id ?? null,
@@ -260,7 +261,7 @@ if ('serviceWorker' in navigator) {
   // 시험지·답안지 사진을 읽은 결과는 저장하기 전까지 이 화면에만 있고, 고치지 않은 칸은 typing()에 잡히지 않습니다.
   const READ = '.scanrev, .acscan[data-k], #acscanl .acload';
   const inProgress = () => localChangesPending() || editingAccount() || (view() !== 'account' && typing()) || inExam() || pendingRun() || (view() === 'setup' && configuring)
-    || pendingCardEdits(fc)
+    || pendingCardEdits(fc) || pendingRetest()
     || !!document.querySelector('#dclock, #fq .fqask, #fqretry, .bc-panel.is-playing, .bc-panel[aria-busy=true], .ss-sheet[open], #tog[aria-pressed=true], ' + READ);
   const apply = (activated = false) => {
     if (!inProgress()) {
@@ -273,6 +274,7 @@ if ('serviceWorker' in navigator) {
       return reloadNow();
     }
     if (!pending) toast(inExam() || pendingRun() ? '새 버전은 시험과 채점을 마치면 적용됩니다.' : localChangesPending() ? '새 버전은 기기 저장이 완료되면 적용됩니다.'
+      : pendingRetest() ? '재시험 답안을 채점하거나 지운 뒤 새 버전이 적용됩니다.'
       : pendingCardEdits(fc) ? '카드 작성을 마치면 새 버전이 적용됩니다.' : '새 버전은 다른 화면으로 이동하면 적용됩니다.');
     pending = true;
   };

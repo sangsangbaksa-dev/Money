@@ -138,6 +138,45 @@
 .wb-retest-list details{margin-left:28px;font-size:15px}
 .wb-retest-list summary{padding-bottom:0}
 .wb-retest-sheet{display:none}
+.wb-retest-print{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 10px;margin-bottom:9px}
+.wb-retest-print strong,.wb-mark .wb-section-title strong{font-size:15px;font-weight:660;font-variant-numeric:tabular-nums}
+.wb-views.wb-mark{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0;border:0}
+.wb-mark form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.wb-mark :is(h3,.wb-section-title,.wb-buttons){margin:0}
+.wb-mark h3{font-size:18px}
+.wb-mark-rows,.wb-mark-results{border-block:1px solid var(--line);list-style:none;padding:0;max-height:min(49vh,630px);overflow:auto;scroll-padding-block:12px}
+.wb-mark li{display:grid;align-items:center;gap:10px;padding:11px 4px}
+.wb-mark li+li{border-top:1px solid var(--line)}
+.wb-mark-rows li{grid-template-columns:minmax(0,1fr) 254px}
+.wb-mark-rows details{min-width:0}
+.wb-mark-rows summary{display:flex;align-items:center;gap:8px}
+.wb-mark-rows summary b{flex:none;color:var(--ink);font-size:15px}
+.wb-mark-rows summary span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:480}
+.wb-mark-rows summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex:none;margin:0 3px 3px auto}
+.wb-mark-rows details[open] summary::after{transform:rotate(225deg);margin-block:3px 0}
+.wb-mark-rows details[open] summary span{display:none}
+.wb-mark-rows .wb-retest-text{font-size:15px;margin-bottom:5px}
+.wb-mark-picks{display:flex;gap:6px}
+.wb-mark-picks button{font-size:16px;font-weight:580;color:var(--ink);border:1px solid var(--line);border-radius:50%;width:44px;max-width:calc((100% - 24px)/5);aspect-ratio:1}
+.wb-mark-picks [aria-pressed=true]{color:#fff;background:var(--accbtn);border-color:var(--accbtn);font-weight:730}
+.wb-mark-results li{grid-template-columns:54px 64px minmax(0,1fr) minmax(96px,32%);font-size:15px}
+.wb-mark-results details{text-align:right}
+.wb-mark-results summary{color:var(--acctx)}
+@media(max-width:620px){
+  .wb-retest-list{max-height:clamp(180px,calc(100svh - 535px),375px)}
+  .wb-retest .wb-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .wb-retest .wb-buttons .btn{padding-inline:3px;font-size:14px;min-width:0}
+  .wb-mark-rows li{grid-template-columns:minmax(0,1fr);gap:0;padding:4px 3px 12px}
+  .wb-mark-picks{gap:8px}
+  .wb-mark-picks button{max-width:calc((100% - 32px)/5)}
+  .wb-mark-results li{grid-template-columns:48px minmax(0,1fr) minmax(84px,1fr);gap:0 8px}
+  .wb-mark-results strong+span{grid-column:2/-1}
+  .wb-mark-results details{grid-column:3;grid-row:1}
+  .wb-mark .wb-buttons [data-mark-clear]{flex:auto}
+}
+@media(forced-colors:active){
+  .wb-mark-picks [aria-pressed=true]{outline:3px solid Highlight}
+}
 @media(max-width:620px){
   .wb-retest [data-scope]{width:100%}
   .wb-retest-tools{gap:0 11px}
@@ -148,7 +187,7 @@
   @page wb-retest{size:A4 portrait;margin:14mm 17mm}
   body.printing-wb-retest{page:wb-retest;background:#fff;color:#111;margin:0;padding:0}
   body.printing-wb-retest>:not(#app),body.printing-wb-retest #app>:not(.wb-shell),
-  body.printing-wb-retest .wb-shell>:not(.wb-retest-sheet),.wb-retest{display:none!important}
+  body.printing-wb-retest .wb-shell>:not(.wb-retest-sheet),.wb-retest,.wb-mark{display:none!important}
   body.printing-wb-retest #app,body.printing-wb-retest .wb-shell{
     display:block;max-width:none;width:100%;margin:0;padding:0;box-shadow:none;border:0;background:#fff
   }

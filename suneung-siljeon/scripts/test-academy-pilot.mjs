@@ -221,7 +221,7 @@ try {
       location.href, document.referrer, history.state, Object.entries(localStorage), Object.entries(sessionStorage),
       window.navigation?.entries().map(e => [e.url, e.getState()])
     ]));
-    assert.doesNotMatch(places, /137\.29|27\.218/);
+    assert.doesNotMatch(places, /137\.29|27\.218|12233|97766/);
   };
   const complete = async width => {
     const step = page.locator('#acscansave');
@@ -277,6 +277,50 @@ try {
     await privateNumbers(page);
     await ready(true);
   }
+  // 재측정 중 예시로 이탈할 때 이번 측정은 버리고 직전에 비교하던 값과 비용을 유지한다.
+  await page.click('.budget summary');
+  await set({ hourly: 12233, expenses: 97766 });
+  const priorReview = await report.innerText();
+  const stillMeasured = async () => {
+    assert.equal(await clock.innerText(), '측정 시작');
+    assert.equal(await input('seconds').inputValue(), '137.29');
+    assert.equal(await input('hourly').inputValue(), '12233');
+    assert.equal(await input('expenses').inputValue(), '97766');
+    assert.equal(await input('seconds').evaluate(n => n.readOnly), false);
+    assert.equal(await page.evaluate(() => window.canUpdate()), true);
+    await ready(true);
+    assert.equal(await report.innerText(), priorReview);
+    await privateNumbers(page);
+  };
+  await clock.click();
+  await ready(false);
+  const exampleLink = page.locator('.hero a[href*="demo=scan"]');
+  await exampleLink.press('Enter');
+  await complete(360);
+  await privateNumbers(page);
+  await back.click(); await page.waitForURL(landing);
+  await page.locator('[data-review].ready h3:focus').waitFor({ timeout: 5000 });
+  await stillMeasured();
+  for (const options of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
+    await clock.click();
+    await ready(false);
+    const [demo] = await Promise.all([context.waitForEvent('page'), exampleLink.click(options)]);
+    await demo.waitForSelector('#acscansave');
+    await privateNumbers(demo);
+    await demo.close();
+    await stillMeasured();
+  }
+  // 실제 학원용 탭은 기존처럼 촬영·검수·저장 시간을 잴 수 있다.
+  await clock.click();
+  const [real] = await Promise.all([context.waitForEvent('page'), page.click('.watch a[href="/#academy"]')]);
+  await real.waitForSelector('#auth');
+  await privateNumbers(real);
+  await real.close();
+  assert.equal(await clock.innerText(), '측정 마치기');
+  assert.equal(await page.evaluate(() => window.canUpdate()), false);
+  await page.click('[data-cancel]');
+  await stillMeasured();
+
   await set({ seconds: '' });
   await page.click('#grade-time .try');
   await complete(360);
@@ -290,6 +334,78 @@ try {
   await page.click('[data-demo-start]');
   await page.waitForSelector('#auth');
   assert.equal(await page.locator('#auth input[name=kind]:checked').inputValue(), 'academy');
+
+  // 준비 시간을 모를 때와 실제로 0분인 경우를 구분한다. 금액을 보류해도 시간은 비교할 수 있다.
+  await page.goto(landing);
+  await page.click('.budget summary');
+  await set({ students: 60, exams: 4, minutes: 2, check: 30, hourly: 15000, expenses: 80000 });
+  const amount = page.locator('[data-value]'), caution = page.locator('[data-caution]');
+  const noAmount = async reason => {
+    await ready(true);
+    assert.ok(await amount.isHidden());
+    assert.ok(await caution.isVisible());
+    assert.match(await caution.innerText(), reason);
+    await copy.click();
+    const saved = await page.evaluate(() => window.copied);
+    assert.match(saved, reason);
+    assert.match(saved, /비용 비교를 보류/);
+    assert.doesNotMatch(saved, /원 상당|예상 비용 차이/);
+  };
+  await noAmount(/시험당 추가 준비 시간/);
+  assert.equal(await input('prep').getAttribute('aria-describedby'), 'gt-caution');
+  await set({ prep: 0 });
+  assert.match(await amount.innerText(), /10,000원 상당의 시간 가치/);
+  await set({ prep: 15 });
+  assert.match(await amount.innerText(), /5,000원 상당의 부담/);
+  await set({ expenses: 75000 });
+  assert.match(await amount.innerText(), /예상 비용 차이가 없/);
+  await set({ expenses: 0 });
+  assert.match(await amount.innerText(), /75,000원 상당의 시간 가치/);
+  for (const width of [320, 360, 768, 1280]) {
+    await viewport(width);
+    await fits('비용 입력 ' + width);
+    assert.ok(await page.locator('.budget').evaluate(el =>
+      Math.abs(el.getBoundingClientRect().width - el.closest('form').getBoundingClientRect().width) < 2));
+    assert.ok((await input('expenses').boundingBox()).width >= 120);
+  }
+  await viewport(360);
+  for (const invalid of ['', -1, 1.5, 100000001]) {
+    await set({ expenses: invalid });
+    await page.click('.budget summary');
+    await noAmount(/월 추가 비용/);
+    assert.equal(await input('expenses').getAttribute('aria-invalid'), 'true');
+    await page.click('.budget summary');
+  }
+  await set({ expenses: 80000, hourly: '' });
+  await noAmount(/시간당 인건비/);
+  await set({ hourly: 15000 });
+  await page.click('.budget summary');
+  assert.ok(await caution.isHidden());
+
+  // 검토서를 완성한 뒤 조건을 바꿔도 비용과 주의 사항이 화면·사본·인쇄물에 함께 반영된다.
+  for (const key of ['mc', 'twice', 'printer']) await answer(key, 'n');
+  await noAmount(/서술형.*프린터.*월 2회 미만.*월 4회/);
+  assert.equal(await input('exams').inputValue(), '4');
+  await print.click();
+  await page.emulateMedia({ media: 'print' });
+  const blocked = await page.locator('body').innerText();
+  assert.match(blocked, /서술형.*프린터.*월 2회 미만.*비용 비교를 보류/);
+  assert.doesNotMatch(blocked, /원 상당|예상 비용 차이/);
+  const blockedPDF = (await page.pdf({ format: 'A4' })).toString('latin1');
+  assert.equal((blockedPDF.match(/\/Type\s*\/Page[^s]/g) || []).length, 1);
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await answer('mc', 'y'); await answer('printer', 'y');
+  await noAmount(/월 2회 미만/);
+  await page.click('[data-once]');
+  assert.ok(await caution.isHidden());
+  assert.match(await amount.innerText(), /61,250원 상당의 부담/);
+  await answer('twice', 'y');
+  await noAmount(/월 2회 이상.*월 1회/);
+  await set({ exams: 4 });
+  assert.match(await amount.innerText(), /5,000원 상당의 부담/);
+  await copy.click();
+  assert.doesNotMatch(await page.evaluate(() => window.copied), /보류|지금은 맞지 않습니다/);
   assert.deepEqual(errors, []);
   console.log('ACADEMY PILOT OK');
 } finally { await browser.close(); }

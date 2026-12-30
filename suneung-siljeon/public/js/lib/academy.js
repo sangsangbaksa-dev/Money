@@ -55,7 +55,8 @@ export const addClass = async (org, name, grade) => run((await T('ac_classes')).
 export const setTeacher = async (id, uid) => changed((await T('ac_classes')).update({ teacher_id: uid }).eq('id', id).select('id'));
 export const delClass = async id => run((await T('ac_classes')).delete().eq('id', id));
 
-export const roster = async cls => run((await T('ac_roster')).select('id, org_id, class_id, name, grade, parent_contact, user_id, created_at').eq('class_id', cls).order('name'));
+const studentFields = 'id, org_id, class_id, name, grade, parent_contact, user_id, created_at';
+export const roster = async cls => run((await T('ac_roster')).select(studentFields).eq('class_id', cls).order('name'));
 export const addStudents = async (org, cls, list) => {
   const all = (Array.isArray(list) ? list : [])
     .map(s => ({ org_id: org, class_id: cls, name: clip(s?.name, NAME_MAX), grade: clip(s?.grade, 20), parent_contact: clip(s?.contact, TEL_MAX) }));
@@ -98,12 +99,26 @@ export async function copyRosterRows({org,from,to,students,review},{current=()=>
   if(!Array.isArray(written)||written.length!==payload.length||stableCopy(written.map(r=>Object.fromEntries(Object.keys(payload[0]).map(k=>[k,r[k]]))).map(stableCopy).sort())!==stableCopy(payload.map(stableCopy).sort()))throw uncertain();
   return {added:written.length,skipped,list,insertedIds,capacity:null};
 }
-export const editStudent = async (id, o) => {
+export const editStudent = async (id, o, { before, current = () => true, blankOnly = false } = {}) => {
   const u = { ...o };
   if ('name' in u) u.name = clip(u.name, NAME_MAX);
   if ('grade' in u) u.grade = clip(u.grade, 20);
   if ('parent_contact' in u) u.parent_contact = clip(u.parent_contact, TEL_MAX);
-  return changed((await T('ac_roster')).update(u).eq('id', id).select('id'));
+  const check = () => { if (!current()) throw new Error('반이나 계정이 바뀌었습니다. 명단을 다시 확인해 주세요.'); };
+  check();
+  const c = await db();
+  check();
+  if (before) {
+    // 이름과 연락처를 요청 주소에 넣지 않고, 저장 직전에 읽어 온 행과 화면의 원본을 대조합니다.
+    const row = await run(c.from('ac_roster').select(studentFields).eq('id', id).maybeSingle());
+    check();
+    if (!row || studentFields.split(', ').some(key => row[key] !== before[key])) {
+      throw new Error('학생 정보가 바뀌었습니다. 명단을 다시 열어 확인해 주세요.');
+    }
+  }
+  let query = c.from('ac_roster').update(u).eq('id', id);
+  if (blankOnly) query = query.eq('parent_contact', '');
+  return changed(query.select('id'));
 };
 export const delStudent = async id => changed((await T('ac_roster')).delete().eq('id', id).select('id'));
 

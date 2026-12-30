@@ -1,5 +1,5 @@
 // 학원용 학생 명단 탭 도우미: 표(검색·고치기·빼기)와 붙여넣기 이름 겹침 확인. 화면은 academy.js
-import { ask, toast } from '../core/ui.js';
+import { ask, askDiscard, toast } from '../core/ui.js';
 import { $, $$, esc } from '../core/util.js';
 import * as A from '../lib/academy.js';
 import { mapLimit } from '../core/pool.js';
@@ -40,13 +40,15 @@ export function rosterPlan(st, list) {
   const by = (a, k) => a.filter(s => norm(s.name) === k), fresh = list.filter(s => !by(st, norm(s.name)).length), fill = [];
   for (const s of list) {
     const k = norm(s.name), me = by(st, k);
-    if (me.length === 1 && by(list, k).length === 1 && s.contact && !String(me[0].parent_contact || '').trim()) fill.push({ id: me[0].id, name: me[0].name, parent_contact: s.contact });
+    if (me.length !== 1 || by(list, k).length !== 1 || !s.contact || String(me[0].parent_contact || '').trim()) continue;
+    if (norm(s.grade) && norm(me[0].grade) && norm(s.grade) !== norm(me[0].grade)) continue;
+    fill.push({ id: me[0].id, name: me[0].name, parent_contact: s.contact });
   }
   return { fresh, fill, some: fresh.length < list.length };
 }
 // 빈 연락처 채우기. 한 명이 실패해도 나머지는 계속해요 → { done, left }
-export async function fillTel(fill) {
-  const r = await mapLimit(fill, 4, f => A.editStudent(f.id, { parent_contact: f.parent_contact }).then(() => true, () => false));
+export async function fillTel(fill, current) {
+  const r = await mapLimit(fill, 4, f => A.editStudent(f.id, { parent_contact: f.parent_contact }, { current, blankOnly: true }).then(() => true, () => false));
   return { done: r.filter(Boolean).length, left: r.filter(v => !v).length };
 }
 
@@ -57,7 +59,7 @@ export const confirmDups = async (st, list) => {
 };
 
 // 표에 검색·고치기·빼기를 연결해요. reload: 명단을 다시 그리는 함수, fail: 저장 실패 안내
-export function wireRoster(st, { reload, fail }) {
+export function wireRoster(st, { reload, fail, current }) {
   const q = $('#acq');
   if (q) q.oninput = () => {
     const k = norm(q.value); let n = 0;
@@ -71,12 +73,12 @@ export function wireRoster(st, { reload, fail }) {
       try { await A.delStudent(b.dataset.del); toast('명단에서 삭제되었습니다.'); reload(); } catch (e) { b.disabled = false; fail(e); }
     }
   });
-  $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st }));
+  $$('[data-ed]').forEach(b => b.onclick = () => editRow(st.find(x => x.id === b.dataset.ed), b.closest('tr'), { reload, fail, st, current }));
 }
 
-function editRow(s, tr, { reload, fail, st }) {
+function editRow(s, tr, { reload, fail, st, current = () => true }) {
   if (!s || !tr) return;
-  tr.innerHTML = `<td colspan="4"><form class="acform row" data-edf="${esc(s.id)}">
+  tr.innerHTML = `<td colspan="4"><p class="small muted">이 학생의 성적은 그대로 유지됩니다. 새 학생은 아래 ‘명단 등록’에서 추가하세요.</p><form class="acform row" data-edf="${esc(s.id)}">
     <input name="n" maxlength="30" required value="${esc(s.name)}" aria-label="이름" placeholder="이름">
     <input name="g" maxlength="20" class="short" value="${esc(s.grade)}" aria-label="학년" placeholder="학년">
     <input name="p" maxlength="60" value="${esc(s.parent_contact)}" aria-label="학부모 연락처" placeholder="학부모 연락처">
@@ -89,7 +91,8 @@ function editRow(s, tr, { reload, fail, st }) {
     if (a && a !== document.body) return; // 그사이 다른 곳을 눌렀으면 그대로 둬요
     $$('[data-ed]').find(x => x.dataset.ed === s.id)?.focus();
   }, () => {});
-  $('[data-cx]', f).onclick = () => back();
+  const active = () => f.isConnected && current();
+  $('[data-cx]', f).onclick = () => { if (!busy) back(); };
   let busy = false; // 묻는 창이 떠 있는 동안 Enter를 또 누르면 두 번 저장돼요
   f.onkeydown = e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); back(); } }; // Esc는 취소와 같아요
   f.onsubmit = async e => {
@@ -97,11 +100,23 @@ function editRow(s, tr, { reload, fail, st }) {
     const patch = { name: f.elements.n.value.trim().replace(/\s+/g, ' ').slice(0, 30), grade: f.elements.g.value.trim().slice(0, 20), parent_contact: tidyTel(f.elements.p.value).slice(0, 60) };
     if (!patch.name) return toast('이름을 입력해 주세요.');
     if (patch.name === s.name && patch.grade === (s.grade || '') && patch.parent_contact === (s.parent_contact || '')) return back();
-    busy = true; const b = $('button.pri', f); b.disabled = true;
+    busy = true;
+    for (const el of f.elements) el.disabled = true;
     try {
-      if (norm(patch.name) !== norm(s.name) && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name))
-        && !await ask(`${patch.name} 학생이 이미 반에 있습니다. 같은 이름으로 변경하시겠습니까?`, '변경')) return;
-      await A.editStudent(s.id, patch); toast('학생 정보가 수정되었습니다.'); back();
-    } catch (er) { fail(er); } finally { busy = false; if (b.isConnected) b.disabled = false; }
+      const rename = norm(patch.name) !== norm(s.name);
+      if (rename || (patch.grade !== s.grade && patch.parent_contact !== s.parent_contact)) {
+        const duplicate = rename && st.some(x => x.id !== s.id && norm(x.name) === norm(patch.name));
+        const who = rename ? `‘${s.name}’에서 ‘${patch.name}’으로 이름을 고치면` : '학년과 연락처를 함께 바꿔도';
+        const message = `${duplicate ? '같은 이름의 학생이 이미 있습니다. ' : ''}${who} 이전 시험 답안과 성적이 그대로 연결됩니다. 새 학생은 취소 후 ‘명단 등록’에서 추가하세요.`;
+        if (!await askDiscard(message, '같은 학생입니다')) return;
+      }
+      if (!active()) return;
+      const changes = Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== s[k]));
+      await A.editStudent(s.id, changes, { before: s, current: active });
+      if (active()) { toast('학생 정보가 수정되었습니다.'); await back(); }
+    } catch (er) { if (active()) fail(er); } finally {
+      busy = false;
+      if (f.isConnected) for (const el of f.elements) el.disabled = false;
+    }
   };
 }
