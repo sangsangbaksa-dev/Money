@@ -18,7 +18,20 @@ const base = `http://127.0.0.1:${srv.address().port}/`, browser = await chromium
 
 const db = { records: [], user_data: [] }; let reads = 0, conflicts = 0, barrier = '', waiting = [], holdDelete = '', holdAck = null;
 const releaseRanges = () => { barrier = ''; waiting.splice(0).forEach(f => f()); };
+// fetchAll은 빈 페이지까지 읽습니다. 첫 페이지만 동시에 읽히면 느린 기기가
+// 다음 페이지에서 빠른 기기의 새 행을 발견해 충돌 없이 합칠 수 있습니다.
+// 같은 행을 쓰는 요청 둘이 도착하면 가짜 서버에서 차례로 실제 조건을 검사합니다.
+let writeRace;
 const call = (t, op, a, b) => {
+  if (t === writeRace?.table && op !== 'range') {
+    const field = t === 'records' ? 'id' : 'key';
+    const rows = op === 'update' ? [b] : [].concat(a);
+    if (rows.some(r => r[field] === writeRace.id)) return new Promise(resolve => {
+      const race = writeRace;
+      race.queue.push(() => resolve(call(t, op, a, b)));
+      if (race.queue.length === 2) race.release();
+    });
+  }
   if (!db[t]) return { data: [], error: null };
   if (op === 'range') {
     reads++; const result = { data: structuredClone(db[t].slice(a, b + 1)), error: null };
@@ -105,7 +118,6 @@ try {
   });
   const local = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem('md.' + k)), k);
   const edit = (p, k, f) => p.evaluate(async ([k, f]) => { const { store } = await import('/js/core/store.js'); store.set(k, new Function('v', 'return ' + f)(store.get(k, null))); }, [k, f]);
-  // 경쟁 테스트는 의도적으로 같은 서버 스냅샷을 읽힌 뒤 쓰기를 겹칩니다.
   // 예약된 자동 동기화가 먼저 달려가면 경쟁을 아예 재현하지 못하므로 해당 구간에서만 예약을 취소합니다.
   const quiesce = p => p.evaluate(async () => {
     const s = await import('/js/core/store.js'); clearTimeout(s.syncT);
@@ -117,6 +129,19 @@ try {
     store.set(k, new Function('v', 'return ' + f)(store.get(k, null))); clearTimeout(s.syncT);
   }, [k, f]);
   const prepRace = async () => assert.ok((await Promise.all([quiesce(A), quiesce(B)])).every(Boolean));
+  const compete = async (table, id) => {
+    const n = conflicts;
+    const race = writeRace = { table, id, queue: [], release() {
+      if (writeRace !== race) return;
+      writeRace = null;
+      for (const save of race.queue) save();
+    } };
+    const stop = setTimeout(race.release, 6000);
+    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); }
+    finally { clearTimeout(stop); race.release(); }
+    assert.equal(race.queue.length, 2, id + ': 두 기기가 모두 쓰기 전에 대기해야 함');
+    assert.ok(conflicts > n, id + ': 실제 조건부 쓰기 충돌을 재현해야 함');
+  };
   const both = async () => { assert.ok(await A.sync()); assert.ok(await B.sync()); assert.ok(await A.sync()); };
   const agree = async k => { const [a, b] = [await local(A, k), await local(B, k)]; assert.deepEqual(a, b, k + ': 두 기기가 다름'); assert.deepEqual(db.user_data.find(x => x.key === k).value, a, k + ': 서버가 다름'); return a; };
   await t('두 기기에서 따로 적은 공부 시간·카드·오답노트·할 일이 모두 남음', async () => {
@@ -150,9 +175,7 @@ try {
     await prepRace();
     await raceEdit(A, 'study', "[...v, { id: 'parallel-a', date: '2026-12-22', subject: '수학', sec: 180 }]");
     await raceEdit(B, 'study', "[...v, { id: 'parallel-b', date: '2026-12-22', subject: '국어', sec: 240 }]");
-    const n = conflicts; barrier = 'user_data'; const stop = setTimeout(releaseRanges, 3000);
-    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
-    assert.ok(conflicts > n, '실제 조건부 쓰기 충돌을 재현해야 함');
+    await compete('user_data', 'study');
     await both(); const l = await agree('study');
     assert.ok(l.some(x => x.id === 'parallel-a') && l.some(x => x.id === 'parallel-b'));
   });
@@ -161,18 +184,14 @@ try {
     assert.ok(!db.user_data.some(x => x.key === 'blank'));
     await raceEdit(A, 'blank', "[{ id:'first-a', topic:'수학', d:'2026-12-22' }]");
     await raceEdit(B, 'blank', "[{ id:'first-b', topic:'국어', d:'2026-12-22' }]");
-    const n = conflicts; barrier = 'user_data'; const stop = setTimeout(releaseRanges, 3000);
-    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
-    assert.ok(conflicts > n); await both();
+    await compete('user_data', 'blank'); await both();
     assert.deepEqual((await agree('blank')).map(x => x.id).sort(), ['first-a', 'first-b']);
   });
   await t('같은 시험 기록의 메모와 등급을 두 기기에서 동시에 수정해도 모두 남음', async () => {
     await prepRace();
     await A.evaluate(async () => { (await import('/js/domain/model.js')).setMemo('r3', '동시 메모'); clearTimeout((await import('/js/core/store.js')).syncT); });
     await B.evaluate(async () => { (await import('/js/domain/model.js')).setGrade('r3', 4); clearTimeout((await import('/js/core/store.js')).syncT); });
-    const n = conflicts; barrier = 'records'; const stop = setTimeout(releaseRanges, 3000);
-    try { assert.ok((await Promise.all([A.sync(), B.sync()])).every(Boolean)); } finally { clearTimeout(stop); releaseRanges(); }
-    assert.ok(conflicts > n); await both();
+    await compete('records', 'r3'); await both();
     for (const p of [A, B]) {
       const r = (await local(p, 'records')).find(x => x.id === 'r3');
       assert.equal(r.memo, '동시 메모'); assert.equal(r.grade, 4);
