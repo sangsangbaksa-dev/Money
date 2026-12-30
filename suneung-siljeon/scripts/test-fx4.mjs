@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 const noop = () => {}, mem = {}, toasts = [], made = [];
 const el = (o = {}) => ({ textContent: '', innerHTML: '', value: '', dataset: {}, style: {}, isConnected: true, hidden: false, elements: {}, validity: {}, files: [], classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, listeners: {},
+  replaceChildren(...nodes) { this.innerHTML = ''; this.textContent = ''; this.children = nodes; },
   addEventListener(n, f) { this.listeners[n] = f; }, removeEventListener: noop, setAttribute: noop, append: noop, remove: noop, focus: noop, click() { return this.onclick?.({ currentTarget: this, target: this }); }, scrollIntoView: noop, insertAdjacentHTML: noop, insertAdjacentElement: noop, matches: () => false, closest: () => null, querySelector: () => el(), querySelectorAll: () => [], getAttribute: () => null, getBoundingClientRect: () => ({}), ...o });
 let html = '', seen = {};
 const app = el(); Object.defineProperty(app, 'innerHTML', { get: () => html, set: v => { html = v; for (const k in seen) (Array.isArray(seen[k]) ? seen[k] : [seen[k]]).forEach(x => { x.isConnected = false; }); seen = {}; } });
